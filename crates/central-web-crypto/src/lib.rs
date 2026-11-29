@@ -14,12 +14,14 @@
 mod chat_exports;
 mod exports;
 pub mod flow;
+mod pairing_exports;
 mod password_exports;
 
 pub use exports::{
     Enrolled, Enrollment, Login, LoginKey, Recovered, Work, central_origin, enrollment_finish,
     enrollment_start, login_confirm, login_finish, login_start, recovery_create, work_start,
 };
+pub use pairing_exports::{PairApproval, Pairing, pair_approve, pair_unlock};
 pub use password_exports::{
     PasswordChange, PasswordChanged, Reset, ResetKept, password_finish, password_start, reset_keep,
     reset_new, reset_start,

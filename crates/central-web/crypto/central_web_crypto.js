@@ -362,6 +362,142 @@ export class LoginKey {
 if (Symbol.dispose) LoginKey.prototype[Symbol.dispose] = LoginKey.prototype.free;
 
 /**
+ * A finished pairing approval: what `PairApprove` sends.
+ */
+export class PairApproval {
+    static __wrap(ptr) {
+        const obj = Object.create(PairApproval.prototype);
+        obj.__wbg_ptr = ptr;
+        PairApprovalFinalization.register(obj, obj.__wbg_ptr, obj);
+        return obj;
+    }
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        PairApprovalFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_pairapproval_free(ptr, 0);
+    }
+    /**
+     * The 32-byte approval proof under the account's key check.
+     * @returns {Uint8Array}
+     */
+    get proof() {
+        const ret = wasm.pairapproval_proof(this.__wbg_ptr);
+        var v1 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+        return v1;
+    }
+    /**
+     * The 80-byte HPKE-sealed master key.
+     * @returns {Uint8Array}
+     */
+    get sealed() {
+        const ret = wasm.pairapproval_sealed(this.__wbg_ptr);
+        var v1 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+        return v1;
+    }
+}
+if (Symbol.dispose) PairApproval.prototype[Symbol.dispose] = PairApproval.prototype.free;
+
+/**
+ * A pairing under way in the crypto Worker. Holds the master key and one-time
+ * secret `S` until consumed by [`pair_approve`] or freed on cancel.
+ */
+export class Pairing {
+    static __wrap(ptr) {
+        const obj = Object.create(Pairing.prototype);
+        obj.__wbg_ptr = ptr;
+        PairingFinalization.register(obj, obj.__wbg_ptr, obj);
+        return obj;
+    }
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        PairingFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_pairing_free(ptr, 0);
+    }
+    /**
+     * The account's 32-byte one-way key check (for `SetKeyCheck` if unset).
+     * @returns {Uint8Array}
+     */
+    get key_check() {
+        const ret = wasm.pairing_key_check(this.__wbg_ptr);
+        var v1 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+        return v1;
+    }
+    /**
+     * The 32-byte one-time secret `S` carried in `baylee://pair`.
+     * @returns {Uint8Array}
+     */
+    get secret() {
+        const ret = wasm.pairing_secret(this.__wbg_ptr);
+        var v1 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+        return v1;
+    }
+    /**
+     * Verify a client's pairing claim MAC under `S` and return the `XXX-XXX`
+     * comparison code.
+     *
+     * # Errors
+     *
+     * `rejected` if the claim MAC does not verify or any field has the wrong
+     * length.
+     * @param {Uint8Array | number[]} handle
+     * @param {Uint8Array | number[]} public_key
+     * @param {Uint8Array | number[]} challenge
+     * @param {Uint8Array | number[]} mac
+     * @returns {string}
+     */
+    verify_claim(handle, public_key, challenge, mac) {
+        let deferred6_0;
+        let deferred6_1;
+        try {
+            let ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3;
+            try {
+                ptr0 = passArray8ToWasm0(handle, wasm.__wbindgen_malloc);
+                len0 = WASM_VECTOR_LEN;
+                ptr1 = passArray8ToWasm0(public_key, wasm.__wbindgen_malloc);
+                len1 = WASM_VECTOR_LEN;
+                ptr2 = passArray8ToWasm0(challenge, wasm.__wbindgen_malloc);
+                len2 = WASM_VECTOR_LEN;
+                ptr3 = passArray8ToWasm0(mac, wasm.__wbindgen_malloc);
+                len3 = WASM_VECTOR_LEN;
+            } catch (e) {
+                if (ptr3) { wasm.__wbindgen_free(ptr3, len3 * 1, 1); }
+                if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
+                if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+                if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+                throw e;
+            }
+            const ret = wasm.pairing_verify_claim(this.__wbg_ptr, ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3);
+            var ptr5 = ret[0];
+            var len5 = ret[1];
+            if (ret[3]) {
+                ptr5 = 0; len5 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred6_0 = ptr5;
+            deferred6_1 = len5;
+            return getStringFromWasm0(ptr5, len5);
+        } finally {
+            wasm.__wbindgen_free(deferred6_0, deferred6_1, 1);
+        }
+    }
+}
+if (Symbol.dispose) Pairing.prototype[Symbol.dispose] = Pairing.prototype.free;
+
+/**
  * A password change under way: `login` is KE1 under the current password
  * and `registration` the OPAQUE registration request for the new one, both
  * for `ChangePasswordStart`.
@@ -843,6 +979,77 @@ export function login_start(password, account, epoch) {
 }
 
 /**
+ * Seal the master key to the claimed client's key and produce the approval
+ * proof, consuming and wiping the pairing state.
+ *
+ * # Errors
+ *
+ * `rejected` for malformed inputs or an invalid client public key.
+ * @param {Pairing} state
+ * @param {Uint8Array | number[]} handle
+ * @param {bigint} expires_at
+ * @param {Uint8Array | number[]} public_key
+ * @param {Uint8Array | number[]} challenge
+ * @returns {PairApproval}
+ */
+export function pair_approve(state, handle, expires_at, public_key, challenge) {
+    const val5 = BigInt.asIntN(64, expires_at);
+    let ptr0, ptr1, len1, ptr2, len2, ptr3, len3;
+    try {
+        _assertClass(state, Pairing);
+        ptr0 = state.__destroy_into_raw();
+        ptr1 = passArray8ToWasm0(handle, wasm.__wbindgen_malloc);
+        len1 = WASM_VECTOR_LEN;
+        ptr2 = passArray8ToWasm0(public_key, wasm.__wbindgen_malloc);
+        len2 = WASM_VECTOR_LEN;
+        ptr3 = passArray8ToWasm0(challenge, wasm.__wbindgen_malloc);
+        len3 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr3) { wasm.__wbindgen_free(ptr3, len3 * 1, 1); }
+        if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+        if (ptr0) wasm.__wbg_pairing_free(ptr0, 1);
+        throw e;
+    }
+    const ret = wasm.pair_approve(ptr0, ptr1, len1, val5, ptr2, len2, ptr3, len3);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return PairApproval.__wrap(ret[0]);
+}
+
+/**
+ * Unwrap `BrowserSession`'s `wrapped_master` inside the Worker to begin a
+ * browser→client pairing.
+ *
+ * # Errors
+ *
+ * `rejected` if the wrapper is malformed or does not open; `unavailable`
+ * without randomness.
+ * @param {LoginKey} state
+ * @param {Uint8Array | number[]} wrapped_master
+ * @returns {Pairing}
+ */
+export function pair_unlock(state, wrapped_master) {
+    let ptr0, ptr1, len1;
+    try {
+        _assertClass(state, LoginKey);
+        ptr0 = state.__destroy_into_raw();
+        ptr1 = passArray8ToWasm0(wrapped_master, wasm.__wbindgen_malloc);
+        len1 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+        if (ptr0) wasm.__wbg_loginkey_free(ptr0, 1);
+        throw e;
+    }
+    const ret = wasm.pair_unlock(ptr0, ptr1, len1);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return Pairing.__wrap(ret[0]);
+}
+
+/**
  * Finish a password change with `PasswordChallenge`'s KE2 and registration
  * response. A wrong current password is `rejected` here.
  *
@@ -1218,6 +1425,12 @@ const LoginFinalization = (typeof FinalizationRegistry === 'undefined')
 const LoginKeyFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_loginkey_free(ptr, 1));
+const PairApprovalFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_pairapproval_free(ptr, 1));
+const PairingFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_pairing_free(ptr, 1));
 const PasswordChangeFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_passwordchange_free(ptr, 1));

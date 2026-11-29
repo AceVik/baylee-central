@@ -8,7 +8,7 @@ use leptos::tachys::html::attribute::custom::custom_attribute;
 use serde_json::{Value, json};
 
 use super::{Assets, Context, Page, icons};
-use crate::islands::{Register, Reset, SignIn};
+use crate::islands::{PairClient, Register, Reset, SignIn};
 use crate::rich::{icon, rich};
 use crate::solid;
 use crate::words::{self, Lang};
@@ -445,7 +445,15 @@ fn auth_dialogs(page: Page, cx: &Context<'_>) -> Option<impl IntoView + use<>> {
             "auth-reset",
             words::reset_title(lang),
             words::reset_lead(lang),
-            view! { <Reset lang=lang worker=worker /> }.into_any(),
+            view! { <Reset lang=lang worker=worker.clone() /> }.into_any(),
+            None,
+        )}
+        {auth_dialog(
+            cx,
+            "auth-pair",
+            words::gw_pair_title(lang),
+            words::gw_pair_lead(lang),
+            view! { <PairClient lang=lang worker=worker /> }.into_any(),
             None,
         )}
     })

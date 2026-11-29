@@ -810,8 +810,9 @@ fn gateway_actions(lang: Lang, gateway: &Gateway, id: &str) -> impl IntoView + u
     let open = client_link(&gateway.origin)
         .filter(|_| gateway.online)
         .map(|link| {
+            let origin = gateway.origin.clone();
             view! {
-                <a class="button gw-join" href=link aria-describedby=id.to_owned()>
+                <a class="button gw-join" href=link data-gw-open=origin aria-describedby=id.to_owned()>
                     {icon(icons::PLAY)}<span>{words::gws_open_client(lang)}</span>
                 </a>
             }

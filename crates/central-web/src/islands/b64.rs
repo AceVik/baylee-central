@@ -4,6 +4,7 @@
 //! previous site wrote it). An encoding, not cryptography.
 
 const STANDARD: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+const URL: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 
 fn value(byte: u8, url: bool) -> Option<u32> {
     let value = match byte {
@@ -80,6 +81,23 @@ pub fn encode(bytes: &[u8]) -> String {
     out
 }
 
+/// Unpadded URL-safe base64, as Central's wire and `baylee://pair` use it.
+#[must_use]
+pub fn encode_url(bytes: &[u8]) -> String {
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for chunk in bytes.chunks(3) {
+        let group = chunk
+            .iter()
+            .enumerate()
+            .fold(0u32, |acc, (i, &b)| acc | (u32::from(b) << (16 - 8 * i)));
+        for i in 0..=chunk.len() {
+            let index = usize::try_from((group >> (18 - 6 * i)) & 63).unwrap_or(0);
+            out.push(char::from(URL[index]));
+        }
+    }
+    out
+}
+
 /// Standard base64 with padding; `None` for anything else.
 #[must_use]
 pub fn decode_standard(text: &str) -> Option<Vec<u8>> {
@@ -108,6 +126,13 @@ mod tests {
 
     #[test]
     fn url_alphabet_without_padding() {
+        assert_eq!(encode_url(&[0xfb, 0xff]), "-_8");
+        assert_eq!(encode_url(b"fo"), "Zm8");
+        assert_eq!(encode_url(&[0xa5; 32]).len(), 43);
+        assert_eq!(
+            decode_url(&encode_url(&[0xa5; 32])).as_deref(),
+            Some(&[0xa5; 32][..])
+        );
         assert_eq!(decode_url("-_8").as_deref(), Some(&[0xfb, 0xff][..]));
         assert_eq!(decode_url("Zm8"), Some(b"fo".to_vec()));
         assert!(decode_url("Zm8=").is_none());
