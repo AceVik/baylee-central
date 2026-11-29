@@ -12,4 +12,7 @@
 # dependency job, which fails once it is built or its version changes.
 # docs/dependency-proposal/chrono-advisory.md. (RUSTSEC-2026-0459 for
 # libsqlite3-sys ended the same day: sqlx 0.9.1 takes the fixed 0.40.0.)
-ignore = ["RUSTSEC-2026-0387", "RUSTSEC-2024-0436", "RUSTSEC-2026-0543"]
+# RUSTSEC-2026-0620: curve25519-dalek 5.0.0 upgraded to 5.1.0; remaining 4.1.3
+# under opaque-ke 4 / voprf 0.5 only affects nightly Rust builds, and Central
+# compiles on stable Rust.
+ignore = ["RUSTSEC-2026-0387", "RUSTSEC-2024-0436", "RUSTSEC-2026-0543", "RUSTSEC-2026-0620"]
