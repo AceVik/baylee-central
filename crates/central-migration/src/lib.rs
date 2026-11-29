@@ -475,8 +475,8 @@ mod tests {
             "PRIMARY KEY (account_id, format)",
             "CHECK (since <= asked_at)",
             "REVOKE ALL ON central_identity.ai_searches FROM PUBLIC",
-            "ON central_identity.ranked_matches(account_a, created_at)",
-            "ON central_identity.ranked_matches(account_b, created_at)",
+            "ON central_identity.ranked_matches(account_a, format, created_at)",
+            "ON central_identity.ranked_matches(account_b, format, created_at)",
         ] {
             assert!(m.sql.contains(said), "{said}");
         }

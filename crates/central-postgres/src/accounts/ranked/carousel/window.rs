@@ -6,7 +6,8 @@
 //! wait, the newcomer guard and the variety rule included. A partner that
 //! has not asked (the house levels) has just begun. Only the AI asking
 //! writes its own row (`ai_searches`); a search ends with the first match
-//! made for the AI after it began and lapses after [`LAPSE_SECONDS`]
+//! made for the AI in its format after it began (an AI with free slots goes
+//! on searching in its other formats) and lapses after [`LAPSE_SECONDS`]
 //! without an ask, and both are read, never written by anyone else, so no
 //! transaction waits on another AI's row.
 use super::super::fill_in::policy::Candidate;
@@ -22,13 +23,13 @@ use std::collections::BTreeMap;
 pub(super) const LAPSE_SECONDS: i32 = 900;
 
 /// The search `s` is still on: asked within the lapse (`$3` seconds), and no
-/// match made for its AI, in either seat, since it began.
+/// match made for its AI in its format, in either seat, since it began.
 const LIVE: &str =
     "s.asked_at > pg_catalog.clock_timestamp() - pg_catalog.make_interval(secs => $3)
     AND NOT EXISTS (SELECT 1 FROM central_identity.ranked_matches m
-      WHERE m.account_a = s.account_id AND m.created_at >= s.since)
+      WHERE m.account_a = s.account_id AND m.format = s.format AND m.created_at >= s.since)
     AND NOT EXISTS (SELECT 1 FROM central_identity.ranked_matches m
-      WHERE m.account_b = s.account_id AND m.created_at >= s.since)";
+      WHERE m.account_b = s.account_id AND m.format = s.format AND m.created_at >= s.since)";
 
 /// Begin or go on with the search of `me` in `format`: the Unix second it
 /// began. One that ended or lapsed begins anew now, and so does one that

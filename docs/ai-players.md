@@ -710,13 +710,15 @@ partners stay fill-in's policy's (§3), with its near tie for the free kinds.
   that is answered `later` while the AI has a free slot, or that seats it.
   `off`, `offer` and `tomorrow` begin none and renew none, and neither does
   `later` for an AI at its own `max_games`.
-- It *ends* with the first match made for the AI after it began, in either
-  seat and by any path (the carousel, fill-in), and it *lapses* when the AI
-  has not asked for 15 minutes, longer than a runner's longest wait between
-  two asks (`later` doubles from 30 seconds to ten minutes, jittered by up
-  to a quarter). Either way the next ask begins a new search, at 100.
-  Neither is written: both are read from the row's two times and
-  `ranked_matches` (two indexes by account and time, migration 000058).
+- It *ends* with the first match made for the AI in its format after it
+  began, in either seat and by any path (the carousel, fill-in); a match in
+  another format ends it not, since an AI with a free slot searches in each
+  format it offers. It *lapses* when the AI has not asked for 15 minutes,
+  longer than a runner's longest wait between two asks (`later` doubles
+  from 30 seconds to ten minutes, jittered by up to a quarter). Either way
+  the next ask begins a new search, at 100. Neither is written: both are
+  read from the row's two times and `ranked_matches` (two indexes by
+  account, format and time, migration 000058).
 - *A partner that never asks*, as the house levels since 28.11.2026, has no
   search and is judged as one that has just begun, as a person who has just
   pressed search would be. So it is the asking AI's wait that opens the
@@ -887,6 +889,12 @@ less.
 | `ranked_ticket_ai` | `SELECT, INSERT` |
 | `ai_matches` | `SELECT, INSERT` |
 | `ai_searches` (000058) | `SELECT, INSERT`; `UPDATE (since, asked_at)`. No search is deleted but with its account. |
+
+**The search window's migration**, `m20261129_000058_ai_searches` (§7, "The
+search window"), creates `ai_searches (account_id, format, since,
+asked_at)`, one row per AI and format, keyed by the account with cascade,
+and two indexes on `ranked_matches` by seat, format and creation time. It
+changes no existing row, column or grant.
 | `ai_runner_tokens` | `SELECT`; `INSERT (name, digest, created_by, created_at, expires_at)`; `UPDATE (revoked_at, revoked_by, last_used_at)`. No token is deleted. |
 | `ai_runner_accounts` | `SELECT, INSERT` |
 | `ai_runner_signins` | `SELECT, INSERT, DELETE` |
@@ -1873,13 +1881,15 @@ audit; the owner's release gates still apply.
 
 ## The carousel's search window (29 November 2026)
 
-The pre-season's games are almost all the carousel's: since 28.11.2026 the
-house levels ask for none of their own, and Baylee AI and the language
-models seat them. Until now the carousel took the nearest partner that was
-free at the moment of the ask, at any gap, with no wait: a model near 1700
-whose neighbours were mid-game met a house level near 1300 at once. The
-owner, asked whether ranked pairs similar Elo (29.11.2026): "Für die KIs
-sollten die gleichen Bedingungen sein wie für die Menschen." §7, "The
+In the pre-season the AIs meet each other through the carousel: since
+28.11.2026 the house levels ask for none of their own, and Baylee AI and
+the language models seat them. Until now the carousel took the nearest
+partner that was free at the moment of the ask, at any gap, with no wait.
+By the code, an AI whose neighbours in Elo were all mid-game or at their
+day's cap met whoever was free, however far; how often that happened live
+was not measured when this was written (the live data had not been read).
+The owner, asked whether ranked pairs similar Elo (29.11.2026): "Für die
+KIs sollten die gleichen Bedingungen sein wie für die Menschen." §7, "The
 search window", is the rule that follows; this is how it was built.
 
 ### Design pass
@@ -1896,9 +1906,11 @@ Invariants:
    (a person and an AI) is unchanged; it would change how long a person
    waits, which the owner did not ask for.
 2. An AI's wait is a person's: it begins with the first ask that may wait
-   and grows while the AI asks, ends with its next match by any path, and
-   lapses when the AI stops asking. A refusal that needs an administrator,
-   an offer or the next day neither begins nor renews it.
+   and grows while the AI asks, ends with its next match in that format by
+   any path, and lapses when the AI stops asking. A refusal that needs an
+   administrator, an offer or the next day neither begins nor renews it.
+   A match in another format leaves it on: with a free slot the AI still
+   searches there, and the runner asks each format in turn.
 3. Only the asking AI writes its own row, keyed by the account its session
    proves and one of three formats: at most three rows an AI, and nobody
    writes another AI's. The end and the lapse are read, never written, so
@@ -1927,10 +1939,14 @@ cap (not the people's rule, and a model at the top could starve).
 - **Migration 000058**, `ai_searches (account_id, format, since, asked_at)`
   with `since <= asked_at`, its key the account (cascade), closed to
   PUBLIC, an index on `(format, since)` for the sparse count, and two on
-  `ranked_matches (account_a | account_b, created_at)` so that "a match
-  since the search began" is one index probe per seat, not a walk of every
-  match the AI played. `ops/grants.sql` grants `SELECT, INSERT, UPDATE
-  (since, asked_at)`, and the startup check requires exactly that.
+  `ranked_matches (account_a | account_b, format, created_at)` so that "a
+  match in the format since the search began" is one index probe per seat,
+  not a walk of every match the AI played. `ops/grants.sql` grants
+  `SELECT, INSERT, UPDATE (since, asked_at)`, and the startup check
+  requires exactly that. That a binary from before passes over the new
+  table, its grants and indexes is read from its startup check, which
+  names only the tables it knows; no previous binary was run over the
+  migrated schema.
 - **`carousel/window.rs`**: `begin`, one upsert that keeps a live search's
   beginning and begins anew one that ended, lapsed or would begin after
   now (a clock set back); `admitted`, which reads the clock, the sparse
@@ -1963,8 +1979,10 @@ a stolen runner token and a concurrent writer; no second agent.
   (the new indexes), for the asker and for each candidate that has a row,
   at most 64; the sparse count stops at seven rows.
 - **Locks:** `begin` is the first lock the carousel takes beyond the
-  caller's shares, and only another ask of the same AI waits for it (the
-  racing scenario asks twice at once). A seat writes no search row; the
+  caller's shares, and only another ask of the same AI waits for it, which
+  holds nothing the first needs (read, not tested; the racing scenario has
+  two AIs ask at once, each for the other, and stays green). A seat writes
+  no search row; the
   admission after the AI rows are locked cannot be invalidated by another
   match, because every path that makes one for either AI needs its row.
 - **The clock:** a partner's beginning later than now is read as now;
@@ -1979,6 +1997,10 @@ a stolen runner token and a concurrent writer; no second agent.
   plays only after the asking AI has searched two minutes. With the
   runner's backoff (asks about 0, 30, 90 and 210 seconds after a seat), a
   far partner is taken on the third or fourth ask, a few minutes later than
-  before; a near one at once, as before. Fill-in is unchanged.
+  before; a near one at once, as before. Each first ask after a seat sees
+  only partners within 100 (200 by the runner's next ask), so Baylee AI,
+  which asks again 30 seconds after every seat, may meet the house a little
+  less often when the house levels sit more than 100 below it. Fill-in is
+  unchanged.
 
 **Evidence (29.11.2026),** on the owner's Mac (nice 10), at this branch:

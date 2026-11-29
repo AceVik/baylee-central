@@ -951,10 +951,44 @@ async fn windowing(store: &AccountStore, db: &DatabaseConnection, host: &Token, 
     keeping(store, db, host, bots).await;
 }
 
-/// What needs an administrator or the next day begins no search and keeps
-/// none; a near partner goes before a far one; only AIs search, and the
-/// runtime may write a search's two times and nothing else of it.
+/// When the AI's search in the suite's format began, to the microsecond.
+async fn began(db: &DatabaseConnection, bot: &Bot) -> String {
+    db.query_one_raw(Statement::from_sql_and_values(
+        DbBackend::Postgres,
+        "SELECT since::text AS since FROM central_identity.ai_searches
+         WHERE account_id = $1 AND format = 'highlander'",
+        vec![bot.id().into()],
+    ))
+    .await
+    .unwrap()
+    .unwrap()
+    .try_get("", "since")
+    .unwrap()
+}
+
+/// A match in another format ends no search; what needs an administrator
+/// or the next day begins no search and keeps none; a near partner goes
+/// before a far one; only AIs search, and the runtime may write a search's
+/// two times and nothing else of it.
 async fn keeping(store: &AccountStore, db: &DatabaseConnection, host: &Token, bots: &Bots) {
+    // A match made for A in Standard after its Highlander search began
+    // leaves that search on: an AI with a free slot searches in each format.
+    waited(db, &bots.a, 0, 0).await;
+    let before = began(db, &bots.a).await;
+    sql(
+        db,
+        "INSERT INTO central_identity.ranked_matches(season_id, format, account_a, account_b,
+           commitment_a, commitment_b, host_id, ranked_epoch, origin, state, finished_at)
+         SELECT season_id, 'standard', account_a, account_b, commitment_a, commitment_b,
+           host_id, ranked_epoch, origin, 'void', pg_catalog.clock_timestamp()
+         FROM central_identity.ranked_matches WHERE $1 IN (account_a, account_b)
+         ORDER BY created_at DESC LIMIT 1",
+        vec![bots.a.id().into()],
+    )
+    .await;
+    refused(store, db, &bots.a, Unseated::Later).await;
+    assert_eq!(began(db, &bots.a).await, before, "another format's match");
+
     // Switched off or at the day's cap, the ask neither begins nor renews.
     waited(db, &bots.a, 50, 20).await;
     enabled(db, &[&bots.a], false).await;
