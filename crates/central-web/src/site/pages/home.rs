@@ -233,7 +233,9 @@ fn cards(lang: Lang, status: Option<&CardStatus>) -> impl IntoView + use<> {
                 </dl>
                 <div class="share glass reveal">
                     <p>{words::cards_share(lang, &words::number(lang, playable), &words::number(lang, s.total))}</p>
-                    <progress class="share-bar" max=s.total.to_string() value=playable.min(s.total).to_string() aria-hidden="true"></progress>
+                    <div class="share-track" aria-hidden="true">
+                        <progress class="share-bar" max=s.total.to_string() value=playable.min(s.total).to_string()></progress>
+                    </div>
                     <p class="small">{words::cards_as_of(lang, &status.tag, &format::date(lang, &status.date))}</p>
                 </div>
             }
