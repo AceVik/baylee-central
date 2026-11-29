@@ -11,6 +11,7 @@ all-features = true
 ignore = [
   "RUSTSEC-2026-0387",
   { id = "RUSTSEC-2024-0436", reason = "paste: compile-time proc macro of Leptos (owner 10.11.2026) and of rav1e 0.8.1 and rav1d 1.1.0 (owner 12.11.2026); remove when all drop it" },
+  { id = "RUSTSEC-2026-0620", reason = "curve25519-dalek 5.0.0 upgraded to 5.1.0; remaining 4.1.3 under opaque-ke/voprf only affects nightly Rust builds and Central builds on stable" },
 ]
 unmaintained = "all"
 unsound = "all"

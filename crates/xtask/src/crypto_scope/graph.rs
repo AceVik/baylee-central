@@ -26,10 +26,10 @@ pub(super) fn verify(metadata: &Value) -> Result<&str> {
     let elliptic = package(packages, "elliptic-curve", "0.13.8", Some(REGISTRY))?;
     let bigint = package(packages, "crypto-bigint", "0.5.5", Some(REGISTRY))?;
     // Two generations of curve25519-dalek, each behind its own callers:
-    // 4.1.3 for the Ristretto suite, 5.0.0 for pairing and chat
+    // 4.1.3 for the Ristretto suite, 5.1.0 for pairing and chat
     // (docs/dependency-proposal/{hpke,chat}.md). Neither new chat curve
     // path depends on elliptic-curve or crypto-bigint.
-    let [dalek, dalek_x25519] = generations(packages, "curve25519-dalek", ["4.1.3", "5.0.0"])?;
+    let [dalek, dalek_x25519] = generations(packages, "curve25519-dalek", ["4.1.3", "5.1.0"])?;
     let hpke = package(packages, "hpke", "0.15.1", Some(REGISTRY))?;
     let x25519 = package(packages, "x25519-dalek", "3.0.0", Some(REGISTRY))?;
     let ed_dalek = package(packages, "ed25519-dalek", "3.0.0", Some(REGISTRY))?;
