@@ -206,8 +206,8 @@ pub(super) async fn seat(
         }
         // Still eligible, and still in the window: with both rows held no
         // other match is made for either, so neither search can end now.
-        let still = fill_in::eligible(db, me, format, true, settings.drain_minutes, Some(partner))
-            .await?;
+        let still =
+            fill_in::eligible(db, me, format, true, settings.drain_minutes, Some(partner)).await?;
         if window::admitted(db, (me, since, counted.elo), format, still)
             .await?
             .is_empty()

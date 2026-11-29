@@ -471,7 +471,7 @@ mod tests {
         assert_eq!(m.name, "m20261129_000058_ai_searches");
         for said in [
             "CREATE TABLE central_identity.ai_searches",
-            "REFERENCES central_identity.ai_players(account_id) ON DELETE CASCADE",
+            "REFERENCES central_identity.accounts(id) ON DELETE CASCADE",
             "PRIMARY KEY (account_id, format)",
             "CHECK (since <= asked_at)",
             "REVOKE ALL ON central_identity.ai_searches FROM PUBLIC",

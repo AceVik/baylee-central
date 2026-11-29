@@ -6,9 +6,10 @@
 -- the AI last asked. Only the AI itself writes its row. A search ends with
 -- the first match made for the AI after it began, and lapses when the AI
 -- has not asked for a while; both are read, never stored, so no other
--- transaction writes the row. It goes with the AI's account.
+-- transaction writes the row. It goes with the AI's account, which the
+-- asking transaction already shares, so its key check waits for nothing new.
 CREATE TABLE central_identity.ai_searches (
-    account_id uuid NOT NULL REFERENCES central_identity.ai_players(account_id) ON DELETE CASCADE,
+    account_id uuid NOT NULL REFERENCES central_identity.accounts(id) ON DELETE CASCADE,
     format text NOT NULL CHECK (format IN ('standard', 'highlander', 'commander')),
     since timestamptz NOT NULL,
     asked_at timestamptz NOT NULL,

@@ -21,9 +21,10 @@ use std::collections::BTreeMap;
 /// quarter: 12.5 minutes), so a runner that keeps asking keeps its search.
 pub(super) const LAPSE_SECONDS: i32 = 900;
 
-/// A search of `$1` that is still on: asked within the lapse, and no match
-/// made for its AI, in either seat, since it began.
-const LIVE: &str = "s.asked_at > pg_catalog.clock_timestamp() - pg_catalog.make_interval(secs => $3)
+/// The search `s` is still on: asked within the lapse (`$3` seconds), and no
+/// match made for its AI, in either seat, since it began.
+const LIVE: &str =
+    "s.asked_at > pg_catalog.clock_timestamp() - pg_catalog.make_interval(secs => $3)
     AND NOT EXISTS (SELECT 1 FROM central_identity.ranked_matches m
       WHERE m.account_a = s.account_id AND m.created_at >= s.since)
     AND NOT EXISTS (SELECT 1 FROM central_identity.ranked_matches m
@@ -34,17 +35,14 @@ const LIVE: &str = "s.asked_at > pg_catalog.clock_timestamp() - pg_catalog.make_
 pub(super) async fn begin(db: &DatabaseTransaction, me: Uuid, format: &str) -> Result<i64, Error> {
     let row = db
         .query_one_raw(statement(
-            "INSERT INTO central_identity.ai_searches AS s (account_id, format, since, asked_at)
-             SELECT $1, $2, c.at, c.at FROM (SELECT pg_catalog.clock_timestamp() AS at) c
-             ON CONFLICT (account_id, format) DO UPDATE SET
-               since = CASE WHEN s.asked_at > EXCLUDED.asked_at - pg_catalog.make_interval(secs => $3)
-                 AND NOT EXISTS (SELECT 1 FROM central_identity.ranked_matches m
-                   WHERE m.account_a = s.account_id AND m.created_at >= s.since)
-                 AND NOT EXISTS (SELECT 1 FROM central_identity.ranked_matches m
-                   WHERE m.account_b = s.account_id AND m.created_at >= s.since)
-               THEN s.since ELSE EXCLUDED.since END,
-               asked_at = EXCLUDED.asked_at
-             RETURNING floor(extract(epoch FROM since))::bigint AS at",
+            &format!(
+                "INSERT INTO central_identity.ai_searches AS s (account_id, format, since, asked_at)
+                 SELECT $1, $2, c.at, c.at FROM (SELECT pg_catalog.clock_timestamp() AS at) c
+                 ON CONFLICT (account_id, format) DO UPDATE SET
+                   since = CASE WHEN {LIVE} THEN s.since ELSE EXCLUDED.since END,
+                   asked_at = EXCLUDED.asked_at
+                 RETURNING floor(extract(epoch FROM since))::bigint AS at"
+            ),
             vec![me.into(), format.into(), LAPSE_SECONDS.into()],
         ))
         .await
@@ -89,7 +87,10 @@ pub(super) async fn admitted(
         .map_err(unavailable)?;
     let mut begun = BTreeMap::new();
     for row in rows {
-        begun.insert(column::<Uuid>(&row, "account_id")?, column::<i64>(&row, "at")?);
+        begun.insert(
+            column::<Uuid>(&row, "account_id")?,
+            column::<i64>(&row, "at")?,
+        );
     }
     let me = Seat {
         id: me,
