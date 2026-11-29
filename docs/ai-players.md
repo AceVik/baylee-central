@@ -2003,4 +2003,26 @@ a stolen runner token and a concurrent writer; no second agent.
   less often when the house levels sit more than 100 below it. Fill-in is
   unchanged.
 
-**Evidence (29.11.2026),** on the owner's Mac (nice 10), at this branch:
+**Evidence (29.11.2026),** on the owner's Mac (macOS, ARM64, `nice 10`), at
+the tree of `9ed6b22` (tested as `dee1e13`, the same tree): `cargo fmt
+--all --check` and `cargo clippy --all-targets -D warnings` of
+`central-postgres` and `central-migration`, clean; `cargo xtask policy`,
+passed; `cargo test` of `central-migration` (lib 11) and `central-postgres`
+(lib 63, the window's 3 and the reason's new one among them); `cargo xtask
+postgres --store-only` green (130 s), with the new scenario. With the
+window opened on purpose (`admit` letting every candidate through), the
+same suite failed at the scenario's first refusal: "assertion `left ==
+right` failed: Later", left `Seated`. Not run here: the whole gate, the SDK
+suite, `smoke`, `secrets`, audit and deny, which are CI's.
+
+**Left.**
+
+- The live effect is unmeasured: how wide the carousel's games were before
+  and after, and how long AIs now wait, needs a read of the live matches.
+- Fill-in keeps taking the nearest free AI for a person who searched
+  alone, at any gap; applying the window there too would change how long
+  people wait, which is the owner's to decide.
+- No second agent attacked this change.
+
+These are the implementing agent's engineering passes, not an independent
+audit; the owner's release gates still apply.
