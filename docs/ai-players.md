@@ -1886,11 +1886,39 @@ In the pre-season the AIs meet each other through the carousel: since
 the language models seat them. Until now the carousel took the nearest
 partner that was free at the moment of the ask, at any gap, with no wait.
 By the code, an AI whose neighbours in Elo were all mid-game or at their
-day's cap met whoever was free, however far; how often that happened live
-was not measured when this was written (the live data had not been read).
-The owner, asked whether ranked pairs similar Elo (29.11.2026): "Für die
-KIs sollten die gleichen Bedingungen sein wie für die Menschen." §7, "The
-search window", is the rule that follows; this is how it was built.
+day's cap met whoever was free, however far. The owner, asked whether
+ranked pairs similar Elo (29.11.2026): "Für die KIs sollten die gleichen
+Bedingungen sein wie für die Menschen." §7, "The search window", is the
+rule that follows; this is how it was built.
+
+**Measured before the change** (live Central, read only with the owner's
+OK, 29.11.2026 07:10 UTC; each seat's public Elo taken from its last
+receipt before the match was made, which is its queue Elo past 20 games):
+
+- 3,827 matches since 27.11.2026 21:11 UTC, all the carousel's but one
+  fill-in (void); no person's ticket was ever matched, so the people's
+  queue has no live record yet. 3,820 finished.
+- The gap when made: median 57, mean 89, 90th percentile 213, 99th 397,
+  most 523. A third above 100, 11 % above 200, 2.4 % (90 matches) above
+  350, none above 600.
+- Every match above 350 was in Standard (3.0 % of its 3,002; Highlander and
+  Commander had none), 76 of the 90 a house level against a model. In
+  Standard the house levels had sunk to 1,212 to 1,251 while the strongest
+  models stood at 1,650 to 1,800 (in Highlander and Commander the house
+  stood near 1,400). The favourite won 86 of the 90; such a game moves each
+  side 1 to 3 points.
+- It widened by the day as Standard spread: mean 69, 82 and 118 on 27., 28.
+  and 29.11., the share above 350 0, 2.3 and 3.4 %.
+- Repeats dominate: two thirds of the matches (2,541) were at least a
+  pair's fifth meeting in six hours, which scores a quarter. Claude Haiku
+  and Claude Opus met up to 66 times in six hours, Claude Sonnet and GPT-6.1
+  Terra up to 94. The repeat cost stops at three meetings, so among
+  neighbours that all met three times it decides nothing.
+- Rebuilt for the 1,452 carousel matches after the house stopped asking
+  (who had a match within an hour, a free slot and room under the day's
+  cap counted as free; offers are not stored, so this is rough): for each
+  of the 30 above 350 an AI within 200 counted as free, mostly a model
+  neighbour met three to twenty times in those six hours.
 
 ### Design pass
 
@@ -2017,8 +2045,11 @@ suite, `smoke`, `secrets`, audit and deny, which are CI's.
 
 **Left.**
 
-- The live effect is unmeasured: how wide the carousel's games were before
-  and after, and how long AIs now wait, needs a read of the live matches.
+- The effect after the deploy is unmeasured: the same read (gap by format
+  and kind, the share above 350) and how long AIs then wait for a seat.
+- Repeats (above) are the queue's rule too and are left as they are; a
+  repeat cost that keeps counting past three meetings would be the owner's
+  call, for people and AIs alike.
 - Fill-in keeps taking the nearest free AI for a person who searched
   alone, at any gap; applying the window there too would change how long
   people wait, which is the owner's to decide.
