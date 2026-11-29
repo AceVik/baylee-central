@@ -35,7 +35,7 @@ macro_rules! migrations {
 
 /// Every migration, in the order they are applied. Append only: a database records
 /// the names it ran, and one it ran is never run again or removed.
-const MIGRATIONS: [Migration; 56] = migrations![
+const MIGRATIONS: [Migration; 57] = migrations![
     "m20261019_000001_pending_accounts",
     "m20261019_000002_native_accounts",
     "m20261019_000003_ticket_purpose",
@@ -92,6 +92,7 @@ const MIGRATIONS: [Migration; 56] = migrations![
     "m20261127_000055_ai_operator_fill_in",
     "m20261128_000056_ranked_season_finish_awards",
     "m20261128_000057_ai_global_seats",
+    "m20261129_000058_ai_searches",
 ];
 
 /// The history table exactly as `sea-orm-migration` 2.0.4 created it
@@ -215,7 +216,7 @@ mod tests {
 
     #[test]
     fn the_list_is_ordered_unique_and_shaped() {
-        assert_eq!(MIGRATIONS.len(), 56);
+        assert_eq!(MIGRATIONS.len(), 57);
         for pair in MIGRATIONS.windows(2) {
             // the history is read in this order, so the list must be in it too
             assert!(pair[0].name < pair[1].name, "{}", pair[1].name);
@@ -247,7 +248,7 @@ mod tests {
     #[test]
     fn only_the_list_s_beginning_is_a_history() {
         let all: Vec<&str> = MIGRATIONS.iter().map(|m| m.name).collect();
-        assert_eq!(pending(&[], &MIGRATIONS).map(<[_]>::len), Some(56));
+        assert_eq!(pending(&[], &MIGRATIONS).map(<[_]>::len), Some(57));
         assert_eq!(
             pending(&recorded(&all[..31]), &MIGRATIONS).map(|rest| rest[0].name),
             Some("m20261119_000033_presence")
@@ -429,8 +430,10 @@ mod tests {
     /// them, and nothing else changes: no row, no grant, no table.
     #[test]
     fn ai_global_seats_migration_only_widens_the_two_checks() {
-        let m = MIGRATIONS.last().expect("AI seats migration is present");
-        assert_eq!(m.name, "m20261128_000057_ai_global_seats");
+        let m = MIGRATIONS
+            .iter()
+            .find(|m| m.name == "m20261128_000057_ai_global_seats")
+            .expect("AI seats migration is present");
         for said in [
             "DROP CONSTRAINT ai_settings_global_seats_check",
             "ADD CONSTRAINT ai_settings_global_seats_check CHECK (global_seats BETWEEN 0 AND 32)",
@@ -452,6 +455,44 @@ mod tests {
             "INSERT",
             "DELETE",
             "DROP TABLE",
+            "DEFAULT",
+        ] {
+            assert!(!statements.contains(absent), "{absent}");
+        }
+    }
+
+    /// The carousel's search window: one table of the AIs' own searches,
+    /// gone with the AI, closed to PUBLIC, and two indexes that tell whether a
+    /// match was made for an account since a moment. No existing row, column
+    /// or grant changes.
+    #[test]
+    fn ai_searches_migration_only_adds_the_table_and_its_indexes() {
+        let m = MIGRATIONS.last().expect("AI searches migration is present");
+        assert_eq!(m.name, "m20261129_000058_ai_searches");
+        for said in [
+            "CREATE TABLE central_identity.ai_searches",
+            "REFERENCES central_identity.ai_players(account_id) ON DELETE CASCADE",
+            "PRIMARY KEY (account_id, format)",
+            "CHECK (since <= asked_at)",
+            "REVOKE ALL ON central_identity.ai_searches FROM PUBLIC",
+            "ON central_identity.ranked_matches(account_a, created_at)",
+            "ON central_identity.ranked_matches(account_b, created_at)",
+        ] {
+            assert!(m.sql.contains(said), "{said}");
+        }
+        let statements = m
+            .sql
+            .lines()
+            .filter(|line| !line.trim_start().starts_with("--"))
+            .collect::<String>();
+        assert_eq!(statements.matches(';').count(), 5, "five statements");
+        for absent in [
+            "GRANT",
+            "UPDATE ",
+            "INSERT ",
+            "DELETE FROM",
+            "DROP",
+            "ALTER",
             "DEFAULT",
         ] {
             assert!(!statements.contains(absent), "{absent}");

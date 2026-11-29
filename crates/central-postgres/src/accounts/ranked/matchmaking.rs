@@ -1,14 +1,18 @@
 //! Same expanding gap windows, six-hour rematch cost and newcomer protection as the league lab.
 //! The oldest and the nearest neighbours are both examined, even in a very large queue.
+//! The carousel judges a pair of AIs by the same [`preference`] (owner, 29.11.2026: AIs
+//! are paired under the conditions people are; `carousel::window`).
 
 use super::{Error, column, statement, unavailable};
 use sea_orm::{ConnectionTrait, DatabaseTransaction, QueryResult, prelude::Uuid};
 
+/// One side of a pair as the queue judges it: the account, the Unix second
+/// its search began, and its queue Elo.
 #[derive(Clone, Copy)]
-struct Seat {
-    id: Uuid,
-    at: i64,
-    elo: i32,
+pub(super) struct Seat {
+    pub(super) id: Uuid,
+    pub(super) at: i64,
+    pub(super) elo: i32,
 }
 
 fn seat(row: &QueryResult) -> Result<Seat, Error> {
@@ -19,7 +23,17 @@ fn seat(row: &QueryResult) -> Result<Seat, Error> {
     })
 }
 
-fn preference(first: Seat, second: Seat, now: i64, sparse: bool, repeats: i32) -> Option<i64> {
+/// Whether two searches may be paired at Unix second `now`, and at what
+/// cost (lower first): none outside the older search's window, or for a
+/// wide gap while the younger has just begun and the older has not waited
+/// long. `sparse` is a field with at most six arrivals in two minutes.
+pub(super) fn preference(
+    first: Seat,
+    second: Seat,
+    now: i64,
+    sparse: bool,
+    repeats: i32,
+) -> Option<i64> {
     let (older, younger) = if (first.at, first.id) <= (second.at, second.id) {
         (first, second)
     } else {

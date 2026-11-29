@@ -14,7 +14,8 @@
 //! It adds a donation once and converts one that came without a rate, by its
 //! euro column alone; it reads the donations' sums and never writes them.
 //! It creates, changes and switches AI players, deletes one only with its
-//! account, never changes one's kind or profile, keeps a runner's offers, and
+//! account, never changes one's kind or profile, keeps a runner's offers and
+//! an AI's carousel search, which it never deletes, and
 //! writes a person's AI consent and how a match with an AI was made once
 //! (`docs/ai-players.md`). It stores AI runner tokens with the accounts they
 //! list and never deletes one, may set only when one was revoked, by whom,
@@ -125,6 +126,7 @@ const REQUIRED_GRANTS: &str = "WITH required(name, privileges, updatable) AS (VA
              ('ai_offers', ARRAY['SELECT','INSERT','DELETE'], ARRAY['session_digest','commitment','renewed_at','expires_at']),
              ('ranked_ticket_ai', ARRAY['SELECT','INSERT'], NULL),
              ('ai_matches', ARRAY['SELECT','INSERT'], NULL),
+             ('ai_searches', ARRAY['SELECT','INSERT'], ARRAY['since','asked_at']),
              ('ai_runner_tokens', ARRAY['SELECT'], ARRAY['revoked_at','revoked_by','last_used_at']),
              ('ai_runner_accounts', ARRAY['SELECT','INSERT'], NULL),
              ('ai_runner_signins', ARRAY['SELECT','INSERT','DELETE'], NULL)),

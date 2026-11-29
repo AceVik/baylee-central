@@ -194,7 +194,7 @@ async fn verify_migrations(operator: &sea_orm::DatabaseConnection) {
             "SELECT count(*)::bigint AS value FROM seaql_migrations"
         )
         .await,
-        56
+        57
     );
 
     history_as_sea_orm_left_it(operator).await;
@@ -332,11 +332,12 @@ async fn history_as_sea_orm_left_it(operator: &sea_orm::DatabaseConnection) {
     assert_seaql_table_shape(operator).await;
     // Rebuild the suffix over the pre-presence schema. Older files would fail if run twice.
     // 000056 and 000057 change only tables dropped here (`ranked_seasons`, `ai_settings`),
-    // so neither needs an undo of its own.
+    // so neither needs an undo of its own; 000058's table and its two indexes on
+    // `ranked_matches` go with the tables they belong to.
     undo_runner_tokens(operator).await;
     operator
         .execute_unprepared(
-            "DROP TABLE central_identity.ai_matches, central_identity.ranked_ticket_ai,
+            "DROP TABLE central_identity.ai_searches, central_identity.ai_matches, central_identity.ranked_ticket_ai,
                         central_identity.ai_offers, central_identity.ai_settings, central_identity.ai_players;
              DROP INDEX central_identity.gateway_sids_ai_match, central_identity.gateway_sids_one_each,
                         central_identity.gateway_sids_one_ranked;
@@ -408,7 +409,7 @@ async fn history_as_sea_orm_left_it(operator: &sea_orm::DatabaseConnection) {
             "SELECT count(*)::bigint AS value FROM public.seaql_migrations"
         )
         .await,
-        56
+        57
     );
     assert_eq!(
         scalar(

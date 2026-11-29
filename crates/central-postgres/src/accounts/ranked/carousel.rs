@@ -2,8 +2,10 @@
 //! between its AI and another AI that offers a deck for the same format.
 //! Central makes one only while no person's ticket waits in that format and
 //! the carousel's caps, both AIs' own caps, `global_seats` and the hosts'
-//! reserve have room. It takes fill-in's locks in fill-in's order: the
-//! settings, then the AIs' rows (here both, in account order), then the
+//! reserve have room, and only with a partner the people's own rule admits:
+//! the queue's Elo window, widening with the asking AI's wait (`window`).
+//! It takes fill-in's locks in fill-in's order: the AI's own search row,
+//! the settings, then the AIs' rows (here both, in account order), then the
 //! host by `allocate_single`'s own locks.
 use super::fill_in::{self, Arranged, OFFERED, TRIES, policy};
 use super::replication::routing::{allocate_single, room_single};
@@ -14,6 +16,7 @@ use central_api::ranked::{Format, ai::Unseated};
 use sea_orm::{ConnectionTrait, DatabaseTransaction, prelude::Uuid};
 
 mod reason;
+mod window;
 use reason::Facts;
 
 /// A carousel match always takes a host that offers a compatibility
@@ -154,11 +157,18 @@ pub(super) async fn seat(
     // runner that asks often holds the settings only when a match is near.
     let settings = ai::settings(db, false).await?;
     let counted = count(db, me, format, &settings).await?;
+    // The AI waits as a person's ticket waits: its search begins with the
+    // first ask that may wait, and goes on while it asks (`window`).
     if let Some(reason) = reason::unseated(&counted.facts) {
+        if reason::searching(&counted.facts, Some(reason)) {
+            window::begin(db, me, format).await?;
+        }
         return Ok(Err(reason));
     }
+    let since = window::begin(db, me, format).await?;
     let reserve = i16::from(settings.host_reserve);
     let candidates = fill_in::eligible(db, me, format, true, settings.drain_minutes, None).await?;
+    let candidates = window::admitted(db, (me, since, counted.elo), format, candidates).await?;
     if candidates.is_empty() || !room_single(db, COMPATIBLE, reserve).await? {
         return Ok(Err(Unseated::Later));
     }
@@ -194,7 +204,11 @@ pub(super) async fn seat(
         if let Some(reason) = reason::unseated(&counted.facts) {
             return Ok(Err(reason));
         }
-        if fill_in::eligible(db, me, format, true, settings.drain_minutes, Some(partner))
+        // Still eligible, and still in the window: with both rows held no
+        // other match is made for either, so neither search can end now.
+        let still = fill_in::eligible(db, me, format, true, settings.drain_minutes, Some(partner))
+            .await?;
+        if window::admitted(db, (me, since, counted.elo), format, still)
             .await?
             .is_empty()
         {
