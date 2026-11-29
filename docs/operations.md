@@ -844,6 +844,18 @@ text.
   the wider settings. Before falling back to one, set `global_seats` to 16 or
   less and `carousel_games` to 8 or less (a plan with `settings` alone), and
   wait until the AIs' live matches are down to that.
+- **The carousel's search window** (migration 000058, 29.11.2026). The
+  carousel pairs two AIs only in the queue's Elo window, which widens with
+  the asking AI's wait ([AI players](ai-players.md) §7). The migration adds
+  `ai_searches` and two indexes on `ranked_matches`; `ops/grants.sql` grants
+  the runtime `SELECT, INSERT` and `UPDATE (since, asked_at)` on the table,
+  which the startup check requires, so grant before the new binary starts,
+  as the deploy hook does. Nothing needs a setting. A binary from before it
+  ignores the table and pairs AIs by the nearest free partner again, at any
+  gap; falling back to one needs no step. While the field is small, a
+  runner asks for some minutes before a far partner is taken: the house
+  levels, which never ask, have always just begun, so a gap above 350 waits
+  until the asking AI has searched two minutes.
 
 ## Deleting and exporting accounts
 

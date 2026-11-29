@@ -73,9 +73,45 @@ pub(super) fn unseated(facts: &Facts) -> Option<Unseated> {
     None
 }
 
+/// Whether the AI asking searches, as a person's ticket waits, when the
+/// carousel answers `reason`: while it may be seated now, and while it must
+/// wait a while for anything but its own full slots. What needs an
+/// administrator, an offer or the next day begins no search and keeps none.
+pub(super) fn searching(facts: &Facts, reason: Option<Unseated>) -> bool {
+    match reason {
+        None => true,
+        Some(Unseated::Later) => facts.live < i64::from(facts.max_games),
+        Some(Unseated::Off | Unseated::Offer | Unseated::Tomorrow) => false,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_wait_for_room_or_a_partner_is_a_search() {
+        let searches = |change: fn(&mut Facts)| {
+            let mut facts = open();
+            change(&mut facts);
+            searching(&facts, unseated(&facts))
+        };
+        assert!(searches(|_| {}));
+        // Waiting for a person to be served, a carousel slot or seats.
+        assert!(searches(|f| f.people = true));
+        assert!(searches(|f| f.carousel_live = 2));
+        assert!(searches(|f| f.seats = 7));
+        // Its own slots full: it could not play, so it does not wait.
+        assert!(!searches(|f| f.live = 2));
+        assert!(!searches(|f| {
+            f.live = 2;
+            f.people = true;
+        }));
+        // Off, no offer, the day's cap.
+        assert!(!searches(|f| f.enabled = false));
+        assert!(!searches(|f| f.offered = false));
+        assert!(!searches(|f| f.carousel_today = 10));
+    }
 
     /// Room for everything: a match may be made.
     fn open() -> Facts {

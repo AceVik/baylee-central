@@ -27,8 +27,10 @@ AI players, accounts with no password that an administrator or the operator
 creates, which fill a lonely person's ranked search and play each other in
 the carousel: [AI players](ai-players.md) holds the design (26.11.2026), the
 implementation pass as built (26 and 27.11.2026) and the adversarial pass,
-each with its evidence, and the three passes that gave a runner's relays a
-budget of their own for 32 AI seats at once (28.11.2026).
+each with its evidence, the three passes that gave a runner's relays a
+budget of their own for 32 AI seats at once (28.11.2026), and those that
+gave the carousel the people's Elo window (29.11.2026; its adversarial pass
+the implementing agent's own).
 
 1. Design: identify assets, caller trust, failure modes and invariants before code.
 2. Implementation: inspect boundaries, default-deny behavior, resource limits,

@@ -271,6 +271,7 @@ pub(super) async fn run(store: &AccountStore, db: &DatabaseConnection, keys: &Se
         [(&ann.0, ann.1), (&ben.0, ben.1)],
     )
     .await;
+    windowing(store, db, &host, &bots).await;
 
     // Clean up: this suite shares the instance. Its administrator's events
     // go too, as the administration's suite pages through every event.
@@ -688,11 +689,13 @@ async fn play_out(
 }
 
 /// Every rating of these accounts in the format back at 1500, so that each
-/// settlement starts from the same gap and differs by its meetings alone.
+/// settlement starts from the same gap and differs by its meetings alone,
+/// and the queue's Elo with it, so that the carousel's window admits the
+/// pair at once again (the placement estimate moves no public point).
 async fn level(db: &DatabaseConnection, accounts: [Uuid; 2]) {
     sql(
         db,
-        "UPDATE central_identity.ranked_ratings SET score = 1500
+        "UPDATE central_identity.ranked_ratings SET score = 1500, placement = 1500, queue_elo = 1500
          WHERE format = 'highlander' AND account_id = ANY($1)",
         vec![accounts.to_vec().into()],
     )
@@ -826,6 +829,243 @@ async fn results_in_work(store: &AccountStore, bots: &Bots, carousel: &[i64]) {
             && f.seat < 2));
         let ids: std::collections::BTreeSet<_> = last.iter().map(|f| f.match_id).collect();
         assert_eq!(ids.len(), 5);
+    }
+}
+
+/// The AI's search in the suite's format: seconds since it began and since
+/// it last asked, none while it has none.
+async fn search(db: &DatabaseConnection, bot: &Bot) -> Option<(i64, i64)> {
+    db.query_one_raw(Statement::from_sql_and_values(
+        DbBackend::Postgres,
+        "SELECT floor(extract(epoch FROM pg_catalog.clock_timestamp() - since))::bigint AS begun,
+           floor(extract(epoch FROM pg_catalog.clock_timestamp() - asked_at))::bigint AS asked
+         FROM central_identity.ai_searches WHERE account_id = $1 AND format = 'highlander'",
+        vec![bot.id().into()],
+    ))
+    .await
+    .unwrap()
+    .map(|row| {
+        (
+            row.try_get("", "begun").unwrap(),
+            row.try_get("", "asked").unwrap(),
+        )
+    })
+}
+
+/// The AI's search as if it began `begun` and last asked `asked` seconds ago.
+async fn waited(db: &DatabaseConnection, bot: &Bot, begun: i32, asked: i32) {
+    sql(
+        db,
+        "UPDATE central_identity.ai_searches
+         SET since = pg_catalog.clock_timestamp() - pg_catalog.make_interval(secs => $2),
+             asked_at = pg_catalog.clock_timestamp() - pg_catalog.make_interval(secs => $3)
+         WHERE account_id = $1 AND format = 'highlander'",
+        vec![
+            bot.id().into(),
+            f64::from(begun).into(),
+            f64::from(asked).into(),
+        ],
+    )
+    .await;
+}
+
+/// The AI's queue Elo in the suite's format, as the queue reads it.
+async fn rate(db: &DatabaseConnection, bot: &Bot, elo: i32) {
+    sql(
+        db,
+        "UPDATE central_identity.ranked_ratings SET queue_elo = $2
+         WHERE format = 'highlander' AND account_id = $1",
+        vec![bot.id().into(), elo.into()],
+    )
+    .await;
+}
+
+/// Every match of these AIs an hour earlier, so that a search dated back
+/// in the test began after the AI's last match, as one of that age would.
+async fn history_back(db: &DatabaseConnection, bots: &[&Bot]) {
+    let ids: Vec<Uuid> = bots.iter().map(|bot| bot.id()).collect();
+    sql(
+        db,
+        "UPDATE central_identity.ranked_matches SET created_at = created_at - interval '1 hour'
+         WHERE account_a = ANY($1) OR account_b = ANY($1)",
+        vec![ids.into()],
+    )
+    .await;
+}
+
+/// The carousel pairs AIs in the people's window (owner, 29.11.2026; the
+/// queue's `matchmaking::preference`). A partner 450 above is refused while
+/// the search is young and, by the newcomer guard, until it has lasted two
+/// minutes; then they play. A seat ends the search and a lapse begins it
+/// anew. A partner that has itself searched long sets the window.
+async fn windowing(store: &AccountStore, db: &DatabaseConnection, host: &Token, bots: &Bots) {
+    set(db, 2, 1000, 8, 2).await;
+    for bot in [&bots.a, &bots.b] {
+        offer(store, bot).await;
+    }
+    history_back(db, &bots.all()).await;
+    // No search left from the scenarios before (moving the history back
+    // would have revived them): each search here is a new row.
+    let ids: Vec<Uuid> = bots.all().iter().map(|bot| bot.id()).collect();
+    sql(
+        db,
+        "DELETE FROM central_identity.ai_searches WHERE account_id = ANY($1)",
+        vec![ids.into()],
+    )
+    .await;
+    // A and B alone (C and the model are off since `racing`), B far above.
+    rate(db, &bots.a, 1500).await;
+    rate(db, &bots.b, 1950).await;
+    refused(store, db, &bots.a, Unseated::Later).await;
+    let (begun, asked) = search(db, &bots.a).await.expect("A searches");
+    assert!(
+        (0..=1).contains(&begun) && (0..=1).contains(&asked),
+        "{begun} {asked}"
+    );
+    // A minute in a sparse field opens the window, but a gap above 350 waits
+    // for the older search to have lasted two minutes while the younger (B,
+    // whose own search ended with its last match) has just begun.
+    waited(db, &bots.a, 61, 0).await;
+    refused(store, db, &bots.a, Unseated::Later).await;
+    let (begun, _) = search(db, &bots.a).await.unwrap();
+    assert!(begun >= 61, "asking again keeps the search: {begun}");
+    waited(db, &bots.a, 121, 0).await;
+    let (seat, partner) = seated(store, db, bots, &bots.a).await;
+    assert_eq!(partner, bots.b.id());
+    void(store, host, seat.match_id).await;
+    // The match ended the search: the next ask begins anew, at 100.
+    refused(store, db, &bots.a, Unseated::Later).await;
+    let (begun, _) = search(db, &bots.a).await.unwrap();
+    assert!(begun <= 1, "a seat ends the search: {begun}");
+    // Not asked for 16 minutes, the search lapsed, however long ago it began.
+    waited(db, &bots.a, 1000, 960).await;
+    refused(store, db, &bots.a, Unseated::Later).await;
+    let (begun, _) = search(db, &bots.a).await.unwrap();
+    assert!(begun <= 1, "a lapsed search begins anew: {begun}");
+
+    // B asks too, and has searched for 130 seconds: the older search sets
+    // the window, so A's fresh ask takes it, as a person's would.
+    refused(store, db, &bots.b, Unseated::Later).await;
+    history_back(db, &[&bots.b]).await;
+    waited(db, &bots.b, 130, 0).await;
+    let (seat, partner) = seated(store, db, bots, &bots.a).await;
+    assert_eq!(partner, bots.b.id());
+    void(store, host, seat.match_id).await;
+    keeping(store, db, host, bots).await;
+}
+
+/// When the AI's search in the suite's format began, to the microsecond.
+async fn began(db: &DatabaseConnection, bot: &Bot) -> String {
+    db.query_one_raw(Statement::from_sql_and_values(
+        DbBackend::Postgres,
+        "SELECT since::text AS since FROM central_identity.ai_searches
+         WHERE account_id = $1 AND format = 'highlander'",
+        vec![bot.id().into()],
+    ))
+    .await
+    .unwrap()
+    .unwrap()
+    .try_get("", "since")
+    .unwrap()
+}
+
+/// A match in another format ends no search; what needs an administrator
+/// or the next day begins no search and keeps none; a near partner goes
+/// before a far one; only AIs search, and the runtime may write a search's
+/// two times and nothing else of it.
+async fn keeping(store: &AccountStore, db: &DatabaseConnection, host: &Token, bots: &Bots) {
+    // A match made for A in Standard after its Highlander search began
+    // leaves that search on: an AI with a free slot searches in each format.
+    waited(db, &bots.a, 0, 0).await;
+    let before = began(db, &bots.a).await;
+    sql(
+        db,
+        "INSERT INTO central_identity.ranked_matches(season_id, format, account_a, account_b,
+           commitment_a, commitment_b, host_id, ranked_epoch, origin, state, finished_at)
+         SELECT season_id, 'standard', account_a, account_b, commitment_a, commitment_b,
+           host_id, ranked_epoch, origin, 'void', pg_catalog.clock_timestamp()
+         FROM central_identity.ranked_matches WHERE $1 IN (account_a, account_b)
+         ORDER BY created_at DESC LIMIT 1",
+        vec![bots.a.id().into()],
+    )
+    .await;
+    refused(store, db, &bots.a, Unseated::Later).await;
+    assert_eq!(began(db, &bots.a).await, before, "another format's match");
+
+    // Switched off or at the day's cap, the ask neither begins nor renews.
+    waited(db, &bots.a, 50, 20).await;
+    enabled(db, &[&bots.a], false).await;
+    refused(store, db, &bots.a, Unseated::Off).await;
+    enabled(db, &[&bots.a], true).await;
+    let today = i32::try_from(
+        count(
+            db,
+            "SELECT count(*) AS n FROM central_identity.ai_matches
+             WHERE arranged = 'carousel'
+               AND created_at >= pg_catalog.date_trunc('day', pg_catalog.clock_timestamp(), 'UTC')",
+            vec![],
+        )
+        .await,
+    )
+    .unwrap();
+    set(db, 2, today, 8, 2).await;
+    refused(store, db, &bots.a, Unseated::Tomorrow).await;
+    set(db, 2, 1000, 8, 2).await;
+    let (begun, asked) = search(db, &bots.a).await.unwrap();
+    assert!(begun >= 50 && asked >= 20, "{begun} {asked}");
+
+    // A near partner goes first: C at 1500 beside B at 1950.
+    enabled(db, &[&bots.c], true).await;
+    offer(store, &bots.c).await;
+    waited(db, &bots.a, 0, 0).await;
+    let (seat, partner) = seated(store, db, bots, &bots.a).await;
+    assert_eq!(partner, bots.c.id());
+    void(store, host, seat.match_id).await;
+    enabled(db, &[&bots.c], false).await;
+
+    // Only AIs search; the runtime may write a search's two times and
+    // nothing else of it, and deletes none (it goes with the account).
+    assert_eq!(
+        count(
+            db,
+            "SELECT count(*) AS n FROM central_identity.ai_searches s WHERE NOT EXISTS
+               (SELECT 1 FROM central_identity.ai_players p WHERE p.account_id = s.account_id)",
+            vec![],
+        )
+        .await,
+        0
+    );
+    let column = |c: &str, p: &str| {
+        format!(
+            "pg_catalog.has_column_privilege('central_runtime', 'central_identity.ai_searches', '{c}', '{p}')"
+        )
+    };
+    let table = |p: &str| {
+        format!(
+            "pg_catalog.has_table_privilege('central_runtime', 'central_identity.ai_searches', '{p}')"
+        )
+    };
+    for (asked, allowed) in [
+        (column("since", "UPDATE"), true),
+        (column("asked_at", "UPDATE"), true),
+        (column("account_id", "UPDATE"), false),
+        (column("format", "UPDATE"), false),
+        (table("INSERT"), true),
+        (table("SELECT"), true),
+        (table("UPDATE"), false),
+        (table("DELETE"), false),
+        (table("TRUNCATE"), false),
+    ] {
+        assert_eq!(
+            count(
+                db,
+                &format!("SELECT ({asked})::integer::bigint AS n"),
+                vec![]
+            )
+            .await,
+            i64::from(allowed),
+            "{asked}"
+        );
     }
 }
 
