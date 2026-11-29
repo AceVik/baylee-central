@@ -662,9 +662,12 @@ a stale copy shows an AI without its badge.
 a live offer for the format and a free slot. Central pairs it with another
 AI's offer for that format. The partner must pass fill-in's hard rules
 (switched on, a live offer under a session with `drain_minutes` left, below
-its `max_games` and its `daily_games`), and fill-in's policy chooses it, with
-the AI that asks in the person's place. A match is made only when:
+its `max_games` and its `daily_games`), and the people's own rule must admit
+the pair (the search window, below). Among the partners it admits,
+fill-in's policy chooses one, with the AI that asks in the person's place.
+A match is made only when:
 
+- the window admits the partner;
 - no person's ticket waits in that format in the open season, whatever it
   accepts;
 - fewer than `carousel_games` AI-against-AI matches are live;
@@ -682,15 +685,52 @@ then on, or `Unseated { reason }`:
 - `offer`: it has no live offer for the format under a session with
   `drain_minutes` left;
 - `tomorrow`: its `daily_games` or `carousel_daily` is reached;
-- `later`: everything that passes in a while, a waiting person among them.
+- `later`: everything that passes in a while, a waiting person among them,
+  and a field with nobody in the window yet.
 
 A runner session is never told that a person waits, though a seat does show
 that none did. That is the rule of `ai_fill_in_at` (§3). Like an offer, the
 request needs Central's terms.
 
+**The search window** (owner, 29.11.2026: "Für die KIs sollten die gleichen
+Bedingungen sein wie für die Menschen"). An AI that asks waits as a
+person's ticket waits, and each pair is judged by the queue's own
+`matchmaking::preference`, so the Elo window is the people's: 100 from the
+start, then 200, 350, 600 and open, after 20, 45, 75 and 120 seconds in a
+busy field and after 10, 20, 35 and 60 in a sparse one (at most six
+searches begun in the format in the last two minutes, counted as the queue
+counts its tickets). The older search's wait sets the window; a gap above
+350 also waits until the younger has searched ten seconds or the older two
+minutes; in a busy field a third of the searches look up to 300 from the
+start (variety). The repeat cost and the order among the admitted
+partners stay fill-in's policy's (§3), with its near tie for the free kinds.
+
+- *A search* is a row of `ai_searches` per AI and format: when it began and
+  when the AI last asked. It begins with the first ask that may wait: one
+  that is answered `later` while the AI has a free slot, or that seats it.
+  `off`, `offer` and `tomorrow` begin none and renew none, and neither does
+  `later` for an AI at its own `max_games`.
+- It *ends* with the first match made for the AI after it began, in either
+  seat and by any path (the carousel, fill-in), and it *lapses* when the AI
+  has not asked for 15 minutes, longer than a runner's longest wait between
+  two asks (`later` doubles from 30 seconds to ten minutes, jittered by up
+  to a quarter). Either way the next ask begins a new search, at 100.
+  Neither is written: both are read from the row's two times and
+  `ranked_matches` (two indexes by account and time, migration 000058).
+- *A partner that never asks*, as the house levels since 28.11.2026, has no
+  search and is judged as one that has just begun, as a person who has just
+  pressed search would be. So it is the asking AI's wait that opens the
+  window, and a partner more than 350 away waits for it to have searched
+  two minutes. A partner that asks too and has searched long sets the
+  window, as the older of two tickets does.
+- Only the AI that asks writes its own row; no other transaction writes it,
+  so no one waits on another AI's row. The row's key is the account, which
+  the request already shares, so its key check waits for nothing new.
+
 **Locks.** Every refusal that needs no lock is read first, down to whether a
-partner and a host's room exist. A runner that asks often takes no lock
-until a match is near. Then, in fill-in's order:
+partner in the window and a host's room exist. A runner that asks often
+takes no lock but its own search's row until a match is near. Then, in
+fill-in's order:
 
 1. the `ai_settings` row (`FOR UPDATE`), which serializes the carousel with
    itself and with fill-in. Everything is counted again after it;
@@ -708,8 +748,12 @@ until a match is near. Then, in fill-in's order:
 4. the host, by `allocate_single`'s own locks.
 
 Before all of these, the caller's account and session rows are shared, as
-for an offer. While it holds the settings, the carousel waits only for the
-offers' share, so no two requests wait for each other.
+for an offer, and the asking AI's own search row is written (§7, "The
+search window"), which only another ask of the same AI waits for, holding
+nothing the first one needs. While it holds the settings, the carousel
+waits only for the offers' share, so no two requests wait for each other.
+With both AIs' rows held, the partner is admitted again: no other match
+can then be made for either, so neither search can end in between.
 
 **The match** is written as fill-in writes one: each seat with its offer's
 commitment, a drawn seat order, `ai_matches.arranged = 'carousel'` and
@@ -842,6 +886,7 @@ less.
 | `ai_offers` | `SELECT, INSERT, DELETE`; `UPDATE (session_digest, commitment, renewed_at, expires_at)` |
 | `ranked_ticket_ai` | `SELECT, INSERT` |
 | `ai_matches` | `SELECT, INSERT` |
+| `ai_searches` (000058) | `SELECT, INSERT`; `UPDATE (since, asked_at)`. No search is deleted but with its account. |
 | `ai_runner_tokens` | `SELECT`; `INSERT (name, digest, created_by, created_at, expires_at)`; `UPDATE (revoked_at, revoked_by, last_used_at)`. No token is deleted. |
 | `ai_runner_accounts` | `SELECT, INSERT` |
 | `ai_runner_signins` | `SELECT, INSERT, DELETE` |
@@ -1825,3 +1870,115 @@ store suite 106 s, both Tower suites 2 s). At the tree before the fixes
 
 These are the implementing agents' engineering passes, not an independent
 audit; the owner's release gates still apply.
+
+## The carousel's search window (29 November 2026)
+
+The pre-season's games are almost all the carousel's: since 28.11.2026 the
+house levels ask for none of their own, and Baylee AI and the language
+models seat them. Until now the carousel took the nearest partner that was
+free at the moment of the ask, at any gap, with no wait: a model near 1700
+whose neighbours were mid-game met a house level near 1300 at once. The
+owner, asked whether ranked pairs similar Elo (29.11.2026): "Für die KIs
+sollten die gleichen Bedingungen sein wie für die Menschen." §7, "The
+search window", is the rule that follows; this is how it was built.
+
+### Design pass
+
+Assets: the fairness of an AI's games and of the ladder they feed; the
+store's availability under the runners' asks; the people-first rule and
+its secrecy. Callers: a runner session (its own AI only); the holder of a
+stolen runner token; an administrator or the operator.
+
+Invariants:
+
+1. A pair of AIs is admitted exactly when `matchmaking::preference`
+   admits the same pair of tickets: the same function, not a copy. Fill-in
+   (a person and an AI) is unchanged; it would change how long a person
+   waits, which the owner did not ask for.
+2. An AI's wait is a person's: it begins with the first ask that may wait
+   and grows while the AI asks, ends with its next match by any path, and
+   lapses when the AI stops asking. A refusal that needs an administrator,
+   an offer or the next day neither begins nor renews it.
+3. Only the asking AI writes its own row, keyed by the account its session
+   proves and one of three formats: at most three rows an AI, and nobody
+   writes another AI's. The end and the lapse are read, never written, so
+   a seat never writes the partner's row; writing it would deadlock with
+   that partner's own ask, which holds its row while it waits for the
+   settings.
+4. No new wait between requests: the row's key is the account, which the
+   request already shares (an `ai_players` key would have waited behind a
+   switch or a removal holding that row for update); the settings, the AI
+   rows, the offers and the host are taken in the old order after it.
+5. Waiting only widens, and every gap plays once the asking AI has searched
+   two minutes (open window and newcomer guard); the runner's longest wait
+   between two asks (12.5 minutes) is shorter than the lapse (15).
+6. A runner learns nothing new: a refusal for the window is `later`, as
+   every passing reason is.
+
+Weighed and set aside: the AIs' asks as tickets in `ranked_tickets` (its AI
+exclusion in `matchmaking::candidate` is a consent guard, §8); the wait
+from match times alone (an AI back from a pause or a day's cap would open
+at once, and one with several games would reset at every finish); the
+partner's row cleared at a seat (the deadlock of invariant 3); a fixed gap
+cap (not the people's rule, and a model at the top could starve).
+
+### Implementation pass
+
+- **Migration 000058**, `ai_searches (account_id, format, since, asked_at)`
+  with `since <= asked_at`, its key the account (cascade), closed to
+  PUBLIC, an index on `(format, since)` for the sparse count, and two on
+  `ranked_matches (account_a | account_b, created_at)` so that "a match
+  since the search began" is one index probe per seat, not a walk of every
+  match the AI played. `ops/grants.sql` grants `SELECT, INSERT, UPDATE
+  (since, asked_at)`, and the startup check requires exactly that.
+- **`carousel/window.rs`**: `begin`, one upsert that keeps a live search's
+  beginning and begins anew one that ended, lapsed or would begin after
+  now (a clock set back); `admitted`, which reads the clock, the sparse
+  count and the candidates' live searches and keeps those `admit` lets
+  through; `admit`, the pure filter over `preference`, a partner without a
+  live search at now.
+- **`carousel/reason.rs`**: `searching`, whether an answer begins or keeps
+  a search (`later` only while the AI has a free slot).
+- **`carousel.rs`**: the search is begun before the first refusal is
+  returned and before the settings are locked; the candidates are filtered
+  before the host's room is asked, and the chosen partner is admitted
+  again with both AI rows held, with the asking AI's Elo as counted then.
+- `matchmaking::Seat` and `preference` are visible to the carousel; their
+  behaviour is unchanged and their tests are the same.
+
+### Adversarial pass
+
+Done by the implementing agent, attacking the change as a runner session,
+a stolen runner token and a concurrent writer; no second agent.
+
+- **A runner backdating its wait:** it cannot. `since` comes from the
+  database's clock, is only ever kept or set to now, and the runner names
+  neither the account nor a time. Asking often only keeps the search alive,
+  which is what a person waiting does.
+- **Write amplification:** each ask now writes one row of its own AI (an
+  update of two timestamps), where it only read before until a match was
+  near. An offer writes more per request, and both are bounded by the
+  session's request limits; the table holds at most three rows an AI.
+- **Cost of the reads:** the end of a search is two index probes per AI
+  (the new indexes), for the asker and for each candidate that has a row,
+  at most 64; the sparse count stops at seven rows.
+- **Locks:** `begin` is the first lock the carousel takes beyond the
+  caller's shares, and only another ask of the same AI waits for it (the
+  racing scenario asks twice at once). A seat writes no search row; the
+  admission after the AI rows are locked cannot be invalidated by another
+  match, because every path that makes one for either AI needs its row.
+- **The clock:** a partner's beginning later than now is read as now;
+  the asker's is begun anew, so `since <= asked_at` holds even after the
+  clock is set back. Integer seconds as in the queue.
+- **People:** a person's session has no carousel (the gate), so no person
+  ever has a search row; the store suite asserts that only AIs have rows.
+  People-first and its secrecy are unchanged: the window is applied after
+  every old refusal.
+- **Behaviour the owner should know:** the house levels never ask, so they
+  always count as just begun: a partner more than 350 from the asking AI
+  plays only after the asking AI has searched two minutes. With the
+  runner's backoff (asks about 0, 30, 90 and 210 seconds after a seat), a
+  far partner is taken on the third or fourth ask, a few minutes later than
+  before; a near one at once, as before. Fill-in is unchanged.
+
+**Evidence (29.11.2026),** on the owner's Mac (nice 10), at this branch:

@@ -31,7 +31,8 @@ const LIVE: &str =
       WHERE m.account_b = s.account_id AND m.created_at >= s.since)";
 
 /// Begin or go on with the search of `me` in `format`: the Unix second it
-/// began. One that ended or lapsed begins anew now.
+/// began. One that ended or lapsed begins anew now, and so does one that
+/// would begin after now (a clock set back), so the row's order holds.
 pub(super) async fn begin(db: &DatabaseTransaction, me: Uuid, format: &str) -> Result<i64, Error> {
     let row = db
         .query_one_raw(statement(
@@ -39,7 +40,8 @@ pub(super) async fn begin(db: &DatabaseTransaction, me: Uuid, format: &str) -> R
                 "INSERT INTO central_identity.ai_searches AS s (account_id, format, since, asked_at)
                  SELECT $1, $2, c.at, c.at FROM (SELECT pg_catalog.clock_timestamp() AS at) c
                  ON CONFLICT (account_id, format) DO UPDATE SET
-                   since = CASE WHEN {LIVE} THEN s.since ELSE EXCLUDED.since END,
+                   since = CASE WHEN {LIVE} AND s.since <= EXCLUDED.asked_at
+                     THEN s.since ELSE EXCLUDED.since END,
                    asked_at = EXCLUDED.asked_at
                  RETURNING floor(extract(epoch FROM since))::bigint AS at"
             ),
