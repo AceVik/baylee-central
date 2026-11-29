@@ -481,6 +481,7 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  min-width: 0;
   padding: 1.3rem 1rem 0.9rem;
   text-align: center;
 }
@@ -502,6 +503,7 @@
   align-items: center;
   justify-content: center;
   gap: 0.1rem;
+  max-width: 100%;
   /* room on both sides, so the label stays in the middle with the
      button beside it */
   padding-inline-start: var(--target);
@@ -516,6 +518,7 @@
 }
 
 .number .tip {
+  flex: none;
   margin-block: 0;
   color: var(--violet);
 }
@@ -537,21 +540,29 @@
   font-size: var(--text-lg);
 }
 
-.share-bar {
-  appearance: none;
-  display: block;
+.share-track {
   width: 100%;
   height: 0.7rem;
   overflow: hidden;
   border: 1px solid var(--edge-soft);
   border-radius: var(--pill);
   background: var(--panel-2);
+}
+
+.share-bar {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: var(--pill);
+  background: transparent;
   accent-color: var(--ok);
   transform-origin: left;
 }
 
 .share-bar::-webkit-progress-bar {
-  background: var(--panel-2);
+  background: transparent;
 }
 
 .share-bar::-webkit-progress-value {
@@ -567,6 +578,15 @@
 @media (max-width: 860px) {
   .numbers {
     grid-template-columns: 1fr 1fr;
+  }
+
+  .number {
+    padding: 1.1rem 0.65rem 0.85rem;
+  }
+
+  .number dd {
+    padding-inline-start: 0;
+    font-size: 0.88rem;
   }
 }
 

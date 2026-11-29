@@ -835,10 +835,18 @@ function page(): void {
   const counters = [...document.querySelectorAll<HTMLElement>("dt[data-count]")];
   if (counters.length > 0 && typeof IntersectionObserver === "function" && matchMedia(MOVING).matches) {
     const write = new Intl.NumberFormat(document.documentElement.lang || "en");
+    for (const node of counters) {
+      node.dataset.final ??= node.textContent ?? "";
+    }
     const run = (node: HTMLElement): void => {
+      if (node.dataset.counted === "1") {
+        return;
+      }
+      node.dataset.counted = "1";
       const end = Number(node.dataset.count);
-      const finalText = node.textContent ?? "";
+      const finalText = node.dataset.final ?? node.textContent ?? "";
       if (!Number.isFinite(end) || end <= 0) {
+        node.textContent = finalText;
         return;
       }
       const began = performance.now();
@@ -853,19 +861,33 @@ function page(): void {
       };
       requestAnimationFrame(step);
     };
-    const seen = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) {
-            seen.unobserve(entry.target);
-            if (entry.target instanceof HTMLElement) run(entry.target);
+    const grid = counters[0]?.closest<HTMLElement>(".numbers");
+    if (grid) {
+      const seen = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((entry) => entry.isIntersecting)) {
+            seen.disconnect();
+            for (const node of counters) run(node);
           }
-        }
-      },
-      { threshold: 0.6 },
-    );
-    for (const node of counters) {
-      seen.observe(node);
+        },
+        { threshold: 0.15 },
+      );
+      seen.observe(grid);
+    } else {
+      const seen = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            if (entry.isIntersecting) {
+              seen.unobserve(entry.target);
+              if (entry.target instanceof HTMLElement) run(entry.target);
+            }
+          }
+        },
+        { threshold: 0.2 },
+      );
+      for (const node of counters) {
+        seen.observe(node);
+      }
     }
   }
 }
