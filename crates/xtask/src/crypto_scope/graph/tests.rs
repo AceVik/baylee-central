@@ -47,7 +47,7 @@ fn graph() -> Value {
             vec!["generic-array", "rand_core", "zeroize"],
         ),
         (DALEK, "4.1.3", vec![], vec!["rand_core", "zeroize"]),
-        (DALEK_X25519, "5.0.0", vec![], vec!["digest", "zeroize"]),
+        (DALEK_X25519, "5.1.0", vec![], vec!["digest", "zeroize"]),
         (
             "hpke",
             "0.15.1",

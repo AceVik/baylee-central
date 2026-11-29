@@ -333,7 +333,9 @@ fn build_gateway_actions(
                     }
                     Ok(_) => notice.set(Some(problem_text(lang, Problem::Failed))),
                     Err(Failure::Rejected | Failure::Forbidden) => needs_reauth.set(true),
-                    Err(failure) => notice.set(Some(problem_text(lang, failure.into()))),
+                    Err(failure) => {
+                        notice.set(Some(problem_text(lang, Problem::outside_sign_in(failure))));
+                    }
                 }
             });
         },
@@ -352,7 +354,9 @@ fn build_gateway_actions(
                     reload_focus.run(None);
                 }
                 Err(Failure::Rejected | Failure::Forbidden) => needs_reauth.set(true),
-                Err(failure) => notice.set(Some(problem_text(lang, failure.into()))),
+                Err(failure) => {
+                    notice.set(Some(problem_text(lang, Problem::outside_sign_in(failure))));
+                }
             }
         });
     });
@@ -365,7 +369,9 @@ fn build_gateway_actions(
                     reload_focus.run(None);
                 }
                 Err(Failure::Rejected | Failure::Forbidden) => needs_reauth.set(true),
-                Err(failure) => notice.set(Some(problem_text(lang, failure.into()))),
+                Err(failure) => {
+                    notice.set(Some(problem_text(lang, Problem::outside_sign_in(failure))));
+                }
             }
         });
     });
@@ -402,7 +408,7 @@ pub fn view(lang: Lang, worker: String) -> AnyView {
                     answer: OwnerAnswer::Gateways { gateways },
                 }) => Ok(gateways),
                 Ok(_) => Err(Problem::Failed),
-                Err(failure) => Err(failure.into()),
+                Err(failure) => Err(Problem::outside_sign_in(failure)),
             };
             list.set(Some(found));
             if let Some(then) = then {
@@ -931,7 +937,10 @@ fn add_panel(
                     notice.set(Some(words::gateways_added(lang)));
                     reload.run(());
                 }
-                Err(failure) => notice.set(Some(problem_text(lang, failure.into()))),
+                Err(Failure::Conflict) => notice.set(Some(words::gateways_taken(lang))),
+                Err(failure) => {
+                    notice.set(Some(problem_text(lang, Problem::outside_sign_in(failure))));
+                }
             }
             busy.set(false);
         });

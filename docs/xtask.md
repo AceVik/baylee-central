@@ -216,6 +216,18 @@ wasm --check` passed in the same container. The resulting WASM SHA-256 is
 `cargo xtask site` takes the committed module (checked against its
 `SHA256SUMS`) and builds none of its own.
 
+**No SIMD** (measured 28.11.2026): the module's Argon2id, the browser's
+key stretching (64 MiB, three passes, four lanes, RustCrypto `argon2` 0.6,
+which has no WebAssembly SIMD path of its own), built once without and once
+with `-C target-feature=+simd128` in a scratch crate, took 133 against
+164 ms in Node 25 (V8) on Apple Silicon, the median of seven alternating
+runs (137 against 169 and 147 against 176 in two repeats): the compiler's
+own vectorisation makes it slower. The module stays without `simd128`,
+which would also lock browsers before Safari 16.4 out of signing in. A
+faster stretch would need a SIMD kernel, which this repository does not
+write itself (no custom cryptographic code); a reviewed crate with one would
+be the owner's decision.
+
 ## The site's assets (`site`)
 
 The server-rendered website (`crates/central-web`, [the proposal](proposals/frontend-rewrite.md))
@@ -235,7 +247,17 @@ is served by `central-web` from `target/site/`, which this task writes:
   addresses of its glue and its module written in (`islands.js`,
   `admin-islands.js`). A public module that holds one of the
   administration's marks (`site::ADMIN_ONLY`), or an administration's that
-  lacks one, fails the build;
+  lacks one, fails the build. Both are built with the toolchain's baseline
+  features and `simd128` off, then shrunk with `wasm-opt -Oz`, which is not
+  given SIMD either, where it is installed (`CENTRAL_REQUIRE_WASM_OPT=1`
+  requires it, as CI does; about 15 % smaller). From 25 to 28.11.2026 they
+  were built with `simd128`. Measured 28.11.2026 on the public module after
+  wasm-bindgen: with it 5 872 428 bytes (Brotli 1 093 039), without
+  5 972 556 (1 103 789), so SIMD made it 1 % smaller after compression, and
+  the compiler used it in about 22 000 places; its effect on hydration was
+  not measured. With it browsers before Safari 16.4 (iOS 15) could not run
+  the islands, and so could not sign in, which the open beta should not
+  cost for 1 %;
 - the stylesheet: `crates/central-web/style/` joined in the order of
   `site::STYLES`, every `url("/assets/<name>")` rewritten to the hashed
   file (a missing one fails);
