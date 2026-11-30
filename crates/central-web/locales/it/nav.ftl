@@ -61,3 +61,6 @@ nav-donate = Dona
 pwa-install-tooltip = Installa Baylee Central come app autonoma per avviarla rapidamente e ricevere notifiche in background.
 strip-l-playing = In partita
 strip-l-online = Online
+strip-human-accounts = Account umani
+strip-ai-accounts = Account IA
+strip-ai-online = IA online

@@ -997,34 +997,34 @@ body:has(dialog[open]) .top {
 /* on phones, 7 figures form 2 balanced rows (4 on row 1, 3 centred on row 2)
    instead of leaving a lonely 7th item on a tall third row */
 @media (max-width: 599.98px) {
-  .strip-inner:has(.strip-list[data-count="7"]) {
+  .strip-inner:has(.strip-list:is([data-count="7"], [data-count="8"])) {
     padding: 0.42rem 0.5rem;
   }
 
-  .strip-list[data-count="7"] {
+  .strip-list:is([data-count="7"], [data-count="8"]) {
     --cols: 4;
     --gap-x: 0.25rem;
 
     gap: 0.4rem var(--gap-x);
   }
 
-  .strip-list[data-count="7"] dt {
+  .strip-list:is([data-count="7"], [data-count="8"], [data-count="9"]) dt {
     gap: 0.2rem;
     font-size: 0.65rem;
     line-height: 1.2;
   }
 
-  .strip-list[data-count="7"] dd {
+  .strip-list:is([data-count="7"], [data-count="8"], [data-count="9"]) dd {
     font-size: 0.9rem;
     line-height: 1.2;
   }
 
-  .strip-list[data-count="7"] .icon {
+  .strip-list:is([data-count="7"], [data-count="8"], [data-count="9"]) .icon {
     inline-size: 0.72rem;
     block-size: 0.72rem;
   }
 
-  .strip-list[data-count="7"] dd > .dot {
+  .strip-list:is([data-count="7"], [data-count="8"], [data-count="9"]) dd > .dot {
     margin-inline-end: 0.28rem;
   }
 }
@@ -1059,17 +1059,17 @@ body:has(dialog[open]) .top {
 }
 
 @media (min-width: 600px) and (max-width: 1099.98px) {
-  .strip-list[data-count="6"] {
+  .strip-list:is([data-count="6"], [data-count="9"]) {
     --cols: 3;
     --gap-x: 0.75rem;
   }
 
-  .strip-list[data-count="7"] {
+  .strip-list:is([data-count="7"], [data-count="8"]) {
     --cols: 4;
     --gap-x: 0.75rem;
   }
 
-  .strip-list:is([data-count="6"], [data-count="7"]) .strip-cell {
+  .strip-list:is([data-count="6"], [data-count="7"], [data-count="8"], [data-count="9"]) .strip-cell {
     flex: 0 0 calc((100% - (var(--cols) - 1) * var(--gap-x)) / var(--cols));
     max-inline-size: none;
   }

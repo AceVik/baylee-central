@@ -130,7 +130,7 @@ fn who(lang: Lang, row: &Row) -> AnyView {
             view! {
                 <a class="handle-link ladder-handle" href=href translate="no">
                     <bdi>{name.clone()}</bdi>
-                    <span class="tag handle-tag">{"#"}{tag}</span>
+                    {row.ai.is_none().then(|| view! { <span class="tag handle-tag">{"#"}{tag}</span> })}
                 </a>
             }
             .into_any()

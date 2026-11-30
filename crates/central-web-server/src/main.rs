@@ -27,7 +27,10 @@ fn settings() -> Result<Config, String> {
                 .take(64 * 1024)
                 .read_to_string(&mut text)
                 .map_err(|_| "the settings could not be read".to_owned())?;
-            serde_json::from_str(&text).map_err(|_| "the settings are malformed".to_owned())?
+            let mut config: Config =
+                serde_json::from_str(&text).map_err(|_| "the settings are malformed".to_owned())?;
+            config.use_service_views(std::env::var_os("STATE_DIRECTORY").as_deref());
+            config
         }
         ["--dev", site] => Config::development(PathBuf::from(site), None),
         ["--dev", site, fallback] => {

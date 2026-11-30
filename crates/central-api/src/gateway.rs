@@ -57,6 +57,18 @@ pub struct GatewayFigures {
     pub activity: GatewayActivity,
 }
 
+/// Public account totals and the number of AI accounts with a live ranked offer.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PublicPopulation {
+    /// Enrolled accounts that belong to people.
+    pub human_accounts: u64,
+    /// Registered AI accounts, including disabled ones.
+    pub ai_accounts: u64,
+    /// Enabled AI accounts with a current offer under a live runner session.
+    pub ai_online: u64,
+}
+
 /// Where a registered gateway stands with Central's administrators. Only an
 /// approved gateway is listed. A pending or approved one signs players in
 /// with a gateway token (the token makes its owner answerable and can be

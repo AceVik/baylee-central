@@ -61,3 +61,6 @@ nav-donate = 捐赠
 pwa-install-tooltip = 将 Baylee Central 安装为独立应用，以便快速启动并接收后台通知。
 strip-l-playing = 游戏中
 strip-l-online = 在线
+strip-human-accounts = 玩家账号
+strip-ai-accounts = AI 账号
+strip-ai-online = AI 在线

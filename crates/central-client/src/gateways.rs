@@ -62,6 +62,24 @@ pub struct PublicFigures {
     pub gateways: Vec<GatewayFigures>,
 }
 
+/// Read separate human and AI totals and the number of enabled AIs online.
+///
+/// # Errors
+/// Refuses malformed replies and reports transport failure.
+pub fn public_population(
+    transport: &impl Transport,
+) -> Result<central_api::gateway::PublicPopulation, Error> {
+    let Response::PublicPopulation { population } =
+        transport.exchange(&Request::PublicPopulation {}, None)?
+    else {
+        return Err(Error::Rejected);
+    };
+    if population.ai_online > population.ai_accounts {
+        return Err(Error::Rejected);
+    }
+    Ok(population)
+}
+
 /// Read one page of the public figures: the number of accounts, and what
 /// online gateways last reported. A gateway the directory lists and this
 /// page does not is one that does not report, not one that is empty.

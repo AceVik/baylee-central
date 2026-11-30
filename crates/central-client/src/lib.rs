@@ -39,6 +39,7 @@ pub use deletion::Deletion;
 pub use email::reset_mail;
 pub use gateways::{
     GatewayRegistration, PublicFigures, gateway_directory, gateway_pulse, public_figures,
+    public_population,
 };
 pub use legacy::{LegacyEnrollment, legacy_login};
 pub use objects::ObjectDocument;

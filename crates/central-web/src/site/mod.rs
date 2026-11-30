@@ -362,6 +362,8 @@ pub struct Snapshot {
     /// The accounts that can sign in, as Central counts them about once a
     /// minute (its public figures).
     pub accounts: Option<u64>,
+    /// Separate Central figures for human accounts, AI accounts and AI availability.
+    pub population: Option<central_api::gateway::PublicPopulation>,
     /// How often the site's pages were opened, where the deployment counts
     /// it (`central-web-server`'s `views`), as it stood at the last minute.
     pub views: Option<crate::data::Views>,

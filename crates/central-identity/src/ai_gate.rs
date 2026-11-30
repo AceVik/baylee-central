@@ -152,6 +152,7 @@ impl ForAi {
             // Public reads.
             | Request::GatewayDirectory { .. }
             | Request::PublicFigures { .. }
+            | Request::PublicPopulation {}
             | Request::PublicFunding {}
             | Request::PublicProfile { .. }
             | Request::FriendInviteInfo { .. } => Self::NoSession,

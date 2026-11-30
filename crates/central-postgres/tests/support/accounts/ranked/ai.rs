@@ -537,10 +537,20 @@ async fn offering(
     // Switched off, it offers nothing; a person's session has no AI requests.
     assert_eq!(ai(store, bot, standard()).await, Err(Error::Rejected));
     assert_eq!(ai(store, pia, AiRequest::Work).await, Err(Error::Rejected));
+    let before = store.public_population().await.unwrap();
+    assert!(before.ai_accounts > 0);
     store.set_ai_enabled(cookie, bot_id, true).await.unwrap();
     let AiResponse::Offered { until: Some(_) } = ai(store, bot, standard()).await.unwrap() else {
         panic!("the offer should stand");
     };
+    let online = store.public_population().await.unwrap();
+    assert_eq!(online.human_accounts, before.human_accounts);
+    assert_eq!(online.ai_accounts, before.ai_accounts);
+    assert_eq!(online.ai_online, before.ai_online + 1);
+    assert_eq!(
+        store.account_count().await.unwrap(),
+        online.human_accounts + online.ai_accounts
+    );
     // An AI never queues as a person.
     assert_eq!(
         queue(store, bot, join(90, AiOpponents::None)).await,

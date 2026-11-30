@@ -212,6 +212,7 @@ impl IdentityService {
             | Request::GatewayHeartbeat { .. }
             | Request::GatewayPulse { .. }
             | Request::PublicFigures { .. }
+            | Request::PublicPopulation {}
             | Request::SetGatewayAdmins { .. }
             | Request::GatewayToken { .. }
             | Request::RankedToken { .. }

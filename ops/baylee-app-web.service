@@ -4,8 +4,8 @@
 # binary and the site in place and restarts it (ops/deploy-hook).
 #
 # The process needs no database, no secret and no write access but the
-# optional count of page views (`views` in /etc/baylee-app/web.json, under
-# the state directory below). It asks GitHub (outbound HTTPS) and Central's
+# count of page views (in the state directory below, or the `views` file
+# in /etc/baylee-app/web.json). It asks GitHub (outbound HTTPS) and Central's
 # browser listener on loopback. Its configuration arrives on standard input,
 # opened by systemd, so the file can stay root's.
 [Unit]

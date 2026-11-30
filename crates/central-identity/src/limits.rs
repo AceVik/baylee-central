@@ -204,6 +204,7 @@ fn class(request: &Request) -> Class {
             | Request::EnrollmentFinish { .. }
             | Request::GatewayDirectory { .. }
             | Request::PublicFigures { .. }
+            | Request::PublicPopulation {}
             | Request::PublicFunding {}
             | Request::PublicProfile { .. }
             | Request::Challenges {
