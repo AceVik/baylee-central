@@ -2049,8 +2049,8 @@ Nothing of this was rehearsed outside production; rehearse it on a copy first if
 
 What is built is in [profile pictures](profile-pictures.md); the owner's
 decisions of 12.11.2026 are in the
-[proposal](dependency-proposal/profile-picture.md) (§0 and §0.8). Not
-deployed yet. A fresh `central-picture-worker` converts each upload in its
+[proposal](dependency-proposal/profile-picture.md) (§0 and §0.8). A fresh
+`central-picture-worker` converts each upload in its
 own sandboxed unit; for an animation it starts ffmpeg inside that unit.
 
 **Once, before the first deploy with pictures** (the owner's steps; read
