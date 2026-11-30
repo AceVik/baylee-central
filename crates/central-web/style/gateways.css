@@ -5,6 +5,44 @@
    860 px (the bar stays in sight) and 1100 px (three columns, and the
    list has the room for its rows). */
 
+.gw-pair-panel {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.gw-pair-card {
+  display: grid;
+  gap: var(--space-3);
+  margin-block-end: var(--space-4);
+}
+
+.gw-pair-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.gw-pair-origin {
+  margin: 0;
+}
+
+.gw-pair-code {
+  margin: var(--space-2) 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--gold) 12%, transparent);
+  font: 700 1.75rem / 1.1 var(--mono);
+  letter-spacing: 0.12em;
+  text-align: center;
+}
+
+.gw-pair-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
 /* ---- the directory in numbers ------------------------------------------------
    Four tiles, equal and centred: four in a row, two and two on a phone; one
    alone (no gateway reports anything) stands in the middle. */

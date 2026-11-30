@@ -374,6 +374,12 @@
             delete closed.dataset.changing;
             return;
         }
+        if (closed.id === "auth-pair") {
+            delete closed.dataset.origin;
+            document.title = beneath;
+            window.dispatchEvent(new Event("baylee:pair-close"));
+            return;
+        }
         const at = AUTH.exec(location.pathname);
         if (!at)
             return;
@@ -463,6 +469,18 @@
         }
         if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
             return;
+        const gwOpen = target.closest("a[data-gw-open]");
+        if (gwOpen instanceof HTMLAnchorElement && signedIn()) {
+            const origin = gwOpen.dataset.gwOpen ?? "";
+            const pairDialog = authDialog("pair");
+            if (origin !== "" && pairDialog) {
+                event.preventDefault();
+                pairDialog.dataset.origin = origin;
+                show(pairDialog);
+                window.dispatchEvent(new Event("baylee:pair-open"));
+                return;
+            }
+        }
         const link = target.closest("a[href]");
         if (!(link instanceof HTMLAnchorElement) || link.origin !== location.origin || link.target === "_blank")
             return;

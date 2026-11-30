@@ -66,6 +66,7 @@ struct GatewayActions {
     mint: Callback<([u8; 16], String, u16, GatewayScopes)>,
     rename: Callback<([u8; 16], String)>,
     delete: Callback<[u8; 16]>,
+    pair: Callback<String>,
 }
 
 fn filter_and_sort_gateways<'a>(
@@ -286,6 +287,7 @@ fn build_gateway_actions(
     needs_reauth: RwSignal<bool>,
     minting: StoredValue<Option<[u8; 16]>>,
     reload_focus: Callback<Option<String>>,
+    pair_origin: RwSignal<Option<String>>,
 ) -> GatewayActions {
     let revoke = Callback::new(move |(gateway, token): ([u8; 16], [u8; 16])| {
         leptos::task::spawn_local(async move {
@@ -376,11 +378,16 @@ fn build_gateway_actions(
         });
     });
 
+    let pair = Callback::new(move |origin: String| {
+        pair_origin.set(Some(origin));
+    });
+
     GatewayActions {
         revoke,
         mint,
         rename,
         delete,
+        pair,
     }
 }
 
@@ -396,6 +403,7 @@ pub fn view(lang: Lang, worker: String) -> AnyView {
     let sort_by = RwSignal::new(SortBy::Status);
     let visible_limit = RwSignal::new(PAGE_STEP);
     let minting = StoredValue::new(None::<[u8; 16]>);
+    let pair_origin = RwSignal::new(None::<String>);
 
     let load = Callback::new(move |then: Option<String>| {
         leptos::task::spawn_local(async move {
@@ -418,7 +426,17 @@ pub fn view(lang: Lang, worker: String) -> AnyView {
     });
     Effect::new(move |_| load.run(None));
 
-    let actions = build_gateway_actions(lang, notice, shown, needs_reauth, minting, load);
+    let actions = build_gateway_actions(
+        lang,
+        notice,
+        shown,
+        needs_reauth,
+        minting,
+        load,
+        pair_origin,
+    );
+    let close_pair = Callback::new(move |()| pair_origin.set(None));
+    let pair_worker = worker.clone();
     let after_reauth = Callback::new(move |()| {
         needs_reauth.set(false);
         notice.set(Some(words::tokens_again(lang)));
@@ -450,6 +468,29 @@ pub fn view(lang: Lang, worker: String) -> AnyView {
             {move || notice.get().map(|text| view! { <p class="meta" role="status">{text}</p> })}
             {token_box(lang, shown, minting)}
             {move || needs_reauth.get().then(|| reauth(lang, worker.clone(), after_reauth))}
+            {move || {
+                pair_origin.get().is_some().then(|| {
+                    let worker = pair_worker.clone();
+                    view! {
+                        <section class="card gw-pair-card" aria-label=words::gw_pair_title(lang)>
+                            <div class="gw-pair-head">
+                                <h3>{words::gw_pair_title(lang)}</h3>
+                                <button
+                                    type="button"
+                                    class="button quiet"
+                                    title=words::dialog_close(lang)
+                                    aria-label=words::dialog_close(lang)
+                                    on:click=move |_| close_pair.run(())
+                                >
+                                    {glyph(glyph::CLOSE)}
+                                </button>
+                            </div>
+                            <p class="small">{words::gw_pair_lead(lang)}</p>
+                            {super::pair::panel(lang, worker, pair_origin, close_pair)}
+                        </section>
+                    }
+                })
+            }}
             {body}
         </section>
     }
@@ -529,13 +570,22 @@ fn gateway_title_control(
 fn gateway_actions_col(
     lang: Lang,
     id: [u8; 16],
+    origin: String,
     deeplink: String,
     confirm_delete: RwSignal<bool>,
     delete_gw: Callback<[u8; 16]>,
+    pair_gw: Callback<String>,
 ) -> impl IntoView {
+    let on_open = move |ev: leptos::ev::MouseEvent| {
+        if ev.button() != 0 || ev.meta_key() || ev.ctrl_key() || ev.shift_key() || ev.alt_key() {
+            return;
+        }
+        ev.prevent_default();
+        pair_gw.run(origin.clone());
+    };
     view! {
         <div class="gw-actions-col">
-            <a class="button" href=deeplink title=words::gw_deeplink(lang)>
+            <a class="button" href=deeplink title=words::gw_deeplink(lang) on:click=on_open>
                 {glyph(glyph::EXTERNAL_LINK)}
                 <span>{words::gw_deeplink(lang)}</span>
             </a>
@@ -882,7 +932,7 @@ fn gateway_row(lang: Lang, gateway: &MyGateway, actions: GatewayActions) -> AnyV
                         {last_seen_line}
                     </p>
                 </div>
-                {gateway_actions_col(lang, id, deeplink_for(&gateway.origin), confirm_delete, actions.delete)}
+                {gateway_actions_col(lang, id, gateway.origin.clone(), deeplink_for(&gateway.origin), confirm_delete, actions.delete, actions.pair)}
             </div>
             {stats_line}
             <div class="gw-tokens-toggle">

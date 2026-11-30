@@ -10,8 +10,9 @@ use central_crypto::{
     Context, CryptoError,
     chat::{DeviceSecrets, SECRETS_LEN},
     opaque::{Enrollment, Login},
+    pairing::{self, LEN as PAIRING_LEN, PairingSecret, SEALED_LEN, SealBinding},
     proof::{self, Proof, Work},
-    vault::{MasterKey, ObjectContext, RecoveryCode, WrappedMasterKey, WrappingKey},
+    vault::{KeyCheck, MasterKey, ObjectContext, RecoveryCode, WrappedMasterKey, WrappingKey},
 };
 use zeroize::Zeroizing;
 
@@ -479,6 +480,117 @@ fn open_chat(secrets: DeviceSecrets, tag: u32) -> Result<OpenChat, CryptoError> 
     let kept = secrets.to_bytes();
     let chat = central_client::chat::Chat::new(secrets, tag).map_err(|_| CryptoError::Invalid)?;
     Ok(OpenChat { chat, kept })
+}
+
+/// A browser→client pairing under way (`docs/web-accounts.md` §"Pairing"):
+/// holds the unwrapped master key, its account context, its one-way key check,
+/// and the page's one-time secret `S` carried in the `baylee://pair` link.
+/// Consumed on approval or dropped on cancel/close, wiping every secret.
+pub struct PairingFlow {
+    master: MasterKey,
+    context: Context,
+    key_check: KeyCheck,
+    secret: PairingSecret,
+}
+
+/// What `PairApprove` sends: the 80-byte HPKE-sealed master key and the
+/// 32-byte approval proof under the account's key check.
+pub struct PairApproved {
+    /// Master key sealed to the client's X25519 key under `S` (80 bytes).
+    pub sealed: [u8; SEALED_LEN],
+    /// HMAC-SHA-256 proof under the account's key check (32 bytes).
+    pub proof: [u8; PAIRING_LEN],
+}
+
+/// Open the master key after an OPAQUE sign-in to start a browser→client
+/// pairing: derives the account's 32-byte key check and generates a fresh
+/// 32-byte one-time secret `S`. The master key stays inside [`PairingFlow`].
+///
+/// # Errors
+///
+/// Rejects a malformed or foreign master wrapper, or missing randomness.
+pub fn pair_unlock(
+    state: SignedIn,
+    wrapped_master: &[u8],
+) -> Result<(PairingFlow, [u8; 32], [u8; PAIRING_LEN]), CryptoError> {
+    let SignedIn { key, context } = state;
+    let master = key.unwrap(&WrappedMasterKey::from_bytes(wrapped_master)?)?;
+    let key_check = master.key_check(context)?;
+    let secret = PairingSecret::generate()?;
+    let check_bytes = *key_check.as_bytes();
+    let secret_bytes = *secret.as_bytes();
+    Ok((
+        PairingFlow {
+            master,
+            context,
+            key_check,
+            secret,
+        },
+        check_bytes,
+        secret_bytes,
+    ))
+}
+
+/// Verify a client's pairing claim MAC under `S` and return the `XXX-XXX`
+/// comparison code shown beside Approve.
+///
+/// # Errors
+///
+/// Rejects wrong lengths or an invalid claim MAC.
+pub fn pair_verify_claim(
+    flow: &PairingFlow,
+    handle: &[u8],
+    public_key: &[u8],
+    challenge: &[u8],
+    mac: &[u8],
+) -> Result<String, CryptoError> {
+    let handle: [u8; PAIRING_LEN] = handle.try_into().map_err(|_| CryptoError::Invalid)?;
+    let public_key: [u8; PAIRING_LEN] = public_key.try_into().map_err(|_| CryptoError::Invalid)?;
+    let challenge: [u8; PAIRING_LEN] = challenge.try_into().map_err(|_| CryptoError::Invalid)?;
+    if !pairing::claim_ok(
+        &flow.secret,
+        &endpoint().issuer(),
+        &handle,
+        &public_key,
+        &challenge,
+        mac,
+    ) {
+        return Err(CryptoError::Invalid);
+    }
+    Ok(pairing::comparison_code(&handle, &public_key))
+}
+
+/// Seal the master key to the claimed client's public key under `S` (HPKE PSK
+/// mode) and compute the approval proof under the account's key check.
+/// Consumes `flow`, wiping the master key and `S` immediately.
+///
+/// # Errors
+///
+/// Rejects malformed inputs or an invalid client public key.
+pub fn pair_approve(
+    flow: PairingFlow,
+    handle: &[u8],
+    expires_at: i64,
+    public_key: &[u8],
+    challenge: &[u8],
+) -> Result<PairApproved, CryptoError> {
+    let PairingFlow {
+        master,
+        context,
+        key_check,
+        secret,
+    } = flow;
+    let handle: [u8; PAIRING_LEN] = handle.try_into().map_err(|_| CryptoError::Invalid)?;
+    let public_key: [u8; PAIRING_LEN] = public_key.try_into().map_err(|_| CryptoError::Invalid)?;
+    let challenge: [u8; PAIRING_LEN] = challenge.try_into().map_err(|_| CryptoError::Invalid)?;
+    let binding = SealBinding {
+        context,
+        handle,
+        expires_at,
+    };
+    let sealed = master.seal_for_pairing(&secret, &public_key, &binding)?;
+    let proof = pairing::approval_proof(&key_check, &handle, &public_key, &challenge, &sealed);
+    Ok(PairApproved { sealed, proof })
 }
 
 /// Registration's memory-hard proof of work for the challenge `nonce` at

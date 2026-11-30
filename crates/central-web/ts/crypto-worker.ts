@@ -19,6 +19,8 @@ import init, {
   login_confirm,
   login_finish,
   login_start,
+  pair_approve,
+  pair_unlock,
   password_finish,
   password_start,
   recovery_create,
@@ -32,6 +34,7 @@ import type {
   Enrollment,
   Login,
   LoginKey,
+  Pairing,
   PasswordChange,
   Reset,
   Work,
@@ -70,6 +73,7 @@ let chat: Chat | null = null;
 let work: Work | null = null;
 let reset: Reset | null = null;
 let change: PasswordChange | null = null;
+let pairing: Pairing | null = null;
 
 const bytes = (value: unknown): Uint8Array => {
   if (!Array.isArray(value) || value.length > 1 << 20 || !value.every((b) => Number.isInteger(b) && b >= 0 && b <= 255)) {
@@ -317,6 +321,44 @@ async function step(m: CryptoRequest): Promise<Record<string, unknown>> {
       } finally {
         done.free();
       }
+    }
+    case "pair_unlock": {
+      if (pairing !== null) {
+        pairing.free();
+        pairing = null;
+      }
+      const state = take(key);
+      key = null;
+      pairing = pair_unlock(state, bytes(m.wrapped_master));
+      return { key_check: array(pairing.key_check), secret: array(pairing.secret) };
+    }
+    case "pair_verify_claim": {
+      const code = take(pairing).verify_claim(
+        bytes(m.handle),
+        bytes(m.public_key),
+        bytes(m.challenge),
+        bytes(m.mac),
+      );
+      return { code };
+    }
+    case "pair_approve": {
+      const state = take(pairing);
+      pairing = null;
+      const expiresAt = typeof m.expires_at === "number" && Number.isSafeInteger(m.expires_at) ? BigInt(m.expires_at) : null;
+      if (expiresAt === null) throw new Error("failed");
+      const done = pair_approve(state, bytes(m.handle), expiresAt, bytes(m.public_key), bytes(m.challenge));
+      try {
+        return { sealed: array(done.sealed), proof: array(done.proof) };
+      } finally {
+        done.free();
+      }
+    }
+    case "pair_cancel": {
+      if (pairing !== null) {
+        pairing.free();
+        pairing = null;
+      }
+      return {};
     }
     case "chat_unlock": {
       const state = take(key);

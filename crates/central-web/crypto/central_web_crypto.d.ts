@@ -141,6 +141,51 @@ export class LoginKey {
 }
 
 /**
+ * A finished pairing approval: what `PairApprove` sends.
+ */
+export class PairApproval {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    /**
+     * The 32-byte approval proof under the account's key check.
+     */
+    readonly proof: Uint8Array;
+    /**
+     * The 80-byte HPKE-sealed master key.
+     */
+    readonly sealed: Uint8Array;
+}
+
+/**
+ * A pairing under way in the crypto Worker. Holds the master key and one-time
+ * secret `S` until consumed by [`pair_approve`] or freed on cancel.
+ */
+export class Pairing {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    /**
+     * Verify a client's pairing claim MAC under `S` and return the `XXX-XXX`
+     * comparison code.
+     *
+     * # Errors
+     *
+     * `rejected` if the claim MAC does not verify or any field has the wrong
+     * length.
+     */
+    verify_claim(handle: Uint8Array | number[], public_key: Uint8Array | number[], challenge: Uint8Array | number[], mac: Uint8Array | number[]): string;
+    /**
+     * The account's 32-byte one-way key check (for `SetKeyCheck` if unset).
+     */
+    readonly key_check: Uint8Array;
+    /**
+     * The 32-byte one-time secret `S` carried in `baylee://pair`.
+     */
+    readonly secret: Uint8Array;
+}
+
+/**
  * A password change under way: `login` is KE1 under the current password
  * and `registration` the OPAQUE registration request for the new one, both
  * for `ChangePasswordStart`.
@@ -322,6 +367,27 @@ export function login_finish(state: Login, response: Uint8Array | number[]): Log
 export function login_start(password: string, account: Uint8Array | number[], epoch: bigint): Login;
 
 /**
+ * Seal the master key to the claimed client's key and produce the approval
+ * proof, consuming and wiping the pairing state.
+ *
+ * # Errors
+ *
+ * `rejected` for malformed inputs or an invalid client public key.
+ */
+export function pair_approve(state: Pairing, handle: Uint8Array | number[], expires_at: bigint, public_key: Uint8Array | number[], challenge: Uint8Array | number[]): PairApproval;
+
+/**
+ * Unwrap `BrowserSession`'s `wrapped_master` inside the Worker to begin a
+ * browser→client pairing.
+ *
+ * # Errors
+ *
+ * `rejected` if the wrapper is malformed or does not open; `unavailable`
+ * without randomness.
+ */
+export function pair_unlock(state: LoginKey, wrapped_master: Uint8Array | number[]): Pairing;
+
+/**
  * Finish a password change with `PasswordChallenge`'s KE2 and registration
  * response. A wrong current password is `rejected` here.
  *
@@ -412,6 +478,8 @@ export interface InitOutput {
     readonly __wbg_enrollment_free: (a: number, b: number) => void;
     readonly __wbg_login_free: (a: number, b: number) => void;
     readonly __wbg_loginkey_free: (a: number, b: number) => void;
+    readonly __wbg_pairapproval_free: (a: number, b: number) => void;
+    readonly __wbg_pairing_free: (a: number, b: number) => void;
     readonly __wbg_passwordchange_free: (a: number, b: number) => void;
     readonly __wbg_passwordchanged_free: (a: number, b: number) => void;
     readonly __wbg_recovered_free: (a: number, b: number) => void;
@@ -443,6 +511,13 @@ export interface InitOutput {
     readonly login_message: (a: number) => [number, number];
     readonly login_start: (a: number, b: number, c: number, d: number, e: bigint) => [number, number, number];
     readonly loginkey_message: (a: number) => [number, number];
+    readonly pair_approve: (a: number, b: number, c: number, d: bigint, e: number, f: number, g: number, h: number) => [number, number, number];
+    readonly pair_unlock: (a: number, b: number, c: number) => [number, number, number];
+    readonly pairapproval_proof: (a: number) => [number, number];
+    readonly pairapproval_sealed: (a: number) => [number, number];
+    readonly pairing_key_check: (a: number) => [number, number];
+    readonly pairing_secret: (a: number) => [number, number];
+    readonly pairing_verify_claim: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => [number, number, number, number];
     readonly password_finish: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
     readonly password_start: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number];
     readonly passwordchange_login: (a: number) => [number, number];

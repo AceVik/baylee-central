@@ -35,6 +35,7 @@ mod keep;
 #[cfg(any(not(target_arch = "wasm32"), feature = "admin"))]
 mod moderation;
 pub(crate) mod net;
+mod pair;
 mod password;
 mod picture;
 mod player;
@@ -65,6 +66,8 @@ pub(crate) use contact::ContactForm;
 pub(crate) use impressum::Impressum;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use invite::InviteCard;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) use pair::PairClient;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use player::PlayerProfile;
 #[cfg(not(target_arch = "wasm32"))]

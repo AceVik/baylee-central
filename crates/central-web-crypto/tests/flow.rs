@@ -404,3 +404,90 @@ fn the_proof_of_work_the_worker_searches_is_the_one_central_checks() {
     assert!(work_start(NONCE, 64, 1, 17, 3).is_err());
     assert!(work_start(NONCE, 64, 1, 4, 17).is_err());
 }
+
+#[test]
+fn browser_pairing_round_trips_with_native_client_and_rejects_forged_claims() {
+    use central_crypto::pairing::{self, ClientPairing, PairingSecret, SealBinding};
+    use central_crypto::vault::KeyCheck;
+
+    let server = ServerKeys::generate();
+    let (record, registered) = register(&server, 1);
+
+    let (flow_state, key_check_bytes, secret_bytes) = flow::pair_unlock(
+        signed_in(&server, &record, 1),
+        registered.wrapped_master.as_bytes(),
+    )
+    .unwrap();
+    let secret = PairingSecret::from_bytes(&secret_bytes).unwrap();
+    let key_check = KeyCheck::from_bytes(&key_check_bytes).unwrap();
+
+    // Native client generates an ephemeral key pair + verifier and computes the claim MAC.
+    let handle = [0x42_u8; 32];
+    let expires_at = 1_800_000_300_i64;
+    let client = ClientPairing::generate().unwrap();
+    let challenge = client.challenge();
+    let mac = client.claim_mac(&secret, &flow::endpoint().issuer(), &handle);
+
+    // A tampered MAC is rejected before Approve is shown.
+    let mut bad_mac = mac;
+    bad_mac[0] ^= 1;
+    assert_eq!(
+        flow::pair_verify_claim(
+            &flow_state,
+            &handle,
+            client.public_key(),
+            &challenge,
+            &bad_mac
+        ),
+        Err(CryptoError::Invalid)
+    );
+
+    // Valid claim yields the exact comparison code the native client shows.
+    let code = flow::pair_verify_claim(&flow_state, &handle, client.public_key(), &challenge, &mac)
+        .unwrap();
+    assert_eq!(code, pairing::comparison_code(&handle, client.public_key()));
+
+    // Page approves: seals master key under S (HPKE PSK) and signs proof under key_check.
+    let approved = flow::pair_approve(
+        flow_state,
+        &handle,
+        expires_at,
+        client.public_key(),
+        &challenge,
+    )
+    .unwrap();
+    assert!(pairing::approval_ok(
+        &key_check,
+        &handle,
+        client.public_key(),
+        &challenge,
+        &approved.sealed,
+        &approved.proof,
+    ));
+
+    // Native client opens the sealed master key and decrypts the initial account document.
+    let binding = SealBinding {
+        context: context(1),
+        handle,
+        expires_at,
+    };
+    let master = client.open(&secret, &approved.sealed, &binding).unwrap();
+    let doc = master
+        .open_object(
+            ObjectContext::new(context(1), ACCOUNT, 1).unwrap(),
+            &registered.document,
+        )
+        .unwrap();
+    assert_eq!(doc.as_slice(), DOCUMENT);
+
+    // Wrong expiry in SealBinding cannot open the seal.
+    let bad_binding = SealBinding {
+        expires_at: expires_at + 1,
+        ..binding
+    };
+    assert!(
+        client
+            .open(&secret, &approved.sealed, &bad_binding)
+            .is_err()
+    );
+}
