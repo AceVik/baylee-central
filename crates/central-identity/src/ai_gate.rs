@@ -56,9 +56,7 @@ impl ForAi {
             | Request::TermsStatus
             | Request::GatewayToken { .. }
             | Request::RankedToken { .. } => Self::Allowed,
-            Request::AcceptTerms { subject, .. } => match subject {
-                TermsSubject::Central | TermsSubject::Gateway { .. } => Self::Allowed,
-            },
+            Request::AcceptTerms { subject, .. } => Self::terms(subject),
             Request::Ranked { request } => Self::ranked(request),
             // Everything an account holds or does of its own: its profile,
             // address, password and recovery, social life, presence, tasks,
@@ -152,9 +150,16 @@ impl ForAi {
             // Public reads.
             | Request::GatewayDirectory { .. }
             | Request::PublicFigures { .. }
+            | Request::PublicPopulation {}
             | Request::PublicFunding {}
             | Request::PublicProfile { .. }
             | Request::FriendInviteInfo { .. } => Self::NoSession,
+        }
+    }
+
+    const fn terms(subject: &TermsSubject) -> Self {
+        match subject {
+            TermsSubject::Central | TermsSubject::Gateway { .. } => Self::Allowed,
         }
     }
 

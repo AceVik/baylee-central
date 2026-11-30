@@ -3,7 +3,7 @@
 //! no database, no key and no session.
 
 use std::net::SocketAddr;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 
@@ -34,7 +34,8 @@ pub struct Config {
     #[serde(default)]
     pub verification: Option<String>,
     /// The file the count of page views is kept in (`views.rs`): the one
-    /// file this server writes. Without it no view is counted or shown.
+    /// file this server writes. The baylee.app systemd service uses its
+    /// state directory by default.
     #[serde(default)]
     pub views: Option<PathBuf>,
 }
@@ -48,6 +49,18 @@ fn yes() -> bool {
 pub struct Invalid(pub &'static str);
 
 impl Config {
+    /// Use the managed site's existing state directory, unless the operator
+    /// supplied a count file in the configuration.
+    pub fn use_service_views(&mut self, state: Option<&std::ffi::OsStr>) {
+        if self.views.is_none()
+            && self.origin == "https://baylee.app"
+            && let Some(directory) = state.map(Path::new)
+            && directory.is_absolute()
+        {
+            self.views = Some(directory.join("views.json"));
+        }
+    }
+
     /// Checks what serde cannot: a loopback listener, a plain origin, a
     /// loopback Central, a verification value of plain characters.
     ///
@@ -206,5 +219,30 @@ mod tests {
             );
             assert!(serde_json::from_str::<Config>(&text).is_err(), "{funding}");
         }
+    }
+
+    #[test]
+    fn managed_baylee_website_uses_its_own_page_counter() {
+        let directory = std::ffi::OsStr::new("/var/lib/baylee-app");
+        let mut local = config();
+        local.use_service_views(Some(directory));
+        assert_eq!(local.views, None);
+
+        let mut live = Config {
+            origin: "https://baylee.app".into(),
+            ..config()
+        };
+        live.use_service_views(Some(directory));
+        assert_eq!(
+            live.views,
+            Some(PathBuf::from("/var/lib/baylee-app/views.json"))
+        );
+
+        live.views = Some(PathBuf::from("/var/lib/baylee-app/other.json"));
+        live.use_service_views(Some(directory));
+        assert_eq!(
+            live.views,
+            Some(PathBuf::from("/var/lib/baylee-app/other.json"))
+        );
     }
 }

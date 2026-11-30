@@ -61,3 +61,6 @@ nav-donate = 후원
 pwa-install-tooltip = 빠른 실행과 백그라운드 알림을 위해 Baylee Central을 독립 앱으로 설치하세요.
 strip-l-playing = 게임 중
 strip-l-online = 온라인
+strip-human-accounts = 사람 계정
+strip-ai-accounts = AI 계정
+strip-ai-online = 온라인 AI

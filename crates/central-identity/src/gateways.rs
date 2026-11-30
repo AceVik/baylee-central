@@ -1,5 +1,5 @@
 use super::{Error, IdentityService, Request, Response, Token};
-use central_api::gateway::{GatewayActivity, GatewayMetadata};
+use central_api::gateway::{GatewayActivity, GatewayMetadata, PublicPopulation};
 use std::time::{Duration, Instant};
 
 /// How long the public figures' number of accounts is kept before it is
@@ -8,9 +8,9 @@ pub(super) const FIGURES_SECONDS: u64 = 60;
 
 /// The number of accounts as last counted, and when.
 #[derive(Default)]
-pub(super) struct Counted(Option<(Instant, u64)>);
+pub(super) struct Counted<T>(Option<(Instant, T)>);
 
-impl Counted {
+impl<T: Copy> Counted<T> {
     /// The kept number while it is younger than [`FIGURES_SECONDS`]. Once
     /// it is not, one caller is told to count (`None`) and the time moves
     /// on, so the others answer the earlier number until that count is
@@ -18,7 +18,7 @@ impl Counted {
     /// leaves the earlier number for one more window. Before the first
     /// count there is no number to answer, and every caller counts; the
     /// public budget bounds them.
-    fn fresh(&mut self, now: Instant) -> Option<u64> {
+    fn fresh(&mut self, now: Instant) -> Option<T> {
         match self.0 {
             Some((at, accounts))
                 if now.saturating_duration_since(at) < Duration::from_secs(FIGURES_SECONDS) =>
@@ -33,7 +33,7 @@ impl Counted {
         }
     }
 
-    fn store(&mut self, now: Instant, accounts: u64) {
+    fn store(&mut self, now: Instant, accounts: T) {
         self.0 = Some((now, accounts));
     }
 }
@@ -154,6 +154,14 @@ impl IdentityService {
     /// time.
     async fn public_figures(&self, after: Option<[u8; 16]>) -> Result<Response, Error> {
         let gateways = self.store.gateway_figures(after).await?;
+        let population = self.population().await?;
+        let accounts = population
+            .human_accounts
+            .saturating_add(population.ai_accounts);
+        Ok(Response::PublicFigures { accounts, gateways })
+    }
+
+    async fn population(&self) -> Result<PublicPopulation, Error> {
         let now = Instant::now();
         let kept = self
             .accounts
@@ -164,14 +172,14 @@ impl IdentityService {
             accounts
         } else {
             // The lock is not held across the count.
-            let accounts = self.store.account_count().await?;
+            let accounts = self.store.public_population().await?;
             self.accounts
                 .lock()
                 .map_err(|_| Error::Unavailable)?
                 .store(now, accounts);
             accounts
         };
-        Ok(Response::PublicFigures { accounts, gateways })
+        Ok(accounts)
     }
 
     pub(super) async fn gateway_request(
@@ -191,6 +199,9 @@ impl IdentityService {
                 self.heartbeat(&metadata, Some(activity), bearer).await
             }
             Request::PublicFigures { after } => self.public_figures(after).await,
+            Request::PublicPopulation {} => Ok(Response::PublicPopulation {
+                population: self.population().await?,
+            }),
             Request::SetGatewayAdmins {
                 gateway,
                 expected_revision,

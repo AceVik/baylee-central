@@ -470,6 +470,8 @@ pub enum Trouble {
     Busy,
     /// The session ended.
     SignedOut,
+    /// Central is unavailable for this upload.
+    Unavailable,
     /// Anything else.
     Failed,
 }
@@ -499,6 +501,7 @@ fn trouble_text(lang: Lang, trouble: Trouble) -> &'static str {
         Trouble::Blocked => words::picture_error_blocked(lang),
         Trouble::Busy => words::picture_error_busy(lang),
         Trouble::SignedOut => words::account_signed_out(lang),
+        Trouble::Unavailable => words::error_unavailable(lang),
         Trouble::Refused(_) | Trouble::Failed => words::picture_error_failed(lang),
     }
 }
@@ -543,6 +546,7 @@ fn answered_group(status: u16, text: &str) -> Result<(PictureKey, bool), Trouble
         422 => Err(refusal(text).map_or(Trouble::Failed, Trouble::Refused)),
         401 => Err(Trouble::SignedOut),
         429 => Err(Trouble::Busy),
+        500..=599 => Err(Trouble::Unavailable),
         _ => Err(Trouble::Failed),
     }
 }
@@ -563,9 +567,12 @@ fn answered(status: u16, text: &str) -> Result<Own, Trouble> {
             _ => Err(Trouble::Failed),
         },
         403 if refusal(text) == Some("blocked") => Err(Trouble::Blocked),
+        413 => Err(Trouble::Refused("too_large")),
+        415 => Err(Trouble::Refused("unsupported")),
         422 => Err(refusal(text).map_or(Trouble::Failed, Trouble::Refused)),
         401 => Err(Trouble::SignedOut),
         429 => Err(Trouble::Busy),
+        500..=599 => Err(Trouble::Unavailable),
         _ => Err(Trouble::Failed),
     }
 }

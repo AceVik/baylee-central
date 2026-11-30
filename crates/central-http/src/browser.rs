@@ -724,6 +724,7 @@ impl Budgets {
             // figures are read beside it and spend from the same budget.
             Request::GatewayDirectory { .. }
             | Request::PublicFigures { .. }
+            | Request::PublicPopulation {}
             | Request::PublicFunding {}
             | Request::Challenges {
                 request:

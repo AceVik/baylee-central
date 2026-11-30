@@ -69,7 +69,7 @@ pub(crate) fn strip(cx: &Context<'_>) -> impl IntoView + use<> {
     let lang = cx.lang;
     let number = |n: u64| words::number(lang, n);
     let activity = cx.data.gateways.as_deref().and_then(data::activity_of);
-    let mut cells: Vec<AnyView> = Vec::with_capacity(7);
+    let mut cells: Vec<AnyView> = Vec::with_capacity(9);
 
     cells.push(gateways_cell(lang, cx.data.gateways.as_deref()));
 
@@ -104,7 +104,27 @@ pub(crate) fn strip(cx: &Context<'_>) -> impl IntoView + use<> {
         ));
     }
 
-    if let Some(accounts) = cx.data.accounts {
+    if let Some(population) = cx.data.population {
+        for (glyph, name, value) in [
+            (
+                icons::USER_CHECK,
+                words::strip_human_accounts(lang),
+                population.human_accounts,
+            ),
+            (
+                icons::CPU,
+                words::strip_ai_accounts(lang),
+                population.ai_accounts,
+            ),
+            (
+                icons::BOT,
+                words::strip_ai_online(lang),
+                population.ai_online,
+            ),
+        ] {
+            cells.push(strip_cell(name, glyph, name, number(value).into_any()));
+        }
+    } else if let Some(accounts) = cx.data.accounts {
         cells.push(strip_cell(
             words::strip_accounts(lang),
             icons::USER_CHECK,

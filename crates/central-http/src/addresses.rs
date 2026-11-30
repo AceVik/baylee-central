@@ -94,6 +94,7 @@ impl Budgets {
             }
             Request::GatewayDirectory { .. }
             | Request::PublicFigures { .. }
+            | Request::PublicPopulation {}
             | Request::PublicFunding {} => self.directory.charge(client, now, DIRECTORY, MINUTE),
             _ => true,
         }

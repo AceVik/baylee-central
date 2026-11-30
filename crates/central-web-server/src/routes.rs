@@ -341,12 +341,6 @@ fn page(app: &App, headers: &HeaderMap, page: Page, lang: Lang) -> Response {
         Page::Gone => StatusCode::GONE,
         _ => StatusCode::OK,
     };
-    // a page that exists, opened by a browser for a person
-    if status == StatusCode::OK
-        && let Some(views) = &app.views
-    {
-        views.count(headers);
-    }
     let mut extra: Vec<(&'static str, &str)> = Vec::new();
     if varies(page) {
         extra.push((
@@ -535,7 +529,18 @@ async fn any(
             .insert(header::ALLOW, HeaderValue::from_static("GET, HEAD"));
         return response;
     }
-    conditional(&headers, answer(&app, &headers, &uri))
+    let response = answer(&app, &headers, &uri);
+    if method == Method::GET
+        && response.status() == StatusCode::OK
+        && response
+            .headers()
+            .get(header::CONTENT_TYPE)
+            .is_some_and(|kind| kind == "text/html; charset=utf-8")
+        && let Some(views) = &app.views
+    {
+        views.count(&headers);
+    }
+    conditional(&headers, response)
 }
 
 /// Where an address of the old React build's administration (`/admin…`,

@@ -251,6 +251,13 @@ logs none of it.
 **What is published.** `PublicFigures { after }` needs no credential and
 answers `PublicFigures { accounts, gateways }`:
 
+`PublicPopulation {}` is the companion public request on the same budget.
+It answers `PublicPopulation { population: { human_accounts, ai_accounts,
+ai_online } }`. It uses the same minute-long cache as the legacy account
+total in `PublicFigures`. `ai_online` counts enabled AIs with at least one
+unexpired ranked offer, a live native session and an unrevoked runner token.
+The website shows AI accounts and AI online in separate cells.
+
 - `accounts` is the number of accounts that can sign in: rows with a stored
   credential, which is the administration overview's "enrolled". A
   registration or move that was started and not finished is not counted, an

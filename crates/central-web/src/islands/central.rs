@@ -170,6 +170,7 @@ const fn may_refresh_after(request: &Request) -> bool {
             | Request::DeleteAccountFinish { .. }
             | Request::GatewayDirectory { .. }
             | Request::PublicFigures { .. }
+            | Request::PublicPopulation {}
             | Request::PublicFunding {}
             | Request::Admin {
                 request: AdminRequest::LegacyAccounts,

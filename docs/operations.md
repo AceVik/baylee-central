@@ -1902,17 +1902,19 @@ repository, and the deploy hook builds and installs this site instead
   Take the key out of `/etc/baylee-app/web.json` before the first deploy
   of this build.
 
-  `views` may name a file, for example `/var/lib/baylee-app/views.json`
-  in a directory this user owns (`StateDirectory=baylee-app`, or
-  `ReadWritePaths=` under `ProtectSystem=strict`): the site then counts
+  The systemd service for `https://baylee.app` keeps the public page-view
+  counter in its managed state directory (`views.json`). The optional
+  `views` configuration key may name a different file in a directory
+  owned by the service (`StateDirectory=baylee-app`, or
+  `ReadWritePaths=` under `ProtectSystem=strict`). The site counts
   how often a browser opens one of its pages and shows the number in the
-  start page's strip, and the privacy notice gains its section on it. The
+  global status strip, and the privacy notice gains its section on it. The
   file is the one thing the process ever writes: the number and the day
   the count began, rewritten at most once a minute by a rename beside it,
   and once more at shutdown. Nothing about a request is kept, no address,
   no cookie, not even which page it was
-  (`crates/central-web-server/src/views.rs`). Without `views` nothing is
-  counted, nothing is shown and the process writes nowhere, as before. A
+  (`crates/central-web-server/src/views.rs`). Outside the managed baylee.app
+  service, the counter is enabled only with an explicit file path. A
   file that is malformed, too large or cannot be written stops the start
   with a line that says so; it is never overwritten.
 - **Caddy**: `/api/*` stays as it is (Central's browser listener);
@@ -2047,8 +2049,8 @@ Nothing of this was rehearsed outside production; rehearse it on a copy first if
 
 What is built is in [profile pictures](profile-pictures.md); the owner's
 decisions of 12.11.2026 are in the
-[proposal](dependency-proposal/profile-picture.md) (§0 and §0.8). Not
-deployed yet. A fresh `central-picture-worker` converts each upload in its
+[proposal](dependency-proposal/profile-picture.md) (§0 and §0.8). A fresh
+`central-picture-worker` converts each upload in its
 own sandboxed unit; for an animation it starts ffmpeg inside that unit.
 
 **Once, before the first deploy with pictures** (the owner's steps; read
@@ -2069,7 +2071,8 @@ on the server on 12.11.2026, where neither package was installed):
    `handle /api/v1/picture` block with `max_size 9MiB` before it, as both
    snippets above show (the route itself refuses more than 8 MiB, and
    1 MiB for SVG and ICO, from `Content-Length` before reading).
-5. **The worker's units:** copy `ops/central-picture.socket` and
+5. **The worker's units** (enabled on baylee.app on 30.11.2026):
+   copy `ops/central-picture.socket` and
    `ops/central-picture@.service` to `/etc/systemd/system/`, run
    `systemctl daemon-reload` and `systemctl enable --now
    central-picture.socket`, and give the service
