@@ -2,12 +2,12 @@
   "packages": [
     "adler2@2.0.1",
     "aead@0.6.1",
-    "ahash@0.8.14",
+    "ahash@0.8.15",
     "aho-corasick@1.1.5",
     "aliasable@0.1.3",
     "aligned-vec@0.6.4",
     "aligned@0.4.3",
-    "allocator-api2@0.2.21",
+    "allocator-api2@0.2.22",
     "android_system_properties@0.1.6",
     "any_spawner@0.3.0",
     "anyhow@1.0.105",
@@ -16,7 +16,7 @@
     "argon2@0.5.3",
     "argon2@0.6.0",
     "arrayref@0.3.9",
-    "arrayvec@0.7.8",
+    "arrayvec@0.7.9",
     "arrow-arith@60.0.0",
     "arrow-arith@60.2.0",
     "arrow-array@60.0.0",
@@ -90,7 +90,7 @@
     "bytes@1.12.2",
     "camino@1.2.6",
     "cc@1.11.0",
-    "cc@1.11.3",
+    "cc@1.12.0",
     "cc@1.9.0",
     "cexpr@0.6.0",
     "cfg-if@1.0.5",
@@ -172,7 +172,7 @@
     "ff@0.13.1",
     "fiat-crypto@0.2.9",
     "fiat-crypto@0.3.0",
-    "find-msvc-tools@0.1.15",
+    "find-msvc-tools@0.1.16",
     "flate2@1.1.11",
     "float-cmp@0.9.0",
     "flume@0.12.0",
@@ -450,7 +450,7 @@
     "server_fn_macro_default@0.9.0-rc1",
     "sha1@0.11.0",
     "sha2@0.10.9",
-    "sha2@0.11.2",
+    "sha2@0.11.3",
     "sharded-slab@0.1.7",
     "shlex@1.3.0",
     "shlex@2.0.1",
@@ -618,9 +618,9 @@
     "yoke@0.8.4",
     "yuv@0.8.21",
     "zerocopy-derive@0.7.35",
-    "zerocopy-derive@0.8.65",
+    "zerocopy-derive@0.8.66",
     "zerocopy@0.7.35",
-    "zerocopy@0.8.65",
+    "zerocopy@0.8.66",
     "zerofrom-derive@0.1.8",
     "zerofrom@0.1.8",
     "zeroize@1.9.1",
@@ -633,7 +633,7 @@
     "zerovec@0.11.9",
     "zlib-rs@0.6.9",
     "zmij@1.0.23",
-    "zune-core@0.5.3",
+    "zune-core@0.5.4",
     "zune-jpeg@0.5.15"
   ],
   "scope": "Owner approved HTTP foundation via safe APIs after security checks; crypto and database excluded",
@@ -1068,7 +1068,7 @@
       "zeroize_derive"
     ],
     "zeroize_derive@1.5.0": [],
-    "ahash@0.8.14": [
+    "ahash@0.8.15": [
       "compile-time-rng",
       "const-random",
       "getrandom",
@@ -1082,11 +1082,11 @@
       "alloc",
       "default"
     ],
-    "allocator-api2@0.2.21": [
+    "allocator-api2@0.2.22": [
       "alloc"
     ],
     "android_system_properties@0.1.6": [],
-    "arrayvec@0.7.8": [
+    "arrayvec@0.7.9": [
       "default",
       "std"
     ],
@@ -1221,7 +1221,7 @@
       "parking",
       "std"
     ],
-    "find-msvc-tools@0.1.15": [],
+    "find-msvc-tools@0.1.16": [],
     "flume@0.12.0": [
       "async",
       "futures-core",
@@ -1679,7 +1679,7 @@
       "std"
     ],
     "sha1@0.11.0": [],
-    "sha2@0.11.2": [
+    "sha2@0.11.3": [
       "zeroize"
     ],
     "sharded-slab@0.1.7": [],
@@ -1948,12 +1948,12 @@
       "zerofrom"
     ],
     "yoke-derive@0.8.4": [],
-    "zerocopy@0.8.65": [
+    "zerocopy@0.8.66": [
       "derive",
       "simd",
       "zerocopy-derive"
     ],
-    "zerocopy-derive@0.8.65": [],
+    "zerocopy-derive@0.8.66": [],
     "zerofrom@0.1.8": [
       "derive"
     ],
@@ -2912,7 +2912,7 @@
       "rust-allocator",
       "std"
     ],
-    "zune-core@0.5.3": [
+    "zune-core@0.5.4": [
       "std"
     ],
     "zune-jpeg@0.5.15": [
@@ -2925,7 +2925,7 @@
       "default",
       "std"
     ],
-    "cc@1.11.3": [
+    "cc@1.12.0": [
       "parallel"
     ],
     "errno@0.3.15": [
@@ -3339,6 +3339,23 @@
         "curve25519-dalek@5.1.0 in place of curve25519-dalek@5.0.0"
       ],
       "implied": "Replaces curve25519-dalek@5.0.0 with curve25519-dalek@5.1.0 with identical features (digest, zeroize); cpufeatures@0.3.1 was already approved and compiled. First-party unsafe stays forbidden."
+    },
+    {
+      "approved_on": "2026-11-30",
+      "reason": "owner 26.11.2026: weekly dependency run approved (patch, minor and simple major updates without asking, as long as nothing changes the goal)",
+      "for": "the dependency upgrade of 30.11.2026 (docs/dependency-proposal/upgrade-2026-11-30.md): sha2 0.11.3 in place of the yanked 0.11.2, zune-core 0.5.4 in central-picture-codec, and compatible updates of the lock file",
+      "entries": [
+        "ahash@0.8.15",
+        "allocator-api2@0.2.22",
+        "arrayvec@0.7.9",
+        "cc@1.12.0",
+        "find-msvc-tools@0.1.16",
+        "sha2@0.11.3",
+        "zerocopy@0.8.66",
+        "zerocopy-derive@0.8.66",
+        "zune-core@0.5.4"
+      ],
+      "implied": "Each entry replaces the same package at an older version with the same approved features; no package, feature or build script is new to the graph. sha2 0.11.2 was yanked upstream on 30.11.2026. First-party unsafe stays forbidden. Not a third-party source audit."
     }
   ]
 }

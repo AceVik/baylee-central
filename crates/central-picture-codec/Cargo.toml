@@ -26,7 +26,7 @@ workspace = true
 central-picture = { path = "../central-picture", version = "=0.1.0" }
 png = "=0.18.1"
 zune-jpeg = { version = "=0.5.15", default-features = false, features = ["std"] }
-zune-core = { version = "=0.5.3", default-features = false, features = ["std"] }
+zune-core = { version = "=0.5.4", default-features = false, features = ["std"] }
 gif = { version = "=0.14.2", default-features = false, features = ["std"] }
 image-webp = "=0.2.4"
 resvg = { version = "=0.50.0", default-features = false }

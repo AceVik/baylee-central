@@ -8995,3 +8995,34 @@ Not done here: nothing ran on the server; `baylee-backup` does not call the mode
 thread changes it); production's Central predates them. A gateway registered only after the backup
 is unknown to the restored Central until it registers again, and its new link starts from 0. These
 passes are by the implementing agent and are not an independent audit.
+
+## The dependency upgrade of 30 November 2026
+
+The first run of the weekly dependency task the owner approved on 26.11.2026
+([the inventory](dependency-proposal/upgrade-2026-11-30.md)). Upstream yanked `sha2` 0.11.2 the same
+day, which made `cargo audit --deny warnings` fail on every new run.
+
+Design pass. What the upgrade touches: the hash every crate uses (`sha2` 0.11.3; its fixes are for
+big-endian aarch64 and 32-bit RISC-V backends, none of them our targets), the JPEG decoder's core
+types (`zune-core` 0.5.4 in `central-picture-codec`), build-time helpers (`cc`, `find-msvc-tools`)
+and a few transitive utility crates (`ahash`, `allocator-api2`, `arrayvec`, `zerocopy`), and the
+browser's crypto module, which links `sha2`. What must not move stays where it was: OPAQUE's record
+and protocol (`opaque-ke` 4.0.1 with `opaque-sha2` 0.10.9, `rand` 0.8.8 and `getrandom` 0.2.17
+under it) and the reviewed HPKE seal (`hpke` 0.15.1; 0.15.2 only adds an X-Wing variant that is not
+enabled, so it is not taken). Invariant for the graph: no package and no feature that is not already
+approved and compiled enters it.
+
+Implementation pass: the exact pins in the manifests by hand, then `cargo update` within them;
+`approved-packages.json` replaces the nine older versions with the newer ones, keeps each package's
+approved features, and records the approval; `central-crypto`'s manifest line moves its source
+fingerprint, which is renewed only after the graph and source review recorded in
+`crypto-proposal/bigint-advisory.md`; the browser module was rebuilt with `cargo xtask wasm` on
+x86-64 Linux; the browser test suites take `oxlint` 1.96.0; CI's `cargo-deny-action` moves to
+v2.1.5 (cargo-deny 0.22.2).
+
+Adversarial pass, what was run on the final tree: the policy check, `crypto-scope`, `cargo audit
+--deny warnings` (0.23.0) and `cargo deny check` (0.22.2), the browser suites' `npm run lint` and
+`npm audit`, and clippy `-D warnings` plus the tests of `central-picture-codec`, `central-crypto`
+and `central-api`. The full gate, `postgres`, `smoke` and `wasm --check` run in CI on the pull
+request. What was not done: no source audit of the moved packages, and no run on a Mac. These
+passes are by the implementing agent and are not an independent audit.
