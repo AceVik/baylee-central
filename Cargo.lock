@@ -767,7 +767,7 @@ dependencies = [
  "getrandom 0.4.3",
  "serde",
  "serde_json",
- "sha2 0.11.2",
+ "sha2 0.11.3",
  "url",
  "zeroize",
 ]
@@ -809,7 +809,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.10.9",
- "sha2 0.11.2",
+ "sha2 0.11.3",
  "subtle",
  "thiserror",
  "x25519-dalek",
@@ -825,7 +825,7 @@ dependencies = [
  "roxmltree",
  "serde",
  "serde_json",
- "sha2 0.11.2",
+ "sha2 0.11.3",
  "subtle",
 ]
 
@@ -866,7 +866,7 @@ dependencies = [
  "central-picture",
  "central-postgres",
  "getrandom 0.4.3",
- "sha2 0.11.2",
+ "sha2 0.11.3",
  "subtle",
  "tokio",
  "zeroize",
@@ -902,7 +902,7 @@ dependencies = [
 name = "central-picture"
 version = "0.1.0"
 dependencies = [
- "sha2 0.11.2",
+ "sha2 0.11.3",
 ]
 
 [[package]]
@@ -937,7 +937,7 @@ dependencies = [
  "sea-orm",
  "secrecy",
  "serde",
- "sha2 0.11.2",
+ "sha2 0.11.3",
  "subtle",
  "tokio",
  "url",
@@ -992,7 +992,7 @@ dependencies = [
  "leptos",
  "serde",
  "serde_json",
- "sha2 0.11.2",
+ "sha2 0.11.3",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
@@ -1029,7 +1029,7 @@ dependencies = [
  "central-web",
  "serde",
  "serde_json",
- "sha2 0.11.2",
+ "sha2 0.11.3",
  "tokio",
  "tower",
  "tower-http",
@@ -1577,7 +1577,7 @@ checksum = "6ebaa1a2bf1290ab3bfe5a7b771d050ebffab2711c19a81691c683a5144a25de"
 dependencies = [
  "curve25519-dalek 5.1.0",
  "ed25519",
- "sha2 0.11.2",
+ "sha2 0.11.3",
  "subtle",
  "zeroize",
 ]
@@ -2132,7 +2132,7 @@ dependencies = [
  "hkdf 0.13.0",
  "hybrid-array",
  "rand_core 0.10.1",
- "sha2 0.11.2",
+ "sha2 0.11.3",
  "subtle",
  "x25519-dalek",
  "zeroize",
@@ -4201,9 +4201,9 @@ dependencies = [
 
 [[package]]
 name = "sha2"
-version = "0.11.2"
+version = "0.11.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5b0e5c7d67bc53f435386b2130fdc900488c5703770f6d8a4633060e34288a27"
+checksum = "820083d430c52864bf834423fc988cbcf61685d6f9d22a765a64e3f6cfe3521c"
 dependencies = [
  "cfg-if",
  "cpufeatures 0.3.1",
@@ -4350,7 +4350,7 @@ dependencies = [
  "rustls",
  "serde",
  "serde_json",
- "sha2 0.11.2",
+ "sha2 0.11.3",
  "smallvec",
  "thiserror",
  "time",
@@ -4390,7 +4390,7 @@ dependencies = [
  "quote",
  "serde",
  "serde_json",
- "sha2 0.11.2",
+ "sha2 0.11.3",
  "sqlx-core",
  "sqlx-mysql",
  "sqlx-postgres",
@@ -4420,7 +4420,7 @@ dependencies = [
  "percent-encoding",
  "serde",
  "sha1",
- "sha2 0.11.2",
+ "sha2 0.11.3",
  "sqlx-core",
  "thiserror",
  "time",
@@ -4454,7 +4454,7 @@ dependencies = [
  "rand 0.10.4",
  "serde",
  "serde_json",
- "sha2 0.11.2",
+ "sha2 0.11.3",
  "smallvec",
  "sqlx-core",
  "stringprep",
@@ -5464,7 +5464,7 @@ dependencies = [
  "getrandom 0.4.3",
  "regex",
  "serde_json",
- "sha2 0.11.2",
+ "sha2 0.11.3",
  "ureq",
 ]
 
