@@ -125,7 +125,7 @@ fn player_card(lang: Lang, profile: PublicProfile) -> AnyView {
                     )}
                     <div class="player-hero-meta">
                         <h1><bdi>{profile.display_name.clone()}</bdi></h1>
-                        {handle_with_copy(lang, profile.display_name, tag_hex, false)}
+                        {profile.ai.is_none().then(|| handle_with_copy(lang, profile.display_name, tag_hex, false))}
                         {ai}
                     </div>
                 </div>
@@ -239,6 +239,7 @@ mod tests {
         let shown = owner.with(|| player_card(Lang::En, ai).to_html());
         assert!(shown.contains("Haus-KI · Expert"), "{shown}");
         assert!(shown.contains("ai-badge"), "{shown}");
+        assert!(!shown.contains("#1a2b"), "{shown}");
         assert!(shown.contains(words::player_ai_lead(Lang::En)), "{shown}");
         let shown = owner.with(|| player_card(Lang::En, person).to_html());
         assert!(!shown.contains("ai-badge"), "{shown}");

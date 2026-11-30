@@ -50,6 +50,14 @@ Invariants:
 
 ## 1. Representation
 
+The website shows AI names with their kind badge and uses the existing
+internal discriminator for profile links. Central publishes a separate
+population read with only three counts. It reports enrolled human accounts,
+AI accounts and enabled AI accounts that currently have an unexpired offer
+under a live runner session. An account with offers in several formats
+counts once. The figures share the existing public directory budget and
+cache. No account IDs, offers, session or token data enter this response.
+
 An AI player is an account an administrator creates as an AI on the website
 (owner, 26.11.2026): a name with the `KI-` prefix, a tag, the settings below,
 and no password (§2). A person's account is never converted. Its AI state

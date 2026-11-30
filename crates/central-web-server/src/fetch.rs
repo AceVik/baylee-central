@@ -54,6 +54,7 @@ fn same(one: &Snapshot, other: &Snapshot) -> bool {
         gateways,
         repo,
         accounts,
+        population,
         views,
         funding,
     } = one;
@@ -62,6 +63,7 @@ fn same(one: &Snapshot, other: &Snapshot) -> bool {
         && *gateways == other.gateways
         && *repo == other.repo
         && *accounts == other.accounts
+        && *population == other.population
         && *views == other.views
         && *funding == other.funding
 }
@@ -523,6 +525,7 @@ struct Read {
     /// The gateways, and the number of accounts when Central says it; `None`
     /// when the directory does not come.
     directory: Option<(Vec<Gateway>, Option<u64>)>,
+    population: Option<central_api::gateway::PublicPopulation>,
     /// The donation figures, when Central says them.
     funding: Option<Funding>,
 }
@@ -544,6 +547,14 @@ fn directory(agent: &ureq::Agent, central: std::net::SocketAddr, host: &str, ori
     });
     Read {
         directory,
+        population: match central.ask(&Request::PublicPopulation {}) {
+            Some(Response::PublicPopulation { population })
+                if population.ai_online <= population.ai_accounts =>
+            {
+                Some(population)
+            }
+            _ => None,
+        },
         funding: donations(&central),
     }
 }
@@ -565,6 +576,7 @@ pub fn fallback(dir: Option<&Path>) -> Snapshot {
         gateways: read(dir, "gateways.json"),
         repo: read(dir, "repo.json").unwrap_or_default(),
         accounts: read(dir, "accounts.json"),
+        population: read(dir, "population.json"),
         views: read(dir, "views.json"),
         funding: read(dir, "funding.json"),
     }
@@ -574,6 +586,7 @@ pub fn fallback(dir: Option<&Path>) -> Snapshot {
 /// every gateway's own counts.
 fn forget_figures(snapshot: &mut Snapshot) {
     snapshot.accounts = None;
+    snapshot.population = None;
     for gateway in snapshot.gateways.iter_mut().flatten() {
         gateway.activity = None;
     }
@@ -641,6 +654,7 @@ pub fn spawn(config: &Config, shared: &Shared) {
                         // does not: without Central nobody says it any more.
                         None => forget_figures(snapshot),
                     }
+                    snapshot.population = read.population;
                     // The donation figures are a month's and a sum: a Central
                     // that does not say them leaves the last ones standing.
                     if read.funding.is_some() {

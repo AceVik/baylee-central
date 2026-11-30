@@ -186,6 +186,8 @@ pub enum Request {
         /// Exclusive pagination cursor, or None for the first page.
         after: Option<[u8; 16]>,
     },
+    /// Public, no credential: separate human and AI totals and AI availability.
+    PublicPopulation {},
     /// Public, no credential: the donation figures, sums and counts only
     /// ([`crate::funding`]). Answered with [`Response::PublicFunding`]; served
     /// like [`Request::PublicFigures`], under the same budgets. A sibling of it
@@ -963,6 +965,11 @@ pub enum Response {
         /// is not here, though the directory lists it.
         gateways: Vec<crate::gateway::GatewayFigures>,
     },
+    /// Central's separate account and AI availability figures.
+    PublicPopulation {
+        /// Aggregate counts from the same cached snapshot.
+        population: crate::gateway::PublicPopulation,
+    },
     /// The donation figures ([`Request::PublicFunding`]): totals only, no row of a
     /// single donation, no time of one and nothing about who gave.
     PublicFunding {
@@ -1379,6 +1386,7 @@ impl Response {
             | Self::GatewayRegistered { .. }
             | Self::GatewayDirectory { .. }
             | Self::PublicFigures { .. }
+            | Self::PublicPopulation { .. }
             | Self::PublicFunding { .. }
             | Self::GatewayAdmins { .. }
             | Self::Discovery { .. }

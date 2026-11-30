@@ -3,7 +3,10 @@ use super::{
     AccountStore, Error, NOT_DISABLED, Token, any_origin, number, origins, statement, uuid,
 };
 use central_api::{
-    gateway::{GatewayActivity, GatewayFigures, GatewayListing, GatewayMetadata, validate_origin},
+    gateway::{
+        GatewayActivity, GatewayFigures, GatewayListing, GatewayMetadata, PublicPopulation,
+        validate_origin,
+    },
     is_official_origin,
 };
 use sea_orm::{ConnectionTrait, DatabaseTransaction, TransactionTrait, Value, prelude::Uuid};
@@ -215,6 +218,50 @@ impl AccountStore {
             .ok()
             .and_then(|n| u64::try_from(n).ok())
             .ok_or(Error::Unavailable)
+    }
+
+    /// Counts accounts by kind and enabled AI accounts with a live ranked
+    /// offer. An AI offering several formats contributes one online count.
+    ///
+    /// # Errors
+    /// Unavailable storage.
+    pub async fn public_population(&self) -> Result<PublicPopulation, Error> {
+        let row = self
+            .db
+            .query_one_raw(statement(
+                "SELECT count(*) FILTER (WHERE p.account_id IS NULL) AS humans,
+                    count(*) FILTER (WHERE p.account_id IS NOT NULL) AS ais,
+                    count(*) FILTER (WHERE p.enabled AND EXISTS (
+                        SELECT 1 FROM central_identity.ai_offers o
+                        JOIN central_identity.sessions s
+                          ON s.digest=o.session_digest AND s.account_id=a.id
+                         AND s.credential_revision=a.credential_revision
+                        JOIN central_identity.ai_runner_tokens r ON r.id=s.runner_token
+                        WHERE o.account_id=a.id AND s.kind='native'
+                          AND o.expires_at > pg_catalog.statement_timestamp()
+                          AND s.expires_at > pg_catalog.statement_timestamp()
+                          AND r.revoked_at IS NULL
+                          AND r.expires_at > pg_catalog.statement_timestamp()
+                    )) AS online
+             FROM central_identity.accounts a
+             LEFT JOIN central_identity.ai_players p ON p.account_id=a.id
+             WHERE a.credential IS NOT NULL",
+                vec![],
+            ))
+            .await
+            .map_err(|_| Error::Unavailable)?
+            .ok_or(Error::Unavailable)?;
+        let count = |column| {
+            row.try_get::<i64>("", column)
+                .ok()
+                .and_then(|value| u64::try_from(value).ok())
+                .ok_or(Error::Unavailable)
+        };
+        Ok(PublicPopulation {
+            human_accounts: count("humans")?,
+            ai_accounts: count("ais")?,
+            ai_online: count("online")?,
+        })
     }
 
     /// Authenticate a gateway's redemption credential or a live gateway token

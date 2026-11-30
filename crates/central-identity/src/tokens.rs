@@ -107,6 +107,7 @@ pub const fn credential_operation(request: &Request) -> bool {
         | Request::RegisterGateway { .. }
         | Request::GatewayDirectory { .. }
         | Request::PublicFigures { .. }
+        | Request::PublicPopulation {}
         | Request::PublicFunding {}
         | Request::SetGatewayAdmins { .. }
         | Request::Discover { .. }

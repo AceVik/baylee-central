@@ -142,6 +142,10 @@ impl IdentityService {
                 self.presence_request(request, bearer, surface).await
             }
             Request::PublicFunding {} => self.public_funding(),
+            Request::PublicProfile { handle } => Ok(Response::PublicProfile {
+                profile: Box::new(self.store.public_profile(&handle).await?),
+            }),
+            Request::FriendInviteInfo { code } => self.friend_invite_info(&code).await,
             other => {
                 self.account_dispatch(other, bearer, surface, seen, place)
                     .await
@@ -184,10 +188,6 @@ impl IdentityService {
                 self.send_recovery_backup_mail(bearer, &email, attachment_base64, encrypted, &lang)
                     .await
             }
-            Request::PublicProfile { handle } => Ok(Response::PublicProfile {
-                profile: Box::new(self.store.public_profile(&handle).await?),
-            }),
-            Request::FriendInviteInfo { code } => self.friend_invite_info(&code).await,
             request @ (Request::AccountSummary
             | Request::SetRecovery { .. }
             | Request::SetDisplayName { .. }
@@ -212,6 +212,7 @@ impl IdentityService {
             | Request::GatewayHeartbeat { .. }
             | Request::GatewayPulse { .. }
             | Request::PublicFigures { .. }
+            | Request::PublicPopulation {}
             | Request::SetGatewayAdmins { .. }
             | Request::GatewayToken { .. }
             | Request::RankedToken { .. }

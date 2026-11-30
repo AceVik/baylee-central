@@ -1,7 +1,8 @@
 # Profile pictures
 
 *Built 12.11.2026 on the owner's decisions of the same day
-([proposal §0](dependency-proposal/profile-picture.md)). Not deployed.*
+([proposal §0](dependency-proposal/profile-picture.md)). Enabled on
+baylee.app on 30.11.2026.*
 
 An account may have one profile picture. Everyone can see it, signed in or
 not, wherever its display name is shown. Central keeps it as a 256 × 256

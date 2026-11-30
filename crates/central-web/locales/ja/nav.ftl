@@ -61,3 +61,6 @@ nav-donate = 寄付
 pwa-install-tooltip = Baylee Central をスタンドアロンアプリとしてインストールすると、すばやく起動でき、バックグラウンド通知も受け取れます。
 strip-l-playing = ゲーム中
 strip-l-online = オンライン
+strip-human-accounts = 人間のアカウント
+strip-ai-accounts = AI アカウント
+strip-ai-online = オンラインの AI

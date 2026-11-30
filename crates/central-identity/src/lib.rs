@@ -167,6 +167,7 @@ pub fn browser_operation(request: &Request) -> bool {
         | Request::TermsStatus
         | Request::GatewayDirectory { .. }
         | Request::PublicFigures { .. }
+        | Request::PublicPopulation {}
         | Request::PublicFunding {}
         | Request::AccountSummary
         | Request::SetRecovery { .. }
@@ -387,7 +388,7 @@ pub struct IdentityService {
     limits: Mutex<limits::Limits>,
     /// The public figures' number of accounts and when it was counted
     /// ([`gateways::FIGURES_SECONDS`]); one value, whoever asks.
-    accounts: Mutex<gateways::Counted>,
+    accounts: Mutex<gateways::Counted<central_api::gateway::PublicPopulation>>,
     workers: Arc<Semaphore>,
     terms: Option<central_api::terms::TermsDocument>,
     /// The legacy store, from the cutover until its deadline
