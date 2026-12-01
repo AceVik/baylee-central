@@ -261,13 +261,231 @@ async fn catch_up(f: &Fixture<'_>) -> api::Reward {
     late
 }
 
+async fn gateway_attested_before_close(f: &Fixture<'_>) {
+    // Locked door 24 and non-existent campaigns fail with Conflict; out-of-range door rejects.
+    assert!(matches!(
+        f.store
+            .advent_official_complete(api::GatewayComplete {
+                account_id: f.alice.identity.account,
+                year: YEAR,
+                door: 24,
+            })
+            .await,
+        Err(central_api::Error::Conflict)
+    ));
+    assert!(matches!(
+        f.store
+            .advent_official_complete(api::GatewayComplete {
+                account_id: f.alice.identity.account,
+                year: YEAR + 99,
+                door: 1,
+            })
+            .await,
+        Err(central_api::Error::Conflict)
+    ));
+    assert!(matches!(
+        f.store
+            .advent_official_complete(api::GatewayComplete {
+                account_id: f.alice.identity.account,
+                year: YEAR,
+                door: 0,
+            })
+            .await,
+        Err(central_api::Error::Rejected)
+    ));
+}
+
+async fn gateway_attested_ineligible_and_rollback(f: &Fixture<'_>) {
+    // Unknown account fails cleanly with Conflict.
+    assert!(matches!(
+        f.store
+            .advent_official_complete(api::GatewayComplete {
+                account_id: [9; 16],
+                year: YEAR,
+                door: 3,
+            })
+            .await,
+        Err(central_api::Error::Conflict)
+    ));
+    // Unenrolled/null-credential account cannot earn Advent rewards.
+    let unenrolled: sea_orm::prelude::Uuid =
+        f.db.query_one_raw(Statement::from_string(
+            DbBackend::Postgres,
+            "INSERT INTO central_identity.accounts(legacy_id,username_key)
+             VALUES('advent-unenrolled-check','adventunenrolled')
+             RETURNING id",
+        ))
+        .await
+        .unwrap()
+        .unwrap()
+        .try_get("", "id")
+        .unwrap();
+    let unenrolled_res = f
+        .store
+        .advent_official_complete(api::GatewayComplete {
+            account_id: unenrolled.into_bytes(),
+            year: YEAR,
+            door: 3,
+        })
+        .await;
+    f.db.execute_raw(Statement::from_sql_and_values(
+        DbBackend::Postgres,
+        "DELETE FROM central_identity.accounts WHERE id=$1",
+        [unenrolled.into()],
+    ))
+    .await
+    .unwrap();
+    assert!(matches!(unenrolled_res, Err(central_api::Error::Conflict)));
+
+    // AI account cannot earn Advent rewards through gateway-attested completion.
+    f.db.execute_raw(Statement::from_sql_and_values(
+        DbBackend::Postgres,
+        "INSERT INTO central_identity.ai_players(account_id,kind,profile,label,max_games)
+             VALUES($1,'house','house:sharp','AI Check',1)",
+        [f.observer.account.into()],
+    ))
+    .await
+    .unwrap();
+    let ai_result = f
+        .store
+        .advent_official_complete(api::GatewayComplete {
+            account_id: f.observer.identity.account,
+            year: YEAR,
+            door: 3,
+        })
+        .await;
+    f.db.execute_raw(Statement::from_sql_and_values(
+        DbBackend::Postgres,
+        "DELETE FROM central_identity.ai_players WHERE account_id=$1",
+        [f.observer.account.into()],
+    ))
+    .await
+    .unwrap();
+    assert!(matches!(ai_result, Err(central_api::Error::Conflict)));
+
+    // Interrupted entitlement grant rolls back advent_solutions cleanly.
+    let alice_id = f.alice.account;
+    f.db.execute_unprepared(&format!(
+        "ALTER TABLE central_identity.advent_entitlements ADD CONSTRAINT advent_gateway_pause
+             CHECK (account_id<>'{alice_id}'::uuid OR year<>2105 OR door<>5) NOT VALID"
+    ))
+    .await
+    .unwrap();
+    let blocked = f
+        .store
+        .advent_official_complete(api::GatewayComplete {
+            account_id: f.alice.identity.account,
+            year: YEAR,
+            door: 5,
+        })
+        .await;
+    f.db.execute_unprepared(
+        "ALTER TABLE central_identity.advent_entitlements DROP CONSTRAINT advent_gateway_pause",
+    )
+    .await
+    .unwrap();
+    assert!(blocked.is_err());
+    let row = f
+        .db
+        .query_one_raw(Statement::from_sql_and_values(
+            DbBackend::Postgres,
+            "SELECT EXISTS(SELECT 1 FROM central_identity.advent_solutions WHERE account_id=$1 AND year=2105 AND door=5) AS solved",
+            [alice_id.into()],
+        ))
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(!row.try_get::<bool>("", "solved").unwrap());
+}
+
+async fn gateway_attested_awards(f: &Fixture<'_>, door1_sleeve: &api::Reward) {
+    gateway_attested_ineligible_and_rollback(f).await;
+    // Open door 3 (Sleeve) completes and grants immediately, updating calendar to Claimed.
+    let done3 = f
+        .store
+        .advent_official_complete(api::GatewayComplete {
+            account_id: f.alice.identity.account,
+            year: YEAR,
+            door: 3,
+        })
+        .await
+        .unwrap();
+    assert_eq!(done3.door_state, DoorState::Claimed);
+    assert_eq!(done3.reward.year, YEAR);
+    assert_eq!(done3.reward.door, 3);
+    assert_eq!(done3.reward.kind, api::Kind::Sleeve);
+    assert_eq!(f.claim(&f.alice, 3).await, done3.reward);
+    assert_eq!(state(f).await.0[2].state, DoorState::Claimed);
+
+    // Concurrent idempotent completions on door 4 (Playmat) preserve original earned_at & framing.
+    let (a1, a2, b1) = tokio::join!(
+        f.store.advent_official_complete(api::GatewayComplete {
+            account_id: f.alice.identity.account,
+            year: YEAR,
+            door: 4,
+        }),
+        f.store.advent_official_complete(api::GatewayComplete {
+            account_id: f.alice.identity.account,
+            year: YEAR,
+            door: 4,
+        }),
+        f.store.advent_official_complete(api::GatewayComplete {
+            account_id: f.bob.identity.account,
+            year: YEAR,
+            door: 4,
+        }),
+    );
+    let (a1, a2, b1) = (a1.unwrap(), a2.unwrap(), b1.unwrap());
+    assert_eq!(a1, a2);
+    assert_eq!(a1.door_state, DoorState::Claimed);
+    assert_eq!(a1.reward.kind, api::Kind::Playmat);
+    assert_eq!(a1.reward.asset.mat_framing, Some(material::mat_framing(4)));
+    assert_eq!(a1.reward.id, b1.reward.id);
+
+    // Gateway completion on a door already solved via legacy 0.2.6 Submit returns original reward.
+    let legacy_repeat = f
+        .store
+        .advent_official_complete(api::GatewayComplete {
+            account_id: f.alice.identity.account,
+            year: YEAR,
+            door: 1,
+        })
+        .await
+        .unwrap();
+    assert_eq!(legacy_repeat.door_state, DoorState::Claimed);
+    assert_eq!(legacy_repeat.reward, *door1_sleeve);
+}
+
 pub(super) async fn run(f: &Fixture<'_>) -> (api::Reward, api::Reward) {
     dates(f).await;
+    gateway_attested_before_close(f).await;
     let sleeve = independent_awards(f).await;
     let mat = catch_up(f).await;
     assert_eq!(f.inventory(&f.alice).await.len(), 2);
     assert_eq!(f.inventory(&f.bob).await.len(), 1);
     assert_eq!(f.claim(&f.alice, 1).await, sleeve);
+
+    // Re-open campaign window at day 24 to test gateway-attested completions and closed rejection.
+    f.elapsed(23 * DAY).await;
+    gateway_attested_awards(f, &sleeve).await;
+    assert_eq!(f.inventory(&f.alice).await.len(), 4);
+    assert_eq!(f.inventory(&f.bob).await.len(), 2);
+
+    // After campaign closes, gateway-attested completion fails cleanly on both unsolved and already-solved doors.
+    f.elapsed(37 * DAY).await;
+    for door in [2_u8, 3_u8] {
+        assert!(matches!(
+            f.store
+                .advent_official_complete(api::GatewayComplete {
+                    account_id: f.alice.identity.account,
+                    year: YEAR,
+                    door,
+                })
+                .await,
+            Err(central_api::Error::Conflict)
+        ));
+    }
+
     reused_art(f, &sleeve).await;
     (sleeve, mat)
 }
@@ -300,5 +518,21 @@ async fn reused_art(f: &Fixture<'_>, first: &api::Reward) {
     assert!(
         matches!(f.call(&f.alice,Q::Calendar{year}).await.unwrap(),A::Calendar{doors,..} if doors[0].state==DoorState::Claimed)
     );
-    assert_eq!(f.inventory(&f.alice).await.len(), 2);
+    material::elapsed(f.db, year, 3 * DAY + 120).await;
+    let door4_old = f.claim(&f.alice, 4).await;
+    let door4_new = f
+        .store
+        .advent_official_complete(api::GatewayComplete {
+            account_id: f.alice.identity.account,
+            year,
+            door: 4,
+        })
+        .await
+        .unwrap();
+    assert_eq!(door4_new.door_state, DoorState::Claimed);
+    assert_eq!(door4_new.reward.id, door4_old.id);
+    assert_eq!(door4_new.reward.earned_at, door4_old.earned_at);
+    assert_eq!(door4_new.reward.year, year);
+    assert_eq!(door4_new.reward.door, 4);
+    assert_eq!(f.inventory(&f.alice).await.len(), 4);
 }

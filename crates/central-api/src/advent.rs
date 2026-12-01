@@ -41,6 +41,8 @@ pub const DOORS: u8 = 24;
 pub const PAGE_BYTES: u32 = 192 * 1024;
 /// Largest privately provisioned image.
 pub const MAX_ART_BYTES: u32 = 16 * 1024 * 1024;
+/// Maximum serialized gateway-attested completion request body.
+pub const MAX_COMPLETE_BYTES: usize = 1024;
 
 /// Operator-supplied localized caption or hint.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
@@ -405,4 +407,42 @@ impl AssetMeta {
         }
         Ok(())
     }
+}
+
+/// Gateway-attested completion submitted by the authenticated official bridge.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct GatewayComplete {
+    /// Authenticated Central account identifier (`Identity::account`).
+    pub account_id: Id,
+    /// Campaign year.
+    pub year: u16,
+    /// Door number (`1..=24`).
+    pub door: u8,
+}
+
+impl GatewayComplete {
+    /// Validate bounded door, year and account identifier inputs before storage lookup.
+    ///
+    /// # Errors
+    /// Rejects years outside `i16`, door numbers outside `1..=DOORS` or nil account identifiers.
+    pub fn validate(&self) -> Result<(), crate::Error> {
+        if i16::try_from(self.year).is_err()
+            || !(1..=DOORS).contains(&self.door)
+            || self.account_id == [0; 16]
+        {
+            return Err(crate::Error::Rejected);
+        }
+        Ok(())
+    }
+}
+
+/// Updated door state and permanent reward returned for a gateway-attested completion.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct GatewayCompleted {
+    /// Account door state after recording completion and entitlement (`Claimed`).
+    pub door_state: DoorState,
+    /// Granted or already-earned cosmetic reward for this door.
+    pub reward: Reward,
 }

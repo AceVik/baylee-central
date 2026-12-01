@@ -207,7 +207,25 @@ pub(crate) fn run(
     range_reads(http, owner, &outsider, &reward);
     runtime.block_on(material::elapsed(db, YEAR, 86_460));
     framing::run(http, &outsider, owner);
+    gateway_attested(http, owner, &outsider, bridge, runtime, db);
     runtime.block_on(material::elapsed(db, YEAR, 37 * 86_400));
+    let expired_body = central_api::encode(&api::GatewayComplete {
+        account_id: outsider.identity().account,
+        year: YEAR,
+        door: 24,
+    })
+    .unwrap();
+    let bridge_auth = bridge.bearer();
+    let (expired_status, _, _) = http.raw(
+        "POST /v1/advent/complete",
+        &[
+            ("Content-Type", "application/json"),
+            (central_api::PROTOCOL_HEADER, central_api::PROTOCOL_VERSION),
+            ("Authorization", bridge_auth.as_str()),
+        ],
+        &expired_body,
+    );
+    assert_eq!(expired_status, 409);
     assert_eq!(current(http, owner), preceding);
     assert!(
         matches!(owner.advent(http,Q::Inventory{after:None}).unwrap(),A::Inventory{items,..}if items==[reward.clone()])
@@ -240,4 +258,153 @@ pub(crate) fn run(
         );
     }
     outsider.logout(http).unwrap();
+}
+
+fn gateway_attested_rejections(http: &Http, owner: &Session, outsider: &Session, bridge: &Token) {
+    let bridge_auth = bridge.bearer();
+    let bogus_token = Token::generate().unwrap().bearer();
+    let body = central_api::encode(&api::GatewayComplete {
+        account_id: outsider.identity().account,
+        year: YEAR,
+        door: 4,
+    })
+    .unwrap();
+    // Missing protocol header -> 426.
+    let (status, _, _) = http.raw(
+        "POST /v1/advent/complete",
+        &[
+            ("Content-Type", "application/json"),
+            ("Authorization", bridge_auth.as_str()),
+        ],
+        &body,
+    );
+    assert_eq!(status, 426);
+
+    // Non-bridge callers (anonymous, non-bridge 64-hex token, client JWT bearer) -> 401.
+    let client_jwt = owner
+        .gateway_token(
+            http,
+            "http://127.0.0.1:28766".into(),
+            central_api::wire::GatewayPurpose::Admit,
+        )
+        .unwrap()
+        .0;
+    let client_auth = format!("Bearer {}", client_jwt.expose());
+    for auth in [None, Some(bogus_token.as_str()), Some(client_auth.as_str())] {
+        let mut headers = vec![
+            ("Content-Type", "application/json"),
+            (central_api::PROTOCOL_HEADER, central_api::PROTOCOL_VERSION),
+        ];
+        if let Some(auth) = auth {
+            headers.push(("Authorization", auth));
+        }
+        let (status, _, _) = http.raw("POST /v1/advent/complete", &headers, &body);
+        assert_eq!(status, 401);
+    }
+
+    // Locked door 24 -> 409 Conflict.
+    let locked_body = central_api::encode(&api::GatewayComplete {
+        account_id: outsider.identity().account,
+        year: YEAR,
+        door: 24,
+    })
+    .unwrap();
+    let (status, _, _) = http.raw(
+        "POST /v1/advent/complete",
+        &[
+            ("Content-Type", "application/json"),
+            (central_api::PROTOCOL_HEADER, central_api::PROTOCOL_VERSION),
+            ("Authorization", bridge_auth.as_str()),
+        ],
+        &locked_body,
+    );
+    assert_eq!(status, 409);
+}
+
+fn gateway_attested(
+    http: &Http,
+    owner: &Session,
+    outsider: &Session,
+    bridge: &Token,
+    runtime: &Runtime,
+    db: &DatabaseConnection,
+) {
+    gateway_attested_rejections(http, owner, outsider, bridge);
+    let bridge_auth = bridge.bearer();
+    let body = central_api::encode(&api::GatewayComplete {
+        account_id: outsider.identity().account,
+        year: YEAR,
+        door: 4,
+    })
+    .unwrap();
+    // Advance clock to day 4 so Door 4 (Playmat) is open.
+    runtime.block_on(material::elapsed(db, YEAR, 3 * 86_400 + 60));
+
+    // Without mat-framing capability header: 200 OK with mat_framing omitted.
+    let (status, _, raw_plain) = http.raw(
+        "POST /v1/advent/complete",
+        &[
+            ("Content-Type", "application/json"),
+            (central_api::PROTOCOL_HEADER, central_api::PROTOCOL_VERSION),
+            ("Authorization", bridge_auth.as_str()),
+        ],
+        &body,
+    );
+    assert_eq!(status, 200);
+    let plain: api::GatewayCompleted = central_api::decode(&raw_plain).unwrap();
+    assert_eq!(plain.door_state, api::DoorState::Claimed);
+    assert_eq!(plain.reward.year, YEAR);
+    assert_eq!(plain.reward.door, 4);
+    assert!(plain.reward.asset.mat_framing.is_none());
+
+    // Idempotent retry with mat-framing capability header preserves earned_at and includes framing.
+    let (status, _, raw_framed) = http.raw(
+        "POST /v1/advent/complete",
+        &[
+            ("Content-Type", "application/json"),
+            (central_api::PROTOCOL_HEADER, central_api::PROTOCOL_VERSION),
+            (central_api::advent::framing::CAPABILITY_HEADER, "1"),
+            ("Authorization", bridge_auth.as_str()),
+        ],
+        &body,
+    );
+    assert_eq!(status, 200);
+    let framed: api::GatewayCompleted = central_api::decode(&raw_framed).unwrap();
+    assert_eq!(framed.door_state, api::DoorState::Claimed);
+    assert_eq!(framed.reward.id, plain.reward.id);
+    assert_eq!(framed.reward.earned_at, plain.reward.earned_at);
+    assert_eq!(
+        framed.reward.asset.mat_framing,
+        Some(material::mat_framing(4))
+    );
+
+    // Player session now sees Claimed in Calendar, identical Claim reward, and verified asset bytes.
+    let A::Calendar { doors, .. } = outsider.advent(http, Q::Calendar { year: YEAR }).unwrap()
+    else {
+        panic!("calendar expected");
+    };
+    assert_eq!(doors[3].state, api::DoorState::Claimed);
+    let A::Reward { reward } = outsider
+        .advent(
+            http,
+            Q::Claim {
+                year: YEAR,
+                door: 4,
+            },
+        )
+        .unwrap()
+    else {
+        panic!("reward expected");
+    };
+    assert_eq!(reward, framed.reward);
+    let (_, bytes) = outsider
+        .advent_asset(
+            http,
+            api::AssetScope::Owned {
+                item: framed.reward.id,
+            },
+            None,
+        )
+        .unwrap();
+    assert_eq!(bytes.as_deref(), Some(material::bytes(4).as_slice()));
 }

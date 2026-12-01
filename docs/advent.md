@@ -4,6 +4,8 @@ Central opens one door at midnight in Europe/Berlin on each day from December 1 
 
 A player can request either of two free hints and try a released board as often as they wish. Central evaluates the submitted moves against the privately provisioned board. The first winning submission records the solution and grants its permanent inventory item in the same transaction. A lost response or a closing campaign therefore preserves the earned item. A claim retrieves that reward for presentation, including after closing or changing devices. Repeated claims return the same entitlement. [Tactical rules and validation](advent-puzzles.md)
 
+The authenticated official gateway bridge can also attest a locally verified engine puzzle completion on `POST /v1/advent/complete` (`Authorization: Bearer <bridge>`, `Baylee-Central-Protocol: 3`, optional `baylee-mat-framing: 1`) with `{"account_id":[u8;16],"year":u16,"door":u8}`. Central enforces the same release window and active non-AI account checks, inserts the solution and cosmetic entitlement atomically (`ON CONFLICT DO NOTHING`), and returns `{"door_state":"claimed","reward":...}` idempotently while keeping legacy `advent::Request::Submit` working for older clients.
+
 ## Acquisition and display
 
 The calendar sends an account's door states and release times. During the campaign it can also return the private calendar mosaic. A winning submission adds the fixed reward to the player's inventory. Claiming reveals its title, finish and artwork metadata on the reward screen. The inventory remains available after the campaign. Account deletion cascades to the player's solutions and entitlements.

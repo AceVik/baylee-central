@@ -39,4 +39,27 @@ impl IdentityService {
             response: self.store.advent_table_host(actor, request).await?,
         })
     }
+
+    /// Verify that `bearer` is the configured official gateway bridge credential.
+    ///
+    /// # Errors
+    /// Rejects any credential other than the configured official bridge secret.
+    pub fn require_bridge(&self, bearer: &Token) -> Result<(), Error> {
+        self.bridge(Some(bearer))
+    }
+
+    /// Record an official-gateway-attested Advent door completion and grant its cosmetic reward.
+    ///
+    /// # Errors
+    /// Rejects non-bridge credentials and malformed requests (`Rejected`), unreleased/expired
+    /// doors or ineligible accounts (`Conflict`), and storage failures (`Unavailable`).
+    pub async fn complete_advent_door(
+        &self,
+        bearer: &Token,
+        completion: api::GatewayComplete,
+    ) -> Result<api::GatewayCompleted, Error> {
+        self.bridge(Some(bearer))?;
+        completion.validate()?;
+        self.store.advent_official_complete(completion).await
+    }
 }

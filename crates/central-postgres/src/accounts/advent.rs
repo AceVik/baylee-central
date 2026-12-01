@@ -81,6 +81,22 @@ impl AccountStore {
         db.commit().await.map_err(unavailable)?;
         Ok(response)
     }
+
+    /// Record an official-gateway-attested door completion and grant its reward atomically.
+    ///
+    /// # Errors
+    /// Rejects malformed bounds (`Rejected`), locked/expired/unprovisioned doors or ineligible
+    /// accounts (`Conflict`), and storage failures (`Unavailable`).
+    pub async fn advent_official_complete(
+        &self,
+        completion: api::GatewayComplete,
+    ) -> Result<api::GatewayCompleted, Error> {
+        completion.validate()?;
+        let db = self.db.begin().await.map_err(unavailable)?;
+        let completed = doors::complete_attested(&db, completion).await?;
+        db.commit().await.map_err(unavailable)?;
+        Ok(completed)
+    }
 }
 
 // Concurrent claims use the same account lock as look registration. NO KEY

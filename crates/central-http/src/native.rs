@@ -48,8 +48,10 @@ pub(crate) fn router(identity: Arc<IdentityService>, deployed: bool) -> Router {
         Arc::clone(&budgets),
         unplaced.clone(),
     );
+    let advent = super::advent::router(Arc::clone(&identity), unplaced.clone());
     Router::new()
         .route("/v1/native", post(call))
+        .merge(advent)
         .merge(reports)
         // Above this line every route speaks the protocol; the key set below is public.
         .layer(middleware::from_fn(protocol))
@@ -114,6 +116,14 @@ pub(crate) async fn protocol(request: Request, next: Next) -> Response {
         return next.run(request).await;
     }
     update_required()
+}
+
+/// Whether the peer explicitly advertised Advent playmat framing support (`1`).
+pub(crate) fn accepts_mat_framing(headers: &HeaderMap) -> bool {
+    let mut accepts = headers
+        .get_all(central_api::advent::framing::CAPABILITY_HEADER)
+        .iter();
+    matches!((accepts.next(), accepts.next()), (Some(value), None) if value.as_bytes() == b"1")
 }
 
 /// The protocol a request names: exactly one header, one of
@@ -351,11 +361,7 @@ async fn process(
                 .await?
         }
     };
-    let mut accepts = headers
-        .get_all(central_api::advent::framing::CAPABILITY_HEADER)
-        .iter();
-    if !matches!((accepts.next(), accepts.next()), (Some(value), None) if value.as_bytes() == b"1")
-    {
+    if !accepts_mat_framing(headers) {
         match &mut response {
             wire::Response::Advent { response } => response.omit_framing(),
             wire::Response::AdventHost { response } => response.omit_framing(),
