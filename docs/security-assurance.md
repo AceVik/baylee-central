@@ -8995,3 +8995,32 @@ Not done here: nothing ran on the server; `baylee-backup` does not call the mode
 thread changes it); production's Central predates them. A gateway registered only after the backup
 is unknown to the restored Central until it registers again, and its new link starts from 0. These
 passes are by the implementing agent and are not an independent audit.
+
+## The dependency upgrade of 30 November 2026
+
+The first run of the weekly dependency task the owner approved on 26.11.2026
+([the inventory](dependency-proposal/upgrade-2026-11-30.md)). Little had moved since 25.11.
+
+Design pass. What the upgrade touches: the JPEG decoder's core types (`zune-core` 0.5.4 in
+`central-picture-codec`), build-time helpers (`cc`, `find-msvc-tools`) and a few transitive utility
+crates (`ahash`, `allocator-api2`, `arrayvec`, `zerocopy`), none of them in the browser's crypto
+module. What must not move stays where it was: the hash every crate uses (`sha2` 0.11.1, which
+`main` restored the same day after upstream yanked 0.11.2; 0.11.3 would move `central-crypto`'s
+manifest and waits for the owner), OPAQUE's record and protocol (`opaque-ke` 4.0.1 with
+`opaque-sha2` 0.10.9, `rand` 0.8.8 and `getrandom` 0.2.17 under it) and the reviewed HPKE seal
+(`hpke` 0.15.1; 0.15.2 only adds an X-Wing variant that is not enabled). Invariant for the graph:
+no package and no feature that is not already approved and compiled enters it.
+
+Implementation pass: the exact pin of `zune-core` by hand, then `cargo update` within the pins;
+`approved-packages.json` replaces the eight older versions with the newer ones, keeps each package's
+approved features, and records the approval; nothing in `central-crypto` changes, so `crypto-scope`
+keeps its fingerprint, and nothing in `central-web-crypto`'s graph moves, so the committed
+WebAssembly stays; the browser test suites take `oxlint` 1.96.0; CI's `cargo-deny-action` moves to
+v2.1.5 (cargo-deny 0.22.2).
+
+Adversarial pass, what was run on the final tree: the policy check, `crypto-scope`, `cargo audit
+--deny warnings` (0.23.0) and `cargo deny check` (0.22.2), the browser suites' `npm run lint` and
+`npm audit`, and clippy `-D warnings` plus the tests of `central-picture-codec`. The full gate,
+`postgres`, `smoke` and `wasm --check` run in CI on the pull request. What was not done: no source
+audit of the moved packages, and no run on a Mac. These passes are by the implementing agent and
+are not an independent audit.
