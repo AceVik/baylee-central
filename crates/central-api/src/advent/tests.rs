@@ -101,3 +101,65 @@ fn an_asset_is_a_webp_image_and_nothing_a_browser_would_run() {
     extra["url"] = "https://elsewhere.example/".into();
     assert!(serde_json::from_value::<AssetMeta>(extra).is_err());
 }
+
+#[test]
+fn gateway_complete_validates_bounds_and_strips_framing() {
+    let valid = GatewayComplete {
+        account_id: [7; 16],
+        year: 2026,
+        door: 24,
+    };
+    assert!(valid.validate().is_ok());
+    let encoded = serde_json::to_vec(&valid).unwrap();
+    assert_eq!(
+        serde_json::from_slice::<GatewayComplete>(&encoded).unwrap(),
+        valid
+    );
+    assert!(
+        serde_json::from_slice::<GatewayComplete>(
+            br#"{"account_id":[7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7],"year":2026,"door":24,"extra":1}"#
+        )
+        .is_err()
+    );
+    for invalid in [
+        GatewayComplete {
+            account_id: [0; 16],
+            ..valid
+        },
+        GatewayComplete { door: 0, ..valid },
+        GatewayComplete {
+            door: DOORS + 1,
+            ..valid
+        },
+        GatewayComplete {
+            year: u16::MAX,
+            ..valid
+        },
+    ] {
+        assert!(invalid.validate().is_err(), "{invalid:?}");
+    }
+
+    let mut framed = meta(b"mat");
+    framed.mat_framing = Some(framing::MatFraming::default());
+    let mut completed = GatewayCompleted {
+        door_state: DoorState::Claimed,
+        reward: Reward {
+            id: [9; 16],
+            kind: Kind::Playmat,
+            title: Text {
+                de: "Matte".into(),
+                en: "Mat".into(),
+            },
+            asset: framed,
+            year: 2026,
+            door: 24,
+            earned_at: 1_700_000_000,
+        },
+    };
+    let wire_framed = serde_json::to_value(&completed).unwrap();
+    assert_eq!(wire_framed["door_state"], "claimed");
+    assert!(wire_framed["reward"]["asset"]["mat_framing"].is_object());
+    completed.omit_framing();
+    let wire_plain = serde_json::to_value(&completed).unwrap();
+    assert!(wire_plain["reward"]["asset"].get("mat_framing").is_none());
+}

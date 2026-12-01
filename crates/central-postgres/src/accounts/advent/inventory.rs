@@ -61,13 +61,12 @@ pub(super) async fn grant(
     Ok(())
 }
 
-pub(super) async fn claim(
+pub(super) async fn grant_and_reward(
     db: &DatabaseTransaction,
     me: Uuid,
     year: u16,
     door: u8,
-) -> Result<api::Response, Error> {
-    // An earlier solved row remains collectible even after its campaign closes.
+) -> Result<api::Reward, Error> {
     grant(db, me, year, door).await?;
     let claim_year = i16::try_from(year).map_err(|_| Error::Rejected)?;
     let row = db
@@ -81,7 +80,19 @@ pub(super) async fn claim(
     let mut reward = reward(&row)?;
     reward.year = year;
     reward.door = door;
-    Ok(api::Response::Reward { reward })
+    Ok(reward)
+}
+
+pub(super) async fn claim(
+    db: &DatabaseTransaction,
+    me: Uuid,
+    year: u16,
+    door: u8,
+) -> Result<api::Response, Error> {
+    // An earlier solved row remains collectible even after its campaign closes.
+    Ok(api::Response::Reward {
+        reward: grant_and_reward(db, me, year, door).await?,
+    })
 }
 pub(super) async fn list(
     db: &DatabaseTransaction,

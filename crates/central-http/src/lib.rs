@@ -7,6 +7,7 @@
 #![forbid(unsafe_code)]
 
 mod addresses;
+mod advent;
 mod boundary;
 mod browser;
 mod in_flight;

@@ -133,6 +133,22 @@ pub(super) async fn hint(
         },
     })
 }
+async fn record_solution(
+    db: &DatabaseTransaction,
+    me: Uuid,
+    year: u16,
+    door: u8,
+) -> Result<(), Error> {
+    db.execute_raw(statement(
+        "INSERT INTO central_identity.advent_solutions(account_id,year,door)
+        VALUES($1,$2,$3) ON CONFLICT DO NOTHING",
+        vec![me.into(), year_num(year)?.into(), i16::from(door).into()],
+    ))
+    .await
+    .map_err(unavailable)?;
+    Ok(())
+}
+
 pub(super) async fn submit(
     db: &DatabaseTransaction,
     me: Uuid,
@@ -142,14 +158,49 @@ pub(super) async fn submit(
 ) -> Result<api::Response, Error> {
     let won = board(db, year, door).await?.won(line)?;
     if won {
-        db.execute_raw(statement(
-            "INSERT INTO central_identity.advent_solutions(account_id,year,door)
-            VALUES($1,$2,$3) ON CONFLICT DO NOTHING",
-            vec![me.into(), year_num(year)?.into(), i16::from(door).into()],
-        ))
-        .await
-        .map_err(unavailable)?;
+        record_solution(db, me, year, door).await?;
         super::inventory::grant(db, me, year, door).await?;
     }
     Ok(api::Response::Submission { won })
+}
+
+pub(super) async fn complete_attested(
+    db: &DatabaseTransaction,
+    completion: api::GatewayComplete,
+) -> Result<api::GatewayCompleted, Error> {
+    completion.validate()?;
+    let open = db
+        .query_one_raw(statement(
+            &format!("SELECT 1{RELEASED}"),
+            vec![
+                year_num(completion.year)?.into(),
+                i16::from(completion.door).into(),
+            ],
+        ))
+        .await
+        .map_err(unavailable)?;
+    if open.is_none() {
+        return Err(Error::Conflict);
+    }
+    let me = Uuid::from_bytes(completion.account_id);
+    let account = db
+        .query_one_raw(statement(
+            "SELECT a.id FROM central_identity.accounts a
+             WHERE a.id=$1 AND a.credential IS NOT NULL
+               AND NOT EXISTS (SELECT 1 FROM central_identity.ai_players ai WHERE ai.account_id=a.id)
+             FOR NO KEY UPDATE",
+            vec![me.into()],
+        ))
+        .await
+        .map_err(unavailable)?;
+    if account.is_none() {
+        return Err(Error::Conflict);
+    }
+    record_solution(db, me, completion.year, completion.door).await?;
+    let reward =
+        super::inventory::grant_and_reward(db, me, completion.year, completion.door).await?;
+    Ok(api::GatewayCompleted {
+        door_state: api::DoorState::Claimed,
+        reward,
+    })
 }

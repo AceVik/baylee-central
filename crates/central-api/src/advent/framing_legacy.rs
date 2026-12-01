@@ -60,3 +60,10 @@ impl Response {
         }
     }
 }
+
+impl super::GatewayCompleted {
+    /// Preserve the original wire shape when the transport did not negotiate framing.
+    pub fn omit_framing(&mut self) {
+        self.reward.asset.mat_framing = None;
+    }
+}
