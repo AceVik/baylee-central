@@ -355,7 +355,7 @@
     "pgvector@0.4.2",
     "pico-args@0.5.0",
     "pin-project-internal@1.2.0",
-    "pin-project-lite@0.2.18",
+    "pin-project-lite@0.2.19",
     "pin-project@1.2.0",
     "pkg-config@0.3.34",
     "pluralizer@0.5.0",
@@ -731,7 +731,7 @@
       "tokio-macros",
       "windows-sys"
     ],
-    "pin-project-lite@0.2.18": [],
+    "pin-project-lite@0.2.19": [],
     "serde_core@1.0.229": [
       "alloc",
       "default",
@@ -3355,6 +3355,15 @@
         "zune-core@0.5.4"
       ],
       "implied": "Each entry replaces the same package at an older version with the same approved features; no package, feature or build script is new to the graph. First-party unsafe stays forbidden. Not a third-party source audit."
+    },
+    {
+      "approved_on": "2026-12-02",
+      "reason": "owner 26.11.2026: weekly dependency run approved (patch, minor and simple major updates without asking, as long as nothing changes the goal); the registry yanked pin-project-lite 0.2.18, so cargo audit --deny warnings fails on main's lock file",
+      "for": "the yanked pin-project-lite 0.2.18 (docs/dependency-proposal/upgrade-2026-11-25.md §\"pin-project-lite 0.2.19, 2 December 2026\")",
+      "entries": [
+        "pin-project-lite@0.2.19 in place of pin-project-lite@0.2.18"
+      ],
+      "implied": "A patch release of a package already in the graph, with the same (no) features; no package, feature or build script is new to the graph. The browser crypto module, which links it, is rebuilt. First-party unsafe stays forbidden. Not a third-party source audit."
     }
   ]
 }
