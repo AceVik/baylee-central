@@ -14,6 +14,7 @@
 //! implements `Debug`, so none reaches a log by a careless `{:?}`.
 use serde::{Deserialize, Serialize};
 
+pub mod search;
 pub mod settings;
 
 /// The longest sentence a player may send, in characters.
@@ -485,6 +486,9 @@ pub enum Fault {
     Url,
     /// The answer is of another kind than the ask.
     Kind,
+    /// A search filter writes a key the search language does not know
+    /// ([`search::KEYS`]).
+    SearchKey,
 }
 
 /// Whether `text` is 1 to `max` characters on one line: no control
@@ -662,6 +666,9 @@ impl Answer {
         match (self, ask) {
             (Self::Search(plan), Ask::Search(_)) => {
                 line(&plan.query, MAX_QUERY_CHARS, "query")?;
+                if !search::keys_known(&plan.query) {
+                    return Err(Fault::SearchKey);
+                }
                 note(plan.note.as_deref())
             }
             (Self::Table(plan), Ask::Table(ask)) => {
