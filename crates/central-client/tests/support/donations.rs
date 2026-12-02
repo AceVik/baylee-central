@@ -258,7 +258,7 @@ fn refusing(http: &Http) -> KofiCounts {
         changed("synthetic-kofi-0027", &[("currency", Some("\"eur\""))]),
         changed("synthetic-kofi-0028", &[("currency", Some("\"<b>\""))]),
         // a shape not read here
-        changed("synthetic-kofi-0030", &[("type", Some("\"Tip\""))]),
+        changed("synthetic-kofi-0030", &[("type", Some("\"Gift\""))]),
         changed(
             "synthetic-kofi-0031",
             &[("kofi_transaction_id", Some("\"../../x\""))],
