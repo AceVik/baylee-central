@@ -14,6 +14,8 @@
 //! implements `Debug`, so none reaches a log by a careless `{:?}`.
 use serde::{Deserialize, Serialize};
 
+pub mod settings;
+
 /// The longest sentence a player may send, in characters.
 pub const MAX_PROMPT_CHARS: usize = 400;
 /// The longest search filter an ask carries or an answer gives.
@@ -559,7 +561,14 @@ pub fn link_shape(url: &str) -> bool {
     {
         return false;
     }
-    let host = rest.split(['/', '?']).next().unwrap_or_default();
+    dns_name(rest.split(['/', '?']).next().unwrap_or_default())
+}
+
+/// Whether `host` is a lower-case DNS name with a dot, labels of 1 to 63
+/// of `a-z 0-9 -`, and a top-level name that is not all digits: never an
+/// address literal, never `localhost`.
+#[must_use]
+pub fn dns_name(host: &str) -> bool {
     (1..=253).contains(&host.len())
         && host
             .bytes()

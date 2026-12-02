@@ -7,6 +7,7 @@
 use crate::Error;
 use crate::Token;
 use crate::ai_runner::AiRunnerTokenInfo;
+use crate::assistant::settings::{KeyChange, KeyState, Settings as AssistantSetup};
 use crate::gateway::{GatewayMetadata, GatewayState};
 use crate::owner::TokenInfo;
 use crate::report_tokens::{ReportScopes, ReportTokenInfo};
@@ -349,6 +350,21 @@ pub enum AdminRequest {
         /// The token's id.
         token: [u8; 16],
     },
+    /// The assistant's settings and what is known of its key, never the
+    /// key (`docs/assistant.md` §8). Answered with
+    /// [`AdminAnswer::AssistantSettings`].
+    AssistantSettings,
+    /// Change the assistant's settings and do `key` with its key: the one
+    /// request that carries a secret in, which no answer carries back.
+    /// Always a fresh sign-in. Refused for a kept key when the base URL's
+    /// host changes, and for switching on without a key. Audited without
+    /// the key, the path, the model or the name.
+    SetAssistantSettings {
+        /// The new settings.
+        settings: AssistantSetup,
+        /// What becomes of the key.
+        key: KeyChange,
+    },
 }
 
 /// Most AI players a listing shows.
@@ -494,7 +510,8 @@ impl AdminRequest {
             | Self::SetAiSettings { .. }
             | Self::StopAllAi
             | Self::CreateAiRunnerToken { .. }
-            | Self::RevokeAiRunnerToken { .. } => true,
+            | Self::RevokeAiRunnerToken { .. }
+            | Self::SetAssistantSettings { .. } => true,
             Self::Picture { request } => request.changes(),
             Self::Accounts { .. }
             | Self::Account { .. }
@@ -515,7 +532,8 @@ impl AdminRequest {
             | Self::Registration
             | Self::AiPlayers
             | Self::AiSettings
-            | Self::AiRunnerTokens => false,
+            | Self::AiRunnerTokens
+            | Self::AssistantSettings => false,
         }
     }
 
@@ -966,6 +984,15 @@ pub enum AdminAnswer {
         /// When it stops working, in Unix seconds.
         expires_at: i64,
     },
+    /// The assistant's settings.
+    AssistantSettings {
+        /// The settings.
+        settings: AssistantSetup,
+        /// What is known of the key.
+        key: KeyState,
+        /// When an administrator last saved them, Unix seconds.
+        changed_at: Option<i64>,
+    },
 }
 
 #[cfg(test)]
@@ -1291,5 +1318,55 @@ mod tests {
             }
             .valid()
         );
+    }
+
+    /// The assistant's settings: a read, and a save that always asks for a
+    /// fresh sign-in, carries the key in and never back.
+    #[test]
+    fn the_assistant_s_key_goes_in_fresh_and_never_comes_back() {
+        let mut wire = crate::encode(&AdminRequest::AssistantSettings).unwrap();
+        assert_eq!(wire, br#"{"action":"assistant_settings"}"#);
+        let read: AdminRequest = crate::decode(&wire).unwrap();
+        assert!(!read.changes() && !read.fresh());
+        let settings = serde_json::to_string(&AssistantSetup::default()).unwrap();
+        wire = format!(
+            r#"{{"action":"set_assistant_settings","settings":{settings},"key":{{"key":"set","value":"sk-0123456789abcdefghij"}}}}"#
+        )
+        .into_bytes();
+        let save: AdminRequest = crate::decode(&wire).unwrap();
+        assert!(save.changes() && save.fresh());
+        assert!(matches!(
+            &save,
+            AdminRequest::SetAssistantSettings { key: KeyChange::Set { value }, .. }
+                if value.expose() == "sk-0123456789abcdefghij"
+        ));
+        for bad in [
+            format!(r#"{{"action":"set_assistant_settings","settings":{settings}}}"#),
+            format!(
+                r#"{{"action":"set_assistant_settings","settings":{settings},"key":{{"key":"set","value":"short"}}}}"#
+            ),
+            format!(
+                r#"{{"action":"set_assistant_settings","settings":{settings},"key":{{"key":"keep"}},"host":"x.example"}}"#
+            ),
+        ] {
+            assert!(
+                crate::decode::<AdminRequest>(bad.as_bytes()).is_err(),
+                "{bad}"
+            );
+        }
+        let answer = AdminAnswer::AssistantSettings {
+            settings: AssistantSetup::default(),
+            key: KeyState {
+                host: Some("api.deepseek.com".into()),
+                set_at: Some(1_796_000_000),
+                unreadable: false,
+            },
+            changed_at: None,
+        };
+        let text = String::from_utf8(crate::encode(&answer).unwrap()).unwrap();
+        assert!(text.starts_with(r#"{"answer":"assistant_settings","settings":{"enabled":false,"#));
+        assert!(text.ends_with(
+            r#""key":{"host":"api.deepseek.com","set_at":1796000000,"unreadable":false},"changed_at":null}"#
+        ));
     }
 }

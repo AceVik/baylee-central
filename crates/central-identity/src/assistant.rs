@@ -1,9 +1,29 @@
-//! The assistant (`docs/assistant.md`): who may ask, and the desk that
-//! answers. The desk itself (its jobs, budgets, model and fetches) lives
-//! outside this crate, which holds no transport; without one nothing is
-//! offered and no job starts.
+//! The assistant (`docs/assistant.md`): who may ask, the desk that answers,
+//! and the settings an administrator saves for it (§8). The desk itself (its
+//! jobs, budgets, model and fetches) lives outside this crate, which holds no
+//! transport; without one nothing is offered and no job starts.
 use super::{Error, IdentityService, Response, Surface, Token};
+use central_api::admin::{AdminAnswer, AdminRequest};
+use central_api::assistant::settings::{KeyChange, KeyState, ProviderKey, Settings};
 use central_api::assistant::{self as api, Ask, Declined, Language, Offer, Tier};
+use central_crypto::sealed::SealKey;
+use central_postgres::assistant::{KeyWrite, SealedKey};
+
+/// The HKDF salt of the key that seals the provider's key
+/// (`docs/crypto-protocol.md` §"Sealed settings").
+const SEAL_PURPOSE: &[u8] = b"baylee-central/assistant-key/v1";
+
+/// What the desk is to use from now on: the settings an administrator saved
+/// and the provider's key, opened. No `Debug`, since it holds the key.
+pub struct Configuration {
+    /// Raised by every save; the desk keeps the newest it was given.
+    pub revision: i64,
+    /// The settings.
+    pub settings: Settings,
+    /// The key, for the settings' host only; none without one, or when the
+    /// stored one does not open under this service's setup.
+    pub key: Option<ProviderKey>,
+}
 
 /// What answers the assistant's operations for one account. The service
 /// has already resolved `account` from a live native session of an
@@ -21,6 +41,16 @@ pub trait Desk: Send + Sync {
     /// Drop `account`'s `job`: [`api::Response::Cancelled`] or
     /// [`api::Response::Gone`].
     fn cancel(&self, account: [u8; 16], job: [u8; 16]) -> api::Response;
+    /// The revision of the configuration the desk holds; none before the
+    /// first, and always none for a desk that takes none.
+    fn revision(&self) -> Option<i64> {
+        None
+    }
+    /// Use `configuration` for every new ask, if it is newer than what the
+    /// desk holds; jobs already running finish under what they began with.
+    fn configure(&self, configuration: Configuration) {
+        drop(configuration);
+    }
 }
 
 /// No desk: nothing is offered, no job starts, every job is gone.
@@ -83,5 +113,111 @@ impl IdentityService {
             api::Request::Cancel { job } => desk.cancel(account, job),
         };
         Ok(Response::Assistant { response })
+    }
+}
+
+impl IdentityService {
+    /// The assistant's settings (`docs/assistant.md` §8): the store checks
+    /// the administrator, the save's fresh sign-in and the key's host, and
+    /// writes the audit. A new key is sealed here for the base URL's host,
+    /// so the store never holds it in the clear; the desk takes the saved
+    /// settings at once.
+    pub(super) async fn assistant_admin(
+        &self,
+        request: AdminRequest,
+        cookie: &Token,
+    ) -> Result<Response, Error> {
+        match request {
+            AdminRequest::AssistantSettings => {
+                let stored = self.store.admin_assistant_settings(cookie).await?;
+                let key = stored.key.as_ref().map_or(
+                    KeyState {
+                        host: None,
+                        set_at: None,
+                        unreadable: false,
+                    },
+                    |key| KeyState {
+                        host: Some(key.host.clone()),
+                        set_at: Some(key.set_at),
+                        unreadable: self.open_provider_key(key).is_none(),
+                    },
+                );
+                Ok(Response::Admin {
+                    answer: AdminAnswer::AssistantSettings {
+                        settings: stored.settings,
+                        key,
+                        changed_at: stored.changed_at,
+                    },
+                })
+            }
+            AdminRequest::SetAssistantSettings { settings, key } => {
+                settings.check().map_err(|_| Error::Rejected)?;
+                let host = settings.host().ok_or(Error::Rejected)?;
+                let write = match key {
+                    KeyChange::Keep => KeyWrite::Keep,
+                    KeyChange::Set { value } => KeyWrite::Set {
+                        sealed: self
+                            .seal_key()?
+                            .seal(value.expose().as_bytes(), host.as_bytes())
+                            .map_err(|_| Error::Unavailable)?,
+                        host: host.to_owned(),
+                    },
+                    KeyChange::Remove => KeyWrite::Remove,
+                };
+                self.store
+                    .set_assistant_settings(cookie, &settings, write)
+                    .await?;
+                // Saved is saved: a desk that cannot take it now takes it at
+                // its next reload.
+                let _ = self.reload_assistant().await;
+                Ok(Response::Done)
+            }
+            _ => Err(Error::Rejected),
+        }
+    }
+
+    /// Hand the desk the saved settings and the opened key when they are
+    /// newer than what it holds: at the start, after a save, and on the
+    /// service's schedule (`docs/assistant.md` §8). A key that does not open,
+    /// or that was entered for another host than the settings', is no key.
+    ///
+    /// # Errors
+    /// Storage failure.
+    pub async fn reload_assistant(&self) -> Result<(), Error> {
+        let stored = self.store.assistant_settings().await?;
+        if self
+            .assistant
+            .revision()
+            .is_some_and(|held| held >= stored.revision)
+        {
+            return Ok(());
+        }
+        let key = stored
+            .key
+            .as_ref()
+            .filter(|key| Some(key.host.as_str()) == stored.settings.host())
+            .and_then(|key| self.open_provider_key(key));
+        self.assistant.configure(Configuration {
+            revision: stored.revision,
+            settings: stored.settings,
+            key,
+        });
+        Ok(())
+    }
+
+    fn seal_key(&self) -> Result<SealKey, Error> {
+        SealKey::derive(&self.keys, SEAL_PURPOSE).map_err(|_| Error::Unavailable)
+    }
+
+    /// The stored key, opened under this service's setup for the host it was
+    /// sealed for; none when it does not open (a database restored under
+    /// another installation's setup) or is no longer a key's shape.
+    fn open_provider_key(&self, key: &SealedKey) -> Option<ProviderKey> {
+        let opened = self
+            .seal_key()
+            .ok()?
+            .open(&key.sealed, key.host.as_bytes())
+            .ok()?;
+        ProviderKey::new(std::str::from_utf8(&opened).ok()?.to_owned()).ok()
     }
 }

@@ -19,17 +19,20 @@ This note is the first of the three passes in
 
 ## What it must keep
 
-Assets: the provider's key and its balance; Central's availability for
-sign-in, chat and ranked; what a player types and what a page holds (it
-reaches a third party); the player's trust that what the assistant fills in
-is what they asked for; Central's network position (it must not become a
-proxy into private networks or onto the web for anybody).
+Assets: the provider's key, at rest in Central's database and in use, and
+its balance; Central's availability for sign-in, chat and ranked; what a
+player types and what a page holds (it reaches a third party); the player's
+trust that what the assistant fills in is what they asked for; Central's
+network position (it must not become a proxy into private networks or onto
+the web for anybody).
 
 Callers: a signed-in native session of a person's account that accepted
 the terms in force. Not the website (the client is the only place it is
 used), not an AI account's session (a runner has no use for it), not a
-gateway, not a stranger. The provider is a third party: its answers are
-untrusted input. A fetched page is hostile input.
+gateway, not a stranger. An administrator sets the provider, its key and
+the budgets on the website (§8), with a fresh sign-in. The provider is a
+third party: its answers are untrusted input. A fetched page is hostile
+input.
 
 Invariants:
 
@@ -63,6 +66,9 @@ Invariants:
    that nothing is offered, and the client shows no entry. A client newer
    than the Central it talks to hears `Rejected`, probes once per session
    and shows no entry either.
+7. **The key goes to one host and is never shown again.** It is sealed in
+   the database, bound to the host it was entered for, and leaves Central
+   only in the `Authorization` header of a call to that host (§8).
 
 ## 1. The wire
 
@@ -116,11 +122,18 @@ not know.
 
 Central speaks the OpenAI chat-completions dialect over
 `central-outbound`, which DeepSeek, Google's Gemini API and others accept.
-The operator names the base URL, the model, the key's file and, per tier
-(`low`, `medium`, `high`), the reasoning effort, the token cap and the time
-limit (`docs/operations.md`). The client shows the tiers as "Schnell",
-"Ausgewogen", "Gründlich" and the provider's display name, which the
-operator sets and `Offer` carries.
+An administrator sets the kind of API, the base URL, the model, the key
+and, per tier (`low`, `medium`, `high`), whether it is offered, the
+reasoning effort, the token cap and the time limit (§8). The client shows
+the tiers as "Schnell", "Ausgewogen", "Gründlich" and the provider's
+display name, which the administrator sets and `Offer` carries.
+
+The kinds differ only where their endpoints do: OpenAI's own API takes
+the token cap as `max_completion_tokens`, every other kind as
+`max_tokens` (Baylee's `baylee-seat/src/llm/openai.rs` found that live on
+31.10.2026); `reasoning_effort` is sent only where a tier sets an effort.
+An answer cut off by the cap (`finish_reason: length`) or an empty one is
+`Unreadable`.
 
 Each call asks for a JSON object (`response_format`), with no tools. The
 answer is read as the task's closed type (`deny_unknown_fields`), so a
@@ -129,9 +142,11 @@ answer, and the job fails with `Unreadable`. Central never retries with
 the model's own output in the prompt.
 
 The provider's errors map to `Unavailable` (its outage, a refused key, a
-limit) or `Timeout`. A provider that answers 429 or 5xx makes Central
-offer nothing for a minute (`Offer.tasks` empty), so a run of players does
-not each wait for a dead provider.
+limit) or `Timeout`. A provider that answers 401, 403, 429 or 5xx makes
+Central offer nothing for a minute (`Offer.tasks` empty), so a run of
+players does not each wait for a dead provider, and a refused key does not
+spend everyone's daily count one quick failure at a time. A failure Central
+caused before the provider answered is given back to the account's count.
 
 ## 3. Injection
 
@@ -191,17 +206,18 @@ request) is the owner's decision and is recorded in Baylee's
 
 ## 5. Budgets
 
-In memory, like the request limits: a restart forgets them, which a deploy
-causes and nothing else. The provider's balance stays the hard limit of
-money.
+The counts are in memory, like the request limits: a restart forgets
+them, which a deploy causes and nothing else. The limits are settings
+(§8). The provider's balance stays the hard limit of money.
 
-| Budget | Default | Operator |
+| Budget | Default | Range |
 | --- | --- | --- |
 | Running requests per account | 1 | fixed |
-| Requests per account per UTC day | 30 | `CENTRAL_ASSISTANT_DAILY` |
-| Running requests in all | 8 | `CENTRAL_ASSISTANT_RUNNING` |
-| Requests in all per UTC day | 2,000 | `CENTRAL_ASSISTANT_DAILY_ALL` |
-| Tokens out per call | per tier | `CENTRAL_ASSISTANT_TIERS` |
+| Requests per account per UTC day | 30 | 0 to 500 |
+| Running requests in all | 8 | 1 to 32 |
+| Requests in all per UTC day | 2,000 | 0 to 100,000 |
+| Tokens out per call | 2,048, 4,096, 8,192 by tier | 256 to 32,768 |
+| Time per call | 20, 45, 90 s by tier | 5 to 120 s |
 | Jobs held, running and finished | 256 | fixed |
 
 A request is counted when its job starts and given back when Central
@@ -229,12 +245,86 @@ No conversation: every request stands alone. No card knowledge in Central:
 the client resolves names, legality and prints. No pictures. Nothing is
 stored beyond the in-memory job and budgets.
 
+## 8. Settings (design pass 2, 2.12.2026)
+
+The owner asked on 2.12.2026 for the provider to be set in Central's
+administration, "Sammt API Art, API Key, API URL, etc.", instead of in the
+service's configuration file. So the settings are one row in the database
+and one page of the administration, `/account/admin/assistant`.
+
+| Setting | Range |
+| --- | --- |
+| On | off by default; on needs a key and one tier offered |
+| Kind of API | DeepSeek, Gemini, OpenAI, OpenAI-compatible |
+| Base URL | `https://`, a lowercase DNS name with a dot, a path, no user, port, query or fragment, at most 200 characters, no trailing `/` |
+| Model | 1 to 100 of `A-Z a-z 0-9 . _ : / -` |
+| Display name | one line of at most 40 characters, not link-shaped; players read it |
+| Key | 20 to 255 visible ASCII characters; write-only |
+| Per tier | offered, effort (none, low, medium, high), token cap, time (§5) |
+| Budgets | §5 |
+
+The kinds preset the form (DeepSeek `https://api.deepseek.com`, Gemini
+`https://generativelanguage.googleapis.com/v1beta/openai`, OpenAI
+`https://api.openai.com/v1`); Central stores what was saved, and the kind
+decides only the token cap's name (§2). Every address is held to
+`central-outbound` at the call: public addresses, port 443, no redirect.
+
+**Who changes it.** An administrator, with a fresh sign-in for every
+change, as for a runner token: a new URL alone sends every player's text
+somewhere else. Each change writes `assistant.settings_changed` to the
+audit log with the numbers, the switches, the kind, the base URL's host
+and what happened to the key (`kept`, `set`, `removed`); never the key,
+never the path, model or display name. The host is recorded because where
+the players' text goes is what an audit of this page is for.
+
+**The key on the wire.** Only in `SetAssistantSettings`, as a
+`ProviderKey`: checked for its shape when it is read, zeroed when dropped,
+and redacted in `Debug`. No answer carries it or any part of it; the page
+learns whether a key is set, the host it is bound to and when it was set.
+
+**The key at rest.** Sealed with XChaCha20-Poly1305 (the
+`chacha20poly1305` crate Central's vaults already use), under a key
+derived by HKDF-SHA512 from the service's `opaque_setup` secret with the
+salt `baylee-central/assistant-key/v1`, a fresh 24-byte nonce per seal,
+and the host as associated data. The construction is in `central-crypto`
+behind its `server` feature and recorded in
+`docs/crypto-proposal/assistant-key.md`. It protects the key against a copy
+of the database alone: a dump, a read through the store's role, a replica.
+It does not protect it against the backup set, which holds
+`/etc/baylee-central/*.json` beside the dump (`baylee-backup`'s
+`docs/backup.md`), against root on the host, or against the running
+process. `opaque_setup` never changes while accounts exist (every OPAQUE
+record depends on it), so a seal lives as long as its key. A seal that
+does not open (a database restored under another installation's secret)
+reads as no key: nothing is offered, the page asks for the key again, and
+the service starts as before.
+
+**Bound to its host.** The row keeps the host the key was entered for. A
+save that changes the host keeps no key: it carries a new one or none.
+Removing the key switches the assistant off. So the key leaves Central only
+in the `Authorization` header of a call to the host it was typed for.
+
+**Reloading.** The row carries a revision that every save raises. After a
+save the service reads the row back and hands it to the desk, which takes
+a revision only if it is newer than the one it holds, so two saves in a
+race end on the later one. The desk also reads the row at the start and
+every five minutes. A read that fails keeps what the desk holds.
+
+**Development.** `--dev-accounts-stdin` reads the same row from its own
+database. Its configuration may switch on a fake model instead (PR 3),
+since a model on the developer's machine is not a public HTTPS address;
+the production configuration has no such field.
+
 ## Order
 
-1. The wire and `Offer`, answering "nothing offered" (this pull request).
-   Baylee pins it and builds the client against a fake.
-2. Jobs, budgets, the provider adapter, search and table.
-3. The deck task from pasted text, then from a link once the owner agreed.
+1. The wire and `Offer`, answering "nothing offered". Baylee pins it and
+   builds the client against it.
+2. The settings: the row, the sealed key, the administration's page.
+3. Jobs, budgets, the provider adapter, the connection check, search and
+   table, the development fake.
+4. The deck task from pasted text, then from a link: the owner agreed on
+   2.12.2026; the sites' terms are quoted in Baylee's `docs/legal.md` and
+   shown to him before it is built.
 
 ## Implementation pass 1: the wire, nothing offered (2.12.2026)
 

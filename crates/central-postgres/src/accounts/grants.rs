@@ -123,6 +123,7 @@ const REQUIRED_GRANTS: &str = "WITH required(name, privileges, updatable) AS (VA
              ('ranked_badge_peaks', ARRAY['SELECT','INSERT'], ARRAY['place']),
              ('ai_players', ARRAY['SELECT','INSERT'], ARRAY['label','enabled','max_games','daily_games','changed_at','changed_by']),
              ('ai_settings', ARRAY['SELECT'], ARRAY['fill_in','fill_in_after','drain_minutes','global_seats','host_reserve','carousel_games','carousel_daily','changed_at','changed_by']),
+             ('assistant_settings', ARRAY['SELECT'], ARRAY['enabled','api','base_url','model','provider','low_offered','low_effort','low_tokens','low_secs','medium_offered','medium_effort','medium_tokens','medium_secs','high_offered','high_effort','high_tokens','high_secs','daily_per_account','running','daily_all','key_sealed','key_host','key_set_at','revision','changed_at','changed_by']),
              ('ai_offers', ARRAY['SELECT','INSERT','DELETE'], ARRAY['session_digest','commitment','renewed_at','expires_at']),
              ('ranked_ticket_ai', ARRAY['SELECT','INSERT'], NULL),
              ('ai_matches', ARRAY['SELECT','INSERT'], NULL),
