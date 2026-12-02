@@ -655,6 +655,17 @@ pub enum HostRequest {
         /// Central's match ID.
         match_id: Id,
     },
+    /// Ask which seats of a live, consented match AI accounts hold, so a
+    /// person facing one plays without a decision clock (owner,
+    /// 2026-12-02). Its own request rather than a field of the
+    /// assignment: a host built before it never asks and never meets it,
+    /// and a Central built before it refuses it, which the host reads as no
+    /// AI seat. Read-only; an AI's badge is public, so it tells the host
+    /// nothing a player would not see.
+    AiSeats {
+        /// Central's match ID.
+        match_id: Id,
+    },
 }
 
 /// Private host acknowledgement.
@@ -675,6 +686,12 @@ pub enum HostResponse {
     },
     /// Operation completed, including an identical retry.
     Done,
+    /// The seats an AI account holds ([`HostRequest::AiSeats`]).
+    AiSeats {
+        /// One bit per seat, bit 0 for seat 0, as `ai_matches.ai_seats`
+        /// counts them; zero between two people.
+        seats: u8,
+    },
 }
 
 impl Request {
@@ -715,4 +732,23 @@ pub fn best_player_rank(standings: &[Standing]) -> Option<Rank> {
         .filter(|standing| standing.track == Track::Player && standing.career.games > 0)
         .max_by_key(|standing| (rank_key(standing.rank), standing.elo))
         .map(|standing| standing.rank)
+}
+
+#[cfg(test)]
+mod ai_seat_tests {
+    use super::{HostRequest, HostResponse};
+
+    /// The question and its answer are variants of their own, so no
+    /// assignment and no older request changes its bytes.
+    #[test]
+    fn the_ai_seats_question_and_answer_round_trip() {
+        let ask = HostRequest::AiSeats { match_id: [1; 16] };
+        let bytes = crate::encode(&ask).unwrap();
+        assert!(bytes.starts_with(b"{\"ai_seats\":{\"match_id\":"));
+        assert_eq!(crate::decode::<HostRequest>(&bytes).unwrap(), ask);
+        let answer = HostResponse::AiSeats { seats: 2 };
+        let bytes = crate::encode(&answer).unwrap();
+        assert_eq!(bytes, b"{\"ai_seats\":{\"seats\":2}}");
+        assert_eq!(crate::decode::<HostResponse>(&bytes).unwrap(), answer);
+    }
 }

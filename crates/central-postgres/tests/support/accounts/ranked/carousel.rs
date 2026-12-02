@@ -659,6 +659,13 @@ async fn play_out(
             .await
             .unwrap();
     }
+    // Both seats are AIs: the host clocks neither as a person facing one.
+    assert_eq!(
+        store
+            .ranked_host(Registered(host), HostRequest::AiSeats { match_id })
+            .await,
+        Ok(api::HostResponse::AiSeats { seats: 3 })
+    );
     store
         .ranked_host(
             Registered(host),

@@ -222,7 +222,20 @@ pub(super) async fn run(store: &AccountStore, db: &DatabaseConnection, keys: &Se
         [&first, &second],
     )
     .await;
+    // Before its seats consent to the host, it is told nothing.
+    assert_eq!(
+        store
+            .ranked_host(
+                Registered(&host_credential),
+                api::HostRequest::AiSeats {
+                    match_id: first.match_id,
+                },
+            )
+            .await,
+        Err(Error::Rejected)
+    );
     admitting(store, db, &pia, &quinn, &bot, &first, &second).await;
+    hosting(store, db, &host_credential, [&first, &second]).await;
     switching(store, db, &bot, &cookie, bot_id).await;
     for match_id in [first.match_id, second.match_id, people.match_id] {
         store
@@ -782,6 +795,36 @@ async fn admitting(
             .await
             .is_err()
     );
+}
+
+/// The host is told which seat is the AI, so it can spare the person facing
+/// it a clock (owner, 2026-12-02): exactly that seat's bit, the one the
+/// person does not sit in, whichever seat the coin gave the AI, and the bit
+/// `ai_matches.ai_seats` stores. Only once the seats have consented to it.
+async fn hosting(
+    store: &AccountStore,
+    db: &DatabaseConnection,
+    host: &Token,
+    people: [&api::Assignment; 2],
+) {
+    for seat in people {
+        let ask = api::HostRequest::AiSeats {
+            match_id: seat.match_id,
+        };
+        let Ok(api::HostResponse::AiSeats { seats }) =
+            store.ranked_host(Registered(host), ask).await
+        else {
+            panic!("the host is told the AI seats")
+        };
+        assert_eq!(seats, 1 << (1 - seat.seat), "the AI's seat alone");
+        let stored = count(
+            db,
+            "SELECT ai_seats::bigint AS n FROM central_identity.ai_matches WHERE match_id = $1",
+            vec![Uuid::from_bytes(seat.match_id).into()],
+        )
+        .await;
+        assert_eq!(stored, i64::from(seats));
+    }
 }
 
 async fn switching(

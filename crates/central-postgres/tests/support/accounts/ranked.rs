@@ -134,6 +134,11 @@ async fn game(
     let HostResponse::Assignment { assignment } = operated(claim(0)).await.unwrap() else {
         panic!("host expects both bound seats")
     };
+    // Two people: the host is told no AI seat, and plays both on the clock.
+    assert_eq!(
+        operated(HostRequest::AiSeats { match_id: matched }).await,
+        Ok(HostResponse::AiSeats { seats: 0 })
+    );
     assert!(matches!(
         queue(store, tokens[0], Request::Cancel { key: id(11) })
             .await
