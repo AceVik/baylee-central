@@ -518,8 +518,11 @@ when they are in.
   it hands the desk the stored settings at the start and every five
   minutes (`assistant.rs`), besides the hand-over after each save. The
   development launcher's optional `assistant_fake` (`true`) gives it the
-  development model instead ([native login](native-login.md)); the
-  production document refuses the field, which a test holds.
+  development model instead ([native login](native-login.md)), switched on
+  with the default settings and a placeholder key until an administrator
+  saves any, so a fresh local stack offers it at once; a saved row,
+  switched off included, is taken as it is. The production document
+  refuses the field, which a test holds.
 - **Tests**: the desk's own (unconfigured, configured and replaced, older
   revisions ignored; a search through the provider, read once, the body
   the provider was sent; an answer out of shape, a 400, a timeout; 401,

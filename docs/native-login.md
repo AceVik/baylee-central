@@ -678,9 +678,10 @@ accounts](web-accounts.md) §"Local runs"). An optional `mail` (`endpoint`,
 origin as the site ([e-mail](email.md#configuration)); without it the
 service sends no mail. An optional `assistant_fake` (`true`) gives the
 assistant a development model that answers from the player's words and calls no
-provider ([the assistant](assistant.md) §8, "Development"); without it the
-assistant calls the provider its stored settings name. Keep this configuration outside source control with owner-only file
-permissions; never pass credentials on the command line. A restart must reuse
+provider ([the assistant](assistant.md) §8, "Development"), switched on
+until an administrator saves settings; without it the assistant calls the
+provider its stored settings name. Keep this configuration outside source
+control with owner-only file permissions; never pass credentials on the command line. A restart must reuse
 the setup. The service does not create keys or run migrations implicitly.
 This command only accepts loopback development endpoints and the restricted
 development database connector. The deployed `--accounts-stdin` mode, with the
