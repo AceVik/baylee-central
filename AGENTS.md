@@ -50,7 +50,7 @@ performance policy. Do not import its permission to write unsafe or assembly.
 - Support native Linux, Windows and macOS, including Apple Silicon and Intel.
   Keep platform integration behind adapters; verify the shared libraries in CI.
 - Implement small milestones with tests and a commit per working milestone.
-  Use `codex/` branches and rebase feature branches. Never bypass required checks.
+  Use `codex/` branches and rebase feature branches. Never bypass `main`'s protection.
 - Work does not lie around (owner, 19.11.2026; all agents). After each finished
   milestone, at least once a day, and before a session ends or its quota runs
   low: commit, rebase onto `origin/main` and push the branch, half-done work
@@ -83,10 +83,13 @@ performance policy. Do not import its permission to write unsafe or assembly.
   Do not assert anonymity, audit completion or legal compliance without evidence.
 - An agent may merge a pull request into `main` itself, without asking the
   owner first (owner, 18.11.2026), when the checks named above ran on the pull
-  request's tip and every check `main` requires is green on GitHub. It says
-  afterwards what it merged. `main`'s protection stays as it is (a pull
-  request, the required checks, linear history, for administrators too): an
-  agent does not change or bypass it and never pushes to `main` directly.
+  request's tip and passed. CI runs in pull requests and on `main`, not on
+  other branches, and need not be green for a merge (owner, 02.12.2026: "Nur in
+  PRs werden sie ausgeführt. Aber sie muss nicht grün sein um gemergt zu
+  werden"), so `main` requires no status check. It says afterwards what it
+  merged. `main`'s protection stays as it is (a pull request, linear history,
+  for administrators too): an agent does not change or bypass it and never
+  pushes to `main` directly.
   This covers the merge alone, not what the next rule names.
 - External release, production migration and processing human training replays
   require the explicit gates in the implementation plan. No silent deployment.
