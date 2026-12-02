@@ -62,6 +62,7 @@ impl ForAi {
             // address, password and recovery, social life, presence, tasks,
             // Tower, gateways, moves, document, export and deletion.
             Request::Advent { .. }
+            | Request::Assistant { .. }
             | Request::TowerToken {}
             | Request::TowerProgress {}
             | Request::TowerAwardExport { .. }

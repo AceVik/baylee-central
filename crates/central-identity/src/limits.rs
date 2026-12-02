@@ -277,6 +277,7 @@ fn tells(request: &Request) -> Tells {
             Tells::Proves
         }
         Request::Advent { .. }
+        | Request::Assistant { .. }
         | Request::TowerToken {}
         | Request::TowerIdentity {}
         | Request::TowerAward { .. }

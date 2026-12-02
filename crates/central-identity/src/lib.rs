@@ -24,6 +24,8 @@ mod admin;
 mod advent;
 mod ai_gate;
 mod ai_runner;
+mod assistant;
+pub use assistant::{Absent as NoAssistant, Desk as AssistantDesk};
 mod challenge;
 mod challenges;
 pub use challenge::{Agent, Seen};
@@ -201,6 +203,8 @@ pub fn browser_operation(request: &Request) -> bool {
         | Request::Picture { .. } => true,
         Request::AcceptTerms { subject, .. } => matches!(subject, TermsSubject::Central),
         Request::Advent { .. } | Request::TowerToken {}
+        // the game client's alone (docs/assistant.md)
+        | Request::Assistant { .. }
         | Request::TowerIdentity {}
         | Request::TowerAward { .. }
         | Request::ChallengeHost { .. }
@@ -404,6 +408,8 @@ pub struct IdentityService {
     funding: funding::Funding,
     /// The push sockets open now and what each is to tell (`live.rs`).
     live: Arc<live::Live>,
+    /// What answers the assistant (`assistant.rs`); nothing without one.
+    assistant: Arc<dyn assistant::Desk>,
 }
 
 impl IdentityService {
@@ -457,6 +463,7 @@ impl IdentityService {
             pictures: pictures::Pictures::default(),
             funding: funding::Funding::default(),
             live: Arc::default(),
+            assistant: Arc::new(assistant::Absent),
         })
     }
 
@@ -489,6 +496,14 @@ impl IdentityService {
     #[must_use]
     pub fn with_mailer(mut self, mailer: Arc<dyn mail::Mailer>) -> Self {
         self.mails.mailer = Some(mailer);
+        self
+    }
+
+    /// Answer the assistant's operations with `desk` (`docs/assistant.md`).
+    /// Without one nothing is offered and no job starts.
+    #[must_use]
+    pub fn with_assistant(mut self, desk: Arc<dyn AssistantDesk>) -> Self {
+        self.assistant = desk;
         self
     }
 

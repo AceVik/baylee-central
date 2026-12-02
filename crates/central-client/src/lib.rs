@@ -14,6 +14,7 @@ use zeroize::Zeroizing;
 
 pub mod advent;
 pub mod ai_runner;
+pub mod assistant;
 pub mod challenges;
 pub mod chat;
 mod deletion;

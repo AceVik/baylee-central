@@ -130,6 +130,7 @@ impl IdentityService {
             }
             Request::Challenges { request } => self.challenges(request, bearer, surface).await,
             Request::Advent { request } => self.advent(request, bearer, surface).await,
+            Request::Assistant { request } => self.assistant(request, bearer, surface).await,
             Request::AdventHost { request } => self.advent_host(request, bearer).await,
             Request::Ranked { request } => self.ranked(request, bearer, surface).await,
             Request::RankedHost { request } => self.ranked_host(request, bearer).await,

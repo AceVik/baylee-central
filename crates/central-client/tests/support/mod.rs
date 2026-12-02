@@ -18,6 +18,7 @@ use std::{
 pub(super) mod admin;
 pub(super) mod advent;
 pub(super) mod ai_runner;
+pub(super) mod assistant;
 pub(super) mod browser;
 pub(super) mod challenges;
 pub(super) mod deletion;

@@ -130,6 +130,40 @@ impl AccountStore {
         }
     }
 
+    /// Account UUID bytes bound to a live enrolled session, if any, whether
+    /// or not the account has a public tag yet (an account moved from the
+    /// legacy store may not).
+    ///
+    /// # Errors
+    /// Reports unavailable storage if PostgreSQL cannot be reached.
+    pub async fn session_account<'a>(
+        &self,
+        session: impl Into<Session<'a>>,
+    ) -> Result<Option<[u8; 16]>, Error> {
+        let session = session.into();
+        let digest = session.digest();
+        let kind = session.kind();
+        let Some(row) = self
+            .db
+            .query_one_raw(statement(
+                "SELECT a.id
+                 FROM central_identity.sessions s
+                 JOIN central_identity.accounts a ON a.id = s.account_id
+                 WHERE s.digest = $1 AND s.kind = $2
+                 AND s.credential_revision = a.credential_revision
+                 AND a.credential IS NOT NULL
+                 AND s.expires_at > pg_catalog.clock_timestamp()",
+                vec![digest.to_vec().into(), kind.into()],
+            ))
+            .await
+            .map_err(|_| Error::Unavailable)?
+        else {
+            return Ok(None);
+        };
+        let account: Uuid = row.try_get("", "id").map_err(|_| Error::Unavailable)?;
+        Ok(Some(account.into_bytes()))
+    }
+
     /// Account UUID bytes and public tag bound to a live enrolled session, if any.
     ///
     /// # Errors

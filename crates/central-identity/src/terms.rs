@@ -86,6 +86,7 @@ pub(super) fn needs_acceptance(request: &Request) -> bool {
         }
         | Request::Social { .. }
             | Request::Advent { .. }
+            | Request::Assistant { .. }
             | Request::Ranked { request: central_api::ranked::Request::Ai {
                 request: central_api::ranked::ai::Request::Offer { .. }
                     | central_api::ranked::ai::Request::Carousel { .. }
