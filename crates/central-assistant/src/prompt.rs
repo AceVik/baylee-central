@@ -141,6 +141,15 @@ pub(crate) fn compose(ask: &Ask, lang: Language, fence: &Fence) -> Option<Prompt
                     let _ = write!(user, "\n{title}, by position:\n{}", fence.around(&lines));
                 }
             }
+            // A form that offers no level seats no house AI either: the
+            // player gives it a chair in the room.
+            if levels.is_empty() {
+                user.push_str(
+                    "\nThis form does not seat the house AI: leave \"house\" out too, and if the \
+                     words ask for it, say in the note that a chair is given to the AI in the \
+                     room.",
+                );
+            }
             (TABLE, user)
         }
         Ask::Deck(_) => return None,
@@ -229,7 +238,22 @@ mod tests {
                 .user
                 .contains("The house AI's levels: none are offered")
         );
+        assert!(
+            prompt
+                .user
+                .contains("This form does not seat the house AI: leave \"house\" out too")
+        );
         assert!(prompt.system.contains("password is never set"));
+        // with levels, the house AI may be seated
+        let ask = Ask::Table(TableAsk {
+            prompt: "Commander for four, one AI".into(),
+            clocks: Vec::new(),
+            levels: vec!["Easy".into(), "Hard".into()],
+        });
+        let fence = Fence::fresh(&data(&ask)).unwrap();
+        let prompt = compose(&ask, Language::En, &fence).unwrap();
+        assert!(!prompt.user.contains("does not seat the house AI"));
+        assert!(prompt.user.contains("The clocks: none are offered"));
     }
 
     #[test]
