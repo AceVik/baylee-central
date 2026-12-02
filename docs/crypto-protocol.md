@@ -155,13 +155,18 @@ assistant's provider key, which an administrator types on the website
   `Debug`. Another salt gives an unrelated key, so a later sealed setting
   takes a salt of its own and never shares this one.
 - **Seal.** XChaCha20-Poly1305 with a fresh random 192-bit nonce from the
-  operating system per seal; the caller's associated data binds the seal to
-  where it may be used (for the provider key, the host of the base URL it
-  was entered for). Wire format: version `1`, the 24-byte nonce, the
-  ciphertext, the 16-byte tag; 1 to 512 secret bytes, so 42 to 553 bytes in
-  all (the table holds 61 to 296: a key is 20 to 255 bytes). Another version,
-  a length out of bounds, another key, other associated data or a changed
-  byte all fail alike, and a failure never yields a replacement.
+  operating system per seal; the associated data is the version byte
+  followed by the caller's, which binds the seal to where it may be used
+  (for the provider key, the host of the base URL it was entered for), and
+  binds the version, so a later format cannot pass a seal off as this one.
+  A known-answer test fixes the key and one seal for a fixed setup, so a
+  change in HKDF, SHA-512 or the cipher fails the build rather than reading
+  in service as a key that is gone. Wire format: version `1`, the 24-byte
+  nonce, the ciphertext, the 16-byte tag; 1 to 512 secret bytes, so 42 to
+  553 bytes in all (the table holds 61 to 296: a key is 20 to 255 bytes).
+  Another version, a length out of bounds, another key, other associated
+  data or a changed byte all fail alike, and a failure never yields a
+  replacement.
 - **What it protects against.** A copy of the database alone: a dump, a
   read through the runtime's role, a replica. Not against whoever also holds
   the service's configuration, which holds the setup: the backup set, which

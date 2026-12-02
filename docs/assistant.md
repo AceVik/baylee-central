@@ -286,8 +286,9 @@ learns whether a key is set, the host it is bound to and when it was set.
 `chacha20poly1305` crate Central's vaults already use), under a key
 derived by HKDF-SHA512 from the service's `opaque_setup` secret with the
 salt `baylee-central/assistant-key/v1`, a fresh 24-byte nonce per seal,
-and the host as associated data. The construction is in `central-crypto`
-behind its `server` feature and recorded in [the crypto
+and the format's version and the host as associated data. The
+construction is in `central-crypto` behind its `server` feature and
+recorded in [the crypto
 protocol](crypto-protocol.md#sealed-settings). It protects the key against a copy
 of the database alone: a dump, a read through the store's role, a replica.
 It does not protect it against the backup set, which holds
