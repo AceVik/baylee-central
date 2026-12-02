@@ -15,7 +15,7 @@ use std::{
     net::{IpAddr, SocketAddr},
     time::Duration,
 };
-pub use ureq::{Agent, Error};
+pub use ureq::{Agent, Error, Timeout};
 use ureq::{
     config::Config,
     http::Uri,

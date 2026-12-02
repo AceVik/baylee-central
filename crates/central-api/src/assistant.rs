@@ -192,8 +192,9 @@ pub enum Declined {
     Running,
     /// The account's requests for today are spent.
     Exhausted,
-    /// Everyone's running jobs or today's requests are at their limit: ask
-    /// again in a while.
+    /// Everyone's running jobs are at their limit: ask again in a while.
+    /// (Today's requests spent for everyone is no offer at all, until the
+    /// next UTC day.)
     Busy,
     /// A reason a later Central adds; read as 'not now'.
     #[serde(other)]

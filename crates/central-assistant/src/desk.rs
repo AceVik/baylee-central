@@ -381,8 +381,8 @@ impl<M: Model> AssistantDesk for Desk<M> {
         if state.left(&account, settings) == 0 {
             return declined(Declined::Exhausted);
         }
+        // Today's requests spent for everyone is no offer at all (above).
         if state.out >= settings.running
-            || state.spent_all >= settings.daily_all
             || state.jobs.len() >= JOBS_HELD
             || state.jobs.contains_key(&job)
         {

@@ -233,40 +233,47 @@ mod tests {
     }
 
     #[test]
-    fn the_search_prompt_names_exactly_the_keys_the_client_reads() {
-        // Every key the prompt teaches is one the answer's check lets through.
-        for key in [
-            "name",
-            "o",
-            "oracle",
-            "t",
-            "type",
-            "c",
-            "color",
-            "id",
-            "identity",
-            "m",
-            "mana",
-            "mv",
-            "cmc",
-            "pow",
-            "power",
-            "tou",
-            "toughness",
-            "loy",
-            "loyalty",
-            "is",
-            "not",
-            "r",
-            "rarity",
-            "s",
-            "set",
-            "f",
-            "format",
-            "banned",
-            "restricted",
+    fn every_key_and_example_the_search_prompt_teaches_passes_the_answer_s_check() {
+        use central_api::assistant::search::{KEYS, keys_known};
+        // The list after "Use only these keys:", up to the next rule, read
+        // as the model reads it: remarks in brackets left out, keys
+        // separated by ";" and "or".
+        let list = SEARCH
+            .split("Use only these keys: ")
+            .nth(1)
+            .and_then(|rest| rest.split("\n- ").next())
+            .unwrap();
+        let mut plain = String::new();
+        let mut depth = 0_u8;
+        for c in list.chars() {
+            match c {
+                '(' => depth += 1,
+                ')' => depth -= 1,
+                c if depth == 0 => plain.push(c),
+                _ => {}
+            }
+        }
+        let taught: Vec<&str> = plain
+            .split(';')
+            .flat_map(|part| part.split(" or "))
+            .map(|key| key.trim().trim_end_matches('.'))
+            .collect();
+        assert_eq!(taught.len(), 29, "{taught:?}");
+        for key in taught {
+            assert!(KEYS.contains(&key), "{key}");
+        }
+        for example in [
+            "mv<=3",
+            "pow>=4",
+            "c>=rg",
+            "c=w",
+            "id<=wub",
+            r#"o:"draw a card""#,
+            "-(t:creature or t:artifact)",
+            r#"!"Exact Name""#,
         ] {
-            assert!(central_api::assistant::search::KEYS.contains(&key), "{key}");
+            assert!(SEARCH.contains(example), "{example}");
+            assert!(keys_known(example), "{example}");
         }
     }
 }

@@ -137,7 +137,8 @@ impl Model for Fake {
             .and_then(|message| message.get("content"))
             .and_then(Value::as_str)
             .unwrap_or_default();
-        let german = system.contains("write it in German.");
+        // Both prompts end their note's rule with "in <language>."
+        let german = system.contains("in German.");
         let words = words(&body).unwrap_or_default();
         let content = if system.contains("one search filter") {
             search(&words, german)
@@ -217,6 +218,17 @@ mod tests {
         assert_eq!(
             plan.template,
             Some(central_api::assistant::TableTemplate::Commander)
+        );
+        assert_eq!(
+            plan.note.as_deref(),
+            Some("Filled in by the development model, not a provider.")
+        );
+        let Answer::Table(plan) = run(&ask, Language::De) else {
+            panic!("a table");
+        };
+        assert_eq!(
+            plan.note.as_deref(),
+            Some("Vom Entwicklungsmodell gefüllt, nicht von einem Anbieter.")
         );
     }
 }

@@ -3,7 +3,7 @@
 
 use crate::provider::BODY_LIMIT;
 use central_api::assistant::settings::ProviderKey;
-use central_outbound::{Error, Limits, agent};
+use central_outbound::{Error, Limits, Timeout, agent};
 use std::time::Duration;
 use zeroize::Zeroizing;
 
@@ -55,11 +55,13 @@ pub struct Outbound;
 /// The longest a connection to the provider may take to open.
 const CONNECT: Duration = Duration::from_secs(3);
 
+/// A provider that cannot be found or connected to in time is down, which
+/// rests the offer; one that is slow to answer is only slow.
 fn transport(error: &Error) -> Transport {
-    if matches!(error, Error::Timeout(_)) {
-        Transport::Timeout
-    } else {
-        Transport::Failed
+    match error {
+        Error::Timeout(Timeout::Resolve | Timeout::Connect) => Transport::Failed,
+        Error::Timeout(_) => Transport::Timeout,
+        _ => Transport::Failed,
     }
 }
 
@@ -92,5 +94,22 @@ impl Model for Outbound {
             .read_to_vec()
             .map_err(|error| transport(&error))?;
         Ok(Reply { status, body })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_provider_out_of_reach_fails_and_a_slow_one_times_out() {
+        for timeout in [Timeout::Resolve, Timeout::Connect] {
+            assert_eq!(transport(&Error::Timeout(timeout)), Transport::Failed);
+        }
+        for timeout in [Timeout::Global, Timeout::RecvResponse, Timeout::RecvBody] {
+            assert_eq!(transport(&Error::Timeout(timeout)), Transport::Timeout);
+        }
+        assert_eq!(transport(&Error::HostNotFound), Transport::Failed);
+        assert_eq!(transport(&Error::BodyExceedsLimit(1)), Transport::Failed);
     }
 }

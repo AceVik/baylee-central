@@ -392,7 +392,7 @@ fn one_job_runs_per_account_and_the_counts_hold() {
         .send(Ok(completion(&json!({"query": "t:goblin"}))))
         .unwrap();
     bench.settle(ME, third);
-    // three of three for everyone: nothing is offered, an ask is busy
+    // three of three for everyone: nothing is offered until the next day
     assert_eq!(bench.desk.offer(YOU), Offer::none());
     assert_eq!(bench.declined(YOU), Some(Declined::NotOffered));
     // a new UTC day counts again
