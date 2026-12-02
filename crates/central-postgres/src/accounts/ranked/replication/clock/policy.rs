@@ -3,7 +3,9 @@
 use central_api::ranked::replica::clock::{ClockEvent, Reason};
 use serde::{Deserialize, Serialize};
 
-pub(super) const DECISION_MS: i64 = 180_000;
+// Five minutes a question (owner, 02.12.2026; it was three): the number of
+// Baylee's `HouseRules::ranked`, whose engines test it against this wire.
+pub(super) const DECISION_MS: i64 = 300_000;
 pub(super) const AWAY_MS: i64 = 60_000;
 // The native seat and primary publish at least once each five seconds. A gap
 // across three consecutive observations is an outage, never billable catch-up.

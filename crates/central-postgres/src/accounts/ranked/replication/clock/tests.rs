@@ -1,4 +1,4 @@
-use super::policy::{Due, State};
+use super::policy::{DECISION_MS, Due, State};
 use central_api::ranked::replica::clock::{ClockEvent, Reason};
 
 struct Game {
@@ -57,9 +57,9 @@ fn loss(seat: u8, token: u64, reason: Reason) -> Due {
 #[test]
 fn other_seat_progress_and_repeated_renders_preserve_the_current_question() {
     let mut game = Game::new([Some(7), Some(7)]);
-    assert_eq!(game.pass(89_999), None);
+    assert_eq!(game.pass(DECISION_MS / 2 - 1), None);
     game.clock.certify([Some(7), Some(8)]);
-    assert_eq!(game.pass(89_999), None);
+    assert_eq!(game.pass(DECISION_MS / 2 - 1), None);
     game.clock.certify([Some(7), Some(8)]);
     assert_eq!(game.pass(1), None);
     assert_eq!(game.pass(1), Some(loss(0, 7, Reason::Decision)));
@@ -68,16 +68,16 @@ fn other_seat_progress_and_repeated_renders_preserve_the_current_question() {
 #[test]
 fn a_new_decision_starts_fresh_and_simultaneous_deadlines_are_neutral() {
     let mut game = Game::new([Some(2), None]);
-    assert_eq!(game.pass(179_999), None);
+    assert_eq!(game.pass(DECISION_MS - 1), None);
     game.clock.certify([Some(3), Some(4)]);
-    assert_eq!(game.pass(179_999), None);
+    assert_eq!(game.pass(DECISION_MS - 1), None);
     assert_eq!(game.pass(1), Some(Due::Void));
 }
 
 #[test]
 fn an_outage_and_fenced_recovery_preserve_the_unspent_decision_time() {
     let mut game = Game::new([None, Some(55)]);
-    assert_eq!(game.pass(140_000), None);
+    assert_eq!(game.pass(DECISION_MS - 40_000), None);
     game.clock.suspend();
     game.now += 123_456_789;
     assert_eq!(game.clock.tick(game.now, false), None);
@@ -92,7 +92,7 @@ fn an_outage_and_fenced_recovery_preserve_the_unspent_decision_time() {
 #[test]
 fn disconnected_time_accumulates_for_the_same_question_without_shortening_a_fresh_grace() {
     let mut game = Game::new([Some(6), None]);
-    assert_eq!(game.pass(179_000), None);
+    assert_eq!(game.pass(DECISION_MS - 1_000), None);
     game.presence(2, 2);
     assert_eq!(game.pass(45_000), None);
     game.presence(3, 3);
@@ -107,7 +107,7 @@ fn a_single_party_cannot_accelerate_the_other_players_concession() {
     for (native, attached) in [(3, 2), (2, 3)] {
         let mut game = Game::new([Some(9), None]);
         game.presence(native, attached);
-        assert_eq!(game.pass(179_999), None);
+        assert_eq!(game.pass(DECISION_MS - 1), None);
         assert_eq!(game.pass(1), Some(loss(0, 9, Reason::Decision)));
     }
 }
@@ -138,7 +138,7 @@ fn missing_admission_voids_without_a_winner_and_late_pulses_never_catch_up() {
     assert_eq!(game.pass(59_999), None);
     assert_eq!(game.pass(1), Some(Due::Void));
     let mut game = Game::new([Some(1), None]);
-    assert_eq!(game.pass(175_000), None);
+    assert_eq!(game.pass(DECISION_MS - 5_000), None);
     game.now += 90_000;
     assert_eq!(game.clock.tick(game.now, true), None);
     game.report();
@@ -150,7 +150,7 @@ fn missing_admission_voids_without_a_winner_and_late_pulses_never_catch_up() {
 #[test]
 fn a_lease_alone_cannot_order_a_loss_and_recovery_refunds_the_unconfirmed_tail() {
     let mut game = Game::new([Some(31), None]);
-    assert_eq!(game.pass(170_000), None);
+    assert_eq!(game.pass(DECISION_MS - 10_000), None);
     let last_both = game.now;
     let due = game.pass(10_000);
     assert_eq!(due, Some(loss(0, 31, Reason::Decision)));
@@ -206,4 +206,14 @@ fn native_heartbeat_expiration_splits_an_irregular_sample_at_the_exact_milliseco
             Some(loss(0, 17, Reason::Disconnected))
         );
     }
+}
+
+#[test]
+fn a_question_gets_five_minutes_as_baylees_ranked_preset_says() {
+    // `RANKED_DECISION_SECS` in baylee-core, which a single host counts.
+    assert_eq!(DECISION_MS, 300_000);
+    let mut game = Game::new([Some(12), None]);
+    assert_eq!(game.clock.view().unwrap().decision_secs, [Some(300), None]);
+    assert_eq!(game.pass(299_999), None);
+    assert_eq!(game.pass(1), Some(loss(0, 12, Reason::Decision)));
 }
