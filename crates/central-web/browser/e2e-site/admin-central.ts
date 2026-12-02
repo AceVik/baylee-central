@@ -201,18 +201,44 @@ export type World = {
   aiPlayers: unknown[];
   /** A read that is refused or unanswered instead, by its action. */
   failing: Record<string, number>;
+  /** The assistant's settings and what Central says of its key (docs/assistant.md §8); the key itself the stand-in keeps apart, as Central seals it. */
+  assistant: { settings: AssistantSettings; key: { host: string | null; set_at: number | null; unreadable: boolean }; changed_at: number | null };
+  /** The key the last save set, never answered back. */
+  assistantKey: string | null;
 };
+
+export type AssistantTier = { offered: boolean; effort: "low" | "medium" | "high" | null; max_tokens: number; within_secs: number };
+export type AssistantSettings = {
+  enabled: boolean; api: "deep_seek" | "gemini" | "open_ai" | "compatible"; base_url: string; model: string; provider: string;
+  tiers: AssistantTier[]; daily_per_account: number; running: number; daily_all: number;
+};
+
+/** Central's defaults (migration 000059). */
+export const ASSISTANT = (): World["assistant"] => ({
+  settings: {
+    enabled: false, api: "deep_seek", base_url: "https://api.deepseek.com/v1", model: "deepseek-flash", provider: "DeepSeek",
+    tiers: [
+      { offered: true, effort: "low", max_tokens: 2048, within_secs: 20 },
+      { offered: true, effort: "medium", max_tokens: 4096, within_secs: 45 },
+      { offered: true, effort: "high", max_tokens: 8192, within_secs: 90 },
+    ],
+    daily_per_account: 30, running: 8, daily_all: 2000,
+  },
+  key: { host: null, set_at: null, unreadable: false },
+  changed_at: null,
+});
 
 export const world = (more: Partial<World> = {}): World => ({
   accounts: ACCOUNTS(), gateways: GATEWAYS(), events: EVENTS(), reportTokens: REPORT_TOKENS(), legacy: LEGACY(),
   reports: { statuses: [["new", 4], ["triaged", 2], ["in_progress", 1], ["resolved", 9]], crashes: 2 },
-  admin: true, stale: false, as: OWN, gone: false, next: null, failing: {}, aiPlayers: [], ...more,
+  admin: true, stale: false, as: OWN, gone: false, next: null, failing: {}, aiPlayers: [], assistant: ASSISTANT(), assistantKey: null, ...more,
 });
 
 export type Asked = {
   action?: string; query?: string | null; before?: number[] | null; account?: number[] | null; admin?: boolean;
   tag?: number; gateway?: number[]; enabled?: boolean; verified?: boolean; token?: number[]; state?: string | null; filter?: unknown;
   name?: string; scopes?: Right[]; days?: number;
+  settings?: AssistantSettings; key?: { key: "keep" | "set" | "remove"; value?: string };
 };
 export type Body = { operation?: string; request?: Asked; identity?: unknown } & Record<string, unknown>;
 
@@ -322,6 +348,26 @@ function change(w: World, asked: Asked, answer: Answer, done: (other: boolean) =
       made = true;
       break;
     }
+    case "set_assistant_settings": {
+      // as central-postgres accounts/assistant.rs: the key is bound to the address's host
+      const settings = asked.settings;
+      if (!settings || !asked.key) return refused(401);
+      const host = new URL(settings.base_url).hostname;
+      const key = { ...w.assistant.key };
+      if (asked.key.key === "set") {
+        Object.assign(key, { host, set_at: THEN, unreadable: false });
+        w.assistantKey = asked.key.value ?? null;
+      } else if (asked.key.key === "remove") {
+        Object.assign(key, { host: null, set_at: null, unreadable: false });
+        w.assistantKey = null;
+      } else if (key.host !== null && key.host !== host) {
+        return refused(401);
+      }
+      if (settings.enabled && key.host === null) return refused(401);
+      w.assistant = { settings, key, changed_at: THEN };
+      made = true;
+      break;
+    }
     default:
       return refused(401);
   }
@@ -398,6 +444,10 @@ function admin(w: World, asked: Asked, answer: Answer, done: (other: boolean) =>
       });
     case "ai_runner_tokens":
       return answer({ answer: "ai_runner_tokens", tokens: [] });
+    case "assistant_settings":
+      return answer({ answer: "assistant_settings", ...w.assistant });
+    case "set_assistant_settings":
+      return change(w, asked, answer, done, refused, abort);
     case "set_admin":
     case "set_tag":
     case "set_gateway_approval":
@@ -493,7 +543,7 @@ export const operations = (seen: Body[], from: number) => seen.slice(from).map((
 /** The changes since `from`. */
 export const changes = (seen: Body[], from = 0) =>
   asked(seen, from).filter((r) =>
-    ["set_admin", "set_tag", "set_gateway_approval", "set_ranked_verification", "revoke_gateway_token", "create_report_token", "revoke_report_token"].includes(r?.action ?? ""),
+    ["set_admin", "set_tag", "set_gateway_approval", "set_ranked_verification", "revoke_gateway_token", "create_report_token", "revoke_report_token", "set_assistant_settings"].includes(r?.action ?? ""),
   );
 
 export const button = (scope: Page | Locator, name: string) => scope.getByRole("button", { name, exact: true });
@@ -515,5 +565,5 @@ export async function tabs(page: Page, from: Locator, stops: Locator[]) {
 }
 
 /** The administration's navigation, in its order. */
-export const NAV = ["Overview", "Accounts", "Gateways", "Audit log", "Legacy accounts", "AI players", "Reported profile pictures", "Feedback", "Feedback tokens", "Reset a login"];
+export const NAV = ["Overview", "Accounts", "Gateways", "Audit log", "Legacy accounts", "AI players", "Assistant", "Reported profile pictures", "Feedback", "Feedback tokens", "Reset a login"];
 export const nav = (page: Page) => page.getByRole("navigation", { name: "Administration" });
