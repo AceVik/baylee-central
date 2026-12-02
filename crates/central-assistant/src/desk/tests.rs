@@ -1,0 +1,557 @@
+use super::*;
+use crate::model::Reply;
+use central_api::assistant::settings::Effort;
+use central_api::assistant::{SearchAsk, Surface, TableAsk};
+use serde_json::json;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::mpsc::{Receiver, Sender, channel};
+
+/// A clock the test moves.
+struct Manual {
+    start: Instant,
+    offset: Mutex<Duration>,
+    day: AtomicU64,
+}
+
+impl Clock for Arc<Manual> {
+    fn now(&self) -> Instant {
+        self.start + *self.offset.lock().unwrap()
+    }
+
+    fn day(&self) -> u64 {
+        self.day.load(Ordering::SeqCst)
+    }
+}
+
+/// A provider that answers each call with what the test sends it, when it
+/// sends it, and keeps every body it was sent.
+struct Scripted {
+    replies: Mutex<Receiver<Result<Reply, Transport>>>,
+    bodies: Sent,
+}
+
+impl Model for Scripted {
+    fn call(&self, call: &Call<'_>) -> Result<Reply, Transport> {
+        self.bodies.lock().unwrap().push((
+            call.url.to_owned(),
+            call.key.expose().to_owned(),
+            call.body.to_vec(),
+        ));
+        self.replies
+            .lock()
+            .unwrap()
+            .recv()
+            .unwrap_or(Err(Transport::Failed))
+    }
+}
+
+struct Bench {
+    desk: Desk<Scripted>,
+    clock: Arc<Manual>,
+    send: Sender<Result<Reply, Transport>>,
+    bodies: Sent,
+    lines: Arc<Mutex<Vec<String>>>,
+}
+
+const ME: [u8; 16] = [1; 16];
+const YOU: [u8; 16] = [2; 16];
+const KEY: &str = "fake-key-for-tests-only";
+
+/// What the provider was sent: the URL, the key and the body of each call.
+type Sent = Arc<Mutex<Vec<(String, String, Vec<u8>)>>>;
+
+fn bench() -> Bench {
+    let (send, replies) = channel();
+    let bodies = Arc::new(Mutex::new(Vec::new()));
+    let lines = Arc::new(Mutex::new(Vec::new()));
+    let clock = Arc::new(Manual {
+        start: Instant::now(),
+        offset: Mutex::new(Duration::ZERO),
+        day: AtomicU64::new(20_000),
+    });
+    let sink = Arc::clone(&lines);
+    let desk = Desk::with(
+        Scripted {
+            replies: Mutex::new(replies),
+            bodies: Arc::clone(&bodies),
+        },
+        Box::new(Arc::clone(&clock)),
+        Box::new(move |line: &str| sink.lock().unwrap().push(line.to_owned())),
+    );
+    Bench {
+        desk,
+        clock,
+        send,
+        bodies,
+        lines,
+    }
+}
+
+fn settings() -> Settings {
+    Settings {
+        enabled: true,
+        ..Settings::default()
+    }
+}
+
+fn configuration(revision: i64, settings: Settings) -> AssistantConfiguration {
+    AssistantConfiguration {
+        revision,
+        settings,
+        key: Some(ProviderKey::new(KEY.into()).unwrap()),
+    }
+}
+
+fn search(prompt: &str) -> Ask {
+    Ask::Search(SearchAsk {
+        prompt: prompt.into(),
+        surface: Surface::Pool,
+        current: String::new(),
+    })
+}
+
+fn completion(content: &serde_json::Value) -> Reply {
+    let body = json!({
+        "choices": [{"message": {"content": content.to_string()}, "finish_reason": "stop"}],
+        "usage": {"prompt_tokens": 700, "completion_tokens": 30},
+    });
+    Reply {
+        status: 200,
+        body: body.to_string().into_bytes(),
+    }
+}
+
+fn status(status: u16) -> Reply {
+    Reply {
+        status,
+        body: Vec::new(),
+    }
+}
+
+impl Bench {
+    fn configured(settings: Settings) -> Self {
+        let bench = bench();
+        bench.desk.configure(configuration(1, settings));
+        bench
+    }
+
+    fn ask(&self, account: [u8; 16], prompt: &str) -> api::Response {
+        self.desk
+            .ask(account, Tier::Low, Language::En, search(prompt))
+    }
+
+    fn asked(&self, account: [u8; 16], prompt: &str) -> [u8; 16] {
+        match self.ask(account, prompt) {
+            api::Response::Asked { job, within_secs } => {
+                assert_eq!(within_secs, 20);
+                job
+            }
+            _ => panic!("not asked"),
+        }
+    }
+
+    fn declined(&self, account: [u8; 16]) -> Option<Declined> {
+        match self.ask(account, "red goblins") {
+            api::Response::Declined { reason } => Some(reason),
+            _ => None,
+        }
+    }
+
+    /// Waits for the job's thread to have taken its reply and finished.
+    fn settle(&self, account: [u8; 16], job: [u8; 16]) -> api::Response {
+        for _ in 0..4_000 {
+            match self.desk.poll(account, job) {
+                api::Response::Pending { .. } => std::thread::sleep(Duration::from_millis(1)),
+                other => return other,
+            }
+        }
+        panic!("the job never finished");
+    }
+
+    /// Waits until no call is out.
+    fn idle(&self) {
+        for _ in 0..4_000 {
+            if self.desk.shared.lock().out == 0 {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        panic!("a call never returned");
+    }
+
+    fn advance(&self, by: Duration) {
+        *self.clock.offset.lock().unwrap() += by;
+    }
+}
+
+fn answer(response: &api::Response) -> Option<(String, u16)> {
+    match response {
+        api::Response::Done {
+            answer: Answer::Search(plan),
+            left,
+        } => Some((plan.query.clone(), *left)),
+        _ => None,
+    }
+}
+
+fn failed(response: &api::Response) -> Option<Cause> {
+    match response {
+        api::Response::Failed { cause } => Some(*cause),
+        _ => None,
+    }
+}
+
+#[test]
+fn nothing_is_offered_until_a_configuration_with_a_key_is_switched_on() {
+    let bench = bench();
+    assert_eq!(bench.desk.offer(ME), Offer::none());
+    assert_eq!(bench.declined(ME), Some(Declined::NotOffered));
+    assert!(matches!(bench.desk.poll(ME, [9; 16]), api::Response::Gone));
+    assert_eq!(bench.desk.revision(), None);
+    // off
+    bench.desk.configure(configuration(1, Settings::default()));
+    assert_eq!(bench.desk.offer(ME), Offer::none());
+    // on, without a key
+    bench.desk.configure(AssistantConfiguration {
+        revision: 2,
+        settings: settings(),
+        key: None,
+    });
+    assert_eq!(bench.desk.offer(ME), Offer::none());
+    // on, with one
+    bench.desk.configure(configuration(3, settings()));
+    let offer = bench.desk.offer(ME);
+    assert_eq!(offer.tasks, [Task::Search, Task::Table]);
+    assert_eq!(
+        offer.tiers,
+        [
+            TierOffer {
+                tier: Tier::Low,
+                within_secs: 20
+            },
+            TierOffer {
+                tier: Tier::Medium,
+                within_secs: 45
+            },
+            TierOffer {
+                tier: Tier::High,
+                within_secs: 90
+            },
+        ]
+    );
+    assert_eq!(
+        (offer.provider.as_str(), offer.left, offer.daily),
+        ("DeepSeek", 30, 30)
+    );
+    // an older revision changes nothing; a newer one does
+    bench.desk.configure(configuration(2, Settings::default()));
+    assert_eq!(bench.desk.revision(), Some(3));
+    assert_eq!(bench.desk.offer(ME).tasks.len(), 2);
+    let mut one = settings();
+    one.tiers[0].offered = false;
+    one.tiers[2].offered = false;
+    bench.desk.configure(configuration(4, one));
+    assert_eq!(
+        bench.desk.offer(ME).tiers,
+        [TierOffer {
+            tier: Tier::Medium,
+            within_secs: 45
+        }]
+    );
+    assert_eq!(bench.declined(ME), Some(Declined::NotOffered));
+    // a deck is not offered by this desk
+    let deck = Ask::Deck(central_api::assistant::DeckAsk {
+        prompt: String::new(),
+        source: central_api::assistant::DeckSource::Text {
+            text: "4 Island".into(),
+        },
+    });
+    assert!(matches!(
+        bench.desk.ask(ME, Tier::Medium, Language::En, deck),
+        api::Response::Declined {
+            reason: Declined::NotOffered
+        }
+    ));
+}
+
+#[test]
+fn a_search_runs_once_through_the_provider_and_is_read_once() {
+    let bench = Bench::configured(settings());
+    let job = bench.asked(ME, "cheap red goblins");
+    assert!(matches!(
+        bench.desk.poll(ME, job),
+        api::Response::Pending { .. }
+    ));
+    // another account's poll or cancel finds nothing
+    assert!(matches!(bench.desk.poll(YOU, job), api::Response::Gone));
+    assert!(matches!(bench.desk.cancel(YOU, job), api::Response::Gone));
+    bench
+        .send
+        .send(Ok(completion(
+            &json!({"query": "t:goblin c:r mv<=2", "note": "Red goblins."}),
+        )))
+        .unwrap();
+    let done = bench.settle(ME, job);
+    assert_eq!(answer(&done), Some(("t:goblin c:r mv<=2".to_owned(), 29)));
+    assert!(matches!(bench.desk.poll(ME, job), api::Response::Gone));
+    assert_eq!(bench.desk.offer(ME).left, 29);
+    assert_eq!(bench.desk.offer(YOU).left, 30);
+    // what went out: the settings' URL, the key, the fenced words; no account
+    let bodies = bench.bodies.lock().unwrap();
+    let (url, key, body) = &bodies[0];
+    assert_eq!(url, "https://api.deepseek.com/v1/chat/completions");
+    assert_eq!(key, KEY);
+    let body: serde_json::Value = serde_json::from_slice(body).unwrap();
+    assert_eq!(body["model"], "deepseek-flash");
+    assert_eq!(body["max_tokens"], 2048);
+    assert_eq!(body["reasoning_effort"], "low");
+    assert!(
+        body["messages"][1]["content"]
+            .as_str()
+            .unwrap()
+            .contains("\ncheap red goblins\n")
+    );
+    assert!(body.get("user").is_none());
+}
+
+#[test]
+fn an_answer_out_of_shape_fails_unreadable_and_the_provider_s_refusal_rests_it() {
+    let bench = Bench::configured(settings());
+    let job = bench.asked(ME, "flying cards");
+    bench
+        .send
+        .send(Ok(completion(&json!({"query": "kw:flying"}))))
+        .unwrap();
+    assert_eq!(failed(&bench.settle(ME, job)), Some(Cause::Unreadable));
+    let job = bench.asked(ME, "flying cards");
+    bench.send.send(Ok(status(400))).unwrap();
+    assert_eq!(failed(&bench.settle(ME, job)), Some(Cause::Unavailable));
+    assert_eq!(bench.desk.offer(ME).tasks.len(), 2, "a 400 rests nothing");
+    let job = bench.asked(ME, "flying cards");
+    bench.send.send(Err(Transport::Timeout)).unwrap();
+    assert_eq!(failed(&bench.settle(ME, job)), Some(Cause::Timeout));
+    assert_eq!(
+        bench.desk.offer(ME).tasks.len(),
+        2,
+        "a slow model rests nothing"
+    );
+    for refusal in [
+        Ok(status(401)),
+        Ok(status(429)),
+        Ok(status(503)),
+        Err(Transport::Failed),
+    ] {
+        let job = bench.asked(ME, "flying cards");
+        bench.send.send(refusal).unwrap();
+        assert_eq!(failed(&bench.settle(ME, job)), Some(Cause::Unavailable));
+        assert_eq!(bench.desk.offer(YOU), Offer::none());
+        assert_eq!(bench.declined(YOU), Some(Declined::NotOffered));
+        bench.advance(REST);
+        assert_eq!(bench.desk.offer(YOU).tasks.len(), 2);
+    }
+    // a save offers again at once
+    let job = bench.asked(ME, "flying cards");
+    bench.send.send(Ok(status(401))).unwrap();
+    bench.settle(ME, job);
+    assert_eq!(bench.desk.offer(YOU), Offer::none());
+    bench.desk.configure(configuration(2, settings()));
+    assert_eq!(bench.desk.offer(YOU).tasks.len(), 2);
+    // every failure was charged: the provider was called each time
+    assert_eq!(bench.desk.offer(ME).left, 30 - 8);
+}
+
+#[test]
+fn one_job_runs_per_account_and_the_counts_hold() {
+    let mut few = settings();
+    few.daily_per_account = 2;
+    few.running = 2;
+    few.daily_all = 3;
+    let bench = Bench::configured(few);
+    let mine = bench.asked(ME, "goblins");
+    assert_eq!(bench.declined(ME), Some(Declined::Running));
+    let yours = bench.asked(YOU, "elves");
+    assert_eq!(
+        bench.declined([3; 16]),
+        Some(Declined::Busy),
+        "two out of two running"
+    );
+    // either call may take either reply
+    bench
+        .send
+        .send(Ok(completion(&json!({"query": "t:goblin"}))))
+        .unwrap();
+    bench
+        .send
+        .send(Ok(completion(&json!({"query": "t:elf"}))))
+        .unwrap();
+    bench.settle(ME, mine);
+    bench.settle(YOU, yours);
+    let third = bench.asked(ME, "goblins");
+    bench
+        .send
+        .send(Ok(completion(&json!({"query": "t:goblin"}))))
+        .unwrap();
+    bench.settle(ME, third);
+    // three of three for everyone: nothing is offered, an ask is busy
+    assert_eq!(bench.desk.offer(YOU), Offer::none());
+    assert_eq!(bench.declined(YOU), Some(Declined::NotOffered));
+    // a new UTC day counts again
+    bench.clock.day.fetch_add(1, Ordering::SeqCst);
+    assert_eq!(bench.desk.offer(ME).left, 2);
+    let one = bench.asked(ME, "goblins");
+    bench
+        .send
+        .send(Ok(completion(&json!({"query": "t:goblin"}))))
+        .unwrap();
+    bench.settle(ME, one);
+    let two = bench.asked(ME, "goblins");
+    bench
+        .send
+        .send(Ok(completion(&json!({"query": "t:goblin"}))))
+        .unwrap();
+    assert_eq!(
+        answer(&bench.settle(ME, two)).map(|(_, left)| left),
+        Some(0)
+    );
+    assert_eq!(bench.desk.offer(ME).left, 0);
+    assert_eq!(bench.declined(ME), Some(Declined::Exhausted));
+}
+
+#[test]
+fn a_cancelled_job_frees_its_account_but_holds_its_call_until_it_returns() {
+    let mut one = settings();
+    one.running = 1;
+    let bench = Bench::configured(one);
+    let job = bench.asked(ME, "goblins");
+    assert!(matches!(
+        bench.desk.cancel(ME, job),
+        api::Response::Cancelled
+    ));
+    assert!(matches!(bench.desk.poll(ME, job), api::Response::Gone));
+    assert!(matches!(bench.desk.cancel(ME, job), api::Response::Gone));
+    // the account may ask again, but the one call out is still out
+    assert_eq!(bench.declined(ME), Some(Declined::Busy));
+    bench
+        .send
+        .send(Ok(completion(&json!({"query": "t:goblin"}))))
+        .unwrap();
+    bench.idle();
+    let again = bench.asked(ME, "goblins");
+    bench
+        .send
+        .send(Ok(completion(&json!({"query": "t:goblin"}))))
+        .unwrap();
+    assert!(answer(&bench.settle(ME, again)).is_some());
+    let lines = bench.lines.lock().unwrap();
+    assert!(lines[0].ends_with(" dropped"), "{}", lines[0]);
+}
+
+#[test]
+fn a_running_job_past_its_time_fails_and_a_finished_one_is_kept_two_minutes() {
+    let bench = Bench::configured(settings());
+    let job = bench.asked(ME, "goblins");
+    bench.advance(Duration::from_secs(20) + GRACE);
+    assert!(matches!(
+        bench.desk.poll(ME, job),
+        api::Response::Pending { .. }
+    ));
+    bench.advance(Duration::from_secs(1));
+    assert_eq!(failed(&bench.desk.poll(ME, job)), Some(Cause::Timeout));
+    // the stuck call is still out and the account free; its reply is dropped
+    let next = bench.asked(ME, "goblins");
+    bench
+        .send
+        .send(Ok(completion(&json!({"query": "t:goblin"}))))
+        .unwrap();
+    bench
+        .send
+        .send(Ok(completion(&json!({"query": "t:goblin"}))))
+        .unwrap();
+    bench.idle();
+    bench.advance(KEPT.saturating_sub(Duration::from_secs(1)));
+    assert!(answer(&bench.desk.poll(ME, next)).is_some());
+    let kept = bench.asked(ME, "goblins");
+    bench
+        .send
+        .send(Ok(completion(&json!({"query": "t:goblin"}))))
+        .unwrap();
+    bench.idle();
+    bench.advance(KEPT);
+    assert!(matches!(bench.desk.poll(ME, kept), api::Response::Gone));
+}
+
+#[test]
+fn a_table_is_asked_with_its_lists_and_held_to_them() {
+    let bench = Bench::configured(settings());
+    let ask = Ask::Table(TableAsk {
+        prompt: "Commander for four, one AI on hard".into(),
+        clocks: vec!["None".into(), "20 min".into()],
+        levels: vec!["Easy".into(), "Hard".into()],
+    });
+    let api::Response::Asked { job, .. } = bench.desk.ask(ME, Tier::Low, Language::De, ask.clone())
+    else {
+        panic!("not asked");
+    };
+    bench
+        .send
+        .send(Ok(completion(
+            &json!({"template": "commander", "players": 4, "house": 1, "level": 1}),
+        )))
+        .unwrap();
+    let api::Response::Done {
+        answer: Answer::Table(plan),
+        ..
+    } = bench.settle(ME, job)
+    else {
+        panic!("not a table");
+    };
+    assert_eq!(
+        (plan.players, plan.house, plan.level),
+        (Some(4), Some(1), Some(1))
+    );
+    let api::Response::Asked { job, .. } = bench.desk.ask(ME, Tier::Low, Language::De, ask) else {
+        panic!("not asked");
+    };
+    bench
+        .send
+        .send(Ok(completion(&json!({"level": 2}))))
+        .unwrap();
+    assert_eq!(failed(&bench.settle(ME, job)), Some(Cause::Unreadable));
+}
+
+#[test]
+fn a_job_s_log_line_holds_no_words_no_filter_and_no_answer() {
+    let mut high = settings();
+    high.tiers[2].effort = Some(Effort::High);
+    let bench = Bench::configured(high);
+    let secret = "zanzibarquokka";
+    let api::Response::Asked { job, .. } = bench.desk.ask(
+        ME,
+        Tier::High,
+        Language::En,
+        Ask::Search(SearchAsk {
+            prompt: format!("cards like {secret}"),
+            surface: Surface::Pool,
+            current: format!("o:{secret}"),
+        }),
+    ) else {
+        panic!("not asked");
+    };
+    bench
+        .send
+        .send(Ok(completion(
+            &json!({"query": format!("o:{secret}"), "note": format!("{secret} found")}),
+        )))
+        .unwrap();
+    assert!(answer(&bench.settle(ME, job)).is_some());
+    let lines = bench.lines.lock().unwrap();
+    assert_eq!(lines.len(), 1);
+    let line = &lines[0];
+    assert!(!line.contains(secret), "{line}");
+    assert!(!line.contains(KEY), "{line}");
+    assert!(
+        line.starts_with("assistant job task=search tier=high outcome=done ms="),
+        "{line}"
+    );
+    assert!(line.ends_with("tokens_in=700 tokens_out=30"), "{line}");
+}

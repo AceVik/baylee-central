@@ -773,6 +773,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "central-assistant"
+version = "0.1.0"
+dependencies = [
+ "central-api",
+ "central-identity",
+ "central-outbound",
+ "getrandom 0.4.3",
+ "serde",
+ "serde_json",
+ "zeroize",
+]
+
+[[package]]
 name = "central-client"
 version = "0.1.0"
 dependencies = [
