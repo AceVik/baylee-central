@@ -14,6 +14,9 @@
 //! implements `Debug`, so none reaches a log by a careless `{:?}`.
 use serde::{Deserialize, Serialize};
 
+pub mod search;
+pub mod settings;
+
 /// The longest sentence a player may send, in characters.
 pub const MAX_PROMPT_CHARS: usize = 400;
 /// The longest search filter an ask carries or an answer gives.
@@ -189,8 +192,9 @@ pub enum Declined {
     Running,
     /// The account's requests for today are spent.
     Exhausted,
-    /// Everyone's running jobs or today's requests are at their limit: ask
-    /// again in a while.
+    /// Everyone's running jobs are at their limit: ask again in a while.
+    /// (Today's requests spent for everyone is no offer at all, until the
+    /// next UTC day.)
     Busy,
     /// A reason a later Central adds; read as 'not now'.
     #[serde(other)]
@@ -483,6 +487,9 @@ pub enum Fault {
     Url,
     /// The answer is of another kind than the ask.
     Kind,
+    /// A search filter writes a key the search language does not know
+    /// ([`search::KEYS`]).
+    SearchKey,
 }
 
 /// Whether `text` is 1 to `max` characters on one line: no control
@@ -559,7 +566,14 @@ pub fn link_shape(url: &str) -> bool {
     {
         return false;
     }
-    let host = rest.split(['/', '?']).next().unwrap_or_default();
+    dns_name(rest.split(['/', '?']).next().unwrap_or_default())
+}
+
+/// Whether `host` is a lower-case DNS name with a dot, labels of 1 to 63
+/// of `a-z 0-9 -`, and a top-level name that is not all digits: never an
+/// address literal, never `localhost`.
+#[must_use]
+pub fn dns_name(host: &str) -> bool {
     (1..=253).contains(&host.len())
         && host
             .bytes()
@@ -653,6 +667,9 @@ impl Answer {
         match (self, ask) {
             (Self::Search(plan), Ask::Search(_)) => {
                 line(&plan.query, MAX_QUERY_CHARS, "query")?;
+                if !search::keys_known(&plan.query) {
+                    return Err(Fault::SearchKey);
+                }
                 note(plan.note.as_deref())
             }
             (Self::Table(plan), Ask::Table(ask)) => {

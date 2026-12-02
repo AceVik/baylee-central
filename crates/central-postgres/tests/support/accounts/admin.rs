@@ -17,7 +17,7 @@ fn uuid(identity: Identity) -> String {
 }
 
 /// A browser session for `identity`, as the website's sign-in issues it.
-async fn browser(store: &AccountStore, identity: Identity) -> Token {
+pub(super) async fn browser(store: &AccountStore, identity: Identity) -> Token {
     let credential = store.credential(identity).await.unwrap().unwrap();
     let token = Token::generate().unwrap();
     store
@@ -28,7 +28,7 @@ async fn browser(store: &AccountStore, identity: Identity) -> Token {
 }
 
 /// Move the browser session's password sign-in back by `minutes`.
-async fn age(operator: &DatabaseConnection, identity: Identity, minutes: i64) {
+pub(super) async fn age(operator: &DatabaseConnection, identity: Identity, minutes: i64) {
     operator
         .execute_unprepared(&format!(
             "UPDATE central_identity.sessions SET created_at = created_at - interval '{minutes} minutes'
@@ -484,7 +484,17 @@ async fn reads(
         .admin_audit(cookie, None, Some(all.events[0].id))
         .await
         .unwrap();
-    assert_eq!(after.events.len(), all.events.len() - 1);
+    // the page after the newest event goes on where the first does: all
+    // the rest when one page held every event, a full page when there were
+    // more (the log grows with every test that saves something before this)
+    let next: Vec<_> = after.events.iter().map(|e| e.id).collect();
+    let rest: Vec<_> = all.events[1..].iter().map(|e| e.id).collect();
+    if all.more {
+        assert_eq!(next.len(), all.events.len(), "a full page");
+        assert_eq!(next[..rest.len()], rest[..]);
+    } else {
+        assert_eq!(next, rest);
+    }
     // every account an event names that still exists is named once, and
     // nothing else (an event keeps the id of an account deleted since)
     let mut existing = Vec::new();

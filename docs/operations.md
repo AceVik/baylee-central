@@ -857,6 +857,56 @@ text.
   levels, which never ask, have always just begun, so a gap above 350 waits
   until the asking AI has searched two minutes.
 
+## The assistant
+
+*2.12.2026.* The assistant ([the assistant](assistant.md)) is set on the
+website, not in the service's configuration: an administrator chooses the
+provider, enters its key and sets the tiers and budgets on
+`/account/admin/assistant` ([administration](administration.md#the-assistant-2-december-2026)).
+It is off until then. What stays the operator's:
+
+- **Deploying** (migration 000059). The migration adds the one row of
+  `assistant_settings`, off; `ops/grants.sql` grants the runtime `SELECT`
+  and `UPDATE` on its columns but `singleton`, which the startup check
+  requires, so grant before the new binary starts, as the deploy hook does.
+  A binary from before it ignores the table; falling back to one needs no
+  step.
+- **The key is sealed under the OPAQUE setup** ([the crypto
+  protocol](crypto-protocol.md#sealed-settings)). A dump alone does not
+  hold it; the backup set, which holds the configuration beside the dump,
+  does, as it already holds what permits offline password guessing
+  ([secrets](#secrets)). The provider's key is a bill as well as a secret:
+  its budget at the provider is the limit of money ([the
+  assistant](assistant.md) §5).
+- **After a restore onto another installation** (other secrets), the
+  stored key does not open: the page says so, the assistant offers nothing,
+  and an administrator enters the key again. Nothing else needs a step.
+- **A key that may have leaked** is revoked at the provider first; that is
+  what stops it. Then an administrator enters the new one on the page.
+- **Switching off without the website.** Under the migrator login:
+
+  ```sql
+  UPDATE central_identity.assistant_settings
+     SET enabled = false, revision = revision + 1,
+         changed_at = pg_catalog.clock_timestamp(), changed_by = NULL;
+  ```
+
+  The raised revision makes the running service take it at its next
+  reload, within five minutes. Nothing writes an audit event for it; note
+  it where the operator's steps are kept.
+- **What the log says.** One line per job:
+  `central: assistant job task=search tier=low outcome=done ms=1840 tokens_in=812 tokens_out=21`,
+  with ` dropped` at the end when the player had cancelled or the job had
+  been given up. `outcome` is `done`, `timeout`, `unreadable` or
+  `unavailable`. Nothing a player typed, no filter, no answer and no
+  account is in it. A run of `unavailable` is the provider: its status
+  page, the key (401, 403) or its limit (429); each of those rests the
+  offer a minute. A run of `unreadable` is the model: it writes keys the
+  search language does not know or no JSON, which a different model or a
+  higher tier mends. A settings read that fails says
+  `the assistant's settings could not be read`, and the desk keeps what
+  it holds.
+
 ## Deleting and exporting accounts
 
 A person deletes and exports their own account ([account

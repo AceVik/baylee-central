@@ -32,6 +32,10 @@ pub use accounts::{
     Status, Summary, Swept, TAG_DRAWS, TagDraw, Told, administrators, appoint_admin, erase_account,
     provision_tower_award_issuer, rerank, step_revocations, sweep,
 };
+/// The assistant's settings (`docs/assistant.md` §8, migration 000059).
+pub mod assistant {
+    pub use super::accounts::{KeyWrite, SealedKey, StoredAssistant};
+}
 /// Donations (`docs/operations.md` §"Donations", migration 000032).
 pub mod donations {
     pub use super::accounts::{

@@ -25,7 +25,9 @@ mod advent;
 mod ai_gate;
 mod ai_runner;
 mod assistant;
-pub use assistant::{Absent as NoAssistant, Desk as AssistantDesk};
+pub use assistant::{
+    Absent as NoAssistant, Configuration as AssistantConfiguration, Desk as AssistantDesk,
+};
 mod challenge;
 mod challenges;
 pub use challenge::{Agent, Seen};

@@ -1,0 +1,316 @@
+//! A model for development and tests (`docs/assistant.md` §8,
+//! "Development"): it answers from the player's words in the request
+//! itself, calls no one, and needs no network. The development
+//! configuration may switch it on; the production one has no field for it.
+
+use crate::model::{Call, Model, Reply, Transport};
+use serde_json::{Value, json};
+
+/// Answers a search with the colours, types and "cheap" it recognises in
+/// the player's words, a table with a template and a number of chairs it
+/// recognises, and a deck with the rows of an export's shape; its note says
+/// it is the development model.
+pub struct Fake;
+
+/// A recognised word and the term it becomes.
+const TERMS: &[(&[&str], &str)] = &[
+    (&["white", "weiß", "weiss", "weiße", "weißen"], "c:w"),
+    (&["blue", "blau", "blaue", "blauen"], "c:u"),
+    (&["black", "schwarz", "schwarze", "schwarzen"], "c:b"),
+    (&["red", "rot", "rote", "roten"], "c:r"),
+    (&["green", "grün", "gruen", "grüne", "grünen"], "c:g"),
+    (
+        &["creature", "creatures", "kreatur", "kreaturen"],
+        "t:creature",
+    ),
+    (&["instant", "instants", "spontanzauber"], "t:instant"),
+    (
+        &["sorcery", "sorceries", "hexerei", "hexereien"],
+        "t:sorcery",
+    ),
+    (
+        &["artifact", "artifacts", "artefakt", "artefakte"],
+        "t:artifact",
+    ),
+    (
+        &[
+            "enchantment",
+            "enchantments",
+            "verzauberung",
+            "verzauberungen",
+        ],
+        "t:enchantment",
+    ),
+    (&["land", "lands", "länder"], "t:land"),
+    (&["goblin", "goblins"], "t:goblin"),
+    (&["elf", "elves", "elfen"], "t:elf"),
+    (&["dragon", "dragons", "drache", "drachen"], "t:dragon"),
+    (&["zombie", "zombies"], "t:zombie"),
+    (&["flying", "flieger", "fliegend", "fliegende"], "o:flying"),
+    (
+        &["cheap", "billig", "billige", "günstig", "günstige"],
+        "mv<=2",
+    ),
+];
+
+/// The first fenced block of the user message: the player's words.
+fn words(body: &Value) -> Option<String> {
+    let user = body.get("messages")?.get(1)?.get("content")?.as_str()?;
+    let mut lines = user.lines().skip_while(|line| !line.starts_with("BEGIN "));
+    let token = lines.next()?.strip_prefix("BEGIN ")?;
+    let end = format!("END {token}");
+    let inner: Vec<&str> = lines.take_while(|line| *line != end).collect();
+    Some(inner.join("\n"))
+}
+
+fn search(words: &str, german: bool) -> Value {
+    let mut query: Vec<&str> = Vec::new();
+    for word in words.split(|c: char| !c.is_alphanumeric()) {
+        let word = word.to_lowercase();
+        if let Some((_, term)) = TERMS
+            .iter()
+            .find(|(names, _)| names.contains(&word.as_str()))
+            && !query.contains(term)
+        {
+            query.push(term);
+        }
+    }
+    let note = if query.is_empty() {
+        if german {
+            "Das Entwicklungsmodell hat nichts erkannt."
+        } else {
+            "The development model recognised nothing."
+        }
+    } else if german {
+        "Vom Entwicklungsmodell gebaut, nicht von einem Anbieter."
+    } else {
+        "Built by the development model, not a provider."
+    };
+    if query.is_empty() {
+        query.push("is:playable");
+    }
+    json!({"query": query.join(" "), "note": note})
+}
+
+fn table(words: &str, german: bool) -> Value {
+    let lower = words.to_lowercase();
+    let mut plan = serde_json::Map::new();
+    if lower.contains("commander") {
+        plan.insert("template".into(), json!("commander"));
+    } else if lower.contains("duel") || lower.contains("duell") {
+        plan.insert("template".into(), json!("duel"));
+    }
+    if let Some(players) = lower
+        .split(|c: char| !c.is_ascii_digit())
+        .find_map(|n| n.parse::<u8>().ok().filter(|n| (2..=8).contains(n)))
+    {
+        plan.insert("players".into(), json!(players));
+    }
+    let note = if german {
+        "Vom Entwicklungsmodell gefüllt, nicht von einem Anbieter."
+    } else {
+        "Filled in by the development model, not a provider."
+    };
+    plan.insert("note".into(), json!(note));
+    Value::Object(plan)
+}
+
+/// A deck out of `text` as an export writes it: a line that starts with a
+/// count ("4 " or "4x ") is a row, "(SET) number" after the name its
+/// printing, and a line "Commander", "Deck" or "Sideboard" starts that
+/// list.
+fn deck(text: &str) -> Value {
+    let mut lists: [Vec<Value>; 3] = Default::default();
+    let mut at = 1;
+    for line in text.lines().map(str::trim) {
+        let lower = line.to_lowercase();
+        if let Some(list) = [("commander", 0), ("deck", 1), ("sideboard", 2)]
+            .iter()
+            .find_map(|(word, list)| lower.starts_with(word).then_some(*list))
+        {
+            at = list;
+            continue;
+        }
+        let Some((count, rest)) = line.split_once(' ') else {
+            continue;
+        };
+        let Ok(count) = count.trim_end_matches(['x', 'X']).parse::<u16>() else {
+            continue;
+        };
+        let (name, set, number) = rest
+            .split_once(" (")
+            .and_then(|(name, printed)| {
+                let (set, number) = printed.split_once(')')?;
+                Some((name, Some(set), number.split_whitespace().next()))
+            })
+            .unwrap_or((rest, None, None));
+        lists[at].push(json!([count, name.trim(), set, number]));
+    }
+    let [commander, main, side] = lists;
+    json!({"name": null, "commander": commander, "main": main, "side": side})
+}
+
+/// A chat completion holding `content`.
+fn completion(content: &Value) -> Vec<u8> {
+    let body = json!({
+        "choices": [{"message": {"role": "assistant", "content": content.to_string()}, "finish_reason": "stop"}],
+        "usage": {"prompt_tokens": 0, "completion_tokens": 0},
+    });
+    serde_json::to_vec(&body).unwrap_or_default()
+}
+
+impl Model for Fake {
+    fn call(&self, call: &Call<'_>) -> Result<Reply, Transport> {
+        let Ok(body) = serde_json::from_slice::<Value>(call.body) else {
+            return Ok(Reply {
+                status: 400,
+                body: Vec::new(),
+            });
+        };
+        let system = body
+            .get("messages")
+            .and_then(|messages| messages.get(0))
+            .and_then(|message| message.get("content"))
+            .and_then(Value::as_str)
+            .unwrap_or_default();
+        // Both prompts end their note's rule with "in <language>."
+        let german = system.contains("in German.");
+        let words = words(&body).unwrap_or_default();
+        let content = if system.contains("one search filter") {
+            search(&words, german)
+        } else if system.contains("a deck list") {
+            deck(&words)
+        } else {
+            table(&words, german)
+        };
+        Ok(Reply {
+            status: 200,
+            body: completion(&content),
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::prompt::{Fence, compose, data};
+    use crate::provider::{body, read};
+    use central_api::assistant::settings::{ProviderKey, Settings};
+    use central_api::assistant::{
+        Answer, Ask, DeckAsk, DeckSource, Language, SearchAsk, Section, Surface, TableAsk, Tier,
+    };
+    use std::time::Duration;
+
+    fn run(ask: &Ask, language: Language) -> Answer {
+        let fence = Fence::fresh(&data(ask)).unwrap();
+        let prompt = compose(ask, language, &fence).unwrap();
+        let body = body(&Settings::default(), Tier::Low, ask.task(), &prompt);
+        let key = ProviderKey::new("fake-key-for-tests-only".into()).unwrap();
+        let reply = Fake
+            .call(&Call {
+                url: "https://fake.invalid/v1/chat/completions",
+                key: &key,
+                body: &body,
+                within: Duration::from_secs(1),
+            })
+            .unwrap();
+        let content = read(reply.status, &reply.body).ok().unwrap();
+        crate::read::answer(ask, &content.text).unwrap()
+    }
+
+    #[test]
+    fn the_fake_answers_a_search_through_the_real_reading() {
+        let ask = Ask::Search(SearchAsk {
+            prompt: "billige rote Goblins mit Flieger".into(),
+            surface: Surface::Pool,
+            current: String::new(),
+        });
+        let Answer::Search(plan) = run(&ask, Language::De) else {
+            panic!("a search");
+        };
+        assert_eq!(plan.query, "mv<=2 c:r t:goblin o:flying");
+        assert_eq!(
+            plan.note.as_deref(),
+            Some("Vom Entwicklungsmodell gebaut, nicht von einem Anbieter.")
+        );
+        let ask = Ask::Search(SearchAsk {
+            prompt: "something odd".into(),
+            surface: Surface::Pool,
+            current: String::new(),
+        });
+        let Answer::Search(plan) = run(&ask, Language::En) else {
+            panic!("a search");
+        };
+        assert_eq!(plan.query, "is:playable");
+    }
+
+    #[test]
+    fn the_fake_answers_a_deck_through_the_real_reading() {
+        let ask = Ask::Deck(DeckAsk {
+            prompt: String::new(),
+            source: DeckSource::Text {
+                text: "Commander\n1 Krenko, Mob Boss (DDT) 52\nDeck\n4x Lightning Bolt (2XM) 141 *F*\n20 Mountain\n\nSideboard\n2 Abrade".into(),
+            },
+        });
+        let Answer::Deck(plan) = run(&ask, Language::En) else {
+            panic!("a deck");
+        };
+        let read: Vec<_> = plan
+            .rows
+            .iter()
+            .map(|row| {
+                (
+                    row.count,
+                    row.name.as_str(),
+                    row.set.as_deref(),
+                    row.number.as_deref(),
+                    row.section,
+                )
+            })
+            .collect();
+        assert_eq!(
+            read,
+            [
+                (
+                    1,
+                    "Krenko, Mob Boss",
+                    Some("DDT"),
+                    Some("52"),
+                    Section::Commander
+                ),
+                (4, "Lightning Bolt", Some("2XM"), Some("141"), Section::Main),
+                (20, "Mountain", None, None, Section::Main),
+                (2, "Abrade", None, None, Section::Side),
+            ]
+        );
+        assert_eq!(plan.name, None);
+    }
+
+    #[test]
+    fn the_fake_answers_a_table_through_the_real_reading() {
+        let ask = Ask::Table(TableAsk {
+            prompt: "Commander for 4".into(),
+            clocks: Vec::new(),
+            levels: Vec::new(),
+        });
+        let Answer::Table(plan) = run(&ask, Language::En) else {
+            panic!("a table");
+        };
+        assert_eq!(plan.players, Some(4));
+        assert_eq!(
+            plan.template,
+            Some(central_api::assistant::TableTemplate::Commander)
+        );
+        assert_eq!(
+            plan.note.as_deref(),
+            Some("Filled in by the development model, not a provider.")
+        );
+        let Answer::Table(plan) = run(&ask, Language::De) else {
+            panic!("a table");
+        };
+        assert_eq!(
+            plan.note.as_deref(),
+            Some("Vom Entwicklungsmodell gefüllt, nicht von einem Anbieter.")
+        );
+    }
+}

@@ -361,3 +361,49 @@ separate implementation of the same algorithm, which reproduces the previous pin
 (`82d4fdc9…`) on the tree before this change, and is
 `31c963b62ac4de941163a139d59478822448ae3a0b00f8241f1fd77704323506`. This is the implementing
 agent's review, not an independent audit. [RustSec advisory](https://rustsec.org/advisories/RUSTSEC-2026-0387.html)
+
+### `sha2` back to 0.11.1, 1 December 2026
+
+#120 ("Restore the reviewed SHA-2 pin") set the manifest's `sha2` pin back
+to `=0.11.1` and the source pin back to `82d4fdc9…`, the tree the record
+of 25 November started from (0.11.2 has since been yanked). The record
+above describes the step up; this one records the step back, which
+restored a reviewed state and needed no new review.
+
+### The assistant's sealed key, 2 December 2026
+
+The change adds `src/sealed.rs` behind the `server` feature and the two
+lines in `src/lib.rs` that declare it: Central's own small secret, the
+assistant's provider key, sealed in its database
+(`docs/crypto-protocol.md` §"Sealed settings"). HKDF-SHA-512 derives a
+32-byte key from `ServerKeys::to_secret_bytes` with a salt naming the
+purpose (an empty one is refused) and the info `seal`; XChaCha20-Poly1305
+seals with a fresh 24-byte nonce from `getrandom`; the associated data is
+the version byte followed by the caller's (the host the key belongs to).
+Key, input bytes, plaintext copies and the opened secret are `Zeroizing`;
+the key is neither `Clone` nor serializable and is redacted in `Debug`;
+every failure returns `CryptoError::Invalid` and nothing panics on input.
+Tests cover a known answer for a fixed setup, every bit after the version,
+each wrong version, a seal one byte short or long, exactly the overhead,
+the largest seal plus one, other associated data, another key and another
+purpose.
+
+The manifest and `Cargo.lock` are unchanged: `hkdf` 0.13.0, `sha2` 0.11.1,
+`chacha20poly1305` 0.11.0 and `getrandom` 0.4.3 were already direct
+dependencies of the crate. The only new call into the OPAQUE side is the
+existing `to_secret_bytes`, now on each save and reload, whose path
+(`ServerSetup::serialize`, the scalar's and the compressed point's byte
+encoding in `opaque-ke 4.0.1`'s Ristretto255 group) is curve25519-dalek
+encoding with no `elliptic-curve` or `crypto-bigint` arithmetic. Locked
+all-feature metadata still has `crypto-bigint 0.5.5` as a dependency of
+`elliptic-curve 0.13.8`, called only by `opaque-ke 4.0.1` and
+`voprf 0.5.0`. A second model reviewed the construction, the caller's host
+binding and this reachability on the file before its findings went in;
+those changes (the version in the associated data through `bound`, the
+known answer through `sealed_under` with a fixed nonce, the extra length
+cases, the empty purpose) were made after its read.
+The whole-crate SHA-256 was computed by a separate implementation of the
+same algorithm, which reproduces `82d4fdc9…` on main, and is
+`ca517ea164359b5582138198e61c14b1c421c548f9908d685e0168e630a3e89a`. This is
+an agent's review, not an independent audit.
+[RustSec advisory](https://rustsec.org/advisories/RUSTSEC-2026-0387.html)
