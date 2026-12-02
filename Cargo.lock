@@ -790,6 +790,7 @@ name = "central-client"
 version = "0.1.0"
 dependencies = [
  "central-api",
+ "central-assistant",
  "central-crypto",
  "central-http",
  "central-identity",
@@ -977,6 +978,7 @@ name = "central-service"
 version = "0.2.2-beta.o1"
 dependencies = [
  "central-api",
+ "central-assistant",
  "central-crypto",
  "central-funding",
  "central-http",

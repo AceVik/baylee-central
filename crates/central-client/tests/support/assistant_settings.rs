@@ -3,7 +3,10 @@
 //! a key, which is sealed before the store sees it and never comes back;
 //! the page learns only its host and time, and a seal that does not open
 //! under this installation, or was made for another host, reads as
-//! unreadable.
+//! unreadable. The save hands the settings to the desk at once: a player
+//! is offered the assistant, asks, and polls a checked answer, which the
+//! fixture's development model writes without calling anyone; switched off
+//! again, nothing is offered.
 use super::{
     Http,
     browser::Browser,
@@ -12,15 +15,82 @@ use super::{
 use central_api::{
     Error, Token,
     admin::{AdminAnswer, AdminRequest},
-    assistant::settings::{KeyChange, KeyState, ProviderKey, Settings},
+    assistant::{
+        Answer, Ask, Language, Offer, SearchAsk, Surface, TableAsk, TableTemplate, Task, Tier,
+        settings::{KeyChange, KeyState, ProviderKey, Settings},
+    },
     wire::{Request, Response},
+};
+use central_client::{
+    Session,
+    assistant::{Polled, Started},
 };
 use central_postgres::appoint_admin;
 use sea_orm::{ConnectionTrait, DatabaseConnection};
+use std::time::Duration;
 use tokio::runtime::Runtime;
 
 /// Synthetic, and never a provider's: the suite calls no model.
 const KEY: &str = "fake-key-for-tests-only";
+
+/// `job`'s answer once the desk has it, checked against `ask` by the
+/// client as it is read.
+fn settled(http: &Http, player: &Session, job: [u8; 16], ask: &Ask) -> (Answer, u16) {
+    for _ in 0..100 {
+        match player.assistant_poll(http, job, ask).unwrap() {
+            Polled::Pending { .. } => std::thread::sleep(Duration::from_millis(50)),
+            Polled::Done { answer, left } => return (answer, left),
+            Polled::Failed(_) | Polled::Gone => panic!("the job came to nothing"),
+        }
+    }
+    panic!("the job never finished");
+}
+
+/// A player's search and table, answered by the development model.
+fn asked(http: &Http, player: &Session) {
+    let offer = player.assistant_offer(http).unwrap();
+    assert_eq!(offer.tasks, [Task::Search, Task::Table]);
+    assert_eq!(offer.tiers.len(), 3);
+    assert_eq!(
+        (offer.provider.as_str(), offer.left, offer.daily),
+        ("DeepSeek", 30, 30)
+    );
+    let search = search_for("cheap red goblins");
+    let Started::Job { job, within_secs } = player
+        .assistant_ask(http, Tier::Low, Language::En, search.clone())
+        .unwrap()
+    else {
+        panic!("no job started");
+    };
+    assert_eq!(within_secs, 20);
+    let (Answer::Search(plan), left) = settled(http, player, job, &search) else {
+        panic!("not a search");
+    };
+    assert_eq!((plan.query.as_str(), left), ("mv<=2 c:r t:goblin", 29));
+    // an answer is read once
+    assert!(matches!(
+        player.assistant_poll(http, job, &search).unwrap(),
+        Polled::Gone
+    ));
+    let table = Ask::Table(TableAsk {
+        prompt: "Commander for 4".into(),
+        clocks: vec!["None".into()],
+        levels: Vec::new(),
+    });
+    let Started::Job { job, .. } = player
+        .assistant_ask(http, Tier::High, Language::De, table.clone())
+        .unwrap()
+    else {
+        panic!("no job started");
+    };
+    let (Answer::Table(plan), left) = settled(http, player, job, &table) else {
+        panic!("not a table");
+    };
+    assert_eq!(
+        (plan.template, plan.players, left),
+        (Some(TableTemplate::Commander), Some(4), 28)
+    );
+}
 
 /// The administrator's website session.
 struct Desk<'a> {
@@ -143,6 +213,10 @@ pub(crate) fn run(
     assert_eq!(sealed[0], 1);
     assert!(!sealed.windows(KEY.len()).any(|at| at == KEY.as_bytes()));
 
+    // The save configured the desk: a player is offered it and asks.
+    let (_, player) = moved(http, bridge, "assistant-settings-player");
+    asked(http, &player);
+
     // The seal moved to another host by hand does not open there.
     exec(
         runtime,
@@ -173,4 +247,24 @@ pub(crate) fn run(
     assert_eq!(settings, Settings::default());
     assert_eq!(key, KeyState::default());
     assert!(changed_at.is_some());
+    // and the desk with it: nothing is offered.
+    assert_eq!(player.assistant_offer(http).unwrap(), Offer::none());
+    assert_eq!(
+        player
+            .assistant_ask(http, Tier::Low, Language::En, search_for("goblins"))
+            .ok()
+            .and_then(|started| match started {
+                Started::Declined(reason) => Some(reason),
+                Started::Job { .. } => None,
+            }),
+        Some(central_api::assistant::Declined::NotOffered)
+    );
+}
+
+fn search_for(prompt: &str) -> Ask {
+    Ask::Search(SearchAsk {
+        prompt: prompt.into(),
+        surface: Surface::Pool,
+        current: String::new(),
+    })
 }

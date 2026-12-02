@@ -267,14 +267,17 @@ fn outside(settings: &mut Service) -> Result<Outside, ()> {
 }
 
 /// The identity service with what the configuration turned on: the legacy
-/// sign-in, the notifications' public key, the mailer, the picture worker.
+/// sign-in, the notifications' public key, the mailer, the picture worker;
+/// and the assistant's desk, which offers nothing until an administrator
+/// switches it on (`docs/assistant.md` §8).
 fn composed(
-    mut identity: IdentityService,
+    identity: IdentityService,
     legacy: Option<&LegacyStore>,
     push: Option<&central_push::Sender>,
     outside: Outside,
 ) -> IdentityService {
     let Outside { mailer, pictures } = outside;
+    let mut identity = identity.with_assistant(super::assistant::desk(false));
     if let Some(legacy) = legacy {
         identity = identity.with_legacy(legacy.clone());
     }
@@ -393,6 +396,7 @@ async fn serve() -> Result<(), ()> {
         let (stop, _) = watch::channel(false);
         let mail = super::mail::run(identity.clone(), stop.subscribe());
         let funding = super::funding::run(identity.clone(), plan, stop.subscribe());
+        let assistant = super::assistant::run(identity.clone(), stop.subscribe());
         let native = server.run_with_identity(&endpoint, identity.clone(), stopped(&stop));
         let revocations = super::gateway_push::run(identity.clone(), official, stop.subscribe());
         let browser = browser
@@ -403,12 +407,13 @@ async fn serve() -> Result<(), ()> {
                 .await
                 .map_err(|_| ())?;
         }
-        let (result, (), (), (), ()) = tokio::join!(
+        let (result, (), (), (), (), ()) = tokio::join!(
             together(&stop, native, browser, shutdown()),
             super::push::run(store.clone(), push, stop.subscribe()),
             revocations,
             mail,
-            funding
+            funding,
+            assistant
         );
         result.map_err(|_| ())
     }
@@ -825,6 +830,9 @@ mod tests {
             r#","gateway_aliases":["https://gateway.baylee.app"]"#,
             r#","database_port":5432"#,
             r#","sslmode":"disable""#,
+            // the development model answers without a provider
+            r#","assistant_fake":true"#,
+            r#","assistant_fake":false"#,
         ] {
             assert!(
                 parse::<Service>(service(extra).as_bytes()).is_err(),

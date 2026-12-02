@@ -59,6 +59,13 @@ struct Settings {
     /// animations are kept as their stills.
     #[serde(default)]
     picture_ffmpeg: Option<String>,
+    /// The assistant answers from the player's words with a development
+    /// model and calls no provider (`docs/assistant.md` §8,
+    /// "Development"); absent or false calls the provider the stored
+    /// settings name, which must be a public HTTPS address. The production
+    /// document has no such field.
+    #[serde(default)]
+    assistant_fake: bool,
 }
 
 impl Settings {
@@ -178,7 +185,8 @@ pub(super) async fn run() -> ExitCode {
     }
 }
 
-async fn serve() -> Result<(), ()> {
+/// The configuration on standard input, at most 16 KiB.
+fn read_settings() -> Result<Settings, ()> {
     // Bounded input. The invoking developer owns secure persistence/permissions of
     // this synthetic configuration; restarting must reuse the same OPAQUE setup.
     let mut bytes = Zeroizing::new(Vec::new());
@@ -190,7 +198,11 @@ async fn serve() -> Result<(), ()> {
     if bytes.len() > 16_384 {
         return Err(());
     }
-    let mut settings: Settings = serde_json::from_slice(&bytes).map_err(|_| ())?;
+    serde_json::from_slice(&bytes).map_err(|_| ())
+}
+
+async fn serve() -> Result<(), ()> {
+    let mut settings = read_settings()?;
     let endpoint = Endpoint::development(&settings.endpoint).map_err(|_| ())?;
     let listen = endpoint.origin().strip_prefix("http://").ok_or(())?;
     let config = Config::from_pairs([
@@ -217,6 +229,7 @@ async fn serve() -> Result<(), ()> {
         settings.picture_worker.as_deref(),
         settings.picture_ffmpeg.as_deref(),
     )?;
+    let desk = super::assistant::desk(settings.assistant_fake);
     let store = AccountStore::connect_dev(database).await.map_err(|_| ())?;
     let legacy = legacy_store(&store, legacy).await?;
     let identity = IdentityService::new(
@@ -239,7 +252,8 @@ async fn serve() -> Result<(), ()> {
     .map(|identity| match pictures {
         Some(worker) => identity.with_pictures(worker),
         None => identity,
-    });
+    })
+    .map(|identity| identity.with_assistant(desk));
     drop(settings);
     let result = async {
         let identity = Arc::new(identity.map_err(|_| ())?);
@@ -263,13 +277,18 @@ async fn serve() -> Result<(), ()> {
         }
         let (stop, _) = watch::channel(false);
         let mail = super::mail::run(identity.clone(), stop.subscribe());
+        let assistant = super::assistant::run(identity.clone(), stop.subscribe());
         let native = server.run_with_identity(&endpoint, identity.clone(), stopped(&stop));
         let browser =
             browser.map(|(browser, site)| browser.run_browser(identity, site, stopped(&stop)));
         let interrupted = async {
             let _ = tokio::signal::ctrl_c().await;
         };
-        let (result, ()) = tokio::join!(together(&stop, native, browser, interrupted), mail);
+        let (result, (), ()) = tokio::join!(
+            together(&stop, native, browser, interrupted),
+            mail,
+            assistant
+        );
         result.map_err(|_| ())
     }
     .await;
@@ -296,6 +315,17 @@ mod tests {
 
     fn parse(text: &str) -> Result<Settings, serde_json::Error> {
         serde_json::from_str(text)
+    }
+
+    #[test]
+    fn the_development_model_is_asked_for_and_off_by_default() {
+        assert!(!parse(&settings("")).unwrap().assistant_fake);
+        assert!(
+            parse(&settings(r#","assistant_fake":true"#))
+                .unwrap()
+                .assistant_fake
+        );
+        assert!(parse(&settings(r#","assistant_fake":"yes""#)).is_err());
     }
 
     #[test]
