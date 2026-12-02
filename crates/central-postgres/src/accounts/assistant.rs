@@ -132,7 +132,9 @@ async fn read(db: &impl ConnectionTrait, lock: bool) -> Result<StoredAssistant, 
 
 /// The audit's detail: the numbers, the switches, the kind, the base URL's
 /// host and what became of the key. Never the key, the path, the model or
-/// the display name.
+/// the display name. Each string in it has a closed shape (the kind's and
+/// the effort's words, and a DNS name of `a-z 0-9 . -` that `base_url_host`
+/// checked), so none needs escaping.
 fn detail(settings: &Settings, host: &str, key: &KeyWrite) -> String {
     let mut text = format!(
         "{{\"enabled\":{},\"api\":\"{}\",\"host\":\"{host}\",\"key\":\"{}\",\"tiers\":[",

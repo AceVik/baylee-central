@@ -13,6 +13,7 @@ use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement};
 
 mod admin;
 mod advent;
+mod assistant;
 mod challenges;
 mod chat;
 mod deletion;
@@ -171,6 +172,7 @@ pub(crate) async fn run(operator: &DatabaseConnection) {
     recovery::run(&store, operator, &keys).await;
     profiles::run(&store, operator, &keys).await;
     password::run(&store, operator, &keys).await;
+    assistant::run(&store, operator, &keys).await;
     admin::run(&store, operator, &keys).await;
     reset::run(&store, operator, &keys).await;
     deletion::run(&store, operator, &keys).await;

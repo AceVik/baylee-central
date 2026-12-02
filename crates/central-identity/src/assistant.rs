@@ -130,18 +130,14 @@ impl IdentityService {
         match request {
             AdminRequest::AssistantSettings => {
                 let stored = self.store.admin_assistant_settings(cookie).await?;
-                let key = stored.key.as_ref().map_or(
-                    KeyState {
-                        host: None,
-                        set_at: None,
-                        unreadable: false,
-                    },
-                    |key| KeyState {
+                let key = stored
+                    .key
+                    .as_ref()
+                    .map_or_else(KeyState::default, |key| KeyState {
                         host: Some(key.host.clone()),
                         set_at: Some(key.set_at),
                         unreadable: self.open_provider_key(key).is_none(),
-                    },
-                );
+                    });
                 Ok(Response::Admin {
                     answer: AdminAnswer::AssistantSettings {
                         settings: stored.settings,

@@ -17,7 +17,7 @@ fn uuid(identity: Identity) -> String {
 }
 
 /// A browser session for `identity`, as the website's sign-in issues it.
-async fn browser(store: &AccountStore, identity: Identity) -> Token {
+pub(super) async fn browser(store: &AccountStore, identity: Identity) -> Token {
     let credential = store.credential(identity).await.unwrap().unwrap();
     let token = Token::generate().unwrap();
     store
@@ -28,7 +28,7 @@ async fn browser(store: &AccountStore, identity: Identity) -> Token {
 }
 
 /// Move the browser session's password sign-in back by `minutes`.
-async fn age(operator: &DatabaseConnection, identity: Identity, minutes: i64) {
+pub(super) async fn age(operator: &DatabaseConnection, identity: Identity, minutes: i64) {
     operator
         .execute_unprepared(&format!(
             "UPDATE central_identity.sessions SET created_at = created_at - interval '{minutes} minutes'
