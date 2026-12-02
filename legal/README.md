@@ -1,6 +1,6 @@
 # Legal texts of Baylee Central
 
-**Status: the terms are at version 2026-11-25, the privacy policy at 2026-11-27** (Tower Echoes, below; ranked play added on 26.11.2026, below; the
+**Status: the terms are at version 2026-11-25, the privacy policy at 2026-12-02** (backups to Google Drive, below; Tower Echoes, below; ranked play added on 26.11.2026, below; the
 minimum age, below; before it 2026-11-19). The
 privacy policy's presence text (§ 5a's new paragraph, § 7's new point) was
 reviewed by the owner on 19.11.2026; the status his later decision of the same
@@ -224,3 +224,25 @@ languages, the nine beside German and English machine translations. The
 deletion at a season's end must exist before the first season ends. Written
 by the implementing agent; the owner's review of the German sentences is
 still to come.
+
+**Privacy policy 2026-12-02: backups to Google Drive.** The owner decided
+on 25.11.2026 that the server's databases are backed up, encrypted on the
+server with restic, to a Google Drive of his own private Google account at
+Google Ireland Limited, without a processing agreement (the private
+repository `AceVik/baylee-backup`, Baylee's `docs/privacy.md` §"Backups").
+On 02.12.2026 he had the program's Google sign-in brand-verified, which asks
+the privacy policy to say how the program uses Google user data. So § 6
+gains a recipient "Sicherungen"/"Backups" (Google Ireland, encrypted before
+upload, the key with the operator only, never sessions, logs or games in
+progress, 14 days hourly and 12 months nightly, drive.file only, the Google
+API Services User Data Policy with Limited Use, Art. 6(1)(f) GDPR), and the
+transfer paragraph names Google's data centres outside the EEA under the
+EU-US Data Privacy Framework. The website's privacy page gains the section
+"backups" and a sentence in "recipients", and the security page a band
+"Baylee Backup", which the consent screen names as the program's homepage,
+in eleven languages, the nine beside German and English machine
+translations. A new privacy policy is shown, not accepted. Written by the
+implementing agent; the owner's review of the German sentences is still to
+come; the version is to be deployed once he has read them and the first
+backup to Google Drive has run, since every statement must hold for the
+deployed service.

@@ -130,3 +130,6 @@ sec-audio-progress = 播放進度
 sec-audio-narrated = 語音與圖示同步中
 sec-audio-visual-only = 互動式分步導覽
 sec-audio-ready = 已就緒
+sec-backup-eyebrow = 備份
+sec-backup-title = Baylee Backup
+sec-backup = Baylee Backup 每小時和每晚把我們伺服器上的資料庫複製到營運者的 Google 雲端硬碟。備份離開伺服器之前，restic 會以 AES-256 將其加密；只有營運者持有金鑰，Google 只能看到加密後的檔案。這個程式僅以存取其自身建立之檔案的權限（drive.file）使用 Google Drive API，從不登入你的 Google 帳號。工作階段、日誌和進行中的對局從不複製。每小時的備份最多保留 14 天，每晚的備份最多保留 12 個月。詳見<privacy>隱私權聲明</privacy>。

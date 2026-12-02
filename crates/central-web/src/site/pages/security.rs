@@ -789,6 +789,31 @@ fn good_section(lang: Lang) -> impl IntoView + use<> {
     }
 }
 
+/// Baylee Backup: what the operator's backup program copies to Google Drive
+/// and how. The OAuth consent screen names this section as the program's
+/// homepage, so it says what the program does in its own band.
+fn backup_section(lang: Lang) -> impl IntoView + use<> {
+    let privacy = format!("{}#backups", Page::Privacy.path(lang));
+    let text = rich(words::sec_backup(lang), move |tag| {
+        (tag == "privacy").then(|| privacy.clone())
+    });
+    view! {
+        <section class="band" id="backup" aria-labelledby="backup-title">
+            <div class="wrap">
+                <p class="eyebrow">{words::sec_backup_eyebrow(lang)}</p>
+                <h2 id="backup-title">{words::sec_backup_title(lang)}</h2>
+                <div class="card glass sec-good-card reveal">
+                    <div class="about-arch-head sec-card-head">
+                        <span class="feat-icon" aria-hidden="true">{icon(icons::CLOUD)}</span>
+                        <h3>{words::sec_backup_title(lang)}</h3>
+                    </div>
+                    <p>{text}</p>
+                </div>
+            </div>
+        </section>
+    }
+}
+
 /// Renders the `/security` page with all four flows, intro audio tour, and Open Source guide.
 pub fn page(cx: &Context<'_>) -> Built {
     let lang = cx.lang;
@@ -815,7 +840,10 @@ pub fn page(cx: &Context<'_>) -> Built {
     let contents = FLOWS
         .iter()
         .map(|flow| (flow.id, (flow.eyebrow)(lang)))
-        .chain([("good-to-know", words::sec_good_eyebrow(lang))])
+        .chain([
+            ("good-to-know", words::sec_good_eyebrow(lang)),
+            ("backup", words::sec_backup_eyebrow(lang)),
+        ])
         .enumerate()
         .map(|(at, (id, name))| {
             view! {
@@ -845,6 +873,7 @@ pub fn page(cx: &Context<'_>) -> Built {
         </section>
         {sections}
         {good_section(lang)}
+        {backup_section(lang)}
     }
     .into_any();
     (meta, body)

@@ -1,5 +1,5 @@
-<!-- version: 2026-11-27 -->
-<!-- updated: 2026-11-27 -->
+<!-- version: 2026-12-02 -->
+<!-- updated: 2026-12-02 -->
 
 # Datenschutzerklärung von Baylee Central
 
@@ -186,14 +186,34 @@ Zustellung verhindern.
   In Tower Echoes spielen andere Spieler gegen dein Echo, also gegen dein
   Deck und deine Ausrüstung vor einem deiner Duelle, wenn du dem beim Start
   des Runs zugestimmt hast.
+- **Sicherungen:** Das Programm Baylee Backup sichert die Datenbanken
+  unseres Servers stündlich und jede Nacht. Jede Sicherung wird auf unserem
+  Server mit restic (AES-256) verschlüsselt, bevor sie ihn verlässt, und
+  liegt dann in einem Google Drive des Betreibers bei der Google Ireland
+  Limited (Gordon House, Barrow Street, Dublin 4, Irland). Den Schlüssel hat
+  nur der Betreiber; Google kann die Sicherungen nicht lesen. Sitzungen,
+  Protokolle und laufende Partien werden nie gesichert. Stündliche
+  Sicherungen bleiben höchstens 14 Tage, nächtliche höchstens 12 Monate
+  (Abschnitt 7). Baylee Backup meldet sich nur am Google-Konto des
+  Betreibers an, nie an deinem, nutzt die Google-Drive-API nur mit der
+  Berechtigung für die Dateien, die es selbst angelegt hat (drive.file),
+  verwendet, was es von Google-APIs erhält, nur zum Ablegen und
+  Zurückspielen dieser Sicherungen, gibt nichts davon weiter und hält sich
+  an die Google API Services User Data Policy einschließlich der
+  Anforderungen an die eingeschränkte Nutzung (Limited Use).
+  Rechtsgrundlage: Art. 6 Abs. 1 lit. f DSGVO (unser berechtigtes
+  Interesse, die Daten nach einem Ausfall wiederherzustellen).
 - **Behörden** erhalten Daten nur, wenn wir gesetzlich dazu verpflichtet sind.
 
 Eine Übermittlung in Länder außerhalb des Europäischen Wirtschaftsraums
-findet nur statt, wenn du Benachrichtigungen aktivierst: Dann überbringt
-sie der Push-Anbieter deines Browsers (Google, Mozilla oder Apple, USA).
-Grundlage ist der Angemessenheitsbeschluss der EU-Kommission zum
-EU-US-Datenschutzrahmen (Data Privacy Framework), soweit der Anbieter danach
-zertifiziert ist. Gateways anderer Betreiber können in jedem Land stehen; ob
+findet nur in zwei Fällen statt: Wenn du Benachrichtigungen aktivierst,
+überbringt sie der Push-Anbieter deines Browsers (Google, Mozilla oder
+Apple, USA), und Google kann unsere verschlüsselten Sicherungen auch in
+Rechenzentren außerhalb des Europäischen Wirtschaftsraums speichern, etwa
+bei der Google LLC in den USA. Grundlage ist jeweils der
+Angemessenheitsbeschluss der EU-Kommission zum EU-US-Datenschutzrahmen
+(Data Privacy Framework), soweit der Anbieter danach zertifiziert ist.
+Gateways anderer Betreiber können in jedem Land stehen; ob
 du dich dort anmeldest oder ihnen eine Ranglistenpartie anvertraust,
 entscheidest du.
 

@@ -131,3 +131,6 @@ sec-audio-progress = Playback position
 sec-audio-narrated = Audio + diagram sync
 sec-audio-visual-only = Interactive step tour
 sec-audio-ready = Ready
+sec-backup-eyebrow = Backups
+sec-backup-title = Baylee Backup
+sec-backup = Baylee Backup copies our server's databases into a Google Drive of the operator every hour and every night. Before a backup leaves the server, restic encrypts it with AES-256; only the operator holds the key, and Google sees nothing but encrypted files. The program uses the Google Drive API only with access to the files it creates itself (drive.file) and never signs in to your Google account. Sessions, logs and games in progress are never copied. Hourly backups are kept for at most 14 days, nightly ones for at most 12 months. More in the <privacy>privacy notice</privacy>.

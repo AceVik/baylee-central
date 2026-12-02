@@ -130,3 +130,6 @@ sec-audio-progress = 再生位置
 sec-audio-narrated = 音声と図を同期中
 sec-audio-visual-only = 対話型ステップツアー
 sec-audio-ready = 準備完了
+sec-backup-eyebrow = バックアップ
+sec-backup-title = Baylee Backup
+sec-backup = Baylee Backup は毎時と毎晩、私たちのサーバーのデータベースを運営者の Google ドライブにコピーします。バックアップがサーバーを離れる前に restic が AES-256 で暗号化します。鍵を持つのは運営者だけで、Google に見えるのは暗号化されたファイルだけです。このプログラムは自分で作成したファイルへのアクセス（drive.file）だけで Google Drive API を使い、あなたの Google アカウントにログインすることはありません。セッション、ログ、進行中の対戦はコピーしません。毎時のバックアップは最長 14 日、毎晩のものは最長 12 か月保管されます。詳しくは<privacy>プライバシーポリシー</privacy>をご覧ください。
