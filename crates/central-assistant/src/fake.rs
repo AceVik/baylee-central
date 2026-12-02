@@ -7,8 +7,9 @@ use crate::model::{Call, Model, Reply, Transport};
 use serde_json::{Value, json};
 
 /// Answers a search with the colours, types and "cheap" it recognises in
-/// the player's words, and a table with a template and a number of chairs
-/// it recognises; its note says it is the development model.
+/// the player's words, a table with a template and a number of chairs it
+/// recognises, and a deck with the rows of an export's shape; its note says
+/// it is the development model.
 pub struct Fake;
 
 /// A recognised word and the term it becomes.
@@ -114,6 +115,41 @@ fn table(words: &str, german: bool) -> Value {
     Value::Object(plan)
 }
 
+/// A deck out of `text` as an export writes it: a line that starts with a
+/// count ("4 " or "4x ") is a row, "(SET) number" after the name its
+/// printing, and a line "Commander", "Deck" or "Sideboard" starts that
+/// list.
+fn deck(text: &str) -> Value {
+    let mut lists: [Vec<Value>; 3] = Default::default();
+    let mut at = 1;
+    for line in text.lines().map(str::trim) {
+        let lower = line.to_lowercase();
+        if let Some(list) = [("commander", 0), ("deck", 1), ("sideboard", 2)]
+            .iter()
+            .find_map(|(word, list)| lower.starts_with(word).then_some(*list))
+        {
+            at = list;
+            continue;
+        }
+        let Some((count, rest)) = line.split_once(' ') else {
+            continue;
+        };
+        let Ok(count) = count.trim_end_matches(['x', 'X']).parse::<u16>() else {
+            continue;
+        };
+        let (name, set, number) = rest
+            .split_once(" (")
+            .and_then(|(name, printed)| {
+                let (set, number) = printed.split_once(')')?;
+                Some((name, Some(set), number.split_whitespace().next()))
+            })
+            .unwrap_or((rest, None, None));
+        lists[at].push(json!([count, name.trim(), set, number]));
+    }
+    let [commander, main, side] = lists;
+    json!({"name": null, "commander": commander, "main": main, "side": side})
+}
+
 /// A chat completion holding `content`.
 fn completion(content: &Value) -> Vec<u8> {
     let body = json!({
@@ -142,6 +178,8 @@ impl Model for Fake {
         let words = words(&body).unwrap_or_default();
         let content = if system.contains("one search filter") {
             search(&words, german)
+        } else if system.contains("a deck list") {
+            deck(&words)
         } else {
             table(&words, german)
         };
@@ -158,13 +196,15 @@ mod tests {
     use crate::prompt::{Fence, compose, data};
     use crate::provider::{body, read};
     use central_api::assistant::settings::{ProviderKey, Settings};
-    use central_api::assistant::{Answer, Ask, Language, SearchAsk, Surface, TableAsk, Tier};
+    use central_api::assistant::{
+        Answer, Ask, DeckAsk, DeckSource, Language, SearchAsk, Section, Surface, TableAsk, Tier,
+    };
     use std::time::Duration;
 
     fn run(ask: &Ask, language: Language) -> Answer {
         let fence = Fence::fresh(&data(ask)).unwrap();
         let prompt = compose(ask, language, &fence).unwrap();
-        let body = body(&Settings::default(), Tier::Low, &prompt);
+        let body = body(&Settings::default(), Tier::Low, ask.task(), &prompt);
         let key = ProviderKey::new("fake-key-for-tests-only".into()).unwrap();
         let reply = Fake
             .call(&Call {
@@ -202,6 +242,48 @@ mod tests {
             panic!("a search");
         };
         assert_eq!(plan.query, "is:playable");
+    }
+
+    #[test]
+    fn the_fake_answers_a_deck_through_the_real_reading() {
+        let ask = Ask::Deck(DeckAsk {
+            prompt: String::new(),
+            source: DeckSource::Text {
+                text: "Commander\n1 Krenko, Mob Boss (DDT) 52\nDeck\n4x Lightning Bolt (2XM) 141 *F*\n20 Mountain\n\nSideboard\n2 Abrade".into(),
+            },
+        });
+        let Answer::Deck(plan) = run(&ask, Language::En) else {
+            panic!("a deck");
+        };
+        let read: Vec<_> = plan
+            .rows
+            .iter()
+            .map(|row| {
+                (
+                    row.count,
+                    row.name.as_str(),
+                    row.set.as_deref(),
+                    row.number.as_deref(),
+                    row.section,
+                )
+            })
+            .collect();
+        assert_eq!(
+            read,
+            [
+                (
+                    1,
+                    "Krenko, Mob Boss",
+                    Some("DDT"),
+                    Some("52"),
+                    Section::Commander
+                ),
+                (4, "Lightning Bolt", Some("2XM"), Some("141"), Section::Main),
+                (20, "Mountain", None, None, Section::Main),
+                (2, "Abrade", None, None, Section::Side),
+            ]
+        );
+        assert_eq!(plan.name, None);
     }
 
     #[test]

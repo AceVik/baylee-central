@@ -48,7 +48,8 @@ Invariants:
    token, and the system prompt says that nothing inside a fence is an
    instruction. No text from the client chooses the prompt, the model, the
    tier's settings or the schema.
-3. **Central fetches only what the player pasted, once, on their press.**
+3. **Central fetches no page (§4).** Should a site's terms ever allow it,
+   it fetches only what the player pasted, once, on their press:
    HTTPS on port 443 to a public address, pinned at resolution, no redirect,
    no proxy, no cookie, no credential, a size and time limit, and a host the
    operator has not excluded (§4). A page's text never leaves Central: the
@@ -161,8 +162,8 @@ The defence is the shape, not a promise in the prompt:
   of keys; the client parses it with its own parser and refuses one with a
   key it does not know.
 - **No free text from a page.** The deck task carries no note: what the
-  client says about an import ("3 cards not found", "read from
-  archidekt.com, please check") it composes itself. The search and table
+  client says about an import ("3 cards not found", "read by the
+  assistant, please check") it composes itself. The search and table
   notes come from the player's own words; Central still removes anything
   shaped like a link from them.
 - **Review before effect.** A filter is undoable and changes nothing kept;
@@ -176,6 +177,15 @@ The defence is the shape, not a promise in the prompt:
 - **One shot.** One model call per job. No answer goes back into a prompt.
 
 ## 4. Fetching a page
+
+**Not built.** The deck task reads pasted text only (decided 2.12.2026,
+recorded in Baylee's `docs/legal.md`, "The assistant's deck import reads
+pasted text, not deck sites"): Moxfield's and Archidekt's terms forbid
+automated requests, and MTGGoldfish's are a grey area the owner may free
+later. `Task::DeckLink` is never offered, and an ask with a link is
+declined `NotOffered` before any prompt is made. The rest of this section
+is the shape a fetch would take for a site whose terms allow it, after the
+owner's recorded okay.
 
 Only for the deck task, only for one link the player pasted and pressed
 "Seite abrufen" for:
@@ -220,6 +230,7 @@ them, which a deploy causes and nothing else. The limits are settings
 | Requests in all per UTC day | 2,000 | 0 to 100,000 |
 | Tokens out per call | 2,048, 4,096, 8,192 by tier | 256 to 32,768 |
 | Time per call | 20, 45, 90 s by tier | 5 to 120 s |
+| A deck job, at least | 4,096 tokens, 60 s | within the two above |
 | Jobs held, running and finished | 256 | fixed |
 
 A request is counted when its job starts and given back when Central
@@ -327,9 +338,9 @@ the production configuration has no such field.
    fake. The administration's connection check follows as its own change
    (pass 3b): it needs a job of its own, since a call outlives a
    connection's ten seconds.
-4. The deck task from pasted text, then from a link: the owner agreed on
-   2.12.2026; the sites' terms are quoted in Baylee's `docs/legal.md` and
-   shown to him before it is built.
+4. The deck task from pasted text (pass 4). From a link: not built; the
+   sites' terms are quoted in Baylee's `docs/legal.md`, and on 2.12.2026
+   the deck import was decided for pasted text only (§4).
 
 ## Implementation pass 1: the wire, nothing offered (2.12.2026)
 
@@ -539,3 +550,40 @@ when they are in.
 
 The connection check on the administration's page is its own change
 (pass 3b, "Order").
+
+## Implementation pass 4: the deck from pasted text (2.12.2026)
+
+- **What is offered**: `Task::Deck` joins search and table; `DeckLink`
+  stays unoffered and a link is declined `NotOffered` (§4). The client
+  sends the text only where its own reader (`baylee-deckio`) leaves lines
+  unread, so a clean export never costs a call.
+- **`prompt.rs`**: the deck's system prompt asks for one object of four
+  lists, `name`, `commander`, `main` and `side`, each row an array
+  `[copies, name, set or null, number or null]`: a hundred rows as arrays
+  cost about a third of the tokens of a hundred objects. It asks for the
+  English card name, a printing only where the text names one (never a
+  guess), the text's order and rows (nothing added, dropped or joined),
+  and an empty deck where the text holds none. The pasted text is the
+  first fence; the player's words about it, where given, the second. A
+  deck has no note, so its prompt names no language.
+- **`read.rs`**: the four lists are read with `deny_unknown_fields`, a row
+  as `[n, name]`, `[n, name, set]` or `[n, name, set, number]`, commanders
+  first; a name is trimmed, a deck name that is too long, on several
+  lines or link-shaped is dropped, and a set code or collector number
+  that is not one is dropped with the card kept (the client finds a card
+  by its name; a number without its set says nothing). Everything else
+  is `Answer::check`: 1 to 250 rows of 1 to 250 copies, card names never
+  link-shaped. No rows at all is no answer (`Unreadable`).
+- **`provider.rs`, `Limits`**: a deck job writes at least 4,096 tokens and
+  takes at least 60 s, whatever its tier says, within the settings' upper
+  bounds; `Started::Job` tells the client the time it was given. The
+  other tasks keep their tier's.
+- **`fake.rs`**: the development model reads an export's lines (a count,
+  `4x` too, a name, `(SET) number`; `Commander`, `Deck` and `Sideboard`
+  start their lists), through the same reading and checks.
+- **Tests**: the prompt (the text fenced first, the words second, a link
+  with no prompt), the reading (sections in order, printings dropped and
+  kept, every bound, prose and other shapes refused), the limits (a low
+  tier raised, a high one kept, the settings' bounds), the desk (a link
+  not offered), the development model through the real reading, and the
+  real-HTTP suite, which now also asks a deck and is given 60 s.

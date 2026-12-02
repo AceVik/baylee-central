@@ -5,22 +5,56 @@
 //! words a provider wrote.
 
 use crate::prompt::Prompt;
-use central_api::assistant::{Cause, Tier, settings::Settings};
+use central_api::assistant::settings::{MAX_TOKENS, Settings};
+use central_api::assistant::{Cause, MAX_WITHIN_SECS, Task, Tier};
 use serde_json::{Value, json};
 
 /// The most of a provider's answer Central reads.
 pub(crate) const BODY_LIMIT: u64 = 1 << 20;
+
+/// A deck's rows are longer to write than a filter or a form, and a tier
+/// set for those would cut a Commander list off: a deck job may write at
+/// least this many tokens.
+const DECK_TOKENS: u32 = 4_096;
+/// And it may take at least this many seconds.
+const DECK_SECS: u16 = 60;
+
+/// What one job may spend: its tier's settings, raised for a deck to
+/// [`DECK_TOKENS`] and [`DECK_SECS`] within the settings' own bounds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Limits {
+    /// The most tokens the model may write.
+    pub(crate) tokens: u32,
+    /// The longest the call may take.
+    pub(crate) within_secs: u16,
+}
+
+impl Limits {
+    pub(crate) fn of(settings: &Settings, tier: Tier, task: Task) -> Self {
+        let tier = settings.tier(tier);
+        let mut limits = Self {
+            tokens: tier.max_tokens,
+            within_secs: tier.within_secs,
+        };
+        if task == Task::Deck {
+            limits.tokens = limits.tokens.max(DECK_TOKENS).min(MAX_TOKENS);
+            limits.within_secs = limits.within_secs.max(DECK_SECS).min(MAX_WITHIN_SECS);
+        }
+        limits
+    }
+}
 
 /// Where a call goes: `{base}/chat/completions`.
 pub(crate) fn url(settings: &Settings) -> String {
     format!("{}/chat/completions", settings.base_url)
 }
 
-/// The request's body for `tier`. The token cap is `max_completion_tokens`
-/// for `OpenAI`'s own API and `max_tokens` elsewhere; `reasoning_effort` is
-/// sent only where the tier sets an effort. No `user`, no metadata: the
-/// provider learns no one.
-pub(crate) fn body(settings: &Settings, tier: Tier, prompt: &Prompt) -> Vec<u8> {
+/// The request's body for a job of `task` at `tier`. The token cap
+/// ([`Limits`]) is `max_completion_tokens` for `OpenAI`'s own API and
+/// `max_tokens` elsewhere; `reasoning_effort` is sent only where the tier
+/// sets an effort. No `user`, no metadata: the provider learns no one.
+pub(crate) fn body(settings: &Settings, tier: Tier, task: Task, prompt: &Prompt) -> Vec<u8> {
+    let limits = Limits::of(settings, tier, task);
     let tier = settings.tier(tier);
     let mut body = json!({
         "model": settings.model,
@@ -36,7 +70,7 @@ pub(crate) fn body(settings: &Settings, tier: Tier, prompt: &Prompt) -> Vec<u8> 
     } else {
         "max_tokens"
     };
-    body[cap] = json!(tier.max_tokens);
+    body[cap] = json!(limits.tokens);
     if let Some(effort) = tier.effort {
         body["reasoning_effort"] = json!(effort.word());
     }
@@ -140,7 +174,8 @@ mod tests {
     fn the_body_asks_for_one_object_with_the_tier_s_cap_and_effort() {
         let mut settings = Settings::default();
         let sent: Value =
-            serde_json::from_slice(&body(&settings, Tier::Medium, &prompt())).unwrap();
+            serde_json::from_slice(&body(&settings, Tier::Medium, Task::Search, &prompt()))
+                .unwrap();
         assert_eq!(
             sent,
             json!({
@@ -157,16 +192,40 @@ mod tests {
         );
         settings.api = ApiKind::OpenAi;
         settings.tiers[0].effort = None;
-        let sent: Value = serde_json::from_slice(&body(&settings, Tier::Low, &prompt())).unwrap();
+        let sent: Value =
+            serde_json::from_slice(&body(&settings, Tier::Low, Task::Search, &prompt())).unwrap();
         assert_eq!(sent["max_completion_tokens"], json!(2048));
         assert!(sent.get("max_tokens").is_none());
         assert!(sent.get("reasoning_effort").is_none());
         settings.tiers[2].effort = Some(Effort::Low);
-        let sent: Value = serde_json::from_slice(&body(&settings, Tier::High, &prompt())).unwrap();
+        let sent: Value =
+            serde_json::from_slice(&body(&settings, Tier::High, Task::Search, &prompt())).unwrap();
         assert_eq!(sent["reasoning_effort"], json!("low"));
         assert_eq!(
             url(&settings),
             "https://api.deepseek.com/v1/chat/completions"
+        );
+    }
+
+    #[test]
+    fn a_deck_job_may_write_and_take_more_than_its_tier_within_the_bounds() {
+        let mut settings = Settings::default();
+        let low = Limits::of(&settings, Tier::Low, Task::Search);
+        assert_eq!((low.tokens, low.within_secs), (2048, 20));
+        let deck = Limits::of(&settings, Tier::Low, Task::Deck);
+        assert_eq!((deck.tokens, deck.within_secs), (DECK_TOKENS, DECK_SECS));
+        let sent: Value =
+            serde_json::from_slice(&body(&settings, Tier::Low, Task::Deck, &prompt())).unwrap();
+        assert_eq!(sent["max_tokens"], json!(DECK_TOKENS));
+        // a tier set higher keeps its own
+        let high = Limits::of(&settings, Tier::High, Task::Deck);
+        assert_eq!((high.tokens, high.within_secs), (8192, 90));
+        settings.tiers[2].within_secs = MAX_WITHIN_SECS;
+        settings.tiers[2].max_tokens = MAX_TOKENS;
+        let most = Limits::of(&settings, Tier::High, Task::Deck);
+        assert_eq!(
+            (most.tokens, most.within_secs),
+            (MAX_TOKENS, MAX_WITHIN_SECS)
         );
     }
 

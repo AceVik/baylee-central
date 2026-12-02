@@ -221,7 +221,7 @@ fn nothing_is_offered_until_a_configuration_with_a_key_is_switched_on() {
     // on, with one
     bench.desk.configure(configuration(3, settings()));
     let offer = bench.desk.offer(ME);
-    assert_eq!(offer.tasks, [Task::Search, Task::Table]);
+    assert_eq!(offer.tasks, [Task::Search, Task::Table, Task::Deck]);
     assert_eq!(
         offer.tiers,
         [
@@ -246,7 +246,7 @@ fn nothing_is_offered_until_a_configuration_with_a_key_is_switched_on() {
     // an older revision changes nothing; a newer one does
     bench.desk.configure(configuration(2, Settings::default()));
     assert_eq!(bench.desk.revision(), Some(3));
-    assert_eq!(bench.desk.offer(ME).tasks.len(), 2);
+    assert_eq!(bench.desk.offer(ME).tasks.len(), 3);
     let mut one = settings();
     one.tiers[0].offered = false;
     one.tiers[2].offered = false;
@@ -259,11 +259,11 @@ fn nothing_is_offered_until_a_configuration_with_a_key_is_switched_on() {
         }]
     );
     assert_eq!(bench.declined(ME), Some(Declined::NotOffered));
-    // a deck is not offered by this desk
+    // a page is never fetched: a deck from a link is not offered
     let deck = Ask::Deck(central_api::assistant::DeckAsk {
         prompt: String::new(),
-        source: central_api::assistant::DeckSource::Text {
-            text: "4 Island".into(),
+        source: central_api::assistant::DeckSource::Link {
+            url: "https://example.com/deck".into(),
         },
     });
     assert!(matches!(
@@ -326,13 +326,13 @@ fn an_answer_out_of_shape_fails_unreadable_and_the_provider_s_refusal_rests_it()
     let job = bench.asked(ME, "flying cards");
     bench.send.send(Ok(status(400))).unwrap();
     assert_eq!(failed(&bench.settle(ME, job)), Some(Cause::Unavailable));
-    assert_eq!(bench.desk.offer(ME).tasks.len(), 2, "a 400 rests nothing");
+    assert_eq!(bench.desk.offer(ME).tasks.len(), 3, "a 400 rests nothing");
     let job = bench.asked(ME, "flying cards");
     bench.send.send(Err(Transport::Timeout)).unwrap();
     assert_eq!(failed(&bench.settle(ME, job)), Some(Cause::Timeout));
     assert_eq!(
         bench.desk.offer(ME).tasks.len(),
-        2,
+        3,
         "a slow model rests nothing"
     );
     for refusal in [
@@ -347,7 +347,7 @@ fn an_answer_out_of_shape_fails_unreadable_and_the_provider_s_refusal_rests_it()
         assert_eq!(bench.desk.offer(YOU), Offer::none());
         assert_eq!(bench.declined(YOU), Some(Declined::NotOffered));
         bench.advance(REST);
-        assert_eq!(bench.desk.offer(YOU).tasks.len(), 2);
+        assert_eq!(bench.desk.offer(YOU).tasks.len(), 3);
     }
     // a save offers again at once
     let job = bench.asked(ME, "flying cards");
@@ -355,7 +355,7 @@ fn an_answer_out_of_shape_fails_unreadable_and_the_provider_s_refusal_rests_it()
     bench.settle(ME, job);
     assert_eq!(bench.desk.offer(YOU), Offer::none());
     bench.desk.configure(configuration(2, settings()));
-    assert_eq!(bench.desk.offer(YOU).tasks.len(), 2);
+    assert_eq!(bench.desk.offer(YOU).tasks.len(), 3);
     // every failure was charged: the provider was called each time
     assert_eq!(bench.desk.offer(ME).left, 30 - 8);
 }
@@ -554,4 +554,68 @@ fn a_job_s_log_line_holds_no_words_no_filter_and_no_answer() {
         "{line}"
     );
     assert!(line.ends_with("tokens_in=700 tokens_out=30"), "{line}");
+}
+
+#[test]
+fn a_deck_is_given_its_time_and_tokens_and_an_empty_one_says_no_deck() {
+    let bench = Bench::configured(settings());
+    let deck = || {
+        Ask::Deck(central_api::assistant::DeckAsk {
+            prompt: String::new(),
+            source: central_api::assistant::DeckSource::Text {
+                text: "4 Lightning Bolt (2XM) 141\n20 Mountain".into(),
+            },
+        })
+    };
+    let asked = |bench: &Bench| match bench.desk.ask(ME, Tier::Low, Language::En, deck()) {
+        api::Response::Asked { job, within_secs } => {
+            assert_eq!(within_secs, 60, "a deck has at least a minute");
+            job
+        }
+        _ => panic!("not asked"),
+    };
+    let job = asked(&bench);
+    bench
+        .send
+        .send(Ok(completion(&json!({
+            "name": null,
+            "main": [[4, "Lightning Bolt", "2XM", "141"], [20, "Mountain"]],
+        }))))
+        .unwrap();
+    match bench.settle(ME, job) {
+        api::Response::Done {
+            answer: Answer::Deck(plan),
+            ..
+        } => assert_eq!(plan.rows.len(), 2),
+        _ => panic!("no deck"),
+    }
+    {
+        let bodies = bench.bodies.lock().unwrap();
+        let body: serde_json::Value = serde_json::from_slice(&bodies[0].2).unwrap();
+        assert_eq!(body["max_tokens"], 4096, "a deck may write at least 4,096");
+        assert!(
+            body["messages"][1]["content"]
+                .as_str()
+                .unwrap()
+                .starts_with("The pasted text:\nBEGIN ")
+        );
+    }
+    // a text without a deck list says so, not that the answer was unusable
+    let job = asked(&bench);
+    bench
+        .send
+        .send(Ok(completion(
+            &json!({"name": null, "commander": [], "main": [], "side": []}),
+        )))
+        .unwrap();
+    assert_eq!(failed(&bench.settle(ME, job)), Some(Cause::NoDeck));
+    // and one out of shape is unreadable
+    let job = asked(&bench);
+    bench
+        .send
+        .send(Ok(completion(
+            &json!({"rows": [{"count": 4, "name": "Opt"}]}),
+        )))
+        .unwrap();
+    assert_eq!(failed(&bench.settle(ME, job)), Some(Cause::Unreadable));
 }
