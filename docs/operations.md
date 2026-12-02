@@ -857,6 +857,45 @@ text.
   levels, which never ask, have always just begun, so a gap above 350 waits
   until the asking AI has searched two minutes.
 
+## The assistant
+
+*2.12.2026.* The assistant ([the assistant](assistant.md)) is set on the
+website, not in the service's configuration: an administrator chooses the
+provider, enters its key and sets the tiers and budgets on
+`/account/admin/assistant` ([administration](administration.md#the-assistant-2-december-2026)).
+It is off until then. What stays the operator's:
+
+- **Deploying** (migration 000059). The migration adds the one row of
+  `assistant_settings`, off; `ops/grants.sql` grants the runtime `SELECT`
+  and `UPDATE` on its columns but `singleton`, which the startup check
+  requires, so grant before the new binary starts, as the deploy hook does.
+  A binary from before it ignores the table; falling back to one needs no
+  step.
+- **The key is sealed under the OPAQUE setup** ([the crypto
+  protocol](crypto-protocol.md#sealed-settings)). A dump alone does not
+  hold it; the backup set, which holds the configuration beside the dump,
+  does, as it already holds what permits offline password guessing
+  ([secrets](#secrets)). The provider's key is a bill as well as a secret:
+  its budget at the provider is the limit of money ([the
+  assistant](assistant.md) §5).
+- **After a restore onto another installation** (other secrets), the
+  stored key does not open: the page says so, the assistant offers nothing,
+  and an administrator enters the key again. Nothing else needs a step.
+- **A key that may have leaked** is revoked at the provider first; that is
+  what stops it. Then an administrator enters the new one on the page.
+- **Switching off without the website.** Under the migrator login:
+
+  ```sql
+  UPDATE central_identity.assistant_settings
+     SET enabled = false, revision = revision + 1,
+         changed_at = pg_catalog.clock_timestamp(), changed_by = NULL;
+  ```
+
+  The raised revision makes the running service take it at its next
+  reload, within five minutes once the assistant offers anything. Nothing
+  writes an audit event for it; note it where the operator's steps are
+  kept.
+
 ## Deleting and exporting accounts
 
 A person deletes and exports their own account ([account

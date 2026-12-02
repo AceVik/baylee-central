@@ -139,6 +139,48 @@ itself checked against RFC 5869's test case 1). A test also holds that every
 input (key, issuer, account, epoch, scope) moves every output and that no two
 purposes share a value; `Debug` prints neither.
 
+## Sealed settings
+
+*2.12.2026.* Central keeps one secret of its own in the database: the
+assistant's provider key, which an administrator types on the website
+([the assistant](assistant.md) §8). `central-crypto::sealed`, behind the
+`server` feature, seals it; no account's key and no client is involved.
+
+- **Key.** HKDF-SHA-512 with the service's OPAQUE setup as input
+  (`ServerKeys::to_secret_bytes`: a version byte and the serialized
+  `ServerSetup`, its 64-byte OPRF seed, 32-byte private key and 32-byte
+  dummy public key), a salt that names the purpose
+  (`baylee-central/assistant-key/v1`) and the info `seal`, 32 bytes. Not
+  clonable, not serializable, wiped on drop, `SealKey(<redacted>)` in
+  `Debug`. Another salt gives an unrelated key, so a later sealed setting
+  takes a salt of its own and never shares this one.
+- **Seal.** XChaCha20-Poly1305 with a fresh random 192-bit nonce from the
+  operating system per seal; the caller's associated data binds the seal to
+  where it may be used (for the provider key, the host of the base URL it
+  was entered for). Wire format: version `1`, the 24-byte nonce, the
+  ciphertext, the 16-byte tag; 1 to 512 secret bytes, so 42 to 553 bytes in
+  all (the table holds 61 to 296: a key is 20 to 255 bytes). Another version,
+  a length out of bounds, another key, other associated data or a changed
+  byte all fail alike, and a failure never yields a replacement.
+- **What it protects against.** A copy of the database alone: a dump, a
+  read through the runtime's role, a replica. Not against whoever also holds
+  the service's configuration, which holds the setup: the backup set, which
+  keeps `/etc/baylee-central/*.json` beside the dump, root on the host, or
+  the running process. The setup never changes while accounts exist
+  ([operations](operations.md#secrets)), so a seal lives as long as its key.
+- **Restored elsewhere.** A database restored under another installation's
+  setup holds seals that do not open; Central reads such a key as none,
+  offers nothing and asks for the key again. Nothing stops at start.
+
+The construction adds no dependency (`chacha20poly1305`, `hkdf`, `sha2` and
+`getrandom` are the vault's) and no primitive. Tests: a seal opens under its
+key and associated data and nothing else (another setup, purpose or host, a
+flipped bit in every position, a shortened seal); two seals of one secret
+differ in their nonce; the secret's bounds; `Debug` prints no key. There is no
+known-answer vector: a seal never leaves the installation that made it, and
+a derivation that drifted would read as "no key" (the page says so) rather
+than as another key.
+
 ## Pairing
 
 `pairing.rs` (the contract is `web-accounts.md` §"Pairing"). Every value is

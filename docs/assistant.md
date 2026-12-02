@@ -263,7 +263,7 @@ and one page of the administration, `/account/admin/assistant`.
 | Per tier | offered, effort (none, low, medium, high), token cap, time (§5) |
 | Budgets | §5 |
 
-The kinds preset the form (DeepSeek `https://api.deepseek.com`, Gemini
+The kinds preset the form (DeepSeek `https://api.deepseek.com/v1`, Gemini
 `https://generativelanguage.googleapis.com/v1beta/openai`, OpenAI
 `https://api.openai.com/v1`); Central stores what was saved, and the kind
 decides only the token cap's name (§2). Every address is held to
@@ -287,8 +287,8 @@ learns whether a key is set, the host it is bound to and when it was set.
 derived by HKDF-SHA512 from the service's `opaque_setup` secret with the
 salt `baylee-central/assistant-key/v1`, a fresh 24-byte nonce per seal,
 and the host as associated data. The construction is in `central-crypto`
-behind its `server` feature and recorded in
-`docs/crypto-proposal/assistant-key.md`. It protects the key against a copy
+behind its `server` feature and recorded in [the crypto
+protocol](crypto-protocol.md#sealed-settings). It protects the key against a copy
 of the database alone: a dump, a read through the store's role, a replica.
 It does not protect it against the backup set, which holds
 `/etc/baylee-central/*.json` beside the dump (`baylee-backup`'s
@@ -370,3 +370,88 @@ the production configuration has no such field.
 No migration, no new dependency, no configuration. A Central built from
 this answers every client "nothing offered", which is what the Baylee
 client needs to build against.
+
+## Implementation pass 2: the settings (2.12.2026)
+
+- **Migration 000059** adds `central_identity.assistant_settings`, one row,
+  off, with the defaults of §8. The table holds every range of §8 again, a
+  key only whole (seal, host and time together, 61 to 296 bytes of seal)
+  and never on without a key and an offered tier. The runtime role gets
+  `SELECT` and `UPDATE` on the named columns (`ops/grants.sql`), no
+  `INSERT`, `DELETE` or `TRUNCATE` and not `singleton`; the startup check
+  refuses any other grant. PUBLIC holds nothing.
+- **`central-crypto::sealed`** seals the key ([the crypto
+  protocol](crypto-protocol.md#sealed-settings)); no dependency was added.
+- **`central-api::admin`**: `AdminRequest::AssistantSettings` reads,
+  `SetAssistantSettings { settings, key }` changes and needs the fresh
+  sign-in (`AdminRequest::fresh`), `key` being `Keep`, `Set { value }` (a
+  `ProviderKey`, zeroed on drop, redacted in `Debug`) or `Remove`. The
+  answer, `AdminAnswer::AssistantSettings { settings, key, changed_at }`,
+  carries a `KeyState`: the host, when it was set, and whether it opens
+  here. Neither request has `Debug`.
+- **`central-postgres`**: `admin_assistant_settings` for an administrator,
+  `assistant_settings` for the service, `set_assistant_settings` with the
+  fresh sign-in, all in one transaction that locks the row: a kept key
+  whose host is not the new base URL's, a seal made for another host and
+  switching on without a key are `Rejected`, and nothing is written. The
+  audit event `assistant.settings_changed` carries the detail of §8 (a
+  test holds its exact text and that the model, the path and the display
+  name are not in it).
+- **`central-identity`**: a new key is sealed for the base URL's host
+  before the store sees it; a read opens the stored seal to say whether it
+  opens, and answers only that. After a save the service hands the desk a
+  `Configuration` (settings, revision and the key, opened, for the
+  settings' host only) if it is newer than what the desk holds. The desk
+  of this pass, `Absent`, takes none and still offers nothing: the reload
+  at the start and every five minutes comes with the desk of pass 3, which
+  is the first to use it.
+- **`central-web`**: the page `/{lang}/account/admin/assistant`
+  (`islands/admin/assistant/`), in the administration's menu after the AI
+  players, in the eleven languages. It shows whether the assistant is on
+  and when it was last saved, the provider (the kind fills in its address
+  and name only where they are still the kind's own), the key, the three
+  tiers and the budgets. The key's field is a password field that no
+  password manager fills (`autocomplete="off"`, `data-1p-ignore`), with an
+  eye to check what was typed; it says for which host a key is stored and
+  since when, or that the stored one does not open here, and offers to
+  remove it. A save is checked by Central's own rules first and names the
+  field that stops it, with the keyboard there: an address of another
+  shape, a model or name out of shape, a key that is no key, a key that is
+  needed (on without one, or the stored one does not open), a key stored
+  for another host, no tier offered while on, a number out of its range.
+  Every save asks for the password once more where the sign-in is older
+  than 30 minutes. The key's field is emptied once a save is done (after
+  a refusal it stays, to be corrected) and when the page is put away
+  (`pagehide`), with the password. The audit's page names
+  `assistant.settings_changed` in words.
+- **Tests written** (what ran is below): the settings' and the form's unit tests (every field's
+  check, the presets, the key's rules for every state of the stored key);
+  the store's suite in `central-postgres/tests/support/accounts/assistant.rs`
+  (the grants and the table's own checks, nobody but an administrator,
+  the defaults, a key set, kept with its time, refused across hosts on
+  and off, replaced for the new host, removed; every refusal writes
+  nothing; a stale sign-in reads and does not save; one audit event per
+  save with the key's fate and host in order and neither seal, model nor
+  path); the real-HTTP suite in
+  `central-client/tests/support/assistant_settings.rs` (over the website's
+  listener: no read before the role; a key goes in once, the database
+  holds a seal of the right length without it, no answer carries it; a
+  seal moved to another host by hand, and one from another installation,
+  read as unreadable); and the browser specs in
+  `central-web/browser/e2e-site/admin-assistant.spec.ts` against the
+  stand-in Central (the form as read, a save stopped at its field, the
+  password once more, the key sent once and never shown, the presets,
+  the key bound to its host, a key that does not open).
+
+Nothing is offered to players yet: the default desk offers nothing, and
+the configuration it is handed is dropped. A Central built from this
+needs migration 000059 and the grant before its binary starts, as the
+deploy hook does.
+
+**What ran, and where.** On this Mac, at the tip that adds the tests:
+Clippy and the unit tests of the API, the store, the identity service and
+the page, the wasm build of the page, and a type check of both Postgres
+suites. The release of Baylee's client needed this Mac's processors that
+evening, so the Postgres suites, the browser specs, the gate and the other
+checks ran first on the pull request's CI; their results are recorded here
+when they are in.
