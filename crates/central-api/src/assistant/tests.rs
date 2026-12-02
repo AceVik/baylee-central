@@ -104,8 +104,13 @@ fn an_answer_of_another_kind_than_asked_is_refused() {
     let answer = Answer::Table(TablePlan::default());
     assert_eq!(answer.check(&search("red fliers")), Err(Fault::Kind));
     assert_eq!(
-        search_plan("c:r kw:flying", None).check(&search("red fliers")),
+        search_plan("c:r o:flying", None).check(&search("red fliers")),
         Ok(())
+    );
+    // a key the client's language does not know would match nothing
+    assert_eq!(
+        search_plan("c:r kw:flying", None).check(&search("red fliers")),
+        Err(Fault::SearchKey)
     );
     assert_eq!(
         search_plan("c:r", None).check(&text("4 Island")),
