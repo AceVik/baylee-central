@@ -42,7 +42,6 @@ fn kind_name(lang: Lang, kind: Kind) -> &'static str {
         Kind::Installer => words::dl_installer(lang),
         Kind::Deb => words::dl_deb(lang),
         Kind::Archive => words::dl_archive(lang),
-        Kind::Fallback => words::dl_fallback(lang),
     }
 }
 
@@ -60,11 +59,12 @@ fn arch(platform: Platform) -> &'static str {
     }
 }
 
-/// The x86-64 level the main build of a platform needs: v3 (AVX2, 2013-2015
-/// and later). `None` for ARM, whose builds have no such split.
+/// The x86-64 level a platform's build needs: v2, the one build of every
+/// x86-64 system since Baylee 0.2.6 (Baylee `docs/releasing.md`, owner
+/// 30.11.2026; v3 is gone, 02.12.2026). `None` for ARM.
 fn cpu_level(platform: Platform) -> Option<&'static str> {
     match platform {
-        Platform::WindowsX64 | Platform::MacX64 | Platform::LinuxX64 => Some("x86-64-v3"),
+        Platform::WindowsX64 | Platform::MacX64 | Platform::LinuxX64 => Some("x86-64-v2"),
         _ => None,
     }
 }
@@ -87,8 +87,7 @@ fn sep() -> impl IntoView + use<> {
 }
 
 /// The download menu: every system under its mark, each architecture's
-/// first file a row; where the release has a build for older processors
-/// (`-v2`, without AVX2), it stands under its system as a row of its own.
+/// first file a row.
 fn menu_items(lang: Lang, release: &Release, mine: Option<Platform>) -> impl IntoView + use<> {
     let systems: [(&'static str, solid::Mark, [Platform; 2]); 3] = [
         (
@@ -110,45 +109,25 @@ fn menu_items(lang: Lang, release: &Release, mine: Option<Platform>) -> impl Int
     systems
         .into_iter()
         .filter_map(|(system, mark, platforms)| {
-            let mut rows: Vec<(Platform, ReleaseFile, bool)> = Vec::new();
-            for platform in platforms {
-                let Some(best) = release.best(platform) else {
-                    continue;
-                };
-                rows.push((platform, best.clone(), best.kind == Kind::Fallback));
-                if best.kind != Kind::Fallback
-                    && let Some(old) = release
-                        .for_platform(platform)
-                        .into_iter()
-                        .find(|file| file.kind == Kind::Fallback)
-                {
-                    rows.push((platform, old.clone(), true));
-                }
-            }
+            let rows: Vec<(Platform, &ReleaseFile)> = platforms
+                .into_iter()
+                .filter_map(|platform| release.best(platform).map(|best| (platform, best)))
+                .collect();
             if rows.is_empty() {
                 return None;
             }
             let rows = rows
                 .into_iter()
-                .map(|(platform, file, old)| {
-                    let is_mine = mine == Some(platform) && !old;
-                    let (title, level) = if old {
-                        (words::dl_v2_name(lang).to_owned(), None)
-                    } else {
-                        (arch(platform).to_owned(), cpu_level(platform))
-                    };
-                    let kind = if old {
-                        words::dl_archive(lang)
-                    } else {
-                        kind_name(lang, file.kind)
-                    };
+                .map(|(platform, file)| {
+                    let is_mine = mine == Some(platform);
+                    let title = arch(platform);
+                    let kind = kind_name(lang, file.kind);
                     let yours = is_mine
                         .then(|| view! { <span class="mine-tag">{words::dl_yours(lang)}</span> });
-                    let level = level.map(|level| view! { <span class="dl-level" translate="no">{level}</span> });
-                    let note = old.then(|| view! { <li class="menu-note">{words::dl_v2_help(lang)}</li> });
+                    let level = cpu_level(platform).map(|level| view! { <span class="dl-level" translate="no">{level}</span> });
                     view! {
                         <li>
-                            <a class="menu-item dl-item" class:is-mine=is_mine class:is-old=old href=file.url.clone() target="_blank" rel="noopener noreferrer">
+                            <a class="menu-item dl-item" class:is-mine=is_mine href=file.url.clone() target="_blank" rel="noopener noreferrer">
                                 <span class="dl-plat">
                                     <strong>{title}{level}</strong>
                                     <span class="dl-file num">
@@ -162,7 +141,6 @@ fn menu_items(lang: Lang, release: &Release, mine: Option<Platform>) -> impl Int
                                 {solid::icon_as(solid::DOWNLOAD, "dl-get")}
                             </a>
                         </li>
-                        {note}
                     }
                 })
                 .collect_view();
@@ -260,10 +238,6 @@ pub fn download_block(cx: &Context<'_>, on_page: bool) -> impl IntoView + use<> 
         ),
     };
     let items = menu_items(lang, release, mine);
-    let archive = best
-        .as_ref()
-        .filter(|(_, file)| file.kind == Kind::Fallback)
-        .map(|_| view! { <p class="dl-arch">{words::dl_v2_help(lang)}</p> });
     let note = machine_note(cx).map(|note| view! { <p class="dl-arch">{note}</p> });
     view! {
         <div class="dl">
@@ -305,7 +279,6 @@ pub fn download_block(cx: &Context<'_>, on_page: bool) -> impl IntoView + use<> 
             </div>
             {lines(lang, release, best.as_ref().map(|(_, file)| file), others)}
             {note}
-            {archive}
         </div>
     }
     .into_any()
@@ -345,11 +318,7 @@ fn file_row(lang: Lang, file: &ReleaseFile) -> impl IntoView + use<> {
     });
     let aux = (checksum.is_some() || signature.is_some())
         .then(|| view! { <span class="aux">{checksum}{signature}</span> });
-    let kind = if file.kind == Kind::Fallback {
-        words::dl_archive(lang)
-    } else {
-        kind_name(lang, file.kind)
-    };
+    let kind = kind_name(lang, file.kind);
     view! {
         <li>
             <a class="file" href=file.url.clone() target="_blank" rel="noopener noreferrer" translate="no">
@@ -455,8 +424,7 @@ fn systems(lang: Lang) -> [System; 3] {
     ]
 }
 
-/// One architecture of a system: the main files (installer, package,
-/// archive), and under them, set apart, the archive for older processors.
+/// One architecture of a system: its files (installer, package, archive).
 fn arch_block(
     cx: &Context<'_>,
     release: &Release,
@@ -467,31 +435,14 @@ fn arch_block(
     if files.is_empty() {
         return None;
     }
-    let (main, old): (Vec<_>, Vec<_>) = files.into_iter().partition(|f| f.kind != Kind::Fallback);
     let yours = cx.machine.platform == Some(platform);
     let mark = yours.then(|| view! { <span class="mine-tag">{words::dl_yours(lang)}</span> });
     let level = cpu_level(platform)
         .map(|level| view! { <span class="dl-level" translate="no">{level}</span> });
-    let main_list = (!main.is_empty()).then(|| {
-        let rows = main
-            .into_iter()
-            .map(|file| file_row(lang, file))
-            .collect::<Vec<_>>();
-        view! { <ul class="plat-files">{rows}</ul> }
-    });
-    let old_list = (!old.is_empty()).then(|| {
-        let rows = old
-            .into_iter()
-            .map(|file| file_row(lang, file))
-            .collect::<Vec<_>>();
-        view! {
-            <div class="plat-old">
-                <p class="plat-old-name">{words::dl_v2_name(lang)}</p>
-                <p class="plat-old-help">{words::dl_v2_help(lang)}</p>
-                <ul class="plat-files">{rows}</ul>
-            </div>
-        }
-    });
+    let rows = files
+        .into_iter()
+        .map(|file| file_row(lang, file))
+        .collect::<Vec<_>>();
     Some(view! {
         <div class="arch" id=platform.slug() class:mine=yours>
             <h4 class="arch-name">
@@ -500,15 +451,14 @@ fn arch_block(
                 {mark}
             </h4>
             <p class="arch-sub">{platform_name(lang, platform).1}</p>
-            {main_list}
-            {old_list}
+            <ul class="plat-files">{rows}</ul>
         </div>
     })
 }
 
 /// Every file of the release, a card per system, the visitor's first and
-/// in gold; in it an architecture each, with its files, the archive for
-/// older processors apart, and the steps of a first start.
+/// in gold; in it an architecture each, with its files, and the steps of a
+/// first start.
 fn platforms(cx: &Context<'_>, release: &Release) -> impl IntoView + use<> {
     let lang = cx.lang;
     let mut order = systems(lang);

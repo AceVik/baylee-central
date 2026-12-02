@@ -76,14 +76,14 @@ pub enum Kind {
     Deb,
     /// An archive to unpack (`.zip`, `.tar.gz`).
     Archive,
-    /// An archive built for processors without AVX2 (`-v2`), Baylee's
-    /// fallback for older x86-64 CPUs (Baylee `docs/releasing.md`).
-    Fallback,
 }
 
 /// Which platform and kind an asset's file name is, by Baylee's release
 /// names (Baylee `docs/releasing.md` §"Installers", `release.rs`); anything
-/// else, checksums and signatures included, is `None`.
+/// else, checksums and signatures included, is `None`. So is a `-v2`
+/// archive: since Baylee 0.2.6 it is a copy of the plain one, kept under its
+/// old name for updaters from 0.2.5 (Baylee `docs/releasing.md` §"The
+/// fallback build"), and no build for older processors any more.
 #[must_use]
 pub fn classify(name: &str) -> Option<(Platform, Kind)> {
     let base = |prefix: &str, suffix: &str| {
@@ -91,7 +91,7 @@ pub fn classify(name: &str) -> Option<(Platform, Kind)> {
             .and_then(|rest| rest.strip_suffix(suffix))
             .is_some_and(|middle| !middle.is_empty() && middle.bytes().all(version_byte))
     };
-    let rules: [(&str, &str, Platform, Kind); 16] = [
+    let rules: [(&str, &str, Platform, Kind); 13] = [
         (
             "Baylee-Setup-",
             "-x64.exe",
@@ -125,24 +125,6 @@ pub fn classify(name: &str) -> Option<(Platform, Kind)> {
         ),
         ("baylee_", "_amd64.deb", Platform::LinuxX64, Kind::Deb),
         ("baylee_", "_arm64.deb", Platform::LinuxArm64, Kind::Deb),
-        (
-            "baylee-client-",
-            "-x86_64-pc-windows-msvc-v2.zip",
-            Platform::WindowsX64,
-            Kind::Fallback,
-        ),
-        (
-            "baylee-client-",
-            "-x86_64-apple-darwin-v2.zip",
-            Platform::MacX64,
-            Kind::Fallback,
-        ),
-        (
-            "baylee-client-",
-            "-x86_64-unknown-linux-gnu-v2.tar.gz",
-            Platform::LinuxX64,
-            Kind::Fallback,
-        ),
         (
             "baylee-client-",
             "-x86_64-pc-windows-msvc.zip",
@@ -885,24 +867,12 @@ mod tests {
                 Some((Platform::WindowsX64, Kind::Archive)),
             ),
             (
-                "baylee-client-0.2.0-x86_64-pc-windows-msvc-v2.zip",
-                Some((Platform::WindowsX64, Kind::Fallback)),
-            ),
-            (
                 "baylee-client-0.2.0-aarch64-unknown-linux-gnu.tar.gz",
                 Some((Platform::LinuxArm64, Kind::Archive)),
             ),
             (
-                "baylee-client-0.2.0-x86_64-apple-darwin-v2.zip",
-                Some((Platform::MacX64, Kind::Fallback)),
-            ),
-            (
                 "baylee-client-0.2.0-x86_64-pc-windows-msvc.zip.sha256",
                 None,
-            ),
-            (
-                "baylee-client-0.2.0-x86_64-unknown-linux-gnu-v2.tar.gz",
-                Some((Platform::LinuxX64, Kind::Fallback)),
             ),
             (
                 "baylee-client-0.2.0-x86_64-unknown-linux-gnu.tar.gz",
@@ -924,8 +894,14 @@ mod tests {
                 "baylee-client-0.2.0-x86_64-pc-windows-msvc-v2.zip.sig",
                 None,
             ),
-            // a fallback exists for the three x86-64 systems only, and only
-            // as the archive: no other level, no ARM, no installer
+            // the `-v2` copies for old updaters are not offered (the plain
+            // archive is the same program), nor any other level or name
+            ("baylee-client-0.2.0-x86_64-pc-windows-msvc-v2.zip", None),
+            ("baylee-client-0.2.0-x86_64-apple-darwin-v2.zip", None),
+            (
+                "baylee-client-0.2.0-x86_64-unknown-linux-gnu-v2.tar.gz",
+                None,
+            ),
             ("baylee-client-0.2.0-x86_64-pc-windows-msvc-v3.zip", None),
             (
                 "baylee-client-0.2.0-aarch64-unknown-linux-gnu-v2.tar.gz",
@@ -999,10 +975,18 @@ mod tests {
     }
 
     #[test]
-    fn best_file_prefers_installers_and_never_a_fallback_first() {
-        let file = |name: &str| {
-            let (platform, kind) = classify(name).expect("a release name");
-            ReleaseFile {
+    fn best_file_prefers_installers_and_leaves_the_v2_copy_out() {
+        // as a release is read: a name that is no offered file is skipped
+        let files = [
+            "baylee-client-1-x86_64-unknown-linux-gnu-v2.tar.gz",
+            "baylee-client-1-x86_64-unknown-linux-gnu.tar.gz",
+            "baylee_1_amd64.deb",
+            "Baylee-1-x86_64.AppImage",
+        ]
+        .into_iter()
+        .filter_map(|name| {
+            let (platform, kind) = classify(name)?;
+            Some(ReleaseFile {
                 name: name.into(),
                 platform,
                 kind,
@@ -1010,19 +994,15 @@ mod tests {
                 url: String::new(),
                 checksum: None,
                 signature: None,
-            }
-        };
+            })
+        })
+        .collect();
         let release = Release {
             tag: "v1".into(),
             page: String::new(),
             date: String::new(),
             prerelease: false,
-            files: vec![
-                file("baylee-client-1-x86_64-unknown-linux-gnu-v2.tar.gz"),
-                file("baylee-client-1-x86_64-unknown-linux-gnu.tar.gz"),
-                file("baylee_1_amd64.deb"),
-                file("Baylee-1-x86_64.AppImage"),
-            ],
+            files,
         };
         assert_eq!(
             release.best(Platform::LinuxX64).map(|f| f.kind),
@@ -1033,10 +1013,7 @@ mod tests {
             .iter()
             .map(|f| f.kind)
             .collect();
-        assert_eq!(
-            kinds,
-            [Kind::Installer, Kind::Deb, Kind::Archive, Kind::Fallback]
-        );
+        assert_eq!(kinds, [Kind::Installer, Kind::Deb, Kind::Archive]);
         assert!(release.best(Platform::MacArm64).is_none());
     }
 }

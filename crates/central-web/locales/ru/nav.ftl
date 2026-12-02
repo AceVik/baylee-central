@@ -64,3 +64,4 @@ strip-l-online = Онлайн
 strip-human-accounts = Аккаунты людей
 strip-ai-accounts = Аккаунты ИИ
 strip-ai-online = ИИ онлайн
+strip-total = всего

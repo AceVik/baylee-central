@@ -1,7 +1,7 @@
 // The strip under the bar (docs/proposals/frontend-rewrite.md §18): Baylee
-// in numbers (six cells: players, games, open tables, gateways, accounts,
-// page views), nothing of GitHub's, and its cells in even, centred rows for
-// every count the server can write, at every width.
+// in numbers (five groups: gateways, players, games, accounts, page views,
+// each a label over its figures), nothing of GitHub's, and its cells in
+// even, centred rows for every count the server can write, at every width.
 import { expect, test, type Page } from "@playwright/test";
 
 import { axe, onlyDesktop, targets } from "./check.ts";
@@ -11,16 +11,19 @@ const WIDTHS = [320, 375, 599, 600, 768, 1024, 1099, 1100, 1440, 2560];
 
 /**
  * The list's cells as the server writes them with every source reporting:
- * the gateways' three live counts (players, games, open tables: one source,
- * so they come and go together), then the gateways, the accounts and the
- * page views, one cell each. The gateways' cell is always there (while the
- * directory is silent it only links to it); each other group is left out
- * while its source is silent.
+ * the gateways, the players (the gateways' live counts and the AIs online),
+ * the games (live counts only), the accounts and the page views. The
+ * gateways' cell is always there (while the directory is silent it only
+ * links to it); each other group is left out while its sources are silent,
+ * and the games never stand without the players, whose live counts come
+ * from the same source.
  */
-const ORDER = ["gateways", "live", "live", "live", "live", "accounts", "views"];
-const OPTIONAL = ["live", "accounts", "views"];
-/** Every set of silent sources: eight. */
-const SILENCES = [...Array(8).keys()].map((bits) => OPTIONAL.filter((_, at) => ((bits >> at) & 1) === 1));
+const ORDER = ["gateways", "players", "games", "accounts", "views"];
+const OPTIONAL = ["players", "games", "accounts", "views"];
+/** Every set of silent groups the server can write: twelve. */
+const SILENCES = [...Array(16).keys()]
+  .map((bits) => OPTIONAL.filter((_, at) => ((bits >> at) & 1) === 1))
+  .filter((gone) => !gone.includes("players") || gone.includes("games"));
 
 /**
  * Leave out what silent sources would leave out and say how many cells
@@ -112,18 +115,31 @@ test("the strip shows Baylee in numbers and nothing of GitHub's", async ({ page 
   await page.goto("/en/");
   const strip = page.getByRole("region", { name: "Baylee in numbers" });
   await expect(strip).toBeVisible();
-  // each cell: its label (the term) and its value, the seven the test data has
+  // each group: its label (the term) over its figures, each figure named for a screen reader
   const cells = strip.locator(".strip-cell");
-  await expect(cells.locator("dt .strip-label")).toHaveText(["Gateways", "In game", "Online", "Games", "Open tables", "Accounts", "Views"]);
-  await expect(cells.locator("dd.num")).toHaveText([/^5\s*\/\s*7$/, /^34$/, /^44$/, /^12$/, /^4$/, /^1,234$/, /^48,213$/]);
-  await expect(strip.locator(".strip-list")).toHaveAttribute("data-count", "7");
+  await expect(cells.locator("dt .strip-label")).toHaveText(["Gateways", "Players", "Games", "Accounts", "Views"]);
+  await expect(strip.locator(".strip-list")).toHaveAttribute("data-count", "5");
   // the gateways, as "5 / 7", lead to the gateways directory page
   await expect(cells.nth(0)).toHaveAttribute("title", "Gateways: 5 online, 2 offline");
+  await expect(cells.nth(0).locator(".strip-fig")).toHaveText([/^\s*5\s*\/\s*7\s*Gateways$/]);
   await expect(cells.nth(0).locator("a")).toHaveAttribute("href", "/en/gateways");
-  // the four live counts are the gateways' own claim, said under the pointer
-  for (const at of [1, 2, 3, 4]) await expect(cells.nth(at)).toHaveAttribute("title", "Right now on the gateways, as they report it");
-  for (const at of [1, 2, 3]) await expect(cells.nth(at).locator("dd .dot.live")).toHaveCount(1);
-  await expect(cells.nth(6)).toHaveAttribute("title", "Page views since 1 November 2026");
+  // the players and the games are the gateways' own claim, said under the pointer
+  await expect(cells.nth(1).locator(".strip-fig")).toHaveText(["44 Online", "34 In game", "9 AIs online"]);
+  await expect(cells.nth(2).locator(".strip-fig")).toHaveText(["12 Games", "4 Open tables"]);
+  for (const at of [1, 2]) {
+    await expect(cells.nth(at)).toHaveAttribute("title", "Right now on the gateways, as they report it");
+    await expect(cells.nth(at).locator("dt .dot.live")).toHaveCount(1);
+  }
+  for (const [at, name] of ["Online", "In game", "AIs online"].entries()) {
+    await expect(cells.nth(1).locator(".strip-fig").nth(at)).toHaveAttribute("title", name);
+  }
+  // the accounts: people and AIs apart, then their sum
+  await expect(cells.nth(3)).toHaveAttribute("title", "Accounts at Baylee Central");
+  await expect(cells.nth(3).locator(".strip-fig")).toHaveText(["1,180 Human accounts", "54 AI accounts"]);
+  await expect(cells.nth(3).locator(".strip-sum")).toHaveText("Σ1,234 in total");
+  await expect(cells.nth(3).locator(".strip-sigma")).toHaveAttribute("aria-hidden", "true");
+  await expect(cells.nth(4)).toHaveAttribute("title", "Page views since 1 November 2026");
+  await expect(cells.nth(4).locator(".strip-fig")).toHaveText(["48,213 Views"]);
   // nothing of GitHub's: no release, no checks, no commit, no stars, no link there
   await expect(strip).not.toContainText(/v0\.2\.0|passing|failing|Build|Commit|Stars|GitHub/);
   await expect(strip.locator("a[href*='github.com']")).toHaveCount(0);
@@ -136,16 +152,14 @@ test("in German the strip is named and counts as German does", async ({ page }) 
   await page.goto("/de/");
   const strip = page.getByRole("region", { name: "Baylee in Zahlen" });
   const cells = strip.locator(".strip-cell");
-  await expect(cells.first().locator(".strip-label")).toHaveText("Gateways");
-  await expect(cells.nth(1).locator(".strip-label")).toHaveText("Im Spiel");
-  await expect(cells.nth(1).locator("dd")).toHaveText("34");
-  await expect(cells.nth(2).locator(".strip-label")).toHaveText("Online");
-  await expect(cells.nth(2).locator("dd")).toHaveText("44");
-  await expect(strip.locator("dd.num").nth(5)).toHaveText("1.234");
-  await expect(strip.locator("dd.num").nth(6)).toHaveText("48.213");
+  await expect(cells.locator("dt .strip-label")).toHaveText(["Gateways", "Spieler", "Partien", "Konten", "Aufrufe"]);
+  await expect(cells.nth(1).locator(".strip-fig")).toHaveText(["44 Online", "34 Im Spiel", "9 KIs online"]);
+  await expect(cells.nth(3).locator(".strip-fig")).toHaveText(["1.180 Menschliche Konten", "54 KI-Konten"]);
+  await expect(cells.nth(3).locator(".strip-sum")).toHaveText("Σ1.234 insgesamt");
+  await expect(cells.nth(4).locator(".strip-fig")).toHaveText("48.213 Aufrufe");
 });
 
-for (const lang of ["en"]) {
+for (const lang of ["en", "de"]) {
   test(`${lang}: the strip's lines are even and centred for every set of silent sources, at every width`, async ({ page }, info) => {
     onlyDesktop(info, "sets its own window sizes, so the project's size is irrelevant");
     await page.emulateMedia({ reducedMotion: "reduce" });

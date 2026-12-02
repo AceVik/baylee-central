@@ -64,3 +64,4 @@ strip-l-online = 線上
 strip-human-accounts = 玩家帳號
 strip-ai-accounts = AI 帳號
 strip-ai-online = AI 在線
+strip-total = 總計

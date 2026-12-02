@@ -64,3 +64,4 @@ strip-l-online = オンライン
 strip-human-accounts = 人間のアカウント
 strip-ai-accounts = AI アカウント
 strip-ai-online = オンラインの AI
+strip-total = 合計

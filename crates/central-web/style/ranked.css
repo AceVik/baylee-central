@@ -41,11 +41,14 @@
   justify-content: center;
 }
 
-/* four fields of one width, two and two on a tablet, one above the other
-   on a phone; every control in them 44 px high */
+/* four fields in a line, two and two on a tablet, one above the other on a
+   phone; every control in them 44 px high. In a line the two button rows
+   take what their longest word needs (a quarter of the line cut "Jugadores
+   de IA" and seven more in eight languages, 02.12.2026), and the two lists
+   share the rest */
 .ladder-fields {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: auto auto repeat(2, minmax(0, 1fr));
   gap: var(--space-3) var(--space-4);
 }
 
@@ -83,6 +86,12 @@
 
 .ladder-pick select {
   text-overflow: ellipsis;
+}
+
+@media (min-width: 1100px) {
+  .ladder-seg .chip-btn {
+    padding-inline: 0.85em;
+  }
 }
 
 @media (max-width: 1099.98px) {

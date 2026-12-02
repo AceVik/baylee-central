@@ -3,7 +3,7 @@
 
 use std::fmt::Write as _;
 
-use central_web::data::{Funding, GIVING};
+use central_web::data::{Funding, GIVING, Section};
 use central_web::site::{Assets, Page, Snapshot};
 use central_web::words::{self, Lang};
 
@@ -103,7 +103,8 @@ pub fn sitemap(origin: &str, data: &Snapshot) -> String {
 }
 
 /// The web app manifest in `lang`: the same `id` as before, so an
-/// installed app stays the same app; it opens the account in its language.
+/// installed app stays the same app; it opens the messenger in its language
+/// (owner, 02.12.2026), which asks a signed-out reader to sign in first.
 #[must_use]
 pub fn manifest(lang: Lang, assets: &Assets) -> String {
     serde_json::json!({
@@ -113,7 +114,7 @@ pub fn manifest(lang: Lang, assets: &Assets) -> String {
         "description": words::desc_home(lang),
         "lang": lang.tag(),
         "dir": "ltr",
-        "start_url": format!("/{}/account", lang.code()),
+        "start_url": Page::Account(Section::Chat).path(lang),
         "scope": "/",
         "display": "standalone",
         "background_color": "#0f1b2d",

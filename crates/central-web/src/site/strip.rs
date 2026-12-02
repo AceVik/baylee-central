@@ -1,6 +1,7 @@
-//! The live status strip directly beneath the site header: gateways online,
-//! live player, game, and open-table counts when reported, registered accounts,
-//! and total page views.
+//! The live status strip directly beneath the site header: the gateways
+//! online, the players and games they report, the accounts at Central and
+//! the page views, each group one cell (owner, 02.12.2026: compact, nothing
+//! left out, "Konten: (Mensch) n (KI) m Summe").
 
 use leptos::prelude::*;
 
@@ -10,137 +11,224 @@ use crate::rich::icon;
 use crate::site::{Context, Page, icons};
 use crate::words;
 
-/// One of the strip's figures: the term is a glyph with a short label, the
-/// value stands apart so that the stylesheet can set it above the label or
-/// between glyph and label. `title` says the figure in full under the pointer.
-fn strip_cell(title: &str, glyph: &'static str, label: &'static str, value: AnyView) -> AnyView {
+/// One figure of a cell: its glyph and its number, with its name in words
+/// for a screen reader and, where the cell holds more than one figure,
+/// under the pointer.
+fn figure(name: &str, glyph: &'static str, value: AnyView, titled: bool) -> AnyView {
+    view! {
+        <span class="strip-fig" title=titled.then(|| name.to_owned())>
+            {icon(glyph)}
+            {value}
+            <span class="visually-hidden">{format!(" {name}")}</span>
+        </span>
+    }
+    .into_any()
+}
+
+/// One cell: the group's short label (with a live dot while something is
+/// going on there) and its figures. `title` says the group in full under
+/// the pointer.
+fn cell(title: &str, label: &'static str, live: bool, figures: Vec<AnyView>) -> AnyView {
     view! {
         <div class="strip-cell" title=title.to_owned()>
-            <dt>{icon(glyph)}<span class="strip-label">{label}</span></dt>
-            <dd class="num" translate="no">{value}</dd>
+            <dt>
+                {live.then(|| view! { <span class="dot ok live" aria-hidden="true"></span> })}
+                <span class="strip-label">{label}</span>
+            </dt>
+            <dd class="num" translate="no">{figures}</dd>
         </div>
     }
     .into_any()
 }
 
+/// The gateways: how many are online of how many there are, leading to
+/// their directory; while the directory is silent, only the way there.
 fn gateways_cell(lang: words::Lang, list: Option<&[data::Gateway]>) -> AnyView {
-    let number = |n: u64| words::number(lang, n);
     let gateways = words::strip_gateways(lang);
-    match list {
-        Some(all) => {
-            let online = all.iter().filter(|g| g.online).count();
-            let count = |n: usize| number(u64::try_from(n).unwrap_or(u64::MAX));
-            let title = format!(
-                "{gateways}: {} {}, {} {}",
-                count(online),
-                words::strip_online(lang),
-                count(all.len() - online),
-                words::strip_offline(lang),
-            );
-            strip_cell(
-                &title,
-                icons::SERVER,
-                gateways,
-                view! {
-                    <a href=Page::Gateways.path(lang)>
-                        <span>{count(online)}</span>
-                        <span class="strip-of">{format!("/ {}", count(all.len()))}</span>
-                    </a>
-                }
-                .into_any(),
-            )
-        }
-        None => strip_cell(
-            gateways,
-            icons::SERVER,
-            gateways,
-            view! {
-                <a class="strip-way" href=Page::Gateways.path(lang)>
-                    {words::strip_directory(lang)}
-                </a>
-            }
-            .into_any(),
-        ),
-    }
+    let (title, value) = if let Some(all) = list {
+        let online = all.iter().filter(|g| g.online).count();
+        let count = |n: usize| words::number(lang, u64::try_from(n).unwrap_or(u64::MAX));
+        let title = format!(
+            "{gateways}: {} {}, {} {}",
+            count(online),
+            words::strip_online(lang),
+            count(all.len() - online),
+            words::strip_offline(lang),
+        );
+        let value = view! {
+            <a href=Page::Gateways.path(lang)>
+                <span>{count(online)}</span>
+                <span class="strip-of">{format!("/ {}", count(all.len()))}</span>
+            </a>
+        };
+        (title, value.into_any())
+    } else {
+        let value = view! {
+            <a class="strip-way" href=Page::Gateways.path(lang)>
+                {words::strip_directory(lang)}
+            </a>
+        };
+        (gateways.to_owned(), value.into_any())
+    };
+    cell(
+        &title,
+        gateways,
+        false,
+        vec![figure(gateways, icons::SERVER, value, false)],
+    )
 }
+
+/// The players: those the gateways report connected and in a game, and the
+/// AIs Central has ready for a ranked game; none while both are silent.
+fn players_cell(
+    lang: words::Lang,
+    activity: Option<Activity>,
+    population: Option<central_api::gateway::PublicPopulation>,
+) -> Option<AnyView> {
+    let mut players = Vec::with_capacity(3);
+    let mut busy = false;
+    if let Some((online, playing, _, _)) = activity {
+        busy |= online > 0 || playing > 0;
+        players.push(figure(
+            words::strip_l_online(lang),
+            icons::USERS,
+            number_view(lang, online),
+            true,
+        ));
+        players.push(figure(
+            words::strip_l_playing(lang),
+            icons::PLAY,
+            number_view(lang, playing),
+            true,
+        ));
+    }
+    if let Some(population) = population {
+        busy |= population.ai_online > 0;
+        players.push(figure(
+            words::strip_ai_online(lang),
+            icons::BOT,
+            number_view(lang, population.ai_online),
+            true,
+        ));
+    }
+    if players.is_empty() {
+        return None;
+    }
+    let title = if activity.is_some() {
+        words::strip_live(lang)
+    } else {
+        words::strip_ai_online(lang)
+    };
+    Some(cell(title, words::strip_l_players(lang), busy, players))
+}
+
+/// The games running and the tables open to join, as the gateways report.
+fn games_cell(lang: words::Lang, activity: Option<Activity>) -> Option<AnyView> {
+    let (_, _, tables, games) = activity?;
+    Some(cell(
+        words::strip_live(lang),
+        words::strip_l_games(lang),
+        games > 0,
+        vec![
+            figure(
+                words::strip_l_games(lang),
+                icons::SWORDS,
+                number_view(lang, games),
+                true,
+            ),
+            figure(
+                words::strip_l_tables(lang),
+                icons::LAYOUT_DASHBOARD,
+                number_view(lang, tables),
+                true,
+            ),
+        ],
+    ))
+}
+
+/// The accounts: people's and AIs' and both together, or only the sum
+/// while Central reports no split.
+fn accounts_cell(
+    lang: words::Lang,
+    population: Option<central_api::gateway::PublicPopulation>,
+    accounts: Option<u64>,
+) -> Option<AnyView> {
+    let figures = if let Some(population) = population {
+        let total = population
+            .human_accounts
+            .saturating_add(population.ai_accounts);
+        let sum = view! {
+            <span class="strip-sum" title=words::strip_total(lang)>
+                <span class="strip-sigma" aria-hidden="true">"Σ"</span>
+                {words::number(lang, total)}
+                <span class="visually-hidden">{format!(" {}", words::strip_total(lang))}</span>
+            </span>
+        };
+        vec![
+            figure(
+                words::strip_human_accounts(lang),
+                icons::USER,
+                number_view(lang, population.human_accounts),
+                true,
+            ),
+            figure(
+                words::strip_ai_accounts(lang),
+                icons::BOT,
+                number_view(lang, population.ai_accounts),
+                true,
+            ),
+            sum.into_any(),
+        ]
+    } else {
+        vec![figure(
+            words::strip_accounts(lang),
+            icons::USER_CHECK,
+            number_view(lang, accounts?),
+            false,
+        )]
+    };
+    Some(cell(
+        words::strip_accounts(lang),
+        words::strip_l_accounts(lang),
+        false,
+        figures,
+    ))
+}
+
+/// The page views since counting began.
+fn views_cell(lang: words::Lang, views: Option<&data::Views>) -> Option<AnyView> {
+    let views = views?;
+    Some(cell(
+        &words::strip_views(lang, &format::date(lang, &views.since)),
+        words::strip_l_views(lang),
+        false,
+        vec![figure(
+            words::strip_l_views(lang),
+            icons::EYE,
+            number_view(lang, views.count),
+            false,
+        )],
+    ))
+}
+
+/// The gateways' live counts: online, playing, open tables, games.
+type Activity = (u64, u64, u64, u64);
 
 /// Renders the global telemetry strip for public and signed-in pages.
 pub(crate) fn strip(cx: &Context<'_>) -> impl IntoView + use<> {
     let lang = cx.lang;
-    let number = |n: u64| words::number(lang, n);
     let activity = cx.data.gateways.as_deref().and_then(data::activity_of);
-    let mut cells: Vec<AnyView> = Vec::with_capacity(9);
-
-    cells.push(gateways_cell(lang, cx.data.gateways.as_deref()));
-
-    let live = words::strip_live(lang);
-    let dot = |active: bool| {
-        active.then(|| view! { <span class="dot ok live" aria-hidden="true"></span> })
-    };
-    if let Some((players, playing, tables, games)) = activity {
-        cells.push(strip_cell(
-            live,
-            icons::PLAY,
-            words::strip_l_playing(lang),
-            view! { {dot(playing > 0)}{number(playing)} }.into_any(),
-        ));
-        cells.push(strip_cell(
-            live,
-            icons::USERS,
-            words::strip_l_online(lang),
-            view! { {dot(players > 0)}{number(players)} }.into_any(),
-        ));
-        cells.push(strip_cell(
-            live,
-            icons::SWORDS,
-            words::strip_l_games(lang),
-            view! { {dot(games > 0)}{number(games)} }.into_any(),
-        ));
-        cells.push(strip_cell(
-            live,
-            icons::LAYOUT_DASHBOARD,
-            words::strip_l_tables(lang),
-            number(tables).into_any(),
-        ));
-    }
-
-    if let Some(population) = cx.data.population {
-        for (glyph, name, value) in [
-            (
-                icons::USER_CHECK,
-                words::strip_human_accounts(lang),
-                population.human_accounts,
-            ),
-            (
-                icons::CPU,
-                words::strip_ai_accounts(lang),
-                population.ai_accounts,
-            ),
-            (
-                icons::BOT,
-                words::strip_ai_online(lang),
-                population.ai_online,
-            ),
-        ] {
-            cells.push(strip_cell(name, glyph, name, number(value).into_any()));
-        }
-    } else if let Some(accounts) = cx.data.accounts {
-        cells.push(strip_cell(
-            words::strip_accounts(lang),
-            icons::USER_CHECK,
-            words::strip_l_accounts(lang),
-            number(accounts).into_any(),
-        ));
-    }
-
-    if let Some(views) = cx.data.views.as_ref() {
-        cells.push(strip_cell(
-            &words::strip_views(lang, &format::date(lang, &views.since)),
-            icons::EYE,
-            words::strip_l_views(lang),
-            number(views.count).into_any(),
-        ));
-    }
+    let population = cx.data.population;
+    let cells: Vec<AnyView> = [
+        Some(gateways_cell(lang, cx.data.gateways.as_deref())),
+        players_cell(lang, activity, population),
+        games_cell(lang, activity),
+        accounts_cell(lang, population, cx.data.accounts),
+        views_cell(lang, cx.data.views.as_ref()),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
 
     let count = cells.len().to_string();
     view! {
@@ -150,4 +238,9 @@ pub(crate) fn strip(cx: &Context<'_>) -> impl IntoView + use<> {
             </div>
         </section>
     }
+}
+
+/// A number as the language writes it, as a view.
+fn number_view(lang: words::Lang, n: u64) -> AnyView {
+    view! { <span>{words::number(lang, n)}</span> }.into_any()
 }
