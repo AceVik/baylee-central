@@ -18,6 +18,8 @@ pub(crate) const BODY_LIMIT: u64 = 1 << 20;
 const DECK_TOKENS: u32 = 4_096;
 /// And it may take at least this many seconds.
 const DECK_SECS: u16 = 60;
+// `clamp` panics when its floor is over its ceiling.
+const _: () = assert!(DECK_TOKENS <= MAX_TOKENS && DECK_SECS <= MAX_WITHIN_SECS);
 
 /// What one job may spend: its tier's settings, raised for a deck to
 /// [`DECK_TOKENS`] and [`DECK_SECS`] within the settings' own bounds.
@@ -37,8 +39,8 @@ impl Limits {
             within_secs: tier.within_secs,
         };
         if task == Task::Deck {
-            limits.tokens = limits.tokens.max(DECK_TOKENS).min(MAX_TOKENS);
-            limits.within_secs = limits.within_secs.max(DECK_SECS).min(MAX_WITHIN_SECS);
+            limits.tokens = limits.tokens.clamp(DECK_TOKENS, MAX_TOKENS);
+            limits.within_secs = limits.within_secs.clamp(DECK_SECS, MAX_WITHIN_SECS);
         }
         limits
     }
