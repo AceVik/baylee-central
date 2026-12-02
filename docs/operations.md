@@ -1646,15 +1646,16 @@ Nothing is guessed.
   page names the two platforms as not counted yet.
 - `liberapay` (optional, `true` when absent): `false` stops asking Liberapay.
 - `github.token`: a token of the sponsored account (20 to 255 visible
-  characters). **Which scope GitHub needs for these fields is not
-  documented**: the owner tests a classic token with `read:user` and notes
-  here what was needed. A token without the scope gets an answer with
-  errors, which Central treats as no answer: the log says `central: GitHub
+  characters). GitHub does not document the scope these fields need; a
+  classic token with `read:user` alone answers them (tested 02.12.2026:
+  the figure appeared within a minute of the restart). A token without
+  the scope gets an answer with errors, which Central treats as no
+  answer: the log says `central: GitHub
   Sponsors' figures did not come …` once an hour and the figure stays
   absent. The query asks for no sponsor's name or login
   (`crates/central-funding/src/github.rs`).
 - `kofi.token`: the verification token Ko-fi shows at
-  `https://ko-fi.com/manage/webhooks` under *Advanced* (8 to 128 visible
+  `https://ko-fi.com/manage/webhooks` under *Verification token* (8 to 128 visible
   characters). Central keeps only its SHA-256 digest after the start.
 - `kofi.record` (optional, `false` when absent): whether a verified payment
   is stored and counted. With `false` every delivery is verified and read
