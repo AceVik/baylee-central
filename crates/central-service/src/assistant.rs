@@ -116,7 +116,7 @@ mod tests {
             ..configuration(0, false)
         });
         let offer = desk.offer([1; 16]);
-        assert_eq!(offer.tasks, [Task::Search, Task::Table]);
+        assert_eq!(offer.tasks, [Task::Search, Task::Table, Task::Deck]);
         assert_eq!(desk.revision(), Some(0));
         // saved, and switched off: off
         desk.configure(configuration(1, false));

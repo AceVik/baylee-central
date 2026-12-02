@@ -8,7 +8,7 @@
 
 use crate::model::{Call, Model, Transport};
 use crate::prompt::{Fence, Prompt, compose, data};
-use crate::provider::{self, Failure};
+use crate::provider::{self, Failure, Limits};
 use crate::read;
 use central_api::assistant::settings::{ProviderKey, Settings};
 use central_api::assistant::{
@@ -19,8 +19,10 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-/// The tasks this desk answers; the deck waits for its own pass.
-const TASKS: [Task; 2] = [Task::Search, Task::Table];
+/// The tasks this desk answers. A deck is read out of pasted text only:
+/// Central fetches no page (Baylee's `docs/legal.md`, 2 December 2026), so
+/// [`Task::DeckLink`] is never offered.
+const TASKS: [Task; 3] = [Task::Search, Task::Table, Task::Deck];
 /// Jobs held, running and finished, for everyone.
 const JOBS_HELD: usize = 256;
 /// How long a finished job waits for its poll.
@@ -192,6 +194,7 @@ const fn cause_word(cause: Cause) -> &'static str {
         Cause::Timeout => "timeout",
         Cause::Unreadable => "unreadable",
         Cause::Unavailable => "unavailable",
+        Cause::NoDeck => "no_deck",
         _ => "other",
     }
 }
@@ -265,9 +268,9 @@ impl<M: Model> Shared<M> {
     ) {
         let started = self.clock.now();
         let settings = &configured.settings;
-        let within = Duration::from_secs(settings.tier(tier).within_secs.into());
+        let within = Duration::from_secs(Limits::of(settings, tier, ask.task()).within_secs.into());
         let url = provider::url(settings);
-        let body = provider::body(settings, tier, prompt);
+        let body = provider::body(settings, tier, ask.task(), prompt);
         let call = Call {
             url: &url,
             key: &configured.key,
@@ -281,8 +284,8 @@ impl<M: Model> Shared<M> {
                 let tokens = (content.tokens_in, content.tokens_out);
                 read::answer(ask, &content.text)
                     .map(|answer| (answer, tokens))
-                    .ok_or(Failure {
-                        cause: Cause::Unreadable,
+                    .ok_or_else(|| Failure {
+                        cause: read::why(ask, &content.text),
                         trip: false,
                         tokens,
                     })
@@ -388,7 +391,7 @@ impl<M: Model> AssistantDesk for Desk<M> {
         {
             return declined(Declined::Busy);
         }
-        let within_secs = settings.tier(tier).within_secs;
+        let within_secs = Limits::of(settings, tier, ask.task()).within_secs;
         state.charge(account);
         state.jobs.insert(
             job,

@@ -16,7 +16,8 @@ use central_api::{
     Error, Token,
     admin::{AdminAnswer, AdminRequest},
     assistant::{
-        Answer, Ask, Language, Offer, SearchAsk, Surface, TableAsk, TableTemplate, Task, Tier,
+        Answer, Ask, DeckAsk, DeckSource, Language, Offer, SearchAsk, Surface, TableAsk,
+        TableTemplate, Task, Tier,
         settings::{KeyChange, KeyState, ProviderKey, Settings},
     },
     wire::{Request, Response},
@@ -46,10 +47,10 @@ fn settled(http: &Http, player: &Session, job: [u8; 16], ask: &Ask) -> (Answer, 
     panic!("the job never finished");
 }
 
-/// A player's search and table, answered by the development model.
+/// A player's search, table and deck, answered by the development model.
 fn asked(http: &Http, player: &Session) {
     let offer = player.assistant_offer(http).unwrap();
-    assert_eq!(offer.tasks, [Task::Search, Task::Table]);
+    assert_eq!(offer.tasks, [Task::Search, Task::Table, Task::Deck]);
     assert_eq!(offer.tiers.len(), 3);
     assert_eq!(
         (offer.provider.as_str(), offer.left, offer.daily),
@@ -89,6 +90,35 @@ fn asked(http: &Http, player: &Session) {
     assert_eq!(
         (plan.template, plan.players, left),
         (Some(TableTemplate::Commander), Some(4), 28)
+    );
+    // a deck out of pasted text, with the time a deck is given
+    let deck = Ask::Deck(DeckAsk {
+        prompt: String::new(),
+        source: DeckSource::Text {
+            text: "Deck\n4 Lightning Bolt (2XM) 141\n20 Mountain".into(),
+        },
+    });
+    let Started::Job { job, within_secs } = player
+        .assistant_ask(http, Tier::Low, Language::En, deck.clone())
+        .unwrap()
+    else {
+        panic!("no job started");
+    };
+    assert_eq!(within_secs, 60);
+    let (Answer::Deck(plan), left) = settled(http, player, job, &deck) else {
+        panic!("not a deck");
+    };
+    let read: Vec<_> = plan
+        .rows
+        .iter()
+        .map(|row| (row.count, row.name.as_str(), row.set.as_deref()))
+        .collect();
+    assert_eq!(
+        (read, left),
+        (
+            vec![(4, "Lightning Bolt", Some("2XM")), (20, "Mountain", None)],
+            27
+        )
     );
 }
 
