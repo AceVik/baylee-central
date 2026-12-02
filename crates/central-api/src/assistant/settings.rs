@@ -364,8 +364,8 @@ pub enum KeyChange {
     Remove,
 }
 
-/// What the page learns about the key.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+/// What the page learns about the key; by default, that none is stored.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct KeyState {
     /// The host the key is bound to; none without a key.

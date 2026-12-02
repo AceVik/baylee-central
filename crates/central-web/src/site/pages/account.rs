@@ -68,6 +68,7 @@ fn section_name(lang: Lang, section: Section) -> (&'static str, &'static str) {
         Section::AdminAudit => (words::admin_audit(lang), icons::FILE_TEXT),
         Section::AdminLegacy => (words::admin_legacy(lang), icons::FILE_ARCHIVE),
         Section::AdminAi => (words::admin_ai_title(lang), icons::BOT),
+        Section::AdminAssistant => (words::admin_assistant_title(lang), icons::SPARKLES),
         Section::AdminPictures => (words::admin_pictures_title(lang), icons::FLAG),
         Section::Feedback => (words::fb_title(lang), icons::MESSAGE_CIRCLE),
         Section::FeedbackTokens => (words::rt_title(lang), icons::KEY_ROUND),

@@ -97,6 +97,7 @@ pub fn nav(lang: Lang, section: Section) -> impl IntoView {
                 {link(Section::AdminAudit, words::admin_audit(lang))}
                 {link(Section::AdminLegacy, words::admin_legacy(lang))}
                 {link(Section::AdminAi, words::admin_ai_title(lang))}
+                {link(Section::AdminAssistant, words::admin_assistant_title(lang))}
                 {link(Section::AdminPictures, words::admin_pictures_title(lang))}
                 {link(Section::Feedback, words::admin_feedback(lang))}
                 {link(Section::FeedbackTokens, words::rt_title(lang))}
@@ -312,6 +313,7 @@ pub fn action_text(lang: Lang, action: &str) -> Option<&'static str> {
         "ai.settings_changed" => words::admin_audit_ai_settings_changed(lang),
         "ai.runner_token_created" => words::admin_audit_ai_runner_token_created(lang),
         "ai.runner_token_revoked" => words::admin_audit_ai_runner_token_revoked(lang),
+        "assistant.settings_changed" => words::admin_audit_assistant_settings_changed(lang),
         _ => return None,
     })
 }
