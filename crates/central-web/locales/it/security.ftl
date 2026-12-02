@@ -130,3 +130,6 @@ sec-audio-progress = Posizione di riproduzione
 sec-audio-narrated = Audio sincronizzato con il diagramma
 sec-audio-visual-only = Tour interattivo per passaggi
 sec-audio-ready = Pronto
+sec-backup-eyebrow = Backup
+sec-backup-title = Baylee Backup
+sec-backup = Baylee Backup copia ogni ora e ogni notte le banche dati del nostro server in un Google Drive del gestore. Prima che un backup lasci il server, restic lo cifra con AES-256; solo il gestore ha la chiave e Google vede soltanto file cifrati. Il programma usa la Google Drive API solo con accesso ai file che crea esso stesso (drive.file) e non accede mai al tuo account Google. Sessioni, log e partite in corso non vengono mai copiati. I backup orari restano al massimo 14 giorni, quelli notturni al massimo 12 mesi. Maggiori dettagli nell'<privacy>informativa sulla privacy</privacy>.

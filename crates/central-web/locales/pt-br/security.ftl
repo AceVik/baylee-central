@@ -130,3 +130,6 @@ sec-audio-progress = Posição da reprodução
 sec-audio-narrated = Áudio sincronizado ao diagrama
 sec-audio-visual-only = Tour interativo por passos
 sec-audio-ready = Pronto
+sec-backup-eyebrow = Backups
+sec-backup-title = Baylee Backup
+sec-backup = O Baylee Backup copia a cada hora e toda noite os bancos de dados do nosso servidor para um Google Drive do operador. Antes de um backup sair do servidor, o restic o criptografa com AES-256; só o operador tem a chave, e o Google vê apenas arquivos criptografados. O programa usa a API do Google Drive só com acesso aos arquivos que ele mesmo cria (drive.file) e nunca entra na sua conta Google. Sessões, logs e partidas em andamento nunca são copiados. Backups de hora em hora ficam no máximo 14 dias, os noturnos no máximo 12 meses. Mais no <privacy>aviso de privacidade</privacy>.

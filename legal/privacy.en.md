@@ -1,5 +1,5 @@
-<!-- version: 2026-11-27 -->
-<!-- updated: 2026-11-27 -->
+<!-- version: 2026-12-02 -->
+<!-- updated: 2026-12-02 -->
 
 # Baylee Central privacy policy
 
@@ -172,11 +172,27 @@ only after you choose to enable notifications; OS/browser settings can block del
   In Tower Echoes, other players play against your echo, that is, against
   your deck and equipment before one of your duels, if you agreed to that
   when you started the run.
+- **Backups:** The program Baylee Backup backs up our server's databases
+  every hour and every night. Each backup is encrypted on our server with
+  restic (AES-256) before it leaves it, and is then kept in a Google Drive of
+  the operator at Google Ireland Limited (Gordon House, Barrow Street,
+  Dublin 4, Ireland). Only the operator holds the key; Google cannot read
+  the backups. Sessions, logs and games in progress are never backed up.
+  Hourly backups are kept for at most 14 days, nightly ones for at most
+  12 months (section 7). Baylee Backup signs in only to the operator's own
+  Google account, never to yours, uses the Google Drive API only with the
+  permission for the files it created itself (drive.file), uses what it
+  receives from Google APIs only to store and restore these backups, passes
+  none of it on, and adheres to the Google API Services User Data Policy,
+  including the Limited Use requirements. Legal basis: Art. 6(1)(f) GDPR (our
+  legitimate interest in restoring the data after a failure).
 - **Authorities** receive data only where we are legally obliged.
 
-Data is transferred to countries outside the European Economic Area only if
-you enable notifications: your browser's push provider (Google, Mozilla or
-Apple, USA) then carries them, on the basis of the European Commission's
+Data is transferred to countries outside the European Economic Area in two
+cases only: if you enable notifications, your browser's push provider
+(Google, Mozilla or Apple, USA) carries them, and Google may also keep our
+encrypted backups in data centres outside the European Economic Area, for
+example at Google LLC in the USA. Each rests on the European Commission's
 adequacy decision on the EU-US Data Privacy Framework, as far as the provider
 is certified under it. Gateways run by others can be in any country; whether
 you sign in there or entrust a ranked game to them is your decision.
