@@ -400,6 +400,19 @@ async fn brake(
     store.register("brake-probe", None, &ticket).await.unwrap();
 }
 
+/// The page after the first page's newest event goes on where the first
+/// does: all the rest when one page held every event, a full page when there
+/// were more (the log grows with every test that saves something before).
+fn goes_on<T: PartialEq + std::fmt::Debug>(first: &[T], more: bool, next: &[T]) {
+    let rest = &first[1..];
+    if more {
+        assert_eq!(next.len(), first.len(), "a full page");
+        assert_eq!(&next[..rest.len()], rest);
+    } else {
+        assert_eq!(next, rest);
+    }
+}
+
 /// The lists: search by text and tag, pages, one account, the audit.
 async fn reads(
     store: &AccountStore,
@@ -484,17 +497,11 @@ async fn reads(
         .admin_audit(cookie, None, Some(all.events[0].id))
         .await
         .unwrap();
-    // the page after the newest event goes on where the first does: all
-    // the rest when one page held every event, a full page when there were
-    // more (the log grows with every test that saves something before this)
-    let next: Vec<_> = after.events.iter().map(|e| e.id).collect();
-    let rest: Vec<_> = all.events[1..].iter().map(|e| e.id).collect();
-    if all.more {
-        assert_eq!(next.len(), all.events.len(), "a full page");
-        assert_eq!(next[..rest.len()], rest[..]);
-    } else {
-        assert_eq!(next, rest);
-    }
+    goes_on(
+        &all.events.iter().map(|e| e.id).collect::<Vec<_>>(),
+        all.more,
+        &after.events.iter().map(|e| e.id).collect::<Vec<_>>(),
+    );
     // every account an event names that still exists is named once, and
     // nothing else (an event keeps the id of an account deleted since)
     let mut existing = Vec::new();

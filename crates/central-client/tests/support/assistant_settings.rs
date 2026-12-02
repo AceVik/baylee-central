@@ -244,7 +244,7 @@ pub(crate) fn run(
     assert!(!sealed.windows(KEY.len()).any(|at| at == KEY.as_bytes()));
 
     // The save configured the desk: a player is offered it and asks.
-    let (_, player) = moved(http, bridge, "assistant-settings-player");
+    let (_, player) = moved(http, bridge, "assistant-player");
     asked(http, &player);
 
     // The seal moved to another host by hand does not open there.
