@@ -3,8 +3,12 @@
 //! every five minutes after, and after every save by the administration
 //! itself.
 
+use central_api::assistant::{
+    self as api, Ask, Language, Offer, Tier,
+    settings::{ProviderKey, Settings},
+};
 use central_assistant::{Desk, Fake, Outbound};
-use central_identity::{AssistantDesk, IdentityService};
+use central_identity::{AssistantConfiguration, AssistantDesk, IdentityService};
 use std::{sync::Arc, time::Duration};
 use tokio::sync::watch;
 
@@ -16,9 +20,55 @@ const RELOAD: Duration = Duration::from_secs(300);
 /// development launcher asked for it, one that answers without a network.
 pub(super) fn desk(fake: bool) -> Arc<dyn AssistantDesk> {
     if fake {
-        Arc::new(Desk::new(Fake))
+        Arc::new(Development(Desk::new(Fake)))
     } else {
         Arc::new(Desk::new(Outbound))
+    }
+}
+
+/// The development model, switched on with the default settings until an
+/// administrator saves any (revision 0 is a row nobody saved), so a fresh
+/// local stack offers the assistant at once. A saved row, switched off
+/// included, is taken as it is. The key is a placeholder: the development
+/// model sends nothing anywhere.
+struct Development(Desk<Fake>);
+
+/// The placeholder, within a key's bounds and nobody's key.
+const PLACEHOLDER: &str = "development-model-sends-nothing";
+
+impl AssistantDesk for Development {
+    fn offer(&self, account: [u8; 16]) -> Offer {
+        self.0.offer(account)
+    }
+
+    fn ask(&self, account: [u8; 16], tier: Tier, language: Language, ask: Ask) -> api::Response {
+        self.0.ask(account, tier, language, ask)
+    }
+
+    fn poll(&self, account: [u8; 16], job: [u8; 16]) -> api::Response {
+        self.0.poll(account, job)
+    }
+
+    fn cancel(&self, account: [u8; 16], job: [u8; 16]) -> api::Response {
+        self.0.cancel(account, job)
+    }
+
+    fn revision(&self) -> Option<i64> {
+        self.0.revision()
+    }
+
+    fn configure(&self, configuration: AssistantConfiguration) {
+        if configuration.revision != 0 {
+            return self.0.configure(configuration);
+        }
+        self.0.configure(AssistantConfiguration {
+            revision: 0,
+            settings: Settings {
+                enabled: true,
+                ..Settings::default()
+            },
+            key: ProviderKey::new(PLACEHOLDER.to_owned()).ok(),
+        });
     }
 }
 
@@ -36,5 +86,50 @@ pub(super) async fn run(identity: Arc<IdentityService>, mut stop: watch::Receive
             _ = stop.wait_for(|value| *value) => break,
             () = tokio::time::sleep(RELOAD) => {}
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use central_api::assistant::Task;
+
+    fn configuration(revision: i64, enabled: bool) -> AssistantConfiguration {
+        AssistantConfiguration {
+            revision,
+            settings: Settings {
+                enabled,
+                ..Settings::default()
+            },
+            key: ProviderKey::new(PLACEHOLDER.to_owned()).ok(),
+        }
+    }
+
+    #[test]
+    fn the_development_model_is_on_until_settings_are_saved() {
+        assert!(ProviderKey::new(PLACEHOLDER.to_owned()).is_ok());
+        let desk = desk(true);
+        assert_eq!(desk.offer([1; 16]), Offer::none());
+        // nothing saved: on, with the defaults
+        desk.configure(AssistantConfiguration {
+            key: None,
+            ..configuration(0, false)
+        });
+        let offer = desk.offer([1; 16]);
+        assert_eq!(offer.tasks, [Task::Search, Task::Table]);
+        assert_eq!(desk.revision(), Some(0));
+        // saved, and switched off: off
+        desk.configure(configuration(1, false));
+        assert_eq!(desk.offer([1; 16]), Offer::none());
+    }
+
+    #[test]
+    fn the_provider_s_desk_takes_nothing_it_was_not_given() {
+        let desk = desk(false);
+        desk.configure(AssistantConfiguration {
+            key: None,
+            ..configuration(0, false)
+        });
+        assert_eq!(desk.offer([1; 16]), Offer::none());
     }
 }
