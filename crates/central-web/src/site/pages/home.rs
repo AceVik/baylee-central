@@ -75,11 +75,14 @@ pub fn page(cx: &Context<'_>) -> Built {
         words::desc_home(lang),
         "img/og.jpg",
     );
+    // Google takes a site's name from the domain's home page (`/`, which
+    // sends each reader to theirs), not from a language's
     meta.data.push(json!({
         "@context": "https://schema.org",
         "@type": "WebSite",
         "name": "Baylee",
-        "url": format!("{}{}", cx.origin, Page::Home.path(lang)),
+        "alternateName": "baylee.app",
+        "url": format!("{}/", cx.origin),
         "inLanguage": lang.tag(),
     }));
     meta.data.push(json!({

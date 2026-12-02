@@ -285,30 +285,6 @@
   margin-block: -0.5rem;
 }
 
-/* the archive for older processors, apart and quieter: a second choice
-   that says who it is for */
-.plat-old {
-  margin-block-start: 0.5rem;
-  padding-block-start: 0.7rem;
-  border-block-start: 1px dashed var(--edge);
-}
-
-.plat-old-name {
-  margin: 0;
-  color: var(--ink-soft);
-  font: 600 0.82rem var(--sans);
-}
-
-.plat-old-help {
-  margin: 0.1rem 0 0.2rem;
-  color: var(--ink-faint);
-  font: 400 0.82rem/1.4 var(--sans);
-}
-
-.plat-old .plat-files li:first-child {
-  border-top: 0;
-}
-
 .howto {
   margin-block-start: 1.1rem;
   padding-block-start: 0.9rem;

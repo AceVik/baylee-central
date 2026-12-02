@@ -259,16 +259,20 @@ Each lives in one stylesheet named after it and one component under
   and the tag where a page noted them (`docs/web-accounts.md`), otherwise
   "Your account". The name is cut with an ellipsis before the bar breaks,
   the tag never; a screen reader hears "Your account:" before the name.
-- **The strip** (`.strip` in `header.css`, `pages/home.rs`): Baylee in
-  six numbers under the bar of the start page, in the owner's order
-  (18.11.2026): players, running games and open tables as the online
-  gateways report them, the gateways online of all that are listed,
-  Central's accounts, and the visits. A cell is a value, a glyph and a
-  short label; a number nobody reported is no cell. A phone stands the
-  cells three to a line, the value over its label; from 600 px they share
-  one line evenly with a hairline between neighbours, and from 1100 px a
-  cell is one line, glyph, value, label. The cards' numbers are not here;
-  they have their section.
+- **The strip** (`.strip` in `header.css`, `site/strip.rs`): Baylee in
+  numbers under the bar, in five groups (owner, 02.12.2026: compact,
+  nothing left out, "Konten: (Mensch) n (KI) m Summe"): the gateways
+  online of all that are listed; the players online, in a game and the
+  AIs online; the running games and open tables; the human accounts, the
+  AI accounts and their sum (Σ); and the visits. A group is a cell: a
+  short label over its figures, each figure a glyph and a value whose name
+  a screen reader hears and the pointer shows; a live dot marks a group
+  where something is going on. A number nobody reported is no figure, and
+  a group without one is no cell. A phone stands the cells three to a
+  line (five as three and two); from 600 px they share one line, sized to
+  their figures, with a hairline between neighbours and before the sum,
+  and from 1100 px a cell is one line, label, then figures. The cards'
+  numbers are not here; they have their section.
 - **Dialogs** (`components/Modal.tsx`): the native `<dialog>`, centred,
   focus inside, Escape and the close button close it, focus returns to the
   opener (or to the main content when the opener is gone). A dialog the
@@ -751,12 +755,12 @@ above, with these of their own:
 - **A link in the download line carries no underline** (a text-shadow was
   drawing under the transparent one); hover and focus tint behind the words.
 - **The download page** shows three system cards (the visitor's first, in
-  gold), an architecture in each with its files, checksums and signatures,
-  then, apart, the `x86-64-v2` archive for processors older than about
-  2013-2015, with one sentence on who needs it; the steps of a first start per
-  system; and what has no download yet (Android, iOS, browser). The menu of the
-  download button shows the same variants, the older-processor archive a step
-  in under its main build.
+  gold), an architecture in each with its files, checksums and signatures
+  (an x86-64 build marked `x86-64-v2`, the one level Baylee builds since
+  0.2.6; the `-v2` copies a release keeps for updaters from 0.2.5 are not
+  offered, owner 02.12.2026); the steps of a first start per system; and
+  what has no download yet (Android, iOS, browser). The menu of the download
+  button shows the same variants.
 
 ## How it is held
 

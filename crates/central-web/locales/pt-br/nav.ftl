@@ -64,3 +64,4 @@ strip-l-online = Online
 strip-human-accounts = Contas humanas
 strip-ai-accounts = Contas de IA
 strip-ai-online = IAs online
+strip-total = no total

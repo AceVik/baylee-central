@@ -64,3 +64,4 @@ strip-l-online = 在线
 strip-human-accounts = 玩家账号
 strip-ai-accounts = AI 账号
 strip-ai-online = AI 在线
+strip-total = 总计

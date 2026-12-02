@@ -308,22 +308,17 @@ async fn the_download_follows_the_machine() {
     )];
     let (_, _, html) = get(&app, "/de/download", &phone).await;
     assert!(html.contains("Für Handys und Tablets gibt es noch keine Version."));
-    assert!(
-        html.contains("Ältere Prozessoren (x86-64-v2)"),
-        "the -v2 fallback is offered"
-    );
-    assert!(
-        html.contains("Für Prozessoren, die älter sind als etwa 2013–2015"),
-        "and says who needs it"
-    );
-    // every variant of the release is on the page, once in the menu and
-    // once in its system's card, the main build and its fallback apart
-    for name in [
-        "baylee-client-0.2.0-beta.o1-x86_64-pc-windows-msvc-v2.zip",
-        "baylee-client-0.2.0-beta.o1-x86_64-apple-darwin-v2.zip",
-        "baylee-client-0.2.0-beta.o1-x86_64-unknown-linux-gnu-v2.tar.gz",
+    // one build for every x86-64 system, v2 (no v3 and no fallback any
+    // more, owner 02.12.2026)
+    assert!(html.contains(">x86-64-v2</span>"), "the level is said");
+    for gone in [
+        "x86-64-v3",
+        "AVX2",
+        "Ältere Prozessoren",
+        "-v2.zip",
+        "-v2.tar.gz",
     ] {
-        assert!(html.contains(name), "{name}");
+        assert!(!html.contains(gone), "{gone}");
     }
     for slug in [
         "windows-x64",
@@ -615,7 +610,7 @@ async fn generated_documents() {
     assert_eq!(headers["content-type"], "application/manifest+json");
     let manifest: serde_json::Value = serde_json::from_str(&manifest).expect("json");
     assert_eq!(manifest["id"], "/");
-    assert_eq!(manifest["start_url"], "/de/account");
+    assert_eq!(manifest["start_url"], "/de/account/chat");
     let (status, headers, _) = get(&app, "/sw.js", &[]).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(headers["cache-control"], "no-cache");
@@ -1260,30 +1255,42 @@ async fn the_backups_have_a_part_in_privacy_and_a_block_on_security() {
 async fn the_figures_are_shown_only_while_a_source_reports_them() {
     let reported = app(true);
     let (_, _, home) = get(&reported, "/de/", &[]).await;
-    // the strip adds up what the four reporting gateways say: a short
-    // label, and the value apart from it
-    for (label, value) in [
-        (
-            "Im Spiel",
-            "<span aria-hidden=\"true\" class=\"dot ok live\"></span>34",
-        ),
-        (
-            "Online",
-            "<span aria-hidden=\"true\" class=\"dot ok live\"></span>44",
-        ),
-        (
-            "Partien",
-            "<span aria-hidden=\"true\" class=\"dot ok live\"></span>12",
-        ),
-        ("Offene Tische", "4"),
-        ("Konten", "1.234"),
-        ("Aufrufe", "48.213"),
+    // the strip adds up what the four reporting gateways say, each group
+    // a short label and its figures, each figure its glyph and number with
+    // its name for a screen reader
+    for (label, figures) in [
+        ("Spieler", &["44", "34", "9"][..]),
+        ("Partien", &["12", "4"][..]),
+        ("Konten", &["1.180", "54"][..]),
+        ("Aufrufe", &["48.213"][..]),
     ] {
-        let cell = format!(
-            "<span class=\"strip-label\">{label}</span></dt><dd translate=\"no\" class=\"num\">{value}</dd>"
+        assert_eq!(
+            count(
+                &home,
+                &format!("<span class=\"strip-label\">{label}</span>")
+            ),
+            1,
+            "{label}"
         );
-        assert_eq!(count(&home, &cell), 1, "{label}");
+        for figure in figures {
+            assert_eq!(
+                count(
+                    &home,
+                    &format!("<span>{figure}</span><span class=\"visually-hidden\">")
+                ),
+                1,
+                "{label}: {figure}"
+            );
+        }
     }
+    // the accounts' sum, people's and the AIs' together
+    assert_eq!(
+        count(
+            &home,
+            "Σ</span>1.234<span class=\"visually-hidden\"> insgesamt</span>"
+        ),
+        1
+    );
     // the gateways online, of all that are listed
     assert_eq!(
         count(&home, "<span>5</span><span class=\"strip-of\">/ 7</span>"),
@@ -1327,25 +1334,31 @@ async fn the_figures_are_shown_only_while_a_source_reports_them() {
 }
 
 /// The strip under the bar, for every set of silent sources: nothing of
-/// GitHub's, the figures the most telling first, one cell for each figure a
-/// source reports and none for one it does not, and the number of cells
-/// written where the stylesheet reads it (`data-count`, by which it lays
-/// them out in even lines).
+/// GitHub's, a group a cell in the owner's order (the gateways, the
+/// players, the games, the accounts, the views), each group with the
+/// figures its sources report and none for one that is silent, a group
+/// with none left out, and the number of cells written where the
+/// stylesheet reads it (`data-count`, by which it lays them out in even
+/// lines).
 #[tokio::test]
-async fn the_strip_has_a_cell_for_each_reported_figure_and_nothing_of_github() {
-    for silent in 0_u8..8 {
+async fn the_strip_has_a_cell_for_each_reported_group_and_nothing_of_github() {
+    for silent in 0_u8..16 {
         let mut config = Config::development(site(), Some(data()));
         config.origin = "https://baylee.app".into();
         let state = central_web_server::app(config).expect("app");
         let app = router(Arc::clone(&state));
         let live = silent & 1 == 0;
-        let accounts = silent & 2 == 0;
-        let views = silent & 4 == 0;
+        let population = silent & 2 == 0;
+        let accounts = silent & 4 == 0;
+        let views = silent & 8 == 0;
         install(&state.data, |snapshot| {
             if !live {
                 for gateway in snapshot.gateways.iter_mut().flatten() {
                     gateway.activity = None;
                 }
+            }
+            if !population {
+                snapshot.population = None;
             }
             if !accounts {
                 snapshot.accounts = None;
@@ -1358,23 +1371,38 @@ async fn the_strip_has_a_cell_for_each_reported_figure_and_nothing_of_github() {
         let mark = home.find("class=\"strip\"").expect("the strip");
         let start = home[..mark].rfind("<section").expect("its section");
         let strip = &home[start..start + home[start..].find("</section>").expect("its end")];
-        let cells = 1 + 4 * usize::from(live) + usize::from(accounts) + usize::from(views);
+        let players = live || population;
+        let counted = population || accounts;
+        let cells = 1
+            + usize::from(players)
+            + usize::from(live)
+            + usize::from(counted)
+            + usize::from(views);
         assert_eq!(count(strip, "class=\"strip-cell\""), cells, "{silent:04b}");
         assert!(
             strip.contains(&format!("data-count=\"{cells}\"")),
             "{silent:04b}"
         );
         assert!(strip.contains("aria-label=\"Baylee in numbers\""));
-        // the owner's six, in his order: players, running games, open
-        // tables, the gateways online of all, the accounts, the views
+        // the groups in the owner's order, each where its sources speak
         let order: Vec<usize> = [
-            (true, ">Gateways</span></dt><dd translate=\"no\" class=\"num\"><a href=\"/en/gateways\"><span>5</span><span class=\"strip-of\">/ 7</span></a></dd>"),
-            (live, ">In game</span></dt><dd translate=\"no\" class=\"num\"><span aria-hidden=\"true\" class=\"dot ok live\"></span>34</dd>"),
-            (live, ">Online</span></dt><dd translate=\"no\" class=\"num\"><span aria-hidden=\"true\" class=\"dot ok live\"></span>44</dd>"),
-            (live, ">Games</span></dt><dd translate=\"no\" class=\"num\"><span aria-hidden=\"true\" class=\"dot ok live\"></span>12</dd>"),
-            (live, ">Open tables</span></dt><dd translate=\"no\" class=\"num\">4</dd>"),
-            (accounts, ">Accounts</span></dt><dd translate=\"no\" class=\"num\">1,234</dd>"),
-            (views, ">Views</span></dt><dd translate=\"no\" class=\"num\">48,213</dd>"),
+            (true, "<span class=\"strip-label\">Gateways</span>"),
+            (true, "<a href=\"/en/gateways\"><span>5</span><span class=\"strip-of\">/ 7</span></a>"),
+            (players, "<span aria-hidden=\"true\" class=\"dot ok live\"></span><span class=\"strip-label\">Players</span>"),
+            (live, "<span title=\"Online\" class=\"strip-fig\">"),
+            (live, "<span>44</span><span class=\"visually-hidden\"> Online</span>"),
+            (live, "<span>34</span><span class=\"visually-hidden\"> In game</span>"),
+            (population, "<span>9</span><span class=\"visually-hidden\"> AIs online</span>"),
+            (live, "<span aria-hidden=\"true\" class=\"dot ok live\"></span><span class=\"strip-label\">Games</span>"),
+            (live, "<span>12</span><span class=\"visually-hidden\"> Games</span>"),
+            (live, "<span>4</span><span class=\"visually-hidden\"> Open tables</span>"),
+            (counted, "<span class=\"strip-label\">Accounts</span>"),
+            (population, "<span>1,180</span><span class=\"visually-hidden\"> Human accounts</span>"),
+            (population, "<span>54</span><span class=\"visually-hidden\"> AI accounts</span>"),
+            (population, "<span class=\"strip-sigma\" aria-hidden=\"true\">Σ</span>1,234<span class=\"visually-hidden\"> in total</span>"),
+            (!population && accounts, "<span>1,234</span><span class=\"visually-hidden\"> Accounts at Baylee Central</span>"),
+            (views, "<span class=\"strip-label\">Views</span>"),
+            (views, "<span>48,213</span><span class=\"visually-hidden\"> Views</span>"),
         ]
         .iter()
         .map(|(shown, words)| {
@@ -1413,16 +1441,17 @@ async fn page_views_are_shown_and_told_only_where_they_are_counted() {
     assert_eq!(
         count(
             &home,
-            "<span class=\"strip-label\">Aufrufe</span></dt><dd translate=\"no\" class=\"num\">48.213</dd>"
+            "<span class=\"strip-label\">Aufrufe</span></dt><dd translate=\"no\" class=\"num\"><span class=\"strip-fig\">"
         ),
         1
     );
+    assert!(home.contains("<span>48.213</span><span class=\"visually-hidden\"> Aufrufe</span>"));
     assert!(home.contains("Seitenaufrufe seit 1. November 2026"));
     let (_, _, english) = get(&counted, "/en/", &[]).await;
     assert_eq!(
         count(
             &english,
-            "<span class=\"strip-label\">Views</span></dt><dd translate=\"no\" class=\"num\">48,213</dd>"
+            "<span class=\"strip-label\">Views</span></dt><dd translate=\"no\" class=\"num\"><span class=\"strip-fig\">"
         ),
         1
     );
@@ -1468,7 +1497,7 @@ async fn a_visit_counts_once_and_never_changes_the_page_it_gets() {
     assert_eq!(
         count(
             &first,
-            ">Views</span></dt><dd translate=\"no\" class=\"num\">41</dd>"
+            "<span>41</span><span class=\"visually-hidden\"> Views</span>"
         ),
         1
     );
@@ -1512,7 +1541,7 @@ async fn a_visit_counts_once_and_never_changes_the_page_it_gets() {
     assert_eq!(
         count(
             &later,
-            ">Views</span></dt><dd translate=\"no\" class=\"num\">44</dd>"
+            "<span>44</span><span class=\"visually-hidden\"> Views</span>"
         ),
         1
     );
@@ -2302,12 +2331,12 @@ async fn the_account_s_overview_shows_the_public_figures() {
     assert_eq!(count(&html, "id=\"numbers-title\""), 0);
     assert_eq!(count(&html, "class=\"strip\""), 1);
     assert!(html.contains(">Gateways</span>"));
-    assert!(html.contains(">In game</span>"));
-    assert!(html.contains(">Online</span>"));
-    assert!(html.contains(">Accounts</span>"));
+    assert!(html.contains(">Players</span>"));
+    assert!(html.contains("> In game</span>"));
+    assert!(html.contains("> Online</span>"));
     assert!(html.contains(">Games</span>"));
-    assert!(html.contains(">Open tables</span>"));
-    assert!(html.contains(">Views</span>"));
+    assert!(html.contains("> AIs online</span>"));
+    assert!(html.contains("> Open tables</span>"));
     assert!(html.contains("34"));
     assert!(html.contains("44"));
     assert!(html.contains("1,234"));

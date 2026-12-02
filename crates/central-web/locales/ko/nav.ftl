@@ -64,3 +64,4 @@ strip-l-online = 온라인
 strip-human-accounts = 사람 계정
 strip-ai-accounts = AI 계정
 strip-ai-online = 온라인 AI
+strip-total = 합계
