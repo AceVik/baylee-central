@@ -892,9 +892,20 @@ It is off until then. What stays the operator's:
   ```
 
   The raised revision makes the running service take it at its next
-  reload, within five minutes once the assistant offers anything. Nothing
-  writes an audit event for it; note it where the operator's steps are
-  kept.
+  reload, within five minutes. Nothing writes an audit event for it; note
+  it where the operator's steps are kept.
+- **What the log says.** One line per job:
+  `central: assistant job task=search tier=low outcome=done ms=1840 tokens_in=812 tokens_out=21`,
+  with ` dropped` at the end when the player had cancelled or the job had
+  been given up. `outcome` is `done`, `timeout`, `unreadable` or
+  `unavailable`. Nothing a player typed, no filter, no answer and no
+  account is in it. A run of `unavailable` is the provider: its status
+  page, the key (401, 403) or its limit (429); each of those rests the
+  offer a minute. A run of `unreadable` is the model: it writes keys the
+  search language does not know or no JSON, which a different model or a
+  higher tier mends. A settings read that fails says
+  `the assistant's settings could not be read`, and the desk keeps what
+  it holds.
 
 ## Deleting and exporting accounts
 

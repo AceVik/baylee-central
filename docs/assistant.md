@@ -142,11 +142,13 @@ answer, and the job fails with `Unreadable`. Central never retries with
 the model's own output in the prompt.
 
 The provider's errors map to `Unavailable` (its outage, a refused key, a
-limit) or `Timeout`. A provider that answers 401, 403, 429 or 5xx makes
-Central offer nothing for a minute (`Offer.tasks` empty), so a run of
-players does not each wait for a dead provider, and a refused key does not
-spend everyone's daily count one quick failure at a time. A failure Central
-caused before the provider answered is given back to the account's count.
+limit) or `Timeout`. A provider that answers 401, 403, 429 or 5xx, or that
+cannot be found or connected to, makes Central offer nothing for a minute
+(`Offer.tasks` empty), so a run of players does not each wait for a dead
+provider, and a refused key does not spend everyone's daily count one
+quick failure at a time; a save ends the minute at once. A slow answer
+rests nothing. A failure Central caused before the provider was called is
+given back to the account's count.
 
 ## 3. Injection
 
@@ -321,8 +323,10 @@ the production configuration has no such field.
 1. The wire and `Offer`, answering "nothing offered". Baylee pins it and
    builds the client against it.
 2. The settings: the row, the sealed key, the administration's page.
-3. Jobs, budgets, the provider adapter, the connection check, search and
-   table, the development fake.
+3. Jobs, budgets, the provider adapter, search and table, the development
+   fake. The administration's connection check follows as its own change
+   (pass 3b): it needs a job of its own, since a call outlives a
+   connection's ten seconds.
 4. The deck task from pasted text, then from a link: the owner agreed on
    2.12.2026; the sites' terms are quoted in Baylee's `docs/legal.md` and
    shown to him before it is built.
@@ -456,3 +460,79 @@ suites. The release of Baylee's client needed this Mac's processors that
 evening, so the Postgres suites, the browser specs, the gate and the other
 checks ran first on the pull request's CI; their results are recorded here
 when they are in.
+
+## Implementation pass 3: the desk (2.12.2026)
+
+- **`central-api::assistant::search`** lists the 36 keys the client's
+  search language reads (`cardquery` in Baylee's `baylee-client-core`) and
+  cuts a filter's words as the client cuts them. `Answer::check` refuses a
+  filter with any other key (`Fault::SearchKey`): the client would keep
+  it as a term that matches nothing and show an empty pool. The client
+  runs the same check, and Baylee holds its parser's keys equal to this
+  list in a test once it pins this revision.
+- **`central-assistant`** is the desk (`Desk<M: Model>`, implementing
+  `central-identity`'s `AssistantDesk`):
+  - `prompt.rs` compiles the system prompt per task (the search
+    language's keys and examples; the table's fields, never a password)
+    and puts the player's words, the box's filter and the client's lists
+    in fences of a fresh 128-bit token from the operating system, drawn
+    again should the data hold it. A test reads the keys and examples
+    from the prompt itself and holds each to the answer's check.
+  - `provider.rs` writes the chat-completions body (§2: `response_format`
+    `json_object`, `stream` false, the cap's name by kind, the effort only
+    where set, no `user`) and reads the reply: 401, 403, 429 and 5xx are
+    `Unavailable` and rest the offer, any other status is `Unavailable`
+    alone, and a 200 that is no completion, is cut off or is empty is
+    `Unreadable` with the provider's token counts.
+  - `read.rs` reads the model's text as the task's closed shape: one
+    object, alone or in one code fence; an array of the fields, a second
+    object, a duplicate or invented field or prose around it refuse it. A
+    note or table name that is long, on several lines or link-shaped is
+    dropped; the rest is held to `Answer::check` against the ask.
+  - `model.rs` carries a call: `Outbound` posts through
+    `central-outbound` (port 443, public addresses pinned at resolution,
+    no redirect or proxy, 3 s to connect, the tier's time in all, at most
+    1 MiB read, the key only in the `Authorization` header). A name that
+    does not resolve or a connection that does not open in time is the
+    provider down (rests); a slow answer is a `Timeout` (rests nothing).
+  - `desk.rs` holds the jobs and budgets of §5 under one lock, used for
+    bookkeeping only; each job runs on its own thread and keeps the
+    configuration it began under. A job is charged when it starts; a
+    failure before the provider is called (no randomness, no thread) is
+    given back. One running job per account; the calls out, cancelled
+    ones included, are held to the running limit until they return; 256
+    jobs held; a finished job waits two minutes for its poll and is read
+    once; a running one past its time and five seconds more fails as a
+    `Timeout`. Today's requests spent for everyone, a resting provider,
+    no key or no offered tier offer nothing. A save (a newer revision)
+    ends a rest at once; an older revision changes nothing. Each job logs
+    one line with its task, tier, outcome, duration and token counts
+    (`docs/operations.md`, "The assistant"), and a test holds that the
+    player's words, the filter, the answer and the key are not in it.
+  - `fake.rs` is the development model: it answers a search from the
+    colours, types and "cheap" it recognises in the player's words
+    (English and German) and a table with a template and a number of
+    chairs, through the same reading and checks, with no network.
+- **`central-service`**: the deployed service always has the desk with
+  `Outbound`, which offers nothing until an administrator switches it on;
+  it hands the desk the stored settings at the start and every five
+  minutes (`assistant.rs`), besides the hand-over after each save. The
+  development launcher's optional `assistant_fake` (`true`) gives it the
+  development model instead ([native login](native-login.md)); the
+  production document refuses the field, which a test holds.
+- **Tests**: the desk's own (unconfigured, configured and replaced, older
+  revisions ignored; a search through the provider, read once, the body
+  the provider was sent; an answer out of shape, a 400, a timeout; 401,
+  429, 503 and an unreachable provider resting the offer for a minute and
+  a save ending it; one job per account, the running limit, the daily
+  counts and a new UTC day; a cancel freeing the account but not the
+  call; a job past its time; a finished one kept two minutes; a table
+  held to its lists; the log line), the prompt's, the reading's, the
+  provider dialect's and the development model's; and the real-HTTP
+  suite, whose fixture now runs the desk with the development model:
+  after the administrator's save a player is offered the assistant, asks
+  a search and a table and polls answers the client checks as it reads
+  them, and once the settings are removed nothing is offered.
+
+The connection check on the administration's page is its own change
+(pass 3b, "Order").
