@@ -1696,16 +1696,20 @@ A poll that fails leaves the last figure standing until the next restart.
   `is_subscription_payment`, `is_first_subscription_payment` and
   `kofi_transaction_id`. The giver's name, e-mail address, message,
   shipping data and links are never parsed into anything, stored or logged.
-  `Donation` counts once (or as a membership's payment when
+  `Tip` (Ko-fi's name for a one-time payment; `Donation`, its older name,
+  is read the same) counts once (or as a membership's payment when
   `is_subscription_payment` says so), `Subscription` as a membership's
   payment; `Commission` and `Shop Order` are sales, verified and not
   counted. Every refusal (wrong or missing token, malformed body, unknown
   shape, hostile amount or currency) is the same plain `400`; a delivery
   taken, also one that comes again, is `200`; 30 deliveries a minute from
   one address, then `429`.
-- **The format is not confirmed.** It was taken from descriptions of
-  Ko-fi's webhook, not from Ko-fi's own documentation, which could not be
-  read automatically. The first test delivery decides:
+- **The format is confirmed in part.** Ko-fi's settings page (read
+  02.12.2026) names the form, its `data` field holding JSON, a retry of
+  the same `message_id` until a `200`, and the types `Tip`,
+  `Subscription`, `Commission` and `Shop Order`; the fields' exact shape
+  was taken from descriptions. The first test delivery (*Send single tip
+  test*) decides:
   1. Deploy with `"kofi": {"token": "…", "record": false}` and restart.
      The start line says `central: donations: …, Ko-fi (verifying only,
      kofi.record is false)`.

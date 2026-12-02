@@ -1,8 +1,10 @@
 //! Ko-fi's webhook: a delivery to Central for each payment, which is the only way
-//! Ko-fi tells anybody of one. Its shape is taken from descriptions of the format and
-//! is **not confirmed** by Ko-fi itself: the first test delivery from Ko-fi's settings
-//! decides (`docs/operations.md` §"Donations"). Whatever is not of the shape read here
-//! is refused cleanly, and counted by its reason.
+//! Ko-fi tells anybody of one. Ko-fi's settings page (`ko-fi.com/manage/webhooks`, read
+//! 02.12.2026) names the form, its `data` field and the types `Tip`, `Subscription`,
+//! `Commission` and `Shop Order`; `Donation`, the older name of a tip, is still read.
+//! The fields' exact shape is confirmed by the first test delivery from those settings
+//! (`docs/operations.md` §"Donations"). Whatever is not of the shape read here is
+//! refused cleanly, and counted by its reason.
 //!
 //! A delivery is a form with one field, `data`, holding JSON. It is read in two steps:
 //! first the verification token alone, compared in constant time with the one Central
@@ -200,8 +202,8 @@ pub fn read(
         return Err(Refusal::Shape);
     }
     let kind = match (fields.kind.as_str(), fields.is_subscription_payment) {
-        ("Donation", false) => Kind::Once,
-        ("Donation" | "Subscription", true) => Kind::Recurring,
+        ("Tip" | "Donation", false) => Kind::Once,
+        ("Tip" | "Donation" | "Subscription", true) => Kind::Recurring,
         ("Commission" | "Shop Order", _) => return Ok(Delivery::Sale),
         _ => return Err(Refusal::Shape),
     };
@@ -234,7 +236,7 @@ mod tests {
                 "\"3a1fac0c-f960-4506-a60e-824979a74e74\"".into(),
             ),
             ("timestamp", "\"2026-11-18T12:00:00Z\"".into()),
-            ("type", "\"Donation\"".into()),
+            ("type", "\"Tip\"".into()),
             ("is_public", "true".into()),
             ("from_name", "\"Some Giver\"".into()),
             ("message", "\"Good luck!\"".into()),
@@ -291,6 +293,11 @@ mod tests {
                 currency: Currency::EUR,
                 reference: crate::reference("kofi", "00000000-1111-2222-3333-444444444444"),
             }))
+        );
+        // the older name of a tip counts the same
+        assert_eq!(
+            delivered(&json(&[("type", "\"Donation\"")])),
+            delivered(&json(&[]))
         );
         let monthly = json(&[
             ("type", "\"Subscription\""),
@@ -410,7 +417,7 @@ mod tests {
     #[test]
     fn a_field_of_another_shape_is_refused_after_the_token() {
         for (field, value, reason) in [
-            ("type", "\"Tip\"", Refusal::Shape),
+            ("type", "\"Gift\"", Refusal::Shape),
             ("type", "1", Refusal::Shape),
             ("type", "<absent>", Refusal::Shape),
             ("type", "\"Subscription\"", Refusal::Shape),
