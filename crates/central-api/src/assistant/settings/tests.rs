@@ -1,0 +1,156 @@
+use super::*;
+
+#[test]
+fn the_defaults_are_in_range_and_off() {
+    let settings = Settings::default();
+    assert_eq!(settings.check(), Ok(()));
+    assert!(!settings.enabled);
+    assert_eq!(settings.host(), Some("api.deepseek.com"));
+    for kind in ApiKind::ALL {
+        assert_eq!(ApiKind::from_word(kind.word()), Some(kind));
+        if let Some(url) = kind.preset_url() {
+            assert!(base_url_shape(url), "{url}");
+        }
+    }
+    for effort in Effort::ALL {
+        assert_eq!(Effort::from_word(effort.word()), Some(effort));
+    }
+}
+
+#[test]
+fn a_base_url_is_https_to_a_named_host_and_a_plain_path() {
+    for good in [
+        "https://api.deepseek.com",
+        "https://api.deepseek.com/v1",
+        "https://generativelanguage.googleapis.com/v1beta/openai",
+        "https://llm.example.org/api/v1.2_x~y",
+    ] {
+        assert!(base_url_shape(good), "{good}");
+    }
+    for bad in [
+        "http://api.deepseek.com/v1",
+        "https://api.deepseek.com/v1/",
+        "https://api.deepseek.com:8443/v1",
+        "https://user@api.deepseek.com/v1",
+        "https://127.0.0.1/v1",
+        "https://[::1]/v1",
+        "https://localhost/v1",
+        "https://API.deepseek.com/v1",
+        "https://api.deepseek.com/v1?key=x",
+        "https://api.deepseek.com/v1#x",
+        "https://api.deepseek.com/../admin",
+        "https://api.deepseek.com//v1",
+        "https://api.deepseek.com/v 1",
+        "https://api.deepseek.com/v1%2f..",
+        "https://",
+        "",
+    ] {
+        assert!(!base_url_shape(bad), "{bad}");
+    }
+    assert!(!base_url_shape(&format!(
+        "https://api.deepseek.com/{}",
+        "a".repeat(MAX_BASE_URL_CHARS)
+    )));
+    assert_eq!(
+        base_url_host("https://generativelanguage.googleapis.com/v1beta/openai"),
+        Some("generativelanguage.googleapis.com")
+    );
+    assert_eq!(base_url_host("https://evil.example.com:444"), None);
+}
+
+#[test]
+fn every_setting_is_held_to_its_range() {
+    let with = |f: fn(&mut Settings)| {
+        let mut settings = Settings::default();
+        f(&mut settings);
+        settings.check()
+    };
+    assert_eq!(
+        with(|s| s.base_url = "http://x.example".into()),
+        Err(Fault::Url)
+    );
+    assert_eq!(with(|s| s.model = String::new()), Err(Fault::Line("model")));
+    assert_eq!(
+        with(|s| s.model = "deep seek".into()),
+        Err(Fault::Line("model"))
+    );
+    assert_eq!(with(|s| s.model = "models/gemini-x:latest".into()), Ok(()));
+    assert_eq!(
+        with(|s| s.provider = "DeepSeek\nclick".into()),
+        Err(Fault::Line("provider"))
+    );
+    assert_eq!(
+        with(|s| s.provider = "see www.evil.example".into()),
+        Err(Fault::Link)
+    );
+    assert_eq!(
+        with(|s| s.tiers[1].max_tokens = MAX_TOKENS + 1),
+        Err(Fault::Range("max_tokens"))
+    );
+    assert_eq!(
+        with(|s| s.tiers[2].within_secs = MAX_WITHIN_SECS + 1),
+        Err(Fault::Range("within_secs"))
+    );
+    assert_eq!(
+        with(|s| s.tiers[0].within_secs = MIN_WITHIN_SECS - 1),
+        Err(Fault::Range("within_secs"))
+    );
+    assert_eq!(
+        with(|s| {
+            s.enabled = true;
+            for tier in &mut s.tiers {
+                tier.offered = false;
+            }
+        }),
+        Err(Fault::List("tiers"))
+    );
+    assert_eq!(
+        with(|s| s.daily_per_account = MAX_DAILY_PER_ACCOUNT + 1),
+        Err(Fault::Range("daily_per_account"))
+    );
+    assert_eq!(with(|s| s.running = 0), Err(Fault::Range("running")));
+    assert_eq!(
+        with(|s| s.daily_all = MAX_DAILY_ALL + 1),
+        Err(Fault::Range("daily_all"))
+    );
+}
+
+#[test]
+fn a_key_is_shaped_never_printed_and_never_cloned() {
+    assert!(ProviderKey::new("sk-short".into()).is_err());
+    assert!(ProviderKey::new("sk-0123456789 abcdefghij".into()).is_err());
+    assert!(ProviderKey::new("x".repeat(MAX_KEY_CHARS + 1)).is_err());
+    let key = ProviderKey::new("sk-0123456789abcdefghij".into()).unwrap();
+    assert_eq!(key.expose(), "sk-0123456789abcdefghij");
+    assert_eq!(format!("{key:?}"), "ProviderKey(<redacted>)");
+    let change = KeyChange::Set { value: key };
+    assert!(!format!("{change:?}").contains("sk-0123"));
+}
+
+#[test]
+fn a_key_change_reads_its_tag_and_refuses_a_bad_key() {
+    let set: KeyChange =
+        serde_json::from_str(r#"{"key":"set","value":"sk-0123456789abcdefghij"}"#).unwrap();
+    assert!(matches!(set, KeyChange::Set { .. }));
+    assert_eq!(
+        serde_json::from_str::<KeyChange>(r#"{"key":"keep"}"#).unwrap(),
+        KeyChange::Keep
+    );
+    for bad in [
+        r#"{"key":"set","value":"short"}"#,
+        r#"{"key":"set","value":"sk-0123456789abcdefghij","host":"evil.example"}"#,
+        r#"{"key":"show"}"#,
+    ] {
+        assert!(serde_json::from_str::<KeyChange>(bad).is_err(), "{bad}");
+    }
+}
+
+#[test]
+fn settings_refuse_a_field_they_do_not_know() {
+    let mut wire = serde_json::to_value(Settings::default()).unwrap();
+    wire["key"] = serde_json::json!("sk-0123456789abcdefghij");
+    assert!(serde_json::from_value::<Settings>(wire).is_err());
+    let round: Settings =
+        serde_json::from_value(serde_json::to_value(Settings::default()).unwrap()).unwrap();
+    assert_eq!(round, Settings::default());
+}

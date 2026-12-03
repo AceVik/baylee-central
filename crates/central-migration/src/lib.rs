@@ -35,7 +35,7 @@ macro_rules! migrations {
 
 /// Every migration, in the order they are applied. Append only: a database records
 /// the names it ran, and one it ran is never run again or removed.
-const MIGRATIONS: [Migration; 57] = migrations![
+const MIGRATIONS: [Migration; 58] = migrations![
     "m20261019_000001_pending_accounts",
     "m20261019_000002_native_accounts",
     "m20261019_000003_ticket_purpose",
@@ -93,6 +93,7 @@ const MIGRATIONS: [Migration; 57] = migrations![
     "m20261128_000056_ranked_season_finish_awards",
     "m20261128_000057_ai_global_seats",
     "m20261129_000058_ai_searches",
+    "m20261202_000059_assistant_settings",
 ];
 
 /// The history table exactly as `sea-orm-migration` 2.0.4 created it
@@ -216,7 +217,7 @@ mod tests {
 
     #[test]
     fn the_list_is_ordered_unique_and_shaped() {
-        assert_eq!(MIGRATIONS.len(), 57);
+        assert_eq!(MIGRATIONS.len(), 58);
         for pair in MIGRATIONS.windows(2) {
             // the history is read in this order, so the list must be in it too
             assert!(pair[0].name < pair[1].name, "{}", pair[1].name);
@@ -248,7 +249,7 @@ mod tests {
     #[test]
     fn only_the_list_s_beginning_is_a_history() {
         let all: Vec<&str> = MIGRATIONS.iter().map(|m| m.name).collect();
-        assert_eq!(pending(&[], &MIGRATIONS).map(<[_]>::len), Some(57));
+        assert_eq!(pending(&[], &MIGRATIONS).map(<[_]>::len), Some(58));
         assert_eq!(
             pending(&recorded(&all[..31]), &MIGRATIONS).map(|rest| rest[0].name),
             Some("m20261119_000033_presence")
@@ -467,7 +468,10 @@ mod tests {
     /// or grant changes.
     #[test]
     fn ai_searches_migration_only_adds_the_table_and_its_indexes() {
-        let m = MIGRATIONS.last().expect("AI searches migration is present");
+        let m = MIGRATIONS
+            .iter()
+            .find(|m| m.name == "m20261129_000058_ai_searches")
+            .expect("AI searches migration is present");
         assert_eq!(m.name, "m20261129_000058_ai_searches");
         for said in [
             "CREATE TABLE central_identity.ai_searches",
@@ -494,6 +498,47 @@ mod tests {
             "DROP",
             "ALTER",
             "DEFAULT",
+        ] {
+            assert!(!statements.contains(absent), "{absent}");
+        }
+    }
+
+    /// The assistant's settings: one row, off, closed to PUBLIC, the key only
+    /// ever sealed and whole (its seal, host and time together), and no switch
+    /// on without a key and an offered tier. No existing table changes.
+    #[test]
+    fn assistant_settings_migration_only_adds_its_row() {
+        let m = MIGRATIONS
+            .last()
+            .expect("assistant settings migration is present");
+        assert_eq!(m.name, "m20261202_000059_assistant_settings");
+        for said in [
+            "CREATE TABLE central_identity.assistant_settings",
+            "singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton)",
+            "enabled boolean NOT NULL DEFAULT false",
+            "key_sealed bytea CHECK (octet_length(key_sealed) BETWEEN 61 AND 296)",
+            "CONSTRAINT assistant_key_whole",
+            "CONSTRAINT assistant_on_needs_key CHECK (NOT enabled OR key_sealed IS NOT NULL)",
+            "CONSTRAINT assistant_on_needs_tier",
+            "INSERT INTO central_identity.assistant_settings (singleton) VALUES (true)",
+            "REVOKE ALL ON central_identity.assistant_settings FROM PUBLIC",
+        ] {
+            assert!(m.sql.contains(said), "{said}");
+        }
+        let statements = m
+            .sql
+            .lines()
+            .filter(|line| !line.trim_start().starts_with("--"))
+            .collect::<String>();
+        assert_eq!(statements.matches(';').count(), 3, "three statements");
+        for absent in [
+            "GRANT",
+            "UPDATE ",
+            "DELETE FROM",
+            "DROP",
+            "ALTER",
+            "key text",
+            "api_key",
         ] {
             assert!(!statements.contains(absent), "{absent}");
         }

@@ -411,3 +411,34 @@ With SeaORM's `with-time` in place of `with-chrono` (two timestamps in
 `central-postgres`), no crate of the workspace builds `chrono`. It stays in
 `Cargo.lock` only because SeaORM names `sea-orm-arrow` as an optional
 dependency, which no build here turns on.
+
+## The assistant's settings (migration 000059)
+
+One row, `central_identity.assistant_settings`, that an administrator edits
+on the website ([the assistant](assistant.md) §8): on or off, the kind of
+API, the base URL, the model, the name players see, each tier's switch,
+effort, token cap and time, the budgets, and the provider's key sealed
+([the crypto protocol](crypto-protocol.md#sealed-settings)) with the host it
+is bound to and when it was set.
+
+- **One row.** `singleton boolean PRIMARY KEY CHECK (singleton)`, inserted
+  by the migration, off. Every range of §8 is a `CHECK` again; a key is only
+  whole (seal, host and time are all set or all null), its seal 61 to 296
+  bytes; the row is never on without a key, nor on with no tier offered.
+- **Written** by `set_assistant_settings` in one transaction: the acting
+  administrator's fresh sign-in, the row `FOR UPDATE`, one `UPDATE …
+  RETURNING revision` that raises `revision` and sets `changed_at` with
+  `clock_timestamp()`, and the audit event. The key's time moves only when a
+  new seal is stored. Reads take the row as it is.
+- **Grants.** `SELECT` and `UPDATE` on every column but `singleton` for the
+  runtime role (`ops/grants.sql`); no `INSERT`, `DELETE` or `TRUNCATE`.
+  PUBLIC holds nothing. The startup check's list holds it.
+- **Earlier binaries** do not name the table and start on the migrated
+  schema; the deploy hook's way back starts one without migrating. Its own
+  migration run refuses a history that names 000059.
+- **The way back, entirely,** by hand with the previous binary in place,
+  both statements together (the store test's replay runs the first and
+  migrates again): `DROP TABLE central_identity.assistant_settings;` and
+  `DELETE FROM public.seaql_migrations WHERE version = 'm20261202_000059_assistant_settings';`.
+  The stored key goes with the table; the provider keeps it until it is
+  revoked there.

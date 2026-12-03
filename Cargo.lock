@@ -773,10 +773,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "central-assistant"
+version = "0.1.0"
+dependencies = [
+ "central-api",
+ "central-identity",
+ "central-outbound",
+ "getrandom 0.4.3",
+ "serde",
+ "serde_json",
+ "zeroize",
+]
+
+[[package]]
 name = "central-client"
 version = "0.1.0"
 dependencies = [
  "central-api",
+ "central-assistant",
  "central-crypto",
  "central-http",
  "central-identity",
@@ -964,6 +978,7 @@ name = "central-service"
 version = "0.2.2-beta.o1"
 dependencies = [
  "central-api",
+ "central-assistant",
  "central-crypto",
  "central-funding",
  "central-http",
@@ -3281,9 +3296,9 @@ dependencies = [
 
 [[package]]
 name = "pin-project-lite"
-version = "0.2.18"
+version = "0.2.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c938015719552d665fd0553b90d96cd7ff58e83e4c061ca99e6bb78865a72752"
+checksum = "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
 
 [[package]]
 name = "pkg-config"

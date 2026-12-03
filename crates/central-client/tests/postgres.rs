@@ -87,6 +87,7 @@ fn real_native_login_restore_migration_and_adversarial_paths() {
         };
         support::browser::run(&browser, &http, &bridge, &runtime, &operator);
         support::challenges::run(&http, &browser, &bridge);
+        support::assistant::run(&http, &bridge);
         support::tokens::run(&http, &bridge, &runtime, &operator);
         support::registration::run(browser_address, &http, &runtime, &operator);
         support::password::run(&http, &browser, &bridge, &runtime, &operator);
@@ -158,6 +159,11 @@ fn serving(
         .unwrap()
         .with_terms(Some(support::terms::central_document()))
         .with_mailer(mailer)
+        // the development model: no provider is called, nothing leaves the
+        // process (`support/assistant_settings.rs`)
+        .with_assistant(Arc::new(central_assistant::Desk::new(
+            central_assistant::Fake,
+        )))
         // many registrations: the proof of work's check, not its cost
         .with_registration_challenge(1, 64, std::time::Duration::ZERO)
         // Ko-fi's webhook with a synthetic token, recording; nothing is polled

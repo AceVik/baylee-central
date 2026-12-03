@@ -13,6 +13,7 @@ workspace = true
 [dependencies]
 central-push = { path = "../central-push", version = "=0.1.0" }
 central-api = { path = "../central-api", version = "=0.1.0" }
+central-assistant = { path = "../central-assistant", version = "=0.1.0" }
 central-crypto = { path = "../central-crypto", version = "=0.1.0", features = ["jwt", "server"] }
 central-outbound = { path = "../central-outbound", version = "=0.1.0" }
 central-funding = { path = "../central-funding", version = "=0.1.0" }

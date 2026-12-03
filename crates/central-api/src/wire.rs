@@ -51,6 +51,12 @@ pub enum Request {
         /// Operation for this native account.
         request: crate::advent::Request,
     },
+    /// The assistant (`docs/assistant.md`), for a native session of a
+    /// person's account that accepted the terms.
+    Assistant {
+        /// A closed assistant operation; the account comes only from the session.
+        request: crate::assistant::Request,
+    },
     /// Issue short-lived identity access to the configured separate Tower authority.
     TowerToken {},
     /// Introspect only a Tower credential from the Authorization header.
@@ -847,6 +853,11 @@ pub enum Response {
         /// Response scoped to the authenticated native call.
         response: crate::advent::Response,
     },
+    /// The assistant's answer, for the session's account alone.
+    Assistant {
+        /// Its checked answer.
+        response: crate::assistant::Response,
+    },
     /// Scoped identity access; contains no ordinary Central session capability.
     TowerToken {
         /// Destination, opaque bearer and expiry.
@@ -1367,6 +1378,7 @@ impl Response {
             Self::PublicProfile { profile } => profile.ai = None,
             Self::AdventHost { .. }
             | Self::Advent { .. }
+            | Self::Assistant { .. }
             | Self::TowerToken { .. }
             | Self::TowerIdentity { .. }
             | Self::TowerAward { .. }

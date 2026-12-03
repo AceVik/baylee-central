@@ -18,6 +18,8 @@ use std::{
 pub(super) mod admin;
 pub(super) mod advent;
 pub(super) mod ai_runner;
+pub(super) mod assistant;
+pub(super) mod assistant_settings;
 pub(super) mod browser;
 pub(super) mod challenges;
 pub(super) mod deletion;
@@ -40,7 +42,7 @@ pub(super) mod terms;
 pub(super) mod tokens;
 
 /// The administration's suites, in order: roles and accounts, report tokens,
-/// AI runner tokens.
+/// AI runner tokens, the assistant's settings.
 pub(super) fn administration(
     http: &Http,
     browser: &browser::Browser,
@@ -51,6 +53,7 @@ pub(super) fn administration(
     admin::run(http, browser, bridge, runtime, operator);
     report_tokens::run(http, browser, bridge, runtime, operator);
     ai_runner::run(http, browser, bridge, runtime, operator);
+    assistant_settings::run(http, browser, bridge, runtime, operator);
 }
 
 pub(super) fn config(user: &str, password: &str) -> DevConfig {

@@ -54,9 +54,12 @@ pages are to go.*
   `report_token.created`, `report_token.revoked`, and for AI players
   ([AI players](ai-players.md)) `ai.created`, `ai.removed`, `ai.enabled`,
   `ai.disabled`, `ai.changed`, `ai.settings_changed`,
-  `ai.runner_token_created`, `ai.runner_token_revoked`) and the
+  `ai.runner_token_created`, `ai.runner_token_revoked`, and for the
+  assistant ([below](#the-assistant-2-december-2026))
+  `assistant.settings_changed`) and the
   ids it touched. No name, reason, note or key; a tag change keeps the two
-  tags, which are numbers. Reads are not audited. Each change writes its
+  tags, which are numbers; the assistant's change keeps its numbers,
+  switches, kind of API, the base URL's host and what became of the key. Reads are not audited. Each change writes its
   event in the same transaction. Reading a page of it joins today's names
   (31.10.2026): the answer names each account and gateway the page's events
   touch, as it is called now, beside the events; nothing about a name is
@@ -326,3 +329,33 @@ makes one for a runner machine, or lists them, in one transaction through
 the same code, its audit events naming the operator as their actor
 ([operations](operations.md) §"AI players"). The page shows such a token's
 maker as the operator.
+
+## The assistant (2 December 2026)
+
+The assistant's provider and limits are one row an administrator edits
+([the assistant](assistant.md) §8, migration 000059).
+`AssistantSettings` reads it: the settings, when they were last saved, and
+of the key only the host it is bound to, when it was set and whether it
+opens on this server. `SetAssistantSettings { settings, key }` saves them
+with the recent password; `key` keeps the stored key, sets a new one, which
+Central seals for the base URL's host before it is stored, or removes it.
+A kept key never follows a changed address to another host, switching on
+needs a key and one tier offered, and removing the key switches the
+assistant off (`Rejected` otherwise, and nothing is written). Each save
+writes `assistant.settings_changed`; no answer and no event carries the
+key.
+
+**The page** is `/{lang}/account/admin/assistant`
+(`islands/admin/assistant/`), after the AI players in the menu. It shows
+whether the assistant is on and since when it was saved; the kind of API
+(DeepSeek, Gemini, OpenAI, OpenAI-compatible), which fills in its own
+address and name and never what was typed; the base URL, the model and the
+name players see; the key, write-only, in a field no password manager
+fills, with its host and time or the word that the stored one does not open
+here, and a box to remove it; each tier's switch, effort, token cap and
+time; and the budgets. The form is checked by Central's own rules before
+anything is sent and puts the keyboard in the field that stops it. Every
+save asks for the password once more where the sign-in is older than 30
+minutes. The key's field is emptied when a save is done and when the page
+is put away. There is no operator's mode for it; the operator's one step,
+switching off without the website, is in [operations](operations.md#the-assistant).

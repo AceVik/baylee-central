@@ -76,6 +76,9 @@ pub enum Action {
     AiRunnerTokenCreated,
     /// An administrator revoked an AI runner token and ended its sessions.
     AiRunnerTokenRevoked,
+    /// The assistant's settings changed; the detail holds the numbers, the
+    /// switches, the kind, the host and what became of the key, never the key.
+    AssistantSettingsChanged,
 }
 
 impl Action {
@@ -109,6 +112,7 @@ impl Action {
             Self::AiSettingsChanged => "ai.settings_changed",
             Self::AiRunnerTokenCreated => "ai.runner_token_created",
             Self::AiRunnerTokenRevoked => "ai.runner_token_revoked",
+            Self::AssistantSettingsChanged => "assistant.settings_changed",
         }
     }
 }

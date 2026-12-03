@@ -1,0 +1,300 @@
+//! The assistant's settings over the website's real listener
+//! (`docs/assistant.md` §8): an administrator reads the defaults and saves
+//! a key, which is sealed before the store sees it and never comes back;
+//! the page learns only its host and time, and a seal that does not open
+//! under this installation, or was made for another host, reads as
+//! unreadable. The save hands the settings to the desk at once: a player
+//! is offered the assistant, asks, and polls a checked answer, which the
+//! fixture's development model writes without calling anyone; switched off
+//! again, nothing is offered.
+use super::{
+    Http,
+    browser::Browser,
+    password::{OLD, browser_sign_in, close, context, moved},
+};
+use central_api::{
+    Error, Token,
+    admin::{AdminAnswer, AdminRequest},
+    assistant::{
+        Answer, Ask, DeckAsk, DeckSource, Language, Offer, SearchAsk, Surface, TableAsk,
+        TableTemplate, Task, Tier,
+        settings::{KeyChange, KeyState, ProviderKey, Settings},
+    },
+    wire::{Request, Response},
+};
+use central_client::{
+    Session,
+    assistant::{Polled, Started},
+};
+use central_postgres::appoint_admin;
+use sea_orm::{ConnectionTrait, DatabaseConnection};
+use std::time::Duration;
+use tokio::runtime::Runtime;
+
+/// Synthetic, and never a provider's: the suite calls no model.
+const KEY: &str = "fake-key-for-tests-only";
+
+/// `job`'s answer once the desk has it, checked against `ask` by the
+/// client as it is read.
+fn settled(http: &Http, player: &Session, job: [u8; 16], ask: &Ask) -> (Answer, u16) {
+    for _ in 0..100 {
+        match player.assistant_poll(http, job, ask).unwrap() {
+            Polled::Pending { .. } => std::thread::sleep(Duration::from_millis(50)),
+            Polled::Done { answer, left } => return (answer, left),
+            Polled::Failed(_) | Polled::Gone => panic!("the job came to nothing"),
+        }
+    }
+    panic!("the job never finished");
+}
+
+/// A player's search, table and deck, answered by the development model.
+fn asked(http: &Http, player: &Session) {
+    let offer = player.assistant_offer(http).unwrap();
+    assert_eq!(offer.tasks, [Task::Search, Task::Table, Task::Deck]);
+    assert_eq!(offer.tiers.len(), 3);
+    assert_eq!(
+        (offer.provider.as_str(), offer.left, offer.daily),
+        ("DeepSeek", 30, 30)
+    );
+    let search = search_for("cheap red goblins");
+    let Started::Job { job, within_secs } = player
+        .assistant_ask(http, Tier::Low, Language::En, search.clone())
+        .unwrap()
+    else {
+        panic!("no job started");
+    };
+    assert_eq!(within_secs, 20);
+    let (Answer::Search(plan), left) = settled(http, player, job, &search) else {
+        panic!("not a search");
+    };
+    assert_eq!((plan.query.as_str(), left), ("mv<=2 c:r t:goblin", 29));
+    // an answer is read once
+    assert!(matches!(
+        player.assistant_poll(http, job, &search).unwrap(),
+        Polled::Gone
+    ));
+    let table = Ask::Table(TableAsk {
+        prompt: "Commander for 4".into(),
+        clocks: vec!["None".into()],
+        levels: Vec::new(),
+    });
+    let Started::Job { job, .. } = player
+        .assistant_ask(http, Tier::High, Language::De, table.clone())
+        .unwrap()
+    else {
+        panic!("no job started");
+    };
+    let (Answer::Table(plan), left) = settled(http, player, job, &table) else {
+        panic!("not a table");
+    };
+    assert_eq!(
+        (plan.template, plan.players, left),
+        (Some(TableTemplate::Commander), Some(4), 28)
+    );
+    // a deck out of pasted text, with the time a deck is given
+    let deck = Ask::Deck(DeckAsk {
+        prompt: String::new(),
+        source: DeckSource::Text {
+            text: "Deck\n4 Lightning Bolt (2XM) 141\n20 Mountain".into(),
+        },
+    });
+    let Started::Job { job, within_secs } = player
+        .assistant_ask(http, Tier::Low, Language::En, deck.clone())
+        .unwrap()
+    else {
+        panic!("no job started");
+    };
+    assert_eq!(within_secs, 60);
+    let (Answer::Deck(plan), left) = settled(http, player, job, &deck) else {
+        panic!("not a deck");
+    };
+    let read: Vec<_> = plan
+        .rows
+        .iter()
+        .map(|row| (row.count, row.name.as_str(), row.set.as_deref()))
+        .collect();
+    assert_eq!(
+        (read, left),
+        (
+            vec![(4, "Lightning Bolt", Some("2XM")), (20, "Mountain", None)],
+            27
+        )
+    );
+}
+
+/// The administrator's website session.
+struct Desk<'a> {
+    browser: &'a Browser,
+    cookie: Token,
+}
+
+impl Desk<'_> {
+    fn ask(&self, request: AdminRequest) -> Result<Response, Error> {
+        self.browser
+            .answer(&Request::Admin { request }, Some(&self.cookie))
+    }
+
+    /// The row as the page reads it, after holding the whole answer to
+    /// never carrying the key.
+    fn read(&self) -> (Settings, KeyState, Option<i64>) {
+        let answer = self.ask(AdminRequest::AssistantSettings).unwrap();
+        let encoded = central_api::encode(&answer).unwrap();
+        assert!(
+            !encoded.windows(KEY.len()).any(|at| at == KEY.as_bytes()),
+            "an answer carried the key"
+        );
+        let Response::Admin {
+            answer:
+                AdminAnswer::AssistantSettings {
+                    settings,
+                    key,
+                    changed_at,
+                },
+        } = answer
+        else {
+            panic!("the assistant's settings");
+        };
+        (settings, key, changed_at)
+    }
+
+    fn save(&self, settings: Settings, key: KeyChange) -> Result<Response, Error> {
+        self.ask(AdminRequest::SetAssistantSettings { settings, key })
+    }
+}
+
+fn on() -> Settings {
+    Settings {
+        enabled: true,
+        ..Settings::default()
+    }
+}
+
+fn exec(runtime: &Runtime, operator: &DatabaseConnection, sql: &str) {
+    // Fixed synthetic statements, never user input.
+    runtime.block_on(operator.execute_unprepared(sql)).unwrap();
+}
+
+pub(crate) fn run(
+    http: &Http,
+    browser: &Browser,
+    bridge: &Token,
+    runtime: &Runtime,
+    operator: &DatabaseConnection,
+) {
+    let browser = Browser {
+        address: browser.address,
+        client: "198.51.100.47",
+    };
+    let (admin, session) = moved(http, bridge, "assistant-settings-web");
+    close(http, bridge, "assistant-settings-web", admin);
+    drop(session);
+    // Before the role, neither a read nor a save.
+    let cookie = browser_sign_in(&browser, admin, context(http, admin), OLD);
+    let early = Desk {
+        browser: &browser,
+        cookie,
+    };
+    assert_eq!(
+        early.ask(AdminRequest::AssistantSettings).err(),
+        Some(Error::Rejected)
+    );
+    runtime
+        .block_on(appoint_admin(operator, "assistant-settings-web"))
+        .unwrap();
+    let desk = Desk {
+        cookie: browser_sign_in(&browser, admin, context(http, admin), OLD),
+        browser: &browser,
+    };
+
+    let (settings, key, changed_at) = desk.read();
+    assert_eq!(settings, Settings::default());
+    assert_eq!(key, KeyState::default());
+    assert_eq!(changed_at, None);
+    // On without a key: refused, and nothing changed.
+    assert_eq!(
+        desk.save(on(), KeyChange::Keep).err(),
+        Some(Error::Rejected)
+    );
+    assert_eq!(desk.read().2, None);
+
+    // A key goes in once; the page learns its host and when.
+    let value = ProviderKey::new(KEY.to_owned()).unwrap();
+    assert!(matches!(
+        desk.save(on(), KeyChange::Set { value }),
+        Ok(Response::Done)
+    ));
+    let (settings, key, changed_at) = desk.read();
+    assert_eq!(settings, on());
+    assert_eq!(key.host.as_deref(), Some("api.deepseek.com"));
+    assert!(key.set_at.is_some() && changed_at.is_some());
+    assert!(!key.unreadable);
+    // What the database holds is the seal: version, nonce, ciphertext, tag,
+    // and nowhere the key.
+    let sealed: Vec<u8> = runtime
+        .block_on(operator.query_one_raw(sea_orm::Statement::from_string(
+            sea_orm::DbBackend::Postgres,
+            "SELECT key_sealed FROM central_identity.assistant_settings".to_owned(),
+        )))
+        .unwrap()
+        .unwrap()
+        .try_get("", "key_sealed")
+        .unwrap();
+    assert_eq!(sealed.len(), 1 + 24 + KEY.len() + 16);
+    assert_eq!(sealed[0], 1);
+    assert!(!sealed.windows(KEY.len()).any(|at| at == KEY.as_bytes()));
+
+    // The save configured the desk: a player is offered it and asks.
+    let (_, player) = moved(http, bridge, "assistant-player");
+    asked(http, &player);
+
+    // The seal moved to another host by hand does not open there.
+    exec(
+        runtime,
+        operator,
+        "UPDATE central_identity.assistant_settings
+         SET base_url = 'https://api.openai.com/v1', key_host = 'api.openai.com'",
+    );
+    let (_, key, _) = desk.read();
+    assert_eq!(key.host.as_deref(), Some("api.openai.com"));
+    assert!(key.unreadable);
+    // Nor does one from another installation, as after a restore elsewhere.
+    exec(
+        runtime,
+        operator,
+        "UPDATE central_identity.assistant_settings
+         SET base_url = 'https://api.deepseek.com/v1', key_host = 'api.deepseek.com',
+             key_sealed = '\\x01' || pg_catalog.decode(repeat('5a', 63), 'hex')",
+    );
+    assert!(desk.read().1.unreadable);
+
+    // Removed, and off with it: back to the defaults, no key, nothing to
+    // show but the time of the save.
+    assert!(matches!(
+        desk.save(Settings::default(), KeyChange::Remove),
+        Ok(Response::Done)
+    ));
+    let (settings, key, changed_at) = desk.read();
+    assert_eq!(settings, Settings::default());
+    assert_eq!(key, KeyState::default());
+    assert!(changed_at.is_some());
+    // and the desk with it: nothing is offered.
+    assert_eq!(player.assistant_offer(http).unwrap(), Offer::none());
+    assert_eq!(
+        player
+            .assistant_ask(http, Tier::Low, Language::En, search_for("goblins"))
+            .ok()
+            .and_then(|started| match started {
+                Started::Declined(reason) => Some(reason),
+                Started::Job { .. } => None,
+            }),
+        Some(central_api::assistant::Declined::NotOffered)
+    );
+}
+
+fn search_for(prompt: &str) -> Ask {
+    Ask::Search(SearchAsk {
+        prompt: prompt.into(),
+        surface: Surface::Pool,
+        current: String::new(),
+    })
+}

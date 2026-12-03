@@ -94,6 +94,7 @@ pub const fn credential_operation(request: &Request) -> bool {
         | Request::TowerAwardExport { .. }
         | Request::Challenges { .. }
         | Request::Advent { .. }
+        | Request::Assistant { .. }
         | Request::Ranked { .. }
         | Request::Notifications { .. }
         | Request::Social { .. }

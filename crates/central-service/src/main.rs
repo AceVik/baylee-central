@@ -9,6 +9,7 @@ use std::process::ExitCode;
 mod accounts;
 mod advent_import;
 mod ai_players;
+mod assistant;
 mod cards_ingest;
 mod funding;
 mod gateway_push;

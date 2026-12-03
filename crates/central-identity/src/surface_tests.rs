@@ -432,3 +432,42 @@ fn an_ai_session_plays_its_seats_and_nothing_else() {
     }
     assert!(!terms::needs_acceptance(&ai(ranked::ai::Request::Work)));
 }
+
+/// The assistant's operations (`docs/assistant.md`).
+fn assistant() -> Vec<Request> {
+    use central_api::assistant as desk;
+    [
+        desk::Request::Offer {},
+        desk::Request::Ask {
+            tier: desk::Tier::Low,
+            language: desk::Language::De,
+            ask: desk::Ask::Search(desk::SearchAsk {
+                prompt: "red fliers".into(),
+                surface: desk::Surface::Pool,
+                current: String::new(),
+            }),
+        },
+        desk::Request::Poll { job: ID },
+        desk::Request::Cancel { job: ID },
+    ]
+    .into_iter()
+    .map(|request| Request::Assistant { request })
+    .collect()
+}
+
+#[test]
+fn the_assistant_is_a_person_s_game_client_s_after_the_terms() {
+    use ai_gate::ForAi;
+    for request in assistant() {
+        // Never the website's, and never with a cookie.
+        assert!(!browser_operation(&request), "{}", name(&request));
+        assert!(!uses_session(&request), "{}", name(&request));
+        assert!(!browser_only(&request), "{}", name(&request));
+        // A session's, not a gateway's or Tower's credential's.
+        assert!(!credential_operation(&request), "{}", name(&request));
+        // What a player types goes to a third party only under the terms.
+        assert!(terms::needs_acceptance(&request), "{}", name(&request));
+        // An AI account's runner has no use for it.
+        assert_eq!(ForAi::of(&request), ForAi::Refused, "{}", name(&request));
+    }
+}

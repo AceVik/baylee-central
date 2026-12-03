@@ -106,6 +106,12 @@ impl IdentityService {
             | AdminRequest::StopAllAi) => return self.ai_admin(request, cookie).await,
             // AI runner tokens (`docs/ai-players.md` §2): making one needs the
             // fresh sign-in, revoking one does not; the store checks both.
+            // The assistant (`docs/assistant.md` §8): a save always needs
+            // the fresh sign-in, and its key is sealed before the store.
+            request @ (AdminRequest::AssistantSettings
+            | AdminRequest::SetAssistantSettings { .. }) => {
+                return self.assistant_admin(request, cookie).await;
+            }
             request @ (AdminRequest::AiRunnerTokens
             | AdminRequest::CreateAiRunnerToken { .. }
             | AdminRequest::RevokeAiRunnerToken { .. }) => {

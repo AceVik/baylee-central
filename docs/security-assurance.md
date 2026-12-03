@@ -32,6 +32,11 @@ budget of their own for 32 AI seats at once (28.11.2026), and those that
 gave the carousel the people's Elo window (29.11.2026; its adversarial pass
 the implementing agent's own).
 
+The assistant, a language model behind Central that turns a player's words
+into a search filter, a table's settings or a deck's rows, and fetches one
+deck page a player pasted: [the assistant](assistant.md) holds the design
+(2.12.2026) and, as they run, the implementation and adversarial passes.
+
 1. Design: identify assets, caller trust, failure modes and invariants before code.
 2. Implementation: inspect boundaries, default-deny behavior, resource limits,
    secrets/diagnostics, ownership, cancellation and dependencies.

@@ -17,6 +17,8 @@ pub mod legacy;
 pub mod opaque;
 pub mod pairing;
 pub mod proof;
+#[cfg(feature = "server")]
+pub mod sealed;
 pub mod vault;
 
 pub use context::Context;
