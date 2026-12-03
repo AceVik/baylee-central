@@ -41,11 +41,11 @@ pub(super) async fn run(table: &Table<'_>) {
     game.leader.host(table.store, mask).await.unwrap();
     let view = table.status(fence.match_id).await.clock.unwrap();
     assert!(view.running);
-    assert_eq!(view.decision_secs, [Some(180), None]);
+    assert_eq!(view.decision_secs, [Some(300), None]);
 
     let changed=table.db.execute_raw(Statement::from_sql_and_values(DbBackend::Postgres,
         "UPDATE central_identity.ranked_clocks SET checkpoint=convert_to(
-            jsonb_set(convert_from(checkpoint,'UTF8')::jsonb,'{thinking_ms,0}','180000'::jsonb)::text,'UTF8')
+            jsonb_set(convert_from(checkpoint,'UTF8')::jsonb,'{thinking_ms,0}','300000'::jsonb)::text,'UTF8')
             WHERE match_id=$1", [Uuid::from_bytes(fence.match_id).into()])).await.unwrap();
     assert_eq!(changed.rows_affected(), 1);
     let status = table.status(fence.match_id).await;

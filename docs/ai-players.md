@@ -429,6 +429,18 @@ people is chance; with an AI it would always seat the person first.
 the same transaction, and the next reply is `Assigned`. A person who cancels
 before claiming voids the match as today, which frees the AI's slot.
 
+**The clock** (owner, 2026-12-02). A person facing an AI plays without a
+decision clock; only a guard against a player who walked away ends the game
+(Baylee's `HouseRules::idle_guard_seats`, 30 minutes a question), while the
+AI keeps the five minutes people have. The host asks which seats are AIs
+(`HostRequest::AiSeats`, answered for its own live match once the seats
+have consented to it, as its aliases are): one bit per seat as
+`ai_matches.ai_seats` counts them, read from `ai_players` for the two
+accounts. A request of its own rather than a field of the assignment, so
+the two can be deployed in either order: a host built before it never asks,
+and a Central built before it refuses it, which the host reads as no AI
+seat (everyone on the clock).
+
 **The countdown.** Protocol 3 (§6) gives the `Waiting` reply an
 `ai_fill_in_at`. It is `created_at + fill_in_after` while the ticket accepts
 an AI and an enabled AI has a live offer for the format; otherwise it is
@@ -813,7 +825,7 @@ only SQL can end a season or open a new one (open question 5).
 | Exhausting hosts or relays with AI matches, or starving people on the runner's address | `host_reserve`; `global_seats` at most 32; a runner's proven relays leave its address for the runners' own budget (16 an AI account, 32 together, half of the 64 relay slots, 32 dials a minute an account and 64 together, one a seat), decided by Central's ticket alone (record "More AI seats at once") | Fill-in is refused when a host would fall below its reserve. A match between two AIs counts two seats. A person on the runner's address keeps every socket and dial; a socket that proves no runner's gains nothing; the ceilings hold and a closed relay gives back what it held. |
 | A dead runner leaves a person stranded | Offers live 45 s. A match the AI never claims becomes void after the 2-minute lease, as today. | Offer expiry. The void and the person's next search. |
 | The switch races a fill-in | The switch locks the AI row, and fill-in counts after the same lock. | Interleaved switch and fill-in: no match after the switch commits. |
-| Whether an account is an AI, or a person's preference, leaks | Public: kind and label. The administration only: profile, caps, who created it. A person's preference lives only in `ranked_ticket_ai`, in no reply but their own, in no host's work and no public view. `ai_fill_in_at` ignores other people's tickets. | Replies to the opponent, host work and public reads hold no preference. The host's assignment is unchanged. |
+| Whether an account is an AI, or a person's preference, leaks | Public: kind and label. The administration only: profile, caps, who created it. A person's preference lives only in `ranked_ticket_ai`, in no reply but their own, in no host's work and no public view. `ai_fill_in_at` ignores other people's tickets. | Replies to the opponent, host work and public reads hold no preference. The host's assignment is unchanged; it may ask which seats are AIs (`HostRequest::AiSeats`, public through the badge), which its clock needs (2026-12-02). |
 | A fence names another match | The AI branch of `assigned_match` requires the account to sit in the match. `owned` and `RelayRoute` check it as today. | A foreign match's fence is refused. |
 | An AI in a protected (replicated) match | Fill-in and the carousel never create `ranked_replicas`. The replicated rules are unchanged. | AI matches are never protected. |
 
