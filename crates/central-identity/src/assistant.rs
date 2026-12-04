@@ -20,8 +20,9 @@ pub struct Configuration {
     pub revision: i64,
     /// The settings.
     pub settings: Settings,
-    /// The key, for the settings' host only; none without one, or when the
-    /// stored one does not open under this service's setup.
+    /// The key, for the settings' host only; none where none is set (a server
+    /// that wants none). A stored one that does not open under this
+    /// service's setup switches the settings off instead.
     pub key: Option<ProviderKey>,
 }
 
@@ -174,8 +175,9 @@ impl IdentityService {
 
     /// Hand the desk the saved settings and the opened key when they are
     /// newer than what it holds: at the start, after a save, and on the
-    /// service's schedule (`docs/assistant.md` §8). A key that does not open,
-    /// or that was entered for another host than the settings', is no key.
+    /// service's schedule (`docs/assistant.md` §8). A stored key that does not
+    /// open, or was entered for another host than the settings', switches the
+    /// assistant off for the desk: no key at all is a server that wants none.
     ///
     /// # Errors
     /// Storage failure.
@@ -188,14 +190,25 @@ impl IdentityService {
         {
             return Ok(());
         }
-        let key = stored
-            .key
-            .as_ref()
-            .filter(|key| Some(key.host.as_str()) == stored.settings.host())
-            .and_then(|key| self.open_provider_key(key));
+        // No key is a server that wants none; a stored one that does not
+        // open, or was entered for another host, is a key that cannot be
+        // sent, so nothing is offered until it is entered again.
+        let mut settings = stored.settings;
+        let key = match stored.key.as_ref() {
+            None => None,
+            Some(key) => {
+                let opened = (Some(key.host.as_str()) == settings.host())
+                    .then(|| self.open_provider_key(key))
+                    .flatten();
+                if opened.is_none() {
+                    settings.enabled = false;
+                }
+                opened
+            }
+        };
         self.assistant.configure(Configuration {
             revision: stored.revision,
-            settings: stored.settings,
+            settings,
             key,
         });
         Ok(())

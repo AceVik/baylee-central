@@ -357,7 +357,7 @@ pub enum AdminRequest {
     /// Change the assistant's settings and do `key` with its key: the one
     /// request that carries a secret in, which no answer carries back.
     /// Always a fresh sign-in. Refused for a kept key when the base URL's
-    /// host changes, and for switching on without a key. Audited without
+    /// host changes; the key is optional. Audited without
     /// the key, the path, the model or the name.
     SetAssistantSettings {
         /// The new settings.

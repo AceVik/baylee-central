@@ -2,13 +2,13 @@
 # provider, its key, the tiers and the limits.
 
 admin-assistant-title = Assistant
-assistant-admin-lead = The assistant helps players in the game: it writes search filters, sets up tables and reads decks. Central asks the model chosen here, so what a player asks for goes to that provider. Without a key it is offered to nobody.
+assistant-admin-lead = The assistant helps players in the game: it writes search filters, sets up tables and reads decks. Central asks the model chosen here, so what a player asks for goes to that provider. A key is only needed where the provider asks for one.
 assistant-admin-on = The assistant is on.
 assistant-admin-off = The assistant is off: the game offers it to nobody.
 assistant-admin-changed = Last saved { $time }.
 assistant-admin-never = Never saved: these are the defaults.
 assistant-admin-enabled = Offer the assistant in the game
-assistant-admin-enabled-hint = It needs a key and at least one tier.
+assistant-admin-enabled-hint = It needs at least one tier.
 assistant-admin-provider = Provider
 assistant-admin-api = Kind of API
 assistant-admin-api-hint = Every kind speaks the same chat-completions dialect. Choosing one fills in its address and name.
@@ -19,12 +19,12 @@ assistant-admin-model = Model
 assistant-admin-model-hint = The model's name as the provider writes it.
 assistant-admin-name = Name players see
 assistant-admin-name-hint = Shown where the assistant answers, so that players know who reads what they ask.
-assistant-admin-key = API key
-assistant-admin-key-none = No key is stored. A key is sealed when it is saved and never shown again.
+assistant-admin-key = API key (optional)
+assistant-admin-key-none = No key is stored: Central asks the provider without one, as local servers such as LM Studio expect. A key is sealed when it is saved and never shown again.
 assistant-admin-key-set = A key for { $host } has been stored since { $time }. Leave the field empty to keep it.
 assistant-admin-key-unreadable = A key for { $host } is stored, but it does not open on this server. Enter it again.
 assistant-admin-key-remove = Remove the stored key
-assistant-admin-key-needed = The assistant needs a key for this API URL.
+assistant-admin-key-needed = The stored key cannot be opened on this server. Enter it again or remove it.
 assistant-admin-key-other-host = The stored key belongs to another host. Enter the key for this API URL, or remove the stored one.
 assistant-admin-tiers = Tiers
 assistant-admin-tiers-hint = A player chooses a tier for each request: a quick answer or a thorough one.

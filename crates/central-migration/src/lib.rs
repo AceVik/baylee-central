@@ -94,7 +94,7 @@ const MIGRATIONS: [Migration; 59] = migrations![
     "m20261128_000057_ai_global_seats",
     "m20261129_000058_ai_searches",
     "m20261202_000059_assistant_settings",
-    "m20261204_000060_assistant_local_base_url",
+    "m20261204_000060_assistant_local_servers",
 ];
 
 /// The history table exactly as `sea-orm-migration` 2.0.4 created it
@@ -546,19 +546,20 @@ mod tests {
     }
 
     /// Local model servers for the assistant: the base URL's CHECK takes
-    /// `http://` beside `https://` at the same lengths, and nothing else
-    /// changes.
+    /// `http://` beside `https://` at the same lengths, the key is no longer
+    /// needed to switch on, and nothing else changes.
     #[test]
-    fn assistant_local_base_url_migration_only_widens_the_scheme() {
+    fn assistant_local_servers_migration_only_widens_two_rules() {
         let m = MIGRATIONS
             .iter()
-            .find(|m| m.name == "m20261204_000060_assistant_local_base_url")
-            .expect("local base URL migration is present");
+            .find(|m| m.name == "m20261204_000060_assistant_local_servers")
+            .expect("local servers migration is present");
         for said in [
-            "DROP CONSTRAINT assistant_settings_base_url_check",
+            "DROP CONSTRAINT assistant_settings_base_url_check,",
             "ADD CONSTRAINT assistant_settings_base_url_check CHECK (",
             "(base_url LIKE 'https://%' OR base_url LIKE 'http://%')",
-            "AND char_length(base_url) BETWEEN 12 AND 200);",
+            "AND char_length(base_url) BETWEEN 12 AND 200),",
+            "DROP CONSTRAINT assistant_on_needs_key;",
         ] {
             assert!(m.sql.contains(said), "{said}");
         }
@@ -569,7 +570,11 @@ mod tests {
             .collect::<String>();
         assert_eq!(statements.matches(';').count(), 1, "one statement");
         assert!(statements.starts_with("ALTER TABLE central_identity.assistant_settings"));
-        assert_eq!(statements.matches("DROP").count(), 1, "one dropped CHECK");
+        assert_eq!(statements.matches("DROP").count(), 2, "two dropped CHECKs");
+        // A key is still only ever whole, and a tier still needed.
+        for kept in ["assistant_key_whole", "assistant_on_needs_tier"] {
+            assert!(!statements.contains(kept), "{kept}");
+        }
         for absent in [
             "GRANT",
             "UPDATE",

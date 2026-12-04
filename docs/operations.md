@@ -874,12 +874,14 @@ It is off until then. What stays the operator's:
 - **Local model servers** (migration 000060, 4.12.2026). The base URL may
   be `http://` to this host or a network it reaches privately, with a port
   ([the assistant](assistant.md) §8, "Local model servers"): LM Studio or a
-  llama.cpp server here, or a model host across a VPN. The migration only
-  widens the base URL's CHECK to `http://`; it changes no row and no grant.
-  A binary from before it reads a local URL as no address it calls and
-  offers nothing, so fall back only after switching the assistant to an
-  `https://` provider. Such a server listens where Central can reach it,
-  loopback for one on this host; nothing in the firewall opens for it.
+  llama.cpp server here, or a model host across a VPN; and the key is
+  optional, so such a server is asked without one. The migration widens the
+  base URL's CHECK to `http://` and drops the rule that the row is never on
+  without a key; it changes no row and no grant. A binary from before it
+  offers nothing with a local URL or without a key, so fall back only after
+  saving an `https://` provider with its key. Such a server listens where
+  Central can reach it, loopback for one on this host; nothing in the
+  firewall opens for it.
 - **The key is sealed under the OPAQUE setup** ([the crypto
   protocol](crypto-protocol.md#sealed-settings)). A dump alone does not
   hold it; the backup set, which holds the configuration beside the dump,

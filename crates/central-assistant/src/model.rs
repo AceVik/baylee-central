@@ -12,8 +12,8 @@ use zeroize::Zeroizing;
 pub struct Call<'a> {
     /// `{base}/chat/completions` of the settings the job began under.
     pub url: &'a str,
-    /// The key, bound to that URL's host.
-    pub key: &'a ProviderKey,
+    /// The key, bound to that URL's host; none where none is set.
+    pub key: Option<&'a ProviderKey>,
     /// The request's JSON.
     pub body: &'a [u8],
     /// The tier's time.
@@ -51,8 +51,9 @@ pub trait Model: Send + Sync + 'static {
 /// public address only, an `http://` one (a model server on Central's own
 /// machine or a network it reaches privately, `BaseUrl::parse`) at such an
 /// address only, never link-local; each pinned at resolution, on the port
-/// the URL names, with no redirect, no proxy and no cookie. The key goes in
-/// the `Authorization` header and nowhere else.
+/// the URL names, with no redirect, no proxy and no cookie. The key, where
+/// one is set, goes in the `Authorization` header and nowhere else; without
+/// one no `Authorization` is sent.
 pub struct Outbound;
 
 /// The longest a connection to the provider may take to open.
@@ -81,13 +82,16 @@ impl Model for Outbound {
         } else {
             agent(limits)
         };
-        let header = Zeroizing::new(format!("Bearer {}", call.key.expose()));
-        let mut response = agent
+        let mut request = agent
             .post(call.url)
-            .header("Content-Type", "application/json")
-            .header("Authorization", header.as_str())
-            .send(call.body)
-            .map_err(|error| transport(&error))?;
+            .header("Content-Type", "application/json");
+        let header = call
+            .key
+            .map(|key| Zeroizing::new(format!("Bearer {}", key.expose())));
+        if let Some(header) = &header {
+            request = request.header("Authorization", header.as_str());
+        }
+        let mut response = request.send(call.body).map_err(|error| transport(&error))?;
         let status = response.status().as_u16();
         if status != 200 {
             return Ok(Reply {
@@ -126,41 +130,59 @@ mod tests {
         use std::io::{Read, Write};
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let port = listener.local_addr().unwrap().port();
+        // Two calls: one with a key, one without.
         let server = std::thread::spawn(move || {
-            let (mut stream, _) = listener.accept().unwrap();
-            let mut seen = [0_u8; 2048];
-            let read = stream.read(&mut seen).unwrap();
-            stream
-                .write_all(b"HTTP/1.1 200 OK\r\ncontent-length: 2\r\nconnection: close\r\n\r\n{}")
-                .unwrap();
-            String::from_utf8_lossy(&seen[..read]).into_owned()
+            let mut requests = Vec::new();
+            for _ in 0..2 {
+                let (mut stream, _) = listener.accept().unwrap();
+                let mut seen = [0_u8; 2048];
+                let read = stream.read(&mut seen).unwrap();
+                stream
+                    .write_all(
+                        b"HTTP/1.1 200 OK\r\ncontent-length: 2\r\nconnection: close\r\n\r\n{}",
+                    )
+                    .unwrap();
+                requests.push(String::from_utf8_lossy(&seen[..read]).into_owned());
+            }
+            requests
         });
-        let key = ProviderKey::new("lm-studio-ignores-this-key".into()).unwrap();
-        let call = |url: &str| {
+        let key = ProviderKey::new("a-key-the-server-may-ignore".into()).unwrap();
+        let call = |url: &str, key: Option<&ProviderKey>| {
             Outbound.call(&Call {
                 url,
-                key: &key,
+                key,
                 body: b"{}",
                 within: Duration::from_secs(5),
             })
         };
-        let reply = call(&format!("http://127.0.0.1:{port}/v1/chat/completions")).unwrap();
-        assert_eq!(
-            (reply.status, reply.body.as_slice()),
-            (200, b"{}".as_slice())
-        );
-        let request = server.join().unwrap();
-        assert!(
-            request.starts_with("POST /v1/chat/completions "),
-            "{request}"
-        );
-        assert!(request.contains("Bearer lm-studio-ignores-this-key"));
+        let local = format!("http://127.0.0.1:{port}/v1/chat/completions");
+        for key in [Some(&key), None] {
+            let reply = call(&local, key).unwrap();
+            assert_eq!(
+                (reply.status, reply.body.as_slice()),
+                (200, b"{}".as_slice())
+            );
+        }
+        let requests = server.join().unwrap();
+        for request in &requests {
+            assert!(
+                request.starts_with("POST /v1/chat/completions "),
+                "{request}"
+            );
+        }
+        assert!(requests[0].contains("Bearer a-key-the-server-may-ignore"));
+        // Without a key, no Authorization at all.
+        assert!(!requests[1].to_ascii_lowercase().contains("authorization"));
         // Plain HTTP to a public or a link-local address is refused before it is dialled.
         for url in [
             "http://8.8.8.8:1234/v1/chat/completions",
             "http://169.254.169.254/v1/chat/completions",
         ] {
-            assert_eq!(call(url).err(), Some(Transport::Failed), "{url}");
+            assert_eq!(
+                call(url, Some(&key)).err(),
+                Some(Transport::Failed),
+                "{url}"
+            );
         }
     }
 }

@@ -2,13 +2,13 @@
 # provider, its key, the tiers and the limits.
 
 admin-assistant-title = Asistente
-assistant-admin-lead = El asistente ayuda a los jugadores en el juego: escribe filtros de búsqueda, prepara mesas y lee mazos. Central consulta el modelo elegido aquí, así que lo que un jugador pide va a ese proveedor. Sin clave no se ofrece a nadie.
+assistant-admin-lead = El asistente ayuda a los jugadores en el juego: escribe filtros de búsqueda, prepara mesas y lee mazos. Central consulta el modelo elegido aquí, así que lo que un jugador pide va a ese proveedor. Solo hace falta una clave si el proveedor la pide.
 assistant-admin-on = El asistente está activado.
 assistant-admin-off = El asistente está desactivado: el juego no se lo ofrece a nadie.
 assistant-admin-changed = Último guardado: { $time }.
 assistant-admin-never = Nunca guardado: estos son los valores predeterminados.
 assistant-admin-enabled = Ofrecer el asistente en el juego
-assistant-admin-enabled-hint = Necesita una clave y al menos un nivel.
+assistant-admin-enabled-hint = Necesita al menos un nivel.
 assistant-admin-provider = Proveedor
 assistant-admin-api = Tipo de API
 assistant-admin-api-hint = Todos los tipos hablan el mismo dialecto chat-completions. Elegir uno rellena su dirección y su nombre.
@@ -19,12 +19,12 @@ assistant-admin-model = Modelo
 assistant-admin-model-hint = El nombre del modelo tal como lo escribe el proveedor.
 assistant-admin-name = Nombre que ven los jugadores
 assistant-admin-name-hint = Aparece donde responde el asistente, para que los jugadores sepan quién lee lo que piden.
-assistant-admin-key = Clave de API
-assistant-admin-key-none = No hay ninguna clave guardada. Una clave se sella al guardarla y no vuelve a mostrarse.
+assistant-admin-key = Clave de API (opcional)
+assistant-admin-key-none = No hay ninguna clave guardada: Central consulta al proveedor sin clave, como esperan los servidores locales como LM Studio. Una clave se sella al guardarla y no vuelve a mostrarse.
 assistant-admin-key-set = Hay una clave para { $host } guardada desde { $time }. Deja el campo vacío para conservarla.
 assistant-admin-key-unreadable = Hay una clave para { $host } guardada, pero no se abre en este servidor. Escríbela de nuevo.
 assistant-admin-key-remove = Quitar la clave guardada
-assistant-admin-key-needed = El asistente necesita una clave para esta URL de la API.
+assistant-admin-key-needed = La clave guardada no se abre en este servidor. Escríbela de nuevo o quítala.
 assistant-admin-key-other-host = La clave guardada pertenece a otro host. Escribe la clave para esta URL de la API o quita la guardada.
 assistant-admin-tiers = Niveles
 assistant-admin-tiers-hint = El jugador elige un nivel para cada petición: una respuesta rápida o una a fondo.

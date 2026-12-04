@@ -443,25 +443,30 @@ is bound to and when it was set.
   The stored key goes with the table; the provider keeps it until it is
   revoked there.
 
-## Local base URLs for the assistant (migration 000060)
+## Local model servers for the assistant (migration 000060)
 
-`m20261204_000060_assistant_local_base_url` (owner, 4.12.2026; [the
-assistant](assistant.md) §8, "Local model servers") widens one CHECK of
-`central_identity.assistant_settings`: `base_url` may begin with `http://`
-as well as `https://`, at the same 12 to 200 characters. One `ALTER TABLE`
-drops `assistant_settings_base_url_check` and adds it again; no row, column,
-default or grant changes, so the saved settings and the sealed key stay. The
-service holds the URL's whole shape (`http://` only to a loopback, private or
-VPN address) and where it resolves; the CHECK, as before, only its scheme.
+`m20261204_000060_assistant_local_servers` (owner, 4.12.2026; [the
+assistant](assistant.md) §8, "Local model servers" and "The key is
+optional") changes two CHECKs of `central_identity.assistant_settings` in one
+`ALTER TABLE`: `assistant_settings_base_url_check` is dropped and added again
+so that `base_url` may begin with `http://` as well as `https://`, at the same
+12 to 200 characters; and `assistant_on_needs_key` is dropped, so the row may
+be on without a key. A key is still only ever whole
+(`assistant_key_whole`), and on still needs a tier
+(`assistant_on_needs_tier`). No row, column, default or grant changes, so the
+saved settings and the sealed key stay. The service holds the URL's whole
+shape (`http://` only to a loopback, private or VPN address) and where it
+resolves; the CHECK, as before, only its scheme.
 
 - **Earlier binaries** start on the migrated schema. One that finds a local
-  URL in the row reads it as no address it calls: it binds no key to it and
-  offers nothing until an `https://` provider is saved. Its own migration run
-  refuses a history that names 000060.
+  URL, or no key, in the row offers nothing until an `https://` provider with
+  a key is saved. Its own migration run refuses a history that names 000060.
 - **The way back, entirely,** with the previous binary in place and the row's
-  base URL `https://` again: `ALTER TABLE central_identity.assistant_settings
-  DROP CONSTRAINT assistant_settings_base_url_check, ADD CONSTRAINT
+  base URL `https://` again, with a key or off: `ALTER TABLE
+  central_identity.assistant_settings DROP CONSTRAINT
+  assistant_settings_base_url_check, ADD CONSTRAINT
   assistant_settings_base_url_check CHECK (base_url LIKE 'https://%' AND
-  char_length(base_url) BETWEEN 12 AND 200);` and `DELETE FROM
-  public.seaql_migrations WHERE version =
-  'm20261204_000060_assistant_local_base_url';`.
+  char_length(base_url) BETWEEN 12 AND 200), ADD CONSTRAINT
+  assistant_on_needs_key CHECK (NOT enabled OR key_sealed IS NOT NULL);` and
+  `DELETE FROM public.seaql_migrations WHERE version =
+  'm20261204_000060_assistant_local_servers';`.

@@ -63,8 +63,9 @@ Invariants:
 5. **The provider learns no one.** No account id, name, tag, address,
    device or session reaches it; Central's own address calls it. Logs hold
    no prompt, page text, address of a page or answer (§6).
-6. **Unconfigured means not offered.** Without a key the operation answers
-   that nothing is offered, and the client shows no entry. A client newer
+6. **Unconfigured means not offered.** Switched off, or with a stored key
+   that does not open, the operation answers that nothing is offered, and
+   the client shows no entry. A client newer
    than the Central it talks to hears `Rejected`, probes once per session
    and shows no entry either.
 7. **The key goes to one host and is never shown again.** It is sealed in
@@ -267,12 +268,12 @@ and one page of the administration, `/account/admin/assistant`.
 
 | Setting | Range |
 | --- | --- |
-| On | off by default; on needs a key and one tier offered |
+| On | off by default; on needs one tier offered (the key is optional since 4.12.2026) |
 | Kind of API | DeepSeek, Gemini, OpenAI, OpenAI-compatible |
 | Base URL | `https://` and a lowercase DNS name with a dot, or `http://` and a local host (`localhost`, a loopback, private or VPN address, below); then an optional port, a path, no user, query or fragment, at most 200 characters, no trailing `/` |
 | Model | 1 to 100 of `A-Z a-z 0-9 . _ : / -` |
 | Display name | one line of at most 40 characters, not link-shaped; players read it |
-| Key | 20 to 255 visible ASCII characters; write-only |
+| Key | optional (4.12.2026); 20 to 255 visible ASCII characters; write-only |
 | Per tier | offered, effort (none, low, medium, high), token cap, time (§5) |
 | Budgets | §5 |
 
@@ -300,8 +301,16 @@ port, so a server on another port is another host. A local server is
 reached by whoever administers this page, which is why the page asks for a
 fresh sign-in: the reach is the same as the provider's, a `POST` of the
 chat request to `{base}/chat/completions`, a path no `?` or `#` can cut
-short, read only as a chat completion. The key stays required: a server
-that wants none ignores it, so any 20 characters do.
+short, read only as a chat completion.
+
+**The key is optional (owner, 4.12.2026).** "API Schlüssel ist optional.
+Bitte so machen und kennzeichnen." The page labels the field optional; on
+without a key is saved, and the desk then asks the server with no
+`Authorization` header at all, as LM Studio and a llama.cpp server expect
+by default. A hosted provider without a key answers 401, which rests the
+offer a minute like any refusal (§5). A stored key that does not open, or
+was entered for another host, is not the same as none: the desk offers
+nothing until it is entered again or removed, and the page says so.
 
 **Who changes it.** An administrator, with a fresh sign-in for every
 change, as for a runner token: a new URL alone sends every player's text
@@ -336,8 +345,9 @@ the service starts as before.
 
 **Bound to its host.** The row keeps the host the key was entered for. A
 save that changes the host keeps no key: it carries a new one or none.
-Removing the key switches the assistant off. So the key leaves Central only
-in the `Authorization` header of a call to the host it was typed for.
+Removing the key leaves calls without one (until 4.12.2026 it switched the
+assistant off). So the key leaves Central only in the `Authorization`
+header of a call to the host it was typed for.
 
 **Reloading.** The row carries a revision that every save raises. After a
 save the service reads the row back and hands it to the desk, which takes

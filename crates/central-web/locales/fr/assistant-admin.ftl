@@ -2,13 +2,13 @@
 # provider, its key, the tiers and the limits.
 
 admin-assistant-title = Assistant
-assistant-admin-lead = L’assistant aide les joueurs en jeu : il écrit des filtres de recherche, prépare des tables et lit des decks. Central interroge le modèle choisi ici ; ce qu’un joueur demande va donc à ce fournisseur. Sans clé, il n’est proposé à personne.
+assistant-admin-lead = L’assistant aide les joueurs en jeu : il écrit des filtres de recherche, prépare des tables et lit des decks. Central interroge le modèle choisi ici ; ce qu’un joueur demande va donc à ce fournisseur. Une clé n’est nécessaire que si le fournisseur en demande une.
 assistant-admin-on = L’assistant est activé.
 assistant-admin-off = L’assistant est désactivé : le jeu ne le propose à personne.
 assistant-admin-changed = Dernier enregistrement : { $time }.
 assistant-admin-never = Jamais enregistré : ce sont les réglages par défaut.
 assistant-admin-enabled = Proposer l’assistant en jeu
-assistant-admin-enabled-hint = Il faut une clé et au moins un niveau.
+assistant-admin-enabled-hint = Il faut au moins un niveau.
 assistant-admin-provider = Fournisseur
 assistant-admin-api = Type d’API
 assistant-admin-api-hint = Chaque type parle le même dialecte chat-completions. En choisir un remplit son adresse et son nom.
@@ -19,12 +19,12 @@ assistant-admin-model = Modèle
 assistant-admin-model-hint = Le nom du modèle tel que le fournisseur l’écrit.
 assistant-admin-name = Nom affiché aux joueurs
 assistant-admin-name-hint = Affiché là où l’assistant répond, pour que les joueurs sachent qui lit leurs demandes.
-assistant-admin-key = Clé d’API
-assistant-admin-key-none = Aucune clé n’est enregistrée. Une clé est scellée à l’enregistrement et n’est plus jamais affichée.
+assistant-admin-key = Clé d’API (facultative)
+assistant-admin-key-none = Aucune clé n’est enregistrée : Central interroge le fournisseur sans clé, comme l’attendent les serveurs locaux tels que LM Studio. Une clé est scellée à l’enregistrement et n’est plus jamais affichée.
 assistant-admin-key-set = Une clé pour { $host } est enregistrée depuis { $time }. Laissez le champ vide pour la garder.
 assistant-admin-key-unreadable = Une clé pour { $host } est enregistrée, mais elle ne s’ouvre pas sur ce serveur. Saisissez-la à nouveau.
 assistant-admin-key-remove = Supprimer la clé enregistrée
-assistant-admin-key-needed = L’assistant a besoin d’une clé pour cette URL d’API.
+assistant-admin-key-needed = La clé enregistrée ne s’ouvre pas sur ce serveur. Saisissez-la à nouveau ou supprimez-la.
 assistant-admin-key-other-host = La clé enregistrée appartient à un autre hôte. Saisissez la clé pour cette URL d’API ou supprimez celle qui est enregistrée.
 assistant-admin-tiers = Niveaux
 assistant-admin-tiers-hint = Le joueur choisit un niveau pour chaque demande : une réponse rapide ou une réponse approfondie.

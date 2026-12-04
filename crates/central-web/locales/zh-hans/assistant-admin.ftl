@@ -2,13 +2,13 @@
 # provider, its key, the tiers and the limits.
 
 admin-assistant-title = 助手
-assistant-admin-lead = 助手在游戏中帮助玩家：编写搜索筛选、设置牌桌并读取套牌。Central 会询问这里选定的模型，因此玩家请求的内容会发送给该提供方。没有密钥时，不会向任何人提供。
+assistant-admin-lead = 助手在游戏中帮助玩家：编写搜索筛选、设置牌桌并读取套牌。Central 会询问这里选定的模型，因此玩家请求的内容会发送给该提供方。只有提供方要求时才需要密钥。
 assistant-admin-on = 助手已开启。
 assistant-admin-off = 助手已关闭：游戏不会向任何人提供。
 assistant-admin-changed = 最近保存：{ $time }。
 assistant-admin-never = 从未保存：这些是默认设置。
 assistant-admin-enabled = 在游戏中提供助手
-assistant-admin-enabled-hint = 需要一个密钥和至少一个档位。
+assistant-admin-enabled-hint = 需要至少一个档位。
 assistant-admin-provider = 提供方
 assistant-admin-api = API 类型
 assistant-admin-api-hint = 每种类型都使用同一种 chat-completions 格式。选择后会填入其地址和名称。
@@ -19,12 +19,12 @@ assistant-admin-model = 模型
 assistant-admin-model-hint = 按提供方的写法填写模型名称。
 assistant-admin-name = 玩家看到的名称
 assistant-admin-name-hint = 显示在助手回答的地方，让玩家知道谁在读取他们的请求。
-assistant-admin-key = API 密钥
-assistant-admin-key-none = 尚未保存密钥。密钥在保存时会被密封，之后不再显示。
+assistant-admin-key = API 密钥（可选）
+assistant-admin-key-none = 尚未保存密钥：Central 会不带密钥询问提供方，正如 LM Studio 等本地服务器所期望的那样。密钥在保存时会被密封，之后不再显示。
 assistant-admin-key-set = { $host } 的密钥自 { $time } 起已保存。留空即可保留。
 assistant-admin-key-unreadable = { $host } 的密钥已保存，但无法在此服务器上打开。请重新输入。
 assistant-admin-key-remove = 删除已保存的密钥
-assistant-admin-key-needed = 助手需要此 API URL 的密钥。
+assistant-admin-key-needed = 已保存的密钥无法在此服务器上打开。请重新输入或将其删除。
 assistant-admin-key-other-host = 已保存的密钥属于其他主机。请输入此 API URL 的密钥，或删除已保存的密钥。
 assistant-admin-tiers = 档位
 assistant-admin-tiers-hint = 玩家为每个请求选择一个档位：快速回答或深入回答。

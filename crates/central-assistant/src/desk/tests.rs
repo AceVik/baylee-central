@@ -34,7 +34,8 @@ impl Model for Scripted {
     fn call(&self, call: &Call<'_>) -> Result<Reply, Transport> {
         self.bodies.lock().unwrap().push((
             call.url.to_owned(),
-            call.key.expose().to_owned(),
+            call.key
+                .map_or_else(String::new, |key| key.expose().to_owned()),
             call.body.to_vec(),
         ));
         self.replies
@@ -202,7 +203,7 @@ fn failed(response: &api::Response) -> Option<Cause> {
 }
 
 #[test]
-fn nothing_is_offered_until_a_configuration_with_a_key_is_switched_on() {
+fn nothing_is_offered_until_a_configuration_is_switched_on() {
     let bench = bench();
     assert_eq!(bench.desk.offer(ME), Offer::none());
     assert_eq!(bench.declined(ME), Some(Declined::NotOffered));
@@ -211,13 +212,16 @@ fn nothing_is_offered_until_a_configuration_with_a_key_is_switched_on() {
     // off
     bench.desk.configure(configuration(1, Settings::default()));
     assert_eq!(bench.desk.offer(ME), Offer::none());
-    // on, without a key
+    // on, without a key: a server that wants none is offered as well
     bench.desk.configure(AssistantConfiguration {
         revision: 2,
         settings: settings(),
         key: None,
     });
-    assert_eq!(bench.desk.offer(ME), Offer::none());
+    assert_eq!(
+        bench.desk.offer(ME).tasks,
+        [Task::Search, Task::Table, Task::Deck]
+    );
     // on, with one
     bench.desk.configure(configuration(3, settings()));
     let offer = bench.desk.offer(ME);

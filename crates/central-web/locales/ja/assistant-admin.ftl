@@ -2,13 +2,13 @@
 # provider, its key, the tiers and the limits.
 
 admin-assistant-title = アシスタント
-assistant-admin-lead = アシスタントはゲーム内でプレイヤーを手伝います。検索フィルターを書き、テーブルを用意し、デッキを読み込みます。Centralはここで選んだモデルに問い合わせるため、プレイヤーの依頼内容はそのプロバイダーに送られます。キーがなければ誰にも提供されません。
+assistant-admin-lead = アシスタントはゲーム内でプレイヤーを手伝います。検索フィルターを書き、テーブルを用意し、デッキを読み込みます。Centralはここで選んだモデルに問い合わせるため、プレイヤーの依頼内容はそのプロバイダーに送られます。キーはプロバイダーが求める場合にだけ必要です。
 assistant-admin-on = アシスタントはオンです。
 assistant-admin-off = アシスタントはオフです。ゲームは誰にも提供しません。
 assistant-admin-changed = 最終保存：{ $time }
 assistant-admin-never = まだ保存されていません。これは初期設定です。
 assistant-admin-enabled = ゲームでアシスタントを提供する
-assistant-admin-enabled-hint = キーと、少なくとも1つのレベルが必要です。
+assistant-admin-enabled-hint = 少なくとも1つのレベルが必要です。
 assistant-admin-provider = プロバイダー
 assistant-admin-api = APIの種類
 assistant-admin-api-hint = どの種類も同じchat-completions形式で通信します。選ぶとアドレスと名前が入力されます。
@@ -19,12 +19,12 @@ assistant-admin-model = モデル
 assistant-admin-model-hint = プロバイダーが表記するとおりのモデル名。
 assistant-admin-name = プレイヤーに見える名前
 assistant-admin-name-hint = アシスタントが答える場所に表示され、依頼内容を誰が読むのかをプレイヤーに伝えます。
-assistant-admin-key = APIキー
-assistant-admin-key-none = キーは保存されていません。キーは保存時に封印され、二度と表示されません。
+assistant-admin-key = APIキー（任意）
+assistant-admin-key-none = キーは保存されていません。CentralはLM Studioのようなローカルサーバーが想定するとおり、キーなしでプロバイダーに問い合わせます。キーは保存時に封印され、二度と表示されません。
 assistant-admin-key-set = { $host } のキーが { $time } から保存されています。保持するには欄を空のままにしてください。
 assistant-admin-key-unreadable = { $host } のキーは保存されていますが、このサーバーでは開けません。もう一度入力してください。
 assistant-admin-key-remove = 保存されたキーを削除する
-assistant-admin-key-needed = このAPI URLにはアシスタント用のキーが必要です。
+assistant-admin-key-needed = 保存されたキーはこのサーバーでは開けません。もう一度入力するか、削除してください。
 assistant-admin-key-other-host = 保存されたキーは別のホスト用です。このAPI URL用のキーを入力するか、保存されたキーを削除してください。
 assistant-admin-tiers = レベル
 assistant-admin-tiers-hint = プレイヤーは依頼ごとにレベルを選びます。速い回答か、じっくり考えた回答かです。

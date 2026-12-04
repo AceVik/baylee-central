@@ -151,7 +151,8 @@ pub struct TierSettings {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Settings {
-    /// Whether anything is offered. On needs a key and an offered tier.
+    /// Whether anything is offered. On needs an offered tier; the key is
+    /// optional (a server that wants none is asked without).
     pub enabled: bool,
     /// The kind of API.
     pub api: ApiKind,
@@ -468,7 +469,7 @@ pub enum KeyChange {
         /// The key.
         value: ProviderKey,
     },
-    /// Remove the key; only with the assistant switched off.
+    /// Remove the key; the server is then asked without one.
     Remove,
 }
 

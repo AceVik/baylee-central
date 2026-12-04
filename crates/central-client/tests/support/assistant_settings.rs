@@ -210,12 +210,16 @@ pub(crate) fn run(
     assert_eq!(settings, Settings::default());
     assert_eq!(key, KeyState::default());
     assert_eq!(changed_at, None);
-    // On without a key: refused, and nothing changed.
-    assert_eq!(
-        desk.save(on(), KeyChange::Keep).err(),
-        Some(Error::Rejected)
-    );
-    assert_eq!(desk.read().2, None);
+    // On without a key: the key is optional (a server that wants none, such
+    // as LM Studio, is asked without one), so it saves and nothing is held.
+    assert!(matches!(
+        desk.save(on(), KeyChange::Keep),
+        Ok(Response::Done)
+    ));
+    let (settings, key, changed_at) = desk.read();
+    assert_eq!(settings, on());
+    assert_eq!(key, KeyState::default());
+    assert!(changed_at.is_some());
 
     // A key goes in once; the page learns its host and when.
     let value = ProviderKey::new(KEY.to_owned()).unwrap();

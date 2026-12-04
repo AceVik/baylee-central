@@ -2,13 +2,13 @@
 # provider, its key, the tiers and the limits.
 
 admin-assistant-title = Ассистент
-assistant-admin-lead = Ассистент помогает игрокам в игре: пишет фильтры поиска, настраивает столы и читает колоды. Central обращается к выбранной здесь модели, поэтому то, что просит игрок, уходит этому провайдеру. Без ключа он никому не предлагается.
+assistant-admin-lead = Ассистент помогает игрокам в игре: пишет фильтры поиска, настраивает столы и читает колоды. Central обращается к выбранной здесь модели, поэтому то, что просит игрок, уходит этому провайдеру. Ключ нужен, только если провайдер его требует.
 assistant-admin-on = Ассистент включён.
 assistant-admin-off = Ассистент выключен: игра никому его не предлагает.
 assistant-admin-changed = Последнее сохранение: { $time }.
 assistant-admin-never = Ещё не сохранялось: это значения по умолчанию.
 assistant-admin-enabled = Предлагать ассистента в игре
-assistant-admin-enabled-hint = Нужны ключ и хотя бы один уровень.
+assistant-admin-enabled-hint = Нужен хотя бы один уровень.
 assistant-admin-provider = Провайдер
 assistant-admin-api = Тип API
 assistant-admin-api-hint = Все типы говорят на одном диалекте chat-completions. Выбор типа заполняет его адрес и название.
@@ -19,12 +19,12 @@ assistant-admin-model = Модель
 assistant-admin-model-hint = Название модели так, как его пишет провайдер.
 assistant-admin-name = Название для игроков
 assistant-admin-name-hint = Видно там, где отвечает ассистент, чтобы игроки знали, кто читает их запросы.
-assistant-admin-key = Ключ API
-assistant-admin-key-none = Ключ не сохранён. При сохранении ключ запечатывается и больше никогда не показывается.
+assistant-admin-key = Ключ API (необязательно)
+assistant-admin-key-none = Ключ не сохранён: Central обращается к провайдеру без ключа, как ожидают локальные серверы вроде LM Studio. При сохранении ключ запечатывается и больше никогда не показывается.
 assistant-admin-key-set = Ключ для { $host } сохранён с { $time }. Оставьте поле пустым, чтобы сохранить его.
 assistant-admin-key-unreadable = Ключ для { $host } сохранён, но на этом сервере не открывается. Введите его снова.
 assistant-admin-key-remove = Удалить сохранённый ключ
-assistant-admin-key-needed = Ассистенту нужен ключ для этого URL API.
+assistant-admin-key-needed = Сохранённый ключ не открывается на этом сервере. Введите его снова или удалите.
 assistant-admin-key-other-host = Сохранённый ключ относится к другому хосту. Введите ключ для этого URL API или удалите сохранённый.
 assistant-admin-tiers = Уровни
 assistant-admin-tiers-hint = Игрок выбирает уровень для каждого запроса: быстрый ответ или обстоятельный.

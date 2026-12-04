@@ -2,13 +2,13 @@
 # provider, its key, the tiers and the limits.
 
 admin-assistant-title = 어시스턴트
-assistant-admin-lead = 어시스턴트는 게임에서 플레이어를 도와요. 검색 필터를 쓰고, 테이블을 준비하고, 덱을 읽어 와요. Central은 여기서 고른 모델에 물어보므로, 플레이어가 요청한 내용은 그 제공자에게 전달돼요. 키가 없으면 아무에게도 제공되지 않아요.
+assistant-admin-lead = 어시스턴트는 게임에서 플레이어를 도와요. 검색 필터를 쓰고, 테이블을 준비하고, 덱을 읽어 와요. Central은 여기서 고른 모델에 물어보므로, 플레이어가 요청한 내용은 그 제공자에게 전달돼요. 키는 제공자가 요구할 때만 필요해요.
 assistant-admin-on = 어시스턴트가 켜져 있어요.
 assistant-admin-off = 어시스턴트가 꺼져 있어요. 게임에서 아무에게도 제공하지 않아요.
 assistant-admin-changed = 마지막 저장: { $time }
 assistant-admin-never = 아직 저장하지 않았어요. 기본 설정이에요.
 assistant-admin-enabled = 게임에서 어시스턴트 제공
-assistant-admin-enabled-hint = 키와 하나 이상의 단계가 필요해요.
+assistant-admin-enabled-hint = 하나 이상의 단계가 필요해요.
 assistant-admin-provider = 제공자
 assistant-admin-api = API 종류
 assistant-admin-api-hint = 모든 종류가 같은 chat-completions 방식으로 통신해요. 하나를 고르면 주소와 이름이 채워져요.
@@ -19,12 +19,12 @@ assistant-admin-model = 모델
 assistant-admin-model-hint = 제공자가 쓰는 그대로의 모델 이름.
 assistant-admin-name = 플레이어에게 보이는 이름
 assistant-admin-name-hint = 어시스턴트가 답하는 곳에 표시되어, 요청 내용을 누가 읽는지 플레이어가 알 수 있어요.
-assistant-admin-key = API 키
-assistant-admin-key-none = 저장된 키가 없어요. 키는 저장할 때 봉인되고 다시는 표시되지 않아요.
+assistant-admin-key = API 키(선택)
+assistant-admin-key-none = 저장된 키가 없어요. Central은 LM Studio 같은 로컬 서버가 기대하는 대로 키 없이 제공자에게 물어봐요. 키는 저장할 때 봉인되고 다시는 표시되지 않아요.
 assistant-admin-key-set = { $host }용 키가 { $time }부터 저장되어 있어요. 유지하려면 칸을 비워 두세요.
 assistant-admin-key-unreadable = { $host }용 키가 저장되어 있지만 이 서버에서는 열리지 않아요. 다시 입력하세요.
 assistant-admin-key-remove = 저장된 키 삭제
-assistant-admin-key-needed = 이 API URL에는 어시스턴트용 키가 필요해요.
+assistant-admin-key-needed = 저장된 키가 이 서버에서 열리지 않아요. 다시 입력하거나 삭제하세요.
 assistant-admin-key-other-host = 저장된 키는 다른 호스트용이에요. 이 API URL용 키를 입력하거나 저장된 키를 삭제하세요.
 assistant-admin-tiers = 단계
 assistant-admin-tiers-hint = 플레이어는 요청마다 단계를 골라요. 빠른 답변이나 꼼꼼한 답변이에요.
