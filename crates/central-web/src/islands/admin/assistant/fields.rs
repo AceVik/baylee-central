@@ -43,7 +43,7 @@ pub(super) enum Wrong {
     Name,
     /// The key typed is not a key's shape.
     Key,
-    /// On, and no key stored or typed (or the stored one does not open).
+    /// On, and the stored key does not open: enter it again or remove it.
     KeyNeeded,
     /// The stored key belongs to another host than the address typed.
     KeyOtherHost,
@@ -193,16 +193,15 @@ impl Fields {
         } else if self.remove_key {
             KeyChange::Remove
         } else {
+            // The key is optional (owner, 4.12.2026): none at all asks the
+            // server without one; a stored one that does not open is entered
+            // again or removed, since Central offers nothing with it.
             match stored.host.as_deref() {
                 Some(held) if held != host => return Err(Wrong::KeyOtherHost),
                 Some(_) if stored.unreadable && self.enabled => return Err(Wrong::KeyNeeded),
-                None if self.enabled => return Err(Wrong::KeyNeeded),
                 _ => KeyChange::Keep,
             }
         };
-        if self.enabled && key == KeyChange::Remove {
-            return Err(Wrong::KeyNeeded);
-        }
         Ok((settings, key))
     }
 }
@@ -254,10 +253,11 @@ mod tests {
     }
 
     #[test]
-    fn switching_on_needs_a_key_for_the_address_typed() {
+    fn the_key_is_optional_but_never_another_host_s() {
         let mut fields = Fields::of(&Settings::default());
         fields.enabled = true;
-        assert_eq!(fields.request(&none()).err(), Some(Wrong::KeyNeeded));
+        // On without a key: the server is asked without one.
+        assert!(matches!(fields.request(&none()), Ok((_, KeyChange::Keep))));
         assert!(matches!(
             fields.request(&held("api.deepseek.com")),
             Ok((_, KeyChange::Keep))
@@ -278,10 +278,11 @@ mod tests {
         assert_eq!(fields.request(&none()).err(), Some(Wrong::Key));
         fields.key.clear();
         fields.remove_key = true;
-        assert_eq!(
-            fields.request(&held("api.deepseek.com")).err(),
-            Some(Wrong::KeyNeeded)
-        );
+        // Removed while on: asked without one from then on.
+        assert!(matches!(
+            fields.request(&held("api.deepseek.com")),
+            Ok((_, KeyChange::Remove))
+        ));
         fields.enabled = false;
         assert!(matches!(
             fields.request(&held("api.openai.com")),
@@ -299,6 +300,12 @@ mod tests {
         assert_eq!(
             with(|f| f.base_url = "http://api.deepseek.com".into()),
             Some(Wrong::Url)
+        );
+        // A model server on Central's machine or its private network is
+        // plain HTTP with a port; its key is another host's than DeepSeek's.
+        assert_eq!(
+            with(|f| f.base_url = "http://127.0.0.1:1234/v1".into()),
+            Some(Wrong::KeyOtherHost)
         );
         assert_eq!(with(|f| f.model = "a b".into()), Some(Wrong::Model));
         assert_eq!(

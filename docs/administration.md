@@ -339,9 +339,10 @@ of the key only the host it is bound to, when it was set and whether it
 opens on this server. `SetAssistantSettings { settings, key }` saves them
 with the recent password; `key` keeps the stored key, sets a new one, which
 Central seals for the base URL's host before it is stored, or removes it.
-A kept key never follows a changed address to another host, switching on
-needs a key and one tier offered, and removing the key switches the
-assistant off (`Rejected` otherwise, and nothing is written). Each save
+A kept key never follows a changed address to another host and switching
+on needs one tier offered (`Rejected` otherwise, and nothing is written);
+the key is optional (owner, 4.12.2026), so on without one, or with it
+removed, asks the server without a key. Each save
 writes `assistant.settings_changed`; no answer and no event carries the
 key.
 

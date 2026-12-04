@@ -35,7 +35,7 @@ macro_rules! migrations {
 
 /// Every migration, in the order they are applied. Append only: a database records
 /// the names it ran, and one it ran is never run again or removed.
-const MIGRATIONS: [Migration; 58] = migrations![
+const MIGRATIONS: [Migration; 59] = migrations![
     "m20261019_000001_pending_accounts",
     "m20261019_000002_native_accounts",
     "m20261019_000003_ticket_purpose",
@@ -94,6 +94,7 @@ const MIGRATIONS: [Migration; 58] = migrations![
     "m20261128_000057_ai_global_seats",
     "m20261129_000058_ai_searches",
     "m20261202_000059_assistant_settings",
+    "m20261204_000060_assistant_local_servers",
 ];
 
 /// The history table exactly as `sea-orm-migration` 2.0.4 created it
@@ -217,7 +218,7 @@ mod tests {
 
     #[test]
     fn the_list_is_ordered_unique_and_shaped() {
-        assert_eq!(MIGRATIONS.len(), 58);
+        assert_eq!(MIGRATIONS.len(), 59);
         for pair in MIGRATIONS.windows(2) {
             // the history is read in this order, so the list must be in it too
             assert!(pair[0].name < pair[1].name, "{}", pair[1].name);
@@ -249,7 +250,7 @@ mod tests {
     #[test]
     fn only_the_list_s_beginning_is_a_history() {
         let all: Vec<&str> = MIGRATIONS.iter().map(|m| m.name).collect();
-        assert_eq!(pending(&[], &MIGRATIONS).map(<[_]>::len), Some(58));
+        assert_eq!(pending(&[], &MIGRATIONS).map(<[_]>::len), Some(59));
         assert_eq!(
             pending(&recorded(&all[..31]), &MIGRATIONS).map(|rest| rest[0].name),
             Some("m20261119_000033_presence")
@@ -509,9 +510,9 @@ mod tests {
     #[test]
     fn assistant_settings_migration_only_adds_its_row() {
         let m = MIGRATIONS
-            .last()
+            .iter()
+            .find(|m| m.name == "m20261202_000059_assistant_settings")
             .expect("assistant settings migration is present");
-        assert_eq!(m.name, "m20261202_000059_assistant_settings");
         for said in [
             "CREATE TABLE central_identity.assistant_settings",
             "singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton)",
@@ -539,6 +540,49 @@ mod tests {
             "ALTER",
             "key text",
             "api_key",
+        ] {
+            assert!(!statements.contains(absent), "{absent}");
+        }
+    }
+
+    /// Local model servers for the assistant: the base URL's CHECK takes
+    /// `http://` beside `https://` at the same lengths, the key is no longer
+    /// needed to switch on, and nothing else changes.
+    #[test]
+    fn assistant_local_servers_migration_only_widens_two_rules() {
+        let m = MIGRATIONS
+            .iter()
+            .find(|m| m.name == "m20261204_000060_assistant_local_servers")
+            .expect("local servers migration is present");
+        for said in [
+            "DROP CONSTRAINT assistant_settings_base_url_check,",
+            "ADD CONSTRAINT assistant_settings_base_url_check CHECK (",
+            "(base_url LIKE 'https://%' OR base_url LIKE 'http://%')",
+            "AND char_length(base_url) BETWEEN 12 AND 200),",
+            "DROP CONSTRAINT assistant_on_needs_key;",
+        ] {
+            assert!(m.sql.contains(said), "{said}");
+        }
+        let statements = m
+            .sql
+            .lines()
+            .filter(|line| !line.trim_start().starts_with("--"))
+            .collect::<String>();
+        assert_eq!(statements.matches(';').count(), 1, "one statement");
+        assert!(statements.starts_with("ALTER TABLE central_identity.assistant_settings"));
+        assert_eq!(statements.matches("DROP").count(), 2, "two dropped CHECKs");
+        // A key is still only ever whole, and a tier still needed.
+        for kept in ["assistant_key_whole", "assistant_on_needs_tier"] {
+            assert!(!statements.contains(kept), "{kept}");
+        }
+        for absent in [
+            "GRANT",
+            "UPDATE",
+            "INSERT",
+            "DELETE",
+            "DROP TABLE",
+            "DROP COLUMN",
+            "DEFAULT",
         ] {
             assert!(!statements.contains(absent), "{absent}");
         }

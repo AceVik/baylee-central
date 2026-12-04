@@ -133,8 +133,8 @@ async fn read(db: &impl ConnectionTrait, lock: bool) -> Result<StoredAssistant, 
 /// The audit's detail: the numbers, the switches, the kind, the base URL's
 /// host and what became of the key. Never the key, the path, the model or
 /// the display name. Each string in it has a closed shape (the kind's and
-/// the effort's words, and a DNS name of `a-z 0-9 . -` that `base_url_host`
-/// checked), so none needs escaping.
+/// the effort's words, and a host of `a-z 0-9 . - : [ ]` with its port that
+/// `base_url_host` checked), so none needs escaping.
 fn detail(settings: &Settings, host: &str, key: &KeyWrite) -> String {
     let mut text = format!(
         "{{\"enabled\":{},\"api\":\"{}\",\"host\":\"{host}\",\"key\":\"{}\",\"tiers\":[",
@@ -191,9 +191,9 @@ impl AccountStore {
     ///
     /// # Errors
     /// `Rejected` without a fresh administrator's session, for settings out
-    /// of range, for a kept key whose host is not the new base URL's, for a
-    /// seal made for another host, and for switching on without a key;
-    /// storage failure.
+    /// of range, for a kept key whose host is not the new base URL's and for
+    /// a seal made for another host; storage failure. The key is optional
+    /// (owner, 4.12.2026): on without one asks the server without a key.
     pub async fn set_assistant_settings(
         &self,
         browser: &Token,
@@ -217,9 +217,6 @@ impl AccountStore {
             KeyWrite::Set { .. } => return Err(Error::Rejected),
             KeyWrite::Remove => (None, None, false),
         };
-        if settings.enabled && sealed.is_none() {
-            return Err(Error::Rejected);
-        }
         let tier_value = |tier: &TierSettings| -> Result<[sea_orm::Value; 4], Error> {
             Ok([
                 tier.offered.into(),

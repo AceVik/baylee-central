@@ -22,15 +22,22 @@ fn a_base_url_is_https_to_a_named_host_and_a_plain_path() {
     for good in [
         "https://api.deepseek.com",
         "https://api.deepseek.com/v1",
+        "https://api.deepseek.com:8443/v1",
         "https://generativelanguage.googleapis.com/v1beta/openai",
         "https://llm.example.org/api/v1.2_x~y",
     ] {
         assert!(base_url_shape(good), "{good}");
+        assert!(!base_url_local(good), "{good}");
     }
     for bad in [
         "http://api.deepseek.com/v1",
         "https://api.deepseek.com/v1/",
-        "https://api.deepseek.com:8443/v1",
+        "https://api.deepseek.com:0/v1",
+        "https://api.deepseek.com:08443/v1",
+        "https://api.deepseek.com:65536/v1",
+        "https://api.deepseek.com:/v1",
+        "https://api.deepseek.com:x/v1",
+        "https://api.deepseek.com:443:443/v1",
         "https://user@api.deepseek.com/v1",
         "https://127.0.0.1/v1",
         "https://[::1]/v1",
@@ -55,7 +62,82 @@ fn a_base_url_is_https_to_a_named_host_and_a_plain_path() {
         base_url_host("https://generativelanguage.googleapis.com/v1beta/openai"),
         Some("generativelanguage.googleapis.com")
     );
-    assert_eq!(base_url_host("https://evil.example.com:444"), None);
+    // The port is part of what a key is bound to.
+    assert_eq!(
+        base_url_host("https://llm.example.com:8443/v1"),
+        Some("llm.example.com:8443")
+    );
+    assert_eq!(base_url_host("https://evil.example.com:65536"), None);
+}
+
+#[test]
+fn a_local_base_url_is_http_to_this_machine_or_its_private_network() {
+    for (good, host) in [
+        ("http://localhost:1234/v1", "localhost:1234"),
+        ("http://localhost/v1", "localhost"),
+        ("http://127.0.0.1:1234/v1", "127.0.0.1:1234"),
+        ("http://127.8.9.10:65535", "127.8.9.10:65535"),
+        ("http://10.0.0.7:11434/v1", "10.0.0.7:11434"),
+        ("http://172.16.0.1:8080/v1", "172.16.0.1:8080"),
+        ("http://172.31.255.254:1/v1", "172.31.255.254:1"),
+        ("http://192.168.178.20:1234/v1", "192.168.178.20:1234"),
+        ("http://[::1]:1234/v1", "[::1]:1234"),
+        ("http://[::1]/v1", "[::1]"),
+        ("http://100.101.102.103:1234/v1", "100.101.102.103:1234"),
+        (
+            "http://[fd7a:115c:a1e0::1]:1234/v1",
+            "[fd7a:115c:a1e0::1]:1234",
+        ),
+    ] {
+        assert!(base_url_shape(good), "{good}");
+        assert!(base_url_local(good), "{good}");
+        assert_eq!(base_url_host(good), Some(host), "{good}");
+    }
+    for bad in [
+        // a public or a named host is https or nothing
+        "http://8.8.8.8:1234/v1",
+        "http://api.deepseek.com:1234/v1",
+        "http://lmstudio.lan:1234/v1",
+        "http://LOCALHOST:1234/v1",
+        "http://localhost.:1234/v1",
+        // where a cloud host answers about itself, and what is no host
+        "http://169.254.169.254/latest",
+        "http://[fe80::1]:1234/v1",
+        "http://0.0.0.0:1234/v1",
+        "http://[::]:1234/v1",
+        "http://255.255.255.255:1234/v1",
+        "http://100.128.0.1:1234/v1",
+        "http://100.63.255.255:1234/v1",
+        "http://172.32.0.1:1234/v1",
+        // a private address only as Rust prints it
+        "http://127.1:1234/v1",
+        "http://0177.0.0.1:1234/v1",
+        "http://127.000.000.001:1234/v1",
+        "http://2130706433:1234/v1",
+        "http://[::ffff:127.0.0.1]:1234/v1",
+        "http://[0:0:0:0:0:0:0:1]:1234/v1",
+        "http://[FD00::1]:1234/v1",
+        "http://::1:1234/v1",
+        "http://[::1:1234/v1",
+        "http://[::1]x:1234/v1",
+        "http://[::1%25lo]:1234/v1",
+        // a port, a path and nothing else
+        "http://localhost:0/v1",
+        "http://localhost:01234/v1",
+        "http://localhost:123456/v1",
+        "http://localhost:1234/v1/",
+        "http://localhost:1234/v1?x=1",
+        "http://localhost:1234/../v1",
+        "http://user@localhost:1234/v1",
+        "http://user:pass@localhost:1234/v1",
+        "http://",
+        "ftp://localhost:1234/v1",
+        "HTTP://localhost:1234/v1",
+    ] {
+        assert!(!base_url_shape(bad), "{bad}");
+        assert!(!base_url_local(bad), "{bad}");
+        assert_eq!(base_url_host(bad), None, "{bad}");
+    }
 }
 
 #[test]
@@ -68,6 +150,10 @@ fn every_setting_is_held_to_its_range() {
     assert_eq!(
         with(|s| s.base_url = "http://x.example".into()),
         Err(Fault::Url)
+    );
+    assert_eq!(
+        with(|s| s.base_url = "http://127.0.0.1:1234/v1".into()),
+        Ok(())
     );
     assert_eq!(with(|s| s.model = String::new()), Err(Fault::Line("model")));
     assert_eq!(

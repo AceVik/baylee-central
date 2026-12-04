@@ -209,7 +209,7 @@ mod tests {
         let reply = Fake
             .call(&Call {
                 url: "https://fake.invalid/v1/chat/completions",
-                key: &key,
+                key: Some(&key),
                 body: &body,
                 within: Duration::from_secs(1),
             })

@@ -55,10 +55,11 @@ impl Clock for SystemClock {
     }
 }
 
-/// A configuration the desk offers: switched on, with a key.
+/// A configuration the desk offers: switched on, with the key where one is
+/// set (a server that wants none, such as LM Studio, is asked without).
 struct Configured {
     settings: Settings,
-    key: ProviderKey,
+    key: Option<ProviderKey>,
 }
 
 enum Stage {
@@ -273,7 +274,7 @@ impl<M: Model> Shared<M> {
         let body = provider::body(settings, tier, ask.task(), prompt);
         let call = Call {
             url: &url,
-            key: &configured.key,
+            key: configured.key.as_ref(),
             body: &body,
             within,
         };
@@ -477,12 +478,8 @@ impl<M: Model> AssistantDesk for Desk<M> {
             return;
         }
         state.revision = Some(revision);
-        state.configured = match key {
-            Some(key) if settings.enabled && settings.check().is_ok() => {
-                Some(Arc::new(Configured { settings, key }))
-            }
-            _ => None,
-        };
+        state.configured = (settings.enabled && settings.check().is_ok())
+            .then(|| Arc::new(Configured { settings, key }));
         // A save is the administrator's answer to a provider that refused:
         // offer again at once.
         state.resting_until = None;

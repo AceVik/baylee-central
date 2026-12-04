@@ -5,7 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 license.workspace = true
-description = "Central's bounded outbound HTTPS: public addresses only, pinned at resolution, no redirects"
+description = "Central's bounded outbound HTTP(S): public addresses only, or local ones where named, pinned at resolution, no redirects"
 
 [lints]
 workspace = true

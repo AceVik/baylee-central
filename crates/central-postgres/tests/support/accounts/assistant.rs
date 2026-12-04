@@ -1,9 +1,9 @@
-//! Migration 000059's assistant settings: an administrator reads the
-//! defaults and saves with a fresh sign-in; a kept key never follows the
-//! base URL to another host, nor is a seal stored for a host it was not
-//! made for; switching on needs a key; nobody else reads or writes; and the
-//! audit names the host and the key's fate, never the key, the model or the
-//! path.
+//! Migration 000059's assistant settings, with 000060's local servers: an
+//! administrator reads the defaults and saves with a fresh sign-in; a kept
+//! key never follows the base URL to another host (or port), nor is a seal
+//! stored for a host it was not made for; the key is optional; nobody
+//! else reads or writes; and the audit names the host and the key's fate,
+//! never the key, the model or the path.
 use super::admin::{age, browser};
 use super::{AccountStore, Error, Identity, ServerKeys, Token, enroll};
 use central_api::assistant::settings::{ApiKind, Settings};
@@ -173,8 +173,10 @@ async fn guarded(operator: &DatabaseConnection) {
     );
     for (statement, constraint) in [
         (
-            "UPDATE central_identity.assistant_settings SET enabled = true",
-            "assistant_on_needs_key",
+            "UPDATE central_identity.assistant_settings
+             SET enabled = true, low_offered = false, medium_offered = false,
+                 high_offered = false",
+            "assistant_on_needs_tier",
         ),
         (
             "UPDATE central_identity.assistant_settings
@@ -186,7 +188,7 @@ async fn guarded(operator: &DatabaseConnection) {
             "assistant_key_whole",
         ),
         (
-            "UPDATE central_identity.assistant_settings SET base_url = 'http://api.deepseek.com/v1'",
+            "UPDATE central_identity.assistant_settings SET base_url = 'ftp://api.deepseek.com/v1'",
             "assistant_settings_base_url_check",
         ),
         (
@@ -204,9 +206,9 @@ async fn guarded(operator: &DatabaseConnection) {
     }
 }
 
-/// Each refusal before anything is written: settings out of range, on
-/// without a key, on with the key removed, a seal for another host, no
-/// tier offered. The row stays as it was.
+/// Each refusal before anything is written: settings out of range, plain
+/// HTTP to a public name, a seal for another host, no tier offered. The row
+/// stays as it was.
 async fn refused_before_writing(store: &AccountStore, cookie: &Token, revision: i64) {
     let out_of_range = Settings {
         running: 0,
@@ -223,8 +225,6 @@ async fn refused_before_writing(store: &AccountStore, cookie: &Token, revision: 
     for (settings, key) in [
         (out_of_range, KeyWrite::Keep),
         (plain_http, KeyWrite::Keep),
-        (on_deepseek(), KeyWrite::Keep),
-        (on_deepseek(), KeyWrite::Remove),
         (on_deepseek(), set(0x5a, "api.openai.com")),
         (no_tier, set(0x5a, "api.deepseek.com")),
     ] {
@@ -243,8 +243,8 @@ async fn refused_before_writing(store: &AccountStore, cookie: &Token, revision: 
 }
 
 /// A kept key does not follow the base URL to another host, while on or
-/// off; a key for the new host goes in its place, and a removed key leaves
-/// the assistant off.
+/// off; a key for the new host goes in its place; a local server binds its
+/// key to its port; and a key may be removed, or never set, while on.
 async fn moving_host(store: &AccountStore, cookie: &Token, revision: &mut i64) {
     let openai = |enabled| Settings {
         enabled,
@@ -284,11 +284,53 @@ async fn moving_host(store: &AccountStore, cookie: &Token, revision: &mut i64) {
         (key.sealed, key.host.as_str()),
         (seal(0x6b), "api.openai.com")
     );
-    // Removed, and off with it; then a host without a key is free to change.
+    // A model server on Central's own machine: plain HTTP with a port, its
+    // key bound to the host and the port, so another port keeps no key.
+    let local = |port: u16| Settings {
+        enabled: true,
+        api: ApiKind::Compatible,
+        base_url: format!("http://127.0.0.1:{port}/v1"),
+        provider: "LM Studio".into(),
+        model: MODEL.into(),
+        ..Settings::default()
+    };
     *revision += 1;
     assert_eq!(
         store
-            .set_assistant_settings(cookie, &openai(false), KeyWrite::Remove)
+            .set_assistant_settings(cookie, &local(1234), set(0x7c, "127.0.0.1:1234"))
+            .await,
+        Ok(*revision)
+    );
+    let held = store.admin_assistant_settings(cookie).await.unwrap();
+    assert_eq!(held.settings, local(1234));
+    let key = held.key.expect("the local server's key");
+    assert_eq!(
+        (key.sealed, key.host.as_str()),
+        (seal(0x7c), "127.0.0.1:1234")
+    );
+    assert_eq!(
+        store
+            .set_assistant_settings(cookie, &local(1235), KeyWrite::Keep)
+            .await
+            .err(),
+        Some(Error::Rejected)
+    );
+    // Removed while on: the key is optional, so the server is asked without
+    // one; then a host without a key is free to change.
+    *revision += 1;
+    assert_eq!(
+        store
+            .set_assistant_settings(cookie, &openai(true), KeyWrite::Remove)
+            .await,
+        Ok(*revision)
+    );
+    let keyless = store.admin_assistant_settings(cookie).await.unwrap();
+    assert_eq!(keyless.settings, openai(true));
+    assert!(keyless.key.is_none());
+    *revision += 1;
+    assert_eq!(
+        store
+            .set_assistant_settings(cookie, &local(1235), KeyWrite::Keep)
             .await,
         Ok(*revision)
     );
@@ -352,7 +394,9 @@ async fn audited(operator: &DatabaseConnection, admin: Identity, saves: i64) {
             "set@api.deepseek.com",
             "kept@api.deepseek.com",
             "set@api.openai.com",
+            "set@127.0.0.1:1234",
             "removed@api.openai.com",
+            "kept@127.0.0.1:1235",
             "kept@api.deepseek.com",
         ]
     );
