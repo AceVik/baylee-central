@@ -728,3 +728,16 @@
     transform: scaleX(0);
   }
 }
+
+/* ---- what lies far below waits ---------------------------------------------
+   A band below the hero is styled, laid out and painted when it comes near
+   the screen, not while the page opens: the first pass then handles the
+   header, the hero and the band beside it (some 280 elements of 1,100).
+   PageSpeed counted that pass as blocking time. `auto` keeps a band's
+   height once it was drawn, so nothing above moves when it is drawn again;
+   boot.js asks only bands that reach the first screen where their parts
+   stand, which would draw the rest at once. */
+.hero ~ .band {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 50rem;
+}

@@ -150,11 +150,14 @@ fn hero(cx: &Context<'_>) -> impl IntoView + use<> {
             <div class="hero-inner">
                 <button type="button" class="memorial-open" commandfor="album" command="show-modal" aria-haspopup="dialog">
                     <span class="halo" aria-hidden="true"></span>
+                    // `sizes` says the width `.hero-logo` is drawn at
+                    // (hero.css): a phone then takes the 480 file, not the
+                    // 960 one at three times the bytes before its first paint
                     <img
                         class="hero-logo"
                         src=assets.url("img/logo-960.webp")
                         srcset=format!("{} 480w, {} 960w", assets.url("img/logo-480.webp"), assets.url("img/logo-960.webp"))
-                        sizes="(min-width: 30rem) 19.5rem, 72vw"
+                        sizes="(max-width: 480px) min(15.5rem, 78vw), min(19.5rem, 72vw)"
                         width="960"
                         height="400"
                         alt=""

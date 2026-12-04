@@ -1980,3 +1980,71 @@ dependency, no tool.
   the messenger, the dialogs and the service worker's update among them.
 - **CI** lints the administration's module in a step of its own (`cargo
   clippy … --all-features`), beside the public one's.
+
+## 28. As built: the start page's last PageSpeed points (04.12.2026)
+
+PageSpeed Insights gave `https://baylee.app/` 98 on desktop and on phones
+(Lighthouse 13, field data not yet enough). The two missing points had
+different causes:
+
+- **Phone: the largest paint at 2.4 s.** The largest paint is the hero's
+  logo. Its `sizes` said `72vw`, the desktop rule, while `hero.css` draws
+  it at `min(15.5rem, 78vw)` below 480 px; at a phone's density of 2.6 to
+  3 the browser took the 960 file (122 kB) where the 480 one (41 kB)
+  covers the drawn width. The header's icon is drawn at 2.15rem and was
+  offered only at 192 px (17 kB). Lighthouse's simulation counts every
+  request that ends before the largest paint, so both counted in full.
+- **Desktop: 110 ms of blocking time.** The start page has some 1,100
+  elements. While it opens, the browser styles all of them twice in full:
+  once for the first paint and once when the web fonts arrive (a loaded
+  font invalidates every element's style). `boot.js` then asked every
+  `.reveal` part where it stands, which laid out every band down to the
+  footer. Under PageSpeed's throttling each full pass is a long task.
+
+What changed:
+
+- `home.rs`: the logo's `sizes` is
+  `(max-width: 480px) min(15.5rem, 78vw), min(19.5rem, 72vw)`, the two
+  widths `hero.css` draws it at. A phone now fetches the 480 file.
+- `shell.rs`: the header's icon has a 96 px file beside the 192 one
+  (`assets/img/icon-96.webp`, 5,534 bytes, from the same source as the 192
+  file; `docs/assets-sunlight.md`) with `sizes="2.15rem"`. The service
+  worker's offline list (`xtask/src/site.rs`) holds both.
+- `home.css`: every band after the hero has `content-visibility: auto`
+  with `contain-intrinsic-size: auto 50rem`. A band is styled, laid out
+  and painted when it comes near the screen; `auto` keeps the height it
+  was drawn at, so drawing it again later moves nothing above it.
+- `boot.ts`: the reveal loop asks a part where it stands only when its
+  band reaches the first screen. Asking a part further down would lay its
+  band out at once and undo the waiting. What is marked seen is the same
+  set as before, at every size measured (PageSpeed's desktop, 1350 × 2200,
+  Pixel 7).
+
+Measured locally (Chromium, the live site mirrored with the changed files
+substituted, 4 × CPU slowdown as PageSpeed applies it):
+
+- The largest style pass at load touched 1,137 elements (60 to 115 ms)
+  before and 281 after (20 to 45 ms). The second full pass after the fonts
+  arrive is gone with it, and so are the layouts `boot.js` forced. Whole-page
+  blocking time under the local slowdown varied too much from run to run to
+  quote one figure; PageSpeed itself varies by a few points between runs.
+- On a phone, 92 kB less is fetched before the largest paint (logo
+  122 → 41 kB, icon 17 → 5.5 kB).
+
+Looked at and kept: `font-size-adjust: from-font` (`base.css`) is
+inherited and makes every style pass about 2.5 × as expensive. It also sets
+the type: without it Inter draws 7 % larger and bold Literata 1 % larger,
+and setting it only on the sans and mono rules still moved the headings by
+about 1 %. With the bands waiting, the first passes style a quarter of the
+elements they did, so the type stays as it is.
+
+Checked against the live site (the same mirror, before and after): the
+page's final height is the same (desktop 7,983 px, phone 14,333 px);
+screen by screen the pictures differ by at most 2 device pixels of
+sub-pixel placement; scrolling down with the wheel shows the same layout
+shifts as live and no new ones.
+
+Tests: `crates/central-web/tests/first_paint.rs` reads the widths from
+`hero.css` and `header.css` and checks that the rendered start page's
+`sizes` says them, that both files are offered, and that the bands below
+the hero keep `content-visibility: auto` with an `auto` intrinsic size.
