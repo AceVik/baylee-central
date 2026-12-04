@@ -633,3 +633,38 @@ The connection check on the administration's page is its own change
   tier raised, a high one kept, the settings' bounds), the desk (a link
   not offered), the development model through the real reading, and the
   real-HTTP suite, which now also asks a deck and is given 60 s.
+
+## Implementation pass 5: wider limits, the day's counts, the page reworked (4.12.2026)
+
+The owner asked for higher limits, the powers of two to choose from, and a
+page with figures (§5 holds the ranges and what a client is told of a
+tier's time).
+
+- **`central-api`**: the ranges' tops (`MAX_TOKENS`, `MAX_TIER_SECS`,
+  `MAX_DAILY_PER_ACCOUNT`, `MAX_RUNNING`, `MAX_DAILY_ALL`), and
+  `said_secs`, which says a tier's time to a client as at most
+  `MAX_WITHIN_SECS`. The administration's `AssistantSettings` answer
+  carries `usage` where a desk counts (`Usage`: offered, resting, the
+  requests today, the accounts that asked today, the requests running),
+  absent on the wire otherwise, so an older page reads the answer as
+  before. The counts name no account and no request.
+- **`central-migration`, `central-postgres`**: migration 000061 widens the
+  table's CHECKs ([PostgreSQL](postgresql.md)); the store's suite saves the
+  top of every range and is refused one above each.
+- **`central-assistant`**: the desk answers `usage` from the state it
+  already keeps for its budgets, and says `said_secs` in an offer and in a
+  started job.
+- **`central-web`**: the page opens with four figures (the state in
+  words, the provider, the key, the requests today against the day's
+  budget with the accounts and the running requests under it), read again
+  on request without emptying the form. A number is a field with the list
+  of the powers of two in its range (`islands/number.rs`), typed freely or
+  chosen; the three tiers stand side by side; the save bar says that
+  something is unsaved and offers to discard it. An assistant that is
+  switched on and not offered (no model answers, or the key does not open
+  here) is said in the state's figure in the fault colour.
+- **Tests**: the ranges and `said_secs` (`central-api`), the desk's counts
+  and the time it says, the store's CHECKs, and the page in a browser
+  against a stand-in (`admin-assistant.spec.ts`: the figures, the list by
+  pointer and by keyboard, the top of every range saved, a number outside
+  its range not sent, the counts read again).
