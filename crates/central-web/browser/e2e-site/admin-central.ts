@@ -201,8 +201,8 @@ export type World = {
   aiPlayers: unknown[];
   /** A read that is refused or unanswered instead, by its action. */
   failing: Record<string, number>;
-  /** The assistant's settings and what Central says of its key (docs/assistant.md §8); the key itself the stand-in keeps apart, as Central seals it. */
-  assistant: { settings: AssistantSettings; key: { host: string | null; set_at: number | null; unreadable: boolean }; changed_at: number | null };
+  /** The assistant's settings, what Central says of its key and what its running service counts today (docs/assistant.md §8); the key itself the stand-in keeps apart, as Central seals it. */
+  assistant: { settings: AssistantSettings; key: { host: string | null; set_at: number | null; unreadable: boolean }; changed_at: number | null; usage?: AssistantUsage };
   /** The key the last save set, never answered back. */
   assistantKey: string | null;
 };
@@ -213,7 +213,10 @@ export type AssistantSettings = {
   tiers: AssistantTier[]; daily_per_account: number; running: number; daily_all: number;
 };
 
-/** Central's defaults (migration 000059). */
+/** What the running service says of the day: whether players are offered the assistant now, whether the provider rests, and the day's counts. */
+export type AssistantUsage = { offered: boolean; resting: boolean; today: number; accounts: number; running: number };
+
+/** Central's defaults (migration 000059), on a service that counted nothing yet. */
 export const ASSISTANT = (): World["assistant"] => ({
   settings: {
     enabled: false, api: "deep_seek", base_url: "https://api.deepseek.com/v1", model: "deepseek-flash", provider: "DeepSeek",
@@ -226,6 +229,7 @@ export const ASSISTANT = (): World["assistant"] => ({
   },
   key: { host: null, set_at: null, unreadable: false },
   changed_at: null,
+  usage: { offered: false, resting: false, today: 0, accounts: 0, running: 0 },
 });
 
 export const world = (more: Partial<World> = {}): World => ({
@@ -364,7 +368,9 @@ function change(w: World, asked: Asked, answer: Answer, done: (other: boolean) =
       } else if (key.host !== null && key.host !== host) {
         return refused(401);
       }
-      w.assistant = { settings, key, changed_at: THEN };
+      // the running service takes a save at once: offered where it is on, and no longer resting
+      const usage = w.assistant.usage && { ...w.assistant.usage, offered: settings.enabled, resting: false };
+      w.assistant = { settings, key, changed_at: THEN, ...(usage ? { usage } : {}) };
       made = true;
       break;
     }
@@ -461,42 +467,60 @@ function admin(w: World, asked: Asked, answer: Answer, done: (other: boolean) =>
   }
 }
 
+/** How many requests of one address Central answers at a time; one more is refused as busy (`IN_FLIGHT`, central-http's browser.rs). */
+const IN_FLIGHT = 4;
+/** How long the stand-in holds an answer, in milliseconds: requests a page sends at once are in flight together, as against a real Central. */
+const HELD = 20;
+
 function central(seen: Body[], w: World) {
-  return (route: Route) => {
+  let flying = 0;
+  return async (route: Route) => {
     const request = route.request();
     expect(request.headers()["x-baylee-central"]).toBe("1");
     // nothing typed or shown travels in an address
     expect(new URL(request.url()).search).toBe("");
     const body = JSON.parse(request.postData() ?? "{}") as Body;
     seen.push(body);
-    const json = (value: unknown) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(value) });
-    const refused = (status: number) => route.fulfill({ status, body: "account request rejected\n" });
-    if (w.gone) return refused(401);
-    const now = Math.floor(Date.now() / 1000);
-    switch (body.operation) {
-      case "account_summary":
-        return json({
-          result: "account_summary", identity: { account: w.as, epoch: 1 }, username: "chef", display_name: "Chef", tag: 0x0c4e,
-          source: "registered", recovery: true, admin: w.admin, signed_in_at: w.stale ? now - 3600 : now - 60, expires_at: FAR,
-        });
-      case "admin":
-        return admin(
-          w, body.request ?? {}, (value) => json({ result: "admin", answer: value }),
-          (other) => json(other ? { result: "renewed", expires_at: FAR } : { result: "done" }), refused, () => route.abort(),
-        );
-      case "login_start":
-        return json({ result: "login_challenge", attempt: Array(32).fill(7), message: Array.from({ length: 320 }, (_, i) => (i * 37) % 251) });
-      case "login_finish":
-        // a sign-in once more: the session's password is fresh again
-        w.stale = false;
-        return json({
-          result: "browser_session", identity: { account: w.as, epoch: 1 }, username: "chef",
-          wrapped_master: Array(73).fill(9), expires_at: FAR,
-        });
-      default:
-        return refused(401);
+    if (flying >= IN_FLIGHT) return route.fulfill({ status: 429, body: "busy\n" });
+    flying += 1;
+    try {
+      await new Promise((resolve) => setTimeout(resolve, HELD));
+      await answered(route, body, w);
+    } finally {
+      flying -= 1;
     }
   };
+}
+
+/** What Central answers `body`. */
+function answered(route: Route, body: Body, w: World) {
+  const json = (value: unknown) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(value) });
+  const refused = (status: number) => route.fulfill({ status, body: "account request rejected\n" });
+  if (w.gone) return refused(401);
+  const now = Math.floor(Date.now() / 1000);
+  switch (body.operation) {
+    case "account_summary":
+      return json({
+        result: "account_summary", identity: { account: w.as, epoch: 1 }, username: "chef", display_name: "Chef", tag: 0x0c4e,
+        source: "registered", recovery: true, admin: w.admin, signed_in_at: w.stale ? now - 3600 : now - 60, expires_at: FAR,
+      });
+    case "admin":
+      return admin(
+        w, body.request ?? {}, (value) => json({ result: "admin", answer: value }),
+        (other) => json(other ? { result: "renewed", expires_at: FAR } : { result: "done" }), refused, () => route.abort(),
+      );
+    case "login_start":
+      return json({ result: "login_challenge", attempt: Array(32).fill(7), message: Array.from({ length: 320 }, (_, i) => (i * 37) % 251) });
+    case "login_finish":
+      // a sign-in once more: the session's password is fresh again
+      w.stale = false;
+      return json({
+        result: "browser_session", identity: { account: w.as, epoch: 1 }, username: "chef",
+        wrapped_master: Array(73).fill(9), expires_at: FAR,
+      });
+    default:
+      return refused(401);
+  }
 }
 
 /** The sign-in once more, canned: the stand-in's OPAQUE answers are none. */
@@ -564,6 +588,12 @@ export async function tabs(page: Page, from: Locator, stops: Locator[]) {
   }
 }
 
-/** The administration's navigation, in its order. */
-export const NAV = ["Overview", "Accounts", "Gateways", "Audit log", "Legacy accounts", "AI players", "Assistant", "Reported profile pictures", "Feedback", "Feedback tokens", "Reset a login"];
-export const nav = (page: Page) => page.getByRole("navigation", { name: "Administration" });
+/** The administration's rubrics in the area's navigation, in their order: the way back to the account, then its pages by what they are for. */
+export const NAV = ["Your account", "Overview", "Audit log", "Accounts", "Reset a login", "Legacy accounts", "Reported pictures", "Gateways", "AI players", "Assistant", "Reports", "Feedback tokens"];
+/** Where each of them leads, in the same order. */
+export const NAV_PATHS = [
+  "/en/account", "/en/account/admin/overview", "/en/account/admin/audit", "/en/account/admin/users", "/en/account/admin", "/en/account/admin/legacy",
+  "/en/account/admin/pictures", "/en/account/admin/gateways", "/en/account/admin/ai", "/en/account/admin/assistant", "/en/account/admin/feedback", "/en/account/admin/feedback-tokens",
+];
+/** The area's navigation where it shows the administration's rubrics, which only an administrator's does: the page holds them for everyone, and the style sheet shows them once Central said who asks. */
+export const nav = (page: Page) => page.locator(".frame-nav").filter({ has: page.locator(".frame-admin:visible") });

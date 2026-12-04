@@ -36,6 +36,11 @@
   outline: none;
 }
 
+/* the head's own heading with its mark: the panel's gap spaces it, not a margin */
+.fb-panel-head .admin-head {
+  margin: 0;
+}
+
 /* ---- Views, the search, the filters -------------------------------------- */
 
 .fb-views,
@@ -87,11 +92,6 @@
   font: 1rem var(--sans);
 }
 
-.fb-search .hint {
-  flex-basis: 100%;
-  margin: 0;
-}
-
 .fb-filters {
   display: grid;
   gap: var(--space-4);
@@ -114,10 +114,47 @@
   font: 700 var(--text-sm) var(--sans);
 }
 
+/* The filter's ten fields, each row filled to its end, by the room the
+   panel itself has (it stands beside the sidebar, so the window's width
+   says little): one to a row where it is narrow, two from 30rem, four only
+   where every choice still shows its whole words (a sort such as "Last
+   change, descending" is long), from 60rem; there the last two (the days,
+   from and to) share the last row, half of it each. The calendar of the
+   first opens from its field's start, the second's from its end, so
+   neither leaves the page. */
+.fb-filters {
+  container: fb-filters / inline-size;
+}
+
 .fb-fields {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3) var(--space-4);
+  align-items: end;
+}
+
+@container fb-filters (min-width: 30rem) {
+  .fb-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .fb-fields > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+
+@container fb-filters (min-width: 60rem) {
+  .fb-fields {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .fb-fields > :last-child:nth-child(odd) {
+    grid-column: auto;
+  }
+
+  .fb-fields:has(> :nth-child(4n + 2):last-child) > :nth-last-child(-n + 2) {
+    grid-column: span 2;
+  }
 }
 
 .fb-field {
@@ -139,6 +176,35 @@
   background: var(--field-bg);
   color: var(--ink);
   font: 1rem var(--sans);
+}
+
+/* a select is drawn as the site's are (`app.css`): its caret, and the room
+   for it. The fields' common background above would otherwise take the
+   caret with it. */
+.fb-panel select,
+.fb-page select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-inline-end: 2.35rem;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--ink-soft) 50%), linear-gradient(135deg, var(--ink-soft) 50%, transparent 50%);
+  background-position:
+    calc(100% - 1.18rem) 50%,
+    calc(100% - 0.86rem) 50%;
+  background-size:
+    0.32rem 0.32rem,
+    0.32rem 0.32rem;
+  background-repeat: no-repeat;
+  cursor: pointer;
+}
+
+@media (forced-colors: active) {
+  .fb-panel select,
+  .fb-page select {
+    appearance: auto;
+    padding-inline-end: 0.8em;
+    background-image: none;
+  }
 }
 
 .fb-panel select:focus-visible,

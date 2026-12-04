@@ -26,3 +26,6 @@ date-picker-prev-year = 上一年
 date-picker-next-year = 下一年
 date-picker-placeholder = 選擇出生日期
 date-picker-age-error = 你必須年滿 13 歲。
+number-min = 最小
+number-max = 最大
+number-choose = 選擇數值

@@ -191,7 +191,8 @@ Each lives in one stylesheet named after it and one component under
   takes a moment stays focusable while it works (`BusyButton`:
   `aria-disabled` and a spinner, never `disabled`), and a row's buttons are
   described by the row's name.
-- **Fields** (`forms.css`): label above, hint below, error below the hint in
+- **Fields** (`forms.css`): label above, hint below (or behind the field's
+  question mark, see "What a field is for"), error below the hint in
   `--bad` with an icon and the words; `aria-describedby` ties both to the
   field, and `aria-invalid` marks it while the problem stands. A field's
   border is 3:1. A password field (`PasswordInput`) has a button that shows
@@ -205,10 +206,92 @@ Each lives in one stylesheet named after it and one component under
   also the second time. An address (`Address`) breaks after `//` and before
   a dot, never inside a name, and is never cut with an ellipsis: its end (a
   port) is often what tells two apart.
-- **Tiles** (`.stats`, the administration's first view): one count each, its
-  label as an eyebrow, a sentence, and a link to where the work is; a count
-  that asks for attention (gateways awaiting approval) in the state colour
-  and in words, nowhere a badge without them.
+- **Figures** (`.admin-figures`, `islands/admin/parts.rs`): what a page of
+  the administration counts, as a strip at its top. One figure is a card: a
+  glyph in a soft square beside what is counted as an eyebrow, the value
+  large in tabular figures under them, one line under it, and where a whole
+  is known a bar that repeats the value for the eye only (`aria-hidden`). A
+  figure that asks for attention is in the state colour and says so in its
+  words, nowhere a badge without them. The cards of a strip are as high as
+  the highest, and every row is filled to its end: one abreast on a phone,
+  two from 30rem, three or four where the page is wide and they come in
+  threes or fours; one left over takes its row whole. The administration's
+  first view draws them as tiles (`.admin-tiles`): each has the way to its
+  work at its foot, and the whole card leads there (the link reaches over
+  it; under the pointer the card's edge warms and the arrow steps ahead).
+  The way's words are never cut: a long one takes a second line, and every
+  foot keeps the room of two, so the rule above the feet stays one line.
+  Every tile stands from the first paint: a value still read is a block
+  that breathes in its place, and one Central did not give is a dash with
+  the words that say so, so nothing moves when an answer comes. A button
+  beside the page's lead reads them again without emptying the strip, and
+  its glyph turns while it does. A part of a page of the administration is
+  headed the same way (`.admin-head`): its glyph in the soft square, then
+  its title.
+- **What a field is for** (`.field-tip`, `islands/field.rs` `help`): in the
+  administration and wherever a form would otherwise carry a line of small
+  print under each field, that line is behind a question mark at the
+  field's end (before the field's own tool where it has one), beside a
+  legend, a switch's label or a card's heading. It is the site's `.tip`: a
+  button that opens the words in a popover under it, on a click, on the
+  keyboard, and under a resting pointer where the browser has interest
+  invokers; Escape and a tap elsewhere close it. The words stay the field's
+  description (`aria-describedby`), so a reader hears them with the field
+  without opening anything. What must be read without asking stays in
+  sight (`field::spelled`): a live line (the stored key's state), an error,
+  the hints of the form a person reaches in trouble (a login to reset), and
+  why a password is asked for once more in the middle of a change.
+- **Rows of fields** (`.admin-pair`, `.admin-trio`, `.ai-numbers`,
+  `.fb-fields`): fields side by side are equally wide and fill their row to
+  its end: one to a row on a phone, two from 40rem, three where the page is
+  wide and they come in threes; one left over takes its row whole. They
+  stand on their row's floor, so a label of two lines moves no field. The
+  reports' filter counts by the room of its own panel (a container query),
+  not the window's: four abreast only from 60rem, where a choice such as a
+  long sort still shows its whole words; beside the sidebar it is two.
+- **Number fields** (`.num-field`, `islands/number.rs`): a limit an
+  administrator sets is a text field with a button that opens the list of
+  the powers of two in its range (a combobox with a list box: the pointer,
+  the arrow keys, Home, End, Enter and Escape). Typing narrows the list to
+  what starts with the digits typed and is never refused while typing; the
+  range stands at the end of the label's line and turns to the fault colour
+  while the number is outside it. The standing number is ticked in the
+  list, in a column of its own, so the notes beside the numbers stand in one
+  line whichever is ticked. Every power of two between the ends names its
+  exponent, `1` and `2` too (`2⁰`, `2¹`), so no row's note stands empty
+  beside its neighbours'. The arrows start beside the standing number when
+  the list does
+  not have it. One look for every page, so that a limit is set the same way
+  wherever it stands.
+- **Choices** (`.choice-field`, `islands/choice.rs`): one of a few named
+  things is chosen from the same list under a field that looks as a
+  number's does, each choice with its glyph (an AI player's kind wears the
+  mark it has beside the player's name), the chosen one's glyph at the
+  field's start. A combobox that only selects: a click or Enter opens it,
+  the arrows, Home and End walk it, a letter goes to the next choice that
+  begins with it, Escape leaves what stood.
+- **The calendar** (`.dp-popover`, `islands/ui/datepicker.rs`): a date is
+  typed as the language writes it or chosen from a calendar under the
+  field. The calendar keeps its size whatever it shows: a month is always
+  six weeks (the neighbours' days stepped back), and the months' and the
+  years' grids take the days' room, so nothing under the pointer moves. A
+  birth date is chosen year first and has no "today"; any other day (the
+  reports' filters) opens at today's month. On a phone it is as wide as its
+  field.
+- **Switches**: a box that turns a whole page or a tier on or off is drawn
+  as a switch in the administration (`.admin-switch`), and so is the
+  profile's public player profile (`.profile-public-row`, on a full
+  target); it stays a checkbox for the keyboard and for a reader.
+- **Empty lists** (`.admin-empty`, `parts::empty`): a list with nothing in
+  it says so in its place, a glyph over the words, as a status; the
+  reports' list too, whose count line is then quiet. A password that a
+  decision needs (the reported pictures) is asked for only while there is
+  something to decide.
+- **Movement in the administration**: a list, a calendar and a hint come
+  down under their field once (`drop-in`); a caret turns; a switch's knob
+  slides; from page to page the navigation holds still and only the page
+  beside it gives way. Nothing is pushed aside and nothing grows under the
+  pointer, and where less motion is asked for, none of it runs.
 - **Finding** (`data-find`): a page with a list long enough to search has one
   search field, which Ctrl+K (Cmd+K on a Mac) reaches from anywhere on the
   page (`aria-keyshortcuts`); Escape empties it. A search that asks Central
@@ -243,9 +326,16 @@ Each lives in one stylesheet named after it and one component under
   The account's navigation is in two groups, the account (overview,
   profile, security, privacy and data, notifications) and playing (chat,
   which holds the contacts, and gateways and tokens); the group names show
-  beside the side navigation and not above the row of tabs. The server's
-  page never links to the administration: an administrator's links are
-  drawn by the island once Central said so.
+  beside the side navigation and not above the row of tabs. No page outside
+  the administration links to it. A page of the administration holds two
+  sets of rubrics, the administration's (the way back to the account, then
+  its pages by what they are for: the administration, people, services,
+  feedback) and the account's, and the style sheet shows one: the
+  administration's to an administrator (`html[data-admin]`, which the
+  island sets once Central said so and `boot.js` remembers, so that the
+  next page is drawn right at once), the account's to anyone else and
+  wherever the page refuses the visitor. Moving between its pages keeps the
+  document (`nav.ts`), as everywhere in the area.
 - **The account's overview** (`.me`, `.play-card`, `.tiles`): who is
   signed in first (own picture or the name's first letter, display name
   with its tag, the sign-in name, when the session ends), then what needs

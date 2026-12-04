@@ -19,6 +19,20 @@ test.use({ serviceWorkers: "block" });
 
 const rows = (page: Page) => page.locator(".fb-results .fb-table tbody tr");
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+/** Waits until Central was asked nothing more for a moment: what the step before started has all been asked. */
+async function settled(seen: unknown[]) {
+  let last = -1;
+  await expect
+    .poll(
+      () => {
+        const same = seen.length === last;
+        last = seen.length;
+        return same;
+      },
+      { intervals: [250] },
+    )
+    .toBe(true);
+}
 /** The newest page of the list asked for (the trash's count asks for one report). */
 const lastReports = (seen: Parameters<typeof asked>[0]) => asked(seen).findLast((r) => r["action"] === "reports" && r["limit"] !== 1);
 const check = (page: Page, n: number) => page.locator(`#fb-check-${hex(id(n))}`);
@@ -51,7 +65,7 @@ test("the list: its views with their counts, its reports as text, and the checks
   const o = await open(page, w, LIST);
   await expect(page.locator("h1")).toHaveText("Feedback and crash reports");
   // the administration's navigation, with this page as the current one
-  const nav = page.locator("nav.admin-nav");
+  const nav = page.locator(".frame-nav");
   await expect(nav.getByRole("link", { name: "Overview" })).toHaveAttribute("href", "/en/account/admin/overview");
   await expect(nav.locator("a[aria-current=page]")).toHaveAttribute("href", "/en/account/admin/feedback");
   await expect(rows(page)).toHaveCount(6);
@@ -73,7 +87,12 @@ test("the list: its views with their counts, its reports as text, and the checks
   await expect(rows(page).nth(3).locator("td").nth(6)).toHaveText("Direct, through no gateway");
   await harmless(page, o);
   await sound(page);
-  await tabs(page, page.locator("#fb-search"), [button(page, "Search"), page.locator("#fb-filters-toggle"), page.locator(".fb-menu summary")]);
+  // what the search reads is behind the question mark in the field, before its button, and described to a reader with the field
+  const help = page.getByRole("button", { name: "What this means – Search reports" });
+  await expect(page.locator("#fb-search")).toHaveAttribute("aria-describedby", "fb-search-hint");
+  await expect(page.locator("#fb-search-hint")).toHaveText("Words of the text or of a crash's message, or part of a report's id.");
+  await expect(page.locator("#fb-search-hint")).toBeHidden();
+  await tabs(page, page.locator("#fb-search"), [help, button(page, "Search"), page.locator("#fb-filters-toggle"), page.locator(".fb-menu summary")]);
   expect(o.problems).toEqual([]);
 });
 
@@ -116,6 +135,42 @@ test("a view, a search, filters, an order and a page go into the address and int
   expect(lastReports(o.seen)).toMatchObject({ filter: filter({ statuses: ["new"], kinds: ["crash"], unassigned: true }) });
   await page.locator("#fb-f-from").fill("2026-11-01");
   await expect(page).toHaveURL(/from=2026-11-01/);
+  // the days are chosen from the site's calendar too (calendar.spec.ts): the last day's hangs from its field's end, inside the page, and offers today
+  await page.locator("#fb-f-to-trigger").click();
+  const until = page.locator("#fb-f-to-pop");
+  await expect(until.locator(".dp-grid .dp-day")).toHaveCount(42);
+  await expect(until.locator(".dp-foot button")).toHaveText(["Today", "Clear"]);
+  const hung = await until.boundingBox();
+  expect(hung?.x ?? -1).toBeGreaterThanOrEqual(0);
+  expect((hung?.x ?? 0) + (hung?.width ?? 0)).toBeLessThanOrEqual(page.viewportSize()?.width ?? 0);
+  await until.getByRole("button", { name: "Today" }).click();
+  await expect(until).toBeHidden();
+  await expect(page).toHaveURL(/to=\d{4}-\d{2}-\d{2}/);
+  // emptied from the calendar, the filter is gone again
+  await page.locator("#fb-f-to-trigger").click();
+  await until.getByRole("button", { name: "Clear" }).click();
+  await expect(until).toBeHidden();
+  await expect(page).not.toHaveURL(/to=/);
+  // the filter's fields fill their rows to the end: two abreast in the panel beside the sidebar
+  // (four would cut a sort's words), the two days sharing the last row
+  const fields = await page.locator(".fb-fields > *").evaluateAll((all) => all.map((one) => {
+    const box = one.getBoundingClientRect();
+    return { floor: Math.round(box.bottom), left: Math.round(box.left), right: Math.round(box.right) };
+  }));
+  const rowsOf = [...new Set(fields.map((box) => box.floor))].map((floor) => fields.filter((box) => box.floor === floor));
+  expect(rowsOf.map((row) => row.length)).toEqual([2, 2, 2, 2, 2]);
+  expect(new Set(rowsOf.map((row) => row[0].left)).size).toBe(1);
+  expect(new Set(rowsOf.map((row) => row[row.length - 1].right)).size).toBe(1);
+  // every way to order the list shows its whole words in the field
+  const cut = await page.locator("#fb-f-sort").evaluate((select: HTMLSelectElement) => {
+    const style = getComputedStyle(select);
+    const pen = document.createElement("canvas").getContext("2d");
+    if (pen === null) return ["no canvas"];
+    pen.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    const room = select.clientWidth - parseFloat(style.paddingInlineStart) - parseFloat(style.paddingInlineEnd);
+    return [...select.options].map((option) => option.text).filter((text) => pen.measureText(text).width > room);
+  });
+  expect(cut).toEqual([]);
   await page.locator("#fb-f-unseen").check();
   await expect(page).toHaveURL(/unseen=1/);
   expect(lastReports(o.seen)).toMatchObject({ filter: filter({ statuses: ["new"], kinds: ["crash"], unassigned: true, from: "2026-11-01", unseen: true }) });
@@ -165,6 +220,8 @@ test("saved lists: read when opened, saved and removed; a name stays text", asyn
   const w = world();
   const o = await open(page, w, `${LIST}?status=new`);
   await expect(rows(page)).toHaveCount(2);
+  // the list's own reads are through: its last one (the trash's count) is not counted as the menu's
+  await settled(o.seen);
   const from = o.seen.length;
   await page.locator(".fb-menu summary").click();
   await expect(page.locator(".fb-view-list a")).toHaveText(`Mine ${HOSTILE}`);
@@ -268,6 +325,7 @@ test("deleting for good is asked first, wants a fresh sign-in, and is sent once"
   await expect(rows(page)).toHaveCount(2);
   await check(page, 16).check();
   await check(page, 17).check();
+  await settled(o.seen);
   const from = o.seen.length;
   await page.locator("#fb-bulk-purge").click();
   const confirm = page.locator(".fb-confirm");
@@ -294,7 +352,8 @@ test("deleting for good is asked first, wants a fresh sign-in, and is sent once"
   await page.locator("#fb-purge-password").press("Enter");
   await expect(page.locator(".fb-notice").last()).toContainText("Deleted for good: 2");
   await expect(rows(page)).toHaveCount(0);
-  await expect(page.locator(".fb-countline [role=status]")).toHaveText("No report matches this list.");
+  await expect(page.locator(".fb-results .admin-empty")).toHaveText("No report matches this list.");
+  await expect(page.locator(".fb-countline [role=status]")).toHaveText("");
   const purges = asked(o.seen, from).filter((r) => r["action"] === "reports_bulk");
   expect(purges).toEqual([{ action: "reports_bulk", reports: [id(16), id(17)], bulk: { do: "purge" } }]);
   expect(JSON.stringify(o.seen)).not.toContain("lantern");
@@ -354,6 +413,7 @@ test("crash groups and the chart of the last 30 days", async ({ page }) => {
   await expect(page.locator("#fb-mode-list")).toBeFocused();
 
   const chart = page.locator(".fb-chart");
+  await settled(o.seen);
   const from = o.seen.length;
   await chart.locator("summary").click();
   await expect(chart.locator(".fb-chart-legend")).toHaveText(/Reports: 3\s+Crashes: 2/);
@@ -377,7 +437,8 @@ test("refusals in clear words, and an answer that never came is no refusal", asy
   w.admin = true;
   await button(page, "Try again").click();
   await expect(rows(page)).toHaveCount(6);
-  // Central unavailable, and no answer at all
+  // Central unavailable, and no answer at all (once the read before has asked all it asks: its last request would take the refusal meant for this one)
+  await settled(o.seen);
   w.next["reports"] = 503;
   await button(page, "Refresh").click();
   await expect(page.locator(".fb-results [role=alert]")).toHaveText("Baylee Central is not answering right now. Try again in a moment.");
@@ -389,7 +450,8 @@ test("refusals in clear words, and an answer that never came is no refusal", asy
   const from = o.seen.length;
   await page.locator("#fb-bulk-status").selectOption("resolved");
   await expect(page.locator(".fb-notice.bad")).toHaveText(/No answer came back, so this page cannot tell whether that was done/);
-  expect(actions(o.seen, from)).toEqual(expect.arrayContaining(["reports_bulk", "reports"]));
+  // the list is read again once the words are said
+  await expect.poll(() => actions(o.seen, from)).toEqual(expect.arrayContaining(["reports_bulk", "reports"]));
   // a session that is gone is said by the area
   w.gone = true;
   await button(page, "Refresh").click();

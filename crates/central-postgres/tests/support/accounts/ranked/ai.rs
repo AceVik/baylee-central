@@ -271,7 +271,8 @@ pub(super) async fn run(store: &AccountStore, db: &DatabaseConnection, keys: &Se
     .await;
 }
 
-/// Only an administrator creates an AI, named as one and with a fair mind;
+/// Only an administrator creates an AI, with a name an AI may carry (no
+/// reserved one; the prefix is free to it) and with a fair mind;
 /// the account it makes holds a sealed credential, nothing that opens, and
 /// an unguessable login name.
 async fn creating(
@@ -282,8 +283,8 @@ async fn creating(
 ) -> [u8; 16] {
     for refused in [
         settings("house:seer", "KI-Haus-Seer"),
-        settings("house:expert", "HausExpert"),
-        settings("house:expert", "AI-Haus-Expert"),
+        settings("house:expert", "Sys-tem"),
+        settings("house:expert", "KI Haus"),
     ] {
         assert_eq!(
             store.create_ai_player(cookie, &refused, None).await,

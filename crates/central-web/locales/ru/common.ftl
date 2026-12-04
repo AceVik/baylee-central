@@ -26,3 +26,6 @@ date-picker-prev-year = Предыдущий год
 date-picker-next-year = Следующий год
 date-picker-placeholder = Выберите дату рождения
 date-picker-age-error = Вам должно быть не менее 13 лет.
+number-min = минимум
+number-max = максимум
+number-choose = Выбрать значение

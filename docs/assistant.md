@@ -243,13 +243,27 @@ them, which a deploy causes and nothing else. The limits are settings
 | Budget | Default | Range |
 | --- | --- | --- |
 | Running requests per account | 1 | fixed |
-| Requests per account per UTC day | 30 | 0 to 500 |
-| Running requests in all | 8 | 1 to 32 |
-| Requests in all per UTC day | 2,000 | 0 to 100,000 |
-| Tokens out per call | 2,048, 4,096, 8,192 by tier | 256 to 32,768 |
-| Time per call | 20, 45, 90 s by tier | 5 to 120 s |
+| Requests per account per UTC day | 30 | 0 to 16,384 |
+| Running requests in all | 8 | 1 to 128 |
+| Requests in all per UTC day | 2,000 | 0 to 1,048,576 |
+| Tokens out per call | 2,048, 4,096, 8,192 by tier | 256 to 131,072 |
+| Time per call | 20, 45, 90 s by tier | 5 to 1,024 s |
 | A deck job, at least | 4,096 tokens, 60 s | within the two above |
 | Jobs held, running and finished | 256 | fixed |
+
+The ranges were widened on 4 December 2026 (owner: higher limits; migration
+000063 repeats them in the table's CHECKs): a large model's whole answer, a
+slow model on the operator's own machine. Every top is a power of two, and
+the page offers the powers of two in each range beside free typing (§8).
+
+**The time a client is told.** An offer and a started job say a tier's
+time as at most 120 seconds (`MAX_WITHIN_SECS`, `settings::said_secs`),
+whatever the tier is set to: the clients released before the ranges were
+widened take no longer time for a plausible answer and would show no
+assistant at all. The time said only draws the progress; a client keeps
+asking how its job stands until Central says it ended, so a job set to run
+longer has all of its tier's time (`MAX_TIER_SECS`) before it fails with
+`timeout`.
 
 A request is counted when its job starts and given back when Central
 fails before the provider was called. A finished job is kept two minutes
@@ -639,3 +653,38 @@ The connection check on the administration's page is its own change
   tier raised, a high one kept, the settings' bounds), the desk (a link
   not offered), the development model through the real reading, and the
   real-HTTP suite, which now also asks a deck and is given 60 s.
+
+## Implementation pass 5: wider limits, the day's counts, the page reworked (4.12.2026)
+
+The owner asked for higher limits, the powers of two to choose from, and a
+page with figures (§5 holds the ranges and what a client is told of a
+tier's time).
+
+- **`central-api`**: the ranges' tops (`MAX_TOKENS`, `MAX_TIER_SECS`,
+  `MAX_DAILY_PER_ACCOUNT`, `MAX_RUNNING`, `MAX_DAILY_ALL`), and
+  `said_secs`, which says a tier's time to a client as at most
+  `MAX_WITHIN_SECS`. The administration's `AssistantSettings` answer
+  carries `usage` where a desk counts (`Usage`: offered, resting, the
+  requests today, the accounts that asked today, the requests running),
+  absent on the wire otherwise, so an older page reads the answer as
+  before. The counts name no account and no request.
+- **`central-migration`, `central-postgres`**: migration 000063 widens the
+  table's CHECKs ([PostgreSQL](postgresql.md)); the store's suite saves the
+  top of every range and is refused one above each.
+- **`central-assistant`**: the desk answers `usage` from the state it
+  already keeps for its budgets, and says `said_secs` in an offer and in a
+  started job.
+- **`central-web`**: the page opens with four figures (the state in
+  words, the provider, the key, the requests today against the day's
+  budget with the accounts and the running requests under it), read again
+  on request without emptying the form. A number is a field with the list
+  of the powers of two in its range (`islands/number.rs`), typed freely or
+  chosen; the three tiers stand side by side; the save bar says that
+  something is unsaved and offers to discard it. An assistant that is
+  switched on and not offered (no model answers, or the key does not open
+  here) is said in the state's figure in the fault colour.
+- **Tests**: the ranges and `said_secs` (`central-api`), the desk's counts
+  and the time it says, the store's CHECKs, and the page in a browser
+  against a stand-in (`admin-assistant.spec.ts`: the figures, the list by
+  pointer and by keyboard, the top of every range saved, a number outside
+  its range not sent, the counts read again).

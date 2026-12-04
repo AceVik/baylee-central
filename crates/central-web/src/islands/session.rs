@@ -75,8 +75,9 @@ fn storage() -> Option<web_sys::Storage> {
 /// Remembers that a session lasts until `expires_at` (Unix seconds).
 #[cfg(target_arch = "wasm32")]
 pub fn remember(expires_at: i64) {
+    // another sign-in: what was noted of the one before goes
+    note_admin(false);
     if let Some(storage) = storage() {
-        // another sign-in: what the header noted of the one before goes
         let _ = storage.remove_item(OWN);
         let mut change = [0_u8; 16];
         if getrandom::fill(&mut change).is_err() {
@@ -94,6 +95,23 @@ pub fn remember(expires_at: i64) {
         {
             let _ = storage.remove_item(KEY);
         }
+    }
+}
+
+/// [`remember`] for the account that was already signed in, after its
+/// password was asked for once more (the caller compared the account the
+/// new session is for with the one that asked). It is a sign-in like any
+/// other, except that what was noted of the account's role stays: an
+/// administrator's navigation must not change under the eyes in the middle
+/// of a change (`note_admin`).
+#[cfg(target_arch = "wasm32")]
+pub fn remember_again(expires_at: i64) {
+    let admin = storage()
+        .and_then(|storage| storage.get_item(ADMIN).ok().flatten())
+        .is_some_and(|noted| noted == "1");
+    remember(expires_at);
+    if admin {
+        note_admin(true);
     }
 }
 
@@ -157,6 +175,39 @@ pub fn forget() {
     if let Some(storage) = storage() {
         let _ = storage.remove_item(KEY);
         let _ = storage.remove_item(OWN);
+    }
+    note_admin(false);
+}
+
+/// The key of the note that the signed-in account is an administrator
+/// (`boot.js`). It grants nothing and opens nothing: it only says which
+/// rubrics the area's navigation shows on the administration's pages before
+/// Central has answered, so that an administrator's navigation does not
+/// change under the eyes. Central decides every read and every change.
+#[cfg(target_arch = "wasm32")]
+pub const ADMIN: &str = "baylee-central-admin";
+
+/// Notes whether the signed-in account is an administrator, as Central
+/// just said, and marks the document (`html[data-admin]`, which the
+/// navigation's rubrics follow in `app.css`). It goes with the session.
+#[cfg(target_arch = "wasm32")]
+pub fn note_admin(admin: bool) {
+    if let Some(storage) = storage() {
+        let _ = if admin {
+            storage.set_item(ADMIN, "1")
+        } else {
+            storage.remove_item(ADMIN)
+        };
+    }
+    let root = web_sys::window()
+        .and_then(|window| window.document())
+        .and_then(|document| document.document_element());
+    if let Some(root) = root {
+        let _ = if admin {
+            root.set_attribute("data-admin", "")
+        } else {
+            root.remove_attribute("data-admin")
+        };
     }
 }
 
@@ -456,6 +507,10 @@ pub fn open(address: &str) {
 #[cfg(not(target_arch = "wasm32"))]
 pub fn remember(_expires_at: i64) {}
 
+/// On the server nothing is remembered.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn remember_again(_expires_at: i64) {}
+
 /// On the server nothing is renewed.
 #[cfg(not(target_arch = "wasm32"))]
 #[allow(dead_code)]
@@ -468,6 +523,10 @@ pub fn open(_address: &str) {}
 /// On the server nothing is remembered.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn forget() {}
+
+/// On the server nothing is noted.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn note_admin(_admin: bool) {}
 
 /// On the server nothing is noted.
 #[cfg(not(target_arch = "wasm32"))]

@@ -279,7 +279,7 @@ test("without the role there is no page and no link, and nothing is asked", asyn
   await expect(page.getByRole("link", { name: "Overview" }).last()).toHaveAttribute("href", "/en/account");
   await expect(page.locator("#admin-search, #admin-steps, .admin-accounts")).toHaveCount(0);
   // the navigation is everyone's, and has no way there
-  await expect(page.locator(".frame-nav a[href$='/account/admin']")).toHaveCount(0);
+  await expect(page.locator(".frame-nav a[href$='/account/admin']:visible")).toHaveCount(0);
   expect(seen.filter((body) => body.operation === "admin")).toEqual([]);
   await sound(page);
   expect(problems).toEqual([]);
@@ -312,6 +312,7 @@ test("an administrator is led there and finds accounts, page by page; a search C
   await expect(page.locator("input[name]")).toHaveCount(0);
   await sound(page);
   await tabs(page, page.locator("#admin-search"), [
+    button(page, "What this means – Search accounts"),
     button(page, "Search"),
     rows(page).first().getByRole("button", { name: "Copy handle" }),
     opener(page, ID.erika),
@@ -661,6 +662,10 @@ test("a browser signed in as another account meanwhile asks for no code, and a s
   expect(operations(seen, from)).not.toContain("admin");
   await expect(page.locator("#admin-steps, .admin-list")).toHaveCount(0);
   expect(await page.evaluate(() => localStorage.getItem("baylee-central-session"))).toBeNull();
+  // with the session went the note that an administrator is signed in, and with it the administration's rubrics
+  expect(await page.evaluate(() => [document.documentElement.hasAttribute("data-admin"), localStorage.getItem("baylee-central-admin")])).toEqual([false, null]);
+  await expect(page.locator(".frame-nav .frame-admin:visible")).toHaveCount(0);
+  await expect(page.locator(".frame-nav").getByRole("link", { name: "Profile", exact: true })).toBeVisible();
 });
 
 test("German, and the longest names, hold at 320 px in every step", async ({ page, context }) => {

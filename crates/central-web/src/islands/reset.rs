@@ -448,7 +448,7 @@ fn mail_view(
         <h2 id="reset-mail-title">{words::reset_mail_title(lang)}</h2>
         <p>{words::reset_mail_lead(lang)}</p>
         <form class="form" method="post" novalidate=true on:submit=submit>
-            {field::labelled(lang, name, move || mail.name.get(), move |value| mail.name.set(value))}
+            {field::spelled(lang, name, move || mail.name.get(), move |value| mail.name.set(value))}
             {auth_alert(mail.error)}
             <button type="submit" class="button quiet" aria-disabled=move || mail.busy.get().then_some("true")>
                 {glyph::glyph(glyph::MAIL)}
@@ -493,7 +493,7 @@ fn form_view(
         ..
     } = form;
     let text = move |what: Labelled, held: RwSignal<String>| {
-        field::labelled(lang, what, move || held.get(), move |value| held.set(value))
+        field::spelled(lang, what, move || held.get(), move |value| held.set(value))
     };
     let spec = |id, label, hint, mark, auto, max| Labelled {
         id,

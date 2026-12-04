@@ -20,9 +20,11 @@ use leptos::prelude::*;
 
 use super::Listing;
 use super::common::{self, Asked, Came, Change, Cx, Flow, Note};
+use super::parts;
 use crate::data::id_hex;
 use crate::islands::account::when;
 use crate::islands::auth::{Problem, problem_text};
+use crate::islands::chat::glyph;
 use crate::islands::{focus, fragment};
 use crate::words::{self, Lang};
 
@@ -595,7 +597,7 @@ fn results(p: &Page) -> impl IntoView + use<> {
             }
             .into_any(),
             Listing::Ready if items.is_empty() => {
-                view! { <p role="status">{words::admin_gw_none(lang)}</p> }.into_any()
+                parts::empty(glyph::SERVER, words::admin_gw_none(lang))
             }
             Listing::Ready => {
                 let cards = items.iter().map(|gateway| card(&p, gateway)).collect_view();

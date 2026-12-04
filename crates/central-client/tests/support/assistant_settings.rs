@@ -149,6 +149,7 @@ impl Desk<'_> {
                     settings,
                     key,
                     changed_at,
+                    ..
                 },
         } = answer
         else {

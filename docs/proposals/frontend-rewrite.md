@@ -1912,7 +1912,7 @@ dependency, no tool.
   a new worker; its offline list names no islands module and is
   unchanged; its `HASHED` pattern matches the new names.
 - **The guard.** The build fails when the public module holds one of the
-  administration's marks (`site::ADMIN_ONLY`: `admin-stat-sub` and
+  administration's marks (`site::ADMIN_ONLY`: `admin-figure-go` and
   `fb-legend`, classes written only in `islands/admin/` and
   `islands/feedback/`), or the administration's lacks one; an xtask test
   keeps the marks inside those folders. A public island that reaches into

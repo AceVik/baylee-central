@@ -123,6 +123,22 @@ function say(words: string): void {
   said.textContent = words;
 }
 
+// An island that asked to stay (`data-keep`, which it sets on itself once it
+// runs) goes on into the next page where that page has the same island: it
+// takes the place of the one the server rendered, as it stands, with what it
+// read and what was typed in it. The island hears of the new address by
+// `baylee:page` and shows what belongs there. So the administration's pages
+// follow one another without being read and drawn from nothing each time.
+function stay(next: DocumentFragment): void {
+  for (const live of document.body.querySelectorAll<HTMLElement>("leptos-island[data-keep][data-hydrated]")) {
+    const name = live.dataset.component ?? "";
+    const fresh = [...next.querySelectorAll<HTMLElement>("leptos-island:not([data-hydrated])")].find(
+      (island) => island.dataset.component === name,
+    );
+    fresh?.replaceWith(live);
+  }
+}
+
 function place(doc: Document): void {
   document.dispatchEvent(new Event("baylee:leave"));
   document.title = doc.title;
@@ -132,7 +148,10 @@ function place(doc: Document): void {
   if (form) root.dataset.auth = form;
   else delete root.dataset.auth;
   root.dataset.swapped = "";
-  document.body.replaceChildren(...[...doc.body.childNodes].map((node) => document.importNode(node, true)));
+  const next = document.createDocumentFragment();
+  next.append(...[...doc.body.childNodes].map((node) => document.importNode(node, true)));
+  stay(next);
+  document.body.replaceChildren(next);
   const have = new Set(modules(document));
   for (const script of doc.querySelectorAll('script[type="module"][src]')) {
     const src = script.getAttribute("src") ?? "";
@@ -182,7 +201,8 @@ async function go(url: URL, { push, top }: { push: boolean; top?: number }): Pro
     place(page.doc);
     shown = key(landed);
     settle(landed, top);
-    document.dispatchEvent(new Event("baylee:page"));
+    // it bubbles: an island that stayed listens at the window
+    document.dispatchEvent(new Event("baylee:page", { bubbles: true }));
   };
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (typeof document.startViewTransition === "function" && !calm) {

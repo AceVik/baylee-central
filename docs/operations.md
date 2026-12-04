@@ -739,8 +739,8 @@ central-service --ai-players-stdin < ai-players.json > runner-token.txt
 Every field but `database` may be left out. The plan is applied in one
 transaction, whole or not at all:
 
-- **`players`.** An AI player is named by its display name (which begins
-  with `KI-`) and its tag. With neither taken, it is created switched off,
+- **`players`.** An AI player is named by its display name (any valid one
+  that is not reserved; the `KI-` prefix is optional) and its tag. With neither taken, it is created switched off,
   with no password, and `enabled` then switches it on. With both held by one
   AI of the same kind and profile, it is reported as `unchanged`, or
   `changed` when the label, `max_games` or `daily_games` differ; nothing is
@@ -790,7 +790,7 @@ nothing was changed`:
 ```text
 central: players[3].display_name "KI-DeepSeek-Flash": 17 characters, at most 16
 central: players[3].max_games 0: 1 to 16
-central: token.accounts[1] "Bob": not an AI player's name (KI-...)
+central: token.accounts[1] "B": not a name an AI player can carry
 central: AI players rejected the input, found it ambiguous, or failed; nothing was changed
 ```
 

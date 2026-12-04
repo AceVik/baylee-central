@@ -7,7 +7,9 @@
 use crate::Error;
 use crate::Token;
 use crate::ai_runner::AiRunnerTokenInfo;
-use crate::assistant::settings::{KeyChange, KeyState, Settings as AssistantSetup};
+use crate::assistant::settings::{
+    KeyChange, KeyState, Settings as AssistantSetup, Usage as AssistantUsage,
+};
 use crate::gateway::{GatewayMetadata, GatewayState};
 use crate::owner::TokenInfo;
 use crate::report_tokens::{ReportScopes, ReportTokenInfo};
@@ -281,7 +283,7 @@ pub enum AdminRequest {
     /// Every AI player (`docs/ai-players.md`), at most [`AI_PLAYERS`].
     AiPlayers,
     /// Create an AI player (`docs/ai-players.md` §1): a new account with no
-    /// password, named with an AI prefix, switched off. The only way an
+    /// password, named as an AI may be, switched off. The only way an
     /// account becomes an AI; a person's account never does. Audited.
     /// Answered with [`AdminAnswer::AiPlayerCreated`]; `Conflict` for a
     /// taken tag.
@@ -385,7 +387,7 @@ pub struct AiPlayerSettings {
     pub max_games: u8,
     /// Games a UTC day; required for a language model.
     pub daily_games: Option<u32>,
-    /// The display name, which begins with an AI prefix ([`crate::profile::ai_name`]).
+    /// The display name: one an AI may carry ([`crate::profile::ai_name`]).
     pub display_name: String,
 }
 
@@ -992,6 +994,9 @@ pub enum AdminAnswer {
         key: KeyState,
         /// When an administrator last saved them, Unix seconds.
         changed_at: Option<i64>,
+        /// What the assistant did today; none where no desk answers.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        usage: Option<AssistantUsage>,
     },
 }
 
@@ -1362,11 +1367,43 @@ mod tests {
                 unreadable: false,
             },
             changed_at: None,
+            usage: None,
         };
         let text = String::from_utf8(crate::encode(&answer).unwrap()).unwrap();
         assert!(text.starts_with(r#"{"answer":"assistant_settings","settings":{"enabled":false,"#));
         assert!(text.ends_with(
             r#""key":{"host":"api.deepseek.com","set_at":1796000000,"unreadable":false},"changed_at":null}"#
+        ));
+        // the day's counts come with it where a desk answers, and are read
+        // back; an answer without them is one of a service without a desk
+        let AdminAnswer::AssistantSettings { usage, .. } =
+            crate::decode::<AdminAnswer>(text.as_bytes()).unwrap()
+        else {
+            panic!("another answer");
+        };
+        assert_eq!(usage, None);
+        let counted = text.replacen(
+            r#""changed_at":null}"#,
+            r#""changed_at":null,"usage":{"offered":true,"resting":false,"today":12,"accounts":3,"running":1}}"#,
+            1,
+        );
+        let AdminAnswer::AssistantSettings { usage, .. } =
+            crate::decode::<AdminAnswer>(counted.as_bytes()).unwrap()
+        else {
+            panic!("another answer");
+        };
+        let usage = usage.expect("counts");
+        assert!(usage.offered && !usage.resting);
+        assert_eq!((usage.today, usage.accounts, usage.running), (12, 3, 1));
+        let answer = AdminAnswer::AssistantSettings {
+            settings: AssistantSetup::default(),
+            key: KeyState::default(),
+            changed_at: None,
+            usage: Some(usage),
+        };
+        let text = String::from_utf8(crate::encode(&answer).unwrap()).unwrap();
+        assert!(text.ends_with(
+            r#""usage":{"offered":true,"resting":false,"today":12,"accounts":3,"running":1}}"#
         ));
     }
 }

@@ -702,6 +702,27 @@ impl Section {
         let hex = slug.strip_prefix("account/admin/users/")?;
         id_from_hex(hex).map(Section::AdminUser)
     }
+
+    /// The page of the administration at `slug` (after `/{lang}/`), as the
+    /// server routes it (`Page::from_slug`): one report, a page with a fixed
+    /// address, or one account; `None` for every other address. The
+    /// administration's island reads it when the address changes under it
+    /// (`nav.js` keeps the island from page to page).
+    #[must_use]
+    pub fn administration_at(slug: &str) -> Option<Section> {
+        if slug
+            .strip_prefix("account/admin/feedback/")
+            .is_some_and(|id| id_from_hex(id).is_some())
+        {
+            return Some(Section::Report);
+        }
+        Section::ROUTED
+            .into_iter()
+            .find(|section| {
+                section.administration() && *section != Section::Report && section.slug() == slug
+            })
+            .or_else(|| Section::account_page(slug))
+    }
 }
 
 /// An id as the addresses write it: 32 lowercase hex digits.
@@ -847,6 +868,42 @@ mod tests {
         assert!(Section::AdminUser(id).admin());
         assert!(Section::ALL.iter().all(|s| !s.admin()));
         assert_eq!(Section::AdminUser(id).slug(), Section::AdminUsers.slug());
+    }
+
+    /// The administration's island reads its page from the address as the
+    /// server routes it, and no page outside the administration.
+    #[test]
+    fn the_administration_is_read_from_its_address() {
+        for section in Section::ROUTED {
+            let read = Section::administration_at(section.slug());
+            match section {
+                // one report's address has its id; without one it is the list
+                Section::Report => assert_eq!(read, Some(Section::Feedback)),
+                section if section.administration() => assert_eq!(read, Some(section)),
+                _ => assert_eq!(read, None, "{section:?}"),
+            }
+        }
+        let hex = "0123456789abcdef0123456789abcdef";
+        let id = id_from_hex(hex).expect("hex");
+        assert_eq!(
+            Section::administration_at(&format!("account/admin/users/{hex}")),
+            Some(Section::AdminUser(id))
+        );
+        assert_eq!(
+            Section::administration_at(&format!("account/admin/feedback/{hex}")),
+            Some(Section::Report)
+        );
+        for other in [
+            "",
+            "account/admin/",
+            "account/admin/feedback/",
+            "account/admin/feedback/xyz",
+            "account/admin/users/",
+            "account/admin/nowhere",
+            "gateways",
+        ] {
+            assert_eq!(Section::administration_at(other), None, "{other}");
+        }
     }
 
     #[test]

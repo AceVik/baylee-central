@@ -10,8 +10,10 @@ use leptos::prelude::*;
 
 use super::Listing;
 use super::common::{self, Cx, Event, Names};
+use super::parts;
 use crate::data::id_hex;
 use crate::islands::auth::{Problem, problem_text};
+use crate::islands::chat::glyph;
 use crate::islands::focus;
 use crate::words;
 
@@ -177,7 +179,7 @@ pub fn page(cx: Cx) -> impl IntoView {
     view! {
         <p class="admin-lead">{words::admin_audit_lead(lang)}</p>
         <section class="card">
-            <h2 id="admin-events-title">{words::admin_audit_events(lang)}</h2>
+            {parts::head(glyph::FILE_TEXT, "admin-events-title", words::admin_audit_events(lang))}
             <div aria-busy=move || (a.listing.get() == Listing::Loading || a.adding.get()).then_some("true")>
                 {shown}
             </div>

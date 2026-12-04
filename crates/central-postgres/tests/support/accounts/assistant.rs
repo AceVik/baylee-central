@@ -1,12 +1,15 @@
-//! Migration 000059's assistant settings, with 000060's local servers: an
-//! administrator reads the defaults and saves with a fresh sign-in; a kept
-//! key never follows the base URL to another host (or port), nor is a seal
-//! stored for a host it was not made for; the key is optional; nobody
-//! else reads or writes; and the audit names the host and the key's fate,
-//! never the key, the model or the path.
+//! Migration 000059's assistant settings, with 000060's local servers and
+//! 000063's wider limits: an administrator reads the defaults and saves
+//! with a fresh sign-in; a kept key never follows the base URL to another
+//! host (or port), nor is a seal stored for a host it was not made for; the
+//! key is optional; the top of every range is saved and one past it is
+//! refused by the table; nobody else reads or writes; and the audit names
+//! the host and the key's fate, never the key, the model or the path.
 use super::admin::{age, browser};
 use super::{AccountStore, Error, Identity, ServerKeys, Token, enroll};
-use central_api::assistant::settings::{ApiKind, Settings};
+use central_api::assistant::settings::{
+    ApiKind, MAX_DAILY_ALL, MAX_DAILY_PER_ACCOUNT, MAX_RUNNING, MAX_TIER_SECS, MAX_TOKENS, Settings,
+};
 use central_postgres::{
     appoint_admin,
     assistant::{KeyWrite, StoredAssistant},
@@ -133,6 +136,7 @@ pub(super) async fn run(store: &AccountStore, operator: &DatabaseConnection, key
     assert_eq!(kept_key.sealed, seal(0x5a));
     assert_eq!(kept_key.set_at, key.set_at);
 
+    widest(store, &cookie, cheaper, &mut revision).await;
     moving_host(store, &cookie, &mut revision).await;
     stale(store, operator, admin, &cookie, revision).await;
     audited(operator, admin, revision - first.revision).await;
@@ -153,6 +157,28 @@ pub(super) async fn run(store: &AccountStore, operator: &DatabaseConnection, key
         )
         .await
         .unwrap();
+}
+
+/// The top of every range migration 000063 widened is saved and read back
+/// as it was said, the key kept.
+async fn widest(store: &AccountStore, cookie: &Token, mut settings: Settings, revision: &mut i64) {
+    for tier in &mut settings.tiers {
+        tier.max_tokens = MAX_TOKENS;
+        tier.within_secs = MAX_TIER_SECS;
+    }
+    settings.daily_per_account = MAX_DAILY_PER_ACCOUNT;
+    settings.running = MAX_RUNNING;
+    settings.daily_all = MAX_DAILY_ALL;
+    *revision += 1;
+    assert_eq!(
+        store
+            .set_assistant_settings(cookie, &settings, KeyWrite::Keep)
+            .await,
+        Ok(*revision)
+    );
+    let wide = store.admin_assistant_settings(cookie).await.unwrap();
+    assert_eq!(wide.settings, settings);
+    assert!(wide.key.is_some());
 }
 
 /// The runtime role neither adds, removes nor empties the row, and the row
@@ -198,6 +224,43 @@ async fn guarded(operator: &DatabaseConnection) {
         (
             "INSERT INTO central_identity.assistant_settings (singleton) VALUES (false)",
             "assistant_settings_singleton_check",
+        ),
+        // One past the top of each range migration 000063 widened.
+        (
+            "UPDATE central_identity.assistant_settings SET low_tokens = 131073",
+            "assistant_settings_low_tokens_check",
+        ),
+        (
+            "UPDATE central_identity.assistant_settings SET medium_tokens = 131073",
+            "assistant_settings_medium_tokens_check",
+        ),
+        (
+            "UPDATE central_identity.assistant_settings SET high_tokens = 131073",
+            "assistant_settings_high_tokens_check",
+        ),
+        (
+            "UPDATE central_identity.assistant_settings SET low_secs = 1025",
+            "assistant_settings_low_secs_check",
+        ),
+        (
+            "UPDATE central_identity.assistant_settings SET medium_secs = 1025",
+            "assistant_settings_medium_secs_check",
+        ),
+        (
+            "UPDATE central_identity.assistant_settings SET high_secs = 1025",
+            "assistant_settings_high_secs_check",
+        ),
+        (
+            "UPDATE central_identity.assistant_settings SET daily_per_account = 16385",
+            "assistant_settings_daily_per_account_check",
+        ),
+        (
+            "UPDATE central_identity.assistant_settings SET running = 129",
+            "assistant_settings_running_check",
+        ),
+        (
+            "UPDATE central_identity.assistant_settings SET daily_all = 1048577",
+            "assistant_settings_daily_all_check",
         ),
     ] {
         // Fixed synthetic statements, never user input.
@@ -418,6 +481,8 @@ async fn audited(operator: &DatabaseConnection, admin: Identity, saves: i64) {
         fates,
         [
             "set@api.deepseek.com",
+            "kept@api.deepseek.com",
+            // the widest ranges, saved by `widest`
             "kept@api.deepseek.com",
             "set@api.openai.com",
             "set@127.0.0.1:1234",

@@ -10,7 +10,7 @@ use crate::model::{Call, Model, Transport};
 use crate::prompt::{Fence, Prompt, compose, data};
 use crate::provider::{self, Failure, Limits};
 use crate::read;
-use central_api::assistant::settings::{ProviderKey, Settings};
+use central_api::assistant::settings::{ProviderKey, Settings, Usage, said_secs};
 use central_api::assistant::{
     self as api, Answer, Ask, Cause, Declined, Language, Offer, Task, Tier, TierOffer,
 };
@@ -349,7 +349,9 @@ impl<M: Model> AssistantDesk for Desk<M> {
             .filter(|tier| settings.tier(*tier).offered)
             .map(|tier| TierOffer {
                 tier,
-                within_secs: settings.tier(tier).within_secs,
+                // a tier set longer than clients take is said as the longest
+                // they do; its jobs still have all of their time
+                within_secs: said_secs(settings.tier(tier).within_secs),
             })
             .collect();
         Offer {
@@ -417,7 +419,10 @@ impl<M: Model> AssistantDesk for Desk<M> {
             state.refund(&account);
             return declined(Declined::Busy);
         }
-        api::Response::Asked { job, within_secs }
+        api::Response::Asked {
+            job,
+            within_secs: said_secs(within_secs),
+        }
     }
 
     fn poll(&self, account: [u8; 16], job: [u8; 16]) -> api::Response {
@@ -485,6 +490,19 @@ impl<M: Model> AssistantDesk for Desk<M> {
         // A save is the administrator's answer to a provider that refused:
         // offer again at once.
         state.resting_until = None;
+    }
+
+    fn usage(&self) -> Option<Usage> {
+        let (state, now) = self.shared.current();
+        Some(Usage {
+            offered: state.offered(now).is_some(),
+            resting: state.resting_until.is_some_and(|until| now < until),
+            today: state.spent_all,
+            // one entry an account that asked today; more than `u32::MAX`
+            // of them do not fit a day
+            accounts: u32::try_from(state.spent.len()).unwrap_or(u32::MAX),
+            running: state.out,
+        })
     }
 }
 

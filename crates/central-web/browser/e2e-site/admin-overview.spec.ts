@@ -1,12 +1,12 @@
 import { expect, test } from "@playwright/test";
 
-import { NAV, asked, button, nav, open, sound, tabs, world } from "./admin-central.ts";
+import { NAV, NAV_PATHS, asked, button, nav, open, sound, tabs, world } from "./admin-central.ts";
 
-// The administration's navigation and its first view
-// (crates/central-web/src/islands/admin/common.rs, overview.rs) in a real
-// browser against a stand-in Central (admin-central.ts): only an
-// administrator sees either, and anyone else's browser asks Central for
-// no administration's read at all.
+// The administration's navigation (the area's sidebar,
+// crates/central-web/src/site/pages/account.rs) and its first view
+// (islands/admin/overview.rs) in a real browser against a stand-in Central
+// (admin-central.ts): only an administrator sees either, and anyone else's
+// browser asks Central for no administration's read at all.
 
 // a route does not see what a service worker fetches: the canned Worker
 test.use({ serviceWorkers: "block" });
@@ -36,11 +36,21 @@ test("without the role every page of the administration says so, has no navigati
     await expect(page.locator("html")).toHaveAttribute("data-islands", "ready");
     await expect(page.locator("h1")).toHaveText(title);
     await expect(page.getByText("This page is only for administrators.")).toBeVisible();
+    // the sidebar shows the account's rubrics, as on every other page
     await expect(nav(page)).toHaveCount(0);
+    await expect(page.locator(".frame-nav").getByRole("link", { name: "Profile", exact: true })).toBeVisible();
     // (the language menu names the page itself in each language)
-    await expect(page.locator(".frame a[href*='/account/admin']")).toHaveCount(0);
-    await expect(page.locator("table, .admin-stats, .admin-gws, form")).toHaveCount(0);
+    await expect(page.locator(".frame a[href*='/account/admin']:visible")).toHaveCount(0);
+    await expect(page.locator("table, .admin-figures, .admin-gws, form")).toHaveCount(0);
   }
+  // the browser's note that an administrator is signed in grants nothing: written by hand, the page says the same, and the island takes it away
+  await page.evaluate(() => localStorage.setItem("baylee-central-admin", "1"));
+  await page.goto("/en/account/admin/overview");
+  await expect(page.locator("html")).toHaveAttribute("data-islands", "ready");
+  await expect(page.getByText("This page is only for administrators.")).toBeVisible();
+  await expect(nav(page)).toHaveCount(0);
+  await expect(page.locator(".frame-nav").getByRole("link", { name: "Profile", exact: true })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => [document.documentElement.hasAttribute("data-admin"), localStorage.getItem("baylee-central-admin")])).toEqual([false, null]);
   expect(seen.filter((body) => body.operation === "admin")).toEqual([]);
   await sound(page);
   expect(problems).toEqual([]);
@@ -60,16 +70,13 @@ test("an administrator finds the navigation on every page of the administration,
     await expect(page.locator("h1")).toHaveText(title);
     const links = nav(page).getByRole("link");
     await expect(links).toHaveText(NAV);
-    expect(await links.evaluateAll((all) => all.map((a) => a.getAttribute("href")))).toEqual([
-      "/en/account/admin/overview", "/en/account/admin/users", "/en/account/admin/gateways", "/en/account/admin/audit",
-      "/en/account/admin/legacy", "/en/account/admin/ai", "/en/account/admin/assistant", "/en/account/admin/pictures", "/en/account/admin/feedback", "/en/account/admin/feedback-tokens", "/en/account/admin",
-    ]);
+    expect(await links.evaluateAll((all) => all.map((a) => a.getAttribute("href")))).toEqual(NAV_PATHS);
     // where the page is
     const current = await links.evaluateAll((all) => all.map((a) => a.getAttribute("aria-current")));
     const at = NAV.indexOf(title === "Administration" ? "Overview" : title === "An account" ? "Accounts" : title);
     expect(current).toEqual(NAV.map((_, i) => (i === at ? (title === "An account" ? "true" : "page") : null)));
-    // the area's navigation is everyone's, and has no way there
-    await expect(page.locator(".frame-nav a[href*='/account/admin']")).toHaveCount(0);
+    // in place of the account's rubrics, which the first link leads back to
+    await expect(page.locator(".frame-nav .frame-own:visible")).toHaveCount(0);
   }
   // the keyboard goes through it in its order
   await page.goto("/en/account/admin/overview");
@@ -82,33 +89,52 @@ test("an administrator finds the navigation on every page of the administration,
 test("the overview counts, leads to the work, and says what waits", async ({ page }) => {
   const w = world();
   const { seen, problems } = await open(page, w, "/en/account/admin/overview");
-  const tiles = page.locator(".admin-stats > li");
-  await expect(tiles).toHaveCount(6);
-  await expect(tiles.locator("h2")).toHaveText([
-    "Accounts", "Awaiting approval", "Open reports", "Gateways in the list", "Administrators", "Left to move",
+  const tiles = page.locator(".admin-tiles > li");
+  await expect(tiles).toHaveCount(8);
+  await expect(tiles.locator(".admin-figure-label")).toHaveText([
+    "Accounts", "Awaiting approval", "Open reports", "Gateways in the list", "AI players", "Assistant", "Administrators", "Left to move",
   ]);
-  await expect(tiles.locator(".admin-stat-n")).toHaveText(["6", "4", "7", "1", "2", "3"]);
-  await expect(tiles.nth(0).locator(".admin-stat-sub")).toHaveText("2 new this week, 1 moved from the official gateway.");
-  await expect(tiles.nth(1).locator(".admin-stat-sub")).toHaveText("Approve each only after checking who runs its address.");
-  await expect(tiles.nth(2).locator(".admin-stat-sub")).toHaveText("New crashes waiting for you: 2.");
-  await expect(tiles.nth(3).locator(".admin-stat-sub")).toHaveText("1 online now, 1 disabled, 2 live tokens.");
-  await expect(tiles.nth(4).locator(".admin-stat-sub")).toHaveText("Every change they make is in the audit log.");
-  await expect(tiles.nth(5).locator(".admin-stat-sub")).toHaveText(/^Accounts of the official gateway that have not moved yet, until .+2026\.$/);
+  await expect(tiles.locator(".admin-figure-value")).toHaveText(["6", "4", "7", "1", "0", "Off", "2", "3"]);
+  const sub = (at: number) => tiles.nth(at).locator(".admin-figure-sub");
+  await expect(sub(0)).toHaveText("2 new this week, 1 moved from the official gateway.");
+  await expect(sub(1)).toHaveText("Approve each only after checking who runs its address.");
+  await expect(sub(2)).toHaveText("New crashes waiting for you: 2.");
+  await expect(sub(3)).toHaveText("1 online now, 1 disabled, 2 live tokens.");
+  await expect(sub(4)).toHaveText("0 switched on, 0 in a game now.");
+  await expect(sub(5)).toHaveText("Requests today: 0 of 2,000.");
+  await expect(sub(6)).toHaveText("Every change they make is in the audit log.");
+  await expect(sub(7)).toHaveText(/^Accounts of the official gateway that have not moved yet, until .+2026\.$/);
   // what asks for attention says so in its colour too
-  await expect(tiles.nth(1)).toHaveClass(/admin-stat-warn/);
-  await expect(tiles.nth(2)).toHaveClass(/admin-stat-warn/);
-  await expect(tiles.nth(0)).not.toHaveClass(/admin-stat-warn/);
+  await expect(tiles.nth(1)).toHaveClass(/admin-figure-warn/);
+  await expect(tiles.nth(2)).toHaveClass(/admin-figure-warn/);
+  await expect(tiles.nth(0)).not.toHaveClass(/admin-figure-warn/);
+  await expect(tiles.nth(5)).not.toHaveClass(/admin-figure-warn/);
   const go = tiles.locator("a");
-  await expect(go).toHaveText(["All accounts", "Review gateways", "Triage reports", "Approved gateways", "Audit log", "Legacy accounts"]);
-  expect(await go.evaluateAll((all) => all.map((a) => a.getAttribute("href")))).toEqual([
-    "/en/account/admin/users", "/en/account/admin/gateways#state=pending", "/en/account/admin/feedback",
-    "/en/account/admin/gateways#state=approved", "/en/account/admin/audit", "/en/account/admin/legacy",
+  await expect(go).toHaveText([
+    "All accounts", "Review gateways", "Triage reports", "Approved gateways", "Manage AI players", "Provider and limits", "Audit log", "Legacy accounts",
   ]);
-  // four reads, and nothing that changes
-  expect(asked(seen).map((r) => r?.action).sort()).toEqual(["legacy_accounts", "overview", "registration", "report_facets"]);
+  expect(await go.evaluateAll((all) => all.map((a) => a.getAttribute("href")))).toEqual([
+    "/en/account/admin/users", "/en/account/admin/gateways#state=pending", "/en/account/admin/feedback", "/en/account/admin/gateways#state=approved",
+    "/en/account/admin/ai", "/en/account/admin/assistant", "/en/account/admin/audit", "/en/account/admin/legacy",
+  ]);
+  // the figures are cards of one size, four abreast on a wide page: two full rows
+  const boxes = await tiles.evaluateAll((all) => all.map((li) => {
+    const box = li.getBoundingClientRect();
+    return { top: Math.round(box.top), width: Math.round(box.width), height: Math.round(box.height) };
+  }));
+  expect(new Set(boxes.map((box) => box.height)).size).toBe(1);
+  expect(new Set(boxes.map((box) => box.width)).size).toBe(1);
+  expect(boxes.map((box) => box.top)).toEqual([...Array(4).fill(boxes[0].top), ...Array(4).fill(boxes[4].top)]);
+  // a whole card leads to its work: a click beside its link's words follows the link
+  expect(await tiles.nth(0).evaluate((li) => {
+    const box = li.getBoundingClientRect();
+    return document.elementFromPoint(box.left + box.width / 2, box.top + 12)?.closest("a")?.getAttribute("href") ?? null;
+  })).toBe("/en/account/admin/users");
+  // five reads (and the AI players' list), and nothing that changes
+  expect(asked(seen).map((r) => r?.action).sort()).toEqual(["assistant_settings", "legacy_accounts", "overview", "registration", "report_facets"]);
   expect(asked(seen).find((r) => r?.action === "report_facets")?.filter).toMatchObject({ statuses: ["new"] });
   await sound(page);
-  await tabs(page, nav(page).getByRole("link", { name: "Reset a login" }), [...(await go.all())]);
+  await tabs(page, button(page, "Refresh"), [...(await go.all())]);
   // the approved gateways' link opens their filter
   await go.nth(3).click();
   await expect(page).toHaveURL(/\/en\/account\/admin\/gateways#state=approved$/);
@@ -117,37 +143,82 @@ test("the overview counts, leads to the work, and says what waits", async ({ pag
   expect(problems).toEqual([]);
 });
 
-test("a calm overview, and the tiles whose read gives nothing are left out", async ({ page }) => {
+test("a calm overview, and a figure whose read gives nothing keeps its place and says so", async ({ page }) => {
   const w = world({ legacy: null, reports: null });
   w.gateways = w.gateways.filter((g) => g.state !== "pending");
   await open(page, w, "/en/account/admin/overview");
-  const tiles = page.locator(".admin-stats > li");
-  await expect(tiles.locator("h2")).toHaveText(["Accounts", "Awaiting approval", "Gateways in the list", "Administrators"]);
-  await expect(tiles.nth(1).locator(".admin-stat-n")).toHaveText("0");
-  await expect(tiles.nth(1).locator(".admin-stat-sub")).toHaveText("Nothing waits for you.");
-  await expect(tiles.nth(1)).not.toHaveClass(/admin-stat-warn/);
+  const tiles = page.locator(".admin-tiles > li");
+  // every figure stands where it always stands, whatever was read
+  await expect(tiles.locator(".admin-figure-label")).toHaveText([
+    "Accounts", "Awaiting approval", "Open reports", "Gateways in the list", "AI players", "Assistant", "Administrators", "Left to move",
+  ]);
+  for (const at of [2, 7]) {
+    await expect(tiles.nth(at).locator(".admin-figure-value")).toHaveText("–");
+    await expect(tiles.nth(at).locator(".admin-figure-sub")).toHaveText("Baylee Central did not say how many there are.");
+    await expect(tiles.nth(at)).not.toHaveClass(/admin-figure-(warn|wait)/);
+  }
+  // their ways to the work stay
+  await expect(tiles.nth(2).locator("a")).toHaveAttribute("href", "/en/account/admin/feedback");
+  // nothing is still read: no stand-in is left
+  await expect(page.locator(".admin-figure-wait")).toHaveCount(0);
+  await expect(tiles.nth(1).locator(".admin-figure-value")).toHaveText("0");
+  await expect(tiles.nth(1).locator(".admin-figure-sub")).toHaveText("Nothing waits for you.");
+  await expect(tiles.nth(1)).not.toHaveClass(/admin-figure-warn/);
   await sound(page);
-  // no new crash: the reports' tile is calm
+  // no new crash: the reports' figure is calm
   w.reports = { statuses: [["new", 1]], crashes: 0 };
   w.legacy = { deadline: null, accounts: [] };
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-islands", "ready");
-  await expect(tiles).toHaveCount(6);
-  await expect(tiles.nth(2).locator(".admin-stat-sub")).toHaveText("No new crash. Bugs, ideas and feedback from the players.");
-  await expect(tiles.nth(2)).not.toHaveClass(/admin-stat-warn/);
-  await expect(tiles.nth(5).locator(".admin-stat-sub")).toHaveText("No deadline is set: the rows stay until the operator sets one.");
+  await expect(tiles).toHaveCount(8);
+  await expect(tiles.nth(2).locator(".admin-figure-sub")).toHaveText("No new crash. Bugs, ideas and feedback from the players.");
+  await expect(tiles.nth(2)).not.toHaveClass(/admin-figure-warn/);
+  await expect(tiles.nth(7).locator(".admin-figure-sub")).toHaveText("No deadline is set: the rows stay until the operator sets one.");
+});
+
+test("the figures are read again on request, and an assistant that is on and not offered asks for a look", async ({ page }) => {
+  const w = world();
+  const { seen, problems } = await open(page, w, "/en/account/admin/overview");
+  const tiles = page.locator(".admin-tiles > li");
+  await expect(tiles).toHaveCount(8);
+  // the page's first reads are through: none of the figures is still a stand-in
+  await expect(page.locator(".admin-tiles .admin-figure-wait")).toHaveCount(0);
+  await expect(button(page, "Refresh")).not.toHaveAttribute("aria-busy", "true");
+  w.assistant.settings.enabled = true;
+  w.assistant.usage = { offered: false, resting: true, today: 7, accounts: 2, running: 0 };
+  w.reports = { statuses: [["new", 1]], crashes: 0 };
+  const from = seen.length;
+  await button(page, "Refresh").click();
+  await expect(tiles.nth(5).locator(".admin-figure-value")).toHaveText("Paused");
+  await expect(tiles.nth(5)).toHaveClass(/admin-figure-warn/);
+  await expect(tiles.nth(5).locator(".admin-figure-sub")).toHaveText("Requests today: 7 of 2,000.");
+  await expect(tiles.nth(2).locator(".admin-figure-value")).toHaveText("1");
+  await expect(tiles.nth(2)).not.toHaveClass(/admin-figure-warn/);
+  // what stood stayed while Central answered: the figures were never taken away
+  await expect(tiles).toHaveCount(8);
+  // the button is no longer busy once all of it is read, one read after another
+  await expect(button(page, "Refresh")).not.toHaveAttribute("aria-busy", "true");
+  // registration's switch is read again with them
+  expect(asked(seen, from).map((r) => r?.action).sort()).toEqual(["assistant_settings", "legacy_accounts", "overview", "registration", "report_facets"]);
+  // a service that runs no assistant counts nothing
+  delete w.assistant.usage;
+  await button(page, "Refresh").click();
+  await expect(tiles.nth(5).locator(".admin-figure-value")).toHaveText("On");
+  await expect(tiles.nth(5).locator(".admin-figure-sub")).toHaveText("This server runs no assistant, so nothing is counted.");
+  await sound(page);
+  expect(problems).toEqual([]);
 });
 
 test("counts that do not come are said, and asked for again", async ({ page }) => {
   const w = world({ failing: { overview: 503 } });
   const { seen } = await open(page, w, "/en/account/admin/overview");
   await expect(page.getByRole("alert")).toHaveText("Baylee Central did not say how many there are.");
-  await expect(page.locator(".admin-stats")).toHaveCount(0);
+  await expect(page.locator(".admin-tiles")).toHaveCount(0);
   await sound(page);
   w.failing = {};
   const from = seen.length;
   await button(page, "Try again").click();
-  await expect(page.locator(".admin-stats > li")).toHaveCount(6);
+  await expect(page.locator(".admin-tiles > li")).toHaveCount(8);
   expect(asked(seen, from).map((r) => r?.action)).toEqual(["overview"]);
   // the role gone meanwhile: said as such
   w.admin = false;
@@ -160,10 +231,37 @@ test("German holds at 320 px", async ({ page }) => {
   const w = world();
   await open(page, w, "/de/account/admin/overview");
   await expect(page.locator("h1")).toHaveText("Administration");
-  const links = page.getByRole("navigation", { name: "Administration" }).getByRole("link");
-  await expect(links).toHaveText(["Übersicht", "Accounts", "Gateways", "Protokoll", "Alte Konten", "KI-Spieler", "Assistent", "Gemeldete Profilbilder", "Feedback", "Feedback-Tokens", "Anmeldung zurücksetzen"]);
-  await expect(page.locator(".admin-stats > li h2")).toHaveText([
-    "Accounts", "Wartet auf Freigabe", "Offene Meldungen", "Gateways in der Liste", "Administratoren", "Noch umzuziehen",
+  const links = nav(page).getByRole("link");
+  await expect(links).toHaveText(["Dein Account", "Übersicht", "Protokoll", "Accounts", "Anmeldung zurücksetzen", "Alte Konten", "Gemeldete Bilder", "Gateways", "KI-Spieler", "Assistent", "Berichte", "Feedback-Tokens"]);
+  await expect(page.locator(".admin-tiles .admin-figure-label")).toHaveText([
+    "Accounts", "Wartet auf Freigabe", "Offene Meldungen", "Gateways in der Liste", "KI-Spieler", "Assistent", "Administratoren", "Noch umzuziehen",
   ]);
   await sound(page);
+});
+
+test("the figures stand from the start, and Central is never asked more than it answers at a time", async ({ page }) => {
+  // the stand-in refuses an address's fifth request in flight as Central does (429): none may be refused
+  const w = world();
+  const refused: number[] = [];
+  page.on("response", (response) => {
+    if (response.url().endsWith("/api/v1") && response.status() === 429) refused.push(response.status());
+  });
+  const { problems } = await open(page, w, "/en/account/admin/overview");
+  const tiles = page.locator(".admin-tiles > li");
+  await expect(tiles).toHaveCount(8);
+  await expect(tiles.locator(".admin-figure-value")).toHaveText(["6", "4", "7", "1", "0", "Off", "2", "3"]);
+  await expect(page.locator("#registration-title")).toBeVisible();
+  await expect(page.getByText("Open: anyone may create an account after solving the proof of work.")).toBeVisible();
+  for (let again = 0; again < 3; again += 1) {
+    await button(page, "Refresh").click();
+    await expect(button(page, "Refresh")).not.toHaveAttribute("aria-busy", "true");
+  }
+  await expect(tiles.locator(".admin-figure-value")).toHaveText(["6", "4", "7", "1", "0", "Off", "2", "3"]);
+  expect(refused).toEqual([]);
+  // what registration's switch is for is behind the question mark at its heading's end
+  await page.getByRole("button", { name: "What this means – Registration" }).click();
+  await expect(page.locator("#registration-title-help")).toBeVisible();
+  await expect(page.locator("#registration-title-help")).toHaveText("While closed, new accounts can still join through a personal friend invite.");
+  await page.keyboard.press("Escape");
+  expect(problems).toEqual([]);
 });

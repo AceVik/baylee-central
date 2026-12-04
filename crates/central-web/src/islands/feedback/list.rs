@@ -32,7 +32,6 @@ use super::shared::{
 use super::text::{
     alias, day_of, first_line, hex, kind_word, priority_text, short_id, size, status_word,
 };
-use crate::data::Section;
 use crate::words::{self, Lang};
 
 /// The list as it was read.
@@ -626,6 +625,7 @@ fn search_view(l: &List) -> impl IntoView + use<> {
                             ask();
                         }
                     } />
+                {crate::islands::field::help(lang, "fb-search-hint".to_owned(), words::fb_search(lang), words::fb_search_hint(lang))}
                 <button
                     type="submit"
                     class="inset-end"
@@ -635,7 +635,6 @@ fn search_view(l: &List) -> impl IntoView + use<> {
                     {glyph::glyph(glyph::SEARCH)}
                 </button>
             </div>
-            <p class="hint" id="fb-search-hint">{words::fb_search_hint(lang)}</p>
         </form>
     }
 }
@@ -946,20 +945,34 @@ fn record_select(l: &List) -> impl IntoView + use<> {
     }
 }
 
+/// A day of the filter: the site's calendar (`ui/datepicker.rs`), bound
+/// both ways to the query. A day typed half is no filter yet; an emptied
+/// field takes the filter away.
 fn day_input(
     l: &List,
     id: &'static str,
+    label: &'static str,
+    end: bool,
     now: fn(&ListQuery) -> Option<String>,
     put: fn(&mut ListQuery, Option<String>),
-) -> impl IntoView + use<> {
+) -> AnyView {
     let l = *l;
-    view! {
-        <input id=id type="date" prop:value=move || l.query.with(|q| now(q).unwrap_or_default())
-            on:change=move |ev| {
-                let v = event_target_value(&ev);
-                l.set(|q| put(q, query::valid_day(&v).then_some(v)));
-            } />
-    }
+    let day = RwSignal::new(l.query.with_untracked(now));
+    // the query changed elsewhere (a pill taken away, a saved view): the field follows
+    Effect::new(move |_| {
+        let stands = l.query.with(now);
+        if day.with_untracked(|day| *day != stands) {
+            day.set(stands);
+        }
+    });
+    // the field changed: the query follows, once
+    Effect::new(move |_| {
+        let chosen = day.get().filter(|day| query::valid_day(day));
+        if l.query.with_untracked(|q| now(q) != chosen) {
+            l.set(|q| put(q, chosen));
+        }
+    });
+    crate::islands::ui::datepicker::day_picker(l.c.lang, id, label, day, "fb-field", end)
 }
 
 fn sort_select(l: &List) -> impl IntoView + use<> {
@@ -1072,9 +1085,10 @@ fn filters_view(l: &List) -> impl IntoView + use<> {
                 {field("fb-f-channel", words::fb_channel(lang), channel_select(&l))}
                 {field("fb-f-record", words::fb_record(lang), record_select(&l))}
                 {field("fb-f-reporter", words::fb_reporter(lang), reporter)}
-                {field("fb-f-from", words::fb_from(lang), day_input(&l, "fb-f-from", |q| q.from.clone(), |q, v| q.from = v))}
-                {field("fb-f-to", words::fb_to(lang), day_input(&l, "fb-f-to", |q| q.to.clone(), |q, v| q.to = v))}
                 {field("fb-f-sort", words::fb_sort(lang), sort_select(&l))}
+                // the days stand last, side by side: the first calendar opens from the row's start, the second from its end
+                {day_input(&l, "fb-f-from", words::fb_from(lang), false, |q| q.from.clone(), |q, v| q.from = v)}
+                {day_input(&l, "fb-f-to", words::fb_to(lang), true, |q| q.to.clone(), |q, v| q.to = v)}
             </div>
             <p class="fb-check-line">
                 <input type="checkbox" id="fb-f-unseen" prop:checked=move || q.with(|q| q.unseen)
@@ -1889,10 +1903,10 @@ fn groups_view(l: &List) -> impl IntoView + use<> {
 fn results_view(l: &List) -> impl IntoView + use<> {
     let l = *l;
     let lang = l.c.lang;
+    // An empty list says so in the results, with a glyph as every empty
+    // list of the administration does; the count line then stays quiet.
     let line = move || match l.load.get() {
-        Load::Ready(rows, total) if total == 0 || rows.is_empty() => {
-            words::fb_none(lang).to_owned()
-        }
+        Load::Ready(rows, total) if total == 0 || rows.is_empty() => String::new(),
         Load::Ready(rows, total) => {
             let first = u64::from((l.query.with(|q| q.page) - 1) * l.query.with(|q| q.limit));
             let unread = rows
@@ -1926,6 +1940,9 @@ fn results_view(l: &List) -> impl IntoView + use<> {
             }
             .into_any(),
         ),
+        Load::Ready(rows, total) if total == 0 || rows.is_empty() => {
+            Some(crate::islands::admin::parts::empty(glyph::BUG, words::fb_none(lang)))
+        }
         Load::Ready(..) => None,
     }
     };
@@ -2043,10 +2060,9 @@ pub fn page(c: Ctx) -> AnyView {
         })
     };
     view! {
-        {super::super::admin::nav(lang, Section::Feedback)}
         <div class="card fb-panel">
             <div class="fb-panel-head">
-                <h2 id="fb-list-title" tabindex="-1">{words::fb_reports(lang)}</h2>
+                {crate::islands::admin::parts::head(glyph::BUG, "fb-list-title", words::fb_reports(lang))}
                 <button type="button" class="button button-ghost button-sm" aria-busy=move || l.busy.get().to_string()
                     on:click=move |_| l.again()>{glyph::glyph(REFRESH)}<span>{words::fb_refresh(lang)}</span></button>
             </div>

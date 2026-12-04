@@ -9091,3 +9091,65 @@ Adversarial pass, what was run on the final tree: the policy check, `crypto-scop
 `postgres`, `smoke` and `wasm --check` run in CI on the pull request. What was not done: no source
 audit of the moved packages, and no run on a Mac. These passes are by the implementing agent and
 are not an independent audit.
+
+## The administration's sidebar, figures and number fields, 4 December 2026
+
+The owner asked for the administration's pages to be reworked: icons, figures, more room for the
+assistant's limits with the powers of two to choose from, and a navigation that does not load the
+page again. The look is in [the website's design](website-design.md) ("Figures", "Number fields",
+"The app frame"), the limits in [the assistant](assistant.md) §5 and [PostgreSQL](postgresql.md)
+(migration 000063).
+
+Design pass. Assets, as before: what only an administrator may read (accounts, the audit log,
+reports, the assistant's settings and its sealed key) and what only one may change. Callers: a
+visitor who is not signed in, an account without the role, one who writes the browser's own note
+by hand, a page of another origin, an administrator. What changes is where the administration's
+navigation is drawn: it was the island's, drawn after Central answered, and is now the sidebar's,
+in the server's markup, so that moving between its pages keeps the document as everywhere else in
+the area. The rule "no page the server renders links to the administration" therefore narrows to
+what it guarded: no page *outside* the administration links to it, and the server still renders
+every page the same for every visitor, since it cannot know the role. Invariants: Central decides
+every read and every change, again for each request; nothing in the browser grants anything; the
+markup holds nothing but addresses and names the source already publishes; a visitor without the
+role sees the account's rubrics, one sentence, and causes no administration request; the wider
+ranges are refused at the same four places as the old ones (the form, `Settings::check`, the
+store's statement, the table's CHECKs).
+
+Implementation pass. A page of the administration holds two sets of rubrics
+(`site/pages/account.rs`: `frame-admin`, `frame-own`), and `app.css` shows one: the
+administration's under `html[data-admin]`, the account's otherwise and wherever the page shows
+`.signed-out` or `.admin-refused`. The island sets the attribute from `AccountSummary.admin` each
+time Central answers (`session::note_admin`) and notes it in `localStorage`
+(`baylee-central-admin`), which `boot.js` reads before the first paint so that an administrator's
+navigation does not change under the eyes; a new sign-in and a sign-out clear it. The note is a
+display hint: whoever writes it by hand sees eleven links whose addresses are public, each
+leading to a page that says one sentence, because the island asks Central who is signed in before
+it asks anything else. The overview reads four more facts for its tiles (the legacy accounts, the
+report facets, the AI players, the assistant's settings), each an existing administrator's
+operation with its own refusal; a failed read leaves its tile without a number and says nothing
+else. The number field (`islands/number.rs`) keeps digits only, at most ten, and marks a number
+outside its range; it chooses nothing for the person, and the form's own check still refuses the
+save. No new dependency; nothing is logged; no lint was switched off; no `unsafe`.
+
+Adversarial pass, each question with what answers it:
+- *Does a visitor without the role see the administration's rubrics, or cause a request?* No:
+  the browser tests open every page without the role, once more with the note written by hand,
+  and find the account's rubrics, one sentence, no administration request and the note taken
+  away (`admin-overview.spec.ts`); a session that ends on a page takes the note and the
+  administration's rubrics with it (`admin.spec.ts`).
+- *Does a page outside the administration link to it?* No: the server's tests find neither a
+  link nor the administration's set in any page of `Section::ALL`, and both sets, the same for
+  every visitor, in every page of the administration (`tests/pages.rs`, `both_sets`).
+- *Does the note outlive the session it was written for?* No: `session::remember` (a new
+  sign-in) and `session::forget` clear it, and the next `AccountSummary` writes it again from
+  Central's answer.
+- *Can a number outside the wider ranges be saved?* No: the form refuses it, `Settings::check`
+  refuses it, and the store's suite saves the top of every range and is refused one above each
+  by the CHECK of that column (`tests/support/accounts/assistant.rs`).
+- *Does an older client lose the assistant when a tier's time is set above 120 seconds?* No: an
+  offer and a started job say at most 120 seconds (`settings::said_secs`), tested.
+
+What was not done: the store's suite needs PostgreSQL 18 and ran in CI on the pull request, not
+on the implementing machine; no screen reader was run against the number field beyond the roles
+and names the browser tests read. These passes are by the implementing agent and are not an
+independent audit.

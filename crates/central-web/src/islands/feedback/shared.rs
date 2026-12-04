@@ -567,7 +567,8 @@ impl Purge {
                         <form class="form" method="post" novalidate=true on:submit=move |event| self.submit(&event)>
                             // for a password manager: whose password this is
                             <input type="text" autocomplete="username" readonly=true hidden=true value=self.c.username.get_value() />
-                            {field::labelled(lang, spec, move || self.password.get(), move |value| self.password.set(value))}
+                            // why the password is asked for once more is read without asking
+                            {field::spelled(lang, spec, move || self.password.get(), move |value| self.password.set(value))}
                             <p class="actions">
                                 <button type="submit" class="button button-danger">{glyph::glyph(TRASH)}<span>{words::fb_purge_go(lang)}</span></button>
                                 <button type="button" class="button quiet" on:click=move |_| self.cancel()>{words::fb_cancel(lang)}</button>

@@ -59,8 +59,8 @@ counts once. The figures share the existing public directory budget and
 cache. No account IDs, offers, session or token data enter this response.
 
 An AI player is an account an administrator creates as an AI on the website
-(owner, 26.11.2026): a name with the `KI-` prefix, a tag, the settings below,
-and no password (§2). A person's account is never converted. Its AI state
+(owner, 26.11.2026): a name (§6; since 04.12.2026 without a required
+prefix), a tag, the settings below, and no password (§2). A person's account is never converted. Its AI state
 lives in a new table, `central_identity.ai_players`:
 
 | Column | Meaning |
@@ -128,7 +128,7 @@ fill-in commits first. Each checks:
 - **No administration through an AI.** `SetAdmin` and the operator's
   appointment refuse an AI account.
 - **The administrator owns the AI's public face.** The display name is set
-  at creation and begins with the reserved prefix of §6. An AI's own
+  at creation, by the rule of §6. An AI's own
   requests are its runner's alone (§2, "What a runner session may do"). An
   administrator may change its tag. The operator's erasure stays.
 
@@ -657,14 +657,20 @@ must be exactly `2`, and anything else gets a 426. The change:
 - the website is always current;
 - when the owner retires `2`, a `2` caller gets the 426 as today.
 
-**Honest names everywhere else.** Places without a badge, such as a protocol
-`2` client's ladder or a gateway's own pages, show the display name. So an AI's
-name says what it is too: it begins with the reserved prefix `KI-`, as in
-`KI-Haus-Expert`, which fits the 16 ASCII characters `valid_display_name`
-allows. `choosable` refuses that prefix and `AI-` to people, read without
-case and with `_` as `-` as the reserved names are (open question 3).
-The concept's names ("Haus-KI · Expert", "Claude Haiku · Hoch") cannot be
-display names; they are labels.
+**Names.** An AI's display name is any `valid_display_name` that is not a
+reserved one (`ai_name`). Until 04.12.2026 it had to begin with the prefix
+`KI-`, as in `KI-Haus-Expert`, so that the name alone said what it was; the
+owner dropped that ("Das KI- Präfix im Namen muss nicht sein. KIs werden mit
+einem Icon gekennzeichnet."): the badge says it, and the administration's
+form for a new AI shows each kind with the mark it wears. `choosable` still
+refuses `KI-` and `AI-` to people, read without case and with `_` as `-` as
+the reserved names are, so a name that carries a prefix is an AI's and the
+AIs created before keep theirs. What this gives up: a place without a badge,
+such as a protocol `2` client's ladder or a gateway's own pages, shows the
+display name alone, and an AI named without a prefix reads there as any
+player does. An administrator who wants an AI known there too names it with
+the prefix. The concept's names ("Haus-KI · Expert", "Claude Haiku · Hoch")
+cannot be display names; they are labels.
 
 **Nothing else to label in Stage 1.** AI accounts have no social rows (§1),
 no lobby presence at gateways (they get `ranked` admission only) and no Tower.
@@ -815,11 +821,11 @@ only SQL can end a season or open a new one (open question 5).
 
 | Threat | Control | Check for the adversarial pass |
 | --- | --- | --- |
-| A person makes their account look like an AI | Only an administrator creates an AI, always as a new account with no password (browser listener, recent password, audited); no path makes a person's account one. The badge comes from `ai_players` and never from a request. People cannot choose the prefixes `KI-` and `AI-`. | Every `Ai` request with a person's session is `Rejected`. A name change to either prefix is refused. No reply carries a badge for a person's account. |
+| A person makes their account look like an AI | Only an administrator creates an AI, always as a new account with no password (browser listener, recent password, audited); no path makes a person's account one. The badge comes from `ai_players` and never from a request. People cannot choose the prefixes `KI-` and `AI-`, which an AI may carry. | Every `Ai` request with a person's session is `Rejected`. A name change to either prefix is refused. No reply carries a badge for a person's account. |
 | A stolen AI runner token: a person plays people as "the AI" | The token's account list, its lifetime, digest-only storage, an administrator's revocation that ends its sessions at once, the runner's alert, the audit; a runner session makes its runner's requests alone, so no address, reset, recovery or password outlives the revocation (§2) | A revoked token mints nothing and its sessions are gone in the same transaction. A token never mints a session for an account it does not list. A fifth session ends the oldest. Password, reset and recovery flows refuse an AI account. |
 | An AI passes as a person | An AI stays after its first match. `kind` and `profile` have no `UPDATE` grant. No own profile change, deletion, administrator role, social request or lobby admission. | Removal after a match is refused. `SetAdmin` on an AI account is refused. An AI account's Join, contact request, whisper and `admit` grant are refused. |
 | A ticket that refused AIs meets an AI | AI accounts cannot Join. Fill-in reads the ticket's choice. The carousel pairs AIs only. As a second guard, `matchmaking::candidate` excludes AI accounts. | Every path is tried with a `none` ticket and an eligible AI: no match. An absent field decodes as `none`. |
-| An old client gets an AI without a badge | An absent `ai` is `none`. Protocol `2` replies carry no new field, and AI names carry the prefix. | A protocol `2` Join waits past 60 s and gets no AI. A protocol `2` board decodes with the old types. |
+| An old client gets an AI without a badge | An absent `ai` is `none`, so a protocol `2` ticket never meets one. Protocol `2` replies carry no new field; on its ladder an AI stands by its name alone, which says that it is one only where the administrator kept the prefix (§6, accepted by the owner on 04.12.2026). | A protocol `2` Join waits past 60 s and gets no AI. A protocol `2` board decodes with the old types. |
 | Farming a fixed-strength AI | The repeat cost in the choice, the repeat damping (half, then a quarter), the AI's rating falling as it loses, one ticket and 24 joins an hour, a fixed profile, the switch | Policy tests: a person who keeps meeting one AI is offered another when one is near. Settlement tests for repeat damping with an AI seat. |
 | Exhausting the AIs | One ticket per person, 24 joins an hour, `max_games`, `global_seats`, a cancel before the claim freeing the slot, the carousel yielding to people, registration's own limits | Parallel fill-ins race for the last slot and exactly one wins. `max_games` holds under concurrency. |
 | Exhausting hosts or relays with AI matches, or starving people on the runner's address | `host_reserve`; `global_seats` at most 32; a runner's proven relays leave its address for the runners' own budget (16 an AI account, 32 together, half of the 64 relay slots, 32 dials a minute an account and 64 together, one a seat), decided by Central's ticket alone (record "More AI seats at once") | Fill-in is refused when a host would fall below its reserve. A match between two AIs counts two seats. A person on the runner's address keeps every socket and dial; a socket that proves no runner's gains nothing; the ceilings hold and a closed relay gives back what it held. |
@@ -1017,7 +1023,8 @@ revision. It changes in step:
    function and can be swapped.
 3. **AI display names.** *Recommended:* the prefix `KI-` for every AI's name,
    with `KI-` and `AI-` reserved from people. The concept's names become
-   labels.
+   labels. *Changed by the owner, 04.12.2026:* the prefix is no longer
+   required; the badge marks an AI, and the prefixes stay reserved (§6).
 4. **How the runner signs in.** *Decided by the owner, 26.11.2026:* AI
    runner tokens per machine, no passwords, no address allowlist (§2).
 5. **Calibration and seasons.** A season has been open since migration
@@ -1033,7 +1040,8 @@ revision. It changes in step:
    measurements exist: `max_games` 4 for house levels, `global_seats` 8,
    `host_reserve` 2, `drain_minutes` 120, `fill_in_after` 60.
 8. **Retiring protocol `2`.** *Recommended:* one client release after the
-   badges ship. Until then AI names carry the prefix.
+   badges ship. Until 04.12.2026 AI names carried the prefix for it; since
+   then a new AI's name need not (§6).
 
 ## Where the concept and the code disagree
 
@@ -1289,8 +1297,9 @@ ranked, seat and AI requests in `surface_tests.rs`), the sealed credential
 login name a valid one, wrappers and the document with their version
 byte), and the client's `Work` bound (16 matches pass under `max_games`
 1, 17 do not). The store suite (`tests/support/accounts/ranked/ai.rs`):
-creation refuses the unfair profile, a person's name and the `AI-`
-prefix, a tag out of range and a taken one, and writes the row as §1
+creation refuses the unfair profile, a reserved name and a malformed one
+(until 04.12.2026 also a name without the `KI-` prefix), a tag out of range
+and a taken one, and writes the row as §1
 says; a change keeps kind and profile and refuses a person; a removal
 before the first match ends the AI's runner session with its offer and
 audits it, and is refused after the first match and with a stale sign-in;

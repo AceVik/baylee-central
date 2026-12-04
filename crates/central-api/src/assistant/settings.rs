@@ -21,16 +21,21 @@ pub const MIN_KEY_CHARS: usize = 20;
 pub const MAX_KEY_CHARS: usize = 255;
 /// The smallest token cap of a tier.
 pub const MIN_TOKENS: u32 = 256;
-/// The largest token cap of a tier.
-pub const MAX_TOKENS: u32 = 32_768;
+/// The largest token cap of a tier: 2¹⁷, as much as the largest models
+/// write in one answer.
+pub const MAX_TOKENS: u32 = 131_072;
 /// The shortest time of a tier, in seconds.
 pub const MIN_WITHIN_SECS: u16 = 5;
-/// The most requests an account may make a UTC day.
-pub const MAX_DAILY_PER_ACCOUNT: u16 = 500;
-/// The most requests running at once for everyone.
-pub const MAX_RUNNING: u8 = 32;
-/// The most requests everyone together may make a UTC day.
-pub const MAX_DAILY_ALL: u32 = 100_000;
+/// The longest time of a tier, in seconds: 2¹⁰, for a slow model on the
+/// operator's own machine. An offer and a started job say at most
+/// [`MAX_WITHIN_SECS`] of it ([`said_secs`]).
+pub const MAX_TIER_SECS: u16 = 1_024;
+/// The most requests an account may make a UTC day: 2¹⁴.
+pub const MAX_DAILY_PER_ACCOUNT: u16 = 16_384;
+/// The most requests running at once for everyone: 2⁷.
+pub const MAX_RUNNING: u8 = 128;
+/// The most requests everyone together may make a UTC day: 2²⁰.
+pub const MAX_DAILY_ALL: u32 = 1_048_576;
 
 /// The kind of API: Anthropic's speaks its own Messages API, every other kind the
 /// chat-completions dialect `OpenAI` made; the kind decides the dialect and
@@ -163,8 +168,22 @@ pub struct TierSettings {
     /// The most tokens the model may write, [`MIN_TOKENS`] to [`MAX_TOKENS`].
     pub max_tokens: u32,
     /// The longest a call takes before it fails, [`MIN_WITHIN_SECS`] to
-    /// [`MAX_WITHIN_SECS`] seconds.
+    /// [`MAX_TIER_SECS`] seconds.
     pub within_secs: u16,
+}
+
+/// The time `within_secs` as an offer and a started job say it: at most
+/// [`MAX_WITHIN_SECS`]. Clients read the time to show how far a job is and
+/// take no longer one for a plausible answer (`central-client`), while the
+/// job itself may run for all of `within_secs`: a client keeps asking how
+/// its job stands until Central says it ended.
+#[must_use]
+pub const fn said_secs(within_secs: u16) -> u16 {
+    if within_secs > MAX_WITHIN_SECS {
+        MAX_WITHIN_SECS
+    } else {
+        within_secs
+    }
 }
 
 /// The assistant's settings, without the key.
@@ -270,7 +289,7 @@ impl Settings {
             if !(MIN_TOKENS..=MAX_TOKENS).contains(&tier.max_tokens) {
                 return Err(Fault::Range("max_tokens"));
             }
-            if !(MIN_WITHIN_SECS..=MAX_WITHIN_SECS).contains(&tier.within_secs) {
+            if !(MIN_WITHIN_SECS..=MAX_TIER_SECS).contains(&tier.within_secs) {
                 return Err(Fault::Range("within_secs"));
             }
         }
@@ -504,6 +523,27 @@ pub struct KeyState {
     /// A key is stored but does not open under this service's secret (a
     /// database restored under another installation's): enter it again.
     pub unreadable: bool,
+}
+
+/// What the assistant did since the UTC day began, as the running service
+/// counts it in memory: a restart starts the counts again, as it starts the
+/// budgets they are held against (`docs/assistant.md` §5). Counts only: no
+/// account, no ask and no answer is in it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Usage {
+    /// Whether players are offered the assistant now: it is on with a key,
+    /// the provider does not rest, and today's requests are not spent.
+    pub offered: bool,
+    /// The provider refused or failed and rests; nothing is offered until
+    /// it is tried again or the settings are saved.
+    pub resting: bool,
+    /// Requests started today, by everyone.
+    pub today: u32,
+    /// Accounts that started at least one today.
+    pub accounts: u32,
+    /// Calls out at the provider now.
+    pub running: u8,
 }
 
 #[cfg(test)]

@@ -34,7 +34,7 @@ test("the accounts, page by page, as a table that names and links each", async (
   await expect(rows(page).nth(1).locator("td").nth(1)).toHaveText("Moved from the official gateway");
   await expect(rows(page).nth(2).locator(".pill")).toHaveText("Administrator");
   await sound(page);
-  await tabs(page, search(page), [button(page, "Search"), page.locator(".admin-table"), first.locator("a")]);
+  await tabs(page, search(page), [button(page, "What this means – Search accounts"), button(page, "Search"), page.locator(".admin-table"), first.locator("a")]);
 
   // the next page follows the last account shown, and the keyboard goes on at its first
   await button(page, "Show more").click();

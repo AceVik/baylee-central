@@ -17,6 +17,7 @@ use leptos::prelude::*;
 use super::account::when;
 use super::auth::{Problem, problem_text};
 use super::central::{Failure, call};
+use super::chat::glyph;
 use super::crypto::Crypto;
 use super::password::{Trouble, sign_in_again};
 use super::picture::{face, reason_text, sequence_url};
@@ -366,6 +367,13 @@ pub fn section(lang: Lang, worker: String) -> impl IntoView {
         s.said.set(None);
         s.read();
     };
+    // The password is asked for only where there is something to decide:
+    // a listed picture or an opened case.
+    let deciding = move || {
+        s.case.with(|case| matches!(case, Some(Ok(_))))
+            || s.reports
+                .with(|reports| matches!(reports, Some(Ok(listed)) if !listed.is_empty()))
+    };
     let list = move || match s.reports.get() {
         None => {
             view! { <p class="meta" role="status">{words::account_loading(lang)}</p> }.into_any()
@@ -374,7 +382,7 @@ pub fn section(lang: Lang, worker: String) -> impl IntoView {
             view! { <p class="error" role="alert">{problem_text(lang, problem)}</p> }.into_any()
         }
         Some(Ok(reports)) if reports.is_empty() => {
-            view! { <p>{words::admin_pictures_none(lang)}</p> }.into_any()
+            super::admin::parts::empty(glyph::CAMERA, words::admin_pictures_none(lang))
         }
         Some(Ok(reports)) => {
             let items = reports.iter().map(|r| report_view(s, r)).collect_view();
@@ -382,7 +390,7 @@ pub fn section(lang: Lang, worker: String) -> impl IntoView {
         }
     };
     view! {
-        <section class="card" aria-labelledby="admin-pictures-title">
+        <section class="card admin-pictures" aria-labelledby="admin-pictures-title">
             <h2 id="admin-pictures-title" class="visually-hidden">{words::admin_pictures_title(lang)}</h2>
             <p>{words::admin_pictures_lead(lang)}</p>
             <div class="actions" role="group">
@@ -391,7 +399,8 @@ pub fn section(lang: Lang, worker: String) -> impl IntoView {
                 <button type="button" class="chip-btn" aria-pressed=move || (s.state.get() == PictureReportState::Removed).to_string()
                     on:click=move |_| show(PictureReportState::Removed)>{words::admin_pictures_removed(lang)}</button>
             </div>
-            <form class="form" method="post" novalidate=true on:submit=|ev: leptos::ev::SubmitEvent| ev.prevent_default()>
+            <form class="form" method="post" novalidate=true hidden=move || !deciding()
+                on:submit=|ev: leptos::ev::SubmitEvent| ev.prevent_default()>
                 {super::field::password_box(
                     lang,
                     "admin-pictures-password",

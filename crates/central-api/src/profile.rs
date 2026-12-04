@@ -55,8 +55,9 @@ pub fn reserved(name: &str) -> bool {
     RESERVED_NAMES.contains(&plain.as_str())
 }
 
-/// The prefixes that mark an AI player's name, read without case
-/// (`docs/ai-players.md` section 6). No person may choose them.
+/// The prefixes that say a name is an AI player's, read without case
+/// (`docs/ai-players.md` section 6). No person may choose them; an AI may
+/// carry one and need not ([`ai_name`]).
 pub const AI_PREFIXES: [&str; 2] = ["ki-", "ai-"];
 
 /// Whether `name` begins with an AI prefix, read as [`reserved`] reads a
@@ -81,10 +82,13 @@ pub fn ai_prefixed(name: &str) -> bool {
 }
 
 /// A name an administrator may give an AI player: [`valid_display_name`]
-/// and beginning with `KI-`.
+/// and not [`reserved`]. It need not say that it is an AI's (owner,
+/// 04.12.2026): the badge beside the name says so wherever the name stands
+/// (`docs/ai-players.md` section 6). The prefixes of [`AI_PREFIXES`] stay
+/// an AI's alone, so a name that carries one is still no person's.
 #[must_use]
 pub fn ai_name(name: &str) -> bool {
-    valid_display_name(name) && name.starts_with("KI-")
+    valid_display_name(name) && !reserved(name)
 }
 
 /// A name a person may choose: [`valid_display_name`], not [`reserved`] and
@@ -449,7 +453,8 @@ mod tests {
     }
 
     /// People cannot take a name that reads as an AI's, with either
-    /// separator and in any case; an AI's own name begins with `KI-`.
+    /// separator and in any case; an AI's own name may begin with a prefix
+    /// and need not, and is never a reserved one.
     #[test]
     fn ai_prefixes_are_reserved_from_people() {
         for name in ["KI-Bot", "ki-bot", "KI_Bot", "ki_Haus", "AI-Bot", "Ai_Bot"] {
@@ -459,9 +464,25 @@ mod tests {
         for name in ["Kiwi", "Aimee", "KIBot", "Bot-KI", "Ki"] {
             assert!(!ai_prefixed(name), "{name}");
         }
-        assert!(ai_name("KI-Haus-Expert"));
-        assert!(!ai_name("KI_Haus-Expert"));
-        assert!(!ai_name("AI-Haus-Expert"));
+        for name in [
+            "KI-Haus-Expert",
+            "KI_Haus-Expert",
+            "AI-Haus-Expert",
+            "Haus-Expert",
+            "Astra",
+        ] {
+            assert!(ai_name(name), "{name}");
+        }
+        for name in [
+            "Admin",
+            "sys-tem",
+            "Ki",
+            "KI-",
+            "KI Haus",
+            "KI-DeepSeek-Flash",
+        ] {
+            assert!(!ai_name(name), "{name}");
+        }
     }
 
     #[test]

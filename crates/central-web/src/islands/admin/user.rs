@@ -10,6 +10,7 @@ use central_api::admin::{AccountState, AdminAnswer, AdminRequest};
 use leptos::prelude::*;
 
 use super::common::{self, Asked, Came, Change, Cx, Event, Flow, Names, Note};
+use super::parts;
 use super::{Row, title};
 use crate::data::id_hex;
 use crate::islands::account::when;
@@ -247,7 +248,7 @@ fn tag_card(a: &Account, row: &Row) -> impl IntoView + use<> {
     );
     view! {
         <section class="card" aria-labelledby="admin-tag-title">
-            <h2 id="admin-tag-title">{words::admin_tag(lang)}</h2>
+            {parts::head(glyph::HASH, "admin-tag-title", words::admin_tag(lang))}
             <p>{words::admin_tag_lead(lang)}</p>
             <form class="form admin-search" method="post" novalidate=true on:submit=move |event| a.tag(&event, &name)>
                 <div class="field">
@@ -286,7 +287,7 @@ fn role_card(a: &Account, row: &Row) -> impl IntoView + use<> {
     };
     view! {
         <section class="card" aria-labelledby="admin-role-title">
-            <h2 id="admin-role-title">{words::admin_role(lang)}</h2>
+            {parts::head(glyph::SHIELD, "admin-role-title", words::admin_role(lang))}
             <p class="actions">
                 <button type="button" class=class id="admin-role" on:click=move |_| a.role(&name, !admin)>{label}</button>
             </p>
@@ -308,7 +309,7 @@ fn detail_view(a: &Account, detail: &Detail) -> AnyView {
         let href = format!("/{}/{}", lang.code(), crate::data::Section::AdminAi.slug());
         view! {
             <section class="card" aria-labelledby="admin-user-ai">
-                <h2 id="admin-user-ai">{words::admin_ai_account(lang)}</h2>
+                {parts::head(glyph::BOT, "admin-user-ai", words::admin_ai_account(lang))}
                 <p>{words::admin_ai_account_text(lang)}</p>
                 <p class="actions">
                     <a class="button" href=href>{glyph::glyph(glyph::BOT)}<span>{words::admin_ai_open(lang)}</span></a>
@@ -343,7 +344,7 @@ fn detail_view(a: &Account, detail: &Detail) -> AnyView {
             .collect_view();
         view! {
             <section class="card" aria-labelledby="admin-user-gateways">
-                <h2 id="admin-user-gateways">{words::admin_user_gateways(lang)}</h2>
+                {parts::head(glyph::SERVER, "admin-user-gateways", words::admin_user_gateways(lang))}
                 <ul class="admin-owned">{items}</ul>
             </section>
         }
@@ -366,7 +367,7 @@ fn detail_view(a: &Account, detail: &Detail) -> AnyView {
         {acts.then(|| role_card(&a, row))}
         {gateways}
         <section class="card">
-            <h2 id="admin-user-audit">{words::admin_user_audit(lang)}</h2>
+            {parts::head(glyph::FILE_TEXT, "admin-user-audit", words::admin_user_audit(lang))}
             {common::audit_table(lang, "admin-user-audit", &detail.audit, &names)}
         </section>
     }

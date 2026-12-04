@@ -1011,8 +1011,8 @@ fn add_panel(
                         aria-describedby="gateway-origin-hint"
                         on:input=move |ev| origin.set(event_target_value(&ev))
                     />
+                    {super::field::help(lang, "gateway-origin-hint".to_owned(), words::gateways_origin(lang), words::gateways_origin_hint(lang))}
                 </div>
-                <p class="hint" id="gateway-origin-hint">{words::gateways_origin_hint(lang)}</p>
             </div>
             <div class="field">
                 <label for="gateway-name">{words::gateways_name(lang)}</label>

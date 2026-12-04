@@ -174,7 +174,7 @@ fn every_setting_is_held_to_its_range() {
         Err(Fault::Range("max_tokens"))
     );
     assert_eq!(
-        with(|s| s.tiers[2].within_secs = MAX_WITHIN_SECS + 1),
+        with(|s| s.tiers[2].within_secs = MAX_TIER_SECS + 1),
         Err(Fault::Range("within_secs"))
     );
     assert_eq!(
@@ -196,9 +196,54 @@ fn every_setting_is_held_to_its_range() {
     );
     assert_eq!(with(|s| s.running = 0), Err(Fault::Range("running")));
     assert_eq!(
+        with(|s| s.running = MAX_RUNNING + 1),
+        Err(Fault::Range("running"))
+    );
+    assert_eq!(
         with(|s| s.daily_all = MAX_DAILY_ALL + 1),
         Err(Fault::Range("daily_all"))
     );
+}
+
+/// The widest settings pass (owner, 4.12.2026: higher limits): each number
+/// at the top of its range, which the database's CHECKs repeat (migration
+/// 000063) and its columns hold.
+#[test]
+fn the_top_of_every_range_passes() {
+    let mut widest = Settings::default();
+    for tier in &mut widest.tiers {
+        tier.max_tokens = MAX_TOKENS;
+        tier.within_secs = MAX_TIER_SECS;
+    }
+    widest.daily_per_account = MAX_DAILY_PER_ACCOUNT;
+    widest.running = MAX_RUNNING;
+    widest.daily_all = MAX_DAILY_ALL;
+    assert_eq!(widest.check(), Ok(()));
+    assert_eq!(
+        (
+            MAX_TOKENS,
+            MAX_TIER_SECS,
+            MAX_DAILY_PER_ACCOUNT,
+            MAX_RUNNING,
+            MAX_DAILY_ALL
+        ),
+        (131_072, 1_024, 16_384, 128, 1_048_576)
+    );
+    // `smallint` holds the seconds, the day's requests of one account and
+    // the running ones; `integer` the tokens and the day's requests of all
+    assert!(i16::try_from(MAX_TIER_SECS).is_ok() && i16::try_from(MAX_DAILY_PER_ACCOUNT).is_ok());
+    assert!(i32::try_from(MAX_TOKENS).is_ok() && i32::try_from(MAX_DAILY_ALL).is_ok());
+}
+
+/// A tier may take longer than an offer says: clients take no time over
+/// [`MAX_WITHIN_SECS`] for a plausible one.
+#[test]
+fn an_offer_says_at_most_the_time_clients_take() {
+    assert_eq!(said_secs(MIN_WITHIN_SECS), MIN_WITHIN_SECS);
+    assert_eq!(said_secs(MAX_WITHIN_SECS), MAX_WITHIN_SECS);
+    assert_eq!(said_secs(MAX_WITHIN_SECS + 1), MAX_WITHIN_SECS);
+    assert_eq!(said_secs(MAX_TIER_SECS), MAX_WITHIN_SECS);
+    const { assert!(MAX_TIER_SECS > MAX_WITHIN_SECS) };
 }
 
 #[test]

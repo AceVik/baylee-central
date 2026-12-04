@@ -17,6 +17,8 @@ mod auth;
 mod b64;
 mod central;
 mod chat;
+#[cfg(any(not(target_arch = "wasm32"), feature = "admin"))]
+mod choice;
 mod clip;
 mod contact;
 mod crypto;
@@ -35,6 +37,8 @@ mod keep;
 #[cfg(any(not(target_arch = "wasm32"), feature = "admin"))]
 mod moderation;
 pub(crate) mod net;
+#[cfg(any(not(target_arch = "wasm32"), feature = "admin"))]
+mod number;
 mod pair;
 mod password;
 mod picture;

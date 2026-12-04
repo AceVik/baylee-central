@@ -471,6 +471,81 @@ fn one_job_runs_per_account_and_the_counts_hold() {
     assert_eq!(bench.declined(ME), Some(Declined::Exhausted));
 }
 
+/// What the administration's page is told: the day's counts, the calls
+/// that are out, and whether anything is offered; never who asked.
+#[test]
+fn the_usage_counts_the_day_and_names_nobody() {
+    assert_eq!(bench().desk.usage(), Some(Usage::default()));
+    let mut few = settings();
+    few.daily_all = 3;
+    let bench = Bench::configured(few);
+    let offered = Usage {
+        offered: true,
+        ..Usage::default()
+    };
+    assert_eq!(bench.desk.usage(), Some(offered));
+    let mine = bench.asked(ME, "goblins");
+    let yours = bench.asked(YOU, "elves");
+    assert_eq!(
+        bench.desk.usage(),
+        Some(Usage {
+            today: 2,
+            accounts: 2,
+            running: 2,
+            ..offered
+        })
+    );
+    for query in ["t:goblin", "t:elf", "t:goblin"] {
+        bench
+            .send
+            .send(Ok(completion(&json!({"query": query}))))
+            .unwrap();
+    }
+    bench.settle(ME, mine);
+    bench.settle(YOU, yours);
+    let third = bench.asked(ME, "goblins");
+    bench.settle(ME, third);
+    bench.idle();
+    // three of three for everyone: spent, so nothing is offered
+    assert_eq!(
+        bench.desk.usage(),
+        Some(Usage {
+            offered: false,
+            resting: false,
+            today: 3,
+            accounts: 2,
+            running: 0,
+        })
+    );
+    // a new UTC day counts again
+    bench.clock.day.fetch_add(1, Ordering::SeqCst);
+    assert_eq!(bench.desk.usage(), Some(offered));
+    // a provider that refuses rests, and the page says so
+    let job = bench.asked(ME, "goblins");
+    bench.send.send(Ok(status(401))).unwrap();
+    bench.settle(ME, job);
+    bench.idle();
+    assert_eq!(
+        bench.desk.usage(),
+        Some(Usage {
+            offered: false,
+            resting: true,
+            today: 1,
+            accounts: 1,
+            running: 0,
+        })
+    );
+    bench.advance(REST);
+    assert_eq!(
+        bench.desk.usage(),
+        Some(Usage {
+            today: 1,
+            accounts: 1,
+            ..offered
+        })
+    );
+}
+
 #[test]
 fn a_cancelled_job_frees_its_account_but_holds_its_call_until_it_returns() {
     let mut one = settings();
@@ -532,6 +607,47 @@ fn a_running_job_past_its_time_fails_and_a_finished_one_is_kept_two_minutes() {
     bench.idle();
     bench.advance(KEPT);
     assert!(matches!(bench.desk.poll(ME, kept), api::Response::Gone));
+}
+
+/// A tier set longer than clients take for a plausible time (owner,
+/// 4.12.2026: higher limits, for a slow model on the operator's own
+/// machine): the offer and the started job say the longest time clients
+/// take, and the job has all of its tier's time before it fails.
+#[test]
+fn a_tier_longer_than_clients_take_is_said_shorter_and_runs_its_whole_time() {
+    use central_api::assistant::MAX_WITHIN_SECS;
+    use central_api::assistant::settings::MAX_TIER_SECS;
+    let mut long = settings();
+    long.tiers[0].within_secs = MAX_TIER_SECS;
+    let bench = Bench::configured(long);
+    assert_eq!(
+        bench.desk.offer(ME).tiers[0],
+        TierOffer {
+            tier: Tier::Low,
+            within_secs: MAX_WITHIN_SECS
+        }
+    );
+    let job = match bench.ask(ME, "goblins") {
+        api::Response::Asked { job, within_secs } => {
+            assert_eq!(within_secs, MAX_WITHIN_SECS);
+            job
+        }
+        _ => panic!("not asked"),
+    };
+    // long past what was said, the job still runs
+    bench.advance(Duration::from_secs(MAX_TIER_SECS.into()) + GRACE);
+    assert!(matches!(
+        bench.desk.poll(ME, job),
+        api::Response::Pending { .. }
+    ));
+    bench.advance(Duration::from_secs(1));
+    assert_eq!(failed(&bench.desk.poll(ME, job)), Some(Cause::Timeout));
+    // the stuck call returns and is dropped
+    bench
+        .send
+        .send(Ok(completion(&json!({"query": "t:goblin"}))))
+        .unwrap();
+    bench.idle();
 }
 
 #[test]

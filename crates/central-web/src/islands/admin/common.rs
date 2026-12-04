@@ -1,5 +1,5 @@
-//! What the administration's pages share: what each is given, their
-//! navigation, a read and what its refusal means, names, the audit's table,
+//! What the administration's pages share: what each is given, a read and
+//! what its refusal means, names, the audit's table,
 //! and a change's way from its button to Central.
 //!
 //! **A change** (the role, a tag, a gateway's approval, a token) is never
@@ -22,8 +22,8 @@ use central_api::ranked::ai::AiBadge;
 use central_api::wire::{Request, Response};
 use leptos::prelude::*;
 
-use super::Standing;
-use crate::data::{Section, id_hex};
+use super::{Standing, parts};
+use crate::data::id_hex;
 use crate::islands::auth::{Problem, problem_text};
 use crate::islands::central::{Failure, call};
 use crate::islands::chat::glyph;
@@ -67,43 +67,6 @@ impl Cx {
             Unread::Missing => Some(missing),
             Unread::Other(problem) => Some(problem_text(self.lang, problem)),
         }
-    }
-}
-
-/// The administration's own navigation, on each of its pages and for an
-/// administrator only: the island draws it, so no page the server renders
-/// links there. The feedback's page is another island's.
-pub fn nav(lang: Lang, section: Section) -> impl IntoView {
-    let code = lang.code();
-    let link = move |target: Section, label: &'static str| {
-        // one account's page is the accounts' list's
-        let current = if target == section {
-            Some("page")
-        } else if (target == Section::AdminUsers && matches!(section, Section::AdminUser(_)))
-            || (target == Section::Feedback && section == Section::Report)
-        {
-            Some("true")
-        } else {
-            None
-        };
-        view! { <li><a href=format!("/{code}/{}", target.slug()) aria-current=current>{label}</a></li> }
-    };
-    view! {
-        <nav class="admin-nav" aria-label=words::account_admin(lang)>
-            <ul>
-                {link(Section::AdminOverview, words::account_home(lang))}
-                {link(Section::AdminUsers, words::admin_accounts(lang))}
-                {link(Section::AdminGateways, words::gw_title(lang))}
-                {link(Section::AdminAudit, words::admin_audit(lang))}
-                {link(Section::AdminLegacy, words::admin_legacy(lang))}
-                {link(Section::AdminAi, words::admin_ai_title(lang))}
-                {link(Section::AdminAssistant, words::admin_assistant_title(lang))}
-                {link(Section::AdminPictures, words::admin_pictures_title(lang))}
-                {link(Section::Feedback, words::admin_feedback(lang))}
-                {link(Section::FeedbackTokens, words::rt_title(lang))}
-                {link(Section::Admin, words::admin_reset_title(lang))}
-            </ul>
-        </nav>
     }
 }
 
@@ -377,7 +340,7 @@ fn event_rows(lang: Lang, events: &[Event], names: &Names) -> impl IntoView + us
 /// is wider than the page, labelled by the heading `label`.
 pub fn audit_table(lang: Lang, label: &'static str, events: &[Event], names: &Names) -> AnyView {
     if events.is_empty() {
-        return view! { <p>{words::admin_audit_none(lang)}</p> }.into_any();
+        return parts::empty(glyph::FILE_TEXT, words::admin_audit_none(lang));
     }
     view! {
         <div class="admin-table" role="region" aria-labelledby=label tabindex="0">
@@ -1017,7 +980,8 @@ fn password_view(flow: Flow, asked: &Asked) -> AnyView {
             <form class="form" method="post" novalidate=true on:submit=move |event| flow.submit(&event)>
                 // for a password manager: whose password this is
                 <input type="text" autocomplete="username" readonly=true hidden=true value=flow.cx.username.get_value() />
-                {field::labelled(lang, spec, move || flow.password.get(), move |value| flow.password.set(value))}
+                // why the password is asked for once more is read without asking
+                {field::spelled(lang, spec, move || flow.password.get(), move |value| flow.password.set(value))}
                 <p class="error" role="alert">{move || flow.wrong.get()}</p>
                 <p class="actions">
                     <button type="submit" class=class>{asked.action}</button>

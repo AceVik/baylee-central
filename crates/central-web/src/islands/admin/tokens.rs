@@ -25,11 +25,13 @@ use leptos::prelude::*;
 
 use super::Listing;
 use super::common::{self, Asked, Came, Change, Cx, Flow, Note};
+use super::parts;
 use crate::data::id_hex;
 use crate::islands::account::when;
 use crate::islands::auth::{Problem, problem_text};
 use crate::islands::central::{Failure, call};
 use crate::islands::chat::glyph;
+use crate::islands::choice::{self, Choice, Chooser};
 use crate::islands::field::{self, Labelled};
 use crate::islands::{clip, focus};
 use crate::words::{self, Lang};
@@ -383,9 +385,11 @@ fn rights_view(p: &Page) -> impl IntoView + use<> {
             {presets}
         </fieldset>
         <fieldset class="choice">
-            <legend>{words::rt_rights(lang)}</legend>
+            <legend class="field-label">
+                <span>{words::rt_rights(lang)}</span>
+                {field::help(lang, "rt-rights-hint".to_owned(), words::rt_rights(lang), words::rt_rights_hint(lang))}
+            </legend>
             {boxes}
-            <p class="hint" id="rt-rights-hint">{words::rt_rights_hint(lang)}</p>
         </fieldset>
     }
 }
@@ -403,23 +407,29 @@ fn form_view(p: &Page) -> AnyView {
     };
     let days = DAYS
         .into_iter()
-        .map(|days| {
-            view! { <option value=days.to_string() prop:selected=move || p.days.get() == days>{words::number(lang, u64::from(days))}</option> }
+        .map(|days| Choice {
+            value: days.to_string().into(),
+            label: words::number(lang, u64::from(days)).into(),
+            mark: glyph::CALENDAR,
         })
-        .collect_view();
+        .collect();
     view! {
         <form class="form" method="post" novalidate=true on:submit=move |event: leptos::ev::SubmitEvent| {
             event.prevent_default();
             p.submit(None);
         }>
-            {field::labelled(lang, spec, move || p.name.get(), move |value| p.name.set(value))}
-            {rights_view(&p)}
-            <div class="field">
-                <label for="rt-days">{words::tokens_days(lang)}</label>
-                <select id="rt-days" on:change=move |ev| p.days.set(event_target_value(&ev).parse().unwrap_or(DAYS[1]))>
-                    {days}
-                </select>
+            // the token's name and how long it lasts share a row
+            <div class="admin-pair">
+                {field::labelled(lang, spec, move || p.name.get(), move |value| p.name.set(value))}
+                {choice::field(
+                    lang,
+                    Chooser { id: "rt-days".into(), label: words::tokens_days(lang), hint: None },
+                    days,
+                    move || p.days.get().to_string(),
+                    move |chosen| p.days.set(chosen.parse().unwrap_or(DAYS[1])),
+                )}
             </div>
+            {rights_view(&p)}
             <p class="error" role="alert" id="rt-wrong" tabindex="-1">{move || p.wrong.get()}</p>
             <p class="actions">
                 <button type="submit" class="button primary">{words::tokens_make(lang)}</button>
@@ -509,7 +519,7 @@ fn making_view(p: &Page) -> impl IntoView + use<> {
     };
     view! {
         <section class="card rt-making" aria-labelledby="rt-new">
-            <h2 id="rt-new" tabindex="-1">{words::rt_new(lang)}</h2>
+            {parts::head(glyph::KEY, "rt-new", words::rt_new(lang))}
             {body}
         </section>
     }
@@ -619,9 +629,7 @@ fn results(p: &Page) -> impl IntoView + use<> {
                 </p>
             }
             .into_any(),
-            Listing::Ready if rows.is_empty() => {
-                view! { <p role="status">{words::rt_none(lang)}</p> }.into_any()
-            }
+            Listing::Ready if rows.is_empty() => parts::empty(glyph::KEY, words::rt_none(lang)),
             Listing::Ready => {
                 let now = common::now();
                 let cards = rows.iter().map(|token| card(&p, token, now)).collect_view();

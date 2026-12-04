@@ -18,10 +18,12 @@ use central_api::owner::{MAX_TOKEN_DAYS, MAX_TOKEN_NAME};
 use leptos::prelude::*;
 
 use super::super::common::{self, Asked, Change};
+use super::super::parts;
 use super::{Made, Page, Which, idle, name_of, password_step, wrong_line};
 use crate::data::id_hex;
 use crate::islands::account::when;
 use crate::islands::chat::glyph;
+use crate::islands::choice::{self, Choice, Chooser};
 use crate::islands::field::{self, Labelled};
 use crate::islands::{clip, focus};
 use crate::words::{self, Lang};
@@ -146,9 +148,11 @@ fn accounts_view(p: &Page) -> impl IntoView + use<> {
             .collect_view();
         view! {
             <fieldset class="choice">
-                <legend>{words::ai_token_accounts(lang)}</legend>
+                <legend class="field-label">
+                    <span>{words::ai_token_accounts(lang)}</span>
+                    {field::help(lang, "ai-token-accounts-hint".to_owned(), words::ai_token_accounts(lang), words::ai_token_accounts_hint(lang))}
+                </legend>
                 {boxes}
-                <p class="hint" id="ai-token-accounts-hint">{words::ai_token_accounts_hint(lang)}</p>
             </fieldset>
         }
         .into_any()
@@ -169,30 +173,32 @@ fn form_view(p: &Page) -> AnyView {
     };
     let days = DAYS
         .into_iter()
-        .map(|days| {
-            view! {
-                <option value=days.to_string() prop:selected=move || p.token.with(|fields| fields.days == days)>
-                    {words::number(lang, u64::from(days))}
-                </option>
-            }
+        .map(|days| Choice {
+            value: days.to_string().into(),
+            label: words::number(lang, u64::from(days)).into(),
+            mark: glyph::CALENDAR,
         })
-        .collect_view();
+        .collect();
     view! {
         <form class="form" method="post" novalidate=true on:submit=move |event: leptos::ev::SubmitEvent| {
             event.prevent_default();
             p.submit(which, None);
         }>
-            {field::labelled(lang, spec, move || p.token.with(|fields| fields.name.clone()), move |value| p.token.update(|fields| fields.name = value))}
-            {accounts_view(&p)}
-            <div class="field">
-                <label for="ai-token-days">{words::tokens_days(lang)}</label>
-                <select id="ai-token-days" on:change=move |ev| {
-                    let days = event_target_value(&ev).parse().unwrap_or(DAYS[1]);
-                    p.token.update(|fields| fields.days = days);
-                }>
-                    {days}
-                </select>
+            // the token's name and how long it lasts share a row
+            <div class="admin-pair">
+                {field::labelled(lang, spec, move || p.token.with(|fields| fields.name.clone()), move |value| p.token.update(|fields| fields.name = value))}
+                {choice::field(
+                    lang,
+                    Chooser { id: "ai-token-days".into(), label: words::tokens_days(lang), hint: None },
+                    days,
+                    move || p.token.with(|fields| fields.days.to_string()),
+                    move |chosen| {
+                        let days = chosen.parse().unwrap_or(DAYS[1]);
+                        p.token.update(|fields| fields.days = days);
+                    },
+                )}
             </div>
+            {accounts_view(&p)}
             {wrong_line(&p, which)}
             <p class="actions" hidden=move || !idle(&p, which)()>
                 <button type="submit" class="button" id="ai-submit-token">{words::tokens_make(lang)}</button>
@@ -334,7 +340,7 @@ fn list_view(p: &Page) -> impl IntoView + use<> {
     move || {
         let tokens = p.tokens.get();
         if tokens.is_empty() {
-            return view! { <p role="status">{words::ai_tokens_none(lang)}</p> }.into_any();
+            return parts::empty(glyph::KEY, words::ai_tokens_none(lang));
         }
         let now = common::now();
         let cards = tokens
@@ -351,7 +357,7 @@ pub(super) fn section(p: &Page) -> impl IntoView + use<> {
     let lang = p.cx.lang;
     view! {
         <section class="ai-stack" aria-labelledby="ai-tokens-title">
-            <h2 id="ai-tokens-title">{words::ai_tokens(lang)}</h2>
+            {parts::head(glyph::KEY, "ai-tokens-title", words::ai_tokens(lang))}
             <p>{words::ai_tokens_lead(lang)}</p>
             {making_view(p)}
             {list_view(p)}

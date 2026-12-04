@@ -37,7 +37,6 @@ use super::text::{
     short_id, size, status_word,
 };
 use super::tree::tree;
-use crate::data::Section;
 use crate::words::{self, Lang};
 
 #[derive(Clone, Debug)]
@@ -1566,12 +1565,9 @@ pub fn page(c: Ctx) -> AnyView {
         .as_ref()
         .and_then(|l| l.search().ok())
         .unwrap_or_default();
-    // the administration's navigation stands above every state of the page
-    let back = super::super::admin::nav(lang, Section::Report);
     let Some(id) = query::report_at(&path) else {
         // an address no report has: nothing is asked
         return view! {
-            {back}
             <p class="error" role="alert">{words::fb_err_report(lang)}</p>
             <p><a class="button" href=list_path(lang.code(), &ListQuery::default())>{words::fb_back_to_list(lang)}</a></p>
         }
@@ -1627,7 +1623,6 @@ pub fn page(c: Ctx) -> AnyView {
         }
     };
     view! {
-        {back}
         <div class="fb-page">
             {steps_view(&r)}
             {body}

@@ -3,10 +3,9 @@
 //! anything is sent: each failing field is named, so that the page says why
 //! and puts the keyboard there.
 
-use central_api::assistant::MAX_WITHIN_SECS;
 use central_api::assistant::settings::{
     ApiKind, Effort, KeyChange, KeyState, MAX_DAILY_ALL, MAX_DAILY_PER_ACCOUNT, MAX_RUNNING,
-    MAX_TOKENS, MIN_TOKENS, MIN_WITHIN_SECS, ProviderKey, Settings, TierSettings,
+    MAX_TIER_SECS, MAX_TOKENS, MIN_TOKENS, MIN_WITHIN_SECS, ProviderKey, Settings, TierSettings,
 };
 
 /// One tier's fields as typed.
@@ -142,6 +141,35 @@ impl Fields {
         self.api = api;
     }
 
+    /// The tiers and the limits as Central's defaults have them; the
+    /// switch, the provider and a key typed stay as they are.
+    pub(super) fn defaults(&mut self) {
+        let Fields {
+            tiers,
+            daily_per_account,
+            running,
+            daily_all,
+            ..
+        } = Fields::of(&Settings::default());
+        self.tiers = tiers;
+        self.daily_per_account = daily_per_account;
+        self.running = running;
+        self.daily_all = daily_all;
+    }
+
+    /// The most tokens the model writes in a day under what is typed: the
+    /// day's requests times the largest offered tier's tokens. None while
+    /// a number is not one, or no tier is offered.
+    pub(super) fn ceiling(&self) -> Option<u64> {
+        let daily: u64 = self.daily_all.trim().parse().ok()?;
+        let mut most = None::<u64>;
+        for tier in self.tiers.iter().filter(|tier| tier.offered) {
+            let tokens: u64 = tier.tokens.trim().parse().ok()?;
+            most = Some(most.map_or(tokens, |held| held.max(tokens)));
+        }
+        daily.checked_mul(most?)
+    }
+
     /// The save these fields ask for, given what is known of the stored
     /// key; else the first field that stops it.
     pub(super) fn request(&self, stored: &KeyState) -> Result<(Settings, KeyChange), Wrong> {
@@ -156,7 +184,7 @@ impl Fields {
                 offered: typed.offered,
                 effort: typed.effort,
                 max_tokens: number(&typed.tokens, MIN_TOKENS..=MAX_TOKENS, ids.tokens)?,
-                within_secs: number(&typed.secs, MIN_WITHIN_SECS..=MAX_WITHIN_SECS, ids.secs)?,
+                within_secs: number(&typed.secs, MIN_WITHIN_SECS..=MAX_TIER_SECS, ids.secs)?,
             };
         }
         let settings = Settings {
@@ -290,6 +318,79 @@ mod tests {
         ));
     }
 
+    /// The widest numbers Central takes are saved as typed.
+    #[test]
+    fn the_top_of_every_range_is_saved() {
+        let mut fields = Fields::of(&Settings::default());
+        for tier in &mut fields.tiers {
+            tier.tokens = "131072".into();
+            tier.secs = "1024".into();
+        }
+        fields.daily_per_account = "16384".into();
+        fields.running = "128".into();
+        fields.daily_all = "1048576".into();
+        let (settings, _) = fields.request(&none()).unwrap();
+        assert_eq!(settings.tiers[2].max_tokens, MAX_TOKENS);
+        assert_eq!(settings.tiers[0].within_secs, MAX_TIER_SECS);
+        assert_eq!(settings.daily_per_account, MAX_DAILY_PER_ACCOUNT);
+        assert_eq!(settings.running, MAX_RUNNING);
+        assert_eq!(settings.daily_all, MAX_DAILY_ALL);
+        assert_eq!(fields.ceiling(), Some(1_048_576 * 131_072));
+    }
+
+    /// The defaults replace the tiers and the limits, and nothing else.
+    #[test]
+    fn the_defaults_leave_the_provider_the_switch_and_the_key() {
+        let mut fields = Fields::of(&Settings::default());
+        fields.enabled = true;
+        fields.choose(ApiKind::Compatible);
+        fields.base_url = "https://llm.example.org/v1".into();
+        fields.model = "example-1".into();
+        fields.provider = "Example".into();
+        fields.key = KEY.into();
+        fields.tiers[0].offered = false;
+        fields.tiers[1].tokens = "999".into();
+        fields.tiers[2].effort = None;
+        fields.running = "64".into();
+        fields.daily_all = "x".into();
+        let typed = fields.clone();
+        fields.defaults();
+        let fresh = Fields::of(&Settings::default());
+        assert_eq!(fields.tiers, fresh.tiers);
+        assert_eq!(fields.running, fresh.running);
+        assert_eq!(fields.daily_all, fresh.daily_all);
+        assert_eq!(fields.daily_per_account, fresh.daily_per_account);
+        assert!(fields.enabled && fields.api == ApiKind::Compatible);
+        assert_eq!(fields.base_url, typed.base_url);
+        assert_eq!(fields.model, typed.model);
+        assert_eq!(fields.provider, typed.provider);
+        assert_eq!(fields.key, KEY);
+    }
+
+    /// The day's ceiling is the day's requests times the largest offered
+    /// tier; a number that is none, or no tier, gives none.
+    #[test]
+    fn the_ceiling_is_the_day_s_requests_times_the_largest_offered_tier() {
+        let mut fields = Fields::of(&Settings::default());
+        assert_eq!(fields.ceiling(), Some(2000 * 8192));
+        fields.tiers[2].offered = false;
+        assert_eq!(fields.ceiling(), Some(2000 * 4096));
+        // a tier not offered may hold anything
+        fields.tiers[2].tokens = "x".into();
+        assert_eq!(fields.ceiling(), Some(2000 * 4096));
+        fields.tiers[1].tokens = String::new();
+        assert_eq!(fields.ceiling(), None);
+        fields.tiers[1].tokens = "4096".into();
+        fields.daily_all = "many".into();
+        assert_eq!(fields.ceiling(), None);
+        fields.daily_all = "0".into();
+        assert_eq!(fields.ceiling(), Some(0));
+        for tier in &mut fields.tiers {
+            tier.offered = false;
+        }
+        assert_eq!(fields.ceiling(), None);
+    }
+
     #[test]
     fn each_field_out_of_range_is_named() {
         let with = |change: fn(&mut Fields)| {
@@ -313,12 +414,16 @@ mod tests {
             Some(Wrong::Name)
         );
         assert_eq!(
-            with(|f| f.tiers[1].tokens = "40000".into()),
+            with(|f| f.tiers[1].tokens = "131073".into()),
             Some(Wrong::Number("assistant-medium-tokens"))
         );
         assert_eq!(
             with(|f| f.tiers[2].secs = "4".into()),
             Some(Wrong::Number("assistant-high-secs"))
+        );
+        assert_eq!(
+            with(|f| f.tiers[0].secs = "1025".into()),
+            Some(Wrong::Number("assistant-low-secs"))
         );
         assert_eq!(
             with(|f| f.running = "0".into()),

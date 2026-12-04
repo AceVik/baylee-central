@@ -35,7 +35,7 @@ macro_rules! migrations {
 
 /// Every migration, in the order they are applied. Append only: a database records
 /// the names it ran, and one it ran is never run again or removed.
-const MIGRATIONS: [Migration; 60] = migrations![
+const MIGRATIONS: [Migration; 61] = migrations![
     "m20261019_000001_pending_accounts",
     "m20261019_000002_native_accounts",
     "m20261019_000003_ticket_purpose",
@@ -96,6 +96,7 @@ const MIGRATIONS: [Migration; 60] = migrations![
     "m20261202_000059_assistant_settings",
     "m20261204_000060_assistant_local_servers",
     "m20261204_000062_assistant_anthropic",
+    "m20261204_000063_assistant_wider_limits",
 ];
 
 /// The history table exactly as `sea-orm-migration` 2.0.4 created it
@@ -219,7 +220,7 @@ mod tests {
 
     #[test]
     fn the_list_is_ordered_unique_and_shaped() {
-        assert_eq!(MIGRATIONS.len(), 60);
+        assert_eq!(MIGRATIONS.len(), 61);
         for pair in MIGRATIONS.windows(2) {
             // the history is read in this order, so the list must be in it too
             assert!(pair[0].name < pair[1].name, "{}", pair[1].name);
@@ -251,7 +252,7 @@ mod tests {
     #[test]
     fn only_the_list_s_beginning_is_a_history() {
         let all: Vec<&str> = MIGRATIONS.iter().map(|m| m.name).collect();
-        assert_eq!(pending(&[], &MIGRATIONS).map(<[_]>::len), Some(60));
+        assert_eq!(pending(&[], &MIGRATIONS).map(<[_]>::len), Some(61));
         assert_eq!(
             pending(&recorded(&all[..31]), &MIGRATIONS).map(|rest| rest[0].name),
             Some("m20261119_000033_presence")
@@ -612,6 +613,70 @@ mod tests {
         assert_eq!(statements.matches(';').count(), 1, "one statement");
         assert!(statements.starts_with("ALTER TABLE central_identity.assistant_settings"));
         assert_eq!(statements.matches("DROP").count(), 1, "one CHECK replaced");
+        for absent in [
+            "GRANT",
+            "UPDATE",
+            "INSERT",
+            "DELETE",
+            "DROP TABLE",
+            "DROP COLUMN",
+            "DEFAULT",
+        ] {
+            assert!(!statements.contains(absent), "{absent}");
+        }
+    }
+
+    /// Wider limits for the assistant: the nine CHECKs of its numbers are
+    /// replaced under the names 000059 gave them, each as wide as the
+    /// service's own range, in one statement that changes no row, column,
+    /// default or grant.
+    #[test]
+    fn assistant_wider_limits_migration_only_widens_the_nine_checks() {
+        let m = MIGRATIONS
+            .last()
+            .expect("assistant limits migration is present");
+        assert_eq!(m.name, "m20261204_000063_assistant_wider_limits");
+        let created = MIGRATIONS
+            .iter()
+            .find(|m| m.name == "m20261202_000059_assistant_settings")
+            .expect("assistant settings migration is present");
+        for (column, range) in [
+            ("low_tokens", "256 AND 131072"),
+            ("low_secs", "5 AND 1024"),
+            ("medium_tokens", "256 AND 131072"),
+            ("medium_secs", "5 AND 1024"),
+            ("high_tokens", "256 AND 131072"),
+            ("high_secs", "5 AND 1024"),
+            ("daily_per_account", "0 AND 16384"),
+            ("running", "1 AND 128"),
+            ("daily_all", "0 AND 1048576"),
+        ] {
+            let name = format!("assistant_settings_{column}_check");
+            let drop = format!("DROP CONSTRAINT {name},");
+            let add = format!("ADD CONSTRAINT {name} CHECK ({column} BETWEEN {range})");
+            assert!(m.sql.contains(&drop), "{drop}");
+            assert!(m.sql.contains(&add), "{add}");
+            // the column's CHECK was unnamed where it was created, so
+            // PostgreSQL named it `<table>_<column>_check`
+            let unnamed = format!("{column} ");
+            assert!(
+                created
+                    .sql
+                    .lines()
+                    .any(|line| line.trim_start().starts_with(&unnamed)
+                        && line.contains(&format!("CHECK ({column} BETWEEN"))),
+                "{column}"
+            );
+        }
+        let statements = m
+            .sql
+            .lines()
+            .filter(|line| !line.trim_start().starts_with("--"))
+            .collect::<String>();
+        assert_eq!(statements.matches(';').count(), 1, "one statement");
+        assert!(statements.starts_with("ALTER TABLE central_identity.assistant_settings"));
+        assert_eq!(statements.matches("DROP CONSTRAINT").count(), 9);
+        assert_eq!(statements.matches("ADD CONSTRAINT").count(), 9);
         for absent in [
             "GRANT",
             "UPDATE",

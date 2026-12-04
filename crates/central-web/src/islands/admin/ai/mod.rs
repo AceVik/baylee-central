@@ -2,8 +2,9 @@
 //! §5). Each is listed with whether it is on, its live matches, its games
 //! today, its offers and its runner's last sign-in
 //! (`AdminRequest::AiPlayers`). An administrator creates one
-//! (`CreateAiPlayer`: a new account without a password, named `KI-…`,
-//! switched off), changes its label, limits and name (`SetAiPlayer`; the
+//! (`CreateAiPlayer`: a new account without a password, switched off; its
+//! kind is chosen with the mark it wears beside its name), changes its
+//! label, limits and name (`SetAiPlayer`; the
 //! kind and the profile stay), switches it on and off (`SetAiEnabled`),
 //! removes it before its first match (`RemoveAiPlayer`), sets what holds
 //! for every AI (`AiSettings`, `SetAiSettings`) and stops them all at once
@@ -21,20 +22,23 @@ use central_api::Token;
 use central_api::admin::{AdminAiPlayer, AdminAnswer, AdminRequest, AiSettings};
 use central_api::ai_runner::AiRunnerTokenInfo;
 use central_api::ranked::Format;
-use central_api::ranked::ai::{AiBadge, AiKind};
+use central_api::ranked::ai::{AiBadge, AiKind, MAX_CAROUSEL_GAMES, MAX_GAMES, MAX_GLOBAL_SEATS};
 use central_api::wire::{Request, Response};
 use leptos::prelude::*;
 
 use super::Listing;
 use super::common::{self, Asked, Came, Change, Cx, Flow, Note};
+use super::parts::{self, Figure, Tone};
 use crate::data::id_hex;
 use crate::islands::account::when;
 use crate::islands::auth::{Problem, problem_text};
 use crate::islands::central::{Failure, call};
 use crate::islands::chat::glyph;
+use crate::islands::choice::{self, Choice, Chooser};
 use crate::islands::field::{self, Labelled};
 use crate::islands::focus;
-use crate::islands::ui::ai_badge::{ai_badge, kind_key, kind_text};
+use crate::islands::number::{self, Number};
+use crate::islands::ui::ai_badge::{ai_badge, kind_glyph, kind_key, kind_text};
 use crate::words::{self, Lang};
 
 mod fields;
@@ -42,6 +46,15 @@ mod tokens;
 
 use fields::{Fields, SettingsFields};
 use tokens::TokenFields;
+
+/// The most games a day a form takes: an AI player's, and the matches
+/// between two AIs (`central-api`'s rule, which the forms' checks repeat).
+const DAILY_MOST: u64 = 10_000;
+/// The seconds an AI waits before it fills in, and the minutes of a
+/// runner's session a new match needs: the same range.
+const WAIT: (u64, u64) = (30, 600);
+/// The most slots a host keeps for people.
+const RESERVE_MOST: u64 = 64;
 
 /// The kinds an administrator creates; a kind this build does not know is
 /// never offered.
@@ -482,39 +495,6 @@ fn format_name(format: Format) -> &'static str {
     }
 }
 
-/// A number's field of a form.
-struct Number {
-    id: String,
-    label: &'static str,
-    hint: &'static str,
-    min: &'static str,
-    max: &'static str,
-}
-
-fn number_field(
-    what: Number,
-    value: impl Fn() -> String + Send + Sync + 'static,
-    set: impl Fn(String) + 'static,
-) -> impl IntoView {
-    let Number {
-        id,
-        label,
-        hint,
-        min,
-        max,
-    } = what;
-    let hint_id = format!("{id}-hint");
-    view! {
-        <div class="field">
-            <label for=id.clone()>{label}</label>
-            <input id=id type="number" inputmode="numeric" step="1" min=min max=max autocomplete="off"
-                aria-describedby=hint_id.clone()
-                on:input=move |ev| set(event_target_value(&ev)) prop:value=value />
-            <p class="hint" id=hint_id>{hint}</p>
-        </div>
-    }
-}
-
 /// The password once more, in a form's card, and the work.
 fn password_step(p: &Page, which: Which, action: &'static str) -> impl IntoView + use<> {
     let p = *p;
@@ -581,8 +561,9 @@ fn idle(p: &Page, which: Which) -> impl Fn() -> bool + Send + Sync + 'static {
     move || !matches!(p.stage.get(), Stage::Password(at) | Stage::Working(at) if at == which)
 }
 
-/// What only a new AI player chooses: its tag, its kind and its profile.
-fn chosen_view(p: &Page) -> impl IntoView + use<> {
+/// What only a new AI player chooses: its tag, which stands beside its
+/// name, and its kind beside its profile.
+fn chosen_view(p: &Page) -> (AnyView, AnyView) {
     let p = *p;
     let lang = p.cx.lang;
     let tag = Labelled {
@@ -601,17 +582,16 @@ fn chosen_view(p: &Page) -> impl IntoView + use<> {
         auto: "off",
         max: "61",
     };
+    // each kind with the mark it wears beside an AI player's name
     let kinds = KINDS
         .into_iter()
-        .map(|kind| {
-            view! {
-                <option value=kind_key(kind)
-                    prop:selected=move || p.new.with(|fields| fields.kind == kind)>{kind_text(lang, kind)}</option>
-            }
+        .map(|kind| Choice {
+            value: kind_key(kind).into(),
+            label: kind_text(lang, kind).into(),
+            mark: kind_glyph(kind),
         })
-        .collect_view();
-    let choose = move |ev: leptos::ev::Event| {
-        let typed = event_target_value(&ev);
+        .collect();
+    let choose = move |typed: String| {
         let chosen = KINDS
             .into_iter()
             .find(|kind| kind_key(*kind) == typed)
@@ -625,17 +605,24 @@ fn chosen_view(p: &Page) -> impl IntoView + use<> {
             fields.kind = chosen;
         });
     };
-    view! {
-        {field::labelled(lang, tag, move || p.new.with(|f| f.tag.clone()), move |value| p.new.update(|f| f.tag = value))}
-        <div class="field">
-            <label for="ai-new-kind">{words::ai_kind(lang)}</label>
-            <select id="ai-new-kind" aria-describedby="ai-new-kind-hint" on:change=choose>
-                {kinds}
-            </select>
-            <p class="hint" id="ai-new-kind-hint">{words::ai_kind_hint(lang)}</p>
+    let kind = Chooser {
+        id: "ai-new-kind".into(),
+        label: words::ai_kind(lang),
+        hint: Some(words::ai_kind_hint(lang)),
+    };
+    let tag = field::labelled(
+        lang,
+        tag,
+        move || p.new.with(|f| f.tag.clone()),
+        move |value| p.new.update(|f| f.tag = value),
+    );
+    let mind = view! {
+        <div class="admin-pair">
+            {choice::field(lang, kind, kinds, move || p.new.with(|f| kind_key(f.kind).to_owned()), choose)}
+            {field::labelled(lang, profile, move || p.new.with(|f| f.profile.clone()), move |value| p.new.update(|f| f.profile = value))}
         </div>
-        {field::labelled(lang, profile, move || p.new.with(|f| f.profile.clone()), move |value| p.new.update(|f| f.profile = value))}
-    }
+    };
+    (tag.into_any(), mind.into_any())
 }
 
 /// An AI player's fields: the new one's (`edit: None`) or the one being
@@ -689,33 +676,50 @@ fn fields_view(p: &Page, which: Which) -> impl IntoView + use<> {
             <p class="meta">{words::ai_edit_lead(lang)}</p>
         }
     });
-    let chosen = creating.then(|| chosen_view(&p));
     let games = Number {
-        id: format!("ai-{key}-games"),
+        id: format!("ai-{key}-games").into(),
         label: words::ai_max_games(lang),
-        hint: words::ai_max_games_hint(lang),
-        min: "1",
-        max: "16",
+        hint: None,
+        mark: glyph::LAYERS,
+        min: 1,
+        max: u64::from(MAX_GAMES),
     };
     let daily = Number {
-        id: format!("ai-{key}-daily"),
+        id: format!("ai-{key}-daily").into(),
         label: words::ai_daily_games(lang),
-        hint: words::ai_daily_games_hint(lang),
-        min: "0",
-        max: "10000",
+        hint: Some(words::ai_daily_games_hint(lang)),
+        mark: glyph::CALENDAR,
+        min: 0,
+        max: DAILY_MOST,
     };
     let get_name = get;
     let get_label = get;
     let get_games = get;
     let get_daily = get;
+    let name = field::labelled(
+        lang,
+        name,
+        move || get_name().name,
+        move |value| put(&move |f: &mut Fields| f.name.clone_from(&value)),
+    );
+    // a new one's name stands beside its tag, its kind beside its profile
+    let who = if creating {
+        let (tag, mind) = chosen_view(&p);
+        view! {
+            <div class="admin-pair">{name}{tag}</div>
+            {mind}
+        }
+        .into_any()
+    } else {
+        name.into_any()
+    };
     view! {
         {fixed}
-        {field::labelled(lang, name, move || get_name().name, move |value| put(&move |f: &mut Fields| f.name.clone_from(&value)))}
-        {chosen}
+        {who}
         {field::labelled(lang, label, move || get_label().label, move |value| put(&move |f: &mut Fields| f.label.clone_from(&value)))}
         <div class="ai-numbers">
-            {number_field(games, move || get_games().max_games, move |value| put(&move |f: &mut Fields| f.max_games.clone_from(&value)))}
-            {number_field(daily, move || get_daily().daily, move |value| put(&move |f: &mut Fields| f.daily.clone_from(&value)))}
+            {number::field(lang, games, move || get_games().max_games, move |value| put(&move |f: &mut Fields| f.max_games.clone_from(&value)))}
+            {number::field(lang, daily, move || get_daily().daily, move |value| put(&move |f: &mut Fields| f.daily.clone_from(&value)))}
         </div>
     }
 }
@@ -727,7 +731,7 @@ fn create_view(p: &Page) -> impl IntoView + use<> {
     let which = Which::Create;
     view! {
         <section class="card rt-making" aria-labelledby="ai-new-title">
-            <h2 id="ai-new-title" tabindex="-1">{words::ai_new(lang)}</h2>
+            {parts::head(glyph::USER_PLUS, "ai-new-title", words::ai_new(lang))}
             <form class="form" method="post" novalidate=true on:submit=move |event: leptos::ev::SubmitEvent| {
                 event.prevent_default();
                 p.submit(which, None);
@@ -873,29 +877,96 @@ fn card(p: &Page, player: &AdminAiPlayer) -> impl IntoView + use<> {
     }
 }
 
+/// The limits that hold for every AI, as the form's number fields.
+fn settings_numbers(p: &Page) -> AnyView {
+    let p = *p;
+    let lang = p.cx.lang;
+    let field = move |what: Number,
+                      get: fn(&SettingsFields) -> String,
+                      put: fn(&mut SettingsFields, String)| {
+        number::field(
+            lang,
+            what,
+            move || p.set.with(get),
+            move |value| p.set.update(|fields| put(fields, value)),
+        )
+    };
+    let number = |id: &'static str,
+                  label: &'static str,
+                  hint: Option<&'static str>,
+                  mark: &'static [glyph::Shape],
+                  (min, max): (u64, u64)| Number {
+        id: id.into(),
+        label,
+        hint,
+        mark,
+        min,
+        max,
+    };
+    let seats = (0, u64::from(MAX_GLOBAL_SEATS));
+    let carousel = (0, u64::from(MAX_CAROUSEL_GAMES));
+    let drain_hint = Some(words::ai_drain_hint(lang));
+    let seats_hint = Some(words::ai_global_seats_hint(lang));
+    let wait = number(
+        "ai-fill-in-after",
+        words::ai_fill_in_after(lang),
+        None,
+        glyph::TIMER,
+        WAIT,
+    );
+    let drain = number(
+        "ai-drain",
+        words::ai_drain(lang),
+        drain_hint,
+        glyph::HOURGLASS,
+        WAIT,
+    );
+    let global = number(
+        "ai-global-seats",
+        words::ai_global_seats(lang),
+        seats_hint,
+        glyph::BOT,
+        seats,
+    );
+    let reserve = number(
+        "ai-host-reserve",
+        words::ai_host_reserve(lang),
+        None,
+        glyph::USERS,
+        (0, RESERVE_MOST),
+    );
+    let games = number(
+        "ai-carousel-games",
+        words::ai_carousel_games(lang),
+        None,
+        glyph::LAYERS,
+        carousel,
+    );
+    let daily = number(
+        "ai-carousel-daily",
+        words::ai_carousel_daily(lang),
+        None,
+        glyph::CALENDAR,
+        (0, DAILY_MOST),
+    );
+    view! {
+        <div class="ai-numbers">
+            {field(wait, |f| f.fill_in_after.clone(), |f, v| f.fill_in_after = v)}
+            {field(drain, |f| f.drain_minutes.clone(), |f, v| f.drain_minutes = v)}
+            {field(global, |f| f.global_seats.clone(), |f, v| f.global_seats = v)}
+            {field(reserve, |f| f.host_reserve.clone(), |f, v| f.host_reserve = v)}
+            {field(games, |f| f.carousel_games.clone(), |f, v| f.carousel_games = v)}
+            {field(daily, |f| f.carousel_daily.clone(), |f, v| f.carousel_daily = v)}
+        </div>
+    }
+    .into_any()
+}
+
 /// The settings for every AI, and the way to stop them all.
 fn settings_view(p: &Page) -> impl IntoView + use<> {
     let p = *p;
     let lang = p.cx.lang;
     let which = Which::Settings;
-    let field = move |id: &'static str,
-                      label: &'static str,
-                      hint: &'static str,
-                      (min, max): (&'static str, &'static str),
-                      get: fn(&SettingsFields) -> String,
-                      put: fn(&mut SettingsFields, String)| {
-        number_field(
-            Number {
-                id: id.to_owned(),
-                label,
-                hint,
-                min,
-                max,
-            },
-            move || p.set.with(get),
-            move |value| p.set.update(|fields| put(fields, value)),
-        )
-    };
     let state = move || {
         p.settings.get().map(|(settings, changed_at)| {
             let stopped = (settings.global_seats == 0)
@@ -912,27 +983,14 @@ fn settings_view(p: &Page) -> impl IntoView + use<> {
     };
     view! {
         <section class="card" aria-labelledby="ai-settings-title">
-            <h2 id="ai-settings-title">{words::ai_settings(lang)}</h2>
+            {parts::head(glyph::SLIDERS, "ai-settings-title", words::ai_settings(lang))}
             <p>{words::ai_settings_lead(lang)}</p>
             {state}
             <form class="form" method="post" novalidate=true on:submit=move |event: leptos::ev::SubmitEvent| {
                 event.prevent_default();
                 p.submit(which, None);
             }>
-                <div class="ai-numbers">
-                    {field("ai-fill-in-after", words::ai_fill_in_after(lang), words::ai_fill_in_after_hint(lang), ("30", "600"),
-                        |f| f.fill_in_after.clone(), |f, v| f.fill_in_after = v)}
-                    {field("ai-drain", words::ai_drain(lang), words::ai_drain_hint(lang), ("30", "600"),
-                        |f| f.drain_minutes.clone(), |f, v| f.drain_minutes = v)}
-                    {field("ai-global-seats", words::ai_global_seats(lang), words::ai_global_seats_hint(lang), ("0", fields::GLOBAL_SEATS_MOST),
-                        |f| f.global_seats.clone(), |f, v| f.global_seats = v)}
-                    {field("ai-host-reserve", words::ai_host_reserve(lang), words::ai_host_reserve_hint(lang), ("0", "64"),
-                        |f| f.host_reserve.clone(), |f, v| f.host_reserve = v)}
-                    {field("ai-carousel-games", words::ai_carousel_games(lang), words::ai_carousel_games_hint(lang), ("0", fields::CAROUSEL_GAMES_MOST),
-                        |f| f.carousel_games.clone(), |f, v| f.carousel_games = v)}
-                    {field("ai-carousel-daily", words::ai_carousel_daily(lang), words::ai_carousel_daily_hint(lang), ("0", "10000"),
-                        |f| f.carousel_daily.clone(), |f, v| f.carousel_daily = v)}
-                </div>
+                {settings_numbers(&p)}
                 {wrong_line(&p, which)}
                 <p class="actions" hidden=move || !idle(&p, which)()>
                     <button type="submit" class="button" id="ai-submit-settings">{words::ai_settings_save(lang)}</button>
@@ -951,7 +1009,7 @@ fn players_view(p: &Page) -> impl IntoView + use<> {
     move || {
         let players = p.players.get();
         if players.is_empty() {
-            return view! { <p role="status">{words::ai_none(lang)}</p> }.into_any();
+            return parts::empty(glyph::BOT, words::ai_none(lang));
         }
         let count = words::number(lang, u64::try_from(players.len()).unwrap_or(u64::MAX));
         let cards = players.iter().map(|player| card(&p, player)).collect_view();
@@ -960,6 +1018,90 @@ fn players_view(p: &Page) -> impl IntoView + use<> {
             <ul class="admin-gws" id="ai-players">{cards}</ul>
         }
         .into_any()
+    }
+}
+
+/// What the page counts, at its top: the AI players and how many are on,
+/// their matches now and their games today, and the seats every AI shares
+/// (none of them: every AI is stopped, which asks for a look).
+fn figures_view(p: &Page) -> impl IntoView + use<> {
+    let p = *p;
+    let lang = p.cx.lang;
+    move || {
+        let (all, on, live, today) = p.players.with(|players| {
+            let sum = |of: fn(&AdminAiPlayer) -> u32| {
+                players
+                    .iter()
+                    .map(|player| u64::from(of(player)))
+                    .sum::<u64>()
+            };
+            (
+                u64::try_from(players.len()).unwrap_or(u64::MAX),
+                u64::try_from(players.iter().filter(|player| player.enabled).count())
+                    .unwrap_or(u64::MAX),
+                sum(|player| player.live_matches),
+                sum(|player| player.games_today),
+            )
+        });
+        let seats = p.settings.with(|settings| {
+            settings
+                .as_ref()
+                .map(|(settings, _)| u64::from(settings.global_seats))
+        });
+        let plain = |mark, label, value: u64, sub: String, share| {
+            parts::figure(Figure {
+                mark,
+                label,
+                value: words::number(lang, value),
+                sub,
+                tone: Tone::Calm,
+                share,
+                go: None,
+            })
+        };
+        let seats = seats.map(|seats| {
+            let stopped = seats == 0;
+            parts::figure(Figure {
+                mark: glyph::GAUGE,
+                label: words::ai_global_seats(lang),
+                value: words::number(lang, seats),
+                sub: if stopped {
+                    words::ai_stopped(lang).to_owned()
+                } else {
+                    String::new()
+                },
+                tone: if stopped { Tone::Warn } else { Tone::Calm },
+                share: None,
+                go: None,
+            })
+        });
+        parts::figures(
+            words::admin_ai_title(lang),
+            (
+                plain(
+                    glyph::BOT,
+                    words::admin_ai_title(lang),
+                    all,
+                    words::ai_figure_on(lang, &words::number(lang, on)),
+                    Some((on, all)),
+                ),
+                plain(
+                    glyph::ACTIVITY,
+                    words::ai_live(lang),
+                    live,
+                    String::new(),
+                    None,
+                ),
+                plain(
+                    glyph::CHART,
+                    words::ai_today(lang),
+                    today,
+                    String::new(),
+                    None,
+                ),
+                seats,
+            ),
+        )
     }
 }
 
@@ -989,8 +1131,9 @@ fn results(p: &Page) -> impl IntoView + use<> {
     view! {
         {state}
         <div class="ai-stack" hidden=move || p.listing.get() != Listing::Ready>
+            {figures_view(&p)}
             <section aria-labelledby="ai-players-title" class="ai-stack">
-                <h2 id="ai-players-title">{words::ai_players(lang)}</h2>
+                {parts::head(glyph::BOT, "ai-players-title", words::ai_players(lang))}
                 {players_view(&p)}
             </section>
             {create_view(&p)}
@@ -1038,7 +1181,13 @@ pub fn page(cx: Cx) -> impl IntoView {
         on_cleanup(move || away.remove());
     }
     view! {
-        <p class="admin-lead">{words::ai_lead(lang)}</p>
+        <div class="admin-top">
+            <p class="admin-lead">{words::ai_lead(lang)}</p>
+            // what stands stays until the new answer is there, and what is typed stays typed
+            <button type="button" class="button quiet button-sm" id="ai-refresh" on:click=move |_| p.read(false, None)>
+                {glyph::glyph(glyph::REFRESH_CW)}<span>{words::fb_refresh(lang)}</span>
+            </button>
+        </div>
         {p.flow.notes()}
         <div class="admin-results ai-stack" aria-busy=move || (p.listing.get() == Listing::Loading).then_some("true")>
             {results(&p)}

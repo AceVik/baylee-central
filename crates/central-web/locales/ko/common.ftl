@@ -26,3 +26,6 @@ date-picker-prev-year = 이전 연도
 date-picker-next-year = 다음 연도
 date-picker-placeholder = 생년월일 선택
 date-picker-age-error = 만 13세 이상이어야 해요.
+number-min = 최소
+number-max = 최대
+number-choose = 값 선택

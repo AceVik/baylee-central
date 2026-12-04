@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
-import { GW, ID, PASSWORD, asked, button, changes, gatewayOf, hex, open, operations, sound, tabs, world } from "./admin-central.ts";
+import { GW, ID, PASSWORD, asked, button, changes, gatewayOf, hex, nav, open, operations, sound, tabs, world } from "./admin-central.ts";
 
 // The gateways (crates/central-web/src/islands/admin/gateways.rs) in a real
 // browser against a stand-in Central (admin-central.ts): the queue first,
@@ -218,8 +218,12 @@ test("a stale sign-in asks for the password first; refusals and a lost answer ar
   expect(operations(seen, from).slice(0, 3)).toEqual(["account_summary", "login_start", "login_finish"]);
   expect(changes(seen, from)).toEqual([{ action: "set_gateway_approval", gateway: GW.garden, enabled: true }]);
   expect(JSON.stringify(seen)).not.toContain("lantern");
+  // the password asked for once more was the same account's sign-in: the administration's navigation stayed
+  await expect(nav(page)).toHaveCount(1);
+  expect(await page.evaluate(() => localStorage.getItem("baylee-central-admin"))).toBe("1");
 
-  // a gateway gone meanwhile
+  // a gateway gone meanwhile; the queue was read again first, and stands
+  await expect(cards(page).locator("h2")).toHaveText(["Moon Hall", "Old Mill", "Night Owls"]);
   const moon = card(page, "Moon Hall");
   await button(moon, "Approve").click();
   w.gateways = w.gateways.filter((g) => g.metadata.name !== "Moon Hall");
