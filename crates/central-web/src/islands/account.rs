@@ -1660,6 +1660,9 @@ where
         }
         .into_any(),
         Load::Ready(summary) => {
+            // which rubrics the administration's pages show from their first
+            // paint on (`session::note_admin`)
+            session::note_admin(summary.admin);
             if let Some(target) = focus_next.try_update_value(Option::take).flatten() {
                 super::focus::after_render(target);
             }

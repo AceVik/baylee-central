@@ -326,17 +326,24 @@ pub fn field(
     what: Number,
     value: impl Fn() -> String + Send + Sync + 'static,
     set: impl Fn(String) + Send + Sync + 'static,
-) -> impl IntoView {
-    let Number { id, label, hint, mark, min, max } = what;
-    let c = Combo {
+) -> AnyView {
+    // one field's code for every field: what differs between two of them
+    // is held, not typed
+    draw(Combo {
         lang,
         what,
         value: Signal::derive(value),
         set: Callback::new(set),
-        all: StoredValue::new(choices(min, max)),
+        all: StoredValue::new(choices(what.min, what.max)),
         open: RwSignal::new(false),
         marked: RwSignal::new(None),
-    };
+    })
+}
+
+/// The field of [`field`], drawn.
+fn draw(c: Combo) -> AnyView {
+    let Number { id, label, hint, mark, min, max } = c.what;
+    let lang = c.lang;
     let hint_id = format!("{id}-hint");
     let expanded = move || (c.open.get() && !c.shown().is_empty()).to_string();
     let wrong = move || {
@@ -373,6 +380,7 @@ pub fn field(
             <p class="hint" id=hint_id><span class="num-range">{range}</span>{hint}</p>
         </div>
     }
+    .into_any()
 }
 
 #[cfg(test)]

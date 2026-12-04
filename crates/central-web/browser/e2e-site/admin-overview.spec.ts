@@ -1,12 +1,12 @@
 import { expect, test } from "@playwright/test";
 
-import { NAV, asked, button, nav, open, sound, tabs, world } from "./admin-central.ts";
+import { NAV, NAV_PATHS, asked, button, nav, open, sound, tabs, world } from "./admin-central.ts";
 
-// The administration's navigation and its first view
-// (crates/central-web/src/islands/admin/common.rs, overview.rs) in a real
-// browser against a stand-in Central (admin-central.ts): only an
-// administrator sees either, and anyone else's browser asks Central for
-// no administration's read at all.
+// The administration's navigation (the area's sidebar,
+// crates/central-web/src/site/pages/account.rs) and its first view
+// (islands/admin/overview.rs) in a real browser against a stand-in Central
+// (admin-central.ts): only an administrator sees either, and anyone else's
+// browser asks Central for no administration's read at all.
 
 // a route does not see what a service worker fetches: the canned Worker
 test.use({ serviceWorkers: "block" });
@@ -36,9 +36,11 @@ test("without the role every page of the administration says so, has no navigati
     await expect(page.locator("html")).toHaveAttribute("data-islands", "ready");
     await expect(page.locator("h1")).toHaveText(title);
     await expect(page.getByText("This page is only for administrators.")).toBeVisible();
+    // the sidebar shows the account's rubrics, as on every other page
     await expect(nav(page)).toHaveCount(0);
+    await expect(page.locator(".frame-nav").getByRole("link", { name: "Profile", exact: true })).toBeVisible();
     // (the language menu names the page itself in each language)
-    await expect(page.locator(".frame a[href*='/account/admin']")).toHaveCount(0);
+    await expect(page.locator(".frame a[href*='/account/admin']:visible")).toHaveCount(0);
     await expect(page.locator("table, .admin-stats, .admin-gws, form")).toHaveCount(0);
   }
   expect(seen.filter((body) => body.operation === "admin")).toEqual([]);
@@ -60,16 +62,13 @@ test("an administrator finds the navigation on every page of the administration,
     await expect(page.locator("h1")).toHaveText(title);
     const links = nav(page).getByRole("link");
     await expect(links).toHaveText(NAV);
-    expect(await links.evaluateAll((all) => all.map((a) => a.getAttribute("href")))).toEqual([
-      "/en/account/admin/overview", "/en/account/admin/users", "/en/account/admin/gateways", "/en/account/admin/audit",
-      "/en/account/admin/legacy", "/en/account/admin/ai", "/en/account/admin/assistant", "/en/account/admin/pictures", "/en/account/admin/feedback", "/en/account/admin/feedback-tokens", "/en/account/admin",
-    ]);
+    expect(await links.evaluateAll((all) => all.map((a) => a.getAttribute("href")))).toEqual(NAV_PATHS);
     // where the page is
     const current = await links.evaluateAll((all) => all.map((a) => a.getAttribute("aria-current")));
     const at = NAV.indexOf(title === "Administration" ? "Overview" : title === "An account" ? "Accounts" : title);
     expect(current).toEqual(NAV.map((_, i) => (i === at ? (title === "An account" ? "true" : "page") : null)));
-    // the area's navigation is everyone's, and has no way there
-    await expect(page.locator(".frame-nav a[href*='/account/admin']")).toHaveCount(0);
+    // in place of the account's rubrics, which the first link leads back to
+    await expect(page.locator(".frame-nav .frame-own:visible")).toHaveCount(0);
   }
   // the keyboard goes through it in its order
   await page.goto("/en/account/admin/overview");
@@ -160,8 +159,8 @@ test("German holds at 320 px", async ({ page }) => {
   const w = world();
   await open(page, w, "/de/account/admin/overview");
   await expect(page.locator("h1")).toHaveText("Administration");
-  const links = page.getByRole("navigation", { name: "Administration" }).getByRole("link");
-  await expect(links).toHaveText(["Übersicht", "Accounts", "Gateways", "Protokoll", "Alte Konten", "KI-Spieler", "Assistent", "Gemeldete Profilbilder", "Feedback", "Feedback-Tokens", "Anmeldung zurücksetzen"]);
+  const links = nav(page).getByRole("link");
+  await expect(links).toHaveText(["Dein Account", "Übersicht", "Protokoll", "Accounts", "Anmeldung zurücksetzen", "Alte Konten", "Gemeldete Bilder", "Gateways", "KI-Spieler", "Assistent", "Berichte", "Feedback-Tokens"]);
   await expect(page.locator(".admin-stats > li h2")).toHaveText([
     "Accounts", "Wartet auf Freigabe", "Offene Meldungen", "Gateways in der Liste", "Administratoren", "Noch umzuziehen",
   ]);

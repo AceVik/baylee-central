@@ -47,7 +47,7 @@ pub struct Figure {
 }
 
 /// A figure as an item of [`figures`].
-pub fn figure(figure: Figure) -> impl IntoView {
+pub fn figure(figure: Figure) -> AnyView {
     let Figure {
         mark,
         label,
@@ -74,22 +74,24 @@ pub fn figure(figure: Figure) -> impl IntoView {
             </div>
         </li>
     }
+    .into_any()
 }
 
 /// A strip of figures, named `label` for assistive technology.
-pub fn figures(label: &'static str, items: impl IntoView) -> impl IntoView {
-    view! { <ul class="admin-figures" aria-label=label>{items}</ul> }
+pub fn figures(label: &'static str, items: impl IntoView) -> AnyView {
+    view! { <ul class="admin-figures" aria-label=label>{items}</ul> }.into_any()
 }
 
 /// A card's heading: its glyph and its title, with the id the card is
 /// labelled by.
-pub fn head(mark: &'static [Shape], id: &'static str, title: &'static str) -> impl IntoView {
+pub fn head(mark: &'static [Shape], id: &'static str, title: &'static str) -> AnyView {
     view! {
         <h2 class="admin-head" id=id>
             <span class="admin-head-mark">{glyph::glyph(mark)}</span>
             <span>{title}</span>
         </h2>
     }
+    .into_any()
 }
 
 #[cfg(test)]

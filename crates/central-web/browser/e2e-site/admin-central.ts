@@ -201,8 +201,8 @@ export type World = {
   aiPlayers: unknown[];
   /** A read that is refused or unanswered instead, by its action. */
   failing: Record<string, number>;
-  /** The assistant's settings and what Central says of its key (docs/assistant.md §8); the key itself the stand-in keeps apart, as Central seals it. */
-  assistant: { settings: AssistantSettings; key: { host: string | null; set_at: number | null; unreadable: boolean }; changed_at: number | null };
+  /** The assistant's settings, what Central says of its key and what its running service counts today (docs/assistant.md §8); the key itself the stand-in keeps apart, as Central seals it. */
+  assistant: { settings: AssistantSettings; key: { host: string | null; set_at: number | null; unreadable: boolean }; changed_at: number | null; usage?: AssistantUsage };
   /** The key the last save set, never answered back. */
   assistantKey: string | null;
 };
@@ -213,7 +213,10 @@ export type AssistantSettings = {
   tiers: AssistantTier[]; daily_per_account: number; running: number; daily_all: number;
 };
 
-/** Central's defaults (migration 000059). */
+/** What the running service says of the day: whether players are offered the assistant now, whether the provider rests, and the day's counts. */
+export type AssistantUsage = { offered: boolean; resting: boolean; today: number; accounts: number; running: number };
+
+/** Central's defaults (migration 000059), on a service that counted nothing yet. */
 export const ASSISTANT = (): World["assistant"] => ({
   settings: {
     enabled: false, api: "deep_seek", base_url: "https://api.deepseek.com/v1", model: "deepseek-flash", provider: "DeepSeek",
@@ -226,6 +229,7 @@ export const ASSISTANT = (): World["assistant"] => ({
   },
   key: { host: null, set_at: null, unreadable: false },
   changed_at: null,
+  usage: { offered: false, resting: false, today: 0, accounts: 0, running: 0 },
 });
 
 export const world = (more: Partial<World> = {}): World => ({
@@ -363,8 +367,9 @@ function change(w: World, asked: Asked, answer: Answer, done: (other: boolean) =
       } else if (key.host !== null && key.host !== host) {
         return refused(401);
       }
-      if (settings.enabled && key.host === null) return refused(401);
-      w.assistant = { settings, key, changed_at: THEN };
+      // the running service takes a save at once: offered where it is on, and no longer resting
+      const usage = w.assistant.usage && { ...w.assistant.usage, offered: settings.enabled, resting: false };
+      w.assistant = { settings, key, changed_at: THEN, ...(usage ? { usage } : {}) };
       made = true;
       break;
     }
@@ -564,6 +569,12 @@ export async function tabs(page: Page, from: Locator, stops: Locator[]) {
   }
 }
 
-/** The administration's navigation, in its order. */
-export const NAV = ["Overview", "Accounts", "Gateways", "Audit log", "Legacy accounts", "AI players", "Assistant", "Reported profile pictures", "Feedback", "Feedback tokens", "Reset a login"];
-export const nav = (page: Page) => page.getByRole("navigation", { name: "Administration" });
+/** The administration's rubrics in the area's navigation, in their order: the way back to the account, then its pages by what they are for. */
+export const NAV = ["Your account", "Overview", "Audit log", "Accounts", "Reset a login", "Legacy accounts", "Reported pictures", "Gateways", "AI players", "Assistant", "Reports", "Feedback tokens"];
+/** Where each of them leads, in the same order. */
+export const NAV_PATHS = [
+  "/en/account", "/en/account/admin/overview", "/en/account/admin/audit", "/en/account/admin/users", "/en/account/admin", "/en/account/admin/legacy",
+  "/en/account/admin/pictures", "/en/account/admin/gateways", "/en/account/admin/ai", "/en/account/admin/assistant", "/en/account/admin/feedback", "/en/account/admin/feedback-tokens",
+];
+/** The area's navigation where it shows the administration's rubrics, which only an administrator's does: the page holds them for everyone, and the style sheet shows them once Central said who asks. */
+export const nav = (page: Page) => page.locator(".frame-nav").filter({ has: page.locator(".frame-admin:visible") });

@@ -51,7 +51,7 @@ test("the list: its views with their counts, its reports as text, and the checks
   const o = await open(page, w, LIST);
   await expect(page.locator("h1")).toHaveText("Feedback and crash reports");
   // the administration's navigation, with this page as the current one
-  const nav = page.locator("nav.admin-nav");
+  const nav = page.locator(".frame-nav");
   await expect(nav.getByRole("link", { name: "Overview" })).toHaveAttribute("href", "/en/account/admin/overview");
   await expect(nav.locator("a[aria-current=page]")).toHaveAttribute("href", "/en/account/admin/feedback");
   await expect(rows(page)).toHaveCount(6);

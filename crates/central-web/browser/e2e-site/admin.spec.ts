@@ -279,7 +279,7 @@ test("without the role there is no page and no link, and nothing is asked", asyn
   await expect(page.getByRole("link", { name: "Overview" }).last()).toHaveAttribute("href", "/en/account");
   await expect(page.locator("#admin-search, #admin-steps, .admin-accounts")).toHaveCount(0);
   // the navigation is everyone's, and has no way there
-  await expect(page.locator(".frame-nav a[href$='/account/admin']")).toHaveCount(0);
+  await expect(page.locator(".frame-nav a[href$='/account/admin']:visible")).toHaveCount(0);
   expect(seen.filter((body) => body.operation === "admin")).toEqual([]);
   await sound(page);
   expect(problems).toEqual([]);

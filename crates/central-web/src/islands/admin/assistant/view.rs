@@ -127,7 +127,7 @@ fn key_figure(lang: Lang, key: &KeyState) -> Figure {
     };
     Figure {
         mark: glyph::KEY,
-        label: words::assistant_admin_key(lang),
+        label: words::assistant_admin_key_name(lang),
         value: value.to_owned(),
         sub,
         tone,
@@ -170,7 +170,7 @@ fn today_figure(lang: Lang, stored: &Stored) -> Figure {
 
 /// What stands now: the figures, when it was last saved, and the way to
 /// read the counts again (the form keeps what is typed).
-pub(super) fn figures_view(p: &Page) -> impl IntoView + use<> {
+pub(super) fn figures_view(p: &Page) -> AnyView {
     let p = *p;
     let lang = p.cx.lang;
     let strip = move || {
@@ -213,6 +213,7 @@ pub(super) fn figures_view(p: &Page) -> impl IntoView + use<> {
             </button>
         </p>
     }
+    .into_any()
 }
 
 /// A text field of the form, bound to one of the fields.
@@ -221,7 +222,7 @@ fn text_field(
     what: Labelled,
     get: fn(&Fields) -> String,
     put: fn(&mut Fields, String),
-) -> impl IntoView + use<> {
+) -> AnyView {
     let p = *p;
     field::labelled(
         p.cx.lang,
@@ -229,11 +230,12 @@ fn text_field(
         move || p.fields.with(get),
         move |value| p.fields.update(|f| put(f, value)),
     )
+    .into_any()
 }
 
 /// A number's field of the form: typed freely, or chosen from the powers
 /// of two in its range.
-fn number_field<G, P>(p: &Page, what: Number, get: G, put: P) -> impl IntoView + use<G, P>
+fn number_field<G, P>(p: &Page, what: Number, get: G, put: P) -> AnyView
 where
     G: Fn(&Fields) -> String + Send + Sync + 'static,
     P: Fn(&mut Fields, String) + Send + Sync + 'static,
@@ -248,7 +250,7 @@ where
 }
 
 /// The switch: whether the game offers the assistant at all.
-fn switch_view(p: &Page) -> impl IntoView + use<> {
+fn switch_view(p: &Page) -> AnyView {
     let p = *p;
     let lang = p.cx.lang;
     view! {
@@ -262,10 +264,11 @@ fn switch_view(p: &Page) -> impl IntoView + use<> {
             <p class="hint" id="assistant-enabled-hint">{words::assistant_admin_enabled_hint(lang)}</p>
         </section>
     }
+    .into_any()
 }
 
 /// The kind of API: choosing one fills in its address and name.
-fn kind_view(p: &Page) -> impl IntoView + use<> {
+fn kind_view(p: &Page) -> AnyView {
     let p = *p;
     let lang = p.cx.lang;
     let kinds = ApiKind::ALL
@@ -294,11 +297,12 @@ fn kind_view(p: &Page) -> impl IntoView + use<> {
             <p class="hint" id="assistant-api-hint">{words::assistant_admin_api_hint(lang)}</p>
         </div>
     }
+    .into_any()
 }
 
 /// The provider: the kind of API, its address, the model, the name players
 /// see, and the key.
-fn provider_view(p: &Page) -> impl IntoView + use<> {
+fn provider_view(p: &Page) -> AnyView {
     let p = *p;
     let lang = p.cx.lang;
     let url = Labelled {
@@ -337,11 +341,12 @@ fn provider_view(p: &Page) -> impl IntoView + use<> {
             {key_view(&p)}
         </section>
     }
+    .into_any()
 }
 
 /// The key: write-only, with what is known of the stored one, and the way
 /// to remove it.
-fn key_view(p: &Page) -> impl IntoView + use<> {
+fn key_view(p: &Page) -> AnyView {
     let p = *p;
     let lang = p.cx.lang;
     let shown = RwSignal::new(false);
@@ -391,11 +396,12 @@ fn key_view(p: &Page) -> impl IntoView + use<> {
             <label for="assistant-key-remove">{words::assistant_admin_key_remove(lang)}</label>
         </div>
     }
+    .into_any()
 }
 
 /// A tier's effort: what is sent as the provider's reasoning effort, or
 /// nothing.
-fn effort_view(p: &Page, at: usize, id: &'static str) -> impl IntoView + use<> {
+fn effort_view(p: &Page, at: usize, id: &'static str) -> AnyView {
     let p = *p;
     let lang = p.cx.lang;
     let names = [
@@ -429,10 +435,11 @@ fn effort_view(p: &Page, at: usize, id: &'static str) -> impl IntoView + use<> {
             </div>
         </div>
     }
+    .into_any()
 }
 
 /// One tier: whether it is offered, its effort, tokens and seconds.
-fn tier_view(p: &Page, at: usize, name: &'static str, ids: &'static TierIds) -> impl IntoView + use<> {
+fn tier_view(p: &Page, at: usize, name: &'static str, ids: &'static TierIds) -> AnyView {
     let p = *p;
     let lang = p.cx.lang;
     let title = format!("{}-title", ids.offered);
@@ -471,10 +478,11 @@ fn tier_view(p: &Page, at: usize, name: &'static str, ids: &'static TierIds) -> 
             {number_field(&p, secs, move |f| f.tiers[at].secs.clone(), move |f, v| f.tiers[at].secs = v)}
         </div>
     }
+    .into_any()
 }
 
 /// The tiers a player chooses from, side by side.
-fn tiers_view(p: &Page) -> impl IntoView + use<> {
+fn tiers_view(p: &Page) -> AnyView {
     let p = *p;
     let lang = p.cx.lang;
     let names = [
@@ -495,10 +503,11 @@ fn tiers_view(p: &Page) -> impl IntoView + use<> {
             <div class="assistant-tiers">{tiers}</div>
         </section>
     }
+    .into_any()
 }
 
 /// The limits for one player and for everyone, and what they come to.
-fn limits_view(p: &Page) -> impl IntoView + use<> {
+fn limits_view(p: &Page) -> AnyView {
     let p = *p;
     let lang = p.cx.lang;
     let account = Number {
@@ -541,11 +550,12 @@ fn limits_view(p: &Page) -> impl IntoView + use<> {
             <p class="meta admin-sum" id="assistant-ceiling">{glyph::glyph(glyph::CHART)}<span>{ceiling}</span></p>
         </section>
     }
+    .into_any()
 }
 
 /// The bar that saves: what a save refused, the save, the ways back to
 /// what is stored and to the defaults, and whether anything is unsaved.
-fn save_bar(p: &Page) -> impl IntoView + use<> {
+fn save_bar(p: &Page) -> AnyView {
     let p = *p;
     let lang = p.cx.lang;
     let dirty = move || p.dirty();
@@ -573,6 +583,7 @@ fn save_bar(p: &Page) -> impl IntoView + use<> {
             </div>
         </div>
     }
+    .into_any()
 }
 
 /// The password once more, and the work.
@@ -623,7 +634,7 @@ fn password_step(p: &Page) -> impl IntoView + use<> {
 }
 
 /// The page once read: what stands now, the form, and the save's steps.
-pub(super) fn form_view(p: &Page) -> impl IntoView + use<> {
+pub(super) fn form_view(p: &Page) -> AnyView {
     let p = *p;
     view! {
         {figures_view(&p)}
@@ -640,4 +651,5 @@ pub(super) fn form_view(p: &Page) -> impl IntoView + use<> {
         </form>
         {password_step(&p)}
     }
+    .into_any()
 }
