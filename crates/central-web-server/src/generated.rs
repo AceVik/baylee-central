@@ -1,5 +1,5 @@
 //! Documents the server writes itself: `robots.txt`, `sitemap.xml`, the web
-//! app manifests and the TDM reservation.
+//! app manifests and the TDM declaration.
 
 use std::fmt::Write as _;
 
@@ -7,34 +7,17 @@ use central_web::data::{Funding, GIVING, Section};
 use central_web::site::{Assets, Page, Snapshot};
 use central_web::words::{self, Lang};
 
-/// Crawlers that collect training data, shut out entirely (`LICENSE.md`
-/// § 4: text and data mining is reserved); search engines stay welcome.
-const AI_CRAWLERS: [&str; 10] = [
-    "GPTBot",
-    "ClaudeBot",
-    "anthropic-ai",
-    "Google-Extended",
-    "Applebot-Extended",
-    "CCBot",
-    "Bytespider",
-    "meta-externalagent",
-    "cohere-ai",
-    "Amazonbot",
-];
-
-/// `robots.txt`.
+/// `robots.txt`. Every crawler, the ones that gather training data for
+/// language models included (`LICENSE.md` § 4, owner 04.12.2026), may read
+/// every public page. All are kept off the account area in every language
+/// (one pattern, RFC 9309's `*`), off `/site/` (the Impressum's bait for
+/// robots that ignore this file) and off `/api/`. The Impressum is not
+/// refused: it answers `noindex`, and a crawler sees that only on a page it
+/// may fetch.
 #[must_use]
 pub fn robots(origin: &str) -> String {
-    let mut out = String::new();
-    for bot in AI_CRAWLERS {
-        let _ = writeln!(out, "User-agent: {bot}\nDisallow: /\n");
-    }
-    out.push_str("User-agent: *\n");
-    for lang in Lang::ALL {
-        let _ = writeln!(out, "Disallow: /{}/impressum", lang.code());
-        let _ = writeln!(out, "Disallow: /{}/account", lang.code());
-    }
-    out.push_str("Disallow: /site/\nDisallow: /api/\n\n");
+    let mut out =
+        String::from("User-agent: *\nDisallow: /*/account\nDisallow: /site/\nDisallow: /api/\n\n");
     let _ = writeln!(out, "Sitemap: {origin}/sitemap.xml");
     out
 }
@@ -181,8 +164,9 @@ pub fn funding(origin: &str, data: &Snapshot) -> String {
     text
 }
 
-/// `/.well-known/tdmrep.json` (W3C TDMRep): mining reserved site-wide.
-pub const TDMREP: &str = "[{\"location\":\"/\",\"tdm-reservation\":1}]\n";
+/// `/.well-known/tdmrep.json` (W3C TDMRep): no mining right is reserved,
+/// site-wide (`LICENSE.md` § 4).
+pub const TDMREP: &str = "[{\"location\":\"/\",\"tdm-reservation\":0}]\n";
 
 #[cfg(test)]
 mod tests {
@@ -223,8 +207,11 @@ mod tests {
     #[test]
     fn robots_and_sitemap() {
         let robots = robots("https://baylee.app");
-        assert!(robots.contains("User-agent: GPTBot\nDisallow: /\n"));
-        assert!(robots.contains("Disallow: /de/impressum"));
+        // one group for every crawler, language models' included
+        assert!(robots.starts_with("User-agent: *\nDisallow: /*/account\n"));
+        assert_eq!(robots.matches("User-agent:").count(), 1, "{robots}");
+        // the Impressum's `noindex` is seen only where it may be fetched
+        assert!(!robots.contains("impressum"), "{robots}");
         assert!(robots.ends_with("Sitemap: https://baylee.app/sitemap.xml\n"));
         let sitemap = sitemap("https://baylee.app", &Snapshot::default());
         assert!(sitemap.contains("<loc>https://baylee.app/de/download</loc>"));
