@@ -328,21 +328,31 @@ built from a profile of their own work:
   register on the website (the proof of work, OPAQUE enrollment, the
   recovery code, the first private document), sign in there and in the
   client (OPAQUE both), open the account pages and accept the terms,
-  befriend each other, and for six rounds set and report their presence,
-  read their contacts, keep the end-to-end chat (keys, sealed messages,
-  the inbox, read and opened), hold the push socket open and answer its
-  pings, check, renew and refresh their sessions and take a gateway token,
-  ask ranked for their profile, standing, deck preview and boards, join and
-  cancel its queue, read their challenges' progress and the Advent
-  calendar; then they sign out and in again. Beside them the official
-  gateway presents the bridge credential (its keys, revocations, the
-  challenge and ranked host's calls), and two visitors without a session
-  read the public pages' data (health, figures, the gateway directory, the
-  terms, ranked seasons and boards, the challenge catalogue, profiles), ask
-  for an unknown name and try a wrong password. Requests without a session
-  stay below the service's global budget of 32 a second, and the training
-  fails when a player cannot finish or more than a fifth of the requests
-  are refused. No mailer, picture worker, Tower or Liberapay is
+  befriend each other, and for six rounds, three seconds apart and each
+  player beginning at its own point of the first pause, report their
+  presence (and set and read their choice when it changes), read their
+  contacts, keep the end-to-end chat (keys, sealed messages, the inbox,
+  read and opened), hold the push socket open and answer its pings, check,
+  renew and refresh their sessions and take a gateway token, ask ranked for
+  their profile, standing, deck preview and boards, join and cancel its
+  queue, read their challenges' progress and the Advent calendar, and on
+  the website their summary, contacts and the ladder; then they sign out
+  and in again. Beside them the official gateway presents the bridge
+  credential (its keys, its revocations, the challenge host's inventory),
+  and two visitors without a session, each round another person at
+  another address, read the public pages' data (health, figures, the
+  gateway directory, the terms, ranked seasons and boards, the challenge
+  catalogue, profiles), ask for an unknown name and try a wrong password.
+  The load keeps within the service's budgets as people do: requests on
+  the public budget (32 a second for all), sessions' ten choices of
+  presence a minute, an address's 600 requests a minute. Measured on
+  04.12.2026 it made about 3 500 requests in 35 seconds, none refused; the
+  training names the requests refused most and fails when a player cannot
+  finish or more than a fifth of the requests are refused, since a
+  training of refusals leaves the real work cold. The official gateway's
+  ranked hosting is not trained: an official gateway with no host
+  registered in the throwaway database is refused. No mailer, picture
+  worker, Tower or Liberapay is
   configured and the official gateway's revocations go to a closed loopback
   port, so nothing leaves the machine; the database goes with its
   container. Not trained: a full ranked round (it needs two registered,
@@ -393,8 +403,8 @@ instrumented too and write counts while the build runs.
   one load each to warm up, then five each, the builds taking turns, every
   load in a fresh process on one migrated database. Compared are the CPU
   time the service used for the load (`/proc/<pid>/stat`, so neither the
-  players' nor PostgreSQL's time is in it), the load's wall time, and the
-  median time of six requests (`login_finish`, `session_status`,
+  players' nor PostgreSQL's time is in it) and the median time of
+  six requests (`login_finish`, `session_status`,
   `social/contacts`, `social/chat/send`, `social/chat/inbox`,
   `web:account_summary`). A report and not a gate: a shared runner's
   load moves the figures. A page's time includes the client's, so the
@@ -421,6 +431,24 @@ a pass over the website's 331 addresses (214.2 against 205.1 ms, 117.9
 against 107.0 ms; the client's time included) and 3 to 9 % less for a
 picture, each in a worker process of its own (`photo.jpg` 5 and 3 %,
 `screen.png` 9 and 5 %, `lossy.webp` 8 and 6 %, `moving.gif` 6 and 3 %).
+
+With `central-service` trained as well, measured on 04.12.2026 in a cloud
+container with four vCPUs (not a CI runner, so the build times are only a
+rough guide): 52 count files merged into a profile of 114 680 functions
+(68 MiB), of which the build from it reported none without counts. The
+instrumented build took 23 minutes, the whole training under two minutes
+(the service's part 35 seconds, 3 459 requests, none refused), the build
+from the profile 18 to 19 minutes. Against the deploy hook's build,
+`--compare` gave the service 22 % less CPU time for the same load (2.57
+against 1.99 s, median of five loads) and these requests' medians less
+time: `web:account_summary` 19 %, `social/chat/inbox` 16 %,
+`social/chat/send` 13 %, `session_status` 11 %, `social/contacts` 9 %,
+`login_finish` 3 %.
+An earlier run of the same code with a load that was refused in a sixth
+of its requests gave 21 % less CPU time. In the same run the website took
+5 % less time a pass and the worker 6 to 15 % less a picture; in an
+earlier one the website took 3 % and `photo.jpg` 7 % more, so on a shared
+machine single figures of a few per cent go either way.
 
 A profile that matches nothing is no cheap failure. Built from a profile of
 one function no build has, the whole selection did not finish in 80 minutes

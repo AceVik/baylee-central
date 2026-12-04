@@ -90,8 +90,24 @@ builds nothing. The hook asks for the profile every two minutes for at most
 `PROFILE_WAIT_MINUTES` (50) and only when the phase is `manual` and a `v*` tag names
 the commit; a gateway's deploy and any other commit never wait.
 
-Adversarial pass: PLACEHOLDER-RUN. This is the implementing agent's engineering
-review, not an independent audit.
+Adversarial pass: the whole task ran end to end four times (`cargo xtask pgo --compare`
+and three trainings alone), and each run's own refusal list was read. It found the
+load's mistakes, not the service's: the website's player asked for its ranked profile,
+which the browser listener refuses (`browser_operation`, 403); the official gateway
+asked to host ranked, which no host registered in the throwaway database may; players
+that began their rounds in step, and public ladder reads that a session carried
+without being paced, spent the shared second; one visitor's address spent its 600 a
+minute; presence set and read every round spent a session's ten a minute. Each was
+fixed in the load, never by raising a limit, and the last run had 3 459 requests and
+none refused. Every refusal the service gave was one its budgets name, and no
+player's step failed. After every run no container and no started process was left
+(`docker ps -a`, the process list). The profile took (0 of 114 680 functions without
+counts), and the profiled `central-service` answered the same load as the plain one in
+the measurement. Not shown: that nothing leaves the machine was checked against the
+configuration and the code, not with a capture of the network; the reusable
+`profile.yml` and the hook's wait run first with the next tag, and the hook was only
+parsed (`bash -n`). Those first runs are watched. This is the implementing agent's
+engineering review, not an independent audit.
 
 ## Profile-guided builds, 28 November 2026
 
