@@ -356,7 +356,7 @@ mod tests {
         let typed = fields.clone();
         fields.defaults();
         let fresh = Fields::of(&Settings::default());
-        assert!(fields.tiers == fresh.tiers);
+        assert_eq!(fields.tiers, fresh.tiers);
         assert_eq!(fields.running, fresh.running);
         assert_eq!(fields.daily_all, fresh.daily_all);
         assert_eq!(fields.daily_per_account, fresh.daily_per_account);

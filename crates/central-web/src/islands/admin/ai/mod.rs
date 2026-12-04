@@ -877,11 +877,10 @@ fn card(p: &Page, player: &AdminAiPlayer) -> impl IntoView + use<> {
     }
 }
 
-/// The settings for every AI, and the way to stop them all.
-fn settings_view(p: &Page) -> impl IntoView + use<> {
+/// The limits that hold for every AI, as the form's number fields.
+fn settings_numbers(p: &Page) -> AnyView {
     let p = *p;
     let lang = p.cx.lang;
-    let which = Which::Settings;
     let field = move |what: Number,
                       get: fn(&SettingsFields) -> String,
                       put: fn(&mut SettingsFields, String)| {
@@ -904,8 +903,10 @@ fn settings_view(p: &Page) -> impl IntoView + use<> {
         min,
         max,
     };
-    let seats = u64::from(MAX_GLOBAL_SEATS);
-    let carousel = u64::from(MAX_CAROUSEL_GAMES);
+    let seats = (0, u64::from(MAX_GLOBAL_SEATS));
+    let carousel = (0, u64::from(MAX_CAROUSEL_GAMES));
+    let drain_hint = Some(words::ai_drain_hint(lang));
+    let seats_hint = Some(words::ai_global_seats_hint(lang));
     let wait = number(
         "ai-fill-in-after",
         words::ai_fill_in_after(lang),
@@ -916,16 +917,16 @@ fn settings_view(p: &Page) -> impl IntoView + use<> {
     let drain = number(
         "ai-drain",
         words::ai_drain(lang),
-        Some(words::ai_drain_hint(lang)),
+        drain_hint,
         glyph::HOURGLASS,
         WAIT,
     );
     let global = number(
         "ai-global-seats",
         words::ai_global_seats(lang),
-        Some(words::ai_global_seats_hint(lang)),
+        seats_hint,
         glyph::BOT,
-        (0, seats),
+        seats,
     );
     let reserve = number(
         "ai-host-reserve",
@@ -939,7 +940,7 @@ fn settings_view(p: &Page) -> impl IntoView + use<> {
         words::ai_carousel_games(lang),
         None,
         glyph::LAYERS,
-        (0, carousel),
+        carousel,
     );
     let daily = number(
         "ai-carousel-daily",
@@ -948,6 +949,24 @@ fn settings_view(p: &Page) -> impl IntoView + use<> {
         glyph::CALENDAR,
         (0, DAILY_MOST),
     );
+    view! {
+        <div class="ai-numbers">
+            {field(wait, |f| f.fill_in_after.clone(), |f, v| f.fill_in_after = v)}
+            {field(drain, |f| f.drain_minutes.clone(), |f, v| f.drain_minutes = v)}
+            {field(global, |f| f.global_seats.clone(), |f, v| f.global_seats = v)}
+            {field(reserve, |f| f.host_reserve.clone(), |f, v| f.host_reserve = v)}
+            {field(games, |f| f.carousel_games.clone(), |f, v| f.carousel_games = v)}
+            {field(daily, |f| f.carousel_daily.clone(), |f, v| f.carousel_daily = v)}
+        </div>
+    }
+    .into_any()
+}
+
+/// The settings for every AI, and the way to stop them all.
+fn settings_view(p: &Page) -> impl IntoView + use<> {
+    let p = *p;
+    let lang = p.cx.lang;
+    let which = Which::Settings;
     let state = move || {
         p.settings.get().map(|(settings, changed_at)| {
             let stopped = (settings.global_seats == 0)
@@ -971,14 +990,7 @@ fn settings_view(p: &Page) -> impl IntoView + use<> {
                 event.prevent_default();
                 p.submit(which, None);
             }>
-                <div class="ai-numbers">
-                    {field(wait, |f| f.fill_in_after.clone(), |f, v| f.fill_in_after = v)}
-                    {field(drain, |f| f.drain_minutes.clone(), |f, v| f.drain_minutes = v)}
-                    {field(global, |f| f.global_seats.clone(), |f, v| f.global_seats = v)}
-                    {field(reserve, |f| f.host_reserve.clone(), |f, v| f.host_reserve = v)}
-                    {field(games, |f| f.carousel_games.clone(), |f, v| f.carousel_games = v)}
-                    {field(daily, |f| f.carousel_daily.clone(), |f, v| f.carousel_daily = v)}
-                </div>
+                {settings_numbers(&p)}
                 {wrong_line(&p, which)}
                 <p class="actions" hidden=move || !idle(&p, which)()>
                     <button type="submit" class="button" id="ai-submit-settings">{words::ai_settings_save(lang)}</button>
