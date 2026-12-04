@@ -536,3 +536,7 @@ rt-lost = Es kam keine Antwort, deshalb gibt es vielleicht einen Token, den niem
 admin-nav-people = Personen
 admin-nav-services = Dienste
 admin-nav-pictures = Gemeldete Bilder
+admin-ov-ai-sub = { $on } eingeschaltet, { $live } gerade in einer Partie.
+admin-ov-ai-go = KI-Spieler verwalten
+admin-ov-assistant-sub = Anfragen heute: { $n } von { $max }.
+admin-ov-assistant-go = Anbieter und Grenzen

@@ -21,7 +21,7 @@ use central_api::Token;
 use central_api::admin::{AdminAiPlayer, AdminAnswer, AdminRequest, AiSettings};
 use central_api::ai_runner::AiRunnerTokenInfo;
 use central_api::ranked::Format;
-use central_api::ranked::ai::{AiBadge, AiKind};
+use central_api::ranked::ai::{AiBadge, AiKind, MAX_CAROUSEL_GAMES, MAX_GAMES, MAX_GLOBAL_SEATS};
 use central_api::wire::{Request, Response};
 use leptos::prelude::*;
 
@@ -34,6 +34,7 @@ use crate::islands::central::{Failure, call};
 use crate::islands::chat::glyph;
 use crate::islands::field::{self, Labelled};
 use crate::islands::focus;
+use crate::islands::number::{self, Number};
 use crate::islands::ui::ai_badge::{ai_badge, kind_key, kind_text};
 use crate::words::{self, Lang};
 
@@ -42,6 +43,15 @@ mod tokens;
 
 use fields::{Fields, SettingsFields};
 use tokens::TokenFields;
+
+/// The most games a day a form takes: an AI player's, and the matches
+/// between two AIs (`central-api`'s rule, which the forms' checks repeat).
+const DAILY_MOST: u64 = 10_000;
+/// The seconds an AI waits before it fills in, and the minutes of a
+/// runner's session a new match needs: the same range.
+const WAIT: (u64, u64) = (30, 600);
+/// The most slots a host keeps for people.
+const RESERVE_MOST: u64 = 64;
 
 /// The kinds an administrator creates; a kind this build does not know is
 /// never offered.
@@ -482,39 +492,6 @@ fn format_name(format: Format) -> &'static str {
     }
 }
 
-/// A number's field of a form.
-struct Number {
-    id: String,
-    label: &'static str,
-    hint: &'static str,
-    min: &'static str,
-    max: &'static str,
-}
-
-fn number_field(
-    what: Number,
-    value: impl Fn() -> String + Send + Sync + 'static,
-    set: impl Fn(String) + 'static,
-) -> impl IntoView {
-    let Number {
-        id,
-        label,
-        hint,
-        min,
-        max,
-    } = what;
-    let hint_id = format!("{id}-hint");
-    view! {
-        <div class="field">
-            <label for=id.clone()>{label}</label>
-            <input id=id type="number" inputmode="numeric" step="1" min=min max=max autocomplete="off"
-                aria-describedby=hint_id.clone()
-                on:input=move |ev| set(event_target_value(&ev)) prop:value=value />
-            <p class="hint" id=hint_id>{hint}</p>
-        </div>
-    }
-}
-
 /// The password once more, in a form's card, and the work.
 fn password_step(p: &Page, which: Which, action: &'static str) -> impl IntoView + use<> {
     let p = *p;
@@ -691,18 +668,20 @@ fn fields_view(p: &Page, which: Which) -> impl IntoView + use<> {
     });
     let chosen = creating.then(|| chosen_view(&p));
     let games = Number {
-        id: format!("ai-{key}-games"),
+        id: format!("ai-{key}-games").into(),
         label: words::ai_max_games(lang),
-        hint: words::ai_max_games_hint(lang),
-        min: "1",
-        max: "16",
+        hint: None,
+        mark: glyph::LAYERS,
+        min: 1,
+        max: u64::from(MAX_GAMES),
     };
     let daily = Number {
-        id: format!("ai-{key}-daily"),
+        id: format!("ai-{key}-daily").into(),
         label: words::ai_daily_games(lang),
-        hint: words::ai_daily_games_hint(lang),
-        min: "0",
-        max: "10000",
+        hint: Some(words::ai_daily_games_hint(lang)),
+        mark: glyph::CALENDAR,
+        min: 0,
+        max: DAILY_MOST,
     };
     let get_name = get;
     let get_label = get;
@@ -714,8 +693,8 @@ fn fields_view(p: &Page, which: Which) -> impl IntoView + use<> {
         {chosen}
         {field::labelled(lang, label, move || get_label().label, move |value| put(&move |f: &mut Fields| f.label.clone_from(&value)))}
         <div class="ai-numbers">
-            {number_field(games, move || get_games().max_games, move |value| put(&move |f: &mut Fields| f.max_games.clone_from(&value)))}
-            {number_field(daily, move || get_daily().daily, move |value| put(&move |f: &mut Fields| f.daily.clone_from(&value)))}
+            {number::field(lang, games, move || get_games().max_games, move |value| put(&move |f: &mut Fields| f.max_games.clone_from(&value)))}
+            {number::field(lang, daily, move || get_daily().daily, move |value| put(&move |f: &mut Fields| f.daily.clone_from(&value)))}
         </div>
     }
 }
@@ -878,24 +857,36 @@ fn settings_view(p: &Page) -> impl IntoView + use<> {
     let p = *p;
     let lang = p.cx.lang;
     let which = Which::Settings;
-    let field = move |id: &'static str,
-                      label: &'static str,
-                      hint: &'static str,
-                      (min, max): (&'static str, &'static str),
+    let field = move |what: Number,
                       get: fn(&SettingsFields) -> String,
                       put: fn(&mut SettingsFields, String)| {
-        number_field(
-            Number {
-                id: id.to_owned(),
-                label,
-                hint,
-                min,
-                max,
-            },
+        number::field(
+            lang,
+            what,
             move || p.set.with(get),
             move |value| p.set.update(|fields| put(fields, value)),
         )
     };
+    let number = |id: &'static str,
+                  label: &'static str,
+                  hint: Option<&'static str>,
+                  mark: &'static [glyph::Shape],
+                  (min, max): (u64, u64)| Number {
+        id: id.into(),
+        label,
+        hint,
+        mark,
+        min,
+        max,
+    };
+    let seats = u64::from(MAX_GLOBAL_SEATS);
+    let carousel = u64::from(MAX_CAROUSEL_GAMES);
+    let wait = number("ai-fill-in-after", words::ai_fill_in_after(lang), None, glyph::TIMER, WAIT);
+    let drain = number("ai-drain", words::ai_drain(lang), Some(words::ai_drain_hint(lang)), glyph::HOURGLASS, WAIT);
+    let global = number("ai-global-seats", words::ai_global_seats(lang), Some(words::ai_global_seats_hint(lang)), glyph::BOT, (0, seats));
+    let reserve = number("ai-host-reserve", words::ai_host_reserve(lang), None, glyph::USERS, (0, RESERVE_MOST));
+    let games = number("ai-carousel-games", words::ai_carousel_games(lang), None, glyph::LAYERS, (0, carousel));
+    let daily = number("ai-carousel-daily", words::ai_carousel_daily(lang), None, glyph::CALENDAR, (0, DAILY_MOST));
     let state = move || {
         p.settings.get().map(|(settings, changed_at)| {
             let stopped = (settings.global_seats == 0)
@@ -920,18 +911,12 @@ fn settings_view(p: &Page) -> impl IntoView + use<> {
                 p.submit(which, None);
             }>
                 <div class="ai-numbers">
-                    {field("ai-fill-in-after", words::ai_fill_in_after(lang), words::ai_fill_in_after_hint(lang), ("30", "600"),
-                        |f| f.fill_in_after.clone(), |f, v| f.fill_in_after = v)}
-                    {field("ai-drain", words::ai_drain(lang), words::ai_drain_hint(lang), ("30", "600"),
-                        |f| f.drain_minutes.clone(), |f, v| f.drain_minutes = v)}
-                    {field("ai-global-seats", words::ai_global_seats(lang), words::ai_global_seats_hint(lang), ("0", fields::GLOBAL_SEATS_MOST),
-                        |f| f.global_seats.clone(), |f, v| f.global_seats = v)}
-                    {field("ai-host-reserve", words::ai_host_reserve(lang), words::ai_host_reserve_hint(lang), ("0", "64"),
-                        |f| f.host_reserve.clone(), |f, v| f.host_reserve = v)}
-                    {field("ai-carousel-games", words::ai_carousel_games(lang), words::ai_carousel_games_hint(lang), ("0", fields::CAROUSEL_GAMES_MOST),
-                        |f| f.carousel_games.clone(), |f, v| f.carousel_games = v)}
-                    {field("ai-carousel-daily", words::ai_carousel_daily(lang), words::ai_carousel_daily_hint(lang), ("0", "10000"),
-                        |f| f.carousel_daily.clone(), |f, v| f.carousel_daily = v)}
+                    {field(wait, |f| f.fill_in_after.clone(), |f, v| f.fill_in_after = v)}
+                    {field(drain, |f| f.drain_minutes.clone(), |f, v| f.drain_minutes = v)}
+                    {field(global, |f| f.global_seats.clone(), |f, v| f.global_seats = v)}
+                    {field(reserve, |f| f.host_reserve.clone(), |f, v| f.host_reserve = v)}
+                    {field(games, |f| f.carousel_games.clone(), |f, v| f.carousel_games = v)}
+                    {field(daily, |f| f.carousel_daily.clone(), |f, v| f.carousel_daily = v)}
                 </div>
                 {wrong_line(&p, which)}
                 <p class="actions" hidden=move || !idle(&p, which)()>

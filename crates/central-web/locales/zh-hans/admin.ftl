@@ -536,3 +536,7 @@ rt-lost = 没有收到响应，因此可能已创建了一个无人能显示的�
 admin-nav-people = 用户
 admin-nav-services = 服务
 admin-nav-pictures = 被举报的头像
+admin-ov-ai-sub = 已开启 { $on } 个，正在对局 { $live } 个。
+admin-ov-ai-go = 管理 AI 玩家
+admin-ov-assistant-sub = 今日请求：{ $n } / { $max }。
+admin-ov-assistant-go = 提供方与限制

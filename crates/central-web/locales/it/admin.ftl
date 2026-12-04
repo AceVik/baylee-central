@@ -536,3 +536,7 @@ rt-lost = Non è arrivata nessuna risposta, quindi potrebbe essere stato creato 
 admin-nav-people = Persone
 admin-nav-services = Servizi
 admin-nav-pictures = Immagini segnalate
+admin-ov-ai-sub = { $on } attivi, { $live } in partita ora.
+admin-ov-ai-go = Gestisci i giocatori IA
+admin-ov-assistant-sub = Richieste oggi: { $n } di { $max }.
+admin-ov-assistant-go = Fornitore e limiti

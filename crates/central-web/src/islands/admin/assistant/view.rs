@@ -52,46 +52,37 @@ pub(super) fn standing(stored: &Stored) -> Standing {
     }
 }
 
+/// How the assistant stands, in a word.
+pub(super) fn standing_word(lang: Lang, standing: Standing) -> &'static str {
+    match standing {
+        Standing::Off => words::assistant_admin_state_off(lang),
+        Standing::On => words::assistant_admin_state_on(lang),
+        Standing::Paused => words::assistant_admin_state_paused(lang),
+        Standing::Spent => words::assistant_admin_state_spent(lang),
+        Standing::Idle => words::assistant_admin_state_idle(lang),
+    }
+}
+
 /// The state's figure: on or off, and why nothing is offered where it is on.
 fn state_figure(lang: Lang, stored: &Stored) -> Figure {
-    let (value, sub, tone) = match standing(stored) {
-        Standing::Off => (
-            words::assistant_admin_state_off(lang),
-            words::assistant_admin_sub_off(lang),
-            Tone::Calm,
-        ),
+    let standing = standing(stored);
+    let (sub, tone) = match standing {
+        Standing::Off => (words::assistant_admin_sub_off(lang), Tone::Calm),
         // whether it is offered is the desk's to say
-        Standing::On if stored.usage.is_none() => {
-            (words::assistant_admin_state_on(lang), "", Tone::Good)
-        }
-        Standing::On => (
-            words::assistant_admin_state_on(lang),
-            words::assistant_admin_sub_on(lang),
-            Tone::Good,
-        ),
-        Standing::Paused => (
-            words::assistant_admin_state_paused(lang),
-            words::assistant_admin_sub_paused(lang),
-            Tone::Warn,
-        ),
-        Standing::Spent => (
-            words::assistant_admin_state_spent(lang),
-            words::assistant_admin_sub_spent(lang),
-            Tone::Warn,
-        ),
-        Standing::Idle => (
-            words::assistant_admin_state_idle(lang),
-            words::assistant_admin_sub_idle(lang),
-            Tone::Warn,
-        ),
+        Standing::On if stored.usage.is_none() => ("", Tone::Good),
+        Standing::On => (words::assistant_admin_sub_on(lang), Tone::Good),
+        Standing::Paused => (words::assistant_admin_sub_paused(lang), Tone::Warn),
+        Standing::Spent => (words::assistant_admin_sub_spent(lang), Tone::Warn),
+        Standing::Idle => (words::assistant_admin_sub_idle(lang), Tone::Warn),
     };
     Figure {
         mark: glyph::POWER,
         label: words::assistant_admin_state(lang),
-        value: value.to_owned(),
+        value: standing_word(lang, standing).to_owned(),
         sub: sub.to_owned(),
         tone,
         share: None,
+        go: None,
     }
 }
 
@@ -132,6 +123,7 @@ fn key_figure(lang: Lang, key: &KeyState) -> Figure {
         sub,
         tone,
         share: None,
+        go: None,
     }
 }
 
@@ -147,6 +139,7 @@ fn today_figure(lang: Lang, stored: &Stored) -> Figure {
             sub: words::assistant_admin_today_none(lang).to_owned(),
             tone: Tone::Calm,
             share: None,
+            go: None,
         };
     };
     let spent = stored.daily_all > 0 && usage.today >= stored.daily_all;
@@ -165,6 +158,7 @@ fn today_figure(lang: Lang, stored: &Stored) -> Figure {
         ),
         tone: if spent { Tone::Warn } else { Tone::Calm },
         share: Some((u64::from(usage.today), u64::from(stored.daily_all))),
+        go: None,
     }
 }
 
@@ -182,6 +176,7 @@ pub(super) fn figures_view(p: &Page) -> AnyView {
                 sub: stored.model.clone(),
                 tone: Tone::Calm,
                 share: None,
+                go: None,
             };
             parts::figures(
                 words::assistant_admin_figures(lang),
@@ -445,7 +440,7 @@ fn tier_view(p: &Page, at: usize, name: &'static str, ids: &'static TierIds) -> 
     let title = format!("{}-title", ids.offered);
     let labelled = title.clone();
     let tokens = Number {
-        id: ids.tokens,
+        id: ids.tokens.into(),
         label: words::assistant_admin_tokens(lang),
         hint: Some(words::assistant_admin_tokens_hint(lang)),
         mark: glyph::COINS,
@@ -453,7 +448,7 @@ fn tier_view(p: &Page, at: usize, name: &'static str, ids: &'static TierIds) -> 
         max: u64::from(MAX_TOKENS),
     };
     let secs = Number {
-        id: ids.secs,
+        id: ids.secs.into(),
         label: words::assistant_admin_secs(lang),
         hint: Some(words::assistant_admin_secs_hint(lang)),
         mark: glyph::TIMER,
@@ -511,7 +506,7 @@ fn limits_view(p: &Page) -> AnyView {
     let p = *p;
     let lang = p.cx.lang;
     let account = Number {
-        id: "assistant-daily-account",
+        id: "assistant-daily-account".into(),
         label: words::assistant_admin_daily_account(lang),
         hint: Some(words::assistant_admin_daily_account_hint(lang)),
         mark: glyph::USER,
@@ -519,7 +514,7 @@ fn limits_view(p: &Page) -> AnyView {
         max: u64::from(MAX_DAILY_PER_ACCOUNT),
     };
     let running = Number {
-        id: "assistant-running",
+        id: "assistant-running".into(),
         label: words::assistant_admin_running(lang),
         hint: Some(words::assistant_admin_running_hint(lang)),
         mark: glyph::LAYERS,
@@ -527,7 +522,7 @@ fn limits_view(p: &Page) -> AnyView {
         max: u64::from(MAX_RUNNING),
     };
     let all = Number {
-        id: "assistant-daily-all",
+        id: "assistant-daily-all".into(),
         label: words::assistant_admin_daily_all(lang),
         hint: Some(words::assistant_admin_daily_all_hint(lang)),
         mark: glyph::USERS,
@@ -566,6 +561,11 @@ fn save_bar(p: &Page) -> AnyView {
                 <button type="submit" class="button primary" id="assistant-save">
                     {glyph::glyph(glyph::SAVE)}<span>{words::assistant_admin_save(lang)}</span>
                 </button>
+                <p class="admin-unsaved" role="status" id="assistant-unsaved">
+                    {move || dirty().then(|| view! {
+                        <span class="pill warn">{glyph::glyph(glyph::PENCIL)}<span>{words::assistant_admin_unsaved(lang)}</span></span>
+                    })}
+                </p>
                 <button type="button" class="button quiet" id="assistant-discard"
                     aria-disabled=move || (!dirty()).then_some("true")
                     on:click=move |_| if p.dirty() { p.discard(); }>
@@ -575,11 +575,6 @@ fn save_bar(p: &Page) -> AnyView {
                     on:click=move |_| { p.wrong.set(None); p.fields.update(Fields::defaults); }>
                     {glyph::glyph(glyph::ROTATE_CCW)}<span>{words::assistant_admin_defaults(lang)}</span>
                 </button>
-                <p class="admin-unsaved" role="status" id="assistant-unsaved">
-                    {move || dirty().then(|| view! {
-                        <span class="pill warn">{glyph::glyph(glyph::PENCIL)}<span>{words::assistant_admin_unsaved(lang)}</span></span>
-                    })}
-                </p>
             </div>
         </div>
     }

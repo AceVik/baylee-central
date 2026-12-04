@@ -536,3 +536,7 @@ rt-lost = No answer came back, so a token may have been made that nobody can sho
 admin-nav-people = People
 admin-nav-services = Services
 admin-nav-pictures = Reported pictures
+admin-ov-ai-sub = { $on } switched on, { $live } in a game now.
+admin-ov-ai-go = Manage AI players
+admin-ov-assistant-sub = Requests today: { $n } of { $max }.
+admin-ov-assistant-go = Provider and limits

@@ -536,3 +536,7 @@ rt-lost = Ответа не пришло, поэтому мог быть соз�
 admin-nav-people = Люди
 admin-nav-services = Сервисы
 admin-nav-pictures = Жалобы на фото
+admin-ov-ai-sub = Включено: { $on }, сейчас в игре: { $live }.
+admin-ov-ai-go = Управлять ИИ-игроками
+admin-ov-assistant-sub = Запросов сегодня: { $n } из { $max }.
+admin-ov-assistant-go = Провайдер и ограничения

@@ -82,12 +82,12 @@ pub const MODULES: [(&str, &[&str]); 2] = [
     ("admin-islands", &["--features", "admin"]),
 ];
 
-/// What only the administration's code writes into a module: a class of
-/// its overview and one of a report's page. The public module holding
+/// What only the administration's code writes into a module: the class of
+/// a figure's link to its work and one of a report's page. The public module holding
 /// either, or the administration's lacking one, fails the build: an island
 /// of the public module reached into the administration, or the marks no
 /// longer say anything.
-const ADMIN_ONLY: [&str; 2] = ["admin-stat-sub", "fb-legend"];
+const ADMIN_ONLY: [&str; 2] = ["admin-figure-go", "fb-legend"];
 const WEB: &str = "crates/central-web";
 
 /// Builds the site into `target/site`.

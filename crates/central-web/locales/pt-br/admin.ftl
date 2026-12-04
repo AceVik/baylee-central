@@ -536,3 +536,7 @@ rt-lost = Nenhuma resposta voltou, então pode ter sido criado um token que ning
 admin-nav-people = Pessoas
 admin-nav-services = Serviços
 admin-nav-pictures = Fotos denunciadas
+admin-ov-ai-sub = { $on } ligados, { $live } em partida agora.
+admin-ov-ai-go = Gerenciar jogadores de IA
+admin-ov-assistant-sub = Pedidos hoje: { $n } de { $max }.
+admin-ov-assistant-go = Provedor e limites

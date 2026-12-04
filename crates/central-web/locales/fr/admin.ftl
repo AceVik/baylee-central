@@ -536,3 +536,7 @@ rt-lost = Aucune réponse n’est revenue, donc un jeton que personne ne peut af
 admin-nav-people = Personnes
 admin-nav-services = Services
 admin-nav-pictures = Photos signalées
+admin-ov-ai-sub = { $on } activés, { $live } en partie en ce moment.
+admin-ov-ai-go = Gérer les joueurs IA
+admin-ov-assistant-sub = Demandes aujourd’hui : { $n } sur { $max }.
+admin-ov-assistant-go = Fournisseur et limites

@@ -141,6 +141,31 @@ async fn read_settings() -> Result<(Settings, Stored), common::Unread> {
     Ok((settings, stored))
 }
 
+/// The assistant at a glance, for the overview's tile: how it stands in a
+/// word, whether that asks for a look, and the day's requests of those
+/// allowed, where the service counts them.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct Glance {
+    /// How it stands.
+    pub state: &'static str,
+    /// On, yet not offered: a look is due.
+    pub warn: bool,
+    /// Today's requests and the day's limit for everyone.
+    pub today: Option<(u32, u32)>,
+}
+
+/// Reads the assistant's settings for [`Glance`]; none where the read
+/// gives nothing.
+pub(super) async fn glance(lang: Lang) -> Option<Glance> {
+    let (_, stored) = read_settings().await.ok()?;
+    let standing = view::standing(&stored);
+    Some(Glance {
+        state: view::standing_word(lang, standing),
+        warn: !matches!(standing, view::Standing::Off | view::Standing::On),
+        today: stored.usage.map(|usage| (usage.today, stored.daily_all)),
+    })
+}
+
 impl Page {
     /// Reads the settings; `refill` puts them into the form. After a save
     /// it says what a lost answer came to.

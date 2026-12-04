@@ -223,22 +223,28 @@ pub const CHEVRON_LEFT: &[Shape] = &[Path("m15 18-6-6 6-6")];
 /// `chevron-right`.
 pub const CHEVRON_RIGHT: &[Shape] = &[Path("m9 18 6-6-6-6")];
 /// `chevron-down`: a field that unfolds a list.
+#[cfg(any(not(target_arch = "wasm32"), feature = "admin"))]
 pub const CHEVRON_DOWN: &[Shape] = &[Path("m6 9 6 6 6-6")];
 /// `power`: what is switched on or off.
+#[cfg(any(not(target_arch = "wasm32"), feature = "admin"))]
 pub const POWER: &[Shape] = &[Path("M12 2v10"), Path("M18.4 6.6a9 9 0 1 1-12.77.04")];
 /// `activity`: what is used now.
+#[cfg(any(not(target_arch = "wasm32"), feature = "admin"))]
 pub const ACTIVITY: &[Shape] = &[Path(
     "M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2",
 )];
 /// `gauge`: a limit.
+#[cfg(any(not(target_arch = "wasm32"), feature = "admin"))]
 pub const GAUGE: &[Shape] = &[Path("m12 14 4-4"), Path("M3.34 19a10 10 0 1 1 17.32 0")];
 /// `timer`: how long something may take.
+#[cfg(any(not(target_arch = "wasm32"), feature = "admin"))]
 pub const TIMER: &[Shape] = &[
     Line("10", "14", "2", "2"),
     Line("12", "15", "14", "11"),
     Circle("12", "14", "8"),
 ];
 /// `coins`: tokens a model may spend.
+#[cfg(any(not(target_arch = "wasm32"), feature = "admin"))]
 pub const COINS: &[Shape] = &[
     Path("M13.744 17.736a6 6 0 1 1-7.48-7.48"),
     Path("M15 6h1v4"),
@@ -246,6 +252,7 @@ pub const COINS: &[Shape] = &[
     Circle("16", "8", "6"),
 ];
 /// `plug`: a service Central connects to.
+#[cfg(any(not(target_arch = "wasm32"), feature = "admin"))]
 pub const PLUG: &[Shape] = &[
     Path("M12 22v-5"),
     Path("M15 8V2"),
@@ -253,6 +260,7 @@ pub const PLUG: &[Shape] = &[
     Path("M9 8V2"),
 ];
 /// `sliders-horizontal`: settings to choose among.
+#[cfg(any(not(target_arch = "wasm32"), feature = "admin"))]
 pub const SLIDERS: &[Shape] = &[
     Path("M10 5H3"),
     Path("M12 19H3"),
@@ -265,6 +273,7 @@ pub const SLIDERS: &[Shape] = &[
     Path("M8 12H3"),
 ];
 /// `save`.
+#[cfg(any(not(target_arch = "wasm32"), feature = "admin"))]
 pub const SAVE: &[Shape] = &[
     Path(
         "M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z",
@@ -273,11 +282,43 @@ pub const SAVE: &[Shape] = &[
     Path("M7 3v4a1 1 0 0 0 1 1h7"),
 ];
 /// `undo-2`: what was typed is put back.
+#[cfg(any(not(target_arch = "wasm32"), feature = "admin"))]
 pub const UNDO: &[Shape] = &[
     Path("M9 14 4 9l5-5"),
     Path("M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"),
 ];
+/// `bug`: the players' reports.
+#[cfg(any(not(target_arch = "wasm32"), feature = "admin"))]
+pub const BUG: &[Shape] = &[
+    Path("M12 20v-9"),
+    Path("M14 7a4 4 0 0 1 4 4v3a6 6 0 0 1-12 0v-3a4 4 0 0 1 4-4z"),
+    Path("M14.12 3.88 16 2"),
+    Path("M21 21a4 4 0 0 0-3.81-4"),
+    Path("M21 5a4 4 0 0 1-3.55 3.97"),
+    Path("M22 13h-4"),
+    Path("M3 21a4 4 0 0 1 3.81-4"),
+    Path("M3 5a4 4 0 0 0 3.55 3.97"),
+    Path("M6 13H2"),
+    Path("m8 2 1.88 1.88"),
+    Path("M9 7.13V6a3 3 0 1 1 6 0v1.13"),
+];
+/// `hourglass`: what waits.
+#[cfg(any(not(target_arch = "wasm32"), feature = "admin"))]
+pub const HOURGLASS: &[Shape] = &[
+    Path("M5 22h14"),
+    Path("M5 2h14"),
+    Path("M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22"),
+    Path("M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2"),
+];
+/// `archive`: what is kept from before.
+#[cfg(any(not(target_arch = "wasm32"), feature = "admin"))]
+pub const ARCHIVE: &[Shape] = &[
+    Rect("20", "5", "2", "3", "1"),
+    Path("M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"),
+    Path("M10 12h4"),
+];
 /// `chart-column`: figures.
+#[cfg(any(not(target_arch = "wasm32"), feature = "admin"))]
 pub const CHART: &[Shape] = &[
     Path("M3 3v16a2 2 0 0 0 2 2h16"),
     Path("M18 17V9"),

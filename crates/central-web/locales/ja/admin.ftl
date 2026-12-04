@@ -536,3 +536,7 @@ rt-lost = 応答が返ってこなかったため、誰にも表示できない�
 admin-nav-people = ユーザー
 admin-nav-services = サービス
 admin-nav-pictures = 通報された画像
+admin-ov-ai-sub = オン: { $on }、対戦中: { $live }。
+admin-ov-ai-go = AIプレイヤーを管理
+admin-ov-assistant-sub = 今日の依頼: { $n } / { $max }。
+admin-ov-assistant-go = プロバイダーと上限

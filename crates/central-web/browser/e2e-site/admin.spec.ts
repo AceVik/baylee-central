@@ -661,6 +661,10 @@ test("a browser signed in as another account meanwhile asks for no code, and a s
   expect(operations(seen, from)).not.toContain("admin");
   await expect(page.locator("#admin-steps, .admin-list")).toHaveCount(0);
   expect(await page.evaluate(() => localStorage.getItem("baylee-central-session"))).toBeNull();
+  // with the session went the note that an administrator is signed in, and with it the administration's rubrics
+  expect(await page.evaluate(() => [document.documentElement.hasAttribute("data-admin"), localStorage.getItem("baylee-central-admin")])).toEqual([false, null]);
+  await expect(page.locator(".frame-nav .frame-admin:visible")).toHaveCount(0);
+  await expect(page.locator(".frame-nav").getByRole("link", { name: "Profile", exact: true })).toBeVisible();
 });
 
 test("German, and the longest names, hold at 320 px in every step", async ({ page, context }) => {

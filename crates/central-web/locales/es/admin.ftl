@@ -536,3 +536,7 @@ rt-lost = No llegó ninguna respuesta, así que puede que se haya creado un toke
 admin-nav-people = Personas
 admin-nav-services = Servicios
 admin-nav-pictures = Imágenes denunciadas
+admin-ov-ai-sub = { $on } activados, { $live } en partida ahora.
+admin-ov-ai-go = Gestionar jugadores de IA
+admin-ov-assistant-sub = Peticiones hoy: { $n } de { $max }.
+admin-ov-assistant-go = Proveedor y límites

@@ -142,6 +142,14 @@
   list-style: none;
 }
 
+/* four figures stand as two pairs, never as three and one: a value and its
+   line have room in every language */
+@media (min-width: 28rem) {
+  .admin-figures:has(> :nth-child(4):last-child) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 .admin-figure {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -286,13 +294,12 @@
   gap: var(--space-3);
 }
 
-/* what is unsaved stands at the row's end, and its room is kept: nothing
+/* what is unsaved stands beside the save, and its room is kept: nothing
    moves when it comes or goes */
 .admin-unsaved {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  flex: 1 1 12rem;
+  flex: 1 1 9rem;
   min-block-size: var(--target);
   margin: 0;
 }
@@ -321,6 +328,12 @@
   font-variant-numeric: tabular-nums lining-nums;
   font-weight: 700;
   white-space: nowrap;
+}
+
+/* a number out of its range: the range says so, also while the field has
+   the focus and its edge is the focus's */
+.num-field:has([aria-invalid="true"]) .num-range {
+  color: var(--bad);
 }
 
 .num-popover {
@@ -448,61 +461,68 @@
   padding-inline-start: 1.25em;
 }
 
-/* ---- The overview's tiles ------------------------------------------------- */
+/* ---- The overview's figures: two abreast, each with its way to the work -- */
 
-.admin-stats {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
-  gap: var(--space-4);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.admin-stat {
+/* a page's lead with what acts on the whole page beside it */
+.admin-top {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
 }
 
-.admin-stat p {
-  margin: 0;
+.admin-top .admin-lead {
+  flex: 1 1 18rem;
 }
 
-.admin-stat-label {
-  margin: 0;
-  color: var(--violet);
-  font: 700 var(--text-xs) var(--sans);
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
+@media (min-width: 48rem) {
+  .admin-figures.admin-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
-.admin-stat-n {
-  color: var(--title);
-  font: 600 var(--text-xl) / 1.05 var(--serif);
-  font-variant-numeric: tabular-nums lining-nums;
+/* the way to the work stands at the figure's end, and under its words where
+   the figure is narrow */
+.admin-figure:has(> .admin-figure-go) {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
 }
 
-.admin-stat-sub {
-  flex: 1;
-  color: var(--ink-soft);
-}
-
-.admin-stat-go {
+.admin-figure-go {
   display: inline-flex;
   align-items: center;
+  gap: var(--space-1);
   min-block-size: var(--target);
-  font-family: var(--sans);
-  font-weight: 700;
+  font: 700 var(--text-sm) var(--sans);
+  white-space: nowrap;
 }
 
-/* the tile that asks for attention says so in words and in its colour */
-.admin-stat-warn {
-  border-color: var(--warn);
+.admin-figure-go .icon {
+  inline-size: 1rem;
+  block-size: 1rem;
+  transition: transform var(--dur-fast) ease;
 }
 
-.admin-stat-warn .admin-stat-n {
-  color: var(--warn);
+.admin-figure-go:hover .icon {
+  transform: translateX(2px);
+}
+
+@media (max-width: 34rem) {
+  .admin-figure:has(> .admin-figure-go) {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .admin-figure-go {
+    grid-column: 2;
+    justify-self: start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-figure-go .icon {
+    transition: none;
+  }
 }
 
 /* ---- Tables: the interface's face, tabular figures; a wide one scrolls in

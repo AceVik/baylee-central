@@ -1,7 +1,8 @@
 //! What the administration's pages are drawn from, apart from their forms:
 //! a strip of figures (a glyph, what is counted, the value, a line under
-//! it) and a card's heading with its glyph. One look for every page, so
-//! that a figure reads the same wherever it stands.
+//! it, and where one leads to work, the way there) and a card's heading
+//! with its glyph. One look for every page, so that a figure reads the same
+//! wherever it stands.
 
 use leptos::prelude::*;
 
@@ -44,6 +45,8 @@ pub struct Figure {
     pub tone: Tone,
     /// How much of a whole it is, as `(part, whole)`: drawn as a bar.
     pub share: Option<(u64, u64)>,
+    /// Where the work behind it is: the link's words and its address.
+    pub go: Option<(&'static str, String)>,
 }
 
 /// A figure as an item of [`figures`].
@@ -55,6 +58,7 @@ pub fn figure(figure: Figure) -> AnyView {
         sub,
         tone,
         share,
+        go,
     } = figure;
     // the bar repeats the value, which the words above it say
     let bar = share.filter(|(_, whole)| *whole > 0).map(|(part, whole)| {
@@ -63,6 +67,11 @@ pub fn figure(figure: Figure) -> AnyView {
         }
     });
     let sub = (!sub.is_empty()).then(|| view! { <p class="admin-figure-sub">{sub}</p> });
+    let go = go.map(|(words, href)| {
+        view! {
+            <a class="admin-figure-go" href=href><span>{words}</span>{glyph::glyph(glyph::FORWARD)}</a>
+        }
+    });
     view! {
         <li class=tone.class()>
             <span class="admin-figure-mark">{glyph::glyph(mark)}</span>
@@ -72,6 +81,7 @@ pub fn figure(figure: Figure) -> AnyView {
                 {bar}
                 {sub}
             </div>
+            {go}
         </li>
     }
     .into_any()
@@ -80,6 +90,11 @@ pub fn figure(figure: Figure) -> AnyView {
 /// A strip of figures, named `label` for assistive technology.
 pub fn figures(label: &'static str, items: impl IntoView) -> AnyView {
     view! { <ul class="admin-figures" aria-label=label>{items}</ul> }.into_any()
+}
+
+/// Figures that lead to work, two abreast: each has room for its way there.
+pub fn tiles(label: &'static str, items: impl IntoView) -> AnyView {
+    view! { <ul class="admin-figures admin-tiles" aria-label=label>{items}</ul> }.into_any()
 }
 
 /// A card's heading: its glyph and its title, with the id the card is

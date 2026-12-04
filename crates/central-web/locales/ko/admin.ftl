@@ -536,3 +536,7 @@ rt-lost = 응답이 오지 않아서, 아무도 보여 줄 수 없는 토큰이 
 admin-nav-people = 사용자
 admin-nav-services = 서비스
 admin-nav-pictures = 신고된 사진
+admin-ov-ai-sub = 켜짐 { $on }, 지금 게임 중 { $live }.
+admin-ov-ai-go = AI 플레이어 관리
+admin-ov-assistant-sub = 오늘의 요청: { $n } / { $max }.
+admin-ov-assistant-go = 제공자와 한도

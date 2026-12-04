@@ -765,11 +765,12 @@ async fn only_the_administration_s_pages_load_its_module() {
 /// The administration's page that makes a reset code
 /// (`docs/account-reset.md`): an address under a language, never Caddy's
 /// `/admin…` of the old build; a page of the account area, not indexed and
-/// in no sitemap. The server cannot know the role, so no page it renders
-/// links to it: the navigation is the same for everyone, and only the
-/// island leads an administrator there.
+/// in no sitemap. The server cannot know the role, so it renders every
+/// page the same for everyone: no page outside the administration links to
+/// it, and the administration's own pages hold its rubrics beside the
+/// account's, of which the style sheet shows one set (the test after this).
 #[tokio::test]
-async fn the_administration_s_page_is_linked_from_nowhere() {
+async fn the_administration_s_page_is_linked_from_its_own_pages_alone() {
     let app = app(true);
     for lang in Lang::ALL {
         let path = format!("/{}/account/admin", lang.code());
@@ -794,9 +795,12 @@ async fn the_administration_s_page_is_linked_from_nowhere() {
     );
     assert!(!Page::Account(Section::Admin).indexed());
     assert!(!Section::ALL.contains(&Section::Admin));
+    both_sets(&html, Lang::En, "/en/account/admin");
     for page in Section::ALL.map(Page::Account) {
         let (_, _, html) = get(&app, &page.path(Lang::De), &[]).await;
         assert!(!html.contains("/account/admin"), "{page:?}: a link to it");
+        assert!(!html.contains("frame-admin"), "{page:?}: its rubrics");
+        assert!(!html.contains("frame-own"), "{page:?}: one set only");
     }
     let (_, _, sitemap) = get(&app, "/sitemap.xml", &[]).await;
     assert!(!sitemap.contains("/account"));
@@ -808,13 +812,15 @@ async fn the_administration_s_page_is_linked_from_nowhere() {
 
 /// The administration's other pages (the overview, the accounts, one
 /// account, the gateways, the audit log, the legacy store): under the
-/// account area in every language, islands, not indexed, in no sitemap,
-/// and their own navigation is the island's, for an administrator: the
-/// server renders no link to any of them. One account's page answers its
-/// id as 32 lowercase hex digits only, and is never kept, so that requests
-/// for ids cannot fill the table of rendered pages.
+/// account area in every language, islands, not indexed, in no sitemap.
+/// Their navigation is the sidebar's: every page of the administration
+/// holds its rubrics (`frame-admin`) and the account's (`frame-own`), the
+/// same for every visitor, and no page outside it holds a link to it. One
+/// account's page answers its id as 32 lowercase hex digits only, and is
+/// never kept, so that requests for ids cannot fill the table of rendered
+/// pages.
 #[tokio::test]
-async fn the_administration_s_other_pages_are_islands_linked_from_nowhere() {
+async fn the_administration_s_other_pages_are_islands_with_both_sets_of_rubrics() {
     const ID: &str = "019a2b3c4d5e708090a0b0c0d0e0f0ff";
     let mut config = Config::development(site(), Some(data()));
     config.origin = "https://baylee.app".into();
@@ -845,20 +851,10 @@ async fn the_administration_s_other_pages_are_islands_linked_from_nowhere() {
                 "{path}: the account island"
             );
             assert!(!html.contains(" style=\""), "{path}: no inline style");
-            // the island renders "loading" on the server: no navigation of
-            // the administration, no link to another of its pages (the
-            // language menu names the page itself)
-            assert!(!html.contains("admin-nav"), "{path}");
-            for other in [
-                "overview", "users", "gateways", "audit", "legacy", "feedback",
-            ] {
-                if other == tail {
-                    continue;
-                }
-                let link = format!("href=\"/{}/account/admin/{other}\"", lang.code());
-                assert!(!html.contains(&link), "{path}: {link}");
-            }
-            assert!(!html.contains(&format!("href=\"/{}/account/admin\"", lang.code())));
+            // the island renders "loading" on the server, and the sidebar
+            // holds both sets of rubrics whoever asks: the administration's
+            // with a link to each of its pages, and the account's
+            both_sets(&html, lang, &path);
             // the language menu leads to the same page, the same account
             let menu = format!("href=\"/de/account/admin/{tail}\"");
             assert!(html.contains(&menu), "{path}: {menu}");
@@ -923,14 +919,46 @@ async fn the_administration_s_other_pages_are_islands_linked_from_nowhere() {
     assert_eq!(status, StatusCode::FOUND);
     assert_eq!(headers["location"], "/de/account/admin/gateways");
 }
+/// The two sets of rubrics a page of the administration holds
+/// (`site/pages/account.rs`): the administration's five (the way back, the
+/// administration, people, services, feedback) with a link to each of its
+/// pages, and the account's three. Which one shows is the style sheet's,
+/// by `html[data-admin]`; the markup is the same for every visitor.
+fn both_sets(html: &str, lang: Lang, path: &str) {
+    let code = lang.code();
+    assert_eq!(count(html, " frame-admin"), 5, "{path}: its rubrics");
+    assert_eq!(count(html, " frame-own"), 3, "{path}: the account's");
+    assert_eq!(count(html, " frame-lead"), 2, "{path}: one first of each");
+    for tail in [
+        "",
+        "/overview",
+        "/audit",
+        "/users",
+        "/legacy",
+        "/pictures",
+        "/gateways",
+        "/ai",
+        "/assistant",
+        "/feedback",
+        "/feedback-tokens",
+    ] {
+        let link = format!("href=\"/{code}/account/admin{tail}\"");
+        assert!(html.contains(&link), "{path}: {link}");
+    }
+    for own in ["", "/profile", "/security", "/gateways"] {
+        let link = format!("href=\"/{code}/account{own}\"");
+        assert!(html.contains(&link), "{path}: {link}");
+    }
+}
+
 /// The feedback moderation: the list and one report's page, under the
 /// account area as the reset code's page is, not indexed, in no sitemap
-/// and linked from no page the server renders. Every report's address is
-/// one page: the id is the island's to read, so the server neither keeps
-/// nor varies a page by it, and anything but 32 lowercase hex digits is no
-/// report's address.
+/// and linked from no page outside the administration. Every report's
+/// address is one page: the id is the island's to read, so the server
+/// neither keeps nor varies a page by it, and anything but 32 lowercase hex
+/// digits is no report's address.
 #[tokio::test]
-async fn the_feedback_moderation_is_two_pages_linked_from_nowhere() {
+async fn the_feedback_moderation_is_two_pages_of_the_administration() {
     let app = app(true);
     let id = "0192d0c57b3e7a1f8c2d3e4f5a6b7c8d";
     for lang in Lang::ALL {

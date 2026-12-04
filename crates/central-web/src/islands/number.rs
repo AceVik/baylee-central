@@ -1,27 +1,31 @@
 //! A number's field that offers the values worth choosing: the number is
 //! typed freely, and a list under the field offers the powers of two in its
-//! range and the range's ends, as an autocomplete does. Typing narrows the
-//! list to the values that begin as typed; the arrow keys walk it and Enter
-//! takes the one marked; a click takes one at once. Nothing is chosen for
-//! the person: what stands in the field is what is saved, and a number out
-//! of the range is marked where it stands (the form that holds the field
-//! refuses it by its own check).
+//! range and the range's ends, as an autocomplete does. Opened to choose
+//! from (a click, the button at the field's end, an arrow key) the list
+//! shows every value; typing narrows it to the values that begin as typed.
+//! The arrow keys walk it and Enter takes the one marked; a click takes one
+//! at once. Nothing is chosen for the person: what stands in the field is
+//! what is saved, and a number out of the range is marked where it stands
+//! (the form that holds the field refuses it by its own check).
 //!
 //! The list is the site's autocomplete (`.ac-wrap`, `.ac-popover`,
 //! `.ac-item` in `app.css`), a combobox by ARIA's pattern: the field keeps
 //! the focus and names the marked option (`aria-activedescendant`).
 
+use std::borrow::Cow;
+
 use leptos::prelude::*;
 
 use super::chat::glyph::{self, Shape};
-use super::field;
+use super::{field, focus};
 use crate::words::{self, Lang};
 
 /// What a number's field is, apart from what it holds.
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub struct Number {
-    /// The input's id; its hint's is `<id>-hint`, its list's `<id>-list`.
-    pub id: &'static str,
+    /// The input's id; its hint's is `<id>-hint`, its list's `<id>-list`. A
+    /// page with one form for each of its rows makes it from the row's id.
+    pub id: Cow<'static, str>,
     /// The label's words.
     pub label: &'static str,
     /// What the number counts, in the line under the field after its range.
@@ -125,6 +129,22 @@ pub fn walk(marked: Option<usize>, current: Option<usize>, len: usize, down: boo
     })
 }
 
+/// Where the arrow keys start in `shown` for the number that stands in the
+/// field: at that number where the list has it, else at its neighbour in the
+/// key's direction (the next larger going down, the next smaller going up).
+#[must_use]
+pub fn near(shown: &[u64], standing: Option<u64>, down: bool) -> Option<usize> {
+    let standing = standing?;
+    if let Some(at) = shown.iter().position(|value| *value == standing) {
+        return Some(at);
+    }
+    if down {
+        shown.iter().position(|value| *value > standing)
+    } else {
+        shown.iter().rposition(|value| *value < standing)
+    }
+}
+
 /// What an option says beside its number: that it is the range's end, or
 /// which power of two it is.
 fn note(lang: Lang, value: u64, min: u64, max: u64) -> Option<String> {
@@ -171,7 +191,13 @@ fn reveal(_list: String, _option: String) {}
 #[derive(Clone, Copy)]
 struct Combo {
     lang: Lang,
-    what: Number,
+    /// The input's id.
+    id: StoredValue<String>,
+    label: &'static str,
+    hint: Option<&'static str>,
+    mark: &'static [Shape],
+    min: u64,
+    max: u64,
     value: Signal<String>,
     set: Callback<String>,
     /// Every value the list can offer.
@@ -179,33 +205,47 @@ struct Combo {
     open: RwSignal<bool>,
     /// The option the arrow keys marked, by its place in what is shown.
     marked: RwSignal<Option<usize>>,
+    /// Whether the list is narrowed to what was typed: while typing, not
+    /// when it was opened to choose from.
+    narrow: RwSignal<bool>,
 }
 
 impl Combo {
+    fn id(self) -> String {
+        self.id.get_value()
+    }
+
     fn list_id(self) -> String {
-        format!("{}-list", self.what.id)
+        self.id.with_value(|id| format!("{id}-list"))
     }
 
     fn option_id(self, at: usize) -> String {
-        format!("{}-option-{at}", self.what.id)
+        self.id.with_value(|id| format!("{id}-option-{at}"))
     }
 
-    /// What the list shows for what stands in the field.
+    /// What the list shows: every value, or while typing those that begin
+    /// as typed.
     fn shown(self) -> Vec<u64> {
         let typed = self.value.get();
-        self.all.with_value(|all| offered(all, &typed))
+        let narrow = self.narrow.get();
+        self.all.with_value(|all| if narrow { offered(all, &typed) } else { all.clone() })
     }
 
     /// As [`Combo::shown`], for a handler: nothing is drawn from it.
     fn shown_now(self) -> Vec<u64> {
         let typed = self.value.get_untracked();
-        self.all.with_value(|all| offered(all, &typed))
+        let narrow = self.narrow.get_untracked();
+        self.all.with_value(|all| if narrow { offered(all, &typed) } else { all.clone() })
+    }
+
+    /// The number that stands in the field, where it is one.
+    fn standing(self) -> Option<u64> {
+        self.value.get_untracked().trim().parse().ok()
     }
 
     /// The option that stands in the field, where `shown` has it.
     fn current(self, shown: &[u64]) -> Option<usize> {
-        let typed: Option<u64> = self.value.get_untracked().trim().parse().ok();
-        typed.and_then(|n| shown.iter().position(|value| *value == n))
+        self.standing().and_then(|n| shown.iter().position(|value| *value == n))
     }
 
     fn close(self) {
@@ -219,14 +259,14 @@ impl Combo {
         self.close();
     }
 
-    /// Opens the list at the value that stands in the field.
+    /// Opens the whole list to choose from, at the value that stands in the
+    /// field or the one after it.
     fn unfold(self) {
-        let shown = self.shown_now();
-        if shown.is_empty() {
-            return;
-        }
+        self.narrow.set(false);
+        self.marked.set(None);
         self.open.set(true);
-        if let Some(at) = self.current(&shown) {
+        let shown = self.shown_now();
+        if let Some(at) = near(&shown, self.standing(), true) {
             reveal(self.list_id(), self.option_id(at));
         }
     }
@@ -238,13 +278,19 @@ impl Combo {
         let open = self.open.get_untracked();
         match key.as_str() {
             "ArrowDown" | "ArrowUp" => {
+                let down = key == "ArrowDown";
+                if !open {
+                    // opened to choose from: the whole list
+                    self.narrow.set(false);
+                }
                 let shown = self.shown_now();
                 if shown.is_empty() {
                     return;
                 }
                 event.prevent_default();
                 let from = self.marked.get_untracked().filter(|_| open);
-                let next = walk(from, self.current(&shown), shown.len(), key == "ArrowDown");
+                let start = near(&shown, self.standing(), down);
+                let next = walk(from, start, shown.len(), down);
                 self.open.set(true);
                 self.marked.set(next);
                 if let Some(at) = next {
@@ -274,12 +320,13 @@ impl Combo {
     fn typed(self, event: &leptos::ev::Event) {
         self.set.run(digits(&event_target_value(event)));
         self.marked.set(None);
+        self.narrow.set(true);
         self.open.set(!self.shown_now().is_empty());
     }
 
     /// The list under the field, while it is open and has something to offer.
     fn popover(self) -> impl IntoView {
-        let Number { label, min, max, .. } = self.what;
+        let Combo { label, min, max, .. } = self;
         move || {
             if !self.open.get() {
                 return None;
@@ -329,21 +376,28 @@ pub fn field(
 ) -> AnyView {
     // one field's code for every field: what differs between two of them
     // is held, not typed
+    let Number { id, label, hint, mark, min, max } = what;
     draw(Combo {
         lang,
-        what,
+        id: StoredValue::new(id.into_owned()),
+        label,
+        hint,
+        mark,
+        min,
+        max,
         value: Signal::derive(value),
         set: Callback::new(set),
-        all: StoredValue::new(choices(what.min, what.max)),
+        all: StoredValue::new(choices(min, max)),
         open: RwSignal::new(false),
         marked: RwSignal::new(None),
+        narrow: RwSignal::new(false),
     })
 }
 
 /// The field of [`field`], drawn.
 fn draw(c: Combo) -> AnyView {
-    let Number { id, label, hint, mark, min, max } = c.what;
-    let lang = c.lang;
+    let Combo { lang, label, hint, mark, min, max, .. } = c;
+    let id = c.id();
     let hint_id = format!("{id}-hint");
     let expanded = move || (c.open.get() && !c.shown().is_empty()).to_string();
     let wrong = move || {
@@ -355,7 +409,7 @@ fn draw(c: Combo) -> AnyView {
     let hint = hint.map(|hint| view! { " · " {hint} });
     view! {
         <div class="field num-field">
-            <label for=id>{label}</label>
+            <label for=id.clone()>{label}</label>
             <div class="ac-wrap">
                 <div class="inset">
                     {field::mark(mark)}
@@ -371,7 +425,11 @@ fn draw(c: Combo) -> AnyView {
                     <button type="button" class="inset-end num-toggle" tabindex="-1"
                         title=words::number_choose(lang) aria-label=words::number_choose(lang)
                         on:mousedown=|event: leptos::ev::MouseEvent| event.prevent_default()
-                        on:click=move |_| if c.open.get_untracked() { c.close(); } else { c.unfold(); }>
+                        on:click=move |_| {
+                            // the field takes the focus: the keys walk the list, and leaving it closes it
+                            focus::after_render(format!("#{}", c.id()));
+                            if c.open.get_untracked() { c.close(); } else { c.unfold(); }
+                        }>
                         {glyph::glyph(glyph::CHEVRON_DOWN)}
                     </button>
                 </div>
@@ -452,6 +510,23 @@ mod tests {
         assert_eq!(walk(Some(4), None, 5, true), Some(0));
         assert_eq!(walk(Some(0), None, 5, false), Some(4));
         assert_eq!(walk(Some(2), None, 5, false), Some(1));
+    }
+
+    /// The arrows start at the number in the field, or beside it where the
+    /// list does not have it.
+    #[test]
+    fn the_arrows_start_beside_a_number_the_list_does_not_have() {
+        let all = choices(0, 1_048_576);
+        assert_eq!(near(&all, None, true), None);
+        assert_eq!(near(&all, Some(2048), true), all.iter().position(|v| *v == 2048));
+        assert_eq!(near(&all, Some(2048), false), all.iter().position(|v| *v == 2048));
+        // 2000 stands between 1024 and 2048
+        assert_eq!(near(&all, Some(2000), true), all.iter().position(|v| *v == 2048));
+        assert_eq!(near(&all, Some(2000), false), all.iter().position(|v| *v == 1024));
+        // past the ends there is no neighbour that way: the walk starts at an end
+        assert_eq!(near(&all, Some(9_999_999), true), None);
+        assert_eq!(near(&[5, 8, 16], Some(3), false), None);
+        assert_eq!(near(&[5, 8, 16], Some(3), true), Some(0));
     }
 
     /// The ends say what they are in every language; between them a power

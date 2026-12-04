@@ -82,7 +82,7 @@ test("the administration's pages load the administration's module and not the pu
   const paths = fetched(page);
   const { problems } = await open(page, world(), "/en/account/admin/overview");
   await expect(nav(page).getByRole("link")).toHaveText(NAV);
-  await expect(page.locator(".admin-stats")).toBeVisible();
+  await expect(page.locator(".admin-tiles")).toBeVisible();
   await page.goto("/en/account/admin");
   await expect(page.locator("html")).toHaveAttribute("data-islands", "ready");
   await expect(nav(page).getByRole("link")).toHaveText(NAV);
