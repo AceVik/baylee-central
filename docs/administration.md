@@ -349,7 +349,7 @@ key.
 **The page** is `/{lang}/account/admin/assistant`
 (`islands/admin/assistant/`), after the AI players in the menu. It shows
 whether the assistant is on and since when it was saved; the kind of API
-(DeepSeek, Gemini, OpenAI, OpenAI-compatible), which fills in its own
+(DeepSeek, Gemini, OpenAI, Anthropic, OpenAI-compatible), which fills in its own
 address and name and never what was typed; the base URL, the model and the
 name players see; the key, write-only, in a field no password manager
 fills, with its host and time or the word that the stored one does not open

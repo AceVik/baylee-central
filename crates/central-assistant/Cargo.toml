@@ -5,7 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 license.workspace = true
-description = "The assistant's desk: fenced prompts, the provider's chat-completions dialect, answers read strictly and checked, jobs and budgets"
+description = "The assistant's desk: fenced prompts, the provider's dialect (chat completions or Anthropic's Messages API), answers read strictly and checked, jobs and budgets"
 
 [lints]
 workspace = true

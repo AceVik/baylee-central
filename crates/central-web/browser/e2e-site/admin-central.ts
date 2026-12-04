@@ -209,7 +209,7 @@ export type World = {
 
 export type AssistantTier = { offered: boolean; effort: "low" | "medium" | "high" | null; max_tokens: number; within_secs: number };
 export type AssistantSettings = {
-  enabled: boolean; api: "deep_seek" | "gemini" | "open_ai" | "compatible"; base_url: string; model: string; provider: string;
+  enabled: boolean; api: "deep_seek" | "gemini" | "open_ai" | "anthropic" | "compatible"; base_url: string; model: string; provider: string;
   tiers: AssistantTier[]; daily_per_account: number; running: number; daily_all: number;
 };
 
@@ -349,10 +349,11 @@ function change(w: World, asked: Asked, answer: Answer, done: (other: boolean) =
       break;
     }
     case "set_assistant_settings": {
-      // as central-postgres accounts/assistant.rs: the key is bound to the address's host
+      // as central-postgres accounts/assistant.rs: the key is bound to the
+      // address's host with its port, and optional (on without one is saved)
       const settings = asked.settings;
       if (!settings || !asked.key) return refused(401);
-      const host = new URL(settings.base_url).hostname;
+      const host = new URL(settings.base_url).host;
       const key = { ...w.assistant.key };
       if (asked.key.key === "set") {
         Object.assign(key, { host, set_at: THEN, unreadable: false });
@@ -363,7 +364,6 @@ function change(w: World, asked: Asked, answer: Answer, done: (other: boolean) =
       } else if (key.host !== null && key.host !== host) {
         return refused(401);
       }
-      if (settings.enabled && key.host === null) return refused(401);
       w.assistant = { settings, key, changed_at: THEN };
       made = true;
       break;
