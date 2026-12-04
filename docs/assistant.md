@@ -123,7 +123,8 @@ not know.
 ## 2. The model
 
 Central speaks the OpenAI chat-completions dialect over
-`central-outbound`, which DeepSeek, Google's Gemini API and others accept.
+`central-outbound`, which DeepSeek, Google's Gemini API and others accept,
+or Anthropic's Messages API (owner, 4.12.2026).
 An administrator sets the kind of API, the base URL, the model, the key
 and, per tier (`low`, `medium`, `high`), whether it is offered, the
 reasoning effort, the token cap and the time limit (§8). The client shows
@@ -137,7 +138,23 @@ the token cap as `max_completion_tokens`, every other kind as
 An answer cut off by the cap (`finish_reason: length`) or an empty one is
 `Unreadable`.
 
-Each call asks for a JSON object (`response_format`), with no tools. The
+Anthropic's Messages API is the one kind of its own: a call goes to
+`{base}/messages` with the key as `x-api-key` (not `Authorization`) and
+`anthropic-version: 2026-10-21`; the body carries the system prompt as
+`system`, the player's fenced words as the one user message, the cap as
+`max_tokens` and a tier's effort as `output_config.effort`. It has no
+JSON mode, so the prompt alone asks for the object, which the reading
+already finds alone or in one code fence; no temperature (that version
+refuses one) and no prefill. Current Claude models think before they
+answer, and that thinking counts against `max_tokens`: a tier's cap is
+set with room for it. The answer is its `text` blocks, its thinking
+passed over; one that stopped other than by itself (`stop_reason`
+`max_tokens`, `refusal` or anything but `end_turn` and `stop_sequence`)
+or holds no text is `Unreadable`, and Anthropic's 529 ("overloaded")
+rests the provider like any 5xx.
+
+Each call asks for a JSON object (`response_format`; the Messages API
+by its prompt), with no tools. The
 answer is read as the task's closed type (`deny_unknown_fields`), so a
 field the model invents, a second object or prose around it refuses the
 answer, and the job fails with `Unreadable`. Central never retries with
@@ -269,7 +286,7 @@ and one page of the administration, `/account/admin/assistant`.
 | Setting | Range |
 | --- | --- |
 | On | off by default; on needs one tier offered (the key is optional since 4.12.2026) |
-| Kind of API | DeepSeek, Gemini, OpenAI, OpenAI-compatible |
+| Kind of API | DeepSeek, Gemini, OpenAI, Anthropic (4.12.2026), OpenAI-compatible |
 | Base URL | `https://` and a lowercase DNS name with a dot, or `http://` and a local host (`localhost`, a loopback, private or VPN address, below); then an optional port, a path, no user, query or fragment, at most 200 characters, no trailing `/` |
 | Model | 1 to 100 of `A-Z a-z 0-9 . _ : / -` |
 | Display name | one line of at most 40 characters, not link-shaped; players read it |
@@ -279,8 +296,10 @@ and one page of the administration, `/account/admin/assistant`.
 
 The kinds preset the form (DeepSeek `https://api.deepseek.com/v1`, Gemini
 `https://generativelanguage.googleapis.com/v1beta/openai`, OpenAI
-`https://api.openai.com/v1`); Central stores what was saved, and the kind
-decides only the token cap's name (§2). Every address is held to
+`https://api.openai.com/v1`, Anthropic `https://api.anthropic.com/v1`);
+Central stores what was saved, and the kind decides the token cap's name,
+and for Anthropic the Messages API with its own path, headers and body
+(§2). Every address is held to
 `central-outbound` at the call: an `https://` one to public addresses on
 the port it names (443 without one), no redirect.
 
@@ -300,8 +319,9 @@ host answers about itself), whatever `localhost` resolves to; an
 port, so a server on another port is another host. A local server is
 reached by whoever administers this page, which is why the page asks for a
 fresh sign-in: the reach is the same as the provider's, a `POST` of the
-chat request to `{base}/chat/completions`, a path no `?` or `#` can cut
-short, read only as a chat completion.
+chat request to `{base}/chat/completions` (or the Messages API's to
+`{base}/messages`), a path no `?` or `#` can cut short, read only as a
+chat completion (or a message).
 
 **The key is optional (owner, 4.12.2026).** "API Schlüssel ist optional.
 Bitte so machen und kennzeichnen." The page labels the field optional; on

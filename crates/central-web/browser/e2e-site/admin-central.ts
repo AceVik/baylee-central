@@ -209,7 +209,7 @@ export type World = {
 
 export type AssistantTier = { offered: boolean; effort: "low" | "medium" | "high" | null; max_tokens: number; within_secs: number };
 export type AssistantSettings = {
-  enabled: boolean; api: "deep_seek" | "gemini" | "open_ai" | "compatible"; base_url: string; model: string; provider: string;
+  enabled: boolean; api: "deep_seek" | "gemini" | "open_ai" | "anthropic" | "compatible"; base_url: string; model: string; provider: string;
   tiers: AssistantTier[]; daily_per_account: number; running: number; daily_all: number;
 };
 

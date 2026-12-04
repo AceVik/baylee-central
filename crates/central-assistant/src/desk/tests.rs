@@ -1,5 +1,5 @@
 use super::*;
-use crate::model::Reply;
+use crate::model::{Dialect, Reply};
 use central_api::assistant::settings::Effort;
 use central_api::assistant::{SearchAsk, Surface, TableAsk};
 use serde_json::json;
@@ -34,6 +34,7 @@ impl Model for Scripted {
     fn call(&self, call: &Call<'_>) -> Result<Reply, Transport> {
         self.bodies.lock().unwrap().push((
             call.url.to_owned(),
+            call.dialect,
             call.key
                 .map_or_else(String::new, |key| key.expose().to_owned()),
             call.body.to_vec(),
@@ -58,8 +59,9 @@ const ME: [u8; 16] = [1; 16];
 const YOU: [u8; 16] = [2; 16];
 const KEY: &str = "fake-key-for-tests-only";
 
-/// What the provider was sent: the URL, the key and the body of each call.
-type Sent = Arc<Mutex<Vec<(String, String, Vec<u8>)>>>;
+/// What the provider was sent: the URL, the dialect, the key and the body
+/// of each call.
+type Sent = Arc<Mutex<Vec<(String, Dialect, String, Vec<u8>)>>>;
 
 fn bench() -> Bench {
     let (send, replies) = channel();
@@ -302,8 +304,9 @@ fn a_search_runs_once_through_the_provider_and_is_read_once() {
     assert_eq!(bench.desk.offer(YOU).left, 30);
     // what went out: the settings' URL, the key, the fenced words; no account
     let bodies = bench.bodies.lock().unwrap();
-    let (url, key, body) = &bodies[0];
+    let (url, dialect, key, body) = &bodies[0];
     assert_eq!(url, "https://api.deepseek.com/v1/chat/completions");
+    assert_eq!(*dialect, Dialect::Chat);
     assert_eq!(key, KEY);
     let body: serde_json::Value = serde_json::from_slice(body).unwrap();
     assert_eq!(body["model"], "deepseek-flash");
@@ -316,6 +319,53 @@ fn a_search_runs_once_through_the_provider_and_is_read_once() {
             .contains("\ncheap red goblins\n")
     );
     assert!(body.get("user").is_none());
+}
+
+#[test]
+fn anthropic_is_asked_and_read_in_the_messages_api() {
+    use central_api::assistant::settings::ApiKind;
+    let bench = Bench::configured(Settings {
+        api: ApiKind::Anthropic,
+        base_url: "https://api.anthropic.com/v1".into(),
+        model: "claude-haiku-5-5".into(),
+        ..settings()
+    });
+    let job = bench.asked(ME, "cheap red goblins");
+    let reply = json!({
+        "type": "message",
+        "content": [
+            {"type": "thinking", "thinking": "", "signature": "s"},
+            {"type": "text", "text": json!({"query": "t:goblin c:r mv<=2"}).to_string()},
+        ],
+        "stop_reason": "end_turn",
+        "usage": {"input_tokens": 700, "output_tokens": 30},
+    });
+    bench
+        .send
+        .send(Ok(Reply {
+            status: 200,
+            body: reply.to_string().into_bytes(),
+        }))
+        .unwrap();
+    let done = bench.settle(ME, job);
+    assert_eq!(answer(&done), Some(("t:goblin c:r mv<=2".to_owned(), 29)));
+    let bodies = bench.bodies.lock().unwrap();
+    let (url, dialect, key, body) = &bodies[0];
+    assert_eq!(url, "https://api.anthropic.com/v1/messages");
+    assert_eq!(*dialect, Dialect::Messages);
+    assert_eq!(key, KEY);
+    let body: serde_json::Value = serde_json::from_slice(body).unwrap();
+    assert_eq!(body["model"], "claude-haiku-5-5");
+    assert_eq!(body["max_tokens"], 2048);
+    assert_eq!(body["output_config"]["effort"], "low");
+    assert!(body["system"].is_string());
+    assert!(
+        body["messages"][0]["content"]
+            .as_str()
+            .unwrap()
+            .contains("\ncheap red goblins\n")
+    );
+    assert!(body.get("response_format").is_none());
 }
 
 #[test]
@@ -595,7 +645,7 @@ fn a_deck_is_given_its_time_and_tokens_and_an_empty_one_says_no_deck() {
     }
     {
         let bodies = bench.bodies.lock().unwrap();
-        let body: serde_json::Value = serde_json::from_slice(&bodies[0].2).unwrap();
+        let body: serde_json::Value = serde_json::from_slice(&bodies[0].3).unwrap();
         assert_eq!(body["max_tokens"], 4096, "a deck may write at least 4,096");
         assert!(
             body["messages"][1]["content"]

@@ -3,7 +3,7 @@
 //! itself, calls no one, and needs no network. The development
 //! configuration may switch it on; the production one has no field for it.
 
-use crate::model::{Call, Model, Reply, Transport};
+use crate::model::{Call, Dialect, Model, Reply, Transport};
 use serde_json::{Value, json};
 
 /// Answers a search with the colours, types and "cheap" it recognises in
@@ -54,8 +54,7 @@ const TERMS: &[(&[&str], &str)] = &[
 ];
 
 /// The first fenced block of the user message: the player's words.
-fn words(body: &Value) -> Option<String> {
-    let user = body.get("messages")?.get(1)?.get("content")?.as_str()?;
+fn words(user: &str) -> Option<String> {
     let mut lines = user.lines().skip_while(|line| !line.starts_with("BEGIN "));
     let token = lines.next()?.strip_prefix("BEGIN ")?;
     let end = format!("END {token}");
@@ -150,13 +149,39 @@ fn deck(text: &str) -> Value {
     json!({"name": null, "commander": commander, "main": main, "side": side})
 }
 
-/// A chat completion holding `content`.
-fn completion(content: &Value) -> Vec<u8> {
-    let body = json!({
-        "choices": [{"message": {"role": "assistant", "content": content.to_string()}, "finish_reason": "stop"}],
-        "usage": {"prompt_tokens": 0, "completion_tokens": 0},
-    });
+/// An answer holding `content` in `dialect`: a chat completion, or a
+/// message.
+fn answer(dialect: Dialect, content: &Value) -> Vec<u8> {
+    let body = match dialect {
+        Dialect::Chat => json!({
+            "choices": [{"message": {"role": "assistant", "content": content.to_string()}, "finish_reason": "stop"}],
+            "usage": {"prompt_tokens": 0, "completion_tokens": 0},
+        }),
+        Dialect::Messages => json!({
+            "type": "message",
+            "role": "assistant",
+            "content": [{"type": "text", "text": content.to_string()}],
+            "stop_reason": "end_turn",
+            "usage": {"input_tokens": 0, "output_tokens": 0},
+        }),
+    };
     serde_json::to_vec(&body).unwrap_or_default()
+}
+
+/// The system prompt and the user message of a request in `dialect`.
+fn prompts(dialect: Dialect, body: &Value) -> (&str, &str) {
+    fn text(value: Option<&Value>) -> &str {
+        value.and_then(Value::as_str).unwrap_or_default()
+    }
+    let message = |index: usize| {
+        body.get("messages")
+            .and_then(|messages| messages.get(index))
+            .and_then(|message| message.get("content"))
+    };
+    match dialect {
+        Dialect::Chat => (text(message(0)), text(message(1))),
+        Dialect::Messages => (text(body.get("system")), text(message(0))),
+    }
 }
 
 impl Model for Fake {
@@ -167,15 +192,10 @@ impl Model for Fake {
                 body: Vec::new(),
             });
         };
-        let system = body
-            .get("messages")
-            .and_then(|messages| messages.get(0))
-            .and_then(|message| message.get("content"))
-            .and_then(Value::as_str)
-            .unwrap_or_default();
+        let (system, user) = prompts(call.dialect, &body);
         // Both prompts end their note's rule with "in <language>."
         let german = system.contains("in German.");
-        let words = words(&body).unwrap_or_default();
+        let words = words(user).unwrap_or_default();
         let content = if system.contains("one search filter") {
             search(&words, german)
         } else if system.contains("a deck list") {
@@ -185,7 +205,7 @@ impl Model for Fake {
         };
         Ok(Reply {
             status: 200,
-            body: completion(&content),
+            body: answer(call.dialect, &content),
         })
     }
 }
@@ -194,28 +214,44 @@ impl Model for Fake {
 mod tests {
     use super::*;
     use crate::prompt::{Fence, compose, data};
-    use crate::provider::{body, read};
-    use central_api::assistant::settings::{ProviderKey, Settings};
+    use crate::provider::{body, dialect, read, url};
+    use central_api::assistant::settings::{ApiKind, ProviderKey, Settings};
     use central_api::assistant::{
         Answer, Ask, DeckAsk, DeckSource, Language, SearchAsk, Section, Surface, TableAsk, Tier,
     };
     use std::time::Duration;
 
+    /// The answer to `ask`, built by the fake and read as a provider's: in
+    /// both dialects, which must agree.
     fn run(ask: &Ask, language: Language) -> Answer {
         let fence = Fence::fresh(&data(ask)).unwrap();
         let prompt = compose(ask, language, &fence).unwrap();
-        let body = body(&Settings::default(), Tier::Low, ask.task(), &prompt);
         let key = ProviderKey::new("fake-key-for-tests-only".into()).unwrap();
-        let reply = Fake
-            .call(&Call {
-                url: "https://fake.invalid/v1/chat/completions",
-                key: Some(&key),
-                body: &body,
-                within: Duration::from_secs(1),
+        let answers: Vec<Answer> = [ApiKind::DeepSeek, ApiKind::Anthropic]
+            .into_iter()
+            .map(|api| {
+                let settings = Settings {
+                    api,
+                    ..Settings::default()
+                };
+                let body = body(&settings, Tier::Low, ask.task(), &prompt);
+                let reply = Fake
+                    .call(&Call {
+                        url: &url(&settings),
+                        dialect: dialect(&settings),
+                        key: Some(&key),
+                        body: &body,
+                        within: Duration::from_secs(1),
+                    })
+                    .unwrap();
+                let content = read(dialect(&settings), reply.status, &reply.body)
+                    .ok()
+                    .unwrap();
+                crate::read::answer(ask, &content.text).unwrap()
             })
-            .unwrap();
-        let content = read(reply.status, &reply.body).ok().unwrap();
-        crate::read::answer(ask, &content.text).unwrap()
+            .collect();
+        assert!(answers[0] == answers[1], "the dialects disagree");
+        answers.into_iter().next().unwrap()
     }
 
     #[test]

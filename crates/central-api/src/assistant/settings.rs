@@ -32,8 +32,9 @@ pub const MAX_RUNNING: u8 = 32;
 /// The most requests everyone together may make a UTC day.
 pub const MAX_DAILY_ALL: u32 = 100_000;
 
-/// The kind of API: all speak the chat-completions dialect `OpenAI` made, and the
-/// kind decides only what differs between their endpoints.
+/// The kind of API: Anthropic's speaks its own Messages API, every other kind the
+/// chat-completions dialect `OpenAI` made; the kind decides the dialect and
+/// what differs between the endpoints of one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ApiKind {
@@ -43,13 +44,21 @@ pub enum ApiKind {
     Gemini,
     /// `OpenAI`'s API.
     OpenAi,
-    /// Another endpoint of the same dialect.
+    /// Anthropic's Messages API (owner, 4.12.2026).
+    Anthropic,
+    /// Another endpoint of the chat-completions dialect.
     Compatible,
 }
 
 impl ApiKind {
     /// Every kind, as the page lists them.
-    pub const ALL: [Self; 4] = [Self::DeepSeek, Self::Gemini, Self::OpenAi, Self::Compatible];
+    pub const ALL: [Self; 5] = [
+        Self::DeepSeek,
+        Self::Gemini,
+        Self::OpenAi,
+        Self::Anthropic,
+        Self::Compatible,
+    ];
 
     /// The wire word, which the database stores too.
     #[must_use]
@@ -58,6 +67,7 @@ impl ApiKind {
             Self::DeepSeek => "deep_seek",
             Self::Gemini => "gemini",
             Self::OpenAi => "open_ai",
+            Self::Anthropic => "anthropic",
             Self::Compatible => "compatible",
         }
     }
@@ -75,6 +85,7 @@ impl ApiKind {
             Self::DeepSeek => Some("https://api.deepseek.com/v1"),
             Self::Gemini => Some("https://generativelanguage.googleapis.com/v1beta/openai"),
             Self::OpenAi => Some("https://api.openai.com/v1"),
+            Self::Anthropic => Some("https://api.anthropic.com/v1"),
             Self::Compatible => None,
         }
     }
@@ -86,6 +97,7 @@ impl ApiKind {
             Self::DeepSeek => Some("DeepSeek"),
             Self::Gemini => Some("Google Gemini"),
             Self::OpenAi => Some("OpenAI"),
+            Self::Anthropic => Some("Anthropic"),
             Self::Compatible => None,
         }
     }
@@ -97,9 +109,17 @@ impl ApiKind {
     pub const fn completion_tokens(self) -> bool {
         matches!(self, Self::OpenAi)
     }
+
+    /// Whether the endpoint speaks Anthropic's Messages API rather than chat
+    /// completions.
+    #[must_use]
+    pub const fn messages(self) -> bool {
+        matches!(self, Self::Anthropic)
+    }
 }
 
-/// How much a tier lets the model reason, sent as `reasoning_effort`.
+/// How much a tier lets the model reason, sent as `reasoning_effort`, or as
+/// `output_config.effort` to the Messages API.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Effort {

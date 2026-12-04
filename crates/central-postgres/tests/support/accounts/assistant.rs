@@ -192,6 +192,10 @@ async fn guarded(operator: &DatabaseConnection) {
             "assistant_settings_base_url_check",
         ),
         (
+            "UPDATE central_identity.assistant_settings SET api = 'claude'",
+            "assistant_settings_api_check",
+        ),
+        (
             "INSERT INTO central_identity.assistant_settings (singleton) VALUES (false)",
             "assistant_settings_singleton_check",
         ),
@@ -334,6 +338,7 @@ async fn moving_host(store: &AccountStore, cookie: &Token, revision: &mut i64) {
             .await,
         Ok(*revision)
     );
+    anthropic(store, cookie, revision).await;
     *revision += 1;
     assert_eq!(
         store
@@ -345,6 +350,27 @@ async fn moving_host(store: &AccountStore, cookie: &Token, revision: &mut i64) {
         store.admin_assistant_settings(cookie).await.unwrap();
     assert_eq!(settings, Settings::default());
     assert!(key.is_none());
+}
+
+/// Anthropic's Messages API is a kind the row holds and reads back.
+async fn anthropic(store: &AccountStore, cookie: &Token, revision: &mut i64) {
+    let anthropic = Settings {
+        enabled: true,
+        api: ApiKind::Anthropic,
+        base_url: "https://api.anthropic.com/v1".into(),
+        provider: "Anthropic".into(),
+        model: MODEL.into(),
+        ..Settings::default()
+    };
+    *revision += 1;
+    assert_eq!(
+        store
+            .set_assistant_settings(cookie, &anthropic, KeyWrite::Keep)
+            .await,
+        Ok(*revision)
+    );
+    let held = store.admin_assistant_settings(cookie).await.unwrap();
+    assert_eq!(held.settings, anthropic);
 }
 
 /// A sign-in older than half an hour reads but does not save.
@@ -397,6 +423,7 @@ async fn audited(operator: &DatabaseConnection, admin: Identity, saves: i64) {
             "set@127.0.0.1:1234",
             "removed@api.openai.com",
             "kept@127.0.0.1:1235",
+            "kept@api.anthropic.com",
             "kept@api.deepseek.com",
         ]
     );

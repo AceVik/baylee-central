@@ -1,9 +1,10 @@
 //! The provider's dialect (`docs/assistant.md` §2): `OpenAI`'s chat
-//! completions, which `DeepSeek`, Google's Gemini API and others accept.
-//! One request per job, asking for one JSON object, with no tools; and the
-//! reading of what comes back, which says what failed and never why in
-//! words a provider wrote.
+//! completions, which `DeepSeek`, Google's Gemini API and others accept, or
+//! Anthropic's Messages API. One request per job, asking for one JSON
+//! object, with no tools; and the reading of what comes back, which says
+//! what failed and never why in words a provider wrote.
 
+use crate::model::Dialect;
 use crate::prompt::Prompt;
 use central_api::assistant::settings::{MAX_TOKENS, Settings};
 use central_api::assistant::{Cause, MAX_WITHIN_SECS, Task, Tier};
@@ -46,18 +47,47 @@ impl Limits {
     }
 }
 
-/// Where a call goes: `{base}/chat/completions`.
-pub(crate) fn url(settings: &Settings) -> String {
-    format!("{}/chat/completions", settings.base_url)
+/// The dialect the settings' kind of API speaks.
+pub(crate) const fn dialect(settings: &Settings) -> Dialect {
+    if settings.api.messages() {
+        Dialect::Messages
+    } else {
+        Dialect::Chat
+    }
 }
 
-/// The request's body for a job of `task` at `tier`. The token cap
-/// ([`Limits`]) is `max_completion_tokens` for `OpenAI`'s own API and
-/// `max_tokens` elsewhere; `reasoning_effort` is sent only where the tier
-/// sets an effort. No `user`, no metadata: the provider learns no one.
+/// Where a call goes: `{base}/chat/completions`, or `{base}/messages` for
+/// the Messages API.
+pub(crate) fn url(settings: &Settings) -> String {
+    match dialect(settings) {
+        Dialect::Chat => format!("{}/chat/completions", settings.base_url),
+        Dialect::Messages => format!("{}/messages", settings.base_url),
+    }
+}
+
+/// The request's body for a job of `task` at `tier`. In chat completions
+/// the token cap ([`Limits`]) is `max_completion_tokens` for `OpenAI`'s own
+/// API and `max_tokens` elsewhere, and `reasoning_effort` is sent only where
+/// the tier sets an effort; the Messages API takes the cap as `max_tokens`
+/// (the model's thinking counts against it) and the effort as
+/// `output_config.effort`, and has no JSON mode, so the prompt alone asks
+/// for the object. No `user`, no metadata: the provider learns no one.
 pub(crate) fn body(settings: &Settings, tier: Tier, task: Task, prompt: &Prompt) -> Vec<u8> {
     let limits = Limits::of(settings, tier, task);
     let tier = settings.tier(tier);
+    if dialect(settings) == Dialect::Messages {
+        let mut body = json!({
+            "model": settings.model,
+            "max_tokens": limits.tokens,
+            "system": prompt.system,
+            "messages": [{"role": "user", "content": prompt.user}],
+        });
+        if let Some(effort) = tier.effort {
+            body["output_config"] = json!({"effort": effort.word()});
+        }
+        // A `Value` of strings and numbers always serializes.
+        return serde_json::to_vec(&body).unwrap_or_default();
+    }
     let mut body = json!({
         "model": settings.model,
         "messages": [
@@ -112,14 +142,14 @@ impl Failure {
     }
 }
 
-/// Reads a provider's answer: its status and body.
+/// Reads a provider's answer in `dialect`: its status and body.
 ///
 /// # Errors
-/// 401, 403, 429 and 5xx are `Unavailable` and trip the rest; any other
-/// status is `Unavailable` alone; a 200 that is not a completion, was cut off
-/// by the token cap (`finish_reason: length`) or holds no text is
-/// `Unreadable`.
-pub(crate) fn read(status: u16, body: &[u8]) -> Result<Content, Failure> {
+/// 401, 403, 429 and 5xx (Anthropic's 529 among them) are `Unavailable`
+/// and trip the rest; any other status is `Unavailable` alone; a 200 that
+/// is not a completion or a message, was cut off by the token cap, was
+/// refused by the model or holds no text is `Unreadable`.
+pub(crate) fn read(dialect: Dialect, status: u16, body: &[u8]) -> Result<Content, Failure> {
     match status {
         200 => {}
         401 | 403 | 429 | 500..=599 => return Err(Failure::of(Cause::Unavailable, true)),
@@ -133,31 +163,55 @@ pub(crate) fn read(status: u16, body: &[u8]) -> Result<Content, Failure> {
             .and_then(Value::as_u64)
             .unwrap_or(0)
     };
-    let tokens = (count("prompt_tokens"), count("completion_tokens"));
+    let tokens = match dialect {
+        Dialect::Chat => (count("prompt_tokens"), count("completion_tokens")),
+        Dialect::Messages => (count("input_tokens"), count("output_tokens")),
+    };
     let failed = Failure {
         tokens,
         ..unreadable
     };
-    let choice = body
-        .get("choices")
-        .and_then(Value::as_array)
-        .and_then(|choices| choices.first())
-        .ok_or(failed)?;
-    if choice.get("finish_reason").and_then(Value::as_str) == Some("length") {
-        return Err(failed);
-    }
-    let text = choice
-        .get("message")
-        .and_then(|message| message.get("content"))
-        .and_then(Value::as_str)
-        .map(str::trim)
-        .filter(|text| !text.is_empty())
-        .ok_or(failed)?;
+    let text = match dialect {
+        Dialect::Chat => completion_text(&body).map(str::to_owned),
+        Dialect::Messages => message_text(&body),
+    };
+    let text = text
+        .map(|text| text.trim().to_owned())
+        .filter(|text| !text.is_empty());
     Ok(Content {
-        text: text.to_owned(),
+        text: text.ok_or(failed)?,
         tokens_in: tokens.0,
         tokens_out: tokens.1,
     })
+}
+
+/// The content of a completion's first choice, unless the token cap cut it
+/// off (`finish_reason: length`).
+fn completion_text(body: &Value) -> Option<&str> {
+    let choice = body.get("choices")?.as_array()?.first()?;
+    if choice.get("finish_reason").and_then(Value::as_str) == Some("length") {
+        return None;
+    }
+    choice.get("message")?.get("content")?.as_str()
+}
+
+/// A message's text: its text blocks one after another, its thinking passed
+/// over; unless it ended other than by itself (`stop_reason: end_turn`) or
+/// at a stop sequence: cut off by the token cap (`max_tokens`), refused
+/// (`refusal`) or anything else.
+fn message_text(body: &Value) -> Option<String> {
+    let stop = body.get("stop_reason").and_then(Value::as_str);
+    if !matches!(stop, None | Some("end_turn" | "stop_sequence")) {
+        return None;
+    }
+    let text = body
+        .get("content")?
+        .as_array()?
+        .iter()
+        .filter(|block| block.get("type").and_then(Value::as_str) == Some("text"))
+        .filter_map(|block| block.get("text").and_then(Value::as_str))
+        .collect();
+    Some(text)
 }
 
 #[cfg(test)]
@@ -237,14 +291,18 @@ mod tests {
             "choices": [{"message": {"content": "  {\"query\": \"t:goblin\"}\n"}, "finish_reason": "stop"}],
             "usage": {"prompt_tokens": 812, "completion_tokens": 21},
         });
-        let content = read(200, done.to_string().as_bytes()).ok().unwrap();
+        let content = read(Dialect::Chat, 200, done.to_string().as_bytes())
+            .ok()
+            .unwrap();
         assert_eq!(content.text, "{\"query\": \"t:goblin\"}");
         assert_eq!((content.tokens_in, content.tokens_out), (812, 21));
         let cut = json!({
             "choices": [{"message": {"content": "{\"query\": \"t:gob"}, "finish_reason": "length"}],
             "usage": {"prompt_tokens": 812, "completion_tokens": 2048},
         });
-        let failed = read(200, cut.to_string().as_bytes()).err().unwrap();
+        let failed = read(Dialect::Chat, 200, cut.to_string().as_bytes())
+            .err()
+            .unwrap();
         assert_eq!(failed.cause, Cause::Unreadable);
         assert_eq!(failed.tokens, (812, 2048));
         assert!(!failed.trip);
@@ -254,21 +312,123 @@ mod tests {
             br#"{"choices": [{"message": {"content": "  "}}]}"#,
         ] {
             assert_eq!(
-                read(200, body).err().map(|f| f.cause),
+                read(Dialect::Chat, 200, body).err().map(|f| f.cause),
                 Some(Cause::Unreadable)
             );
         }
         for status in [401, 403, 429, 500, 503] {
             assert_eq!(
-                read(status, b"{}").err(),
+                read(Dialect::Chat, status, b"{}").err(),
                 Some(Failure::of(Cause::Unavailable, true))
             );
         }
         for status in [400, 404, 302] {
             assert_eq!(
-                read(status, b"{}").err(),
+                read(Dialect::Chat, status, b"{}").err(),
                 Some(Failure::of(Cause::Unavailable, false))
             );
         }
+    }
+
+    #[test]
+    fn the_messages_api_is_asked_in_its_own_shape() {
+        let mut settings = Settings {
+            api: ApiKind::Anthropic,
+            base_url: "https://api.anthropic.com/v1".into(),
+            model: "claude-sonnet-5-5".into(),
+            ..Settings::default()
+        };
+        assert_eq!(dialect(&settings), Dialect::Messages);
+        assert_eq!(url(&settings), "https://api.anthropic.com/v1/messages");
+        let sent: Value =
+            serde_json::from_slice(&body(&settings, Tier::Medium, Task::Search, &prompt()))
+                .unwrap();
+        // No JSON mode, no temperature, no prefill: the prompt asks for the object.
+        assert_eq!(
+            sent,
+            json!({
+                "model": "claude-sonnet-5-5",
+                "max_tokens": 4096,
+                "system": "rules",
+                "messages": [{"role": "user", "content": "words"}],
+                "output_config": {"effort": "medium"},
+            })
+        );
+        settings.tiers[0].effort = None;
+        let sent: Value =
+            serde_json::from_slice(&body(&settings, Tier::Low, Task::Deck, &prompt())).unwrap();
+        assert_eq!(sent["max_tokens"], json!(DECK_TOKENS));
+        assert!(sent.get("output_config").is_none());
+        // Every other kind keeps chat completions.
+        for kind in [
+            ApiKind::DeepSeek,
+            ApiKind::Gemini,
+            ApiKind::OpenAi,
+            ApiKind::Compatible,
+        ] {
+            settings.api = kind;
+            assert_eq!(dialect(&settings), Dialect::Chat);
+            assert!(url(&settings).ends_with("/chat/completions"));
+        }
+    }
+
+    #[test]
+    fn a_message_is_read_by_its_text_blocks_and_its_stop() {
+        let done = json!({
+            "type": "message",
+            "role": "assistant",
+            "content": [
+                {"type": "thinking", "thinking": "", "signature": "x"},
+                {"type": "text", "text": "  {\"query\": \"t:goblin\"}\n"},
+            ],
+            "stop_reason": "end_turn",
+            "usage": {"input_tokens": 812, "output_tokens": 340, "cache_read_input_tokens": 0},
+        });
+        let content = read(Dialect::Messages, 200, done.to_string().as_bytes())
+            .ok()
+            .unwrap();
+        assert_eq!(content.text, "{\"query\": \"t:goblin\"}");
+        assert_eq!((content.tokens_in, content.tokens_out), (812, 340));
+        // Cut off by the cap, refused, or with no text: unreadable, at its cost.
+        for (stop, content) in [
+            (
+                "max_tokens",
+                json!([{"type": "text", "text": "{\"query\": \"t:gob"}]),
+            ),
+            ("refusal", json!([])),
+            ("end_turn", json!([{"type": "thinking", "thinking": ""}])),
+            ("end_turn", json!([{"type": "text", "text": " \n"}])),
+        ] {
+            let body = json!({
+                "content": content,
+                "stop_reason": stop,
+                "usage": {"input_tokens": 812, "output_tokens": 2048},
+            });
+            let failed = read(Dialect::Messages, 200, body.to_string().as_bytes())
+                .err()
+                .unwrap();
+            assert_eq!(failed.cause, Cause::Unreadable, "{stop}");
+            assert_eq!(failed.tokens, (812, 2048));
+            assert!(!failed.trip);
+        }
+        // A completion is not a message, nor the other way round.
+        let completion = json!({"choices": [{"message": {"content": "{}"}}]});
+        assert_eq!(
+            read(Dialect::Messages, 200, completion.to_string().as_bytes())
+                .err()
+                .map(|f| f.cause),
+            Some(Cause::Unreadable)
+        );
+        assert_eq!(
+            read(Dialect::Chat, 200, done.to_string().as_bytes())
+                .err()
+                .map(|f| f.cause),
+            Some(Cause::Unreadable)
+        );
+        // Anthropic's "overloaded" rests the provider like any 5xx.
+        assert_eq!(
+            read(Dialect::Messages, 529, b"{}").err(),
+            Some(Failure::of(Cause::Unavailable, true))
+        );
     }
 }
