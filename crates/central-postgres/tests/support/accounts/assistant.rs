@@ -482,6 +482,8 @@ async fn audited(operator: &DatabaseConnection, admin: Identity, saves: i64) {
         [
             "set@api.deepseek.com",
             "kept@api.deepseek.com",
+            // the widest ranges, saved by `widest`
+            "kept@api.deepseek.com",
             "set@api.openai.com",
             "set@127.0.0.1:1234",
             "removed@api.openai.com",
