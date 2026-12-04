@@ -6,6 +6,7 @@
 
 use leptos::prelude::*;
 use leptos::tachys::html::attribute::custom::custom_attribute;
+use leptos::tachys::html::event;
 
 use super::chat::glyph::{self, Shape};
 use crate::words::{self, Lang};
@@ -38,14 +39,39 @@ pub fn eye(lang: Lang, shown: RwSignal<bool>, field: &'static str) -> impl IntoV
 /// description (`aria-describedby`), so a reader hears them with the field
 /// and need not open anything. Inside a field (`.inset`) it stands at the
 /// field's end; beside a label, a legend or a heading it follows them.
+///
+/// Words closed while the pointer still rests on the question mark or the
+/// focus is still its own (Escape hands it back) stay closed: the browser's
+/// interest would open them again a moment later, so it is declined until
+/// the pointer leaves or the focus goes. A click or Enter still opens them.
 pub fn help(lang: Lang, id: String, label: &str, text: impl IntoView + 'static) -> AnyView {
     let named = format!("{} – {label}", words::cards_help(lang));
+    let button = NodeRef::<leptos::html::Button>::new();
+    let quiet = StoredValue::new(false);
+    let still = move || {
+        button.get_untracked().is_some_and(|button| {
+            button.matches(":hover").unwrap_or(false) || button.matches(":focus").unwrap_or(false)
+        })
+    };
+    let toggled = move |ev: leptos::web_sys::ToggleEvent| {
+        let open = event_target::<leptos::web_sys::Element>(&ev)
+            .matches(":popover-open")
+            .unwrap_or(false);
+        quiet.set_value(!open && still());
+    };
+    let interest = move |ev: leptos::web_sys::Event| {
+        if quiet.get_value() {
+            ev.prevent_default();
+        }
+    };
+    let away = move || quiet.set_value(false);
     view! {
-        <button type="button" class="tip field-tip" popovertarget=id.clone() {..custom_attribute("interestfor", id.clone())}
-            aria-label=named>
+        <button type="button" class="tip field-tip" node_ref=button popovertarget=id.clone() {..custom_attribute("interestfor", id.clone())}
+            aria-label=named on:blur=move |_| away() on:pointerleave=move |_| away()>
             {glyph::glyph(glyph::CIRCLE_HELP)}
         </button>
-        <span id=id class="tip-body field-tip-body" popover="auto" role="note">{text}</span>
+        <span id=id class="tip-body field-tip-body" popover="auto" role="note"
+            {..event::on(leptos::ev::Custom::new("interest"), interest)} on:toggle=toggled>{text}</span>
     }
     .into_any()
 }
