@@ -292,6 +292,65 @@ fn intl_month_name(lang: Lang, month: u8, short: bool) -> Option<String> {
     format_fn.call1(&formatter, &date).ok()?.as_string()
 }
 
+/// Each of `dates` as the language writes a date out ("February 2, 2000",
+/// "2. Februar 2000"): a day's name for assistive technology. It holds the
+/// day's number as a word of its own, as the name of a control must hold
+/// what the control shows (the cell shows the number alone). One formatter
+/// writes them all.
+fn long_dates(lang: Lang, dates: &[(i32, u8, u8)]) -> Vec<String> {
+    #[cfg(target_arch = "wasm32")]
+    if let Some(named) = intl_long_dates(lang, dates) {
+        return named;
+    }
+    dates
+        .iter()
+        .map(|&(year, month, day)| format!("{day} {} {year}", month_name(lang, month, false)))
+        .collect()
+}
+
+#[cfg(target_arch = "wasm32")]
+fn intl_long_dates(lang: Lang, dates: &[(i32, u8, u8)]) -> Option<Vec<String>> {
+    use wasm_bindgen::{JsCast, JsValue};
+
+    let intl = js_sys::Reflect::get(&js_sys::global(), &JsValue::from_str("Intl")).ok()?;
+    let dtf: js_sys::Function = js_sys::Reflect::get(&intl, &JsValue::from_str("DateTimeFormat"))
+        .ok()?
+        .dyn_into()
+        .ok()?;
+    let opts = js_sys::Object::new();
+    let _ = js_sys::Reflect::set(
+        &opts,
+        &JsValue::from_str("dateStyle"),
+        &JsValue::from_str("long"),
+    );
+    let _ = js_sys::Reflect::set(
+        &opts,
+        &JsValue::from_str("timeZone"),
+        &JsValue::from_str("UTC"),
+    );
+    let formatter = js_sys::Reflect::construct(
+        &dtf,
+        &js_sys::Array::of2(&JsValue::from_str(lang.tag()), &opts),
+    )
+    .ok()?;
+    let format_fn: js_sys::Function =
+        js_sys::Reflect::get(&formatter, &JsValue::from_str("format"))
+            .ok()?
+            .dyn_into()
+            .ok()?;
+    dates
+        .iter()
+        .map(|&(year, month, day)| {
+            let ms = js_sys::Date::utc(f64::from(year), f64::from(month.saturating_sub(1)))
+                + f64::from(day.saturating_sub(1)) * 86_400_000.0;
+            format_fn
+                .call1(&formatter, &js_sys::Date::new(&JsValue::from_f64(ms)))
+                .ok()?
+                .as_string()
+        })
+        .collect()
+}
+
 fn month_name(lang: Lang, month: u8, short: bool) -> String {
     #[cfg(target_arch = "wasm32")]
     if let Some(formatted) = intl_month_name(lang, month, short) {
@@ -351,10 +410,15 @@ fn target_inside_wrap(
     }
 }
 
+/// One place of a month's view: its day as year, month and day, and
+/// whether the day is the month's own; `None` where the calendar's years
+/// do not reach.
+type DayCell = Option<((i32, u8, u8), bool)>;
+
 /// The six weeks a month's view shows, Monday first: the month's own days
 /// (`true`) between the last of the month before and the first of the
 /// month after. A day the calendar's years do not reach is `None`.
-fn six_weeks(year: i32, month: u8) -> [Option<((i32, u8, u8), bool)>; 42] {
+fn six_weeks(year: i32, month: u8) -> [DayCell; 42] {
     let lead = i32::from(time::weekday_monday0(year, month, 1));
     let days = i32::from(time::days_in_month(year, month));
     let before = (year > MIN_YEAR || month > 1).then(|| shift_months(year, month, 1, -1));
@@ -575,6 +639,57 @@ enum Kind {
     Day { class: &'static str, end: bool },
 }
 
+impl Kind {
+    /// The field's class, what stands in it while it is empty, and its
+    /// `autocomplete`.
+    fn dress(self, lang: Lang) -> (String, String, &'static str) {
+        match self {
+            Kind::Birth => (
+                "field datepicker-field".to_owned(),
+                words::date_picker_placeholder(lang).to_owned(),
+                "bday",
+            ),
+            #[cfg(any(not(target_arch = "wasm32"), feature = "admin"))]
+            Kind::Day { class, end } => {
+                let (y, m, d) = today_ymd();
+                (
+                    format!(
+                        "field datepicker-field {class}{}",
+                        if end { " dp-end" } else { "" }
+                    ),
+                    format_for_input(lang, y, m, d),
+                    "off",
+                )
+            }
+        }
+    }
+}
+
+impl PickerState {
+    /// A field's state as it opens: at the day `value` holds, or where a
+    /// calendar of its kind begins ([`opening_ymd`]).
+    fn start(lang: Lang, id: &'static str, birth: bool, value: RwSignal<Option<String>>) -> Self {
+        let init_raw = value.get_untracked();
+        let held = init_raw.as_deref().and_then(time::parse_iso_date);
+        let init_ymd = held.unwrap_or_else(|| opening_ymd(birth));
+        let init_draft = held.map_or_default(|(y, m, d)| format_for_input(lang, y, m, d));
+        Self {
+            id,
+            lang,
+            birth,
+            value,
+            draft: RwSignal::new(init_draft),
+            last_synced_iso: RwSignal::new(init_raw),
+            format_invalid: RwSignal::new(false),
+            open: RwSignal::new(false),
+            mode: RwSignal::new(ViewMode::Days),
+            view_year: RwSignal::new(init_ymd.0),
+            view_month: RwSignal::new(init_ymd.1),
+            focused_day: RwSignal::new(init_ymd.2),
+        }
+    }
+}
+
 fn draw(
     lang: Lang,
     id: &'static str,
@@ -584,30 +699,7 @@ fn draw(
     kind: Kind,
 ) -> AnyView {
     let birth = matches!(kind, Kind::Birth);
-    let init_raw = value.get_untracked();
-    let init_ymd = init_raw
-        .as_deref()
-        .and_then(time::parse_iso_date)
-        .unwrap_or_else(|| opening_ymd(birth));
-    let init_draft = init_raw
-        .as_deref()
-        .and_then(time::parse_iso_date)
-        .map_or_default(|(y, m, d)| format_for_input(lang, y, m, d));
-
-    let state = PickerState {
-        id,
-        lang,
-        birth,
-        value,
-        draft: RwSignal::new(init_draft),
-        last_synced_iso: RwSignal::new(init_raw),
-        format_invalid: RwSignal::new(false),
-        open: RwSignal::new(false),
-        mode: RwSignal::new(ViewMode::Days),
-        view_year: RwSignal::new(init_ymd.0),
-        view_month: RwSignal::new(init_ymd.1),
-        focused_day: RwSignal::new(init_ymd.2),
-    };
+    let state = PickerState::start(lang, id, birth, value);
 
     let wrap_ref = NodeRef::<html::Div>::new();
     let outside = window_event_listener(leptos::ev::pointerdown, move |ev| {
@@ -636,25 +728,7 @@ fn draw(
     // it, as today's date where nothing stands yet
     let described = birth.then(|| hint_id.clone());
     let help = birth.then(|| field::help(lang, hint_id, label, words::dp_type_hint(lang)));
-    let (class, placeholder, auto) = match kind {
-        Kind::Birth => (
-            "field datepicker-field".to_owned(),
-            words::date_picker_placeholder(lang).to_owned(),
-            "bday",
-        ),
-        #[cfg(any(not(target_arch = "wasm32"), feature = "admin"))]
-        Kind::Day { class, end } => {
-            let (y, m, d) = today_ymd();
-            (
-                format!(
-                    "field datepicker-field {class}{}",
-                    if end { " dp-end" } else { "" }
-                ),
-                format_for_input(lang, y, m, d),
-                "off",
-            )
-        }
-    };
+    let (class, placeholder, auto) = kind.dress(lang);
 
     view! {
         <div
@@ -728,11 +802,11 @@ fn days_header(state: PickerState, y: i32, m: u8) -> AnyView {
                 {glyph(glyph::CHEVRON_LEFT)}
             </button>
             <div class="dp-title-group">
+                // named by what it shows, and the title says what it does
                 <button
                     type="button"
                     class="dp-title-btn"
                     title=words::dp_pick_month(lang)
-                    aria-label=words::dp_pick_month(lang)
                     on:click=move |_| {
                         state.mode.set(ViewMode::Months);
                         state.focus_grid_cell();
@@ -744,7 +818,6 @@ fn days_header(state: PickerState, y: i32, m: u8) -> AnyView {
                     type="button"
                     class="dp-title-btn"
                     title=words::dp_pick_year(lang)
-                    aria-label=words::dp_pick_year(lang)
                     on:click=move |_| {
                         state.mode.set(ViewMode::Years);
                         state.focus_grid_cell();
@@ -790,7 +863,6 @@ fn months_header(state: PickerState, y: i32, m: u8) -> AnyView {
                     type="button"
                     class="dp-title-btn"
                     title=words::dp_pick_year(lang)
-                    aria-label=words::dp_pick_year(lang)
                     on:click=move |_| {
                         state.mode.set(ViewMode::Years);
                         state.focus_grid_cell();
@@ -943,12 +1015,18 @@ fn day_grid(state: PickerState) -> AnyView {
         .map(|wd| view! { <span class="dp-wd" aria-hidden="true">{wd}</span> })
         .collect_view();
 
-    let cells = six_weeks(y, m)
+    let weeks = six_weeks(y, m);
+    // a day's name is its date written out, which holds the number the cell shows
+    let dates: Vec<(i32, u8, u8)> = weeks.iter().flatten().map(|(date, _)| *date).collect();
+    let mut names = long_dates(lang, &dates).into_iter();
+    let cells = weeks
         .into_iter()
         .map(|cell| {
             let Some((date, inside)) = cell else {
                 // past the calendar's first or last year: the place stays
-                return view! { <span class="dp-day is-void" aria-hidden="true"></span> }
+                // (its empty text in braces: an element of literals alone is built
+                // through `innerHTML`, which the site's Trusted Types forbid)
+                return view! { <span class="dp-day is-void" aria-hidden="true">{""}</span> }
                     .into_any();
             };
             let (cy, cm, cd) = date;
@@ -966,7 +1044,7 @@ fn day_grid(state: PickerState) -> AnyView {
                     class:is-focused=is_focus
                     tabindex=if is_focus { "0" } else { "-1" }
                     data-dp-focus=is_focus.then_some("true")
-                    aria-label=format_for_input(lang, cy, cm, cd)
+                    aria-label=names.next()
                     aria-pressed=if is_sel { "true" } else { "false" }
                     aria-current=is_today.then_some("date")
                     on:click=move |_| state.select_ymd(cy, cm, cd)

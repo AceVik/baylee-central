@@ -794,15 +794,19 @@
   margin-block-start: var(--space-3);
   padding-block-start: var(--space-2);
   border-block-start: var(--hairline) solid var(--edge-soft);
-  font: 700 var(--text-sm) var(--sans);
+  font: 700 var(--text-sm) / 1.3 var(--sans);
   text-decoration: none;
 }
 
+/* the way's words are never cut: a long one takes a second line, and every
+   foot keeps the room of two, so the rule above the feet of a row is one
+   line whichever of them breaks */
 .admin-figure-go > span {
+  display: flex;
+  align-items: center;
   min-inline-size: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-block-size: 2.6em;
+  overflow-wrap: anywhere;
 }
 
 .admin-figure-go::after {

@@ -220,13 +220,14 @@ pub fn page(cx: Cx) -> impl IntoView {
                 Err(common::Unread::Other(_) | common::Unread::Missing) => {
                     Counts::Failed(words::admin_ov_failed(lang))
                 }
-                Err(unread) => match cx.unread_text(unread, problem_text(lang, Problem::Failed)) {
-                    Some(text) => Counts::Failed(text),
-                    None => {
+                Err(unread) => {
+                    let said = cx.unread_text(unread, problem_text(lang, Problem::Failed));
+                    let Some(text) = said else {
                         let _ = reading.try_set(false);
                         return;
-                    }
-                },
+                    };
+                    Counts::Failed(text)
+                }
             };
             let _ = counts.try_set(found);
             if rest {

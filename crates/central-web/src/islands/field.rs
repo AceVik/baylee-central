@@ -83,8 +83,9 @@ pub fn labelled(
 }
 
 /// [`labelled`] with the hint in a line under the field instead of behind
-/// a question mark: for a form a person reaches in trouble (a login to
-/// reset), where what belongs in a field must be read without asking.
+/// a question mark, where it must be read without asking: in a form a
+/// person reaches in trouble (a login to reset), and where the hint says
+/// why a password is asked for once more in the middle of a change.
 pub fn spelled(
     lang: Lang,
     what: Labelled,

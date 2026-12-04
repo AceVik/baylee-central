@@ -181,6 +181,9 @@ test("the figures are read again on request, and an assistant that is on and not
   const { seen, problems } = await open(page, w, "/en/account/admin/overview");
   const tiles = page.locator(".admin-tiles > li");
   await expect(tiles).toHaveCount(8);
+  // the page's first reads are through: none of the figures is still a stand-in
+  await expect(page.locator(".admin-tiles .admin-figure-wait")).toHaveCount(0);
+  await expect(button(page, "Refresh")).not.toHaveAttribute("aria-busy", "true");
   w.assistant.settings.enabled = true;
   w.assistant.usage = { offered: false, resting: true, today: 7, accounts: 2, running: 0 };
   w.reports = { statuses: [["new", 1]], crashes: 0 };

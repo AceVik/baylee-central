@@ -2995,11 +2995,11 @@ html[data-nav-collapsed] .frame-nav .frame-group.frame-lead {
   border-radius: var(--pill);
 }
 
-/* the days of the months beside this one: there, and stepped back */
+/* the days of the months beside this one: there, and stepped back by their
+   weight and the fainter ink, which is still read (4.5:1): they are buttons */
 .dp-day.is-outside {
   color: var(--ink-faint);
-  font-weight: 500;
-  opacity: 0.6;
+  font-weight: 400;
 }
 
 .dp-day.is-void {

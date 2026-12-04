@@ -219,6 +219,8 @@ Each lives in one stylesheet named after it and one component under
   first view draws them as tiles (`.admin-tiles`): each has the way to its
   work at its foot, and the whole card leads there (the link reaches over
   it; under the pointer the card's edge warms and the arrow steps ahead).
+  The way's words are never cut: a long one takes a second line, and every
+  foot keeps the room of two, so the rule above the feet stays one line.
   Every tile stands from the first paint: a value still read is a block
   that breathes in its place, and one Central did not give is a dash with
   the words that say so, so nothing moves when an answer comes. A button
@@ -236,8 +238,9 @@ Each lives in one stylesheet named after it and one component under
   invokers; Escape and a tap elsewhere close it. The words stay the field's
   description (`aria-describedby`), so a reader hears them with the field
   without opening anything. What must be read without asking stays in
-  sight: a live line (the stored key's state), an error, and the hints of
-  the form a person reaches in trouble (a login to reset, `field::spelled`).
+  sight (`field::spelled`): a live line (the stored key's state), an error,
+  the hints of the form a person reaches in trouble (a login to reset), and
+  why a password is asked for once more in the middle of a change.
 - **Rows of fields** (`.admin-pair`, `.admin-trio`, `.ai-numbers`,
   `.fb-fields`): fields side by side are equally wide and fill their row to
   its end: one to a row on a phone, two from 40rem, three where the page is

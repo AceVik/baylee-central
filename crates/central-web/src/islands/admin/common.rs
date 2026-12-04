@@ -980,7 +980,8 @@ fn password_view(flow: Flow, asked: &Asked) -> AnyView {
             <form class="form" method="post" novalidate=true on:submit=move |event| flow.submit(&event)>
                 // for a password manager: whose password this is
                 <input type="text" autocomplete="username" readonly=true hidden=true value=flow.cx.username.get_value() />
-                {field::labelled(lang, spec, move || flow.password.get(), move |value| flow.password.set(value))}
+                // why the password is asked for once more is read without asking
+                {field::spelled(lang, spec, move || flow.password.get(), move |value| flow.password.set(value))}
                 <p class="error" role="alert">{move || flow.wrong.get()}</p>
                 <p class="actions">
                     <button type="submit" class=class>{asked.action}</button>

@@ -171,6 +171,35 @@
   font: 1rem var(--sans);
 }
 
+/* a select is drawn as the site's are (`app.css`): its caret, and the room
+   for it. The fields' common background above would otherwise take the
+   caret with it. */
+.fb-panel select,
+.fb-page select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-inline-end: 2.35rem;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--ink-soft) 50%), linear-gradient(135deg, var(--ink-soft) 50%, transparent 50%);
+  background-position:
+    calc(100% - 1.18rem) 50%,
+    calc(100% - 0.86rem) 50%;
+  background-size:
+    0.32rem 0.32rem,
+    0.32rem 0.32rem;
+  background-repeat: no-repeat;
+  cursor: pointer;
+}
+
+@media (forced-colors: active) {
+  .fb-panel select,
+  .fb-page select {
+    appearance: auto;
+    padding-inline-end: 0.8em;
+    background-image: none;
+  }
+}
+
 .fb-panel select:focus-visible,
 .fb-page select:focus-visible,
 .fb-panel input:focus-visible,

@@ -53,8 +53,9 @@ async function open(page: Page, path = "/en/account/profile") {
 const field = (page: Page) => page.locator("#profile-birth-date");
 const trigger = (page: Page) => page.locator("#profile-birth-date-trigger");
 const calendar = (page: Page) => page.locator("#profile-birth-date-pop");
-/** The calendar's box, in whole pixels. */
+/** The calendar's box, in whole pixels, where it rests: it comes in with a small movement. */
 const size = async (pop: Locator) => {
+  await pop.evaluate((node) => Promise.all(node.getAnimations({ subtree: true }).map((animation) => animation.finished.catch(() => undefined))));
   const box = await pop.boundingBox();
   return { width: Math.round(box?.width ?? 0), height: Math.round(box?.height ?? 0) };
 };
@@ -124,6 +125,8 @@ test("a birth date is chosen year first, and the calendar keeps its size whateve
   await head(pop, /^February\s*2000$/);
   await expect(pop.locator(".dp-day.is-selected")).toHaveText("29");
   await expect(pop.locator(".dp-day.is-selected")).toHaveAttribute("aria-pressed", "true");
+  // a day is named by its date written out, which holds the number it shows
+  await expect(pop.locator(".dp-day.is-selected")).toHaveAccessibleName("February 29, 2000");
   // a neighbour's day is a click away too
   await pop.locator(".dp-grid .dp-day.is-outside").last().click();
   await expect(field(page)).toHaveValue("03/12/2000");
@@ -155,7 +158,10 @@ test("the keyboard walks the calendar, Escape closes it, and what is typed is re
   await expect(pop).toBeHidden();
   // the year's and the month's views are a button away, and lead back to the days
   await trigger(page).click();
-  await pop.getByRole("button", { name: "Choose year" }).click();
+  // the head's buttons are named by what they show, and say what they do
+  await expect(pop.getByTitle("Choose month")).toHaveAccessibleName("May");
+  await expect(pop.getByTitle("Choose year")).toHaveAccessibleDescription("Choose year");
+  await pop.getByTitle("Choose year").click();
   await head(pop, /^\d{4} – \d{4}$/);
   await pop.getByRole("button", { name: "Previous decade" }).click();
   await expect(pop.locator(".dp-years .dp-cell")).toHaveCount(12);

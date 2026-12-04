@@ -98,6 +98,23 @@ pub fn remember(expires_at: i64) {
     }
 }
 
+/// [`remember`] for the account that was already signed in, after its
+/// password was asked for once more (the caller compared the account the
+/// new session is for with the one that asked). It is a sign-in like any
+/// other, except that what was noted of the account's role stays: an
+/// administrator's navigation must not change under the eyes in the middle
+/// of a change (`note_admin`).
+#[cfg(target_arch = "wasm32")]
+pub fn remember_again(expires_at: i64) {
+    let admin = storage()
+        .and_then(|storage| storage.get_item(ADMIN).ok().flatten())
+        .is_some_and(|noted| noted == "1");
+    remember(expires_at);
+    if admin {
+        note_admin(true);
+    }
+}
+
 /// Renews the remembered session expiry while preserving the existing
 /// `"change"` marker (so silent refreshes do not look like a new sign-in) and
 /// keeping the header's local note (`OWN`: display name, tag, picture key, and
@@ -489,6 +506,10 @@ pub fn open(address: &str) {
 /// On the server nothing is remembered.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn remember(_expires_at: i64) {}
+
+/// On the server nothing is remembered.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn remember_again(_expires_at: i64) {}
 
 /// On the server nothing is renewed.
 #[cfg(not(target_arch = "wasm32"))]

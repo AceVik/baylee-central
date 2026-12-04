@@ -1159,7 +1159,8 @@ fn password_view(a: Admin, opened: Opened) -> AnyView {
             <form class="form" method="post" novalidate=true on:submit=move |event| a.make(&event, sent.clone())>
                 // for a password manager: whose password this is
                 <input type="text" autocomplete="username" readonly=true hidden=true value=a.username.get_value() />
-                {field::labelled(lang, spec, move || a.password.get(), move |value| a.password.set(value))}
+                // why the password is asked for is read without asking
+                {field::spelled(lang, spec, move || a.password.get(), move |value| a.password.set(value))}
                 {alert(a)}
                 <p class="actions">
                     <button type="submit" class="button primary">{glyph::glyph(glyph::KEY)}<span>{words::admin_make(lang)}</span></button>

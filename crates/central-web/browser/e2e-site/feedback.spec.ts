@@ -209,6 +209,8 @@ test("saved lists: read when opened, saved and removed; a name stays text", asyn
   const w = world();
   const o = await open(page, w, `${LIST}?status=new`);
   await expect(rows(page)).toHaveCount(2);
+  // the list's own reads are through: its last one (the trash's count) is not counted as the menu's
+  await settled(o.seen);
   const from = o.seen.length;
   await page.locator(".fb-menu summary").click();
   await expect(page.locator(".fb-view-list a")).toHaveText(`Mine ${HOSTILE}`);
@@ -312,6 +314,7 @@ test("deleting for good is asked first, wants a fresh sign-in, and is sent once"
   await expect(rows(page)).toHaveCount(2);
   await check(page, 16).check();
   await check(page, 17).check();
+  await settled(o.seen);
   const from = o.seen.length;
   await page.locator("#fb-bulk-purge").click();
   const confirm = page.locator(".fb-confirm");
@@ -398,6 +401,7 @@ test("crash groups and the chart of the last 30 days", async ({ page }) => {
   await expect(page.locator("#fb-mode-list")).toBeFocused();
 
   const chart = page.locator(".fb-chart");
+  await settled(o.seen);
   const from = o.seen.length;
   await chart.locator("summary").click();
   await expect(chart.locator(".fb-chart-legend")).toHaveText(/Reports: 3\s+Crashes: 2/);

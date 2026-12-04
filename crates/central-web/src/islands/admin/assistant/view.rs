@@ -433,7 +433,7 @@ fn effort_view(p: &Page, at: usize, id: &'static str) -> AnyView {
         },
         move |word| {
             p.fields
-                .update(|f| f.tiers[at].effort = Effort::from_word(&word))
+                .update(|f| f.tiers[at].effort = Effort::from_word(&word));
         },
     )
 }

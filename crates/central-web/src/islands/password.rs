@@ -139,7 +139,8 @@ pub async fn sign_in_again(crypto: &Crypto, current: &str) -> Result<(Identity, 
         let _ = call(&Request::Logout).await;
         return Err(Trouble::SignedOut);
     }
-    session::remember(expires_at);
+    // the same account, signed in once more
+    session::remember_again(expires_at);
     Ok((identity, wrapped_master))
 }
 
@@ -208,7 +209,7 @@ async fn change(worker: &str, current: String, new: String) -> Result<(), Troubl
             ..
         }) => {
             if as_asked(&identity, &answered, &sent, &stored) {
-                session::remember(expires_at);
+                session::remember_again(expires_at);
                 Ok(())
             } else {
                 // Another account, or another wrapper than the Worker
