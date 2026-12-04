@@ -78,8 +78,13 @@ fn gateways_cell(lang: words::Lang, list: Option<&[data::Gateway]>) -> AnyView {
     )
 }
 
-/// The players: those the gateways report connected and in a game, and the
-/// AIs Central has ready for a ranked game; none while both are silent.
+/// The players online: the people the gateways report connected and in a
+/// game, and the AIs online at Central, looking for a ranked match or
+/// playing one; none while both are silent. The gateways count people
+/// only and Central counts its AIs once each, so the people and the AIs
+/// add up to who is online (04.12.2026: the gateways counted every ranked
+/// chair, an AI in four duels four times, and the strip read 17 online
+/// beside 13 AIs while one person was there).
 fn players_cell(
     lang: words::Lang,
     activity: Option<Activity>,
@@ -91,7 +96,7 @@ fn players_cell(
         busy |= online > 0 || playing > 0;
         players.push(figure(
             words::strip_l_online(lang),
-            icons::USERS,
+            icons::USER,
             number_view(lang, online),
             true,
         ));
@@ -115,7 +120,7 @@ fn players_cell(
         return None;
     }
     let title = if activity.is_some() {
-        words::strip_live(lang)
+        words::strip_players_now(lang)
     } else {
         words::strip_ai_online(lang)
     };
