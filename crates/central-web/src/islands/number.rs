@@ -116,7 +116,12 @@ pub fn power(n: u64) -> Option<String> {
 /// around its ends; from none marked, the one that stands in the field
 /// (`current`), else the first or the last.
 #[must_use]
-pub fn walk(marked: Option<usize>, current: Option<usize>, len: usize, down: bool) -> Option<usize> {
+pub fn walk(
+    marked: Option<usize>,
+    current: Option<usize>,
+    len: usize,
+    down: bool,
+) -> Option<usize> {
     if len == 0 {
         return None;
     }
@@ -228,14 +233,26 @@ impl Combo {
     fn shown(self) -> Vec<u64> {
         let typed = self.value.get();
         let narrow = self.narrow.get();
-        self.all.with_value(|all| if narrow { offered(all, &typed) } else { all.clone() })
+        self.all.with_value(|all| {
+            if narrow {
+                offered(all, &typed)
+            } else {
+                all.clone()
+            }
+        })
     }
 
     /// As [`Combo::shown`], for a handler: nothing is drawn from it.
     fn shown_now(self) -> Vec<u64> {
         let typed = self.value.get_untracked();
         let narrow = self.narrow.get_untracked();
-        self.all.with_value(|all| if narrow { offered(all, &typed) } else { all.clone() })
+        self.all.with_value(|all| {
+            if narrow {
+                offered(all, &typed)
+            } else {
+                all.clone()
+            }
+        })
     }
 
     /// The number that stands in the field, where it is one.
@@ -245,7 +262,8 @@ impl Combo {
 
     /// The option that stands in the field, where `shown` has it.
     fn current(self, shown: &[u64]) -> Option<usize> {
-        self.standing().and_then(|n| shown.iter().position(|value| *value == n))
+        self.standing()
+            .and_then(|n| shown.iter().position(|value| *value == n))
     }
 
     fn close(self) {
@@ -326,7 +344,9 @@ impl Combo {
 
     /// The list under the field, while it is open and has something to offer.
     fn popover(self) -> impl IntoView {
-        let Combo { label, min, max, .. } = self;
+        let Combo {
+            label, min, max, ..
+        } = self;
         move || {
             if !self.open.get() {
                 return None;
@@ -376,7 +396,14 @@ pub fn field(
 ) -> AnyView {
     // one field's code for every field: what differs between two of them
     // is held, not typed
-    let Number { id, label, hint, mark, min, max } = what;
+    let Number {
+        id,
+        label,
+        hint,
+        mark,
+        min,
+        max,
+    } = what;
     draw(Combo {
         lang,
         id: StoredValue::new(id.into_owned()),
@@ -396,7 +423,15 @@ pub fn field(
 
 /// The field of [`field`], drawn.
 fn draw(c: Combo) -> AnyView {
-    let Combo { lang, label, hint, mark, min, max, .. } = c;
+    let Combo {
+        lang,
+        label,
+        hint,
+        mark,
+        min,
+        max,
+        ..
+    } = c;
     let id = c.id();
     let hint_id = format!("{id}-hint");
     let expanded = move || (c.open.get() && !c.shown().is_empty()).to_string();
@@ -404,8 +439,17 @@ fn draw(c: Combo) -> AnyView {
         let typed = c.value.get();
         (!typed.trim().is_empty() && !within(&typed, min, max)).then_some("true")
     };
-    let marked = move || c.marked.get().filter(|_| c.open.get()).map(|at| c.option_id(at));
-    let range = format!("{} – {}", words::number(lang, min), words::number(lang, max));
+    let marked = move || {
+        c.marked
+            .get()
+            .filter(|_| c.open.get())
+            .map(|at| c.option_id(at))
+    };
+    let range = format!(
+        "{} – {}",
+        words::number(lang, min),
+        words::number(lang, max)
+    );
     let hint = hint.map(|hint| view! { " · " {hint} });
     view! {
         <div class="field num-field">
@@ -479,7 +523,15 @@ mod tests {
     fn a_number_is_held_to_its_range_and_to_digits() {
         assert!(within("256", 256, 131_072));
         assert!(within(" 131072 ", 256, 131_072));
-        for bad in ["", "255", "131073", "-1", "1e3", "12a", "99999999999999999999999"] {
+        for bad in [
+            "",
+            "255",
+            "131073",
+            "-1",
+            "1e3",
+            "12a",
+            "99999999999999999999999",
+        ] {
             assert!(!within(bad, 256, 131_072), "{bad}");
         }
         assert_eq!(digits("1.024 s"), "1024");
@@ -518,11 +570,23 @@ mod tests {
     fn the_arrows_start_beside_a_number_the_list_does_not_have() {
         let all = choices(0, 1_048_576);
         assert_eq!(near(&all, None, true), None);
-        assert_eq!(near(&all, Some(2048), true), all.iter().position(|v| *v == 2048));
-        assert_eq!(near(&all, Some(2048), false), all.iter().position(|v| *v == 2048));
+        assert_eq!(
+            near(&all, Some(2048), true),
+            all.iter().position(|v| *v == 2048)
+        );
+        assert_eq!(
+            near(&all, Some(2048), false),
+            all.iter().position(|v| *v == 2048)
+        );
         // 2000 stands between 1024 and 2048
-        assert_eq!(near(&all, Some(2000), true), all.iter().position(|v| *v == 2048));
-        assert_eq!(near(&all, Some(2000), false), all.iter().position(|v| *v == 1024));
+        assert_eq!(
+            near(&all, Some(2000), true),
+            all.iter().position(|v| *v == 2048)
+        );
+        assert_eq!(
+            near(&all, Some(2000), false),
+            all.iter().position(|v| *v == 1024)
+        );
         // past the ends there is no neighbour that way: the walk starts at an end
         assert_eq!(near(&all, Some(9_999_999), true), None);
         assert_eq!(near(&[5, 8, 16], Some(3), false), None);
@@ -534,8 +598,14 @@ mod tests {
     #[test]
     fn an_option_says_what_it_is() {
         for lang in Lang::ALL {
-            assert_eq!(note(lang, 256, 256, 4096).as_deref(), Some(words::number_min(lang)));
-            assert_eq!(note(lang, 4096, 256, 4096).as_deref(), Some(words::number_max(lang)));
+            assert_eq!(
+                note(lang, 256, 256, 4096).as_deref(),
+                Some(words::number_min(lang))
+            );
+            assert_eq!(
+                note(lang, 4096, 256, 4096).as_deref(),
+                Some(words::number_max(lang))
+            );
             assert_ne!(words::number_min(lang), words::number_max(lang));
             assert_eq!(note(lang, 1024, 256, 4096).as_deref(), Some("2¹⁰"));
         }

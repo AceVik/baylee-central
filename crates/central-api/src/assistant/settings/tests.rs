@@ -220,7 +220,13 @@ fn the_top_of_every_range_passes() {
     widest.daily_all = MAX_DAILY_ALL;
     assert_eq!(widest.check(), Ok(()));
     assert_eq!(
-        (MAX_TOKENS, MAX_TIER_SECS, MAX_DAILY_PER_ACCOUNT, MAX_RUNNING, MAX_DAILY_ALL),
+        (
+            MAX_TOKENS,
+            MAX_TIER_SECS,
+            MAX_DAILY_PER_ACCOUNT,
+            MAX_RUNNING,
+            MAX_DAILY_ALL
+        ),
         (131_072, 1_024, 16_384, 128, 1_048_576)
     );
     // `smallint` holds the seconds, the day's requests of one account and

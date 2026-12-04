@@ -882,12 +882,48 @@ fn settings_view(p: &Page) -> impl IntoView + use<> {
     };
     let seats = u64::from(MAX_GLOBAL_SEATS);
     let carousel = u64::from(MAX_CAROUSEL_GAMES);
-    let wait = number("ai-fill-in-after", words::ai_fill_in_after(lang), None, glyph::TIMER, WAIT);
-    let drain = number("ai-drain", words::ai_drain(lang), Some(words::ai_drain_hint(lang)), glyph::HOURGLASS, WAIT);
-    let global = number("ai-global-seats", words::ai_global_seats(lang), Some(words::ai_global_seats_hint(lang)), glyph::BOT, (0, seats));
-    let reserve = number("ai-host-reserve", words::ai_host_reserve(lang), None, glyph::USERS, (0, RESERVE_MOST));
-    let games = number("ai-carousel-games", words::ai_carousel_games(lang), None, glyph::LAYERS, (0, carousel));
-    let daily = number("ai-carousel-daily", words::ai_carousel_daily(lang), None, glyph::CALENDAR, (0, DAILY_MOST));
+    let wait = number(
+        "ai-fill-in-after",
+        words::ai_fill_in_after(lang),
+        None,
+        glyph::TIMER,
+        WAIT,
+    );
+    let drain = number(
+        "ai-drain",
+        words::ai_drain(lang),
+        Some(words::ai_drain_hint(lang)),
+        glyph::HOURGLASS,
+        WAIT,
+    );
+    let global = number(
+        "ai-global-seats",
+        words::ai_global_seats(lang),
+        Some(words::ai_global_seats_hint(lang)),
+        glyph::BOT,
+        (0, seats),
+    );
+    let reserve = number(
+        "ai-host-reserve",
+        words::ai_host_reserve(lang),
+        None,
+        glyph::USERS,
+        (0, RESERVE_MOST),
+    );
+    let games = number(
+        "ai-carousel-games",
+        words::ai_carousel_games(lang),
+        None,
+        glyph::LAYERS,
+        (0, carousel),
+    );
+    let daily = number(
+        "ai-carousel-daily",
+        words::ai_carousel_daily(lang),
+        None,
+        glyph::CALENDAR,
+        (0, DAILY_MOST),
+    );
     let state = move || {
         p.settings.get().map(|(settings, changed_at)| {
             let stopped = (settings.global_seats == 0)
@@ -957,15 +993,25 @@ fn figures_view(p: &Page) -> impl IntoView + use<> {
     let lang = p.cx.lang;
     move || {
         let (all, on, live, today) = p.players.with(|players| {
-            let sum = |of: fn(&AdminAiPlayer) -> u32| players.iter().map(|player| u64::from(of(player))).sum::<u64>();
+            let sum = |of: fn(&AdminAiPlayer) -> u32| {
+                players
+                    .iter()
+                    .map(|player| u64::from(of(player)))
+                    .sum::<u64>()
+            };
             (
                 u64::try_from(players.len()).unwrap_or(u64::MAX),
-                u64::try_from(players.iter().filter(|player| player.enabled).count()).unwrap_or(u64::MAX),
+                u64::try_from(players.iter().filter(|player| player.enabled).count())
+                    .unwrap_or(u64::MAX),
                 sum(|player| player.live_matches),
                 sum(|player| player.games_today),
             )
         });
-        let seats = p.settings.with(|settings| settings.as_ref().map(|(settings, _)| u64::from(settings.global_seats)));
+        let seats = p.settings.with(|settings| {
+            settings
+                .as_ref()
+                .map(|(settings, _)| u64::from(settings.global_seats))
+        });
         let plain = |mark, label, value: u64, sub: String, share| {
             parts::figure(Figure {
                 mark,
@@ -983,7 +1029,11 @@ fn figures_view(p: &Page) -> impl IntoView + use<> {
                 mark: glyph::GAUGE,
                 label: words::ai_global_seats(lang),
                 value: words::number(lang, seats),
-                sub: if stopped { words::ai_stopped(lang).to_owned() } else { String::new() },
+                sub: if stopped {
+                    words::ai_stopped(lang).to_owned()
+                } else {
+                    String::new()
+                },
                 tone: if stopped { Tone::Warn } else { Tone::Calm },
                 share: None,
                 go: None,
@@ -992,9 +1042,27 @@ fn figures_view(p: &Page) -> impl IntoView + use<> {
         parts::figures(
             words::admin_ai_title(lang),
             (
-                plain(glyph::BOT, words::admin_ai_title(lang), all, words::ai_figure_on(lang, &words::number(lang, on)), Some((on, all))),
-                plain(glyph::ACTIVITY, words::ai_live(lang), live, String::new(), None),
-                plain(glyph::CHART, words::ai_today(lang), today, String::new(), None),
+                plain(
+                    glyph::BOT,
+                    words::admin_ai_title(lang),
+                    all,
+                    words::ai_figure_on(lang, &words::number(lang, on)),
+                    Some((on, all)),
+                ),
+                plain(
+                    glyph::ACTIVITY,
+                    words::ai_live(lang),
+                    live,
+                    String::new(),
+                    None,
+                ),
+                plain(
+                    glyph::CHART,
+                    words::ai_today(lang),
+                    today,
+                    String::new(),
+                    None,
+                ),
                 seats,
             ),
         )

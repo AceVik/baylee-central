@@ -8,8 +8,7 @@
 use super::admin::{age, browser};
 use super::{AccountStore, Error, Identity, ServerKeys, Token, enroll};
 use central_api::assistant::settings::{
-    ApiKind, MAX_DAILY_ALL, MAX_DAILY_PER_ACCOUNT, MAX_RUNNING, MAX_TIER_SECS, MAX_TOKENS,
-    Settings,
+    ApiKind, MAX_DAILY_ALL, MAX_DAILY_PER_ACCOUNT, MAX_RUNNING, MAX_TIER_SECS, MAX_TOKENS, Settings,
 };
 use central_postgres::{
     appoint_admin,

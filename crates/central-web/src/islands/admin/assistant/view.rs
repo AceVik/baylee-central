@@ -585,7 +585,8 @@ fn save_bar(p: &Page) -> AnyView {
 fn password_step(p: &Page) -> impl IntoView + use<> {
     let p = *p;
     let lang = p.cx.lang;
-    move || match p.stage.get() {
+    move || {
+        match p.stage.get() {
         Stage::Password => {
             let spec = Labelled {
                 id: "admin-password",
@@ -625,6 +626,7 @@ fn password_step(p: &Page) -> impl IntoView + use<> {
         }
         .into_any(),
         Stage::Idle => ().into_any(),
+    }
     }
 }
 
