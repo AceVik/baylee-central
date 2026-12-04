@@ -702,6 +702,24 @@ async fn crowding(
     let (held, matches) = seen().await;
     assert_eq!((held.profile.as_str(), held.max_games), ("house:expert", 2));
     assert_eq!(matches, made);
+    // At its `max_games` a runner withdraws the offers and plays on: seated
+    // in a live match, the AI stays online in the public figures, once
+    // however many it plays (04.12.2026).
+    let offering = store.public_population().await.unwrap();
+    let AiResponse::Offered { until: None } = ai(store, bot, AiRequest::Offer { offers: vec![] })
+        .await
+        .unwrap()
+    else {
+        panic!("no offer should stand");
+    };
+    assert_eq!(
+        store.public_population().await.unwrap().ai_online,
+        offering.ai_online,
+        "playing without an offer is online"
+    );
+    let AiResponse::Offered { until: Some(_) } = ai(store, bot, standard()).await.unwrap() else {
+        panic!("the offer should stand again");
+    };
     let mut lowered = settings("house:expert", "KI-Haus-Expert");
     lowered.max_games = 1;
     store.set_ai_player(cookie, bot_id, &lowered).await.unwrap();

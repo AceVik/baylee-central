@@ -1389,9 +1389,9 @@ async fn the_strip_has_a_cell_for_each_reported_group_and_nothing_of_github() {
             (true, "<span class=\"strip-label\">Gateways</span>"),
             (true, "<a href=\"/en/gateways\"><span>5</span><span class=\"strip-of\">/ 7</span></a>"),
             (players, "<span aria-hidden=\"true\" class=\"dot ok live\"></span><span class=\"strip-label\">Players</span>"),
-            (live, "<span title=\"Online\" class=\"strip-fig\">"),
-            (live, "<span>44</span><span class=\"visually-hidden\"> Online</span>"),
-            (live, "<span>34</span><span class=\"visually-hidden\"> In game</span>"),
+            (live, "<span title=\"People online\" class=\"strip-fig\">"),
+            (live, "<span>44</span><span class=\"visually-hidden\"> People online</span>"),
+            (live, "<span>34</span><span class=\"visually-hidden\"> People playing</span>"),
             (population, "<span>9</span><span class=\"visually-hidden\"> AIs online</span>"),
             (live, "<span aria-hidden=\"true\" class=\"dot ok live\"></span><span class=\"strip-label\">Games</span>"),
             (live, "<span>12</span><span class=\"visually-hidden\"> Games</span>"),
@@ -2332,8 +2332,8 @@ async fn the_account_s_overview_shows_the_public_figures() {
     assert_eq!(count(&html, "class=\"strip\""), 1);
     assert!(html.contains(">Gateways</span>"));
     assert!(html.contains(">Players</span>"));
-    assert!(html.contains("> In game</span>"));
-    assert!(html.contains("> Online</span>"));
+    assert!(html.contains("> People playing</span>"));
+    assert!(html.contains("> People online</span>"));
     assert!(html.contains(">Games</span>"));
     assert!(html.contains("> AIs online</span>"));
     assert!(html.contains("> Open tables</span>"));

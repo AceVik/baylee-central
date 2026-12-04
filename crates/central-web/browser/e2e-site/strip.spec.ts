@@ -11,7 +11,7 @@ const WIDTHS = [320, 375, 599, 600, 768, 1024, 1099, 1100, 1440, 2560];
 
 /**
  * The list's cells as the server writes them with every source reporting:
- * the gateways, the players (the gateways' live counts and the AIs online),
+ * the gateways, the players (the people the gateways report and the AIs online),
  * the games (live counts only), the accounts and the page views. The
  * gateways' cell is always there (while the directory is silent it only
  * links to it); each other group is left out while its sources are silent,
@@ -123,14 +123,19 @@ test("the strip shows Baylee in numbers and nothing of GitHub's", async ({ page 
   await expect(cells.nth(0)).toHaveAttribute("title", "Gateways: 5 online, 2 offline");
   await expect(cells.nth(0).locator(".strip-fig")).toHaveText([/^\s*5\s*\/\s*7\s*Gateways$/]);
   await expect(cells.nth(0).locator("a")).toHaveAttribute("href", "/en/gateways");
-  // the players and the games are the gateways' own claim, said under the pointer
-  await expect(cells.nth(1).locator(".strip-fig")).toHaveText(["44 Online", "34 In game", "9 AIs online"]);
+  // the players: the people the gateways report, and the AIs online at Central;
+  // the games are the gateways' own claim, said under the pointer
+  await expect(cells.nth(1).locator(".strip-fig")).toHaveText(["44 People online", "34 People playing", "9 AIs online"]);
+  await expect(cells.nth(1)).toHaveAttribute(
+    "title",
+    "Online right now: people as the gateways report them, and AIs at Baylee Central",
+  );
   await expect(cells.nth(2).locator(".strip-fig")).toHaveText(["12 Games", "4 Open tables"]);
+  await expect(cells.nth(2)).toHaveAttribute("title", "Right now on the gateways, as they report it");
   for (const at of [1, 2]) {
-    await expect(cells.nth(at)).toHaveAttribute("title", "Right now on the gateways, as they report it");
     await expect(cells.nth(at).locator("dt .dot.live")).toHaveCount(1);
   }
-  for (const [at, name] of ["Online", "In game", "AIs online"].entries()) {
+  for (const [at, name] of ["People online", "People playing", "AIs online"].entries()) {
     await expect(cells.nth(1).locator(".strip-fig").nth(at)).toHaveAttribute("title", name);
   }
   // the accounts: people and AIs apart, then their sum
@@ -153,7 +158,7 @@ test("in German the strip is named and counts as German does", async ({ page }) 
   const strip = page.getByRole("region", { name: "Baylee in Zahlen" });
   const cells = strip.locator(".strip-cell");
   await expect(cells.locator("dt .strip-label")).toHaveText(["Gateways", "Spieler", "Partien", "Konten", "Aufrufe"]);
-  await expect(cells.nth(1).locator(".strip-fig")).toHaveText(["44 Online", "34 Im Spiel", "9 KIs online"]);
+  await expect(cells.nth(1).locator(".strip-fig")).toHaveText(["44 Menschen online", "34 Menschen im Spiel", "9 KIs online"]);
   await expect(cells.nth(3).locator(".strip-fig")).toHaveText(["1.180 Menschliche Konten", "54 KI-Konten"]);
   await expect(cells.nth(3).locator(".strip-sum")).toHaveText("Σ1.234 insgesamt");
   await expect(cells.nth(4).locator(".strip-fig")).toHaveText("48.213 Aufrufe");

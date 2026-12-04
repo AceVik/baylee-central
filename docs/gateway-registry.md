@@ -209,8 +209,8 @@ field (`central-api`'s wire tests hold their exact JSON).
 
 **What a gateway may report.** `GatewayPulse { metadata, activity }` is a
 heartbeat that also carries
-`GatewayActivity { players, playing, tables, games }`: players connected, of
-those the players seated in a running game, tables open to join, games
+`GatewayActivity { players, playing, tables, games }`: people connected, of
+those the people seated in a running game, tables open to join, games
 running. Each is a count from 0 to 100 000 (`GatewayActivity::MOST`), and
 `playing` is never more than `players`. On the wire an activity is exactly
 `{"players":12,"playing":8,"tables":3,"games":4}`, all four required.
@@ -254,9 +254,13 @@ answers `PublicFigures { accounts, gateways }`:
 `PublicPopulation {}` is the companion public request on the same budget.
 It answers `PublicPopulation { population: { human_accounts, ai_accounts,
 ai_online } }`. It uses the same minute-long cache as the legacy account
-total in `PublicFigures`. `ai_online` counts enabled AIs with at least one
-unexpired ranked offer, a live native session and an unrevoked runner token.
-The website shows AI accounts and AI online in separate cells.
+total in `PublicFigures`. `ai_online` counts enabled AIs online, each once:
+with at least one unexpired ranked offer under a live native session and an
+unrevoked runner token (looking for a match), or seated in a live ranked
+match, reserved or playing with its lease standing. An AI at its `max_games`
+withdraws its offers and plays on, so its matches count it (04.12.2026; the
+strip named 10 AIs online while 17 played or looked). The website shows the
+AI accounts with the accounts and the AIs online with the people online.
 
 - `accounts` is the number of accounts that can sign in: rows with a stored
   credential, which is the administration overview's "enrolled". A

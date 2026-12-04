@@ -36,10 +36,12 @@ pub struct GatewayListing {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct GatewayActivity {
-    /// Players connected.
+    /// People connected, each once: an account with a socket open, never
+    /// a ranked chair of its own (a chair's pseudonym is one per match, and
+    /// the AI accounts are Central's own figure, [`PublicPopulation`]).
     pub players: u32,
-    /// Of those, the players seated in a running game: never more than
-    /// `players`.
+    /// Of those, the people seated in a running game, a person in a ranked
+    /// duel among them: never more than `players`.
     pub playing: u32,
     /// Tables open to join.
     pub tables: u32,
@@ -57,7 +59,7 @@ pub struct GatewayFigures {
     pub activity: GatewayActivity,
 }
 
-/// Public account totals and the number of AI accounts with a live ranked offer.
+/// Public account totals and the number of AI accounts online.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PublicPopulation {
@@ -65,7 +67,10 @@ pub struct PublicPopulation {
     pub human_accounts: u64,
     /// Registered AI accounts, including disabled ones.
     pub ai_accounts: u64,
-    /// Enabled AI accounts with a current offer under a live runner session.
+    /// Enabled AI accounts online: with a current offer under a live runner
+    /// session (looking for a match), or seated in a live ranked match (an
+    /// AI at its `max_games` withdraws its offers and plays on). Each counts
+    /// once.
     pub ai_online: u64,
 }
 

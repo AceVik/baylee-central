@@ -262,8 +262,10 @@ Each lives in one stylesheet named after it and one component under
 - **The strip** (`.strip` in `header.css`, `site/strip.rs`): Baylee in
   numbers under the bar, in five groups (owner, 02.12.2026: compact,
   nothing left out, "Konten: (Mensch) n (KI) m Summe"): the gateways
-  online of all that are listed; the players online, in a game and the
-  AIs online; the running games and open tables; the human accounts, the
+  online of all that are listed; the people online and in a game, as the
+  gateways count them, and the AIs online at Central (looking for a ranked
+  match or playing one; 04.12.2026, so that the two add up to who is
+  online); the running games and open tables; the human accounts, the
   AI accounts and their sum (Σ); and the visits. A group is a cell: a
   short label over its figures, each figure a glyph and a value whose name
   a screen reader hears and the pointer shows; a live dot marks a group

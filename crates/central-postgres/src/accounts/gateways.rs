@@ -220,8 +220,13 @@ impl AccountStore {
             .ok_or(Error::Unavailable)
     }
 
-    /// Counts accounts by kind and enabled AI accounts with a live ranked
-    /// offer. An AI offering several formats contributes one online count.
+    /// Counts accounts by kind, and the enabled AI accounts online: those
+    /// with a live ranked offer under their runner's live session (looking
+    /// for a match), and those seated in a live ranked match. An AI at its
+    /// `max_games` withdraws its offers and plays on, so its matches count
+    /// it too (04.12.2026: the strip named 10 AIs online while 17 played or
+    /// looked). An AI offering several formats or playing several matches
+    /// counts once.
     ///
     /// # Errors
     /// Unavailable storage.
@@ -229,9 +234,10 @@ impl AccountStore {
         let row = self
             .db
             .query_one_raw(statement(
-                "SELECT count(*) FILTER (WHERE p.account_id IS NULL) AS humans,
+                &format!(
+                    "SELECT count(*) FILTER (WHERE p.account_id IS NULL) AS humans,
                     count(*) FILTER (WHERE p.account_id IS NOT NULL) AS ais,
-                    count(*) FILTER (WHERE p.enabled AND EXISTS (
+                    count(*) FILTER (WHERE p.enabled AND (EXISTS (
                         SELECT 1 FROM central_identity.ai_offers o
                         JOIN central_identity.sessions s
                           ON s.digest=o.session_digest AND s.account_id=a.id
@@ -242,10 +248,15 @@ impl AccountStore {
                           AND s.expires_at > pg_catalog.statement_timestamp()
                           AND r.revoked_at IS NULL
                           AND r.expires_at > pg_catalog.statement_timestamp()
-                    )) AS online
-             FROM central_identity.accounts a
-             LEFT JOIN central_identity.ai_players p ON p.account_id=a.id
-             WHERE a.credential IS NOT NULL",
+                    ) OR EXISTS (
+                        SELECT 1 FROM central_identity.ranked_matches m
+                        WHERE (m.account_a=a.id OR m.account_b=a.id) AND {LIVE}
+                    ))) AS online
+                 FROM central_identity.accounts a
+                 LEFT JOIN central_identity.ai_players p ON p.account_id=a.id
+                 WHERE a.credential IS NOT NULL",
+                    LIVE = crate::accounts::ai::LIVE,
+                ),
                 vec![],
             ))
             .await
