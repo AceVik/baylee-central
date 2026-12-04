@@ -301,7 +301,6 @@ fn head(page: Page, cx: &Context<'_>, meta: &Meta) -> impl IntoView + use<> {
             <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f5f2e9" />
             <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0f1b2d" />
             <meta name="referrer" content="no-referrer" />
-            <meta name="tdm-reservation" content="1" />
             <meta name="baylee-ranks" content=rank_urls_json />
             {preloads(page, lang, assets)}
             <link rel="stylesheet" href=assets.url("site.css") integrity=assets.integrity("site.css") />
