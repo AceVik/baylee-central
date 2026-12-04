@@ -117,7 +117,13 @@ test("what a field is for is behind its question mark, and a row of fields is fi
   await page.keyboard.press("Escape");
   await expect(words).toBeHidden();
   await expect(help).toBeFocused();
-  // the keyboard opens it too
+  // the keyboard opens it too, and what Escape closed stays closed while the focus stays
+  await help.press("Enter");
+  await expect(words).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(words).toBeHidden();
+  await page.waitForTimeout(1500);
+  await expect(words).toBeHidden();
   await help.press("Enter");
   await expect(words).toBeVisible();
   await page.keyboard.press("Escape");
