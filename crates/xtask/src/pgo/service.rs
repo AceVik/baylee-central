@@ -36,7 +36,7 @@ const READY: &str = "central: account listener at ";
 pub(super) const TRAINING: Load = Load {
     players: 16,
     rounds: 6,
-    pause_ms: 400,
+    pause_ms: 3_000,
     visitors: 2,
 };
 
@@ -227,6 +227,8 @@ pub(super) struct Report {
     pub(super) took: Duration,
     /// Each request kind's median time, by name.
     pub(super) medians: Vec<(String, u64)>,
+    /// Each refused request kind with its refusals by word (`busy: 3`), most first.
+    pub(super) refusals: Vec<(u64, String)>,
 }
 
 /// Puts `load` on `service` with `driver`, the run's accounts named `prefix`.
@@ -262,6 +264,7 @@ pub(super) fn put(
         busy: 0,
         took,
         medians: Vec::new(),
+        refusals: Vec::new(),
     };
     for line in text.lines() {
         let Ok(value) = serde_json::from_str::<Value>(line) else {
@@ -275,8 +278,12 @@ pub(super) fn put(
             (value["request"].as_str(), value["median_us"].as_u64())
         {
             report.medians.push((name.to_owned(), median));
+            if let Some(refused) = refusals(name, &value["refused"]) {
+                report.refusals.push(refused);
+            }
         }
     }
+    report.refusals.sort_unstable_by(|a, b| b.cmp(a));
     if !output.status.success() {
         let why = String::from_utf8_lossy(&output.stderr);
         for line in why.lines().take(8) {
@@ -312,6 +319,9 @@ pub(super) fn train(root: &Path, bin_dir: &Path, profile_file: &str) -> Result<(
             report.busy,
             report.took.as_secs_f64()
         );
+        for (_, line) in report.refusals.iter().take(6) {
+            println!("  refused: {line}");
+        }
         // A load that met mostly refusals trained the refusals.
         if report.refused * 4 > report.answered {
             return Err(Fail::new(
@@ -322,6 +332,18 @@ pub(super) fn train(root: &Path, bin_dir: &Path, profile_file: &str) -> Result<(
     })();
     let cleanup = rig.clean();
     after_cleanup(outcome, cleanup)
+}
+
+/// A request's refusals from its report line (`{"busy": 3, "rejected": 1}`):
+/// their total and `name busy 3, rejected 1`, or `None` when it had none.
+fn refusals(name: &str, refused: &Value) -> Option<(u64, String)> {
+    let kinds = refused.as_object()?;
+    let total: u64 = kinds.values().filter_map(Value::as_u64).sum();
+    let words: Vec<String> = kinds
+        .iter()
+        .filter_map(|(kind, count)| Some(format!("{kind} {}", count.as_u64()?)))
+        .collect();
+    (total > 0).then(|| (total, format!("{name} {}", words.join(", "))))
 }
 
 /// `--generate-secrets` as an operator runs it, into a pipe.
@@ -383,5 +405,16 @@ mod tests {
         let odd = "1 (a) b) S 1 1 1 0 -1 0 0 0 0 0 7 3 0 0";
         assert_eq!(cpu_of(odd), Some(Duration::from_millis(100)));
         assert_eq!(cpu_of("garbage"), None);
+    }
+
+    #[test]
+    fn names_a_requests_refusals() {
+        let refused = json!({ "busy": 3, "rejected": 1 });
+        assert_eq!(
+            refusals("social/chat/send", &refused),
+            Some((4, "social/chat/send busy 3, rejected 1".to_owned()))
+        );
+        assert_eq!(refusals("health", &json!({})), None);
+        assert_eq!(refusals("health", &Value::Null), None);
     }
 }

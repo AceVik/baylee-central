@@ -183,7 +183,7 @@ impl Transport for Native<'_> {
         }
         head.push_str("\r\n");
         let name = crate::tally::name(request);
-        if bearer.is_none() {
+        if bearer.is_none() || crate::tally::public(request) {
             crate::tally::pace();
         }
         let started = Instant::now();
@@ -242,7 +242,7 @@ impl<'a> Browser<'a> {
         }
         head.push_str("\r\n");
         let name = crate::tally::name(request);
-        if cookie.is_none() {
+        if cookie.is_none() || crate::tally::public(request) {
             crate::tally::pace();
         }
         let started = Instant::now();

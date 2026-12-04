@@ -47,6 +47,52 @@ These are engineering passes, not independent external audits. Separate agent
 reviews and their scope are recorded below. Release still needs independent review
 and operational/legal gates.
 
+## The service's profile and profiles per release, 4 December 2026
+
+Scope: `central-service` trained and built from the profile in `cargo xtask pgo`
+([xtask](xtask.md#profile-guided-builds-pgo)), the new `central-load` crate that
+drives it, `profile.yml` running for release tags and by hand instead of every
+commit on main, `release.yml` building from that profile, and the deploy hook
+waiting for a release's profile. No server code changed.
+
+Design pass: the assets are the service's behaviour, which a profile cannot change
+(the earlier pass below), and the machine the training runs on, a CI runner or a
+developer's computer. New risks: a training that reaches anything beyond loopback (the
+service asks Liberapay, the official gateway, a mailer, the picture worker and Tower
+when configured), real or identifying data in a training that a public profile names,
+a secret of the training's service in a log or an argument, a training that leaves
+the service's real work cold (sign-in and the database), and a deploy that waits
+without end for a profile that never comes. Invariants: the service runs in its
+deployed mode against an owned database over verified TLS, with nothing configured
+that leaves the machine; every name, password, message and deck is made up per run;
+secrets travel through pipes and standard input only; the database is removed with
+its container, also on failure; the hook's wait is bounded and only a deploy by hand of
+a tagged commit waits.
+
+Implementation pass: the configuration sets `funding.liberapay` false, points
+`official_address` at a loopback port that was closed again before the service
+starts, and names no mailer, picture worker or Tower; Web Push has its key, and no
+browser subscribes, so nothing is pushed out. `central-load` refuses a plan whose
+addresses are not loopback, reads it from standard input (at most 64 KiB), and keeps
+the bearer tokens it sees in `Zeroizing` strings; the bridge credential reaches it on
+standard input. The service's secrets come from `--generate-secrets` into a pipe, the
+logins of the database from the fixture into standard input, never an argument or a
+line of output; `central-load` prints only counts and times per request name. Requests
+without a session are paced below the service's global budget, so the training does
+not train the refusal of an exhausted budget, and it fails when more than a fifth of
+its requests are refused. The players' addresses are in `198.18.0.0/15` (RFC 2544),
+given as `X-Forwarded-For` from a loopback peer as Caddy gives them. Started servers
+run in a process group of their own and are stopped with `SIGINT`; the fixture's
+container is removed by `Database::clean`, which every path reaches. In CI the
+training job keeps its read-only token: `release.yml` grants write to the reusable
+`profile.yml`, whose training job asks for read only and whose publishing job
+builds nothing. The hook asks for the profile every two minutes for at most
+`PROFILE_WAIT_MINUTES` (50) and only when the phase is `manual` and a `v*` tag names
+the commit; a gateway's deploy and any other commit never wait.
+
+Adversarial pass: PLACEHOLDER-RUN. This is the implementing agent's engineering
+review, not an independent audit.
+
 ## Profile-guided builds, 28 November 2026
 
 Scope: `cargo xtask pgo` and its use in `release.yml` ([xtask](xtask.md#profile-guided-builds-pgo));

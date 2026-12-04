@@ -112,7 +112,7 @@ fn pictures(root: &Path, deployed: &Path, profiled: &Path) -> Result<()> {
 const SERVICE_LOAD: service::Load = service::Load {
     players: 12,
     rounds: 4,
-    pause_ms: 200,
+    pause_ms: 3_000,
     visitors: 1,
 };
 
@@ -132,7 +132,8 @@ const SERVICE_REQUESTS: [&str; 6] = [
 /// Both builds' `central-service` under the same load, taking turns, each
 /// started fresh on one migrated database: the CPU time the service used
 /// for the load (`/proc`, so the client's and PostgreSQL's time are not in
-/// it), the load's wall time, and some requests' median time.
+/// it) and some requests' median time. The load's wall time is its
+/// pauses and the players' proofs of work, and says nothing of the service.
 fn service(root: &Path, deployed: &Path, profiled: &Path) -> Result<()> {
     let driver = service::load_driver(root)?;
     let binaries = [
@@ -143,7 +144,6 @@ fn service(root: &Path, deployed: &Path, profiled: &Path) -> Result<()> {
     let run = crate::random::hex(2)?;
     let outcome = (|| -> Result<()> {
         let mut cpu = [Vec::new(), Vec::new()];
-        let mut wall = [Vec::new(), Vec::new()];
         let mut requests: Vec<[Vec<Duration>; 2]> = SERVICE_REQUESTS
             .iter()
             .map(|_| [Vec::new(), Vec::new()])
@@ -164,7 +164,6 @@ fn service(root: &Path, deployed: &Path, profiled: &Path) -> Result<()> {
                 if let (Some(before), Some(after)) = (before, after) {
                     cpu[which].push(after.saturating_sub(before));
                 }
-                wall[which].push(report.took);
                 for (i, name) in SERVICE_REQUESTS.iter().enumerate() {
                     if let Some((_, us)) = report.medians.iter().find(|(n, _)| n == name) {
                         requests[i][which].push(Duration::from_micros(*us));
@@ -178,10 +177,6 @@ fn service(root: &Path, deployed: &Path, profiled: &Path) -> Result<()> {
                 verdict(&mut cpu)
             );
         }
-        println!(
-            "PGO compare, central-service's load end to end (median of {SERVICE_ROUNDS}): {}",
-            verdict(&mut wall)
-        );
         for (name, times) in SERVICE_REQUESTS.iter().zip(requests.iter_mut()) {
             if times.iter().all(|t| !t.is_empty()) {
                 println!(

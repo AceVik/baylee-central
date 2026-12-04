@@ -327,6 +327,13 @@ fn asking(index: usize, players: usize) -> impl Iterator<Item = usize> {
         .map(move |step| (index + players - step) % players)
 }
 
+/// Where in `pause` player `index` of `players` begins its rounds.
+fn stagger(index: usize, players: usize, pause: Duration) -> Duration {
+    let at = u32::try_from(index).unwrap_or(u32::MAX);
+    let of = u32::try_from(players.max(1)).unwrap_or(u32::MAX);
+    pause / of * at.min(of)
+}
+
 fn dm(a: u32, b: u32) -> String {
     let (low, high) = if a < b { (a, b) } else { (b, a) };
     format!("dm:{low:04x}:{high:04x}")
@@ -382,6 +389,9 @@ pub fn run(index: usize, table: &Table) -> Step {
             cursor: 0,
             queued: None,
         };
+        // Players do not sit down in step: each begins its rounds at its own
+        // point of the first pause, as people who came in at different times.
+        thread::sleep(stagger(index, table.players, table.pause));
         for round in 0..table.rounds {
             seat.evening(round);
             web_round(&web, &cookie, round);
@@ -476,10 +486,16 @@ impl Seat<'_> {
         } else {
             Choice::Online
         };
-        let _ = session.set_presence(client, choice);
+        // A choice is sent when it changes and read back at a dial: the
+        // session has ten of both a minute (`central-identity` `live.rs`).
+        if matches!(round % 4, 0 | 3) {
+            let _ = session.set_presence(client, choice);
+        }
         let activity = (!round.is_multiple_of(2)).then_some(Activity::Playing);
         let _ = session.report_presence(client, activity, false, None);
-        let _ = session.presence_choice(client);
+        if round.is_multiple_of(2) {
+            let _ = session.presence_choice(client);
+        }
         // Contacts and the chat directory, as the membership refresh reads them.
         let _ = session.contacts(client);
         let mut directory = vec![self.tag];
@@ -632,9 +648,11 @@ fn web_round(web: &Browser<'_>, cookie: &Token, round: usize) {
             },
             Some(cookie),
         );
+        // The website's ranked page reads the public ladder; the account's own
+        // ranked data is the game client's (`browser_operation`).
         let _ = web.answer(
             &Request::Ranked {
-                request: ranked_api::Request::OwnProfile { season: None },
+                request: ranked_api::Request::Seasons { before: None },
             },
             Some(cookie),
         );
@@ -644,6 +662,15 @@ fn web_round(web: &Browser<'_>, cookie: &Token, round: usize) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn players_begin_spread_over_the_pause() {
+        let pause = Duration::from_millis(1600);
+        assert_eq!(stagger(0, 16, pause), Duration::ZERO);
+        assert_eq!(stagger(4, 16, pause), Duration::from_millis(400));
+        assert_eq!(stagger(15, 16, pause), Duration::from_millis(1500));
+        assert_eq!(stagger(3, 0, pause), pause);
+    }
 
     #[test]
     fn friendships_pair_up_both_ways() {

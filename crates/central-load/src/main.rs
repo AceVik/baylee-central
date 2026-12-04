@@ -58,6 +58,9 @@ struct Plan {
 
 /// The most players: each is a place of its own and four threads at most.
 const MOST_PLAYERS: usize = 200;
+/// The most visitors: each takes a thousand addresses of its own below the
+/// official gateway's (`others.rs`).
+const MOST_VISITORS: usize = 8;
 
 fn read_plan() -> Result<Plan, String> {
     let mut bytes = Vec::new();
@@ -75,6 +78,7 @@ fn read_plan() -> Result<Plan, String> {
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-');
     if !prefix_ok
         || !(2..=MOST_PLAYERS).contains(&plan.players)
+        || plan.visitors > MOST_VISITORS
         || plan.rounds == 0
         || !plan.native.ip().is_loopback()
         || !plan.browser.ip().is_loopback()
@@ -110,7 +114,7 @@ fn main() -> ExitCode {
     {
         let (table, done, bridge) = (Arc::clone(&table), Arc::clone(&done), Arc::clone(&bridge));
         others.push(thread::spawn(move || {
-            others::official(&table, &bridge, &done)
+            others::official(&table, &bridge, &done);
         }));
     }
     for index in 0..plan.visitors {

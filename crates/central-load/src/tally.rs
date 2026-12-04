@@ -28,6 +28,14 @@ pub fn pace() {
     std::thread::sleep(wait);
 }
 
+/// Whether `request` draws on the public budget although a session comes
+/// with it: the ranked ladder's reads, which the service counts as public
+/// whatever token they carry (`central-identity` `limits.rs`, `class`).
+#[must_use]
+pub fn public(request: &Request) -> bool {
+    matches!(request, Request::Ranked { request } if request.is_public())
+}
+
 /// A request's name as the wire spells it, with the inner command where
 /// there is one: `social/chat/send`, `ranked/board`, `login_start`.
 #[must_use]
@@ -178,6 +186,19 @@ mod tests {
             request: central_api::ranked::Request::Status,
         };
         assert!(name(&ranked).starts_with("ranked"), "{}", name(&ranked));
+    }
+
+    #[test]
+    fn the_ladder_is_public_with_a_session_too() {
+        let seasons = Request::Ranked {
+            request: central_api::ranked::Request::Seasons { before: None },
+        };
+        assert!(public(&seasons));
+        let own = Request::Ranked {
+            request: central_api::ranked::Request::OwnProfile { season: None },
+        };
+        assert!(!public(&own));
+        assert!(!public(&Request::Logout));
     }
 
     #[test]

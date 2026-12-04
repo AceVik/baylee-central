@@ -1,6 +1,6 @@
 //! Who else asks Central while players play: the official gateway beside
 //! it, with the bridge credential (the key set, its revocations, the
-//! challenges' inventory, its ranked availability), and visitors of the
+//! challenges' inventory), and visitors of the
 //! website and of the client's start screen, without a session (the public
 //! figures, the gateway directory, the ladders, the tasks, public profiles,
 //! names that are no account and passwords that are wrong).
@@ -47,22 +47,18 @@ pub fn official(table: &Table, bridge: &Token, done: &AtomicBool) {
             },
             Some(bridge.into()),
         );
-        let _ = gateway.exchange(
-            &Request::RankedHost {
-                request: ranked_api::HostRequest::Ready { capacity: 8 },
-            },
-            Some(bridge.into()),
-        );
         thread::sleep(Duration::from_millis(500));
     }
 }
 
 /// Visitor `index` until `done`: the pages and the start screen.
 pub fn visitor(table: &Table, index: usize, done: &AtomicBool) {
-    let place = crate::http::place(10_000 + index);
-    let visitor = Native::new(table.native, place, &table.tally);
     let mut round = 0_usize;
     while !done.load(Ordering::Acquire) {
+        // Each round is another person, from another address, as the
+        // service's budget for one address (600 a minute) expects.
+        let place = crate::http::place(10_000 + index * 1_000 + round % 1_000);
+        let visitor = Native::new(table.native, place, &table.tally);
         let _ = visitor.get("/health/live");
         let _ = central_client::public_figures(&visitor, None);
         let _ = central_client::public_population(&visitor);
@@ -113,6 +109,7 @@ pub fn visitor(table: &Table, index: usize, done: &AtomicBool) {
             let _ = visitor.exchange(&Request::LoginStart { identity, message }, None);
         }
         round += 1;
-        thread::sleep(Duration::from_millis(250));
+        // A person reads what the page shows before the next one comes.
+        thread::sleep(Duration::from_millis(1_000));
     }
 }
