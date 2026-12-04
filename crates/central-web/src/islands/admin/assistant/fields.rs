@@ -300,6 +300,12 @@ mod tests {
             with(|f| f.base_url = "http://api.deepseek.com".into()),
             Some(Wrong::Url)
         );
+        // A model server on Central's machine or its private network is
+        // plain HTTP with a port; its key is another host's than DeepSeek's.
+        assert_eq!(
+            with(|f| f.base_url = "http://127.0.0.1:1234/v1".into()),
+            Some(Wrong::KeyOtherHost)
+        );
         assert_eq!(with(|f| f.model = "a b".into()), Some(Wrong::Model));
         assert_eq!(
             with(|f| f.provider = "see www.example.com".into()),

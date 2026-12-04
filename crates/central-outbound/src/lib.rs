@@ -6,10 +6,15 @@
 //! the connector dials, so there is no second lookup a name could answer differently, and
 //! one private address among a name's answers refuses the whole name.
 //!
-//! There is one exception, and it is a named one: a [`Pin`] gives one exact host one address
-//! on this machine or its network, set by the operator. The URL, the name sent in TLS and the
-//! certificate check stay what they were, so it is the same verified HTTPS to another address.
-//! No other name reaches a private address, with or without a pin.
+//! There are two exceptions, and each is a named one. A [`Pin`] gives one exact host one
+//! address on this machine or its network, set by the operator. The URL, the name sent in TLS
+//! and the certificate check stay what they were, so it is the same verified HTTPS to another
+//! address. No other name of an [`agent`] reaches a private address, with or without a pin.
+//!
+//! A [`local_agent`] is the mirror image, for the assistant's model server where an
+//! administrator names one on this machine or a network it reaches privately (LM Studio,
+//! llama.cpp, a host across a VPN): plain HTTP is allowed, and only such addresses are dialled,
+//! never a public one and never a link-local one, however a name answers.
 #![forbid(unsafe_code)]
 use std::{
     net::{IpAddr, SocketAddr},
@@ -61,6 +66,21 @@ fn local(ip: IpAddr) -> bool {
     }
 }
 
+/// Whether a [`local_agent`] dials an address: one of this machine or a network it reaches
+/// privately (loopback, private, the shared space `100.64/10` VPNs number their peers in,
+/// unique local IPv6), however it is spelled. Never link-local, where a cloud host answers
+/// about itself, nor unspecified, multicast or public.
+#[must_use]
+pub fn reachable_locally(ip: IpAddr) -> bool {
+    match ip.to_canonical() {
+        IpAddr::V4(v4) => {
+            let [a, b, ..] = v4.octets();
+            local(ip) || (a == 100 && (64..=127).contains(&b))
+        }
+        IpAddr::V6(_) => local(ip),
+    }
+}
+
 /// The limits of one kind of call.
 #[derive(Clone)]
 pub struct Limits {
@@ -74,14 +94,24 @@ pub struct Limits {
     pub pin: Option<Pin>,
 }
 
+/// Which addresses an agent dials.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Reach {
+    /// Public ones only ([`public`]).
+    Public,
+    /// This machine's and its private networks' only ([`reachable_locally`]).
+    Local,
+}
+
 #[derive(Debug)]
-struct PublicResolver<R> {
+struct HeldResolver<R> {
     inner: R,
     port: Option<u16>,
     pin: Option<Pin>,
+    reach: Reach,
 }
 
-impl<R: Resolver> Resolver for PublicResolver<R> {
+impl<R: Resolver> Resolver for HeldResolver<R> {
     fn resolve(
         &self,
         uri: &Uri,
@@ -95,11 +125,15 @@ impl<R: Resolver> Resolver for PublicResolver<R> {
             addresses.push(pin.address);
             return Ok(addresses);
         }
+        let reachable = match self.reach {
+            Reach::Public => public,
+            Reach::Local => reachable_locally,
+        };
         let addresses = self.inner.resolve(uri, config, timeout)?;
         if addresses.is_empty()
             || addresses
                 .iter()
-                .any(|a| !public(a.ip()) || self.port.is_some_and(|port| a.port() != port))
+                .any(|a| !reachable(a.ip()) || self.port.is_some_and(|port| a.port() != port))
         {
             return Err(Error::HostNotFound);
         }
@@ -141,8 +175,21 @@ pub fn public(ip: IpAddr) -> bool {
 /// An agent held to the rule, within `limits`.
 #[must_use]
 pub fn agent(limits: Limits) -> Agent {
+    held(limits, Reach::Public)
+}
+
+/// An agent for a server an administrator named on this machine or a network it reaches
+/// privately, within `limits`: plain HTTP is allowed, and only [`reachable_locally`]
+/// addresses are dialled, so no name reaches the public internet or a link-local address
+/// through it. No proxy and no redirect, as for every agent.
+#[must_use]
+pub fn local_agent(limits: Limits) -> Agent {
+    held(limits, Reach::Local)
+}
+
+fn held(limits: Limits, reach: Reach) -> Agent {
     let config = Agent::config_builder()
-        .https_only(true)
+        .https_only(reach == Reach::Public)
         .proxy(None)
         .max_redirects(0)
         .timeout_global(Some(limits.total))
@@ -153,10 +200,11 @@ pub fn agent(limits: Limits) -> Agent {
     Agent::with_parts(
         config,
         DefaultConnector::default(),
-        PublicResolver {
+        HeldResolver {
             inner: DefaultResolver::default(),
             port: limits.port,
             pin: limits.pin,
+            reach,
         },
     )
 }
@@ -192,10 +240,21 @@ mod tests {
         port: Option<u16>,
         pin: Option<Pin>,
     ) -> Result<Vec<SocketAddr>, Error> {
-        let resolver = PublicResolver {
+        answered_within(Reach::Public, url, answers, port, pin)
+    }
+
+    fn answered_within(
+        reach: Reach,
+        url: &str,
+        answers: &[&str],
+        port: Option<u16>,
+        pin: Option<Pin>,
+    ) -> Result<Vec<SocketAddr>, Error> {
+        let resolver = HeldResolver {
             inner: Answers(answers.iter().map(|a| a.parse().unwrap()).collect()),
             port,
             pin,
+            reach,
         };
         let uri: Uri = url.parse().unwrap();
         let config = Agent::config_builder().build();
@@ -534,5 +593,108 @@ mod tests {
         assert!(agent.post("https://gateway.example/x").send("x").is_err());
         let (_, from) = listener.accept().expect("HTTPS reaches the pinned address");
         assert!(from.ip().is_loopback());
+    }
+
+    #[test]
+    fn a_local_agent_dials_this_machine_and_private_networks_alone() {
+        for ip in [
+            "127.0.0.1",
+            "127.255.255.254",
+            "10.0.0.1",
+            "172.16.0.1",
+            "172.31.255.255",
+            "192.168.178.20",
+            "100.64.0.0",
+            "100.127.255.255",
+            "::1",
+            "::ffff:127.0.0.1",
+            "::ffff:192.168.0.1",
+            "fc00::1",
+            "fd7a:115c:a1e0::1",
+        ] {
+            assert!(reachable_locally(ip.parse().unwrap()), "{ip}");
+        }
+        for ip in [
+            "8.8.8.8",
+            "100.63.255.255",
+            "100.128.0.0",
+            "172.15.255.255",
+            "172.32.0.0",
+            "169.254.169.254",
+            "0.0.0.0",
+            "224.0.0.1",
+            "255.255.255.255",
+            "::",
+            "fe80::1",
+            "ff02::1",
+            "::ffff:169.254.169.254",
+            "::ffff:8.8.8.8",
+            "2606:4700:4700::1111",
+        ] {
+            assert!(!reachable_locally(ip.parse().unwrap()), "{ip}");
+        }
+        let local = |answers: &[&str]| {
+            answered_within(
+                Reach::Local,
+                "http://localhost:1234/v1",
+                answers,
+                None,
+                None,
+            )
+        };
+        assert_eq!(local(&["127.0.0.1:1234", "[::1]:1234"]).unwrap().len(), 2);
+        // A public or a link-local answer refuses the whole name, wherever it stands.
+        assert!(local(&["127.0.0.1:1234", "8.8.8.8:1234"]).is_err());
+        assert!(local(&["169.254.169.254:80"]).is_err());
+        assert!(local(&[]).is_err());
+        // And a public agent still refuses what a local one dials.
+        assert!(answered("https://llm.example/v1", &["192.168.0.2:443"], None, None).is_err());
+    }
+
+    #[test]
+    fn a_local_agent_speaks_plain_http_to_this_machine_and_never_dials_out() {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let server = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut seen = [0_u8; 1024];
+            let read = stream.read(&mut seen).unwrap();
+            stream
+                .write_all(b"HTTP/1.1 200 OK\r\ncontent-length: 2\r\nconnection: close\r\n\r\nok")
+                .unwrap();
+            String::from_utf8_lossy(&seen[..read]).into_owned()
+        });
+        let agent = local_agent(Limits {
+            port: None,
+            total: Duration::from_secs(5),
+            connect: Duration::from_secs(5),
+            pin: None,
+        });
+        let mut response = agent
+            .post(&format!("http://127.0.0.1:{port}/v1/chat/completions"))
+            .send("x")
+            .unwrap();
+        assert_eq!(response.status().as_u16(), 200);
+        assert_eq!(response.body_mut().read_to_string().unwrap(), "ok");
+        assert!(
+            server
+                .join()
+                .unwrap()
+                .starts_with("POST /v1/chat/completions ")
+        );
+        // Refused before any connection: public and link-local literals.
+        for url in [
+            "http://8.8.8.8:1234/v1",
+            "https://8.8.8.8/v1",
+            "http://169.254.169.254/latest",
+            "http://[fe80::1]:1234/v1",
+            "http://0.0.0.0:1234/v1",
+        ] {
+            assert!(
+                matches!(agent.post(url).send("x"), Err(Error::HostNotFound)),
+                "{url}"
+            );
+        }
     }
 }

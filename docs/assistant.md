@@ -269,7 +269,7 @@ and one page of the administration, `/account/admin/assistant`.
 | --- | --- |
 | On | off by default; on needs a key and one tier offered |
 | Kind of API | DeepSeek, Gemini, OpenAI, OpenAI-compatible |
-| Base URL | `https://`, a lowercase DNS name with a dot, a path, no user, port, query or fragment, at most 200 characters, no trailing `/` |
+| Base URL | `https://` and a lowercase DNS name with a dot, or `http://` and a local host (`localhost`, a loopback, private or VPN address, below); then an optional port, a path, no user, query or fragment, at most 200 characters, no trailing `/` |
 | Model | 1 to 100 of `A-Z a-z 0-9 . _ : / -` |
 | Display name | one line of at most 40 characters, not link-shaped; players read it |
 | Key | 20 to 255 visible ASCII characters; write-only |
@@ -280,7 +280,28 @@ The kinds preset the form (DeepSeek `https://api.deepseek.com/v1`, Gemini
 `https://generativelanguage.googleapis.com/v1beta/openai`, OpenAI
 `https://api.openai.com/v1`); Central stores what was saved, and the kind
 decides only the token cap's name (§2). Every address is held to
-`central-outbound` at the call: public addresses, port 443, no redirect.
+`central-outbound` at the call: an `https://` one to public addresses on
+the port it names (443 without one), no redirect.
+
+**Local model servers (owner, 4.12.2026).** "Doch http lokal sollen
+zugelassen sein (lm studio z.B.)", also on the live host: LM Studio or a
+llama.cpp server can run on Central's own machine, and a model host such
+as acenb can be reached across a VPN. So a base URL may also be `http://`
+to `localhost`, a numeric loopback or private IPv4 address (`127/8`,
+`10/8`, `172.16/12`, `192.168/16`), the shared space VPNs number their
+peers in (`100.64/10`), or in brackets the IPv6 loopback or a unique local
+address (`fc00::/7`), each written as Rust prints it, with a port. A name
+other than `localhost` stays `https://`. At the call such a URL goes
+through `central-outbound`'s `local_agent`, which dials only those
+addresses, never a public one and never a link-local one (where a cloud
+host answers about itself), whatever `localhost` resolves to; an
+`https://` URL never reaches them. The key is bound to the host with its
+port, so a server on another port is another host. A local server is
+reached by whoever administers this page, which is why the page asks for a
+fresh sign-in: the reach is the same as the provider's, a `POST` of the
+chat request to `{base}/chat/completions`, a path no `?` or `#` can cut
+short, read only as a chat completion. The key stays required: a server
+that wants none ignores it, so any 20 characters do.
 
 **Who changes it.** An administrator, with a fresh sign-in for every
 change, as for a runner token: a new URL alone sends every player's text
@@ -326,8 +347,9 @@ every five minutes. A read that fails keeps what the desk holds.
 
 **Development.** `--dev-accounts-stdin` reads the same row from its own
 database. Its configuration may switch on a fake model instead (PR 3),
-since a model on the developer's machine is not a public HTTPS address;
-the production configuration has no such field.
+which calls nothing; the production configuration has no such field.
+Without it a development Central calls what the row names, a model server
+on the developer's machine (`http://127.0.0.1:1234/v1`) included.
 
 ## Order
 

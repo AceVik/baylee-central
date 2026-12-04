@@ -1,9 +1,9 @@
-//! What carries a call to the provider: over HTTPS through
-//! `central-outbound` in service, a fake in development and tests.
+//! What carries a call to the provider: through `central-outbound` in
+//! service, a fake in development and tests.
 
 use crate::provider::BODY_LIMIT;
 use central_api::assistant::settings::ProviderKey;
-use central_outbound::{Error, Limits, Timeout, agent};
+use central_outbound::{Error, Limits, Timeout, agent, local_agent};
 use std::time::Duration;
 use zeroize::Zeroizing;
 
@@ -47,9 +47,12 @@ pub trait Model: Send + Sync + 'static {
     fn call(&self, call: &Call<'_>) -> Result<Reply, Transport>;
 }
 
-/// The provider over HTTPS: port 443, a public address pinned at
-/// resolution, no redirect, no proxy, no cookie (`central-outbound`); the
-/// key in the `Authorization` header and nowhere else.
+/// The provider through `central-outbound`: an `https://` base URL at a
+/// public address only, an `http://` one (a model server on Central's own
+/// machine or a network it reaches privately, `BaseUrl::parse`) at such an
+/// address only, never link-local; each pinned at resolution, on the port
+/// the URL names, with no redirect, no proxy and no cookie. The key goes in
+/// the `Authorization` header and nowhere else.
 pub struct Outbound;
 
 /// The longest a connection to the provider may take to open.
@@ -67,12 +70,17 @@ fn transport(error: &Error) -> Transport {
 
 impl Model for Outbound {
     fn call(&self, call: &Call<'_>) -> Result<Reply, Transport> {
-        let agent = agent(Limits {
-            port: Some(443),
+        let limits = Limits {
+            port: None,
             total: call.within,
             connect: CONNECT.min(call.within),
             pin: None,
-        });
+        };
+        let agent = if call.url.starts_with("http://") {
+            local_agent(limits)
+        } else {
+            agent(limits)
+        };
         let header = Zeroizing::new(format!("Bearer {}", call.key.expose()));
         let mut response = agent
             .post(call.url)
@@ -111,5 +119,48 @@ mod tests {
         }
         assert_eq!(transport(&Error::HostNotFound), Transport::Failed);
         assert_eq!(transport(&Error::BodyExceedsLimit(1)), Transport::Failed);
+    }
+
+    #[test]
+    fn a_model_server_on_this_machine_is_called_over_plain_http_and_nothing_public_is() {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let server = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut seen = [0_u8; 2048];
+            let read = stream.read(&mut seen).unwrap();
+            stream
+                .write_all(b"HTTP/1.1 200 OK\r\ncontent-length: 2\r\nconnection: close\r\n\r\n{}")
+                .unwrap();
+            String::from_utf8_lossy(&seen[..read]).into_owned()
+        });
+        let key = ProviderKey::new("lm-studio-ignores-this-key".into()).unwrap();
+        let call = |url: &str| {
+            Outbound.call(&Call {
+                url,
+                key: &key,
+                body: b"{}",
+                within: Duration::from_secs(5),
+            })
+        };
+        let reply = call(&format!("http://127.0.0.1:{port}/v1/chat/completions")).unwrap();
+        assert_eq!(
+            (reply.status, reply.body.as_slice()),
+            (200, b"{}".as_slice())
+        );
+        let request = server.join().unwrap();
+        assert!(
+            request.starts_with("POST /v1/chat/completions "),
+            "{request}"
+        );
+        assert!(request.contains("Bearer lm-studio-ignores-this-key"));
+        // Plain HTTP to a public or a link-local address is refused before it is dialled.
+        for url in [
+            "http://8.8.8.8:1234/v1/chat/completions",
+            "http://169.254.169.254/v1/chat/completions",
+        ] {
+            assert_eq!(call(url).err(), Some(Transport::Failed), "{url}");
+        }
     }
 }

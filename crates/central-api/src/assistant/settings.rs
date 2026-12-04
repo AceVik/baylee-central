@@ -8,6 +8,7 @@
 use super::{Fault, MAX_PROVIDER_CHARS, MAX_WITHIN_SECS, Tier, dns_name, link_shaped, one_line};
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de};
 use std::fmt;
+use std::net::{Ipv4Addr, Ipv6Addr};
 use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
 
 /// The longest base URL, in characters.
@@ -154,8 +155,9 @@ pub struct Settings {
     pub enabled: bool,
     /// The kind of API.
     pub api: ApiKind,
-    /// `https://`, a DNS name, a path; no user, port, query, fragment or
-    /// trailing `/` ([`base_url_shape`]).
+    /// `https://` and a DNS name, or `http://` and a local host, then an
+    /// optional port and a path; no user, query, fragment or trailing `/`
+    /// ([`BaseUrl::parse`]).
     pub base_url: String,
     /// The model's name at the provider.
     pub model: String,
@@ -211,10 +213,18 @@ impl Settings {
         }
     }
 
-    /// The host of the base URL, which a key is bound to.
+    /// The host of the base URL, with its port where one is named, which a
+    /// key is bound to.
     #[must_use]
     pub fn host(&self) -> Option<&str> {
         base_url_host(&self.base_url)
+    }
+
+    /// Whether the base URL is a local one: `http://` to Central's own
+    /// machine or a network it reaches privately ([`local_host`]).
+    #[must_use]
+    pub fn local(&self) -> bool {
+        base_url_local(&self.base_url)
     }
 
     /// Holds every setting to its range. Whether a key is set is the
@@ -259,39 +269,137 @@ impl Settings {
     }
 }
 
-/// Whether `url` is a base URL Central calls: `https://`, a lower-case DNS
-/// name ([`dns_name`]), then nothing or a path of `A-Z a-z 0-9 . _ ~ - /`
-/// without an empty or `..` segment, no trailing `/`, at most
-/// [`MAX_BASE_URL_CHARS`] characters. Where it resolves is checked at the
-/// call: public addresses on port 443 only.
+/// Whether `url` is a base URL Central may call ([`BaseUrl::parse`]).
 #[must_use]
 pub fn base_url_shape(url: &str) -> bool {
-    if url.len() > MAX_BASE_URL_CHARS {
-        return false;
-    }
-    let Some(rest) = url.strip_prefix("https://") else {
-        return false;
-    };
-    let (host, path) = rest.split_once('/').unwrap_or((rest, ""));
-    dns_name(host)
-        && (path.is_empty()
-            || path.split('/').all(|segment| {
-                !segment.is_empty()
-                    && segment != ".."
-                    && segment != "."
-                    && segment.bytes().all(|b| {
-                        b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'~' | b'-')
-                    })
-            }))
+    BaseUrl::parse(url).is_some()
 }
 
-/// The host of a base URL of the right shape.
+/// The host of a base URL of the right shape, with its port where one is
+/// named: what a key is bound to.
 #[must_use]
 pub fn base_url_host(url: &str) -> Option<&str> {
-    if !base_url_shape(url) {
-        return None;
+    BaseUrl::parse(url).map(|base| base.authority)
+}
+
+/// Whether a base URL of the right shape is a local one (`http://`).
+#[must_use]
+pub fn base_url_local(url: &str) -> bool {
+    BaseUrl::parse(url).is_some_and(|base| base.local)
+}
+
+/// A base URL Central calls, taken apart.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BaseUrl<'a> {
+    /// `http://` to Central's own machine or a network it reaches privately,
+    /// not `https://` to a public name.
+    pub local: bool,
+    /// The host, with `:port` where one is named.
+    pub authority: &'a str,
+}
+
+impl<'a> BaseUrl<'a> {
+    /// Takes `url` apart if it is a base URL Central may call, at most
+    /// [`MAX_BASE_URL_CHARS`] characters:
+    ///
+    /// - `https://` and a lower-case DNS name ([`dns_name`]), or
+    /// - `http://` and a local host ([`local_host`]): `localhost`, or a
+    ///   numeric loopback, private or VPN address as Rust prints it, an
+    ///   IPv6 one in brackets (a model server on Central's own machine, or
+    ///   one it reaches over a private network or a VPN);
+    ///
+    /// then an optional port (1 to 65535, no leading zero), then nothing or
+    /// a path of `A-Z a-z 0-9 . _ ~ - /` without an empty, `.` or `..`
+    /// segment, no trailing `/`. No user, query or fragment. Where it
+    /// resolves is checked again at the call (`central-outbound`): only a
+    /// public address for `https`, only a local one for `http`.
+    #[must_use]
+    pub fn parse(url: &'a str) -> Option<Self> {
+        if url.len() > MAX_BASE_URL_CHARS {
+            return None;
+        }
+        let (local, rest) = match url.strip_prefix("https://") {
+            Some(rest) => (false, rest),
+            None => (true, url.strip_prefix("http://")?),
+        };
+        let (authority, path) = rest.split_once('/').unwrap_or((rest, ""));
+        let host = without_port(authority)?;
+        let host_ok = if local {
+            local_host(host)
+        } else {
+            dns_name(host)
+        };
+        (host_ok && plain_path(path)).then_some(Self { local, authority })
     }
-    url.strip_prefix("https://")?.split('/').next()
+}
+
+/// `authority`'s host, when what follows it is nothing or `:` and a port of
+/// 1 to 65535 without a leading zero.
+fn without_port(authority: &str) -> Option<&str> {
+    let (host, port) = if authority.starts_with('[') {
+        let end = authority.find(']')? + 1;
+        let (host, rest) = authority.split_at(end);
+        if rest.is_empty() {
+            return Some(host);
+        }
+        (host, rest.strip_prefix(':')?)
+    } else {
+        match authority.split_once(':') {
+            Some(parts) => parts,
+            None => return Some(authority),
+        }
+    };
+    let digits = (1..=5).contains(&port.len())
+        && port.bytes().all(|b| b.is_ascii_digit())
+        && !port.starts_with('0');
+    (digits && port.parse::<u16>().is_ok()).then_some(host)
+}
+
+/// Whether `host` names this machine or a network it reaches privately:
+/// `localhost`, a loopback or private IPv4 address (`127/8`, `10/8`,
+/// `172.16/12`, `192.168/16`) or one of the shared space VPNs number their
+/// peers in (`100.64/10`), or in brackets the IPv6 loopback or a unique
+/// local one (`fc00::/7`), each written as Rust prints it. Never link-local
+/// (where a cloud host answers about itself), unspecified, mapped or public.
+#[must_use]
+pub fn local_host(host: &str) -> bool {
+    if host == "localhost" {
+        return true;
+    }
+    if let Some(inner) = host.strip_prefix('[').and_then(|h| h.strip_suffix(']')) {
+        return inner
+            .parse::<Ipv6Addr>()
+            .is_ok_and(|ip| ip.to_string() == inner && local_ipv6(ip));
+    }
+    host.parse::<Ipv4Addr>()
+        .is_ok_and(|ip| ip.to_string() == host && local_ipv4(ip))
+}
+
+/// Loopback, private, or the shared space `100.64/10`.
+#[must_use]
+pub fn local_ipv4(ip: Ipv4Addr) -> bool {
+    let [a, b, ..] = ip.octets();
+    ip.is_loopback() || ip.is_private() || (a == 100 && (64..=127).contains(&b))
+}
+
+/// Loopback, or unique local (`fc00::/7`).
+#[must_use]
+pub fn local_ipv6(ip: Ipv6Addr) -> bool {
+    ip.is_loopback() || ip.segments()[0] & 0xfe00 == 0xfc00
+}
+
+/// Nothing, or segments of `A-Z a-z 0-9 . _ ~ -` that are neither empty nor
+/// `.` nor `..`.
+fn plain_path(path: &str) -> bool {
+    path.is_empty()
+        || path.split('/').all(|segment| {
+            !segment.is_empty()
+                && segment != ".."
+                && segment != "."
+                && segment
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'~' | b'-'))
+        })
 }
 
 /// Whether `model` is 1 to [`MAX_MODEL_CHARS`] of `A-Z a-z 0-9 . _ : / -`.
