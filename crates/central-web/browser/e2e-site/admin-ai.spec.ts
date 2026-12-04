@@ -69,7 +69,9 @@ test("a limit is typed or chosen from the powers of two, and one out of its rang
   await expect(seats).toHaveAttribute("aria-describedby", "ai-global-seats-range ai-global-seats-hint");
   // opened to choose from: the range's ends and the powers of two between them, the standing one marked
   await seats.click();
-  await expect(offered(page, "AI seats at once")).toHaveText([/^0/, /^1$/, /^2$/, /^4/, /^8/, /^16/, /^32/]);
+  await expect(offered(page, "AI seats at once").locator(".ac-item-label")).toHaveText(["0", "1", "2", "4", "8", "16", "32"]);
+  // every power of two between the ends names its exponent, 1 and 2 too
+  await expect(offered(page, "AI seats at once").locator("small")).toHaveText(["minimum", "2⁰", "2¹", "2²", "2³", "2⁴", "maximum"]);
   await expect(offered(page, "AI seats at once").nth(4).locator(".icon")).toHaveCount(1);
   await offered(page, "AI seats at once").nth(5).click();
   await expect(seats).toHaveValue("16");

@@ -151,8 +151,8 @@ test("the keyboard walks the calendar, Escape closes it, and what is typed is re
   await expect(marked).toHaveText("1");
   await page.keyboard.press("PageUp");
   await head(pop, /^May\s*1998$/);
+  // Enter takes the day the keys moved to, even pressed before the focus has followed
   await page.keyboard.press("End");
-  await expect(marked).toHaveText("31");
   await page.keyboard.press("Enter");
   await expect(field(page)).toHaveValue("05/31/1998");
   await expect(pop).toBeHidden();
@@ -173,6 +173,15 @@ test("the keyboard walks the calendar, Escape closes it, and what is typed is re
   await pop.getByRole("button", { name: "Previous year" }).click();
   await pop.locator(".dp-months .dp-cell").nth(11).click();
   await head(pop, /^December\s*1999$/);
+  // in the years and the months too, Enter takes what the keys moved to, even pressed at once
+  await pop.getByTitle("Choose year").click();
+  await pop.locator(".dp-years [data-dp-focus]").focus();
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  await head(pop, /^2007$/);
+  await page.keyboard.press("Home");
+  await page.keyboard.press("Enter");
+  await head(pop, /^January\s*2007$/);
   // Escape closes it, takes nothing, and the focus is the button's again
   await page.keyboard.press("Escape");
   await expect(pop).toBeHidden();

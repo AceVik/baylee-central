@@ -928,10 +928,24 @@ fn calendar_header(state: PickerState) -> AnyView {
     }
 }
 
+/// Whether a key chooses what the grid's cursor stands on (Enter, the space
+/// bar). The grid answers it from its own cursor, not by the button that
+/// has the focus: an arrow, End or Page moves the cursor at once but the
+/// focus only after the next render, and Enter pressed between the two must
+/// not choose the cell the cursor has already left.
+fn chooses(ev: &leptos::ev::KeyboardEvent) -> bool {
+    matches!(ev.key().as_str(), "Enter" | " ") && !(ev.alt_key() || ev.ctrl_key() || ev.meta_key())
+}
+
 fn handle_day_keydown(state: PickerState, ev: &leptos::ev::KeyboardEvent) {
     let y = state.view_year.get_untracked();
     let m = state.view_month.get_untracked();
     let d = state.focused_day.get_untracked();
+    if chooses(ev) {
+        ev.prevent_default();
+        state.select_ymd(y, m, d.min(time::days_in_month(y, m)));
+        return;
+    }
     let next = match ev.key().as_str() {
         "ArrowLeft" => Some(step_days(y, m, d, -1)),
         "ArrowRight" => Some(step_days(y, m, d, 1)),
@@ -960,6 +974,13 @@ fn handle_month_keydown(state: PickerState, ev: &leptos::ev::KeyboardEvent) {
     let y = state.view_year.get_untracked();
     let m = state.view_month.get_untracked();
     let d = state.focused_day.get_untracked();
+    if chooses(ev) {
+        // the cursor's month is the month shown: its days
+        ev.prevent_default();
+        state.mode.set(ViewMode::Days);
+        state.focus_grid_cell();
+        return;
+    }
     let next = match ev.key().as_str() {
         "ArrowLeft" => Some(shift_months(y, m, d, -1)),
         "ArrowRight" => Some(shift_months(y, m, d, 1)),
@@ -982,6 +1003,14 @@ fn handle_year_keydown(state: PickerState, ev: &leptos::ev::KeyboardEvent) {
     let y = state.view_year.get_untracked();
     let m = state.view_month.get_untracked();
     let d = state.focused_day.get_untracked();
+    if chooses(ev) {
+        // the cursor's year (never past the last one) is the year shown: its months
+        ev.prevent_default();
+        state.set_cursor_ymd(y.clamp(MIN_YEAR, MAX_YEAR), m, d);
+        state.mode.set(ViewMode::Months);
+        state.focus_grid_cell();
+        return;
+    }
     let start = decade_start(y);
     let end = (start + 11).min(MAX_YEAR);
     let next_y = match ev.key().as_str() {
