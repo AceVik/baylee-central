@@ -207,7 +207,7 @@ fn every_setting_is_held_to_its_range() {
 
 /// The widest settings pass (owner, 4.12.2026: higher limits): each number
 /// at the top of its range, which the database's CHECKs repeat (migration
-/// 000061) and its columns hold.
+/// 000063) and its columns hold.
 #[test]
 fn the_top_of_every_range_passes() {
     let mut widest = Settings::default();

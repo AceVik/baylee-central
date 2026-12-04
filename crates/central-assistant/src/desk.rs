@@ -272,8 +272,10 @@ impl<M: Model> Shared<M> {
         let within = Duration::from_secs(Limits::of(settings, tier, ask.task()).within_secs.into());
         let url = provider::url(settings);
         let body = provider::body(settings, tier, ask.task(), prompt);
+        let dialect = provider::dialect(settings);
         let call = Call {
             url: &url,
+            dialect,
             key: configured.key.as_ref(),
             body: &body,
             within,
@@ -281,7 +283,7 @@ impl<M: Model> Shared<M> {
         let outcome = match self.model.call(&call) {
             Err(Transport::Timeout) => Err(Failure::of(Cause::Timeout, false)),
             Err(Transport::Failed) => Err(Failure::of(Cause::Unavailable, true)),
-            Ok(reply) => provider::read(reply.status, &reply.body).and_then(|content| {
+            Ok(reply) => provider::read(dialect, reply.status, &reply.body).and_then(|content| {
                 let tokens = (content.tokens_in, content.tokens_out);
                 read::answer(ask, &content.text)
                     .map(|answer| (answer, tokens))

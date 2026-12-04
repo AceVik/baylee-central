@@ -1,5 +1,5 @@
 //! Migration 000059's assistant settings, with 000060's local servers and
-//! 000061's wider limits: an administrator reads the defaults and saves
+//! 000063's wider limits: an administrator reads the defaults and saves
 //! with a fresh sign-in; a kept key never follows the base URL to another
 //! host (or port), nor is a seal stored for a host it was not made for; the
 //! key is optional; the top of every range is saved and one past it is
@@ -159,7 +159,7 @@ pub(super) async fn run(store: &AccountStore, operator: &DatabaseConnection, key
         .unwrap();
 }
 
-/// The top of every range migration 000061 widened is saved and read back
+/// The top of every range migration 000063 widened is saved and read back
 /// as it was said, the key kept.
 async fn widest(store: &AccountStore, cookie: &Token, mut settings: Settings, revision: &mut i64) {
     for tier in &mut settings.tiers {
@@ -218,10 +218,14 @@ async fn guarded(operator: &DatabaseConnection) {
             "assistant_settings_base_url_check",
         ),
         (
+            "UPDATE central_identity.assistant_settings SET api = 'claude'",
+            "assistant_settings_api_check",
+        ),
+        (
             "INSERT INTO central_identity.assistant_settings (singleton) VALUES (false)",
             "assistant_settings_singleton_check",
         ),
-        // One past the top of each range migration 000061 widened.
+        // One past the top of each range migration 000063 widened.
         (
             "UPDATE central_identity.assistant_settings SET low_tokens = 131073",
             "assistant_settings_low_tokens_check",
@@ -397,6 +401,7 @@ async fn moving_host(store: &AccountStore, cookie: &Token, revision: &mut i64) {
             .await,
         Ok(*revision)
     );
+    anthropic(store, cookie, revision).await;
     *revision += 1;
     assert_eq!(
         store
@@ -408,6 +413,27 @@ async fn moving_host(store: &AccountStore, cookie: &Token, revision: &mut i64) {
         store.admin_assistant_settings(cookie).await.unwrap();
     assert_eq!(settings, Settings::default());
     assert!(key.is_none());
+}
+
+/// Anthropic's Messages API is a kind the row holds and reads back.
+async fn anthropic(store: &AccountStore, cookie: &Token, revision: &mut i64) {
+    let anthropic = Settings {
+        enabled: true,
+        api: ApiKind::Anthropic,
+        base_url: "https://api.anthropic.com/v1".into(),
+        provider: "Anthropic".into(),
+        model: MODEL.into(),
+        ..Settings::default()
+    };
+    *revision += 1;
+    assert_eq!(
+        store
+            .set_assistant_settings(cookie, &anthropic, KeyWrite::Keep)
+            .await,
+        Ok(*revision)
+    );
+    let held = store.admin_assistant_settings(cookie).await.unwrap();
+    assert_eq!(held.settings, anthropic);
 }
 
 /// A sign-in older than half an hour reads but does not save.
@@ -460,6 +486,7 @@ async fn audited(operator: &DatabaseConnection, admin: Identity, saves: i64) {
             "set@127.0.0.1:1234",
             "removed@api.openai.com",
             "kept@127.0.0.1:1235",
+            "kept@api.anthropic.com",
             "kept@api.deepseek.com",
         ]
     );

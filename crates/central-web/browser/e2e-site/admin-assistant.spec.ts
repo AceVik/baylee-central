@@ -42,6 +42,8 @@ test("the settings are read into the figures and the form, and a number out of i
   await expect(page.locator("#assistant-high-tokens")).toHaveValue("8192");
   await expect(page.locator("#assistant-medium-effort")).toHaveValue("medium");
   await expect(page.locator("#assistant-key")).toHaveValue("");
+  // the key is optional, and the field says so (owner, 4.12.2026)
+  await expect(page.getByLabel("API key (optional)")).toHaveAttribute("id", "assistant-key");
   await expect(page.locator("#assistant-key")).toHaveAttribute("type", "password");
   await expect(page.locator("#assistant-key")).toHaveAttribute("autocomplete", "off");
   await expect(page.locator("#assistant-key-hint")).toHaveText(NO_KEY);
@@ -214,6 +216,9 @@ test("another kind fills in its address and name, and a key stays with the host 
   const w = world({ assistant: stored });
   const { seen, problems } = await open(page, w, PAGE);
   await expect(page.locator("#assistant-changed")).toContainText("Last saved");
+  await page.locator("#assistant-api").selectOption("anthropic");
+  await expect(page.locator("#assistant-base-url")).toHaveValue("https://api.anthropic.com/v1");
+  await expect(page.locator("#assistant-name")).toHaveValue("Anthropic");
   await page.locator("#assistant-api").selectOption("gemini");
   await expect(page.locator("#assistant-base-url")).toHaveValue("https://generativelanguage.googleapis.com/v1beta/openai");
   await expect(page.locator("#assistant-name")).toHaveValue("Google Gemini");

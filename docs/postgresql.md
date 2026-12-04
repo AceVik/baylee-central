@@ -471,9 +471,33 @@ resolves; the CHECK, as before, only its scheme.
   `DELETE FROM public.seaql_migrations WHERE version =
   'm20261204_000060_assistant_local_servers';`.
 
-## Wider limits for the assistant (migration 000061)
+## Anthropic for the assistant (migration 000062)
 
-`m20261204_000061_assistant_wider_limits` (owner, 4.12.2026; [the
+`m20261204_000062_assistant_anthropic` (owner, 4.12.2026; [the
+assistant](assistant.md) §2, §8) replaces one CHECK of
+`central_identity.assistant_settings` in one `ALTER TABLE`:
+`assistant_settings_api_check` is dropped and added again so that `api` may
+be `anthropic` beside `deep_seek`, `gemini`, `open_ai` and `compatible`. No
+row, column, default or grant changes, so the saved settings and the sealed
+key stay.
+
+- **Earlier binaries** start on the migrated schema while the row holds
+  another kind. One that finds `anthropic` in the row cannot read it: the
+  assistant offers nothing and the page cannot load the settings until the
+  kind is set back. Its own migration run refuses a history that names
+  000062.
+- **The way back, entirely,** with the previous binary in place:
+  `UPDATE central_identity.assistant_settings SET api = 'compatible',
+  enabled = false WHERE api = 'anthropic';`, `ALTER TABLE
+  central_identity.assistant_settings DROP CONSTRAINT
+  assistant_settings_api_check, ADD CONSTRAINT assistant_settings_api_check
+  CHECK (api IN ('deep_seek', 'gemini', 'open_ai', 'compatible'));` and
+  `DELETE FROM public.seaql_migrations WHERE version =
+  'm20261204_000062_assistant_anthropic';`.
+
+## Wider limits for the assistant (migration 000063)
+
+`m20261204_000063_assistant_wider_limits` (owner, 4.12.2026; [the
 assistant](assistant.md) §5) widens the range CHECKs of
 `central_identity.assistant_settings`, and nothing else: a tier's tokens
 256 to 131,072 (were 32,768) and seconds 5 to 1,024 (were 120), an
@@ -488,7 +512,7 @@ key stay.
   the old ranges as before. One that finds a number above its own range
   takes the row for no configuration it offers (its `Settings::check`
   refuses it) until the number is lowered; its own migration run refuses a
-  history that names 000061.
+  history that names 000063.
 - **The way back, entirely,** with the previous binary in place and every
   number within the old ranges again: the same `ALTER TABLE` with the old
   tops (`BETWEEN 256 AND 32768` for the three `*_tokens`, `BETWEEN 5 AND
@@ -496,4 +520,4 @@ key stay.
   `daily_per_account`, `BETWEEN 1 AND 32` for `running`, `BETWEEN 0 AND
   100000` for `daily_all`), which fails while a row holds a wider number,
   and `DELETE FROM public.seaql_migrations WHERE version =
-  'm20261204_000061_assistant_wider_limits';`.
+  'm20261204_000063_assistant_wider_limits';`.

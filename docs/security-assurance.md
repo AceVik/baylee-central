@@ -9036,7 +9036,7 @@ The owner asked for the administration's pages to be reworked: icons, figures, m
 assistant's limits with the powers of two to choose from, and a navigation that does not load the
 page again. The look is in [the website's design](website-design.md) ("Figures", "Number fields",
 "The app frame"), the limits in [the assistant](assistant.md) §5 and [PostgreSQL](postgresql.md)
-(migration 000061).
+(migration 000063).
 
 Design pass. Assets, as before: what only an administrator may read (accounts, the audit log,
 reports, the assistant's settings and its sealed key) and what only one may change. Callers: a

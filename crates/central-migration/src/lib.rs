@@ -35,7 +35,7 @@ macro_rules! migrations {
 
 /// Every migration, in the order they are applied. Append only: a database records
 /// the names it ran, and one it ran is never run again or removed.
-const MIGRATIONS: [Migration; 60] = migrations![
+const MIGRATIONS: [Migration; 61] = migrations![
     "m20261019_000001_pending_accounts",
     "m20261019_000002_native_accounts",
     "m20261019_000003_ticket_purpose",
@@ -95,7 +95,8 @@ const MIGRATIONS: [Migration; 60] = migrations![
     "m20261129_000058_ai_searches",
     "m20261202_000059_assistant_settings",
     "m20261204_000060_assistant_local_servers",
-    "m20261204_000061_assistant_wider_limits",
+    "m20261204_000062_assistant_anthropic",
+    "m20261204_000063_assistant_wider_limits",
 ];
 
 /// The history table exactly as `sea-orm-migration` 2.0.4 created it
@@ -219,7 +220,7 @@ mod tests {
 
     #[test]
     fn the_list_is_ordered_unique_and_shaped() {
-        assert_eq!(MIGRATIONS.len(), 60);
+        assert_eq!(MIGRATIONS.len(), 61);
         for pair in MIGRATIONS.windows(2) {
             // the history is read in this order, so the list must be in it too
             assert!(pair[0].name < pair[1].name, "{}", pair[1].name);
@@ -251,7 +252,7 @@ mod tests {
     #[test]
     fn only_the_list_s_beginning_is_a_history() {
         let all: Vec<&str> = MIGRATIONS.iter().map(|m| m.name).collect();
-        assert_eq!(pending(&[], &MIGRATIONS).map(<[_]>::len), Some(60));
+        assert_eq!(pending(&[], &MIGRATIONS).map(<[_]>::len), Some(61));
         assert_eq!(
             pending(&recorded(&all[..31]), &MIGRATIONS).map(|rest| rest[0].name),
             Some("m20261119_000033_presence")
@@ -589,6 +590,42 @@ mod tests {
         }
     }
 
+    /// Anthropic for the assistant: the `api` column's CHECK takes one kind
+    /// more, keeps the four it held, and nothing else changes.
+    #[test]
+    fn assistant_anthropic_migration_only_adds_a_kind() {
+        let m = MIGRATIONS
+            .iter()
+            .find(|m| m.name == "m20261204_000062_assistant_anthropic")
+            .expect("anthropic migration is present");
+        for said in [
+            "DROP CONSTRAINT assistant_settings_api_check,",
+            "ADD CONSTRAINT assistant_settings_api_check",
+            "CHECK (api IN ('deep_seek', 'gemini', 'open_ai', 'anthropic', 'compatible'));",
+        ] {
+            assert!(m.sql.contains(said), "{said}");
+        }
+        let statements = m
+            .sql
+            .lines()
+            .filter(|line| !line.trim_start().starts_with("--"))
+            .collect::<String>();
+        assert_eq!(statements.matches(';').count(), 1, "one statement");
+        assert!(statements.starts_with("ALTER TABLE central_identity.assistant_settings"));
+        assert_eq!(statements.matches("DROP").count(), 1, "one CHECK replaced");
+        for absent in [
+            "GRANT",
+            "UPDATE",
+            "INSERT",
+            "DELETE",
+            "DROP TABLE",
+            "DROP COLUMN",
+            "DEFAULT",
+        ] {
+            assert!(!statements.contains(absent), "{absent}");
+        }
+    }
+
     /// Wider limits for the assistant: the nine CHECKs of its numbers are
     /// replaced under the names 000059 gave them, each as wide as the
     /// service's own range, in one statement that changes no row, column,
@@ -598,7 +635,7 @@ mod tests {
         let m = MIGRATIONS
             .last()
             .expect("assistant limits migration is present");
-        assert_eq!(m.name, "m20261204_000061_assistant_wider_limits");
+        assert_eq!(m.name, "m20261204_000063_assistant_wider_limits");
         let created = MIGRATIONS
             .iter()
             .find(|m| m.name == "m20261202_000059_assistant_settings")
