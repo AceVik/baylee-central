@@ -1077,7 +1077,13 @@ pub fn page(cx: Cx) -> impl IntoView {
         on_cleanup(move || away.remove());
     }
     view! {
-        <p class="admin-lead">{words::ai_lead(lang)}</p>
+        <div class="admin-top">
+            <p class="admin-lead">{words::ai_lead(lang)}</p>
+            // what stands stays until the new answer is there, and what is typed stays typed
+            <button type="button" class="button quiet button-sm" id="ai-refresh" on:click=move |_| p.read(false, None)>
+                {glyph::glyph(glyph::REFRESH_CW)}<span>{words::fb_refresh(lang)}</span>
+            </button>
+        </div>
         {p.flow.notes()}
         <div class="admin-results ai-stack" aria-busy=move || (p.listing.get() == Listing::Loading).then_some("true")>
             {results(&p)}

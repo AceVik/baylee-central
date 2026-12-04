@@ -49,6 +49,10 @@ test("the page counts its players, their matches and the seats", async ({ page }
   // every part of the page has its heading, each with its glyph
   await expect(page.locator(".admin-head")).toHaveText(["The AI players", "New AI player", "Every AI", "Runner tokens"]);
   await expect(page.locator(".admin-head .icon")).toHaveCount(4);
+  // read again on request: what Central counts now, with nothing emptied meanwhile
+  (w.aiPlayers[0] as { live_matches: number }).live_matches = 5;
+  await page.getByRole("button", { name: "Refresh" }).click();
+  await expect(figures(page).locator(".admin-figure-value")).toHaveText(["3", "6", "40", "8"]);
   await sound(page);
   expect(problems).toEqual([]);
 });
