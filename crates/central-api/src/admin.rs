@@ -283,7 +283,7 @@ pub enum AdminRequest {
     /// Every AI player (`docs/ai-players.md`), at most [`AI_PLAYERS`].
     AiPlayers,
     /// Create an AI player (`docs/ai-players.md` §1): a new account with no
-    /// password, named with an AI prefix, switched off. The only way an
+    /// password, named as an AI may be, switched off. The only way an
     /// account becomes an AI; a person's account never does. Audited.
     /// Answered with [`AdminAnswer::AiPlayerCreated`]; `Conflict` for a
     /// taken tag.
@@ -387,7 +387,7 @@ pub struct AiPlayerSettings {
     pub max_games: u8,
     /// Games a UTC day; required for a language model.
     pub daily_games: Option<u32>,
-    /// The display name, which begins with an AI prefix ([`crate::profile::ai_name`]).
+    /// The display name: one an AI may carry ([`crate::profile::ai_name`]).
     pub display_name: String,
 }
 

@@ -1,7 +1,7 @@
 //! The assistant's page as it is drawn: the figures of what stands now
 //! (the state, the provider, the key, the day's requests), the form's cards
-//! (the switch, the provider with its key, the tiers side by side, the
-//! limits) and the bar that saves, discards or fills in the defaults.
+//! (the switch, the provider with its key, the tiers one under another
+//! with their fields in a row each, the limits) and the bar that saves, discards or fills in the defaults.
 //!
 //! The figures say what is saved and what the running service counts; the
 //! form says what is typed. Nothing typed changes a figure before it is
@@ -18,6 +18,7 @@ use super::{KEY_MAX, MODEL_MAX, Page, Stage, Stored, URL_MAX};
 use crate::islands::account::when;
 use crate::islands::admin::parts::{self, Figure, Tone};
 use crate::islands::chat::glyph;
+use crate::islands::choice::{self, Choice, Chooser};
 use crate::islands::field::{self, Labelled};
 use crate::islands::focus;
 use crate::islands::number::{self, Number};
@@ -255,8 +256,8 @@ fn switch_view(p: &Page) -> AnyView {
                     prop:checked=move || p.fields.with(|f| f.enabled)
                     on:change=move |ev| { let on = event_target_checked(&ev); p.fields.update(|f| f.enabled = on); } />
                 <label for="assistant-enabled">{words::assistant_admin_enabled(lang)}</label>
+                {field::help(lang, "assistant-enabled-hint".to_owned(), words::assistant_admin_enabled(lang), words::assistant_admin_enabled_hint(lang))}
             </div>
-            <p class="hint" id="assistant-enabled-hint">{words::assistant_admin_enabled_hint(lang)}</p>
         </section>
     }
     .into_any()
@@ -268,31 +269,31 @@ fn kind_view(p: &Page) -> AnyView {
     let lang = p.cx.lang;
     let kinds = ApiKind::ALL
         .into_iter()
-        .map(|kind| {
-            let name = kind
+        .map(|kind| Choice {
+            value: kind.word().into(),
+            label: kind
                 .preset_name()
-                .unwrap_or_else(|| words::assistant_admin_api_compatible(lang));
-            view! {
-                <option value=kind.word() prop:selected=move || p.fields.with(|f| f.api == kind)>{name}</option>
-            }
+                .unwrap_or_else(|| words::assistant_admin_api_compatible(lang))
+                .into(),
+            mark: glyph::PLUG,
         })
-        .collect_view();
-    let choose = move |ev: leptos::ev::Event| {
-        if let Some(kind) = ApiKind::from_word(&event_target_value(&ev)) {
-            p.fields.update(|f| f.choose(kind));
-        }
+        .collect();
+    let what = Chooser {
+        id: "assistant-api".into(),
+        label: words::assistant_admin_api(lang),
+        hint: Some(words::assistant_admin_api_hint(lang)),
     };
-    view! {
-        <div class="field">
-            <label for="assistant-api">{words::assistant_admin_api(lang)}</label>
-            <div class="inset">
-                {field::mark(glyph::PLUG)}
-                <select id="assistant-api" aria-describedby="assistant-api-hint" on:change=choose>{kinds}</select>
-            </div>
-            <p class="hint" id="assistant-api-hint">{words::assistant_admin_api_hint(lang)}</p>
-        </div>
-    }
-    .into_any()
+    choice::field(
+        lang,
+        what,
+        kinds,
+        move || p.fields.with(|f| f.api.word().to_owned()),
+        move |word| {
+            if let Some(kind) = ApiKind::from_word(&word) {
+                p.fields.update(|f| f.choose(kind));
+            }
+        },
+    )
 }
 
 /// The provider: the kind of API, its address, the model, the name players
@@ -411,26 +412,30 @@ fn effort_view(p: &Page, at: usize, id: &'static str) -> AnyView {
                 .zip(names)
                 .map(|(effort, name)| (Some(effort), name)),
         )
-        .map(|(value, name)| {
-            view! {
-                <option value=value.map_or("", Effort::word)
-                    prop:selected=move || p.fields.with(|f| f.tiers[at].effort == value)>{name}</option>
-            }
+        .map(|(value, name)| Choice {
+            value: value.map_or("", Effort::word).into(),
+            label: name.into(),
+            mark: glyph::SPARKLES,
         })
-        .collect_view();
-    view! {
-        <div class="field">
-            <label for=id>{words::assistant_admin_effort(lang)}</label>
-            <div class="inset">
-                {field::mark(glyph::SPARKLES)}
-                <select id=id on:change=move |ev| {
-                    let value = event_target_value(&ev);
-                    p.fields.update(|f| f.tiers[at].effort = Effort::from_word(&value));
-                }>{efforts}</select>
-            </div>
-        </div>
-    }
-    .into_any()
+        .collect();
+    let what = Chooser {
+        id: id.into(),
+        label: words::assistant_admin_effort(lang),
+        hint: None,
+    };
+    choice::field(
+        lang,
+        what,
+        efforts,
+        move || {
+            p.fields
+                .with(|f| f.tiers[at].effort.map_or("", Effort::word).to_owned())
+        },
+        move |word| {
+            p.fields
+                .update(|f| f.tiers[at].effort = Effort::from_word(&word))
+        },
+    )
 }
 
 /// One tier: whether it is offered, its effort, tokens and seconds.
@@ -468,9 +473,11 @@ fn tier_view(p: &Page, at: usize, name: &'static str, ids: &'static TierIds) -> 
                     <label for=offered>{words::assistant_admin_offered(lang)}</label>
                 </div>
             </div>
-            {effort_view(&p, at, ids.effort)}
-            {number_field(&p, tokens, move |f| f.tiers[at].tokens.clone(), move |f, v| f.tiers[at].tokens = v)}
-            {number_field(&p, secs, move |f| f.tiers[at].secs.clone(), move |f, v| f.tiers[at].secs = v)}
+            <div class="admin-trio">
+                {effort_view(&p, at, ids.effort)}
+                {number_field(&p, tokens, move |f| f.tiers[at].tokens.clone(), move |f, v| f.tiers[at].tokens = v)}
+                {number_field(&p, secs, move |f| f.tiers[at].secs.clone(), move |f, v| f.tiers[at].secs = v)}
+            </div>
         </div>
     }
     .into_any()
@@ -493,8 +500,7 @@ fn tiers_view(p: &Page) -> AnyView {
         .collect_view();
     view! {
         <section class="card admin-part" aria-labelledby="assistant-tiers-title">
-            {parts::head(glyph::SLIDERS, "assistant-tiers-title", words::assistant_admin_tiers(lang))}
-            <p class="hint">{words::assistant_admin_tiers_hint(lang)}</p>
+            {parts::head_with_help(lang, glyph::SLIDERS, "assistant-tiers-title", words::assistant_admin_tiers(lang), words::assistant_admin_tiers_hint(lang))}
             <div class="assistant-tiers">{tiers}</div>
         </section>
     }

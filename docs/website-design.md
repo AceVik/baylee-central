@@ -191,7 +191,8 @@ Each lives in one stylesheet named after it and one component under
   takes a moment stays focusable while it works (`BusyButton`:
   `aria-disabled` and a spinner, never `disabled`), and a row's buttons are
   described by the row's name.
-- **Fields** (`forms.css`): label above, hint below, error below the hint in
+- **Fields** (`forms.css`): label above, hint below (or behind the field's
+  question mark, see "What a field is for"), error below the hint in
   `--bad` with an icon and the words; `aria-describedby` ties both to the
   field, and `aria-invalid` marks it while the problem stands. A field's
   border is 3:1. A password field (`PasswordInput`) has a button that shows
@@ -206,27 +207,78 @@ Each lives in one stylesheet named after it and one component under
   a dot, never inside a name, and is never cut with an ellipsis: its end (a
   port) is often what tells two apart.
 - **Figures** (`.admin-figures`, `islands/admin/parts.rs`): what a page of
-  the administration counts, as a strip at its top. One figure is a glyph in
-  a soft square, what is counted as an eyebrow, the value in tabular
-  figures, one line under it, and where a whole is known a bar that repeats
-  the value for the eye only (`aria-hidden`). A figure that asks for
-  attention is in the state colour and says so in its words, nowhere a
-  badge without them. Four figures stand two and two, never three and one.
-  The administration's first view draws them as tiles (`.admin-tiles`), two
-  abreast, each with the link to where the work is at its end; on a phone
-  the link stands under the text. A button beside the page's lead reads
-  them again without emptying the strip. A part of a page of the
-  administration is headed the same way (`.admin-head`): its glyph in the
-  soft square, then its title.
+  the administration counts, as a strip at its top. One figure is a card: a
+  glyph in a soft square beside what is counted as an eyebrow, the value
+  large in tabular figures under them, one line under it, and where a whole
+  is known a bar that repeats the value for the eye only (`aria-hidden`). A
+  figure that asks for attention is in the state colour and says so in its
+  words, nowhere a badge without them. The cards of a strip are as high as
+  the highest, and every row is filled to its end: one abreast on a phone,
+  two from 30rem, three or four where the page is wide and they come in
+  threes or fours; one left over takes its row whole. The administration's
+  first view draws them as tiles (`.admin-tiles`): each has the way to its
+  work at its foot, and the whole card leads there (the link reaches over
+  it; under the pointer the card's edge warms and the arrow steps ahead).
+  Every tile stands from the first paint: a value still read is a block
+  that breathes in its place, and one Central did not give is a dash with
+  the words that say so, so nothing moves when an answer comes. A button
+  beside the page's lead reads them again without emptying the strip, and
+  its glyph turns while it does. A part of a page of the administration is
+  headed the same way (`.admin-head`): its glyph in the soft square, then
+  its title.
+- **What a field is for** (`.field-tip`, `islands/field.rs` `help`): in the
+  administration and wherever a form would otherwise carry a line of small
+  print under each field, that line is behind a question mark at the
+  field's end (before the field's own tool where it has one), beside a
+  legend, a switch's label or a card's heading. It is the site's `.tip`: a
+  button that opens the words in a popover under it, on a click, on the
+  keyboard, and under a resting pointer where the browser has interest
+  invokers; Escape and a tap elsewhere close it. The words stay the field's
+  description (`aria-describedby`), so a reader hears them with the field
+  without opening anything. What must be read without asking stays in
+  sight: a live line (the stored key's state), an error, and the hints of
+  the form a person reaches in trouble (a login to reset, `field::spelled`).
+- **Rows of fields** (`.admin-pair`, `.admin-trio`, `.ai-numbers`,
+  `.fb-fields`): fields side by side are equally wide and fill their row to
+  its end: one to a row on a phone, two from 40rem, three where the page is
+  wide and they come in threes; one left over takes its row whole. They
+  stand on their row's floor, so a label of two lines moves no field.
 - **Number fields** (`.num-field`, `islands/number.rs`): a limit an
   administrator sets is a text field with a button that opens the list of
   the powers of two in its range (a combobox with a list box: the pointer,
   the arrow keys, Home, End, Enter and Escape). Typing narrows the list to
   what starts with the digits typed and is never refused while typing; the
-  range stands under the field and turns to the fault colour while the
-  number is outside it. The standing number is marked in the list, and the
-  arrows start beside it when the list does not have it. One look for every
-  page, so that a limit is set the same way wherever it stands.
+  range stands at the end of the label's line and turns to the fault colour
+  while the number is outside it. The standing number is ticked in the
+  list, in a column of its own, so the notes beside the numbers stand in one
+  line whichever is ticked; the arrows start beside it when the list does
+  not have it. One look for every page, so that a limit is set the same way
+  wherever it stands.
+- **Choices** (`.choice-field`, `islands/choice.rs`): one of a few named
+  things is chosen from the same list under a field that looks as a
+  number's does, each choice with its glyph (an AI player's kind wears the
+  mark it has beside the player's name), the chosen one's glyph at the
+  field's start. A combobox that only selects: a click or Enter opens it,
+  the arrows, Home and End walk it, a letter goes to the next choice that
+  begins with it, Escape leaves what stood.
+- **The calendar** (`.dp-popover`, `islands/ui/datepicker.rs`): a date is
+  typed as the language writes it or chosen from a calendar under the
+  field. The calendar keeps its size whatever it shows: a month is always
+  six weeks (the neighbours' days stepped back), and the months' and the
+  years' grids take the days' room, so nothing under the pointer moves. A
+  birth date is chosen year first and has no "today"; any other day (the
+  reports' filters) opens at today's month. On a phone it is as wide as its
+  field.
+- **Switches**: a box that turns a whole page or a tier on or off is drawn
+  as a switch in the administration (`.admin-switch`); it stays a checkbox
+  for the keyboard and for a reader.
+- **Empty lists** (`.admin-empty`, `parts::empty`): a list with nothing in
+  it says so in its place, a glyph over the words, as a status.
+- **Movement in the administration**: a list, a calendar and a hint come
+  down under their field once (`drop-in`); a caret turns; a switch's knob
+  slides; from page to page the navigation holds still and only the page
+  beside it gives way. Nothing is pushed aside and nothing grows under the
+  pointer, and where less motion is asked for, none of it runs.
 - **Finding** (`data-find`): a page with a list long enough to search has one
   search field, which Ctrl+K (Cmd+K on a Mac) reaches from anywhere on the
   page (`aria-keyshortcuts`); Escape empties it. A search that asks Central

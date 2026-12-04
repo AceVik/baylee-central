@@ -539,3 +539,12 @@ dialog[open] {
     transform: translateY(1.5rem);
   }
 }
+
+/* what opens under a field (a calendar, a list, a hint): it comes down a
+   little and in, once; nothing around it moves */
+@keyframes drop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-0.35rem) scale(0.985);
+  }
+}

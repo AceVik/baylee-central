@@ -6,7 +6,9 @@
 //! The arrow keys walk it and Enter takes the one marked; a click takes one
 //! at once. Nothing is chosen for the person: what stands in the field is
 //! what is saved, and a number out of the range is marked where it stands
-//! (the form that holds the field refuses it by its own check).
+//! (the form that holds the field refuses it by its own check). The range
+//! stands at the end of the label's line, and what the number counts is
+//! behind the question mark in the field (`field::help`).
 //!
 //! The list is the site's autocomplete (`.ac-wrap`, `.ac-popover`,
 //! `.ac-item` in `app.css`), a combobox by ARIA's pattern: the field keeps
@@ -23,12 +25,13 @@ use crate::words::{self, Lang};
 /// What a number's field is, apart from what it holds.
 #[derive(Clone)]
 pub struct Number {
-    /// The input's id; its hint's is `<id>-hint`, its list's `<id>-list`. A
-    /// page with one form for each of its rows makes it from the row's id.
+    /// The input's id; its range's is `<id>-range`, its hint's `<id>-hint`,
+    /// its list's `<id>-list`. A page with one form for each of its rows
+    /// makes it from the row's id.
     pub id: Cow<'static, str>,
     /// The label's words.
     pub label: &'static str,
-    /// What the number counts, in the line under the field after its range.
+    /// What the number counts, behind the question mark at the field's end.
     pub hint: Option<&'static str>,
     /// The glyph inside the field's start.
     pub mark: &'static [Shape],
@@ -164,7 +167,7 @@ fn note(lang: Lang, value: u64, min: u64, max: u64) -> Option<String> {
 
 /// Brings the option `id` into its list's view, without moving the page.
 #[cfg(target_arch = "wasm32")]
-fn reveal(list: String, option: String) {
+pub fn reveal(list: String, option: String) {
     use leptos::wasm_bindgen::JsCast;
     use leptos::wasm_bindgen::closure::Closure;
     use leptos::web_sys::HtmlElement;
@@ -188,8 +191,9 @@ fn reveal(list: String, option: String) {
     let _ = window().request_animation_frame(callback.unchecked_ref());
 }
 
+/// Brings the option `id` into its list's view; the server draws no list.
 #[cfg(not(target_arch = "wasm32"))]
-fn reveal(_list: String, _option: String) {}
+pub fn reveal(_list: String, _option: String) {}
 
 /// One field as it runs: what it is, what it holds, and its list. All of
 /// it is `Copy`.
@@ -386,8 +390,9 @@ impl Combo {
     }
 }
 
-/// A number's field of a form: its glyph, its input bound both ways, the
-/// list of values to choose from, and under it the range and the hint.
+/// A number's field of a form: its label with the range, its glyph, its
+/// input bound both ways, the hint behind its question mark and the list of
+/// values to choose from.
 pub fn field(
     lang: Lang,
     what: Number,
@@ -433,7 +438,14 @@ fn draw(c: Combo) -> AnyView {
         ..
     } = c;
     let id = c.id();
+    let range_id = format!("{id}-range");
     let hint_id = format!("{id}-hint");
+    // the field is described by its range and, where it has one, its hint
+    let described = if hint.is_some() {
+        format!("{range_id} {hint_id}")
+    } else {
+        range_id.clone()
+    };
     let expanded = move || (c.open.get() && !c.shown().is_empty()).to_string();
     let wrong = move || {
         let typed = c.value.get();
@@ -450,16 +462,19 @@ fn draw(c: Combo) -> AnyView {
         words::number(lang, min),
         words::number(lang, max)
     );
-    let hint = hint.map(|hint| view! { " · " {hint} });
+    let hint = hint.map(|hint| field::help(lang, hint_id, label, hint));
     view! {
         <div class="field num-field">
-            <label for=id.clone()>{label}</label>
+            <div class="field-label">
+                <label for=id.clone()>{label}</label>
+                <span class="num-range" id=range_id>{range}</span>
+            </div>
             <div class="ac-wrap">
                 <div class="inset">
                     {field::mark(mark)}
                     <input id=id type="text" inputmode="numeric" role="combobox" autocomplete="off" spellcheck="false"
                         maxlength=DIGITS.to_string() aria-autocomplete="list" aria-controls=c.list_id()
-                        aria-expanded=expanded aria-describedby=hint_id.clone() aria-invalid=wrong
+                        aria-expanded=expanded aria-describedby=described aria-invalid=wrong
                         aria-activedescendant=marked
                         prop:value=move || c.value.get()
                         on:input=move |event| c.typed(&event)
@@ -476,10 +491,10 @@ fn draw(c: Combo) -> AnyView {
                         }>
                         {glyph::glyph(glyph::CHEVRON_DOWN)}
                     </button>
+                    {hint}
                 </div>
                 {c.popover()}
             </div>
-            <p class="hint" id=hint_id><span class="num-range">{range}</span>{hint}</p>
         </div>
     }
     .into_any()

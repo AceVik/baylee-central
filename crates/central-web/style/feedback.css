@@ -36,6 +36,11 @@
   outline: none;
 }
 
+/* the head's own heading with its mark: the panel's gap spaces it, not a margin */
+.fb-panel-head .admin-head {
+  margin: 0;
+}
+
 /* ---- Views, the search, the filters -------------------------------------- */
 
 .fb-views,
@@ -87,11 +92,6 @@
   font: 1rem var(--sans);
 }
 
-.fb-search .hint {
-  flex-basis: 100%;
-  margin: 0;
-}
-
 .fb-filters {
   display: grid;
   gap: var(--space-4);
@@ -114,10 +114,40 @@
   font: 700 var(--text-sm) var(--sans);
 }
 
+/* The filter's ten fields, each row filled to its end: one to a row on a
+   phone, two from 30rem, four where the page is wide; there the last two
+   (the days, from and to) share the last row, half of it each. The
+   calendar of the first opens from its field's start, the second's from
+   its end, so neither leaves the page. */
 .fb-fields {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3) var(--space-4);
+  align-items: end;
+}
+
+@media (min-width: 30rem) {
+  .fb-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .fb-fields > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 64rem) {
+  .fb-fields {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .fb-fields > :last-child:nth-child(odd) {
+    grid-column: auto;
+  }
+
+  .fb-fields:has(> :nth-child(4n + 2):last-child) > :nth-last-child(-n + 2) {
+    grid-column: span 2;
+  }
 }
 
 .fb-field {

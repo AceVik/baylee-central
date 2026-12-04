@@ -214,6 +214,128 @@
   display: none;
 }
 
+/* ---- what a field is for, behind a question mark (`field::help`) ----------
+   The site's `.tip` and its popover (`components.css`), quiet until it is
+   pointed at. In a field it stands at the field's end, before the field's
+   own tool where it has one; beside a label, a legend or a heading it
+   follows them. The words come down under it, once. */
+
+.field-tip {
+  color: var(--ink-faint);
+  transition: color var(--dur-fast) ease;
+}
+
+.field-tip .icon {
+  inline-size: 1.12rem;
+  block-size: 1.12rem;
+}
+
+.field-tip:hover {
+  background: transparent;
+  color: var(--gold);
+}
+
+.field-tip:has(+ .field-tip-body:popover-open) {
+  color: var(--gold);
+}
+
+.field-tip:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -6px;
+  color: var(--title);
+}
+
+.inset > .field-tip {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  z-index: 1;
+  inline-size: var(--target);
+  block-size: auto;
+  margin: 0;
+}
+
+/* beside the field's own tool it stands before it: each keeps the whole
+   target a finger finds, and what is typed ends before both */
+.inset:has(> .inset-end) > .field-tip {
+  inset-inline-end: var(--target);
+}
+
+.inset:has(> .eye) > .field-tip {
+  inset-inline-end: 47px;
+}
+
+.inset.inset:has(> .field-tip):has(> .inset-end) > :is(input, select, .choice-button) {
+  padding-inline-end: calc(2 * var(--target));
+}
+
+.inset.inset:has(> .field-tip):has(> .eye) > input {
+  padding-inline-end: calc(2 * var(--target) + 3px);
+}
+
+.field-tip-body {
+  max-inline-size: min(20rem, calc(100vw - 2 * var(--gutter)));
+  padding: var(--space-3) var(--space-4);
+  border-color: color-mix(in srgb, var(--gold) 45%, var(--edge));
+  background: var(--panel-solid);
+  color: var(--ink);
+  font: 400 var(--text-sm) / 1.5 var(--sans);
+  letter-spacing: 0;
+  text-align: start;
+  text-transform: none;
+  box-shadow: var(--elevation-3);
+}
+
+.field-tip-body:popover-open {
+  animation: drop-in 150ms var(--ease) backwards;
+}
+
+/* in a field the words hang from the field's end and reach back over it */
+@supports (position-anchor: --a) {
+  .inset > .field-tip-body {
+    position-area: block-end span-inline-start;
+  }
+}
+
+/* a label's line: the label, and at the line's end what belongs to it (a
+   number's range), beside the label's last line. A long label breaks in
+   its own column and the range stays where it is: the fields of a row
+   stand on the row's floor (`.admin-pair`), so a label of two lines moves
+   none */
+.field-label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  column-gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+@supports (align-items: last baseline) {
+  .field-label {
+    align-items: last baseline;
+  }
+}
+
+.field-label > label {
+  min-inline-size: 0;
+  overflow-wrap: break-word;
+}
+
+/* a legend's words and its question mark flow as one line of text */
+legend.field-label {
+  display: block;
+}
+
+legend.field-label > .field-tip {
+  vertical-align: middle;
+}
+
+/* a box to tick, its label and the question mark at the line's end */
+.check:has(> .field-tip) {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+}
+
 /* ---- signing in, registering and a new password, over the page that asked - */
 
 /* a form's own address without script: the dialog cannot open, the line
@@ -2655,7 +2777,10 @@ html[data-nav-collapsed] .frame-nav .frame-group.frame-lead {
   color: var(--gold);
 }
 
-/* ---- DatePicker popover (`ui/datepicker.rs`) ------------------------------- */
+/* ---- DatePicker popover (`ui/datepicker.rs`) -------------------------------
+   The calendar keeps its size whatever it shows: a month is six weeks, and
+   the months' and the years' grids take the room of the days'. It comes in
+   once, when it opens; from month to month nothing moves. */
 
 .datepicker-field {
   position: relative;
@@ -2673,38 +2798,68 @@ html[data-nav-collapsed] .frame-nav .frame-group.frame-lead {
   font-variant-numeric: tabular-nums;
 }
 
+.datepicker-trigger[aria-expanded="true"] {
+  color: var(--gold);
+}
+
 .dp-popover {
+  --dp-gap: 0.15rem;
+  --dp-cell: var(--target);
+
   position: absolute;
   inset-block-start: calc(100% + var(--space-2));
   inset-inline-start: 0;
   z-index: 30;
-  inline-size: min(22.5rem, calc(100vw - 2 * var(--gutter)));
+  display: grid;
+  gap: var(--space-2);
+  inline-size: min(
+    calc(7 * var(--dp-cell) + 6 * var(--dp-gap) + 2 * var(--space-3) + 2 * var(--hairline)),
+    calc(100vw - 2 * var(--gutter))
+  );
   padding: var(--space-3);
-  border: var(--hairline) solid var(--edge);
+  border: var(--hairline) solid color-mix(in srgb, var(--gold) 45%, var(--edge));
   border-radius: var(--radius-md);
   background: var(--panel-solid);
   box-shadow: var(--elevation-3);
+  transform-origin: 1.5rem 0;
+  animation: drop-in 150ms var(--ease) backwards;
+}
+
+/* hung from the field's end, for a field near the page's far edge */
+.dp-end > .dp-popover {
+  inset-inline: auto 0;
+  transform-origin: calc(100% - 1.5rem) 0;
+}
+
+/* on a phone a field is as wide as its form, and the calendar as wide as
+   the field: it never leaves the page, wherever its card stands */
+@media (max-width: 30rem) {
+  .dp-popover {
+    --dp-cell: 2.4rem;
+
+    inline-size: min(100%, 21.75rem);
+    min-inline-size: min(15rem, calc(100vw - 2 * var(--gutter)));
+  }
 }
 
 .dp-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.25rem;
+  gap: var(--space-1);
 }
 
 .dp-nav {
   display: inline-grid;
   flex: none;
   place-items: center;
-  min-inline-size: var(--target);
-  min-block-size: var(--target);
+  inline-size: var(--dp-cell);
+  block-size: var(--dp-cell);
   padding: 0;
   border: var(--hairline) solid transparent;
-  border-radius: var(--radius-sm);
+  border-radius: var(--pill);
   background: transparent;
   color: var(--ink-soft);
-  font: 700 var(--text-md) / 1 var(--sans);
   cursor: pointer;
   transition:
     border-color var(--dur-fast) ease,
@@ -2713,8 +2868,8 @@ html[data-nav-collapsed] .frame-nav .frame-group.frame-lead {
 }
 
 .dp-nav .icon {
-  inline-size: 1rem;
-  block-size: 1rem;
+  inline-size: 1.1rem;
+  block-size: 1.1rem;
 }
 
 .dp-nav:hover:not(:disabled) {
@@ -2724,7 +2879,7 @@ html[data-nav-collapsed] .frame-nav .frame-group.frame-lead {
 }
 
 .dp-nav:disabled {
-  opacity: 0.4;
+  opacity: 0.35;
   cursor: default;
 }
 
@@ -2733,29 +2888,33 @@ html[data-nav-collapsed] .frame-nav .frame-group.frame-lead {
   flex: 1;
   align-items: center;
   justify-content: center;
-  gap: 0.2rem;
+  gap: var(--space-1);
   min-inline-size: 0;
 }
 
+/* the month and the year lead to their own grids: they look like the
+   buttons they are */
 .dp-title-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   min-block-size: var(--target);
-  padding: 0.25rem 0.55rem;
-  border: var(--hairline) solid transparent;
-  border-radius: var(--radius-sm);
-  background: transparent;
+  padding: 0.2rem 0.85rem;
+  border: var(--hairline) solid var(--edge-soft);
+  border-radius: var(--pill);
+  background: color-mix(in srgb, var(--panel-2) 60%, transparent);
   color: var(--title);
   font: 700 var(--text-sm) / 1.25 var(--sans);
+  font-variant-numeric: tabular-nums lining-nums;
   cursor: pointer;
   transition:
     border-color var(--dur-fast) ease,
-    background-color var(--dur-fast) ease;
+    background-color var(--dur-fast) ease,
+    color var(--dur-fast) ease;
 }
 
 .dp-title-btn:hover {
-  border-color: var(--edge-soft);
+  border-color: var(--gold);
   background: var(--panel-2);
 }
 
@@ -2764,51 +2923,67 @@ html[data-nav-collapsed] .frame-nav .frame-group.frame-lead {
   min-inline-size: 0;
   color: var(--title);
   font: 700 var(--text-sm) / 1.3 var(--sans);
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: tabular-nums lining-nums;
   text-align: center;
+}
+
+/* the room of the weekdays' line and six weeks, whichever grid stands in it */
+.dp-body {
+  display: grid;
+  block-size: calc(1.6rem + 6 * var(--dp-cell) + 6 * var(--dp-gap));
+}
+
+.dp-days {
+  display: grid;
+  grid-template-rows: 1.6rem minmax(0, 1fr);
+  gap: var(--dp-gap);
+  min-block-size: 0;
 }
 
 .dp-weekdays {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 0.15rem;
-  margin-block-start: var(--space-2);
+  align-items: center;
+  gap: var(--dp-gap);
 }
 
 .dp-wd {
-  padding-block: 0.25rem;
-  color: var(--ink-faint);
-  font: 700 var(--text-xs) / 1.3 var(--sans);
+  color: var(--violet);
+  font: 700 var(--text-xs) / 1 var(--sans);
+  letter-spacing: 0.06em;
   text-align: center;
+  text-transform: uppercase;
 }
 
 .dp-grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 0.15rem;
-  margin-block-start: var(--space-1);
+  grid-template-rows: repeat(6, minmax(0, 1fr));
+  gap: var(--dp-gap);
+  min-block-size: 0;
 }
 
 .dp-months,
 .dp-years {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.35rem;
-  margin-block-start: var(--space-2);
+  grid-template-rows: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
+  min-block-size: 0;
 }
 
 .dp-day,
 .dp-cell {
   display: grid;
   place-items: center;
-  min-block-size: var(--target);
-  padding: 0 0.25rem;
+  min-inline-size: 0;
+  padding: 0;
   border: var(--hairline) solid transparent;
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--ink);
   font: 600 var(--text-sm) / 1 var(--sans);
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: tabular-nums lining-nums;
   cursor: pointer;
   transition:
     border-color var(--dur-fast) ease,
@@ -2816,15 +2991,32 @@ html[data-nav-collapsed] .frame-nav .frame-group.frame-lead {
     color var(--dur-fast) ease;
 }
 
-.dp-day.is-today:not(.is-selected) {
-  border-color: var(--edge);
+.dp-day {
+  border-radius: var(--pill);
 }
 
-.dp-day:hover:not(:disabled),
-.dp-cell:hover:not(:disabled) {
+/* the days of the months beside this one: there, and stepped back */
+.dp-day.is-outside {
+  color: var(--ink-faint);
+  font-weight: 500;
+  opacity: 0.6;
+}
+
+.dp-day.is-void {
+  cursor: default;
+}
+
+.dp-day.is-today:not(.is-selected) {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+
+.dp-day:is(button):hover:not(:disabled, .is-selected),
+.dp-cell:hover:not(:disabled, .is-selected) {
   border-color: var(--edge);
   background: var(--panel-2);
   color: var(--title);
+  opacity: 1;
 }
 
 .dp-day:disabled,
@@ -2838,34 +3030,44 @@ html[data-nav-collapsed] .frame-nav .frame-group.frame-lead {
   border-color: var(--gold);
   background: var(--gold);
   color: var(--gold-ink);
+  font-weight: 700;
+  opacity: 1;
 }
 
 .dp-day:focus-visible,
 .dp-cell:focus-visible,
 .dp-title-btn:focus-visible,
 .dp-nav:focus-visible {
-  outline: 2px solid var(--gold);
+  outline: 2px solid var(--focus);
   outline-offset: 1px;
 }
 
 .dp-foot {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-  margin-block-start: var(--space-2);
   padding-block-start: var(--space-2);
   border-block-start: var(--hairline) solid var(--edge-soft);
 }
 
-.dp-hint {
-  margin: var(--space-1) 0 0;
+/* alone in the foot, the way to empty the field stands at its end */
+.dp-foot > .dp-clear:only-child {
+  margin-inline-start: auto;
 }
 
 .dp-error {
   margin: var(--space-1) 0 0;
   color: var(--bad);
   font-weight: 600;
+}
+
+@media (forced-colors: active) {
+  .dp-day.is-selected,
+  .dp-cell.is-selected {
+    outline: 2px solid Highlight;
+  }
 }
 
 /* ---- Embedded e-mail sub-block in Personal Data & Email ------------------- */

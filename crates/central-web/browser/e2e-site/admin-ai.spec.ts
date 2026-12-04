@@ -61,7 +61,12 @@ test("a limit is typed or chosen from the powers of two, and one out of its rang
   const { seen, problems } = await open(page, world(), PAGE);
   const seats = page.getByRole("combobox", { name: "AI seats at once" });
   await expect(seats).toHaveValue("8");
-  await expect(page.locator("#ai-global-seats-hint")).toHaveText("0 – 32 · A match between two AIs takes two; 0 stops every AI.");
+  // its range stands at the end of its label's line; what it counts is behind the question mark, and describes the field with the range
+  await expect(page.locator("#ai-global-seats-range")).toHaveText("0 – 32");
+  await expect(page.locator("#ai-global-seats-range")).toBeVisible();
+  await expect(page.locator("#ai-global-seats-hint")).toHaveText("A match between two AIs takes two; 0 stops every AI.");
+  await expect(page.locator("#ai-global-seats-hint")).toBeHidden();
+  await expect(seats).toHaveAttribute("aria-describedby", "ai-global-seats-range ai-global-seats-hint");
   // opened to choose from: the range's ends and the powers of two between them, the standing one marked
   await seats.click();
   await expect(offered(page, "AI seats at once")).toHaveText([/^0/, /^1$/, /^2$/, /^4/, /^8/, /^16/, /^32/]);
@@ -79,9 +84,11 @@ test("a limit is typed or chosen from the powers of two, and one out of its rang
   // a new player's limits are the same fields
   const games = page.getByRole("combobox", { name: "Matches at once" });
   await expect(games).toHaveValue("1");
-  await expect(page.locator("#ai-new-games-hint")).toHaveText("1 – 16");
+  await expect(page.locator("#ai-new-games-range")).toHaveText("1 – 16");
+  await expect(games).toHaveAttribute("aria-describedby", "ai-new-games-range");
   const daily = page.getByRole("combobox", { name: "Games a day" });
-  await expect(page.locator("#ai-new-daily-hint")).toHaveText("0 – 10,000 · Empty for no limit. A language model needs one.");
+  await expect(page.locator("#ai-new-daily-range")).toHaveText("0 – 10,000");
+  await expect(page.locator("#ai-new-daily-hint")).toHaveText("Empty for no limit. A language model needs one.");
   await expect(daily).toHaveValue("");
   await expect(daily).not.toHaveAttribute("aria-invalid", "true");
   // out of its range: marked where it stands, and the form sends nothing
@@ -92,5 +99,102 @@ test("a limit is typed or chosen from the powers of two, and one out of its rang
   await expect(seats).toBeFocused();
   expect(operations(seen, from)).toEqual([]);
   await sound(page);
+  expect(problems).toEqual([]);
+});
+
+test("what a field is for is behind its question mark, and a row of fields is filled to its end", async ({ page }) => {
+  const { problems } = await open(page, world(), PAGE);
+  // no line of small print stands under a field of the forms
+  await expect(page.locator(".rt-making .field > .hint, .ai-numbers .hint")).toHaveCount(0);
+  // the question mark opens the words under it; Escape closes them, and the focus is the button's again
+  const help = page.getByRole("button", { name: "What this means – AI seats at once" });
+  const words = page.locator("#ai-global-seats-hint");
+  await help.click();
+  await expect(words).toBeVisible();
+  await expect(words).toHaveText("A match between two AIs takes two; 0 stops every AI.");
+  await page.keyboard.press("Escape");
+  await expect(words).toBeHidden();
+  await expect(help).toBeFocused();
+  // the keyboard opens it too
+  await help.press("Enter");
+  await expect(words).toBeVisible();
+  await page.keyboard.press("Escape");
+  // the fields of a row are as wide as each other, stand on one line and fill the row
+  for (const row of await page.locator(".ai-numbers, .admin-pair").all()) {
+    const boxes = await row.locator(":scope > .field").evaluateAll((fields) =>
+      fields.flatMap((field) => {
+        const input = field.querySelector("input, .choice-button")?.getBoundingClientRect();
+        return input ? [{ left: Math.round(input.left), right: Math.round(input.right), top: Math.round(input.top), width: Math.round(input.width) }] : [];
+      }),
+    );
+    const own = await row.evaluate((node) => {
+      const box = node.getBoundingClientRect();
+      return { left: Math.round(box.left), right: Math.round(box.right) };
+    });
+    const tops = [...new Set(boxes.map((box) => box.top))];
+    for (const top of tops) {
+      const line = boxes.filter((box) => box.top === top);
+      expect(line[0].left).toBe(own.left);
+      expect(line[line.length - 1].right).toBe(own.right);
+      expect(Math.max(...line.map((box) => box.width)) - Math.min(...line.map((box) => box.width))).toBeLessThanOrEqual(1);
+    }
+  }
+  await sound(page);
+  expect(problems).toEqual([]);
+});
+
+test("a new AI player's kind is chosen from a list that shows each kind's mark, and its name needs no prefix", async ({ page }) => {
+  const { seen, problems } = await open(page, world(), PAGE);
+  const kind = page.getByRole("combobox", { name: "Kind" });
+  const kinds = page.getByRole("listbox", { name: "Kind" }).getByRole("option");
+  // the house AI stands, with its mark at the field's start
+  await expect(kind).toHaveAttribute("data-value", "house");
+  await expect(kind).toHaveText("House AI");
+  await expect(page.locator(".choice-field").filter({ has: kind }).locator(".inset-mark .icon")).toHaveCount(1);
+  // opened: every kind with its mark, the standing one ticked
+  await kind.click();
+  await expect(kinds).toHaveText(["House AI", "Language model", "Trained AI"]);
+  await expect(kinds.locator(".choice-mark .icon")).toHaveCount(3);
+  await expect(kinds.nth(0).locator(":scope > .icon")).toHaveCount(1);
+  await kinds.nth(1).click();
+  await expect(kind).toHaveAttribute("data-value", "model");
+  await expect(kind).toHaveText("Language model");
+  await expect(kind).toBeFocused();
+  await expect(kind).toHaveAttribute("aria-expanded", "false");
+  // the profile's family follows the kind
+  await expect(page.locator("#ai-new-profile")).toHaveValue("model:");
+  // the keyboard: the arrows walk the list, Enter takes, Escape leaves what stood; a letter chooses
+  await page.keyboard.press("ArrowDown");
+  await expect(kind).toHaveAttribute("aria-expanded", "true");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(kind).toHaveAttribute("data-value", "net");
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("Escape");
+  await expect(kind).toHaveAttribute("aria-expanded", "false");
+  await expect(kind).toHaveAttribute("data-value", "net");
+  await page.keyboard.press("h");
+  await expect(kind).toHaveAttribute("data-value", "house");
+  // the name's field starts empty: no prefix is written for the administrator
+  const name = page.locator("#ai-new-name");
+  await expect(name).toHaveValue("");
+  // a reserved name is refused where it stands, and nothing is sent
+  await name.fill("Sys-tem");
+  let from = seen.length;
+  await page.locator("#ai-submit-new").click();
+  await expect(page.getByRole("alert").filter({ hasText: "may not be a reserved name" })).toBeVisible();
+  await expect(name).toBeFocused();
+  expect(operations(seen, from)).toEqual([]);
+  await sound(page);
+  // a name without "KI-" passes the form's own check: the form asks Central
+  await name.fill("Haus-Expert");
+  await page.locator("#ai-new-profile").fill("house:expert");
+  await page.locator("#ai-new-label").fill("Haus-KI · Expert");
+  from = seen.length;
+  await page.locator("#ai-submit-new").click();
+  await expect.poll(() => seen.slice(from).some((body) => body.operation === "admin" && body.request?.action === "create_ai_player")).toBe(true);
+  const sent = seen.slice(from).find((body) => body.request?.action === "create_ai_player")?.request as { settings?: { display_name?: string; kind?: string } } | undefined;
+  expect(sent?.settings?.display_name).toBe("Haus-Expert");
+  expect(sent?.settings?.kind).toBe("house");
   expect(problems).toEqual([]);
 });

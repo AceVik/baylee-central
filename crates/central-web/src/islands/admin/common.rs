@@ -22,7 +22,7 @@ use central_api::ranked::ai::AiBadge;
 use central_api::wire::{Request, Response};
 use leptos::prelude::*;
 
-use super::Standing;
+use super::{Standing, parts};
 use crate::data::id_hex;
 use crate::islands::auth::{Problem, problem_text};
 use crate::islands::central::{Failure, call};
@@ -340,7 +340,7 @@ fn event_rows(lang: Lang, events: &[Event], names: &Names) -> impl IntoView + us
 /// is wider than the page, labelled by the heading `label`.
 pub fn audit_table(lang: Lang, label: &'static str, events: &[Event], names: &Names) -> AnyView {
     if events.is_empty() {
-        return view! { <p>{words::admin_audit_none(lang)}</p> }.into_any();
+        return parts::empty(glyph::FILE_TEXT, words::admin_audit_none(lang));
     }
     view! {
         <div class="admin-table" role="region" aria-labelledby=label tabindex="0">

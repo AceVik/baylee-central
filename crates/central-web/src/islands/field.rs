@@ -1,8 +1,11 @@
 //! What a form's field carries inside it: a glyph at its start that says
-//! what belongs there, and in a password's field the eye at its end that
-//! shows what was typed.
+//! what belongs there, in a password's field the eye at its end that shows
+//! what was typed, and behind a question mark at its end the words that
+//! say what the field is for ([`help`]): a form shows its fields, and what
+//! there is to know about one is a pointer or a tap away.
 
 use leptos::prelude::*;
+use leptos::tachys::html::attribute::custom::custom_attribute;
 
 use super::chat::glyph::{self, Shape};
 use crate::words::{self, Lang};
@@ -27,6 +30,26 @@ pub fn eye(lang: Lang, shown: RwSignal<bool>, field: &'static str) -> impl IntoV
     }
 }
 
+/// What a field is for, behind a question mark: a button that opens `text`
+/// in a popover (the site's `.tip`, as the home page's card numbers have
+/// it). A pointer that rests on it opens it where the browser has interest
+/// invokers, a click or the keyboard everywhere; Escape and a tap elsewhere
+/// close it. `id` is the words' own id: the field names it as its
+/// description (`aria-describedby`), so a reader hears them with the field
+/// and need not open anything. Inside a field (`.inset`) it stands at the
+/// field's end; beside a label, a legend or a heading it follows them.
+pub fn help(lang: Lang, id: String, label: &str, text: impl IntoView + 'static) -> AnyView {
+    let named = format!("{} – {label}", words::cards_help(lang));
+    view! {
+        <button type="button" class="tip field-tip" popovertarget=id.clone() {..custom_attribute("interestfor", id.clone())}
+            aria-label=named>
+            {glyph::glyph(glyph::CIRCLE_HELP)}
+        </button>
+        <span id=id class="tip-body field-tip-body" popover="auto" role="note">{text}</span>
+    }
+    .into_any()
+}
+
 /// What a labelled field is, apart from what it holds.
 #[derive(Clone, Copy)]
 pub struct Labelled {
@@ -34,7 +57,7 @@ pub struct Labelled {
     pub id: &'static str,
     /// The label's words.
     pub label: &'static str,
-    /// A line under the field that says what belongs in it.
+    /// What belongs in it, behind the question mark at its end ([`help`]).
     pub hint: Option<&'static str>,
     /// The glyph inside its start.
     pub mark: &'static [Shape],
@@ -46,12 +69,37 @@ pub struct Labelled {
 }
 
 /// A labelled field of a form: its glyph, its input bound both ways (a form
-/// drawn again shows what it held), a password's eye and the hint.
+/// drawn again shows what it held), a password's eye and, behind a question
+/// mark, the hint. The administration's forms are made of it, so the
+/// public module does not carry it.
+#[cfg(any(not(target_arch = "wasm32"), feature = "admin"))]
 pub fn labelled(
     lang: Lang,
     what: Labelled,
     value: impl Fn() -> String + Send + Sync + 'static,
     set: impl Fn(String) + 'static,
+) -> impl IntoView {
+    draw(lang, what, value, set, false)
+}
+
+/// [`labelled`] with the hint in a line under the field instead of behind
+/// a question mark: for a form a person reaches in trouble (a login to
+/// reset), where what belongs in a field must be read without asking.
+pub fn spelled(
+    lang: Lang,
+    what: Labelled,
+    value: impl Fn() -> String + Send + Sync + 'static,
+    set: impl Fn(String) + 'static,
+) -> impl IntoView {
+    draw(lang, what, value, set, true)
+}
+
+fn draw(
+    lang: Lang,
+    what: Labelled,
+    value: impl Fn() -> String + Send + Sync + 'static,
+    set: impl Fn(String) + 'static,
+    spelled: bool,
 ) -> impl IntoView {
     let Labelled {
         id,
@@ -66,7 +114,11 @@ pub fn labelled(
     let eye = secret.then(|| eye(lang, shown, id));
     let hint_id = format!("{id}-hint");
     let described = hint.map(|_| hint_id.clone());
-    let hint = hint.map(|hint| view! { <p class="hint" id=hint_id>{hint}</p> });
+    let (tip, line) = match hint {
+        Some(hint) if spelled => (None, Some(view! { <p class="hint" id=hint_id>{hint}</p> })),
+        Some(hint) => (Some(help(lang, hint_id, label, hint)), None),
+        None => (None, None),
+    };
     view! {
         <div class="field">
             <label for=id>{label}</label>
@@ -75,9 +127,10 @@ pub fn labelled(
                 <input id=id autocomplete=auto autocapitalize="none" spellcheck="false" maxlength=max aria-describedby=described
                     type=move || if shown.get() { "text" } else { "password" }
                     on:input=move |ev| set(event_target_value(&ev)) prop:value=value />
+                {tip}
                 {eye}
             </div>
-            {hint}
+            {line}
         </div>
     }
 }

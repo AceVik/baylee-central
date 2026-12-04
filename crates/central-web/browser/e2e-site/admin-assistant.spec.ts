@@ -23,6 +23,14 @@ const values = (page: Page) => figures(page).locator(".admin-figure-value");
 const sub = (page: Page, at: number) => figures(page).nth(at).locator(".admin-figure-sub");
 /** The list a number's field offers. */
 const offered = (page: Page, label: string) => page.getByRole("listbox", { name: label }).getByRole("option");
+/** Takes `value` from the list of the choice's field `id` (islands/choice.rs). */
+async function choose(page: Page, id: string, value: string) {
+  await page.locator(id).click();
+  await page.locator(`${id}-list [data-value="${value}"]`).click();
+  await expect(page.locator(id)).toHaveAttribute("data-value", value);
+}
+/** The switch of the page, by its label alone (its question mark names the label too). */
+const offer = (page: Page) => page.getByLabel("Offer the assistant in the game", { exact: true });
 
 test("the settings are read into the figures and the form, and a number out of its range sends nothing", async ({ page }) => {
   const w = world();
@@ -35,12 +43,13 @@ test("the settings are read into the figures and the form, and a number out of i
   ]);
   await expect(page.locator("#assistant-changed")).toHaveText("Never saved: these are the defaults.");
   await expect(page.locator("#assistant-enabled")).not.toBeChecked();
-  await expect(page.locator("#assistant-api")).toHaveValue("deep_seek");
+  await expect(page.locator("#assistant-api")).toHaveAttribute("data-value", "deep_seek");
+  await expect(page.locator("#assistant-api")).toHaveText("DeepSeek");
   await expect(page.locator("#assistant-base-url")).toHaveValue("https://api.deepseek.com/v1");
   await expect(page.locator("#assistant-model")).toHaveValue("deepseek-flash");
   await expect(page.locator("#assistant-name")).toHaveValue("DeepSeek");
   await expect(page.locator("#assistant-high-tokens")).toHaveValue("8192");
-  await expect(page.locator("#assistant-medium-effort")).toHaveValue("medium");
+  await expect(page.locator("#assistant-medium-effort")).toHaveAttribute("data-value", "medium");
   await expect(page.locator("#assistant-key")).toHaveValue("");
   // the key is optional, and the field says so (owner, 4.12.2026)
   await expect(page.getByLabel("API key (optional)")).toHaveAttribute("id", "assistant-key");
@@ -53,8 +62,23 @@ test("the settings are read into the figures and the form, and a number out of i
   await expect(page.locator("#assistant-discard")).toHaveAttribute("aria-disabled", "true");
   // what the limits come to: every request of the day at the largest tier
   await expect(page.locator("#assistant-ceiling")).toHaveText("With these limits the model writes at most 16,384,000 tokens a day.");
-  await expect(page.locator("#assistant-high-tokens-hint")).toHaveText("256 – 131,072 · The most the model may write for one answer.");
-  await expect(page.locator("#assistant-low-secs-hint")).toHaveText("5 – 1,024 · How long one answer may take.");
+  // a number's range stands in its label's line; what it counts is behind its question mark
+  await expect(page.locator("#assistant-high-tokens-range")).toHaveText("256 – 131,072");
+  await expect(page.locator("#assistant-high-tokens-hint")).toHaveText("The most the model may write for one answer.");
+  await expect(page.locator("#assistant-low-secs-range")).toHaveText("5 – 1,024");
+  await expect(page.locator("#assistant-low-secs-hint")).toHaveText("How long one answer may take.");
+  // what the switch means is behind the question mark beside it, and described to a reader with the switch
+  await expect(page.locator("#assistant-enabled")).toHaveAttribute("aria-describedby", "assistant-enabled-hint");
+  await page.getByRole("button", { name: "What this means – Offer the assistant in the game" }).click();
+  await expect(page.locator("#assistant-enabled-hint")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#assistant-enabled-hint")).toBeHidden();
+  // the three tiers stand one under another, each a row of its three fields
+  const tiers = await page.locator(".assistant-tier").evaluateAll((all) => all.map((tier) => {
+    const fields = [...tier.querySelectorAll(".admin-trio > .field")].map((field) => field.getBoundingClientRect());
+    return { left: Math.round(tier.getBoundingClientRect().left), tops: new Set(fields.map((box) => Math.round(box.bottom))).size, fields: fields.length };
+  }));
+  expect(tiers).toEqual([{ left: tiers[0].left, tops: 1, fields: 3 }, { left: tiers[0].left, tops: 1, fields: 3 }, { left: tiers[0].left, tops: 1, fields: 3 }]);
   await sound(page);
 
   // a number out of its range is marked where it stands, and named at its field
@@ -159,7 +183,7 @@ test("a number is typed freely or chosen from the powers of two, by pointer and 
 test("a key is saved with the password once more, and only its host comes back", async ({ page }) => {
   const w = world({ stale: true });
   const { seen, problems } = await open(page, w, PAGE);
-  await page.getByLabel("Offer the assistant in the game").check();
+  await offer(page).check();
   await page.locator("#assistant-key").fill(`  ${KEY}  `);
   await page.locator("#assistant-low-offered").uncheck();
   await button(page, "Save settings").click();
@@ -195,11 +219,11 @@ test("a key is saved with the password once more, and only its host comes back",
 test("the assistant is switched on without a key, as a local server expects", async ({ page }) => {
   const w = world();
   const { seen, problems } = await open(page, w, PAGE);
-  await page.locator("#assistant-api").selectOption("compatible");
+  await choose(page, "#assistant-api", "compatible");
   await page.locator("#assistant-base-url").fill("http://127.0.0.1:1234/v1");
   await page.locator("#assistant-model").fill("local-model");
   await page.locator("#assistant-name").fill("LM Studio");
-  await page.getByLabel("Offer the assistant in the game").check();
+  await offer(page).check();
   await button(page, "Save settings").click();
   await expect(page.getByText("The assistant's settings are saved.")).toBeVisible();
   expect(changes(seen).at(-1)?.key).toEqual({ key: "keep" });
@@ -216,10 +240,10 @@ test("another kind fills in its address and name, and a key stays with the host 
   const w = world({ assistant: stored });
   const { seen, problems } = await open(page, w, PAGE);
   await expect(page.locator("#assistant-changed")).toContainText("Last saved");
-  await page.locator("#assistant-api").selectOption("anthropic");
+  await choose(page, "#assistant-api", "anthropic");
   await expect(page.locator("#assistant-base-url")).toHaveValue("https://api.anthropic.com/v1");
   await expect(page.locator("#assistant-name")).toHaveValue("Anthropic");
-  await page.locator("#assistant-api").selectOption("gemini");
+  await choose(page, "#assistant-api", "gemini");
   await expect(page.locator("#assistant-base-url")).toHaveValue("https://generativelanguage.googleapis.com/v1beta/openai");
   await expect(page.locator("#assistant-name")).toHaveValue("Google Gemini");
   await page.locator("#assistant-model").fill("gemini-neon");
@@ -232,11 +256,11 @@ test("another kind fills in its address and name, and a key stays with the host 
   // the figures say what is saved, not what is typed
   await expect(values(page).nth(1)).toHaveText("DeepSeek");
   // what was typed stays when the kind changes again
-  await page.locator("#assistant-api").selectOption("compatible");
+  await choose(page, "#assistant-api", "compatible");
   await expect(page.locator("#assistant-base-url")).toHaveValue("https://");
   await page.locator("#assistant-base-url").fill("https://llm.example.org/v1");
   await page.locator("#assistant-name").fill("Example");
-  await page.locator("#assistant-api").selectOption("open_ai");
+  await choose(page, "#assistant-api", "open_ai");
   await expect(page.locator("#assistant-base-url")).toHaveValue("https://llm.example.org/v1");
   await expect(page.locator("#assistant-name")).toHaveValue("Example");
   // removing the stored key lets the address change while the assistant is off
@@ -260,7 +284,7 @@ test("a key that does not open on this server is said so, and asked for again be
   await expect(page.locator("#assistant-key-hint")).toHaveText(
     "A key for api.deepseek.com is stored, but it does not open on this server. Enter it again.",
   );
-  await page.getByLabel("Offer the assistant in the game").check();
+  await offer(page).check();
   await button(page, "Save settings").click();
   await expect(page.locator("#assistant-wrong")).toHaveText("The stored key cannot be opened on this server. Enter it again or remove it.");
   await expect(page.locator("#assistant-key")).toBeFocused();

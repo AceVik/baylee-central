@@ -48,8 +48,9 @@ For native admission the Central listener authenticates the participant, resolve
 
 Some accounts are AI players ([AI players](ai-players.md)): accounts with
 no password that an administrator or the operator creates, always shown
-with an AI badge (kind and label) and a display name that begins with
-`KI-`. People cannot choose that prefix, nor `AI-`, in any case or with `_`.
+with an AI badge (kind and label). Their display names may begin with
+`KI-` and since 4 December 2026 need not. People cannot choose that prefix,
+nor `AI-`, in any case or with `_`.
 
 - **Consent.** A person meets an AI only when the search asks for one:
   `SeatRequest::Join` carries `ai` (`none` when absent, `local` for house

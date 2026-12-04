@@ -71,9 +71,12 @@ test("the rights follow their needs, and a preset sets them all", async ({ page 
   await right(page, "triage").check();
   await right(page, "read").uncheck();
   expect(await held(page)).toEqual(["file"]);
+  // the name and how long it holds stand side by side; what belongs in a field and what a right gives are behind question marks
   await tabs(page, page.locator("#rt-name"), [
+    button(page, "What this means – Token name"), page.locator("#rt-days"),
     preset(page, "Only post"), preset(page, "Only read"), preset(page, "Read and edit"), preset(page, "Everything"),
-    right(page, "file"), right(page, "read"), right(page, "triage"), right(page, "purge"), page.locator("#rt-days"), button(page, "Create token"),
+    button(page, "What this means – Its rights"),
+    right(page, "file"), right(page, "read"), right(page, "triage"), right(page, "purge"), button(page, "Create token"),
   ]);
   expect(problems).toEqual([]);
 });
@@ -92,7 +95,11 @@ test("a token is made once, shown once, and gone when it is put away", async ({ 
   await expect(page.locator("#rt-wrong")).not.toBeEmpty();
   expect(changes(seen)).toEqual([]);
   await preset(page, "Read and edit").click();
-  await page.locator("#rt-days").selectOption("180");
+  // how long it lasts is chosen from a list (islands/choice.rs); the 90 days stand
+  await expect(page.locator("#rt-days")).toHaveAttribute("data-value", "90");
+  await page.locator("#rt-days").click();
+  await page.locator('#rt-days-list [data-value="180"]').click();
+  await expect(page.locator("#rt-days")).toHaveAttribute("data-value", "180");
   await button(page, "Create token").click();
   await expect(page.locator("#rt-shown")).toBeFocused();
   expect(changes(seen)).toEqual([{ action: "create_report_token", name: "CI", scopes: ["read", "triage"], days: 180 }]);

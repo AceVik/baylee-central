@@ -7,6 +7,8 @@
 use leptos::prelude::*;
 
 use crate::islands::chat::glyph::{self, Shape};
+use crate::islands::field;
+use crate::words::Lang;
 
 /// How a figure stands: calm, as it should be, or asking for attention.
 /// The words say it too; the colour only repeats them.
@@ -18,6 +20,8 @@ pub enum Tone {
     Good,
     /// It asks for a look.
     Warn,
+    /// Its value is still read: a stand-in keeps its place.
+    Wait,
 }
 
 impl Tone {
@@ -27,6 +31,7 @@ impl Tone {
             Tone::Calm => "admin-figure",
             Tone::Good => "admin-figure admin-figure-good",
             Tone::Warn => "admin-figure admin-figure-warn",
+            Tone::Wait => "admin-figure admin-figure-wait",
         }
     }
 }
@@ -92,7 +97,8 @@ pub fn figures(label: &'static str, items: impl IntoView) -> AnyView {
     view! { <ul class="admin-figures" aria-label=label>{items}</ul> }.into_any()
 }
 
-/// Figures that lead to work, two abreast: each has room for its way there.
+/// Figures that lead to work, four abreast where the page is wide: each
+/// has its way there at its foot.
 pub fn tiles(label: &'static str, items: impl IntoView) -> AnyView {
     view! { <ul class="admin-figures admin-tiles" aria-label=label>{items}</ul> }.into_any()
 }
@@ -110,6 +116,37 @@ pub fn head(mark: &'static [Shape], id: &'static str, title: &'static str) -> An
     .into_any()
 }
 
+/// A card's heading ([`head`]) with what the card is for behind a question
+/// mark at the heading's end (`field::help`); the words' id is
+/// `<id>-help`.
+pub fn head_with_help(
+    lang: Lang,
+    mark: &'static [Shape],
+    id: &'static str,
+    title: &'static str,
+    text: &'static str,
+) -> AnyView {
+    view! {
+        <div class="admin-head-row">
+            {head(mark, id, title)}
+            {field::help(lang, format!("{id}-help"), title, text)}
+        </div>
+    }
+    .into_any()
+}
+
+/// A list that has nothing in it yet: a glyph and the words that say so,
+/// in the list's place. A status, so that it is said when it comes.
+pub fn empty(mark: &'static [Shape], words: &'static str) -> AnyView {
+    view! {
+        <div class="admin-empty" role="status">
+            <span class="admin-empty-mark">{glyph::glyph(mark)}</span>
+            <p>{words}</p>
+        </div>
+    }
+    .into_any()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -117,8 +154,10 @@ mod tests {
     /// Every tone has its own class, and all of them are a figure's.
     #[test]
     fn a_tone_is_a_figure_s_class() {
-        let all = [Tone::Calm, Tone::Good, Tone::Warn].map(Tone::class);
+        let all = [Tone::Calm, Tone::Good, Tone::Warn, Tone::Wait].map(Tone::class);
         assert!(all.iter().all(|class| class.starts_with("admin-figure")));
-        assert!(all[0] != all[1] && all[1] != all[2] && all[0] != all[2]);
+        for (at, class) in all.iter().enumerate() {
+            assert!(!all[..at].contains(class), "{class}");
+        }
     }
 }

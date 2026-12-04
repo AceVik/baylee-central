@@ -20,11 +20,11 @@ pub(super) struct Fields {
 }
 
 impl Fields {
-    /// A new AI player's: its name begins with the prefix, its profile
-    /// with the kind's family.
+    /// A new AI player's: its profile begins with the kind's family. Its
+    /// name is free (the badge says that it is an AI, not a prefix).
     pub(super) fn fresh() -> Self {
         Fields {
-            name: "KI-".to_owned(),
+            name: String::new(),
             tag: String::new(),
             kind: AiKind::House,
             profile: "house:".to_owned(),
@@ -207,11 +207,20 @@ mod tests {
         assert_eq!(broken(Fields::fresh()), "name");
         assert_eq!(
             broken(Fields {
-                name: "Haus-Expert".into(),
+                name: "Sys-tem".into(),
                 ..typed()
             }),
             "name",
-            "a name without the prefix"
+            "a reserved name"
+        );
+        // the badge says that it is an AI: its name needs no prefix
+        let plain = Fields {
+            name: "Haus-Expert".into(),
+            ..typed()
+        };
+        assert_eq!(
+            plain.settings(lang).map(|settings| settings.display_name),
+            Ok("Haus-Expert".to_owned())
         );
         assert_eq!(
             broken(Fields {

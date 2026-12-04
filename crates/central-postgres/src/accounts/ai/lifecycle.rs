@@ -277,7 +277,7 @@ impl AccountStore {
     ///
     /// # Errors
     /// `Rejected` without a fresh administrator, for settings out of bounds
-    /// (a name without the AI prefix, the unfair profile among them) and a
+    /// (a name no AI may carry, the unfair profile among them) and a
     /// tag out of range; `Conflict` for a tag another account holds; `Busy`
     /// when no tag is left to draw; storage failure.
     pub async fn create_ai_player(

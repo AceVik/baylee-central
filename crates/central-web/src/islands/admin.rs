@@ -37,7 +37,7 @@ mod common;
 mod gateways;
 mod legacy;
 mod overview;
-mod parts;
+pub(super) mod parts;
 mod tokens;
 mod user;
 mod users;
@@ -1003,7 +1003,7 @@ fn list_view(a: Admin) -> impl IntoView {
     view! {
         <div class="admin-list" hidden=move || a.step.with(|step| !matches!(step, Step::List))>
             <section class="card" aria-labelledby="admin-search-title">
-                <h2 id="admin-search-title">{words::admin_find(lang)}</h2>
+                {parts::head(glyph::SEARCH, "admin-search-title", words::admin_find(lang))}
                 <p>{words::admin_reset_lead(lang)}</p>
                 <form class="form admin-search" method="post" novalidate=true on:submit=move |event| a.search(&event)>
                     <div class="field">
@@ -1013,6 +1013,7 @@ fn list_view(a: Admin) -> impl IntoView {
                             <input id="admin-search" type="search" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="64"
                                 aria-describedby="admin-search-hint"
                                 on:input=move |ev| a.typed.set(event_target_value(&ev)) prop:value=move || a.typed.get() />
+                            {field::help(lang, "admin-search-hint".to_owned(), words::admin_search(lang), words::admin_search_hint(lang))}
                             <button
                                 type="submit"
                                 class="inset-end"
@@ -1022,7 +1023,6 @@ fn list_view(a: Admin) -> impl IntoView {
                                 {glyph::glyph(glyph::SEARCH)}
                             </button>
                         </div>
-                        <p class="hint" id="admin-search-hint">{words::admin_search_hint(lang)}</p>
                     </div>
                     <p class="error" role="alert">{move || a.search_error.get()}</p>
                 </form>

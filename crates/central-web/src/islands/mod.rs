@@ -17,6 +17,8 @@ mod auth;
 mod b64;
 mod central;
 mod chat;
+#[cfg(any(not(target_arch = "wasm32"), feature = "admin"))]
+mod choice;
 mod clip;
 mod contact;
 mod crypto;

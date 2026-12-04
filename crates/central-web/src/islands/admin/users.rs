@@ -13,7 +13,7 @@ use central_api::admin::{AdminAnswer, AdminRequest};
 use leptos::prelude::*;
 
 use super::common::{self, Cx};
-use super::{Listing, Row, query};
+use super::{Listing, Row, parts, query};
 use crate::islands::account::when;
 use crate::islands::auth::{Problem, problem_text};
 use crate::islands::chat::glyph;
@@ -254,7 +254,7 @@ fn results(u: Users) -> impl IntoView {
             }
             .into_any(),
             Listing::Ready if rows.is_empty() => {
-                view! { <p role="status">{words::admin_none(lang)}</p> }.into_any()
+                parts::empty(glyph::SEARCH, words::admin_none(lang))
             }
             Listing::Ready => {
                 let count = rows.len().to_string();
@@ -337,6 +337,7 @@ pub fn page(cx: Cx) -> impl IntoView {
                             aria-describedby="admin-users-search-hint" aria-keyshortcuts="Control+K Meta+K"
                             on:input=move |ev| u.typed(event_target_value(&ev)) on:keydown=move |ev| u.escape(&ev)
                             prop:value=move || u.typed.get() />
+                        {field::help(lang, "admin-users-search-hint".to_owned(), words::admin_search(lang), words::admin_search_hint(lang))}
                         <button
                             type="submit"
                             class="inset-end"
@@ -346,7 +347,6 @@ pub fn page(cx: Cx) -> impl IntoView {
                             {glyph::glyph(glyph::SEARCH)}
                         </button>
                     </div>
-                    <p class="hint" id="admin-users-search-hint">{words::admin_search_hint(lang)}</p>
                 </div>
                 <p class="error" role="alert">{move || u.search_error.get()}</p>
             </form>

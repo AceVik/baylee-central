@@ -2,8 +2,9 @@
 //! §5). Each is listed with whether it is on, its live matches, its games
 //! today, its offers and its runner's last sign-in
 //! (`AdminRequest::AiPlayers`). An administrator creates one
-//! (`CreateAiPlayer`: a new account without a password, named `KI-…`,
-//! switched off), changes its label, limits and name (`SetAiPlayer`; the
+//! (`CreateAiPlayer`: a new account without a password, switched off; its
+//! kind is chosen with the mark it wears beside its name), changes its
+//! label, limits and name (`SetAiPlayer`; the
 //! kind and the profile stay), switches it on and off (`SetAiEnabled`),
 //! removes it before its first match (`RemoveAiPlayer`), sets what holds
 //! for every AI (`AiSettings`, `SetAiSettings`) and stops them all at once
@@ -33,10 +34,11 @@ use crate::islands::account::when;
 use crate::islands::auth::{Problem, problem_text};
 use crate::islands::central::{Failure, call};
 use crate::islands::chat::glyph;
+use crate::islands::choice::{self, Choice, Chooser};
 use crate::islands::field::{self, Labelled};
 use crate::islands::focus;
 use crate::islands::number::{self, Number};
-use crate::islands::ui::ai_badge::{ai_badge, kind_key, kind_text};
+use crate::islands::ui::ai_badge::{ai_badge, kind_glyph, kind_key, kind_text};
 use crate::words::{self, Lang};
 
 mod fields;
@@ -580,17 +582,16 @@ fn chosen_view(p: &Page) -> (AnyView, AnyView) {
         auto: "off",
         max: "61",
     };
+    // each kind with the mark it wears beside an AI player's name
     let kinds = KINDS
         .into_iter()
-        .map(|kind| {
-            view! {
-                <option value=kind_key(kind)
-                    prop:selected=move || p.new.with(|fields| fields.kind == kind)>{kind_text(lang, kind)}</option>
-            }
+        .map(|kind| Choice {
+            value: kind_key(kind).into(),
+            label: kind_text(lang, kind).into(),
+            mark: kind_glyph(kind),
         })
-        .collect_view();
-    let choose = move |ev: leptos::ev::Event| {
-        let typed = event_target_value(&ev);
+        .collect();
+    let choose = move |typed: String| {
         let chosen = KINDS
             .into_iter()
             .find(|kind| kind_key(*kind) == typed)
@@ -604,6 +605,11 @@ fn chosen_view(p: &Page) -> (AnyView, AnyView) {
             fields.kind = chosen;
         });
     };
+    let kind = Chooser {
+        id: "ai-new-kind".into(),
+        label: words::ai_kind(lang),
+        hint: Some(words::ai_kind_hint(lang)),
+    };
     let tag = field::labelled(
         lang,
         tag,
@@ -612,13 +618,7 @@ fn chosen_view(p: &Page) -> (AnyView, AnyView) {
     );
     let mind = view! {
         <div class="admin-pair">
-            <div class="field">
-                <label for="ai-new-kind">{words::ai_kind(lang)}</label>
-                <select id="ai-new-kind" aria-describedby="ai-new-kind-hint" on:change=choose>
-                    {kinds}
-                </select>
-                <p class="hint" id="ai-new-kind-hint">{words::ai_kind_hint(lang)}</p>
-            </div>
+            {choice::field(lang, kind, kinds, move || p.new.with(|f| kind_key(f.kind).to_owned()), choose)}
             {field::labelled(lang, profile, move || p.new.with(|f| f.profile.clone()), move |value| p.new.update(|f| f.profile = value))}
         </div>
     };
@@ -1009,7 +1009,7 @@ fn players_view(p: &Page) -> impl IntoView + use<> {
     move || {
         let players = p.players.get();
         if players.is_empty() {
-            return view! { <p role="status">{words::ai_none(lang)}</p> }.into_any();
+            return parts::empty(glyph::BOT, words::ai_none(lang));
         }
         let count = words::number(lang, u64::try_from(players.len()).unwrap_or(u64::MAX));
         let cards = players.iter().map(|player| card(&p, player)).collect_view();

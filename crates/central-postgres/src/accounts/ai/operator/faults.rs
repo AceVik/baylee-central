@@ -10,7 +10,7 @@ use central_api::admin::AI_PLAYERS;
 use central_api::ai_runner::{LISTED_TOKENS, MAX_ACCOUNTS};
 use central_api::gateway::shown_char;
 use central_api::owner::{MAX_TOKEN_DAYS, MAX_TOKEN_NAME};
-use central_api::profile::{MAX_TAG, ai_name, valid_tag};
+use central_api::profile::{MAX_TAG, ai_name, reserved, valid_tag};
 use central_api::ranked::ai::{
     AiKind, LABEL_CHARS, MAX_CAROUSEL_GAMES, MAX_GAMES, MAX_GLOBAL_SEATS, UNFAIR_PROFILES,
     valid_label, valid_profile,
@@ -50,8 +50,8 @@ fn name_faults(name: &str) -> Vec<String> {
     if !plain(name.chars().next()) || !plain(name.chars().last()) {
         wrong.push("begins and ends with a letter or digit".to_owned());
     }
-    if !name.starts_with("KI-") {
-        wrong.push("begins with KI-, an AI player's prefix".to_owned());
+    if reserved(name) {
+        wrong.push("a reserved name".to_owned());
     }
     wrong
 }
@@ -198,7 +198,7 @@ fn token_faults(token: &RunnerTokenPlan) -> Vec<String> {
             ));
         } else if !ai_name(account) {
             wrong.push(format!(
-                "token.accounts[{index}] {account:?}: not an AI player's name (KI-...)"
+                "token.accounts[{index}] {account:?}: not a name an AI player can carry"
             ));
         }
     }
@@ -229,7 +229,7 @@ fn remove_faults(plan: &AiPlan) -> Vec<String> {
         };
         if !ai_name(display_name) {
             wrong.push(format!(
-                "remove[{index}] \"{wanted}\": not an AI player's name (KI-...)"
+                "remove[{index}] \"{wanted}\": not a name an AI player can carry"
             ));
         }
         if !valid_tag(*tag) {
@@ -330,17 +330,20 @@ mod tests {
     /// and each that it refuses is named.
     #[test]
     fn the_faults_follow_the_administrations_rules() {
-        let good = player("KI-Haus-Expert");
-        assert_eq!(player_faults("players[0]", &good), Vec::<String>::new());
-        assert!(good.settings.valid());
+        // an AI's name may carry the prefix and need not (owner, 04.12.2026)
+        for name in ["KI-Haus-Expert", "Haus-Expert"] {
+            let good = player(name);
+            assert_eq!(player_faults("players[0]", &good), Vec::<String>::new());
+            assert!(good.settings.valid(), "{name}");
+        }
         let mut cases: Vec<(AiPlayerPlan, &str)> = vec![
             (
                 player("KI-DeepSeek-Flash"),
                 "players[0].display_name \"KI-DeepSeek-Flash\": 17 characters, at most 16",
             ),
             (
-                player("Haus-Expert"),
-                "players[0].display_name \"Haus-Expert\": begins with KI-, an AI player's prefix",
+                player("Sys-tem"),
+                "players[0].display_name \"Sys-tem\": a reserved name",
             ),
             (
                 player("KI-Haus Expert"),
@@ -420,11 +423,7 @@ mod tests {
             remove: Vec::new(),
             token: Some(RunnerTokenPlan {
                 name: " runner".into(),
-                accounts: vec![
-                    "KI-Haus-Expert".into(),
-                    "Bob".into(),
-                    "KI-Haus-Expert".into(),
-                ],
+                accounts: vec!["KI-Haus-Expert".into(), "B".into(), "KI-Haus-Expert".into()],
                 days: 400,
             }),
         };
@@ -441,7 +440,7 @@ mod tests {
             "revoke[1]: also revoke[0]",
             "token.name \" runner\": no space at its start or end",
             "token.days 400: 1 to 366",
-            "token.accounts[1] \"Bob\": not an AI player's name (KI-...)",
+            "token.accounts[1] \"B\": not a name an AI player can carry",
             "token.accounts[2] \"KI-Haus-Expert\": also token.accounts[0]",
         ] {
             assert!(
@@ -475,7 +474,7 @@ mod tests {
             remove: vec![
                 named("KI-GPT-Astra", 0x1b66),
                 named("KI-GPT-Astra", 0x1b66),
-                named("Bob", 0),
+                named("B", 0),
                 named("KI-Haus-Expert", 0x1b67),
                 RemoveTarget::Id([7; 16]),
             ],
@@ -484,8 +483,8 @@ mod tests {
         let faults = plan_faults(&plan, false);
         for said in [
             "remove[1] \"KI-GPT-Astra#1b66\": also remove[0]",
-            "remove[2] \"Bob#0\": not an AI player's name (KI-...)",
-            "remove[2] \"Bob#0\": tag 1 to 2147483647",
+            "remove[2] \"B#0\": not a name an AI player can carry",
+            "remove[2] \"B#0\": tag 1 to 2147483647",
             "remove[3] \"KI-Haus-Expert#1b67\": players[0] names it too; a plan does not make and remove one AI player",
         ] {
             assert!(

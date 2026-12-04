@@ -17,6 +17,7 @@ use leptos::prelude::*;
 use super::account::when;
 use super::auth::{Problem, problem_text};
 use super::central::{Failure, call};
+use super::chat::glyph;
 use super::crypto::Crypto;
 use super::password::{Trouble, sign_in_again};
 use super::picture::{face, reason_text, sequence_url};
@@ -374,7 +375,7 @@ pub fn section(lang: Lang, worker: String) -> impl IntoView {
             view! { <p class="error" role="alert">{problem_text(lang, problem)}</p> }.into_any()
         }
         Some(Ok(reports)) if reports.is_empty() => {
-            view! { <p>{words::admin_pictures_none(lang)}</p> }.into_any()
+            super::admin::parts::empty(glyph::CAMERA, words::admin_pictures_none(lang))
         }
         Some(Ok(reports)) => {
             let items = reports.iter().map(|r| report_view(s, r)).collect_view();

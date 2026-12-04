@@ -1,6 +1,8 @@
 /* The administration (`islands/admin.rs`, `islands/admin/`): the old
    build's look rewritten for this site, its palette, panels and pills.
-   Nothing moves or grows under the pointer; a colour may change. */
+   What moves, moves in its own place: a list comes down under its field, a
+   glyph turns, a colour changes. Nothing is pushed aside, and nothing
+   grows under the pointer. */
 
 /* ---- The island: it stays from page to page (`nav.js`), and its parts are
    the frame's column's own, as an island's are ---------------------------- */
@@ -76,21 +78,62 @@
   block-size: 1.2rem;
 }
 
-/* fields side by side: two or three to a row where they fit, each as wide
-   as the others, and each beginning at its row's top whatever its hint */
+/* a heading with what its card is for behind a question mark at its end */
+.admin-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-4);
+}
+
+.admin-head-row > .admin-head,
+.card .admin-head-row > .admin-head {
+  min-inline-size: 0;
+  margin: 0;
+}
+
+.admin-part > .admin-head-row {
+  margin: 0;
+}
+
+/* Fields side by side, each row filled to its end: one to a row on a narrow
+   page, two from 40rem, and three where the page is wide and they come in
+   threes. One left over takes its row whole, so no row ends in empty room.
+   The fields stand on their row's floor: a label of two lines moves none. */
 .admin-pair,
-.admin-trio {
+.admin-trio,
+.ai-numbers {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
-  align-items: start;
+  align-items: end;
 }
 
-.admin-pair {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+:is(.admin-pair, .admin-trio, .ai-numbers) > * {
+  min-inline-size: 0;
 }
 
-.admin-trio {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+@media (min-width: 40rem) {
+  .admin-pair,
+  .admin-trio,
+  .ai-numbers {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  :is(.admin-pair, .admin-trio, .ai-numbers) > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 64rem) {
+  :is(.admin-pair, .admin-trio, .ai-numbers):has(> :nth-child(3n):last-child) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  :is(.admin-pair, .admin-trio, .ai-numbers):has(> :nth-child(3n):last-child) > :last-child {
+    grid-column: auto;
+  }
 }
 
 /* a line that sums a card up, its glyph before it */
@@ -133,60 +176,159 @@
   font: 700 1rem var(--sans);
 }
 
-.admin-switch .hint {
+/* A page's switch and a tier's: the box to tick drawn as a switch. It is
+   the same box (a click, the space bar, the label); its knob slides in its
+   own track, and nothing around it moves. */
+:is(.admin-switch, .assistant-tier-head) .check input {
+  position: relative;
+  flex: none;
+  appearance: none;
+  -webkit-appearance: none;
+  inline-size: 2.75rem;
+  block-size: 1.5rem;
   margin: 0;
-  padding-inline-start: calc(1.5rem + var(--space-3));
+  border: 1px solid var(--field-edge);
+  border-radius: var(--pill);
+  background: var(--field-bg);
+  cursor: pointer;
+  transition:
+    background-color var(--dur) ease,
+    border-color var(--dur) ease;
 }
 
-/* ---- Figures: what stands now, a glyph and a value each ------------------ */
+:is(.admin-switch, .assistant-tier-head) .check input::before {
+  content: "";
+  position: absolute;
+  inset-block: 2px;
+  inset-inline-start: 2px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--ink-faint);
+  transition:
+    transform var(--dur) var(--ease),
+    background-color var(--dur) ease;
+}
+
+:is(.admin-switch, .assistant-tier-head) .check input:checked {
+  border-color: var(--action);
+  background: var(--action);
+}
+
+:is(.admin-switch, .assistant-tier-head) .check input:checked::before {
+  background: var(--on-action);
+  transform: translateX(1.25rem);
+}
+
+:is(.admin-switch, .assistant-tier-head) .check input:hover {
+  border-color: var(--gold);
+}
+
+:is(.admin-switch, .assistant-tier-head) .check input:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+:is(.admin-switch, .assistant-tier-head) .check label {
+  cursor: pointer;
+}
+
+/* where the system draws the colours, it draws the box too */
+@media (forced-colors: active) {
+  :is(.admin-switch, .assistant-tier-head) .check input {
+    appearance: auto;
+    -webkit-appearance: auto;
+    inline-size: 1.5rem;
+    border: 0;
+  }
+
+  :is(.admin-switch, .assistant-tier-head) .check input::before {
+    content: none;
+  }
+}
+
+/* ---- Figures: what stands now, each a card of its own --------------------
+   A glyph and what is counted, the value large under them, the line that
+   explains it, and at the card's foot the way to the work. The cards of a
+   strip are as high as the highest, and a row is filled to its end: one
+   abreast on a phone, two from 30rem, and three or four where the page is
+   wide and they come in threes or fours. */
 
 .admin-figures {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13.5rem), 1fr));
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: 1fr;
   gap: var(--space-3);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-/* four figures stand as two pairs, never as three and one: a value and its
-   line have room in every language */
-@media (min-width: 28rem) {
-  .admin-figures:has(> :nth-child(4):last-child) {
+@media (min-width: 30rem) {
+  .admin-figures {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .admin-figures > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 48rem) {
+  .admin-figures:has(> :nth-child(3n):last-child) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .admin-figures:has(> :nth-child(3n):last-child) > :last-child {
+    grid-column: auto;
+  }
+}
+
+@media (min-width: 72rem) {
+  .admin-figures:has(> :nth-child(4n):last-child) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 
 .admin-figure {
+  position: relative;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  align-items: start;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
+  grid-template-rows: auto auto auto 1fr auto;
+  align-items: center;
+  gap: 0 var(--space-3);
+  min-inline-size: 0;
+  padding: var(--space-4);
   border: var(--hairline) solid var(--edge-soft);
   border-radius: var(--radius-md);
-  background: var(--surface);
+  background: linear-gradient(155deg, color-mix(in srgb, var(--violet) 9%, var(--surface)) 0%, var(--surface) 62%);
+  box-shadow: inset 0 1px 0 var(--sheen);
+  transition:
+    border-color var(--dur) ease,
+    box-shadow var(--dur) ease;
 }
 
 .admin-figure-mark {
+  grid-area: 1 / 1;
   display: grid;
   place-items: center;
-  inline-size: 2.5rem;
-  block-size: 2.5rem;
-  border-radius: var(--pill);
+  inline-size: 2.25rem;
+  block-size: 2.25rem;
+  border-radius: var(--radius-sm);
   background: var(--violet-soft);
   color: var(--violet);
+  transition:
+    background-color var(--dur) ease,
+    color var(--dur) ease;
 }
 
 .admin-figure-mark .icon {
-  inline-size: 1.25rem;
-  block-size: 1.25rem;
+  inline-size: 1.2rem;
+  block-size: 1.2rem;
 }
 
+/* the words are the card's own cells: the glyph's line, then one each */
 .admin-figure-text {
-  display: grid;
-  gap: 0.15rem;
-  min-inline-size: 0;
+  display: contents;
 }
 
 .admin-figure-text > p {
@@ -194,23 +336,37 @@
 }
 
 .admin-figure-label {
+  grid-area: 1 / 2;
   color: var(--violet);
   font: 700 var(--text-xs) / 1.3 var(--sans);
-  letter-spacing: 0.12em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
+  overflow-wrap: break-word;
+  hyphens: auto;
 }
 
 .admin-figure-value {
+  grid-area: 2 / 1 / auto / -1;
   color: var(--title);
-  font: 600 var(--text-lg) / 1.2 var(--serif);
+  font: 600 1.75rem / 1.1 var(--serif);
   font-variant-numeric: tabular-nums lining-nums;
   overflow-wrap: anywhere;
 }
 
 .admin-figure-sub {
+  grid-area: 4 / 1 / auto / -1;
+  align-self: start;
   color: var(--ink-soft);
   font: var(--text-sm) / 1.4 var(--sans);
   overflow-wrap: anywhere;
+}
+
+.admin-figure-text > .admin-figure-value {
+  margin-block-start: var(--space-3);
+}
+
+.admin-figure-text > .admin-figure-sub {
+  margin-block-start: var(--space-1);
 }
 
 .admin-figure-good .admin-figure-mark {
@@ -219,7 +375,8 @@
 }
 
 .admin-figure-warn {
-  border-color: var(--warn);
+  border-color: color-mix(in srgb, var(--warn) 70%, var(--edge-soft));
+  background: linear-gradient(155deg, color-mix(in srgb, var(--warn) 12%, var(--surface)) 0%, var(--surface) 62%);
 }
 
 .admin-figure-warn .admin-figure-mark {
@@ -231,14 +388,27 @@
   color: var(--warn);
 }
 
+/* a value still read: a block keeps its place and breathes, and the words
+   under it say that it is read */
+.admin-figure-wait .admin-figure-value {
+  justify-self: start;
+  min-inline-size: 3.5rem;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--ink-faint) 22%, transparent);
+  color: transparent;
+  animation: ladder-wait 1.4s ease-in-out infinite;
+  user-select: none;
+}
+
 /* how much of a whole a figure is: a thin bar under its value */
 .admin-figure-bar {
   appearance: none;
   -webkit-appearance: none;
   display: block;
+  grid-area: 3 / 1 / auto / -1;
   inline-size: 100%;
   block-size: 0.35rem;
-  margin-block: 0.2rem;
+  margin-block: var(--space-2) 0;
   border: 0;
   border-radius: var(--pill);
   background: var(--panel-2);
@@ -329,12 +499,13 @@
   transform: rotate(180deg);
 }
 
-/* the range leads the hint, in the figures' face */
+/* the range stands at the end of the label's line, in the figures' face */
 .num-range {
-  color: var(--ink-soft);
+  color: var(--ink-faint);
+  font: 600 var(--text-xs) / 1.3 var(--sans);
   font-variant-numeric: tabular-nums lining-nums;
-  font-weight: 700;
   white-space: nowrap;
+  transition: color var(--dur-fast) ease;
 }
 
 /* a number out of its range: the range says so, also while the field has
@@ -345,20 +516,134 @@
 
 .num-popover {
   max-block-size: min(15.5rem, 42dvh);
+  transform-origin: 1.5rem 0;
+  animation: drop-in 140ms var(--ease) backwards;
+}
+
+/* a value of the list: the number, what it is (the least, the most), and a
+   place for the tick of the one that stands. The place is kept in every
+   line, so the notes stand in one column whichever is ticked */
+.num-option {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 1.05rem;
+  column-gap: var(--space-3);
+  align-items: center;
 }
 
 .num-option .ac-item-label {
+  grid-column: 1;
   font-variant-numeric: tabular-nums lining-nums;
   font-weight: 700;
 }
 
-/* ---- The assistant's tiers: one panel each, side by side ----------------- */
+.num-option small {
+  grid-column: 2;
+  justify-self: end;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.num-option > .icon {
+  grid-column: 3;
+  justify-self: end;
+}
+
+/* ---- A choice's field with its list (`islands/choice.rs`) -----------------
+   It looks as a number's field does: the glyph of what is chosen at its
+   start, the words, and a caret at its end that turns while the list is
+   open. The field is a button; the caret is drawn, and lets a click
+   through to it. */
+
+.choice-button {
+  display: flex;
+  align-items: center;
+  inline-size: 100%;
+  min-block-size: 46px;
+  padding: 0.65em 3rem 0.65em 0.85em;
+  border: 1px solid var(--field-edge);
+  border-radius: 12px;
+  background: var(--field-bg);
+  color: var(--ink);
+  font: 1rem var(--sans);
+  text-align: start;
+  cursor: pointer;
+  transition:
+    border-color var(--dur-fast) ease,
+    box-shadow var(--dur-fast) ease;
+}
+
+.inset:has(> .inset-mark) > .choice-button {
+  padding-inline-start: 2.75rem;
+}
+
+.choice-button:hover {
+  border-color: var(--edge);
+}
+
+.choice-button:focus-visible,
+.choice-button[aria-expanded="true"] {
+  outline: 2px solid transparent;
+  outline-offset: 0;
+  border-color: var(--gold);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--gold) 35%, transparent);
+}
+
+.choice-value {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.choice-caret {
+  pointer-events: none;
+}
+
+.choice-caret .icon {
+  transition: transform var(--dur-fast) ease;
+}
+
+.inset:has(> [aria-expanded="true"]) > .choice-caret {
+  color: var(--gold);
+}
+
+.inset:has(> [aria-expanded="true"]) > .choice-caret .icon {
+  transform: rotate(180deg);
+}
+
+/* a choice of the list: its glyph on a chip, its words, the tick's place */
+.choice-option {
+  grid-template-columns: auto minmax(0, 1fr) 1.05rem;
+}
+
+.choice-option .ac-item-label {
+  grid-column: 2;
+  font-weight: 500;
+}
+
+.choice-mark {
+  grid-column: 1;
+  display: grid;
+  place-items: center;
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
+  border-radius: var(--radius-sm);
+  background: var(--violet-soft);
+}
+
+.choice-option .choice-mark .icon {
+  inline-size: 1rem;
+  block-size: 1rem;
+  color: var(--violet);
+}
+
+/* ---- The assistant's tiers: one panel each, one under another -------------
+   A panel is its name with the switch, then its three fields in a row
+   (`.admin-trio`): the efforts, the tokens and the seconds of the three
+   stand in columns, to be compared at a glance. */
 
 .assistant-tiers {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14.5rem), 1fr));
   gap: var(--space-3);
-  align-items: start;
 }
 
 .assistant-tier {
@@ -369,6 +654,9 @@
   border: var(--hairline) solid var(--edge-soft);
   border-radius: var(--radius-md);
   background: var(--bg-alt);
+  transition:
+    background-color var(--dur) ease,
+    border-color var(--dur) ease;
 }
 
 .assistant-tier-head {
@@ -469,7 +757,7 @@
   padding-inline-start: 1.25em;
 }
 
-/* ---- The overview's figures: two abreast, each with its way to the work -- */
+/* ---- The overview: a page's lead, and the figures that lead to work ------ */
 
 /* a page's lead with what acts on the whole page beside it */
 .admin-top {
@@ -484,53 +772,111 @@
   flex: 1 1 18rem;
 }
 
-@media (min-width: 48rem) {
-  .admin-figures.admin-tiles {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+/* reading again: the glyph turns while the answer is on its way */
+.admin-refresh[aria-busy="true"] {
+  cursor: progress;
 }
 
-/* the way to the work stands at the figure's end, and under its words where
-   the figure is narrow */
-.admin-figure:has(> .admin-figure-go) {
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
+.admin-refresh[aria-busy="true"] .icon {
+  animation: send-turn 0.8s linear infinite;
 }
 
+/* The way to the work is the card's foot, and the whole card leads there:
+   the link reaches over it. Under the pointer the card's edge warms, its
+   glyph with it, and the arrow goes a step ahead. */
 .admin-figure-go {
-  display: inline-flex;
+  grid-area: 5 / 1 / auto / -1;
+  display: flex;
   align-items: center;
-  gap: var(--space-1);
-  min-block-size: var(--target);
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  margin-block-start: var(--space-3);
+  padding-block-start: var(--space-2);
+  border-block-start: var(--hairline) solid var(--edge-soft);
   font: 700 var(--text-sm) var(--sans);
+  text-decoration: none;
+}
+
+.admin-figure-go > span {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+.admin-figure-go::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
 .admin-figure-go .icon {
+  flex: none;
   inline-size: 1rem;
   block-size: 1rem;
   transition: transform var(--dur-fast) ease;
 }
 
-.admin-figure-go:hover .icon {
-  transform: translateX(2px);
+.admin-figure:has(> .admin-figure-go):hover {
+  border-color: color-mix(in srgb, var(--gold) 55%, var(--edge-soft));
+  box-shadow:
+    inset 0 1px 0 var(--sheen),
+    var(--elevation-2);
 }
 
-@media (max-width: 34rem) {
-  .admin-figure:has(> .admin-figure-go) {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
-
-  .admin-figure-go {
-    grid-column: 2;
-    justify-self: start;
-  }
+.admin-figure:has(> .admin-figure-go):hover .admin-figure-mark {
+  background: color-mix(in srgb, var(--gold) 18%, transparent);
+  color: var(--gold);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .admin-figure-go .icon {
-    transition: none;
-  }
+.admin-figure:has(> .admin-figure-go):hover .admin-figure-go .icon {
+  transform: translateX(3px);
+}
+
+/* the keyboard's focus is the card's: the link's own box is its foot only */
+.admin-figure-go:focus-visible {
+  outline: none;
+}
+
+.admin-figure:has(> .admin-figure-go:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* ---- A list with nothing in it yet (`parts::empty`) ----------------------- */
+
+.admin-empty {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  padding: var(--space-5) var(--space-4);
+  border: var(--hairline) dashed var(--edge);
+  border-radius: var(--radius-md);
+  background: var(--bg-alt);
+  color: var(--ink-soft);
+  text-align: center;
+}
+
+.admin-empty > p {
+  max-inline-size: var(--measure);
+  margin: 0;
+}
+
+.admin-empty-mark {
+  display: grid;
+  place-items: center;
+  inline-size: 3rem;
+  block-size: 3rem;
+  border-radius: var(--pill);
+  background: var(--violet-soft);
+  color: var(--violet);
+}
+
+.admin-empty-mark .icon {
+  inline-size: 1.4rem;
+  block-size: 1.4rem;
 }
 
 /* ---- Tables: the interface's face, tabular figures; a wide one scrolls in
@@ -772,15 +1118,6 @@
 .ai-stack > h2,
 .ai-stack > p {
   margin: 0;
-}
-
-/* a form's numbers side by side, as many to a row as fit, equally wide */
-.ai-numbers {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
-  gap: var(--space-4);
-  /* each begins at its row's top, whatever the hint beside it */
-  align-items: start;
 }
 
 .ai-edit {

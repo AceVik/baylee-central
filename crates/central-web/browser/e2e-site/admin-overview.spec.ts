@@ -117,6 +117,19 @@ test("the overview counts, leads to the work, and says what waits", async ({ pag
     "/en/account/admin/users", "/en/account/admin/gateways#state=pending", "/en/account/admin/feedback", "/en/account/admin/gateways#state=approved",
     "/en/account/admin/ai", "/en/account/admin/assistant", "/en/account/admin/audit", "/en/account/admin/legacy",
   ]);
+  // the figures are cards of one size, four abreast on a wide page: two full rows
+  const boxes = await tiles.evaluateAll((all) => all.map((li) => {
+    const box = li.getBoundingClientRect();
+    return { top: Math.round(box.top), width: Math.round(box.width), height: Math.round(box.height) };
+  }));
+  expect(new Set(boxes.map((box) => box.height)).size).toBe(1);
+  expect(new Set(boxes.map((box) => box.width)).size).toBe(1);
+  expect(boxes.map((box) => box.top)).toEqual([...Array(4).fill(boxes[0].top), ...Array(4).fill(boxes[4].top)]);
+  // a whole card leads to its work: a click beside its link's words follows the link
+  expect(await tiles.nth(0).evaluate((li) => {
+    const box = li.getBoundingClientRect();
+    return document.elementFromPoint(box.left + box.width / 2, box.top + 12)?.closest("a")?.getAttribute("href") ?? null;
+  })).toBe("/en/account/admin/users");
   // five reads (and the AI players' list), and nothing that changes
   expect(asked(seen).map((r) => r?.action).sort()).toEqual(["assistant_settings", "legacy_accounts", "overview", "registration", "report_facets"]);
   expect(asked(seen).find((r) => r?.action === "report_facets")?.filter).toMatchObject({ statuses: ["new"] });
@@ -130,12 +143,24 @@ test("the overview counts, leads to the work, and says what waits", async ({ pag
   expect(problems).toEqual([]);
 });
 
-test("a calm overview, and the figures whose read gives nothing are left out", async ({ page }) => {
+test("a calm overview, and a figure whose read gives nothing keeps its place and says so", async ({ page }) => {
   const w = world({ legacy: null, reports: null });
   w.gateways = w.gateways.filter((g) => g.state !== "pending");
   await open(page, w, "/en/account/admin/overview");
   const tiles = page.locator(".admin-tiles > li");
-  await expect(tiles.locator(".admin-figure-label")).toHaveText(["Accounts", "Awaiting approval", "Gateways in the list", "AI players", "Assistant", "Administrators"]);
+  // every figure stands where it always stands, whatever was read
+  await expect(tiles.locator(".admin-figure-label")).toHaveText([
+    "Accounts", "Awaiting approval", "Open reports", "Gateways in the list", "AI players", "Assistant", "Administrators", "Left to move",
+  ]);
+  for (const at of [2, 7]) {
+    await expect(tiles.nth(at).locator(".admin-figure-value")).toHaveText("–");
+    await expect(tiles.nth(at).locator(".admin-figure-sub")).toHaveText("Baylee Central did not say how many there are.");
+    await expect(tiles.nth(at)).not.toHaveClass(/admin-figure-(warn|wait)/);
+  }
+  // their ways to the work stay
+  await expect(tiles.nth(2).locator("a")).toHaveAttribute("href", "/en/account/admin/feedback");
+  // nothing is still read: no stand-in is left
+  await expect(page.locator(".admin-figure-wait")).toHaveCount(0);
   await expect(tiles.nth(1).locator(".admin-figure-value")).toHaveText("0");
   await expect(tiles.nth(1).locator(".admin-figure-sub")).toHaveText("Nothing waits for you.");
   await expect(tiles.nth(1)).not.toHaveClass(/admin-figure-warn/);
@@ -168,7 +193,10 @@ test("the figures are read again on request, and an assistant that is on and not
   await expect(tiles.nth(2)).not.toHaveClass(/admin-figure-warn/);
   // what stood stayed while Central answered: the figures were never taken away
   await expect(tiles).toHaveCount(8);
-  expect(asked(seen, from).map((r) => r?.action).sort()).toEqual(["assistant_settings", "legacy_accounts", "overview", "report_facets"]);
+  // the button is no longer busy once all of it is read, one read after another
+  await expect(button(page, "Refresh")).not.toHaveAttribute("aria-busy", "true");
+  // registration's switch is read again with them
+  expect(asked(seen, from).map((r) => r?.action).sort()).toEqual(["assistant_settings", "legacy_accounts", "overview", "registration", "report_facets"]);
   // a service that runs no assistant counts nothing
   delete w.assistant.usage;
   await button(page, "Refresh").click();
@@ -206,4 +234,31 @@ test("German holds at 320 px", async ({ page }) => {
     "Accounts", "Wartet auf Freigabe", "Offene Meldungen", "Gateways in der Liste", "KI-Spieler", "Assistent", "Administratoren", "Noch umzuziehen",
   ]);
   await sound(page);
+});
+
+test("the figures stand from the start, and Central is never asked more than it answers at a time", async ({ page }) => {
+  // the stand-in refuses an address's fifth request in flight as Central does (429): none may be refused
+  const w = world();
+  const refused: number[] = [];
+  page.on("response", (response) => {
+    if (response.url().endsWith("/api/v1") && response.status() === 429) refused.push(response.status());
+  });
+  const { problems } = await open(page, w, "/en/account/admin/overview");
+  const tiles = page.locator(".admin-tiles > li");
+  await expect(tiles).toHaveCount(8);
+  await expect(tiles.locator(".admin-figure-value")).toHaveText(["6", "4", "7", "1", "0", "Off", "2", "3"]);
+  await expect(page.locator("#registration-title")).toBeVisible();
+  await expect(page.getByText("Open: anyone may create an account after solving the proof of work.")).toBeVisible();
+  for (let again = 0; again < 3; again += 1) {
+    await button(page, "Refresh").click();
+    await expect(button(page, "Refresh")).not.toHaveAttribute("aria-busy", "true");
+  }
+  await expect(tiles.locator(".admin-figure-value")).toHaveText(["6", "4", "7", "1", "0", "Off", "2", "3"]);
+  expect(refused).toEqual([]);
+  // what registration's switch is for is behind the question mark at its heading's end
+  await page.getByRole("button", { name: "What this means – Registration" }).click();
+  await expect(page.locator("#registration-title-help")).toBeVisible();
+  await expect(page.locator("#registration-title-help")).toHaveText("While closed, new accounts can still join through a personal friend invite.");
+  await page.keyboard.press("Escape");
+  expect(problems).toEqual([]);
 });

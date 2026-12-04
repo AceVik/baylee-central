@@ -121,7 +121,13 @@ account's confirmed address, if it has one, is told afterwards that a code exist
   administrators, registered gateways awaiting approval, approved and
   disabled (the official gateway not among them), those heard from in the
   last 90 seconds, and live gateway tokens. No row leaves; one pass over each
-  table.
+  table. The first view asks its other reads (the open reports, the AI
+  players, the legacy store, the assistant) after this one and one after
+  another, never at once: Central answers an address four requests at a
+  time and refuses a fifth as busy (`IN_FLIGHT`, central-http's
+  `browser.rs`), which a page that asked six at once ran into
+  (4 December 2026). Each of its figures stands from the start and says
+  that it is read, or that Central gave nothing.
 
 The queries name their columns and never read a credential, a wrapper or a
 document; the answer types have no field that could carry one.
@@ -290,8 +296,9 @@ older events name.
 
 An administrator creates every AI player on the website ([AI
 players](ai-players.md) §1, §5): `CreateAiPlayer { settings, tag }` makes a
-new account with no password, named with the `KI-` prefix, a fair profile
-and the caps, switched off, and answers `AiPlayerCreated { account, tag }`;
+new account with no password, named as an AI may be (any display name that
+is not reserved; the `KI-` prefix is no longer required, 4 December 2026),
+a fair profile and the caps, switched off, and answers `AiPlayerCreated { account, tag }`;
 a taken tag is `Conflict`. `SetAiPlayer` changes its label, caps and
 display name, never its kind or profile (`Conflict`). `RemoveAiPlayer`
 removes one that has never been seated and holds no ticket that is not
@@ -307,8 +314,8 @@ its kind, profile and caps, its live matches, its games today, the formats
 it offers a deck for and its runner's last sign-in; each card switches it
 on or off, changes its label, caps and name, and removes it (a `Conflict`
 says that it has played and is switched off instead). Below are the form
-for a new one (the name begins with `KI-`, the tag is drawn when left
-empty, a language model needs a daily cap), the settings for every AI with
+for a new one (its kind is chosen from a list that shows each kind's mark,
+the tag is drawn when left empty, a language model needs a daily cap), the settings for every AI with
 `Stop every AI`, and the runner tokens: listed with the AI players they
 play and their maker (the operator where none), made from a name, 1 to 16
 AI players and their days (90 offered), shown once as the report tokens'

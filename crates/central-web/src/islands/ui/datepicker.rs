@@ -2,6 +2,13 @@
 //! design, supporting manual typed entry, 3-mode calendar navigation
 //! (day/month/decade grids), keyboard navigation, outside-click dismissal,
 //! live age display, and minimum-age feedback.
+//!
+//! The calendar keeps its size whatever it shows: a month is always six
+//! weeks (the days of the months beside it fill the rest, stepped back),
+//! and the months' and the years' grids take the same room, so nothing
+//! under the pointer moves from one month or view to the next. A birth
+//! date ([`date_picker`]) is chosen year first, says the age and offers no
+//! "today"; any other day ([`day_picker`]) opens at today's month.
 
 use leptos::html;
 use leptos::prelude::*;
@@ -9,7 +16,7 @@ use leptos::prelude::*;
 use crate::words::{self, Lang};
 
 use super::super::chat::glyph::{self, glyph};
-use super::super::{focus, time};
+use super::super::{field, focus, time};
 
 const MIN_YEAR: i32 = 1900;
 const MAX_YEAR: i32 = 2100;
@@ -52,6 +59,12 @@ pub fn unix_today_secs() -> i64 {
     {
         1_800_000_000
     }
+}
+
+/// The day a calendar opens at while its field holds none: a birth date's
+/// at the year most are near, any other at today.
+fn opening_ymd(birth: bool) -> (i32, u8, u8) {
+    if birth { (2000, 1, 1) } else { today_ymd() }
 }
 
 fn today_ymd() -> (i32, u8, u8) {
@@ -338,10 +351,37 @@ fn target_inside_wrap(
     }
 }
 
+/// The six weeks a month's view shows, Monday first: the month's own days
+/// (`true`) between the last of the month before and the first of the
+/// month after. A day the calendar's years do not reach is `None`.
+fn six_weeks(year: i32, month: u8) -> [Option<((i32, u8, u8), bool)>; 42] {
+    let lead = i32::from(time::weekday_monday0(year, month, 1));
+    let days = i32::from(time::days_in_month(year, month));
+    let before = (year > MIN_YEAR || month > 1).then(|| shift_months(year, month, 1, -1));
+    let after = (year < MAX_YEAR || month < 12).then(|| shift_months(year, month, 1, 1));
+    let mut cells = [None; 42];
+    for (at, cell) in (0_i32..).zip(cells.iter_mut()) {
+        let day = at - lead + 1;
+        *cell = if day < 1 {
+            before.and_then(|(y, m, _)| {
+                let last = i32::from(time::days_in_month(y, m));
+                u8::try_from(last + day).ok().map(|d| ((y, m, d), false))
+            })
+        } else if day <= days {
+            u8::try_from(day).ok().map(|d| ((year, month, d), true))
+        } else {
+            after.and_then(|(y, m, _)| u8::try_from(day - days).ok().map(|d| ((y, m, d), false)))
+        };
+    }
+    cells
+}
+
 #[derive(Clone, Copy)]
 struct PickerState {
     id: &'static str,
     lang: Lang,
+    /// A birth date: chosen year first, with the age beside the label.
+    birth: bool,
     value: RwSignal<Option<String>>,
     draft: RwSignal<String>,
     last_synced_iso: RwSignal<Option<String>>,
@@ -426,12 +466,21 @@ impl PickerState {
             self.open.set(false);
             return;
         }
-        if let Some(iso) = self.value.get_untracked()
-            && let Some((y, m, d)) = time::parse_iso_date(&iso)
-        {
+        let held = self
+            .value
+            .get_untracked()
+            .as_deref()
+            .and_then(time::parse_iso_date);
+        if let Some((y, m, d)) = held {
             self.set_cursor_ymd(y, m, d);
         }
-        self.mode.set(ViewMode::Days);
+        // a birth date not yet chosen starts at its year: three choices
+        // instead of paging through the months of decades
+        self.mode.set(if self.birth && held.is_none() {
+            ViewMode::Years
+        } else {
+            ViewMode::Days
+        });
         self.open.set(true);
         self.focus_grid_cell();
     }
@@ -483,9 +532,10 @@ fn age_pill(lang: Lang, value: RwSignal<Option<String>>) -> impl IntoView {
     }
 }
 
-/// Renders an interactive date input + 3-mode popover calendar (day/month/decade)
-/// bound bidirectionally to ISO `YYYY-MM-DD` `value`, with keyboard navigation,
-/// outside-click dismissal, Today/Clear controls, and a live age pill.
+/// A birth date's field: an interactive date input + 3-mode popover
+/// calendar (day/month/decade) bound bidirectionally to ISO `YYYY-MM-DD`
+/// `value`, with keyboard navigation, outside-click dismissal, a Clear
+/// control and a live age pill.
 pub fn date_picker(
     lang: Lang,
     id: &'static str,
@@ -493,11 +543,52 @@ pub fn date_picker(
     value: RwSignal<Option<String>>,
     error_text: Signal<Option<&'static str>>,
 ) -> AnyView {
+    draw(lang, id, label, value, error_text, Kind::Birth)
+}
+
+/// Any other day's field, as [`date_picker`] without the age: it opens at
+/// today's month and offers Today. `class` stands beside the field's own;
+/// `end` hangs the calendar from the field's end, for a field near the
+/// page's far edge. The administration's (the reports' filters): the public
+/// module has no such field.
+#[cfg(any(not(target_arch = "wasm32"), feature = "admin"))]
+pub fn day_picker(
+    lang: Lang,
+    id: &'static str,
+    label: &'static str,
+    value: RwSignal<Option<String>>,
+    class: &'static str,
+    end: bool,
+) -> AnyView {
+    let none = Signal::derive(|| None::<&'static str>);
+    draw(lang, id, label, value, none, Kind::Day { class, end })
+}
+
+/// What a date's field is for.
+#[derive(Clone, Copy)]
+enum Kind {
+    /// A person's birth date.
+    Birth,
+    /// A day; `class` beside the field's own, `end` for a calendar hung
+    /// from the field's end.
+    #[cfg(any(not(target_arch = "wasm32"), feature = "admin"))]
+    Day { class: &'static str, end: bool },
+}
+
+fn draw(
+    lang: Lang,
+    id: &'static str,
+    label: &'static str,
+    value: RwSignal<Option<String>>,
+    error_text: Signal<Option<&'static str>>,
+    kind: Kind,
+) -> AnyView {
+    let birth = matches!(kind, Kind::Birth);
     let init_raw = value.get_untracked();
     let init_ymd = init_raw
         .as_deref()
         .and_then(time::parse_iso_date)
-        .unwrap_or((2000, 1, 1));
+        .unwrap_or_else(|| opening_ymd(birth));
     let init_draft = init_raw
         .as_deref()
         .and_then(time::parse_iso_date)
@@ -506,6 +597,7 @@ pub fn date_picker(
     let state = PickerState {
         id,
         lang,
+        birth,
         value,
         draft: RwSignal::new(init_draft),
         last_synced_iso: RwSignal::new(init_raw),
@@ -540,10 +632,33 @@ pub fn date_picker(
     };
     let hint_id = format!("{id}-hint");
     let trigger_id = format!("{id}-trigger");
+    // a birth date says how it may be typed; any other day's field shows
+    // it, as today's date where nothing stands yet
+    let described = birth.then(|| hint_id.clone());
+    let help = birth.then(|| field::help(lang, hint_id, label, words::dp_type_hint(lang)));
+    let (class, placeholder, auto) = match kind {
+        Kind::Birth => (
+            "field datepicker-field".to_owned(),
+            words::date_picker_placeholder(lang).to_owned(),
+            "bday",
+        ),
+        #[cfg(any(not(target_arch = "wasm32"), feature = "admin"))]
+        Kind::Day { class, end } => {
+            let (y, m, d) = today_ymd();
+            (
+                format!(
+                    "field datepicker-field {class}{}",
+                    if end { " dp-end" } else { "" }
+                ),
+                format_for_input(lang, y, m, d),
+                "off",
+            )
+        }
+    };
 
     view! {
         <div
-            class="field datepicker-field"
+            class=class
             node_ref=wrap_ref
             on:keydown=move |ev: leptos::ev::KeyboardEvent| {
                 if ev.key() == "Escape" && state.open.get_untracked() {
@@ -555,7 +670,7 @@ pub fn date_picker(
         >
             <div class="dp-label-row">
                 <label for=id>{label}</label>
-                {age_pill(lang, value)}
+                {birth.then(|| age_pill(lang, value))}
             </div>
             <div class="inset">
                 <span class="inset-mark">{glyph(glyph::CALENDAR)}</span>
@@ -563,15 +678,16 @@ pub fn date_picker(
                     id=id
                     type="text"
                     inputmode="numeric"
-                    autocomplete="bday"
-                    placeholder=words::date_picker_placeholder(lang)
-                    aria-describedby=hint_id.clone()
+                    autocomplete=auto
+                    placeholder=placeholder
+                    aria-describedby=described
                     aria-invalid=move || active_error().is_some().then_some("true")
                     prop:value=move || state.draft.get()
                     on:input=move |ev| state.apply_manual_input(&event_target_value(&ev))
                     on:blur=move |_| state.validate_on_commit()
                     on:keydown=move |ev| state.handle_input_keydown(&ev)
                 />
+                {help}
                 <button
                     id=trigger_id
                     type="button"
@@ -584,7 +700,6 @@ pub fn date_picker(
                     {glyph(glyph::CALENDAR)}
                 </button>
             </div>
-            <p class="hint dp-hint" id=hint_id>{words::dp_type_hint(lang)}</p>
             {move || state.open.get().then(|| calendar_popover(state, label))}
             {move || active_error().map(|err| view! { <p class="hint dp-error" role="alert">{err}</p> })}
         </div>
@@ -665,7 +780,7 @@ fn months_header(state: PickerState, y: i32, m: u8) -> AnyView {
                 class="dp-nav"
                 title=words::date_picker_prev_year(lang)
                 aria-label=words::date_picker_prev_year(lang)
-                disabled=y <= MIN_YEAR
+                disabled={y <= MIN_YEAR}
                 on:click=move |_| state.set_cursor_ymd(y - 1, m, state.focused_day.get_untracked())
             >
                 {glyph(glyph::CHEVRON_LEFT)}
@@ -689,7 +804,7 @@ fn months_header(state: PickerState, y: i32, m: u8) -> AnyView {
                 class="dp-nav"
                 title=words::date_picker_next_year(lang)
                 aria-label=words::date_picker_next_year(lang)
-                disabled=y >= MAX_YEAR
+                disabled={y >= MAX_YEAR}
                 on:click=move |_| state.set_cursor_ymd(y + 1, m, state.focused_day.get_untracked())
             >
                 {glyph(glyph::CHEVRON_RIGHT)}
@@ -710,7 +825,7 @@ fn years_header(state: PickerState, y: i32, m: u8) -> AnyView {
                 class="dp-nav"
                 title=words::dp_prev_decade(lang)
                 aria-label=words::dp_prev_decade(lang)
-                disabled=start <= MIN_YEAR
+                disabled={start <= MIN_YEAR}
                 on:click=move |_| state.set_cursor_ymd(y - 12, m, state.focused_day.get_untracked())
             >
                 {glyph(glyph::CHEVRON_LEFT)}
@@ -721,7 +836,7 @@ fn years_header(state: PickerState, y: i32, m: u8) -> AnyView {
                 class="dp-nav"
                 title=words::dp_next_decade(lang)
                 aria-label=words::dp_next_decade(lang)
-                disabled=start + 12 > MAX_YEAR
+                disabled={start + 12 > MAX_YEAR}
                 on:click=move |_| state.set_cursor_ymd(y + 12, m, state.focused_day.get_untracked())
             >
                 {glyph(glyph::CHEVRON_RIGHT)}
@@ -820,51 +935,60 @@ fn day_grid(state: PickerState) -> AnyView {
     let y = state.view_year.get();
     let m = state.view_month.get();
     let focus_d = state.focused_day.get().min(time::days_in_month(y, m));
-    let lead_blanks = usize::from(time::weekday_monday0(y, m, 1));
-    let days = time::days_in_month(y, m);
-    let selected = state.value.get();
-    let (ty, tm, td) = today_ymd();
+    let selected = state.value.get().as_deref().and_then(time::parse_iso_date);
+    let today = today_ymd();
 
     let wd_views = time::weekday_shorts(lang)
         .into_iter()
         .map(|wd| view! { <span class="dp-wd" aria-hidden="true">{wd}</span> })
         .collect_view();
 
-    let cells = (1..=days)
-        .map(|d| {
-            let iso = time::format_iso_date(y, m, d);
-            let is_sel = selected.as_deref() == Some(iso.as_str());
-            let is_today = y == ty && m == tm && d == td;
-            let is_focus = d == focus_d;
-            let col_start = (d == 1 && lead_blanks > 0).then(|| (lead_blanks + 1).to_string());
+    let cells = six_weeks(y, m)
+        .into_iter()
+        .map(|cell| {
+            let Some((date, inside)) = cell else {
+                // past the calendar's first or last year: the place stays
+                return view! { <span class="dp-day is-void" aria-hidden="true"></span> }
+                    .into_any();
+            };
+            let (cy, cm, cd) = date;
+            let is_sel = selected == Some(date);
+            let is_today = date == today;
+            // the keys walk the month's own days; its neighbours' are a click away
+            let is_focus = inside && cd == focus_d;
             view! {
                 <button
                     type="button"
                     class="dp-day"
+                    class:is-outside=!inside
                     class:is-selected=is_sel
                     class:is-today=is_today
                     class:is-focused=is_focus
-                    style:grid-column-start=col_start
                     tabindex=if is_focus { "0" } else { "-1" }
                     data-dp-focus=is_focus.then_some("true")
+                    aria-label=format_for_input(lang, cy, cm, cd)
                     aria-pressed=if is_sel { "true" } else { "false" }
                     aria-current=is_today.then_some("date")
-                    on:click=move |_| state.select_ymd(y, m, d)
+                    on:click=move |_| state.select_ymd(cy, cm, cd)
                 >
-                    {d.to_string()}
+                    {cd.to_string()}
                 </button>
             }
+            .into_any()
         })
         .collect_view();
 
     view! {
-        <div class="dp-weekdays">{wd_views}</div>
-        <div
-            class="dp-grid"
-            role="grid"
-            on:keydown=move |ev: leptos::ev::KeyboardEvent| handle_day_keydown(state, &ev)
-        >
-            {cells}
+        <div class="dp-days">
+            <div class="dp-weekdays">{wd_views}</div>
+            <div
+                class="dp-grid"
+                role="group"
+                aria-label=format!("{} {y}", month_name(lang, m, false))
+                on:keydown=move |ev: leptos::ev::KeyboardEvent| handle_day_keydown(state, &ev)
+            >
+                {cells}
+            </div>
         </div>
     }
     .into_any()
@@ -909,7 +1033,8 @@ fn month_grid(state: PickerState) -> AnyView {
     view! {
         <div
             class="dp-months"
-            role="grid"
+            role="group"
+            aria-label=y.to_string()
             on:keydown=move |ev: leptos::ev::KeyboardEvent| handle_month_keydown(state, &ev)
         >
             {cells}
@@ -961,7 +1086,8 @@ fn year_grid(state: PickerState) -> AnyView {
     view! {
         <div
             class="dp-years"
-            role="grid"
+            role="group"
+            aria-label=format!("{start} – {}", (start + 11).min(MAX_YEAR))
             on:keydown=move |ev: leptos::ev::KeyboardEvent| handle_year_keydown(state, &ev)
         >
             {cells}
@@ -976,25 +1102,31 @@ fn calendar_popover(state: PickerState, label: &'static str) -> AnyView {
     view! {
         <div class="dp-popover" id=pop_id role="dialog" aria-label=label>
             {move || calendar_header(state)}
-            {move || match state.mode.get() {
-                ViewMode::Days => day_grid(state),
-                ViewMode::Months => month_grid(state),
-                ViewMode::Years => year_grid(state),
-            }}
+            // one room for the three views: the calendar keeps its size
+            <div class="dp-body">
+                {move || match state.mode.get() {
+                    ViewMode::Days => day_grid(state),
+                    ViewMode::Months => month_grid(state),
+                    ViewMode::Years => year_grid(state),
+                }}
+            </div>
             <div class="dp-foot">
+                // nobody is born today: a birth date has no such button
+                {(!state.birth).then(|| view! {
+                    <button
+                        type="button"
+                        class="button quiet button-sm"
+                        on:click=move |_| {
+                            let (ty, tm, td) = today_ymd();
+                            state.select_ymd(ty, tm, td);
+                        }
+                    >
+                        {words::dp_today(lang)}
+                    </button>
+                })}
                 <button
                     type="button"
-                    class="button subtle"
-                    on:click=move |_| {
-                        let (ty, tm, td) = today_ymd();
-                        state.select_ymd(ty, tm, td);
-                    }
-                >
-                    {words::dp_today(lang)}
-                </button>
-                <button
-                    type="button"
-                    class="button subtle"
+                    class="button quiet button-sm dp-clear"
                     on:click=move |_| state.clear_value()
                 >
                     {words::dp_clear(lang)}
@@ -1056,6 +1188,49 @@ mod tests {
         assert_eq!(shift_months(MIN_YEAR, 1, 15, -1), (MIN_YEAR, 1, 15));
         assert_eq!(shift_months(MAX_YEAR, 12, 15, 1), (MAX_YEAR, 12, 15));
         assert_eq!(decade_start(2000), 1996);
+    }
+
+    /// A month's view is always six weeks from a Monday: its own days, and
+    /// around them the days of the months beside it.
+    #[test]
+    fn a_month_is_shown_as_six_weeks() {
+        // January 2000 begins on a Saturday
+        let january = six_weeks(2000, 1);
+        assert_eq!(january[0], Some(((1999, 12, 27), false)));
+        assert_eq!(january[4], Some(((1999, 12, 31), false)));
+        assert_eq!(january[5], Some(((2000, 1, 1), true)));
+        assert_eq!(january[35], Some(((2000, 1, 31), true)));
+        assert_eq!(january[36], Some(((2000, 2, 1), false)));
+        assert_eq!(january[41], Some(((2000, 2, 6), false)));
+        // February 2021 begins on a Monday and has four weeks: two more follow
+        let february = six_weeks(2021, 2);
+        assert_eq!(february[0], Some(((2021, 2, 1), true)));
+        assert_eq!(february[27], Some(((2021, 2, 28), true)));
+        assert_eq!(february[28], Some(((2021, 3, 1), false)));
+        assert_eq!(february[41], Some(((2021, 3, 14), false)));
+        for (year, month) in [(1900, 1), (2024, 2), (2026, 12), (2100, 12)] {
+            let own = six_weeks(year, month)
+                .iter()
+                .filter(|cell| matches!(cell, Some((_, true))))
+                .count();
+            assert_eq!(own, usize::from(time::days_in_month(year, month)));
+        }
+        // nothing stands before the calendar's first year or after its last
+        assert!(
+            six_weeks(MIN_YEAR, 1)
+                .iter()
+                .all(|cell| cell.is_none_or(|((y, _, _), _)| y >= MIN_YEAR))
+        );
+        assert!(
+            six_weeks(MAX_YEAR, 12)
+                .iter()
+                .all(|cell| cell.is_none_or(|((y, _, _), _)| y <= MAX_YEAR))
+        );
+        assert!(six_weeks(MAX_YEAR, 12).iter().any(Option::is_none));
+    }
+
+    #[test]
+    fn an_age_is_counted_in_whole_years() {
         assert_eq!(age_in_years((2000, 5, 24), (2026, 5, 23)), Some(25));
         assert_eq!(age_in_years((2000, 5, 24), (2026, 5, 24)), Some(26));
     }

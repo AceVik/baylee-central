@@ -164,7 +164,7 @@ fn store(lang: Lang, deadline: Option<i64>, left: &[Left], now: i64) -> AnyView 
         ),
     };
     let table = if left.is_empty() {
-        view! { <p>{words::admin_legacy_none(lang)}</p> }.into_any()
+        parts::empty(glyph::ARCHIVE, words::admin_legacy_none(lang))
     } else {
         let rows = left.iter().map(|left| row(lang, left, now)).collect_view();
         view! {

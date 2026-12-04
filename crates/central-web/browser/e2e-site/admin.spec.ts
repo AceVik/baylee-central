@@ -312,6 +312,7 @@ test("an administrator is led there and finds accounts, page by page; a search C
   await expect(page.locator("input[name]")).toHaveCount(0);
   await sound(page);
   await tabs(page, page.locator("#admin-search"), [
+    button(page, "What this means – Search accounts"),
     button(page, "Search"),
     rows(page).first().getByRole("button", { name: "Copy handle" }),
     opener(page, ID.erika),

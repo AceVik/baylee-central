@@ -329,6 +329,12 @@
     view-transition-name: top;
   }
 
+  /* the signed-in area's navigation holds still too: from page to page
+     only the page beside it gives way */
+  .frame-nav {
+    view-transition-name: frame-nav;
+  }
+
   ::view-transition-old(root) {
     animation: 130ms ease-in both page-out;
   }
@@ -340,7 +346,7 @@
   /* Within a page the same means show one state giving way to another.
      A new colour scheme spreads from its switch over the old one, the bar
      with the rest (boot.js). */
-  :root[data-switching] .top {
+  :root[data-switching] :is(.top, .frame-nav) {
     view-transition-name: none;
   }
 
