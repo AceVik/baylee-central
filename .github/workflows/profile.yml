@@ -1,17 +1,19 @@
 name: profile
 
-# The profile of every commit on main (docs/xtask.md §"Profile-guided
-# builds"): CI trains it here, and the deploy hook on the server builds that
-# commit from it (docs/operations.md §"Deploying with the gateway"). It lies
-# as `central-<commit>.profdata.xz`, with the toolchain that made it in
-# `central-<commit>.profdata.rustc`, in the public pre-release
-# `central-profiles`, which the server reads without a token: the files hold
-# the counts of a synthetic training and the names of this public code's
-# functions, nothing else. A commit without a profile is built without one.
+# The build profile of a release (docs/xtask.md §"Profile-guided builds"):
+# release.yml calls this first for every `v*` tag, and it can be run by hand
+# for main or a tag. CI trains it here, and the deploy hook on the server
+# builds that commit from it (docs/operations.md §"Deploying with the
+# gateway"). It lies as `central-<commit>.profdata.xz`, with the toolchain
+# that made it in `central-<commit>.profdata.rustc`, in the public
+# pre-release `central-profiles`, which the server reads without a token:
+# the files hold the counts of a synthetic training and the names of this
+# public code's functions, nothing else. A commit without a profile is built
+# without one. Commits on main get no profile of their own (owner,
+# 04.12.2026): builds and their training are for releases.
 
 on:
-  push:
-    branches: [main]
+  workflow_call:
   workflow_dispatch:
 
 permissions:
@@ -27,10 +29,13 @@ env:
 
 jobs:
   # Every dependency's build script runs here, so this job can write
-  # nothing but its artifact.
+  # nothing but its artifact. The training of central-service starts a
+  # throwaway PostgreSQL in Docker, with a TLS authority OpenSSL makes.
   train:
     runs-on: ubuntu-26.04
-    timeout-minutes: 60
+    timeout-minutes: 90
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -51,7 +56,7 @@ jobs:
         with:
           shared-key: central-pgo
           cache-on-failure: true
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          save-if: ${{ startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main' }}
       - run: cargo fetch --locked
       - name: Build tools, ffmpeg for the training's pictures
         run: sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 update && sudo apt-get install -y --no-install-recommends clang libclang-dev cmake nasm ffmpeg brotli xz-utils
@@ -59,12 +64,15 @@ jobs:
         run: cargo xtask site
       - name: Train
         run: cargo xtask pgo --profile-only --out target/pgo-profile --target-cpu x86-64-v3
+      # Named after the commit checked out, which a tag's push and a run by
+      # hand both name; an annotated tag's own object is not a commit.
       - name: Name the profile after its commit
         shell: bash
         run: |
+          rev=$(git rev-parse HEAD)
           mkdir -p target/profile-out
-          xz -T0 -6 -c target/pgo-profile/central.profdata > "target/profile-out/central-${GITHUB_SHA}.profdata.xz"
-          cp target/pgo-profile/central.profdata.rustc "target/profile-out/central-${GITHUB_SHA}.profdata.rustc"
+          xz -T0 -6 -c target/pgo-profile/central.profdata > "target/profile-out/central-${rev}.profdata.xz"
+          cp target/pgo-profile/central.profdata.rustc "target/profile-out/central-${rev}.profdata.rustc"
           ls -l target/profile-out
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -74,10 +82,11 @@ jobs:
           if-no-files-found: error
 
   # Write access and nothing checked out or built: the artifact goes into
-  # the pre-release, and only the newest 30 profiles stay.
+  # the pre-release, and only the newest 30 profiles stay. A run by hand on
+  # another branch trains, but publishes nothing.
   publish:
     needs: [train]
-    if: github.ref == 'refs/heads/main'
+    if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
@@ -96,7 +105,7 @@ jobs:
           if ! gh release view central-profiles > /dev/null 2>&1; then
             gh release create central-profiles --prerelease --latest=false --target "$GITHUB_SHA" \
               --title "Central build profiles" \
-              --notes "Profiles of main's commits, which the deploy hook builds from (docs/xtask.md, Profile-guided builds). Not a release of Central."
+              --notes "Profiles of Central's releases, which the deploy hook builds from (docs/xtask.md, Profile-guided builds). Not a release of Central."
           fi
           gh release upload central-profiles profile/* --clobber
           gh release view central-profiles --json assets \

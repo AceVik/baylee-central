@@ -78,3 +78,122 @@ fn exercise(
     fixture.bootstrap(&secrets)?;
     suite::run(root, port, &secrets, &tls_path, scope)
 }
+
+/// The fixture for another task: `PostgreSQL` 18 as the integration suites
+/// get it (pinned image, read-only container, TLS from a synthetic
+/// authority, the migration and runtime logins under random passwords),
+/// started and bootstrapped, for the caller to migrate and use. Used by the
+/// PGO training of `central-service` (`pgo/service.rs`). [`Database::clean`]
+/// removes it and proves each removal.
+pub(crate) struct Database {
+    fixture: Fixture,
+    secrets: roles::Secrets,
+    port: u16,
+}
+
+impl Database {
+    /// Starts an owned fixture; whatever was made before a failure is removed.
+    pub(crate) fn start() -> Result<Self> {
+        let name = format!("central-pgo-{}", random::hex(8)?);
+        println!("Owned PostgreSQL fixture: {name}");
+        let mut fixture = Fixture {
+            name,
+            container: None,
+            port: None,
+            tls: None,
+        };
+        let started = (|| -> Result<(roles::Secrets, u16)> {
+            container::ensure_image()?;
+            let tls = fixture.tls.insert(tls::authority()?);
+            let tls_path = tls.path().to_path_buf();
+            let secrets = roles::Secrets::new()?;
+            fixture.create(&tls_path, &secrets)?;
+            let port = fixture.start()?;
+            fixture.bootstrap(&secrets)?;
+            Ok((secrets, port))
+        })();
+        match started {
+            Ok((secrets, port)) => Ok(Self {
+                fixture,
+                secrets,
+                port,
+            }),
+            Err(failure) => {
+                let cleanup = fixture.clean();
+                Err(after_cleanup(Err(failure), cleanup)
+                    .err()
+                    .unwrap_or_else(|| Fail::new("PostgreSQL fixture failed")))
+            }
+        }
+    }
+
+    /// The database the logins own: the native suites' own.
+    pub(crate) const NAME: &'static str = "central_native_test";
+
+    /// Its port on IPv4 loopback.
+    pub(crate) const fn port(&self) -> u16 {
+        self.port
+    }
+
+    /// The certificate authority its server certificate is signed by, as PEM.
+    pub(crate) fn authority(&self) -> Result<String> {
+        let dir = self
+            .fixture
+            .tls
+            .as_ref()
+            .ok_or_else(|| Fail::new("The fixture's TLS material is gone"))?;
+        std::fs::read_to_string(dir.path().join("ca.pem"))
+            .map_err(|_| Fail::new("The fixture's certificate authority is unreadable"))
+    }
+
+    /// The password of `central_migrator`, which owns the tables.
+    pub(crate) fn migrator(&self) -> &str {
+        &self.secrets.migrator
+    }
+
+    /// The password of `central_runtime`, the service's login.
+    pub(crate) fn runtime(&self) -> &str {
+        &self.secrets.runtime
+    }
+
+    /// Runs `sql` as `central_migrator` on [`Self::NAME`] through `psql` in
+    /// the container, as the deploy hook applies the grants; what `psql`
+    /// says is withheld.
+    pub(crate) fn apply_as_migrator(&self, sql: &[u8], failure: &str) -> Result<()> {
+        let id = self
+            .fixture
+            .container
+            .as_deref()
+            .ok_or_else(|| Fail::new(failure))?;
+        let output = crate::process::feed(
+            container::docker().args([
+                "exec",
+                "-i",
+                id,
+                "psql",
+                "-X",
+                "-q",
+                "-v",
+                "ON_ERROR_STOP=1",
+                "-h",
+                "/var/run/postgresql",
+                "-U",
+                "central_migrator",
+                "-d",
+                Self::NAME,
+            ]),
+            sql,
+            failure,
+        )?;
+        if output.status.success() {
+            Ok(())
+        } else {
+            Err(Fail::new(failure))
+        }
+    }
+
+    /// Removes the container, its port and the TLS material, and proves it.
+    pub(crate) fn clean(mut self) -> Result<()> {
+        self.fixture.clean()
+    }
+}

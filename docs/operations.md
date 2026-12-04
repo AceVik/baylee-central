@@ -2220,12 +2220,12 @@ including the one the gateway's timer starts for a new release tag.
   refused at once on a CPU without AVX, AVX2, BMI1, BMI2, F16C, FMA, LZCNT,
   MOVBE and XSAVE). In a deploy by hand (and in a gateway's too with
   `PGO=always`), where CI has made the revision's profile
-  (`.github/workflows/profile.yml`: `central-<commit>.profdata.xz` and its
-  toolchain file in the public pre-release `central-profiles`, fetched with
-  `curl` over HTTPS, no token), it builds from it with `cargo xtask pgo
-  --profile-use` ([xtask](xtask.md#profile-guided-builds-pgo)): the website
-  and the worker from the profile, `central-service` without one, all with
-  fat link-time optimisation; the task refuses a profile of another
+  (`.github/workflows/profile.yml`, for each release tag `v*`:
+  `central-<commit>.profdata.xz` and its toolchain file in the public
+  pre-release `central-profiles`, fetched with `curl` over HTTPS, no
+  token), it builds from it with `cargo xtask pgo --profile-use`
+  ([xtask](xtask.md#profile-guided-builds-pgo)): the service, the website
+  and the worker, all from the profile with fat link-time optimisation; the task refuses a profile of another
   toolchain or one that did not take. That build may take `PGO_MINUTES`
   (40): one from a profile that matches nothing did not end within 50
   minutes in CI. Without a profile, or when that build fails or runs out of
@@ -2266,10 +2266,14 @@ including the one the gateway's timer starts for a new release tag.
 - **By hand,** for a Central or website change between gateway releases:
   `sudo /etc/baylee/deploy-hooks.d/10-central manual <central revision>`
   stages and switches that revision at once; nothing holds games for it.
-  For a build from the revision's profile, wait until `profile.yml` has run
-  for that commit on main (about 25 minutes after the merge; the asset
-  `central-<commit>.profdata.xz` is then in `central-profiles`); a deploy
-  before that builds without one and says so.
+  Releases go by tags (the owner, 04.12.2026): tag the commit on main
+  (`git tag -a v0.N.M <commit>`, pushed), which starts `release.yml` and
+  with it `profile.yml`, then deploy that commit. When a `v*` tag names the
+  revision, the hook waits for its profile up to `PROFILE_WAIT_MINUTES`
+  (50), asking every two minutes (CI publishes it about 40 minutes after
+  the tag's push), and builds without one after that. A commit no tag names
+  gets no profile unless `profile.yml` is run by hand on main while it is
+  main's newest commit, and is built without one at once.
 - **Before the hook is installed** on a new machine, or with another
   `TARGET_CPU`: `10-central check-cpu` (no root, changes nothing) says
   whether the machine runs that CPU's code; `prepare` refuses otherwise.
@@ -2278,8 +2282,8 @@ Settings, all optional, in `/etc/baylee-central/deploy-hook.env` (root's,
 not writable by others): `BUILD_USER`, `BAYLEE_SRC`, `CENTRAL_ROOT`,
 `WEB_BIN`, `SITE_ROOT`, `WEB_UNIT`, `WEB_LISTEN`, `UNIT`, `LISTEN`,
 `DB_CONTAINER`, `DB_GRANTOR`, `DB_NAME`, `TARGET_CPU`, `PGO` (`manual`,
-`always` or `never`), `PGO_MINUTES` and `PROFILES` (where the profiles
-are); the defaults are this deployment's. (`CENTRAL_RUSTFLAGS` is gone: it never reached the
+`always` or `never`), `PGO_MINUTES`, `PROFILE_WAIT_MINUTES` and
+`PROFILES` (where the profiles are); the defaults are this deployment's. (`CENTRAL_RUSTFLAGS` is gone: it never reached the
 build, which clears its environment.) The website's Caddy block is the one in §"The server-rendered
 website". The old static `WEB_ROOT` (`/opt/baylee-app/web`) is no longer
 written; remove it once Caddy no longer serves it.

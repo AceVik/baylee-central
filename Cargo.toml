@@ -22,7 +22,7 @@ strip = "debuginfo"
 
 # What `cargo xtask pgo` ships (docs/xtask.md §"Profile-guided builds"):
 # fat link-time optimisation and one codegen unit, for the website and the
-# picture worker built from a profile and for central-service without one.
+# picture worker and central-service, all three built from a profile.
 [profile.release-pgo]
 inherits = "release"
 lto = "fat"

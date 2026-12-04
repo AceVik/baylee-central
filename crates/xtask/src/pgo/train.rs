@@ -14,6 +14,7 @@
 //!   SVG made here, its own AVIF answer read back, and files it must
 //!   refuse. ffmpeg is required: without it the decoders of the formats it
 //!   draws would go untrained, and untrained code under a profile is cold.
+//! - `central-service` under `central-load`'s players ([`super::service`]).
 //!
 //! Nothing here is a photo or a person, and nothing leaves the machine:
 //! `central-web` runs without GitHub and without Central.
@@ -246,7 +247,8 @@ pub(super) fn run(root: &Path, bin_dir: &Path, profile_file: &str) -> Result<()>
         site::run(root)?;
     }
     web(root, bin_dir, profile_file)?;
-    pictures(root, bin_dir, profile_file)
+    pictures(root, bin_dir, profile_file)?;
+    super::service::train(root, bin_dir, profile_file)
 }
 
 /// A running `central-web` and its port.

@@ -84,8 +84,9 @@ tasks:
   security-audio [--lang <list>] [--voice-id <id>] [--dry-run] [--force]
                                 synthesize /security audio clips + cues.json via ElevenLabs v4 (reads ELEVENLABS_API_KEY from env)
   pgo [--out <dir>] [--target-cpu <cpu>] [--profile-only | --profile-use <file>] [--compare]
-                                train the website and the picture worker, build them from the profile
-                                (FatLTO) beside central-service, check that the profile took;
+                                train the website, the picture worker and central-service (needs Docker
+                                and OpenSSL), build all three from the profile (FatLTO), check that
+                                the profile took;
                                 --compare: measure against the deploy hook's build";
 
 fn parse_pgo(flags: &[String]) -> Result<Task> {
