@@ -4,13 +4,13 @@
 //! What is built from a profile is what its training stands for:
 //! `central-web`, the server-rendered website ([`train`]: every page in
 //! every language, the redirects, the generated files, the card
-//! suggestions and the hashed assets), and `central-picture-worker`, every
-//! picture format the service takes. Under a profile, code the training
-//! never ran counts as cold and is optimised for size (LLVM's profile-guided
-//! size optimisation), so a thin training is worse than none.
-//! `central-service`, whose work (sign-in, its database, the push socket)
-//! needs a database to train against, is built the same way without a
-//! profile ([`PLAIN`]) until a training of its real requests exists.
+//! suggestions and the hashed assets), `central-picture-worker`, every
+//! picture format the service takes, and `central-service` ([`service`]:
+//! its deployed mode against a throwaway PostgreSQL reached over TLS, under
+//! `central-load`'s players, official gateway and visitors). Under a
+//! profile, code the training never ran counts as cold and is optimised for
+//! size (LLVM's profile-guided size optimisation), so a thin training is
+//! worse than none.
 //!
 //! The steps, each of which stops the task when it fails:
 //!
@@ -18,9 +18,8 @@
 //! 2. Train them ([`train`]): the counts go to `<out>/profraw`.
 //! 3. Merge the counts into `<out>/central.profdata`, and write the toolchain
 //!    that made it beside it (`central.profdata.rustc`).
-//! 4. Build them from the profile in an emptied `target/pgo-use`, and
-//!    `central-service` without one in `target/pgo-plain`. The flag names
-//!    the same file whatever it holds, so cargo cannot see a new profile,
+//! 4. Build them from the profile in an emptied `target/pgo-use`. The flag
+//!    names the same file whatever it holds, so cargo cannot see a new profile,
 //!    and a crate no commit touched would keep the code an older profile
 //!    made.
 //! 5. Require the profile to have taken: the functions the compiler reports
@@ -39,6 +38,7 @@
 //! be instrumented as well and write counts while the build runs.
 
 mod compare;
+mod service;
 mod train;
 
 use std::env;
@@ -65,13 +65,11 @@ const DEFAULT_CPU: &str = "x86-64-v3";
 const PROFILE: &str = "release-pgo";
 
 /// The binaries built from the profile: package and binary.
-const PROFILED: [(&str, &str); 2] = [
+const PROFILED: [(&str, &str); 3] = [
     ("central-web-server", "central-web"),
     ("central-picture-codec", "central-picture-worker"),
+    ("central-service", "central-service"),
 ];
-
-/// The binary built the same way without a profile (module docs).
-const PLAIN: [(&str, &str); 1] = [("central-service", "central-service")];
 
 /// What the compiler says of a function it found no counts for, when asked
 /// (`-pgo-warn-missing-function`), and of one whose code changed since the
@@ -241,22 +239,13 @@ pub(crate) fn run(root: &Path, opts: &Options) -> Result<()> {
     let use_target = root.join("target/pgo-use");
     reset_dir(&use_target, "PGO build directory could not be emptied")?;
     let unmatched = builds.build(&use_target, PROFILE, &PROFILED, FlagMode::Use(&profile))?;
-    let plain_target = root.join("target/pgo-plain");
-    builds.build(&plain_target, PROFILE, &PLAIN, FlagMode::Plain)?;
 
     println!("PGO step 5/5: {unmatched} of the profile's {total} functions without counts");
     took(unmatched, total)?;
 
     let profiled = builds.bin_dir(&use_target, PROFILE);
-    let plain = builds.bin_dir(&plain_target, PROFILE);
     let dist_dir = out_dir.join("dist");
-    stage_dist(
-        &[
-            (profiled.as_path(), &PROFILED[..]),
-            (plain.as_path(), &PLAIN[..]),
-        ],
-        &dist_dir,
-    )?;
+    stage_dist(&[(profiled.as_path(), &PROFILED[..])], &dist_dir)?;
     println!("PGO release binaries staged under {}", dist_dir.display());
     if opts.compare {
         compare::run(&builds, &profiled)?;
@@ -709,10 +698,7 @@ mod tests {
     }
 
     #[test]
-    fn the_profiled_and_the_plain_selection_never_share_a_binary() {
-        for (_, bin) in PLAIN {
-            assert!(PROFILED.iter().all(|(_, profiled)| *profiled != bin));
-        }
+    fn every_shipped_binary_is_built_from_the_profile() {
         assert_eq!(
             selection(&PROFILED),
             [
@@ -720,10 +706,14 @@ mod tests {
                 "central-web-server",
                 "-p",
                 "central-picture-codec",
+                "-p",
+                "central-service",
                 "--bin",
                 "central-web",
                 "--bin",
                 "central-picture-worker",
+                "--bin",
+                "central-service",
             ]
         );
     }

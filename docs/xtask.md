@@ -18,7 +18,7 @@ the gate starts never replace the running executable, which Windows refuses.
 | `cargo xtask secrets` | the secret scan of the tree and the full history, after the scanner's own regressions | `scripts/scan-secrets.ps1`, `scripts/test-secret-scanner.ps1` |
 | `cargo xtask wasm [--check]` | `central-web-crypto` built to WebAssembly with its wasm-bindgen glue, written to `crates/central-web/crypto/`; `--check` requires the committed files to equal a fresh build | (new, 2026-10-21) |
 | `cargo xtask site` | the server-rendered site's assets into `target/site/` ([below](#the-sites-assets-site)) | (new, 2026-11-10) |
-| `cargo xtask pgo [--compare] [--profile-only \| --profile-use <file>]` | the website and the picture worker trained, built from their profile and checked that it took, `central-service` beside them; `--compare` measures them against the deploy hook's build ([below](#profile-guided-builds-pgo)) | (new, 2026-11-25; rebuilt 2026-11-28) |
+| `cargo xtask pgo [--compare] [--profile-only \| --profile-use <file>]` | the website, the picture worker and `central-service` trained, built from their profile and checked that it took; `--compare` measures them against the deploy hook's build ([below](#profile-guided-builds-pgo)); needs Docker and OpenSSL for the service's database | (new, 2026-11-25; rebuilt 2026-11-28; `central-service` 2026-12-04) |
 
 `cargo xtask` is an alias (`.cargo/config.toml`) for
 `cargo run --locked --quiet -p xtask --`. The policy's regressions are
@@ -290,8 +290,8 @@ it is built where it is deployed.
 
 `cargo xtask pgo` builds what the production host runs (Linux x86-64,
 `--target-cpu x86-64-v3` unless another is given) under `[profile.release-pgo]`:
-fat link-time optimisation and one codegen unit. Two of the three binaries
-are built from a profile of their own work:
+fat link-time optimisation and one codegen unit. All three binaries are
+built from a profile of their own work:
 
 - `central-web`, the server-rendered website, trained in its deployed mode
   (`--config-stdin`, no GitHub, no Central) on the site `cargo xtask site`
@@ -315,27 +315,57 @@ are built from a profile of their own work:
   worker's own AVIF answer read back, a photo cut short, a PNG declared as a
   JPEG and bytes that are no picture. ffmpeg (with libwebp, as Ubuntu's has
   it) must be on the `PATH`; no photo, no person.
+- `central-service` (since 04.12.2026), in its deployed mode
+  (`--accounts-stdin`) against a throwaway PostgreSQL 18, the fixture of
+  `cargo xtask postgres` (Docker, and OpenSSL for its TLS authority),
+  reached over verified TLS as production reaches its own. Its secrets are
+  made as an operator makes them (`--generate-secrets`, into a pipe), the
+  migrations applied by `--migrate-stdin` and `ops/grants.sql` as the
+  migration login, as the deploy hook does. `central-load`, a workspace
+  crate that never ships, then plays an evening on both listeners: 16
+  synthetic players, each from an address of its own in `198.18.0.0/15`
+  (RFC 2544's benchmarking range) given as a proxy's `X-Forwarded-For`,
+  register on the website (the proof of work, OPAQUE enrollment, the
+  recovery code, the first private document), sign in there and in the
+  client (OPAQUE both), open the account pages and accept the terms,
+  befriend each other, and for six rounds set and report their presence,
+  read their contacts, keep the end-to-end chat (keys, sealed messages,
+  the inbox, read and opened), hold the push socket open and answer its
+  pings, check, renew and refresh their sessions and take a gateway token,
+  ask ranked for their profile, standing, deck preview and boards, join and
+  cancel its queue, read their challenges' progress and the Advent
+  calendar; then they sign out and in again. Beside them the official
+  gateway presents the bridge credential (its keys, revocations, the
+  challenge and ranked host's calls), and two visitors without a session
+  read the public pages' data (health, figures, the gateway directory, the
+  terms, ranked seasons and boards, the challenge catalogue, profiles), ask
+  for an unknown name and try a wrong password. Requests without a session
+  stay below the service's global budget of 32 a second, and the training
+  fails when a player cannot finish or more than a fifth of the requests
+  are refused. No mailer, picture worker, Tower or Liberapay is
+  configured and the official gateway's revocations go to a closed loopback
+  port, so nothing leaves the machine; the database goes with its
+  container. Not trained: a full ranked round (it needs two registered,
+  verified operators), a Daily or Weekly package's publication and the
+  Advent campaign's import, which are an operator's rare work.
 
-`central-service` is built the same way without a profile. Under a profile,
-code the training never ran counts as cold and is optimised for size
-(LLVM's profile-guided size optimisation), so a training that misses the real
-work makes that work slower. The service's work is sign-in, its database and
-the push socket, which need a database to train against; its development
-mode answers only its health checks. It stays without a profile until a
-training of its real requests exists.
+Under a profile, code the training never ran counts as cold and is
+optimised for size (LLVM's profile-guided size optimisation), so a training
+that misses the real work makes that work slower; that is why each binary's
+training is its deployed mode under its real requests.
 
 The steps, each of which stops the task when it fails:
 
-1. The two binaries instrumented (`-C profile-generate`), in `target/pgo-gen`.
+1. The three binaries instrumented (`-C profile-generate`), in `target/pgo-gen`.
 2. The training above; the counts go to `<out>/profraw`.
 3. `llvm-profdata merge` (the toolchain's `llvm-tools`) into
    `<out>/central.profdata`, and `rustc -vV` beside it in
    `central.profdata.rustc`: a profile is read only by the compiler that
    made it.
-4. The two binaries from the profile (`-C profile-use`) in `target/pgo-use`,
+4. The three binaries from the profile (`-C profile-use`) in `target/pgo-use`,
    emptied first: the flag names the same file whatever it holds, so cargo
    cannot see a new profile, and a crate no commit touched would keep the
-   code an older profile made. `central-service` in `target/pgo-plain`.
+   code an older profile made.
 5. The profile must have taken. The build asks the compiler to name every
    function it found no counts for (`-pgo-warn-missing-function`, and a
    changed function's `hash mismatch`); the task counts those lines, shows
@@ -358,17 +388,27 @@ instrumented too and write counts while the build runs.
   --release` with the same `-C target-cpu`, `target/pgo-baseline`) and times
   both builds' `central-web` on a pass over the pages and both workers on
   four pictures: nine rounds each after a warm-up, the builds taking turns
-  to go first, medians compared. A report and not a gate: a shared runner's
+  to go first, medians compared. Both builds' `central-service` carry a
+  smaller evening of `central-load` (12 players, four rounds, one visitor):
+  one load each to warm up, then five each, the builds taking turns, every
+  load in a fresh process on one migrated database. Compared are the CPU
+  time the service used for the load (`/proc/<pid>/stat`, so neither the
+  players' nor PostgreSQL's time is in it), the load's wall time, and the
+  median time of six requests (`login_finish`, `session_status`,
+  `social/contacts`, `social/chat/send`, `social/chat/inbox`,
+  `web:account_summary`). A report and not a gate: a shared runner's
   load moves the figures. A page's time includes the client's, so the
   server's own gain is larger than the figure shown.
 
-`release.yml` runs `cargo xtask pgo --compare` for every tag and by hand
-(`workflow_dispatch`). Before it, a one-line program is built from a profile
-of one function it does not have, and the compiler's report must word a
-function without counts as step 5 reads it (`no profile data available for
-function`). By hand, `portability-check` builds from the profile again in a
-checkout and a Cargo home at other paths, as a server that builds from CI's
-profile does.
+`release.yml` runs for every tag `v*` and by hand (`workflow_dispatch`). It
+first calls `profile.yml` (below), which trains and publishes the commit's
+profile, then builds from that profile with `cargo xtask pgo --profile-use
+<it> --compare`, so a release is trained once. Before the build, a one-line
+program is built from a profile of one function it does not have, and the
+compiler's report must word a function without counts as step 5 reads it
+(`no profile data available for function`). By hand, `portability-check`
+builds from the profile again in a checkout and a Cargo home at other
+paths, as a server that builds from CI's profile does.
 
 Measured on 28.11.2026 on ubuntu-26.04 runners with four vCPUs (release
 runs 46102057709 and 46113854970, the same commit's code): 49 count files
@@ -394,10 +434,16 @@ build, but only after it; a profile is therefore only ever used for the
 commit and the toolchain that made it, and a caller with a deadline has to
 bound the build.
 
-`profile.yml` trains a profile of every commit on main (`--profile-only`)
-and puts it in the public pre-release `central-profiles`; the deploy hook
-builds that commit from it on the server with `--profile-use`, bounded in
-time, and without a profile as before
+`profile.yml` trains the profile of a release (`--profile-only`), called by
+`release.yml` for every tag `v*`, or by hand for main or a tag, and puts it
+in the public pre-release `central-profiles` as `central-<commit>.profdata.xz`;
+a run by hand on another branch trains and publishes nothing. Until
+04.12.2026 it ran for every commit on main; since then commits on main run
+the tests alone, and builds with their training belong to releases (the
+owner, 04.12.2026). The deploy hook builds a commit from its profile on the
+server with `--profile-use`, bounded in time; a deploy by hand of a commit
+a `v*` tag names waits for its profile while CI still trains it, and any
+other commit is built without one as before
 ([operations](operations.md#deploying-with-the-gateway)).
 
 No profile reaches the website's WebAssembly: the stable toolchain has no

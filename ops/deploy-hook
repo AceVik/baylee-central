@@ -53,10 +53,15 @@ DB_NAME=baylee_central
 # revision (docs/xtask.md §"Profile-guided builds"), found at PROFILES:
 # `manual` in a deploy by hand only, `always` also in a gateway's deploy,
 # whose hooks have 15 minutes for `prepare`, `never`. PGO_MINUTES bounds
-# the build from a profile; past it the hook builds without one.
+# the build from a profile; past it the hook builds without one. CI makes a
+# profile for each release tag `v*` (release.yml, about 40 minutes after the
+# tag is pushed): a deploy by hand of a commit such a tag names waits up to
+# PROFILE_WAIT_MINUTES for it; other commits and a gateway's deploy never
+# wait.
 TARGET_CPU=x86-64-v3
 PGO=manual
 PGO_MINUTES=40
+PROFILE_WAIT_MINUTES=50
 PROFILES=https://github.com/AceVik/baylee-central/releases/download/central-profiles
 if [[ -e $SETTINGS ]]; then
     [[ $(stat -c '%U %a' "$SETTINGS") =~ ^root\ [0-7][0145][0145]$ ]] \
@@ -171,14 +176,14 @@ cpu_ready() {
 # sets BUILT to where they are. In the phases PGO allows ($2 is `manual` or
 # `prepare`), from the profile CI made of that commit where there is one and
 # it takes (`cargo xtask pgo --profile-use`, which also checks that it names
-# this toolchain and builds central-service without one), within
+# this toolchain), within
 # PGO_MINUTES: a profile that matches nothing makes the build crawl. Else,
 # or when that fails, as a plain release build: a missing profile never
 # holds a deploy back.
 build() {
     local rev=$1 phase=$2 work=$SRC/target/deploy-profile
     cpu_ready || die "this machine cannot run code built for $TARGET_CPU; nothing was changed"
-    if pgo_in "$phase" && profile "$rev" "$work"; then
+    if pgo_in "$phase" && profile "$rev" "$phase" "$work"; then
         if as_builder timeout -k 30s "${PGO_MINUTES}m" bash -c "cd '$SRC' && cargo xtask pgo \
             --profile-use '$work/central.profdata' --target-cpu '$TARGET_CPU' --out target/pgo-deploy"; then
             BUILT=$SRC/target/pgo-deploy/dist
@@ -203,27 +208,32 @@ pgo_in() {
     esac
 }
 
-# Fetches the profile CI made of revision $1 into $2, as the build user, with
+# Fetches the profile CI made of revision $1 into $3, as the build user, with
 # the toolchain file beside it, and makes sure the toolchain has
 # llvm-profdata. HTTPS only, redirects included; at most 100 MiB packed and
-# 512 MiB unpacked (a profile is about 10 and 55). False when any of that
-# fails, a profile CI has not made yet included: the caller then builds
-# without one. A profile steers only the compiler's choices; one that is
-# not this commit's does not take, and the build refuses it
-# (docs/threat-model.md, "A replaced build profile").
+# 512 MiB unpacked (a profile is about 10 and 55). In a deploy by hand ($2 is
+# `manual`) of a release, a commit a `v*` tag names, it asks again every two
+# minutes for up to PROFILE_WAIT_MINUTES while CI still trains it. False
+# when any of that fails, a profile CI has not made yet included: the
+# caller then builds without one. A profile steers only the compiler's
+# choices; one that is not this commit's does not take, and the build
+# refuses it (docs/threat-model.md, "A replaced build profile").
 profile() {
-    local rev=$1 work=$2 url=$PROFILES/central-$1.profdata size
+    local rev=$1 phase=$2 work=$3 size release deadline=$SECONDS
     as_builder rm -rf "$work"
     as_builder mkdir -p "$work"
-    if ! as_builder curl -fsSL --proto '=https' --proto-redir '=https' --tlsv1.2 \
-            --max-time 300 --max-filesize 104857600 \
-            -o "$work/central.profdata.xz" "$url.xz" \
-        || ! as_builder curl -fsSL --proto '=https' --proto-redir '=https' --tlsv1.2 \
-            --max-time 60 --max-filesize 4096 \
-            -o "$work/central.profdata.rustc" "$url.rustc"; then
-        say "no profile of $rev at $PROFILES; building without one"
-        return 1
+    release=$(as_builder git -C "$SRC" tag --points-at "$rev" --list 'v*' | head -n1) || release=
+    if [[ $phase == manual && -n $release ]]; then
+        deadline=$(( SECONDS + PROFILE_WAIT_MINUTES * 60 ))
     fi
+    until fetched "$rev" "$work"; do
+        if (( SECONDS >= deadline )); then
+            say "no profile of $rev at $PROFILES; building without one"
+            return 1
+        fi
+        say "CI has not published the profile of release $release yet; asking again in two minutes"
+        sleep 120
+    done
     if ! as_builder bash -c "set -o pipefail; xz -dc '$work/central.profdata.xz' \
             | head -c 536870913 > '$work/central.profdata'"; then
         say "the profile of $rev does not unpack; building without one"
@@ -238,6 +248,17 @@ profile() {
         say "the toolchain has no llvm-tools and rustup cannot add them; building without the profile"
         return 1
     fi
+}
+
+# Downloads the profile of revision $1 and its toolchain file into $2.
+fetched() {
+    local url=$PROFILES/central-$1.profdata
+    as_builder curl -fsSL --proto '=https' --proto-redir '=https' --tlsv1.2 \
+            --max-time 300 --max-filesize 104857600 \
+            -o "$2/central.profdata.xz" "$url.xz" \
+        && as_builder curl -fsSL --proto '=https' --proto-redir '=https' --tlsv1.2 \
+            --max-time 60 --max-filesize 4096 \
+            -o "$2/central.profdata.rustc" "$url.rustc"
 }
 
 # Installs what is staged: the service with its migrations and grants, then

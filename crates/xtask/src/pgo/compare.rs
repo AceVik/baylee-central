@@ -1,6 +1,7 @@
 //! The measurement of `cargo xtask pgo --compare`: the profiled binaries
 //! against the build the deploy hook makes today (`cargo build --release`
-//! with the same `-C target-cpu`), on the training's pages and pictures.
+//! with the same `-C target-cpu`), on the training's pages and pictures and
+//! under `central-load` ([`service`]).
 //!
 //! A report and not a gate: a shared runner's load moves the figures, so
 //! the two builds take turns (one first, then the other, and the other way
@@ -11,8 +12,9 @@
 use std::path::Path;
 use std::time::{Duration, Instant};
 
+use super::service;
 use super::train::{self, Picture, Web};
-use super::{Builds, FlagMode, PLAIN, PROFILED, bin_path, http_agent};
+use super::{Builds, FlagMode, PROFILED, bin_path, http_agent};
 use crate::fail::{Fail, Result, after_cleanup};
 
 /// The deploy hook's cargo profile (`ops/deploy-hook`).
@@ -30,12 +32,11 @@ pub(super) fn run(builds: &Builds<'_>, profiled: &Path) -> Result<()> {
         builds.target_cpu
     );
     let target = builds.root.join("target/pgo-baseline");
-    let mut deployed_bins = PROFILED.to_vec();
-    deployed_bins.extend(PLAIN);
-    builds.build(&target, DEPLOYED, &deployed_bins, FlagMode::Plain)?;
+    builds.build(&target, DEPLOYED, &PROFILED, FlagMode::Plain)?;
     let deployed = builds.bin_dir(&target, DEPLOYED);
     web(builds.root, &deployed, profiled)?;
-    pictures(builds.root, &deployed, profiled)
+    pictures(builds.root, &deployed, profiled)?;
+    service(builds.root, &deployed, profiled)
 }
 
 fn web(root: &Path, deployed: &Path, profiled: &Path) -> Result<()> {
@@ -105,6 +106,93 @@ fn pictures(root: &Path, deployed: &Path, profiled: &Path) -> Result<()> {
         );
     }
     Ok(())
+}
+
+/// The measured load: smaller than the training's, the same for both builds.
+const SERVICE_LOAD: service::Load = service::Load {
+    players: 12,
+    rounds: 4,
+    pause_ms: 200,
+    visitors: 1,
+};
+
+/// Timed loads of each build after one each to warm up.
+const SERVICE_ROUNDS: usize = 5;
+
+/// Requests whose median time is shown beside the service's CPU time.
+const SERVICE_REQUESTS: [&str; 6] = [
+    "login_finish",
+    "session_status",
+    "social/contacts",
+    "social/chat/send",
+    "social/chat/inbox",
+    "web:account_summary",
+];
+
+/// Both builds' `central-service` under the same load, taking turns, each
+/// started fresh on one migrated database: the CPU time the service used
+/// for the load (`/proc`, so the client's and PostgreSQL's time are not in
+/// it), the load's wall time, and some requests' median time.
+fn service(root: &Path, deployed: &Path, profiled: &Path) -> Result<()> {
+    let driver = service::load_driver(root)?;
+    let binaries = [
+        bin_path(deployed, "central-service"),
+        bin_path(profiled, "central-service"),
+    ];
+    let rig = service::Rig::new(root, &binaries[0], None)?;
+    let run = crate::random::hex(2)?;
+    let outcome = (|| -> Result<()> {
+        let mut cpu = [Vec::new(), Vec::new()];
+        let mut wall = [Vec::new(), Vec::new()];
+        let mut requests: Vec<[Vec<Duration>; 2]> = SERVICE_REQUESTS
+            .iter()
+            .map(|_| [Vec::new(), Vec::new()])
+            .collect();
+        for round in 0..=SERVICE_ROUNDS {
+            for which in order(round) {
+                let running = rig.start(&binaries[which], None)?;
+                let before = running.cpu();
+                let prefix = format!("cmp-{run}-{round}{which}");
+                let loaded = service::put(&driver, &rig, &running, SERVICE_LOAD, &prefix);
+                let after = running.cpu();
+                let stopped = running.stop();
+                let report = loaded?;
+                stopped?;
+                if round == 0 {
+                    continue;
+                }
+                if let (Some(before), Some(after)) = (before, after) {
+                    cpu[which].push(after.saturating_sub(before));
+                }
+                wall[which].push(report.took);
+                for (i, name) in SERVICE_REQUESTS.iter().enumerate() {
+                    if let Some((_, us)) = report.medians.iter().find(|(n, _)| n == name) {
+                        requests[i][which].push(Duration::from_micros(*us));
+                    }
+                }
+            }
+        }
+        if cpu.iter().all(|times| !times.is_empty()) {
+            println!(
+                "PGO compare, central-service's CPU time for the load (median of {SERVICE_ROUNDS}): {}",
+                verdict(&mut cpu)
+            );
+        }
+        println!(
+            "PGO compare, central-service's load end to end (median of {SERVICE_ROUNDS}): {}",
+            verdict(&mut wall)
+        );
+        for (name, times) in SERVICE_REQUESTS.iter().zip(requests.iter_mut()) {
+            if times.iter().all(|t| !t.is_empty()) {
+                println!(
+                    "PGO compare, central-service {name} (median of the loads' medians): {}",
+                    verdict(times)
+                );
+            }
+        }
+        Ok(())
+    })();
+    after_cleanup(outcome, rig.clean())
 }
 
 fn time_conversion(worker: &Path, picture: &Picture) -> Result<Duration> {
