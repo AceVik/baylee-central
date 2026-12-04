@@ -1,4 +1,4 @@
-# Baylee Central Source-Available License 1.0
+# Baylee Central Source-Available License 1.1
 
 Copyright © 2026 AceVik (the "Licensor"). All rights reserved, except as
 granted below. Contact: the operator information at <https://baylee.app>.
@@ -51,12 +51,12 @@ replaces or presents itself as Baylee Central.
 
 ## 4. Text and data mining
 
-The Licensor reserves the use of the Software for text and data mining,
-including the training of machine-learning models, within the meaning of
-§ 44b(3) of the German Copyright Act (UrhG) and Article 4(3) of Directive
-(EU) 2019/790. The reservation is declared here and, for the website at
-baylee.app, also in machine-readable form (`robots.txt` and
-`/.well-known/tdmrep.json`).
+The Licensor makes no reservation under § 44b(3) of the German Copyright
+Act (UrhG) or Article 4(3) of Directive (EU) 2019/790: the Software and the
+website at baylee.app may be used for text and data mining, including the
+training of machine-learning models, as far as the law permits it. The
+website also says so in machine-readable form (`/.well-known/tdmrep.json`).
+Any other use remains subject to § 3.
 
 ## 5. Earlier versions
 
