@@ -50,8 +50,14 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  margin: 0;
+  margin: 0 0 var(--space-4);
   font-size: var(--text-lg);
+}
+
+/* where the part spaces its own children, the heading adds nothing */
+.admin-part > .admin-head,
+.ai-stack > .admin-head {
+  margin: 0;
 }
 
 .admin-head-mark {
@@ -392,10 +398,11 @@
   align-items: center;
 }
 
-/* a tier not offered steps back; its fields stay as they are, to be set
-   before it is offered */
-.assistant-tier-off > .field {
-  opacity: 0.62;
+/* a tier not offered steps back: its panel is an outline. Its fields stay
+   as they are and as readable, to be set before it is offered */
+.assistant-tier-off {
+  border-style: dashed;
+  background: transparent;
 }
 
 /* ---- The reset code's page ------------------------------------------------ */
@@ -772,6 +779,8 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
   gap: var(--space-4);
+  /* each begins at its row's top, whatever the hint beside it */
+  align-items: start;
 }
 
 .ai-edit {

@@ -559,8 +559,9 @@ fn idle(p: &Page, which: Which) -> impl Fn() -> bool + Send + Sync + 'static {
     move || !matches!(p.stage.get(), Stage::Password(at) | Stage::Working(at) if at == which)
 }
 
-/// What only a new AI player chooses: its tag, its kind and its profile.
-fn chosen_view(p: &Page) -> impl IntoView + use<> {
+/// What only a new AI player chooses: its tag, which stands beside its
+/// name, and its kind beside its profile.
+fn chosen_view(p: &Page) -> (AnyView, AnyView) {
     let p = *p;
     let lang = p.cx.lang;
     let tag = Labelled {
@@ -603,17 +604,25 @@ fn chosen_view(p: &Page) -> impl IntoView + use<> {
             fields.kind = chosen;
         });
     };
-    view! {
-        {field::labelled(lang, tag, move || p.new.with(|f| f.tag.clone()), move |value| p.new.update(|f| f.tag = value))}
-        <div class="field">
-            <label for="ai-new-kind">{words::ai_kind(lang)}</label>
-            <select id="ai-new-kind" aria-describedby="ai-new-kind-hint" on:change=choose>
-                {kinds}
-            </select>
-            <p class="hint" id="ai-new-kind-hint">{words::ai_kind_hint(lang)}</p>
+    let tag = field::labelled(
+        lang,
+        tag,
+        move || p.new.with(|f| f.tag.clone()),
+        move |value| p.new.update(|f| f.tag = value),
+    );
+    let mind = view! {
+        <div class="admin-pair">
+            <div class="field">
+                <label for="ai-new-kind">{words::ai_kind(lang)}</label>
+                <select id="ai-new-kind" aria-describedby="ai-new-kind-hint" on:change=choose>
+                    {kinds}
+                </select>
+                <p class="hint" id="ai-new-kind-hint">{words::ai_kind_hint(lang)}</p>
+            </div>
+            {field::labelled(lang, profile, move || p.new.with(|f| f.profile.clone()), move |value| p.new.update(|f| f.profile = value))}
         </div>
-        {field::labelled(lang, profile, move || p.new.with(|f| f.profile.clone()), move |value| p.new.update(|f| f.profile = value))}
-    }
+    };
+    (tag.into_any(), mind.into_any())
 }
 
 /// An AI player's fields: the new one's (`edit: None`) or the one being
@@ -667,7 +676,6 @@ fn fields_view(p: &Page, which: Which) -> impl IntoView + use<> {
             <p class="meta">{words::ai_edit_lead(lang)}</p>
         }
     });
-    let chosen = creating.then(|| chosen_view(&p));
     let games = Number {
         id: format!("ai-{key}-games").into(),
         label: words::ai_max_games(lang),
@@ -688,10 +696,26 @@ fn fields_view(p: &Page, which: Which) -> impl IntoView + use<> {
     let get_label = get;
     let get_games = get;
     let get_daily = get;
+    let name = field::labelled(
+        lang,
+        name,
+        move || get_name().name,
+        move |value| put(&move |f: &mut Fields| f.name.clone_from(&value)),
+    );
+    // a new one's name stands beside its tag, its kind beside its profile
+    let who = if creating {
+        let (tag, mind) = chosen_view(&p);
+        view! {
+            <div class="admin-pair">{name}{tag}</div>
+            {mind}
+        }
+        .into_any()
+    } else {
+        name.into_any()
+    };
     view! {
         {fixed}
-        {field::labelled(lang, name, move || get_name().name, move |value| put(&move |f: &mut Fields| f.name.clone_from(&value)))}
-        {chosen}
+        {who}
         {field::labelled(lang, label, move || get_label().label, move |value| put(&move |f: &mut Fields| f.label.clone_from(&value)))}
         <div class="ai-numbers">
             {number::field(lang, games, move || get_games().max_games, move |value| put(&move |f: &mut Fields| f.max_games.clone_from(&value)))}
