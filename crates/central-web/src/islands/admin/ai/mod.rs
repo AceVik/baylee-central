@@ -27,6 +27,7 @@ use leptos::prelude::*;
 
 use super::Listing;
 use super::common::{self, Asked, Came, Change, Cx, Flow, Note};
+use super::parts::{self, Figure, Tone};
 use crate::data::id_hex;
 use crate::islands::account::when;
 use crate::islands::auth::{Problem, problem_text};
@@ -706,7 +707,7 @@ fn create_view(p: &Page) -> impl IntoView + use<> {
     let which = Which::Create;
     view! {
         <section class="card rt-making" aria-labelledby="ai-new-title">
-            <h2 id="ai-new-title" tabindex="-1">{words::ai_new(lang)}</h2>
+            {parts::head(glyph::USER_PLUS, "ai-new-title", words::ai_new(lang))}
             <form class="form" method="post" novalidate=true on:submit=move |event: leptos::ev::SubmitEvent| {
                 event.prevent_default();
                 p.submit(which, None);
@@ -903,7 +904,7 @@ fn settings_view(p: &Page) -> impl IntoView + use<> {
     };
     view! {
         <section class="card" aria-labelledby="ai-settings-title">
-            <h2 id="ai-settings-title">{words::ai_settings(lang)}</h2>
+            {parts::head(glyph::SLIDERS, "ai-settings-title", words::ai_settings(lang))}
             <p>{words::ai_settings_lead(lang)}</p>
             {state}
             <form class="form" method="post" novalidate=true on:submit=move |event: leptos::ev::SubmitEvent| {
@@ -948,6 +949,58 @@ fn players_view(p: &Page) -> impl IntoView + use<> {
     }
 }
 
+/// What the page counts, at its top: the AI players and how many are on,
+/// their matches now and their games today, and the seats every AI shares
+/// (none of them: every AI is stopped, which asks for a look).
+fn figures_view(p: &Page) -> impl IntoView + use<> {
+    let p = *p;
+    let lang = p.cx.lang;
+    move || {
+        let (all, on, live, today) = p.players.with(|players| {
+            let sum = |of: fn(&AdminAiPlayer) -> u32| players.iter().map(|player| u64::from(of(player))).sum::<u64>();
+            (
+                u64::try_from(players.len()).unwrap_or(u64::MAX),
+                u64::try_from(players.iter().filter(|player| player.enabled).count()).unwrap_or(u64::MAX),
+                sum(|player| player.live_matches),
+                sum(|player| player.games_today),
+            )
+        });
+        let seats = p.settings.with(|settings| settings.as_ref().map(|(settings, _)| u64::from(settings.global_seats)));
+        let plain = |mark, label, value: u64, sub: String, share| {
+            parts::figure(Figure {
+                mark,
+                label,
+                value: words::number(lang, value),
+                sub,
+                tone: Tone::Calm,
+                share,
+                go: None,
+            })
+        };
+        let seats = seats.map(|seats| {
+            let stopped = seats == 0;
+            parts::figure(Figure {
+                mark: glyph::GAUGE,
+                label: words::ai_global_seats(lang),
+                value: words::number(lang, seats),
+                sub: if stopped { words::ai_stopped(lang).to_owned() } else { String::new() },
+                tone: if stopped { Tone::Warn } else { Tone::Calm },
+                share: None,
+                go: None,
+            })
+        });
+        parts::figures(
+            words::admin_ai_title(lang),
+            (
+                plain(glyph::BOT, words::admin_ai_title(lang), all, words::ai_figure_on(lang, &words::number(lang, on)), Some((on, all))),
+                plain(glyph::ACTIVITY, words::ai_live(lang), live, String::new(), None),
+                plain(glyph::CHART, words::ai_today(lang), today, String::new(), None),
+                seats,
+            ),
+        )
+    }
+}
+
 /// While the page is read, or where it could not be: the words and the way
 /// to try again. What it shows stands drawn once, hidden until it is read,
 /// so that a read after a change keeps the forms and the keyboard where
@@ -974,8 +1027,9 @@ fn results(p: &Page) -> impl IntoView + use<> {
     view! {
         {state}
         <div class="ai-stack" hidden=move || p.listing.get() != Listing::Ready>
+            {figures_view(&p)}
             <section aria-labelledby="ai-players-title" class="ai-stack">
-                <h2 id="ai-players-title">{words::ai_players(lang)}</h2>
+                {parts::head(glyph::BOT, "ai-players-title", words::ai_players(lang))}
                 {players_view(&p)}
             </section>
             {create_view(&p)}

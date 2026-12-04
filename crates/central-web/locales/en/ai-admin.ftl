@@ -90,3 +90,4 @@ ai-token-lost = No answer came back, so a token may have been made that nobody c
 ai-token-revoke-title = Revoke the runner token “{ $name }”?
 ai-token-revoke-text = It stops working at once and ends every session it signed in: the AI players it lists get no new match through it, and the matches they play through it end. This cannot be undone.
 ai-token-revoked-done = The runner token is revoked.
+ai-figure-on = { $on } switched on.

@@ -12,8 +12,10 @@ use central_api::legacy::{LegacyAccount, LegacyProgress};
 use leptos::prelude::*;
 
 use super::common::{self, Cx};
+use super::parts;
 use crate::islands::account::{day, when};
 use crate::islands::auth::{Problem, problem_text};
+use crate::islands::chat::glyph;
 use crate::words::{self, Lang};
 
 /// One account left in the store, as the page shows it.
@@ -206,7 +208,7 @@ pub fn page(cx: Cx) -> impl IntoView {
     view! {
         <p class="admin-lead">{words::admin_legacy_lead(lang)}</p>
         <section class="card">
-            <h2 id="admin-legacy-title">{words::admin_ov_legacy(lang)}</h2>
+            {parts::head(glyph::ARCHIVE, "admin-legacy-title", words::admin_ov_legacy(lang))}
             {move || match load.get() {
                 Load::Loading => view! { <p role="status" class="meta">{words::account_loading(lang)}</p> }.into_any(),
                 Load::None => view! { <p>{words::admin_legacy_no_store(lang)}</p> }.into_any(),

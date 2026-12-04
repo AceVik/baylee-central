@@ -90,3 +90,4 @@ ai-token-lost = 没有收到回应，所以可能已创建了一个无人能显�
 ai-token-revoke-title = 吊销 runner 令牌“{ $name }”？
 ai-token-revoke-text = 它会立即失效，并结束它登录过的所有会话：它所列出的 AI 玩家不再通过它获得新的对局，它们通过它进行的对局也会结束。此操作无法撤销。
 ai-token-revoked-done = runner 令牌已吊销。
+ai-figure-on = 已开启 { $on } 个。

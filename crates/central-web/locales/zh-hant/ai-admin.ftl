@@ -90,3 +90,4 @@ ai-token-lost = 沒有收到回應，所以可能已建立了一個沒有人能�
 ai-token-revoke-title = 要撤銷 runner 權杖「{ $name }」嗎？
 ai-token-revoke-text = 它會立即失效，並結束它登入過的所有工作階段：它所列出的 AI 玩家不再透過它獲得新的對戰，它們透過它進行的對戰也會結束。此動作無法復原。
 ai-token-revoked-done = runner 權杖已撤銷。
+ai-figure-on = 已開啟 { $on } 個。

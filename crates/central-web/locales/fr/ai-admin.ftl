@@ -90,3 +90,4 @@ ai-token-lost = Aucune réponse n’est revenue, donc un jeton a peut-être ét�
 ai-token-revoke-title = Révoquer le jeton de runner « { $name } » ?
 ai-token-revoke-text = Il cesse de fonctionner aussitôt et met fin à chaque session qu’il a ouverte : les joueurs IA qu’il énumère ne reçoivent plus de nouvelle partie par son intermédiaire, et les parties qu’ils jouent par son intermédiaire se terminent. Cela ne peut pas être annulé.
 ai-token-revoked-done = Le jeton de runner est révoqué.
+ai-figure-on = { $on } activés.

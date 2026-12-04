@@ -215,7 +215,9 @@ Each lives in one stylesheet named after it and one component under
   The administration's first view draws them as tiles (`.admin-tiles`), two
   abreast, each with the link to where the work is at its end; on a phone
   the link stands under the text. A button beside the page's lead reads
-  them again without emptying the strip.
+  them again without emptying the strip. A part of a page of the
+  administration is headed the same way (`.admin-head`): its glyph in the
+  soft square, then its title.
 - **Number fields** (`.num-field`, `islands/number.rs`): a limit an
   administrator sets is a text field with a button that opens the list of
   the powers of two in its range (a combobox with a list box: the pointer,

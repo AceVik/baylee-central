@@ -90,3 +90,4 @@ ai-token-lost = 응답이 오지 않아서 아무도 보여 줄 수 없는 토�
 ai-token-revoke-title = “{ $name }” 러너 토큰을 폐기할까요?
 ai-token-revoke-text = 곧바로 작동을 멈추고, 이 토큰으로 로그인한 모든 세션이 끝나요. 토큰에 적힌 AI 플레이어는 이 토큰으로 새 대전을 받지 못하고, 이 토큰으로 진행 중인 대전도 끝나요. 되돌릴 수 없어요.
 ai-token-revoked-done = 러너 토큰을 폐기했어요.
+ai-figure-on = 켜짐 { $on }.

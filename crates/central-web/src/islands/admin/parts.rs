@@ -98,10 +98,11 @@ pub fn tiles(label: &'static str, items: impl IntoView) -> AnyView {
 }
 
 /// A card's heading: its glyph and its title, with the id the card is
-/// labelled by.
+/// labelled by. The focus can be put on it (after a form of its card was
+/// sent), and the keyboard does not stop there.
 pub fn head(mark: &'static [Shape], id: &'static str, title: &'static str) -> AnyView {
     view! {
-        <h2 class="admin-head" id=id>
+        <h2 class="admin-head" id=id tabindex="-1">
             <span class="admin-head-mark">{glyph::glyph(mark)}</span>
             <span>{title}</span>
         </h2>

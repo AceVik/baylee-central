@@ -45,6 +45,7 @@
   margin: 0;
 }
 
+.admin-head,
 .card .admin-head {
   display: flex;
   align-items: center;

@@ -90,3 +90,4 @@ ai-token-lost = Es kam keine Antwort, also wurde vielleicht ein Token erstellt, 
 ai-token-revoke-title = Den Runner-Token „{ $name }“ widerrufen?
 ai-token-revoke-text = Er hört sofort auf zu funktionieren und beendet jede Sitzung, die er angemeldet hat: Die KI-Spieler, die er nennt, bekommen über ihn keine neue Partie, und die Partien, die sie über ihn spielen, enden. Das lässt sich nicht rückgängig machen.
 ai-token-revoked-done = Der Runner-Token ist widerrufen.
+ai-figure-on = { $on } eingeschaltet.

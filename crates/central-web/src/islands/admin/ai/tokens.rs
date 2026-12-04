@@ -18,6 +18,7 @@ use central_api::owner::{MAX_TOKEN_DAYS, MAX_TOKEN_NAME};
 use leptos::prelude::*;
 
 use super::super::common::{self, Asked, Change};
+use super::super::parts;
 use super::{Made, Page, Which, idle, name_of, password_step, wrong_line};
 use crate::data::id_hex;
 use crate::islands::account::when;
@@ -351,7 +352,7 @@ pub(super) fn section(p: &Page) -> impl IntoView + use<> {
     let lang = p.cx.lang;
     view! {
         <section class="ai-stack" aria-labelledby="ai-tokens-title">
-            <h2 id="ai-tokens-title">{words::ai_tokens(lang)}</h2>
+            {parts::head(glyph::KEY, "ai-tokens-title", words::ai_tokens(lang))}
             <p>{words::ai_tokens_lead(lang)}</p>
             {making_view(p)}
             {list_view(p)}

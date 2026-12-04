@@ -25,6 +25,7 @@ use leptos::prelude::*;
 
 use super::Listing;
 use super::common::{self, Asked, Came, Change, Cx, Flow, Note};
+use super::parts;
 use crate::data::id_hex;
 use crate::islands::account::when;
 use crate::islands::auth::{Problem, problem_text};
@@ -509,7 +510,7 @@ fn making_view(p: &Page) -> impl IntoView + use<> {
     };
     view! {
         <section class="card rt-making" aria-labelledby="rt-new">
-            <h2 id="rt-new" tabindex="-1">{words::rt_new(lang)}</h2>
+            {parts::head(glyph::KEY, "rt-new", words::rt_new(lang))}
             {body}
         </section>
     }

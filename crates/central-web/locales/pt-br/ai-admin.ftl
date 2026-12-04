@@ -90,3 +90,4 @@ ai-token-lost = Nenhuma resposta voltou, então um token pode ter sido gerado se
 ai-token-revoke-title = Revogar o token de runner “{ $name }”?
 ai-token-revoke-text = Ele deixa de funcionar na hora e encerra todas as sessões que abriu: os jogadores de IA que ele lista não recebem novas partidas por meio dele, e as partidas que jogam por meio dele terminam. Isso não pode ser desfeito.
 ai-token-revoked-done = O token de runner foi revogado.
+ai-figure-on = { $on } ligados.
