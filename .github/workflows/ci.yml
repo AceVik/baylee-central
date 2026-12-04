@@ -8,9 +8,13 @@ on:
 permissions:
   contents: read
 
+# A newer push supersedes the run in progress, on a pull request and on main
+# alike (owner, 04.12.2026); a tag is never superseded (release.yml and
+# profile.yml have their own groups and never cancel). No release rests on this
+# run: release.yml does not read it.
 concurrency:
-  group: foundation-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name != 'push' }}
+  group: foundation-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 env:
   CARGO_TERM_COLOR: always
