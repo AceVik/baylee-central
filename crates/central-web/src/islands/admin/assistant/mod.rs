@@ -11,25 +11,29 @@
 //! away. A save is checked by Central's own rules before anything is sent,
 //! and always asks for the password once more where the sign-in is older
 //! than 30 minutes (`AdminRequest::fresh`).
+//!
+//! Above the form stands what is saved and what the running service counts
+//! today (`Usage`): whether players are offered the assistant now, the
+//! provider, the key, and the day's requests. The form says what is typed,
+//! marks that it differs from what is saved, and can be put back to it
+//! (`view`).
 
 use central_api::admin::{AdminAnswer, AdminRequest};
-use central_api::assistant::settings::{ApiKind, Effort, KeyState, Settings};
+use central_api::assistant::settings::{KeyState, Settings, Usage};
 use central_api::wire::{Request, Response};
 use leptos::prelude::*;
 
 use super::Listing;
 use super::common::{self, Came, Cx, Flow, Note};
-use crate::islands::account::when;
 use crate::islands::auth::{Problem, problem_text};
 use crate::islands::central::{Failure, call};
-use crate::islands::chat::glyph;
-use crate::islands::field::{self, Labelled};
 use crate::islands::focus;
 use crate::words::{self, Lang};
 
 mod fields;
+mod view;
 
-use fields::{Fields, TIER_IDS, Wrong};
+use fields::{Fields, Wrong};
 
 /// The most characters the address, the model and the key take, as the
 /// fields write them (`MAX_BASE_URL_CHARS`, `MAX_MODEL_CHARS`, `MAX_KEY_CHARS`).
@@ -47,12 +51,19 @@ enum Stage {
     Working,
 }
 
-/// What was read: the switch, what is known of the key, when it was saved.
+/// What was read, as the figures above the form say it: the switch, the
+/// provider, what is known of the key, when it was saved, and what the
+/// running service counts today.
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Stored {
     enabled: bool,
+    provider: String,
+    model: String,
+    /// The day's requests for everyone, which today's count is held against.
+    daily_all: u32,
     key: KeyState,
     changed_at: Option<i64>,
+    usage: Option<Usage>,
 }
 
 /// The page's signals. All of it is `Copy`.
@@ -70,6 +81,9 @@ struct Page {
     /// The save is on its way: nothing else is sent.
     busy: StoredValue<bool>,
     fields: RwSignal<Fields>,
+    /// The form as it was read: what the fields differ from while
+    /// something is unsaved, and what a discard puts back.
+    saved: RwSignal<Fields>,
     flow: Flow,
 }
 
@@ -110,14 +124,19 @@ async fn read_settings() -> Result<(Settings, Stored), common::Unread> {
         settings,
         key,
         changed_at,
+        usage,
     } = common::read(AdminRequest::AssistantSettings).await?
     else {
         return Err(common::Unread::Other(Problem::Failed));
     };
     let stored = Stored {
         enabled: settings.enabled,
+        provider: settings.provider.clone(),
+        model: settings.model.clone(),
+        daily_all: settings.daily_all,
         key,
         changed_at,
+        usage,
     };
     Ok((settings, stored))
 }
@@ -139,6 +158,9 @@ impl Page {
             }
             let ok = match read {
                 Ok((settings, stored)) => {
+                    // what is saved is what the form is compared with, also
+                    // where what is typed stays
+                    self.saved.set(Fields::of(&settings));
                     if refill || self.stored.get_untracked().is_none() {
                         self.fields.set(Fields::of(&settings));
                     }
@@ -266,358 +288,28 @@ impl Page {
         focus::after_render("#assistant-save");
     }
 
+    /// Whether the form differs from what is saved: a key typed, and a
+    /// stored one marked to be removed, are changes too.
+    fn dirty(self) -> bool {
+        self.fields
+            .with(|fields| self.saved.with(|saved| fields != saved))
+    }
+
+    /// Puts the form back to what is saved; a key typed goes with it.
+    fn discard(self) {
+        if self.busy.get_value() {
+            return;
+        }
+        self.wrong.set(None);
+        self.fields.set(self.saved.get_untracked());
+        focus::after_render("#assistant-save");
+    }
+
     /// A page put away takes no key and no password with it.
     #[cfg(target_arch = "wasm32")]
     fn forget(self) {
         let _ = self.password.try_set(String::new());
         let _ = self.fields.try_update(|f| f.key.clear());
-    }
-}
-
-/// A text field of the form, bound to one of the fields.
-fn text_field(
-    p: &Page,
-    what: Labelled,
-    get: fn(&Fields) -> String,
-    put: fn(&mut Fields, String),
-) -> impl IntoView + use<> {
-    let p = *p;
-    field::labelled(
-        p.cx.lang,
-        what,
-        move || p.fields.with(get),
-        move |value| p.fields.update(|f| put(f, value)),
-    )
-}
-
-/// A number's field of the form.
-fn number_field<G, P>(
-    p: &Page,
-    (id, label, hint): (&'static str, &'static str, &'static str),
-    (min, max): (&'static str, &'static str),
-    get: G,
-    put: P,
-) -> impl IntoView + use<G, P>
-where
-    G: Fn(&Fields) -> String + Send + Sync + 'static,
-    P: Fn(&mut Fields, String) + Send + Sync + 'static,
-{
-    let p = *p;
-    let hint_id = format!("{id}-hint");
-    view! {
-        <div class="field">
-            <label for=id>{label}</label>
-            <input id=id type="number" inputmode="numeric" step="1" min=min max=max autocomplete="off"
-                aria-describedby=hint_id.clone()
-                on:input=move |ev| { let value = event_target_value(&ev); p.fields.update(|f| put(f, value)); }
-                prop:value=move || p.fields.with(&get) />
-            <p class="hint" id=hint_id>{hint}</p>
-        </div>
-    }
-}
-
-/// The switch and what stands now.
-fn state_view(p: &Page) -> impl IntoView + use<> {
-    let p = *p;
-    let lang = p.cx.lang;
-    move || {
-        p.stored.get().map(|stored| {
-            let (class, text) = if stored.enabled {
-                ("admin-done", words::assistant_admin_on(lang))
-            } else {
-                ("notice", words::assistant_admin_off(lang))
-            };
-            let changed = stored.changed_at.map_or_else(
-                || words::assistant_admin_never(lang).to_owned(),
-                |at| words::assistant_admin_changed(lang, &when(lang, at)),
-            );
-            view! {
-                <p class=class>{text}</p>
-                <p class="meta">{changed}</p>
-            }
-        })
-    }
-}
-
-/// The provider: the kind of API, its address, the model, the name players
-/// see, and the key.
-fn provider_view(p: &Page) -> impl IntoView + use<> {
-    let p = *p;
-    let lang = p.cx.lang;
-    let kinds = ApiKind::ALL
-        .into_iter()
-        .map(|kind| {
-            let name = kind
-                .preset_name()
-                .unwrap_or_else(|| words::assistant_admin_api_compatible(lang));
-            view! {
-                <option value=kind.word() prop:selected=move || p.fields.with(|f| f.api == kind)>{name}</option>
-            }
-        })
-        .collect_view();
-    let choose = move |ev: leptos::ev::Event| {
-        if let Some(kind) = ApiKind::from_word(&event_target_value(&ev)) {
-            p.fields.update(|f| f.choose(kind));
-        }
-    };
-    let url = Labelled {
-        id: "assistant-base-url",
-        label: words::assistant_admin_base_url(lang),
-        hint: Some(words::assistant_admin_base_url_hint(lang)),
-        mark: glyph::GLOBE,
-        auto: "off",
-        max: URL_MAX,
-    };
-    let model = Labelled {
-        id: "assistant-model",
-        label: words::assistant_admin_model(lang),
-        hint: Some(words::assistant_admin_model_hint(lang)),
-        mark: glyph::CPU,
-        auto: "off",
-        max: MODEL_MAX,
-    };
-    let name = Labelled {
-        id: "assistant-name",
-        label: words::assistant_admin_name(lang),
-        hint: Some(words::assistant_admin_name_hint(lang)),
-        mark: glyph::BOT,
-        auto: "off",
-        max: "40",
-    };
-    view! {
-        <fieldset class="ai-stack">
-            <legend><h3>{words::assistant_admin_provider(lang)}</h3></legend>
-            <div class="field">
-                <label for="assistant-api">{words::assistant_admin_api(lang)}</label>
-                <select id="assistant-api" aria-describedby="assistant-api-hint" on:change=choose>{kinds}</select>
-                <p class="hint" id="assistant-api-hint">{words::assistant_admin_api_hint(lang)}</p>
-            </div>
-            {text_field(&p, url, |f| f.base_url.clone(), |f, v| f.base_url = v)}
-            {text_field(&p, model, |f| f.model.clone(), |f, v| f.model = v)}
-            {text_field(&p, name, |f| f.provider.clone(), |f, v| f.provider = v)}
-            {key_view(&p)}
-        </fieldset>
-    }
-}
-
-/// The key: write-only, with what is known of the stored one, and the way
-/// to remove it.
-fn key_view(p: &Page) -> impl IntoView + use<> {
-    let p = *p;
-    let lang = p.cx.lang;
-    let shown = RwSignal::new(false);
-    let said = move || {
-        let key = p
-            .stored
-            .with(|stored| stored.as_ref().map(|s| s.key.clone()));
-        match key {
-            Some(KeyState {
-                host: Some(host),
-                set_at,
-                unreadable,
-            }) => {
-                if unreadable {
-                    words::assistant_admin_key_unreadable(lang, &host)
-                } else {
-                    let at = set_at.map_or_default(|at| when(lang, at));
-                    words::assistant_admin_key_set(lang, &host, &at)
-                }
-            }
-            _ => words::assistant_admin_key_none(lang).to_owned(),
-        }
-    };
-    let held = move || {
-        p.stored
-            .with(|s| s.as_ref().is_some_and(|s| s.key.host.is_some()))
-    };
-    view! {
-        <div class="field">
-            <label for="assistant-key">{words::assistant_admin_key(lang)}</label>
-            <div class="inset">
-                {field::mark(glyph::KEY)}
-                // a password manager has nothing to fill in or keep here
-                <input id="assistant-key" autocomplete="off" autocapitalize="none" spellcheck="false"
-                    maxlength=KEY_MAX aria-describedby="assistant-key-hint" data-1p-ignore="true" data-lpignore="true"
-                    type=move || if shown.get() { "text" } else { "password" }
-                    on:input=move |ev| { let value = event_target_value(&ev); p.fields.update(|f| f.key = value); }
-                    prop:value=move || p.fields.with(|f| f.key.clone()) />
-                {field::eye(lang, shown, "assistant-key")}
-            </div>
-            <p class="hint" id="assistant-key-hint" aria-live="polite">{said}</p>
-        </div>
-        <div class="check" hidden=move || !held()>
-            <input id="assistant-key-remove" type="checkbox"
-                prop:checked=move || p.fields.with(|f| f.remove_key)
-                on:change=move |ev| { let on = event_target_checked(&ev); p.fields.update(|f| f.remove_key = on); } />
-            <label for="assistant-key-remove">{words::assistant_admin_key_remove(lang)}</label>
-        </div>
-    }
-}
-
-/// The tiers a player chooses from: offered, effort, tokens, seconds.
-fn tiers_view(p: &Page) -> impl IntoView + use<> {
-    let p = *p;
-    let lang = p.cx.lang;
-    let names = [
-        words::assistant_admin_tier_low(lang),
-        words::assistant_admin_tier_medium(lang),
-        words::assistant_admin_tier_high(lang),
-    ];
-    let tiers = names
-        .into_iter()
-        .zip(&TIER_IDS)
-        .enumerate()
-        .map(|(at, (name, ids))| {
-            let (offered, effort) = (ids.offered, ids.effort);
-            let efforts = std::iter::once((None, words::assistant_admin_effort_none(lang)))
-                .chain(
-                    Effort::ALL
-                        .into_iter()
-                        .zip([
-                            words::assistant_admin_tier_low(lang),
-                            words::assistant_admin_tier_medium(lang),
-                            words::assistant_admin_tier_high(lang),
-                        ])
-                        .map(|(effort, name)| (Some(effort), name)),
-                )
-                .map(|(value, name)| {
-                    view! {
-                        <option value=value.map_or("", Effort::word)
-                            prop:selected=move || p.fields.with(|f| f.tiers[at].effort == value)>{name}</option>
-                    }
-                })
-                .collect_view();
-            view! {
-                <fieldset class="assistant-tier">
-                    <legend>{name}</legend>
-                    <div class="check">
-                        <input id=offered type="checkbox"
-                            prop:checked=move || p.fields.with(|f| f.tiers[at].offered)
-                            on:change=move |ev| { let on = event_target_checked(&ev); p.fields.update(|f| f.tiers[at].offered = on); } />
-                        <label for=offered>{words::assistant_admin_offered(lang)}</label>
-                    </div>
-                    <div class="ai-numbers">
-                        <div class="field">
-                            <label for=effort>{words::assistant_admin_effort(lang)}</label>
-                            <select id=effort on:change=move |ev| {
-                                let value = event_target_value(&ev);
-                                p.fields.update(|f| f.tiers[at].effort = Effort::from_word(&value));
-                            }>{efforts}</select>
-                        </div>
-                        {number_field(&p, (ids.tokens, words::assistant_admin_tokens(lang), words::assistant_admin_tokens_hint(lang)), ("256", "32768"),
-                            move |f| f.tiers[at].tokens.clone(), move |f, v| f.tiers[at].tokens = v)}
-                        {number_field(&p, (ids.secs, words::assistant_admin_secs(lang), words::assistant_admin_secs_hint(lang)), ("5", "120"),
-                            move |f| f.tiers[at].secs.clone(), move |f, v| f.tiers[at].secs = v)}
-                    </div>
-                </fieldset>
-            }
-        })
-        .collect_view();
-    view! {
-        <fieldset class="ai-stack">
-            <legend><h3>{words::assistant_admin_tiers(lang)}</h3></legend>
-            <p class="hint">{words::assistant_admin_tiers_hint(lang)}</p>
-            {tiers}
-        </fieldset>
-    }
-}
-
-/// The limits for one player and for everyone.
-fn limits_view(p: &Page) -> impl IntoView + use<> {
-    let p = *p;
-    let lang = p.cx.lang;
-    view! {
-        <fieldset class="ai-stack">
-            <legend><h3>{words::assistant_admin_limits(lang)}</h3></legend>
-            <div class="ai-numbers">
-                {number_field(&p, ("assistant-daily-account", words::assistant_admin_daily_account(lang), words::assistant_admin_daily_account_hint(lang)), ("0", "500"),
-                    |f| f.daily_per_account.clone(), |f, v| f.daily_per_account = v)}
-                {number_field(&p, ("assistant-running", words::assistant_admin_running(lang), words::assistant_admin_running_hint(lang)), ("1", "32"),
-                    |f| f.running.clone(), |f, v| f.running = v)}
-                {number_field(&p, ("assistant-daily-all", words::assistant_admin_daily_all(lang), words::assistant_admin_daily_all_hint(lang)), ("0", "100000"),
-                    |f| f.daily_all.clone(), |f, v| f.daily_all = v)}
-            </div>
-        </fieldset>
-    }
-}
-
-/// The password once more, and the work.
-fn password_step(p: &Page) -> impl IntoView + use<> {
-    let p = *p;
-    let lang = p.cx.lang;
-    move || {
-        match p.stage.get() {
-        Stage::Password => {
-            let spec = Labelled {
-                id: "admin-password",
-                label: words::privacy_delete_password(lang),
-                hint: Some(words::admin_change_password(lang)),
-                mark: glyph::LOCK,
-                auto: "current-password",
-                max: "1024",
-            };
-            let submit = move |event: leptos::ev::SubmitEvent| {
-                event.prevent_default();
-                let password = p.password.get_untracked();
-                if password.is_empty() {
-                    p.wrong.set(Some(words::admin_password_missing(lang)));
-                    focus::after_render("#admin-password");
-                    return;
-                }
-                p.password.set(String::new());
-                p.submit(Some(password));
-            };
-            view! {
-                <form class="form admin-confirm" method="post" novalidate=true on:submit=submit>
-                    // for a password manager: whose password this is
-                    <input type="text" autocomplete="username" readonly=true hidden=true value=p.cx.username.get_value() />
-                    {field::labelled(lang, spec, move || p.password.get(), move |value| p.password.set(value))}
-                    <p class="actions">
-                        <button type="submit" class="button primary">{words::assistant_admin_save(lang)}</button>
-                        <button type="button" class="button quiet" on:click=move |_| p.back()>{words::admin_back(lang)}</button>
-                    </p>
-                </form>
-            }
-            .into_any()
-        }
-        Stage::Working => view! {
-            <p class="working" role="status" tabindex="-1" id="assistant-working">{words::admin_working(lang)}</p>
-        }
-        .into_any(),
-        Stage::Idle => ().into_any(),
-    }
-    }
-}
-
-/// The form, once read.
-fn form_view(p: &Page) -> impl IntoView + use<> {
-    let p = *p;
-    let lang = p.cx.lang;
-    view! {
-        <section class="card ai-stack" aria-labelledby="assistant-title">
-            <h2 id="assistant-title">{words::admin_assistant_title(lang)}</h2>
-            {state_view(&p)}
-            <form class="form ai-stack" method="post" novalidate=true on:submit=move |event: leptos::ev::SubmitEvent| {
-                event.prevent_default();
-                p.submit(None);
-            }>
-                <div class="check">
-                    <input id="assistant-enabled" type="checkbox" aria-describedby="assistant-enabled-hint"
-                        prop:checked=move || p.fields.with(|f| f.enabled)
-                        on:change=move |ev| { let on = event_target_checked(&ev); p.fields.update(|f| f.enabled = on); } />
-                    <label for="assistant-enabled">{words::assistant_admin_enabled(lang)}</label>
-                </div>
-                <p class="hint" id="assistant-enabled-hint">{words::assistant_admin_enabled_hint(lang)}</p>
-                {provider_view(&p)}
-                {tiers_view(&p)}
-                {limits_view(&p)}
-                <p class="error" role="alert" id="assistant-wrong" tabindex="-1">{move || p.wrong.get()}</p>
-                <p class="actions" hidden=move || p.stage.get() != Stage::Idle>
-                    <button type="submit" class="button primary" id="assistant-save">{words::assistant_admin_save(lang)}</button>
-                </p>
-            </form>
-            {password_step(&p)}
-        </section>
     }
 }
 
@@ -644,8 +336,8 @@ fn results(p: &Page) -> impl IntoView + use<> {
     };
     view! {
         {state}
-        <div class="ai-stack" hidden=move || p.listing.get() != Listing::Ready>
-            {form_view(&p)}
+        <div class="admin-page" hidden=move || p.listing.get() != Listing::Ready>
+            {view::form_view(&p)}
         </div>
     }
 }
@@ -664,6 +356,7 @@ pub fn page(cx: Cx) -> impl IntoView {
         wrong: RwSignal::new(None),
         busy: StoredValue::new(false),
         fields: RwSignal::new(Fields::of(&Settings::default())),
+        saved: RwSignal::new(Fields::of(&Settings::default())),
         // the page has no button that asks for a confirmation
         flow: Flow::new(cx, note, Callback::new(|_| {})),
     };
@@ -677,7 +370,7 @@ pub fn page(cx: Cx) -> impl IntoView {
     view! {
         <p class="admin-lead">{words::assistant_admin_lead(lang)}</p>
         {p.flow.notes()}
-        <div class="admin-results ai-stack" aria-busy=move || (p.listing.get() == Listing::Loading).then_some("true")>
+        <div class="admin-results admin-page" aria-busy=move || (p.listing.get() == Listing::Loading).then_some("true")>
             {results(&p)}
         </div>
     }
@@ -685,8 +378,55 @@ pub fn page(cx: Cx) -> impl IntoView {
 
 #[cfg(test)]
 mod tests {
+    use super::view::{Standing, standing};
     use super::*;
     use central_api::assistant::settings::{MAX_BASE_URL_CHARS, MAX_KEY_CHARS, MAX_MODEL_CHARS};
+
+    fn stored(enabled: bool, usage: Option<Usage>) -> Stored {
+        Stored {
+            enabled,
+            provider: "DeepSeek".into(),
+            model: "deepseek-flash".into(),
+            daily_all: 2000,
+            key: KeyState::default(),
+            changed_at: None,
+            usage,
+        }
+    }
+
+    /// The state's figure follows the switch first, then what the desk
+    /// says: offered, resting, spent, or on without anything to offer.
+    #[test]
+    fn the_state_is_the_switch_and_then_what_the_desk_says() {
+        let usage = Usage {
+            offered: true,
+            resting: false,
+            today: 12,
+            accounts: 3,
+            running: 1,
+        };
+        assert_eq!(standing(&stored(false, None)), Standing::Off);
+        assert_eq!(standing(&stored(false, Some(usage))), Standing::Off);
+        assert_eq!(standing(&stored(true, None)), Standing::On);
+        assert_eq!(standing(&stored(true, Some(usage))), Standing::On);
+        let resting = Usage {
+            offered: false,
+            resting: true,
+            ..usage
+        };
+        assert_eq!(standing(&stored(true, Some(resting))), Standing::Paused);
+        let spent = Usage {
+            offered: false,
+            today: 2000,
+            ..usage
+        };
+        assert_eq!(standing(&stored(true, Some(spent))), Standing::Spent);
+        let idle = Usage {
+            offered: false,
+            ..usage
+        };
+        assert_eq!(standing(&stored(true, Some(idle))), Standing::Idle);
+    }
 
     /// Every field that stops a save has its own words in every language,
     /// and a field to put the keyboard on.

@@ -1334,6 +1334,45 @@ h3[tabindex="-1"]:focus:not(:focus-visible),
   box-shadow: inset 3px 0 0 var(--gold);
 }
 
+/* a page under this link (one account under the accounts, one report under
+   the reports): the gold edge without the panel */
+.frame-nav [aria-current="true"] {
+  color: var(--title);
+  box-shadow: inset 3px 0 0 var(--gold);
+}
+
+.frame-nav [aria-current="true"] .icon {
+  color: var(--gold);
+}
+
+/* A page of the administration holds two sets of rubrics, and one is
+   shown: the administration's to an administrator, the account's to anyone
+   else. `html[data-admin]` says who is one: the island sets it once Central
+   said so, and boot.js before the first paint from what the island noted
+   last time, so that an administrator's navigation never changes under
+   the eyes. Where the island says nobody is signed in, or that the account
+   has no such role, the account's rubrics stand whatever was noted. */
+:root:not([data-admin]) .frame-admin,
+.frame:has(.frame-main :is(.signed-out, .admin-refused)) .frame-admin {
+  display: none;
+}
+
+:root[data-admin] .frame:not(:has(.frame-main :is(.signed-out, .admin-refused))) .frame-own {
+  display: none;
+}
+
+/* a set's first rubric has none before it, though the other set's stand
+   before it in the document */
+.frame-nav .frame-group.frame-lead,
+html[data-nav-collapsed] .frame-nav .frame-group.frame-lead {
+  margin-block-start: 0;
+  margin-inline-start: 0;
+  padding-block-start: 0;
+  padding-inline-start: 0;
+  border-block-start: 0;
+  border-inline-start: 0;
+}
+
 /* a group's name above its links, where the navigation is a column */
 .frame-nav-head {
   display: none;

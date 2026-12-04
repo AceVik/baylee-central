@@ -226,13 +226,27 @@ them, which a deploy causes and nothing else. The limits are settings
 | Budget | Default | Range |
 | --- | --- | --- |
 | Running requests per account | 1 | fixed |
-| Requests per account per UTC day | 30 | 0 to 500 |
-| Running requests in all | 8 | 1 to 32 |
-| Requests in all per UTC day | 2,000 | 0 to 100,000 |
-| Tokens out per call | 2,048, 4,096, 8,192 by tier | 256 to 32,768 |
-| Time per call | 20, 45, 90 s by tier | 5 to 120 s |
+| Requests per account per UTC day | 30 | 0 to 16,384 |
+| Running requests in all | 8 | 1 to 128 |
+| Requests in all per UTC day | 2,000 | 0 to 1,048,576 |
+| Tokens out per call | 2,048, 4,096, 8,192 by tier | 256 to 131,072 |
+| Time per call | 20, 45, 90 s by tier | 5 to 1,024 s |
 | A deck job, at least | 4,096 tokens, 60 s | within the two above |
 | Jobs held, running and finished | 256 | fixed |
+
+The ranges were widened on 4 December 2026 (owner: higher limits; migration
+000061 repeats them in the table's CHECKs): a large model's whole answer, a
+slow model on the operator's own machine. Every top is a power of two, and
+the page offers the powers of two in each range beside free typing (§8).
+
+**The time a client is told.** An offer and a started job say a tier's
+time as at most 120 seconds (`MAX_WITHIN_SECS`, `settings::said_secs`),
+whatever the tier is set to: the clients released before the ranges were
+widened take no longer time for a plausible answer and would show no
+assistant at all. The time said only draws the progress; a client keeps
+asking how its job stands until Central says it ended, so a job set to run
+longer has all of its tier's time (`MAX_TIER_SECS`) before it fails with
+`timeout`.
 
 A request is counted when its job starts and given back when Central
 fails before the provider was called. A finished job is kept two minutes

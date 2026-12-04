@@ -533,3 +533,6 @@ rt-missing = Ce jeton n’existe plus.
 rt-shown-lead = Envoyez-le avec chaque requête sous la forme « Authorization: Bearer » suivi de ce texte. Baylee Central n’en garde que l’empreinte : une fois cette page quittée, plus personne ne pourra l’afficher.
 rt-full = Baylee Central n’a créé aucun jeton. Soit 32 jetons sont actifs, soit 32 ont été créés au cours des dernières 24 heures. Révoquez-en un, ou réessayez plus tard.
 rt-lost = Aucune réponse n’est revenue, donc un jeton que personne ne peut afficher a peut-être été créé. Cherchez-le dans la liste et révoquez-le.
+admin-nav-people = Personnes
+admin-nav-services = Services
+admin-nav-pictures = Photos signalées

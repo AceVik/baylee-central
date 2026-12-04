@@ -61,17 +61,17 @@ fn section_name(lang: Lang, section: Section) -> (&'static str, &'static str) {
         Section::Gateways => (words::account_gateways(lang), icons::SERVER),
         Section::Notifications => (words::push_title(lang), icons::BELL),
         Section::Admin => (words::admin_reset_title(lang), icons::KEY_ROUND),
-        Section::AdminOverview => (words::account_admin(lang), icons::LAYERS),
+        Section::AdminOverview => (words::account_admin(lang), icons::LAYOUT_DASHBOARD),
         Section::AdminUsers => (words::admin_accounts(lang), icons::USERS),
         Section::AdminUser(_) => (words::admin_account(lang), icons::USER),
         Section::AdminGateways => (words::gw_title(lang), icons::SERVER),
-        Section::AdminAudit => (words::admin_audit(lang), icons::FILE_TEXT),
+        Section::AdminAudit => (words::admin_audit(lang), icons::HISTORY),
         Section::AdminLegacy => (words::admin_legacy(lang), icons::FILE_ARCHIVE),
         Section::AdminAi => (words::admin_ai_title(lang), icons::BOT),
         Section::AdminAssistant => (words::admin_assistant_title(lang), icons::SPARKLES),
         Section::AdminPictures => (words::admin_pictures_title(lang), icons::FLAG),
-        Section::Feedback => (words::fb_title(lang), icons::MESSAGE_CIRCLE),
-        Section::FeedbackTokens => (words::rt_title(lang), icons::KEY_ROUND),
+        Section::Feedback => (words::fb_title(lang), icons::BUG),
+        Section::FeedbackTokens => (words::rt_title(lang), icons::TICKET),
         Section::Report => (words::fb_report_title(lang), icons::FILE_TEXT),
     }
 }
@@ -126,50 +126,189 @@ fn home_extras(cx: &Context<'_>) -> impl IntoView + use<> {
     }
 }
 
-/// The signed-in area's sidebar navigation in three rubrics: the account
-/// itself, social playing (chat/contacts), and gateways/operations. The
-/// administration is in no navigation: the overview leads an administrator
-/// to it.
-fn nav_sidebar(lang: Lang, section: Section) -> impl IntoView + use<> {
+/// One link of the sidebar: where it leads, its words, its icon, and whether
+/// the page shown is it (`page`) or under it (`true`).
+struct NavLink {
+    href: String,
+    name: &'static str,
+    glyph: &'static str,
+    here: Option<&'static str>,
+}
+
+/// A rubric of the sidebar: its name, where it has one, and its links.
+struct NavGroup {
+    name: Option<&'static str>,
+    links: Vec<NavLink>,
+}
+
+/// The account's own rubrics: the account itself, social playing
+/// (chat/contacts), and gateways/operations. The administration is not
+/// among them: the overview leads an administrator to it.
+fn account_groups(lang: Lang, section: Section) -> Vec<NavGroup> {
     let link = |item: Section| {
         let (name, glyph) = section_name(lang, item);
         let here = item == section || (item == Section::Chat && section == Section::Contacts);
-        view! {
-            <li>
-                <a
-                    href=Page::Account(item).path(lang)
-                    aria-current=here.then_some("page")
-                    title=name
-                    data-tip=name
-                >
-                    {icon(glyph)}
-                    <span class="frame-nav-label">{name}</span>
-                </a>
-            </li>
+        NavLink {
+            href: Page::Account(item).path(lang),
+            name,
+            glyph,
+            here: here.then_some("page"),
         }
     };
-    let group = |name: &'static str, items: &[Section]| {
-        view! {
-            <li class="frame-group acc-nav-group">
-                <p class="frame-nav-head">{name}</p>
-                <ul>{items.iter().copied().map(link).collect_view()}</ul>
-            </li>
+    let group = |name: &'static str, items: &[Section]| NavGroup {
+        name: Some(name),
+        links: items.iter().copied().map(link).collect(),
+    };
+    vec![
+        group(
+            words::account_group_account(lang),
+            &[
+                Section::Home,
+                Section::Profile,
+                Section::Security,
+                Section::Privacy,
+                Section::Notifications,
+            ],
+        ),
+        group(words::account_play_title(lang), &[Section::Chat]),
+        group(words::account_nav_ops(lang), &[Section::Gateways]),
+    ]
+}
+
+/// The administration's rubrics, which an administrator sees on its pages
+/// in place of the account's: the way back to the account, then every page
+/// of the administration by what it is for. A page under a list (one
+/// account, one report) marks its list.
+fn admin_groups(lang: Lang, section: Section) -> Vec<NavGroup> {
+    let link = |item: Section, name: &'static str| {
+        let (_, glyph) = section_name(lang, item);
+        let here = if item == section {
+            Some("page")
+        } else if (item == Section::AdminUsers && matches!(section, Section::AdminUser(_)))
+            || (item == Section::Feedback && section == Section::Report)
+        {
+            Some("true")
+        } else {
+            None
+        };
+        NavLink {
+            href: Page::Account(item).path(lang),
+            name,
+            glyph,
+            here,
         }
     };
-    let own = group(
-        words::account_group_account(lang),
-        &[
-            Section::Home,
-            Section::Profile,
-            Section::Security,
-            Section::Privacy,
-            Section::Notifications,
-        ],
-    );
-    let play = group(words::account_play_title(lang), &[Section::Chat]);
-    let ops = group(words::account_nav_ops(lang), &[Section::Gateways]);
+    let group = |name: &'static str, links: Vec<NavLink>| NavGroup {
+        name: Some(name),
+        links,
+    };
+    vec![
+        NavGroup {
+            name: None,
+            links: vec![NavLink {
+                href: Page::Account(Section::Home).path(lang),
+                name: words::account_nav(lang),
+                glyph: icons::ARROW_LEFT,
+                here: None,
+            }],
+        },
+        group(
+            words::account_admin(lang),
+            vec![
+                link(Section::AdminOverview, words::account_home(lang)),
+                link(Section::AdminAudit, words::admin_audit(lang)),
+            ],
+        ),
+        group(
+            words::admin_nav_people(lang),
+            vec![
+                link(Section::AdminUsers, words::admin_accounts(lang)),
+                link(Section::Admin, words::admin_reset_title(lang)),
+                link(Section::AdminLegacy, words::admin_legacy(lang)),
+                link(Section::AdminPictures, words::admin_nav_pictures(lang)),
+            ],
+        ),
+        group(
+            words::admin_nav_services(lang),
+            vec![
+                link(Section::AdminGateways, words::gw_title(lang)),
+                link(Section::AdminAi, words::admin_ai_title(lang)),
+                link(Section::AdminAssistant, words::admin_assistant_title(lang)),
+            ],
+        ),
+        group(
+            words::admin_feedback(lang),
+            vec![
+                link(Section::Feedback, words::fb_reports(lang)),
+                link(Section::FeedbackTokens, words::rt_title(lang)),
+            ],
+        ),
+    ]
+}
+
+/// The rubrics of one set as the list's items. `set` is the set's class
+/// where a page holds two (`frame-admin`, `frame-own`); the set's first
+/// rubric is marked (`frame-lead`), since the other set may stand hidden
+/// before it.
+fn nav_groups(groups: Vec<NavGroup>, set: &'static str) -> impl IntoView + use<> {
+    groups
+        .into_iter()
+        .enumerate()
+        .map(|(at, group)| {
+            let links = group
+                .links
+                .into_iter()
+                .map(|link| {
+                    view! {
+                        <li>
+                            <a href=link.href aria-current=link.here title=link.name data-tip=link.name>
+                                {icon(link.glyph)}
+                                <span class="frame-nav-label">{link.name}</span>
+                            </a>
+                        </li>
+                    }
+                })
+                .collect_view();
+            let head = group
+                .name
+                .map(|name| view! { <p class="frame-nav-head">{name}</p> });
+            let lead = if at == 0 { " frame-lead" } else { "" };
+            let class = if set.is_empty() {
+                "frame-group acc-nav-group".to_owned()
+            } else {
+                format!("frame-group acc-nav-group {set}{lead}")
+            };
+            view! {
+                <li class=class>
+                    {head}
+                    <ul>{links}</ul>
+                </li>
+            }
+        })
+        .collect_view()
+}
+
+/// The signed-in area's sidebar navigation in rubrics: the account's
+/// (`account_groups`). A page of the administration holds the
+/// administration's too (`admin_groups`), and the style sheet shows one set:
+/// the administration's to an administrator (`html[data-admin]`, which the
+/// island sets once Central said so and `boot.js` remembers for the next
+/// page), the account's to anyone else, as on every other page of the area.
+/// The server cannot tell which visitor it renders for.
+fn nav_sidebar(lang: Lang, section: Section) -> impl IntoView + use<> {
+    let own = account_groups(lang, section);
+    let groups = if section.administration() {
+        view! {
+            {nav_groups(admin_groups(lang, section), "frame-admin")}
+            {nav_groups(own, "frame-own")}
+        }
+        .into_any()
+    } else {
+        nav_groups(own, "").into_any()
+    };
+    let label = words::account_nav(lang);
     view! {
-        <nav class="frame-nav" aria-label=words::account_nav(lang)>
+        <nav class="frame-nav" aria-label=label>
             <div class="frame-nav-bar">
                 <button
                     type="button"
@@ -185,7 +324,7 @@ fn nav_sidebar(lang: Lang, section: Section) -> impl IntoView + use<> {
                     {icon(icons::PANEL_LEFT_CLOSE)}
                 </button>
             </div>
-            <ul class="frame-groups" id="frame-nav-groups">{own}{play}{ops}</ul>
+            <ul class="frame-groups" id="frame-nav-groups">{groups}</ul>
             // shown by pwa.js where the browser offers to install the app
             <div class="install" data-install-box="" hidden>
                 <button

@@ -5,8 +5,8 @@
 //! words a provider wrote.
 
 use crate::prompt::Prompt;
-use central_api::assistant::settings::{MAX_TOKENS, Settings};
-use central_api::assistant::{Cause, MAX_WITHIN_SECS, Task, Tier};
+use central_api::assistant::settings::{MAX_TIER_SECS, MAX_TOKENS, Settings};
+use central_api::assistant::{Cause, Task, Tier};
 use serde_json::{Value, json};
 
 /// The most of a provider's answer Central reads.
@@ -19,7 +19,7 @@ const DECK_TOKENS: u32 = 4_096;
 /// And it may take at least this many seconds.
 const DECK_SECS: u16 = 60;
 // `clamp` panics when its floor is over its ceiling.
-const _: () = assert!(DECK_TOKENS <= MAX_TOKENS && DECK_SECS <= MAX_WITHIN_SECS);
+const _: () = assert!(DECK_TOKENS <= MAX_TOKENS && DECK_SECS <= MAX_TIER_SECS);
 
 /// What one job may spend: its tier's settings, raised for a deck to
 /// [`DECK_TOKENS`] and [`DECK_SECS`] within the settings' own bounds.
@@ -40,7 +40,7 @@ impl Limits {
         };
         if task == Task::Deck {
             limits.tokens = limits.tokens.clamp(DECK_TOKENS, MAX_TOKENS);
-            limits.within_secs = limits.within_secs.clamp(DECK_SECS, MAX_WITHIN_SECS);
+            limits.within_secs = limits.within_secs.clamp(DECK_SECS, MAX_TIER_SECS);
         }
         limits
     }
@@ -222,13 +222,10 @@ mod tests {
         // a tier set higher keeps its own
         let high = Limits::of(&settings, Tier::High, Task::Deck);
         assert_eq!((high.tokens, high.within_secs), (8192, 90));
-        settings.tiers[2].within_secs = MAX_WITHIN_SECS;
+        settings.tiers[2].within_secs = MAX_TIER_SECS;
         settings.tiers[2].max_tokens = MAX_TOKENS;
         let most = Limits::of(&settings, Tier::High, Task::Deck);
-        assert_eq!(
-            (most.tokens, most.within_secs),
-            (MAX_TOKENS, MAX_WITHIN_SECS)
-        );
+        assert_eq!((most.tokens, most.within_secs), (MAX_TOKENS, MAX_TIER_SECS));
     }
 
     #[test]

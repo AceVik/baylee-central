@@ -533,3 +533,6 @@ rt-missing = Questo token non esiste più.
 rt-shown-lead = Invialo con ogni richiesta come «Authorization: Bearer» seguito da questo testo. Baylee Central ne conserva solo l'hash: una volta lasciata questa pagina, nessuno potrà più mostrarlo.
 rt-full = Baylee Central non ha creato nessun token. O ci sono 32 token attivi, oppure ne sono stati creati 32 nell'ultimo giorno. Revocane uno o riprova più tardi.
 rt-lost = Non è arrivata nessuna risposta, quindi potrebbe essere stato creato un token che nessuno può mostrare. Cercalo nell'elenco e revocalo.
+admin-nav-people = Persone
+admin-nav-services = Servizi
+admin-nav-pictures = Immagini segnalate

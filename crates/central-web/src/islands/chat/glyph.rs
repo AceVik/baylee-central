@@ -222,6 +222,68 @@ pub const ZOOM_OUT: &[Shape] = &[
 pub const CHEVRON_LEFT: &[Shape] = &[Path("m15 18-6-6 6-6")];
 /// `chevron-right`.
 pub const CHEVRON_RIGHT: &[Shape] = &[Path("m9 18 6-6-6-6")];
+/// `chevron-down`: a field that unfolds a list.
+pub const CHEVRON_DOWN: &[Shape] = &[Path("m6 9 6 6 6-6")];
+/// `power`: what is switched on or off.
+pub const POWER: &[Shape] = &[Path("M12 2v10"), Path("M18.4 6.6a9 9 0 1 1-12.77.04")];
+/// `activity`: what is used now.
+pub const ACTIVITY: &[Shape] = &[Path(
+    "M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2",
+)];
+/// `gauge`: a limit.
+pub const GAUGE: &[Shape] = &[Path("m12 14 4-4"), Path("M3.34 19a10 10 0 1 1 17.32 0")];
+/// `timer`: how long something may take.
+pub const TIMER: &[Shape] = &[
+    Line("10", "14", "2", "2"),
+    Line("12", "15", "14", "11"),
+    Circle("12", "14", "8"),
+];
+/// `coins`: tokens a model may spend.
+pub const COINS: &[Shape] = &[
+    Path("M13.744 17.736a6 6 0 1 1-7.48-7.48"),
+    Path("M15 6h1v4"),
+    Path("m6.134 14.768.866-.5 2 3.464"),
+    Circle("16", "8", "6"),
+];
+/// `plug`: a service Central connects to.
+pub const PLUG: &[Shape] = &[
+    Path("M12 22v-5"),
+    Path("M15 8V2"),
+    Path("M17 8a1 1 0 0 1 1 1v4a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1z"),
+    Path("M9 8V2"),
+];
+/// `sliders-horizontal`: settings to choose among.
+pub const SLIDERS: &[Shape] = &[
+    Path("M10 5H3"),
+    Path("M12 19H3"),
+    Path("M14 3v4"),
+    Path("M16 17v4"),
+    Path("M21 12h-9"),
+    Path("M21 19h-5"),
+    Path("M21 5h-7"),
+    Path("M8 10v4"),
+    Path("M8 12H3"),
+];
+/// `save`.
+pub const SAVE: &[Shape] = &[
+    Path(
+        "M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z",
+    ),
+    Path("M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"),
+    Path("M7 3v4a1 1 0 0 0 1 1h7"),
+];
+/// `undo-2`: what was typed is put back.
+pub const UNDO: &[Shape] = &[
+    Path("M9 14 4 9l5-5"),
+    Path("M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"),
+];
+/// `chart-column`: figures.
+pub const CHART: &[Shape] = &[
+    Path("M3 3v16a2 2 0 0 0 2 2h16"),
+    Path("M18 17V9"),
+    Path("M13 17V5"),
+    Path("M8 17v-3"),
+];
 /// `arrow-up-down`.
 pub const ARROW_UP_DOWN: &[Shape] = &[
     Path("m21 16-4 4-4-4"),

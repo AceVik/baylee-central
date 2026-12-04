@@ -90,6 +90,12 @@
             return false;
         }
     };
+    // Which rubrics the navigation shows on the administration's pages
+    // (`html[data-admin]`, app.css) before Central has said who is signed in:
+    // the administration's island noted it ("baylee-central-admin") and
+    // corrects it. It opens nothing; Central decides every read.
+    if (signedIn() && read("baylee-central-admin") === "1")
+        root.dataset.admin = "";
     if (!signedIn()) {
         try {
             if (typeof indexedDB.databases === "function") {
@@ -105,6 +111,7 @@
                 indexedDB.deleteDatabase("baylee-chat");
             }
             localStorage.removeItem("baylee-central-own");
+            localStorage.removeItem("baylee-central-admin");
             sessionStorage.removeItem("baylee-central-own-picture");
         }
         catch {
@@ -403,15 +410,10 @@
         }
     };
     const scrollActiveNav = () => {
-        for (const [itemSel, boxSel] of [
-            ['.frame-nav [aria-current="page"]', ".frame-groups"],
-            ['.admin-nav [aria-current="page"]', ".admin-nav ul"],
-        ]) {
-            const active = document.querySelector(itemSel);
-            const box = active?.closest(boxSel);
-            if (active && box && box.scrollWidth > box.clientWidth) {
-                active.scrollIntoView({ block: "nearest", inline: "center" });
-            }
+        const active = document.querySelector(".frame-nav [aria-current]");
+        const box = active?.closest(".frame-groups");
+        if (active && box && box.scrollWidth > box.clientWidth) {
+            active.scrollIntoView({ block: "nearest", inline: "center" });
         }
     };
     window.addEventListener("popstate", match);

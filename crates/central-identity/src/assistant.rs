@@ -4,7 +4,7 @@
 //! transport; without one nothing is offered and no job starts.
 use super::{Error, IdentityService, Response, Surface, Token};
 use central_api::admin::{AdminAnswer, AdminRequest};
-use central_api::assistant::settings::{KeyChange, KeyState, ProviderKey, Settings};
+use central_api::assistant::settings::{KeyChange, KeyState, ProviderKey, Settings, Usage};
 use central_api::assistant::{self as api, Ask, Declined, Language, Offer, Tier};
 use central_crypto::sealed::SealKey;
 use central_postgres::assistant::{KeyWrite, SealedKey};
@@ -51,6 +51,11 @@ pub trait Desk: Send + Sync {
     /// desk holds; jobs already running finish under what they began with.
     fn configure(&self, configuration: Configuration) {
         drop(configuration);
+    }
+    /// What the desk did today, for the administration's page; none for a
+    /// desk that counts nothing.
+    fn usage(&self) -> Option<Usage> {
+        None
     }
 }
 
@@ -144,6 +149,7 @@ impl IdentityService {
                         settings: stored.settings,
                         key,
                         changed_at: stored.changed_at,
+                        usage: self.assistant.usage(),
                     },
                 })
             }

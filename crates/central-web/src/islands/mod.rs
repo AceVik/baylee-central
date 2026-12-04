@@ -35,6 +35,8 @@ mod keep;
 #[cfg(any(not(target_arch = "wasm32"), feature = "admin"))]
 mod moderation;
 pub(crate) mod net;
+#[cfg(any(not(target_arch = "wasm32"), feature = "admin"))]
+mod number;
 mod pair;
 mod password;
 mod picture;

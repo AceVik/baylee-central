@@ -26,3 +26,6 @@ date-picker-prev-year = Previous year
 date-picker-next-year = Next year
 date-picker-placeholder = Select birth date
 date-picker-age-error = You must be at least 13 years old.
+number-min = minimum
+number-max = maximum
+number-choose = Choose a value

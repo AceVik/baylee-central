@@ -1648,7 +1648,7 @@ where
         }
         .into_any(),
         Load::SignedOut => view! {
-            <section class="card app-empty">
+            <section class="card app-empty signed-out">
                 <p>{words::account_signed_out(lang)}</p>
                 <p><a class="button primary" href=format!("/{code}/signin")>{words::nav_sign_in(lang)}</a></p>
             </section>

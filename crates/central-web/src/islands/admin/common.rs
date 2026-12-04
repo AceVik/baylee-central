@@ -1,5 +1,5 @@
-//! What the administration's pages share: what each is given, their
-//! navigation, a read and what its refusal means, names, the audit's table,
+//! What the administration's pages share: what each is given, a read and
+//! what its refusal means, names, the audit's table,
 //! and a change's way from its button to Central.
 //!
 //! **A change** (the role, a tag, a gateway's approval, a token) is never
@@ -23,7 +23,7 @@ use central_api::wire::{Request, Response};
 use leptos::prelude::*;
 
 use super::Standing;
-use crate::data::{Section, id_hex};
+use crate::data::id_hex;
 use crate::islands::auth::{Problem, problem_text};
 use crate::islands::central::{Failure, call};
 use crate::islands::chat::glyph;
@@ -67,43 +67,6 @@ impl Cx {
             Unread::Missing => Some(missing),
             Unread::Other(problem) => Some(problem_text(self.lang, problem)),
         }
-    }
-}
-
-/// The administration's own navigation, on each of its pages and for an
-/// administrator only: the island draws it, so no page the server renders
-/// links there. The feedback's page is another island's.
-pub fn nav(lang: Lang, section: Section) -> impl IntoView {
-    let code = lang.code();
-    let link = move |target: Section, label: &'static str| {
-        // one account's page is the accounts' list's
-        let current = if target == section {
-            Some("page")
-        } else if (target == Section::AdminUsers && matches!(section, Section::AdminUser(_)))
-            || (target == Section::Feedback && section == Section::Report)
-        {
-            Some("true")
-        } else {
-            None
-        };
-        view! { <li><a href=format!("/{code}/{}", target.slug()) aria-current=current>{label}</a></li> }
-    };
-    view! {
-        <nav class="admin-nav" aria-label=words::account_admin(lang)>
-            <ul>
-                {link(Section::AdminOverview, words::account_home(lang))}
-                {link(Section::AdminUsers, words::admin_accounts(lang))}
-                {link(Section::AdminGateways, words::gw_title(lang))}
-                {link(Section::AdminAudit, words::admin_audit(lang))}
-                {link(Section::AdminLegacy, words::admin_legacy(lang))}
-                {link(Section::AdminAi, words::admin_ai_title(lang))}
-                {link(Section::AdminAssistant, words::admin_assistant_title(lang))}
-                {link(Section::AdminPictures, words::admin_pictures_title(lang))}
-                {link(Section::Feedback, words::admin_feedback(lang))}
-                {link(Section::FeedbackTokens, words::rt_title(lang))}
-                {link(Section::Admin, words::admin_reset_title(lang))}
-            </ul>
-        </nav>
     }
 }
 

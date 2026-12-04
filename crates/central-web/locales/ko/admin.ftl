@@ -533,3 +533,6 @@ rt-missing = 이 토큰은 더 이상 없어요.
 rt-shown-lead = 모든 요청에 “Authorization: Bearer” 다음에 이 텍스트를 붙여 보내 주세요. Baylee Central은 해시만 보관해요. 이 페이지를 벗어나면 아무도 다시 보여 줄 수 없어요.
 rt-full = Baylee Central이 토큰을 만들지 못했어요. 활성 토큰이 32개이거나, 최근 하루 동안 32개가 만들어졌어요. 하나를 폐기하거나 나중에 다시 시도해 주세요.
 rt-lost = 응답이 오지 않아서, 아무도 보여 줄 수 없는 토큰이 만들어졌을 수 있어요. 목록에서 찾아 폐기해 주세요.
+admin-nav-people = 사용자
+admin-nav-services = 서비스
+admin-nav-pictures = 신고된 사진

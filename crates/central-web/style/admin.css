@@ -2,70 +2,386 @@
    build's look rewritten for this site, its palette, panels and pills.
    Nothing moves or grows under the pointer; a colour may change. */
 
-/* ---- Its own navigation, under the page's title ------------------------- */
+/* ---- The island: it stays from page to page (`nav.js`), and its parts are
+   the frame's column's own, as an island's are ---------------------------- */
 
-.admin-nav {
-  min-inline-size: 0;
-  max-inline-size: 100%;
-}
-
-.admin-nav ul {
-  display: flex;
-  flex-wrap: nowrap;
-  gap: 0.3rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.admin-nav ul::-webkit-scrollbar {
-  display: none;
-}
-
-.admin-nav li {
-  flex: none;
-}
-
-.admin-nav a {
-  display: inline-flex;
-  align-items: center;
-  min-block-size: var(--target);
-  padding: 0.38em 0.54em;
-  border: 1px solid var(--edge-soft);
-  border-radius: var(--pill);
-  color: var(--ink-soft);
-  font: 500 0.8rem var(--sans);
-  letter-spacing: -0.005em;
-  white-space: nowrap;
-  text-decoration: none;
-  transition:
-    background-color var(--dur-fast) ease,
-    color var(--dur-fast) ease,
-    border-color var(--dur-fast) ease;
-}
-
-.admin-nav a:hover {
-  border-color: var(--edge);
-  color: var(--title);
-}
-
-/* where the page is: the gold edge of the area's own navigation */
-.admin-nav a[aria-current] {
-  border-color: var(--gold);
-  color: var(--title);
-}
-
-.admin-nav a[aria-current="page"] {
-  background: var(--panel-solid);
-  box-shadow: inset 0 -3px 0 var(--gold);
+.admin-island {
+  display: contents;
 }
 
 .admin-lead {
   max-inline-size: var(--measure);
   margin: 0;
   color: var(--ink-soft);
+}
+
+/* ---- A page's parts one under another, close together -------------------- */
+
+.admin-page {
+  display: grid;
+  gap: var(--space-4);
+  min-inline-size: 0;
+}
+
+.admin-page > * {
+  min-inline-size: 0;
+  margin: 0;
+}
+
+.admin-form {
+  gap: var(--space-4);
+}
+
+/* a card of a form: its heading, then its fields */
+.admin-part {
+  display: grid;
+  gap: var(--space-4);
+  min-inline-size: 0;
+  padding: var(--space-4) var(--space-5) var(--space-5);
+}
+
+.admin-part > * {
+  min-inline-size: 0;
+  margin: 0;
+}
+
+.card .admin-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  font-size: var(--text-lg);
+}
+
+.admin-head-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 2.25rem;
+  block-size: 2.25rem;
+  border-radius: var(--radius-sm);
+  background: var(--violet-soft);
+  color: var(--violet);
+}
+
+.admin-head-mark .icon {
+  inline-size: 1.2rem;
+  block-size: 1.2rem;
+}
+
+/* fields side by side: two or three to a row where they fit, each as wide
+   as the others, and each beginning at its row's top whatever its hint */
+.admin-pair,
+.admin-trio {
+  display: grid;
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.admin-pair {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+}
+
+.admin-trio {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+}
+
+/* a line that sums a card up, its glyph before it */
+.admin-sum {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.admin-sum:has(> span:empty) {
+  visibility: hidden;
+}
+
+.admin-sum .icon {
+  flex: none;
+  inline-size: 1.05rem;
+  block-size: 1.05rem;
+  margin-block-start: 0.15em;
+  color: var(--violet);
+}
+
+/* the switch of a page: one line and what it means */
+.admin-switch {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-5);
+}
+
+.admin-switch .check {
+  align-items: center;
+}
+
+.admin-switch .check input {
+  margin: 0;
+}
+
+.admin-switch .check label {
+  display: flex;
+  align-items: center;
+  font: 700 1rem var(--sans);
+}
+
+.admin-switch .hint {
+  margin: 0;
+  padding-inline-start: calc(1.5rem + var(--space-3));
+}
+
+/* ---- Figures: what stands now, a glyph and a value each ------------------ */
+
+.admin-figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13.5rem), 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-figure {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: var(--hairline) solid var(--edge-soft);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.admin-figure-mark {
+  display: grid;
+  place-items: center;
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  border-radius: var(--pill);
+  background: var(--violet-soft);
+  color: var(--violet);
+}
+
+.admin-figure-mark .icon {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+}
+
+.admin-figure-text {
+  display: grid;
+  gap: 0.15rem;
+  min-inline-size: 0;
+}
+
+.admin-figure-text > p {
+  margin: 0;
+}
+
+.admin-figure-label {
+  color: var(--violet);
+  font: 700 var(--text-xs) / 1.3 var(--sans);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.admin-figure-value {
+  color: var(--title);
+  font: 600 var(--text-lg) / 1.2 var(--serif);
+  font-variant-numeric: tabular-nums lining-nums;
+  overflow-wrap: anywhere;
+}
+
+.admin-figure-sub {
+  color: var(--ink-soft);
+  font: var(--text-sm) / 1.4 var(--sans);
+  overflow-wrap: anywhere;
+}
+
+.admin-figure-good .admin-figure-mark {
+  background: var(--ok-tint);
+  color: var(--ok);
+}
+
+.admin-figure-warn {
+  border-color: var(--warn);
+}
+
+.admin-figure-warn .admin-figure-mark {
+  background: var(--warn-tint);
+  color: var(--warn);
+}
+
+.admin-figure-warn .admin-figure-value {
+  color: var(--warn);
+}
+
+/* how much of a whole a figure is: a thin bar under its value */
+.admin-figure-bar {
+  appearance: none;
+  -webkit-appearance: none;
+  display: block;
+  inline-size: 100%;
+  block-size: 0.35rem;
+  margin-block: 0.2rem;
+  border: 0;
+  border-radius: var(--pill);
+  background: var(--panel-2);
+  color: var(--violet);
+  overflow: hidden;
+}
+
+.admin-figure-bar::-webkit-progress-bar {
+  border-radius: var(--pill);
+  background: var(--panel-2);
+}
+
+.admin-figure-bar::-webkit-progress-value {
+  border-radius: var(--pill);
+  background: var(--violet);
+}
+
+.admin-figure-bar::-moz-progress-bar {
+  border-radius: var(--pill);
+  background: var(--violet);
+}
+
+.admin-figure-warn .admin-figure-bar::-webkit-progress-value {
+  background: var(--warn);
+}
+
+.admin-figure-warn .admin-figure-bar::-moz-progress-bar {
+  background: var(--warn);
+}
+
+/* under the figures: since when they stand, and the way to read them again */
+.admin-figures-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+
+.admin-figures-foot .meta {
+  margin: 0;
+}
+
+/* ---- The bar that saves a form -------------------------------------------- */
+
+.admin-savebar {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-5);
+}
+
+.admin-savebar > .error {
+  margin: 0;
+}
+
+.admin-savebar-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+/* what is unsaved stands at the row's end, and its room is kept: nothing
+   moves when it comes or goes */
+.admin-unsaved {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex: 1 1 12rem;
+  min-block-size: var(--target);
+  margin: 0;
+}
+
+/* ---- A number's field with its list of values (`islands/number.rs`) ------ */
+
+.num-field input {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.num-toggle .icon {
+  transition: transform var(--dur-fast) ease;
+}
+
+.num-field .inset:has([aria-expanded="true"]) .num-toggle {
+  color: var(--gold);
+}
+
+.num-field .inset:has([aria-expanded="true"]) .num-toggle .icon {
+  transform: rotate(180deg);
+}
+
+/* the range leads the hint, in the figures' face */
+.num-range {
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums lining-nums;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.num-popover {
+  max-block-size: min(15.5rem, 42dvh);
+}
+
+.num-option .ac-item-label {
+  font-variant-numeric: tabular-nums lining-nums;
+  font-weight: 700;
+}
+
+/* ---- The assistant's tiers: one panel each, side by side ----------------- */
+
+.assistant-tiers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14.5rem), 1fr));
+  gap: var(--space-3);
+  align-items: start;
+}
+
+.assistant-tier {
+  display: grid;
+  gap: var(--space-3);
+  min-inline-size: 0;
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  border: var(--hairline) solid var(--edge-soft);
+  border-radius: var(--radius-md);
+  background: var(--bg-alt);
+}
+
+.assistant-tier-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+}
+
+.card .assistant-tier-head h3 {
+  margin: 0;
+  font-size: var(--text-md);
+}
+
+.assistant-tier-head .check {
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.assistant-tier-head .check input {
+  margin: 0;
+}
+
+.assistant-tier-head .check label {
+  display: flex;
+  align-items: center;
+}
+
+/* a tier not offered steps back; its fields stay as they are, to be set
+   before it is offered */
+.assistant-tier-off > .field {
+  opacity: 0.62;
 }
 
 /* ---- The reset code's page ------------------------------------------------ */

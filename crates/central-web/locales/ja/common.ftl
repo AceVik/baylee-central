@@ -26,3 +26,6 @@ date-picker-prev-year = 前年
 date-picker-next-year = 翌年
 date-picker-placeholder = 生年月日を選択
 date-picker-age-error = 13歳以上である必要があります。
+number-min = 最小
+number-max = 最大
+number-choose = 値を選ぶ

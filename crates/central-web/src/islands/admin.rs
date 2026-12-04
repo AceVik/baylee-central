@@ -20,8 +20,9 @@
 //! The administration's other pages are this module's children: the
 //! counts (`overview`), the accounts (`users`) and one account (`user`),
 //! the gateways (`gateways`), the report tokens (`tokens`), the audit log
-//! (`audit`) and the legacy store (`legacy`), with what they share (`common`: the navigation, reads, and
-//! a change's confirmation). [`area`] draws the one an address names.
+//! (`audit`) and the legacy store (`legacy`), with what they share (`common`: reads, names, and
+//! a change's confirmation). [`area`] draws the one an address names. Their
+//! navigation is the frame's, which the server renders (`site::pages::account`).
 //!
 //! [`Administration`] is the island of every page under
 //! `/{lang}/account/admin`, the feedback's (`feedback`) among them. It and
@@ -36,12 +37,10 @@ mod common;
 mod gateways;
 mod legacy;
 mod overview;
+mod parts;
 mod tokens;
 mod user;
 mod users;
-
-/// The administration's navigation, which the feedback's pages show too.
-pub use common::nav;
 
 use std::sync::Arc;
 
@@ -1269,10 +1268,11 @@ pub fn page(
     }
 }
 
-/// A page of the administration for an administrator: its navigation and
-/// the page `section` names. `own` is the account this browser is signed
-/// in as, `username` its sign-in name (for a password manager);
-/// `signed_out` runs when this browser turns out not to be signed in.
+/// A page of the administration for an administrator: the page `section`
+/// names. `own` is the account this browser is signed in as, `username` its
+/// sign-in name (for a password manager); `signed_out` runs when this
+/// browser turns out not to be signed in. The navigation is the frame's
+/// (`site::pages::account`), beside the page.
 pub fn area(
     lang: Lang,
     section: Section,
@@ -1288,7 +1288,7 @@ pub fn area(
         own,
         signed_out,
     };
-    let shown = match section {
+    match section {
         Section::AdminOverview => overview::page(cx).into_any(),
         Section::AdminUsers => users::page(cx).into_any(),
         Section::AdminUser(account) => user::page(cx, account).into_any(),
@@ -1300,31 +1300,39 @@ pub fn area(
         Section::AdminPictures => super::moderation::section(lang, worker).into_any(),
         Section::FeedbackTokens => tokens::page(cx).into_any(),
         _ => page(lang, worker, username, own, signed_out).into_any(),
-    };
-    view! {
-        {common::nav(lang, section)}
-        {shown}
     }
-    .into_any()
 }
 
 /// The island of the administration's pages (`/{lang}/account/admin…`,
 /// the feedback's among them), in the area's frame (`account::frame`):
-/// for an administrator the page `section` names, for anyone else one
+/// for an administrator the page the address names, for anyone else one
 /// sentence. Only the administration's module has it.
+///
+/// The island stays from page to page: it asks `nav.js` to keep it
+/// (`data-keep`), so going from one page of the administration to the next
+/// reads the account once and draws only what changes. `section` is the
+/// page the server rendered it for; after that the address says which page
+/// it shows (`follow`).
 #[island]
 pub fn Administration(lang: Lang, section: Section, worker: String) -> impl IntoView {
-    super::account::frame(lang, section, move |summary, frame| {
+    let at = RwSignal::new(section);
+    let root = NodeRef::<leptos::html::Div>::new();
+    #[cfg(target_arch = "wasm32")]
+    follow(lang, at, root);
+    let shown = super::account::frame(lang, section, move |summary, frame| {
         // the role is Central's to grant: without it, nothing is asked
+        // which rubrics the navigation shows, on this page and the next
+        session::note_admin(summary.admin);
         if !summary.admin {
             return refused(lang).into_any();
         }
-        match section {
-            Section::Feedback | Section::Report => super::feedback::page(
+        let worker = worker.clone();
+        (move || match at.get() {
+            section @ (Section::Feedback | Section::Report) => super::feedback::page(
                 lang,
                 section,
                 worker.clone(),
-                summary.username,
+                summary.username.clone(),
                 summary.account,
                 frame.reload,
             ),
@@ -1332,21 +1340,56 @@ pub fn Administration(lang: Lang, section: Section, worker: String) -> impl Into
                 lang,
                 section,
                 worker.clone(),
-                summary.username,
+                summary.username.clone(),
                 summary.account,
                 frame.reload,
             ),
             // the server draws no other section with this island
             _ => ().into_any(),
+        })
+        .into_any()
+    });
+    view! { <div class="admin-island" node_ref=root>{shown}</div> }
+}
+
+/// Keeps the island over the pages that follow, and shows each: once it
+/// runs it asks `nav.js` to carry it into the next page of the
+/// administration instead of the one the server rendered there, and at
+/// every page (`baylee:page`) it reads from the address which page that is.
+/// An island left behind with its document (a page without this island
+/// came between) shows nothing more.
+#[cfg(target_arch = "wasm32")]
+fn follow(lang: Lang, at: RwSignal<Section>, root: NodeRef<leptos::html::Div>) {
+    Effect::new(move |_| {
+        let island = root
+            .get()
+            .and_then(|own| own.closest("leptos-island").ok().flatten());
+        if let Some(island) = island {
+            let _ = island.set_attribute("data-keep", "");
         }
-    })
+    });
+    let moved = window_event_listener_untyped("baylee:page", move |_| {
+        if !root.get_untracked().is_some_and(|own| own.is_connected()) {
+            return;
+        }
+        let path = window().location().pathname().unwrap_or_default();
+        let found = path
+            .strip_prefix(&format!("/{}/", lang.code()))
+            .and_then(Section::administration_at);
+        if let Some(section) = found {
+            // the same page at another address (another report, another
+            // list) is drawn anew as well
+            at.set(section);
+        }
+    });
+    on_cleanup(move || moved.remove());
 }
 
 /// What the page shows anyone without the role: one sentence and the way
 /// back. Nothing is asked of Central.
 fn refused(lang: Lang) -> impl IntoView {
     view! {
-        <section class="card app-empty">
+        <section class="card app-empty admin-refused">
             <p>{words::admin_only(lang)}</p>
             <p><a class="button" href=format!("/{}/account", lang.code())>{words::account_home(lang)}</a></p>
         </section>

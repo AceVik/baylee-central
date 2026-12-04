@@ -470,3 +470,30 @@ resolves; the CHECK, as before, only its scheme.
   assistant_on_needs_key CHECK (NOT enabled OR key_sealed IS NOT NULL);` and
   `DELETE FROM public.seaql_migrations WHERE version =
   'm20261204_000060_assistant_local_servers';`.
+
+## Wider limits for the assistant (migration 000061)
+
+`m20261204_000061_assistant_wider_limits` (owner, 4.12.2026; [the
+assistant](assistant.md) §5) widens the range CHECKs of
+`central_identity.assistant_settings`, and nothing else: a tier's tokens
+256 to 131,072 (were 32,768) and seconds 5 to 1,024 (were 120), an
+account's requests a UTC day 0 to 16,384 (were 500), the running requests
+1 to 128 (were 32) and everyone's requests a UTC day 0 to 1,048,576 (were
+100,000). One `ALTER TABLE` drops the nine CHECKs and adds them again under
+their names; no row, column, type, default or grant changes (`smallint`
+and `integer` hold every new top), so the saved settings and the sealed
+key stay.
+
+- **Earlier binaries** start on the migrated schema and read a row within
+  the old ranges as before. One that finds a number above its own range
+  takes the row for no configuration it offers (its `Settings::check`
+  refuses it) until the number is lowered; its own migration run refuses a
+  history that names 000061.
+- **The way back, entirely,** with the previous binary in place and every
+  number within the old ranges again: the same `ALTER TABLE` with the old
+  tops (`BETWEEN 256 AND 32768` for the three `*_tokens`, `BETWEEN 5 AND
+  120` for the three `*_secs`, `BETWEEN 0 AND 500` for
+  `daily_per_account`, `BETWEEN 1 AND 32` for `running`, `BETWEEN 0 AND
+  100000` for `daily_all`), which fails while a row holds a wider number,
+  and `DELETE FROM public.seaql_migrations WHERE version =
+  'm20261204_000061_assistant_wider_limits';`.
