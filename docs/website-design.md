@@ -245,7 +245,10 @@ Each lives in one stylesheet named after it and one component under
   `.fb-fields`): fields side by side are equally wide and fill their row to
   its end: one to a row on a phone, two from 40rem, three where the page is
   wide and they come in threes; one left over takes its row whole. They
-  stand on their row's floor, so a label of two lines moves no field.
+  stand on their row's floor, so a label of two lines moves no field. The
+  reports' filter counts by the room of its own panel (a container query),
+  not the window's: four abreast only from 60rem, where a choice such as a
+  long sort still shows its whole words; beside the sidebar it is two.
 - **Number fields** (`.num-field`, `islands/number.rs`): a limit an
   administrator sets is a text field with a button that opens the list of
   the powers of two in its range (a combobox with a list box: the pointer,
@@ -254,7 +257,10 @@ Each lives in one stylesheet named after it and one component under
   range stands at the end of the label's line and turns to the fault colour
   while the number is outside it. The standing number is ticked in the
   list, in a column of its own, so the notes beside the numbers stand in one
-  line whichever is ticked; the arrows start beside it when the list does
+  line whichever is ticked. Every power of two between the ends names its
+  exponent, `1` and `2` too (`2⁰`, `2¹`), so no row's note stands empty
+  beside its neighbours'. The arrows start beside the standing number when
+  the list does
   not have it. One look for every page, so that a limit is set the same way
   wherever it stands.
 - **Choices** (`.choice-field`, `islands/choice.rs`): one of a few named
@@ -273,10 +279,14 @@ Each lives in one stylesheet named after it and one component under
   reports' filters) opens at today's month. On a phone it is as wide as its
   field.
 - **Switches**: a box that turns a whole page or a tier on or off is drawn
-  as a switch in the administration (`.admin-switch`); it stays a checkbox
-  for the keyboard and for a reader.
+  as a switch in the administration (`.admin-switch`), and so is the
+  profile's public player profile (`.profile-public-row`, on a full
+  target); it stays a checkbox for the keyboard and for a reader.
 - **Empty lists** (`.admin-empty`, `parts::empty`): a list with nothing in
-  it says so in its place, a glyph over the words, as a status.
+  it says so in its place, a glyph over the words, as a status; the
+  reports' list too, whose count line is then quiet. A password that a
+  decision needs (the reported pictures) is asked for only while there is
+  something to decide.
 - **Movement in the administration**: a list, a calendar and a hint come
   down under their field once (`drop-in`); a caret turns; a switch's knob
   slides; from page to page the navigation holds still and only the page

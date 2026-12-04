@@ -99,12 +99,13 @@ pub fn digits(typed: &str) -> String {
         .collect()
 }
 
-/// The exponent of `n` where it is a power of two from 4 on, written as
-/// `2¹²`: the smaller ones say nothing their digits do not.
+/// The exponent of `n` where it is a power of two, written as `2¹²`: every
+/// row between a list's ends then says one, `1` and `2` as well (`2⁰`,
+/// `2¹`), so no row stands empty beside its neighbours.
 #[must_use]
 pub fn power(n: u64) -> Option<String> {
     const SUPER: [char; 10] = ['⁰', '¹', '²', '³', '⁴', '⁵', '⁶', '⁷', '⁸', '⁹'];
-    if n < 4 || !n.is_power_of_two() {
+    if !n.is_power_of_two() {
         return None;
     }
     let exponent = n.trailing_zeros().to_string();
@@ -556,10 +557,12 @@ mod tests {
 
     #[test]
     fn a_power_of_two_says_its_exponent() {
+        assert_eq!(power(1).as_deref(), Some("2⁰"));
+        assert_eq!(power(2).as_deref(), Some("2¹"));
         assert_eq!(power(4).as_deref(), Some("2²"));
         assert_eq!(power(1024).as_deref(), Some("2¹⁰"));
         assert_eq!(power(1_048_576).as_deref(), Some("2²⁰"));
-        for plain in [0, 1, 2, 3, 600, 1000] {
+        for plain in [0, 3, 600, 1000] {
             assert_eq!(power(plain), None, "{plain}");
         }
     }

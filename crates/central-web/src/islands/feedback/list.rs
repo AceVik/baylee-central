@@ -1903,10 +1903,10 @@ fn groups_view(l: &List) -> impl IntoView + use<> {
 fn results_view(l: &List) -> impl IntoView + use<> {
     let l = *l;
     let lang = l.c.lang;
+    // An empty list says so in the results, with a glyph as every empty
+    // list of the administration does; the count line then stays quiet.
     let line = move || match l.load.get() {
-        Load::Ready(rows, total) if total == 0 || rows.is_empty() => {
-            words::fb_none(lang).to_owned()
-        }
+        Load::Ready(rows, total) if total == 0 || rows.is_empty() => String::new(),
         Load::Ready(rows, total) => {
             let first = u64::from((l.query.with(|q| q.page) - 1) * l.query.with(|q| q.limit));
             let unread = rows
@@ -1940,6 +1940,9 @@ fn results_view(l: &List) -> impl IntoView + use<> {
             }
             .into_any(),
         ),
+        Load::Ready(rows, total) if total == 0 || rows.is_empty() => {
+            Some(crate::islands::admin::parts::empty(glyph::BUG, words::fb_none(lang)))
+        }
         Load::Ready(..) => None,
     }
     };

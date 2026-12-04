@@ -114,11 +114,18 @@
   font: 700 var(--text-sm) var(--sans);
 }
 
-/* The filter's ten fields, each row filled to its end: one to a row on a
-   phone, two from 30rem, four where the page is wide; there the last two
-   (the days, from and to) share the last row, half of it each. The
-   calendar of the first opens from its field's start, the second's from
-   its end, so neither leaves the page. */
+/* The filter's ten fields, each row filled to its end, by the room the
+   panel itself has (it stands beside the sidebar, so the window's width
+   says little): one to a row where it is narrow, two from 30rem, four only
+   where every choice still shows its whole words (a sort such as "Last
+   change, descending" is long), from 60rem; there the last two (the days,
+   from and to) share the last row, half of it each. The calendar of the
+   first opens from its field's start, the second's from its end, so
+   neither leaves the page. */
+.fb-filters {
+  container: fb-filters / inline-size;
+}
+
 .fb-fields {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -126,7 +133,7 @@
   align-items: end;
 }
 
-@media (min-width: 30rem) {
+@container fb-filters (min-width: 30rem) {
   .fb-fields {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -136,7 +143,7 @@
   }
 }
 
-@media (min-width: 64rem) {
+@container fb-filters (min-width: 60rem) {
   .fb-fields {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }

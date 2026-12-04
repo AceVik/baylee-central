@@ -2246,6 +2246,21 @@ html[data-nav-collapsed] .frame-nav .frame-group.frame-lead {
   outline-offset: 3px;
 }
 
+/* The reported pictures' card: its parts one beneath the other with one
+   room between them, the password only while there is something to decide. */
+.admin-pictures {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.admin-pictures > * {
+  margin: 0;
+}
+
+.admin-pictures > [hidden] {
+  display: none;
+}
+
 .picture-reports {
   display: grid;
   gap: var(--space-3);
@@ -2409,36 +2424,73 @@ html[data-nav-collapsed] .frame-nav .frame-group.frame-lead {
   inline-size: var(--target);
   block-size: var(--target);
   padding: 0;
-  margin: calc((var(--target) - 1.4rem) / -2);
+  margin-block: calc((var(--target) - 1.5rem) / -2);
+  margin-inline: 0;
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
   cursor: pointer;
 }
 
+/* drawn as the administration's switches are (a track, a knob that slides
+   in it), on a full target: on and off is what it says, not a box to tick */
 .profile-public-row input[type="checkbox"]::before {
   content: "";
-  inline-size: 1.4rem;
-  block-size: 1.4rem;
-  border: 2px solid var(--edge);
-  border-radius: var(--radius-xs, 4px);
-  background: var(--bg);
-  transition: border-color var(--dur-fast) ease, background-color var(--dur-fast) ease;
+  grid-area: 1 / 1;
+  inline-size: 2.75rem;
+  block-size: 1.5rem;
+  border: 1px solid var(--field-edge);
+  border-radius: var(--pill);
+  background: var(--field-bg);
+  transition:
+    background-color var(--dur) ease,
+    border-color var(--dur) ease;
+}
+
+.profile-public-row input[type="checkbox"]::after {
+  content: "";
+  grid-area: 1 / 1;
+  inline-size: calc(1.5rem - 6px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--ink-faint);
+  transform: translateX(-0.625rem);
+  transition:
+    transform var(--dur) var(--ease),
+    background-color var(--dur) ease;
+}
+
+.profile-public-row input[type="checkbox"]:hover::before {
+  border-color: var(--gold);
 }
 
 .profile-public-row input[type="checkbox"]:checked::before {
-  border-color: var(--gold);
-  background: var(--gold);
+  border-color: var(--action);
+  background: var(--action);
 }
 
 .profile-public-row input[type="checkbox"]:checked::after {
-  content: "";
-  position: absolute;
-  inline-size: 0.4rem;
-  block-size: 0.72rem;
-  border-inline-end: 2.5px solid var(--bg);
-  border-block-end: 2.5px solid var(--bg);
-  transform: translateY(-0.08rem) rotate(42deg);
+  background: var(--on-action);
+  transform: translateX(0.625rem);
+}
+
+.profile-public-row input[type="checkbox"]:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+@media (forced-colors: active) {
+  .profile-public-row input[type="checkbox"] {
+    appearance: auto;
+    -webkit-appearance: auto;
+    inline-size: 1.5rem;
+    block-size: 1.5rem;
+  }
+
+  .profile-public-row input[type="checkbox"]::before,
+  .profile-public-row input[type="checkbox"]::after {
+    content: none;
+  }
 }
 
 .profile-personal-form {

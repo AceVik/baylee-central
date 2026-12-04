@@ -151,15 +151,26 @@ test("a view, a search, filters, an order and a page go into the address and int
   await until.getByRole("button", { name: "Clear" }).click();
   await expect(until).toBeHidden();
   await expect(page).not.toHaveURL(/to=/);
-  // the filter's fields fill their rows to the end: four abreast, the two days half the last row each
+  // the filter's fields fill their rows to the end: two abreast in the panel beside the sidebar
+  // (four would cut a sort's words), the two days sharing the last row
   const fields = await page.locator(".fb-fields > *").evaluateAll((all) => all.map((one) => {
     const box = one.getBoundingClientRect();
     return { floor: Math.round(box.bottom), left: Math.round(box.left), right: Math.round(box.right) };
   }));
   const rowsOf = [...new Set(fields.map((box) => box.floor))].map((floor) => fields.filter((box) => box.floor === floor));
-  expect(rowsOf.map((row) => row.length)).toEqual([4, 4, 2]);
+  expect(rowsOf.map((row) => row.length)).toEqual([2, 2, 2, 2, 2]);
   expect(new Set(rowsOf.map((row) => row[0].left)).size).toBe(1);
   expect(new Set(rowsOf.map((row) => row[row.length - 1].right)).size).toBe(1);
+  // every way to order the list shows its whole words in the field
+  const cut = await page.locator("#fb-f-sort").evaluate((select: HTMLSelectElement) => {
+    const style = getComputedStyle(select);
+    const pen = document.createElement("canvas").getContext("2d");
+    if (pen === null) return ["no canvas"];
+    pen.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    const room = select.clientWidth - parseFloat(style.paddingInlineStart) - parseFloat(style.paddingInlineEnd);
+    return [...select.options].map((option) => option.text).filter((text) => pen.measureText(text).width > room);
+  });
+  expect(cut).toEqual([]);
   await page.locator("#fb-f-unseen").check();
   await expect(page).toHaveURL(/unseen=1/);
   expect(lastReports(o.seen)).toMatchObject({ filter: filter({ statuses: ["new"], kinds: ["crash"], unassigned: true, from: "2026-11-01", unseen: true }) });
@@ -341,7 +352,8 @@ test("deleting for good is asked first, wants a fresh sign-in, and is sent once"
   await page.locator("#fb-purge-password").press("Enter");
   await expect(page.locator(".fb-notice").last()).toContainText("Deleted for good: 2");
   await expect(rows(page)).toHaveCount(0);
-  await expect(page.locator(".fb-countline [role=status]")).toHaveText("No report matches this list.");
+  await expect(page.locator(".fb-results .admin-empty")).toHaveText("No report matches this list.");
+  await expect(page.locator(".fb-countline [role=status]")).toHaveText("");
   const purges = asked(o.seen, from).filter((r) => r["action"] === "reports_bulk");
   expect(purges).toEqual([{ action: "reports_bulk", reports: [id(16), id(17)], bulk: { do: "purge" } }]);
   expect(JSON.stringify(o.seen)).not.toContain("lantern");
