@@ -19,6 +19,20 @@ test.use({ serviceWorkers: "block" });
 
 const rows = (page: Page) => page.locator(".fb-results .fb-table tbody tr");
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+/** Waits until Central was asked nothing more for a moment: what the step before started has all been asked. */
+async function settled(seen: unknown[]) {
+  let last = -1;
+  await expect
+    .poll(
+      () => {
+        const same = seen.length === last;
+        last = seen.length;
+        return same;
+      },
+      { intervals: [250] },
+    )
+    .toBe(true);
+}
 /** The newest page of the list asked for (the trash's count asks for one report). */
 const lastReports = (seen: Parameters<typeof asked>[0]) => asked(seen).findLast((r) => r["action"] === "reports" && r["limit"] !== 1);
 const check = (page: Page, n: number) => page.locator(`#fb-check-${hex(id(n))}`);
@@ -377,7 +391,8 @@ test("refusals in clear words, and an answer that never came is no refusal", asy
   w.admin = true;
   await button(page, "Try again").click();
   await expect(rows(page)).toHaveCount(6);
-  // Central unavailable, and no answer at all
+  // Central unavailable, and no answer at all (once the read before has asked all it asks: its last request would take the refusal meant for this one)
+  await settled(o.seen);
   w.next["reports"] = 503;
   await button(page, "Refresh").click();
   await expect(page.locator(".fb-results [role=alert]")).toHaveText("Baylee Central is not answering right now. Try again in a moment.");
@@ -389,7 +404,8 @@ test("refusals in clear words, and an answer that never came is no refusal", asy
   const from = o.seen.length;
   await page.locator("#fb-bulk-status").selectOption("resolved");
   await expect(page.locator(".fb-notice.bad")).toHaveText(/No answer came back, so this page cannot tell whether that was done/);
-  expect(actions(o.seen, from)).toEqual(expect.arrayContaining(["reports_bulk", "reports"]));
+  // the list is read again once the words are said
+  await expect.poll(() => actions(o.seen, from)).toEqual(expect.arrayContaining(["reports_bulk", "reports"]));
   // a session that is gone is said by the area
   w.gone = true;
   await button(page, "Refresh").click();

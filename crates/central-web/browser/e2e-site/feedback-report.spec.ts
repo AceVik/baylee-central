@@ -171,13 +171,15 @@ test("triage: each change is one request at the revision read; a conflict and a 
   let from = o.seen.length;
   await page.locator("#fb-status-resolved").click();
   await expect(page.locator("#fb-report-error")).toHaveText("Another administrator changed this report meanwhile. It shows the report as it is now: decide again.");
-  expect(actions(o.seen, from)).toEqual(["set_report", "report"]);
+  // the report is read again once the words are said
+  await expect.poll(() => actions(o.seen, from)).toEqual(["set_report", "report"]);
   // no answer: perhaps made, so read again before anything else
   w.next["set_report"] = "lost";
   from = o.seen.length;
   await page.locator("#fb-status-resolved").click();
   await expect(page.locator("#fb-report-error")).toHaveText(/^No answer came back, so this page cannot tell whether that was done\./);
-  expect(actions(o.seen, from)).toEqual(["set_report", "report"]);
+  // the report is read again once the words are said
+  await expect.poll(() => actions(o.seen, from)).toEqual(["set_report", "report"]);
   await expect(page.locator("#fb-status-resolved")).toHaveAttribute("aria-pressed", "true");
   await sound(page);
 });
