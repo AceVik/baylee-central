@@ -267,8 +267,9 @@ fn build(root: &Path, files: &BTreeMap<String, Value>) -> Value {
 
 /// The service worker with this build's stamp and the files the offline
 /// page needs: the stylesheet, the scripts every page loads, the fonts and
-/// the icon. The stamp is the digest of every asset's address, so a build
-/// that changes any file installs as a new service worker.
+/// the header's icon in both sizes. The stamp is the digest of every
+/// asset's address, so a build that changes any file installs as a new
+/// service worker.
 fn service_worker(
     source: &Path,
     files: &BTreeMap<String, Value>,
@@ -288,6 +289,7 @@ fn service_worker(
         url("boot.js")?,
         url("pwa.js")?,
         url("img/icon-192.webp")?,
+        url("img/icon-96.webp")?,
     ];
     // The upright faces of the two scripts the fonts cover; the rarer
     // letters' files and the italics are kept as a page first asks for them.

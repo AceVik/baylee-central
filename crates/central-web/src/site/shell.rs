@@ -673,7 +673,18 @@ fn bar(page: Page, cx: &Context<'_>) -> impl IntoView + use<> {
         <header class="top">
             <div class="top-inner">
                 <a class="brand" href=Page::Home.path(lang)>
-                    <img src=cx.assets.url("img/icon-192.webp") alt="" width="192" height="192" fetchpriority="low" />
+                    // drawn at 2.15rem (header.css): the 96 file up to twice
+                    // that, the 192 one beyond; a sixth of the bytes on most
+                    // screens, all of them asked for before the first paint
+                    <img
+                        src=cx.assets.url("img/icon-192.webp")
+                        srcset=format!("{} 96w, {} 192w", cx.assets.url("img/icon-96.webp"), cx.assets.url("img/icon-192.webp"))
+                        sizes="2.15rem"
+                        alt=""
+                        width="192"
+                        height="192"
+                        fetchpriority="low"
+                    />
                     <span>{words::site_name(lang)}</span>
                 </a>
                 <button type="button" class="round-btn menu-btn" popovertarget="nav">

@@ -276,8 +276,14 @@ interface StoredOwnNote {
         });
       }
     }
+    // What stands on the first screen is already there (home.css). A part
+    // is asked where it stands only when its band reaches that screen:
+    // asking one further down would lay its band out at once, which on the
+    // start page waits until the band comes near (`content-visibility`).
     const fold = window.innerHeight + 80;
     for (const part of document.querySelectorAll<HTMLElement>(".reveal, .band > .wrap > .eyebrow, .band > .wrap > h2, .share-bar")) {
+      const band = part.closest(".band");
+      if (band && band.getBoundingClientRect().top >= fold) continue;
       if (part.getBoundingClientRect().top < fold) part.dataset.seen = "";
     }
   };

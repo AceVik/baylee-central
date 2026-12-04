@@ -56,3 +56,15 @@ zoom and drag. Full images load only when opened. Stationary parchment and
 italic ink carry the complete 37 paragraphs; chapter six uses the family's
 requested description of increasing size and weeping. Page leaves, finite slide
 transitions and layered shadows respect reduced motion; controls never scale.
+
+## The header's small icon — 4 December 2026
+
+`crates/central-web/assets/img/icon-96.webp` is the header's mark at 96 ×
+96 px for screens up to about twice its drawn size of 2.15rem (the 192 px
+file, `baylee-sunlight-icon.webp` above, now `icon-192.webp`, serves
+denser ones through `srcset`). Source: `brand/baylee-icon.png` in Baylee's
+`crates/baylee-client/assets/` at commit `d00e0979` (1254 × 1254, the same
+picture as the 192 px file), made with
+`cwebp -q 95 -alpha_q 100 -resize 96 0`, cwebp 1.3.2; 5 534 bytes against
+the 192 px file's 17 220, which every page asked for before its first
+paint.
