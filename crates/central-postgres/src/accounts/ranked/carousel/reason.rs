@@ -18,6 +18,8 @@ pub(super) struct Facts {
     pub(super) global_seats: u8,
     /// The AI asking is switched on.
     pub(super) enabled: bool,
+    /// The AI asking is a language model, which plays people only.
+    pub(super) model: bool,
     /// It offers a deck for the format under a session with time left.
     pub(super) offered: bool,
     /// Its matches reserved or playing now.
@@ -45,6 +47,7 @@ pub(super) struct Facts {
 pub(super) fn unseated(facts: &Facts) -> Option<Unseated> {
     if facts.season.is_none()
         || !facts.enabled
+        || facts.model
         || facts.daily_games == Some(0)
         || facts.carousel_games == 0
         || facts.carousel_daily == 0
@@ -107,8 +110,9 @@ mod tests {
             f.live = 2;
             f.people = true;
         }));
-        // Off, no offer, the day's cap.
+        // Off, no offer, the day's cap; a language model never searches.
         assert!(!searches(|f| f.enabled = false));
+        assert!(!searches(|f| f.model = true));
         assert!(!searches(|f| f.offered = false));
         assert!(!searches(|f| f.carousel_today = 10));
     }
@@ -121,6 +125,7 @@ mod tests {
             carousel_daily: 10,
             global_seats: 8,
             enabled: true,
+            model: false,
             offered: true,
             live: 0,
             max_games: 2,
@@ -161,6 +166,8 @@ mod tests {
         for change in [
             (|f: &mut Facts| f.season = None) as fn(&mut Facts),
             |f| f.enabled = false,
+            // A language model plays people only (owner, 05.12.2026).
+            |f| f.model = true,
             |f| f.daily_games = Some(0),
             |f| f.carousel_games = 0,
             |f| f.carousel_daily = 0,

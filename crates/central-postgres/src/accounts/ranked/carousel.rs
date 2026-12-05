@@ -4,6 +4,8 @@
 //! the carousel's caps, both AIs' own caps, `global_seats` and the hosts'
 //! reserve have room, and only with a partner the people's own rule admits:
 //! the queue's Elo window, widening with the asking AI's wait (`window`).
+//! A language model is in no carousel match, neither asking nor asked for
+//! (owner, 05.12.2026: it plays people only, through fill-in).
 //! It takes fill-in's locks in fill-in's order: the AI's own search row,
 //! the settings, then the AIs' rows (here both, in account order), then the
 //! host by `allocate_single`'s own locks.
@@ -24,6 +26,12 @@ use reason::Facts;
 /// fill-in takes such a host for the live client's searches.
 const COMPATIBLE: bool = true;
 
+/// Whether a language model may be a carousel partner: never (owner,
+/// 05.12.2026: "Nur noch Spiele gegen echte Spieler"). It still plays a
+/// person through fill-in, where the person's ticket says whether a model
+/// may come; one that asks itself is `off` (`reason`).
+const MODELS: bool = false;
+
 /// What the carousel counts for the AI asking (`$1`) in format `$2`, with
 /// `$3` the drain minutes its offer's session must have left.
 fn counted_sql() -> String {
@@ -32,7 +40,8 @@ fn counted_sql() -> String {
            WHERE s.starts_at <= pg_catalog.clock_timestamp()
              AND (s.ends_at IS NULL OR s.ends_at > pg_catalog.clock_timestamp())
            ORDER BY s.starts_at DESC LIMIT 1)
-         SELECT p.enabled, p.max_games, p.daily_games, {OFFERED} AS offered,
+         SELECT p.enabled, p.kind = 'model' AS model, p.max_games, p.daily_games,
+           {OFFERED} AS offered,
            (SELECT count(*) FROM central_identity.ranked_matches m
              WHERE p.account_id IN (m.account_a, m.account_b) AND {LIVE}) AS live,
            (SELECT count(*) FROM central_identity.ai_matches am
@@ -89,6 +98,7 @@ async fn count(
             carousel_daily: settings.carousel_daily,
             global_seats: settings.global_seats,
             enabled: column(&row, "enabled")?,
+            model: column(&row, "model")?,
             offered: column(&row, "offered")?,
             live: column(&row, "live")?,
             max_games: column(&row, "max_games")?,
@@ -167,7 +177,8 @@ pub(super) async fn seat(
     }
     let since = window::begin(db, me, format).await?;
     let reserve = i16::from(settings.host_reserve);
-    let candidates = fill_in::eligible(db, me, format, true, settings.drain_minutes, None).await?;
+    let candidates =
+        fill_in::eligible(db, me, format, MODELS, settings.drain_minutes, None).await?;
     let candidates = window::admitted(db, (me, since, counted.elo), format, candidates).await?;
     if candidates.is_empty() || !room_single(db, COMPATIBLE, reserve).await? {
         return Ok(Err(Unseated::Later));
@@ -206,8 +217,15 @@ pub(super) async fn seat(
         }
         // Still eligible, and still in the window: with both rows held no
         // other match is made for either, so neither search can end now.
-        let still =
-            fill_in::eligible(db, me, format, true, settings.drain_minutes, Some(partner)).await?;
+        let still = fill_in::eligible(
+            db,
+            me,
+            format,
+            MODELS,
+            settings.drain_minutes,
+            Some(partner),
+        )
+        .await?;
         if window::admitted(db, (me, since, counted.elo), format, still)
             .await?
             .is_empty()
