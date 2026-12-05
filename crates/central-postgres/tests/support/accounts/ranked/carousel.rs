@@ -478,7 +478,8 @@ async fn capping(store: &AccountStore, db: &DatabaseConnection, host: &Token, bo
 
 /// The partner is one that passes every hard rule: never one at its
 /// `max_games`, at its `daily_games` or switched off, even with its offer
-/// standing; the AI asking is held to the same rules.
+/// standing, and never a language model; the AI asking is held to the same
+/// rules.
 async fn choosing(store: &AccountStore, db: &DatabaseConnection, host: &Token, bots: &Bots) {
     // A sits in the first match: with a cap of one it is full, so C gets B.
     max_games(db, &[&bots.a], 1).await;
@@ -504,13 +505,14 @@ async fn choosing(store: &AccountStore, db: &DatabaseConnection, host: &Token, b
     void(store, host, seat.match_id).await;
     max_games(db, &[&bots.a], 2).await;
 
-    // The model plays one game a day, a carousel game among them.
+    // A language model plays people only (owner, 05.12.2026): it asks with
+    // its offer standing, a slot free and its one game of the day unplayed,
+    // and the carousel is off for it.
     offer(store, &bots.m).await;
-    let (played, _) = seated(store, db, bots, &bots.m).await;
-    void(store, host, played.match_id).await;
-    refused(store, db, &bots.m, Unseated::Tomorrow).await;
+    refused(store, db, &bots.m, Unseated::Off).await;
     // Switched off with their offers standing, A and B are no partners; the
-    // model, at its cap, is none either: C finds nobody.
+    // model, with its offer, a free slot and its day's game left, is none
+    // either: C finds nobody.
     enabled(db, &[&bots.a, &bots.b], false).await;
     refused(store, db, &bots.c, Unseated::Later).await;
     refused(store, db, &bots.a, Unseated::Off).await;
