@@ -53,16 +53,23 @@ const TERMS: &[(&[&str], &str)] = &[
     ),
 ];
 
-/// The first fenced block of the user message: the player's words.
-fn words(user: &str) -> Option<String> {
-    let mut lines = user.lines().skip_while(|line| !line.starts_with("BEGIN "));
-    let token = lines.next()?.strip_prefix("BEGIN ")?;
-    let end = format!("END {token}");
-    let inner: Vec<&str> = lines.take_while(|line| *line != end).collect();
-    Some(inner.join("\n"))
+/// The fenced blocks of the user message, in order: the player's words
+/// first, then (for a search) the box's filter.
+fn fenced(user: &str) -> Vec<String> {
+    let mut blocks = Vec::new();
+    let mut lines = user.lines();
+    while let Some(token) = lines.find_map(|line| line.strip_prefix("BEGIN ")) {
+        let end = format!("END {token}");
+        let inner: Vec<&str> = lines.by_ref().take_while(|line| *line != end).collect();
+        blocks.push(inner.join("\n"));
+    }
+    blocks
 }
 
-fn search(words: &str, german: bool) -> Value {
+/// A filter of the terms recognised in `words`; with none, the box's
+/// filter as it was, or `is:playable` for an empty box, as the prompt
+/// asks of a model.
+fn search(words: &str, current: &str, german: bool) -> Value {
     let mut query: Vec<&str> = Vec::new();
     for word in words.split(|c: char| !c.is_alphanumeric()) {
         let word = word.to_lowercase();
@@ -85,8 +92,13 @@ fn search(words: &str, german: bool) -> Value {
     } else {
         "Built by the development model, not a provider."
     };
+    let current = current.trim();
     if query.is_empty() {
-        query.push("is:playable");
+        query.push(if current.is_empty() {
+            "is:playable"
+        } else {
+            current
+        });
     }
     json!({"query": query.join(" "), "note": note})
 }
@@ -195,13 +207,14 @@ impl Model for Fake {
         let (system, user) = prompts(call.dialect, &body);
         // Both prompts end their note's rule with "in <language>."
         let german = system.contains("in German.");
-        let words = words(user).unwrap_or_default();
+        let blocks = fenced(user);
+        let block = |at: usize| blocks.get(at).map_or("", String::as_str);
         let content = if system.contains("one search filter") {
-            search(&words, german)
+            search(block(0), block(1), german)
         } else if system.contains("a deck list") {
-            deck(&words)
+            deck(block(0))
         } else {
-            table(&words, german)
+            table(block(0), german)
         };
         Ok(Reply {
             status: 200,
@@ -278,6 +291,22 @@ mod tests {
             panic!("a search");
         };
         assert_eq!(plan.query, "is:playable");
+        // Words it cannot express leave the box's filter as it was.
+        let ask = Ask::Search(SearchAsk {
+            prompt: "nur Foil-Drucke ohne Crossover-Motive".into(),
+            surface: Surface::Pool,
+            current: " c:r t:goblin ".into(),
+        });
+        let Answer::Search(plan) = run(&ask, Language::De) else {
+            panic!("a search");
+        };
+        assert_eq!(
+            (plan.query.as_str(), plan.note.as_deref()),
+            (
+                "c:r t:goblin",
+                Some("Das Entwicklungsmodell hat nichts erkannt.")
+            )
+        );
     }
 
     #[test]

@@ -264,6 +264,7 @@ impl<M: Model> Shared<M> {
         job: [u8; 16],
         configured: &Arc<Configured>,
         tier: Tier,
+        language: Language,
         ask: &Ask,
         prompt: &Prompt,
     ) {
@@ -286,7 +287,7 @@ impl<M: Model> Shared<M> {
             Ok(reply) => provider::read(dialect, reply.status, &reply.body).and_then(|content| {
                 let tokens = (content.tokens_in, content.tokens_out);
                 read::answer(ask, &content.text)
-                    .map(|answer| (answer, tokens))
+                    .map(|answer| (read::said(answer, ask, language), tokens))
                     .ok_or_else(|| Failure {
                         cause: read::why(ask, &content.text),
                         trip: false,
@@ -412,7 +413,7 @@ impl<M: Model> AssistantDesk for Desk<M> {
         let shared = Arc::clone(&self.shared);
         let spawned = std::thread::Builder::new()
             .name("assistant-job".into())
-            .spawn(move || shared.run(job, &configured, tier, &ask, &prompt));
+            .spawn(move || shared.run(job, &configured, tier, language, &ask, &prompt));
         if spawned.is_err() {
             let mut state = self.shared.lock();
             state.jobs.remove(&job);
