@@ -322,6 +322,48 @@ fn a_search_runs_once_through_the_provider_and_is_read_once() {
 }
 
 #[test]
+fn a_search_that_expressed_nothing_is_said_so_in_the_ask_s_language() {
+    let bench = Bench::configured(settings());
+    let api::Response::Asked { job, .. } = bench.desk.ask(
+        ME,
+        Tier::Low,
+        Language::De,
+        search("Foil-Drucke ohne Crossover-Motive"),
+    ) else {
+        panic!("not asked");
+    };
+    bench
+        .send
+        .send(Ok(completion(
+            &json!({"query": "is:playable", "note": null}),
+        )))
+        .unwrap();
+    let api::Response::Done {
+        answer: Answer::Search(plan),
+        ..
+    } = bench.settle(ME, job)
+    else {
+        panic!("not a search");
+    };
+    assert_eq!(
+        (plan.query.as_str(), plan.note.as_deref()),
+        (
+            "is:playable",
+            Some("Deine Worte ließen sich nicht als Filter schreiben.")
+        )
+    );
+    // The prompt it went out with names the printing picker in German.
+    let bodies = bench.bodies.lock().unwrap();
+    let body: serde_json::Value = serde_json::from_slice(&bodies[0].3).unwrap();
+    assert!(
+        body["messages"][0]["content"]
+            .as_str()
+            .unwrap()
+            .contains("\"Druck wählen…\"")
+    );
+}
+
+#[test]
 fn anthropic_is_asked_and_read_in_the_messages_api() {
     use central_api::assistant::settings::ApiKind;
     let bench = Bench::configured(Settings {

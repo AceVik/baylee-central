@@ -3,7 +3,8 @@
 //! the client's lists inside fences of a fresh random token.
 //!
 //! Nothing a client sends chooses the prompt: the task picks it, the
-//! language picks one closed word in it, and the client's text only ever
+//! language picks closed words in it (the note's language, and the name
+//! of the client's printing picker), and the client's text only ever
 //! appears inside a fence. A fence is a line `BEGIN <token>` and a line
 //! `END <token>` around the data; the token is 32 hex digits from the
 //! operating system's generator, named in the system prompt, and drawn again
@@ -90,8 +91,29 @@ guild and shard names are not understood.
 together: o:\"draw a card\", -(t:creature or t:artifact).
 - !\"Exact Name\" is one card by its whole name.
 Write no key that is not in this list. If the box already holds a filter, refine it with the \
-words unless they ask for something else. The note says in one short sentence what you \
-understood or could not express; write it in ";
+words unless they ask for something else. The note says in one short sentence of at most 160 \
+characters what you understood or could not express; write it in ";
+
+/// What the pool cannot tell apart, and where a player chooses it instead:
+/// the printing picker, named as the client's menu names it in `lang`.
+fn printings(lang: Language) -> String {
+    let picker = match lang {
+        Language::En => "Choose printing…",
+        Language::De => "Druck wählen…",
+    };
+    format!(
+        "The pool holds each card once, not its printings: no key picks a finish (foil, \
+         etched), an artwork, a frame or border, a crossover or Secret Lair look, a printed \
+         language or a price, and s:<code> finds every card ever printed in that set, not \
+         that printing. A player chooses a card's printing, finish and artwork in the deck, \
+         through \"{picker}\" in the card's menu. Where the words ask for anything the \
+         language cannot express, filter by what is left of them; if nothing is left, write \
+         the box's filter unchanged, or is:playable if the box is empty, and add no term that \
+         only stands in for words you could not express. Then the note is required: it says \
+         plainly what the search cannot do, and for a printing, a finish or an artwork it \
+         names \"{picker}\"."
+    )
+}
 
 const TABLE: &str = "You turn a player's words into the settings of a table they are about to \
 create in Baylee, a client for Magic: The Gathering. Answer with exactly one JSON object and \
@@ -144,7 +166,13 @@ pub(crate) fn compose(ask: &Ask, lang: Language, fence: &Fence) -> Option<Prompt
             if !current.trim().is_empty() {
                 let _ = write!(user, "\nThe box holds now:\n{}", fence.around(current));
             }
-            (SEARCH, user)
+            let system = format!(
+                "{SEARCH}{}.\n\n{}\n\n{}",
+                language(lang),
+                printings(lang),
+                data_rule(fence)
+            );
+            return Some(Prompt { system, user });
         }
         Ask::Table(TableAsk {
             prompt,
@@ -264,6 +292,31 @@ mod tests {
         let prompt = compose(&ask, Language::En, &fence).unwrap();
         assert!(!prompt.user.contains("The box holds now"));
         assert!(prompt.system.contains("write it in English."));
+    }
+
+    #[test]
+    fn the_search_prompt_says_what_the_pool_cannot_tell_and_names_the_picker() {
+        use central_api::assistant::search::keys_known;
+        let ask = search("Foil-Drucke ohne Crossover-Motive", "");
+        let fence = Fence::fresh(&data(&ask)).unwrap();
+        for (lang, picker, other) in [
+            (Language::De, "\"Druck wählen…\"", "Choose printing…"),
+            (Language::En, "\"Choose printing…\"", "Druck wählen…"),
+        ] {
+            let system = compose(&ask, lang, &fence).unwrap().system;
+            assert_eq!(system.matches(picker).count(), 2, "{system}");
+            assert!(!system.contains(other));
+            for limit in ["foil", "artwork", "Secret Lair", "not that printing"] {
+                assert!(system.contains(limit), "{limit}");
+            }
+            assert!(system.contains("the note is required"));
+            assert!(system.contains("at most 160 characters"));
+            // The data rule still closes the prompt.
+            assert!(system.ends_with(&data_rule(&fence)));
+        }
+        // The stand-in it allows is a filter Central and the client read.
+        assert!(keys_known("is:playable"));
+        assert_eq!(central_api::assistant::MAX_NOTE_CHARS, 160);
     }
 
     #[test]

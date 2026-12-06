@@ -99,7 +99,14 @@ The tasks:
 - **Search**: the player's sentence, the filter in the box now (≤ 300
   characters) and the surface (the deck builder's pool). Answer: one filter
   string (≤ 300 characters, one line) in Baylee's search language and a short
-  note of what it understood.
+  note of what it understood. The pool holds cards, not printings: a
+  finish (foil, etched), an artwork, a frame, a crossover look, a printed
+  language or a price is chosen in the deck, through the client's printing
+  picker ("Druck wählen…", "Choose printing…"), and the prompt says so.
+  Words the language cannot express leave the box's filter as it was
+  (`is:playable` for an empty box, since an answer's filter is never
+  empty), and the note must then say plainly what the search cannot do;
+  where it does not, Central gives its own (implementation pass 6).
 - **Table**: the player's sentence; the clocks and the house-AI levels the
   client offers, as lists of at most 16 labels of at most 40 characters.
   Answer: a template (Commander, Duel, five-land, mixed), players 2 to 8,
@@ -183,7 +190,10 @@ The defence is the shape, not a promise in the prompt:
   client says about an import ("3 cards not found", "read by the
   assistant, please check") it composes itself. The search and table
   notes come from the player's own words; Central still removes anything
-  shaped like a link from them.
+  shaped like a link from them. The one note Central writes itself is
+  fixed text: a search that expressed nothing and said nothing is told
+  "Nothing in your words could be written as a filter." in the client's
+  language.
 - **Review before effect.** A filter is undoable and changes nothing kept;
   a table plan fills the sheet and the player presses "Tisch erstellen"; a
   deck lands in the import dialog's preview and the player presses "Deck
@@ -688,3 +698,36 @@ tier's time).
   against a stand-in (`admin-assistant.spec.ts`: the figures, the list by
   pointer and by keyboard, the top of every range saved, a number outside
   its range not sent, the counts read again).
+
+## Implementation pass 6: what the search cannot express (6.12.2026)
+
+The owner's QA of 6.12.2026 asked the builder's wand for foil printings
+without crossover art and got `is:playable` with "Filter set.": the model
+had nothing it could write, filled the box with a stand-in and said
+nothing. The pool cannot answer that question at all (a printing, its
+finish and its art are chosen per card in the client's printing picker),
+so the assistant has to say so.
+
+- **`central-assistant::prompt`**: the search prompt says what the pool
+  cannot tell apart (finish, artwork, frame or border, a crossover or
+  Secret Lair look, printed language, price; `s:` finds every card printed
+  in a set, not that printing) and names the printing picker as the
+  client's menu names it in the client's language, a second closed word
+  the language picks. Words it cannot express are filtered by what is
+  left of them; with nothing left the box's filter stays as it was, or
+  `is:playable` for an empty box, and the note is then required, at most
+  160 characters (a longer one is dropped by the reading).
+- **`central-assistant::read::said`**: a search answer that leaves the
+  box as it was (spaces and case aside), or answers an empty box with
+  `is:playable` alone, and has no note after the reading gets Central's
+  fixed note in the client's language, so the client never shows "Filter
+  set." for it. Every other answer passes as it is.
+- **The development model** keeps the box's filter when it recognises
+  nothing, as the prompt asks of a model.
+- **Tests**: the prompt names the picker once per rule in each language
+  and the stand-in is a known filter; the reading's note for a stand-in, a
+  box given back, a note the model gave and one dropped as too long; the
+  development model through the real reading with a box.
+
+No change to the wire or the client: a client in the field shows the note
+in place of "Filter set.".

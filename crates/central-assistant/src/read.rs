@@ -6,8 +6,8 @@
 //! rest is held to [`Answer::check`] against the ask it answers.
 
 use central_api::assistant::{
-    Answer, Ask, Cause, DeckPlan, DeckRow, MAX_NAME_CHARS, MAX_NOTE_CHARS, SearchPlan, Section,
-    TablePlan, link_shaped, one_line, valid_number, valid_set,
+    Answer, Ask, Cause, DeckPlan, DeckRow, Language, MAX_NAME_CHARS, MAX_NOTE_CHARS, SearchAsk,
+    SearchPlan, Section, TablePlan, link_shaped, one_line, valid_number, valid_set,
 };
 use serde::Deserialize;
 
@@ -146,6 +146,50 @@ pub(crate) fn answer(ask: &Ask, text: &str) -> Option<Answer> {
     Some(answer)
 }
 
+/// A filter's words, spaces closed and case folded, to compare two.
+fn plain(filter: &str) -> String {
+    filter
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_lowercase()
+}
+
+/// Central's own note for a search that expressed nothing, in the client's
+/// language.
+const fn unexpressed(language: Language) -> &'static str {
+    match language {
+        Language::En => "Nothing in your words could be written as a filter.",
+        Language::De => "Deine Worte ließen sich nicht als Filter schreiben.",
+    }
+}
+
+/// `answer`, said honestly: a search that leaves the box's filter as it
+/// was (or answers an empty box with `is:playable`, the stand-in the prompt
+/// allows) and says nothing of why gets Central's own note, so the player
+/// never reads "Filter set." for words the filter could not hold (the
+/// owner's QA, 6.12.2026: foil printings without crossover art were
+/// answered `is:playable` and nothing else). Every other answer passes as
+/// it is.
+pub(crate) fn said(answer: Answer, ask: &Ask, language: Language) -> Answer {
+    match (answer, ask) {
+        (Answer::Search(plan), Ask::Search(SearchAsk { current, .. })) if plan.note.is_none() => {
+            let query = plain(&plan.query);
+            let current = plain(current);
+            let nothing = if current.is_empty() {
+                query == "is:playable"
+            } else {
+                query == current
+            };
+            Answer::Search(SearchPlan {
+                note: nothing.then(|| unexpressed(language).to_owned()),
+                ..plan
+            })
+        }
+        (answer, _) => answer,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -242,6 +286,74 @@ mod tests {
             (plan.players, plan.clock, plan.name),
             (Some(4), Some(1), None)
         );
+    }
+
+    #[test]
+    fn a_search_that_expressed_nothing_and_says_nothing_gets_central_s_note() {
+        let ask = |current: &str| {
+            Ask::Search(central_api::assistant::SearchAsk {
+                prompt: "Foil-Drucke ohne Crossover-Motive".into(),
+                surface: Surface::Pool,
+                current: current.into(),
+            })
+        };
+        let noted = |current: &str, text: &str, language| {
+            let ask = ask(current);
+            query(answer(&ask, text).map(|answer| said(answer, &ask, language)))
+        };
+        // The stand-in for an empty box, and the box given back unchanged.
+        assert_eq!(
+            noted(
+                "",
+                r#"{"query": "is:playable", "note": null}"#,
+                Language::De
+            ),
+            Some((
+                "is:playable".to_owned(),
+                Some("Deine Worte ließen sich nicht als Filter schreiben.".to_owned())
+            ))
+        );
+        assert_eq!(
+            noted(
+                "c:r  T:Goblin",
+                r#"{"query": "c:r t:goblin"}"#,
+                Language::En
+            ),
+            Some((
+                "c:r t:goblin".to_owned(),
+                Some("Nothing in your words could be written as a filter.".to_owned())
+            ))
+        );
+        // A note the model gave stays its own.
+        let note = "Foils wählst du im Deck über „Druck wählen…“.";
+        let text = serde_json::json!({"query": "is:playable", "note": note}).to_string();
+        assert_eq!(
+            noted("", &text, Language::De),
+            Some(("is:playable".to_owned(), Some(note.to_owned())))
+        );
+        // A note dropped as unreadable counts as none.
+        let text =
+            serde_json::json!({"query": "is:playable", "note": "x".repeat(MAX_NOTE_CHARS + 1)})
+                .to_string();
+        assert!(noted("", &text, Language::En).is_some_and(|(_, note)| note.is_some()));
+        // A filter that changed something says "Filter set." in the client.
+        for (current, text) in [
+            ("", r#"{"query": "t:goblin"}"#),
+            ("c:r", r#"{"query": "c:r t:goblin"}"#),
+            ("c:r", r#"{"query": "is:playable"}"#),
+        ] {
+            assert!(
+                noted(current, text, Language::En).is_some_and(|(_, note)| note.is_none()),
+                "{current} {text}"
+            );
+        }
+        // Other tasks pass untouched.
+        let Some(Answer::Table(plan)) =
+            answer(&table(), "{}").map(|a| said(a, &table(), Language::De))
+        else {
+            panic!("a table");
+        };
+        assert_eq!(plan.note, None);
     }
 
     #[test]
