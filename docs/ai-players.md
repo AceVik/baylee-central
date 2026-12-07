@@ -80,6 +80,17 @@ and opened sockets closed by an authorization recheck. Counters start from
 zero on process start. They contain no account, match, credential or worker
 identifier.
 
+On 7 December 2026 a macOS loopback fixture sent the native handoff through
+curl to Central with PostgreSQL 18.6. A synthetic gateway completed the
+RFC 6455 handshake and sent a binary frame for the assigned seat. Reusing the
+seat handle or the socket ticket failed. Revoking the runner token in the
+browser administration closed the open socket after 2,924 ms in this run.
+Redemption of a second, still-pending ticket then failed before reaching the
+gateway. An independent curl call to the operator MCP tool reported eight
+requests, two tickets issued, one socket opened and one authorization closure.
+The fixture verified that its service listeners and PostgreSQL container were
+removed.
+
 ## 1. Representation
 
 The website shows AI names with their kind badge and uses the existing
