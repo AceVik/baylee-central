@@ -407,3 +407,16 @@ same algorithm, which reproduces `82d4fdc9…` on main, and is
 `ca517ea164359b5582138198e61c14b1c421c548f9908d685e0168e630a3e89a`. This is
 an agent's review, not an independent audit.
 [RustSec advisory](https://rustsec.org/advisories/RUSTSEC-2026-0387.html)
+
+### `serde_json` 1.0.157 in the JWT manifest, 7 December 2026
+
+The reviewed crate changes one line, the optional `serde_json` pin used
+when its `jwt` feature is enabled. Version 1.0.157 fixes the raw JSON
+validation and stack-usage advisories. The lockfile keeps the same
+dependencies for `serde_json`, and the approved features stay `default`,
+`raw_value` and `std`. The fixed Ristretto suite and its callers still
+resolve `crypto-bigint` 0.5.5 through `elliptic-curve` 0.13.8, whose callers
+remain `opaque-ke` 4.0.1 and `voprf` 0.5.0. The source fingerprint is
+`22c0f01e420ebfd168358840cc8db32cd36a073615bac2035c57528a9170db48`.
+[RUSTSEC-2026-0649](https://rustsec.org/advisories/RUSTSEC-2026-0649.html)
+· [RUSTSEC-2026-0650](https://rustsec.org/advisories/RUSTSEC-2026-0650.html)
