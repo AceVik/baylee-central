@@ -13,6 +13,8 @@ pub struct McpConfig {
     /// Mount the anonymous, read-only tools on the native account listener.
     #[serde(default)]
     pub public: bool,
+    #[serde(default)]
+    pub(crate) account: Option<super::oauth::AccountConfig>,
     /// Optional dedicated local listener. Removing it revokes access at restart.
     #[serde(default)]
     pub(crate) operator: Option<Operator>,
@@ -30,11 +32,31 @@ impl McpConfig {
     /// # Errors
     /// Invalid or non-loopback listen configuration.
     pub fn validate(&self) -> std::io::Result<()> {
+        if let Some(account) = &self.account {
+            account.validate()?;
+        }
         self.operator
             .as_ref()
             .map(Operator::config)
             .transpose()
             .map(|_| ())
+    }
+}
+impl McpConfig {
+    /// Bind consent to the actual website listener and pass only its registration to it.
+    ///
+    /// # Errors
+    /// Private MCP requires a configured browser listener.
+    pub fn bind_consent(&mut self, site: Option<&crate::BrowserOrigin>) -> std::io::Result<Self> {
+        if let Some(settings) = &mut self.account {
+            site.ok_or_else(|| std::io::Error::other("private MCP requires the browser listener"))?
+                .origin()
+                .clone_into(&mut settings.website);
+        }
+        Ok(Self {
+            account: self.account.clone(),
+            ..Self::default()
+        })
     }
 }
 impl Operator {

@@ -12,6 +12,15 @@ need a written rationale. Source: https://github.com/OWASP/ASVS/tree/v5.0.0
 
 ## Three-pass method for every security milestone
 
+The [account MCP grant](mcp.md#private-account-access) binds a registered
+client's exact callback and S256 challenge to a user-approved browser session
+and the native account resource. The implementation uses bounded PostgreSQL
+slots and serializes code exchange and withdrawal on that same session.
+The real HTTP fixture signs in through OPAQUE and exercises both wire revisions,
+owner and client withdrawal, expiry, consent refusal, scope and callback
+checks. The PostgreSQL fixture races two exchanges and a withdrawal, crosses
+two accounts and three registration fields, and changes the credential revision.
+
 [Central MCP](mcp.md) records the opt-in public read surface, isolated local operator scope and verification of its transport boundaries.
 
 The [model runner handoff](ai-players.md#delegating-an-already-assigned-model-seat)

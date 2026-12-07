@@ -83,6 +83,7 @@ const REQUIRED_GRANTS: &str = "WITH required(name, privileges, updatable) AS (VA
              ('tower_scores', ARRAY['SELECT','INSERT','UPDATE','DELETE'], NULL),
              ('tower_accomplishments', ARRAY['SELECT','INSERT','UPDATE','DELETE'], NULL),
              ('tower_access', ARRAY['SELECT','INSERT','DELETE'], NULL),
+             ('mcp_account_grants', ARRAY['SELECT','INSERT','UPDATE','DELETE'], NULL),
              ('tower_award_issuers', ARRAY['SELECT'], ARRAY['last_used_at']),
              ('tower_award_runs', ARRAY['SELECT','INSERT','UPDATE'], NULL),
              ('tower_award_progress', ARRAY['SELECT','INSERT','UPDATE'], NULL),

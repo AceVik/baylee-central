@@ -6,10 +6,7 @@
 //! verified TLS ([`ServerConfig`]). A supervisor such as systemd opens the
 //! operator's root-owned configuration file and hands it over as standard input,
 //! so the service identity itself never needs read access to that file.
-use super::{
-    gateway_push::TokenKeyConfig,
-    listeners::{stopped, together},
-};
+use super::{gateway_push::TokenKeyConfig, listeners};
 use central_api::{Endpoint, MAX_WIRE_BYTES, OFFICIAL_ORIGIN, Token};
 use central_crypto::{jwt::SigningKey, opaque::server::ServerKeys};
 use central_http::{BROWSER_REQUEST_BYTES, BrowserOrigin, DevelopmentServer};
@@ -401,13 +398,7 @@ async fn serve() -> Result<(), ()> {
         let mail = super::mail::run(identity.clone(), stop.subscribe());
         let funding = super::funding::run(identity.clone(), plan, stop.subscribe());
         let assistant = super::assistant::run(identity.clone(), stop.subscribe());
-        let native =
-            server
-                .with_mcp(mcp)
-                .run_with_identity(&endpoint, identity.clone(), stopped(&stop));
         let revocations = super::gateway_push::run(identity.clone(), official, stop.subscribe());
-        let browser = browser
-            .map(|browser| browser.run_browser(identity, BrowserOrigin::live(), stopped(&stop)));
         if push.is_some() {
             store
                 .announce_release(env!("CARGO_PKG_VERSION"))
@@ -415,7 +406,15 @@ async fn serve() -> Result<(), ()> {
                 .map_err(|_| ())?;
         }
         let (result, (), (), (), (), ()) = tokio::join!(
-            together(&stop, native, browser, shutdown()),
+            Box::pin(listeners::accounts(
+                server,
+                browser.map(|b| (b, BrowserOrigin::live())),
+                mcp,
+                identity,
+                &endpoint,
+                &stop,
+                shutdown()
+            )),
             super::push::run(store.clone(), push, stop.subscribe()),
             revocations,
             mail,

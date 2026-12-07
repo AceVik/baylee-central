@@ -3,6 +3,33 @@
 use std::future::Future;
 use tokio::sync::watch;
 
+/// Build both application surfaces from one registration and one authority.
+/// Boxing each network future bounds the supervisor's stack on all platforms.
+pub(super) async fn accounts(
+    server: central_http::DevelopmentServer,
+    browser: Option<(central_http::DevelopmentServer, central_http::BrowserOrigin)>,
+    mut mcp: central_http::McpConfig,
+    identity: std::sync::Arc<central_identity::IdentityService>,
+    endpoint: &central_api::Endpoint,
+    stop: &watch::Sender<bool>,
+    signal: impl Future<Output = ()>,
+) -> std::io::Result<()> {
+    let consent = mcp.bind_consent(browser.as_ref().map(|(_, site)| site))?;
+    let native = Box::pin(server.with_mcp(mcp).run_with_identity(
+        endpoint,
+        identity.clone(),
+        stopped(stop),
+    ));
+    let browser = browser.map(|(browser, site)| {
+        Box::pin(
+            browser
+                .with_mcp(consent)
+                .run_browser(identity, site, stopped(stop)),
+        )
+    });
+    together(stop, native, browser, signal).await
+}
+
 /// Resolves once `stop` says so.
 pub(super) fn stopped(stop: &watch::Sender<bool>) -> impl Future<Output = ()> + use<> {
     let mut stopping = stop.subscribe();

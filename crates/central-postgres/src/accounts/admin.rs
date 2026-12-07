@@ -1208,6 +1208,11 @@ pub async fn sweep(db: &DatabaseConnection) -> Result<Swept, Error> {
         .await
         .map_err(|_| Error::Unavailable)?
         .rows_affected();
+    tx.execute_unprepared(
+        "DELETE FROM central_identity.mcp_account_grants WHERE expires_at <= statement_timestamp()",
+    )
+    .await
+    .map_err(|_| Error::Unavailable)?;
     super::ranked::replication::sweep(&tx).await?;
     super::advent::table::sweep(&tx).await?;
     let reports = super::reports::sweep(&tx).await?;

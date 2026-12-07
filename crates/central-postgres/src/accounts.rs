@@ -15,6 +15,7 @@ mod advent;
 pub(crate) mod ai;
 mod ai_runner;
 mod assistant;
+pub mod mcp_oauth;
 pub use ai_runner::RunnerSession;
 pub use assistant::{KeyWrite, SealedKey, StoredAssistant};
 mod challenges;

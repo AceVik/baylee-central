@@ -107,6 +107,15 @@ impl DevelopmentServer {
         identity: std::sync::Arc<central_identity::IdentityService>,
         shutdown: impl Future<Output = ()>,
     ) -> io::Result<()> {
+        self.mcp.validate()?;
+        if self
+            .mcp
+            .account
+            .as_ref()
+            .is_some_and(|a| a.website.is_empty())
+        {
+            return Err(io::Error::other("private MCP consent site is missing"));
+        }
         let authority = if endpoint.legacy_origin().is_some() {
             HeaderValue::from_static("central.baylee.app")
         } else {
@@ -138,6 +147,13 @@ impl DevelopmentServer {
         } else {
             None
         };
+        let private = self
+            .mcp
+            .account
+            .take()
+            .map_or_else(axum::Router::new, |config| {
+                super::mcp::oauth::native(config, identity.clone(), stats.clone())
+            });
         let app = super::boundary::with_routes(
             authority,
             self.config.request_bytes().get(),
@@ -147,7 +163,8 @@ impl DevelopmentServer {
                 endpoint.legacy_origin().is_some(),
                 self.mcp.public,
                 stats,
-            ),
+            )
+            .merge(private),
         );
         // The push sockets (`ws.rs`), and the periodic check of their sessions.
         let sockets = Sockets::new();
@@ -185,6 +202,17 @@ impl DevelopmentServer {
         site: BrowserOrigin,
         shutdown: impl Future<Output = ()>,
     ) -> io::Result<()> {
+        self.mcp.validate()?;
+        if self
+            .mcp
+            .account
+            .as_ref()
+            .is_some_and(|a| a.website != site.origin())
+        {
+            return Err(io::Error::other(
+                "private MCP consent site does not match browser listener",
+            ));
+        }
         if self.config.request_bytes().get() != super::browser::REQUEST_BYTES {
             return Err(io::Error::other(
                 "browser listener requires its fixed body capacity",
@@ -192,9 +220,16 @@ impl DevelopmentServer {
         }
         let sockets = Sockets::new();
         sockets.check(Arc::clone(&identity));
+        let oauth = self
+            .mcp
+            .account
+            .clone()
+            .map_or_else(axum::Router::new, |config| {
+                super::mcp::oauth::browser(config, identity.clone())
+            });
         // A picture's upload may take its body's and its conversion's time.
         Box::pin(self.serve(
-            super::browser::router(identity, site),
+            super::browser::router(identity, site).merge(oauth),
             super::browser::PICTURE_UPLOAD_TIME + CONNECTION,
             Some(sockets),
             shutdown,

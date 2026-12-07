@@ -24,6 +24,7 @@ mod gateways;
 mod kinds;
 mod legacy_store;
 mod live;
+mod mcp_account;
 mod migration;
 mod notifications;
 mod objects;
@@ -155,6 +156,7 @@ pub(crate) async fn run(operator: &DatabaseConnection) {
         first.account
     );
     assert!(store.discover("nobody").await.unwrap().is_none());
+    mcp_account::run(&store, operator, first, second, &alice).await;
     sessions(&store, &alice, &bob).await;
     expiry_and_revision(&store, operator, &keys, first).await;
     ranked::run(&store, operator, &keys).await;

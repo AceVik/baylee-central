@@ -866,10 +866,12 @@ dependencies = [
  "serde",
  "serde_json",
  "sha1",
+ "sha2 0.11.1",
  "subtle",
  "tokio",
  "tower",
  "tower-http",
+ "url",
  "webpki-roots",
  "zeroize",
 ]

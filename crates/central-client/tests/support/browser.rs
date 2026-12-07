@@ -335,6 +335,7 @@ pub(crate) fn run(
     assert_eq!(&opened.open_object(first, &document).unwrap()[..], DOCUMENT);
     budgets(browser);
     let cookie = sign_in(browser, http, context);
+    let private = super::mcp_account::run(http, browser, &cookie, runtime, operator);
     summary(browser, http, &cookie, account, &recovery);
     session(browser, http, bridge, &cookie);
     directory(browser, http, &cookie, runtime, operator);
@@ -356,6 +357,7 @@ pub(crate) fn run(
         Some(Error::Conflict)
     );
     play(browser, http, &cookie);
+    super::mcp_account::after_logout(http, &private);
     moved(browser, http, bridge, runtime, operator);
 }
 

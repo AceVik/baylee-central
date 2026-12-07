@@ -2,6 +2,7 @@
 //! authority and credential and shares only aggregate counters with public MCP.
 mod config;
 mod dispatch;
+pub(crate) mod oauth;
 mod object;
 mod stats;
 #[cfg(test)]
@@ -77,6 +78,7 @@ struct Endpoint<R> {
     budget: Mutex<crate::browser::Book<Option<crate::in_flight::Client>>>,
     public: Option<R>,
     operator: Option<Operator>,
+    account: Option<Arc<oauth::Server>>,
     telemetry: Telemetry,
     slots: Semaphore,
     unplaced: Option<Arc<Unplaced>>,
@@ -92,6 +94,7 @@ pub(crate) fn public<R: PublicRead>(
             budget: Mutex::default(),
             public: Some(reads),
             operator: None,
+            account: None,
             telemetry: stats,
             slots: Semaphore::new(CONCURRENT),
             unplaced,
@@ -105,6 +108,21 @@ pub(crate) fn operator(settings: Operator, stats: Telemetry) -> Router {
             budget: Mutex::default(),
             public: None,
             operator: Some(settings),
+            account: None,
+            telemetry: stats,
+            slots: Semaphore::new(CONCURRENT),
+            unplaced: None,
+        },
+    )
+}
+fn account(server: Arc<oauth::Server>, stats: Telemetry) -> Router {
+    endpoint(
+        "/mcp/account",
+        Endpoint::<Public> {
+            budget: Mutex::default(),
+            public: None,
+            operator: None,
+            account: Some(server),
             telemetry: stats,
             slots: Semaphore::new(CONCURRENT),
             unplaced: None,
@@ -151,6 +169,7 @@ impl Reply {
 }
 fn check_headers(
     operator: Option<&Operator>,
+    account: bool,
     parts: &axum::http::request::Parts,
 ) -> Result<(), Reply> {
     if parts.uri.query().is_some() || parts.headers.contains_key(header::COOKIE) {
@@ -171,7 +190,7 @@ fn check_headers(
         if !auth.permits(&parts.headers, SystemTime::now()) {
             return Err(Reply::status(StatusCode::UNAUTHORIZED, Outcome::Denied));
         }
-    } else if parts.headers.contains_key(header::AUTHORIZATION) {
+    } else if !account && parts.headers.contains_key(header::AUTHORIZATION) {
         return Err(Reply::status(StatusCode::FORBIDDEN, Outcome::Denied));
     }
     if crate::native::single_headers(&parts.headers, "application/json").is_err() {
@@ -207,12 +226,17 @@ async fn handle<R: PublicRead>(state: Arc<Endpoint<R>>, request: Request) -> Res
         }) {
             return Reply::status(StatusCode::TOO_MANY_REQUESTS, Outcome::Busy);
         }
-        if let Err(reply) = check_headers(state.operator.as_ref(), &parts) {
-            return reply;
-        }
         let Ok(_slot) = state.slots.try_acquire() else {
             return Reply::status(StatusCode::TOO_MANY_REQUESTS, Outcome::Busy);
         };
+        let view = match state.private_view(&parts).await {
+            Ok(view) => view,
+            Err(reply) => return reply,
+        };
+        if let Err(reply) = check_headers(state.operator.as_ref(), state.account.is_some(), &parts)
+        {
+            return reply;
+        }
         let Ok(body) = axum::body::to_bytes(body, REQUEST_BYTES).await else {
             return Reply::status(StatusCode::PAYLOAD_TOO_LARGE, Outcome::Invalid);
         };
@@ -255,17 +279,30 @@ async fn handle<R: PublicRead>(state: Arc<Endpoint<R>>, request: Request) -> Res
         if rpc.id.is_null() {
             return Reply::fault(rpc.fault(-32600, "Request ID required"));
         }
-        state.dispatch(rpc, modern, from).await
+        state.dispatch(rpc, modern, from, view).await
     }
     .await;
     state.telemetry.0.observe(
-        operator,
+        if state.account.is_some() {
+            2
+        } else {
+            usize::from(operator)
+        },
         reply.outcome,
         reply.tool,
         start.elapsed(),
         input,
         reply.bytes.len(),
     );
+    if reply.status == StatusCode::UNAUTHORIZED
+        && let Some(server) = &state.account
+    {
+        return (
+            reply.status,
+            [(header::WWW_AUTHENTICATE, server.challenge())],
+        )
+            .into_response();
+    }
     if reply.bytes.is_empty() {
         return reply.status.into_response();
     }
@@ -275,4 +312,25 @@ async fn handle<R: PublicRead>(state: Arc<Endpoint<R>>, request: Request) -> Res
         Bytes::from(reply.bytes),
     )
         .into_response()
+}
+impl<R> Endpoint<R> {
+    async fn private_view(
+        &self,
+        parts: &axum::http::request::Parts,
+    ) -> Result<Option<central_identity::mcp_oauth::SelfView>, Reply> {
+        let Some(server) = &self.account else {
+            return Ok(None);
+        };
+        if parts.uri.query().is_some() || parts.headers.contains_key(header::COOKIE) {
+            return Err(Reply::status(StatusCode::FORBIDDEN, Outcome::Denied));
+        }
+        server
+            .authenticate(&parts.headers)
+            .await
+            .map(Some)
+            .map_err(|error| match error {
+                Error::Rejected => Reply::status(StatusCode::UNAUTHORIZED, Outcome::Denied),
+                _ => Reply::status(StatusCode::SERVICE_UNAVAILABLE, Outcome::Unavailable),
+            })
+    }
 }
