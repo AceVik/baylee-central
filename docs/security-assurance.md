@@ -9153,3 +9153,36 @@ What was not done: the store's suite needs PostgreSQL 18 and ran in CI on the pu
 on the implementing machine; no screen reader was run against the number field beyond the roles
 and names the browser tests read. These passes are by the implementing agent and are not an
 independent audit.
+
+## The dependency upgrade of 7 December 2026
+
+The second run of the weekly dependency task the owner approved on 26.11.2026
+([the inventory](dependency-proposal/upgrade-2026-12-07.md)).
+
+Design pass. What the upgrade touches: the HTTP server and TLS stack of `central-http` (`hyper`
+1.13.1, `rustls` 0.23.47), the WebP decoder (`image-webp` 0.2.5), the website's framework (`leptos`
+0.9.0-rc2 and its crates, the release candidate after the owner's 0.9.0-rc1), and compatible lock
+updates, three of them (`block-buffer`, `ctutils`, `memchr`) in the browser's crypto module. What
+must not move stays where it was: `central-crypto`'s manifest and fingerprint (`getrandom` 0.4.3,
+`sha2` 0.11.1, `hpke` 0.15.1, OPAQUE's `opaque-ke` 4.0.1 generation), and the TLS provider: the
+upgrade stops `rustls` at 0.23.47 and `ureq` at 3.5.2, because 0.23.48 deprecates the *ring*
+provider and `ureq` 3.6.0 switches to `aws-lc-rs` (a new C library), which is the owner's decision.
+Invariant for the graph: no package and no feature that is not already approved and compiled enters
+it; `resvg` 0.51.0, which would add the `filtra` crates, is held back for that reason.
+
+Implementation pass: the exact pins by hand, then `cargo update` within the pins;
+`approved-packages.json` replaces the thirty older versions with the newer ones, drops
+`server_fn_macro_default`, keeps each package's approved features, and records the approval;
+nothing in `central-crypto` changes, so `crypto-scope` keeps its fingerprint; `central-web-crypto`'s
+graph moves, so `cargo xtask wasm` rebuilds the module (the glue does not change); the browser test
+suites take `@playwright/test` 1.65.2 and `oxlint` 1.97.0; CI's Node moves to 26.14.0.
+
+Adversarial pass, what was run on the final tree: the policy check, `crypto-scope`, `cargo audit
+--deny warnings` (0.23.0) and `cargo deny check` (0.22.3), `cargo xtask wasm --check`, the site
+build (`cargo xtask site`, both island modules on Leptos rc2), `cargo check --workspace
+--all-targets`, clippy `-D warnings` and the tests of `central-http`, `central-picture-codec` and
+`central-web`, and the browser suites' `npm run lint` and `npm audit`. The full gate, `postgres`,
+`smoke` and the browser end-to-end suites run in CI on the pull request. What was not done: no
+source audit of the moved packages, no run on a Mac, and no manual walk through the site on Leptos
+rc2 beyond its builds and tests. These passes are by the implementing agent and are not an
+independent audit.
