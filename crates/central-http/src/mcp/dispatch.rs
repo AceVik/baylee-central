@@ -1,7 +1,7 @@
 use super::{Endpoint, Outcome, PublicRead, Reply, Rpc, Tool, tools, wire};
 use axum::http::StatusCode;
 use central_api::Error;
-use serde_json::{Value, json};
+use serde_json::json;
 
 impl<R: PublicRead> Endpoint<R> {
     pub(super) async fn dispatch(

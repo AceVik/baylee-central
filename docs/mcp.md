@@ -81,3 +81,21 @@ Engineering review covered the two separate listeners, the public request constr
 result allowlist, service cache and budgets, optional configuration and process shutdown.
 No new migration, third-party crate or enabled dependency feature was introduced.
 
+On 7 December 2026 an independent curl client exercised all five public reads in
+both wire revisions against the built development service and an owned PostgreSQL
+18.6 database on loopback. Inspector CLI 2.18.0 listed the same five tools.
+Browser origins, public requests carrying credentials and unauthorized operator
+discovery were refused. The local operator snapshot reported the exact expected
+counts. The same operator credential failed immediately after expiry. Restarting
+the service on the same database with a different digest accepted only its new
+credential. Both service processes exited, their listeners closed and the fixture
+verified removal of its database container.
+
+| Wire revision | Local `tools/list` samples | p50 | p95 | p99 |
+| --- | ---: | ---: | ---: | ---: |
+| 2026-07-28 | 100 | 1.093 ms | 1.812 ms | 2.370 ms |
+| 2025-11-25 | 100 | 1.084 ms | 1.370 ms | 1.543 ms |
+
+These are nearest-rank percentiles of curl's total request time on macOS, with a
+fresh local TCP connection per request and concurrent workspace builds. The timed
+tool-list requests performed no database reads.
