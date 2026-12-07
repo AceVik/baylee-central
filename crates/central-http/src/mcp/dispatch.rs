@@ -1,4 +1,4 @@
-use super::{Endpoint, Outcome, PublicRead, Reply, Rpc, Tool, tools, wire};
+use super::{Audience, Endpoint, Outcome, PublicRead, Reply, Rpc, Tool, tools, wire};
 use axum::http::StatusCode;
 use central_api::Error;
 use serde_json::json;
@@ -11,11 +11,7 @@ impl<R: PublicRead> Endpoint<R> {
         from: Option<crate::in_flight::Client>,
         view: Option<central_identity::mcp_oauth::SelfView>,
     ) -> Reply {
-        let allowed = if self.account.is_some() {
-            &[Tool::Account][..]
-        } else {
-            Tool::allowed(self.operator.is_some())
-        };
+        let allowed = self.audience.tools();
         let mut outcome = Outcome::Success;
         let mut observed = None;
         rpc.params.remove("_meta");
@@ -52,7 +48,9 @@ impl<R: PublicRead> Endpoint<R> {
                         .ok_or(Error::Rejected)
                 } else if tool == Tool::Account {
                     view.filter(|_|tools::empty(&args).is_some()).map(|v|json!({"display_name":v.display_name,"tag":v.tag,"display_name_set_at":v.display_name_set_at})).ok_or(Error::Rejected)
-                } else if let (Some(reads), Some(request)) = (&self.public, tool.read(args)) {
+                } else if let (Audience::Public(reads), Some(request)) =
+                    (&self.audience, tool.read(args))
+                {
                     reads
                         .read(request, from)
                         .await

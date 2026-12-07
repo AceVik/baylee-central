@@ -2,6 +2,7 @@
 //! name, tag and the date their display name was set. It has no target selector.
 use super::{AccountStore, Error, Session, Token, profiles, statement};
 use sea_orm::{ConnectionTrait, QueryResult, TransactionTrait, Value};
+use sha2::{Digest, Sha256};
 
 /// Resource and public-client registration supplied by the service at startup.
 #[derive(Clone, Copy)]
@@ -47,12 +48,12 @@ const LIVE: &str = "s.kind='browser' AND s.expires_at > statement_timestamp()";
 const BINDING: &str = "g.resource=$1 AND g.client_id=$2 AND g.redirect_uri=$3";
 const UPSERT: &str = "ON CONFLICT(session_digest,phase) DO UPDATE SET
  digest=EXCLUDED.digest, resource=EXCLUDED.resource, client_id=EXCLUDED.client_id,
- redirect_uri=EXCLUDED.redirect_uri, challenge=EXCLUDED.challenge,
+ redirect_uri=EXCLUDED.redirect_uri, challenge=EXCLUDED.challenge, redeemed_proof=EXCLUDED.redeemed_proof,
  client_state=EXCLUDED.client_state, created_at=EXCLUDED.created_at, expires_at=EXCLUDED.expires_at";
 
 enum GrantOwner<'a> {
     Browser(&'a Token),
-    Code(&'a Token),
+    Code(&'a Token, &'a [u8; 32]),
 }
 impl Grants<'_> {
     async fn one(&self, sql: &str, values: Vec<Value>) -> Result<QueryResult, Error> {
@@ -73,17 +74,17 @@ impl Grants<'_> {
         owner: GrantOwner<'_>,
     ) -> Result<QueryResult, Error> {
         let tx = self.0.db.begin().await.map_err(|_| Error::Unavailable)?;
-        let (lookup, digest) = match owner {
+        let (lookup, bindings) = match owner {
             GrantOwner::Browser(t) => (
                 "SELECT s.digest FROM central_identity.sessions s WHERE s.kind='browser' AND s.digest=$1 FOR UPDATE OF s",
-                Session::Browser(t).digest(),
+                vec![Session::Browser(t).digest().to_vec().into()],
             ),
-            GrantOwner::Code(t) => (
-                "SELECT s.digest FROM central_identity.sessions s JOIN central_identity.mcp_account_grants g ON g.session_digest=s.digest WHERE g.phase='code' AND g.digest=$1 FOR UPDATE OF s",
-                t.digest(),
+            GrantOwner::Code(t, proof) => (
+                "SELECT s.digest FROM central_identity.sessions s JOIN central_identity.mcp_account_grants g ON g.session_digest=s.digest WHERE (g.phase='code' AND g.digest=$1) OR g.redeemed_proof=$2 FOR UPDATE OF s",
+                vec![t.digest().to_vec().into(), proof.to_vec().into()],
             ),
         };
-        tx.query_one_raw(statement(lookup, vec![digest.to_vec().into()]))
+        tx.query_one_raw(statement(lookup, bindings))
             .await
             .map_err(|_| Error::Unavailable)?
             .ok_or(Error::Rejected)?;
@@ -168,21 +169,35 @@ impl Grants<'_> {
         challenge: [u8; 32],
         access: &Token,
     ) -> Result<i64, Error> {
+        // Bind a spent code to its proof without retaining either credential.
+        // Replacing an access grant also replaces its marker.
+        let proof: [u8; 32] = Sha256::new()
+            .chain_update(b"baylee-central/mcp-code-redemption/v1\0")
+            .chain_update(code.digest())
+            .chain_update(challenge)
+            .finalize()
+            .into();
         let mut v = reg.values();
         v.extend([
             code.digest().to_vec().into(),
             challenge.to_vec().into(),
             access.digest().to_vec().into(),
+            proof.to_vec().into(),
         ]);
         let row=self.change(&format!("WITH p AS (DELETE FROM central_identity.mcp_account_grants g USING central_identity.sessions s {OWNER}
          WHERE {BINDING} AND s.digest=g.session_digest AND g.phase='code' AND g.digest=$4 AND g.challenge=$5
-         AND g.expires_at>statement_timestamp() AND {LIVE} RETURNING g.session_digest,s.expires_at)
-         INSERT INTO central_identity.mcp_account_grants
-         (session_digest,phase,digest,resource,client_id,redirect_uri,created_at,expires_at)
-         SELECT session_digest,'access',$6,$1,$2,$3,statement_timestamp(),
+         AND g.expires_at>statement_timestamp() AND {LIVE} RETURNING g.session_digest,s.expires_at),
+         replayed AS (DELETE FROM central_identity.mcp_account_grants g WHERE {BINDING}
+           AND g.phase='access' AND g.redeemed_proof=$7 AND NOT EXISTS (SELECT 1 FROM p)),
+         issued AS (INSERT INTO central_identity.mcp_account_grants
+         (session_digest,phase,digest,resource,client_id,redirect_uri,redeemed_proof,created_at,expires_at)
+         SELECT session_digest,'access',$6,$1,$2,$3,$7,statement_timestamp(),
          least(expires_at,statement_timestamp()+interval '10 minutes') FROM p
-         {UPSERT} RETURNING floor(extract(epoch FROM expires_at-created_at))::bigint AS seconds"),v,GrantOwner::Code(code)).await?;
-        row.try_get("", "seconds").map_err(|_| Error::Unavailable)
+         {UPSERT} RETURNING floor(extract(epoch FROM expires_at-created_at))::bigint AS seconds)
+         SELECT (SELECT seconds FROM issued) AS seconds"),v,GrantOwner::Code(code, &proof)).await?;
+        row.try_get::<Option<i64>>("", "seconds")
+            .map_err(|_| Error::Unavailable)?
+            .ok_or(Error::Rejected)
     }
     /// Resolve only the account behind the live grant and its current parent.
     ///

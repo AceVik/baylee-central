@@ -2,6 +2,7 @@ use super::*;
 use axum::{body::Body, http::HeaderValue};
 use central_api::Token;
 use central_api::gateway::PublicPopulation;
+use http_body_util::BodyExt as _;
 use serde_json::json;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use tower::ServiceExt;
@@ -123,7 +124,7 @@ async fn both_eras_discover_and_call_all_public_tools() {
         let (_, v) = ask(&app, request("/mcp", modern, "tools/list", json!({}))).await;
         assert_eq!(v["result"]["tools"].as_array().unwrap().len(), 5);
         assert_eq!(v["result"].get("resultType").is_some(), modern);
-        for &tool in Tool::allowed(false) {
+        for &tool in &Tool::PUBLIC {
             let args = if tool == Tool::Board {
                 json!({"format":"standard","track":"player","league":"gold","players":"people"})
             } else {
@@ -385,6 +386,13 @@ async fn operator_credentials_expiry_rotation_and_statistics_are_separate() {
         r.headers_mut()
             .insert("authorization", HeaderValue::from_str(header).unwrap());
     };
+    // The boundary must reject the missing operator credential at headers.
+    // The body panics deterministically if any layer polls it.
+    *private.body_mut() = Body::new(
+        http_body_util::Full::new(Bytes::from_static(b"synthetic")).map_frame(
+            |_| -> hyper::body::Frame<Bytes> { panic!("read body before credential check") },
+        ),
+    );
     assert_eq!(ask(&service, private).await.0, StatusCode::UNAUTHORIZED);
     for credential in [
         token.bearer().to_string(),

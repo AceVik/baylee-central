@@ -74,13 +74,8 @@ pub(super) async fn run(
             Err(Error::Rejected)
         );
     }
-    let second_access = token();
-    let (a, b) = tokio::join!(
-        grants.exchange(REG, &code, digest, &access),
-        grants.exchange(REG, &code, digest, &second_access)
-    );
-    assert_ne!(a.is_ok(), b.is_ok());
-    let live = if a.is_ok() { &access } else { &second_access };
+    let issued = replay_controls(store, &owner, &pending, &code, &access, digest).await;
+    let live = &issued;
     grants.withdraw(REG, &other).await.unwrap();
     assert!(grants.read(REG, live).await.is_ok());
     assert_eq!(
@@ -123,4 +118,60 @@ pub(super) async fn run(
     }
     store.logout(Session::Browser(&owner)).await.unwrap();
     store.logout(Session::Browser(&other)).await.unwrap();
+}
+
+async fn replay_controls(
+    store: &AccountStore,
+    owner: &Token,
+    pending: &Token,
+    code: &Token,
+    access: &Token,
+    digest: [u8; 32],
+) -> Token {
+    let grants = store.mcp_grants();
+    let second_access = token();
+    let (a, b) = tokio::join!(
+        grants.exchange(REG, code, digest, access),
+        grants.exchange(REG, code, digest, &second_access)
+    );
+    assert_ne!(a.is_ok(), b.is_ok());
+    // The second valid redemption denies the replay and retires the first grant.
+    for retired in [access, &second_access] {
+        assert_eq!(grants.read(REG, retired).await.err(), Some(Error::Rejected));
+    }
+    let fresh_code = token();
+    let live = token();
+    grants
+        .begin(REG, owner, pending, digest, None)
+        .await
+        .unwrap();
+    grants
+        .decide(REG, owner, pending, Some(&fresh_code))
+        .await
+        .unwrap();
+    grants
+        .exchange(REG, &fresh_code, digest, &live)
+        .await
+        .unwrap();
+    for (registration, attempted_code, attempted_proof) in [
+        (REG, code, digest),
+        (REG, &fresh_code, [84; 32]),
+        (
+            Registration {
+                client_id: "other",
+                ..REG
+            },
+            &fresh_code,
+            digest,
+        ),
+    ] {
+        assert_eq!(
+            grants
+                .exchange(registration, attempted_code, attempted_proof, access)
+                .await,
+            Err(Error::Rejected)
+        );
+        assert!(grants.read(REG, &live).await.is_ok());
+    }
+    live
 }

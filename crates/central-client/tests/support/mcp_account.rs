@@ -5,6 +5,11 @@ use super::{Http, browser::Browser};
 use central_api::Token;
 use sea_orm::{ConnectionTrait, DatabaseConnection};
 use serde_json::{Value, json};
+use std::{
+    io::{BufRead, BufReader, Write},
+    net::TcpStream,
+    time::Duration,
+};
 use tokio::runtime::Runtime;
 
 const SITE: &str = "https://baylee.app";
@@ -88,7 +93,7 @@ impl Flow<'_> {
     fn exchange(&self, code: &str, proof: &str, target: &str) -> (u16, String, Vec<u8>) {
         self.http.raw("POST /oauth/token",&[FORM],format!("grant_type=authorization_code&client_id=test-app&redirect_uri={CALLBACK}&resource={target}&code={code}&code_verifier={proof}").as_bytes())
     }
-    fn redeem(&self) -> String {
+    fn redeem(&self) -> (String, String) {
         let p = self.issue_prompt();
         assert_eq!(
             self.decide(&p, "allow", "https://unrelated.invalid", &self.owner)
@@ -123,8 +128,10 @@ impl Flow<'_> {
         assert_eq!(answer["token_type"], "Bearer");
         assert!((1..=600).contains(&answer["expires_in"].as_i64().unwrap()));
         assert!(answer.get("refresh_token").is_none());
-        assert_eq!(self.exchange(code, PROOF, &self.resource).0, 400);
-        answer["access_token"].as_str().unwrap().to_owned()
+        (
+            code.to_owned(),
+            answer["access_token"].as_str().unwrap().to_owned(),
+        )
     }
 
     fn checks(&self) {
@@ -237,8 +244,32 @@ pub(super) fn run(
         owner,
     };
     f.checks();
-    let token = f.redeem();
+    // The private endpoint can answer from headers alone. An authorized slow
+    // body must still see withdrawal after its access was initially checked.
+    let partial = |bearer: Option<&str>| {
+        let mut socket = TcpStream::connect(http.address).unwrap();
+        socket
+            .set_read_timeout(Some(Duration::from_secs(3)))
+            .unwrap();
+        write!(socket, "POST /mcp/account HTTP/1.1\r\nHost: {}\r\nContent-Type: application/json\r\nAccept: application/json, text/event-stream\r\nMCP-Protocol-Version: 2025-11-25\r\n",http.address).unwrap();
+        if let Some(bearer) = bearer {
+            write!(socket, "Authorization: Bearer {bearer}\r\n").unwrap();
+        }
+        write!(socket, "Content-Length: 2\r\n\r\n{{").unwrap();
+        socket
+    };
+    let denied = |socket| {
+        let mut status = String::new();
+        BufReader::new(socket).read_line(&mut status).unwrap();
+        assert!(status.starts_with("HTTP/1.1 401 "));
+    };
+    denied(partial(None));
+    let (code, token) = f.redeem();
+    assert_eq!(f.exchange(&code, &"a".repeat(43), &f.resource).0, 400);
     projection(http, &token, cookie);
+    assert_eq!(f.exchange(&code, PROOF, &f.resource).0, 400);
+    after_logout(http, &token);
+    let (_, token) = f.redeem();
     let withdraw = |site: &str| {
         Http::raw_at(
             browser.address,
@@ -250,9 +281,12 @@ pub(super) fn run(
         .0
     };
     assert_eq!(withdraw("https://elsewhere.invalid"), 403);
+    let mut reading = partial(Some(&token));
     assert_eq!(withdraw(SITE), 200);
+    reading.write_all(b"}").unwrap();
+    denied(reading);
     after_logout(http, &token);
-    let token = f.redeem();
+    let (_, token) = f.redeem();
     for _ in 0..2 {
         assert_eq!(
             http.raw(
@@ -265,8 +299,8 @@ pub(super) fn run(
         );
     }
     after_logout(http, &token);
-    let token = f.redeem();
+    let (_, token) = f.redeem();
     runtime.block_on(db.execute_unprepared("UPDATE central_identity.mcp_account_grants SET created_at=statement_timestamp()-interval '11 minutes',expires_at=statement_timestamp()-interval '1 minute' WHERE phase='access'")).unwrap();
     after_logout(http, &token);
-    f.redeem()
+    f.redeem().1
 }

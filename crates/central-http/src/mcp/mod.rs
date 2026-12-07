@@ -1,5 +1,7 @@
 //! Read-only MCP endpoints. The operator listener has its own loopback
 //! authority and credential and shares only aggregate counters with public MCP.
+mod authority;
+mod body;
 mod config;
 mod dispatch;
 pub(crate) mod oauth;
@@ -29,7 +31,7 @@ use stats::{Outcome, Stats};
 use std::{
     future::Future,
     sync::{Arc, Mutex},
-    time::{Instant, SystemTime},
+    time::Instant,
 };
 use tokio::sync::Semaphore;
 use tools::Tool;
@@ -74,11 +76,15 @@ impl Telemetry {
         self.0.handoff(event);
     }
 }
+enum Audience<R> {
+    Public(R),
+    Operator(Operator),
+    Account(Arc<oauth::Server>),
+}
+
 struct Endpoint<R> {
     budget: Mutex<crate::browser::Book<Option<crate::in_flight::Client>>>,
-    public: Option<R>,
-    operator: Option<Operator>,
-    account: Option<Arc<oauth::Server>>,
+    audience: Audience<R>,
     telemetry: Telemetry,
     slots: Semaphore,
     unplaced: Option<Arc<Unplaced>>,
@@ -88,49 +94,31 @@ pub(crate) fn public<R: PublicRead>(
     stats: Telemetry,
     unplaced: Option<Arc<Unplaced>>,
 ) -> Router {
-    endpoint(
-        "/mcp",
-        Endpoint {
-            budget: Mutex::default(),
-            public: Some(reads),
-            operator: None,
-            account: None,
-            telemetry: stats,
-            slots: Semaphore::new(CONCURRENT),
-            unplaced,
-        },
-    )
+    endpoint(Audience::Public(reads), stats, unplaced)
 }
 pub(crate) fn operator(settings: Operator, stats: Telemetry) -> Router {
-    endpoint(
-        "/mcp/operator",
-        Endpoint::<Public> {
-            budget: Mutex::default(),
-            public: None,
-            operator: Some(settings),
-            account: None,
-            telemetry: stats,
-            slots: Semaphore::new(CONCURRENT),
-            unplaced: None,
-        },
-    )
+    endpoint(Audience::<Public>::Operator(settings), stats, None)
 }
 fn account(server: Arc<oauth::Server>, stats: Telemetry) -> Router {
-    endpoint(
-        "/mcp/account",
-        Endpoint::<Public> {
-            budget: Mutex::default(),
-            public: None,
-            operator: None,
-            account: Some(server),
-            telemetry: stats,
-            slots: Semaphore::new(CONCURRENT),
-            unplaced: None,
-        },
-    )
+    endpoint(Audience::<Public>::Account(server), stats, None)
 }
-fn endpoint<R: PublicRead>(path: &str, state: Endpoint<R>) -> Router {
-    let state = Arc::new(state);
+fn endpoint<R: PublicRead>(
+    audience: Audience<R>,
+    telemetry: Telemetry,
+    unplaced: Option<Arc<Unplaced>>,
+) -> Router {
+    let path = match &audience {
+        Audience::Public(_) => "/mcp",
+        Audience::Operator(_) => "/mcp/operator",
+        Audience::Account(_) => "/mcp/account",
+    };
+    let state = Arc::new(Endpoint {
+        audience,
+        budget: Mutex::default(),
+        slots: Semaphore::new(CONCURRENT),
+        telemetry,
+        unplaced,
+    });
     Router::new().route(
         path,
         post(move |request: Request| handle(Arc::clone(&state), request)),
@@ -167,32 +155,7 @@ impl Reply {
         Self::json(status, &value, Outcome::Invalid, None)
     }
 }
-fn check_headers(
-    operator: Option<&Operator>,
-    account: bool,
-    parts: &axum::http::request::Parts,
-) -> Result<(), Reply> {
-    if parts.uri.query().is_some() || parts.headers.contains_key(header::COOKIE) {
-        return Err(Reply::status(StatusCode::FORBIDDEN, Outcome::Denied));
-    }
-    if let Some(auth) = operator {
-        if [
-            "forwarded",
-            "x-forwarded-for",
-            "x-forwarded-host",
-            "x-forwarded-proto",
-        ]
-        .iter()
-        .any(|key| parts.headers.contains_key(*key))
-        {
-            return Err(Reply::status(StatusCode::FORBIDDEN, Outcome::Denied));
-        }
-        if !auth.permits(&parts.headers, SystemTime::now()) {
-            return Err(Reply::status(StatusCode::UNAUTHORIZED, Outcome::Denied));
-        }
-    } else if !account && parts.headers.contains_key(header::AUTHORIZATION) {
-        return Err(Reply::status(StatusCode::FORBIDDEN, Outcome::Denied));
-    }
+fn check_headers(parts: &axum::http::request::Parts) -> Result<(), Reply> {
     if crate::native::single_headers(&parts.headers, "application/json").is_err() {
         return Err(Reply::status(
             StatusCode::UNSUPPORTED_MEDIA_TYPE,
@@ -216,7 +179,6 @@ fn check_headers(
 }
 async fn handle<R: PublicRead>(state: Arc<Endpoint<R>>, request: Request) -> Response {
     let start = Instant::now();
-    let operator = state.operator.is_some();
     let (parts, body) = request.into_parts();
     let mut input = 0;
     let from = origin(&parts.extensions, state.unplaced.as_deref());
@@ -229,18 +191,25 @@ async fn handle<R: PublicRead>(state: Arc<Endpoint<R>>, request: Request) -> Res
         let Ok(_slot) = state.slots.try_acquire() else {
             return Reply::status(StatusCode::TOO_MANY_REQUESTS, Outcome::Busy);
         };
-        let view = match state.private_view(&parts).await {
+        let mut view = match state.audience.authorize(&parts).await {
             Ok(view) => view,
             Err(reply) => return reply,
         };
-        if let Err(reply) = check_headers(state.operator.as_ref(), state.account.is_some(), &parts)
-        {
+        if let Err(reply) = check_headers(&parts) {
             return reply;
         }
-        let Ok(body) = axum::body::to_bytes(body, REQUEST_BYTES).await else {
-            return Reply::status(StatusCode::PAYLOAD_TOO_LARGE, Outcome::Invalid);
+        let (body, _permit, waited) = match body::read(&parts, body).await {
+            Ok(body) => body,
+            Err(reply) => return reply,
         };
         input = body.len();
+        if waited {
+            // A grant can expire or be withdrawn while an admitted body is arriving.
+            view = match state.audience.authorize(&parts).await {
+                Ok(view) => view,
+                Err(reply) => return reply,
+            };
+        }
         if body
             .iter()
             .find(|byte| !byte.is_ascii_whitespace())
@@ -283,11 +252,7 @@ async fn handle<R: PublicRead>(state: Arc<Endpoint<R>>, request: Request) -> Res
     }
     .await;
     state.telemetry.0.observe(
-        if state.account.is_some() {
-            2
-        } else {
-            usize::from(operator)
-        },
+        &state.audience,
         reply.outcome,
         reply.tool,
         start.elapsed(),
@@ -295,7 +260,7 @@ async fn handle<R: PublicRead>(state: Arc<Endpoint<R>>, request: Request) -> Res
         reply.bytes.len(),
     );
     if reply.status == StatusCode::UNAUTHORIZED
-        && let Some(server) = &state.account
+        && let Audience::Account(server) = &state.audience
     {
         return (
             reply.status,
@@ -312,25 +277,4 @@ async fn handle<R: PublicRead>(state: Arc<Endpoint<R>>, request: Request) -> Res
         Bytes::from(reply.bytes),
     )
         .into_response()
-}
-impl<R> Endpoint<R> {
-    async fn private_view(
-        &self,
-        parts: &axum::http::request::Parts,
-    ) -> Result<Option<central_identity::mcp_oauth::SelfView>, Reply> {
-        let Some(server) = &self.account else {
-            return Ok(None);
-        };
-        if parts.uri.query().is_some() || parts.headers.contains_key(header::COOKIE) {
-            return Err(Reply::status(StatusCode::FORBIDDEN, Outcome::Denied));
-        }
-        server
-            .authenticate(&parts.headers)
-            .await
-            .map(Some)
-            .map_err(|error| match error {
-                Error::Rejected => Reply::status(StatusCode::UNAUTHORIZED, Outcome::Denied),
-                _ => Reply::status(StatusCode::SERVICE_UNAVAILABLE, Outcome::Unavailable),
-            })
-    }
 }

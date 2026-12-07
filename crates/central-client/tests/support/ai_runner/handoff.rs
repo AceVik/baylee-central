@@ -1,7 +1,7 @@
 //! Real native control plane, browser administration, PostgreSQL, and a
 //! loopback HTTP gateway fixture. Seed only the already-assigned AI table
 //! (the matchmaking suites separately cover how the ledger creates one).
-use super::super::push::ranked_ticket;
+use super::super::push::{ranked_cookie_refused, ranked_ticket};
 use super::{
     AdminAnswer, AdminRequest, AiKind, DatabaseConnection, DbBackend, Desk, GatewayMetadata, Http,
     Response, Runtime, Statement, Uuid, ai_runner_session, bot_account, operated,
@@ -224,6 +224,7 @@ pub(super) fn run(
             .is_err()
     );
     assert_eq!((first.fence, first.game, first.seat), (fence, game, 0));
+    ranked_cookie_refused(http);
     let mut playing = ranked_ticket(http, first.ticket.expose());
     playing.model_seat();
     assert_eq!(gateway.sockets(), 1);

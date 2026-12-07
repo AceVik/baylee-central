@@ -60,8 +60,11 @@ Refresh of the same browser session carries its grants forward under the
 original deadline. Signing out, replacing the session or changing credentials
 ends them. A session has at most one pending prompt, code and access token.
 A new prompt replaces the previous prompt. A successful exchange replaces
-that session's previous token. The operator's retention sweep removes expired
-rows. Roll out migration 000064 and rerun `ops/grants.sql` before restarting
+that session's previous token. Reusing the code with its matching PKCE proof
+and registration withdraws the token it issued. The current access row stores
+one digest binding its source code and proof until replacement or expiry.
+The operator's retention sweep removes expired
+rows. Roll out migrations 000064 and 000065 and rerun `ops/grants.sql` before restarting
 the service. Keep query strings, cookies, form bodies and Authorization
 headers out of proxy logs on the consent, callback and token paths.
 

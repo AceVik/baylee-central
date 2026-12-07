@@ -48,6 +48,7 @@ pub(super) fn dial(
     request: Request,
 ) -> Response {
     if request.uri().query().is_some()
+        || request.headers().contains_key(axum::http::header::COOKIE)
         || request.headers().contains_key(axum::http::header::ORIGIN)
         || request
             .headers()

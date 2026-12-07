@@ -16,21 +16,13 @@ pub(super) enum Tool {
 }
 
 impl Tool {
-    const PUBLIC: [Self; 5] = [
+    pub(super) const PUBLIC: [Self; 5] = [
         Self::Directory,
         Self::Figures,
         Self::Population,
         Self::Seasons,
         Self::Board,
     ];
-
-    pub(super) fn allowed(operator: bool) -> &'static [Self] {
-        if operator {
-            &[Self::Stats]
-        } else {
-            &Self::PUBLIC
-        }
-    }
 
     pub(super) fn name(self) -> &'static str {
         match self {
