@@ -66,6 +66,7 @@ fn real_native_login_restore_migration_and_adversarial_paths() {
     let (service, serving_endpoint) = (identity.clone(), endpoint.clone());
     let task = runtime.spawn(async move {
         server
+            .with_mcp(central_api::decode(br#"{"public":true}"#).unwrap())
             .run_with_identity(&serving_endpoint, identity, async {
                 let _ = stopped.await;
             })
@@ -112,21 +113,19 @@ fn real_native_login_restore_migration_and_adversarial_paths() {
         support::guessing::run(&http, &browser);
         support::donations::run(&http, &browser, &runtime);
         support::strangers::run(&service, &store, &keys, &bridge, &http, &browser, &runtime);
+        support::mcp::check(&http);
     }));
     // Cleanup runs even if an assertion panics; listeners and pools belong to this fixture only.
     let _ = stop.send(());
     let _ = stop_browser.send(());
     runtime.block_on(async {
-        tokio::time::timeout(Duration::from_secs(5), task)
-            .await
-            .unwrap()
-            .unwrap()
-            .unwrap();
-        tokio::time::timeout(Duration::from_secs(5), browser_task)
-            .await
-            .unwrap()
-            .unwrap()
-            .unwrap();
+        for listener in [task, browser_task] {
+            tokio::time::timeout(Duration::from_secs(5), listener)
+                .await
+                .unwrap()
+                .unwrap()
+                .unwrap();
+        }
         store.close().await.unwrap();
         operator.close().await.unwrap();
     });

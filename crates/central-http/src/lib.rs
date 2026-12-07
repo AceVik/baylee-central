@@ -11,6 +11,7 @@ mod advent;
 mod boundary;
 mod browser;
 mod in_flight;
+mod mcp;
 mod native;
 mod ranked_socket;
 mod relay;
@@ -23,4 +24,5 @@ mod uploads;
 mod ws;
 
 pub use browser::{BrowserOrigin, REQUEST_BYTES as BROWSER_REQUEST_BYTES};
+pub use mcp::McpConfig;
 pub use server::DevelopmentServer;

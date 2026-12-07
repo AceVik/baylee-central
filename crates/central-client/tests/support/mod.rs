@@ -28,6 +28,7 @@ pub(super) mod email;
 pub(super) mod gateways;
 pub(super) mod guessing;
 pub(super) mod legacy;
+pub(super) mod mcp;
 pub(super) mod notifications;
 pub(super) mod pairing;
 pub(super) mod password;

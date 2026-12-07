@@ -125,6 +125,9 @@ impl Unread {
 /// (`native.rs`) have a small bound of their own, every other request the
 /// listener's.
 fn limit(state: &Boundary, request: &Request) -> usize {
+    if matches!(request.uri().path(), "/mcp" | "/mcp/operator") {
+        return super::mcp::REQUEST_BYTES;
+    }
     if request.uri().path() == super::native::KOFI_PATH {
         central_identity::KOFI_READ.min(state.request_bytes)
     } else {

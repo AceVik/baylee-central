@@ -35,6 +35,7 @@ const HEAD_TIME: Duration = Duration::from_secs(3);
 /// A bound local-only server. Drop before running to release the listener.
 /// Runtime connections are owned by a join set and aborted when the run future drops.
 pub struct DevelopmentServer {
+    mcp: super::McpConfig,
     listener: TcpListener,
     config: Config,
     address: SocketAddr,
@@ -52,6 +53,7 @@ impl DevelopmentServer {
         let listener = TcpListener::bind(config.listen()).await?;
         let address = listener.local_addr()?;
         Ok(Self {
+            mcp: super::McpConfig::default(),
             listener,
             config,
             address,
@@ -63,6 +65,13 @@ impl DevelopmentServer {
     #[must_use]
     pub const fn local_addr(&self) -> SocketAddr {
         self.address
+    }
+
+    /// Configure optional MCP routes. Only the dedicated operator socket can serve telemetry.
+    #[must_use]
+    pub fn with_mcp(mut self, config: super::McpConfig) -> Self {
+        self.mcp = config;
+        self
     }
 
     /// Serve until shutdown, then drain briefly and abort remaining connections.
@@ -93,7 +102,7 @@ impl DevelopmentServer {
     /// # Errors
     /// Rejects mismatched development endpoints, inadequate body capacity or listener failures.
     pub async fn run_with_identity(
-        self,
+        mut self,
         endpoint: &central_api::Endpoint,
         identity: std::sync::Arc<central_identity::IdentityService>,
         shutdown: impl Future<Output = ()>,
@@ -114,11 +123,31 @@ impl DevelopmentServer {
                 "native API requires its fixed body capacity",
             ));
         }
+        let stats = super::mcp::Telemetry::default();
+        let operator = if let Some(settings) = self.mcp.operator.take() {
+            let server = Self::bind(settings.config()?).await?;
+            let authority = HeaderValue::from_str(&server.local_addr().to_string())
+                .map_err(|_| io::Error::other("invalid local MCP authority"))?;
+            let router = super::boundary::with_routes(
+                authority,
+                super::mcp::REQUEST_BYTES,
+                server.config.concurrent_requests().get(),
+                super::mcp::operator(settings, stats.clone()),
+            );
+            Some((server, router))
+        } else {
+            None
+        };
         let app = super::boundary::with_routes(
             authority,
             self.config.request_bytes().get(),
             self.config.concurrent_requests().get(),
-            super::native::router(Arc::clone(&identity), endpoint.legacy_origin().is_some()),
+            super::native::router(
+                Arc::clone(&identity),
+                endpoint.legacy_origin().is_some(),
+                self.mcp.public,
+                stats,
+            ),
         );
         // The push sockets (`ws.rs`), and the periodic check of their sessions.
         let sockets = Sockets::new();
@@ -126,13 +155,19 @@ impl DevelopmentServer {
         // A report part may take its upload's time. On the heap: with the
         // sockets' set the serving future is large, and its callers' futures
         // hold it whole.
-        Box::pin(self.serve(
+        let native = Box::pin(self.serve(
             app,
             super::boundary::UPLOAD_TIME + CONNECTION,
             Some(sockets),
             shutdown,
-        ))
-        .await
+        ));
+        let Some((operator, router)) = operator else {
+            return native.await;
+        };
+        tokio::select! {
+            result=native=>result,
+            result=operator.run_router(router,CONNECTION,std::future::pending())=>result,
+        }
     }
 
     /// Serve the website's browser listener (`docs/web-accounts.md`): one
