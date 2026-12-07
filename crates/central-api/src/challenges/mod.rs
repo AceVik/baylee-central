@@ -103,7 +103,8 @@ pub enum AttemptState {
     Won,
     /// Verified defeat or draw.
     Lost,
-    /// The player deliberately gave up.
+    /// The player deliberately gave up, or began another task of the kind while this one's
+    /// period had ended before the host claimed it.
     Abandoned,
     /// The host confirmed a technical failure; no failed-attempt penalty.
     Void,
@@ -199,7 +200,9 @@ pub enum Request {
         /// Exclusive UUID cursor returned by the previous page.
         after: Option<[u8; 16]>,
     },
-    /// Reserve once before the host reveals private information.
+    /// Reserve once before the host reveals private information. An unclaimed reservation
+    /// of the same kind at another task whose period has ended is abandoned; any other
+    /// active attempt of the kind conflicts.
     Begin {
         /// Task identity.
         challenge: [u8; 16],
