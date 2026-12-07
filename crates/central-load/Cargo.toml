@@ -15,7 +15,7 @@ central-api = { path = "../central-api", version = "=0.1.0" }
 central-client = { path = "../central-client", version = "=0.1.0" }
 central-crypto = { path = "../central-crypto", version = "=0.1.0" }
 serde = { version = "=1.0.229", features = ["derive"] }
-serde_json = "=1.0.154"
+serde_json = "=1.0.157"
 getrandom = "=0.4.3"
 zeroize = { version = "=1.9.2", features = ["alloc", "derive"] }
 # The push socket's opening handshake (RFC 6455 §4.1), as central-http answers it.

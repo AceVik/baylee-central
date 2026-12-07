@@ -16,7 +16,7 @@ workspace = true
 [dependencies]
 central-api = { path = "../central-api", version = "=0.1.0" }
 serde = { version = "=1.0.229", features = ["derive"] }
-serde_json = "=1.0.154"
+serde_json = "=1.0.157"
 # The ECB's daily reference rates are XML. Safe Rust (forbid(unsafe_code)),
 # no DTD, a bounded document: docs/security-assurance.md, "Donations".
 roxmltree = { version = "=0.21.2", default-features = false, features = ["std"] }
