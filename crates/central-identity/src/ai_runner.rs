@@ -88,4 +88,16 @@ impl IdentityService {
     pub async fn relay_runner(&self, session: &Token) -> Result<Option<[u8; 16]>, Error> {
         self.store.relay_runner(session).await
     }
+
+    /// Require a live runner session for an account whose immutable AI kind
+    /// permits delegating its assigned seat to a language model.
+    ///
+    /// # Errors
+    /// Rejects another kind of account, expired or withdrawn authority and storage failures.
+    pub async fn model_relay_runner(&self, session: &Token) -> Result<[u8; 16], Error> {
+        self.store
+            .model_relay_runner(session)
+            .await?
+            .ok_or(Error::Rejected)
+    }
 }

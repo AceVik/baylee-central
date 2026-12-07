@@ -1,6 +1,6 @@
 //! Fixed authenticated seat operations forwarded through Central. The
 //! selected host never receives a player's network address or Central session.
-use super::{Id, SetupBytes};
+use super::{Fence, Id, SetupBytes};
 use crate::Error;
 use crate::private_bytes::PrivateBytes;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -85,6 +85,14 @@ pub enum Call {
         #[doc = "Host's seat capability."]
         seat_token: Secret,
     },
+    /// Ask an enrolled model runner for a transferable one-use admission to
+    /// its own already-approved, bound seat. The worker receives no session.
+    ModelHandoff {
+        #[doc = "Current engine game."]
+        game: Id,
+        #[doc = "Opaque Central seat handle obtained on the runner's own session."]
+        seat_token: Secret,
+    },
 }
 
 impl Call {
@@ -95,7 +103,7 @@ impl Call {
             Self::Reclaim { bearer, game } => {
                 bearer.is_capability() && super::validation::uuid(game)
             }
-            Self::SocketTicket { seat_token, game } => {
+            Self::SocketTicket { seat_token, game } | Self::ModelHandoff { seat_token, game } => {
                 seat_token.is_capability() && super::validation::uuid(game)
             }
         }
@@ -118,4 +126,24 @@ pub enum Reply {
         #[doc = "Short-lived Central-only ticket."]
         ticket: Secret,
     },
+    /// The scoped handoff of a model runner's single seat.
+    ModelHandoff {
+        #[doc = "One socket admission and the assignment it belongs to."]
+        handoff: ModelHandoff,
+    },
+}
+
+/// One model worker's assignment at the runner's configured Central.
+/// Present only the ticket as the first binary frame on `/v1/ranked/socket`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ModelHandoff {
+    /// Match and primary generation authorized by Central.
+    pub fence: Fence,
+    /// The bound engine game.
+    pub game: Id,
+    /// This AI's zero-based Ranked seat.
+    pub seat: u8,
+    /// Single-use Central socket ticket, valid at most 15 seconds.
+    pub ticket: Secret,
 }

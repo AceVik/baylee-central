@@ -6,6 +6,7 @@ mod upstream;
 
 use crate::{
     in_flight::Client,
+    mcp::{HandoffEvent, Telemetry},
     relay::{Grant, Relay},
     ws,
 };
@@ -97,7 +98,7 @@ async fn serve(
         return;
     };
     tokio::select! {
-        ()=play(grant,&identity,client)=>{},
+        ()=play(grant,&identity,client,&relay.telemetry)=>{},
         ()=replaced.wait()=>{},
     }
 }
@@ -114,7 +115,12 @@ fn budget(grant: &Grant, place: &mut ws::Seat) -> Option<ws::Replaced> {
     }
 }
 
-async fn play(mut grant: Grant, identity: &IdentityService, client: TokioIo<Upgraded>) {
+async fn play(
+    mut grant: Grant,
+    identity: &IdentityService,
+    client: TokioIo<Upgraded>,
+    telemetry: &Telemetry,
+) {
     let Ok(Ok(mut host)) = timeout(DIAL_TIME, upstream::open(&grant)).await else {
         return;
     };
@@ -122,12 +128,17 @@ async fn play(mut grant: Grant, identity: &IdentityService, client: TokioIo<Upgr
     if !live(&grant, identity).await {
         return;
     }
+    if grant.model_handoff {
+        telemetry.handoff(HandoffEvent::Opened);
+    }
     let (native_read, native_write) = tokio::io::split(client);
     let (gateway_read, gateway_write) = tokio::io::split(&mut host.io);
     tokio::select! {
         _=frames::forward(native_read,gateway_write,frames::From::Native)=>{},
         _=frames::forward(gateway_read,native_write,frames::From::Gateway)=>{},
-        ()=revoked(&grant,identity)=>{},
+        ()=revoked(&grant,identity)=>{
+            if grant.model_handoff {telemetry.handoff(HandoffEvent::AuthorizationEnded);}
+        },
     }
 }
 async fn live(grant: &Grant, identity: &IdentityService) -> bool {

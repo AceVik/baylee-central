@@ -1,12 +1,13 @@
 //! The native ranked relay. Only Central chooses the upstream. No client address,
 //! ambient headers or Central credential enter the upstream HTTP or socket handshake.
+use crate::mcp::{HandoffEvent, Telemetry};
 use central_api::{
     Error, Token,
     ranked::{
         self, Id,
         replica::{
             Fence, SeatRequest, SeatResponse,
-            relay::{Call, Reply, Secret},
+            relay::{Call, ModelHandoff, Reply, Secret},
         },
     },
     wire::{Request, Response},
@@ -61,6 +62,7 @@ pub(crate) struct Grant {
     /// for every other session. Nothing the client sends sets it: the client
     /// holds a random handle, and this stays in Central's memory.
     pub(crate) runner: Option<[u8; 16]>,
+    pub(crate) model_handoff: bool,
     fence: Fence,
     // Revalidate the signed session's expiration, revocation and scoped route on each renewal.
     authorization: Zeroizing<String>,
@@ -83,6 +85,7 @@ impl Grant {
             development: false,
             upstream_ticket: Zeroizing::new("a".repeat(64)),
             runner,
+            model_handoff: false,
             fence: Fence {
                 match_id,
                 generation: 0,
@@ -92,24 +95,68 @@ impl Grant {
     }
 
     pub(crate) async fn current(&self, identity: &IdentityService) -> bool {
-        let Ok(session @ Presented::Session(_)) = identity.present(&self.authorization, None)
-        else {
+        let Ok(session) = identity.present(&self.authorization, None) else {
             return false;
         };
+        let Presented::Session(owner) = &session else {
+            return false;
+        };
+        if self.model_handoff
+            && !identity
+                .model_relay_runner(owner)
+                .await
+                .is_ok_and(|id| Some(id) == self.runner)
+        {
+            return false;
+        }
         matches!(route(identity, &session, None, self.fence).await, Ok(route) if route.origin == self.origin && route.game == Some(self.game) && route.seat == self.seat)
     }
 }
 
 #[derive(Clone)]
 pub(crate) struct Relay {
+    pub(crate) telemetry: Telemetry,
     vault: capabilities::Vault,
     requests: Arc<Semaphore>,
     development: bool,
 }
 
+/// Authenticate the delegated worker's audience before consuming any seat
+/// handle. The existing upstream transport receives an ordinary socket call.
+async fn worker_call(
+    identity: &IdentityService,
+    owner: &Token,
+    call: Call,
+) -> Result<(Call, Option<Id>), Error> {
+    match call {
+        Call::ModelHandoff { game, seat_token } => Ok((
+            Call::SocketTicket { game, seat_token },
+            Some(identity.model_relay_runner(owner).await?),
+        )),
+        other => Ok((other, None)),
+    }
+}
+
 impl Relay {
-    pub(crate) fn new(development: bool) -> Self {
+    /// Identify an ordinary relay for shared capacity. A delegated relay must
+    /// still have the same model runner it proved before the upstream request.
+    async fn confirmed_runner(
+        identity: &IdentityService,
+        owner: &Token,
+        model: Option<Id>,
+    ) -> Result<Option<Id>, Error> {
+        if let Some(expected) = model {
+            if identity.model_relay_runner(owner).await? != expected {
+                return Err(Error::Rejected);
+            }
+            return Ok(Some(expected));
+        }
+        Ok(identity.relay_runner(owner).await.unwrap_or(None))
+    }
+
+    pub(crate) fn new(development: bool, telemetry: Telemetry) -> Self {
         Self {
+            telemetry,
             vault: capabilities::Vault::default(),
             requests: Arc::new(Semaphore::new(64)),
             development,
@@ -129,6 +176,9 @@ impl Relay {
         fence: Fence,
         call: Call,
     ) -> Result<Response, Error> {
+        if matches!(call, Call::ModelHandoff { .. }) {
+            self.telemetry.handoff(HandoffEvent::Request);
+        }
         let Some(session @ Presented::Session(owner)) = presented else {
             return Err(Error::Rejected);
         };
@@ -138,6 +188,7 @@ impl Relay {
             .try_acquire_owned()
             .map_err(|_| Error::Busy)?;
         let before = route(identity, session, place, fence).await?;
+        let (call, model_runner) = worker_call(identity, owner, call).await?;
         let scope = capabilities::Scope::new(owner, fence, &before);
         let call = self.vault.authorize(&scope, before.game, call)?;
         let admission = if matches!(call, Call::Admit { .. }) {
@@ -187,10 +238,7 @@ impl Relay {
                 if after.game != Some(game) {
                     return Err(Error::Conflict);
                 }
-                // Central's own word on whose relay this is, never the client's.
-                // Unanswered, it is no runner's: the socket keeps the address's
-                // budget, the stricter one, and a person's ticket is not lost.
-                let runner = identity.relay_runner(owner).await.unwrap_or(None);
+                let runner = Self::confirmed_runner(identity, owner, model_runner).await?;
                 let grant = Grant {
                     origin: after.origin,
                     game,
@@ -198,11 +246,23 @@ impl Relay {
                     development,
                     upstream_ticket: Zeroizing::new(ticket.expose().to_owned()),
                     runner,
+                    model_handoff: model_runner.is_some(),
                     fence,
                     authorization: Zeroizing::new(authorization.to_owned()),
                 };
-                Reply::Socket {
-                    ticket: self.vault.issue(grant, ttl)?,
+                let ticket = self.vault.issue(grant, ttl)?;
+                if model_runner.is_some() {
+                    self.telemetry.handoff(HandoffEvent::Issued);
+                    Reply::ModelHandoff {
+                        handoff: ModelHandoff {
+                            fence,
+                            game,
+                            seat: after.seat,
+                            ticket,
+                        },
+                    }
+                } else {
+                    Reply::Socket { ticket }
                 }
             }
         };

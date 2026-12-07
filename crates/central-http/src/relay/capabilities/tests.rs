@@ -181,6 +181,7 @@ async fn idle_expiry_clears_handles_and_socket_grants() {
         development: false,
         upstream_ticket: zeroize::Zeroizing::new(private('a').expose().to_owned()),
         runner: None,
+        model_handoff: false,
         fence: scope.fence,
         authorization: zeroize::Zeroizing::new("synthetic".into()),
     };

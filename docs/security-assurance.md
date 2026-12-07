@@ -14,6 +14,18 @@ need a written rationale. Source: https://github.com/OWASP/ASVS/tree/v5.0.0
 
 [Central MCP](mcp.md) records the opt-in public read surface, isolated local operator scope and verification of its transport boundaries.
 
+The [model runner handoff](ai-players.md#delegating-an-already-assigned-model-seat)
+uses the native ranked relay. The design pass identified the risk of exposing a
+local-opponent game to a model worker and bound delegation to the immutable
+model kind. The implementation pass checked the listed runner, both players'
+host approval, generation and seat-scoped capability before issuance, and the
+live parent authority again during play. The adversarial fixture exercises an
+ordinary house runner, stale generation, duplicate seat exchange, replay of a
+spent socket ticket, and withdrawal before redemption and during play. The
+SDK checks the returned fence, game, seat and ticket. The synthetic gateway
+uses the already pinned Base64 and SHA-1 crates for the RFC 6455 handshake.
+Production dependency selections stay the same.
+
 The trust boundaries and reproducible checks for two-host ranked games are in the [ranked replication assurance record](ranked-replication-assurance.md).
 
 The separate native Tower identity scope is recorded in

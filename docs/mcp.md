@@ -99,3 +99,9 @@ verified removal of its database container.
 These are nearest-rank percentiles of curl's total request time on macOS, with a
 fresh local TCP connection per request and concurrent workspace builds. The timed
 tool-list requests performed no database reads.
+
+An approved model runner can pass its assigned Ranked socket to a worker using
+the native control plane. Its worker receives a one-use seat ticket. The
+operator telemetry tool also reports four aggregate lifecycle counts for this
+handoff. Private account access over MCP still requires a purpose-bound issuer,
+explicit consent, resource discovery and revocation. [Model seat handoff](ai-players.md#delegating-an-already-assigned-model-seat)
