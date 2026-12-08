@@ -81,6 +81,16 @@ async fn begin(
         return Err(Error::Conflict);
     }
     let period = challenge.description.period;
+    // A reservation has shown no hand. One left at another task whose period has ended would
+    // lock its kind forever: starting a task gives it up without penalty, as `abandon` would.
+    // A reservation at a live task and every claimed game still block below.
+    db.execute_raw(statement(
+        "UPDATE central_identity.challenge_attempts a SET state='abandoned',finished_at=pg_catalog.clock_timestamp()
+         FROM central_identity.challenges c WHERE a.account_id=$1 AND a.kind=$2 AND a.state='reserved'
+         AND a.challenge_id<>$3 AND c.id=a.challenge_id
+         AND c.ends_at<=floor(extract(epoch FROM pg_catalog.clock_timestamp()))",
+        vec![me.into(), period.kind.name().into(), uuid(challenge.id).into()],
+    )).await.map_err(unavailable)?;
     if db
         .query_one_raw(statement(
             "SELECT id FROM central_identity.challenge_attempts WHERE account_id=$1 AND kind=$2
