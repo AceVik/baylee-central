@@ -38,7 +38,12 @@ struct Native {
 /// The account listener's routes. `deployed` is the listener behind the
 /// public name's proxy: there a request without the proxy's address is
 /// counted and reported, never refused (`unplaced.rs`).
-pub(crate) fn router(identity: Arc<IdentityService>, deployed: bool) -> Router {
+pub(crate) fn router(
+    identity: Arc<IdentityService>,
+    deployed: bool,
+    mcp_public: bool,
+    stats: super::mcp::Telemetry,
+) -> Router {
     let budgets: Arc<Mutex<Budgets>> = Arc::default();
     let unplaced: Option<Arc<Unplaced>> = deployed.then(Arc::default);
     // Reports (`docs/reports.md`, `reports.rs`): a gateway's, and what a
@@ -49,6 +54,18 @@ pub(crate) fn router(identity: Arc<IdentityService>, deployed: bool) -> Router {
         unplaced.clone(),
     );
     let advent = super::advent::router(Arc::clone(&identity), unplaced.clone());
+    let mcp = if mcp_public {
+        super::mcp::public(
+            super::mcp::Public {
+                identity: identity.clone(),
+                budgets: budgets.clone(),
+            },
+            stats,
+            unplaced.clone(),
+        )
+    } else {
+        Router::new()
+    };
     Router::new()
         .route("/v1/native", post(call))
         .merge(advent)
@@ -70,6 +87,7 @@ pub(crate) fn router(identity: Arc<IdentityService>, deployed: bool) -> Router {
             budgets,
             unplaced,
         })
+        .merge(mcp)
 }
 
 /// The client address the boundary attached, if it knows one; `unplaced` is
@@ -309,17 +327,7 @@ async fn process(
 ) -> Result<Vec<u8>, Error> {
     let presented = presented(&native.identity, headers, from.map(Place::from))?;
     let request = central_api::decode(body)?;
-    if let Some(client) = from {
-        // The guard is gone before anything is awaited.
-        let charged = native
-            .budgets
-            .lock()
-            .map_err(|_| Error::Unavailable)?
-            .charge(&request, client, Instant::now());
-        if !charged {
-            return Err(Error::Busy);
-        }
-    }
+    super::addresses::charge(&native.budgets, &request, from)?;
     let place = from.map(Place::from);
     let mut response = match request {
         wire::Request::Ranked {

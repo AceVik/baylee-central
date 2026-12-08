@@ -1,5 +1,7 @@
 # Deployed operation
 
+Optional public MCP reads and local operator telemetry are configured through the service's stdin document. See [Central MCP](mcp.md).
+
 The offline campaign operator procedure is in [private Advent provisioning](advent-provisioning.md).
 
 This runbook covers the deployed launcher and its database connector. It is an

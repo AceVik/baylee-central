@@ -139,6 +139,23 @@ impl Budgets {
     }
 }
 
+/// Native and MCP calls share the same address budget and identity-service caches.
+pub(crate) fn charge(
+    budgets: &std::sync::Mutex<Budgets>,
+    request: &Request,
+    client: Option<Client>,
+) -> Result<(), central_api::Error> {
+    if let Some(client) = client
+        && !budgets
+            .lock()
+            .map_err(|_| central_api::Error::Unavailable)?
+            .charge(request, client, Instant::now())
+    {
+        return Err(central_api::Error::Busy);
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

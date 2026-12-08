@@ -800,6 +800,7 @@ dependencies = [
  "getrandom 0.4.3",
  "sea-orm",
  "serde",
+ "serde_json",
  "tokio",
  "zeroize",
 ]
@@ -861,7 +862,9 @@ dependencies = [
  "hyper-util",
  "rustls",
  "serde",
+ "serde_json",
  "sha1",
+ "subtle",
  "tokio",
  "tower",
  "tower-http",

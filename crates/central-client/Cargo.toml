@@ -19,6 +19,7 @@ central-crypto = { path = "../central-crypto", version = "=0.1.0" }
 zeroize = { version = "=1.9.2", features = ["alloc", "derive"] }
 
 [dev-dependencies]
+serde_json = "=1.0.157"
 central-assistant = { path = "../central-assistant", version = "=0.1.0" }
 # The tests verify tokens as a gateway does, and sign as Central does.
 central-crypto = { path = "../central-crypto", version = "=0.1.0", features = ["jwt", "server"] }

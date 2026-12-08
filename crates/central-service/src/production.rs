@@ -78,6 +78,8 @@ impl Database {
 #[derive(Deserialize, Zeroize, ZeroizeOnDrop)]
 #[serde(deny_unknown_fields)]
 struct Service {
+    #[serde(default)]
+    mcp: central_http::McpConfig,
     listen: String,
     /// Sole trusted HTTPS Tower authority; absent disables Tower identity access.
     #[serde(default)]
@@ -156,6 +158,14 @@ impl Pictures {
 #[serde(deny_unknown_fields)]
 struct Push {
     vapid_key: Vec<u8>,
+}
+
+impl Push {
+    fn sender(&self) -> Result<Arc<central_push::Sender>, ()> {
+        central_push::Sender::new(&self.vapid_key, "https://baylee.app/contact".into())
+            .map(Arc::new)
+            .map_err(|_| ())
+    }
 }
 
 /// The legacy store's login: the `central_legacy` role, never the runtime's.
@@ -327,21 +337,15 @@ async fn serve() -> Result<(), ()> {
     let bytes = read_settings()?;
     let mut settings: Service = parse(&bytes)?;
     drop(bytes);
-    let push = settings
-        .push
-        .as_ref()
-        .map(|push| {
-            central_push::Sender::new(&push.vapid_key, "https://baylee.app/contact".into())
-                .map(Arc::new)
-        })
-        .transpose()
-        .map_err(|_| ())?;
+    let push = settings.push.as_ref().map(Push::sender).transpose()?;
     let outside = outside(&mut settings)?;
     let (donations, plan) = funding(&mut settings)?;
     // A signing key that does not restore stops the start here too.
     let tokens = settings.token_keys.keys()?;
     let endpoint = Endpoint::live();
     let (config, browser) = listener_configs(&settings)?;
+    let mcp = std::mem::take(&mut settings.mcp);
+    mcp.validate().map_err(|_| ())?;
     let keys = ServerKeys::from_secret_bytes(&settings.opaque_setup).map_err(|_| ())?;
     let official = super::gateway_push::official_pin(settings.official_address.as_deref())?;
     let database = settings.database.server()?;
@@ -397,7 +401,10 @@ async fn serve() -> Result<(), ()> {
         let mail = super::mail::run(identity.clone(), stop.subscribe());
         let funding = super::funding::run(identity.clone(), plan, stop.subscribe());
         let assistant = super::assistant::run(identity.clone(), stop.subscribe());
-        let native = server.run_with_identity(&endpoint, identity.clone(), stopped(&stop));
+        let native =
+            server
+                .with_mcp(mcp)
+                .run_with_identity(&endpoint, identity.clone(), stopped(&stop));
         let revocations = super::gateway_push::run(identity.clone(), official, stop.subscribe());
         let browser = browser
             .map(|browser| browser.run_browser(identity, BrowserOrigin::live(), stopped(&stop)));
@@ -430,6 +437,7 @@ async fn serve() -> Result<(), ()> {
 /// service from starting stops this.
 fn configured(bytes: &[u8]) -> Result<(), ()> {
     let mut settings: Service = parse(bytes)?;
+    settings.mcp.validate().map_err(|_| ())?;
     if let Some(origin) = &settings.tower_origin {
         central_api::gateway::validate_origin(origin, false).map_err(|_| ())?;
         if origin == central_api::LIVE_ORIGIN {
@@ -437,8 +445,7 @@ fn configured(bytes: &[u8]) -> Result<(), ()> {
         }
     }
     if let Some(push) = &settings.push {
-        central_push::Sender::new(&push.vapid_key, "https://baylee.app/contact".into())
-            .map_err(|_| ())?;
+        push.sender()?;
     }
     outside(&mut settings)?;
     funding(&mut settings)?;

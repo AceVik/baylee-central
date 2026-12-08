@@ -12,6 +12,8 @@ need a written rationale. Source: https://github.com/OWASP/ASVS/tree/v5.0.0
 
 ## Three-pass method for every security milestone
 
+[Central MCP](mcp.md) records the opt-in public read surface, isolated local operator scope and verification of its transport boundaries.
+
 The trust boundaries and reproducible checks for two-host ranked games are in the [ranked replication assurance record](ranked-replication-assurance.md).
 
 The separate native Tower identity scope is recorded in

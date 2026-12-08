@@ -17,6 +17,8 @@ use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
 #[derive(Deserialize, Zeroize, ZeroizeOnDrop)]
 #[serde(deny_unknown_fields)]
 struct Settings {
+    #[serde(default)]
+    mcp: central_http::McpConfig,
     endpoint: String,
     gateway: String,
     /// Separate loopback Tower authority; absent disables Tower identity access.
@@ -69,6 +71,16 @@ struct Settings {
 }
 
 impl Settings {
+    fn account_listener(&self) -> Result<(Endpoint, Config), ()> {
+        let endpoint = Endpoint::development(&self.endpoint).map_err(|_| ())?;
+        let listen = endpoint.origin().strip_prefix("http://").ok_or(())?;
+        let config = Config::from_pairs([
+            ("BAYLEE_CENTRAL_LISTEN", listen),
+            ("BAYLEE_CENTRAL_REQUEST_BYTES", "1056768"),
+        ])
+        .map_err(|_| ())?;
+        Ok((endpoint, config))
+    }
     fn identity_destinations(
         &self,
         identity: IdentityService,
@@ -203,13 +215,9 @@ fn read_settings() -> Result<Settings, ()> {
 
 async fn serve() -> Result<(), ()> {
     let mut settings = read_settings()?;
-    let endpoint = Endpoint::development(&settings.endpoint).map_err(|_| ())?;
-    let listen = endpoint.origin().strip_prefix("http://").ok_or(())?;
-    let config = Config::from_pairs([
-        ("BAYLEE_CENTRAL_LISTEN", listen),
-        ("BAYLEE_CENTRAL_REQUEST_BYTES", "1056768"),
-    ])
-    .map_err(|_| ())?;
+    let mcp = std::mem::take(&mut settings.mcp);
+    mcp.validate().map_err(|_| ())?;
+    let (endpoint, config) = settings.account_listener()?;
     let keys = ServerKeys::from_secret_bytes(&settings.opaque_setup).map_err(|_| ())?;
     let database = DevConfig::new(
         settings.database_port,
@@ -278,7 +286,10 @@ async fn serve() -> Result<(), ()> {
         let (stop, _) = watch::channel(false);
         let mail = super::mail::run(identity.clone(), stop.subscribe());
         let assistant = super::assistant::run(identity.clone(), stop.subscribe());
-        let native = server.run_with_identity(&endpoint, identity.clone(), stopped(&stop));
+        let native =
+            server
+                .with_mcp(mcp)
+                .run_with_identity(&endpoint, identity.clone(), stopped(&stop));
         let browser =
             browser.map(|(browser, site)| browser.run_browser(identity, site, stopped(&stop)));
         let interrupted = async {
