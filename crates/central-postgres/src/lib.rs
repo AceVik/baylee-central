@@ -13,6 +13,7 @@ pub mod advent_import;
 pub mod cards_import;
 mod connection;
 mod legacy;
+pub use accounts::mcp_oauth;
 mod pending;
 pub use accounts::ai::operator::{
     AiApplied, AiPlan, AiPlayerPlan, AiSettingsPlan, PlanFault, PlayerApplied, PlayerOutcome,

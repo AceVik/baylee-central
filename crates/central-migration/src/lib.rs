@@ -35,7 +35,7 @@ macro_rules! migrations {
 
 /// Every migration, in the order they are applied. Append only: a database records
 /// the names it ran, and one it ran is never run again or removed.
-const MIGRATIONS: [Migration; 61] = migrations![
+const MIGRATIONS: [Migration; 63] = migrations![
     "m20261019_000001_pending_accounts",
     "m20261019_000002_native_accounts",
     "m20261019_000003_ticket_purpose",
@@ -97,6 +97,8 @@ const MIGRATIONS: [Migration; 61] = migrations![
     "m20261204_000060_assistant_local_servers",
     "m20261204_000062_assistant_anthropic",
     "m20261204_000063_assistant_wider_limits",
+    "m20261207_000064_mcp_account_grants",
+    "m20261207_000065_mcp_code_redemption",
 ];
 
 /// The history table exactly as `sea-orm-migration` 2.0.4 created it
@@ -220,7 +222,7 @@ mod tests {
 
     #[test]
     fn the_list_is_ordered_unique_and_shaped() {
-        assert_eq!(MIGRATIONS.len(), 61);
+        assert_eq!(MIGRATIONS.len(), 63);
         for pair in MIGRATIONS.windows(2) {
             // the history is read in this order, so the list must be in it too
             assert!(pair[0].name < pair[1].name, "{}", pair[1].name);
@@ -252,7 +254,10 @@ mod tests {
     #[test]
     fn only_the_list_s_beginning_is_a_history() {
         let all: Vec<&str> = MIGRATIONS.iter().map(|m| m.name).collect();
-        assert_eq!(pending(&[], &MIGRATIONS).map(<[_]>::len), Some(61));
+        assert_eq!(
+            pending(&[], &MIGRATIONS).map(<[_]>::len),
+            Some(MIGRATIONS.len())
+        );
         assert_eq!(
             pending(&recorded(&all[..31]), &MIGRATIONS).map(|rest| rest[0].name),
             Some("m20261119_000033_presence")
@@ -633,7 +638,8 @@ mod tests {
     #[test]
     fn assistant_wider_limits_migration_only_widens_the_nine_checks() {
         let m = MIGRATIONS
-            .last()
+            .iter()
+            .find(|m| m.name == "m20261204_000063_assistant_wider_limits")
             .expect("assistant limits migration is present");
         assert_eq!(m.name, "m20261204_000063_assistant_wider_limits");
         let created = MIGRATIONS

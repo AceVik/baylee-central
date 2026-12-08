@@ -39,13 +39,9 @@ fn real_native_login_restore_migration_and_adversarial_paths() {
             "CENTRAL_TEST_RUNTIME_PASSWORD",
         )))
         .unwrap();
-    let server = runtime
-        .block_on(DevelopmentServer::bind(central_policy_config()))
-        .unwrap();
+    let server = fixture_listener(&runtime, central_policy_config());
     let address = server.local_addr();
-    let browser = runtime
-        .block_on(DevelopmentServer::bind(browser_policy_config()))
-        .unwrap();
+    let browser = fixture_listener(&runtime, browser_policy_config());
     let browser_address = browser.local_addr();
     let endpoint = Endpoint::development(&format!("http://{address}")).unwrap();
     let bridge = Token::generate().unwrap();
@@ -53,20 +49,22 @@ fn real_native_login_restore_migration_and_adversarial_paths() {
     // The mailer's place: no mail leaves the process (`support/email.rs`).
     let mailer = Arc::new(support::email::Recorder::default());
     let identity = serving(&store, &endpoint, &keys, &bridge, mailer.clone());
+    let (mcp, consent) = test_registration();
     let (stop_browser, browser_stopped) = oneshot::channel();
-    let browser_task =
-        runtime.spawn(
-            browser.run_browser(identity.clone(), BrowserOrigin::live(), async {
-                let _ = browser_stopped.await;
-            }),
-        );
+    let browser_task = runtime.spawn(browser.with_mcp(consent).run_browser(
+        identity.clone(),
+        BrowserOrigin::live(),
+        async {
+            let _ = browser_stopped.await;
+        },
+    ));
     let (stop, stopped) = oneshot::channel();
     // The service itself as well, for a flood that no socket makes in one
     // instant (`support/strangers.rs`).
     let (service, serving_endpoint) = (identity.clone(), endpoint.clone());
     let task = runtime.spawn(async move {
         server
-            .with_mcp(central_api::decode(br#"{"public":true}"#).unwrap())
+            .with_mcp(mcp)
             .run_with_identity(&serving_endpoint, identity, async {
                 let _ = stopped.await;
             })
@@ -409,4 +407,16 @@ fn object_round_trip(http: &Http, identity: Identity, first: &Session) {
         Err(Error::Conflict)
     );
     another_device.logout(http).unwrap();
+}
+fn test_registration() -> (central_http::McpConfig, central_http::McpConfig) {
+    let mut mcp:central_http::McpConfig=central_api::decode(br#"{"public":true,"account":{"client_id":"test-app","client_name":"Fixture Reader","redirect_uri":"http://127.0.0.1:8899/callback"}}"#).unwrap();
+    mcp.validate().unwrap();
+    let consent = mcp.bind_consent(Some(&BrowserOrigin::live())).unwrap();
+    (mcp, consent)
+}
+fn fixture_listener(
+    runtime: &Runtime,
+    config: central_policy::config::Config,
+) -> DevelopmentServer {
+    runtime.block_on(DevelopmentServer::bind(config)).unwrap()
 }

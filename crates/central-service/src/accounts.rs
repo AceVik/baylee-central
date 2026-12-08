@@ -1,8 +1,5 @@
 //! Explicit synthetic development service; secret configuration arrives over stdin, never argv.
-use super::{
-    gateway_push::TokenKeyConfig,
-    listeners::{stopped, together},
-};
+use super::{gateway_push::TokenKeyConfig, listeners};
 use central_api::{Endpoint, Token};
 use central_crypto::opaque::server::ServerKeys;
 use central_http::{BROWSER_REQUEST_BYTES, BrowserOrigin, DevelopmentServer};
@@ -286,17 +283,19 @@ async fn serve() -> Result<(), ()> {
         let (stop, _) = watch::channel(false);
         let mail = super::mail::run(identity.clone(), stop.subscribe());
         let assistant = super::assistant::run(identity.clone(), stop.subscribe());
-        let native =
-            server
-                .with_mcp(mcp)
-                .run_with_identity(&endpoint, identity.clone(), stopped(&stop));
-        let browser =
-            browser.map(|(browser, site)| browser.run_browser(identity, site, stopped(&stop)));
         let interrupted = async {
             let _ = tokio::signal::ctrl_c().await;
         };
         let (result, (), ()) = tokio::join!(
-            together(&stop, native, browser, interrupted),
+            Box::pin(listeners::accounts(
+                server,
+                browser,
+                mcp,
+                identity,
+                &endpoint,
+                &stop,
+                interrupted
+            )),
             mail,
             assistant
         );

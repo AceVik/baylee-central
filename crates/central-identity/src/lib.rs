@@ -20,6 +20,21 @@ use std::{
 use subtle::ConstantTimeEq;
 use tokio::sync::Semaphore;
 
+/// The private MCP authorization service's bounded PostgreSQL operations.
+pub use central_postgres::mcp_oauth;
+impl IdentityService {
+    /// Authority restricted to browser-approved private account MCP grants.
+    #[must_use]
+    pub const fn mcp_grants(&self) -> mcp_oauth::Grants<'_> {
+        self.store.mcp_grants()
+    }
+    /// Canonical native issuer, selected from trusted startup configuration.
+    #[must_use]
+    pub fn issuer_origin(&self) -> &str {
+        &self.origin
+    }
+}
+
 mod admin;
 mod advent;
 mod ai_gate;

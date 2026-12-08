@@ -89,11 +89,12 @@ fn upload(request: &Request) -> bool {
     request.method() == Method::PUT && request.uri().path().starts_with("/v1/reports/")
 }
 
-/// A report route's other request: its handler knows its credential to be
-/// good before it has the body read ([`Unread`]).
+/// These handlers authenticate the request before reading its body ([`Unread`]).
 fn deferred(request: &Request) -> bool {
     let path = request.uri().path();
-    path == "/v1/reports" || path.starts_with("/v1/reports/")
+    path == "/v1/reports"
+        || path.starts_with("/v1/reports/")
+        || (request.method() == Method::POST && matches!(path, "/mcp/operator" | "/mcp/account"))
 }
 
 /// The answer that refuses a body: its status and its fixed text.
@@ -125,7 +126,13 @@ impl Unread {
 /// (`native.rs`) have a small bound of their own, every other request the
 /// listener's.
 fn limit(state: &Boundary, request: &Request) -> usize {
-    if matches!(request.uri().path(), "/mcp" | "/mcp/operator") {
+    if matches!(request.uri().path(), "/oauth/token" | "/oauth/revoke") {
+        return 8192;
+    }
+    if matches!(
+        request.uri().path(),
+        "/mcp" | "/mcp/operator" | "/mcp/account"
+    ) {
         return super::mcp::REQUEST_BYTES;
     }
     if request.uri().path() == super::native::KOFI_PATH {

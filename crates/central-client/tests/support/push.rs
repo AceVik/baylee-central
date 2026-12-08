@@ -152,6 +152,16 @@ pub(super) fn dial(http: &Http, bearer: &str) -> Result<Socket, Refused> {
     )
 }
 
+pub(super) fn ranked_cookie_refused(http: &Http) {
+    let result = dial_with(
+        http.address,
+        "GET /v1/ranked/socket HTTP/1.1",
+        &handshake(None, "Cookie: synthetic=ignored\r\n"),
+        b"",
+    );
+    assert_eq!(result.err().unwrap().status, 400);
+}
+
 /// Present a single-use ticket on Central's ranked socket and wait until the
 /// synthetic gateway ends the opening or Central refuses the grant.
 pub(super) fn ranked_ticket(http: &Http, ticket: &str) -> Socket {

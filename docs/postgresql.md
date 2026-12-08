@@ -21,6 +21,12 @@ grants before starting the new service. There is no destructive down migration;
 failed migrations roll back and recovery after committed data requires a forward
 fix or a reviewed backup restore. See [the Tower boundary](tower-echoes.md).
 
+Migration 000064 adds three private MCP grant slots per browser session.
+Session replacement and deletion cascade, and an ordinary cookie refresh updates
+the session reference. The runtime can select, insert, update and delete in the
+dedicated table. The retention sweep removes expired grants. See [private
+account access](mcp.md#private-account-access).
+
 ## IDs and client-side encryption
 
 Use native `uuid` columns with `DEFAULT pg_catalog.uuidv7()` and primary/unique

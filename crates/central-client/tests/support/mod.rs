@@ -29,6 +29,7 @@ pub(super) mod gateways;
 pub(super) mod guessing;
 pub(super) mod legacy;
 pub(super) mod mcp;
+pub(super) mod mcp_account;
 pub(super) mod notifications;
 pub(super) mod pairing;
 pub(super) mod password;
@@ -235,12 +236,27 @@ impl Http {
         headers: &[(&str, &str)],
         body: &[u8],
     ) -> (u16, String, Vec<u8>) {
+        Self::raw_at(
+            self.address,
+            &self.address.to_string(),
+            start,
+            headers,
+            body,
+        )
+    }
+    pub(super) fn raw_at(
+        address: std::net::SocketAddr,
+        host: &str,
+        start: &str,
+        headers: &[(&str, &str)],
+        body: &[u8],
+    ) -> (u16, String, Vec<u8>) {
         pace();
-        let mut stream = TcpStream::connect_timeout(&self.address, Duration::from_secs(3)).unwrap();
+        let mut stream = TcpStream::connect_timeout(&address, Duration::from_secs(3)).unwrap();
         stream
             .set_read_timeout(Some(Duration::from_secs(10)))
             .unwrap();
-        write!(stream, "{start} HTTP/1.1\r\nHost: {}\r\n", self.address).unwrap();
+        write!(stream, "{start} HTTP/1.1\r\nHost: {host}\r\n").unwrap();
         for (name, value) in headers {
             write!(stream, "{name}: {value}\r\n").unwrap();
         }

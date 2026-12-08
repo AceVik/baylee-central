@@ -1,4 +1,4 @@
-use super::tools::Tool;
+use super::{Audience, tools::Tool};
 use serde::Serialize;
 use serde_json::{Value, json};
 use std::sync::Mutex;
@@ -30,10 +30,10 @@ struct Counts {
     output_bytes: u64,
     outcomes: Outcomes,
     latency_us_buckets: [u64; 9],
-    tool_calls: [u64; 6],
+    tool_calls: [u64; 7],
 }
 #[derive(Default)]
-pub(super) struct Stats(Mutex<[Counts; 2]>, Handoffs);
+pub(super) struct Stats(Mutex<[Counts; 3]>, Handoffs);
 
 #[derive(Default, Serialize)]
 struct Handoffs {
@@ -61,9 +61,9 @@ impl Stats {
         };
         counter.fetch_add(1, Ordering::Relaxed);
     }
-    pub(super) fn observe(
+    pub(super) fn observe<R>(
         &self,
-        operator: bool,
+        audience: &Audience<R>,
         outcome: Outcome,
         tool: Option<Tool>,
         elapsed: Duration,
@@ -74,7 +74,11 @@ impl Stats {
             .0
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let counts = &mut both[usize::from(operator)];
+        let counts = match audience {
+            Audience::Public(_) => &mut both[0],
+            Audience::Operator(_) => &mut both[1],
+            Audience::Account(_) => &mut both[2],
+        };
         counts.requests += 1;
         counts.input_bytes += input as u64;
         counts.output_bytes += output as u64;
@@ -97,11 +101,11 @@ impl Stats {
             .0
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let names: Vec<_> = Tool::allowed(false)
+        let names: Vec<_> = Tool::PUBLIC
             .iter()
-            .chain(Tool::allowed(true))
+            .chain([&Tool::Stats, &Tool::Account])
             .map(|tool| tool.name())
             .collect();
-        json!({"public":both[0],"operator":both[1],"latency_us_upper_bounds":MICROS,"tool_order":names,"model_handoffs":self.1})
+        json!({"public":both[0],"operator":both[1],"account":both[2],"latency_us_upper_bounds":MICROS,"tool_order":names,"model_handoffs":self.1})
     }
 }

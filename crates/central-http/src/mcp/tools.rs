@@ -12,24 +12,17 @@ pub(super) enum Tool {
     Seasons,
     Board,
     Stats,
+    Account,
 }
 
 impl Tool {
-    const PUBLIC: [Self; 5] = [
+    pub(super) const PUBLIC: [Self; 5] = [
         Self::Directory,
         Self::Figures,
         Self::Population,
         Self::Seasons,
         Self::Board,
     ];
-
-    pub(super) fn allowed(operator: bool) -> &'static [Self] {
-        if operator {
-            &[Self::Stats]
-        } else {
-            &Self::PUBLIC
-        }
-    }
 
     pub(super) fn name(self) -> &'static str {
         match self {
@@ -39,6 +32,7 @@ impl Tool {
             Self::Seasons => "central_ranked_seasons",
             Self::Board => "central_ranked_board",
             Self::Stats => "central_mcp_statistics",
+            Self::Account => "central_account_self",
         }
     }
 
@@ -75,6 +69,11 @@ impl Tool {
                     "after":{"type":"object","properties":{"elo":{"type":"integer"},"account":id,"deck":{"anyOf":[bytes(32),{"type":"null"}]}},"required":["elo","account"],"additionalProperties":false}
                 }),
                 vec!["format", "track", "league"],
+            ),
+            Self::Account => (
+                "Read your display name, player tag and the date your display name was set (Unix seconds).",
+                json!({}),
+                vec![],
             ),
             Self::Stats => (
                 "Read the process's completed MCP request counts, outcomes, bytes and latency histogram since startup.",
@@ -139,7 +138,7 @@ impl Tool {
                     players,
                 })
             }
-            Self::Stats => return None,
+            Self::Stats | Self::Account => return None,
         })
     }
 

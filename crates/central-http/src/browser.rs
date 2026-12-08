@@ -610,7 +610,7 @@ async fn ws_dial<A: Accounts>(
 
 /// The session cookie, when exactly one well-formed `__Host-central` is sent;
 /// anything else is no session.
-fn cookie(headers: &HeaderMap) -> Option<Token> {
+pub(crate) fn cookie(headers: &HeaderMap) -> Option<Token> {
     cookie_named(headers, COOKIE)
 }
 
