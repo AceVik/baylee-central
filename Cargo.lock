@@ -789,6 +789,7 @@ dependencies = [
 name = "central-client"
 version = "0.1.0"
 dependencies = [
+ "base64 0.23.1",
  "central-api",
  "central-assistant",
  "central-crypto",
@@ -801,6 +802,7 @@ dependencies = [
  "sea-orm",
  "serde",
  "serde_json",
+ "sha1",
  "tokio",
  "zeroize",
 ]

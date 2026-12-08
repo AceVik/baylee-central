@@ -60,7 +60,7 @@ pub(crate) fn router(
                 identity: identity.clone(),
                 budgets: budgets.clone(),
             },
-            stats,
+            stats.clone(),
             unplaced.clone(),
         )
     } else {
@@ -82,7 +82,7 @@ pub(crate) fn router(
         // protocol of ours, so it stands below the protocol's layer too.
         .route(KOFI_PATH, post(kofi))
         .with_state(Native {
-            relay: crate::relay::Relay::new(!deployed),
+            relay: crate::relay::Relay::new(!deployed, stats),
             identity,
             budgets,
             unplaced,

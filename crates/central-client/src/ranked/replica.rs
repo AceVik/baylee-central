@@ -1,5 +1,23 @@
 use super::{Error, Session, Token, Transport, api};
+use api::replica::relay::{Call, ModelHandoff, Reply, Secret};
 use api::replica::{HostRequest, HostResponse, Phase, SeatRequest, SeatResponse};
+
+fn relay_answer(fence: api::replica::Fence, call: &Call, reply: &Reply) -> bool {
+    match (call, reply) {
+        (Call::ModelHandoff { game, .. }, Reply::ModelHandoff { handoff }) => {
+            handoff.game == *game
+                && handoff.fence == fence
+                && handoff.seat < 2
+                && handoff.ticket.is_capability()
+        }
+        (Call::SocketTicket { .. }, Reply::Socket { ticket }) => ticket.is_capability(),
+        (
+            Call::Admit { .. } | Call::Play { .. } | Call::Reclaim { .. },
+            Reply::Http { status, body },
+        ) => (200..=599).contains(status) && (*status == 200 || body.is_none()),
+        _ => false,
+    }
+}
 
 pub(super) fn responds(
     request: &SeatRequest,
@@ -7,19 +25,9 @@ pub(super) fn responds(
     owner: Option<api::Id>,
 ) -> bool {
     match (request, response) {
-        (SeatRequest::Relay { call, .. }, SeatResponse::Relayed { reply }) => match (call, reply) {
-            (
-                api::replica::relay::Call::SocketTicket { .. },
-                api::replica::relay::Reply::Socket { ticket },
-            ) => ticket.is_capability(),
-            (
-                api::replica::relay::Call::Admit { .. }
-                | api::replica::relay::Call::Play { .. }
-                | api::replica::relay::Call::Reclaim { .. },
-                api::replica::relay::Reply::Http { status, body },
-            ) => (200..=599).contains(status) && (*status == 200 || body.is_none()),
-            _ => false,
-        },
+        (SeatRequest::Relay { call, fence }, SeatResponse::Relayed { reply }) => {
+            relay_answer(*fence, call, reply)
+        }
         (SeatRequest::RelayRoute { .. }, SeatResponse::RelayRoute { seat, .. }) => *seat < 2,
         (
             SeatRequest::Join {
@@ -104,6 +112,38 @@ pub(super) fn responds(
 }
 
 impl Session {
+    /// Delegate the model runner's already assigned, approved seat to a worker.
+    /// Its ticket opens only the ranked socket at this session's configured Central.
+    ///
+    /// # Errors
+    /// Refuses unbound or foreign assignments, stale consent, other AI kinds and mismatched replies.
+    pub fn model_handoff(
+        &self,
+        transport: &impl Transport,
+        assignment: &api::Assignment,
+        fence: api::replica::Fence,
+        seat_token: Secret,
+    ) -> Result<ModelHandoff, Error> {
+        if !self.is_runner()
+            || assignment.account != self.identity().account
+            || assignment.match_id != fence.match_id
+            || assignment.seat > 1
+        {
+            return Err(Error::Rejected);
+        }
+        let game = assignment.game.ok_or(Error::Rejected)?;
+        let request = SeatRequest::Relay {
+            fence,
+            call: Call::ModelHandoff { game, seat_token },
+        };
+        match self.replica(transport, request)? {
+            SeatResponse::Relayed {
+                reply: Reply::ModelHandoff { handoff },
+            } if handoff.seat == assignment.seat => Ok(handoff),
+            _ => Err(Error::Rejected),
+        }
+    }
+
     /// Use this player's own Central session for a ranked command or a fenced routing read.
     ///
     /// # Errors
@@ -497,6 +537,78 @@ mod tests {
         assert!(!answered(&ticket, &socket(&good[1..])));
         assert!(!answered(&ticket, &socket(&good.to_uppercase())));
         assert!(!answered(&ticket, &http(200, Some(b"{}"))));
+    }
+
+    #[test]
+    fn a_model_handoff_matches_every_requested_binding_and_contains_no_upstream_identity() {
+        let token = Secret::new("b".repeat(64)).unwrap();
+        let request = SeatRequest::Relay {
+            fence: FENCE,
+            call: Call::ModelHandoff {
+                game: [3; 16],
+                seat_token: token.clone(),
+            },
+        };
+        let check = |fence, game, seat, ticket| {
+            let handoff = ModelHandoff {
+                fence,
+                game,
+                seat,
+                ticket,
+            };
+            answered(
+                &request,
+                &SeatResponse::Relayed {
+                    reply: Reply::ModelHandoff { handoff },
+                },
+            )
+        };
+        assert!(check(FENCE, [3; 16], 1, token.clone()));
+        assert!(!check(
+            Fence {
+                generation: FENCE.generation + 1,
+                ..FENCE
+            },
+            [3; 16],
+            1,
+            token.clone()
+        ));
+        assert!(!check(
+            Fence {
+                match_id: [5; 16],
+                ..FENCE
+            },
+            [3; 16],
+            1,
+            token.clone()
+        ));
+        assert!(!check(FENCE, [4; 16], 1, token.clone()));
+        assert!(!check(FENCE, [3; 16], 2, token.clone()));
+        assert!(!check(
+            FENCE,
+            [3; 16],
+            1,
+            Secret::new("opaque".into()).unwrap()
+        ));
+        assert!(!answered(
+            &request,
+            &SeatResponse::Relayed {
+                reply: Reply::Socket {
+                    ticket: token.clone()
+                }
+            }
+        ));
+        let handoff = ModelHandoff {
+            fence: FENCE,
+            game: [3; 16],
+            seat: 1,
+            ticket: token,
+        };
+        let mut wire = serde_json::to_value(&handoff).unwrap();
+        assert_eq!(wire.as_object().unwrap().len(), 4);
+        assert!(!format!("{handoff:?}").contains(handoff.ticket.expose()));
+        wire["origin"] = serde_json::json!("https://unrelated.invalid");
+        assert!(serde_json::from_value::<ModelHandoff>(wire).is_err());
     }
 
     #[test]

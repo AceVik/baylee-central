@@ -67,6 +67,12 @@ impl PublicRead for Public {
 }
 #[derive(Default, Clone)]
 pub(crate) struct Telemetry(Arc<Stats>);
+pub(crate) use stats::HandoffEvent;
+impl Telemetry {
+    pub(crate) fn handoff(&self, event: HandoffEvent) {
+        self.0.handoff(event);
+    }
+}
 struct Endpoint<R> {
     budget: Mutex<crate::browser::Book<Option<crate::in_flight::Client>>>,
     public: Option<R>,

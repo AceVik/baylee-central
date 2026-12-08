@@ -2,6 +2,7 @@ use super::tools::Tool;
 use serde::Serialize;
 use serde_json::{Value, json};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 const MICROS: [u64; 8] = [50, 100, 250, 1_000, 5_000, 25_000, 100_000, 1_000_000];
@@ -32,8 +33,34 @@ struct Counts {
     tool_calls: [u64; 6],
 }
 #[derive(Default)]
-pub(super) struct Stats(Mutex<[Counts; 2]>);
+pub(super) struct Stats(Mutex<[Counts; 2]>, Handoffs);
+
+#[derive(Default, Serialize)]
+struct Handoffs {
+    requests: AtomicU64,
+    tickets_issued: AtomicU64,
+    sockets_opened: AtomicU64,
+    authorization_ended: AtomicU64,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum HandoffEvent {
+    Request,
+    Issued,
+    Opened,
+    AuthorizationEnded,
+}
+
 impl Stats {
+    pub(super) fn handoff(&self, event: HandoffEvent) {
+        let counter = match event {
+            HandoffEvent::Request => &self.1.requests,
+            HandoffEvent::Issued => &self.1.tickets_issued,
+            HandoffEvent::Opened => &self.1.sockets_opened,
+            HandoffEvent::AuthorizationEnded => &self.1.authorization_ended,
+        };
+        counter.fetch_add(1, Ordering::Relaxed);
+    }
     pub(super) fn observe(
         &self,
         operator: bool,
@@ -75,6 +102,6 @@ impl Stats {
             .chain(Tool::allowed(true))
             .map(|tool| tool.name())
             .collect();
-        json!({"public":both[0],"operator":both[1],"latency_us_upper_bounds":MICROS,"tool_order":names})
+        json!({"public":both[0],"operator":both[1],"latency_us_upper_bounds":MICROS,"tool_order":names,"model_handoffs":self.1})
     }
 }

@@ -48,6 +48,49 @@ Invariants:
 9. A person's AI preference reaches neither the opponent, nor a host, nor a
    public view.
 
+## Delegating an already assigned model seat
+
+An enrolled runner for a language-model account can give a worker one live
+Ranked socket after both participants have approved the operators. The runner
+calls the SDK's `Session::model_handoff` with its assignment, current fence
+and Central seat handle obtained through the normal relay. The native request
+is `Ranked → Replicate → Relay → ModelHandoff`. The external worker receives
+only the returned match and generation, engine game, zero-based seat and one-use
+ticket. Give it these over the runner's trusted private channel. The worker
+connects to the configured Central service at `/v1/ranked/socket` and sends
+the 64 ASCII ticket bytes as its first binary WebSocket frame. The ticket
+expires within 15 seconds. The session, runner token and gateway credential
+stay with their existing owners.
+
+Central rechecks the approved model runner before contacting the assigned
+gateway and before issuing the ticket. An account created as a house or net
+AI cannot use this operation. Its immutable kind preserves the participant's
+per-search choice of local opponents. The normal route checks both seats'
+host approval and terms, verifies the assigned primary and fences the match
+generation. The usual seat handle binds the same authenticated session,
+origin, game and seat and is spent on the exchange. Redemption verifies the
+live runner and route again. The active socket repeats both checks every
+three seconds with a two-second deadline. A failed check ends the socket. A
+lost handoff needs a new seat handle and socket ticket from the runner.
+Ordinary runner socket tickets retain their existing wire shape.
+
+Local operator telemetry groups this path under `model_handoffs`. It counts
+decoded handoff requests reaching the relay, tickets issued, sockets opened
+and opened sockets closed by an authorization recheck. Counters start from
+zero on process start. They contain no account, match, credential or worker
+identifier.
+
+On 7 December 2026 a macOS loopback fixture sent the native handoff through
+curl to Central with PostgreSQL 18.6. A synthetic gateway completed the
+RFC 6455 handshake and sent a binary frame for the assigned seat. Reusing the
+seat handle or the socket ticket failed. Revoking the runner token in the
+browser administration closed the open socket after 2,924 ms in this run.
+Redemption of a second, still-pending ticket then failed before reaching the
+gateway. An independent curl call to the operator MCP tool reported eight
+requests, two tickets issued, one socket opened and one authorization closure.
+The fixture verified that its service listeners and PostgreSQL container were
+removed.
+
 ## 1. Representation
 
 The website shows AI names with their kind badge and uses the existing

@@ -36,6 +36,8 @@ use central_postgres::appoint_admin;
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement, Value, prelude::Uuid};
 use tokio::runtime::Runtime;
 
+mod handoff;
+
 /// The administrator's website session.
 struct Desk<'a> {
     browser: &'a Browser,
@@ -56,15 +58,24 @@ impl Desk<'_> {
 /// An AI account as an administrator creates it on the website, switched
 /// on: it has no password, so every session it holds is a runner's.
 fn ai_account(desk: &Desk<'_>, name: &str) -> Identity {
+    bot_account(desk, name, AiKind::House)
+}
+
+fn bot_account(desk: &Desk<'_>, name: &str, kind: AiKind) -> Identity {
+    let (profile, label, daily_games) = match kind {
+        AiKind::House => ("house:expert", "Haus-KI · Expert", None),
+        AiKind::Model => ("model:test", "Model fixture", Some(1)),
+        _ => panic!("unsupported fixture"),
+    };
     let Ok(Response::Admin {
         answer: AdminAnswer::AiPlayerCreated { account, .. },
     }) = desk.ask(AdminRequest::CreateAiPlayer {
         settings: AiPlayerSettings {
-            kind: AiKind::House,
-            profile: "house:expert".into(),
-            label: "Haus-KI · Expert".into(),
+            kind,
+            profile: profile.into(),
+            label: label.into(),
             max_games: 1,
-            daily_games: None,
+            daily_games,
             display_name: name.into(),
         },
         tag: None,
@@ -99,7 +110,6 @@ pub(crate) fn run(
     };
     let (admin, session) = moved(http, bridge, "runner-tokens-web");
     close(http, bridge, "runner-tokens-web", admin);
-    drop(session);
     runtime
         .block_on(appoint_admin(operator, "runner-tokens-web"))
         .unwrap();
@@ -130,6 +140,7 @@ pub(crate) fn run(
         panic!("work");
     };
     assert_eq!(settings.profile, "house:expert");
+    handoff::run(http, &desk, (&session, &runner), runtime, operator);
     // Nothing that needs the master key, and nothing that needs a restore.
     assert_eq!(runner.chat_identity().err(), Some(Error::Rejected));
     assert!(runner.tower_token(http).is_err());

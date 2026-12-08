@@ -152,6 +152,20 @@ pub(super) fn dial(http: &Http, bearer: &str) -> Result<Socket, Refused> {
     )
 }
 
+/// Present a single-use ticket on Central's ranked socket and wait until the
+/// synthetic gateway ends the opening or Central refuses the grant.
+pub(super) fn ranked_ticket(http: &Http, ticket: &str) -> Socket {
+    let mut socket = dial_with(
+        http.address,
+        "GET /v1/ranked/socket HTTP/1.1",
+        &handshake(None, ""),
+        b"",
+    )
+    .unwrap();
+    socket.send(&masked(0x82, ticket.as_bytes()));
+    socket
+}
+
 /// A client's frame, masked.
 fn masked(first: u8, payload: &[u8]) -> Vec<u8> {
     let mask = [0x5a, 0xa5, 0x3c, 0xc3];
@@ -162,6 +176,19 @@ fn masked(first: u8, payload: &[u8]) -> Vec<u8> {
 }
 
 impl Socket {
+    pub(super) fn model_seat(&mut self) {
+        self.stream
+            .set_read_timeout(Some(Duration::from_secs(5)))
+            .unwrap();
+        let mut frame = [0; 6];
+        self.stream.read_exact(&mut frame).unwrap();
+        assert_eq!(&frame, b"\x82\x04seat");
+    }
+
+    pub(super) fn ended(&mut self) {
+        assert_eq!(self.hear(Duration::from_secs(8)), Heard::End);
+    }
+
     /// The next frame, within `wait`; pings are answered and not shown.
     fn hear(&mut self, wait: Duration) -> Heard {
         let deadline = Instant::now() + wait;

@@ -441,3 +441,20 @@ async fn operator_credentials_expiry_rotation_and_statistics_are_separate() {
         StatusCode::NOT_FOUND
     );
 }
+#[test]
+fn operator_handoff_measurements_are_four_process_lifetime_counts() {
+    let stats = Telemetry::default();
+    for event in [
+        super::HandoffEvent::Request,
+        super::HandoffEvent::Request,
+        super::HandoffEvent::Issued,
+        super::HandoffEvent::Opened,
+        super::HandoffEvent::AuthorizationEnded,
+    ] {
+        stats.handoff(event);
+    }
+    assert_eq!(
+        stats.0.snapshot()["model_handoffs"],
+        json!({"requests":2,"tickets_issued":1,"sockets_opened":1,"authorization_ended":1})
+    );
+}

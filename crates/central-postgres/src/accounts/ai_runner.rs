@@ -299,6 +299,23 @@ impl AccountStore {
     /// # Errors
     /// Storage failure.
     pub async fn relay_runner(&self, session: &Token) -> Result<Option<[u8; 16]>, Error> {
+        self.identified_runner(session, false).await
+    }
+
+    /// The live runner of an account created as a language model. A person's
+    /// local-only AI choice cannot be delegated to an external model worker.
+    ///
+    /// # Errors
+    /// Storage failure.
+    pub async fn model_relay_runner(&self, session: &Token) -> Result<Option<[u8; 16]>, Error> {
+        self.identified_runner(session, true).await
+    }
+
+    async fn identified_runner(
+        &self,
+        session: &Token,
+        model_only: bool,
+    ) -> Result<Option<[u8; 16]>, Error> {
         let row = self
             .db
             .query_one_raw(statement(
@@ -310,8 +327,11 @@ impl AccountStore {
                  WHERE s.digest = $1 AND s.kind = 'native'
                    AND s.expires_at > pg_catalog.clock_timestamp()
                    AND a.credential IS NOT NULL
+                   AND (NOT $2 OR (p.kind = 'model' AND EXISTS (
+                       SELECT 1 FROM central_identity.ai_runner_accounts l
+                       WHERE l.token_id = t.id AND l.account_id = s.account_id)))
                    AND t.revoked_at IS NULL AND t.expires_at > pg_catalog.clock_timestamp()",
-                vec![session.digest().to_vec().into()],
+                vec![session.digest().to_vec().into(), model_only.into()],
             ))
             .await
             .map_err(unavailable)?;
