@@ -12,6 +12,94 @@ pub(super) async fn run(
     publications(store, &token, now, daily).await;
     failures_and_hints(store, &token, who, daily, weekly).await;
     archive(store, &token, who, now).await;
+    stale_reservation(store, keys, now, daily, weekly).await;
+}
+
+async fn attempt_state(store: &AccountStore, token: &Token, attempt: &Attempt) -> AttemptState {
+    let Response::Attempt { attempt } = public(
+        store,
+        Some(token),
+        Request::Attempt {
+            attempt: attempt.id,
+        },
+    )
+    .await
+    .unwrap() else {
+        panic!();
+    };
+    attempt.state
+}
+
+/// 07.12.2026: an unclaimed reservation at an ended daily kept a QA account from beginning
+/// the day's daily. Such a reservation is now given up without penalty; nothing else is.
+async fn stale_reservation(
+    store: &AccountStore,
+    keys: &ServerKeys,
+    now: i64,
+    daily: &Challenge,
+    weekly: &Challenge,
+) {
+    let who = enroll(store, keys, "challenge-stale", "challenge-stale").await;
+    let token = login(store, keys, who).await;
+    let ended = publish(store, publication(Kind::Daily, now - 4 * 86_400)).await;
+    let older = publish(store, publication(Kind::Daily, now - 5 * 86_400)).await;
+    let today = Request::Begin {
+        challenge: daily.id,
+        request_id: id(),
+        listed: true,
+    };
+    let running = claim(store, begin(store, &token, &older).await, who).await;
+    assert_eq!(
+        public(store, Some(&token), today.clone()).await.err(),
+        Some(Error::Conflict),
+        "a claimed game at an ended task still blocks its kind"
+    );
+    public(
+        store,
+        Some(&token),
+        Request::Abandon {
+            attempt: running.id,
+        },
+    )
+    .await
+    .unwrap();
+    let left = begin(store, &token, &ended).await;
+    begin(store, &token, weekly).await;
+    assert_eq!(
+        attempt_state(store, &token, &left).await,
+        AttemptState::Reserved,
+        "another kind leaves the reservation alone"
+    );
+    let Response::Attempt { attempt: fresh } = public(store, Some(&token), today).await.unwrap()
+    else {
+        panic!();
+    };
+    assert_eq!(
+        attempt_state(store, &token, &left).await,
+        AttemptState::Abandoned
+    );
+    assert_eq!(
+        public(
+            store,
+            Some(&token),
+            Request::Begin {
+                challenge: ended.id,
+                request_id: id(),
+                listed: true
+            }
+        )
+        .await
+        .err(),
+        Some(Error::Conflict),
+        "a reservation at a live task still blocks its kind"
+    );
+    let won = claim(store, fresh, who).await;
+    finish(store, completion(&won, AttemptState::Won, 4, None)).await;
+    assert_eq!(
+        badges(store, &token).await[3].count,
+        1,
+        "the given-up reservation is no failure"
+    );
 }
 
 async fn publications(store: &AccountStore, token: &Token, now: i64, daily: &Challenge) {
