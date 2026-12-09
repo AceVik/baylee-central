@@ -2488,6 +2488,11 @@ async fn the_guides_are_pages_of_their_own_and_linked_from_everywhere() {
         ("deck-builder", "DeckBuilder"),
         ("cards", "Cards"),
         ("linux", "Linux"),
+        ("standard", "Standard"),
+        ("highlander", "Highlander"),
+        ("minigames", "Minigames"),
+        ("technology", "Technology"),
+        ("features", "Features"),
     ];
     let (_, _, sitemap) = get(&app, "/sitemap.xml", &[]).await;
     for lang in Lang::ALL {

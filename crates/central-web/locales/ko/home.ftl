@@ -1,9 +1,9 @@
 # Start page: hero, screenshots, highlights, AI, cards teaser, community, and Baylee's remembrance.
 
 title-home = Baylee – 무료 매직: 더 개더링(MTG) 팬 게임
-desc-home = 무료 오픈 소스 매직: 더 개더링(MTG) 팬 게임. 커맨더와 2~8인 대전, AI 대전을 오프라인·온라인으로. Windows·macOS·Linux.
+desc-home = 무료 오픈 소스 매직: 더 개더링(MTG) 팬 게임. 커맨더·스탠다드·Highlander 2~8인, AI·온라인. Windows·macOS·Linux.
 hero-title = <nb>덱을 만들어요.</nb> <nb>친구를 모아요.</nb> <glow>바로 플레이해요.</glow>
-hero-lead = 매직: 더 개더링(Magic: The Gathering)을 위한 무료 팬 게임이에요. 폭넓은 기능의 덱 빌더, 최대 여덟 명이 즐기는 커맨더와 듀얼(난전·팀전 포함), 그리고 모든 단계를 확인하는 룰 엔진이 있어서, 아무도 규칙을 찾아볼 필요 없이 모든 턴이 공정하게 진행돼요.
+hero-lead = 매직: 더 개더링(Magic: The Gathering)을 위한 무료 팬 게임이에요. 폭넓은 기능의 덱 빌더, 한 테이블에 최대 여덟 명이 즐기는 커맨더·스탠다드·Highlander, 오프라인 AI 대전과 온라인 대전, 그리고 모든 단계를 확인하는 룰 엔진이 있어서 모든 턴이 공정하게 진행돼요.
 hero-offline = 솔로 대전과 덱 빌더는 계정 없이 오프라인에서 쓸 수 있어요. 온라인 테이블은 Gateway에서 열려요. <host>직접 운영할 수도 있어요</host>.
 hero-account = 온라인으로 플레이하나요? <register>계정을 만드세요</register>. 오픈 베타 동안 누구나 무료로 만들 수 있어요. 이미 계정이 있다면 <signin>로그인하세요</signin>.
 hero-memorial = Baylee를 기억해요: 사진 앨범 열기

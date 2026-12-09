@@ -257,3 +257,162 @@ linux-q2 = Brauche ich Wine, Java oder Steam?
 linux-q2-a = Nein. Baylee ist ein natives Linux-Programm; es braucht nur die Bibliotheken eines Desktops und einen Vulkan-Treiber.
 linux-q3 = Auf welchen Distributionen läuft es?
 linux-q3-a = Auf jeder Distribution mit glibc 2.35 oder neuer, also Ubuntu 22.04 und später und den gleich alten Distributionen, unter X11 oder Wayland.
+
+## /standard
+title-standard = Standard (MTG) kostenlos am PC spielen, in der Rangliste und gegen KI
+desc-standard = Spiel das Format Standard von Magic: The Gathering in Baylee: 60-Karten-Decks gegen die aktuelle Bannliste geprüft, Duelle gegen Menschen oder die KI, Elo-Rangliste. Kostenlos.
+standard-crumb = Standard
+standard-eyebrow = Standard
+standard-title = Standard am Computer spielen
+standard-lead = Standard ist das Format von Magic mit den neuesten Sets, und Baylee spielt es als Duell: Bau ein Deck aus den aktuellen Sets, prüf es gegen die offizielle Liste, üb offline gegen die Haus-KI und steig dann in der Rangliste gegen Menschen auf.
+standard-deck-title = Ein Standard-Deck in Baylee
+standard-deck-body =
+    Mindestens 60 Karten, von einer Karte außer Standardländern höchstens vier Exemplare und bis zu 15 Karten im Sideboard, jede davon legal in Standard, wie die offizielle Liste es heute sagt. Der Deckbuilder prüft es nach jeder Änderung und sagt, was nicht stimmt, eine rotierte Karte oder ein fünftes Exemplar, und <code>f:standard</code> grenzt die Suche auf die Karten ein, die du spielen darfst. Baylee liest aus der veröffentlichten Legalität der Karten, welche erlaubt sind, also erreicht ein Bann oder eine Rotation den Builder ohne neues Release.
+standard-practise-title = Üben gegen die Haus-KI
+standard-practise-body =
+    Ein Duell mit 20 Leben ist der schnellste Tisch, den Baylee hat: Wähl „Offline spielen“, gib den zweiten Stuhl der Haus-KI und wähl ihre Stufe. Gib ihr das Deck, das dein neues schlagen muss, und spiel das Matchup, so oft du willst, ohne Account und ohne Internetverbindung. Jede Partie gegen das Haus bleibt als Wiederholung erhalten, so kannst du den Zug, in dem es schiefging, von beiden Plätzen aus ansehen. <ai>Gegen den Computer spielen</ai> erklärt die Stufen.
+standard-ranked-title = Standard in der Rangliste
+standard-ranked-body =
+    Im <ranked>Ranglistenspiel</ranked> ist Standard eines von drei Formaten mit eigenen Ranglisten. Zwei Menschen treffen aufeinander, das Gateway prüft beide Decks, wenn ihr euch anstellt, und noch einmal, wenn die Partie beginnt, es gibt keine freien Mulligans, und wer beginnt, wird ausgelost. Jeder Spieler und jedes Deck hat eine Elo; nach zehn Platzierungspartien entscheidet sie über die Liga, von Papier bis Champion, und jede Division, die du erreichst, bringt eine Kartenhülle und eine Spielmatte, die dir bleiben.
+standard-online-title = Mit Freunden
+standard-online-body =
+    An einem freien Tisch auf einem <gateways>Gateway</gateways> ist ein Standard-Duell, was ihr daraus macht: eine Partie oder so viele ihr wollt, ein Startleben eurer Wahl, Zuschauer, wenn der Gastgeber sie zulässt. Team- und Mehrspielerpartien gegen andere Decks gehen auch, mit bis zu acht Spielern an einem Tisch.
+standard-q1 = Kann ich Standard kostenlos spielen?
+standard-q1-a = Ja. Baylee ist kostenlos, und jede Karte, die es spielen kann, ist im Deckbuilder; es gibt nichts zu kaufen oder freizuschalten.
+standard-q2 = Weiß Baylee, welche Karten in Standard legal sind?
+standard-q2-a = Ja. Der Deckbuilder prüft jedes Deck gegen die offizielle Standard-Liste und nennt die Karten, die nicht legal sind.
+standard-q3 = Kann ich Standard in der Rangliste spielen?
+standard-q3-a = Ja, mit einem kostenlosen Baylee-Account: Duelle eins gegen eins mit einer Elo für dich und für dein Deck, Saisons und öffentliche Bestenlisten.
+
+## /highlander
+title-highlander = Baylee Highlander: MTG-Duelle mit 100 Einzelkarten
+desc-highlander = Baylee Highlander ist ein Einzelkartenformat für Duelle in Magic: The Gathering: 100 verschiedene Karten, der Kartenpool von Vintage, 20 Leben, Rangliste oder gegen die KI.
+highlander-crumb = Highlander
+highlander-eyebrow = Baylee Highlander
+highlander-title = Baylee Highlander: 100 Karten, jede einmal
+highlander-lead = Baylee Highlander nimmt das Einzelkartendeck, das Spieler an Commander lieben, und macht daraus ein Duell: 100 Karten, von jeder eine, der ganze Kartenpool von Vintage und kein Commander. Jede Partie spielt anders, und jede Karte kann auftauchen.
+highlander-rules-title = Die Regeln des Formats
+highlander-rules-body =
+    Genau 100 Karten im Hauptdeck und bis zu 15 im Sideboard, von jeder Karte über beide zusammen nur eine, Standardländer ausgenommen. Jede Karte muss in Vintage legal sein, mit den gebannten und beschränkten Karten von Vintage, und beide Spieler beginnen mit 20 Leben. Es gibt keinen Commander und damit keine Farbidentität: Ein Deck darf jede Farbe spielen, die es bezahlen kann.
+highlander-not-title = Nicht das europäische oder kanadische Highlander
+highlander-not-body =
+    Highlander-Formate in Läden begrenzen die stärksten Karten oft mit einer Punkteliste. Baylee Highlander hat keine Punkte: Was Vintage erlaubt, erlaubt es. Es ist ein eigenes Format, gemacht für Baylees Ranglistenduelle, und so benannt, dass niemand es mit den anderen verwechselt.
+highlander-ranked-title = Highlander in der Rangliste
+highlander-ranked-body =
+    Im <ranked>Ranglistenspiel</ranked> hat Baylee Highlander eigene Ranglisten, für Spieler und für Decks, neben Standard und Commander. Das Gateway prüft beide Decks, wenn ihr euch anstellt, und noch einmal, wenn die Partie beginnt; deine Elo nach zehn Platzierungspartien entscheidet über deine Liga, und die Bestenlisten der Saison sind öffentlich.
+highlander-build-title = Bauen und testen
+highlander-build-body =
+    Der Deckbuilder prüft ein Highlander-Deck live: 100 Karten, jede einmal, jede Karte legal in Vintage. Eine eingefügte Liste aus Moxfield oder in Zeilen wie „1 Kartenname“ funktioniert, und die Haus-KI steht offline bereit, um das Deck auf der Stufe deiner Wahl zu testen. <deckbuilder>Der Ratgeber zum Deckbuilder</deckbuilder> zeigt die Suchsyntax.
+highlander-q1 = Was ist Baylee Highlander?
+highlander-q1-a = Ein Einzelkartenformat für Duelle: genau 100 Karten, von jeder außer Standardländern nur eine, ein Sideboard mit bis zu 15 Karten, der Kartenpool von Vintage und 20 Leben.
+highlander-q2 = Ist es dasselbe wie Canadian Highlander?
+highlander-q2-a = Nein. Es hat keine Punkteliste; jede in Vintage legale Karte ist erlaubt, mit den Beschränkungen von Vintage.
+highlander-q3 = Kann ich Highlander gegen den Computer spielen?
+highlander-q3-a = Ja, offline und ohne Account, auf jeder Stufe der Haus-KI.
+
+## /modes
+title-modes = Daily- und Weekly-Challenges, der Tower und der Adventskalender
+desc-modes = Mehr als Duelle: Daily- und Weekly-Challenges mit Abzeichen und Ranglisten, der Tower, ein Roguelike-Lauf mit Commander-Decks, und ein Adventskalender mit 24 Rätseln.
+modes-crumb = Challenges und Tower
+modes-eyebrow = Minispiele
+modes-title = Daily, Weekly, der Tower und der Adventskalender
+modes-lead = Zwischen deinen Partien hat Baylee mehr zu spielen: jeden Tag eine neue Daily-Challenge und jede Woche eine Weekly, für alle gleich; den Tower, einen Roguelike-Lauf aus Commander-Duellen; und im Dezember einen Adventskalender mit einem Rätselduell hinter jedem Türchen.
+modes-daily-title = Die Daily-Challenge
+modes-daily-body =
+    Jeden Tag um Mitternacht UTC wartet eine neue Aufgabe: eine vorbereitete Stellung, ein Deck, das du gestellt bekommst, und ein Gegner der Haus-KI, der für alle gleich spielt. Jede Aufgabe nennt ein Ziel, einen Sieg bis zu einem bestimmten Zug in wenigen aktiven Minuten, und von jeder ist geprüft, dass sie auf mindestens drei verschiedenen Wegen zu gewinnen ist. Die Lösungen veröffentlicht niemand.
+modes-weekly-title = Die Weekly-Challenge
+modes-weekly-body =
+    Jeden Montag beginnt eine Weekly-Challenge: ein ganzes Duell mit einem Deck, das um einen Plan gebaut ist, länger und schwerer als die Daily und für alle gleich bis zum nächsten Montag. Ein Countdown im Client sagt, wie lange die aktuelle noch läuft.
+modes-rankings-title = Ranglisten und Abzeichen
+modes-rankings-body =
+    Jede Aufgabe hat drei Ranglisten: der erste Sieg mit den wenigsten Fehlversuchen, der Sieg in den wenigsten Zügen und die schnellsten Entscheidungen. Ein Hinweis hilft dir, nimmt die Aufgabe aber aus den Ranglisten; dein Name erscheint dort nur, wenn du es willst. Abzeichen bleiben dir für immer, ohne Serie, die du halten musst: Tagesentdecker, Wochenabenteurer, Taktiker, Auf Anhieb und Stammgast, jeweils in Bronze, Silber, Gold, Platin und Obsidian. Du spielst sie im Spiel mit einem kostenlosen Baylee-Account.
+modes-tower-title = Echoes of the Tower
+modes-tower-body =
+    Der Tower ist ein Roguelike-Lauf. Du wählst eines von drei Commander-Decks, die dir aus fünfzig angeboten werden, jedes mit eigenem Commander, 39 Karten und 18 Gold, und steigst von Duell zu Duell. Dazwischen kaufst du ein, füllst sechs Ausrüstungsplätze mit Gegenständen und Tränken, drei gleiche verschmelzen zu einem stärkeren, und nach jedem Sieg nimmst du drei von fünf Karten aus dem Deck, das du geschlagen hast; nach einer Niederlage eine.
+
+    Deine Gegner sind die Echos der Decks anderer Spieler oder die Haus-KI, und ein Lauf endet nach acht Siegen oder fünf Niederlagen. In den nächsten Lauf nimmst du nichts mit außer deinen Medaillen, die bleiben: Duellmeister, Kronenbezwinger und Makellos, jede von Bronze bis Obsidian, mit eigenen Bestenlisten.
+modes-advent-title = Der Adventskalender
+modes-advent-body =
+    Vom 1. bis 24. Dezember öffnet sich jeden Tag um Mitternacht deutscher Zeit ein Türchen, und dahinter wartet ein von Hand gebautes Rätselduell von einem bis drei Zügen auf einem festlichen Tisch: die ersten Türchen für Einsteiger, dann Schlüsselwörter, Synergien und am Ende die Türchen der Meister. Jedes Türchen hat zwei Hinweise, du kannst so oft neu beginnen, wie du willst, und frühere Türchen bleiben bis zum 6. Januar offen.
+
+    Jedes Türchen, das du gewinnst, bringt dir eine Kartenhülle oder eine Spielmatte, die dir bleibt und die du auf jedes Deck legen kannst, auch im Ranglistenspiel. Du öffnest den Kalender angemeldet im Reiter „Spielen“ des Spiels.
+modes-q1 = Brauche ich für die Challenges einen Account?
+modes-q1-a = Ja, einen kostenlosen Baylee-Account: Die Challenges, der Tower und der Adventskalender werden von Baylee Central gezählt. Offline gegen die KI zu spielen braucht keinen.
+modes-q2 = Was gewinne ich?
+modes-q2-a = Abzeichen für die Challenges, Medaillen im Tower und eine Kartenhülle oder Spielmatte für jedes Adventstürchen, das du gewinnst. Es gibt keine Preise und nichts zu kaufen.
+modes-q3 = Wo spiele ich sie?
+modes-q3-a = Im Baylee-Client, unter Windows, macOS oder Linux; die Webseite zeigt keines davon.
+
+## /technology
+title-technology = Schnell, modern und effizient: die Technik hinter Baylee
+desc-technology = Baylee ist in Rust geschrieben: eine deterministische Regel-Engine, ein nativer 3D-Client auf Bevy, optimierte Builds für x64 und ARM64 unter Windows, macOS und Linux, signierte Updates.
+technology-crumb = Technik
+technology-eyebrow = Unter der Haube
+technology-title = Schnell, modern und effizient
+technology-lead = Baylee ist keine Webseite in einem Fenster und kein Java-Programm: Es ist ein natives Spiel in Rust, mit eigener Regel-Engine und einem 3D-Tisch, gebaut für den Prozessor, den dein Computer hat.
+technology-engine-title = Eine Regel-Engine in Rust
+technology-engine-body =
+    Die Regel-Engine ist ein eigenes Programm, in Rust geschrieben und getrennt vom Client, der den Tisch zeichnet. Sie rechnet in jedem Schritt jeden legalen Zug aus, und sie ist deterministisch: Eine Partie ist ihre Startstellung und die Liste der Züge darin, also lässt sich jede Partie genau nachspielen, von jedem Platz aus noch einmal ansehen und mit einem Fehlerbericht mitschicken.
+
+    Wo große Spielfelder sie langsam machten, wurde sie schnell gemacht. Zwei Messungen aus dem Herbst 2026 auf einem Apple M1 Max: Einen Stapel mit 20.000 Fähigkeiten aufzufrischen dauerte erst 129,6 Mikrosekunden und jetzt 8,65 Nanosekunden, und 900 Angreifer zu erklären wurde 8,5-mal schneller.
+technology-client-title = Ein nativer 3D-Client
+technology-client-body =
+    Den Tisch zeichnet die Engine Bevy über Vulkan, Metal oder DirectX, in 3D mit klaren Kampflinien und sofortiger Kartenvorschau. Für jedes System, auf dem Baylee läuft, gibt es einen nativen Build: Windows, macOS und Linux, jeweils auf x64 und auf ARM64, also läuft Baylee auf einem Mac mit Apple Silicon oder einem Windows-Laptop mit ARM ohne Emulation. Die x64-Builds nutzen den Befehlssatz x86-64-v2.
+technology-pgo-title = Optimiert mit dem eigenen Profil des Spiels
+technology-pgo-body =
+    Die Builds für Apple Silicon, Windows x64 und Linux x64 werden mit profilgesteuerter Optimierung übersetzt: Der Compiler bekommt gezeigt, wie das Spiel wirklich läuft, und ordnet das Programm danach. Auf einem Mac sparte das etwa 7 % der Prozessorzeit einer ganzen Partie, unter Windows etwa 15 % der Zeit, die der Tisch für ein Bild braucht (November 2026). Die Profile hängen an jedem Release, sodass jeder dieselben Programme nachbauen kann.
+technology-update-title = Updates, die sich selbst prüfen
+technology-update-body =
+    Der Client sucht beim Start und alle sechs Stunden nach einem neuen Release, lädt es in Stücken, die eine abgebrochene Verbindung überstehen, und installiert es nur, wenn seine Ed25519-Signatur zu den Schlüsseln passt, die ins Spiel eingebaut sind. „Jetzt neu starten“ macht dort weiter, wo du warst. Alle paar Tage erscheint ein Release.
+technology-fair-title = Fair durch Bauart
+technology-fair-body =
+    Online führt das Gateway die Partie und schickt jedem Computer nur, was sein Platz sehen darf: Die anderen Hände und die Bibliotheken kommen als Anzahl an. Der Chat mit Freunden ist Ende-zu-Ende-verschlüsselt, und dein Passwort verlässt nie dein Gerät; die <security>Sicherheitsseite</security> zeigt Schritt für Schritt, wie.
+technology-q1 = In welcher Sprache ist Baylee geschrieben?
+technology-q1-a = In Rust: die Regel-Engine, der 3D-Client auf Bevy, die Server und diese Webseite.
+technology-q2 = Läuft Baylee nativ auf Apple Silicon und ARM?
+technology-q2-a = Ja. Neben den x64-Builds gibt es native ARM64-Builds für macOS, Windows und Linux.
+technology-q3 = Ist Baylee Open Source?
+technology-q3-a = Ja, unter der GNU AGPL 3.0. Der Code des Spiels und von Baylee Central ist öffentlich auf GitHub.
+
+## /features
+title-features = Alle Funktionen von Baylee, dem kostenlosen Fanspiel zu Magic: The Gathering
+desc-features = Alles, was Baylee kann: Commander, Standard und Highlander für 2 bis 8 Spieler, offline und online, Haus-KI, Elo-Rangliste, Deckbuilder, Challenges, verschlüsselter Chat und mehr.
+features-crumb = Alle Funktionen
+features-eyebrow = Alles auf einen Blick
+features-title = Alles, was Baylee kann
+features-lead = Baylee ist ein kostenloses Fanspiel zu Magic: The Gathering für Windows, macOS und Linux. Hier steht alles an einem Ort, mit den Ratgebern, die mehr erzählen.
+features-play-title = Offline und online spielen
+features-play-body =
+    <b>Offline</b>, ohne Account und ohne Internetverbindung: Duelle und Commander gegen die Haus-KI, der Deckbuilder, Wiederholungen. <b>Online</b>, auf Gateways: Tische für <b>zwei bis acht Spieler</b>, jeder gegen jeden oder im Team, auch ungleiche, mit Freunden, Fremden oder KI-Spielern auf den freien Plätzen, Zuschauer, wenn der Gastgeber sie zulässt, und drei Minuten, um nach einem Verbindungsabbruch zurückzukommen. Jeder kann ein Gateway betreiben; Baylee Sanctuary steht allen mit einem kostenlosen Account offen.
+features-formats-title = Jedes Format am Tisch
+features-formats-body =
+    <commander>Commander</commander> mit Kommandozone, Steuer und Schaden; <standard>Standard</standard> mit der aktuellen Liste; <highlander>Baylee Highlander</highlander>, 100 Karten mit dem Pool von Vintage; freie Tische für jedes Deck, mit Startleben, freien Mulligans und Startkarten deiner Wahl; und der Deckbuilder prüft Pioneer, Modern, Legacy, Vintage, Pauper und mehr. <formats>Der Ratgeber zu den Formaten</formats> hat sie alle.
+features-opponents-title = Gegner jeder Art
+features-opponents-body =
+    Die <ai>Haus-KI</ai> in sechs Stufen, von Anfänger bis zum unfairen Seher, offline auf jedem Platz; natürlich Menschen; und im Ranglistenspiel KI-Gegner, die Haus-KI und Baylees eigene KI, die nach denselben Regeln spielen und in jeder Bestenliste als KI gekennzeichnet sind.
+features-assistant-title = Ein Assistent für die Fleißarbeit
+features-assistant-body = Angemeldet macht Baylees Assistent aus einem Satz eine Kartensuche („rote Kreaturen mit Eile für höchstens drei Mana“), füllt das Formular für einen neuen Tisch aus oder liest eine Deckliste, die kein Format lesen konnte. Baylee Central prüft jede Antwort und zeigt sie dir zum Behalten oder Rückgängigmachen: Ohne dich passiert nichts. Deine Worte gehen an einen externen Anbieter von Sprachmodellen, nie dein Name oder dein Account, und das Spiel sagt es dir, bevor du sie schickst.
+features-decks-title = Ein Deckbuilder, der die Formate kennt
+features-decks-body =
+    Jede spielbare Karte beim Tippen durchsuchen, mit der Syntax, die Spieler kennen; Manakurve, Farben, Kartentypen und eine Probehand; Legalität live für viele Formate mit den offiziellen Bannlisten und eigenen Listen; Import aus Moxfield und Textlisten, Export in vier Formaten; vorgefertigte Decks als Start. <deckbuilder>Mehr zum Deckbuilder</deckbuilder>.
+features-rules-title = Eine Regel-Engine, die die Regeln kennt
+features-rules-body =
+    Priorität, Stapel, Schichten, Ersatzeffekte, ausgelöste Fähigkeiten und Kampf nach den Comprehensive Rules, mit nur legalen Zügen im Angebot und einem Bezahlfenster, das Länder vormerkt, bevor etwas getappt wird. Die meisten Karten von Magic spielen genau wie gedruckt, und <sets>die Kartenseite</sets> zeigt den Stand jedes Sets. Spiel mit der Maus oder ganz mit der Tastatur.
+features-ranked-title = Ranglistenspiel mit Elo und Saisons
+features-ranked-body =
+    Ranglistenduelle eins gegen eins in Standard, Baylee Highlander und Commander, eine Elo für jeden Spieler und jedes Deck, zehn Platzierungspartien, Ligen von Papier bis Champion, Saisons mit öffentlichen <ranked>Bestenlisten</ranked> und eine Kartenhülle und Spielmatte für jede Division, die du erreichst.
+features-modes-title = Challenges, der Tower und der Adventskalender
+features-modes-body =
+    Jeden Tag und jede Woche eine neue Challenge für alle, mit Ranglisten und Abzeichen, der Tower, ein Roguelike-Lauf aus Commander-Duellen mit Gegenständen, Tränken und Medaillen, und im Dezember ein Adventskalender mit 24 Rätselduellen und einer Kartenhülle oder Spielmatte hinter jedem Türchen. <modes>Mehr zu den Minispielen</modes>.
+features-social-title = Freunde und ein verschlüsselter Chat
+features-social-body =
+    Freunde, Einladungen an deinen Tisch, Flüstern, Gruppen-, Tisch- und Teamchats, Ende-zu-Ende-verschlüsselt, und ein öffentlicher Lobby-Chat. Dein Chatverlauf wird verschlüsselt gesichert, also macht ein neuer Computer dort weiter, wo der alte aufgehört hat, und der Chat öffnet sich auch auf dieser Webseite. Eine öffentliche Spielerseite zeigt deine Ranglistenplätze und Abzeichen.
+features-platform-title = Schnell, nativ und kostenlos
+features-platform-body =
+    Native Builds für Windows, macOS und Linux auf x64 und ARM64, mit dem eigenen Profil des Spiels optimiert, in Rust; signierte Updates, die sich selbst installieren; Kartentexte in bis zu 19 Sprachen; kostenlos und Open Source unter der GNU AGPL 3.0, keine Werbung, nichts zu kaufen. <technology>Die Technik dahinter</technology>.
+features-q1 = Ist Baylee kostenlos?
+features-q1-a = Ja, vollständig: keine Bezahlschranke, keine Booster, keine Werbung, nichts freizuschalten.
+features-q2 = Kann ich Baylee offline spielen?
+features-q2-a = Ja: Duelle und Commander gegen die Haus-KI und der Deckbuilder funktionieren ohne Account und ohne Internetverbindung.
+features-q3 = Wie viele Spieler passen an einen Tisch?
+features-q3-a = Zwei bis acht, Menschen und KI-Spieler in jeder Mischung, jeder gegen jeden oder im Team.

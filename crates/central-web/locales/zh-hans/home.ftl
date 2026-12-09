@@ -1,9 +1,9 @@
 # Start page: hero, screenshots, highlights, AI, cards teaser, community, and Baylee's remembrance.
 
 title-home = Baylee – 免费《万智牌》爱好者游戏
-desc-home = 免费开源的《万智牌》(Magic: The Gathering) 爱好者游戏：指挥官、2至8人对战、AI对战，离线或在线，支持 Windows、macOS、Linux。
+desc-home = 免费的《万智牌》（MTG）爱好者游戏：指挥官、标准、Highlander，2至8人，离线对战 AI 或在线，Elo 排位。
 hero-title = <nb>构筑你的套牌。</nb> <nb>召集你的朋友。</nb> <glow>尽情游玩。</glow>
-hero-lead = 一款免费的《Magic: The Gathering》爱好者游戏：功能完备的套牌构筑器，最多八位玩家的指挥官与对决、混战或组队对局，规则引擎会检查每一步，所以每个回合都公平，没有人需要去查规则。
+hero-lead = 一款免费的《Magic: The Gathering》爱好者游戏：功能完备的套牌构筑器，最多八人同桌的指挥官、标准与 Highlander，离线对战 AI 或在线游玩，规则引擎会检查每一步，每个回合都公平。
 hero-offline = 单人对局和套牌构筑器无需账号，离线也能用。在线牌桌位于 Gateways 上，<host>你也可以自己运行一个</host>。
 hero-account = 想在线游玩？<register>创建账号</register>，公开测试期间免费，人人都可以注册，或者<signin>登录</signin>。
 hero-memorial = 缅怀 Baylee：打开她的相册

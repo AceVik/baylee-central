@@ -49,7 +49,12 @@ fn changed(page: Page, data: &Snapshot) -> Option<String> {
         | Page::Formats
         | Page::Rules
         | Page::DeckBuilder
-        | Page::Linux => Some("2026-12-09".to_owned()),
+        | Page::Linux
+        | Page::Standard
+        | Page::Highlander
+        | Page::Minigames
+        | Page::Technology
+        | Page::Features => Some("2026-12-09".to_owned()),
         _ => None,
     }
     .filter(|date| date.len() == 10)

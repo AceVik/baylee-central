@@ -1,9 +1,9 @@
 # Start page: hero, screenshots, highlights, AI, cards teaser, community, and Baylee's remembrance.
 
 title-home = Baylee – 免費《魔法風雲會》同好遊戲
-desc-home = 免費開放原始碼的《魔法風雲會》(Magic: The Gathering) 同好遊戲：指揮官、2至8人對戰、AI對戰，離線或線上，Windows、macOS、Linux。
+desc-home = 免費的《魔法風雲會》（MTG）同好遊戲：指揮官、標準、Highlander，2至8人，離線對戰 AI 或線上，Elo 排位。
 hero-title = <nb>組好你的牌組。</nb> <nb>找來你的朋友。</nb> <glow>開玩就對了。</glow>
-hero-lead = 一款免費的《Magic: The Gathering》同好遊戲：功能完整的牌組建構器、最多八位玩家的指揮官與對戰（雙人對決、混戰或團隊），以及會檢查每一步的規則引擎，讓每個回合都公平進行，不必有人去翻規則。
+hero-lead = 一款免費的《Magic: The Gathering》同好遊戲：功能完整的牌組建構器，最多八人同桌的指揮官、標準與 Highlander，離線對戰 AI 或線上遊玩，規則引擎會檢查每一步，每個回合都公平。
 hero-offline = 單人對戰與牌組建構器可離線使用，不需要帳號。線上牌桌在 Gateways 上，<host>你也可以自己架設</host>。
 hero-account = 想線上遊玩？<register>建立帳號</register>，公開測試期間免費，人人都可以申請，或<signin>登入</signin>。
 hero-memorial = 懷念 Baylee：打開她的相簿

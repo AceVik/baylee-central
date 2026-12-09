@@ -1,9 +1,9 @@
 # Start page: hero, screenshots, highlights, AI, cards teaser, community, and Baylee's remembrance.
 
 title-home = Baylee｜無料「マジック：ザ・ギャザリング」ファンゲーム
-desc-home = 「マジック：ザ・ギャザリング」(MTG)の無料オープンソースのファンゲーム。統率者戦や2〜8人対戦、AI戦を、Windows・macOS・Linuxで。
+desc-home = 「マジック：ザ・ギャザリング」（MTG）の無料ファンゲーム。統率者戦・スタンダード・Highlander、2〜8人、AI戦もオンラインも。
 hero-title = <nb>デッキを組もう。</nb> <nb>仲間を集めよう。</nb> <glow>さあ遊ぼう。</glow>
-hero-lead = 「Magic: The Gathering」の無料ファンゲーム。充実したデッキビルダー、最大8人の統率者戦と対戦（全員対戦・チーム戦も）、そしてすべての手順を確認するルールエンジン。調べものをしなくても、毎ターン公正に進みます。
+hero-lead = 「Magic: The Gathering」の無料ファンゲーム。充実したデッキビルダー、統率者戦・スタンダード・Highlander を最大8人で、オフラインでもオンラインでも。ルールエンジンがすべての手順を確認し、毎ターン公正に進みます。
 hero-offline = 一人用の対戦とデッキビルダーは、アカウントなしでオフラインでも使えます。オンラインのテーブルは Gateway 上にあり、<host>自分で運営することもできます</host>。
 hero-account = オンラインで遊びますか？ オープンベータ中は誰でも無料で作れます。<register>アカウントを作成</register>するか、<signin>ログイン</signin>してください。
 hero-memorial = Baylee を偲んで：写真アルバムを開く

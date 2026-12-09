@@ -2151,3 +2151,18 @@ so its words are in the first response and not only behind a script.
 Tests: `the_changelog_is_one_english_page`,
 `fetch::tests::a_release_s_changes_are_its_listed_titles_and_baylee_s_pull_requests`,
 `fetch::tests::the_changelog_keeps_the_newest_plain_releases`.
+
+**Every format and every feature** (sixth step, the owner's word of
+09.12.2026: "not only Commander", all formats, the AI tools, modern, fast,
+efficient, ranked, the Advent calendar, the minigames, the deck builder,
+eight players at a table, offline and online, "bläh das ruhig auf mit all
+unseren Features"): `/{lang}/standard` and `/{lang}/highlander` beside
+Commander, `/{lang}/minigames` (the Daily and Weekly challenges, the Tower,
+the Advent calendar; not `challenges`, which stays gone: the challenges'
+rankings remain the client's to show), `/{lang}/technology` (Rust, the
+deterministic engine, native builds for x64 and ARM64, profile-guided
+builds with their measured gains, signed updates) and `/{lang}/features`,
+everything on one page with the guides that tell more. The start page's
+description and lead name Commander, Standard and Highlander, eight
+players at a table, offline and online. Every number is a measured one
+with its date; nothing planned or paused is promised.

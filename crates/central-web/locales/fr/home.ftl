@@ -1,10 +1,10 @@
 # Start page: hero, screenshots, highlights, AI, cards teaser, community, and Baylee's remembrance.
 
 title-home = Baylee – jeu de fan gratuit Magic: The Gathering, PC & Linux
-desc-home = Jeu de fan gratuit et open source pour Magic: The Gathering : Commander et duels de 2 à 8 joueurs ou contre l’IA, hors ligne ou en ligne, sur Windows, macOS, Linux.
+desc-home = Jeu de fan gratuit pour Magic: The Gathering : Commander, Standard, Highlander à 2–8 joueurs, hors ligne contre l’IA ou en ligne, classé Elo. Windows, macOS, Linux.
 hero-title = <nb>Construisez vos decks.</nb> <nb>Réunissez vos amis.</nb> <glow>Jouez, tout
     simplement.</glow>
-hero-lead = Un jeu de fan gratuit pour Magic: The Gathering : un éditeur de decks complet, du Commander et des duels jusqu’à huit joueurs, en chacun pour soi ou par équipes, et un moteur de règles qui vérifie chaque étape : chaque tour reste équitable sans que personne ait à chercher quoi que ce soit.
+hero-lead = Un jeu de fan gratuit pour Magic: The Gathering : un éditeur de decks complet, Commander, Standard et Highlander jusqu’à huit joueurs à une même table, hors ligne contre l’IA ou en ligne, et un moteur de règles qui vérifie chaque étape, pour que chaque tour reste équitable.
 hero-offline = Les parties en solo et l’éditeur de decks fonctionnent hors ligne, sans compte. Les tables en ligne vivent sur des gateways, et <host>vous pouvez faire tourner la vôtre</host>.
 hero-account = Vous jouez en ligne ? <register>Créez un compte</register>, gratuit et ouvert à tous pendant la Beta ouverte, ou <signin>connectez-vous</signin>.
 hero-memorial = Souvenir de Baylee : ouvrir son album photo

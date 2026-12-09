@@ -257,3 +257,162 @@ linux-q2 = Wine, Java, Steam이 필요한가요?
 linux-q2-a = 아니요. Baylee는 네이티브 리눅스 프로그램이라 데스크톱에 있는 라이브러리와 Vulkan 드라이버만 있으면 돼요.
 linux-q3 = 어떤 배포판에서 돌아가나요?
 linux-q3-a = glibc 2.35 이상인 모든 배포판이에요. Ubuntu 22.04 이후와 비슷한 시기의 배포판에서 X11이나 Wayland로 돌아가요.
+
+## /standard
+title-standard = 스탠다드(MTG) 무료 PC 플레이, 랭크·AI 대전
+desc-standard = Baylee에서 매직: 더 개더링의 스탠다드를 즐겨요. 현재 금지 목록으로 검사하는 60장 덱, 사람·AI와의 듀얼, 랭크 Elo 래더. 무료.
+standard-crumb = 스탠다드
+standard-eyebrow = 스탠다드
+standard-title = 내 컴퓨터에서 스탠다드 즐기기
+standard-lead = 스탠다드는 최신 세트로 하는 매직의 포맷이고, Baylee에서는 듀얼로 즐겨요. 현재 세트로 덱을 만들고, 공식 목록으로 검사하고, 오프라인에서 하우스 AI와 연습한 다음, 랭크 래더에서 사람들과 겨루며 올라가 보세요.
+standard-deck-title = Baylee의 스탠다드 덱
+standard-deck-body =
+    최소 60장이고, 기본 대지를 제외하면 같은 카드는 네 장까지, 사이드보드는 최대 15장이에요. 모든 카드가 오늘의 공식 목록 기준으로 스탠다드에서 합법이어야 해요. 덱 빌더는 바꿀 때마다 덱을 검사하고 무엇이 잘못됐는지 알려 줘요. 로테이션으로 빠진 카드일 수도, 다섯 번째 복사본일 수도 있어요. <code>f:standard</code>를 쓰면 검색이 플레이할 수 있는 카드로만 좁혀져요. Baylee는 카드의 공개된 합법성 정보를 읽어 어느 카드가 합법인지 알기 때문에, 금지나 로테이션은 새 릴리스 없이도 덱 빌더에 반영돼요.
+standard-practise-title = 하우스 AI와 연습하기
+standard-practise-body =
+    라이프 20으로 치르는 듀얼은 Baylee에서 가장 빠른 테이블이에요. "Play offline"을 고르고, 두 번째 자리를 하우스 AI에게 주고, 레벨을 정하세요. 새 덱이 이겨야 하는 덱을 AI에게 쥐여 주고 그 매치업을 원하는 만큼 돌려 볼 수 있어요. 계정도, 인터넷 연결도 필요 없어요. 하우스와 치른 게임은 모두 리플레이로 남아서, 일이 틀어진 턴을 어느 쪽 자리에서든 다시 볼 수 있어요. 레벨은 <ai>컴퓨터와 대전하기</ai>에서 설명해요.
+standard-ranked-title = 랭크 스탠다드
+standard-ranked-body =
+    <ranked>랭크 플레이</ranked>에서 스탠다드는 래더가 따로 있는 세 포맷 중 하나예요. 두 사람이 맞붙고, Gateway는 대기열에 들어갈 때와 게임이 시작될 때 두 덱을 모두 검사하고, 무료 멀리건은 없고, 선공은 추첨으로 정해요. 모든 플레이어와 모든 덱에 Elo가 있고, 배치 게임 열 판을 치르면 Elo가 페이퍼부터 챔피언까지 리그를 정해요. 도달한 디비전마다 슬리브(sleeve)와 플레이매트(playmat)를 받고, 이것은 계속 내 것으로 남아요.
+standard-online-title = 친구와 함께
+standard-online-body =
+    <gateways>Gateway</gateways>의 캐주얼 테이블에서 스탠다드 듀얼은 하기 나름이에요. 단판이든 원하는 만큼이든, 시작 라이프도 마음대로, 호스트가 허용하면 관전자도 받을 수 있어요. 다른 덱을 상대로 하는 팀 게임도 되고, 한 테이블에 최대 여덟 명까지 앉을 수 있어요.
+standard-q1 = 스탠다드를 무료로 할 수 있나요?
+standard-q1-a = 네. Baylee는 무료이고, 플레이할 수 있는 모든 카드가 덱 빌더에 들어 있어요. 사거나 잠금을 풀 것은 없어요.
+standard-q2 = Baylee는 스탠다드에서 어느 카드가 합법인지 아나요?
+standard-q2-a = 네. 덱 빌더가 모든 덱을 공식 스탠다드 목록으로 검사하고, 합법이 아닌 카드를 알려 줘요.
+standard-q3 = 랭크 스탠다드를 할 수 있나요?
+standard-q3-a = 네, 무료 Baylee 계정이 있으면 돼요. 나와 내 덱의 Elo가 있는 1대1 듀얼, 시즌, 공개 순위표가 있어요.
+
+## /highlander
+title-highlander = Baylee Highlander: 100장 싱글턴 듀얼
+desc-highlander = Baylee Highlander는 매직: 더 개더링의 싱글턴 듀얼 포맷이에요. 서로 다른 100장, 빈티지 카드 풀, 랭크·AI 대전. 무료.
+highlander-crumb = Highlander
+highlander-eyebrow = Baylee Highlander
+highlander-title = Baylee Highlander: 100장, 카드마다 한 장씩
+highlander-lead = Baylee Highlander는 플레이어들이 커맨더에서 좋아하는 싱글턴 덱을 듀얼로 옮겼어요. 100장, 카드마다 한 장씩, 빈티지의 카드 풀 전체, 그리고 커맨더는 없어요. 게임마다 전개가 다르고, 어떤 카드든 나올 수 있어요.
+highlander-rules-title = 포맷 규칙
+highlander-rules-body =
+    메인 덱은 정확히 100장, 사이드보드는 최대 15장이고, 둘을 합쳐 기본 대지를 제외하고 카드마다 한 장씩만 넣을 수 있어요. 모든 카드가 빈티지에서 합법이어야 하고 빈티지의 금지·제한 카드가 그대로 적용돼요. 두 플레이어 모두 라이프 20으로 시작해요. 커맨더가 없으니 색깔 정체성도 없어서, 덱은 마나를 낼 수 있는 어떤 색이든 쓸 수 있어요.
+highlander-not-title = 유럽이나 캐나다의 하이랜더가 아니에요
+highlander-not-body =
+    매장에서 하는 하이랜더 포맷은 가장 강한 카드를 점수 목록으로 제한하는 경우가 많아요. Baylee Highlander에는 점수가 없어요. 빈티지가 허용하면 허용돼요. Baylee의 랭크 듀얼을 위해 만든 독자적인 포맷이고, 다른 포맷과 헷갈리지 않도록 이런 이름을 붙였어요.
+highlander-ranked-title = 랭크 하이랜더
+highlander-ranked-body =
+    <ranked>랭크 플레이</ranked>에서 Baylee Highlander는 스탠다드, 커맨더와 나란히 플레이어용과 덱용 래더를 따로 갖고 있어요. Gateway는 대기열에 들어갈 때와 게임이 시작될 때 두 덱을 모두 검사해요. 배치 게임 열 판을 치른 뒤의 Elo가 리그를 정하고, 시즌 순위표는 공개돼요.
+highlander-build-title = 만들고 테스트하기
+highlander-build-body =
+    덱 빌더는 하이랜더 덱을 실시간으로 검사해요. 100장, 카드마다 한 장씩, 모든 카드가 빈티지에서 합법이어야 해요. Moxfield에서 붙여 넣은 목록이나 "1 Card Name" 형식의 줄도 쓸 수 있고, 오프라인에서도 내가 고른 레벨의 하우스 AI와 덱을 테스트할 수 있어요. 검색 문법은 <deckbuilder>덱 빌더 가이드</deckbuilder>에 나와 있어요.
+highlander-q1 = Baylee Highlander가 뭔가요?
+highlander-q1-a = 싱글턴 듀얼 포맷이에요. 정확히 100장, 기본 대지를 제외하고 카드마다 한 장씩, 사이드보드는 최대 15장, 빈티지의 카드 풀, 라이프 20이에요.
+highlander-q2 = 캐나다 하이랜더와 같은가요?
+highlander-q2-a = 아니요. 점수 목록이 없어요. 빈티지에서 합법인 카드는 모두 허용되고, 빈티지의 제한도 그대로 따라요.
+highlander-q3 = 컴퓨터와 하이랜더를 할 수 있나요?
+highlander-q3-a = 네, 오프라인에서 계정 없이 하우스 AI의 어느 레벨로든 할 수 있어요.
+
+## /modes
+title-modes = 일일·주간 과제, 탑, 어드벤트 달력
+desc-modes = 듀얼 그 이상. 배지와 순위가 있는 일일·주간 과제, 커맨더 덱으로 즐기는 로그라이크 탑, 퍼즐 24개의 어드벤트 달력.
+modes-crumb = 과제와 탑
+modes-eyebrow = 미니 게임
+modes-title = 일일, 주간, 탑, 어드벤트 달력
+modes-lead = 게임 사이사이에 Baylee에는 즐길 거리가 더 있어요. 매일 새로 나오는 일일 과제와 매주 나오는 주간 과제는 모두에게 똑같아요. 커맨더 듀얼로 이어지는 로그라이크 탑도 있고, 12월에는 문마다 퍼즐 듀얼이 기다리는 어드벤트 달력이 열려요.
+modes-daily-title = 일일 과제
+modes-daily-body =
+    매일 UTC 자정에 새 과제가 기다려요. 미리 준비된 상황, 주어지는 덱, 그리고 모두에게 똑같이 플레이하는 하우스 AI 상대가 나와요. 과제마다 목표가 정해져 있어요. 몇 분 안에 특정 턴까지 이기는 것인데, 모든 과제는 적어도 세 가지 서로 다른 방법으로 이길 수 있다는 점을 확인했어요. 해법은 아무도 공개하지 않아요.
+modes-weekly-title = 주간 과제
+modes-weekly-body =
+    매주 월요일에 주간 과제가 시작돼요. 하나의 계획을 중심으로 짠 덱으로 치르는 한 판 전체이고, 일일 과제보다 길고 어려우며 다음 월요일까지 모두에게 똑같아요. 클라이언트의 카운트다운이 현재 과제가 얼마나 남았는지 알려 줘요.
+modes-rankings-title = 순위와 배지
+modes-rankings-body =
+    과제마다 순위가 세 가지 있어요. 실패한 시도가 가장 적은 첫 승리, 가장 적은 턴으로 거둔 승리, 가장 빠른 결정이에요. 힌트는 도움이 되지만 그 과제는 순위에서 빠져요. 이름은 원할 때만 순위에 나와요. 배지는 영원히 내 것으로 남고 이어 가야 할 연속 기록은 없어요. Daily explorer, Weekly adventurer, Tactician, First try, Regular visitor가 있고, 각각 Bronze, Silver, Gold, Platinum, Obsidian 단계가 있어요. 무료 Baylee 계정으로 게임에서 플레이해요.
+modes-tower-title = Echoes of the Tower
+modes-tower-body =
+    탑은 로그라이크 방식의 도전이에요. 쉰 개 중에서 제시되는 커맨더 덱 세 개 가운데 하나를 고르는데, 덱마다 고유한 커맨더와 39장의 카드, 금화 18개가 있고, 듀얼을 거치며 올라가요. 그 사이에 상점에서 물건을 사고, 장비 슬롯 여섯 개를 아이템과 물약으로 채워요. 같은 것 셋은 합쳐서 더 강한 하나가 되고, 이길 때마다 쓰러뜨린 덱의 카드 다섯 장 중 세 장을 가져가요. 지면 한 장이에요.
+
+    상대는 다른 플레이어들의 덱이 남긴 메아리나 하우스 AI이고, 도전은 8승 또는 5패로 끝나요. 다음 도전으로 이어지는 것은 메달뿐이고 메달은 계속 남아요. Duel master, Crown conqueror, Immaculate가 있고, 각각 Bronze부터 Obsidian까지 있으며 전용 순위표가 있어요.
+modes-advent-title = 어드벤트 달력
+modes-advent-body =
+    12월 1일부터 24일까지 매일 독일 시간 자정에 문이 하나씩 열리고, 그 뒤에는 축제 분위기의 테이블에서 한 턴에서 세 턴으로 끝나는 손으로 만든 퍼즐 듀얼이 기다려요. 처음 문들은 초보자용이고, 그다음은 키워드와 시너지, 마지막은 고수의 문이에요. 문마다 힌트가 두 개 있고, 몇 번이든 다시 시작할 수 있고, 지난 문들은 1월 6일까지 열려 있어요.
+
+    이긴 문마다 내 것으로 남고 어떤 덱에든, 랭크 플레이에서도 쓸 수 있는 슬리브(sleeve)나 플레이매트(playmat)를 받아요. 달력은 로그인한 상태로 게임의 "Play" 탭에서 열어요.
+modes-q1 = 과제를 하려면 계정이 필요한가요?
+modes-q1-a = 네, 무료 Baylee 계정이 필요해요. 과제, 탑, 어드벤트 달력은 Baylee Central이 집계해요. AI와의 오프라인 플레이에는 필요 없어요.
+modes-q2 = 무엇을 얻나요?
+modes-q2-a = 과제 배지, 탑 메달, 이긴 어드벤트 문마다 슬리브나 플레이매트를 얻어요. 상품은 없고 사야 할 것도 없어요.
+modes-q3 = 어디서 플레이하나요?
+modes-q3-a = Windows, macOS, Linux의 Baylee 클라이언트에서 해요. 웹사이트에서는 볼 수 없어요.
+
+## /technology
+title-technology = 빠르고 현대적이며 효율적인 Baylee 기술
+desc-technology = Rust로 만든 Baylee: 결정론적 룰 엔진, Bevy 기반 네이티브 3D 클라이언트, x64·ARM64 최적화 빌드, 서명된 업데이트.
+technology-crumb = 기술
+technology-eyebrow = 내부 구조
+technology-title = 빠르고 현대적이며 효율적으로
+technology-lead = Baylee는 창 안에 담긴 웹 페이지도, Java 프로그램도 아니에요. Rust로 쓴 네이티브 게임이고, 자체 룰 엔진과 3D 테이블을 갖췄으며, 내 컴퓨터의 프로세서에 맞춰 빌드했어요.
+technology-engine-title = Rust로 만든 룰 엔진
+technology-engine-body =
+    룰 엔진은 테이블을 그리는 클라이언트와 분리된, Rust로 쓴 독립 프로그램이에요. 모든 단계에서 가능한 모든 합법 수를 계산하고, 결정론적이에요. 게임은 시작 상태와 그 안에서 둔 수의 목록이므로 모든 게임을 그대로 재현하고, 어느 자리에서든 다시 보고, 버그 리포트와 함께 보낼 수 있어요.
+
+    큰 필드에서 느려지던 부분을 빠르게 만들었어요. 2026년 가을 Apple M1 Max에서 잰 두 가지 수치예요. 능력 20,000개가 쌓인 스택을 갱신하는 데 걸리는 시간이 129.6마이크로초에서 8.65나노초로 줄었고, 공격자 900명을 선언하는 속도는 8.5배 빨라졌어요.
+technology-client-title = 네이티브 3D 클라이언트
+technology-client-body =
+    테이블은 Bevy 엔진이 Vulkan, Metal, DirectX 위에서 3D로 그려요. 전투선이 선명하고 카드 미리 보기는 즉시 떠요. Baylee가 돌아가는 모든 시스템에 네이티브 빌드가 있어요. Windows, macOS, Linux 각각 x64와 ARM64용이라서 Apple silicon Mac이나 ARM 기반 Windows 노트북에서도 에뮬레이션 없이 Baylee가 돌아가요. x64 빌드는 x86-64-v2 명령어 세트를 써요.
+technology-pgo-title = 게임 자체의 프로파일로 최적화
+technology-pgo-body =
+    Apple silicon, Windows x64, Linux x64용 빌드는 프로파일 기반 최적화로 컴파일해요. 컴파일러에게 게임이 실제로 어떻게 돌아가는지 보여 주면, 그에 맞게 프로그램을 배치해요. Mac에서는 한 판 전체에 드는 프로세서 시간이 약 7 % 줄었고, Windows에서는 테이블이 한 프레임을 그리는 데 드는 시간이 약 15 % 줄었어요(2026년 11월). 프로파일은 모든 릴리스에 첨부되므로 누구나 같은 프로그램을 다시 빌드할 수 있어요.
+technology-update-title = 스스로 검증하는 업데이트
+technology-update-body =
+    클라이언트는 시작할 때와 여섯 시간마다 새 릴리스를 확인하고, 연결이 끊겨도 이어받을 수 있게 조각으로 내려받아요. 그리고 Ed25519 서명이 게임에 내장된 키와 일치할 때만 설치해요. "Restart to update"를 누르면 하던 곳에서 이어서 해요. 릴리스는 며칠에 한 번씩 나와요.
+technology-fair-title = 설계부터 공정하게
+technology-fair-body =
+    온라인에서는 Gateway가 게임을 진행하고, 각 컴퓨터에는 그 자리에서 볼 수 있는 정보만 보내요. 다른 사람의 손과 서고는 장수로만 전달돼요. 친구와의 채팅은 종단간 암호화되고, 비밀번호는 기기를 떠나지 않아요. 어떻게 그런지는 <security>보안 페이지</security>에서 단계별로 볼 수 있어요.
+technology-q1 = Baylee는 무엇으로 만들었나요?
+technology-q1-a = Rust예요. 룰 엔진, Bevy로 만든 3D 클라이언트, 서버, 그리고 이 웹사이트까지요.
+technology-q2 = Baylee는 Apple silicon과 ARM에서 네이티브로 돌아가나요?
+technology-q2-a = 네. x64 빌드와 함께 macOS, Windows, Linux용 네이티브 ARM64 빌드가 있어요.
+technology-q3 = Baylee는 오픈 소스인가요?
+technology-q3-a = 네, GNU AGPL 3.0으로요. 게임과 Baylee Central의 코드는 GitHub에 공개돼 있어요.
+
+## /features
+title-features = Baylee의 모든 기능: 무료 매직: 더 개더링 팬 게임
+desc-features = Baylee의 모든 기능. 2~8인 커맨더·스탠다드·Highlander, 오프라인·온라인, 하우스 AI, 랭크 Elo, 덱 빌더, 암호화 채팅.
+features-crumb = 모든 기능
+features-eyebrow = 한눈에 보기
+features-title = Baylee가 할 수 있는 모든 것
+features-lead = Baylee는 Windows, macOS, Linux에서 즐기는 무료 매직: 더 개더링 팬 게임이에요. 모든 것을 한곳에 모았고, 더 자세한 내용은 가이드에서 볼 수 있어요.
+features-play-title = 오프라인과 온라인 플레이
+features-play-body =
+    <b>오프라인</b>에서는 계정도 인터넷 연결도 필요 없어요. 하우스 AI와의 듀얼과 커맨더, 덱 빌더, 리플레이를 즐겨요. <b>온라인</b>은 Gateway에서 해요. <b>두 명에서 여덟 명</b>까지 앉는 테이블이고, 난전이나 팀전, 인원이 맞지 않는 팀도 돼요. 친구, 낯선 사람, 빈자리를 채우는 AI 플레이어와 함께하고, 호스트가 허용하면 관전도 가능하며, 연결이 끊겨도 3분 안에 돌아올 수 있어요. 누구나 Gateway를 운영할 수 있고, Baylee Sanctuary는 무료 계정이 있는 누구에게나 열려 있어요.
+features-formats-title = 테이블에서 즐기는 모든 포맷
+features-formats-body =
+    커맨드 존, 세금, 피해가 있는 <commander>커맨더</commander>. 현재 목록을 쓰는 <standard>스탠다드</standard>. 빈티지의 카드 풀로 100장을 쓰는 <highlander>Baylee Highlander</highlander>. 어떤 덱이든 시작 라이프, 무료 멀리건, 시작 영속물을 마음대로 정하는 캐주얼 테이블. 그리고 덱 빌더는 파이오니어, 모던, 레거시, 빈티지, 파우퍼 등도 검사해요. 모든 포맷은 <formats>포맷 가이드</formats>에 있어요.
+features-opponents-title = 모든 종류의 상대
+features-opponents-body =
+    초보부터 불공평한 Seer까지 여섯 레벨의 <ai>하우스 AI</ai>가 오프라인에서 어느 자리에든 앉아요. 물론 사람도 있고, 랭크 플레이에서는 AI 상대, 즉 하우스 AI와 Baylee 자체 AI가 같은 규칙으로 플레이하며 모든 순위표에 AI로 표시돼요.
+features-assistant-title = 번거로운 일을 돕는 어시스턴트
+features-assistant-body = 로그인하면 Baylee의 어시스턴트가 문장을 카드 검색으로 바꾸고("마나 3 이하의 신속을 가진 빨간색 생물"), 새 테이블 양식을 채우고, 어떤 형식으로도 읽지 못한 덱 리스트를 읽어 줘요. Baylee Central이 모든 답을 확인하고 유지하거나 되돌릴 수 있게 보여 주니, 직접 확인하지 않으면 아무 일도 일어나지 않아요. 입력한 문장은 외부 언어 모델 제공자에게 전달되지만 이름이나 계정은 전달되지 않으며, 보내기 전에 게임이 알려 줘요.
+features-decks-title = 포맷을 아는 덱 빌더
+features-decks-body =
+    플레이어에게 익숙한 문법으로, 입력하는 동안 플레이할 수 있는 모든 카드를 검색해요. 마나 곡선, 색, 카드 종류, 샘플 핸드가 있고, 공식 금지 목록과 직접 만든 목록으로 여러 포맷의 합법성을 실시간으로 검사해요. Moxfield와 텍스트 목록에서 가져오고 네 가지 형식으로 내보낼 수 있으며, 시작용 프리컨 덱도 있어요. <deckbuilder>덱 빌더 더 알아보기</deckbuilder>.
+features-rules-title = 규칙을 아는 룰 엔진
+features-rules-body =
+    우선권, 스택, 계층, 대체 효과, 유발 능력, 전투를 종합 규칙에 따라 처리해요. 합법적인 수만 제시하고, 무엇이든 탭하기 전에 대지를 먼저 골라 두는 지불 창이 있어요. 매직의 카드 대부분이 인쇄된 그대로 작동하고, <sets>카드 페이지</sets>에서 모든 세트의 상태를 볼 수 있어요. 마우스로도, 키보드만으로도 플레이할 수 있어요.
+features-ranked-title = Elo와 시즌이 있는 랭크 플레이
+features-ranked-body =
+    스탠다드, Baylee Highlander, 커맨더의 1대1 랭크 듀얼, 모든 플레이어와 모든 덱의 Elo, 배치 게임 열 판, 페이퍼부터 챔피언까지의 리그, 공개 <ranked>순위표</ranked>가 있는 시즌, 그리고 도달한 디비전마다 받는 슬리브와 플레이매트가 있어요.
+features-modes-title = 과제, 탑, 어드벤트 달력
+features-modes-body =
+    모두에게 똑같이 주어지는 새 일일·주간 과제와 순위, 배지. 아이템, 물약, 메달이 있는 커맨더 듀얼 로그라이크 탑. 그리고 12월에는 문마다 슬리브나 플레이매트가 기다리는 24개 퍼즐 듀얼의 어드벤트 달력. <modes>미니 게임 더 알아보기</modes>.
+features-social-title = 친구와 암호화 채팅
+features-social-body =
+    친구, 내 테이블로의 초대, 귓속말, 그룹·테이블·팀 채팅은 종단간 암호화되고, 공개 로비 채팅도 있어요. 채팅 기록은 암호화되어 백업되므로 새 컴퓨터에서도 이전 컴퓨터에서 멈춘 곳부터 이어 갈 수 있고, 채팅은 이 웹사이트에서도 열려요. 공개 플레이어 페이지에는 랭크 순위와 배지가 나와요.
+features-platform-title = 빠르고, 네이티브이고, 무료
+features-platform-body =
+    Windows, macOS, Linux용 x64·ARM64 네이티브 빌드를 Rust로 만들고 게임 자체의 프로파일로 최적화했어요. 서명된 업데이트는 스스로 설치돼요. 카드 텍스트는 최대 19개 언어를 지원하고, GNU AGPL 3.0의 무료 오픈 소스이며, 광고도 없고 살 것도 없어요. <technology>그 뒤의 기술</technology>.
+features-q1 = Baylee는 무료인가요?
+features-q1-a = 네, 완전히요. 유료 벽도 없고, 팩도 없고, 광고도 없고, 잠금 해제할 것도 없어요.
+features-q2 = Baylee를 오프라인으로 플레이할 수 있나요?
+features-q2-a = 네. 하우스 AI와의 듀얼과 커맨더, 덱 빌더는 계정 없이 인터넷 연결 없이도 작동해요.
+features-q3 = 한 테이블에 몇 명이 앉을 수 있나요?
+features-q3-a = 두 명에서 여덟 명까지, 사람과 AI 플레이어를 어떻게 섞어도 되고 난전이나 팀전으로도 할 수 있어요.

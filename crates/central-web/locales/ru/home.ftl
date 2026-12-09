@@ -1,9 +1,9 @@
 # Start page: hero, screenshots, highlights, AI, cards teaser, community, and Baylee's remembrance.
 
 title-home = Baylee — бесплатная фанатская игра по Magic: The Gathering
-desc-home = Бесплатная фанатская игра по Magic: The Gathering с открытым кодом: Commander и дуэли на 2–8 игроков или против ИИ, офлайн и онлайн, для Windows, macOS и Linux.
+desc-home = Бесплатная фанатская игра по Magic: The Gathering: Commander, Standard и Highlander на 2–8 игроков, офлайн против ИИ или онлайн, рейтинг Elo. Windows, macOS, Linux.
 hero-title = <nb>Собирайте колоды.</nb> <nb>Зовите друзей.</nb> <glow>Просто играйте.</glow>
-hero-lead = Бесплатная фанатская игра по Magic: The Gathering: полноценный редактор колод, Commander и дуэли до восьми игроков — каждый сам за себя или командами — и движок правил, который проверяет каждый шаг, так что каждый ход проходит честно и никому не нужно ничего искать в правилах.
+hero-lead = Бесплатная фанатская игра по Magic: The Gathering: полноценный редактор колод, Commander, Standard и Highlander до восьми игроков за одним столом, офлайн против ИИ или онлайн, и движок правил, который проверяет каждый шаг, так что каждый ход проходит честно.
 hero-offline = Одиночные матчи и редактор колод работают офлайн, без аккаунта. Онлайн-столы живут на Gateway, и <host>вы можете запустить свой</host>.
 hero-account = Хотите играть онлайн? <register>Создайте аккаунт</register> — это бесплатно и открыто для всех в открытой бете — или <signin>войдите</signin>.
 hero-memorial = Вспомним Baylee: открыть её фотоальбом
