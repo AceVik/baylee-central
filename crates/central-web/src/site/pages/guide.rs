@@ -776,7 +776,7 @@ fn sets(lang: Lang, status: Option<&CardStatus>) -> Option<AnyView> {
     let date = format::date(lang, &status.date);
     Some(
         view! {
-            <section class="band" id="sets" aria-labelledby="sets-table-title">
+            <section class="band" id="sets">
                 <div class="wrap">
                     <h2 id="sets-table-title">{words::sets_table_title(lang)}</h2>
                     <p class="lead">{words::sets_table_lead(lang, &status.tag, &date)}</p>
