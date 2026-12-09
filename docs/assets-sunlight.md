@@ -21,6 +21,7 @@ These are project-created visuals and owner-supplied photos, not Wizards assets.
 | `public/img/baylee-sunlight-icon.webp` | `brand/baylee-icon.png` (`4fcd41de1^`) | 192 × 192, WebP quality 95 |
 | `public/favicon-32.png` | `brand/favicon-32.png` (`4fcd41de1^`) | Exact copy |
 | `public/apple-touch-icon.png` | `brand/apple-touch-icon.png` (`4fcd41de1^`) | Exact copy |
+| `assets/icon-192.png` | `assets/img/icon-192.webp` | `dwebp` to PNG, 192 × 192 (2026-12-09): the search result's icon at a fixed address |
 | `public/favicon.ico` | `brand/baylee-icon.png` (`4fcd41de1^`) | Pillow, 16/32/48 px |
 | `public/img/og.jpg` | `scenes/baylees-world.png` | FFmpeg resize and centre crop to 1200 × 630 |
 | `public/img/memorial/baylee-{1..5}.jpg` | `memorial/baylee-{1..5}.jpg` | Exact copies of the existing metadata-stripped, maximum 1400 px derivatives |

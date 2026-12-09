@@ -2392,7 +2392,11 @@ async fn a_title_names_the_site_and_the_footer_is_one_landmark() {
             "Nutzungsbedingungen – Baylee",
             "Nutzungsbedingungen",
         ),
-        ("/en/download", "Download Baylee", "Download Baylee"),
+        (
+            "/en/download",
+            "Download Baylee: free MTG fan game for Windows, macOS &amp; Linux",
+            "Download Baylee: free MTG fan game for Windows, macOS &amp; Linux",
+        ),
         // the account area names the site itself, and so its title stays
         ("/en/account", "Overview – Baylee", "Overview – Baylee"),
     ] {
@@ -2425,6 +2429,46 @@ async fn a_title_names_the_site_and_the_footer_is_one_landmark() {
             assert_eq!(count(title, "Baylee"), 1, "{lang:?} {page}: {title}");
         }
     }
+}
+
+/// What a search result is made of: the start page's title and
+/// description say what Baylee is for in every language (the game's name
+/// only as what the fan game is for), the structured data describes the
+/// game as a video game without claiming a rating, and the icon a result
+/// shows stands at a fixed address in a format Google reads.
+#[tokio::test]
+async fn a_search_result_says_what_baylee_is() {
+    let app = app(true);
+    for lang in Lang::ALL {
+        let (_, _, html) = get(&app, &format!("/{}/", lang.code()), &[]).await;
+        let (_, rest) = html.split_once("<title>").expect("a title");
+        let title = rest.split_once("</title>").expect("its end").0;
+        let (_, rest) = html
+            .split_once("<meta name=\"description\" content=\"")
+            .expect("a description");
+        let description = rest.split_once('"').expect("its end").0;
+        assert!(title.starts_with("Baylee"), "{lang:?}: {title}");
+        assert!(
+            description.contains("Magic: The Gathering") || description.contains("MTG"),
+            "{lang:?}: {description}"
+        );
+        assert!(
+            html.contains("\"@type\":[\"VideoGame\",\"SoftwareApplication\"]"),
+            "{lang:?}"
+        );
+        assert!(html.contains("\"numberOfPlayers\""), "{lang:?}");
+        assert!(!html.contains("aggregateRating"), "{lang:?}");
+        assert!(!html.contains("\"review\""), "{lang:?}");
+        assert!(
+            html.contains(
+                "<link rel=\"icon\" href=\"/icon-192.png\" type=\"image/png\" sizes=\"192x192\""
+            ),
+            "{lang:?}"
+        );
+    }
+    let (status, headers, _) = get(&app, "/icon-192.png", &[]).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(headers["content-type"], "image/png");
 }
 
 #[tokio::test]

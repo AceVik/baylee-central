@@ -1,9 +1,9 @@
 # Start page: hero, screenshots, highlights, AI, cards teaser, community, and Baylee's remembrance.
 
-title-home = Baylee – Monte seus decks. Reúna seus amigos. Só jogue.
-desc-home = Baylee é um jogo de fã gratuito e de código aberto de Magic: The Gathering para Linux, Windows e macOS: um motor de regras que conhece os cards, mesas para até oito jogadores e oponentes para quando não houver mais ninguém por perto.
+title-home = Baylee – jogo de fã grátis de Magic: The Gathering para PC
+desc-home = Jogo de fã gratuito e de código aberto de Magic: The Gathering: Commander e duelos de 2 a 8 jogadores ou contra a IA, offline ou online, no Windows, macOS e Linux.
 hero-title = <nb>Monte seus decks.</nb> <nb>Reúna seus amigos.</nb> <glow>É só jogar.</glow>
-hero-lead = Um montador de decks completo, partidas para até oito jogadores em duelos, todos contra todos ou em equipes, e um motor de regras que confere cada passo, para que cada turno seja justo sem ninguém precisar consultar nada.
+hero-lead = Um jogo de fã gratuito de Magic: The Gathering: um montador de decks completo, Commander e duelos para até oito jogadores, todos contra todos ou em equipes, e um motor de regras que confere cada passo, para que cada turno seja justo sem ninguém precisar consultar nada.
 hero-offline = Partidas solo e o montador de decks funcionam offline, sem conta. As mesas online ficam em gateways, e <host>você pode executar o seu próprio</host>.
 hero-account = Vai jogar online? <register>Crie uma conta</register>, gratuita e aberta a todos no beta aberto, ou <signin>entre</signin>.
 hero-memorial = Lembre-se da Baylee: abra o álbum de fotos dela
@@ -35,7 +35,7 @@ shot-room = <b>Lugares para todos:</b> pessoas, a IA da casa em cinco níveis ou
 shot-builder-alt = O montador de decks filtrando o conjunto de cards por um anjo
 shot-builder = <b>O montador de decks</b> pesquisa todo o conjunto de cards enquanto você digita.
 about-eyebrow = O que é
-about-title = Motor de regras completo e mesa 3D clara
+about-title = Um motor de regras completo de Magic: The Gathering e uma mesa 3D clara
 about-engine = Prioridade, pilha, camadas, efeitos de substituição, habilidades disparadas, ações baseadas em estado e combate: o motor em Rust aplica o conjunto completo de regras e calcula as escolhas legais exatas a cada passo. O cliente apresenta somente essas ações válidas.
 about-table = Campo de batalha, mãos, pilha, exílio e cemitérios em uma mesa 3D organizada, com linhas de combate claras e pré-visualizações instantâneas de cards. A arte dos cards vem do Scryfall enquanto você joga, ou muda a qualquer momento para uma exibição nítida do texto de oráculo.
 open-central = Baylee Central no GitHub

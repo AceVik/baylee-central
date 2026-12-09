@@ -1,9 +1,9 @@
 # Public gateway directory, self-hosting guide, FAQ, contact, reports, and donations.
 
-title-gateways = Gateways: wo Baylee online gespielt wird
-desc-gateways = Das öffentliche Verzeichnis der Baylee-Gateways, der Server, auf denen Online-Tische laufen, und wie du dein eigenes betreibst.
-title-faq = Fragen und Antworten
-desc-faq = Was Baylee ist, was es kostet, wie Online-Spiel und Accounts funktionieren und was mit deinen Daten geschieht.
+title-gateways = Baylee-Gateways: die Server für Online-Tische in MTG
+desc-gateways = Das öffentliche Verzeichnis der Baylee-Gateways, der Server, auf denen Online-Tische für Magic: The Gathering laufen, mit allen, die gerade spielen, und wie du dein eigenes betreibst.
+title-faq = Baylee FAQ: kostenloses MTG-Fanspiel, Commander, KI, Accounts
+desc-faq = Antworten zu Baylee, dem kostenlosen Fanspiel zu Magic: The Gathering: was es kostet, Commander und Formate, die KI, die Sprachen, Online-Spiel, Accounts und deine Daten.
 title-contact = Kontakt
 desc-contact = Schreib der Person hinter Baylee oder melde einen Fehler.
 gw-eyebrow = Online
@@ -26,6 +26,16 @@ faq-what-q = Was ist Baylee?
 faq-what-a = Ein freies Fanspiel zu Magic: The Gathering für deinen Computer, mit Deckbuilder, einer Regel-Engine, die jeden Schritt prüft, einem Tisch für bis zu acht Spieler und Computergegnern. Es ist nicht von Wizards of the Coast gemacht, freigegeben oder unterstützt.
 faq-cost-q = Was kostet es?
 faq-cost-a = Nichts, und das bleibt so: keine Bezahlschranke, keine bezahlten Funktionen, keine Werbung.
+faq-commander-q = Kann ich Commander (EDH) spielen?
+faq-commander-a = Ja. Ein Tisch mit der Vorlage Commander hat 2 bis 8 Plätze mit 40 Leben, der Deckbuilder prüft die 100 Einzelkarten und die Farbidentität deines Commanders, und die Regel-Engine führt die Kommandozone, die Commander-Steuer und den Commander-Schaden. Auch im Ranglistenspiel gibt es Commander-Duelle.
+faq-ai-q = Kann ich gegen den Computer spielen?
+faq-ai-a = Ja, offline und ohne Account: Die Haus-KI spielt in fünf Stufen von Anfänger bis Experte und übernimmt jeden freien Platz, im Duell wie im Commander. Du kannst auch ein Sprachmodell mit deinem eigenen Schlüssel an den Tisch setzen.
+faq-formats-q = Welche Formate kann ich spielen?
+faq-formats-a = An einem freien Tisch jedes Deck, das du willst, allein oder mit Freunden. Der Deckbuilder prüft ein Deck gegen die offiziellen Bannlisten von Formaten wie Standard, Pioneer, Modern, Legacy, Vintage, Pauper und Commander, und im Ranglistenspiel gibt es Standard, Baylee Highlander und Commander.
+faq-arena-q = Ist Baylee MTG Arena oder Magic Online?
+faq-arena-a = Nein. Baylee ist ein unabhängiges, inoffizielles Fanprojekt, nicht von Wizards of the Coast gemacht, freigegeben oder unterstützt. Es gibt keine Sammlung zu kaufen: Der Deckbuilder bietet jede Karte an, die Baylee spielen kann.
+faq-language-q = Welche Sprachen spricht das Spiel?
+faq-language-a = Die Menüs des Spiels sind auf Deutsch und Englisch. Karten kannst du in bis zu 19 Sprachen lesen, darunter alle, in denen Magic gedruckt wird, wenn das Gateway den Kartenkatalog hat. Diese Webseite gibt es in 11 Sprachen.
 faq-account-q = Brauche ich einen Account?
 faq-account-a = Nicht, um allein zu spielen: Deckbuilder und Partien gegen die Haus-KI laufen offline. Für Online-Tische brauchst du einen Baylee-Account. In der offenen Beta kann ihn jede und jeder hier auf der Seite kostenlos anlegen.
 faq-data-q = Was passiert mit meinen Daten?

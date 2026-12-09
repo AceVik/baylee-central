@@ -266,7 +266,8 @@ is served by `central-web` from `target/site/`, which this task writes:
   the fonts and pictures of `crates/central-web/assets/`;
 - every file under `/assets/<name>.<sha-256 prefix>.<ext>` and recorded in
   `manifest.json` with its address and a `sha384-` Subresource Integrity
-  value; `/favicon.ico` and `/apple-touch-icon.png` at the root;
+  value; `/favicon.ico`, `/icon-192.png` (the icon Google Search shows
+  beside a result) and `/apple-touch-icon.png` at the root;
 - `/sw.js` at the root with this build's stamp (the digest of every
   asset's address, so any changed file makes a new service worker) and the
   hashed files the offline page needs written over its two placeholders

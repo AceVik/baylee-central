@@ -1,9 +1,9 @@
 # Public gateway directory, self-hosting guide, FAQ, contact, reports, and donations.
 
-title-gateways = Gateways: Baylee를 온라인으로 즐기는 곳
-desc-gateways = 온라인 테이블이 열리는 서버인 Baylee Gateway의 공개 목록과, 직접 운영하는 방법을 안내해요.
-title-faq = 자주 묻는 질문
-desc-faq = Baylee가 무엇인지, 비용은 얼마인지, 온라인 플레이와 계정은 어떻게 동작하는지, 내 데이터는 어떻게 되는지 알려 드려요.
+title-gateways = Baylee Gateways: 온라인 MTG 테이블 서버
+desc-gateways = Magic: The Gathering 온라인 테이블이 열리는 Baylee Gateway(서버)의 공개 목록과 직접 운영하는 방법을 안내해요.
+title-faq = Baylee FAQ: 무료 MTG 팬 게임, 커맨더, AI
+desc-faq = Magic: The Gathering 무료 팬 게임 Baylee의 비용, 커맨더와 포맷, AI, 언어, 온라인 플레이, 계정, 데이터 안내예요.
 title-contact = 문의
 desc-contact = Baylee를 만든 사람에게 글을 보내거나 버그를 신고하세요.
 gw-eyebrow = 온라인
@@ -26,6 +26,16 @@ faq-what-q = Baylee가 무엇인가요?
 faq-what-a = 컴퓨터에서 즐기는 Magic: The Gathering 무료 팬 게임이에요. 덱 빌더, 모든 단계를 확인하는 룰 엔진, 최대 여덟 명이 앉는 테이블, 컴퓨터 상대가 있어요. Wizards of the Coast가 만들거나 허가하거나 보증한 것이 아니에요.
 faq-cost-q = 비용은 얼마인가요?
 faq-cost-a = 무료이고, 앞으로도 바뀌지 않아요. 유료 장벽도, 유료 기능도, 광고도 없어요.
+faq-commander-q = 커맨더(Commander, EDH)를 할 수 있나요?
+faq-commander-a = 네. 커맨더 템플릿 테이블에는 2~8명이 생명 40으로 앉고, 덱 빌더가 싱글턴 100장과 커맨더의 색 정체성을 확인하며, 룰 엔진이 커맨드 존, 커맨더 세금, 커맨더 대미지를 관리해요. 랭크전에도 커맨더 듀얼이 있어요.
+faq-ai-q = 컴퓨터와 대전할 수 있나요?
+faq-ai-a = 네, 오프라인에서 계정 없이도 가능해요. 하우스 AI는 초보부터 전문가까지 다섯 단계로 플레이하며, 듀얼이든 커맨더든 빈 자리를 맡아요. 직접 가진 키로 언어 모델을 자리에 앉힐 수도 있어요.
+faq-formats-q = 어떤 포맷을 플레이할 수 있나요?
+faq-formats-a = 자유 테이블에서는 원하는 덱을 혼자서든 친구와 함께든 쓸 수 있어요. 덱 빌더는 스탠더드, 파이오니어, 모던, 레거시, 빈티지, 파우퍼, 커맨더 같은 포맷의 공식 금지 목록으로 덱을 확인하고, 랭크전은 스탠더드, Baylee Highlander, 커맨더예요.
+faq-arena-q = Baylee는 MTG Arena나 Magic Online인가요?
+faq-arena-a = 아니요. Baylee는 독립적인 비공식 팬 프로젝트이며, Wizards of the Coast가 만들거나 허가하거나 보증한 것이 아니에요. 따로 사야 하는 컬렉션은 없고, 덱 빌더에서 Baylee가 플레이할 수 있는 모든 카드를 쓸 수 있어요.
+faq-language-q = 게임은 어떤 언어를 지원하나요?
+faq-language-a = 게임 메뉴는 영어와 독일어만 지원해요. Gateway에 카드 카탈로그가 있으면 카드는 최대 19개 언어로 읽을 수 있고, Magic이 인쇄되는 모든 언어가 포함돼요. 이 웹사이트는 11개 언어로 제공돼요.
 faq-account-q = 계정이 필요한가요?
 faq-account-a = 혼자 플레이할 때는 필요 없어요. 덱 빌더와 하우스 AI와의 대전은 오프라인에서 동작해요. 온라인 테이블에는 Baylee 계정이 필요하며, 오픈 베타 동안에는 누구나 이 사이트에서 무료로 만들 수 있어요.
 faq-data-q = 내 데이터는 어떻게 되나요?

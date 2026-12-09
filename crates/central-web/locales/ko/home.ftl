@@ -1,9 +1,9 @@
 # Start page: hero, screenshots, highlights, AI, cards teaser, community, and Baylee's remembrance.
 
-title-home = Baylee – 덱을 만들고, 친구를 모으고, 그냥 플레이하세요.
-desc-home = Baylee는 Linux, Windows, macOS에서 즐기는 무료 오픈 소스 Magic: The Gathering 팬 게임이에요. 카드를 아는 룰 엔진, 최대 여덟 명이 함께하는 테이블, 아무도 없을 때 상대해 줄 AI까지 갖추었어요.
+title-home = Baylee – 무료 매직: 더 개더링(MTG) 팬 게임
+desc-home = 무료 오픈 소스 매직: 더 개더링(MTG) 팬 게임. 커맨더와 2~8인 대전, AI 대전을 오프라인·온라인으로. Windows·macOS·Linux.
 hero-title = <nb>덱을 만들어요.</nb> <nb>친구를 모아요.</nb> <glow>바로 플레이해요.</glow>
-hero-lead = 폭넓은 기능의 덱 빌더, 듀얼·난전·팀전으로 최대 여덟 명이 즐기는 대전, 그리고 모든 단계를 확인하는 룰 엔진이 있어서, 아무도 규칙을 찾아볼 필요 없이 모든 턴이 공정하게 진행돼요.
+hero-lead = 매직: 더 개더링(Magic: The Gathering)을 위한 무료 팬 게임이에요. 폭넓은 기능의 덱 빌더, 최대 여덟 명이 즐기는 커맨더와 듀얼(난전·팀전 포함), 그리고 모든 단계를 확인하는 룰 엔진이 있어서, 아무도 규칙을 찾아볼 필요 없이 모든 턴이 공정하게 진행돼요.
 hero-offline = 솔로 대전과 덱 빌더는 계정 없이 오프라인에서 쓸 수 있어요. 온라인 테이블은 Gateway에서 열려요. <host>직접 운영할 수도 있어요</host>.
 hero-account = 온라인으로 플레이하나요? <register>계정을 만드세요</register>. 오픈 베타 동안 누구나 무료로 만들 수 있어요. 이미 계정이 있다면 <signin>로그인하세요</signin>.
 hero-memorial = Baylee를 기억해요: 사진 앨범 열기
@@ -35,7 +35,7 @@ shot-room = <b>모두를 위한 자리:</b> 사람, 다섯 단계의 하우스 A
 shot-builder-alt = 천사를 찾으려고 풀을 필터링하는 덱 빌더
 shot-builder = <b>덱 빌더</b>는 입력하는 동안 전체 풀을 검색해요.
 about-eyebrow = 소개
-about-title = 완전한 룰 엔진과 깔끔한 3D 테이블
+about-title = Magic: The Gathering의 완전한 룰 엔진과 깔끔한 3D 테이블
 about-engine = 우선권, 스택, 계층, 대체 효과, 유발 능력, 상태 기반 행동, 전투까지: Rust 엔진이 전체 규칙을 적용하고 매 단계에서 정확한 합법 선택지를 계산해요. 클라이언트는 유효한 행동만 보여 줘요.
 about-table = 전장, 손, 스택, 추방 영역, 묘지가 깔끔한 3D 테이블 위에 명확한 전투선과 즉시 뜨는 카드 미리보기와 함께 표시돼요. 카드 일러스트는 플레이하는 동안 Scryfall에서 불러오며, 언제든 선명한 오라클 텍스트 보기로 바꿀 수 있어요.
 open-central = GitHub의 Baylee Central

@@ -313,6 +313,9 @@ fn head(page: Page, cx: &Context<'_>, meta: &Meta) -> impl IntoView + use<> {
             {sky}
             {islands}
             <link rel="icon" href="/favicon.ico" sizes="32x32" />
+            // the one Google Search shows beside a result: square, larger
+            // than 48 pixels, a format it reads and an address that stays
+            <link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192" />
             <link rel="icon" href=assets.url("img/icon-32.png") type="image/png" sizes="32x32" />
             <link rel="icon" href=assets.url("img/icon-192.webp") type="image/webp" sizes="192x192" />
             <link rel="apple-touch-icon" href="/apple-touch-icon.png" />

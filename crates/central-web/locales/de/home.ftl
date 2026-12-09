@@ -1,9 +1,9 @@
 # Start page: hero, screenshots, highlights, AI, cards teaser, community, and Baylee's remembrance.
 
-title-home = Baylee – Bau deine Decks. Hol deine Freunde. Einfach spielen.
-desc-home = Baylee ist ein freies Open-Source-Fanspiel zu Magic: The Gathering für Linux, Windows und macOS: eine Regel-Engine, die die Karten kennt, Tische für bis zu acht Spieler und Gegner, wenn sonst niemand da ist.
+title-home = Baylee – kostenloses Fanspiel zu Magic: The Gathering für PC
+desc-home = Kostenloses Open-Source-Fanspiel zu Magic: The Gathering: Commander und Duelle für 2 bis 8 Spieler oder gegen die KI, offline oder online, für Windows, macOS und Linux.
 hero-title = <nb>Decks bauen.</nb> <nb>Freunde einladen.</nb> <glow>Einfach spielen.</glow>
-hero-lead = Ein umfassender Deckbuilder, Partien für bis zu acht Spieler – im Duell, jeder gegen jeden oder im Team – und eine Regel-Engine, die jeden Schritt prüft. So bleibt jeder Zug fair, ohne dass jemand etwas nachschlagen muss.
+hero-lead = Ein kostenloses Fanspiel zu Magic: The Gathering: ein umfassender Deckbuilder, Commander und Duelle für bis zu acht Spieler – jeder gegen jeden oder im Team – und eine Regel-Engine, die jeden Schritt prüft. So bleibt jeder Zug fair, ohne dass jemand etwas nachschlagen muss.
 hero-offline = Solopartien und der Deckbuilder funktionieren offline, ohne Account. Online-Tische laufen auf Gateways, und <host>du kannst dein eigenes betreiben</host>.
 hero-account = Online spielen? <register>Leg einen Account an</register>, kostenlos und in der offenen Beta für alle offen, oder <signin>melde dich an</signin>.
 hero-memorial = Erinnerung an Baylee: ihr Fotoalbum öffnen
@@ -35,7 +35,7 @@ shot-room = <b>Plätze für alle:</b> Menschen, die Haus-KI in fünf Stufen oder
 shot-builder-alt = Der Deckbuilder filtert den Pool nach einem Engel
 shot-builder = <b>Der Deckbuilder</b> durchsucht den ganzen Pool, während du tippst.
 about-eyebrow = Was es ist
-about-title = Vollständige Regel-Engine & übersichtlicher 3D‑Tisch
+about-title = Vollständige Regel-Engine für Magic: The Gathering & übersichtlicher 3D‑Tisch
 about-engine = Priorität, Stapel, Schichtensystem, Ersetzungseffekte, Trigger, zustandsbasierte Aktionen und Kampf: Die Rust-Engine wendet das gesamte Regelwerk an und berechnet bei jedem Schritt exakt die legalen Züge eines Spielers. Der Client zeigt ausschließlich diese gültigen Optionen an.
 about-table = Spielfeld, Handkarten, Stapel, Exil und Friedhöfe auf einem aufgeräumten 3D‑Tisch mit flüssigen Kampflinien und Kartenvorschau. Kartenbilder werden beim Spielen von Scryfall geladen. Alternativ stellt eine präzise Regeltext-Ansicht jede Karte direkt aus ihrem aktuellen Oracle-Text dar.
 open-central = Baylee Central auf GitHub

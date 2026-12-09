@@ -1,9 +1,9 @@
 # Public gateway directory, self-hosting guide, FAQ, contact, reports, and donations.
 
-title-gateways = Gateways：在線上玩 Baylee 的地方
-desc-gateways = Baylee Gateways 的公開目錄。Gateway 是線上牌桌所在的伺服器。這裡也說明如何架設自己的 Gateway。
-title-faq = 常見問題與解答
-desc-faq = Baylee 是什麼、要花多少錢、線上遊玩與帳號如何運作，以及你的資料會怎麼處理。
+title-gateways = Baylee Gateways：MTG 線上牌桌的伺服器
+desc-gateways = Baylee Gateways 的公開目錄。Gateway 是《Magic: The Gathering》線上牌桌所在的伺服器，也說明如何自行架設。
+title-faq = Baylee 常見問題：免費 MTG 遊戲、指揮官、AI、帳號
+desc-faq = 關於免費《Magic: The Gathering》同好遊戲 Baylee 的解答：費用、指揮官與賽制、AI、語言、線上遊玩、帳號與資料。
 title-contact = 聯絡
 desc-contact = 寫信給 Baylee 背後的那個人，或回報錯誤。
 gw-eyebrow = 線上
@@ -26,6 +26,16 @@ faq-what-q = Baylee 是什麼？
 faq-what-a = 一款在你電腦上玩的 Magic: The Gathering 免費同好遊戲。它有牌組建構器、會檢查每一步的規則引擎、最多八位玩家同桌，還有電腦對手。它並非由威世智製作、核准或背書。
 faq-cost-q = 要花多少錢？
 faq-cost-a = 完全免費，而且以後也不會改變：沒有付費牆、沒有付費功能、沒有廣告。
+faq-commander-q = 可以玩指揮官（Commander / EDH）嗎？
+faq-commander-a = 可以。指揮官模板的牌桌可坐 2 至 8 位玩家，每人 40 點生命；牌組建構器會檢查 100 張單卡與指揮官的顏色標識，規則引擎負責指揮官區、指揮官稅與指揮官傷害。排位賽也有指揮官對決。
+faq-ai-q = 可以和電腦對戰嗎？
+faq-ai-a = 可以，離線且不需要帳號：內建 AI 有從新手到專家的五種強度，在對決與指揮官中都會坐上任何空位。你也可以用自己的金鑰讓一個語言模型入座。
+faq-formats-q = 可以玩哪些賽制？
+faq-formats-a = 在自由牌桌上，任何牌組都行，可以獨自遊玩，也可以和朋友一起。牌組建構器會依標準、先驅、近代、傳統、特選、純普與指揮官等賽制的官方禁牌表檢查牌組；排位賽有標準、Baylee Highlander 與指揮官。
+faq-arena-q = Baylee 是 MTG Arena 或 Magic Online 嗎？
+faq-arena-a = 不是。Baylee 是獨立的非官方同好專案，並非由威世智製作、核准或背書。沒有需要購買的卡牌收藏：牌組建構器提供 Baylee 能玩的每一張牌。
+faq-language-q = 遊戲支援哪些語言？
+faq-language-a = 遊戲選單只有英文與德文。當 Gateway 提供卡牌目錄時，卡牌文字最多可用 19 種語言閱讀，包括 Magic 印刷所用的全部語言。本網站提供 11 種語言。
 faq-account-q = 我需要帳號嗎？
 faq-account-a = 單人遊玩不需要：牌組建構器與對戰內建 AI 都可離線使用。要上線上牌桌則需要 Baylee 帳號。公開測試期間，任何人都可以在本站免費建立。
 faq-data-q = 我的資料會怎麼處理？

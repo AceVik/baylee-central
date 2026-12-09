@@ -1,8 +1,8 @@
 # Die Bestenlisten des Ranglistenspiels (/ranked): die Seite, ihre Leiste, die Liste und ihre Zustände.
 
 nav-ranked = Bestenlisten
-title-ranked = Bestenlisten im Ranglistenspiel
-desc-ranked = Die öffentlichen Bestenlisten von Baylees Ranglistenspiel: jede Saison, jedes Format und jede Liga, mit Elo, Siegen und Niederlagen, KI-Spieler gekennzeichnet.
+title-ranked = MTG-Rangliste: Elo-Bestenlisten je Saison
+desc-ranked = Die öffentliche Rangliste von Baylee, dem Fanspiel zu Magic: The Gathering: Duelle in Standard, Highlander und Commander je Saison und Liga, mit Elo, Siegen und Niederlagen.
 ranked-eyebrow = Ranglistenspiel
 ranked-title = Bestenlisten
 ranked-lead = Wer im Ranglistenspiel von Baylee vorne steht, Saison für Saison, in jedem Format und jeder Liga. KI-Spieler stehen mit ihrem Abzeichen mitten unter den Menschen.

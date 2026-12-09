@@ -1,8 +1,8 @@
 # 랭크전 순위표(/ranked): 페이지, 막대, 목록, 그리고 각 상태.
 
 nav-ranked = 랭킹
-title-ranked = 랭크전 순위표
-desc-ranked = Baylee 랭크전의 공개 순위표입니다. 모든 시즌, 포맷, 리그를 Elo와 승패와 함께 보여 주며 AI 플레이어는 표시됩니다.
+title-ranked = MTG 랭크전 순위표: 시즌별 Elo
+desc-ranked = 매직: 더 개더링 팬 게임 Baylee의 공개 랭크전 순위표. 스탠더드, Baylee Highlander, 커맨더를 시즌·리그별 Elo와 승패로.
 ranked-eyebrow = 랭크전
 ranked-title = 순위표
 ranked-lead = Baylee의 1대1 랭크전에서 누가 앞서 있는지 시즌별, 포맷별, 리그별로 볼 수 있어요. AI 플레이어도 사람들 사이에 이름을 올리며, 각자 배지가 붙어 있어요.

@@ -1,9 +1,9 @@
 # Start page: hero, screenshots, highlights, AI, cards teaser, community, and Baylee's remembrance.
 
-title-home = Baylee – Build your decks. Gather your friends. Just play.
-desc-home = Baylee is a free, open-source fan game for Magic: The Gathering on Linux, Windows and macOS: a rules engine that knows the cards, tables for up to eight players, and opponents when no one else is around.
+title-home = Baylee – free Magic: The Gathering fan game for PC & Linux
+desc-home = Free, open-source fan game for Magic: The Gathering: Commander and duels for 2 to 8 players or against the AI, offline or online, on Windows, macOS and Linux.
 hero-title = <nb>Build your decks.</nb> <nb>Gather your friends.</nb> <glow>Just play.</glow>
-hero-lead = A comprehensive deck builder, matches for up to eight players in duels, free-for-all or teams, and a rules engine that checks every step, so every turn stays fair without anyone having to look anything up.
+hero-lead = A free fan game for Magic: The Gathering: a comprehensive deck builder, Commander and duels for up to eight players, free-for-all or in teams, and a rules engine that checks every step, so every turn stays fair without anyone having to look anything up.
 hero-offline = Solo matches and the deck builder work offline, without an account. Online tables live on gateways, and <host>you can run your own</host>.
 hero-account = Playing online? <register>Create an account</register>, free and open to everyone in the open beta, or <signin>sign in</signin>.
 hero-memorial = Remember Baylee: open her photo album
@@ -35,7 +35,7 @@ shot-room = <b>Seats for everyone:</b> people, the house AI at five levels, or a
 shot-builder-alt = The deck builder filtering the pool for an angel
 shot-builder = <b>The deck builder</b> searches the whole pool as you type.
 about-eyebrow = What it is
-about-title = Complete rules engine & clear 3D table
+about-title = A complete Magic: The Gathering rules engine & a clear 3D table
 about-engine = Priority, the stack, layers, replacement effects, triggers, state-based actions, and combat: the Rust engine applies the complete ruleset and computes the exact legal choices at every step. The client presents only those valid actions.
 about-table = Battlefield, hands, stack, exile, and graveyards on an uncluttered 3D table with clear combat lines and instant card previews. Card art streams from Scryfall while you play, or switches to a crisp oracle-text view anytime.
 open-central = Baylee Central on GitHub
