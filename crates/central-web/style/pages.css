@@ -1408,8 +1408,33 @@
   font-size: 1.08rem;
 }
 
+/* the other guides: a row that wraps */
 .guide-more .plain {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-5);
   margin-block-start: var(--space-3);
+}
+
+/* a list of links alone (the other guides, a release's changes): every
+   link a whole target, its bullet beside its first line */
+.guide-more .plain li,
+.changes li {
+  margin: 0;
+}
+
+.guide-more .plain li::before,
+.changes li::before {
+  top: calc(var(--target) / 2);
+  transform: translateY(-50%);
+}
+
+.guide-more .plain a,
+.changes a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--target);
+  min-inline-size: var(--target);
 }
 
 .guide > .guide-cta {

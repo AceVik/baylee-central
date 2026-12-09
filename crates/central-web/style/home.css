@@ -759,5 +759,8 @@
 .about-guides a {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   min-height: var(--target);
+  /* a short name ("Linux") is still a whole target */
+  min-inline-size: var(--target);
 }
