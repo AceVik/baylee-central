@@ -13,7 +13,7 @@ workspace = true
 
 [dependencies]
 serde = { version = "=1.0.230", features = ["derive"] }
-getrandom = "=0.4.3"
+getrandom = "=0.4.4"
 central-api = { path = "../central-api", version = "=0.1.0" }
 central-crypto = { path = "../central-crypto", version = "=0.1.0" }
 zeroize = { version = "=1.9.2", features = ["alloc", "derive"] }

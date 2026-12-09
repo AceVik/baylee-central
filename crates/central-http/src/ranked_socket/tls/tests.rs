@@ -8,6 +8,10 @@ use zeroize::Zeroizing;
 
 #[tokio::test]
 #[ignore = "explicit integration check using the PostgreSQL gate's openssl prerequisite"]
+#[expect(
+    deprecated,
+    reason = "ring has no post-quantum key exchange; it stays until the owner decides on aws-lc-rs"
+)]
 async fn real_tls_transfers_binary_and_refuses_the_wrong_certificate_name() {
     // A fresh, synthetic localhost-only test identity. Both PEM blocks stay
     // in the command's output pipe, never in a file or a test log.
