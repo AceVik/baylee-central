@@ -1,7 +1,6 @@
 # Legal notice (Impressum), privacy notice, terms page, fan content, and machine-translation notices.
 
 fan-content = Baylee は<policy>ファンコンテンツ・ポリシー</policy>に沿った非公式のファンコンテンツです。ウィザーズ社の認可/許諾は得ていません。題材の一部に、ウィザーズ・オブ・ザ・コースト社の財産を含んでいます。©Wizards of the Coast LLC.
-fan-unaffiliated = Baylee は非公式であり、ウィザーズ・オブ・ザ・コースト社およびハズブロ社とは一切関係ありません。
 title-impressum = 法的表示
 desc-impressum = baylee.app の運営者（DDG第5条）。
 title-privacy = プライバシー通知
@@ -27,7 +26,7 @@ impressum-responsible = 内容の責任者：上に記載した人物。
 impressum-dispute = 私たちは、消費者仲裁機関での紛争解決手続に参加する義務を負わず、参加する意思もありません。
 fc-title = 非公式ファンコンテンツ
 fc-eyebrow = ファンコンテンツ
-fc-lead = Baylee は非公式のファンプロジェクトであり、ウィザーズ・オブ・ザ・コースト社とは関係ありません。このページでは、その意味と、権利者の方からのご連絡方法を説明します。
+fc-lead = Baylee はファンプロジェクトです。ウィザーズ・オブ・ザ・コースト社のファンコンテンツ・ポリシーに沿ったものであり、そのルールに従っています。
 fc-notice-title = すべてのページにある表示
 fc-means-title = その意味
 fc-means = Baylee は、ウィザーズ・オブ・ザ・コースト社が制作・承認・推奨したものではありません。Magic: The Gathering、そのカード名、セット名、カード画像、マナ・シンボルは、Wizards of the Coast LLC の財産です。Baylee は誰でも無料で使えます。課金も、有料機能も、メールアドレスでの登録もありません。

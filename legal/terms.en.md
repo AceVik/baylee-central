@@ -13,8 +13,7 @@ legally binding.*
 
 ## 1. What Baylee Central is
 
-Baylee is a free, non-commercial and unofficial fan project that is not
-affiliated with Wizards of the Coast (section 8): a card-game client, game
+Baylee is a free, non-commercial fan project: a card-game client, game
 servers ("gateways") and Baylee Central. Baylee Central gives you:
 
 - an account to sign in to the Baylee client and the website, and to play
@@ -132,7 +131,7 @@ You may not use Baylee to
   happens to their data; using our service is reserved to the official
   clients;
 - suggest that a service or program is an official part of Baylee when it
-  is not, or that Baylee is affiliated with Wizards of the Coast.
+  is not.
 
 ## 6. Your content
 
@@ -164,17 +163,15 @@ object, and we decide again on your objection.
    authority or a court, or a security incident. Even then we give you the
    chance to save your data where that is possible.
 
-## 8. Unofficial fan project and third-party rights
+## 8. Fan content and third-party rights
 
 1. **Fan content.** Baylee is unofficial Fan Content permitted under the
    Fan Content Policy of Wizards of the Coast. It is not approved or
    endorsed by Wizards of the Coast. Portions of the materials used are
    property of Wizards of the Coast. © Wizards of the Coast LLC.
-2. **No affiliation with Wizards of the Coast.** Baylee is not affiliated
-   with Wizards of the Coast LLC or Hasbro, Inc., and is not operated,
-   reviewed, approved or endorsed by them. Magic: The Gathering, card
-   names, rules texts, card images and symbols are property of Wizards of
-   the Coast. We name them only to describe what Baylee is for. You acquire
+2. **Wizards of the Coast's rights.** Magic: The Gathering, card names,
+   rules texts, card images and symbols are property of Wizards of the
+   Coast. We name them only to describe what Baylee is for. You acquire
    no rights in them.
 3. **Notices from rights holders.** Anyone who believes that something in a
    service we operate (no. 4) infringes their rights can write to us at the

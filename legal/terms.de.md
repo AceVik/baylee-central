@@ -13,9 +13,8 @@ Die deutsche Fassung ist verbindlich. Übersetzungen dienen dem Verständnis.
 
 ## 1. Was Baylee Central ist
 
-Baylee ist ein kostenloses, nicht kommerzielles und inoffizielles
-Fan-Projekt, das mit Wizards of the Coast nicht verbunden ist (Abschnitt 8):
-ein Kartenspiel-Client, Spielserver („Gateways“) und Baylee Central. Baylee
+Baylee ist ein kostenloses, nicht kommerzielles Fan-Projekt: ein
+Kartenspiel-Client, Spielserver („Gateways“) und Baylee Central. Baylee
 Central bietet dir:
 
 - ein Konto, mit dem du dich im Baylee-Client und auf der Website anmeldest
@@ -155,8 +154,7 @@ Du darfst Baylee nicht nutzen, um
   jeder nachprüfen kann, was mit seinen Daten geschieht; die Nutzung
   unseres Dienstes bleibt den offiziellen Clients vorbehalten;
 - den Eindruck zu erwecken, ein Dienst oder Programm sei ein offizieller
-  Teil von Baylee, wenn es das nicht ist, oder Baylee sei mit Wizards of
-  the Coast verbunden.
+  Teil von Baylee, wenn es das nicht ist.
 
 ## 6. Deine Inhalte
 
@@ -194,17 +192,15 @@ Widerspruch entscheiden wir erneut.
    gerichtliche Anordnung oder eine Sicherheitslage. Auch dann geben wir
    dir, soweit es möglich ist, Gelegenheit, deine Daten zu sichern.
 
-## 8. Inoffizielles Fan-Projekt und Rechte Dritter
+## 8. Fan-Inhalt und Rechte Dritter
 
 1. **Fan-Inhalt.** Baylee ist ein inoffizieller Fan-Inhalt im Rahmen der
    Richtlinie für Fan-Inhalte. Nicht von Wizards gefördert/gesponsert.
    Bestandteile des enthaltenen Materials sind Eigentum von Wizards of the
    Coast. ©Wizards of the Coast LLC.
-2. **Keine Verbindung zu Wizards of the Coast.** Baylee steht in keiner
-   Verbindung zu Wizards of the Coast LLC oder Hasbro, Inc. und wird von
-   ihnen weder betrieben noch geprüft, genehmigt oder unterstützt. Magic:
-   The Gathering, Kartennamen, Regeltexte, Kartenbilder und Symbole sind
-   Eigentum von Wizards of the Coast. Wir nennen sie nur, um zu
+2. **Rechte von Wizards of the Coast.** Magic: The Gathering, Kartennamen,
+   Regeltexte, Kartenbilder und Symbole sind Eigentum von Wizards of the
+   Coast. Wir nennen sie nur, um zu
    beschreiben, wofür Baylee gedacht ist. Du erwirbst an ihnen keine
    Rechte.
 3. **Hinweise von Rechteinhabern.** Wer meint, dass etwas in einem Dienst,

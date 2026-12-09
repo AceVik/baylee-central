@@ -1,6 +1,6 @@
 # Legal texts of Baylee Central
 
-**Status: the terms are at version 2026-12-09, the privacy policy at 2026-12-02** (the unofficial status, rights holders and what Central answers for, below; backups to Google Drive, below; Tower Echoes, below; ranked play added on 26.11.2026, below; the
+**Status: the terms are at version 2026-12-09, the privacy policy at 2026-12-02** (rights holders and what Central answers for, below; backups to Google Drive, below; Tower Echoes, below; ranked play added on 26.11.2026, below; the
 minimum age, below; before it 2026-11-19). The
 privacy policy's presence text (§ 5a's new paragraph, § 7's new point) was
 reviewed by the owner on 19.11.2026; the status his later decision of the same
@@ -75,26 +75,27 @@ basis, with the terms describing it. So both documents are at 2026-11-19:
   says the same about presence, the other players and the transfer, in its
   eleven languages.
 
-**Terms 2026-12-09: unofficial, rights holders, own services only.** On
+**Terms 2026-12-09: rights holders, own services only.** On
 09.12.2026 the owner asked, through the coordinator, for the texts to protect
 him as far as they can in the grey area of an unofficial game: a clear
 statement that Baylee is unofficial and not affiliated with Wizards of the
 Coast, a limit on liability, a way for rights holders to object with what
 they object to taken offline promptly, and responsibility only for the
 instances he runs and can take offline, forks, copies and other people's
-gateways and servers being their operators'. So § 1 says unofficial and not
-affiliated; § 4 no. 2 makes an operator answer for their gateway and lets a
-rights holder's objection withdraw a directory listing; § 5 forbids
-suggesting an affiliation with Wizards; § 7 no. 3 keeps four weeks' notice
+gateways and servers being their operators'. The owner reviewed the draft
+on 09.12.2026 and kept the Fan Content notice in its given words as the
+only statement of the unofficial status: no added "not affiliated" sentence
+in the terms, the footer or `/fan-content`, whose lead stays as it was (the
+notice matches the policy's German and English wording, checked the same
+day). So § 4 no. 2 makes an operator answer for their gateway and lets a
+rights holder's objection withdraw a directory listing; § 7 no. 3 keeps four weeks' notice
 for closing the service but allows less for good cause, such as a rights
 holder's demand; § 8 keeps the Fan Content notice in its given words (no. 1)
-and adds no affiliation with Wizards of the Coast or Hasbro (no. 2), notices
+and adds Wizards of the Coast's rights (no. 2), notices
 from rights holders (no. 3), what Central answers for (no. 4) and changes on
 demand (no. 5); § 9 keeps the liability limit as it was, not widened, and
 adds that what others run is not part of the service (no. 2). The website's `/fan-content` page
-says how a rights holder writes and what Central runs, and the footer adds
-"not affiliated with Wizards of the Coast or Hasbro" beside the Fan Content
-notice, in eleven languages, the nine beside German and English machine
+says how a rights holder writes and what Central runs, in eleven languages, the nine beside German and English machine
 translations. Being a new version of the terms, every account is asked to
 accept it again. Written by the implementing agent; not legal advice, and
 the owner's review (ideally a lawyer's) is still to come. Live with the next

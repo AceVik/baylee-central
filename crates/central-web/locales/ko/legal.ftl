@@ -1,7 +1,6 @@
 # Legal notice (Impressum), privacy notice, terms page, fan content, and machine-translation notices.
 
 fan-content = Baylee는 <policy>팬 콘텐츠 정책</policy>에 따라 허가된 비공식 팬 콘텐츠임. 위저즈에 의해 허가/보증되지 않음. 사용된 자료 중 일부는 위저즈오브더코스트의 자산임. ©Wizards of the Coast LLC.
-fan-unaffiliated = Baylee는 비공식이며 Wizards of the Coast나 Hasbro와 관련이 없어요.
 title-impressum = 법적 고지
 desc-impressum = baylee.app을 운영하는 사람 (독일 디지털서비스법 § 5 DDG).
 title-privacy = 개인정보 처리방침
@@ -27,7 +26,7 @@ impressum-responsible = 콘텐츠 책임자: 위에 적힌 사람.
 impressum-dispute = 우리는 소비자 중재 기구의 분쟁 해결 절차에 참여할 의무도 의사도 없어요.
 fc-title = 비공식 팬 콘텐츠
 fc-eyebrow = 팬 콘텐츠
-fc-lead = Baylee는 비공식 팬 프로젝트이며 Wizards of the Coast와 관련이 없어요. 이 페이지에서는 그 의미와 권리자가 저희에게 연락하는 방법을 알려 드려요.
+fc-lead = Baylee는 팬 프로젝트예요. Wizards of the Coast의 팬 콘텐츠 정책에 따라 허가되었으며, 그 정책이 정한 규칙을 따라요.
 fc-notice-title = 모든 페이지에 있는 고지
 fc-means-title = 그 의미
 fc-means = Baylee는 Wizards of the Coast가 만들거나 허가하거나 보증한 것이 아니에요. Magic: The Gathering과 그 카드 이름, 세트 이름, 카드 이미지, 마나 기호는 Wizards of the Coast LLC의 자산이에요. Baylee는 누구에게나 무료예요. 유료 장벽도, 유료 기능도, 이메일 등록도 없어요.

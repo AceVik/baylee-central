@@ -1,7 +1,6 @@
 # Legal notice (Impressum), privacy notice, terms page, fan content, and machine-translation notices.
 
 fan-content = Baylee是非官方的爱好者内容，且遵守<policy>《爱好者内容方针》</policy>。未经威世智认同或许可。本内容中的一部分材料是威世智©Wizards of the Coast LLC的财产。
-fan-unaffiliated = Baylee 是非官方项目，与威世智（Wizards of the Coast）及孩之宝（Hasbro）均无关联。
 title-impressum = 法律声明
 desc-impressum = baylee.app 的运营者是谁（依据德国《数字服务法》（DDG）第 5 条）。
 title-privacy = 隐私声明
@@ -27,7 +26,7 @@ impressum-responsible = 内容负责人：上面所列之人。
 impressum-dispute = 我们既没有义务、也不愿意参加消费者仲裁机构的争议解决程序。
 fc-title = 非官方爱好者内容
 fc-eyebrow = 爱好者内容
-fc-lead = Baylee 是一个非官方的爱好者项目，与威世智无关联。本页说明这意味着什么，以及权利人如何联系我们。
+fc-lead = Baylee 是一个爱好者项目。它遵守威世智的《爱好者内容方针》，并按其规定行事。
 fc-notice-title = 每个页面上的声明
 fc-means-title = 这意味着什么
 fc-means = Baylee 不是由威世智制作、认同或许可的。Magic: The Gathering、其牌名、系列名称、牌张图像和法术力标志均为 Wizards of the Coast LLC 的财产。Baylee 对所有人免费：没有付费墙，没有付费功能，也不需要通过电子邮件注册。

@@ -1,7 +1,6 @@
 # Legal notice (Impressum), privacy notice, terms page, fan content, and machine-translation notices.
 
 fan-content = Baylee è un contenuto amatoriale non ufficiale consentito dalle <policy>Linee guida sui contenuti amatoriali</policy>. Non è approvato né autorizzato da Wizards. Parte dei materiali utilizzati è proprietà di Wizards of the Coast. © Wizards of the Coast LLC.
-fan-unaffiliated = Baylee è non ufficiale e non è affiliato a Wizards of the Coast né a Hasbro.
 title-impressum = Note legali
 desc-impressum = Chi gestisce baylee.app (§ 5 DDG).
 title-privacy = Informativa sulla privacy
@@ -27,7 +26,7 @@ impressum-responsible = Responsabile dei contenuti: la persona indicata sopra.
 impressum-dispute = Non siamo obbligati né disposti a partecipare a procedimenti di risoluzione delle controversie davanti a un organismo di conciliazione dei consumatori.
 fc-title = Contenuto amatoriale non ufficiale
 fc-eyebrow = Contenuto amatoriale
-fc-lead = Baylee è un progetto amatoriale non ufficiale e non è affiliato a Wizards of the Coast. Questa pagina spiega cosa significa e come i titolari di diritti possono contattarci.
+fc-lead = Baylee è un progetto amatoriale. È consentito dalle Linee guida sui contenuti amatoriali di Wizards of the Coast, che stabiliscono le regole che rispetta.
 fc-notice-title = L'avviso su ogni pagina
 fc-means-title = Che cosa significa
 fc-means = Baylee non è creato, approvato né autorizzato da Wizards of the Coast. Magic: The Gathering, i nomi delle sue carte e delle sue espansioni, le immagini delle carte e i simboli di mana sono proprietà di Wizards of the Coast LLC. Baylee è gratuito per tutti: non c'è nessun accesso a pagamento, nessuna funzione a pagamento e nessuna registrazione tramite e-mail.
