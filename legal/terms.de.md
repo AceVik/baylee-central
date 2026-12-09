@@ -1,5 +1,5 @@
-<!-- version: 2026-11-25 -->
-<!-- updated: 2026-11-26 -->
+<!-- version: 2026-12-09 -->
+<!-- updated: 2026-12-09 -->
 
 # Nutzungsbedingungen für Baylee-Konten
 
@@ -90,10 +90,13 @@ lesen. Daraus folgt:
 2. **Eigene Gateways.** Wenn du ein Gateway einträgst, versicherst du, dass
    du es betreiben darfst, dass seine Adresse dir gehört und dass du für
    den Betrieb die gesetzlichen Pflichten erfüllst (zum Beispiel Impressum,
-   Datenschutzhinweise und eigene Nutzungsbedingungen). Ein Gateway
-   erscheint im Verzeichnis erst nach unserer Freigabe. Wir dürfen die
-   Freigabe verweigern oder entziehen, wenn ein Gateway gegen diese
-   Bedingungen oder geltendes Recht verstößt.
+   Datenschutzhinweise und eigene Nutzungsbedingungen). Für dein Gateway
+   und alles, was darauf geschieht, bist du verantwortlich, auch dafür,
+   dass es keine Rechte Dritter verletzt. Ein Gateway erscheint im
+   Verzeichnis erst nach unserer Freigabe. Wir dürfen die Freigabe
+   verweigern oder entziehen, wenn ein Gateway gegen diese Bedingungen oder
+   geltendes Recht verstößt oder ein Rechteinhaber es nachvollziehbar
+   beanstandet (Abschnitt 8 Nr. 3).
 
 ## 4a. Ranglistenpartien
 
@@ -182,21 +185,62 @@ Widerspruch entscheiden wir erneut.
    wo das möglich ist, vorher an. Bei schweren Verstößen dürfen wir sofort
    handeln.
 3. Wir können den Dienst als Ganzes einstellen. Das kündigen wir mindestens
-   vier Wochen vorher an, damit du deine Daten sichern kannst.
+   vier Wochen vorher an, damit du deine Daten sichern kannst. Ohne diese
+   Frist dürfen wir den Dienst ganz oder teilweise einschränken oder
+   einstellen, wenn ein wichtiger Grund das verlangt, etwa die Aufforderung
+   eines Rechteinhabers (Abschnitt 8 Nr. 5), eine behördliche oder
+   gerichtliche Anordnung oder eine Sicherheitslage. Auch dann geben wir
+   dir, soweit es möglich ist, Gelegenheit, deine Daten zu sichern.
 
-## 8. Fan-Inhalt
+## 8. Fan-Inhalt und Rechte Dritter
 
-Baylee ist ein inoffizieller Fan-Inhalt im Rahmen der Richtlinie für
-Fan-Inhalte. Nicht von Wizards gefördert/gesponsert. Bestandteile des
-enthaltenen Materials sind Eigentum von Wizards of the Coast. ©Wizards of
-the Coast LLC.
+1. **Fan-Inhalt.** Baylee ist ein inoffizieller Fan-Inhalt im Rahmen der
+   Richtlinie für Fan-Inhalte. Nicht von Wizards gefördert/gesponsert.
+   Bestandteile des enthaltenen Materials sind Eigentum von Wizards of the
+   Coast. ©Wizards of the Coast LLC.
+2. **Rechte von Wizards of the Coast.** Magic: The Gathering, Kartennamen,
+   Regeltexte, Kartenbilder und Symbole sind Eigentum von Wizards of the
+   Coast. Wir nennen sie nur, um zu
+   beschreiben, wofür Baylee gedacht ist. Du erwirbst an ihnen keine
+   Rechte.
+3. **Hinweise von Rechteinhabern.** Wer meint, dass etwas in einem Dienst,
+   den wir betreiben (Nummer 4), seine Rechte verletzt, kann uns über die im
+   [Impressum](https://baylee.app/impressum) genannten Kontaktdaten oder das
+   Kontaktformular schreiben. Wir prüfen jeden solchen Hinweis zügig. Ist er
+   nachvollziehbar, nehmen wir das Beanstandete unverzüglich offline oder
+   sperren den Zugang dazu, wenn nötig auch, bevor die Rechtslage
+   abschließend geklärt ist. Wie ein Hinweis aussehen sollte, steht auf der
+   Seite [Inoffizieller Fan-Inhalt](https://baylee.app/de/fan-content).
+4. **Wofür wir verantwortlich sind.** Wir sind nur für die Dienste und
+   Programme verantwortlich, die wir selbst betreiben oder herausgeben:
+   baylee.app, central.baylee.app, unser eigenes Gateway und die
+   Baylee-Programme, die wir selbst veröffentlichen. Nur sie können wir
+   ändern, einschränken oder offline nehmen. Der Quellcode von Baylee ist
+   öffentlich, und Teile davon dürfen nach ihrer Lizenz kopiert, verändert
+   und von anderen betrieben werden. Kopien und Abwandlungen (Forks),
+   fremde Gateways, Server und Websites und veränderte Programme betreiben
+   andere in eigener Verantwortung. Wir kontrollieren sie nicht und können
+   sie nicht offline nehmen; für sie, auch für ihren Umgang mit Rechten
+   Dritter, sind allein ihre Betreiber verantwortlich. Ein fremdes Gateway
+   in unserem Verzeichnis können wir aus dem Verzeichnis nehmen
+   (Abschnitt 4 Nr. 2).
+5. **Anpassung auf Verlangen.** Wizards of the Coast kann die Nutzung
+   seines Materials in Fan-Inhalten jederzeit einschränken. Verlangt das ein
+   Rechteinhaber, eine Behörde oder ein Gericht, oder ist es aus anderen
+   rechtlichen Gründen geboten, dürfen wir Inhalte entfernen und den Dienst
+   ganz oder teilweise einschränken oder einstellen, wenn nötig ohne die
+   Frist aus Abschnitt 7 Nr. 3.
 
 ## 9. Haftung
 
-Weil der Dienst unentgeltlich ist, haften wir nur für Vorsatz und grobe
-Fahrlässigkeit. Unberührt bleibt unsere Haftung für die Verletzung von
-Leben, Körper und Gesundheit, nach dem Produkthaftungsgesetz und für
-arglistig verschwiegene Mängel.
+1. Weil der Dienst unentgeltlich ist, haften wir nur für Vorsatz und grobe
+   Fahrlässigkeit. Unberührt bleibt unsere Haftung für die Verletzung von
+   Leben, Körper und Gesundheit, nach dem Produkthaftungsgesetz und für
+   arglistig verschwiegene Mängel.
+2. Dienste, Programme und Inhalte, die wir nicht selbst betreiben oder
+   herausgeben (Abschnitt 8 Nr. 4), etwa fremde Gateways, Forks und Kopien,
+   sind nicht Teil unseres Dienstes. Wir machen uns ihre Inhalte nicht zu
+   eigen und sind für sie nicht verantwortlich.
 
 ## 10. Änderungen dieser Bedingungen
 

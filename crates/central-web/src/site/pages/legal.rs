@@ -313,6 +313,12 @@ pub fn fan_content(cx: &Context<'_>) -> Built {
     let link = rich(words::fc_policy(lang), move |tag| {
         (tag == "policy").then(|| policy.to_owned())
     });
+    // how a rights holder reaches the operator (the terms' § 8 no. 3)
+    let rights = rich(words::fc_rights(lang), move |tag| match tag {
+        "contact" => Some(Page::Contact.path(lang)),
+        "impressum" => Some(Page::Impressum.path(lang)),
+        _ => None,
+    });
     let body = view! {
         {head(words::fc_eyebrow(lang), words::fc_title(lang), words::fc_lead(lang))}
         <div class="wrap reading prose">
@@ -322,6 +328,10 @@ pub fn fan_content(cx: &Context<'_>) -> Built {
             <h2>{words::fc_means_title(lang)}</h2>
             <p>{words::fc_means(lang)}</p>
             <p>{words::fc_images(lang)}</p>
+            <h2>{words::fc_rights_title(lang)}</h2>
+            <p>{rights}</p>
+            <h2>{words::fc_scope_title(lang)}</h2>
+            <p>{words::fc_scope(lang)}</p>
             <p class="lone-link">{link}</p>
         </div>
     }

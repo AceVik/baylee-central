@@ -46,3 +46,19 @@ before the licence change remain available under the AGPL.
 
 No Wizards assets, user data, replay corpus, production secrets or credentials
 belong in this repository. This is an unofficial, non-commercial project.
+
+**Fan content, and responsible only for its own services.** Baylee is
+unofficial Fan Content permitted under the Fan Content Policy. Not
+approved/endorsed by Wizards. Portions of the materials used are property of
+Wizards of the Coast. ©Wizards of the Coast LLC. The owner runs only the
+official services (baylee.app, central.baylee.app and the official gateway)
+and publishes only the releases of this repository and of
+[AceVik/baylee](https://github.com/AceVik/baylee); only these can the owner
+change or take offline. Anyone who runs a copy or a modified version, within
+the licence or beyond it, does so on their own responsibility, also towards
+Wizards of the Coast and other rights holders. The Software comes without
+warranty and with limited liability ([licence](LICENSE.md) § 7). A rights
+holder who objects to something in the official services reaches the owner
+through the contact in the [legal notice](https://baylee.app/impressum) and
+the procedure on [baylee.app/fan-content](https://baylee.app/fan-content);
+what a comprehensible notice objects to goes offline promptly.
