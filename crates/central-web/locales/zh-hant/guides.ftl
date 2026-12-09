@@ -258,6 +258,73 @@ linux-q2-a = 不需要。Baylee 是原生 Linux 程式，只需要桌面系統�
 linux-q3 = 能在哪些發行版上執行？
 linux-q3-a = 任何 glibc 2.35 或更新版本的發行版，也就是 Ubuntu 22.04 及更新版本與同時期的發行版，X11 與 Wayland 皆可。
 
+## /compare (every fact about the other projects from their own pages, read on 9 December 2026)
+title-compare = Forge/XMage/Cockatrice/Baylee 比較
+desc-compare = 四款可免費玩魔法風雲會的電腦用戶端，依據各專案自己的頁面比較：規則引擎、AI、線上對戰、指揮官、平台、授權。
+compare-crumb = 比較
+compare-eyebrow = 免費用戶端比較
+compare-title = Forge、XMage、Cockatrice 與 Baylee 比較
+compare-lead = 四款免費開源程式，都能在電腦上玩《魔法風雲會》（Magic: The Gathering），各有所長。以下把它們各自頁面上的說法並列出來，內容為 2026 年 12 月 9 日所讀到的版本。
+compare-short-title = 簡而言之
+compare-short-body =
+    <b>Forge</b> 是單機遊玩的首選：卡牌最多，還有對戰 AI 的輪抽、現開、任務和冒險模式。<b>XMage</b> 在伺服器上執行規則，有公開伺服器、輪抽、錦標賽和評分。<b>Cockatrice</b> 是虛擬牌桌：和在真實牌桌上一樣，由你們自己移動牌、自己遵守規則。<b>Baylee</b> 是最年輕的一個：3D 牌桌上的規則引擎，最多八人的指揮官對局，空位由內建 AI 補上，附端對端加密聊天的帳號，採用 Elo 的排位賽，以及不需要 Java 的原生程式。
+compare-forge-title = Forge
+compare-forge-body =
+    Forge 自稱是魔法風雲會的非官方規則引擎，最擅長的是對戰 AI：包括現開、輪抽、指揮官和 cube，還有任務模式，以及帶地圖探索的冒險模式。其 Wiki 統計的不同卡牌超過 3.2 萬張。它可在 Windows、macOS 和 Linux 上執行，需要 Java 17 或更新版本，也支援 Android；iOS 版本尚在早期階段。
+
+    線上對戰時，由一位玩家的 Forge 主持遊戲，最多另有七人連線進來；專案自己稱網路對戰仍在開發中。Forge 採用 GNU GPL 3.0，最新版本是 2026 年 11 月 11 日發布的 2.0.16。
+compare-xmage-title = XMage
+compare-xmage-body =
+    XMage 自稱是完整執行規則的引擎，可在線上或在自己的伺服器上與真人或電腦對戰魔法風雲會。規則和所有隱藏的牌都由伺服器掌管，專案稱有約 9,000 個單元測試。它有公開伺服器、最多十人的對局、輪抽、最多十六人的錦標賽和 Glicko 評分，統計的不同卡牌超過 3.2 萬張。
+
+    要對戰它的 AI，需要在自己的電腦上啟動它的伺服器。XMage 可在 Windows、Linux 和 macOS 上執行，需要 Java 8 或更新版本，採用 MIT 授權，最新版本是 2026 年 11 月 17 日發布的 1.4.63V2。
+compare-cockatrice-title = Cockatrice
+compare-cockatrice-body =
+    Cockatrice 自稱是透過網路玩卡牌遊戲的虛擬牌桌。它的頁面沒有介紹自動規則，也沒有電腦對手：和在真實牌桌上一樣，由玩家自己移動牌、自己遵守規則，因此也能玩其他卡牌遊戲。它的伺服器 Servatrice 執行著由各自管理員維護的公開伺服器，其 Oracle 工具負責產生卡牌資料庫。
+
+    Cockatrice 以 C++ 和 Qt 撰寫，可在 Windows、macOS 和 Linux 上執行，也提供 Flatpak，有名為 Webatrice 的網頁用戶端，採用 GNU GPL 2.0，最新穩定版本是 2026 年 10 月 31 日發布的 3.1.2。
+compare-baylee-title = Baylee
+compare-baylee-body =
+    Baylee 是《魔法風雲會》（Magic: The Gathering）的同好遊戲，規則引擎遵循完整規則，在 3D 牌桌上只提供合法的操作。線上對戰時，由 Gateway 執行遊戲，只把各座位有權看到的資訊傳給各自的電腦。內建 AI 有五個公平等級和一個不公平等級，可離線使用，不需要帳號；<commander>指揮官</commander>牌桌可坐二至八人。
+
+    帳號帶來好友、端對端加密聊天，以及有 Elo 和賽季的<ranked>排位賽</ranked>。Baylee 以 Rust 撰寫，可在 Windows、macOS 和 Linux 上原生執行，支援 x64 和 ARM64，不需要 Java。它採用 GNU AGPL 3.0，每隔幾天就發布一個版本。
+
+    目前還沒有的：輪抽和現開、手機或瀏覽器版本、英語和德語以外的選單語言，以及<cards>所有的牌</cards>：魔法風雲會的大部分牌都能玩，但比 Forge 或 XMage 少。
+compare-choose-title = 哪一個適合你
+compare-choose-body =
+    想用所有的牌、並且現在就對戰 AI 輪抽：選 Forge。想要有輪抽、錦標賽和評分的公開伺服器：選 XMage。想要一張由你們自己遵守規則的牌桌，玩魔法風雲會或其他卡牌遊戲：選 Cockatrice。想和朋友以及 AI 在 3D 牌桌上玩指揮官、打排位單挑、用加密聊天，而且除了遊戲本身不想安裝任何東西：選 Baylee。
+
+    四個都是免費開源的，完全可以多試幾個。
+compare-sources-title = 來源
+compare-sources-body =
+    關於 Forge、XMage 和 Cockatrice 的每一項說法，都來自它們自己的儲存庫、Wiki 和網站，讀取日期為 2026 年 12 月 9 日：<forge>GitHub 上的 Forge</forge>、<xmage>GitHub 上的 XMage</xmage>、<cockatrice>GitHub 上的 Cockatrice</cockatrice>。專案會不斷變化；如果這裡有過時之處，請透過<contact>聯絡頁面</contact>告訴我們。
+compare-table-title = 並列比較
+compare-row-rules = 由程式執行規則
+compare-row-ai = 電腦對手
+compare-row-online = 線上對戰
+compare-row-commander = 指揮官
+compare-row-draft = 輪抽和現開
+compare-row-platforms = 系統
+compare-row-runtime = 需要
+compare-row-licence = 授權
+compare-yes = 有
+compare-no = 無
+compare-unsaid = 未說明
+compare-tabletop = 無，是虛擬牌桌
+compare-ai-offline = 有，可離線
+compare-online-baylee = Gateway，公開或自架
+compare-online-forge = 由玩家主持（開發中）
+compare-servers = 公開伺服器或自架伺服器
+compare-commander-baylee = 有，2 至 8 人
+compare-platforms-cockatrice = Windows、macOS、Linux、網頁用戶端
+compare-native = 不需要其他
+compare-q1 = 哪款免費的魔法風雲會用戶端卡牌最多？
+compare-a1 = Forge 和 XMage：兩者在各自頁面上都統計有超過 3.2 萬張不同的卡牌。Baylee 能玩魔法風雲會的大部分牌，並且每次發布都會增加更多。
+compare-q2 = 哪款免費的魔法風雲會用戶端會執行規則？
+compare-a2 = Forge、XMage 和 Baylee 都會，各有自己的規則引擎。Cockatrice 是虛擬牌桌，規則由玩家自己遵守。
+compare-q3 = Baylee 和 Forge 或 XMage 有關係嗎？
+compare-a3 = 沒有。Baylee 是擁有自己規則引擎的獨立專案，以 Rust 撰寫，不是 Forge 或 XMage 的分支。
+
 ## /standard
 title-standard = 免費在電腦上玩標準賽制，排位與 AI 對戰
 desc-standard = 在 Baylee 玩《魔法風雲會》標準賽制：60 張牌組依目前禁牌表檢查，可與真人或 AI 對決，Elo 排位賽。免費。

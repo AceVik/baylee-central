@@ -33,6 +33,7 @@ pub fn document(page: Page, cx: &Context<'_>) -> impl IntoView + use<> {
         Page::DeckBuilder => guide::page(cx, &guide::DECK_BUILDER),
         Page::Cards => guide::page(cx, &guide::CARDS),
         Page::Linux => guide::page(cx, &guide::LINUX),
+        Page::Compare => guide::page(cx, &guide::COMPARE),
         Page::Standard => guide::page(cx, &guide::STANDARD),
         Page::Highlander => guide::page(cx, &guide::HIGHLANDER),
         Page::Minigames => guide::page(cx, &guide::MODES),

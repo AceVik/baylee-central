@@ -258,6 +258,73 @@ linux-q2-a = 不需要。Baylee 是原生 Linux 程序，只需要桌面系统�
 linux-q3 = 能在哪些发行版上运行？
 linux-q3-a = 任何 glibc 2.35 或更高版本的发行版，也就是 Ubuntu 22.04 及更新版本和同时期的发行版，X11 和 Wayland 均可。
 
+## /compare (every fact about the other projects from their own pages, read on 9 December 2026)
+title-compare = Forge/XMage/Cockatrice/Baylee 对比
+desc-compare = 四款可免费玩万智牌的电脑客户端，依据各项目自己的页面对比：规则引擎、AI、在线对战、指挥官、平台、许可证。
+compare-crumb = 对比
+compare-eyebrow = 免费客户端对比
+compare-title = Forge、XMage、Cockatrice 与 Baylee 对比
+compare-lead = 四款免费开源程序，都能在电脑上玩《万智牌》（Magic: The Gathering），各有所长。下面把它们各自页面上的说法并排列出，内容为 2026 年 12 月 9 日所读到的版本。
+compare-short-title = 简而言之
+compare-short-body =
+    <b>Forge</b> 是单机游玩的首选：卡牌最多，还有对战 AI 的轮抽、现开、任务和冒险模式。<b>XMage</b> 在服务器上执行规则，有公共服务器、轮抽、锦标赛和评分。<b>Cockatrice</b> 是虚拟牌桌：和在真实牌桌上一样，由你们自己移动牌、自己遵守规则。<b>Baylee</b> 是最年轻的一个：3D 牌桌上的规则引擎，最多八人的指挥官对局，空位由内置 AI 补上，带端到端加密聊天的账号，使用 Elo 的排位赛，以及无需 Java 的原生程序。
+compare-forge-title = Forge
+compare-forge-body =
+    Forge 自称是万智牌的非官方规则引擎，最擅长的是对战 AI：包括现开、轮抽、指挥官和 cube，还有任务模式，以及带地图探索的冒险模式。其 Wiki 统计的不同卡牌超过 3.2 万张。它可在 Windows、macOS 和 Linux 上运行，需要 Java 17 或更高版本，也支持 Android；iOS 版本尚处于早期阶段。
+
+    在线对战时，由一位玩家的 Forge 主持游戏，最多另有七人连接进来；项目自己称联网对战仍在开发中。Forge 采用 GNU GPL 3.0，最新版本是 2026 年 11 月 11 日发布的 2.0.16。
+compare-xmage-title = XMage
+compare-xmage-body =
+    XMage 自称是完整执行规则的引擎，可在线或在自己的服务器上与真人或电脑对战万智牌。规则和所有隐藏的牌都由服务器掌管，项目称有约 9,000 个单元测试。它有公共服务器、最多十人的对局、轮抽、最多十六人的锦标赛和 Glicko 评分，统计的不同卡牌超过 3.2 万张。
+
+    要对战它的 AI，需要在自己的电脑上启动它的服务器。XMage 可在 Windows、Linux 和 macOS 上运行，需要 Java 8 或更高版本，采用 MIT 许可证，最新版本是 2026 年 11 月 17 日发布的 1.4.63V2。
+compare-cockatrice-title = Cockatrice
+compare-cockatrice-body =
+    Cockatrice 自称是通过网络玩卡牌游戏的虚拟牌桌。它的页面没有介绍自动规则，也没有电脑对手：和在真实牌桌上一样，由玩家自己移动牌、自己遵守规则，因此也能玩其他卡牌游戏。它的服务器 Servatrice 运行着由各自管理员维护的公共服务器，其 Oracle 工具负责生成卡牌数据库。
+
+    Cockatrice 用 C++ 和 Qt 编写，可在 Windows、macOS 和 Linux 上运行，也提供 Flatpak，有名为 Webatrice 的网页客户端，采用 GNU GPL 2.0，最新稳定版本是 2026 年 10 月 31 日发布的 3.1.2。
+compare-baylee-title = Baylee
+compare-baylee-body =
+    Baylee 是《万智牌》（Magic: The Gathering）的爱好者游戏，规则引擎遵循完整规则，在 3D 牌桌上只提供合法的操作。在线对战时，由 Gateway 运行游戏，只把各座位有权看到的信息发给各自的电脑。内置 AI 有五个公平等级和一个不公平等级，可离线使用，无需账号；<commander>指挥官</commander>牌桌可坐二至八人。
+
+    账号带来好友、端到端加密聊天，以及有 Elo 和赛季的<ranked>排位赛</ranked>。Baylee 用 Rust 编写，可在 Windows、macOS 和 Linux 上原生运行，支持 x64 和 ARM64，无需 Java。它采用 GNU AGPL 3.0，每隔几天就发布一个版本。
+
+    目前还没有的：轮抽和现开、手机或浏览器版本、英语和德语以外的菜单语言，以及<cards>所有的牌</cards>：万智牌的大部分牌都能玩，但比 Forge 或 XMage 少。
+compare-choose-title = 哪一个适合你
+compare-choose-body =
+    想用所有的牌、并且现在就对战 AI 轮抽：选 Forge。想要有轮抽、锦标赛和评分的公共服务器：选 XMage。想要一张由你们自己遵守规则的牌桌，玩万智牌或其他卡牌游戏：选 Cockatrice。想和朋友以及 AI 在 3D 牌桌上玩指挥官、打排位单挑、用加密聊天，而且除了游戏本身不想安装任何东西：选 Baylee。
+
+    四个都是免费开源的，完全可以多试几个。
+compare-sources-title = 来源
+compare-sources-body =
+    关于 Forge、XMage 和 Cockatrice 的每一项说法，都来自它们自己的仓库、Wiki 和网站，读取日期为 2026 年 12 月 9 日：<forge>GitHub 上的 Forge</forge>、<xmage>GitHub 上的 XMage</xmage>、<cockatrice>GitHub 上的 Cockatrice</cockatrice>。项目会不断变化；如果这里有过时之处，请通过<contact>联系页面</contact>告诉我们。
+compare-table-title = 并排对比
+compare-row-rules = 由程序执行规则
+compare-row-ai = 电脑对手
+compare-row-online = 在线对战
+compare-row-commander = 指挥官
+compare-row-draft = 轮抽和现开
+compare-row-platforms = 系统
+compare-row-runtime = 需要
+compare-row-licence = 许可证
+compare-yes = 有
+compare-no = 无
+compare-unsaid = 未说明
+compare-tabletop = 无，是虚拟牌桌
+compare-ai-offline = 有，可离线
+compare-online-baylee = Gateway，公共或自建
+compare-online-forge = 由玩家主持（开发中）
+compare-servers = 公共服务器或自建服务器
+compare-commander-baylee = 有，2 至 8 人
+compare-platforms-cockatrice = Windows、macOS、Linux、网页客户端
+compare-native = 无需其他
+compare-q1 = 哪款免费的万智牌客户端卡牌最多？
+compare-a1 = Forge 和 XMage：两者在各自页面上都统计有超过 3.2 万张不同的卡牌。Baylee 能玩万智牌的大部分牌，并且每次发布都会增加更多。
+compare-q2 = 哪款免费的万智牌客户端会执行规则？
+compare-a2 = Forge、XMage 和 Baylee 都会，各有自己的规则引擎。Cockatrice 是虚拟牌桌，规则由玩家自己遵守。
+compare-q3 = Baylee 和 Forge 或 XMage 有关系吗？
+compare-a3 = 没有。Baylee 是拥有自己规则引擎的独立项目，用 Rust 编写，不是 Forge 或 XMage 的分支。
+
 ## /standard
 title-standard = 免费在电脑上玩标准赛制，排位与 AI 对战
 desc-standard = 在 Baylee 玩《万智牌》标准赛制：60 张套牌按当前禁牌表检查，可与真人或 AI 对决，Elo 排位赛。免费。

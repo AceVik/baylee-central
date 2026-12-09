@@ -258,6 +258,73 @@ linux-q2-a = Não. O Baylee é um programa nativo de Linux; não precisa de nada
 linux-q3 = Em quais distribuições ele roda?
 linux-q3-a = Em qualquer distribuição com glibc 2.35 ou mais nova, ou seja, Ubuntu 22.04 e posteriores e as distribuições da mesma idade, sob X11 ou Wayland.
 
+## /compare (cada fato sobre os outros projetos vem das próprias páginas deles, lidas em 9 de dezembro de 2026)
+title-compare = Forge, XMage, Cockatrice ou Baylee? Clientes de MTG grátis
+desc-compare = Quatro formas grátis de jogar Magic: The Gathering no PC, comparadas pelas páginas de cada projeto: motor de regras, IA, online, Commander, sistemas, licença.
+compare-crumb = Comparação
+compare-eyebrow = Clientes grátis comparados
+compare-title = Forge, XMage, Cockatrice e Baylee comparados
+compare-lead = Quatro programas gratuitos e de código aberto para jogar Magic: The Gathering no computador, cada um com seus pontos fortes. Aqui está o que cada um diz de si, lado a lado, como as páginas deles diziam em 9 de dezembro de 2026.
+compare-short-title = Em resumo
+compare-short-body =
+    <b>Forge</b> é a referência para jogar sozinho: o maior número de cards, além de draft, sealed, quests e um modo aventura contra a IA. <b>XMage</b> faz o servidor impor as regras, com servidor público, drafts, torneios e rankings. <b>Cockatrice</b> é uma mesa virtual: você joga com os cards e aplica as regras por conta própria, como numa mesa de verdade. <b>Baylee</b> é o mais jovem: um motor de regras numa mesa 3D, Commander para até oito com a IA da casa nos lugares vazios, contas com chat criptografado de ponta a ponta, jogo ranqueado com Elo e programas nativos que dispensam Java.
+compare-forge-title = Forge
+compare-forge-body =
+    O Forge se descreve como um motor de regras não oficial de Magic, e é melhor contra a IA: em sealed, draft, Commander e cube, num modo quest e num modo aventura com um mapa-múndi. A wiki dele conta mais de 32.000 cards diferentes. Roda no Windows, macOS e Linux com Java 17 ou mais recente, e no Android; uma versão para iOS está em fase inicial.
+
+    Online, o Forge de um jogador hospeda a partida e até outros sete se conectam a ele; o próprio projeto chama o jogo em rede de trabalho em andamento. O Forge está sob a GNU GPL 3.0, e sua versão mais recente foi a 2.0.16, de 11 de novembro de 2026.
+compare-xmage-title = XMage
+compare-xmage-body =
+    O XMage se descreve como um motor completo de aplicação das regras para jogar Magic contra pessoas ou o computador, online ou no seu próprio servidor. As regras e todos os cards ocultos ficam no servidor, e o projeto cita cerca de 9.000 testes unitários. Tem servidor público, partidas de até dez jogadores, drafts, torneios de até dezesseis e rankings Glicko, e conta mais de 32.000 cards diferentes.
+
+    Para jogar contra a IA dele, você inicia o servidor no seu próprio computador. O XMage roda no Windows, Linux e macOS com Java 8 ou mais recente, está sob a licença MIT, e sua versão mais recente foi a 1.4.63V2, de 17 de novembro de 2026.
+compare-cockatrice-title = Cockatrice
+compare-cockatrice-body =
+    O Cockatrice se descreve como uma mesa virtual para jogos de cartas jogados em rede. As páginas dele não descrevem regras automáticas nem oponentes controlados pelo computador: os jogadores movem os cards e cuidam das regras eles mesmos, como numa mesa de verdade, o que também permite jogar outros jogos de cartas. O servidor dele, o Servatrice, roda servidores públicos mantidos por seus próprios administradores, e a ferramenta Oracle monta o banco de dados de cards.
+
+    O Cockatrice é escrito em C++ com Qt, roda no Windows, macOS e Linux, também como Flatpak, tem um cliente web chamado Webatrice, está sob a GNU GPL 2.0, e sua versão estável mais recente foi a 3.1.2, de 31 de outubro de 2026.
+compare-baylee-title = Baylee
+compare-baylee-body =
+    O Baylee é um jogo de fã de Magic: The Gathering com um motor de regras que segue as Comprehensive Rules e oferece só jogadas legais, numa mesa 3D. Online, o gateway conduz a partida e envia a cada computador só o que o seu lugar pode ver. A IA da casa joga em cinco níveis justos e num injusto, offline e sem conta; as mesas de <commander>Commander</commander> têm de dois a oito lugares.
+
+    Uma conta traz amigos, um chat criptografado de ponta a ponta e o <ranked>jogo ranqueado</ranked> com Elo e temporadas. O Baylee é escrito em Rust e roda nativamente no Windows, macOS e Linux, em x64 e ARM64, sem Java. Está sob a GNU AGPL 3.0, e uma versão sai a cada poucos dias.
+
+    O que ele ainda não tem: draft e sealed, uma versão para celulares ou para o navegador, menus em outros idiomas além de inglês e alemão, e <cards>todos os cards</cards>: a maioria dos cards de Magic funciona, mas menos que no Forge ou no XMage.
+compare-choose-title = Qual combina com você
+compare-choose-body =
+    Todos os cards e drafts contra a IA hoje: Forge. Um servidor público com drafts, torneios e rankings: XMage. Uma mesa onde vocês mesmos cuidam das regras, para Magic ou outro jogo de cartas: Cockatrice. Commander com amigos e a IA numa mesa 3D, duelos ranqueados, um chat criptografado e nada para instalar além do jogo: Baylee.
+
+    Os quatro são grátis e de código aberto, e nada impede você de experimentar mais de um.
+compare-sources-title = Fontes
+compare-sources-body =
+    Toda afirmação sobre Forge, XMage e Cockatrice vem dos repositórios, wikis e sites deles, lidos em 9 de dezembro de 2026: <forge>Forge no GitHub</forge>, <xmage>XMage no GitHub</xmage>, <cockatrice>Cockatrice no GitHub</cockatrice>. Os projetos mudam; se algo aqui estiver desatualizado, avise pela <contact>página de contato</contact>.
+compare-table-title = Lado a lado
+compare-row-rules = Regras aplicadas pelo programa
+compare-row-ai = Oponentes do computador
+compare-row-online = Jogo online
+compare-row-commander = Commander
+compare-row-draft = Draft e sealed
+compare-row-platforms = Sistemas
+compare-row-runtime = Requer
+compare-row-licence = Licença
+compare-yes = sim
+compare-no = não
+compare-unsaid = não informado
+compare-tabletop = não, uma mesa virtual
+compare-ai-offline = sim, offline
+compare-online-baylee = gateways, públicos ou seus
+compare-online-forge = hospedado por um jogador (em andamento)
+compare-servers = servidores públicos ou seus
+compare-commander-baylee = sim, de 2 a 8 jogadores
+compare-platforms-cockatrice = Windows, macOS, Linux, cliente web
+compare-native = nada além disso
+compare-q1 = Qual cliente de MTG grátis tem mais cards?
+compare-a1 = Forge e XMage: cada um conta mais de 32.000 cards diferentes nas próprias páginas. O Baylee joga a maioria dos cards de Magic e acrescenta mais a cada versão.
+compare-q2 = Qual cliente de MTG grátis aplica as regras?
+compare-a2 = Forge, XMage e Baylee, cada um com seu próprio motor de regras. O Cockatrice é uma mesa virtual onde os jogadores cuidam das regras.
+compare-q3 = O Baylee tem relação com o Forge ou o XMage?
+compare-a3 = Não. O Baylee é um projeto independente, com motor de regras próprio, escrito em Rust; não é um fork do Forge nem do XMage.
+
 ## /standard
 title-standard = Jogue Standard (MTG) grátis no PC, ranqueado e contra a IA
 desc-standard = Jogue Standard de Magic: The Gathering no Baylee: decks de 60 cards conferidos com a lista de banidos, duelos contra pessoas ou IA, ladder ranqueada com Elo. Grátis.

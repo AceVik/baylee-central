@@ -67,11 +67,13 @@ pub struct Guide {
     cards: bool,
     /// Every set's cards after those.
     sets: bool,
+    /// The free clients side by side after the parts.
+    compare: bool,
     questions: &'static [(Text, Text)],
 }
 
 /// Every guide, in the order the footer and "more guides" list them.
-pub const ALL: [&Guide; 12] = [
+pub const ALL: [&Guide; 13] = [
     &FEATURES,
     &COMMANDER,
     &STANDARD,
@@ -84,6 +86,7 @@ pub const ALL: [&Guide; 12] = [
     &CARDS,
     &LINUX,
     &TECHNOLOGY,
+    &COMPARE,
 ];
 
 pub const COMMANDER: Guide = Guide {
@@ -129,6 +132,7 @@ pub const COMMANDER: Guide = Guide {
     ],
     cards: false,
     sets: false,
+    compare: false,
     questions: &[
         (words::commander_q1, words::commander_a1),
         (words::commander_q2, words::commander_a2),
@@ -180,6 +184,7 @@ pub const PLAY_VS_AI: Guide = Guide {
     ],
     cards: false,
     sets: false,
+    compare: false,
     questions: &[
         (words::vsai_q1, words::vsai_q1_a),
         (words::vsai_q2, words::vsai_q2_a),
@@ -231,6 +236,7 @@ pub const FORMATS: Guide = Guide {
     ],
     cards: false,
     sets: false,
+    compare: false,
     questions: &[
         (words::formats_q1, words::formats_a1),
         (words::formats_q2, words::formats_a2),
@@ -281,6 +287,7 @@ pub const RULES: Guide = Guide {
     ],
     cards: true,
     sets: false,
+    compare: false,
     questions: &[
         (words::rules_q1, words::rules_a1),
         (words::rules_q2, words::rules_a2),
@@ -326,6 +333,7 @@ pub const DECK_BUILDER: Guide = Guide {
     ],
     cards: false,
     sets: false,
+    compare: false,
     questions: &[
         (words::deck_q1, words::deck_q1_a),
         (words::deck_q2, words::deck_q2_a),
@@ -356,6 +364,7 @@ pub const CARDS: Guide = Guide {
     ],
     cards: true,
     sets: true,
+    compare: false,
     questions: &[
         (words::sets_q1, words::sets_q1_a),
         (words::sets_q2, words::sets_q2_a),
@@ -396,10 +405,67 @@ pub const LINUX: Guide = Guide {
     ],
     cards: false,
     sets: false,
+    compare: false,
     questions: &[
         (words::linux_q1, words::linux_q1_a),
         (words::linux_q2, words::linux_q2_a),
         (words::linux_q3, words::linux_q3_a),
+    ],
+};
+
+pub const COMPARE: Guide = Guide {
+    page: Page::Compare,
+    title: words::title_compare,
+    description: words::desc_compare,
+    crumb: words::compare_crumb,
+    glyph: icons::SCALE,
+    eyebrow: words::compare_eyebrow,
+    heading: words::compare_title,
+    lead: words::compare_lead,
+    parts: &[
+        Part {
+            id: "short",
+            heading: words::compare_short_title,
+            body: Body::Rich(words::compare_short_body),
+        },
+        Part {
+            id: "forge",
+            heading: words::compare_forge_title,
+            body: Body::Plain(words::compare_forge_body),
+        },
+        Part {
+            id: "xmage",
+            heading: words::compare_xmage_title,
+            body: Body::Plain(words::compare_xmage_body),
+        },
+        Part {
+            id: "cockatrice",
+            heading: words::compare_cockatrice_title,
+            body: Body::Plain(words::compare_cockatrice_body),
+        },
+        Part {
+            id: "baylee",
+            heading: words::compare_baylee_title,
+            body: Body::Rich(words::compare_baylee_body),
+        },
+        Part {
+            id: "choose",
+            heading: words::compare_choose_title,
+            body: Body::Plain(words::compare_choose_body),
+        },
+        Part {
+            id: "sources",
+            heading: words::compare_sources_title,
+            body: Body::Rich(words::compare_sources_body),
+        },
+    ],
+    cards: false,
+    sets: false,
+    compare: true,
+    questions: &[
+        (words::compare_q1, words::compare_a1),
+        (words::compare_q2, words::compare_a2),
+        (words::compare_q3, words::compare_a3),
     ],
 };
 
@@ -436,6 +502,7 @@ pub const STANDARD: Guide = Guide {
     ],
     cards: false,
     sets: false,
+    compare: false,
     questions: &[
         (words::standard_q1, words::standard_q1_a),
         (words::standard_q2, words::standard_q2_a),
@@ -476,6 +543,7 @@ pub const HIGHLANDER: Guide = Guide {
     ],
     cards: false,
     sets: false,
+    compare: false,
     questions: &[
         (words::highlander_q1, words::highlander_q1_a),
         (words::highlander_q2, words::highlander_q2_a),
@@ -521,6 +589,7 @@ pub const MODES: Guide = Guide {
     ],
     cards: false,
     sets: false,
+    compare: false,
     questions: &[
         (words::modes_q1, words::modes_q1_a),
         (words::modes_q2, words::modes_q2_a),
@@ -566,6 +635,7 @@ pub const TECHNOLOGY: Guide = Guide {
     ],
     cards: false,
     sets: false,
+    compare: false,
     questions: &[
         (words::technology_q1, words::technology_q1_a),
         (words::technology_q2, words::technology_q2_a),
@@ -636,6 +706,7 @@ pub const FEATURES: Guide = Guide {
     ],
     cards: false,
     sets: false,
+    compare: false,
     questions: &[
         (words::features_q1, words::features_q1_a),
         (words::features_q2, words::features_q2_a),
@@ -662,6 +733,10 @@ pub fn link(lang: Lang, tag: &str) -> Option<String> {
         "linux" => Page::Linux,
         "host" => return Some(format!("{}#host", Page::Gateways.path(lang))),
         "source" => return Some(REPOSITORY.to_owned()),
+        "forge" => return Some("https://github.com/Card-Forge/forge".to_owned()),
+        "xmage" => return Some("https://github.com/magefree/mage".to_owned()),
+        "cockatrice" => return Some("https://github.com/Cockatrice/Cockatrice".to_owned()),
+        "contact" => Page::Contact,
         "ranked" => Page::Ranked,
         "gateways" => Page::Gateways,
         "faq" => Page::Faq,
@@ -728,6 +803,7 @@ pub fn page(cx: &Context<'_>, guide: &Guide) -> Built {
         </article>
         {guide.cards.then(|| super::home::cards(lang, cx.data.cards.as_ref()))}
         {guide.sets.then(|| sets(lang, cx.data.cards.as_ref()))}
+        {guide.compare.then(|| compare(lang))}
         <div class="wrap reading prose guide">
             <section class="guide-part guide-questions" aria-labelledby="guide-questions">
                 <h2 id="guide-questions">{words::guide_questions(lang)}</h2>
@@ -798,6 +874,94 @@ fn sets(lang: Lang, status: Option<&CardStatus>) -> Option<AnyView> {
         }
         .into_any(),
     )
+}
+
+/// The four free clients side by side, as each one's own pages said it on
+/// the day the comparison names (`compare-lead`); names, licences and
+/// version numbers are the projects' own and stay as they are.
+fn compare(lang: Lang) -> AnyView {
+    let yes = words::compare_yes(lang);
+    let no = words::compare_no(lang);
+    let unsaid = words::compare_unsaid(lang);
+    let servers = words::compare_servers(lang);
+    let rows: [(&'static str, [&'static str; 4]); 8] = [
+        (
+            words::compare_row_rules(lang),
+            [yes, yes, yes, words::compare_tabletop(lang)],
+        ),
+        (
+            words::compare_row_ai(lang),
+            [words::compare_ai_offline(lang), yes, yes, unsaid],
+        ),
+        (
+            words::compare_row_online(lang),
+            [
+                words::compare_online_baylee(lang),
+                words::compare_online_forge(lang),
+                servers,
+                servers,
+            ],
+        ),
+        (
+            words::compare_row_commander(lang),
+            [words::compare_commander_baylee(lang), yes, yes, unsaid],
+        ),
+        (words::compare_row_draft(lang), [no, yes, yes, unsaid]),
+        (
+            words::compare_row_platforms(lang),
+            [
+                "Windows, macOS, Linux",
+                "Windows, macOS, Linux, Android",
+                "Windows, macOS, Linux",
+                words::compare_platforms_cockatrice(lang),
+            ],
+        ),
+        (
+            words::compare_row_runtime(lang),
+            [
+                words::compare_native(lang),
+                "Java 17+",
+                "Java 8+",
+                words::compare_native(lang),
+            ],
+        ),
+        (
+            words::compare_row_licence(lang),
+            ["AGPL-3.0", "GPL-3.0", "MIT", "GPL-2.0"],
+        ),
+    ];
+    let body = rows
+        .into_iter()
+        .map(|(label, cells)| {
+            let cells = cells
+                .into_iter()
+                .map(|cell| view! { <td>{cell}</td> })
+                .collect_view();
+            view! { <tr><th scope="row">{label}</th>{cells}</tr> }
+        })
+        .collect_view();
+    view! {
+        <section class="band" id="compare">
+            <div class="wrap">
+                <h2 id="compare-table-title">{words::compare_table_title(lang)}</h2>
+                <div class="sets-table" tabindex="0" role="region" aria-labelledby="compare-table-title">
+                    <table>
+                        <thead>
+                            <tr>
+                                <td></td>
+                                <th scope="col">"Baylee"</th>
+                                <th scope="col">"Forge"</th>
+                                <th scope="col">"XMage"</th>
+                                <th scope="col">"Cockatrice"</th>
+                            </tr>
+                        </thead>
+                        <tbody>{body}</tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    }
+    .into_any()
 }
 
 /// The download, and what it costs and needs, in a line under it.

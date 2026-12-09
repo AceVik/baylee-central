@@ -258,6 +258,73 @@ linux-q2-a = いいえ。Baylee は Linux のネイティブプログラムで�
 linux-q3 = どのディストリビューションで動きますか？
 linux-q3-a = glibc 2.35 以降のディストリビューションなら動きます。Ubuntu 22.04 以降と、同じ時期のディストリビューションが該当し、X11 でも Wayland でも使えます。
 
+## /compare (every fact about the other projects from their own pages, read on 9 December 2026)
+title-compare = Forge・XMage・Cockatrice・Baylee 比較
+desc-compare = 無料でMTGを遊べる4つのクライアントを、各プロジェクト自身のページから比較。ルールエンジン、AI、オンライン、統率者戦、対応OS、ライセンス。
+compare-crumb = 比較
+compare-eyebrow = 無料クライアントの比較
+compare-title = Forge・XMage・Cockatrice・Baylee を比較
+compare-lead = パソコンで「マジック：ザ・ギャザリング」を遊べる、無料のオープンソースソフトが4つあります。それぞれに強みがあります。ここでは、2026年12月9日時点の各プロジェクト自身のページの記載を、そのまま並べて紹介します。
+compare-short-title = 要点
+compare-short-body =
+    <b>Forge</b> は一人で遊ぶなら一番手です。カード数が最も多く、AI を相手にドラフト、シールド、クエスト、アドベンチャーモードも楽しめます。<b>XMage</b> はサーバー側でルールを適用し、公開サーバー、ドラフト、トーナメント、レーティングがあります。<b>Cockatrice</b> は仮想のテーブルです。実際のテーブルと同じように、カードを動かしてルールも自分たちで守ります。<b>Baylee</b> は最も新しいプロジェクトです。3D のテーブル上で動くルールエンジン、最大8人の統率者戦（空席はハウスAIが埋めます）、エンドツーエンド暗号化のチャット付きアカウント、Elo によるランク戦、そして Java 不要のネイティブプログラムを備えています。
+compare-forge-title = Forge
+compare-forge-body =
+    Forge は、自らをマジックの非公式ルールエンジンと称しています。得意なのは AI 戦で、シールド、ドラフト、統率者戦、キューブのほか、クエストモードと、フィールドマップのあるアドベンチャーモードがあります。Wiki によると、カードは3万2,000種類以上です。Windows、macOS、Linux では Java 17 以降で動き、Android にも対応しています。iOS 版は初期段階です。
+
+    オンラインでは、一人のプレイヤーの Forge がゲームを主催し、最大7人がそこに接続します。ネットワーク対戦については、プロジェクト自身が開発途上と述べています。Forge は GNU GPL 3.0 で公開されており、最新版は2026年11月11日の 2.0.16 です。
+compare-xmage-title = XMage
+compare-xmage-body =
+    XMage は、人間やコンピュータを相手に、オンラインでも自分のサーバーでもマジックを遊べる、ルールを完全に適用するエンジンと自称しています。ルールと伏せられたカードはすべてサーバーが管理し、プロジェクトは約9,000件のユニットテストを挙げています。公開サーバー、最大10人のゲーム、ドラフト、最大16人のトーナメント、Glicko レーティングがあり、カードは3万2,000種類以上です。
+
+    AI と対戦するには、自分のパソコンでサーバーを起動します。XMage は Java 8 以降で Windows、Linux、macOS 上で動き、MIT ライセンスで公開されています。最新版は2026年11月17日の 1.4.63V2 です。
+compare-cockatrice-title = Cockatrice
+compare-cockatrice-body =
+    Cockatrice は、自らをネットワーク経由でカードゲームを遊ぶための仮想テーブルと称しています。ページには、ルールの自動処理もコンピュータの対戦相手も記載がありません。実際のテーブルと同じく、プレイヤーがカードを動かし、ルールも自分たちで守ります。そのため、ほかのカードゲームも遊べます。サーバーの Servatrice は、それぞれの管理者が運営する公開サーバーで使われ、Oracle ツールがカードデータベースを作ります。
+
+    Cockatrice は Qt を使った C++ 製で、Windows、macOS、Linux（Flatpak も可）で動きます。Webatrice というウェブクライアントがあり、GNU GPL 2.0 で公開されています。最新の安定版は2026年10月31日の 3.1.2 です。
+compare-baylee-title = Baylee
+compare-baylee-body =
+    Baylee は「マジック：ザ・ギャザリング」のファンゲームです。総合ルールに従うルールエンジンが 3D のテーブル上で動き、選べるのは合法な操作だけです。オンラインでは Gateway がゲームを動かし、各席に見えてよい情報だけを各パソコンに送ります。ハウスAIは、公平な5段階と、公平でない1段階の計6つのレベルで、オフラインでもアカウントなしで対戦できます。<commander>統率者戦</commander>のテーブルは2人から8人で遊べます。
+
+    アカウントがあれば、フレンド、エンドツーエンド暗号化のチャット、Elo とシーズンのある<ranked>ランク戦</ranked>が使えます。Baylee は Rust 製で、Windows、macOS、Linux 上で x64 と ARM64 のどちらでもネイティブに動き、Java は不要です。GNU AGPL 3.0 で公開されており、リリースは数日おきです。
+
+    まだないもの：ドラフトとシールド、スマートフォン版やブラウザ版、英語とドイツ語以外のメニュー言語、そして<cards>すべてのカード</cards>。マジックのカードの大半は遊べますが、Forge や XMage よりは少なくなっています。
+compare-choose-title = どれが合うか
+compare-choose-body =
+    すべてのカードで遊びたい、AI 相手のドラフトもしたいなら、今のところ Forge です。ドラフト、トーナメント、レーティングのある公開サーバーなら XMage。マジックでもほかのカードゲームでも、ルールを自分たちで守るテーブルなら Cockatrice。友達と、そして AI とも遊べる 3D テーブルでの統率者戦、ランクの1対1、暗号化チャットがほしく、インストールするのはゲームだけで済ませたいなら Baylee です。
+
+    4つとも無料のオープンソースなので、複数を試して構いません。
+compare-sources-title = 出典
+compare-sources-body =
+    Forge、XMage、Cockatrice についての記述はすべて、各プロジェクト自身のリポジトリ、Wiki、ウェブサイトに基づいており、2026年12月9日に確認しました。<forge>GitHub の Forge</forge>、<xmage>GitHub の XMage</xmage>、<cockatrice>GitHub の Cockatrice</cockatrice>。プロジェクトは変わっていきます。古くなっている点があれば、<contact>お問い合わせページ</contact>からお知らせください。
+compare-table-title = 並べて比較
+compare-row-rules = プログラムによるルール適用
+compare-row-ai = コンピュータの対戦相手
+compare-row-online = オンライン対戦
+compare-row-commander = 統率者戦
+compare-row-draft = ドラフトとシールド
+compare-row-platforms = 対応システム
+compare-row-runtime = 必要なもの
+compare-row-licence = ライセンス
+compare-yes = あり
+compare-no = なし
+compare-unsaid = 記載なし
+compare-tabletop = なし（仮想テーブル）
+compare-ai-offline = あり（オフライン可）
+compare-online-baylee = Gateway（公開または自前）
+compare-online-forge = プレイヤーが主催（開発途上）
+compare-servers = 公開サーバーまたは自前のサーバー
+compare-commander-baylee = あり、2〜8人
+compare-platforms-cockatrice = Windows、macOS、Linux、ウェブクライアント
+compare-native = 他に不要
+compare-q1 = 無料の MTG クライアントでカードが一番多いのは？
+compare-a1 = Forge と XMage です。どちらも自身のページで3万2,000種類以上と記載しています。Baylee はマジックのカードの大半を遊べ、リリースごとに増えています。
+compare-q2 = ルールをプログラムが適用してくれる無料の MTG クライアントは？
+compare-a2 = Forge、XMage、Baylee で、それぞれ独自のルールエンジンを持っています。Cockatrice は仮想テーブルで、ルールはプレイヤーが守ります。
+compare-q3 = Baylee は Forge や XMage と関係がありますか？
+compare-a3 = いいえ。Baylee は独自のルールエンジンを持つ独立したプロジェクトで、Rust で書かれています。Forge や XMage のフォークではありません。
+
 ## /standard
 title-standard = スタンダードを無料でPCで、ランク戦もAI対戦も
 desc-standard = 「マジック：ザ・ギャザリング」のスタンダードを Baylee で。60枚デッキの禁止リスト確認、AI戦、Elo のランク戦。無料。

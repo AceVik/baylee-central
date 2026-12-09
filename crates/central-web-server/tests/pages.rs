@@ -2488,6 +2488,7 @@ async fn the_guides_are_pages_of_their_own_and_linked_from_everywhere() {
         ("deck-builder", "DeckBuilder"),
         ("cards", "Cards"),
         ("linux", "Linux"),
+        ("compare", "Compare"),
         ("standard", "Standard"),
         ("highlander", "Highlander"),
         ("minigames", "Minigames"),
@@ -2540,6 +2541,26 @@ async fn the_guides_are_pages_of_their_own_and_linked_from_everywhere() {
                 slug == "cards",
                 "{path}"
             );
+            // the comparison names its sources, each opening a tab of its own
+            assert_eq!(
+                html.contains("id=\"compare-table-title\""),
+                slug == "compare",
+                "{path}"
+            );
+            if slug == "compare" {
+                for source in [
+                    "https://github.com/Card-Forge/forge",
+                    "https://github.com/magefree/mage",
+                    "https://github.com/Cockatrice/Cockatrice",
+                ] {
+                    assert!(
+                        html.contains(&format!(
+                            "href=\"{source}\" target=\"_blank\" rel=\"noopener noreferrer\""
+                        )),
+                        "{path}: {source}"
+                    );
+                }
+            }
         }
     }
 }

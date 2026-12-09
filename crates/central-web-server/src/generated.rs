@@ -50,6 +50,7 @@ fn changed(page: Page, data: &Snapshot) -> Option<String> {
         | Page::Rules
         | Page::DeckBuilder
         | Page::Linux
+        | Page::Compare
         | Page::Standard
         | Page::Highlander
         | Page::Minigames

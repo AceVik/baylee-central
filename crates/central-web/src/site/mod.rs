@@ -40,6 +40,8 @@ pub enum Page {
     Cards,
     /// `/{lang}/linux`: a guide to Baylee on Linux.
     Linux,
+    /// `/{lang}/compare`: the free clients for Magic side by side.
+    Compare,
     /// `/{lang}/standard`: a guide to Standard in Baylee.
     Standard,
     /// `/{lang}/highlander`: a guide to Baylee Highlander.
@@ -93,7 +95,7 @@ pub enum Page {
 
 impl Page {
     /// Every page with an address, in the sitemap's order.
-    pub const LISTED: [Page; 24] = [
+    pub const LISTED: [Page; 25] = [
         Page::Home,
         Page::Download,
         Page::Features,
@@ -108,6 +110,7 @@ impl Page {
         Page::DeckBuilder,
         Page::Cards,
         Page::Linux,
+        Page::Compare,
         Page::Gateways,
         Page::Ranked,
         Page::Faq,
@@ -146,6 +149,7 @@ impl Page {
             Page::DeckBuilder => "deck-builder",
             Page::Cards => "cards",
             Page::Linux => "linux",
+            Page::Compare => "compare",
             Page::Standard => "standard",
             Page::Highlander => "highlander",
             Page::Minigames => "minigames",

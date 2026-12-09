@@ -2152,6 +2152,16 @@ Tests: `the_changelog_is_one_english_page`,
 `fetch::tests::a_release_s_changes_are_its_listed_titles_and_baylee_s_pull_requests`,
 `fetch::tests::the_changelog_keeps_the_newest_plain_releases`.
 
+**The comparison** (fifth step): `/{lang}/compare`, Forge, XMage,
+Cockatrice and Baylee side by side, for the searches that ask which free
+client to take. Every statement about the other three comes from their own
+repositories, wikis and websites, read on 9 December 2026 and named on the
+page with that day; where they say nothing (Cockatrice on computer
+opponents, say), the table says "not stated", and the page says where each
+is ahead of Baylee (cards, draft and sealed, Android, maturity). No logo,
+no judgement beyond what each says of itself. Shown to the owner before
+it was merged.
+
 **Every format and every feature** (sixth step, the owner's word of
 09.12.2026: "not only Commander", all formats, the AI tools, modern, fast,
 efficient, ranked, the Advent calendar, the minigames, the deck builder,
