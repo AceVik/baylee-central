@@ -26,6 +26,10 @@ pub enum Page {
     Gateways,
     /// `/{lang}/ranked`: the public leaderboards of ranked play.
     Ranked,
+    /// `/{lang}/commander`: a guide to Commander in Baylee.
+    Commander,
+    /// `/{lang}/play-vs-ai`: a guide to playing against the computer.
+    PlayVsAi,
     /// `/{lang}/donate`: the monthly goal and the places to give.
     Donate,
     /// `/{lang}/faq`.
@@ -64,9 +68,11 @@ pub enum Page {
 
 impl Page {
     /// Every page with an address, in the sitemap's order.
-    pub const LISTED: [Page; 12] = [
+    pub const LISTED: [Page; 14] = [
         Page::Home,
         Page::Download,
+        Page::Commander,
+        Page::PlayVsAi,
         Page::Gateways,
         Page::Ranked,
         Page::Faq,
@@ -98,6 +104,8 @@ impl Page {
             Page::Download => "download",
             Page::Gateways => "gateways",
             Page::Ranked => "ranked",
+            Page::Commander => "commander",
+            Page::PlayVsAi => "play-vs-ai",
             Page::Faq => "faq",
             Page::Security => "security",
             Page::Contact => "contact",

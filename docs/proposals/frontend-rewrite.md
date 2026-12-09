@@ -2087,3 +2087,24 @@ real ones, and there are none, so none is shown. `FAQPage` stays on the FAQ
 but promises nothing: Google no longer draws it.
 
 Tests: `a_search_result_says_what_baylee_is` (`tests/pages.rs`).
+
+**Guides** (second step): `/{lang}/commander` and `/{lang}/play-vs-ai`,
+the two searches where only Forge answered (Fable's look at the results,
+09.12.2026: "Commander against the AI", "play Magic against the computer",
+in English, German, French, Spanish, Portuguese, Korean, Japanese, Russian
+and Chinese alike). One shape for every guide (`site/pages/guide.rs`): a
+head with the download, parts of plain prose (`rich_paragraphs`: a
+message's paragraphs with its links), questions with their answers, the
+other guides, the download again; `WebPage` and `BreadcrumbList`, no
+`Article` (no author, no news) and no more `FAQPage`. A guide is its words:
+`locales/<lang>/guides.ftl`. Every fact in them was read from the client's
+`v0.3.3-beta.o1` tree (formats, the six levels and what each does, what
+works offline, that a language model sits only at a gateway's table); the
+limits are said too (Brawl, Oathbreaker and Planechase not built, no
+browser or phone, menus in English and German, not every card yet). The
+guides lead the footer's map, a row of their own over the three columns,
+and stand as a line of links under the start page's features, so every
+page links to them; the sitemap dates them by the day their words changed.
+
+Tests: `the_guides_are_pages_of_their_own_and_linked_from_everywhere`,
+`guide::tests`.

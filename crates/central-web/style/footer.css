@@ -364,3 +364,15 @@
     opacity: 0.28;
   }
 }
+
+/* the guides: a row of their own above the three columns, their links in as
+   many columns as the width leaves room for */
+.foot-map > .foot-guides {
+  grid-column: 1 / -1;
+}
+
+.foot-guides .foot-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 11.5rem), 1fr));
+  column-gap: var(--space-5);
+}

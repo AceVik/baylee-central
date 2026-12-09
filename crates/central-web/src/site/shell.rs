@@ -814,6 +814,21 @@ fn foot_external_link(href: String, glyph: AnyView, label: &'static str) -> impl
     }
 }
 
+/// The guides: they lead the footer's map, a row of their own above the
+/// three columns.
+fn foot_guides(lang: Lang, page: Page) -> impl IntoView + use<> {
+    let guides = super::pages::guide::ALL
+        .iter()
+        .map(|guide| foot_internal_link(lang, page, guide.page, guide.glyph, (guide.crumb)(lang)))
+        .collect_view();
+    view! {
+        <div class="foot-col foot-guides">
+            <h2 class="foot-head" id="foot-guides">{words::foot_guides(lang)}</h2>
+            <ul class="foot-list" aria-labelledby="foot-guides">{guides}</ul>
+        </div>
+    }
+}
+
 fn footer(page: Page, cx: &Context<'_>) -> impl IntoView + use<> {
     let lang = cx.lang;
     let assets = cx.assets;
@@ -854,6 +869,7 @@ fn footer(page: Page, cx: &Context<'_>) -> impl IntoView + use<> {
                         </div>
                     </div>
                     <nav class="foot-map" aria-label=words::foot_label(lang)>
+                        {foot_guides(lang, page)}
                         <div class="foot-col">
                             <h2 class="foot-head" id="foot-play">{words::foot_play(lang)}</h2>
                             <ul class="foot-list" aria-labelledby="foot-play">

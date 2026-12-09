@@ -60,6 +60,49 @@ pub fn plain(pieces: Vec<Piece>) -> AnyView {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
+/// A message with tags and paragraph breaks (`\n\n` in its text, never
+/// inside a tag): a paragraph for each, drawn as [`rich`] draws a message.
+pub fn rich_paragraphs(pieces: Vec<Piece>, href: impl Fn(&str) -> Option<String>) -> AnyView {
+    let mut paragraphs: Vec<Vec<Piece>> = vec![Vec::new()];
+    for piece in pieces {
+        if piece.tag.is_some() {
+            paragraphs
+                .last_mut()
+                .expect("one paragraph at least")
+                .push(piece);
+            continue;
+        }
+        let mut parts = piece.text.split("\n\n");
+        if let Some(first) = parts.next() {
+            push_text(
+                paragraphs.last_mut().expect("one paragraph at least"),
+                first,
+            );
+        }
+        for next in parts {
+            paragraphs.push(Vec::new());
+            push_text(paragraphs.last_mut().expect("just pushed"), next);
+        }
+    }
+    paragraphs
+        .into_iter()
+        .filter(|pieces| pieces.iter().any(|piece| !piece.text.trim().is_empty()))
+        .map(|pieces| view! { <p>{rich(pieces, &href)}</p> })
+        .collect_view()
+        .into_any()
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn push_text(paragraph: &mut Vec<Piece>, text: &str) {
+    if !text.is_empty() {
+        paragraph.push(Piece {
+            tag: None,
+            text: text.to_owned(),
+        });
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
 /// Text with paragraph breaks (`\n\n`) as paragraphs.
 pub fn paragraphs(text: &str) -> AnyView {
     text.split("\n\n")
