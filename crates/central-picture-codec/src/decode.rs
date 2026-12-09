@@ -313,13 +313,16 @@ pub(crate) fn svg(bytes: &[u8]) -> Result<Raster, Refusal> {
     shallow(bytes)?;
     let options = usvg::Options {
         resources_dir: None,
-        image_href_resolver: usvg::ImageHrefResolver {
-            resolve_data: Box::new(|_, _, _| None),
-            resolve_string: Box::new(|_, _| None),
-        },
         ..usvg::Options::default()
     };
-    let tree = usvg::Tree::from_data(bytes, &options).map_err(|_| Refusal::Malformed)?;
+    let resolvers = usvg::Resolvers {
+        image_href: usvg::ImageHrefResolver {
+            resolve_data: Box::new(|_, _, _, _| None),
+            resolve_string: Box::new(|_, _, _| None),
+        },
+    };
+    let tree =
+        usvg::Tree::from_data(bytes, &options, &resolvers).map_err(|_| Refusal::Malformed)?;
     let size = tree.size();
     let shortest = size.width().min(size.height());
     if !shortest.is_finite() || shortest <= 0.0 {
