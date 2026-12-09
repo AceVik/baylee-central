@@ -40,6 +40,17 @@ pub enum Page {
     Cards,
     /// `/{lang}/linux`: a guide to Baylee on Linux.
     Linux,
+    /// `/{lang}/standard`: a guide to Standard in Baylee.
+    Standard,
+    /// `/{lang}/highlander`: a guide to Baylee Highlander.
+    Highlander,
+    /// `/{lang}/minigames`: the Daily and Weekly challenges, the Tower and
+    /// the Advent calendar.
+    Minigames,
+    /// `/{lang}/technology`: what Baylee is made of, and how fast.
+    Technology,
+    /// `/{lang}/features`: everything Baylee can do, on one page.
+    Features,
     /// `/en/changelog`: the newest releases' changes, in English only, as
     /// their notes are written (every other language's address leads
     /// there).
@@ -82,9 +93,14 @@ pub enum Page {
 
 impl Page {
     /// Every page with an address, in the sitemap's order.
-    pub const LISTED: [Page; 19] = [
+    pub const LISTED: [Page; 24] = [
         Page::Home,
         Page::Download,
+        Page::Features,
+        Page::Standard,
+        Page::Highlander,
+        Page::Minigames,
+        Page::Technology,
         Page::Commander,
         Page::PlayVsAi,
         Page::Formats,
@@ -130,6 +146,11 @@ impl Page {
             Page::DeckBuilder => "deck-builder",
             Page::Cards => "cards",
             Page::Linux => "linux",
+            Page::Standard => "standard",
+            Page::Highlander => "highlander",
+            Page::Minigames => "minigames",
+            Page::Technology => "technology",
+            Page::Features => "features",
             Page::Changelog => "changelog",
             Page::Faq => "faq",
             Page::Security => "security",

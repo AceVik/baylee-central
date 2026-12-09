@@ -71,14 +71,19 @@ pub struct Guide {
 }
 
 /// Every guide, in the order the footer and "more guides" list them.
-pub const ALL: [&Guide; 7] = [
+pub const ALL: [&Guide; 12] = [
+    &FEATURES,
     &COMMANDER,
-    &PLAY_VS_AI,
+    &STANDARD,
+    &HIGHLANDER,
     &FORMATS,
-    &RULES,
+    &PLAY_VS_AI,
+    &MODES,
     &DECK_BUILDER,
+    &RULES,
     &CARDS,
     &LINUX,
+    &TECHNOLOGY,
 ];
 
 pub const COMMANDER: Guide = Guide {
@@ -398,6 +403,246 @@ pub const LINUX: Guide = Guide {
     ],
 };
 
+pub const STANDARD: Guide = Guide {
+    page: Page::Standard,
+    title: words::title_standard,
+    description: words::desc_standard,
+    crumb: words::standard_crumb,
+    glyph: icons::SWORDS,
+    eyebrow: words::standard_eyebrow,
+    heading: words::standard_title,
+    lead: words::standard_lead,
+    parts: &[
+        Part {
+            id: "deck",
+            heading: words::standard_deck_title,
+            body: Body::Rich(words::standard_deck_body),
+        },
+        Part {
+            id: "practise",
+            heading: words::standard_practise_title,
+            body: Body::Rich(words::standard_practise_body),
+        },
+        Part {
+            id: "ranked",
+            heading: words::standard_ranked_title,
+            body: Body::Rich(words::standard_ranked_body),
+        },
+        Part {
+            id: "online",
+            heading: words::standard_online_title,
+            body: Body::Rich(words::standard_online_body),
+        },
+    ],
+    cards: false,
+    sets: false,
+    questions: &[
+        (words::standard_q1, words::standard_q1_a),
+        (words::standard_q2, words::standard_q2_a),
+        (words::standard_q3, words::standard_q3_a),
+    ],
+};
+
+pub const HIGHLANDER: Guide = Guide {
+    page: Page::Highlander,
+    title: words::title_highlander,
+    description: words::desc_highlander,
+    crumb: words::highlander_crumb,
+    glyph: icons::SPARKLES,
+    eyebrow: words::highlander_eyebrow,
+    heading: words::highlander_title,
+    lead: words::highlander_lead,
+    parts: &[
+        Part {
+            id: "rules",
+            heading: words::highlander_rules_title,
+            body: Body::Plain(words::highlander_rules_body),
+        },
+        Part {
+            id: "not",
+            heading: words::highlander_not_title,
+            body: Body::Plain(words::highlander_not_body),
+        },
+        Part {
+            id: "ranked",
+            heading: words::highlander_ranked_title,
+            body: Body::Rich(words::highlander_ranked_body),
+        },
+        Part {
+            id: "build",
+            heading: words::highlander_build_title,
+            body: Body::Rich(words::highlander_build_body),
+        },
+    ],
+    cards: false,
+    sets: false,
+    questions: &[
+        (words::highlander_q1, words::highlander_q1_a),
+        (words::highlander_q2, words::highlander_q2_a),
+        (words::highlander_q3, words::highlander_q3_a),
+    ],
+};
+
+pub const MODES: Guide = Guide {
+    page: Page::Minigames,
+    title: words::title_modes,
+    description: words::desc_modes,
+    crumb: words::modes_crumb,
+    glyph: icons::GAMEPAD_2,
+    eyebrow: words::modes_eyebrow,
+    heading: words::modes_title,
+    lead: words::modes_lead,
+    parts: &[
+        Part {
+            id: "daily",
+            heading: words::modes_daily_title,
+            body: Body::Plain(words::modes_daily_body),
+        },
+        Part {
+            id: "weekly",
+            heading: words::modes_weekly_title,
+            body: Body::Plain(words::modes_weekly_body),
+        },
+        Part {
+            id: "rankings",
+            heading: words::modes_rankings_title,
+            body: Body::Plain(words::modes_rankings_body),
+        },
+        Part {
+            id: "tower",
+            heading: words::modes_tower_title,
+            body: Body::Plain(words::modes_tower_body),
+        },
+        Part {
+            id: "advent",
+            heading: words::modes_advent_title,
+            body: Body::Plain(words::modes_advent_body),
+        },
+    ],
+    cards: false,
+    sets: false,
+    questions: &[
+        (words::modes_q1, words::modes_q1_a),
+        (words::modes_q2, words::modes_q2_a),
+        (words::modes_q3, words::modes_q3_a),
+    ],
+};
+
+pub const TECHNOLOGY: Guide = Guide {
+    page: Page::Technology,
+    title: words::title_technology,
+    description: words::desc_technology,
+    crumb: words::technology_crumb,
+    glyph: icons::CPU,
+    eyebrow: words::technology_eyebrow,
+    heading: words::technology_title,
+    lead: words::technology_lead,
+    parts: &[
+        Part {
+            id: "engine",
+            heading: words::technology_engine_title,
+            body: Body::Plain(words::technology_engine_body),
+        },
+        Part {
+            id: "client",
+            heading: words::technology_client_title,
+            body: Body::Plain(words::technology_client_body),
+        },
+        Part {
+            id: "pgo",
+            heading: words::technology_pgo_title,
+            body: Body::Plain(words::technology_pgo_body),
+        },
+        Part {
+            id: "update",
+            heading: words::technology_update_title,
+            body: Body::Plain(words::technology_update_body),
+        },
+        Part {
+            id: "fair",
+            heading: words::technology_fair_title,
+            body: Body::Rich(words::technology_fair_body),
+        },
+    ],
+    cards: false,
+    sets: false,
+    questions: &[
+        (words::technology_q1, words::technology_q1_a),
+        (words::technology_q2, words::technology_q2_a),
+        (words::technology_q3, words::technology_q3_a),
+    ],
+};
+
+pub const FEATURES: Guide = Guide {
+    page: Page::Features,
+    title: words::title_features,
+    description: words::desc_features,
+    crumb: words::features_crumb,
+    glyph: icons::LAYOUT_DASHBOARD,
+    eyebrow: words::features_eyebrow,
+    heading: words::features_title,
+    lead: words::features_lead,
+    parts: &[
+        Part {
+            id: "play",
+            heading: words::features_play_title,
+            body: Body::Rich(words::features_play_body),
+        },
+        Part {
+            id: "formats",
+            heading: words::features_formats_title,
+            body: Body::Rich(words::features_formats_body),
+        },
+        Part {
+            id: "opponents",
+            heading: words::features_opponents_title,
+            body: Body::Rich(words::features_opponents_body),
+        },
+        Part {
+            id: "assistant",
+            heading: words::features_assistant_title,
+            body: Body::Plain(words::features_assistant_body),
+        },
+        Part {
+            id: "decks",
+            heading: words::features_decks_title,
+            body: Body::Rich(words::features_decks_body),
+        },
+        Part {
+            id: "rules",
+            heading: words::features_rules_title,
+            body: Body::Rich(words::features_rules_body),
+        },
+        Part {
+            id: "ranked",
+            heading: words::features_ranked_title,
+            body: Body::Rich(words::features_ranked_body),
+        },
+        Part {
+            id: "modes",
+            heading: words::features_modes_title,
+            body: Body::Rich(words::features_modes_body),
+        },
+        Part {
+            id: "social",
+            heading: words::features_social_title,
+            body: Body::Plain(words::features_social_body),
+        },
+        Part {
+            id: "platform",
+            heading: words::features_platform_title,
+            body: Body::Rich(words::features_platform_body),
+        },
+    ],
+    cards: false,
+    sets: false,
+    questions: &[
+        (words::features_q1, words::features_q1_a),
+        (words::features_q2, words::features_q2_a),
+        (words::features_q3, words::features_q3_a),
+    ],
+};
+
 /// Where a guide's tags lead: the site's own pages, in the reader's
 /// language. A tag no page answers is drawn as its text.
 pub fn link(lang: Lang, tag: &str) -> Option<String> {
@@ -409,6 +654,11 @@ pub fn link(lang: Lang, tag: &str) -> Option<String> {
         "rules" => Page::Rules,
         "deckbuilder" => Page::DeckBuilder,
         "cards" | "sets" => Page::Cards,
+        "standard" => Page::Standard,
+        "highlander" => Page::Highlander,
+        "modes" => Page::Minigames,
+        "technology" => Page::Technology,
+        "features" => Page::Features,
         "linux" => Page::Linux,
         "host" => return Some(format!("{}#host", Page::Gateways.path(lang))),
         "source" => return Some(REPOSITORY.to_owned()),
@@ -526,7 +776,7 @@ fn sets(lang: Lang, status: Option<&CardStatus>) -> Option<AnyView> {
     let date = format::date(lang, &status.date);
     Some(
         view! {
-            <section class="band" id="sets" aria-labelledby="sets-table-title">
+            <section class="band" id="sets">
                 <div class="wrap">
                     <h2 id="sets-table-title">{words::sets_table_title(lang)}</h2>
                     <p class="lead">{words::sets_table_lead(lang, &status.tag, &date)}</p>

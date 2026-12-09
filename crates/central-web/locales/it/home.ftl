@@ -1,10 +1,10 @@
 # Start page: hero, screenshots, highlights, AI, cards teaser, community, and Baylee's remembrance.
 
 title-home = Baylee – gioco amatoriale gratuito Magic: The Gathering, PC
-desc-home = Gioco amatoriale gratuito e open source per Magic: The Gathering: Commander e duelli da 2 a 8 giocatori o contro l'IA, offline od online, su Windows, macOS e Linux.
+desc-home = Gioco amatoriale gratuito per Magic: The Gathering: Commander, Standard, Highlander da 2 a 8 giocatori, offline o online, Elo classificato. Windows, macOS, Linux.
 hero-title = <nb>Costruisci i tuoi mazzi.</nb> <nb>Riunisci gli amici.</nb> <glow>Gioca e
     basta.</glow>
-hero-lead = Un gioco amatoriale gratuito per Magic: The Gathering: un deck builder completo, Commander e duelli fino a otto giocatori, tutti contro tutti o a squadre, e un motore di regole che controlla ogni passaggio, così ogni turno resta equo senza che nessuno debba cercare nulla.
+hero-lead = Un gioco amatoriale gratuito per Magic: The Gathering: un deck builder completo, Commander, Standard e Highlander fino a otto giocatori allo stesso tavolo, offline contro l'IA o online, e un motore di regole che controlla ogni passaggio, così ogni turno resta equo.
 hero-offline = Le partite in solitaria e il deck builder funzionano offline, senza account. I tavoli online si trovano sui gateway, e <host>puoi gestirne uno tuo</host>.
 hero-account = Giochi online? <register>Crea un account</register>, gratuito e aperto a tutti durante la beta aperta, oppure <signin>accedi</signin>.
 hero-memorial = Ricorda Baylee: apri il suo album di foto

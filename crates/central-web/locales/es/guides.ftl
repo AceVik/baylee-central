@@ -256,3 +256,162 @@ linux-q2 = ¿Necesito Wine, Java o Steam?
 linux-q2-a = No. Baylee es un programa nativo de Linux; no necesita más que las bibliotecas de un escritorio y un controlador Vulkan.
 linux-q3 = ¿En qué distribuciones funciona?
 linux-q3-a = En cualquier distribución con glibc 2.35 o más reciente, es decir, Ubuntu 22.04 y posteriores y las distribuciones de la misma edad, con X11 o Wayland.
+
+## /standard
+title-standard = Juega a Standard (MTG) gratis, clasificatorio y contra la IA
+desc-standard = Juega al Standard de Magic: The Gathering en Baylee: mazos de 60 cartas comprobados, duelos contra personas o la IA, escalera Elo clasificatoria. Gratis.
+standard-crumb = Standard
+standard-eyebrow = Standard
+standard-title = Juega a Standard en tu ordenador
+standard-lead = Standard es el formato de las expansiones más recientes de Magic, y Baylee lo juega como duelo: construye un mazo con las expansiones actuales, compruébalo con la lista oficial, practica contra la IA de la casa sin conexión y luego sube en la clasificación contra otras personas.
+standard-deck-title = Un mazo Standard en Baylee
+standard-deck-body =
+    Al menos 60 cartas, no más de cuatro copias de una carta salvo las tierras básicas y hasta 15 cartas en el banquillo, todas legales en Standard según la lista oficial de hoy. El constructor de mazos lo comprueba tras cada cambio y dice qué falla, una carta que salió por rotación o una quinta copia, y <code>f:standard</code> limita la búsqueda a las cartas que puedes jugar. Baylee lee qué cartas son legales a partir de la legalidad publicada de las cartas, así que una prohibición o una rotación llega al constructor sin una versión nueva.
+standard-practise-title = Practica contra la IA de la casa
+standard-practise-body =
+    Un duelo a 20 puntos de vida es la mesa más rápida que tiene Baylee: elige "Play offline", da el segundo asiento a la IA de la casa y elige su nivel. Dale el mazo al que tu mazo nuevo tiene que ganar y juega ese enfrentamiento tantas veces como quieras, sin cuenta y sin conexión a internet. Cada partida contra la casa se conserva como repetición, así que puedes ver otra vez el turno en que salió mal desde cualquiera de los dos asientos. <ai>Jugar contra el ordenador</ai> explica los niveles.
+standard-ranked-title = Standard clasificatorio
+standard-ranked-body =
+    En el <ranked>juego clasificatorio</ranked> Standard es uno de los tres formatos con clasificaciones propias. Se enfrentan dos personas, el gateway comprueba ambos mazos cuando te pones en cola y de nuevo cuando empieza la partida, no hay mulligans gratis y quién empieza se decide al azar. Cada jugador y cada mazo tiene un Elo; tras diez partidas de colocación decide la liga, de Paper a Champion, y cada división que alcanzas te da una funda y un tapete que siguen siendo tuyos.
+standard-online-title = Con amigos
+standard-online-body =
+    En una mesa casual en un <gateways>gateway</gateways>, un duelo de Standard es lo que tú quieras: una partida o tantas como quieras, los puntos de vida iniciales que prefieras, espectadores si el anfitrión lo permite. También funcionan las partidas por equipos contra otros mazos, con hasta ocho jugadores en una misma mesa.
+standard-q1 = ¿Puedo jugar a Standard gratis?
+standard-q1-a = Sí. Baylee es gratis y todas las cartas que sabe jugar están en el constructor de mazos; no hay nada que comprar ni desbloquear.
+standard-q2 = ¿Sabe Baylee qué cartas son legales en Standard?
+standard-q2-a = Sí. El constructor de mazos comprueba cada mazo con la lista oficial de Standard y nombra las cartas que no son legales.
+standard-q3 = ¿Puedo jugar Standard clasificatorio?
+standard-q3-a = Sí, con una cuenta de Baylee gratuita: duelos uno contra uno con un Elo para ti y para tu mazo, temporadas y clasificaciones públicas.
+
+## /highlander
+title-highlander = Baylee Highlander: duelos MTG singleton de 100 cartas
+desc-highlander = Baylee Highlander, duelo singleton de Magic: The Gathering: 100 cartas distintas, cartas de Vintage, 20 puntos de vida, clasificatorio o contra la IA. Gratis.
+highlander-crumb = Highlander
+highlander-eyebrow = Baylee Highlander
+highlander-title = Baylee Highlander: 100 cartas, una de cada
+highlander-lead = Baylee Highlander toma el mazo singleton que gusta a los jugadores en Commander y lo lleva a un duelo: 100 cartas, una copia de cada una, todas las cartas de Vintage y ningún comandante. Cada partida se juega distinta y cualquier carta puede aparecer.
+highlander-rules-title = Las reglas del formato
+highlander-rules-body =
+    Exactamente 100 cartas en el mazo principal y hasta 15 en el banquillo, con una sola copia de cada carta entre ambos, salvo las tierras básicas. Toda carta debe ser legal en Vintage, con las cartas prohibidas y restringidas de Vintage, y ambos jugadores empiezan con 20 puntos de vida. No hay comandante y por tanto tampoco identidad de color: un mazo puede jugar los colores que sea capaz de pagar.
+highlander-not-title = No es el Highlander europeo ni el canadiense
+highlander-not-body =
+    Los formatos Highlander que se juegan en las tiendas suelen limitar las cartas más fuertes con una lista de puntos. Baylee Highlander no tiene puntos: lo que Vintage permite, lo permite. Es un formato propio, hecho para los duelos clasificatorios de Baylee y llamado así para que nadie lo confunda con los demás.
+highlander-ranked-title = Highlander clasificatorio
+highlander-ranked-body =
+    En el <ranked>juego clasificatorio</ranked> Baylee Highlander tiene clasificaciones propias, para jugadores y para mazos, junto a Standard y Commander. El gateway comprueba ambos mazos cuando te pones en cola y de nuevo cuando empieza la partida; tu Elo tras diez partidas de colocación decide tu liga y las clasificaciones de la temporada son públicas.
+highlander-build-title = Constrúyelo y pruébalo
+highlander-build-body =
+    El constructor de mazos comprueba un mazo Highlander en directo: 100 cartas, una de cada, todas legales en Vintage. Sirve una lista pegada desde Moxfield o en líneas "1 Nombre de la carta", y la IA de la casa está ahí, sin conexión, para probar el mazo al nivel que elijas. <deckbuilder>La guía del constructor de mazos</deckbuilder> muestra la sintaxis de búsqueda.
+highlander-q1 = ¿Qué es Baylee Highlander?
+highlander-q1-a = Un formato de duelo singleton: exactamente 100 cartas, una copia de cada una salvo las tierras básicas, un banquillo de hasta 15, las cartas de Vintage y 20 puntos de vida.
+highlander-q2 = ¿Es lo mismo que el Highlander canadiense?
+highlander-q2-a = No. No tiene lista de puntos; se permite toda carta legal en Vintage, con las restricciones de Vintage.
+highlander-q3 = ¿Puedo jugar a Highlander contra el ordenador?
+highlander-q3-a = Sí, sin conexión y sin cuenta, a cualquiera de los niveles de la IA de la casa.
+
+## /modes
+title-modes = Retos diarios y semanales, la Torre y el calendario de Adviento
+desc-modes = Más que duelos: retos diarios y semanales con insignias y clasificaciones, la Torre (partida roguelike con Commander) y un calendario de Adviento con 24 puzles.
+modes-crumb = Retos y la Torre
+modes-eyebrow = Minijuegos
+modes-title = Reto diario y semanal, la Torre y el calendario de Adviento
+modes-lead = Entre partida y partida Baylee tiene más que jugar: un reto diario nuevo cada día y uno semanal cada semana, iguales para todos; la Torre, una partida roguelike de duelos Commander; y en diciembre un calendario de Adviento con un duelo-puzle tras cada puerta.
+modes-daily-title = El reto diario
+modes-daily-body =
+    Cada día a medianoche UTC espera una tarea nueva: una posición preparada, un mazo que se te da y un rival de la IA de la casa que juega igual para todos. Cada tarea indica un objetivo, una victoria antes de cierto turno en unos pocos minutos activos, y de cada una se ha comprobado que se puede ganar de al menos tres maneras distintas. Nadie publica las soluciones.
+modes-weekly-title = El reto semanal
+modes-weekly-body =
+    Cada lunes empieza un reto semanal: un duelo completo con un mazo construido en torno a un único plan, más largo y más difícil que el diario e igual para todos hasta el lunes siguiente. Una cuenta atrás en el cliente indica cuánto dura el actual.
+modes-rankings-title = Clasificaciones e insignias
+modes-rankings-body =
+    Cada tarea tiene tres clasificaciones: la primera victoria con menos intentos fallidos, la victoria en menos turnos y las decisiones más rápidas. Una pista te ayuda, pero saca esa tarea de las clasificaciones; tu nombre solo aparece en ellas si quieres. Las insignias son tuyas para siempre, sin racha que mantener: Daily explorer, Weekly adventurer, Tactician, First try y Regular visitor, cada una en Bronze, Silver, Gold, Platinum y Obsidian. Las juegas dentro del juego con una cuenta de Baylee gratuita.
+modes-tower-title = Echoes of the Tower
+modes-tower-body =
+    La Torre es una partida roguelike. Eliges uno de los tres mazos Commander que se te ofrecen entre cincuenta, cada uno con su propio comandante, 39 cartas y 18 monedas de oro, y subes de duelo en duelo. Entre ellos compras, llenas seis ranuras de equipo con objetos y pociones, tres iguales se fusionan en uno más fuerte y, tras cada victoria, te llevas tres de cinco cartas del mazo al que has ganado; tras una derrota, una.
+
+    Tus rivales son los ecos de los mazos de otros jugadores o la IA de la casa, y una partida termina tras ocho victorias o cinco derrotas. A la siguiente no pasa nada salvo tus medallas, que se quedan: Duel master, Crown conqueror e Immaculate, cada una de Bronze a Obsidian, con clasificaciones propias.
+modes-advent-title = El calendario de Adviento
+modes-advent-body =
+    Del 1 al 24 de diciembre se abre una puerta cada día a medianoche, hora alemana, y tras ella espera un duelo-puzle hecho a mano de uno a tres turnos en una mesa festiva: primero las puertas para principiantes, luego palabras clave, sinergias y, al final, las puertas de los maestros. Cada puerta tiene dos pistas, puedes empezar de nuevo las veces que quieras y las puertas anteriores siguen abiertas hasta el 6 de enero.
+
+    Cada puerta que ganas te da una funda o un tapete que siguen siendo tuyos y que puedes poner a cualquier mazo, también en el juego clasificatorio. Abres el calendario con la sesión iniciada, desde la pestaña "Play" del juego.
+modes-q1 = ¿Necesito una cuenta para los retos?
+modes-q1-a = Sí, una cuenta de Baylee gratuita: los retos, la Torre y el calendario de Adviento los cuenta Baylee Central. El juego sin conexión contra la IA no la necesita.
+modes-q2 = ¿Qué se gana?
+modes-q2-a = Insignias por los retos, medallas en la Torre y una funda o un tapete por cada puerta de Adviento que ganes. No hay premios ni nada que comprar.
+modes-q3 = ¿Dónde se juegan?
+modes-q3-a = En el cliente de Baylee, en Windows, macOS o Linux; el sitio web no muestra ninguno.
+
+## /technology
+title-technology = Rápido, moderno y eficiente: la tecnología detrás de Baylee
+desc-technology = Baylee está escrito en Rust: motor de reglas determinista, cliente 3D nativo sobre Bevy, versiones x64 y ARM64 para Windows, macOS y Linux, actualizaciones firmadas.
+technology-crumb = Tecnología
+technology-eyebrow = Bajo el capó
+technology-title = Rápido, moderno y eficiente
+technology-lead = Baylee no es una página web en una ventana ni un programa Java: es un juego nativo escrito en Rust, con un motor de reglas propio y una mesa en 3D, hecho para el procesador que tiene tu ordenador.
+technology-engine-title = Un motor de reglas en Rust
+technology-engine-body =
+    El motor de reglas es un programa aparte, escrito en Rust y separado del cliente que dibuja la mesa. Calcula cada jugada legal en cada paso y es determinista: una partida es su posición inicial más la lista de jugadas hechas, así que toda partida se puede rejugar exactamente, volver a ver desde cualquier asiento y enviar junto con un informe de error.
+
+    Se ha hecho rápido donde los tableros grandes lo ralentizan. Dos mediciones del otoño de 2026 en un Apple M1 Max: refrescar una pila de 20.000 habilidades pasó de 129,6 microsegundos a 8,65 nanosegundos, y declarar 900 atacantes se volvió 8,5 veces más rápido.
+technology-client-title = Un cliente 3D nativo
+technology-client-body =
+    La mesa la dibuja el motor Bevy sobre Vulkan, Metal o DirectX, en 3D con líneas de combate claras y vistas previas de cartas instantáneas. Hay una compilación nativa para cada sistema en el que funciona Baylee: Windows, macOS y Linux, cada uno en x64 y en ARM64, de modo que un Mac con Apple silicon o un portátil Windows con ARM ejecuta Baylee sin emulación. Las compilaciones x64 usan el conjunto de instrucciones x86-64-v2.
+technology-pgo-title = Optimizado con el perfil del propio juego
+technology-pgo-body =
+    Las compilaciones para Apple silicon, Windows x64 y Linux x64 se compilan con optimización guiada por perfil: al compilador se le muestra cómo funciona realmente el juego y organiza el programa en consecuencia. En un Mac ahorró cerca del 7 % del tiempo de procesador que lleva una partida entera, y en Windows cerca del 15 % del tiempo que necesita la mesa para dibujar un fotograma (noviembre de 2026). Los perfiles se adjuntan a cada versión, así que cualquiera puede volver a compilar los mismos programas.
+technology-update-title = Actualizaciones que se comprueban solas
+technology-update-body =
+    El cliente busca una versión nueva al arrancar y cada seis horas, la descarga en trozos que resisten una conexión cortada y solo la instala si su firma Ed25519 coincide con las claves incorporadas en el juego. "Restart to update" sigue donde lo dejaste. Sale una versión cada pocos días.
+technology-fair-title = Justo por diseño
+technology-fair-body =
+    En línea, el gateway ejecuta la partida y envía a cada ordenador solo lo que su asiento puede ver: las demás manos y las bibliotecas llegan como cifras. El chat con amigos está cifrado de extremo a extremo y tu contraseña nunca sale de tu dispositivo; la <security>página de seguridad</security> muestra cómo, paso a paso.
+technology-q1 = ¿En qué está escrito Baylee?
+technology-q1-a = En Rust: el motor de reglas, el cliente 3D construido sobre Bevy, los servidores y este sitio web.
+technology-q2 = ¿Funciona Baylee de forma nativa en Apple silicon y ARM?
+technology-q2-a = Sí. Hay compilaciones ARM64 nativas para macOS, Windows y Linux, junto a las compilaciones x64.
+technology-q3 = ¿Es Baylee de código abierto?
+technology-q3-a = Sí, bajo la GNU AGPL 3.0. El código del juego y de Baylee Central es público en GitHub.
+
+## /features
+title-features = Todas las funciones de Baylee, el juego de fans gratuito para MTG
+desc-features = Todo lo que sabe hacer Baylee: Commander, Standard, Highlander de 2 a 8 jugadores, con y sin conexión, IA, Elo, constructor de mazos, retos, chat cifrado.
+features-crumb = Todas las funciones
+features-eyebrow = Todo de un vistazo
+features-title = Todo lo que sabe hacer Baylee
+features-lead = Baylee es un juego de fans gratuito de Magic: The Gathering para Windows, macOS y Linux. Aquí está todo en un solo sitio, con las guías que cuentan más.
+features-play-title = Juega sin conexión y en línea
+features-play-body =
+    <b>Sin conexión</b>, sin cuenta ni internet: duelos y Commander contra la IA de la casa, constructor de mazos, repeticiones. <b>En línea</b>, en gateways: mesas de <b>dos a ocho jugadores</b>, todos contra todos o por equipos, incluso desiguales, con amigos, desconocidos o jugadores de IA en los asientos vacíos, espectadores si el anfitrión lo permite y tres minutos para volver tras perder la conexión. Cualquiera puede ejecutar un gateway; Baylee Sanctuary está abierto a todos con una cuenta gratuita.
+features-formats-title = Todos los formatos en la mesa
+features-formats-body =
+    <commander>Commander</commander> con su zona de mando, impuesto y daño; <standard>Standard</standard> con la lista actual; <highlander>Baylee Highlander</highlander>, 100 cartas con las cartas de Vintage; mesas casual para cualquier mazo, con puntos de vida iniciales, mulligans gratis y permanentes iniciales a tu elección; y el constructor de mazos comprueba Pioneer, Modern, Legacy, Vintage, Pauper y más. <formats>La guía de formatos</formats> los trae todos.
+features-opponents-title = Rivales de todo tipo
+features-opponents-body =
+    La <ai>IA de la casa</ai> en seis niveles, de novato al despiadado Seer, sin conexión en cualquier asiento; personas, claro; y en el juego clasificatorio rivales de IA, la IA de la casa y la propia IA de Baylee, que juegan con las mismas reglas y van marcadas como IA en cada clasificación.
+features-assistant-title = Un asistente para el trabajo pesado
+features-assistant-body = Con la sesión iniciada, el asistente de Baylee convierte una frase en una búsqueda de cartas («criaturas rojas con prisa de tres manás o menos»), rellena el formulario de una mesa nueva o lee una lista de mazo que ningún formato supo leer. Baylee Central comprueba cada respuesta y te la muestra para que la conserves o la deshagas: nada ocurre sin ti. Tus palabras van a un proveedor externo de modelos de lenguaje, nunca tu nombre ni tu cuenta, y el juego te lo dice antes de que las envíes.
+features-decks-title = Un constructor de mazos que conoce los formatos
+features-decks-body =
+    Busca entre todas las cartas jugables mientras escribes, con la sintaxis que los jugadores conocen; curva de maná, colores, tipos de carta y una mano de ejemplo; legalidad en directo para muchos formatos con las listas de prohibidas oficiales y listas propias; importación desde Moxfield y listas de texto, exportación en cuatro formatos; mazos preconstruidos para empezar. <deckbuilder>Más sobre el constructor de mazos</deckbuilder>.
+features-rules-title = Un motor de reglas que conoce las reglas
+features-rules-body =
+    Prioridad, pila, capas, efectos de reemplazo, habilidades disparadas y combate, según las reglas completas, con solo jugadas legales ofrecidas y una ventana de pago que prepara las tierras antes de que nada se gire. La mayoría de las cartas de Magic se juegan exactamente como están impresas, y <sets>la página de cartas</sets> muestra el estado de cada expansión. Juega con el ratón o solo con el teclado.
+features-ranked-title = Juego clasificatorio con Elo y temporadas
+features-ranked-body =
+    Duelos clasificatorios uno contra uno en Standard, Baylee Highlander y Commander, un Elo para cada jugador y cada mazo, diez partidas de colocación, ligas de Paper a Champion, temporadas con <ranked>clasificaciones</ranked> públicas, y una funda y un tapete por cada división que alcances.
+features-modes-title = Retos, la Torre y el calendario de Adviento
+features-modes-body =
+    Un reto diario y semanal nuevo para todos con clasificaciones e insignias, la Torre, una partida roguelike de duelos Commander con objetos, pociones y medallas, y en diciembre un calendario de Adviento de 24 duelos-puzle con una funda o un tapete tras cada puerta. <modes>Más sobre los minijuegos</modes>.
+features-social-title = Amigos y un chat cifrado
+features-social-body =
+    Amigos, invitaciones a tu mesa, susurros, chats de grupo, de mesa y de equipo, cifrados de extremo a extremo, y un chat público del lobby. El historial de tu chat se guarda cifrado, así que un ordenador nuevo sigue donde lo dejó el anterior, y el chat también se abre en este sitio web. Una página pública de jugador muestra tus clasificaciones e insignias.
+features-platform-title = Rápido, nativo y gratuito
+features-platform-body =
+    Compilaciones nativas para Windows, macOS y Linux en x64 y ARM64, optimizadas con el perfil del propio juego, en Rust; actualizaciones firmadas que se instalan solas; textos de cartas en hasta 19 idiomas; gratuito y de código abierto bajo la GNU AGPL 3.0, sin publicidad, nada que comprar. <technology>La tecnología detrás de todo esto</technology>.
+features-q1 = ¿Es Baylee gratis?
+features-q1-a = Sí, del todo: sin muro de pago, sin sobres, sin publicidad, nada que desbloquear.
+features-q2 = ¿Puedo jugar a Baylee sin conexión?
+features-q2-a = Sí: los duelos y Commander contra la IA de la casa y el constructor de mazos funcionan sin cuenta y sin conexión a internet.
+features-q3 = ¿Cuántos jugadores caben en una mesa?
+features-q3-a = De dos a ocho, personas y jugadores de IA en cualquier mezcla, todos contra todos o por equipos.

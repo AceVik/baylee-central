@@ -257,3 +257,162 @@ linux-q2 = 需要 Wine、Java 或 Steam 嗎？
 linux-q2-a = 不需要。Baylee 是原生 Linux 程式，只需要桌面系統自帶的函式庫和 Vulkan 驅動程式。
 linux-q3 = 能在哪些發行版上執行？
 linux-q3-a = 任何 glibc 2.35 或更新版本的發行版，也就是 Ubuntu 22.04 及更新版本與同時期的發行版，X11 與 Wayland 皆可。
+
+## /standard
+title-standard = 免費在電腦上玩標準賽制，排位與 AI 對戰
+desc-standard = 在 Baylee 玩《魔法風雲會》標準賽制：60 張牌組依目前禁牌表檢查，可與真人或 AI 對決，Elo 排位賽。免費。
+standard-crumb = 標準
+standard-eyebrow = 標準 · Standard
+standard-title = 在電腦上玩標準賽制
+standard-lead = 標準是使用最新系列牌張的賽制，在 Baylee 裡它是一對一的對決：用目前的系列組好牌組，依官方清單檢查，離線與內建 AI 練習，再到排位賽裡和真人一較高下。
+standard-deck-title = Baylee 裡的標準牌組
+standard-deck-body =
+    至少 60 張牌，除基本地外每種牌最多四張，備牌最多 15 張，每張牌都要符合官方清單今天對標準的規定。牌組建構器在每次更動後都會檢查，並指出問題所在，例如已經輪替出去的牌或第五張同名牌；<code>f:standard</code> 會把搜尋限定在你可以使用的牌上。Baylee 依據牌張公開的合法性判斷哪些牌合法，所以禁牌或輪替不需要發布新版本就會反映到建構器裡。
+standard-practise-title = 與內建 AI 練習
+standard-practise-body =
+    20 點生命的對決是 Baylee 裡最快開始的牌桌：選擇「Play offline」，把對面的座位交給內建 AI 並選好它的等級。讓它拿上你的新牌組必須擊敗的那副牌，想打幾次這個對局都行，不需要帳號，也不需要網路。每一局與內建 AI 的對局都會存成重播，所以你可以從任一座位回看出問題的那個回合。<ai>與電腦對戰</ai>介紹了各個等級。
+standard-ranked-title = 標準排位賽
+standard-ranked-body =
+    在<ranked>排位賽</ranked>中，標準是擁有各自天梯的三種賽制之一。兩個人對戰，Gateway 會在你排隊時與牌局開始時各檢查一次雙方的牌組，沒有免費調度，先手由抽籤決定。每位玩家與每副牌組都有 Elo；打完十場定級賽後，由它決定從紙牌到冠軍的聯賽，你達到的每個分組都會帶來一個卡套和一張遊戲墊，永遠屬於你。
+standard-online-title = 和朋友一起
+standard-online-body =
+    在 <gateways>Gateway</gateways> 上的休閒牌桌裡，標準對決怎麼玩由你們決定：一局定勝負或打幾局都行，起始生命自己定，主持人允許的話還可以有觀戰者。組隊對局也能用別的牌組來打，一張牌桌最多容納八位玩家。
+standard-q1 = 我可以免費玩標準賽制嗎？
+standard-q1-a = 可以。Baylee 是免費的，它能玩的每張牌都在牌組建構器裡，沒有需要購買或解鎖的東西。
+standard-q2 = Baylee 知道哪些牌在標準裡合法嗎？
+standard-q2-a = 知道。牌組建構器會依官方的標準清單檢查每副牌組，並指出不合法的牌。
+standard-q3 = 我可以玩標準排位賽嗎？
+standard-q3-a = 可以，只需要一個免費的 Baylee 帳號：一對一對決，你和你的牌組各有 Elo，設有賽季與公開排行榜。
+
+## /highlander
+title-highlander = Baylee Highlander：100 張單張對決
+desc-highlander = 為《魔法風雲會》設計的 100 張單張對決賽制：特選（Vintage）牌池，20 點生命，可排位或對戰 AI。在 Baylee 裡免費。
+highlander-crumb = Highlander
+highlander-eyebrow = Baylee Highlander
+highlander-title = Baylee Highlander：100 張牌，每張只有一張
+highlander-lead = Baylee Highlander 把指揮官玩家喜愛的單張牌組帶進了對決：100 張牌，每張只有一張，使用特選（Vintage）的全部牌池，沒有指揮官。每一局都不一樣，每張牌都有機會登場。
+highlander-rules-title = 賽制規則
+highlander-rules-body =
+    主牌組恰好 100 張，備牌最多 15 張，主牌與備牌合計除基本地外每張牌只能有一張。每張牌都必須在特選（Vintage）中合法，並遵守特選的禁牌與限牌，雙方都從 20 點生命開始。沒有指揮官，因此也沒有標識色：牌組可以使用任何你能支付法術力的顏色。
+highlander-not-title = 不是歐洲或加拿大的 Highlander
+highlander-not-body =
+    牌店裡常玩的 Highlander 賽制往往用積分表來限制最強的牌。Baylee Highlander 沒有積分：特選允許的，這裡就允許。它是為 Baylee 的排位對決打造的獨立賽制，取這個名字是為了不和其他賽制混淆。
+highlander-ranked-title = Highlander 排位賽
+highlander-ranked-body =
+    在<ranked>排位賽</ranked>中，Baylee Highlander 與標準和指揮官並列，有各自面向玩家與牌組的天梯。Gateway 會在你排隊時與牌局開始時各檢查一次雙方的牌組；打完十場定級賽後，你的 Elo 決定你的聯賽，賽季排行榜是公開的。
+highlander-build-title = 建構並測試
+highlander-build-body =
+    牌組建構器會即時檢查 Highlander 牌組：100 張牌，每張只有一張，每張都在特選（Vintage）中合法。可以貼上來自 Moxfield 的清單或依「1 Card Name」逐行寫成的清單，離線時有內建 AI 可以依你選的等級來測試牌組。<deckbuilder>牌組建構器指南</deckbuilder>介紹了搜尋語法。
+highlander-q1 = 什麼是 Baylee Highlander？
+highlander-q1-a = 一種單張的對決賽制：恰好 100 張牌，除基本地外每張牌只有一張，備牌最多 15 張，使用特選（Vintage）的牌池，20 點生命。
+highlander-q2 = 它和加拿大 Highlander 一樣嗎？
+highlander-q2-a = 不一樣。它沒有積分表；特選中合法的每張牌都允許使用，並遵守特選的限制。
+highlander-q3 = 我可以和電腦打 Highlander 嗎？
+highlander-q3-a = 可以，離線也不需要帳號，內建 AI 的任何等級都行。
+
+## /modes
+title-modes = 每日與每週挑戰、高塔與降臨節日曆
+desc-modes = 不只是對決：附徽章與排名的每日與每週挑戰、用指揮官牌組闖關的 roguelike 高塔，以及 24 道謎題的降臨節日曆。
+modes-crumb = 挑戰與高塔
+modes-eyebrow = 小遊戲
+modes-title = 每日、每週、高塔與降臨節日曆
+modes-lead = 對局之餘，Baylee 還有更多可玩：每天一個新的每日挑戰，每週一個每週挑戰，對所有人都一樣；高塔，是一場由指揮官對決組成的 roguelike 闖關；十二月還有一本降臨節日曆，每扇門後都是一場謎題對決。
+modes-daily-title = 每日挑戰
+modes-daily-body =
+    每天 UTC 午夜，都有一道新題等著你：一個準備好的局面、一副給你的牌組，以及一位對所有人行動方式都相同的內建 AI 對手。每道題都有一個目標，也就是用幾分鐘的實際操作在某個回合之前獲勝，而且每道題都驗證過至少有三種不同的贏法。沒有人會公布解答。
+modes-weekly-title = 每週挑戰
+modes-weekly-body =
+    每個星期一開始一個每週挑戰：一整場對決，牌組圍繞一個計畫建構，比每日挑戰更長也更難，到下個星期一之前對所有人都一樣。用戶端裡的倒數計時會告訴你目前這個還剩多久。
+modes-rankings-title = 排名與徽章
+modes-rankings-body =
+    每道題有三個排名：失敗嘗試最少的首次獲勝、回合數最少的獲勝，以及最快的決策。提示能幫你，但會讓這道題退出排名；只有你願意，你的名字才會出現在榜上。徽章永遠歸你，不需要維持連續紀錄：Daily explorer（每日探索者）、Weekly adventurer（每週冒險者）、Tactician（戰術家）、First try（一次成功）和 Regular visitor（常客），每個都分 Bronze、Silver、Gold、Platinum 和 Obsidian（青銅至黑曜石）幾檔。你用免費的 Baylee 帳號在遊戲裡遊玩。
+modes-tower-title = Echoes of the Tower
+modes-tower-body =
+    高塔是一場 roguelike 闖關。你從提供給你的五十副牌組中選出三副指揮官牌組裡的一副，每副都有自己的指揮官、39 張牌和 18 金幣，然後一場接一場地向上攀登。兩場之間你可以購物，用物品和藥水填滿六個裝備欄，三個相同的物品可以合成更強的一個；每次獲勝後，你從擊敗的那副牌組的五張牌裡挑三張，失敗後則挑一張。
+
+    你的對手是其他玩家牌組的迴響，或是內建 AI，一次闖關在八勝或五敗後結束。除了勳章，什麼都不會帶到下一次闖關，勳章會一直保留：Duel master、Crown conqueror 和 Immaculate，每個都從 Bronze 到 Obsidian，並各有自己的排行榜。
+modes-advent-title = 降臨節日曆
+modes-advent-body =
+    從 12 月 1 日到 24 日，每天德國時間午夜會打開一扇門，門後是一場手工設計的謎題對決，只有一到三個回合，牌桌布置得很有節慶氣氛：最初的門適合新手，接著是關鍵字與配合，最後是高手之門。每扇門有兩則提示，你可以隨意重來，之前的門會一直開到 1 月 6 日。
+
+    你贏下的每扇門都會給你一個卡套或一張遊戲墊，永遠屬於你，可以用在任何牌組上，排位賽中也可以。你要在登入狀態下，從遊戲的 Play 頁籤打開日曆。
+modes-q1 = 參加挑戰需要帳號嗎？
+modes-q1-a = 需要，一個免費的 Baylee 帳號：挑戰、高塔與降臨節日曆由 Baylee Central 統計。離線對戰 AI 則不需要。
+modes-q2 = 我能贏得什麼？
+modes-q2-a = 挑戰的徽章、高塔的勳章，以及你贏下的每扇降臨節之門的卡套或遊戲墊。沒有獎品，也沒有要購買的東西。
+modes-q3 = 在哪裡玩？
+modes-q3-a = 在 Windows、macOS 或 Linux 上的 Baylee 用戶端裡；網站上不能玩。
+
+## /technology
+title-technology = 快速、現代、高效：Baylee 背後的技術
+desc-technology = Baylee 以 Rust 撰寫：確定性的規則引擎、以 Bevy 打造的原生 3D 用戶端、針對 x64 與 ARM64 最佳化的建置、簽章更新。
+technology-crumb = 技術
+technology-eyebrow = 幕後
+technology-title = 快速、現代、高效
+technology-lead = Baylee 不是視窗裡的網頁，也不是 Java 程式：它是用 Rust 撰寫的原生遊戲，有自己的規則引擎和 3D 牌桌，並針對你電腦的處理器建置。
+technology-engine-title = 用 Rust 撰寫的規則引擎
+technology-engine-body =
+    規則引擎本身就是一個獨立的程式，用 Rust 撰寫，與繪製牌桌的用戶端分開。它在每一步都算出所有合法的操作，而且是確定性的：一局遊戲就是它的起始局面加上其中所做操作的清單，因此每一局都能完全重播，可以從任一座位重新觀看，還能隨錯誤回報一起送出。
+
+    它在大型場面容易變慢的地方被做得很快。以下是 2026 年秋天在 Apple M1 Max 上的兩項量測：重新整理 20,000 個異能的堆疊，從 129.6 微秒降到 8.65 奈秒；宣告 900 個攻擊者，速度提高到 8.5 倍。
+technology-client-title = 原生 3D 用戶端
+technology-client-body =
+    牌桌由 Bevy 引擎在 Vulkan、Metal 或 DirectX 上繪製，是 3D 的，戰鬥連線清晰，牌張預覽即時出現。Baylee 支援的每個系統都有原生建置：Windows、macOS 和 Linux，各有 x64 與 ARM64 版本，因此搭載 Apple silicon 的 Mac 或 ARM 的 Windows 筆電不需要模擬就能執行 Baylee。x64 建置使用 x86-64-v2 指令集。
+technology-pgo-title = 用遊戲自己的執行資料最佳化
+technology-pgo-body =
+    針對 Apple silicon、Windows x64 和 Linux x64 的建置都經過依據執行資料的最佳化編譯：編譯器會看到遊戲實際是怎麼執行的，並據此安排程式。在 Mac 上，這為一整局遊戲省下約 7 % 的處理器時間；在 Windows 上，則為牌桌繪製一幀所需的時間省下約 15 %（2026 年 11 月）。這些資料隨每個版本一起提供，所以任何人都能重新建置出相同的程式。
+technology-update-title = 自行驗證的更新
+technology-update-body =
+    用戶端在啟動時以及每六小時檢查一次新版本，分段下載，斷線後也能繼續，只有在其 Ed25519 簽章與遊戲內建的金鑰相符時才會安裝。「Restart to update」會讓你回到之前的進度。每隔幾天就會發布一個版本。
+technology-fair-title = 從設計上保證公平
+technology-fair-body =
+    線上對局時，由 Gateway 執行遊戲，並且只把座位有權看到的內容傳給每台電腦：其他人的手牌和牌庫只以張數形式送達。和朋友的聊天是端對端加密的，你的密碼從不離開你的裝置；<security>安全性頁面</security>一步一步地展示了這是怎麼做到的。
+technology-q1 = Baylee 是用什麼撰寫的？
+technology-q1-a = 用 Rust：規則引擎、以 Bevy 打造的 3D 用戶端、伺服器，以及這個網站。
+technology-q2 = Baylee 能在 Apple silicon 和 ARM 上原生執行嗎？
+technology-q2-a = 能。除了 x64 建置外，macOS、Windows 和 Linux 都有原生的 ARM64 建置。
+technology-q3 = Baylee 是開放原始碼的嗎？
+technology-q3-a = 是的，採用 GNU AGPL 3.0。遊戲和 Baylee Central 的程式碼都公開在 GitHub 上。
+
+## /features
+title-features = Baylee 的全部功能：免費的魔法風雲會同好遊戲
+desc-features = Baylee 的全部功能：2 至 8 人的指揮官、標準與 Highlander，離線與線上，內建 AI，Elo 排位，牌組建構器，挑戰，加密聊天等。
+features-crumb = 全部功能
+features-eyebrow = 一覽無遺
+features-title = Baylee 能做的一切
+features-lead = Baylee 是適用於 Windows、macOS 和 Linux 的免費《魔法風雲會》同好遊戲。這裡把所有內容彙整在一處，並附上講得更詳細的指南。
+features-play-title = 離線與線上遊玩
+features-play-body =
+    <b>離線</b>時不需要帳號也不需要網路：與內建 AI 的對決和指揮官、牌組建構器、重播。<b>線上</b>時在 Gateway 上：<b>兩到八位玩家</b>的牌桌，混戰或組隊，人數不均的隊伍也行，空座位可以由朋友、陌生人或 AI 玩家填上，主持人允許的話還可以觀戰，斷線後有三分鐘的時間回來。任何人都能架設 Gateway；Baylee Sanctuary 對每個擁有免費帳號的人開放。
+features-formats-title = 牌桌上的每種賽制
+features-formats-body =
+    <commander>指揮官</commander>，有指揮區、指揮官稅和指揮官傷害；<standard>標準</standard>，使用目前的清單；<highlander>Baylee Highlander</highlander>，100 張牌，使用特選（Vintage）的牌池；任何牌組都能用的休閒牌桌，起始生命、免費調度和起始永久物都由你來定；牌組建構器還能檢查先驅、近代、傳統、特選、純普等賽制。<formats>賽制指南</formats>裡全都有。
+features-opponents-title = 各式各樣的對手
+features-opponents-body =
+    六個等級的<ai>內建 AI</ai>，從新手到不公平的 Seer，離線時可以坐在任何座位上；當然還有真人；在排位賽中，AI 對手是內建 AI 和 Baylee 自己的 AI，遵守同樣的規則，並在每個排行榜上都標明是 AI。
+features-assistant-title = 處理瑣事的助手
+features-assistant-body = 登入後，Baylee 的助手能把一句話變成卡牌搜尋（「魔法力值三或以下、具敏捷異能的紅色生物」），填好新牌桌的表單，或讀取任何格式都讀不懂的牌組列表。Baylee Central 會檢查每個回答，並顯示給你決定保留還是復原：沒有你的確認，什麼都不會發生。你輸入的文字會傳送給外部的語言模型供應商，但不會傳送你的名字或帳號，傳送前遊戲會告訴你。
+features-decks-title = 了解各種賽制的牌組建構器
+features-decks-body =
+    邊輸入邊搜尋每一張可玩的牌，使用玩家熟悉的語法；法術力曲線、顏色、牌張類型和範例手牌；依官方禁牌表和你自己的清單對許多賽制做即時合法性檢查；可從 Moxfield 和文字清單匯入，以四種格式匯出；還有預組牌組作為起點。<deckbuilder>牌組建構器詳情</deckbuilder>。
+features-rules-title = 懂規則的規則引擎
+features-rules-body =
+    優先權、堆疊、層、替代效應、觸發式異能和戰鬥，一律依照完整規則，只提供合法的操作，支付視窗會在任何東西橫置之前先把地擺出來。《魔法風雲會》的大多數牌張都完全依印刷效果運作，<sets>牌張頁面</sets>展示每個系列的狀態。可以用滑鼠玩，也可以完全用鍵盤玩。
+features-ranked-title = 有 Elo 與賽季的排位賽
+features-ranked-body =
+    標準、Baylee Highlander 和指揮官的一對一排位對決，每位玩家與每副牌組都有 Elo，十場定級賽，從紙牌到冠軍的聯賽，設有公開<ranked>排行榜</ranked>的賽季，以及你達到的每個分組對應的一個卡套和一張遊戲墊。
+features-modes-title = 挑戰、高塔與降臨節日曆
+features-modes-body =
+    每天每週為所有人更新的每日與每週挑戰，附排名和徽章；高塔，一場由指揮官對決組成、有物品、藥水和勳章的 roguelike 闖關；十二月還有 24 場謎題對決的降臨節日曆，每扇門後都有一個卡套或一張遊戲墊。<modes>小遊戲詳情</modes>。
+features-social-title = 好友與加密聊天
+features-social-body =
+    好友、牌桌邀請、私語、群組、牌桌和隊伍聊天（端對端加密），以及公開的大廳聊天。你的聊天紀錄會加密備份，所以換了新電腦也能接著上次繼續，聊天也可以在這個網站上打開。公開的玩家頁面會顯示你的排位名次和徽章。
+features-platform-title = 快速、原生、免費
+features-platform-body =
+    針對 Windows、macOS 和 Linux 的 x64 與 ARM64 原生建置，用 Rust 撰寫，並用遊戲自己的執行資料最佳化；簽章更新會自動安裝；牌張文字支援多達 19 種語言；免費，依 GNU AGPL 3.0 開放原始碼，沒有廣告，沒有要購買的東西。<technology>背後的技術</technology>。
+features-q1 = Baylee 免費嗎？
+features-q1-a = 是的，完全免費：沒有付費牆，沒有卡包，沒有廣告，沒有需要解鎖的東西。
+features-q2 = 我可以離線玩 Baylee 嗎？
+features-q2-a = 可以：與內建 AI 的對決和指揮官，以及牌組建構器，不需要帳號、不需要網路就能使用。
+features-q3 = 一張牌桌可以坐多少人？
+features-q3-a = 兩到八人，真人和 AI 玩家可以任意混搭，混戰或組隊都行。
