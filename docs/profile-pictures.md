@@ -59,7 +59,7 @@ picture that moves also as an AVIF image sequence.
 | GIF | `gif` 0.14.2 | drawn on the logical screen; an animation's frames |
 | WebP | `image-webp` 0.2.4 | lossy, lossless, extended; an animation's frames, composited by `image-webp` |
 | AVIF | `avif-decode` 3.0.0 over `avif-parse` 2.1.0 and `rav1d` 1.1.0 | the primary item and its alpha; 8, 10 and 12 bits |
-| SVG | `resvg` 0.50.0 without text, fonts, svgz or rasters | rasterised straight at 256 px; no reference is resolved; never served as SVG |
+| SVG | `resvg` 0.51.0 without text, fonts, svgz or rasters | rasterised straight at 256 px; no reference is resolved; never served as SVG |
 | BMP, ICO | `image` 0.25.10 (bmp and ico only) | an icon's largest entry; cursors refused |
 
 A file is taken only when its first bytes say the format the request

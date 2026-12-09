@@ -29,7 +29,7 @@ zune-jpeg = { version = "=0.5.15", default-features = false, features = ["std"] 
 zune-core = { version = "=0.5.4", default-features = false, features = ["std"] }
 gif = { version = "=0.14.2", default-features = false, features = ["std"] }
 image-webp = "=0.2.5"
-resvg = { version = "=0.50.0", default-features = false }
+resvg = { version = "=0.51.0", default-features = false }
 image = { version = "=0.25.10", default-features = false, features = ["bmp", "ico"] }
 avif-decode = { version = "=3.0.0", default-features = false }
 avif-parse = "=2.1.0"

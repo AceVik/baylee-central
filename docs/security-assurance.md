@@ -9278,3 +9278,34 @@ macOS. `postgres`, `smoke` and the browser end-to-end suites run in CI on
 the pull request. What was not done: no source audit of the moved packages.
 These passes are by the implementing agent and are not an independent
 audit.
+
+## `resvg` 0.51 for SVG profile pictures, 9 December 2026
+
+The SVG decoder of profile pictures moves to `resvg` and `usvg` 0.51.0
+([the inventory](dependency-proposal/upgrade-2026-12-09.md) §"`resvg`
+0.51.0"); the owner said yes in the project thread the same day.
+
+Design pass. What the upgrade touches: `central-picture-codec`'s SVG path,
+which reads untrusted uploads in the picture worker. 0.51 renders filters
+through the new `filtra` crates, which fixes panics there; the worker already
+turns a decoder's panic into a refusal, and a hostile filter's cost is still
+bounded by the worker's deadline. Five packages enter the graph: four
+`filtra` crates that forbid `unsafe` and `fearless_simd` with 123 `unsafe`
+sites (vector bit casts, intrinsics, target-feature dispatch), which is why
+the owner's explicit yes was needed first. Invariant: `resvg` and `usvg`
+keep no features (no text, fonts, svgz or rasters) and no reference is
+resolved.
+
+Implementation pass: the exact pin, `cargo update -p resvg`, the decoder's
+two "resolve nothing" closures moved into `usvg::Resolvers`;
+`approved-packages.json` replaces `resvg` and `usvg`, adds the five packages
+with their resolved features and records the approval.
+
+Adversarial pass, what was run: the policy check, clippy `-D warnings` and
+the tests of `central-picture-codec` (the hostile filters, patterns, masks
+and self-references among them), `cargo audit --deny warnings` and `cargo
+deny check`, and a count of `unsafe` in the five new packages' sources. The
+full gate, `postgres`, `smoke` and the fuzz targets are not run here beyond
+CI on the pull request. What was not done: no source audit of `filtra` or
+`fearless_simd`. These passes are by the implementing agent and are not an
+independent audit.
