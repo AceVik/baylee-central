@@ -9,6 +9,7 @@ mod account;
 mod donate;
 mod download;
 mod errors;
+pub(crate) mod guide;
 mod home;
 mod info;
 mod invite;
@@ -24,6 +25,8 @@ pub fn document(page: Page, cx: &Context<'_>) -> impl IntoView + use<> {
         Page::Download => download::page(cx),
         Page::Gateways => info::gateways(cx),
         Page::Ranked => ranked::page(cx),
+        Page::Commander => guide::page(cx, &guide::COMMANDER),
+        Page::PlayVsAi => guide::page(cx, &guide::PLAY_VS_AI),
         Page::Faq => info::faq(cx),
         Page::Security => security::page(cx),
         Page::Contact => info::contact(cx),

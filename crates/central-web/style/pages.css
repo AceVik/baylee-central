@@ -1382,3 +1382,36 @@
     font: inherit;
   }
 }
+
+/* ---- Guides (Commander, the computer opponent, …) ------------------------------ */
+
+.guide-cta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  margin-block: var(--space-5) 0;
+  text-align: center;
+}
+
+.guide-cta .small {
+  margin: 0;
+  color: var(--ink-soft);
+}
+
+.guide-part {
+  scroll-margin-top: calc(var(--top-h) + 1rem);
+}
+
+.guide-questions h3 {
+  margin-block: 1.6rem 0.35em;
+  font-size: 1.08rem;
+}
+
+.guide-more .plain {
+  margin-block-start: var(--space-3);
+}
+
+.guide > .guide-cta {
+  margin-block-start: var(--space-6);
+}

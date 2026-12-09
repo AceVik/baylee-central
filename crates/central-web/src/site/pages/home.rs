@@ -425,9 +425,24 @@ fn about(lang: Lang) -> impl IntoView + use<> {
                     </div>
                 </div>
                 <ul class="features stagger">{features}</ul>
+                {guides(lang)}
                 {ai(lang)}
             </div>
         </section>
+    }
+}
+
+/// The guides, a line of links under the features: what a reader who
+/// came for Commander or a computer opponent reads next.
+fn guides(lang: Lang) -> impl IntoView + use<> {
+    let links = super::guide::ALL
+        .iter()
+        .map(|guide| view! { <li><a href=guide.page.path(lang)>{(guide.crumb)(lang)}</a></li> })
+        .collect_view();
+    view! {
+        <nav class="about-guides" aria-label=words::foot_guides(lang)>
+            <ul>{links}</ul>
+        </nav>
     }
 }
 

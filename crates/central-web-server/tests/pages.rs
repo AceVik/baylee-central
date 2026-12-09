@@ -2410,7 +2410,7 @@ async fn a_title_names_the_site_and_the_footer_is_one_landmark() {
         let foot = foot.split_once("</footer>").expect("its end").0;
         assert_eq!(count(foot, "<section"), 0, "{path}");
         assert_eq!(count(foot, "<nav"), 1, "{path}");
-        for id in ["foot-play", "foot-project", "foot-legal"] {
+        for id in ["foot-guides", "foot-play", "foot-project", "foot-legal"] {
             assert_eq!(
                 count(
                     foot,
@@ -2469,6 +2469,52 @@ async fn a_search_result_says_what_baylee_is() {
     let (status, headers, _) = get(&app, "/icon-192.png", &[]).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(headers["content-type"], "image/png");
+}
+
+/// The guides answer what players search for: each in every language,
+/// indexed, in the sitemap with its translations, leading to the download
+/// and to the other guides, and linked from the start page and every
+/// page's footer, so a crawler finds them from anywhere.
+#[tokio::test]
+async fn the_guides_are_pages_of_their_own_and_linked_from_everywhere() {
+    let app = app(true);
+    let guides = [("commander", "Commander"), ("play-vs-ai", "PlayVsAi")];
+    let (_, _, sitemap) = get(&app, "/sitemap.xml", &[]).await;
+    for lang in Lang::ALL {
+        let code = lang.code();
+        let (_, _, home) = get(&app, &format!("/{code}/"), &[]).await;
+        let (_, _, faq) = get(&app, &format!("/{code}/faq"), &[]).await;
+        for (slug, name) in guides {
+            let path = format!("/{code}/{slug}");
+            let (status, headers, html) = get(&app, &path, &[]).await;
+            assert_eq!(status, StatusCode::OK, "{path}");
+            assert!(headers.get("x-robots-tag").is_none(), "{path}");
+            assert!(html.contains("content=\"index, follow"), "{path}");
+            assert_eq!(count(&html, "<h1"), 1, "{path}");
+            assert!(
+                count(&html, &format!("href=\"/{code}/download\"")) >= 2,
+                "{path}: the download, above and below"
+            );
+            for (other, _) in guides.iter().filter(|(other, _)| *other != slug) {
+                assert!(
+                    html.contains(&format!("href=\"/{code}/{other}\"")),
+                    "{path}: {other}"
+                );
+            }
+            assert!(html.contains("\"@type\":\"WebPage\""), "{path}");
+            assert!(html.contains("\"@type\":\"BreadcrumbList\""), "{path}");
+            assert!(
+                sitemap.contains(&format!("<loc>https://baylee.app{path}</loc>")),
+                "{path}: {name} in the sitemap"
+            );
+            for page in [&home, &faq] {
+                let (_, foot) = page.split_once("<footer").expect("the footer");
+                assert!(foot.contains(&format!("href=\"{path}\"")), "{path}");
+            }
+            let (_, about) = home.split_once("id=\"about\"").expect("the about band");
+            assert!(about.contains(&format!("href=\"{path}\"")), "{path}");
+        }
+    }
 }
 
 #[tokio::test]

@@ -741,3 +741,23 @@
   content-visibility: auto;
   contain-intrinsic-size: auto 50rem;
 }
+
+/* ---- the guides under the features: one line of links ----------------------- */
+
+.about-guides ul {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2) var(--space-5);
+  margin: var(--space-6) 0 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--sans);
+  font-weight: 600;
+}
+
+.about-guides a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target);
+}
