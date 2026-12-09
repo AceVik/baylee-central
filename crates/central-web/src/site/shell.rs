@@ -241,9 +241,11 @@ fn head(page: Page, cx: &Context<'_>, meta: &Meta) -> impl IntoView + use<> {
     let assets = cx.assets;
     let canonical = format!("{origin}{}", page.path(lang));
     let listed = Page::LISTED.contains(&page);
+    // a page in one language has its address and no translations
+    let addressed = listed || page.only().is_some();
     let alternates = head_alternates(listed, page, &origin);
     let image = format!("{origin}{}", assets.url(meta.image));
-    let social = head_social(lang, listed, &canonical, &image, meta);
+    let social = head_social(lang, addressed, &canonical, &image, meta);
     let structured = meta
         .data
         .iter()
@@ -294,7 +296,7 @@ fn head(page: Page, cx: &Context<'_>, meta: &Meta) -> impl IntoView + use<> {
             />
             <title>{titled(&meta.title)}</title>
             <meta name="description" content=meta.description.clone() />
-            {listed.then(|| view! { <link rel="canonical" href=canonical /> })}
+            {addressed.then(|| view! { <link rel="canonical" href=canonical /> })}
             {alternates}
             <meta name="robots" content=robots />
             <meta name="color-scheme" content="light dark" />
@@ -478,6 +480,8 @@ fn translated(page: Page, lang: Lang) -> String {
         Page::NotFound | Page::Gone | Page::Offline | Page::Player | Page::Invite => {
             Page::Home.path(lang)
         }
+        // a page in one language: the others' start pages
+        _ if page.only().is_some_and(|only| only != lang) => Page::Home.path(lang),
         _ => page.path(lang),
     }
 }
@@ -829,6 +833,19 @@ fn foot_guides(lang: Lang, page: Page) -> impl IntoView + use<> {
     }
 }
 
+/// The changelog, written in English only: the link says so to every
+/// other language.
+fn foot_changelog(lang: Lang, page: Page) -> impl IntoView + use<> {
+    view! {
+        <li>
+            <a href=Page::Changelog.path(Lang::En) hreflang=(lang != Lang::En).then_some("en") aria-current=(page == Page::Changelog).then_some("page")>
+                {icon(icons::HISTORY)}
+                <span>{words::foot_changelog(lang)}</span>
+            </a>
+        </li>
+    }
+}
+
 fn footer(page: Page, cx: &Context<'_>) -> impl IntoView + use<> {
     let lang = cx.lang;
     let assets = cx.assets;
@@ -890,6 +907,7 @@ fn footer(page: Page, cx: &Context<'_>) -> impl IntoView + use<> {
                                 {away(CENTRAL_REPOSITORY.to_owned(), icon(icons::CLOUD).into_any(), words::foot_central(lang))}
                                 {away(format!("{CENTRAL_REPOSITORY}/tree/main/crates/central-web"), icon(icons::GLOBE).into_any(), words::foot_central_source(lang))}
                                 {away(format!("{REPOSITORY}/releases"), icon(icons::HARD_DRIVE_DOWNLOAD).into_any(), words::foot_releases(lang))}
+                                {foot_changelog(lang, page)}
                                 {away(format!("{REPOSITORY}/issues"), icon(icons::FLAG).into_any(), words::foot_issues(lang))}
                                 {link(Page::Donate, icons::HEART, words::nav_donate(lang))}
                             </ul>

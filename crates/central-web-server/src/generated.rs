@@ -37,8 +37,13 @@ fn changed(page: Page, data: &Snapshot) -> Option<String> {
         }
         Page::Privacy => Some("2026-11-10".to_owned()),
         // the day a guide's words last changed
-        // the cards' counts are the newest release's
+        // the cards' counts are the newest release's, and so is the changelog
         Page::Cards => data.cards.as_ref().map(|cards| cards.date.clone()),
+        Page::Changelog => data
+            .notes
+            .as_ref()
+            .and_then(|notes| notes.first())
+            .map(|note| note.date.clone()),
         Page::Commander
         | Page::PlayVsAi
         | Page::Formats
@@ -89,6 +94,19 @@ pub fn sitemap(origin: &str, data: &Snapshot) -> String {
             }
             out.push_str("  </url>\n");
         }
+    }
+    // a page in one language: its own address, no translations
+    let page = Page::Changelog;
+    if let Some(lang) = page.only() {
+        let _ = writeln!(
+            out,
+            "  <url>\n    <loc>{}</loc>",
+            escape(&format!("{origin}{}", page.path(lang)))
+        );
+        if let Some(date) = changed(page, data) {
+            let _ = writeln!(out, "    <lastmod>{}</lastmod>", escape(&date));
+        }
+        out.push_str("  </url>\n");
     }
     out.push_str("</urlset>\n");
     out
