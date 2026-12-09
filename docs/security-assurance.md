@@ -9239,3 +9239,42 @@ Adversarial pass, what was run on the final tree: `cargo audit --deny warnings` 
 the module changed). The full gate, `postgres`, `smoke`, the workspace's clippy and `wasm --check`
 run in CI on the pull request. What was not done: no source audit of `serde`.
 These passes are by the implementing agent and are not an independent audit.
+
+## The dependency upgrade of 9 December 2026
+
+The third run of the weekly dependency task the owner approved on 26.11.2026
+([the inventory](dependency-proposal/upgrade-2026-12-09.md)), with the
+cryptographic upgrades held back since 30.11; the owner allowed them in the
+project thread the same day and gave the go for the new fingerprint.
+
+Design pass. What the upgrade touches: `central-crypto`'s manifest (`sha2`
+0.11.3, `hpke` 0.15.2, `getrandom` 0.4.4), the same `sha2` and `getrandom`
+pins everywhere else, the TLS library of `central-http` (`rustls` 0.23.48)
+and two compatible lock updates (`rand` 0.10.5, `unicode-segmentation`
+1.14.0). `getrandom`, `hpke` and `sha2` are in the browser module's graph.
+What must not move stays where it was: OPAQUE's `opaque-ke` 4.0.1 generation
+with `opaque-sha2` 0.10.9, `rand` 0.8.8 and `getrandom-legacy` 0.2.17, and the
+TLS provider: `rustls` 0.23.48 deprecates the *ring* provider, the owner keeps
+*ring* for the 0.3.4 release, so both uses carry an `expect(deprecated)`
+with that reason and `ureq` stays at 3.5.2. Invariant for the graph: no
+package, feature or build script that is not already approved enters it.
+
+Implementation pass: the exact pins by `sed`, then `cargo update` within the
+pins; `approved-packages.json` replaces the seven versions and records the
+approval; `crypto-scope`'s graph check expects `hpke` 0.15.2, and its source
+fingerprint `6df70bc3…` is set after the owner's go, with a note in
+`crypto-proposal/bigint-advisory.md`; `cargo xtask wasm` rebuilds the browser
+module in the pinned x86-64 image (the module, one hashed import name in the
+glue and `SHA256SUMS` change).
+
+Adversarial pass, what was run on the final tree: a diff of every moved
+package's sources between both versions (new `unsafe` only in `sha2`'s
+bounded constant reads and NEON loads and in `getrandom`'s Apple backend),
+the policy check, `crypto-scope` (sources and graph), `cargo audit --deny
+warnings` and `cargo deny check`, `cargo xtask wasm --check` in the pinned
+image, and `cargo xtask gate` (fmt, the policy with its compiler probe,
+clippy `-D warnings`, every test, the doc tests, the release build) on
+macOS. `postgres`, `smoke` and the browser end-to-end suites run in CI on
+the pull request. What was not done: no source audit of the moved packages.
+These passes are by the implementing agent and are not an independent
+audit.

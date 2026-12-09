@@ -436,3 +436,23 @@ changes. The fixed Ristretto suite and its callers still resolve
 graph). The source fingerprint is
 `a7a253268efa858ebc097b09ac3f66cf8d254af6f345f54390df08002fce6ea0`. This is
 an agent's review, not an independent audit.
+
+### `sha2` 0.11.3, `hpke` 0.15.2 and `getrandom` 0.4.4, 9 December 2026
+
+The reviewed crate's manifest moves three pins, the upgrades held back since
+30.11 (`dependency-proposal/upgrade-2026-12-09.md`); no source file of the
+crate changes. `sha2` 0.11.3 fixes its big-endian `aarch64` and 32-bit
+RISC-V backends and brings 0.11.2's refactored `soft` backends (0.11.2
+itself was yanked); the changed `unsafe` lines are NEON loads by index and
+reads of the round constants by a const index bounded by a
+`const { assert!(…) }`. `hpke` 0.15.2 changes no `unsafe` line and no
+feature. `getrandom` 0.4.4 asks Apple's `CCRandomGenerateBytes` instead of
+`getentropy` on Apple targets and moves its UEFI-only `r-efi` to 7. None of
+the three is on the advisory's path: the fixed Ristretto suite and its
+callers still resolve `crypto-bigint` 0.5.5 through `elliptic-curve` 0.13.8,
+whose callers remain `opaque-ke` 4.0.1 and `voprf` 0.5.0; the graph check
+now expects `hpke` 0.15.2 with the same features and callers. The source
+fingerprint is
+`6df70bc36646cfcaed7c3c58e81d4f53dbf9e02eaa6ce174819fa7303d6c47cd`; the
+owner gave the go for it in the project thread on 9.12.2026 ("Go
+6df70bc3"). This is an agent's review, not an independent audit.
