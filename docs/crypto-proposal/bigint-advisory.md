@@ -420,3 +420,19 @@ remain `opaque-ke` 4.0.1 and `voprf` 0.5.0. The source fingerprint is
 `22c0f01e420ebfd168358840cc8db32cd36a073615bac2035c57528a9170db48`.
 [RUSTSEC-2026-0649](https://rustsec.org/advisories/RUSTSEC-2026-0649.html)
 · [RUSTSEC-2026-0650](https://rustsec.org/advisories/RUSTSEC-2026-0650.html)
+
+### `serde` 1.0.230 in the JWT manifest, 9 December 2026
+
+The registry yanked `serde`, `serde_core` and `serde_derive` 1.0.229, and the
+reviewed crate changes one line again: the optional `serde` pin used when its
+`jwt` feature is enabled moves to 1.0.230. The patch syncs `serde`'s
+`rust-version` with `serde_derive`'s (1.71), drops build-script cfgs for older
+compilers and no longer marks the inherent impls of `#[serde(remote)]` as
+automatically derived; no `unsafe` line changes and no dependency is added.
+The approved features of the three packages stay as they were. No source file of the crate
+changes. The fixed Ristretto suite and its callers still resolve
+`crypto-bigint` 0.5.5 through `elliptic-curve` 0.13.8, whose callers remain
+`opaque-ke` 4.0.1 and `voprf` 0.5.0 (`cargo xtask crypto-scope` checks the
+graph). The source fingerprint is
+`a7a253268efa858ebc097b09ac3f66cf8d254af6f345f54390df08002fce6ea0`. This is
+an agent's review, not an independent audit.
