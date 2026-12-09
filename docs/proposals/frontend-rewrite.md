@@ -2073,8 +2073,9 @@ download, FAQ, gateway and leaderboard pages name the game and their
 subject, and every description says what the reader gets and on which
 systems, in about 150 characters. Japanese, Korean and Chinese add the name
 the game goes by there. The FAQ answers Commander, the computer opponent,
-formats, Arena and Magic Online, and the game's languages (its menus are in
-English and German, which the nine translated sites now say).
+formats and the game's languages (its menus are in English and German,
+which the nine translated sites now say). The site names no other project,
+in its pages, code, metadata or documentation (owner, 09.12.2026).
 
 **What a result shows.** Google takes the site's name from the domain's
 home (`WebSite`, unchanged), the icon from a square picture larger than 48
@@ -2089,8 +2090,8 @@ but promises nothing: Google no longer draws it.
 Tests: `a_search_result_says_what_baylee_is` (`tests/pages.rs`).
 
 **Guides** (second step): `/{lang}/commander` and `/{lang}/play-vs-ai`,
-the two searches where only Forge answered (Fable's look at the results,
-09.12.2026: "Commander against the AI", "play Magic against the computer",
+two searches where the results had no answer from Baylee (Fable's look at
+the results, 09.12.2026: "Commander against the AI", "play Magic against the computer",
 in English, German, French, Spanish, Portuguese, Korean, Japanese, Russian
 and Chinese alike). One shape for every guide (`site/pages/guide.rs`): a
 head with the download, parts of plain prose (`rich_paragraphs`: a
