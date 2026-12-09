@@ -289,7 +289,10 @@
   text-decoration: underline;
 }
 
-@media (min-width: 1024px) {
+/* three columns as wide as their longest link, unbroken, once the page has
+   room for them: from 1200 px, since Italian and Russian links need more
+   than 1024 px leaves (below, the columns share the width and wrap) */
+@media (min-width: 1200px) {
   .foot-map {
     grid-template-columns: repeat(3, minmax(max-content, 1fr));
     gap: var(--space-4) clamp(1rem, 2vw, 2rem);
@@ -369,6 +372,8 @@
    many columns as the width leaves room for */
 .foot-map > .foot-guides {
   grid-column: 1 / -1;
+  /* a row of its own: it takes the width the columns leave and asks none */
+  contain: inline-size;
 }
 
 .foot-guides .foot-list {
