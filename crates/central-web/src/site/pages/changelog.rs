@@ -65,7 +65,7 @@ pub fn page(cx: &Context<'_>) -> Built {
                                     " · "
                                     <a href=note.page.clone() target="_blank" rel="noopener noreferrer">{words::changelog_notes(lang)}</a>
                                 </p>
-                                <ul class="plain">{changes}</ul>
+                                <ul class="plain changes">{changes}</ul>
                             </section>
                         }
                         .into_any()
