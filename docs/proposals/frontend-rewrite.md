@@ -2134,3 +2134,20 @@ the table is newest first. The sitemap dates the page by the counts' day.
 
 Tests: `the_cards_guide_lists_every_set_newest_first`,
 `fetch::tests::a_set_is_shown_only_as_plain_as_the_page_needs_it`.
+
+**Fresh words** (fourth step). `/en/changelog`: the newest twelve
+releases and what each changed, as their notes on GitHub list it under
+"What's Changed": each item's title as text, linked where it names one of
+Baylee's pull requests (`fetch::changes`; another site's address or one
+that climbs out of Baylee's is no link). The notes are English, so the page
+is too (Google advises against translating only the frame around text in
+another language): one address, in the sitemap once and without
+translations (`Page::only`), every other language's address leading there
+for good, the footer's link carrying `hreflang="en"`. The leaderboards'
+page says, below the island, how ranked play works (one on one, the
+formats, Elo, the ten placement games, the leagues, seasons, AI players),
+so its words are in the first response and not only behind a script.
+
+Tests: `the_changelog_is_one_english_page`,
+`fetch::tests::a_release_s_changes_are_its_listed_titles_and_baylee_s_pull_requests`,
+`fetch::tests::the_changelog_keeps_the_newest_plain_releases`.

@@ -551,7 +551,7 @@ fn sets(lang: Lang, status: Option<&CardStatus>) -> Option<AnyView> {
 }
 
 /// The download, and what it costs and needs, in a line under it.
-fn cta(lang: Lang) -> impl IntoView + use<> {
+pub(super) fn cta(lang: Lang) -> impl IntoView + use<> {
     view! {
         <div class="guide-cta">
             <a class="button button-big" href=Page::Download.path(lang)>

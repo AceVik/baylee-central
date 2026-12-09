@@ -54,6 +54,14 @@ pub fn page(cx: &Context<'_>) -> Built {
                 <p class="small">{words::ranked_ai_note(lang)}</p>
             </div>
         </div>
+        // what a search engine and a reader without script read too: how
+        // ranked play works, in the page's own words
+        <section class="wrap reading prose ranked-how" aria-labelledby="ranked-how-title">
+            <h2 id="ranked-how-title">{words::ranked_how_title(lang)}</h2>
+            <p>{words::ranked_how_1(lang)}</p>
+            <p>{words::ranked_how_2(lang)}</p>
+            <p>{words::ranked_how_3(lang)}</p>
+        </section>
     }
     .into_any();
     (meta, body)

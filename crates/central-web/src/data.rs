@@ -357,6 +357,36 @@ pub struct CardStatus {
     pub sets: Vec<SetCoverage>,
 }
 
+/// One release's changes as its notes on GitHub list them, for the
+/// changelog (`/en/changelog`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReleaseNote {
+    /// The tag, `v0.3.3-beta.o1`.
+    pub tag: String,
+    /// Its page on GitHub, below Baylee's releases.
+    pub page: String,
+    /// When it was published, `YYYY-MM-DD`.
+    pub date: String,
+    /// What changed, in the notes' order.
+    pub changes: Vec<Change>,
+}
+
+/// One change of a release: its title and the pull request that made it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Change {
+    /// One line of text, as the notes title it.
+    pub title: String,
+    /// The pull request, `https://github.com/AceVik/baylee/pull/536`.
+    pub link: Option<String>,
+}
+
+impl ReleaseNote {
+    /// The releases the changelog lists, newest first.
+    pub const MOST: usize = 12;
+    /// The changes one release lists at most.
+    pub const CHANGES: usize = 80;
+}
+
 /// One set's cards in the newest release (Baylee's `sets.json`).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SetCoverage {

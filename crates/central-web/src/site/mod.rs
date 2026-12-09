@@ -40,6 +40,10 @@ pub enum Page {
     Cards,
     /// `/{lang}/linux`: a guide to Baylee on Linux.
     Linux,
+    /// `/en/changelog`: the newest releases' changes, in English only, as
+    /// their notes are written (every other language's address leads
+    /// there).
+    Changelog,
     /// `/{lang}/donate`: the monthly goal and the places to give.
     Donate,
     /// `/{lang}/faq`.
@@ -126,6 +130,7 @@ impl Page {
             Page::DeckBuilder => "deck-builder",
             Page::Cards => "cards",
             Page::Linux => "linux",
+            Page::Changelog => "changelog",
             Page::Faq => "faq",
             Page::Security => "security",
             Page::Contact => "contact",
@@ -191,7 +196,13 @@ impl Page {
         }
         Page::LISTED
             .into_iter()
-            .chain([Page::SignIn, Page::Register, Page::Reset, Page::Offline])
+            .chain([
+                Page::SignIn,
+                Page::Register,
+                Page::Reset,
+                Page::Offline,
+                Page::Changelog,
+            ])
             .chain(Section::ROUTED.map(Page::Account))
             .find(|page| page.slug() == slug)
             .or_else(|| Section::account_page(slug).map(Page::Account))
@@ -214,6 +225,15 @@ impl Page {
                 | Page::Player
                 | Page::Invite
         )
+    }
+
+    /// The one language a page is written in, where it has only one.
+    #[must_use]
+    pub const fn only(self) -> Option<Lang> {
+        match self {
+            Page::Changelog => Some(Lang::En),
+            _ => None,
+        }
     }
 
     /// The page's absolute path in `lang`, `/de/download`; one account's
@@ -382,6 +402,8 @@ pub struct Snapshot {
     pub release: Option<Release>,
     /// Its card status.
     pub cards: Option<CardStatus>,
+    /// The newest releases' changes, newest first.
+    pub notes: Option<Vec<crate::data::ReleaseNote>>,
     /// Central's directory, in its order (the origin Central calls official
     /// first, unmarked).
     pub gateways: Option<Vec<Gateway>>,

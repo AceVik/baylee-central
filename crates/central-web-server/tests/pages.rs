@@ -2575,6 +2575,44 @@ async fn the_cards_guide_lists_every_set_newest_first() {
     assert!(!bare.contains("sets-table-title"));
 }
 
+/// The changelog is written in English, as the release notes are: one
+/// address, in the sitemap once and without translations, every other
+/// language's address leading there, and every page's footer linking it.
+#[tokio::test]
+async fn the_changelog_is_one_english_page() {
+    let bare = app(false);
+    let app = app(true);
+    let (status, headers, html) = get(&app, "/en/changelog", &[]).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(headers.get("x-robots-tag").is_none());
+    assert!(html.contains("<link rel=\"canonical\" href=\"https://baylee.app/en/changelog\""));
+    assert!(!html.contains("hreflang=\"x-default\""), "no translations");
+    assert_eq!(count(&html, "<h1"), 1);
+    assert!(html.contains("<h2 id=\"v0-2-0-beta-o1\">Baylee v0.2.0-beta.o1</h2>"));
+    assert!(html.contains("href=\"https://github.com/AceVik/baylee/pull/101\""));
+    assert!(html.contains("<li>Synthetic change without a link</li>"));
+    check_page_links(&html, "en", Page::Changelog);
+    for code in ["de", "ja", "pt-br"] {
+        let (status, headers, _) = get(&app, &format!("/{code}/changelog"), &[]).await;
+        assert_eq!(status, StatusCode::MOVED_PERMANENTLY, "{code}");
+        assert_eq!(headers["location"], "/en/changelog", "{code}");
+        let (_, _, page) = get(&app, &format!("/{code}/faq"), &[]).await;
+        assert!(
+            page.contains("href=\"/en/changelog\" hreflang=\"en\""),
+            "{code}: the footer leads to the English page and says so"
+        );
+    }
+    let (_, _, sitemap) = get(&app, "/sitemap.xml", &[]).await;
+    assert_eq!(count(&sitemap, "/changelog</loc>"), 1);
+    assert!(
+        sitemap.contains(
+            "<loc>https://baylee.app/en/changelog</loc>\n    <lastmod>2026-11-08</lastmod>"
+        )
+    );
+    let (_, _, bare) = get(&bare, "/en/changelog", &[]).await;
+    assert!(bare.contains("class=\"notice\""), "no notes read yet");
+}
+
 #[tokio::test]
 async fn the_player_profile_page_renders_with_clean_url() {
     let app = app(true);

@@ -6,6 +6,7 @@ use super::shell::{self, Meta};
 use super::{Context, Page};
 
 mod account;
+mod changelog;
 mod donate;
 mod download;
 mod errors;
@@ -32,6 +33,7 @@ pub fn document(page: Page, cx: &Context<'_>) -> impl IntoView + use<> {
         Page::DeckBuilder => guide::page(cx, &guide::DECK_BUILDER),
         Page::Cards => guide::page(cx, &guide::CARDS),
         Page::Linux => guide::page(cx, &guide::LINUX),
+        Page::Changelog => changelog::page(cx),
         Page::Faq => info::faq(cx),
         Page::Security => security::page(cx),
         Page::Contact => info::contact(cx),

@@ -599,3 +599,8 @@
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
 }
+
+/* how ranked play works, below the leaderboards */
+.ranked-how {
+  padding-block: var(--space-6) var(--space-section);
+}

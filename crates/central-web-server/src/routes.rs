@@ -885,6 +885,12 @@ fn answer(app: &App, headers: &HeaderMap, uri: &Uri) -> Response {
             );
         }
         return match Page::from_slug(rest) {
+            // a page in one language only: every other's address leads there
+            Some(found) if found.only().is_some_and(|only| only != lang) => redirect(
+                StatusCode::MOVED_PERMANENTLY,
+                &found.path(found.only().unwrap_or(lang)),
+                false,
+            ),
             Some(found) => page(app, headers, found, lang),
             None => page(app, headers, Page::NotFound, lang),
         };

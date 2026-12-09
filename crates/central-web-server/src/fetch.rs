@@ -20,8 +20,8 @@ use std::time::Duration;
 use central_api::gateway::{GatewayListing, validate_origin};
 use central_api::wire::{Request, Response};
 use central_web::data::{
-    Activity, CardStats, CardStatus, Funding, Gateway, Monthly, Once, Release, ReleaseFile, Repo,
-    SetCoverage, classify,
+    Activity, CardStats, CardStatus, Change, Funding, Gateway, Monthly, Once, Release, ReleaseFile,
+    ReleaseNote, Repo, SetCoverage, classify,
 };
 use central_web::site::Snapshot;
 use serde::Deserialize;
@@ -51,6 +51,7 @@ fn same(one: &Snapshot, other: &Snapshot) -> bool {
     let Snapshot {
         release,
         cards,
+        notes,
         gateways,
         repo,
         accounts,
@@ -60,6 +61,7 @@ fn same(one: &Snapshot, other: &Snapshot) -> bool {
     } = one;
     *release == other.release
         && *cards == other.cards
+        && *notes == other.notes
         && *gateways == other.gateways
         && *repo == other.repo
         && *accounts == other.accounts
@@ -132,6 +134,74 @@ struct GhRelease {
     prerelease: bool,
     #[serde(default)]
     assets: Vec<GhAsset>,
+    #[serde(default)]
+    body: String,
+}
+
+/// Where Baylee's pull requests live: a change's link is one below it.
+const PULLS: &str = "https://github.com/AceVik/baylee/pull/";
+
+/// A release's changes from its notes: the items under "What's Changed",
+/// each its title (one line of text, without "by @who in …") and the pull
+/// request it names where that is one of Baylee's. Nothing in the notes is
+/// read as markup.
+fn changes(body: &str) -> Vec<Change> {
+    let mut lines = body
+        .lines()
+        .skip_while(|line| line.trim() != "## What's Changed");
+    lines.next();
+    lines
+        .map(str::trim)
+        .take_while(|line| !line.starts_with("## ") && !line.starts_with("**Full Changelog**"))
+        .filter_map(|line| line.strip_prefix("* ").or_else(|| line.strip_prefix("- ")))
+        .filter_map(|item| {
+            let (title, by) = item.rsplit_once(" by @").unwrap_or((item, ""));
+            let title = title.trim();
+            let plain = !title.is_empty()
+                && title.chars().count() <= 200
+                && !title.chars().any(char::is_control);
+            let link = by
+                .rsplit_once(" in ")
+                .map(|(_, url)| url.trim())
+                .filter(|url| {
+                    below(url, PULLS, 1) && url[PULLS.len()..].bytes().all(|b| b.is_ascii_digit())
+                })
+                .map(str::to_owned);
+            plain.then(|| Change {
+                title: title.to_owned(),
+                link,
+            })
+        })
+        .take(ReleaseNote::CHANGES)
+        .collect()
+}
+
+/// The newest releases' changes, in GitHub's order (newest first): a
+/// release that is a draft, or whose tag, page or day is not plain, is
+/// left out.
+fn notes(releases: &[GhRelease]) -> Vec<ReleaseNote> {
+    releases
+        .iter()
+        .filter(|release| {
+            !release.draft
+                && plain_tag(&release.tag_name)
+                && below(&release.html_url, RELEASE_PAGES, 1)
+        })
+        .filter_map(|release| {
+            let date = release.published_at.as_deref()?.get(..10)?;
+            let plain_date = date.bytes().enumerate().all(|(at, b)| match at {
+                4 | 7 => b == b'-',
+                _ => b.is_ascii_digit(),
+            });
+            plain_date.then(|| ReleaseNote {
+                tag: release.tag_name.clone(),
+                page: release.html_url.clone(),
+                date: date.to_owned(),
+                changes: changes(&release.body),
+            })
+        })
+        .take(ReleaseNote::MOST)
+        .collect()
 }
 
 /// A tag or a file's name as one plain segment of an address: letters,
@@ -624,6 +694,7 @@ pub fn fallback(dir: Option<&Path>) -> Snapshot {
     Snapshot {
         release: read(dir, "release.json"),
         cards: read(dir, "cards.json"),
+        notes: read(dir, "notes.json"),
         gateways: read(dir, "gateways.json"),
         repo: read(dir, "repo.json").unwrap_or_default(),
         accounts: read(dir, "accounts.json"),
@@ -654,17 +725,23 @@ pub fn spawn(config: &Config, shared: &Shared) {
                 every.tick().await;
                 let found = tokio::task::spawn_blocking(|| {
                     let agent = agent(true);
-                    let releases: Option<Vec<GhRelease>> =
-                        get(&agent, &format!("{API}/releases?per_page=10"));
+                    let releases: Option<Vec<GhRelease>> = get(
+                        &agent,
+                        &format!("{API}/releases?per_page={}", ReleaseNote::MOST),
+                    );
+                    let notes = releases.as_deref().map(notes);
                     let release = releases.and_then(pick);
                     let cards = release
                         .as_ref()
                         .and_then(|release| cards(&agent, &release.tag));
-                    (release, cards, repo(&agent))
+                    (release, cards, notes, repo(&agent))
                 })
                 .await;
-                if let Ok((release, cards, repo)) = found {
+                if let Ok((release, cards, notes, repo)) = found {
                     install(&shared, |snapshot| {
+                        if notes.as_ref().is_some_and(|notes| !notes.is_empty()) {
+                            snapshot.notes = notes;
+                        }
                         if release.is_some() {
                             snapshot.release = release;
                         }
@@ -753,6 +830,7 @@ mod tests {
             draft: true,
             prerelease: false,
             assets: vec![asset("Baylee-2-x86_64.AppImage")],
+            body: String::new(),
         };
         let foreign = GhRelease {
             tag_name: "v1.5".into(),
@@ -764,6 +842,7 @@ mod tests {
                 browser_download_url: "https://evil.example/x".into(),
                 ..asset("Baylee-1.5-x86_64.AppImage")
             }],
+            body: String::new(),
         };
         let good = GhRelease {
             tag_name: "v1".into(),
@@ -776,6 +855,7 @@ mod tests {
                 asset("Baylee-1-x86_64.AppImage.sha256"),
                 asset("notes.txt"),
             ],
+            body: String::new(),
         };
         let release = pick(vec![draft, foreign, good]).expect("a release");
         assert_eq!(release.tag, "v1");
@@ -936,6 +1016,85 @@ mod tests {
             never,
             total,
         }
+    }
+
+    #[test]
+    fn a_release_s_changes_are_its_listed_titles_and_baylee_s_pull_requests() {
+        let body = "Unofficial fan content.\n\n**Install:** run it.\n\n\
+            ## What's Changed\n\
+            * Gateway: report people to Central by @AceVik in https://github.com/AceVik/baylee/pull/536\n\
+            * fix(client): a <b>bold</b> claim by @someone in https://evil.example/pull/1\n\
+            * climbs out by @x in https://github.com/AceVik/baylee/pull/../../other\n\
+            * no author at all\n\
+            *not an item\n\
+            \n\
+            **Full Changelog**: https://github.com/AceVik/baylee/compare/a...b\n\
+            * after the list by @x in https://github.com/AceVik/baylee/pull/9\n";
+        let found = changes(body);
+        let titles: Vec<&str> = found.iter().map(|change| change.title.as_str()).collect();
+        assert_eq!(
+            titles,
+            [
+                "Gateway: report people to Central",
+                "fix(client): a <b>bold</b> claim",
+                "climbs out",
+                "no author at all",
+            ]
+        );
+        assert_eq!(
+            found[0].link.as_deref(),
+            Some("https://github.com/AceVik/baylee/pull/536")
+        );
+        assert_eq!(found[1].link, None, "another site's address is no link");
+        assert_eq!(found[2].link, None, "an address that climbs out is none");
+        assert!(changes("no list here").is_empty(), "no list, no changes");
+    }
+
+    #[test]
+    fn the_changelog_keeps_the_newest_plain_releases() {
+        let release = |tag: &str, page: &str, at: Option<&str>, draft: bool| GhRelease {
+            tag_name: tag.into(),
+            html_url: page.into(),
+            published_at: at.map(Into::into),
+            draft,
+            prerelease: true,
+            assets: Vec::new(),
+            body:
+                "## What's Changed\n* One change by @a in https://github.com/AceVik/baylee/pull/1\n"
+                    .into(),
+        };
+        let pages = "https://github.com/AceVik/baylee/releases/tag/";
+        let kept = notes(&[
+            release(
+                "v3",
+                &format!("{pages}v3"),
+                Some("2026-12-05T11:37:06Z"),
+                false,
+            ),
+            release(
+                "v2",
+                &format!("{pages}v2"),
+                Some("2026-12-04T07:35:55Z"),
+                true,
+            ),
+            release(
+                "v1",
+                "https://evil.example/v1",
+                Some("2026-12-02T09:31:28Z"),
+                false,
+            ),
+            release("v0", &format!("{pages}v0"), Some("soon"), false),
+            release(
+                "../x",
+                &format!("{pages}x"),
+                Some("2026-12-01T09:50:58Z"),
+                false,
+            ),
+        ]);
+        assert_eq!(kept.len(), 1);
+        assert_eq!(kept[0].tag, "v3");
+        assert_eq!(kept[0].date, "2026-12-05");
+        assert_eq!(kept[0].changes.len(), 1);
     }
 
     #[test]
