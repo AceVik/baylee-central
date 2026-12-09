@@ -9209,3 +9209,32 @@ build (`cargo xtask site`, both island modules on Leptos rc2), `cargo check --wo
 source audit of the moved packages, no run on a Mac, and no manual walk through the site on Leptos
 rc2 beyond its builds and tests. These passes are by the implementing agent and are not an
 independent audit.
+
+## serde 1.0.230 after the registry yanked 1.0.229, 9 December 2026
+
+The registry yanked `serde`, `serde_core` and `serde_derive` 1.0.229, and `cargo audit --deny
+warnings` failed on main with exactly these three findings
+([the inventory](dependency-proposal/upgrade-2026-12-07.md)).
+
+Design pass. What the fix touches: the thirteen exact `serde` pins and the three packages in the lock
+file, nothing else. 1.0.230 has the same features and dependencies; its changes are a
+`rust-version` of 1.71, build scripts that drop cfgs for older compilers, inline format arguments
+and no `#[automatically_derived]` on the inherent impls of `#[serde(remote)]`, which this workspace
+does not use; no `unsafe` line changes. One pin sits in `central-crypto`'s manifest (the optional
+`jwt` feature), so the reviewed crate's fingerprint must be renewed although none of its sources
+change; `central-web-crypto` links `serde` through `central-api`, so the committed WebAssembly
+changes. Invariant for the graph: no package, feature or build script that is not already approved
+enters it.
+
+Implementation pass: the pins by `sed`, then `cargo update -p serde --precise 1.0.230`;
+`approved-packages.json` replaces the three versions and records the approval; `crypto-scope` takes
+the new fingerprint `a7a25326…` with a note in `crypto-proposal/bigint-advisory.md`; `cargo xtask
+wasm` rebuilds the browser module.
+
+Adversarial pass, what was run on the final tree: `cargo audit --deny warnings` before the change
+(the three yanked findings, nothing else) and after it, `cargo deny check`, the policy check,
+`crypto-scope` (sources and graph), clippy `-D warnings` and the tests of `central-crypto` and
+`central-api` with all features, and a diff of the three packages' sources between both versions.
+The full gate, `postgres`, `smoke`, the workspace's clippy and `wasm --check` run in CI on the pull
+request. What was not done: no source audit of `serde`.
+These passes are by the implementing agent and are not an independent audit.
