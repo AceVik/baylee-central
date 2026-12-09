@@ -90,9 +90,8 @@ for closing the service but allows less for good cause, such as a rights
 holder's demand; § 8 keeps the Fan Content notice in its given words (no. 1)
 and adds no affiliation with Wizards of the Coast or Hasbro (no. 2), notices
 from rights holders (no. 3), what Central answers for (no. 4) and changes on
-demand (no. 5); § 9 keeps the liability limit as it was (German law allows
-no lower one in standard terms, § 309 no. 7 BGB) and adds that what others
-run is not part of the service (no. 2). The website's `/fan-content` page
+demand (no. 5); § 9 keeps the liability limit as it was, not widened, and
+adds that what others run is not part of the service (no. 2). The website's `/fan-content` page
 says how a rights holder writes and what Central runs, and the footer adds
 "not affiliated with Wizards of the Coast or Hasbro" beside the Fan Content
 notice, in eleven languages, the nine beside German and English machine
