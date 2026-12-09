@@ -876,10 +876,11 @@ fn answer(app: &App, headers: &HeaderMap, uri: &Uri) -> Response {
                 false,
             );
         }
-        if rest == "cards" || rest.starts_with("cards/") {
+        // the old site's card pages below `cards/` are the cards' guide now
+        if rest.starts_with("cards/") {
             return redirect(
                 StatusCode::MOVED_PERMANENTLY,
-                &format!("/{first}/#cards"),
+                &format!("/{first}/cards"),
                 false,
             );
         }
@@ -911,7 +912,7 @@ fn answer(app: &App, headers: &HeaderMap, uri: &Uri) -> Response {
     if first == "cards" {
         // Chosen by the visitor's language: never permanent, and it varies.
         let lang = negotiated(headers, uri);
-        return redirect(StatusCode::FOUND, &format!("/{}/#cards", lang.code()), true);
+        return redirect(StatusCode::FOUND, &format!("/{}/cards", lang.code()), true);
     }
     // Not found, in the language the browser asks for: the answer depends
     // on that header and says so, as the redirects above do.

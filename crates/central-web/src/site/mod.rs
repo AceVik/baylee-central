@@ -30,6 +30,16 @@ pub enum Page {
     Commander,
     /// `/{lang}/play-vs-ai`: a guide to playing against the computer.
     PlayVsAi,
+    /// `/{lang}/formats`: a guide to the formats one can play.
+    Formats,
+    /// `/{lang}/rules`: a guide to the rules engine and the cards it knows.
+    Rules,
+    /// `/{lang}/deck-builder`: a guide to the deck builder.
+    DeckBuilder,
+    /// `/{lang}/cards`: how many cards of every set play.
+    Cards,
+    /// `/{lang}/linux`: a guide to Baylee on Linux.
+    Linux,
     /// `/{lang}/donate`: the monthly goal and the places to give.
     Donate,
     /// `/{lang}/faq`.
@@ -68,11 +78,16 @@ pub enum Page {
 
 impl Page {
     /// Every page with an address, in the sitemap's order.
-    pub const LISTED: [Page; 14] = [
+    pub const LISTED: [Page; 19] = [
         Page::Home,
         Page::Download,
         Page::Commander,
         Page::PlayVsAi,
+        Page::Formats,
+        Page::Rules,
+        Page::DeckBuilder,
+        Page::Cards,
+        Page::Linux,
         Page::Gateways,
         Page::Ranked,
         Page::Faq,
@@ -106,6 +121,11 @@ impl Page {
             Page::Ranked => "ranked",
             Page::Commander => "commander",
             Page::PlayVsAi => "play-vs-ai",
+            Page::Formats => "formats",
+            Page::Rules => "rules",
+            Page::DeckBuilder => "deck-builder",
+            Page::Cards => "cards",
+            Page::Linux => "linux",
             Page::Faq => "faq",
             Page::Security => "security",
             Page::Contact => "contact",

@@ -96,3 +96,164 @@ vsai-q3 = 인터넷 연결 없이 AI와 대전할 수 있나요?
 vsai-q3-a = 네. 오프라인 플레이에는 계정도 연결도 필요 없어요. 온라인 테이블과 랭크전에만 계정이 필요해요.
 vsai-q4 = AI가 커맨더도 하나요?
 vsai-q4-a = 네. 2~8인 커맨더 테이블의 어느 자리든 하우스 AI가 자기 레벨로 앉을 수 있어요.
+
+## /formats
+title-formats = MTG 포맷: 커맨더, 스탠다드, 하이랜더, 캐주얼
+desc-formats = Baylee에서 즐기는 매직: 더 개더링 포맷: 커맨더, 스탠다드, Baylee Highlander, 캐주얼. 모던·파우퍼 합법성 검사도 지원해요.
+formats-crumb = 포맷
+formats-eyebrow = 포맷
+formats-title = Baylee의 매직: 더 개더링 포맷
+formats-lead = 캐주얼 테이블에서는 어떤 덱이든, 2~8인 커맨더, 또는 랭크 포맷 세 가지인 스탠다드, Baylee Highlander, 커맨더로 즐겨요. 덱 빌더는 자리에 앉기 전에 덱이 고른 포맷에 맞는지 검사해요.
+formats-casual-title = 캐주얼 테이블: 어떤 덱이든, 우리 하우스 룰로
+formats-casual-body =
+    테이블은 템플릿에서 시작하고 호스트가 조정해요. 생명 40점의 <b>커맨더</b>, 20점의 <b>듀얼</b>, 서로 다른 포맷의 덱이 만나는 <b>혼합</b>이 있어요. 자리는 2~8개, 난전이든 팀전이든 되고, 시작 생명은 모두에게 또는 한 자리에만 1~999점, 무료 멀리건은 0~7번, 각 자리가 시작할 때 놓고 시작하는 영속물은 최대 32개까지 정할 수 있어요. 핸디캡이나 하우스 룰로 쓰기 좋아요.
+
+    캐주얼 테이블에서 엔진은 포맷의 규칙이 아니라 게임의 규칙을 적용해요. 40장 덱도 60장 덱처럼 잘 돌아가고, 무엇이 합법인지는 플레이 그룹의 약속에 달려 있어요. 호스트는 테이블에 쓸 금지 목록을 공식 목록이나 직접 만든 목록 중에서 고를 수 있어요.
+formats-commander-title = 커맨더
+formats-commander-body =
+    커맨더를 포함해 100장, 기본 대지를 제외하고 카드마다 한 장씩, 모든 카드가 커맨더의 색깔 정체성 안에 있어야 하고, 생명 40점, 최대 여덟 명이 앉는 테이블이에요. 카드가 허용하면 커맨더 둘이 함께 이끌 수도 있어요. <commander>커맨더 가이드</commander>에서 커맨드 존부터 하우스 AI와의 포드 플레이까지 모두 알려 드려요.
+formats-standard-title = 스탠다드: 60장, 같은 카드 네 장까지
+formats-standard-body =
+    스탠다드 덱은 최소 60장이고, 기본 대지를 제외하면 같은 카드는 네 장까지, 사이드보드는 최대 15장이에요. 모든 카드가 오늘의 공식 목록 기준으로 스탠다드에서 합법이어야 해요. 생명 20점으로 듀얼 테이블에서 플레이하고, 랭크 플레이에서는 세 가지 포맷 중 하나예요.
+formats-highlander-title = Baylee Highlander: 100장, 빈티지 카드 풀
+formats-highlander-body =
+    Baylee Highlander는 독자적인 싱글턴 포맷이에요. 메인 덱은 정확히 100장, 사이드보드는 최대 15장이고, 둘을 합쳐 기본 대지를 제외하고 카드마다 한 장씩이에요. 카드 풀은 금지·제한 카드를 포함한 빈티지이고, 생명은 20점이에요. 점수 목록을 쓰는 유럽식이나 캐나다식 하이랜더와는 달라요. 커맨더 없이, 색깔 정체성 없이 커맨더의 싱글턴 정신을 듀얼로 옮긴 포맷이에요.
+formats-more-title = 덱 빌더의 모던, 파이오니어, 파우퍼 등
+formats-more-body =
+    덱 빌더는 훨씬 더 많은 포맷의 공식 금지 목록으로 덱을 검사해요. 파이오니어, 모던, 레거시, 빈티지, 파우퍼, Premodern, Old School, Penny Dreadful, Historic, Timeless, Gladiator, Alchemy, Duel Commander 등이에요. 이런 덱은 캐주얼 테이블에서 알맞은 템플릿으로 플레이하고, 대부분은 생명 20점의 듀얼이에요.
+
+    일부 포맷의 특별 규칙은 아직 검사하지 않아요. 예를 들어 파우퍼 커맨더에서 커맨더의 희귀도가 그래요. Brawl, Oathbreaker, Tiny Leaders는 포맷으로 만들어져 있지 않고, 드래프트와 실드도 없어요.
+formats-ranked-title = 랭크: 포맷 세 가지, Elo, 시즌
+formats-ranked-body =
+    <ranked>랭크 플레이</ranked>에서는 두 사람이 스탠다드, Baylee Highlander, 커맨더로 맞붙어요. Gateway는 대기열에 들어갈 때와 게임이 시작될 때 두 덱을 모두 검사하고, 모든 카드는 완전히 플레이 가능해야 하며, 무료 멀리건은 없고, 선공은 추첨으로 정해요. 모든 플레이어와 모든 덱에 Elo가 있고, 배치 게임 열 판을 치르면 Elo가 리그와 디비전을 정해요. 시즌은 몇 달씩 이어지고 공개 순위표가 있어요. 하우스 AI나 언어 모델과도 만날지는 직접 고르고, 그들의 계정에는 AI 표시가 붙어요.
+formats-q1 = Baylee에서 모던이나 파이오니어를 할 수 있나요?
+formats-a1 = 네, 캐주얼 테이블에서요. 덱을 만들고, 덱 빌더가 포맷의 금지 목록으로 검사하게 한 뒤, 생명 20점으로 듀얼을 하세요. 랭크 플레이는 스탠다드, Baylee Highlander, 커맨더만 있어요.
+formats-q2 = Baylee Highlander가 뭔가요?
+formats-a2 = 싱글턴 듀얼 포맷이에요. 정확히 100장, 기본 대지를 제외하고 카드마다 한 장씩, 사이드보드는 최대 15장, 카드 풀은 빈티지, 생명은 20점이에요. 커맨더도 점수 목록도 없어요.
+formats-q3 = 드래프트나 실드 이벤트가 있나요?
+formats-a3 = 아니요. Baylee는 구축 덱을 위한 게임이라 뜯을 팩이 없어요.
+
+## /rules
+title-rules = MTG 룰 엔진: 모든 규칙을 대신 확인해요
+desc-rules = Baylee의 룰 엔진은 매직의 종합 규칙을 따라요. 우선권, 스택, 계층, 유발 능력, 전투를 단계마다 확인해요. 무료 오픈 소스.
+rules-crumb = 룰 엔진
+rules-eyebrow = 룰 엔진
+rules-title = 매직: 더 개더링을 위한 룰 엔진
+rules-lead = Baylee는 규칙을 알고 있어서 테이블에서 규칙으로 다툴 일이 없어요. 매 순간 각 플레이어가 할 수 있는 일을 정확히 계산하고, 테이블은 그것만 보여 줘요.
+rules-what-title = 엔진이 추적하는 것
+rules-what-body =
+    Rust로 쓴 Baylee의 룰 엔진은 매직의 종합 규칙을 따라요. 우선권과 스택, 유발 능력과 스택에 올라가는 순서, 대체 효과, 계층과 타임스탬프에 따른 지속 효과, 상태 기반 효과, 그리고 선제 공격, 이중 공격, 모든 방어자 지정과 피해 배정을 포함한 전투예요. 비용은 규칙대로 지불하고, 소집(Convoke), Delve, 다른 영속물이 주는 비용 증가와 감소도 포함해요.
+
+    커맨더 규칙도 그 일부예요. <commander>커맨더 가이드</commander>에서 설명하는 커맨드 존, 커맨더 세금, 커맨더 피해예요.
+rules-legal-title = 합법적인 행동만, 그래서 아무도 찾아볼 필요 없어요
+rules-legal-body =
+    엔진은 단계마다 합법적인 선택지를 계산하고, 테이블은 정확히 그것만 보여 줘요. 발동할 수 있는 주문, 그 주문이 고를 수 있는 대상, 선언할 수 있는 공격자와 방어자가 그래요. 비용 지불은 지불 창에서 이루어져요. 무엇이 탭되기 전에 대지를 미리 골라 두고, 지불하기 전까지는 클릭 한 번으로 되돌릴 수 있어요. 마우스로도, 키보드만으로도 플레이할 수 있어요.
+rules-fair-title = 구조부터 공정해요
+rules-fair-body =
+    온라인에서는 게임이 Gateway에서 돌아가고, 내 컴퓨터에는 내 자리가 볼 수 있는 정보만 전달돼요. 상대의 손과 모든 서고는 카드가 아니라 장수로만 도착해서, 변조된 프로그램도 엿볼 수 없어요. 그 정보가 아예 없으니까요. 하우스 AI도 같은 규칙으로 플레이하고, <ai>Seer</ai> 레벨만 더 많은 것을 알며 불공정하다고 표시돼요.
+rules-replay-title = 결정론적이고 다시 재생할 수 있어요
+rules-replay-body =
+    게임은 결정론적이에요. 같은 행동이면 같은 게임이 나와요. 그래서 모든 게임을 리플레이로 저장해 어느 자리에서든 0.5배에서 8배속으로 다시 볼 수 있고, 게임에서 F8로 보낸 버그 리포트에는 그 순간을 그대로 재생하는 데 필요한 모든 것이 담겨요.
+rules-cards-title = 플레이되는 카드는 몇 장일까요
+rules-cards-body =
+    Baylee는 매직의 카드를 하나씩 구현하고, 카드마다 인쇄된 규칙 텍스트와 대조해 확인해요. 대부분은 오늘 인쇄된 그대로 플레이돼요. 아래 숫자는 최신 릴리스 기준이에요. 완전히 플레이되는 세트로는 Alpha, Arabian Nights, Antiquities, Legends, The Dark, Fallen Empires가 있어요.
+rules-limits-title = 아직 부족한 점
+rules-limits-body =
+    아직 모든 카드가 풀에 있는 것은 아니고, 일부 구현으로 표시된 카드에는 능력이나 예외 상황이 아직 빠져 있어요. 앤티, 손재주, 서브게임에 관한 카드는 앞으로도 만들지 않아요. 규칙과 다르게 동작하는 것이 있으면 게임에서 F8을 누르세요. 리포트에 게임이 담기고, 카드는 모두를 위해 고쳐져요.
+rules-q1 = Baylee는 매직의 모든 규칙을 적용하나요?
+rules-a1 = 플레이할 수 있는 모든 카드에 종합 규칙을 따르고, 규칙이 허용하는 행동만 보여 줘요. 아직 구현되지 않은 카드는 합법성을 검사하는 덱에 넣을 수 없어요.
+rules-q2 = 카드가 잘못 동작하면 어떻게 되나요?
+rules-a2 = 게임에서 F8을 눌러 게임이 첨부된 리포트를 보내세요. 엔진이 결정론적이라 그 순간을 그대로 재생해 카드를 고칠 수 있어요.
+rules-q3 = 변조한 클라이언트로 부정행위를 할 수 있나요?
+rules-a3 = 엿보는 방식으로는 안 돼요. 온라인에서는 Gateway가 게임을 돌리고 각 컴퓨터에 그 자리가 볼 수 있는 정보만 보내며, 모든 행동을 규칙에 맞는지 확인해요.
+
+## /deck-builder
+title-deck-builder = 무료 MTG 덱 빌더: 합법성 검사, 오프라인 지원
+desc-deck-builder = Baylee에서 매직 덱 만들기: 입력과 동시에 모든 카드 검색, 마나 곡선과 통계, 합법성 검사, Moxfield 가져오기. 무료, 오프라인.
+deck-crumb = 덱 빌더
+deck-eyebrow = 덱 빌더
+deck-title = 매직: 더 개더링을 위한 덱 빌더
+deck-lead = Baylee에서 플레이할 수 있는 모든 카드를 입력하는 동안 검색하고, 곡선과 색을 확인하고, 포맷에 맞는지 검사한 뒤, 그 덱으로 오프라인이든 온라인이든 무료로 테이블에 앉으세요.
+deck-search-title = 플레이어가 검색하는 방식 그대로
+deck-search-body =
+    몇 단어만 입력하면 입력하는 동안 풀이 좁혀져요. 검색창은 큰 카드 검색 사이트에서 플레이어에게 익숙한 문법을 이해해요. 유형은 <code>t:creature</code>, 색은 <code>c:wu</code>, 색깔 정체성은 <code>id:</code>, 마나 값은 <code>mv=3</code>, 규칙 텍스트는 <code>o:</code>, 그리고 <code>pow</code>, <code>tou</code>, <code>loy</code>, 희귀도는 <code>r:</code>, 세트는 <code>s:</code>, 포맷은 <code>f:modern</code>, 그리고 <code>banned:</code>와 <code>restricted:</code>, <code>is:commander</code>예요. <code>or</code>, 괄호, 제외를 뜻하는 마이너스로 조합할 수 있어요.
+
+    검색은 클라이언트 언어와 영어로 맞춰 보고, Gateway에 카드 카탈로그가 있으면 카드 텍스트를 최대 19개 언어로 읽을 수 있어요.
+deck-stats-title = 곡선, 색, 테스트용 손
+deck-stats-body =
+    통계에는 마나 곡선, 색 기호의 분포, 유형별 카드 수, 대지 비율이 나와요. <b>Draw seven</b>(일곱 장 뽑기)은 샘플 시작 손을 몇 번이든 나눠 줘요.
+deck-legal-title = 합법인지, 무엇이 모자란지
+deck-legal-body =
+    변경할 때마다 덱 빌더가 덱이 포맷에서 합법인지 알려 주고, 아니라면 문제가 무엇인지 말해 줘요. 금지된 카드, 한 장 초과, 커맨더의 색깔 정체성을 벗어난 카드, 부족한 장수 같은 것들이에요. 아직 합법이 아닌 덱도 언제든 저장할 수 있어요. 모든 포맷의 공식 금지 목록이 들어 있고, 플레이 그룹의 하우스 룰을 위해 직접 만든 목록도 최대 50개까지 둘 수 있어요. 테이블 호스트가 어느 목록으로 플레이할지 골라요.
+deck-import-title = 가져오기와 내보내기
+deck-import-body =
+    덱 목록을 텍스트로 붙여 넣으세요. Moxfield의 내보내기, "1 Lightning Bolt"나 "4x Counterspell" 같은 줄, 커맨더와 사이드보드를 나타내는 구역 제목이 모두 돼요. Baylee 자체 텍스트 형식과 JSON, YAML도 읽고, 이 모두로 내보내기도 해요. 웹사이트에서 덱을 직접 가져오지는 않아요. 그쪽에서 목록을 복사해 여기에 붙여 넣으세요.
+
+    아니면 프리컨 덱으로 시작해도 돼요. 모든 카드가 플레이되는 덱은 템플릿으로 제공돼요.
+deck-offline-title = 오프라인, 무료, 내 컴퓨터에서
+deck-offline-body =
+    덱 빌더는 계정도 인터넷 연결도 필요 없고, Baylee에서 플레이할 수 있는 모든 카드가 들어 있어요. 사거나 잠금을 풀어야 하는 컬렉션은 없어요. 새 덱을 바로 <ai>하우스 AI</ai>와의 테이블이나 친구들과의 게임으로 가져가세요.
+deck-q1 = Baylee의 덱 빌더는 무료인가요?
+deck-q1-a = 네, Baylee에서 플레이할 수 있는 모든 카드가 들어 있고, 사거나 잠금을 풀 것은 없어요.
+deck-q2 = Moxfield에서 내 덱을 가져올 수 있나요?
+deck-q2-a = 네. Moxfield에서 덱을 텍스트로 내보내 덱 빌더에 붙여 넣으세요. "4x 카드 이름" 같은 줄도 돼요.
+deck-q3 = 덱 빌더가 커맨더 덱도 검사하나요?
+deck-q3-a = 네. 커맨더를 포함해 100장, 기본 대지를 제외하고 카드마다 한 장씩, 모든 카드가 커맨더의 색깔 정체성 안에 있는지, 뒷면까지 포함해 확인해요.
+
+## /cards
+title-cards = Baylee에서 되는 MTG 카드, 세트별로
+desc-cards = Baylee가 매직 카드를 세트별로 얼마나 플레이할 수 있는지, Alpha부터 최신까지 보여줘요.
+sets-crumb = 카드와 세트
+sets-eyebrow = 카드
+sets-title = Baylee에서 되는 매직 카드, 세트별로
+sets-lead = Baylee는 매직 카드를 하나씩 구현해요. 이 페이지에서 최신 릴리스 기준으로 세트마다 카드가 몇 장 플레이되는지, 어떤 세트가 완전히 플레이되는지 볼 수 있어요.
+sets-how-title = 카드가 Baylee에 들어오는 과정
+sets-how-body =
+    모든 카드의 룰 텍스트는 엔진 고유의 카드 언어로 쓰고 인쇄된 카드와 대조해요. 카드의 모든 규칙이 동작하고 손으로 테스트했으면 <b>구현됨</b>, Baylee의 생성기가 룰 텍스트로 작성하고 모든 문장을 사람이 읽었지만 아직 그 카드만의 테스트가 없으면 <b>생성됨</b>으로 세요. 둘 다 인쇄된 대로 플레이돼요. <b>일부 구현</b> 카드는 플레이할 수 있지만 능력 하나나 예외 상황이 아직 빠져 있어요.
+
+    앤티, 손재주, 서브게임에 관한 카드는 앞으로도 만들지 않으며, 세트는 나머지 모든 카드가 플레이되면 완전한 세트로 쳐요. 엔진이 이 카드들을 어떻게 다루는지는 <rules>룰 엔진 가이드</rules>에 있어요.
+sets-missing-title = 필요한 카드가 없나요?
+sets-missing-body =
+    대부분의 세트는 릴리스마다 늘어나고, 릴리스는 며칠에 한 번씩 나와요. 내 덱의 카드가 없거나 잘못 동작하면 게임에서 F8을 누르거나 <source>GitHub</source>에 이슈를 열어 주세요. 리포트에 어떤 카드인지 담기고, 다음 릴리스에 들어 있는 경우가 많아요. <deckbuilder>덱 빌더</deckbuilder>에서 <code>is:playable</code>로 오늘 플레이되는 카드를 찾을 수 있어요.
+sets-table-title = 모든 세트
+sets-table-lead = 최신 순으로, { $date }에 릴리스 { $tag }가 센 기준이에요. 완전함으로 표시된 세트는 만들 수 있는 모든 카드가 플레이돼요.
+sets-col-set = 세트
+sets-col-released = 출시
+sets-col-playable = 플레이 가능 카드
+sets-col-share = 비율
+sets-of = { $playable } / { $total }
+sets-complete = 완전
+sets-q1 = Baylee는 매직 카드를 몇 장이나 지원하나요?
+sets-q1-a = 대부분이에요. 이 페이지 맨 위의 숫자가 최신 릴리스에서 플레이되는 매직 카드 수이고, 표에서 세트별로 볼 수 있어요.
+sets-q2 = 어떤 세트가 완전히 플레이되나요?
+sets-q2-a = 표에서 완전으로 표시된 세트예요. 가장 먼저 완전해진 세트에는 Alpha, Arabian Nights, Antiquities, Legends, The Dark, Fallen Empires가 있어요.
+sets-q3 = 새 카드는 얼마나 자주 들어오나요?
+sets-q3-a = 거의 모든 릴리스, 며칠에 한 번씩이에요. 클라이언트가 스스로 업데이트하니 직접 내려받지 않아도 새 카드가 들어와요.
+
+## /linux
+title-linux = 리눅스에서 MTG: 무료 네이티브 오픈 소스 팬 게임
+desc-linux = Baylee로 리눅스에서 매직: 더 개더링을. 네이티브 클라이언트, 오프라인 AI 대전, 무료 오픈 소스.
+linux-crumb = Linux
+linux-eyebrow = Linux
+linux-title = 리눅스에서 네이티브로 즐기는 매직: 더 개더링
+linux-lead = Baylee는 리눅스에서 네이티브로 돌아가는 무료 오픈 소스 매직: 더 개더링 팬 게임이에요. Wine도, Java도, 브라우저 탭도 필요 없어요. 최대 여덟 명의 커맨더와 듀얼, 오프라인 하우스 AI, 내 서버에서 여는 나만의 Gateway까지 있어요.
+linux-native-title = 리눅스를 위해서도 만든 네이티브 클라이언트
+linux-native-body =
+    Baylee는 Bevy 엔진과 Rust로 쓰였고 3D 테이블을 Vulkan으로 그려요. 리눅스 빌드는 Ubuntu 22.04에서 x86-64와 ARM64용으로 만들며, glibc 2.35 이상의 어떤 배포판에서든 X11이나 Wayland로 돌아가요. 리눅스는 뒷전이 아니에요. 같은 릴리스가 리눅스, Windows, macOS용으로 같은 날 나와요.
+linux-install-title = 설치: AppImage, .deb, 압축 파일
+linux-install-body =
+    <download>다운로드 페이지</download>에서 세 가지 방법을 제공해요. <b>AppImage</b>는 <code>chmod +x</code>와 더블 클릭만 있으면 돼요. <b>Debian 패키지</b>는 <code>sudo apt install ./baylee_*.deb</code>로 설치하고, 필요한 나머지도 함께 설치돼요. <b>압축 파일</b>은 설치가 아예 필요 없어요. 풀어서 <code>baylee</code>를 실행하면 끝이에요.
+
+    Vulkan 드라이버 외에 게임은 데스크톱의 일반적인 라이브러리를 써요. ALSA, udev, xkbcommon, Wayland 클라이언트 라이브러리예요. 모든 파일 옆에 <code>.sha256</code> 체크섬이 있고, 설치된 클라이언트는 서명된 압축 파일로 스스로 업데이트하며 무엇이든 교체하기 전에 서명을 확인해요.
+linux-play-title = 다른 시스템에 있는 건 다 있어요
+linux-play-body =
+    리눅스에서도 Baylee는 어디서나 똑같은 게임이에요. <deckbuilder>덱 빌더</deckbuilder>, 계정 없이 오프라인으로 <ai>하우스 AI</ai>와 하는 대전, 2~8명이 즐기는 <commander>커맨더</commander>, 친구들과 앉는 온라인 테이블과 종단 간 암호화 채팅, 그리고 <ranked>랭크전</ranked>까지요. 리눅스, Windows, macOS 플레이어가 같은 테이블에 앉아요.
+linux-server-title = 내 서버에서 여는 나만의 Gateway
+linux-server-body =
+    온라인 테이블은 Gateway에서 열리고, Gateway는 리눅스 서버 프로그램이에요. PostgreSQL과 에이전트, 엔진 서버가 함께 들어 있고, 모두 Baylee의 오픈 소스 코드로 빌드해요. <host>직접 운영하기</host>는 명령 몇 줄이면 돼요. 우리 모임은 자기 서버에서 플레이하고, 승인되면 Baylee 디렉터리에 올라가거나 우리끼리만 쓸 수도 있어요.
+linux-q1 = Baylee가 리눅스에서 돌아가나요?
+linux-q1-a = 네, x86-64와 ARM64에서 AppImage, Debian 패키지, 압축 파일로 네이티브하게 돌아가요. glibc 2.35 이상과 Vulkan 드라이버가 필요해요.
+linux-q2 = Wine, Java, Steam이 필요한가요?
+linux-q2-a = 아니요. Baylee는 네이티브 리눅스 프로그램이라 데스크톱에 있는 라이브러리와 Vulkan 드라이버만 있으면 돼요.
+linux-q3 = 어떤 배포판에서 돌아가나요?
+linux-q3-a = glibc 2.35 이상인 모든 배포판이에요. Ubuntu 22.04 이후와 비슷한 시기의 배포판에서 X11이나 Wayland로 돌아가요.

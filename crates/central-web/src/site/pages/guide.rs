@@ -1,6 +1,7 @@
 //! The guides: pages that answer what players search for (Commander, a
-//! computer opponent), each a head, parts of plain prose, questions with
-//! their answers, the other guides and the download
+//! computer opponent, formats, the rules, the deck builder), each a head,
+//! parts of plain prose, questions with their answers, the other guides and
+//! the download
 //! (docs/proposals/frontend-rewrite.md §29). One shape for all, so a guide
 //! is its words and nothing else.
 
@@ -8,8 +9,10 @@ use leptos::prelude::*;
 use serde_json::json;
 
 use super::Built;
+use crate::data::CardStatus;
+use crate::format;
 use crate::rich::{icon, paragraphs, rich_paragraphs};
-use crate::site::shell::Meta;
+use crate::site::shell::{Meta, REPOSITORY};
 use crate::site::{Context, Page, icons};
 use crate::words::{self, Lang, Piece};
 
@@ -60,11 +63,23 @@ pub struct Guide {
     heading: Text,
     lead: Text,
     parts: &'static [Part],
+    /// The start page's card numbers after the parts.
+    cards: bool,
+    /// Every set's cards after those.
+    sets: bool,
     questions: &'static [(Text, Text)],
 }
 
 /// Every guide, in the order the footer and "more guides" list them.
-pub const ALL: [&Guide; 2] = [&COMMANDER, &PLAY_VS_AI];
+pub const ALL: [&Guide; 7] = [
+    &COMMANDER,
+    &PLAY_VS_AI,
+    &FORMATS,
+    &RULES,
+    &DECK_BUILDER,
+    &CARDS,
+    &LINUX,
+];
 
 pub const COMMANDER: Guide = Guide {
     page: Page::Commander,
@@ -107,6 +122,8 @@ pub const COMMANDER: Guide = Guide {
             body: Body::Rich(words::commander_limits_body),
         },
     ],
+    cards: false,
+    sets: false,
     questions: &[
         (words::commander_q1, words::commander_a1),
         (words::commander_q2, words::commander_a2),
@@ -156,11 +173,228 @@ pub const PLAY_VS_AI: Guide = Guide {
             body: Body::Rich(words::vsai_people_body),
         },
     ],
+    cards: false,
+    sets: false,
     questions: &[
         (words::vsai_q1, words::vsai_q1_a),
         (words::vsai_q2, words::vsai_q2_a),
         (words::vsai_q3, words::vsai_q3_a),
         (words::vsai_q4, words::vsai_q4_a),
+    ],
+};
+
+pub const FORMATS: Guide = Guide {
+    page: Page::Formats,
+    title: words::title_formats,
+    description: words::desc_formats,
+    crumb: words::formats_crumb,
+    glyph: icons::LAYERS,
+    eyebrow: words::formats_eyebrow,
+    heading: words::formats_title,
+    lead: words::formats_lead,
+    parts: &[
+        Part {
+            id: "casual",
+            heading: words::formats_casual_title,
+            body: Body::Rich(words::formats_casual_body),
+        },
+        Part {
+            id: "commander",
+            heading: words::formats_commander_title,
+            body: Body::Rich(words::formats_commander_body),
+        },
+        Part {
+            id: "standard",
+            heading: words::formats_standard_title,
+            body: Body::Plain(words::formats_standard_body),
+        },
+        Part {
+            id: "highlander",
+            heading: words::formats_highlander_title,
+            body: Body::Plain(words::formats_highlander_body),
+        },
+        Part {
+            id: "more",
+            heading: words::formats_more_title,
+            body: Body::Plain(words::formats_more_body),
+        },
+        Part {
+            id: "ranked",
+            heading: words::formats_ranked_title,
+            body: Body::Rich(words::formats_ranked_body),
+        },
+    ],
+    cards: false,
+    sets: false,
+    questions: &[
+        (words::formats_q1, words::formats_a1),
+        (words::formats_q2, words::formats_a2),
+        (words::formats_q3, words::formats_a3),
+    ],
+};
+
+pub const RULES: Guide = Guide {
+    page: Page::Rules,
+    title: words::title_rules,
+    description: words::desc_rules,
+    crumb: words::rules_crumb,
+    glyph: icons::SHIELD_CHECK,
+    eyebrow: words::rules_eyebrow,
+    heading: words::rules_title,
+    lead: words::rules_lead,
+    parts: &[
+        Part {
+            id: "what",
+            heading: words::rules_what_title,
+            body: Body::Rich(words::rules_what_body),
+        },
+        Part {
+            id: "legal",
+            heading: words::rules_legal_title,
+            body: Body::Plain(words::rules_legal_body),
+        },
+        Part {
+            id: "fair",
+            heading: words::rules_fair_title,
+            body: Body::Rich(words::rules_fair_body),
+        },
+        Part {
+            id: "replay",
+            heading: words::rules_replay_title,
+            body: Body::Plain(words::rules_replay_body),
+        },
+        Part {
+            id: "limits",
+            heading: words::rules_limits_title,
+            body: Body::Plain(words::rules_limits_body),
+        },
+        Part {
+            id: "cards",
+            heading: words::rules_cards_title,
+            body: Body::Plain(words::rules_cards_body),
+        },
+    ],
+    cards: true,
+    sets: false,
+    questions: &[
+        (words::rules_q1, words::rules_a1),
+        (words::rules_q2, words::rules_a2),
+        (words::rules_q3, words::rules_a3),
+    ],
+};
+
+pub const DECK_BUILDER: Guide = Guide {
+    page: Page::DeckBuilder,
+    title: words::title_deck_builder,
+    description: words::desc_deck_builder,
+    crumb: words::deck_crumb,
+    glyph: icons::SEARCH,
+    eyebrow: words::deck_eyebrow,
+    heading: words::deck_title,
+    lead: words::deck_lead,
+    parts: &[
+        Part {
+            id: "search",
+            heading: words::deck_search_title,
+            body: Body::Rich(words::deck_search_body),
+        },
+        Part {
+            id: "stats",
+            heading: words::deck_stats_title,
+            body: Body::Rich(words::deck_stats_body),
+        },
+        Part {
+            id: "legal",
+            heading: words::deck_legal_title,
+            body: Body::Plain(words::deck_legal_body),
+        },
+        Part {
+            id: "import",
+            heading: words::deck_import_title,
+            body: Body::Plain(words::deck_import_body),
+        },
+        Part {
+            id: "offline",
+            heading: words::deck_offline_title,
+            body: Body::Rich(words::deck_offline_body),
+        },
+    ],
+    cards: false,
+    sets: false,
+    questions: &[
+        (words::deck_q1, words::deck_q1_a),
+        (words::deck_q2, words::deck_q2_a),
+        (words::deck_q3, words::deck_q3_a),
+    ],
+};
+
+pub const CARDS: Guide = Guide {
+    page: Page::Cards,
+    title: words::title_cards,
+    description: words::desc_cards,
+    crumb: words::sets_crumb,
+    glyph: icons::LAYOUT_GRID,
+    eyebrow: words::sets_eyebrow,
+    heading: words::sets_title,
+    lead: words::sets_lead,
+    parts: &[
+        Part {
+            id: "how",
+            heading: words::sets_how_title,
+            body: Body::Rich(words::sets_how_body),
+        },
+        Part {
+            id: "missing",
+            heading: words::sets_missing_title,
+            body: Body::Rich(words::sets_missing_body),
+        },
+    ],
+    cards: true,
+    sets: true,
+    questions: &[
+        (words::sets_q1, words::sets_q1_a),
+        (words::sets_q2, words::sets_q2_a),
+        (words::sets_q3, words::sets_q3_a),
+    ],
+};
+
+pub const LINUX: Guide = Guide {
+    page: Page::Linux,
+    title: words::title_linux,
+    description: words::desc_linux,
+    crumb: words::linux_crumb,
+    glyph: icons::TERMINAL,
+    eyebrow: words::linux_eyebrow,
+    heading: words::linux_title,
+    lead: words::linux_lead,
+    parts: &[
+        Part {
+            id: "native",
+            heading: words::linux_native_title,
+            body: Body::Plain(words::linux_native_body),
+        },
+        Part {
+            id: "install",
+            heading: words::linux_install_title,
+            body: Body::Rich(words::linux_install_body),
+        },
+        Part {
+            id: "play",
+            heading: words::linux_play_title,
+            body: Body::Rich(words::linux_play_body),
+        },
+        Part {
+            id: "server",
+            heading: words::linux_server_title,
+            body: Body::Rich(words::linux_server_body),
+        },
+    ],
+    cards: false,
+    sets: false,
+    questions: &[
+        (words::linux_q1, words::linux_q1_a),
+        (words::linux_q2, words::linux_q2_a),
+        (words::linux_q3, words::linux_q3_a),
     ],
 };
 
@@ -171,11 +405,17 @@ pub fn link(lang: Lang, tag: &str) -> Option<String> {
         "download" => Page::Download,
         "commander" => Page::Commander,
         "ai" => Page::PlayVsAi,
+        "formats" => Page::Formats,
+        "rules" => Page::Rules,
+        "deckbuilder" => Page::DeckBuilder,
+        "cards" | "sets" => Page::Cards,
+        "linux" => Page::Linux,
+        "host" => return Some(format!("{}#host", Page::Gateways.path(lang))),
+        "source" => return Some(REPOSITORY.to_owned()),
         "ranked" => Page::Ranked,
         "gateways" => Page::Gateways,
         "faq" => Page::Faq,
         "security" => Page::Security,
-        "cards" => return Some(format!("{}#cards", Page::Home.path(lang))),
         _ => return None,
     };
     Some(page.path(lang))
@@ -235,16 +475,79 @@ pub fn page(cx: &Context<'_>, guide: &Guide) -> Built {
         </section>
         <article class="wrap reading prose guide">
             {parts}
+        </article>
+        {guide.cards.then(|| super::home::cards(lang, cx.data.cards.as_ref()))}
+        {guide.sets.then(|| sets(lang, cx.data.cards.as_ref()))}
+        <div class="wrap reading prose guide">
             <section class="guide-part guide-questions" aria-labelledby="guide-questions">
                 <h2 id="guide-questions">{words::guide_questions(lang)}</h2>
                 {questions}
             </section>
             {more(lang, guide.page)}
             {cta(lang)}
-        </article>
+        </div>
     }
     .into_any();
     (meta, body)
+}
+
+/// Every set of the newest release: how many of its cards play, newest
+/// first, the complete ones marked. Nothing where the release said nothing.
+fn sets(lang: Lang, status: Option<&CardStatus>) -> Option<AnyView> {
+    let status = status.filter(|status| !status.sets.is_empty())?;
+    let rows = status
+        .sets
+        .iter()
+        .map(|set| {
+            let playable = set.playable();
+            let share = playable
+                .saturating_mul(100)
+                .checked_div(set.total)
+                .unwrap_or(0)
+                .min(100);
+            let complete = set
+                .complete()
+                .then(|| view! { <span class="set-done">{words::sets_complete(lang)}</span> });
+            view! {
+                <tr>
+                    <th scope="row">
+                        <span class="set-name">{set.name.clone()}</span>
+                        " "
+                        <span class="set-code" translate="no">{set.code.to_uppercase()}</span>
+                        {complete}
+                    </th>
+                    <td class="num"><time datetime=set.released.clone()>{format::date(lang, &set.released)}</time></td>
+                    <td class="num">{words::sets_of(lang, &words::number(lang, playable), &words::number(lang, set.total))}</td>
+                    <td class="num">{format!("{share} %")}</td>
+                </tr>
+            }
+        })
+        .collect_view();
+    let date = format::date(lang, &status.date);
+    Some(
+        view! {
+            <section class="band" id="sets" aria-labelledby="sets-table-title">
+                <div class="wrap">
+                    <h2 id="sets-table-title">{words::sets_table_title(lang)}</h2>
+                    <p class="lead">{words::sets_table_lead(lang, &status.tag, &date)}</p>
+                    <div class="sets-table" tabindex="0" role="region" aria-labelledby="sets-table-title">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th scope="col">{words::sets_col_set(lang)}</th>
+                                    <th scope="col">{words::sets_col_released(lang)}</th>
+                                    <th scope="col">{words::sets_col_playable(lang)}</th>
+                                    <th scope="col">{words::sets_col_share(lang)}</th>
+                                </tr>
+                            </thead>
+                            <tbody>{rows}</tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+        }
+        .into_any(),
+    )
 }
 
 /// The download, and what it costs and needs, in a line under it.
@@ -288,6 +591,11 @@ mod tests {
             "download",
             "commander",
             "ai",
+            "formats",
+            "rules",
+            "deckbuilder",
+            "sets",
+            "linux",
             "ranked",
             "gateways",
             "faq",
@@ -296,7 +604,7 @@ mod tests {
             let href = link(Lang::De, tag).expect("a page");
             assert!(href.starts_with("/de/"), "{tag}: {href}");
         }
-        assert_eq!(link(Lang::En, "cards").as_deref(), Some("/en/#cards"));
+        assert_eq!(link(Lang::En, "cards").as_deref(), Some("/en/cards"));
         assert_eq!(link(Lang::En, "b"), None);
     }
 

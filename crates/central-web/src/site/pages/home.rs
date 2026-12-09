@@ -222,7 +222,9 @@ fn stat(
     }
 }
 
-fn cards(lang: Lang, status: Option<&CardStatus>) -> impl IntoView + use<> {
+/// How many cards the newest release knows: the start page's band, and the
+/// rules engine's guide's.
+pub(super) fn cards(lang: Lang, status: Option<&CardStatus>) -> impl IntoView + use<> {
     let body = match status {
         Some(status) => {
             let s = status.stats;
