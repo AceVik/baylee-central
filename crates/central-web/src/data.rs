@@ -351,6 +351,79 @@ pub struct CardStatus {
     pub tag: String,
     /// When Baylee's tool wrote them, `YYYY-MM-DD`.
     pub date: String,
+    /// Every set, newest first, as far as the file said it plainly
+    /// ([`SetCoverage::checked`]); empty where it said nothing.
+    #[serde(default)]
+    pub sets: Vec<SetCoverage>,
+}
+
+/// One set's cards in the newest release (Baylee's `sets.json`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SetCoverage {
+    /// Its code, `lea`.
+    pub code: String,
+    /// Its name, `Limited Edition Alpha`.
+    pub name: String,
+    /// The day it was released, `YYYY-MM-DD`.
+    pub released: String,
+    /// Cards implemented and tested.
+    pub implemented: u64,
+    /// Cards the generator implemented.
+    pub generated: u64,
+    /// Cards that work in part.
+    pub partial: u64,
+    /// Cards that will never be built (ante, dexterity, subgames).
+    pub never: u64,
+    /// Every card of the set.
+    pub total: u64,
+}
+
+impl SetCoverage {
+    /// The most sets a file may name; more is not a list to show.
+    pub const MOST: usize = 2_000;
+
+    /// The cards that play, the partly implemented ones included.
+    #[must_use]
+    pub fn playable(&self) -> u64 {
+        self.implemented
+            .saturating_add(self.generated)
+            .saturating_add(self.partial)
+    }
+
+    /// Whether every card of the set that can be built plays as printed.
+    #[must_use]
+    pub fn complete(&self) -> bool {
+        self.total > 0
+            && self.partial == 0
+            && self
+                .implemented
+                .saturating_add(self.generated)
+                .saturating_add(self.never)
+                >= self.total
+    }
+
+    /// The set as the page may show it: a short code of letters and
+    /// digits, a name of one line of printable text, a date, and counts
+    /// that add up within the total; anything else is not shown.
+    #[must_use]
+    pub fn checked(self) -> Option<SetCoverage> {
+        let code_ok = !self.code.is_empty()
+            && self.code.len() <= 12
+            && self.code.bytes().all(|b| b.is_ascii_alphanumeric());
+        let name_ok = !self.name.trim().is_empty()
+            && self.name.chars().count() <= 120
+            && !self.name.chars().any(char::is_control);
+        let date_ok = self.released.len() == 10
+            && self.released.bytes().enumerate().all(|(at, b)| match at {
+                4 | 7 => b == b'-',
+                _ => b.is_ascii_digit(),
+            });
+        let counted = self
+            .playable()
+            .checked_add(self.never)
+            .is_some_and(|sum| sum <= self.total);
+        (code_ok && name_ok && date_ok && counted).then_some(self)
+    }
 }
 
 /// A gateway of Central's public directory, checked as `central-client`

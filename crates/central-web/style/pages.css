@@ -1415,3 +1415,66 @@
 .guide > .guide-cta {
   margin-block-start: var(--space-6);
 }
+
+/* every set of the newest release: a wide table scrolls in its own box */
+.sets-table {
+  contain: inline-size;
+  overflow-x: auto;
+  margin-block-start: var(--space-4);
+  border: var(--hairline) solid var(--edge-soft);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.sets-table table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font: var(--text-sm) var(--sans);
+}
+
+.sets-table :is(th, td) {
+  padding: var(--space-2) 0.75rem;
+  border-block-end: var(--hairline) solid var(--edge-soft);
+  text-align: start;
+  vertical-align: middle;
+}
+
+.sets-table thead th {
+  background: var(--panel-solid);
+  color: var(--ink-faint);
+  font-size: var(--text-xs);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.sets-table tbody th {
+  color: var(--title);
+  font-weight: 600;
+}
+
+.sets-table tbody tr:last-child > * {
+  border-block-end: 0;
+}
+
+.sets-table .num {
+  font-variant-numeric: tabular-nums lining-nums;
+  white-space: nowrap;
+}
+
+.sets-table .set-code {
+  color: var(--ink-faint);
+  font-size: var(--text-xs);
+  letter-spacing: 0.06em;
+}
+
+.sets-table .set-done {
+  display: inline-block;
+  margin-inline-start: var(--space-2);
+  padding: 0 0.5em;
+  border: var(--hairline) solid color-mix(in srgb, var(--ok) 60%, var(--edge));
+  border-radius: 999px;
+  color: var(--ok);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}

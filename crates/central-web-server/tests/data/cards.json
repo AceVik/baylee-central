@@ -1,1 +1,5 @@
-{"stats": {"implemented": 1834, "generated": 6102, "partial": 412, "total": 31207}, "tag": "v0.2.0-beta.o1", "date": "2026-11-07"}
+{"stats": {"implemented": 1834, "generated": 6102, "partial": 412, "total": 31207}, "tag": "v0.2.0-beta.o1", "date": "2026-11-07", "sets": [
+  {"code": "tst", "name": "Synthetic Test Set", "released": "2026-10-02", "implemented": 120, "generated": 80, "partial": 3, "never": 0, "total": 260},
+  {"code": "old2", "name": "Synthetic Winter Set", "released": "1995-06-03", "implemented": 300, "generated": 25, "partial": 0, "never": 4, "total": 383},
+  {"code": "old1", "name": "Synthetic First Set", "released": "1993-08-05", "implemented": 286, "generated": 0, "partial": 0, "never": 4, "total": 290}
+]}

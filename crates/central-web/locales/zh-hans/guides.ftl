@@ -96,3 +96,164 @@ vsai-q3 = 没有网络连接也能和 AI 对战吗？
 vsai-q3-a = 可以。离线游玩不需要账号，也不需要连接网络；只有在线牌桌和排位赛才需要账号。
 vsai-q4 = AI 会玩指挥官吗？
 vsai-q4-a = 会。2 至 8 人的指挥官牌桌上，任何一个座位都可以交给内置 AI，等级各自设定。
+
+## /formats
+title-formats = 万智牌赛制：指挥官、标准、Highlander
+desc-formats = Baylee 支持的万智牌赛制：指挥官、标准、Baylee Highlander 和休闲牌桌，并可检查先驱、摩登、纯普等赛制的套牌是否合法。
+formats-crumb = 赛制
+formats-eyebrow = 赛制
+formats-title = Baylee 支持的《万智牌》（Magic: The Gathering）赛制
+formats-lead = 在休闲牌桌上用任何套牌开打，玩 2 至 8 人的指挥官，或者打三种排位赛制：标准、Baylee Highlander 和指挥官。入座之前，套牌构筑器会按你指定的赛制检查套牌是否合法。
+formats-casual-title = 休闲牌桌：任何套牌，按你们的家规
+formats-casual-body =
+    牌桌从模板开始，再由房主调整：40 点生命的<b>Commander</b>，20 点生命的<b>对决</b>，或者让不同赛制的套牌同桌交手的<b>Mixed</b>。座位从两个到八个，可以混战也可以组队；所有人或某一个座位的起始生命可设为 1 至 999，免费调度从零次到七次，每个座位还可以在开局时就带上最多 32 个永久物，用来平衡实力或作为家规。
+
+    在休闲牌桌上，引擎执行的是游戏本身的规则，而不是某个赛制的规则：40 张的套牌和 60 张的套牌一样能打，什么算合法，由牌友圈自己约定。房主可以为牌桌选择一份禁牌表，用官方的，或者用你自己的。
+formats-commander-title = 指挥官（Commander）
+formats-commander-body =
+    连同指挥官共 100 张牌，除基本地外每张牌只有一张，每张牌都在指挥官的标识色之内，40 点生命，牌桌最多八人。在牌面允许的情况下，两位指挥官可以一同领军。从指挥区到与内置 AI 同桌对战，<commander>指挥官指南</commander>里都有详细介绍。
+formats-standard-title = 标准：60 张牌，每张最多四张
+formats-standard-body =
+    标准套牌至少 60 张牌，除基本地外每张牌最多四张，备牌最多 15 张，并且所有牌张都符合官方清单目前的标准合法性。它在 20 点生命的对决牌桌上进行，在排位赛中，标准是三种赛制之一。
+formats-highlander-title = Baylee Highlander：100 张牌，特选的牌池
+formats-highlander-body =
+    Baylee Highlander 是一种独立的单卡赛制：主牌组恰好 100 张，备牌最多 15 张，除基本地外，主牌与备牌合计每张牌只有一张，牌池为特选（Vintage）的牌池，禁牌和限牌表照用，20 点生命。它不是带积分表的欧洲或加拿大 Highlander，而是把指挥官的单卡精神带到双人对决里：没有指挥官，也没有标识色。
+formats-more-title = 摩登、先驱、纯普等，用套牌构筑器检查
+formats-more-body =
+    套牌构筑器可以按更多赛制的官方禁牌表检查套牌：先驱、摩登、薪传、特选、纯普、Premodern、Old School、Penny Dreadful、Historic、Timeless、Gladiator、Alchemy、Duel Commander 等等。这些套牌可以用合适的模板在休闲牌桌上打，大多数是 20 点生命的对决。
+
+    有些赛制的特殊规则目前还不会检查，例如纯普指挥官的指挥官稀有度。Brawl、Oathbreaker 和 Tiny Leaders 还没有做成赛制，也没有轮抽或现开。
+formats-ranked-title = 排位：三种赛制、Elo 与赛季
+formats-ranked-body =
+    在<ranked>排位赛</ranked>中，两个人以标准、Baylee Highlander 或指挥官对战。Gateway 会在你排队时和对局开始时各检查一次双方的套牌，每张牌都必须完全可玩，没有免费调度，先手由抽签决定。每位玩家和每副套牌都有 Elo；打完十场定级赛后，由 Elo 决定联赛与分段，赛季每个持续几个月，并设有公开排行榜。你可以选择是否也遇到内置 AI 或语言模型，它们的账号会标明是 AI。
+formats-q1 = 我可以在 Baylee 里玩摩登或先驱吗？
+formats-a1 = 可以，在休闲牌桌上：组好套牌，让套牌构筑器按该赛制的禁牌表检查，然后打一局 20 点生命的对决。排位赛只有标准、Baylee Highlander 和指挥官。
+formats-q2 = 什么是 Baylee Highlander？
+formats-a2 = 一种单卡的双人对决赛制：恰好 100 张牌，除基本地外每张牌只有一张，备牌最多 15 张，使用特选的牌池，20 点生命。没有指挥官，也没有积分表。
+formats-q3 = 有轮抽或现开活动吗？
+formats-a3 = 没有。Baylee 面向构筑套牌，没有需要拆开的卡包。
+
+## /rules
+title-rules = 万智牌规则引擎：每条规则都替你检查
+desc-rules = Baylee 的规则引擎遵循《万智牌》完整规则：优先权、堆叠、层、触发与战斗，每一步都有检查。免费、开源。
+rules-crumb = 规则引擎
+rules-eyebrow = 规则引擎
+rules-title = 《万智牌》（Magic: The Gathering）规则引擎
+rules-lead = Baylee 懂规则，所以牌桌上不必为规则争论。在每一个时刻，它都会准确算出每位玩家能做什么，牌桌只提供这些，别的都不给。
+rules-what-title = 引擎会跟踪什么
+rules-what-body =
+    Baylee 的规则引擎用 Rust 编写，遵循 Magic 的完整规则：优先权与堆叠，触发式异能及其放上堆叠的顺序，替代性效应，按层和时间印记运作的持续性效应，状态动作，以及包含先攻、连击和每一种阻挡与伤害分配的战斗。费用按规则支付，召集、掘穴，以及其他永久物造成的费用增减也都包括在内。
+
+    指挥官的规则同样是其中一部分：指挥区、指挥官税与指挥官伤害，详见<commander>指挥官指南</commander>。
+rules-legal-title = 只给合法的操作，所以没人需要翻规则
+rules-legal-body =
+    引擎在每一步都会算出合法的选择，牌桌显示的正是这些：你能施放的咒语、它们可以选择的目标、可以宣告的攻击者和阻挡者。支付费用时有一个支付窗口，你可以先摆好要用的地，在真正横置之前，点一下就能收回，直到你确认支付。你可以用鼠标玩，也可以完全用键盘玩。
+rules-fair-title = 从设计上就公平
+rules-fair-body =
+    在线对局时，游戏在 Gateway 上运行，你的电脑只会收到你的座位能看到的信息。对手的手牌和每个牌库只以数量的形式送达，绝不会是具体的牌，所以被修改过的程序也无法偷看：那些信息根本不在那里。内置 AI 遵守同样的规则；只有它的 <ai>Seer</ai> 等级会被告知更多信息，并且被标明为不公平。
+rules-replay-title = 确定性，可回放
+rules-replay-body =
+    对局是确定性的：相同的操作会得到相同的对局。所以每一局都可以保存为回放，并从任何座位以半倍到八倍的速度重新观看，也所以在游戏里按 F8 发送的错误报告，会带上重现当时那一刻所需的一切。
+rules-cards-title = 有多少牌可以玩
+rules-cards-body =
+    Baylee 逐张实现 Magic 的牌，每一张都对照印刷的规则文字检查，现在大部分都完全按照印刷内容运作。下面的数字来自最新版本。完全可玩的系列包括 Alpha、Arabian Nights、Antiquities、Legends、The Dark 和 Fallen Empires。
+rules-limits-title = 目前的不足
+rules-limits-body =
+    并不是每一张牌都已经在牌池里，标为部分实现的牌仍缺少某个异能或某种边缘情况。涉及赌注、灵巧和子游戏的牌永远不会实现。如果有牌的表现和规则不一致，请在游戏里按 F8：报告会附带这局游戏，这张牌会为所有人修复。
+rules-q1 = Baylee 会执行 Magic 的所有规则吗？
+rules-a1 = 对它能玩的每一张牌，它都遵循完整规则，并且只提供规则允许的操作。尚未实现的牌不能放进会检查合法性的套牌。
+rules-q2 = 如果某张牌的表现不对会怎样？
+rules-a2 = 在游戏里按 F8，发送一份附带该局游戏的报告。引擎是确定性的，所以那一刻可以被精确重放，这张牌也就能得到修复。
+rules-q3 = 玩家能用修改过的客户端作弊吗？
+rules-a3 = 偷看不行：在线时，由 Gateway 运行对局，只向每台电脑发送它的座位能看到的信息，并按规则检查每一步操作。
+
+## /deck-builder
+title-deck-builder = 免费万智牌套牌构筑器：合法性检查，可离线
+desc-deck-builder = 在 Baylee 里构筑《万智牌》套牌：边输入边搜索每张可玩的牌，法术力曲线与统计、合法性检查，可从 Moxfield 导入。免费，可离线。
+deck-crumb = 套牌构筑器
+deck-eyebrow = 套牌构筑器
+deck-title = 《万智牌》（Magic: The Gathering）套牌构筑器
+deck-lead = 边输入边搜索 Baylee 能玩的每一张牌，查看曲线和颜色，按赛制检查套牌，然后带着它在线下或线上入座，免费。
+deck-search-title = 按玩家习惯的方式搜索
+deck-search-body =
+    输入几个词，牌池就随着输入缩小。搜索框能理解玩家们在大型查牌网站上熟悉的语法：<code>t:creature</code> 按类别，<code>c:wu</code> 按颜色，<code>id:</code> 按标识色，<code>mv=3</code> 按法术力值，<code>o:</code> 按规则文字，<code>pow</code>、<code>tou</code> 和 <code>loy</code>，<code>r:</code> 按稀有度，<code>s:</code> 按系列，<code>f:modern</code> 按赛制，<code>banned:</code> 和 <code>restricted:</code>，以及 <code>is:commander</code>。可以用 <code>or</code>、括号和减号来组合与排除。
+
+    搜索同时匹配客户端的语言和英语；如果 Gateway 提供牌张目录，牌张文字最多可以用 19 种语言阅读。
+deck-stats-title = 曲线、颜色和试抽手牌
+deck-stats-body =
+    统计会显示法术力曲线、颜色标志的分布、套牌中每种类别的牌数以及地的占比。<b>Draw seven</b>（抽七张）会发出一手示例起手牌，想抽几次都可以。
+deck-legal-title = 合法，或者还缺什么
+deck-legal-body =
+    每次修改之后，构筑器都会告诉你套牌在它的赛制里是否合法，如果不合法，问题在哪里：有牌被禁、多了一张、有牌在指挥官的标识色之外、牌数不足。尚不合法的套牌随时都可以保存。每个赛制的官方禁牌表都已内置，你还可以为牌友圈的家规保存自己的列表，最多 50 份；用哪一份，由牌桌的房主选择。
+deck-import-title = 导入与导出
+deck-import-body =
+    把套牌列表作为文本粘贴进来：Moxfield 的导出、“1 Lightning Bolt”或“4x Counterspell”这样的行，以及指挥官和备牌的分区标题都可以。Baylee 也能读取自己的文本格式、JSON 和 YAML，并可以导出为这些格式。它本身不会从网站获取套牌：在那边复制列表，粘贴到这里。
+
+    也可以从预组套牌开始：牌张全部可玩的预组，会作为模板提供。
+deck-offline-title = 离线、免费，就在你的电脑上
+deck-offline-body =
+    套牌构筑器既不需要账号，也不需要网络连接，Baylee 能玩的每一张牌都在其中：没有需要购买或解锁的收藏。把新套牌直接带到与<ai>内置 AI</ai>对战的牌桌，或者和朋友开一局。
+deck-q1 = Baylee 的套牌构筑器是免费的吗？
+deck-q1-a = 是的，Baylee 能玩的每一张牌都在里面，没有任何需要购买或解锁的东西。
+deck-q2 = 我可以导入 Moxfield 上的套牌吗？
+deck-q2-a = 可以。在 Moxfield 上把套牌导出为文本，粘贴到套牌构筑器里；“4x Card Name”这样的行也可以。
+deck-q3 = 套牌构筑器会检查指挥官套牌吗？
+deck-q3-a = 会：连同指挥官共 100 张牌，除基本地外每张牌只有一张，并且每张牌都在指挥官的标识色之内，双面牌的背面也包括在内。
+
+## /cards
+title-cards = Baylee 支持的万智牌与系列
+desc-cards = Baylee 能玩多少张《万智牌》（Magic: The Gathering）：从 Alpha 到最新系列逐个统计，含已测试、已生成、部分实现的牌，随版本更新。
+sets-crumb = 卡牌与系列
+sets-eyebrow = 卡牌
+sets-title = Baylee 能玩哪些万智牌，按系列统计
+sets-lead = Baylee 逐张实现万智牌的牌。这个页面显示每个系列在最新版本中的进度：有多少张牌能玩，哪些系列可以完整游玩。
+sets-how-title = 一张牌如何进入 Baylee
+sets-how-body =
+    每张牌的规则文字都用引擎自己的卡牌语言写成，并与印刷出来的牌核对。一张牌的所有规则都能运行并经过手工测试，就算<b>已实现</b>；由 Baylee 的生成器根据规则文字写出、每一句都有人读过，但还没有专门测试的，算<b>已生成</b>。两者都按印刷内容游玩。<b>部分实现</b>的牌可以玩，但仍缺少某个异能或某种边缘情况。
+
+    涉及赌注、灵巧和子游戏的牌永远不会实现；除此之外的牌全部可玩，这个系列就算完整。<rules>规则引擎指南</rules>会介绍引擎如何处理这些牌。
+sets-missing-title = 你需要的牌还没有？
+sets-missing-body =
+    大多数系列每个版本都在增加，而版本每隔几天就会发布。如果你套牌里的牌缺失或表现不对，请在游戏里按 F8，或到 <source>GitHub</source> 提交 issue：报告会说明是哪张牌，下一个版本往往就有了。在<deckbuilder>套牌构筑器</deckbuilder>里，用 <code>is:playable</code> 可以找到今天能玩的牌。
+sets-table-title = 所有系列
+sets-table-lead = 按时间从新到旧，数据为版本 { $tag } 在 { $date } 的统计。标为完整的系列，能玩所有可以实现的牌。
+sets-col-set = 系列
+sets-col-released = 发行
+sets-col-playable = 可玩的牌
+sets-col-share = 占比
+sets-of = { $playable } / { $total }
+sets-complete = 完整
+sets-q1 = Baylee 支持多少张万智牌？
+sets-q1-a = 大部分：本页顶部的数字说明最新版本能玩多少张万智牌，表格则列出每个系列的情况。
+sets-q2 = 哪些系列可以完整游玩？
+sets-q2-a = 表格中标为完整的系列。最早完整的有 Alpha、Arabian Nights、Antiquities、Legends、The Dark 和 Fallen Empires。
+sets-q3 = 新牌多久更新一次？
+sets-q3-a = 几乎每个版本都有，每隔几天一次。客户端会自动更新，所以新牌无需手动下载就会到来。
+
+## /linux
+title-linux = Linux 玩万智牌：免费原生开源
+desc-linux = 在 Linux 上用 Baylee 玩《万智牌》：x86-64 与 ARM64 原生客户端，AppImage、.deb 或压缩包，可离线对战 AI，也可联机。免费开源。
+linux-crumb = Linux
+linux-eyebrow = Linux
+linux-title = 在 Linux 上原生游玩《万智牌》（Magic: The Gathering）
+linux-lead = Baylee 是一款免费的开源《万智牌》（Magic: The Gathering）爱好者游戏，可在 Linux 上原生运行：不需要 Wine、Java，也不用开浏览器标签页。支持最多八人的指挥官与对战，内置 AI 可离线使用，还可以在自己的服务器上架设自己的 Gateway。
+linux-native-title = 同样为 Linux 打造的原生客户端
+linux-native-body =
+    Baylee 用 Rust 和 Bevy 引擎编写，3D 牌桌通过 Vulkan 绘制。Linux 版本在 Ubuntu 22.04 上为 x86-64 和 ARM64 构建，可在任何 glibc 2.35 或更高版本的发行版上运行，X11 和 Wayland 均可。Linux 不是事后补上的：同一个版本会在同一天发布 Linux、Windows 和 macOS 三个平台的客户端。
+linux-install-title = 安装：AppImage、.deb 或压缩包
+linux-install-body =
+    <download>下载页面</download>提供三种方式。<b>AppImage</b> 只需要 <code>chmod +x</code> 再双击。<b>Debian 软件包</b>用 <code>sudo apt install ./baylee_*.deb</code> 安装，所需的其他依赖会一并装好。<b>压缩包</b>完全不用安装：解压后启动 <code>baylee</code> 即可。
+
+    除了 Vulkan 驱动，游戏只用桌面系统常见的库：ALSA、udev、xkbcommon 和 Wayland 客户端库。每个文件旁都有 <code>.sha256</code> 校验和，已安装的客户端会从签名压缩包自动更新，并在替换任何内容之前先检查签名。
+linux-play-title = 其他系统有的，这里都有
+linux-play-body =
+    在 Linux 上，Baylee 与其他平台是同一款游戏：<deckbuilder>套牌构筑器</deckbuilder>、无需账号即可离线与<ai>内置 AI</ai>对战、二至八人的<commander>指挥官</commander>、与朋友一起的线上牌桌和端到端加密聊天，以及<ranked>排位赛</ranked>。Linux、Windows 和 macOS 的玩家坐在同一张牌桌上。
+linux-server-title = 在自己的服务器上架设自己的 Gateway
+linux-server-body =
+    线上牌桌在 Gateway 上，而 Gateway 是一个 Linux 服务器程序：包含 PostgreSQL、一个代理和引擎服务器，全部由 Baylee 的开源代码构建。<host>自己运行</host>只需几条命令，你的游戏小组就能在自己的服务器上游玩，获得批准后会列入 Baylee 的目录，也可以只供自己使用。
+linux-q1 = Baylee 能在 Linux 上运行吗？
+linux-q1-a = 可以，原生支持 x86-64 和 ARM64，提供 AppImage、Debian 软件包和压缩包。需要 glibc 2.35 或更高版本以及 Vulkan 驱动。
+linux-q2 = 需要 Wine、Java 或 Steam 吗？
+linux-q2-a = 不需要。Baylee 是原生 Linux 程序，只需要桌面系统自带的库和 Vulkan 驱动。
+linux-q3 = 能在哪些发行版上运行？
+linux-q3-a = 任何 glibc 2.35 或更高版本的发行版，也就是 Ubuntu 22.04 及更新版本和同时期的发行版，X11 和 Wayland 均可。

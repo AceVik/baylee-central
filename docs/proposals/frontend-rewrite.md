@@ -2108,3 +2108,29 @@ page links to them; the sitemap dates them by the day their words changed.
 
 Tests: `the_guides_are_pages_of_their_own_and_linked_from_everywhere`,
 `guide::tests`.
+
+**More guides** (third step): `/{lang}/formats` (casual tables and their
+templates, Commander, Standard, Baylee Highlander with Vintage's card pool,
+the formats the deck builder checks, ranked play; what is not built),
+`/{lang}/rules` (what the engine keeps track of, legal moves only, fair by
+construction, deterministic replays, where it falls short, and the start
+page's card numbers of the newest release below its parts) and
+`/{lang}/deck-builder` (the search syntax, statistics, legality, import and
+export, offline). The number of cards is never written into the words: it
+is the release's, read with the rest of the public data.
+
+`/{lang}/linux` (the native client, its three packages, what it needs,
+a gateway of one's own) and `/{lang}/cards`: instead of a page per card,
+which Fable and the advisor both advised against (24,000 names times eleven
+languages without rules text of our own is thin, mass-made content to
+Google, and Scryfall's terms forbid republishing its data), one page per
+language with every set of the newest release: its name, code and day,
+how many of its cards play and whether it plays completely. The server
+reads the sets with the totals (`sets.json`, the same file as before,
+`fetch::coverage`); a set is shown only as plain as the page needs it
+(`SetCoverage::checked`: a code of letters and digits, one line of name, a
+date, counts within the total), a list of more than 2,000 is no list, and
+the table is newest first. The sitemap dates the page by the counts' day.
+
+Tests: `the_cards_guide_lists_every_set_newest_first`,
+`fetch::tests::a_set_is_shown_only_as_plain_as_the_page_needs_it`.

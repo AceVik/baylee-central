@@ -454,7 +454,7 @@ type Case = (
 #[tokio::test]
 async fn addresses_and_status_codes() {
     let app = app(true);
-    let cases: [Case; 10] = [
+    let cases: [Case; 11] = [
         (
             "/",
             &[("accept-language", "de-DE,de;q=0.9,en;q=0.5")],
@@ -484,13 +484,14 @@ async fn addresses_and_status_codes() {
             "/cards",
             &[("accept-language", "de")],
             StatusCode::FOUND,
-            Some("/de/#cards"),
+            Some("/de/cards"),
         ),
+        ("/de/cards", &[], StatusCode::OK, None),
         (
-            "/de/cards",
+            "/de/cards/lea",
             &[],
             StatusCode::MOVED_PERMANENTLY,
-            Some("/de/#cards"),
+            Some("/de/cards"),
         ),
         (
             "/en/faq/",
@@ -521,12 +522,13 @@ async fn addresses_and_status_codes() {
     // cache may keep one visitor's answer for another, nor for good.
     let (status, headers, _) = get(&app, "/cards", &[("accept-language", "en")]).await;
     assert_eq!(status, StatusCode::FOUND);
-    assert_eq!(headers["location"], "/en/#cards");
+    assert_eq!(headers["location"], "/en/cards");
     assert_eq!(headers["vary"], "Accept-Language");
     assert_eq!(headers["cache-control"], "no-cache");
-    // Under a language it is fixed, and stays permanent.
-    let (status, headers, _) = get(&app, "/de/cards", &[("accept-language", "en")]).await;
+    // Under a language the old card pages lead to the cards' guide, for good.
+    let (status, headers, _) = get(&app, "/de/cards/lea", &[("accept-language", "en")]).await;
     assert_eq!(status, StatusCode::MOVED_PERMANENTLY);
+    assert_eq!(headers["location"], "/de/cards");
     assert!(!headers.contains_key("vary"));
     // An address under no language is not found in the language the
     // browser asks for, and the answer says that it depends on it; under
@@ -2478,7 +2480,15 @@ async fn a_search_result_says_what_baylee_is() {
 #[tokio::test]
 async fn the_guides_are_pages_of_their_own_and_linked_from_everywhere() {
     let app = app(true);
-    let guides = [("commander", "Commander"), ("play-vs-ai", "PlayVsAi")];
+    let guides = [
+        ("commander", "Commander"),
+        ("play-vs-ai", "PlayVsAi"),
+        ("formats", "Formats"),
+        ("rules", "Rules"),
+        ("deck-builder", "DeckBuilder"),
+        ("cards", "Cards"),
+        ("linux", "Linux"),
+    ];
     let (_, _, sitemap) = get(&app, "/sitemap.xml", &[]).await;
     for lang in Lang::ALL {
         let code = lang.code();
@@ -2513,8 +2523,56 @@ async fn the_guides_are_pages_of_their_own_and_linked_from_everywhere() {
             }
             let (_, about) = home.split_once("id=\"about\"").expect("the about band");
             assert!(about.contains(&format!("href=\"{path}\"")), "{path}");
+            // the rules engine's guide and the cards' show the release's
+            // card numbers, the cards' every set of it
+            assert_eq!(
+                html.contains("id=\"cards-title\""),
+                matches!(slug, "rules" | "cards"),
+                "{path}"
+            );
+            assert_eq!(
+                html.contains("id=\"sets-table-title\""),
+                slug == "cards",
+                "{path}"
+            );
         }
     }
+}
+
+/// The cards' guide lists every set the release named, newest first, with
+/// how many of its cards play and the complete ones marked; without the
+/// sets it shows no table, and a set's name is text, never markup.
+#[tokio::test]
+async fn the_cards_guide_lists_every_set_newest_first() {
+    let bare = app(false);
+    let app = app(true);
+    let (_, _, html) = get(&app, "/en/cards", &[]).await;
+    let (_, table) = html.split_once("<tbody>").expect("the sets");
+    let table = table.split_once("</tbody>").expect("their end").0;
+    let names: Vec<&str> = [
+        "Synthetic Test Set",
+        "Synthetic Winter Set",
+        "Synthetic First Set",
+    ]
+    .into_iter()
+    .filter(|name| table.contains(name))
+    .collect();
+    assert_eq!(names.len(), 3);
+    let at = |name: &str| table.find(name).expect("listed");
+    assert!(at("Synthetic Test Set") < at("Synthetic Winter Set"));
+    assert!(at("Synthetic Winter Set") < at("Synthetic First Set"));
+    assert_eq!(
+        count(table, "class=\"set-done\""),
+        1,
+        "only the first set is complete"
+    );
+    assert!(
+        table.contains("203 of 260"),
+        "playable, the partial ones counted"
+    );
+    assert!(table.contains("<time datetime=\"1993-08-05\">5 August 1993</time>"));
+    let (_, _, bare) = get(&bare, "/en/cards", &[]).await;
+    assert!(!bare.contains("sets-table-title"));
 }
 
 #[tokio::test]

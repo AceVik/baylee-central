@@ -37,7 +37,14 @@ fn changed(page: Page, data: &Snapshot) -> Option<String> {
         }
         Page::Privacy => Some("2026-11-10".to_owned()),
         // the day a guide's words last changed
-        Page::Commander | Page::PlayVsAi => Some("2026-12-09".to_owned()),
+        // the cards' counts are the newest release's
+        Page::Cards => data.cards.as_ref().map(|cards| cards.date.clone()),
+        Page::Commander
+        | Page::PlayVsAi
+        | Page::Formats
+        | Page::Rules
+        | Page::DeckBuilder
+        | Page::Linux => Some("2026-12-09".to_owned()),
         _ => None,
     }
     .filter(|date| date.len() == 10)

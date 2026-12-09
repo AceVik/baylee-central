@@ -96,3 +96,164 @@ vsai-q3 = Kann ich ohne Internetverbindung gegen die KI spielen?
 vsai-q3-a = Ja. Offline zu spielen braucht weder Account noch Verbindung; nur Online-Tische und das Ranglistenspiel brauchen einen Account.
 vsai-q4 = Kann die KI Commander spielen?
 vsai-q4-a = Ja. Jeder Platz an einem Commander-Tisch, von zwei bis acht Spielern, kann die Haus-KI auf ihrer eigenen Stufe nehmen.
+
+## /formats
+title-formats = MTG-Formate: Commander, Standard, Highlander, frei
+desc-formats = Welche Formate von Magic: The Gathering du in Baylee spielen kannst: Commander, Standard, Baylee Highlander und freie Tische, mit Legalitätsprüfung für Modern, Pauper und mehr.
+formats-crumb = Formate
+formats-eyebrow = Formate
+formats-title = Formate von Magic: The Gathering in Baylee
+formats-lead = Spiel jedes Deck an einem freien Tisch, Commander für zwei bis acht Spieler oder die drei Ranglistenformate Standard, Baylee Highlander und Commander. Der Deckbuilder prüft ein Deck gegen das Format, das du angibst, bevor du dich hinsetzt.
+formats-casual-title = Freie Tische: jedes Deck, eure Hausregeln
+formats-casual-body =
+    Ein Tisch beginnt mit einer Vorlage, und der Gastgeber passt sie an: <b>Commander</b> mit 40 Leben, ein <b>Duell</b> mit 20 oder <b>Gemischt</b>, wo Decks verschiedener Formate aufeinandertreffen. Zwei bis acht Plätze, jeder gegen jeden oder im Team, ein Startleben von 1 bis 999 für alle oder für einen Platz, null bis sieben freie Mulligans und bis zu 32 bleibende Karten, mit denen ein Platz beginnt, für ein Handicap oder eine Hausregel.
+
+    An einem freien Tisch spielt die Engine die Regeln des Spiels, nicht die eines Formats: Ein Deck mit 40 Karten spielt genauso wie eines mit 60, und was erlaubt ist, macht eure Runde unter sich aus. Der Gastgeber kann für den Tisch eine Bannliste wählen, eine offizielle oder eure eigene.
+formats-commander-title = Commander
+formats-commander-body =
+    100 Karten mit dem Commander, von jeder Karte außer Standardländern nur eine, jede Karte innerhalb der Farbidentität des Commanders, 40 Leben und ein Tisch für bis zu acht. Zwei Commander führen gemeinsam, wo ihre Karten es erlauben. Der <commander>Commander-Ratgeber</commander> erzählt alles darüber, von der Kommandozone bis zur Viererrunde gegen die Haus-KI.
+formats-standard-title = Standard: 60 Karten, vier Exemplare
+formats-standard-body =
+    Ein Standard-Deck hat mindestens 60 Karten, von einer Karte außer Standardländern höchstens vier Exemplare und bis zu 15 Karten im Sideboard, alle legal in Standard, wie die offizielle Liste es heute sagt. Mit 20 Leben spielt es an einem Duell-Tisch, und im Ranglistenspiel ist Standard eines der drei Formate.
+formats-highlander-title = Baylee Highlander: 100 Karten, der Kartenpool von Vintage
+formats-highlander-body =
+    Baylee Highlander ist ein eigenes Einzelkartenformat: genau 100 Karten im Hauptdeck, bis zu 15 im Sideboard, von jeder Karte außer Standardländern über beide zusammen nur eine, und der Kartenpool von Vintage mit seinen gebannten und beschränkten Karten, bei 20 Leben. Es ist nicht das europäische oder das kanadische Highlander mit ihren Punktelisten: Es ist der Einzelkartengeist von Commander für ein Duell, ohne Commander und ohne Farbidentität.
+formats-more-title = Modern, Pioneer, Pauper und mehr im Deckbuilder
+formats-more-body =
+    Der Deckbuilder prüft ein Deck gegen die offiziellen Bannlisten vieler weiterer Formate: Pioneer, Modern, Legacy, Vintage, Pauper, Premodern, Old School, Penny Dreadful, Historic, Timeless, Gladiator, Alchemy, Duel Commander und andere. Ihre Decks spielen an einem freien Tisch mit der passenden Vorlage, bei den meisten ein Duell mit 20 Leben.
+
+    Manche Sonderregeln eines Formats prüft er noch nicht, etwa die Seltenheit des Commanders in Pauper Commander. Brawl, Oathbreaker und Tiny Leaders sind nicht als Formate gebaut, und Draft oder Sealed gibt es nicht.
+formats-ranked-title = Rangliste: drei Formate, Elo und Saisons
+formats-ranked-body =
+    Im <ranked>Ranglistenspiel</ranked> treffen zwei Menschen in Standard, Baylee Highlander oder Commander aufeinander. Das Gateway prüft beide Decks, wenn ihr euch anstellt, und noch einmal, wenn die Partie beginnt, jede Karte muss voll spielbar sein, es gibt keine freien Mulligans, und wer beginnt, wird ausgelost. Jeder Spieler und jedes Deck hat eine Elo; nach zehn Platzierungspartien entscheidet die Elo über Liga und Division, und die Saisons, jeweils ein paar Monate lang, haben öffentliche Bestenlisten. Du wählst, ob du auch auf die Haus-KI oder Sprachmodelle triffst, und ihre Accounts sind als KI gekennzeichnet.
+formats-q1 = Kann ich in Baylee Modern oder Pioneer spielen?
+formats-a1 = Ja, an einem freien Tisch: Bau das Deck, lass es vom Deckbuilder gegen die Bannliste des Formats prüfen und spiel ein Duell mit 20 Leben. Im Ranglistenspiel gibt es nur Standard, Baylee Highlander und Commander.
+formats-q2 = Was ist Baylee Highlander?
+formats-a2 = Ein Einzelkartenformat für Duelle: genau 100 Karten, von jeder außer Standardländern nur eine, ein Sideboard mit bis zu 15 Karten, der Kartenpool von Vintage und 20 Leben. Kein Commander und keine Punkteliste.
+formats-q3 = Gibt es Draft oder Sealed?
+formats-a3 = Nein. Baylee ist für gebaute Decks; es gibt keine Booster zu öffnen.
+
+## /rules
+title-rules = MTG-Regel-Engine: jede Regel wird für dich geprüft
+desc-rules = Baylees Regel-Engine folgt den Comprehensive Rules von Magic: The Gathering: Priorität, Stapel, Schichten, ausgelöste Fähigkeiten und Kampf, in jedem Schritt geprüft. Kostenlos und Open Source.
+rules-crumb = Regel-Engine
+rules-eyebrow = Die Regel-Engine
+rules-title = Eine Regel-Engine für Magic: The Gathering
+rules-lead = Baylee kennt die Regeln, damit euer Tisch nicht über sie streiten muss. In jedem Moment rechnet es genau aus, was jeder Spieler tun darf, und der Tisch bietet genau das an und nichts anderes.
+rules-what-title = Worüber die Engine Buch führt
+rules-what-body =
+    Baylees Regel-Engine, geschrieben in Rust, folgt den Comprehensive Rules von Magic: Priorität und Stapel, ausgelöste Fähigkeiten und die Reihenfolge, in der sie auf den Stapel kommen, Ersatzeffekte, fortlaufende Effekte in ihren Schichten und Zeitstempeln, zustandsbasierte Aktionen und der Kampf mit Erstschlag, Doppelschlag und jeder Verteilung von Blockern und Schaden. Kosten werden bezahlt, wie die Regeln es sagen, Einberufung, Verschlingen und die Kostenerhöhungen und -senkungen anderer bleibender Karten eingeschlossen.
+
+    Die Commander-Regeln gehören dazu: die Kommandozone, die Commander-Steuer und der Commander-Schaden, wie der <commander>Commander-Ratgeber</commander> erklärt.
+rules-legal-title = Nur legale Züge, damit niemand nachschlagen muss
+rules-legal-body =
+    Die Engine berechnet in jedem Schritt die legalen Möglichkeiten, und der Tisch zeigt genau diese: die Zauber, die du wirken kannst, die Ziele, die sie wählen dürfen, die Angreifer und Blocker, die erklärt werden dürfen. Kosten bezahlst du in einem Bezahlfenster, in dem du Länder vormerkst, bevor irgendetwas getappt wird, und sie mit einem Klick zurücknimmst, bis du bezahlst. Du kannst mit der Maus spielen oder ganz mit der Tastatur.
+rules-fair-title = Fair durch Bauart
+rules-fair-body =
+    Online läuft die Partie auf dem Gateway, und dein Computer bekommt nur, was dein Platz sehen darf. Die Hände deiner Gegner und jede Bibliothek kommen als Anzahl an, nie als Karten, also kann ein verändertes Programm nicht spicken: Die Information ist einfach nicht da. Die Haus-KI spielt nach derselben Regel; nur ihre Stufe <ai>Seher</ai> erfährt mehr, und sie ist als unfair gekennzeichnet.
+rules-replay-title = Deterministisch und wiederholbar
+rules-replay-body =
+    Eine Partie ist deterministisch: Dieselben Züge ergeben dieselbe Partie. Deshalb lässt sich jede Partie als Wiederholung aufheben und von jedem Platz aus mit halber bis achtfacher Geschwindigkeit noch einmal ansehen, und deshalb trägt ein Fehlerbericht, aus dem Spiel mit F8 geschickt, alles in sich, um den Moment nachzuspielen, in dem es passiert ist.
+rules-cards-title = Wie viele Karten spielen
+rules-cards-body =
+    Baylee setzt die Karten von Magic eine nach der anderen um, jede gegen ihren gedruckten Regeltext geprüft, und die meisten spielen heute genau wie gedruckt. Die Zahlen unten sind die des neuesten Release. Zu den Sets, die vollständig spielen, gehören Alpha, Arabian Nights, Antiquities, Legends, The Dark und Fallen Empires.
+rules-limits-title = Wo sie noch zu kurz kommt
+rules-limits-body =
+    Noch nicht jede Karte ist im Pool, und einer Karte, die als teilweise umgesetzt markiert ist, fehlt noch eine Fähigkeit oder ein Randfall. Karten über Ante, Geschicklichkeit und Unterspiele werden nie gebaut. Wenn etwas anders spielt, als die Regeln sagen, drück im Spiel F8: Der Bericht trägt die Partie in sich, und die Karte wird für alle repariert.
+rules-q1 = Setzt Baylee alle Regeln von Magic durch?
+rules-a1 = Es folgt den Comprehensive Rules für jede Karte, die es spielen kann, und bietet nur Züge an, die die Regeln erlauben. Karten, die noch nicht umgesetzt sind, lassen sich nicht in ein Deck legen, das auf Legalität geprüft wird.
+rules-q2 = Was passiert, wenn eine Karte falsch spielt?
+rules-a2 = Drück im Spiel F8, um einen Bericht mit der Partie zu schicken. Die Engine ist deterministisch, also lässt sich der Moment genau nachspielen und die Karte reparieren.
+rules-q3 = Kann ein Spieler mit einem veränderten Client schummeln?
+rules-a3 = Nicht durch Hinsehen: Online führt das Gateway die Partie und schickt jedem Computer nur, was sein Platz sehen darf, und es prüft jeden Zug gegen die Regeln.
+
+## /deck-builder
+title-deck-builder = Kostenloser MTG-Deckbuilder mit Legalitätsprüfung
+desc-deck-builder = Baue Decks für Magic: The Gathering in Baylee: jede spielbare Karte beim Tippen durchsuchen, Manakurve und Statistik, Legalitätsprüfung, Import aus Moxfield. Kostenlos, offline.
+deck-crumb = Deckbuilder
+deck-eyebrow = Der Deckbuilder
+deck-title = Ein Deckbuilder für Magic: The Gathering
+deck-lead = Durchsuch beim Tippen jede Karte, die Baylee spielen kann, sieh deine Kurve und deine Farben, prüf das Deck gegen sein Format und setz dich damit an einen Tisch, offline oder online, kostenlos.
+deck-search-title = Suchen, wie Spieler suchen
+deck-search-body =
+    Tipp ein paar Wörter, und der Pool wird beim Tippen kleiner. Das Suchfeld versteht die Syntax, die Spieler von den großen Kartensuchseiten kennen: <code>t:creature</code> für einen Typ, <code>c:wu</code> für Farben, <code>id:</code> für eine Farbidentität, <code>mv=3</code> für den Manawert, <code>o:</code> für Regeltext, <code>pow</code>, <code>tou</code> und <code>loy</code>, <code>r:</code> für die Seltenheit, <code>s:</code> für ein Set, <code>f:modern</code> für ein Format, <code>banned:</code> und <code>restricted:</code> sowie <code>is:commander</code>. Verbinde sie mit <code>or</code>, Klammern und einem Minus zum Ausschließen.
+
+    Die Suche findet in der Sprache des Clients und auf Englisch, und Kartentexte lassen sich in bis zu 19 Sprachen lesen, wenn das Gateway den Kartenkatalog hat.
+deck-stats-title = Kurve, Farben und eine Probehand
+deck-stats-body =
+    Die Statistik zeigt die Manakurve, wie sich die Farbsymbole verteilen, wie viele Karten jedes Typs das Deck hat und seinen Anteil an Ländern. <b>Sieben ziehen</b> teilt eine Beispiel-Starthand aus, so oft du willst.
+deck-legal-title = Legal, oder was fehlt
+deck-legal-body =
+    Nach jeder Änderung sagt der Builder, ob das Deck in seinem Format legal ist, und wenn nicht, was das Problem ist: eine gebannte Karte, ein Exemplar zu viel, eine Karte außerhalb der Farbidentität des Commanders, zu wenige Karten. Ein Deck, das noch nicht legal ist, lässt sich immer speichern. Die offiziellen Bannlisten jedes Formats sind dabei, und du kannst eigene Listen führen, bis zu 50, für die Hausregeln eurer Runde; der Gastgeber eines Tisches wählt, nach welcher Liste er spielt.
+deck-import-title = Importieren und exportieren
+deck-import-body =
+    Füg eine Deckliste als Text ein: den Export von Moxfield, Zeilen wie „1 Lightning Bolt“ oder „4x Counterspell“, Abschnittsüberschriften für Commander und Sideboard. Baylee liest auch sein eigenes Textformat, JSON und YAML und exportiert in alle davon. Decks von Webseiten holt es nicht selbst: Kopier die Liste dort und füg sie hier ein.
+
+    Oder beginn mit einem vorgefertigten Deck: Die, deren Karten alle spielbar sind, werden als Vorlagen angeboten.
+deck-offline-title = Offline, kostenlos, auf deinem Computer
+deck-offline-body =
+    Der Deckbuilder braucht weder einen Account noch eine Internetverbindung, und jede Karte, die Baylee spielen kann, ist darin: Es gibt keine Sammlung zu kaufen oder freizuschalten. Nimm ein neues Deck direkt mit an einen Tisch gegen die <ai>Haus-KI</ai> oder in eine Partie mit Freunden.
+deck-q1 = Ist der Deckbuilder von Baylee kostenlos?
+deck-q1-a = Ja, und jede Karte, die Baylee spielen kann, ist darin; nichts wird gekauft oder freigeschaltet.
+deck-q2 = Kann ich mein Deck aus Moxfield importieren?
+deck-q2-a = Ja. Exportier das Deck auf Moxfield als Text und füg es in den Deckbuilder ein; Zeilen wie „4x Kartenname“ funktionieren auch.
+deck-q3 = Prüft der Deckbuilder Commander-Decks?
+deck-q3-a = Ja: 100 Karten mit den Commandern, von jeder Karte außer Standardländern nur eine, und jede Karte innerhalb der Farbidentität der Commander, die Rückseiten eingeschlossen.
+
+## /cards
+title-cards = Welche MTG-Karten und Sets in Baylee spielen, Set für Set
+desc-cards = Wie viele Karten von Magic: The Gathering Baylee spielt, Set für Set von Alpha bis zum neuesten: getestete, generierte und teilweise umgesetzte Karten, mit jedem Release neu.
+sets-crumb = Karten und Sets
+sets-eyebrow = Die Karten
+sets-title = Welche Magic-Karten Baylee spielt, Set für Set
+sets-lead = Baylee setzt die Karten von Magic eine nach der anderen um. Diese Seite zeigt, wo jedes Set im neuesten Release steht: wie viele seiner Karten spielen und welche Sets vollständig spielen.
+sets-how-title = Wie eine Karte in Baylee kommt
+sets-how-body =
+    Der Regeltext jeder Karte wird in der eigenen Kartensprache der Engine geschrieben und gegen die gedruckte Karte geprüft. Eine Karte gilt als <b>umgesetzt</b>, wenn jede ihrer Regeln funktioniert und von Hand getestet ist, und als <b>generiert</b>, wenn Baylees Generator sie aus dem Regeltext geschrieben hat und jeder ihrer Sätze gelesen wurde, es aber noch keinen eigenen Test gibt; beide spielen wie gedruckt. Eine <b>teilweise umgesetzte</b> Karte ist spielbar, aber eine ihrer Fähigkeiten oder ein Randfall fehlt noch.
+
+    Karten über Ante, Geschicklichkeit oder Unterspiele werden nie gebaut, und ein Set gilt als vollständig, wenn jede andere seiner Karten spielt. Der <rules>Ratgeber zur Regel-Engine</rules> erzählt, was die Engine mit ihnen macht.
+sets-missing-title = Dir fehlt eine Karte?
+sets-missing-body =
+    Die meisten Sets wachsen mit jedem Release, und ein Release kommt alle paar Tage. Wenn eine Karte deines Decks fehlt oder falsch spielt, drück im Spiel F8 oder eröffne ein Issue auf <source>GitHub</source>: Der Bericht sagt, welche Karte, und das nächste Release hat sie oft schon. Im <deckbuilder>Deckbuilder</deckbuilder> findet <code>is:playable</code> die Karten, die heute spielen.
+sets-table-title = Jedes Set
+sets-table-lead = Das neueste zuerst, wie Release { $tag } sie am { $date } gezählt hat. Ein als vollständig markiertes Set spielt jede Karte, die sich bauen lässt.
+sets-col-set = Set
+sets-col-released = Erschienen
+sets-col-playable = Spielbare Karten
+sets-col-share = Anteil
+sets-of = { $playable } von { $total }
+sets-complete = vollständig
+sets-q1 = Wie viele Magic-Karten unterstützt Baylee?
+sets-q1-a = Die meisten: Die Zahlen oben auf dieser Seite sagen, wie viele der Karten von Magic das neueste Release spielt, und die Tabelle zeigt es für jedes Set.
+sets-q2 = Welche Sets spielen vollständig?
+sets-q2-a = Die in der Tabelle als vollständig markierten. Zu den ersten gehörten Alpha, Arabian Nights, Antiquities, Legends, The Dark und Fallen Empires.
+sets-q3 = Wie oft kommen neue Karten dazu?
+sets-q3-a = Mit fast jedem Release, alle paar Tage. Der Client aktualisiert sich selbst, neue Karten kommen also, ohne dass du etwas von Hand herunterlädst.
+
+## /linux
+title-linux = MTG unter Linux: ein freies, natives Open-Source-Fanspiel
+desc-linux = Spiel Magic: The Gathering unter Linux mit Baylee: ein nativer Client für x86-64 und ARM64 als AppImage, .deb oder Archiv, offline gegen die KI oder online. Kostenlos, Open Source.
+linux-crumb = Linux
+linux-eyebrow = Linux
+linux-title = Magic: The Gathering unter Linux, nativ
+linux-lead = Baylee ist ein freies Open-Source-Fanspiel zu Magic: The Gathering, das nativ unter Linux läuft: kein Wine, kein Java, kein Browser-Tab. Commander und Duelle für bis zu acht Spieler, die Haus-KI offline und ein eigenes Gateway auf deinem eigenen Server.
+linux-native-title = Ein nativer Client, auch für Linux gemacht
+linux-native-body =
+    Baylee ist in Rust mit der Bevy-Engine geschrieben und zeichnet seinen 3D-Tisch mit Vulkan. Die Linux-Builds entstehen für x86-64 und ARM64 auf Ubuntu 22.04 und laufen auf jeder Distribution mit glibc 2.35 oder neuer, unter X11 oder Wayland. Linux ist kein Nachgedanke: Dasselbe Release erscheint für Linux, Windows und macOS am selben Tag.
+linux-install-title = Installieren: AppImage, .deb oder Archiv
+linux-install-body =
+    <download>Die Download-Seite</download> bietet drei Wege. Das <b>AppImage</b> braucht nur <code>chmod +x</code> und einen Doppelklick. Das <b>Debian-Paket</b> installierst du mit <code>sudo apt install ./baylee_*.deb</code>, und es zieht alles nach, was es sonst braucht. Das <b>Archiv</b> braucht gar keine Installation: entpacken und <code>baylee</code> starten.
+
+    Neben einem Vulkan-Treiber nutzt das Spiel die üblichen Bibliotheken eines Desktops: ALSA, udev, xkbcommon und die Client-Bibliothek von Wayland. Neben jeder Datei liegt eine Prüfsumme <code>.sha256</code>, und ein installierter Client aktualisiert sich aus signierten Archiven und prüft die Signatur, bevor er etwas ersetzt.
+linux-play-title = Alles, was die anderen Systeme haben
+linux-play-body =
+    Unter Linux ist Baylee dasselbe Spiel wie überall: der <deckbuilder>Deckbuilder</deckbuilder>, Partien gegen die <ai>Haus-KI</ai> offline und ohne Account, <commander>Commander</commander> für zwei bis acht, Online-Tische mit Freunden und einem Ende-zu-Ende-verschlüsselten Chat und das <ranked>Ranglistenspiel</ranked>. Spieler unter Linux, Windows und macOS sitzen an denselben Tischen.
+linux-server-title = Ein eigenes Gateway auf deinem eigenen Server
+linux-server-body =
+    Online-Tische leben auf Gateways, und ein Gateway ist ein Linux-Serverprogramm: das Gateway mit PostgreSQL, ein Agent und der Engine-Server, alles aus Baylees offenem Quellcode gebaut. <host>Ein eigenes zu betreiben</host> braucht ein paar Befehle, und eure Runde spielt auf ihrem eigenen Server, im Verzeichnis von Baylee gelistet, sobald es freigegeben ist, oder nur für euch.
+linux-q1 = Läuft Baylee unter Linux?
+linux-q1-a = Ja, nativ, auf x86-64 und ARM64, als AppImage, Debian-Paket oder Archiv. Es braucht glibc 2.35 oder neuer und einen Vulkan-Treiber.
+linux-q2 = Brauche ich Wine, Java oder Steam?
+linux-q2-a = Nein. Baylee ist ein natives Linux-Programm; es braucht nur die Bibliotheken eines Desktops und einen Vulkan-Treiber.
+linux-q3 = Auf welchen Distributionen läuft es?
+linux-q3-a = Auf jeder Distribution mit glibc 2.35 oder neuer, also Ubuntu 22.04 und später und den gleich alten Distributionen, unter X11 oder Wayland.

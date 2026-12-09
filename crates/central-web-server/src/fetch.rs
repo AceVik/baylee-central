@@ -21,7 +21,7 @@ use central_api::gateway::{GatewayListing, validate_origin};
 use central_api::wire::{Request, Response};
 use central_web::data::{
     Activity, CardStats, CardStatus, Funding, Gateway, Monthly, Once, Release, ReleaseFile, Repo,
-    classify,
+    SetCoverage, classify,
 };
 use central_web::site::Snapshot;
 use serde::Deserialize;
@@ -243,6 +243,56 @@ struct SetsFile {
     corpus: u64,
     generated_at: String,
     totals: Totals,
+    #[serde(default)]
+    sets: Vec<SetRow>,
+}
+
+/// One set as `sets.json` writes it; the counts it leaves out are none.
+#[derive(Deserialize)]
+struct SetRow {
+    code: String,
+    name: String,
+    released: String,
+    #[serde(default)]
+    implemented: u64,
+    #[serde(default)]
+    generated: u64,
+    #[serde(default)]
+    partial: u64,
+    #[serde(default)]
+    never: u64,
+    total: u64,
+}
+
+/// The sets a page may show, newest first: each checked on its own, a set
+/// that is not plain dropped, and none at all from a file that names more
+/// than a list can hold.
+fn coverage(rows: Vec<SetRow>) -> Vec<SetCoverage> {
+    if rows.len() > SetCoverage::MOST {
+        return Vec::new();
+    }
+    let mut sets: Vec<SetCoverage> = rows
+        .into_iter()
+        .filter_map(|row| {
+            SetCoverage {
+                code: row.code,
+                name: row.name,
+                released: row.released,
+                implemented: row.implemented,
+                generated: row.generated,
+                partial: row.partial,
+                never: row.never,
+                total: row.total,
+            }
+            .checked()
+        })
+        .collect();
+    sets.sort_by(|a, b| {
+        b.released
+            .cmp(&a.released)
+            .then_with(|| a.name.cmp(&b.name))
+    });
+    sets
 }
 
 fn cards(agent: &ureq::Agent, tag: &str) -> Option<CardStatus> {
@@ -256,6 +306,7 @@ fn cards(agent: &ureq::Agent, tag: &str) -> Option<CardStatus> {
         },
         tag: tag.to_owned(),
         date: sets.generated_at.get(..10).unwrap_or("").to_owned(),
+        sets: coverage(sets.sets),
     })
 }
 
@@ -871,6 +922,60 @@ mod tests {
             since: "<b>today</b>".into(),
         });
         assert_eq!(donated(dated), None);
+    }
+
+    fn row(code: &str, name: &str, released: &str, counts: [u64; 5]) -> SetRow {
+        let [implemented, generated, partial, never, total] = counts;
+        SetRow {
+            code: code.into(),
+            name: name.into(),
+            released: released.into(),
+            implemented,
+            generated,
+            partial,
+            never,
+            total,
+        }
+    }
+
+    #[test]
+    fn a_set_is_shown_only_as_plain_as_the_page_needs_it() {
+        let sets = coverage(vec![
+            row(
+                "lea",
+                "Limited Edition Alpha",
+                "1993-08-05",
+                [286, 0, 0, 4, 290],
+            ),
+            row("ice", "Ice Age", "1995-06-03", [300, 25, 0, 4, 383]),
+            row("new", "A Newer Set", "2026-11-20", [10, 5, 1, 0, 300]),
+            // counts beyond the total, a name with a line break, a code with
+            // a slash, a date that is none: each left out on its own
+            row("bad", "Too Many", "2000-01-01", [10, 0, 0, 0, 9]),
+            row("brk", "Two\nLines", "2000-01-01", [1, 0, 0, 0, 1]),
+            row("a/b", "Slash", "2000-01-01", [1, 0, 0, 0, 1]),
+            row("day", "No Day", "soon", [1, 0, 0, 0, 1]),
+        ]);
+        let codes: Vec<&str> = sets.iter().map(|set| set.code.as_str()).collect();
+        assert_eq!(
+            codes,
+            ["new", "ice", "lea"],
+            "newest first, the rest dropped"
+        );
+        assert!(
+            sets[2].complete(),
+            "Alpha: every card that can be built plays"
+        );
+        assert!(!sets[1].complete());
+        assert!(
+            !sets[0].complete(),
+            "a partly implemented card is not complete"
+        );
+        assert_eq!(sets[0].playable(), 16);
+        let many = (0..=SetCoverage::MOST)
+            .map(|at| row(&format!("s{at}"), "Set", "2000-01-01", [0, 0, 0, 0, 1]))
+            .collect();
+        assert!(coverage(many).is_empty(), "too long a list is no list");
     }
 
     #[test]
