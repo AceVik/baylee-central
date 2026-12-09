@@ -1,6 +1,7 @@
 # Legal notice (Impressum), privacy notice, terms page, fan content, and machine-translation notices.
 
 fan-content = Baylee é um conteúdo de fã não oficial permitido sob a <policy>política de conteúdo de fãs</policy>. Não aprovado/apoiado pela Wizards. Porções do material usado são propriedade da Wizards of the Coast. ©Wizards of the Coast LLC.
+fan-unaffiliated = O Baylee não é oficial e não é afiliado à Wizards of the Coast nem à Hasbro.
 title-impressum = Aviso legal
 desc-impressum = Quem opera o baylee.app (§ 5 DDG).
 title-privacy = Aviso de privacidade
@@ -26,11 +27,15 @@ impressum-responsible = Responsável pelo conteúdo: a pessoa indicada acima.
 impressum-dispute = Não somos obrigados nem dispostos a participar de procedimentos de resolução de conflitos perante uma junta de arbitragem de consumo.
 fc-title = Conteúdo de fã não oficial
 fc-eyebrow = Conteúdo de fã
-fc-lead = O Baylee é um projeto de fã. Ele é permitido sob a política de conteúdo de fãs da Wizards of the Coast, que define as regras que ele segue.
+fc-lead = O Baylee é um projeto de fã não oficial e não é afiliado à Wizards of the Coast. Esta página explica o que isso significa e como titulares de direitos podem nos contatar.
 fc-notice-title = O aviso em todas as páginas
 fc-means-title = O que isso significa
 fc-means = O Baylee não é feito, aprovado nem apoiado pela Wizards of the Coast. Magic: The Gathering, os nomes de seus cards, os nomes de suas coleções, as imagens dos cards e os símbolos de mana são propriedade da Wizards of the Coast LLC. O Baylee é gratuito para todos: não há acesso pago, nem recurso pago, nem cadastro por e-mail.
 fc-images = O jogo e, quando conectado ao chat com as prévias ativadas, a prévia de cards mostram imagens do Scryfall, sem alterações e com o crédito do artista. Nenhuma imagem de card é carregada em páginas públicas nem para edições Universes Beyond. Os dados e as imagens dos cards são fornecidos pelo Scryfall, e o Baylee não é afiliado ao Scryfall.
+fc-rights-title = Para titulares de direitos
+fc-rights = Se você tem direitos sobre algo que aparece em uma das nossas páginas ou em um dos nossos serviços e acredita que os violamos, escreva para nós pelo <contact>formulário de contato</contact> ou para o endereço do <impressum>aviso legal</impressum>. Diga do que se trata e onde está (por exemplo, o endereço da página), qual direito é afetado e como podemos falar com você. Analisamos cada aviso com rapidez e, se ele for plausível, tiramos do ar sem demora o que ele contesta, se necessário antes de a questão jurídica ser resolvida.
+fc-scope-title = Só o que nós mesmos operamos
+fc-scope = Só respondemos pelo que nós mesmos operamos ou publicamos: baylee.app, Baylee Central, nosso próprio gateway e os programas que lançamos. Só isso podemos alterar ou tirar do ar. O código-fonte do Baylee é público; cópias e derivados (forks), gateways de outras pessoas e outros servidores são operados por terceiros sob sua própria responsabilidade, e só os operadores respondem por eles. Podemos remover o gateway de outro operador do nosso diretório.
 fc-policy = <policy>Política de conteúdo de fãs</policy> da Wizards of the Coast
 privacy-title = Aviso de privacidade
 privacy-lead = O que este site e o Baylee Central processam sobre você, por quê, com qual base legal e por quanto tempo.

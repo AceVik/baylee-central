@@ -1,5 +1,5 @@
-<!-- version: 2026-11-25 -->
-<!-- updated: 2026-11-26 -->
+<!-- version: 2026-12-09 -->
+<!-- updated: 2026-12-09 -->
 
 # Terms of use for Baylee accounts
 
@@ -13,7 +13,8 @@ legally binding.*
 
 ## 1. What Baylee Central is
 
-Baylee is a free, non-commercial fan project: a card-game client, game
+Baylee is a free, non-commercial and unofficial fan project that is not
+affiliated with Wizards of the Coast (section 8): a card-game client, game
 servers ("gateways") and Baylee Central. Baylee Central gives you:
 
 - an account to sign in to the Baylee client and the website, and to play
@@ -76,8 +77,11 @@ before they reach us. We cannot read them. As a result:
 2. **Your own gateways.** By listing a gateway you confirm that you may run
    it, that its address is yours, and that you meet the legal obligations of
    running it (for example a legal notice, a privacy notice and terms of
-   use). A gateway appears in the directory only after we approve it. We may
-   refuse or withdraw approval if a gateway breaks these terms or the law.
+   use). You are responsible for your gateway and for everything that
+   happens on it, including that it infringes no third party's rights. A
+   gateway appears in the directory only after we approve it. We may refuse
+   or withdraw approval if a gateway breaks these terms or the law, or if a
+   rights holder objects to it in a comprehensible way (section 8 no. 3).
 
 ## 4a. Ranked play
 
@@ -128,7 +132,7 @@ You may not use Baylee to
   happens to their data; using our service is reserved to the official
   clients;
 - suggest that a service or program is an official part of Baylee when it
-  is not.
+  is not, or that Baylee is affiliated with Wizards of the Coast.
 
 ## 6. Your content
 
@@ -154,21 +158,59 @@ object, and we decide again on your objection.
    an extent proportionate to the breach. We give reasons and, where
    possible, hear you first. For serious breaches we may act immediately.
 3. We may discontinue the service as a whole. We announce this at least four
-   weeks in advance so you can save your data.
+   weeks in advance so you can save your data. Without this notice we may
+   restrict or discontinue the service in whole or in part only for good
+   cause, such as a rights holder's demand (section 8 no. 5), an order of an
+   authority or a court, or a security incident. Even then we give you the
+   chance to save your data where that is possible.
 
-## 8. Fan content
+## 8. Unofficial fan project and third-party rights
 
-Baylee is unofficial Fan Content permitted under the Fan Content Policy of
-Wizards of the Coast. It is not approved or endorsed by Wizards of the
-Coast. Portions of the materials used are property of Wizards of the Coast.
-© Wizards of the Coast LLC.
+1. **Fan content.** Baylee is unofficial Fan Content permitted under the
+   Fan Content Policy of Wizards of the Coast. It is not approved or
+   endorsed by Wizards of the Coast. Portions of the materials used are
+   property of Wizards of the Coast. © Wizards of the Coast LLC.
+2. **No affiliation with Wizards of the Coast.** Baylee is not affiliated
+   with Wizards of the Coast LLC or Hasbro, Inc., and is not operated,
+   reviewed, approved or endorsed by them. Magic: The Gathering, card
+   names, rules texts, card images and symbols are property of Wizards of
+   the Coast. We name them only to describe what Baylee is for. You acquire
+   no rights in them.
+3. **Notices from rights holders.** Anyone who believes that something in a
+   service we operate (no. 4) infringes their rights can write to us at the
+   contact details in the [legal notice](https://baylee.app/impressum) or
+   through the contact form. We examine every such notice promptly. If it
+   is comprehensible, we take what it objects to offline or block access to
+   it without delay, if necessary before the legal question is finally
+   settled. What a notice should contain is described on the page
+   [Unofficial Fan Content](https://baylee.app/fan-content).
+4. **What we are responsible for.** We are responsible only for the
+   services and programs we operate or publish ourselves: baylee.app,
+   central.baylee.app, our own gateway and the Baylee programs we release
+   ourselves. Only these can we change, restrict or take offline. Baylee's
+   source code is public, and parts of it may be copied, changed and run by
+   others under their licence. Copies and derivatives (forks), other
+   people's gateways, servers and websites, and modified programs are run by
+   others on their own responsibility. We do not control them and cannot
+   take them offline; their operators alone are responsible for them,
+   including for how they treat the rights of third parties. We can remove
+   another operator's gateway from our directory (section 4 no. 2).
+5. **Changes on demand.** Wizards of the Coast may restrict the use of its
+   material in fan content at any time. If a rights holder, an authority or
+   a court demands it, or if it is otherwise legally required, we may remove
+   content and restrict or discontinue the service in whole or in part, if
+   necessary without the notice in section 7 no. 3.
 
 ## 9. Liability
 
-Because the service is free of charge, we are liable only for intent and
-gross negligence. This does not limit our liability for injury to life, body
-or health, under the Product Liability Act, or for defects concealed with
-intent to deceive.
+1. Because the service is free of charge, we are liable only for intent and
+   gross negligence. This does not limit our liability for injury to life,
+   body or health, under the Product Liability Act, or for defects concealed
+   with intent to deceive.
+2. Services, programs and content that we do not operate or publish
+   ourselves (section 8 no. 4), such as other people's gateways, forks and
+   copies, are not part of our service. We do not adopt their content as our
+   own and are not responsible for them.
 
 ## 10. Changes to these terms
 

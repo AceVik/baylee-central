@@ -1,6 +1,7 @@
 # Legal notice (Impressum), privacy notice, terms page, fan content, and machine-translation notices.
 
 fan-content = Baylee는 <policy>팬 콘텐츠 정책</policy>에 따라 허가된 비공식 팬 콘텐츠임. 위저즈에 의해 허가/보증되지 않음. 사용된 자료 중 일부는 위저즈오브더코스트의 자산임. ©Wizards of the Coast LLC.
+fan-unaffiliated = Baylee는 비공식이며 Wizards of the Coast나 Hasbro와 관련이 없어요.
 title-impressum = 법적 고지
 desc-impressum = baylee.app을 운영하는 사람 (독일 디지털서비스법 § 5 DDG).
 title-privacy = 개인정보 처리방침
@@ -26,11 +27,15 @@ impressum-responsible = 콘텐츠 책임자: 위에 적힌 사람.
 impressum-dispute = 우리는 소비자 중재 기구의 분쟁 해결 절차에 참여할 의무도 의사도 없어요.
 fc-title = 비공식 팬 콘텐츠
 fc-eyebrow = 팬 콘텐츠
-fc-lead = Baylee는 팬 프로젝트예요. Wizards of the Coast의 팬 콘텐츠 정책에 따라 허가되었으며, 그 정책이 정한 규칙을 따라요.
+fc-lead = Baylee는 비공식 팬 프로젝트이며 Wizards of the Coast와 관련이 없어요. 이 페이지에서는 그 의미와 권리자가 저희에게 연락하는 방법을 알려 드려요.
 fc-notice-title = 모든 페이지에 있는 고지
 fc-means-title = 그 의미
 fc-means = Baylee는 Wizards of the Coast가 만들거나 허가하거나 보증한 것이 아니에요. Magic: The Gathering과 그 카드 이름, 세트 이름, 카드 이미지, 마나 기호는 Wizards of the Coast LLC의 자산이에요. Baylee는 누구에게나 무료예요. 유료 장벽도, 유료 기능도, 이메일 등록도 없어요.
 fc-images = 게임과(로그인 후 채팅에서 카드 미리 보기를 켠 경우) 카드 미리 보기는 Scryfall의 카드 이미지를 변형 없이 아티스트 표기와 함께 보여 줘요. 공개 페이지와 Universes Beyond 인쇄본에서는 카드 이미지를 불러오지 않아요. 카드 데이터와 이미지는 Scryfall이 제공하며, Baylee는 Scryfall과 제휴 관계가 아니에요.
+fc-rights-title = 권리자분들께
+fc-rights = 저희 페이지나 서비스에 나오는 무언가에 권리를 가지고 계시고 저희가 그 권리를 침해한다고 생각하시면, <contact>문의 양식</contact>이나 <impressum>법적 고지</impressum>에 적힌 주소로 연락해 주세요. 무엇이 어디에 있는지(예: 페이지 주소), 어떤 권리가 관련되는지, 어떻게 연락드리면 되는지 알려 주세요. 모든 신고를 신속히 검토하고, 타당하면 필요한 경우 법적 판단이 나기 전이라도 문제 된 내용을 지체 없이 내려요.
+fc-scope-title = 저희가 직접 운영하는 것만
+fc-scope = 저희는 직접 운영하거나 공개하는 것에만 책임을 져요: baylee.app, Baylee Central, 저희 게이트웨이, 저희가 배포하는 프로그램이에요. 저희가 바꾸거나 내릴 수 있는 것도 이것뿐이에요. Baylee의 소스 코드는 공개되어 있어요. 복사본과 파생물(포크), 다른 사람의 게이트웨이와 다른 서버는 각자 자기 책임으로 운영하며, 그 책임은 운영자에게만 있어요. 다른 운영자의 게이트웨이는 저희 디렉터리에서 뺄 수 있어요.
 fc-policy = Wizards of the Coast의 <policy>팬 콘텐츠 정책</policy>
 privacy-title = 개인정보 처리방침
 privacy-lead = 이 사이트와 Baylee Central이 어떤 정보를 왜, 어떤 법적 근거로, 얼마나 오래 처리하는지 안내해요.

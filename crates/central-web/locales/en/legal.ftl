@@ -1,6 +1,7 @@
 # Legal notice (Impressum), privacy notice, terms page, fan content, and machine-translation notices.
 
 fan-content = Baylee is unofficial Fan Content permitted under the <policy>Fan Content Policy</policy>. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.
+fan-unaffiliated = Baylee is unofficial and not affiliated with Wizards of the Coast or Hasbro.
 title-impressum = Legal notice
 desc-impressum = Who runs baylee.app (§ 5 DDG).
 title-privacy = Privacy notice
@@ -26,11 +27,15 @@ impressum-responsible = Responsible for the content: the person named above.
 impressum-dispute = We are neither obliged nor willing to take part in dispute resolution proceedings before a consumer arbitration board.
 fc-title = Unofficial Fan Content
 fc-eyebrow = Fan content
-fc-lead = Baylee is a fan project. It is permitted under Wizards of the Coast's Fan Content Policy, which sets the rules it follows.
+fc-lead = Baylee is an unofficial fan project and not affiliated with Wizards of the Coast. This page says what that means and how rights holders reach us.
 fc-notice-title = The notice on every page
 fc-means-title = What this means
 fc-means = Baylee is not made, approved or endorsed by Wizards of the Coast. Magic: The Gathering, its card names, set names, card images and mana symbols are property of Wizards of the Coast LLC. Baylee is free for everyone: there is no paywall, no paid feature and no registration by e-mail.
 fc-images = The game and, when signed in to chat with card previews enabled, chat card previews show unaltered card images from Scryfall with artist credit. No card images are loaded on public pages or for Universes Beyond prints. Card data and images are provided by Scryfall, and Baylee is not affiliated with Scryfall.
+fc-rights-title = For rights holders
+fc-rights = If you hold rights in something that appears on one of our pages or in one of our services and believe we infringe them, write to us through the <contact>contact form</contact> or at the address in the <impressum>legal notice</impressum>. Say what it is and where (for example the page's address), which right is affected and how we can reach you. We examine every notice promptly, and if it is comprehensible we take what it objects to offline without delay, if necessary before the legal question is settled.
+fc-scope-title = Only what we run ourselves
+fc-scope = We are responsible only for what we run or publish ourselves: baylee.app, Baylee Central, our own gateway and the programs we release. Only these can we change or take offline. Baylee's source code is public; copies and derivatives (forks), other people's gateways and other servers are run by others on their own responsibility, and their operators alone answer for them. We can remove another operator's gateway from our directory.
 fc-policy = Wizards of the Coast's <policy>Fan Content Policy</policy>
 privacy-title = Privacy notice
 privacy-lead = What this site and Baylee Central process about you, why, on which legal basis and for how long.

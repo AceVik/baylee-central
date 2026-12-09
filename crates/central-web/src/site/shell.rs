@@ -925,7 +925,7 @@ fn footer(page: Page, cx: &Context<'_>) -> impl IntoView + use<> {
                 </div>
                 <div class="foot-bottom">
                     <div class="foot-notices">
-                        <p>{fan}</p>
+                        <p>{fan}" "{words::fan_unaffiliated(lang)}</p>
                         {machine}
                     </div>
                     <div class="foot-colophon">
