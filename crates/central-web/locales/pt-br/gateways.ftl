@@ -1,8 +1,8 @@
 # Public gateway directory, self-hosting guide, FAQ, contact, reports, and donations.
 
-title-gateways = Gateways do Baylee: os servidores das mesas de MTG online
+title-gateways = Gateways do Baylee: os servidores das mesas online
 desc-gateways = O diretório público dos gateways do Baylee, os servidores das mesas online de Magic: The Gathering, com quem joga agora, e como executar o seu próprio.
-title-faq = FAQ do Baylee: jogo de MTG grátis, Commander, IA, contas
+title-faq = FAQ do Baylee: o fan game grátis, Commander, IA, contas
 desc-faq = Respostas sobre o Baylee, o jogo de fã gratuito de Magic: The Gathering: custo, Commander e formatos, IA, idiomas, jogo online, contas e dados.
 title-contact = Contato
 desc-contact = Escreva para a pessoa por trás do Baylee ou informe um erro.

@@ -1,7 +1,7 @@
 # 랭크전 순위표(/ranked): 페이지, 막대, 목록, 그리고 각 상태.
 
 nav-ranked = 랭킹
-title-ranked = MTG 랭크전 순위표: 시즌별 Elo
+title-ranked = 랭크전 순위표: 시즌별 Elo
 desc-ranked = 매직: 더 개더링 팬 게임 Baylee의 공개 랭크전 순위표. 스탠더드, Baylee Highlander, 커맨더를 시즌·리그별 Elo와 승패로.
 ranked-eyebrow = 랭크전
 ranked-title = 순위표

@@ -1,7 +1,7 @@
 # 排位赛排行榜（/ranked）：页面、工具栏、榜单及各种状态的文字。
 
 nav-ranked = 排行榜
-title-ranked = MTG 排位赛排行榜：各赛季 Elo
+title-ranked = 排位赛排行榜：各赛季 Elo
 desc-ranked = 《Magic: The Gathering》爱好者游戏 Baylee 的公开排位榜：标准、Baylee Highlander、指挥官，按赛季列出 Elo 与胜负。
 ranked-eyebrow = 排位赛
 ranked-title = 排行榜

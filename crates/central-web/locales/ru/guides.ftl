@@ -98,11 +98,11 @@ vsai-q4 = Умеет ли ИИ играть в Commander?
 vsai-q4-a = Да. Любое место за столом Commander, от двух до восьми игроков, может занять встроенный ИИ со своим уровнем.
 
 ## /formats
-title-formats = Форматы MTG: Commander, Standard, Highlander, казуал
+title-formats = Commander, Standard, Highlander и не только: форматы в Baylee
 desc-formats = Какие форматы Magic: The Gathering доступны в Baylee: Commander, Standard, Baylee Highlander и казуальные столы, с проверкой легальности для Modern, Pauper и других.
 formats-crumb = Форматы
 formats-eyebrow = Форматы
-formats-title = Форматы Magic: The Gathering в Baylee
+formats-title = Все форматы, в которые играют в Baylee
 formats-lead = Играйте любой колодой за казуальным столом, в Commander на два–восемь игроков или в трёх рейтинговых форматах: Standard, Baylee Highlander и Commander. Редактор колод проверяет колоду по названному вами формату ещё до того, как вы сядете за стол.
 formats-casual-title = Казуальные столы: любая колода, ваши домашние правила
 formats-casual-body =
@@ -134,7 +134,7 @@ formats-q3 = Есть ли драфт или запечатанные турни
 formats-a3 = Нет. Baylee рассчитана на собранные колоды; бустеров, которые можно вскрыть, здесь нет.
 
 ## /rules
-title-rules = Движок правил MTG: каждое правило проверяется за вас
+title-rules = Движок правил, который проверяет каждое правило за вас
 desc-rules = Движок правил Baylee следует правилам Magic: The Gathering: приоритет, стек, слои, способности и бой проверяются на каждом шаге. Бесплатно, открытый код.
 rules-crumb = Движок правил
 rules-eyebrow = Движок правил
@@ -201,7 +201,7 @@ deck-q3 = Проверяет ли редактор колод колоды Comma
 deck-q3-a = Да: 100 карт вместе с коммандерами, по одной копии каждой карты, кроме базовых земель, и все карты в пределах цветовой идентичности коммандеров, включая обратные стороны.
 
 ## /cards
-title-cards = Какие карты MTG играют в Baylee, по сетам
+title-cards = Какие карты и сеты играют в Baylee, по сетам
 desc-cards = Сколько карт Magic: The Gathering играет в Baylee по сетам, от Alpha до новейшего: проверенные, сгенерированные и частично реализованные карты, с каждым релизом.
 sets-crumb = Карты и сеты
 sets-eyebrow = Карты
@@ -231,11 +231,11 @@ sets-q3 = Как часто появляются новые карты?
 sets-q3-a = Почти с каждым релизом, раз в несколько дней. Клиент обновляется сам, так что новые карты приходят без ручной загрузки.
 
 ## /linux
-title-linux = MTG на Linux: бесплатная нативная игра с открытым кодом
+title-linux = Linux: нативная бесплатная фанатская игра по Magic: The Gathering
 desc-linux = Играйте в Magic: The Gathering на Linux с Baylee: нативный клиент для x86-64 и ARM64 (AppImage, .deb, архив), офлайн против ИИ или онлайн. Бесплатно, код открыт.
 linux-crumb = Linux
 linux-eyebrow = Linux
-linux-title = Magic: The Gathering на Linux, нативно
+linux-title = Baylee на Linux, нативно
 linux-lead = Baylee — бесплатная фанатская игра по Magic: The Gathering с открытым кодом, которая работает на Linux нативно: без Wine, без Java, без вкладки браузера. Commander и дуэли до восьми игроков, встроенный ИИ офлайн и собственный Gateway на вашем сервере.
 linux-native-title = Нативный клиент, сделанный в том числе для Linux
 linux-native-body =
@@ -259,7 +259,7 @@ linux-q3 = В каких дистрибутивах он работает?
 linux-q3-a = В любом дистрибутиве с glibc 2.35 или новее, то есть в Ubuntu 22.04 и позднее и в дистрибутивах того же возраста, под X11 или Wayland.
 
 ## /standard
-title-standard = Играть в Standard (MTG) бесплатно на ПК: рейтинг и ИИ
+title-standard = Играть в Standard бесплатно на ПК: рейтинг и ИИ
 desc-standard = Играйте в Standard по Magic: The Gathering в Baylee: колоды из 60 карт с проверкой по банлисту, дуэли с людьми или ИИ, рейтинговая лестница с Elo. Бесплатно.
 standard-crumb = Standard
 standard-eyebrow = Standard
@@ -285,7 +285,7 @@ standard-q3 = Можно ли играть в рейтинговый Standard?
 standard-q3-a = Да, с бесплатным аккаунтом Baylee: дуэли один на один с Elo для вас и для вашей колоды, сезоны и публичные таблицы лидеров.
 
 ## /highlander
-title-highlander = Baylee Highlander: синглтон-дуэли MTG на 100 карт
+title-highlander = Baylee Highlander: синглтон-дуэли на 100 карт
 desc-highlander = Baylee Highlander — синглтон-формат дуэлей по Magic: The Gathering: 100 разных карт, пул карт Vintage, 20 жизней, рейтинг или игра против ИИ. Бесплатно в Baylee.
 highlander-crumb = Highlander
 highlander-eyebrow = Baylee Highlander

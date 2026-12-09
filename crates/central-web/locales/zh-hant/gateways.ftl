@@ -1,8 +1,8 @@
 # Public gateway directory, self-hosting guide, FAQ, contact, reports, and donations.
 
-title-gateways = Baylee Gateways：MTG 線上牌桌的伺服器
+title-gateways = Baylee Gateways：線上牌桌的伺服器
 desc-gateways = Baylee Gateways 的公開目錄。Gateway 是《Magic: The Gathering》線上牌桌所在的伺服器，也說明如何自行架設。
-title-faq = Baylee 常見問題：免費 MTG 遊戲、指揮官、AI、帳號
+title-faq = Baylee 常見問題：免費同好遊戲、指揮官、AI、帳號
 desc-faq = 關於免費《Magic: The Gathering》同好遊戲 Baylee 的解答：費用、指揮官與賽制、AI、語言、線上遊玩、帳號與資料。
 title-contact = 聯絡
 desc-contact = 寫信給 Baylee 背後的那個人，或回報錯誤。

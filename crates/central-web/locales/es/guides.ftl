@@ -98,11 +98,11 @@ vsai-q4 = ¿Sabe jugar la IA a Commander?
 vsai-q4-a = Sí. Cualquier asiento de una mesa de Commander, de dos a ocho jugadores, puede ocuparlo la IA de la casa con su propio nivel.
 
 ## /formats
-title-formats = Formatos de MTG: Commander, Standard, Highlander, casual
+title-formats = Commander, Standard, Highlander y más: los formatos de Baylee
 desc-formats = Qué formatos de Magic: The Gathering juegas en Baylee: Commander, Standard, Baylee Highlander y mesas casual, con legalidad comprobada para Modern, Pauper y más.
 formats-crumb = Formatos
 formats-eyebrow = Formatos
-formats-title = Los formatos de Magic: The Gathering en Baylee
+formats-title = Todos los formatos de Baylee
 formats-lead = Juega cualquier mazo en una mesa casual, Commander de dos a ocho jugadores, o los tres formatos clasificatorios: Standard, Baylee Highlander y Commander. El constructor de mazos comprueba un mazo según el formato que indiques antes de que te sientes.
 formats-casual-title = Mesas casual: cualquier mazo, tus reglas de la casa
 formats-casual-body =
@@ -134,7 +134,7 @@ formats-q3 = ¿Hay eventos de draft o sellado?
 formats-a3 = No. Baylee es para mazos construidos; no hay sobres que abrir.
 
 ## /rules
-title-rules = Motor de reglas de MTG: cada regla comprobada por ti
+title-rules = Un motor de reglas que comprueba cada regla por ti
 desc-rules = El motor de reglas de Baylee sigue el reglamento completo de Magic: The Gathering: prioridad, pila, capas, habilidades disparadas, combate. Gratis, código abierto.
 rules-crumb = Motor de reglas
 rules-eyebrow = El motor de reglas
@@ -200,7 +200,7 @@ deck-q2-a = Sí. Exporta el mazo como texto en Moxfield y pégalo en el construc
 deck-q3 = ¿El constructor de mazos comprueba los mazos de Commander?
 deck-q3-a = Sí: 100 cartas con los comandantes, una sola copia de cada carta salvo las tierras básicas y cada carta dentro de la identidad de color de los comandantes, incluidas las caras traseras.
 ## /cards
-title-cards = Cartas MTG que se juegan en Baylee, edición por edición
+title-cards = Qué cartas se juegan en Baylee, edición por edición
 desc-cards = Cuántas cartas de Magic: The Gathering juega Baylee, edición por edición de Alpha a la más reciente: probadas, generadas o parciales. Se actualiza con cada versión.
 sets-crumb = Cartas y ediciones
 sets-eyebrow = Las cartas
@@ -230,11 +230,11 @@ sets-q3 = ¿Cada cuánto llegan más cartas?
 sets-q3-a = Con casi cada versión, cada pocos días. El cliente se actualiza solo, así que las cartas nuevas llegan sin descargar nada a mano.
 
 ## /linux
-title-linux = MTG en Linux: juego de fans nativo, gratis y abierto
+title-linux = Linux: un juego de fans nativo y gratis para Magic: The Gathering
 desc-linux = Juega a Magic: The Gathering en Linux con Baylee: cliente nativo x86-64 y ARM64 en AppImage, .deb o archivo, offline contra la IA u online. Gratis.
 linux-crumb = Linux
 linux-eyebrow = Linux
-linux-title = Magic: The Gathering en Linux, de forma nativa
+linux-title = Baylee en Linux, de forma nativa
 linux-lead = Baylee es un juego de fans gratuito y de código abierto de Magic: The Gathering que funciona de forma nativa en Linux: sin Wine, sin Java, sin una pestaña del navegador. Commander y duelos de hasta ocho jugadores, la IA de la casa offline y un gateway propio en tu propio servidor.
 linux-native-title = Un cliente nativo, hecho también para Linux
 linux-native-body =
@@ -258,7 +258,7 @@ linux-q3 = ¿En qué distribuciones funciona?
 linux-q3-a = En cualquier distribución con glibc 2.35 o más reciente, es decir, Ubuntu 22.04 y posteriores y las distribuciones de la misma edad, con X11 o Wayland.
 
 ## /standard
-title-standard = Juega a Standard (MTG) gratis, clasificatorio y contra la IA
+title-standard = Juega a Standard gratis, clasificatorio y contra la IA
 desc-standard = Juega al Standard de Magic: The Gathering en Baylee: mazos de 60 cartas comprobados, duelos contra personas o la IA, escalera Elo clasificatoria. Gratis.
 standard-crumb = Standard
 standard-eyebrow = Standard
@@ -284,7 +284,7 @@ standard-q3 = ¿Puedo jugar Standard clasificatorio?
 standard-q3-a = Sí, con una cuenta de Baylee gratuita: duelos uno contra uno con un Elo para ti y para tu mazo, temporadas y clasificaciones públicas.
 
 ## /highlander
-title-highlander = Baylee Highlander: duelos MTG singleton de 100 cartas
+title-highlander = Baylee Highlander: duelos singleton de 100 cartas
 desc-highlander = Baylee Highlander, duelo singleton de Magic: The Gathering: 100 cartas distintas, cartas de Vintage, 20 puntos de vida, clasificatorio o contra la IA. Gratis.
 highlander-crumb = Highlander
 highlander-eyebrow = Baylee Highlander

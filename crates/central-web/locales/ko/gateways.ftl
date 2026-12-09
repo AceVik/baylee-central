@@ -1,8 +1,8 @@
 # Public gateway directory, self-hosting guide, FAQ, contact, reports, and donations.
 
-title-gateways = Baylee Gateways: 온라인 MTG 테이블 서버
+title-gateways = Baylee Gateways: 온라인 테이블 서버
 desc-gateways = Magic: The Gathering 온라인 테이블이 열리는 Baylee Gateway(서버)의 공개 목록과 직접 운영하는 방법을 안내해요.
-title-faq = Baylee FAQ: 무료 MTG 팬 게임, 커맨더, AI
+title-faq = Baylee FAQ: 무료 팬 게임, 커맨더, AI
 desc-faq = Magic: The Gathering 무료 팬 게임 Baylee의 비용, 커맨더와 포맷, AI, 언어, 온라인 플레이, 계정, 데이터 안내예요.
 title-contact = 문의
 desc-contact = Baylee를 만든 사람에게 글을 보내거나 버그를 신고하세요.

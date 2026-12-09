@@ -1,8 +1,8 @@
 # Public gateway directory, self-hosting guide, FAQ, contact, reports, and donations.
 
-title-gateways = Baylee の Gateway：MTGオンライン対戦のサーバー
+title-gateways = Baylee の Gateway：オンライン対戦のサーバー
 desc-gateways = 「Magic: The Gathering」のオンラインテーブルがある Baylee の Gateway（サーバー）の公開一覧。今遊んでいる人数や、自分で運営する方法も。
-title-faq = Baylee FAQ：無料MTGファンゲーム・統率者戦・AI
+title-faq = Baylee FAQ：無料ファンゲーム・統率者戦・AI
 desc-faq = 「Magic: The Gathering」無料ファンゲーム Baylee の疑問に回答。費用、統率者戦とフォーマット、AI、言語、オンライン、アカウント、データ。
 title-contact = お問い合わせ
 desc-contact = Baylee の作者への連絡、不具合の報告はこちらから。

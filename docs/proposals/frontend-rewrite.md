@@ -2075,7 +2075,10 @@ systems, in about 150 characters. Japanese, Korean and Chinese add the name
 the game goes by there. The FAQ answers Commander, the computer opponent,
 formats and the game's languages (its menus are in English and German,
 which the nine translated sites now say). The site names no other project,
-in its pages, code, metadata or documentation (owner, 09.12.2026).
+in its pages, code, metadata or documentation, and names Magic: The
+Gathering only to describe what the game is for: never at the start of a
+title or heading, "MTG" sparingly, the publisher and the card database
+only in legal texts and credits (owner, 09.12.2026).
 
 **What a result shows.** Google takes the site's name from the domain's
 home (`WebSite`, unchanged), the icon from a square picture larger than 48

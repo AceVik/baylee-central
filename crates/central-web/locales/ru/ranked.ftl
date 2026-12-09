@@ -1,7 +1,7 @@
 # Рейтинги рейтинговой игры (/ranked): страница, её панель, список и его состояния.
 
 nav-ranked = Рейтинг
-title-ranked = Рейтинг MTG: таблицы Elo по сезонам
+title-ranked = Рейтинг: таблицы Elo по сезонам
 desc-ranked = Публичный рейтинг Baylee, фанатской игры по Magic: The Gathering: дуэли Standard, Baylee Highlander и Commander по сезонам и лигам, с Elo, победами и поражениями.
 ranked-eyebrow = Рейтинговая игра
 ranked-title = Рейтинги

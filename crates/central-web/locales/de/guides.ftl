@@ -52,11 +52,11 @@ commander-q4 = Kann ich eine Deckliste von Moxfield oder einer anderen Seite ver
 commander-a4 = Ja. Kopier die Liste als Text, mit dem Export von Moxfield oder als Zeilen wie „1 Kartenname“, und füg sie in den Deckbuilder ein. Baylee holt selbst keine Decks von Webseiten.
 
 ## /play-vs-ai
-title-play-vs-ai = MTG gegen den Computer spielen: kostenlos, offline
+title-play-vs-ai = Gegen den Computer MTG spielen: kostenlos und offline
 desc-play-vs-ai = Übe Magic: The Gathering gegen eine Haus-KI mit sechs Stufen, offline und ohne Account, im Duell oder im Commander. Kostenlos für Windows, macOS und Linux.
 vsai-crumb = Gegen die KI
 vsai-eyebrow = Die Haus-KI
-vsai-title = Magic: The Gathering gegen den Computer spielen
+vsai-title = Gegen den Computer Magic: The Gathering spielen
 vsai-lead = Heute keine Runde? Baylees Haus-KI spielt Duelle und Commander mit dir auf deinem eigenen Computer, offline und ohne Account, auf der Stufe, die du wählst: fünf faire von Anfänger bis Experte, und Seher, der absichtlich in die Karten schaut.
 vsai-offline-title = Offline, kostenlos, ohne Account
 vsai-offline-body =
@@ -98,11 +98,11 @@ vsai-q4 = Kann die KI Commander spielen?
 vsai-q4-a = Ja. Jeder Platz an einem Commander-Tisch, von zwei bis acht Spielern, kann die Haus-KI auf ihrer eigenen Stufe nehmen.
 
 ## /formats
-title-formats = MTG-Formate: Commander, Standard, Highlander, frei
+title-formats = Commander, Standard, Highlander und mehr: die Formate in Baylee
 desc-formats = Welche Formate von Magic: The Gathering du in Baylee spielen kannst: Commander, Standard, Baylee Highlander und freie Tische, mit Legalitätsprüfung für Modern, Pauper und mehr.
 formats-crumb = Formate
 formats-eyebrow = Formate
-formats-title = Formate von Magic: The Gathering in Baylee
+formats-title = Alle Formate, die Baylee spielt
 formats-lead = Spiel jedes Deck an einem freien Tisch, Commander für zwei bis acht Spieler oder die drei Ranglistenformate Standard, Baylee Highlander und Commander. Der Deckbuilder prüft ein Deck gegen das Format, das du angibst, bevor du dich hinsetzt.
 formats-casual-title = Freie Tische: jedes Deck, eure Hausregeln
 formats-casual-body =
@@ -134,7 +134,7 @@ formats-q3 = Gibt es Draft oder Sealed?
 formats-a3 = Nein. Baylee ist für gebaute Decks; es gibt keine Booster zu öffnen.
 
 ## /rules
-title-rules = MTG-Regel-Engine: jede Regel wird für dich geprüft
+title-rules = Eine Regel-Engine, die jede Regel für dich prüft
 desc-rules = Baylees Regel-Engine folgt den Comprehensive Rules von Magic: The Gathering: Priorität, Stapel, Schichten, ausgelöste Fähigkeiten und Kampf, in jedem Schritt geprüft. Kostenlos und Open Source.
 rules-crumb = Regel-Engine
 rules-eyebrow = Die Regel-Engine
@@ -201,7 +201,7 @@ deck-q3 = Prüft der Deckbuilder Commander-Decks?
 deck-q3-a = Ja: 100 Karten mit den Commandern, von jeder Karte außer Standardländern nur eine, und jede Karte innerhalb der Farbidentität der Commander, die Rückseiten eingeschlossen.
 
 ## /cards
-title-cards = Welche MTG-Karten und Sets in Baylee spielen, Set für Set
+title-cards = Welche Karten und Sets in Baylee spielen, Set für Set
 desc-cards = Wie viele Karten von Magic: The Gathering Baylee spielt, Set für Set von Alpha bis zum neuesten: getestete, generierte und teilweise umgesetzte Karten, mit jedem Release neu.
 sets-crumb = Karten und Sets
 sets-eyebrow = Die Karten
@@ -231,11 +231,11 @@ sets-q3 = Wie oft kommen neue Karten dazu?
 sets-q3-a = Mit fast jedem Release, alle paar Tage. Der Client aktualisiert sich selbst, neue Karten kommen also, ohne dass du etwas von Hand herunterlädst.
 
 ## /linux
-title-linux = MTG unter Linux: ein freies, natives Open-Source-Fanspiel
+title-linux = Linux: ein natives, freies Fanspiel für Magic: The Gathering
 desc-linux = Spiel Magic: The Gathering unter Linux mit Baylee: ein nativer Client für x86-64 und ARM64 als AppImage, .deb oder Archiv, offline gegen die KI oder online. Kostenlos, Open Source.
 linux-crumb = Linux
 linux-eyebrow = Linux
-linux-title = Magic: The Gathering unter Linux, nativ
+linux-title = Baylee unter Linux, nativ
 linux-lead = Baylee ist ein freies Open-Source-Fanspiel zu Magic: The Gathering, das nativ unter Linux läuft: kein Wine, kein Java, kein Browser-Tab. Commander und Duelle für bis zu acht Spieler, die Haus-KI offline und ein eigenes Gateway auf deinem eigenen Server.
 linux-native-title = Ein nativer Client, auch für Linux gemacht
 linux-native-body =
@@ -259,7 +259,7 @@ linux-q3 = Auf welchen Distributionen läuft es?
 linux-q3-a = Auf jeder Distribution mit glibc 2.35 oder neuer, also Ubuntu 22.04 und später und den gleich alten Distributionen, unter X11 oder Wayland.
 
 ## /standard
-title-standard = Standard (MTG) kostenlos am PC spielen, in der Rangliste und gegen KI
+title-standard = Standard gratis am PC spielen, in der Rangliste und gegen die KI
 desc-standard = Spiel das Format Standard von Magic: The Gathering in Baylee: 60-Karten-Decks gegen die aktuelle Bannliste geprüft, Duelle gegen Menschen oder die KI, Elo-Rangliste. Kostenlos.
 standard-crumb = Standard
 standard-eyebrow = Standard
@@ -285,7 +285,7 @@ standard-q3 = Kann ich Standard in der Rangliste spielen?
 standard-q3-a = Ja, mit einem kostenlosen Baylee-Account: Duelle eins gegen eins mit einer Elo für dich und für dein Deck, Saisons und öffentliche Bestenlisten.
 
 ## /highlander
-title-highlander = Baylee Highlander: MTG-Duelle mit 100 Einzelkarten
+title-highlander = Baylee Highlander: Duelle mit 100 Einzelkarten
 desc-highlander = Baylee Highlander ist ein Einzelkartenformat für Duelle in Magic: The Gathering: 100 verschiedene Karten, der Kartenpool von Vintage, 20 Leben, Rangliste oder gegen die KI.
 highlander-crumb = Highlander
 highlander-eyebrow = Baylee Highlander
@@ -375,7 +375,7 @@ technology-q3 = Ist Baylee Open Source?
 technology-q3-a = Ja, unter der GNU AGPL 3.0. Der Code des Spiels und von Baylee Central ist öffentlich auf GitHub.
 
 ## /features
-title-features = Alle Funktionen von Baylee, dem kostenlosen Fanspiel zu Magic: The Gathering
+title-features = Alle Funktionen von Baylee, dem freien Fanspiel zu Magic: The Gathering
 desc-features = Alles, was Baylee kann: Commander, Standard und Highlander für 2 bis 8 Spieler, offline und online, Haus-KI, Elo-Rangliste, Deckbuilder, Challenges, verschlüsselter Chat und mehr.
 features-crumb = Alle Funktionen
 features-eyebrow = Alles auf einen Blick

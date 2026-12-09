@@ -98,11 +98,11 @@ vsai-q4 = Can the AI play Commander?
 vsai-q4-a = Yes. Any seat of a Commander table, from two to eight players, can take the house AI at its own level.
 
 ## /formats
-title-formats = MTG formats: Commander, Standard, Highlander, casual
+title-formats = Commander, Standard, Highlander and more: the formats in Baylee
 desc-formats = Which Magic: The Gathering formats you can play in Baylee: Commander, Standard, Baylee Highlander and casual tables, with legality checks for Modern, Pauper and more.
 formats-crumb = Formats
 formats-eyebrow = Formats
-formats-title = Magic: The Gathering formats in Baylee
+formats-title = Every format Baylee plays
 formats-lead = Play any deck at a casual table, Commander for two to eight players, or the three ranked formats: Standard, Baylee Highlander and Commander. The deck builder checks a deck against the format you name before you sit down.
 formats-casual-title = Casual tables: any deck, your house rules
 formats-casual-body =
@@ -134,7 +134,7 @@ formats-q3 = Are there draft or sealed events?
 formats-a3 = No. Baylee is for constructed decks; there are no packs to open.
 
 ## /rules
-title-rules = MTG rules engine: every rule checked for you
+title-rules = A rules engine that checks every rule for you
 desc-rules = Baylee's rules engine follows Magic: The Gathering's Comprehensive Rules: priority, the stack, layers, triggers and combat, checked at every step. Free and open source.
 rules-crumb = Rules engine
 rules-eyebrow = The rules engine
@@ -201,7 +201,7 @@ deck-q3 = Does the deck builder check Commander decks?
 deck-q3-a = Yes: 100 cards with the commanders, one copy of each card except basic lands, and every card inside the commanders' colour identity, the back faces included.
 
 ## /cards
-title-cards = Which MTG cards and sets play in Baylee, set by set
+title-cards = Which cards and sets play in Baylee, set by set
 desc-cards = How many Magic: The Gathering cards Baylee plays, set by set from Alpha to the newest: tested, generated and partly implemented cards, updated with every release.
 sets-crumb = Cards and sets
 sets-eyebrow = The cards
@@ -231,11 +231,11 @@ sets-q3 = How often do more cards arrive?
 sets-q3-a = With almost every release, every few days. The client updates itself, so new cards arrive without downloading anything by hand.
 
 ## /linux
-title-linux = MTG on Linux: a free, native, open-source fan game
+title-linux = Linux: a native, free fan game for Magic: The Gathering
 desc-linux = Play Magic: The Gathering on Linux with Baylee: a native client for x86-64 and ARM64 as AppImage, .deb or archive, offline against the AI or online. Free and open source.
 linux-crumb = Linux
 linux-eyebrow = Linux
-linux-title = Magic: The Gathering on Linux, natively
+linux-title = Baylee on Linux, natively
 linux-lead = Baylee is a free, open-source fan game for Magic: The Gathering that runs natively on Linux: no Wine, no Java, no browser tab. Commander and duels for up to eight players, the house AI offline, and a gateway of your own on your own server.
 linux-native-title = A native client, made for Linux too
 linux-native-body =
@@ -259,7 +259,7 @@ linux-q3 = Which distributions does it run on?
 linux-q3-a = Any distribution with glibc 2.35 or newer, which is Ubuntu 22.04 and later and the distributions of the same age, under X11 or Wayland.
 
 ## /standard
-title-standard = Play Standard (MTG) free on PC, ranked and against AI
+title-standard = Play Standard free on PC, ranked and against the AI
 desc-standard = Play Magic: The Gathering's Standard format in Baylee: 60-card decks checked against the current ban list, duels against people or the AI, a ranked Elo ladder. Free.
 standard-crumb = Standard
 standard-eyebrow = Standard
@@ -285,7 +285,7 @@ standard-q3 = Can I play ranked Standard?
 standard-q3-a = Yes, with a free Baylee account: one-on-one duels with an Elo for you and for your deck, seasons and public leaderboards.
 
 ## /highlander
-title-highlander = Baylee Highlander: 100-card singleton MTG duels
+title-highlander = Baylee Highlander: 100-card singleton duels
 desc-highlander = Baylee Highlander is a singleton duel format for Magic: The Gathering: 100 different cards, the card pool of Vintage, 20 life, ranked or against the AI. Free in Baylee.
 highlander-crumb = Highlander
 highlander-eyebrow = Baylee Highlander
