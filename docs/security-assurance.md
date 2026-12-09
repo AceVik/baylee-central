@@ -9232,7 +9232,7 @@ the new fingerprint `a7a25326…` with a note in `crypto-proposal/bigint-advisor
 wasm` rebuilds the browser module.
 
 Adversarial pass, what was run on the final tree: `cargo audit --deny warnings` before the change
-(the three yanked findings, nothing else) and after it, `cargo deny check`, the policy check,
+(the three yanked findings, nothing else) and after it (0.23.0), `cargo deny check` (0.22.3), the policy check,
 `crypto-scope` (sources and graph), clippy `-D warnings` and the tests of `central-crypto` and
 `central-api` with all features, and a diff of the three packages' sources between both versions.
 The full gate, `postgres`, `smoke`, the workspace's clippy and `wasm --check` run in CI on the pull
