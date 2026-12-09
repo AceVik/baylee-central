@@ -1,8 +1,8 @@
 # Public gateway directory, self-hosting guide, FAQ, contact, reports, and donations.
 
-title-gateways = Baylee Gateways：MTG 線上牌桌的伺服器
+title-gateways = Baylee Gateways：線上牌桌的伺服器
 desc-gateways = Baylee Gateways 的公開目錄。Gateway 是《Magic: The Gathering》線上牌桌所在的伺服器，也說明如何自行架設。
-title-faq = Baylee 常見問題：免費 MTG 遊戲、指揮官、AI、帳號
+title-faq = Baylee 常見問題：免費同好遊戲、指揮官、AI、帳號
 desc-faq = 關於免費《Magic: The Gathering》同好遊戲 Baylee 的解答：費用、指揮官與賽制、AI、語言、線上遊玩、帳號與資料。
 title-contact = 聯絡
 desc-contact = 寫信給 Baylee 背後的那個人，或回報錯誤。
@@ -32,8 +32,6 @@ faq-ai-q = 可以和電腦對戰嗎？
 faq-ai-a = 可以，離線且不需要帳號：內建 AI 有從新手到專家的五種強度，在對決與指揮官中都會坐上任何空位。你也可以用自己的金鑰讓一個語言模型入座。
 faq-formats-q = 可以玩哪些賽制？
 faq-formats-a = 在自由牌桌上，任何牌組都行，可以獨自遊玩，也可以和朋友一起。牌組建構器會依標準、先驅、近代、傳統、特選、純普與指揮官等賽制的官方禁牌表檢查牌組；排位賽有標準、Baylee Highlander 與指揮官。
-faq-arena-q = Baylee 是 MTG Arena 或 Magic Online 嗎？
-faq-arena-a = 不是。Baylee 是獨立的非官方同好專案，並非由威世智製作、核准或背書。沒有需要購買的卡牌收藏：牌組建構器提供 Baylee 能玩的每一張牌。
 faq-language-q = 遊戲支援哪些語言？
 faq-language-a = 遊戲選單只有英文與德文。當 Gateway 提供卡牌目錄時，卡牌文字最多可用 19 種語言閱讀，包括 Magic 印刷所用的全部語言。本網站提供 11 種語言。
 faq-account-q = 我需要帳號嗎？

@@ -1,7 +1,7 @@
 # Os rankings do jogo ranqueado (/ranked): a página, sua barra, a lista e seus estados.
 
 nav-ranked = Rankings
-title-ranked = Ranking ranqueado de MTG: Elo por temporada
+title-ranked = Ranking ranqueado: Elo por temporada
 desc-ranked = O ranking público do Baylee, jogo de fã de Magic: The Gathering: Standard, Baylee Highlander e Commander por temporada e liga, com Elo, vitórias e derrotas.
 ranked-eyebrow = Jogo ranqueado
 ranked-title = Rankings

@@ -1,8 +1,8 @@
 # Public gateway directory, self-hosting guide, FAQ, contact, reports, and donations.
 
-title-gateways = Baylee の Gateway：MTGオンライン対戦のサーバー
+title-gateways = Baylee の Gateway：オンライン対戦のサーバー
 desc-gateways = 「Magic: The Gathering」のオンラインテーブルがある Baylee の Gateway（サーバー）の公開一覧。今遊んでいる人数や、自分で運営する方法も。
-title-faq = Baylee FAQ：無料MTGファンゲーム・統率者戦・AI
+title-faq = Baylee FAQ：無料ファンゲーム・統率者戦・AI
 desc-faq = 「Magic: The Gathering」無料ファンゲーム Baylee の疑問に回答。費用、統率者戦とフォーマット、AI、言語、オンライン、アカウント、データ。
 title-contact = お問い合わせ
 desc-contact = Baylee の作者への連絡、不具合の報告はこちらから。
@@ -32,8 +32,6 @@ faq-ai-q = コンピューターと対戦できますか？
 faq-ai-a = はい。オフラインでアカウントなしで遊べます。ハウスAIは初心者から上級者まで5段階で、1対1でも統率者戦でも空いた席に座ります。自分のキーで言語モデルを席に着かせることもできます。
 faq-formats-q = どのフォーマットで遊べますか？
 faq-formats-a = フリーテーブルでは、好きなデッキを一人でも友達とでも使えます。デッキビルダーは、スタンダード、パイオニア、モダン、レガシー、ヴィンテージ、パウパー、統率者戦などの公式禁止カード一覧でデッキを確認します。ランク戦はスタンダード、Baylee Highlander、統率者戦です。
-faq-arena-q = Baylee は MTG Arena や Magic Online ですか？
-faq-arena-a = いいえ。Baylee は独立した非公式のファンプロジェクトで、Wizards of the Coast が制作・承認・推奨したものではありません。購入するコレクションはなく、デッキビルダーでは Baylee が扱えるすべてのカードを使えます。
 faq-language-q = ゲームは何語で表示されますか？
 faq-language-a = ゲームのメニューは英語とドイツ語のみです。Gateway にカードカタログがあれば、カードは最大19言語で読めます。Magic が印刷されているすべての言語を含みます。このウェブサイトは11言語に対応しています。
 faq-account-q = アカウントは必要ですか？

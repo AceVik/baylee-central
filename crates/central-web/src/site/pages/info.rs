@@ -241,7 +241,6 @@ fn questions(lang: Lang) -> Vec<(&'static str, Vec<Piece>)> {
         ),
         (words::faq_ai_q(lang), text(words::faq_ai_a(lang))),
         (words::faq_formats_q(lang), text(words::faq_formats_a(lang))),
-        (words::faq_arena_q(lang), text(words::faq_arena_a(lang))),
         (
             words::faq_language_q(lang),
             text(words::faq_language_a(lang)),

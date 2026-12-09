@@ -1,7 +1,7 @@
 # ランク戦のランキング（/ranked）：ページ、そのバー、一覧、各状態の文言。
 
 nav-ranked = ランキング
-title-ranked = MTGランク戦ランキング：シーズン別Elo
+title-ranked = ランク戦ランキング：シーズン別Elo
 desc-ranked = 「Magic: The Gathering」ファンゲーム Baylee のランキング。スタンダード・Highlander・統率者戦をシーズン別に、Eloと勝敗付きで。
 ranked-eyebrow = ランク戦
 ranked-title = ランキング

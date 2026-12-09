@@ -98,11 +98,11 @@ vsai-q4 = AI가 커맨더도 하나요?
 vsai-q4-a = 네. 2~8인 커맨더 테이블의 어느 자리든 하우스 AI가 자기 레벨로 앉을 수 있어요.
 
 ## /formats
-title-formats = MTG 포맷: 커맨더, 스탠다드, 하이랜더, 캐주얼
+title-formats = 커맨더, 스탠다드, 하이랜더 등 Baylee의 포맷
 desc-formats = Baylee에서 즐기는 매직: 더 개더링 포맷: 커맨더, 스탠다드, Baylee Highlander, 캐주얼. 모던·파우퍼 합법성 검사도 지원해요.
 formats-crumb = 포맷
 formats-eyebrow = 포맷
-formats-title = Baylee의 매직: 더 개더링 포맷
+formats-title = Baylee가 지원하는 모든 포맷
 formats-lead = 캐주얼 테이블에서는 어떤 덱이든, 2~8인 커맨더, 또는 랭크 포맷 세 가지인 스탠다드, Baylee Highlander, 커맨더로 즐겨요. 덱 빌더는 자리에 앉기 전에 덱이 고른 포맷에 맞는지 검사해요.
 formats-casual-title = 캐주얼 테이블: 어떤 덱이든, 우리 하우스 룰로
 formats-casual-body =
@@ -134,11 +134,11 @@ formats-q3 = 드래프트나 실드 이벤트가 있나요?
 formats-a3 = 아니요. Baylee는 구축 덱을 위한 게임이라 뜯을 팩이 없어요.
 
 ## /rules
-title-rules = MTG 룰 엔진: 모든 규칙을 대신 확인해요
+title-rules = 모든 규칙을 대신 확인해 주는 룰 엔진
 desc-rules = Baylee의 룰 엔진은 매직의 종합 규칙을 따라요. 우선권, 스택, 계층, 유발 능력, 전투를 단계마다 확인해요. 무료 오픈 소스.
 rules-crumb = 룰 엔진
 rules-eyebrow = 룰 엔진
-rules-title = 매직: 더 개더링을 위한 룰 엔진
+rules-title = 룰 엔진(매직: 더 개더링용)
 rules-lead = Baylee는 규칙을 알고 있어서 테이블에서 규칙으로 다툴 일이 없어요. 매 순간 각 플레이어가 할 수 있는 일을 정확히 계산하고, 테이블은 그것만 보여 줘요.
 rules-what-title = 엔진이 추적하는 것
 rules-what-body =
@@ -172,7 +172,7 @@ title-deck-builder = 무료 MTG 덱 빌더: 합법성 검사, 오프라인 지�
 desc-deck-builder = Baylee에서 매직 덱 만들기: 입력과 동시에 모든 카드 검색, 마나 곡선과 통계, 합법성 검사, Moxfield 가져오기. 무료, 오프라인.
 deck-crumb = 덱 빌더
 deck-eyebrow = 덱 빌더
-deck-title = 매직: 더 개더링을 위한 덱 빌더
+deck-title = 덱 빌더(매직: 더 개더링용)
 deck-lead = Baylee에서 플레이할 수 있는 모든 카드를 입력하는 동안 검색하고, 곡선과 색을 확인하고, 포맷에 맞는지 검사한 뒤, 그 덱으로 오프라인이든 온라인이든 무료로 테이블에 앉으세요.
 deck-search-title = 플레이어가 검색하는 방식 그대로
 deck-search-body =
@@ -201,7 +201,7 @@ deck-q3 = 덱 빌더가 커맨더 덱도 검사하나요?
 deck-q3-a = 네. 커맨더를 포함해 100장, 기본 대지를 제외하고 카드마다 한 장씩, 모든 카드가 커맨더의 색깔 정체성 안에 있는지, 뒷면까지 포함해 확인해요.
 
 ## /cards
-title-cards = Baylee에서 되는 MTG 카드, 세트별로
+title-cards = Baylee에서 되는 카드, 세트별로
 desc-cards = Baylee가 매직 카드를 세트별로 얼마나 플레이할 수 있는지, Alpha부터 최신까지 보여줘요.
 sets-crumb = 카드와 세트
 sets-eyebrow = 카드
@@ -231,11 +231,11 @@ sets-q3 = 새 카드는 얼마나 자주 들어오나요?
 sets-q3-a = 거의 모든 릴리스, 며칠에 한 번씩이에요. 클라이언트가 스스로 업데이트하니 직접 내려받지 않아도 새 카드가 들어와요.
 
 ## /linux
-title-linux = 리눅스에서 MTG: 무료 네이티브 오픈 소스 팬 게임
+title-linux = 리눅스용 무료 네이티브 팬 게임, 매직: 더 개더링
 desc-linux = Baylee로 리눅스에서 매직: 더 개더링을. 네이티브 클라이언트, 오프라인 AI 대전, 무료 오픈 소스.
 linux-crumb = Linux
 linux-eyebrow = Linux
-linux-title = 리눅스에서 네이티브로 즐기는 매직: 더 개더링
+linux-title = Baylee를 리눅스에서 네이티브로
 linux-lead = Baylee는 리눅스에서 네이티브로 돌아가는 무료 오픈 소스 매직: 더 개더링 팬 게임이에요. Wine도, Java도, 브라우저 탭도 필요 없어요. 최대 여덟 명의 커맨더와 듀얼, 오프라인 하우스 AI, 내 서버에서 여는 나만의 Gateway까지 있어요.
 linux-native-title = 리눅스를 위해서도 만든 네이티브 클라이언트
 linux-native-body =
@@ -259,7 +259,7 @@ linux-q3 = 어떤 배포판에서 돌아가나요?
 linux-q3-a = glibc 2.35 이상인 모든 배포판이에요. Ubuntu 22.04 이후와 비슷한 시기의 배포판에서 X11이나 Wayland로 돌아가요.
 
 ## /standard
-title-standard = 스탠다드(MTG) 무료 PC 플레이, 랭크·AI 대전
+title-standard = 스탠다드 무료 PC 플레이, 랭크·AI 대전
 desc-standard = Baylee에서 매직: 더 개더링의 스탠다드를 즐겨요. 현재 금지 목록으로 검사하는 60장 덱, 사람·AI와의 듀얼, 랭크 Elo 래더. 무료.
 standard-crumb = 스탠다드
 standard-eyebrow = 스탠다드

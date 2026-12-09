@@ -1,8 +1,8 @@
 # Public gateway directory, self-hosting guide, FAQ, contact, reports, and donations.
 
-title-gateways = Baylee gateways: the servers for online MTG tables
+title-gateways = Baylee gateways: the servers for online tables
 desc-gateways = The public directory of Baylee gateways, the servers where online tables of Magic: The Gathering live, with who is playing right now, and how to run your own.
-title-faq = Baylee FAQ: free MTG fan game, Commander, AI, accounts
+title-faq = Baylee FAQ: the free fan game, Commander, AI, accounts
 desc-faq = Answers about Baylee, the free fan game for Magic: The Gathering: what it costs, Commander and formats, the AI, the languages, online play, accounts and your data.
 title-contact = Contact
 desc-contact = Write to the person behind Baylee, or report a bug.
@@ -32,8 +32,6 @@ faq-ai-q = Can I play against the computer?
 faq-ai-a = Yes, offline and without an account: the house AI plays at five levels, from novice to expert, and takes any empty seat, in a duel as in Commander. You can also seat a language model on your own key.
 faq-formats-q = Which formats can I play?
 faq-formats-a = At a casual table, any deck you like, alone or with friends. The deck builder checks a deck against the official ban lists of formats such as Standard, Pioneer, Modern, Legacy, Vintage, Pauper and Commander, and ranked play has Standard, Baylee Highlander and Commander.
-faq-arena-q = Is Baylee MTG Arena or Magic Online?
-faq-arena-a = No. Baylee is an independent, unofficial fan project, not made, approved or endorsed by Wizards of the Coast. There is no collection to buy: the deck builder offers every card Baylee can play.
 faq-language-q = Which languages does the game speak?
 faq-language-a = The game's menus are in English and German. Cards can be read in up to 19 languages, Magic's own printed languages among them, when the gateway has the card catalog. This website is in 11 languages.
 faq-account-q = Do I need an account?

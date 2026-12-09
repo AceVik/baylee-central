@@ -1,8 +1,8 @@
 # Public gateway directory, self-hosting guide, FAQ, contact, reports, and donations.
 
-title-gateways = Baylee-Gateways: die Server für Online-Tische in MTG
+title-gateways = Baylee-Gateways: die Server für Online-Tische
 desc-gateways = Das öffentliche Verzeichnis der Baylee-Gateways, der Server, auf denen Online-Tische für Magic: The Gathering laufen, mit allen, die gerade spielen, und wie du dein eigenes betreibst.
-title-faq = Baylee FAQ: kostenloses MTG-Fanspiel, Commander, KI, Accounts
+title-faq = Baylee FAQ: das kostenlose Fanspiel, Commander, KI, Accounts
 desc-faq = Antworten zu Baylee, dem kostenlosen Fanspiel zu Magic: The Gathering: was es kostet, Commander und Formate, die KI, die Sprachen, Online-Spiel, Accounts und deine Daten.
 title-contact = Kontakt
 desc-contact = Schreib der Person hinter Baylee oder melde einen Fehler.
@@ -32,8 +32,6 @@ faq-ai-q = Kann ich gegen den Computer spielen?
 faq-ai-a = Ja, offline und ohne Account: Die Haus-KI spielt in fünf Stufen von Anfänger bis Experte und übernimmt jeden freien Platz, im Duell wie im Commander. Du kannst auch ein Sprachmodell mit deinem eigenen Schlüssel an den Tisch setzen.
 faq-formats-q = Welche Formate kann ich spielen?
 faq-formats-a = An einem freien Tisch jedes Deck, das du willst, allein oder mit Freunden. Der Deckbuilder prüft ein Deck gegen die offiziellen Bannlisten von Formaten wie Standard, Pioneer, Modern, Legacy, Vintage, Pauper und Commander, und im Ranglistenspiel gibt es Standard, Baylee Highlander und Commander.
-faq-arena-q = Ist Baylee MTG Arena oder Magic Online?
-faq-arena-a = Nein. Baylee ist ein unabhängiges, inoffizielles Fanprojekt, nicht von Wizards of the Coast gemacht, freigegeben oder unterstützt. Es gibt keine Sammlung zu kaufen: Der Deckbuilder bietet jede Karte an, die Baylee spielen kann.
 faq-language-q = Welche Sprachen spricht das Spiel?
 faq-language-a = Die Menüs des Spiels sind auf Deutsch und Englisch. Karten kannst du in bis zu 19 Sprachen lesen, darunter alle, in denen Magic gedruckt wird, wenn das Gateway den Kartenkatalog hat. Diese Webseite gibt es in 11 Sprachen.
 faq-account-q = Brauche ich einen Account?

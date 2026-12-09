@@ -98,11 +98,11 @@ vsai-q4 = AI 會玩指揮官嗎？
 vsai-q4-a = 會。2 至 8 人的指揮官牌桌上，任何一個座位都可以交給內建 AI，強度各自設定。
 
 ## /formats
-title-formats = 魔法風雲會賽制：指揮官、標準、Highlander
+title-formats = 指揮官、標準、Highlander 等：Baylee 的賽制
 desc-formats = Baylee 支援的魔法風雲會賽制：指揮官、標準、Baylee Highlander 與休閒牌桌，並可檢查先驅、近代、純普等賽制的牌組是否合法。
 formats-crumb = 賽制
 formats-eyebrow = 賽制
-formats-title = Baylee 支援的《魔法風雲會》（Magic: The Gathering）賽制
+formats-title = Baylee 支援的全部賽制
 formats-lead = 在休閒牌桌上用任何牌組開打，玩 2 至 8 人的指揮官，或是打三種排位賽制：標準、Baylee Highlander 與指揮官。入座之前，牌組建構器會依你指定的賽制檢查牌組是否合法。
 formats-casual-title = 休閒牌桌：任何牌組，照你們的家規
 formats-casual-body =
@@ -134,11 +134,11 @@ formats-q3 = 有輪抽或現開活動嗎？
 formats-a3 = 沒有。Baylee 是為構築牌組而做的，沒有需要拆開的卡包。
 
 ## /rules
-title-rules = 魔法風雲會規則引擎：每條規則都替你檢查
+title-rules = 每條規則都替你檢查的規則引擎
 desc-rules = Baylee 的規則引擎遵循《魔法風雲會》完整規則：優先權、堆疊、層、觸發與戰鬥，每一步都有檢查。免費、開放原始碼。
 rules-crumb = 規則引擎
 rules-eyebrow = 規則引擎
-rules-title = 《魔法風雲會》（Magic: The Gathering）規則引擎
+rules-title = 規則引擎：為《魔法風雲會》（Magic: The Gathering）而建
 rules-lead = Baylee 懂規則，所以牌桌上不必為規則爭論。在每一個時刻，它都會準確算出每位玩家能做什麼，牌桌只提供這些，其他的都不給。
 rules-what-title = 引擎會追蹤什麼
 rules-what-body =
@@ -172,7 +172,7 @@ title-deck-builder = 免費魔法風雲會牌組建構器：合法性檢查，�
 desc-deck-builder = 在 Baylee 裡建構《魔法風雲會》牌組：邊輸入邊搜尋每張可玩的牌，法術力曲線與統計、合法性檢查，可從 Moxfield 匯入。免費，可離線。
 deck-crumb = 牌組建構器
 deck-eyebrow = 牌組建構器
-deck-title = 《魔法風雲會》（Magic: The Gathering）牌組建構器
+deck-title = 牌組建構器：為《魔法風雲會》（Magic: The Gathering）而建
 deck-lead = 邊輸入邊搜尋 Baylee 能玩的每一張牌，查看曲線與顏色，依賽制檢查牌組，然後帶著它離線或線上入座，免費。
 deck-search-title = 照玩家習慣的方式搜尋
 deck-search-body =
@@ -201,7 +201,7 @@ deck-q3 = 牌組建構器會檢查指揮官牌組嗎？
 deck-q3-a = 會：連同指揮官共 100 張牌，除基本地外每張牌只有一張，而且每張牌都在指揮官的標識色之內，雙面牌的背面也包括在內。
 
 ## /cards
-title-cards = Baylee 支援的魔法風雲會牌與系列
+title-cards = Baylee 支援的牌與系列
 desc-cards = Baylee 能玩多少張《魔法風雲會》（Magic: The Gathering）：從 Alpha 到最新系列逐一統計，含已測試、已生成、部分實作的牌，隨版本更新。
 sets-crumb = 卡牌與系列
 sets-eyebrow = 卡牌
@@ -231,11 +231,11 @@ sets-q3 = 新牌多久更新一次？
 sets-q3-a = 幾乎每個版本都有，每隔幾天一次。用戶端會自動更新，所以新牌不必手動下載就會送到。
 
 ## /linux
-title-linux = Linux 玩魔法風雲會：免費原生開源
+title-linux = Linux：免費原生的魔法風雲會同好遊戲
 desc-linux = 在 Linux 上用 Baylee 玩《魔法風雲會》：x86-64 與 ARM64 原生用戶端，AppImage、.deb 或壓縮檔，可離線打 AI 或連線。免費開源。
 linux-crumb = Linux
 linux-eyebrow = Linux
-linux-title = 在 Linux 上原生遊玩《魔法風雲會》（Magic: The Gathering）
+linux-title = 在 Linux 上原生運行 Baylee
 linux-lead = Baylee 是一款免費的開放原始碼《魔法風雲會》（Magic: The Gathering）同好遊戲，可在 Linux 上原生執行：不需要 Wine、Java，也不用開瀏覽器分頁。支援最多八人的指揮官與對戰，內建 AI 可離線使用，還能在自己的伺服器上架設自己的 Gateway。
 linux-native-title = 同樣為 Linux 打造的原生用戶端
 linux-native-body =

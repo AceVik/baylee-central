@@ -1,7 +1,7 @@
 # Las clasificaciones del juego clasificatorio (/ranked): la página, su barra, la lista y sus estados.
 
 nav-ranked = Clasificación
-title-ranked = Clasificación MTG competitiva: Elo por temporada
+title-ranked = Clasificación competitiva: Elo por temporada
 desc-ranked = La clasificación pública de Baylee, juego de fans de Magic: The Gathering: Standard, Baylee Highlander y Commander por temporada, con Elo, victorias y derrotas.
 ranked-eyebrow = Juego clasificatorio
 ranked-title = Clasificaciones

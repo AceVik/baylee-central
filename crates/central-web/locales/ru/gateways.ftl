@@ -1,8 +1,8 @@
 # Public gateway directory, self-hosting guide, FAQ, contact, reports, and donations.
 
-title-gateways = Gateway Baylee: серверы для онлайн-столов по MTG
+title-gateways = Gateway Baylee: серверы для онлайн-столов
 desc-gateways = Открытый каталог Gateway Baylee — серверов, на которых живут онлайн-столы по Magic: The Gathering, — с тем, кто играет прямо сейчас, и как запустить свой.
-title-faq = Baylee FAQ: бесплатная игра по MTG, Commander, ИИ, аккаунты
+title-faq = Baylee FAQ: бесплатная фанатская игра, Commander, ИИ, аккаунты
 desc-faq = Ответы о Baylee, бесплатной фанатской игре по Magic: The Gathering: цена, Commander и форматы, ИИ, языки, онлайн-игра, аккаунты и ваши данные.
 title-contact = Связь
 desc-contact = Напишите автору Baylee или сообщите об ошибке.
@@ -32,8 +32,6 @@ faq-ai-q = Можно ли играть против компьютера?
 faq-ai-a = Да, офлайн и без аккаунта: встроенный ИИ играет на пяти уровнях, от новичка до эксперта, и занимает любое свободное место — в дуэли и в Commander. Можно также посадить за стол языковую модель с вашим собственным ключом.
 faq-formats-q = В какие форматы можно играть?
 faq-formats-a = За свободным столом — с любой колодой, в одиночку или с друзьями. Редактор колод проверяет колоду по официальным спискам запрещённых карт таких форматов, как Standard, Pioneer, Modern, Legacy, Vintage, Pauper и Commander, а в рейтинговой игре есть Standard, Baylee Highlander и Commander.
-faq-arena-q = Baylee — это MTG Arena или Magic Online?
-faq-arena-a = Нет. Baylee — независимый неофициальный фанатский проект, не созданный, не утверждённый и не поддерживаемый Wizards of the Coast. Покупать коллекцию не нужно: редактор колод предлагает каждую карту, которую умеет играть Baylee.
 faq-language-q = На каких языках говорит игра?
 faq-language-a = Меню игры есть только на английском и немецком. Карты можно читать на 19 языках, включая все языки, на которых печатается Magic, если у Gateway есть каталог карт. Этот сайт доступен на 11 языках.
 faq-account-q = Нужен ли аккаунт?

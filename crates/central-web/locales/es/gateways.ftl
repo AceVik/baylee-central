@@ -1,8 +1,8 @@
 # Public gateway directory, self-hosting guide, FAQ, contact, reports, and donations.
 
-title-gateways = Gateways de Baylee: los servidores de mesas MTG online
+title-gateways = Gateways de Baylee: los servidores de mesas online
 desc-gateways = El directorio público de los gateways de Baylee, los servidores de las mesas online de Magic: The Gathering, con quién juega ahora y cómo montar el tuyo.
-title-faq = FAQ de Baylee: juego de MTG gratis, Commander, IA, cuentas
+title-faq = FAQ de Baylee: el juego de fans gratis, Commander, IA, cuentas
 desc-faq = Respuestas sobre Baylee, el juego de fans gratuito de Magic: The Gathering: coste, Commander y formatos, IA, idiomas, juego online, cuentas y datos.
 title-contact = Contacto
 desc-contact = Escribe a la persona que está detrás de Baylee o informa de un error.
@@ -32,8 +32,6 @@ faq-ai-q = ¿Puedo jugar contra el ordenador?
 faq-ai-a = Sí, sin conexión y sin cuenta: la IA de la casa juega en cinco niveles, de principiante a experto, y ocupa cualquier asiento libre, en un duelo igual que en Commander. También puedes sentar a un modelo de lenguaje con tu propia clave.
 faq-formats-q = ¿Qué formatos puedo jugar?
 faq-formats-a = En una mesa libre, cualquier mazo que quieras, solo o con amigos. El constructor de mazos comprueba un mazo con las listas de cartas prohibidas oficiales de formatos como Standard, Pioneer, Modern, Legacy, Vintage, Pauper y Commander, y el juego clasificatorio tiene Standard, Baylee Highlander y Commander.
-faq-arena-q = ¿Baylee es MTG Arena o Magic Online?
-faq-arena-a = No. Baylee es un proyecto de fans independiente y no oficial, no hecho, aprobado ni respaldado por Wizards of the Coast. No hay colección que comprar: el constructor de mazos ofrece todas las cartas que Baylee puede jugar.
 faq-language-q = ¿En qué idiomas habla el juego?
 faq-language-a = Los menús del juego están solo en inglés y alemán. Las cartas se pueden leer en hasta 19 idiomas, entre ellos todos en los que se imprime Magic, cuando el gateway tiene el catálogo de cartas. Este sitio web está en 11 idiomas.
 faq-account-q = ¿Necesito una cuenta?

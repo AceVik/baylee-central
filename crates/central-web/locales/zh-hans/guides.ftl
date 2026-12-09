@@ -98,11 +98,11 @@ vsai-q4 = AI 会玩指挥官吗？
 vsai-q4-a = 会。2 至 8 人的指挥官牌桌上，任何一个座位都可以交给内置 AI，等级各自设定。
 
 ## /formats
-title-formats = 万智牌赛制：指挥官、标准、Highlander
+title-formats = 指挥官、标准、Highlander 等：Baylee 的赛制
 desc-formats = Baylee 支持的万智牌赛制：指挥官、标准、Baylee Highlander 和休闲牌桌，并可检查先驱、摩登、纯普等赛制的套牌是否合法。
 formats-crumb = 赛制
 formats-eyebrow = 赛制
-formats-title = Baylee 支持的《万智牌》（Magic: The Gathering）赛制
+formats-title = Baylee 支持的全部赛制
 formats-lead = 在休闲牌桌上用任何套牌开打，玩 2 至 8 人的指挥官，或者打三种排位赛制：标准、Baylee Highlander 和指挥官。入座之前，套牌构筑器会按你指定的赛制检查套牌是否合法。
 formats-casual-title = 休闲牌桌：任何套牌，按你们的家规
 formats-casual-body =
@@ -134,11 +134,11 @@ formats-q3 = 有轮抽或现开活动吗？
 formats-a3 = 没有。Baylee 面向构筑套牌，没有需要拆开的卡包。
 
 ## /rules
-title-rules = 万智牌规则引擎：每条规则都替你检查
+title-rules = 每条规则都替你检查的规则引擎
 desc-rules = Baylee 的规则引擎遵循《万智牌》完整规则：优先权、堆叠、层、触发与战斗，每一步都有检查。免费、开源。
 rules-crumb = 规则引擎
 rules-eyebrow = 规则引擎
-rules-title = 《万智牌》（Magic: The Gathering）规则引擎
+rules-title = 规则引擎：为《万智牌》（Magic: The Gathering）而建
 rules-lead = Baylee 懂规则，所以牌桌上不必为规则争论。在每一个时刻，它都会准确算出每位玩家能做什么，牌桌只提供这些，别的都不给。
 rules-what-title = 引擎会跟踪什么
 rules-what-body =
@@ -172,7 +172,7 @@ title-deck-builder = 免费万智牌套牌构筑器：合法性检查，可离�
 desc-deck-builder = 在 Baylee 里构筑《万智牌》套牌：边输入边搜索每张可玩的牌，法术力曲线与统计、合法性检查，可从 Moxfield 导入。免费，可离线。
 deck-crumb = 套牌构筑器
 deck-eyebrow = 套牌构筑器
-deck-title = 《万智牌》（Magic: The Gathering）套牌构筑器
+deck-title = 套牌构筑器：为《万智牌》（Magic: The Gathering）而建
 deck-lead = 边输入边搜索 Baylee 能玩的每一张牌，查看曲线和颜色，按赛制检查套牌，然后带着它在线下或线上入座，免费。
 deck-search-title = 按玩家习惯的方式搜索
 deck-search-body =
@@ -201,7 +201,7 @@ deck-q3 = 套牌构筑器会检查指挥官套牌吗？
 deck-q3-a = 会：连同指挥官共 100 张牌，除基本地外每张牌只有一张，并且每张牌都在指挥官的标识色之内，双面牌的背面也包括在内。
 
 ## /cards
-title-cards = Baylee 支持的万智牌与系列
+title-cards = Baylee 支持的卡牌与系列
 desc-cards = Baylee 能玩多少张《万智牌》（Magic: The Gathering）：从 Alpha 到最新系列逐个统计，含已测试、已生成、部分实现的牌，随版本更新。
 sets-crumb = 卡牌与系列
 sets-eyebrow = 卡牌
@@ -231,11 +231,11 @@ sets-q3 = 新牌多久更新一次？
 sets-q3-a = 几乎每个版本都有，每隔几天一次。客户端会自动更新，所以新牌无需手动下载就会到来。
 
 ## /linux
-title-linux = Linux 玩万智牌：免费原生开源
+title-linux = Linux：免费原生的万智牌爱好者游戏
 desc-linux = 在 Linux 上用 Baylee 玩《万智牌》：x86-64 与 ARM64 原生客户端，AppImage、.deb 或压缩包，可离线对战 AI，也可联机。免费开源。
 linux-crumb = Linux
 linux-eyebrow = Linux
-linux-title = 在 Linux 上原生游玩《万智牌》（Magic: The Gathering）
+linux-title = 在 Linux 上原生运行 Baylee
 linux-lead = Baylee 是一款免费的开源《万智牌》（Magic: The Gathering）爱好者游戏，可在 Linux 上原生运行：不需要 Wine、Java，也不用开浏览器标签页。支持最多八人的指挥官与对战，内置 AI 可离线使用，还可以在自己的服务器上架设自己的 Gateway。
 linux-native-title = 同样为 Linux 打造的原生客户端
 linux-native-body =

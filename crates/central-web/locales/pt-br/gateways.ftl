@@ -1,8 +1,8 @@
 # Public gateway directory, self-hosting guide, FAQ, contact, reports, and donations.
 
-title-gateways = Gateways do Baylee: os servidores das mesas de MTG online
+title-gateways = Gateways do Baylee: os servidores das mesas online
 desc-gateways = O diretório público dos gateways do Baylee, os servidores das mesas online de Magic: The Gathering, com quem joga agora, e como executar o seu próprio.
-title-faq = FAQ do Baylee: jogo de MTG grátis, Commander, IA, contas
+title-faq = FAQ do Baylee: o fan game grátis, Commander, IA, contas
 desc-faq = Respostas sobre o Baylee, o jogo de fã gratuito de Magic: The Gathering: custo, Commander e formatos, IA, idiomas, jogo online, contas e dados.
 title-contact = Contato
 desc-contact = Escreva para a pessoa por trás do Baylee ou informe um erro.
@@ -32,8 +32,6 @@ faq-ai-q = Posso jogar contra o computador?
 faq-ai-a = Sim, offline e sem conta: a IA da casa joga em cinco níveis, de iniciante a especialista, e ocupa qualquer lugar vazio, em um duelo ou em Commander. Você também pode sentar um modelo de linguagem com a sua própria chave.
 faq-formats-q = Quais formatos posso jogar?
 faq-formats-a = Em uma mesa livre, qualquer deck que você quiser, sozinho ou com amigos. O montador de decks confere um deck com as listas de banimento oficiais de formatos como Standard, Pioneer, Modern, Legacy, Vintage, Pauper e Commander, e o jogo ranqueado tem Standard, Baylee Highlander e Commander.
-faq-arena-q = O Baylee é o MTG Arena ou o Magic Online?
-faq-arena-a = Não. O Baylee é um projeto de fãs independente e não oficial, não feito, aprovado nem apoiado pela Wizards of the Coast. Não há coleção para comprar: o montador de decks oferece todas as cartas que o Baylee consegue jogar.
 faq-language-q = Em quais idiomas o jogo fala?
 faq-language-a = Os menus do jogo estão apenas em inglês e alemão. As cartas podem ser lidas em até 19 idiomas, entre eles todos em que Magic é impresso, quando o gateway tem o catálogo de cartas. Este site está em 11 idiomas.
 faq-account-q = Preciso de uma conta?

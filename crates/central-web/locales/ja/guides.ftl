@@ -52,11 +52,11 @@ commander-q4 = Moxfield などのサイトのデッキリストは使えます�
 commander-a4 = はい。Moxfield のエクスポートや「1 Card Name」形式で、リストをテキストとしてコピーし、デッキビルダーに貼り付けてください。Baylee がウェブサイトからデッキを自分で取得することはありません。
 
 ## /play-vs-ai
-title-play-vs-ai = MTGをコンピューターと対戦：無料のオフラインAI
+title-play-vs-ai = コンピューターとMTGで対戦：無料のオフラインAI
 desc-play-vs-ai = 「マジック：ザ・ギャザリング」を6段階のハウスAIと練習。オフラインでアカウント不要、対戦も統率者戦も。Windows・macOS・Linuxで無料。
 vsai-crumb = AIと対戦
 vsai-eyebrow = ハウスAI
-vsai-title = 「マジック：ザ・ギャザリング」をコンピューターと対戦しよう
+vsai-title = コンピューターと「マジック：ザ・ギャザリング」で対戦しよう
 vsai-lead = 今夜は一緒に遊ぶ仲間がいない？ Baylee のハウスAIが、あなたのパソコンの中で、オフラインでアカウントなしのまま、選んだレベルで対戦と統率者戦の相手をしてくれます。Novice から Expert までの公平な5段階と、わざとのぞき見をする Seer です。
 vsai-offline-title = オフラインで、無料で、アカウント不要
 vsai-offline-body =
@@ -98,11 +98,11 @@ vsai-q4 = AIは統率者戦も遊べますか？
 vsai-q4-a = はい。2〜8人の統率者戦のテーブルなら、どの席にもハウスAIを、席ごとのレベルで座らせられます。
 
 ## /formats
-title-formats = MTGのフォーマット：統率者戦・スタンダード・ハイランダー
+title-formats = 統率者戦・スタンダードほか：Baylee のフォーマット
 desc-formats = Baylee で遊べるMTGのフォーマット。統率者戦、スタンダード、Baylee Highlander、カジュアル卓と、モダンやパウパーなどの適正チェック。
 formats-crumb = フォーマット
 formats-eyebrow = フォーマット
-formats-title = Baylee で遊べる「マジック：ザ・ギャザリング」のフォーマット
+formats-title = Baylee で遊べる全フォーマット
 formats-lead = どんなデッキでもカジュアルなテーブルで、2〜8人の統率者戦（Commander）で、あるいは3つのランク戦フォーマット、スタンダード、Baylee Highlander、統率者戦で遊べます。デッキビルダーは、席に着く前に、指定したフォーマットでデッキが合法かどうかを確認します。
 formats-casual-title = カジュアルなテーブル：どんなデッキも、ハウスルールで
 formats-casual-body =
@@ -134,11 +134,11 @@ formats-q3 = ドラフトやシールドのイベントはありますか？
 formats-a3 = ありません。Baylee は構築済みデッキで遊ぶゲームで、パックを開ける要素はありません。
 
 ## /rules
-title-rules = MTGのルールエンジン：すべてのルールを自動で確認
+title-rules = すべてのルールを自動で確認するルールエンジン
 desc-rules = Baylee のルールエンジンは「マジック：ザ・ギャザリング」の総合ルールに従い、優先権、スタック、レイヤー、誘発、戦闘を毎ステップ確認。無料・オープンソース。
 rules-crumb = ルールエンジン
 rules-eyebrow = ルールエンジン
-rules-title = 「マジック：ザ・ギャザリング」のルールエンジン
+rules-title = ルールエンジン（「マジック：ザ・ギャザリング」対応）
 rules-lead = Baylee はルールを知っているので、テーブルでルールをめぐって言い争う必要はありません。各プレイヤーが今できることを常に正確に割り出し、テーブルはそれだけを提示します。
 rules-what-title = エンジンが管理していること
 rules-what-body =
@@ -172,7 +172,7 @@ title-deck-builder = 無料のMTGデッキビルダー：適正チェック、�
 desc-deck-builder = Baylee で「マジック：ザ・ギャザリング」のデッキを構築。入力中に全カードを検索、マナカーブと統計、適正チェック、Moxfield から読み込み。無料・オフライン。
 deck-crumb = デッキビルダー
 deck-eyebrow = デッキビルダー
-deck-title = 「マジック：ザ・ギャザリング」のデッキビルダー
+deck-title = デッキビルダー（「マジック：ザ・ギャザリング」対応）
 deck-lead = Baylee で遊べるすべてのカードを入力しながら検索し、カーブと色を確認し、フォーマットに照らしてデッキを確かめ、そのままオフラインでもオンラインでも、無料でテーブルに着けます。
 deck-search-title = プレイヤーのための検索
 deck-search-body =
@@ -201,7 +201,7 @@ deck-q3 = デッキビルダーは統率者戦のデッキも確認しますか�
 deck-q3-a = はい。統率者を含めて100枚、基本土地以外は各カード1枚ずつ、すべてのカード（両面カードの裏面も含む）が統率者の固有色の範囲内であることを確認します。
 
 ## /cards
-title-cards = Baylee で遊べるMTGのカードとセット
+title-cards = Baylee で遊べるカードとセット
 desc-cards = Baylee で遊べる「マジック：ザ・ギャザリング」のカード枚数をセットごとに。Alpha から最新まで、テスト済み・生成・一部実装のカードを、リリースごとに更新。
 sets-crumb = カードとセット
 sets-eyebrow = カード
@@ -231,11 +231,11 @@ sets-q3 = カードはどのくらいの頻度で増えますか？
 sets-q3-a = ほぼすべてのリリースで、数日おきに増えます。クライアントは自動で更新されるので、手動でダウンロードしなくても新しいカードが届きます。
 
 ## /linux
-title-linux = LinuxでMTG：無料・ネイティブのファンゲーム
+title-linux = Linux：「マジック：ザ・ギャザリング」の無料ファンゲーム
 desc-linux = Baylee なら Linux で「マジック：ザ・ギャザリング」が遊べます。x86-64・ARM64 対応のネイティブ版。AI 戦はオフライン。無料のオープンソース。
 linux-crumb = Linux
 linux-eyebrow = Linux
-linux-title = Linux でネイティブに遊ぶ「マジック：ザ・ギャザリング」
+linux-title = Baylee を Linux でネイティブに
 linux-lead = Baylee は、Linux でネイティブに動く「マジック：ザ・ギャザリング」の無料オープンソースのファンゲームです。Wine も Java もブラウザのタブも要りません。最大8人の統率者戦と対戦、オフラインのハウスAI、そして自分のサーバーに立てる自分だけの Gateway まで揃っています。
 linux-native-title = Linux のためにも作られたネイティブクライアント
 linux-native-body =
