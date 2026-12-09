@@ -1,7 +1,7 @@
 # Download button, dropdown, platforms, releases, and installation instructions.
 
-title-download = Baylee のダウンロード
-desc-download = Windows・macOS・Linux 向けの Baylee クライアントをダウンロード。最新リリースのインストーラーとアーカイブを、チェックサムと署名付きで配布しています。
+title-download = Baylee をダウンロード｜無料MTGファンゲーム
+desc-download = 「Magic: The Gathering」の無料ファンゲーム Baylee をダウンロード。Windows・macOS・Linux対応、チェックサム・署名付き。
 dl-prerelease = ベータ
 dl-for = { $system } 版をダウンロード
 dl-size = { $size } MB

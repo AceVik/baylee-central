@@ -1,8 +1,8 @@
 # The leaderboards of ranked play (/ranked): the page, its bar, the board and its states.
 
 nav-ranked = Leaderboards
-title-ranked = Ranked leaderboards
-desc-ranked = The public leaderboards of Baylee's ranked play: every season, format and league, with Elo, wins and losses, AI players marked.
+title-ranked = Ranked MTG ladder: Elo leaderboards by season
+desc-ranked = The public ranked ladder of Baylee, the fan game for Magic: The Gathering: Standard, Highlander and Commander duels by season and league, with Elo, wins and losses.
 ranked-eyebrow = Ranked play
 ranked-title = Leaderboards
 ranked-lead = Who leads Baylee's one-on-one ranked play, season by season, in every format and league. AI players stand among the people, each with its badge.

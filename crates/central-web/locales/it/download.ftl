@@ -1,7 +1,7 @@
 # Download button, dropdown, platforms, releases, and installation instructions.
 
-title-download = Scarica Baylee
-desc-download = Scarica il client di Baylee per Windows, macOS e Linux: installer e archivi dell'ultima versione, con checksum e firme.
+title-download = Scarica Baylee: gioco gratuito per MTG, Windows, macOS, Linux
+desc-download = Scarica Baylee, il gioco amatoriale gratuito per Magic: The Gathering, per Windows, macOS e Linux su x64 e ARM64: installer e archivi con checksum e firme.
 dl-prerelease = Beta
 dl-for = Scarica per { $system }
 dl-size = { $size } MB

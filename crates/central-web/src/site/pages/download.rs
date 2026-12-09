@@ -284,19 +284,32 @@ pub fn download_block(cx: &Context<'_>, on_page: bool) -> impl IntoView + use<> 
     .into_any()
 }
 
-/// Structured data for the game itself.
+/// Structured data for the game itself: a video game that is also a
+/// downloadable application (Google reads `SoftwareApplication`, and the
+/// game's own fields come from `VideoGame`). Its languages are the
+/// client's, English and German, whatever the page's; no rating or review
+/// is claimed, since there are none to show.
 pub fn software(cx: &Context<'_>) -> Value {
+    let origin = cx.origin;
     let mut app = json!({
         "@context": "https://schema.org",
-        "@type": "SoftwareApplication",
+        "@type": ["VideoGame", "SoftwareApplication"],
         "name": "Baylee",
         "applicationCategory": "GameApplication",
+        "applicationSubCategory": "Card game",
+        "genre": ["Card game", "Collectible card game", "Strategy"],
+        "gamePlatform": ["Windows", "macOS", "Linux"],
         "operatingSystem": "Windows, macOS, Linux",
-        "url": format!("{}{}", cx.origin, Page::Download.path(cx.lang)),
+        "playMode": ["https://schema.org/SinglePlayer", "https://schema.org/MultiPlayer"],
+        "numberOfPlayers": {"@type": "QuantitativeValue", "minValue": 1, "maxValue": 8},
+        "url": format!("{origin}{}", Page::Download.path(cx.lang)),
+        "image": format!("{origin}{}", cx.assets.url("img/og.jpg")),
         "license": "https://www.gnu.org/licenses/agpl-3.0.html",
         "isAccessibleForFree": true,
         "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"},
-        "inLanguage": cx.lang.tag(),
+        "inLanguage": ["en", "de"],
+        "author": {"@type": "Organization", "name": "Baylee", "url": format!("{origin}/")},
+        "sameAs": [REPOSITORY],
         "description": words::desc_home(cx.lang),
     });
     if let Some(release) = &cx.data.release {

@@ -1,7 +1,7 @@
 # Download button, dropdown, platforms, releases, and installation instructions.
 
-title-download = 下載 Baylee
-desc-download = 下載適用於 Windows、macOS 與 Linux 的 Baylee 用戶端：提供最新版本的安裝程式與壓縮檔，附校驗碼與簽章。
+title-download = 下載 Baylee：免費《魔法風雲會》同好遊戲
+desc-download = 免費《Magic: The Gathering》同好遊戲 Baylee 下載，支援 Windows、macOS、Linux（x64、ARM64），附校驗碼與簽章。
 dl-prerelease = Beta
 dl-for = 下載 { $system } 版
 dl-size = { $size } MB

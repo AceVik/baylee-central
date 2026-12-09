@@ -1,9 +1,9 @@
 # Start page: hero, screenshots, highlights, AI, cards teaser, community, and Baylee's remembrance.
 
-title-home = Baylee – デッキを組んで、仲間を集めて、さあ遊ぼう。
-desc-home = Baylee は、Linux・Windows・macOS で動く、無料でオープンソースの「Magic: The Gathering」ファンゲームです。カードを知っているルールエンジン、最大8人のテーブル、ほかに誰もいないときの対戦相手を備えています。
+title-home = Baylee｜無料「マジック：ザ・ギャザリング」ファンゲーム
+desc-home = 「マジック：ザ・ギャザリング」(MTG)の無料オープンソースのファンゲーム。統率者戦や2〜8人対戦、AI戦を、Windows・macOS・Linuxで。
 hero-title = <nb>デッキを組もう。</nb> <nb>仲間を集めよう。</nb> <glow>さあ遊ぼう。</glow>
-hero-lead = 充実したデッキビルダー、対戦・全員対戦・チーム戦に対応した最大8人の対戦、そしてすべての手順を確認するルールエンジン。調べものをしなくても、毎ターン公正に進みます。
+hero-lead = 「Magic: The Gathering」の無料ファンゲーム。充実したデッキビルダー、最大8人の統率者戦と対戦（全員対戦・チーム戦も）、そしてすべての手順を確認するルールエンジン。調べものをしなくても、毎ターン公正に進みます。
 hero-offline = 一人用の対戦とデッキビルダーは、アカウントなしでオフラインでも使えます。オンラインのテーブルは Gateway 上にあり、<host>自分で運営することもできます</host>。
 hero-account = オンラインで遊びますか？ オープンベータ中は誰でも無料で作れます。<register>アカウントを作成</register>するか、<signin>ログイン</signin>してください。
 hero-memorial = Baylee を偲んで：写真アルバムを開く
@@ -35,7 +35,7 @@ shot-room = <b>全員の席：</b>人間、5段階のハウスAI、または言�
 shot-builder-alt = 天使を探してプールを絞り込むデッキビルダー
 shot-builder = <b>デッキビルダー</b>は、入力するそばからプール全体を検索します。
 about-eyebrow = Baylee とは
-about-title = 完全なルールエンジンと、見やすい3Dテーブル
+about-title = 「Magic: The Gathering」の完全なルールエンジンと、見やすい3Dテーブル
 about-engine = 優先権、スタック、レイヤー、置換効果、誘発型能力、状況起因処理、戦闘まで。Rust 製のエンジンが完全なルールを適用し、各場面で選べる合法な選択肢を正確に算出します。クライアントが表示するのは、その有効な操作だけです。
 about-table = 戦場、手札、スタック、追放領域、墓地を、すっきりした3Dテーブルに表示。戦闘の線はわかりやすく、カードのプレビューは瞬時に出ます。カードの絵はプレイ中に Scryfall から読み込まれ、いつでもオラクルテキスト表示に切り替えられます。
 open-central = GitHub の Baylee Central

@@ -1,7 +1,7 @@
 # Download button, dropdown, platforms, releases, and installation instructions.
 
-title-download = Baylee 다운로드
-desc-download = Windows, macOS, Linux용 Baylee 클라이언트를 내려받으세요. 최신 릴리스의 설치 파일과 압축 파일을 체크섬 및 서명과 함께 제공해요.
+title-download = Baylee 다운로드 – 무료 MTG 팬 게임
+desc-download = 매직: 더 개더링 무료 팬 게임 Baylee를 Windows, macOS, Linux(x64·ARM64)용으로 내려받으세요. 체크섬·서명 제공.
 dl-prerelease = 베타
 dl-for = { $system }용 다운로드
 dl-size = { $size } MB

@@ -72,8 +72,9 @@ pub struct Files {
 /// The fixed-name files, served as they are at `/` and their name. The
 /// BIMI mark is the one below the root: mail providers fetch it at
 /// `/bimi/baylee.svg` (its DNS record names that address).
-pub const ROOT: [&str; 5] = [
+pub const ROOT: [&str; 6] = [
     "favicon.ico",
+    "icon-192.png",
     "apple-touch-icon.png",
     "sw.js",
     "notices.txt",

@@ -130,7 +130,7 @@ pub(crate) fn run(root: &Path) -> Result<()> {
     let css = site.rewrite(&css)?;
     site.add("site.css", css.as_bytes())?;
 
-    for name in ["favicon.ico", "apple-touch-icon.png"] {
+    for name in ["favicon.ico", "icon-192.png", "apple-touch-icon.png"] {
         fs::copy(web.join("assets").join(name), out.join(name))
             .or_fail("a root file is missing")?;
     }

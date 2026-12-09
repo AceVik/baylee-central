@@ -2048,3 +2048,42 @@ Tests: `crates/central-web/tests/first_paint.rs` reads the widths from
 `hero.css` and `header.css` and checks that the rendered start page's
 `sizes` says them, that both files are offered, and that the bands below
 the hero keep `content-visibility: auto` with an `auto` intrinsic size.
+
+## 29. As built: search engines and Magic searches (09.12.2026)
+
+The owner asked for baylee.app on Google's first page for Magic: The
+Gathering, MTG and Commander searches, in every language of the site, and for
+a search result that looks good. Search Console on 09.12.2026: 122 pages
+indexed, but in the first week of December 110 impressions in all, every one
+for the site's name; no search for the game found it. The head (canonical,
+`hreflang`, breadcrumbs, sitemap) was sound. What was missing was the
+words: the start page's title and heading named neither the game nor
+Commander, and no page answered what players search for.
+
+The rule for the game's name, all languages (the Fan Content Policy asks for
+no use of Wizards' marks; naming the game a fan game is for is descriptive):
+Baylee is the subject, "Magic: The Gathering" or "MTG" only says what it is
+a fan game *for*; never a title that holds the mark without Baylee, never
+"official", never a mark in an address, a logo or the sharing picture.
+
+**Titles and descriptions** (first step): the start page's title is now
+"Baylee – free Magic: The Gathering fan game for PC & Linux" (its heading
+keeps the slogan; the lead under it says what the game is for), the
+download, FAQ, gateway and leaderboard pages name the game and their
+subject, and every description says what the reader gets and on which
+systems, in about 150 characters. Japanese, Korean and Chinese add the name
+the game goes by there. The FAQ answers Commander, the computer opponent,
+formats, Arena and Magic Online, and the game's languages (its menus are in
+English and German, which the nine translated sites now say).
+
+**What a result shows.** Google takes the site's name from the domain's
+home (`WebSite`, unchanged), the icon from a square picture larger than 48
+pixels at an address that stays (`/icon-192.png`, beside `favicon.ico`),
+breadcrumbs from `BreadcrumbList` (desktop only since January 2025). The
+game's structured data is `["VideoGame", "SoftwareApplication"]` with its
+platforms, genre, play modes and 1 to 8 players; its languages are the
+client's. No rating or review is claimed: Google's software result needs
+real ones, and there are none, so none is shown. `FAQPage` stays on the FAQ
+but promises nothing: Google no longer draws it.
+
+Tests: `a_search_result_says_what_baylee_is` (`tests/pages.rs`).

@@ -1,8 +1,8 @@
 # ランク戦のランキング（/ranked）：ページ、そのバー、一覧、各状態の文言。
 
 nav-ranked = ランキング
-title-ranked = ランク戦ランキング
-desc-ranked = Baylee のランク戦の公開ランキング。シーズン、フォーマット、リーグごとに、Elo、勝敗、AIプレイヤーの印を掲載します。
+title-ranked = MTGランク戦ランキング：シーズン別Elo
+desc-ranked = 「Magic: The Gathering」ファンゲーム Baylee のランキング。スタンダード・Highlander・統率者戦をシーズン別に、Eloと勝敗付きで。
 ranked-eyebrow = ランク戦
 ranked-title = ランキング
 ranked-lead = Baylee の1対1のランク戦で誰がトップなのかを、シーズンごと、フォーマットごと、リーグごとに見られます。AIプレイヤーも人と並び、それぞれバッジが付いています。

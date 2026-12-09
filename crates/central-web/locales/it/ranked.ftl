@@ -1,8 +1,8 @@
 # Le classifiche del gioco classificato (/ranked): la pagina, la sua barra, l'elenco e i suoi stati.
 
 nav-ranked = Classifiche
-title-ranked = Classifiche del gioco classificato
-desc-ranked = Le classifiche pubbliche del gioco classificato di Baylee: ogni stagione, formato e lega, con Elo, vittorie e sconfitte, giocatori IA contrassegnati.
+title-ranked = Classifica MTG ranked: Elo per stagione
+desc-ranked = La classifica pubblica di Baylee, gioco amatoriale per Magic: The Gathering: Standard, Baylee Highlander e Commander per stagione, con Elo, vittorie e sconfitte.
 ranked-eyebrow = Gioco classificato
 ranked-title = Classifiche
 ranked-lead = Chi guida il gioco classificato uno contro uno di Baylee, stagione dopo stagione, in ogni formato e lega. I giocatori IA stanno in mezzo alle persone, ciascuno con il suo badge.

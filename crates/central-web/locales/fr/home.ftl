@@ -1,10 +1,10 @@
 # Start page: hero, screenshots, highlights, AI, cards teaser, community, and Baylee's remembrance.
 
-title-home = Baylee – Construisez vos decks. Réunissez vos amis. Jouez, tout simplement.
-desc-home = Baylee est un jeu de fan gratuit et open source pour Magic: The Gathering sous Linux, Windows et macOS : un moteur de règles qui connaît les cartes, des tables jusqu’à huit joueurs, et des adversaires quand personne d’autre n’est là.
+title-home = Baylee – jeu de fan gratuit Magic: The Gathering, PC & Linux
+desc-home = Jeu de fan gratuit et open source pour Magic: The Gathering : Commander et duels de 2 à 8 joueurs ou contre l’IA, hors ligne ou en ligne, sur Windows, macOS, Linux.
 hero-title = <nb>Construisez vos decks.</nb> <nb>Réunissez vos amis.</nb> <glow>Jouez, tout
     simplement.</glow>
-hero-lead = Un éditeur de decks complet, des parties jusqu’à huit joueurs en duel, en chacun pour soi ou par équipes, et un moteur de règles qui vérifie chaque étape : chaque tour reste équitable sans que personne ait à chercher quoi que ce soit.
+hero-lead = Un jeu de fan gratuit pour Magic: The Gathering : un éditeur de decks complet, du Commander et des duels jusqu’à huit joueurs, en chacun pour soi ou par équipes, et un moteur de règles qui vérifie chaque étape : chaque tour reste équitable sans que personne ait à chercher quoi que ce soit.
 hero-offline = Les parties en solo et l’éditeur de decks fonctionnent hors ligne, sans compte. Les tables en ligne vivent sur des gateways, et <host>vous pouvez faire tourner la vôtre</host>.
 hero-account = Vous jouez en ligne ? <register>Créez un compte</register>, gratuit et ouvert à tous pendant la Beta ouverte, ou <signin>connectez-vous</signin>.
 hero-memorial = Souvenir de Baylee : ouvrir son album photo
@@ -36,7 +36,7 @@ shot-room = <b>Une place pour chacun :</b> des personnes, l’IA maison à cinq
 shot-builder-alt = L’éditeur de decks filtrant la réserve pour un ange
 shot-builder = <b>L’éditeur de decks</b> fouille toute la réserve pendant que vous tapez.
 about-eyebrow = Ce que c’est
-about-title = Un moteur de règles complet et une table 3D claire
+about-title = Un moteur de règles complet pour Magic: The Gathering et une table 3D claire
 about-engine = Priorité, pile, couches, effets de remplacement, capacités déclenchées, actions basées sur l’état et combat : le moteur en Rust applique l’ensemble complet des règles et calcule les choix légaux exacts à chaque étape. Le client ne présente que ces actions valides.
 about-table = Champ de bataille, mains, pile, exil et cimetières sur une table 3D épurée, avec des lignes de combat claires et des aperçus de cartes instantanés. Les illustrations des cartes arrivent de Scryfall pendant la partie, ou passent à tout moment à une vue nette du texte Oracle.
 open-central = Baylee Central sur GitHub

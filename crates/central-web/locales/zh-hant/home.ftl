@@ -1,9 +1,9 @@
 # Start page: hero, screenshots, highlights, AI, cards teaser, community, and Baylee's remembrance.
 
-title-home = Baylee – 組好牌組，找來朋友，開打就對了
-desc-home = Baylee 是一款免費、開放原始碼的 Magic: The Gathering 同好遊戲，支援 Linux、Windows 與 macOS：有認得每張牌的規則引擎、最多八位玩家同桌，沒有其他人在時也有對手可玩。
+title-home = Baylee – 免費《魔法風雲會》同好遊戲
+desc-home = 免費開放原始碼的《魔法風雲會》(Magic: The Gathering) 同好遊戲：指揮官、2至8人對戰、AI對戰，離線或線上，Windows、macOS、Linux。
 hero-title = <nb>組好你的牌組。</nb> <nb>找來你的朋友。</nb> <glow>開玩就對了。</glow>
-hero-lead = 功能完整的牌組建構器、最多八位玩家的對戰（雙人對決、混戰或團隊），以及會檢查每一步的規則引擎，讓每個回合都公平進行，不必有人去翻規則。
+hero-lead = 一款免費的《Magic: The Gathering》同好遊戲：功能完整的牌組建構器、最多八位玩家的指揮官與對戰（雙人對決、混戰或團隊），以及會檢查每一步的規則引擎，讓每個回合都公平進行，不必有人去翻規則。
 hero-offline = 單人對戰與牌組建構器可離線使用，不需要帳號。線上牌桌在 Gateways 上，<host>你也可以自己架設</host>。
 hero-account = 想線上遊玩？<register>建立帳號</register>，公開測試期間免費，人人都可以申請，或<signin>登入</signin>。
 hero-memorial = 懷念 Baylee：打開她的相簿
@@ -35,7 +35,7 @@ shot-room = <b>人人有位子：</b>真人、五種強度的內建 AI，或語�
 shot-builder-alt = 牌組建構器正在篩選牌池中的天使
 shot-builder = <b>牌組建構器</b>在你輸入時搜尋整個牌池。
 about-eyebrow = 它是什麼
-about-title = 完整的規則引擎與清晰的 3D 牌桌
+about-title = 完整的《Magic: The Gathering》規則引擎與清晰的 3D 牌桌
 about-engine = 優先權、堆疊、分層、替代效應、觸發、狀態動作與戰鬥：這個 Rust 引擎套用完整的規則集，並在每一步計算出確切的合法選擇。用戶端只呈現這些有效的動作。
 about-table = 戰場、手牌、堆疊、放逐區與墳場，都在整潔的 3D 牌桌上，有清楚的戰鬥連線與即時的牌面預覽。牌圖在你遊玩時從 Scryfall 串流載入，也可以隨時切換成清晰的規則文字檢視。
 open-central = GitHub 上的 Baylee Central
