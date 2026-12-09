@@ -32,7 +32,7 @@ zeroize = { version = "=1.9.2", features = ["alloc", "derive"] }
 # crates' own) and 0.2 (under opaque-ke's rand 0.8) each need their backend
 # for wasm32-unknown-unknown (owner approved 21.10.2026).
 [target.'cfg(target_arch = "wasm32")'.dependencies]
-getrandom = { version = "=0.4.3", features = ["wasm_js"] }
+getrandom = { version = "=0.4.4", features = ["wasm_js"] }
 getrandom-legacy = { package = "getrandom", version = "=0.2.17", features = ["js"] }
 
 [dev-dependencies]

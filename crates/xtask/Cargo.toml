@@ -8,10 +8,10 @@ license.workspace = true
 description = "Development tasks for Baylee Central: the gate, the policy check, the PostgreSQL and development smoke fixtures, the secret scan and the website's WebAssembly build"
 
 [dependencies]
-getrandom = "=0.4.3"
+getrandom = "=0.4.4"
 regex = "=1.13.2"
 serde_json = "=1.0.157"
-sha2 = { version = "=0.11.1", default-features = false }
+sha2 = { version = "=0.11.3", default-features = false }
 ureq = { version = "=3.5.2", default-features = false, features = ["rustls"] }
 
 [lints]

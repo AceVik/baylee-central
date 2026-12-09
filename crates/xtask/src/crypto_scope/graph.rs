@@ -30,7 +30,7 @@ pub(super) fn verify(metadata: &Value) -> Result<&str> {
     // (docs/dependency-proposal/{hpke,chat}.md). Neither new chat curve
     // path depends on elliptic-curve or crypto-bigint.
     let [dalek, dalek_x25519] = generations(packages, "curve25519-dalek", ["4.1.3", "5.1.0"])?;
-    let hpke = package(packages, "hpke", "0.15.1", Some(REGISTRY))?;
+    let hpke = package(packages, "hpke", "0.15.2", Some(REGISTRY))?;
     let x25519 = package(packages, "x25519-dalek", "3.0.0", Some(REGISTRY))?;
     let ed_dalek = package(packages, "ed25519-dalek", "3.0.0", Some(REGISTRY))?;
     let ed = package(packages, "ed25519", "3.0.0", Some(REGISTRY))?;

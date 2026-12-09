@@ -30,12 +30,12 @@ sha1 = { version = "=0.11.0", default-features = false }
 base64 = { version = "=0.23.1", default-features = false, features = ["alloc"] }
 zeroize = { version = "=1.9.2", features = ["alloc"] }
 # The relay uses the TLS provider and trust roots already used by central-outbound.
-rustls = { version = "=0.23.47", default-features = false, features = ["ring", "std", "tls12"] }
+rustls = { version = "=0.23.48", default-features = false, features = ["ring", "std", "tls12"] }
 webpki-roots = { version = "=1.0.12", default-features = false }
-getrandom = "=0.4.3"
+getrandom = "=0.4.4"
 httparse = "=1.10.1"
 serde = { version = "=1.0.230", features = ["derive"] }
 serde_json = "=1.0.157"
 url = "=2.5.9"
-sha2 = { version = "=0.11.1", default-features = false }
+sha2 = { version = "=0.11.3", default-features = false }
 subtle = { version = "=2.6.1", default-features = false }

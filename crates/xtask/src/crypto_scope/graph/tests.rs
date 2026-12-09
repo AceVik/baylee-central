@@ -50,7 +50,7 @@ fn graph() -> Value {
         (DALEK_X25519, "5.1.0", vec![], vec!["digest", "zeroize"]),
         (
             "hpke",
-            "0.15.1",
+            "0.15.2",
             vec!["x25519-dalek", DALEK_X25519],
             vec!["alloc", "chacha", "hkdfsha2", "x25519"],
         ),

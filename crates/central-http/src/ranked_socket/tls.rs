@@ -11,6 +11,10 @@ use tokio::{
     task::JoinSet,
 };
 
+#[expect(
+    deprecated,
+    reason = "ring has no post-quantum key exchange; it stays until the owner decides on aws-lc-rs"
+)]
 pub(super) fn start(
     socket: TcpStream,
     host: &str,
