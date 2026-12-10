@@ -1165,7 +1165,7 @@ async fn the_privacy_notice_has_a_part_for_the_e_mail_address() {
     let (_, _, english) = get(&app, "/en/privacy", &[]).await;
     assert!(english.contains("An e-mail address is optional. An account needs none."));
     assert!(english.contains("you need no e-mail address"));
-    assert!(english.contains("As of 2 December 2026"));
+    assert!(english.contains("As of 10 December 2026"));
     // The minimum age (owner, 25.11.2026), and a consent under 16 (Art. 8).
     assert!(english.contains("You may create an account from the age of 13."));
     assert!(english.contains("If you are under 16, a consent counts only with"));
@@ -1208,7 +1208,7 @@ async fn the_privacy_notice_says_who_sees_an_account_online() {
             "Deine Wahl (online, abwesend, offline) speichert Central mit deinem Account"
         )
     );
-    assert!(german.contains("Stand: 2. Dezember 2026"));
+    assert!(german.contains("Stand: 10. Dezember 2026"));
 }
 
 /// The privacy notice tells of ranked play in a part of its own, after the
@@ -2644,12 +2644,19 @@ async fn the_leaderboards_are_a_listed_island_page() {
         assert_eq!(status, StatusCode::OK, "{path}");
         assert!(html.contains("RankedLadder"), "{path}: the island");
         assert!(html.contains("<leptos-island"), "{path}: an island");
+        let trophy = html
+            .split("<a")
+            .find(|tag| tag.contains("ranked-in-bar"))
+            .and_then(|tag| tag.split('>').next())
+            .unwrap_or_default();
         assert!(
-            html.contains(&format!(
-                "<a href=\"{path}\" aria-current=\"page\">{}</a>",
-                central_web::words::nav_ranked(lang)
-            )),
-            "{path}: the bar's link, current"
+            trophy.contains(&format!("href=\"{path}\""))
+                && trophy.contains("aria-current=\"page\"")
+                && trophy.contains(&format!(
+                    "aria-label=\"{}\"",
+                    central_web::words::nav_ranked(lang)
+                )),
+            "{path}: the bar's trophy, current: {trophy}"
         );
         assert!(
             html.contains(central_web::words::ranked_script(lang)),

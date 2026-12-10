@@ -1,4 +1,4 @@
-<!-- version: 2026-12-09 -->
+<!-- version: 2026-12-10 -->
 <!-- updated: 2026-12-10 -->
 
 # Terms of use for Baylee accounts
@@ -87,9 +87,9 @@ before they reach us. We cannot read them. As a result:
    it does so, and must keep to Wizards of the Coast's Fan Content Policy. In
    particular it may have no paywall, no paid features and no advertising,
    and may not sell access or seats. It may not publicly offer, redistribute
-   or alter card images or other artwork of Wizards of the Coast, and may not
-   serve images of Universes Beyond cards at all; it may cache card images
-   only for its own signed-in players, as Scryfall's terms allow. If a
+   or alter card images or other artwork of Wizards of the Coast; it may
+   cache card images only for its own signed-in players, as Scryfall's terms
+   allow. If a
    gateway breaks these conditions, we may take it out of the directory and
    revoke its access to Baylee Central, such as its connection keys.
 

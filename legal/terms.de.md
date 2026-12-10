@@ -1,4 +1,4 @@
-<!-- version: 2026-12-09 -->
+<!-- version: 2026-12-10 -->
 <!-- updated: 2026-12-10 -->
 
 # Nutzungsbedingungen für Baylee-Konten
@@ -104,10 +104,9 @@ lesen. Daraus folgt:
    insbesondere keine Bezahlschranke, keine kostenpflichtigen Funktionen
    und keine Werbung haben und keine Zugänge oder Plätze verkaufen. Es darf
    Kartenbilder und andere Artworks von Wizards of the Coast nicht
-   öffentlich anbieten, weiterverbreiten oder verändern und Bilder von
-   Universes-Beyond-Karten gar nicht ausliefern; zwischenspeichern darf es
-   Kartenbilder nur für seine eigenen angemeldeten Spieler, wie es die
-   Bedingungen von Scryfall erlauben. Verstößt ein Gateway dagegen, dürfen
+   öffentlich anbieten, weiterverbreiten oder verändern; zwischenspeichern
+   darf es Kartenbilder nur für seine eigenen angemeldeten Spieler, wie es
+   die Bedingungen von Scryfall erlauben. Verstößt ein Gateway dagegen, dürfen
    wir es aus dem Verzeichnis nehmen und seine Zugänge zu Baylee Central,
    etwa seine Verbindungsschlüssel, widerrufen.
 
