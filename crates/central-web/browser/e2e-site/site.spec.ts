@@ -242,12 +242,15 @@ test("the contact form hydrates, checks before it sends, and says what failed", 
   await expect(page.getByRole("heading", { name: "Thank you" })).toBeFocused();
 });
 
-test("the Impressum's puzzle fails gracefully without the feedback service", async ({ page }) => {
+test("the Impressum's puzzle starts by itself and fails gracefully without the feedback service", async ({ page }) => {
   await page.goto("/de/impressum");
   await expect(page.locator("html")).toHaveAttribute("data-islands", "ready");
+  // no click: the puzzle starts once the page has loaded, and fails here
+  await expect(page.getByRole("alert")).toContainText("konnten nicht geladen werden");
+  await expect(page.getByRole("button", { name: "Angaben anzeigen" })).not.toBeFocused();
   await page.getByRole("button", { name: "Angaben anzeigen" }).click();
   await expect(page.getByRole("alert")).toContainText("konnten nicht geladen werden");
-  // the button went while solving; back, it takes the focus again
+  // the button went while solving; back after a click, it takes the focus again
   await expect(page.getByRole("button", { name: "Angaben anzeigen" })).toBeFocused();
 });
 

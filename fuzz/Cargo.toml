@@ -8,7 +8,7 @@ name = "central-picture-fuzz"
 version = "0.0.0"
 edition = "2024"
 publish = false
-license = "LicenseRef-Baylee-Central-Source-Available-1.0"
+license = "LicenseRef-Baylee-Central-Source-Available-1.2"
 description = "Seeded mutation fuzzing of every picture decoder entry point, with no foreign function interface"
 
 [[bin]]

@@ -700,7 +700,6 @@ fn bar(page: Page, cx: &Context<'_>) -> impl IntoView + use<> {
                 <nav class="nav" id="nav" popover="auto" aria-label=words::nav_label(lang)>
                     {nav_link(Page::Download, page, lang, words::nav_download(lang))}
                     {nav_link(Page::Gateways, page, lang, words::nav_gateways(lang))}
-                    {nav_link(Page::Ranked, page, lang, words::nav_ranked(lang))}
                     {nav_link(Page::Security, page, lang, words::nav_security(lang))}
                     {nav_link(Page::Faq, page, lang, words::nav_faq(lang))}
                     {nav_link(Page::Contact, page, lang, words::nav_contact(lang))}
@@ -720,6 +719,15 @@ fn bar(page: Page, cx: &Context<'_>) -> impl IntoView + use<> {
                     {theme_switch(lang, true)}
                 </nav>
                 <div class="top-tools">
+                    <a
+                        class="round-btn ranked-in-bar"
+                        href=Page::Ranked.path(lang)
+                        aria-current=(page == Page::Ranked).then_some("page")
+                        aria-label=words::nav_ranked(lang)
+                        title=words::nav_ranked(lang)
+                    >
+                        {icon(icons::TROPHY)}
+                    </a>
                     <a
                         class="round-btn give-in-bar"
                         href=Page::Donate.path(lang)
@@ -931,7 +939,8 @@ fn footer(page: Page, cx: &Context<'_>) -> impl IntoView + use<> {
                     <div class="foot-colophon">
                         <p class="colophon">{colophon}</p>
                         <ul class="foot-badges">
-                            <li>"AGPL-3.0"</li>
+                            <li>"Baylee: AGPL-3.0"</li>
+                            <li>"Central: Source-Available"</li>
                             <li>"Rust & Bevy"</li>
                         </ul>
                     </div>

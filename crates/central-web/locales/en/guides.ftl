@@ -134,7 +134,7 @@ formats-q3 = Are there draft or sealed events?
 formats-a3 = No. Baylee is for constructed decks; there are no packs to open.
 
 ## /rules
-title-rules = A rules engine that checks every rule for you
+title-rules = A free MTG rules engine that checks every rule for you
 desc-rules = Baylee's rules engine follows Magic: The Gathering's Comprehensive Rules: priority, the stack, layers, triggers and combat, checked at every step. Free and open source.
 rules-crumb = Rules engine
 rules-eyebrow = The rules engine
@@ -372,7 +372,7 @@ technology-q1-a = In Rust: the rules engine, the 3D client built on Bevy, the se
 technology-q2 = Does Baylee run natively on Apple silicon and ARM?
 technology-q2-a = Yes. There are native ARM64 builds for macOS, Windows and Linux, beside the x64 builds.
 technology-q3 = Is Baylee open source?
-technology-q3-a = Yes, under the GNU AGPL 3.0. The code of the game and of Baylee Central is public on GitHub.
+technology-q3-a = The game is: the client, the rules engine and the gateways are under the GNU AGPL 3.0. The code of Baylee Central and of this website is public on GitHub too, so anyone can check how it handles data, but it is source-available, not open source.
 
 ## /features
 title-features = Every feature of Baylee, the free Magic: The Gathering fan game

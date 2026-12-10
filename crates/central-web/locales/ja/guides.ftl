@@ -372,7 +372,7 @@ technology-q1-a = Rust です。ルールエンジン、Bevy 上に作られた3
 technology-q2 = Baylee は Apple silicon や ARM でネイティブに動きますか？
 technology-q2-a = はい。x64 ビルドのほかに、macOS、Windows、Linux 向けのネイティブ ARM64 ビルドがあります。
 technology-q3 = Baylee はオープンソースですか？
-technology-q3-a = はい、GNU AGPL 3.0 のもとで公開されています。ゲームと Baylee Central のコードは GitHub で公開されています。
+technology-q3-a = ゲームはそうです。クライアント、ルールエンジン、Gateway は GNU AGPL 3.0 のもとにあります。Baylee Central とこのウェブサイトのコードも GitHub で公開されていて、データの扱いを誰でも確認できますが、オープンソースではなくソース公開（source-available）です。
 
 ## /features
 title-features = Baylee の全機能：無料のMTGファンゲーム

@@ -1,5 +1,5 @@
-<!-- version: 2026-12-09 -->
-<!-- updated: 2026-12-09 -->
+<!-- version: 2026-12-10 -->
+<!-- updated: 2026-12-10 -->
 
 # Nutzungsbedingungen für Baylee-Konten
 
@@ -97,6 +97,18 @@ lesen. Daraus folgt:
    verweigern oder entziehen, wenn ein Gateway gegen diese Bedingungen oder
    geltendes Recht verstößt oder ein Rechteinhaber es nachvollziehbar
    beanstandet (Abschnitt 8 Nr. 3).
+3. **Bedingungen für das Verzeichnis.** Ein Gateway, das im Verzeichnis
+   steht oder Baylee-Konten über Baylee Central annimmt, muss dauerhaft
+   kostenlos, werbefrei und nicht kommerziell betrieben werden und die
+   Richtlinie für Fan-Inhalte von Wizards of the Coast einhalten. Es darf
+   insbesondere keine Bezahlschranke, keine kostenpflichtigen Funktionen
+   und keine Werbung haben und keine Zugänge oder Plätze verkaufen. Es darf
+   Kartenbilder und andere Artworks von Wizards of the Coast nicht
+   öffentlich anbieten, weiterverbreiten oder verändern; zwischenspeichern
+   darf es Kartenbilder nur für seine eigenen angemeldeten Spieler, wie es
+   die Bedingungen von Scryfall erlauben. Verstößt ein Gateway dagegen, dürfen
+   wir es aus dem Verzeichnis nehmen und seine Zugänge zu Baylee Central,
+   etwa seine Verbindungsschlüssel, widerrufen.
 
 ## 4a. Ranglistenpartien
 
@@ -150,9 +162,13 @@ Du darfst Baylee nicht nutzen, um
   Massenanfragen);
 - dich mit einem **veränderten Client** oder einer eigenen Umsetzung des
   Anmelde- und Kontoprotokolls mit Baylee Central zu verbinden, sofern wir
-  das nicht ausdrücklich erlaubt haben. Der Quellcode ist offen, damit
+  das nicht ausdrücklich erlaubt haben. Der Quellcode ist öffentlich, damit
   jeder nachprüfen kann, was mit seinen Daten geschieht; die Nutzung
-  unseres Dienstes bleibt den offiziellen Clients vorbehalten;
+  unseres Dienstes bleibt den offiziellen Clients vorbehalten. Diese Regel
+  gilt bewusst nur für Baylee Central, wo dein Konto und deine
+  verschlüsselten Daten liegen. Ob ein Gateway veränderte Clients für seine
+  Partien zulässt, regeln seine eigenen Bedingungen; die Anmeldung über
+  Baylee Central bleibt auch dann den offiziellen Clients vorbehalten;
 - den Eindruck zu erwecken, ein Dienst oder Programm sei ein offizieller
   Teil von Baylee, wenn es das nicht ist.
 

@@ -1,5 +1,5 @@
-<!-- version: 2026-12-09 -->
-<!-- updated: 2026-12-09 -->
+<!-- version: 2026-12-10 -->
+<!-- updated: 2026-12-10 -->
 
 # Terms of use for Baylee accounts
 
@@ -81,6 +81,17 @@ before they reach us. We cannot read them. As a result:
    gateway appears in the directory only after we approve it. We may refuse
    or withdraw approval if a gateway breaks these terms or the law, or if a
    rights holder objects to it in a comprehensible way (section 8 no. 3).
+3. **Conditions of the directory.** A gateway that is listed in the
+   directory or accepts Baylee accounts through Baylee Central must be run
+   free of charge, without advertising and non-commercially for as long as
+   it does so, and must keep to Wizards of the Coast's Fan Content Policy. In
+   particular it may have no paywall, no paid features and no advertising,
+   and may not sell access or seats. It may not publicly offer, redistribute
+   or alter card images or other artwork of Wizards of the Coast; it may
+   cache card images only for its own signed-in players, as Scryfall's terms
+   allow. If a
+   gateway breaks these conditions, we may take it out of the directory and
+   revoke its access to Baylee Central, such as its connection keys.
 
 ## 4a. Ranked play
 
@@ -127,9 +138,12 @@ You may not use Baylee to
   or overload the services (for example with automated mass requests);
 - connect to Baylee Central with a **modified client** or your own
   implementation of the sign-in and account protocol, unless we have
-  expressly allowed it. The source code is open so that anyone can check what
-  happens to their data; using our service is reserved to the official
-  clients;
+  expressly allowed it. The source code is public so that anyone can check
+  what happens to their data; using our service is reserved to the official
+  clients. This rule deliberately applies only to Baylee Central, where your
+  account and your encrypted data are. Whether a gateway allows modified
+  clients for its games is for its own terms to say; signing in through
+  Baylee Central stays reserved to the official clients even then;
 - suggest that a service or program is an official part of Baylee when it
   is not.
 

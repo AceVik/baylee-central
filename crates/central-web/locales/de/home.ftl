@@ -1,7 +1,7 @@
 # Start page: hero, screenshots, highlights, AI, cards teaser, community, and Baylee's remembrance.
 
-title-home = Baylee – kostenloses Fanspiel zu Magic: The Gathering für PC
-desc-home = Kostenloses Fanspiel zu Magic: The Gathering: Commander, Standard und Highlander für 2 bis 8 Spieler, offline gegen die KI oder online, Rangliste mit Elo. Windows, macOS, Linux.
+title-home = Baylee – kostenlose MTG-Regel-Engine und Fanspiel für PC
+desc-home = Kostenlose MTG-Regel-Engine und Fanspiel zu Magic: The Gathering: Commander, Standard und Highlander für 2 bis 8 Spieler, offline gegen die KI oder online, Rangliste mit Elo. Windows, macOS, Linux.
 hero-title = <nb>Decks bauen.</nb> <nb>Freunde einladen.</nb> <glow>Einfach spielen.</glow>
 hero-lead = Ein kostenloses Fanspiel zu Magic: The Gathering: ein umfassender Deckbuilder, Commander, Standard und Highlander für bis zu acht Spieler an einem Tisch, offline gegen die KI oder online, und eine Regel-Engine, die jeden Schritt prüft. So bleibt jeder Zug fair.
 hero-offline = Solopartien und der Deckbuilder funktionieren offline, ohne Account. Online-Tische laufen auf Gateways, und <host>du kannst dein eigenes betreiben</host>.
@@ -206,7 +206,7 @@ beta-open = Verzeichnis öffnen
 beta-own = Selbst betreiben
 source-eyebrow = Quellcode
 source-title = Quelloffen, und das bleibt so
-source-promise = Baylee bleibt immer quelloffen und kostenlos. Keine Bezahlschranke, keine kostenpflichtigen Funktionen, keine Werbung. Nicht jetzt, nicht später. Der Code steht unter der GNU Affero General Public License: Wer ein verändertes Gateway für andere betreibt, muss auch ihnen den Quellcode anbieten.
+source-promise = Baylee bleibt immer quelloffen und kostenlos. Keine Bezahlschranke, keine kostenpflichtigen Funktionen, keine Werbung. Nicht jetzt, nicht später. Der Code des Spiels steht unter der GNU Affero General Public License: Wer ein verändertes Gateway für andere betreibt, muss ihnen auch dessen Quellcode anbieten. Baylee Central, das diese Website und die Accounts betreibt, ist öffentlich lesbar, aber Source-Available statt Open Source.
 source-rust = Geschrieben in Rust, das Projekt einer Person mit viel Hilfe von Coding-Agenten, und jede Änderung geht durch dasselbe Gate: Formatierung, Lints, die Testsuite und eine Prüfung jeder Karte gegen ihren gedruckten Text. Issues und Pull Requests sind willkommen. <agents>AGENTS.md</agents> und <claude>CLAUDE.md</claude> sind die Arbeitsregeln für Menschen und Agenten.
 source-discord = Community auf Discord
 source-whatsapp = Community auf WhatsApp

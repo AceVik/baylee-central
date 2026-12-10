@@ -31,9 +31,10 @@ performance policy. Do not import its permission to write unsafe or assembly.
 - No custom cryptographic primitives, password protocols or token algorithms.
   Pin versions and review advisories, licenses, provenance and build scripts.
 - Licences (`LICENSE.md` § 6): `central-api`, `central-client` and
-  `central-crypto` are AGPL-3.0-only, because the Baylee client links them,
-  and build only on each other; every other crate, the web app and the docs
-  are source-available. The policy check enforces both.
+  `central-crypto` are `MIT OR Apache-2.0` (owner, 10.12.2026; earlier
+  AGPL-3.0-only), because the Baylee client links them, and build only on
+  each other; every other crate, the web app and the docs are
+  source-available. The policy check enforces both.
 - Never log secrets, password proofs, tokens, recovery codes, plaintext private
   content or identifying training payloads. Redaction must have tests.
 

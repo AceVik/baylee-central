@@ -1,6 +1,6 @@
 # Legal texts of Baylee Central
 
-**Status: the terms are at version 2026-12-09, the privacy policy at 2026-12-02** (rights holders and what Central answers for, below; backups to Google Drive, below; Tower Echoes, below; ranked play added on 26.11.2026, below; the
+**Status: the terms are at version 2026-12-10, the privacy policy at 2026-12-10** (the audit of 10.12.2026, below; rights holders and what Central answers for, below; backups to Google Drive, below; Tower Echoes, below; ranked play added on 26.11.2026, below; the
 minimum age, below; before it 2026-11-19). The
 privacy policy's presence text (§ 5a's new paragraph, § 7's new point) was
 reviewed by the owner on 19.11.2026; the status his later decision of the same
@@ -100,6 +100,29 @@ translations. Being a new version of the terms, every account is asked to
 accept it again. Written by the implementing agent; not legal advice, and
 the owner's review (ideally a lawyer's) is still to come. Live with the next
 release only.
+
+**The audit of 10.12.2026 (privacy policy 2026-12-10, terms 2026-12-10).** The owner asked for a whole audit of the legal texts against
+the code. Checked against the code and changed: the privacy policy now says
+that the encrypted storage covers only what a device stores at Central, and
+that the gateway a game runs on records it under its own terms, the
+official gateway keeping every game, ranked games included, pseudonymised
+(seat numbers, the account-to-seat mapping apart) and without a time limit,
+and training only on extracts without the game's id, times and accounts
+(baylee `crates/baylee-gateway/src/recordexport.rs`); that the anonymous
+usage count goes to the feedback service at feedback.baylee.app, which
+counts the address for an hour in memory (baylee
+`crates/baylee-feedback/src/alive.rs`); and what a report forwarded by a
+gateway carries (a gateway pseudonym, no name, address or e-mail; baylee
+`crates/baylee-gateway/src/report/central.rs`). The terms, whose 2026-12-09
+went live with Central 0.3.4 the same day, become 2026-12-10 and gain § 4
+no. 3 (what a listed gateway must keep to: free, no ads, non-commercial,
+the Fan Content Policy, no public offering of Wizards' card images, a cache
+for its own players only, else delisting and revoked keys)
+and a sentence in § 5 saying that the official-clients rule is Central's
+own and that a gateway's terms decide about modified clients in its games.
+The website's privacy page says the same in `legal.ftl`. Being a new
+version of the terms, every account is asked to accept it again. Written by
+the implementing agent; not legal advice, the owner's review is to come.
 
 | file | what |
 | --- | --- |

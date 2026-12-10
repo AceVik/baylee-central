@@ -17,6 +17,11 @@
 //!
 //! The puzzle runs in a Worker (`pow-worker.js`): a Worker needs a script of
 //! its own, and SHA-256 a million times must not freeze the page.
+//!
+//! It starts by itself as soon as the page has loaded (owner, 10.12.2026),
+//! with its progress shown, so the details are reached without a further
+//! click; the button stays only to try again after a failure. Without
+//! script the page says how else to reach the operator (`<noscript>`).
 
 use leptos::prelude::*;
 use serde::Deserialize;
@@ -205,9 +210,9 @@ fn renderer() -> Option<String> {
 /// What the page knows of its own browser, for the service's difficulty
 /// (Baylee's `impressum.rs`, `CLIENT_…`): 1 a browser driven by a program,
 /// 2 one without languages, 4 one that draws with a program instead of a
-/// graphics card. Three yes-or-no answers, asked only after the visitor's
-/// click and never when the page loads; a yes makes the puzzle harder and
-/// refuses nobody.
+/// graphics card. Three yes-or-no answers, asked when the puzzle starts,
+/// that is once the Impressum page has loaded, and sent nowhere but with
+/// the challenge request; a yes makes the puzzle harder and refuses nobody.
 #[cfg(target_arch = "wasm32")]
 fn browser_bits() -> u32 {
     // the first two are the bits registration's page reports too
@@ -349,7 +354,7 @@ fn details_view(lang: Lang, details: &Details) -> impl IntoView + use<> {
 #[island]
 pub fn Impressum(lang: Lang, worker: String) -> impl IntoView {
     let state = RwSignal::new(State::Hidden);
-    let show = move |_| {
+    let start = move |clicked: bool| {
         if matches!(state.get_untracked(), State::Solving(_) | State::Shown(_)) {
             return;
         }
@@ -359,14 +364,18 @@ pub fn Impressum(lang: Lang, worker: String) -> impl IntoView {
             let outcome = fetch(&worker, state).await;
             let shown = outcome.is_some();
             state.set(outcome.map_or(State::Failed, State::Shown));
-            // the button that held the focus went while solving
-            super::focus::after_render(if shown {
-                ".impressum-details"
-            } else {
-                ".impressum button"
-            });
+            if clicked {
+                super::focus::after_render(if shown {
+                    ".impressum-details"
+                } else {
+                    ".impressum button"
+                });
+            }
         });
     };
+    let begin = start.clone();
+    Effect::new(move |_| begin(false));
+    let show = move |_| start(true);
     let contact = format!("/{}/contact", lang.code());
     view! {
         <div class="impressum" aria-live="polite">

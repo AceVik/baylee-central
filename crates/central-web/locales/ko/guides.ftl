@@ -372,7 +372,7 @@ technology-q1-a = Rust예요. 룰 엔진, Bevy로 만든 3D 클라이언트, 서
 technology-q2 = Baylee는 Apple silicon과 ARM에서 네이티브로 돌아가나요?
 technology-q2-a = 네. x64 빌드와 함께 macOS, Windows, Linux용 네이티브 ARM64 빌드가 있어요.
 technology-q3 = Baylee는 오픈 소스인가요?
-technology-q3-a = 네, GNU AGPL 3.0으로요. 게임과 Baylee Central의 코드는 GitHub에 공개돼 있어요.
+technology-q3-a = 게임은 그래요. 클라이언트, 규칙 엔진, Gateway는 GNU AGPL 3.0을 따라요. Baylee Central과 이 웹사이트의 코드도 GitHub에 공개되어 있어 데이터를 어떻게 다루는지 누구나 확인할 수 있지만, 오픈소스가 아니라 소스 공개(source-available)예요.
 
 ## /features
 title-features = Baylee의 모든 기능: 무료 매직: 더 개더링 팬 게임

@@ -1,7 +1,7 @@
 # Start page: hero, screenshots, highlights, AI, cards teaser, community, and Baylee's remembrance.
 
-title-home = Baylee – free Magic: The Gathering fan game for PC & Linux
-desc-home = Free fan game for Magic: The Gathering: Commander, Standard and Highlander for 2 to 8 players, offline against the AI or online, ranked with Elo. Windows, macOS, Linux.
+title-home = Baylee – free MTG rules engine and fan game for PC & Linux
+desc-home = Free MTG rules engine and fan game for Magic: The Gathering: Commander, Standard and Highlander for 2 to 8 players, offline against the AI or online, ranked with Elo. Windows, macOS, Linux.
 hero-title = <nb>Build your decks.</nb> <nb>Gather your friends.</nb> <glow>Just play.</glow>
 hero-lead = A free fan game for Magic: The Gathering: a comprehensive deck builder, Commander, Standard and Highlander for up to eight players at one table, offline against the AI or online, and a rules engine that checks every step, so every turn stays fair.
 hero-offline = Solo matches and the deck builder work offline, without an account. Online tables live on gateways, and <host>you can run your own</host>.
@@ -206,7 +206,7 @@ beta-open = Open the directory
 beta-own = Run your own
 source-eyebrow = Source
 source-title = Open source, and it stays that way
-source-promise = Baylee will always be open source and free. No paywall, no paid features, no ads. Not now, not later. The code is under the GNU Affero General Public License, which means anyone who runs a modified gateway for other people must offer them its source too.
+source-promise = Baylee will always be open source and free. No paywall, no paid features, no ads. Not now, not later. The game's code is under the GNU Affero General Public License, which means anyone who runs a modified gateway for other people must offer them its source too. Baylee Central, which runs this website and the accounts, is public to read but source-available rather than open source.
 source-rust = It is written in Rust, one person's project with a lot of help from coding agents, and every change goes through the same gate: formatting, lints, the test suite, and a validation of every card against its printed text. Issues and pull requests are welcome. <agents>AGENTS.md</agents> and <claude>CLAUDE.md</claude> are the working rules for people and agents alike.
 source-discord = Community on Discord
 source-whatsapp = Community on WhatsApp

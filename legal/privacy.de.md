@@ -1,5 +1,5 @@
-<!-- version: 2026-12-02 -->
-<!-- updated: 2026-12-02 -->
+<!-- version: 2026-12-10 -->
+<!-- updated: 2026-12-10 -->
 
 # Datenschutzerklärung von Baylee Central
 
@@ -23,7 +23,10 @@ Datenschutzbeauftragten gibt es nicht, weil keine Pflicht dazu besteht.
   dem es sich nicht ablesen lässt.
 - **Deine privaten Daten sind für uns unlesbar.** Einstellungen,
   Deck-Sicherungen und Chat-Verlauf werden auf deinem Gerät verschlüsselt,
-  bevor sie uns erreichen.
+  bevor sie uns erreichen. Das gilt für diese Ablage bei Baylee Central.
+  Partien, die du auf einem Gateway spielst, sind nicht so verschlüsselt:
+  Das Gateway führt und zeichnet sie nach seinen eigenen Bedingungen auf
+  (Abschnitt 3 am Ende).
 - **Kein Tracking, keine Werbung, kein Verkauf.** Wir setzen keine
   Analyse- oder Werbewerkzeuge ein und geben Daten nicht zu Werbezwecken
   weiter.
@@ -48,10 +51,10 @@ Datenschutzbeauftragten gibt es nicht, weil keine Pflicht dazu besteht.
 - **Ranglistenpartien (Ranked):** deine Anmeldungen zur Warteschlange (Format, Saison, deine Elo-Zahl in diesem Moment und ein Fingerabdruck deines Decks); die Partien, die wir dir zuteilen (Gegner, die Gateways, auf denen sie laufen, deine Zustimmung zu ihnen und ihren Bedingungen, Zeitpunkte, Ergebnis); deine Decks als Fingerabdrücke der Karten mit ihrer Anzahl, nie Deckname oder Notizen; je Format, Saison und Deck Elo-Zahl, Partien, Siege, Niederlagen und Unentschieden, Platzierungsfortschritt, Liga und Division, dazu deine Abzeichen und die Hüllen und Spielmatten, die du damit freischaltest – Gegner zuteilen, die Partie auf geprüften Gateways austragen und werten, Ranglisten führen. Solange eine Partie läuft, verwahren wir außerdem ihre Eröffnung, beide Decks, die Spielentscheidungen und die Bedenkzeiten beider Spieler, damit ein zweites Gateway sie nachspielen und prüfen oder nach einem Ausfall übernehmen kann. Deine Verbindung zur Partie läuft über Baylee Central; das Gateway der Partie sieht darüber unsere IP-Adresse, nicht deine. Die Ranglisten jeder Saison sind öffentlich: Jeder, auch ohne Anmeldung, sieht dort jeden, der in dieser Saison eine gewertete Ranglistenpartie gespielt hat, mit Anzeigenamen, Tag, Elo-Zahl, Liga, Division, Partien, Siegen, Niederlagen und Unentschieden, auf der Deck-Rangliste mit einer Kennung des Decks, aus der sich seine Karten nicht ablesen lassen. Das gilt auch, wenn du dein Spielerprofil abgeschaltet hast; wer in keiner dieser Ranglisten erscheinen möchte, spielt keine Ranglistenpartien. *Art. 6 Abs. 1 lit. b DSGVO*
 - **angenommene Fassungen unserer Bedingungen und der Bedingungen der Gateways, auf denen du spielst, mit Zeitpunkt** – Nachweis der Annahme, Anzeige neuer Fassungen. *Art. 6 Abs. 1 lit. b und c DSGVO*
 - **eingetragene Gateways, ihre Adressen, Beschreibung und Administratoren** – Gateway-Verzeichnis und Verwaltung. *Art. 6 Abs. 1 lit. b DSGVO*
-- **Fehlerberichte, die du sendest, mit den Anhängen, die du angehakt lässt** (direkt oder über ein Gateway) – Fehler finden und beheben. *Art. 6 Abs. 1 lit. f DSGVO (unser Interesse an einem fehlerfreien Spiel)*
+- **Fehlerberichte, die du sendest, mit den Anhängen, die du angehakt lässt** (direkt oder über ein Gateway) – Fehler finden und beheben. Leitet ein Gateway deinen Bericht weiter, trägt er statt deines Kontos ein Pseudonym, das nur das Gateway bilden kann, und weder deinen Namen noch deine E-Mail-Adresse oder IP-Adresse; eine beigefügte Spielaufzeichnung nennt keine Namen, die Sitze sind nummeriert. Was du selbst in den Text schreibst und ein angehaktes Fensterbild (es kann Namen anderer Spieler zeigen) gehen so mit, wie du sie sendest. *Art. 6 Abs. 1 lit. f DSGVO (unser Interesse an einem fehlerfreien Spiel)*
 - **Absturzberichte, wenn du sie erlaubt hast** – Abstürze finden und beheben. *Art. 6 Abs. 1 lit. a DSGVO (Einwilligung, in den Einstellungen jederzeit widerrufbar)*
 - **Nachrichten über das Kontaktformular der Website** (Text; Name und E-Mail-Adresse nur, wenn du sie angibst; Sprache; Zeitpunkt) – deine Nachricht beantworten. *Art. 6 Abs. 1 lit. f DSGVO*
-- **Anonyme Nutzungszählung:** während einer Offline-Partie sendet der Client einmal pro Minute eine zufällige Kennung dieser Partie, sonst nichts; wir halten sie nur im Arbeitsspeicher – zählen, wie viele offline spielen. *Art. 6 Abs. 1 lit. f DSGVO*; abschaltbar unter „Anonyme Nutzungszahl senden“.
+- **Anonyme Nutzungszählung:** während einer Offline-Partie sendet der Client einmal pro Minute eine zufällige Kennung, die er nur für diese Partie erzeugt, an den Feedback-Dienst unter feedback.baylee.app, den wir ebenfalls betreiben; sonst nichts, keine Konto- oder Gerätekennung und nichts über die Partie. Der Dienst hält die Kennung nur im Arbeitsspeicher und vergisst sie 150 Sekunden nach dem letzten Signal; deine IP-Adresse zählt er eine Stunde lang nur im Arbeitsspeicher, um Missbrauch zu begrenzen, und speichert sie nicht – zählen, wie viele offline spielen. *Art. 6 Abs. 1 lit. f DSGVO (unser Interesse zu wissen, wie viel offline gespielt wird)*; voreingestellt an, abschaltbar im Client unter Einstellungen → Datenschutz & Daten → „Anonyme Nutzungszahl senden“, Widerspruch nach Abschnitt 8a.
 - **Meldungen über Inhalte oder Konten, Moderationsentscheidungen** – Durchsetzung der Bedingungen, Pflichten als Hostingdienst. *Art. 6 Abs. 1 lit. c und f DSGVO*
 - **Protokoll dessen, was unsere Administratoren getan haben** (wer gehandelt hat, was, welches Konto oder Gateway es betraf, wann; keine Namen, Begründungen oder Notizen) – administrative Entscheidungen nachvollziehbar halten. *Art. 6 Abs. 1 lit. c und f DSGVO*
 - **Spenden über GitHub Sponsors und Ko-fi:** Betrag, Währung, Zeitpunkt des Eingangs bei uns, ob einmalig, regelmäßig oder zurückerstattet, und ein Fingerabdruck (SHA-256) der Transaktionsnummer der Plattform, damit eine doppelt gemeldete Zahlung nur einmal zählt; keine Namen, Adressen, Nachrichten oder Konten. Ko-fi benachrichtigt uns über jede Zahlung; alles andere in der Benachrichtigung verwerfen wir, ohne es zu speichern oder zu protokollieren. Bei GitHub Sponsors fragen wir nur die Summen des Kontos und die einmaligen Sponsorings ab, ohne die Namen der Sponsoren, bei Liberapay nur die öffentliche Wochensumme; die Euro-Wechselkurse holen wir bei der Europäischen Zentralbank – zeigen, wie viel der monatlichen Kosten gedeckt ist und was einmalig gegeben wurde, nur als Summen, nie als einzelne Spende. *Art. 6 Abs. 1 lit. f DSGVO (unser Interesse, offen zu zeigen, wie Baylee finanziert wird)*
@@ -66,6 +69,20 @@ Gateways, Spielchat-Zustellung und Replays verarbeitet das jeweilige Gateway nac
 seinen eigenen Datenschutzhinweisen, auch das Gateway, das wir selbst
 betreiben. Ausgenommen sind Ranglistenpartien und die Ergebnisse von
 Aufgaben, wie oben beschrieben.
+
+Das gilt auch für die Aufzeichnungen deiner Partien. Ein Gateway zeichnet
+seine Partien nach seinen eigenen Bedingungen auf, auch Ranglistenpartien,
+die Partien von Aufgaben und Duelle in Tower Echoes. Das offizielle Gateway
+bewahrt jede Partie vollständig auf, auch mit verborgenen Karten, ohne
+zeitliche Grenze und nicht verschlüsselt. Die Aufzeichnung selbst nennt keine
+Namen, die Sitze sind nummeriert; welches Konto auf welchem Sitz saß, hält
+das Gateway getrennt davon fest. Sie ist also pseudonymisiert, nicht anonym.
+Für Fehlersuche, Balancing und das Training der KIs von Baylee nutzt es nur
+Auszüge ohne Kennung der Partie, ohne Zeitangaben und ohne Kontokennungen.
+Was das Gateway aufzeichnet, wozu, auf welcher Grundlage und wie du
+widersprichst, steht in seinen Bedingungen (Abschnitte 9 und 16). Was
+Baylee Central selbst von einer Ranglistenpartie verwahrt, löschen wir nach
+ihrem Ende (Abschnitt 7).
 
 ## 4. Was die Baylee-App selbst verbindet
 
@@ -274,7 +291,9 @@ entscheidest du.
   sobald sie einen Tag alt sind, gerechnet ab dem Ende ihrer Wartezeit oder
   ihrer Partie. Eröffnung, Decks, Spielentscheidungen und Bedenkzeiten einer
   Partie löschen wir nach ihrem Ende, in der Regel nach wenigen Minuten,
-  spätestens am folgenden Tag.
+  spätestens am folgenden Tag. Die Aufzeichnung, die das Gateway der Partie
+  nach seinen eigenen Bedingungen führt, betrifft das nicht (Abschnitt 3 am
+  Ende).
 - Was beim Koppeln eines Geräts anfällt, löschen wir, sobald die Kopplung
   eingelöst ist, spätestens nach fünf Minuten.
 - Fehler- und Absturzberichte löschen wir, wenn der Fehler erledigt ist,
@@ -282,7 +301,8 @@ entscheidest du.
 - Nachrichten über das Kontaktformular löschen wir 90 Tage, nachdem sie
   erledigt sind, spätestens ein Jahr nach Eingang.
 - Die anonyme Nutzungszählung vergisst eine Partie 150 Sekunden nach ihrem
-  letzten Lebenszeichen.
+  letzten Lebenszeichen und die IP-Adresse, von der es kam, nach einer
+  Stunde; beides liegt nur im Arbeitsspeicher.
 - Einzelne Spendeneinträge löschen wir nach 40 Tagen; vorher werden ihre
   Beträge zu einer Summe je Plattform addiert, aus der sich keine einzelne
   Spende mehr ablesen lässt.

@@ -372,7 +372,7 @@ technology-q1-a = 用 Rust：規則引擎、以 Bevy 打造的 3D 用戶端、�
 technology-q2 = Baylee 能在 Apple silicon 和 ARM 上原生執行嗎？
 technology-q2-a = 能。除了 x64 建置外，macOS、Windows 和 Linux 都有原生的 ARM64 建置。
 technology-q3 = Baylee 是開放原始碼的嗎？
-technology-q3-a = 是的，採用 GNU AGPL 3.0。遊戲和 Baylee Central 的程式碼都公開在 GitHub 上。
+technology-q3-a = 遊戲是的：用戶端、規則引擎與 Gateway 採用 GNU AGPL 3.0。Baylee Central 與本網站的程式碼同樣公開在 GitHub 上，任何人都可以查核它如何處理資料，但它是原始碼可見（source-available），並非開源。
 
 ## /features
 title-features = Baylee 的全部功能：免費的魔法風雲會同好遊戲

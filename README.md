@@ -1,18 +1,21 @@
 # Baylee Central
 
-Baylee's central accounts, encrypted personal storage, gateway directory,
-scoped administration, website and training intake. The live service runs at
-`https://central.baylee.app`; the website will be `https://baylee.app`.
+Baylee's accounts, encrypted personal storage, chat, gateway directory,
+ranked play, scoped administration and the website. The website runs at
+[baylee.app](https://baylee.app/), the service at
+`https://central.baylee.app`, both live since the open beta.
 
-- Game, client and gateways: [AceVik/baylee](https://github.com/AceVik/baylee)
-- Community: [Discord](https://discord.gg/4pP3uAwgY)
+<p>
+  <a href="https://baylee.app/"><b>Website</b></a> ·
+  <a href="https://github.com/AceVik/baylee"><b>Game, client and gateways (AceVik/baylee, AGPL-3.0)</b></a> ·
+  <a href="https://github.com/AceVik/baylee/releases"><b>Download</b></a> ·
+  <a href="https://discord.gg/4pP3uAwgY"><b>Discord</b></a>
+</p>
 
-Implementation started on 2026-10-19 with the owner's authorization. The
-service, the account SDK (`central-client`), the policy libraries and the
-PostgreSQL persistence exist and are deployed (milestone M0 of the
-[roadmap](docs/roadmap-accounts-web.md)); registration, password reset and
-the website's account area are still to come. See [status](docs/status.md)
-and [development commands](docs/dev-mode.md).
+Registration, sign-in with OPAQUE, password reset by e-mail, the encrypted
+vault, chat, profiles, ranked play and the website's account area are
+deployed. See [status](docs/status.md) and
+[development commands](docs/dev-mode.md).
 
 Priority: **security > QA > performance > clean code**. First-party unsafe Rust
 and assembly are forbidden. See [AGENTS.md](AGENTS.md) for binding development rules.
@@ -41,8 +44,9 @@ build and run it unmodified to check its claims or to test software against
 the official service, and propose changes; copying, changing, distributing or
 operating it needs the owner's written permission. `crates/central-api`,
 `crates/central-client` and `crates/central-crypto`, which the Baylee client
-links, stay under the [GNU AGPL v3.0 only](LICENSE-AGPL). Versions published
-before the licence change remain available under the AGPL.
+links, are under `MIT OR Apache-2.0` (the texts are in each crate's
+directory). Versions published before the licence changes remain available
+under the AGPL.
 
 No Wizards assets, user data, replay corpus, production secrets or credentials
 belong in this repository. This is an unofficial, non-commercial project.

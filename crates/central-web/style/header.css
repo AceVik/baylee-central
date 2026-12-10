@@ -297,6 +297,24 @@ body:has(dialog[open]) .top {
   display: none;
 }
 
+/* the leaderboards: an icon in the bar on every width, not a word in the
+   menu (owner, 10.12.2026), in the trophy's gold */
+.ranked-in-bar {
+  border-color: color-mix(in srgb, var(--gold) 50%, var(--edge));
+  color: var(--title);
+}
+
+.ranked-in-bar:hover,
+.ranked-in-bar[aria-current="page"] {
+  border-color: var(--gold);
+  background: color-mix(in srgb, var(--gold) 14%, var(--panel-2));
+}
+
+.ranked-in-bar .icon {
+  width: 1.2rem;
+  height: 1.2rem;
+}
+
 .give-in-bar {
   display: none;
   border-color: color-mix(in srgb, var(--heart) 55%, var(--edge));
