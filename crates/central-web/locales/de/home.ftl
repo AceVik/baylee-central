@@ -1,7 +1,7 @@
 # Start page: hero, screenshots, highlights, AI, cards teaser, community, and Baylee's remembrance.
 
-title-home = Baylee – kostenloses Fanspiel zu Magic: The Gathering für PC
-desc-home = Kostenloses Fanspiel zu Magic: The Gathering: Commander, Standard und Highlander für 2 bis 8 Spieler, offline gegen die KI oder online, Rangliste mit Elo. Windows, macOS, Linux.
+title-home = Baylee – kostenlose MTG-Regel-Engine und Fanspiel für PC
+desc-home = Kostenlose MTG-Regel-Engine und Fanspiel zu Magic: The Gathering: Commander, Standard und Highlander für 2 bis 8 Spieler, offline gegen die KI oder online, Rangliste mit Elo. Windows, macOS, Linux.
 hero-title = <nb>Decks bauen.</nb> <nb>Freunde einladen.</nb> <glow>Einfach spielen.</glow>
 hero-lead = Ein kostenloses Fanspiel zu Magic: The Gathering: ein umfassender Deckbuilder, Commander, Standard und Highlander für bis zu acht Spieler an einem Tisch, offline gegen die KI oder online, und eine Regel-Engine, die jeden Schritt prüft. So bleibt jeder Zug fair.
 hero-offline = Solopartien und der Deckbuilder funktionieren offline, ohne Account. Online-Tische laufen auf Gateways, und <host>du kannst dein eigenes betreiben</host>.

@@ -134,7 +134,7 @@ formats-q3 = Are there draft or sealed events?
 formats-a3 = No. Baylee is for constructed decks; there are no packs to open.
 
 ## /rules
-title-rules = A rules engine that checks every rule for you
+title-rules = A free MTG rules engine that checks every rule for you
 desc-rules = Baylee's rules engine follows Magic: The Gathering's Comprehensive Rules: priority, the stack, layers, triggers and combat, checked at every step. Free and open source.
 rules-crumb = Rules engine
 rules-eyebrow = The rules engine

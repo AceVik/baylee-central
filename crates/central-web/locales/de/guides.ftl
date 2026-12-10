@@ -134,7 +134,7 @@ formats-q3 = Gibt es Draft oder Sealed?
 formats-a3 = Nein. Baylee ist für gebaute Decks; es gibt keine Booster zu öffnen.
 
 ## /rules
-title-rules = Eine Regel-Engine, die jede Regel für dich prüft
+title-rules = Eine kostenlose MTG-Regel-Engine, die jede Regel für dich prüft
 desc-rules = Baylees Regel-Engine folgt den Comprehensive Rules von Magic: The Gathering: Priorität, Stapel, Schichten, ausgelöste Fähigkeiten und Kampf, in jedem Schritt geprüft. Kostenlos und Open Source.
 rules-crumb = Regel-Engine
 rules-eyebrow = Die Regel-Engine
