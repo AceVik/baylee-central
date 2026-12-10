@@ -1,4 +1,4 @@
-# Baylee Central Source-Available License 1.1
+# Baylee Central Source-Available License 1.2
 
 Copyright © 2026 AceVik (the "Licensor"). All rights reserved, except as
 granted below. Contact: the operator information at <https://baylee.app>.
@@ -63,14 +63,22 @@ Any other use remains subject to § 3.
 Versions of this repository published before the commit that added this
 file were licensed under the GNU Affero General Public License v3.0 only.
 Whoever received such a version keeps the rights that license gave for that
-version. This license applies to every later version.
+version. This license applies to every later version. The same holds for the
+parts named in § 6: versions of them published before version 1.2 of this
+license were licensed under the GNU Affero General Public License v3.0 only,
+and whoever received such a version keeps those rights.
 
 ## 6. Parts under other licenses
 
 - `crates/central-api`, `crates/central-client` and `crates/central-crypto`
-  are the client libraries the Baylee game client links. They remain
-  licensed under the GNU Affero General Public License v3.0 only (`LICENSE-AGPL`),
-  so the Baylee project can distribute its software.
+  are the client libraries the Baylee game client links. They are licensed
+  under the MIT License or the Apache License 2.0, at your option
+  (`MIT OR Apache-2.0`); the texts are `LICENSE-MIT` and `LICENSE-APACHE` in
+  each of their directories. Either license lets the Baylee project
+  distribute its software under its own license and lets anyone build
+  software against the official service. Contributions to these parts are
+  accepted under the same two licenses (Apache License 2.0, section 5),
+  unless the contributor states otherwise.
 - Third-party components keep their own licenses.
 
 ## 7. No warranty, limited liability

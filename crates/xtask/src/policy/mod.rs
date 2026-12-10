@@ -3,7 +3,7 @@
 //!
 //! - the workspace forbids `unsafe`; every member inherits the workspace
 //!   lints, is not published, declares one of the repository's two licences
-//!   (an AGPL member building only on AGPL members), lives in the reviewed
+//!   (an SDK member, `MIT OR Apache-2.0`, building only on SDK members), lives in the reviewed
 //!   tree and outside the tool output, and every target's root says
 //!   `#![forbid(unsafe_code)]`;
 //! - the whole tree holds no link, no C/C++ or assembly source, and no

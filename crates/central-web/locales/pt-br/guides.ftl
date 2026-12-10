@@ -372,7 +372,7 @@ technology-q1-a = Em Rust: o motor de regras, o cliente 3D feito em Bevy, os ser
 technology-q2 = O Baylee roda nativamente em Apple silicon e ARM?
 technology-q2-a = Sim. Há builds nativos ARM64 para macOS, Windows e Linux, além dos builds x64.
 technology-q3 = O Baylee é de código aberto?
-technology-q3-a = Sim, sob a GNU AGPL 3.0. O código do jogo e do Baylee Central é público no GitHub.
+technology-q3-a = O jogo é: o cliente, o motor de regras e os gateways estão sob a GNU AGPL 3.0. O código do Baylee Central e deste site também é público no GitHub, então qualquer pessoa pode conferir como ele trata os dados, mas é source-available, não de código aberto.
 
 ## /features
 title-features = Todos os recursos do Baylee, o jogo de fã grátis de Magic: The Gathering

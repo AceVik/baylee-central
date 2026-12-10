@@ -41,8 +41,9 @@ build and run it unmodified to check its claims or to test software against
 the official service, and propose changes; copying, changing, distributing or
 operating it needs the owner's written permission. `crates/central-api`,
 `crates/central-client` and `crates/central-crypto`, which the Baylee client
-links, stay under the [GNU AGPL v3.0 only](LICENSE-AGPL). Versions published
-before the licence change remain available under the AGPL.
+links, are under `MIT OR Apache-2.0` (the texts are in each crate's
+directory). Versions published before the licence changes remain available
+under the AGPL.
 
 No Wizards assets, user data, replay corpus, production secrets or credentials
 belong in this repository. This is an unofficial, non-commercial project.

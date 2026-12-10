@@ -93,7 +93,7 @@ pub(super) fn check_members(meta: &Metadata) -> Result<()> {
         if !rules::known_licence(package["license"].as_str()) {
             return Err(Fail::new(format!(
                 "Package licence must be {} or {}: {name}",
-                rules::AGPL,
+                rules::SDK,
                 rules::SOURCE_AVAILABLE
             )));
         }
@@ -111,20 +111,20 @@ pub(super) fn check_members(meta: &Metadata) -> Result<()> {
             check_target(target, root, &excluded)?;
         }
     }
-    check_agpl_closure(meta)
+    check_sdk_closure(meta)
 }
 
-/// An AGPL member builds only on AGPL members: the Baylee client links
+/// An SDK member builds only on SDK members: the Baylee client links
 /// those crates, so none may pull source-available code into it. Dev
 /// dependencies build only this repository's own tests and are exempt.
-fn check_agpl_closure(meta: &Metadata) -> Result<()> {
+fn check_sdk_closure(meta: &Metadata) -> Result<()> {
     let packages = list(&meta.json, "packages");
     let licences: BTreeMap<&str, Option<&str>> = packages
         .iter()
         .filter_map(|package| Some((package["name"].as_str()?, package["license"].as_str())))
         .collect();
     for package in packages {
-        if package["license"].as_str() != Some(rules::AGPL) {
+        if package["license"].as_str() != Some(rules::SDK) {
             continue;
         }
         let name = text(package, "name")?;
@@ -133,9 +133,9 @@ fn check_agpl_closure(meta: &Metadata) -> Result<()> {
                 continue;
             }
             let dependency = text(dependency, "name")?;
-            if licences.get(dependency).copied().flatten() != Some(rules::AGPL) {
+            if licences.get(dependency).copied().flatten() != Some(rules::SDK) {
                 return Err(Fail::new(format!(
-                    "AGPL package depends on source-available code: {name} -> {dependency}"
+                    "SDK package depends on source-available code: {name} -> {dependency}"
                 )));
             }
         }

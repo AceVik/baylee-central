@@ -1,13 +1,15 @@
 //! The repository's licence split (`LICENSE.md` § 6): the three crates the
-//! Baylee client links stay AGPL-3.0-only, everything else takes the
-//! workspace's source-available licence.
+//! Baylee client links are `MIT OR Apache-2.0`, each with both licence texts
+//! in its own directory, everything else takes the workspace's
+//! source-available licence, and `LICENSE.md` is the only licence file at
+//! the root.
 #![forbid(unsafe_code)]
 
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// Linked by the Baylee client, so AGPL: `LICENSE.md` § 6 names them.
-const AGPL_CRATES: [&str; 3] = ["central-api", "central-client", "central-crypto"];
+/// Linked by the Baylee client, so permissive: `LICENSE.md` § 6 names them.
+const SDK_CRATES: [&str; 3] = ["central-api", "central-client", "central-crypto"];
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -21,23 +23,35 @@ fn read(path: &Path) -> String {
 fn the_workspace_licence_is_the_source_available_one() {
     let manifest = read(&root().join("Cargo.toml"));
     assert!(
-        manifest.contains("license = \"LicenseRef-Baylee-Central-Source-Available-1.0\"\n"),
+        manifest.contains("license = \"LicenseRef-Baylee-Central-Source-Available-1.2\"\n"),
         "workspace licence"
     );
-    for file in ["LICENSE.md", "LICENSE-AGPL"] {
-        assert!(root().join(file).is_file(), "{file}");
-    }
+    assert!(root().join("LICENSE.md").is_file(), "LICENSE.md");
+    let licences: Vec<String> = fs::read_dir(root())
+        .expect("the root")
+        .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
+        .filter(|name| name.to_ascii_uppercase().starts_with("LICEN"))
+        .collect();
+    assert_eq!(licences, ["LICENSE.md"], "one licence file at the root");
     let licence = read(&root().join("LICENSE.md"));
-    for name in AGPL_CRATES {
+    for name in SDK_CRATES {
         assert!(
             licence.contains(&format!("`crates/{name}`")),
             "§ 6 names {name}"
         );
+        for file in ["LICENSE-MIT", "LICENSE-APACHE"] {
+            let path = root().join("crates").join(name).join(file);
+            assert!(path.is_file(), "{name}/{file}");
+        }
+        let apache = read(&root().join("crates").join(name).join("LICENSE-APACHE"));
+        assert!(apache.contains("Apache License") && apache.contains("Version 2.0, January 2004"));
+        let mit = read(&root().join("crates").join(name).join("LICENSE-MIT"));
+        assert!(mit.starts_with("MIT License\n\nCopyright (c) 2026 AceVik\n"));
     }
 }
 
 #[test]
-fn only_the_crates_the_client_links_are_agpl() {
+fn only_the_crates_the_client_links_are_permissive() {
     let crates = fs::read_dir(root().join("crates")).expect("crates/");
     let mut seen = 0;
     for entry in crates {
@@ -51,11 +65,11 @@ fn only_the_crates_the_client_links_are_agpl() {
             .and_then(|name| name.to_str())
             .expect("a crate directory name");
         let text = read(&manifest);
-        if AGPL_CRATES.contains(&name) {
+        if SDK_CRATES.contains(&name) {
             seen += 1;
             assert!(
-                text.contains("\nlicense = \"AGPL-3.0-only\"\n"),
-                "{name} is AGPL"
+                text.contains("\nlicense = \"MIT OR Apache-2.0\"\n"),
+                "{name} is MIT OR Apache-2.0"
             );
         } else {
             assert!(
@@ -64,5 +78,5 @@ fn only_the_crates_the_client_links_are_agpl() {
             );
         }
     }
-    assert_eq!(seen, AGPL_CRATES.len(), "every AGPL crate exists");
+    assert_eq!(seen, SDK_CRATES.len(), "every SDK crate exists");
 }

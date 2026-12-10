@@ -1,5 +1,5 @@
-<!-- version: 2026-12-02 -->
-<!-- updated: 2026-12-02 -->
+<!-- version: 2026-12-10 -->
+<!-- updated: 2026-12-10 -->
 
 # Baylee Central privacy policy
 
@@ -23,7 +23,10 @@ data protection officer, as none is required.
 - **We do not know your password.** Sign-in uses OPAQUE: your password never
   leaves your device; we store only a record it cannot be read from.
 - **Your private data is unreadable to us.** Settings, deck backups and chat
-  history are encrypted on your device before they reach us.
+  history are encrypted on your device before they reach us. That holds for
+  this storage at Baylee Central. Games you play on a gateway are not
+  encrypted like this: the gateway runs and records them under its own terms
+  (end of section 3).
 - **No tracking, no ads, no sale.** We use no analytics or advertising tools
   and pass no data on for advertising.
 - **Verifiable.** The source code of Baylee Central is publicly readable, so
@@ -47,10 +50,10 @@ data protection officer, as none is required.
 - **Ranked play:** your entries in the queue (format, season, your Elo rating at that moment and a fingerprint of your deck); the games we pair you for (opponent, the gateways they run on, your approval of those gateways and their terms, times, result); your decks as fingerprints of the cards with their counts, never a deck name or notes; per format, season and deck your Elo rating, games, wins, losses and draws, placement progress, league and division, and your badges and the sleeves and playmats they unlock – pairing opponents, having the game played and scored on verified gateways, keeping the boards. While a game runs we also hold its opening, both decks, both players' decisions and their decision time, so that a second gateway can replay and check it or take it over after an outage. Your connection to the game runs through Baylee Central; the game's gateway sees our IP address there, not yours. The boards of every season are public: anyone, signed in or not, sees there everyone who played a rated ranked game that season, with display name, tag, Elo rating, league, division, games, wins, losses and draws, on the deck board with an identifier of the deck from which its cards cannot be read. This holds even if you turned your player profile off; whoever wants to appear on none of these boards does not play ranked games. *Art. 6(1)(b) GDPR*
 - **The versions of our terms and of the terms of the gateways you play on that you accepted, with the time** – proof of acceptance, showing new versions. *Art. 6(1)(b) and (c) GDPR*
 - **Listed gateways, their addresses, description and administrators** – gateway directory and management. *Art. 6(1)(b) GDPR*
-- **Bug reports you send, with the attachments you leave ticked** (directly or through a gateway) – finding and fixing bugs. *Art. 6(1)(f) GDPR (our interest in a game without bugs)*
+- **Bug reports you send, with the attachments you leave ticked** (directly or through a gateway) – finding and fixing bugs. A report a gateway passes on carries, instead of your account, a pseudonym only that gateway can make, and neither your name nor your e-mail or IP address; an attached game record names nobody, the seats are numbered. What you write into the text yourself and a ticked window picture (it can show other players' names) go as you send them. *Art. 6(1)(f) GDPR (our interest in a game without bugs)*
 - **Crash reports, if you allowed them** – finding and fixing crashes. *Art. 6(1)(a) GDPR (consent, which you can withdraw at any time in the settings)*
 - **Messages sent with the website's contact form** (the text; name and e-mail address only if you give them; language; time) – answering you. *Art. 6(1)(f) GDPR*
-- **Anonymous usage count:** during an offline game the client sends a random identifier of that game once a minute and nothing else; we keep it in memory only – counting how many people play offline. *Art. 6(1)(f) GDPR*; can be switched off ("Send anonymous usage count").
+- **Anonymous usage count:** during an offline game the client sends, once a minute, a random identifier it makes for that game alone to the feedback service at feedback.baylee.app, which we also run; nothing else, no account or device identifier and nothing about the game. The service keeps the identifier in memory only and forgets it 150 seconds after the last beat; it counts your IP address for one hour, in memory only, to limit abuse, and does not store it – counting how many people play offline. *Art. 6(1)(f) GDPR (our interest in knowing how much is played offline)*; on by default, switched off in the client under Settings → Privacy & Data → "Send anonymous usage count", objection under section 8a.
 - **Reports about content or accounts, moderation decisions** – enforcing the terms, duties as a hosting service. *Art. 6(1)(c) and (f) GDPR*
 - **A record of what our administrators did** (who acted, what, which account or gateway it concerned, when; no names, reasons or notes) – keeping administrative decisions traceable. *Art. 6(1)(c) and (f) GDPR*
 - **Donations through GitHub Sponsors and Ko-fi:** the amount, the currency, when it reached us, whether it was given once, regularly or refunded, and a fingerprint (SHA-256) of the platform's transaction number so that a payment reported twice counts once; no names, addresses, messages or accounts. Ko-fi notifies us of each payment; everything else in the notice is discarded without being stored or logged. Of GitHub Sponsors we ask only the account's totals and its one-time sponsorships, without the sponsors' names, of Liberapay only its public weekly total; the euro exchange rates come from the European Central Bank – showing how much of the monthly costs is covered and what was given once, as totals only, never as a single donation. *Art. 6(1)(f) GDPR (our interest in showing openly how Baylee is funded)*
@@ -64,6 +67,18 @@ Baylee Central does not otherwise see what you play on gateways: games, decks on
 gateways, game chat delivery and replays are processed by the gateway concerned
 under its own privacy notice, the gateway we run ourselves included. Ranked
 games and the results of challenges are the exception, as described above.
+
+That includes the records of your games. A gateway records its games under
+its own terms, ranked games, challenge games and Tower Echoes duels
+included. The official gateway keeps every game in full, hidden cards
+included, without a time limit and unencrypted. The record itself names
+nobody, the seats are numbered; which account sat in which seat the gateway
+keeps apart from it. So it is pseudonymised, not anonymous. For debugging,
+balancing and training Baylee's AIs it uses only extracts without the
+game's identifier, without times and without account identifiers. What the
+gateway records, why, on what basis and how you object is in its terms
+(sections 9 and 16). What Baylee Central itself keeps of a ranked game is
+deleted after the game ends (section 7).
 
 ## 4. What the Baylee app connects to by itself
 
@@ -247,7 +262,8 @@ you sign in there or entrust a ranked game to them is your decision.
   in the queue are deleted daily once they are a day old, counted from the
   end of their wait or of their game. A game's opening, decks, decisions and
   decision time are deleted after it ends, usually within minutes, at the
-  latest the following day.
+  latest the following day. The record the game's gateway keeps under its own
+  terms is not affected (end of section 3).
 - What pairing a device leaves is deleted once the pairing is redeemed, at
   the latest after five minutes.
 - Bug and crash reports are deleted once the bug is dealt with, after three
@@ -255,7 +271,8 @@ you sign in there or entrust a ranked game to them is your decision.
 - Contact form messages are deleted 90 days after they are dealt with, a
   year after they arrived at the latest.
 - The anonymous usage count forgets a game 150 seconds after its last sign
-  of life.
+  of life and the IP address it came from after one hour; both are kept in
+  memory only.
 - Single donation records are deleted after 40 days; before that their
   amounts are added to one total per platform, from which no single
   donation can be read any more.

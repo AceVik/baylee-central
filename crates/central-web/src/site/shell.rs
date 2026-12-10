@@ -931,7 +931,8 @@ fn footer(page: Page, cx: &Context<'_>) -> impl IntoView + use<> {
                     <div class="foot-colophon">
                         <p class="colophon">{colophon}</p>
                         <ul class="foot-badges">
-                            <li>"AGPL-3.0"</li>
+                            <li>"Baylee: AGPL-3.0"</li>
+                            <li>"Central: Source-Available"</li>
                             <li>"Rust & Bevy"</li>
                         </ul>
                     </div>

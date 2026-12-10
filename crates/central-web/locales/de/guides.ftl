@@ -372,7 +372,7 @@ technology-q1-a = In Rust: die Regel-Engine, der 3D-Client auf Bevy, die Server 
 technology-q2 = Läuft Baylee nativ auf Apple Silicon und ARM?
 technology-q2-a = Ja. Neben den x64-Builds gibt es native ARM64-Builds für macOS, Windows und Linux.
 technology-q3 = Ist Baylee Open Source?
-technology-q3-a = Ja, unter der GNU AGPL 3.0. Der Code des Spiels und von Baylee Central ist öffentlich auf GitHub.
+technology-q3-a = Das Spiel ist es: Client, Regel-Engine und Gateways stehen unter der GNU AGPL 3.0. Der Code von Baylee Central und dieser Website ist ebenfalls öffentlich auf GitHub, damit jeder prüfen kann, wie er mit Daten umgeht, steht aber unter einer Source-Available-Lizenz und ist kein Open Source.
 
 ## /features
 title-features = Alle Funktionen von Baylee, dem freien Fanspiel zu Magic: The Gathering
