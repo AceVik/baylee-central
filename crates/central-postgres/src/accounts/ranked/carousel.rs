@@ -4,8 +4,9 @@
 //! the carousel's caps, both AIs' own caps, `global_seats` and the hosts'
 //! reserve have room, and only with a partner the people's own rule admits:
 //! the queue's Elo window, widening with the asking AI's wait (`window`).
-//! A language model is in no carousel match, neither asking nor asked for
-//! (owner, 05.12.2026: it plays people only, through fill-in).
+//! A language model plays in it as any AI, asking and asked for (owner,
+//! 11.12.2026: the rule of 05.12. that it plays people only came from the
+//! agent CLIs; the models play over MCP now).
 //! It takes fill-in's locks in fill-in's order: the AI's own search row,
 //! the settings, then the AIs' rows (here both, in account order), then the
 //! host by `allocate_single`'s own locks.
@@ -14,10 +15,7 @@ use super::replication::routing::{allocate_single, room_single};
 use super::{Error, column, statement, unavailable};
 use crate::accounts::ai::{self, LIVE, TODAY};
 use central_api::admin::AiSettings;
-use central_api::ranked::{
-    Format,
-    ai::{AiKind, Unseated},
-};
+use central_api::ranked::{Format, ai::Unseated};
 use sea_orm::{ConnectionTrait, DatabaseTransaction, prelude::Uuid};
 
 mod reason;
@@ -29,11 +27,10 @@ use reason::Facts;
 /// fill-in takes such a host for the live client's searches.
 const COMPATIBLE: bool = true;
 
-/// Whether a language model may be a carousel partner: never (owner,
-/// 05.12.2026: "Nur noch Spiele gegen echte Spieler"). It still plays a
-/// person through fill-in, where the person's ticket says whether a model
-/// may come; one that asks itself is `off` (`reason`).
-const MODELS: bool = false;
+/// Whether a language model may be a carousel partner: yes (owner,
+/// 11.12.2026: it plays over MCP now; 05.12.2026 to 11.12. it played
+/// people only). A person's ticket still says whether a model may come.
+const MODELS: bool = true;
 
 /// What the carousel counts for the AI asking (`$1`) in format `$2`, with
 /// `$3` the drain minutes its offer's session must have left.
@@ -43,7 +40,7 @@ fn counted_sql() -> String {
            WHERE s.starts_at <= pg_catalog.clock_timestamp()
              AND (s.ends_at IS NULL OR s.ends_at > pg_catalog.clock_timestamp())
            ORDER BY s.starts_at DESC LIMIT 1)
-         SELECT p.enabled, p.kind, p.max_games, p.daily_games,
+         SELECT p.enabled, p.max_games, p.daily_games,
            {OFFERED} AS offered,
            (SELECT count(*) FROM central_identity.ranked_matches m
              WHERE p.account_id IN (m.account_a, m.account_b) AND {LIVE}) AS live,
@@ -101,7 +98,6 @@ async fn count(
             carousel_daily: settings.carousel_daily,
             global_seats: settings.global_seats,
             enabled: column(&row, "enabled")?,
-            kind: AiKind::from_key(&column::<String>(&row, "kind")?).ok_or(Error::Unavailable)?,
             offered: column(&row, "offered")?,
             live: column(&row, "live")?,
             max_games: column(&row, "max_games")?,
