@@ -15,10 +15,7 @@ use super::replication::routing::{allocate_single, room_single};
 use super::{Error, column, statement, unavailable};
 use crate::accounts::ai::{self, LIVE, TODAY};
 use central_api::admin::AiSettings;
-use central_api::ranked::{
-    Format,
-    ai::{AiKind, Unseated},
-};
+use central_api::ranked::{Format, ai::Unseated};
 use sea_orm::{ConnectionTrait, DatabaseTransaction, prelude::Uuid};
 
 mod reason;
@@ -43,7 +40,7 @@ fn counted_sql() -> String {
            WHERE s.starts_at <= pg_catalog.clock_timestamp()
              AND (s.ends_at IS NULL OR s.ends_at > pg_catalog.clock_timestamp())
            ORDER BY s.starts_at DESC LIMIT 1)
-         SELECT p.enabled, p.kind, p.max_games, p.daily_games,
+         SELECT p.enabled, p.max_games, p.daily_games,
            {OFFERED} AS offered,
            (SELECT count(*) FROM central_identity.ranked_matches m
              WHERE p.account_id IN (m.account_a, m.account_b) AND {LIVE}) AS live,
@@ -101,7 +98,6 @@ async fn count(
             carousel_daily: settings.carousel_daily,
             global_seats: settings.global_seats,
             enabled: column(&row, "enabled")?,
-            kind: AiKind::from_key(&column::<String>(&row, "kind")?).ok_or(Error::Unavailable)?,
             offered: column(&row, "offered")?,
             live: column(&row, "live")?,
             max_games: column(&row, "max_games")?,

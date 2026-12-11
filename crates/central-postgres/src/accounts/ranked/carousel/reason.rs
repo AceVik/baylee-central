@@ -1,7 +1,7 @@
 //! Whether the carousel may make a match for the AI asking, and if not, what
 //! to tell its runner (`docs/ai-players.md` section 7). The caller counts;
 //! this only decides, so every rule has its own test.
-use central_api::ranked::ai::{AiKind, Unseated};
+use central_api::ranked::ai::Unseated;
 use sea_orm::prelude::Uuid;
 
 /// What the carousel counts before it makes a match, and again after each
@@ -18,8 +18,6 @@ pub(super) struct Facts {
     pub(super) global_seats: u8,
     /// The AI asking is switched on.
     pub(super) enabled: bool,
-    /// The AI asking's kind: a language model plays people only.
-    pub(super) kind: AiKind,
     /// It offers a deck for the format under a session with time left.
     pub(super) offered: bool,
     /// Its matches reserved or playing now.
@@ -110,9 +108,8 @@ mod tests {
             f.people = true;
         }));
         // Off, no offer, the day's cap. A language model searches as any AI
-        // (owner, 11.12.2026: it plays over MCP now).
+        // (owner, 11.12.2026: it plays over MCP now), so its kind is no fact.
         assert!(!searches(|f| f.enabled = false));
-        assert!(searches(|f| f.kind = AiKind::Model));
         assert!(!searches(|f| f.offered = false));
         assert!(!searches(|f| f.carousel_today = 10));
     }
@@ -125,7 +122,6 @@ mod tests {
             carousel_daily: 10,
             global_seats: 8,
             enabled: true,
-            kind: AiKind::House,
             offered: true,
             live: 0,
             max_games: 2,
