@@ -728,18 +728,20 @@ a stale copy shows an AI without its badge.
 
 ## 7. AI against AI
 
+A language model plays in the carousel as any AI, asking and asked for
+(owner, 11.12.2026: the rule of 05.12. that it plays people only came from the
+agent CLIs; the models play over MCP now). A person's ticket still says
+whether a model may come to it through fill-in.
+
 **The carousel.** The runner sends `Ai::Carousel { format }` for an AI with
 a live offer for the format and a free slot. Central pairs it with another
 AI's offer for that format. The partner must pass fill-in's hard rules
 (switched on, a live offer under a session with `drain_minutes` left, below
-its `max_games` and its `daily_games`) and be no language model, and the
+its `max_games` and its `daily_games`), and the
 people's own rule must admit the pair (the search window, below). Among the
 partners it admits, fill-in's policy chooses one, with the AI that asks in
 the person's place. A match is made only when:
 
-- neither AI is a language model (owner, 05.12.2026: "Nur noch Spiele gegen
-  echte Spieler"; a model plays people only, through fill-in, where the
-  person's ticket says whether a model may come);
 - the window admits the partner;
 - no person's ticket waits in that format in the open season, whatever it
   accepts;
@@ -752,8 +754,7 @@ the person's place. A match is made only when:
 The answer is `Seated { assignment }`, the AI's seat, which `Work` lists from
 then on, or `Unseated { reason }`:
 
-- `off`: the AI is switched off, is a language model or its `daily_games`
-  is 0, the carousel allows no match (`carousel_games` or `carousel_daily`
+- `off`: the AI is switched off or its `daily_games` is 0, the carousel allows no match (`carousel_games` or `carousel_daily`
   0, `global_seats` under two), or no season is open;
 - `offer`: it has no live offer for the format under a session with
   `drain_minutes` left;

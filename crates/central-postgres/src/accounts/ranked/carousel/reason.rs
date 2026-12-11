@@ -47,7 +47,6 @@ pub(super) struct Facts {
 pub(super) fn unseated(facts: &Facts) -> Option<Unseated> {
     if facts.season.is_none()
         || !facts.enabled
-        || facts.kind == AiKind::Model
         || facts.daily_games == Some(0)
         || facts.carousel_games == 0
         || facts.carousel_daily == 0
@@ -110,9 +109,10 @@ mod tests {
             f.live = 2;
             f.people = true;
         }));
-        // Off, no offer, the day's cap; a language model never searches.
+        // Off, no offer, the day's cap. A language model searches as any AI
+        // (owner, 11.12.2026: it plays over MCP now).
         assert!(!searches(|f| f.enabled = false));
-        assert!(!searches(|f| f.kind = AiKind::Model));
+        assert!(searches(|f| f.kind = AiKind::Model));
         assert!(!searches(|f| f.offered = false));
         assert!(!searches(|f| f.carousel_today = 10));
     }
@@ -166,8 +166,6 @@ mod tests {
         for change in [
             (|f: &mut Facts| f.season = None) as fn(&mut Facts),
             |f| f.enabled = false,
-            // A language model plays people only (owner, 05.12.2026).
-            |f| f.kind = AiKind::Model,
             |f| f.daily_games = Some(0),
             |f| f.carousel_games = 0,
             |f| f.carousel_daily = 0,
