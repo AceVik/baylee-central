@@ -255,7 +255,7 @@ fn nothing_is_offered_until_a_configuration_is_switched_on() {
     // an older revision changes nothing; a newer one does
     bench.desk.configure(configuration(2, Settings::default()));
     assert_eq!(bench.desk.revision(), Some(3));
-    assert_eq!(bench.desk.offer(ME).tasks.len(), 3);
+    assert_eq!(bench.desk.offer(ME).tasks, offer.tasks);
     let mut one = settings();
     one.tiers[0].offered = false;
     one.tiers[2].offered = false;
@@ -425,13 +425,13 @@ fn an_answer_out_of_shape_fails_unreadable_and_the_provider_s_refusal_rests_it()
     let job = bench.asked(ME, "flying cards");
     bench.send.send(Ok(status(400))).unwrap();
     assert_eq!(failed(&bench.settle(ME, job)), Some(Cause::Unavailable));
-    assert_eq!(bench.desk.offer(ME).tasks.len(), 3, "a 400 rests nothing");
+    assert_eq!(bench.desk.offer(ME).tasks.len(), 4, "a 400 rests nothing");
     let job = bench.asked(ME, "flying cards");
     bench.send.send(Err(Transport::Timeout)).unwrap();
     assert_eq!(failed(&bench.settle(ME, job)), Some(Cause::Timeout));
     assert_eq!(
         bench.desk.offer(ME).tasks.len(),
-        3,
+        4,
         "a slow model rests nothing"
     );
     for refusal in [
@@ -446,7 +446,7 @@ fn an_answer_out_of_shape_fails_unreadable_and_the_provider_s_refusal_rests_it()
         assert_eq!(bench.desk.offer(YOU), Offer::none());
         assert_eq!(bench.declined(YOU), Some(Declined::NotOffered));
         bench.advance(REST);
-        assert_eq!(bench.desk.offer(YOU).tasks.len(), 3);
+        assert_eq!(bench.desk.offer(YOU).tasks.len(), 4);
     }
     // a save offers again at once
     let job = bench.asked(ME, "flying cards");
@@ -454,7 +454,7 @@ fn an_answer_out_of_shape_fails_unreadable_and_the_provider_s_refusal_rests_it()
     bench.settle(ME, job);
     assert_eq!(bench.desk.offer(YOU), Offer::none());
     bench.desk.configure(configuration(2, settings()));
-    assert_eq!(bench.desk.offer(YOU).tasks.len(), 3);
+    assert_eq!(bench.desk.offer(YOU).tasks.len(), 4);
     // every failure was charged: the provider was called each time
     assert_eq!(bench.desk.offer(ME).left, 30 - 8);
 }
