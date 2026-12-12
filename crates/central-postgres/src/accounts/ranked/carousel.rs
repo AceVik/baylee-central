@@ -4,9 +4,9 @@
 //! the carousel's caps, both AIs' own caps, `global_seats` and the hosts'
 //! reserve have room, and only with a partner the people's own rule admits:
 //! the queue's Elo window, widening with the asking AI's wait (`window`).
-//! A language model plays in it as any AI, asking and asked for (owner,
-//! 11.12.2026: the rule of 05.12. that it plays people only came from the
-//! agent CLIs; the models play over MCP now).
+//! A language model plays in it only when its own runner asks (owner,
+//! 11.12.2026: it plays over MCP now; 12.12.: a model waits for people unless
+//! its runner asks), and is no other AI's partner.
 //! It takes fill-in's locks in fill-in's order: the AI's own search row,
 //! the settings, then the AIs' rows (here both, in account order), then the
 //! host by `allocate_single`'s own locks.
@@ -27,10 +27,12 @@ use reason::Facts;
 /// fill-in takes such a host for the live client's searches.
 const COMPATIBLE: bool = true;
 
-/// Whether a language model may be a carousel partner: yes (owner,
-/// 11.12.2026: it plays over MCP now; 05.12.2026 to 11.12. it played
-/// people only). A person's ticket still says whether a model may come.
-const MODELS: bool = true;
+/// Whether a language model may be another AI's carousel partner: no (owner,
+/// 12.12.2026: a model waits for people unless its own runner asks, which
+/// is how an operator lets it into the carousel for a while; since
+/// 11.12.2026 it may ask, as it plays over MCP). A person's ticket still
+/// says whether a model may come.
+const MODELS: bool = false;
 
 /// What the carousel counts for the AI asking (`$1`) in format `$2`, with
 /// `$3` the drain minutes its offer's session must have left.
