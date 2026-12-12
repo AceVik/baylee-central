@@ -248,7 +248,7 @@ impl RoomPlan {
             }
             Self::Move { from, to, .. } => valid(from) && valid(to) && from != to,
             Self::Team { seat, team } => valid(seat) && *team <= ask.chairs,
-            Self::Balance { teams } => *teams == 0 || (2..=ask.chairs.min(4)).contains(teams),
+            Self::Balance { teams } => *teams == 0 || (2..=ask.chairs.min(8)).contains(teams),
             Self::Rules {
                 name,
                 players,

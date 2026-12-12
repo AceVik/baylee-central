@@ -263,7 +263,7 @@ Allowed forms (strings with | indicate alternatives, omit optional values):
 {"action":"table","control":"rules|lists|clear_list|invite|start|leave|save|remove_password|teams|seating|presets|decline"}
 {"action":"seat","seat":2,"control":"lock|unlock|transfer_host|open|house|deck|position|model|hosted|cancel_hosted|pair|copy_pair|copy_config|approve|revoke","choice":"literal name"}
 choice is optional, only for deck, house difficulty, local model or hosted model. pair is for MCP.
-{"action":"balance","teams":2} for 2 to 4 equal teams, 0 to clear. {"action":"team","seat":1,"team":2} (0 removes).
+{"action":"balance","teams":2} for 2 to 8 balanced teams, at most one team per chair, 0 to clear. {"action":"team","seat":1,"team":2} (0 removes).
 {"action":"move","from":1,"to":2,"operation":"request|assign|swap_setup|copy_setup|accept|cancel|keep|follow|copy_from|copy_to"}
 request asks for a swap; assign moves and locks. swap_setup or copy_setup affects only the starting positions.
 keep/follow/copy_from/copy_to are decisions for an already pending move. A new move gets its own setup confirmation.
@@ -278,6 +278,25 @@ Cards are English names, repeated once per copy, up to 32 permanents total. rese
 mod tests {
     use super::*;
     use central_api::assistant::Surface;
+
+    #[test]
+    fn balance_accepts_one_team_per_chair_at_most() {
+        use central_api::assistant::room::RoomAsk;
+        for chairs in 2..=8 {
+            let ask = Ask::Room(RoomAsk {
+                prompt: "Balance the players across teams".into(),
+                chairs,
+            });
+            for teams in 0..=9 {
+                let reply = format!(r#"{{"action":"balance","teams":{teams}}}"#);
+                assert_eq!(
+                    crate::read::answer(&ask, &reply).is_some(),
+                    teams == 0 || (2..=chairs).contains(&teams),
+                    "{chairs} chairs, {teams} teams"
+                );
+            }
+        }
+    }
 
     #[test]
     fn room_input_is_fenced_and_the_reply_has_no_authority() {
