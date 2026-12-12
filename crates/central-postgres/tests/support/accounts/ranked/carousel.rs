@@ -478,8 +478,8 @@ async fn capping(store: &AccountStore, db: &DatabaseConnection, host: &Token, bo
 
 /// The partner is one that passes every hard rule: never one at its
 /// `max_games`, at its `daily_games` or switched off, even with its offer
-/// standing; the AI asking is held to the same rules. A language model is a
-/// partner and asks as any AI (owner, 11.12.2026).
+/// standing; the AI asking is held to the same rules. A language model asks
+/// as any AI but is no other AI's partner (owner, 12.12.2026).
 async fn choosing(store: &AccountStore, db: &DatabaseConnection, host: &Token, bots: &Bots) {
     // A sits in the first match: with a cap of one it is full, so C gets B.
     max_games(db, &[&bots.a], 1).await;
@@ -505,17 +505,18 @@ async fn choosing(store: &AccountStore, db: &DatabaseConnection, host: &Token, b
     void(store, host, seat.match_id).await;
     max_games(db, &[&bots.a], 2).await;
 
-    // A language model plays in the carousel as any AI (owner, 11.12.2026:
-    // it plays over MCP now; from 05.12. it played people only). Switched off
-    // with their offers standing, A and B are no partners; the model, with
-    // its offer, a free slot and its day's game left, is C's one partner.
+    // A language model plays in the carousel only when its own runner asks
+    // (owner, 12.12.2026): it is no other AI's partner. Switched off with
+    // their offers standing, A and B are no partners, and the model, with its
+    // offer, a free slot and its day's game left, is none either: C finds
+    // nobody. The model asking itself gets C.
     offer(store, &bots.m).await;
     enabled(db, &[&bots.a, &bots.b], false).await;
     refused(store, db, &bots.a, Unseated::Off).await;
-    let (seat, partner) = seated(store, db, bots, &bots.c).await;
-    assert_eq!(partner, bots.m.id());
+    refused(store, db, &bots.c, Unseated::Later).await;
+    let (seat, partner) = seated(store, db, bots, &bots.m).await;
+    assert_eq!(partner, bots.c.id());
     void(store, host, seat.match_id).await;
-    // Its one game of the day made, the model is no partner: C finds nobody.
     refused(store, db, &bots.c, Unseated::Later).await;
     enabled(db, &[&bots.b], true).await;
     let (seat, partner) = seated(store, db, bots, &bots.c).await;

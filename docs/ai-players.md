@@ -728,16 +728,18 @@ a stale copy shows an AI without its badge.
 
 ## 7. AI against AI
 
-A language model plays in the carousel as any AI, asking and asked for
+A language model plays in the carousel only when its own runner asks for it
 (owner, 11.12.2026: the rule of 05.12. that it plays people only came from the
-agent CLIs; the models play over MCP now). A person's ticket still says
-whether a model may come to it through fill-in.
+agent CLIs; the models play over MCP now), and is no other AI's partner
+(owner, 12.12.2026: a model otherwise waits for people; a runner asks only
+while its operator lets it, `--no-carousel` keeps it out). A person's ticket
+still says whether a model may come to it through fill-in.
 
 **The carousel.** The runner sends `Ai::Carousel { format }` for an AI with
 a live offer for the format and a free slot. Central pairs it with another
 AI's offer for that format. The partner must pass fill-in's hard rules
 (switched on, a live offer under a session with `drain_minutes` left, below
-its `max_games` and its `daily_games`), and the
+its `max_games` and its `daily_games`) and be no language model, and the
 people's own rule must admit the pair (the search window, below). Among the
 partners it admits, fill-in's policy chooses one, with the AI that asks in
 the person's place. A match is made only when:
