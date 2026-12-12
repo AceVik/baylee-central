@@ -1,5 +1,18 @@
 # Bigint advisory scope, 28 October 2026
 
+## Licence-only review, 12 December 2026
+
+Compared `crates/central-crypto` with the last review at `83bd820d`.
+Commit `8d67725e` added LICENSE-MIT and LICENSE-APACHE and updated the
+manifest licence and its comment. All Rust sources, tests, features and
+dependency declarations in the crate are unchanged. The reverse graph
+still runs through elliptic-curve 0.13.8, opaque-ke 4.0.1 and voprf
+0.5.0. The guarded tree including licence files now hashes to
+`7626897c4c594da3211d60e5cc437329f4b4b6414d8721a89687fb45def74507`.
+The guard still covers all files. This is a diff review by the author.
+
+## Original assessment
+
 [RUSTSEC-2026-0387](https://rustsec.org/advisories/RUSTSEC-2026-0387.html)
 describes secret-dependent branches in `crypto-bigint` arithmetic. The advisory
 remains valid. This repository retains 0.5.5 as an indirect dependency, with a
