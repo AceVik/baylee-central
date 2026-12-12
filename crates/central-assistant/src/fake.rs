@@ -209,7 +209,14 @@ impl Model for Fake {
         let german = system.contains("in German.");
         let blocks = fenced(user);
         let block = |at: usize| blocks.get(at).map_or("", String::as_str);
-        let content = if system.contains("one search filter") {
+        let content = if system.contains("waiting-room host") {
+            match block(0) {
+                "Swap the starting positions of P1 and P2" => {
+                    json!({"action":"move","from":1,"to":2,"operation":"swap_setup"})
+                }
+                _ => json!({"action":"table","control":"decline"}),
+            }
+        } else if system.contains("one search filter") {
             search(block(0), block(1), german)
         } else if system.contains("a deck list") {
             deck(block(0))

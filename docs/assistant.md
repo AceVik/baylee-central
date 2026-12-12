@@ -72,6 +72,31 @@ Invariants:
    the database, bound to the host it was entered for, and leaves Central
    only in the `Authorization` header of a call to that host (§8).
 
+## Waiting-room host proposals (12 December 2026)
+
+**Design.** The new optional `room` task accepts one explicit request and a
+chair count (2–8). It requires no session of the game, roster, pairing
+address, deck catalogue, credential or local path. Central cannot identify
+the host from these data and is never the authority for a game. The client
+only offers this task to the host. A client seeing an older offer keeps
+the three earlier tasks. Old clients read the extra task as `Other`.
+
+**Implementation.** The same tier, account budget, cancellation, private
+input handling and provider boundary apply. The model may suggest one
+typed action in `central_api::assistant::room`. Numbers are one-based
+and bounded by the request. Named choices must occur in the input.
+Suggestions carry no gateway requests. A host sees a local preview,
+and must confirm it while still the host of the same room. The client
+resolves names and current pairing requests itself. The gateway rechecks
+each operation, including locks, offer revisions and seat ownership.
+Passwords and adapter keys remain in their normal private forms.
+
+**Adversarial checks.** The provider reader rejects additional fields,
+unknown actions, links, out-of-range seats, repeated recipients and
+invented choices. The fake provider exercises a position swap through
+the native SDK and local HTTP fixture in the PostgreSQL suite. No
+production provider, account or game is needed for these checks.
+
 ## 1. The wire
 
 One new native operation, `Request::Assistant { request }`
