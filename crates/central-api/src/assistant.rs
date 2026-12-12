@@ -14,6 +14,7 @@
 //! implements `Debug`, so none reaches a log by a careless `{:?}`.
 use serde::{Deserialize, Serialize};
 
+pub mod room;
 pub mod search;
 pub mod settings;
 
@@ -96,6 +97,8 @@ pub enum Task {
     Deck,
     /// A deck list out of a page Central fetches for the player.
     DeckLink,
+    /// One reviewable proposal for the host of a waiting room.
+    Room,
     /// A task a later Central offers that this build does not know; never
     /// asked for, and ignored where it is offered.
     #[serde(other)]
@@ -282,6 +285,8 @@ pub enum Ask {
     Search(SearchAsk),
     /// Words into a table's settings.
     Table(TableAsk),
+    /// A waiting-room proposal. No table or account identifier.
+    Room(room::RoomAsk),
     /// A deck list out of pasted text or a page.
     Deck(DeckAsk),
 }
@@ -353,6 +358,8 @@ pub enum Answer {
     Search(SearchPlan),
     /// A table's settings.
     Table(TablePlan),
+    /// A proposal for a waiting room, never a gateway request.
+    Room(room::RoomPlan),
     /// A deck's rows.
     Deck(DeckPlan),
 }
@@ -595,6 +602,7 @@ impl Ask {
         match self {
             Self::Search(_) => Task::Search,
             Self::Table(_) => Task::Table,
+            Self::Room(_) => Task::Room,
             Self::Deck(DeckAsk {
                 source: DeckSource::Text { .. },
                 ..
@@ -619,6 +627,7 @@ impl Ask {
                 }
                 Ok(())
             }
+            Self::Room(ask) => ask.check(),
             Self::Table(ask) => {
                 line(&ask.prompt, MAX_PROMPT_CHARS, "prompt")?;
                 for list in [&ask.clocks, &ask.levels] {
@@ -672,6 +681,7 @@ impl Answer {
                 }
                 note(plan.note.as_deref())
             }
+            (Self::Room(plan), Ask::Room(ask)) => plan.check(ask),
             (Self::Table(plan), Ask::Table(ask)) => {
                 if plan.players.is_some_and(|p| !(2..=8).contains(&p)) {
                     return Err(Fault::Range("players"));
