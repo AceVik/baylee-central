@@ -132,6 +132,7 @@ pub(crate) fn answer(ask: &Ask, text: &str) -> Option<Answer> {
                 note: readable(plan.note, MAX_NOTE_CHARS),
             })
         }
+        Ask::Room(_) => Answer::Room(serde_json::from_str(text).ok()?),
         Ask::Table(_) => {
             let plan: TablePlan = serde_json::from_str(text).ok()?;
             Answer::Table(TablePlan {

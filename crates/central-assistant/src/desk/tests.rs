@@ -222,12 +222,15 @@ fn nothing_is_offered_until_a_configuration_is_switched_on() {
     });
     assert_eq!(
         bench.desk.offer(ME).tasks,
-        [Task::Search, Task::Table, Task::Deck]
+        [Task::Search, Task::Table, Task::Deck, Task::Room]
     );
     // on, with one
     bench.desk.configure(configuration(3, settings()));
     let offer = bench.desk.offer(ME);
-    assert_eq!(offer.tasks, [Task::Search, Task::Table, Task::Deck]);
+    assert_eq!(
+        offer.tasks,
+        [Task::Search, Task::Table, Task::Deck, Task::Room]
+    );
     assert_eq!(
         offer.tiers,
         [

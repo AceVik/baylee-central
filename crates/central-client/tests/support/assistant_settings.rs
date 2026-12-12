@@ -50,7 +50,10 @@ fn settled(http: &Http, player: &Session, job: [u8; 16], ask: &Ask) -> (Answer, 
 /// A player's search, table and deck, answered by the development model.
 fn asked(http: &Http, player: &Session) {
     let offer = player.assistant_offer(http).unwrap();
-    assert_eq!(offer.tasks, [Task::Search, Task::Table, Task::Deck]);
+    assert_eq!(
+        offer.tasks,
+        [Task::Search, Task::Table, Task::Deck, Task::Room]
+    );
     assert_eq!(offer.tiers.len(), 3);
     assert_eq!(
         (offer.provider.as_str(), offer.left, offer.daily),
@@ -120,6 +123,32 @@ fn asked(http: &Http, player: &Session) {
             27
         )
     );
+    room_proposal(http, player);
+}
+
+fn room_proposal(http: &Http, player: &Session) {
+    use central_api::assistant::room::{Exchange, RoomAsk, RoomPlan};
+    let ask = Ask::Room(RoomAsk {
+        prompt: "Swap the starting positions of P1 and P2".into(),
+        chairs: 4,
+    });
+    let Started::Job { job, .. } = player
+        .assistant_ask(http, Tier::Low, Language::En, ask.clone())
+        .unwrap()
+    else {
+        panic!("no room job started");
+    };
+    assert!(matches!(
+        settled(http, player, job, &ask),
+        (
+            Answer::Room(RoomPlan::Move {
+                from: 1,
+                to: 2,
+                operation: Exchange::SwapSetup
+            }),
+            26
+        )
+    ));
 }
 
 /// The administrator's website session.
