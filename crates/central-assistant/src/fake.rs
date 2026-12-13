@@ -103,13 +103,27 @@ fn search(words: &str, current: &str, german: bool) -> Value {
     json!({"query": query.join(" "), "note": note})
 }
 
-fn table(words: &str, german: bool) -> Value {
+fn table(words: &str, german: bool, loop_rules: bool) -> Value {
     let lower = words.to_lowercase();
     let mut plan = serde_json::Map::new();
     if lower.contains("commander") {
         plan.insert("template".into(), json!("commander"));
     } else if lower.contains("duel") || lower.contains("duell") {
         plan.insert("template".into(), json!("duel"));
+    }
+    if loop_rules && (lower.contains("loop") || lower.contains("schleif")) {
+        let rule = if lower.contains("unterbrech") || lower.contains("break") {
+            Some("break")
+        } else if lower.contains("unentschieden") || lower.contains("draw") {
+            Some("draw")
+        } else if lower.contains(" aus") || lower.contains("off") {
+            Some("off")
+        } else {
+            None
+        };
+        if let Some(rule) = rule {
+            plan.insert("loops".into(), json!(rule));
+        }
     }
     if let Some(players) = lower
         .split(|c: char| !c.is_ascii_digit())
@@ -221,7 +235,7 @@ impl Model for Fake {
         } else if system.contains("a deck list") {
             deck(block(0))
         } else {
-            table(block(0), german)
+            table(block(0), german, system.contains("field is \"loops\""))
         };
         Ok(Reply {
             status: 200,
@@ -359,11 +373,36 @@ mod tests {
     }
 
     #[test]
+    fn loop_modes_reach_the_form_only_when_requested_and_offered() {
+        use central_api::assistant::TableLoops;
+        for (words, expected) in [
+            ("Schleifen unterbrechen", Some(TableLoops::Break)),
+            ("Schleifenerkennung aus", Some(TableLoops::Off)),
+            ("Bei Endlosschleifen Unentschieden", Some(TableLoops::Draw)),
+            ("Commander for four", None),
+        ] {
+            for enabled in [false, true] {
+                let ask = Ask::Table(TableAsk {
+                    prompt: words.into(),
+                    clocks: Vec::new(),
+                    levels: Vec::new(),
+                    loop_rules: enabled,
+                });
+                let Answer::Table(plan) = run(&ask, Language::De) else {
+                    panic!("expected a table proposal");
+                };
+                assert_eq!(plan.loops, expected.filter(|_| enabled));
+            }
+        }
+    }
+
+    #[test]
     fn the_fake_answers_a_table_through_the_real_reading() {
         let ask = Ask::Table(TableAsk {
             prompt: "Commander for 4".into(),
             clocks: Vec::new(),
             levels: Vec::new(),
+            loop_rules: false,
         });
         let Answer::Table(plan) = run(&ask, Language::En) else {
             panic!("a table");

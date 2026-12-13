@@ -187,6 +187,7 @@ pub(crate) fn compose(ask: &Ask, lang: Language, fence: &Fence) -> Option<Prompt
             prompt,
             clocks,
             levels,
+            ..
         }) => {
             let mut user = format!("The player's words:\n{}", fence.around(prompt));
             for (title, list) in [("The clocks", clocks), ("The house AI's levels", levels)] {
@@ -234,7 +235,21 @@ pub(crate) fn compose(ask: &Ask, lang: Language, fence: &Fence) -> Option<Prompt
             ..
         }) => return None,
     };
-    let system = format!("{head}{}.\n\n{}", language(lang), data_rule(fence));
+    let loops = if matches!(
+        ask,
+        Ask::Table(TableAsk {
+            loop_rules: true,
+            ..
+        })
+    ) {
+        "\nOne additional optional table field is \"loops\": only for an explicit infinite-loop \
+         rule request. Use \"off\" to disable detection, \"break\" to run once and interrupt \
+         (house rule), or \"draw\" for a mandatory infinite loop ending in a draw. Omit when \
+         unspecified or ambiguous. A draw of cards is unrelated."
+    } else {
+        ""
+    };
+    let system = format!("{head}{}.{loops}\n\n{}", language(lang), data_rule(fence));
     Some(Prompt { system, user })
 }
 
@@ -410,6 +425,7 @@ mod tests {
             prompt: "Commander for four, one AI".into(),
             clocks: vec!["None".into(), "20 min".into()],
             levels: Vec::new(),
+            loop_rules: false,
         });
         let fence = Fence::fresh(&data(&ask)).unwrap();
         let prompt = compose(&ask, Language::En, &fence).unwrap();
@@ -428,15 +444,18 @@ mod tests {
                 .contains("This form does not seat the house AI: leave \"house\" out too")
         );
         assert!(prompt.system.contains("password is never set"));
+        assert!(!prompt.system.contains("\"loops\""));
         // with levels, the house AI may be seated
         let ask = Ask::Table(TableAsk {
             prompt: "Commander for four, one AI".into(),
             clocks: Vec::new(),
             levels: vec!["Easy".into(), "Hard".into()],
+            loop_rules: true,
         });
         let fence = Fence::fresh(&data(&ask)).unwrap();
         let prompt = compose(&ask, Language::En, &fence).unwrap();
         assert!(!prompt.user.contains("does not seat the house AI"));
+        assert!(prompt.system.contains("\"loops\""));
         assert!(prompt.user.contains("The clocks: none are offered"));
     }
 

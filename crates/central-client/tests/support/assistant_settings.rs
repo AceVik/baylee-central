@@ -52,7 +52,13 @@ fn asked(http: &Http, player: &Session) {
     let offer = player.assistant_offer(http).unwrap();
     assert_eq!(
         offer.tasks,
-        [Task::Search, Task::Table, Task::Deck, Task::Room]
+        [
+            Task::Search,
+            Task::Table,
+            Task::Deck,
+            Task::Room,
+            Task::TableLoops
+        ]
     );
     assert_eq!(offer.tiers.len(), 3);
     assert_eq!(
@@ -77,9 +83,10 @@ fn asked(http: &Http, player: &Session) {
         Polled::Gone
     ));
     let table = Ask::Table(TableAsk {
-        prompt: "Commander for 4".into(),
+        prompt: "Commander for 4. Schleifen unterbrechen.".into(),
         clocks: vec!["None".into()],
         levels: Vec::new(),
+        loop_rules: true,
     });
     let Started::Job { job, .. } = player
         .assistant_ask(http, Tier::High, Language::De, table.clone())
@@ -94,6 +101,7 @@ fn asked(http: &Http, player: &Session) {
         (plan.template, plan.players, left),
         (Some(TableTemplate::Commander), Some(4), 28)
     );
+    assert_eq!(plan.loops, Some(central_api::assistant::TableLoops::Break));
     // a deck out of pasted text, with the time a deck is given
     let deck = Ask::Deck(DeckAsk {
         prompt: String::new(),

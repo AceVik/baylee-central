@@ -99,6 +99,8 @@ pub enum Task {
     DeckLink,
     /// One reviewable proposal for the host of a waiting room.
     Room,
+    /// Capability of the table task. A client opts in on the ask as well.
+    TableLoops,
     /// A task a later Central offers that this build does not know; never
     /// asked for, and ignored where it is offered.
     #[serde(other)]
@@ -320,6 +322,10 @@ pub struct TableAsk {
     /// position.
     #[serde(default)]
     pub levels: Vec<String>,
+    /// The form can preview a loop rule. Omit for older endpoints and
+    /// for seat presets, which cannot change the whole table's policy.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub loop_rules: bool,
 }
 
 /// Where a deck list is read from.
@@ -390,6 +396,18 @@ pub enum TableTemplate {
     Mixed,
 }
 
+/// The three loop settings available on the create-table form.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TableLoops {
+    /// No automatic detection.
+    Off,
+    /// Resolve one iteration, then interrupt the loop.
+    Break,
+    /// A mandatory infinite loop ends the game in a draw.
+    Draw,
+}
+
 /// A table's settings. What the words did not say is absent and stays as
 /// the form has it.
 #[derive(Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -407,6 +425,9 @@ pub struct TablePlan {
     /// Free mulligans, 0 to 7.
     #[serde(default)]
     pub mulligans: Option<u8>,
+    /// An explicitly requested rule, only for a form that offered it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub loops: Option<TableLoops>,
     /// The clock, by its position in the ask's `clocks`.
     #[serde(default)]
     pub clock: Option<u8>,
@@ -691,6 +712,9 @@ impl Answer {
                 }
                 if plan.mulligans.is_some_and(|m| m > 7) {
                     return Err(Fault::Range("mulligans"));
+                }
+                if plan.loops.is_some() && !ask.loop_rules {
+                    return Err(Fault::Range("loops"));
                 }
                 if plan
                     .clock
