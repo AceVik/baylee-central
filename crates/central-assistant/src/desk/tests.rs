@@ -222,14 +222,26 @@ fn nothing_is_offered_until_a_configuration_is_switched_on() {
     });
     assert_eq!(
         bench.desk.offer(ME).tasks,
-        [Task::Search, Task::Table, Task::Deck, Task::Room]
+        [
+            Task::Search,
+            Task::Table,
+            Task::Deck,
+            Task::Room,
+            Task::TableLoops
+        ]
     );
     // on, with one
     bench.desk.configure(configuration(3, settings()));
     let offer = bench.desk.offer(ME);
     assert_eq!(
         offer.tasks,
-        [Task::Search, Task::Table, Task::Deck, Task::Room]
+        [
+            Task::Search,
+            Task::Table,
+            Task::Deck,
+            Task::Room,
+            Task::TableLoops
+        ]
     );
     assert_eq!(
         offer.tiers,
@@ -425,13 +437,17 @@ fn an_answer_out_of_shape_fails_unreadable_and_the_provider_s_refusal_rests_it()
     let job = bench.asked(ME, "flying cards");
     bench.send.send(Ok(status(400))).unwrap();
     assert_eq!(failed(&bench.settle(ME, job)), Some(Cause::Unavailable));
-    assert_eq!(bench.desk.offer(ME).tasks.len(), 4, "a 400 rests nothing");
+    assert_eq!(
+        bench.desk.offer(ME).tasks,
+        super::TASKS,
+        "a 400 rests nothing"
+    );
     let job = bench.asked(ME, "flying cards");
     bench.send.send(Err(Transport::Timeout)).unwrap();
     assert_eq!(failed(&bench.settle(ME, job)), Some(Cause::Timeout));
     assert_eq!(
-        bench.desk.offer(ME).tasks.len(),
-        4,
+        bench.desk.offer(ME).tasks,
+        super::TASKS,
         "a slow model rests nothing"
     );
     for refusal in [
@@ -446,7 +462,7 @@ fn an_answer_out_of_shape_fails_unreadable_and_the_provider_s_refusal_rests_it()
         assert_eq!(bench.desk.offer(YOU), Offer::none());
         assert_eq!(bench.declined(YOU), Some(Declined::NotOffered));
         bench.advance(REST);
-        assert_eq!(bench.desk.offer(YOU).tasks.len(), 4);
+        assert_eq!(bench.desk.offer(YOU).tasks, super::TASKS);
     }
     // a save offers again at once
     let job = bench.asked(ME, "flying cards");
@@ -454,7 +470,7 @@ fn an_answer_out_of_shape_fails_unreadable_and_the_provider_s_refusal_rests_it()
     bench.settle(ME, job);
     assert_eq!(bench.desk.offer(YOU), Offer::none());
     bench.desk.configure(configuration(2, settings()));
-    assert_eq!(bench.desk.offer(YOU).tasks.len(), 4);
+    assert_eq!(bench.desk.offer(YOU).tasks, super::TASKS);
     // every failure was charged: the provider was called each time
     assert_eq!(bench.desk.offer(ME).left, 30 - 8);
 }
@@ -702,6 +718,7 @@ fn a_table_is_asked_with_its_lists_and_held_to_them() {
         prompt: "Commander for four, one AI on hard".into(),
         clocks: vec!["None".into(), "20 min".into()],
         levels: vec!["Easy".into(), "Hard".into()],
+        loop_rules: false,
     });
     let api::Response::Asked { job, .. } = bench.desk.ask(ME, Tier::Low, Language::De, ask.clone())
     else {

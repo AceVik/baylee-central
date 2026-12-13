@@ -118,7 +118,13 @@ mod tests {
         let offer = desk.offer([1; 16]);
         assert_eq!(
             offer.tasks,
-            [Task::Search, Task::Table, Task::Deck, Task::Room]
+            [
+                Task::Search,
+                Task::Table,
+                Task::Deck,
+                Task::Room,
+                Task::TableLoops
+            ]
         );
         assert_eq!(desk.revision(), Some(0));
         // saved, and switched off: off

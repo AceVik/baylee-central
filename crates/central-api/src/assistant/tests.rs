@@ -161,6 +161,7 @@ fn a_table_picks_only_what_the_ask_listed() {
         prompt: "commander for four with a clock".into(),
         clocks: vec!["None".into(), "30 min".into()],
         levels: vec!["Novice".into()],
+        loop_rules: false,
     });
     assert_eq!(ask.check(), Ok(()));
     let plan = |f: fn(&mut TablePlan)| {
@@ -201,12 +202,54 @@ fn a_table_picks_only_what_the_ask_listed() {
 }
 
 #[test]
+fn loop_rules_are_negotiated_and_closed_to_unknown_actions() {
+    let legacy: TableAsk = serde_json::from_str(r#"{"prompt":"duel"}"#).unwrap();
+    assert!(!legacy.loop_rules);
+    assert!(
+        !serde_json::to_value(&legacy)
+            .unwrap()
+            .as_object()
+            .unwrap()
+            .contains_key("loop_rules")
+    );
+    assert!(
+        serde_json::to_value(TablePlan::default())
+            .unwrap()
+            .get("loops")
+            .is_none()
+    );
+    for mode in [TableLoops::Off, TableLoops::Break, TableLoops::Draw] {
+        let answer = Answer::Table(TablePlan {
+            loops: Some(mode),
+            ..TablePlan::default()
+        });
+        assert_eq!(
+            answer.check(&Ask::Table(legacy.clone())),
+            Err(Fault::Range("loops"))
+        );
+        let enabled = Ask::Table(TableAsk {
+            loop_rules: true,
+            ..legacy.clone()
+        });
+        assert_eq!(answer.check(&enabled), Ok(()));
+    }
+    for invalid in [
+        r#"{"loops":"repeat"}"#,
+        r#"{"loops":false}"#,
+        r#"{"loops":"break","start":true}"#,
+    ] {
+        assert!(serde_json::from_str::<TablePlan>(invalid).is_err());
+    }
+}
+
+#[test]
 fn a_table_ask_lists_few_short_choices() {
     let ask = |clocks: Vec<String>| {
         Ask::Table(TableAsk {
             prompt: "duel".into(),
             clocks,
             levels: Vec::new(),
+            loop_rules: false,
         })
     };
     assert_eq!(
@@ -369,6 +412,7 @@ fn a_name_the_player_reads_is_never_a_link() {
         prompt: "duel".into(),
         clocks: Vec::new(),
         levels: Vec::new(),
+        loop_rules: false,
     });
     let named = Answer::Table(TablePlan {
         name: Some("join at evil.example://x".into()),

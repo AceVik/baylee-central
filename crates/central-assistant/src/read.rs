@@ -209,6 +209,7 @@ mod tests {
             prompt: "Commander for four".into(),
             clocks: vec!["None".into(), "20 min".into()],
             levels: vec!["Easy".into()],
+            loop_rules: false,
         })
     }
 
