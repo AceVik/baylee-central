@@ -132,6 +132,13 @@ The tasks:
   (`is:playable` for an empty box, since an answer's filter is never
   empty), and the note must then say plainly what the search cannot do;
   where it does not, Central gives its own (implementation pass 6).
+- **Table loop rules** are opt-in. The offer lists the extra capability
+  `table_loops`, ignored as an unknown task by older clients. A create form
+  that sees it may send `loop_rules: true` on a normal table ask. Only then
+  may the checked answer contain `loops` with `off`, `break` or `draw`.
+  An absent value preserves the chosen rule. The client previews it in the
+  form and still requires the player to create the table. Seat presets
+  cannot opt in. Older clients receive the original shape.
 - **Table**: the player's sentence; the clocks and the house-AI levels the
   client offers, as lists of at most 16 labels of at most 40 characters.
   Answer: a template (Commander, Duel, five-land, mixed), players 2 to 8,
