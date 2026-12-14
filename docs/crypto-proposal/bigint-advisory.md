@@ -456,3 +456,18 @@ fingerprint is
 `6df70bc36646cfcaed7c3c58e81d4f53dbf9e02eaa6ce174819fa7303d6c47cd`; the
 owner gave the go for it in the project thread on 9.12.2026 ("Go
 6df70bc3"). This is an agent's review, not an independent audit.
+
+### The crate's licence, 10 December 2026
+
+`central-crypto` became `MIT OR Apache-2.0` (owner, 10.12.2026; earlier
+`AGPL-3.0-only`) in #161, because the Baylee client links it: the manifest's
+`license` field and its comment change, and `LICENSE-MIT` and
+`LICENSE-APACHE` join the crate. No source file, dependency, feature or
+build script of the crate changes, so the advisory's path is as on
+9.12.2026: the Ristretto suite still resolves `crypto-bigint` 0.5.5 through
+`elliptic-curve` 0.13.8, whose callers remain `opaque-ke` 4.0.1 and `voprf`
+0.5.0. #161 left the fingerprint as it was, so `crypto-scope` failed on
+`main` from 10.12. The source fingerprint is
+`7626897c4c594da3211d60e5cc437329f4b4b6414d8721a89687fb45def74507`; the
+owner asked in the project thread on 14.12.2026 to repair `main` ("dann
+main reparieren"). This is an agent's review, not an independent audit.

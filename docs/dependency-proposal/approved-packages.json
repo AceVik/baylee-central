@@ -97,7 +97,7 @@
     "cfg_aliases@0.2.2",
     "chacha20@0.10.2",
     "chacha20poly1305@0.11.0",
-    "chrono@0.4.46",
+    "chrono@0.4.45",
     "cipher@0.5.2",
     "clang-sys@1.9.1",
     "cmake@0.1.58",
@@ -1154,7 +1154,7 @@
       "parallel"
     ],
     "cfg_aliases@0.2.2": [],
-    "chrono@0.4.46": [
+    "chrono@0.4.45": [
       "alloc",
       "clock",
       "iana-time-zone",
@@ -3509,7 +3509,6 @@
         "ahash@0.8.17 in place of ahash@0.8.16",
         "autocfg@1.5.2 in place of autocfg@1.5.1",
         "cc@1.14.0 in place of cc@1.13.0",
-        "chrono@0.4.46 in place of chrono@0.4.45",
         "find-msvc-tools@0.1.18 in place of find-msvc-tools@0.1.17",
         "httpdate@1.0.4 in place of httpdate@1.0.3",
         "hybrid-array@0.4.16 in place of hybrid-array@0.4.15",
