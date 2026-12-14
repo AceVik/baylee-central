@@ -9309,3 +9309,43 @@ full gate, `postgres`, `smoke` and the fuzz targets are not run here beyond
 CI on the pull request. What was not done: no source audit of `filtra` or
 `fearless_simd`. These passes are by the implementing agent and are not an
 independent audit.
+
+## The dependency upgrade of 14 December 2026
+
+The fourth run of the weekly dependency task the owner approved on
+26.11.2026 ([the inventory](dependency-proposal/upgrade-2026-12-14.md)).
+
+Design pass. What the upgrade touches: the async runtime everywhere
+(`tokio` 1.54.2, a lost `JoinHandle` wake-up fixed), `central-http`'s
+`hyper-util` 0.1.22 and TLS library (`rustls` 0.23.49), `central-funding`'s
+XML reader (`roxmltree` 0.21.3) and fifteen compatible lock updates, one of
+them (`hybrid-array` 0.4.16) in the browser module's graph. `rustls`
+0.23.49 deprecates the builders that use the process-wide provider;
+`central-http` passes *ring* explicitly and does not call them. What must
+not move stays where it was: OPAQUE's generation, the reviewed
+`central-crypto` manifest and with it `hpke` 0.15.2, `cpufeatures` 0.3.1
+(0.3.2 adds a build script) and `moxcms` 0.8.1 with `pxfm` 0.1.30 (`pxfm`
+0.2 adds inline assembly), both held for the owner. Invariant for the
+graph: no package, feature or build script that is not already approved
+enters it.
+
+Implementation pass: the exact pins by `sed`, then `cargo update` within the
+pins and `cargo update --precise` for the two held packages;
+`approved-packages.json` replaces the nineteen versions and records the
+approval; `cargo xtask wasm` rebuilds the browser module (the module and
+`SHA256SUMS` change). CI's Node moves to 26.15.0 and the browser suites'
+`@playwright/test`, `@types/node` and `oxlint` to their newest releases.
+
+Adversarial pass, what was run on the final tree: a diff of every moved
+package's sources between both versions (the new `unsafe` lines are listed
+in the inventory), the policy check, `cargo audit --deny warnings` and
+`cargo deny check`, clippy `-D warnings` on every crate whose manifest
+moved, the tests of `central-http`, `central-funding`, `central-client` and
+`central-identity`, and the browser suites' type check and lint.
+`crypto-scope` fails on this tree as on `main` since 10.12.2026: the
+licence change of `central-crypto` (MIT OR Apache-2.0, no code) moved its
+source fingerprint, and a new reviewed fingerprint needs the owner's go.
+The full gate, `postgres`, `smoke` and the browser end-to-end suites run in
+CI on the pull request. What was not done: no source audit of the moved
+packages. These passes are by the implementing agent and are not an
+independent audit.

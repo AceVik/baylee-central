@@ -23,4 +23,4 @@ subtle = { version = "=2.6.1", default-features = false }
 
 [dev-dependencies]
 central-migration = { path = "../central-migration", version = "=0.1.0" }
-tokio = { version = "=1.54.1", default-features = false, features = ["macros", "rt-multi-thread", "time", "sync"] }
+tokio = { version = "=1.54.2", default-features = false, features = ["macros", "rt-multi-thread", "time", "sync"] }
