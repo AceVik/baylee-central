@@ -9318,7 +9318,7 @@ The fourth run of the weekly dependency task the owner approved on
 Design pass. What the upgrade touches: the async runtime everywhere
 (`tokio` 1.54.2, a lost `JoinHandle` wake-up fixed), `central-http`'s
 `hyper-util` 0.1.22 and TLS library (`rustls` 0.23.49), `central-funding`'s
-XML reader (`roxmltree` 0.21.3) and fifteen compatible lock updates, one of
+XML reader (`roxmltree` 0.21.3) and fourteen compatible lock updates, one of
 them (`hybrid-array` 0.4.16) in the browser module's graph. `rustls`
 0.23.49 deprecates the builders that use the process-wide provider;
 `central-http` passes *ring* explicitly and does not call them. What must
@@ -9331,7 +9331,7 @@ enters it.
 
 Implementation pass: the exact pins by `sed`, then `cargo update` within the
 pins and `cargo update --precise` for the two held packages;
-`approved-packages.json` replaces the nineteen versions and records the
+`approved-packages.json` replaces the eighteen versions and records the
 approval; `cargo xtask wasm` rebuilds the browser module (the module and
 `SHA256SUMS` change). CI's Node moves to 26.15.0 and the browser suites'
 `@playwright/test`, `@types/node` and `oxlint` to their newest releases.
@@ -9349,3 +9349,12 @@ The full gate, `postgres`, `smoke` and the browser end-to-end suites run in
 CI on the pull request. What was not done: no source audit of the moved
 packages. These passes are by the implementing agent and are not an
 independent audit.
+
+The same day, after the merge (`dependency-proposal/upgrade-2026-12-14.md`
+§"Corrections the same day"): `chrono-scope`, which CI's `fast-checks`
+had not reached behind `crypto-scope`, failed on `chrono` 0.4.46, so the
+lock file holds 0.4.45 again, the version the exception was accepted for;
+and `crypto-scope`'s fingerprint is renewed for the licence change of
+10.12.2026 at the owner's request. On that tree `cargo fmt --check`, the
+policy check with its compiler probe, `crypto-scope`, `chrono-scope` and
+the CPU check of the deploy hook (the whole `fast-checks` job) pass.
