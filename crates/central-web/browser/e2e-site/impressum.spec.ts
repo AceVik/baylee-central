@@ -102,9 +102,11 @@ for (const lang of ["en"] as const) {
     const seen = await service(page);
     await page.goto(`/${lang}/impressum`);
     await expect(page.locator("html")).toHaveAttribute("data-islands", "ready");
-    await page.getByRole("button", { name: "Show the details" }).click();
+    // no click: the puzzle starts once the page has loaded (owner, 10.12.2026)
     const details = page.locator("dl.impressum-details");
-    await expect(details).toBeFocused();
+    await expect(details).toBeVisible();
+    // and the focus stays where the reader is: only a click moves it there
+    await expect(details).not.toBeFocused();
 
     // the page solved the puzzle it was given and said what it knows of its browser
     expect(seen.solved).toEqual([true]);
@@ -168,9 +170,9 @@ test("the buttons build the mail and telephone addresses only when pressed", asy
   await service(page);
   await page.goto("/en/impressum");
   await expect(page.locator("html")).toHaveAttribute("data-islands", "ready");
-  await page.getByRole("button", { name: "Show the details" }).click();
+  // no click: the puzzle starts once the page has loaded
   const details = page.locator("dl.impressum-details");
-  await expect(details).toBeFocused();
+  await expect(details).toBeVisible();
   const asked: string[] = [];
   const protocol = await page.context().newCDPSession(page);
   await protocol.send("Page.enable");
@@ -193,8 +195,8 @@ test("a puzzle that expired on the way is asked for once more", async ({ page })
   });
   await page.goto("/en/impressum");
   await expect(page.locator("html")).toHaveAttribute("data-islands", "ready");
-  await page.getByRole("button", { name: "Show the details" }).click();
-  await expect(page.locator("dl.impressum-details")).toBeFocused();
+  // no click: the puzzle starts once the page has loaded, and asks again by itself
+  await expect(page.locator("dl.impressum-details")).toBeVisible();
   expect(seen.asked).toHaveLength(2);
   expect(seen.solved).toEqual([true]);
 });

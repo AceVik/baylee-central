@@ -33,6 +33,11 @@ for (const lang of LANGS) {
     for (const scheme of ["light", "dark"] as const) {
       test(`${lang}/${slug} in ${scheme}: WCAG 2.2 AA, nothing from elsewhere, no error`, async ({ page, baseURL }) => {
         const problems = watch(page, baseURL ?? "", slug === "nope");
+        // The Impressum starts its puzzle once it has loaded (owner,
+        // 10.12.2026); the service that answers it is Baylee's and does not
+        // run here, so the challenge is held open and the page is checked
+        // while it solves (impressum.spec.ts checks the details it shows).
+        if (slug === "impressum") await page.route("**/site/impressum/challenge**", () => new Promise<void>(() => {}));
         await page.emulateMedia({ colorScheme: scheme });
         const response = await page.goto(`/${lang}/${slug}`);
         expect(response?.status()).toBe(slug === "nope" ? 404 : 200);

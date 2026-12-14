@@ -2,7 +2,7 @@
   "packages": [
     "adler2@2.0.1",
     "aead@0.6.1",
-    "ahash@0.8.16",
+    "ahash@0.8.17",
     "aho-corasick@1.1.5",
     "aliasable@0.1.3",
     "aligned-vec@0.6.4",
@@ -55,7 +55,7 @@
     "atomig@0.4.3",
     "attribute-derive-macro@0.11.0",
     "attribute-derive@0.11.0",
-    "autocfg@1.5.1",
+    "autocfg@1.5.2",
     "av-scenechange@0.14.1",
     "av1-grain@0.2.5",
     "avif-decode@3.0.0",
@@ -90,14 +90,14 @@
     "bytes@1.12.2",
     "camino@1.2.6",
     "cc@1.11.0",
-    "cc@1.13.0",
+    "cc@1.14.0",
     "cc@1.9.0",
     "cexpr@0.6.0",
     "cfg-if@1.0.5",
     "cfg_aliases@0.2.2",
     "chacha20@0.10.2",
     "chacha20poly1305@0.11.0",
-    "chrono@0.4.45",
+    "chrono@0.4.46",
     "cipher@0.5.2",
     "clang-sys@1.9.1",
     "cmake@0.1.58",
@@ -177,7 +177,7 @@
     "filtra_core@0.1.1",
     "filtra_kernels@0.1.1",
     "filtra_types@0.1.1",
-    "find-msvc-tools@0.1.17",
+    "find-msvc-tools@0.1.18",
     "flate2@1.1.11",
     "float-cmp@0.9.0",
     "flume@0.12.0",
@@ -226,10 +226,10 @@
     "http-body@1.1.0",
     "http@1.6.0",
     "httparse@1.10.1",
-    "httpdate@1.0.3",
-    "hybrid-array@0.4.15",
+    "httpdate@1.0.4",
+    "hybrid-array@0.4.16",
     "hydration_context@0.4.0-rc2",
-    "hyper-util@0.1.21",
+    "hyper-util@0.1.22",
     "hyper@1.13.1",
     "iana-time-zone-haiku@0.1.2",
     "iana-time-zone@0.1.65",
@@ -254,7 +254,7 @@
     "image@0.25.10",
     "imagesize@0.15.0",
     "imgref@1.12.3",
-    "indexmap@2.14.2",
+    "indexmap@2.15.0",
     "indoc@2.0.8",
     "inout@0.2.4",
     "inout@0.2.5",
@@ -319,7 +319,7 @@
     "miniz_oxide@0.8.9",
     "miniz_oxide@0.9.1",
     "mio@1.2.4",
-    "mio@1.2.5",
+    "mio@1.2.6",
     "moxcms@0.8.1",
     "nasm-rs@0.3.2",
     "new_debug_unreachable@1.0.6",
@@ -342,7 +342,7 @@
     "oco_ref@0.2.1",
     "once_cell@1.21.4",
     "opaque-ke@4.0.1",
-    "openssl-macros@0.1.1",
+    "openssl-macros@0.1.2",
     "openssl-sys@0.9.118",
     "openssl@0.10.82",
     "or_poisoned@0.1.0",
@@ -415,7 +415,7 @@
     "resvg@0.51.0",
     "rgb@0.8.53",
     "ring@0.17.14",
-    "roxmltree@0.21.2",
+    "roxmltree@0.21.3",
     "rstml@0.13.1",
     "rust_decimal@1.43.0",
     "rustc-hash@2.1.4",
@@ -424,7 +424,7 @@
     "rustls-pki-types@1.16.0",
     "rustls-webpki@0.103.16",
     "rustls-webpki@0.103.17",
-    "rustls@0.23.48",
+    "rustls@0.23.49",
     "rustversion@1.0.23",
     "ryu@1.0.23",
     "same-file@1.0.6",
@@ -464,13 +464,13 @@
     "simd-adler32@0.3.10",
     "simd_helpers@0.1.1",
     "simplecss@0.2.2",
-    "siphasher@1.0.4",
+    "siphasher@1.0.5",
     "slab@0.4.12",
     "slotmap@1.1.1",
     "smallvec@1.16.3",
     "smallvec@1.16.4",
     "smallvec@1.16.6",
-    "socket2@0.6.5",
+    "socket2@0.6.7",
     "spin@0.9.9",
     "sqlx-core@0.9.0",
     "sqlx-core@0.9.1",
@@ -521,7 +521,7 @@
     "tokio-stream@0.1.19",
     "tokio-util@0.7.19",
     "tokio@1.53.3",
-    "tokio@1.54.1",
+    "tokio@1.54.2",
     "toml@1.2.0+spec-1.1.0",
     "toml@1.2.3+spec-1.1.0",
     "toml_datetime@1.1.2+spec-1.1.0",
@@ -534,8 +534,8 @@
     "tower-layer@0.3.3",
     "tower-service@0.3.3",
     "tower@0.5.3",
-    "tracing-attributes@0.1.31",
-    "tracing-core@0.1.36",
+    "tracing-attributes@0.1.32",
+    "tracing-core@0.1.37",
     "tracing-subscriber@0.3.23",
     "tracing@0.1.44",
     "typed-builder-macro@0.23.2",
@@ -620,7 +620,7 @@
     "yoke-derive@0.8.4",
     "yoke@0.8.3",
     "yoke@0.8.4",
-    "yuv@0.8.21",
+    "yuv@0.8.23",
     "zerocopy-derive@0.7.35",
     "zerocopy-derive@0.8.66",
     "zerocopy@0.7.35",
@@ -651,7 +651,7 @@
       "timeout",
       "tokio"
     ],
-    "socket2@0.6.5": [
+    "socket2@0.6.7": [
       "all"
     ],
     "http-body@1.1.0": [],
@@ -798,7 +798,7 @@
       "std",
       "tracing-attributes"
     ],
-    "hyper-util@0.1.21": [
+    "hyper-util@0.1.22": [
       "default",
       "http1",
       "server",
@@ -837,7 +837,7 @@
       "std"
     ],
     "sync_wrapper@1.0.3": [],
-    "httpdate@1.0.3": [],
+    "httpdate@1.0.4": [],
     "futures-sink@0.3.34": [
       "alloc",
       "default",
@@ -882,7 +882,7 @@
     ],
     "tokio-util@0.7.19": [],
     "windows-link@0.2.1": [],
-    "tracing-core@0.1.36": [
+    "tracing-core@0.1.37": [
       "once_cell",
       "std"
     ],
@@ -991,7 +991,7 @@
     "group@0.13.0": [],
     "hkdf@0.12.4": [],
     "hmac@0.12.1": [],
-    "hybrid-array@0.4.15": [],
+    "hybrid-array@0.4.16": [],
     "inout@0.2.4": [],
     "libc@0.2.191": [
       "default",
@@ -1072,7 +1072,7 @@
       "zeroize_derive"
     ],
     "zeroize_derive@1.5.0": [],
-    "ahash@0.8.16": [
+    "ahash@0.8.17": [
       "compile-time-rng",
       "const-random",
       "getrandom",
@@ -1117,7 +1117,7 @@
       "default",
       "std"
     ],
-    "autocfg@1.5.1": [],
+    "autocfg@1.5.2": [],
     "base64@0.22.1": [
       "alloc",
       "default",
@@ -1154,7 +1154,7 @@
       "parallel"
     ],
     "cfg_aliases@0.2.2": [],
-    "chrono@0.4.45": [
+    "chrono@0.4.46": [
       "alloc",
       "clock",
       "iana-time-zone",
@@ -1225,7 +1225,7 @@
       "parking",
       "std"
     ],
-    "find-msvc-tools@0.1.17": [],
+    "find-msvc-tools@0.1.18": [],
     "flume@0.12.0": [
       "async",
       "futures-core",
@@ -1330,7 +1330,7 @@
     "idna_adapter@1.2.2": [
       "compiled_data"
     ],
-    "indexmap@2.14.2": [
+    "indexmap@2.15.0": [
       "default",
       "std"
     ],
@@ -1541,7 +1541,7 @@
       "serde",
       "std"
     ],
-    "rustls@0.23.48": [
+    "rustls@0.23.49": [
       "ring",
       "std",
       "tls12",
@@ -1848,7 +1848,7 @@
       "default",
       "std"
     ],
-    "tracing-attributes@0.1.31": [],
+    "tracing-attributes@0.1.32": [],
     "tracing-subscriber@0.3.23": [
       "alloc",
       "env-filter",
@@ -2038,7 +2038,7 @@
       "alloc",
       "std"
     ],
-    "openssl-macros@0.1.1": [],
+    "openssl-macros@0.1.2": [],
     "openssl-sys@0.9.118": [
       "aws-lc"
     ],
@@ -2132,7 +2132,7 @@
     "tinystr@0.8.5": [
       "zerovec"
     ],
-    "tokio@1.54.1": [
+    "tokio@1.54.2": [
       "bytes",
       "default",
       "fs",
@@ -2844,7 +2844,7 @@
       "default",
       "grb"
     ],
-    "roxmltree@0.21.2": [
+    "roxmltree@0.21.3": [
       "default",
       "positions",
       "std"
@@ -2859,7 +2859,7 @@
       "default",
       "std"
     ],
-    "siphasher@1.0.4": [
+    "siphasher@1.0.5": [
       "default",
       "std"
     ],
@@ -2898,7 +2898,7 @@
       "std"
     ],
     "y4m@0.8.0": [],
-    "yuv@0.8.21": [
+    "yuv@0.8.23": [
       "avx",
       "default",
       "rdm",
@@ -2928,7 +2928,7 @@
       "default",
       "std"
     ],
-    "cc@1.13.0": [
+    "cc@1.14.0": [
       "parallel"
     ],
     "errno@0.3.15": [
@@ -2947,7 +2947,7 @@
       "pkg-config",
       "vcpkg"
     ],
-    "mio@1.2.5": [
+    "mio@1.2.6": [
       "net",
       "os-ext",
       "os-poll"
@@ -3500,6 +3500,33 @@
         "fearless_simd@1.3.0 (new)"
       ],
       "implied": "resvg 0.51 renders SVG filters through filtra (github.com/LaurenzV/filtra), whose four crates forbid unsafe code; fearless_simd 1.3.0 (linebender) holds 123 unsafe sites: bit casts between vector types, NEON, SSE and AVX intrinsics and their target-feature dispatch, no assembly and no build script. All five are Apache-2.0 OR MIT. resvg and usvg keep no features, so no text, fonts, svgz or embedded rasters. First-party unsafe stays forbidden. Not a third-party source audit."
+    },
+    {
+      "approved_on": "2026-12-14",
+      "reason": "owner 26.11.2026: weekly dependency run approved (patch, minor and simple major updates without asking, as long as nothing changes the goal)",
+      "for": "the dependency upgrade of 14 December 2026 (docs/dependency-proposal/upgrade-2026-12-14.md)",
+      "entries": [
+        "ahash@0.8.17 in place of ahash@0.8.16",
+        "autocfg@1.5.2 in place of autocfg@1.5.1",
+        "cc@1.14.0 in place of cc@1.13.0",
+        "chrono@0.4.46 in place of chrono@0.4.45",
+        "find-msvc-tools@0.1.18 in place of find-msvc-tools@0.1.17",
+        "httpdate@1.0.4 in place of httpdate@1.0.3",
+        "hybrid-array@0.4.16 in place of hybrid-array@0.4.15",
+        "hyper-util@0.1.22 in place of hyper-util@0.1.21",
+        "indexmap@2.15.0 in place of indexmap@2.14.2",
+        "mio@1.2.6 in place of mio@1.2.5",
+        "openssl-macros@0.1.2 in place of openssl-macros@0.1.1",
+        "roxmltree@0.21.3 in place of roxmltree@0.21.2",
+        "rustls@0.23.49 in place of rustls@0.23.48",
+        "siphasher@1.0.5 in place of siphasher@1.0.4",
+        "socket2@0.6.7 in place of socket2@0.6.5",
+        "tokio@1.54.2 in place of tokio@1.54.1",
+        "tracing-attributes@0.1.32 in place of tracing-attributes@0.1.31",
+        "tracing-core@0.1.37 in place of tracing-core@0.1.36",
+        "yuv@0.8.23 in place of yuv@0.8.21"
+      ],
+      "implied": "Patch and minor releases of packages already in the graph, with the same approved features. tokio 1.54.2 fixes a lost JoinHandle wake-up; rustls 0.23.49 deprecates the process-default builders, which central-http does not call; hyper-util 0.1.22 changes only code behind features this workspace does not enable. New unsafe lines: hybrid-array's const assume_init (same transmute_copy), tracing-core's constant LevelFilter representation, socket2's IP_MINTTL and s390x IUCV address, find-msvc-tools' Windows-only null pointers. No package, feature or build script is new to the graph; cpufeatures 0.3.2 (new build script) and moxcms 0.8.2 (pulls pxfm 0.2 with inline assembly) are held back for the owner. The browser crypto module is rebuilt for hybrid-array. First-party unsafe stays forbidden. Not a third-party source audit."
     }
   ]
 }
