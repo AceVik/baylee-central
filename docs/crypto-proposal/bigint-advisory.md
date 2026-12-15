@@ -471,3 +471,30 @@ build script of the crate changes, so the advisory's path is as on
 `7626897c4c594da3211d60e5cc437329f4b4b6414d8721a89687fb45def74507`; the
 owner asked in the project thread on 14.12.2026 to repair `main` ("dann
 main reparieren"). This is an agent's review, not an independent audit.
+
+### `hpke` 0.15.3, 15 December 2026
+
+The reviewed crate's manifest moves one pin, `hpke` 0.15.2 to 0.15.3, held
+back on 14.12.2026 (`dependency-proposal/upgrade-2026-12-15.md`); no
+source file of the crate changes. The release fixes a panic of
+`setup_sender`/`setup_receiver` with `ExportOnlyAead` and a SHAKE or
+TurboSHAKE KDF and parses X-Wing private keys through `x_wing`, both behind
+features this crate does not enable; for its one suite (DHKEM(X25519,
+HKDF-SHA256), HKDF-SHA256, ChaCha20-Poly1305) the only new code is a
+comparison of the AEAD's id with the export-only id before `open` and
+`seal`, constant and false here. No `unsafe` line, feature or dependency of
+`hpke` changes, and the pairing tests with RFC 9180's Appendix A.2.1 and
+A.2.2 pass. With it, `cpufeatures` 0.3.2 enters the lock file under `sha2`,
+`sha1`, `chacha20`, `poly1305`, `argon2` and `curve25519-dalek` 5.1.0
+(a new build script and an Android-only FFI call, disclosed in the
+inventory); it is not on the advisory's path. The fixed Ristretto
+suite and its callers still resolve `crypto-bigint` 0.5.5 through
+`elliptic-curve` 0.13.8, whose callers remain `opaque-ke` 4.0.1 and
+`voprf` 0.5.0; the graph check now expects `hpke` 0.15.3 with the same
+features and callers. The whole-crate SHA-256, computed by a separate
+implementation of the same algorithm that reproduces `7626897c…` on
+`main`, is
+`7fe06787ca343081f3dedbb2ad004f389f5bcd9a1ce510fbf9d0c191e10ffb91`; the
+owner approved the new fingerprint with the upgrade in the project thread
+on 15.12.2026 ("Ja zu cpufeatures, hpke und moxcms"). This is an agent's
+review, not an independent audit.
