@@ -9358,3 +9358,45 @@ and `crypto-scope`'s fingerprint is renewed for the licence change of
 10.12.2026 at the owner's request. On that tree `cargo fmt --check`, the
 policy check with its compiler probe, `crypto-scope`, `chrono-scope` and
 the CPU check of the deploy hook (the whole `fast-checks` job) pass.
+
+## The held packages of 14 December 2026, 15 December 2026
+
+The three upgrades the weekly run of 14.12.2026 held for the owner, who
+answered in the project thread on 15.12.2026 ("Ja zu cpufeatures, hpke und
+moxcms"; [the inventory](dependency-proposal/upgrade-2026-12-15.md)).
+
+Design pass. What the upgrade touches: the CPU feature detection under the
+RustCrypto primitives (`cpufeatures` 0.3.2, with a build script new to the
+graph and an Android-only `__system_property_get` call), `central-crypto`'s
+HPKE pin (`hpke` 0.15.3, in the browser module's graph too) and the colour
+management under the picture codec's `image` (`moxcms` 0.8.2 with `pxfm`
+0.2.2, whose one inline assembly block is an empty optimisation barrier on
+`aarch64`). What must not change: the pairing seal's suite and its bytes,
+the OPAQUE generation (`cpufeatures` 0.2.17 under it stays), and every
+other package in the lock file. Invariant for the graph: nothing enters it
+but these four versions, the build script, the FFI call and the assembly
+block the owner accepted, and `pxfm`'s empty `default` feature.
+
+Implementation pass: the exact `hpke` pin by `sed`, `cargo update
+--precise` for the three packages (`pxfm` follows), and `ahash`'s
+`getrandom` 0.3.4 line, which re-resolving dropped, restored by hand;
+`approved-packages.json` replaces the four versions, approves `pxfm`'s
+`default` and records the approval; `crypto-scope`'s graph check expects
+`hpke` 0.15.3, and its source fingerprint `7fe06787…` is set in a commit of
+its own, with a note in `crypto-proposal/bigint-advisory.md`; `cargo xtask
+wasm` rebuilds the browser module in the pinned x86-64 image.
+
+Adversarial pass, what was run on the final tree: a diff of the four
+packages' sources between both versions (the build script, the FFI call,
+the assembly block and the new `unsafe` lines are named in the inventory),
+the policy check, `crypto-scope` (sources and graph), `chrono-scope`,
+`cargo audit --deny warnings` and `cargo deny check`, clippy `-D warnings`
+on `central-crypto`, `central-client`, `central-picture-codec` and `xtask`,
+the tests of `central-crypto` (RFC 9180's Appendix A.2.1 and A.2.2 among
+them), `central-client`, `central-identity`, `central-web-crypto`,
+`central-picture-codec` and `xtask`, and `cargo xtask wasm --check` in the
+pinned image (only the module and `SHA256SUMS` change; the module's
+SHA-256 is `e877e66ac4ed2cb6c36a8d6f177105d804dfd84458383fc09ea800b42e294b4f`).
+What was not done: no source audit of the moved packages.
+These passes are by the implementing agent and are not an independent
+audit.

@@ -36,7 +36,7 @@ getrandom = { version = "=0.4.4", features = ["sys_rng"] }
 hmac = { version = "=0.13.0", default-features = false, features = ["zeroize"] }
 # The pairing's seal (`pairing.rs`): RFC 9180 HPKE for one suite only, the
 # owner's choice of 30.10.2026 (docs/dependency-proposal/hpke.md).
-hpke = { version = "=0.15.2", default-features = false, features = ["x25519", "chacha", "alloc"] }
+hpke = { version = "=0.15.3", default-features = false, features = ["x25519", "chacha", "alloc"] }
 
 # Native chat compatibility: owner approved the Ed25519 packages and curve digest
 # feature on 2026-11-02 (docs/dependency-proposal/chat.md).

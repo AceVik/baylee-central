@@ -117,7 +117,7 @@
     "convert_case_extras@0.2.0",
     "core-foundation-sys@0.8.7",
     "cpufeatures@0.2.17",
-    "cpufeatures@0.3.1",
+    "cpufeatures@0.3.2",
     "crc-catalog@2.5.0",
     "crc32fast@1.5.6",
     "crc@3.4.0",
@@ -220,7 +220,7 @@
     "hkdf@0.13.0",
     "hmac@0.12.1",
     "hmac@0.13.0",
-    "hpke@0.15.2",
+    "hpke@0.15.3",
     "html-escape@0.3.1",
     "http-body-util@0.1.5",
     "http-body@1.1.0",
@@ -320,7 +320,7 @@
     "miniz_oxide@0.9.1",
     "mio@1.2.4",
     "mio@1.2.6",
-    "moxcms@0.8.1",
+    "moxcms@0.8.2",
     "nasm-rs@0.3.2",
     "new_debug_unreachable@1.0.6",
     "next_tuple@0.1.0",
@@ -379,7 +379,7 @@
     "proc-macro2@1.0.107",
     "profiling-procmacros@1.0.18",
     "profiling@1.0.18",
-    "pxfm@0.1.30",
+    "pxfm@0.2.2",
     "quick-error@2.0.1",
     "quote-use-macros@0.9.0",
     "quote-use@0.9.0",
@@ -922,7 +922,7 @@
     "cmov@0.5.4": [],
     "const-oid@0.9.6": [],
     "cpufeatures@0.2.17": [],
-    "cpufeatures@0.3.1": [],
+    "cpufeatures@0.3.2": [],
     "crypto-bigint@0.5.5": [
       "generic-array",
       "rand_core",
@@ -1296,7 +1296,7 @@
     "hmac@0.13.0": [
       "zeroize"
     ],
-    "hpke@0.15.2": [
+    "hpke@0.15.3": [
       "alloc",
       "chacha",
       "hkdfsha2",
@@ -2759,7 +2759,7 @@
       "simd-adler32",
       "with-alloc"
     ],
-    "moxcms@0.8.1": [
+    "moxcms@0.8.2": [
       "avx",
       "avx_luts",
       "avx_shaper_fixed_point_paths",
@@ -2812,7 +2812,9 @@
       "profiling-procmacros"
     ],
     "profiling-procmacros@1.0.18": [],
-    "pxfm@0.1.30": [],
+    "pxfm@0.2.2": [
+      "default"
+    ],
     "quick-error@2.0.1": [],
     "rav1d@1.1.0": [
       "asm",
@@ -3526,6 +3528,18 @@
         "yuv@0.8.23 in place of yuv@0.8.21"
       ],
       "implied": "Patch and minor releases of packages already in the graph, with the same approved features. tokio 1.54.2 fixes a lost JoinHandle wake-up; rustls 0.23.49 deprecates the process-default builders, which central-http does not call; hyper-util 0.1.22 changes only code behind features this workspace does not enable. New unsafe lines: hybrid-array's const assume_init (same transmute_copy), tracing-core's constant LevelFilter representation, socket2's IP_MINTTL and s390x IUCV address, find-msvc-tools' Windows-only null pointers. No package, feature or build script is new to the graph; cpufeatures 0.3.2 (new build script) and moxcms 0.8.2 (pulls pxfm 0.2 with inline assembly) are held back for the owner. The browser crypto module is rebuilt for hybrid-array. First-party unsafe stays forbidden. Not a third-party source audit."
+    },
+    {
+      "approved_on": "2026-12-15",
+      "reason": "owner 15.12.2026 in the project thread: \"Ja zu cpufeatures, hpke und moxcms\", the three upgrades held back on 14.12.2026, including the new crypto-scope fingerprint that hpke 0.15.3 causes and pxfm's inline assembly",
+      "for": "the held packages of 14 December 2026 (docs/dependency-proposal/upgrade-2026-12-15.md)",
+      "entries": [
+        "cpufeatures@0.3.2 in place of cpufeatures@0.3.1",
+        "hpke@0.15.3 in place of hpke@0.15.2",
+        "moxcms@0.8.2 in place of moxcms@0.8.1",
+        "pxfm@0.2.2 in place of pxfm@0.1.30"
+      ],
+      "implied": "The same approved features, except that pxfm 0.2.2 declares an empty default feature (default = []), which moxcms takes and which enables nothing; its new bessel, erf and gamma features stay off. cpufeatures 0.3.2 gains a build script that runs rustc --print target-features for the target's architecture and writes a macro into OUT_DIR (it reads no host CPU and touches nothing else), a new Android-only FFI call __system_property_get(\"ro.arch\") to recognise the Exynos 9810, and stricter detection on x86-64 and aarch64 (AVX-512 needs AVX2, FMA, F16C and the OS's ZMM state; CPUID leaf bounds; all bits of grouped hwcaps). hpke 0.15.3 changes no unsafe line; on central-crypto's suite (X25519, HKDF-SHA256, ChaCha20-Poly1305) only a constant-false export-only check before open and seal is new. moxcms 0.8.2 changes nothing but its pxfm requirement. pxfm 0.2.2 adds one inline assembly block, an empty optimisation barrier compiled on aarch64 only (not in the x86-64 production build), and more AVX/FMA paths chosen at run time by is_x86_feature_detected. central-crypto's manifest moves, so the crypto-scope fingerprint and the graph check's hpke version are renewed; the browser crypto module is rebuilt. First-party unsafe stays forbidden. Not a third-party source audit."
     }
   ]
 }
