@@ -45,8 +45,11 @@ Neither a scheduler nor a claim request is required.
 The private catalog uses the immutable Advent asset store with a separate
 source and foreign keys for kind and source. The existing native
 `Collection` response uses `Source::Unknown` and ordinary `image/webp`
-`AssetMeta`. Its size and SHA-256 cover the complete WebP including any
-optional `BAV1` chunk. No new fields are required by the pinned SDK.
+`AssetMeta`. Its size and SHA-256 cover the complete WebP including the
+`BAV1` animation and the optional `BHVC` alternative. Both arrive in one
+authorized download. The client can select locally among the representations
+it supports. Embedded alternatives count towards the same 16 MiB limit.
+No new fields are required by the pinned SDK.
 The same released entitlement authorizes owner downloads and equipment.
 A database trigger also rejects premature or unearned equipment references.
 Other seats receive only the existing match-scoped presentation rights.
@@ -128,3 +131,15 @@ collection fixture moves its synthetic availability times across the
 database clock, races two identical publications, checks conflicting
 replays, incomplete legacy enrollment and the two thresholds, and attempts
 unauthorized asset reads and direct equipment inserts.
+
+The full WebP has one stored object, one digest and one permission boundary.
+Adding HEVC changes the digest. Approve both variants before the first
+import. The replay checks still reject changes to a published item. Only the
+offline importer reads the additional container and sample headers. It
+bounds box counts and timing, validates geometry against the isolated
+worker's poster and accepts only self-contained video. The unit tests
+exercise padding, order, duplication, truncation, invalid B-frame timing,
+parameter-set mismatches and invalid picture boundaries. The
+[operator check](bughunter-provisioning.md#private-catalog) verifies a private pack
+through the same importer without creating entitlements and rejects damaged
+copies of the optional HEVC track even alongside a valid AVIF.
