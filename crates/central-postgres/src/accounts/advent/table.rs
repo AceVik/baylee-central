@@ -257,7 +257,9 @@ impl AccountStore {
                 let id = match &request {
                     HostRequest::Closed { game }
                     | HostRequest::Confirm { game, .. }
-                    | HostRequest::Art { game, .. } => uuid(*game),
+                    | HostRequest::Art { game, .. }
+                    | HostRequest::ArtVariant { game, .. }
+                    | HostRequest::Variants { game, .. } => uuid(*game),
                 };
                 let row = db
                     .query_one_raw(statement(
@@ -284,6 +286,9 @@ impl AccountStore {
             }
         };
         let response = match request {
+            HostRequest::Variants { .. } | HostRequest::ArtVariant { .. } => {
+                return Err(Error::Rejected);
+            }
             HostRequest::Closed { game } => {
                 let (game, _) = chair(game, 0)?;
                 lock_table(&db, host, game).await?;

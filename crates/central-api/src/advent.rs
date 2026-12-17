@@ -267,6 +267,22 @@ pub enum Request {
         #[doc = "Previously verified cache digest on the first page."]
         cached: Option<Digest>,
     },
+    /// Ask for authorized alternatives without downloading any image bytes.
+    Variants {
+        #[doc = "Same scope required for each following page."]
+        scope: AssetScope,
+    },
+    /// Read exactly the selected representation of a currently authorized image.
+    AssetVariant {
+        #[doc = "Entitlement or confirmed live participant."]
+        scope: AssetScope,
+        #[doc = "Selected representation's SHA-256."]
+        digest: Digest,
+        #[doc = "Aligned byte offset."]
+        offset: u32,
+        #[doc = "Verified cache digest for this representation at offset zero."]
+        cached: Option<Digest>,
+    },
 }
 /// Replies are specific to the authenticated request and have no pre-release reward catalogue.
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -350,6 +366,13 @@ pub enum Response {
     Cached {
         #[doc = "Metadata of the still-authorized image."]
         asset: AssetMeta,
+    },
+    /// Commitments for exactly one authorized image, with no transfer implied.
+    Variants {
+        #[doc = "Default image, identical to the legacy Asset route."]
+        asset: AssetMeta,
+        #[doc = "Optional separate HEVC carrier of the same image."]
+        hevc: Option<AssetMeta>,
     },
 }
 
