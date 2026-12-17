@@ -1,9 +1,13 @@
 # Advent release, entitlement and presentation checks
 
+Use `cargo xtask postgres --advent-only` for the focused storage fixture.
+The full `cargo xtask postgres` also exercises the HTTP and SDK paths.
+
 The fixtures exercise both the native HTTP service and the deployed PostgreSQL runtime role. Their campaigns contain 24 generated tactical boards, generic marker strings and synthetic byte patterns. The test calendar has a different year from the published event. No production day-to-reward mapping or prize image is required.
 
 | Boundary | How the fixture checks it |
 | --- | --- |
+| Motion variants | The owner and authorized seats resolve only the chosen file. Tests cover a complete default file, a separate alternate spanning two pages, mismatched digest and cache keys, cross-account and cross-host reads, private metadata, expired leases, immutable importer retries and missing grants. |
 | Release clock | The restricted importer establishes Europe/Berlin midnight for December 1, December 24 and exclusive January 7. The store test verifies the UTC instants in PostgreSQL. The fixture operator then moves only that synthetic campaign's interval across the real server clock. Closed, first-open, final-open, last-day catch-up and expired responses all traverse the normal API. The default-calendar lookup uses the nearest upcoming or active campaign and clears after the last campaign closes. |
 | Unopened material | The native response before launch contains the schedule and door states. It has no puzzle, item ID, title, tier, art metadata or digest. Tests request future puzzles, hints and claims by day, and try a known future asset ID and its exact digest against the art path. Even a matching cache key requires authority to read the image. The calendar mosaic has its own event-window check. |
 | Gateway-attested completion | `POST /v1/advent/complete` rejects missing protocol headers (`426`), anonymous/client/registered-gateway callers before body parsing (`401`), and locked, expired, unknown, or AI accounts (`409`); authenticated bridge completions record solution + entitlement atomically (`ON CONFLICT DO NOTHING`) and return `DoorState::Claimed` + `Reward` idempotently while keeping legacy `Request::Submit` working. |

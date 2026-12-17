@@ -77,6 +77,16 @@ async fn grant(operator: &DatabaseConnection) {
     operator.execute_unprepared(GRANTS).await.unwrap();
 }
 
+pub(crate) async fn advent_only(operator: &DatabaseConnection) {
+    grant(operator).await;
+    let store =
+        AccountStore::connect_dev(config("central_runtime", "CENTRAL_TEST_RUNTIME_PASSWORD"))
+            .await
+            .unwrap();
+    advent::run(&store, operator, &ServerKeys::generate()).await;
+    store.close().await.unwrap();
+}
+
 pub(crate) async fn tower_only(operator: &DatabaseConnection) {
     grant(operator).await;
     let store =

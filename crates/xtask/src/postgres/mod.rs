@@ -28,6 +28,8 @@ pub enum Scope {
     All,
     /// Schema, migration, account and authority regressions only.
     Store,
+    /// Calendar imports, private collection rights, ranked and casual art.
+    Advent,
     /// The focused expedition authority regression only.
     Tower,
     /// Only native Tower identity over the real SDK/HTTP/database boundary.

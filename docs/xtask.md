@@ -26,6 +26,12 @@ ordinary tests of the crate (`crates/xtask/tests/policy/`), so `cargo test`
 and the gate run them (they replaced `scripts/test-policy.ps1`). CI runs the
 tasks under bash, on the runners the next section names.
 
+`cargo xtask postgres --advent-only` runs the [private cosmetic store
+checks](advent-assurance.md) with the owned database, synthetic accounts
+and restricted importers. It includes migration rollback, calendar and
+Bughunter grants, ranked participation and casual presentation. The
+full PostgreSQL gate continues to run these checks and the SDK suites.
+
 `cargo xtask postgres --store-only` reruns the store/migration suite without
 repeating an already successful SDK transport suite. The default still requires
 both. `cargo xtask postgres --tower-only` runs the expedition authority regression
