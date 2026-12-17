@@ -216,6 +216,33 @@ async fn confirm(
     })
 }
 
+async fn surface(
+    db: &DatabaseTransaction,
+    host: Uuid,
+    game: api::Id,
+    seat: u8,
+    kind: api::Kind,
+    proof: &Proof,
+    request: art::Read,
+) -> Result<HostResponse, Error> {
+    let (game, seat) = chair(game, seat)?;
+    let selected = selection(db, host, game, seat, proof).await?;
+    if !selected.confirmed {
+        return Err(Error::Rejected);
+    }
+    let id = match kind {
+        api::Kind::Sleeve => selected.sleeve,
+        api::Kind::Playmat => selected.playmat,
+    }
+    .ok_or(Error::Rejected)?;
+    match art::read(db, id, request).await? {
+        api::Response::Variants { asset, hevc } => Ok(HostResponse::Variants { asset, hevc }),
+        api::Response::Asset { page } => Ok(HostResponse::Asset { page }),
+        api::Response::Cached { asset } => Ok(HostResponse::Cached { asset }),
+        _ => Err(Error::Unavailable),
+    }
+}
+
 impl AccountStore {
     /// Begin a casual presentation at the official gateway. Its approved
     /// aliases share the canonical revocation stream and one registry row.
@@ -286,8 +313,35 @@ impl AccountStore {
             }
         };
         let response = match request {
-            HostRequest::Variants { .. } | HostRequest::ArtVariant { .. } => {
-                return Err(Error::Rejected);
+            HostRequest::Variants {
+                game,
+                seat,
+                proof,
+                kind,
+            } => surface(&db, host, game, seat, kind, &proof, art::Read::Variants).await?,
+            HostRequest::ArtVariant {
+                game,
+                seat,
+                proof,
+                kind,
+                offset,
+                cached,
+                digest,
+            } => {
+                surface(
+                    &db,
+                    host,
+                    game,
+                    seat,
+                    kind,
+                    &proof,
+                    art::Read::Page {
+                        offset,
+                        cached,
+                        digest: Some(digest),
+                    },
+                )
+                .await?
             }
             HostRequest::Closed { game } => {
                 let (game, _) = chair(game, 0)?;
@@ -312,21 +366,20 @@ impl AccountStore {
                 offset,
                 cached,
             } => {
-                let (game, seat) = chair(game, seat)?;
-                let selected = selection(&db, host, game, seat, &proof).await?;
-                if !selected.confirmed {
-                    return Err(Error::Rejected);
-                }
-                let id = match kind {
-                    api::Kind::Sleeve => selected.sleeve,
-                    api::Kind::Playmat => selected.playmat,
-                }
-                .ok_or(Error::Rejected)?;
-                match art::page(&db, id, offset, cached).await? {
-                    api::Response::Asset { page } => HostResponse::Asset { page },
-                    api::Response::Cached { asset } => HostResponse::Cached { asset },
-                    _ => return Err(Error::Unavailable),
-                }
+                surface(
+                    &db,
+                    host,
+                    game,
+                    seat,
+                    kind,
+                    &proof,
+                    art::Read::Page {
+                        offset,
+                        cached,
+                        digest: None,
+                    },
+                )
+                .await?
             }
         };
         db.commit().await.map_err(unavailable)?;
