@@ -8,6 +8,18 @@ fn args(line: &str) -> Vec<String> {
 }
 
 #[test]
+fn advent_fixture_is_an_explicit_development_scope() {
+    assert_eq!(
+        parse(&args("postgres --advent-only")),
+        Ok(Task::Postgres {
+            exercise_failure: false,
+            scope: PostgresScope::Advent,
+        })
+    );
+    assert!(parse(&args("postgres --advent-only --store-only")).is_err());
+}
+
+#[test]
 fn every_task_and_flag_parses() {
     assert_eq!(parse(&args("gate")), Ok(Task::Gate { client: false }));
     assert_eq!(

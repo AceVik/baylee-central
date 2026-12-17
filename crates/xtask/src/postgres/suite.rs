@@ -57,6 +57,7 @@ pub(super) fn run(
             tls,
             "central-postgres",
             Some(match scope {
+                Scope::Advent => "advent_staging_login_rolls_back_and_retries",
                 Scope::Tower => "tower_authority",
                 Scope::TowerAwards => "tower_awards",
                 _ => "migrations_ids_roles_rollback_and_locking",
