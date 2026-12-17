@@ -21,6 +21,27 @@ disabled when absent. [Tower access](tower-access.md) describes migration 30,
 runtime grants and the online introspection contract; it enables no game hosting
 or Tower economy inside Central.
 
+## Signed game media
+
+Central serves private sleeves and playmats only to authorized clients.
+Keep artwork and operator packs out of both repositories and public hosting.
+After the first client release with the media verification key, compatible
+changes need only a signed catalog update and private provisioning.
+
+1. Review the final files offline. Hash each complete WebP independently,
+   including its poster and any embedded animation. For a dual-codec
+   [operator pack](bughunter-provisioning.md#private-catalog), hash the two
+   reconstructed files separately. The combined pack digest cannot authorize
+   either download. Never approve a digest solely because Central reports it.
+2. Follow `docs/dev/media.md` in the current Baylee client checkout
+   ([initial runbook](https://github.com/AceVik/baylee/blob/60f0c0d3f4b9978c7c7b3bbf2945f15e985c90f6/docs/dev/media.md)).
+   Add only the reviewed file digests to `media/approved.sha256`, increase
+   `media/revision` and verify the published signed catalog. The media signing
+   key stays outside Central.
+3. Use the [Advent and Ranked](advent-provisioning.md) or
+   [Bughunter](bughunter-provisioning.md) procedure. Stop on any digest
+   mismatch. Confirm access with an entitled client and denial without rights.
+
 ## Launcher modes
 
 `central-service` takes exactly one mode argument and no other argument. Every
