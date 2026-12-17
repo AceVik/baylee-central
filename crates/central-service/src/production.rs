@@ -26,7 +26,7 @@ use tokio::sync::watch;
 use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
 
 /// Upper bound on one configuration document; the CA bundle is most of it.
-const MAX_SETTINGS: usize = 131_072;
+pub(super) const MAX_SETTINGS: usize = 131_072;
 
 /// The browser listener's connections at once: the policy's most. Each holds
 /// at most a 64 KiB body, one address at most four of them

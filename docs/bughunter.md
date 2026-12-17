@@ -2,18 +2,55 @@
 
 ## What earns the badge
 
-The first attributable bug report received from **1 January 2027 at 00:00
-in Berlin** earns a permanent Bughunter badge. Its counter is the number of
-eligible submissions. The boundary is inclusive at `2026-12-31T23:00:00Z`.
-The original report's database creation time decides eligibility. The
-client cannot supply a date. There is no historical credit, import or
-cosmetic reward.
+The first credit earns a permanent Bughunter badge. From **1 January 2027
+at 00:00 in Berlin** (`2026-12-31T23:00:00Z`, inclusive) the counter combines
+the reviewed 2026 baseline and subsequent attributable bug submissions.
+For ongoing submissions the report's database creation time decides
+eligibility. The client cannot supply a date.
 
 A report counts when Central accepts its metadata. Uploading attachments,
 triage, assignment, closure and marking two independent submissions as
 duplicates do not change the count. One submission delivered repeatedly
 earns one credit. Reports without attribution remain available through
 the [existing feedback workflow](reports.md) and do not earn credit.
+
+## Reviewed 2026 baseline and collection
+
+The [offline importer](bughunter-provisioning.md) accepts one reviewed
+positive total per immutable Central account UUIDv7. The operator checks
+human authorship, attribution, deduplication and the 2026 date range outside
+the service. Central receives no report contents, aliases, evidence files
+or individual assignments. The service cannot independently verify a
+reviewer's decisions. Withhold ambiguous cases. A legacy account can be
+added once its migration has completed. Existing totals are immutable,
+so only submit a final total for each account.
+
+The dedicated [operator role](../ops/bughunter-importer-grants.sql) may
+execute a fixed-search-path routine. It checks account enrollment, restored
+credentials and completed migration and excludes all AI accounts, including
+disabled ones. The role has no direct access to the account table or
+baseline ledger. Import checks roll back the entire transaction. Publication
+serializes with Advent and Ranked art provisioning. An exact replay adds
+nothing. Conflicting totals, altered picture bytes, captions or mat framing
+abort the batch, including any newly staged items.
+
+PostgreSQL sets availability to the later of the cutoff and the import
+transaction timestamp. At or after that instant the baseline contributes to
+the badge and qualifies for a sleeve at one submission and a playmat at ten.
+**Only the 2026 baseline qualifies for these two items.** For example, nine
+reviewed credits plus one 2027 submission display ten and unlock only the
+sleeve. A late baseline or catalog is visible on the next authorized read.
+Neither a scheduler nor a claim request is required.
+
+The private catalog uses the immutable Advent asset store with a separate
+source and foreign keys for kind and source. The existing native
+`Collection` response uses `Source::Unknown` and ordinary `image/webp`
+`AssetMeta`. Its size and SHA-256 cover the complete WebP including any
+optional `BAV1` chunk. No new fields are required by the pinned SDK.
+The same released entitlement authorizes owner downloads and equipment.
+A database trigger also rejects premature or unearned equipment references.
+Other seats receive only the existing match-scoped presentation rights.
+Account deletion cascades to the baseline and its equipment references.
 
 ## Trust boundary
 
@@ -36,7 +73,7 @@ A missing claim follows the normal report path.
 
 ## Storage and replay
 
-Apply migration 000066 and [runtime grants](../ops/grants.sql) before
+Apply migrations 000066 and 000067 and [runtime grants](../ops/grants.sql) before
 enabling the gateway extension. The report, credit and audit entry commit
 together. The service never scans existing reports for accounts. A
 domain-separated SHA-256 digest of the account UUID and request identifier
@@ -58,8 +95,10 @@ independent. If a pre-cutoff report has already been purged, its retry
 digest is gone with it and a resubmission is treated as new.
 
 The runtime reads `central_identity.bughunter_totals` and executes the
-recorder. It cannot inspect or insert raw receipts. Startup checks those
-privileges. A badge refresh reads committed totals.
+recorder. It can read released items through `bughunter_available`. It
+cannot inspect or insert raw receipts or baselines, stage imports or read
+the campaign mapping. Startup checks those privileges. A badge refresh
+reads committed totals.
 
 ## Profile protocol
 
@@ -84,4 +123,8 @@ redaction, badge progress and client negotiation and `cargo xtask postgres`
 for migration replay, denied grants, cutoff boundaries, parallel retries,
 revocation, AI exclusion, private profiles and deletion. The isolated
 fixture overrides the report creation default at the boundary. The
-production binary has no configurable clock override.
+production binary has no configurable clock override. The separate
+collection fixture moves its synthetic availability times across the
+database clock, races two identical publications, checks conflicting
+replays, incomplete legacy enrollment and the two thresholds, and attempts
+unauthorized asset reads and direct equipment inserts.

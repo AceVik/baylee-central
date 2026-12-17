@@ -21,8 +21,9 @@ write fails. It also checks the scope of refresh notifications and contact
 access when first device registration presents a stale tag signature.
 
 [Bughunter](bughunter.md) records the trust boundary for attributed reports,
-the session-bound credit ledger and the review fixtures for retries, privacy
-and least privilege.
+the session-bound credit ledger and the separate operator role for reviewed
+2026 totals. The collection fixture checks atomic imports, retries, release
+time, account deletion, private asset access and unauthorized equipment.
 
 The [account MCP grant](mcp.md#private-account-access) binds a registered
 client's exact callback and S256 challenge to a user-approved browser session

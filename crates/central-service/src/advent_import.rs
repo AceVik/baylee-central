@@ -14,6 +14,7 @@ use std::{
 };
 use zeroize::{Zeroize, ZeroizeOnDrop};
 
+pub(crate) mod bughunter;
 pub(crate) mod ranked;
 #[cfg(test)]
 mod tests;
@@ -172,24 +173,46 @@ fn artwork(
     })
 }
 
-/// Both offline imports use the same confined file reader, decoder and restricted connection.
+/// The offline imports use the same confined file reader, decoder and restricted connection.
 fn settings() -> Result<(Connection, PathBuf, PathBuf), ()> {
     let input = super::production::read_settings()?;
     let Settings {
         database,
         pack_root,
     } = serde_json::from_slice(&input).map_err(|_| ())?;
+    let (root, worker) = paths(&pack_root)?;
+    Ok((database, root, worker))
+}
+
+fn paths(pack_root: &Path) -> Result<(PathBuf, PathBuf), ()> {
     if !pack_root.is_absolute() || !pack_root.symlink_metadata().map_err(|_| ())?.is_dir() {
         return Err(());
     }
     let root = pack_root.canonicalize().map_err(|_| ())?;
-    let worker = std::env::current_exe()
-        .map_err(|_| ())?
-        .with_file_name(format!(
-            "central-picture-worker{}",
-            std::env::consts::EXE_SUFFIX
-        ));
-    Ok((database, root, worker))
+    let exe = std::env::current_exe().map_err(|_| ())?;
+    // Cargo places unit tests in either <profile>/deps or
+    // <profile>/build/central-service/<hash>/out. The worker always sits
+    // in <profile> next to the real service. Never search PATH.
+    #[cfg(test)]
+    let exe = {
+        let dir = exe.parent().ok_or(())?;
+        if dir.ends_with("deps") {
+            dir
+        } else if dir.ends_with("out") {
+            let package = dir.parent().and_then(Path::parent).ok_or(())?;
+            if !package.ends_with("build/central-service") {
+                return Err(());
+            }
+            package.parent().ok_or(())?
+        } else {
+            return Err(());
+        }
+    };
+    let worker = exe.with_file_name(format!(
+        "central-picture-worker{}",
+        std::env::consts::EXE_SUFFIX
+    ));
+    Ok((root, worker))
 }
 
 async fn connect(mut database: Connection) -> Result<central_postgres::DatabaseConnection, ()> {

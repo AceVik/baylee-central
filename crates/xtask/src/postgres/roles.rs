@@ -16,6 +16,7 @@ pub(super) struct Secrets {
     pub(super) runtime: String,
     pub(super) legacy: String,
     pub(super) advent_importer: String,
+    pub(super) bughunter_importer: String,
 }
 
 impl Secrets {
@@ -26,6 +27,7 @@ impl Secrets {
             runtime: random::hex(32)?,
             legacy: random::hex(32)?,
             advent_importer: random::hex(32)?,
+            bughunter_importer: random::hex(32)?,
         })
     }
 }
@@ -50,6 +52,8 @@ CREATE ROLE central_legacy LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE
   NOREPLICATION NOBYPASSRLS PASSWORD '{legacy}';
 CREATE ROLE central_advent_importer LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE
   NOREPLICATION NOBYPASSRLS PASSWORD '{advent_importer}';
+CREATE ROLE central_bughunter_importer LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE
+  NOREPLICATION NOBYPASSRLS PASSWORD '{bughunter_importer}';
 CREATE DATABASE central_test OWNER central_migrator;
 CREATE DATABASE central_native_test OWNER central_migrator;
 \\connect central_native_test
@@ -63,6 +67,7 @@ REVOKE CREATE ON SCHEMA public FROM PUBLIC;
             runtime = secrets.runtime,
             legacy = secrets.legacy,
             advent_importer = secrets.advent_importer,
+            bughunter_importer = secrets.bughunter_importer,
         );
         let failure = "Fixture role bootstrap failed (diagnostics withheld)";
         let output = process::feed(
