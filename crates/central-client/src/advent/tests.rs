@@ -158,6 +158,66 @@ fn image(bytes: &[u8]) -> api::AssetMeta {
 
 const SCOPE: api::AssetScope = api::AssetScope::Owned { item: [7; 16] };
 
+#[test]
+fn variant_metadata_and_pages_are_bound_to_one_choice() {
+    let asset = image(&[0, 0]);
+    let hex = "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d";
+    let digest = std::array::from_fn(|i| u8::from_str_radix(&hex[2 * i..2 * i + 2], 16).unwrap());
+    let alternate = api::AssetMeta {
+        digest,
+        ..image(&[0])
+    };
+    let accepts = |hevc| {
+        answers(
+            &api::Request::Variants { scope: SCOPE },
+            &api::Response::Variants { asset, hevc },
+        )
+    };
+    assert!(accepts(None));
+    assert!(accepts(Some(alternate)));
+    assert!(!accepts(Some(asset)));
+    assert!(!accepts(Some(api::AssetMeta {
+        width: 2,
+        ..alternate
+    })));
+    let page = |meta, byte| api::Response::Asset {
+        page: api::AssetPage {
+            asset: meta,
+            offset: 0,
+            bytes: vec![byte],
+        },
+    };
+    let result = read_asset_variant(SCOPE, digest, None, |request| {
+        assert!(matches!(request, api::Request::AssetVariant {
+            scope: SCOPE, digest: key, offset: 0, cached: None,
+        } if key == digest));
+        Ok(page(alternate, 0))
+    });
+    assert_eq!(result, Ok((alternate, Some(vec![0]))));
+    for bad in [
+        page(alternate, 1),
+        page(image(&[0]), 0),
+        api::Response::Cached { asset: alternate },
+    ] {
+        assert_eq!(
+            read_asset_variant(SCOPE, digest, None, |_| Ok(bad.clone())),
+            Err(Error::Rejected)
+        );
+    }
+    assert_eq!(
+        read_asset_variant(SCOPE, digest, Some(digest), |_| Ok(api::Response::Cached {
+            asset: alternate
+        })),
+        Ok((alternate, None))
+    );
+    assert_eq!(
+        read_asset_variant(SCOPE, digest, Some(asset.digest), |_| panic!(
+            "mismatched cache key"
+        )),
+        Err(Error::Rejected)
+    );
+}
+
 /// The art of `bytes` as an honest Central sends it, changed by `alter`.
 fn fetched(
     (bytes, digest): (&[u8], [u8; 32]),

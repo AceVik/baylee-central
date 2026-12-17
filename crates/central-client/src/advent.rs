@@ -64,8 +64,26 @@ fn answers(req: &api::Request, out: &api::Response) -> bool {
             .flat_map(|s| [s.sleeve, s.playmat])
             .flatten()
             .all(|m| m.validate().is_ok()),
-        (api::Request::Asset { offset, .. }, api::Response::Asset { page }) => {
-            page.offset == *offset
+        (api::Request::Variants { .. }, api::Response::Variants { asset, hevc }) => {
+            asset.validate().is_ok()
+                && hevc.is_none_or(|other| {
+                    other.validate().is_ok()
+                        && other.mime == api::Mime::Webp
+                        && other.digest != asset.digest
+                        && other
+                            == api::AssetMeta {
+                                digest: other.digest,
+                                size: other.size,
+                                ..*asset
+                            }
+                })
+        }
+        (
+            api::Request::Asset { offset, .. } | api::Request::AssetVariant { offset, .. },
+            api::Response::Asset { page },
+        ) => {
+            !matches!(req, api::Request::AssetVariant{digest,..} if page.asset.digest != *digest)
+                && page.offset == *offset
                 && page.asset.validate().is_ok()
                 && *offset < page.asset.size
                 && page.bytes.len() == (page.asset.size - offset).min(api::PAGE_BYTES) as usize
@@ -75,9 +93,18 @@ fn answers(req: &api::Request, out: &api::Response) -> bool {
                 offset: 0,
                 cached: Some(d),
                 ..
+            }
+            | api::Request::AssetVariant {
+                offset: 0,
+                cached: Some(d),
+                ..
             },
             api::Response::Cached { asset },
-        ) => asset.digest == *d && asset.validate().is_ok(),
+        ) => {
+            !matches!(req, api::Request::AssetVariant{digest,..} if *d != *digest)
+                && asset.digest == *d
+                && asset.validate().is_ok()
+        }
         _ => false,
     }
 }
@@ -127,13 +154,47 @@ impl Session {
 pub fn read_asset(
     scope: api::AssetScope,
     cached: Option<api::Digest>,
+    request: impl FnMut(api::Request) -> Result<api::Response, Error>,
+) -> Result<(api::AssetMeta, Option<Vec<u8>>), Error> {
+    transfer(scope, None, cached, request)
+}
+
+/// Read only the chosen representation, checking its digest on every page and cache hit.
+///
+/// # Errors
+/// Rejects stale cache keys, different representations, invalid ranges or failed authorization.
+pub fn read_asset_variant(
+    scope: api::AssetScope,
+    digest: api::Digest,
+    cached: Option<api::Digest>,
+    request: impl FnMut(api::Request) -> Result<api::Response, Error>,
+) -> Result<(api::AssetMeta, Option<Vec<u8>>), Error> {
+    if cached.is_some_and(|key| key != digest) {
+        return Err(Error::Rejected);
+    }
+    transfer(scope, Some(digest), cached, request)
+}
+
+fn transfer(
+    scope: api::AssetScope,
+    selected: Option<api::Digest>,
+    cached: Option<api::Digest>,
     mut request: impl FnMut(api::Request) -> Result<api::Response, Error>,
 ) -> Result<(api::AssetMeta, Option<Vec<u8>>), Error> {
-    let mut query = api::Request::Asset {
-        scope,
-        offset: 0,
-        cached,
+    let query_at = |offset, cached| match selected {
+        Some(digest) => api::Request::AssetVariant {
+            scope,
+            digest,
+            offset,
+            cached,
+        },
+        None => api::Request::Asset {
+            scope,
+            offset,
+            cached,
+        },
     };
+    let mut query = query_at(0, cached);
     let mut metadata = None;
     let mut bytes = Vec::new();
     loop {
@@ -161,11 +222,7 @@ pub fn read_asset(
             page.asset.verify(&bytes)?;
             return Ok((page.asset, Some(bytes)));
         }
-        query = api::Request::Asset {
-            scope,
-            offset,
-            cached: None,
-        };
+        query = query_at(offset, None);
     }
 }
 
