@@ -33,6 +33,40 @@ async fn register(f: &Fixture<'_>, owner: &Player, origin: &str) -> Gateway {
     Gateway { id, credential }
 }
 
+async fn ranked_variants(
+    f: &Fixture<'_>,
+    match_id: api::Id,
+    mat: &api::collection::Item,
+) -> [Q; 2] {
+    let scope = api::AssetScope::Equipped {
+        match_id,
+        seat: 0,
+        kind: api::Kind::Playmat,
+    };
+    let variants = Q::Variants { scope };
+    assert!(f.call(&f.observer, variants.clone()).await.is_err());
+    let A::Variants {
+        asset: primary,
+        hevc,
+    } = f.call(&f.bob, variants.clone()).await.unwrap()
+    else {
+        panic!("one confirmed ranked slot")
+    };
+    assert_eq!(primary, mat.asset);
+    let chosen = hevc.unwrap_or(primary);
+    let selected = Q::AssetVariant {
+        scope,
+        digest: chosen.digest,
+        offset: 0,
+        cached: Some(chosen.digest),
+    };
+    assert!(
+        matches!(f.call(&f.bob, selected.clone()).await.unwrap(), A::Cached { asset } if asset == chosen)
+    );
+    assert!(f.call(&f.observer, selected.clone()).await.is_err());
+    [variants, selected]
+}
+
 async fn ranked(
     f: &Fixture<'_>,
     home: &Gateway,
@@ -98,32 +132,7 @@ async fn ranked(
         cached: Some(mat.asset.digest),
     };
     assert!(matches!(f.call(&f.bob,asset(0)).await.unwrap(),A::Cached{asset} if asset==mat.asset));
-    let scope = api::AssetScope::Equipped {
-        match_id,
-        seat: 0,
-        kind: api::Kind::Playmat,
-    };
-    let variants = Q::Variants { scope };
-    assert!(f.call(&f.observer, variants.clone()).await.is_err());
-    let A::Variants {
-        asset: primary,
-        hevc,
-    } = f.call(&f.bob, variants.clone()).await.unwrap()
-    else {
-        panic!("one confirmed ranked slot")
-    };
-    assert_eq!(primary, mat.asset);
-    let chosen = hevc.unwrap_or(primary);
-    let selected = Q::AssetVariant {
-        scope,
-        digest: chosen.digest,
-        offset: 0,
-        cached: Some(chosen.digest),
-    };
-    assert!(
-        matches!(f.call(&f.bob, selected.clone()).await.unwrap(), A::Cached { asset } if asset == chosen)
-    );
-    assert!(f.call(&f.observer, selected.clone()).await.is_err());
+    let [variants, selected] = ranked_variants(f, match_id, mat).await;
     for seat in [1, 2] {
         assert!(f.call(&f.bob, asset(seat)).await.is_err());
     }
