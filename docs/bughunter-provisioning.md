@@ -1,0 +1,87 @@
+# Provisioning the 2026 Bughunter cohort
+
+Only a designated operator can stage the manually verified 2026 human
+account totals and the private pair of rewards. The command has no HTTP
+route. It never accepts raw reports, reporter pseudonyms, contact data,
+display names, tags, session credentials or a report-to-account mapping.
+Keep the reviewed totals, the artwork and the catalog outside the checkout,
+builds, public hosting and logs.
+
+## Prepare the operator
+
+1. Apply Central's migrations. Have the DBA create the restricted
+   `central_bughunter_importer` NOLOGIN role. As schema owner, apply
+   `ops/bughunter-importer-grants.sql` and grant the role to a dedicated
+   minimally privileged login with database CONNECT. Keep that role separate
+   from service, bridge, migration and regular campaign logins. Exclude
+   parameters, statement bodies and private errors from database and audit
+   logs, including during a check. Restrict replicas, WAL and backups too.
+2. Use a trusted installation of `central-service` with its matching
+   `central-picture-worker` next to it. Use a private, operator-owned pack
+   directory with no concurrent writers, following the
+   [Advent directory safeguards](advent-provisioning.md).
+3. Review only independently confirmed human account totals. Deduplicate
+   technical retries before summing. Send one final total per account for
+   2026. Defer accounts still awaiting restoration or enrollment.
+   A second batch can add accounts but cannot increment or overwrite
+   previous totals.
+
+## Check and apply
+
+Use the protected operator pipe to feed two consecutive UTF-8 JSON objects
+to standard input, then close the pipe. Keep credentials and records out of
+arguments, environment variables, history and temporary files.
+
+* The first object (at most 128 KiB) has `database` in the
+  [Advent TLS settings format](advent-provisioning.md) and an optional
+  `pack_root` absolute directory path. Reserve `loopback_fixture` for
+  disposable local databases.
+* The second object (at most 12 MiB) has integer `year` equal to 2026 and a
+  `totals` array with at most 100,000 objects. Each contains only `account_id`
+  (the immutable lowercase hyphenated Central UUIDv7) and `count` (an integer
+  from 1 through 4,294,967,295). Omit `pack_root` for a totals-only run or
+  send an empty array to stage only the pair. At least one must be supplied.
+
+Run `central-service --bughunter-2026-check-stdin` first. It validates the
+whole input with the target database role and rolls back the transaction.
+Review the aggregate result. Then send the same approved input to
+`central-service --bughunter-2026-import-stdin`. This mode commits the
+entire batch atomically. Both modes repeat all checks. A failed or uncertain
+run can be retried with identical input. Conflicting totals or catalog slots
+fail the batch. Diagnostics omit accounts, titles, paths and database errors.
+Remove the dedicated login's role when provisioning is complete.
+
+## Private catalog
+
+The pack root contains `catalog.json` (up to 64 KiB), with two required
+image objects named `sleeve` and `playmat`. Each has a relative `path`, the
+lowercase hexadecimal `sha256` of the **entire** file, and a `title` with
+`de` and `en` fields. Only the playmat may include
+[`mat_framing`](advent-provisioning.md#optional-playmat-composition).
+Use distinct, privately approved assets.
+
+Each file is at most 16 MiB including the embedded animation. Use one
+ordinary VP8 or VP8L WebP still and exactly one final RIFF `BAV1` chunk
+containing an AVIF sequence with major brand `avis`. Update the RIFF size
+and zero-pad odd chunk lengths. The still and animation must both measure
+750 × 1050 for the sleeve and 1800 × 720 for the playmat. Encode 240 frames at
+30 fps in 8-bit 4:2:0, BT.709 matrix. The primaries and transfer may be
+BT.709 or unspecified. The isolated worker decodes the reconstructed still.
+The operator checks sequence headers, dimensions, timing, media offsets and
+sample sizes. Verify complete playback and visual quality separately before
+approving the file digests. The original bytes remain unchanged on import.
+
+To check an approved catalog and its worker offline without a database,
+set `BAYLEE_E2E_COSMETICS` to the absolute pack directory for the ignored
+test only. Run these commands in the same profile and target directory.
+
+```text
+cargo build -p central-picture-codec --bin central-picture-worker
+cargo test -p central-service --bin central-service advent_import::bughunter::tests::operator_approved_catalog -- --ignored --exact
+```
+
+Staging does not release rewards early. At 2026-12-31 23:00 UTC
+(2027-01-01 00:00 in Berlin), Central's clock enables authorized inventory
+delivery of the sleeve at one credited report and the playmat at ten.
+Reports submitted in 2027 or later can increase the overall account count.
+Only the reviewed 2026 total qualifies for this particular pair.

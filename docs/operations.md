@@ -3,6 +3,8 @@
 Optional public MCP reads, browser-approved account reads and local operator telemetry are configured through the service's stdin document. See [Central MCP](mcp.md).
 
 The offline campaign operator procedure is in [private Advent provisioning](advent-provisioning.md).
+For reviewed 2026 Bughunter totals and their private catalog, follow the
+[Bughunter provisioning procedure](bughunter-provisioning.md).
 
 This runbook covers the deployed launcher and its database connector. It is an
 operator procedure, not a release approval: the gates in [status](status.md)
@@ -1315,12 +1317,13 @@ of them is asked for before its body is read. Metadata over 64 KiB is `413`
 Before enabling [signed-in bug submissions](reports.md#signed-in-bug-submissions),
 complete the separate [privacy review](../legal/README.md) and publish
 the approved notice, including the website translations. For the rollout,
-apply migration 000066 and the current runtime grants, then deploy Central
+apply migrations 000066 and 000067 and the current runtime grants, then deploy Central
 before enabling the official gateway to send `bughunter`. Older listeners
 reject unknown metadata fields. For a rollback, stop sending the field
 first. Keep request bodies and session identifiers out of logs. The
-[Bughunter](bughunter.md) counter uses the database clock and needs no
-historical import.
+[Bughunter](bughunter.md) counter uses the database clock. Its optional
+[reviewed 2026 baseline and rewards](bughunter-provisioning.md) require a
+separate offline role. Keep that role away from the service login.
 
 The browser listener adds `POST /api/v1/reports/{id}/client|record` for an
 administrator's page, with every check of `POST /api/v1`, 120 a minute per

@@ -233,9 +233,10 @@ no credit.
 
 In the filing transaction Central verifies a live human session for this
 gateway and purpose, resolves its account and uses the database's report
-creation time. The [Bughunter](bughunter.md) count starts at midnight in
-Berlin on 1 January 2027, inclusive (`2026-12-31T23:00:00Z`). No historical
-reports are credited. A retry while the original report exists returns
+creation time. Automatic [Bughunter](bughunter.md) credits start at midnight in
+Berlin on 1 January 2027, inclusive (`2026-12-31T23:00:00Z`). Reviewed
+2026 totals use a separate [offline process](bughunter-provisioning.md).
+A retry while the original report exists returns
 the same report ID. A separate account receipt prevents double credit
 after report expiry. Triage decisions and subsequent attachment uploads
 do not change the count.

@@ -87,7 +87,7 @@ fn bad_reserved_environment_is_rejected_without_echoing_values() {
 }
 
 /// The usage: every mode, in the order `--modes` names them.
-const USAGE: &str = "usage: central-service --dev | --dev-accounts-stdin | --accounts-stdin | --check-accounts-stdin | --migrate-stdin | --appoint-admin-stdin | --ai-players-stdin | --sweep-stdin | --rerank-stdin | --after-restore-stdin | --erase-accounts-stdin | --legacy-import-stdin | --legacy-deadline-stdin | --import-reports-stdin | --advent-import-stdin | --ranked-cosmetics-import-stdin | --cards-ingest-stdin | --generate-secrets | --generate-token-key | --modes";
+const USAGE: &str = "usage: central-service --dev | --dev-accounts-stdin | --accounts-stdin | --check-accounts-stdin | --migrate-stdin | --appoint-admin-stdin | --ai-players-stdin | --sweep-stdin | --rerank-stdin | --after-restore-stdin | --erase-accounts-stdin | --legacy-import-stdin | --legacy-deadline-stdin | --import-reports-stdin | --advent-import-stdin | --ranked-cosmetics-import-stdin | --bughunter-2026-check-stdin | --bughunter-2026-import-stdin | --cards-ingest-stdin | --generate-secrets | --generate-token-key | --modes";
 
 #[test]
 fn an_explicit_mode_is_required_and_extra_arguments_are_rejected() {
@@ -109,6 +109,11 @@ fn an_explicit_mode_is_required_and_extra_arguments_are_rejected() {
         &["--import-reports-stdin", "PRIVATE_ARG_CANARY"],
         &["--advent-import-stdin", "PRIVATE_ARG_CANARY"],
         &["--ranked-cosmetics-import-stdin", "PRIVATE_ARG_CANARY"],
+        &[
+            "--bughunter-2026-check-stdin",
+            "--bughunter-2026-import-stdin",
+        ],
+        &["--bughunter-2026-import-stdin", "PRIVATE_ARG_CANARY"],
         &["--cards-ingest-stdin", "PRIVATE_ARG_CANARY"],
         &["--generate-secrets", "PRIVATE_ARG_CANARY"],
         &["--generate-token-key", "PRIVATE_ARG_CANARY"],
@@ -166,6 +171,14 @@ fn production_modes_reject_missing_or_invalid_input_without_echoing_it() {
         (
             "--ranked-cosmetics-import-stdin",
             "Ranked cosmetic import refused. Verify the private package, worker and staging role.",
+        ),
+        (
+            "--bughunter-2026-check-stdin",
+            "Bughunter 2026 refused. Check the operator input, assets, worker and staging role.",
+        ),
+        (
+            "--bughunter-2026-import-stdin",
+            "Bughunter 2026 refused. Check the operator input, assets, worker and staging role.",
         ),
     ] {
         let output = run_invalid(&[mode], None);
@@ -279,6 +292,24 @@ fn the_reports_import_refuses_without_echoing_its_input() {
     let stderr = String::from_utf8(output.stderr).unwrap();
     assert!(!stderr.contains("PRIVATE_DB_CANARY"));
     assert_eq!(stderr.trim(), message);
+}
+
+#[test]
+fn bughunter_2026_diagnostics_do_not_echo_the_operator_or_the_account() {
+    let input = br#"{"database":{"loopback_fixture":{"port":5432,"name":"central","user":"synthetic","password":"PRIVATE_DB_CANARY"}}}
+{"year":2026,"totals":[{"account_id":"PRIVATE_ACCOUNT_CANARY","count":1}]}"#;
+    for mode in [
+        "--bughunter-2026-check-stdin",
+        "--bughunter-2026-import-stdin",
+    ] {
+        let output = run_with_stdin(mode, input);
+        assert_eq!(output.status.code(), Some(1));
+        assert_eq!(output.stdout.len(), 0);
+        assert_eq!(
+            String::from_utf8(output.stderr).unwrap().trim(),
+            "Bughunter 2026 refused. Check the operator input, assets, worker and staging role."
+        );
+    }
 }
 
 #[test]

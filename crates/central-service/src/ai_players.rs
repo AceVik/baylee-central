@@ -114,7 +114,7 @@ fn uuid_text(id: &[u8; 16]) -> String {
 }
 
 /// A token id as the operator writes it, hyphenated or not.
-fn uuid_bytes(text: &str) -> Result<[u8; 16], ()> {
+pub(super) fn uuid_bytes(text: &str) -> Result<[u8; 16], ()> {
     let digits: Vec<u8> = text.bytes().filter(|byte| *byte != b'-').collect();
     if digits.len() != 32 || (text.len() != 32 && text.len() != 36) {
         return Err(());
