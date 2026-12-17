@@ -98,6 +98,32 @@ async fn ranked(
         cached: Some(mat.asset.digest),
     };
     assert!(matches!(f.call(&f.bob,asset(0)).await.unwrap(),A::Cached{asset} if asset==mat.asset));
+    let scope = api::AssetScope::Equipped {
+        match_id,
+        seat: 0,
+        kind: api::Kind::Playmat,
+    };
+    let variants = Q::Variants { scope };
+    assert!(f.call(&f.observer, variants.clone()).await.is_err());
+    let A::Variants {
+        asset: primary,
+        hevc,
+    } = f.call(&f.bob, variants.clone()).await.unwrap()
+    else {
+        panic!("one confirmed ranked slot")
+    };
+    assert_eq!(primary, mat.asset);
+    let chosen = hevc.unwrap_or(primary);
+    let selected = Q::AssetVariant {
+        scope,
+        digest: chosen.digest,
+        offset: 0,
+        cached: Some(chosen.digest),
+    };
+    assert!(
+        matches!(f.call(&f.bob, selected.clone()).await.unwrap(), A::Cached { asset } if asset == chosen)
+    );
+    assert!(f.call(&f.observer, selected.clone()).await.is_err());
     for seat in [1, 2] {
         assert!(f.call(&f.bob, asset(seat)).await.is_err());
     }
@@ -105,6 +131,8 @@ async fn ranked(
     f.db.execute_raw(Statement::from_sql_and_values(DbBackend::Postgres,
         "UPDATE central_identity.ranked_matches SET state='void',finished_at=clock_timestamp(),deck_a=NULL,deck_b=NULL WHERE id=$1",[id.into()])).await.unwrap();
     assert!(f.call(&f.bob, asset(0)).await.is_err());
+    assert!(f.call(&f.bob, variants).await.is_err());
+    assert!(f.call(&f.bob, selected).await.is_err());
     assert!(f.call(&f.alice, show).await.is_err());
     assert!(matches!(
         f.call(
@@ -242,6 +270,92 @@ async fn casual(
     assert!(access(&home.credential, cached()).await.is_err());
     assert!(access(&home.credential, valid).await.is_err());
 }
+async fn casual_variants(
+    f: &Fixture<'_>,
+    game: api::Id,
+    home: &Gateway,
+    other: &Gateway,
+    mat: &api::collection::Item,
+) {
+    let admission = admission(f, &f.alice, HOME).await;
+    let look = api::Equipment {
+        sleeve: None,
+        playmat: Some(mat.id),
+    };
+    let A::Table {
+        response: table::Response::Grant { proof },
+    } = f.call(&f.alice, begin(game, HOME, look)).await.unwrap()
+    else {
+        panic!("scoped invitation")
+    };
+    let access = |gateway, req| f.store.advent_table_host(Registered(gateway), req);
+    let variants = H::Variants {
+        game,
+        seat: 1,
+        kind: api::Kind::Playmat,
+        proof: proof.clone(),
+    };
+    let page = |digest, cached| H::ArtVariant {
+        game,
+        seat: 1,
+        kind: api::Kind::Playmat,
+        proof: proof.clone(),
+        digest,
+        offset: 0,
+        cached,
+    };
+    assert!(access(&home.credential, variants.clone()).await.is_err());
+    assert!(
+        access(&home.credential, page(mat.asset.digest, None))
+            .await
+            .is_err()
+    );
+    let confirm = H::Confirm {
+        game,
+        seat: 1,
+        proof: proof.clone(),
+        admission,
+    };
+    assert!(
+        matches!(access(&home.credential,confirm).await.unwrap(),R::Confirmed{worn,..} if worn.event_playmat==Some(mat.asset))
+    );
+    let R::Variants {
+        asset,
+        hevc: Some(alternate),
+    } = access(&home.credential, variants.clone()).await.unwrap()
+    else {
+        panic!("two authorized representations")
+    };
+    assert_eq!(asset, mat.asset);
+    let hit = page(alternate.digest, Some(alternate.digest));
+    assert!(
+        matches!(access(&home.credential,hit.clone()).await.unwrap(), R::Cached{asset} if asset == alternate)
+    );
+    assert!(
+        matches!(access(&home.credential,page(alternate.digest,None)).await.unwrap(), R::Asset{page} if page.asset == alternate && page.bytes == vec![0x93; api::PAGE_BYTES as usize])
+    );
+    assert!(
+        matches!(access(&home.credential,page(asset.digest,None)).await.unwrap(), R::Asset{page} if page.asset == asset && page.bytes == super::material::bytes(92))
+    );
+    for bad in [
+        page([0; 32], None),
+        page(alternate.digest, Some(asset.digest)),
+        H::Variants {
+            game,
+            seat: 1,
+            kind: api::Kind::Sleeve,
+            proof: proof.clone(),
+        },
+    ] {
+        assert!(access(&home.credential, bad).await.is_err());
+    }
+    assert!(access(&other.credential, variants.clone()).await.is_err());
+    assert!(access(&other.credential, hit.clone()).await.is_err());
+    access(&home.credential, H::Closed { game }).await.unwrap();
+    assert!(access(&home.credential, variants).await.is_err());
+    assert!(access(&home.credential, hit).await.is_err());
+}
+
 pub(super) async fn run(
     f: &Fixture<'_>,
     sleeve: api::Reward,
@@ -255,8 +369,9 @@ pub(super) async fn run(
     ranked(f, &home, &sleeve.clone().into(), &rank_mat).await;
     super::ranked_collection::remove_catalog(f).await;
     let (event_sleeve, event_mat) = super::bughunter::run(f).await;
-    ranked(f, &home, &event_sleeve, &event_mat).await;
+    let event_game = ranked(f, &home, &event_sleeve, &event_mat).await;
     casual(f, game, &home, &other, &mat).await;
+    casual_variants(f, event_game, &home, &other, &event_mat).await;
     retention::run(f, &home, &f.alice, &mat).await;
     resume::run(f, game, &home, &other, &sleeve, &mat, keys).await;
 }

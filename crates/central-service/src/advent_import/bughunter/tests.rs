@@ -13,14 +13,26 @@ fn operator_approved_catalog() {
         .filter(|root| root.is_absolute())
         .expect("BAYLEE_E2E_COSMETICS must be an absolute private pack directory");
     let (sleeve, playmat) = super::catalog(&root).expect("catalog or worker validation failed");
-    assert_eq!(sleeve.dimensions, [750, 1050]);
-    assert_eq!(playmat.dimensions, [1800, 720]);
-    assert!(sleeve.mat_framing.is_none());
-    assert!(sleeve.bytes != playmat.bytes);
+    assert_eq!(sleeve.avif.dimensions, [750, 1050]);
+    assert_eq!(playmat.avif.dimensions, [1800, 720]);
+    assert!(sleeve.avif.mat_framing.is_none());
+    assert!(sleeve.avif.bytes != playmat.avif.bytes);
+    if let Some(baseline) = std::env::var_os("BAYLEE_E2E_COSMETICS_BASELINE") {
+        let (old_sleeve, old_mat) = super::catalog(std::path::Path::new(&baseline)).unwrap();
+        for (old, dual) in [(&old_sleeve, &sleeve), (&old_mat, &playmat)] {
+            assert!(old.hevc.is_none() && dual.hevc.is_some());
+            assert!(old.avif.bytes == dual.avif.bytes);
+        }
+    }
     for item in [sleeve, playmat] {
-        let art = movie::split(&item.bytes).unwrap();
-        if let Some(alternate) = art.hevc {
-            reject_bad_alternates(alternate, art.avif, item.dimensions);
+        let art = movie::split(&item.avif.bytes).unwrap();
+        assert!(art.hevc.is_none());
+        if let Some(webp) = item.hevc {
+            let chunk = &webp[art.still.len()..];
+            let len = usize::try_from(u32::from_le_bytes(chunk[4..8].try_into().unwrap())).unwrap();
+            let alternate = &chunk[8..8 + len];
+            assert!(webp == wrap(&art.still, *b"BHVC", alternate));
+            reject_bad_alternates(alternate, art.avif, item.avif.dimensions);
         }
     }
 }
@@ -129,6 +141,7 @@ fn only_the_ordered_motion_chunks_can_follow_the_worker_input() {
         assert_eq!(original.avif, film);
         assert_eq!(original.hevc, None);
         assert!(!original.valid([750, 1050]));
+        assert_eq!(original.carriers(), Some((bytes.clone(), None)));
         assert!(movie::split(&wrap(&bytes, *b"BAV1", film)).is_none());
         assert!(movie::split(&wrap(&bytes, *b"EXIF", film)).is_none());
         assert!(movie::split(&wrap(still, *b"BHVC", film)).is_none());
@@ -138,6 +151,10 @@ fn only_the_ordered_motion_chunks_can_follow_the_worker_input() {
         assert_eq!(art.still, still.as_slice());
         assert_eq!(art.avif, film);
         assert_eq!(art.hevc, Some(film));
+        assert_eq!(
+            art.carriers(),
+            Some((bytes.clone(), Some(wrap(still, *b"BHVC", film))))
+        );
         assert!(movie::split(&wrap(&both, *b"BHVC", film)).is_none());
         assert!(movie::split(&wrap(&both, *b"BAV1", film)).is_none());
         for end in 0..both.len() {
