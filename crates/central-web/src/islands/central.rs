@@ -11,7 +11,9 @@ use central_api::chat::ChatRequest;
 use central_api::email;
 use central_api::groups::GroupRequest;
 use central_api::owner::OwnerRequest;
-use central_api::profile::{ProfileDetails, PublicBadges, PublicProfile};
+use central_api::profile::{
+    BADGES_HEADER, BADGES_VERSION, ProfileDetails, PublicBadges, PublicProfile,
+};
 use central_api::social::{SocialRequest, SocialResponse, TaggedRank};
 use central_api::wire::{Request, Response};
 
@@ -121,13 +123,25 @@ mod busy {
     }
 }
 
+/// Only profile reads opt in to newer badge kinds. Older browser modules
+/// reject unrecognised variants when decoding the entire response.
+const fn request_headers(request: &Request) -> &'static [(&'static str, &'static str)] {
+    const CENTRAL: (&str, &str) = ("X-Baylee-Central", "1");
+    match request {
+        Request::OwnBadges | Request::PublicProfile { .. } => {
+            &[CENTRAL, (BADGES_HEADER, BADGES_VERSION)]
+        }
+        _ => &[CENTRAL],
+    }
+}
+
 async fn send_once(request: &Request) -> Result<Response, Failure> {
     let body = serde_json::to_string(request).map_err(|_| Failure::Malformed)?;
     let (status, text) = net::request(
         "POST",
         "/api/v1",
         Some(&body),
-        &[("X-Baylee-Central", "1")],
+        request_headers(request),
         Credentials::SameOrigin,
     )
     .await
@@ -528,6 +542,22 @@ mod tests {
         assert!(!valid_username("er"));
         assert!(!valid_username("_erika"));
         assert!(!valid_username(&"e".repeat(25)));
+    }
+
+    #[test]
+    fn only_profile_reads_negotiate_the_new_badge_kinds() {
+        let expected = [("X-Baylee-Central", "1"), (BADGES_HEADER, "2")];
+        assert_eq!(request_headers(&Request::OwnBadges), expected);
+        assert_eq!(
+            request_headers(&Request::PublicProfile {
+                handle: "Erika#1234".into()
+            }),
+            expected
+        );
+        assert_eq!(
+            request_headers(&Request::ProfileDetails),
+            &[("X-Baylee-Central", "1")]
+        );
     }
 
     #[test]

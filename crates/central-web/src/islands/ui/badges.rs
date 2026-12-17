@@ -1,5 +1,7 @@
-//! Ranked, Challenge, Tower, and Echoes badge showcase rendered with WebGL2
-//! shaders (`badges.js`). Ranked badges always appear first.
+//! Ranked, community, Challenge, Tower, and Echoes badge showcase.
+//! Ranked badges always appear first.
+
+mod bug_hunter;
 
 use central_api::challenges::{BadgeKind as ChallengeKind, Tier};
 use central_api::profile::PublicBadges;
@@ -233,9 +235,15 @@ fn ranked_cards_for(lang: Lang, badges: &PublicBadges) -> Vec<AnyView> {
     cards
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum TrophyArt {
+    Insignia(&'static str),
+    BugHunter,
+}
+
 struct TrophyEntry {
     title: &'static str,
-    motif: &'static str,
+    art: TrophyArt,
     tier: Option<Tier>,
     count: u64,
     next: Option<u64>,
@@ -249,12 +257,17 @@ fn trophy_entries(lang: Lang, badges: &PublicBadges) -> Vec<TrophyEntry> {
             + badges.social_badges.len(),
     );
     for b in &badges.social_badges {
-        let (title, motif) = match b.kind {
-            SocialBadgeKind::Recruiter => (words::badge_recruiter(lang), "recruiter"),
+        let (title, art) = match b.kind {
+            SocialBadgeKind::Recruiter => (
+                words::badge_recruiter(lang),
+                TrophyArt::Insignia("recruiter"),
+            ),
+            SocialBadgeKind::BugHunter if b.count == 0 || b.tier.is_none() => continue,
+            SocialBadgeKind::BugHunter => (words::badge_bug_hunter(lang), TrophyArt::BugHunter),
         };
         entries.push(TrophyEntry {
             title,
-            motif,
+            art,
             tier: b.tier,
             count: u64::from(b.count),
             next: b.next.map(u64::from),
@@ -270,7 +283,7 @@ fn trophy_entries(lang: Lang, badges: &PublicBadges) -> Vec<TrophyEntry> {
         };
         entries.push(TrophyEntry {
             title,
-            motif,
+            art: TrophyArt::Insignia(motif),
             tier: b.tier,
             count: u64::from(b.count),
             next: b.next.map(u64::from),
@@ -284,7 +297,7 @@ fn trophy_entries(lang: Lang, badges: &PublicBadges) -> Vec<TrophyEntry> {
         };
         entries.push(TrophyEntry {
             title,
-            motif,
+            art: TrophyArt::Insignia(motif),
             tier: b.tier,
             count: b.count,
             next: b.next,
@@ -298,13 +311,20 @@ fn trophy_entries(lang: Lang, badges: &PublicBadges) -> Vec<TrophyEntry> {
         };
         entries.push(TrophyEntry {
             title,
-            motif,
+            art: TrophyArt::Insignia(motif),
             tier: b.tier,
             count: u64::from(b.count),
             next: b.next.map(u64::from),
         });
     }
-    entries.sort_by_key(|entry| std::cmp::Reverse(tier_rank(entry.tier)));
+    // The single-tier medal keeps a place in the six-icon chat preview,
+    // even alongside six or more high-tier trophies.
+    entries.sort_by_key(|entry| {
+        (
+            entry.art != TrophyArt::BugHunter,
+            std::cmp::Reverse(tier_rank(entry.tier)),
+        )
+    });
     entries
 }
 
@@ -313,7 +333,7 @@ pub fn badge_wall(lang: Lang, badges: &PublicBadges) -> AnyView {
     // 1. Ranked section FIRST (player track standings, then awards, then deck standings).
     let ranked_cards = ranked_cards_for(lang, badges);
 
-    // 2. Permanent insignia groups (Challenges, Echoes, Tower), earned tiers first.
+    // 2. Permanent community and gameplay awards.
     let trophies = trophy_entries(lang, badges);
     if ranked_cards.is_empty() && trophies.is_empty() {
         return view! { <p class="meta">{words::badges_empty(lang)}</p> }.into_any();
@@ -336,7 +356,12 @@ pub fn badge_wall(lang: Lang, badges: &PublicBadges) -> AnyView {
     let earned_trophies = trophies.iter().filter(|t| t.tier.is_some()).count();
     let trophy_cards: Vec<AnyView> = trophies
         .into_iter()
-        .map(|t| insignia_card(lang, t.title, t.motif, t.tier, t.count, t.next))
+        .map(|t| match t.art {
+            TrophyArt::BugHunter => bug_hunter::card(lang, t.title, t.count),
+            TrophyArt::Insignia(motif) => {
+                insignia_card(lang, t.title, motif, t.tier, t.count, t.next)
+            }
+        })
         .collect();
     let trophies_group = (!trophy_cards.is_empty()).then(|| {
         view! {
@@ -437,6 +462,9 @@ fn earned_trophy_items(lang: Lang, badges: &PublicBadges) -> Vec<AnyView> {
         .filter(|entry| entry.tier.is_some())
         .take(6)
         .map(|entry| {
+            let TrophyArt::Insignia(motif) = entry.art else {
+                return bug_hunter::preview(lang, entry.title, entry.count);
+            };
             let label = format!("{} — {}", entry.title, tier_name(lang, entry.tier));
             let kind = "insignia";
             let width = "36";
@@ -448,7 +476,7 @@ fn earned_trophy_items(lang: Lang, badges: &PublicBadges) -> Vec<AnyView> {
                         height=width
                         aria-hidden="true"
                         data-rank-kind=kind
-                        data-rank-motif=entry.motif
+                        data-rank-motif=motif
                         data-rank-tier=tier_num(entry.tier)
                     ></canvas>
                 </li>

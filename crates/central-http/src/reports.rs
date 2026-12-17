@@ -36,7 +36,7 @@ use axum::{
 use central_api::{
     Error, Token, report_api,
     report_tokens::{ReportBearer, ReportScope},
-    reports::{MAX_INTAKE_BYTES, Part, RecordOrigin},
+    reports::{MAX_INTAKE_BYTES, Part, RecordOrigin, ReportIntake},
 };
 use central_identity::{IdentityService, Place, ReportCall, ReportReply};
 use http_body_util::{BodyExt, Limited};
@@ -65,11 +65,14 @@ pub(crate) trait Reports: Send + Sync + 'static {
     /// What files, by its id.
     fn filer(filing: &Self::Filing) -> [u8; 16];
 
+    /// Was this filing authenticated with the official bridge credential?
+    fn is_official(filing: &Self::Filing) -> bool;
+
     /// File the metadata of a report.
     fn file(
         &self,
         filing: &Self::Filing,
-        body: &[u8],
+        report: &ReportIntake,
     ) -> impl Future<Output = Result<[u8; 16], Error>> + Send;
 
     /// How many bytes a report's part was announced with.
@@ -129,9 +132,13 @@ impl Reports for IdentityService {
     fn file(
         &self,
         filing: &Self::Filing,
-        body: &[u8],
+        report: &ReportIntake,
     ) -> impl Future<Output = Result<[u8; 16], Error>> + Send {
-        self.file_report(filing, body)
+        self.file_report(filing, report)
+    }
+
+    fn is_official(filing: &Self::Filing) -> bool {
+        filing.is_official()
     }
 
     fn filer(filing: &Self::Filing) -> [u8; 16] {
@@ -763,7 +770,14 @@ async fn file<R: Reports>(State(desk): Counter<R>, request: Request) -> Response
             .read(&head, body, MAX_INTAKE_BYTES)
             .await
             .map_err(Stopped::Body)?;
-        desk.reports.file(&filing, &bytes).await.map_err(refused)
+        // The metadata is decoded once, after authentication and the
+        // 64 KiB limit. Only the bridge may submit a login for attribution.
+        // The store resolves the session again inside the filing transaction.
+        let report: ReportIntake = central_api::decode(&bytes).map_err(refused)?;
+        if report.bughunter.is_some() && !R::is_official(&filing) {
+            return Err(refused(Error::Rejected));
+        }
+        desk.reports.file(&filing, &report).await.map_err(refused)
     };
     match filed.await {
         Ok(id) => json(

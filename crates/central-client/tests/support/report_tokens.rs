@@ -147,6 +147,7 @@ impl Script<'_> {
 
 fn intake(client: &Announced) -> String {
     let report = ReportIntake {
+        bughunter: None,
         gateway: GatewaySays::default(),
         channel: Channel::Token,
         reporter: "5bdc11".into(),

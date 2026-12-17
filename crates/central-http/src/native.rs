@@ -379,6 +379,7 @@ async fn process(
     if spoken(headers) != Some(PROTOCOL_VERSION) {
         response.omit_ai();
     }
+    super::badges::compatible(headers, &mut response);
     central_api::encode(&response)
 }
 

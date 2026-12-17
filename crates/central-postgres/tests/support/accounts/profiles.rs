@@ -71,7 +71,7 @@ fn four_digits(tag: Option<i32>) -> bool {
 }
 
 /// A browser session for `identity`, as a sign-in on the website issues it.
-async fn browser(store: &AccountStore, identity: Identity) -> Token {
+pub(super) async fn browser(store: &AccountStore, identity: Identity) -> Token {
     let credential = store.credential(identity).await.unwrap().unwrap();
     let token = Token::generate().unwrap();
     store
@@ -82,7 +82,7 @@ async fn browser(store: &AccountStore, identity: Identity) -> Token {
 }
 
 /// Registers and enrolls `name` with `display_name`.
-async fn registration(
+pub(super) async fn registration(
     store: &AccountStore,
     keys: &ServerKeys,
     name: &str,
