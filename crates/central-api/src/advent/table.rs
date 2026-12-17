@@ -124,6 +124,34 @@ pub enum HostRequest {
         #[doc = "Optional validated cache digest for offset zero."]
         cached: Option<Digest>,
     },
+    /// Query the wearer's approved slot without downloading art.
+    Variants {
+        #[doc = "Logical table UUID."]
+        game: Id,
+        #[doc = "Wearer's seat."]
+        seat: u8,
+        #[doc = "Selected surface."]
+        kind: Kind,
+        #[doc = "Time-limited proof for this approved table."]
+        proof: Proof,
+    },
+    /// Read one explicitly selected representation of the approved slot.
+    ArtVariant {
+        #[doc = "Logical table UUID."]
+        game: Id,
+        #[doc = "Wearer's seat."]
+        seat: u8,
+        #[doc = "Selected surface."]
+        kind: Kind,
+        #[doc = "Aligned byte offset."]
+        offset: u32,
+        #[doc = "Optional validated cache digest for offset zero."]
+        cached: Option<Digest>,
+        #[doc = "Time-limited proof for this approved table."]
+        proof: Proof,
+        #[doc = "Selected representation's SHA-256."]
+        digest: Digest,
+    },
 }
 
 /// Host cannot request unreleased items, the player's collection or other tables.
@@ -148,6 +176,13 @@ pub enum HostResponse {
     Cached {
         #[doc = "Authorized metadata."]
         asset: AssetMeta,
+    },
+    /// Commitments for one approved surface at a confirmed chair.
+    Variants {
+        #[doc = "Default image, identical to the legacy Art route."]
+        asset: AssetMeta,
+        #[doc = "Optional separate HEVC carrier of the same image."]
+        hevc: Option<AssetMeta>,
     },
 }
 
