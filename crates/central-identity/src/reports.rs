@@ -14,10 +14,8 @@ use super::{Error, IdentityService, Place, Response, Token};
 use central_api::admin::{AdminAnswer, AdminRequest};
 use central_api::report_api;
 use central_api::report_tokens::{ReportBearer, ReportScope};
-use central_api::reports::{
-    BulkAction, MAX_BULK, MAX_INTAKE_BYTES, Part, RecordOrigin, ReportIntake,
-};
-use central_postgres::{Filer, ReportCaller};
+use central_api::reports::{BulkAction, MAX_BULK, Part, RecordOrigin, ReportIntake};
+use central_postgres::{Filer, FilerKind, ReportCaller};
 use std::time::Instant;
 
 /// What files, its credential known to be good: a request's body may be
@@ -30,6 +28,13 @@ impl Filing {
     #[must_use]
     pub fn filer(&self) -> [u8; 16] {
         self.0.id
+    }
+
+    /// Only the bridge credential can vouch for a signed-in reporter.
+    /// Neither the gateway label nor a channel in the body proves this.
+    #[must_use]
+    pub fn is_official(&self) -> bool {
+        self.0.kind == FilerKind::Official
     }
 }
 
@@ -169,17 +174,17 @@ impl IdentityService {
     /// not its filer's; `Busy` past the filer's reports an hour, or past
     /// what its reports or all reports may take in the store; storage
     /// failure.
-    pub async fn file_report(&self, filing: &Filing, body: &[u8]) -> Result<[u8; 16], Error> {
-        if body.len() > MAX_INTAKE_BYTES {
-            return Err(Error::Rejected);
-        }
-        let report: ReportIntake = central_api::decode(body)?;
+    pub async fn file_report(
+        &self,
+        filing: &Filing,
+        report: &ReportIntake,
+    ) -> Result<[u8; 16], Error> {
         report.validate()?;
         self.limits
             .lock()
             .map_err(|_| Error::Unavailable)?
             .report(filing.0.id, Instant::now())?;
-        self.store.file_report(&filing.0, &report).await
+        self.store.file_report(&filing.0, report).await
     }
 
     /// How many bytes to read of a part's upload (`PUT
@@ -531,6 +536,18 @@ impl IdentityService {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_the_bridge_can_attest_a_login_even_with_the_same_filer_name() {
+        for kind in [FilerKind::Official, FilerKind::Gateway, FilerKind::Token] {
+            let filing = Filing(Filer {
+                id: [7; 16],
+                label: "Official".into(),
+                kind,
+            });
+            assert_eq!(filing.is_official(), kind == FilerKind::Official);
+        }
+    }
 
     #[test]
     fn a_selection_costs_a_request_for_every_ten_reports() {

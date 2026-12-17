@@ -3,7 +3,7 @@
 badges-title = Insignias y logros
 badges-empty = Aún no hay insignias desbloqueadas.
 badges-tab-ranked = Clasificatoria
-badges-tab-challenges = Tareas, Torre y Ecos
+badges-tab-challenges = Comunidad, tareas, Torre y Ecos
 badges-peak-award = Máximo de temporada
 badges-season-award = Cierre de temporada
 badges-player-track = Jugador
@@ -38,3 +38,8 @@ badge-echoes-victories = Victorias de eco
 badge-echoes-ascents = Ascensos de eco
 badge-echoes-unbroken = Ecos inquebrantables
 badge-recruiter = Reclutador
+badge-bug-hunter = Bughunter
+badge-bug-hunter-total = { $n ->
+    [one] { $n } informe de error enviado
+   *[other] { $n } informes de errores enviados
+}

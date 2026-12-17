@@ -48,6 +48,8 @@ const REQUIRED_GRANTS: &str = "WITH required(name, privileges, updatable) AS (VA
              ('social_blocks', ARRAY['SELECT','INSERT','DELETE'], NULL),
              ('social_budgets', ARRAY['SELECT','INSERT','UPDATE'], NULL),
              ('friend_invites', ARRAY['SELECT','INSERT'], ARRAY['pending_account_id','pending_until','redeemed_by','redeemed_at','revoked_at']),
+             ('bughunter_totals', ARRAY['SELECT'], NULL),
+             ('bughunter_receipts', ARRAY[]::text[], NULL),
              ('chat_devices', ARRAY['SELECT','INSERT','DELETE'], NULL),
              ('chat_messages', ARRAY['SELECT','INSERT','DELETE'], NULL),
              ('chat_deliveries', ARRAY['SELECT','INSERT','DELETE'], NULL),
@@ -147,9 +149,12 @@ const REQUIRED_GRANTS: &str = "WITH required(name, privileges, updatable) AS (VA
                ('ranked_hosts', ARRAY['host_id','ranked_epoch','capacity','seen_at','compatibility']),
                ('ranked_matches', ARRAY['season_id','format','account_a','account_b','commitment_a','commitment_b','host_id','ranked_epoch','origin']),
                ('ranked_tickets', ARRAY['account_id','request_id','season_id','format','commitment','queue_elo','replicable']))
-             SELECT count(*) = (SELECT count(*) FROM required) AND bool_and(
+             SELECT pg_catalog.has_function_privilege('central_identity.record_bughunter(uuid,bytea,bytea)', 'EXECUTE')
+               AND NOT pg_catalog.has_function_privilege('central_identity.record_bughunter(uuid,bytea,bytea)', 'EXECUTE WITH GRANT OPTION')
+               AND count(*) = (SELECT count(*) FROM required) AND bool_and(
                NOT pg_catalog.pg_has_role(c.relowner, 'USAGE')
-               AND (SELECT bool_and(pg_catalog.has_table_privilege(c.oid, p)) FROM unnest(r.privileges) p)
+               AND NOT EXISTS (SELECT 1 FROM unnest(r.privileges) p WHERE NOT pg_catalog.has_table_privilege(c.oid, p))
+               AND ('SELECT' = ANY(r.privileges) OR NOT pg_catalog.has_any_column_privilege(c.oid, 'SELECT'))
                AND NOT pg_catalog.has_table_privilege(c.oid, 'TRUNCATE, REFERENCES, TRIGGER, MAINTAIN, SELECT WITH GRANT OPTION, INSERT WITH GRANT OPTION, UPDATE WITH GRANT OPTION, DELETE WITH GRANT OPTION')
                AND NOT pg_catalog.has_any_column_privilege(c.oid, 'SELECT WITH GRANT OPTION, INSERT WITH GRANT OPTION, UPDATE WITH GRANT OPTION, REFERENCES')
                AND NOT EXISTS (SELECT 1 FROM unnest(ARRAY['INSERT','UPDATE','DELETE']) p

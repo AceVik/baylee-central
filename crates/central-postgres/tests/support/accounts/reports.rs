@@ -18,6 +18,7 @@ use central_postgres::{
 use sea_orm::{ConnectionTrait, DbBackend, Statement, prelude::Uuid};
 use sha2::{Digest, Sha256};
 
+mod bughunter;
 mod level;
 mod tokens;
 
@@ -80,6 +81,7 @@ fn announce(bytes: &[u8]) -> Announced {
 
 fn intake(kind: ReportKind, text: &str, client: &[u8], record: Option<&[u8]>) -> ReportIntake {
     ReportIntake {
+        bughunter: None,
         gateway: GatewaySays {
             name: Some("Synthetic reports".into()),
             url: Some(ORIGIN.into()),
@@ -182,6 +184,7 @@ pub(super) async fn run(store: &AccountStore, operator: &DatabaseConnection, key
     sweeping(store, operator, &cookie, first).await;
     tokens::run(store, operator, keys).await;
     level::run(store, operator).await;
+    bughunter::run(store, operator, keys, &filer).await;
 }
 
 /// Filing: bounds, direct only from the bridge, parts only as announced and once.
@@ -913,6 +916,22 @@ async fn importing(
 async fn grants(operator: &DatabaseConnection) {
     for (change, undo) in [
         (
+            "GRANT SELECT (receipt) ON central_identity.bughunter_receipts TO central_runtime",
+            "REVOKE SELECT (receipt) ON central_identity.bughunter_receipts FROM central_runtime",
+        ),
+        (
+            "GRANT INSERT ON central_identity.bughunter_receipts TO central_runtime",
+            "REVOKE INSERT ON central_identity.bughunter_receipts FROM central_runtime",
+        ),
+        (
+            "REVOKE SELECT ON central_identity.bughunter_totals FROM central_runtime",
+            "GRANT SELECT ON central_identity.bughunter_totals TO central_runtime",
+        ),
+        (
+            "REVOKE EXECUTE ON FUNCTION central_identity.record_bughunter(uuid,bytea,bytea) FROM central_runtime",
+            "GRANT EXECUTE ON FUNCTION central_identity.record_bughunter(uuid,bytea,bytea) TO central_runtime",
+        ),
+        (
             "GRANT UPDATE (text) ON central_identity.reports TO central_runtime",
             "REVOKE UPDATE (text) ON central_identity.reports FROM central_runtime",
         ),
@@ -946,6 +965,8 @@ async fn grants(operator: &DatabaseConnection) {
             .await
             .unwrap();
     for statement in [
+        "SELECT receipt FROM central_identity.bughunter_receipts",
+        "DELETE FROM central_identity.bughunter_receipts",
         "UPDATE central_identity.reports SET text = 'rewritten'",
         "UPDATE central_identity.report_parts SET gzip = '\\x1f8b00'",
         "DELETE FROM central_identity.report_audit",

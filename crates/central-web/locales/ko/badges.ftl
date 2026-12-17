@@ -3,7 +3,7 @@
 badges-title = 배지 및 업적
 badges-empty = 아직 획득한 배지가 없어요.
 badges-tab-ranked = 랭크
-badges-tab-challenges = 과제, 탑, 메아리
+badges-tab-challenges = 커뮤니티, 과제, 탑, 메아리
 badges-peak-award = 시즌 최고 기록
 badges-season-award = 시즌 마감
 badges-player-track = 플레이어
@@ -38,3 +38,7 @@ badge-echoes-victories = 메아리 승리
 badge-echoes-ascents = 메아리 등반
 badge-echoes-unbroken = 끊김 없는 메아리
 badge-recruiter = 리크루터
+badge-bug-hunter = Bughunter
+badge-bug-hunter-total = { $n ->
+   *[other] 버그 보고서 { $n }건 제출
+}

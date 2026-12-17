@@ -464,6 +464,7 @@ test("badges rescale cleanly when devicePixelRatio changes without a layout resi
       case "profile_details":
         return json({ result: "profile_details", details: { first_name: null, last_name: null, birth_date: null, public_profile: false } });
       case "own_badges":
+        expect(route.request().headers()["x-baylee-badges"]).toBe("2");
         return json({
           result: "own_badges",
           badges: {
@@ -474,7 +475,10 @@ test("badges rescale cleanly when devicePixelRatio changes without a layout resi
             challenge_badges: [],
             tower_badges: [],
             echoes_badges: [],
-            social_badges: [{ kind: "recruiter", count: 3, tier: "silver", next: 5 }],
+            social_badges: [
+              { kind: "recruiter", count: 3, tier: "silver", next: 5 },
+              { kind: "bug_hunter", count: 12345, tier: "bronze", next: null },
+            ],
           },
         });
       case "owner":
@@ -488,6 +492,12 @@ test("badges rescale cleanly when devicePixelRatio changes without a layout resi
   });
   await page.goto("/en/account");
   await expect(page.locator("html")).toHaveAttribute("data-islands", "ready");
+  const medal = page.locator(".badge-card.badge-bug-hunter");
+  await expect(medal.locator("svg.bug-hunter-medal")).toBeVisible();
+  await expect(medal.locator(".badge-title")).toHaveText("Bughunter");
+  await expect(medal.locator(".badge-sub")).toHaveText("12,345 bug reports submitted");
+  await expect(medal.locator("progress")).toHaveCount(0);
+  await expect(page.locator("canvas[data-rank-motif='recruiter']")).toBeVisible();
   const canvas = page.locator("canvas[data-rank-kind]").first();
   await expect(canvas).toBeVisible();
   const readMetrics = () => canvas.evaluate((el) => {

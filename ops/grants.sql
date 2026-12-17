@@ -38,6 +38,9 @@ GRANT SELECT, INSERT ON central_identity.audit_events TO central_runtime;
 GRANT SELECT, INSERT, UPDATE, DELETE ON central_identity.social_contacts TO central_runtime;
 GRANT SELECT, INSERT, DELETE ON central_identity.social_blocks TO central_runtime;
 GRANT SELECT, INSERT, UPDATE ON central_identity.social_budgets TO central_runtime;
+-- Bughunter receipts are writable only through the session-bound recorder.
+GRANT SELECT ON central_identity.bughunter_totals TO central_runtime;
+GRANT EXECUTE ON FUNCTION central_identity.record_bughunter(uuid, bytea, bytea) TO central_runtime;
 -- Friend invites: runtime creates single-use invites and updates reservation, redemption or revocation.
 GRANT SELECT, INSERT ON central_identity.friend_invites TO central_runtime;
 GRANT UPDATE (pending_account_id, pending_until, redeemed_by, redeemed_at, revoked_at)

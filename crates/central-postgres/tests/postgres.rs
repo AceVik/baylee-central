@@ -194,7 +194,7 @@ async fn verify_migrations(operator: &sea_orm::DatabaseConnection) {
             "SELECT count(*)::bigint AS value FROM seaql_migrations"
         )
         .await,
-        63
+        64
     );
 
     history_as_sea_orm_left_it(operator).await;
@@ -338,7 +338,11 @@ async fn history_as_sea_orm_left_it(operator: &sea_orm::DatabaseConnection) {
     undo_runner_tokens(operator).await;
     operator
         .execute_unprepared(
-            "DROP TABLE central_identity.mcp_account_grants, central_identity.assistant_settings;
+            "DROP FUNCTION central_identity.record_bughunter(uuid, bytea, bytea);
+             ALTER TABLE central_identity.reports DROP COLUMN bughunter_key;
+             DROP VIEW central_identity.bughunter_totals;
+             DROP TABLE central_identity.bughunter_receipts;
+             DROP TABLE central_identity.mcp_account_grants, central_identity.assistant_settings;
              DROP TABLE central_identity.ai_searches, central_identity.ai_matches, central_identity.ranked_ticket_ai,
                         central_identity.ai_offers, central_identity.ai_settings, central_identity.ai_players;
              DROP INDEX central_identity.gateway_sids_ai_match, central_identity.gateway_sids_one_each,
@@ -411,7 +415,7 @@ async fn history_as_sea_orm_left_it(operator: &sea_orm::DatabaseConnection) {
             "SELECT count(*)::bigint AS value FROM public.seaql_migrations"
         )
         .await,
-        63
+        64
     );
     assert_eq!(
         scalar(

@@ -7,6 +7,7 @@
 //! reporter is the gateway's pseudonym or a device's HMAC. A report token
 //! (`report_tokens.rs`) may file, read and triage as its rights say; who
 //! acts is `actor.rs`'s.
+use super::bughunter;
 use super::report_tokens::{ReportToken, still};
 use super::tokens::LIVE_TOKEN;
 use super::{AccountStore, Error, Token, statement, uuid};
@@ -287,14 +288,27 @@ impl AccountStore {
         let record = report.record.as_ref();
         let tx = self.db.begin().await.map_err(|_| Error::Unavailable)?;
         filer.again(&tx).await?;
+        let submission = if let Some(credit) = report.bughunter {
+            if filer.kind != FilerKind::Official {
+                return Err(Error::Rejected);
+            }
+            let key = bughunter::submission(&tx, uuid(filer.id), credit).await?;
+            if let Some(existing) = bughunter::existing(&tx, &key).await? {
+                tx.commit().await.map_err(|_| Error::Unavailable)?;
+                return Ok(*existing.as_bytes());
+            }
+            Some(key)
+        } else {
+            None
+        };
         level::admit(&tx, filer, report).await?;
         let row = tx
             .query_one_raw(statement(
                 "INSERT INTO central_identity.reports (gateway_id, gateway_label, gateway_says, gateway_url,
                      gateway_version, channel, reporter, kind, text, game_id, build_version, build_commit,
                      crash_message, crash_location, signature, client_bytes, client_sha256, record_bytes,
-                     record_sha256, record_complete, record_origin, filed_by)
-                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)
+                     record_sha256, record_complete, record_origin, filed_by, bughunter_key)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23)
                  RETURNING id",
                 vec![
                     uuid(filer.id).into(),
@@ -319,12 +333,16 @@ impl AccountStore {
                     record.map(|r| r.complete).into(),
                     record.map(|r| r.origin.as_str()).into(),
                     filed_by.into(),
+                    submission.into(),
                 ],
             ))
             .await
             .map_err(|_| Error::Unavailable)?
             .ok_or(Error::Unavailable)?;
         let id: Uuid = row.try_get("", "id").map_err(|_| Error::Unavailable)?;
+        if let Some(credit) = report.bughunter {
+            bughunter::record(&tx, id, credit).await?;
+        }
         let by_token = (filer.kind == FilerKind::Token).then(|| Actor {
             id: uuid(filer.id),
             token_name: Some(filer.label.clone()),

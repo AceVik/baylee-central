@@ -823,8 +823,21 @@
   background: var(--panel-2);
 }
 
-.badge-ranked {
+.badge-ranked,
+.badge-bug-hunter {
   --badge-accent: var(--gold);
+}
+
+.bug-hunter-medal {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.badge-bug-hunter .badge-sub {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  text-wrap: balance;
 }
 
 .badge-card[data-tier="bronze"] {
@@ -890,6 +903,7 @@
 }
 
 .badge-ranked,
+.badge-bug-hunter,
 .badge-card:is(
   [data-tier="bronze"],
   [data-tier="silver"],
@@ -908,6 +922,7 @@
 }
 
 .badge-ranked:hover,
+.badge-bug-hunter:hover,
 .badge-card:is(
   [data-tier="bronze"],
   [data-tier="silver"],

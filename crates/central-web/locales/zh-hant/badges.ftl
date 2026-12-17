@@ -3,7 +3,7 @@
 badges-title = 徽章與成就
 badges-empty = 尚未解鎖任何徽章。
 badges-tab-ranked = 積分對戰
-badges-tab-challenges = 任務、高塔與回響
+badges-tab-challenges = 社群、任務、高塔與回響
 badges-peak-award = 賽季最高
 badges-season-award = 賽季結算
 badges-player-track = 玩家
@@ -38,3 +38,7 @@ badge-echoes-victories = 回響勝場
 badge-echoes-ascents = 回響登階
 badge-echoes-unbroken = 不間斷回響
 badge-recruiter = 招募者
+badge-bug-hunter = Bughunter
+badge-bug-hunter-total = { $n ->
+   *[other] 已提交 { $n } 份錯誤報告
+}

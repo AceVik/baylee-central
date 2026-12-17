@@ -206,10 +206,31 @@ pub struct Crash {
     pub location: String,
 }
 
+/// Transient proof of an official gateway login and a stable submission key.
+/// Central resolves the account itself. Neither value appears in report views.
+#[derive(Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BugHunterAttribution {
+    /// Opaque Central session identifier scoped to this gateway and purpose.
+    pub sid: [u8; 16],
+    /// Independent, nonzero submission identifier retained across retries.
+    pub request_id: [u8; 16],
+}
+
+impl std::fmt::Debug for BugHunterAttribution {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("BugHunterAttribution([redacted])")
+    }
+}
+
 /// A report as a gateway files it (`POST /v1/reports`).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ReportIntake {
+    /// Optional attribution of a signed-in player's bug report. Accepted
+    /// exclusively from the official gateway over its authenticated bridge.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bughunter: Option<BugHunterAttribution>,
     /// What the gateway says of itself; a report token is none and says
     /// nothing here.
     pub gateway: GatewaySays,
@@ -277,6 +298,14 @@ impl ReportIntake {
     /// # Errors
     /// `Rejected` for a field out of its bounds or shape.
     pub fn validate(&self) -> Result<(), Error> {
+        if self.bughunter.is_some_and(|credit| {
+            self.channel != Channel::Gateway
+                || self.kind != ReportKind::Bug
+                || credit.sid == [0; 16]
+                || credit.request_id == [0; 16]
+        }) {
+            return Err(Error::Rejected);
+        }
         let reporter = !self.reporter.is_empty()
             && self.reporter.len() <= MAX_REPORTER
             && self.reporter.bytes().all(|b| b.is_ascii_hexdigit());
@@ -854,6 +883,7 @@ mod tests {
 
     fn intake() -> ReportIntake {
         ReportIntake {
+            bughunter: None,
             gateway: GatewaySays {
                 name: Some("Synthetic".into()),
                 url: Some("https://gateway.invalid".into()),
@@ -1226,6 +1256,45 @@ mod tests {
             ..intake()
         };
         assert!(direct.validate().is_ok());
+    }
+
+    #[test]
+    fn bughunter_is_optional_scoped_to_gateway_bugs_and_redacted() {
+        let mut report = intake();
+        let old = crate::encode(&report).unwrap();
+        assert!(!String::from_utf8_lossy(&old).contains("bughunter"));
+        assert_eq!(crate::decode::<ReportIntake>(&old), Ok(report.clone()));
+        let credit = BugHunterAttribution {
+            sid: [17; 16],
+            request_id: [42; 16],
+        };
+        assert_eq!(format!("{credit:?}"), "BugHunterAttribution([redacted])");
+        report.bughunter = Some(credit);
+        assert!(report.validate().is_ok());
+        assert_eq!(
+            crate::decode::<ReportIntake>(&crate::encode(&report).unwrap()),
+            Ok(report.clone())
+        );
+        for bad in [
+            BugHunterAttribution {
+                sid: [0; 16],
+                ..credit
+            },
+            BugHunterAttribution {
+                request_id: [0; 16],
+                ..credit
+            },
+        ] {
+            report.bughunter = Some(bad);
+            assert_eq!(report.validate(), Err(Error::Rejected));
+        }
+        report.bughunter = Some(credit);
+        report.game_id = None;
+        report.channel = Channel::Direct;
+        assert_eq!(report.validate(), Err(Error::Rejected));
+        report.channel = Channel::Gateway;
+        report.kind = ReportKind::Other;
+        assert_eq!(report.validate(), Err(Error::Rejected));
     }
 
     #[test]

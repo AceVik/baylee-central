@@ -1,6 +1,16 @@
 # Legal texts of Baylee Central
 
-**Status: the terms are at version 2026-12-10, the privacy policy at 2026-12-10** (the audit of 10.12.2026, below; rights holders and what Central answers for, below; backups to Google Drive, below; Tower Echoes, below; ranked play added on 26.11.2026, below; the
+**Pending owner review on 17.12.2026.** The German and English privacy
+drafts describe [Bughunter](../docs/bughunter.md) in §§ 3, 6 and 7.
+Review the separate purpose of attributing submissions to an account,
+the appropriate legal basis and any associated rights, public profile
+visibility and retention before publishing. The draft records the
+technical facts only. It does not choose a legal basis for the badge.
+Check the website's separate privacy translations before deployment.
+Replace both `draft` markers with the same new version in a reviewed
+commit. The terms of use remain unchanged.
+
+**Previous versions: terms 2026-12-10, privacy policy 2026-12-10** (the audit of 10.12.2026, below; rights holders and what Central answers for, below; backups to Google Drive, below; Tower Echoes, below; ranked play added on 26.11.2026, below; the
 minimum age, below; before it 2026-11-19). The
 privacy policy's presence text (§ 5a's new paragraph, § 7's new point) was
 reviewed by the owner on 19.11.2026; the status his later decision of the same

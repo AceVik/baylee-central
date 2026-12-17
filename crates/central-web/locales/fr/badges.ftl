@@ -3,7 +3,7 @@
 badges-title = Badges et hauts faits
 badges-empty = Aucun badge débloqué pour l’instant.
 badges-tab-ranked = Classé
-badges-tab-challenges = Défis, Tour et Échos
+badges-tab-challenges = Communauté, défis, Tour et Échos
 badges-peak-award = Meilleur rang de saison
 badges-season-award = Fin de saison
 badges-player-track = Joueur
@@ -38,3 +38,8 @@ badge-echoes-victories = Victoires d’Écho
 badge-echoes-ascents = Ascensions d’Écho
 badge-echoes-unbroken = Échos invaincus
 badge-recruiter = Recruteur
+badge-bug-hunter = Bughunter
+badge-bug-hunter-total = { $n ->
+    [one] { $n } rapport de bug envoyé
+   *[other] { $n } rapports de bugs envoyés
+}

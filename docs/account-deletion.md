@@ -7,6 +7,10 @@ deleted, then removed from the running system at once and from backups
 within 12 months. Every piece goes through the three passes of [security
 assurance](security-assurance.md).
 
+[Bughunter credits](bughunter.md) expire with the account through a cascading
+foreign key. The account's badge count is available in `OwnBadges`. The
+profile response exposes neither receipt keys nor submission times.
+
 ## Export (Art. 15 and 20)
 
 Central cannot read the encrypted data, so an export has two halves:

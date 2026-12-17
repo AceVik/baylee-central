@@ -35,7 +35,7 @@ macro_rules! migrations {
 
 /// Every migration, in the order they are applied. Append only: a database records
 /// the names it ran, and one it ran is never run again or removed.
-const MIGRATIONS: [Migration; 63] = migrations![
+const MIGRATIONS: [Migration; 64] = migrations![
     "m20261019_000001_pending_accounts",
     "m20261019_000002_native_accounts",
     "m20261019_000003_ticket_purpose",
@@ -99,6 +99,7 @@ const MIGRATIONS: [Migration; 63] = migrations![
     "m20261204_000063_assistant_wider_limits",
     "m20261207_000064_mcp_account_grants",
     "m20261207_000065_mcp_code_redemption",
+    "m20261217_000066_bughunter_receipts",
 ];
 
 /// The history table exactly as `sea-orm-migration` 2.0.4 created it
@@ -222,7 +223,7 @@ mod tests {
 
     #[test]
     fn the_list_is_ordered_unique_and_shaped() {
-        assert_eq!(MIGRATIONS.len(), 63);
+        assert_eq!(MIGRATIONS.len(), 64);
         for pair in MIGRATIONS.windows(2) {
             // the history is read in this order, so the list must be in it too
             assert!(pair[0].name < pair[1].name, "{}", pair[1].name);

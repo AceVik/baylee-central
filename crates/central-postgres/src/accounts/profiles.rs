@@ -439,7 +439,10 @@ async fn collect_badges(tx: &DatabaseTransaction, account: Uuid) -> Result<Publi
         .await?
         .badges()
         .to_vec();
-    let social_badges = super::social::invites::account_social_badges(tx, account).await?;
+    let mut social_badges = super::social::invites::account_social_badges(tx, account).await?;
+    if let Some(badge) = super::bughunter::badge(tx, account).await? {
+        social_badges.push(badge);
+    }
     Ok(PublicBadges {
         ranked_season,
         ranked_standings,

@@ -213,8 +213,8 @@ the handle.
   gateway's column), drawn as `handle.rs` draws it (`7` is `0007`, `0x10000`
   is `10000`, `profile::tag_text`). It changes only when an administrator
   sets another one ([administration](administration.md) §"Gateways, tokens
-  and tags"): chat on a gateway is keyed by it, so earlier whisper threads
-  are gone after the change. A registered account draws its tag with its
+  and tags") before the first Central chat device registration. Older gateway
+  whispers stay under the previous tag pair. A registered account draws its tag with its
   reservation, at random (operating-system randomness, rejection-sampled)
   from `REGISTERED_TAG_FLOOR = 0x1000` to `0xffff` while fewer than half of
   those are taken, then from `[16f, 256f - 1]`, and so on to `i32::MAX`
@@ -435,6 +435,10 @@ the page sends it with `credentials: "omit"`.
 
 The native listener refuses all three (`Rejected`): making a code and
 choosing a name in the client are M6.
+
+On `OwnBadges` and `PublicProfile`, `X-Baylee-Badges: 2` opts into the
+[Bughunter counter](bughunter.md#profile-protocol). A client without that
+capability receives the original badge vocabulary.
 
 A request is refused (403, `request not permitted`) unless all of these hold.
 Each header is compared byte for byte and must appear exactly once.

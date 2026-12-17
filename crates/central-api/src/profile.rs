@@ -304,6 +304,12 @@ pub struct PublicPicture {
     pub moving: bool,
 }
 
+/// Clients accepting newer social badges opt in on profile reads. Older
+/// clients reject an entire profile when they see an unfamiliar badge kind.
+pub const BADGES_HEADER: &str = "x-baylee-badges";
+/// Version 2 adds the Bughunter counter to the original Recruiter track.
+pub const BADGES_VERSION: &str = "2";
+
 /// Ranked and permanent badge showcase shared by overview and public profiles.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

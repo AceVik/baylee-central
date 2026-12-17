@@ -1312,6 +1312,16 @@ Since 25.11.2026 report tokens use the same routes and more
 of them is asked for before its body is read. Metadata over 64 KiB is `413`
 (it was `401`).
 
+Before enabling [signed-in bug submissions](reports.md#signed-in-bug-submissions),
+complete the separate [privacy review](../legal/README.md) and publish
+the approved notice, including the website translations. For the rollout,
+apply migration 000066 and the current runtime grants, then deploy Central
+before enabling the official gateway to send `bughunter`. Older listeners
+reject unknown metadata fields. For a rollback, stop sending the field
+first. Keep request bodies and session identifiers out of logs. The
+[Bughunter](bughunter.md) counter uses the database clock and needs no
+historical import.
+
 The browser listener adds `POST /api/v1/reports/{id}/client|record` for an
 administrator's page, with every check of `POST /api/v1`, 120 a minute per
 address; the answer is the gzip as stored. The proxy compresses the JSON
