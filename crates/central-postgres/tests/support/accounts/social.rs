@@ -7,6 +7,8 @@ use central_api::social::{
 use central_postgres::Session;
 use sea_orm::{ConnectionTrait, DatabaseConnection};
 
+mod tags;
+
 async fn list(store: &AccountStore, token: &Token) -> Vec<Contact> {
     match store
         .social(Session::Native(token), Request::Contacts)
@@ -57,6 +59,7 @@ pub(super) async fn run(store: &AccountStore, operator: &DatabaseConnection, key
     assert_eq!(list(store, &alice).await[0].relation, Relation::Outgoing);
     assert_eq!(list(store, &bob).await[0].relation, Relation::Incoming);
     assert_eq!(list(store, &carol).await, []);
+    tags::pending(store, operator, [a, b, c], [&alice, &bob]).await;
     assert!(change(store, &alice, bt, Action::Accept).await.is_err());
     assert!(change(store, &carol, bt, Action::Accept).await.is_err());
     change(store, &bob, at, Action::Accept).await.unwrap();
