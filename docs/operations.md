@@ -1317,13 +1317,15 @@ of them is asked for before its body is read. Metadata over 64 KiB is `413`
 Before enabling [signed-in bug submissions](reports.md#signed-in-bug-submissions),
 complete the separate [privacy review](../legal/README.md) and publish
 the approved notice, including the website translations. For the rollout,
-apply migrations 000066 and 000067 and the current runtime grants, then deploy Central
+apply migrations 000066 through 000068 and the current runtime grants, then deploy Central
 before enabling the official gateway to send `bughunter`. Older listeners
 reject unknown metadata fields. For a rollback, stop sending the field
 first. Keep request bodies and session identifiers out of logs. The
 [Bughunter](bughunter.md) counter uses the database clock. Its optional
 [reviewed 2026 baseline and rewards](bughunter-provisioning.md) require a
-separate offline role. Keep that role away from the service login.
+separate offline role. Reapply `ops/bughunter-importer-grants.sql` as
+schema owner after migration 000068 to enable the optional HEVC import.
+Keep that role away from the service login.
 
 The browser listener adds `POST /api/v1/reports/{id}/client|record` for an
 administrator's page, with every check of `POST /api/v1`, 120 a minute per

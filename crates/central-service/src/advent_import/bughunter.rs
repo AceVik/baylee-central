@@ -3,7 +3,7 @@
 //! account data. Check mode and write mode run the same validation.
 use super::{Art, Connection, Image, Kind, MAX_ART_BYTES, connect, inspect, paths, read, verified};
 use crate::{ai_players::uuid_bytes, production::MAX_SETTINGS};
-use central_postgres::advent_import::bughunter::{MAX_TOTALS, Totals, publish};
+use central_postgres::advent_import::bughunter::{MAX_TOTALS, Totals, Variants, publish_variants};
 use serde::{
     Deserialize, Deserializer,
     de::{Error as _, MapAccess, SeqAccess, Visitor, value::MapAccessDeserializer},
@@ -147,7 +147,7 @@ fn documents(mut input: impl Read) -> Result<(Operator, Vec<Totals>), ()> {
     Ok((operator, batch.totals))
 }
 
-fn art(root: &Path, worker: &Path, image: Image, kind: Kind) -> Result<Art, ()> {
+fn art(root: &Path, worker: &Path, image: Image, kind: Kind) -> Result<Variants, ()> {
     let bytes = verified(root, &image.path, &image.sha256, MAX_ART_BYTES as usize)?;
     let artwork = movie::split(&bytes).ok_or(())?;
     let dimensions = inspect(worker, &artwork.still)?;
@@ -158,17 +158,19 @@ fn art(root: &Path, worker: &Path, image: Image, kind: Kind) -> Result<Art, ()> 
     if dimensions != expected || !artwork.valid(dimensions) {
         return Err(());
     }
-    Ok(Art {
+    let (bytes, hevc) = artwork.carriers().ok_or(())?;
+    let avif = Art {
         mat_framing: image.mat_framing,
         kind: Some(kind),
         tier: tier.into(),
         title: image.title,
         dimensions,
         bytes,
-    })
+    };
+    Ok(Variants { avif, hevc })
 }
 
-fn catalog(pack_root: &Path) -> Result<(Art, Art), ()> {
+fn catalog(pack_root: &Path) -> Result<(Variants, Variants), ()> {
     let (root, worker) = paths(pack_root)?;
     let bytes = read(&root, Path::new("catalog.json"), 64 * 1024)?;
     let mut reader = serde_json::Deserializer::from_slice(&bytes);
@@ -184,7 +186,7 @@ async fn provision(apply: bool) -> Result<(usize, u64, bool), ()> {
     let (operator, rows) = documents(std::io::stdin().lock())?;
     let artwork = operator.pack_root.as_deref().map(catalog).transpose()?;
     let db = connect(operator.database).await?;
-    let outcome = publish(&db, &rows, artwork, apply).await;
+    let outcome = publish_variants(&db, &rows, artwork, apply).await;
     db.close().await.map_err(|_| ())?;
     Ok((
         rows.len(),

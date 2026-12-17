@@ -11,7 +11,7 @@ pub mod bughunter;
 mod ranked;
 pub use ranked::RankedCatalog;
 
-/// A private still WebP validated by the isolated picture worker.
+/// A private WebP whose still was validated by the isolated picture worker.
 pub struct Art {
     /// Optional per-image composition for a playmat.
     pub mat_framing: Option<MatFraming>,
@@ -23,7 +23,7 @@ pub struct Art {
     pub title: Text,
     /// Decoder-confirmed pixel width and height.
     pub dimensions: [u32; 2],
-    /// Original metadata-free bytes.
+    /// Complete default representation, including an optional AVIF animation.
     pub bytes: Vec<u8>,
 }
 
@@ -44,11 +44,18 @@ fn text_ok(text: &Text, limit: usize) -> bool {
         .all(|s| !s.trim().is_empty() && s.len() <= limit && !s.chars().any(char::is_control))
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
 enum Source {
     Advent,
     Ranked,
-    BugHunter,
+    BugHunter(Option<Vec<u8>>),
+}
+
+fn identity(bytes: &[u8]) -> Result<(i32, [u8; 32]), StoreError> {
+    if bytes.is_empty() || bytes.len() > MAX_ART_BYTES as usize {
+        return Err(StoreError::InvalidConfig);
+    }
+    let size = i32::try_from(bytes.len()).map_err(|_| StoreError::InvalidConfig)?;
+    Ok((size, Sha256::digest(bytes).into()))
 }
 
 async fn store_art(tx: &DatabaseTransaction, art: Art, source: Source) -> Result<Uuid, StoreError> {
@@ -56,8 +63,6 @@ async fn store_art(tx: &DatabaseTransaction, art: Art, source: Source) -> Result
     if ![width, height]
         .into_iter()
         .all(|side| (1..=4096).contains(&side))
-        || art.bytes.is_empty()
-        || art.bytes.len() > MAX_ART_BYTES as usize
         || !text_ok(&art.title, 160)
         || !matches!(art.tier.as_str(), "standard" | "special" | "finale")
         || (art.kind.is_none() && art.tier != "standard")
@@ -70,12 +75,11 @@ async fn store_art(tx: &DatabaseTransaction, art: Art, source: Source) -> Result
         }
         framing.validate().map_err(|_| StoreError::InvalidConfig)?;
     }
-    let size = i32::try_from(art.bytes.len()).map_err(|_| StoreError::InvalidConfig)?;
+    let (size, digest) = identity(&art.bytes)?;
     let width = i32::try_from(width).map_err(|_| StoreError::InvalidConfig)?;
     let height = i32::try_from(height).map_err(|_| StoreError::InvalidConfig)?;
-    let digest = Sha256::digest(&art.bytes).to_vec();
     let mut keys = vec![
-        digest.into(),
+        digest.to_vec().into(),
         art.kind.map_or("hero", Kind::as_str).into(),
         art.tier.into(),
         art.title.de.into(),
@@ -88,10 +92,27 @@ async fn store_art(tx: &DatabaseTransaction, art: Art, source: Source) -> Result
     values.push(art.bytes.into());
     // The calendar-only role uses the immutable source default. Explicitly setting a
     // source is a separate column grant available only to the private catalog operator.
-    let (column, value, family) = match source {
-        Source::Advent => ("", "", "advent"),
-        Source::Ranked => (",source", ",'ranked'", "ranked"),
-        Source::BugHunter => (",source", ",'bughunter'", "bughunter"),
+    let calendar = matches!(source, Source::Advent);
+    let (column, value, verify) = match source {
+        Source::Advent => ("", "", "source='advent'"),
+        Source::Ranked => (",source", ",'ranked'", "source='ranked'"),
+        Source::BugHunter(hevc) => {
+            let (size, hash) = hevc.as_deref().map(identity).transpose()?.unzip();
+            if hash == Some(digest) {
+                return Err(StoreError::InvalidConfig);
+            }
+            let hash = hash.map(|bytes| bytes.to_vec());
+            // Only this role can provide a second payload. Check the nullable
+            // identity on every replay, including removal of an existing variant.
+            values.extend([Value::from(hevc), size.into(), hash.clone().into()]);
+            keys.extend([Value::from(size), hash.into()]);
+            (
+                ",source,hevc_content,hevc_size,hevc_digest",
+                ",'bughunter',$10,$11,$12",
+                "source='bughunter' AND hevc_size IS NOT DISTINCT FROM $9::integer
+                 AND hevc_digest IS NOT DISTINCT FROM $10::bytea",
+            )
+        }
     };
     let insert = format!("INSERT INTO central_identity.advent_art(digest,kind,tier,title_de,title_en,size,width,height,mime,content{column})
         VALUES($1,$2,$3,$4,$5,$6,$7,$8,'image/webp',$9{value}) ON CONFLICT(digest) DO NOTHING");
@@ -100,11 +121,19 @@ async fn store_art(tx: &DatabaseTransaction, art: Art, source: Source) -> Result
         .await
         .map_err(|_| StoreError::Unavailable)?
         .rows_affected();
-    keys.push(family.into());
-    let id: Uuid = tx.query_one_raw(sql("SELECT id FROM central_identity.advent_art WHERE digest=$1 AND kind=$2 AND tier=$3 AND title_de=$4
-        AND title_en=$5 AND size=$6 AND width=$7 AND height=$8 AND source=$9 AND mime='image/webp'",keys)).await
-        .map_err(|_|StoreError::Unavailable)?.ok_or(StoreError::InvalidConfig)?.try_get("","id").map_err(|_|StoreError::Unavailable)?;
-    if source != Source::Advent && inserted == 0 {
+    let select = format!(
+        "SELECT id FROM central_identity.advent_art
+        WHERE digest=$1 AND kind=$2 AND tier=$3 AND title_de=$4 AND title_en=$5
+          AND size=$6 AND width=$7 AND height=$8 AND mime='image/webp' AND {verify}"
+    );
+    let id: Uuid = tx
+        .query_one_raw(sql(&select, keys))
+        .await
+        .map_err(|_| StoreError::Unavailable)?
+        .ok_or(StoreError::InvalidConfig)?
+        .try_get("", "id")
+        .map_err(|_| StoreError::Unavailable)?;
+    if !calendar && inserted == 0 {
         ranked::check_framing(tx, id, art.mat_framing.as_ref()).await?;
     } else if let Some(framing) = art.mat_framing {
         store_framing(tx, id, &framing).await?;
@@ -138,6 +167,7 @@ async fn check_role(tx: &DatabaseTransaction) -> Result<(), StoreError> {
          AND pg_has_role(current_user,'central_advent_importer','USAGE')
          AND NOT has_schema_privilege(current_user,'central_identity','CREATE')
          AND NOT has_column_privilege(current_user,'central_identity.advent_art','content','SELECT')
+         AND NOT has_column_privilege(current_user,'central_identity.advent_art','hevc_content','SELECT,INSERT')
          AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
              WHERE n.nspname='central_identity' AND c.relkind IN ('r','p') AND (
                has_table_privilege(current_user,c.oid,'DELETE,TRUNCATE,TRIGGER,MAINTAIN')

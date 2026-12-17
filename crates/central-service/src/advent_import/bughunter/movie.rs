@@ -19,6 +19,29 @@ impl Artwork<'_> {
                 .hevc
                 .is_none_or(|file| hevc::check(file, dimensions).is_some())
     }
+
+    // The operator may carry both movies. Only single-movie files reach
+    // storage. Rewriting the RIFF size preserves the legacy AVIF digest.
+    pub(super) fn carriers(self) -> Option<(Vec<u8>, Option<Vec<u8>>)> {
+        let hevc = match self.hevc {
+            Some(movie) => Some(carrier(self.still.clone(), b"BHVC", movie)?),
+            None => None,
+        };
+        Some((carrier(self.still, b"BAV1", self.avif)?, hevc))
+    }
+}
+
+fn carrier(mut still: Vec<u8>, code: &[u8; 4], movie: &[u8]) -> Option<Vec<u8>> {
+    let size = u32::try_from(movie.len()).ok()?;
+    still.extend_from_slice(code);
+    still.extend_from_slice(&size.to_le_bytes());
+    still.extend_from_slice(movie);
+    if size % 2 == 1 {
+        still.push(0);
+    }
+    let length = u32::try_from(still.len().checked_sub(8)?).ok()?;
+    still.get_mut(4..8)?.copy_from_slice(&length.to_le_bytes());
+    Some(still)
 }
 
 fn le_size(bytes: &[u8]) -> Option<usize> {
