@@ -68,12 +68,35 @@ async fn by_tag(db: &impl ConnectionTrait, tag: u32) -> Result<Option<QueryResul
 /// All social mutations lock affected accounts in ascending UUID order. This also
 /// serializes quotas and account deletion without opposing-contact deadlocks.
 pub(super) async fn lock_accounts(db: &impl ConnectionTrait, ids: Vec<Uuid>) -> Result<(), Error> {
-    db.query_all_raw(statement(
-        "SELECT id FROM central_identity.accounts WHERE id = ANY($1) ORDER BY id FOR UPDATE",
-        vec![ids.into()],
-    ))
-    .await
-    .map_err(unavailable)?;
+    lock_tagged_accounts(db, ids, None).await
+}
+
+/// A tag may change between resolving it and taking the UUID-ordered locks.
+/// Check the exact target in the locked rows, including after a wait for a
+/// concurrent rename. Do not silently retarget a write to either account.
+async fn lock_tagged_accounts(
+    db: &impl ConnectionTrait,
+    ids: Vec<Uuid>,
+    expected: Option<(Uuid, u32)>,
+) -> Result<(), Error> {
+    let rows = db
+        .query_all_raw(statement(
+            "SELECT id, tag FROM central_identity.accounts WHERE id = ANY($1) ORDER BY id FOR UPDATE",
+            vec![ids.into()],
+        ))
+        .await
+        .map_err(unavailable)?;
+    if let Some((id, tag)) = expected {
+        let tag = i32::try_from(tag).map_err(|_| Error::Rejected)?;
+        for row in &rows {
+            if row.try_get::<Uuid>("", "id").map_err(unavailable)? == id
+                && row.try_get::<Option<i32>>("", "tag").map_err(unavailable)? == Some(tag)
+            {
+                return Ok(());
+            }
+        }
+        return Err(Error::Rejected);
+    }
     Ok(())
 }
 
@@ -248,7 +271,7 @@ async fn contact_change(
     if me == other {
         return Err(Error::Rejected);
     }
-    lock_accounts(tx, vec![me, other]).await?;
+    lock_tagged_accounts(tx, vec![me, other], Some((other, tag))).await?;
     caller(tx, session, true).await?;
     let changed = contacts::change(tx, me, other, change).await?;
     Ok(Concerns {

@@ -1,6 +1,6 @@
 use super::{
     ChatResponse, ConnectionTrait, Error, Session, Uuid, account_tag, by_tag, caller, decode,
-    lock_accounts, rejected, statement, unavailable,
+    rejected, statement, unavailable,
 };
 use central_api::chat::{Header, MAX_CIPHERTEXT, MAX_DELIVERIES, Sealed};
 use central_crypto::chat::{Envelope, b64};
@@ -122,22 +122,29 @@ pub(super) async fn send(
     if parsed.header.from != own {
         return Err(Error::Rejected);
     }
-    let accounts = if let Some(group) = conv.strip_prefix("grp:") {
-        super::super::groups::recipients(db, group, me).await?
+    let (accounts, addressed) = if let Some(group) = conv.strip_prefix("grp:") {
+        (super::super::groups::recipients(db, group, me).await?, None)
     } else {
-        let peer = by_tag(db, partner(conv, &own)?)
+        let tag = partner(conv, &own)?;
+        let peer = by_tag(db, tag)
             .await?
-            .ok_or(Error::Rejected)?;
-        vec![me, peer.try_get::<Uuid>("", "id").map_err(unavailable)?]
+            .ok_or(Error::Rejected)?
+            .try_get::<Uuid>("", "id")
+            .map_err(unavailable)?;
+        (vec![me, peer], Some((peer, tag)))
     };
-    lock_accounts(db, accounts.clone()).await?;
+    super::super::lock_tagged_accounts(db, accounts.clone(), addressed).await?;
     caller(db, session, true).await?;
-    if conv.starts_with("dm:") {
-        authorize(db, me, accounts[1]).await?;
+    if let Some((peer, _)) = addressed {
+        authorize(db, me, peer).await?;
     }
-    let key = db.query_one_raw(statement("SELECT d.ik FROM central_identity.chat_devices d JOIN central_identity.accounts a ON a.id = d.account_id WHERE d.account_id = $1 AND d.fingerprint = $2 AND d.vault_epoch = a.vault_epoch",
+    let key = db.query_one_raw(statement("SELECT d.ik, a.tag FROM central_identity.chat_devices d JOIN central_identity.accounts a ON a.id = d.account_id WHERE d.account_id = $1 AND d.fingerprint = $2 AND d.vault_epoch = a.vault_epoch",
         vec![me.into(), parsed.header.dev.clone().into()],
     )).await.map_err(unavailable)?.ok_or(Error::Rejected)?;
+    let tag: i32 = key.try_get("", "tag").map_err(unavailable)?;
+    if format!("{tag:04x}") != own {
+        return Err(Error::Rejected);
+    }
     let ik: Vec<u8> = key.try_get("", "ik").map_err(unavailable)?;
     central_crypto::chat::verify_message(&ik.try_into().map_err(unavailable)?, &parsed.envelope())
         .map_err(rejected)?;

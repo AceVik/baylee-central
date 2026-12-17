@@ -107,12 +107,21 @@ async fn mutation(
 }
 
 pub(super) async fn wait_for_account_lock(operator: &DatabaseConnection) {
+    wait_for_runtime_lock(
+        operator,
+        "SELECT a.id FROM central_identity.accounts a JOIN central_identity.sessions s",
+    )
+    .await;
+}
+
+pub(super) async fn wait_for_runtime_lock(operator: &DatabaseConnection, marker: &str) {
     tokio::time::timeout(Duration::from_secs(5), async {
         loop {
-            let row = operator.query_one_raw(Statement::from_string(DbBackend::Postgres,
+            let row = operator.query_one_raw(Statement::from_sql_and_values(DbBackend::Postgres,
                 "SELECT EXISTS(SELECT 1 FROM pg_catalog.pg_stat_activity WHERE datname=current_database()
                  AND usename='central_runtime' AND wait_event_type='Lock'
-                 AND query LIKE '%SELECT a.id FROM central_identity.accounts a JOIN central_identity.sessions s%') AS waiting"
+                 AND strpos(query, $1) > 0) AS waiting",
+                vec![marker.into()],
             )).await.unwrap().unwrap();
             if row.try_get::<bool>("", "waiting").unwrap() { break; }
             tokio::time::sleep(Duration::from_millis(10)).await;

@@ -132,18 +132,19 @@ pub(super) async fn dispatch(
         )),
         GroupRequest::Change { id: text, change } => {
             let group = lock(db, id(&text)?, me).await?;
-            let target = match &change {
+            let addressed = match &change {
                 Change::Invite { tag }
                 | Change::Withdraw { tag }
                 | Change::Remove { tag }
                 | Change::Transfer { tag }
-                | Change::SetAdmin { tag, .. } => Some(
+                | Change::SetAdmin { tag, .. } => Some((
                     by_tag(db, *tag)
                         .await?
                         .ok_or(Error::Rejected)?
                         .try_get::<Uuid>("", "id")
                         .map_err(unavailable)?,
-                ),
+                    *tag,
+                )),
                 Change::Rename { .. }
                 | Change::SetDescription { .. }
                 | Change::RemovePicture
@@ -152,8 +153,9 @@ pub(super) async fn dispatch(
             };
             let mut accounts: Vec<Uuid> =
                 group.members.iter().map(|member| member.account).collect();
+            let target = addressed.map(|(id, _)| id);
             accounts.extend(target);
-            lock_accounts(db, accounts).await?;
+            super::lock_tagged_accounts(db, accounts, addressed).await?;
             caller(db, session, true).await?;
             let concerned = change::apply(db, &group, me, target, change).await?;
             Ok((GroupResponse::Done, Concerns::social_of(concerned)))

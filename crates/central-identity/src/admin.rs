@@ -151,8 +151,9 @@ impl IdentityService {
         account: [u8; 16],
         tag: u32,
     ) -> Result<Response, Error> {
-        self.store.set_tag(cookie, account, tag).await?;
+        let concerns = self.store.set_tag_concerning(cookie, account, tag).await?;
         self.live.retagged(&account, tag);
+        self.tell(&concerns);
         Ok(Response::Done)
     }
 

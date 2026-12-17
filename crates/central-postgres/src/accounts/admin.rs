@@ -4,7 +4,7 @@
 //! queries name their columns and never read a credential, a wrapper or a
 //! document.
 use super::tokens::{LIVE_TOKEN, STATE, TOKEN_COLUMNS, metadata, state, token_info};
-use super::{AccountStore, Error, Session, Token, statement, username};
+use super::{AccountStore, Error, Session, Token, live::Concerns, statement, username};
 use central_api::admin::{
     ACCOUNT_LIST, AccountQuery, AccountState, AdminAccount, AdminGateway, AuditEvent, NamedAccount,
     NamedGateway, OwnedGateway, PAGE, RankedHosting, TokenEvent,
@@ -952,6 +952,22 @@ impl AccountStore {
     /// tag another account holds or an account already enrolled in Central chat;
     /// storage failure. Existing chat identities keep their signed public tag.
     pub async fn set_tag(&self, browser: &Token, target: [u8; 16], tag: u32) -> Result<(), Error> {
+        self.set_tag_concerning(browser, target, tag)
+            .await
+            .map(drop)
+    }
+
+    /// Like [`Self::set_tag`], also returning the pending contacts and group
+    /// peers whose view needs refreshing beyond the live friends list.
+    ///
+    /// # Errors
+    /// As [`Self::set_tag`]. No notification precedes the commit.
+    pub async fn set_tag_concerning(
+        &self,
+        browser: &Token,
+        target: [u8; 16],
+        tag: u32,
+    ) -> Result<Concerns, Error> {
         if !valid_tag(tag) {
             return Err(Error::Rejected);
         }
@@ -970,7 +986,8 @@ impl AccountStore {
             .try_get("", "tag")
             .map_err(|_| Error::Unavailable)?;
         if before == Some(tag) {
-            return tx.commit().await.map_err(|_| Error::Unavailable);
+            tx.commit().await.map_err(|_| Error::Unavailable)?;
+            return Ok(Concerns::default());
         }
         let taken = tx
             .query_one_raw(statement(
@@ -1017,7 +1034,31 @@ impl AccountStore {
         ))
         .await
         .map_err(|_| Error::Unavailable)?;
-        tx.commit().await.map_err(|_| Error::Unavailable)
+        // A pending request is addressed by tag on both sides, but neither
+        // party is yet in the other's presence list. As in groups::snapshot,
+        // an invitee can see only their inviter. These are bounded by the
+        // account's request and membership limits.
+        let rows = tx
+            .query_all_raw(statement(
+                "SELECT CASE WHEN low = $1 THEN high ELSE low END AS peer
+                 FROM central_identity.social_contacts
+                 WHERE NOT accepted AND (low = $1 OR high = $1)
+                 UNION
+                 SELECT peer.account_id FROM central_identity.chat_members mine
+                 JOIN central_identity.chat_members peer ON peer.group_id = mine.group_id
+                 WHERE mine.account_id = $1 AND peer.account_id <> $1
+                 AND (peer.accepted OR peer.inviter = $1)",
+                vec![target.into()],
+            ))
+            .await
+            .map_err(|_| Error::Unavailable)?;
+        let peers = rows
+            .iter()
+            .map(|row| row.try_get::<Uuid>("", "peer"))
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|_| Error::Unavailable)?;
+        tx.commit().await.map_err(|_| Error::Unavailable)?;
+        Ok(Concerns::social_of(peers))
     }
 
     /// Grant or remove the administrator role of `target` for the

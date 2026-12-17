@@ -18,7 +18,7 @@ impl Entropy for Draw {
     }
 }
 
-async fn call(
+pub(super) async fn call(
     store: &AccountStore,
     token: &Token,
     request: ChatRequest,
@@ -32,7 +32,7 @@ async fn call(
     }
 }
 
-fn registration(key: &DeviceSecrets, tag: u32) -> DeviceRegistration {
+pub(super) fn registration(key: &DeviceSecrets, tag: u32) -> DeviceRegistration {
     let p = key.public(&format!("{tag:04x}")).unwrap();
     DeviceRegistration {
         ik: url::encode(&p.ik),

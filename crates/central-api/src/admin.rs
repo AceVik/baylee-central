@@ -110,10 +110,10 @@ pub enum AdminRequest {
         /// The token's id.
         token: [u8; 16],
     },
-    /// Give an enrolled account another tag: a change. The tag stays unique
-    /// at Central (`Conflict` when another account holds it), so the handle
-    /// `Name#tag` stays unique; gateways take it at the account's next
-    /// sign-in there. The same tag again is `Done` and writes nothing.
+    /// Give an enrolled account another tag before its first chat device
+    /// registration. A taken tag or an existing chat identity gives
+    /// `Conflict`. Gateways take the new tag at the account's next sign-in.
+    /// The same tag again is `Done` and writes nothing.
     SetTag {
         /// The account's id.
         account: [u8; 16],

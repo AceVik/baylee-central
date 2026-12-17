@@ -174,15 +174,22 @@ writes its audit event in its transaction; reads do not.
   (the column's unique index; a taken tag is `Conflict`), so `Name#tag` does. The event's
   `detail` holds `{"from": old, "to": new}`, numbers only. Gateways take the
   new tag into their projection at the account's next sign-in there
-  (Baylee's `take_profile`). **Earlier whisper threads are gone for the
-  account after the change:** a gateway names a whisper after both tags
-  (`dm:<tagA>:<tagB>`, Baylee's `docs/protocol.md` §"Conversations and who
-  is in them"), so the new tag starts new threads, and the old ones are
-  found under neither participant's new pair; the chat archive's device
-  records name the tag too (Baylee's `docs/central-chat-sync.md` §"Key
-  ownership and local migration"). The confirmation dialog says so before
-  the change. Re-keying the old threads when a gateway's `take_profile` sees
-  a changed tag is not built (an open point).
+  (Baylee's `take_profile`). The operation returns `Conflict` if the account
+  has registered a Central chat device, including in an earlier vault epoch.
+  Device signatures, trust records and conversation IDs bind that tag. Setting
+  the same tag is always idempotent for an authorized administrator.
+  Before chat enrollment, changing a tag preserves pending requests and
+  friendships by account ID. Connected friends, pending contacts and group
+  peers who can see that tag receive a refresh. Older gateway whisper threads
+  remain addressed to the previous tag pair.
+
+  Use the administration interface for a tag change. Direct database writes
+  bypass the signed-device guard, audit and session notifications. A client
+  holding the former tag can still read its account's contacts. For a first
+  device registration, refresh the profile by signing out and in so the client
+  signs the current tag locally. Never request private keys, edit a device
+  signature or delete a device as a repair. Deletion cascades to ciphertext
+  and delivery records.
 
 The runtime has `INSERT` and `UPDATE (enabled, ranked_verified)` on `gateway_approvals`
 (never `DELETE`) and `SELECT, INSERT, UPDATE (revoked_at, last_used_at)` on
