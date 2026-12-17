@@ -149,13 +149,13 @@ fn documents(mut input: impl Read) -> Result<(Operator, Vec<Totals>), ()> {
 
 fn art(root: &Path, worker: &Path, image: Image, kind: Kind) -> Result<Art, ()> {
     let bytes = verified(root, &image.path, &image.sha256, MAX_ART_BYTES as usize)?;
-    let (still, sequence) = movie::split(&bytes).ok_or(())?;
-    let dimensions = inspect(worker, &still)?;
+    let artwork = movie::split(&bytes).ok_or(())?;
+    let dimensions = inspect(worker, &artwork.still)?;
     let (expected, tier) = match kind {
         Kind::Sleeve => ([750, 1050], "special"),
         Kind::Playmat => ([1800, 720], "finale"),
     };
-    if dimensions != expected || !movie::valid(sequence, dimensions) {
+    if dimensions != expected || !artwork.valid(dimensions) {
         return Err(());
     }
     Ok(Art {
