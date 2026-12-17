@@ -22,6 +22,10 @@ impl table::HostResponse {
             Self::Confirmed { worn, .. } => worn.omit_framing(),
             Self::Asset { page } => page.asset.mat_framing = None,
             Self::Cached { asset } => asset.mat_framing = None,
+            Self::Variants { asset, hevc } => {
+                asset.mat_framing = None;
+                omit(hevc);
+            }
             Self::Closed => {}
         }
     }
@@ -51,6 +55,10 @@ impl Response {
             }
             Self::Asset { page } => page.asset.mat_framing = None,
             Self::Cached { asset } => asset.mat_framing = None,
+            Self::Variants { asset, hevc } => {
+                asset.mat_framing = None;
+                omit(hevc);
+            }
             Self::Puzzle { .. }
             | Self::Hint { .. }
             | Self::NoCalendar { .. }
