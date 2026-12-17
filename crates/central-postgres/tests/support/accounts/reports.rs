@@ -932,6 +932,14 @@ async fn grants(operator: &DatabaseConnection) {
             "GRANT EXECUTE ON FUNCTION central_identity.record_bughunter(uuid,bytea,bytea) TO central_runtime",
         ),
         (
+            "GRANT EXECUTE ON FUNCTION central_identity.stage_bughunter_legacy(uuid,bigint) TO central_runtime",
+            "REVOKE EXECUTE ON FUNCTION central_identity.stage_bughunter_legacy(uuid,bigint) FROM central_runtime",
+        ),
+        (
+            "GRANT SELECT ON central_identity.bughunter_legacy TO central_runtime",
+            "REVOKE SELECT ON central_identity.bughunter_legacy FROM central_runtime",
+        ),
+        (
             "GRANT UPDATE (text) ON central_identity.reports TO central_runtime",
             "REVOKE UPDATE (text) ON central_identity.reports FROM central_runtime",
         ),
@@ -967,6 +975,9 @@ async fn grants(operator: &DatabaseConnection) {
     for statement in [
         "SELECT receipt FROM central_identity.bughunter_receipts",
         "DELETE FROM central_identity.bughunter_receipts",
+        "SELECT account_id FROM central_identity.bughunter_legacy",
+        "SELECT art_id FROM central_identity.bughunter_catalog",
+        "SELECT central_identity.stage_bughunter_legacy(uuidv7(),1)",
         "UPDATE central_identity.reports SET text = 'rewritten'",
         "UPDATE central_identity.report_parts SET gzip = '\\x1f8b00'",
         "DELETE FROM central_identity.report_audit",

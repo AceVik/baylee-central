@@ -22,7 +22,7 @@ mod reports_import;
 mod restore;
 
 /// Every mode, in the order the usage names them; `--modes` prints them.
-const MODES: [&str; 20] = [
+const MODES: [&str; 22] = [
     "--dev",
     "--dev-accounts-stdin",
     "--accounts-stdin",
@@ -39,6 +39,8 @@ const MODES: [&str; 20] = [
     "--import-reports-stdin",
     "--advent-import-stdin",
     "--ranked-cosmetics-import-stdin",
+    "--bughunter-2026-check-stdin",
+    "--bughunter-2026-import-stdin",
     "--cards-ingest-stdin",
     "--generate-secrets",
     "--generate-token-key",
@@ -76,6 +78,8 @@ async fn main() -> ExitCode {
         Some("--import-reports-stdin") => return reports_import::run().await,
         Some("--advent-import-stdin") => return advent_import::run().await,
         Some("--ranked-cosmetics-import-stdin") => return advent_import::ranked::run().await,
+        Some("--bughunter-2026-check-stdin") => return advent_import::bughunter::run(false).await,
+        Some("--bughunter-2026-import-stdin") => return advent_import::bughunter::run(true).await,
         Some("--cards-ingest-stdin") => return cards_ingest::run().await,
         Some("--check-accounts-stdin") => return production::run_check(),
         Some("--generate-secrets") => return production::generate_secrets(),

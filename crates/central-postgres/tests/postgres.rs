@@ -194,7 +194,7 @@ async fn verify_migrations(operator: &sea_orm::DatabaseConnection) {
             "SELECT count(*)::bigint AS value FROM seaql_migrations"
         )
         .await,
-        64
+        65
     );
 
     history_as_sea_orm_left_it(operator).await;
@@ -330,6 +330,12 @@ async fn history_as_sea_orm_left_it(operator: &sea_orm::DatabaseConnection) {
     // The history has the shape sea-orm-migration 2.0.4 gave it, so a database
     // that crate migrated is read by this runner as it was written.
     assert_seaql_table_shape(operator).await;
+    revert_to_pre_presence(operator).await;
+    central_migration::apply(operator).await.unwrap();
+    assert_reapplied_suffix(operator).await;
+}
+
+async fn revert_to_pre_presence(operator: &sea_orm::DatabaseConnection) {
     // Rebuild the suffix over the pre-presence schema. Older files would fail if run twice.
     // 000056 and 000057 change only tables dropped here (`ranked_seasons`, `ai_settings`),
     // so neither needs an undo of its own; 000058's table and its two indexes on
@@ -338,7 +344,10 @@ async fn history_as_sea_orm_left_it(operator: &sea_orm::DatabaseConnection) {
     undo_runner_tokens(operator).await;
     operator
         .execute_unprepared(
-            "DROP FUNCTION central_identity.record_bughunter(uuid, bytea, bytea);
+            "DROP FUNCTION central_identity.stage_bughunter_legacy(uuid, bigint);
+             DROP TRIGGER check_bughunter_equip ON central_identity.cosmetic_equip_rights;
+             DROP FUNCTION central_identity.check_bughunter_equip();
+             DROP FUNCTION central_identity.record_bughunter(uuid, bytea, bytea);
              ALTER TABLE central_identity.reports DROP COLUMN bughunter_key;
              DROP VIEW central_identity.bughunter_totals;
              DROP TABLE central_identity.bughunter_receipts;
@@ -376,7 +385,9 @@ async fn history_as_sea_orm_left_it(operator: &sea_orm::DatabaseConnection) {
              DROP TRIGGER retire_advent_looks ON central_identity.ranked_matches;
              DROP FUNCTION central_identity.retire_advent_looks();
              DROP VIEW central_identity.cosmetic_collection;
-             DROP TABLE central_identity.ranked_cosmetic_steps,central_identity.ranked_cosmetic_unlocks,central_identity.ranked_cosmetic_catalog,central_identity.cosmetic_equip_rights,
+             DROP VIEW central_identity.bughunter_available;
+             DROP TABLE central_identity.bughunter_catalog, central_identity.bughunter_legacy,
+                        central_identity.ranked_cosmetic_steps,central_identity.ranked_cosmetic_unlocks,central_identity.ranked_cosmetic_catalog,central_identity.cosmetic_equip_rights,
                         central_identity.advent_table_outfits, central_identity.advent_table_looks, central_identity.advent_ranked_looks, central_identity.advent_entitlements,
                         central_identity.advent_solutions, central_identity.advent_doors, central_identity.advent_campaigns, central_identity.playmat_framing, central_identity.advent_art;
              DROP TABLE central_identity.ranked_clocks, central_identity.ranked_commands,
@@ -408,14 +419,16 @@ async fn history_as_sea_orm_left_it(operator: &sea_orm::DatabaseConnection) {
         )
         .await
         .unwrap();
-    central_migration::apply(operator).await.unwrap();
+}
+
+async fn assert_reapplied_suffix(operator: &sea_orm::DatabaseConnection) {
     assert_eq!(
         scalar(
             operator,
             "SELECT count(*)::bigint AS value FROM public.seaql_migrations"
         )
         .await,
-        64
+        65
     );
     assert_eq!(
         scalar(

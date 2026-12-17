@@ -50,6 +50,9 @@ const REQUIRED_GRANTS: &str = "WITH required(name, privileges, updatable) AS (VA
              ('friend_invites', ARRAY['SELECT','INSERT'], ARRAY['pending_account_id','pending_until','redeemed_by','redeemed_at','revoked_at']),
              ('bughunter_totals', ARRAY['SELECT'], NULL),
              ('bughunter_receipts', ARRAY[]::text[], NULL),
+             ('bughunter_legacy', ARRAY[]::text[], NULL),
+             ('bughunter_catalog', ARRAY[]::text[], NULL),
+             ('bughunter_available', ARRAY['SELECT'], NULL),
              ('chat_devices', ARRAY['SELECT','INSERT','DELETE'], NULL),
              ('chat_messages', ARRAY['SELECT','INSERT','DELETE'], NULL),
              ('chat_deliveries', ARRAY['SELECT','INSERT','DELETE'], NULL),
@@ -142,7 +145,7 @@ const REQUIRED_GRANTS: &str = "WITH required(name, privileges, updatable) AS (VA
                ('ranked_replicas', ARRAY['match_id','standby_id','standby_epoch','compatibility']),
                ('advent_solutions',ARRAY['account_id','year','door']),
                ('advent_entitlements',ARRAY['account_id','year','door','art_id']),
-               ('cosmetic_equip_rights',ARRAY['account_id','art_id','advent_id','league','division']),
+               ('cosmetic_equip_rights',ARRAY['account_id','art_id','advent_id','league','division','bughunter_id']),
                ('gateway_approvals', ARRAY['gateway_id','enabled']),
                ('report_tokens', ARRAY['name','digest','file','read','triage','purge','created_by','created_at','expires_at']),
                ('ai_runner_tokens', ARRAY['name','digest','created_by','created_at','expires_at']),
@@ -150,6 +153,7 @@ const REQUIRED_GRANTS: &str = "WITH required(name, privileges, updatable) AS (VA
                ('ranked_matches', ARRAY['season_id','format','account_a','account_b','commitment_a','commitment_b','host_id','ranked_epoch','origin']),
                ('ranked_tickets', ARRAY['account_id','request_id','season_id','format','commitment','queue_elo','replicable']))
              SELECT pg_catalog.has_function_privilege('central_identity.record_bughunter(uuid,bytea,bytea)', 'EXECUTE')
+               AND NOT pg_catalog.has_function_privilege('central_identity.stage_bughunter_legacy(uuid,bigint)', 'EXECUTE')
                AND NOT pg_catalog.has_function_privilege('central_identity.record_bughunter(uuid,bytea,bytea)', 'EXECUTE WITH GRANT OPTION')
                AND count(*) = (SELECT count(*) FROM required) AND bool_and(
                NOT pg_catalog.pg_has_role(c.relowner, 'USAGE')

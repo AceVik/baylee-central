@@ -115,6 +115,10 @@ fn run_suite(
             "CENTRAL_TEST_ADVENT_IMPORT_PASSWORD",
             &secrets.advent_importer,
         )
+        .env(
+            "CENTRAL_TEST_BUGHUNTER_IMPORT_PASSWORD",
+            &secrets.bughunter_importer,
+        )
         .env("CENTRAL_TEST_LEGACY_PASSWORD", &secrets.legacy)
         .env("CENTRAL_TEST_CA_PEM", tls.join("ca.pem"))
         .env("CENTRAL_TEST_WRONG_CA_PEM", tls.join("wrong.pem"));
@@ -123,7 +127,7 @@ fn run_suite(
     }
     let tests = Watched::start(&mut command, "PostgreSQL integration tests failed")?;
     let (status, stdout, stderr) = tests.finish(
-        Duration::from_secs(300),
+        Duration::from_mins(5),
         "PostgreSQL integration tests timed out",
     )?;
     let stdout = String::from_utf8_lossy(&stdout);

@@ -7,6 +7,7 @@ use sea_orm::{
 };
 use sha2::{Digest, Sha256};
 
+pub mod bughunter;
 mod ranked;
 pub use ranked::RankedCatalog;
 
@@ -47,6 +48,7 @@ fn text_ok(text: &Text, limit: usize) -> bool {
 enum Source {
     Advent,
     Ranked,
+    BugHunter,
 }
 
 async fn store_art(tx: &DatabaseTransaction, art: Art, source: Source) -> Result<Uuid, StoreError> {
@@ -89,6 +91,7 @@ async fn store_art(tx: &DatabaseTransaction, art: Art, source: Source) -> Result
     let (column, value, family) = match source {
         Source::Advent => ("", "", "advent"),
         Source::Ranked => (",source", ",'ranked'", "ranked"),
+        Source::BugHunter => (",source", ",'bughunter'", "bughunter"),
     };
     let insert = format!("INSERT INTO central_identity.advent_art(digest,kind,tier,title_de,title_en,size,width,height,mime,content{column})
         VALUES($1,$2,$3,$4,$5,$6,$7,$8,'image/webp',$9{value}) ON CONFLICT(digest) DO NOTHING");
@@ -101,7 +104,7 @@ async fn store_art(tx: &DatabaseTransaction, art: Art, source: Source) -> Result
     let id: Uuid = tx.query_one_raw(sql("SELECT id FROM central_identity.advent_art WHERE digest=$1 AND kind=$2 AND tier=$3 AND title_de=$4
         AND title_en=$5 AND size=$6 AND width=$7 AND height=$8 AND source=$9 AND mime='image/webp'",keys)).await
         .map_err(|_|StoreError::Unavailable)?.ok_or(StoreError::InvalidConfig)?.try_get("","id").map_err(|_|StoreError::Unavailable)?;
-    if source == Source::Ranked && inserted == 0 {
+    if source != Source::Advent && inserted == 0 {
         ranked::check_framing(tx, id, art.mat_framing.as_ref()).await?;
     } else if let Some(framing) = art.mat_framing {
         store_framing(tx, id, &framing).await?;

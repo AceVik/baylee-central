@@ -254,6 +254,8 @@ pub(super) async fn run(
     let rank_mat = super::ranked_collection::run(f).await;
     ranked(f, &home, &sleeve.clone().into(), &rank_mat).await;
     super::ranked_collection::remove_catalog(f).await;
+    let (event_sleeve, event_mat) = super::bughunter::run(f).await;
+    ranked(f, &home, &event_sleeve, &event_mat).await;
     casual(f, game, &home, &other, &mat).await;
     retention::run(f, &home, &f.alice, &mat).await;
     resume::run(f, game, &home, &other, &sleeve, &mat, keys).await;

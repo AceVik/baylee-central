@@ -3,6 +3,7 @@ use super::{AccountStore, DatabaseConnection, Error, ServerKeys, Token, enroll, 
 use central_api::advent::{self as api, Request as Q, Response as A};
 use sea_orm::{ConnectionTrait, DbBackend, Statement, prelude::Uuid};
 
+mod bughunter;
 mod calendar;
 #[path = "../advent_material.rs"]
 mod material;
@@ -118,4 +119,12 @@ pub(super) async fn run(store: &AccountStore, db: &DatabaseConnection, keys: &Se
         .await
         .unwrap();
     }
+    assert_eq!(
+        crate::scalar(
+            db,
+            "SELECT count(*) AS value FROM central_identity.bughunter_legacy"
+        )
+        .await,
+        0
+    );
 }
