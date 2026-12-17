@@ -45,11 +45,27 @@ Neither a scheduler nor a claim request is required.
 The private catalog uses the immutable Advent asset store with a separate
 source and foreign keys for kind and source. The existing native
 `Collection` response uses `Source::Unknown` and ordinary `image/webp`
-`AssetMeta`. Its size and SHA-256 cover the complete WebP including the
-`BAV1` animation and the optional `BHVC` alternative. Both arrive in one
-authorized download. The client can select locally among the representations
-it supports. Embedded alternatives count towards the same 16 MiB limit.
-No new fields are required by the pinned SDK.
+`AssetMeta`. Its size and SHA-256 cover the default WebP containing the
+poster and `BAV1` animation. Legacy reads always return that file. A separate
+WebP may hold the same poster with a single `BHVC` animation. It has its own
+size, SHA-256 and cache identity.
+
+Clients with hardware AV1 decoding use the default. Clients lacking it
+but supporting hardware HEVC can ask for `Variants { scope }` before any
+download. The reply contains the default metadata and optional HEVC
+metadata only. Choose HEVC if available, otherwise software AV1.
+`AssetVariant` takes the same scope, one chosen digest and the usual offset
+and cache key. The server verifies the selected digest on every page and
+cache hit. It never uses the digest as a lookup outside that scope.
+If an older server rejects the metadata query, use a fresh, authorized
+default request before downloading anything. Do not fetch a second
+representation after beginning a transfer.
+
+Casual hosts use the matching `HostRequest::Variants` and
+`HostRequest::ArtVariant` with the original game, chair, proof and slot.
+Both require the same confirmed, live invitation as ordinary art reads.
+Ranked seats use the equipped scope. Closing the table or losing the
+grant blocks further pages, metadata and cache confirmations.
 The same released entitlement authorizes owner downloads and equipment.
 A database trigger also rejects premature or unearned equipment references.
 Other seats receive only the existing match-scoped presentation rights.
@@ -132,9 +148,10 @@ database clock, races two identical publications, checks conflicting
 replays, incomplete legacy enrollment and the two thresholds, and attempts
 unauthorized asset reads and direct equipment inserts.
 
-The full WebP has one stored object, one digest and one permission boundary.
-Adding HEVC changes the digest. Approve both variants before the first
-import. The replay checks still reject changes to a published item. Only the
+Both single-movie files share one item and one permission boundary.
+Adding HEVC changes the operator pack digest and preserves the default
+download digest. Approve both variants before the first import. Replay
+checks reject changes to either file or removal of a variant. Only the
 offline importer reads the additional container and sample headers. It
 bounds box counts and timing, validates geometry against the isolated
 worker's poster and accepts only self-contained video. The unit tests

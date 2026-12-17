@@ -17,6 +17,20 @@ pub struct Totals {
     pub count: u32,
 }
 
+/// One verified cosmetic with separate WebP representations for the same slot.
+pub struct Variants {
+    /// Poster and AVIF animation. This is the default asset for every client.
+    pub avif: Art,
+    /// Optional poster and HEVC animation. Contains no AVIF payload.
+    pub hevc: Option<Vec<u8>>,
+}
+
+impl From<Art> for Variants {
+    fn from(avif: Art) -> Self {
+        Self { avif, hevc: None }
+    }
+}
+
 async fn check_role(tx: &DatabaseTransaction) -> Result<(), StoreError> {
     tx.query_one_raw(sql(
         "SELECT 1 FROM pg_catalog.pg_roles r WHERE r.rolname=current_user AND NOT
@@ -26,6 +40,12 @@ async fn check_role(tx: &DatabaseTransaction) -> Result<(), StoreError> {
          AND has_function_privilege('central_identity.stage_bughunter_legacy(uuid,bigint)','EXECUTE')
          AND NOT has_function_privilege('central_identity.stage_bughunter_legacy(uuid,bigint)','EXECUTE WITH GRANT OPTION')
          AND NOT has_column_privilege(current_user,'central_identity.advent_art','content','SELECT')
+         AND NOT has_column_privilege(current_user,'central_identity.advent_art','hevc_content','SELECT')
+         AND has_column_privilege(current_user,'central_identity.advent_art','hevc_content','INSERT')
+         AND has_column_privilege(current_user,'central_identity.advent_art','hevc_digest','INSERT')
+         AND has_column_privilege(current_user,'central_identity.advent_art','hevc_size','INSERT')
+         AND has_column_privilege(current_user,'central_identity.advent_art','hevc_digest','SELECT')
+         AND has_column_privilege(current_user,'central_identity.advent_art','hevc_size','SELECT')
          AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
              WHERE n.nspname='central_identity' AND c.relkind IN ('r','p','v','m') AND (
                has_table_privilege(current_user,c.oid,'DELETE,TRUNCATE,TRIGGER,MAINTAIN')
@@ -40,18 +60,22 @@ async fn check_role(tx: &DatabaseTransaction) -> Result<(), StoreError> {
     Ok(())
 }
 
-async fn pair(tx: &DatabaseTransaction, sleeve: Art, playmat: Art) -> Result<(), StoreError> {
-    if sleeve.kind != Some(Kind::Sleeve)
-        || sleeve.dimensions != [750, 1050]
-        || sleeve.tier != "special"
-        || playmat.kind != Some(Kind::Playmat)
-        || playmat.dimensions != [1800, 720]
-        || playmat.tier != "finale"
+async fn pair(
+    tx: &DatabaseTransaction,
+    sleeve: Variants,
+    playmat: Variants,
+) -> Result<(), StoreError> {
+    if sleeve.avif.kind != Some(Kind::Sleeve)
+        || sleeve.avif.dimensions != [750, 1050]
+        || sleeve.avif.tier != "special"
+        || playmat.avif.kind != Some(Kind::Playmat)
+        || playmat.avif.dimensions != [1800, 720]
+        || playmat.avif.tier != "finale"
     {
         return Err(StoreError::InvalidConfig);
     }
     for (kind, art) in [(Kind::Sleeve, sleeve), (Kind::Playmat, playmat)] {
-        let id = store_art(tx, art, Source::BugHunter).await?;
+        let id = store_art(tx, art.avif, Source::BugHunter(art.hevc)).await?;
         let keys = vec![kind.as_str().into(), id.into()];
         tx.execute_raw(sql(
             "INSERT INTO central_identity.bughunter_catalog(kind,art_id)
@@ -109,6 +133,23 @@ pub async fn publish(
     db: &DatabaseConnection,
     totals: &[Totals],
     artwork: Option<(Art, Art)>,
+    apply: bool,
+) -> Result<u64, StoreError> {
+    let artwork = artwork.map(|(sleeve, playmat)| (sleeve.into(), playmat.into()));
+    publish_variants(db, totals, artwork, apply).await
+}
+
+/// Verify or commit reviewed totals and a complete optional pair of cosmetics.
+/// Each alternate is immutable, including its presence or absence. Checks roll
+/// back the entire batch. The return value counts newly staged baselines.
+///
+/// # Errors
+/// Rejects unrelated roles, ineligible accounts, duplicates, conflicting
+/// publications, malformed input or database failure.
+pub async fn publish_variants(
+    db: &DatabaseConnection,
+    totals: &[Totals],
+    artwork: Option<(Variants, Variants)>,
     apply: bool,
 ) -> Result<u64, StoreError> {
     let mut seen = BTreeSet::new();

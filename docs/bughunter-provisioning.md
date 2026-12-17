@@ -9,10 +9,13 @@ builds, public hosting and logs.
 
 ## Prepare the operator
 
-1. Apply Central's migrations. Have the DBA create the restricted
+1. Apply Central's migrations through 000068. Have the DBA create the restricted
    `central_bughunter_importer` NOLOGIN role. As schema owner, apply
    `ops/bughunter-importer-grants.sql` and grant the role to a dedicated
-   minimally privileged login with database CONNECT. Keep that role separate
+   minimally privileged login with database CONNECT. Reapply these grants
+   after upgrading an existing operator to migration 000068. Only this
+   operator may insert HEVC bytes. It can read back sizes and digests for
+   replay checks, never the payloads. Keep that role separate
    from service, bridge, migration and regular campaign logins. Exclude
    parameters, statement bodies and private errors from database and audit
    logs, including during a check. Restrict replicas, WAL and backups too.
@@ -82,13 +85,24 @@ The isolated worker decodes the reconstructed still. The operator command
 checks sequence headers, dimensions, timing, media offsets and sample
 boundaries. It does not decode video or establish that two tracks depict
 the same scene. Verify complete playback, visual quality, alignment and the
-loop transition separately before approving the full-file digests. Import
-stores the original bytes. Adding HEVC changes the digest, so finalize the
-choice before the initial publication.
+loop transition separately before approving the full-file digests.
+
+The combined file is only for the offline operator. Import reconstructs
+one WebP with the poster and `BAV1`, plus an optional separate WebP with
+that poster and `BHVC`. Each has a corrected RIFF size, the original
+compressed movie bytes, an independent length and SHA-256. A default
+AVIF-only file remains byte-identical. An authorized client requests
+only one representation. Select both variants before initial publication.
+Changing, adding or removing a variant later fails the immutable replay
+check, even when the default digest still matches.
 
 To check an approved catalog and its worker offline without a database,
 set `BAYLEE_E2E_COSMETICS` to the absolute pack directory for the ignored
-test only. Run these commands in the same profile and target directory.
+test only. To compare a combined pack with the approved AVIF-only originals,
+set `BAYLEE_E2E_COSMETICS_BASELINE` to that second absolute directory.
+The test checks the default files byte for byte and validates each
+standalone HEVC carrier. Run these commands in the same profile and target
+directory.
 
 ```text
 cargo build -p central-picture-codec --bin central-picture-worker
