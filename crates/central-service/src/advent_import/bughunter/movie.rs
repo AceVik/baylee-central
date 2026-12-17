@@ -24,16 +24,16 @@ impl Artwork<'_> {
     // storage. Rewriting the RIFF size preserves the legacy AVIF digest.
     pub(super) fn carriers(self) -> Option<(Vec<u8>, Option<Vec<u8>>)> {
         let hevc = match self.hevc {
-            Some(movie) => Some(carrier(self.still.clone(), b"BHVC", movie)?),
+            Some(movie) => Some(carrier(self.still.clone(), *b"BHVC", movie)?),
             None => None,
         };
-        Some((carrier(self.still, b"BAV1", self.avif)?, hevc))
+        Some((carrier(self.still, *b"BAV1", self.avif)?, hevc))
     }
 }
 
-fn carrier(mut still: Vec<u8>, code: &[u8; 4], movie: &[u8]) -> Option<Vec<u8>> {
+fn carrier(mut still: Vec<u8>, code: [u8; 4], movie: &[u8]) -> Option<Vec<u8>> {
     let size = u32::try_from(movie.len()).ok()?;
-    still.extend_from_slice(code);
+    still.extend_from_slice(&code);
     still.extend_from_slice(&size.to_le_bytes());
     still.extend_from_slice(movie);
     if size % 2 == 1 {
