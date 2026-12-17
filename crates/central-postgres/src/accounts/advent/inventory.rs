@@ -143,8 +143,9 @@ pub(super) async fn check_look(
                 JOIN central_identity.advent_art a ON a.id=e.art_id
                 WHERE e.account_id=$1 AND e.art_id=$2 AND a.kind=$3
             ), hold AS (
-                INSERT INTO central_identity.cosmetic_equip_rights(account_id,art_id,advent_id,league,division)
-                SELECT account_id,art_id,CASE WHEN year IS NOT NULL THEN art_id END,league,division FROM eligible
+                INSERT INTO central_identity.cosmetic_equip_rights(account_id,art_id,advent_id,league,division,bughunter_id)
+                SELECT account_id,art_id,CASE WHEN year IS NOT NULL THEN art_id END,league,division,
+                       CASE WHEN year IS NULL AND league IS NULL THEN art_id END FROM eligible
                 ON CONFLICT DO NOTHING)
                 SELECT 1 FROM eligible",vec![me.into(),uuid(id).into(),kind.as_str().into()]))
                 .await.map_err(unavailable)?.ok_or(Error::Rejected)?;
@@ -183,11 +184,20 @@ fn collection_item(row: &QueryResult) -> Result<api::collection::Item, Error> {
     if col::<Option<i16>>(row, "year")?.is_some() {
         return reward(row).map(Into::into);
     }
-    let index = usize::try_from(col::<i16>(row, "league")?).map_err(unavailable)?;
-    let league = *central_api::ranked::League::PLACED
-        .get(index)
-        .ok_or(Error::Unavailable)?;
-    let numeral = u8::try_from(col::<i16>(row, "division")?).map_err(unavailable)?;
+    let source = if let Some(index) = col::<Option<i16>>(row, "league")? {
+        let league = *central_api::ranked::League::PLACED
+            .get(usize::try_from(index).map_err(unavailable)?)
+            .ok_or(Error::Unavailable)?;
+        let numeral = u8::try_from(col::<i16>(row, "division")?).map_err(unavailable)?;
+        api::collection::Source::Ranked {
+            league,
+            division: (numeral > 0).then_some(numeral),
+        }
+    } else {
+        // The published native SDK accepts this presentation-only label.
+        // Keep the private campaign and thresholds off the wire.
+        api::collection::Source::Unknown
+    };
     Ok(api::collection::Item {
         id: col::<Uuid>(row, "id")?.into_bytes(),
         kind: kind(row)?,
@@ -197,9 +207,6 @@ fn collection_item(row: &QueryResult) -> Result<api::collection::Item, Error> {
         },
         asset: art::meta(row)?,
         earned_at: col(row, "earned")?,
-        source: api::collection::Source::Ranked {
-            league,
-            division: (numeral > 0).then_some(numeral),
-        },
+        source,
     })
 }
