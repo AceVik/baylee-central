@@ -5,6 +5,21 @@ use central_api::{
     wire::{Request, Response},
 };
 
+fn valid_variants(asset: &api::AssetMeta, hevc: Option<api::AssetMeta>) -> bool {
+    asset.validate().is_ok()
+        && hevc.is_none_or(|other| {
+            other.validate().is_ok()
+                && other.mime == api::Mime::Webp
+                && other.digest != asset.digest
+                && other
+                    == api::AssetMeta {
+                        digest: other.digest,
+                        size: other.size,
+                        ..*asset
+                    }
+        })
+}
+
 fn answers(req: &api::Request, out: &api::Response) -> bool {
     match (req, out) {
         (
@@ -65,18 +80,7 @@ fn answers(req: &api::Request, out: &api::Response) -> bool {
             .flatten()
             .all(|m| m.validate().is_ok()),
         (api::Request::Variants { .. }, api::Response::Variants { asset, hevc }) => {
-            asset.validate().is_ok()
-                && hevc.is_none_or(|other| {
-                    other.validate().is_ok()
-                        && other.mime == api::Mime::Webp
-                        && other.digest != asset.digest
-                        && other
-                            == api::AssetMeta {
-                                digest: other.digest,
-                                size: other.size,
-                                ..*asset
-                            }
-                })
+            valid_variants(asset, *hevc)
         }
         (
             api::Request::Asset { offset, .. } | api::Request::AssetVariant { offset, .. },
