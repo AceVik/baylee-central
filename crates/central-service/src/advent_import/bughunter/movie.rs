@@ -2,6 +2,25 @@
 //! the complete still. This reader checks the container and sequence headers
 //! without linking an image or video decoder into the privileged process.
 
+mod hevc;
+
+const FRAMES: u32 = 240;
+
+pub(super) struct Artwork<'a> {
+    pub(super) still: Vec<u8>,
+    pub(super) avif: &'a [u8],
+    pub(super) hevc: Option<&'a [u8]>,
+}
+
+impl Artwork<'_> {
+    pub(super) fn valid(&self, dimensions: [u32; 2]) -> bool {
+        sequence(self.avif, dimensions, FRAMES).is_some()
+            && self
+                .hevc
+                .is_none_or(|file| hevc::check(file, dimensions).is_some())
+    }
+}
+
 fn le_size(bytes: &[u8]) -> Option<usize> {
     usize::try_from(u32::from_le_bytes(bytes.get(..4)?.try_into().ok()?)).ok()
 }
@@ -16,9 +35,9 @@ fn chunk(bytes: &[u8]) -> Option<(&[u8], &[u8])> {
     Some((data, bytes.get(end + length % 2..)?))
 }
 
-/// Exactly one ordinary still and one final BAV1 chunk. Reconstruct the
+/// Exactly one ordinary still, BAV1 and optionally BHVC. Reconstruct the
 /// original RIFF length only in the copy sent to the isolated still worker.
-pub(super) fn split(bytes: &[u8]) -> Option<(Vec<u8>, &[u8])> {
+pub(super) fn split(bytes: &[u8]) -> Option<Artwork<'_>> {
     if bytes.len() > super::MAX_ART_BYTES as usize
         || bytes.get(..4)? != b"RIFF"
         || le_size(bytes.get(4..)?)? != bytes.len() - 8
@@ -27,18 +46,24 @@ pub(super) fn split(bytes: &[u8]) -> Option<(Vec<u8>, &[u8])> {
     {
         return None;
     }
-    let (_, last) = chunk(bytes.get(12..)?)?;
-    if last.get(..4)? != b"BAV1" {
+    let (_, movies) = chunk(bytes.get(12..)?)?;
+    if movies.get(..4)? != b"BAV1" {
         return None;
     }
-    let (sequence, rest) = chunk(last)?;
-    if !rest.is_empty() {
-        return None;
-    }
-    let mut still = bytes[..bytes.len() - last.len()].to_vec();
+    let (avif, rest) = chunk(movies)?;
+    let hevc = if rest.is_empty() {
+        None
+    } else {
+        let (alternate, end) = chunk(rest)?;
+        if rest.get(..4)? != b"BHVC" || !end.is_empty() {
+            return None;
+        }
+        Some(alternate)
+    };
+    let mut still = bytes[..bytes.len() - movies.len()].to_vec();
     let size = u32::try_from(still.len() - 8).ok()?;
     still[4..8].copy_from_slice(&size.to_le_bytes());
-    Some((still, sequence))
+    Some(Artwork { still, avif, hevc })
 }
 
 fn be(bytes: &[u8], at: usize) -> Option<u32> {
@@ -157,7 +182,7 @@ fn chunks(stbl: &[u8], starts: &[usize], frames: u32) -> Option<()> {
     (sample == starts.len()).then_some(())
 }
 
-fn samples(stbl: &[u8], offset: usize, length: usize, frames: u32) -> Option<()> {
+fn samples(stbl: &[u8], offset: usize, length: usize, frames: u32) -> Option<Vec<usize>> {
     let stsz = child(stbl, *b"stsz")?;
     if be(stsz, 8)? != frames {
         return None;
@@ -182,7 +207,7 @@ fn samples(stbl: &[u8], offset: usize, length: usize, frames: u32) -> Option<()>
         total = total.checked_add(usize::try_from(size).ok()?)?;
     }
     chunks(stbl, &starts, frames)?;
-    (total == length).then_some(())
+    (total == length).then_some(starts)
 }
 
 fn timing(mdhd: &[u8], stts: &[u8], frames: u32) -> Option<()> {
@@ -213,6 +238,23 @@ fn timing(mdhd: &[u8], stts: &[u8], frames: u32) -> Option<()> {
     (remaining == 0).then_some(())
 }
 
+fn samples_table(mdia: &[u8], frames: u32) -> Option<&[u8]> {
+    let minf = child(mdia, *b"minf")?;
+    let references = child(child(minf, *b"dinf")?, *b"dref")?;
+    if be(references, 0)? != 0
+        || be(references, 4)? != 1
+        || !matches!(
+            boxes(references.get(8..)?)?.as_slice(),
+            [(b"url ", [0, 0, 0, 1])]
+        )
+    {
+        return None;
+    }
+    let stbl = child(minf, *b"stbl")?;
+    timing(child(mdia, *b"mdhd")?, child(stbl, *b"stts")?, frames)?;
+    Some(stbl)
+}
+
 fn sequence(bytes: &[u8], size: [u32; 2], frames: u32) -> Option<()> {
     let top = boxes(bytes)?;
     let [
@@ -228,24 +270,15 @@ fn sequence(bytes: &[u8], size: [u32; 2], frames: u32) -> Option<()> {
         return None;
     }
     let mdia = child(child(moov, *b"trak")?, *b"mdia")?;
-    let minf = child(mdia, *b"minf")?;
-    let references = child(child(minf, *b"dinf")?, *b"dref")?;
-    if be(references, 4)? != 1 || child(references.get(8..)?, *b"url ")? != [0, 0, 0, 1] {
-        return None;
-    }
-    let stbl = child(minf, *b"stbl")?;
+    let stbl = samples_table(mdia, frames)?;
     properties(meta, stbl, size)?;
-    timing(child(mdia, *b"mdhd")?, child(stbl, *b"stts")?, frames)?;
-    samples(stbl, bytes.len() - data.len(), data.len(), frames)
-}
-
-pub(super) fn valid(bytes: &[u8], dimensions: [u32; 2]) -> bool {
-    sequence(bytes, dimensions, 240).is_some()
+    samples(stbl, bytes.len() - data.len(), data.len(), frames)?;
+    Some(())
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{chunks, sequence, valid};
+    use super::{FRAMES, chunks, sequence};
 
     fn at(bytes: &[u8], name: &[u8]) -> usize {
         bytes
@@ -277,7 +310,7 @@ mod tests {
             bytes[i + 4..i + 10].copy_from_slice(&[0, 1, 0, 1, 0, 1]);
         }
         assert!(check(&bytes));
-        assert!(!valid(&bytes, [256; 2]));
+        assert!(sequence(&bytes, [256; 2], FRAMES).is_none());
         assert!(sequence(&bytes, [255, 256], 3).is_none());
         for end in 0..bytes.len() {
             assert!(!check(&bytes[..end]));

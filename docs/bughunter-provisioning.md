@@ -60,16 +60,31 @@ lowercase hexadecimal `sha256` of the **entire** file, and a `title` with
 [`mat_framing`](advent-provisioning.md#optional-playmat-composition).
 Use distinct, privately approved assets.
 
-Each file is at most 16 MiB including the embedded animation. Use one
-ordinary VP8 or VP8L WebP still and exactly one final RIFF `BAV1` chunk
-containing an AVIF sequence with major brand `avis`. Update the RIFF size
-and zero-pad odd chunk lengths. The still and animation must both measure
-750 × 1050 for the sleeve and 1800 × 720 for the playmat. Encode 240 frames at
-30 fps in 8-bit 4:2:0, BT.709 matrix. The primaries and transfer may be
-BT.709 or unspecified. The isolated worker decodes the reconstructed still.
-The operator checks sequence headers, dimensions, timing, media offsets and
-sample sizes. Verify complete playback and visual quality separately before
-approving the file digests. The original bytes remain unchanged on import.
+Each file is at most 16 MiB including **all** embedded animations. Use one
+ordinary VP8 or VP8L WebP still, then exactly one RIFF `BAV1` chunk
+containing an AVIF sequence with major brand `avis`. Optionally append
+one final `BHVC` chunk containing the same loop in HEVC. Update the RIFF
+size and zero-pad each odd chunk length. The still and every animation
+must measure 750 × 1050 for the sleeve and 1800 × 720 for the playmat.
+Encode 240 frames at 30 fps in 8-bit 4:2:0 with BT.709 matrix. In AVIF the
+primaries and transfer may be BT.709 or unspecified.
+
+The optional HEVC file uses the FFmpeg fast-start MP4 layout with one
+self-contained `hvc1` Main video track, progressive scan, BT.709 primaries,
+transfer and matrix, and limited range. Use four-byte NAL lengths, one
+slice per sample, one initial IDR and a single closed GOP. Keep the VPS,
+SPS and PPS in `hvcC` and disable encoder information SEI. Use B frames,
+the FFmpeg composition offsets and a single edit so that every presentation
+time occurs exactly once and display order differs from decode order by
+at most 15 frames. Include no audio or other tracks.
+
+The isolated worker decodes the reconstructed still. The operator command
+checks sequence headers, dimensions, timing, media offsets and sample
+boundaries. It does not decode video or establish that two tracks depict
+the same scene. Verify complete playback, visual quality, alignment and the
+loop transition separately before approving the full-file digests. Import
+stores the original bytes. Adding HEVC changes the digest, so finalize the
+choice before the initial publication.
 
 To check an approved catalog and its worker offline without a database,
 set `BAYLEE_E2E_COSMETICS` to the absolute pack directory for the ignored

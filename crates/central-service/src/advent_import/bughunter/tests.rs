@@ -17,6 +17,41 @@ fn operator_approved_catalog() {
     assert_eq!(playmat.dimensions, [1800, 720]);
     assert!(sleeve.mat_framing.is_none());
     assert!(sleeve.bytes != playmat.bytes);
+    for item in [sleeve, playmat] {
+        let art = movie::split(&item.bytes).unwrap();
+        if let Some(alternate) = art.hevc {
+            reject_bad_alternates(alternate, art.avif, item.dimensions);
+        }
+    }
+}
+
+// Keep both private files out of the source tree. Try a damaged alternate
+// alongside a known valid AVIF, without ever printing the bytes.
+fn reject_bad_alternates(file: &[u8], avif: &[u8], size: [u32; 2]) {
+    let mut broken = file.to_vec();
+    for (name, field) in [
+        (b"vide", 0),
+        (b"hvc1", 28),
+        (b"hvcC", 21),
+        (b"nclx", 10),
+        (b"url ", 7),
+        (b"ctts", 4),
+        (b"elst", 8),
+        (b"stss", 15),
+        (b"stco", 15),
+        (b"stsz", 15),
+        (b"mdat", 8),
+    ] {
+        let start = file.windows(4).position(|code| code == name).unwrap();
+        broken[start + field] ^= 0x40;
+        let item = movie::Artwork {
+            still: Vec::new(),
+            avif,
+            hevc: Some(&broken),
+        };
+        assert!(!item.valid(size), "unexpected acceptance at {start}");
+        broken[start + field] ^= 0x40;
+    }
 }
 
 #[test]
@@ -85,21 +120,34 @@ fn wrap(still: &[u8], code: [u8; 4], movie: &[u8]) -> Vec<u8> {
 }
 
 #[test]
-fn exactly_one_final_private_chunk_reconstructs_the_worker_input() {
+fn only_the_ordered_motion_chunks_can_follow_the_worker_input() {
     let still = include_bytes!("../../../../central-picture-codec/tests/fixtures/lossy.webp");
     for film in [b"odd".as_slice(), b"even"] {
         let bytes = wrap(still, *b"BAV1", film);
-        let (original, avif) = movie::split(&bytes).unwrap();
-        assert_eq!(original, still.as_slice());
-        assert_eq!(avif, film);
-        assert!(!movie::valid(avif, [750, 1050]));
+        let original = movie::split(&bytes).unwrap();
+        assert_eq!(original.still, still.as_slice());
+        assert_eq!(original.avif, film);
+        assert_eq!(original.hevc, None);
+        assert!(!original.valid([750, 1050]));
         assert!(movie::split(&wrap(&bytes, *b"BAV1", film)).is_none());
         assert!(movie::split(&wrap(&bytes, *b"EXIF", film)).is_none());
-        for end in 0..bytes.len() {
-            assert!(movie::split(&bytes[..end]).is_none());
+        assert!(movie::split(&wrap(still, *b"BHVC", film)).is_none());
+        assert!(movie::split(&wrap(&bytes, *b"BHVC", b"")).is_none());
+        let both = wrap(&bytes, *b"BHVC", film);
+        let art = movie::split(&both).unwrap();
+        assert_eq!(art.still, still.as_slice());
+        assert_eq!(art.avif, film);
+        assert_eq!(art.hevc, Some(film));
+        assert!(movie::split(&wrap(&both, *b"BHVC", film)).is_none());
+        assert!(movie::split(&wrap(&both, *b"BAV1", film)).is_none());
+        for end in 0..both.len() {
+            assert!(movie::split(&both[..end]).is_none());
         }
     }
     let mut bad = wrap(still, *b"BAV1", b"odd");
+    *bad.last_mut().unwrap() = 1;
+    assert!(movie::split(&bad).is_none());
+    let mut bad = wrap(&wrap(still, *b"BAV1", b"odd"), *b"BHVC", b"odd");
     *bad.last_mut().unwrap() = 1;
     assert!(movie::split(&bad).is_none());
     assert!(movie::split(&wrap(still, *b"XMP ", b"data")).is_none());
