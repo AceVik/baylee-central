@@ -154,12 +154,13 @@ async fn migrations_ids_roles_rollback_and_locking() {
 }
 
 #[tokio::test]
-#[ignore = "requires the isolated PostgreSQL staging fixture"]
+#[ignore = "requires the owned PostgreSQL fixture from `cargo xtask postgres --advent-only`"]
 async fn advent_staging_login_rolls_back_and_retries() {
     let operator = connect_dev(config("central_migrator", "CENTRAL_TEST_MIGRATOR_PASSWORD"))
         .await
         .unwrap();
-    central_migration::apply(&operator).await.unwrap();
+    verify_migrations(&operator).await;
+    support::advent(&operator).await;
     support::advent_provisioning::run(&operator).await;
     operator.close().await.unwrap();
 }
