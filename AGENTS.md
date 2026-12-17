@@ -40,6 +40,10 @@ performance policy. Do not import its permission to write unsafe or assembly.
 
 ## Workflow
 
+- Before provisioning Advent, Ranked or Bughunter artwork, follow
+  [Signed game media](docs/operations.md#signed-game-media). Keep artwork
+  private. Verify that Baylee's signed catalog covers every final rendition
+  before import. Never put the media signing key on Central.
 - Implementation was authorized on 2026-10-19. Use the three-pass method in
   docs/security-assurance.md. Higher model effort is not a security approval.
 - Keep reusable libraries separate from the executable and server internals;
