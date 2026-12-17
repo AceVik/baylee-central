@@ -43,7 +43,7 @@ pub(crate) async fn search_path(operator: &DatabaseConnection) {
             "SELECT count(*)::bigint AS value FROM public.seaql_migrations"
         )
         .await,
-        65
+        66
     );
     operator
         .execute_unprepared(
@@ -72,6 +72,60 @@ pub(crate) async fn search_path(operator: &DatabaseConnection) {
         transaction.rollback().await.unwrap();
     }
     cancellation(operator).await;
+    cosmetic_variants(operator).await;
+}
+
+// Replay 000068 over an occupied pre-variant table without touching real art.
+async fn cosmetic_variants(operator: &DatabaseConnection) {
+    let tx = operator.begin().await.unwrap();
+    tx.execute_unprepared(
+        "CREATE TEMP TABLE old_art (LIKE central_identity.advent_art
+            INCLUDING DEFAULTS INCLUDING CONSTRAINTS);
+         ALTER TABLE pg_temp.old_art DROP COLUMN hevc_content, DROP COLUMN hevc_size,
+            DROP COLUMN hevc_digest;
+         INSERT INTO pg_temp.old_art (kind,title_de,title_en,mime,size,width,height,digest,content,source)
+            VALUES ('sleeve','Test','Test','image/webp',3,750,1050,sha256('av1'::bytea),'av1','advent')",
+    )
+    .await
+    .unwrap();
+    let migration =
+        include_str!("../../../central-migration/src/m20261217_000068_cosmetic_variants.sql")
+            .replace("central_identity.advent_art", "pg_temp.old_art");
+    tx.execute_unprepared(&migration).await.unwrap();
+    assert_eq!(
+        scalar(
+            &tx,
+            "SELECT count(*) AS value FROM pg_temp.old_art
+                WHERE content='av1' AND digest=sha256('av1'::bytea) AND size=3
+                AND hevc_content IS NULL AND hevc_size IS NULL AND hevc_digest IS NULL"
+        )
+        .await,
+        1
+    );
+    tx.execute_unprepared(
+        "UPDATE pg_temp.old_art SET hevc_content='hevc', hevc_size=4, hevc_digest=sha256('hevc'::bytea);
+         SAVEPOINT variant",
+    )
+    .await
+    .unwrap();
+    for edit in [
+        "hevc_size=NULL",
+        "hevc_content=NULL",
+        "hevc_digest=NULL",
+        "hevc_size=3",
+        "hevc_content='fake'",
+        "hevc_digest=sha256('fake'::bytea)",
+        "hevc_content=content, hevc_size=size, hevc_digest=digest",
+        "hevc_content='', hevc_size=0, hevc_digest=sha256(''::bytea)",
+        "kind='hero'",
+    ] {
+        let query = format!("UPDATE pg_temp.old_art SET {edit}");
+        assert!(tx.execute_unprepared(&query).await.is_err(), "{edit}");
+        tx.execute_unprepared("ROLLBACK TO SAVEPOINT variant")
+            .await
+            .unwrap();
+    }
+    tx.rollback().await.unwrap();
 }
 
 async fn cancellation(operator: &DatabaseConnection) {

@@ -36,21 +36,82 @@ pub(super) fn meta(row: &QueryResult) -> Result<api::AssetMeta, Error> {
     Ok(m)
 }
 pub(super) async fn metadata(db: &DatabaseTransaction, id: Uuid) -> Result<api::AssetMeta, Error> {
-    let row=db.query_one_raw(statement("SELECT a.digest,a.size,a.mime,a.width,a.height,a.tier,f.framing::text AS mat_framing
-        FROM central_identity.advent_art a LEFT JOIN central_identity.playmat_framing f ON f.art_id=a.id WHERE a.id=$1",vec![id.into()]))
-        .await.map_err(unavailable)?.ok_or(Error::Rejected)?;
-    meta(&row)
+    Ok(variants(db, id).await?.0)
 }
-pub(in crate::accounts) async fn page(
+
+async fn variants(
     db: &DatabaseTransaction,
     id: Uuid,
-    offset: u32,
-    cached: Option<api::Digest>,
+) -> Result<(api::AssetMeta, Option<api::AssetMeta>), Error> {
+    let row=db.query_one_raw(statement("SELECT a.digest,a.size,a.mime,a.width,a.height,a.tier,
+            a.hevc_digest,a.hevc_size,f.framing::text AS mat_framing
+        FROM central_identity.advent_art a LEFT JOIN central_identity.playmat_framing f ON f.art_id=a.id WHERE a.id=$1",vec![id.into()]))
+        .await.map_err(unavailable)?.ok_or(Error::Rejected)?;
+    let asset = meta(&row)?;
+    let alternate = match (
+        col::<Option<Vec<u8>>>(&row, "hevc_digest")?,
+        col::<Option<i32>>(&row, "hevc_size")?,
+    ) {
+        (None, None) => None,
+        (Some(digest), Some(size)) => {
+            let hevc = api::AssetMeta {
+                digest: digest.try_into().map_err(unavailable)?,
+                size: u32::try_from(size).map_err(unavailable)?,
+                ..asset
+            };
+            if hevc.digest == asset.digest {
+                return Err(Error::Unavailable);
+            }
+            hevc.validate().map_err(unavailable)?;
+            Some(hevc)
+        }
+        _ => return Err(Error::Unavailable),
+    };
+    Ok((asset, alternate))
+}
+
+pub(super) enum Read {
+    Variants,
+    Page {
+        offset: u32,
+        cached: Option<api::Digest>,
+        digest: Option<api::Digest>,
+    },
+}
+
+// Only called with the item resolved by the current account scope or confirmed
+// table grant. The digest selects a representation within that item, never an id.
+pub(super) async fn read(
+    db: &DatabaseTransaction,
+    id: Uuid,
+    request: Read,
 ) -> Result<api::Response, Error> {
-    if !offset.is_multiple_of(api::PAGE_BYTES) || (offset != 0 && cached.is_some()) {
+    let (asset, hevc) = variants(db, id).await?;
+    let Read::Page {
+        offset,
+        cached,
+        digest,
+    } = request
+    else {
+        return Ok(api::Response::Variants { asset, hevc });
+    };
+    if !offset.is_multiple_of(api::PAGE_BYTES)
+        || (offset != 0 && cached.is_some())
+        || digest.zip(cached).is_some_and(|(key, hit)| key != hit)
+    {
         return Err(Error::Rejected);
     }
-    let asset = metadata(db, id).await?;
+    let (asset, query) = match digest {
+        Some(key) if key != asset.digest => (
+            hevc.filter(|variant| variant.digest == key)
+                .ok_or(Error::Rejected)?,
+            "SELECT substring(hevc_content FROM $2 FOR $3) AS bytes FROM central_identity.advent_art WHERE id=$1 AND hevc_digest=$4",
+        ),
+        _ => (
+            asset,
+            "SELECT substring(content FROM $2 FOR $3) AS bytes FROM central_identity.advent_art WHERE id=$1 AND digest=$4",
+        ),
+    };
     if offset >= asset.size {
         return Err(Error::Rejected);
     }
@@ -58,8 +119,19 @@ pub(in crate::accounts) async fn page(
         return Ok(api::Response::Cached { asset });
     }
     let len = api::PAGE_BYTES.min(asset.size - offset);
-    let row=db.query_one_raw(statement("SELECT substring(content FROM $2 FOR $3) AS bytes FROM central_identity.advent_art WHERE id=$1",
-        vec![id.into(),i32::try_from(offset+1).map_err(unavailable)?.into(),i32::try_from(len).map_err(unavailable)?.into()])).await.map_err(unavailable)?.ok_or(Error::Rejected)?;
+    let row = db
+        .query_one_raw(statement(
+            query,
+            vec![
+                id.into(),
+                i32::try_from(offset + 1).map_err(unavailable)?.into(),
+                i32::try_from(len).map_err(unavailable)?.into(),
+                asset.digest.to_vec().into(),
+            ],
+        ))
+        .await
+        .map_err(unavailable)?
+        .ok_or(Error::Rejected)?;
     let bytes: Vec<u8> = col(&row, "bytes")?;
     if bytes.len() != usize::try_from(len).map_err(unavailable)? {
         return Err(Error::Unavailable);
@@ -76,8 +148,7 @@ pub(super) async fn get(
     db: &DatabaseTransaction,
     me: Uuid,
     scope: api::AssetScope,
-    offset: u32,
-    cached: Option<api::Digest>,
+    request: Read,
 ) -> Result<api::Response, Error> {
     let id = match scope {
         api::AssetScope::Calendar { year } => {
@@ -97,5 +168,5 @@ pub(super) async fn get(
             kind,
         } => looks::item(db, me, uuid(match_id), seat, kind).await?,
     };
-    page(db, id, offset, cached).await
+    read(db, id, request).await
 }

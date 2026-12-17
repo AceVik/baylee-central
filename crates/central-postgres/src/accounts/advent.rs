@@ -67,9 +67,39 @@ impl AccountStore {
                 scope,
                 offset,
                 cached,
-            } => art::get(&db, me, scope, offset, cached).await?,
-            api::Request::Variants { .. } | api::Request::AssetVariant { .. } => {
-                return Err(Error::Rejected);
+            } => {
+                art::get(
+                    &db,
+                    me,
+                    scope,
+                    art::Read::Page {
+                        offset,
+                        cached,
+                        digest: None,
+                    },
+                )
+                .await?
+            }
+            api::Request::Variants { scope } => {
+                art::get(&db, me, scope, art::Read::Variants).await?
+            }
+            api::Request::AssetVariant {
+                scope,
+                digest,
+                offset,
+                cached,
+            } => {
+                art::get(
+                    &db,
+                    me,
+                    scope,
+                    art::Read::Page {
+                        offset,
+                        cached,
+                        digest: Some(digest),
+                    },
+                )
+                .await?
             }
             api::Request::Present { match_id, look } => {
                 looks::present(&db, me, uuid(match_id), look).await?
