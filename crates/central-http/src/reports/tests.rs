@@ -12,7 +12,7 @@ use axum::{
     http::{Method, Request as HttpRequest},
     middleware,
 };
-use central_api::{PROTOCOL_HEADER, PROTOCOL_VERSION, reports::ReportIntake};
+use central_api::{PROTOCOL_HEADER, PROTOCOL_VERSION, reports::BugHunterAttribution};
 use std::{
     future::ready,
     sync::atomic::{AtomicBool, AtomicUsize, Ordering},
@@ -26,11 +26,13 @@ const REPORT: &str = "0192d0c57b3e7a1f8c2d3e4f5a6b7c8d";
 const NOTE: &str = "0192d0c57b3e7a1f8c2d3e4f5a6b7c8e";
 const TOKEN: [u8; 16] = [3; 16];
 
-/// The service's stand-in: it knows one gateway's credential and one report
-/// token with every right, and writes down what it is asked.
+/// The service's stand-in knows the bridge, one gateway's credential and
+/// one report token with every right, and writes down what it is asked.
 #[derive(Default)]
 struct Stand {
     asked: Mutex<Vec<String>>,
+    /// The synthetic login and submission identifiers reaching the store.
+    credit: Mutex<Option<BugHunterAttribution>>,
     /// The token is refused, as an unknown one is.
     refuse: AtomicBool,
     /// Every call is refused by the rules.
@@ -45,6 +47,10 @@ struct Stand {
 
 fn gateway() -> Token {
     Token::from_secret_bytes(zeroize::Zeroizing::new([0xcd; 32]))
+}
+
+fn bridge() -> Token {
+    Token::from_secret_bytes(zeroize::Zeroizing::new([0xef; 32]))
 }
 
 fn token() -> Token {
@@ -88,6 +94,7 @@ impl Stand {
 }
 
 impl Reports for Stand {
+    // Whether the caller proved the bridge credential.
     type Filing = bool;
 
     fn filing(
@@ -99,7 +106,9 @@ impl Reports for Stand {
         ready(match bearer {
             ReportBearer::Gateway(presented) => {
                 self.note("filing gateway");
-                if presented.digest() == gateway().digest() {
+                if presented.digest() == bridge().digest() {
+                    Ok(true)
+                } else if presented.digest() == gateway().digest() {
                     Ok(false)
                 } else {
                     Err(Error::Rejected)
@@ -107,7 +116,7 @@ impl Reports for Stand {
             }
             ReportBearer::Report(presented) => {
                 self.note("filing token");
-                self.good(presented).map(|()| true)
+                self.good(presented).map(|()| false)
             }
         })
     }
@@ -116,13 +125,21 @@ impl Reports for Stand {
         TOKEN
     }
 
-    fn file(&self, _: &bool, body: &[u8]) -> impl Future<Output = Result<[u8; 16], Error>> + Send {
-        self.note(format!("file {}", body.len()));
-        ready(
-            self.ruled()
-                .and_then(|()| central_api::decode::<ReportIntake>(body)?.validate())
-                .map(|()| hex_id(REPORT).unwrap()),
-        )
+    fn is_official(official: &bool) -> bool {
+        *official
+    }
+
+    fn file(
+        &self,
+        _: &bool,
+        report: &ReportIntake,
+    ) -> impl Future<Output = Result<[u8; 16], Error>> + Send {
+        self.note("file");
+        ready(self.ruled().and_then(|()| {
+            report.validate()?;
+            *self.credit.lock().unwrap() = report.bughunter;
+            Ok(hex_id(REPORT).unwrap())
+        }))
     }
 
     fn announced(
@@ -795,10 +812,8 @@ async fn a_gateway_and_a_token_file_alike() {
                 format!(r#"{{"report_id":"{REPORT}"}}"#)
             )
         );
-        assert_eq!(
-            stand.taken(),
-            [who.to_owned(), format!("file {}", body.len())]
-        );
+        assert_eq!(stand.taken(), [who, "file"]);
+        assert!(stand.credit.lock().unwrap().is_none());
         let sent = request(
             &Method::PUT,
             &format!("/v1/reports/{REPORT}/record"),
@@ -836,6 +851,79 @@ async fn a_gateway_and_a_token_file_alike() {
         stand.before_the_body();
         assert_eq!(stand.taken(), [who]);
     }
+}
+
+#[tokio::test]
+async fn only_the_bridge_may_forward_a_login_for_a_bug() {
+    let stand = Arc::new(Stand::default());
+    let app = app(&stand);
+    let bridge = format!("Bearer {}", bridge().hex().as_str());
+    let gateway = format!("Bearer {}", gateway().hex().as_str());
+    let token = report_bearer();
+    let credit = BugHunterAttribution {
+        sid: [7; 16],
+        request_id: [8; 16],
+    };
+    let mut body: serde_json::Value = serde_json::from_str(&intake("gateway")).unwrap();
+    body["gateway"]["name"] = "Official".into();
+    body["bughunter"] = serde_json::to_value(credit).unwrap();
+    let post = |bearer: Option<&str>, body: &serde_json::Value| {
+        built(
+            request(&Method::POST, "/v1/reports", bearer),
+            Some(&body.to_string()),
+        )
+    };
+
+    // Exactly the same metadata, including a claim to be the official
+    // gateway. No login reference reaches the service without the bridge.
+    for (bearer, code, reply) in [
+        (None, StatusCode::UNAUTHORIZED, REJECTED),
+        (Some(gateway.as_str()), StatusCode::UNAUTHORIZED, REJECTED),
+        (
+            Some(token.as_str()),
+            StatusCode::BAD_REQUEST,
+            REPORT_ROUTE_REJECTED,
+        ),
+    ] {
+        assert_eq!(
+            send(&app, post(bearer, &body)).await,
+            (code, reply.to_owned())
+        );
+        assert!(!stand.taken().iter().any(|entry| entry == "file"));
+        assert!(stand.credit.lock().unwrap().is_none());
+    }
+
+    // Even the bridge cannot name an account directly, choose a filing
+    // time, or extend the counter to other channels or non-bug reports.
+    for (path, value) in [
+        ("channel", "direct"),
+        ("channel", "token"),
+        ("kind", "feedback"),
+        ("account", "42"),
+        ("submitted_at", "2027-01-02"),
+    ] {
+        let mut bad = body.clone();
+        bad[path] = value.into();
+        assert_eq!(
+            send(&app, post(Some(&bridge), &bad)).await,
+            (StatusCode::UNAUTHORIZED, REJECTED.to_owned())
+        );
+    }
+    let mut nested = body.clone();
+    nested["bughunter"]["account_id"] = serde_json::to_value([9_u8; 16]).unwrap();
+    assert_eq!(
+        send(&app, post(Some(&bridge), &nested)).await,
+        (StatusCode::UNAUTHORIZED, REJECTED.to_owned())
+    );
+    assert!(stand.credit.lock().unwrap().is_none());
+    assert_eq!(
+        send(&app, post(Some(&bridge), &body)).await,
+        (
+            StatusCode::CREATED,
+            format!(r#"{{"report_id":"{REPORT}"}}"#)
+        )
+    );
+    assert_eq!(*stand.credit.lock().unwrap(), Some(credit));
 }
 
 /// Thirty refused report tokens from an address in an hour are the last the

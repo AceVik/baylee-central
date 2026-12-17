@@ -164,6 +164,7 @@ fn check(report: &ImportedReport) -> Result<(), &'static str> {
         return Err("channel");
     }
     let intake = ReportIntake {
+        bughunter: None,
         gateway: report.gateway_says.clone(),
         channel: report.channel,
         reporter: report.reporter.clone(),

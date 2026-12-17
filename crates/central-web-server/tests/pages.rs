@@ -1165,7 +1165,7 @@ async fn the_privacy_notice_has_a_part_for_the_e_mail_address() {
     let (_, _, english) = get(&app, "/en/privacy", &[]).await;
     assert!(english.contains("An e-mail address is optional. An account needs none."));
     assert!(english.contains("you need no e-mail address"));
-    assert!(english.contains("As of 10 December 2026"));
+    assert!(english.contains("As of 17 December 2026"));
     // The minimum age (owner, 25.11.2026), and a consent under 16 (Art. 8).
     assert!(english.contains("You may create an account from the age of 13."));
     assert!(english.contains("If you are under 16, a consent counts only with"));
@@ -1208,7 +1208,28 @@ async fn the_privacy_notice_says_who_sees_an_account_online() {
             "Deine Wahl (online, abwesend, offline) speichert Central mit deinem Account"
         )
     );
-    assert!(german.contains("Stand: 10. Dezember 2026"));
+    assert!(german.contains("Stand vom 17. Dezember 2026"));
+}
+
+#[tokio::test]
+async fn the_privacy_notice_explains_how_signed_in_bugs_count() {
+    let app = app(true);
+    for lang in Lang::ALL {
+        let (_, _, html) = get(&app, &format!("/{}/privacy", lang.code()), &[]).await;
+        assert_eq!(count(&html, "href=\"#bughunter\""), 1, "{lang:?}");
+        let (_, rest) = html
+            .split_once("<h2 id=\"bughunter\">Bughunter</h2>")
+            .expect("badge section");
+        let (body, _) = rest.split_once("</section>").expect("notice");
+        assert!(body.contains("2027"), "{lang:?}");
+        if lang == Lang::De {
+            assert!(body.contains("Sitzungskennung"));
+            assert!(body.contains("bis zur Löschung deines Kontos"));
+        } else if lang == Lang::En {
+            assert!(body.contains("session identifier"));
+            assert!(body.contains("until you delete your account"));
+        }
+    }
 }
 
 /// The privacy notice tells of ranked play in a part of its own, after the

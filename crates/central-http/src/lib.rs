@@ -8,6 +8,7 @@
 
 mod addresses;
 mod advent;
+mod badges;
 mod boundary;
 mod browser;
 mod in_flight;

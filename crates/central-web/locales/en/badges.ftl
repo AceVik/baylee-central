@@ -3,7 +3,7 @@
 badges-title = Badges and achievements
 badges-empty = No badges unlocked yet.
 badges-tab-ranked = Ranked
-badges-tab-challenges = Tasks, Tower and Echoes
+badges-tab-challenges = Community, tasks, Tower and Echoes
 badges-peak-award = Season peak
 badges-season-award = Season finish
 badges-player-track = Player
@@ -38,3 +38,8 @@ badge-echoes-victories = Echo victories
 badge-echoes-ascents = Echo ascents
 badge-echoes-unbroken = Unbroken echoes
 badge-recruiter = Recruiter
+badge-bug-hunter = Bughunter
+badge-bug-hunter-total = { $n ->
+    [one] { $n } bug report submitted
+   *[other] { $n } bug reports submitted
+}

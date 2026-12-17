@@ -3,7 +3,7 @@
 badges-title = Distintivi e obiettivi
 badges-empty = Nessun distintivo sbloccato ancora.
 badges-tab-ranked = Classificata
-badges-tab-challenges = Sfide, Torre ed Echi
+badges-tab-challenges = Community, sfide, Torre ed Echi
 badges-peak-award = Picco stagionale
 badges-season-award = Fine stagione
 badges-player-track = Giocatore
@@ -38,3 +38,8 @@ badge-echoes-victories = Vittorie Eco
 badge-echoes-ascents = Ascese Eco
 badge-echoes-unbroken = Echi imbattuti
 badge-recruiter = Reclutatore
+badge-bug-hunter = Bughunter
+badge-bug-hunter-total = { $n ->
+    [one] { $n } segnalazione di bug inviata
+   *[other] { $n } segnalazioni di bug inviate
+}

@@ -3,7 +3,7 @@
 badges-title = Abzeichen und Erfolge
 badges-empty = Noch keine Abzeichen freigeschaltet.
 badges-tab-ranked = Rangliste
-badges-tab-challenges = Aufgaben, Turm und Echos
+badges-tab-challenges = Community, Aufgaben, Turm und Echos
 badges-peak-award = Saison-Bestwert
 badges-season-award = Saisonabschluss
 badges-player-track = Spieler
@@ -38,3 +38,8 @@ badge-echoes-victories = Echo-Siege
 badge-echoes-ascents = Echo-Aufstiege
 badge-echoes-unbroken = Ungebrochene Echos
 badge-recruiter = Freundeswerber
+badge-bug-hunter = Bughunter
+badge-bug-hunter-total = { $n ->
+    [one] { $n } Fehlerbericht eingereicht
+   *[other] { $n } Fehlerberichte eingereicht
+}

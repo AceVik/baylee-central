@@ -431,7 +431,8 @@ async fn call<A: Accounts>(State(state): State<Arc<Browser<A>>>, request: HttpRe
     let deleted = deletion && result.is_ok();
     let refresh_rejected = is_refresh && matches!(result, Err(Error::Rejected));
     let mut clear_cookies = logout || deleted || refresh_rejected;
-    let mut response = match result.and_then(|reply| {
+    let mut response = match result.and_then(|mut reply| {
+        super::badges::compatible(headers, &mut reply.response);
         let bytes = central_api::encode(&reply.response)?;
         Ok((bytes, reply))
     }) {

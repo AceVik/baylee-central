@@ -3,7 +3,7 @@
 badges-title = バッジと実績
 badges-empty = 獲得済みのバッジはまだありません。
 badges-tab-ranked = ランク戦
-badges-tab-challenges = タスク・塔・エコー
+badges-tab-challenges = コミュニティ・タスク・塔・エコー
 badges-peak-award = シーズン最高到達
 badges-season-award = シーズン最終順位
 badges-player-track = プレイヤー
@@ -38,3 +38,7 @@ badge-echoes-victories = エコー勝利
 badge-echoes-ascents = エコー踏破
 badge-echoes-unbroken = 不屈のエコー
 badge-recruiter = リクルーター
+badge-bug-hunter = Bughunter
+badge-bug-hunter-total = { $n ->
+   *[other] バグ報告を{ $n }件送信
+}

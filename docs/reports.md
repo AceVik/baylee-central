@@ -92,11 +92,12 @@ the same day. This page is the design pass (security assurance pass 1).
 
 ## Privacy invariants
 
-- The reporter is the gateway's pseudonym (an HMAC under
+- The stored reporter is the gateway's pseudonym (an HMAC under
   `BAYLEE_FEEDBACK_KEY`, which stays on the gateway) or a direct reporter's
-  device HMAC. Neither key, nor any HMAC of an account id, ever reaches
-  Central: "we cannot know who wrote this" depends on it, and Central holds
-  account ids.
+  device HMAC. Neither key reaches Central. For a [signed-in bug
+  submission](#signed-in-bug-submissions) Central separately resolves the
+  session to an account during intake to count submissions. The reporter
+  pseudonym is never used for that lookup.
 - A direct client report comes through the official gateway, which keeps
   checking a client record's shape (it links the decompressor); Central never
   decompresses.
@@ -211,6 +212,41 @@ proxy as every answer is (`encode zstd gzip`).
   report id and the gateway; no such line exists.)
 - The crash signature is made at intake as the feedback service makes it,
   with SHA-256 (no MD5 crate), its first 16 bytes in hex.
+
+### Signed-in bug submissions
+
+The official gateway may include an optional `bughunter` object in the
+metadata for `POST /v1/reports` when `channel` is `gateway` and `kind` is
+`bug`. Both fields are arrays of 16 bytes. An all-zero value is invalid.
+
+- `sid` identifies the signed-in player in the gateway's authenticated
+  session. The gateway supplies it from its own session state.
+- `request_id` identifies this submission. Reuse it for retries by the
+  same account, even after renewing the session.
+
+Central authenticates the filer before reading the bounded body. Only the
+official bridge credential may supply this object. A gateway name or URL,
+an approved community gateway's credential and a report token cannot
+confer this right. Unknown fields, including an account or a submission
+time, are rejected. Reports without the object continue to work and earn
+no credit.
+
+In the filing transaction Central verifies a live human session for this
+gateway and purpose, resolves its account and uses the database's report
+creation time. The [Bughunter](bughunter.md) count starts at midnight in
+Berlin on 1 January 2027, inclusive (`2026-12-31T23:00:00Z`). No historical
+reports are credited. A retry while the original report exists returns
+the same report ID. A separate account receipt prevents double credit
+after report expiry. Triage decisions and subsequent attachment uploads
+do not change the count.
+
+The report stores a retry digest. The account receipt uses a different
+digest and contains no report ID. Neither record needs the raw session or
+request ID. These values stay out of attachments, logs and triage views.
+The official gateway is trusted to relay a real submission. A compromised
+bridge with a valid session could invent submissions for that player.
+Changes in a publicly visible badge count may also reveal when someone
+filed a bug.
 
 ### What the reports may take (12.11.2026)
 
@@ -379,10 +415,10 @@ notes, views' references and seen rows; its audit rows stay without its
 text (Central's privacy notice, "deleted once the bug is dealt with, after
 three years at the latest"). The operator's daily sweep does the same.
 
-### Privacy invariants (unchanged, now enforced)
+### Triage privacy
 
-The reporter stays the gateway's pseudonym or the device's HMAC; Central
-holds no key to either and never joins a reporter to an account. A
+The reporter stays the gateway's pseudonym or the device's HMAC. Triage
+does not expose the account or the [badge metadata](#signed-in-bug-submissions). A
 reported chat message is not filed here: it is the gateway's moderation.
 The `client` object and the record are read only by an administrator or,
 since 25.11.2026, by the holder of a report token that may read

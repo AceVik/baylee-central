@@ -1,5 +1,5 @@
-<!-- version: 2026-12-10 -->
-<!-- updated: 2026-12-10 -->
+<!-- version: draft -->
+<!-- updated: 2026-12-17 -->
 
 # Baylee Central privacy policy
 
@@ -50,7 +50,8 @@ data protection officer, as none is required.
 - **Ranked play:** your entries in the queue (format, season, your Elo rating at that moment and a fingerprint of your deck); the games we pair you for (opponent, the gateways they run on, your approval of those gateways and their terms, times, result); your decks as fingerprints of the cards with their counts, never a deck name or notes; per format, season and deck your Elo rating, games, wins, losses and draws, placement progress, league and division, and your badges and the sleeves and playmats they unlock – pairing opponents, having the game played and scored on verified gateways, keeping the boards. While a game runs we also hold its opening, both decks, both players' decisions and their decision time, so that a second gateway can replay and check it or take it over after an outage. Your connection to the game runs through Baylee Central; the game's gateway sees our IP address there, not yours. The boards of every season are public: anyone, signed in or not, sees there everyone who played a rated ranked game that season, with display name, tag, Elo rating, league, division, games, wins, losses and draws, on the deck board with an identifier of the deck from which its cards cannot be read. This holds even if you turned your player profile off; whoever wants to appear on none of these boards does not play ranked games. *Art. 6(1)(b) GDPR*
 - **The versions of our terms and of the terms of the gateways you play on that you accepted, with the time** – proof of acceptance, showing new versions. *Art. 6(1)(b) and (c) GDPR*
 - **Listed gateways, their addresses, description and administrators** – gateway directory and management. *Art. 6(1)(b) GDPR*
-- **Bug reports you send, with the attachments you leave ticked** (directly or through a gateway) – finding and fixing bugs. A report a gateway passes on carries, instead of your account, a pseudonym only that gateway can make, and neither your name nor your e-mail or IP address; an attached game record names nobody, the seats are numbered. What you write into the text yourself and a ticked window picture (it can show other players' names) go as you send them. *Art. 6(1)(f) GDPR (our interest in a game without bugs)*
+- **Bug reports you send, with the attachments you leave ticked** (directly or through a gateway) – finding and fixing bugs. When we review a forwarded report, the sender appears under a pseudonym only the gateway can generate. The gateway does not add your name, e-mail address or IP address. An attached game record identifies seats by number and names nobody. What you write into the text yourself and a ticked window picture (it can show other players' names) go as you send them. *Art. 6(1)(f) GDPR (our interest in a game without bugs)*
+- **Bughunter** – To count your bug reports towards this badge, the official gateway also sends a session identifier and a submission identifier when you file a report while signed in. Central uses these to attribute the submission to your account. We count each bug report attributed this way once, starting at midnight on 1 January 2027, Berlin time. The time Central receives the report determines whether it counts. We do not add earlier reports retroactively. A fingerprint stored with the report lets us recognise repeat deliveries. We store a different fingerprint with your account for each counted submission, without the report text, report ID or timestamp. Your first counted report earns you the badge.
 - **Crash reports, if you allowed them** – finding and fixing crashes. *Art. 6(1)(a) GDPR (consent, which you can withdraw at any time in the settings)*
 - **Messages sent with the website's contact form** (the text; name and e-mail address only if you give them; language; time) – answering you. *Art. 6(1)(f) GDPR*
 - **Anonymous usage count:** during an offline game the client sends, once a minute, a random identifier it makes for that game alone to the feedback service at feedback.baylee.app, which we also run; nothing else, no account or device identifier and nothing about the game. The service keeps the identifier in memory only and forgets it 150 seconds after the last beat; it counts your IP address for one hour, in memory only, to limit abuse, and does not store it – counting how many people play offline. *Art. 6(1)(f) GDPR (our interest in knowing how much is played offline)*; on by default, switched off in the client under Settings → Privacy & Data → "Send anonymous usage count", objection under section 8a.
@@ -184,6 +185,9 @@ only after you choose to enable notifications; OS/browser settings can block del
   your entry on a leaderboard you enable, and your entries on the boards of
   ranked play (section 3). Your opponent in a ranked game sees your display
   name and tag.
+  If your player profile is public, anyone can see your Bughunter badge
+  and bug report count there. The reports themselves do not appear on
+  your profile.
   In Tower Echoes, other players play against your echo, that is, against
   your deck and equipment before one of your duels, if you agreed to that
   when you started the run.
@@ -268,6 +272,9 @@ you sign in there or entrust a ranked game to them is your decision.
   the latest after five minutes.
 - Bug and crash reports are deleted once the bug is dealt with, after three
   years at the latest.
+- We delete the fingerprint in the bug report with the report. The
+  separate Bughunter fingerprints, count and badge stay until you
+  delete your account.
 - Contact form messages are deleted 90 days after they are dealt with, a
   year after they arrived at the latest.
 - The anonymous usage count forgets a game 150 seconds after its last sign

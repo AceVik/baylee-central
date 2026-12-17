@@ -3,7 +3,7 @@
 badges-title = Значки и достижения
 badges-empty = Пока нет открытых значков.
 badges-tab-ranked = Рейтинг
-badges-tab-challenges = Задания, Башня и Эхо
+badges-tab-challenges = Сообщество, задания, Башня и Эхо
 badges-peak-award = Пик сезона
 badges-season-award = Итог сезона
 badges-player-track = Игрок
@@ -38,3 +38,9 @@ badge-echoes-victories = Победы Эха
 badge-echoes-ascents = Восхождения Эха
 badge-echoes-unbroken = Непрерывные Эхо
 badge-recruiter = Рекрутер
+badge-bug-hunter = Bughunter
+badge-bug-hunter-total = { $n ->
+    [one] Отправлен { $n } отчёт об ошибке
+    [few] Отправлено { $n } отчёта об ошибках
+   *[many] Отправлено { $n } отчётов об ошибках
+}

@@ -379,6 +379,8 @@ pub enum SocialResponse {
 pub enum SocialBadgeKind {
     /// Friends successfully recruited through personal friend invites.
     Recruiter,
+    /// One permanent award counting uniquely attributed bug reports.
+    BugHunter,
 }
 
 /// Account progress on a permanent social achievement track.
@@ -391,19 +393,20 @@ pub struct SocialBadge {
     pub count: u32,
     /// Highest earned tier, or `None` before the first milestone.
     pub tier: Option<crate::challenges::Tier>,
-    /// Next cumulative milestone, or `None` once Obsidian is reached.
+    /// Next cumulative milestone, or `None` after this track's last award.
     pub next: Option<u32>,
 }
 
 impl SocialBadgeKind {
     /// All social tracks in display order.
-    pub const ALL: [Self; 1] = [Self::Recruiter];
+    pub const ALL: [Self; 2] = [Self::Recruiter, Self::BugHunter];
 
-    /// Cumulative milestones in tier order (`Bronze` .. `Obsidian`).
+    /// Cumulative milestones starting at Bronze. Bughunter has just one.
     #[must_use]
-    pub const fn thresholds(self) -> [u32; 5] {
+    pub const fn thresholds(self) -> &'static [u32] {
         match self {
-            Self::Recruiter => RECRUITER_THRESHOLDS,
+            Self::Recruiter => &RECRUITER_THRESHOLDS,
+            Self::BugHunter => &[1],
         }
     }
 
@@ -812,6 +815,23 @@ mod tests {
                 ..
             }
         ));
+    }
+
+    #[test]
+    fn bughunter_is_awarded_once_and_keeps_counting() {
+        let kind = SocialBadgeKind::BugHunter;
+        assert_eq!(kind.progress(0).tier, None);
+        assert_eq!(kind.progress(0).next, Some(1));
+        for count in [1, 2, 10, u32::MAX] {
+            let badge = kind.progress(count);
+            assert_eq!(badge.count, count);
+            assert_eq!(badge.tier, Some(crate::challenges::Tier::Bronze));
+            assert_eq!(badge.next, None);
+            assert_eq!(
+                crate::decode::<SocialBadge>(&crate::encode(&badge).unwrap()),
+                Ok(badge)
+            );
+        }
     }
 
     #[test]
