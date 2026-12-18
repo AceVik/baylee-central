@@ -525,10 +525,13 @@ test("the first screen says what Baylee is, offers the download and shows the ga
     return box !== null && box.y >= 0 && box.y + box.height <= viewport.height && box.x >= 0 && box.x + box.width <= viewport.width;
   };
   expect(await within("h1")).toBe(true);
-  expect(await within(".hero .lead")).toBe(true);
-  // the download is the first screen's one action on a desktop; a phone has
-  // nothing to install and reaches it below the game's picture
-  if (!isMobile) expect(await within(".hero .dl-main")).toBe(true);
+  // on a desktop the lead and the download, its one action, are in the first
+  // screen too; a phone has nothing to install, shows the heading and the
+  // game's picture first, and the lead and the download right below
+  if (!isMobile) {
+    expect(await within(".hero .lead")).toBe(true);
+    expect(await within(".hero .dl-main")).toBe(true);
+  }
   const shot = page.locator(".hero-shot");
   // the recordings come from a Baylee checkout (BAYLEE_SRC); a build without one has none
   test.skip((await shot.count()) === 0, "built without Baylee's screenshots");
