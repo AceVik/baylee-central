@@ -244,8 +244,20 @@ fn the_news_show_their_recordings_once_they_exist() {
         band.contains("media/shot-adventure-640.avif 640w"),
         "{band}"
     );
-    assert!(band.contains(words::shots_credit(Lang::En)), "{band}");
+    // the world holds no card image, and so needs no credit for one
+    assert!(!band.contains(words::shots_credit(Lang::En)), "{band}");
     // the card with a recording does not fade in; the others still do
     assert!(band.contains("class=\"glass has-shot\""), "{band}");
     assert_eq!(band.matches("class=\"glass reveal\"").count(), 4, "{band}");
+    // the table's entrance shows the decks, and their card images get the credit
+    let both = assets(&[
+        "media/shot-adventure-640.webp",
+        "media/shot-adventure-1200.webp",
+        "media/shot-table-entrance-640.webp",
+        "media/shot-table-entrance-1200.webp",
+    ]);
+    let html = start_page(Lang::En, &both);
+    let band = part(&html, "id=\"new\"", "</section>");
+    assert_eq!(band.matches("<img").count(), 2, "{band}");
+    assert!(band.contains(words::shots_credit(Lang::En)), "{band}");
 }

@@ -1209,3 +1209,59 @@ body:has(dialog[open]) .wave {
     font-size: 0.74rem;
   }
 }
+
+/* A short screen beside the words (a 1366 × 768 laptop leaves about 650 px):
+   a smaller mark and heading, so the download stays in the first screen. */
+@media (min-width: 1100px) and (max-height: 800px) {
+  .hero-inner.has-shot {
+    padding-block: 0.6rem 0.8rem;
+    row-gap: 0.35rem;
+  }
+
+  .hero-inner.has-shot .hero-logo {
+    width: min(11rem, 24vw);
+  }
+
+  .hero-inner.has-shot h1 {
+    font-size: clamp(1.8rem, 2.1vw, 2.3rem);
+  }
+
+  .hero-inner.has-shot .lead {
+    margin-bottom: 0.6rem;
+  }
+
+  .hero-inner.has-shot .hero-badges {
+    margin-bottom: 0.25rem;
+  }
+
+  .hero-inner.has-shot .memorial-open {
+    padding-block: 0.15rem;
+  }
+}
+
+/* A phone's first screen: the heading, the game and the download. The
+   lead and the community follow them (`order` in the hero's column), the
+   recording's caption keeps only the credit. */
+@media (max-width: 480px) {
+  .hero-inner.has-shot .lead {
+    order: 1;
+  }
+
+  .hero-inner.has-shot .hero-actions {
+    order: 2;
+  }
+
+  .hero-inner.has-shot h1 {
+    font-size: 1.8rem;
+  }
+
+  /* drawn smaller than the logo's `sizes` says (`min(15.5rem, 78vw)`):
+     a phone's density takes the 960 file either way */
+  .hero-inner.has-shot .hero-logo {
+    width: min(12.5rem, 64vw);
+  }
+
+  .hero-shot figcaption > span:first-child {
+    display: none;
+  }
+}

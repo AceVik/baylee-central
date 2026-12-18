@@ -44,7 +44,9 @@ their data.
 - **The website** at baylee.app: rendered on the server in Rust (Leptos),
   in eleven languages, with the account area, the messenger, the gateway
   directory, the leaderboards and the guides. No tracker, no advertising,
-  no font, script or picture from another host.
+  no font or script from another host; the public pages load nothing from
+  elsewhere, and the signed-in chat may show card pictures from Scryfall
+  where the person has not turned that off.
   ([website design](docs/website-design.md))
 - **Scoped administration** and the moderation of bug reports.
   ([administration](docs/administration.md), [reports](docs/reports.md))

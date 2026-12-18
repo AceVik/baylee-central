@@ -276,14 +276,15 @@ fn hero_shot(cx: &Context<'_>) -> Option<impl IntoView + use<>> {
 
 /// What the newest releases brought: an icon, a title, its words, the
 /// guide that tells more, and where a recording of it was made, its name
-/// (`shot-<name>` in Baylee's `web/site/img/`) and alt text. A card draws
+/// (`shot-<name>` in Baylee's `web/site/img/`), its alt text and whether it
+/// shows card images (which then need their credit beside it). A card draws
 /// its recording only when the build has it; until then it is words alone.
 type News = (
     &'static str,
     fn(Lang) -> &'static str,
     fn(Lang) -> &'static str,
     (Page, &'static str),
-    Option<(&'static str, fn(Lang) -> &'static str)>,
+    Option<(&'static str, fn(Lang) -> &'static str, bool)>,
 );
 
 pub const NEWS: [News; 5] = [
@@ -292,21 +293,21 @@ pub const NEWS: [News; 5] = [
         words::new_adventure_title,
         words::new_adventure,
         (Page::Features, "#features-adventure"),
-        Some(("adventure", words::new_adventure_alt)),
+        Some(("adventure", words::new_adventure_alt, false)),
     ),
     (
         icons::LAYOUT_DASHBOARD,
         words::new_table_title,
         words::new_table,
         (Page::Features, "#features-table"),
-        Some(("table-entrance", words::new_table_alt)),
+        Some(("table-entrance", words::new_table_alt, true)),
     ),
     (
         icons::LAYERS,
         words::new_cosmetics_title,
         words::new_cosmetics,
         (Page::Features, "#features-table"),
-        Some(("sleeves-playmats", words::new_cosmetics_alt)),
+        Some(("sleeves-playmats", words::new_cosmetics_alt, false)),
     ),
     (
         icons::BOT,
@@ -359,17 +360,18 @@ fn news_shot(
 
 /// What is new: the newest releases' highlights, each leading to the page
 /// that tells more. The card images' credit stands under the cards once
-/// one of them shows a recording.
+/// one of them shows a recording with card images in it.
 fn news(cx: &Context<'_>) -> impl IntoView + use<> {
     let lang = cx.lang;
     let assets = cx.assets;
-    let mut shown = false;
+    let mut carded = false;
     let cards = NEWS
         .iter()
         .map(|(glyph, title, text, (page, fragment), shot)| {
-            let picture = shot.and_then(|(name, alt)| news_shot(assets, lang, name, alt));
+            let picture = shot.and_then(|(name, alt, _)| news_shot(assets, lang, name, alt));
             let has = picture.is_some();
-            shown |= has;
+            // the credit stands under the cards once one shows card images
+            carded |= has && shot.is_some_and(|(_, _, cards)| cards);
             view! {
                 <li class=if has { "glass has-shot" } else { "glass reveal" }>
                     {picture}
@@ -385,7 +387,7 @@ fn news(cx: &Context<'_>) -> impl IntoView + use<> {
         })
         .collect_view();
     let credit =
-        shown.then(|| view! { <p class="small shots-credit">{words::shots_credit(lang)}</p> });
+        carded.then(|| view! { <p class="small shots-credit">{words::shots_credit(lang)}</p> });
     view! {
         <section class="band" id="new" aria-labelledby="new-title">
             <div class="wrap">
