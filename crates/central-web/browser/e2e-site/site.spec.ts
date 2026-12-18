@@ -635,3 +635,18 @@ test("a recording's loop moves only without reduced motion; otherwise its still 
     }
   }
 });
+
+test("the download page counts the client's downloads and folds every release until asked", async ({ page }) => {
+  await page.goto("/en/download");
+  const counts = page.locator("#download-counts");
+  // the server's reading (tests/data/downloads.json): the newest release and all of them
+  await expect(counts).toContainText("downloads, not people");
+  await expect(counts.locator(".dl-counts").first().locator("tfoot td")).toHaveText(["2,442", "7,065"]);
+  const every = counts.locator("details.dl-counts-every");
+  await expect(every.locator("table")).toBeHidden();
+  await every.locator("summary").click();
+  await expect(every.locator("tbody tr")).toHaveCount(3);
+  await expect(every.locator("tfoot th")).toHaveText("All releases");
+  // a table wider than the window scrolls in its own frame, never the page
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+});
