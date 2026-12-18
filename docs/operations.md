@@ -754,12 +754,15 @@ The same sweep counts the people active for the administration's statistics
 those with a password sign-in in the day and the week before it, and this
 week's retention by the week each account was made. Counts only, no account;
 it deletes counts older than 25 months and prints how many. **Off by default;
-on only after the privacy notice:** the sweep counts only where the migration
-document (`/etc/baylee-central/migrate.json`) says `"activity_counts": true`,
-and that is set only once the privacy notice that names the counts is
-deployed on the website (the owner approves that text first); until then
-leave it out, whatever is deployed, and the sweep says `today's activity not
-counted (activity_counts is off)`. It deletes old counts either way. The
+on only after the privacy notice:** `--sweep-stdin` counts nothing; only the
+sweep unit's `ExecStart` changed to `--sweep-and-count-stdin` (the same
+document on standard input) counts, and that change is made only once the
+privacy notice that names the counts is deployed on the website (the owner
+approves that text first). Until then the unit stays as above, whatever is
+deployed, and the sweep says `today's activity not counted (the sweep runs
+without counting)`. It deletes old counts either way. The switch is no
+field of `migrate.json`: the restore's steps and the imports read that
+document too and refuse any field but `database`. The
 counts begin with the first sweep that counts: there is no history before
 it, and a day the timer did not run has no row. The deploy hook applies the
 migration and `ops/grants.sql` (the runtime reads the counts and writes
@@ -810,32 +813,43 @@ year and month):
      "https://download.db-ip.com/free/dbip-country-lite-$(date -u +%Y-%m).csv.gz"
    ```
 
-2. Compare its checksum with the SHA-1 that
-   <https://db-ip.com/db/download/ip-to-country-lite> shows for the CSV file
-   of that month (DB-IP publishes MD5 and SHA-1, no SHA-256); stop if they
-   differ:
-
-   ```sh
-   sha1sum /var/tmp/dbip-country-lite.csv.gz
-   ```
-
-3. Unpack it beside the old one and put it in place in one step, so the
-   service never reads half a file:
+2. Unpack it beside the old one, not over it:
 
    ```sh
    gunzip -c /var/tmp/dbip-country-lite.csv.gz > /var/lib/baylee-central/dbip-country-lite.csv.new
+   ```
+
+3. Compare the **unpacked** file's checksum with the SHA-1 that
+   <https://db-ip.com/db/download/ip-to-country-lite> shows for the CSV of
+   that month. DB-IP publishes MD5 and SHA-1, no SHA-256, and both are of
+   the unpacked CSV, not of the `.csv.gz`: for December 2026 the page's
+   SHA-1 `54e57bdf…` was the unpacked file's, and the download's was
+   another. Stop, and delete the `.new` file, if they differ:
+
+   ```sh
+   sha1sum /var/lib/baylee-central/dbip-country-lite.csv.new
+   ```
+
+4. Put it in place in one step, so the service never reads half a file:
+
+   ```sh
    chmod 0644 /var/lib/baylee-central/dbip-country-lite.csv.new
    mv /var/lib/baylee-central/dbip-country-lite.csv.new /var/lib/baylee-central/dbip-country-lite.csv
    rm /var/tmp/dbip-country-lite.csv.gz
    ```
 
-4. Restart the service (the table is read at the start; sessions live in
+5. Restart the service (the table is read at the start; sessions live in
    the database and stay) and check its line in the journal:
 
    ```sh
    systemctl restart baylee-central
    journalctl -u baylee-central -n 20 | grep 'country table'
    ```
+
+   December 2026's file held 711,243 ranges, IPv4 and IPv6 together in one
+   file (about 30 MB unpacked), and the loader read it in about a tenth of
+   a second; a count far below that, or the line saying it was not read,
+   means the file is not the one expected.
 
 A month skipped keeps the older table: addresses that moved since count
 under their old country, and new ranges as `ZZ`.

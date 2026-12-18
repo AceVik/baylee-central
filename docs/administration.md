@@ -509,9 +509,9 @@ formats.
   password in each week since, and how many such accounts are left today.
 
 **The activity counts** (migration `m20261218_000069_admin_activity`).
-**Off until the operator turns them on** (`"activity_counts": true` in the
-sweep's migration document), which happens only once the privacy notice
-names them; until then the sweep writes no count and still deletes old
+**Off until the operator turns them on** (the sweep run as
+`--sweep-and-count-stdin` instead of `--sweep-stdin`), which happens only
+once the privacy notice names them; until then the sweep writes no count and still deletes old
 ones, and the page says the activity is not counted yet. Central keeps only
 an account's last password sign-in (`accounts.last_sign_in_at`, which
 renewal never moves), so it cannot say

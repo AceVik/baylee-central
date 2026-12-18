@@ -105,7 +105,7 @@ test("a period with nothing in it says so in each place", async ({ page }) => {
   const figures = page.getByRole("list", { name: "The period at a glance" }).locator("li");
   await expect(figures.nth(2)).toContainText("Ranked games0Finished in the period. Void: – · with an AI player: –");
   await expect(figures.nth(3)).toContainText("People against AI–No game between a person and an AI player");
-  await expect(figures.nth(4)).toContainText("Active people–Not counted yet");
+  await expect(figures.nth(4)).toContainText("Active people–Not counted: the daily sweep counts active people only once the operator has turned that on");
   await expect(page.getByText("No season is running.")).toBeVisible();
   await expect(page.getByText("No ranked game finished in the period.")).toBeVisible();
   await expect(page.getByText("No account was made in the last twelve weeks.")).toBeVisible();

@@ -150,9 +150,9 @@ Central keeps already, and counts of active people that the sweep keeps
    neither plant nor rewrite their history. The read is bounded: the
    period is at most 366 days and a range of the matches' primary key.
    The activity counts are a new use of the last sign-in's time, which the
-   privacy notice in force does not name: the sweep writes them only where
-   the operator turned `activity_counts` on, off by default (18.12.2026,
-   with the country counts' switch).
+   privacy notice in force does not name: the sweep writes them only when
+   the operator runs it as `--sweep-and-count-stdin`; `--sweep-stdin`, the
+   default, counts nothing (18.12.2026, with the country counts' switch).
 2. **Implementation.** One read in one transaction after the role check;
    the statements count and group, and none selects an account's row out.
    The sweep writes the counts in its own transaction under the migrator
