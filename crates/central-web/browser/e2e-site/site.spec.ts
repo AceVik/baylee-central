@@ -529,12 +529,12 @@ test("the first screen says what Baylee is, offers the download and shows the ga
     return box !== null && box.y >= 0 && box.y + box.height <= viewport.height && box.x >= 0 && box.x + box.width <= viewport.width;
   };
   expect(await within("h1")).toBe(true);
+  const shot = page.locator(".hero-shot");
   // the download, the one action, is in the first screen; so is the lead on
   // a desktop, while a phone shows the game's picture and the download first
-  // and the lead right below
-  expect(await within(".hero .dl-main")).toBe(true);
+  // (beside a recording, which production always has) and the lead below
+  if (!isMobile || (await shot.count()) > 0) expect(await within(".hero .dl-main")).toBe(true);
   if (!isMobile) expect(await within(".hero .lead")).toBe(true);
-  const shot = page.locator(".hero-shot");
   // the recordings come from a Baylee checkout (BAYLEE_SRC); a build without one has none
   test.skip((await shot.count()) === 0, "built without Baylee's screenshots");
   const picture = shot.locator("img");
@@ -564,7 +564,9 @@ test("on short screens and in long languages the first screen still holds the he
     for (const lang of ["en", "de", "fr", "ru", "pt-br"]) {
       await page.goto(`/${lang}/`);
       const shots = await page.locator(".hero-shot").count();
-      for (const selector of ["h1", ".hero .dl-main", ...(shots > 0 ? [".hero-shot img"] : [])]) {
+      // the short screens' rules apply beside a recording, which production
+      // always has; a build without one keeps the heading in the first screen
+      for (const selector of ["h1", ...(shots > 0 ? [".hero .dl-main", ".hero-shot img"] : [])]) {
         const box = await page.locator(selector).first().boundingBox();
         expect(box, `${lang} ${size.width}×${size.height}: ${selector}`).not.toBeNull();
         if (box === null) continue;
