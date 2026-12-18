@@ -418,12 +418,10 @@ fn sources(html: &str) -> Vec<(String, String, String, String)> {
         if name == "source" || name == "img" {
             let get = |key: &str| {
                 let key = format!(" {key}=\"");
-                tag.find(&key)
-                    .map(|from| {
-                        let from = from + key.len();
-                        tag[from..from + tag[from..].find('"').unwrap_or(0)].to_owned()
-                    })
-                    .unwrap_or_default()
+                tag.find(&key).map_or_else(String::new, |from| {
+                    let from = from + key.len();
+                    tag[from..from + tag[from..].find('"').unwrap_or(0)].to_owned()
+                })
             };
             out.push((name.to_owned(), get("type"), get("media"), get("srcset")));
         }
