@@ -19,10 +19,14 @@ const RELOAD: Duration = Duration::from_secs(300);
 /// The desk: one that calls the provider over HTTPS, or, where the
 /// development launcher asked for it, one that answers without a network.
 pub(super) fn desk(fake: bool) -> Arc<dyn AssistantDesk> {
+    let catalog = super::cards_ingest::oracle::configured();
     if fake {
-        Arc::new(Development(Desk::new(Fake)))
+        Arc::new(Development(catalog.map_or_else(
+            || Desk::new(Fake),
+            |c| Desk::with_catalog(Fake, c),
+        )))
     } else {
-        Arc::new(Desk::new(Outbound))
+        Arc::new(catalog.map_or_else(|| Desk::new(Outbound), |c| Desk::with_catalog(Outbound, c)))
     }
 }
 

@@ -12,6 +12,15 @@ need a written rationale. Source: https://github.com/OWASP/ASVS/tree/v5.0.0
 
 ## Three-pass method for every security milestone
 
+For structured log explanations, the catalog is an operator trust boundary.
+Client text, card labels and model JSON remain untrusted. The catalog
+matcher checks both identifiers and the finish, then the model reader
+checks links and highlights against that same excerpt. No evidence source
+can grant image rights. The desk tests probe forged art grants, hostile
+event text and separately charged expansions. The loader tests cover
+missing IDs, mismatched Oracle IDs, unsupported finishes, duplicate prints,
+multi-face rules and all three restricted image indicators.
+
 [Public tag changes](central-social.md) may race a pending acceptance, a group
 change or a direct message. The store confirms the addressed UUID and tag in
 the rows locked in UUID order, checks the session again, and preserves the
