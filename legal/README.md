@@ -1,8 +1,43 @@
 # Legal texts of Baylee Central
 
 **Status: the terms are at version 2026-12-10, the privacy policy at
-2026-12-18** (Bughunter, approved by the owner on 18.12.2026, directly
-below).
+2026-12-18** (Bughunter, and the administration's ranked history,
+statistics and country counts, both approved by the owner on 18.12.2026,
+directly below).
+
+**Version 2026-12-18 of the privacy policy, its second part: the
+administration's ranked history, statistics and country counts (approved by
+the owner on 18.12.2026).** Administrators now read an account's finished
+ranked games and every game of a period
+([administration](../docs/administration.md#ranked-games-18-december-2026)),
+a statistics page made of totals, with the activity counts the daily
+sweep keeps (migration 000069), and monthly counts of registrations and
+password sign-ins by country (migration 000070), the country looked up
+from the request's address in DB-IP's "IP to Country Lite" table on
+Central's own server, only its two letters kept, counts below five shown
+as "< 5", deleted after 25 months. It changes § 2 (the "no
+analytics" sentence now says what is true: no analytics tools of third
+parties, Central's own counts as totals only), adds two entries to § 3
+(activity counts, country counts; Art. 6(1)(f) GDPR), extends § 6 (what
+administrators see of ranked games, and that the statistics are totals),
+adds a point to § 7 (25 months) and the counts to § 8a's list. The
+website's privacy page changes `privacy-short`, `privacy-recipients` and
+`privacy-objection` and gains the section `privacy-counts` (eleven
+languages; the nine other than German and English are machine
+translations no speaker has read). Both kinds of counts are off
+until the operator turns them on (`"countries"` in `central.json`, the
+sweep run as `--sweep-and-count-stdin`), which happens only once this text
+is deployed; until then nothing it newly describes is
+collected, whatever code is deployed. On 18.12.2026 the owner (Viktor,
+relayed by the PM) approved the draft of pull request #178 as it stands
+("Ja, freigegeben"): its wording, Art. 6(1)(f) GDPR (a legitimate interest
+in knowing how and where Baylee is used) as the legal basis of both kinds
+of counts, and no notice beyond it for the lookup at registration and
+sign-in. By the PM's direction the version stays 2026-12-18, the same day's
+as the Bughunter part: both files' headers and `privacy-updated` in all
+eleven languages say so. It goes live with release 0.4.3. Nothing in it is
+accepted anew: the terms are unchanged, and a new privacy policy is shown,
+not accepted.
 
 **Version 2026-12-18 of the privacy policy: Bughunter (approved by the
 owner on 18.12.2026).** [Bughunter](../docs/bughunter.md) adds two entries

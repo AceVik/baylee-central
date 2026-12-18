@@ -28,8 +28,10 @@ Datenschutzbeauftragten gibt es nicht, weil keine Pflicht dazu besteht.
   Das Gateway führt und zeichnet sie nach seinen eigenen Bedingungen auf
   (Abschnitt 3 am Ende).
 - **Kein Tracking, keine Werbung, kein Verkauf.** Wir setzen keine
-  Analyse- oder Werbewerkzeuge ein und geben Daten nicht zu Werbezwecken
-  weiter.
+  Analyse- oder Werbewerkzeuge Dritter ein, verfolgen dich nicht über andere
+  Seiten und geben Daten nicht zu Werbezwecken weiter. Wie viele Menschen
+  sich registrieren, anmelden und spielen und aus welchen Ländern sie kommen,
+  zählen wir selbst und nur als Summen (Abschnitt 3).
 - **Nachprüfbar.** Der Quellcode von Baylee Central ist öffentlich lesbar, damit
   jeder prüfen kann, dass diese Erklärung stimmt.
 
@@ -39,6 +41,8 @@ Datenschutzbeauftragten gibt es nicht, weil keine Pflicht dazu besteht.
 - **Freiwillige persönliche Angaben im Profil (Vorname, Nachname, Geburtsdatum)** – nur für dich selbst in deinen Profileinstellungen gespeichert und einsehbar (niemals öffentlich, nie für andere Spieler oder Gateways sichtbar). Wir prüfen beim Geburtsdatum lediglich das Mindestalter von 13 Jahren. Die Angaben werden mit deinem Export bereitgestellt und mit deinem Konto gelöscht. *Art. 6 Abs. 1 lit. b DSGVO*
 - **Rollen (Administrator)** – Verwaltung von Baylee Central. *Art. 6 Abs. 1 lit. b DSGVO*
 - **Zeitpunkt deiner letzten Anmeldung mit Passwort** (keine Adresse) – Konten verwalten und Missbrauch bemerken. *Art. 6 Abs. 1 lit. f DSGVO (unser Interesse an einem sicheren Betrieb)*
+- **Zählungen der Aktivität** – einmal am Tag zählen wir aus dem Zeitpunkt der letzten Anmeldung (oben), wie viele Menschen sich in den 24 Stunden und in den 7 Tagen davor mit ihrem Passwort angemeldet haben, und für die Konten, die in jeder der letzten 26 Wochen angelegt wurden, wie viele davon sich in jeder Woche seitdem angemeldet haben. Gespeichert werden nur diese Summen, ohne Konto, Namen oder Kennung; KI-Spieler zählen nicht mit – sehen, wie Baylee genutzt wird. *Art. 6 Abs. 1 lit. f DSGVO (unser Interesse daran, zu wissen, wie Baylee genutzt wird)*
+- **Länderzählungen** – registrierst du dich oder meldest du dich mit deinem Passwort an, schlägt Baylee Central auf unserem eigenen Server in der Datenbank „IP to Country Lite“ von DB-IP (db-ip.com) nach, zu welchem Land die IP-Adresse der Anfrage gehört, und zählt für den laufenden Monat, dieses Land und diesen Vorgang eins weiter. Gespeichert wird nur diese Zahl: nicht die Adresse, nicht dein Konto, nicht der Tag. Niemand außerhalb unseres Servers wird dafür gefragt, und nichts davon wird protokolliert. Unsere Administratoren sehen eine Zahl unter fünf nur als „weniger als 5“ – sehen, wo Baylee genutzt wird. *Art. 6 Abs. 1 lit. f DSGVO (unser Interesse daran, zu wissen, wo Baylee genutzt wird)*
 - **OPAQUE-Anmeldedatensatz, verschlüsselter Schlüsselcontainer, Stand der Zugangsdaten** – Anmeldung, Schutz deiner verschlüsselten Daten. *Art. 6 Abs. 1 lit. b DSGVO*
 - **Fingerabdruck eines Rücksetzcodes, wenn ein Administrator dir einen erstellt hat oder einer an deine E-Mail-Adresse geschickt wurde** (wir speichern nur seinen SHA-256-Hash, nie den Code) – damit du ein neues Passwort setzen kannst, wenn du deines vergessen hast. *Art. 6 Abs. 1 lit. b DSGVO*
 - **E-Mail-Adresse (freiwillig)**, die Sprache ihrer E-Mails und wann du sie bestätigt hast; eine angegebene Adresse, die auf ihren Code wartet, mit dem Hash des Codes; die Zeitpunkte, zu denen dir in den letzten 24 Stunden Rücksetzcodes geschickt wurden – die Adresse bestätigen, einen Rücksetzcode schicken, wenn du oder jemand, der deinen Anmeldenamen kennt, einen anfordert (höchstens drei am Tag), der alten Adresse Bescheid sagen, wenn sie ersetzt oder entfernt wird, der bestätigten Adresse Bescheid sagen, wenn mit einem Rücksetzcode ein neues Passwort gesetzt, dein Passwort geändert oder von einem Administrator ein Rücksetzcode für deinen Account ausgestellt wurde. *Art. 6 Abs. 1 lit. b DSGVO*
@@ -181,8 +185,14 @@ Zustellung verhindern.
 - **Unsere Administratoren** sehen zur Verwaltung der Konten deinen
   Benutzernamen, Anzeigenamen und Tag, woher dein Konto stammt, wann es
   erstellt wurde und wann du dich zuletzt angemeldet hast, ob es einen
-  Wiederherstellungscode hat und welche Gateways dir gehören; nie deine
-  verschlüsselten Daten, die wir nicht lesen können.
+  Wiederherstellungscode hat und welche Gateways dir gehören, dazu deine
+  beendeten Ranglistenpartien: wann sie endeten, das Format, Anzeigenamen
+  und Tag deines Gegners oder das Abzeichen eines KI-Spielers, das
+  Ergebnis, die Änderung der Elo-Zahl, ungefähr die Dauer und das Gateway,
+  das sie ausgetragen hat. Sie sehen nie deine Decks, deine verschlüsselten
+  Daten, die wir nicht lesen können, oder die Kennungen, unter denen
+  Gateways dich in einer Partie kennen. Die Statistiken der Verwaltung
+  bestehen nur aus Summen (Abschnitt 3).
 - **Gateways:** Meldest du dich an einem Gateway an, erhält es deine Konto-ID,
   deinen Anzeigenamen und Tag sowie die Bestätigung, dass du angemeldet bist,
   nicht aber dein Passwort oder deine verschlüsselten Daten. Die Gateways,
@@ -259,6 +269,8 @@ entscheidest du.
   Kontos.
 - Das Protokoll dessen, was unsere Administratoren getan haben, bewahren wir
   drei Jahre auf; danach wird es automatisch gelöscht.
+- Die Zählungen der Aktivität und die Länderzählungen enthalten nur Summen;
+  wir löschen sie nach 25 Monaten.
 - Den Fingerabdruck eines Rücksetzcodes löschen wir, wenn der Code benutzt
   wird oder du dein Passwort änderst, sonst spätestens einen Tag nach seinem
   Ablauf: 24 Stunden nach seiner Erstellung beim Code eines Administrators,
@@ -337,7 +349,8 @@ der deines Wohnorts oder der für uns zuständigen.
 ## 8a. Dein Widerspruchsrecht
 
 Soweit wir Daten auf Grundlage von Art. 6 Abs. 1 lit. f DSGVO verarbeiten
-(Zeitpunkt der letzten Anmeldung, Fehlerberichte, Kontaktformular, anonyme
+(Zeitpunkt der letzten Anmeldung, Zählungen der Aktivität und der Länder,
+Fehlerberichte, Kontaktformular, anonyme
 Nutzungszählung, Meldungen und Moderation, Protokoll der Administration,
 Spendensummen, technische Zugriffsdaten), kannst du dem jederzeit aus
 Gründen widersprechen, die sich aus deiner besonderen Situation ergeben

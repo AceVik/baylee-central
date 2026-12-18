@@ -470,9 +470,8 @@ the first new game. Ten short pages that found nothing say so and offer to
 search further. A read that fails keeps what was shown and is tried again
 from where it stopped; a role that is gone is said as such.
 
-**Before it goes live:** the privacy notice says that administrators read
-the ranked history (its § 6). The draft is a pull request of its own and
-waits for the owner's approval; `legal/` is unchanged here.
+**The privacy notice** of 2026-12-18 (approved by the owner on 18.12.2026)
+says that administrators read the ranked history (its § 6).
 
 ## Statistics (18 December 2026)
 
@@ -557,9 +556,8 @@ period, and an installed client's updates count too (downloads, not
 people). The card is `.admin-only`: like the rubrics, it shows to an
 administrator alone (`html[data-admin]`); the figures are public anyway.
 
-**Before it goes live:** the privacy notice's draft, a pull request of its
-own for the owner's approval, says what these counts are and how long they
-stay.
+**The privacy notice** of 2026-12-18 (approved by the owner on 18.12.2026)
+says what these counts are and how long they stay (its § 3, § 7).
 
 ## Countries (18 December 2026)
 
@@ -589,8 +587,8 @@ account service or the database for this, and nothing logs it.
 **Off until the operator turns it on.** The service document's `countries`
 path is the switch, and it is absent by default: without it nothing is
 looked up and nothing is counted, not even `ZZ`. The operator sets it only
-once the privacy notice that names the counts is deployed (its draft is a
-pull request of its own, for the owner's approval). With the path set, a
+once the privacy notice that names the counts (2026-12-18, approved by the
+owner on 18.12.2026) is deployed. With the path set, a
 file that cannot be read counts every address as `ZZ`, and the service
 starts all the same.
 
@@ -615,6 +613,6 @@ rows, their order, "< 5", the month's choice, the attribution, the order
 of the reads and a failed read of the counts beside standing statistics.
 
 
-**Before it goes live:** the privacy notice's draft (its own pull request,
-for the owner's approval) says that the country of an address is looked up
-for these counts and kept only as a count.
+**The privacy notice** of 2026-12-18 (approved by the owner on 18.12.2026)
+says that the country of an address is looked up for these counts and kept
+only as a count (its § 3, § 7).
