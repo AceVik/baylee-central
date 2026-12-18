@@ -1,5 +1,59 @@
 use super::*;
 
+#[test]
+fn game_context_is_bounded_even_for_multibyte_rows() {
+    let mut log = LogAsk {
+        prompt: "ä".repeat(400),
+        lines: vec!["ö".repeat(120); 100],
+    };
+    assert!(Ask::GameLog(log.clone()).check().is_ok());
+    log.lines[0].push('x');
+    assert!(Ask::GameLog(log.clone()).check().is_err());
+    for lines in [
+        vec!["x".into(); 101],
+        vec!["x".repeat(401)],
+        vec!["a\nb".into()],
+    ] {
+        log.lines = lines;
+        assert!(Ask::BugReview(log.clone()).check().is_err());
+    }
+    log.lines.clear();
+    assert!(Ask::GameLog(log.clone()).check().is_err());
+    log.prompt = "x".repeat(2000);
+    assert!(Ask::BugReview(log.clone()).check().is_ok());
+    log.prompt.push('!');
+    assert!(Ask::BugReview(log).check().is_err());
+}
+
+#[test]
+fn reviews_cannot_impersonate_log_answers_or_issue_actions() {
+    let log = LogAsk {
+        prompt: "Why?".into(),
+        lines: vec!["P1 passed".into()],
+    };
+    let plan = LogAnswer {
+        explanation: "Check priority.".into(),
+        misunderstanding: true,
+    };
+    assert!(
+        Answer::BugReview(plan.clone())
+            .check(&Ask::BugReview(log.clone()))
+            .is_ok()
+    );
+    assert!(
+        Answer::GameLog(plan.clone())
+            .check(&Ask::GameLog(log.clone()))
+            .is_err()
+    );
+    assert!(Answer::BugReview(plan).check(&Ask::GameLog(log)).is_err());
+    assert!(
+        serde_json::from_str::<LogAnswer>(
+            r#"{"explanation":"ok","misunderstanding":false,"action":"submit"}"#
+        )
+        .is_err()
+    );
+}
+
 fn search(prompt: &str) -> Ask {
     Ask::Search(SearchAsk {
         prompt: prompt.into(),
