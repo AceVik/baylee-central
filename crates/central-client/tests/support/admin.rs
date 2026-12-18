@@ -50,12 +50,28 @@ pub(crate) fn run(
         };
         admin
     };
+    // Ranked games (`docs/administration.md` §"Ranked games"): one
+    // account's, and every game of the last 30 days.
+    let games = || {
+        [
+            admin(AdminRequest::AccountGames {
+                account: identity.account,
+                before: None,
+            }),
+            admin(AdminRequest::Games {
+                filter: games_filter(),
+                before: None,
+            }),
+        ]
+    };
     // Not an administrator yet: refused.
     assert!(!summary(&cookie));
-    assert_eq!(
-        browser.answer(&accounts(), Some(&cookie)).err(),
-        Some(Error::Rejected)
-    );
+    for request in std::iter::once(accounts()).chain(games()) {
+        assert_eq!(
+            browser.answer(&request, Some(&cookie)).err(),
+            Some(Error::Rejected)
+        );
+    }
     assert_eq!(
         runtime.block_on(appoint_admin(operator, "admin-web")),
         Ok(Appointed::Appointed)
@@ -63,11 +79,39 @@ pub(crate) fn run(
     assert!(summary(&cookie));
     // The native listener serves none of it, with either token.
     for token in [&cookie, &Token::generate().unwrap()] {
-        assert_eq!(
-            http.exchange(&accounts(), Some(token.into())).err(),
-            Some(Error::Rejected)
-        );
+        for request in std::iter::once(accounts()).chain(games()) {
+            assert_eq!(
+                http.exchange(&request, Some(token.into())).err(),
+                Some(Error::Rejected)
+            );
+        }
     }
+    // The website's administrator reads both, none for an account that
+    // never played; a period longer than 366 days is refused.
+    let [own, every] = games();
+    assert!(matches!(
+        browser.answer(&own, Some(&cookie)).unwrap(),
+        Response::Admin {
+            answer: AdminAnswer::Games { games, next: None }
+        } if games.is_empty()
+    ));
+    assert!(matches!(
+        browser.answer(&every, Some(&cookie)).unwrap(),
+        Response::Admin {
+            answer: AdminAnswer::Games { .. }
+        }
+    ));
+    let long = admin(AdminRequest::Games {
+        filter: central_api::admin::games::GameFilter {
+            from: games_filter().until - 367 * 86_400,
+            ..games_filter()
+        },
+        before: None,
+    });
+    assert_eq!(
+        browser.answer(&long, Some(&cookie)).err(),
+        Some(Error::Rejected)
+    );
     drop(session);
     acting(&browser, &cookie, identity, other, runtime, operator);
 }
@@ -223,4 +267,19 @@ fn stale(
         Some(Error::Rejected)
     );
     browser.answer(&Request::Logout, Some(cookie)).unwrap();
+}
+
+/// Every game begun in the last 30 days.
+fn games_filter() -> central_api::admin::games::GameFilter {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs();
+    let now = i64::try_from(now).unwrap();
+    central_api::admin::games::GameFilter {
+        format: None,
+        seats: central_api::admin::games::GameSeats::Everyone,
+        from: now - 30 * 86_400,
+        until: now + 60,
+    }
 }

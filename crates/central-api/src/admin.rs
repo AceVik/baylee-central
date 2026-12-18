@@ -4,6 +4,8 @@
 //! could carry a wrapper, a document or any other ciphertext, and three can
 //! carry a secret, each answered once to the change that made it and never
 //! again: a reset code, a new report token and a new AI runner token.
+pub mod games;
+
 use crate::Error;
 use crate::Token;
 use crate::ai_runner::AiRunnerTokenInfo;
@@ -367,6 +369,28 @@ pub enum AdminRequest {
         /// What becomes of the key.
         key: KeyChange,
     },
+    /// One account's finished ranked games, from either seat, newest first,
+    /// [`PAGE`] at a time (`docs/administration.md` §"Ranked games").
+    /// Answered with [`AdminAnswer::Games`]; an unknown account has none.
+    AccountGames {
+        /// The account's id.
+        account: [u8; 16],
+        /// Where the page starts: the `next` of the page before.
+        before: Option<[u8; 16]>,
+    },
+    /// Every finished ranked game begun in a period of at most
+    /// [`games::MAX_PERIOD_DAYS`] days, newest first, at most [`PAGE`] at a
+    /// time, of one format or all and by who sat at the table. One request
+    /// reads at most [`games::SCAN`] matches, so a page may hold fewer games,
+    /// or none, and still have a next. Answered with [`AdminAnswer::Games`];
+    /// `Rejected` for a period that is no real one
+    /// ([`games::GameFilter::valid`]).
+    Games {
+        /// Which games.
+        filter: games::GameFilter,
+        /// Where the page starts: the `next` of the page before.
+        before: Option<[u8; 16]>,
+    },
 }
 
 /// Most AI players a listing shows.
@@ -535,7 +559,9 @@ impl AdminRequest {
             | Self::AiPlayers
             | Self::AiSettings
             | Self::AiRunnerTokens
-            | Self::AssistantSettings => false,
+            | Self::AssistantSettings
+            | Self::AccountGames { .. }
+            | Self::Games { .. } => false,
         }
     }
 
@@ -998,6 +1024,14 @@ pub enum AdminAnswer {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         usage: Option<AssistantUsage>,
     },
+    /// A page of finished ranked games.
+    Games {
+        /// At most [`PAGE`], newest first.
+        games: Vec<games::AdminGame>,
+        /// Where the next page starts, to be sent as its `before`; none at
+        /// the end.
+        next: Option<[u8; 16]>,
+    },
 }
 
 #[cfg(test)]
@@ -1322,6 +1356,158 @@ mod tests {
                 ..most
             }
             .valid()
+        );
+    }
+
+    /// Ranked games: two reads with the shapes designed; a request with one
+    /// more field, or a filter missing one, is refused.
+    #[test]
+    fn games_are_asked_for_by_account_or_by_filter_and_nothing_else() {
+        use crate::ranked::Format;
+        use games::{GameFilter, GameSeats};
+        let request: AdminRequest = crate::decode(
+            br#"{"action":"account_games","account":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"before":null}"#,
+        )
+        .unwrap();
+        assert!(matches!(
+            request,
+            AdminRequest::AccountGames { account, before: None } if account == [1; 16]
+        ));
+        assert!(!request.changes() && !request.fresh());
+        let request: AdminRequest = crate::decode(
+            br#"{"action":"games","filter":{"format":"commander","seats":"mixed","from":1800000000,"until":1800086400},"before":null}"#,
+        )
+        .unwrap();
+        let AdminRequest::Games { filter, before } = &request else {
+            panic!("another request");
+        };
+        assert_eq!(
+            *filter,
+            GameFilter {
+                format: Some(Format::Commander),
+                seats: GameSeats::Mixed,
+                from: 1_800_000_000,
+                until: 1_800_086_400,
+            }
+        );
+        assert!(filter.valid() && before.is_none());
+        assert!(!request.changes() && !request.fresh());
+        for bad in [
+            br#"{"action":"account_games","account":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"before":null,"deck":true}"#.as_slice(),
+            br#"{"action":"account_games","before":null}"#,
+            br#"{"action":"games","filter":{"format":null,"seats":"everyone","from":0,"until":1,"decks":true},"before":null}"#,
+            br#"{"action":"games","filter":{"format":null,"seats":"bots","from":0,"until":1},"before":null}"#,
+            br#"{"action":"games","filter":{"format":null,"seats":"everyone","from":0},"before":null}"#,
+        ] {
+            assert!(
+                crate::decode::<AdminRequest>(bad).is_err(),
+                "{}",
+                String::from_utf8_lossy(bad)
+            );
+        }
+    }
+
+    /// A page of games names players by display name, tag and badge, and no
+    /// field anywhere could carry a deck, a commitment, a fingerprint, a
+    /// login name or an AI's profile; an answer with one more field is
+    /// refused.
+    #[test]
+    fn a_page_of_games_carries_names_results_and_nothing_private() {
+        use crate::ranked::Format;
+        use crate::ranked::ai::{AiBadge, AiKind};
+        use games::{AdminGame, GameArranged, GamePlayer, GameResult};
+        let player = |account: u8, ai: Option<AiBadge>, result, delta| GamePlayer {
+            account: [account; 16],
+            display_name: Some(format!("Synthetic {account}")),
+            tag: Some(0x3fa2),
+            ai,
+            result,
+            delta,
+        };
+        let answer = AdminAnswer::Games {
+            games: vec![AdminGame {
+                id: [9; 16],
+                format: Format::Standard,
+                finished_at: 1_800_000_900,
+                seconds: 840,
+                origin: "https://host.example".into(),
+                arranged: Some(GameArranged::FillIn),
+                players: [
+                    player(1, None, GameResult::Win, Some(12)),
+                    player(
+                        2,
+                        Some(AiBadge {
+                            kind: AiKind::House,
+                            label: "Haus-KI · Expert".into(),
+                        }),
+                        GameResult::Loss,
+                        Some(-12),
+                    ),
+                ],
+            }],
+            next: Some([9; 16]),
+        };
+        let text = String::from_utf8(crate::encode(&answer).unwrap()).unwrap();
+        assert!(text.starts_with(r#"{"answer":"games","games":[{"id":[9,"#));
+        assert!(text.ends_with(r#""next":[9,9,9,9,9,9,9,9,9,9,9,9,9,9,9,9]}"#));
+        assert!(text.contains(r#""ai":{"kind":"house","label":"Haus-KI · Expert"}"#));
+        assert!(text.contains(r#""result":"win","delta":12"#));
+        assert!(text.contains(r#""arranged":"fill_in""#));
+        // Every key the answer can carry, and no other.
+        let allowed = [
+            "answer",
+            "games",
+            "next",
+            "id",
+            "format",
+            "finished_at",
+            "seconds",
+            "origin",
+            "arranged",
+            "players",
+            "account",
+            "display_name",
+            "tag",
+            "ai",
+            "kind",
+            "label",
+            "result",
+            "delta",
+        ];
+        let value: serde_json::Value = serde_json::from_str(&text).unwrap();
+        let mut keys = Vec::new();
+        let mut stack = vec![&value];
+        while let Some(value) = stack.pop() {
+            match value {
+                serde_json::Value::Object(map) => {
+                    keys.extend(map.keys().cloned());
+                    stack.extend(map.values());
+                }
+                serde_json::Value::Array(items) => stack.extend(items),
+                _ => {}
+            }
+        }
+        for key in &keys {
+            assert!(allowed.contains(&key.as_str()), "{key}");
+        }
+        assert!(crate::decode::<AdminAnswer>(text.as_bytes()).is_ok());
+        for (from, to) in [
+            (r#""seconds":840"#, r#""seconds":840,"deck":[]"#),
+            (r#""delta":12"#, r#""delta":12,"username":"x""#),
+            (r#""origin":"#, r#""commitment":[],"origin":"#),
+        ] {
+            assert!(
+                crate::decode::<AdminAnswer>(text.replacen(from, to, 1).as_bytes()).is_err(),
+                "{to}"
+            );
+        }
+        assert_eq!(
+            crate::encode(&AdminAnswer::Games {
+                games: Vec::new(),
+                next: None
+            })
+            .unwrap(),
+            br#"{"answer":"games","games":[],"next":null}"#
         );
     }
 

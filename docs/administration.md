@@ -374,3 +374,80 @@ save asks for the password once more where the sign-in is older than 30
 minutes. The key's field is emptied when a save is done and when the page
 is put away. There is no operator's mode for it; the operator's one step,
 switching off without the website, is in [operations](operations.md#the-assistant).
+
+## Ranked games (18 December 2026)
+
+The owner's decision of 18 December 2026: administrators see the ranked
+history from Central's own record, and nothing is collected for it. Two
+reads, on the browser listener only, the role checked in each read's
+transaction like every other read; neither is audited (the owner: no read
+audit).
+
+- `AccountGames { account, before }` → `Games { games, next }`: one
+  account's finished games, from either seat, newest first, 50 a page.
+  `next` is where the next page starts, sent back as its `before` (the last
+  game's id), and none at the end. An unknown account has none.
+- `Games { filter, before }` → `Games { games, next }`: every finished game
+  begun in a period, newest first, at most 50 a page. The filter
+  (`admin::games::GameFilter`) holds an optional format, who sat at the
+  table (`everyone`, `people`, `mixed` for a person and an AI, `ai` for the
+  carousel's two AIs) and the period, `from` and `until` in Unix seconds:
+  `from` is in, `until` is out, the span is at most 366 days and lies between
+  1970 and the end of 9999. Central answers `Rejected` for any other period,
+  in the identity service and again in the store.
+
+The period goes by when a match was made, the time its UUIDv7 id carries
+(`ranked_matches.id`), not by when it ended: a match is made when the table
+is reserved, a few minutes at most before its play begins. So the period is
+a range of the primary key, and one request reads at most 10,000 matches of
+it below its cursor, newest first (`games::SCAN`), and keeps the newest 50
+the filter finds among them. When it finds fewer, the page is short (or
+empty) and its `next` is the lowest id it read (the 10,000th below the
+cursor, found from the key alone), so the next request goes on below; only
+a page that reached the period's start has no next. No request holds a
+connection of the store for long, however large the period. Measured on
+PostgreSQL 18 with 300,000 finished matches, two thirds between two AI
+players: a filter that matched none of them took 330 ms in one statement
+before this bound and 10 to 15 ms a request with it; the unfiltered list
+2 ms. Pages follow the id alone (keyset): a game that ends
+while an administrator pages appears where its id sorts, and no other game
+is repeated or skipped. The website asks for the pages one after
+another, never at once.
+
+A game (`admin::games::AdminGame`) carries its id, format, the time its
+result arrived, about how long it took (from the reservation to the result,
+so the wait for both players to sit down counts), the hosting gateway's
+origin, how a match with an AI was made (`fill_in` or `carousel`, from
+`ai_matches`), and its two players in their seats' order. A player carries
+its account id (for its page here), its display name and tag as they are
+today, an AI player's badge (kind and public label), its result from the
+match's outcome and its Elo change from its receipt. Nothing else: the
+statements never read a commitment, a deck, a start fingerprint, a game id,
+a receipt's ranks or deck result, a replica, a command, a login name, an
+address, an AI's profile or anything of a session, and the answer types have
+no field that could carry one. Reserved, playing and void matches are never
+listed.
+
+A deleted account's matches go with it: both seats' foreign keys cascade,
+and the receipts with the match. So the other player's list no longer shows
+them, while its ratings, which counted them, stay. The list is Central's
+record as it stands, not a complete history of what an account played.
+Casual games never reach Central; the gateway's own administration shows
+them.
+
+**No migration.** The runtime already reads every table involved
+(`ranked_matches`, `ranked_receipts`, `ai_players`, `ai_matches`,
+`accounts`); `ops/grants.sql` and the startup check are unchanged. The
+existing indexes carry both reads. Measured on PostgreSQL 18 (the pinned
+image) with 300,000 finished matches, two thirds of them between two AI
+players: an AI's first page, its page 150,000 matches deep, and a page of a
+person with 100 games each took about a millisecond (`EXPLAIN ANALYZE`).
+The planner reads an account in many games by the primary key backwards and
+one in few by its seat's index (`ranked_matches_account_a` and `_b`), then
+sorts the few. Two partial indexes on `(account_a, id)` and `(account_b, id)`
+where the match is finished were tried and gave the same times, so they were
+left out.
+
+**Before it goes live:** the privacy notice says that administrators read
+the ranked history (its § 6). The draft is a pull request of its own and
+waits for the owner's approval; `legal/` is unchanged here.
