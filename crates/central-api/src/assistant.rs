@@ -101,6 +101,10 @@ pub enum Task {
     Room,
     /// Capability of the table task. A client opts in on the ask as well.
     TableLoops,
+    /// Explain observed events in a visible game log.
+    GameLog,
+    /// Offer a non-binding second opinion before a bug report.
+    BugReview,
     /// A task a later Central offers that this build does not know; never
     /// asked for, and ignored where it is offered.
     #[serde(other)]
@@ -291,6 +295,43 @@ pub enum Ask {
     Room(room::RoomAsk),
     /// A deck list out of pasted text or a page.
     Deck(DeckAsk),
+    /// Player's question and their visible game events.
+    GameLog(LogAsk),
+    /// Player's draft and optional visible game events.
+    BugReview(LogAsk),
+}
+
+/// Private text only. No account data, replay, attachments or chat.
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LogAsk {
+    /// A question (400 characters) or report draft (2000 characters).
+    pub prompt: String,
+    /// One to 100 visible events, at most 400 characters each and
+    /// 12000 combined. A report outside a game may omit events.
+    pub lines: Vec<String>,
+}
+
+impl LogAsk {
+    fn check(&self, review: bool) -> Result<(), Fault> {
+        line(
+            &self.prompt,
+            if review { 2000 } else { MAX_PROMPT_CHARS },
+            "prompt",
+        )?;
+        if self.lines.len() > 100 || (!review && self.lines.is_empty()) {
+            return Err(Fault::List("lines"));
+        }
+        let mut total = 0;
+        for event in &self.lines {
+            line(event, 400, "event")?;
+            total += event.chars().count();
+            if total > 12_000 {
+                return Err(Fault::List("lines"));
+            }
+        }
+        Ok(())
+    }
 }
 
 /// Words to turn into a search filter.
@@ -368,6 +409,37 @@ pub enum Answer {
     Room(room::RoomPlan),
     /// A deck's rows.
     Deck(DeckPlan),
+    /// Read-only explanation.
+    GameLog(LogAnswer),
+    /// Advice only. Never decides whether the player may report.
+    BugReview(LogAnswer),
+}
+
+/// Plain text, with no executable action or link.
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LogAnswer {
+    /// One line of at most 1200 characters.
+    pub explanation: String,
+    /// Only a review may flag a likely rules misunderstanding.
+    pub misunderstanding: bool,
+}
+
+impl LogAnswer {
+    fn check(&self) -> Result<(), Fault> {
+        unlinked(Some(&self.explanation), 1200, "explanation")?;
+        if self
+            .explanation
+            .contains(['<', '>', '\u{061c}', '\u{200e}', '\u{200f}'])
+            || self
+                .explanation
+                .chars()
+                .any(|c| matches!(c, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}'))
+        {
+            return Err(Fault::Line("explanation"));
+        }
+        Ok(())
+    }
 }
 
 /// A search filter in the search box's language.
@@ -624,6 +696,8 @@ impl Ask {
             Self::Search(_) => Task::Search,
             Self::Table(_) => Task::Table,
             Self::Room(_) => Task::Room,
+            Self::GameLog(_) => Task::GameLog,
+            Self::BugReview(_) => Task::BugReview,
             Self::Deck(DeckAsk {
                 source: DeckSource::Text { .. },
                 ..
@@ -649,6 +723,8 @@ impl Ask {
                 Ok(())
             }
             Self::Room(ask) => ask.check(),
+            Self::GameLog(ask) => ask.check(false),
+            Self::BugReview(ask) => ask.check(true),
             Self::Table(ask) => {
                 line(&ask.prompt, MAX_PROMPT_CHARS, "prompt")?;
                 for list in [&ask.clocks, &ask.levels] {
@@ -703,6 +779,8 @@ impl Answer {
                 note(plan.note.as_deref())
             }
             (Self::Room(plan), Ask::Room(ask)) => plan.check(ask),
+            (Self::GameLog(plan), Ask::GameLog(_)) if !plan.misunderstanding => plan.check(),
+            (Self::BugReview(plan), Ask::BugReview(_)) => plan.check(),
             (Self::Table(plan), Ask::Table(ask)) => {
                 if plan.players.is_some_and(|p| !(2..=8).contains(&p)) {
                     return Err(Fault::Range("players"));

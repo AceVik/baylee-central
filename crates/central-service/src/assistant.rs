@@ -123,7 +123,9 @@ mod tests {
                 Task::Table,
                 Task::Deck,
                 Task::Room,
-                Task::TableLoops
+                Task::TableLoops,
+                Task::GameLog,
+                Task::BugReview,
             ]
         );
         assert_eq!(desk.revision(), Some(0));
