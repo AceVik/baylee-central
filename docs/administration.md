@@ -473,3 +473,60 @@ from where it stopped; a role that is gone is said as such.
 **Before it goes live:** the privacy notice says that administrators read
 the ranked history (its § 6). The draft is a pull request of its own and
 waits for the owner's approval; `legal/` is unchanged here.
+
+## Statistics (18 December 2026)
+
+The owner's decision of 18 December 2026: a statistics page from the data
+Central keeps already, with no new personal data. One read, on the browser
+listener only, the role checked in its transaction, not audited:
+`Statistics { days }` → `Statistics { statistics }` for the last `days` UTC
+days, today among them, 1 to 366 (`Rejected` otherwise, in the identity
+service and again in the store). Every figure is a count, the parts of a
+share, or a time in seconds; the answer (`admin::stats::Statistics`) has no
+field that could name an account, and its only words are hosts' origins and
+formats.
+
+- **Accounts now:** people's enrolled accounts, and AI players.
+- **New accounts:** people's accounts made on each day of the period (the
+  page adds them up by week).
+- **Ranked matches** on each day and format of the period, by the day they
+  were made (their id's time, as the list of games counts its period):
+  finished, void, and of the finished those an AI filled in and those of
+  the carousel. The page derives the void share and the AI share.
+- **People against AI:** how the period's finished fill-in games ended for
+  the person, from the person's receipt.
+- **Leagues:** the running season's players by format and league, people
+  and AI players apart, a player still in the ten placement games of a
+  format as unranked, as the ladder shows them; none between seasons.
+- **Hosts:** the 20 origins with the most finished games in the period.
+- **Durations:** per format, the median and the 90th percentile of the
+  period's finished games, from the reservation to the result.
+- **Activity:** the sweep's counts (below) for each day of the period: the
+  people with a password sign-in in the 24 hours and in the 7 days before
+  that day's sweep.
+- **Retention:** for each of the last 12 weeks' new accounts (by the week
+  they were made, Monday to Sunday, UTC), how many signed in with their
+  password in each week since, and how many such accounts are left today.
+
+**The activity counts** (migration `m20261218_000069_admin_activity`).
+Central keeps only an account's last password sign-in
+(`accounts.last_sign_in_at`, which renewal never moves), so it cannot say
+afterwards how many signed in on a day long past. The operator's daily sweep
+therefore writes counts into two tables of their own: `activity_days` (the
+day of the sweep; the people with a password sign-in in the 24 hours and the
+7 days before it) and `activity_weeks` (for each week accounts were made in
+the last 26, the people among them whose last sign-in falls in the sweep's
+week so far). A week's count only grows: a last sign-in only moves on, and
+the sweep keeps the larger of the old and the new count, so the week's last
+sweep has the people who signed in during that week up to it. Counts only:
+no account, id or name, AI players never counted. The sweep deletes counts
+older than 25 months. The runtime reads both tables and writes neither
+(`ops/grants.sql`, checked at startup); the history begins with the first
+sweep after the deploy.
+
+**Bounded work.** The ranked figures read the period's matches by a range
+of the primary key; the accounts and the activity tables are small.
+
+**Before it goes live:** the privacy notice's draft, a pull request of its
+own for the owner's approval, says what these counts are and how long they
+stay.

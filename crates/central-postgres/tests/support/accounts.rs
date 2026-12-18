@@ -13,6 +13,7 @@ use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement};
 
 mod admin;
 mod admin_games;
+mod admin_stats;
 mod advent;
 mod assistant;
 mod challenges;
@@ -188,6 +189,7 @@ pub(crate) async fn run(operator: &DatabaseConnection) {
     assistant::run(&store, operator, &keys).await;
     admin::run(&store, operator, &keys).await;
     admin_games::run(&store, operator, &keys).await;
+    admin_stats::run(&store, operator, &keys).await;
     reset::run(&store, operator, &keys).await;
     deletion::run(&store, operator, &keys).await;
     erasure::run(&store, operator, &keys).await;

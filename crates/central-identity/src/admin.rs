@@ -27,7 +27,8 @@ impl IdentityService {
             | AdminRequest::Gateway { .. }
             | AdminRequest::LegacyAccounts
             | AdminRequest::AccountGames { .. }
-            | AdminRequest::Games { .. }) => self.read_answer(request, cookie).await?,
+            | AdminRequest::Games { .. }
+            | AdminRequest::Statistics { .. }) => self.read_answer(request, cookie).await?,
             request @ (AdminRequest::Registration | AdminRequest::SetRegistration { .. }) => {
                 return self.registration_admin(request, cookie).await;
             }
@@ -255,8 +256,9 @@ impl IdentityService {
 
     /// The administration's reads: the store checks the administrator in
     /// each read's transaction. Ranked games (`docs/administration.md`
-    /// §"Ranked games") are finished matches; a filter's period is checked
-    /// before the store is asked.
+    /// §"Ranked games") are finished matches, and the statistics
+    /// (§"Statistics") counts; a filter's period, and the statistics' days,
+    /// are checked before the store is asked.
     async fn read_answer(
         &self,
         request: AdminRequest,
@@ -297,6 +299,11 @@ impl IdentityService {
             AdminRequest::Games { filter, before } if filter.valid() => {
                 let (games, next) = self.store.admin_games(cookie, &filter, before).await?;
                 AdminAnswer::Games { games, next }
+            }
+            AdminRequest::Statistics { days } if central_api::admin::stats::valid_days(days) => {
+                AdminAnswer::Statistics {
+                    statistics: Box::new(self.store.admin_statistics(cookie, days).await?),
+                }
             }
             _ => return Err(Error::Rejected),
         })

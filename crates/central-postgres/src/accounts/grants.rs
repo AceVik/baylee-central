@@ -13,6 +13,7 @@
 //! decides them by column, but never deletes one (the operator's sweep does).
 //! It adds a donation once and converts one that came without a rate, by its
 //! euro column alone; it reads the donations' sums and never writes them.
+//! It reads the activity counts the sweep keeps and never writes them.
 //! It creates, changes and switches AI players, deletes one only with its
 //! account, never changes one's kind or profile, keeps a runner's offers and
 //! an AI's carousel search, which it never deletes, and
@@ -96,6 +97,8 @@ const REQUIRED_GRANTS: &str = "WITH required(name, privileges, updatable) AS (VA
              ('donations', ARRAY['SELECT','INSERT'], ARRAY['euro_cents']),
              ('donation_sums', ARRAY['SELECT'], NULL),
              ('donation_count', ARRAY['SELECT'], NULL),
+             ('activity_days', ARRAY['SELECT'], NULL),
+             ('activity_weeks', ARRAY['SELECT'], NULL),
              ('legacy_deck_transfers', ARRAY['SELECT','DELETE'], ARRAY['next_page']),
              ('ranked_host_aliases', ARRAY['SELECT'], NULL),
              ('ranked_host_permissions', ARRAY['SELECT'], ARRAY['epoch','origin','version','digest','allowed']),

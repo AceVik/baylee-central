@@ -595,6 +595,7 @@ async fn ended(
             picture_reports: 0,
             donations: 0,
             tickets: 0,
+            activity: 0,
         })
     );
     assert!(!state(operator, moved).await.code);

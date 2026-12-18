@@ -30,6 +30,7 @@ mod gateways;
 mod grants;
 mod legacy;
 mod live;
+mod stats;
 pub use live::{Concerns, LIVE_CHECK};
 mod migration;
 mod notifications;
@@ -85,6 +86,7 @@ pub use reset::{
     ISSUED_RESET_HOURS, MAILED_RESET_HOURS, MailedReset, RESET_MAIL_GAP_MINUTES, RESET_MAILS_A_DAY,
 };
 pub use sessions::{Issued, RefreshOutcome, Session};
+pub use stats::ACTIVITY_MONTHS;
 pub use streams::{
     GatewayGrant, GatewayPush, GatewayPushResult, MAX_SIDS_PER_SESSION, PUSH_ATTEMPTS,
     REVOCATION_PAGE, RevocationPage,
