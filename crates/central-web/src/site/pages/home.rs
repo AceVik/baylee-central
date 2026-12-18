@@ -374,7 +374,7 @@ fn news(cx: &Context<'_>) -> impl IntoView + use<> {
                 <li class=if has { "glass has-shot" } else { "glass reveal" }>
                     {picture}
                     <div class="news-body">
-                        <div class="feat-head">{feature_icon_lucide(*glyph)}<h3>{title(lang)}</h3></div>
+                        <div class="feat-head">{feature_icon_lucide(glyph)}<h3>{title(lang)}</h3></div>
                         <p>{text(lang)}</p>
                         <a class="news-more" href=format!("{}{fragment}", page.path(lang))>
                             <span>{words::new_more(lang)}<span class="visually-hidden">{format!(": {}", title(lang))}</span></span>{icon(icons::ARROW_RIGHT)}
