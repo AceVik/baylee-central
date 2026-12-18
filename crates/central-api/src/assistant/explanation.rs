@@ -194,3 +194,6 @@ impl Explanation {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests;
