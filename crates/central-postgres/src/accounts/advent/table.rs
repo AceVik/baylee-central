@@ -243,6 +243,35 @@ async fn surface(
     }
 }
 
+async fn official_host(
+    db: &DatabaseTransaction,
+    origin: &str,
+    request: &HostRequest,
+) -> Result<Option<Uuid>, Error> {
+    let id = match request {
+        HostRequest::Closed { game }
+        | HostRequest::Confirm { game, .. }
+        | HostRequest::Art { game, .. }
+        | HostRequest::ArtVariant { game, .. }
+        | HostRequest::Variants { game, .. } => uuid(*game),
+    };
+    db.query_one_raw(statement(
+        &format!(
+            "SELECT g.id FROM central_identity.gateways g WHERE g.official AND {NOT_DISABLED}
+                AND (EXISTS (SELECT 1 FROM central_identity.advent_table_looks l
+                    JOIN central_identity.gateway_sids i ON i.sid=l.sid
+                    WHERE l.gateway_id=g.id AND i.stream=$1 AND l.game=$2)
+                OR EXISTS (SELECT 1 FROM central_identity.advent_table_outfits o
+                    WHERE o.gateway_id=g.id AND o.stream=$1 AND o.game=$2))"
+        ),
+        vec![origin.to_owned().into(), id.into()],
+    ))
+    .await
+    .map_err(unavailable)?
+    .map(|row| col(&row, "id"))
+    .transpose()
+}
+
 impl AccountStore {
     /// Begin a casual presentation at the official gateway. Its approved
     /// aliases share the canonical revocation stream and one registry row.
@@ -281,35 +310,14 @@ impl AccountStore {
                 uuid(Self::authenticate_gateway_on(&db, token).await?.0)
             }
             RankedHostCredential::Official(origin) => {
-                let id = match &request {
-                    HostRequest::Closed { game }
-                    | HostRequest::Confirm { game, .. }
-                    | HostRequest::Art { game, .. }
-                    | HostRequest::ArtVariant { game, .. }
-                    | HostRequest::Variants { game, .. } => uuid(*game),
-                };
-                let row = db
-                    .query_one_raw(statement(
-                        &format!(
-                            "SELECT g.id FROM central_identity.gateways g WHERE g.official AND {NOT_DISABLED}
-                    AND (EXISTS (SELECT 1 FROM central_identity.advent_table_looks l
-                        JOIN central_identity.gateway_sids i ON i.sid=l.sid
-                        WHERE l.gateway_id=g.id AND i.stream=$1 AND l.game=$2)
-                    OR EXISTS (SELECT 1 FROM central_identity.advent_table_outfits o
-                        WHERE o.gateway_id=g.id AND o.stream=$1 AND o.game=$2))"
-                        ),
-                        vec![origin.to_owned().into(),id.into()],
-                    ))
-                    .await
-                    .map_err(unavailable)?;
-                let Some(row) = row else {
+                let Some(host) = official_host(&db, origin, &request).await? else {
                     return if matches!(request, HostRequest::Closed { .. }) {
                         Ok(HostResponse::Closed)
                     } else {
                         Err(Error::Rejected)
                     };
                 };
-                col(&row, "id")?
+                host
             }
         };
         let response = match request {
