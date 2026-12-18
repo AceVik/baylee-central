@@ -234,6 +234,43 @@ const SEATS: Record<GameFilter["seats"], number | null> = { everyone: null, peop
 /** Whether Central takes the period: a real one of at most 366 days (GameFilter::valid). */
 export const validPeriod = (f: GameFilter) => f.from >= 0 && f.until > f.from && f.until - f.from <= 366 * 86_400;
 
+/** Today as Central counts it: days since 1970-01-01 in UTC. */
+export const TODAY = Math.floor(NOW / 86_400);
+/** The Monday of the week `day` is in (1970-01-01 was a Thursday). */
+export const mondayOf = (day: number) => day - (((day + 3) % 7) + 7) % 7;
+
+/** Central's statistics of the last `days` days (`admin::stats::Statistics`): counts only, and only of days in the period. */
+export const STATISTICS = (days: number) => {
+  const first = TODAY - days + 1;
+  const within = <T extends { day: number }>(rows: T[]) => rows.filter((row) => row.day >= first);
+  const week = mondayOf(TODAY);
+  return {
+    first_day: first,
+    accounts: { people: 1234, ai: 7 },
+    new_accounts: within([{ day: TODAY - 10, count: 5 }, { day: TODAY - 1, count: 2 }, { day: TODAY, count: 3 }]),
+    games: within([
+      { day: TODAY - 20, format: "highlander", finished: 5, void: 1, fill_in: 1, carousel: 0 },
+      { day: TODAY - 1, format: "commander", finished: 10, void: 0, fill_in: 0, carousel: 0 },
+      { day: TODAY, format: "standard", finished: 40, void: 2, fill_in: 6, carousel: 4 },
+    ]),
+    people_against_ai: { wins: 3, losses: 5, draws: 1 },
+    leagues: [
+      { format: "standard", league: "unranked", people: 12, ai: 0 },
+      { format: "standard", league: "gold", people: 8, ai: 2 },
+      { format: "commander", league: "diamond", people: 1, ai: 1 },
+    ],
+    hosts: [{ origin: "https://play.baylee.app", games: 45 }, { origin: "https://garden.example", games: 10 }],
+    durations: [{ format: "standard", games: 40, median: 1260, p90: 2400 }],
+    activity: within([{ day: TODAY - 1, daily: 13, weekly: 58 }, { day: TODAY, daily: 17, weekly: 61 }]),
+    retention: [
+      { cohort: week - 7, week: week - 7, accounts: 4 },
+      { cohort: week - 7, week, accounts: 2 },
+      { cohort: week, week, accounts: 3 },
+    ],
+    cohorts: [{ day: week - 7, count: 5 }, { day: week, count: 3 }],
+  };
+};
+
 /** A page of games as Central answers it: by the filter or of one account, below the cursor, with where the next begins. */
 function games(w: World, asked: Asked) {
   let found = w.games;
@@ -292,6 +329,10 @@ export type World = {
   /** The reads of games in flight now, and the most there ever were at once. */
   gamesFlying: number;
   gamesMost: number;
+  /** The periods the statistics were asked for, in days, in order. */
+  statsAsked: number[];
+  /** What Central answers for a period of `days` days. */
+  statistics: (days: number) => unknown;
 };
 
 export type AssistantTier = { offered: boolean; effort: "low" | "medium" | "high" | null; max_tokens: number; within_secs: number };
@@ -323,7 +364,7 @@ export const world = (more: Partial<World> = {}): World => ({
   accounts: ACCOUNTS(), gateways: GATEWAYS(), events: EVENTS(), reportTokens: REPORT_TOKENS(), legacy: LEGACY(),
   reports: { statuses: [["new", 4], ["triaged", 2], ["in_progress", 1], ["resolved", 9]], crashes: 2 },
   admin: true, stale: false, as: OWN, gone: false, next: null, failing: {}, aiPlayers: [], assistant: ASSISTANT(), assistantKey: null,
-  games: GAMES(), gamesShort: 0, gamesFlying: 0, gamesMost: 0, ...more,
+  games: GAMES(), gamesShort: 0, gamesFlying: 0, gamesMost: 0, statsAsked: [], statistics: STATISTICS, ...more,
 });
 
 export type Asked = {
@@ -543,6 +584,12 @@ function admin(w: World, asked: Asked, answer: Answer, done: (other: boolean) =>
       return answer(games(w, asked));
     case "account_games":
       return answer(games(w, asked));
+    case "statistics": {
+      const days = asked.days as number;
+      if (!Number.isInteger(days) || days < 1 || days > 366) return refused(401);
+      w.statsAsked.push(days);
+      return answer({ answer: "statistics", statistics: w.statistics(days) });
+    }
     case "assistant_settings":
       return answer({ answer: "assistant_settings", ...w.assistant });
     case "set_assistant_settings":
@@ -688,10 +735,10 @@ export async function tabs(page: Page, from: Locator, stops: Locator[]) {
 }
 
 /** The administration's rubrics in the area's navigation, in their order: the way back to the account, then its pages by what they are for. */
-export const NAV = ["Your account", "Overview", "Audit log", "Accounts", "Ranked games", "Reset a login", "Legacy accounts", "Reported pictures", "Gateways", "AI players", "Assistant", "Reports", "Feedback tokens"];
+export const NAV = ["Your account", "Overview", "Statistics", "Audit log", "Accounts", "Ranked games", "Reset a login", "Legacy accounts", "Reported pictures", "Gateways", "AI players", "Assistant", "Reports", "Feedback tokens"];
 /** Where each of them leads, in the same order. */
 export const NAV_PATHS = [
-  "/en/account", "/en/account/admin/overview", "/en/account/admin/audit", "/en/account/admin/users", "/en/account/admin/games", "/en/account/admin", "/en/account/admin/legacy",
+  "/en/account", "/en/account/admin/overview", "/en/account/admin/stats", "/en/account/admin/audit", "/en/account/admin/users", "/en/account/admin/games", "/en/account/admin", "/en/account/admin/legacy",
   "/en/account/admin/pictures", "/en/account/admin/gateways", "/en/account/admin/ai", "/en/account/admin/assistant", "/en/account/admin/feedback", "/en/account/admin/feedback-tokens",
 ];
 /** The area's navigation where it shows the administration's rubrics, which only an administrator's does: the page holds them for everyone, and the style sheet shows them once Central said who asks. */

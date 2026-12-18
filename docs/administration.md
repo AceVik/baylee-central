@@ -527,6 +527,22 @@ sweep after the deploy.
 **Bounded work.** The ranked figures read the period's matches by a range
 of the primary key; the accounts and the activity tables are small.
 
+**The page** (`islands/admin/stats.rs`). `/{lang}/account/admin/stats`, in the
+administration's first group beside the overview, reads the last 30 days
+first and offers 7, 30, 90 and 365; one request at a time, read again on
+request. It shows five figures (accounts, new accounts, ranked games with
+the void and AI shares, people against AI, the latest activity counts),
+then tables: by format (finished, void share, AI fill-in, carousel, AI
+share, median and 90th percentile in minutes), by week (Monday, UTC; new
+accounts, games, shares, the mean daily and the last weekly activity
+count), the season's leagues, the hosts with their share, and the
+retention grid (each of the last 12 weeks' accounts, how many signed in in
+week 0 to 11 after, with the share; weeks to come empty). Nothing on it
+links or names an account. The browser suite (`admin-stats.spec.ts`)
+checks the figures and tables against a stand-in's answer, the periods,
+the empty states, a failed read and a lost role, German words and number
+forms, and axe in both colour schemes and at 320 px.
+
 **Before it goes live:** the privacy notice's draft, a pull request of its
 own for the owner's approval, says what these counts are and how long they
 stay.

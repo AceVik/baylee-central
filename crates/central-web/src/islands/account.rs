@@ -1703,6 +1703,7 @@ pub fn Account(lang: Lang, section: Section, worker: String) -> impl IntoView {
         | Section::AdminUsers
         | Section::AdminUser(_)
         | Section::AdminGames
+        | Section::AdminStats
         | Section::AdminGateways
         | Section::AdminAudit
         | Section::AdminLegacy

@@ -95,7 +95,7 @@ fn read_day(text: &str) -> Option<i64> {
 }
 
 /// The date a date field shows for `days` since 1970.
-fn day_text(days: i64) -> String {
+pub(super) fn day_text(days: i64) -> String {
     let (year, month, day) = civil_from_days(days);
     format!("{year:04}-{month:02}-{day:02}")
 }
