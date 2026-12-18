@@ -859,10 +859,25 @@ download share the first screen (e2e: 1440 × 900, 1280 × 720, 1366 × 650,
 Wizards', so Baylee's `docs/legal.md` §3 ("Recordings of the
 game show its card images") binds it: drawn whole and at one scale,
 nothing of ours over it (it stands above the hero's fading foot), no
-filter, tint, fade or motion, the credit "Card images: Scryfall · ©
+filter, tint or fade of ours, the credit "Card images: Scryfall · ©
 Wizards of the Coast" in its caption and the Fan Content notice at the
 hero's foot. The painting stays the page's largest paint and keeps the
-one image preload.
+one image preload; the recording is asked for at low priority.
+
+**Loops** (owner, 18.12.2026). `shot-hero`, `shot-adventure` and
+`shot-table-entrance` are loops of four to six seconds: `shot-<name>.avif`
+(and `-640`) is the animated AVIF, `shot-<name>.webp` its still poster of
+the same size. Each `<picture>` offers the loop first, as
+`<source type="image/avif" media="(prefers-reduced-motion: no-preference)">`,
+and the poster as its `<img>` (with `width`, `height` and alt text), so a
+reader who asked for less motion, or a browser without AVIF, sees the
+still and nothing moves; a still AVIF (the duel's, `shot-sleeves-playmats`)
+has no condition. Nothing of them is preloaded; the news' load once they
+come near. `cargo xtask site` takes an AVIF only beside its poster
+(`shot_files`). Held by `tests/hero.rs`
+(`a_loop_comes_first_under_its_motion_condition_and_the_poster_after_it`)
+and the browser suite, which reads which file the browser chose with and
+without reduced motion.
 
 Under the hero, "New in Baylee" (`#new`) shows the newest releases'
 highlights as five cards, each leading to the page that tells more; the

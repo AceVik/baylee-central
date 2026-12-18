@@ -157,8 +157,11 @@ fn the_hero_shows_the_duel_until_its_own_recording_exists() {
     assert_eq!(attribute(picture, "width"), "1200");
     assert_eq!(attribute(picture, "height"), "703");
     assert_eq!(attribute(picture, "alt"), words::shot_duel_alt(Lang::En));
-    assert!(!picture.contains("fetchpriority"), "{picture}");
+    // asked for after the painting, never lazily: it stands in the first screen
+    assert_eq!(attribute(picture, "fetchpriority"), "low");
     assert!(!picture.contains("loading=\"lazy\""), "{picture}");
+    // the duel's AVIF is a still: offered whatever motion the reader asked for
+    assert!(!figure.contains("media=\""), "{figure}");
     // the credit stands beside the card images, in the figure itself
     assert!(figure.contains(words::shots_credit(Lang::En)), "{figure}");
     // the painting keeps the preload; the recording is not preloaded too
@@ -397,4 +400,115 @@ fn part_of<'a>(html: &'a str, marker: &str, until: &str) -> &'a str {
     let start = html[..at].rfind('<').expect("its tag");
     let rest = &html[start..];
     &rest[..rest.find(until).expect("its end")]
+}
+
+/// The source of each `<source>` and the `<img>` inside the first
+/// `<picture>` of `html`, in document order: (tag, type, media, srcset).
+fn sources(html: &str) -> Vec<(String, String, String, String)> {
+    let start = html.find("<picture").expect("a picture");
+    let end = start + html[start..].find("</picture>").expect("its end");
+    let inner = &html[start..end];
+    let mut out = Vec::new();
+    let mut rest = inner;
+    while let Some(at) = rest.find(['<']) {
+        let tail = &rest[at + 1..];
+        let close = tail.find('>').unwrap_or(tail.len());
+        let tag = &tail[..close];
+        let name = tag.split([' ', '/']).next().unwrap_or("");
+        if name == "source" || name == "img" {
+            let get = |key: &str| {
+                let key = format!(" {key}=\"");
+                tag.find(&key)
+                    .map(|from| {
+                        let from = from + key.len();
+                        tag[from..from + tag[from..].find('"').unwrap_or(0)].to_owned()
+                    })
+                    .unwrap_or_default()
+            };
+            out.push((name.to_owned(), get("type"), get("media"), get("srcset")));
+        }
+        rest = &tail[close..];
+    }
+    out
+}
+
+/// A loop moves only for a reader who has not asked for less motion: its
+/// AVIF is the first source, under that condition, and the WebP poster is
+/// the `<img>` after it that every other reader gets; a still AVIF has no
+/// condition. Both widths of both, for the hero and the news alike.
+#[test]
+fn a_loop_comes_first_under_its_motion_condition_and_the_poster_after_it() {
+    let loops = [
+        "media/shot-hero-640.webp",
+        "media/shot-hero-1200.webp",
+        "media/shot-hero-640.avif",
+        "media/shot-hero-1200.avif",
+        "media/shot-adventure-640.webp",
+        "media/shot-adventure-1200.webp",
+        "media/shot-adventure-640.avif",
+        "media/shot-adventure-1200.avif",
+        "media/shot-table-entrance-640.webp",
+        "media/shot-table-entrance-1200.webp",
+        "media/shot-table-entrance-640.avif",
+        "media/shot-table-entrance-1200.avif",
+        "media/shot-sleeves-playmats-640.webp",
+        "media/shot-sleeves-playmats-1200.webp",
+        "media/shot-sleeves-playmats-640.avif",
+        "media/shot-sleeves-playmats-1200.avif",
+    ];
+    let html = start_page(Lang::En, &assets(&loops));
+    let hero = part(&html, "<figure class=\"hero-shot\">", "</figure>");
+    let band = part(&html, "id=\"new\"", "</section>");
+    let pictures: Vec<&str> = band
+        .match_indices("<picture")
+        .map(|(at, _)| &band[at..])
+        .collect();
+    assert_eq!(pictures.len(), 3, "{band}");
+    for (picture, name, moves) in [
+        (hero, "hero", true),
+        (pictures[0], "adventure", true),
+        (pictures[1], "table-entrance", true),
+        (pictures[2], "sleeves-playmats", false),
+    ] {
+        let found = sources(picture);
+        assert_eq!(found.len(), 2, "{name}: {found:?}");
+        let (tag, kind, media, set) = &found[0];
+        assert_eq!(
+            (tag.as_str(), kind.as_str()),
+            ("source", "image/avif"),
+            "{name}"
+        );
+        assert_eq!(
+            media.as_str(),
+            if moves {
+                "(prefers-reduced-motion: no-preference)"
+            } else {
+                ""
+            },
+            "{name}"
+        );
+        assert_eq!(
+            set,
+            &format!(
+                "/assets/media/shot-{name}-640.avif 640w, /assets/media/shot-{name}-1200.avif 1200w"
+            ),
+            "{name}"
+        );
+        let (tag, _, _, set) = &found[1];
+        assert_eq!(tag, "img", "{name}");
+        assert_eq!(
+            set,
+            &format!(
+                "/assets/media/shot-{name}-640.webp 640w, /assets/media/shot-{name}-1200.webp 1200w"
+            ),
+            "{name}"
+        );
+    }
+    // nothing of the loops is preloaded: the painting is the one picture
+    assert_eq!(html.matches("rel=\"preload\" as=\"image\"").count(), 1);
+    assert!(
+        !html.contains(
+            "rel=\"preload\" as=\"image\" type=\"image/avif\" imagesrcset=\"/assets/media"
+        )
+    );
 }

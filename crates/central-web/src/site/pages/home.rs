@@ -209,16 +209,59 @@ fn hero(cx: &Context<'_>) -> impl IntoView + use<> {
     }
 }
 
+/// How a recording's AVIF moves. `shot-<name>.webp` is always a still
+/// (the poster); `shot-<name>.avif` is either a still too, or, for the
+/// recordings made since 0.4.2 (`shot-hero`, `shot-adventure`,
+/// `shot-table-entrance`, owner 18.12.2026), a loop of four to six seconds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Motion {
+    /// The AVIF is a still: offered to everyone.
+    Still,
+    /// The AVIF is a loop: offered only to a reader who has not asked for
+    /// less motion; one who has gets the WebP poster, and nothing moves.
+    Loop,
+}
+
+/// The media condition a looping AVIF is offered under.
+pub const LOOP_MEDIA: &str = "(prefers-reduced-motion: no-preference)";
+
+/// A recording's AVIF source in its `<picture>`, before the WebP poster
+/// (`<img>`), so a browser that takes AVIF and the condition takes it and
+/// every other gets the poster; `None` where the build lacks either width.
+fn avif_source(
+    assets: &crate::site::Assets,
+    stem: &str,
+    motion: Motion,
+    sizes: &'static str,
+) -> Option<impl IntoView + use<>> {
+    let file = |width: u32| format!("media/shot-{stem}-{width}.avif");
+    if !assets.has(&file(640)) || !assets.has(&file(1200)) {
+        return None;
+    }
+    let set = format!(
+        "{} 640w, {} 1200w",
+        assets.url(&file(640)),
+        assets.url(&file(1200))
+    );
+    let media = (motion == Motion::Loop).then_some(LOOP_MEDIA);
+    Some(view! { <source type="image/avif" media=media srcset=set sizes=sizes /> })
+}
+
 /// The recordings the hero may show, in the order it prefers them: the
-/// still made for it (`shot-hero`), else the duel's. Each is (its name, the
-/// name of its still AVIF where that is a file of its own, its alt text).
-/// They come from a Baylee checkout at deployment (`cargo xtask site` with
+/// loop made for it (`shot-hero`), else the duel's still. Each is (its
+/// name, the name of its AVIF, how that moves, its alt text). They come
+/// from a Baylee checkout at deployment (`cargo xtask site` with
 /// `BAYLEE_SRC`, `web/site/img/shot-*`) and never enter this repository.
-type HeroShot = (&'static str, &'static str, fn(Lang) -> &'static str);
+type HeroShot = (&'static str, &'static str, Motion, fn(Lang) -> &'static str);
 
 const HERO_SHOTS: [HeroShot; 2] = [
-    ("hero", "hero", words::hero_shot_alt),
-    ("table-duel", "table-duel-still", words::shot_duel_alt),
+    ("hero", "hero", Motion::Loop, words::hero_shot_alt),
+    (
+        "table-duel",
+        "table-duel-still",
+        Motion::Still,
+        words::shot_duel_alt,
+    ),
 ];
 
 /// What the logo is drawn at beside a recording (`hero.css`, `.has-shot`).
@@ -230,32 +273,28 @@ pub const HERO_SHOT_SIZES: &str =
     "(min-width: 1100px) min(46vw, 42rem), (max-width: 600px) 92vw, min(88vw, 36rem)";
 
 /// The game itself, above the fold: one recording of the table as the
-/// client draws it, whole and at one scale, with nothing laid over it, no
-/// tint and no motion, and the card images' credit beside it (Baylee's
+/// client draws it, whole and at one scale, with nothing of ours laid over
+/// it, no tint or fade, and the card images' credit beside it (Baylee's
 /// `docs/legal.md` §3, "Recordings of the game show its card images").
-/// The painting stays the page's largest paint and keeps the preload; this
-/// is fetched as any picture in the first screen is. A build without the
-/// recordings has none, and the hero is its words alone.
+/// Its loop moves only for a reader who has not asked for less motion
+/// ([`Motion::Loop`]); the poster stands for everyone else. The painting
+/// stays the page's largest paint and keeps the one preload: the recording
+/// is asked for at low priority, never preloaded, and holds its box by
+/// width and height. A build without the recordings has none, and the
+/// hero is its words alone.
 fn hero_shot(cx: &Context<'_>) -> Option<impl IntoView + use<>> {
     let lang = cx.lang;
     let assets = cx.assets;
-    let (name, still, alt) = HERO_SHOTS
+    let (name, avif, motion, alt) = HERO_SHOTS
         .iter()
-        .find(|(name, _, _)| assets.has(&format!("media/shot-{name}-1200.webp")))?;
-    let set = |stem: &str, kind: &str| {
+        .find(|(name, _, _, _)| assets.has(&format!("media/shot-{name}-1200.webp")))?;
+    let avif = avif_source(assets, avif, *motion, HERO_SHOT_SIZES);
+    let webp = if assets.has(&format!("media/shot-{name}-640.webp")) {
         format!(
             "{} 640w, {} 1200w",
-            assets.url(&format!("media/shot-{stem}-640.{kind}")),
-            assets.url(&format!("media/shot-{stem}-1200.{kind}"))
+            assets.url(&format!("media/shot-{name}-640.webp")),
+            assets.url(&format!("media/shot-{name}-1200.webp"))
         )
-    };
-    let avif = (assets.has(&format!("media/shot-{still}-640.avif"))
-        && assets.has(&format!("media/shot-{still}-1200.avif")))
-    .then(
-        || view! { <source type="image/avif" srcset=set(still, "avif") sizes=HERO_SHOT_SIZES /> },
-    );
-    let webp = if assets.has(&format!("media/shot-{name}-640.webp")) {
-        set(name, "webp")
     } else {
         format!(
             "{} 1200w",
@@ -274,6 +313,7 @@ fn hero_shot(cx: &Context<'_>) -> Option<impl IntoView + use<>> {
                     height="703"
                     alt=alt(lang)
                     decoding="async"
+                    fetchpriority="low"
                 />
             </picture>
             <figcaption>
@@ -295,7 +335,7 @@ type News = (
     fn(Lang) -> &'static str,
     fn(Lang) -> &'static str,
     (Page, &'static str),
-    Option<(&'static str, fn(Lang) -> &'static str, bool)>,
+    Option<(&'static str, fn(Lang) -> &'static str, bool, Motion)>,
     Option<&'static super::Art>,
 );
 
@@ -305,7 +345,7 @@ pub const NEWS: [News; 5] = [
         words::new_adventure_title,
         words::new_adventure,
         (Page::Features, "#features-adventure"),
-        Some(("adventure", words::new_adventure_alt, false)),
+        Some(("adventure", words::new_adventure_alt, false, Motion::Loop)),
         Some(&super::STARHAVEN),
     ),
     (
@@ -313,7 +353,7 @@ pub const NEWS: [News; 5] = [
         words::new_table_title,
         words::new_table,
         (Page::Features, "#features-table"),
-        Some(("table-entrance", words::new_table_alt, true)),
+        Some(("table-entrance", words::new_table_alt, true, Motion::Loop)),
         None,
     ),
     (
@@ -321,7 +361,12 @@ pub const NEWS: [News; 5] = [
         words::new_cosmetics_title,
         words::new_cosmetics,
         (Page::Features, "#features-table"),
-        Some(("sleeves-playmats", words::new_cosmetics_alt, false)),
+        Some((
+            "sleeves-playmats",
+            words::new_cosmetics_alt,
+            false,
+            Motion::Still,
+        )),
         None,
     ),
     (
@@ -345,31 +390,31 @@ pub const NEWS: [News; 5] = [
 /// What a news card's recording is drawn at (`home.css`, `.news`).
 pub const NEWS_SHOT_SIZES: &str = "(max-width: 600px) 92vw, min(46vw, 36rem)";
 
-/// A news card's recording, where the build has it: both widths of both
-/// formats, at one scale and with nothing on it, as the hero's.
+/// A news card's recording, where the build has it: both widths of its
+/// WebP poster and, where the build has them, of its AVIF (a loop only for
+/// a reader who has not asked for less motion), at one scale and with
+/// nothing on it, as the hero's; fetched once it comes near.
 fn news_shot(
     assets: &crate::site::Assets,
     lang: Lang,
     name: &str,
     alt: fn(Lang) -> &'static str,
+    motion: Motion,
 ) -> Option<impl IntoView + use<>> {
-    let file = |width: u32, kind: &str| format!("media/shot-{name}-{width}.{kind}");
-    if !assets.has(&file(1200, "webp")) || !assets.has(&file(640, "webp")) {
+    let file = |width: u32| format!("media/shot-{name}-{width}.webp");
+    if !assets.has(&file(1200)) || !assets.has(&file(640)) {
         return None;
     }
-    let set = |kind: &str| {
-        format!(
-            "{} 640w, {} 1200w",
-            assets.url(&file(640, kind)),
-            assets.url(&file(1200, kind))
-        )
-    };
-    let avif = (assets.has(&file(640, "avif")) && assets.has(&file(1200, "avif")))
-        .then(|| view! { <source type="image/avif" srcset=set("avif") sizes=NEWS_SHOT_SIZES /> });
+    let posters = format!(
+        "{} 640w, {} 1200w",
+        assets.url(&file(640)),
+        assets.url(&file(1200))
+    );
+    let avif = avif_source(assets, name, motion, NEWS_SHOT_SIZES);
     Some(view! {
         <picture class="news-shot">
             {avif}
-            <img src=assets.url(&file(1200, "webp")) srcset=set("webp") sizes=NEWS_SHOT_SIZES
+            <img src=assets.url(&file(1200)) srcset=posters sizes=NEWS_SHOT_SIZES
                 width="1200" height="703" alt=alt(lang) loading="lazy" decoding="async" />
         </picture>
     })
@@ -385,7 +430,7 @@ fn news(cx: &Context<'_>) -> impl IntoView + use<> {
     let cards = NEWS
         .iter()
         .map(|(glyph, title, text, (page, fragment), shot, art)| {
-            let recording = shot.and_then(|(name, alt, _)| news_shot(assets, lang, name, alt));
+            let recording = shot.and_then(|(name, alt, _, motion)| news_shot(assets, lang, name, alt, motion));
             let has = recording.is_some();
             // until its recording is made, a card may show a painting of ours
             let painting = (!has).then_some(*art).flatten();
@@ -402,7 +447,7 @@ fn news(cx: &Context<'_>) -> impl IntoView + use<> {
                 (None, None) => None,
             };
             // the credit stands under the cards once one shows card images
-            carded |= has && shot.is_some_and(|(_, _, cards)| cards);
+            carded |= has && shot.is_some_and(|(_, _, cards, _)| cards);
             view! {
                 <li class=class>
                     {picture}
