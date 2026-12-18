@@ -910,7 +910,18 @@ guide's Tower part stand a painting of ours under their heading (owner,
   0.2.6; the `-v2` copies a release keeps for updaters from 0.2.5 are not
   offered, owner 02.12.2026); the steps of a first start per system; and
   what has no download yet (Android, iOS, browser). The menu of the download
-  button shows the same variants.
+  button shows the same variants. At its foot, `#download-counts` says how
+  often the client was downloaded (owner, 18.12.2026): per system and
+  architecture for the newest release and for all of them, each system
+  together and the totals, and folded, every release in a row of its own.
+  The counts are GitHub's `download_count` of each `v…` release's client
+  packages (installers, Debian packages, archives and their `-v2` copies;
+  not checksums, signatures, profiles or the engine's components; a
+  package that names no platform under "Other files", `data::counted`),
+  read with the release list (`fetch.rs`, `Tally`), so an installed
+  client's updates count too, and the page says so: downloads, not
+  people. Held by `crates/central-web/tests/downloads.rs` and the fetch
+  tests.
 
 ## How it is held
 

@@ -1518,3 +1518,90 @@
   font-size: var(--text-xs);
   font-weight: 600;
 }
+
+/* The download counts (download page, `#download-counts`): per system for
+   the newest release and all of them, and folded, every release in a row;
+   a table wider than the page scrolls in its frame. */
+.dl-counts {
+  contain: inline-size;
+  overflow-x: auto;
+  margin-block-start: var(--space-4);
+  border: var(--hairline) solid var(--edge-soft);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.dl-counts table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font: var(--text-sm) var(--sans);
+}
+
+.dl-counts :is(th, td) {
+  padding: var(--space-2) 0.75rem;
+  border-block-end: var(--hairline) solid var(--edge-soft);
+  text-align: start;
+  vertical-align: middle;
+}
+
+.dl-counts thead th {
+  background: var(--panel-solid);
+  color: var(--ink-faint);
+  font-size: var(--text-xs);
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+.dl-counts .num {
+  text-align: end;
+  font-variant-numeric: tabular-nums lining-nums;
+  white-space: nowrap;
+}
+
+.dl-counts :is(.os > *, .os-sum, tfoot *) {
+  color: var(--title);
+  font-weight: 600;
+}
+
+.dl-counts .arch th {
+  padding-inline-start: 1.75rem;
+  color: var(--ink-soft);
+  font-weight: 400;
+}
+
+.dl-counts tfoot :is(th, td) {
+  border-block-start: var(--hairline) solid var(--edge);
+  border-block-end: 0;
+}
+
+.dl-counts .dl-count-tag {
+  display: block;
+  color: var(--title);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.dl-counts thead .dl-count-tag {
+  color: var(--ink-faint);
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+.dl-count-date {
+  display: block;
+  color: var(--ink-faint);
+  font-size: var(--text-xs);
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.dl-counts-every {
+  margin-block-start: var(--space-4);
+}
+
+.dl-counts-every > summary {
+  inline-size: fit-content;
+  color: var(--title);
+  font-weight: 600;
+  cursor: pointer;
+}

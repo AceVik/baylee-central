@@ -1220,3 +1220,10 @@
   overflow: hidden;
   clip-path: inset(50%);
 }
+
+/* The client's downloads under the statistics (`account.rs`,
+   `admin_downloads`): the download page's tables in a card of their own. */
+.admin-downloads {
+  min-inline-size: 0;
+  margin-block-start: var(--space-4);
+}

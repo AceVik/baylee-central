@@ -547,6 +547,16 @@ checks the figures and tables against a stand-in's answer, the periods,
 the empty states, a failed read and a lost role, German words and number
 forms, and axe in both colour schemes and at 320 px.
 
+Under the island the server renders the client's downloads (owner,
+18.12.2026): the download page's two tables (`download::download_tables`),
+per system and architecture for the newest release and all of them, and
+every release in a row with its sums, open here. The counts are not
+Central's: `central-web-server` reads them with GitHub's release list
+(`docs/website-design.md`, the download page), so they show whatever the
+period, and an installed client's updates count too (downloads, not
+people). The card is `.admin-only`: like the rubrics, it shows to an
+administrator alone (`html[data-admin]`); the figures are public anyway.
+
 **Before it goes live:** the privacy notice's draft, a pull request of its
 own for the owner's approval, says what these counts are and how long they
 stay.
