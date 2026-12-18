@@ -14,6 +14,10 @@
 //! implements `Debug`, so none reaches a log by a careless `{:?}`.
 use serde::{Deserialize, Serialize};
 
+mod explanation;
+pub use explanation::{
+    Explanation, ExplanationAsk, ExplanationLine, LogCard, LogFinish, LogMark, MarkKind,
+};
 pub mod room;
 pub mod search;
 pub mod settings;
@@ -105,6 +109,8 @@ pub enum Task {
     GameLog,
     /// Offer a non-binding second opinion before a bug report.
     BugReview,
+    /// Read-only, typed references to visible events and printings.
+    LogExplanation,
     /// A task a later Central offers that this build does not know; never
     /// asked for, and ignored where it is offered.
     #[serde(other)]
@@ -299,6 +305,8 @@ pub enum Ask {
     GameLog(LogAsk),
     /// Player's draft and optional visible game events.
     BugReview(LogAsk),
+    /// An excerpt with exact printing references.
+    LogExplanation(ExplanationAsk),
 }
 
 /// Private text only. No account data, replay, attachments or chat.
@@ -413,6 +421,8 @@ pub enum Answer {
     GameLog(LogAnswer),
     /// Advice only. Never decides whether the player may report.
     BugReview(LogAnswer),
+    /// Checked links and ranges. No game actions.
+    LogExplanation(Explanation),
 }
 
 /// Plain text, with no executable action or link.
@@ -698,6 +708,7 @@ impl Ask {
             Self::Room(_) => Task::Room,
             Self::GameLog(_) => Task::GameLog,
             Self::BugReview(_) => Task::BugReview,
+            Self::LogExplanation(_) => Task::LogExplanation,
             Self::Deck(DeckAsk {
                 source: DeckSource::Text { .. },
                 ..
@@ -725,6 +736,7 @@ impl Ask {
             Self::Room(ask) => ask.check(),
             Self::GameLog(ask) => ask.check(false),
             Self::BugReview(ask) => ask.check(true),
+            Self::LogExplanation(ask) => ask.check(),
             Self::Table(ask) => {
                 line(&ask.prompt, MAX_PROMPT_CHARS, "prompt")?;
                 for list in [&ask.clocks, &ask.levels] {
@@ -781,6 +793,7 @@ impl Answer {
             (Self::Room(plan), Ask::Room(ask)) => plan.check(ask),
             (Self::GameLog(plan), Ask::GameLog(_)) if !plan.misunderstanding => plan.check(),
             (Self::BugReview(plan), Ask::BugReview(_)) => plan.check(),
+            (Self::LogExplanation(plan), Ask::LogExplanation(ask)) => plan.check(ask),
             (Self::Table(plan), Ask::Table(ask)) => {
                 if plan.players.is_some_and(|p| !(2..=8).contains(&p)) {
                     return Err(Fault::Range("players"));
