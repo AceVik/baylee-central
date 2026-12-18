@@ -554,6 +554,11 @@ pub(super) async fn run_sweep() -> ExitCode {
             central_postgres::CLOSED_TICKET_HOURS
         );
         eprintln!(
+            "central: today's activity counted, and {} activity counts older than {} months deleted",
+            swept.activity,
+            central_postgres::ACTIVITY_MONTHS
+        );
+        eprintln!(
             "central: {} moved and {} expired legacy accounts and {} unused legacy reservations deleted",
             legacy.moved, legacy.expired, legacy.reservations
         );

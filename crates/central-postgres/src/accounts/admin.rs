@@ -1210,13 +1210,17 @@ pub struct Swept {
     /// Closed ranked queue tickets older than [`super::CLOSED_TICKET_HOURS`]
     /// (`docs/ranked.md` §"Publication and storage").
     pub tickets: u64,
+    /// Activity counts older than [`super::ACTIVITY_MONTHS`] months
+    /// (`docs/administration.md` §"Statistics"), after today's were written.
+    pub activity: u64,
 }
 
 /// Delete audit events older than [`AUDIT_YEARS`], the digests of expired
 /// reset codes, expired pairings, the reports whose retention is over,
 /// the e-mail addresses whose code is over and the closed ranked queue
 /// tickets older than [`super::CLOSED_TICKET_HOURS`], and fold the donations older
-/// than [`super::DONATION_DAYS`] into their sums, under the operator's
+/// than [`super::DONATION_DAYS`] into their sums, write today's activity counts and
+/// delete those older than [`super::ACTIVITY_MONTHS`] months, under the operator's
 /// (migrator's) login, as the privacy notice allows; all or none.
 ///
 /// # Errors
@@ -1263,6 +1267,7 @@ pub async fn sweep(db: &DatabaseConnection) -> Result<Swept, Error> {
     let picture_reports = super::pictures::sweep(&tx).await?;
     let donations = super::donations::sweep(&tx).await?;
     let tickets = super::ranked::sweep_tickets(&tx).await?;
+    let activity = super::stats::sweep(&tx).await?;
     tx.commit().await.map_err(|_| Error::Unavailable)?;
     Ok(Swept {
         events,
@@ -1273,5 +1278,6 @@ pub async fn sweep(db: &DatabaseConnection) -> Result<Swept, Error> {
         picture_reports,
         donations,
         tickets,
+        activity,
     })
 }

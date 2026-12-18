@@ -20,7 +20,7 @@ pub use accounts::ai::operator::{
     RemoveTarget, RemovedApplied, RunnerTokenPlan, ai_runner_tokens, apply_ai_plan, plan_faults,
 };
 pub use accounts::{
-    ALL_STORED, AUDIT_YEARS, AccountStore, Action, Appointed, Approval, AuditPage,
+    ACTIVITY_MONTHS, ALL_STORED, AUDIT_YEARS, AccountStore, Action, Appointed, Approval, AuditPage,
     CHAT_SENDER_SHARE, CLOSED_TICKET_HOURS, Claim, Concerns, Credential, EMAIL_FRESH_MINUTES,
     ERASE_BATCH, Email, Erased, Filer, FilerKind, GATEWAY_STORED, GatewayGrant, GatewayPush,
     GatewayPushResult, ISSUED_RESET_HOURS, ImportedHistory, ImportedNote, ImportedReport, Issued,

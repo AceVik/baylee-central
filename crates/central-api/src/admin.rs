@@ -5,6 +5,7 @@
 //! carry a secret, each answered once to the change that made it and never
 //! again: a reset code, a new report token and a new AI runner token.
 pub mod games;
+pub mod stats;
 
 use crate::Error;
 use crate::Token;
@@ -391,6 +392,14 @@ pub enum AdminRequest {
         /// Where the page starts: the `next` of the page before.
         before: Option<[u8; 16]>,
     },
+    /// The statistics of the last `days` UTC days, today among them
+    /// (`docs/administration.md` §"Statistics"): counts only. Answered with
+    /// [`AdminAnswer::Statistics`]; `Rejected` for a period that is no real
+    /// one ([`stats::valid_days`]).
+    Statistics {
+        /// How many days, 1 to [`stats::MAX_DAYS`].
+        days: u16,
+    },
 }
 
 /// Most AI players a listing shows.
@@ -561,7 +570,8 @@ impl AdminRequest {
             | Self::AiRunnerTokens
             | Self::AssistantSettings
             | Self::AccountGames { .. }
-            | Self::Games { .. } => false,
+            | Self::Games { .. }
+            | Self::Statistics { .. } => false,
         }
     }
 
@@ -1031,6 +1041,11 @@ pub enum AdminAnswer {
         /// Where the next page starts, to be sent as its `before`; none at
         /// the end.
         next: Option<[u8; 16]>,
+    },
+    /// The statistics.
+    Statistics {
+        /// Counts of accounts, games, leagues, hosts and activity.
+        statistics: Box<stats::Statistics>,
     },
 }
 
@@ -1508,6 +1523,98 @@ mod tests {
             })
             .unwrap(),
             br#"{"answer":"games","games":[],"next":null}"#
+        );
+    }
+
+    /// The statistics: a read of a number of days, answered with counts and
+    /// no field that could name an account.
+    #[test]
+    fn the_statistics_are_counts_of_a_number_of_days() {
+        use crate::ranked::Format;
+        use stats::{
+            Accounts, ActivityDay, DayCount, Durations, GameDay, HostCount, LeagueCount, Outcomes,
+            RetentionCell, Statistics,
+        };
+        let request: AdminRequest = crate::decode(br#"{"action":"statistics","days":30}"#).unwrap();
+        assert!(matches!(request, AdminRequest::Statistics { days: 30 }));
+        assert!(!request.changes() && !request.fresh());
+        for bad in [
+            br#"{"action":"statistics"}"#.as_slice(),
+            br#"{"action":"statistics","days":-1}"#,
+            br#"{"action":"statistics","days":70000}"#,
+            br#"{"action":"statistics","days":30,"account":[1]}"#,
+        ] {
+            assert!(
+                crate::decode::<AdminRequest>(bad).is_err(),
+                "{}",
+                String::from_utf8_lossy(bad)
+            );
+        }
+        let answer = AdminAnswer::Statistics {
+            statistics: Box::new(Statistics {
+                first_day: 20_776,
+                accounts: Accounts { people: 40, ai: 6 },
+                new_accounts: vec![DayCount {
+                    day: 20_800,
+                    count: 3,
+                }],
+                games: vec![GameDay {
+                    day: 20_800,
+                    format: Format::Standard,
+                    finished: 12,
+                    void: 1,
+                    fill_in: 4,
+                    carousel: 5,
+                }],
+                people_against_ai: Outcomes {
+                    wins: 2,
+                    losses: 1,
+                    draws: 1,
+                },
+                leagues: vec![LeagueCount {
+                    format: Format::Commander,
+                    league: crate::ranked::League::Bronze,
+                    people: 9,
+                    ai: 2,
+                }],
+                hosts: vec![HostCount {
+                    origin: "https://host.example".into(),
+                    games: 12,
+                }],
+                durations: vec![Durations {
+                    format: Format::Standard,
+                    games: 12,
+                    median: 900,
+                    p90: 1800,
+                }],
+                activity: vec![ActivityDay {
+                    day: 20_805,
+                    daily: 7,
+                    weekly: 19,
+                }],
+                retention: vec![RetentionCell {
+                    cohort: 20_794,
+                    week: 20_801,
+                    accounts: 2,
+                }],
+                cohorts: vec![DayCount {
+                    day: 20_794,
+                    count: 5,
+                }],
+            }),
+        };
+        let text = String::from_utf8(crate::encode(&answer).unwrap()).unwrap();
+        assert!(text.starts_with(r#"{"answer":"statistics","statistics":{"first_day":20776,"#));
+        assert!(crate::decode::<AdminAnswer>(text.as_bytes()).is_ok());
+        for word in ["\"id\"", "username", "display_name", "tag", "account\""] {
+            assert!(!text.contains(word), "{word}");
+        }
+        assert!(
+            crate::decode::<AdminAnswer>(
+                text.replacen(r#""daily":7"#, r#""daily":7,"who":[]"#, 1)
+                    .as_bytes()
+            )
+            .is_err()
         );
     }
 

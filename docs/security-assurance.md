@@ -83,6 +83,38 @@ These are engineering passes, not independent external audits. Separate agent
 reviews and their scope are recorded below. Release still needs independent review
 and operational/legal gates.
 
+## The administration's statistics, 18 December 2026
+
+The owner's decision of 18 December 2026: a statistics page from what
+Central keeps already, and counts of active people that the sweep keeps
+([administration](administration.md#statistics-18-december-2026)).
+
+1. **Design.** The risk is a figure that names or singles out a person. The
+   read returns counts, shares' parts and seconds only, and its answer type
+   has no field for an account; the activity tables hold counts and no
+   account, and the runtime cannot write them, so a taken-over service can
+   neither plant nor rewrite their history. The read is bounded: the
+   period is at most 366 days and a range of the matches' primary key.
+2. **Implementation.** One read in one transaction after the role check;
+   the statements count and group, and none selects an account's row out.
+   The sweep writes the counts in its own transaction under the migrator
+   login, counts AI players never, keeps a week's retention from
+   shrinking, and deletes counts older than 25 months. Migration 000069
+   adds the two tables; the runtime has `SELECT` on them and its startup
+   check refuses more.
+3. **Adversarial validation.** The PostgreSQL fixture
+   (`tests/support/accounts/admin_stats.rs`): the runtime's every write to
+   both tables refused, and a store with a wider or narrower grant refused
+   at startup; a person's session, a stranger's token and 0, 367 and 65,535
+   days refused; the sweep's counts follow sign-ins a day, three days and a
+   month ago, never the AI's, and a week's count does not shrink when a
+   sign-in moves back; counts past 25 months deleted and reported; every
+   figure checked by what the suite added (accounts, new accounts, games
+   per day and format with void and fill-in, the person's result against
+   the AI, a league and a player still placing counted as unranked, a host
+   of its own, durations); the answer holds no account's id bytes, name or
+   login.
+
 ## Ranked games in the administration, 18 December 2026
 
 The owner's decision of 18 December 2026: administrators read the ranked

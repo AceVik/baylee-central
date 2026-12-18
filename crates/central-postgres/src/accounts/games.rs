@@ -51,7 +51,7 @@ fn get<T: sea_orm::TryGetable>(row: &QueryResult, column: &str) -> Result<T, Err
 /// zeros. Every id made at or after that moment sorts at or above it, and
 /// every one made before sorts below, so a period of making is a range of
 /// the primary key.
-fn earliest_id(seconds: i64) -> Uuid {
+pub(super) fn earliest_id(seconds: i64) -> Uuid {
     let millis = u64::try_from(seconds).unwrap_or(0).saturating_mul(1000);
     let mut bytes = [0; 16];
     bytes[..6].copy_from_slice(&millis.to_be_bytes()[2..]);

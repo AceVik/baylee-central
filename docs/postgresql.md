@@ -527,3 +527,22 @@ key stay.
   100000` for `daily_all`), which fails while a row holds a wider number,
   and `DELETE FROM public.seaql_migrations WHERE version =
   'm20261204_000063_assistant_wider_limits';`.
+
+## The administration's activity counts (migration 000069)
+
+`m20261218_000069_admin_activity` (owner, 18.12.2026; [administration](administration.md#statistics-18-december-2026))
+adds two tables of counts that the operator's daily sweep writes:
+`activity_days (day date PRIMARY KEY, daily, weekly)`, with `weekly >=
+daily >= 0`, and `activity_weeks (cohort, week, accounts)`, both Mondays,
+`week >= cohort`, primary key `(cohort, week)`. No account, id or name. No
+existing table, row, column or grant changes. The runtime gets `SELECT` on
+both and nothing else (`ops/grants.sql`); its startup check refuses any
+other right on them.
+
+- **Earlier binaries** run unchanged over the migrated schema (they never
+  name the tables); their own migration run refuses a history that names
+  000069. The earlier binary's sweep leaves the tables alone.
+- **The way back, entirely,** with the previous binary in place:
+  `DROP TABLE central_identity.activity_weeks, central_identity.activity_days;`
+  and `DELETE FROM public.seaql_migrations WHERE version =
+  'm20261218_000069_admin_activity';`.

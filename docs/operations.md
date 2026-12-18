@@ -732,6 +732,16 @@ events, never rewrite or delete one (`ops/grants.sql`, checked at startup).
 What a taken-over service gains by that is in [administration](administration.md)
 and the [threat model](threat-model.md).
 
+The same sweep counts the people active for the administration's statistics
+(migration 000069, [administration](administration.md#statistics-18-december-2026)):
+those with a password sign-in in the day and the week before it, and this
+week's retention by the week each account was made. Counts only, no account;
+it deletes counts older than 25 months and prints how many. The counts begin
+with the first sweep after the deploy: there is no history before it, and a
+day the timer did not run has no row. Nothing to configure; the deploy hook
+applies the migration and `ops/grants.sql` (the runtime reads the counts and
+writes none).
+
 ## AI players
 
 AI players ([AI players](ai-players.md)) are accounts with no password that
