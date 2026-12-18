@@ -17,30 +17,17 @@ impl IdentityService {
             return Err(Error::Rejected);
         };
         let answer = match request {
-            AdminRequest::Accounts { query, before } => {
-                let query = query.as_deref().map(AccountQuery::parse).transpose()?;
-                let (accounts, more) = self
-                    .store
-                    .admin_accounts(cookie, query.as_ref(), before)
-                    .await?;
-                AdminAnswer::Accounts { accounts, more }
-            }
-            AdminRequest::Account { account } => self.account_answer(cookie, account).await?,
-            AdminRequest::Audit { account, before } => {
-                self.audit_answer(cookie, account, before).await?
-            }
-            AdminRequest::Overview => AdminAnswer::Overview {
-                overview: self.store.admin_overview(cookie).await?,
-            },
-            AdminRequest::Gateways { state, before } => {
-                let (gateways, more) = self.store.admin_gateways(cookie, state, before).await?;
-                AdminAnswer::Gateways { gateways, more }
-            }
-            AdminRequest::Gateway { gateway } => {
-                let (gateway, tokens) = self.store.admin_gateway(cookie, gateway).await?;
-                AdminAnswer::Gateway { gateway, tokens }
-            }
-            AdminRequest::LegacyAccounts => self.admin_legacy(cookie).await?,
+            // The reads of accounts, the audit, gateways, the legacy store
+            // and ranked games.
+            request @ (AdminRequest::Accounts { .. }
+            | AdminRequest::Account { .. }
+            | AdminRequest::Audit { .. }
+            | AdminRequest::Overview
+            | AdminRequest::Gateways { .. }
+            | AdminRequest::Gateway { .. }
+            | AdminRequest::LegacyAccounts
+            | AdminRequest::AccountGames { .. }
+            | AdminRequest::Games { .. }) => self.read_answer(request, cookie).await?,
             request @ (AdminRequest::Registration | AdminRequest::SetRegistration { .. }) => {
                 return self.registration_admin(request, cookie).await;
             }
@@ -264,6 +251,55 @@ impl IdentityService {
             _ => return Err(Error::Rejected),
         };
         Ok(Response::Admin { answer })
+    }
+
+    /// The administration's reads: the store checks the administrator in
+    /// each read's transaction. Ranked games (`docs/administration.md`
+    /// §"Ranked games") are finished matches; a filter's period is checked
+    /// before the store is asked.
+    async fn read_answer(
+        &self,
+        request: AdminRequest,
+        cookie: &Token,
+    ) -> Result<AdminAnswer, Error> {
+        Ok(match request {
+            AdminRequest::Accounts { query, before } => {
+                let query = query.as_deref().map(AccountQuery::parse).transpose()?;
+                let (accounts, more) = self
+                    .store
+                    .admin_accounts(cookie, query.as_ref(), before)
+                    .await?;
+                AdminAnswer::Accounts { accounts, more }
+            }
+            AdminRequest::Account { account } => self.account_answer(cookie, account).await?,
+            AdminRequest::Audit { account, before } => {
+                self.audit_answer(cookie, account, before).await?
+            }
+            AdminRequest::Overview => AdminAnswer::Overview {
+                overview: self.store.admin_overview(cookie).await?,
+            },
+            AdminRequest::Gateways { state, before } => {
+                let (gateways, more) = self.store.admin_gateways(cookie, state, before).await?;
+                AdminAnswer::Gateways { gateways, more }
+            }
+            AdminRequest::Gateway { gateway } => {
+                let (gateway, tokens) = self.store.admin_gateway(cookie, gateway).await?;
+                AdminAnswer::Gateway { gateway, tokens }
+            }
+            AdminRequest::LegacyAccounts => self.admin_legacy(cookie).await?,
+            AdminRequest::AccountGames { account, before } => {
+                let (games, next) = self
+                    .store
+                    .admin_account_games(cookie, account, before)
+                    .await?;
+                AdminAnswer::Games { games, next }
+            }
+            AdminRequest::Games { filter, before } if filter.valid() => {
+                let (games, next) = self.store.admin_games(cookie, &filter, before).await?;
+                AdminAnswer::Games { games, next }
+            }
+            _ => return Err(Error::Rejected),
+        })
     }
 
     /// A page of the audit, with what its events name.

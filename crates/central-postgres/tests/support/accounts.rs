@@ -12,6 +12,7 @@ use central_postgres::{AccountStore, Credential};
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement};
 
 mod admin;
+mod admin_games;
 mod advent;
 mod assistant;
 mod challenges;
@@ -186,6 +187,7 @@ pub(crate) async fn run(operator: &DatabaseConnection) {
     password::run(&store, operator, &keys).await;
     assistant::run(&store, operator, &keys).await;
     admin::run(&store, operator, &keys).await;
+    admin_games::run(&store, operator, &keys).await;
     reset::run(&store, operator, &keys).await;
     deletion::run(&store, operator, &keys).await;
     erasure::run(&store, operator, &keys).await;

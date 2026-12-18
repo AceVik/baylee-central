@@ -83,6 +83,46 @@ These are engineering passes, not independent external audits. Separate agent
 reviews and their scope are recorded below. Release still needs independent review
 and operational/legal gates.
 
+## Ranked games in the administration, 18 December 2026
+
+The owner's decision of 18 December 2026: administrators read the ranked
+history from Central's own record ([administration](administration.md#ranked-games-18-december-2026)).
+
+1. **Design.** The assets beside the history are what a match row and its
+   neighbours hold and an administrator must never see: decks and deck
+   lists, commitments, start fingerprints and version hashes, replicas'
+   setup, seed and pools, command bodies, the players' login names,
+   addresses, real names and birth dates, keys and pseudonyms, seat tokens,
+   delegations, runner tokens and an AI's profile (a model's address). The
+   caller is an administrator's browser session, which every other read
+   trusts as far; the invariants are a closed list of columns, finished
+   matches only, the role checked in the read's transaction, and a bounded
+   amount of work per request, since the store has four connections for
+   everyone.
+2. **Implementation.** Two new questions (`AccountGames`, `Games`) and one
+   new answer, no new field on an existing one. The answer types
+   (`admin::games`) have no field that could carry an asset above; the two
+   statements name their columns and read none of them. The filter's period
+   is checked in the identity service and again in the store; it is a range
+   of the primary key, and one request reads at most 10,000 matches of it
+   (`games::SCAN`), measured at 10 to 15 ms where one unbounded statement
+   took 330 ms over 300,000 matches. No migration and no grant: the runtime
+   already reads every table involved. Reads are not audited (the owner).
+3. **Adversarial validation.** The PostgreSQL fixture
+   (`tests/support/accounts/admin_games.rs`) writes matches whose
+   commitments, fingerprints, host ids, receipts' ranks and deck results,
+   playing decks and AI profile hold distinctive bytes and words, and
+   searches every answer for them and for any key that could name them;
+   the API test allows a closed list of keys. Reserved, playing and void
+   matches are never listed; a person's session, a stranger's token and
+   every malformed period (empty, reversed, 366 days and a second, before
+   1970) are refused; pages break at 50, 51 and 101 games, the cursor with
+   every filter; 10,000 carousel matches above one between people give an
+   empty page with a next, then the people's game; a deleted player's
+   matches leave the survivor's list and the receipts with them. The SDK
+   suite refuses both questions on the native listener and to a person,
+   and serves them to an administrator's browser session.
+
 ## The service's profile and profiles per release, 4 December 2026
 
 Scope: `central-service` trained and built from the profile in `cargo xtask pgo`

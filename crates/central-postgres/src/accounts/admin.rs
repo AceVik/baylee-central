@@ -234,7 +234,7 @@ pub struct AuditPage {
 }
 
 /// A page of at most [`PAGE`] rows, and whether another follows.
-fn page<T>(
+pub(super) fn page<T>(
     rows: &[QueryResult],
     read: impl Fn(&QueryResult) -> Result<T, Error>,
 ) -> Result<(Vec<T>, bool), Error> {

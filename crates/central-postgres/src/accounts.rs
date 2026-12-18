@@ -25,6 +25,7 @@ mod donations;
 mod email;
 mod erasure;
 mod export;
+mod games;
 mod gateways;
 mod grants;
 mod legacy;
