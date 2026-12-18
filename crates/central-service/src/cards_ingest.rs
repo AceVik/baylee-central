@@ -18,6 +18,8 @@ use flate2::read::GzDecoder;
 use serde::Deserialize;
 use zeroize::{Zeroize, ZeroizeOnDrop};
 
+pub(super) mod oracle;
+
 const BULK_META_URL: &str = "https://api.scryfall.com/bulk-data/all-cards";
 const USER_AGENT: &str = "BayleeCentral-Catalog/0.1 (+https://baylee.app)";
 const BATCH_PRINTINGS: usize = 500;
@@ -59,6 +61,8 @@ struct BulkMeta {
 #[derive(Deserialize)]
 struct RawFace {
     #[serde(default)]
+    oracle_text: Option<String>,
+    #[serde(default)]
     printed_name: Option<String>,
     #[serde(default)]
     image_uris: Option<serde::de::IgnoredAny>,
@@ -66,6 +70,8 @@ struct RawFace {
 
 #[derive(Deserialize)]
 struct RawCard {
+    #[serde(default)]
+    oracle_text: Option<String>,
     id: String,
     #[serde(default)]
     oracle_id: Option<String>,
@@ -324,18 +330,7 @@ fn parse_card_line(
         return;
     }
     let local = (lang != "en").then(|| localized_name(&card)).flatten();
-    let is_ub = card.security_stamp.as_deref() == Some("triangle")
-        || UB_SETS.contains(&set_code.as_str())
-        || card
-            .promo_types
-            .iter()
-            .any(|p| p.eq_ignore_ascii_case("universesbeyond"));
-    let has_image = card.image_status != "missing"
-        && (card.image_uris.is_some()
-            || card
-                .card_faces
-                .first()
-                .is_some_and(|f| f.image_uris.is_some()));
+    let (is_ub, has_image) = art_policy(&card);
 
     printings.push(ImportPrinting {
         scryfall_id,
@@ -368,6 +363,22 @@ fn parse_card_line(
             });
         }
     }
+}
+
+fn art_policy(card: &RawCard) -> (bool, bool) {
+    let restricted = card.security_stamp.as_deref() == Some("triangle")
+        || UB_SETS.contains(&card.set.trim().to_ascii_lowercase().as_str())
+        || card
+            .promo_types
+            .iter()
+            .any(|p| p.eq_ignore_ascii_case("universesbeyond"));
+    let present = card.image_status != "missing"
+        && (card.image_uris.is_some()
+            || card
+                .card_faces
+                .first()
+                .is_some_and(|f| f.image_uris.is_some()));
+    (restricted, present)
 }
 
 async fn ingest() -> Result<(usize, usize), String> {
