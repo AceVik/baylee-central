@@ -261,3 +261,26 @@ fn the_news_show_their_recordings_once_they_exist() {
     assert_eq!(band.matches("<img").count(), 2, "{band}");
     assert!(band.contains(words::shots_credit(Lang::En)), "{band}");
 }
+
+#[test]
+fn beside_a_recording_the_logo_is_offered_at_the_widths_it_is_drawn() {
+    let hero = style("hero.css");
+    // on a phone and on a short wide screen the mark is drawn smaller there
+    assert!(hero.contains(".hero-inner.has-shot .hero-logo {\n    width: min(12.5rem, 64vw);"));
+    assert!(hero.contains(".hero-inner.has-shot .hero-logo {\n    width: min(11rem, 24vw);"));
+    assert!(hero.contains("@media (min-width: 1100px) and (max-height: 800px) {"));
+    let logo = |html: &str| {
+        let at = html.find("class=\"hero-logo\"").expect("the logo");
+        let start = html[..at].rfind("<img").expect("its tag");
+        let tag = &html[start..start + html[start..].find('>').expect("the tag's end")];
+        attribute(tag, "sizes")
+    };
+    assert_eq!(
+        logo(&start_page(Lang::En, &assets(&DUEL))),
+        "(max-width: 480px) min(12.5rem, 64vw), (min-width: 1100px) and (max-height: 800px) min(11rem, 24vw), min(19.5rem, 72vw)"
+    );
+    assert_eq!(
+        logo(&start_page(Lang::En, &Assets::default())),
+        "(max-width: 480px) min(15.5rem, 78vw), min(19.5rem, 72vw)"
+    );
+}

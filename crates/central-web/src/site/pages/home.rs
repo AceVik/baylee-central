@@ -129,6 +129,13 @@ fn hero(cx: &Context<'_>) -> impl IntoView + use<> {
     };
     let shot = hero_shot(cx);
     let has_shot = shot.is_some();
+    // the widths `hero.css` draws the logo at: beside a recording, smaller on
+    // a phone and on a short wide screen
+    let logo_sizes = if has_shot {
+        HERO_LOGO_SIZES_BESIDE_SHOT
+    } else {
+        "(max-width: 480px) min(15.5rem, 78vw), min(19.5rem, 72vw)"
+    };
     view! {
         <section class="hero" aria-labelledby="hero-title">
             <div class="sky" aria-hidden="true">
@@ -160,7 +167,7 @@ fn hero(cx: &Context<'_>) -> impl IntoView + use<> {
                         class="hero-logo"
                         src=assets.url("img/logo-960.webp")
                         srcset=format!("{} 480w, {} 960w", assets.url("img/logo-480.webp"), assets.url("img/logo-960.webp"))
-                        sizes="(max-width: 480px) min(15.5rem, 78vw), min(19.5rem, 72vw)"
+                        sizes=logo_sizes
                         width="960"
                         height="400"
                         alt=""
@@ -213,6 +220,9 @@ const HERO_SHOTS: [HeroShot; 2] = [
     ("hero", "hero", words::hero_shot_alt),
     ("table-duel", "table-duel-still", words::shot_duel_alt),
 ];
+
+/// What the logo is drawn at beside a recording (`hero.css`, `.has-shot`).
+pub const HERO_LOGO_SIZES_BESIDE_SHOT: &str = "(max-width: 480px) min(12.5rem, 64vw), (min-width: 1100px) and (max-height: 800px) min(11rem, 24vw), min(19.5rem, 72vw)";
 
 /// What the hero's recording is drawn at: about half the hero beside the
 /// words where the screen is wide (`hero.css`), the column's width below.

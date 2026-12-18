@@ -1261,8 +1261,7 @@ body:has(dialog[open]) .wave {
     font-size: 1.8rem;
   }
 
-  /* drawn smaller than the logo's `sizes` says (`min(15.5rem, 78vw)`):
-     a phone's density takes the 960 file either way */
+  /* `HERO_LOGO_SIZES_BESIDE_SHOT` in home.rs says the same widths */
   .hero-inner.has-shot .hero-logo {
     width: min(12.5rem, 64vw);
   }
