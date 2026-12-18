@@ -336,10 +336,32 @@ impl AccountStore {
     }
 }
 
-/// The sweep's part, in its transaction under the migrator login: today's
-/// activity counts written (again), this week's retention counts grown, and
-/// counts older than [`ACTIVITY_MONTHS`] deleted, which it answers.
-pub(super) async fn sweep(tx: &DatabaseTransaction) -> Result<u64, Error> {
+/// The sweep's part, in its transaction under the migrator login: where
+/// `count` (the operator's switch, off by default), today's activity counts
+/// written (again) and this week's retention counts grown; always, counts
+/// older than [`ACTIVITY_MONTHS`] deleted, which it answers.
+pub(super) async fn sweep(tx: &DatabaseTransaction, count: bool) -> Result<u64, Error> {
+    if count {
+        counted(tx).await?;
+    }
+    let mut deleted = 0;
+    for sql in [
+        "DELETE FROM central_identity.activity_days
+         WHERE day < ((pg_catalog.clock_timestamp() AT TIME ZONE 'UTC')::date - pg_catalog.make_interval(months => $1))",
+        "DELETE FROM central_identity.activity_weeks
+         WHERE week < ((pg_catalog.clock_timestamp() AT TIME ZONE 'UTC')::date - pg_catalog.make_interval(months => $1))",
+    ] {
+        deleted += tx
+            .execute_raw(statement(sql, vec![ACTIVITY_MONTHS.into()]))
+            .await
+            .map_err(|_| Error::Unavailable)?
+            .rows_affected();
+    }
+    Ok(deleted)
+}
+
+/// Today's activity counts and this week's retention, written.
+async fn counted(tx: &DatabaseTransaction) -> Result<(), Error> {
     // the people with a password sign-in in the day and the week before now
     tx.execute_raw(statement(
         &format!(
@@ -377,20 +399,7 @@ pub(super) async fn sweep(tx: &DatabaseTransaction) -> Result<u64, Error> {
     ))
     .await
     .map_err(|_| Error::Unavailable)?;
-    let mut deleted = 0;
-    for sql in [
-        "DELETE FROM central_identity.activity_days
-         WHERE day < ((pg_catalog.clock_timestamp() AT TIME ZONE 'UTC')::date - pg_catalog.make_interval(months => $1))",
-        "DELETE FROM central_identity.activity_weeks
-         WHERE week < ((pg_catalog.clock_timestamp() AT TIME ZONE 'UTC')::date - pg_catalog.make_interval(months => $1))",
-    ] {
-        deleted += tx
-            .execute_raw(statement(sql, vec![ACTIVITY_MONTHS.into()]))
-            .await
-            .map_err(|_| Error::Unavailable)?
-            .rows_affected();
-    }
-    Ok(deleted)
+    Ok(())
 }
 
 #[cfg(test)]

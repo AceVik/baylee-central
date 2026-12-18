@@ -236,6 +236,9 @@ impl Accounts for IdentityService {
 struct Browser<A> {
     accounts: Arc<A>,
     site: BrowserOrigin,
+    /// Where an address is, for the monthly counts alone (`countries.rs`);
+    /// none, and nothing counted, while the operator named no table.
+    countries: Option<Arc<super::Countries>>,
     budgets: Mutex<Budgets>,
     in_flight: InFlight,
     /// Reads of pictures in flight, apart from the calls' places.
@@ -257,10 +260,22 @@ const IN_FLIGHT: u8 = 4;
 /// (at most 128) keeps the table far below it.
 const IN_FLIGHT_ADDRESSES: usize = 1_024;
 
+#[cfg(test)]
 pub(crate) fn router<A: Accounts>(accounts: Arc<A>, site: BrowserOrigin) -> Router {
+    router_with(accounts, site, None)
+}
+
+/// [`router`] with the table the listener looks a registration's and a
+/// password sign-in's country up in (`countries.rs`); none counts nothing.
+pub(crate) fn router_with<A: Accounts>(
+    accounts: Arc<A>,
+    site: BrowserOrigin,
+    countries: Option<Arc<super::Countries>>,
+) -> Router {
     routes(Arc::new(Browser {
         accounts,
         site,
+        countries,
         budgets: Mutex::default(),
         in_flight: in_flight(),
         picture_flight: in_flight(),
@@ -406,9 +421,20 @@ async fn call<A: Accounts>(State(state): State<Arc<Browser<A>>>, request: HttpRe
     else {
         return failure(Error::Unavailable);
     };
-    let Some(seen) = charged else {
+    let Some(mut seen) = charged else {
         return failure(Error::Busy);
     };
+    // A registration and a password sign-in count their country, which
+    // alone goes in, while the operator named a table
+    // (`docs/administration.md` §"Countries").
+    if let Some(table) = &state.countries
+        && matches!(
+            request,
+            Request::Register { .. } | Request::LoginFinish { .. }
+        )
+    {
+        seen.country = Some(table.of_client(permit.client));
+    }
     let logout = matches!(request, Request::Logout);
     let deletion = matches!(request, Request::DeleteAccountFinish { .. });
     let is_refresh = matches!(request, Request::RefreshSession);
@@ -2246,6 +2272,52 @@ mod tests {
         assert_eq!(mock.seen.lock().unwrap().last().unwrap().frequent, 1);
     }
 
+    /// The country goes in for a registration and a password sign-in alone,
+    /// and only while the operator named a table: without one nothing is
+    /// looked up, so nothing can be counted (`docs/administration.md`
+    /// §"Countries").
+    #[tokio::test]
+    async fn the_country_goes_in_only_with_a_table_and_only_for_registration_and_sign_in() {
+        let finish = body(&Request::LoginFinish {
+            attempt: Token::generate().unwrap(),
+            message: vec![],
+        });
+        let register = body(&Request::Register {
+            username: "synthetic".into(),
+            display_name: None,
+            nonce: String::new(),
+            counters: vec![],
+            invite_code: None,
+        });
+        let asked = [finish, register, discover()];
+        let (app, mock) = listener();
+        for request in asked.clone() {
+            send(&app, &base(), request).await;
+        }
+        let seen = mock.seen.lock().unwrap().clone();
+        assert_eq!(seen.len(), 3);
+        assert_eq!(
+            seen.iter().map(|seen| seen.country).collect::<Vec<_>>(),
+            [None; 3]
+        );
+        // with a table: the proxy's client (198.51.100.7) is in XA
+        let table = crate::Countries::parse("198.51.100.0,198.51.100.255,XA\n").unwrap();
+        let mock = Arc::new(Mock::default());
+        let app = router_with(mock.clone(), BrowserOrigin::live(), Some(Arc::new(table)));
+        for request in asked {
+            send(&app, &base(), request).await;
+        }
+        let xa = central_api::admin::countries::Country::from_code(*b"XA");
+        let countries: Vec<_> = mock
+            .seen
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|seen| seen.country)
+            .collect();
+        assert_eq!(countries, [xa, xa, None]);
+    }
+
     #[test]
     fn a_reset_has_ten_starts_an_hour_per_address() {
         let mut budgets = Budgets::default();
@@ -2356,6 +2428,7 @@ mod tests {
         let state = Arc::new(Browser {
             accounts: Arc::new(mock),
             site: BrowserOrigin::live(),
+            countries: None,
             budgets: Mutex::default(),
             in_flight: in_flight(),
             picture_flight: in_flight(),

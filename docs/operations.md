@@ -736,11 +736,98 @@ The same sweep counts the people active for the administration's statistics
 (migration 000069, [administration](administration.md#statistics-18-december-2026)):
 those with a password sign-in in the day and the week before it, and this
 week's retention by the week each account was made. Counts only, no account;
-it deletes counts older than 25 months and prints how many. The counts begin
-with the first sweep after the deploy: there is no history before it, and a
-day the timer did not run has no row. Nothing to configure; the deploy hook
-applies the migration and `ops/grants.sql` (the runtime reads the counts and
-writes none).
+it deletes counts older than 25 months and prints how many. **Off by default;
+on only after the privacy notice:** the sweep counts only where the migration
+document (`/etc/baylee-central/migrate.json`) says `"activity_counts": true`,
+and that is set only once the privacy notice that names the counts is
+deployed on the website (the owner approves that text first); until then
+leave it out, whatever is deployed, and the sweep says `today's activity not
+counted (activity_counts is off)`. It deletes old counts either way. The
+counts begin with the first sweep that counts: there is no history before
+it, and a day the timer did not run has no row. The deploy hook applies the
+migration and `ops/grants.sql` (the runtime reads the counts and writes
+none).
+It also deletes the country counts of months before the last 25 ([countries](#countries))
+and prints how many.
+
+## Countries
+
+The administration's country counts ([administration](administration.md#countries-18-december-2026))
+look up the country of a registration's and of a password sign-in's address
+in DB-IP's "IP to Country Lite", a table under the Creative Commons
+Attribution 4.0 licence that DB-IP publishes once a month. Its attribution,
+"IP Geolocation by DB-IP" with a link to <https://db-ip.com>, stands on the
+administration's statistics page, the one page that shows what the lookup
+found. Central's listener looks the country up and lets only its two letters
+in: no address is stored for it, and none is logged.
+
+**Off by default; on only after the privacy notice.** The counting is off
+until the service document names the table: without the `countries` setting
+nothing is looked up and nothing is counted, not even `ZZ`, and the start
+says `central: no country table set; nothing is counted by country`. Set it
+only once the privacy notice that names the country counts is deployed on
+the website (the owner approves that text first); until then leave it out,
+whatever is deployed.
+
+**The setting.** The service document (`central.json`) names the unpacked
+CSV file by its absolute path, for instance:
+
+```json
+"countries": "/var/lib/baylee-central/dbip-country-lite.csv"
+```
+
+The service reads it once, at its start, and says on standard error how many
+ranges it took (`central: country table with … ranges`). With a file it
+cannot read (missing, larger than 256 MiB, a line that is no `start,end,XX`
+range, overlapping ranges), it says so, counts every address as `ZZ` and
+starts all the same. A file the service reads must
+be readable by its user; it needs no other right.
+
+**Every month,** in the first days of the month (DB-IP names its files by
+year and month):
+
+1. Download the month's file from the fixed address, with the month in it:
+
+   ```sh
+   curl -fsSLo /var/tmp/dbip-country-lite.csv.gz \
+     "https://download.db-ip.com/free/dbip-country-lite-$(date -u +%Y-%m).csv.gz"
+   ```
+
+2. Compare its checksum with the SHA-1 that
+   <https://db-ip.com/db/download/ip-to-country-lite> shows for the CSV file
+   of that month (DB-IP publishes MD5 and SHA-1, no SHA-256); stop if they
+   differ:
+
+   ```sh
+   sha1sum /var/tmp/dbip-country-lite.csv.gz
+   ```
+
+3. Unpack it beside the old one and put it in place in one step, so the
+   service never reads half a file:
+
+   ```sh
+   gunzip -c /var/tmp/dbip-country-lite.csv.gz > /var/lib/baylee-central/dbip-country-lite.csv.new
+   chmod 0644 /var/lib/baylee-central/dbip-country-lite.csv.new
+   mv /var/lib/baylee-central/dbip-country-lite.csv.new /var/lib/baylee-central/dbip-country-lite.csv
+   rm /var/tmp/dbip-country-lite.csv.gz
+   ```
+
+4. Restart the service (the table is read at the start; sessions live in
+   the database and stay) and check its line in the journal:
+
+   ```sh
+   systemctl restart baylee-central
+   journalctl -u baylee-central -n 20 | grep 'country table'
+   ```
+
+A month skipped keeps the older table: addresses that moved since count
+under their old country, and new ranges as `ZZ`.
+
+**What is kept.** One count per month, country and event (`registration`,
+`sign_in`), in `central_identity.country_counts` (migration 000070): no
+address, no account, nothing by the day. The runtime may add one to a count
+and nothing else (`ops/grants.sql`, checked at start). The daily sweep
+deletes months before the last 25 and prints how many counts it deleted.
 
 ## AI players
 

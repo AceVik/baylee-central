@@ -51,6 +51,8 @@ fn real_native_login_restore_migration_and_adversarial_paths() {
     let identity = serving(&store, &endpoint, &keys, &bridge, mailer.clone());
     let (mcp, consent) = test_registration();
     let (stop_browser, browser_stopped) = oneshot::channel();
+    // The country table both listeners look sign-ins up in (`support/countries.rs`).
+    let (server, browser) = support::countries::tabled(server, browser);
     let browser_task = runtime.spawn(browser.with_mcp(consent).run_browser(
         identity.clone(),
         BrowserOrigin::live(),
@@ -89,6 +91,7 @@ fn real_native_login_restore_migration_and_adversarial_paths() {
         support::assistant::run(&http, &bridge);
         support::tokens::run(&http, &bridge, &runtime, &operator);
         support::registration::run(browser_address, &http, &runtime, &operator);
+        support::countries::run(&http, &browser, &bridge, &runtime, &operator);
         support::password::run(&http, &browser, &bridge, &runtime, &operator);
         support::administration(&http, &browser, &bridge, &runtime, &operator);
         support::reset::run(&http, &browser, &bridge, &runtime, &operator);

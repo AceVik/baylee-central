@@ -22,6 +22,7 @@ pub(super) mod assistant;
 pub(super) mod assistant_settings;
 pub(super) mod browser;
 pub(super) mod challenges;
+pub(super) mod countries;
 pub(super) mod deletion;
 pub(super) mod donations;
 pub(super) mod email;

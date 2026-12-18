@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 
-import { STATISTICS, TODAY, asked, button, changes, mondayOf, open, sound, world } from "./admin-central.ts";
+import { NOW, STATISTICS, TODAY, asked, button, changes, mondayOf, open, sound, world } from "./admin-central.ts";
 
 // The administration's statistics (crates/central-web/src/islands/admin/stats.rs)
 // in a real browser against a stand-in Central (admin-central.ts): one
@@ -114,6 +114,8 @@ test("a read that fails is said and tried again; a lost role is said as such", a
   w.failing = {};
   await button(page, "Try again").click();
   await expect(page.getByRole("list", { name: "The period at a glance" }).locator("li")).toHaveCount(5);
+  // the counts after them, before the role goes
+  await expect(card(page, "admin-stats-countries-title").locator("tbody tr")).toHaveCount(4);
   // the role gone meanwhile: Central refuses, and the page says why
   w.admin = false;
   const from = seen.length;
@@ -132,6 +134,52 @@ test("in German: its words, and a share written with a space", async ({ page }) 
   await expect(figures.nth(0)).toContainText("Konten1.234");
   await expect(figures.nth(3)).toContainText("Menschen gegen KI33 %");
   await expect(cells(page, "admin-stats-leagues-title", 0)).toHaveText(["Standard", "Unplatziert", "12", "0"]);
+  await sound(page);
+  expect(problems).toEqual([]);
+});
+
+test("countries: a month at a time after the statistics, fewer than five as \"< 5\", with DB-IP's attribution", async ({ page }) => {
+  const w = world();
+  const { seen, problems } = await open(page, w, "/en/account/admin/stats");
+  const counts = card(page, "admin-stats-countries-title");
+  const rows = counts.locator("tbody tr");
+  await expect(rows).toHaveCount(4);
+  // the counts are asked after the statistics, never beside them
+  const ours = (from = 0) => asked(seen, from).map((r) => r?.action).filter((a) => a === "statistics" || a === "countries");
+  expect(ours()).toEqual(["statistics", "countries"]);
+  await expect(counts.locator("thead th")).toHaveText(["Country", "Registrations", "Sign-ins"]);
+  await expect(rows.nth(0).locator("th, td")).toHaveText(["DE", "14", "120"]);
+  await expect(rows.nth(1).locator("th, td")).toHaveText(["Unknown (ZZ)", "0", "7"]);
+  await expect(rows.nth(2).locator("th, td")).toHaveText(["AT", "0", "< 5"]);
+  await expect(rows.nth(3).locator("th, td")).toHaveText(["US", "< 5", "0"]);
+  const link = counts.getByRole("link", { name: "IP Geolocation by DB-IP", exact: true });
+  await expect(link).toHaveAttribute("href", "https://db-ip.com");
+  // the month before
+  const now = new Date(NOW * 1000);
+  const before = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1)).toISOString().slice(0, 7);
+  await counts.getByLabel("Month", { exact: true }).selectOption({ label: before });
+  await expect(rows).toHaveCount(1);
+  await expect(rows.nth(0).locator("th, td")).toHaveText(["FR", "0", "9"]);
+  // another period asks for the statistics alone; reading again for both
+  const from = seen.length;
+  await page.getByLabel("Period", { exact: true }).selectOption({ label: "Last 7 days" });
+  await expect.poll(() => w.statsAsked).toEqual([30, 7]);
+  await button(page, "Refresh").click();
+  await expect.poll(() => ours(from)).toEqual(["statistics", "statistics", "countries"]);
+  await sound(page);
+  expect(problems).toEqual([]);
+});
+
+test("country counts that fail are said beside the statistics that stand", async ({ page }) => {
+  const w = world({ failing: { countries: 0 } });
+  const { problems } = await open(page, w, "/en/account/admin/stats");
+  await expect(page.getByRole("list", { name: "The period at a glance" }).locator("li")).toHaveCount(5);
+  await expect(page.getByRole("alert")).toHaveText("The country counts could not be read.");
+  await expect(page.getByRole("link", { name: "IP Geolocation by DB-IP", exact: true })).toBeVisible();
+  w.failing = {};
+  w.countries = [];
+  await button(page, "Refresh").click();
+  await expect(page.getByText("No registration or sign-in has been counted yet.")).toBeVisible();
   await sound(page);
   expect(problems).toEqual([]);
 });

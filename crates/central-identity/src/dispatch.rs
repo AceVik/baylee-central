@@ -2,6 +2,7 @@ use super::{
     BrowserReply, Discovery, Error, IdentityService, Place, Request, Response, Seen, Surface,
     Token, ai_gate::ForAi, browser_only, browser_operation, challenge,
 };
+use central_api::admin::countries::{Country, CountryEvent};
 use central_api::{
     chat::{ChatRequest, ChatResponse},
     groups::{Change as GroupChange, GroupRequest, GroupResponse},
@@ -37,7 +38,11 @@ impl IdentityService {
             self.refuse_ai(bearer, surface).await?;
         }
         if let Request::LoginFinish { attempt, message } = request {
-            return self.finish(&attempt, message, surface, bearer).await;
+            let reply = self.finish(&attempt, message, surface, bearer).await;
+            if let (Ok(_), Some(country)) = (&reply, seen.country) {
+                self.counted(country, CountryEvent::SignIn).await;
+            }
+            return reply;
         }
         // A runner's exchange needs no terms: like a sign-in, it has no
         // session yet whose account could have accepted them.
@@ -286,14 +291,19 @@ impl IdentityService {
                 invite_code,
             } => {
                 let proof = (nonce.as_str(), counters.as_slice());
-                self.register(
-                    &username,
-                    display_name.as_deref(),
-                    proof,
-                    invite_code.as_deref(),
-                    surface,
-                )
-                .await
+                let made = self
+                    .register(
+                        &username,
+                        display_name.as_deref(),
+                        proof,
+                        invite_code.as_deref(),
+                        surface,
+                    )
+                    .await;
+                if let (Ok(_), Some(country)) = (&made, seen.country) {
+                    self.counted(country, CountryEvent::Registration).await;
+                }
+                made
             }
             Request::EnrollmentStart { ticket, message } => {
                 self.enrollment_challenge(&ticket, message).await
@@ -815,6 +825,17 @@ fn native_refuses(request: &SocialRequest) -> bool {
         request,
         central_api::social::SocialRequest::ReportPicture { .. }
     )
+}
+
+impl IdentityService {
+    /// One more `event` from `country` this month (`docs/administration.md`
+    /// §"Countries"): the listener looked the country up, and only its two
+    /// letters came in, and only while the operator named a table. Never a
+    /// refusal: what was done stands, and a count that could not be written
+    /// is lost.
+    async fn counted(&self, country: Country, event: CountryEvent) {
+        let _ = self.store.count_country(country, event).await;
+    }
 }
 
 #[cfg(test)]

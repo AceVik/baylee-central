@@ -68,6 +68,8 @@ pub(crate) fn glance(headers: &HeaderMap, frequent: u8) -> Seen {
         no_fetch_site: !headers.contains_key("sec-fetch-site"),
         agent,
         frequent,
+        // the call's own, where it counts (`browser.rs`)
+        country: None,
     }
 }
 
@@ -149,6 +151,7 @@ mod tests {
                 no_fetch_site: true,
                 agent: Agent::Missing,
                 frequent: 3,
+                ..Seen::default()
             }
         );
     }

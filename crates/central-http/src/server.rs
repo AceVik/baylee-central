@@ -36,6 +36,10 @@ const HEAD_TIME: Duration = Duration::from_secs(3);
 /// Runtime connections are owned by a join set and aborted when the run future drops.
 pub struct DevelopmentServer {
     mcp: super::McpConfig,
+    /// Where an address is, for the monthly country counts alone
+    /// (`countries.rs`); none, and nothing counted, unless the operator
+    /// named a table.
+    countries: Option<Arc<super::Countries>>,
     listener: TcpListener,
     config: Config,
     address: SocketAddr,
@@ -54,6 +58,7 @@ impl DevelopmentServer {
         let address = listener.local_addr()?;
         Ok(Self {
             mcp: super::McpConfig::default(),
+            countries: None,
             listener,
             config,
             address,
@@ -65,6 +70,16 @@ impl DevelopmentServer {
     #[must_use]
     pub const fn local_addr(&self) -> SocketAddr {
         self.address
+    }
+
+    /// The table of countries the listener looks a registration's and a
+    /// password sign-in's address up in, for the monthly counts alone
+    /// (`docs/administration.md` §"Countries"). Without one nothing is
+    /// looked up or counted; an empty table counts every address as `ZZ`.
+    #[must_use]
+    pub fn with_countries(mut self, countries: Arc<super::Countries>) -> Self {
+        self.countries = Some(countries);
+        self
     }
 
     /// Configure optional MCP routes. Only the dedicated operator socket can serve telemetry.
@@ -163,6 +178,7 @@ impl DevelopmentServer {
                 endpoint.legacy_origin().is_some(),
                 self.mcp.public,
                 stats,
+                self.countries.clone(),
             )
             .merge(private),
         );
@@ -227,9 +243,10 @@ impl DevelopmentServer {
             .map_or_else(axum::Router::new, |config| {
                 super::mcp::oauth::browser(config, identity.clone())
             });
+        let app = super::browser::router_with(identity, site, self.countries.clone()).merge(oauth);
         // A picture's upload may take its body's and its conversion's time.
         Box::pin(self.serve(
-            super::browser::router(identity, site).merge(oauth),
+            app,
             super::browser::PICTURE_UPLOAD_TIME + CONNECTION,
             Some(sockets),
             shutdown,

@@ -546,3 +546,19 @@ other right on them.
   `DROP TABLE central_identity.activity_weeks, central_identity.activity_days;`
   and `DELETE FROM public.seaql_migrations WHERE version =
   'm20261218_000069_admin_activity';`.
+
+## The country counts (migration 000070)
+
+`m20261218_000070_country_counts` (owner, 18.12.2026; [administration](administration.md#countries-18-december-2026))
+adds `country_counts (month, country, event, count)`: the month's first
+day, two capital letters (`ZZ` unknown), `registration` or `sign_in`, and a
+count of at least one, the first three its primary key. No address, no
+account. The runtime holds `SELECT`, `INSERT` of the four columns and
+`UPDATE (count)`: it adds a month's row and raises its count, and changes
+or deletes nothing else (`ops/grants.sql`, checked at startup). The
+operator's sweep deletes the months before the last 25.
+
+- **Earlier binaries** never name the table and run unchanged over it.
+- **The way back, entirely,** with the previous binary in place:
+  `DROP TABLE central_identity.country_counts;` and `DELETE FROM
+  public.seaql_migrations WHERE version = 'm20261218_000070_country_counts';`.

@@ -801,6 +801,24 @@
   font-size: var(--text-xs);
 }
 
+/* the country counts' month, above its table */
+.admin-stats-month {
+  max-inline-size: 12rem;
+  margin-block-end: 0;
+}
+
+/* DB-IP's attribution under the counts it found */
+.admin-stats-attribution {
+  margin-block-start: var(--space-3);
+}
+
+/* its link a whole target */
+.admin-stats-attribution a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--target);
+}
+
 /* The way to the work is the card's foot, and the whole card leads there:
    the link reaches over it. Under the pointer the card's edge warms, its
    glyph with it, and the arrow goes a step ahead. */

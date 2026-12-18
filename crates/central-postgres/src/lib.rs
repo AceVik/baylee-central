@@ -21,17 +21,18 @@ pub use accounts::ai::operator::{
 };
 pub use accounts::{
     ACTIVITY_MONTHS, ALL_STORED, AUDIT_YEARS, AccountStore, Action, Appointed, Approval, AuditPage,
-    CHAT_SENDER_SHARE, CLOSED_TICKET_HOURS, Claim, Concerns, Credential, EMAIL_FRESH_MINUTES,
-    ERASE_BATCH, Email, Erased, Filer, FilerKind, GATEWAY_STORED, GatewayGrant, GatewayPush,
-    GatewayPushResult, ISSUED_RESET_HOURS, ImportedHistory, ImportedNote, ImportedReport, Issued,
-    LIVE_CHECK, LegacyMove, MAIL_CODE_MINUTES, MAIL_CODE_TRIES, MAILED_RESET_HOURS,
-    MAX_GATEWAY_VERSIONS, MAX_POLLS, MAX_REVOCATION, MAX_SIDS_PER_SESSION, MailedReset,
-    OFFICIAL_STORED, OPEN_IN_ALL, OPEN_PER_ACCOUNT, PUSH_ATTEMPTS, PushJob, PushResult,
-    REPORT_BYTES, RESET_MAIL_GAP_MINUTES, RESET_MAILS_A_DAY, RESTORE_STEP, REVOCATION_PAGE,
-    RankedHostCredential, RecoveryBackupPrep, Redeemed, RefreshOutcome, ReportCaller, ReportImport,
-    ReportImportRefusal, ReportToken, Rerank, RevocationPage, RunnerSession, Session, SessionGate,
-    Status, Summary, Swept, TAG_DRAWS, TagDraw, Told, administrators, appoint_admin, erase_account,
-    provision_tower_award_issuer, rerank, step_revocations, sweep,
+    CHAT_SENDER_SHARE, CLOSED_TICKET_HOURS, Claim, Concerns, Counting, Credential,
+    EMAIL_FRESH_MINUTES, ERASE_BATCH, Email, Erased, Filer, FilerKind, GATEWAY_STORED,
+    GatewayGrant, GatewayPush, GatewayPushResult, ISSUED_RESET_HOURS, ImportedHistory,
+    ImportedNote, ImportedReport, Issued, LIVE_CHECK, LegacyMove, MAIL_CODE_MINUTES,
+    MAIL_CODE_TRIES, MAILED_RESET_HOURS, MAX_GATEWAY_VERSIONS, MAX_POLLS, MAX_REVOCATION,
+    MAX_SIDS_PER_SESSION, MailedReset, OFFICIAL_STORED, OPEN_IN_ALL, OPEN_PER_ACCOUNT,
+    PUSH_ATTEMPTS, PushJob, PushResult, REPORT_BYTES, RESET_MAIL_GAP_MINUTES, RESET_MAILS_A_DAY,
+    RESTORE_STEP, REVOCATION_PAGE, RankedHostCredential, RecoveryBackupPrep, Redeemed,
+    RefreshOutcome, ReportCaller, ReportImport, ReportImportRefusal, ReportToken, Rerank,
+    RevocationPage, RunnerSession, Session, SessionGate, Status, Summary, Swept, TAG_DRAWS,
+    TagDraw, Told, administrators, appoint_admin, erase_account, provision_tower_award_issuer,
+    rerank, step_revocations, sweep, sweep_with,
 };
 /// The assistant's settings (`docs/assistant.md` §8, migration 000059).
 pub mod assistant {

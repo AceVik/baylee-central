@@ -14,6 +14,8 @@
 //! It adds a donation once and converts one that came without a rate, by its
 //! euro column alone; it reads the donations' sums and never writes them.
 //! It reads the activity counts the sweep keeps and never writes them.
+//! It adds one to a month's country count, never changes another column
+//! and deletes none.
 //! It creates, changes and switches AI players, deletes one only with its
 //! account, never changes one's kind or profile, keeps a runner's offers and
 //! an AI's carousel search, which it never deletes, and
@@ -99,6 +101,7 @@ const REQUIRED_GRANTS: &str = "WITH required(name, privileges, updatable) AS (VA
              ('donation_count', ARRAY['SELECT'], NULL),
              ('activity_days', ARRAY['SELECT'], NULL),
              ('activity_weeks', ARRAY['SELECT'], NULL),
+             ('country_counts', ARRAY['SELECT'], ARRAY['count']),
              ('legacy_deck_transfers', ARRAY['SELECT','DELETE'], ARRAY['next_page']),
              ('ranked_host_aliases', ARRAY['SELECT'], NULL),
              ('ranked_host_permissions', ARRAY['SELECT'], ARRAY['epoch','origin','version','digest','allowed']),
@@ -154,7 +157,8 @@ const REQUIRED_GRANTS: &str = "WITH required(name, privileges, updatable) AS (VA
                ('ai_runner_tokens', ARRAY['name','digest','created_by','created_at','expires_at']),
                ('ranked_hosts', ARRAY['host_id','ranked_epoch','capacity','seen_at','compatibility']),
                ('ranked_matches', ARRAY['season_id','format','account_a','account_b','commitment_a','commitment_b','host_id','ranked_epoch','origin']),
-               ('ranked_tickets', ARRAY['account_id','request_id','season_id','format','commitment','queue_elo','replicable']))
+               ('ranked_tickets', ARRAY['account_id','request_id','season_id','format','commitment','queue_elo','replicable']),
+               ('country_counts', ARRAY['month','country','event','count']))
              SELECT pg_catalog.has_function_privilege('central_identity.record_bughunter(uuid,bytea,bytea)', 'EXECUTE')
                AND NOT pg_catalog.has_function_privilege('central_identity.stage_bughunter_legacy(uuid,bigint)', 'EXECUTE')
                AND NOT pg_catalog.has_function_privilege('central_identity.record_bughunter(uuid,bytea,bytea)', 'EXECUTE WITH GRANT OPTION')
