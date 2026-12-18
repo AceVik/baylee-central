@@ -51,12 +51,15 @@ fn changed(page: Page, data: &Snapshot) -> Option<String> {
             .as_ref()
             .and_then(|notes| notes.first())
             .map(|note| note.date.clone()),
-        Page::Commander | Page::Rules | Page::Features | Page::Faq => Some("2026-12-18".to_owned()),
-        Page::PlayVsAi
+        Page::Commander
+        | Page::Rules
+        | Page::Features
+        | Page::Faq
         | Page::Formats
+        | Page::Standard => Some("2026-12-18".to_owned()),
+        Page::PlayVsAi
         | Page::DeckBuilder
         | Page::Linux
-        | Page::Standard
         | Page::Highlander
         | Page::Minigames
         | Page::Technology => Some("2026-12-09".to_owned()),

@@ -863,8 +863,9 @@ Under the hero, "New in Baylee" (`#new`) shows the newest releases'
 highlights as five cards, each leading to the page that tells more; the
 first three take a recording each once one is made (`shot-adventure`,
 `shot-table-entrance`, `shot-sleeves-playmats`), and the credit then
-stands under the cards. These cards have no sheen, and one with a
-recording does not fade in.
+stands under the cards when one of them shows card images (the table's
+entrance; Adventure and the gallery of sleeves and playmats have none).
+These cards have no sheen, and one with a recording does not fade in.
 
 ## Scrollbars, text smoothing and the download
 

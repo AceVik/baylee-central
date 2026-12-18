@@ -125,7 +125,7 @@ formats-more-body =
     Some formats' special rules are not checked yet: the rarity of a Pauper Commander's commander, for one. Brawl, Oathbreaker and Tiny Leaders are not built as formats, and there is no draft or sealed.
 formats-ranked-title = Ranked: three formats, Elo and seasons
 formats-ranked-body =
-    In <ranked>ranked play</ranked> two people meet in Standard, Baylee Highlander or Commander. The gateway checks both decks when you queue and again when the game starts, every card has to be fully playable, there are no free mulligans, and who starts is drawn by lot. Every player and every deck has an Elo; after ten placement games the Elo decides the league and the division, and the seasons, a few months each, have public leaderboards. You choose whether you also meet the house AI or language models, and their accounts are marked as AI.
+    In <ranked>ranked play</ranked> two people meet in Standard, Baylee Highlander or Commander. The gateway checks both decks when you queue and again when the game starts, every card has to be fully playable, every player has exactly one free mulligan, and who starts is drawn by lot. Every player and every deck has an Elo; after ten placement games the Elo decides the league and the division, and the seasons, a few months each, have public leaderboards. You choose whether you also meet the house AI or language models, and their accounts are marked as AI.
 formats-q1 = Can I play Modern or Pioneer in Baylee?
 formats-a1 = Yes, at a casual table: build the deck, let the deck builder check it against the format's ban list, and play a duel at 20 life. Ranked play has Standard, Baylee Highlander and Commander only.
 formats-q2 = What is Baylee Highlander?
@@ -275,7 +275,7 @@ standard-practise-body =
     A duel at 20 life is the quickest table Baylee has: choose "Play offline", give the second chair to the house AI and pick its level. Give it the deck your new one has to beat, and play the matchup as often as you like, without an account and without an internet connection. Every game against the house is kept as a replay, so you can watch the turn where it went wrong from either seat. <ai>Playing against the computer</ai> explains the levels.
 standard-ranked-title = Ranked Standard
 standard-ranked-body =
-    In <ranked>ranked play</ranked> Standard is one of three formats with ladders of their own. Two people meet, the gateway checks both decks when you queue and again when the game starts, there are no free mulligans, and who starts is drawn by lot. Every player and every deck has an Elo; after ten placement games it decides the league, from Paper to Champion, and every division you reach earns a sleeve and a playmat that stay yours.
+    In <ranked>ranked play</ranked> Standard is one of three formats with ladders of their own. Two people meet, the gateway checks both decks when you queue and again when the game starts, every player has exactly one free mulligan, and who starts is drawn by lot. Every player and every deck has an Elo; after ten placement games it decides the league, from Paper to Champion, and every division you reach earns a sleeve and a playmat that stay yours.
 standard-online-title = With friends
 standard-online-body =
     At a casual table on a <gateways>gateway</gateways> a Standard duel is what you make of it: best of one or as many as you like, a starting life of your choosing, spectators if the host allows them. Team games against other decks work too, with up to eight players at one table.

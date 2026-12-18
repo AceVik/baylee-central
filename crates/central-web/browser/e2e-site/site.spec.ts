@@ -525,13 +525,11 @@ test("the first screen says what Baylee is, offers the download and shows the ga
     return box !== null && box.y >= 0 && box.y + box.height <= viewport.height && box.x >= 0 && box.x + box.width <= viewport.width;
   };
   expect(await within("h1")).toBe(true);
-  // on a desktop the lead and the download, its one action, are in the first
-  // screen too; a phone has nothing to install, shows the heading and the
-  // game's picture first, and the lead and the download right below
-  if (!isMobile) {
-    expect(await within(".hero .lead")).toBe(true);
-    expect(await within(".hero .dl-main")).toBe(true);
-  }
+  // the download, the one action, is in the first screen; so is the lead on
+  // a desktop, while a phone shows the game's picture and the download first
+  // and the lead right below
+  expect(await within(".hero .dl-main")).toBe(true);
+  if (!isMobile) expect(await within(".hero .lead")).toBe(true);
   const shot = page.locator(".hero-shot");
   // the recordings come from a Baylee checkout (BAYLEE_SRC); a build without one has none
   test.skip((await shot.count()) === 0, "built without Baylee's screenshots");
@@ -553,4 +551,38 @@ test("the first screen says what Baylee is, offers the download and shows the ga
     return { filter: style.filter, opacity: style.opacity, covered: top !== img };
   });
   expect(look).toEqual({ filter: "none", opacity: "1", covered: false });
+});
+
+test("on short screens and in long languages the first screen still holds the heading, the download and the game", async ({ page }, info) => {
+  onlyDesktop(info, "sets its own window sizes, so the project's size is irrelevant");
+  for (const size of [{ width: 1280, height: 720 }, { width: 1366, height: 650 }, { width: 1100, height: 700 }]) {
+    await page.setViewportSize(size);
+    for (const lang of ["en", "de", "fr", "ru", "pt-br"]) {
+      await page.goto(`/${lang}/`);
+      const shots = await page.locator(".hero-shot").count();
+      for (const selector of ["h1", ".hero .dl-main", ...(shots > 0 ? [".hero-shot img"] : [])]) {
+        const box = await page.locator(selector).first().boundingBox();
+        expect(box, `${lang} ${size.width}×${size.height}: ${selector}`).not.toBeNull();
+        if (box === null) continue;
+        expect(box.y + box.height, `${lang} ${size.width}×${size.height}: ${selector}`).toBeLessThanOrEqual(size.height);
+      }
+    }
+  }
+});
+
+test("the painting, not the recording, is the start page's largest paint", async ({ page }, info) => {
+  onlyDesktop(info, "the desktop's first screen is the one measured");
+  await page.goto("/en/");
+  test.skip((await page.locator(".hero-shot").count()) === 0, "built without Baylee's screenshots");
+  const largest = await page.evaluate(
+    () =>
+      new Promise<string>((resolve) => {
+        new PerformanceObserver((list) => {
+          const entries = list.getEntries();
+          const element = (entries[entries.length - 1] as unknown as { element: Element | null }).element;
+          resolve(element?.closest(".hero-shot") ? "recording" : element?.closest(".sky-painting") ? "painting" : (element?.tagName ?? "none"));
+        }).observe({ type: "largest-contentful-paint", buffered: true });
+      }),
+  );
+  expect(largest).not.toBe("recording");
 });
