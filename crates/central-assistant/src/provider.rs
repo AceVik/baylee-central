@@ -15,15 +15,19 @@ pub(crate) const BODY_LIMIT: u64 = 1 << 20;
 
 /// A deck's rows are longer to write than a filter or a form, and a tier
 /// set for those would cut a Commander list off: a deck job may write at
-/// least this many tokens.
+/// least this many tokens. A structured log explanation gets the same
+/// floor: up to 1200 characters, eight printings of two UUIDs each and
+/// eight marks, read from an excerpt of up to 128 KiB, which a quick tier's
+/// cap and time would cut off and still charge.
 const DECK_TOKENS: u32 = 4_096;
 /// And it may take at least this many seconds.
 const DECK_SECS: u16 = 60;
 // `clamp` panics when its floor is over its ceiling.
 const _: () = assert!(DECK_TOKENS <= MAX_TOKENS && DECK_SECS <= MAX_TIER_SECS);
 
-/// What one job may spend: its tier's settings, raised for a deck to
-/// [`DECK_TOKENS`] and [`DECK_SECS`] within the settings' own bounds.
+/// What one job may spend: its tier's settings, raised for a deck or a
+/// structured log explanation to [`DECK_TOKENS`] and [`DECK_SECS`] within
+/// the settings' own bounds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Limits {
     /// The most tokens the model may write.
@@ -39,7 +43,7 @@ impl Limits {
             tokens: tier.max_tokens,
             within_secs: tier.within_secs,
         };
-        if task == Task::Deck {
+        if matches!(task, Task::Deck | Task::LogExplanation) {
             limits.tokens = limits.tokens.clamp(DECK_TOKENS, MAX_TOKENS);
             limits.within_secs = limits.within_secs.clamp(DECK_SECS, MAX_TIER_SECS);
         }
@@ -270,6 +274,13 @@ mod tests {
         assert_eq!((low.tokens, low.within_secs), (2048, 20));
         let deck = Limits::of(&settings, Tier::Low, Task::Deck);
         assert_eq!((deck.tokens, deck.within_secs), (DECK_TOKENS, DECK_SECS));
+        // a structured explanation shares the floor; the plain log tasks keep
+        // their tier's
+        let explained = Limits::of(&settings, Tier::Low, Task::LogExplanation);
+        assert_eq!(explained, deck);
+        for plain in [Task::GameLog, Task::BugReview] {
+            assert_eq!(Limits::of(&settings, Tier::Low, plain), low);
+        }
         let sent: Value =
             serde_json::from_slice(&body(&settings, Tier::Low, Task::Deck, &prompt())).unwrap();
         assert_eq!(sent["max_tokens"], json!(DECK_TOKENS));
