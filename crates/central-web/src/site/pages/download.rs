@@ -603,11 +603,11 @@ fn count_cells(lang: Lang, counts: &DownloadCounts, other: bool) -> impl IntoVie
                 .iter()
                 .map(|platform| view! { <td class="num">{words::number(lang, counts.of(*platform))}</td> })
                 .collect_view();
-            view! { {archs}<td class="num os-sum">{words::number(lang, counts.os(*os))}</td> }
+            view! { {archs}<td class="num dl-count-sum">{words::number(lang, counts.os(*os))}</td> }
         })
         .collect_view();
     let other = other.then(|| view! { <td class="num">{words::number(lang, counts.other)}</td> });
-    view! { {systems}{other}<td class="num total">{words::number(lang, counts.total())}</td> }
+    view! { {systems}{other}<td class="num dl-count-total">{words::number(lang, counts.total())}</td> }
 }
 
 /// The counts per system: each architecture, each system together and the
@@ -626,7 +626,7 @@ fn systems_table(
                 .iter()
                 .map(|platform| {
                     view! {
-                        <tr class="arch">
+                        <tr class="dl-count-arch">
                             <th scope="row">{arch_label(lang, *platform)}</th>
                             <td class="num">{number(newest.counts.of(*platform))}</td>
                             <td class="num">{number(all.of(*platform))}</td>
@@ -636,7 +636,7 @@ fn systems_table(
                 .collect_view();
             view! {
                 <tbody>
-                    <tr class="os">
+                    <tr class="dl-count-os">
                         <th scope="rowgroup" translate="no">{*name}</th>
                         <td class="num">{number(newest.counts.os(*os))}</td>
                         <td class="num">{number(all.os(*os))}</td>
@@ -649,7 +649,7 @@ fn systems_table(
     let other = (all.other > 0).then(|| {
         view! {
             <tbody>
-                <tr class="os">
+                <tr class="dl-count-os">
                     <th scope="row">{words::dl_count_other(lang)}</th>
                     <td class="num">{number(newest.counts.other)}</td>
                     <td class="num">{number(all.other)}</td>
