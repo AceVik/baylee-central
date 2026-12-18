@@ -57,7 +57,9 @@ fn asked(http: &Http, player: &Session) {
             Task::Table,
             Task::Deck,
             Task::Room,
-            Task::TableLoops
+            Task::TableLoops,
+            Task::GameLog,
+            Task::BugReview,
         ]
     );
     assert_eq!(offer.tiers.len(), 3);

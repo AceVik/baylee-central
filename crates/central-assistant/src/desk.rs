@@ -22,12 +22,14 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 /// The tasks this desk answers. A deck is read out of pasted text only:
 /// Central fetches no page (Baylee's `docs/legal.md`, 2 December 2026), so
 /// [`Task::DeckLink`] is never offered.
-const TASKS: [Task; 5] = [
+const TASKS: [Task; 7] = [
     Task::Search,
     Task::Table,
     Task::Deck,
     Task::Room,
     Task::TableLoops,
+    Task::GameLog,
+    Task::BugReview,
 ];
 /// Jobs held, running and finished, for everyone.
 const JOBS_HELD: usize = 256;
@@ -191,6 +193,8 @@ const fn task_word(task: Task) -> &'static str {
         Task::Search => "search",
         Task::Table | Task::TableLoops => "table",
         Task::Room => "room",
+        Task::GameLog => "game_log",
+        Task::BugReview => "bug_review",
         Task::Deck => "deck",
         Task::DeckLink => "deck_link",
         Task::Other => "other",
