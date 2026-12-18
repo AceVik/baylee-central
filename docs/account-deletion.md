@@ -9,8 +9,9 @@ assurance](security-assurance.md).
 
 [Bughunter credits](bughunter.md), the reviewed 2026 baseline and associated
 equipment references expire with the account through cascading foreign
-keys. The account's badge count is available in `OwnBadges`. The
-profile response exposes neither receipt keys nor submission times.
+keys. The account's badge count is available in `OwnBadges`. Credits and
+baseline have no export of their own ([owner, 18.12.2026](bughunter.md#owner-decisions-18122026)).
+The profile response exposes neither receipt keys nor submission times.
 
 ## Export (Art. 15 and 20)
 

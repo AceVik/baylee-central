@@ -1,5 +1,5 @@
-<!-- version: draft -->
-<!-- updated: 2026-12-17 -->
+<!-- version: 2026-12-18 -->
+<!-- updated: 2026-12-18 -->
 
 # Datenschutzerklärung von Baylee Central
 
@@ -52,7 +52,8 @@ Datenschutzbeauftragten gibt es nicht, weil keine Pflicht dazu besteht.
 - **angenommene Fassungen unserer Bedingungen und der Bedingungen der Gateways, auf denen du spielst, mit Zeitpunkt** – Nachweis der Annahme, Anzeige neuer Fassungen. *Art. 6 Abs. 1 lit. b und c DSGVO*
 - **eingetragene Gateways, ihre Adressen, Beschreibung und Administratoren** – Gateway-Verzeichnis und Verwaltung. *Art. 6 Abs. 1 lit. b DSGVO*
 - **Fehlerberichte, die du sendest, mit den Anhängen, die du angehakt lässt** (direkt oder über ein Gateway) – Fehler finden und beheben. Bei der Bearbeitung eines weitergeleiteten Berichts sehen wir als Absender ein Pseudonym, das nur das Gateway bilden kann. Das Gateway fügt weder deinen Namen noch deine E-Mail-Adresse oder IP-Adresse hinzu. Eine beigefügte Spielaufzeichnung nennt keine Namen, die Sitze sind nummeriert. Was du selbst in den Text schreibst und ein angehaktes Fensterbild (es kann Namen anderer Spieler zeigen) gehen so mit, wie du sie sendest. *Art. 6 Abs. 1 lit. f DSGVO (unser Interesse an einem fehlerfreien Spiel)*
-- **Bughunter** – Um deine Fehlerberichte für das Abzeichen zu zählen, übermittelt das offizielle Gateway bei einer Meldung mit Anmeldung zusätzlich eine Sitzungskennung und eine Kennung für diese Einsendung. Damit ordnet Central die Einsendung deinem Konto zu. Wir zählen jeden so zugeordneten Fehlerbericht ab dem 1. Januar 2027 um 00:00 Uhr Berliner Zeit einmal. Maßgeblich ist der Eingang bei Central. Für 2026 können wir mit deiner Zustimmung die Anzahl deiner bestätigten früheren Fehlerberichte als Startwert und für Belohnungen berücksichtigen. Hierfür speichern wir zu deinem Konto nur die bestätigte Anzahl und den Freischaltzeitpunkt. Wir prüfen die Zuordnung anhand deiner Angaben, Meldungstexte und gegebenenfalls beigefügter Screenshots. Der Bericht enthält zur Erkennung erneuter Übermittlungen einen Prüfwert. Zum Konto speichern wir für jede gezählte Einsendung einen anderen Prüfwert, ohne Berichtstext, Berichtsnummer oder Zeitpunkt. Mit der ersten gezählten Meldung erhältst du das Abzeichen.
+- **Bughunter-Abzeichen:** Meldest du im Spiel einen Fehler (Meldung der Art „Fehler“), während du mit deinem Konto bei Baylee Central angemeldet bist und über das offizielle Gateway spielst, weist dich das Spiel vor dem Senden darauf hin, und das Gateway übermittelt zusätzlich eine Sitzungskennung und eine Kennung für diese Einsendung. Damit ordnet Central die Einsendung deinem Konto zu. Jede so zugeordnete Einsendung, die ab dem 1. Januar 2027 um 00:00 Uhr Berliner Zeit bei Central eingeht, zählt einmal, auch wenn sie wiederholt übermittelt wird; maßgeblich ist der Eingang bei Central. Früher eingegangene Berichte zählt Central nicht. Der Bericht enthält zur Erkennung erneuter Übermittlungen einen Prüfwert. Zum Konto speichern wir für jede gezählte Einsendung einen anderen Prüfwert, ohne Berichtstext, Berichtsnummer oder Zeitpunkt. Das Abzeichen zeigt die Zahl der gezählten Einsendungen zusammen mit einem Startwert für 2026 (nächster Punkt); du erhältst es mit der ersten. – das Abzeichen führen und anzeigen. *Art. 6 Abs. 1 lit. b DSGVO*
+- **Bughunter-Startwert für 2026:** Nur auf deinen Wunsch tragen wir einmalig die Zahl deiner bestätigten Fehlerberichte aus 2026 als Startwert für das Bughunter-Abzeichen ein; die Zuordnung prüfen wir dafür anhand deiner Angaben, der Meldungstexte und gegebenenfalls beigefügter Screenshots. Zu deinem Konto speichern wir dafür nur diesen Startwert und den Zeitpunkt, ab dem er gilt, frühestens den 1. Januar 2027 um 00:00 Uhr Berliner Zeit. Ein eingetragener Startwert bleibt bestehen: Er wird weder erhöht noch geändert und erst mit deinem Konto gelöscht. Er zählt zum Abzeichen und schaltet als Einziges die beiden Belohnungen für 2026 frei: eine Hülle ab einem und eine Spielmatte ab zehn bestätigten Berichten. – deine Fehlerberichte aus 2026 anerkennen.
 - **Absturzberichte, wenn du sie erlaubt hast** – Abstürze finden und beheben. *Art. 6 Abs. 1 lit. a DSGVO (Einwilligung, in den Einstellungen jederzeit widerrufbar)*
 - **Nachrichten über das Kontaktformular der Website** (Text; Name und E-Mail-Adresse nur, wenn du sie angibst; Sprache; Zeitpunkt) – deine Nachricht beantworten. *Art. 6 Abs. 1 lit. f DSGVO*
 - **Anonyme Nutzungszählung:** während einer Offline-Partie sendet der Client einmal pro Minute eine zufällige Kennung, die er nur für diese Partie erzeugt, an den Feedback-Dienst unter feedback.baylee.app, den wir ebenfalls betreiben; sonst nichts, keine Konto- oder Gerätekennung und nichts über die Partie. Der Dienst hält die Kennung nur im Arbeitsspeicher und vergisst sie 150 Sekunden nach dem letzten Signal; deine IP-Adresse zählt er eine Stunde lang nur im Arbeitsspeicher, um Missbrauch zu begrenzen, und speichert sie nicht – zählen, wie viele offline spielen. *Art. 6 Abs. 1 lit. f DSGVO (unser Interesse zu wissen, wie viel offline gespielt wird)*; voreingestellt an, abschaltbar im Client unter Einstellungen → Datenschutz & Daten → „Anonyme Nutzungszahl senden“, Widerspruch nach Abschnitt 8a.
@@ -202,8 +203,8 @@ Zustellung verhindern.
   und deine Einträge in den Ranglisten der Ranglistenpartien (Abschnitt 3).
   Dein Gegner in einer Ranglistenpartie sieht deinen Anzeigenamen mit Tag.
   Wenn dein Spielerprofil öffentlich ist, kann jeder dort dein Abzeichen
-  „Bughunter“ und die Zahl der gezählten Fehlerberichte sehen. Die
-  Berichte selbst erscheinen nicht im Profil.
+  „Bughunter“ und seine Zahl sehen (gezählte Einsendungen und Startwert
+  zusammen). Die Berichte selbst erscheinen nicht im Profil.
   In Tower Echoes spielen andere Spieler gegen dein Echo, also gegen dein
   Deck und deine Ausrüstung vor einem deiner Duelle, wenn du dem beim Start
   des Runs zugestimmt hast.
@@ -303,8 +304,9 @@ entscheidest du.
 - Fehler- und Absturzberichte löschen wir, wenn der Fehler erledigt ist,
   spätestens nach drei Jahren.
 - Der Prüfwert im Fehlerbericht wird mit dem Bericht gelöscht. Die
-  getrennten Prüfwerte für „Bughunter“, der Zähler und das Abzeichen
-  bleiben bis zur Löschung deines Kontos erhalten.
+  getrennten Prüfwerte für „Bughunter“, der Startwert für 2026 mit seinem
+  Zeitpunkt, der Zähler und das Abzeichen bleiben bis zur Löschung deines
+  Kontos erhalten.
 - Nachrichten über das Kontaktformular löschen wir 90 Tage, nachdem sie
   erledigt sind, spätestens ein Jahr nach Eingang.
 - Die anonyme Nutzungszählung vergisst eine Partie 150 Sekunden nach ihrem

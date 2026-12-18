@@ -1,14 +1,40 @@
 # Legal texts of Baylee Central
 
-**Pending owner review on 17.12.2026.** The German and English privacy
-drafts describe [Bughunter](../docs/bughunter.md) in §§ 3, 6 and 7.
-Review the separate purpose of attributing submissions to an account,
-the appropriate legal basis and any associated rights, public profile
-visibility and retention before publishing. The draft records the
-technical facts only. It does not choose a legal basis for the badge.
-Check the website's separate privacy translations before deployment.
-Replace both `draft` markers with the same new version in a reviewed
-commit. The terms of use remain unchanged.
+**Status: the terms are at version 2026-12-10, the privacy policy at
+2026-12-18** (Bughunter, approved by the owner on 18.12.2026, directly
+below).
+
+**Version 2026-12-18 of the privacy policy: Bughunter (approved by the
+owner on 18.12.2026).** [Bughunter](../docs/bughunter.md) adds two entries
+to § 3 (the badge, and the 2026 starting count), a sentence to § 6 (the
+badge and its count on a public profile) and a point to § 7 (retention);
+the website's privacy page has the section `privacy-bughunter` (eleven
+languages). On 18.12.2026 the owner (Viktor, relayed by the PM) approved
+the texts, the count's visibility on a public profile and Art. 6(1)(b)
+GDPR as the legal basis for counting attributed submissions, as for the
+task and ranked badges. **By the owner's choice the text names no legal
+basis for the 2026 starting count**: asked which one applies, he answered
+"Garnichts" and confirmed when asked again that none is to be named. The
+text therefore describes it only as it works: entered once and only at
+the player's request, never raised or changed, deleted only with the
+account, and nothing that reads like a consent that could be withdrawn,
+since the code cannot remove it. He decided the same day that the counter
+counts every attributed submission as intended (a second report about the
+same bug counts too; only a repeated delivery of one submission does
+not) and that Bughunter data gets no export of its own (the account sees
+the sum on its badge; Art. 15 requests go through the Impressum's
+contact). The implementing agent then aligned the approved draft and the
+website text with each other and with the code, without changing what is
+processed: the website said that earlier reports are not counted, the
+draft described the starting count as given "with your consent". Both
+now say that Central counts attributed reports automatically only from
+1 January 2027, 00:00 Berlin time, and that a reviewed 2026 total can be
+entered as a starting count by the separate offline importer (migration
+000067, [provisioning](../docs/bughunter-provisioning.md)); it alone
+unlocks the sleeve (from one report) and the playmat (from ten). The terms
+are unchanged, so nobody is asked to accept anything again; a new privacy
+policy is shown, not accepted. The website's nine other languages are
+machine translations no speaker has read.
 
 **Previous versions: terms 2026-12-10, privacy policy 2026-12-10** (the audit of 10.12.2026, below; rights holders and what Central answers for, below; backups to Google Drive, below; Tower Echoes, below; ranked play added on 26.11.2026, below; the
 minimum age, below; before it 2026-11-19). The

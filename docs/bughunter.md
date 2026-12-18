@@ -14,6 +14,26 @@ duplicates do not change the count. One submission delivered repeatedly
 earns one credit. Reports without attribution remain available through
 the [existing feedback workflow](reports.md) and do not earn credit.
 
+## Owner decisions (18.12.2026)
+
+The owner (Viktor, relayed by the PM) decided on 18.12.2026:
+
+- **Privacy texts approved.** The privacy policy at version 2026-12-18
+  and the website's `privacy-bughunter` section describe this page,
+  with the badge and its count on a public profile. Counting attributed
+  submissions rests on Art. 6(1)(b) GDPR. By the owner's choice the texts
+  name no legal basis for the 2026 starting count; they describe it as it
+  works: entered once, only at the player's request, never raised or
+  changed, deleted only with the account ([legal texts](../legal/README.md)).
+- **Every attributed submission counts.** That is intended: a second
+  report about the same bug counts too, and only a repeated delivery of
+  one submission does not. The count is bounded only by the official
+  gateway's report budget.
+- **No export of its own.** Neither the account download nor a new
+  question carries the receipts, the 2026 start count or its release
+  time. The account sees their sum on its badge (`OwnBadges`); an
+  Art. 15 request goes through the Impressum's contact.
+
 ## Reviewed 2026 baseline and collection
 
 The [offline importer](bughunter-provisioning.md) accepts one reviewed

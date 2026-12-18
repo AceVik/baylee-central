@@ -23,7 +23,9 @@ builds, public hosting and logs.
    `central-picture-worker` next to it. Use a private, operator-owned pack
    directory with no concurrent writers, following the
    [Advent directory safeguards](advent-provisioning.md).
-3. Review only independently confirmed human account totals. Deduplicate
+3. Enter a total only for an account whose holder asked for a starting
+   count (the privacy policy says so; owner, 18.12.2026). Review only
+   independently confirmed human account totals. Deduplicate
    technical retries before summing. Send one final total per account for
    2026. Defer accounts still awaiting restoration or enrollment.
    A second batch can add accounts but cannot increment or overwrite
