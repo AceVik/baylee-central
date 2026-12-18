@@ -127,6 +127,19 @@ test("what a field is for is behind its question mark, and a row of fields is fi
   await help.press("Enter");
   await expect(words).toBeVisible();
   await page.keyboard.press("Escape");
+  await expect(words).toBeHidden();
+  // the browser's interest may arrive in the very task the words close in, before
+  // their `toggle` is told: it is declined then too, not only once the close is told
+  await help.press("Enter");
+  await expect(words).toBeVisible();
+  const declined = await words.evaluate((tip: HTMLElement) => {
+    tip.hidePopover();
+    const interest = new Event("interest", { cancelable: true });
+    tip.dispatchEvent(interest);
+    return interest.defaultPrevented;
+  });
+  expect(declined).toBe(true);
+  await expect(words).toBeHidden();
   // the fields of a row are as wide as each other, stand on one line and fill the row
   for (const row of await page.locator(".ai-numbers, .admin-pair").all()) {
     const boxes = await row.locator(":scope > .field").evaluateAll((fields) =>

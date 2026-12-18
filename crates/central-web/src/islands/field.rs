@@ -53,11 +53,12 @@ pub fn help(lang: Lang, id: String, label: &str, text: impl IntoView + 'static) 
             button.matches(":hover").unwrap_or(false) || button.matches(":focus").unwrap_or(false)
         })
     };
-    let toggled = move |ev: leptos::web_sys::ToggleEvent| {
-        let open = event_target::<leptos::web_sys::Element>(&ev)
-            .matches(":popover-open")
-            .unwrap_or(false);
-        quiet.set_value(!open && still());
+    // `beforetoggle` comes inside the close itself (Escape, a tap elsewhere);
+    // `toggle` is only queued after it. The browser's interest can land in
+    // between and would find the words not yet declined, open them again,
+    // and the late `toggle` would then see them open and leave them so.
+    let toggling = move |ev: leptos::web_sys::ToggleEvent| {
+        quiet.set_value(ev.new_state() == "closed" && still());
     };
     let interest = move |ev: leptos::web_sys::Event| {
         if quiet.get_value() {
@@ -71,7 +72,7 @@ pub fn help(lang: Lang, id: String, label: &str, text: impl IntoView + 'static) 
             {glyph::glyph(glyph::CIRCLE_HELP)}
         </button>
         <span id=id class="tip-body field-tip-body" popover="auto" role="note"
-            {..event::on(leptos::ev::Custom::new("interest"), interest)} on:toggle=toggled>{text}</span>
+            {..event::on(leptos::ev::Custom::new("interest"), interest)} on:beforetoggle=toggling>{text}</span>
     }
     .into_any()
 }
