@@ -234,19 +234,13 @@ struct Browser {
     listen: String,
 }
 
-/// An explicit migration run under the separate DDL login; the daily sweep
-/// reads the same document.
+/// An explicit migration run under the separate DDL login; the daily sweep,
+/// the restore's steps and the imports read the same document, so it holds
+/// the database and nothing else.
 #[derive(Deserialize, Zeroize, ZeroizeOnDrop)]
 #[serde(deny_unknown_fields)]
 struct Migration {
     database: Database,
-    /// Whether the sweep counts active people for the administration's
-    /// statistics (migration 000069, `docs/operations.md`
-    /// §"Administration"): off unless `true`, and set only once the
-    /// privacy notice names the counts. Only `--sweep-stdin` reads it.
-    #[serde(default)]
-    #[zeroize(skip)]
-    activity_counts: bool,
 }
 
 /// An administrator to appoint under the migrator login
@@ -596,8 +590,12 @@ async fn appoint() -> Result<Appointed, ()> {
 /// over, closed ranked queue tickets older than a day and what the legacy
 /// store no longer needs under the migrator login, which a daily timer runs
 /// (`docs/operations.md`).
-pub(super) async fn run_sweep() -> ExitCode {
-    if let Ok((swept, legacy, activity)) = swept().await {
+/// The daily sweep; with `activity`, as `--sweep-and-count-stdin`, it also
+/// counts active people for the administration's statistics (migration
+/// 000069), which the operator turns on only once the privacy notice names
+/// the counts (`docs/operations.md` §"Administration").
+pub(super) async fn run_sweep(activity: bool) -> ExitCode {
+    if let Ok((swept, legacy)) = swept(activity).await {
         eprintln!(
             "central: {} audit events older than three years, {} expired reset codes, {} expired pairings and {} reports past their retention deleted",
             swept.events, swept.codes, swept.pairings, swept.reports
@@ -621,7 +619,7 @@ pub(super) async fn run_sweep() -> ExitCode {
             if activity {
                 "counted"
             } else {
-                "not counted (activity_counts is off)"
+                "not counted (the sweep runs without counting)"
             },
             swept.activity,
             central_postgres::ACTIVITY_MONTHS
@@ -642,15 +640,15 @@ pub(super) async fn run_sweep() -> ExitCode {
     }
 }
 
-async fn swept() -> Result<(central_postgres::Swept, central_postgres::LegacySwept, bool), ()> {
+async fn swept(
+    activity: bool,
+) -> Result<(central_postgres::Swept, central_postgres::LegacySwept), ()> {
     let bytes = read_settings()?;
     let mut settings: Migration = parse(&bytes)?;
     drop(bytes);
     let database = settings.database.server()?;
-    let counting = central_postgres::Counting {
-        activity: settings.activity_counts,
-    };
     drop(settings);
+    let counting = central_postgres::Counting { activity };
     let db = connect_server(database).await.map_err(|_| ())?;
     let swept = sweep_with(&db, counting).await.map_err(|_| ());
     let legacy = match swept {
@@ -661,7 +659,7 @@ async fn swept() -> Result<(central_postgres::Swept, central_postgres::LegacySwe
     let swept = swept?;
     let legacy = legacy?;
     closed?;
-    Ok((swept, legacy, counting.activity))
+    Ok((swept, legacy))
 }
 
 /// What `--rerank-stdin` takes: the migration document, and whether to
@@ -934,16 +932,10 @@ mod tests {
     }
 
     #[test]
-    fn a_migration_document_takes_its_database_and_the_sweep_s_switch() {
+    fn a_migration_document_takes_only_its_database() {
         let document = format!(r#"{{"database":{}}}"#, database());
         let mut settings: Migration = parse(document.as_bytes()).unwrap();
         assert!(settings.database.server().is_ok());
-        // the sweep's activity counts: off unless turned on
-        assert!(!settings.activity_counts);
-        let on = format!(r#"{{"database":{},"activity_counts":true}}"#, database());
-        assert!(parse::<Migration>(on.as_bytes()).unwrap().activity_counts);
-        let wrong = format!(r#"{{"database":{},"activity_counts":"yes"}}"#, database());
-        assert!(parse::<Migration>(wrong.as_bytes()).is_err());
         let extended = format!(r#"{{"database":{},"opaque_setup":[1]}}"#, database());
         assert!(parse::<Migration>(extended.as_bytes()).is_err());
     }

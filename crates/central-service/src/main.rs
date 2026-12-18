@@ -22,7 +22,7 @@ mod reports_import;
 mod restore;
 
 /// Every mode, in the order the usage names them; `--modes` prints them.
-const MODES: [&str; 22] = [
+const MODES: [&str; 23] = [
     "--dev",
     "--dev-accounts-stdin",
     "--accounts-stdin",
@@ -31,6 +31,7 @@ const MODES: [&str; 22] = [
     "--appoint-admin-stdin",
     "--ai-players-stdin",
     "--sweep-stdin",
+    "--sweep-and-count-stdin",
     "--rerank-stdin",
     "--after-restore-stdin",
     "--erase-accounts-stdin",
@@ -69,7 +70,8 @@ async fn main() -> ExitCode {
         Some("--migrate-stdin") => return production::run_migration().await,
         Some("--appoint-admin-stdin") => return production::run_appoint_admin().await,
         Some("--ai-players-stdin") => return ai_players::run().await,
-        Some("--sweep-stdin") => return production::run_sweep().await,
+        Some("--sweep-stdin") => return production::run_sweep(false).await,
+        Some("--sweep-and-count-stdin") => return production::run_sweep(true).await,
         Some("--rerank-stdin") => return production::run_rerank().await,
         Some("--after-restore-stdin") => return restore::run_after_restore().await,
         Some("--erase-accounts-stdin") => return restore::run_erase().await,

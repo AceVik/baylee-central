@@ -258,6 +258,23 @@ async fn call(
     }
 }
 
+/// The country a native request hands the service: a password sign-in's,
+/// which alone goes in, and only while the operator named a table
+/// (`docs/administration.md` §"Countries"); `ZZ` for one without the
+/// proxy's address. Nothing for every other request, or without a table.
+fn country(
+    request: &wire::Request,
+    from: Option<Client>,
+    table: Option<&super::Countries>,
+) -> Option<Country> {
+    match (request, table) {
+        (wire::Request::LoginFinish { .. }, Some(table)) => {
+            Some(from.map_or(Country::UNKNOWN, |client| table.of_client(client)))
+        }
+        _ => None,
+    }
+}
+
 /// Exactly one `Content-Type`, this one, and at most one `Authorization`.
 pub(crate) fn single_headers(headers: &HeaderMap, content_type: &str) -> Result<(), Error> {
     if headers.get_all(header::CONTENT_TYPE).iter().count() != 1
@@ -369,16 +386,8 @@ async fn process(
             exchange(native, request, presented.as_ref(), from).await?
         }
         request => {
-            // A password sign-in counts its country, which alone goes in, while
-            // the operator named a table (`docs/administration.md` §"Countries").
-            let country = match (&request, &native.countries) {
-                (wire::Request::LoginFinish { .. }, Some(table)) => {
-                    Some(from.map_or(Country::UNKNOWN, |client| table.of_client(client)))
-                }
-                _ => None,
-            };
             let seen = Seen {
-                country,
+                country: country(&request, from, native.countries.as_deref()),
                 ..Seen::default()
             };
             native
@@ -406,6 +415,28 @@ mod tests {
     use super::*;
     use axum::body::{Body, to_bytes};
     use tower::ServiceExt;
+
+    /// A native password sign-in hands the service its country only while
+    /// the operator named a table; `ZZ` without the proxy's address; every
+    /// other request nothing.
+    #[test]
+    fn a_native_sign_in_has_a_country_only_with_a_table() {
+        let finish = wire::Request::LoginFinish {
+            attempt: central_api::Token::generate().unwrap(),
+            message: vec![],
+        };
+        let discover = wire::Request::Discover {
+            username: "synthetic".into(),
+        };
+        let client = Client::from("198.51.100.7".parse::<std::net::IpAddr>().unwrap());
+        let table = crate::Countries::parse("198.51.100.0,198.51.100.255,XA\n").unwrap();
+        let xa = Country::from_code(*b"XA");
+        assert_eq!(country(&finish, Some(client), None), None);
+        assert_eq!(country(&finish, None, None), None);
+        assert_eq!(country(&finish, Some(client), Some(&table)), xa);
+        assert_eq!(country(&finish, None, Some(&table)), Some(Country::UNKNOWN));
+        assert_eq!(country(&discover, Some(client), Some(&table)), None);
+    }
 
     /// The refusal in front of a route that must not be reached.
     fn guarded() -> Router {
