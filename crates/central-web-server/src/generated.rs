@@ -22,6 +22,10 @@ pub fn robots(origin: &str) -> String {
     out
 }
 
+/// The day the start page's own words last changed (its title, heading
+/// and the news of the newest releases).
+const HOME_WORDS: &str = "2026-12-18";
+
 /// The date a page's content last changed, `YYYY-MM-DD`, where known.
 fn changed(page: Page, data: &Snapshot) -> Option<String> {
     match page {
@@ -29,9 +33,12 @@ fn changed(page: Page, data: &Snapshot) -> Option<String> {
         Page::Home => {
             let release = data.release.as_ref().map(|release| release.date.clone());
             let cards = data.cards.as_ref().map(|cards| cards.date.clone());
+            // the day its own words last changed, below whatever the
+            // release and the card numbers say
             release
                 .into_iter()
                 .chain(cards)
+                .chain(Some(HOME_WORDS.to_owned()))
                 .filter(|date| date.len() == 10)
                 .max()
         }
@@ -44,17 +51,15 @@ fn changed(page: Page, data: &Snapshot) -> Option<String> {
             .as_ref()
             .and_then(|notes| notes.first())
             .map(|note| note.date.clone()),
-        Page::Commander
-        | Page::PlayVsAi
+        Page::Commander | Page::Rules | Page::Features | Page::Faq => Some("2026-12-18".to_owned()),
+        Page::PlayVsAi
         | Page::Formats
-        | Page::Rules
         | Page::DeckBuilder
         | Page::Linux
         | Page::Standard
         | Page::Highlander
         | Page::Minigames
-        | Page::Technology
-        | Page::Features => Some("2026-12-09".to_owned()),
+        | Page::Technology => Some("2026-12-09".to_owned()),
         _ => None,
     }
     .filter(|date| date.len() == 10)

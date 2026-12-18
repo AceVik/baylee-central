@@ -41,7 +41,7 @@ commander-online-body =
     Im <ranked>Ranglistenspiel</ranked> ist Commander eines von drei Formaten: Duelle zu zweit mit 40 Leben, eine Elo für jeden Spieler und jedes Deck, Saisons und öffentliche Bestenlisten.
 commander-limits-title = Was es noch nicht gibt
 commander-limits-body =
-    Baylee ist in der offenen Beta und sagt das offen. Die meisten Karten von Magic spielen genau wie gedruckt, aber noch nicht jede: Die Startseite zeigt, <cards>wie viele das neueste Release kennt</cards>. Brawl, Oathbreaker und Planechase sind nicht gebaut. Das Spiel läuft auf Windows, macOS und Linux; eine Version für Browser oder Handy gibt es noch nicht, und seine Menüs sind auf Deutsch und Englisch.
+    Baylee ist in der offenen Beta und sagt das offen. Die meisten Karten von Magic spielen genau wie gedruckt, aber noch nicht jede: Die Startseite zeigt, <cards>wie viele das neueste Release kennt</cards>. Brawl, Oathbreaker und Planechase sind nicht gebaut. Das Spiel läuft auf Windows, macOS und Linux; eine Version für Browser oder Handy gibt es noch nicht.
 commander-q1 = Ist Commander in Baylee kostenlos?
 commander-a1 = Ja. Baylee ist kostenlos und bleibt es: keine Bezahlschranke, keine Booster, keine Werbung. Sammeln musst du auch nicht; der Deckbuilder bietet jede Karte an, die Baylee spielen kann.
 commander-q2 = Kann ich Commander offline gegen den Computer spielen?
@@ -134,14 +134,16 @@ formats-q3 = Gibt es Draft oder Sealed?
 formats-a3 = Nein. Baylee ist für gebaute Decks; es gibt keine Booster zu öffnen.
 
 ## /rules
-title-rules = Eine kostenlose MTG-Regel-Engine, die jede Regel für dich prüft
+title-rules = So arbeitet Baylees MTG-Regel-Engine: Stapel, Schichten, Kampf
 desc-rules = Baylees Regel-Engine folgt den Comprehensive Rules von Magic: The Gathering: Priorität, Stapel, Schichten, ausgelöste Fähigkeiten und Kampf, in jedem Schritt geprüft. Kostenlos und Open Source.
 rules-crumb = Regel-Engine
 rules-eyebrow = Die Regel-Engine
-rules-title = Eine Regel-Engine für Magic: The Gathering
+rules-title = So arbeitet Baylees Regel-Engine
 rules-lead = Baylee kennt die Regeln, damit euer Tisch nicht über sie streiten muss. In jedem Moment rechnet es genau aus, was jeder Spieler tun darf, und der Tisch bietet genau das an und nichts anderes.
 rules-what-title = Worüber die Engine Buch führt
 rules-what-body =
+    So verfolgt die Engine im Kern von <home>Baylee, der kostenlosen MTG-Regel-Engine mit Fan-Client</home>, eine Partie.
+
     Baylees Regel-Engine, geschrieben in Rust, folgt den Comprehensive Rules von Magic: Priorität und Stapel, ausgelöste Fähigkeiten und die Reihenfolge, in der sie auf den Stapel kommen, Ersatzeffekte, fortlaufende Effekte in ihren Schichten und Zeitstempeln, zustandsbasierte Aktionen und der Kampf mit Erstschlag, Doppelschlag und jeder Verteilung von Blockern und Schaden. Kosten werden bezahlt, wie die Regeln es sagen, Einberufung, Verschlingen und die Kostenerhöhungen und -senkungen anderer bleibender Karten eingeschlossen.
 
     Die Commander-Regeln gehören dazu: die Kommandozone, die Commander-Steuer und der Commander-Schaden, wie der <commander>Commander-Ratgeber</commander> erklärt.
@@ -416,3 +418,13 @@ features-q2 = Kann ich Baylee offline spielen?
 features-q2-a = Ja: Duelle und Commander gegen die Haus-KI und der Deckbuilder funktionieren ohne Account und ohne Internetverbindung.
 features-q3 = Wie viele Spieler passen an einen Tisch?
 features-q3-a = Zwei bis acht, Menschen und KI-Spieler in jeder Mischung, jeder gegen jeden oder im Team.
+features-adventure-title = Abenteuer: eine eigene Welt (Pre-Alpha)
+features-adventure-body =
+    Im Abenteuer erschaffst du bis zu fünf Helden aus sieben Völkern und erkundest Baylees eigene Welt, von Sonnenhain bis Starhaven und ins Hochland: Sprich mit ihren Bewohnern, nimm Quests an, handle, bilde eine Gruppe und tritt in Kartenduellen gegen ihre Bewohner an, mit einem Expeditionsdeck, das mit deinem Level von 40 auf 100 Karten wächst. Ihre Orte, Figuren und Geschichten sind Baylees eigene.
+
+    Es ist ein sehr früher Prototyp für ein bis vier Spieler, und vieles fehlt noch; die Texte der Welt gibt es bisher auf Deutsch und Englisch. Du findest es im Client unter Spielen, wenn du auf einem Gateway angemeldet bist, das eine Welt bereitstellt.
+features-table-title = Am Tisch: der Einzug, Spielmatten, ein freies Layout
+features-table-body =
+    Vor einer Partie stellen sich die Spieler fünf Sekunden lang mit ihren gewählten Decks auf, dann fliegt die Kamera an den Tisch. Jedes Spielfeld liegt auf seiner Spielmatte, Blocks werden quer über den Tisch inszeniert, und neben dem Ring und den anderen Layouts lässt dich das freie jedes Brett verschieben, drehen und in der Größe ändern (Bretter anordnen, Taste M).
+
+    Kartenhüllen und Spielmatten aus Adventstürchen und Ranked-Divisionen bleiben in deiner Sammlung und schmücken jedes Deck; auf dem Desktop bewegen sich manche, und neue Motive kommen in einem signierten Katalog, den der Client prüft, ohne App-Update. Wenn du Kosten bezahlst, wählt die Mana-AI, ein kleines trainiertes Netz, die Länder, und die regelbasierte Planung übernimmt, wenn sie nicht zahlen kann.

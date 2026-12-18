@@ -307,7 +307,9 @@ pub fn software(cx: &Context<'_>) -> Value {
         "license": "https://www.gnu.org/licenses/agpl-3.0.html",
         "isAccessibleForFree": true,
         "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"},
-        "inLanguage": ["en", "de"],
+        // the client speaks the site's eleven languages (Baylee 0.4.0 and later)
+        "inLanguage": Lang::ALL.iter().map(|lang| lang.tag()).collect::<Vec<_>>(),
+        "keywords": words::software_keywords(cx.lang),
         "author": {"@type": "Organization", "name": "Baylee", "url": format!("{origin}/")},
         "sameAs": [REPOSITORY],
         "description": words::desc_home(cx.lang),

@@ -224,14 +224,14 @@ fn head_social(
         <meta {..custom_attribute("property", "og:image")} content=image.to_owned() />
         <meta {..custom_attribute("property", "og:image:width")} content="1200" />
         <meta {..custom_attribute("property", "og:image:height")} content="630" />
-        <meta {..custom_attribute("property", "og:image:alt")} content=meta.title.clone() />
+        <meta {..custom_attribute("property", "og:image:alt")} content=words::og_alt(lang) />
         <meta {..custom_attribute("property", "og:locale")} content=lang.locale() />
         {others}
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:title" content=meta.title.clone() />
         <meta name="twitter:description" content=meta.description.clone() />
         <meta name="twitter:image" content=image.to_owned() />
-        <meta name="twitter:image:alt" content=meta.title.clone() />
+        <meta name="twitter:image:alt" content=words::og_alt(lang) />
     }
 }
 
@@ -864,6 +864,11 @@ fn footer(page: Page, cx: &Context<'_>) -> impl IntoView + use<> {
     let colophon = rich(words::foot_colophon(lang), |tag| {
         (tag == "notices").then(|| "/notices.txt".to_owned())
     });
+    // every page leads home by the words that say what Baylee is
+    let home = Page::Home.path(lang);
+    let summary = rich(words::foot_summary(lang), move |tag| {
+        (tag == "home").then(|| home.clone())
+    });
     // in a language a machine translated, the footer says so
     let machine = lang.machine_translated().then(|| {
         let contact = format!("{}#contact", Page::Home.path(lang));
@@ -886,7 +891,7 @@ fn footer(page: Page, cx: &Context<'_>) -> impl IntoView + use<> {
                     <div class="foot-brand">
                         {foot_logo(lang, assets)}
                         <p class="dedication">{words::foot_dedication(lang)}</p>
-                        <p class="foot-summary">{words::foot_summary(lang)}</p>
+                        <p class="foot-summary">{summary}</p>
                         <div class="foot-social">
                             <a class="social-pill" href=DISCORD target="_blank" rel="noopener noreferrer">{solid::icon(solid::DISCORD)}<span>"Discord"</span></a>
                             <a class="social-pill" href=WHATSAPP target="_blank" rel="noopener noreferrer">{solid::icon(solid::WHATSAPP)}<span>"WhatsApp"</span></a>

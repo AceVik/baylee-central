@@ -1,9 +1,9 @@
 # Start page: hero, screenshots, highlights, AI, cards teaser, community, and Baylee's remembrance.
 
-title-home = Baylee – free MTG rules engine and fan game for PC & Linux
-desc-home = Free MTG rules engine and fan game for Magic: The Gathering: Commander, Standard and Highlander for 2 to 8 players, offline against the AI or online, ranked with Elo. Windows, macOS, Linux.
-hero-title = <nb>Build your decks.</nb> <nb>Gather your friends.</nb> <glow>Just play.</glow>
-hero-lead = A free fan game for Magic: The Gathering: a comprehensive deck builder, Commander, Standard and Highlander for up to eight players at one table, offline against the AI or online, and a rules engine that checks every step, so every turn stays fair.
+title-home = Baylee – free MTG rules engine and 3D fan client for desktop
+desc-home = Free Magic: The Gathering rules engine and fan client: Commander, Standard and more for 2–8 players at a 3D table, with friends or the AI. Windows, macOS, Linux.
+hero-title = <nb>Baylee:</nb> a free fan client for <nb>Magic: The Gathering</nb>, <glow>with its own rules engine</glow>
+hero-lead = Unofficial and free: build your decks and play them at a 3D table, with friends online or against the AI offline, on Windows, macOS and Linux. Two to eight players, Commander, Standard and Highlander, and a rules engine that checks every step, so every turn stays fair.
 hero-offline = Solo matches and the deck builder work offline, without an account. Online tables live on gateways, and <host>you can run your own</host>.
 hero-account = Playing online? <register>Create an account</register>, free and open to everyone in the open beta, or <signin>sign in</signin>.
 hero-memorial = Remember Baylee: open her photo album
@@ -178,7 +178,7 @@ feature-ai = Every match is recorded move by move. If you spot a rules interacti
 feature-processTitle = Isolated server process per match
 feature-process = Every active game runs in its own sandboxed engine process on the gateway. The gateway itself only manages lobby and rooms—an error never affects other tables.
 feature-languagesTitle = Card text in 19 languages
-feature-languages = Whenever a gateway provides the multilingual card catalog, cards read in your preferred language with English as fallback. The client UI is available in German and English.
+feature-languages = Whenever a gateway provides the multilingual card catalog, cards read in your preferred language with English as fallback. The client's menus speak the same eleven languages as this website.
 feature-watchTitle = Spectate live matches
 feature-watch = The lobby's Watch button seats you at the table as a live spectator: follow the public battlefield in real time while all player hands remain hidden.
 feature-connectionTitle = Seamless reconnect on drop
@@ -224,3 +224,28 @@ ai-trainingPill = In training · native engine AI
 ai-trainingTitle = Native Baylee AI — trained to play directly on the engine like a real player
 ai-training = Alongside the House AI and external LLM bridge, a dedicated native Baylee AI is being trained directly on the deterministic rules engine. It learns to evaluate board states, priority windows, combat math, and deck synergies like an experienced human player—with zero external API latency.
 ai-hostingLink = Gateway hosting & LLM setup
+# The hero's recording of the game (Baylee's web/site/img/shot-hero*): what it shows, and the line under it.
+hero-shot-alt = A Commander game of four at Baylee's 3D table: each battlefield on its playmat, attackers with their combat lines, and the player's hand
+hero-shot-caption = Recorded in the client, as it plays.
+# The sharing picture (og.jpg) of every page.
+og-alt = The Baylee wordmark with a cat asleep on a cloud, over a painted city among the clouds
+# The game's structured data: what it is searched by.
+software-keywords = MTG rules engine, Magic: The Gathering rules engine, fan game, Commander, EDH, Standard, Highlander, deck builder, AI opponent, free
+# What is new: the newest releases' highlights on the start page.
+new-eyebrow = New in Baylee
+new-title = What the newest releases brought
+new-lead = A new release comes every few days, and the client updates itself. These are the latest big steps.
+new-more = Read more
+new-adventure-title = Adventure: a world of Baylee's own
+new-adventure = Create up to five heroes, explore regions such as Sonnenhain and Starhaven, take on quests and fight card duels against its people with a deck that grows as you level. A very early prototype (pre-alpha) for one to four players, in German and English so far, on a gateway that hosts a world.
+new-adventure-alt = A hero in Baylee's Adventure world, in a town among its people
+new-table-title = A table that welcomes you
+new-table = Before a game the players line up with the decks they chose, and five seconds later the camera flies to the table. Playmats fill every battlefield, blocks are staged across the table, and the new Free layout lets you move, turn and size each board as you like.
+new-table-alt = The players lined up with their chosen decks before a game at Baylee's table
+new-cosmetics-title = Sleeves and playmats, signed
+new-cosmetics = What you earn behind Advent doors and in ranked play stays in your collection and dresses any deck, and on the desktop some designs move. New ones arrive in a signed catalogue that the client checks before it shows anything, without waiting for an update.
+new-cosmetics-alt = Sleeves and playmats in a player's collection in Baylee
+new-mana-title = The Mana AI pays your costs
+new-mana = A small trained neural network picks which of your lands pay a cost, and the rule-based planner takes over whenever it cannot. It is the default under Settings, Gameplay, Mana payment, and the house AI pays with it at a gateway's tables.
+new-speed-title = Built from the game's own profile
+new-speed = The builds for Windows x64, Linux x64 and Apple silicon are compiled with profile-guided optimisation: about 7 % less processor time for a whole game on a Mac and about 15 % less time per frame on Windows, as measured in November 2026.

@@ -41,7 +41,7 @@ commander-online-body =
     En <ranked>jeu classé</ranked>, Commander est l’un des trois formats : des duels à deux joueurs à 40 points de vie, un Elo pour chaque joueur et chaque deck, des saisons et des classements publics.
 commander-limits-title = Ce qui n’existe pas encore
 commander-limits-body =
-    Baylee est en bêta ouverte, et le dit sans détour. La plupart des cartes de Magic se jouent exactement comme imprimées, mais pas encore toutes : la page d’accueil montre <cards>combien la dernière version en connaît</cards>. Brawl, Oathbreaker et Planechase ne sont pas construits. Le jeu tourne sur Windows, macOS et Linux ; il n’existe pas encore de version pour le navigateur ni pour le téléphone, et ses menus sont en anglais et en allemand.
+    Baylee est en bêta ouverte, et le dit sans détour. La plupart des cartes de Magic se jouent exactement comme imprimées, mais pas encore toutes : la page d’accueil montre <cards>combien la dernière version en connaît</cards>. Brawl, Oathbreaker et Planechase ne sont pas construits. Le jeu tourne sur Windows, macOS et Linux ; il n’existe pas encore de version pour le navigateur ni pour le téléphone.
 commander-q1 = Commander est-il gratuit dans Baylee ?
 commander-a1 = Oui. Baylee est gratuit et le reste : pas de paywall, pas de boosters, pas de publicité. Vous ne collectionnez pas non plus les cartes ; l’éditeur de decks propose toutes les cartes que Baylee sait jouer.
 commander-q2 = Puis-je jouer à Commander contre l’ordinateur, hors ligne ?
@@ -134,14 +134,16 @@ formats-q3 = Y a-t-il des événements de draft ou de scellé ?
 formats-a3 = Non. Baylee est fait pour les decks construits ; il n’y a pas de boosters à ouvrir.
 
 ## /rules
-title-rules = Un moteur de règles qui vérifie chaque règle pour vous
+title-rules = Comment fonctionne le moteur de règles MTG de Baylee
 desc-rules = Le moteur de règles de Baylee suit les règles complètes de Magic: The Gathering : priorité, pile, couches, capacités déclenchées, combat. Gratuit, open source.
 rules-crumb = Moteur de règles
 rules-eyebrow = Le moteur de règles
-rules-title = Un moteur de règles pour Magic: The Gathering
+rules-title = Comment fonctionne le moteur de règles de Baylee
 rules-lead = Baylee connaît les règles, donc votre table n’a pas à en discuter. À chaque instant, il détermine exactement ce que chaque joueur a le droit de faire, et la table propose cela et rien d’autre.
 rules-what-title = Ce que le moteur suit
 rules-what-body =
+    Voici comment le moteur au cœur de <home>Baylee, moteur de règles MTG et client de fan gratuit</home>, suit une partie.
+
     Le moteur de règles de Baylee, écrit en Rust, suit les règles complètes de Magic : la priorité et la pile, les capacités déclenchées et l’ordre dans lequel elles sont mises sur la pile, les effets de remplacement, les effets continus avec leurs couches et leurs horodatages, les actions basées sur l’état, et le combat avec l’initiative, la double initiative et chaque répartition des blocs et des blessures. Les coûts se paient comme le disent les règles, convocation, excavation et les augmentations et réductions de coût d’autres permanents compris.
 
     Les règles de Commander en font partie : la zone de commandement, la taxe du commandant et les dégâts de commandant, comme l’explique le <commander>guide Commander</commander>.
@@ -415,3 +417,13 @@ features-q2 = Puis-je jouer à Baylee hors ligne ?
 features-q2-a = Oui : les duels et Commander contre l’IA maison et l’éditeur de decks fonctionnent sans compte et sans connexion internet.
 features-q3 = Combien de joueurs peut accueillir une table ?
 features-q3-a = De deux à huit, personnes et joueurs IA dans n’importe quel mélange, en chacun pour soi ou par équipes.
+features-adventure-title = Aventure : un monde à part (pré-alpha)
+features-adventure-body =
+    Dans Aventure, vous créez jusqu’à cinq héros issus de sept peuples et explorez le monde propre à Baylee, de Sonnenhain à Starhaven et aux hautes terres : parlez à ses habitants, acceptez des quêtes, faites du commerce, formez un groupe et affrontez ses habitants en duels de cartes avec un deck d’expédition qui passe de 40 à 100 cartes au fil des niveaux. Ses lieux, ses personnages et ses histoires appartiennent à Baylee.
+
+    C’est un prototype très précoce pour un à quatre joueurs, et il manque encore beaucoup de choses ; les textes du monde sont pour l’instant en allemand et en anglais. Il apparaît sous Jouer dans le client quand vous êtes connecté à une gateway qui héberge un monde.
+features-table-title = À la table : l’entrée, les tapis de jeu, une disposition libre
+features-table-body =
+    Avant une partie, les joueurs s’alignent cinq secondes avec leurs decks choisis, puis la caméra s’envole vers la table. Chaque champ de bataille repose sur son tapis de jeu, les blocages sont mis en scène à travers la table, et à côté de l’anneau et des autres dispositions, la disposition Libre vous laisse déplacer, tourner et redimensionner chaque plateau (Disposer les terrains, touche M).
+
+    Les protège-cartes et tapis de jeu des portes de l’Avent et des divisions classées restent dans votre collection et habillent n’importe quel deck ; sur ordinateur, certains sont animés, et les nouveaux motifs arrivent dans un catalogue signé que le client vérifie, sans mise à jour de l’application. Quand vous payez un coût, l’IA de mana, un petit réseau entraîné, choisit les terrains, et le planificateur à base de règles prend le relais quand elle ne peut pas payer.

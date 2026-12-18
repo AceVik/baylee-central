@@ -41,7 +41,7 @@ commander-online-body =
     在<ranked>排位赛</ranked>中，指挥官是三种赛制之一：40 点生命的双人对决，每位玩家和每副套牌都有 Elo，还有赛季和公开排行榜。
 commander-limits-title = 目前还没有的功能
 commander-limits-body =
-    Baylee 处于公开测试阶段，并且坦率地说明了这一点。Magic 的大多数牌都完全按照印刷的内容运作，但还不是每一张：起始页会显示<cards>最新版本认识多少张牌</cards>。Brawl、Oathbreaker 和 Planechase 尚未实现。游戏可在 Windows、macOS 和 Linux 上运行；目前还没有浏览器版或手机版，菜单只有英语和德语。
+    Baylee 处于公开测试阶段，并且坦率地说明了这一点。Magic 的大多数牌都完全按照印刷的内容运作，但还不是每一张：起始页会显示<cards>最新版本认识多少张牌</cards>。Brawl、Oathbreaker 和 Planechase 尚未实现。游戏可在 Windows、macOS 和 Linux 上运行；目前还没有浏览器版或手机版。
 commander-q1 = Baylee 里的指挥官是免费的吗？
 commander-a1 = 是的。Baylee 免费，而且会一直免费：没有付费墙，没有卡包，也没有广告。你也不需要收集牌张，套牌构筑器提供 Baylee 能玩的每一张牌。
 commander-q2 = 我可以离线对着电脑玩指挥官吗？
@@ -134,14 +134,16 @@ formats-q3 = 有轮抽或现开活动吗？
 formats-a3 = 没有。Baylee 面向构筑套牌，没有需要拆开的卡包。
 
 ## /rules
-title-rules = 每条规则都替你检查的规则引擎
+title-rules = Baylee 的 MTG 规则引擎如何运作：堆叠、层、战斗
 desc-rules = Baylee 的规则引擎遵循《万智牌》完整规则：优先权、堆叠、层、触发与战斗，每一步都有检查。免费、开源。
 rules-crumb = 规则引擎
 rules-eyebrow = 规则引擎
-rules-title = 规则引擎：为《万智牌》（Magic: The Gathering）而建
+rules-title = Baylee 的规则引擎如何运作
 rules-lead = Baylee 懂规则，所以牌桌上不必为规则争论。在每一个时刻，它都会准确算出每位玩家能做什么，牌桌只提供这些，别的都不给。
 rules-what-title = 引擎会跟踪什么
 rules-what-body =
+    下面介绍<home>Baylee（免费的 MTG 规则引擎与爱好者客户端）</home>的核心引擎如何跟踪一局游戏。
+
     Baylee 的规则引擎用 Rust 编写，遵循 Magic 的完整规则：优先权与堆叠，触发式异能及其放上堆叠的顺序，替代性效应，按层和时间印记运作的持续性效应，状态动作，以及包含先攻、连击和每一种阻挡与伤害分配的战斗。费用按规则支付，召集、掘穴，以及其他永久物造成的费用增减也都包括在内。
 
     指挥官的规则同样是其中一部分：指挥区、指挥官税与指挥官伤害，详见<commander>指挥官指南</commander>。
@@ -416,3 +418,13 @@ features-q2 = 我可以离线玩 Baylee 吗？
 features-q2-a = 可以：与内置 AI 的对决和指挥官，以及套牌构筑器，无需账号、无需网络就能使用。
 features-q3 = 一张牌桌可以坐多少人？
 features-q3-a = 两到八人，真人和 AI 玩家可以任意混搭，混战或组队都行。
+features-adventure-title = 冒险：一个自己的世界（早期原型）
+features-adventure-body =
+    在冒险中，你可以从七个种族中创建最多五名英雄，探索 Baylee 自己的世界，从 Sonnenhain 到 Starhaven，再到高地：与居民交谈，接受任务，交易，组队，并用随等级从 40 张成长到 100 张的远征套牌与居民进行卡牌对决。这里的地点、人物和故事都是 Baylee 原创的。
+
+    这是面向 1 至 4 名玩家的极早期原型，还缺很多东西；世界中的文本目前只有德语和英语。登录托管了世界的 Gateway 后，它会出现在客户端的“开始”中。
+features-table-title = 牌桌上：入场、游戏垫、自由布局
+features-table-body =
+    对局开始前，玩家们带着所选套牌列队五秒，然后镜头飞向牌桌。每个战场都铺在各自的游戏垫上，阻挡在整张牌桌上演出；除了环形和其他布局，“自由”布局还能让你移动、旋转和缩放每块战场（布置战场，按键 M）。
+
+    从降临节之门和排位分段获得的卡套与游戏垫会留在收藏里，可用于任何套牌；在桌面端，有些会动，新图案通过客户端校验的签名目录送达，无需更新应用。支付费用时，法术力 AI（一个经过训练的小型网络）会选择地，它无法支付时由基于规则的规划器接手。

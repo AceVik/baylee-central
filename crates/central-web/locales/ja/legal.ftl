@@ -87,7 +87,7 @@ terms-title = 利用規約
 terms-draft = この規約は草案であり、まだ効力を持ちません。
 
 # Shown only in the languages a machine translated: every one but German and English.
-machine-note = このサイトは機械翻訳されたもので、日本語を話す方による確認はまだ受けていません。ゲーム自体は今のところ英語とドイツ語です。<link>誤りを知らせる。</link>
+machine-note = このサイトは機械翻訳されたもので、日本語を話す方による確認はまだ受けていません。<link>誤りを知らせる。</link>
 legal-machine = このページは参考として提供する機械翻訳です。<de>ドイツ語</de>版または<en>英語</en>版と異なる場合は、それらが優先します。
 terms-machine = Central の利用規約は、ドイツ語と英語でのみ提供されています。以下は英語版です。<de>ドイツ語版</de>もあります。
 imp-eyebrow = 法的表示

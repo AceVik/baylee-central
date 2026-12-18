@@ -69,3 +69,28 @@ picture as the 192 px file), made with
 `cwebp -q 95 -alpha_q 100 -resize 96 0`, cwebp 1.3.2; 5 534 bytes against
 the 192 px file's 17 220, which every page asked for before its first
 paint.
+
+## The sharing image with the wordmark — 18 December 2026
+
+`crates/central-web/assets/img/og.jpg` (1200 × 630, the picture a shared
+link shows, `og:image` and `twitter:image`) is the same crop of the world
+painting as before with the sunlight wordmark laid over its sky, so a
+shared link says whose it is. Both sources are the ones above, read from
+Baylee's `crates/baylee-client/assets/` at commit `4fcd41de1` with
+`git show` (the painting at `scenes/baylees-world.png` has since been
+replaced by another picture in Baylee; the website keeps this one):
+`scenes/baylees-world.png` (1672 × 941, SHA-256
+`1d43c67ee33b9f69d3e0cd8426849b4a727d77bc95847bcacc99b4252f3f3609`) and
+`brand/baylee-logo.png` (1942 × 809 with alpha, SHA-256
+`f099699401206d2c8fbef87d59d8708bbfeca88c2c570857d8a2fce915610588`).
+No other picture, no text and no name of a game are in it. Made with
+FFmpeg 9.1:
+
+```bash
+ffmpeg -i baylees-world.png -i baylee-logo.png -filter_complex \
+  "[0:v]scale=1200:-2:flags=lanczos,crop=1200:630:0:(ih-630)/2[bg];[1:v]scale=640:-1:flags=lanczos[logo];[bg][logo]overlay=x=(W-w)/2:y=56:format=auto,format=yuvj420p" \
+  -frames:v 1 -q:v 4 -map_metadata -1 og.jpg
+```
+
+Result: 189 KiB, SHA-256
+`ff91f6a7ecfb47d82100b9184eac90fb84f661d17fa108ea801278c04a6d3dd3`.

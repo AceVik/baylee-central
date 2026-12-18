@@ -454,7 +454,7 @@ type Case = (
 #[tokio::test]
 async fn addresses_and_status_codes() {
     let app = app(true);
-    let cases: [Case; 11] = [
+    let cases: [Case; 14] = [
         (
             "/",
             &[("accept-language", "de-DE,de;q=0.9,en;q=0.5")],
@@ -462,6 +462,15 @@ async fn addresses_and_status_codes() {
             Some("/de/"),
         ),
         ("/", &[], StatusCode::FOUND, Some("/en/")),
+        // the start page has one address per language, its canonical one
+        ("/en", &[], StatusCode::MOVED_PERMANENTLY, Some("/en/")),
+        (
+            "/de?ref=x",
+            &[],
+            StatusCode::MOVED_PERMANENTLY,
+            Some("/de/?ref=x"),
+        ),
+        ("/de/", &[], StatusCode::OK, None),
         (
             "/download?lang=de",
             &[],
@@ -2705,4 +2714,76 @@ async fn the_leaderboards_are_a_listed_island_page() {
             lang.code()
         );
     }
+}
+
+/// Every page leads home by the words that say what Baylee is (the
+/// footer's summary, besides the bar's mark and the breadcrumb), so a
+/// search engine knows the start page as the site's answer for the name and
+/// for "MTG rules engine"; the rules engine's guide says so in its first
+/// words and its structured data points at the start page; the sitemap dates
+/// the start page by its own words even before any data was read; and a
+/// shared link's picture is described as the picture it is.
+#[tokio::test]
+async fn every_page_leads_home_and_the_start_page_is_the_answer() {
+    let bare = app(false);
+    let app = app(true);
+    for lang in Lang::ALL {
+        let code = lang.code();
+        let home = format!("href=\"/{code}/\"");
+        for page in Page::LISTED {
+            let path = page.path(lang);
+            let (status, _, html) = get(&app, &path, &[]).await;
+            assert_eq!(status, StatusCode::OK, "{path}");
+            let summary = html
+                .split_once("<p class=\"foot-summary\">")
+                .and_then(|(_, rest)| rest.split_once("</p>"))
+                .expect("the footer's summary")
+                .0;
+            assert!(summary.contains(&home), "{path}: {summary}");
+            assert!(
+                tags(&html, "a")
+                    .iter()
+                    .any(|a| a.contains("class=\"brand\"") && a.contains(&home)),
+                "{path}: the bar's mark"
+            );
+            let alt = central_web::words::og_alt(lang)
+                .replace('&', "&amp;")
+                .replace('"', "&quot;")
+                .replace('<', "&lt;")
+                .replace('>', "&gt;");
+            assert_eq!(
+                count(&html, &format!("content=\"{alt}\"")),
+                2,
+                "{path}: the sharing picture's own description, for both cards"
+            );
+        }
+        let (_, _, rules) = get(&app, &format!("/{code}/rules"), &[]).await;
+        let (_, body) = rules
+            .split_once("id=\"rules-what\"")
+            .expect("the first part");
+        let first = body.split_once("</p>").expect("its first paragraph").0;
+        assert!(first.contains(&home), "{code}: {first}");
+        assert!(
+            rules.contains(&format!("\"url\":\"https://baylee.app/{code}/\"")),
+            "{code}: the guide is about the start page's game"
+        );
+    }
+    let (_, _, sitemap) = get(&bare, "/sitemap.xml", &[]).await;
+    let (_, entry) = sitemap
+        .split_once("<loc>https://baylee.app/en/</loc>")
+        .expect("the start page in the sitemap");
+    let entry = entry.split_once("</url>").expect("its end").0;
+    assert!(entry.contains("<lastmod>2026-12-18</lastmod>"), "{entry}");
+    // the start page is indexed and not refused to any crawler
+    let (status, headers, html) = get(&app, "/en/", &[]).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(headers.get("x-robots-tag").is_none());
+    assert!(html.contains("<meta name=\"robots\" content=\"index, follow"));
+    assert!(html.contains("<link rel=\"canonical\" href=\"https://baylee.app/en/\""));
+    let (_, _, robots) = get(&app, "/robots.txt", &[]).await;
+    assert!(
+        !robots
+            .lines()
+            .any(|line| line == "Disallow: /" || line == "Disallow: /en/")
+    );
 }

@@ -87,7 +87,7 @@ terms-title = Termos de uso
 terms-draft = Estes termos são um rascunho e ainda não estão em vigor.
 
 # Shown only in the languages a machine translated: every one but German and English.
-machine-note = Este site foi traduzido por uma máquina, e nenhum falante do seu idioma o leu ainda. O jogo em si fala somente inglês e alemão por enquanto. <link>Avise-nos sobre um erro.</link>
+machine-note = Este site foi traduzido por uma máquina, e nenhum falante do seu idioma o leu ainda. <link>Avise-nos sobre um erro.</link>
 legal-machine = Esta página é uma tradução automática, oferecida como ajuda. Onde ela diferir do texto em <de>alemão</de> ou em <en>inglês</en>, valem esses textos.
 terms-machine = Os termos do Central existem somente em alemão e inglês. Abaixo está o texto em inglês. Há também um <de>em alemão</de>.
 imp-eyebrow = Aviso legal

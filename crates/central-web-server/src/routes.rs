@@ -863,6 +863,20 @@ fn answer(app: &App, headers: &HeaderMap, uri: &Uri) -> Response {
     let trimmed = path.trim_start_matches('/');
     let (first, rest) = trimmed.split_once('/').unwrap_or((trimmed, ""));
     if let Some(lang) = Lang::from_code(first) {
+        // `/en` is the start page's other spelling: one address, the
+        // canonical `/en/`, for good, so a search engine never holds two
+        // copies of the page it should rank for the site's name
+        if !trimmed.contains('/') {
+            let query = uri
+                .query()
+                .filter(|query| !query.is_empty())
+                .map_or_else(String::new, |query| format!("?{query}"));
+            return redirect(
+                StatusCode::MOVED_PERMANENTLY,
+                &format!("/{first}/{query}"),
+                false,
+            );
+        }
         if rest == "manifest.webmanifest" {
             return text(
                 "application/manifest+json",

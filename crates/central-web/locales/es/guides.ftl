@@ -41,7 +41,7 @@ commander-online-body =
     En el <ranked>juego clasificatorio</ranked>, Commander es uno de los tres formatos: duelos de dos jugadores a 40 puntos de vida, un Elo para cada jugador y cada mazo, temporadas y clasificaciones públicas.
 commander-limits-title = Lo que aún no está
 commander-limits-body =
-    Baylee está en beta abierta y lo dice con claridad. La mayoría de las cartas de Magic se juegan exactamente como están impresas, pero aún no todas: la página de inicio muestra <cards>cuántas conoce la última versión</cards>. Brawl, Oathbreaker y Planechase no están construidos. El juego funciona en Windows, macOS y Linux; todavía no hay versión para el navegador ni para el móvil, y sus menús están en inglés y alemán.
+    Baylee está en beta abierta y lo dice con claridad. La mayoría de las cartas de Magic se juegan exactamente como están impresas, pero aún no todas: la página de inicio muestra <cards>cuántas conoce la última versión</cards>. Brawl, Oathbreaker y Planechase no están construidos. El juego funciona en Windows, macOS y Linux; todavía no hay versión para el navegador ni para el móvil.
 commander-q1 = ¿Es gratis Commander en Baylee?
 commander-a1 = Sí. Baylee es gratis y lo seguirá siendo: sin muros de pago, sin sobres, sin publicidad. Tampoco coleccionas cartas; el constructor de mazos ofrece todas las cartas que Baylee puede jugar.
 commander-q2 = ¿Puedo jugar a Commander contra el ordenador, sin conexión?
@@ -134,14 +134,16 @@ formats-q3 = ¿Hay eventos de draft o sellado?
 formats-a3 = No. Baylee es para mazos construidos; no hay sobres que abrir.
 
 ## /rules
-title-rules = Un motor de reglas que comprueba cada regla por ti
+title-rules = Cómo funciona el motor de reglas de MTG de Baylee
 desc-rules = El motor de reglas de Baylee sigue el reglamento completo de Magic: The Gathering: prioridad, pila, capas, habilidades disparadas, combate. Gratis, código abierto.
 rules-crumb = Motor de reglas
 rules-eyebrow = El motor de reglas
-rules-title = Un motor de reglas para Magic: The Gathering
+rules-title = Cómo funciona el motor de reglas de Baylee
 rules-lead = Baylee conoce las reglas, así que tu mesa no tiene que discutirlas. En cada momento calcula exactamente qué puede hacer cada jugador, y la mesa ofrece eso y nada más.
 rules-what-title = Lo que lleva el motor
 rules-what-body =
+    Así sigue una partida el motor que late en el corazón de <home>Baylee, el motor de reglas de MTG y cliente de fans gratuito</home>.
+
     El motor de reglas de Baylee, escrito en Rust, sigue el reglamento completo de Magic: la prioridad y la pila, las habilidades disparadas y el orden en que se ponen en la pila, los efectos de reemplazo, los efectos continuos con sus capas y marcas de tiempo, las acciones basadas en el estado y el combate con las habilidades daña primero y daña dos veces y cada asignación de bloqueadores y daño. Los costes se pagan como dicen las reglas, incluidos convocar, excavar y los aumentos y reducciones de coste de otros permanentes.
 
     Las reglas de Commander forman parte de él: la zona de mando, el impuesto de comandante y el daño de comandante, como explica la <commander>guía de Commander</commander>.
@@ -415,3 +417,13 @@ features-q2 = ¿Puedo jugar a Baylee sin conexión?
 features-q2-a = Sí: los duelos y Commander contra la IA de la casa y el constructor de mazos funcionan sin cuenta y sin conexión a internet.
 features-q3 = ¿Cuántos jugadores caben en una mesa?
 features-q3-a = De dos a ocho, personas y jugadores de IA en cualquier mezcla, todos contra todos o por equipos.
+features-adventure-title = Aventura: un mundo propio (prealfa)
+features-adventure-body =
+    En Aventura creas hasta cinco héroes de siete linajes y exploras el mundo propio de Baylee, de Sonnenhain a Starhaven y las tierras altas: habla con sus habitantes, acepta misiones, comercia, forma un grupo y enfréntate a sus habitantes en duelos de cartas con un mazo de expedición que crece de 40 a 100 cartas a medida que subes de nivel. Sus lugares, personajes e historias son de Baylee.
+
+    Es un prototipo muy temprano para uno a cuatro jugadores y todavía falta mucho; por ahora los textos del mundo están en alemán e inglés. Aparece en Jugar dentro del cliente cuando has iniciado sesión en un gateway que aloja un mundo.
+features-table-title = En la mesa: la entrada, los tapetes, una disposición libre
+features-table-body =
+    Antes de una partida, los jugadores se alinean cinco segundos con sus mazos elegidos y luego la cámara vuela hasta la mesa. Cada campo de batalla descansa sobre su tapete, los bloqueos se escenifican a través de la mesa y, junto al anillo y las demás disposiciones, la Libre te deja mover, girar y cambiar de tamaño cada campo (Colocar los campos, tecla M).
+
+    Las fundas y los tapetes de las puertas de Adviento y de las divisiones clasificatorias se quedan en tu colección y visten cualquier mazo; en el escritorio algunos se mueven, y los diseños nuevos llegan en un catálogo firmado que el cliente comprueba, sin actualizar la aplicación. Cuando pagas un coste, la IA de maná, una pequeña red entrenada, elige las tierras, y el planificador basado en reglas toma el relevo cuando no puede pagar.
