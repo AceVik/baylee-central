@@ -1239,16 +1239,22 @@ body:has(dialog[open]) .wave {
   }
 }
 
-/* A phone's first screen: the heading, the game and the download. The
-   lead and the community follow them (`order` in the hero's column), the
-   recording's caption keeps only the credit. */
+/* A phone's first screen: the heading, the game and the download. What
+   Baylee is at a glance (the badges), the lead and the community follow
+   them (`order` in the hero's column), and the recording's caption keeps
+   only the credit. */
 @media (max-width: 480px) {
-  .hero-inner.has-shot .lead {
+  .hero-inner.has-shot .hero-badges {
     order: 1;
+    margin-top: 0.3rem;
+  }
+
+  .hero-inner.has-shot .lead {
+    order: 2;
   }
 
   .hero-inner.has-shot .hero-actions {
-    order: 2;
+    order: 3;
   }
 
   .hero-inner.has-shot h1 {

@@ -850,8 +850,13 @@ Beside the words stands one recording of the table (`.hero-shot`): the
 hero's own still (`shot-hero` in Baylee's `web/site/img/`) where the
 build has it, else the duel's, else none. From 1100 px it is the hero's
 right half, below that it follows the heading, before the lead and the
-download, so that a phone shows it in its first screen too. Its card
-images are Wizards', so Baylee's `docs/legal.md` §3 ("Recordings of the
+download, so that a phone shows it in its first screen too. Beside a
+recording, a phone (up to 480 px) and a screen under 800 px high draw the
+mark and the heading smaller, and a phone shows the download before the
+badges, the lead and the community links, so the heading, the game and the
+download share the first screen (e2e: 1440 × 900, 1280 × 720, 1366 × 650,
+1100 × 700 in five languages, and a Pixel 7 in six). Its card images are
+Wizards', so Baylee's `docs/legal.md` §3 ("Recordings of the
 game show its card images") binds it: drawn whole and at one scale,
 nothing of ours over it (it stands above the hero's fading foot), no
 filter, tint, fade or motion, the credit "Card images: Scryfall · ©
