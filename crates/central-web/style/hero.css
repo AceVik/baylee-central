@@ -1131,7 +1131,7 @@ body:has(dialog[open]) .wave {
 /* Card images in it are Wizards' (Baylee's docs/legal.md §3): the picture is
    drawn whole and at one scale, nothing of ours lies on it (it stands above
    the hero's fading foot), no filter, tint or motion touches it, and the
-   credit stands under it. Below 1100 px it follows the lead; wider, it is
+   credit stands under it. Below 1100 px it follows the heading; wider, it is
    the hero's right half beside the words (`HERO_SHOT_SIZES` in home.rs
    says the same widths). */
 .hero-shot {
@@ -1196,7 +1196,7 @@ body:has(dialog[open]) .wave {
   }
 
   .hero-inner.has-shot h1 {
-    font-size: clamp(2.1rem, 2.9vw, 3rem);
+    font-size: clamp(2rem, 2.6vw, 2.75rem);
   }
 }
 

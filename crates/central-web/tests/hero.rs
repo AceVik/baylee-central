@@ -163,11 +163,13 @@ fn the_hero_shows_the_duel_until_its_own_recording_exists() {
     assert!(figure.contains(words::shots_credit(Lang::En)), "{figure}");
     // the painting keeps the preload; the recording is not preloaded too
     assert_eq!(html.matches("rel=\"preload\" as=\"image\"").count(), 1);
-    // the recording follows the words and comes before the download
-    let lead = html.find("class=\"lead\"").expect("the lead");
+    // the recording follows the heading, before the lead and the download
+    // (on a phone the picture then stands in the first screen)
+    let heading = html.find("<h1").expect("the heading");
     let shot = html.find("class=\"hero-shot\"").expect("the recording");
+    let lead = html.find("class=\"lead\"").expect("the lead");
     let download = html.find("class=\"dl\"").expect("the download");
-    assert!(lead < shot && shot < download);
+    assert!(heading < shot && shot < lead && lead < download);
 
     let both: Vec<&str> = DUEL.iter().chain(HERO.iter()).copied().collect();
     let html = start_page(Lang::De, &assets(&both));

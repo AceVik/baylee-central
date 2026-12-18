@@ -286,7 +286,10 @@ is served by `central-web` from `target/site/`, which this task writes:
 - Brotli and gzip copies of every text file where `brotli` and `gzip` are
   on the `PATH` (without them, Caddy compresses);
 - with `BAYLEE_SRC` set to a Baylee checkout (the deploy hook has one), the
-  client's screenshots (`web/site/img/shot-*`) and a fallback card status
+  client's screenshots (`web/site/img/shot-*`; the start page shows
+  `shot-hero` beside its heading and `shot-adventure`,
+  `shot-table-entrance` and `shot-sleeves-playmats` in its news whenever
+  they are there, each at 1200 and 640 px as WebP and still AVIF) and a fallback card status
   (`fallback/cards.json` from `web/site/data/sets.json` and the newest tag).
   Both carry Wizards' material and never enter this repository.
 

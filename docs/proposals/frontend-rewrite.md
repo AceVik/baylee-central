@@ -2170,3 +2170,38 @@ everything on one page with the guides that tell more. The start page's
 description and lead name Commander, Standard and Highlander, eight
 players at a table, offline and online. Every number is a measured one
 with its date; nothing planned or paused is promised.
+
+**"MTG rules engine" leads to the start page** (seventh step, owner,
+18.12.2026). A search for "mtg rules engine" found Baylee far back, and its
+one result was not the start page. What the live site answered that day:
+the start page is indexed (`index, follow`, no `X-Robots-Tag`), its
+canonical (`https://baylee.app/en/`) and `hreflang` are absolute and
+right, the robots file refuses only the account area, `/site/` and
+`/api/`, and the sitemap lists it. Three things worked against it:
+
+- The words. Its heading was the slogan and named neither the game nor
+  the engine, while `/{lang}/rules` (since 09.12.) carried "MTG rules
+  engine" in its title and "rules engine" in its heading: for that search
+  the guide was the better match, and most probably the page Google
+  showed (Search Console's queries and pages for "mtg rules engine" can
+  confirm it). Now the start page's title has "MTG rules engine", its
+  heading "a free fan client for Magic: The Gathering, with its own rules
+  engine", its description "Magic: The Gathering rules engine", in every
+  language in its words, and the game's structured data the same as
+  `keywords`. The guide's title says how the engine works instead, and its
+  first words lead home ("Baylee, the free MTG rules engine and fan
+  client"); its `WebPage` is `about` the game at the start page's address.
+- Two addresses. `/en` answered the start page too, beside the canonical
+  `/en/`; it is a permanent redirect now (`routes.rs`).
+- The old host. `baylee.acevik.de` redirects only its root; every deeper
+  address there answers 404, so whatever links and history the old
+  addresses had are lost. That is the proxy's (Caddy, operations), not
+  this code's: the old host, `www.` and `http://` each redirect
+  permanently to the same path on `https://baylee.app` (`www.` and
+  `http://` already do).
+
+Every page's footer leads home by the words that say what Baylee is, and
+the sitemap dates the start page by the day its words changed even before
+any data was read. Tests: `every_page_leads_home_and_the_start_page_is_the_answer`
+(`tests/pages.rs`), `crates/central-web/tests/hero.rs`,
+`addresses_and_status_codes` (`/en`).
