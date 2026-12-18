@@ -178,6 +178,86 @@ export const LEGACY = (): Legacy => ({
   ],
 });
 
+/** A player of a finished ranked game, as Central's admin::games names one. */
+export type GamePlayer = {
+  account: number[]; display_name: string | null; tag: number | null; ai: { kind: "house" | "model" | "net"; label: string } | null;
+  result: "win" | "loss" | "draw"; delta: number | null;
+};
+/** A finished ranked game. */
+export type Game = {
+  id: number[]; format: "standard" | "highlander" | "commander"; finished_at: number; seconds: number; origin: string;
+  arranged: "fill_in" | "carousel" | null; players: [GamePlayer, GamePlayer];
+};
+export type GameFilter = { format: Game["format"] | null; seats: "everyone" | "people" | "mixed" | "ai"; from: number; until: number };
+
+/** The browser's clock when the suite began, in Unix seconds: the games lie in the last 30 days. */
+export const NOW = Math.floor(Date.now() / 1000);
+export const AI = { house: id(30), model: id(31) };
+const HOUSE = { kind: "house", label: "Haus-KI · Expert" } as const;
+const MODEL = { kind: "model", label: "Modell-KI" } as const;
+type Who = { account: number[]; display_name: string | null; tag: number | null; ai: GamePlayer["ai"] };
+export const WHO: Record<string, Who> = {
+  erika: { account: ID.erika, display_name: "Erika", tag: 0x1a2b, ai: null },
+  moritz: { account: ID.moritz, display_name: "Moritz", tag: 0x2b3c, ai: null },
+  jonas: { account: ID.jonas, display_name: "Jonas", tag: 0x4d5e, ai: null },
+  // an account without a display name yet: the end of its id names it
+  nameless: { account: id(77), display_name: null, tag: null, ai: null },
+  house: { account: AI.house, display_name: "Haus", tag: 0x0aa1, ai: HOUSE },
+  model: { account: AI.model, display_name: "Modell", tag: 0x0aa2, ai: MODEL },
+};
+
+/** The game `n` hours ago between `first` and `second`; `won` the seat that won (0 a draw), each moving `delta` Elo. */
+export const gameOf = (
+  n: number, first: Who, second: Who, format: Game["format"], won: 0 | 1 | 2, delta: number, arranged: Game["arranged"] = null, seconds = 840,
+): Game => ({
+  id: id(0xa0 + n), format, finished_at: NOW - n * 3600, seconds, origin: "https://sun-court.example", arranged,
+  players: [
+    { ...first, result: won === 0 ? "draw" : won === 1 ? "win" : "loss", delta: won === 0 ? 0 : won === 1 ? delta : -delta },
+    { ...second, result: won === 0 ? "draw" : won === 2 ? "win" : "loss", delta: won === 0 ? 0 : won === 2 ? delta : -delta },
+  ],
+});
+
+/** The finished ranked games, newest first. */
+export const GAMES = (): Game[] => [
+  gameOf(1, WHO.erika, WHO.moritz, "standard", 1, 12),
+  gameOf(2, WHO.house, WHO.erika, "highlander", 0, 0, "fill_in", 1210),
+  gameOf(3, WHO.house, WHO.model, "standard", 2, 9, "carousel", 600),
+  gameOf(4, WHO.moritz, WHO.nameless, "commander", 2, 8),
+  gameOf(5, WHO.model, WHO.jonas, "commander", 1, 15, "fill_in"),
+  gameOf(6, WHO.erika, WHO.jonas, "standard", 2, 11),
+  gameOf(7, WHO.house, WHO.model, "highlander", 1, 7, "carousel"),
+];
+
+/** How many AI players a filter's seats keep: none for every game. */
+const SEATS: Record<GameFilter["seats"], number | null> = { everyone: null, people: 0, mixed: 1, ai: 2 };
+
+/** Whether Central takes the period: a real one of at most 366 days (GameFilter::valid). */
+export const validPeriod = (f: GameFilter) => f.from >= 0 && f.until > f.from && f.until - f.from <= 366 * 86_400;
+
+/** A page of games as Central answers it: by the filter or of one account, below the cursor, with where the next begins. */
+function games(w: World, asked: Asked) {
+  let found = w.games;
+  if (asked.action === "games") {
+    const f = asked.filter as GameFilter;
+    if (w.gamesShort > 0) {
+      // nothing among the matches Central read, and a next to go on below them
+      w.gamesShort -= 1;
+      return { answer: "games", games: [], next: id(0xee) };
+    }
+    const seats = SEATS[f.seats];
+    found = found.filter((g) =>
+      (f.format === null || g.format === f.format) && (seats === null || g.players.filter((p) => p.ai !== null).length === seats)
+      && g.finished_at >= f.from && g.finished_at < f.until,
+    );
+  } else {
+    found = found.filter((g) => g.players.some((p) => same(p.account, asked.account)));
+  }
+  const at = asked.before ? found.findIndex((g) => same(g.id, asked.before)) : -1;
+  if (at >= 0) found = found.slice(at + 1);
+  const page = found.slice(0, PAGE);
+  return { answer: "games", games: page, next: found.length > PAGE ? page[PAGE - 1].id : null };
+}
+
 export type World = {
   accounts: Account[];
   gateways: Gateway[];
@@ -205,6 +285,13 @@ export type World = {
   assistant: { settings: AssistantSettings; key: { host: string | null; set_at: number | null; unreadable: boolean }; changed_at: number | null; usage?: AssistantUsage };
   /** The key the last save set, never answered back. */
   assistantKey: string | null;
+  /** The finished ranked games, newest first (Central's admin::games). */
+  games: Game[];
+  /** How many of the next reads of every game answer a short page: nothing among the matches Central read, and a next. */
+  gamesShort: number;
+  /** The reads of games in flight now, and the most there ever were at once. */
+  gamesFlying: number;
+  gamesMost: number;
 };
 
 export type AssistantTier = { offered: boolean; effort: "low" | "medium" | "high" | null; max_tokens: number; within_secs: number };
@@ -235,7 +322,8 @@ export const ASSISTANT = (): World["assistant"] => ({
 export const world = (more: Partial<World> = {}): World => ({
   accounts: ACCOUNTS(), gateways: GATEWAYS(), events: EVENTS(), reportTokens: REPORT_TOKENS(), legacy: LEGACY(),
   reports: { statuses: [["new", 4], ["triaged", 2], ["in_progress", 1], ["resolved", 9]], crashes: 2 },
-  admin: true, stale: false, as: OWN, gone: false, next: null, failing: {}, aiPlayers: [], assistant: ASSISTANT(), assistantKey: null, ...more,
+  admin: true, stale: false, as: OWN, gone: false, next: null, failing: {}, aiPlayers: [], assistant: ASSISTANT(), assistantKey: null,
+  games: GAMES(), gamesShort: 0, gamesFlying: 0, gamesMost: 0, ...more,
 });
 
 export type Asked = {
@@ -450,6 +538,11 @@ function admin(w: World, asked: Asked, answer: Answer, done: (other: boolean) =>
       });
     case "ai_runner_tokens":
       return answer({ answer: "ai_runner_tokens", tokens: [] });
+    case "games":
+      if (!validPeriod(asked.filter as GameFilter)) return refused(401);
+      return answer(games(w, asked));
+    case "account_games":
+      return answer(games(w, asked));
     case "assistant_settings":
       return answer({ answer: "assistant_settings", ...w.assistant });
     case "set_assistant_settings":
@@ -483,11 +576,17 @@ function central(seen: Body[], w: World) {
     seen.push(body);
     if (flying >= IN_FLIGHT) return route.fulfill({ status: 429, body: "busy\n" });
     flying += 1;
+    const game = body.operation === "admin" && ["games", "account_games"].includes(body.request?.action ?? "");
+    if (game) {
+      w.gamesFlying += 1;
+      w.gamesMost = Math.max(w.gamesMost, w.gamesFlying);
+    }
     try {
       await new Promise((resolve) => setTimeout(resolve, HELD));
       await answered(route, body, w);
     } finally {
       flying -= 1;
+      if (game) w.gamesFlying -= 1;
     }
   };
 }
@@ -589,10 +688,10 @@ export async function tabs(page: Page, from: Locator, stops: Locator[]) {
 }
 
 /** The administration's rubrics in the area's navigation, in their order: the way back to the account, then its pages by what they are for. */
-export const NAV = ["Your account", "Overview", "Audit log", "Accounts", "Reset a login", "Legacy accounts", "Reported pictures", "Gateways", "AI players", "Assistant", "Reports", "Feedback tokens"];
+export const NAV = ["Your account", "Overview", "Audit log", "Accounts", "Ranked games", "Reset a login", "Legacy accounts", "Reported pictures", "Gateways", "AI players", "Assistant", "Reports", "Feedback tokens"];
 /** Where each of them leads, in the same order. */
 export const NAV_PATHS = [
-  "/en/account", "/en/account/admin/overview", "/en/account/admin/audit", "/en/account/admin/users", "/en/account/admin", "/en/account/admin/legacy",
+  "/en/account", "/en/account/admin/overview", "/en/account/admin/audit", "/en/account/admin/users", "/en/account/admin/games", "/en/account/admin", "/en/account/admin/legacy",
   "/en/account/admin/pictures", "/en/account/admin/gateways", "/en/account/admin/ai", "/en/account/admin/assistant", "/en/account/admin/feedback", "/en/account/admin/feedback-tokens",
 ];
 /** The area's navigation where it shows the administration's rubrics, which only an administrator's does: the page holds them for everyone, and the style sheet shows them once Central said who asks. */

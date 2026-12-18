@@ -4,7 +4,8 @@
 //! stays unique; the audit keeps both), the administrator role (neither for
 //! a reserved account nor for one's own), and the way to a reset code,
 //! which is the reset code's own page opened at this account. Below, the
-//! gateways it registered and its latest twenty audit events.
+//! gateways it registered, its latest twenty audit events and its finished
+//! ranked games (`games::section`), read once the account is.
 
 use central_api::admin::{AccountState, AdminAnswer, AdminRequest};
 use leptos::prelude::*;
@@ -411,6 +412,10 @@ pub fn page(cx: Cx, id: [u8; 16]) -> impl IntoView {
     };
     // Effects run in the browser only: the server renders "loading".
     Effect::new(move |_| a.read());
+    // its ranked games once the account is read, and not again when a
+    // change reads it afresh
+    let ready = Memo::new(move |_| matches!(load.get(), Load::Ready(_)));
+    let games = move || ready.get().then(|| super::games::section(cx, id));
     view! {
         {a.flow.notes()}
         {move || match load.get() {
@@ -427,6 +432,7 @@ pub fn page(cx: Cx, id: [u8; 16]) -> impl IntoView {
             .into_any(),
             Load::Ready(detail) => detail_view(&a, &detail),
         }}
+        {games}
     }
 }
 

@@ -15,6 +15,7 @@ const PAGES = [
   ["/en/account/admin/overview", "Administration"],
   ["/en/account/admin/users", "Accounts"],
   [`/en/account/admin/users/${"0a".repeat(16)}`, "An account"],
+  ["/en/account/admin/games", "Ranked games"],
   ["/en/account/admin/gateways", "Gateways"],
   ["/en/account/admin/audit", "Audit log"],
   ["/en/account/admin/legacy", "Legacy accounts"],
@@ -232,7 +233,7 @@ test("German holds at 320 px", async ({ page }) => {
   await open(page, w, "/de/account/admin/overview");
   await expect(page.locator("h1")).toHaveText("Administration");
   const links = nav(page).getByRole("link");
-  await expect(links).toHaveText(["Dein Account", "Übersicht", "Protokoll", "Accounts", "Anmeldung zurücksetzen", "Alte Konten", "Gemeldete Bilder", "Gateways", "KI-Spieler", "Assistent", "Berichte", "Feedback-Tokens"]);
+  await expect(links).toHaveText(["Dein Account", "Übersicht", "Protokoll", "Accounts", "Ranked-Partien", "Anmeldung zurücksetzen", "Alte Konten", "Gemeldete Bilder", "Gateways", "KI-Spieler", "Assistent", "Berichte", "Feedback-Tokens"]);
   await expect(page.locator(".admin-tiles .admin-figure-label")).toHaveText([
     "Accounts", "Wartet auf Freigabe", "Offene Meldungen", "Gateways in der Liste", "KI-Spieler", "Assistent", "Administratoren", "Noch umzuziehen",
   ]);

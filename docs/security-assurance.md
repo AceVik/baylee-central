@@ -122,6 +122,12 @@ history from Central's own record ([administration](administration.md#ranked-gam
    matches leave the survivor's list and the receipts with them. The SDK
    suite refuses both questions on the native listener and to a person,
    and serves them to an administrator's browser session.
+   The website's pages (`browser/e2e-site/admin-games.spec.ts`, against a
+   stand-in Central): no period Central would refuse is sent; the pages are
+   asked one at a time, never two at once, a short page goes on by itself
+   and ten offer more; refusals, lost answers and a lost role are said, and
+   trying again goes on where the list stopped; the pages pass axe in both
+   schemes and hold at 320 px.
 
 ## The service's profile and profiles per release, 4 December 2026
 

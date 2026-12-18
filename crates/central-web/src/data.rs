@@ -673,6 +673,10 @@ pub enum Section {
     /// The only address with a part the visitor chooses: [`Section::slug`]
     /// gives its list's, and `Page::path` adds the id.
     AdminUser([u8; 16]),
+    /// `/account/admin/games`: every finished ranked game of a period, by
+    /// format and by who sat at the table (Central's
+    /// `docs/administration.md` §"Ranked games").
+    AdminGames,
     /// `/account/admin/gateways`: the registered gateways, their approval
     /// and their tokens.
     AdminGateways,
@@ -720,7 +724,7 @@ impl Section {
     /// Every section with a fixed address: the navigation's and the
     /// administration's. One account's page (`AdminUser`) has an address
     /// per account and is read by [`Section::account_page`] apart.
-    pub const ROUTED: [Section; 20] = [
+    pub const ROUTED: [Section; 21] = [
         Section::Home,
         Section::Chat,
         Section::Contacts,
@@ -732,6 +736,7 @@ impl Section {
         Section::Admin,
         Section::AdminOverview,
         Section::AdminUsers,
+        Section::AdminGames,
         Section::AdminGateways,
         Section::AdminAudit,
         Section::AdminLegacy,
@@ -758,6 +763,7 @@ impl Section {
             Section::Admin => "account/admin",
             Section::AdminOverview => "account/admin/overview",
             Section::AdminUsers | Section::AdminUser(_) => "account/admin/users",
+            Section::AdminGames => "account/admin/games",
             Section::AdminGateways => "account/admin/gateways",
             Section::AdminAudit => "account/admin/audit",
             Section::AdminLegacy => "account/admin/legacy",
@@ -779,6 +785,7 @@ impl Section {
                 | Section::AdminOverview
                 | Section::AdminUsers
                 | Section::AdminUser(_)
+                | Section::AdminGames
                 | Section::AdminGateways
                 | Section::AdminAudit
                 | Section::AdminLegacy
@@ -967,7 +974,7 @@ mod tests {
         assert_eq!(Section::account_page(&format!("account/users/{hex}")), None);
         // the administration's pages say so; the area's own do not
         let admin = Section::ROUTED.iter().filter(|s| s.admin()).count();
-        assert_eq!(admin, 10);
+        assert_eq!(admin, 11);
         assert!(Section::AdminUser(id).admin());
         assert!(Section::ALL.iter().all(|s| !s.admin()));
         assert_eq!(Section::AdminUser(id).slug(), Section::AdminUsers.slug());

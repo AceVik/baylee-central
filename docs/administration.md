@@ -448,6 +448,28 @@ sorts the few. Two partial indexes on `(account_a, id)` and `(account_b, id)`
 where the match is finished were tried and gave the same times, so they were
 left out.
 
+**The pages** (`islands/admin/games.rs`). `/{lang}/account/admin/games`, under
+"People" in the menu after the accounts, opens on the last 30 days, every
+format and everyone. The filter has a format, who sat at the table, and the
+first and last day (UTC days, both included, at most 366); a period Central
+would refuse is said beside the fields and never sent. Below the filter, the
+games: when each ended (in the browser's time zone), the format, both seats
+with the player's handle linked to their page here or an AI player's badge,
+how it ended for each and their Elo change, about how long it took, the
+host's origin and how it was made (the queue, an AI's fill-in or the
+carousel). One account's page has the same list for that account alone,
+read once the account is (and not again when a change reads the account
+afresh): its opponent, its result and Elo change. Both say that casual games
+never reach Central and that the gateway's own administration shows them.
+The page asks for a page of games, waits for it, and asks for the next only
+then: one request at a time, never several at once. Where Central answers
+a short page (its 10,000 matches read held few that the filter keeps), the
+page goes on by itself, at most ten requests in a row, until it holds 50
+games or the period's start; then "Show more" goes on below, the keyboard at
+the first new game. Ten short pages that found nothing say so and offer to
+search further. A read that fails keeps what was shown and is tried again
+from where it stopped; a role that is gone is said as such.
+
 **Before it goes live:** the privacy notice says that administrators read
 the ranked history (its § 6). The draft is a pull request of its own and
 waits for the owner's approval; `legal/` is unchanged here.
