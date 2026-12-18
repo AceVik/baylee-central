@@ -1,5 +1,5 @@
-<!-- version: draft -->
-<!-- updated: 2026-12-17 -->
+<!-- version: 2026-12-18 -->
+<!-- updated: 2026-12-18 -->
 
 # Baylee Central privacy policy
 
@@ -51,7 +51,8 @@ data protection officer, as none is required.
 - **The versions of our terms and of the terms of the gateways you play on that you accepted, with the time** – proof of acceptance, showing new versions. *Art. 6(1)(b) and (c) GDPR*
 - **Listed gateways, their addresses, description and administrators** – gateway directory and management. *Art. 6(1)(b) GDPR*
 - **Bug reports you send, with the attachments you leave ticked** (directly or through a gateway) – finding and fixing bugs. When we review a forwarded report, the sender appears under a pseudonym only the gateway can generate. The gateway does not add your name, e-mail address or IP address. An attached game record identifies seats by number and names nobody. What you write into the text yourself and a ticked window picture (it can show other players' names) go as you send them. *Art. 6(1)(f) GDPR (our interest in a game without bugs)*
-- **Bughunter** – To count your bug reports towards this badge, the official gateway also sends a session identifier and a submission identifier when you file a report while signed in. Central uses these to attribute the submission to your account. We count each bug report attributed this way once, starting at midnight on 1 January 2027, Berlin time. The time Central receives the report determines whether it counts. With your permission, we can use your confirmed 2026 bug report total as a starting count and for rewards. For this purpose we store only the confirmed total and its release time against your account. We verify attribution using your information, report text and any attached screenshots. A fingerprint stored with the report lets us recognise repeat deliveries. We store a different fingerprint with your account for each counted submission, without the report text, report ID or timestamp. Your first counted report earns you the badge.
+- **Bughunter badge:** When you report a bug in the game (a report of the kind "Bug") while signed in with your Baylee Central account and playing through the official gateway, the game tells you before sending, and the gateway also sends a session identifier and an identifier for this submission. Central uses them to attribute the submission to your account. Each submission attributed this way that reaches Central from 1 January 2027, 00:00 Berlin time, counts once, even if it is delivered repeatedly; what decides is when it reaches Central. Central does not count reports received earlier. The report carries a fingerprint so that repeat deliveries are recognised. With your account we store a different fingerprint for each counted submission, without the report text, report number or time. The badge shows the number of counted submissions together with a starting count for 2026 (next point); you earn it with the first. – keeping and showing the badge. *Art. 6(1)(b) GDPR*
+- **Bughunter starting count for 2026:** Only at your request do we enter, once, the number of your confirmed bug reports from 2026 as a starting count for the Bughunter badge; to do so we check the attribution using your information, the report texts and any attached screenshots. For this we store with your account only this starting count and the time from which it applies, at the earliest 1 January 2027, 00:00 Berlin time. A starting count once entered stays: it is neither raised nor changed and is deleted only with your account. It counts towards the badge and alone unlocks the two rewards for 2026: a sleeve from one and a playmat from ten confirmed reports. – recognising your bug reports from 2026.
 - **Crash reports, if you allowed them** – finding and fixing crashes. *Art. 6(1)(a) GDPR (consent, which you can withdraw at any time in the settings)*
 - **Messages sent with the website's contact form** (the text; name and e-mail address only if you give them; language; time) – answering you. *Art. 6(1)(f) GDPR*
 - **Anonymous usage count:** during an offline game the client sends, once a minute, a random identifier it makes for that game alone to the feedback service at feedback.baylee.app, which we also run; nothing else, no account or device identifier and nothing about the game. The service keeps the identifier in memory only and forgets it 150 seconds after the last beat; it counts your IP address for one hour, in memory only, to limit abuse, and does not store it – counting how many people play offline. *Art. 6(1)(f) GDPR (our interest in knowing how much is played offline)*; on by default, switched off in the client under Settings → Privacy & Data → "Send anonymous usage count", objection under section 8a.
@@ -186,8 +187,8 @@ only after you choose to enable notifications; OS/browser settings can block del
   ranked play (section 3). Your opponent in a ranked game sees your display
   name and tag.
   If your player profile is public, anyone can see your Bughunter badge
-  and bug report count there. The reports themselves do not appear on
-  your profile.
+  and its count there (counted submissions and starting count together).
+  The reports themselves do not appear on your profile.
   In Tower Echoes, other players play against your echo, that is, against
   your deck and equipment before one of your duels, if you agreed to that
   when you started the run.
@@ -273,8 +274,8 @@ you sign in there or entrust a ranked game to them is your decision.
 - Bug and crash reports are deleted once the bug is dealt with, after three
   years at the latest.
 - We delete the fingerprint in the bug report with the report. The
-  separate Bughunter fingerprints, count and badge stay until you
-  delete your account.
+  separate Bughunter fingerprints, the 2026 starting count with its time,
+  the count and the badge stay until you delete your account.
 - Contact form messages are deleted 90 days after they are dealt with, a
   year after they arrived at the latest.
 - The anonymous usage count forgets a game 150 seconds after its last sign
