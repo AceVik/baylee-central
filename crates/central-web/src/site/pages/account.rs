@@ -64,6 +64,7 @@ fn section_name(lang: Lang, section: Section) -> (&'static str, &'static str) {
         Section::AdminOverview => (words::account_admin(lang), icons::LAYOUT_DASHBOARD),
         Section::AdminUsers => (words::admin_accounts(lang), icons::USERS),
         Section::AdminUser(_) => (words::admin_account(lang), icons::USER),
+        Section::AdminGames => (words::admin_games_title(lang), icons::SWORDS),
         Section::AdminGateways => (words::gw_title(lang), icons::SERVER),
         Section::AdminAudit => (words::admin_audit(lang), icons::HISTORY),
         Section::AdminLegacy => (words::admin_legacy(lang), icons::FILE_ARCHIVE),
@@ -223,6 +224,7 @@ fn admin_groups(lang: Lang, section: Section) -> Vec<NavGroup> {
             words::admin_nav_people(lang),
             vec![
                 link(Section::AdminUsers, words::admin_accounts(lang)),
+                link(Section::AdminGames, words::admin_games_title(lang)),
                 link(Section::Admin, words::admin_reset_title(lang)),
                 link(Section::AdminLegacy, words::admin_legacy(lang)),
                 link(Section::AdminPictures, words::admin_nav_pictures(lang)),

@@ -106,7 +106,8 @@ test("an account, its facts, its gateways and its audit events; copying its sign
   await expect(page.locator("html")).toHaveAttribute("data-islands", "ready");
   await expect(page.locator("h1")).toHaveText("An account");
   await expect(page.locator("#admin-user-title")).toHaveText("Erika#1a2b");
-  expect(asked(seen).at(-1)).toEqual({ action: "account", account: ID.erika });
+  // the account's read; its ranked games follow it (admin-games.spec.ts)
+  expect(asked(seen).findLast((r) => r?.action !== "account_games")).toEqual({ action: "account", account: ID.erika });
   const facts = page.locator("section[aria-labelledby=admin-user-title] dl.facts");
   await expect(facts.locator("dt")).toHaveText([
     "Sign-in name", "Id", "Tag", "Account", "State", "Created", "Last sign-in", "Recovery code", "Role",

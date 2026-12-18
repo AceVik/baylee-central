@@ -34,6 +34,7 @@ mod ai;
 mod assistant;
 mod audit;
 mod common;
+mod games;
 mod gateways;
 mod legacy;
 mod overview;
@@ -1293,6 +1294,7 @@ pub fn area(
         Section::AdminOverview => overview::page(cx).into_any(),
         Section::AdminUsers => users::page(cx).into_any(),
         Section::AdminUser(account) => user::page(cx, account).into_any(),
+        Section::AdminGames => games::page(cx).into_any(),
         Section::AdminGateways => gateways::page(cx).into_any(),
         Section::AdminAudit => audit::page(cx).into_any(),
         Section::AdminLegacy => legacy::page(cx).into_any(),

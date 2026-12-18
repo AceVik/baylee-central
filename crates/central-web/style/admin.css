@@ -890,6 +890,10 @@
    containment): a table wider than the page scrolls in it, and never
    widens the column around it */
 .admin-table {
+  /* the containing block of what a cell hides for a screen reader (an AI
+     badge's words), so its own scrolling holds that too and the page
+     grows no wider */
+  position: relative;
   contain: inline-size;
   overflow-x: auto;
   margin-block-start: var(--space-3);
