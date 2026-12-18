@@ -134,6 +134,30 @@ fn asked(http: &Http, player: &Session) {
         )
     );
     room_proposal(http, player);
+    game_log_advice(http, player);
+}
+
+fn game_log_advice(http: &Http, player: &Session) {
+    use central_api::assistant::LogAsk;
+    let log = LogAsk {
+        prompt: "test-warning".into(),
+        lines: vec!["P1 passed".into()],
+    };
+    for (ask, remaining) in [(Ask::GameLog(log.clone()), 25), (Ask::BugReview(log), 24)] {
+        let Started::Job { job, .. } = player
+            .assistant_ask(http, Tier::Low, Language::De, ask.clone())
+            .unwrap()
+        else {
+            panic!("no log job started")
+        };
+        let (answer, left) = settled(http, player, job, &ask);
+        assert_eq!(left, remaining);
+        assert!(answer.check(&ask).is_ok());
+        let (Answer::GameLog(plan) | Answer::BugReview(plan)) = answer else {
+            panic!("not log advice")
+        };
+        assert_eq!(plan.misunderstanding, remaining == 24);
+    }
 }
 
 fn room_proposal(http: &Http, player: &Session) {
