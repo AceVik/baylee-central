@@ -1,30 +1,5 @@
 # The assistant
 
-## Structured log explanations
-
-Native signed-in clients can opt into `log_explanation` only when the
-session offer includes it. Legacy tasks and their wire shapes stay unchanged.
-Central binds every user and event reference to one English Oracle entry,
-printing ID and finish before charging. A missing catalog entry, invalid
-finish or unavailable English text declines the whole request. No client
-field can replace the catalog. See [operations](operations.md#assistant-card-catalog).
-
-The provider sees one fenced JSON document. The catalog contains the
-canonical tuple, English name and English Oracle text. Input links use
-compact indexes into that catalog. One-based event numbers include turn and
-phase. Output links must repeat an exact tuple from the request. Marks are
-inclusive ranges over this one excerpt with a fixed presentation kind.
-Only Central supplies the image allowlist. A provider attempting to grant
-image access gets an unreadable result. Restricted cards remain usable as
-text. The model has no commands, tools or report action.
-
-Windows cover three through nine turns, at most 100 events and 12,000 event
-characters, 32 distinct tuples and a 128 KiB serialized evidence ceiling.
-The client can respond to a bounded request for earlier turns with a fresh
-metered ask. Neither the provider nor Central reads game history itself.
-All observations remain untrusted. A valid printing reference proves
-catalog membership only, never ownership or facts about a game.
-
 *Design pass of 2 December 2026. The implementation passes and the
 adversarial pass are recorded at the end as they run.*
 
@@ -97,7 +72,7 @@ Invariants:
    the database, bound to the host it was entered for, and leaves Central
    only in the `Authorization` header of a call to that host (§8).
 
-## Game explanations and voluntary report reviews
+## Game explanations and voluntary report reviews (18 December 2026)
 
 The existing session offer adds `game_log` and `bug_review`. Older
 clients ignore unknown tasks. A client must see the specific task offered
@@ -130,6 +105,37 @@ confusion, hostile log lines, malformed model answers and both provider
 dialects. The native session fixture checks remaining quota after each
 request. With the development fake only, include `test-warning` in a
 draft to simulate a warning. A normal question never sets the flag.
+
+## Structured log explanations (18 December 2026)
+
+Native signed-in clients can opt into `log_explanation` only when the
+session offer includes it. Legacy tasks and their wire shapes stay unchanged.
+Central binds every user and event reference to one English Oracle entry,
+printing ID and finish before charging. A missing catalog entry, invalid
+finish or unavailable English text declines the whole request as not
+offered, at no charge; tokens, emblems, digital and art-series printings
+and languages outside the card search's are not in the catalog, so a
+client leaves them unlinked. No client field can replace the catalog. See
+[operations](operations.md#assistant-card-catalog).
+
+The provider sees one fenced JSON document. The catalog contains the
+canonical tuple, English name and English Oracle text. Input links use
+compact indexes into that catalog. One-based event numbers include turn and
+phase. Output links must repeat an exact tuple from the request. Marks are
+inclusive ranges over this one excerpt with a fixed presentation kind.
+Only Central supplies the image allowlist. A provider attempting to grant
+image access gets an unreadable result. Restricted cards remain usable as
+text. The model has no commands, tools or report action.
+
+Windows cover three through nine turns, at most 100 events and 12,000 event
+characters, 32 distinct tuples and a 128 KiB serialized evidence ceiling.
+The client can respond to a bounded request for earlier turns with a fresh
+metered ask. Neither the provider nor Central reads game history itself.
+All observations remain untrusted. A valid printing reference proves
+catalog membership only, never ownership or facts about a game. Like a
+deck, a structured explanation may write at least 4,096 tokens and take
+at least 60 seconds whatever its tier (§5): its answer and its excerpt
+are longer than a filter's, and a cut-off answer is still charged.
 
 ## Waiting-room host proposals (12 December 2026)
 
@@ -349,7 +355,7 @@ them, which a deploy causes and nothing else. The limits are settings
 | Requests in all per UTC day | 2,000 | 0 to 1,048,576 |
 | Tokens out per call | 2,048, 4,096, 8,192 by tier | 256 to 131,072 |
 | Time per call | 20, 45, 90 s by tier | 5 to 1,024 s |
-| A deck job, at least | 4,096 tokens, 60 s | within the two above |
+| A deck job or a structured log explanation, at least | 4,096 tokens, 60 s | within the two above |
 | Jobs held, running and finished | 256 | fixed |
 
 The ranges were widened on 4 December 2026 (owner: higher limits; migration
