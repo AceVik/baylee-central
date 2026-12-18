@@ -113,7 +113,11 @@ Central keeps already, and counts of active people that the sweep keeps
    per day and format with void and fill-in, the person's result against
    the AI, a league and a player still placing counted as unranked, a host
    of its own, durations); the answer holds no account's id bytes, name or
-   login.
+   login. The browser suite (`admin-stats.spec.ts`): one read per period
+   and per refresh, the figures and tables made only of the answer's
+   counts with no link to any account, the empty states, a failed read
+   and a lost role, German forms, and axe in both colour schemes and at
+   320 px.
 
 ## Ranked games in the administration, 18 December 2026
 

@@ -781,6 +781,26 @@
   animation: send-turn 0.8s linear infinite;
 }
 
+/* the statistics' period beside its button: the field takes what it needs,
+   and the button sits on the field's line */
+.admin-stats-top {
+  align-items: end;
+  justify-content: start;
+}
+
+.admin-stats-top .field {
+  flex: 0 1 16rem;
+  margin: 0;
+}
+
+/* a retention cell: the count, and its share of the week's accounts
+   under it */
+.admin-stats-share {
+  display: block;
+  color: var(--ink-faint);
+  font-size: var(--text-xs);
+}
+
 /* The way to the work is the card's foot, and the whole card leads there:
    the link reaches over it. Under the pointer the card's edge warms, its
    glyph with it, and the arrow goes a step ahead. */

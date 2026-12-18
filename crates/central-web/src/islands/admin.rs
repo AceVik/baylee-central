@@ -39,6 +39,7 @@ mod gateways;
 mod legacy;
 mod overview;
 pub(super) mod parts;
+mod stats;
 mod tokens;
 mod user;
 mod users;
@@ -1295,6 +1296,7 @@ pub fn area(
         Section::AdminUsers => users::page(cx).into_any(),
         Section::AdminUser(account) => user::page(cx, account).into_any(),
         Section::AdminGames => games::page(cx).into_any(),
+        Section::AdminStats => stats::page(cx).into_any(),
         Section::AdminGateways => gateways::page(cx).into_any(),
         Section::AdminAudit => audit::page(cx).into_any(),
         Section::AdminLegacy => legacy::page(cx).into_any(),
