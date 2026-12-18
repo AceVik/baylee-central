@@ -43,7 +43,9 @@ test("without the role every page of the administration says so, has no navigati
     await expect(page.locator(".frame-nav").getByRole("link", { name: "Profile", exact: true })).toBeVisible();
     // (the language menu names the page itself in each language)
     await expect(page.locator(".frame a[href*='/account/admin']:visible")).toHaveCount(0);
-    await expect(page.locator("table, .admin-figures, .admin-gws, form")).toHaveCount(0);
+    await expect(page.locator(":is(table, .admin-figures, .admin-gws, form):not(.admin-only *)")).toHaveCount(0);
+    // what the server renders for administrators beside the island (the download counts under the statistics) stays hidden
+    await expect(page.locator(".admin-only:visible")).toHaveCount(0);
   }
   // the browser's note that an administrator is signed in grants nothing: written by hand, the page says the same, and the island takes it away
   await page.evaluate(() => localStorage.setItem("baylee-central-admin", "1"));

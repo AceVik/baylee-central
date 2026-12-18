@@ -1600,8 +1600,26 @@
 }
 
 .dl-counts-every > summary {
-  inline-size: fit-content;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: var(--target);
   color: var(--title);
   font-weight: 600;
   cursor: pointer;
+  list-style: none;
+}
+
+.dl-counts-every > summary::-webkit-details-marker {
+  display: none;
+}
+
+.dl-counts-every > summary::before {
+  content: "▸";
+  color: var(--ink-faint);
+  transition: transform var(--dur-fast) ease;
+}
+
+.dl-counts-every[open] > summary::before {
+  transform: rotate(90deg);
 }

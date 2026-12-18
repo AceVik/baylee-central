@@ -24,6 +24,13 @@ test("the last 30 days: figures, games by format, leagues, hosts and retention, 
   expect(reads(seen)).toEqual([{ action: "statistics", days: 30 }]);
   await expect(page.locator(".admin-lead")).toContainText("Nothing here names an account.");
   await expect(page.getByText(/Casual games never reach Baylee Central/)).toBeVisible();
+  // under the island, the client's downloads as the server read them (tests/data/downloads.json), every release open
+  const downloads = page.locator(".admin-downloads");
+  await expect(downloads).toBeVisible();
+  await expect(downloads).toContainText("downloads, not people");
+  await expect(downloads.locator("details[open] tfoot th, details[open] tfoot td")).toHaveText(
+    ["All releases", "4,034", "100", "4,134", "1,989", "51", "2,040", "875", "16", "891", "7,065"],
+  );
   // the figures
   await expect(figures.nth(0)).toContainText("Accounts1,234People's accounts now; AI players beside them: 7");
   await expect(figures.nth(1)).toContainText("New accounts10");
