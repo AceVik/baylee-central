@@ -287,14 +287,16 @@ fn hero_shot(cx: &Context<'_>) -> Option<impl IntoView + use<>> {
 /// What the newest releases brought: an icon, a title, its words, the
 /// guide that tells more, and where a recording of it was made, its name
 /// (`shot-<name>` in Baylee's `web/site/img/`), its alt text and whether it
-/// shows card images (which then need their credit beside it). A card draws
-/// its recording only when the build has it; until then it is words alone.
+/// shows card images (which then need their credit beside it), and a
+/// painting of ours it shows until then. A card draws its recording only
+/// when the build has it; until then its painting, or its words alone.
 type News = (
     &'static str,
     fn(Lang) -> &'static str,
     fn(Lang) -> &'static str,
     (Page, &'static str),
     Option<(&'static str, fn(Lang) -> &'static str, bool)>,
+    Option<&'static super::Art>,
 );
 
 pub const NEWS: [News; 5] = [
@@ -304,6 +306,7 @@ pub const NEWS: [News; 5] = [
         words::new_adventure,
         (Page::Features, "#features-adventure"),
         Some(("adventure", words::new_adventure_alt, false)),
+        Some(&super::STARHAVEN),
     ),
     (
         icons::LAYOUT_DASHBOARD,
@@ -311,6 +314,7 @@ pub const NEWS: [News; 5] = [
         words::new_table,
         (Page::Features, "#features-table"),
         Some(("table-entrance", words::new_table_alt, true)),
+        None,
     ),
     (
         icons::LAYERS,
@@ -318,12 +322,14 @@ pub const NEWS: [News; 5] = [
         words::new_cosmetics,
         (Page::Features, "#features-table"),
         Some(("sleeves-playmats", words::new_cosmetics_alt, false)),
+        None,
     ),
     (
         icons::BOT,
         words::new_mana_title,
         words::new_mana,
         (Page::Features, "#features-table"),
+        None,
         None,
     ),
     (
@@ -332,11 +338,12 @@ pub const NEWS: [News; 5] = [
         words::new_speed,
         (Page::Technology, "#technology-pgo"),
         None,
+        None,
     ),
 ];
 
 /// What a news card's recording is drawn at (`home.css`, `.news`).
-pub const NEWS_SHOT_SIZES: &str = "(max-width: 700px) 92vw, (max-width: 1100px) 46vw, 24rem";
+pub const NEWS_SHOT_SIZES: &str = "(max-width: 600px) 92vw, min(46vw, 36rem)";
 
 /// A news card's recording, where the build has it: both widths of both
 /// formats, at one scale and with nothing on it, as the hero's.
@@ -377,13 +384,27 @@ fn news(cx: &Context<'_>) -> impl IntoView + use<> {
     let mut carded = false;
     let cards = NEWS
         .iter()
-        .map(|(glyph, title, text, (page, fragment), shot)| {
-            let picture = shot.and_then(|(name, alt, _)| news_shot(assets, lang, name, alt));
-            let has = picture.is_some();
+        .map(|(glyph, title, text, (page, fragment), shot, art)| {
+            let recording = shot.and_then(|(name, alt, _)| news_shot(assets, lang, name, alt));
+            let has = recording.is_some();
+            // until its recording is made, a card may show a painting of ours
+            let painting = (!has).then_some(*art).flatten();
+            let class = match (has, painting.is_some()) {
+                (true, _) => "glass has-shot",
+                (false, true) => "glass reveal has-art",
+                (false, false) => "glass reveal",
+            };
+            let picture = match (recording, painting) {
+                (Some(recording), _) => Some(recording.into_any()),
+                (None, Some(art)) => Some(
+                    super::art_picture(assets, lang, art, NEWS_SHOT_SIZES, "news-shot news-art").into_any(),
+                ),
+                (None, None) => None,
+            };
             // the credit stands under the cards once one shows card images
             carded |= has && shot.is_some_and(|(_, _, cards)| cards);
             view! {
-                <li class=if has { "glass has-shot" } else { "glass reveal" }>
+                <li class=class>
                     {picture}
                     <div class="news-body">
                         <div class="feat-head">{feature_icon_lucide(glyph)}<h3>{title(lang)}</h3></div>

@@ -803,3 +803,25 @@ h2.count {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
+
+/* ---- a painting of ours under a guide's heading --------------------------- */
+
+/* The Adventure world, the Tower and the ranked arena (the owner's yes of
+   18.12.2026, docs/assets-sunlight.md): the column's width at its own
+   shape, a quiet frame, fetched once it comes near. */
+.guide-figure {
+  margin: 0.4rem 0 1.1rem;
+}
+
+.guide-art,
+.guide-art img {
+  display: block;
+}
+
+.guide-art img {
+  inline-size: 100%;
+  block-size: auto;
+  border: 1px solid var(--edge-soft);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow);
+}

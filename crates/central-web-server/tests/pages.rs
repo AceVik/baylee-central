@@ -2787,3 +2787,29 @@ async fn every_page_leads_home_and_the_start_page_is_the_answer() {
             .any(|line| line == "Disallow: /" || line == "Disallow: /en/")
     );
 }
+
+/// The start page's `x-default` is the root that chooses the reader's
+/// language (owner, 18.12.2026); every other page's stays its English one.
+#[tokio::test]
+async fn the_start_page_s_x_default_is_the_root_that_chooses_the_language() {
+    let app = app(true);
+    for lang in Lang::ALL {
+        let (_, _, home) = get(&app, &format!("/{}/", lang.code()), &[]).await;
+        assert!(
+            home.contains(
+                "<link rel=\"alternate\" hreflang=\"x-default\" href=\"https://baylee.app/\""
+            ),
+            "{lang:?}"
+        );
+        let (_, _, faq) = get(&app, &format!("/{}/faq", lang.code()), &[]).await;
+        assert!(
+            faq.contains(
+                "<link rel=\"alternate\" hreflang=\"x-default\" href=\"https://baylee.app/en/faq\""
+            ),
+            "{lang:?}"
+        );
+    }
+    let (status, headers, _) = get(&app, "/", &[]).await;
+    assert_eq!(status, StatusCode::FOUND);
+    assert_eq!(headers["vary"], "Accept-Language");
+}

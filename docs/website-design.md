@@ -871,6 +871,11 @@ first three take a recording each once one is made (`shot-adventure`,
 stands under the cards when one of them shows card images (the table's
 entrance; Adventure and the gallery of sleeves and playmats have none).
 These cards have no sheen, and one with a recording does not fade in.
+Adventure's card lies across the row and shows a painting of
+Starhaven (`img/art-starhaven-*`) until its recording is made; the
+features page's Adventure, Challenges and Ranked parts and the minigames
+guide's Tower part stand a painting of ours under their heading (owner,
+18.12.2026; `docs/assets-sunlight.md`).
 
 ## Scrollbars, text smoothing and the download
 

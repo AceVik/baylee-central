@@ -94,3 +94,59 @@ ffmpeg -i baylees-world.png -i baylee-logo.png -filter_complex \
 
 Result: 189 KiB, SHA-256
 `ff91f6a7ecfb47d82100b9184eac90fb84f661d17fa108ea801278c04a6d3dd3`.
+
+## Game art on the website — 18 December 2026
+
+The owner's yes of 18 December 2026 (through the PM): the game's own
+paintings (the Adventure world's maps and regions, the Tower scenes, the
+ranked arena and the rank artwork), the Higgsfield world art included, may
+be shown on the website; Baylee's `docs/legal.md` records it beside the
+Higgsfield entry. Four of them stand on the site: Adventure's card in "New
+in Baylee" on the start page (Starhaven, until its recording is made) and
+under the features page's Adventure, Challenges and Ranked parts and the
+minigames guide's Tower part. None shows a card, a card's art, a logo or
+anything of Wizards of the Coast's, and none needs a credit.
+
+All sources were read from Baylee's `crates/baylee-client/assets/` at
+commit `5d1a315232` (0.4.2-beta.o1) with `git show`:
+
+| Website files | Source | What, and where its provenance is |
+| --- | --- | --- |
+| `assets/img/art-starhaven-{320,510}.{avif,webp}` | `world/regions.png` (1020 × 1020, SHA-256 `412e771993d16de8ad0e421363f6289b494e26dae49242d03e3a5f74671b0d4e`), its middle-right 510 × 340 cell (`crop=510:340:510:340`), High Town in Starhaven | Higgsfield `nano_banana_3`, text only, 17.12.2026, job `af45ecac-76e9-426b-9fc8-5e2a1d59340b`; Baylee `art/baylee/world/starhaven.md` |
+| `assets/img/art-sonnenhain-{600,900}.{avif,webp}` | `world/heartlands.png` (900 × 900, SHA-256 `447d427414ab785ae5c5fdf3bd79d62536217111f36bd30ba40f30f5b836b0fc`), its top 900 × 300 strip (`crop=900:300:0:0`), Sonnenhain | Higgsfield `nano_banana_3`, 17.12.2026, job `5eebe808-3d35-469a-a7cd-b658cc644004`, with the regions sheet as its only reference; `starhaven.md` §"Companion landscapes" |
+| `assets/img/art-tower-{768,1536}.{avif,webp}` | `tower/scenes/tower.png` (1536 × 1024, SHA-256 `51e5e6859161d393a44b0179235b13ba57bb6a3e2e07f3d612725af91e88ccfd`) | the built-in ImageGen tool, text only, 16.11.2026; `crates/baylee-client/assets/tower/scenes/README.md` |
+| `assets/img/art-arena-{768,1536}.{avif,webp}` | `tower/scenes/ranked-arena.png` (1536 × 1024, SHA-256 `6d1284ec446f1508f4560ec9725c81e23ea5e4fa5deedf517b0f1b68ebca1e8c`) | the built-in ImageGen tool, text only, 23.11.2026; the same README §"Ranked arena" |
+
+Only cropping, scaling and format conversion were applied, with FFmpeg
+9.1 (Lanczos), cwebp 1.6.0 and SVT-AV1 4.3.0 (one still frame, 8-bit
+4:2:0; the files carry the `avif` brand):
+
+```bash
+ffmpeg -i SOURCE.png -vf "crop=…" CROPPED.png        # Starhaven and Sonnenhain only
+ffmpeg -i CROPPED.png -vf "scale=WIDTH:-2:flags=lanczos" -frames:v 1 W.png
+cwebp -q 82 -m 6 -metadata none W.png -o art-NAME-WIDTH.webp
+ffmpeg -i W.png -frames:v 1 -c:v libsvtav1 -preset 4 -crf 30 -pix_fmt yuv420p -map_metadata -1 art-NAME-WIDTH.avif
+```
+
+The restrictions recorded with the sources travel with them: they are not
+a stock library to redistribute, and Higgsfield's §5.2(iv) forbids using
+its outputs to train a machine-learning model, which the website does not.
+
+| File | SHA-256 |
+| --- | --- |
+| `art-arena-1536.avif` | `1e36ca889173d8f46d0edb99666ff480dd3b7522e00cd9d5d8d88d529c70146b` |
+| `art-arena-768.avif` | `1bfc0c77758e1033b82fb7d0bd9e8db00645ffe1ca88affaf466dbfdc8d614b1` |
+| `art-sonnenhain-600.avif` | `04e38bb2ccbe32f66a850e92eb613a33e58266b2a97475869eddcdcdaf7e2565` |
+| `art-sonnenhain-900.avif` | `612e951ac280c8c963065fbd7e563d6e1090a4e6a4f19ea783f6076ac158d3f3` |
+| `art-starhaven-320.avif` | `9316d0f1722420df594f56d6babc128332fb3b8bb5b33c10562827d5840e8684` |
+| `art-starhaven-510.avif` | `e2b44dfdb4f9e8e8ff55dcfe6c6544b645f62672f545dc6c1df92abc7d0f3845` |
+| `art-tower-1536.avif` | `1b3c2f8b41b3964ebab46644dbb2d7baddd97ef2e017354106593387d759fb92` |
+| `art-tower-768.avif` | `2773c0ed00aac75ff4bbb3ffc05fb2b74139bad7d1dc2efcaf8094d7e94f681f` |
+| `art-arena-1536.webp` | `2feadf353a827912a66765204de8d746dd39e695ef8da94d7f369486abf5a93a` |
+| `art-arena-768.webp` | `49ada21f049988adfa5f554e5548d4c9bce8193eef97cd47d7fd294c434b8c64` |
+| `art-sonnenhain-600.webp` | `ae1fc9988294a4f38cec44be1cf387137d82abdb3d9d72b2f1ab5bbaa82c743e` |
+| `art-sonnenhain-900.webp` | `4e7a41e153eb29a151d4541d4159fe7cebdbebbd421c0ebd5fde018d2d482a66` |
+| `art-starhaven-320.webp` | `0a8d29a6dcf3877a7573de282b46eeff55a75f879ef5c234c4df2ea3a0928495` |
+| `art-starhaven-510.webp` | `7625b2836104064cb23357feb4a6d855405339ad667c3800d5e8dbe46e2687be` |
+| `art-tower-1536.webp` | `3bd6900f84f7f9a4b7ed05a96ab346a72fade0b6d77aca539eebae5275363c50` |
+| `art-tower-768.webp` | `93f6144a9d88bd2b504177a20136c4a51e66531b16ea02ae51fb66611a6f6b4b` |

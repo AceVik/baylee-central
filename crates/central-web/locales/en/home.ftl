@@ -249,3 +249,8 @@ new-mana-title = The Mana AI pays your costs
 new-mana = A small trained neural network picks which of your lands pay a cost, and the rule-based planner takes over whenever it cannot. It is the default under Settings, Gameplay, Mana payment, and the house AI pays with it at a gateway's tables.
 new-speed-title = Built from the game's own profile
 new-speed = The builds for Windows x64, Linux x64 and Apple silicon are compiled with profile-guided optimisation: about 7 % less processor time for a whole game on a Mac and about 15 % less time per frame on Windows, as measured in November 2026.
+# Paintings of Baylee's own on the start page and the guides (docs/assets-sunlight.md).
+art-starhaven-alt = High Town in Starhaven, a festival city of sandstone and teal domes around a great brass armillary sphere: a painting from Baylee's Adventure world
+art-sonnenhain-alt = Sonnenhain, a canal village with a crystal fountain in golden afternoon light: a painting from Baylee's Adventure world
+art-tower-alt = A dark stone tower under teal storm clouds, a lantern-lit shop at its door: the painting of Baylee's Tower
+art-arena-alt = A round stone table between two chairs in an amphitheatre at blue hour: the painting of Baylee's ranked arena

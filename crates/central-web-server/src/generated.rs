@@ -4,7 +4,7 @@
 use std::fmt::Write as _;
 
 use central_web::data::{Funding, GIVING, Section};
-use central_web::site::{Assets, Page, Snapshot};
+use central_web::site::{Assets, Page, Snapshot, x_default};
 use central_web::words::{self, Lang};
 
 /// `robots.txt`. Every crawler, the ones that gather training data for
@@ -97,7 +97,7 @@ pub fn sitemap(origin: &str, data: &Snapshot) -> String {
                     other.tag()
                 );
             }
-            let href = escape(&format!("{origin}{}", page.path(Lang::En)));
+            let href = escape(&x_default(page, origin));
             let _ = writeln!(
                 out,
                 "    <xhtml:link rel=\"alternate\" hreflang=\"x-default\" href=\"{href}\"/>"
@@ -256,6 +256,9 @@ mod tests {
         let sitemap = sitemap("https://baylee.app", &Snapshot::default());
         assert!(sitemap.contains("<loc>https://baylee.app/de/download</loc>"));
         assert!(sitemap.contains("hreflang=\"x-default\" href=\"https://baylee.app/en/faq\""));
+        // the start page's is the root that chooses the reader's language
+        assert!(sitemap.contains("hreflang=\"x-default\" href=\"https://baylee.app/\""));
+        assert!(!sitemap.contains("hreflang=\"x-default\" href=\"https://baylee.app/en/\""));
         assert!(
             !sitemap.contains("impressum"),
             "the Impressum is not indexed"
