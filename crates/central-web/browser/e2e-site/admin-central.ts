@@ -271,6 +271,20 @@ export const STATISTICS = (days: number) => {
   };
 };
 
+/** Central's country counts (`admin::countries`): by month, newest first, a count below five as `null`. */
+export const COUNTRIES = () => {
+  const now = new Date(NOW * 1000);
+  const month = (back: number) => Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - back, 1) / 86_400_000;
+  return [
+    { month: month(0), country: "AT", event: "sign_in", count: null },
+    { month: month(0), country: "DE", event: "registration", count: 14 },
+    { month: month(0), country: "DE", event: "sign_in", count: 120 },
+    { month: month(0), country: "US", event: "registration", count: null },
+    { month: month(0), country: "ZZ", event: "sign_in", count: 7 },
+    { month: month(1), country: "FR", event: "sign_in", count: 9 },
+  ];
+};
+
 /** A page of games as Central answers it: by the filter or of one account, below the cursor, with where the next begins. */
 function games(w: World, asked: Asked) {
   let found = w.games;
@@ -333,6 +347,8 @@ export type World = {
   statsAsked: number[];
   /** What Central answers for a period of `days` days. */
   statistics: (days: number) => unknown;
+  /** The country counts Central answers (`admin::countries`). */
+  countries: unknown[];
 };
 
 export type AssistantTier = { offered: boolean; effort: "low" | "medium" | "high" | null; max_tokens: number; within_secs: number };
@@ -364,7 +380,7 @@ export const world = (more: Partial<World> = {}): World => ({
   accounts: ACCOUNTS(), gateways: GATEWAYS(), events: EVENTS(), reportTokens: REPORT_TOKENS(), legacy: LEGACY(),
   reports: { statuses: [["new", 4], ["triaged", 2], ["in_progress", 1], ["resolved", 9]], crashes: 2 },
   admin: true, stale: false, as: OWN, gone: false, next: null, failing: {}, aiPlayers: [], assistant: ASSISTANT(), assistantKey: null,
-  games: GAMES(), gamesShort: 0, gamesFlying: 0, gamesMost: 0, statsAsked: [], statistics: STATISTICS, ...more,
+  games: GAMES(), gamesShort: 0, gamesFlying: 0, gamesMost: 0, statsAsked: [], statistics: STATISTICS, countries: COUNTRIES(), ...more,
 });
 
 export type Asked = {
@@ -590,6 +606,8 @@ function admin(w: World, asked: Asked, answer: Answer, done: (other: boolean) =>
       w.statsAsked.push(days);
       return answer({ answer: "statistics", statistics: w.statistics(days) });
     }
+    case "countries":
+      return answer({ answer: "countries", counts: w.countries });
     case "assistant_settings":
       return answer({ answer: "assistant_settings", ...w.assistant });
     case "set_assistant_settings":

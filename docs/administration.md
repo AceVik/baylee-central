@@ -509,8 +509,12 @@ formats.
   password in each week since, and how many such accounts are left today.
 
 **The activity counts** (migration `m20261218_000069_admin_activity`).
-Central keeps only an account's last password sign-in
-(`accounts.last_sign_in_at`, which renewal never moves), so it cannot say
+**Off until the operator turns them on** (`"activity_counts": true` in the
+sweep's migration document), which happens only once the privacy notice
+names them; until then the sweep writes no count and still deletes old
+ones, and the page says the activity is not counted yet. Central keeps only
+an account's last password sign-in (`accounts.last_sign_in_at`, which
+renewal never moves), so it cannot say
 afterwards how many signed in on a day long past. The operator's daily sweep
 therefore writes counts into two tables of their own: `activity_days` (the
 day of the sweep; the people with a password sign-in in the 24 hours and the
@@ -546,3 +550,61 @@ forms, and axe in both colour schemes and at 320 px.
 **Before it goes live:** the privacy notice's draft, a pull request of its
 own for the owner's approval, says what these counts are and how long they
 stay.
+
+## Countries (18 December 2026)
+
+The owner's decision of 18 December 2026: monthly counts of registrations
+and password sign-ins by country, aggregates only, with no link to any
+account. One read on the browser listener, the role checked in its
+transaction, not audited: `Countries` → `Countries { counts }`, the last 25
+months (the running one among them), newest first, each count a month's,
+a country's (ISO 3166-1 alpha-2, `ZZ` for unknown) and an event's
+(`registration`, `sign_in`). **A count of one to four is answered as `null`,
+never as its number** (`admin::countries::Tally`, which refuses to carry a
+number below five), and the page shows it as "< 5". No count is kept by the
+day.
+
+**Where the country comes from.** Central's listener (`central-http`) looks
+the address a request came from up in DB-IP's "IP to Country Lite" table
+(CC BY 4.0), which the operator downloads each month and names in the
+service document ([operations](operations.md#countries)); the table is
+read once at the start into two sorted lists of ranges (IPv4, IPv6) and
+looked up by binary search, in safe Rust and with no new dependency. It
+does so only for a registration (`Register`, the website's) and a password
+sign-in (`LoginFinish`, on either listener), and hands the account service
+the country's two letters alone (`Seen::country`); an IPv6 address is looked
+up by its /64, as the listener counts it. The address never reaches the
+account service or the database for this, and nothing logs it.
+
+**Off until the operator turns it on.** The service document's `countries`
+path is the switch, and it is absent by default: without it nothing is
+looked up and nothing is counted, not even `ZZ`. The operator sets it only
+once the privacy notice that names the counts is deployed (its draft is a
+pull request of its own, for the owner's approval). With the path set, a
+file that cannot be read counts every address as `ZZ`, and the service
+starts all the same.
+
+**Counting.** After a registration or a sign-in succeeded, the account
+service adds one to the month's count of that country and event
+(`country_counts`, migration 000070) outside the request's own transaction;
+a count that cannot be written is lost and refuses nothing. A wrong password
+never reaches the finish. The runtime may add rows and raise a count and
+nothing else (`INSERT (month, country, event, count)`, `UPDATE (count)`);
+the operator's daily sweep deletes the months before the last 25.
+
+
+**The page.** The statistics page (`islands/admin/stats.rs`) reads the
+counts after its statistics, one request after the other, and again on
+refresh; a change of period does not ask for them again. It shows one
+month at a time, the newest first, each country with its registrations
+and sign-ins, the most sign-ins first; a count below five reads "< 5", a
+country without a count for an event 0, and `ZZ` "Unknown (ZZ)". Under
+the table stands DB-IP's attribution, "IP Geolocation by DB-IP", linked to
+<https://db-ip.com>. The browser suite (`admin-stats.spec.ts`) checks the
+rows, their order, "< 5", the month's choice, the attribution, the order
+of the reads and a failed read of the counts beside standing statistics.
+
+
+**Before it goes live:** the privacy notice's draft (its own pull request,
+for the owner's approval) says that the country of an address is looked up
+for these counts and kept only as a count.

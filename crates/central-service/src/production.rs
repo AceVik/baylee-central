@@ -13,8 +13,8 @@ use central_http::{BROWSER_REQUEST_BYTES, BrowserOrigin, DevelopmentServer};
 use central_identity::IdentityService;
 use central_policy::config::Config;
 use central_postgres::{
-    AccountStore, Appointed, LegacyStore, ServerConfig, appoint_admin, connect_server, sweep,
-    sweep_legacy,
+    AccountStore, Appointed, LegacyStore, ServerConfig, appoint_admin, connect_server,
+    sweep_legacy, sweep_with,
 };
 use serde::Deserialize;
 use std::{
@@ -113,6 +113,60 @@ struct Service {
     /// means Liberapay's public figures and nothing else.
     #[serde(default)]
     funding: Option<super::funding::Funding>,
+    /// DB-IP's "IP to Country Lite" CSV, unpacked, for the monthly country
+    /// counts (`docs/operations.md` §"Countries"): an absolute path. It is
+    /// also the switch: absent, nothing is looked up or counted, which is
+    /// the default until the privacy notice names the counts. Given, a file
+    /// that cannot be read counts every address as `ZZ`; the service starts
+    /// all the same.
+    #[serde(default)]
+    countries: Option<String>,
+}
+
+/// Both listeners with the country table at `path` ([`countries`]), or
+/// without one, counting nothing, when no path is set.
+async fn with_countries(
+    server: DevelopmentServer,
+    browser: Option<DevelopmentServer>,
+    path: Option<String>,
+) -> (DevelopmentServer, Option<DevelopmentServer>) {
+    let Some(path) = path else {
+        eprintln!("central: no country table set; nothing is counted by country");
+        return (server, browser);
+    };
+    let countries = countries(path).await;
+    let browser = browser.map(|browser| browser.with_countries(Arc::clone(&countries)));
+    (server.with_countries(countries), browser)
+}
+
+/// The country table at `path`, read off the executor; empty, and said so
+/// on standard error, where it cannot be read.
+async fn countries(path: String) -> Arc<central_http::Countries> {
+    let read = tokio::task::spawn_blocking(move || {
+        let path = std::path::Path::new(&path);
+        if path.is_absolute() {
+            central_http::Countries::read(path)
+        } else {
+            Err(central_http::CountriesUnread::File)
+        }
+    })
+    .await;
+    match read {
+        Ok(Ok(table)) => {
+            eprintln!("central: country table with {} ranges", table.len());
+            Arc::new(table)
+        }
+        Ok(Err(why)) => {
+            eprintln!(
+                "central: the country table was not read ({why}); every address counts as ZZ"
+            );
+            Arc::default()
+        }
+        Err(_) => {
+            eprintln!("central: the country table was not read; every address counts as ZZ");
+            Arc::default()
+        }
+    }
 }
 
 /// What the `funding` block turns on, or Liberapay alone without one. A token
@@ -180,11 +234,19 @@ struct Browser {
     listen: String,
 }
 
-/// An explicit migration run under the separate DDL login.
+/// An explicit migration run under the separate DDL login; the daily sweep
+/// reads the same document.
 #[derive(Deserialize, Zeroize, ZeroizeOnDrop)]
 #[serde(deny_unknown_fields)]
 struct Migration {
     database: Database,
+    /// Whether the sweep counts active people for the administration's
+    /// statistics (migration 000069, `docs/operations.md`
+    /// §"Administration"): off unless `true`, and set only once the
+    /// privacy notice names the counts. Only `--sweep-stdin` reads it.
+    #[serde(default)]
+    #[zeroize(skip)]
+    activity_counts: bool,
 }
 
 /// An administrator to appoint under the migrator login
@@ -357,6 +419,7 @@ async fn serve() -> Result<(), ()> {
         Some(config) => Some(DevelopmentServer::bind(config).await.map_err(|_| ())?),
         None => None,
     };
+    let (server, browser) = with_countries(server, browser, settings.countries.take()).await;
     let store = AccountStore::connect(database).await.map_err(|_| ())?;
     let legacy = match legacy {
         Some(config) => {
@@ -534,7 +597,7 @@ async fn appoint() -> Result<Appointed, ()> {
 /// store no longer needs under the migrator login, which a daily timer runs
 /// (`docs/operations.md`).
 pub(super) async fn run_sweep() -> ExitCode {
-    if let Ok((swept, legacy)) = swept().await {
+    if let Ok((swept, legacy, activity)) = swept().await {
         eprintln!(
             "central: {} audit events older than three years, {} expired reset codes, {} expired pairings and {} reports past their retention deleted",
             swept.events, swept.codes, swept.pairings, swept.reports
@@ -554,9 +617,19 @@ pub(super) async fn run_sweep() -> ExitCode {
             central_postgres::CLOSED_TICKET_HOURS
         );
         eprintln!(
-            "central: today's activity counted, and {} activity counts older than {} months deleted",
+            "central: today's activity {}, and {} activity counts older than {} months deleted",
+            if activity {
+                "counted"
+            } else {
+                "not counted (activity_counts is off)"
+            },
             swept.activity,
             central_postgres::ACTIVITY_MONTHS
+        );
+        eprintln!(
+            "central: {} country counts older than {} months deleted",
+            swept.countries,
+            central_api::admin::countries::MONTHS
         );
         eprintln!(
             "central: {} moved and {} expired legacy accounts and {} unused legacy reservations deleted",
@@ -569,14 +642,17 @@ pub(super) async fn run_sweep() -> ExitCode {
     }
 }
 
-async fn swept() -> Result<(central_postgres::Swept, central_postgres::LegacySwept), ()> {
+async fn swept() -> Result<(central_postgres::Swept, central_postgres::LegacySwept, bool), ()> {
     let bytes = read_settings()?;
     let mut settings: Migration = parse(&bytes)?;
     drop(bytes);
     let database = settings.database.server()?;
+    let counting = central_postgres::Counting {
+        activity: settings.activity_counts,
+    };
     drop(settings);
     let db = connect_server(database).await.map_err(|_| ())?;
-    let swept = sweep(&db).await.map_err(|_| ());
+    let swept = sweep_with(&db, counting).await.map_err(|_| ());
     let legacy = match swept {
         Ok(_) => sweep_legacy(&db).await.map_err(|_| ()),
         Err(()) => Err(()),
@@ -585,7 +661,7 @@ async fn swept() -> Result<(central_postgres::Swept, central_postgres::LegacySwe
     let swept = swept?;
     let legacy = legacy?;
     closed?;
-    Ok((swept, legacy))
+    Ok((swept, legacy, counting.activity))
 }
 
 /// What `--rerank-stdin` takes: the migration document, and whether to
@@ -858,10 +934,16 @@ mod tests {
     }
 
     #[test]
-    fn a_migration_document_takes_only_its_database() {
+    fn a_migration_document_takes_its_database_and_the_sweep_s_switch() {
         let document = format!(r#"{{"database":{}}}"#, database());
         let mut settings: Migration = parse(document.as_bytes()).unwrap();
         assert!(settings.database.server().is_ok());
+        // the sweep's activity counts: off unless turned on
+        assert!(!settings.activity_counts);
+        let on = format!(r#"{{"database":{},"activity_counts":true}}"#, database());
+        assert!(parse::<Migration>(on.as_bytes()).unwrap().activity_counts);
+        let wrong = format!(r#"{{"database":{},"activity_counts":"yes"}}"#, database());
+        assert!(parse::<Migration>(wrong.as_bytes()).is_err());
         let extended = format!(r#"{{"database":{},"opaque_setup":[1]}}"#, database());
         assert!(parse::<Migration>(extended.as_bytes()).is_err());
     }

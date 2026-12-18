@@ -1213,19 +1213,43 @@ pub struct Swept {
     /// Activity counts older than [`super::ACTIVITY_MONTHS`] months
     /// (`docs/administration.md` §"Statistics"), after today's were written.
     pub activity: u64,
+    /// Country counts of months before the last
+    /// [`central_api::admin::countries::MONTHS`] (`docs/administration.md`
+    /// §"Countries").
+    pub countries: u64,
 }
 
 /// Delete audit events older than [`AUDIT_YEARS`], the digests of expired
 /// reset codes, expired pairings, the reports whose retention is over,
 /// the e-mail addresses whose code is over and the closed ranked queue
 /// tickets older than [`super::CLOSED_TICKET_HOURS`], and fold the donations older
-/// than [`super::DONATION_DAYS`] into their sums, write today's activity counts and
-/// delete those older than [`super::ACTIVITY_MONTHS`] months, under the operator's
-/// (migrator's) login, as the privacy notice allows; all or none.
+/// than [`super::DONATION_DAYS`] into their sums, delete the activity counts older
+/// than [`super::ACTIVITY_MONTHS`] months and the country counts of months
+/// before the last 25, under the operator's (migrator's) login, as the
+/// privacy notice allows; all or none. It counts nothing new: that is
+/// [`sweep_with`]'s, and only where the operator turned it on.
 ///
 /// # Errors
 /// Storage failure.
 pub async fn sweep(db: &DatabaseConnection) -> Result<Swept, Error> {
+    sweep_with(db, Counting::default()).await
+}
+
+/// What the sweep counts besides deleting, each off unless the operator
+/// turns it on (`docs/operations.md` §"Administration"): none of it before
+/// the privacy notice names it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Counting {
+    /// Today's activity counts and this week's retention for the
+    /// administration's statistics (migration 000069).
+    pub activity: bool,
+}
+
+/// [`sweep`], and what `counting` turns on.
+///
+/// # Errors
+/// Storage failure.
+pub async fn sweep_with(db: &DatabaseConnection, counting: Counting) -> Result<Swept, Error> {
     let tx = db.begin().await.map_err(|_| Error::Unavailable)?;
     let events = tx
         .execute_raw(statement(
@@ -1267,7 +1291,8 @@ pub async fn sweep(db: &DatabaseConnection) -> Result<Swept, Error> {
     let picture_reports = super::pictures::sweep(&tx).await?;
     let donations = super::donations::sweep(&tx).await?;
     let tickets = super::ranked::sweep_tickets(&tx).await?;
-    let activity = super::stats::sweep(&tx).await?;
+    let activity = super::stats::sweep(&tx, counting.activity).await?;
+    let countries = super::countries::sweep(&tx).await?;
     tx.commit().await.map_err(|_| Error::Unavailable)?;
     Ok(Swept {
         events,
@@ -1279,5 +1304,6 @@ pub async fn sweep(db: &DatabaseConnection) -> Result<Swept, Error> {
         donations,
         tickets,
         activity,
+        countries,
     })
 }

@@ -116,10 +116,13 @@ pub enum Agent {
     Tool,
 }
 
-/// What the browser listener saw of a request for a registration challenge:
-/// plain facts, never a header's text and never the address. The default is
-/// a request as a person's browser sends it. Of this only the difficulty of
-/// the one challenge is kept, and nothing is logged.
+/// What the listener saw of a request: for a registration challenge plain
+/// facts, never a header's text and never the address, and for the
+/// monthly country counts the country the address is in. The default is a
+/// request as a person's browser sends it, with no country. Of this
+/// only the difficulty of the one challenge is kept, and a country only as
+/// one more in its month's count (`docs/administration.md` §"Countries");
+/// nothing is logged.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Seen {
     /// No `Accept-Language`, which every browser sends.
@@ -131,6 +134,11 @@ pub struct Seen {
     /// How much the address, or the block of addresses around it, asked
     /// this hour: 0 for a few challenges, up to 3.
     pub frequent: u8,
+    /// The country the address is in, as the listener looked it up (`ZZ`
+    /// unknown) for a registration and a password sign-in, which count it;
+    /// none for every other request, and for every request while the
+    /// operator has named no table: then nothing is counted at all.
+    pub country: Option<central_api::admin::countries::Country>,
 }
 
 /// The bits a request's look adds, [`SUSPICION`] at most, counted as the
@@ -437,6 +445,7 @@ mod tests {
             no_fetch_site: true,
             agent: Agent::Tool,
             frequent: 3,
+            ..Seen::default()
         };
         assert_eq!(points(every, u8::MAX), SUSPICION);
         let script = Seen {

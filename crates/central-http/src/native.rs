@@ -13,11 +13,12 @@ use axum::{
     response::{IntoResponse, Response},
     routing::{get, post},
 };
+use central_api::admin::countries::Country;
 use central_api::{
     Error, PROTOCOL_HEADER, PROTOCOL_VERSION, PROTOCOL_VERSIONS, UPDATE_REQUIRED_BODY,
     UPDATE_REQUIRED_STATUS, ranked, wire,
 };
-use central_identity::{IdentityService, KofiAnswer, Place, Presented};
+use central_identity::{IdentityService, KofiAnswer, Place, Presented, Seen};
 use std::{
     sync::{Arc, Mutex},
     time::Instant,
@@ -33,6 +34,9 @@ struct Native {
     /// proxy's address (`unplaced.rs`); none where that is as it should
     /// be, on a development listener.
     unplaced: Option<Arc<Unplaced>>,
+    /// Where an address is, for the monthly count of password sign-ins
+    /// alone (`countries.rs`); none while the operator named no table.
+    countries: Option<Arc<super::Countries>>,
 }
 
 /// The account listener's routes. `deployed` is the listener behind the
@@ -43,6 +47,7 @@ pub(crate) fn router(
     deployed: bool,
     mcp_public: bool,
     stats: super::mcp::Telemetry,
+    countries: Option<Arc<super::Countries>>,
 ) -> Router {
     let budgets: Arc<Mutex<Budgets>> = Arc::default();
     let unplaced: Option<Arc<Unplaced>> = deployed.then(Arc::default);
@@ -86,6 +91,7 @@ pub(crate) fn router(
             identity,
             budgets,
             unplaced,
+            countries,
         })
         .merge(mcp)
 }
@@ -363,9 +369,21 @@ async fn process(
             exchange(native, request, presented.as_ref(), from).await?
         }
         request => {
+            // A password sign-in counts its country, which alone goes in, while
+            // the operator named a table (`docs/administration.md` §"Countries").
+            let country = match (&request, &native.countries) {
+                (wire::Request::LoginFinish { .. }, Some(table)) => {
+                    Some(from.map_or(Country::UNKNOWN, |client| table.of_client(client)))
+                }
+                _ => None,
+            };
+            let seen = Seen {
+                country,
+                ..Seen::default()
+            };
             native
                 .identity
-                .handle_from(request, presented.as_ref(), place)
+                .handle_seen(request, presented.as_ref(), place, seen)
                 .await?
         }
     };

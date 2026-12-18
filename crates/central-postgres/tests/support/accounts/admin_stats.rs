@@ -11,7 +11,10 @@ use central_api::admin::AiPlayerSettings;
 use central_api::admin::stats::{GameDay, Statistics};
 use central_api::ranked::ai::AiKind;
 use central_api::ranked::{Format, League};
-use central_postgres::{ACTIVITY_MONTHS, Appointed, appoint_admin, sweep};
+use central_postgres::{ACTIVITY_MONTHS, Appointed, Counting, appoint_admin, sweep, sweep_with};
+
+/// The sweep with the activity counts on, as the operator turns them on.
+const COUNTING: Counting = Counting { activity: true };
 use sea_orm::{ConnectionTrait, DbBackend, Statement, prelude::Uuid};
 
 const ORIGIN: &str = "https://stats-host.example";
@@ -198,7 +201,12 @@ async fn grants(operator: &DatabaseConnection) {
 /// week before it, never an AI player; a week's retention that only grows;
 /// counts older than 25 months deleted.
 async fn activity(operator: &DatabaseConnection, people: &[[u8; 16]], ai: [u8; 16]) {
+    // off unless the operator turns it on: the sweep counts nothing
     sweep(operator).await.unwrap();
+    let rows = "SELECT (SELECT count(*) FROM central_identity.activity_days)
+         + (SELECT count(*) FROM central_identity.activity_weeks) AS n";
+    assert_eq!(number(operator, rows, vec![]).await, 0);
+    sweep_with(operator, COUNTING).await.unwrap();
     let (daily, weekly) = today_row(operator).await;
     let this_week = cell(operator, 0).await;
     let earlier = cell(operator, 2).await;
@@ -214,7 +222,7 @@ async fn activity(operator: &DatabaseConnection, people: &[[u8; 16]], ai: [u8; 1
         vec![uuid(people[1]).into()],
     )
     .await;
-    let swept = sweep(operator).await.unwrap();
+    let swept = sweep_with(operator, COUNTING).await.unwrap();
     assert_eq!(swept.activity, 0);
     assert_eq!(today_row(operator).await, (daily + 2, weekly + 3));
     // this week's cohort: the one made now and signed in an hour ago, and
@@ -234,15 +242,16 @@ async fn activity(operator: &DatabaseConnection, people: &[[u8; 16]], ai: [u8; 1
     // a last sign-in that moved back (as a later restore might) shrinks no
     // week's count; the day's counts follow it
     signed_in(operator, &people[..1], "40 days").await;
-    sweep(operator).await.unwrap();
+    sweep_with(operator, COUNTING).await.unwrap();
     assert_eq!(
         cell(operator, 0).await,
         this_week + 1 + three_days_this_week
     );
     assert_eq!(today_row(operator).await, (daily + 1, weekly + 2));
     signed_in(operator, &people[..1], "1 hour").await;
-    sweep(operator).await.unwrap();
-    // older than 25 months: deleted by the sweep, and counted
+    sweep_with(operator, COUNTING).await.unwrap();
+    // older than 25 months: deleted by the sweep, and counted, also while
+    // the counting is off
     sql(
         operator,
         "INSERT INTO central_identity.activity_days VALUES

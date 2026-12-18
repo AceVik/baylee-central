@@ -28,7 +28,8 @@ impl IdentityService {
             | AdminRequest::LegacyAccounts
             | AdminRequest::AccountGames { .. }
             | AdminRequest::Games { .. }
-            | AdminRequest::Statistics { .. }) => self.read_answer(request, cookie).await?,
+            | AdminRequest::Statistics { .. }
+            | AdminRequest::Countries) => self.read_answer(request, cookie).await?,
             request @ (AdminRequest::Registration | AdminRequest::SetRegistration { .. }) => {
                 return self.registration_admin(request, cookie).await;
             }
@@ -305,6 +306,9 @@ impl IdentityService {
                     statistics: Box::new(self.store.admin_statistics(cookie, days).await?),
                 }
             }
+            AdminRequest::Countries => AdminAnswer::Countries {
+                counts: self.store.admin_countries(cookie).await?,
+            },
             _ => return Err(Error::Rejected),
         })
     }

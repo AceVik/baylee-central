@@ -83,6 +83,51 @@ These are engineering passes, not independent external audits. Separate agent
 reviews and their scope are recorded below. Release still needs independent review
 and operational/legal gates.
 
+## Country counts, 18 December 2026
+
+The owner's decision of 18 December 2026: registrations and password
+sign-ins counted by month and country, aggregates only
+([administration](administration.md#countries-18-december-2026)).
+
+1. **Design.** The asset is where people are, which an address reveals and
+   a count must not: the address stays in the listener, only two letters go
+   in, nothing is counted by the day, no row names an account, and a count
+   below five is never answered as its number (the answer's type refuses to
+   carry one). Nothing is collected before the privacy notice names it: the
+   operator's table setting is the switch, absent by default, and without it
+   nothing is looked up or counted. The table is third-party data from a
+   file the operator provides: a file that cannot be read must not stop the
+   service, and one that is malformed must not be half taken.
+2. **Implementation.** `central-http/src/countries.rs`: the CSV is read
+   once, bounded (256 MiB, 4 million ranges), every line checked (two
+   addresses of one family, `start <= end`, two capital letters), the
+   ranges sorted and refused where they overlap, and looked up by binary
+   search; no new dependency, no `unsafe`. The listener looks up only a
+   registration's and a sign-in's address and passes the country in
+   `Seen`; the account service counts after success, outside the
+   request's transaction, and ignores a failed count. Migration 000070's
+   table takes two letters and a closed event list by its own checks; the
+   runtime can add and raise counts and nothing else.
+3. **Adversarial validation.** Unit tests of the table: both families, an
+   IPv4 address written in IPv6, gaps, the ends of a range, any line order,
+   quotes, the documented header, and a refusal by line for every
+   malformed line, an overlap, an empty file and a missing one. The
+   browser listener without a table hands the service no country for any
+   request, and with one only for a registration and a sign-in. The
+   PostgreSQL fixture: every write the runtime may not make refused
+   (deleting, changing a month, country or event, a lowercase or address
+   string, a day that is no month's first, an unknown event, a zero), a
+   wider or narrower grant refused at startup, two counts at once both
+   kept, counts below five answered without their number, the 25 months
+   read and the one before swept. The SDK suite over the real listeners:
+   native sign-ins counted under the forwarded address's country (IPv4,
+   and IPv6 by its /64) and one without the proxy's address as `ZZ`, a
+   browser sign-in and a registration under the forwarded address's, a wrong
+   password counting nothing, and the read refused natively and to a
+   person. The browser suite (`admin-stats.spec.ts`): the counts read after
+   the statistics and never beside them, "< 5" in place of every count
+   below five, the month's choice, DB-IP's attribution, and a failed read.
+
 ## The administration's statistics, 18 December 2026
 
 The owner's decision of 18 December 2026: a statistics page from what
@@ -95,6 +140,10 @@ Central keeps already, and counts of active people that the sweep keeps
    account, and the runtime cannot write them, so a taken-over service can
    neither plant nor rewrite their history. The read is bounded: the
    period is at most 366 days and a range of the matches' primary key.
+   The activity counts are a new use of the last sign-in's time, which the
+   privacy notice in force does not name: the sweep writes them only where
+   the operator turned `activity_counts` on, off by default (18.12.2026,
+   with the country counts' switch).
 2. **Implementation.** One read in one transaction after the role check;
    the statements count and group, and none selects an account's row out.
    The sweep writes the counts in its own transaction under the migrator

@@ -11,6 +11,9 @@
 
 use std::collections::BTreeMap;
 
+use central_api::admin::countries::{
+    ATTRIBUTION, Country, CountryCount, CountryEvent, Tally as Count,
+};
 use central_api::admin::stats::{RETENTION_WEEKS, Statistics};
 use central_api::admin::{AdminAnswer, AdminRequest};
 use central_api::ranked::Format;
@@ -472,6 +475,148 @@ fn retention(lang: Lang, stats: &Statistics, today: i64) -> AnyView {
     .into_any()
 }
 
+/// The country counts as the page holds them: asked after the statistics,
+/// never beside them.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Countries {
+    Loading,
+    Ready(Vec<CountryCount>),
+    Failed,
+}
+
+/// A month's count as a cell writes it: its number, "< 5" below five, and
+/// 0 where nothing was counted.
+fn tally_text(lang: Lang, tally: Option<Count>) -> String {
+    match tally.map(Count::shown) {
+        None => "0".to_owned(),
+        Some(Some(n)) => words::number(lang, u64::from(n)),
+        Some(None) => words::admin_stats_few(lang).to_owned(),
+    }
+}
+
+/// How a count sorts: its number, any count below five as one more than
+/// nothing, and nothing last.
+fn tally_rank(tally: Option<Count>) -> u32 {
+    match tally.map(Count::shown) {
+        None => 0,
+        Some(None) => 1,
+        Some(Some(n)) => n,
+    }
+}
+
+/// One month's rows: each country with its registrations and sign-ins,
+/// the most sign-ins first, then the most registrations, then by code.
+fn month_rows(counts: &[CountryCount], month: i64) -> Vec<(Country, Option<Count>, Option<Count>)> {
+    let mut rows: BTreeMap<Country, (Option<Count>, Option<Count>)> = BTreeMap::new();
+    for count in counts.iter().filter(|count| count.month == month) {
+        let row = rows.entry(count.country).or_default();
+        match count.event {
+            CountryEvent::Registration => row.0 = Some(count.count),
+            CountryEvent::SignIn => row.1 = Some(count.count),
+        }
+    }
+    let mut rows: Vec<_> = rows
+        .into_iter()
+        .map(|(country, (made, signed))| (country, made, signed))
+        .collect();
+    rows.sort_by(|a, b| {
+        tally_rank(b.2)
+            .cmp(&tally_rank(a.2))
+            .then(tally_rank(b.1).cmp(&tally_rank(a.1)))
+            .then(a.0.cmp(&b.0))
+    });
+    rows
+}
+
+/// The months the counts hold, newest first.
+fn months(counts: &[CountryCount]) -> Vec<i64> {
+    let mut months: Vec<i64> = counts.iter().map(|count| count.month).collect();
+    months.sort_unstable_by(|a, b| b.cmp(a));
+    months.dedup();
+    months
+}
+
+/// A country as the table names it: its two letters, and for `ZZ` that it
+/// is unknown.
+fn country_text(lang: Lang, country: Country) -> String {
+    if country == Country::UNKNOWN {
+        format!("{} (ZZ)", words::admin_stats_unknown(lang))
+    } else {
+        country.as_str().to_owned()
+    }
+}
+
+/// The country counts: a month at a time, and DB-IP's attribution, which
+/// its licence asks of every page that shows what the lookup found.
+fn countries(lang: Lang, read: RwSignal<Countries>) -> impl IntoView {
+    let chosen = RwSignal::new(None::<i64>);
+    let body = move || match read.get() {
+        Countries::Loading => {
+            view! { <p role="status" class="meta">{words::account_loading(lang)}</p> }.into_any()
+        }
+        Countries::Failed => {
+            view! { <p class="error" role="alert">{words::admin_stats_countries_failed(lang)}</p> }
+                .into_any()
+        }
+        Countries::Ready(counts) => {
+            let months = months(&counts);
+            let Some(&newest) = months.first() else {
+                return parts::empty(glyph::GLOBE, words::admin_stats_countries_none(lang));
+            };
+            let month = chosen
+                .get()
+                .filter(|m| months.contains(m))
+                .unwrap_or(newest);
+            let options = months
+                .iter()
+                .map(|&m| {
+                    let text = day_text(m);
+                    view! { <option value=m.to_string() selected=m == month>{text[..7].to_owned()}</option> }
+                })
+                .collect_view();
+            let rows = month_rows(&counts, month)
+                .into_iter()
+                .map(|(country, made, signed)| {
+                    view! {
+                        <tr>
+                            <th scope="row"><bdi translate="no">{country_text(lang, country)}</bdi></th>
+                            <td class="num">{tally_text(lang, made)}</td>
+                            <td class="num">{tally_text(lang, signed)}</td>
+                        </tr>
+                    }
+                })
+                .collect_view();
+            view! {
+                <div class="field admin-stats-month">
+                    <label for="admin-stats-month">{words::admin_stats_month(lang)}</label>
+                    <select id="admin-stats-month" on:change=move |ev| chosen.set(event_target_value(&ev).parse().ok())>
+                        {options}
+                    </select>
+                </div>
+                {table(
+                    "admin-stats-countries-title",
+                    view! {
+                        <th scope="col">{words::admin_stats_country(lang)}</th>
+                        <th scope="col">{words::admin_stats_registrations(lang)}</th>
+                        <th scope="col">{words::admin_stats_sign_ins(lang)}</th>
+                    },
+                    rows,
+                )}
+            }
+            .into_any()
+        }
+    };
+    let (attribution, link) = ATTRIBUTION;
+    view! {
+        <section class="card">
+            {parts::head(glyph::GLOBE, "admin-stats-countries-title", words::admin_stats_countries(lang))}
+            <p class="meta">{words::admin_stats_countries_lead(lang)}</p>
+            {body}
+            <p class="meta admin-stats-attribution"><a href=link>{attribution}</a></p>
+        </section>
+    }
+}
+
 /// Everything the answer holds.
 fn shown(lang: Lang, stats: &Statistics, days: u16) -> AnyView {
     let today = stats.first_day + i64::from(days) - 1;
@@ -492,10 +637,13 @@ pub fn page(cx: Cx) -> impl IntoView {
     let lang = cx.lang;
     let days = RwSignal::new(PERIODS[1]);
     let read = RwSignal::new(Read::Loading);
+    let counted = RwSignal::new(Countries::Loading);
     let reading = RwSignal::new(false);
     // the answers of an older request are not shown over a newer one
     let asked = StoredValue::new(0_u32);
-    let ask = move || {
+    // the statistics, and with `also` the country counts after them: one
+    // request at a time; a change of period asks for the statistics alone
+    let ask = move |also: bool| {
         let period = days.get_untracked();
         let request = asked.get_value().wrapping_add(1);
         asked.set_value(request);
@@ -515,14 +663,24 @@ pub fn page(cx: Cx) -> impl IntoView {
                     Read::Failed(text)
                 }
             };
+            let fine = matches!(found, Read::Ready(..));
             if asked.try_get_value() == Some(request) {
                 let _ = read.try_set(found);
+            }
+            if also && fine {
+                let found = match common::read(AdminRequest::Countries).await {
+                    Ok(AdminAnswer::Countries { counts }) => Countries::Ready(counts),
+                    _ => Countries::Failed,
+                };
+                let _ = counted.try_set(found);
+            }
+            if asked.try_get_value() == Some(request) {
                 let _ = reading.try_set(false);
             }
         });
     };
     // Effects run in the browser only: the server renders "loading".
-    Effect::new(move |_| ask());
+    Effect::new(move |_| ask(true));
     let options = PERIODS
         .into_iter()
         .map(|n| {
@@ -543,7 +701,7 @@ pub fn page(cx: Cx) -> impl IntoView {
                     <select id="admin-stats-days" on:change=move |ev| {
                         if let Ok(n) = event_target_value(&ev).parse::<u16>() {
                             days.set(n);
-                            ask();
+                            ask(false);
                         }
                     }>{options}</select>
                 </div>
@@ -551,7 +709,7 @@ pub fn page(cx: Cx) -> impl IntoView {
                     aria-busy=move || reading.get().then_some("true")
                     on:click=move |_| {
                         if !reading.get_untracked() {
-                            ask();
+                            ask(true);
                         }
                     }>
                     {glyph::glyph(glyph::REFRESH_CW)}<span>{words::fb_refresh(lang)}</span>
@@ -563,12 +721,13 @@ pub fn page(cx: Cx) -> impl IntoView {
                     Read::Failed(text) => view! {
                         <p class="error" role="alert">{text}</p>
                         <p class="actions">
-                            <button type="button" class="button" on:click=move |_| ask()>{words::error_again(lang)}</button>
+                            <button type="button" class="button" on:click=move |_| ask(true)>{words::error_again(lang)}</button>
                         </p>
                     }
                     .into_any(),
                     Read::Ready(stats, period) => shown(lang, &stats, period),
                 }}
+                {countries(lang, counted)}
             </div>
         </div>
     }
@@ -670,5 +829,49 @@ mod tests {
         assert_eq!((all.finished, all.void, all.ai()), (11, 3, 3));
         assert_eq!(by[&Format::Standard].finished, 5);
         assert!(!by.contains_key(&Format::Highlander));
+    }
+    fn count(month: i64, code: [u8; 2], event: CountryEvent, n: u64) -> CountryCount {
+        CountryCount {
+            month,
+            country: Country::from_code(code).unwrap(),
+            event,
+            count: Count::of(n),
+        }
+    }
+
+    #[test]
+    fn a_month_lists_its_countries_most_sign_ins_first_and_few_as_fewer_than_five() {
+        let (now, before) = (20_788, 20_757);
+        let counts = vec![
+            count(now, *b"AT", CountryEvent::SignIn, 3),
+            count(now, *b"DE", CountryEvent::Registration, 14),
+            count(now, *b"DE", CountryEvent::SignIn, 120),
+            count(now, *b"US", CountryEvent::Registration, 2),
+            count(now, *b"ZZ", CountryEvent::SignIn, 7),
+            count(before, *b"FR", CountryEvent::SignIn, 9),
+        ];
+        assert_eq!(months(&counts), [now, before]);
+        let rows = month_rows(&counts, now);
+        let codes: Vec<_> = rows.iter().map(|(c, _, _)| c.as_str().to_owned()).collect();
+        assert_eq!(codes, ["DE", "ZZ", "AT", "US"]);
+        let lang = Lang::En;
+        let texts: Vec<_> = rows
+            .iter()
+            .map(|(c, made, signed)| {
+                (
+                    country_text(lang, *c),
+                    tally_text(lang, *made),
+                    tally_text(lang, *signed),
+                )
+            })
+            .collect();
+        assert_eq!(
+            texts[1],
+            ("Unknown (ZZ)".to_owned(), "0".to_owned(), "7".to_owned())
+        );
+        assert_eq!(texts[2].2, "< 5");
+        assert_eq!(texts[3].1, "< 5");
+        assert_eq!(month_rows(&counts, before).len(), 1);
+        assert_eq!(months(&[]), Vec::<i64>::new());
     }
 }

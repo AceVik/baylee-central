@@ -4,6 +4,7 @@
 //! could carry a wrapper, a document or any other ciphertext, and three can
 //! carry a secret, each answered once to the change that made it and never
 //! again: a reset code, a new report token and a new AI runner token.
+pub mod countries;
 pub mod games;
 pub mod stats;
 
@@ -400,6 +401,12 @@ pub enum AdminRequest {
         /// How many days, 1 to [`stats::MAX_DAYS`].
         days: u16,
     },
+    /// How many registrations and password sign-ins came from each country
+    /// in each of the last [`countries::MONTHS`] months
+    /// (`docs/administration.md` §"Countries"): counts by month alone, a
+    /// count below five never as its number. Answered with
+    /// [`AdminAnswer::Countries`].
+    Countries,
 }
 
 /// Most AI players a listing shows.
@@ -571,7 +578,8 @@ impl AdminRequest {
             | Self::AssistantSettings
             | Self::AccountGames { .. }
             | Self::Games { .. }
-            | Self::Statistics { .. } => false,
+            | Self::Statistics { .. }
+            | Self::Countries => false,
         }
     }
 
@@ -1046,6 +1054,11 @@ pub enum AdminAnswer {
     Statistics {
         /// Counts of accounts, games, leagues, hosts and activity.
         statistics: Box<stats::Statistics>,
+    },
+    /// The country counts.
+    Countries {
+        /// By month, newest first, then by country and event.
+        counts: Vec<countries::CountryCount>,
     },
 }
 

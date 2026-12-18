@@ -11,6 +11,7 @@ mod advent;
 mod badges;
 mod boundary;
 mod browser;
+mod countries;
 mod in_flight;
 mod mcp;
 mod native;
@@ -25,5 +26,6 @@ mod uploads;
 mod ws;
 
 pub use browser::{BrowserOrigin, REQUEST_BYTES as BROWSER_REQUEST_BYTES};
+pub use countries::{Countries, Unread as CountriesUnread};
 pub use mcp::McpConfig;
 pub use server::DevelopmentServer;

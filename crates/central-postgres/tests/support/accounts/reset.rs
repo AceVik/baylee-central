@@ -596,6 +596,7 @@ async fn ended(
             donations: 0,
             tickets: 0,
             activity: 0,
+            countries: 0,
         })
     );
     assert!(!state(operator, moved).await.code);

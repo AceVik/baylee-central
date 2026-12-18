@@ -761,6 +761,23 @@ impl IdentityService {
         presented: Option<&Presented>,
         place: Option<Place>,
     ) -> Result<Response, Error> {
+        self.handle_seen(request, presented, place, Seen::default())
+            .await
+    }
+
+    /// [`Self::handle_from`] with what the native listener saw of the request
+    /// ([`Seen`]): only its country, which a password sign-in counts
+    /// (`docs/administration.md` §"Countries").
+    ///
+    /// # Errors
+    /// Returns generic authorization, capacity, conflict or availability errors only.
+    pub async fn handle_seen(
+        &self,
+        request: Request,
+        presented: Option<&Presented>,
+        place: Option<Place>,
+        seen: Seen,
+    ) -> Result<Response, Error> {
         // A bare credential is a gateway's and a signed session a client's, whatever the
         // store would make of the capability: see [`credential_operation`].
         let allowed = match presented {
@@ -778,7 +795,7 @@ impl IdentityService {
             .map_err(|_| Error::Unavailable)?
             .request(&request, bearer, place, Instant::now())?;
         let reply = self
-            .dispatch(request, bearer, Surface::Native, Seen::default(), place)
+            .dispatch(request, bearer, Surface::Native, seen, place)
             .await;
         self.answered(told.as_ref(), bearer, &reply).await;
         Ok(reply?.response)
