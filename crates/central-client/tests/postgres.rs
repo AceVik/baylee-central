@@ -161,8 +161,9 @@ fn serving(
         .with_mailer(mailer)
         // the development model: no provider is called, nothing leaves the
         // process (`support/assistant_settings.rs`)
-        .with_assistant(Arc::new(central_assistant::Desk::new(
+        .with_assistant(Arc::new(central_assistant::Desk::with_catalog(
             central_assistant::Fake,
+            Arc::new(support::assistant_settings::FixtureCatalog),
         )))
         // many registrations: the proof of work's check, not its cost
         .with_registration_challenge(1, 64, std::time::Duration::ZERO)
