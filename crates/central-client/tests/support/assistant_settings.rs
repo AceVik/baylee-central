@@ -34,6 +34,24 @@ use tokio::runtime::Runtime;
 /// Synthetic, and never a provider's: the suite calls no model.
 const KEY: &str = "fake-key-for-tests-only";
 
+pub(crate) struct FixtureCatalog;
+
+impl central_assistant::Catalog for FixtureCatalog {
+    fn resolve(
+        &self,
+        card: &central_api::assistant::LogCard,
+    ) -> Option<central_assistant::Printing<'_>> {
+        (card.oracle_id == "00000000-0000-0000-0000-000000000001"
+            && card.printing_id == "00000000-0000-0000-0000-000000000002"
+            && card.finish == central_api::assistant::LogFinish::Etched)
+            .then_some(central_assistant::Printing {
+                name: "Synthetic Example",
+                oracle_text: "Draw a card.",
+                image: true,
+            })
+    }
+}
+
 /// `job`'s answer once the desk has it, checked against `ask` by the
 /// client as it is read.
 fn settled(http: &Http, player: &Session, job: [u8; 16], ask: &Ask) -> (Answer, u16) {
@@ -60,6 +78,7 @@ fn asked(http: &Http, player: &Session) {
             Task::TableLoops,
             Task::GameLog,
             Task::BugReview,
+            Task::LogExplanation,
         ]
     );
     assert_eq!(offer.tiers.len(), 3);
@@ -135,6 +154,38 @@ fn asked(http: &Http, player: &Session) {
     );
     room_proposal(http, player);
     game_log_advice(http, player);
+    structured_log(http, player);
+}
+
+fn structured_log(http: &Http, player: &Session) {
+    use central_api::assistant::{ExplanationAsk, ExplanationLine, LogCard, LogFinish};
+    let card = LogCard {
+        oracle_id: "00000000-0000-0000-0000-000000000001".into(),
+        printing_id: "00000000-0000-0000-0000-000000000002".into(),
+        finish: LogFinish::Etched,
+    };
+    let ask = Ask::LogExplanation(ExplanationAsk {
+        prompt: "Why did this happen?".into(),
+        turns: 3,
+        cards: vec![card.clone()],
+        lines: vec![ExplanationLine {
+            turn: 3,
+            phase: "Main".into(),
+            text: "P1 drew a card.".into(),
+            cards: vec![card.clone()],
+        }],
+    });
+    let Started::Job { job, .. } = player
+        .assistant_ask(http, Tier::Low, Language::En, ask.clone())
+        .unwrap()
+    else {
+        panic!("no structured log job started")
+    };
+    let (Answer::LogExplanation(plan), 23) = settled(http, player, job, &ask) else {
+        panic!("missing structured answer or incorrect quota")
+    };
+    assert!(plan.art == [card]);
+    assert_eq!((plan.marks[0].first, plan.marks[0].last), (1, 1));
 }
 
 fn game_log_advice(http: &Http, player: &Session) {
