@@ -294,6 +294,20 @@ mod tests {
     }
 
     #[test]
+    fn both_dialects_keep_the_warning_in_the_review() {
+        let log = central_api::assistant::LogAsk {
+            prompt: "test-warning".into(),
+            lines: vec!["P1 passed".into()],
+        };
+        assert!(
+            matches!(run(&Ask::GameLog(log.clone()), Language::En), Answer::GameLog(plan) if !plan.misunderstanding)
+        );
+        assert!(
+            matches!(run(&Ask::BugReview(log), Language::De), Answer::BugReview(plan) if plan.misunderstanding)
+        );
+    }
+
+    #[test]
     fn the_fake_answers_a_search_through_the_real_reading() {
         let ask = Ask::Search(SearchAsk {
             prompt: "billige rote Goblins mit Flieger".into(),

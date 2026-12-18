@@ -72,6 +72,40 @@ Invariants:
    the database, bound to the host it was entered for, and leaves Central
    only in the `Authorization` header of a call to that host (§8).
 
+## Game explanations and voluntary report reviews
+
+The existing session offer adds `game_log` and `bug_review`. Older
+clients ignore unknown tasks. A client must see the specific task offered
+before asking. The same operator-configured provider receives both, with
+the same account and global budgets, job isolation, timeout and expiry.
+Disable the assistant in existing settings to stop new requests.
+
+**Design.** The client must disclose the provider and send only a player's
+explicit question or draft and a bounded excerpt from that player's
+visible log. Exclude chat, names, credentials, replay state, screenshots
+and other attachments. Free text can still contain private information.
+Central has no game authority and cannot authenticate the excerpt.
+The model has no tools and its response cannot submit, suppress or
+modify a report, perform a game action or establish evidence of a fault.
+Submitting without assistance must always remain available.
+
+**Implementation.** Both asks carry a single-line `prompt` (1–400
+characters for a question, 1–2000 for a draft) and `lines` (1–100
+single-line events, 1–400 characters each, 12000 combined, optionally
+an empty array for reviews). All input stays inside random fences
+in the user message. A malicious line may still bias a model.
+The only response fields are `explanation` (plain text, 1–1200
+characters) and `misunderstanding` (boolean, always false outside
+reviews). Render as inert text and attribute any saved note to the
+model. Central rejects extra fields, common link forms, angle brackets
+and directional overrides. The client must repeat answer validation.
+
+**Verification.** API and assistant fixtures test Unicode limits, role
+confusion, hostile log lines, malformed model answers and both provider
+dialects. The native session fixture checks remaining quota after each
+request. With the development fake only, include `test-warning` in a
+draft to simulate a warning. A normal question never sets the flag.
+
 ## Waiting-room host proposals (12 December 2026)
 
 **Design.** The new optional `room` task accepts one explicit request and a
