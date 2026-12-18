@@ -289,7 +289,9 @@ is served by `central-web` from `target/site/`, which this task writes:
   client's screenshots (`web/site/img/shot-*`; the start page shows
   `shot-hero` beside its heading and `shot-adventure`,
   `shot-table-entrance` and `shot-sleeves-playmats` in its news whenever
-  they are there, each at 1200 and 640 px as WebP and still AVIF) and a fallback card status
+  they are there, each at 1200 and 640 px as a WebP still and an AVIF,
+  a loop for all but the sleeves; an AVIF without its WebP poster is
+  skipped, `shot-<name>-still.avif` excepted) and a fallback card status
   (`fallback/cards.json` from `web/site/data/sets.json` and the newest tag).
   Both carry Wizards' material and never enter this repository.
 

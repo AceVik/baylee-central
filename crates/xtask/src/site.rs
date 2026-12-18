@@ -473,34 +473,59 @@ fn copy_tree(site: &mut Site, dir: &Path, prefix: &str) -> Result<()> {
     Ok(())
 }
 
+/// Which of a Baylee checkout's `web/site/img/` files are the site's
+/// recordings, each with its logical name: `shot-<name>.webp` is a still
+/// (the poster), `shot-<name>.avif` a still or a loop of four to six
+/// seconds, both at 1200 px and, as `shot-<name>-640.*`, at 640. An AVIF is
+/// taken only beside its poster of the same name and width, so no page
+/// offers a loop that a reader who asked for less motion could not swap for
+/// a still; `shot-<name>-still.avif` is a still of its own and needs none.
+/// Sorted by file name, so the build is the same on every system.
+fn shot_files(names: &[String]) -> Vec<(String, String)> {
+    let plain = |stem: &str| {
+        !stem.is_empty()
+            && stem
+                .bytes()
+                .all(|b| b.is_ascii_lowercase() || b == b'-' || b.is_ascii_digit())
+    };
+    let mut taken: Vec<(String, String)> = names
+        .iter()
+        .filter_map(|name| {
+            let base = name.strip_prefix("shot-")?;
+            let (stem, extension) = base.rsplit_once('.')?;
+            if !matches!(extension, "avif" | "webp") || !plain(stem) {
+                return None;
+            }
+            let still = stem.trim_end_matches("-640").ends_with("-still");
+            if extension == "avif" && !still && !names.contains(&format!("shot-{stem}.webp")) {
+                println!("Skipped {name}: no WebP poster beside it (shot-{stem}.webp).");
+                return None;
+            }
+            let logical = match stem.strip_suffix("-640") {
+                Some(stem) => format!("media/shot-{stem}-640.{extension}"),
+                None => format!("media/shot-{stem}-1200.{extension}"),
+            };
+            Some((name.clone(), logical))
+        })
+        .collect();
+    taken.sort();
+    taken
+}
+
 /// The client's screenshots and a fallback card status from a Baylee
 /// checkout (`web/site/img/shot-*`, `web/site/data/sets.json`).
 fn content(site: &mut Site, baylee: &Path) -> Result<()> {
     let img = baylee.join("web/site/img");
-    let mut shots = 0;
-    for entry in fs::read_dir(&img)
+    let names: Vec<String> = fs::read_dir(&img)
         .or_fail("BAYLEE_SRC has no web/site/img")?
         .flatten()
-    {
-        let name = entry.file_name().to_string_lossy().into_owned();
-        let Some(base) = name.strip_prefix("shot-") else {
-            continue;
-        };
-        let (stem, extension) = base.rsplit_once('.').unwrap_or((base, ""));
-        if !matches!(extension, "avif" | "webp")
-            || !stem
-                .bytes()
-                .all(|b| b.is_ascii_lowercase() || b == b'-' || b.is_ascii_digit())
-        {
-            continue;
-        }
-        let logical = match stem.strip_suffix("-640") {
-            Some(stem) => format!("media/shot-{stem}-640.{extension}"),
-            None => format!("media/shot-{stem}-1200.{extension}"),
-        };
+        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+        .collect();
+    let mut shots = 0;
+    for (name, logical) in shot_files(&names) {
         site.add(
             &logical,
-            &fs::read(entry.path()).or_fail("a screenshot could not be read")?,
+            &fs::read(img.join(&name)).or_fail("a screenshot could not be read")?,
         )?;
         shots += 1;
     }
@@ -1148,6 +1173,41 @@ mod tests {
     /// each is `js/islands.js` with that module's addresses, and a template
     /// that names neither is refused. The marks the build checks the split
     /// by are written in the administration's code and nowhere else.
+    #[test]
+    fn a_loop_is_taken_only_beside_its_poster() {
+        let names: Vec<String> = [
+            "shot-hero.avif",
+            "shot-hero.webp",
+            "shot-hero-640.avif",
+            "shot-hero-640.webp",
+            "shot-adventure.avif",
+            "shot-adventure-640.webp",
+            "shot-table-duel-still.avif",
+            "shot-table-duel-still-640.avif",
+            "shot-Bad.webp",
+            "shot-.webp",
+            "shot-x.png",
+            "og.jpg",
+        ]
+        .iter()
+        .map(|name| (*name).to_owned())
+        .collect();
+        let taken = super::shot_files(&names);
+        let logical: Vec<&str> = taken.iter().map(|(_, logical)| logical.as_str()).collect();
+        assert_eq!(
+            logical,
+            [
+                "media/shot-adventure-640.webp",
+                "media/shot-hero-640.avif",
+                "media/shot-hero-640.webp",
+                "media/shot-hero-1200.avif",
+                "media/shot-hero-1200.webp",
+                "media/shot-table-duel-still-640.avif",
+                "media/shot-table-duel-still-1200.avif",
+            ]
+        );
+    }
+
     #[test]
     fn the_islands_are_two_modules_with_one_bootstrap() {
         let names: Vec<&str> = MODULES.iter().map(|(name, _)| *name).collect();

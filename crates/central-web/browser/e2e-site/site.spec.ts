@@ -612,3 +612,26 @@ test("on a phone the heading, the game and the download share the first screen i
     }
   }
 });
+
+test("a recording's loop moves only without reduced motion; otherwise its still poster stands", async ({ page }, info) => {
+  onlyDesktop(info, "the pictures' choice depends on the motion setting, not the window");
+  for (const motion of ["no-preference", "reduce"] as const) {
+    await page.emulateMedia({ reducedMotion: motion });
+    await page.goto("/en/");
+    const loops = page.locator("picture:has(> source[media])");
+    // the loops come from a Baylee checkout (BAYLEE_SRC); a build without them has none
+    test.skip((await loops.count()) === 0, "built without Baylee's looping recordings");
+    for (const picture of await loops.all()) {
+      await picture.scrollIntoViewIfNeeded();
+      // the AVIF loop is the first source, under its condition, the WebP poster the <img> after it
+      const order = await picture.evaluate((node) =>
+        Array.from(node.children).map((child) => `${child.tagName.toLowerCase()}:${child.getAttribute("type") ?? ""}:${child.getAttribute("media") ?? ""}`),
+      );
+      expect(order).toEqual(["source:image/avif:(prefers-reduced-motion: no-preference)", "img::"]);
+      const image = picture.locator("img");
+      await expect(image).toHaveJSProperty("complete", true);
+      const chosen = await image.evaluate((img: HTMLImageElement) => img.currentSrc);
+      expect(chosen, `${motion}: ${chosen}`).toMatch(motion === "reduce" ? /\.webp$/ : /\.avif$/);
+    }
+  }
+});
