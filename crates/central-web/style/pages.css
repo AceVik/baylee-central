@@ -1558,6 +1558,10 @@
   white-space: nowrap;
 }
 
+.dl-counts thead th[scope="colgroup"] {
+  text-align: center;
+}
+
 .dl-counts :is(.dl-count-os > *, .dl-count-sum, .dl-count-total, tfoot *) {
   color: var(--title);
   font-weight: 600;
@@ -1567,6 +1571,7 @@
   padding-inline-start: 1.75rem;
   color: var(--ink-soft);
   font-weight: 400;
+  white-space: nowrap;
 }
 
 .dl-counts tfoot :is(th, td) {
