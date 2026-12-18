@@ -348,6 +348,23 @@ fn nav_sidebar(lang: Lang, section: Section) -> impl IntoView + use<> {
     }
 }
 
+/// The client's downloads under the administration's statistics: the same
+/// counts as the download page's ([`super::download::download_tables`]),
+/// read with the release list by the server and rendered by it, the table
+/// per release open. Shown to an administrator alone, as the rubrics are
+/// (`.admin-only`, `html[data-admin]`); the figures are public anyway.
+fn admin_downloads(cx: &Context<'_>) -> Option<impl IntoView + use<>> {
+    let lang = cx.lang;
+    let tables = super::download::download_tables(lang, cx.data.downloads.as_ref(), true)?;
+    Some(view! {
+        <section class="card admin-only admin-downloads" aria-labelledby="admin-downloads-title">
+            <h2 id="admin-downloads-title">{words::dl_count_title(lang)}</h2>
+            <p class="meta">{words::dl_count_hint(lang)}</p>
+            {tables}
+        </section>
+    })
+}
+
 /// Renders the signed-in account area (`/{lang}/account/*`) with sidebar
 /// navigation and the active Leptos island.
 pub fn area(cx: &Context<'_>, section: Section) -> Built {
@@ -359,7 +376,11 @@ pub fn area(cx: &Context<'_>, section: Section) -> Built {
         "img/og.jpg",
     );
     meta.islands = true;
-    let extras = (section == Section::Home).then(|| home_extras(cx));
+    let extras = match section {
+        Section::Home => Some(home_extras(cx).into_any()),
+        Section::AdminStats => admin_downloads(cx).map(IntoAny::into_any),
+        _ => None,
+    };
     let worker = cx.assets.url("crypto-worker.js");
     let messenger = matches!(section, Section::Chat | Section::Contacts);
     // the administration's pages have an island of their own, in a module

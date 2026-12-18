@@ -7,7 +7,9 @@ use leptos::prelude::*;
 use serde_json::{Value, json};
 
 use super::Built;
-use crate::data::{Kind, Platform, Release, ReleaseFile};
+use crate::data::{
+    DownloadCounts, Downloads, Kind, Os, Platform, Release, ReleaseDownloads, ReleaseFile,
+};
 use crate::format;
 use crate::rich::{icon, plain, rich};
 use crate::site::icons;
@@ -565,6 +567,229 @@ fn soon(lang: Lang) -> impl IntoView + use<> {
     }
 }
 
+/// The systems the counts name, each with its two architectures.
+const SYSTEMS: [(Os, &str, [Platform; 2]); 3] = [
+    (
+        Os::Windows,
+        "Windows",
+        [Platform::WindowsX64, Platform::WindowsArm64],
+    ),
+    (Os::Mac, "macOS", [Platform::MacArm64, Platform::MacX64]),
+    (
+        Os::Linux,
+        "Linux",
+        [Platform::LinuxX64, Platform::LinuxArm64],
+    ),
+];
+
+/// An architecture's short name under its system in the counts.
+fn arch_label(lang: Lang, platform: Platform) -> &'static str {
+    match platform {
+        Platform::WindowsX64 | Platform::LinuxX64 => "x64",
+        Platform::WindowsArm64 | Platform::LinuxArm64 => "ARM64",
+        Platform::MacArm64 => words::dl_count_apple(lang),
+        Platform::MacX64 => "Intel",
+    }
+}
+
+/// One row of the table per release: its downloads per system and
+/// architecture, each system's together, the "other" files where any
+/// release has them, and its total.
+fn count_cells(lang: Lang, counts: &DownloadCounts, other: bool) -> impl IntoView + use<> {
+    let systems = SYSTEMS
+        .iter()
+        .map(|(os, _, platforms)| {
+            let archs = platforms
+                .iter()
+                .map(|platform| view! { <td class="num">{words::number(lang, counts.of(*platform))}</td> })
+                .collect_view();
+            view! { {archs}<td class="num os-sum">{words::number(lang, counts.os(*os))}</td> }
+        })
+        .collect_view();
+    let other = other.then(|| view! { <td class="num">{words::number(lang, counts.other)}</td> });
+    view! { {systems}{other}<td class="num total">{words::number(lang, counts.total())}</td> }
+}
+
+/// The counts per system: each architecture, each system together and the
+/// total, for the newest release and for all releases.
+fn systems_table(
+    lang: Lang,
+    downloads: &Downloads,
+    newest: &ReleaseDownloads,
+) -> impl IntoView + use<> {
+    let all = downloads.all();
+    let number = |n: u64| words::number(lang, n);
+    let systems = SYSTEMS
+        .iter()
+        .map(|(os, name, platforms)| {
+            let archs = platforms
+                .iter()
+                .map(|platform| {
+                    view! {
+                        <tr class="arch">
+                            <th scope="row">{arch_label(lang, *platform)}</th>
+                            <td class="num">{number(newest.counts.of(*platform))}</td>
+                            <td class="num">{number(all.of(*platform))}</td>
+                        </tr>
+                    }
+                })
+                .collect_view();
+            view! {
+                <tbody>
+                    <tr class="os">
+                        <th scope="rowgroup" translate="no">{*name}</th>
+                        <td class="num">{number(newest.counts.os(*os))}</td>
+                        <td class="num">{number(all.os(*os))}</td>
+                    </tr>
+                    {archs}
+                </tbody>
+            }
+        })
+        .collect_view();
+    let other = (all.other > 0).then(|| {
+        view! {
+            <tbody>
+                <tr class="os">
+                    <th scope="row">{words::dl_count_other(lang)}</th>
+                    <td class="num">{number(newest.counts.other)}</td>
+                    <td class="num">{number(all.other)}</td>
+                </tr>
+            </tbody>
+        }
+    });
+    view! {
+        <div class="dl-counts" tabindex="0" role="region" aria-label=words::dl_count_table(lang)>
+            <table>
+                <thead>
+                    <tr>
+                        <th scope="col">{words::dl_count_system(lang)}</th>
+                        <th scope="col" class="num">
+                            {words::dl_count_this(lang)}
+                            <span class="dl-count-tag" translate="no">{newest.tag.clone()}</span>
+                        </th>
+                        <th scope="col" class="num">{words::dl_count_all(lang)}</th>
+                    </tr>
+                </thead>
+                {systems}
+                {other}
+                <tfoot>
+                    <tr>
+                        <th scope="row">{words::dl_count_total(lang)}</th>
+                        <td class="num">{number(newest.counts.total())}</td>
+                        <td class="num">{number(all.total())}</td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    }
+}
+
+/// The counts per release, newest first: a row each, its systems'
+/// architectures and their sums, "other" where any release has such files,
+/// its total; and all releases together at the foot.
+fn releases_table(lang: Lang, downloads: &Downloads) -> impl IntoView + use<> {
+    let all = downloads.all();
+    let other = all.other > 0;
+    let heads = SYSTEMS
+        .iter()
+        .map(|(_, name, _)| view! { <th scope="colgroup" colspan="3" translate="no">{*name}</th> })
+        .collect_view();
+    let archs = SYSTEMS
+        .iter()
+        .map(|(_, _, platforms)| {
+            let names = platforms
+                .iter()
+                .map(|platform| view! { <th scope="col" class="num">{arch_label(lang, *platform)}</th> })
+                .collect_view();
+            view! { {names}<th scope="col" class="num">{words::dl_count_together(lang)}</th> }
+        })
+        .collect_view();
+    let groups = SYSTEMS
+        .iter()
+        .map(|_| view! { <colgroup span="3"></colgroup> })
+        .collect_view();
+    let other_head = other.then(|| {
+        view! { <th scope="col" rowspan="2" class="num">{words::dl_count_other(lang)}</th> }
+    });
+    let rows = downloads
+        .releases
+        .iter()
+        .map(|release| {
+            let date = (!release.date.is_empty()).then(|| {
+                view! { <span class="dl-count-date">{format::date(lang, &release.date)}</span> }
+            });
+            view! {
+                <tr>
+                    <th scope="row"><span class="dl-count-tag" translate="no">{release.tag.clone()}</span>{date}</th>
+                    {count_cells(lang, &release.counts, other)}
+                </tr>
+            }
+        })
+        .collect_view();
+    view! {
+        <div class="dl-counts" tabindex="0" role="region" aria-label=words::dl_count_matrix(lang)>
+            <table>
+                <colgroup><col /></colgroup>
+                {groups}
+                <thead>
+                    <tr>
+                        <th scope="col" rowspan="2">{words::dl_count_release(lang)}</th>
+                        {heads}
+                        {other_head}
+                        <th scope="col" rowspan="2" class="num">{words::dl_count_total(lang)}</th>
+                    </tr>
+                    <tr>{archs}</tr>
+                </thead>
+                <tbody>{rows}</tbody>
+                <tfoot>
+                    <tr>
+                        <th scope="row">{words::dl_count_all(lang)}</th>
+                        {count_cells(lang, &all, other)}
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    }
+}
+
+/// How often the client was downloaded, as GitHub counts its release
+/// files ([`Downloads`]): the table per system for the newest release and
+/// all of them, and the table per release, folded unless `open`. `None`
+/// where the server has not read every release yet.
+pub fn download_tables(
+    lang: Lang,
+    downloads: Option<&Downloads>,
+    open: bool,
+) -> Option<impl IntoView + use<>> {
+    let downloads = downloads?;
+    let newest = downloads.releases.first()?;
+    Some(view! {
+        {systems_table(lang, downloads, newest)}
+        <details class="dl-counts-every" open=open>
+            <summary>{words::dl_count_every(lang)}</summary>
+            {releases_table(lang, downloads)}
+        </details>
+    })
+}
+
+/// The download page's counts, at its foot, with the plain word beside
+/// them that an installed client's updates are downloads too: downloads,
+/// not people.
+fn download_counts(cx: &Context<'_>) -> Option<impl IntoView + use<>> {
+    let lang = cx.lang;
+    let tables = download_tables(lang, cx.data.downloads.as_ref(), false)?;
+    Some(view! {
+        <section class="band" id="download-counts" aria-labelledby="download-counts-title">
+            <div class="wrap">
+                <p class="eyebrow">{words::dl_count_eyebrow(lang)}</p>
+                <h2 id="download-counts-title">{words::dl_count_title(lang)}</h2>
+                <p class="lead">{words::dl_count_hint(lang)}</p>
+                {tables}
+            </div>
+        </section>
+    })
+}
+
 pub fn page(cx: &Context<'_>) -> Built {
     let lang = cx.lang;
     let mut meta = Meta::new(
@@ -601,6 +826,7 @@ pub fn page(cx: &Context<'_>) -> Built {
         </section>
         {all}
         {install(lang)}
+        {download_counts(cx)}
     }
     .into_any();
     (meta, body)

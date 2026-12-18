@@ -45,6 +45,19 @@ impl Platform {
         }
     }
 
+    /// Its place in [`Platform::ALL`].
+    #[must_use]
+    pub const fn index(self) -> usize {
+        match self {
+            Platform::WindowsX64 => 0,
+            Platform::WindowsArm64 => 1,
+            Platform::MacArm64 => 2,
+            Platform::MacX64 => 3,
+            Platform::LinuxX64 => 4,
+            Platform::LinuxArm64 => 5,
+        }
+    }
+
     /// The operating system's family.
     #[must_use]
     pub const fn os(self) -> Os {
@@ -57,7 +70,7 @@ impl Platform {
 }
 
 /// An operating system family.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum Os {
     /// Windows.
     Windows,
@@ -168,6 +181,154 @@ pub fn classify(name: &str) -> Option<(Platform, Kind)> {
 /// A byte of a `SemVer` version as Baylee names its files.
 fn version_byte(byte: u8) -> bool {
     byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-' | b'+')
+}
+
+/// Where a release file's downloads are counted: one of the six platforms,
+/// or "other" for a client package whose name says no platform the site
+/// knows (a new kind of file, to be named here once it appears).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Counted {
+    /// A package for this platform: its installer, Debian package or
+    /// archive, the `-v2` copies of the x86-64 archives included.
+    Platform(Platform),
+    /// A client package for no platform the site can name.
+    Other,
+}
+
+/// The endings of a file a person downloads to install or unpack the
+/// client; checksums, signatures, profiles and notes end otherwise.
+const PACKAGES: [&str; 16] = [
+    ".zip",
+    ".tar.gz",
+    ".tgz",
+    ".tar.xz",
+    ".tar.zst",
+    ".dmg",
+    ".pkg",
+    ".exe",
+    ".msi",
+    ".msix",
+    ".appimage",
+    ".deb",
+    ".rpm",
+    ".apk",
+    ".aab",
+    ".ipa",
+];
+
+/// The files of a release that are not the client: the engine the client
+/// fetches for a local game (`baylee-engine-local-<target>-<commit>.zip`)
+/// and the compiler's profiles (`client-<target>-<commit>.profdata`).
+const COMPONENTS: [&str; 2] = ["baylee-engine-", "client-"];
+
+/// How a release file's downloads count, by its name: `None` for what is
+/// not a client package (`.sig`, `.sha256`, `.minisig`, `.profdata`, the
+/// engine's components), else its platform by [`classify`], the `-v2`
+/// archives under the plain triple's platform (since Baylee 0.2.6 a copy
+/// rewrapped under its old name for updaters from 0.2.5, before it the
+/// build for older x86-64 processors: either way that platform), and
+/// [`Counted::Other`] for a package nothing here names.
+#[must_use]
+pub fn counted(name: &str) -> Option<Counted> {
+    let lower = name.to_ascii_lowercase();
+    if !PACKAGES.iter().any(|ending| lower.ends_with(ending))
+        || COMPONENTS.iter().any(|prefix| lower.starts_with(prefix))
+    {
+        return None;
+    }
+    let plain = [("-v2.zip", ".zip"), ("-v2.tar.gz", ".tar.gz")]
+        .into_iter()
+        .find_map(|(old, new)| Some(format!("{}{new}", name.strip_suffix(old)?)));
+    let platform = classify(name).or_else(|| classify(plain.as_deref()?));
+    Some(platform.map_or(Counted::Other, |(platform, _)| Counted::Platform(platform)))
+}
+
+/// Downloads per platform, as GitHub counts its release files.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DownloadCounts {
+    /// Per platform, in [`Platform::ALL`]'s order.
+    pub platforms: [u64; 6],
+    /// Client packages for no platform the site can name ([`Counted::Other`]).
+    pub other: u64,
+}
+
+impl DownloadCounts {
+    /// Counts `n` more downloads where `counted` says.
+    pub fn add(&mut self, counted: Counted, n: u64) {
+        let slot = match counted {
+            Counted::Platform(platform) => &mut self.platforms[platform.index()],
+            Counted::Other => &mut self.other,
+        };
+        *slot = slot.saturating_add(n);
+    }
+
+    /// The downloads for `platform`.
+    #[must_use]
+    pub const fn of(&self, platform: Platform) -> u64 {
+        self.platforms[platform.index()]
+    }
+
+    /// The downloads for every architecture of `os`.
+    #[must_use]
+    pub fn os(&self, os: Os) -> u64 {
+        Platform::ALL
+            .into_iter()
+            .filter(|platform| platform.os() == os)
+            .fold(0, |sum, platform| sum.saturating_add(self.of(platform)))
+    }
+
+    /// Every download, "other" included.
+    #[must_use]
+    pub fn total(&self) -> u64 {
+        self.platforms
+            .iter()
+            .fold(self.other, |sum, n| sum.saturating_add(*n))
+    }
+
+    /// These and `more`, added.
+    #[must_use]
+    pub fn plus(mut self, more: &DownloadCounts) -> DownloadCounts {
+        for (n, more) in self.platforms.iter_mut().zip(more.platforms) {
+            *n = n.saturating_add(more);
+        }
+        self.other = self.other.saturating_add(more.other);
+        self
+    }
+}
+
+/// One release's downloads.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReleaseDownloads {
+    /// The tag, `v0.4.2-beta.o1`.
+    pub tag: String,
+    /// When it was published, `YYYY-MM-DD`.
+    pub date: String,
+    /// Its downloads.
+    pub counts: DownloadCounts,
+}
+
+/// The client's downloads from GitHub, per release: every file a person
+/// installs or unpacks, the automatic updates of an installed client
+/// included (they download the same archives), so downloads, not people.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Downloads {
+    /// Every release with a client package, newest first.
+    pub releases: Vec<ReleaseDownloads>,
+}
+
+impl Downloads {
+    /// The releases counted at most.
+    pub const MOST: usize = 200;
+
+    /// The downloads of every release together.
+    #[must_use]
+    pub fn all(&self) -> DownloadCounts {
+        self.releases
+            .iter()
+            .fold(DownloadCounts::default(), |sum, release| {
+                sum.plus(&release.counts)
+            })
+    }
 }
 
 /// One file of a release.

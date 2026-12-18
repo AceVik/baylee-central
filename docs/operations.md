@@ -2000,7 +2000,13 @@ repository, and the deploy hook builds and installs this site instead
   committed). The process asks `api.github.com` and
   `raw.githubusercontent.com` (Baylee's repository only, every ten minutes)
   and Central's browser listener on loopback (every minute): outbound HTTPS
-  to GitHub must be allowed. It logs nothing about requests.
+  to GitHub must be allowed. It logs nothing about requests. The
+  release list comes 20 releases a page: the newest page every ten minutes,
+  every page hourly for the download page's counts (at most 200 releases).
+  A round asks the API four times, 24 times an hour, and the older pages
+  add one request an hour for each 20 releases, within the 60 an hour
+  GitHub allows an address without a token. The counts show once every
+  page was read and stay as they were when a page fails.
 
   The donation page's bar and `/funding.json` show what Baylee Central
   says of the donations (`PublicFunding`, asked with the directory every

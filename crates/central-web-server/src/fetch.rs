@@ -20,8 +20,9 @@ use std::time::Duration;
 use central_api::gateway::{GatewayListing, validate_origin};
 use central_api::wire::{Request, Response};
 use central_web::data::{
-    Activity, CardStats, CardStatus, Change, Funding, Gateway, Monthly, Once, Release, ReleaseFile,
-    ReleaseNote, Repo, SetCoverage, classify,
+    Activity, CardStats, CardStatus, Change, DownloadCounts, Downloads, Funding, Gateway, Monthly,
+    Once, Release, ReleaseDownloads, ReleaseFile, ReleaseNote, Repo, SetCoverage, classify,
+    counted,
 };
 use central_web::site::Snapshot;
 use serde::Deserialize;
@@ -52,6 +53,7 @@ fn same(one: &Snapshot, other: &Snapshot) -> bool {
         release,
         cards,
         notes,
+        downloads,
         gateways,
         repo,
         accounts,
@@ -62,6 +64,7 @@ fn same(one: &Snapshot, other: &Snapshot) -> bool {
     *release == other.release
         && *cards == other.cards
         && *notes == other.notes
+        && *downloads == other.downloads
         && *gateways == other.gateways
         && *repo == other.repo
         && *accounts == other.accounts
@@ -121,6 +124,8 @@ struct GhAsset {
     name: String,
     size: u64,
     browser_download_url: String,
+    #[serde(default)]
+    download_count: u64,
 }
 
 #[derive(Deserialize)]
@@ -695,6 +700,7 @@ pub fn fallback(dir: Option<&Path>) -> Snapshot {
         release: read(dir, "release.json"),
         cards: read(dir, "cards.json"),
         notes: read(dir, "notes.json"),
+        downloads: read(dir, "downloads.json"),
         gateways: read(dir, "gateways.json"),
         repo: read(dir, "repo.json").unwrap_or_default(),
         accounts: read(dir, "accounts.json"),
@@ -714,6 +720,194 @@ fn forget_figures(snapshot: &mut Snapshot) {
     }
 }
 
+/// The releases one request of the release list asks for: enough for the
+/// changelog ([`ReleaseNote::MOST`] plain releases among the server's
+/// tags) and, at about 115 KB a release as GitHub describes it, well
+/// within [`LIMIT`].
+const PER_PAGE: usize = 20;
+const _: () = assert!(ReleaseNote::MOST <= PER_PAGE);
+
+/// The pages of the release list read for the download counts at most.
+const LIST_PAGES: usize = Downloads::MOST.div_ceil(PER_PAGE);
+
+/// Every how many rounds (of ten minutes) the older pages of the release
+/// list are read again: hourly, while the newest page comes every round
+/// with the rest. A round asks GitHub's API four times and the hour 24
+/// times; the older pages add one request an hour for each 20 releases,
+/// within the 60 an hour GitHub allows an address without a token.
+const OLDER_EVERY: u32 = 6;
+
+/// The address of the release list's `page` (from 1).
+fn release_list(page: usize) -> String {
+    format!("{API}/releases?per_page={PER_PAGE}&page={page}")
+}
+
+/// The download counts of Baylee's own client releases in `releases`, in
+/// their order: each release tagged `v…` (not the server's `server/v…`
+/// and nothing else), not a draft, below Baylee's releases, with at least
+/// one client package ([`counted`]) among its files on GitHub.
+fn counts_of(releases: &[GhRelease]) -> Vec<ReleaseDownloads> {
+    releases
+        .iter()
+        .filter(|release| {
+            !release.draft
+                && release.tag_name.starts_with('v')
+                && plain_tag(&release.tag_name)
+                && below(&release.html_url, RELEASE_PAGES, 1)
+        })
+        .filter_map(|release| {
+            let mut counts = DownloadCounts::default();
+            let mut any = false;
+            for asset in &release.assets {
+                if !below(&asset.browser_download_url, DOWNLOADS, 2) {
+                    continue;
+                }
+                if let Some(place) = counted(&asset.name) {
+                    counts.add(place, asset.download_count);
+                    any = true;
+                }
+            }
+            let date = release
+                .published_at
+                .as_deref()
+                .and_then(|date| date.get(..10))
+                .filter(|date| {
+                    date.bytes().enumerate().all(|(at, b)| match at {
+                        4 | 7 => b == b'-',
+                        _ => b.is_ascii_digit(),
+                    })
+                })
+                .unwrap_or("")
+                .to_owned();
+            any.then(|| ReleaseDownloads {
+                tag: release.tag_name.clone(),
+                date,
+                counts,
+            })
+        })
+        .take(Downloads::MOST)
+        .collect()
+}
+
+/// The download counts between rounds: nothing until one round has read
+/// every page of the release list; from then on every release's row,
+/// refreshed from the newest page each round and from all of them hourly.
+/// A round that could not read a page changes nothing it would have read,
+/// so the overall total is never a part sum.
+#[derive(Debug, Default)]
+struct Tally {
+    rows: Option<Vec<ReleaseDownloads>>,
+    rounds: u32,
+}
+
+impl Tally {
+    /// Whether this round reads the older pages too.
+    const fn due(&self) -> bool {
+        self.rows.is_none() || self.rounds.is_multiple_of(OLDER_EVERY)
+    }
+
+    /// Takes a round's reading: the newest page's rows, where that page
+    /// was read, and every page's, where all of them were. Returns the
+    /// counts to show, `None` while no round has read them all.
+    fn update(
+        &mut self,
+        newest: Option<Vec<ReleaseDownloads>>,
+        every: Option<Vec<ReleaseDownloads>>,
+    ) -> Option<Downloads> {
+        self.rounds = self.rounds.wrapping_add(1);
+        if let Some(every) = every {
+            self.rows = Some(every);
+        } else if let (Some(rows), Some(newest)) = (self.rows.as_mut(), newest) {
+            let fresh: Vec<ReleaseDownloads> = newest
+                .into_iter()
+                .filter(|row| match rows.iter_mut().find(|old| old.tag == row.tag) {
+                    Some(old) => {
+                        old.clone_from(row);
+                        false
+                    }
+                    None => true,
+                })
+                .collect();
+            rows.splice(0..0, fresh);
+            rows.truncate(Downloads::MOST);
+        }
+        self.rows.clone().map(|releases| Downloads { releases })
+    }
+}
+
+/// The release list's pages after `first`, while each is full and at most
+/// [`LIST_PAGES`] in all; `None` if one of them could not be read.
+fn older_pages(agent: &ureq::Agent, first: &[GhRelease]) -> Option<Vec<GhRelease>> {
+    let mut older = Vec::new();
+    let mut last = first.len();
+    for page in 2..=LIST_PAGES {
+        if last < PER_PAGE {
+            break;
+        }
+        let releases: Vec<GhRelease> = get(agent, &release_list(page))?;
+        last = releases.len();
+        older.extend(releases);
+    }
+    Some(older)
+}
+
+/// What one round read from GitHub, each part `None` where it was not read.
+struct GitHubRead {
+    release: Option<Release>,
+    cards: Option<CardStatus>,
+    notes: Option<Vec<ReleaseNote>>,
+    repo: Repo,
+    downloads: Option<Downloads>,
+}
+
+/// Puts a round's reading into `snapshot`: what was read replaces what was
+/// there, what was not leaves the last good value standing.
+fn take_github(snapshot: &mut Snapshot, read: GitHubRead) {
+    if read.notes.as_ref().is_some_and(|notes| !notes.is_empty()) {
+        snapshot.notes = read.notes;
+    }
+    if read.release.is_some() {
+        snapshot.release = read.release;
+    }
+    if read.cards.is_some() {
+        snapshot.cards = read.cards;
+    }
+    if read.repo.ci.is_some() || read.repo.commit.is_some() || read.repo.stars.is_some() {
+        snapshot.repo = read.repo;
+    }
+    if read.downloads.is_some() {
+        snapshot.downloads = read.downloads;
+    }
+}
+
+/// One round's requests to GitHub, and the tally after it.
+fn read_github(mut tally: Tally) -> (GitHubRead, Tally) {
+    let agent = agent(true);
+    let first: Option<Vec<GhRelease>> = get(&agent, &release_list(1));
+    let newest = first.as_deref().map(counts_of);
+    let every = first.as_deref().filter(|_| tally.due()).and_then(|first| {
+        let older = older_pages(&agent, first)?;
+        let mut rows = counts_of(first);
+        rows.extend(counts_of(&older));
+        rows.truncate(Downloads::MOST);
+        Some(rows)
+    });
+    let downloads = tally.update(newest, every);
+    let notes = first.as_deref().map(notes);
+    let release = first.and_then(pick);
+    let cards = release
+        .as_ref()
+        .and_then(|release| cards(&agent, &release.tag));
+    let read = GitHubRead {
+        release,
+        cards,
+        notes,
+        repo: repo(&agent),
+        downloads,
+    };
+    (read, tally)
+}
+
 /// Keeps `shared` fresh until the process ends: GitHub every ten minutes,
 /// Central's directory, figures and donation figures every minute.
 pub fn spawn(config: &Config, shared: &Shared) {
@@ -721,38 +915,18 @@ pub fn spawn(config: &Config, shared: &Shared) {
         let shared = Arc::clone(shared);
         tokio::spawn(async move {
             let mut every = tokio::time::interval(Duration::from_secs(600));
+            let mut tally = Tally::default();
             loop {
                 every.tick().await;
-                let found = tokio::task::spawn_blocking(|| {
-                    let agent = agent(true);
-                    let releases: Option<Vec<GhRelease>> = get(
-                        &agent,
-                        &format!("{API}/releases?per_page={}", ReleaseNote::MOST),
-                    );
-                    let notes = releases.as_deref().map(notes);
-                    let release = releases.and_then(pick);
-                    let cards = release
-                        .as_ref()
-                        .and_then(|release| cards(&agent, &release.tag));
-                    (release, cards, notes, repo(&agent))
-                })
-                .await;
-                if let Ok((release, cards, notes, repo)) = found {
-                    install(&shared, |snapshot| {
-                        if notes.as_ref().is_some_and(|notes| !notes.is_empty()) {
-                            snapshot.notes = notes;
-                        }
-                        if release.is_some() {
-                            snapshot.release = release;
-                        }
-                        if cards.is_some() {
-                            snapshot.cards = cards;
-                        }
-                        if repo.ci.is_some() || repo.commit.is_some() || repo.stars.is_some() {
-                            snapshot.repo = repo;
-                        }
-                    });
-                }
+                // A round that panicked loses the tally: the next reads every page.
+                let Ok((read, kept)) =
+                    tokio::task::spawn_blocking(move || read_github(tally)).await
+                else {
+                    tally = Tally::default();
+                    continue;
+                };
+                tally = kept;
+                install(&shared, |snapshot| take_github(snapshot, read));
             }
         });
     }
@@ -797,12 +971,14 @@ pub fn spawn(config: &Config, shared: &Shared) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use central_web::data::{Counted, Os, Platform};
 
     fn asset(name: &str) -> GhAsset {
         GhAsset {
             name: name.into(),
             size: 1_000_000,
             browser_download_url: format!("{DOWNLOADS}v1/{name}"),
+            download_count: 0,
         }
     }
 
@@ -1188,5 +1364,264 @@ mod tests {
         ] {
             assert!(!below(url, RELEASE_PAGES, 1), "{url}");
         }
+    }
+
+    /// A release as GitHub lists it, with each file's download count.
+    fn listed(tag: &str, files: &[(&str, u64)]) -> GhRelease {
+        GhRelease {
+            tag_name: tag.into(),
+            html_url: format!("{RELEASE_PAGES}{tag}"),
+            published_at: Some("2026-12-18T11:56:08Z".into()),
+            draft: false,
+            prerelease: true,
+            assets: files
+                .iter()
+                .map(|(name, count)| GhAsset {
+                    name: (*name).into(),
+                    size: 1,
+                    browser_download_url: format!("{DOWNLOADS}{tag}/{name}"),
+                    download_count: *count,
+                })
+                .collect(),
+            body: String::new(),
+        }
+    }
+
+    /// Every kind of file Baylee's releases had up to 0.4.2, as they named
+    /// them: each client package counts for its system and architecture
+    /// (installers, Debian packages, archives and the `-v2` archives
+    /// alike), nothing else counts, and "other" stays empty. One invented
+    /// package (`-universal.dmg`) names no platform and is "other".
+    #[test]
+    fn each_client_package_counts_for_its_platform_and_nothing_else_counts() {
+        let v = "0.4.2-beta.o1";
+        let platforms: Vec<(String, Platform)> = [
+            ("Baylee-Setup-{v}-x64.exe", Platform::WindowsX64),
+            (
+                "baylee-client-{v}-x86_64-pc-windows-msvc.zip",
+                Platform::WindowsX64,
+            ),
+            (
+                "baylee-client-{v}-x86_64-pc-windows-msvc-v2.zip",
+                Platform::WindowsX64,
+            ),
+            ("Baylee-Setup-{v}-arm64.exe", Platform::WindowsArm64),
+            (
+                "baylee-client-{v}-aarch64-pc-windows-msvc.zip",
+                Platform::WindowsArm64,
+            ),
+            ("Baylee-{v}-aarch64.dmg", Platform::MacArm64),
+            (
+                "baylee-client-{v}-aarch64-apple-darwin.zip",
+                Platform::MacArm64,
+            ),
+            ("Baylee-{v}-x86_64.dmg", Platform::MacX64),
+            (
+                "baylee-client-{v}-x86_64-apple-darwin.zip",
+                Platform::MacX64,
+            ),
+            (
+                "baylee-client-{v}-x86_64-apple-darwin-v2.zip",
+                Platform::MacX64,
+            ),
+            ("Baylee-{v}-x86_64.AppImage", Platform::LinuxX64),
+            ("baylee_{v}_amd64.deb", Platform::LinuxX64),
+            (
+                "baylee-client-{v}-x86_64-unknown-linux-gnu.tar.gz",
+                Platform::LinuxX64,
+            ),
+            (
+                "baylee-client-{v}-x86_64-unknown-linux-gnu-v2.tar.gz",
+                Platform::LinuxX64,
+            ),
+            ("Baylee-{v}-aarch64.AppImage", Platform::LinuxArm64),
+            ("baylee_{v}_arm64.deb", Platform::LinuxArm64),
+            (
+                "baylee-client-{v}-aarch64-unknown-linux-gnu.tar.gz",
+                Platform::LinuxArm64,
+            ),
+        ]
+        .into_iter()
+        .map(|(name, platform)| (name.replace("{v}", v), platform))
+        .collect();
+        for (name, platform) in &platforms {
+            assert_eq!(counted(name), Some(Counted::Platform(*platform)), "{name}");
+        }
+        let left_out = [
+            format!("baylee-client-{v}-x86_64-pc-windows-msvc.zip.sig"),
+            format!("baylee-client-{v}-x86_64-pc-windows-msvc.zip.sha256"),
+            format!("Baylee-Setup-{v}-x64.exe.sha256"),
+            format!("baylee-client-{v}-aarch64-apple-darwin.zip.minisig"),
+            "client-aarch64-apple-darwin-5d1a31523260e41a7b8fd21db35c2d4b838e61e5.profdata".into(),
+            "client-x86_64-pc-windows-msvc-5d1a31523260e41a7b8fd21db35c2d4b838e61e5.profdata.sha256"
+                .into(),
+            "baylee-engine-local-x86_64-unknown-linux-gnu-5d1a31523260e41a7b8fd21db35c2d4b838e61e5.zip"
+                .into(),
+            "baylee-engine-local-aarch64-apple-darwin-5d1a31523260e41a7b8fd21db35c2d4b838e61e5.zip"
+                .into(),
+            "README.txt".into(),
+        ];
+        for name in &left_out {
+            assert_eq!(counted(name), None, "{name}");
+        }
+        // the one file here no rule names: a package, so "other"
+        assert_eq!(counted("Baylee-0.5.0-universal.dmg"), Some(Counted::Other));
+
+        // The counts of one release: each platform's files added, nothing
+        // left out counted, the invented file in "other".
+        let mut files: Vec<(&str, u64)> = platforms
+            .iter()
+            .zip(1..)
+            .map(|((name, _), n)| (name.as_str(), n))
+            .collect();
+        files.extend(left_out.iter().map(|name| (name.as_str(), 1_000_000)));
+        files.push(("Baylee-0.5.0-universal.dmg", 7));
+        let rows = counts_of(&[listed("v0.4.2-beta.o1", &files)]);
+        assert_eq!(rows.len(), 1);
+        let counts = rows[0].counts;
+        assert_eq!(rows[0].tag, "v0.4.2-beta.o1");
+        assert_eq!(rows[0].date, "2026-12-18");
+        assert_eq!(counts.of(Platform::WindowsX64), 1 + 2 + 3);
+        assert_eq!(counts.of(Platform::WindowsArm64), 4 + 5);
+        assert_eq!(counts.of(Platform::MacArm64), 6 + 7);
+        assert_eq!(counts.of(Platform::MacX64), 8 + 9 + 10);
+        assert_eq!(counts.of(Platform::LinuxX64), 11 + 12 + 13 + 14);
+        assert_eq!(counts.of(Platform::LinuxArm64), 15 + 16 + 17);
+        assert_eq!(counts.os(Os::Windows), 15);
+        assert_eq!(counts.os(Os::Mac), 40);
+        assert_eq!(counts.os(Os::Linux), 98);
+        assert_eq!(counts.other, 7);
+        assert_eq!(counts.total(), (1..=17).sum::<u64>() + 7);
+    }
+
+    /// The counts are Baylee's client releases alone: tagged `v…`, not
+    /// drafts, below Baylee's releases, with files on GitHub; a release
+    /// without a client package has no row. All of them add up.
+    #[test]
+    fn only_the_client_releases_are_counted_and_all_of_them_add_up() {
+        let mut draft = listed(
+            "v0.4.3-beta.o1",
+            &[("Baylee-Setup-0.4.3-beta.o1-x64.exe", 50)],
+        );
+        draft.draft = true;
+        let mut elsewhere = listed("v0.4.0", &[("Baylee-Setup-0.4.0-x64.exe", 60)]);
+        elsewhere.assets[0].browser_download_url =
+            "https://evil.example/Baylee-Setup-0.4.0-x64.exe".into();
+        let releases = [
+            draft,
+            listed(
+                "v0.4.2-beta.o1",
+                &[
+                    ("Baylee-Setup-0.4.2-beta.o1-x64.exe", 3),
+                    ("baylee_0.4.2-beta.o1_amd64.deb", 2),
+                ],
+            ),
+            listed(
+                "server/v0.4.2-beta.o1",
+                &[(
+                    "baylee-server-0.4.2-beta.o1-x86_64-unknown-linux-gnu.tar.gz",
+                    90,
+                )],
+            ),
+            listed("client-profiles", &[("Baylee-Setup-0.0.0-x64.exe", 80)]),
+            elsewhere,
+            listed(
+                "v0.4.1-beta.o1",
+                &[
+                    ("Baylee-0.4.1-beta.o1-aarch64.dmg", 5),
+                    ("client-aarch64-apple-darwin-00.profdata", 70),
+                ],
+            ),
+            listed("v0.0.1", &[("notes.txt", 40)]),
+        ];
+        let rows = counts_of(&releases);
+        let tags: Vec<&str> = rows.iter().map(|row| row.tag.as_str()).collect();
+        assert_eq!(tags, ["v0.4.2-beta.o1", "v0.4.1-beta.o1"]);
+        let downloads = Downloads { releases: rows };
+        let all = downloads.all();
+        assert_eq!(all.of(Platform::WindowsX64), 3);
+        assert_eq!(all.of(Platform::LinuxX64), 2);
+        assert_eq!(all.of(Platform::MacArm64), 5);
+        assert_eq!(all.total(), 10);
+    }
+
+    fn tallied(tag: &str, windows: u64) -> ReleaseDownloads {
+        let mut counts = DownloadCounts::default();
+        counts.add(Counted::Platform(Platform::WindowsX64), windows);
+        ReleaseDownloads {
+            tag: tag.into(),
+            date: "2026-12-18".into(),
+            counts,
+        }
+    }
+
+    /// The counts between rounds: nothing until a round read every page;
+    /// then the newest page each round refreshes its releases and adds a
+    /// new one first, the older rows stay; a round that read nothing
+    /// changes nothing; the older pages are read again every sixth round.
+    #[test]
+    fn the_tally_shows_whole_counts_only_and_refreshes_the_newest_each_round() {
+        let mut tally = Tally::default();
+        assert!(tally.due(), "the first round reads every page");
+        assert_eq!(
+            tally.update(Some(vec![tallied("v2", 5)]), None),
+            None,
+            "a part is not shown"
+        );
+        assert!(tally.due(), "until every page was read");
+        let whole = tally
+            .update(
+                Some(vec![tallied("v2", 5)]),
+                Some(vec![tallied("v2", 5), tallied("v1", 100)]),
+            )
+            .expect("every page read");
+        assert_eq!(whole.all().total(), 105);
+        assert!(!tally.due());
+        let shown = tally
+            .update(Some(vec![tallied("v3", 1), tallied("v2", 9)]), None)
+            .expect("refreshed");
+        let tags: Vec<&str> = shown.releases.iter().map(|row| row.tag.as_str()).collect();
+        assert_eq!(tags, ["v3", "v2", "v1"]);
+        assert_eq!(shown.all().total(), 1 + 9 + 100);
+        // a round GitHub did not answer leaves the counts as they were
+        assert_eq!(tally.update(None, None), Some(shown.clone()));
+        for _ in 0..2 {
+            assert!(!tally.due());
+            tally.update(None, None);
+        }
+        assert!(tally.due(), "the sixth round reads the older pages again");
+        // and what it reads replaces the rows: a release gone is gone
+        let fresh = tally
+            .update(
+                Some(vec![tallied("v3", 2)]),
+                Some(vec![tallied("v3", 2), tallied("v1", 101)]),
+            )
+            .expect("every page read");
+        assert_eq!(fresh.all().total(), 103);
+    }
+
+    /// The counts in the pages come from the server's last reading: a
+    /// round's counts replace them, a round without leaves them standing,
+    /// and no page view asks GitHub (the pages read the snapshot alone).
+    #[test]
+    fn a_round_without_counts_leaves_the_last_ones_standing() {
+        let read = |downloads: Option<Downloads>| GitHubRead {
+            release: None,
+            cards: None,
+            notes: None,
+            repo: Repo::default(),
+            downloads,
+        };
+        let mut snapshot = Snapshot::default();
+        let counts = Downloads {
+            releases: vec![tallied("v1", 3)],
+        };
+        take_github(&mut snapshot, read(Some(counts.clone())));
+        assert_eq!(snapshot.downloads, Some(counts.clone()));
+        take_github(&mut snapshot, read(None));
+        assert_eq!(snapshot.downloads, Some(counts), "the last ones stand");
+        let shared: Shared = Arc::new(RwLock::new(Arc::new(Snapshot::default())));
+        install(&shared, |snapshot| take_github(snapshot, read(None)));
+        assert_eq!(shared.read().expect("lock").downloads, None);
     }
 }

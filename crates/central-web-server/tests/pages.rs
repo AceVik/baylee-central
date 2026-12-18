@@ -277,6 +277,21 @@ async fn pages_hold_up_without_any_data() {
     );
 }
 
+/// The download page shows the counts the server read with the release list
+/// (here `tests/data/downloads.json`), and none before it has read them.
+#[tokio::test]
+async fn the_download_page_shows_the_counts_the_server_read() {
+    let (_, _, html) = get(&app(true), "/en/download", &[]).await;
+    assert!(html.contains("id=\"download-counts\""));
+    assert!(
+        html.contains(">7,065<"),
+        "all releases of the fixture together"
+    );
+    assert!(html.contains(">2,442<"), "its newest release");
+    let (_, _, bare) = get(&app(false), "/en/download", &[]).await;
+    assert!(!bare.contains("download-counts"));
+}
+
 #[tokio::test]
 async fn the_download_follows_the_machine() {
     let app = app(true);

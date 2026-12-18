@@ -1483,6 +1483,14 @@ h3[tabindex="-1"]:focus:not(:focus-visible),
   display: none;
 }
 
+/* What the server renders for the administration beside its island (the
+   download counts under the statistics) stands for an administrator alone,
+   as the rubrics do. */
+:root:not([data-admin]) .admin-only,
+.frame:has(.frame-main :is(.signed-out, .admin-refused)) .admin-only {
+  display: none;
+}
+
 /* a set's first rubric has none before it, though the other set's stand
    before it in the document */
 .frame-nav .frame-group.frame-lead,

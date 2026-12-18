@@ -426,6 +426,8 @@ pub struct Snapshot {
     pub cards: Option<CardStatus>,
     /// The newest releases' changes, newest first.
     pub notes: Option<Vec<crate::data::ReleaseNote>>,
+    /// The client's downloads per release, as GitHub counts them.
+    pub downloads: Option<crate::data::Downloads>,
     /// Central's directory, in its order (the origin Central calls official
     /// first, unmarked).
     pub gateways: Option<Vec<Gateway>>,
