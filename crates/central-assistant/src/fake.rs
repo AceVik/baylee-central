@@ -223,7 +223,9 @@ impl Model for Fake {
         let german = system.contains("in German.");
         let blocks = fenced(user);
         let block = |at: usize| blocks.get(at).map_or("", String::as_str);
-        let content = if system.contains("visible Magic game log") {
+        let content = if system.contains("structured Magic game log") {
+            json!({"explanation":if german {"Testauszug."}else{"Test excerpt."},"cards":[],"marks":[{"first":1,"last":1,"kind":"note"}],"more_turns":0})
+        } else if system.contains("visible Magic game log") {
             json!({
                 "explanation": if german { "Das Entwicklungsmodell prüft keine Spielregeln." } else { "The development model cannot verify game rules." },
                 "misunderstanding": system.contains("Review a proposed bug report") && block(0).contains("test-warning"),

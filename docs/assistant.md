@@ -1,5 +1,30 @@
 # The assistant
 
+## Structured log explanations
+
+Native signed-in clients can opt into `log_explanation` only when the
+session offer includes it. Legacy tasks and their wire shapes stay unchanged.
+Central binds every user and event reference to one English Oracle entry,
+printing ID and finish before charging. A missing catalog entry, invalid
+finish or unavailable English text declines the whole request. No client
+field can replace the catalog. See [operations](operations.md#assistant-card-catalog).
+
+The provider sees one fenced JSON document. The catalog contains the
+canonical tuple, English name and English Oracle text. Input links use
+compact indexes into that catalog. One-based event numbers include turn and
+phase. Output links must repeat an exact tuple from the request. Marks are
+inclusive ranges over this one excerpt with a fixed presentation kind.
+Only Central supplies the image allowlist. A provider attempting to grant
+image access gets an unreadable result. Restricted cards remain usable as
+text. The model has no commands, tools or report action.
+
+Windows cover three through nine turns, at most 100 events and 12,000 event
+characters, 32 distinct tuples and a 128 KiB serialized evidence ceiling.
+The client can respond to a bounded request for earlier turns with a fresh
+metered ask. Neither the provider nor Central reads game history itself.
+All observations remain untrusted. A valid printing reference proves
+catalog membership only, never ownership or facts about a game.
+
 *Design pass of 2 December 2026. The implementation passes and the
 adversarial pass are recorded at the end as they run.*
 

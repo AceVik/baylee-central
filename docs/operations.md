@@ -42,6 +42,23 @@ changes need only a signed catalog update and private provisioning.
    [Bughunter](bughunter-provisioning.md) procedure. Stop on any digest
    mismatch. Confirm access with an entitled client and denial without rights.
 
+## Assistant card catalog
+
+Set `CENTRAL_ASSISTANT_CARDS_PATH` to an absolute path to the same trusted
+Scryfall all-cards JSONL snapshot used with `--cards-ingest-stdin`. The
+file may be gzipped with a .gz extension. Provide one full object per line,
+including English records and Oracle text. Mount it read-only and outside
+web or user-writable directories. Install a verified replacement atomically
+and restart Central when updating the catalog. No database changes are needed.
+
+At startup a background reader builds the local lookup without network
+access. Look for `assistant card catalog ready` before testing the task.
+While absent, still loading or invalid the offer omits structured log
+explanations. Existing assistant tasks still work. Duplicate printing IDs,
+invalid JSON, an empty English index, a record at or above 1 MiB or over
+two million supported printings invalidate the snapshot. Only the operator
+selects this file. Remove the setting and restart to disable this task.
+
 ## Launcher modes
 
 `central-service` takes exactly one mode argument and no other argument. Every

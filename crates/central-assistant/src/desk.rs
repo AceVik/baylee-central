@@ -7,7 +7,7 @@
 //! after it.
 
 use crate::model::{Call, Model, Transport};
-use crate::prompt::{Fence, Prompt, compose, data};
+use crate::prompt::{Prompt, prepare};
 use crate::provider::{self, Failure, Limits};
 use crate::read;
 use central_api::assistant::settings::{ProviderKey, Settings, Usage, said_secs};
@@ -169,6 +169,7 @@ impl State {
 }
 
 struct Shared<M> {
+    catalog: Option<Arc<dyn crate::Catalog>>,
     model: M,
     clock: Box<dyn Clock>,
     /// Where a job's line goes: Central's log, or a test's list.
@@ -194,6 +195,7 @@ const fn task_word(task: Task) -> &'static str {
         Task::Table | Task::TableLoops => "table",
         Task::Room => "room",
         Task::GameLog => "game_log",
+        Task::LogExplanation => "log_explanation",
         Task::BugReview => "bug_review",
         Task::Deck => "deck",
         Task::DeckLink => "deck_link",
@@ -226,6 +228,16 @@ fn line(task: Task, tier: Tier, outcome: &str, took: Duration, tokens: (u64, u64
 }
 
 impl<M: Model> Desk<M> {
+    /// Activate structured explanations with a server-owned printing index.
+    #[must_use]
+    pub fn with_catalog(model: M, catalog: Arc<dyn crate::Catalog>) -> Self {
+        let mut desk = Self::new(model);
+        if let Some(shared) = Arc::get_mut(&mut desk.shared) {
+            shared.catalog = Some(catalog);
+        }
+        desk
+    }
+
     /// A desk that calls the provider through `model`, on the system's
     /// clock, logging to Central's log.
     #[must_use]
@@ -240,6 +252,7 @@ impl<M: Model> Desk<M> {
     fn with(model: M, clock: Box<dyn Clock>, log: Box<dyn Fn(&str) + Send + Sync>) -> Self {
         Self {
             shared: Arc::new(Shared {
+                catalog: None,
                 model,
                 clock,
                 log,
@@ -298,6 +311,9 @@ impl<M: Model> Shared<M> {
             Ok(reply) => provider::read(dialect, reply.status, &reply.body).and_then(|content| {
                 let tokens = (content.tokens_in, content.tokens_out);
                 read::answer(ask, &content.text)
+                    .and_then(|answer| {
+                        crate::evidence::authorize(answer, ask, self.catalog.as_deref())
+                    })
                     .map(|answer| (read::said(answer, ask, language), tokens))
                     .ok_or_else(|| Failure {
                         cause: read::why(ask, &content.text),
@@ -367,7 +383,17 @@ impl<M: Model> AssistantDesk for Desk<M> {
             })
             .collect();
         Offer {
-            tasks: TASKS.to_vec(),
+            tasks: TASKS
+                .iter()
+                .copied()
+                .chain(
+                    self.shared
+                        .catalog
+                        .as_ref()
+                        .filter(|c| c.ready())
+                        .map(|_| Task::LogExplanation),
+                )
+                .collect(),
             tiers,
             provider: settings.provider.clone(),
             left: state.left(&account, settings),
@@ -377,14 +403,14 @@ impl<M: Model> AssistantDesk for Desk<M> {
 
     fn ask(&self, account: [u8; 16], tier: Tier, language: Language, ask: Ask) -> api::Response {
         let declined = |reason| api::Response::Declined { reason };
-        if !TASKS.contains(&ask.task()) {
+        if !TASKS.contains(&ask.task()) && ask.task() != Task::LogExplanation {
             return declined(Declined::NotOffered);
         }
         // Drawn before the lock; failing here costs the account nothing.
-        let (Ok(fence), Some(job)) = (Fence::fresh(&data(&ask)), id()) else {
+        let Some(job) = id() else {
             return declined(Declined::Busy);
         };
-        let Some(prompt) = compose(&ask, language, &fence) else {
+        let Some(prompt) = prepare(&ask, language, self.shared.catalog.as_deref()) else {
             return declined(Declined::NotOffered);
         };
         let (mut state, now) = self.shared.current();
