@@ -41,7 +41,7 @@ commander-online-body =
     In <ranked>ranked play</ranked> Commander is one of three formats: duels of two players at 40 life, an Elo for every player and every deck, seasons and public leaderboards.
 commander-limits-title = What is not there yet
 commander-limits-body =
-    Baylee is in open beta, and it says so plainly. Most of Magic's cards play exactly as printed, but not every one yet: the start page shows <cards>how many the newest release knows</cards>. Brawl, Oathbreaker and Planechase are not built. The game runs on Windows, macOS and Linux; there is no version for the browser or the phone yet, and its menus are in English and German.
+    Baylee is in open beta, and it says so plainly. Most of Magic's cards play exactly as printed, but not every one yet: the start page shows <cards>how many the newest release knows</cards>. Brawl, Oathbreaker and Planechase are not built. The game runs on Windows, macOS and Linux; there is no version for the browser or the phone yet.
 commander-q1 = Is Commander free in Baylee?
 commander-a1 = Yes. Baylee is free and stays free: no paywall, no packs, no advertising. You do not collect cards either; the deck builder offers every card Baylee can play.
 commander-q2 = Can I play Commander against the computer, offline?
@@ -134,14 +134,16 @@ formats-q3 = Are there draft or sealed events?
 formats-a3 = No. Baylee is for constructed decks; there are no packs to open.
 
 ## /rules
-title-rules = A free MTG rules engine that checks every rule for you
+title-rules = How Baylee's MTG rules engine works: stack, layers, combat
 desc-rules = Baylee's rules engine follows Magic: The Gathering's Comprehensive Rules: priority, the stack, layers, triggers and combat, checked at every step. Free and open source.
 rules-crumb = Rules engine
 rules-eyebrow = The rules engine
-rules-title = A rules engine for Magic: The Gathering
+rules-title = How Baylee's rules engine works
 rules-lead = Baylee knows the rules, so your table does not have to argue about them. At every moment it works out exactly what each player may do, and the table offers that and nothing else.
 rules-what-title = What the engine keeps track of
 rules-what-body =
+    This is how the engine at the heart of <home>Baylee, the free MTG rules engine and fan client</home>, keeps track of a game.
+
     Baylee's rules engine, written in Rust, follows Magic's Comprehensive Rules: priority and the stack, triggered abilities and the order they are put on the stack in, replacement effects, continuous effects in their layers and timestamps, state-based actions, and combat with first strike, double strike and every assignment of blockers and damage. Costs are paid as the rules say, convoke, delve and the cost increases and reductions of other permanents included.
 
     Commander's rules are part of it: the command zone, the commander tax and commander damage, as the <commander>Commander guide</commander> explains.
@@ -416,3 +418,13 @@ features-q2 = Can I play Baylee offline?
 features-q2-a = Yes: duels and Commander against the house AI and the deck builder work without an account and without an internet connection.
 features-q3 = How many players fit at one table?
 features-q3-a = Two to eight, people and AI players in any mix, free-for-all or in teams.
+features-adventure-title = Adventure: a world of its own (pre-alpha)
+features-adventure-body =
+    In Adventure you create up to five heroes from seven ancestries and explore Baylee's own world, from Sonnenhain to Starhaven and the highlands: talk to its people, take on quests, trade, form a party, and fight card duels against its inhabitants with an Expedition deck that grows from 40 to 100 cards as you level. Its places, people and stories are Baylee's own.
+
+    It is a very early prototype for one to four players, and much is still missing; the world's texts are in German and English so far. It appears under Play in the client when you are signed in on a gateway that hosts a world.
+features-table-title = At the table: the entrance, playmats, a free layout
+features-table-body =
+    Before a game the players line up with their chosen decks for five seconds, then the camera flies to the table. Every battlefield lies on its playmat, blocks are staged across the table, and besides the ring and the other layouts the Free one lets you move, turn and size each board (Arrange the boards, key M).
+
+    Sleeves and playmats from Advent doors and ranked divisions stay in your collection and dress any deck; on the desktop some of them move, and new designs arrive in a signed catalogue the client checks, without an app update. When you pay a cost, the Mana AI, a small trained network, picks the lands, and the rule-based planner takes over when it cannot.

@@ -41,7 +41,7 @@ commander-online-body =
     在<ranked>排位賽</ranked>中，指揮官是三種賽制之一：40 點生命的雙人對決，每位玩家與每副牌組都有 Elo，還有賽季與公開排行榜。
 commander-limits-title = 目前還沒有的功能
 commander-limits-body =
-    Baylee 處於公開測試階段，而且坦白地說明了這一點。Magic 的大多數牌都完全依照印刷內容運作，但還不是每一張：起始頁會顯示<cards>最新版本認得多少張牌</cards>。Brawl、Oathbreaker 與 Planechase 尚未實作。遊戲可在 Windows、macOS 與 Linux 上執行；目前還沒有瀏覽器版或手機版，選單只有英文與德文。
+    Baylee 處於公開測試階段，而且坦白地說明了這一點。Magic 的大多數牌都完全依照印刷內容運作，但還不是每一張：起始頁會顯示<cards>最新版本認得多少張牌</cards>。Brawl、Oathbreaker 與 Planechase 尚未實作。遊戲可在 Windows、macOS 與 Linux 上執行；目前還沒有瀏覽器版或手機版。
 commander-q1 = Baylee 裡的指揮官是免費的嗎？
 commander-a1 = 是的。Baylee 免費，而且會一直免費：沒有付費牆，沒有卡包，也沒有廣告。你也不需要收集卡牌，牌組建構器提供 Baylee 能玩的每一張牌。
 commander-q2 = 我可以離線對著電腦玩指揮官嗎？
@@ -134,14 +134,16 @@ formats-q3 = 有輪抽或現開活動嗎？
 formats-a3 = 沒有。Baylee 是為構築牌組而做的，沒有需要拆開的卡包。
 
 ## /rules
-title-rules = 每條規則都替你檢查的規則引擎
+title-rules = Baylee 的 MTG 規則引擎如何運作：堆疊、層、戰鬥
 desc-rules = Baylee 的規則引擎遵循《魔法風雲會》完整規則：優先權、堆疊、層、觸發與戰鬥，每一步都有檢查。免費、開放原始碼。
 rules-crumb = 規則引擎
 rules-eyebrow = 規則引擎
-rules-title = 規則引擎：為《魔法風雲會》（Magic: The Gathering）而建
+rules-title = Baylee 的規則引擎如何運作
 rules-lead = Baylee 懂規則，所以牌桌上不必為規則爭論。在每一個時刻，它都會準確算出每位玩家能做什麼，牌桌只提供這些，其他的都不給。
 rules-what-title = 引擎會追蹤什麼
 rules-what-body =
+    以下介紹<home>Baylee（免費的 MTG 規則引擎與同好客戶端）</home>的核心引擎如何追蹤一局遊戲。
+
     Baylee 的規則引擎以 Rust 撰寫，遵循 Magic 的完整規則：優先權與堆疊，觸發式異能及其放上堆疊的順序，取代效應，依層與時間戳記運作的持續性效應，狀態動作，以及包含先攻、連擊和每一種阻擋與傷害分配的戰鬥。費用依規則支付，召集、掘穴，以及其他永久物造成的費用增減也都包括在內。
 
     指揮官的規則同樣是其中一部分：指揮區、指揮官稅與指揮官傷害，詳見<commander>指揮官指南</commander>。
@@ -416,3 +418,13 @@ features-q2 = 我可以離線玩 Baylee 嗎？
 features-q2-a = 可以：與內建 AI 的對決和指揮官，以及牌組建構器，不需要帳號、不需要網路就能使用。
 features-q3 = 一張牌桌可以坐多少人？
 features-q3-a = 兩到八人，真人和 AI 玩家可以任意混搭，混戰或組隊都行。
+features-adventure-title = 冒險：一個自己的世界（早期原型）
+features-adventure-body =
+    在冒險中，你可以從七個種族中建立最多五名英雄，探索 Baylee 自己的世界，從 Sonnenhain 到 Starhaven，再到高地：與居民交談、接受任務、交易、組隊，並用隨等級從 40 張成長到 100 張的遠征牌組與居民進行卡牌對決。這裡的地點、人物與故事都是 Baylee 原創的。
+
+    這是給 1 至 4 名玩家的極早期原型，還缺很多東西；世界中的文字目前只有德文與英文。登入託管了世界的 Gateway 後，它會出現在用戶端的「遊玩」中。
+features-table-title = 牌桌上：入場、遊戲墊、自由配置
+features-table-body =
+    對局開始前，玩家們帶著所選牌組列隊五秒，然後鏡頭飛向牌桌。每個戰場都鋪在各自的遊戲墊上，阻擋在整張牌桌上演出；除了環形與其他配置，「自由」配置還能讓你移動、旋轉與縮放每塊戰場（布置場面，按鍵 M）。
+
+    從降臨節之門與排位分段獲得的卡套與遊戲墊會留在收藏裡，可用於任何牌組；在桌面版，有些會動，新圖案透過用戶端驗證的簽章目錄送達，不必更新應用程式。支付費用時，魔法力 AI（一個經過訓練的小型網路）會選擇地，它無法支付時由以規則為基礎的規劃器接手。

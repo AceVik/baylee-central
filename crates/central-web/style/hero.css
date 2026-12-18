@@ -1125,3 +1125,87 @@ body:has(dialog[open]) .wave {
     font-size: 1.85rem;
   }
 }
+
+/* ---- the game itself: one recording of the table, above the fold ---------- */
+
+/* Card images in it are Wizards' (Baylee's docs/legal.md §3): the picture is
+   drawn whole and at one scale, nothing of ours lies on it (it stands above
+   the hero's fading foot), no filter, tint or motion touches it, and the
+   credit stands under it. Below 1100 px it follows the lead; wider, it is
+   the hero's right half beside the words (`HERO_SHOT_SIZES` in home.rs
+   says the same widths). */
+.hero-shot {
+  position: relative;
+  z-index: 2;
+  inline-size: min(100%, 36rem);
+  margin: 0.1rem auto 0.9rem;
+}
+
+.hero-shot picture {
+  display: block;
+}
+
+.hero-shot img {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  aspect-ratio: 1200 / 703;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lift);
+}
+
+.hero-shot figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.15rem 0.7rem;
+  margin-top: 0.45rem;
+  color: var(--ink-soft);
+  font-size: 0.8rem;
+  line-height: 1.35;
+  text-shadow: 0 1px 10px color-mix(in srgb, var(--bg) 82%, transparent);
+}
+
+.hero-shot-credit {
+  color: var(--ink);
+}
+
+@media (min-width: 1100px) {
+  .hero-inner.has-shot {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+    grid-template-rows: repeat(6, auto);
+    align-content: center;
+    justify-items: center;
+    column-gap: clamp(2rem, 3.4vw, 3.6rem);
+    row-gap: 0.5rem;
+    max-width: 86rem;
+  }
+
+  .hero-inner.has-shot > * {
+    grid-column: 1;
+  }
+
+  .hero-inner.has-shot > .hero-shot {
+    grid-column: 2;
+    grid-row: 1 / -1;
+    align-self: center;
+    inline-size: min(100%, 42rem);
+    margin: 0;
+  }
+
+  .hero-inner.has-shot h1 {
+    font-size: clamp(2.1rem, 2.9vw, 3rem);
+  }
+}
+
+@media (max-width: 480px) {
+  .hero-shot {
+    margin-block: 0 0.7rem;
+  }
+
+  .hero-shot figcaption {
+    font-size: 0.74rem;
+  }
+}

@@ -12,7 +12,7 @@ as `/notices.txt` (written by `cargo xtask site`), which the footer links.
 | The marks of Windows, Apple and Linux (Font Awesome Free 7.3.1, brands) | `src/solid.rs`, drawn inline | CC BY 4.0, `assets/LICENSE-fontawesome.txt` | © Fonticons, Inc.; the paths unchanged |
 | The world painting, the Baylee logo, the cloud portrait, the icon | `assets/img/world-*`, `logo-*`, `cloud-*`, `icon*` | the project's own | owner-approved; provenance in `docs/assets-sunlight.md` (format and size conversions only) |
 | Baylee's photographs | `assets/img/memorial/` | the owner's | family-approved, exact copies of the existing derivatives |
-| The sharing image | `assets/img/og.jpg` | the project's own | a crop of the world painting |
+| The sharing image | `assets/img/og.jpg` | the project's own | a crop of the world painting with the wordmark over its sky (`docs/assets-sunlight.md`, 18.12.2026) |
 | The islands' crates (Leptos and its dependencies, `central-api`) | in `islands.wasm` and `admin-islands.wasm` | MIT, Apache-2.0, BSL-1.0, CC0-1.0, Zlib and the AGPL-3.0-only of `central-api`, each listed with its text in `/notices.txt` | owner-approved graph: `docs/dependency-proposal/leptos.md` |
 
 Not in this repository and never served from it: Wizards of the Coast's

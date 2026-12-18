@@ -764,3 +764,103 @@
   /* a short name ("Linux") is still a whole target */
   min-inline-size: var(--target);
 }
+
+/* ---- what is new: the newest releases' highlights ------------------------- */
+
+/* Three cards over two: the first three (each with a recording where the
+   build has one) share a row, the other two the next. A recording is drawn
+   whole, at one scale, with nothing over it: these cards have no sheen,
+   and a card that shows one does not fade in (Baylee's docs/legal.md §3). */
+.news {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.news > li {
+  display: flex;
+  flex-direction: column;
+  grid-column: span 2;
+  overflow: hidden;
+}
+
+.news > li:nth-child(n + 4) {
+  grid-column: span 3;
+}
+
+.news > li:hover {
+  border-color: var(--gold);
+  box-shadow: var(--shadow-lift);
+}
+
+.news > li:hover .feat-icon {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+
+.news-shot {
+  display: block;
+  border-bottom: 1px solid var(--edge-soft);
+}
+
+.news-shot img {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  aspect-ratio: 1200 / 703;
+}
+
+.news-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding: 1.2rem 1.3rem;
+}
+
+.news h3 {
+  margin: 0;
+}
+
+.news-body p {
+  margin: 0;
+}
+
+.news-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  align-self: flex-start;
+  min-height: var(--target);
+  margin-top: auto;
+  font-weight: 600;
+}
+
+.news-more .icon {
+  width: 1rem;
+  height: 1rem;
+}
+
+@media (max-width: 960px) {
+  .news {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .news > li,
+  .news > li:nth-child(n + 4) {
+    grid-column: auto;
+  }
+
+  .news > li:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 600px) {
+  .news {
+    grid-template-columns: 1fr;
+  }
+}

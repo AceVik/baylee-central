@@ -97,6 +97,7 @@ pub fn page(cx: &Context<'_>) -> Built {
     meta.islands = true;
     let body = view! {
         {hero(cx)}
+        {news(cx)}
         {gateways(cx)}
         {screens(cx)}
         {about(lang)}
@@ -126,6 +127,8 @@ fn hero(cx: &Context<'_>) -> impl IntoView + use<> {
             assets.url(&format!("img/world-1600.{kind}"))
         )
     };
+    let shot = hero_shot(cx);
+    let has_shot = shot.is_some();
     view! {
         <section class="hero" aria-labelledby="hero-title">
             <div class="sky" aria-hidden="true">
@@ -147,7 +150,7 @@ fn hero(cx: &Context<'_>) -> impl IntoView + use<> {
                 <div class="sky-mist"></div>
                 <div class="sky-veil"></div>
             </div>
-            <div class="hero-inner">
+            <div class="hero-inner" class:has-shot=has_shot>
                 <button type="button" class="memorial-open" commandfor="album" command="show-modal" aria-haspopup="dialog">
                     <span class="halo" aria-hidden="true"></span>
                     // `sizes` says the width `.hero-logo` is drawn at
@@ -173,6 +176,7 @@ fn hero(cx: &Context<'_>) -> impl IntoView + use<> {
                 </ul>
                 <h1 id="hero-title">{plain(words::hero_title(lang))}</h1>
                 <p class="lead">{words::hero_lead(lang)}</p>
+                {shot}
                 {download_block(cx, false)}
                 <div class="hero-actions">
                     <a class="button discord" href=DISCORD target="_blank" rel="noopener noreferrer">
@@ -196,6 +200,208 @@ fn hero(cx: &Context<'_>) -> impl IntoView + use<> {
             <p class="hero-fan">{solid::icon(solid::SHIELD)}<span>{fan}</span></p>
         </section>
     }
+}
+
+/// The recordings the hero may show, in the order it prefers them: the
+/// still made for it (`shot-hero`), else the duel's. Each is (its name, the
+/// name of its still AVIF where that is a file of its own, its alt text).
+/// They come from a Baylee checkout at deployment (`cargo xtask site` with
+/// `BAYLEE_SRC`, `web/site/img/shot-*`) and never enter this repository.
+type HeroShot = (&'static str, &'static str, fn(Lang) -> &'static str);
+
+const HERO_SHOTS: [HeroShot; 2] = [
+    ("hero", "hero", words::hero_shot_alt),
+    ("table-duel", "table-duel-still", words::shot_duel_alt),
+];
+
+/// What the hero's recording is drawn at: about half the hero beside the
+/// words where the screen is wide (`hero.css`), the column's width below.
+pub const HERO_SHOT_SIZES: &str =
+    "(min-width: 1100px) min(46vw, 42rem), (max-width: 600px) 92vw, min(88vw, 36rem)";
+
+/// The game itself, above the fold: one recording of the table as the
+/// client draws it, whole and at one scale, with nothing laid over it, no
+/// tint and no motion, and the card images' credit beside it (Baylee's
+/// `docs/legal.md` §3, "Recordings of the game show its card images").
+/// The painting stays the page's largest paint and keeps the preload; this
+/// is fetched as any picture in the first screen is. A build without the
+/// recordings has none, and the hero is its words alone.
+fn hero_shot(cx: &Context<'_>) -> Option<impl IntoView + use<>> {
+    let lang = cx.lang;
+    let assets = cx.assets;
+    let (name, still, alt) = HERO_SHOTS
+        .iter()
+        .find(|(name, _, _)| assets.has(&format!("media/shot-{name}-1200.webp")))?;
+    let set = |stem: &str, kind: &str| {
+        format!(
+            "{} 640w, {} 1200w",
+            assets.url(&format!("media/shot-{stem}-640.{kind}")),
+            assets.url(&format!("media/shot-{stem}-1200.{kind}"))
+        )
+    };
+    let avif = (assets.has(&format!("media/shot-{still}-640.avif"))
+        && assets.has(&format!("media/shot-{still}-1200.avif")))
+    .then(
+        || view! { <source type="image/avif" srcset=set(still, "avif") sizes=HERO_SHOT_SIZES /> },
+    );
+    let webp = if assets.has(&format!("media/shot-{name}-640.webp")) {
+        set(name, "webp")
+    } else {
+        format!(
+            "{} 1200w",
+            assets.url(&format!("media/shot-{name}-1200.webp"))
+        )
+    };
+    Some(view! {
+        <figure class="hero-shot">
+            <picture>
+                {avif}
+                <img
+                    src=assets.url(&format!("media/shot-{name}-1200.webp"))
+                    srcset=webp
+                    sizes=HERO_SHOT_SIZES
+                    width="1200"
+                    height="703"
+                    alt=alt(lang)
+                    decoding="async"
+                />
+            </picture>
+            <figcaption>
+                <span>{words::hero_shot_caption(lang)}</span>
+                <span class="hero-shot-credit">{words::shots_credit(lang)}</span>
+            </figcaption>
+        </figure>
+    })
+}
+
+/// What the newest releases brought: an icon, a title, its words, the
+/// guide that tells more, and where a recording of it was made, its name
+/// (`shot-<name>` in Baylee's `web/site/img/`) and alt text. A card draws
+/// its recording only when the build has it; until then it is words alone.
+type News = (
+    &'static str,
+    fn(Lang) -> &'static str,
+    fn(Lang) -> &'static str,
+    (Page, &'static str),
+    Option<(&'static str, fn(Lang) -> &'static str)>,
+);
+
+pub const NEWS: [News; 5] = [
+    (
+        icons::GLOBE,
+        words::new_adventure_title,
+        words::new_adventure,
+        (Page::Features, "#features-adventure"),
+        Some(("adventure", words::new_adventure_alt)),
+    ),
+    (
+        icons::LAYOUT_DASHBOARD,
+        words::new_table_title,
+        words::new_table,
+        (Page::Features, "#features-table"),
+        Some(("table-entrance", words::new_table_alt)),
+    ),
+    (
+        icons::LAYERS,
+        words::new_cosmetics_title,
+        words::new_cosmetics,
+        (Page::Features, "#features-table"),
+        Some(("sleeves-playmats", words::new_cosmetics_alt)),
+    ),
+    (
+        icons::BOT,
+        words::new_mana_title,
+        words::new_mana,
+        (Page::Features, "#features-table"),
+        None,
+    ),
+    (
+        icons::CPU,
+        words::new_speed_title,
+        words::new_speed,
+        (Page::Technology, "#technology-pgo"),
+        None,
+    ),
+];
+
+/// What a news card's recording is drawn at (`home.css`, `.news`).
+pub const NEWS_SHOT_SIZES: &str = "(max-width: 700px) 92vw, (max-width: 1100px) 46vw, 24rem";
+
+/// A news card's recording, where the build has it: both widths of both
+/// formats, at one scale and with nothing on it, as the hero's.
+fn news_shot(
+    assets: &crate::site::Assets,
+    lang: Lang,
+    name: &str,
+    alt: fn(Lang) -> &'static str,
+) -> Option<impl IntoView + use<>> {
+    let file = |width: u32, kind: &str| format!("media/shot-{name}-{width}.{kind}");
+    if !assets.has(&file(1200, "webp")) || !assets.has(&file(640, "webp")) {
+        return None;
+    }
+    let set = |kind: &str| {
+        format!(
+            "{} 640w, {} 1200w",
+            assets.url(&file(640, kind)),
+            assets.url(&file(1200, kind))
+        )
+    };
+    let avif = (assets.has(&file(640, "avif")) && assets.has(&file(1200, "avif")))
+        .then(|| view! { <source type="image/avif" srcset=set("avif") sizes=NEWS_SHOT_SIZES /> });
+    Some(view! {
+        <picture class="news-shot">
+            {avif}
+            <img src=assets.url(&file(1200, "webp")) srcset=set("webp") sizes=NEWS_SHOT_SIZES
+                width="1200" height="703" alt=alt(lang) loading="lazy" decoding="async" />
+        </picture>
+    })
+}
+
+/// What is new: the newest releases' highlights, each leading to the page
+/// that tells more. The card images' credit stands under the cards once
+/// one of them shows a recording.
+fn news(cx: &Context<'_>) -> impl IntoView + use<> {
+    let lang = cx.lang;
+    let assets = cx.assets;
+    let mut shown = false;
+    let cards = NEWS
+        .iter()
+        .map(|(glyph, title, text, (page, fragment), shot)| {
+            let picture = shot.and_then(|(name, alt)| news_shot(assets, lang, name, alt));
+            let has = picture.is_some();
+            shown |= has;
+            view! {
+                <li class=if has { "glass has-shot" } else { "glass reveal" }>
+                    {picture}
+                    <div class="news-body">
+                        <div class="feat-head">{feature_icon_lucide(*glyph)}<h3>{title(lang)}</h3></div>
+                        <p>{text(lang)}</p>
+                        <a class="news-more" href=format!("{}{fragment}", page.path(lang))>
+                            <span>{words::new_more(lang)}</span>{icon(icons::ARROW_RIGHT)}
+                        </a>
+                    </div>
+                </li>
+            }
+        })
+        .collect_view();
+    let credit =
+        shown.then(|| view! { <p class="small shots-credit">{words::shots_credit(lang)}</p> });
+    view! {
+        <section class="band" id="new" aria-labelledby="new-title">
+            <div class="wrap">
+                {section_head(words::new_eyebrow(lang), words::new_title(lang), "new-title")}
+                <p class="lead reveal">{words::new_lead(lang)}</p>
+                <ul class="news stagger">{cards}</ul>
+                {credit}
+            </div>
+        </section>
+    }
+}
+
+/// A feature's icon from the line set (`icons`), in the same frame as the
+/// solid ones (`feature_icon`).
+fn feature_icon_lucide(path: &'static str) -> impl IntoView + use<> {
+    view! { <span class="feat-icon">{icon(path)}</span> }
 }
 
 /// One card number, large, with what it means behind a small button.

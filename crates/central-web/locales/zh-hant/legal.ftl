@@ -87,7 +87,7 @@ terms-title = 使用條款
 terms-draft = 這些條款目前是草稿，尚未生效。
 
 # Shown only in the languages a machine translated: every one but German and English.
-machine-note = 本站由機器翻譯，目前還沒有使用你語言的人讀過。遊戲本身目前只有英文與德文。<link>告訴我們哪裡有錯。</link>
+machine-note = 本站由機器翻譯，目前還沒有使用你語言的人讀過。<link>告訴我們哪裡有錯。</link>
 legal-machine = 本頁是機器翻譯，僅供參考。若與<de>德文</de>或<en>英文</en>內容有出入，以該兩者為準。
 terms-machine = Central 的條款只有德文與英文版。以下是英文原文，另有<de>德文版</de>。
 imp-eyebrow = 法律聲明

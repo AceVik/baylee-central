@@ -87,7 +87,7 @@ terms-title = 이용 약관
 terms-draft = 이 약관은 초안이며 아직 효력이 없어요.
 
 # Shown only in the languages a machine translated: every one but German and English.
-machine-note = 이 사이트는 기계가 번역했으며, 아직 한국어를 쓰는 사람이 읽고 확인하지 않았어요. 게임 자체는 아직 영어와 독일어로만 제공돼요. <link>오류를 알려 주세요.</link>
+machine-note = 이 사이트는 기계가 번역했으며, 아직 한국어를 쓰는 사람이 읽고 확인하지 않았어요. <link>오류를 알려 주세요.</link>
 legal-machine = 이 페이지는 도움을 위해 제공하는 기계 번역이에요. <de>독일어</de> 또는 <en>영어</en> 텍스트와 다를 경우 그쪽이 적용돼요.
 terms-machine = Central의 약관은 독일어와 영어로만 있어요. 아래는 영어 텍스트이며, <de>독일어 약관</de>도 있어요.
 imp-eyebrow = 법적 고지

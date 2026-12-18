@@ -589,6 +589,16 @@ pub const FEATURES: Guide = Guide {
             body: Body::Rich(words::features_play_body),
         },
         Part {
+            id: "adventure",
+            heading: words::features_adventure_title,
+            body: Body::Plain(words::features_adventure_body),
+        },
+        Part {
+            id: "table",
+            heading: words::features_table_title,
+            body: Body::Plain(words::features_table_body),
+        },
+        Part {
             id: "formats",
             heading: words::features_formats_title,
             body: Body::Rich(words::features_formats_body),
@@ -647,6 +657,7 @@ pub const FEATURES: Guide = Guide {
 /// language. A tag no page answers is drawn as its text.
 pub fn link(lang: Lang, tag: &str) -> Option<String> {
     let page = match tag {
+        "home" => Page::Home,
         "download" => Page::Download,
         "commander" => Page::Commander,
         "ai" => Page::PlayVsAi,
@@ -690,7 +701,11 @@ pub fn page(cx: &Context<'_>, guide: &Guide) -> Built {
             "name": "Baylee",
             "url": format!("{}/", cx.origin),
         },
-        "about": {"@type": "VideoGame", "name": "Baylee"},
+        "about": {
+            "@type": "VideoGame",
+            "name": "Baylee",
+            "url": format!("{}{}", cx.origin, Page::Home.path(lang)),
+        },
     }));
     let parts = guide
         .parts
@@ -838,6 +853,7 @@ mod tests {
     #[test]
     fn every_guide_tag_leads_to_a_page_of_the_site() {
         for tag in [
+            "home",
             "download",
             "commander",
             "ai",
