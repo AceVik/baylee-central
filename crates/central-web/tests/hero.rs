@@ -215,7 +215,19 @@ fn the_news_show_their_recordings_once_they_exist() {
     let html = start_page(Lang::En, &Assets::default());
     let band = part(&html, "id=\"new\"", "</section>");
     assert_eq!(band.matches("<li ").count(), 5, "{band}");
-    assert!(!band.contains("<img"), "{band}");
+    // until its recording is made, Adventure shows a painting of the world,
+    // which owes no card credit and may fade in
+    assert_eq!(band.matches("<img").count(), 1, "{band}");
+    let painting = img(band);
+    assert_eq!(
+        attribute(painting, "alt"),
+        words::art_starhaven_alt(Lang::En)
+    );
+    assert_eq!(attribute(painting, "width"), "510");
+    assert_eq!(attribute(painting, "height"), "340");
+    assert!(painting.contains("loading=\"lazy\""), "{painting}");
+    assert!(band.contains("img/art-starhaven-320.avif 320w"), "{band}");
+    assert!(band.contains("class=\"glass reveal has-art\""), "{band}");
     assert!(!band.contains(words::shots_credit(Lang::En)), "{band}");
     for href in [
         "href=\"/en/features#features-adventure\"",
@@ -233,6 +245,10 @@ fn the_news_show_their_recordings_once_they_exist() {
     let html = start_page(Lang::En, &adventure);
     let band = part(&html, "id=\"new\"", "</section>");
     assert_eq!(band.matches("<img").count(), 1, "{band}");
+    assert!(
+        !band.contains("art-starhaven"),
+        "the recording takes the painting's place: {band}"
+    );
     let picture = img(band);
     assert_eq!(attribute(picture, "width"), "1200");
     assert_eq!(attribute(picture, "height"), "703");
@@ -283,4 +299,102 @@ fn beside_a_recording_the_logo_is_offered_at_the_widths_it_is_drawn() {
         logo(&start_page(Lang::En, &Assets::default())),
         "(max-width: 480px) min(15.5rem, 78vw), min(19.5rem, 72vw)"
     );
+}
+
+/// The features page and the minigames guide show the game's own paintings
+/// under their parts' headings (the owner's yes of 18.12.2026), each in both
+/// formats at both widths, sized, described and fetched once it comes near.
+#[test]
+fn the_guides_show_the_world_the_tower_and_the_arena() {
+    let none = Assets::default();
+    let data = Snapshot::default();
+    let render_page = |page: Page| {
+        render(
+            page,
+            &Context {
+                lang: Lang::De,
+                origin: "https://baylee.app",
+                assets: &none,
+                data: &data,
+                machine: machine("", None, None, None),
+                verification: None,
+            },
+        )
+    };
+    let features = render_page(Page::Features);
+    for (part, name, alt, width, height) in [
+        (
+            "features-adventure",
+            "sonnenhain",
+            words::art_sonnenhain_alt(Lang::De),
+            "900",
+            "300",
+        ),
+        (
+            "features-modes",
+            "tower",
+            words::art_tower_alt(Lang::De),
+            "1536",
+            "1024",
+        ),
+        (
+            "features-ranked",
+            "arena",
+            words::art_arena_alt(Lang::De),
+            "1536",
+            "1024",
+        ),
+    ] {
+        let section = part_of(&features, &format!("id=\"{part}\""), "</section>");
+        let picture = img(section);
+        assert_eq!(attribute(picture, "alt"), alt, "{part}");
+        assert_eq!(attribute(picture, "width"), width, "{part}");
+        assert_eq!(attribute(picture, "height"), height, "{part}");
+        assert_eq!(
+            attribute(picture, "sizes"),
+            "(max-width: 800px) calc(100vw - 2rem), 46rem",
+            "{part}"
+        );
+        assert!(picture.contains("loading=\"lazy\""), "{part}");
+        assert!(
+            section.contains(&format!("img/art-{name}-{width}.avif {width}w")),
+            "{part}"
+        );
+        assert!(
+            section.contains(&format!("img/art-{name}-{width}.webp {width}w")),
+            "{part}"
+        );
+    }
+    // the other parts stay words alone
+    assert_eq!(features.matches("class=\"guide-figure\"").count(), 3);
+    let modes = render_page(Page::Minigames);
+    let tower = part_of(&modes, "id=\"minigames-tower\"", "</section>");
+    assert_eq!(attribute(img(tower), "alt"), words::art_tower_alt(Lang::De));
+    // every file the pages name is in the site's pictures
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/img");
+    for name in [
+        "starhaven-320",
+        "starhaven-510",
+        "sonnenhain-600",
+        "sonnenhain-900",
+        "tower-768",
+        "tower-1536",
+        "arena-768",
+        "arena-1536",
+    ] {
+        for kind in ["avif", "webp"] {
+            assert!(
+                dir.join(format!("art-{name}.{kind}")).is_file(),
+                "art-{name}.{kind}"
+            );
+        }
+    }
+}
+
+/// `part`, but from the opening tag that holds `marker`.
+fn part_of<'a>(html: &'a str, marker: &str, until: &str) -> &'a str {
+    let at = html.find(marker).expect("the part");
+    let start = html[..at].rfind('<').expect("its tag");
+    let rest = &html[start..];
+    &rest[..rest.find(until).expect("its end")]
 }

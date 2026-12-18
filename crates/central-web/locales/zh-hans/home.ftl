@@ -245,3 +245,7 @@ new-mana-title = 法术力 AI 替你支付费用
 new-mana = 一个经过训练的小型神经网络会选择用哪些地来支付费用；它无法支付时，基于规则的规划器会接手。它是“设置 → 游戏 → 支付法术力”中的默认选项，Gateway 牌桌上的内置 AI 也用它来支付。
 new-speed-title = 按游戏自身的性能剖析构建
 new-speed = Windows x64、Linux x64 和 Apple 芯片的版本使用配置文件引导优化（PGO）编译：据 2026 年 11 月的测量，在 Mac 上整局游戏的处理器时间减少约 7%，在 Windows 上每帧时间减少约 15%。
+art-starhaven-alt = Starhaven 的上城：砂岩与青绿穹顶的节庆之城，环绕着一座巨大的黄铜浑天仪。Baylee 冒险世界中的画作
+art-sonnenhain-alt = Sonnenhain：午后金色阳光下，一座有水晶喷泉的运河村庄。Baylee 冒险世界中的画作
+art-tower-alt = 青绿色风暴云下的暗色石塔，塔门口是一间灯笼照亮的商店。Baylee 之塔的画作
+art-arena-alt = 蓝调时刻的圆形剧场里，两把椅子之间的一张圆形石桌。Baylee 排位竞技场的画作

@@ -13,6 +13,7 @@ use crate::words::Lang;
 pub mod icons;
 mod pages;
 mod shell;
+pub use shell::x_default;
 mod strip;
 
 /// A page of the site, by its path under the language prefix.

@@ -767,10 +767,10 @@
 
 /* ---- what is new: the newest releases' highlights ------------------------- */
 
-/* Three cards over two: the first three (each with a recording where the
-   build has one) share a row, the other two the next. A recording is drawn
-   whole, at one scale, with nothing over it: these cards have no sheen,
-   and a card that shows one does not fade in (Baylee's docs/legal.md §3). */
+/* Adventure, the largest step, across the whole row with its picture
+   beside its words; the other four two by two. A recording is drawn whole,
+   at one scale, with nothing over it: these cards have no sheen, and a
+   card that shows one does not fade in (Baylee's docs/legal.md §3). */
 .news {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -783,12 +783,32 @@
 .news > li {
   display: flex;
   flex-direction: column;
-  grid-column: span 2;
+  grid-column: span 3;
   overflow: hidden;
 }
 
-.news > li:nth-child(n + 4) {
-  grid-column: span 3;
+.news > li:first-child {
+  grid-column: 1 / -1;
+}
+
+@media (min-width: 961px) {
+  .news > li:first-child:is(.has-shot, .has-art) {
+    flex-direction: row;
+    align-items: stretch;
+  }
+
+  .news > li:first-child:is(.has-shot, .has-art) > .news-shot {
+    flex: 0 0 46%;
+    border-bottom: 0;
+    border-right: 1px solid var(--edge-soft);
+  }
+
+  /* a painting may fill its half; a recording never is cropped */
+  .news > li:first-child.has-art > .news-art img {
+    block-size: 100%;
+    aspect-ratio: auto;
+    object-fit: cover;
+  }
 }
 
 .news > li:hover {
@@ -811,6 +831,10 @@
   inline-size: 100%;
   block-size: auto;
   aspect-ratio: 1200 / 703;
+}
+
+.news-art img {
+  aspect-ratio: 510 / 340;
 }
 
 .news-body {
@@ -849,12 +873,11 @@
     grid-template-columns: 1fr 1fr;
   }
 
-  .news > li,
-  .news > li:nth-child(n + 4) {
+  .news > li {
     grid-column: auto;
   }
 
-  .news > li:last-child:nth-child(odd) {
+  .news > li:first-child {
     grid-column: 1 / -1;
   }
 }

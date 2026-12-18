@@ -184,6 +184,19 @@ pub fn titled(title: &str) -> String {
     }
 }
 
+/// The address for a reader whose language the site does not speak: the
+/// start page's is `/`, which chooses the reader's language (302, `Vary:
+/// Accept-Language`), the case `x-default` is meant for (owner, 18.12.2026);
+/// every other page's is its English one.
+#[must_use]
+pub fn x_default(page: Page, origin: &str) -> String {
+    if page == Page::Home {
+        format!("{origin}/")
+    } else {
+        format!("{origin}{}", page.path(Lang::En))
+    }
+}
+
 /// Everything in `<head>`.
 fn head_alternates(listed: bool, page: Page, origin: &str) -> Option<impl IntoView + use<>> {
     listed.then(|| {
@@ -191,7 +204,7 @@ fn head_alternates(listed: bool, page: Page, origin: &str) -> Option<impl IntoVi
             .into_iter()
             .map(|other| (other.tag(), format!("{origin}{}", page.path(other))))
             .collect();
-        links.push(("x-default", format!("{origin}{}", page.path(Lang::En))));
+        links.push(("x-default", x_default(page, origin)));
         links
             .into_iter()
             .map(|(code, href)| view! { <link rel="alternate" hreflang=code href=href /> })

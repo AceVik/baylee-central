@@ -245,3 +245,7 @@ new-mana-title = 마나 AI가 비용을 지불해요
 new-mana = 학습된 작은 신경망이 어떤 대지로 비용을 지불할지 고르고, 지불할 수 없을 때는 규칙 기반 플래너가 이어받아요. 설정 → 게임플레이 → 마나 지불의 기본값이며, Gateway의 테이블에서는 하우스 AI도 이것으로 지불해요.
 new-speed-title = 게임 자체의 프로필로 빌드
 new-speed = Windows x64, Linux x64, Apple 실리콘용 빌드는 프로필 기반 최적화로 컴파일돼요. 2026년 11월 측정에서 Mac은 게임 한 판의 프로세서 시간이 약 7%, Windows는 프레임당 시간이 약 15% 줄었어요.
+art-starhaven-alt = Starhaven의 윗마을. 커다란 황동 혼천의를 둘러싼 사암과 청록색 돔의 축제 도시. Baylee 모험 세계의 그림
+art-sonnenhain-alt = Sonnenhain. 황금빛 오후 햇살 속 수정 분수가 있는 운하 마을. Baylee 모험 세계의 그림
+art-tower-alt = 청록색 폭풍 구름 아래의 어두운 돌탑과 랜턴이 밝힌 입구의 상점. Baylee 탑의 그림
+art-arena-alt = 푸른 시간의 원형 극장, 두 의자 사이에 놓인 둥근 돌 탁자. Baylee 랭크 아레나의 그림

@@ -245,3 +245,7 @@ new-mana-title = Die Mana-AI bezahlt deine Kosten
 new-mana = Ein kleines trainiertes neuronales Netz wählt, welche deiner Länder eine Kostenzahlung leisten, und die regelbasierte Planung übernimmt, wenn es nicht zahlen kann. Es ist die Voreinstellung unter Einstellungen, Spielablauf, Mana-Bezahlung, und die Haus-KI zahlt damit an den Tischen eines Gateways.
 new-speed-title = Gebaut nach dem Profil des Spiels
 new-speed = Die Builds für Windows x64, Linux x64 und Apple Silicon werden mit profilgesteuerter Optimierung übersetzt: auf dem Mac rund 7 % weniger Prozessorzeit für eine ganze Partie, unter Windows rund 15 % weniger Zeit pro Bild, gemessen im November 2026.
+art-starhaven-alt = Die Oberstadt von Starhaven, eine Festtagsstadt aus Sandstein mit türkisen Kuppeln um eine große Armillarsphäre aus Messing: ein Gemälde aus Baylees Abenteuerwelt
+art-sonnenhain-alt = Sonnenhain, ein Kanaldorf mit einem Kristallbrunnen im goldenen Nachmittagslicht: ein Gemälde aus Baylees Abenteuerwelt
+art-tower-alt = Ein dunkler Steinturm unter türkisen Sturmwolken, an seiner Tür ein von Laternen erhellter Laden: das Gemälde von Baylees Turm
+art-arena-alt = Ein runder Steintisch zwischen zwei Sesseln in einem Amphitheater zur blauen Stunde: das Gemälde von Baylees Ranked-Arena

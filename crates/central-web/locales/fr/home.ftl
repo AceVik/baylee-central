@@ -250,3 +250,7 @@ new-mana-title = L’IA de mana paie vos coûts
 new-mana = Un petit réseau de neurones entraîné choisit quels terrains paient un coût, et le planificateur à base de règles prend le relais quand il ne peut pas payer. C’est le réglage par défaut sous Paramètres, Jeu, Paiement du mana, et l’IA maison paie avec lui aux tables d’une gateway.
 new-speed-title = Compilé d’après le profil du jeu
 new-speed = Les versions pour Windows x64, Linux x64 et Apple silicon sont compilées avec une optimisation guidée par profil : environ 7 % de temps processeur en moins pour une partie entière sur Mac et environ 15 % de temps en moins par image sous Windows, selon des mesures de novembre 2026.
+art-starhaven-alt = La Haute-Ville de Starhaven, une cité en fête de grès et de dômes turquoise autour d’une grande sphère armillaire en laiton : une peinture du monde d’Aventure de Baylee
+art-sonnenhain-alt = Sonnenhain, un village de canaux avec une fontaine de cristal dans la lumière dorée de l’après-midi : une peinture du monde d’Aventure de Baylee
+art-tower-alt = Une tour de pierre sombre sous des nuages d’orage turquoise, une boutique éclairée de lanternes à sa porte : la peinture de la Tour de Baylee
+art-arena-alt = Une table ronde en pierre entre deux fauteuils dans un amphithéâtre à l’heure bleue : la peinture de l’arène classée de Baylee

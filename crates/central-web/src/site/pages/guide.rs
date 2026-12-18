@@ -682,6 +682,22 @@ pub fn link(lang: Lang, tag: &str) -> Option<String> {
     Some(page.path(lang))
 }
 
+/// What a guide's painting is drawn at: the reading column (`--prose`, 46rem)
+/// less its gutters on a narrow screen.
+pub const GUIDE_FIGURE_SIZES: &str = "(max-width: 800px) calc(100vw - 2rem), 46rem";
+
+/// The paintings of ours that stand under a part's heading: the Adventure
+/// world, the Tower and the ranked arena (the owner's yes to the game's art
+/// on the website, 18.12.2026).
+fn figure_of(page: Page, part: &str) -> Option<&'static super::Art> {
+    match (page, part) {
+        (Page::Features, "adventure") => Some(&super::SONNENHAIN),
+        (Page::Features, "modes") | (Page::Minigames, "tower") => Some(&super::TOWER),
+        (Page::Features, "ranked") => Some(&super::ARENA),
+        _ => None,
+    }
+}
+
 /// The guide's page.
 pub fn page(cx: &Context<'_>, guide: &Guide) -> Built {
     let lang = cx.lang;
@@ -713,9 +729,17 @@ pub fn page(cx: &Context<'_>, guide: &Guide) -> Built {
         .map(|part| {
             let id = format!("{}-{}", guide.page.slug(), part.id);
             let labelled = id.clone();
+            let figure = figure_of(guide.page, part.id).map(|art| {
+                view! {
+                    <figure class="guide-figure">
+                        {super::art_picture(cx.assets, lang, art, GUIDE_FIGURE_SIZES, "guide-art")}
+                    </figure>
+                }
+            });
             view! {
                 <section class="guide-part" aria-labelledby=labelled>
                     <h2 id=id>{(part.heading)(lang)}</h2>
+                    {figure}
                     {part.body.draw(lang)}
                 </section>
             }
