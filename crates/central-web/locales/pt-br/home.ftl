@@ -2,7 +2,7 @@
 
 title-home = Baylee – motor de regras de MTG grátis e cliente de fã em 3D
 desc-home = Motor de regras gratuito e cliente de fã de Magic: The Gathering: Commander, Standard e mais, de 2 a 8 jogadores numa mesa 3D, com amigos ou contra a IA. Windows, macOS, Linux.
-hero-title = <nb>Baylee:</nb> um cliente de fã gratuito de <nb>Magic: The Gathering</nb>, <glow>com seu próprio motor de regras</glow>
+hero-title = <nb>Baylee:</nb> um cliente de fã gratuito de <nb>Magic: The Gathering,</nb> <glow>com seu próprio motor de regras</glow>
 hero-lead = Não oficial e gratuito: monte seus decks e jogue com eles numa mesa 3D, online com amigos ou offline contra a IA, no Windows, no macOS e no Linux. De dois a oito jogadores, Commander, Standard e Highlander, e um motor de regras que confere cada passo, para que todo turno seja justo.
 hero-offline = Partidas solo e o montador de decks funcionam offline, sem conta. As mesas online ficam em gateways, e <host>você pode executar o seu próprio</host>.
 hero-account = Vai jogar online? <register>Crie uma conta</register>, gratuita e aberta a todos no beta aberto, ou <signin>entre</signin>.

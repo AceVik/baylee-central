@@ -2,7 +2,7 @@
 
 title-home = Baylee – free MTG rules engine and 3D fan client for desktop
 desc-home = Free Magic: The Gathering rules engine and fan client: Commander, Standard and more for 2–8 players at a 3D table, with friends or the AI. Windows, macOS, Linux.
-hero-title = <nb>Baylee:</nb> a free fan client for <nb>Magic: The Gathering</nb>, <glow>with its own rules engine</glow>
+hero-title = <nb>Baylee:</nb> a free fan client for <nb>Magic: The Gathering,</nb> <glow>with its own rules engine</glow>
 hero-lead = Unofficial and free: build your decks and play them at a 3D table, with friends online or against the AI offline, on Windows, macOS and Linux. Two to eight players, Commander, Standard and Highlander, and a rules engine that checks every step, so every turn stays fair.
 hero-offline = Solo matches and the deck builder work offline, without an account. Online tables live on gateways, and <host>you can run your own</host>.
 hero-account = Playing online? <register>Create an account</register>, free and open to everyone in the open beta, or <signin>sign in</signin>.

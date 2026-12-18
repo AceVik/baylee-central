@@ -511,3 +511,43 @@ test("the sign-in and the registration keep what was typed before the islands ra
   await register.getByRole("button", { name: "Create account" }).click();
   await expect(register.locator(".error[role=alert]")).not.toContainText(/name/i);
 });
+
+test("the first screen says what Baylee is, offers the download and shows the game", async ({ page, isMobile }) => {
+  await page.goto("/en/");
+  const heading = page.locator("h1");
+  await expect(heading).toContainText("Magic: The Gathering");
+  await expect(heading).toContainText("rules engine");
+  const viewport = page.viewportSize();
+  if (viewport === null) throw new Error("no viewport");
+  /** Whether the element's box lies wholly within the first screen. */
+  const within = async (selector: string) => {
+    const box = await page.locator(selector).first().boundingBox();
+    return box !== null && box.y >= 0 && box.y + box.height <= viewport.height && box.x >= 0 && box.x + box.width <= viewport.width;
+  };
+  expect(await within("h1")).toBe(true);
+  expect(await within(".hero .lead")).toBe(true);
+  // the download is the first screen's one action on a desktop; a phone has
+  // nothing to install and reaches it below the game's picture
+  if (!isMobile) expect(await within(".hero .dl-main")).toBe(true);
+  const shot = page.locator(".hero-shot");
+  // the recordings come from a Baylee checkout (BAYLEE_SRC); a build without one has none
+  test.skip((await shot.count()) === 0, "built without Baylee's screenshots");
+  const picture = shot.locator("img");
+  await expect(picture).toBeVisible();
+  // the picture's middle is in the first screen, at once, without a scroll
+  const box = await picture.boundingBox();
+  if (box === null) throw new Error("the recording has no box");
+  expect(box.y + box.height / 2).toBeLessThan(viewport.height);
+  if (!isMobile) expect(await within(".hero-shot img")).toBe(true);
+  // drawn at its own shape, and the credit beside it
+  expect(Math.abs(box.width / box.height - 1200 / 703)).toBeLessThan(0.02);
+  await expect(shot.locator("figcaption")).toContainText("Card images: Scryfall · © Wizards of the Coast");
+  // nothing tints, fades or covers it once the page has settled
+  const look = await picture.evaluate((img) => {
+    const style = getComputedStyle(img);
+    const rect = img.getBoundingClientRect();
+    const top = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+    return { filter: style.filter, opacity: style.opacity, covered: top !== img };
+  });
+  expect(look).toEqual({ filter: "none", opacity: "1", covered: false });
+});

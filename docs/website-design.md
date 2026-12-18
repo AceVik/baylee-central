@@ -834,6 +834,38 @@ above, with these of their own:
   the pointer or the keyboard; the rest folds (the log, the system, the
   settings, the whole object as a tree drawn only as it is unfolded).
 
+### The start page's first screen and the news (18.12.2026)
+
+The owner, 18.12.2026: whoever lands on the start page sees at once,
+without scrolling, what Baylee is (a free, unofficial fan client for
+Magic: The Gathering with its own rules engine, played at a 3D table with
+friends or the AI, on the desktop), the one thing to do (the download) and
+the game itself. So the heading says it, in every language, with Baylee as
+its subject and the game's name only as what the client is for (§29 of
+the [frontend rewrite](proposals/frontend-rewrite.md)); the slogan it had
+("Build your decks. Gather your friends. Just play.") gave way to it. The
+lead under it names the systems, the players and the formats.
+
+Beside the words stands one recording of the table (`.hero-shot`): the
+hero's own still (`shot-hero` in Baylee's `web/site/img/`) where the
+build has it, else the duel's, else none. From 1100 px it is the hero's
+right half, below that it follows the heading, before the lead and the
+download, so that a phone shows it in its first screen too. Its card
+images are Wizards', so Baylee's `docs/legal.md` §3 ("Recordings of the
+game show its card images") binds it: drawn whole and at one scale,
+nothing of ours over it (it stands above the hero's fading foot), no
+filter, tint, fade or motion, the credit "Card images: Scryfall · ©
+Wizards of the Coast" in its caption and the Fan Content notice at the
+hero's foot. The painting stays the page's largest paint and keeps the
+one image preload.
+
+Under the hero, "New in Baylee" (`#new`) shows the newest releases'
+highlights as five cards, each leading to the page that tells more; the
+first three take a recording each once one is made (`shot-adventure`,
+`shot-table-entrance`, `shot-sleeves-playmats`), and the credit then
+stands under the cards. These cards have no sheen, and one with a
+recording does not fade in.
+
 ## Scrollbars, text smoothing and the download
 
 - **One scrollbar everywhere** (`base.css`): the root sets `scrollbar-color`
@@ -858,6 +890,9 @@ above, with these of their own:
 
 Today (the server-rendered site):
 
+- `crates/central-web/tests/hero.rs`: the start page's heading in every
+  language, the hero's recording (which one, its widths, its credit, nothing
+  over it, not preloaded) and the news' recordings.
 - `crates/central-web-server/tests/pages.rs` renders every page in every
   language and reads the markup: one title and one `h1`, the head's words,
   the policy, no inline script or style, each part of a page this document

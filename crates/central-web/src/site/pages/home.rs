@@ -175,8 +175,8 @@ fn hero(cx: &Context<'_>) -> impl IntoView + use<> {
                     <li class="hero-badge">{icon(icons::SPARKLES)}{words::hero_badge_fan(lang)}</li>
                 </ul>
                 <h1 id="hero-title">{plain(words::hero_title(lang))}</h1>
-                <p class="lead">{words::hero_lead(lang)}</p>
                 {shot}
+                <p class="lead">{words::hero_lead(lang)}</p>
                 {download_block(cx, false)}
                 <div class="hero-actions">
                     <a class="button discord" href=DISCORD target="_blank" rel="noopener noreferrer">
@@ -377,7 +377,7 @@ fn news(cx: &Context<'_>) -> impl IntoView + use<> {
                         <div class="feat-head">{feature_icon_lucide(*glyph)}<h3>{title(lang)}</h3></div>
                         <p>{text(lang)}</p>
                         <a class="news-more" href=format!("{}{fragment}", page.path(lang))>
-                            <span>{words::new_more(lang)}</span>{icon(icons::ARROW_RIGHT)}
+                            <span>{words::new_more(lang)}<span class="visually-hidden">{format!(": {}", title(lang))}</span></span>{icon(icons::ARROW_RIGHT)}
                         </a>
                     </div>
                 </li>
