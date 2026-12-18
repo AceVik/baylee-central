@@ -104,7 +104,7 @@ type Section = (
 );
 
 /// The privacy notice's contents, in the order its parts stand.
-const PRIVACY_PARTS: [Part; 28] = [
+const PRIVACY_PARTS: [Part; 29] = [
     ("controller", words::privacy_controller_title),
     ("short", words::privacy_short_title),
     ("hosting", words::privacy_hosting_title),
@@ -124,6 +124,7 @@ const PRIVACY_PARTS: [Part; 28] = [
     ("cards", words::privacy_cards_title),
     ("push", words::privacy_push_title),
     ("counters", words::privacy_counters_title),
+    ("counts", words::privacy_counts_title),
     ("contact", words::privacy_contact_title),
     ("reports", words::privacy_reports_title),
     ("bughunter", words::badge_bug_hunter),
@@ -239,6 +240,7 @@ pub fn privacy(cx: &Context<'_>) -> Built {
             {cards}
             {push}
             {counters}
+            {section("counts", words::privacy_counts_title(lang), words::privacy_counts(lang).into_any())}
             {contact}
             {section("reports", words::privacy_reports_title(lang), words::privacy_reports(lang).into_any())}
             {section("bughunter", words::badge_bug_hunter(lang), words::privacy_bughunter(lang).into_any())}

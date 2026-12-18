@@ -28,7 +28,10 @@ data protection officer, as none is required.
   encrypted like this: the gateway runs and records them under its own terms
   (end of section 3).
 - **No tracking, no ads, no sale.** We use no analytics or advertising tools
-  and pass no data on for advertising.
+  of third parties, do not follow you across other sites and pass no data on
+  for advertising. How many people register, sign in and play, and which
+  countries they come from, we count ourselves and as totals only
+  (section 3).
 - **Verifiable.** The source code of Baylee Central is publicly readable, so
   anyone can check that this policy is true.
 
@@ -38,6 +41,8 @@ data protection officer, as none is required.
 - **Optional personal profile details (first name, last name, date of birth)** – stored exclusively for you in your private profile settings and never shown publicly or to other players or gateways. Date of birth is validated for the minimum age of 13. These fields are included in your data export and deleted when your account is deleted. *Art. 6(1)(b) GDPR*
 - **Roles (administrator)** – administering Baylee Central. *Art. 6(1)(b) GDPR*
 - **The time of your last sign-in with your password** (no address) – administering accounts and noticing misuse. *Art. 6(1)(f) GDPR (our interest in secure operation)*
+- **Activity counts** – once a day we count, from the time of the last sign-in (above), how many people signed in with their password in the 24 hours and in the 7 days before, and, for the accounts made in each of the last 26 weeks, how many of them signed in in each week since. Only these totals are stored, without an account, name or identifier; AI players are not counted – seeing how Baylee is used. *Art. 6(1)(f) GDPR (our interest in knowing how Baylee is used)*
+- **Country counts** – when you register or sign in with your password, Baylee Central looks up, on our own server in DB-IP's "IP to Country Lite" database (db-ip.com), which country the IP address of the request belongs to, and adds one to the count of the current month, that country and that event. Only this number is stored: not the address, not your account, not the day. Nobody outside our server is asked, and none of it is logged. Our administrators see a number below five only as "fewer than 5" – seeing where Baylee is used. *Art. 6(1)(f) GDPR (our interest in knowing where Baylee is used)*
 - **OPAQUE sign-in record, encrypted key container, credential state** – sign-in, protecting your encrypted data. *Art. 6(1)(b) GDPR*
 - **A reset code's fingerprint, if an administrator made one for you or one was sent to your e-mail address** (we keep only its SHA-256 digest, never the code) – letting you set a new password when you have forgotten yours. *Art. 6(1)(b) GDPR*
 - **E-mail address (optional)**, the language its mails are written in and when you confirmed it; an address you named that waits for its code, with the code's digest; the times reset codes were mailed to you in the last 24 hours – confirming the address, sending a reset code when you or anyone who knows your sign-in name asks for one (three a day at most), telling the old address when it is replaced or removed, telling the confirmed address when a reset code set a new password, when your password was changed or when an administrator made a reset code for your account. *Art. 6(1)(b) GDPR*
@@ -166,8 +171,13 @@ only after you choose to enable notifications; OS/browser settings can block del
   acting as a processor, which receives the address and the mail.
 - **Our administrators** see, for administering accounts, your username,
   display name and tag, where your account came from, when it was created and
-  last signed in, whether it has a recovery code, and the gateways you own;
-  never your encrypted data, which we cannot read.
+  last signed in, whether it has a recovery code, and the gateways you own,
+  and your finished ranked games: when they ended, the format, your
+  opponent's display name and tag or an AI player's badge, the result, the
+  change in Elo rating, roughly how long they took and the gateway that
+  hosted them. They never see your decks, your encrypted data, which we
+  cannot read, or the identifiers by which gateways know you in a game. The
+  administration's statistics consist of totals only (section 3).
 - **Gateways:** when you sign in to a gateway, it receives your account ID,
   your display name and tag, and the confirmation that you are signed in, but
   not your password or your encrypted data. The gateways that host a ranked
@@ -235,6 +245,8 @@ you sign in there or entrust a ranked game to them is your decision.
 - The time of your last sign-in is kept while your account exists.
 - The record of what our administrators did is kept for three years, then
   deleted automatically.
+- The activity counts and the country counts hold totals only; we delete
+  them after 25 months.
 - A reset code's fingerprint is deleted when the code is used or you change
   your password, and otherwise within a day after it expires: 24 hours after
   it was made for an administrator's code, one hour for a code sent by
@@ -306,7 +318,7 @@ example the one where you live or the one responsible for us.
 ## 8a. Your right to object
 
 Where we process data on the basis of Art. 6(1)(f) GDPR (the time of your last
-sign-in, bug reports, the contact form, the anonymous usage count, reports
+sign-in, the activity and country counts, bug reports, the contact form, the anonymous usage count, reports
 and moderation, the record of administration, donation totals, technical
 access data), you may object at any time on grounds relating to your
 particular situation (Art. 21 GDPR). We then stop, unless we can show
