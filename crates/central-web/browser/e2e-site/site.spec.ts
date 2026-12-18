@@ -514,6 +514,10 @@ test("the sign-in and the registration keep what was typed before the islands ra
 
 test("the first screen says what Baylee is, offers the download and shows the game", async ({ page, isMobile }) => {
   await page.goto("/en/");
+  // measured with the page's own faces, as a reader sees it once they arrive
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+  });
   const heading = page.locator("h1");
   await expect(heading).toContainText("Magic: The Gathering");
   await expect(heading).toContainText("rules engine");
@@ -585,4 +589,24 @@ test("the painting, not the recording, is the start page's largest paint", async
       }),
   );
   expect(largest).not.toBe("recording");
+});
+
+test("on a phone the heading, the game and the download share the first screen in long languages too", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "a phone's first screen");
+  for (const lang of ["en", "de", "fr", "ru", "pt-br", "ja"]) {
+    await page.goto(`/${lang}/`);
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+    });
+    const height = page.viewportSize()?.height ?? 0;
+    const shots = await page.locator(".hero-shot").count();
+    for (const selector of ["h1", ".hero .dl-main"]) {
+      const box = await page.locator(selector).first().boundingBox();
+      expect(box, `${lang}: ${selector}`).not.toBeNull();
+      if (box === null) continue;
+      // the download is the first screen's only when the recording moved it there
+      if (selector === ".hero .dl-main" && shots === 0) continue;
+      expect(box.y + box.height, `${lang}: ${selector}`).toBeLessThanOrEqual(height);
+    }
+  }
 });
