@@ -10,7 +10,7 @@ use sea_orm::{
 
 mod decks;
 mod players;
-pub(super) use decks::preview;
+pub(super) use decks::{preview, table_version};
 
 struct Fixture {
     id: Uuid,

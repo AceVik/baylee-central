@@ -430,7 +430,7 @@ mod tests {
         let reply = |match_id, format, second| SeatResponse::TableDecks {
             match_id,
             format,
-            decks: [Default::default(), second],
+            decks: [api::replica::TableDeck::default(), second],
         };
         let commander = api::Format::Commander;
         let valid = |d| answered(&query, &reply(FENCE.match_id, commander, d));

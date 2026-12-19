@@ -27,6 +27,7 @@ async fn entries(table: &Table<'_>, game: &Game<'_>) -> Vec<r::Entry> {
 
 pub(super) async fn run(table: &Table<'_>) {
     let game = Game::open(table, 150).await;
+    super::participants::recorded(table, game.fence.match_id).await;
     let fence = game.fence;
     let presence = r::SeatRequest::Presence {
         fence,

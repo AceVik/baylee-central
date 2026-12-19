@@ -274,6 +274,45 @@ pub(super) async fn board(
     Ok((entries, next))
 }
 
+/// Use precisely the leaderboard's placement, inactivity, Champion and
+/// season rules, restricted to the version confirmed by this match's host.
+/// A new composition never borrows the account's highest-rated deck.
+pub(in super::super) async fn table_deck(
+    db: &DatabaseTransaction,
+    season: Uuid,
+    account: Uuid,
+    format: Format,
+    version: Vec<u8>,
+) -> Result<Option<Standing>, Error> {
+    // The table does not need a public ID. Skip both its fetch and the
+    // join to the version catalogue that carries the private card counts.
+    let src = Source {
+        public_deck: "NULL::bytea",
+        deck_join: "",
+        ..Source::new(Track::Deck)
+    };
+    let page = src.rows(
+        Track::Deck,
+        "r.account_id=$2 AND r.format=$3 AND r.version=$4
+         AND EXISTS (SELECT 1 FROM central_identity.ranked_seasons past
+                     WHERE past.id=r.season_id AND past.starts_at<=s.starts_at)
+         ORDER BY r.last_at DESC,r.season_id DESC LIMIT 1",
+    );
+    let row = db
+        .query_one_raw(statement(
+            &src.finish(&page, "b.format"),
+            vec![
+                season.into(),
+                account.into(),
+                format.as_str().into(),
+                version.into(),
+            ],
+        ))
+        .await
+        .map_err(unavailable)?;
+    row.map(|r| standing(&r, Track::Deck)).transpose()
+}
+
 fn initial(format: Format) -> Standing {
     Standing {
         format,
