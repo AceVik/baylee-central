@@ -148,6 +148,7 @@ async fn settle(table: &Table<'_>, live: &Game<'_>, head: r::Head) {
     );
     assert!(a.is_ok() || b.is_ok());
     assert_eq!(table.receipt_count(matched).await, 2);
+    super::participants::closed(table, matched).await;
     retention(table, live, head).await;
     for seat in live.seats {
         let queue = super::super::queue(table.store, seat, api::Request::Status)

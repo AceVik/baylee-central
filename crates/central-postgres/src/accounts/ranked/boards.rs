@@ -5,6 +5,7 @@ mod publication;
 mod standings;
 
 pub(super) use publication::{champion_place, deck_champion_place, publish};
+pub(super) use standings::table_deck;
 
 use super::{column, statement, unavailable, uuid};
 use central_api::{

@@ -147,7 +147,10 @@ pub(in crate::accounts::ranked) async fn seat(
 ) -> Result<rpc::SeatResponse, Error> {
     match request {
         rpc::SeatRequest::RelayRoute { fence } => super::relay::route(db, me, fence).await,
-        rpc::SeatRequest::Relay { .. } | rpc::SeatRequest::TableDecks { .. } => Err(Error::Rejected),
+        rpc::SeatRequest::Relay { .. } => Err(Error::Rejected),
+        rpc::SeatRequest::TableDecks { match_id, title } => {
+            participants::decks(db, me, host::valid(match_id)?, title.as_deref()).await
+        }
         rpc::SeatRequest::Join {
             key,
             format,

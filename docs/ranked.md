@@ -34,6 +34,7 @@ The native client enters Standard, Baylee Highlander or two-player Commander thr
 | Read your own placement progress | An authenticated session. The account comes from that session. Before the first confirmed game, each format shows Unranked at 0/10, including for accounts without a public handle. |
 | Export your own ranked rows for the account download | An authenticated native or browser session, the only non-public ranked operation the browser listener serves. The account comes from that session; no acceptance of the current terms is needed ([below](#own-data-in-the-account-download)). |
 | Join, inspect or cancel a ticket | The live native Central session for its own account. A join requires acceptance of the current terms. |
+| Publish the selected deck title and read both deck records for a live match | A native session of either assigned seat, including an assigned AI runner. Each seat can set only its own title, once per match. |
 | Enable a ranked host | A Central administrator using the existing fresh web administration session. Directory approval and ranked verification are separate stored decisions. |
 | Advertise capacity or claim, start, finish or void a game | A verified host using its registered host credential, a named token explicitly granted the ranked scope, or the official bridge. Operations on a match also require its assigned host and current verification epoch. |
 | Assign ranks and award points | Central, once for the engine-confirmed result of the assigned game. |
@@ -132,6 +133,33 @@ The opponent appears only as its public account ID on a settled receipt. Settlem
 Central prefers a pair of recently available verified gateways with the same rules and engine compatibility commitment, capacity for a duel and different registered owners. The primary serves the table. The standby replays the same opening and the ordered decisions independently. Both players stay signed in to their home gateway. If Central can allocate only one compatible operator at the initial assignment, the participants see single-host protection. A replicated match keeps its two-host settlement requirement throughout recovery.
 
 Each participant reviews the selected operators and their current terms before releasing private game information to them. Central issues a separate player alias for each match and each operator. Admission tokens for a ranked game contain that alias, their intended audience and match binding. The two assigned players can view each other's published handles through their authenticated Central sessions. The gateway's replay material contains both decks, the random opening and private decisions. This requires trusting every operator the participants approve with that material.
+
+### A deck at the table
+
+The optional replica operation `table_decks` takes the assigned `match_id`.
+The client can include the selected deck's display `title` in its first
+request and omit it when refreshing. The first title per seat wins. It must
+be a single line of 1–128 UTF-8 bytes with no surrounding whitespace,
+controls or directional overrides. This is display text from that player.
+Central never reads a title from their deck vault. Its lifetime ends with
+the match, including cancellation and timeout. Migration 000071 and grants
+are described in [PostgreSQL operations](postgresql.md#ranked-deck-titles-migration-000071).
+
+Central answers with the same match ID, its format and two records in seat
+order. Each record contains the optional title and an optional deck standing.
+Only the exact pool submitted by the host for that account and format can
+select a standing. The leaderboard supplies its season totals, placement
+progress, rank and Elo. A new combination, or an opening still waiting for
+the host, has no recorded standing. The caller cannot select a different
+version. The reply omits deck identifiers, card lists and both commitments.
+
+Use the same record for the loading screen and the table profile. After
+the host starts the game, a bounded refresh can fill missing data. Older
+clients continue to use `participants` unchanged. Servers without
+`table_decks` can reject this request. The absence of details must never
+block joining or running a game.
+
+### Connection and certification
 
 The client connects to Central for ranked traffic. The assigned gameplay gateway sees the relay's network address. Central constructs the upstream request with a fixed set of headers and keeps the player's native credential on the Central connection. An operator who also hosts a player's ordinary lobby can still observe that separate lobby connection.
 

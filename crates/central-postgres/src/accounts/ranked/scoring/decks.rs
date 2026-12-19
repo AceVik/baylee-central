@@ -7,6 +7,26 @@ use std::{collections::BTreeMap, fmt::Write};
 mod valuation;
 pub(in super::super) use valuation::preview;
 
+/// Read the same internal pool key as settlement without allocating
+/// the per-card reference map or making a rating registration.
+pub(in super::super) fn table_version(text: &str) -> Result<Vec<u8>, Error> {
+    let entries: Vec<PoolEntry> = central_api::decode(text.as_bytes()).map_err(unavailable)?;
+    version(&entries).map_err(unavailable)
+}
+
+fn version(entries: &[PoolEntry]) -> Result<Vec<u8>, Error> {
+    if !central_api::ranked::valid_pool(entries) {
+        return Err(Error::Rejected);
+    }
+    let mut digest = Sha256::new();
+    digest.update(b"Baylee ranked deck version v1\0");
+    for entry in entries {
+        digest.update(entry.card);
+        digest.update(entry.copies.to_be_bytes());
+    }
+    Ok(digest.finalize().to_vec())
+}
+
 struct Pool {
     version: Vec<u8>,
     counts: String,
@@ -20,12 +40,8 @@ impl Pool {
     }
 
     fn from_entries(entries: &[PoolEntry]) -> Result<Self, Error> {
-        if !central_api::ranked::valid_pool(entries) {
-            return Err(Error::Rejected);
-        }
+        let version = version(entries)?;
         let mut counts = BTreeMap::new();
-        let mut digest = Sha256::new();
-        digest.update(b"Baylee ranked deck version v1\0");
         let mut copies = 0;
         for entry in entries {
             copies += i32::from(entry.copies);
@@ -34,11 +50,9 @@ impl Pool {
                 write!(&mut key, "{byte:02x}").map_err(unavailable)?;
             }
             counts.insert(key, entry.copies);
-            digest.update(entry.card);
-            digest.update(entry.copies.to_be_bytes());
         }
         Ok(Self {
-            version: digest.finalize().to_vec(),
+            version,
             counts: String::from_utf8(central_api::encode(&counts).map_err(unavailable)?)
                 .map_err(unavailable)?,
             copies,

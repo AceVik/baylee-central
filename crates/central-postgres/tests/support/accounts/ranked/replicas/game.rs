@@ -110,9 +110,10 @@ async fn setup(
     witness: &Node,
     work: &r::Work,
     engine: api::Id,
+    second_seat: u8,
 ) -> r::Head {
     let fence = work.fence;
-    let pools = [
+    let mut pools = [
         vec![api::PoolEntry {
             card: [21; 32],
             copies: 100,
@@ -122,6 +123,9 @@ async fn setup(
             copies: 100,
         }],
     ];
+    if second_seat == 0 {
+        pools.swap(0, 1);
+    }
     let body = r::SetupBytes::new(vec![0x63, 0x42, 0x89]).unwrap();
     let request = r::HostRequest::Setup {
         fence,
@@ -213,7 +217,7 @@ impl<'a> Game<'a> {
         };
         claim(table, &work, leader, seats, key).await;
         let engine = super::super::id(key + 2);
-        let opening = setup(table, leader, witness, &work, engine).await;
+        let opening = setup(table, leader, witness, &work, engine, assigned.seat).await;
         let live = Self {
             leader,
             witness,
