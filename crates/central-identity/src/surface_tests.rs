@@ -140,6 +140,12 @@ fn playing_ladder() -> Vec<Request> {
             command_id: ID,
             body: replica::CommandBytes::new(vec![1]).unwrap(),
         }),
+        // Shows the opponent a text of this player's; reading alone
+        // (`own_ladder`) stays open.
+        seat(replica::SeatRequest::TableDecks {
+            match_id: ID,
+            title: Some("Moon".into()),
+        }),
     ]
 }
 
@@ -410,6 +416,7 @@ fn an_ai_session_plays_its_seats_and_nothing_else() {
                 Request::Ranked {
                     request: ranked::Request::Replicate {
                         request: replica::SeatRequest::ApproveHosts { .. }
+                            | replica::SeatRequest::TableDecks { .. }
                     }
                 }
             )
