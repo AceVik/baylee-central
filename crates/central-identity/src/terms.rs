@@ -94,6 +94,8 @@ pub(super) fn needs_acceptance(request: &Request) -> bool {
                 request: central_api::ranked::replica::SeatRequest::Join { .. }
                     | central_api::ranked::replica::SeatRequest::ApproveHosts { .. }
                     | central_api::ranked::replica::SeatRequest::Submit { .. }
+                    // shows the opponent something; only reading stays open
+                    | central_api::ranked::replica::SeatRequest::TableDecks { title: Some(_), .. }
             } }
             | Request::SetPresence { .. }
             | Request::Challenges {
