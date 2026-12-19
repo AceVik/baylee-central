@@ -563,28 +563,44 @@ operator's sweep deletes the months before the last 25.
   `DROP TABLE central_identity.country_counts;` and `DELETE FROM
   public.seaql_migrations WHERE version = 'm20261218_000070_country_counts';`.
 
-## Ranked deck titles (migration 000071)
+## Titles at a ranked table (migration 000071)
 
-`m20261219_000071_ranked_table_titles` adds nullable `title_a` and
-`title_b` to `central_identity.ranked_matches`. A participant may supply
-the display title of their deck for this match. The existing rating pools
-and commitments stay unchanged. A title takes 1–128 bytes. The database
-rejects control characters and leading or trailing spaces. Both columns
-start empty for existing matches. The `retire_ranked_titles` trigger clears
-them in the update that ends or voids a match, including timeouts written by
-older services. A constraint prevents storing a title outside the
-`reserved` and `playing` states.
+`m20261219_000071_ranked_table_titles` adds `ranked_table_titles (match_id,
+seat, title)`: what a seat of a live match calls its deck for the opponent
+([ranked](ranked.md#a-deck-at-the-table)). `seat` is 0 or 1 and with the match
+the primary key; a title has 1 to 128 bytes, no control character and no
+leading or trailing space (the service also refuses invisible direction
+marks). The rows go with their match and so with either account. The trigger
+`retire_ranked_titles` on `ranked_matches` deletes them in the update that
+leaves `reserved` and `playing`. It runs with its owner's rights, so a service
+that holds none on the table clears them too. While the operator's switch is
+off the table stays empty ([operations](operations.md#ranked-deck-titles-and-records)).
 
-- **Upgrade.** Run the migration and the matching `ops/grants.sql` before
-  starting the new service. The runtime can update these two columns on an
-  existing match. Its permitted insert columns stay the same.
-- **Earlier service.** The previous startup check requires the old set of
-  column grants. Stop the new service, run `REVOKE UPDATE (title_a, title_b)
-  ON central_identity.ranked_matches FROM central_runtime` and start the
-  previous service. Keep the migration in place and use the newer migration
-  runner for that history. Reapply the new grants before upgrading again.
-- **Full rollback.** With the service stopped and 000071 still last, drop
-  the `retire_ranked_titles` trigger on `central_identity.ranked_matches`,
-  then `central_identity.retire_ranked_titles()`, then both columns. This
-  discards any active titles. Remove only the history row for
-  `m20261219_000071_ranked_table_titles` in the same transaction.
+The runtime holds `SELECT` and `INSERT` and nothing else (`ops/grants.sql`,
+checked at startup): it cannot change a title or remove one. No existing
+table, row, column or grant changes. The migration takes a brief lock on
+`ranked_matches` for the foreign key and the trigger and reads none of its
+rows.
+
+- **Earlier binaries** never name the table and run unchanged over it, with
+  the old grants or the new ones; their own migration run refuses a history
+  that names 000071.
+- **The way back, entirely,** with the previous binary in place:
+  `DROP TRIGGER retire_ranked_titles ON central_identity.ranked_matches;`,
+  `DROP FUNCTION central_identity.retire_ranked_titles();`,
+  `DROP TABLE central_identity.ranked_table_titles;` and `DELETE FROM
+  public.seaql_migrations WHERE version =
+  'm20261219_000071_ranked_table_titles';`.
+
+### The previous release's role check
+
+A failed start makes the deploy hook put the previous binary back, over the
+migrations and grants the new one brought. That binary checks at its start
+that the runtime role holds exactly the rights it knows on the tables it knows
+(`REQUIRED_GRANTS`). A new table passes it by; one new column grant on an
+existing table stops it, and Central stays down. The store suite therefore
+runs the check of the release in production, frozen word for word in
+`crates/central-postgres/tests/support/previous_release_grants.sql`, over this
+tree's migrations and grants. After a release, replace the file with that
+release's check and name its commit there. A migration that cannot keep it
+passing needs a way back of its own in [operations](operations.md).

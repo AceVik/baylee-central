@@ -403,6 +403,33 @@ mod tests {
         assert!(!m.sql.contains("GRANT"));
     }
 
+    /// The titles at a ranked table are a table of their own: the service
+    /// before them refuses to start beside a right it does not know on a
+    /// column of `ranked_matches`, and the deploy hook's way back starts
+    /// exactly that service (`docs/postgresql.md`). The match's end clears
+    /// them whoever makes it, so also with that service's rights alone.
+    #[test]
+    fn ranked_titles_migration_leaves_the_earlier_service_its_tables() {
+        let m = MIGRATIONS
+            .iter()
+            .find(|m| m.name == "m20261219_000071_ranked_table_titles")
+            .expect("ranked titles migration is present");
+        for said in [
+            "CREATE TABLE central_identity.ranked_table_titles",
+            "REFERENCES central_identity.ranked_matches(id) ON DELETE CASCADE",
+            "BETWEEN 1 AND 128",
+            "REVOKE ALL ON central_identity.ranked_table_titles FROM PUBLIC",
+            "SECURITY DEFINER SET search_path = pg_catalog",
+            "REVOKE ALL ON FUNCTION central_identity.retire_ranked_titles() FROM PUBLIC",
+            "AFTER UPDATE OF state ON central_identity.ranked_matches",
+        ] {
+            assert!(m.sql.contains(said), "{said}");
+        }
+        for never in ["ALTER TABLE", "GRANT", "DROP"] {
+            assert!(!m.sql.contains(never), "{never}");
+        }
+    }
+
     /// After 000053 and 000054 ran on test stacks, what the operator's command
     /// and calibration need comes as a migration of its own: an operator's
     /// token without a maker, and fill-in's switch, on by default.
