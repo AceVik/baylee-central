@@ -19,6 +19,32 @@ fn relay_answer(fence: api::replica::Fence, call: &Call, reply: &Reply) -> bool 
     }
 }
 
+fn table_deck(deck: &api::replica::TableDeck, format: api::Format) -> bool {
+    if !deck
+        .title
+        .as_deref()
+        .is_none_or(api::replica::valid_table_title)
+    {
+        return false;
+    }
+    let Some(s) = &deck.standing else { return true };
+    let summed = |wins: u32, losses, draws| wins.checked_add(losses)?.checked_add(draws);
+    let career = s.career;
+    s.track == api::Track::Deck
+        && s.format == format
+        && s.deck.is_none()
+        && s.elo >= 150
+        && s.wins <= career.wins
+        && s.losses <= career.losses
+        && s.draws <= career.draws
+        && summed(s.wins, s.losses, s.draws) == Some(s.games)
+        && summed(career.wins, career.losses, career.draws) == Some(career.games)
+        && u32::from(s.placement_games) == career.games.min(10)
+        && (s.rank.league == api::League::Unranked) == (s.placement_games < 10)
+        && s.rank.division.is_none_or(|d| (1..=4).contains(&d))
+        && s.rank.champion_place.is_none_or(|p| (1..=100).contains(&p))
+}
+
 pub(super) fn responds(
     request: &SeatRequest,
     response: &SeatResponse,
@@ -93,6 +119,14 @@ pub(super) fn responds(
                         .any(|o| o.host == *h && o.approved && !o.needs_gateway_terms)
                 })
         }
+        (
+            SeatRequest::TableDecks { match_id, .. },
+            SeatResponse::TableDecks {
+                match_id: actual,
+                decks,
+                format,
+            },
+        ) => match_id == actual && decks.iter().all(|deck| table_deck(deck, *format)),
         (
             SeatRequest::Participants { match_id },
             SeatResponse::Participants {
@@ -361,6 +395,63 @@ mod tests {
 
     fn answered(request: &SeatRequest, response: &SeatResponse) -> bool {
         responds(request, response, Some(OWNER))
+    }
+
+    #[test]
+    fn both_table_decks_are_bound_to_the_requested_match_and_format() {
+        let query = SeatRequest::TableDecks {
+            match_id: FENCE.match_id,
+            title: None,
+        };
+        let deck = api::replica::TableDeck {
+            title: Some("Moon".into()),
+            standing: Some(api::Standing {
+                format: api::Format::Commander,
+                track: api::Track::Deck,
+                deck: None,
+                elo: 1550,
+                games: 1,
+                wins: 1,
+                losses: 0,
+                draws: 0,
+                career: api::Record {
+                    games: 1,
+                    wins: 1,
+                    ..Default::default()
+                },
+                placement_games: 1,
+                rank: api::Rank {
+                    league: api::League::Unranked,
+                    division: None,
+                    champion_place: None,
+                },
+            }),
+        };
+        let reply = |match_id, format, second| SeatResponse::TableDecks {
+            match_id,
+            format,
+            decks: [Default::default(), second],
+        };
+        let commander = api::Format::Commander;
+        let valid = |d| answered(&query, &reply(FENCE.match_id, commander, d));
+        assert!(valid(deck.clone()));
+        assert!(!answered(&query, &reply([9; 16], commander, deck.clone())));
+        assert!(!answered(
+            &query,
+            &reply(FENCE.match_id, api::Format::Standard, deck.clone())
+        ));
+        let mut bad = deck.clone();
+        bad.title = Some("A\u{202e}B".into());
+        assert!(!valid(bad));
+        let mut bad = deck.clone();
+        bad.standing.as_mut().unwrap().track = api::Track::Player;
+        assert!(!valid(bad));
+        let mut bad = deck.clone();
+        bad.standing.as_mut().unwrap().deck = Some([5; 32]);
+        assert!(!valid(bad));
+        let mut bad = deck;
+        bad.standing.as_mut().unwrap().career.losses = u32::MAX;
+        assert!(!valid(bad));
     }
 
     #[test]

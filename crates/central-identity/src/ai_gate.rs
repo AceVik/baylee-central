@@ -181,6 +181,7 @@ impl ForAi {
                 | SeatRequest::Hosts { .. }
                 | SeatRequest::ApproveHosts { .. }
                 | SeatRequest::Participants { .. }
+                | SeatRequest::TableDecks { .. }
                 | SeatRequest::Presence { .. }
                 | SeatRequest::Status { .. } => Self::Allowed,
                 // A person's search; and a replicated match's move, which

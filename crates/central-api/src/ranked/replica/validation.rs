@@ -1,6 +1,15 @@
 use super::{Fence, HostApproval, HostRequest, MAX_POSITION, SeatRequest};
 use crate::{Error, gateway, ranked::valid_pool};
 
+/// Bounded, single-line player-supplied title for this table. It is plain
+/// display text and never a locator, markup, rating source or shelf key.
+#[must_use]
+pub fn valid_table_title(title: &str) -> bool {
+    (1..=128).contains(&title.len())
+        && title.trim() == title
+        && title.chars().all(gateway::shown_char)
+}
+
 pub(super) const fn uuid(id: &[u8; 16]) -> bool {
     id[6] >> 4 == 7 && id[8] >> 6 == 2
 }
@@ -37,6 +46,9 @@ impl SeatRequest {
             Self::Relay { fence, call } => fence.valid(true) && call.valid(),
             Self::RelayRoute { fence } => fence.valid(true),
             Self::Join { key, .. } => uuid(key),
+            Self::TableDecks { match_id, title } => {
+                uuid(match_id) && title.as_deref().is_none_or(valid_table_title)
+            }
             Self::Status { match_id }
             | Self::Hosts { match_id }
             | Self::Participants { match_id } => uuid(match_id),
