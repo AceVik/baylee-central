@@ -238,8 +238,8 @@ a new request does not compile until it is decided there. Allowed:
   and a host's);
 - ranked play: `Ai` (`Offer`, `Work`, `Carousel`), the queue `Status`, `Board`,
   `Profile`, `OwnProfile`, `Seasons`, and of a seat `Relay`, `RelayRoute`,
-  `Hosts`, `ApproveHosts`, `DeclineHost`, `Participants`, `Presence` and
-  `Status`;
+  `Hosts`, `ApproveHosts`, `DeclineHost`, `Participants`, `TableDecks`,
+  `Presence` and `Status`;
 - ranked admission: `GatewayToken` and `RankedToken`. The store gives an AI
   the `ranked` purpose alone.
 

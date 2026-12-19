@@ -92,6 +92,35 @@ These are engineering passes, not independent external audits. Separate agent
 reviews and their scope are recorded below. Release still needs independent review
 and operational/legal gates.
 
+## Deck titles and records at a ranked table, 19 December 2026
+
+The two players of a ranked match see each other's deck title and that deck's
+record ([ranked](ranked.md#a-deck-at-the-table)), off until the operator
+switches it on.
+
+1. **Design.** A deck's name is the player's own text, sealed in their vault
+   otherwise, and the privacy notice of 18 December 2026 says Central never
+   keeps one. So nothing is collected before the notice names it: the
+   operator's `ranked_table_decks` is the switch, absent by default, and off
+   the answer is an unknown operation's. The title is bound to one live match
+   and one chair; the record comes from the settled ratings alone.
+2. **Implementation.** The switch is asked first in the native entry, before
+   budgets, session and terms. Giving a title needs the current terms, reading
+   does not. Titles are a table of their own (migration 000071), which the
+   runtime can only read and add to; a trigger with its owner's rights deletes
+   them with the match's end. The first version kept them as two updatable
+   columns of `ranked_matches`, beside which the previous release refuses to
+   start, so the deploy hook's way back would have ended with Central down;
+   that release's role check is now part of the store suite. The first version
+   also showed the opponent's title while a player could still cancel the
+   assignment unrated; it now waits for the start, as the record always did.
+3. **Adversarial validation.** The evidence is in the
+   [threat model](threat-model.md)'s row, by the implementing review itself, no
+   independent one. Each protection was taken out once and its test seen to
+   fail: the participant check, the wait for the start, the match's lock, the
+   first title's precedence, the exact pool, the trigger, its owner's rights,
+   the terms and the switch.
+
 ## Country counts, 18 December 2026
 
 The owner's decision of 18 December 2026: registrations and password

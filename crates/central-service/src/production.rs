@@ -121,6 +121,12 @@ struct Service {
     /// all the same.
     #[serde(default)]
     countries: Option<String>,
+    /// Whether the two players of a ranked match see each other's deck title
+    /// and record (`docs/operations.md` §"Ranked deck titles and records").
+    /// Absent means no: Central then refuses the request as a release without
+    /// it does, and keeps no title, until the privacy notice names this.
+    #[serde(default)]
+    ranked_table_decks: bool,
 }
 
 /// Both listeners with the country table at `path` ([`countries`]), or
@@ -356,6 +362,29 @@ fn composed(
     identity
 }
 
+/// The identity service with the Tower authority it serves and with the decks
+/// at a ranked table on or off, which the start says either way.
+fn scoped(
+    identity: IdentityService,
+    settings: &Service,
+) -> Result<IdentityService, central_api::Error> {
+    let on = settings.ranked_table_decks;
+    println!("{}", table_decks_announced(on));
+    identity
+        .with_table_decks(on)
+        .with_tower(settings.tower_origin.as_deref())
+}
+
+/// The start's line on `ranked_table_decks`, which must not be on before the
+/// privacy notice says so.
+const fn table_decks_announced(on: bool) -> &'static str {
+    if on {
+        "central: ranked players see each other's deck title and record"
+    } else {
+        "central: ranked deck titles and records are off; none is kept or shown"
+    }
+}
+
 /// What the log says at a start: where each listener is, and what the
 /// configuration turned on. No value of the configuration is in it.
 fn announce(
@@ -435,7 +464,7 @@ async fn serve() -> Result<(), ()> {
         OFFICIAL_ORIGIN,
         tokens,
     )
-    .and_then(|identity| identity.with_tower(settings.tower_origin.as_deref()))
+    .and_then(|identity| scoped(identity, &settings))
     .map_err(|_| ())
     .map(|identity| {
         composed(identity, legacy.as_ref(), push.as_deref(), outside).with_funding(donations)
@@ -1088,6 +1117,33 @@ mod tests {
         let odd = format!(r#"{{"database":{},"apply":"yes"}}"#, database());
         assert!(parse::<Reranking>(odd.as_bytes()).is_err());
         assert!(parse::<Reranking>(longer.as_bytes()).is_err());
+    }
+
+    /// The owner approves the privacy notice first: a document that does not
+    /// say otherwise, the one deployed today among them, leaves it off.
+    #[test]
+    fn the_decks_at_a_ranked_table_are_off_until_the_operator_says_so() {
+        let read = |extra: &str| parse::<Service>(service(extra).as_bytes());
+        assert!(!read("").unwrap().ranked_table_decks);
+        assert!(
+            !read(r#","ranked_table_decks":false"#)
+                .unwrap()
+                .ranked_table_decks
+        );
+        assert!(
+            read(r#","ranked_table_decks":true"#)
+                .unwrap()
+                .ranked_table_decks
+        );
+        for odd in [
+            r#","ranked_table_decks":"true""#,
+            r#","ranked_table_decks":null"#,
+            r#","ranked_table_decks":1"#,
+        ] {
+            assert!(read(odd).is_err(), "{odd}");
+        }
+        assert!(configured(service(r#","ranked_table_decks":true"#).as_bytes()).is_ok());
+        assert_ne!(table_decks_announced(true), table_decks_announced(false));
     }
 
     #[test]

@@ -860,6 +860,39 @@ address, no account, nothing by the day. The runtime may add one to a count
 and nothing else (`ops/grants.sql`, checked at start). The daily sweep
 deletes months before the last 25 and prints how many counts it deleted.
 
+## Ranked deck titles and records
+
+The two players of a ranked match can see each other's deck title and that
+deck's ranked record ([ranked](ranked.md#a-deck-at-the-table), 19.12.2026).
+
+**Off by default; on only after the privacy notice.** The notice in force
+(18.12.2026) says that Central never keeps a deck name, and names the display
+name with its tag as what the opponent sees. Switch this on only once a
+version that names the title and the record is deployed on the website; the
+owner approves that text first. While it is off, whatever is deployed, Central refuses the request as a
+release without it does, keeps no title a client sends, and shows nobody a
+title or a record.
+
+**The setting.** In the service document (`central.json`), a boolean:
+
+```json
+"ranked_table_decks": true
+```
+
+It is read at the start, so restart the service (`systemctl restart
+baylee-central`); clients that ask already need no new release, and there is no
+migration to run. The start says which it is: `central: ranked players see each
+other's deck title and record`, or `central: ranked deck titles and records are
+off; none is kept or shown`.
+
+**Off again:** set it to `false` or take it out, and restart. Titles of running
+matches stay unread and go with their matches.
+
+**Before an older binary runs,** take the setting out of the document: a release
+from before it refuses a document with a field it does not know, as it refuses
+any other. The deploy hook's way back starts such a binary if the release that
+brings the setting does not come up, so set it after that deploy, not before.
+
 ## AI players
 
 AI players ([AI players](ai-players.md)) are accounts with no password that

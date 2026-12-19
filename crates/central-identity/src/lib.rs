@@ -427,6 +427,9 @@ pub struct IdentityService {
     live: Arc<live::Live>,
     /// What answers the assistant (`assistant.rs`); nothing without one.
     assistant: Arc<dyn assistant::Desk>,
+    /// Whether the two seats of a ranked match see each other's deck title
+    /// and record ([`Self::with_table_decks`]).
+    table_decks: bool,
 }
 
 impl IdentityService {
@@ -481,6 +484,7 @@ impl IdentityService {
             funding: funding::Funding::default(),
             live: Arc::default(),
             assistant: Arc::new(assistant::Absent),
+            table_decks: false,
         })
     }
 
@@ -521,6 +525,17 @@ impl IdentityService {
     #[must_use]
     pub fn with_assistant(mut self, desk: Arc<dyn AssistantDesk>) -> Self {
         self.assistant = desk;
+        self
+    }
+
+    /// Let the two seats of a live ranked match see each other's deck title
+    /// and record (`docs/ranked.md` §"A deck at the table"). Off unless the
+    /// operator says so: until the privacy notice names this, a title a client
+    /// sends must reach nothing, and the client must be answered as by a
+    /// Central that does not know the operation ([`ranked::table_decks`]).
+    #[must_use]
+    pub const fn with_table_decks(mut self, on: bool) -> Self {
+        self.table_decks = on;
         self
     }
 
@@ -778,6 +793,10 @@ impl IdentityService {
         place: Option<Place>,
         seen: Seen,
     ) -> Result<Response, Error> {
+        // Before any budget, session or terms, as a body that does not decode.
+        if !self.table_decks && ranked::table_decks(&request) {
+            return Err(Error::Rejected);
+        }
         // A bare credential is a gateway's and a signed session a client's, whatever the
         // store would make of the capability: see [`credential_operation`].
         let allowed = match presented {

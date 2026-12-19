@@ -1,6 +1,22 @@
 //! Public ladders, session-owned matchmaking and verified host operations.
 use super::{Error, IdentityService, Response, Surface, Token};
-use central_api::ranked::{HostRequest, Request};
+use central_api::{
+    ranked::{HostRequest, Request, replica::SeatRequest},
+    wire,
+};
+
+/// The one operation behind [`IdentityService::with_table_decks`]. The
+/// browser listener serves no seat at all (`browser_operation`).
+pub(super) const fn table_decks(request: &wire::Request) -> bool {
+    matches!(
+        request,
+        wire::Request::Ranked {
+            request: Request::Replicate {
+                request: SeatRequest::TableDecks { .. }
+            }
+        }
+    )
+}
 
 impl IdentityService {
     pub(super) async fn ranked(

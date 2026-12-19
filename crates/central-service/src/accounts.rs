@@ -65,6 +65,11 @@ struct Settings {
     /// document has no such field.
     #[serde(default)]
     assistant_fake: bool,
+    /// The decks at a ranked table, as the production document's field of the
+    /// same name (`docs/operations.md` §"Ranked deck titles and records");
+    /// absent means off here too.
+    #[serde(default)]
+    ranked_table_decks: bool,
 }
 
 impl Settings {
@@ -83,6 +88,7 @@ impl Settings {
         identity: IdentityService,
     ) -> Result<IdentityService, central_api::Error> {
         identity
+            .with_table_decks(self.ranked_table_decks)
             .with_aliases(self.gateway_aliases.clone())?
             .with_tower(self.tower_origin.as_deref())
     }
@@ -336,6 +342,16 @@ mod tests {
                 .assistant_fake
         );
         assert!(parse(&settings(r#","assistant_fake":"yes""#)).is_err());
+    }
+
+    #[test]
+    fn the_decks_at_a_ranked_table_are_asked_for_and_off_by_default() {
+        assert!(!parse(&settings("")).unwrap().ranked_table_decks);
+        assert!(
+            parse(&settings(r#","ranked_table_decks":true"#))
+                .unwrap()
+                .ranked_table_decks
+        );
     }
 
     #[test]
