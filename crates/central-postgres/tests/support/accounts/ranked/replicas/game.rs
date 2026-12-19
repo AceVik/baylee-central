@@ -218,6 +218,7 @@ impl<'a> Game<'a> {
         claim(table, &work, leader, seats, key).await;
         let engine = super::super::id(key + 2);
         let opening = setup(table, leader, witness, &work, engine, assigned.seat).await;
+        super::participants::started(table, matched, assigned.seat).await;
         let live = Self {
             leader,
             witness,

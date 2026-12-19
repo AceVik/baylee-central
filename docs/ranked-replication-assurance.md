@@ -21,15 +21,18 @@ epoch, or replacement operator requires fresh approval. A participant can declin
 an outstanding operator without rating changes. These checks apply to single-host
 assignments too. Only the two participants may read each other's published names.
 
-The optional table title is untrusted player text, confined to a single
-live match. The authenticated session fixes the chair for the first write.
-Readers cannot query a third account, select an arbitrary pool or learn a
-stable deck ID. Both exact records come from the assigned host's registered
-pools. That registration is still a trust boundary. The presentation read
-holds a shared match lock until the records have been read. Settlement and
-voiding remove both titles in the same update. A misleading title, or one
-which identifies a player or strategy, remains possible. Clients must
-render it as plain text and avoid publishing it outside the table.
+The title at the table ([ranked](ranked.md#a-deck-at-the-table)) is untrusted
+player text for one live match, behind a switch that is off until the
+operator sets it. The authenticated session fixes the chair, and the first
+title stands. Readers cannot query a third account or select another pool, and
+read the opponent's title only once the game has started, when leaving is no
+longer free. Both records come from the assigned host's registered pools; that
+registration is still the trust boundary. The read holds a shared lock on the
+match until the records have been read, and a title is written under the same
+lock, so none can arrive after the match ended. Residual: a title can mislead,
+insult, or name a player or a strategy, and the record's figures point to the
+deck's row on the public board. Clients must render the title as plain text
+and keep it within the table.
 
 The host-facing ranked JWT uses the distinct signed purpose `ranked_seat` and
 the host's origin as audience. Its subject is a database-generated UUID scoped

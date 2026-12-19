@@ -163,7 +163,10 @@ async fn exercise(table: &Table<'_>) {
     table.first.ready(table.store, 2, BUILD).await;
     table.sibling.ready(table.store, 2, BUILD).await;
     table.second.ready(table.store, 2, [0xb2; 32]).await;
+    // One operator alone offers this build, so these are single-host tables.
+    participants::scouted(table).await;
     let fallback = table.start_pair(100).await;
+    participants::stored(table, fallback.match_id).await;
     participants::titles(table, fallback.match_id, fallback.seat).await;
     assert_eq!(
         table.status(fallback.match_id).await.phase,

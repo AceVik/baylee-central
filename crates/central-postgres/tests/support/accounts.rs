@@ -80,6 +80,42 @@ async fn grant(operator: &DatabaseConnection) {
     operator.execute_unprepared(GRANTS).await.unwrap();
 }
 
+/// The deploy hook starts the previous release again when the new one does
+/// not come up, over the migrations and the grants already applied. Its
+/// startup check must therefore pass on both; with one right more on a table
+/// it knows it does not, so the check would notice.
+async fn previous_release_starts(operator: &DatabaseConnection) {
+    let runtime =
+        central_postgres::connect_dev(config("central_runtime", "CENTRAL_TEST_RUNTIME_PASSWORD"))
+            .await
+            .unwrap();
+    let accepted = async || {
+        runtime
+            .query_one_raw(Statement::from_string(
+                DbBackend::Postgres,
+                include_str!("previous_release_grants.sql"),
+            ))
+            .await
+            .unwrap()
+            .unwrap()
+            .try_get::<bool>("", "allowed")
+            .unwrap()
+    };
+    assert!(accepted().await, "the previous release would not start");
+    let column = "(season_id) ON central_identity.ranked_matches";
+    operator
+        .execute_unprepared(&format!("GRANT UPDATE {column} TO central_runtime"))
+        .await
+        .unwrap();
+    let wider = accepted().await;
+    operator
+        .execute_unprepared(&format!("REVOKE UPDATE {column} FROM central_runtime"))
+        .await
+        .unwrap();
+    assert!(!wider);
+    runtime.close().await.unwrap();
+}
+
 pub(crate) async fn advent_only(operator: &DatabaseConnection) {
     grant(operator).await;
     let store =
@@ -120,6 +156,7 @@ pub(crate) async fn run(operator: &DatabaseConnection) {
     );
     // The deployed grants, exactly: the store's startup check must accept them.
     grant(operator).await;
+    previous_release_starts(operator).await;
     let store =
         AccountStore::connect_dev(config("central_runtime", "CENTRAL_TEST_RUNTIME_PASSWORD"))
             .await

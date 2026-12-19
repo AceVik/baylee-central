@@ -30,6 +30,7 @@ pub(super) async fn run(table: &Table<'_>) {
     let live = Game::open(table, 110).await;
     let fence = live.fence;
     let matched = fence.match_id;
+    super::participants::unrecorded(table, matched).await;
     let command = super::super::id(114);
     let bytes = [0x44, 0xb3, 0x53];
     let submit = live.submit(command, &bytes);

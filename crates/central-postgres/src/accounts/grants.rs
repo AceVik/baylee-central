@@ -14,6 +14,8 @@
 //! It adds a donation once and converts one that came without a rate, by its
 //! euro column alone; it reads the donations' sums and never writes them.
 //! It reads the activity counts the sweep keeps and never writes them.
+//! It adds a live match's deck title once per seat and never changes or
+//! removes one; the match's end does (migration 000071's trigger).
 //! It adds one to a month's country count, never changes another column
 //! and deletes none.
 //! It creates, changes and switches AI players, deletes one only with its
@@ -124,7 +126,8 @@ const REQUIRED_GRANTS: &str = "WITH required(name, privileges, updatable) AS (VA
              ('ranked_seasons', ARRAY['SELECT'], NULL),
              ('ranked_clocks', ARRAY['SELECT','INSERT','DELETE'], ARRAY['checkpoint']),
              ('ranked_hosts', ARRAY['SELECT'], ARRAY['ranked_epoch','capacity','seen_at','continuity_since','compatibility']),
-             ('ranked_matches', ARRAY['SELECT'], ARRAY['claimed_a','claimed_b','game_id','start_fingerprint','deck_a','deck_b','title_a','title_b','state','outcome','finished_at','lease_until','host_id','ranked_epoch','origin']),
+             ('ranked_matches', ARRAY['SELECT'], ARRAY['claimed_a','claimed_b','game_id','start_fingerprint','deck_a','deck_b','state','outcome','finished_at','lease_until','host_id','ranked_epoch','origin']),
+             ('ranked_table_titles', ARRAY['SELECT','INSERT'], NULL),
              ('ranked_tickets', ARRAY['SELECT'], ARRAY['state','match_id']),
              ('ranked_ratings', ARRAY['SELECT','INSERT'], ARRAY['elo','queue_elo','score','placement','allowance','games','wins','losses','draws','league','division','last_at']),
              ('ranked_deck_versions', ARRAY['SELECT','INSERT'], ARRAY['elo','anchor']),

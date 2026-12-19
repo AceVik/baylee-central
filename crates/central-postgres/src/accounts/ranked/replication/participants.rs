@@ -6,34 +6,28 @@ use super::{Error, column, rpc, statement, unavailable};
 use central_api::profile;
 use sea_orm::{ConnectionTrait, DatabaseTransaction, prelude::Uuid};
 
-/// Authenticate both operations against the same live match. A client
-/// supplies only its own display text. Retries can never overwrite it.
-/// The match row remains locked through both exact-version lookups, so
-/// a concurrent settlement cannot turn a pre-game record into the result.
+/// What the two seats of a live match show each other of their decks. The
+/// account fixes the chair: a caller supplies only its own display text, once.
+/// The other seat's title waits for the game to start. Until then either
+/// player can still leave the match unrated, and a title read before that
+/// would let them pick their opponents by deck. The pools the records need
+/// arrive with the start anyway.
+///
+/// The match row stays locked through every read, so a settlement cannot turn
+/// a record from before the game into its result, nor end the match between
+/// the check that it is live and the title written for it.
 pub(super) async fn decks(
     db: &DatabaseTransaction,
     me: Uuid,
     id: Uuid,
     title: Option<&str>,
 ) -> Result<rpc::SeatResponse, Error> {
-    if let Some(title) = title {
-        if !rpc::valid_table_title(title) {
-            return Err(Error::Rejected);
-        }
-        db.execute_raw(statement(
-            "UPDATE central_identity.ranked_matches
-             SET title_a=CASE WHEN account_a=$2 THEN $3 ELSE title_a END,
-                 title_b=CASE WHEN account_b=$2 THEN $3 ELSE title_b END
-             WHERE id=$1 AND state IN ('reserved','playing')
-               AND ((account_a=$2 AND title_a IS NULL) OR (account_b=$2 AND title_b IS NULL))",
-            vec![id.into(), me.into(), title.into()],
-        ))
-        .await
-        .map_err(unavailable)?;
+    if title.is_some_and(|title| !rpc::valid_table_title(title)) {
+        return Err(Error::Rejected);
     }
     let row = db
         .query_one_raw(statement(
-            "SELECT m.season_id,m.format,m.account_a,m.account_b,m.title_a,m.title_b,
+            "SELECT m.season_id,m.format,m.account_a,m.account_b,m.state='playing' AS playing,
                 m.deck_a::text,m.deck_b::text
          FROM central_identity.ranked_matches m
          WHERE m.id=$1 AND $2 IN (m.account_a,m.account_b)
@@ -43,25 +37,45 @@ pub(super) async fn decks(
         .await
         .map_err(unavailable)?
         .ok_or(Error::Rejected)?;
+    let accounts = [
+        column::<Uuid>(&row, "account_a")?,
+        column::<Uuid>(&row, "account_b")?,
+    ];
+    let seat = i16::from(accounts[0] != me);
+    if let Some(title) = title {
+        db.execute_raw(statement(
+            "INSERT INTO central_identity.ranked_table_titles(match_id,seat,title)
+             VALUES ($1,$2,$3) ON CONFLICT (match_id,seat) DO NOTHING",
+            vec![id.into(), seat.into(), title.into()],
+        ))
+        .await
+        .map_err(unavailable)?;
+    }
+    let mut decks = [rpc::TableDeck::default(), rpc::TableDeck::default()];
+    for shown in db
+        .query_all_raw(statement(
+            "SELECT seat,title FROM central_identity.ranked_table_titles
+             WHERE match_id=$1 AND ($3 OR seat=$2)",
+            vec![
+                id.into(),
+                seat.into(),
+                column::<bool>(&row, "playing")?.into(),
+            ],
+        ))
+        .await
+        .map_err(unavailable)?
+    {
+        let seat = usize::try_from(column::<i16>(&shown, "seat")?).map_err(unavailable)?;
+        decks.get_mut(seat).ok_or(Error::Unavailable)?.title = Some(column(&shown, "title")?);
+    }
     let format = column::<String>(&row, "format")?
         .parse()
         .map_err(unavailable)?;
     let season = column::<Uuid>(&row, "season_id")?;
-    let mut decks = [rpc::TableDeck::default(), rpc::TableDeck::default()];
-    for (deck, (title, account, pool)) in decks.iter_mut().zip([
-        ("title_a", "account_a", "deck_a"),
-        ("title_b", "account_b", "deck_b"),
-    ]) {
-        deck.title = column(&row, title)?;
+    for ((deck, account), pool) in decks.iter_mut().zip(accounts).zip(["deck_a", "deck_b"]) {
         if let Some(pool) = column::<Option<String>>(&row, pool)? {
-            deck.standing = boards::table_deck(
-                db,
-                season,
-                column(&row, account)?,
-                format,
-                scoring::table_version(&pool)?,
-            )
-            .await?;
+            let version = scoring::table_version(&pool)?;
+            deck.standing = boards::table_deck(db, season, account, format, version).await?;
         }
     }
     Ok(rpc::SeatResponse::TableDecks {

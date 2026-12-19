@@ -365,19 +365,24 @@ pub enum SeatRequest {
         #[doc = "Private encoded seat command."]
         body: CommandBytes,
     },
-    /// Ask for both public deck summaries within the caller's live match.
+    /// Ask for both deck summaries within the caller's live match. A Central
+    /// where the operator has not turned them on refuses this exactly as one
+    /// from before this operation does (`docs/ranked.md` §"A deck at the table").
     TableDecks {
         /// Assigned match, never a caller-selected account or seat.
         match_id: Id,
-        /// First write publishes the caller's deck title to this table only.
-        /// Omit when polling or when no publishable title is available.
+        /// The caller's deck title, for the other seat of this match alone.
+        /// The first one stands. Omit it when polling or when there is no
+        /// title to show.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         title: Option<String>,
     },
 }
 
 /// One chair's table presentation. Neither the playable commitment, the
-/// private pool nor a stable public deck identifier travels to the opponent.
+/// private pool nor the deck's public identifier travels to the opponent. The
+/// record's figures are the public deck board's, so whoever compares them
+/// there usually finds the deck's row.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct TableDeck {
@@ -440,13 +445,14 @@ pub enum SeatResponse {
         #[doc = "Assigned journal position."]
         position: u64,
     },
-    /// Public deck details in immutable seat order, for this match only.
+    /// Deck summaries in immutable seat order, for this match's two seats.
     TableDecks {
         /// Requested match.
         match_id: Id,
         /// Queue format of this match.
         format: Format,
-        /// Exact records may be absent until the game host submits its opening.
+        /// The other seat's title and both records are absent until the game
+        /// host has started the game.
         decks: [TableDeck; 2],
     },
 }
