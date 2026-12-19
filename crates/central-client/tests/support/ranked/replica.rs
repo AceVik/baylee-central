@@ -11,6 +11,8 @@ use central_crypto::jwt::{GatewayClaims, Purpose};
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement, prelude::Uuid};
 use tokio::runtime::Runtime;
 
+mod decks;
+
 struct Fixture<'a> {
     http: &'a Http,
     runtime: &'a Runtime,
@@ -316,6 +318,7 @@ pub(crate) fn run(
         players: [first, &second],
         operators,
     };
+    decks::run(&fixture, bridge);
     let a = fixture.round_trip();
     let b = fixture.round_trip();
     assert_ne!(a, b);

@@ -347,6 +347,31 @@ fn playing_waits_for_the_terms_and_seeing_or_leaving_does_not() {
     }
 }
 
+/// What [`IdentityService::with_table_decks`] switches is the seat operation
+/// that shows a deck, asked with a title or without, and nothing beside it.
+#[test]
+fn the_switch_for_the_decks_at_a_table_names_that_operation_alone() {
+    let decks = |title: Option<&str>| {
+        seat(replica::SeatRequest::TableDecks {
+            match_id: ID,
+            title: title.map(Into::into),
+        })
+    };
+    assert!(super::ranked::table_decks(&decks(None)));
+    assert!(super::ranked::table_decks(&decks(Some("Moon"))));
+    let others = public_ladder()
+        .into_iter()
+        .chain(own_ladder())
+        .chain(own_export())
+        .chain(playing_ladder())
+        .chain(services())
+        .chain(client_only())
+        .filter(|request| !name(request).contains("table_decks"));
+    for request in others {
+        assert!(!super::ranked::table_decks(&request), "{}", name(&request));
+    }
+}
+
 /// A runner session's ranked requests (`ai_gate.rs`, `docs/ai-players.md`
 /// §2): the reads, its own AI requests and what a seat needs to play its
 /// match. A person's search, a deck preview, the ranked export, a

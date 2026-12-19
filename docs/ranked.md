@@ -34,7 +34,7 @@ The native client enters Standard, Baylee Highlander or two-player Commander thr
 | Read your own placement progress | An authenticated session. The account comes from that session. Before the first confirmed game, each format shows Unranked at 0/10, including for accounts without a public handle. |
 | Export your own ranked rows for the account download | An authenticated native or browser session, the only non-public ranked operation the browser listener serves. The account comes from that session; no acceptance of the current terms is needed ([below](#own-data-in-the-account-download)). |
 | Join, inspect or cancel a ticket | The live native Central session for its own account. A join requires acceptance of the current terms. |
-| Publish the selected deck title and read both deck records for a live match | A native session of either assigned seat, including an assigned AI runner. Each seat can set only its own title, once per match. |
+| Give the own deck a title at the table and read both decks' titles and records | Only where the operator switched it on ([below](#a-deck-at-the-table)): a native session of either assigned seat of a live match, including an assigned AI runner. Each seat sets only its own title, once per match, and needs the current terms accepted for it. |
 | Enable a ranked host | A Central administrator using the existing fresh web administration session. Directory approval and ranked verification are separate stored decisions. |
 | Advertise capacity or claim, start, finish or void a game | A verified host using its registered host credential, a named token explicitly granted the ranked scope, or the official bridge. Operations on a match also require its assigned host and current verification epoch. |
 | Assign ranks and award points | Central, once for the engine-confirmed result of the assigned game. |
@@ -102,7 +102,7 @@ The active season is the unique database interval containing the current time. S
 
 An operator names, ends and opens seasons in SQL (`central_identity.ranked_seasons`: `name`, `starts_at`, `ends_at`; periods are half-open and cannot overlap, so a running season is ended before the next is inserted). A closed season's final standing is a season-finish award, unless the operator set `finish_awards` off for it (migration 000056). The first one is: the pre-season from the first ranked games until Season 0 (01.12.2026 to 31.03.2027, German time) closes without them, Elo and placements carried on (owner, 28.11.2026). Division badges, cosmetics and Champion places are earned while a season runs and stay.
 
-The authority receives account and opponent identifiers, timestamps, match/host identifiers, deck commitments, normalized card-identity digests and copy counts, confirmed outcomes and rating history. Normalized identities are derived from public card data and can be compared by the authority. Deck names, personal notes, reorderable cosmetics, encrypted library objects and seat tokens have no field in the public ranked protocol. Ranked account rows reference the account with erasure cascades. For the administrative procedure see [gateway verification](gateway-registry.md).
+The authority receives account and opponent identifiers, timestamps, match/host identifiers, deck commitments, normalized card-identity digests and copy counts, confirmed outcomes and rating history. Normalized identities are derived from public card data and can be compared by the authority. Personal notes, reorderable cosmetics, encrypted library objects and seat tokens have no field in the public ranked protocol, and neither has a deck's name, with one exception that the operator must switch on: the title a player shows the opponent [at the table](#a-deck-at-the-table), which no rating row, board, receipt or export carries. Ranked account rows reference the account with erasure cascades. For the administrative procedure see [gateway verification](gateway-registry.md).
 
 Central keeps ratings, deck versions, receipts, matches, badges, cosmetic unlocks and Champion places until the account is deleted. Administrators read the finished matches, with each player's result and Elo change, on the website ([administration](administration.md#ranked-games-18-december-2026)); never a deck, a commitment or a replica. Queue tickets are the exception. The operator's daily sweep (`--sweep-stdin`) deletes a ticket 24 hours after its waiting ended, or 24 hours after its match ended when it had one (`CLOSED_TICKET_HOURS`). It deletes in batches of 4,096 until a batch comes back short. Central marks a ticket closed only on its account's next queue request. The sweep therefore goes by those times, not by the mark: a ticket still marked waiting a day after its four minutes, or still marked assigned a day after its match ended, is deleted too. A ticket whose match is still reserved or playing stays. A day is far longer than anything that still reads an ended ticket:
 
@@ -136,28 +136,51 @@ Each participant reviews the selected operators and their current terms before r
 
 ### A deck at the table
 
-The optional replica operation `table_decks` takes the assigned `match_id`.
-The client can include the selected deck's display `title` in its first
-request and omit it when refreshing. The first title per seat wins. It must
-be a single line of 1–128 UTF-8 bytes with no surrounding whitespace,
-controls or directional overrides. This is display text from that player.
-Central never reads a title from their deck vault. Its lifetime ends with
-the match, including cancellation and timeout. Migration 000071 and grants
-are described in [PostgreSQL operations](postgresql.md#ranked-deck-titles-migration-000071).
+**Off by default.** Central serves this only where the operator set
+`ranked_table_decks` in the service document, which waits for the privacy
+notice that names it ([operations](operations.md#ranked-deck-titles-and-records)).
+While it is off, the request is refused before any budget, session or terms are
+looked at, with the same answer as an operation Central has never heard of. A
+title that a client sends all the same is dropped there: it reaches no table
+and no log. Switching it on later needs neither a client release nor a
+migration.
 
-Central answers with the same match ID, its format and two records in seat
-order. Each record contains the optional title and an optional deck standing.
-Only the exact pool submitted by the host for that account and format can
-select a standing. The leaderboard supplies its season totals, placement
-progress, rank and Elo. A new combination, or an opening still waiting for
-the host, has no recorded standing. The caller cannot select a different
-version. The reply omits deck identifiers, card lists and both commitments.
+The replica operation `table_decks` takes the assigned `match_id`. The client
+can include the selected deck's display `title` in its first request and omit
+it when refreshing. The first title per seat stands. It is a single line of
+1 to 128 UTF-8 bytes with no surrounding whitespace, control characters or
+invisible direction marks (`gateway::shown_char`, the rule for every name
+another person reads). It is this player's text: Central never takes a title
+from their deck vault, where it is sealed, and cannot say whether it fits the
+deck. Sending one needs the current terms accepted, reading does not.
 
-Use the same record for the loading screen and the table profile. After
-the host starts the game, a bounded refresh can fill missing data. Older
-clients continue to use `participants` unchanged. Servers without
-`table_decks` can reject this request. The absence of details must never
-block joining or running a game.
+Central answers with the same match ID, its format and two entries in seat
+order, each with an optional title and an optional deck standing.
+
+- **When.** Each seat reads its own title at once. The other seat's title and
+  both records come once the host has started the game. Before that a player
+  can still cancel the assignment or decline the host without a rating change,
+  so a title shown earlier would let players pick their opponents by deck.
+- **The record** is that of the exact pool the host registered at the start, for
+  this account and format, with the deck board's rules for season totals,
+  placement, inactivity and rank. A combination without a finished game has
+  none. The caller cannot ask for another deck, and nothing a client sends
+  becomes part of a record.
+- **Not in the reply:** card lists, both commitments and the deck's public ID.
+  The figures are the deck board's own, though, so whoever compares the Elo and
+  the games with the opponent's rows there usually finds the deck's row. The
+  board is public and shows no cards.
+- **How long.** Titles live in `ranked_table_titles` (migration 000071,
+  [PostgreSQL operations](postgresql.md#titles-at-a-ranked-table-migration-000071))
+  and go in the update that ends the match, by settlement, timeout or void, or
+  with either account. A backup made during a match holds its titles. The
+  account download does not carry them, like the running game's opening and
+  decisions.
+
+A client uses the same entries for the loading screen and the table, and asks
+again a bounded number of times until the game has started. Older clients keep
+using `participants`. A Central without the operation, or with it off, refuses
+it; missing details never block joining or running a game.
 
 ### Connection and certification
 
