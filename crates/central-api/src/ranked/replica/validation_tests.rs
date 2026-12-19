@@ -13,6 +13,33 @@ fn id(n: u8) -> Id {
     id
 }
 
+#[test]
+fn a_table_title_is_a_bounded_single_line_without_direction_overrides() {
+    let request = |name: &str| SeatRequest::TableDecks {
+        match_id: id(1),
+        title: Some(name.into()),
+    };
+    for title in ["月光", "Düsterwald", &"ä".repeat(64)] {
+        let valid = request(title);
+        assert_eq!(valid.validate(false), Ok(()));
+        assert_eq!(
+            decode::<SeatRequest>(&encode(&valid).unwrap()).unwrap(),
+            valid
+        );
+    }
+    for title in [
+        "",
+        " ",
+        " padded",
+        "tail ",
+        "abc\nxyz",
+        "x\u{202e}y",
+        &"ä".repeat(65),
+    ] {
+        assert_eq!(request(title).validate(false), Err(crate::Error::Rejected));
+    }
+}
+
 fn fence(generation: u64) -> Fence {
     Fence {
         match_id: id(1),
@@ -303,10 +330,14 @@ fn consent_and_relay_shapes_accept_the_single_generation_and_no_foreign_match() 
             assert!(shape(fence).validate(false).is_err(), "{match_id:x?}");
         }
     }
-    let by_match: [fn(Id) -> SeatRequest; 3] = [
+    let by_match: [fn(Id) -> SeatRequest; 4] = [
         |match_id| SeatRequest::Status { match_id },
         |match_id| SeatRequest::Hosts { match_id },
         |match_id| SeatRequest::Participants { match_id },
+        |match_id| SeatRequest::TableDecks {
+            match_id,
+            title: None,
+        },
     ];
     for shape in by_match {
         assert!(shape(id(1)).validate(false).is_ok());

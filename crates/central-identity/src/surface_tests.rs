@@ -73,6 +73,10 @@ fn own_ladder() -> Vec<Request> {
         seat(replica::SeatRequest::Status { match_id: ID }),
         seat(replica::SeatRequest::Hosts { match_id: ID }),
         seat(replica::SeatRequest::Participants { match_id: ID }),
+        seat(replica::SeatRequest::TableDecks {
+            match_id: ID,
+            title: None,
+        }),
         seat(replica::SeatRequest::RelayRoute { fence: FENCE }),
         seat(replica::SeatRequest::Presence {
             fence: FENCE,
@@ -362,6 +366,10 @@ fn an_ai_session_plays_its_seats_and_nothing_else() {
         seat(replica::SeatRequest::Status { match_id: ID }),
         seat(replica::SeatRequest::Hosts { match_id: ID }),
         seat(replica::SeatRequest::Participants { match_id: ID }),
+        seat(replica::SeatRequest::TableDecks {
+            match_id: ID,
+            title: Some("Moon".into()),
+        }),
         seat(replica::SeatRequest::RelayRoute { fence: FENCE }),
         seat(replica::SeatRequest::Relay {
             fence: FENCE,

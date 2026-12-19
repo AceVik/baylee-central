@@ -7,6 +7,7 @@ use sha2::{Digest as _, Sha256};
 pub mod clock;
 pub mod relay;
 mod validation;
+pub use validation::valid_table_title;
 
 // Service-only wire shapes carry deterministic seeds, private deck
 // commitments and replay evidence, including inside generic responses.
@@ -364,6 +365,27 @@ pub enum SeatRequest {
         #[doc = "Private encoded seat command."]
         body: CommandBytes,
     },
+    /// Ask for both public deck summaries within the caller's live match.
+    TableDecks {
+        /// Assigned match, never a caller-selected account or seat.
+        match_id: Id,
+        /// First write publishes the caller's deck title to this table only.
+        /// Omit when polling or when no publishable title is available.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        title: Option<String>,
+    },
+}
+
+/// One chair's table presentation. Neither the playable commitment, the
+/// private pool nor a stable public deck identifier travels to the opponent.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TableDeck {
+    /// Display text supplied by that seat, independent of the verified record.
+    pub title: Option<String>,
+    /// Recorded standing for the pool confirmed by the game host, if known.
+    /// The optional public deck ID is always absent on this surface.
+    pub standing: Option<super::Standing>,
 }
 
 /// Account response. Cannot represent another seat's body or opening.
@@ -418,6 +440,15 @@ pub enum SeatResponse {
         #[doc = "Assigned journal position."]
         position: u64,
     },
+    /// Public deck details in immutable seat order, for this match only.
+    TableDecks {
+        /// Requested match.
+        match_id: Id,
+        /// Queue format of this match.
+        format: Format,
+        /// Exact records may be absent until the game host submits its opening.
+        decks: [TableDeck; 2],
+    },
 }
 
 fn no_badges(badges: &[Option<super::ai::AiBadge>; 2]) -> bool {
@@ -431,6 +462,7 @@ impl SeatResponse {
             Self::Participants { ai, .. } => *ai = [None, None],
             Self::Queue { state } => state.omit_ai(),
             Self::Relayed { .. }
+            | Self::TableDecks { .. }
             | Self::RelayRoute { .. }
             | Self::Hosts { .. }
             | Self::Status { .. }
