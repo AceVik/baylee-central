@@ -865,11 +865,11 @@ deletes months before the last 25 and prints how many counts it deleted.
 The two players of a ranked match can see each other's deck title and that
 deck's ranked record ([ranked](ranked.md#a-deck-at-the-table), 19.12.2026).
 
-**Off by default; on only after the privacy notice.** The notice in force
-(18.12.2026) says that Central never keeps a deck name, and names the display
-name with its tag as what the opponent sees. Switch this on only once a
-version that names the title and the record is deployed on the website; the
-owner approves that text first. While it is off, whatever is deployed, Central refuses the request as a
+**Off by default; on only after the privacy notice.** The notices up to
+18.12.2026 say that Central never keeps a deck name, and name the display name
+with its tag as what the opponent sees. The version that names the title and
+the record is 2026-12-20 (`legal/README.md`). Switch this on only once that
+version is deployed on the website. While it is off, whatever is deployed, Central refuses the request as a
 release without it does, keeps no title a client sends, and shows nobody a
 title or a record.
 
