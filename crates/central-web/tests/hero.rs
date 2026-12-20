@@ -372,6 +372,7 @@ fn the_guides_show_the_world_the_tower_and_the_arena() {
     }
     // the other parts stay words alone
     assert_eq!(features.matches("class=\"guide-figure\"").count(), 3);
+    assert!(!features.contains("media/shot-"), "no recording in this build");
     let modes = render_page(Page::Minigames);
     let tower = part_of(&modes, "id=\"minigames-tower\"", "</section>");
     assert_eq!(attribute(img(tower), "alt"), words::art_tower_alt(Lang::De));
@@ -393,6 +394,153 @@ fn the_guides_show_the_world_the_tower_and_the_arena() {
                 "art-{name}.{kind}"
             );
         }
+    }
+}
+
+/// The files of one recording at both widths, as a build has them.
+fn shot(name: &str) -> [String; 4] {
+    [
+        format!("media/shot-{name}-640.webp"),
+        format!("media/shot-{name}-1200.webp"),
+        format!("media/shot-{name}-640.avif"),
+        format!("media/shot-{name}-1200.avif"),
+    ]
+}
+
+/// A build with these recordings.
+fn build_with(names: &[&str]) -> Assets {
+    let files: Vec<String> = names.iter().flat_map(|name| shot(name)).collect();
+    assets(&files.iter().map(String::as_str).collect::<Vec<_>>())
+}
+
+/// The places wait for the recordings of Baylee 0.4.4: with today's files
+/// each shows today's picture (or its painting, or its words alone), and
+/// once a file is there under the name the place asks for, that one, with
+/// its own caption and alt text, and nothing else changes.
+#[test]
+fn a_place_takes_its_new_recording_as_soon_as_the_build_has_it() {
+    let today = [
+        "hero",
+        "table-duel",
+        "game-log",
+        "table-ring",
+        "lobby",
+        "room",
+        "deck-builder",
+        "adventure",
+        "table-entrance",
+    ];
+    let features = |assets: &Assets| {
+        render(
+            Page::Features,
+            &Context {
+                lang: Lang::En,
+                origin: "https://baylee.app",
+                assets,
+                data: &Snapshot::default(),
+                machine: machine("", None, None, None),
+                verification: None,
+                browser: false,
+            },
+        )
+    };
+    let now = build_with(&today);
+    let gallery = |html: &str| -> Vec<String> {
+        part(html, "class=\"shots stagger\"", "</ul>")
+            .match_indices("data-still=\"/assets/media/shot-")
+            .map(|(at, found)| {
+                let html = part(html, "class=\"shots stagger\"", "</ul>");
+                let rest = &html[at + found.len()..];
+                rest[..rest.find("-1200.webp").expect("its width")].to_owned()
+            })
+            .collect()
+    };
+    let html = start_page(Lang::En, &now);
+    assert_eq!(
+        gallery(&html),
+        [
+            "table-duel",
+            "game-log",
+            "table-ring",
+            "lobby",
+            "room",
+            "deck-builder"
+        ]
+    );
+    let page = features(&now);
+    let of = |page: &str, name: &str| -> Vec<String> {
+        let section = part_of(page, &format!("id=\"features-{name}\""), "</section>");
+        section
+            .match_indices("<img")
+            .map(|(at, _)| attribute(img(&section[at..]), "src"))
+            .collect()
+    };
+    assert_eq!(
+        of(&page, "table"),
+        ["/assets/media/shot-table-duel-1200.webp"]
+    );
+    assert_eq!(
+        of(&page, "decks"),
+        ["/assets/media/shot-deck-builder-1200.webp"]
+    );
+    assert_eq!(of(&page, "ranked"), ["/assets/img/art-arena-1536.webp"]);
+
+    let mut later = today.to_vec();
+    later.extend(["combat", "ranked", "sleeves-playmats"]);
+    let later = build_with(&later);
+    let html = start_page(Lang::En, &later);
+    assert_eq!(
+        gallery(&html),
+        [
+            "combat",
+            "game-log",
+            "table-ring",
+            "ranked",
+            "room",
+            "deck-builder"
+        ]
+    );
+    let band = part(&html, "id=\"screens\"", "</section>");
+    assert!(band.contains(words::shot_combat_alt(Lang::En)), "{band}");
+    assert!(!band.contains(words::shot_duel_alt(Lang::En)), "{band}");
+    let news = part(&html, "id=\"new\"", "</section>");
+    assert!(news.contains("shot-sleeves-playmats-640.avif"), "{news}");
+    let page = features(&later);
+    assert_eq!(
+        of(&page, "table"),
+        [
+            "/assets/media/shot-combat-1200.webp",
+            "/assets/media/shot-sleeves-playmats-1200.webp"
+        ]
+    );
+    assert_eq!(of(&page, "ranked"), ["/assets/media/shot-ranked-1200.webp"]);
+
+    // every recording of the features page: sized, fetched once it comes
+    // near, still for a reader who asked for less motion, and credited
+    // where it shows card images
+    for (name, credited) in [("table", 1), ("decks", 1), ("ranked", 0)] {
+        let section = part_of(&page, &format!("id=\"features-{name}\""), "</section>");
+        assert_eq!(
+            section.matches(words::shots_credit(Lang::En)).count(),
+            credited,
+            "{name}"
+        );
+        for (at, _) in section.match_indices("<picture") {
+            let found = sources(&section[at..]);
+            assert_eq!(found[0].2, "(prefers-reduced-motion: no-preference)");
+            let picture = img(&section[at..]);
+            assert_eq!(attribute(picture, "width"), "1200");
+            assert_eq!(attribute(picture, "height"), "703");
+            assert!(picture.contains("loading=\"lazy\""), "{picture}");
+            assert!(!attribute(picture, "alt").is_empty(), "{picture}");
+        }
+    }
+    // it stands whole, with nothing done to it
+    let css = style("components.css");
+    let rule = &css[css.find("\n.guide-shot img {").expect("its rule")..];
+    let rule = &rule[..rule.find('}').expect("the rule's end")];
+    for touched in ["filter", "opacity", "animation", "transform", "object-fit"] {
+        assert!(!rule.contains(touched), "{touched}: {rule}");
     }
 }
 
@@ -432,10 +580,11 @@ fn sources(html: &str) -> Vec<(String, String, String, String)> {
     out
 }
 
-/// A loop moves only for a reader who has not asked for less motion: its
-/// AVIF is the first source, under that condition, and the WebP poster is
-/// the `<img>` after it that every other reader gets; a still AVIF has no
-/// condition. Both widths of both, for the hero and the news alike.
+/// A loop moves only for a reader who has not asked for less motion: every
+/// recording's AVIF is the first source, under that condition, and the WebP
+/// poster is the `<img>` after it that every other reader gets. No place
+/// says whether its file moves, so a still may be exchanged for a loop of
+/// the same name. Both widths of both, for the hero and the news alike.
 #[test]
 fn a_loop_comes_first_under_its_motion_condition_and_the_poster_after_it() {
     let loops = [
@@ -464,11 +613,11 @@ fn a_loop_comes_first_under_its_motion_condition_and_the_poster_after_it() {
         .map(|(at, _)| &band[at..])
         .collect();
     assert_eq!(pictures.len(), 3, "{band}");
-    for (picture, name, moves) in [
-        (hero, "hero", true),
-        (pictures[0], "adventure", true),
-        (pictures[1], "table-entrance", true),
-        (pictures[2], "sleeves-playmats", false),
+    for (picture, name) in [
+        (hero, "hero"),
+        (pictures[0], "adventure"),
+        (pictures[1], "table-entrance"),
+        (pictures[2], "sleeves-playmats"),
     ] {
         let found = sources(picture);
         assert_eq!(found.len(), 2, "{name}: {found:?}");
@@ -478,15 +627,7 @@ fn a_loop_comes_first_under_its_motion_condition_and_the_poster_after_it() {
             ("source", "image/avif"),
             "{name}"
         );
-        assert_eq!(
-            media.as_str(),
-            if moves {
-                "(prefers-reduced-motion: no-preference)"
-            } else {
-                ""
-            },
-            "{name}"
-        );
+        assert_eq!(media, "(prefers-reduced-motion: no-preference)", "{name}");
         assert_eq!(
             set,
             &format!(

@@ -818,6 +818,26 @@ h2.count {
   display: block;
 }
 
+/* a recording of the game stands whole, at one scale (Baylee's
+   docs/legal.md §3), with the card images' credit below it */
+.guide-shot,
+.guide-shot img {
+  display: block;
+}
+
+.guide-shot img {
+  inline-size: 100%;
+  block-size: auto;
+  aspect-ratio: 1200 / 703;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow);
+}
+
+.guide-figure figcaption {
+  margin-block-start: 0.45rem;
+}
+
 .guide-art img {
   inline-size: 100%;
   block-size: auto;
