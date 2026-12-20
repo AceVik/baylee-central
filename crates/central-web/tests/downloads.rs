@@ -13,7 +13,11 @@ use central_web::data::{
 use central_web::site::{Assets, Context, Page, Snapshot, render};
 use central_web::words::{self, Lang};
 
-fn release(tag: &str, date: &str, platforms: [u64; 6], other: u64) -> ReleaseDownloads {
+/// A release's counts, the desktop's six platforms in their order and no
+/// Android, as every release before 0.4.4 has them.
+fn release(tag: &str, date: &str, desktop: [u64; 6], other: u64) -> ReleaseDownloads {
+    let mut platforms = [0; 7];
+    platforms[..6].copy_from_slice(&desktop);
     ReleaseDownloads {
         tag: tag.into(),
         date: date.into(),
@@ -245,6 +249,73 @@ fn without_counts_the_page_has_no_counts_and_every_language_has_its_words() {
         assert!(
             section.contains(words::dl_count_hint(lang)),
             "{lang:?}: the hint"
+        );
+    }
+}
+
+/// Android's test version counts as a platform of its own, beside the
+/// desktop's, in the totals and in both tables, on the download page and in
+/// the administration alike; the Intel Mac keeps its place for the releases
+/// that had files for it. Until something was downloaded there is no row
+/// for it, so no table speaks of it before there is one.
+#[test]
+fn android_is_a_platform_of_its_own_and_the_intel_mac_keeps_its_history() {
+    let mut counted = downloads(0);
+    let before = download_page(Lang::En, Some(counted.clone()));
+    assert!(!part(&before, "id=\"download-counts\"", "</section>").contains("Android"));
+    let mut newest = release("v0.4.4-beta.o1", "2026-12-20", [10, 2, 30, 0, 4, 1], 0);
+    newest
+        .counts
+        .add(Counted::Platform(Platform::AndroidArm64), 1234);
+    counted.releases.insert(0, newest);
+    let pages = [
+        (
+            download_page(Lang::En, Some(counted.clone())),
+            "id=\"download-counts\"",
+        ),
+        (
+            page(
+                Page::Account(Section::AdminStats),
+                Lang::En,
+                Some(counted),
+            ),
+            "class=\"card admin-only admin-downloads\"",
+        ),
+    ];
+    for (html, marker) in &pages {
+        let section = part(html, marker, "</section>");
+        let first = cells(part(section, "<table", "</table>"));
+        // one architecture: the system's row is all there is to say
+        let at = first
+            .iter()
+            .position(|row| row[0] == "Android")
+            .expect("its row");
+        assert_eq!(first[at], ["Android", "1,234", "1,234"]);
+        assert_eq!(first[at + 1], ["Total", "1,281", "8,346"]);
+        assert!(
+            first.contains(&["Intel", "0", "51"].map(str::to_owned).to_vec()),
+            "{first:?}"
+        );
+        let every = cells(part(
+            part(section, "<details", "</details>"),
+            "<table",
+            "</table>",
+        ));
+        assert_eq!(
+            every[0],
+            ["Release", "Windows", "macOS", "Linux", "Android", "Total"]
+        );
+        assert_eq!(every[1].last().expect("its heading"), "ARM64");
+        assert_eq!(
+            every[2][1..],
+            ["10", "2", "12", "30", "0", "30", "4", "1", "5", "1,234", "1,281"]
+        );
+        // the older releases have the Intel Mac's counts still
+        assert_eq!(every[3][5], "12");
+        assert_eq!(every.last().expect("the sums")[10], "1,234");
+        assert!(
+            part(section, "<details", "</details>").contains("<colgroup span=\"1\">"),
+            "one column for it"
         );
     }
 }

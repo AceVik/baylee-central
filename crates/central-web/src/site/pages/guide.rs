@@ -10,6 +10,7 @@ use serde_json::json;
 
 use super::Built;
 use super::download::{reach, reach_link};
+use super::shots;
 use crate::data::CardStatus;
 use crate::format;
 use crate::rich::{icon, paragraphs, rich, rich_paragraphs};
@@ -699,6 +700,32 @@ fn figure_of(page: Page, part: &str) -> Option<&'static super::Art> {
     }
 }
 
+/// The recordings of a part that the build has, each with the card images'
+/// credit where it shows any: the first stands under the part's heading,
+/// the others after its words.
+fn recordings(cx: &Context<'_>, page: Page, part: &str) -> Vec<AnyView> {
+    if page != Page::Features {
+        return Vec::new();
+    }
+    let lang = cx.lang;
+    shots::features(part)
+        .iter()
+        .filter_map(|place| shots::at(place, cx.assets))
+        .map(|shot| {
+            let credit = shot.cards.then(|| {
+                view! { <figcaption class="small shots-credit">{words::shots_credit(lang)}</figcaption> }
+            });
+            view! {
+                <figure class="guide-figure">
+                    {shot.picture(cx.assets, lang, GUIDE_FIGURE_SIZES, Some("guide-shot"), false)}
+                    {credit}
+                </figure>
+            }
+            .into_any()
+        })
+        .collect()
+}
+
 /// The guide's page.
 pub fn page(cx: &Context<'_>, guide: &Guide) -> Built {
     let lang = cx.lang;
@@ -730,13 +757,22 @@ pub fn page(cx: &Context<'_>, guide: &Guide) -> Built {
         .map(|part| {
             let id = format!("{}-{}", guide.page.slug(), part.id);
             let labelled = id.clone();
-            let figure = figure_of(guide.page, part.id).map(|art| {
-                view! {
-                    <figure class="guide-figure">
-                        {super::art_picture(cx.assets, lang, art, GUIDE_FIGURE_SIZES, "guide-art")}
-                    </figure>
-                }
-            });
+            let mut recordings = recordings(cx, guide.page, part.id).into_iter();
+            // the recording under the heading, until it is made the painting
+            let figure = recordings.next().map_or_else(
+                || {
+                    figure_of(guide.page, part.id).map(|art| {
+                        view! {
+                            <figure class="guide-figure">
+                                {super::art_picture(cx.assets, lang, art, GUIDE_FIGURE_SIZES, "guide-art")}
+                            </figure>
+                        }
+                        .into_any()
+                    })
+                },
+                Some,
+            );
+            let more: Vec<AnyView> = recordings.collect();
             // which systems there are besides the desktop's changes with the
             // release and the deployment, so no guide's own words say it
             let systems = (guide.page == Page::Features && part.id == "platform").then(|| {
@@ -750,6 +786,7 @@ pub fn page(cx: &Context<'_>, guide: &Guide) -> Built {
                     <h2 id=id>{(part.heading)(lang)}</h2>
                     {figure}
                     {part.body.draw(lang)}
+                    {more}
                     {systems}
                 </section>
             }

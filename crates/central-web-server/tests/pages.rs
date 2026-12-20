@@ -11,9 +11,9 @@ use std::sync::atomic::{AtomicU32, Ordering};
 
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode};
-use central_web::data::{Section, machine};
+use central_web::data::{Kind, Platform, ReleaseFile, Section, machine};
 use central_web::site::{Assets, Context, Page, render};
-use central_web::words::Lang;
+use central_web::words::{self, Lang};
 use central_web_server::config::Config;
 use central_web_server::fetch::{fallback, install};
 use central_web_server::routes::router;
@@ -322,7 +322,9 @@ async fn the_download_follows_the_machine() {
         "Mozilla/5.0 (Linux; Android 15; Pixel 7) Mobile",
     )];
     let (_, _, html) = get(&app, "/de/download", &phone).await;
-    assert!(html.contains("Für Handys und Tablets gibt es noch keine Version."));
+    // the fixture's release has no Android package: said, and no more
+    assert!(html.contains("Dieses Release hat keine Datei für Android."));
+    assert!(!html.contains("Testversion"), "nothing promises one");
     // one build for every x86-64 system, v2 (no v3 and no fallback any
     // more, owner 02.12.2026)
     assert!(html.contains(">x86-64-v2</span>"), "the level is said");
@@ -335,22 +337,252 @@ async fn the_download_follows_the_machine() {
     ] {
         assert!(!html.contains(gone), "{gone}");
     }
-    for slug in [
-        "windows-x64",
-        "mac-arm64",
-        "mac-x64",
-        "linux-x64",
-        "linux-arm64",
-    ] {
+    for slug in ["windows-x64", "mac-arm64", "linux-x64", "linux-arm64"] {
         assert!(html.contains(&format!("id=\"{slug}\"")), "{slug} card");
     }
+    // the fixture's release still had files for Intel Macs; none is offered
+    assert!(!html.contains("id=\"mac-x64\""));
+    assert!(!html.contains("x86_64.dmg") && !html.contains("x86_64-apple-darwin"));
     // the visitor's own system leads the cards
     let (_, _, html) = get(&app, "/en/download", &windows).await;
     let first = html
         .find("class=\"plat glass reveal mine\"")
         .or_else(|| html.find("plat glass reveal"));
     assert!(first.is_some());
-    assert!(html.contains("Coming later"), "what has no download yet");
+    assert!(html.contains("There is no app for iPhone and iPad."));
+    for gone in ["Coming later", "coming soon", "planned"] {
+        assert!(!html.contains(gone), "{gone}: nothing is promised");
+    }
+}
+
+/// What baylee.app says of the release `tag`, with Android's package where
+/// `android`, and with the browser's Baylee where `browser`.
+fn offering(android: bool, browser: bool) -> axum::Router {
+    let mut config = Config::development(site(), Some(data()));
+    config.origin = "https://baylee.app".into();
+    config.browser = browser;
+    let state = central_web_server::app(config).expect("app");
+    if android {
+        install(&state.data, |snapshot| {
+            let release = snapshot.release.as_mut().expect("the fixture's release");
+            let name = "Baylee-0.4.4-beta.o1-android-arm64-test.apk";
+            let url =
+                format!("https://github.com/AceVik/baylee/releases/download/v0.4.4-beta.o1/{name}");
+            release.files.push(ReleaseFile {
+                name: name.into(),
+                platform: Platform::AndroidArm64,
+                kind: Kind::Installer,
+                size: 145_000_000,
+                checksum: Some(format!("{url}.sha256")),
+                signature: Some(format!("{url}.sig")),
+                url,
+            });
+        });
+    }
+    router(state)
+}
+
+const PHONE: (&str, &str) = (
+    "user-agent",
+    "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36",
+);
+const TABLET: (&str, &str) = (
+    "user-agent",
+    "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36",
+);
+
+/// Every public page in every language, and what it says: no page may speak
+/// of Android before the release has its package, nor of the browser before
+/// the deployment turns it on.
+#[tokio::test]
+async fn nothing_promises_android_or_the_browser_before_they_are_there() {
+    let app = offering(false, false);
+    for lang in Lang::ALL {
+        let code = lang.code();
+        for page in ["", "download", "features", "faq", "commander", "technology", "linux"] {
+            let (status, _, html) = get(&app, &format!("/{code}/{page}"), &[]).await;
+            assert_eq!(status, StatusCode::OK);
+            for (text, what) in [
+                ("Android", "Android"),
+                ("id=\"browser\"", "the browser's section"),
+                ("#browser", "a link to it"),
+                ("href=\"https://gateway.baylee.app/\"", "the browser's Baylee"),
+                (words::br_button(lang), "its button"),
+                (words::faq_browser_q(lang), "its question"),
+                ("Web browser", "its structured data"),
+            ] {
+                assert!(!html.contains(text), "/{code}/{page}: {what}");
+            }
+        }
+    }
+}
+
+/// With the package in the release, Android is offered: on a phone and on a
+/// tablet by the big button, everywhere else from the menu and the page,
+/// and beside every way to it the owner's words on what a test version is.
+#[tokio::test]
+async fn android_is_offered_with_the_release_that_has_it() {
+    let app = offering(true, false);
+    let apk = "href=\"https://github.com/AceVik/baylee/releases/download/v0.4.4-beta.o1/Baylee-0.4.4-beta.o1-android-arm64-test.apk\"";
+    for (lang, hint) in [
+        (
+            Lang::En,
+            "This is a test version for Android. It isn't as far along as the desktop version, touch controls above all. Some things that work on the desktop may not work properly here yet. For the full experience, use Baylee on Windows, Linux or Mac.",
+        ),
+        (
+            Lang::De,
+            "Das ist eine Testversion für Android. Sie ist noch nicht so weit wie die Desktop-Version, vor allem bei der Touch-Bedienung. Manches, was am Desktop funktioniert, läuft hier vielleicht noch nicht richtig. Das volle Erlebnis bekommst du mit Baylee unter Windows, Linux oder auf dem Mac.",
+        ),
+    ] {
+        assert_eq!(words::dl_android_hint(lang), hint, "the owner's words");
+    }
+    for lang in Lang::ALL {
+        let code = lang.code();
+        let hint = words::dl_android_hint(lang);
+        for device in [PHONE, TABLET] {
+            for (path, hints) in [(format!("/{code}/"), 1), (format!("/{code}/download"), 2)] {
+                let (_, _, html) = get(&app, &path, &[device]).await;
+                let button = html.find("button-big dl-main").expect("the button");
+                let tag = &html[..html[button..].find('>').expect("its end") + button];
+                assert!(
+                    tag[tag.rfind("<a").expect("a link")..].contains(apk),
+                    "{path}: the button is the package"
+                );
+                // the hint stands right after the button, never folded away
+                assert_eq!(count(&html, hint), hints, "{path}");
+                let after = &html[button..];
+                let said = after.find(hint).expect("the hint");
+                let next = after.find("class=\"dl-meta\"").expect("the facts");
+                assert!(said < next, "{path}");
+                assert!(!html.contains(words::dl_android_none(lang)), "{path}");
+            }
+        }
+        // a desktop: its own file, and the way to the test version
+        let (_, _, home) = get(&app, &format!("/{code}/"), &[]).await;
+        let card = format!("href=\"/{code}/download#android-arm64\"");
+        assert_eq!(count(&home, &card), 2, "{code}: the menu and the line below");
+        assert!(home.contains(words::dl_android_link(lang)));
+        let (_, _, page) = get(&app, &format!("/{code}/download"), &[]).await;
+        assert!(page.contains("id=\"android-arm64\""), "{code}");
+        assert!(page.contains(apk) && page.contains(hint), "{code}");
+        assert!(page.contains(&format!("<title>{}", escaped(words::title_download_android(lang)))));
+        let (_, _, faq) = get(&app, &format!("/{code}/faq"), &[]).await;
+        // in the answer and in the structured data alike
+        assert!(faq.contains(&card), "{code}: the FAQ leads there");
+        let (_, _, features) = get(&app, &format!("/{code}/features"), &[]).await;
+        assert!(features.contains(&card), "{code}: so do the features");
+    }
+    let (_, _, html) = get(&app, "/en/download", &[PHONE]).await;
+    for said in [
+        ".apk.sha256",
+        ".apk.sig",
+        "Android 8 or later on a 64-bit ARM device",
+        "Android asks once whether your browser may install apps",
+        "href=\"#check\"",
+        "id=\"check\"",
+        "\"operatingSystem\":\"Windows, macOS, Linux, Android\"",
+    ] {
+        assert!(html.contains(said), "{said}");
+    }
+    // the visitor's own system leads the cards
+    let first = html.find("class=\"plat glass").expect("a card");
+    assert!(html[first..].starts_with("class=\"plat glass reveal mine plat-wide\""));
+    // an iPhone and an iPad: no button of theirs, and the plain word
+    for agent in [
+        "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
+        "Mozilla/5.0 (iPad; CPU OS 16_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.6 Mobile/15E148 Safari/604.1",
+    ] {
+        let (_, _, html) = get(&app, "/en/", &[("user-agent", agent)]).await;
+        assert!(html.contains(words::dl_mobile(Lang::En)), "{agent}");
+        assert!(!html.contains(words::dl_android_hint(Lang::En)), "{agent}");
+    }
+}
+
+/// The deployment's one switch brings the browser's Baylee: the button on
+/// the start page, its section on the download page with what is there and
+/// what is not, the question, and the structured data.
+#[tokio::test]
+async fn the_browser_is_offered_where_the_deployment_says_so() {
+    let app = offering(false, true);
+    for lang in Lang::ALL {
+        let code = lang.code();
+        let (_, _, home) = get(&app, &format!("/{code}/"), &[]).await;
+        assert!(home.contains(&format!("href=\"/{code}/download#browser\"")), "{code}");
+        assert!(home.contains(words::br_button(lang)), "{code}");
+        let (_, _, page) = get(&app, &format!("/{code}/download"), &[]).await;
+        assert_eq!(count(&page, "id=\"browser\""), 1, "{code}");
+        assert_eq!(count(&page, "href=\"https://gateway.baylee.app/\""), 1);
+        for said in [
+            words::br_lead(lang),
+            words::br_yes_tables(lang),
+            words::br_yes_watch(lang),
+            words::br_yes_decks(lang),
+            words::br_no_ranked(lang),
+            words::br_no_social(lang),
+            words::br_no_decks(lang),
+            words::br_no_modes(lang),
+        ] {
+            assert!(page.contains(&escaped(said)), "{code}: {said}");
+        }
+        assert!(!page.contains(words::dl_android_hint(lang)), "{code}");
+        let (_, _, faq) = get(&app, &format!("/{code}/faq"), &[]).await;
+        let question = words::faq_browser_q(lang);
+        assert!(faq.contains(question), "{code}");
+        assert!(
+            faq.contains(&format!("\"name\":\"{question}\"")),
+            "{code}: in the structured data too"
+        );
+    }
+    let (_, _, html) = get(&app, "/en/download", &[]).await;
+    assert!(html.contains("\"gamePlatform\":[\"Windows\",\"macOS\",\"Linux\",\"Web browser\"]"));
+    assert!(html.contains("\"operatingSystem\":\"Windows, macOS, Linux\""));
+}
+
+/// An Intel Mac is told that it is no longer supported and led to the last
+/// release that runs there; a Mac whose browser does not name its chip gets
+/// the Apple silicon file and the same sentence; nothing claims a build for
+/// Macs on x64 any more.
+#[tokio::test]
+async fn an_intel_mac_is_led_to_the_last_release_that_runs_there() {
+    let app = app(true);
+    let safari = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15";
+    let last = "href=\"https://github.com/AceVik/baylee/releases/tag/v0.4.3-beta.o1\"";
+    let intel = [
+        ("user-agent", safari),
+        ("sec-ch-ua-platform", "\"macOS\""),
+        ("sec-ch-ua-arch", "\"x86\""),
+        ("sec-ch-ua-bitness", "\"64\""),
+    ];
+    for path in ["/en/", "/en/download"] {
+        let (_, _, html) = get(&app, path, &intel).await;
+        let button = html.find("button-big dl-main").expect("the button");
+        let start = html[..button].rfind("<a").expect("a link");
+        let tag = &html[start..start + html[start..].find('>').expect("its end")];
+        assert!(tag.contains(last), "{path}: {tag}");
+        assert!(
+            html.contains("Your Mac has an Intel processor, and those are no longer supported."),
+            "{path}"
+        );
+        assert!(!html.contains("This release has no file for your system"), "{path}");
+        let (_, _, html) = get(&app, path, &[("user-agent", safari)]).await;
+        assert!(html.contains("-aarch64.dmg"), "{path}");
+        assert!(
+            html.contains("This browser does not say which chip your Mac has.") && html.contains(last),
+            "{path}"
+        );
+    }
+    for lang in Lang::ALL {
+        for page in ["download", "faq"] {
+            let (_, _, html) = get(&app, &format!("/{}/{page}", lang.code()), &[]).await;
+            assert!(html.contains(last), "{lang:?} {page}");
+        }
+    }
+    assert!(central_web::data::LAST_INTEL_MAC.starts_with("v0.4.3-"), "as the words say");
+}
+
+/// Text as the pages write it.
+fn escaped(text: &str) -> String {
+    text.replace('&', "&amp;")
 }
 
 #[tokio::test]

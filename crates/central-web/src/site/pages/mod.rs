@@ -18,6 +18,7 @@ mod legal;
 mod player;
 mod ranked;
 mod security;
+pub mod shots;
 
 /// The document for `page`.
 pub fn document(page: Page, cx: &Context<'_>) -> impl IntoView + use<> {
