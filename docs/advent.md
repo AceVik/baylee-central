@@ -19,3 +19,12 @@ Central keeps the last host-confirmed selection for that account, table and seat
 The shipping code contains the puzzle evaluator, calendar logic and generic presentation. The operator provisions the campaign boards and original static WebP files privately. The database verifies each image's declared length and SHA-256. It stores the bytes separately from the metadata projections. The runtime account has read access to campaign data and artwork, and insert access for solutions and grants. It cannot publish or replace campaigns.
 
 Each private image transfer authorizes its scope again for every bounded 192 KiB range. Clients can confirm a cache hit using the expected digest. A changed or partial transfer is discarded. The receiving client verifies the final byte count, digest, declared dimensions and supported format before displaying an image.
+
+## Individual gifts
+
+Migration 000073 permits one account to own a particular static sleeve or
+playmat. The operator records the owner and grant time directly on the art
+row. The collection labels it with source type `personal`. Clients predating
+that label read it as `Unknown` and can still equip the item. There is no
+calendar solution, ranked achievement or report count for a gift. Deleting
+the account deletes its personal images and dependent equipment rights.

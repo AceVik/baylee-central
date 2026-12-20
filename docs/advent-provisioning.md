@@ -55,3 +55,18 @@ An optional `variants` array holds up to eight exceptions. Each object contains 
 Migration 46 stores one optional, append-only composition per playmat. Reimporting the original complete pack can add its first composition to existing artwork. A later import can omit it or confirm identical coordinates. The artwork ID, image digest, earned item and original bytes stay stable. A conflicting layout or an invalid image role fails the entire import. The operator and runtime grants include the new table. Provision real compositions only from private release material.
 
 Authorized native and gateway HTTP calls can send `baylee-mat-framing: 1` to receive the composition on the existing asset metadata, including successful conditional cache responses. The original response format remains available to clients that omit the header. Metadata follows the same ownership, release or live-table checks as its image.
+
+## Personal stills
+
+After migration 000073 and the matching service deployment, use the signed
+media procedure in operations.md. Confirm the recipient's immutable account
+ID privately. Validate each still with `central-picture-worker --inspect-advent-webp`
+and check the served digest against the verified signed catalog. In one
+transaction as the offline database operator, insert into `advent_art` with
+source `personal`, `personal_owner` set to that account, `granted_at` set to
+the transaction time, tier `standard`, and the reviewed metadata and bytes.
+Insert the optional playmat framing in that transaction. Never log the input.
+Check both rows in `cosmetic_collection` against the exact recipient before
+commit. A duplicate digest must stop the import. Do not edit an existing
+award. Reverting to an older service prevents equipping these items until
+the matching service is restored.

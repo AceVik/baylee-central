@@ -4,6 +4,7 @@ use central_api::{gateway::GatewayMetadata, ranked::SeatProof, wire::GatewayPurp
 use central_postgres::RankedHostCredential::Registered;
 use sea_orm::{ConnectionTrait, DbBackend, Statement, prelude::Uuid};
 
+mod personal;
 mod resume;
 mod retention;
 
@@ -379,6 +380,7 @@ pub(super) async fn run(
     super::ranked_collection::remove_catalog(f).await;
     let (event_sleeve, event_mat) = super::bughunter::run(f).await;
     let event_game = ranked(f, &home, &event_sleeve, &event_mat).await;
+    personal::run(f, &home).await;
     casual(f, game, &home, &other, &mat).await;
     casual_variants(f, event_game, &home, &other, &event_mat).await;
     retention::run(f, &home, &f.alice, &mat).await;
