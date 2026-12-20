@@ -9639,8 +9639,9 @@ rights are on the new tables alone, so the release before starts over them.
   is deleted, and finds the later one still free.
 - *A refused code as a weapon.* A refused redeem would have counted against the
   gateway's credential in the limiter, and anyone can post a made-up code at a
-  gateway's page. Refusals of these requests blame nobody's bearer, and each kind
-  has a window of its own.
+  gateway's page. What becomes of a code says nothing about the credential beside it;
+  each kind of request has a window of its own. (The first answer to this, to blame no
+  refusal at all, was the hole the review found, below.)
 - *More codes than allowed by asking at once.* Open codes are counted under the
   account's row lock, so approvals of one account count one after the other.
 - *The question whether it is served* (`WebPlayEnd` with a made-up `sid`) was
@@ -9677,3 +9678,46 @@ client. Central has no ban of an account today; a ban that raises the credential
 revision, as a reset does, ends play sessions with the same trigger. These passes
 are by the implementing agent and are not an independent audit; the change waits
 for one before it is merged.
+
+**After the independent review, 20 December 2026.** Another session reviewed the
+finished change as an attacker. It found no way to another person's session, and three
+things here to put right:
+
+- *One account held up every gateway's browsers* (medium). The limiter counted a
+  gateway's requests for its browsers before anybody had looked at the bearer, and
+  blamed no refusal on it. The `sid` of a desktop token is a session's capability: sent
+  bare, from one address, it spent the second all gateways share. Now only the
+  credential of an approved gateway draws on those budgets, a known session is refused
+  before anything is counted, an account and an address each have a share, and the
+  official gateway has a budget of its own. The store's word on the credential counts
+  for or against it, apart from the fate of the code beside it. Measured with the same
+  test on both states, four sessions of one account asking from one address, while the
+  official gateway asks twenty times in two seconds from its own:
+
+  | asked with the capability | held up before | held up after |
+  | --- | --- | --- |
+  | 256 renewals, 64 ends, 64 redeems in one second at the service | the gateway's next one, each | none |
+  | renewals through the listener, 13,180 in 2.5 s | 18 of 20 | 0 of 20 |
+  | ends through the listener, 13,862 | 18 of 20 | 0 of 20 |
+  | redeems through the listener, 13,322 | 18 of 20 | 0 of 20 |
+
+  (After: 7,687 to 7,823 requests each on a busier machine, none of them counted.) The
+  store suite and the HTTP suite keep both measurements.
+- *A late sign-out ended nothing* (low). Fifteen minutes after its last renewal a page
+  has only the refresh cookie; the sign-out was refused, the cookies were cleared all
+  the same, and the website's session and its play sessions lived on. The refresh cookie
+  signs out now, the last one before a lost answer too, under the same checks of the
+  origin. A sign-out that failed keeps the cookies, and the page says that the person is
+  still signed in instead of behaving as if they were not.
+- *The operator's document* said that play sessions end within an hour of turning the
+  sign-in off. They end at the next renewal, within ten minutes, in the middle of a game
+  too, and the document says to wait until nobody plays from a browser.
+
+A refused origin on the website counts against its session again, like every other
+refusal there. A link cannot make use of it: the page reads the account before it asks
+about a gateway, and that answer starts the count anew.
+
+The tests the review missed are there: bare capabilities, the shares, the official
+gateway's own budget, a gateway that waits or lost its approval, a malformed state, a
+request that grows old under the open question and a page opened without one. Each new
+rule was taken out once and its test failed.

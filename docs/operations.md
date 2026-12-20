@@ -909,30 +909,56 @@ is read at the start, which says either `central: browsers may sign in at approv
 gateways` or `central: the browser's sign-in at a gateway is off; its requests are
 refused`.
 
-**Turning it on**, in this order:
+**Two switches make playing in the browser available,** each in its own document and
+each off when absent: `"web_play"` here lets people sign in at a gateway from there, and
+`"browser"` in the website's `/etc/baylee-app/web.json` offers it on the pages
+([the website](#the-server-rendered-website-central-web); it is not the `browser` of
+`central.json`, which says where the browser listener is). `web_play` comes first: with
+the website's alone, its pages would lead people to a sign-in that is not available yet.
+
+**Turning them on**, in this order:
 
 1. Deploy as usual: migration 000072, `ops/grants.sql`, the service and the website.
-   The setting is not in the document yet.
+   Neither setting is in its document yet.
 2. Add `central_identity.play_codes` and `central_identity.play_sessions` to the tables
    whose rows `baylee-backup` leaves out (`skip_data` of its configuration), beside
    `sessions`. Without it a backup taken while somebody plays names a website session
    it does not hold, and its restore fails at that foreign key.
 3. Publish the privacy notice that names the play sessions and the gateway's cookie; the
    owner approves that text first.
-4. Set `"web_play": true` and restart the service.
+4. Set `"web_play": true` in `/etc/baylee-central/central.json` and restart the service
+   (`systemctl restart baylee-central`). Its start says so, and `/authorize` stops saying
+   that the sign-in is not available yet.
+5. Deploy the gateway's release that signs browsers in. It asks every five minutes whether
+   Central does, and offers it from then on (`"web_sign_in": true` in its `/auth/config`).
+   Sign in there once from a browser.
+6. Set `"browser": true` in `/etc/baylee-app/web.json` and restart the website
+   (`systemctl restart baylee-app-web`): its pages offer the browser now.
 
 The official gateway is a target only with its registry row, approved and enabled
 ([above](#the-official-gateway)); a registered one once an administrator approved it.
 
-**Turning it off** is taking the setting out again and restarting the service. No new
-sign-in and no renewal is served from then on; the tokens gateways hold run out within
-an hour. A person can still end a play session on the account page, and a new password,
-a deleted account and a disabled gateway still do.
+**Turning them off** goes the other way round: `browser` out of `web.json` first, so that
+nobody new is led there, then `web_play` out of `central.json`, each with its restart.
+**The second ends every game played from a browser, at the latest ten minutes later:** a
+page renews its sign-in every ten minutes, Central refuses that from then on, and the
+gateway then ends the session, in the middle of a game too. So take `web_play` out, and go
+back to an older binary, only while nobody plays from a browser. This says how many do (as
+the migrator):
 
-**Before an older binary runs,** take the setting out of the document: a release from
-before it refuses a document with a field it does not know. The deploy hook's way back
-starts such a binary if the release that brings the setting does not come up, so set it
-after that deploy, not before. The migration can stay ([PostgreSQL](postgresql.md#a-browsers-sign-in-at-a-gateway-migration-000072)).
+```sql
+SELECT count(*) FROM central_identity.play_sessions WHERE expires_at > now();
+```
+
+A person can still end a play session on the account page while `web_play` is off, and a
+new password, a deleted account and a disabled gateway still do.
+
+**Before an older binary runs,** the service's or the website's, take its setting out of
+its document: a release from before it refuses a document with a field it does not know.
+The deploy hook's way back starts such a binary if the release that brings the setting
+does not come up, so set it after that deploy, not before. An older service refuses the
+renewals as well, so what is said above about turning `web_play` off holds for it. The
+migration can stay ([PostgreSQL](postgresql.md#a-browsers-sign-in-at-a-gateway-migration-000072)).
 
 The daily sweep deletes the play sessions that ran out and prints how many. Nothing of
 this sign-in is logged: no code, no `sid`, no origin a page was asked for.
@@ -2229,9 +2255,10 @@ repository, and the deploy hook builds and installs this site instead
   in `/etc/baylee-app/web.json`, absent or `false` by default: the button on
   the start page and the account's overview, the section *In the browser* of
   the download page, the question in the FAQ, the sentence on the features
-  page and the structured data. Turn it on once a player can sign in there:
-  deploy this build first, then add the key and `systemctl restart
-  baylee-app-web`. Before an older binary runs again, take the key out: a
+  page and the structured data. Turn it on once a player can sign in there,
+  which is the last step of [the browser's sign-in at a
+  gateway](#the-browsers-sign-in-at-a-gateway): deploy this build first, then
+  add the key and `systemctl restart baylee-app-web`. Before an older binary runs again, take the key out: a
   build from before it refuses a document with a field it does not know. The
   words are `br-*`, `reach-browser` and `faq-browser-*` in `locales/`.
 
