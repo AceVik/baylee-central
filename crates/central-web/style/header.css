@@ -880,6 +880,13 @@ body:has(dialog[open]) .top {
   }
 }
 
+/* the narrowest phones: the languages' codes in Chinese characters are wider */
+@media (max-width: 340px) {
+  .top-tools {
+    gap: 0.22rem;
+  }
+}
+
 
 /* ---- the strip: Baylee in numbers, under the bar on the start page --------
    A cell a group: its short label and its figures, each a glyph and a

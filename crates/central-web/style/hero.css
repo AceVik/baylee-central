@@ -883,17 +883,19 @@ body:has(dialog[open]) .wave {
   white-space: nowrap;
 }
 
-/* Four links (a signature makes the fourth) do not fit one line of a
-   phone: there they wrap as a row of their own, without dots between them
-   that would begin or end a line. */
+/* A release's facts and its four links (a signature makes the fourth) do
+   not fit one line of a phone each: there they wrap as rows of their own,
+   without the dots between them, which would begin or end a line. */
 @media (max-width: 600px) {
+  .dl-facts,
   .dl-sub {
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
-    gap: 0 1.1rem;
+    gap: 0 0.9rem;
   }
 
+  .dl-facts .sep,
   .dl-sub .sep {
     display: none;
   }
