@@ -303,6 +303,47 @@ fn menu_android(
     })
 }
 
+/// The menu beside the big button: the newest release's files for every
+/// system, and the way to all of them and to its notes.
+fn menu(
+    lang: Lang,
+    release: &Release,
+    mine: Option<Platform>,
+    others: &str,
+) -> impl IntoView + use<> {
+    let items = menu_items(lang, release, mine);
+    let android_item = menu_android(lang, release, mine);
+    view! {
+        <details class="dl-more" data-menu="">
+            <summary class="button" aria-label=words::dl_quick(lang) title=words::dl_quick(lang)>
+                {solid::icon_as(solid::DOWN, "chevron")}
+            </summary>
+            <div class="menu">
+                <div class="menu-head">
+                    <p class="menu-title">{words::dl_menu_title(lang)}</p>
+                    <p class="menu-release">
+                        <code translate="no">{release.tag.clone()}</code>
+                        <span class="dl-date">{format::date(lang, &release.date)}</span>
+                    </p>
+                </div>
+                <div class="menu-scroll">
+                    <ul class="menu-groups">{items}{android_item}</ul>
+                </div>
+                <p class="menu-foot">
+                    <a href=others.to_owned()>
+                        {icon(icons::DOWNLOAD)}
+                        <span>{words::dl_others(lang)}</span>
+                    </a>
+                    <a href=release.page.clone() target="_blank" rel="noopener noreferrer">
+                        {icon(icons::FILE_TEXT)}
+                        <span>{words::dl_notes(lang)}</span>
+                    </a>
+                </p>
+            </div>
+        </details>
+    }
+}
+
 /// The lines below the button: the release, the file and its size and
 /// date; the checksum, the signature, the notes and the other systems.
 fn lines(
@@ -405,17 +446,16 @@ pub fn download_block(cx: &Context<'_>, on_page: bool) -> impl IntoView + use<> 
             release.tag.clone(),
         ),
     };
-    let items = menu_items(lang, release, mine);
-    let android_item = menu_android(lang, release, mine);
     let hint = android
         .filter(|android| android.offer().is_some())
         .map(|android| test_version(lang, android));
     let facts = best.map_or((&*release.tag, &*release.page, &*release.date), |offer| {
         (offer.tag, offer.page, offer.date)
     });
+    let menu = menu(lang, release, mine, &others);
     // the newest release's facts are not those of the one an Intel Mac is
     // led to
-    let lines = (!intel).then(|| lines(lang, facts, best.map(|offer| offer.file), others.clone()));
+    let lines = (!intel).then(|| lines(lang, facts, best.map(|offer| offer.file), others));
     let note = machine_note(cx).map(|note| view! { <p class="dl-arch">{note}</p> });
     view! {
         <div class="dl">
@@ -427,33 +467,7 @@ pub fn download_block(cx: &Context<'_>, on_page: bool) -> impl IntoView + use<> 
                         <span class="dl-badge">{badge}</span>
                     </span>
                 </a>
-                <details class="dl-more" data-menu="">
-                    <summary class="button" aria-label=words::dl_quick(lang) title=words::dl_quick(lang)>
-                        {solid::icon_as(solid::DOWN, "chevron")}
-                    </summary>
-                    <div class="menu">
-                        <div class="menu-head">
-                            <p class="menu-title">{words::dl_menu_title(lang)}</p>
-                            <p class="menu-release">
-                                <code translate="no">{release.tag.clone()}</code>
-                                <span class="dl-date">{format::date(lang, &release.date)}</span>
-                            </p>
-                        </div>
-                        <div class="menu-scroll">
-                            <ul class="menu-groups">{items}{android_item}</ul>
-                        </div>
-                        <p class="menu-foot">
-                            <a href=others.clone()>
-                                {icon(icons::DOWNLOAD)}
-                                <span>{words::dl_others(lang)}</span>
-                            </a>
-                            <a href=release.page.clone() target="_blank" rel="noopener noreferrer">
-                                {icon(icons::FILE_TEXT)}
-                                <span>{words::dl_notes(lang)}</span>
-                            </a>
-                        </p>
-                    </div>
-                </details>
+                {menu}
             </div>
             {hint}
             {lines}
