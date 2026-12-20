@@ -56,6 +56,7 @@ fn start_page(lang: Lang, assets: &Assets) -> String {
             data: &data,
             machine: machine("", None, None, None),
             verification: None,
+            browser: false,
         },
     )
 }
@@ -321,6 +322,7 @@ fn the_guides_show_the_world_the_tower_and_the_arena() {
                 data: &data,
                 machine: machine("", None, None, None),
                 verification: None,
+                browser: false,
             },
         )
     };

@@ -41,7 +41,7 @@ commander-online-body =
     En el <ranked>juego clasificatorio</ranked>, Commander es uno de los tres formatos: duelos de dos jugadores a 40 puntos de vida, un Elo para cada jugador y cada mazo, temporadas y clasificaciones públicas.
 commander-limits-title = Lo que aún no está
 commander-limits-body =
-    Baylee está en beta abierta y lo dice con claridad. La mayoría de las cartas de Magic se juegan exactamente como están impresas, pero aún no todas: la página de inicio muestra <cards>cuántas conoce la última versión</cards>. Brawl, Oathbreaker y Planechase no están construidos. El juego funciona en Windows, macOS y Linux; todavía no hay versión para el navegador ni para el móvil.
+    Baylee está en beta abierta y lo dice con claridad. La mayoría de las cartas de Magic se juegan exactamente como están impresas, pero aún no todas: la página de inicio muestra <cards>cuántas conoce la última versión</cards>. Brawl, Oathbreaker y Planechase no están construidos. La versión completa funciona en Windows, macOS y Linux; la <download>página de descargas</download> muestra qué más hay.
 commander-q1 = ¿Es gratis Commander en Baylee?
 commander-a1 = Sí. Baylee es gratis y lo seguirá siendo: sin muros de pago, sin sobres, sin publicidad. Tampoco coleccionas cartas; el constructor de mazos ofrece todas las cartas que Baylee puede jugar.
 commander-q2 = ¿Puedo jugar a Commander contra el ordenador, sin conexión?
@@ -346,11 +346,11 @@ modes-q3-a = En el cliente de Baylee, en Windows, macOS o Linux; el sitio web no
 
 ## /technology
 title-technology = Rápido, moderno y eficiente: la tecnología detrás de Baylee
-desc-technology = Baylee está escrito en Rust: motor de reglas determinista, cliente 3D nativo sobre Bevy, versiones x64 y ARM64 para Windows, macOS y Linux, actualizaciones firmadas.
+desc-technology = Baylee está escrito en Rust: motor de reglas determinista, cliente 3D nativo sobre Bevy, versiones optimizadas para Windows, macOS y Linux, actualizaciones firmadas.
 technology-crumb = Tecnología
 technology-eyebrow = Bajo el capó
 technology-title = Rápido, moderno y eficiente
-technology-lead = Baylee no es una página web en una ventana ni un programa Java: es un juego nativo escrito en Rust, con un motor de reglas propio y una mesa en 3D, hecho para el procesador que tiene tu ordenador.
+technology-lead = En el ordenador, Baylee no es una página web en una ventana ni un programa Java: es un juego nativo escrito en Rust, con un motor de reglas propio y una mesa en 3D, hecho para el procesador que tiene tu ordenador.
 technology-engine-title = Un motor de reglas en Rust
 technology-engine-body =
     El motor de reglas es un programa aparte, escrito en Rust y separado del cliente que dibuja la mesa. Calcula cada jugada legal en cada paso y es determinista: una partida es su posición inicial más la lista de jugadas hechas, así que toda partida se puede rejugar exactamente, volver a ver desde cualquier asiento y enviar junto con un informe de error.
@@ -358,7 +358,7 @@ technology-engine-body =
     Se ha hecho rápido donde los tableros grandes lo ralentizan. Dos mediciones del otoño de 2026 en un Apple M1 Max: refrescar una pila de 20.000 habilidades pasó de 129,6 microsegundos a 8,65 nanosegundos, y declarar 900 atacantes se volvió 8,5 veces más rápido.
 technology-client-title = Un cliente 3D nativo
 technology-client-body =
-    La mesa la dibuja el motor Bevy sobre Vulkan, Metal o DirectX, en 3D con líneas de combate claras y vistas previas de cartas instantáneas. Hay una compilación nativa para cada sistema en el que funciona Baylee: Windows, macOS y Linux, cada uno en x64 y en ARM64, de modo que un Mac con Apple silicon o un portátil Windows con ARM ejecuta Baylee sin emulación. Las compilaciones x64 usan el conjunto de instrucciones x86-64-v2.
+    La mesa la dibuja el motor Bevy sobre Vulkan, Metal o DirectX, en 3D con líneas de combate claras y vistas previas de cartas instantáneas. Las compilaciones de escritorio son nativas: para Windows y Linux en x64 y en ARM64, para macOS en Apple silicon, de modo que un Mac con Apple silicon o un portátil Windows con ARM ejecuta Baylee sin emulación. Las compilaciones x64 usan el conjunto de instrucciones x86-64-v2.
 technology-pgo-title = Optimizado con el perfil del propio juego
 technology-pgo-body =
     Las compilaciones para Apple silicon, Windows x64 y Linux x64 se compilan con optimización guiada por perfil: al compilador se le muestra cómo funciona realmente el juego y organiza el programa en consecuencia. En un Mac ahorró cerca del 7 % del tiempo de procesador que lleva una partida entera, y en Windows cerca del 15 % del tiempo que necesita la mesa para dibujar un fotograma (noviembre de 2026). Los perfiles se adjuntan a cada versión, así que cualquiera puede volver a compilar los mismos programas.
@@ -371,7 +371,7 @@ technology-fair-body =
 technology-q1 = ¿En qué está escrito Baylee?
 technology-q1-a = En Rust: el motor de reglas, el cliente 3D construido sobre Bevy, los servidores y este sitio web.
 technology-q2 = ¿Funciona Baylee de forma nativa en Apple silicon y ARM?
-technology-q2-a = Sí. Hay compilaciones ARM64 nativas para macOS, Windows y Linux, junto a las compilaciones x64.
+technology-q2-a = Sí. Hay compilaciones ARM64 nativas para macOS, Windows y Linux, junto a las compilaciones x64 para Windows y Linux.
 technology-q3 = ¿Es Baylee de código abierto?
 technology-q3-a = El juego lo es: el cliente, el motor de reglas y los gateways están bajo la GNU AGPL 3.0. El código de Baylee Central y de esta web también es público en GitHub, así que cualquiera puede comprobar cómo trata los datos, pero es source-available, no de código abierto.
 
@@ -410,7 +410,7 @@ features-social-body =
     Amigos, invitaciones a tu mesa, susurros, chats de grupo, de mesa y de equipo, cifrados de extremo a extremo, y un chat público del lobby. El historial de tu chat se guarda cifrado, así que un ordenador nuevo sigue donde lo dejó el anterior, y el chat también se abre en este sitio web. Una página pública de jugador muestra tus clasificaciones e insignias.
 features-platform-title = Rápido, nativo y gratuito
 features-platform-body =
-    Compilaciones nativas para Windows, macOS y Linux en x64 y ARM64, optimizadas con el perfil del propio juego, en Rust; actualizaciones firmadas que se instalan solas; textos de cartas en hasta 19 idiomas; gratuito y de código abierto bajo la GNU AGPL 3.0, sin publicidad, nada que comprar. <technology>La tecnología detrás de todo esto</technology>.
+    Compilaciones nativas para Windows y Linux en x64 y ARM64 y para los Mac con chip de Apple, optimizadas con el perfil del propio juego, en Rust; actualizaciones firmadas que se instalan solas; textos de cartas en hasta 19 idiomas; gratuito y de código abierto bajo la GNU AGPL 3.0, sin publicidad, nada que comprar. <technology>La tecnología detrás de todo esto</technology>.
 features-q1 = ¿Es Baylee gratis?
 features-q1-a = Sí, del todo: sin muro de pago, sin sobres, sin publicidad, nada que desbloquear.
 features-q2 = ¿Puedo jugar a Baylee sin conexión?

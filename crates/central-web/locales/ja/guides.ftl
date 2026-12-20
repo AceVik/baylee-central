@@ -41,7 +41,7 @@ commander-online-body =
     <ranked>ランク戦</ranked>では、Commander は3つのフォーマットの一つで、ライフ40の2人対戦です。プレイヤーごと、デッキごとの Elo、シーズン、公開リーダーボードがあります。
 commander-limits-title = まだできないこと
 commander-limits-body =
-    Baylee はオープンベータ中で、その点を隠さずにお伝えします。「マジック」のカードの大半は印刷されたとおりに動きますが、すべてではまだありません。最新リリースが対応している枚数は、スタートページの<cards>カード数</cards>で確認できます。Brawl、Oathbreaker、Planechase は未実装です。ゲームは Windows、macOS、Linux で動きます。ブラウザ版やスマートフォン版はまだありません。
+    Baylee はオープンベータ中で、その点を隠さずにお伝えします。「マジック」のカードの大半は印刷されたとおりに動きますが、すべてではまだありません。最新リリースが対応している枚数は、スタートページの<cards>カード数</cards>で確認できます。Brawl、Oathbreaker、Planechase は未実装です。すべてがそろった版は Windows、macOS、Linux で動きます。ほかに何があるかは<download>ダウンロードページ</download>をご覧ください。
 commander-q1 = Baylee で統率者戦は無料で遊べますか？
 commander-a1 = はい。Baylee は無料で、今後も無料です。課金の壁も、パックも、広告もありません。カードを集める必要もなく、デッキビルダーには Baylee で遊べるすべてのカードが並んでいます。
 commander-q2 = オフラインでコンピューターと統率者戦を遊べますか？
@@ -351,7 +351,7 @@ desc-technology = Baylee は Rust 製。決定的なルールエンジン、Bevy
 technology-crumb = 技術
 technology-eyebrow = 舞台裏
 technology-title = 高速でモダン、効率的
-technology-lead = Baylee はウィンドウの中のウェブページでも、Java のプログラムでもありません。Rust で書かれたネイティブのゲームで、独自のルールエンジンと3Dのテーブルを備え、お使いのパソコンのプロセッサー向けに作られています。
+technology-lead = デスクトップの Baylee は、ウィンドウの中のウェブページでも、Java のプログラムでもありません。Rust で書かれたネイティブのゲームで、独自のルールエンジンと3Dのテーブルを備え、お使いのパソコンのプロセッサー向けに作られています。
 technology-engine-title = Rust 製のルールエンジン
 technology-engine-body =
     ルールエンジンはそれ自体が独立したプログラムで、Rust で書かれており、テーブルを描画するクライアントとは分かれています。あらゆる場面で合法な手をすべて割り出し、決定的に動きます。ゲームとは、開始局面とそこで行われた手の一覧であり、そのためどのゲームも正確に再現でき、どの席からでも見直せ、バグ報告に添えて送れます。
@@ -359,7 +359,7 @@ technology-engine-body =
     大きな盤面で重くなりがちな部分は、高速化してあります。2026年秋に Apple M1 Max で測った2つの結果です。20,000個の能力のスタックの更新は129.6マイクロ秒から8.65ナノ秒になり、900体の攻撃クリーチャーの宣言は8.5倍速くなりました。
 technology-client-title = ネイティブの3Dクライアント
 technology-client-body =
-    テーブルは Bevy エンジンが Vulkan、Metal、DirectX 上で描画します。3Dで、戦闘ラインも見やすく、カードのプレビューも瞬時に出ます。Baylee が動くすべてのシステム、Windows、macOS、Linux にネイティブビルドがあり、それぞれ x64 と ARM64 向けなので、Apple silicon の Mac や ARM の Windows ノートでもエミュレーションなしで動きます。x64 ビルドは x86-64-v2 命令セットを使っています。
+    テーブルは Bevy エンジンが Vulkan、Metal、DirectX 上で描画します。3Dで、戦闘ラインも見やすく、カードのプレビューも瞬時に出ます。デスクトップ向けはすべてネイティブビルドで、Windows と Linux は x64 と ARM64、macOS は Apple silicon 向けです。そのため Apple silicon の Mac や ARM の Windows ノートでもエミュレーションなしで動きます。x64 ビルドは x86-64-v2 命令セットを使っています。
 technology-pgo-title = ゲーム自身のプロファイルで最適化
 technology-pgo-body =
     Apple silicon、Windows x64、Linux x64 向けのビルドは、プロファイルに基づく最適化でコンパイルされています。ゲームが実際にどう動くかをコンパイラーに見せ、それに合わせてプログラムを配置します。Mac ではゲーム1回に要するプロセッサー時間を約7 %、Windows ではテーブルが1フレームを描くのにかかる時間を約15 %減らせました（2026年11月）。プロファイルはすべてのリリースに添付されているので、誰でも同じプログラムをビルドし直せます。
@@ -372,7 +372,7 @@ technology-fair-body =
 technology-q1 = Baylee は何で書かれていますか？
 technology-q1-a = Rust です。ルールエンジン、Bevy 上に作られた3Dクライアント、サーバー、そしてこのウェブサイトも Rust で書かれています。
 technology-q2 = Baylee は Apple silicon や ARM でネイティブに動きますか？
-technology-q2-a = はい。x64 ビルドのほかに、macOS、Windows、Linux 向けのネイティブ ARM64 ビルドがあります。
+technology-q2-a = はい。Windows と Linux 向けの x64 ビルドのほかに、macOS、Windows、Linux 向けのネイティブ ARM64 ビルドがあります。
 technology-q3 = Baylee はオープンソースですか？
 technology-q3-a = ゲームはそうです。クライアント、ルールエンジン、Gateway は GNU AGPL 3.0 のもとにあります。Baylee Central とこのウェブサイトのコードも GitHub で公開されていて、データの扱いを誰でも確認できますが、オープンソースではなくソース公開（source-available）です。
 
@@ -411,7 +411,7 @@ features-social-body =
     フレンド、テーブルへの招待、ささやき、グループ・テーブル・チームのチャット（エンドツーエンドで暗号化）、そして公開のロビーチャット。チャットの履歴は暗号化してバックアップされるので、新しいパソコンでも前の続きから始められ、チャットはこのウェブサイトでも開けます。公開のプレイヤーページには、ランク戦の順位とバッジが表示されます。
 features-platform-title = 高速、ネイティブ、そして無料
 features-platform-body =
-    Windows、macOS、Linux 向けの x64 と ARM64 のネイティブビルドは、Rust で書かれ、ゲーム自身のプロファイルで最適化されています。署名付きの更新は自動でインストールされます。カードのテキストは最大19言語に対応し、GNU AGPL 3.0 のもとで無料のオープンソース、広告もなく、買うものもありません。<technology>その裏側の技術</technology>。
+    Windows と Linux（x64 と ARM64）、Apple チップの Mac 向けのネイティブビルドは、Rust で書かれ、ゲーム自身のプロファイルで最適化されています。署名付きの更新は自動でインストールされます。カードのテキストは最大19言語に対応し、GNU AGPL 3.0 のもとで無料のオープンソース、広告もなく、買うものもありません。<technology>その裏側の技術</technology>。
 features-q1 = Baylee は無料ですか？
 features-q1-a = はい、完全に無料です。課金の壁も、パックも、広告もなく、解放するものもありません。
 features-q2 = Baylee をオフラインで遊べますか？

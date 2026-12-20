@@ -75,6 +75,7 @@ fn start_page() -> String {
             data: &data,
             machine: machine("", None, None, None),
             verification: None,
+            browser: false,
         },
     )
 }

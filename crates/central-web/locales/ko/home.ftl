@@ -1,6 +1,6 @@
 # Start page: hero, screenshots, highlights, AI, cards teaser, community, and Baylee's remembrance.
 
-title-home = Baylee – 무료 MTG 룰 엔진 & 3D 팬 클라이언트(PC)
+title-home = Baylee – 무료 MTG 룰 엔진 & 3D 팬 클라이언트
 desc-home = 매직: 더 개더링(MTG)을 위한 무료 룰 엔진이자 팬 클라이언트. 3D 테이블에서 2~8인 커맨더·스탠다드 등, 친구나 AI와 함께. Windows·macOS·Linux.
 hero-title = <nb>Baylee:</nb> <nb>자체 룰 엔진을 갖춘</nb> <glow>매직: 더 개더링 무료 팬 클라이언트</glow>
 hero-lead = 비공식이고 무료예요. 덱을 만들어 3D 테이블에서 플레이하세요. 온라인에서는 친구와, 오프라인에서는 AI와, Windows·macOS·Linux에서 즐길 수 있어요. 2~8명, 커맨더·스탠다드·Highlander, 그리고 모든 단계를 확인하는 룰 엔진이 있어서 모든 턴이 공정하게 진행돼요.
