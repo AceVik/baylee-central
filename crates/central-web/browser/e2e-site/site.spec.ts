@@ -291,7 +291,8 @@ test("the download offers every other system from its menu", async ({ page }) =>
   await more.locator("summary").click();
   await expect(more.locator(".menu-item")).not.toHaveCount(0);
   for (const href of await more.locator(".menu-item").evaluateAll((all) => all.map((a) => a.getAttribute("href")))) {
-    expect(href).toMatch(/^https:\/\/github\.com\//);
+    // a file on GitHub, or Android's card, where what a test version is stands beside it
+    expect(href).toMatch(/^https:\/\/github\.com\/|^\/en\/download#android-arm64$/);
   }
   // a press outside closes it
   await page.locator("h1").click();
