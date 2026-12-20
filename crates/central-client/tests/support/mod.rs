@@ -147,6 +147,28 @@ impl Http {
         mat_framing: bool,
     ) -> Result<Vec<u8>, Error> {
         pace();
+        self.posted_now(bytes, bearer, hop, mat_framing)
+    }
+
+    /// A request from `hop` with a bare bearer, beside whatever else is on its way: what
+    /// asks as fast as it can.
+    pub(super) fn at_once(
+        &self,
+        request: &Request,
+        bearer: &Token,
+        hop: &str,
+    ) -> Result<Response, Error> {
+        let bytes = central_api::encode(request)?;
+        central_api::decode(&self.posted_now(&bytes, Some(bearer.into()), Some(hop), true)?)
+    }
+
+    fn posted_now(
+        &self,
+        bytes: &[u8],
+        bearer: Option<Bearer<'_>>,
+        hop: Option<&str>,
+        mat_framing: bool,
+    ) -> Result<Vec<u8>, Error> {
         let mut stream = TcpStream::connect_timeout(&self.address, Duration::from_secs(3))
             .map_err(|_| Error::Unavailable)?;
         stream

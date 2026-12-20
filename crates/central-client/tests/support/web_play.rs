@@ -23,6 +23,8 @@ use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement, Value};
 use std::{net::SocketAddr, sync::Arc};
 use tokio::{runtime::Runtime, sync::oneshot};
 
+mod flood;
+
 const OFFICIAL: &str = "http://127.0.0.1:28766";
 const OTHER: &str = "http://127.0.0.1:29301";
 const PENDING: &str = "http://127.0.0.1:29302";
@@ -175,6 +177,7 @@ pub(crate) fn run(
     an_outsider_learns_nothing(fixture, &cookie);
     a_gateway_may_ask_what_is_served(fixture, &other, &pending);
     signing_out_reaches_the_gateway(fixture, &cookie);
+    flood::one_account_holds_up_no_gateway(fixture);
     fixture.sql(
         "DELETE FROM central_identity.gateways WHERE official",
         vec![],

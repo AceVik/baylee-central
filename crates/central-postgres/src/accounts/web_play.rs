@@ -444,6 +444,41 @@ impl AccountStore {
         Ok((audience, expires_at))
     }
 
+    /// The registered gateway whose credential `credential` is, approved and enabled by an
+    /// administrator and allowed to sign players in with it: its origin, and the account
+    /// that owns it. One read. The official gateway's authority is the bridge, which the
+    /// caller compares itself.
+    ///
+    /// # Errors
+    /// `Rejected` for every other token, a gateway's that waits for its approval among them;
+    /// storage failure.
+    pub async fn authenticate_play(&self, credential: &Token) -> Result<(String, [u8; 16]), Error> {
+        // Two lookups by a unique digest, as `authenticate_gateway`; at most one answers.
+        let row = self
+            .db
+            .query_one_raw(statement(
+                &format!(
+                    "SELECT g.origin, g.owner_id FROM central_identity.gateways g
+                     JOIN central_identity.gateway_approvals p ON p.gateway_id = g.id AND p.enabled
+                     WHERE g.credential_digest = $1 AND NOT g.official AND g.deleted_at IS NULL
+                     UNION ALL
+                     SELECT g.origin, g.owner_id FROM central_identity.gateway_tokens t
+                     JOIN central_identity.gateways g ON g.id = t.gateway_id
+                     JOIN central_identity.gateway_approvals p ON p.gateway_id = g.id AND p.enabled
+                     WHERE t.digest = $1 AND t.sso AND {LIVE_TOKEN} AND NOT g.official
+                     AND g.deleted_at IS NULL LIMIT 1"
+                ),
+                vec![credential.digest().to_vec().into()],
+            ))
+            .await
+            .map_err(|_| Error::Unavailable)?
+            .ok_or(Error::Rejected)?;
+        Ok((
+            get(&row, "origin")?,
+            get::<Uuid>(&row, "owner_id")?.into_bytes(),
+        ))
+    }
+
     /// Redeem `code` for the gateway at `at`, whose credential the caller checked. The
     /// code is deleted whatever this finds; only a storage failure leaves it. With the
     /// right gateway and `challenge` (the digest of the verifier presented, none when
