@@ -100,7 +100,8 @@ OPAQUE proof of the password, as a password change does:
 3. One transaction under the account's lock deletes the `accounts` row.
    Foreign keys take everything else with it: sessions (and their `sid`s,
    each a revocation the gateway that held it learns, [gateway
-   registry](gateway-registry.md#revocations)), private objects, migration
+   registry](gateway-registry.md#revocations)), its play sessions at gateways
+   (since migration 000072, revocations as well), private objects, migration
    archives, the gateways it owns (with their approvals and administrator
    lists), its places
    on other gateways' administrator lists, its terms acceptances and roles,
@@ -166,7 +167,9 @@ gateways into the new document (Baylee `baylee_account::Account::login`).
   `restored`), administrator, recovery wrapper present, an outstanding reset
   code's expiry, the number of objects (deleted ones not counted) and their
   bytes, the number of archived earlier vaults, the sessions (kind, created,
-  expiry; no token), the terms accepted (subject, version, time), the
+  expiry; no token; a browser's play sessions at gateways, 12 hours at
+  most, stand on the account page instead, since the released client reads
+  no other shape), the terms accepted (subject, version, time), the
   gateways it owns (id, origin, name, version, website, approved, created,
   last heartbeat), the gateways it administers (id, origin), and the audit
   events naming it as the account acted on or as the administrator who

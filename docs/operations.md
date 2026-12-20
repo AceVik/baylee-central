@@ -893,6 +893,50 @@ from before it refuses a document with a field it does not know, as it refuses
 any other. The deploy hook's way back starts such a binary if the release that
 brings the setting does not come up, so set it after that deploy, not before.
 
+## The browser's sign-in at a gateway
+
+A person can sign in at a gateway from the browser, on `https://baylee.app/authorize`
+([web accounts](web-accounts.md#signing-in-at-a-gateway-from-the-browser)). **It is off
+until the service document (`central.json`) turns it on:**
+
+```json
+"web_play": true
+```
+
+Absent or `false`, Central answers its requests as operations it does not know, and the
+page says that the sign-in is not available yet. Any other value stops the service. It
+is read at the start, which says either `central: browsers may sign in at approved
+gateways` or `central: the browser's sign-in at a gateway is off; its requests are
+refused`.
+
+**Turning it on**, in this order:
+
+1. Deploy as usual: migration 000072, `ops/grants.sql`, the service and the website.
+   The setting is not in the document yet.
+2. Add `central_identity.play_codes` and `central_identity.play_sessions` to the tables
+   whose rows `baylee-backup` leaves out (`skip_data` of its configuration), beside
+   `sessions`. Without it a backup taken while somebody plays names a website session
+   it does not hold, and its restore fails at that foreign key.
+3. Publish the privacy notice that names the play sessions and the gateway's cookie; the
+   owner approves that text first.
+4. Set `"web_play": true` and restart the service.
+
+The official gateway is a target only with its registry row, approved and enabled
+([above](#the-official-gateway)); a registered one once an administrator approved it.
+
+**Turning it off** is taking the setting out again and restarting the service. No new
+sign-in and no renewal is served from then on; the tokens gateways hold run out within
+an hour. A person can still end a play session on the account page, and a new password,
+a deleted account and a disabled gateway still do.
+
+**Before an older binary runs,** take the setting out of the document: a release from
+before it refuses a document with a field it does not know. The deploy hook's way back
+starts such a binary if the release that brings the setting does not come up, so set it
+after that deploy, not before. The migration can stay ([PostgreSQL](postgresql.md#a-browsers-sign-in-at-a-gateway-migration-000072)).
+
+The daily sweep deletes the play sessions that ran out and prints how many. Nothing of
+this sign-in is logged: no code, no `sid`, no origin a page was asked for.
+
 ## AI players
 
 AI players ([AI players](ai-players.md)) are accounts with no password that

@@ -49,6 +49,12 @@ receipt ordering, bounded account export, migration and deletion races, credenti
 scope confusion, browser refusal and bound SDK acknowledgments. It does not run
 game rules. The full PostgreSQL command includes both scenarios.
 
+`cargo xtask postgres --web-play-only` runs the store's half of a browser's
+sign-in at a gateway ([web-accounts.md](web-accounts.md)): one use of a code
+under concurrent redeems, its binding and expiry, what ends a play session,
+and the races between them. The full command includes it, and the same
+sign-in over both real listeners.
+
 ## Which runner runs what
 
 Production runs on one Linux x86-64 host, and only the Baylee client must be

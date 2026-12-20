@@ -642,6 +642,103 @@ signing out of the page ends it. An expired one goes with the next start and
 with the operator's daily sweep ([administration](administration.md) §"The
 sweep").
 
+## Signing in at a gateway from the browser
+
+*19.12.2026, migration 000072; off until the operator turns it on
+([operations](operations.md#the-browsers-sign-in-at-a-gateway)).* Baylee's
+`docs/proposals/browser-sign-in.md` is the contract. A person who opens a
+gateway's browser client signs in on `https://baylee.app/authorize`, where the
+password belongs, and the gateway gets an ordinary gateway token for them. Central
+hands neither the password nor the website's session to any gateway, and the
+gateway's page never sees a credential of Central's.
+
+**The steps.**
+
+1. The gateway's page makes a verifier and a state, 32 random bytes each, keeps
+   them in its tab, and sends the browser to
+   `https://baylee.app/authorize#gateway=<origin>&challenge=<hex>&state=<hex>`,
+   `challenge` being the verifier's SHA-256.
+2. The page (below) signs the person in if need be, shows Central's terms if they
+   are open, and asks `WebPlayTarget { gateway }` (browser listener, cookie) →
+   `{ origin, name, official, terms }`: the gateway as the **registry** has it, and
+   its own terms while the account has not accepted the version in force. They are
+   accepted with `AcceptTerms`, which the website may send for such a gateway and
+   for no other.
+3. On Continue, `WebPlayApprove { gateway, challenge }` → `{ code, return_to,
+   expires_at }`. The code is 32 random bytes, stored as its digest, good for 60
+   seconds and one redeem; at most three open for an account and a thousand in all.
+   `return_to` is the registry's origin and the fixed path `/play/`: nothing of a
+   request ever becomes an address.
+4. The browser goes there with the code and the state in the fragment, and the
+   gateway's page hands its server the code and the verifier.
+5. The gateway sends `WebPlayRedeem { code, verifier }` (native listener, its own
+   credential) → `{ token, expires_at, ends_at }`: an ordinary gateway token
+   ([gateway registry](gateway-registry.md#session-tokens)), `purpose` `admit`,
+   `expires_at` its `exp`, `ends_at` the end no renewal moves. The code is deleted by
+   the first redeem that names it, **whatever that redeem finds**: another
+   gateway's credential or a wrong verifier spends it. Two at once cannot both have
+   it, since the deletion returns the row to one of them.
+6. `WebPlayRefresh { sid }` gives a new token and `WebPlayEnd { sid }` ends the
+   session, both for a `sid` of that gateway alone. An end is `Done` for a `sid`
+   that had ended or never was.
+
+**Who may be a target.** The official gateway, and a registered one that an
+administrator approved and that is enabled and can sign players in. An origin that is
+unknown, malformed, waiting, disabled or deleted gets one answer, the same as a
+request without a session: `Rejected`. The official gateway needs its registry row,
+approved and enabled, like every other. A gateway that is no target is refused all
+three of its requests.
+
+**The play session.** One per account and gateway (`play_sessions`); a new one ends
+the one before. It is no session at Central: it has a `sid` at one gateway and no
+bearer, so nothing can be asked here in its name. It lasts 30 minutes from each
+renewal and 12 hours from the **password sign-in on the website**, never from the
+code. An approval whose password leaves less than a minute is `Conflict`; the page
+asks for the password itself once less than an hour is left. Its tokens carry the
+name, tag and accepted terms as they are at each renewal.
+
+**What ends it**, each time a revocation of its `sid` in the gateway's ordinary
+stream ([gateway registry](gateway-registry.md#revocations)): signing out on the
+website it was started from; a password change, a reset and the account's deletion;
+a refresh token used twice; the gateway disabled or deleted; `WebPlayEnd`; the
+button on the account page; a newer play session at the same gateway; the daily
+sweep after it ran out. The triggers of migration 000072 end it where a credential,
+an account or an approval changes, so no statement can forget it.
+It does **not** end when the website's 15 minutes or three days simply run out, nor
+when a sign-in elsewhere replaces the website's session: the person is still
+playing. Signing in again in the same browser keeps the tie, so that browser's
+sign-out ends it.
+
+**The operator's switch.** While it is off, both listeners treat the requests as
+operations they do not know, before any budget: `401` with the same body. The
+website asks `WebPlayServed` (no session, answered `Done` when it is on) and shows
+that the sign-in is not available. The account page's list and its way to end a
+session stay, so that nothing already begun is out of reach.
+
+**Asking whether it is served.** A gateway asks with `WebPlayEnd` and a made-up
+`sid` every few minutes: `Done` where it is served, `Rejected` where it is not or the
+gateway is not approved. That is one read, writes and locks nothing, leaves no line
+in a log and no audit row, and has a budget apart from redeems and renewals.
+
+**Budgets.** `WebPlayTarget` 30 a minute and `WebPlayApprove` 10 a minute for one
+address. Each gateway: 16 redeems, 64 renewals and 16 ends a second, and all
+gateways together 64, 256 and 64, each counted by itself
+(`crates/central-identity/src/limits.rs`). A refused code, verifier, `sid` or origin
+does not speak against the gateway's credential or the website's session: anyone
+can post a made-up code at a gateway's page.
+
+**The page** (`/{lang}/authorize`, `crates/central-web/src/islands/authorize.rs`).
+`boot.js`, the first script of the page, takes the fragment out of the address
+before anything else runs and keeps it for this tab, ten minutes at most. Exactly
+the three fields, each once and well-formed, are a request; anything else is an
+error page without a way on. What the page shows and where it leads come from
+Central's answers: the title names the address, never the name a gateway gave
+itself, and the browser leaves only for the origin `WebPlayTarget` named with
+`/play/` behind it, with `location.replace`. A gateway's terms are drawn without
+links. Continue ignores presses for the first 600 ms after the page appears,
+becomes visible or gets the focus. The site's headers forbid framing and send no
+referrer.
+
 ## Browser crypto (`central-web-crypto`)
 
 A `cdylib`, `#![forbid(unsafe_code)]`, linking `central-crypto` (client side),

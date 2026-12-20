@@ -362,6 +362,12 @@ the assigned host keep its SID. The next ranked assignment issues a fresh SID an
 the previous ranked SID, including when both games use the same host. A lobby or admin
 session keeps its own SID.
 
+**A browser's play session** (migration 000072, [web accounts](web-accounts.md#signing-in-at-a-gateway-from-the-browser))
+gives its gateway the same token, `purpose` `admit`, from a `sid` of its own in
+`play_sessions`: under no session of Central's, at most one for an account and gateway,
+renewed and ended by that gateway's credential, and revoked through the same stream. Its
+12 hours count from the password sign-in on the website.
+
 **Keys.** `GET /.well-known/jwks.json` is public: RFC 8037 OKP keys, at most eight and 16 KiB,
 `application/jwk-set+json`, `Cache-Control: public, max-age=300`, 256 reads a second in all,
 then `429`. A gateway refreshes every five minutes and on an unknown `kid`, at most once a
@@ -371,7 +377,7 @@ read fails. Rotation is an operator's ([operations](operations.md#rotating-the-s
 ## Revocations
 
 Every end of a `sid` is a revocation, whichever statement ended it: the trigger on
-`gateway_sids` numbers it, in the same transaction, in `gateway_revocations`. So sign-out, a
+`gateway_sids`, and the same one on `play_sessions`, numbers it, in the same transaction, in `gateway_revocations`. So sign-out, a
 replacing sign-in, a password change, a reset, a deleted account, a removed administrator and a
 disabled gateway all reach the gateway, and no path can forget. "One active session per
 account" is the second of those: the replacing sign-in deletes the old session, and the gateway
