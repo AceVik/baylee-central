@@ -4,7 +4,7 @@
 2026-12-20** (a deck's name and figures at a ranked table, directly below).
 
 **Version 2026-12-20 of the privacy policy: a deck's name and figures at a
-ranked table (DRAFT, not approved by the owner).** The two players of a ranked
+ranked table (approved on 20 December 2026).** The two players of a ranked
 game may see each other's deck title and that deck's figures from the deck
 board ([ranked](../docs/ranked.md#a-deck-at-the-table)). The version before
 says that Central never keeps a deck name, and names the display name with its
@@ -20,8 +20,9 @@ which happens only once this text is approved and deployed; until then
 Central keeps no title and shows none. The account download carries no title:
 it exists only during a game, like the opening and the decisions. Nothing is
 accepted anew: the terms are unchanged, and a new privacy policy is shown, not
-accepted. If the owner approves it on another day, the version and the date
-in both files and in `privacy-updated` change to that day.
+accepted. The owner also approved § 5 and `privacy-cookie` in all eleven languages
+for browser play, including the one-time code, gateway cookie, linked play
+session, replacement and expiry.
 
 **Version 2026-12-18 of the privacy policy, its second part: the
 administration's ranked history, statistics and country counts (approved by

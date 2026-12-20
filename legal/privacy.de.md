@@ -109,6 +109,8 @@ Dabei erfahren diese Anbieter deine IP-Adresse, aber nichts über dein Konto.
 
 Die Website setzt nur zwei technisch notwendige Cookies für deine Sitzung, solange du angemeldet bist: ein kurzlebiges Zugriffscookie (`__Host-central`, 15 Minuten) und ein Erneuerungscookie (`__Host-central-refresh`, verlängert sich bei Nutzung gleitend um bis zu 3 Tage ohne Aktivität, höchstens jedoch 30 Tage ab Anmeldung). Gegen gefälschte Anfragen schützt sich die Seite ohne Cookie. Dafür braucht es keine Einwilligung (§ 25 Abs. 2 Nr. 2 TDDDG). Deine Sprach- und Darstellungswahl speichert der Browser lokal. Es gibt keine Tracking-Cookies und keine eingebundenen Dienste Dritter, die Daten über dich sammeln.
 
+Wenn du im Browser spielst, verknüpft Central dein Konto mit dem gewählten Gateway und deiner Website-Sitzung. Ein Einmalcode gilt 60 Sekunden. Das Gateway setzt das notwendige Cookie __Host-baylee-play, damit du beim Neuladen angemeldet bleibst. Die Spielsitzung endet beim Abmelden, 30 Minuten nach der letzten Erneuerung oder spätestens 12 Stunden nach der Passwortanmeldung. Eine neue Spielsitzung am selben Gateway ersetzt die bisherige.
+
 ## 5a. Chat und Benachrichtigungen
 
 Für den Chat (Art. 6 Abs. 1 lit. b DSGVO) speichert Central persönliche
