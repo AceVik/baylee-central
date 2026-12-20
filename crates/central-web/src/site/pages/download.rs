@@ -8,7 +8,8 @@ use serde_json::{Value, json};
 
 use super::Built;
 use crate::data::{
-    DownloadCounts, Downloads, Kind, Os, Platform, Release, ReleaseDownloads, ReleaseFile,
+    DownloadCounts, Downloads, Kind, LAST_INTEL_MAC, Os, Platform, Release, ReleaseDownloads,
+    ReleaseFile,
 };
 use crate::format;
 use crate::rich::{icon, plain, rich};
@@ -16,7 +17,10 @@ use crate::site::icons;
 use crate::site::shell::{Meta, REPOSITORY};
 use crate::site::{Context, Page};
 use crate::solid;
-use crate::words::{self, Lang};
+use crate::words::{self, Lang, Piece};
+
+/// Where the browser's Baylee lives: the official gateway's own address.
+pub(super) const PLAY: &str = "https://gateway.baylee.app/";
 
 /// A platform's name and its line beneath.
 pub fn platform_name(lang: Lang, platform: Platform) -> (&'static str, &'static str) {
@@ -36,6 +40,10 @@ pub fn platform_name(lang: Lang, platform: Platform) -> (&'static str, &'static 
             words::plat_linux_arm64(lang),
             words::plat_linux_arm64_sub(lang),
         ),
+        Platform::AndroidArm64 => (
+            words::plat_android_arm64(lang),
+            words::plat_android_arm64_sub(lang),
+        ),
     }
 }
 
@@ -51,12 +59,24 @@ fn releases_link(tag: &str) -> Option<String> {
     (tag == "releases").then(|| format!("{REPOSITORY}/releases"))
 }
 
+/// The last release that runs on an Intel Mac, where the words link it.
+pub(super) fn intel_link(tag: &str) -> Option<String> {
+    (tag == "last").then(|| format!("{REPOSITORY}/releases/tag/{LAST_INTEL_MAC}"))
+}
+
+/// Android's file in the newest release, where it has one: it joins a
+/// release hours after the others. Whatever the site says of Android, it
+/// says only with this in hand.
+pub(super) fn android<'a>(cx: &Context<'a>) -> Option<&'a ReleaseFile> {
+    cx.data.release.as_ref()?.best(Platform::AndroidArm64)
+}
+
 /// What a platform's build runs on, as the old site wrote it.
 fn arch(platform: Platform) -> &'static str {
     match platform {
         Platform::MacArm64 => "Apple Silicon (ARM64)",
         Platform::MacX64 => "Intel (x64)",
-        Platform::WindowsArm64 | Platform::LinuxArm64 => "ARM64",
+        Platform::WindowsArm64 | Platform::LinuxArm64 | Platform::AndroidArm64 => "ARM64",
         Platform::WindowsX64 | Platform::LinuxX64 => "x64",
     }
 }
@@ -72,15 +92,32 @@ fn cpu_level(platform: Platform) -> Option<&'static str> {
 }
 
 /// What to say about the visitor's machine, if anything.
-pub fn machine_note(cx: &Context<'_>) -> Option<&'static str> {
+fn machine_note(cx: &Context<'_>) -> Option<AnyView> {
     let lang = cx.lang;
-    match (cx.machine.mobile, cx.machine.platform, cx.machine.sure) {
-        (true, _, _) => Some(words::dl_mobile(lang)),
-        (false, None, _) => Some(words::dl_unknown(lang)),
-        (false, Some(Platform::MacArm64), false) => Some(words::dl_mac_unsure(lang)),
-        (false, Some(Platform::WindowsX64), false) => Some(words::dl_windows_unsure(lang)),
-        (false, Some(Platform::LinuxX64), false) => Some(words::dl_linux_unsure(lang)),
-        _ => None,
+    let machine = cx.machine;
+    Some(match (machine.platform, machine.mobile, machine.sure) {
+        // its own hint says more ([`test_version`])
+        (Some(Platform::AndroidArm64), _, _) if android(cx).is_some() => return None,
+        (Some(Platform::AndroidArm64), _, _) => words::dl_android_none(lang).into_any(),
+        (_, true, _) => words::dl_mobile(lang).into_any(),
+        (None, _, _) => words::dl_unknown(lang).into_any(),
+        (Some(Platform::MacX64), _, _) => rich(words::dl_mac_intel(lang), intel_link),
+        (Some(Platform::MacArm64), _, false) => rich(words::dl_mac_unsure(lang), intel_link),
+        (Some(Platform::WindowsX64), _, false) => words::dl_windows_unsure(lang).into_any(),
+        (Some(Platform::LinuxX64), _, false) => words::dl_linux_unsure(lang).into_any(),
+        _ => return None,
+    })
+}
+
+/// What a test version is, beside every way to download it: the words the
+/// Android app itself says at its first start (the owner's, 19.12.2026;
+/// Baylee's `TestVersionNotice`, in its eleven languages).
+fn test_version(lang: Lang) -> impl IntoView + use<> {
+    view! {
+        <div class="dl-test">
+            <p class="dl-test-tag">{icon(icons::SMARTPHONE)}<span>{words::dl_test_tag(lang)}</span></p>
+            <p>{words::dl_android_hint(lang)}</p>
+        </div>
     }
 }
 
@@ -91,29 +128,25 @@ fn sep() -> impl IntoView + use<> {
 /// The download menu: every system under its mark, each architecture's
 /// first file a row.
 fn menu_items(lang: Lang, release: &Release, mine: Option<Platform>) -> impl IntoView + use<> {
-    let systems: [(&'static str, solid::Mark, [Platform; 2]); 3] = [
+    let systems: [(&'static str, solid::Mark, &[Platform]); 3] = [
         (
             "Windows",
             solid::WINDOWS,
-            [Platform::WindowsX64, Platform::WindowsArm64],
+            &[Platform::WindowsX64, Platform::WindowsArm64],
         ),
-        (
-            "macOS",
-            solid::APPLE,
-            [Platform::MacArm64, Platform::MacX64],
-        ),
+        ("macOS", solid::APPLE, &[Platform::MacArm64]),
         (
             "Linux",
             solid::LINUX,
-            [Platform::LinuxX64, Platform::LinuxArm64],
+            &[Platform::LinuxX64, Platform::LinuxArm64],
         ),
     ];
     systems
         .into_iter()
         .filter_map(|(system, mark, platforms)| {
             let rows: Vec<(Platform, &ReleaseFile)> = platforms
-                .into_iter()
-                .filter_map(|platform| release.best(platform).map(|best| (platform, best)))
+                .iter()
+                .filter_map(|platform| release.best(*platform).map(|best| (*platform, best)))
                 .collect();
             if rows.is_empty() {
                 return None;
@@ -156,11 +189,46 @@ fn menu_items(lang: Lang, release: &Release, mine: Option<Platform>) -> impl Int
         .collect_view()
 }
 
-/// The big button, on the start page and the download page: the file for
-/// this machine when there is one, else the release; its version and
-/// architecture inside it, every other system in a menu beside it, and the
-/// checksum, signature and release notes below. Every link goes straight to
-/// GitHub. Without a release, the releases page.
+/// Android's row in the download menu. It leads to its card on the download
+/// page, not to the file: what a test version is stands beside the file
+/// there, and so do the steps to install it.
+fn menu_android(
+    lang: Lang,
+    release: &Release,
+    mine: Option<Platform>,
+) -> Option<impl IntoView + use<>> {
+    let file = release.best(Platform::AndroidArm64)?;
+    let is_mine = mine == Some(Platform::AndroidArm64);
+    let yours = is_mine.then(|| view! { <span class="mine-tag">{words::dl_yours(lang)}</span> });
+    let card = format!(
+        "{}#{}",
+        Page::Download.path(lang),
+        Platform::AndroidArm64.slug()
+    );
+    Some(view! {
+        <li class="menu-group">
+            <p class="menu-group-name">{icon(icons::SMARTPHONE)}<span translate="no">"Android"</span></p>
+            <ul aria-label="Android">
+                <li>
+                    <a class="menu-item dl-item" class:is-mine=is_mine href=card>
+                        <span class="dl-plat">
+                            <strong>{arch(Platform::AndroidArm64)}<span class="dl-level">{words::dl_test_tag(lang)}</span></strong>
+                            <span class="dl-file num">
+                                {kind_name(lang, file.kind)}
+                                {sep()}
+                                {words::dl_size(lang, &format::megabytes(lang, file.size))}
+                            </span>
+                            <span class="dl-name" translate="no">{file.name.clone()}</span>
+                        </span>
+                        {yours}
+                        {icon(icons::ARROW_RIGHT)}
+                    </a>
+                </li>
+            </ul>
+        </li>
+    })
+}
+
 /// The lines below the button: the release, the file and its size and
 /// date; the checksum, the signature, the notes and the other systems.
 fn lines(
@@ -202,6 +270,12 @@ fn lines(
     }
 }
 
+/// The big button, on the start page and the download page: the file for
+/// this machine when there is one, else the release; its version and
+/// architecture inside it, every other system in a menu beside it, and the
+/// checksum, signature and release notes below. Every link goes straight to
+/// GitHub. Without a release, the releases page. An Intel Mac gets the last
+/// release that runs there, and Android's button what a test version is.
 pub fn download_block(cx: &Context<'_>, on_page: bool) -> impl IntoView + use<> {
     let lang = cx.lang;
     let others = if on_page {
@@ -220,11 +294,13 @@ pub fn download_block(cx: &Context<'_>, on_page: bool) -> impl IntoView + use<> 
                     </a>
                 </div>
                 <p class="dl-meta">{rich(words::dl_none(lang), releases_link)}</p>
+                {(!on_page).then(|| elsewhere(cx))}
             </div>
         }
         .into_any();
     };
     let mine = cx.machine.platform;
+    let intel = mine == Some(Platform::MacX64);
     let best =
         mine.and_then(|platform| release.best(platform).map(|file| (platform, file.clone())));
     let (href, title, badge) = match &best {
@@ -233,6 +309,11 @@ pub fn download_block(cx: &Context<'_>, on_page: bool) -> impl IntoView + use<> 
             words::dl_for(lang, platform_name(lang, *platform).0),
             format!("{} · {}", release.tag, arch(*platform)),
         ),
+        None if intel => (
+            format!("{REPOSITORY}/releases/tag/{LAST_INTEL_MAC}"),
+            words::dl_for(lang, platform_name(lang, Platform::MacX64).0),
+            format!("{LAST_INTEL_MAC} · {}", arch(Platform::MacX64)),
+        ),
         None => (
             release.page.clone(),
             words::dl_button(lang).to_owned(),
@@ -240,6 +321,14 @@ pub fn download_block(cx: &Context<'_>, on_page: bool) -> impl IntoView + use<> 
         ),
     };
     let items = menu_items(lang, release, mine);
+    let android_item = menu_android(lang, release, mine);
+    let hint = best
+        .as_ref()
+        .is_some_and(|(platform, _)| *platform == Platform::AndroidArm64)
+        .then(|| test_version(lang));
+    // the newest release's facts are not the older one's the button leads to
+    let lines = (!intel)
+        .then(|| lines(lang, release, best.as_ref().map(|(_, file)| file), others.clone()));
     let note = machine_note(cx).map(|note| view! { <p class="dl-arch">{note}</p> });
     view! {
         <div class="dl">
@@ -264,7 +353,7 @@ pub fn download_block(cx: &Context<'_>, on_page: bool) -> impl IntoView + use<> 
                             </p>
                         </div>
                         <div class="menu-scroll">
-                            <ul class="menu-groups">{items}</ul>
+                            <ul class="menu-groups">{items}{android_item}</ul>
                         </div>
                         <p class="menu-foot">
                             <a href=others.clone()>
@@ -279,11 +368,66 @@ pub fn download_block(cx: &Context<'_>, on_page: bool) -> impl IntoView + use<> 
                     </div>
                 </details>
             </div>
-            {lines(lang, release, best.as_ref().map(|(_, file)| file), others)}
+            {hint}
+            {lines}
             {note}
+            {(!on_page).then(|| elsewhere(cx))}
         </div>
     }
     .into_any()
+}
+
+/// Where else Baylee runs, a line below the start page's button: Android
+/// while the newest release has its test version (unless the button is that
+/// already), and the browser where the deployment says so.
+fn elsewhere(cx: &Context<'_>) -> Option<impl IntoView + use<>> {
+    let lang = cx.lang;
+    let android = android(cx)
+        .filter(|_| cx.machine.platform != Some(Platform::AndroidArm64))
+        .map(|_| {
+            let card = format!(
+                "{}#{}",
+                Page::Download.path(lang),
+                Platform::AndroidArm64.slug()
+            );
+            view! { <a class="button button-ghost button-sm" href=card>{icon(icons::SMARTPHONE)}<span>{words::dl_android_link(lang)}</span></a> }
+        });
+    let browser = cx.browser.then(|| {
+        view! { <a class="button button-ghost button-sm" href=format!("{}#browser", Page::Download.path(lang))>{icon(icons::GLOBE)}<span>{words::br_button(lang)}</span></a> }
+    });
+    (android.is_some() || browser.is_some())
+        .then(|| view! { <p class="dl-elsewhere">{browser}{android}</p> })
+}
+
+/// What to say where the site says which systems Baylee runs on, after the
+/// desktop's: Android while the newest release has its test version, the
+/// browser where the deployment says so, and that there is nothing for an
+/// iPhone. A message each, whose tags [`reach_link`] answers.
+pub(super) fn reach(cx: &Context<'_>) -> Vec<Vec<Piece>> {
+    let lang = cx.lang;
+    let mut sentences = Vec::new();
+    if android(cx).is_some() {
+        sentences.push(words::reach_android(lang));
+    }
+    if cx.browser {
+        sentences.push(words::reach_browser(lang));
+    }
+    sentences.push(vec![Piece {
+        tag: None,
+        text: words::dl_ios_text(lang).to_owned(),
+    }]);
+    sentences
+}
+
+/// Where the tags of [`reach`]'s messages lead.
+pub(super) fn reach_link(lang: Lang, tag: &str) -> Option<String> {
+    let page = Page::Download.path(lang);
+    match tag {
+        "android" => Some(format!("{page}#{}", Platform::AndroidArm64.slug())),
+        "browser" => Some(format!("{page}#browser")),
+        "play" => Some(PLAY.to_owned()),
+        _ => intel_link(tag),
+    }
 }
 
 /// Structured data for the game itself: a video game that is also a
@@ -293,6 +437,14 @@ pub fn download_block(cx: &Context<'_>, on_page: bool) -> impl IntoView + use<> 
 /// is claimed, since there are none to show.
 pub fn software(cx: &Context<'_>) -> Value {
     let origin = cx.origin;
+    let mut systems = vec!["Windows", "macOS", "Linux"];
+    if android(cx).is_some() {
+        systems.push("Android");
+    }
+    let operating = systems.join(", ");
+    if cx.browser {
+        systems.push("Web browser");
+    }
     let mut app = json!({
         "@context": "https://schema.org",
         "@type": ["VideoGame", "SoftwareApplication"],
@@ -300,8 +452,8 @@ pub fn software(cx: &Context<'_>) -> Value {
         "applicationCategory": "GameApplication",
         "applicationSubCategory": "Card game",
         "genre": ["Card game", "Collectible card game", "Strategy"],
-        "gamePlatform": ["Windows", "macOS", "Linux"],
-        "operatingSystem": "Windows, macOS, Linux",
+        "gamePlatform": systems,
+        "operatingSystem": operating,
         "playMode": ["https://schema.org/SinglePlayer", "https://schema.org/MultiPlayer"],
         "numberOfPlayers": {"@type": "QuantitativeValue", "minValue": 1, "maxValue": 8},
         "url": format!("{origin}{}", Page::Download.path(cx.lang)),
@@ -350,7 +502,9 @@ fn file_row(lang: Lang, file: &ReleaseFile) -> impl IntoView + use<> {
 }
 
 /// What a first start needs.
-fn install(lang: Lang) -> impl IntoView + use<> {
+fn install(cx: &Context<'_>) -> impl IntoView + use<> {
+    let lang = cx.lang;
+    let android = android(cx).map(|_| view! { <li>{plain(words::install_android(lang))}</li> });
     view! {
         <section class="band alt" id="install" aria-labelledby="install-title">
             <div class="wrap">
@@ -363,7 +517,7 @@ fn install(lang: Lang) -> impl IntoView + use<> {
                             <h3>{words::install_first_title(lang)}</h3>
                         </div>
                         <p>{plain(words::install_first(lang))}</p>
-                        <div class="about-arch-head install-card-head install-card-sub">
+                        <div class="about-arch-head install-card-head install-card-sub" id="check">
                             <span class="feat-icon" aria-hidden="true">{icon(icons::SHIELD_CHECK)}</span>
                             <h3>{words::install_check_title(lang)}</h3>
                         </div>
@@ -376,8 +530,9 @@ fn install(lang: Lang) -> impl IntoView + use<> {
                         </div>
                         <ul class="plain">
                             <li>{plain(words::install_windows(lang))}</li>
-                            <li>{plain(words::install_mac(lang))}</li>
+                            <li>{rich(words::install_mac(lang), intel_link)}</li>
                             <li>{plain(words::install_linux(lang))}</li>
+                            {android}
                             <li>{plain(words::install_cpu(lang))}</li>
                         </ul>
                         <p class="install-card-foot">
@@ -393,52 +548,84 @@ fn install(lang: Lang) -> impl IntoView + use<> {
     }
 }
 
-/// The systems of the page, in the order of the menu: the mark, the name,
-/// what it needs, its two architectures and the steps of a first start.
-type System = (
-    &'static str,
-    solid::Mark,
-    fn(Lang) -> &'static str,
-    [Platform; 2],
-    [AnyView; 3],
-);
+/// A system of the page: its name and mark, what it needs, its
+/// architectures and the steps of a first start.
+struct System {
+    name: &'static str,
+    mark: AnyView,
+    needs: &'static str,
+    platforms: &'static [Platform],
+    /// What stands between its needs and its files.
+    note: Option<AnyView>,
+    steps: Vec<AnyView>,
+}
 
-fn systems(lang: Lang) -> [System; 3] {
-    [
-        (
-            "Windows",
-            solid::WINDOWS,
-            words::dl_os_windows,
-            [Platform::WindowsX64, Platform::WindowsArm64],
-            [
+impl System {
+    fn is(&self, platform: Option<Platform>) -> bool {
+        platform.is_some_and(|platform| self.platforms.contains(&platform))
+    }
+}
+
+/// The systems, in the order of the menu; Android while the release has
+/// its file.
+fn systems(cx: &Context<'_>, release: &Release) -> Vec<System> {
+    let lang = cx.lang;
+    let mut systems = vec![
+        System {
+            name: "Windows",
+            mark: solid::mark(solid::WINDOWS, "os").into_any(),
+            needs: words::dl_os_windows(lang),
+            platforms: &[Platform::WindowsX64, Platform::WindowsArm64],
+            note: None,
+            steps: vec![
                 words::dl_howto_windows_1(lang).into_any(),
                 plain(words::dl_howto_windows_2(lang)),
                 words::dl_howto_windows_3(lang).into_any(),
             ],
-        ),
-        (
-            "macOS",
-            solid::APPLE,
-            words::dl_os_mac,
-            [Platform::MacArm64, Platform::MacX64],
-            [
+        },
+        System {
+            name: "macOS",
+            mark: solid::mark(solid::APPLE, "os").into_any(),
+            needs: words::dl_os_mac(lang),
+            platforms: &[Platform::MacArm64],
+            note: None,
+            steps: vec![
                 plain(words::dl_howto_mac_1(lang)),
                 plain(words::dl_howto_mac_2(lang)),
                 plain(words::dl_howto_mac_3(lang)),
             ],
-        ),
-        (
-            "Linux",
-            solid::LINUX,
-            words::dl_os_linux,
-            [Platform::LinuxX64, Platform::LinuxArm64],
-            [
+        },
+        System {
+            name: "Linux",
+            mark: solid::mark(solid::LINUX, "os").into_any(),
+            needs: words::dl_os_linux(lang),
+            platforms: &[Platform::LinuxX64, Platform::LinuxArm64],
+            note: None,
+            steps: vec![
                 plain(words::dl_howto_linux_1(lang)),
                 plain(words::dl_howto_linux_2(lang)),
                 plain(words::dl_howto_linux_3(lang)),
             ],
-        ),
-    ]
+        },
+    ];
+    if release.best(Platform::AndroidArm64).is_some() {
+        let check = |tag: &str| (tag == "check").then(|| "#check".to_owned());
+        systems.push(System {
+            name: "Android",
+            mark: view! { <span class="os os-line">{icon(icons::SMARTPHONE)}</span> }.into_any(),
+            needs: words::dl_os_android(lang),
+            platforms: &[Platform::AndroidArm64],
+            note: Some(test_version(lang).into_any()),
+            steps: vec![
+                plain(words::dl_howto_android_1(lang)),
+                rich(words::dl_howto_android_2(lang), check),
+                words::dl_howto_android_3(lang).into_any(),
+                plain(words::dl_howto_android_4(lang)),
+                words::dl_howto_android_5(lang).into_any(),
+            ],
+        });
+    }
+    systems
 }
 
 /// One architecture of a system: its files (installer, package, archive).
@@ -478,41 +665,43 @@ fn arch_block(
 /// first start.
 fn platforms(cx: &Context<'_>, release: &Release) -> impl IntoView + use<> {
     let lang = cx.lang;
-    let mut order = systems(lang);
+    let mine = cx.machine.platform;
+    let mut order = systems(cx, release);
     // the visitor's own system leads; the others keep the menu's order
-    order.sort_by_key(|(_, _, _, platforms, _)| {
-        cx.machine
-            .platform
-            .is_none_or(|mine| !platforms.contains(&mine))
-    });
+    order.sort_by_key(|system| !system.is(mine));
     let cards = order
         .into_iter()
-        .map(|(name, mark, needs, platforms, steps)| {
-            let yours = cx
-                .machine
-                .platform
-                .is_some_and(|mine| platforms.contains(&mine));
-            let blocks = platforms
-                .into_iter()
-                .filter_map(|platform| arch_block(cx, release, platform))
+        .map(|system| {
+            let yours = system.is(mine);
+            let blocks = system
+                .platforms
+                .iter()
+                .filter_map(|platform| arch_block(cx, release, *platform))
                 .collect::<Vec<_>>();
             let body = if blocks.is_empty() {
                 view! { <p class="plat-none">{words::plat_none(lang)}</p> }.into_any()
             } else {
                 view! { <div class="archs">{blocks}</div> }.into_any()
             };
-            let steps = steps
+            let steps = system
+                .steps
                 .into_iter()
                 .map(|step| view! { <li>{step}</li> })
                 .collect::<Vec<_>>();
+            // the three of the desktop stand side by side; a test version
+            // takes a row of its own, its words beside its steps
+            let wide = system.note.is_some();
             view! {
-                <li class="plat glass reveal" class:mine=yours>
-                    <h3 class="plat-name">
-                        {solid::mark(mark, "os")}
-                        <span translate="no">{name}</span>
-                    </h3>
-                    <p class="plat-sub">{needs(lang)}</p>
-                    {body}
+                <li class="plat glass reveal" class:mine=yours class:plat-wide=wide>
+                    <div class="plat-main">
+                        <h3 class="plat-name">
+                            {system.mark}
+                            <span translate="no">{system.name}</span>
+                        </h3>
+                        <p class="plat-sub">{system.needs}</p>
+                        {system.note}
+                        {body}
+                    </div>
                     <div class="howto">
                         <h4>{words::dl_howto_title(lang)}</h4>
                         <ol>{steps}</ol>
@@ -546,64 +735,139 @@ fn platforms(cx: &Context<'_>, release: &Release) -> impl IntoView + use<> {
                     </a>
                 </div>
                 <ul class="platforms stagger">{cards}</ul>
-                {soon(lang)}
+                {unavailable(lang)}
             </div>
         </section>
     }
 }
 
-/// What has no download yet: said, so that nobody looks for it.
-fn soon(lang: Lang) -> impl IntoView + use<> {
+/// What there is nothing for: said, so that nobody looks for it.
+fn unavailable(lang: Lang) -> impl IntoView + use<> {
     view! {
         <div class="soon glass reveal">
-            <h3>{words::dl_soon_title(lang)}</h3>
-            <ul class="soon-list">
-                <li>{icon(icons::SMARTPHONE)}<span translate="no">"Android"</span></li>
-                <li>{icon(icons::SMARTPHONE)}<span translate="no">"iOS"</span></li>
-                <li>{icon(icons::GLOBE)}<span>{words::dl_soon_web(lang)}</span></li>
-            </ul>
-            <p>{words::dl_soon_text(lang)}</p>
+            <h3>{icon(icons::SMARTPHONE)}<span>{words::dl_ios_title(lang)}</span></h3>
+            <p>{words::dl_ios_text(lang)}</p>
         </div>
     }
 }
 
-/// The systems the counts name, each with its two architectures.
-const SYSTEMS: [(Os, &str, [Platform; 2]); 3] = [
+/// Baylee in the browser: where it is, what of the game is there and what
+/// is not yet. Only where the deployment says so ([`Context::browser`]).
+fn browser(cx: &Context<'_>) -> Option<impl IntoView + use<>> {
+    if !cx.browser {
+        return None;
+    }
+    let lang = cx.lang;
+    let list = |items: &[&'static str]| {
+        items
+            .iter()
+            .map(|item| view! { <li>{*item}</li> })
+            .collect_view()
+    };
+    let there = list(&[
+        words::br_yes_tables(lang),
+        words::br_yes_watch(lang),
+        words::br_yes_decks(lang),
+    ]);
+    let missing = list(&[
+        words::br_no_ranked(lang),
+        words::br_no_social(lang),
+        words::br_no_decks(lang),
+        words::br_no_modes(lang),
+    ]);
+    Some(view! {
+        <section class="band" id="browser" aria-labelledby="browser-title">
+            <div class="wrap">
+                <p class="eyebrow">{words::br_eyebrow(lang)}</p>
+                <h2 id="browser-title">{words::br_title(lang)}</h2>
+                <p class="lead">{words::br_lead(lang)}</p>
+                <p class="br-go">
+                    <a class="button button-big" href=PLAY>
+                        {icon(icons::GLOBE)}
+                        <span>{words::br_button(lang)}</span>
+                    </a>
+                    <span class="small" translate="no">{PLAY.trim_start_matches("https://").trim_end_matches('/')}</span>
+                </p>
+                <div class="two-col">
+                    <div class="card glass install-card reveal">
+                        <div class="about-arch-head install-card-head">
+                            <span class="feat-icon" aria-hidden="true">{icon(icons::SHIELD_CHECK)}</span>
+                            <h3>{words::br_yes_title(lang)}</h3>
+                        </div>
+                        <ul class="plain">{there}</ul>
+                    </div>
+                    <div class="card glass install-card reveal">
+                        <div class="about-arch-head install-card-head">
+                            <span class="feat-icon" aria-hidden="true">{icon(icons::CLOCK)}</span>
+                            <h3>{words::br_no_title(lang)}</h3>
+                        </div>
+                        <ul class="plain">{missing}</ul>
+                    </div>
+                </div>
+            </div>
+        </section>
+    })
+}
+
+/// A system the counts name, with its architectures.
+type Counted = (Os, &'static str, &'static [Platform]);
+
+/// The systems of the counts. The Intel Mac keeps its place, for the
+/// releases that had files for it.
+const SYSTEMS: [Counted; 4] = [
     (
         Os::Windows,
         "Windows",
-        [Platform::WindowsX64, Platform::WindowsArm64],
+        &[Platform::WindowsX64, Platform::WindowsArm64],
     ),
-    (Os::Mac, "macOS", [Platform::MacArm64, Platform::MacX64]),
+    (Os::Mac, "macOS", &[Platform::MacArm64, Platform::MacX64]),
     (
         Os::Linux,
         "Linux",
-        [Platform::LinuxX64, Platform::LinuxArm64],
+        &[Platform::LinuxX64, Platform::LinuxArm64],
     ),
+    (Os::Android, "Android", &[Platform::AndroidArm64]),
 ];
+
+/// The systems a table shows: the desktop's always, Android once a file of
+/// it was downloaded (as the "other" files only where there are any).
+fn counted_systems(all: &DownloadCounts) -> Vec<Counted> {
+    SYSTEMS
+        .into_iter()
+        .filter(|(os, _, _)| *os != Os::Android || all.os(*os) > 0)
+        .collect()
+}
 
 /// An architecture's short name under its system in the counts.
 fn arch_label(lang: Lang, platform: Platform) -> &'static str {
     match platform {
         Platform::WindowsX64 | Platform::LinuxX64 => "x64",
-        Platform::WindowsArm64 | Platform::LinuxArm64 => "ARM64",
+        Platform::WindowsArm64 | Platform::LinuxArm64 | Platform::AndroidArm64 => "ARM64",
         Platform::MacArm64 => words::dl_count_apple(lang),
         Platform::MacX64 => "Intel",
     }
 }
 
 /// One row of the table per release: its downloads per system and
-/// architecture, each system's together, the "other" files where any
-/// release has them, and its total.
-fn count_cells(lang: Lang, counts: &DownloadCounts, other: bool) -> impl IntoView + use<> {
-    let systems = SYSTEMS
+/// architecture, each system's together (where it has two), the "other"
+/// files where any release has them, and its total.
+fn count_cells(
+    lang: Lang,
+    shown: &[Counted],
+    counts: &DownloadCounts,
+    other: bool,
+) -> impl IntoView + use<> {
+    let systems = shown
         .iter()
         .map(|(os, _, platforms)| {
             let archs = platforms
                 .iter()
                 .map(|platform| view! { <td class="num">{words::number(lang, counts.of(*platform))}</td> })
                 .collect_view();
-            view! { {archs}<td class="num dl-count-sum">{words::number(lang, counts.os(*os))}</td> }
+            let sum = (platforms.len() > 1).then(|| {
+                view! { <td class="num dl-count-sum">{words::number(lang, counts.os(*os))}</td> }
+            });
+            view! { {archs}{sum} }
         })
         .collect_view();
     let other = other.then(|| view! { <td class="num">{words::number(lang, counts.other)}</td> });
@@ -619,11 +883,13 @@ fn systems_table(
 ) -> impl IntoView + use<> {
     let all = downloads.all();
     let number = |n: u64| words::number(lang, n);
-    let systems = SYSTEMS
-        .iter()
+    let systems = counted_systems(&all)
+        .into_iter()
         .map(|(os, name, platforms)| {
+            // a system with one architecture is its own sum
             let archs = platforms
                 .iter()
+                .filter(|_| platforms.len() > 1)
                 .map(|platform| {
                     view! {
                         <tr class="dl-count-arch">
@@ -637,9 +903,9 @@ fn systems_table(
             view! {
                 <tbody>
                     <tr class="dl-count-os">
-                        <th scope="rowgroup" translate="no">{*name}</th>
-                        <td class="num">{number(newest.counts.os(*os))}</td>
-                        <td class="num">{number(all.os(*os))}</td>
+                        <th scope="rowgroup" translate="no">{name}</th>
+                        <td class="num">{number(newest.counts.os(os))}</td>
+                        <td class="num">{number(all.os(os))}</td>
                     </tr>
                     {archs}
                 </tbody>
@@ -690,23 +956,36 @@ fn systems_table(
 fn releases_table(lang: Lang, downloads: &Downloads) -> impl IntoView + use<> {
     let all = downloads.all();
     let other = all.other > 0;
-    let heads = SYSTEMS
+    let shown = counted_systems(&all);
+    // its architectures and, where it has two, their sum
+    let columns = |platforms: &[Platform]| match platforms.len() {
+        1 => 1,
+        many => many + 1,
+    };
+    let heads = shown
         .iter()
-        .map(|(_, name, _)| view! { <th scope="colgroup" colspan="3" translate="no">{*name}</th> })
+        .map(|(_, name, platforms)| {
+            view! { <th scope="colgroup" colspan=columns(platforms).to_string() translate="no">{*name}</th> }
+        })
         .collect_view();
-    let archs = SYSTEMS
+    let archs = shown
         .iter()
         .map(|(_, _, platforms)| {
             let names = platforms
                 .iter()
                 .map(|platform| view! { <th scope="col" class="num">{arch_label(lang, *platform)}</th> })
                 .collect_view();
-            view! { {names}<th scope="col" class="num">{words::dl_count_together(lang)}</th> }
+            let sum = (platforms.len() > 1).then(|| {
+                view! { <th scope="col" class="num">{words::dl_count_together(lang)}</th> }
+            });
+            view! { {names}{sum} }
         })
         .collect_view();
-    let groups = SYSTEMS
+    let groups = shown
         .iter()
-        .map(|_| view! { <colgroup span="3"></colgroup> })
+        .map(|(_, _, platforms)| {
+            view! { <colgroup span=columns(platforms).to_string()></colgroup> }
+        })
         .collect_view();
     let other_head = other.then(|| {
         view! { <th scope="col" rowspan="2" class="num">{words::dl_count_other(lang)}</th> }
@@ -721,7 +1000,7 @@ fn releases_table(lang: Lang, downloads: &Downloads) -> impl IntoView + use<> {
             view! {
                 <tr>
                     <th scope="row"><span class="dl-count-tag" translate="no">{release.tag.clone()}</span>{date}</th>
-                    {count_cells(lang, &release.counts, other)}
+                    {count_cells(lang, &shown, &release.counts, other)}
                 </tr>
             }
         })
@@ -744,7 +1023,7 @@ fn releases_table(lang: Lang, downloads: &Downloads) -> impl IntoView + use<> {
                 <tfoot>
                     <tr>
                         <th scope="row">{words::dl_count_all(lang)}</th>
-                        {count_cells(lang, &all, other)}
+                        {count_cells(lang, &shown, &all, other)}
                     </tr>
                 </tfoot>
             </table>
@@ -792,11 +1071,15 @@ fn download_counts(cx: &Context<'_>) -> Option<impl IntoView + use<>> {
 
 pub fn page(cx: &Context<'_>) -> Built {
     let lang = cx.lang;
-    let mut meta = Meta::new(
-        words::title_download(lang),
-        words::desc_download(lang),
-        "img/og.jpg",
-    );
+    let (title, description) = if android(cx).is_some() {
+        (
+            words::title_download_android(lang),
+            words::desc_download_android(lang),
+        )
+    } else {
+        (words::title_download(lang), words::desc_download(lang))
+    };
+    let mut meta = Meta::new(title, description, "img/og.jpg");
     meta.trail
         .push((words::nav_download(lang).to_owned(), Page::Download));
     meta.data.push(software(cx));
@@ -805,6 +1088,9 @@ pub fn page(cx: &Context<'_>) -> Built {
             let missing = cx
                 .machine
                 .platform
+                // an Intel Mac and an Android device without a file have
+                // their own words beside the button (`machine_note`)
+                .filter(|platform| platform.offered() && platform.os() != Os::Android)
                 .filter(|platform| release.best(*platform).is_none())
                 .map(|_| view! { <p class="notice">{rich(words::dl_missing(lang), releases_link)}</p> });
             (
@@ -825,7 +1111,8 @@ pub fn page(cx: &Context<'_>) -> Built {
             {first}
         </section>
         {all}
-        {install(lang)}
+        {browser(cx)}
+        {install(cx)}
         {download_counts(cx)}
     }
     .into_any();

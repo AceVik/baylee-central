@@ -41,7 +41,7 @@ commander-online-body =
     在<ranked>排位賽</ranked>中，指揮官是三種賽制之一：40 點生命的雙人對決，每位玩家與每副牌組都有 Elo，還有賽季與公開排行榜。
 commander-limits-title = 目前還沒有的功能
 commander-limits-body =
-    Baylee 處於公開測試階段，而且坦白地說明了這一點。Magic 的大多數牌都完全依照印刷內容運作，但還不是每一張：起始頁會顯示<cards>最新版本認得多少張牌</cards>。Brawl、Oathbreaker 與 Planechase 尚未實作。遊戲可在 Windows、macOS 與 Linux 上執行；目前還沒有瀏覽器版或手機版。
+    Baylee 處於公開測試階段，而且坦白地說明了這一點。Magic 的大多數牌都完全依照印刷內容運作，但還不是每一張：起始頁會顯示<cards>最新版本認得多少張牌</cards>。Brawl、Oathbreaker 與 Planechase 尚未實作。完整版可在 Windows、macOS 與 Linux 上執行；其他版本請見<download>下載頁面</download>。
 commander-q1 = Baylee 裡的指揮官是免費的嗎？
 commander-a1 = 是的。Baylee 免費，而且會一直免費：沒有付費牆，沒有卡包，也沒有廣告。你也不需要收集卡牌，牌組建構器提供 Baylee 能玩的每一張牌。
 commander-q2 = 我可以離線對著電腦玩指揮官嗎？
@@ -351,7 +351,7 @@ desc-technology = Baylee 以 Rust 撰寫：確定性的規則引擎、以 Bevy �
 technology-crumb = 技術
 technology-eyebrow = 幕後
 technology-title = 快速、現代、高效
-technology-lead = Baylee 不是視窗裡的網頁，也不是 Java 程式：它是用 Rust 撰寫的原生遊戲，有自己的規則引擎和 3D 牌桌，並針對你電腦的處理器建置。
+technology-lead = 桌面版 Baylee 不是視窗裡的網頁，也不是 Java 程式：它是用 Rust 撰寫的原生遊戲，有自己的規則引擎和 3D 牌桌，並針對你電腦的處理器建置。
 technology-engine-title = 用 Rust 撰寫的規則引擎
 technology-engine-body =
     規則引擎本身就是一個獨立的程式，用 Rust 撰寫，與繪製牌桌的用戶端分開。它在每一步都算出所有合法的操作，而且是確定性的：一局遊戲就是它的起始局面加上其中所做操作的清單，因此每一局都能完全重播，可以從任一座位重新觀看，還能隨錯誤回報一起送出。
@@ -359,7 +359,7 @@ technology-engine-body =
     它在大型場面容易變慢的地方被做得很快。以下是 2026 年秋天在 Apple M1 Max 上的兩項量測：重新整理 20,000 個異能的堆疊，從 129.6 微秒降到 8.65 奈秒；宣告 900 個攻擊者，速度提高到 8.5 倍。
 technology-client-title = 原生 3D 用戶端
 technology-client-body =
-    牌桌由 Bevy 引擎在 Vulkan、Metal 或 DirectX 上繪製，是 3D 的，戰鬥連線清晰，牌張預覽即時出現。Baylee 支援的每個系統都有原生建置：Windows、macOS 和 Linux，各有 x64 與 ARM64 版本，因此搭載 Apple silicon 的 Mac 或 ARM 的 Windows 筆電不需要模擬就能執行 Baylee。x64 建置使用 x86-64-v2 指令集。
+    牌桌由 Bevy 引擎在 Vulkan、Metal 或 DirectX 上繪製，是 3D 的，戰鬥連線清晰，牌張預覽即時出現。桌面版都是原生建置：Windows 和 Linux 有 x64 與 ARM64 版本，macOS 有 Apple silicon 版本，因此搭載 Apple silicon 的 Mac 或 ARM 的 Windows 筆電不需要模擬就能執行 Baylee。x64 建置使用 x86-64-v2 指令集。
 technology-pgo-title = 用遊戲自己的執行資料最佳化
 technology-pgo-body =
     針對 Apple silicon、Windows x64 和 Linux x64 的建置都經過依據執行資料的最佳化編譯：編譯器會看到遊戲實際是怎麼執行的，並據此安排程式。在 Mac 上，這為一整局遊戲省下約 7 % 的處理器時間；在 Windows 上，則為牌桌繪製一幀所需的時間省下約 15 %（2026 年 11 月）。這些資料隨每個版本一起提供，所以任何人都能重新建置出相同的程式。
@@ -372,7 +372,7 @@ technology-fair-body =
 technology-q1 = Baylee 是用什麼撰寫的？
 technology-q1-a = 用 Rust：規則引擎、以 Bevy 打造的 3D 用戶端、伺服器，以及這個網站。
 technology-q2 = Baylee 能在 Apple silicon 和 ARM 上原生執行嗎？
-technology-q2-a = 能。除了 x64 建置外，macOS、Windows 和 Linux 都有原生的 ARM64 建置。
+technology-q2-a = 能。macOS、Windows 和 Linux 都有原生的 ARM64 建置，Windows 和 Linux 另有 x64 建置。
 technology-q3 = Baylee 是開放原始碼的嗎？
 technology-q3-a = 遊戲是的：用戶端、規則引擎與 Gateway 採用 GNU AGPL 3.0。Baylee Central 與本網站的程式碼同樣公開在 GitHub 上，任何人都可以查核它如何處理資料，但它是原始碼可見（source-available），並非開源。
 
@@ -411,7 +411,7 @@ features-social-body =
     好友、牌桌邀請、私語、群組、牌桌和隊伍聊天（端對端加密），以及公開的大廳聊天。你的聊天紀錄會加密備份，所以換了新電腦也能接著上次繼續，聊天也可以在這個網站上打開。公開的玩家頁面會顯示你的排位名次和徽章。
 features-platform-title = 快速、原生、免費
 features-platform-body =
-    針對 Windows、macOS 和 Linux 的 x64 與 ARM64 原生建置，用 Rust 撰寫，並用遊戲自己的執行資料最佳化；簽章更新會自動安裝；牌張文字支援多達 19 種語言；免費，依 GNU AGPL 3.0 開放原始碼，沒有廣告，沒有要購買的東西。<technology>背後的技術</technology>。
+    針對 Windows 和 Linux（x64 與 ARM64）以及 Apple 晶片 Mac 的原生建置，用 Rust 撰寫，並用遊戲自己的執行資料最佳化；簽章更新會自動安裝；牌張文字支援多達 19 種語言；免費，依 GNU AGPL 3.0 開放原始碼，沒有廣告，沒有要購買的東西。<technology>背後的技術</technology>。
 features-q1 = Baylee 免費嗎？
 features-q1-a = 是的，完全免費：沒有付費牆，沒有卡包，沒有廣告，沒有需要解鎖的東西。
 features-q2 = 我可以離線玩 Baylee 嗎？

@@ -512,6 +512,42 @@ fn shot_files(names: &[String]) -> Vec<(String, String)> {
     taken
 }
 
+/// The card status of Baylee's `sets.json` as the site reads it
+/// (`central_web::data::CardStatus`): the totals and every set's counts,
+/// those the file leaves out as none.
+fn card_status(sets: &Value, tag: &str) -> Value {
+    let count = |of: &Value, key: &str| of[key].as_u64().unwrap_or(0);
+    let totals = &sets["totals"];
+    let rows: Vec<Value> = sets["sets"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|set| {
+            json!({
+                "code": set["code"].as_str().unwrap_or(""),
+                "name": set["name"].as_str().unwrap_or(""),
+                "released": set["released"].as_str().unwrap_or(""),
+                "implemented": count(set, "implemented"),
+                "generated": count(set, "generated"),
+                "partial": count(set, "partial"),
+                "never": count(set, "never"),
+                "total": count(set, "total"),
+            })
+        })
+        .collect();
+    json!({
+        "stats": {
+            "implemented": count(totals, "implemented"),
+            "generated": count(totals, "generated"),
+            "partial": count(totals, "partial"),
+            "total": count(sets, "corpus"),
+        },
+        "tag": tag,
+        "date": sets["generated_at"].as_str().and_then(|d| d.get(..10)).unwrap_or(""),
+        "sets": rows,
+    })
+}
+
 /// The client's screenshots and a fallback card status from a Baylee
 /// checkout (`web/site/img/shot-*`, `web/site/data/sets.json`).
 fn content(site: &mut Site, baylee: &Path) -> Result<()> {
@@ -538,21 +574,13 @@ fn content(site: &mut Site, baylee: &Path) -> Result<()> {
         Command::new("git")
             .arg("-C")
             .arg(baylee)
-            .args(["describe", "--tags", "--abbrev=0"]),
+            // a release's tag alone: Baylee tags its servers' commits too
+            // (`server/v…`)
+            .args(["describe", "--tags", "--abbrev=0", "--match", "v*"]),
         "git describe failed in BAYLEE_SRC",
     )
     .map_or_default(|output| String::from_utf8_lossy(&output.stdout).trim().to_owned());
-    let number = |key: &str| sets["totals"][key].as_u64().unwrap_or(0);
-    let cards = json!({
-        "stats": {
-            "implemented": number("implemented"),
-            "generated": number("generated"),
-            "partial": number("partial"),
-            "total": sets["corpus"].as_u64().unwrap_or(0),
-        },
-        "tag": tag,
-        "date": sets["generated_at"].as_str().and_then(|d| d.get(..10)).unwrap_or(""),
-    });
+    let cards = card_status(&sets, &tag);
     let fallback = site.out.join("fallback");
     fs::create_dir_all(&fallback).or_fail("target/site/fallback could not be made")?;
     fs::write(fallback.join("cards.json"), format!("{cards:#}\n"))
@@ -1168,11 +1196,6 @@ mod tests {
     };
     use crate::{random, workspace};
 
-    /// Two modules, each its own names: the public one built without
-    /// features, the administration's with `admin` alone; the bootstrap of
-    /// each is `js/islands.js` with that module's addresses, and a template
-    /// that names neither is refused. The marks the build checks the split
-    /// by are written in the administration's code and nowhere else.
     #[test]
     fn a_loop_is_taken_only_beside_its_poster() {
         let names: Vec<String> = [
@@ -1208,6 +1231,39 @@ mod tests {
         );
     }
 
+    /// What the site shows of the cards until GitHub has answered: the
+    /// checkout's own numbers, every set's with them, so the cards page has
+    /// its table from the first request on.
+    #[test]
+    fn the_fallback_card_status_is_the_checkout_s() {
+        let sets = serde_json::json!({
+            "corpus": 34240,
+            "generated_at": "2026-12-19T07:49:22Z",
+            "totals": {"implemented": 3, "generated": 2, "partial": 1, "absent": 9},
+            "sets": [{
+                "code": "lea", "name": "Limited Edition Alpha", "released": "1993-08-05",
+                "implemented": 286, "never": 4, "total": 290, "position": 0
+            }],
+        });
+        assert_eq!(
+            super::card_status(&sets, "v0.4.4-beta.o1"),
+            serde_json::json!({
+                "stats": {"implemented": 3, "generated": 2, "partial": 1, "total": 34240},
+                "tag": "v0.4.4-beta.o1",
+                "date": "2026-12-19",
+                "sets": [{
+                    "code": "lea", "name": "Limited Edition Alpha", "released": "1993-08-05",
+                    "implemented": 286, "generated": 0, "partial": 0, "never": 4, "total": 290
+                }],
+            })
+        );
+    }
+
+    /// Two modules, each its own names: the public one built without
+    /// features, the administration's with `admin` alone; the bootstrap of
+    /// each is `js/islands.js` with that module's addresses, and a template
+    /// that names neither is refused. The marks the build checks the split
+    /// by are written in the administration's code and nowhere else.
     #[test]
     fn the_islands_are_two_modules_with_one_bootstrap() {
         let names: Vec<&str> = MODULES.iter().map(|(name, _)| *name).collect();

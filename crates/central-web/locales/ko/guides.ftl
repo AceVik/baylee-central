@@ -41,7 +41,7 @@ commander-online-body =
     <ranked>랭크전</ranked>에서 커맨더는 세 가지 포맷 중 하나예요. 생명 40점의 2인 듀얼이고, 플레이어마다 그리고 덱마다 Elo가 있으며, 시즌과 공개 순위표가 있어요.
 commander-limits-title = 아직 없는 것
 commander-limits-body =
-    Baylee는 오픈 베타이고, 그 사실을 솔직하게 밝혀요. Magic의 카드 대부분은 인쇄된 그대로 동작하지만 아직 전부는 아니에요. 시작 페이지에서 <cards>최신 릴리스가 몇 장을 아는지</cards> 볼 수 있어요. Brawl, Oathbreaker, Planechase는 아직 만들지 않았어요. 게임은 Windows, macOS, Linux에서 돌아가요. 브라우저나 휴대폰용 버전은 아직 없어요.
+    Baylee는 오픈 베타이고, 그 사실을 솔직하게 밝혀요. Magic의 카드 대부분은 인쇄된 그대로 동작하지만 아직 전부는 아니에요. 시작 페이지에서 <cards>최신 릴리스가 몇 장을 아는지</cards> 볼 수 있어요. Brawl, Oathbreaker, Planechase는 아직 만들지 않았어요. 모든 기능이 있는 버전은 Windows, macOS, Linux에서 돌아가요. 그 밖에 무엇이 있는지는 <download>다운로드 페이지</download>에서 볼 수 있어요.
 commander-q1 = Baylee에서 커맨더는 무료인가요?
 commander-a1 = 네. Baylee는 무료이고 앞으로도 무료예요. 유료 결제도, 팩도, 광고도 없어요. 카드를 수집할 필요도 없어요. 덱 빌더가 Baylee에서 플레이할 수 있는 모든 카드를 보여 줘요.
 commander-q2 = 컴퓨터와 오프라인으로 커맨더를 할 수 있나요?
@@ -351,7 +351,7 @@ desc-technology = Rust로 만든 Baylee: 결정론적 룰 엔진, Bevy 기반 �
 technology-crumb = 기술
 technology-eyebrow = 내부 구조
 technology-title = 빠르고 현대적이며 효율적으로
-technology-lead = Baylee는 창 안에 담긴 웹 페이지도, Java 프로그램도 아니에요. Rust로 쓴 네이티브 게임이고, 자체 룰 엔진과 3D 테이블을 갖췄으며, 내 컴퓨터의 프로세서에 맞춰 빌드했어요.
+technology-lead = 데스크톱의 Baylee는 창 안에 담긴 웹 페이지도, Java 프로그램도 아니에요. Rust로 쓴 네이티브 게임이고, 자체 룰 엔진과 3D 테이블을 갖췄으며, 내 컴퓨터의 프로세서에 맞춰 빌드했어요.
 technology-engine-title = Rust로 만든 룰 엔진
 technology-engine-body =
     룰 엔진은 테이블을 그리는 클라이언트와 분리된, Rust로 쓴 독립 프로그램이에요. 모든 단계에서 가능한 모든 합법 수를 계산하고, 결정론적이에요. 게임은 시작 상태와 그 안에서 둔 수의 목록이므로 모든 게임을 그대로 재현하고, 어느 자리에서든 다시 보고, 버그 리포트와 함께 보낼 수 있어요.
@@ -359,7 +359,7 @@ technology-engine-body =
     큰 필드에서 느려지던 부분을 빠르게 만들었어요. 2026년 가을 Apple M1 Max에서 잰 두 가지 수치예요. 능력 20,000개가 쌓인 스택을 갱신하는 데 걸리는 시간이 129.6마이크로초에서 8.65나노초로 줄었고, 공격자 900명을 선언하는 속도는 8.5배 빨라졌어요.
 technology-client-title = 네이티브 3D 클라이언트
 technology-client-body =
-    테이블은 Bevy 엔진이 Vulkan, Metal, DirectX 위에서 3D로 그려요. 전투선이 선명하고 카드 미리 보기는 즉시 떠요. Baylee가 돌아가는 모든 시스템에 네이티브 빌드가 있어요. Windows, macOS, Linux 각각 x64와 ARM64용이라서 Apple silicon Mac이나 ARM 기반 Windows 노트북에서도 에뮬레이션 없이 Baylee가 돌아가요. x64 빌드는 x86-64-v2 명령어 세트를 써요.
+    테이블은 Bevy 엔진이 Vulkan, Metal, DirectX 위에서 3D로 그려요. 전투선이 선명하고 카드 미리 보기는 즉시 떠요. 데스크톱 빌드는 모두 네이티브예요. Windows와 Linux는 x64와 ARM64용, macOS는 Apple silicon용이라서 Apple silicon Mac이나 ARM 기반 Windows 노트북에서도 에뮬레이션 없이 Baylee가 돌아가요. x64 빌드는 x86-64-v2 명령어 세트를 써요.
 technology-pgo-title = 게임 자체의 프로파일로 최적화
 technology-pgo-body =
     Apple silicon, Windows x64, Linux x64용 빌드는 프로파일 기반 최적화로 컴파일해요. 컴파일러에게 게임이 실제로 어떻게 돌아가는지 보여 주면, 그에 맞게 프로그램을 배치해요. Mac에서는 한 판 전체에 드는 프로세서 시간이 약 7 % 줄었고, Windows에서는 테이블이 한 프레임을 그리는 데 드는 시간이 약 15 % 줄었어요(2026년 11월). 프로파일은 모든 릴리스에 첨부되므로 누구나 같은 프로그램을 다시 빌드할 수 있어요.
@@ -372,7 +372,7 @@ technology-fair-body =
 technology-q1 = Baylee는 무엇으로 만들었나요?
 technology-q1-a = Rust예요. 룰 엔진, Bevy로 만든 3D 클라이언트, 서버, 그리고 이 웹사이트까지요.
 technology-q2 = Baylee는 Apple silicon과 ARM에서 네이티브로 돌아가나요?
-technology-q2-a = 네. x64 빌드와 함께 macOS, Windows, Linux용 네이티브 ARM64 빌드가 있어요.
+technology-q2-a = 네. Windows와 Linux용 x64 빌드와 함께 macOS, Windows, Linux용 네이티브 ARM64 빌드가 있어요.
 technology-q3 = Baylee는 오픈 소스인가요?
 technology-q3-a = 게임은 그래요. 클라이언트, 규칙 엔진, Gateway는 GNU AGPL 3.0을 따라요. Baylee Central과 이 웹사이트의 코드도 GitHub에 공개되어 있어 데이터를 어떻게 다루는지 누구나 확인할 수 있지만, 오픈소스가 아니라 소스 공개(source-available)예요.
 
@@ -411,7 +411,7 @@ features-social-body =
     친구, 내 테이블로의 초대, 귓속말, 그룹·테이블·팀 채팅은 종단간 암호화되고, 공개 로비 채팅도 있어요. 채팅 기록은 암호화되어 백업되므로 새 컴퓨터에서도 이전 컴퓨터에서 멈춘 곳부터 이어 갈 수 있고, 채팅은 이 웹사이트에서도 열려요. 공개 플레이어 페이지에는 랭크 순위와 배지가 나와요.
 features-platform-title = 빠르고, 네이티브이고, 무료
 features-platform-body =
-    Windows, macOS, Linux용 x64·ARM64 네이티브 빌드를 Rust로 만들고 게임 자체의 프로파일로 최적화했어요. 서명된 업데이트는 스스로 설치돼요. 카드 텍스트는 최대 19개 언어를 지원하고, GNU AGPL 3.0의 무료 오픈 소스이며, 광고도 없고 살 것도 없어요. <technology>그 뒤의 기술</technology>.
+    Windows와 Linux용 x64·ARM64 네이티브 빌드와 Apple 칩 Mac용 네이티브 빌드를 Rust로 만들고 게임 자체의 프로파일로 최적화했어요. 서명된 업데이트는 스스로 설치돼요. 카드 텍스트는 최대 19개 언어를 지원하고, GNU AGPL 3.0의 무료 오픈 소스이며, 광고도 없고 살 것도 없어요. <technology>그 뒤의 기술</technology>.
 features-q1 = Baylee는 무료인가요?
 features-q1-a = 네, 완전히요. 유료 벽도 없고, 팩도 없고, 광고도 없고, 잠금 해제할 것도 없어요.
 features-q2 = Baylee를 오프라인으로 플레이할 수 있나요?

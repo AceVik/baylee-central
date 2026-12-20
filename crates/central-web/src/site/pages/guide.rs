@@ -9,9 +9,10 @@ use leptos::prelude::*;
 use serde_json::json;
 
 use super::Built;
+use super::download::{reach, reach_link};
 use crate::data::CardStatus;
 use crate::format;
-use crate::rich::{icon, paragraphs, rich_paragraphs};
+use crate::rich::{icon, paragraphs, rich, rich_paragraphs};
 use crate::site::shell::{Meta, REPOSITORY};
 use crate::site::{Context, Page, icons};
 use crate::words::{self, Lang, Piece};
@@ -736,11 +737,20 @@ pub fn page(cx: &Context<'_>, guide: &Guide) -> Built {
                     </figure>
                 }
             });
+            // which systems there are besides the desktop's changes with the
+            // release and the deployment, so no guide's own words say it
+            let systems = (guide.page == Page::Features && part.id == "platform").then(|| {
+                reach(cx)
+                    .into_iter()
+                    .map(|pieces| view! { <p>{rich(pieces, move |tag| reach_link(lang, tag))}</p> })
+                    .collect_view()
+            });
             view! {
                 <section class="guide-part" aria-labelledby=labelled>
                     <h2 id=id>{(part.heading)(lang)}</h2>
                     {figure}
                     {part.body.draw(lang)}
+                    {systems}
                 </section>
             }
         })

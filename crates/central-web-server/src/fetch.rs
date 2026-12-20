@@ -21,8 +21,8 @@ use central_api::gateway::{GatewayListing, validate_origin};
 use central_api::wire::{Request, Response};
 use central_web::data::{
     Activity, CardStats, CardStatus, Change, DownloadCounts, Downloads, Funding, Gateway, Monthly,
-    Once, Release, ReleaseDownloads, ReleaseFile, ReleaseNote, Repo, SetCoverage, classify,
-    counted,
+    Once, Platform, Release, ReleaseDownloads, ReleaseFile, ReleaseNote, Repo, SetCoverage,
+    classify, counted,
 };
 use central_web::site::Snapshot;
 use serde::Deserialize;
@@ -283,6 +283,13 @@ fn pick(releases: Vec<GhRelease>) -> Option<Release> {
                     signature: beside(&format!("{}.sig", asset.name)),
                 })
             })
+            // The Android package is added to a release already out, with
+            // its checksum and its signature: one without both is still
+            // being added, and waits for the next round.
+            .filter(|file| {
+                file.platform != Platform::AndroidArm64
+                    || (file.checksum.is_some() && file.signature.is_some())
+            })
             .collect();
         if files.is_empty() {
             return None;
@@ -343,13 +350,9 @@ struct SetRow {
 /// that is not plain dropped, and none at all from a file that names more
 /// than a list can hold.
 fn coverage(rows: Vec<SetRow>) -> Vec<SetCoverage> {
-    if rows.len() > SetCoverage::MOST {
-        return Vec::new();
-    }
-    let mut sets: Vec<SetCoverage> = rows
-        .into_iter()
-        .filter_map(|row| {
-            SetCoverage {
+    checked(
+        rows.into_iter()
+            .map(|row| SetCoverage {
                 code: row.code,
                 name: row.name,
                 released: row.released,
@@ -358,10 +361,18 @@ fn coverage(rows: Vec<SetRow>) -> Vec<SetCoverage> {
                 partial: row.partial,
                 never: row.never,
                 total: row.total,
-            }
-            .checked()
-        })
-        .collect();
+            })
+            .collect(),
+    )
+}
+
+/// The sets of either source, GitHub's file or the deployment's fallback
+/// copy of it ([`coverage`]).
+fn checked(sets: Vec<SetCoverage>) -> Vec<SetCoverage> {
+    if sets.len() > SetCoverage::MOST {
+        return Vec::new();
+    }
+    let mut sets: Vec<SetCoverage> = sets.into_iter().filter_map(SetCoverage::checked).collect();
     sets.sort_by(|a, b| {
         b.released
             .cmp(&a.released)
@@ -698,7 +709,10 @@ pub fn fallback(dir: Option<&Path>) -> Snapshot {
     };
     Snapshot {
         release: read(dir, "release.json"),
-        cards: read(dir, "cards.json"),
+        cards: read(dir, "cards.json").map(|cards: CardStatus| CardStatus {
+            sets: checked(cards.sets),
+            ..cards
+        }),
         notes: read(dir, "notes.json"),
         downloads: read(dir, "downloads.json"),
         gateways: read(dir, "gateways.json"),
@@ -1387,7 +1401,7 @@ mod tests {
         }
     }
 
-    /// Every kind of file Baylee's releases had up to 0.4.2, as they named
+    /// Every kind of file Baylee's releases had up to 0.4.4, as they named
     /// them: each client package counts for its system and architecture
     /// (installers, Debian packages, archives and the `-v2` archives
     /// alike), nothing else counts, and "other" stays empty. One invented
@@ -1440,6 +1454,10 @@ mod tests {
                 "baylee-client-{v}-aarch64-unknown-linux-gnu.tar.gz",
                 Platform::LinuxArm64,
             ),
+            (
+                "Baylee-{v}-android-arm64-test.apk",
+                Platform::AndroidArm64,
+            ),
         ]
         .into_iter()
         .map(|(name, platform)| (name.replace("{v}", v), platform))
@@ -1451,6 +1469,8 @@ mod tests {
             format!("baylee-client-{v}-x86_64-pc-windows-msvc.zip.sig"),
             format!("baylee-client-{v}-x86_64-pc-windows-msvc.zip.sha256"),
             format!("Baylee-Setup-{v}-x64.exe.sha256"),
+            format!("Baylee-{v}-android-arm64-test.apk.sha256"),
+            format!("Baylee-{v}-android-arm64-test.apk.sig"),
             format!("baylee-client-{v}-aarch64-apple-darwin.zip.minisig"),
             "client-aarch64-apple-darwin-5d1a31523260e41a7b8fd21db35c2d4b838e61e5.profdata".into(),
             "client-x86_64-pc-windows-msvc-5d1a31523260e41a7b8fd21db35c2d4b838e61e5.profdata.sha256"
@@ -1490,8 +1510,34 @@ mod tests {
         assert_eq!(counts.os(Os::Windows), 15);
         assert_eq!(counts.os(Os::Mac), 40);
         assert_eq!(counts.os(Os::Linux), 98);
+        assert_eq!(counts.of(Platform::AndroidArm64), 18);
+        assert_eq!(counts.os(Os::Android), 18);
         assert_eq!(counts.other, 7);
-        assert_eq!(counts.total(), (1..=17).sum::<u64>() + 7);
+        assert_eq!(counts.total(), (1..=18).sum::<u64>() + 7);
+    }
+
+    /// The Android package joins a release that is out already: until it,
+    /// its checksum and its signature are all there, the release offers what
+    /// it had, and from then on the package with them.
+    #[test]
+    fn the_android_package_is_offered_once_it_and_what_checks_it_are_there() {
+        let apk = "Baylee-0.4.4-beta.o1-android-arm64-test.apk";
+        let (sum, sig) = (format!("{apk}.sha256"), format!("{apk}.sig"));
+        let setup = ("Baylee-Setup-0.4.4-beta.o1-x64.exe", 0);
+        let offered = |files: &[(&str, u64)]| {
+            let release = pick(vec![listed("v0.4.4-beta.o1", files)]).expect("a release");
+            assert!(release.best(Platform::WindowsX64).is_some());
+            release.best(Platform::AndroidArm64).cloned()
+        };
+        assert_eq!(offered(&[setup]), None);
+        assert_eq!(offered(&[setup, (apk, 0)]), None);
+        assert_eq!(offered(&[setup, (apk, 0), (&sum, 0)]), None);
+        let file = offered(&[setup, (apk, 0), (&sum, 0), (&sig, 0)]).expect("the package");
+        assert_eq!(file.name, apk);
+        let at = |name: &str| format!("{DOWNLOADS}v0.4.4-beta.o1/{name}");
+        assert_eq!(file.url, at(apk));
+        assert_eq!(file.checksum, Some(at(&sum)));
+        assert_eq!(file.signature, Some(at(&sig)));
     }
 
     /// The counts are Baylee's client releases alone: tagged `v…`, not

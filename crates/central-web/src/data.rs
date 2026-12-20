@@ -13,23 +13,32 @@ pub enum Platform {
     WindowsArm64,
     /// macOS on Apple silicon.
     MacArm64,
-    /// macOS on an Intel processor.
+    /// macOS on an Intel processor: no release after Baylee 0.4.3 has a file
+    /// for it ([`LAST_INTEL_MAC`]). It stays for the downloads counted.
     MacX64,
     /// Linux on x86-64.
     LinuxX64,
     /// Linux on ARM64.
     LinuxArm64,
+    /// Android on 64-bit ARM: the test version, since Baylee 0.4.4.
+    AndroidArm64,
 }
 
+/// The last release that runs on a Mac with an Intel processor (Baylee
+/// `docs/releasing.md` §"No Intel Mac package"); its tag.
+pub const LAST_INTEL_MAC: &str = "v0.4.3-beta.o1";
+
 impl Platform {
-    /// Every platform, in the order the download page lists them.
-    pub const ALL: [Platform; 6] = [
+    /// Every platform, in the order the counts keep them (a new one goes at
+    /// the end).
+    pub const ALL: [Platform; 7] = [
         Platform::WindowsX64,
         Platform::WindowsArm64,
         Platform::MacArm64,
         Platform::MacX64,
         Platform::LinuxX64,
         Platform::LinuxArm64,
+        Platform::AndroidArm64,
     ];
 
     /// A stable identifier for anchors and tests: `windows-x64`, `mac-arm64`.
@@ -42,6 +51,7 @@ impl Platform {
             Platform::MacX64 => "mac-x64",
             Platform::LinuxX64 => "linux-x64",
             Platform::LinuxArm64 => "linux-arm64",
+            Platform::AndroidArm64 => "android-arm64",
         }
     }
 
@@ -55,6 +65,7 @@ impl Platform {
             Platform::MacX64 => 3,
             Platform::LinuxX64 => 4,
             Platform::LinuxArm64 => 5,
+            Platform::AndroidArm64 => 6,
         }
     }
 
@@ -65,7 +76,15 @@ impl Platform {
             Platform::WindowsX64 | Platform::WindowsArm64 => Os::Windows,
             Platform::MacArm64 | Platform::MacX64 => Os::Mac,
             Platform::LinuxX64 | Platform::LinuxArm64 => Os::Linux,
+            Platform::AndroidArm64 => Os::Android,
         }
+    }
+
+    /// Whether the site offers a download for it: every platform but the
+    /// Intel Mac, whose last files stay with the release that has them.
+    #[must_use]
+    pub const fn offered(self) -> bool {
+        !matches!(self, Platform::MacX64)
     }
 }
 
@@ -78,12 +97,15 @@ pub enum Os {
     Mac,
     /// Linux.
     Linux,
+    /// Android.
+    Android,
 }
 
 /// What kind of file a release asset is, in the order offered.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum Kind {
-    /// An installer (`.exe`, `.dmg`, `.AppImage`).
+    /// An installer (`.exe`, `.dmg`, `.AppImage`), or Android's app file
+    /// (`.apk`).
     Installer,
     /// A Debian package.
     Deb,
@@ -104,7 +126,15 @@ pub fn classify(name: &str) -> Option<(Platform, Kind)> {
             .and_then(|rest| rest.strip_suffix(suffix))
             .is_some_and(|middle| !middle.is_empty() && middle.bytes().all(version_byte))
     };
-    let rules: [(&str, &str, Platform, Kind); 13] = [
+    let rules: [(&str, &str, Platform, Kind); 14] = [
+        // added to a release hours after the others, or not at all
+        // (Baylee `docs/mobile.md` §"The Android package of a release")
+        (
+            "Baylee-",
+            "-android-arm64-test.apk",
+            Platform::AndroidArm64,
+            Kind::Installer,
+        ),
         (
             "Baylee-Setup-",
             "-x64.exe",
@@ -183,7 +213,7 @@ fn version_byte(byte: u8) -> bool {
     byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-' | b'+')
 }
 
-/// Where a release file's downloads are counted: one of the six platforms,
+/// Where a release file's downloads are counted: one of the platforms,
 /// or "other" for a client package whose name says no platform the site
 /// knows (a new kind of file, to be named here once it appears).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -247,7 +277,7 @@ pub fn counted(name: &str) -> Option<Counted> {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DownloadCounts {
     /// Per platform, in [`Platform::ALL`]'s order.
-    pub platforms: [u64; 6],
+    pub platforms: [u64; 7],
     /// Client packages for no platform the site can name ([`Counted::Other`]).
     pub other: u64,
 }
@@ -372,17 +402,18 @@ impl Release {
     pub fn best(&self, platform: Platform) -> Option<&ReleaseFile> {
         self.files
             .iter()
-            .filter(|file| file.platform == platform)
+            .filter(|file| file.platform == platform && platform.offered())
             .min_by_key(|file| file.kind)
     }
 
-    /// Every file for `platform`, in the order offered.
+    /// Every file for `platform`, in the order offered (none for one the
+    /// site does not offer, [`Platform::offered`]).
     #[must_use]
     pub fn for_platform(&self, platform: Platform) -> Vec<&ReleaseFile> {
         let mut files: Vec<&ReleaseFile> = self
             .files
             .iter()
-            .filter(|file| file.platform == platform)
+            .filter(|file| file.platform == platform && platform.offered())
             .collect();
         files.sort_by_key(|file| file.kind);
         files
@@ -398,7 +429,8 @@ pub struct Machine {
     pub platform: Option<Platform>,
     /// The architecture was read (client hints), not assumed.
     pub sure: bool,
-    /// A phone or tablet: the client does not run there.
+    /// A phone or tablet. On Android `platform` names the test version, on an
+    /// iPhone or iPad there is none.
     pub mobile: bool,
 }
 
@@ -416,7 +448,12 @@ pub fn machine(
         |value: Option<&str>| value.map(|v| v.trim().trim_matches('"').to_ascii_lowercase());
     let (hint_os, hint_arch, hint_bits) = (unquote(platform), unquote(arch), unquote(bitness));
     let ua = agent.to_ascii_lowercase();
-    let mobile = ua.contains("android")
+    let android = match hint_os.as_deref() {
+        Some(os) => os == "android",
+        None => ua.contains("android"),
+    };
+    let mobile = android
+        || ua.contains("android")
         || ua.contains("iphone")
         || ua.contains("ipad")
         || ua.contains("ipod");
@@ -424,7 +461,9 @@ pub fn machine(
         Some("windows") => Some(Os::Windows),
         Some("macos") => Some(Os::Mac),
         Some("linux") => Some(Os::Linux),
-        Some("android" | "ios" | "chrome os" | "chromeos") => None,
+        Some("android") => Some(Os::Android),
+        Some("ios" | "chrome os" | "chromeos") => None,
+        _ if android => Some(Os::Android),
         _ if mobile || ua.contains("cros") => None,
         _ if ua.contains("windows") => Some(Os::Windows),
         _ if ua.contains("mac os x") || ua.contains("macintosh") => Some(Os::Mac),
@@ -437,7 +476,7 @@ pub fn machine(
         _ => None,
     };
     let ua_arm = ua.contains("arm64") || ua.contains("aarch64");
-    let mobile = mobile || matches!(hint_os.as_deref(), Some("android" | "ios"));
+    let mobile = mobile || hint_os.as_deref() == Some("ios");
     let (platform, sure) = match (os, hinted) {
         (Some(Os::Windows), Some(arm)) => (
             Some(if arm {
@@ -481,10 +520,12 @@ pub fn machine(
             }),
             ua.contains("x86_64") || ua_arm,
         ),
+        // the one build there is; a browser seldom names the processor
+        (Some(Os::Android), _) => (Some(Platform::AndroidArm64), false),
         (None, _) => (None, false),
     };
     Machine {
-        platform: if mobile { None } else { platform },
+        platform: platform.filter(|platform| !mobile || platform.os() == Os::Android),
         sure,
         mobile,
     }
@@ -1252,6 +1293,15 @@ mod tests {
             ("Baylee-0.2.0-x86_64-v2.AppImage", None),
             ("baylee_0.2.0_amd64-v2.deb", None),
             ("Baylee-Setup-0.2.0-x64-v2.exe", None),
+            (
+                "Baylee-0.4.4-beta.o1-android-arm64-test.apk",
+                Some((Platform::AndroidArm64, Kind::Installer)),
+            ),
+            ("Baylee-0.4.4-beta.o1-android-arm64-test.apk.sha256", None),
+            ("Baylee-0.4.4-beta.o1-android-arm64-test.apk.sig", None),
+            ("Baylee--android-arm64-test.apk", None),
+            ("Baylee-0.4.4-android-arm64.apk", None),
+            ("Baylee-0.4.4-android-x86_64-test.apk", None),
             ("Baylee-Setup--x64.exe", None),
             ("Baylee-Setup-1 2-x64.exe", None),
             ("evil-Baylee-0.2.0-aarch64.dmg", None),
@@ -1296,14 +1346,46 @@ mod tests {
             Some(Platform::WindowsX64)
         );
         let android = "Mozilla/5.0 (Linux; Android 15; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Mobile Safari/537.36";
+        let test_version = Machine {
+            platform: Some(Platform::AndroidArm64),
+            sure: false,
+            mobile: true,
+        };
+        // a phone, a tablet (no "Mobile" in its agent), Firefox, and Chrome
+        // asked for the desktop's site, whose hint still says what it is
+        let tablet = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36";
+        let firefox = "Mozilla/5.0 (Android 15; Mobile; rv:140.0) Gecko/140.0 Firefox/140.0";
+        for agent in [android, tablet, firefox] {
+            assert_eq!(machine(agent, None, None, None), test_version, "{agent}");
+        }
         assert_eq!(
-            machine(android, None, None, None),
-            Machine {
-                platform: None,
-                sure: false,
-                mobile: true
-            }
+            machine(android, Some("\"Android\""), Some("\"\""), None),
+            test_version
         );
+        assert_eq!(
+            machine(
+                "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36",
+                Some("\"Android\""),
+                None,
+                None
+            ),
+            test_version
+        );
+        // an iPhone and an iPad are phones and tablets nothing is made for
+        for agent in [
+            "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
+            "Mozilla/5.0 (iPad; CPU OS 16_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.6 Mobile/15E148 Safari/604.1",
+        ] {
+            assert_eq!(
+                machine(agent, None, None, None),
+                Machine {
+                    platform: None,
+                    sure: false,
+                    mobile: true
+                },
+                "{agent}"
+            );
+        }
         let linux = "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0";
         assert_eq!(
             machine(linux, None, None, None),
@@ -1313,6 +1395,37 @@ mod tests {
                 mobile: false
             }
         );
+    }
+
+    /// No release after 0.4.3 has a file for an Intel Mac, and the site
+    /// offers none of an older release's either: such a Mac is led to the
+    /// last release that runs there.
+    #[test]
+    fn an_intel_mac_is_offered_no_file() {
+        let name = "Baylee-0.4.3-beta.o1-x86_64.dmg";
+        let (platform, kind) = classify(name).expect("a file the counts know");
+        assert_eq!(platform, Platform::MacX64);
+        let release = Release {
+            tag: LAST_INTEL_MAC.into(),
+            page: String::new(),
+            date: String::new(),
+            prerelease: true,
+            files: vec![ReleaseFile {
+                name: name.into(),
+                platform,
+                kind,
+                size: 1,
+                url: String::new(),
+                checksum: None,
+                signature: None,
+            }],
+        };
+        assert!(release.best(Platform::MacX64).is_none());
+        assert!(release.for_platform(Platform::MacX64).is_empty());
+        for platform in Platform::ALL {
+            assert_eq!(platform.offered(), platform != Platform::MacX64);
+            assert_eq!(Platform::ALL[platform.index()], platform);
+        }
     }
 
     #[test]

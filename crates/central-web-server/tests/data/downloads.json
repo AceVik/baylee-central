@@ -1,7 +1,7 @@
 {
   "releases": [
-    {"tag": "v0.2.0-beta.o1", "date": "2026-11-08", "counts": {"platforms": [1234, 56, 789, 12, 345, 6], "other": 0}},
-    {"tag": "v0.1.9-beta.o2", "date": "2026-10-30", "counts": {"platforms": [2100, 40, 900, 30, 410, 9], "other": 0}},
-    {"tag": "v0.1.9-beta.o1", "date": "2026-10-22", "counts": {"platforms": [700, 4, 300, 9, 120, 1], "other": 0}}
+    {"tag": "v0.2.0-beta.o1", "date": "2026-11-08", "counts": {"platforms": [1234, 56, 789, 12, 345, 6, 0], "other": 0}},
+    {"tag": "v0.1.9-beta.o2", "date": "2026-10-30", "counts": {"platforms": [2100, 40, 900, 30, 410, 9, 0], "other": 0}},
+    {"tag": "v0.1.9-beta.o1", "date": "2026-10-22", "counts": {"platforms": [700, 4, 300, 9, 120, 1, 0], "other": 0}}
   ]
 }

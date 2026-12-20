@@ -2103,6 +2103,7 @@ fn a_page_is_a_pure_function_of_what_it_is_rendered_from() {
                             data: &data,
                             machine,
                             verification: Some("synthetic-value"),
+                            browser: false,
                         },
                     )
                 };
@@ -2293,6 +2294,7 @@ fn the_goal_s_card_draws_only_what_is_known() {
                 data: &data,
                 machine: machine("", None, None, None),
                 verification: None,
+                browser: false,
             },
         )
     };
@@ -2344,6 +2346,7 @@ fn central_s_figures_are_drawn_as_they_come() {
                 data: &data,
                 machine: machine("", None, None, None),
                 verification: None,
+                browser: false,
             },
         )
     };

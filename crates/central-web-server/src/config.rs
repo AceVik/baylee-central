@@ -38,6 +38,13 @@ pub struct Config {
     /// state directory by default.
     #[serde(default)]
     pub views: Option<PathBuf>,
+    /// Offer Baylee in the browser (`https://gateway.baylee.app`): the
+    /// button, its section on the download page, the question in the FAQ and
+    /// the structured data. Off until the operator turns it on, once a
+    /// player can sign in there (docs/operations.md §"The server-rendered
+    /// website").
+    #[serde(default)]
+    pub browser: bool,
 }
 
 fn yes() -> bool {
@@ -119,6 +126,7 @@ impl Config {
             fallback,
             verification: None,
             views: None,
+            browser: false,
         }
     }
 
@@ -203,6 +211,24 @@ mod tests {
             config().central_site(),
             ("127.0.0.1:28792".into(), "http://127.0.0.1:28792".into())
         );
+    }
+
+    /// The browser's Baylee is offered only where the document says so in so
+    /// many words; what is neither `true` nor `false` stops the start.
+    #[test]
+    fn the_browser_is_offered_only_when_asked_for() {
+        let read = |more: &str| {
+            serde_json::from_str::<Config>(&format!(
+                r#"{{"listen":"127.0.0.1:1","origin":"https://baylee.app","site":"s"{more}}}"#
+            ))
+        };
+        assert!(!read("").expect("a document").browser);
+        assert!(!read(r#","browser":false"#).expect("a document").browser);
+        assert!(read(r#","browser":true"#).expect("a document").browser);
+        for other in [r#""true""#, "1", "null"] {
+            assert!(read(&format!(r#","browser":{other}"#)).is_err(), "{other}");
+        }
+        assert!(!config().browser);
     }
 
     #[test]

@@ -4,6 +4,7 @@ use leptos::prelude::*;
 use serde_json::json;
 
 use super::Built;
+use super::download::{reach, reach_link};
 use super::home::{
     contact_columns, gateway_card, gateway_columns, gateway_totals, newest, recommended,
 };
@@ -230,9 +231,28 @@ fn text(message: &'static str) -> Vec<Piece> {
     }]
 }
 
-/// The questions, each with its answer and the answer's links.
-fn questions(lang: Lang) -> Vec<(&'static str, Vec<Piece>)> {
-    vec![
+/// Sentences as one answer, with a space between them in the languages
+/// that write one.
+fn sentences(lang: Lang, all: Vec<Vec<Piece>>) -> Vec<Piece> {
+    let space = !matches!(lang, Lang::Ja | Lang::ZhHans | Lang::ZhHant);
+    let mut out: Vec<Piece> = Vec::new();
+    for pieces in all {
+        if space && !out.is_empty() {
+            out.extend(text(" "));
+        }
+        out.extend(pieces);
+    }
+    out
+}
+
+/// The questions, each with its answer and the answer's links. The one on
+/// the systems says what the site offers now, and playing in the browser is
+/// asked only where it is offered ([`Context::browser`]).
+fn questions(cx: &Context<'_>) -> Vec<(&'static str, Vec<Piece>)> {
+    let lang = cx.lang;
+    let mut systems = vec![words::faq_systems_a(lang)];
+    systems.extend(reach(cx));
+    let mut all = vec![
         (words::faq_what_q(lang), text(words::faq_what_a(lang))),
         (words::faq_cost_q(lang), text(words::faq_cost_a(lang))),
         (
@@ -250,10 +270,18 @@ fn questions(lang: Lang) -> Vec<(&'static str, Vec<Piece>)> {
         (words::faq_security_q(lang), words::faq_security_a(lang)),
         (words::faq_password_q(lang), words::faq_password_a(lang)),
         (words::faq_gateway_q(lang), words::faq_gateway_a(lang)),
-        (words::faq_systems_q(lang), text(words::faq_systems_a(lang))),
+        (words::faq_systems_q(lang), sentences(lang, systems)),
         (words::faq_open_q(lang), text(words::faq_open_a(lang))),
         (words::faq_bug_q(lang), words::faq_bug_a(lang)),
-    ]
+    ];
+    if cx.browser {
+        let after = all
+            .iter()
+            .position(|(question, _)| *question == words::faq_systems_q(lang))
+            .map_or(all.len(), |at| at + 1);
+        all.insert(after, (words::faq_browser_q(lang), words::faq_browser_a(lang)));
+    }
+    all
 }
 
 pub fn faq(cx: &Context<'_>) -> Built {
@@ -267,9 +295,9 @@ pub fn faq(cx: &Context<'_>) -> Built {
         "gateways" => Some(Page::Gateways.path(lang)),
         "contact" => Some(Page::Contact.path(lang)),
         "reset" => Some(Page::Reset.path(lang)),
-        _ => None,
+        _ => reach_link(lang, tag),
     };
-    let all = questions(lang);
+    let all = questions(cx);
     let entities: Vec<serde_json::Value> = all
         .iter()
         .map(|(question, answer)| {

@@ -457,6 +457,10 @@ pub struct Context<'a> {
     pub machine: Machine,
     /// A search-console verification value from the deployment, if any.
     pub verification: Option<&'a str>,
+    /// Whether the site offers Baylee in the browser: everything that
+    /// promises it hangs on this one switch of the deployment (`browser` in
+    /// `web.json`), off unless the operator turns it on.
+    pub browser: bool,
 }
 
 /// Renders `page` to a complete HTML document.

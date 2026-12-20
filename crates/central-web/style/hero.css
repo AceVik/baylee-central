@@ -911,6 +911,64 @@ body:has(dialog[open]) .wave {
   font-size: 0.86rem;
 }
 
+/* What a test version is, right below its button and on its card: on a
+   ground of its own, so that it reads over the painting too. */
+.dl-test {
+  display: grid;
+  gap: 0.3rem;
+  max-inline-size: 36rem;
+  margin-block: 0.35rem;
+  padding: 0.75rem 1rem 0.85rem;
+  border: 1px solid color-mix(in srgb, var(--gold) 55%, var(--edge));
+  border-radius: var(--radius-md);
+  background: var(--panel-solid);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 0.92rem;
+  line-height: 1.5;
+  text-align: start;
+}
+
+.dl-test p {
+  margin: 0;
+}
+
+.dl-test .dl-test-tag {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--title);
+  font-weight: 700;
+}
+
+.dl-test-tag .icon {
+  flex: none;
+  inline-size: 1.05rem;
+  block-size: 1.05rem;
+  color: var(--gold);
+}
+
+/* where else Baylee runs: small buttons in a row below the big one */
+.dl-elsewhere {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem 0.7rem;
+  margin: 0.3rem 0 0;
+}
+
+.menu-group-name > .icon:not(.os) {
+  inline-size: 1rem;
+  block-size: 1rem;
+  color: var(--gold);
+}
+
+.dl-item > .icon {
+  flex: none;
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+
 .sep {
   margin-inline: 0.35em;
   color: var(--ink-faint);

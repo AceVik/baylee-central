@@ -59,6 +59,7 @@ fn page(page: Page, lang: Lang, downloads: Option<Downloads>) -> String {
             data: &data,
             machine: machine("", None, None, None),
             verification: None,
+            browser: false,
         },
     )
 }

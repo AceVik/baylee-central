@@ -44,8 +44,8 @@ pub struct App {
 /// start page, the download and the account's overview depend on the
 /// visitor's machine ([`varies`]); every other page is kept once per
 /// language. Some forty pages in eleven languages, and those three for
-/// each of the at most 28 machines told apart (seven platforms, read or
-/// assumed, phone or not), are about 1,360 pages and 55 MB: both bounds
+/// each of the at most 32 machines told apart (seven platforms or none, read
+/// or assumed, phone or not), are about 1,500 pages and 61 MB: both bounds
 /// hold every page there can be, so no request can
 /// fill the table with rare pages and leave the common ones to be rendered
 /// each time. Past either bound a page is rendered for its request and not
@@ -75,7 +75,7 @@ type ByMachine = Vec<(Machine, Arc<Rendered>)>;
 
 /// The pages rendered from one snapshot of the data. A page is a pure
 /// function of itself, its language, the visitor's machine, the data and
-/// the settings (origin, assets, verification: fixed for the process), so
+/// the settings (origin, assets, verification, browser: fixed for the process), so
 /// each is rendered once per snapshot. A new snapshot is a new `Arc`
 /// (`fetch.rs`), and finding one drops every page rendered from the old.
 #[derive(Default)]
@@ -325,6 +325,7 @@ fn page(app: &App, headers: &HeaderMap, page: Page, lang: Lang) -> Response {
             data: &data,
             machine,
             verification: app.config.verification.as_deref(),
+            browser: app.config.browser,
         };
         let body = Bytes::from(site::render(page, &cx));
         let rendered = Arc::new(Rendered {
