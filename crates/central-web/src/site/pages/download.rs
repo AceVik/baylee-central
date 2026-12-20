@@ -749,6 +749,8 @@ fn arch_block(
     if files.is_empty() {
         return None;
     }
+    // Android's card is the anchor, not the file in it
+    let anchor = (platform != Platform::AndroidArm64).then(|| platform.slug());
     let yours = cx.machine.platform == Some(platform);
     let mark = yours.then(|| view! { <span class="mine-tag">{words::dl_yours(lang)}</span> });
     let level = cpu_level(platform)
@@ -758,7 +760,7 @@ fn arch_block(
         .map(|file| file_row(lang, file))
         .collect::<Vec<_>>();
     Some(view! {
-        <div class="arch" id=platform.slug() class:mine=yours>
+        <div class="arch" id=anchor class:mine=yours>
             <h4 class="arch-name">
                 <span>{arch(platform)}</span>
                 {level}
@@ -791,8 +793,9 @@ fn platforms(cx: &Context<'_>, release: &Release) -> impl IntoView + use<> {
             // the three of the desktop stand side by side; a test version
             // takes a row of its own, its words beside its steps
             let wide = system.note.is_some();
-            // where its file would be named, so that a link finds the card
-            let coming = (wide && blocks.is_empty()).then(|| Platform::AndroidArm64.slug());
+            // a link to the test version arrives at the whole card, where what
+            // it is stands above its file
+            let anchor = wide.then(|| Platform::AndroidArm64.slug());
             let body = match (blocks.is_empty(), wide) {
                 (false, _) => view! { <div class="archs">{blocks}</div> }.into_any(),
                 // its note says why
@@ -815,7 +818,7 @@ fn platforms(cx: &Context<'_>, release: &Release) -> impl IntoView + use<> {
                 }
             });
             view! {
-                <li id=coming class="plat glass reveal" class:mine=yours class:plat-wide=wide>
+                <li id=anchor class="plat glass reveal" class:mine=yours class:plat-wide=wide>
                     <div class="plat-main">
                         <h3 class="plat-name">
                             {system.mark}
