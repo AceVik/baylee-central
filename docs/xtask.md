@@ -301,8 +301,7 @@ is served by `central-web` from `target/site/`, which this task writes:
   `crates/central-web/src/site/pages/shots.rs`: a place on the start page or
   the features page names what may stand there, best first, and shows the
   first one the build has, so a new picture needs its files under that name
-  and its alt text (`shot-…-alt` in `locales/*/home.ftl`). `combat`,
-  `ranked` and `sleeves-playmats` wait for their files. The card status is
+  and its alt text (`shot-…-alt` in `locales/*/home.ftl`). The card status is
   only what the site shows until GitHub has answered: deployed, the server
   reads `sets.json` at the newest release's tag every ten minutes.
   Both carry Wizards' material and never enter this repository.

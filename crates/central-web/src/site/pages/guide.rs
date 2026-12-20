@@ -10,7 +10,7 @@ use serde_json::json;
 
 use super::Built;
 use super::download::{reach, reach_link};
-use super::shots;
+use super::shots::{self, Arrives};
 use crate::data::CardStatus;
 use crate::format;
 use crate::rich::{icon, paragraphs, rich, rich_paragraphs};
@@ -700,8 +700,8 @@ fn figure_of(page: Page, part: &str) -> Option<&'static super::Art> {
     }
 }
 
-/// The recordings of a part that the build has, each with the card images'
-/// credit where it shows any: the first stands under the part's heading,
+/// The recordings of a part that the build has, each with its note and the
+/// card images' credit where it has or shows any: the first stands under the part's heading,
 /// the others after its words.
 fn recordings(cx: &Context<'_>, page: Page, part: &str) -> Vec<AnyView> {
     if page != Page::Features {
@@ -712,13 +712,17 @@ fn recordings(cx: &Context<'_>, page: Page, part: &str) -> Vec<AnyView> {
         .iter()
         .filter_map(|place| shots::at(place, cx.assets))
         .map(|shot| {
-            let credit = shot.cards.then(|| {
-                view! { <figcaption class="small shots-credit">{words::shots_credit(lang)}</figcaption> }
+            let note = shot.note.map(|note| view! { <span>{note(lang)}</span> });
+            let credit = shot
+                .cards
+                .then(|| view! { <span>{words::shots_credit(lang)}</span> });
+            let caption = (note.is_some() || credit.is_some()).then(|| {
+                view! { <figcaption class="small shots-credit">{note}{credit}</figcaption> }
             });
             view! {
                 <figure class="guide-figure">
-                    {shot.picture(cx.assets, lang, GUIDE_FIGURE_SIZES, Some("guide-shot"), false)}
-                    {credit}
+                    {shot.picture(cx.assets, lang, GUIDE_FIGURE_SIZES, Some("guide-shot"), Arrives::Lazily)}
+                    {caption}
                 </figure>
             }
             .into_any()

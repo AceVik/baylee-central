@@ -853,6 +853,12 @@
   margin: 0;
 }
 
+/* a word on the recording, right below it */
+.news-body .shot-note {
+  margin-block-start: -0.45rem;
+  color: var(--ink-faint);
+}
+
 .news-more {
   display: inline-flex;
   align-items: center;

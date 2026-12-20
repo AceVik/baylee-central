@@ -529,6 +529,39 @@ fn a_place_takes_its_new_recording_as_soon_as_the_build_has_it() {
     );
 }
 
+/// The sleeves and playmats in their recording were made for it and nobody
+/// can earn them: a line below the picture says so, in every language, on
+/// the start page and on the features page, and only where the picture is.
+#[test]
+fn the_example_designs_are_called_examples_wherever_they_are_shown() {
+    let with = build_with(&["sleeves-playmats"]);
+    for lang in Lang::ALL {
+        let note = words::shot_sleeves_note(lang);
+        let html = start_page(lang, &with);
+        let band = part(&html, "id=\"new\"", "</section>");
+        assert_eq!(band.matches(note).count(), 1, "{lang:?}");
+        // after the picture and before the card's own words
+        let picture = band.find("shot-sleeves-playmats").expect("the recording");
+        let said = band.find(note).expect("the note");
+        let title = band
+            .find(words::new_cosmetics_title(lang))
+            .expect("the card's title");
+        assert!(picture < said && said < title, "{lang:?}");
+        // no card is in it, and so no credit is owed
+        assert!(!band.contains(words::shots_credit(lang)), "{lang:?}");
+        assert!(
+            !start_page(lang, &Assets::default()).contains(note),
+            "{lang:?}"
+        );
+    }
+    let note = words::shot_sleeves_note(Lang::En);
+    let page = features_page(&with);
+    let table = part_of(&page, "id=\"features-table\"", "</section>");
+    let caption = part(table, "<figcaption", "</figcaption>");
+    assert!(caption.contains(note), "{caption}");
+    assert!(!features_page(&Assets::default()).contains(note));
+}
+
 /// Every recording of the features page is sized, fetched once it comes
 /// near, still for a reader who asked for less motion, whole, and credited
 /// where it shows card images.
@@ -540,7 +573,7 @@ fn the_features_page_s_recordings_keep_the_rules() {
         "ranked",
         "sleeves-playmats",
     ]));
-    for (name, credited) in [("table", 2), ("decks", 1), ("ranked", 1)] {
+    for (name, credited) in [("table", 1), ("decks", 1), ("ranked", 0)] {
         let section = part_of(&page, &format!("id=\"features-{name}\""), "</section>");
         assert_eq!(
             section.matches(words::shots_credit(Lang::En)).count(),
@@ -609,38 +642,12 @@ fn sources(html: &str) -> Vec<(String, String, String, String)> {
 /// the same name. Both widths of both, for the hero and the news alike.
 #[test]
 fn a_loop_comes_first_under_its_motion_condition_and_the_poster_after_it() {
-    let loops = [
-        "media/shot-hero-640.webp",
-        "media/shot-hero-1200.webp",
-        "media/shot-hero-640.avif",
-        "media/shot-hero-1200.avif",
-        "media/shot-adventure-640.webp",
-        "media/shot-adventure-1200.webp",
-        "media/shot-adventure-640.avif",
-        "media/shot-adventure-1200.avif",
-        "media/shot-table-entrance-640.webp",
-        "media/shot-table-entrance-1200.webp",
-        "media/shot-table-entrance-640.avif",
-        "media/shot-table-entrance-1200.avif",
-        "media/shot-sleeves-playmats-640.webp",
-        "media/shot-sleeves-playmats-1200.webp",
-        "media/shot-sleeves-playmats-640.avif",
-        "media/shot-sleeves-playmats-1200.avif",
-    ];
-    let html = start_page(Lang::En, &assets(&loops));
+    let assets = build_with(&["hero", "sleeves-playmats"]);
+    let html = start_page(Lang::En, &assets);
     let hero = part(&html, "<figure class=\"hero-shot\">", "</figure>");
-    let band = part(&html, "id=\"new\"", "</section>");
-    let pictures: Vec<&str> = band
-        .match_indices("<picture")
-        .map(|(at, _)| &band[at..])
-        .collect();
-    assert_eq!(pictures.len(), 3, "{band}");
-    for (picture, name) in [
-        (hero, "hero"),
-        (pictures[0], "adventure"),
-        (pictures[1], "table-entrance"),
-        (pictures[2], "sleeves-playmats"),
-    ] {
+    let features = features_page(&assets);
+    let table = part_of(&features, "id=\"features-table\"", "</section>");
+    for (picture, name) in [(hero, "hero"), (table, "sleeves-playmats")] {
         let found = sources(picture);
         assert_eq!(found.len(), 2, "{name}: {found:?}");
         let (tag, kind, media, set) = &found[0];
@@ -650,22 +657,10 @@ fn a_loop_comes_first_under_its_motion_condition_and_the_poster_after_it() {
             "{name}"
         );
         assert_eq!(media, "(prefers-reduced-motion: no-preference)", "{name}");
-        assert_eq!(
-            set,
-            &format!(
-                "/assets/media/shot-{name}-640.avif 640w, /assets/media/shot-{name}-1200.avif 1200w"
-            ),
-            "{name}"
-        );
+        assert_eq!(set, &both_widths(name, "avif"), "{name}");
         let (tag, _, _, set) = &found[1];
         assert_eq!(tag, "img", "{name}");
-        assert_eq!(
-            set,
-            &format!(
-                "/assets/media/shot-{name}-640.webp 640w, /assets/media/shot-{name}-1200.webp 1200w"
-            ),
-            "{name}"
-        );
+        assert_eq!(set, &both_widths(name, "webp"), "{name}");
     }
     // nothing of the loops is preloaded: the painting is the one picture
     assert_eq!(html.matches("rel=\"preload\" as=\"image\"").count(), 1);
@@ -674,4 +669,48 @@ fn a_loop_comes_first_under_its_motion_condition_and_the_poster_after_it() {
             "rel=\"preload\" as=\"image\" type=\"image/avif\" imagesrcset=\"/assets/media"
         )
     );
+}
+
+/// The news' pictures hold their posters alone, which is what a visitor
+/// without scripts keeps; the loops' addresses stand beside them, for
+/// `home.ts` to offer shortly before a card comes into view.
+#[test]
+fn the_news_loops_wait_beside_their_posters() {
+    let names = ["adventure", "table-entrance", "sleeves-playmats"];
+    let html = start_page(Lang::En, &build_with(&names));
+    let band = part(&html, "id=\"new\"", "</section>");
+    let pictures: Vec<&str> = band
+        .match_indices("<picture")
+        .map(|(at, _)| &band[at..])
+        .collect();
+    assert_eq!(pictures.len(), names.len(), "{band}");
+    for (picture, name) in pictures.into_iter().zip(names) {
+        let found = sources(picture);
+        assert_eq!(found.len(), 1, "{name}: {found:?}");
+        assert_eq!(found[0].0, "img", "{name}");
+        assert_eq!(found[0].3, both_widths(name, "webp"), "{name}");
+        let tag = &picture[..picture.find('>').expect("the tag's end")];
+        assert_eq!(
+            attribute(tag, "data-movings"),
+            both_widths(name, "avif"),
+            "{name}"
+        );
+        assert!(img(picture).contains("loading=\"lazy\""), "{name}");
+    }
+    // a build with the posters alone has nothing to wait for
+    let posters = assets(&[
+        "media/shot-adventure-640.webp",
+        "media/shot-adventure-1200.webp",
+    ]);
+    let html = start_page(Lang::En, &posters);
+    let band = part(&html, "id=\"new\"", "</section>");
+    assert!(band.contains("<picture class=\"news-shot\">"), "{band}");
+    assert!(!band.contains("data-movings"), "{band}");
+}
+
+/// A recording's two files of one kind as a `srcset` names them.
+fn both_widths(name: &str, kind: &str) -> String {
+    format!(
+        "/assets/media/shot-{name}-640.{kind} 640w, /assets/media/shot-{name}-1200.{kind} 1200w"
+    )
 }
