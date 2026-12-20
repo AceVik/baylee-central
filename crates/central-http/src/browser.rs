@@ -121,6 +121,14 @@ pub(crate) trait Accounts: super::ws::PushPeer + Send + Sync + 'static {
         seen: Seen,
     ) -> impl Future<Output = Result<BrowserReply, Error>> + Send;
 
+    /// End the website session that the access cookie or the refresh cookie names.
+    fn sign_out(
+        &self,
+        access: Option<&Token>,
+        refresh: Option<&Token>,
+        place: Place,
+    ) -> impl Future<Output = Result<BrowserReply, Error>> + Send;
+
     /// A report's part as stored, for an administrator's session (`docs/reports.md`).
     fn report_part(
         &self,
@@ -187,6 +195,15 @@ impl Accounts for IdentityService {
         seen: Seen,
     ) -> impl Future<Output = Result<BrowserReply, Error>> + Send {
         self.handle_browser_from(request, cookie, Some(place), seen)
+    }
+
+    fn sign_out(
+        &self,
+        access: Option<&Token>,
+        refresh: Option<&Token>,
+        place: Place,
+    ) -> impl Future<Output = Result<BrowserReply, Error>> + Send {
+        self.sign_out_browser(access, refresh, Some(place))
     }
 
     fn report_part(
@@ -457,20 +474,32 @@ async fn call<A: Accounts>(State(state): State<Arc<Browser<A>>>, request: HttpRe
     } else {
         cookie_named(headers, COOKIE)
     };
-    let Ok(result) = tokio::time::timeout(
-        ANSWER_TIME,
-        state
-            .accounts
-            .browser(request, cookie.as_ref(), permit.client.into(), seen),
-    )
-    .await
-    else {
+    let answer = async {
+        if logout {
+            // The access cookie lasts a quarter of an hour; the refresh cookie names the
+            // same session for days.
+            let refresh = cookie_named(headers, REFRESH_COOKIE);
+            state
+                .accounts
+                .sign_out(cookie.as_ref(), refresh.as_ref(), permit.client.into())
+                .await
+        } else {
+            state
+                .accounts
+                .browser(request, cookie.as_ref(), permit.client.into(), seen)
+                .await
+        }
+    };
+    let Ok(result) = tokio::time::timeout(ANSWER_TIME, answer).await else {
         return timed_out();
     };
     // A deleted account's session is gone with it.
     let deleted = deletion && result.is_ok();
-    let refresh_rejected = is_refresh && matches!(result, Err(Error::Rejected));
-    let mut clear_cookies = logout || deleted || refresh_rejected;
+    // A refused renewal, or a sign-out with nothing left to end, leaves dead cookies. A
+    // sign-out that failed leaves them alone: the session may still stand, and they are what
+    // the person ends it with at the next try.
+    let dead = (is_refresh || logout) && matches!(result, Err(Error::Rejected));
+    let mut clear_cookies = deleted || dead;
     let mut response = match result.and_then(|mut reply| {
         super::badges::compatible(headers, &mut reply.response);
         let bytes = central_api::encode(&reply.response)?;
@@ -496,7 +525,7 @@ async fn call<A: Accounts>(State(state): State<Arc<Browser<A>>>, request: HttpRe
         Err(error) => failure(error),
     };
     if clear_cookies {
-        // Signing out or a rejected refresh always clears both session cookies.
+        // Signed out, or a rejected refresh: both session cookies go.
         set_cookie(&mut response, COOKIE, None, 0);
         set_cookie(&mut response, REFRESH_COOKIE, None, 0);
     }
@@ -990,6 +1019,28 @@ mod tests {
                 }
                 reply
             }
+        }
+
+        fn sign_out(
+            &self,
+            access: Option<&Token>,
+            refresh: Option<&Token>,
+            place: Place,
+        ) -> impl Future<Output = Result<BrowserReply, Error>> + Send {
+            self.places.lock().unwrap().push(place);
+            self.calls.lock().unwrap().extend([
+                ("logout".to_owned(), access.map(Token::digest)),
+                ("logout by refresh".to_owned(), refresh.map(Token::digest)),
+            ]);
+            std::future::ready(match self.fail {
+                Some(error) => Err(error),
+                None => Ok(BrowserReply {
+                    response: Answer::Done,
+                    session: None,
+                    refresh: None,
+                    clear_cookies: true,
+                }),
+            })
         }
 
         fn report_part(
@@ -1816,6 +1867,74 @@ mod tests {
             assert_eq!(sent.body, "account request rejected\n");
             assert!(sent.headers.get(header::SET_COOKIE).is_none());
         }
+    }
+
+    /// The access cookie is gone after a quarter of an hour: the refresh cookie alone names
+    /// the session to end. A sign-out that failed keeps both cookies for the next try, and
+    /// another site's page signs nobody out.
+    #[tokio::test]
+    async fn signing_out_takes_either_cookie_and_keeps_them_when_it_fails() {
+        let digest = |byte: u8| Token::from_secret_bytes(Zeroizing::new([byte; 32])).digest();
+        for (cookies, access, refresh) in [
+            (
+                format!("__Host-central-refresh={}", hex(2)),
+                None,
+                Some(digest(2)),
+            ),
+            (
+                format!(
+                    "__Host-central={}; __Host-central-refresh={}",
+                    hex(1),
+                    hex(2)
+                ),
+                Some(digest(1)),
+                Some(digest(2)),
+            ),
+            (format!("__Host-central={}", hex(1)), Some(digest(1)), None),
+        ] {
+            let (app, mock) = listener();
+            let sent = send(&app, &cookie_header(&cookies), body(&Request::Logout)).await;
+            assert_eq!(sent.status, StatusCode::OK, "{cookies}");
+            assert_eq!(sent.headers.get_all(header::SET_COOKIE).iter().count(), 2);
+            assert_eq!(
+                *mock.calls.lock().unwrap(),
+                [
+                    ("logout".to_owned(), access),
+                    ("logout by refresh".to_owned(), refresh)
+                ]
+            );
+        }
+        let both = format!(
+            "__Host-central={}; __Host-central-refresh={}",
+            hex(1),
+            hex(2)
+        );
+        for (error, status) in [
+            (Error::Unavailable, StatusCode::SERVICE_UNAVAILABLE),
+            (Error::Busy, StatusCode::TOO_MANY_REQUESTS),
+        ] {
+            let app = router(
+                Arc::new(Mock {
+                    fail: Some(error),
+                    ..Mock::default()
+                }),
+                BrowserOrigin::live(),
+            );
+            let sent = send(&app, &cookie_header(&both), body(&Request::Logout)).await;
+            assert_eq!(sent.status, status);
+            assert!(!sent.headers.contains_key(header::SET_COOKIE));
+        }
+        // The same checks as every request's: another origin reaches no service.
+        let (app, mock) = listener();
+        let mut foreign = cookie_header(&both);
+        for (name, value) in &mut foreign {
+            if name.eq_ignore_ascii_case("origin") {
+                *value = "https://evil.example".into();
+            }
+        }
+        let sent = send(&app, &foreign, body(&Request::Logout)).await;
+        assert_eq!(sent.status, StatusCode::FORBIDDEN);
+        assert_eq!(calls(&mock), 0);
     }
 
     #[tokio::test]

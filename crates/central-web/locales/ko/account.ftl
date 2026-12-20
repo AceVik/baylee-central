@@ -31,6 +31,7 @@ security-gateways = Gateways에서
 security-end-client = 클라이언트 로그아웃
 security-client-ended = 클라이언트가 로그아웃되었어요.
 security-sign-out = 여기서 로그아웃
+sign-out-failed = 로그아웃하지 못했어요. 여기서는 아직 로그인되어 있어요. 다시 시도해 주세요.
 security-password-title = 비밀번호
 security-password-lead = 암호화된 데이터와 복구 코드는 그대로예요. 비밀번호를 바꾸면 여기를 제외한 모든 곳에서 로그아웃돼요.
 privacy-export-title = 데이터 내보내기

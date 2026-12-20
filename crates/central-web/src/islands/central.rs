@@ -379,6 +379,20 @@ pub async fn call(request: &Request) -> Result<Response, Failure> {
     }
 }
 
+/// Sign out at Central, which ends the website's session and the play sessions started from
+/// it: by the refresh cookie too, so also after the access cookie is gone. Done as well when
+/// nothing was left to end; on every other failure the session may still stand.
+///
+/// # Errors
+/// Central did not answer, was busy or refused for another reason: the person is still
+/// signed in here, and is told so.
+pub async fn sign_out() -> Result<(), Failure> {
+    match call(&Request::Logout).await {
+        Ok(_) | Err(Failure::Rejected) => Ok(()),
+        Err(failure) => Err(failure),
+    }
+}
+
 /// Fetch extended private profile fields (`first_name`, `last_name`, `birth_date`, `public_profile`).
 ///
 /// # Errors

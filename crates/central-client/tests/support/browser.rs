@@ -211,6 +211,22 @@ impl Browser {
         (answer.status, answer.body)
     }
 
+    /// A sign-out with exactly these cookies, from the page at `origin`: the status, and
+    /// whether the answer cleared both.
+    pub(crate) fn signs_out(&self, origin: &str, cookies: &str) -> (u16, bool) {
+        super::pace();
+        let body = central_api::encode(&Request::Logout).unwrap();
+        let extra = match cookies {
+            "" => String::new(),
+            cookies => format!("Cookie: {cookies}\r\n"),
+        };
+        let answer = self.send(origin, &extra, &body, None);
+        (
+            answer.status,
+            answer.cookies == [CLEARED.to_owned(), REFRESH_CLEARED.to_owned()],
+        )
+    }
+
     /// The listener's own refusal: 403 before any account operation.
     pub(crate) fn refused(&self, request: &Request, cookie: Option<&Token>) -> bool {
         let answer = self.post(

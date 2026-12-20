@@ -344,6 +344,16 @@ async fn stand() -> Step {
 
 /// The code, and the way back with it.
 async fn approve(consent: &Consent) -> Step {
+    // The question may have stood here for longer than its request is good for, or a link
+    // may have brought another one into this tab.
+    match held() {
+        Held::Asked(asked) if asked == consent.asked => {}
+        Held::Asked(_) => return stand().await,
+        Held::Nothing | Held::Broken => {
+            forget();
+            return Step::Broken;
+        }
+    }
     let answer = call(&Request::WebPlayApprove {
         gateway: consent.asked.gateway.clone(),
         challenge: consent.asked.challenge.clone(),

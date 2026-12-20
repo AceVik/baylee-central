@@ -31,6 +31,7 @@ security-gateways = Gateway にて
 security-end-client = クライアントをログアウト
 security-client-ended = クライアントはログアウトしました。
 security-sign-out = ここをログアウト
+sign-out-failed = ログアウトできませんでした。ここではまだログイン中です。もう一度お試しください。
 security-password-title = パスワード
 security-password-lead = 暗号化されたデータと回復コードはそのままです。パスワードを変更すると、この場所以外のすべての場所からログアウトされます。
 privacy-export-title = データのエクスポート

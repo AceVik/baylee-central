@@ -31,6 +31,7 @@ security-gateways = 在 Gateways
 security-end-client = 登出用戶端
 security-client-ended = 用戶端已登出。
 security-sign-out = 在此登出
+sign-out-failed = 登出失敗。你在這裡仍是登入狀態。請再試一次。
 security-password-title = 密碼
 security-password-lead = 你的加密資料和救援碼維持原樣。變更密碼會讓你在此處以外的所有地方登出。
 privacy-export-title = 匯出你的資料

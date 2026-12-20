@@ -31,6 +31,7 @@ security-gateways = 在 Gateways
 security-end-client = 让客户端退出登录
 security-client-ended = 客户端已退出登录。
 security-sign-out = 在此退出登录
+sign-out-failed = 退出登录失败。你在此处仍处于登录状态。请重试。
 security-password-title = 密码
 security-password-lead = 你的加密数据和恢复码保持原样。更改密码会让你在除此处以外的所有地方退出登录。
 privacy-export-title = 导出你的数据
