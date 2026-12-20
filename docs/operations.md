@@ -2166,8 +2166,12 @@ repository, and the deploy hook builds and installs this site instead
   of Android before: the button on an Android device, the card with the
   steps, the line on the start page, the answer in the FAQ, the features
   page, the title and the structured data all hang on that file
-  (`download::android`). A later release without the package offers none
-  until its own is added. Intel Macs are offered no file since 0.4.4; their
+  (`download::android`). While a later release has no package of its own,
+  the newest one before it stays on offer under its version, with the word
+  that the new one follows, as long as its servers would still take it: the
+  process reads `PROTOCOL_VERSION` and `VIEW_VERSION` in Baylee's source at
+  both tags (`fetch::protocol`) and compares them. Where they differ, or
+  cannot be read, the page says only that the new one is on its way. Intel Macs are offered no file since 0.4.4; their
   visitors are led to `LAST_INTEL_MAC` (`central_web::data`), and the
   download counts keep them.
 

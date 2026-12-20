@@ -951,6 +951,11 @@ body:has(dialog[open]) .wave {
   margin: 0;
 }
 
+.dl-test .dl-test-state {
+  color: var(--title);
+  font-weight: 600;
+}
+
 .dl-test .dl-test-tag {
   display: flex;
   align-items: center;

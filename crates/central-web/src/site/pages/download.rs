@@ -65,11 +65,73 @@ pub(super) fn intel_link(tag: &str) -> Option<String> {
     (tag == "last").then(|| format!("{REPOSITORY}/releases/tag/{LAST_INTEL_MAC}"))
 }
 
-/// Android's file in the newest release, where it has one: it joins a
-/// release hours after the others. Whatever the site says of Android, it
-/// says only with this in hand.
-pub(super) fn android<'a>(cx: &Context<'a>) -> Option<&'a ReleaseFile> {
-    cx.data.release.as_ref()?.best(Platform::AndroidArm64)
+/// What there is for Android now. Its package joins a release hours after
+/// the others, so whatever the site says of Android it says with this in
+/// hand, and with none of it nothing at all.
+#[derive(Clone, Copy)]
+pub(super) enum Android<'a> {
+    /// The newest release's own package.
+    Own(Offer<'a>),
+    /// An older release's, which the newest release's servers still take,
+    /// until the one of the release named here is there.
+    Before(Offer<'a>, &'a str),
+    /// The package of the release named here is on its way, and the one
+    /// before it does not speak its protocol any more.
+    Coming(&'a str),
+}
+
+/// A file and the release it belongs to.
+#[derive(Clone, Copy)]
+pub(super) struct Offer<'a> {
+    tag: &'a str,
+    page: &'a str,
+    date: &'a str,
+    file: &'a ReleaseFile,
+}
+
+impl<'a> Android<'a> {
+    fn of(release: &'a Release) -> Option<Self> {
+        if let Some(file) = release.best(Platform::AndroidArm64) {
+            return Some(Android::Own(Offer {
+                tag: &release.tag,
+                page: &release.page,
+                date: &release.date,
+                file,
+            }));
+        }
+        let before = release.android_before.as_ref()?;
+        Some(if before.works {
+            Android::Before(
+                Offer {
+                    tag: &before.tag,
+                    page: &before.page,
+                    date: &before.date,
+                    file: &before.file,
+                },
+                &release.tag,
+            )
+        } else {
+            Android::Coming(&release.tag)
+        })
+    }
+
+    /// The file to download, if there is one.
+    fn offer(self) -> Option<Offer<'a>> {
+        match self {
+            Android::Own(offer) | Android::Before(offer, _) => Some(offer),
+            Android::Coming(_) => None,
+        }
+    }
+}
+
+/// What there is for Android now ([`Android`]), by the newest release.
+pub(super) fn android<'a>(cx: &Context<'a>) -> Option<Android<'a>> {
+    Android::of(cx.data.release.as_ref()?)
+}
+
+/// Whether there is a file for Android to download.
+fn android_offered(cx: &Context<'_>) -> bool {
+    android(cx).and_then(Android::offer).is_some()
 }
 
 /// What a platform's build runs on, as the old site wrote it.
@@ -97,9 +159,12 @@ fn machine_note(cx: &Context<'_>) -> Option<AnyView> {
     let lang = cx.lang;
     let machine = cx.machine;
     Some(match (machine.platform, machine.mobile, machine.sure) {
-        // its own hint says more ([`test_version`])
-        (Some(Platform::AndroidArm64), _, _) if android(cx).is_some() => return None,
-        (Some(Platform::AndroidArm64), _, _) => words::dl_android_none(lang).into_any(),
+        (Some(Platform::AndroidArm64), _, _) => match android(cx) {
+            // its own hint says more ([`test_version`])
+            Some(Android::Own(_) | Android::Before(..)) => return None,
+            Some(Android::Coming(newest)) => words::dl_android_coming(lang, newest).into_any(),
+            None => words::dl_android_none(lang).into_any(),
+        },
         (_, true, _) => words::dl_mobile(lang).into_any(),
         (None, _, _) => words::dl_unknown(lang).into_any(),
         (Some(Platform::MacX64), _, _) => rich(words::dl_mac_intel(lang), intel_link),
@@ -112,12 +177,20 @@ fn machine_note(cx: &Context<'_>) -> Option<AnyView> {
 
 /// What a test version is, beside every way to download it: the words the
 /// Android app itself says at its first start (the owner's, 19.12.2026;
-/// Baylee's `TestVersionNotice`, in its eleven languages).
-fn test_version(lang: Lang) -> impl IntoView + use<> {
+/// Baylee's `TestVersionNotice`, in its eleven languages); and where it is
+/// an older release's, which one it is and that the newest one's follows.
+fn test_version(lang: Lang, android: Android<'_>) -> impl IntoView + use<> {
+    let state = match android {
+        Android::Own(_) => None,
+        Android::Before(offer, newest) => Some(words::dl_android_before(lang, offer.tag, newest)),
+        Android::Coming(newest) => Some(words::dl_android_coming(lang, newest)),
+    };
+    let state = state.map(|state| view! { <p class="dl-test-state">{state}</p> });
     view! {
         <div class="dl-test">
             <p class="dl-test-tag">{icon(icons::SMARTPHONE)}<span>{words::dl_test_tag(lang)}</span></p>
             <p>{words::dl_android_hint(lang)}</p>
+            {state}
         </div>
     }
 }
@@ -198,7 +271,7 @@ fn menu_android(
     release: &Release,
     mine: Option<Platform>,
 ) -> Option<impl IntoView + use<>> {
-    let file = release.best(Platform::AndroidArm64)?;
+    let file = Android::of(release)?.offer()?.file;
     let is_mine = mine == Some(Platform::AndroidArm64);
     let yours = is_mine.then(|| view! { <span class="mine-tag">{words::dl_yours(lang)}</span> });
     let card = format!(
@@ -234,7 +307,7 @@ fn menu_android(
 /// date; the checksum, the signature, the notes and the other systems.
 fn lines(
     lang: Lang,
-    release: &Release,
+    (tag, page, date): (&str, &str, &str),
     file: Option<&ReleaseFile>,
     others: String,
 ) -> impl IntoView + use<> {
@@ -255,15 +328,15 @@ fn lines(
     view! {
         <p class="dl-meta">
             <span class="dl-facts">
-                <span translate="no">{release.tag.clone()}</span>
+                <span translate="no">{tag.to_owned()}</span>
                 {meta}
                 {sep()}
-                <span class="dl-date">{format::date(lang, &release.date)}</span>
+                <span class="dl-date">{format::date(lang, date)}</span>
             </span>
             <span class="dl-sub">
                 {checksum}
                 {signature}
-                <a href=release.page.clone() target="_blank" rel="noopener noreferrer">{words::dl_notes(lang)}</a>
+                <a href=page.to_owned() target="_blank" rel="noopener noreferrer">{words::dl_notes(lang)}</a>
                 {sep()}
                 <a href=others>{words::dl_others(lang)}</a>
             </span>
@@ -302,13 +375,24 @@ pub fn download_block(cx: &Context<'_>, on_page: bool) -> impl IntoView + use<> 
     };
     let mine = cx.machine.platform;
     let intel = mine == Some(Platform::MacX64);
-    let best =
-        mine.and_then(|platform| release.best(platform).map(|file| (platform, file.clone())));
+    // the file for this machine and the release it is from: for Android that
+    // may be an older one ([`Android::Before`])
+    let android = android(cx).filter(|_| mine == Some(Platform::AndroidArm64));
+    let best = match mine {
+        Some(Platform::AndroidArm64) => android.and_then(Android::offer),
+        Some(platform) => release.best(platform).map(|file| Offer {
+            tag: &release.tag,
+            page: &release.page,
+            date: &release.date,
+            file,
+        }),
+        None => None,
+    };
     let (href, title, badge) = match &best {
-        Some((platform, file)) => (
-            file.url.clone(),
-            words::dl_for(lang, platform_name(lang, *platform).0),
-            format!("{} · {}", release.tag, arch(*platform)),
+        Some(offer) => (
+            offer.file.url.clone(),
+            words::dl_for(lang, platform_name(lang, offer.file.platform).0),
+            format!("{} · {}", offer.tag, arch(offer.file.platform)),
         ),
         None if intel => (
             format!("{REPOSITORY}/releases/tag/{LAST_INTEL_MAC}"),
@@ -323,19 +407,15 @@ pub fn download_block(cx: &Context<'_>, on_page: bool) -> impl IntoView + use<> 
     };
     let items = menu_items(lang, release, mine);
     let android_item = menu_android(lang, release, mine);
-    let hint = best
-        .as_ref()
-        .is_some_and(|(platform, _)| *platform == Platform::AndroidArm64)
-        .then(|| test_version(lang));
-    // the newest release's facts are not the older one's the button leads to
-    let lines = (!intel).then(|| {
-        lines(
-            lang,
-            release,
-            best.as_ref().map(|(_, file)| file),
-            others.clone(),
-        )
+    let hint = android
+        .filter(|android| android.offer().is_some())
+        .map(|android| test_version(lang, android));
+    let facts = best.map_or((&*release.tag, &*release.page, &*release.date), |offer| {
+        (offer.tag, offer.page, offer.date)
     });
+    // the newest release's facts are not those of the one an Intel Mac is
+    // led to
+    let lines = (!intel).then(|| lines(lang, facts, best.map(|offer| offer.file), others.clone()));
     let note = machine_note(cx).map(|note| view! { <p class="dl-arch">{note}</p> });
     view! {
         <div class="dl">
@@ -385,13 +465,12 @@ pub fn download_block(cx: &Context<'_>, on_page: bool) -> impl IntoView + use<> 
 }
 
 /// Where else Baylee runs, a line below the start page's button: Android
-/// while the newest release has its test version (unless the button is that
+/// while there is a test version to download (unless the button is that
 /// already), and the browser where the deployment says so.
 fn elsewhere(cx: &Context<'_>) -> Option<impl IntoView + use<>> {
     let lang = cx.lang;
-    let android = android(cx)
-        .filter(|_| cx.machine.platform != Some(Platform::AndroidArm64))
-        .map(|_| {
+    let android = (android_offered(cx) && cx.machine.platform != Some(Platform::AndroidArm64))
+        .then(|| {
             let card = format!(
                 "{}#{}",
                 Page::Download.path(lang),
@@ -407,7 +486,7 @@ fn elsewhere(cx: &Context<'_>) -> Option<impl IntoView + use<>> {
 }
 
 /// What to say where the site says which systems Baylee runs on, after the
-/// desktop's: Android while the newest release has its test version, the
+/// desktop's: Android once there is a test version, the
 /// browser where the deployment says so, and that there is nothing for an
 /// iPhone. A message each, whose tags [`reach_link`] answers.
 pub(super) fn reach(cx: &Context<'_>) -> Vec<Vec<Piece>> {
@@ -445,7 +524,7 @@ pub(super) fn reach_link(lang: Lang, tag: &str) -> Option<String> {
 pub fn software(cx: &Context<'_>) -> Value {
     let origin = cx.origin;
     let mut systems = vec!["Windows", "macOS", "Linux"];
-    if android(cx).is_some() {
+    if android_offered(cx) {
         systems.push("Android");
     }
     let operating = systems.join(", ");
@@ -573,8 +652,8 @@ impl System {
     }
 }
 
-/// The systems, in the order of the menu; Android while the release has
-/// its file.
+/// The systems, in the order of the menu; Android once there is a test
+/// version, and while only the next one is on its way, that and no steps.
 fn systems(cx: &Context<'_>, release: &Release) -> Vec<System> {
     let lang = cx.lang;
     let mut systems = vec![
@@ -615,21 +694,26 @@ fn systems(cx: &Context<'_>, release: &Release) -> Vec<System> {
             ],
         },
     ];
-    if release.best(Platform::AndroidArm64).is_some() {
+    if let Some(android) = Android::of(release) {
         let check = |tag: &str| (tag == "check").then(|| "#check".to_owned());
-        systems.push(System {
-            name: "Android",
-            mark: view! { <span class="os os-line">{icon(icons::SMARTPHONE)}</span> }.into_any(),
-            needs: words::dl_os_android(lang),
-            platforms: &[Platform::AndroidArm64],
-            note: Some(test_version(lang).into_any()),
-            steps: vec![
+        let steps = if android.offer().is_some() {
+            vec![
                 plain(words::dl_howto_android_1(lang)),
                 rich(words::dl_howto_android_2(lang), check),
                 words::dl_howto_android_3(lang).into_any(),
                 plain(words::dl_howto_android_4(lang)),
                 words::dl_howto_android_5(lang).into_any(),
-            ],
+            ]
+        } else {
+            Vec::new()
+        };
+        systems.push(System {
+            name: "Android",
+            mark: view! { <span class="os os-line">{icon(icons::SMARTPHONE)}</span> }.into_any(),
+            needs: words::dl_os_android(lang),
+            platforms: &[Platform::AndroidArm64],
+            note: Some(test_version(lang, android).into_any()),
+            steps,
         });
     }
     systems
@@ -642,7 +726,12 @@ fn arch_block(
     platform: Platform,
 ) -> Option<impl IntoView + use<>> {
     let lang = cx.lang;
-    let files = release.for_platform(platform);
+    let files = if platform == Platform::AndroidArm64 {
+        let offer = Android::of(release).and_then(Android::offer);
+        offer.map(|offer| offer.file).into_iter().collect()
+    } else {
+        release.for_platform(platform)
+    };
     if files.is_empty() {
         return None;
     }
@@ -685,21 +774,34 @@ fn platforms(cx: &Context<'_>, release: &Release) -> impl IntoView + use<> {
                 .iter()
                 .filter_map(|platform| arch_block(cx, release, *platform))
                 .collect::<Vec<_>>();
-            let body = if blocks.is_empty() {
-                view! { <p class="plat-none">{words::plat_none(lang)}</p> }.into_any()
-            } else {
-                view! { <div class="archs">{blocks}</div> }.into_any()
+            // the three of the desktop stand side by side; a test version
+            // takes a row of its own, its words beside its steps
+            let wide = system.note.is_some();
+            // where its file would be named, so that a link finds the card
+            let coming = (wide && blocks.is_empty()).then(|| Platform::AndroidArm64.slug());
+            let body = match (blocks.is_empty(), wide) {
+                (false, _) => view! { <div class="archs">{blocks}</div> }.into_any(),
+                // its note says why
+                (true, true) => ().into_any(),
+                (true, false) => {
+                    view! { <p class="plat-none">{words::plat_none(lang)}</p> }.into_any()
+                }
             };
             let steps = system
                 .steps
                 .into_iter()
                 .map(|step| view! { <li>{step}</li> })
                 .collect::<Vec<_>>();
-            // the three of the desktop stand side by side; a test version
-            // takes a row of its own, its words beside its steps
-            let wide = system.note.is_some();
+            let howto = (!steps.is_empty()).then(|| {
+                view! {
+                    <div class="howto">
+                        <h4>{words::dl_howto_title(lang)}</h4>
+                        <ol>{steps}</ol>
+                    </div>
+                }
+            });
             view! {
-                <li class="plat glass reveal" class:mine=yours class:plat-wide=wide>
+                <li id=coming class="plat glass reveal" class:mine=yours class:plat-wide=wide>
                     <div class="plat-main">
                         <h3 class="plat-name">
                             {system.mark}
@@ -709,10 +811,7 @@ fn platforms(cx: &Context<'_>, release: &Release) -> impl IntoView + use<> {
                         {system.note}
                         {body}
                     </div>
-                    <div class="howto">
-                        <h4>{words::dl_howto_title(lang)}</h4>
-                        <ol>{steps}</ol>
-                    </div>
+                    {howto}
                 </li>
             }
         })
@@ -1078,7 +1177,7 @@ fn download_counts(cx: &Context<'_>) -> Option<impl IntoView + use<>> {
 
 pub fn page(cx: &Context<'_>) -> Built {
     let lang = cx.lang;
-    let (title, description) = if android(cx).is_some() {
+    let (title, description) = if android_offered(cx) {
         (
             words::title_download_android(lang),
             words::desc_download_android(lang),
