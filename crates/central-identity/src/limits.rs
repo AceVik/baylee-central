@@ -145,21 +145,50 @@ const PLACE_CONTROL: u32 = SHARED_CONTROL / 2;
 const PLACE_DATA: u32 = SHARED_DATA / 2;
 const _: () = assert!(PLACE_CONTROL >= 2 * BEARER_CONTROL && PLACE_DATA >= 2 * BEARER_DATA);
 const _: () = assert!(PLACE_CONTROL < SHARED_CONTROL && PLACE_DATA < SHARED_DATA);
-/// A browser's sign-in at a gateway (`web_play.rs`), each of its requests in a
-/// window of its own for each gateway, and in one all gateways share: codes
-/// redeemed a second, play sessions renewed a second, and ends, among them the
-/// made-up ones a gateway sends to learn whether this Central serves the sign-in.
-/// Apart from each other and from what sessions and gateways ask otherwise: a
-/// crowd at a gateway's door, posting made-up codes, holds up neither the
-/// renewals of the people who play there nor its heartbeat. A player renews every
-/// ten minutes, so 64 a second are 38,000 people at one gateway.
-const PLAY_REDEEMS: (u32, u32) = (16, 64);
-const PLAY_REFRESHES: (u32, u32) = (64, 256);
-const PLAY_ENDS: (u32, u32) = (16, 64);
-/// Gateways' windows of those held at once: more than can be opened in the second
-/// they live.
+/// What gateways ask for the browsers signed in there (`web_play.rs`), a second: codes
+/// redeemed, play sessions renewed, and ends, among them the made-up ones a gateway sends
+/// to learn whether this Central serves the sign-in. Each kind is counted by itself, and
+/// apart from what sessions and gateways ask otherwise: a crowd at a gateway's door,
+/// posting made-up codes, holds up neither the renewals of the people who play there nor
+/// its heartbeat.
+///
+/// Only an approved gateway's credential draws on these, as the store said when it last
+/// looked ([`Limits::plays`]). Everybody else is turned away before: a session's capability
+/// at once, whatever nobody vouched for out of the strangers' second.
+///
+/// The official gateway has its own budget beside what the others share, so nothing they
+/// ask holds it up. A player renews every ten minutes, so 64 a second are 38,000 people at
+/// one gateway.
+#[derive(Clone, Copy)]
+struct PlayBudget {
+    /// One account's gateways together; the official gateway.
+    own: u32,
+    /// The gateways at one address together: half of what all share, so two that are
+    /// counted apart there each keep their whole own.
+    place: u32,
+    /// Every registered gateway together.
+    shared: u32,
+}
+const PLAY_REDEEMS: PlayBudget = PlayBudget {
+    own: 16,
+    place: 32,
+    shared: 64,
+};
+const PLAY_REFRESHES: PlayBudget = PlayBudget {
+    own: 64,
+    place: 128,
+    shared: 256,
+};
+const PLAY_ENDS: PlayBudget = PLAY_REDEEMS;
+/// Windows of those held at once, by gateway and by address: more than can be opened in the
+/// two seconds before one is forgotten, since each is opened by a request that was served.
 const PLAYS: usize = 1_024;
-const _: () = assert!(PLAYS > 2 * (PLAY_REDEEMS.1 + PLAY_REFRESHES.1 + PLAY_ENDS.1) as usize);
+const _: () = {
+    let (a, b, c) = (PLAY_REDEEMS, PLAY_REFRESHES, PLAY_ENDS);
+    assert!(PLAYS > 2 * (a.shared + b.shared + c.shared + a.own + b.own + c.own) as usize);
+    assert!(a.place >= 2 * a.own && b.place >= 2 * b.own && c.place >= 2 * c.own);
+    assert!(a.place < a.shared && b.place < b.shared && c.place < c.shared);
+};
 /// Bearers' own windows held at once: more than can be opened in the
 /// second they live, since each is opened by a request that was served.
 const PEERS: usize = 1_024;
@@ -178,8 +207,7 @@ enum Play {
 }
 
 impl Play {
-    /// What one gateway may ask a second, and all of them together.
-    const fn budget(self) -> (u32, u32) {
+    const fn budget(self) -> PlayBudget {
         match self {
             Self::Redeem => PLAY_REDEEMS,
             Self::Refresh => PLAY_REFRESHES,
@@ -354,10 +382,7 @@ fn tells(request: &Request) -> Tells {
         | Request::GatewayHeartbeat { .. }
         | Request::GatewayPulse { .. }
         | Request::GatewayStatus
-        | Request::WebPlayTarget { .. }
-        | Request::WebPlayRedeem { .. }
-        | Request::WebPlayRefresh { .. }
-        | Request::WebPlayEnd { .. } => Tells::Proves,
+        | Request::WebPlayTarget { .. } => Tells::Proves,
         // The first two are answered alike whoever asks; after the other
         // two the session that asked is gone.
         Request::Logout
@@ -371,45 +396,27 @@ fn tells(request: &Request) -> Tells {
 /// A request that is counted by the bearer it came with, kept from before
 /// it is served until it is answered ([`Limits::answered`]).
 ///
-/// Every `Rejected` answer counts against the bearer but those of a browser's
-/// sign-in at a gateway ([`blames`]): no other request carries a second secret that is
-/// someone else's. A gateway checks a player's token by itself
-/// (`docs/gateway-registry.md` §"Session tokens") and asks Central nothing about one,
-/// so a player's made-up token never reaches the gateway's credential here.
+/// Every `Rejected` answer counts against the bearer: no request counted here
+/// carries a second secret that is someone else's. A gateway checks a player's
+/// token by itself (`docs/gateway-registry.md` §"Session tokens") and asks
+/// Central nothing about one, so a player's made-up token never reaches
+/// the gateway's credential here. A gateway's requests for its browsers do carry
+/// one, a code from a page: for those the service says itself what the store made
+/// of the credential, whatever became of the code ([`Limits::plays`],
+/// [`Limits::no_gateway`]).
 pub(super) struct Told {
     bearer: [u8; 32],
     tells: Tells,
-    blames: bool,
-}
-
-/// Whether a refusal of `request` speaks against its bearer. A code and its verifier come
-/// from a page, and an origin from an address: anyone's made-up one is refused under the
-/// gateway's good credential, or the website session's, and must not cost either its
-/// standing.
-const fn blames(request: &Request) -> bool {
-    !matches!(
-        request,
-        Request::WebPlayTarget { .. }
-            | Request::WebPlayApprove { .. }
-            | Request::WebPlayRedeem { .. }
-            | Request::WebPlayRefresh { .. }
-            | Request::WebPlayEnd { .. }
-    )
 }
 
 /// What `request`'s answer will say about `bearer`; nothing for a request
 /// that is not counted by its bearer (a public one, a pairing's, one
-/// without a bearer).
+/// without a bearer) and for a gateway's for its browsers.
 pub(super) fn told(request: &Request, bearer: Option<&Token>) -> Option<Told> {
     let bearer = bearer?;
-    matches!(
-        class(request),
-        Class::Control | Class::Data | Class::Play(_)
-    )
-    .then(|| Told {
+    matches!(class(request), Class::Control | Class::Data).then(|| Told {
         bearer: bearer.digest(),
         tells: tells(request),
-        blames: blames(request),
     })
 }
 
@@ -436,6 +443,10 @@ struct Vouched {
     /// The account whose gateways it is a credential or a token of, as
     /// the store said when it was first vouched for; none for a session.
     owner: Option<[u8; 16]>,
+    /// The store knew it, when it last looked, as the credential of a gateway an
+    /// administrator approved, which may sign browsers in ([`Limits::plays`]). A
+    /// gateway that waits for its approval has an owner and not this.
+    plays: bool,
 }
 
 impl Vouched {
@@ -457,7 +468,35 @@ enum Unit {
     Owner([u8; 16]),
 }
 
+/// Who asks for a gateway's browsers.
+enum Asks {
+    /// The official gateway's bridge.
+    Official,
+    /// An approved gateway of this account's.
+    Gateway([u8; 16]),
+    /// A session, or a credential that is no gateway's: the store would say so too.
+    NoGateway,
+    /// Nobody vouched for it as a gateway's: the store is to say.
+    Stranger,
+}
+
 impl Proven {
+    fn asks(&self, bearer: &[u8; 32], now: Instant) -> Asks {
+        if self.kept(bearer) {
+            return Asks::Official;
+        }
+        match self.known.get(bearer).filter(|known| known.live(now)) {
+            Some(Vouched { owner: None, .. }) => Asks::NoGateway,
+            Some(Vouched {
+                owner: Some(owner),
+                plays: true,
+                ..
+            }) => Asks::Gateway(*owner),
+            // Also a gateway's that waits for its approval, or was never asked about.
+            Some(_) | None => Asks::Stranger,
+        }
+    }
+
     fn kept(&self, bearer: &[u8; 32]) -> bool {
         self.kept.is_some_and(|kept| bool::from(kept.ct_eq(bearer)))
     }
@@ -496,11 +535,12 @@ impl Proven {
                 self.known.remove(&oldest);
             }
         }
-        let owner = owner.or_else(|| self.known.get(&bearer).and_then(|known| known.owner));
+        let before = self.known.get(&bearer);
         let vouched = Vouched {
             at: now,
             refusals: 0,
-            owner,
+            owner: owner.or_else(|| before.and_then(|known| known.owner)),
+            plays: before.is_some_and(|known| known.plays),
         };
         self.known.insert(bearer, vouched);
     }
@@ -591,12 +631,14 @@ pub(super) struct Limits {
     /// What each place's bearers drew together of `control` (`true`) and
     /// of `data` in the current second ([`PLACE_CONTROL`], [`PLACE_DATA`]).
     sharing: BTreeMap<(Place, bool), Window>,
-    /// What each gateway drew of its budgets for browsers signed in there in the
-    /// current second ([`Play::budget`]), and what all of them drew together.
+    /// What each gateway drew for its browsers in the current second, what the
+    /// gateways at each address drew, and what all the registered ones drew together
+    /// ([`PlayBudget`]). Only approved gateways draw on them.
     plays: BTreeMap<(Play, Unit), Window>,
+    play_places: BTreeMap<(Play, Place), Window>,
     played: BTreeMap<Play, Window>,
     /// The bearers an answer vouched for; only they draw on `control`,
-    /// `data`, `peers`, `sharing`, `plays` and `played`.
+    /// `data`, `peers` and `sharing`.
     proven: Proven,
     /// Every other bearer's requests ([`UNPROVEN_PER_SECOND`]) and each
     /// place's share of them ([`PLACE_UNPROVEN_PER_MINUTE`]).
@@ -685,7 +727,11 @@ impl Limits {
                 return Ok(());
             }
             Class::Public => return self.global(place, now),
-            Class::Play(_) | Class::Control => true,
+            Class::Play(play) => {
+                let bearer = bearer.ok_or(Error::Rejected)?;
+                return self.play(play, &bearer.digest(), place, now);
+            }
+            Class::Control => true,
             Class::Data => false,
         };
         let Some(bearer) = bearer else {
@@ -698,16 +744,8 @@ impl Limits {
         // nothing of what sessions share, takes no room among their
         // bearers, and nothing of the sign-ins' budget either.
         let Some(unit) = self.proven.unit(&digest, now) else {
-            if !self.strangers.fits(place, now, PLACE_UNPROVEN_PER_MINUTE) {
-                return Err(Error::Busy);
-            }
-            self.unproven.charge(now, UNPROVEN_PER_SECOND)?;
-            self.strangers.spend(place, now);
-            return Ok(());
+            return self.stranger(place, now);
         };
-        if let Class::Play(play) = class(request) {
-            return self.play(play, unit, now);
-        }
         self.peers.retain(|_, window| window.live(now));
         self.sharing.retain(|_, window| window.live(now));
         // A gateway's bearer is counted with every other credential and
@@ -752,21 +790,91 @@ impl Limits {
         self.peers.entry(key).or_default().charge(now, own)
     }
 
-    /// Spend one of `play`'s requests of the gateway `unit`, and one of those all
-    /// gateways share. Nothing is spent when either is used up, and nothing of any
-    /// other budget.
-    fn play(&mut self, play: Play, unit: Unit, now: Instant) -> Result<(), Error> {
-        let (own, shared) = play.budget();
+    /// Spend one of the requests a second of bearers nobody vouched for
+    /// ([`UNPROVEN_PER_SECOND`]), and one of its place's share of them.
+    fn stranger(&mut self, place: Option<Place>, now: Instant) -> Result<(), Error> {
+        if !self.strangers.fits(place, now, PLACE_UNPROVEN_PER_MINUTE) {
+            return Err(Error::Busy);
+        }
+        self.unproven.charge(now, UNPROVEN_PER_SECOND)?;
+        self.strangers.spend(place, now);
+        Ok(())
+    }
+
+    /// Spend one of a gateway's requests for its browsers ([`PlayBudget`]): of its own,
+    /// its place's and what all share, or of its own alone for the official gateway.
+    /// Nothing is spent when one of them is used up, and nothing of any other budget.
+    ///
+    /// # Errors
+    /// `Rejected`, and nothing is spent or asked, for a bearer known as a session's or as
+    /// no gateway's; `Busy` past a budget.
+    fn play(
+        &mut self,
+        play: Play,
+        bearer: &[u8; 32],
+        place: Option<Place>,
+        now: Instant,
+    ) -> Result<(), Error> {
+        let budget = play.budget();
         self.plays.retain(|_, window| window.live(now));
-        let room = match self.plays.get(&(play, unit)) {
-            Some(window) => window.fits(now, own),
+        self.play_places.retain(|_, window| window.live(now));
+        let owner = match self.proven.asks(bearer, now) {
+            Asks::Official => {
+                return self
+                    .plays
+                    .entry((play, Unit::Bearer(*bearer)))
+                    .or_default()
+                    .charge(now, budget.own);
+            }
+            Asks::Gateway(owner) => owner,
+            Asks::NoGateway => return Err(Error::Rejected),
+            Asks::Stranger => return self.stranger(place, now),
+        };
+        let own = (play, Unit::Owner(owner));
+        let spot = place.map(|place| (play, place));
+        let room = match self.plays.get(&own) {
+            Some(window) => window.fits(now, budget.own),
             None => self.plays.len() < PLAYS,
+        } && match spot.and_then(|spot| self.play_places.get(&spot)) {
+            Some(window) => window.fits(now, budget.place),
+            None => spot.is_none() || self.play_places.len() < PLAYS,
         };
         if !room {
             return Err(Error::Busy);
         }
-        self.played.entry(play).or_default().charge(now, shared)?;
-        self.plays.entry((play, unit)).or_default().charge(now, own)
+        self.played
+            .entry(play)
+            .or_default()
+            .charge(now, budget.shared)?;
+        if let Some(spot) = spot {
+            self.play_places
+                .entry(spot)
+                .or_default()
+                .charge(now, budget.place)?;
+        }
+        self.plays.entry(own).or_default().charge(now, budget.own)
+    }
+
+    /// The store just knew `bearer` as the credential of a gateway of `owner`'s that an
+    /// administrator approved and that may sign browsers in: it is vouched for, and what it
+    /// asks for its browsers is counted as a gateway's from now on. A code it brought may
+    /// still be refused; that says nothing about it.
+    pub(super) fn plays(&mut self, bearer: &Token, owner: [u8; 16], now: Instant) {
+        let digest = bearer.digest();
+        self.proven.mark(digest, Some(owner), now);
+        if let Some(known) = self.proven.known.get_mut(&digest) {
+            known.plays = true;
+        }
+    }
+
+    /// The store just refused `bearer` as such a credential: it draws on no gateway's
+    /// budget any more, and the refusal counts against it like any other.
+    pub(super) fn no_gateway(&mut self, bearer: &Token) {
+        let digest = bearer.digest();
+        if let Some(known) = self.proven.known.get_mut(&digest) {
+            known.plays = false;
+        }
+        self.proven.refused(&digest);
     }
 
     /// Limits that count `bridge`, the official gateway's configured
@@ -799,9 +907,7 @@ impl Limits {
             (None, Tells::Ends) => {
                 self.proven.known.remove(&told.bearer);
             }
-            (Some(Error::Rejected), _) if told.blames => {
-                self.proven.refused(&told.bearer);
-            }
+            (Some(Error::Rejected), _) => self.proven.refused(&told.bearer),
             _ => {}
         }
         false
@@ -1116,7 +1222,7 @@ mod tests {
             .unwrap();
     }
 
-    fn plays() -> [(Request, (u32, u32)); 3] {
+    fn plays() -> [(Request, PlayBudget); 3] {
         [
             (
                 Request::WebPlayRedeem {
@@ -1140,6 +1246,34 @@ mod tests {
         ]
     }
 
+    /// An approved gateway's credential, of an account of its own, as the store knew it.
+    fn approved(limits: &mut Limits, owner: u8, now: Instant) -> Token {
+        let gateway = Token::generate().unwrap();
+        limits.plays(&gateway, [owner; 16], now);
+        gateway
+    }
+
+    /// How often `bearer` is served `request` from `place` at `now`, and what it hears when
+    /// it is not.
+    fn drawn_by(
+        limits: &mut Limits,
+        request: &Request,
+        bearer: &Token,
+        place: Option<Place>,
+        times: u32,
+        now: Instant,
+    ) -> (u32, Option<Error>) {
+        let mut served = 0;
+        let mut refused = None;
+        for _ in 0..times {
+            match limits.request(request, Some(bearer), place, now) {
+                Ok(()) => served += 1,
+                Err(error) => refused = Some(error),
+            }
+        }
+        (served, refused)
+    }
+
     /// Each of a gateway's requests for its browsers has a window of its own:
     /// a flood of codes, or of made-up ends, costs no renewal, no other
     /// gateway's and nothing a session or a heartbeat asks.
@@ -1147,19 +1281,19 @@ mod tests {
     fn a_gateway_s_browsers_have_budgets_of_their_own() {
         let now = Instant::now();
         let mut limits = Limits::default();
-        let gateway = Token::generate().unwrap();
-        let other = Token::generate().unwrap();
-        limits.issued(&gateway, now);
-        limits.issued(&other, now);
-        for (request, (own, _)) in plays() {
-            for _ in 0..own {
-                limits
-                    .request(&request, Some(&gateway), Some(place(1)), now)
-                    .expect("within the gateway's budget");
-            }
+        let gateway = approved(&mut limits, 1, now);
+        let other = approved(&mut limits, 2, now);
+        for (request, budget) in plays() {
             assert_eq!(
-                limits.request(&request, Some(&gateway), Some(place(1)), now),
-                Err(Error::Busy)
+                drawn_by(
+                    &mut limits,
+                    &request,
+                    &gateway,
+                    Some(place(1)),
+                    budget.own + 1,
+                    now
+                ),
+                (budget.own, Some(Error::Busy))
             );
             // Another gateway's, behind the same address too.
             limits
@@ -1186,57 +1320,244 @@ mod tests {
         }
     }
 
+    /// One account's gateways are counted as one, and the gateways at one address have half
+    /// of what all share.
     #[test]
-    fn all_gateways_browsers_together_are_bounded() {
+    fn neither_an_account_nor_an_address_spends_what_all_gateways_share() {
         let now = Instant::now();
-        for (request, (own, shared)) in plays() {
+        for (request, budget) in plays() {
             let mut limits = Limits::default();
-            for _ in 0..shared / own {
-                let gateway = Token::generate().unwrap();
-                limits.issued(&gateway, now);
-                for _ in 0..own {
-                    limits.request(&request, Some(&gateway), None, now).unwrap();
-                }
-            }
-            let last = Token::generate().unwrap();
-            limits.issued(&last, now);
+            let first = approved(&mut limits, 1, now);
+            let second = approved(&mut limits, 1, now);
+            let all = budget.shared * 2;
             assert_eq!(
-                limits.request(&request, Some(&last), None, now),
-                Err(Error::Busy)
+                drawn_by(&mut limits, &request, &first, None, all, now).0,
+                budget.own
+            );
+            assert_eq!(
+                drawn_by(&mut limits, &request, &second, None, all, now).0,
+                0,
+                "another gateway of the same account"
+            );
+            // Every other account's, from one address.
+            let mut limits = Limits::default();
+            let mut crowd = 0;
+            for owner in 1..=20 {
+                let gateway = approved(&mut limits, owner, now);
+                crowd += drawn_by(&mut limits, &request, &gateway, Some(place(1)), all, now).0;
+            }
+            assert_eq!(crowd, budget.place);
+            let elsewhere = approved(&mut limits, 99, now);
+            assert_eq!(
+                drawn_by(
+                    &mut limits,
+                    &request,
+                    &elsewhere,
+                    Some(place(2)),
+                    budget.own,
+                    now
+                ),
+                (budget.own, None),
+                "another address has its whole own"
             );
         }
     }
 
-    /// A stranger at a gateway's door posts made-up codes: each is refused under the
-    /// gateway's good credential, which stays vouched for, as a website session does
-    /// when its person opened a link to an unknown gateway.
+    /// All registered gateways together are bounded, and not one of their requests is the
+    /// official gateway's: it has its own whatever they ask.
     #[test]
-    fn a_made_up_code_or_origin_never_costs_the_bearer_its_standing() {
+    fn the_official_gateway_is_held_up_by_no_other() {
         let now = Instant::now();
-        let mut limits = Limits::default();
-        let bearer = Token::generate().unwrap();
-        limits.issued(&bearer, now);
-        let mut requests: Vec<Request> = plays().into_iter().map(|(request, _)| request).collect();
-        requests.push(Request::WebPlayTarget {
-            gateway: "https://unknown.invalid".into(),
-        });
-        requests.push(Request::WebPlayApprove {
-            gateway: "https://unknown.invalid".into(),
-            challenge: vec![0; 32],
-        });
-        for request in &requests {
-            let told = told(request, Some(&bearer)).expect("counted by its bearer");
-            for _ in 0..4 * REFUSALS {
-                assert!(!limits.answered(&told, Some(&Error::Rejected), now));
+        let bridge = Token::generate().unwrap();
+        for (request, budget) in plays() {
+            let mut limits = Limits::keeping(bridge.digest());
+            let mut crowd = 0;
+            for owner in 1..=40 {
+                let gateway = approved(&mut limits, owner, now);
+                let from = Some(place(owner.into()));
+                crowd += drawn_by(&mut limits, &request, &gateway, from, budget.own, now).0;
+            }
+            assert_eq!(crowd, budget.shared, "all of them, from everywhere");
+            // From one of their addresses, too.
+            assert_eq!(
+                drawn_by(
+                    &mut limits,
+                    &request,
+                    &bridge,
+                    Some(place(1)),
+                    budget.own + 1,
+                    now
+                ),
+                (budget.own, Some(Error::Busy))
+            );
+        }
+    }
+
+    /// The `sid` in a desktop token is a session's capability. Sent bare it is turned away
+    /// before anything is spent, however often and from however many sessions: every
+    /// gateway's budget is whole afterwards, and so is the strangers' second.
+    #[test]
+    fn a_session_s_bare_capability_spends_nothing() {
+        let now = Instant::now();
+        let bridge = Token::generate().unwrap();
+        let mut limits = Limits::keeping(bridge.digest());
+        let gateway = approved(&mut limits, 1, now);
+        for (request, budget) in plays() {
+            for _ in 0..8 {
+                let session = Token::generate().unwrap();
+                limits.issued(&session, now);
+                assert_eq!(
+                    drawn_by(&mut limits, &request, &session, Some(place(1)), 1_000, now),
+                    (0, Some(Error::Rejected))
+                );
+                // Its owner's other requests go on.
+                limits
+                    .request(&Request::SessionStatus, Some(&session), None, now)
+                    .expect("a session still");
+            }
+            for bearer in [&bridge, &gateway] {
+                assert_eq!(
+                    drawn_by(
+                        &mut limits,
+                        &request,
+                        bearer,
+                        Some(place(1)),
+                        budget.own,
+                        now
+                    ),
+                    (budget.own, None)
+                );
             }
         }
-        assert!(limits.proven.holds(&bearer.digest(), now));
-        // Any other refusal still counts.
-        let told = told(&check(), Some(&bearer)).unwrap();
-        for _ in 0..REFUSALS {
-            let _ = limits.answered(&told, Some(&Error::Rejected), now);
+        for _ in 0..UNPROVEN_PER_SECOND {
+            let stranger = Token::generate().unwrap();
+            limits
+                .request(&check(), Some(&stranger), None, now)
+                .expect("the strangers' second is whole");
         }
-        assert!(!limits.proven.holds(&bearer.digest(), now));
+    }
+
+    /// A made-up bearer, and a gateway's that nobody approved yet, are the store's to
+    /// refuse, out of the strangers' second and its address's share of that minute: no
+    /// gateway's budget hears of them.
+    #[test]
+    fn who_is_no_approved_gateway_draws_on_the_strangers_second() {
+        let now = Instant::now();
+        for (request, budget) in plays() {
+            let mut limits = Limits::default();
+            let gateway = approved(&mut limits, 1, now);
+            // Its heartbeat was answered: it is a gateway's credential, and waits.
+            let pending = Token::generate().unwrap();
+            let told = told(&check(), Some(&pending)).unwrap();
+            limits.vouch(&told, Some([2; 16]), now);
+            let invented = Token::generate().unwrap();
+            let half = UNPROVEN_PER_SECOND / 2;
+            for stranger in [&pending, &invented] {
+                assert_eq!(
+                    drawn_by(&mut limits, &request, stranger, Some(place(1)), half, now),
+                    (half, None)
+                );
+            }
+            assert_eq!(
+                limits.request(&request, Some(&invented), Some(place(2)), now),
+                Err(Error::Busy)
+            );
+            assert_eq!(
+                drawn_by(
+                    &mut limits,
+                    &request,
+                    &gateway,
+                    Some(place(1)),
+                    budget.own,
+                    now
+                ),
+                (budget.own, None)
+            );
+            // One address has its share of them in a minute.
+            let mut limits = Limits::default();
+            let mut drawn = 0;
+            for second in 0..30 {
+                let at = now + Duration::from_secs(second);
+                drawn += drawn_by(
+                    &mut limits,
+                    &request,
+                    &invented,
+                    Some(place(1)),
+                    UNPROVEN_PER_SECOND,
+                    at,
+                )
+                .0;
+            }
+            assert_eq!(drawn, PLACE_UNPROVEN_PER_MINUTE);
+        }
+    }
+
+    /// The store's word on the credential counts, not what became of a code: a crowd's
+    /// made-up codes never cost a gateway its standing, and a credential the store no
+    /// longer knows, or whose gateway lost its approval, loses it as every other does.
+    #[test]
+    fn a_gateway_stands_by_its_credential_and_not_by_the_codes_it_brings() {
+        let now = Instant::now();
+        let mut limits = Limits::default();
+        let gateway = approved(&mut limits, 1, now);
+        for (request, _) in plays() {
+            assert!(
+                told(&request, Some(&gateway)).is_none(),
+                "its answer says nothing about the bearer"
+            );
+        }
+        let (request, budget) = &plays()[0];
+        for _ in 0..4 * REFUSALS {
+            limits.plays(&gateway, [1; 16], now);
+        }
+        // The approval withdrawn: at once it draws on no gateway's budget.
+        limits.no_gateway(&gateway);
+        let fresh = approved(&mut limits, 1, now);
+        assert_eq!(
+            drawn_by(&mut limits, request, &gateway, None, budget.own, now),
+            (budget.own, None),
+            "out of the strangers' second"
+        );
+        assert_eq!(
+            drawn_by(&mut limits, request, &fresh, None, budget.own, now),
+            (budget.own, None),
+            "the account's own budget is whole"
+        );
+        assert!(limits.proven.holds(&gateway.digest(), now));
+        for _ in 1..REFUSALS {
+            limits.no_gateway(&gateway);
+        }
+        assert!(!limits.proven.holds(&gateway.digest(), now));
+        // The bridge is configured: nothing takes it back.
+        let bridge = Token::generate().unwrap();
+        let mut limits = Limits::keeping(bridge.digest());
+        for _ in 0..4 * REFUSALS {
+            limits.no_gateway(&bridge);
+        }
+        assert_eq!(
+            drawn_by(&mut limits, request, &bridge, None, budget.own, now).0,
+            budget.own
+        );
+    }
+
+    /// No bearer, nothing to look at.
+    #[test]
+    fn a_gateway_s_request_without_a_bearer_is_refused_for_free() {
+        let now = Instant::now();
+        let mut limits = Limits::default();
+        for (request, _) in plays() {
+            for _ in 0..1_000 {
+                assert_eq!(
+                    limits.request(&request, None, Some(place(1)), now),
+                    Err(Error::Rejected)
+                );
+            }
+        }
+        for _ in 0..GLOBAL_PER_SECOND {
+            limits
+                .global(Some(place(2)), now)
+                .expect("everyone's is whole");
+        }
     }
 
     /// A bearer that asks faster than its own budget allows is refused out

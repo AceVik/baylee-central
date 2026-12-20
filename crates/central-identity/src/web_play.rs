@@ -17,10 +17,26 @@ use super::{Error, IdentityService, Request, Response, Token};
 use central_api::{gateway::validate_origin, wire::GatewayPurpose};
 use central_crypto::pairing::challenge_of;
 use central_postgres::{PlayAt, PlayGrant};
+use std::time::Instant;
 use zeroize::Zeroizing;
 
 /// The page of a gateway's browser client, under its origin.
 const PLAY_PATH: &str = "/play/";
+
+/// A gateway that asks for its browsers: the origins it answers for, canonical first.
+struct PlayGateway {
+    origins: Vec<String>,
+    official: bool,
+}
+
+impl PlayGateway {
+    fn at(&self) -> PlayAt<'_> {
+        PlayAt {
+            origins: &self.origins,
+            official: self.official,
+        }
+    }
+}
 
 /// The requests of this feature, which only a Central whose operator turned it on
 /// serves.
@@ -94,7 +110,7 @@ impl IdentityService {
             }
             Request::WebPlayRedeem { code, verifier } => {
                 let verifier = Zeroizing::new(verifier);
-                let (id, origins) = self.gateway_authority(bearer).await?;
+                let gateway = self.play_gateway(bearer).await?;
                 // A verifier of another length proves nothing, and still spends the code.
                 let challenge = <&[u8; 32]>::try_from(verifier.as_slice())
                     .ok()
@@ -102,10 +118,7 @@ impl IdentityService {
                 let grant = self
                     .store
                     .redeem_play(
-                        PlayAt {
-                            origins: &origins,
-                            official: id.is_none(),
-                        },
+                        gateway.at(),
                         &code,
                         challenge.as_ref(),
                         self.current(),
@@ -115,28 +128,47 @@ impl IdentityService {
                 self.play_session(grant)
             }
             Request::WebPlayRefresh { sid: named } => {
-                let (id, origins) = self.gateway_authority(bearer).await?;
-                let at = PlayAt {
-                    origins: &origins,
-                    official: id.is_none(),
-                };
+                let gateway = self.play_gateway(bearer).await?;
                 let grant = self
                     .store
-                    .refresh_play(at, sid(&named)?, self.current())
+                    .refresh_play(gateway.at(), sid(&named)?, self.current())
                     .await?;
                 self.play_session(grant)
             }
             Request::WebPlayEnd { sid: named } => {
-                let (id, origins) = self.gateway_authority(bearer).await?;
-                let at = PlayAt {
-                    origins: &origins,
-                    official: id.is_none(),
-                };
-                self.store.end_play(at, sid(&named)?).await?;
+                let gateway = self.play_gateway(bearer).await?;
+                self.store.end_play(gateway.at(), sid(&named)?).await?;
                 Ok(Response::Done)
             }
             _ => Err(Error::Rejected),
         }
+    }
+
+    /// The gateway whose credential `bearer` is: the official one by its bridge, or one an
+    /// administrator approved, by a credential that may sign players in. The limiter hears
+    /// what the store made of the credential, apart from what becomes of a code or a `sid`
+    /// that came with it: those are made up by anybody, the credential is the gateway's.
+    async fn play_gateway(&self, bearer: Option<&Token>) -> Result<PlayGateway, Error> {
+        let bearer = bearer.ok_or(Error::Rejected)?;
+        if self.bridge(Some(bearer)).is_ok() {
+            return Ok(PlayGateway {
+                origins: self.official.clone(),
+                official: true,
+            });
+        }
+        let known = self.store.authenticate_play(bearer).await;
+        if let Ok(mut limits) = self.limits.lock() {
+            match &known {
+                Ok((_, owner)) => limits.plays(bearer, *owner, Instant::now()),
+                Err(Error::Rejected) => limits.no_gateway(bearer),
+                Err(_) => {}
+            }
+        }
+        let (origin, _) = known?;
+        Ok(PlayGateway {
+            origins: vec![origin],
+            official: false,
+        })
     }
 
     /// The gateway as the registry has it, and its terms while they are open.
