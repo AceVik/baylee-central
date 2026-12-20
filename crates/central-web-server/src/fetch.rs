@@ -1454,10 +1454,7 @@ mod tests {
                 "baylee-client-{v}-aarch64-unknown-linux-gnu.tar.gz",
                 Platform::LinuxArm64,
             ),
-            (
-                "Baylee-{v}-android-arm64-test.apk",
-                Platform::AndroidArm64,
-            ),
+            ("Baylee-{v}-android-arm64-test.apk", Platform::AndroidArm64),
         ]
         .into_iter()
         .map(|(name, platform)| (name.replace("{v}", v), platform))

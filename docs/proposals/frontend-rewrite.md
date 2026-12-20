@@ -2205,3 +2205,45 @@ the sitemap dates the start page by the day its words changed even before
 any data was read. Tests: `every_page_leads_home_and_the_start_page_is_the_answer`
 (`tests/pages.rs`), `crates/central-web/tests/hero.rs`,
 `addresses_and_status_codes` (`/en`).
+
+## 30. As built: the systems of release 0.4.4 (20.12.2026)
+
+The owner's decisions for Baylee 0.4.4: an Android test version, the
+browser client, no more builds for Intel Macs.
+
+- **The words are true in every state.** The APK joins a release hours
+  after it, and the browser client goes live on its own day, so a page is
+  right with or without either. The guides, titles and descriptions say
+  only what always holds (the full version runs on Windows, macOS and
+  Linux); what depends on the release or the deployment is said where the
+  page knows it: the download block, the download page, the FAQ, the
+  features page's last part and the structured data. "Coming soon" is
+  gone: what is not there is not promised.
+- **Android** hangs on one thing, the package in the newest release with
+  its checksum and signature ([operations](../operations.md#the-server-rendered-website-central-web)).
+  Wherever it is offered stands what a test version is, in the words the
+  app itself uses (Baylee's `TestVersionNotice`), right below the button or
+  on its card, never folded away; the menu and the start page's line lead
+  to that card and not to the file. Android tablets count as Android; an
+  iPad that calls itself a Mac cannot be told from one.
+- **The browser** hangs on `"browser": true` in `web.json`.
+- **Intel Macs**: `Platform::MacX64` stays for the downloads counted, and
+  `Platform::offered` keeps its files off the pages. Such a Mac is led to
+  0.4.3; a Mac whose browser does not name its chip (Safari and Firefox
+  never do) reads the same sentence below the Apple silicon file.
+- **The recordings' places** are one list (`site/pages/shots.rs`), for the
+  start page and the features page, which shows recordings since. A place
+  takes the first file the build has, so the 0.4.4 recordings need their
+  files and alt texts and no change here. Every AVIF but a `-still` is
+  offered under `prefers-reduced-motion: no-preference`, so nobody has to
+  say whether a file moves.
+
+Tests: `nothing_promises_android_or_the_browser_before_they_are_there`,
+`android_is_offered_with_the_release_that_has_it`,
+`the_browser_is_offered_where_the_deployment_says_so`,
+`an_intel_mac_is_led_to_the_last_release_that_runs_there`
+(`central-web-server/tests/pages.rs`),
+`the_android_package_is_offered_once_it_and_what_checks_it_are_there`
+(`fetch.rs`), `android_is_a_platform_of_its_own_and_the_intel_mac_keeps_its_history`
+(`central-web/tests/downloads.rs`),
+`a_place_takes_its_new_recording_as_soon_as_the_build_has_it` (`hero.rs`).

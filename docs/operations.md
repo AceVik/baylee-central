@@ -2159,6 +2159,34 @@ repository, and the deploy hook builds and installs this site instead
   GitHub allows an address without a token. The counts show once every
   page was read and stay as they were when a page fails.
 
+  **What the download page offers** follows the newest release by itself,
+  within ten minutes and without a deploy. Android's test version
+  (`Baylee-<version>-android-arm64-test.apk`) is shown once the release has
+  the package with its `.sha256` and `.sig`, and nothing on the site speaks
+  of Android before: the button on an Android device, the card with the
+  steps, the line on the start page, the answer in the FAQ, the features
+  page, the title and the structured data all hang on that file
+  (`download::android`). A later release without the package offers none
+  until its own is added. Intel Macs are offered no file since 0.4.4; their
+  visitors are led to `LAST_INTEL_MAC` (`central_web::data`), and the
+  download counts keep them.
+
+  **Baylee in the browser** (`https://gateway.baylee.app`) is offered only
+  with
+
+  ```json
+  "browser": true
+  ```
+
+  in `/etc/baylee-app/web.json`, absent or `false` by default: the button on
+  the start page and the account's overview, the section *In the browser* of
+  the download page, the question in the FAQ, the sentence on the features
+  page and the structured data. Turn it on once a player can sign in there:
+  deploy this build first, then add the key and `systemctl restart
+  baylee-app-web`. Before an older binary runs again, take the key out: a
+  build from before it refuses a document with a field it does not know. The
+  words are `br-*`, `reach-browser` and `faq-browser-*` in `locales/`.
+
   The donation page's bar and `/funding.json` show what Baylee Central
   says of the donations (`PublicFunding`, asked with the directory every
   minute; [donations](#donations)): each platform's monthly figure and

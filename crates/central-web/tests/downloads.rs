@@ -274,11 +274,7 @@ fn android_is_a_platform_of_its_own_and_the_intel_mac_keeps_its_history() {
             "id=\"download-counts\"",
         ),
         (
-            page(
-                Page::Account(Section::AdminStats),
-                Lang::En,
-                Some(counted),
-            ),
+            page(Page::Account(Section::AdminStats), Lang::En, Some(counted)),
             "class=\"card admin-only admin-downloads\"",
         ),
     ];
@@ -308,7 +304,9 @@ fn android_is_a_platform_of_its_own_and_the_intel_mac_keeps_its_history() {
         assert_eq!(every[1].last().expect("its heading"), "ARM64");
         assert_eq!(
             every[2][1..],
-            ["10", "2", "12", "30", "0", "30", "4", "1", "5", "1,234", "1,281"]
+            [
+                "10", "2", "12", "30", "0", "30", "4", "1", "5", "1,234", "1,281"
+            ]
         );
         // the older releases have the Intel Mac's counts still
         assert_eq!(every[3][5], "12");

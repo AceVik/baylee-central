@@ -286,13 +286,19 @@ is served by `central-web` from `target/site/`, which this task writes:
 - Brotli and gzip copies of every text file where `brotli` and `gzip` are
   on the `PATH` (without them, Caddy compresses);
 - with `BAYLEE_SRC` set to a Baylee checkout (the deploy hook has one), the
-  client's screenshots (`web/site/img/shot-*`; the start page shows
-  `shot-hero` beside its heading and `shot-adventure`,
-  `shot-table-entrance` and `shot-sleeves-playmats` in its news whenever
-  they are there, each at 1200 and 640 px as a WebP still and an AVIF,
-  a loop for all but the sleeves; an AVIF without its WebP poster is
-  skipped, `shot-<name>-still.avif` excepted) and a fallback card status
-  (`fallback/cards.json` from `web/site/data/sets.json` and the newest tag).
+  client's recordings (`web/site/img/shot-<name>.*` at 1200 × 703 and
+  `shot-<name>-640.*` at 640 × 375, each as a WebP still and an AVIF that
+  may be a loop; an AVIF without its WebP poster is skipped,
+  `shot-<name>-still.avif` excepted) and a fallback card status
+  (`fallback/cards.json` from `web/site/data/sets.json`, the totals and every
+  set, and the newest `v*` tag). Which recording stands where is
+  `crates/central-web/src/site/pages/shots.rs`: a place on the start page or
+  the features page names what may stand there, best first, and shows the
+  first one the build has, so a new picture needs its files under that name
+  and its alt text (`shot-…-alt` in `locales/*/home.ftl`). `combat`,
+  `ranked` and `sleeves-playmats` wait for their files. The card status is
+  only what the site shows until GitHub has answered: deployed, the server
+  reads `sets.json` at the newest release's tag every ten minutes.
   Both carry Wizards' material and never enter this repository.
 
 Unlike `wasm`, the output is not committed and not checked byte for byte:

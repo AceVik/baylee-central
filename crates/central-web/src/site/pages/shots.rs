@@ -120,13 +120,18 @@ impl Shot {
     /// The address's name of its AVIF at `width`.
     #[must_use]
     pub fn avif(&self, width: u32) -> String {
-        format!("media/shot-{}-{width}.avif", self.still.unwrap_or(self.name))
+        format!(
+            "media/shot-{}-{width}.avif",
+            self.still.unwrap_or(self.name)
+        )
     }
 
     /// Whether the build has its poster at both widths.
     #[must_use]
     pub fn made(&self, assets: &Assets) -> bool {
-        [640, 1200].iter().all(|width| assets.has(&self.poster(*width)))
+        [640, 1200]
+            .iter()
+            .all(|width| assets.has(&self.poster(*width)))
     }
 
     /// The picture: the AVIF at both widths where the build has them, then
@@ -148,7 +153,9 @@ impl Shot {
                 assets.url(&file(1200))
             )
         };
-        let moving = [640, 1200].iter().all(|width| assets.has(&self.avif(*width)));
+        let moving = [640, 1200]
+            .iter()
+            .all(|width| assets.has(&self.avif(*width)));
         let avif = moving.then(|| {
             // a still of its own is offered whatever motion a reader asked for
             let media = self.still.is_none().then_some(LOOP_MEDIA);

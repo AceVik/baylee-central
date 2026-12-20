@@ -327,8 +327,14 @@ pub fn download_block(cx: &Context<'_>, on_page: bool) -> impl IntoView + use<> 
         .is_some_and(|(platform, _)| *platform == Platform::AndroidArm64)
         .then(|| test_version(lang));
     // the newest release's facts are not the older one's the button leads to
-    let lines = (!intel)
-        .then(|| lines(lang, release, best.as_ref().map(|(_, file)| file), others.clone()));
+    let lines = (!intel).then(|| {
+        lines(
+            lang,
+            release,
+            best.as_ref().map(|(_, file)| file),
+            others.clone(),
+        )
+    });
     let note = machine_note(cx).map(|note| view! { <p class="dl-arch">{note}</p> });
     view! {
         <div class="dl">
