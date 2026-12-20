@@ -10,7 +10,7 @@ use serde_json::json;
 
 use super::Built;
 use super::download::{reach, reach_link};
-use super::shots;
+use super::shots::{self, Arrives};
 use crate::data::CardStatus;
 use crate::format;
 use crate::rich::{icon, paragraphs, rich, rich_paragraphs};
@@ -721,7 +721,7 @@ fn recordings(cx: &Context<'_>, page: Page, part: &str) -> Vec<AnyView> {
             });
             view! {
                 <figure class="guide-figure">
-                    {shot.picture(cx.assets, lang, GUIDE_FIGURE_SIZES, Some("guide-shot"), false)}
+                    {shot.picture(cx.assets, lang, GUIDE_FIGURE_SIZES, Some("guide-shot"), Arrives::Lazily)}
                     {caption}
                 </figure>
             }

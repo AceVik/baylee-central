@@ -9,7 +9,7 @@ use leptos::tachys::html::attribute::custom::custom_attribute;
 use serde_json::json;
 
 use super::download::download_block;
-use super::shots::{self, Place};
+use super::shots::{self, Arrives, Place};
 use super::{Built, section_head};
 use crate::data::{self, CardStatus, Gateway};
 use crate::format;
@@ -214,7 +214,7 @@ fn hero_shot(cx: &Context<'_>) -> Option<impl IntoView + use<>> {
     let shot = shots::at(shots::HERO, cx.assets)?;
     Some(view! {
         <figure class="hero-shot">
-            {shot.picture(cx.assets, lang, HERO_SHOT_SIZES, None, true)}
+            {shot.picture(cx.assets, lang, HERO_SHOT_SIZES, None, Arrives::First)}
             <figcaption>
                 <span>{words::hero_shot_caption(lang)}</span>
                 <span class="hero-shot-credit">{words::shots_credit(lang)}</span>
@@ -293,8 +293,9 @@ fn news(cx: &Context<'_>) -> impl IntoView + use<> {
         .iter()
         .map(|(glyph, title, text, (page, fragment), place, art)| {
             let shot = shots::at(place, assets);
-            let recording =
-                shot.map(|shot| shot.picture(assets, lang, NEWS_SHOT_SIZES, Some("news-shot"), false));
+            let recording = shot.map(|shot| {
+                shot.picture(assets, lang, NEWS_SHOT_SIZES, Some("news-shot"), Arrives::Near)
+            });
             let has = shot.is_some();
             // until its recording is made, a card may show a painting of ours
             let painting = (!has).then_some(*art).flatten();

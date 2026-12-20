@@ -875,11 +875,17 @@ and the poster as its `<img>` (with `width`, `height` and alt text), so a
 reader who asked for less motion, or a browser without AVIF, sees the
 still and nothing moves. Every AVIF has that condition, whether it moves or
 not, but the duel's own still (`shot-table-duel-still`). Nothing of them is
-preloaded; the news' load once they come near. `cargo xtask site` takes an AVIF only beside its poster
-(`shot_files`). Held by `tests/hero.rs`
-(`a_loop_comes_first_under_its_motion_condition_and_the_poster_after_it`)
+preloaded. The news' pictures hold the poster alone and the loop's addresses in
+`data-movings`: `home.ts` adds the `<source>` 300 px before the picture
+comes into view, as it does for the screenshots, because a browser's own lazy
+loading would fetch a phone's Adventure loop (about 1 MB) with the page.
+The poster stands until the loop is there, in the same box; a visitor
+without scripts keeps it. `cargo xtask site` takes an AVIF only beside its
+poster (`shot_files`). Held by `tests/hero.rs`
+(`a_loop_comes_first_under_its_motion_condition_and_the_poster_after_it`,
+`the_news_loops_wait_beside_their_posters`)
 and the browser suite, which reads which file the browser chose with and
-without reduced motion.
+without reduced motion, and that the news' loops wait.
 
 Under the hero, "New in Baylee" (`#new`) shows the newest releases'
 highlights as five cards, each leading to the page that tells more; the

@@ -102,6 +102,25 @@ function round(value) {
 function ended(runs) {
     return Promise.all(runs.map((run) => run.finished)).then(() => true, () => false);
 }
+// Each of them once, shortly before it comes into view.
+function onceNear(elements, act) {
+    if (typeof IntersectionObserver !== "function") {
+        for (const element of elements)
+            act(element);
+        return;
+    }
+    const near = new IntersectionObserver((entries) => {
+        for (const entry of entries) {
+            if (!entry.isIntersecting)
+                continue;
+            near.unobserve(entry.target);
+            if (entry.target instanceof HTMLElement)
+                act(entry.target);
+        }
+    }, { rootMargin: "300px 0px" });
+    for (const element of elements)
+        near.observe(element);
+}
 function page() {
     const album = document.getElementById("album");
     const viewer = document.getElementById("photo-viewer");
@@ -775,24 +794,25 @@ function page() {
         animate(picture, button.dataset.movings ?? "", button.dataset.sizes ?? "");
         button.prepend(picture);
     };
-    const cards = [...document.querySelectorAll("button.shot-open[data-stills]")];
-    if (typeof IntersectionObserver === "function") {
-        const near = new IntersectionObserver((entries) => {
-            for (const entry of entries) {
-                if (!entry.isIntersecting)
-                    continue;
-                near.unobserve(entry.target);
-                if (entry.target instanceof HTMLElement)
-                    draw(entry.target);
-            }
-        }, { rootMargin: "300px 0px" });
-        for (const card of cards)
-            near.observe(card);
-    }
-    else {
-        for (const card of cards)
-            draw(card);
-    }
+    onceNear(document.querySelectorAll("button.shot-open[data-stills]"), draw);
+    // A picture whose loop waits (the news): its poster is in the page, and
+    // stands until the loop is there. One that is still on its way comes first,
+    // so that a jump to the news shows it rather than an empty frame.
+    onceNear(document.querySelectorAll("picture[data-movings]"), (picture) => {
+        const image = picture.querySelector("img");
+        if (!image)
+            return;
+        const move = () => {
+            if (!picture.querySelector("source"))
+                animate(picture, picture.dataset.movings ?? "", image.sizes);
+        };
+        if (image.complete) {
+            move();
+            return;
+        }
+        for (const kind of ["load", "error"])
+            image.addEventListener(kind, move, { once: true });
+    });
     const shotViewer = document.getElementById("shot-viewer");
     if (shotViewer instanceof HTMLDialogElement) {
         const shots = [...document.querySelectorAll(".shot-open")];

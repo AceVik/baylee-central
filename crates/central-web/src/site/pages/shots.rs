@@ -12,8 +12,8 @@
 //! The rules hold for every place alike: the WebP is the poster, the AVIF
 //! may be a loop and is offered only to a reader who has not asked for less
 //! motion ([`LOOP_MEDIA`]), the box is held by width and height, a picture
-//! below the first screen is fetched once it comes near, and one that shows
-//! card images has their credit beside it, whole, at one scale and with
+//! below the first screen is fetched once it comes near ([`Arrives`]), and
+//! one that shows card images has their credit beside it, whole, at one scale and with
 //! nothing of ours on it (Baylee's `docs/legal.md` §3).
 
 use leptos::prelude::*;
@@ -142,16 +142,14 @@ impl Shot {
     }
 
     /// The picture: the AVIF at both widths where the build has them, then
-    /// the poster at both. `first` is the one on the first screen, asked for
-    /// after the painting but not lazily; every other waits until it comes
-    /// near.
+    /// the poster at both; `arrives` says when they are fetched.
     pub fn picture(
         &self,
         assets: &Assets,
         lang: Lang,
         sizes: &'static str,
         class: Option<&'static str>,
-        first: bool,
+        arrives: Arrives,
     ) -> impl IntoView + use<> {
         let set = |file: &dyn Fn(u32) -> String| {
             format!(
@@ -163,14 +161,22 @@ impl Shot {
         let moving = [640, 1200]
             .iter()
             .all(|width| assets.has(&self.avif(*width)));
-        let avif = moving.then(|| {
-            // a still of its own is offered whatever motion a reader asked for
+        let movings = moving.then(|| set(&|width| self.avif(width)));
+        // a still of its own is offered whatever motion a reader asked for,
+        // and weighs too little to wait for
+        let waits = arrives == Arrives::Near && self.still.is_none();
+        let (offered, waiting) = if waits {
+            (None, movings)
+        } else {
+            (movings, None)
+        };
+        let avif = offered.map(|set| {
             let media = self.still.is_none().then_some(LOOP_MEDIA);
-            let set = set(&|width| self.avif(width));
             view! { <source type="image/avif" media=media srcset=set sizes=sizes /> }
         });
+        let first = arrives == Arrives::First;
         view! {
-            <picture class=class>
+            <picture class=class data-movings=waiting>
                 {avif}
                 <img
                     src=assets.url(&self.poster(1200))
@@ -186,6 +192,22 @@ impl Shot {
             </picture>
         }
     }
+}
+
+/// When a recording's files are fetched.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Arrives {
+    /// With the page: the one on the first screen, asked for after the
+    /// painting but not lazily.
+    First,
+    /// When the browser's own lazy loading asks for it, which may be more
+    /// than a screen ahead.
+    Lazily,
+    /// The poster lazily, the loop only shortly before it comes into view:
+    /// its files stand in `data-movings`, and `home.ts` offers them then.
+    /// For a page most readers do not read to its end; without the script
+    /// the poster stays.
+    Near,
 }
 
 /// What stands at `place` in this build, if anything does.

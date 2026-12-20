@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 
 import { axe, onlyDesktop, targets, watch } from "./check.ts";
 
@@ -617,16 +617,21 @@ test("on a phone the heading, the game and the download share the first screen i
   }
 });
 
+/** The file the browser drew. */
+const chosen = (image: Locator): Promise<string> => image.evaluate((node) => (node as HTMLImageElement).currentSrc);
+
 test("a recording's loop moves only without reduced motion; otherwise its still poster stands", async ({ page }, info) => {
   onlyDesktop(info, "the pictures' choice depends on the motion setting, not the window");
   for (const motion of ["no-preference", "reduce"] as const) {
     await page.emulateMedia({ reducedMotion: motion });
     await page.goto("/en/");
-    const loops = page.locator("picture:has(> source[media])");
+    // (the news' get their source once they come near)
+    const loops = page.locator("picture:has(> source[media]), picture[data-movings]");
     // the loops come from a Baylee checkout (BAYLEE_SRC); a build without them has none
     test.skip((await loops.count()) === 0, "built without Baylee's looping recordings");
     for (const picture of await loops.all()) {
       await picture.scrollIntoViewIfNeeded();
+      await expect(picture.locator("source")).toHaveCount(1);
       // the AVIF loop is the first source, under its condition, the WebP poster the <img> after it
       const order = await picture.evaluate((node) =>
         Array.from(node.children).map((child) => `${child.tagName.toLowerCase()}:${child.getAttribute("type") ?? ""}:${child.getAttribute("media") ?? ""}`),
@@ -634,10 +639,46 @@ test("a recording's loop moves only without reduced motion; otherwise its still 
       expect(order).toEqual(["source:image/avif:(prefers-reduced-motion: no-preference)", "img::"]);
       const image = picture.locator("img");
       await expect(image).toHaveJSProperty("complete", true);
-      const chosen = await image.evaluate((img: HTMLImageElement) => img.currentSrc);
-      expect(chosen, `${motion}: ${chosen}`).toMatch(motion === "reduce" ? /\.webp$/ : /\.avif$/);
+      // a poster stands until its loop has arrived
+      await expect.poll(() => chosen(image), motion).toMatch(motion === "reduce" ? /\.webp$/ : /\.avif$/);
     }
   }
+});
+
+test("the news' loops are fetched only shortly before they come into view, and nothing shifts", async ({ page, browser }) => {
+  const asked: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith(".avif")) asked.push(request.url());
+  });
+  await page.goto("/en/", { waitUntil: "networkidle" });
+  const loops = page.locator("#new picture[data-movings]");
+  test.skip((await loops.count()) === 0, "built without Baylee's looping recordings");
+  const boxes = () => loops.evaluateAll((all) => all.map((one) => one.getBoundingClientRect()).map((box) => ({ top: Math.round(box.top + scrollY), width: box.width, height: box.height })));
+  const before = await boxes();
+  const height = page.viewportSize()?.height ?? 0;
+  const names = await loops.evaluateAll((all) => all.map((one) => /shot-([a-z-]+)-640/.exec((one as HTMLElement).dataset.movings ?? "")?.[1] ?? ""));
+  const far = names.filter((_, at) => (before[at]?.top ?? 0) > height + 300);
+  // at least the last of them begins well below the first screen
+  expect(far).toContain(names.at(-1));
+  for (const name of far) expect(asked.filter((url) => url.includes(`shot-${name}-`)), name).toEqual([]);
+  for (const picture of await loops.all()) {
+    await picture.scrollIntoViewIfNeeded();
+    await expect.poll(() => chosen(picture.locator("img"))).toMatch(/\.avif$/);
+    await expect(picture.locator("img")).toHaveJSProperty("complete", true);
+  }
+  for (const name of names) expect(asked.filter((url) => url.includes(`shot-${name}-`)), name).toHaveLength(1);
+  expect(await boxes()).toEqual(before);
+
+  // without scripts the posters stand there
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  const still = await context.newPage();
+  await still.goto("/en/");
+  for (const image of await still.locator("#new picture[data-movings] img").all()) {
+    await image.scrollIntoViewIfNeeded();
+    await expect(image).toHaveJSProperty("complete", true);
+    expect(await chosen(image)).toMatch(/\.webp$/);
+  }
+  await context.close();
 });
 
 test("the download page counts the client's downloads and folds every release until asked", async ({ page }) => {
