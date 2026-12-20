@@ -876,9 +876,27 @@ body:has(dialog[open]) .wave {
   gap: 0 1.1rem;
 }
 
-/* a date never breaks between its day and its month */
-.dl-date {
+/* a date never breaks between its day and its month, nor a size between
+   its number and its unit */
+.dl-date,
+.dl-facts .num {
   white-space: nowrap;
+}
+
+/* Four links (a signature makes the fourth) do not fit one line of a
+   phone: there they wrap as a row of their own, without dots between them
+   that would begin or end a line. */
+@media (max-width: 600px) {
+  .dl-sub {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0 1.1rem;
+  }
+
+  .dl-sub .sep {
+    display: none;
+  }
 }
 
 /* No underline here: the line's text-shadow (for legibility over the
