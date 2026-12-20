@@ -1593,7 +1593,7 @@ async fn the_privacy_notice_has_a_part_for_the_e_mail_address() {
     let (_, _, english) = get(&app, "/en/privacy", &[]).await;
     assert!(english.contains("An e-mail address is optional. An account needs none."));
     assert!(english.contains("you need no e-mail address"));
-    assert!(english.contains("As of 18 December 2026"));
+    assert!(english.contains("As of 20 December 2026"));
     // The minimum age (owner, 25.11.2026), and a consent under 16 (Art. 8).
     assert!(english.contains("You may create an account from the age of 13."));
     assert!(english.contains("If you are under 16, a consent counts only with"));
@@ -1602,6 +1602,23 @@ async fn the_privacy_notice_has_a_part_for_the_e_mail_address() {
     assert!(german.contains("eine E-Mail-Adresse brauchst du nicht"));
     assert!(german.contains("Einen Account darfst du ab 13 Jahren anlegen."));
     assert!(german.contains("Bist du jünger als 16, gilt eine Einwilligung nur mit"));
+}
+
+#[tokio::test]
+async fn the_privacy_notice_describes_browser_play_and_ranked_deck_visibility() {
+    let app = app(true);
+    for lang in Lang::ALL {
+        let (_, _, html) = get(&app, &format!("/{}/privacy", lang.code()), &[]).await;
+        assert_eq!(count(&html, "__Host-baylee-play"), 1, "{lang:?}");
+    }
+    let (_, _, english) = get(&app, "/en/privacy", &[]).await;
+    assert!(english.contains("A one-time code is valid for 60 seconds."));
+    assert!(english.contains("once the game has started"));
+    assert!(english.contains("its figures from the deck board"));
+    let (_, _, german) = get(&app, "/de/privacy", &[]).await;
+    assert!(german.contains("30 Minuten nach der letzten Erneuerung"));
+    assert!(german.contains("sobald die Partie begonnen hat, den Namen deines Decks"));
+    assert!(german.contains("löscht ihn mit dem Ende der Partie"));
 }
 
 /// The privacy notice says who sees that an account is online (its friends,
@@ -1636,7 +1653,7 @@ async fn the_privacy_notice_says_who_sees_an_account_online() {
             "Deine Wahl (online, abwesend, offline) speichert Central mit deinem Account"
         )
     );
-    assert!(german.contains("Stand: 18. Dezember 2026"));
+    assert!(german.contains("Stand: 20. Dezember 2026"));
 }
 
 #[tokio::test]
