@@ -73,3 +73,11 @@ Define which metadata remains visible and retain only what serves an explicit pu
 Account enumeration, device substitution, session fixation and recovery-code brute
 force must be explicitly covered in M2 tests. Hardware compromise and malicious
 client binaries cannot be solved by server-side encryption design.
+
+### Personal cosmetics
+
+Only a trusted offline operator may insert the owner and grant time of a
+personal image. Runtime and campaign roles cannot assign a gift. A composite
+foreign key binds a personal equipment right to the image and its owner.
+An opponent may see the equipped art within the usual live table scope.
+Knowing its digest or a prior table ID conveys no inventory access.

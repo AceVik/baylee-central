@@ -122,6 +122,14 @@ pub(super) async fn run(store: &AccountStore, db: &DatabaseConnection, keys: &Se
     assert_eq!(
         crate::scalar(
             db,
+            "SELECT count(*) AS value FROM central_identity.advent_art WHERE source='personal'"
+        )
+        .await,
+        0
+    );
+    assert_eq!(
+        crate::scalar(
+            db,
             "SELECT count(*) AS value FROM central_identity.bughunter_legacy"
         )
         .await,

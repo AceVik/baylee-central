@@ -21,6 +21,8 @@ pub enum Source {
         #[doc = "I=1; undivided leagues have no numeral."]
         division: Option<u8>,
     },
+    /// An individual gift. Older clients display it with the generic label.
+    Personal,
     /// A future acquisition label; the awarded image stays usable.
     #[serde(other)]
     Unknown,

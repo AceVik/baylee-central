@@ -139,13 +139,13 @@ pub(super) async fn check_look(
     ] {
         if let Some(id) = slot {
             db.query_one_raw(statement("WITH eligible AS (
-                SELECT e.* FROM central_identity.cosmetic_collection e
+                SELECT e.*,a.source FROM central_identity.cosmetic_collection e
                 JOIN central_identity.advent_art a ON a.id=e.art_id
                 WHERE e.account_id=$1 AND e.art_id=$2 AND a.kind=$3
             ), hold AS (
                 INSERT INTO central_identity.cosmetic_equip_rights(account_id,art_id,advent_id,league,division,bughunter_id)
                 SELECT account_id,art_id,CASE WHEN year IS NOT NULL THEN art_id END,league,division,
-                       CASE WHEN year IS NULL AND league IS NULL THEN art_id END FROM eligible
+                       CASE WHEN source='bughunter' THEN art_id END FROM eligible
                 ON CONFLICT DO NOTHING)
                 SELECT 1 FROM eligible",vec![me.into(),uuid(id).into(),kind.as_str().into()]))
                 .await.map_err(unavailable)?.ok_or(Error::Rejected)?;
@@ -161,7 +161,7 @@ pub(super) async fn collection(
 ) -> Result<api::Response, Error> {
     let rows = db.query_all_raw(statement(
         "SELECT a.id,a.kind,a.title_de,a.title_en,a.digest,a.size,a.mime,a.tier,a.width,a.height,
-            f.framing::text AS mat_framing,e.year,e.door,e.league,e.division,
+            f.framing::text AS mat_framing,e.year,e.door,e.league,e.division,a.source,
             floor(extract(epoch FROM e.earned_at))::bigint AS earned
          FROM central_identity.cosmetic_collection e
          JOIN central_identity.advent_art a ON a.id=e.art_id
@@ -193,6 +193,8 @@ fn collection_item(row: &QueryResult) -> Result<api::collection::Item, Error> {
             league,
             division: (numeral > 0).then_some(numeral),
         }
+    } else if col::<String>(row, "source")? == "personal" {
+        api::collection::Source::Personal
     } else {
         // The published native SDK accepts this presentation-only label.
         // Keep the private campaign and thresholds off the wire.
