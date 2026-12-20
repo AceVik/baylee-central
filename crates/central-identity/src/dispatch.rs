@@ -241,6 +241,9 @@ impl IdentityService {
             | Request::PairClaim { .. }
             | Request::PairPoll { .. }
             | Request::PairRedeem { .. }) => self.pairing_request(request, bearer, surface).await,
+            request if super::web_play::web_play(&request) => {
+                self.web_play_request(request, bearer).await
+            }
             Request::Discover { username } => self.discover(&username).await,
             request @ (Request::LoginStart { .. }
             | Request::ChangePasswordStart { .. }

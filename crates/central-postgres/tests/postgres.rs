@@ -43,6 +43,17 @@ async fn tower_awards() {
 }
 
 #[tokio::test]
+#[ignore = "requires the owned PostgreSQL container from `cargo xtask postgres --web-play-only`"]
+async fn web_play() {
+    let operator = connect_dev(config("central_migrator", "CENTRAL_TEST_MIGRATOR_PASSWORD"))
+        .await
+        .unwrap();
+    central_migration::apply(&operator).await.unwrap();
+    support::web_play(&operator).await;
+    operator.close().await.unwrap();
+}
+
+#[tokio::test]
 #[ignore = "requires the owned PostgreSQL container from `cargo xtask postgres --tower-only`"]
 async fn tower_authority() {
     let operator = connect_dev(config("central_migrator", "CENTRAL_TEST_MIGRATOR_PASSWORD"))
@@ -195,7 +206,7 @@ async fn verify_migrations(operator: &sea_orm::DatabaseConnection) {
             "SELECT count(*)::bigint AS value FROM seaql_migrations"
         )
         .await,
-        69
+        70
     );
 
     history_as_sea_orm_left_it(operator).await;
@@ -341,11 +352,18 @@ async fn revert_to_pre_presence(operator: &sea_orm::DatabaseConnection) {
     // 000056 and 000057 change only tables dropped here (`ranked_seasons`, `ai_settings`),
     // so neither needs an undo of its own; 000058's table and its two indexes on
     // `ranked_matches` go with the tables they belong to, and 000059's table is
-    // its own, as are 000069's two and 000070's one.
+    // its own, as are 000069's two and 000070's one. 000071 and 000072 undo their
+    // triggers on older tables as well.
     undo_runner_tokens(operator).await;
     operator
         .execute_unprepared(
-            "DROP TRIGGER retire_ranked_titles ON central_identity.ranked_matches;
+            "DROP TRIGGER account_credential_ends_play ON central_identity.accounts;
+             DROP TRIGGER account_deletion_ends_play ON central_identity.accounts;
+             DROP TRIGGER disabled_gateway_ends_play ON central_identity.gateway_approvals;
+             DROP TABLE central_identity.play_codes, central_identity.play_sessions;
+             DROP FUNCTION central_identity.end_account_play();
+             DROP FUNCTION central_identity.end_gateway_play();
+             DROP TRIGGER retire_ranked_titles ON central_identity.ranked_matches;
              DROP FUNCTION central_identity.retire_ranked_titles();
              DROP TABLE central_identity.ranked_table_titles;
              DROP TABLE central_identity.country_counts, central_identity.activity_weeks, central_identity.activity_days;
@@ -433,7 +451,7 @@ async fn assert_reapplied_suffix(operator: &sea_orm::DatabaseConnection) {
             "SELECT count(*)::bigint AS value FROM public.seaql_migrations"
         )
         .await,
-        69
+        70
     );
     assert_eq!(
         scalar(
@@ -446,6 +464,24 @@ async fn assert_reapplied_suffix(operator: &sea_orm::DatabaseConnection) {
         )
         .await,
         1
+    );
+    // What ends play sessions runs as its owner, so a binary that holds no right on
+    // them ends them too, and nobody calls it by hand.
+    assert_eq!(
+        scalar(
+            operator,
+            "SELECT count(*)::bigint AS value FROM pg_catalog.pg_trigger t
+             WHERE (t.tgrelid, t.tgname) IN (
+                 ('central_identity.accounts'::regclass, 'account_credential_ends_play'),
+                 ('central_identity.accounts'::regclass, 'account_deletion_ends_play'),
+                 ('central_identity.gateway_approvals'::regclass, 'disabled_gateway_ends_play'))
+               AND t.tgenabled = 'O'
+               AND (SELECT p.prosecdef AND p.proconfig = ARRAY['search_path=pg_catalog']
+                    FROM pg_catalog.pg_proc p WHERE p.oid = t.tgfoid)
+               AND NOT pg_catalog.has_function_privilege('central_runtime', t.tgfoid, 'EXECUTE')"
+        )
+        .await,
+        3
     );
     assert_eq!(
         scalar(

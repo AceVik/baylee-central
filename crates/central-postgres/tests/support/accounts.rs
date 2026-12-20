@@ -48,6 +48,7 @@ mod single_session;
 mod social;
 mod terms;
 mod tower_awards;
+mod web_play;
 
 fn context(identity: Identity) -> Context {
     Context::new(
@@ -123,6 +124,17 @@ pub(crate) async fn advent_only(operator: &DatabaseConnection) {
             .await
             .unwrap();
     advent::run(&store, operator, &ServerKeys::generate()).await;
+    store.close().await.unwrap();
+}
+
+/// The browser's sign-in at a gateway alone, over the deployed grants.
+pub(crate) async fn web_play_only(operator: &DatabaseConnection) {
+    grant(operator).await;
+    let store =
+        AccountStore::connect_dev(config("central_runtime", "CENTRAL_TEST_RUNTIME_PASSWORD"))
+            .await
+            .unwrap();
+    web_play::run(&store, operator, &ServerKeys::generate()).await;
     store.close().await.unwrap();
 }
 
@@ -233,6 +245,7 @@ pub(crate) async fn run(operator: &DatabaseConnection) {
     deletion::run(&store, operator, &keys).await;
     erasure::run(&store, operator, &keys).await;
     pairing::run(&store, operator, &keys).await;
+    web_play::run(&store, operator, &keys).await;
     reports::run(&store, operator, &keys).await;
     chat::run(&store, operator, &keys).await;
     social::run(&store, operator, &keys).await;

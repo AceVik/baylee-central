@@ -70,6 +70,11 @@ struct Settings {
     /// absent means off here too.
     #[serde(default)]
     ranked_table_decks: bool,
+    /// The browser's sign-in at a gateway, as the deployed service's field
+    /// (`docs/operations.md` §"The browser's sign-in at a gateway"); absent
+    /// means off.
+    #[serde(default)]
+    web_play: bool,
 }
 
 impl Settings {
@@ -91,6 +96,7 @@ impl Settings {
             .with_table_decks(self.ranked_table_decks)
             .with_aliases(self.gateway_aliases.clone())?
             .with_tower(self.tower_origin.as_deref())
+            .map(|identity| identity.with_web_play(self.web_play))
     }
 }
 
@@ -352,6 +358,13 @@ mod tests {
                 .unwrap()
                 .ranked_table_decks
         );
+    }
+
+    #[test]
+    fn the_browser_s_sign_in_at_a_gateway_is_off_by_default() {
+        assert!(!parse(&settings("")).unwrap().web_play);
+        assert!(parse(&settings(r#","web_play":true"#)).unwrap().web_play);
+        assert!(parse(&settings(r#","web_play":"yes""#)).is_err());
     }
 
     #[test]

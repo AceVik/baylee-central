@@ -44,6 +44,10 @@ pub(super) enum ForAi {
 
 impl ForAi {
     /// How `request` stands for a session of an AI account.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one line for each operation, so that none is left out"
+    )]
     pub(super) const fn of(request: &Request) -> Self {
         match request {
             // The session's own, the terms (Central's and a host's, which
@@ -97,6 +101,8 @@ impl ForAi {
             | Request::PairStatus { .. }
             | Request::PairApprove { .. }
             | Request::PairCancel { .. }
+            | Request::WebPlayTarget { .. }
+            | Request::WebPlayApprove { .. }
             | Request::Picture { .. }
             | Request::ProfileDetails
             | Request::SetProfileDetails { .. }
@@ -128,6 +134,9 @@ impl ForAi {
             | Request::RegisterInvalidate { .. }
             | Request::GatewayRevocations { .. }
             | Request::PublishGatewayTerms { .. }
+            | Request::WebPlayRedeem { .. }
+            | Request::WebPlayRefresh { .. }
+            | Request::WebPlayEnd { .. }
             // No session yet, or one bound to a code or handle: the store
             // answers an AI's name as an unknown one, refuses every reset of
             // one, and a pairing begins with a browser session.
@@ -149,6 +158,7 @@ impl ForAi {
             | Request::PairPoll { .. }
             | Request::PairRedeem { .. }
             // Public reads.
+            | Request::WebPlayServed {}
             | Request::GatewayDirectory { .. }
             | Request::PublicFigures { .. }
             | Request::PublicPopulation {}

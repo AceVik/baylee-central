@@ -4,7 +4,9 @@
 //! delete, and approves, enables and disables gateways as an administrator
 //! decides (`docs/administration.md`), never deleting an approval. It stores
 //! gateway tokens and may set only when one was revoked or last used. It adds
-//! and ages out each gateway's revocations and never rewrites one. It
+//! and ages out each gateway's revocations and never rewrites one. It adds and
+//! deletes the codes of a browser's sign-in at a gateway, and renews and ends
+//! the play sessions that come of them. It
 //! files reports and their parts once, triages a report by column and
 //! deletes reports; it never changes a report's words, a part or its history.
 //! It stores report tokens with the rights they keep, and may set only when
@@ -49,6 +51,8 @@ const REQUIRED_GRANTS: &str = "WITH required(name, privileges, updatable) AS (VA
              ('account_email_pending', ARRAY['SELECT','INSERT','UPDATE','DELETE'], NULL),
              ('audit_events', ARRAY['SELECT','INSERT'], NULL),
              ('pairings', ARRAY['SELECT','INSERT','UPDATE','DELETE'], NULL),
+             ('play_codes', ARRAY['SELECT','INSERT','DELETE'], NULL),
+             ('play_sessions', ARRAY['SELECT','INSERT','DELETE'], ARRAY['expires_at','website_session']),
              ('social_contacts', ARRAY['SELECT','INSERT','UPDATE','DELETE'], NULL),
              ('social_blocks', ARRAY['SELECT','INSERT','DELETE'], NULL),
              ('social_budgets', ARRAY['SELECT','INSERT','UPDATE'], NULL),

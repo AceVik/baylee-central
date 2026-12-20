@@ -127,6 +127,11 @@ struct Service {
     /// it does, and keeps no title, until the privacy notice names this.
     #[serde(default)]
     ranked_table_decks: bool,
+    /// The browser's sign-in at a gateway (`docs/operations.md` §"The
+    /// browser's sign-in at a gateway"); absent or false means off, and
+    /// Central then refuses its requests as one that does not know them.
+    #[serde(default)]
+    web_play: bool,
 }
 
 /// Both listeners with the country table at `path` ([`countries`]), or
@@ -362,16 +367,19 @@ fn composed(
     identity
 }
 
-/// The identity service with the Tower authority it serves and with the decks
-/// at a ranked table on or off, which the start says either way.
+/// The identity service with the Tower authority it serves, and with the decks at
+/// a ranked table and the browser's sign-in at a gateway each on or off, which the
+/// start says either way.
 fn scoped(
     identity: IdentityService,
     settings: &Service,
 ) -> Result<IdentityService, central_api::Error> {
     let on = settings.ranked_table_decks;
     println!("{}", table_decks_announced(on));
+    println!("{}", web_play_announced(settings.web_play));
     identity
         .with_table_decks(on)
+        .with_web_play(settings.web_play)
         .with_tower(settings.tower_origin.as_deref())
 }
 
@@ -382,6 +390,16 @@ const fn table_decks_announced(on: bool) -> &'static str {
         "central: ranked players see each other's deck title and record"
     } else {
         "central: ranked deck titles and records are off; none is kept or shown"
+    }
+}
+
+/// The start's line on `web_play`, which must not be on before the privacy notice
+/// says so.
+const fn web_play_announced(on: bool) -> &'static str {
+    if on {
+        "central: browsers may sign in at approved gateways"
+    } else {
+        "central: the browser's sign-in at a gateway is off; its requests are refused"
     }
 }
 
@@ -659,6 +677,10 @@ pub(super) async fn run_sweep(activity: bool) -> ExitCode {
             central_api::admin::countries::MONTHS
         );
         eprintln!(
+            "central: {} ended browser sessions at gateways deleted",
+            swept.plays
+        );
+        eprintln!(
             "central: {} moved and {} expired legacy accounts and {} unused legacy reservations deleted",
             legacy.moved, legacy.expired, legacy.reservations
         );
@@ -913,6 +935,30 @@ mod tests {
         // The secrets are moved out, not copied, into the connector.
         assert_eq!(settings.database.password, "");
         assert_eq!(settings.database.ca_certificate, "");
+    }
+
+    /// The browser's sign-in at a gateway is off until the operator says so.
+    #[test]
+    fn the_browser_s_sign_in_at_a_gateway_is_off_unless_turned_on() {
+        for (extra, on) in [
+            ("", false),
+            (r#","web_play":false"#, false),
+            (r#","web_play":true"#, true),
+        ] {
+            let settings: Service = parse(service(extra).as_bytes()).unwrap();
+            assert_eq!(settings.web_play, on, "{extra}");
+        }
+        assert_ne!(web_play_announced(true), web_play_announced(false));
+        for extra in [
+            r#","web_play":"on""#,
+            r#","web_play":1"#,
+            r#","web_play":null"#,
+        ] {
+            assert!(
+                parse::<Service>(service(extra).as_bytes()).is_err(),
+                "{extra}"
+            );
+        }
     }
 
     #[test]

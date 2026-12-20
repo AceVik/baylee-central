@@ -1,6 +1,6 @@
 //! Terms of use (`docs/terms.md`): published gateway versions and acceptances,
 //! both immutable records. The caller validates texts and computes digests.
-use super::{AccountStore, Error, Session, Token, statement};
+use super::{AccountStore, Error, Session, statement};
 use central_api::terms::{TermsDocument, TermsText, TermsVersion};
 use sea_orm::{ConnectionTrait, QueryResult, TransactionTrait, Value};
 
@@ -156,9 +156,9 @@ impl AccountStore {
     ///
     /// # Errors
     /// Rejects a dead session; `Conflict` when `accepted` is not current.
-    pub async fn accept_gateway_terms(
+    pub async fn accept_gateway_terms<'a>(
         &self,
-        session: &Token,
+        session: impl Into<Session<'a>>,
         audience: &str,
         accepted: &TermsVersion,
     ) -> Result<(), Error> {
@@ -176,7 +176,7 @@ impl AccountStore {
                  SELECT (SELECT count(*) FROM live) AS live, (SELECT count(*) FROM matching) AS matching"
                 ),
                 vec![
-                    session.digest().to_vec().into(),
+                    session.into().digest().to_vec().into(),
                     accepted.version.clone().into(),
                     accepted.digest.to_vec().into(),
                     audience.into(),

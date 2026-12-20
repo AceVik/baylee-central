@@ -204,8 +204,15 @@ impl Browser {
         })
     }
 
+    /// The status and the body of the answer to a body as written.
+    pub(crate) fn raw(&self, body: &[u8], cookie: Option<&Token>) -> (u16, Vec<u8>) {
+        let answer = self.post("https://baylee.app", body, cookie);
+        assert_eq!(answer.cookies, [] as [String; 0]);
+        (answer.status, answer.body)
+    }
+
     /// The listener's own refusal: 403 before any account operation.
-    fn refused(&self, request: &Request, cookie: Option<&Token>) -> bool {
+    pub(crate) fn refused(&self, request: &Request, cookie: Option<&Token>) -> bool {
         let answer = self.post(
             "https://baylee.app",
             &central_api::encode(request).unwrap(),
@@ -721,15 +728,13 @@ fn outside(browser: &Browser, bridge: &Token, cookie: &Token) {
             },
             cookie,
         ),
+        // (a gateway's terms are accepted here since 19.12.2026, for one a browser may
+        // be sent to: `web_play.rs`)
         (
-            Request::AcceptTerms {
-                subject: TermsSubject::Gateway {
-                    origin: GATEWAY.into(),
-                },
-                version: "1".into(),
-                digest: [0; 32],
+            Request::WebPlayRefresh {
+                sid: "ab".repeat(16),
             },
-            cookie,
+            bridge,
         ),
         (
             Request::LegacyStatus {

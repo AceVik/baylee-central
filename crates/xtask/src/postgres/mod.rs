@@ -36,6 +36,8 @@ pub enum Scope {
     TowerAccess,
     /// Verified permanent Tower receipt and account-projection storage only.
     TowerAwards,
+    /// Codes and play sessions of a browser's sign-in at a gateway only.
+    WebPlay,
 }
 
 /// What the fixture owns, for its cleanup.

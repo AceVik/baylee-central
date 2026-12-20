@@ -2,7 +2,6 @@
 //! no transport, logging or plaintext password handling.
 #![forbid(unsafe_code)]
 
-use central_api::terms::TermsSubject;
 use central_api::{
     Endpoint, Error, Token,
     wire::{Discovery, Identity, Request, Response},
@@ -84,6 +83,7 @@ mod tokens;
 mod tower_access;
 mod tower_awards;
 mod verified;
+mod web_play;
 pub use tokens::{Presented, TokenKeys, credential_operation};
 
 /// A mailer as the service knows one ([`IdentityService::with_mailer`]):
@@ -151,12 +151,16 @@ pub struct BrowserReply {
 }
 
 /// The operations the browser listener serves (`docs/web-accounts.md`); every
-/// other one is refused before anything else happens. Terms are accepted there
-/// for Central only; the public gateway directory, the public figures and the
-/// donation figures are read there without a session. A gateway's pulse, like its heartbeat, is
-/// the native route's. The match names every operation, so a new one does
-/// not compile until it is decided here.
+/// other one is refused before anything else happens. The public gateway
+/// directory, the public figures and the donation figures are read there
+/// without a session. A gateway's pulse, like its heartbeat, is the native
+/// route's. The match names every operation, so a new one does not compile
+/// until it is decided here.
 #[must_use]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one line for each operation, so that none is left out"
+)]
 pub fn browser_operation(request: &Request) -> bool {
     match request {
         // The public ladder, and the account's own ranked data for its
@@ -217,8 +221,13 @@ pub fn browser_operation(request: &Request) -> bool {
         | Request::PairStatus { .. }
         | Request::PairApprove { .. }
         | Request::PairCancel { .. }
+        | Request::WebPlayServed {}
+        | Request::WebPlayTarget { .. }
+        | Request::WebPlayApprove { .. }
+        // Central's terms, and those of a gateway a browser may be sent to
+        // (`terms.rs` asks the registry).
+        | Request::AcceptTerms { .. }
         | Request::Picture { .. } => true,
-        Request::AcceptTerms { subject, .. } => matches!(subject, TermsSubject::Central),
         Request::Advent { .. } | Request::TowerToken {}
         // the game client's alone (docs/assistant.md)
         | Request::Assistant { .. }
@@ -261,6 +270,10 @@ pub fn browser_operation(request: &Request) -> bool {
         | Request::PairClaim { .. }
         | Request::PairPoll { .. }
         | Request::PairRedeem { .. }
+        // a gateway's own, under its credential
+        | Request::WebPlayRedeem { .. }
+        | Request::WebPlayRefresh { .. }
+        | Request::WebPlayEnd { .. }
         // what a native client is doing, heard only with its push socket
         | Request::ReportPresence { .. } => false,
     }
@@ -295,6 +308,9 @@ fn browser_only(request: &Request) -> bool {
             | Request::PairStatus { .. }
             | Request::PairApprove { .. }
             | Request::PairCancel { .. }
+            | Request::WebPlayServed {}
+            | Request::WebPlayTarget { .. }
+            | Request::WebPlayApprove { .. }
             | Request::Picture { .. }
     )
 }
@@ -339,6 +355,8 @@ fn uses_session(request: &Request) -> bool {
             | Request::PairStatus { .. }
             | Request::PairApprove { .. }
             | Request::PairCancel { .. }
+            | Request::WebPlayTarget { .. }
+            | Request::WebPlayApprove { .. }
             | Request::Email { .. }
             | Request::Picture { .. }
     )
@@ -427,9 +445,17 @@ pub struct IdentityService {
     live: Arc<live::Live>,
     /// What answers the assistant (`assistant.rs`); nothing without one.
     assistant: Arc<dyn assistant::Desk>,
+    switches: Switches,
+}
+
+/// What only an operator turns on, each once the privacy notice names it.
+#[derive(Clone, Copy, Default)]
+struct Switches {
     /// Whether the two seats of a ranked match see each other's deck title
-    /// and record ([`Self::with_table_decks`]).
+    /// and record ([`IdentityService::with_table_decks`]).
     table_decks: bool,
+    /// The browser's sign-in at a gateway (`web_play.rs`).
+    web_play: bool,
 }
 
 impl IdentityService {
@@ -484,7 +510,7 @@ impl IdentityService {
             funding: funding::Funding::default(),
             live: Arc::default(),
             assistant: Arc::new(assistant::Absent),
-            table_decks: false,
+            switches: Switches::default(),
         })
     }
 
@@ -535,7 +561,7 @@ impl IdentityService {
     /// Central that does not know the operation ([`ranked::table_decks`]).
     #[must_use]
     pub const fn with_table_decks(mut self, on: bool) -> Self {
-        self.table_decks = on;
+        self.switches.table_decks = on;
         self
     }
 
@@ -794,7 +820,10 @@ impl IdentityService {
         seen: Seen,
     ) -> Result<Response, Error> {
         // Before any budget, session or terms, as a body that does not decode.
-        if !self.table_decks && ranked::table_decks(&request) {
+        if !self.switches.table_decks && ranked::table_decks(&request) {
+            return Err(Error::Rejected);
+        }
+        if !self.serves(&request) {
             return Err(Error::Rejected);
         }
         // A bare credential is a gateway's and a signed session a client's, whatever the
@@ -935,7 +964,7 @@ impl IdentityService {
         place: Option<Place>,
         seen: Seen,
     ) -> Result<BrowserReply, Error> {
-        if !browser_operation(&request) {
+        if !browser_operation(&request) || !self.serves(&request) {
             return Err(Error::Rejected);
         }
         let session = if uses_session(&request) { cookie } else { None };
@@ -968,6 +997,7 @@ mod surface_tests;
 #[cfg(test)]
 mod tests {
     use super::*;
+    use central_api::terms::TermsSubject;
     use central_api::{
         gateway::GatewayMetadata,
         wire::{GatewayPurpose, Identity},
@@ -1046,6 +1076,10 @@ mod tests {
 
     /// The rest of the served operations: the directory and what an
     /// account does with itself.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one line for each operation, so that none is left out"
+    )]
     fn within() -> Vec<Request> {
         vec![
             Request::GatewayDirectory { after: None },
@@ -1129,6 +1163,22 @@ mod tests {
                 proof: vec![],
             },
             Request::PairCancel { handle: token() },
+            Request::WebPlayServed {},
+            Request::WebPlayTarget {
+                gateway: "https://gateway.invalid".into(),
+            },
+            Request::WebPlayApprove {
+                gateway: "https://gateway.invalid".into(),
+                challenge: vec![],
+            },
+            // a gateway's, where the registry says a browser may be sent there
+            Request::AcceptTerms {
+                subject: TermsSubject::Gateway {
+                    origin: "https://gateway.invalid".into(),
+                },
+                version: "1".into(),
+                digest: [0; 32],
+            },
             Request::Email {
                 request: central_api::email::EmailRequest::Status,
             },
@@ -1199,13 +1249,6 @@ mod tests {
             Request::GatewayTerms {
                 origin: "https://gateway.invalid".into(),
             },
-            Request::AcceptTerms {
-                subject: TermsSubject::Gateway {
-                    origin: "https://gateway.invalid".into(),
-                },
-                version: "1".into(),
-                digest: [0; 32],
-            },
             Request::PublishGatewayTerms {
                 version: "1".into(),
                 texts: vec![],
@@ -1263,9 +1306,16 @@ mod tests {
         ]
     }
 
-    /// The client's half of a pairing, which only the native listener serves.
-    fn claimed_by_the_client() -> [Request; 3] {
+    /// The client's half of a pairing and a gateway's of a browser's sign-in,
+    /// which only the native listener serves.
+    fn claimed_by_the_client() -> [Request; 6] {
         [
+            Request::WebPlayRedeem {
+                code: token(),
+                verifier: vec![],
+            },
+            Request::WebPlayRefresh { sid: String::new() },
+            Request::WebPlayEnd { sid: String::new() },
             Request::PairClaim {
                 handle: token(),
                 public_key: vec![],
@@ -1307,7 +1357,7 @@ mod tests {
                 text[start..].split('"').next().unwrap().to_owned()
             })
             .collect();
-        assert_eq!(named.len(), 80, "every operation is in one of the lists");
+        assert_eq!(named.len(), 86, "every operation is in one of the lists");
     }
 
     /// Every operation is decided for an AI account's session
@@ -1407,7 +1457,7 @@ mod tests {
     fn the_native_listener_refuses_the_websites_own_operations() {
         let (served, _) = (served(), refused());
         let only: Vec<&Request> = served.iter().filter(|r| browser_only(r)).collect();
-        assert_eq!(only.len(), 20);
+        assert_eq!(only.len(), 23);
         // Both ways to ask for a registration challenge: neither is served
         // where no address is counted.
         assert!(browser_only(&Request::RegisterChallenge));

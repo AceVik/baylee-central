@@ -71,6 +71,10 @@ impl Presented {
 /// session. The match names every operation, so a new one does not compile until it is
 /// decided here.
 #[must_use]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one line for each operation, so that none is left out"
+)]
 pub const fn credential_operation(request: &Request) -> bool {
     match request {
         Request::TowerIdentity {}
@@ -84,6 +88,10 @@ pub const fn credential_operation(request: &Request) -> bool {
         | Request::RegisterInvalidate { .. }
         | Request::GatewayRevocations { .. }
         | Request::PublishGatewayTerms { .. }
+        // a code or a play session is the gateway's it was given to, never its player's
+        | Request::WebPlayRedeem { .. }
+        | Request::WebPlayRefresh { .. }
+        | Request::WebPlayEnd { .. }
         | Request::LegacyReserve { .. }
         | Request::LegacyInvalidate { .. }
         | Request::LegacyClose { .. }
@@ -169,6 +177,9 @@ pub const fn credential_operation(request: &Request) -> bool {
         | Request::PairStatus { .. }
         | Request::PairApprove { .. }
         | Request::PairCancel { .. }
+        | Request::WebPlayServed {}
+        | Request::WebPlayTarget { .. }
+        | Request::WebPlayApprove { .. }
         | Request::PairClaim { .. }
         | Request::PairPoll { .. }
         | Request::PairRedeem { .. } => false,
@@ -311,13 +322,14 @@ impl IdentityService {
         signed(token)
     }
 
-    /// A token for the gateway a client asked for. `audience` is that origin as asked for.
-    fn signed_grant(
+    /// A token for the gateway a client asked for, and its end in Unix seconds. `audience`
+    /// is that origin as asked for.
+    pub(super) fn signed_grant(
         &self,
         audience: &str,
         purpose: GatewayPurpose,
         grant: GatewayGrant,
-    ) -> Result<Response, Error> {
+    ) -> Result<(SignedToken, i64), Error> {
         let time = now()?;
         let exp = (time + GATEWAY_TOKEN_SECONDS).min(grant.cap);
         if exp <= time {
@@ -354,10 +366,7 @@ impl IdentityService {
                 .sign(&claims)
                 .map_err(|_| Error::Rejected)?,
         )?;
-        Ok(Response::GatewayToken {
-            token,
-            expires_at: exp,
-        })
+        Ok((token, exp))
     }
 
     /// Issue or refresh a client's token for one gateway.
@@ -382,7 +391,8 @@ impl IdentityService {
         }) {
             return Err(Error::Conflict);
         }
-        self.signed_grant(gateway, purpose, grant)
+        let (token, expires_at) = self.signed_grant(gateway, purpose, grant)?;
+        Ok(Response::GatewayToken { token, expires_at })
     }
 
     /// A message telling the gateway at `origin` that the sessions numbered from `from` ended.
@@ -471,6 +481,16 @@ mod tests {
             after: 0
         }));
         assert!(credential_operation(&Request::GatewayStatus));
+        for request in [
+            Request::WebPlayRedeem {
+                code: Token::generate().unwrap(),
+                verifier: vec![],
+            },
+            Request::WebPlayRefresh { sid: String::new() },
+            Request::WebPlayEnd { sid: String::new() },
+        ] {
+            assert!(credential_operation(&request), "never a player's");
+        }
         // A client's own requests: a capability copied out of a token opens none of them.
         for request in [
             Request::ReadDocument,
@@ -478,6 +498,14 @@ mod tests {
             Request::RenewSession,
             Request::Logout,
             Request::AccountExport,
+            Request::WebPlayServed {},
+            Request::WebPlayTarget {
+                gateway: "https://gateway.invalid".into(),
+            },
+            Request::WebPlayApprove {
+                gateway: "https://gateway.invalid".into(),
+                challenge: vec![],
+            },
             Request::GatewayToken {
                 gateway: "https://gateway.invalid".into(),
                 purpose: GatewayPurpose::Admit,

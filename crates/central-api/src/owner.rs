@@ -124,6 +124,28 @@ pub struct SessionInfo {
     pub gateways: Vec<String>,
 }
 
+/// One play session of the account (`docs/web-accounts.md` §"Signing in at a
+/// gateway from the browser"): a browser signed in at one gateway. Never its
+/// `sid`, which stays between Central and that gateway.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PlaySession {
+    /// What [`OwnerRequest::EndPlaySession`] names it by.
+    pub id: [u8; 16],
+    /// The gateway's origin, as the browser was sent there.
+    pub origin: String,
+    /// The gateway's public name, its own untrusted text.
+    pub name: String,
+    /// Whether it is the official gateway.
+    pub official: bool,
+    /// When it began, in Unix seconds.
+    pub started_at: i64,
+    /// When it ends unless the gateway renews it, in Unix seconds.
+    pub expires_at: i64,
+    /// When it ends in any case, in Unix seconds.
+    pub ends_at: i64,
+}
+
 /// One token of a gateway, as its owner and administrators see it: never the
 /// token itself, which only its creation answer carries.
 #[derive(Debug, Serialize, Deserialize)]
@@ -186,6 +208,16 @@ pub enum OwnerRequest {
     /// sign-ins at gateways). The website's own session ends with `Logout`.
     /// `Done` also when there is none.
     EndClientSession,
+    /// The browsers signed in at gateways for this account. Answered with
+    /// [`OwnerAnswer::PlaySessions`]. A request of its own, so that a page and
+    /// a Central of two releases still agree on [`OwnerRequest::Sessions`].
+    PlaySessions,
+    /// End one of them; its gateway learns it as every other end. `Done` also
+    /// when it had ended.
+    EndPlaySession {
+        /// [`PlaySession::id`].
+        session: [u8; 16],
+    },
     /// The gateways the account owns, with their tokens. Answered with
     /// [`OwnerAnswer::Gateways`].
     Gateways,
@@ -244,6 +276,8 @@ impl OwnerRequest {
             Self::CreateToken { .. } => true,
             Self::Sessions
             | Self::EndClientSession
+            | Self::PlaySessions
+            | Self::EndPlaySession { .. }
             | Self::Gateways
             | Self::AddGateway { .. }
             | Self::UpdateGateway { .. }
@@ -268,6 +302,11 @@ pub enum OwnerAnswer {
     Sessions {
         /// At most one of each kind.
         sessions: Vec<SessionInfo>,
+    },
+    /// The account's live play sessions, newest first.
+    PlaySessions {
+        /// At most one for each gateway.
+        sessions: Vec<PlaySession>,
     },
     /// The account's gateways, newest first.
     Gateways {
@@ -403,6 +442,8 @@ mod tests {
         for request in [
             OwnerRequest::Sessions,
             OwnerRequest::EndClientSession,
+            OwnerRequest::PlaySessions,
+            OwnerRequest::EndPlaySession { session: [0; 16] },
             OwnerRequest::Gateways,
             OwnerRequest::AddGateway {
                 origin: "https://gateway.invalid".into(),

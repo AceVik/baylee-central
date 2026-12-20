@@ -101,6 +101,13 @@ type StoredPicture = Option<(Vec<u8>, [u8; 32])>;
 
 /// What answers browser requests: the identity service, or a test's stand-in.
 pub(crate) trait Accounts: super::ws::PushPeer + Send + Sync + 'static {
+    /// Whether the service knows `request` at all; what its operator has not
+    /// turned on is refused as an operation the listener cannot read, before
+    /// any budget.
+    fn serves(&self, _request: &Request) -> bool {
+        true
+    }
+
     /// `place` is the client address the request came from: the service
     /// counts guesses at passwords and requests without a session by it,
     /// and nothing else follows from it. `seen` is what the listener saw
@@ -168,6 +175,10 @@ pub(crate) trait Accounts: super::ws::PushPeer + Send + Sync + 'static {
 }
 
 impl Accounts for IdentityService {
+    fn serves(&self, request: &Request) -> bool {
+        IdentityService::serves(self, request)
+    }
+
     fn browser(
         &self,
         request: Request,
@@ -410,6 +421,9 @@ async fn call<A: Accounts>(State(state): State<Arc<Browser<A>>>, request: HttpRe
     let Ok(request) = central_api::decode::<Request>(&body) else {
         return failure(Error::Rejected);
     };
+    if !state.accounts.serves(&request) {
+        return failure(Error::Rejected);
+    }
     if !browser_operation(&request) {
         return refused();
     }
@@ -699,6 +713,9 @@ struct Budgets {
     reset_mail: Book,
     pair_start: Book,
     pair_status: Book,
+    /// Gateways a consent page asks about, and codes for them.
+    play_target: Book,
+    play_approve: Book,
     /// A report's parts an administrator's page reads.
     parts: Book,
     /// Pictures read (`pictures.rs`).
@@ -753,6 +770,7 @@ impl Budgets {
             | Request::PublicFigures { .. }
             | Request::PublicPopulation {}
             | Request::PublicFunding {}
+            | Request::WebPlayServed {}
             | Request::Challenges {
                 request:
                     central_api::challenges::Request::Catalogue { .. }
@@ -769,6 +787,11 @@ impl Budgets {
             // claim about once a second for at most five minutes.
             Request::PairStart => self.pair_start.charge(client, now, 10, HOUR),
             Request::PairStatus { .. } => self.pair_status.charge(client, now, 120, MINUTE),
+            // A browser's sign-in at a gateway: the page asks about the gateway once
+            // or twice and for a code at a press; both name an origin, which a guesser
+            // could try one after the other.
+            Request::WebPlayTarget { .. } => self.play_target.charge(client, now, 30, MINUTE),
+            Request::WebPlayApprove { .. } => self.play_approve.charge(client, now, 10, MINUTE),
             _ => true,
         }
     }
@@ -896,10 +919,7 @@ mod tests {
     use super::*;
     use axum::body::{Body, to_bytes};
     use axum::http::HeaderValue;
-    use central_api::{
-        terms::TermsSubject,
-        wire::{GatewayPurpose, Identity, Response as Answer},
-    };
+    use central_api::wire::{GatewayPurpose, Identity, Response as Answer};
     use std::net::IpAddr;
     use tower::ServiceExt;
 
@@ -1453,12 +1473,16 @@ mod tests {
             Request::RegisterInvalidate {
                 path: "/auth/central/invalidate".into(),
             },
-            Request::AcceptTerms {
-                subject: TermsSubject::Gateway {
-                    origin: central_api::OFFICIAL_ORIGIN.into(),
-                },
-                version: "1".into(),
-                digest: [0; 32],
+            // a gateway's half of a browser's sign-in there
+            Request::WebPlayRedeem {
+                code: Token::generate().unwrap(),
+                verifier: vec![0; 32],
+            },
+            Request::WebPlayRefresh {
+                sid: "ab".repeat(16),
+            },
+            Request::WebPlayEnd {
+                sid: "ab".repeat(16),
             },
         ] {
             let sent = send(&app, &base(), body(&request)).await;

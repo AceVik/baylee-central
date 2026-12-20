@@ -731,6 +731,60 @@ pub enum Request {
         /// The verifier whose SHA-256 the claim sent, 32 bytes.
         verifier: Vec<u8>,
     },
+    /// Whether this Central serves the browser's sign-in at a gateway, which
+    /// its operator turns on (browser listener only, no session): `Done`, or
+    /// `Rejected` as by one that does not know the request. The consent page
+    /// asks it before it asks for a password.
+    WebPlayServed {},
+    /// The gateway a browser wants to play at, as Central has it, for the
+    /// consent page (browser listener only, the website's session;
+    /// `docs/web-accounts.md` §"Signing in at a gateway from the browser").
+    /// Answered with [`Response::WebPlayTarget`], and `Rejected` alike for an
+    /// origin that is malformed, unknown, not approved or disabled, or whose
+    /// gateway cannot sign players in.
+    WebPlayTarget {
+        /// The gateway's origin, as the page named it.
+        gateway: String,
+    },
+    /// Let the session's account play at `gateway` in this browser: a code
+    /// for that gateway alone, bound to `challenge` and to this website
+    /// session (browser listener only). Answered with
+    /// [`Response::WebPlayApproved`]. `TermsRequired` while Central's terms or
+    /// the gateway's are open, `Conflict` when the password sign-in is too old
+    /// to give a play session (12 hours), `Busy` past the open codes.
+    WebPlayApprove {
+        /// The gateway's origin, as [`Request::WebPlayTarget`] took it.
+        gateway: String,
+        /// SHA-256 of the page's verifier, 32 bytes.
+        challenge: Vec<u8>,
+    },
+    /// Redeem a browser's code, once (native listener, the gateway's own
+    /// credential: the bridge, or one with the `sso` scope). The code is
+    /// deleted whatever the redeem finds. Answered with
+    /// [`Response::WebPlaySession`]; `Rejected` for a code that is unknown,
+    /// used, 60 seconds old or another gateway's, and for a wrong verifier.
+    WebPlayRedeem {
+        /// The code from the page's address.
+        code: Token,
+        /// The verifier whose SHA-256 the approval named, 32 bytes.
+        verifier: Vec<u8>,
+    },
+    /// A later token of a play session of the asking gateway, which then
+    /// lasts another 30 minutes, never past its 12 hours. Answered with
+    /// [`Response::WebPlaySession`], the same `sid`.
+    WebPlayRefresh {
+        /// The session as its tokens name it: 32 lowercase hex digits.
+        sid: String,
+    },
+    /// End a play session of the asking gateway. `Done`, also when it had
+    /// ended or is no session of this gateway, and then nothing is written: a
+    /// gateway asks with a made-up `sid` to learn whether this Central serves
+    /// browser sign-ins. `Rejected`, as the two above, for a gateway that is
+    /// not approved.
+    WebPlayEnd {
+        /// The session as its tokens name it: 32 lowercase hex digits.
+        sid: String,
+    },
     /// The session's own profile picture (`docs/profile-pictures.md`), on
     /// the browser listener; Central's terms need not be accepted. The
     /// picture itself is uploaded on its own route, `PUT /api/v1/picture`.
@@ -1328,6 +1382,42 @@ pub enum Response {
         /// Absolute Unix-seconds expiry of the session.
         expires_at: i64,
     },
+    /// The gateway to consent to ([`Request::WebPlayTarget`]), from Central's
+    /// registry and never from the request.
+    WebPlayTarget {
+        /// The registered origin, in the spelling asked for where the official
+        /// gateway has more than one.
+        origin: String,
+        /// Its name, the gateway's own untrusted text.
+        name: String,
+        /// Whether it is the official gateway.
+        official: bool,
+        /// This gateway's terms in force when the account has not accepted
+        /// them yet; none when nothing is open.
+        terms: Option<TermsDocument>,
+    },
+    /// A code for one gateway ([`Request::WebPlayApprove`]).
+    WebPlayApproved {
+        /// The code, for the fragment of `return_to` alone. Never log it.
+        code: Token,
+        /// Where the website goes: the registered origin and `/play/`.
+        return_to: String,
+        /// Absolute Unix-seconds end of the code.
+        expires_at: i64,
+    },
+    /// A play session's token ([`Request::WebPlayRedeem`],
+    /// [`Request::WebPlayRefresh`]): an ordinary gateway token with `purpose`
+    /// `admit`. Central has no bearer for a play session.
+    WebPlaySession {
+        /// The signed token, for the gateway the code was made for.
+        token: SignedToken,
+        /// The token's absolute Unix-seconds expiry, as
+        /// [`Response::GatewayToken`] names it.
+        expires_at: i64,
+        /// The end no refresh moves: 12 hours after the password sign-in on
+        /// the website, Unix seconds.
+        ends_at: i64,
+    },
     /// The session's own profile picture
     /// ([`crate::picture::PictureRequest::Mine`], and the answer to an
     /// upload).
@@ -1442,6 +1532,9 @@ impl Response {
             | Self::Pending
             | Self::Approved
             | Self::PairSession { .. }
+            | Self::WebPlayTarget { .. }
+            | Self::WebPlayApproved { .. }
+            | Self::WebPlaySession { .. }
             | Self::MyPicture { .. }
             | Self::MyPictureReports { .. }
             | Self::ProfileDetails { .. }
@@ -1982,6 +2075,98 @@ mod tests {
                     floor: 4,
                 },
                 r#"{"result":"gateway_revocations","token":null,"last":3,"floor":4}"#,
+            ),
+        ] {
+            assert_eq!(
+                String::from_utf8(crate::encode(&answer).unwrap()).unwrap(),
+                text
+            );
+            assert!(crate::decode::<Response>(text.as_bytes()).is_ok());
+        }
+    }
+
+    /// A browser's sign-in at a gateway (Baylee
+    /// `docs/proposals/browser-sign-in.md`): the exact JSON both repositories
+    /// build against. A peer that knows none of it refuses each by its name.
+    #[test]
+    fn the_browser_sign_in_has_the_agreed_shapes() {
+        let code = || Token::from_secret_bytes(zeroize::Zeroizing::new([1; 32]));
+        let ones = format!("[{}]", vec!["1"; 32].join(","));
+        let twos = format!("[{}]", vec!["2"; 32].join(","));
+        for (request, text) in [
+            (
+                Request::WebPlayTarget {
+                    gateway: "https://gateway.example".into(),
+                },
+                r#"{"operation":"web_play_target","gateway":"https://gateway.example"}"#.to_owned(),
+            ),
+            (
+                Request::WebPlayApprove {
+                    gateway: "https://gateway.example".into(),
+                    challenge: vec![2; 32],
+                },
+                format!(
+                    r#"{{"operation":"web_play_approve","gateway":"https://gateway.example","challenge":{twos}}}"#
+                ),
+            ),
+            (
+                Request::WebPlayRedeem {
+                    code: code(),
+                    verifier: vec![2; 32],
+                },
+                format!(r#"{{"operation":"web_play_redeem","code":{ones},"verifier":{twos}}}"#),
+            ),
+            (
+                Request::WebPlayRefresh { sid: "ab".into() },
+                r#"{"operation":"web_play_refresh","sid":"ab"}"#.to_owned(),
+            ),
+            (
+                Request::WebPlayEnd { sid: "ab".into() },
+                r#"{"operation":"web_play_end","sid":"ab"}"#.to_owned(),
+            ),
+            (
+                Request::WebPlayServed {},
+                r#"{"operation":"web_play_served"}"#.to_owned(),
+            ),
+        ] {
+            assert_eq!(
+                String::from_utf8(crate::encode(&request).unwrap()).unwrap(),
+                text
+            );
+            assert!(crate::decode::<Request>(text.as_bytes()).is_ok());
+            // Nothing beside the named fields: no other address, no state.
+            let more = format!("{},\"return_to\":\"x\"}}", &text[..text.len() - 1]);
+            assert!(crate::decode::<Request>(more.as_bytes()).is_err());
+        }
+        let token = SignedToken::new(zeroize::Zeroizing::new("a.b.c".to_owned())).unwrap();
+        for (answer, text) in [
+            (
+                Response::WebPlayTarget {
+                    origin: "https://gateway.example".into(),
+                    name: "Example".into(),
+                    official: false,
+                    terms: None,
+                },
+                r#"{"result":"web_play_target","origin":"https://gateway.example","name":"Example","official":false,"terms":null}"#.to_owned(),
+            ),
+            (
+                Response::WebPlayApproved {
+                    code: code(),
+                    return_to: "https://gateway.example/play/".into(),
+                    expires_at: 9,
+                },
+                format!(
+                    r#"{{"result":"web_play_approved","code":{ones},"return_to":"https://gateway.example/play/","expires_at":9}}"#
+                ),
+            ),
+            (
+                Response::WebPlaySession {
+                    token,
+                    expires_at: 9,
+                    ends_at: 10,
+                },
+                r#"{"result":"web_play_session","token":"a.b.c","expires_at":9,"ends_at":10}"#
+                    .to_owned(),
             ),
         ] {
             assert_eq!(

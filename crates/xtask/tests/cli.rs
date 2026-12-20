@@ -55,6 +55,13 @@ fn every_task_and_flag_parses() {
         })
     );
     assert_eq!(
+        parse(&args("postgres --web-play-only")),
+        Ok(Task::Postgres {
+            exercise_failure: false,
+            scope: PostgresScope::WebPlay,
+        })
+    );
+    assert_eq!(
         parse(&args("postgres --store-only")),
         Ok(Task::Postgres {
             exercise_failure: false,

@@ -1217,6 +1217,9 @@ pub struct Swept {
     /// [`central_api::admin::countries::MONTHS`] (`docs/administration.md`
     /// §"Countries").
     pub countries: u64,
+    /// Play sessions that ended (`docs/web-accounts.md` §"Signing in at a
+    /// gateway from the browser"), and with them the codes past their end.
+    pub plays: u64,
 }
 
 /// Delete audit events older than [`AUDIT_YEARS`], the digests of expired
@@ -1293,6 +1296,8 @@ pub async fn sweep_with(db: &DatabaseConnection, counting: Counting) -> Result<S
     let tickets = super::ranked::sweep_tickets(&tx).await?;
     let activity = super::stats::sweep(&tx, counting.activity).await?;
     let countries = super::countries::sweep(&tx).await?;
+    // Last: it holds the gateways' revocation streams until the commit.
+    let plays = super::web_play::sweep(&tx).await?;
     tx.commit().await.map_err(|_| Error::Unavailable)?;
     Ok(Swept {
         events,
@@ -1305,5 +1310,6 @@ pub async fn sweep_with(db: &DatabaseConnection, counting: Counting) -> Result<S
         tickets,
         activity,
         countries,
+        plays,
     })
 }

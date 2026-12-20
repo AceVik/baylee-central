@@ -20,6 +20,13 @@ impl IdentityService {
                 self.sessions_changed(&account);
                 return Ok(Response::Done);
             }
+            OwnerRequest::PlaySessions => OwnerAnswer::PlaySessions {
+                sessions: self.store.owner_play_sessions(cookie).await?,
+            },
+            OwnerRequest::EndPlaySession { session } => {
+                self.store.end_owner_play(cookie, session).await?;
+                return Ok(Response::Done);
+            }
             OwnerRequest::Gateways => OwnerAnswer::Gateways {
                 gateways: self.store.owner_gateways(cookie).await?,
             },

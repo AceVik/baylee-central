@@ -60,6 +60,7 @@ pub(super) fn run(
                 Scope::Advent => "advent_staging_login_rolls_back_and_retries",
                 Scope::Tower => "tower_authority",
                 Scope::TowerAwards => "tower_awards",
+                Scope::WebPlay => "web_play",
                 _ => "migrations_ids_roles_rollback_and_locking",
             }),
         );

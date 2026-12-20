@@ -122,6 +122,7 @@ pub(super) fn needs_acceptance(request: &Request) -> bool {
             | Request::SetDisplayName { .. }
             | Request::SetProfileDetails { .. }
             | Request::ChangePasswordStart { .. }
+            | Request::WebPlayApprove { .. }
             | Request::Admin { .. }
             // A move's export and close wait for the terms, as gateway tokens (`docs/native-login.md` §"Legacy login").
             | Request::LegacyExport
@@ -152,7 +153,7 @@ pub(super) fn needs_acceptance(request: &Request) -> bool {
 }
 
 impl IdentityService {
-    fn current(&self) -> Option<&TermsVersion> {
+    pub(super) fn current(&self) -> Option<&TermsVersion> {
         self.terms.as_ref().map(|document| &document.version)
     }
 
@@ -238,11 +239,12 @@ impl IdentityService {
                         self.store.accept_central_terms(session, &accepted).await?;
                     }
                     TermsSubject::Gateway { origin } => {
-                        // A gateway's terms are accepted from the client only.
-                        let Session::Native(session) = session else {
-                            return Err(Error::Rejected);
-                        };
                         self.origin(&origin)?;
+                        // On the website only those of a gateway it may send this
+                        // browser to, where they are shown (`web_play.rs`).
+                        if let Session::Browser(cookie) = session {
+                            self.plays_at(cookie, &origin).await?;
+                        }
                         if !terms::valid_version(&accepted.version) {
                             return Err(Error::Rejected);
                         }
@@ -327,6 +329,13 @@ mod tests {
         }));
         assert!(needs_acceptance(&Request::SetRecovery {
             recovery: vec![1; 73]
+        }));
+        assert!(needs_acceptance(&Request::WebPlayApprove {
+            gateway: "https://gateway.invalid".into(),
+            challenge: vec![]
+        }));
+        assert!(!needs_acceptance(&Request::WebPlayTarget {
+            gateway: "https://gateway.invalid".into(),
         }));
         for free in free_while_pending_terms() {
             assert!(!needs_acceptance(&free));

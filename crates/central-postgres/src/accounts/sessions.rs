@@ -192,6 +192,19 @@ impl AccountStore {
             ))
             .await
             .map_err(|_| Error::Unavailable)?;
+        // A browser that signs in again goes on with the play sessions it started
+        // (`web_play.rs`): its next sign-out still ends them.
+        let play = match previous_browser {
+            Some(previous) => {
+                super::web_play::started_from(
+                    &transaction,
+                    uuid(credential.identity.account),
+                    previous,
+                )
+                .await?
+            }
+            None => None,
+        };
         transaction
             .execute_raw(statement(
                 "DELETE FROM central_identity.sessions WHERE account_id = $1 AND kind = $2",
@@ -203,6 +216,13 @@ impl AccountStore {
             .await
             .map_err(|_| Error::Unavailable)?;
         let inserted = insert_issued_session_tx(&transaction, credential, session, refresh).await?;
+        super::web_play::carry(
+            &transaction,
+            uuid(credential.identity.account),
+            play,
+            &session.digest(),
+        )
+        .await?;
         let issued = Issued {
             username: row
                 .try_get("", "username_key")
@@ -380,6 +400,8 @@ impl AccountStore {
     }
 
     /// Revoke the central session and its tokens at gateways; idempotent after expiry.
+    /// A website session's sign-out also ends the play sessions started from it
+    /// (`web_play.rs`); one that merely runs out, or is replaced, leaves them.
     ///
     /// # Errors
     /// Reports unavailable storage; does not claim success until the deletion commits.
@@ -392,6 +414,7 @@ impl AccountStore {
         ))
         .await
         .map_err(|_| Error::Unavailable)?;
+        super::web_play::signed_out(&tx, &digest).await?;
         delete_session_tx(&tx, &digest).await?;
         tx.commit().await.map_err(|_| Error::Unavailable)
     }
@@ -498,6 +521,8 @@ async fn check_reused_refresh_tx(
         .try_get("", "digest")
         .map_err(|_| Error::Unavailable)?;
     let revoked_digest = slice_digest(&compromised)?;
+    // Two held this website session: what either started from it ends too.
+    super::web_play::signed_out(tx, &compromised).await?;
     delete_session_tx(tx, &compromised).await?;
     Ok(Some(revoked_digest))
 }

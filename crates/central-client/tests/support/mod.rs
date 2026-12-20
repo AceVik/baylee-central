@@ -43,6 +43,7 @@ pub(super) mod reset;
 pub(super) mod strangers;
 pub(super) mod terms;
 pub(super) mod tokens;
+pub(super) mod web_play;
 
 /// The administration's suites, in order: roles and accounts, report tokens,
 /// AI runner tokens, the assistant's settings.

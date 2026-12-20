@@ -35,7 +35,7 @@ macro_rules! migrations {
 
 /// Every migration, in the order they are applied. Append only: a database records
 /// the names it ran, and one it ran is never run again or removed.
-const MIGRATIONS: [Migration; 69] = migrations![
+const MIGRATIONS: [Migration; 70] = migrations![
     "m20261019_000001_pending_accounts",
     "m20261019_000002_native_accounts",
     "m20261019_000003_ticket_purpose",
@@ -105,6 +105,7 @@ const MIGRATIONS: [Migration; 69] = migrations![
     "m20261218_000069_admin_activity",
     "m20261218_000070_country_counts",
     "m20261219_000071_ranked_table_titles",
+    "m20261219_000072_web_play",
 ];
 
 /// The history table exactly as `sea-orm-migration` 2.0.4 created it
@@ -228,7 +229,7 @@ mod tests {
 
     #[test]
     fn the_list_is_ordered_unique_and_shaped() {
-        assert_eq!(MIGRATIONS.len(), 69);
+        assert_eq!(MIGRATIONS.len(), 70);
         for pair in MIGRATIONS.windows(2) {
             // the history is read in this order, so the list must be in it too
             assert!(pair[0].name < pair[1].name, "{}", pair[1].name);
@@ -724,6 +725,61 @@ mod tests {
             "DROP TABLE",
             "DROP COLUMN",
             "DEFAULT",
+        ] {
+            assert!(!statements.contains(absent), "{absent}");
+        }
+    }
+
+    /// A browser's sign-in at a gateway: two tables of its own and the triggers
+    /// that end what stands in them. No existing table, column or right
+    /// changes, and every trigger function runs as its owner with a fixed
+    /// search path, so the previous release starts over it and ends play
+    /// sessions too, without a right on tables it does not know.
+    #[test]
+    fn web_play_migration_adds_only_its_tables_and_triggers() {
+        let m = MIGRATIONS
+            .iter()
+            .find(|m| m.name == "m20261219_000072_web_play")
+            .expect("web play migration is present");
+        for said in [
+            "CREATE TABLE central_identity.play_codes",
+            "CREATE TABLE central_identity.play_sessions",
+            "digest bytea PRIMARY KEY CHECK (octet_length(digest) = 32)",
+            "interval '60 seconds'",
+            "interval '12 hours'",
+            "UNIQUE (account_id, gateway_id)",
+            "AFTER DELETE ON central_identity.play_sessions\n    FOR EACH ROW EXECUTE FUNCTION central_identity.revoke_sid()",
+            "AFTER UPDATE OF credential, credential_revision ON central_identity.accounts",
+            "BEFORE DELETE ON central_identity.accounts",
+            "AFTER UPDATE OF enabled ON central_identity.gateway_approvals",
+            "REVOKE ALL ON central_identity.play_codes, central_identity.play_sessions FROM PUBLIC",
+            "REVOKE ALL ON FUNCTION central_identity.end_account_play() FROM PUBLIC",
+            "REVOKE ALL ON FUNCTION central_identity.end_gateway_play() FROM PUBLIC",
+        ] {
+            assert!(m.sql.contains(said), "{said}");
+        }
+        let statements = m
+            .sql
+            .lines()
+            .filter(|line| !line.trim_start().starts_with("--"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        assert_eq!(statements.matches("CREATE FUNCTION").count(), 2);
+        assert_eq!(
+            statements
+                .matches("LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog")
+                .count(),
+            2,
+            "both run as their owner, under a fixed search path"
+        );
+        assert_eq!(statements.matches("CREATE TRIGGER").count(), 4);
+        for absent in [
+            "GRANT",
+            "ALTER",
+            "DROP",
+            "INSERT",
+            "UPDATE central",
+            "verifier",
         ] {
             assert!(!statements.contains(absent), "{absent}");
         }

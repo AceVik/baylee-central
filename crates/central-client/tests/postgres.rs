@@ -97,6 +97,7 @@ fn real_native_login_restore_migration_and_adversarial_paths() {
         support::reset::run(&http, &browser, &bridge, &runtime, &operator);
         support::deletion::run(&http, &browser, &bridge, &runtime, &operator);
         support::pairing::run(&http, &browser, &runtime, &operator);
+        support::web_play::run(&http, &browser, &store, &keys, &bridge, &runtime, &operator);
         support::push::run(&http, browser_address, &runtime, &operator);
         support::legacy::run(&http, &browser, &bridge, &store, &runtime, &operator);
         support::notifications::run(&http, &browser, &bridge, &store, &runtime);
@@ -159,6 +160,7 @@ fn serving(
         .unwrap()
         .with_terms(Some(support::terms::central_document()))
         .with_mailer(mailer)
+        .with_web_play(true)
         // the development model: no provider is called, nothing leaves the
         // process (`support/assistant_settings.rs`)
         .with_assistant(Arc::new(central_assistant::Desk::with_catalog(

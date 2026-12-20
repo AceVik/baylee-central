@@ -1,0 +1,272 @@
+//! A browser's sign-in at a gateway (`docs/web-accounts.md` §"Signing in at a
+//! gateway from the browser"; Baylee `docs/proposals/browser-sign-in.md`, whose
+//! section "The interface between Central and Baylee" is the contract).
+//!
+//! The website asks what gateway the browser came from and, once the person
+//! presses Continue, for a code; the gateway redeems the code with the page's
+//! verifier and gets an ordinary gateway token, which it renews and ends under its
+//! own credential. No player's credential reaches the gateway's requests
+//! (`tokens.rs` `credential_operation`), and the browser listener serves none of
+//! them. Where the website sends the browser is the registry's origin with a fixed
+//! path: nothing of a request is an address here.
+//!
+//! The operator turns it on (`docs/operations.md` §"The browser's sign-in at a
+//! gateway"); until then each of these requests is refused before any budget, as by a
+//! Central that does not know it.
+use super::{Error, IdentityService, Request, Response, Token};
+use central_api::{gateway::validate_origin, wire::GatewayPurpose};
+use central_crypto::pairing::challenge_of;
+use central_postgres::{PlayAt, PlayGrant};
+use zeroize::Zeroizing;
+
+/// The page of a gateway's browser client, under its origin.
+const PLAY_PATH: &str = "/play/";
+
+/// The requests of this feature, which only a Central whose operator turned it on
+/// serves.
+pub(super) const fn web_play(request: &Request) -> bool {
+    matches!(
+        request,
+        Request::WebPlayServed {}
+            | Request::WebPlayTarget { .. }
+            | Request::WebPlayApprove { .. }
+            | Request::WebPlayRedeem { .. }
+            | Request::WebPlayRefresh { .. }
+            | Request::WebPlayEnd { .. }
+    )
+}
+
+/// A `sid` as a token spells it: 32 lowercase hex digits.
+fn sid(text: &str) -> Result<[u8; 16], Error> {
+    if text.len() != 32
+        || !text
+            .bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+    {
+        return Err(Error::Rejected);
+    }
+    let mut id = [0; 16];
+    for (at, byte) in id.iter_mut().enumerate() {
+        *byte = u8::from_str_radix(&text[at * 2..at * 2 + 2], 16).map_err(|_| Error::Rejected)?;
+    }
+    Ok(id)
+}
+
+impl IdentityService {
+    /// Serve the browser's sign-in at a gateway (`web_play` in the service's
+    /// configuration). Off unless this is called with `true`.
+    #[must_use]
+    pub fn with_web_play(mut self, on: bool) -> Self {
+        self.switches.web_play = on;
+        self
+    }
+
+    /// Whether this Central knows `request` at all: every one but this module's
+    /// while its operator has not turned it on. A listener asks before it spends any
+    /// budget, and answers as it answers an operation it cannot read.
+    #[must_use]
+    pub const fn serves(&self, request: &Request) -> bool {
+        self.switches.web_play || !web_play(request)
+    }
+
+    /// The origins the gateway `named` answers for, canonical first; whether it is the
+    /// official one; and, for that one, the compiled spelling `named` is.
+    fn play_origins(&self, named: &str) -> Result<(Vec<String>, Option<String>), Error> {
+        validate_origin(named, self.development)?;
+        Ok(
+            match self.official.iter().find(|official| *official == named) {
+                Some(spelled) => (self.official.clone(), Some(spelled.clone())),
+                None => (vec![named.to_owned()], None),
+            },
+        )
+    }
+
+    pub(super) async fn web_play_request(
+        &self,
+        request: Request,
+        bearer: Option<&Token>,
+    ) -> Result<Response, Error> {
+        match request {
+            Request::WebPlayServed {} => Ok(Response::Done),
+            Request::WebPlayTarget { gateway } => self.play_target(&gateway, bearer).await,
+            Request::WebPlayApprove { gateway, challenge } => {
+                self.approve_play(&gateway, &challenge, bearer).await
+            }
+            Request::WebPlayRedeem { code, verifier } => {
+                let verifier = Zeroizing::new(verifier);
+                let (id, origins) = self.gateway_authority(bearer).await?;
+                // A verifier of another length proves nothing, and still spends the code.
+                let challenge = <&[u8; 32]>::try_from(verifier.as_slice())
+                    .ok()
+                    .map(challenge_of);
+                let grant = self
+                    .store
+                    .redeem_play(
+                        PlayAt {
+                            origins: &origins,
+                            official: id.is_none(),
+                        },
+                        &code,
+                        challenge.as_ref(),
+                        self.current(),
+                        super::tokens::random_id()?,
+                    )
+                    .await?;
+                self.play_session(grant)
+            }
+            Request::WebPlayRefresh { sid: named } => {
+                let (id, origins) = self.gateway_authority(bearer).await?;
+                let at = PlayAt {
+                    origins: &origins,
+                    official: id.is_none(),
+                };
+                let grant = self
+                    .store
+                    .refresh_play(at, sid(&named)?, self.current())
+                    .await?;
+                self.play_session(grant)
+            }
+            Request::WebPlayEnd { sid: named } => {
+                let (id, origins) = self.gateway_authority(bearer).await?;
+                let at = PlayAt {
+                    origins: &origins,
+                    official: id.is_none(),
+                };
+                self.store.end_play(at, sid(&named)?).await?;
+                Ok(Response::Done)
+            }
+            _ => Err(Error::Rejected),
+        }
+    }
+
+    /// The gateway as the registry has it, and its terms while they are open.
+    async fn play_target(&self, gateway: &str, bearer: Option<&Token>) -> Result<Response, Error> {
+        let cookie = bearer.ok_or(Error::Rejected)?;
+        let (origins, spelled) = self.play_origins(gateway)?;
+        let at = PlayAt {
+            origins: &origins,
+            official: spelled.is_some(),
+        };
+        let target = self.store.play_target(cookie, at).await?;
+        let terms = if target.terms_accepted {
+            None
+        } else {
+            self.store.gateway_terms(&origins[0]).await?
+        };
+        Ok(Response::WebPlayTarget {
+            official: spelled.is_some(),
+            origin: spelled.unwrap_or(target.origin),
+            name: target.name,
+            terms,
+        })
+    }
+
+    /// A code for the gateway, and where the website takes it.
+    async fn approve_play(
+        &self,
+        gateway: &str,
+        challenge: &[u8],
+        bearer: Option<&Token>,
+    ) -> Result<Response, Error> {
+        let cookie = bearer.ok_or(Error::Rejected)?;
+        let challenge = challenge.try_into().map_err(|_| Error::Rejected)?;
+        let (origins, spelled) = self.play_origins(gateway)?;
+        let at = PlayAt {
+            origins: &origins,
+            official: spelled.is_some(),
+        };
+        let code = Token::generate()?;
+        let (origin, expires_at) = self
+            .store
+            .approve_play(cookie, at, spelled.as_deref(), challenge, &code)
+            .await?;
+        Ok(Response::WebPlayApproved {
+            code,
+            return_to: format!("{origin}{PLAY_PATH}"),
+            expires_at,
+        })
+    }
+
+    /// Whether the gateway at `origin` is one a browser may be sent to by this website
+    /// session: its terms may then be accepted on the website too.
+    pub(super) async fn plays_at(&self, cookie: &Token, origin: &str) -> Result<(), Error> {
+        if !self.switches.web_play {
+            return Err(Error::Rejected);
+        }
+        let (origins, spelled) = self.play_origins(origin)?;
+        let at = PlayAt {
+            origins: &origins,
+            official: spelled.is_some(),
+        };
+        self.store.play_target(cookie, at).await.map(|_| ())
+    }
+
+    fn play_session(&self, grant: PlayGrant) -> Result<Response, Error> {
+        let PlayGrant { grant, audience } = grant;
+        let ends_at = grant.cap;
+        let (token, expires_at) = self.signed_grant(&audience, GatewayPurpose::Admit, grant)?;
+        Ok(Response::WebPlaySession {
+            token,
+            expires_at,
+            ends_at,
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_sid_is_the_token_s_own_spelling() {
+        assert_eq!(sid(&"ab".repeat(16)), Ok([0xab; 16]));
+        for text in [
+            String::new(),
+            "ab".repeat(15),
+            "ab".repeat(17),
+            "AB".repeat(16),
+            format!("{}g", "ab".repeat(15) + "a"),
+            format!(" {}", "a".repeat(31)),
+            "\u{e4}".repeat(16),
+        ] {
+            assert_eq!(sid(&text), Err(Error::Rejected), "{text}");
+        }
+    }
+
+    #[test]
+    fn exactly_the_browser_s_sign_in_waits_for_the_operator() {
+        let token = || Token::generate().unwrap();
+        for request in [
+            Request::WebPlayServed {},
+            Request::WebPlayTarget {
+                gateway: String::new(),
+            },
+            Request::WebPlayApprove {
+                gateway: String::new(),
+                challenge: vec![],
+            },
+            Request::WebPlayRedeem {
+                code: token(),
+                verifier: vec![],
+            },
+            Request::WebPlayRefresh { sid: String::new() },
+            Request::WebPlayEnd { sid: String::new() },
+        ] {
+            assert!(web_play(&request));
+        }
+        for request in [
+            Request::SessionStatus,
+            Request::PairRedeem {
+                handle: token(),
+                verifier: vec![],
+            },
+            Request::GatewayToken {
+                gateway: String::new(),
+                purpose: GatewayPurpose::Admit,
+            },
+            Request::GatewayRevocations { after: 0 },
+        ] {
+            assert!(!web_play(&request));
+        }
+    }
+}

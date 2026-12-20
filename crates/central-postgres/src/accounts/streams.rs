@@ -300,7 +300,7 @@ async fn held_sid(
     Ok(fresh)
 }
 
-async fn accepted_terms<S: AsRef<str> + Sync>(
+pub(super) async fn accepted_terms<S: AsRef<str> + Sync>(
     tx: &DatabaseTransaction,
     account: Uuid,
     set: &[S],
