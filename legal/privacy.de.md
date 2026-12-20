@@ -1,5 +1,5 @@
-<!-- version: 2026-12-18 -->
-<!-- updated: 2026-12-18 -->
+<!-- version: 2026-12-20 -->
+<!-- updated: 2026-12-20 -->
 
 # Datenschutzerklärung von Baylee Central
 
@@ -52,7 +52,7 @@ Datenschutzbeauftragten gibt es nicht, weil keine Pflicht dazu besteht.
 - **Profilbild (freiwillig):** ein quadratisches Bild mit 256 × 256 Pixeln (AVIF und PNG, bei einem bewegten Bild eine Animation aus höchstens 100 Einzelbildern) ohne die Angaben des Fotos (etwa Ort, Kamera oder Zeit), sein Fingerabdruck (SHA-256) und wann du es gesetzt hast, unter einem zufälligen Schlüssel – es neben deinem Anzeigenamen zeigen; jeder kann es unter seiner Adresse sehen, auch ohne Anmeldung. *Art. 6 Abs. 1 lit. b DSGVO.* Meldungen über ein Bild (meldender Account, Fingerabdruck des Bilds, Grund, freiwilliger Hinweis, Zeitpunkt; die Person, deren Bild es ist, erfährt nie, wer gemeldet hat) und die Zahl deiner hochgeladenen Bilder (zehn in der Stunde, dreißig am Tag) – rechtswidrige und missbräuchliche Bilder entfernen. *Art. 6 Abs. 1 lit. f DSGVO (unser Interesse an einem Dienst ohne solche Inhalte)*
 - **Daily- und Weekly-Aufgaben und Tower-Expeditionen:** Versuche, Ergebnisse, genutzte Hinweise, gewählte Verbesserungen, verbleibende Leben und Abzeichen-Fortschritt; vom offiziellen Gateway Ergebnis und gemessene Zeit einer Partie – die Aufgaben anbieten und auswerten. In einer Rangliste erscheinen dein Anzeigename, Tag und Ergebnis nur, wenn du sie für diese Aufgabe oder Saison freigibst. *Art. 6 Abs. 1 lit. b DSGVO*
 - **Tower Echoes** (tower.baylee.app, ein eigener Dienst desselben Verantwortlichen): deine Runs mit dem gewählten Startdeck, Einkäufen, Ausrüstung, Gold, gewählten Karten und verkauften Karten, jedes Duell mit seinem Ergebnis und seiner Spielaufzeichnung und der Stand deines Decks und deiner Ausrüstung vor jedem Duell, dazu deine Zustimmung zur Echo-Nutzung und deine beste abgeschlossene Expedition je Kohorte. Hast du beim Start eines Runs zugestimmt, teilen wir diesen Stand anderen Spielern als Gegner („Echo“) zu; sie spielen im Duell gegen dein Deck und deine Ausrüstung. In der Tower-Rangliste erscheinen dein Anzeigename und Tag nur, wenn du sie freigibst; Central liefert sie dem Tower-Dienst bei deiner Anmeldung. Bestätigte Siege und abgeschlossene Expeditionen meldet der Tower-Dienst an Baylee Central für deine dauerhaften Tower-Medaillen. – Tower Echoes anbieten, Gegner zuteilen, Duelle prüfen und werten. *Art. 6 Abs. 1 lit. b DSGVO*
-- **Ranglistenpartien (Ranked):** deine Anmeldungen zur Warteschlange (Format, Saison, deine Elo-Zahl in diesem Moment und ein Fingerabdruck deines Decks); die Partien, die wir dir zuteilen (Gegner, die Gateways, auf denen sie laufen, deine Zustimmung zu ihnen und ihren Bedingungen, Zeitpunkte, Ergebnis); deine Decks als Fingerabdrücke der Karten mit ihrer Anzahl, nie Deckname oder Notizen; je Format, Saison und Deck Elo-Zahl, Partien, Siege, Niederlagen und Unentschieden, Platzierungsfortschritt, Liga und Division, dazu deine Abzeichen und die Hüllen und Spielmatten, die du damit freischaltest – Gegner zuteilen, die Partie auf geprüften Gateways austragen und werten, Ranglisten führen. Solange eine Partie läuft, verwahren wir außerdem ihre Eröffnung, beide Decks, die Spielentscheidungen und die Bedenkzeiten beider Spieler, damit ein zweites Gateway sie nachspielen und prüfen oder nach einem Ausfall übernehmen kann. Deine Verbindung zur Partie läuft über Baylee Central; das Gateway der Partie sieht darüber unsere IP-Adresse, nicht deine. Die Ranglisten jeder Saison sind öffentlich: Jeder, auch ohne Anmeldung, sieht dort jeden, der in dieser Saison eine gewertete Ranglistenpartie gespielt hat, mit Anzeigenamen, Tag, Elo-Zahl, Liga, Division, Partien, Siegen, Niederlagen und Unentschieden, auf der Deck-Rangliste mit einer Kennung des Decks, aus der sich seine Karten nicht ablesen lassen. Das gilt auch, wenn du dein Spielerprofil abgeschaltet hast; wer in keiner dieser Ranglisten erscheinen möchte, spielt keine Ranglistenpartien. *Art. 6 Abs. 1 lit. b DSGVO*
+- **Ranglistenpartien (Ranked):** deine Anmeldungen zur Warteschlange (Format, Saison, deine Elo-Zahl in diesem Moment und ein Fingerabdruck deines Decks); die Partien, die wir dir zuteilen (Gegner, die Gateways, auf denen sie laufen, deine Zustimmung zu ihnen und ihren Bedingungen, Zeitpunkte, Ergebnis); deine Decks als Fingerabdrücke der Karten mit ihrer Anzahl, nie deine Notizen und einen Decknamen nur, solange eine Partie läuft; je Format, Saison und Deck Elo-Zahl, Partien, Siege, Niederlagen und Unentschieden, Platzierungsfortschritt, Liga und Division, dazu deine Abzeichen und die Hüllen und Spielmatten, die du damit freischaltest – Gegner zuteilen, die Partie auf geprüften Gateways austragen und werten, Ranglisten führen. Solange eine Partie läuft, verwahren wir außerdem ihre Eröffnung, beide Decks, die Spielentscheidungen und die Bedenkzeiten beider Spieler, damit ein zweites Gateway sie nachspielen und prüfen oder nach einem Ausfall übernehmen kann. Schickt dein Spiel den Namen deines Decks mit, verwahren wir ihn für dieselbe Zeit, um ihn deinem Gegner zu zeigen. Deine Verbindung zur Partie läuft über Baylee Central; das Gateway der Partie sieht darüber unsere IP-Adresse, nicht deine. Die Ranglisten jeder Saison sind öffentlich: Jeder, auch ohne Anmeldung, sieht dort jeden, der in dieser Saison eine gewertete Ranglistenpartie gespielt hat, mit Anzeigenamen, Tag, Elo-Zahl, Liga, Division, Partien, Siegen, Niederlagen und Unentschieden, auf der Deck-Rangliste mit einer Kennung des Decks, aus der sich seine Karten nicht ablesen lassen. Das gilt auch, wenn du dein Spielerprofil abgeschaltet hast; wer in keiner dieser Ranglisten erscheinen möchte, spielt keine Ranglistenpartien. *Art. 6 Abs. 1 lit. b DSGVO*
 - **angenommene Fassungen unserer Bedingungen und der Bedingungen der Gateways, auf denen du spielst, mit Zeitpunkt** – Nachweis der Annahme, Anzeige neuer Fassungen. *Art. 6 Abs. 1 lit. b und c DSGVO*
 - **eingetragene Gateways, ihre Adressen, Beschreibung und Administratoren** – Gateway-Verzeichnis und Verwaltung. *Art. 6 Abs. 1 lit. b DSGVO*
 - **Fehlerberichte, die du sendest, mit den Anhängen, die du angehakt lässt** (direkt oder über ein Gateway) – Fehler finden und beheben. Bei der Bearbeitung eines weitergeleiteten Berichts sehen wir als Absender ein Pseudonym, das nur das Gateway bilden kann. Das Gateway fügt weder deinen Namen noch deine E-Mail-Adresse oder IP-Adresse hinzu. Eine beigefügte Spielaufzeichnung nennt keine Namen, die Sitze sind nummeriert. Was du selbst in den Text schreibst und ein angehaktes Fensterbild (es kann Namen anderer Spieler zeigen) gehen so mit, wie du sie sendest. *Art. 6 Abs. 1 lit. f DSGVO (unser Interesse an einem fehlerfreien Spiel)*
@@ -108,6 +108,8 @@ Dabei erfahren diese Anbieter deine IP-Adresse, aber nichts über dein Konto.
 ## 5. Cookies und Speicher im Browser
 
 Die Website setzt nur zwei technisch notwendige Cookies für deine Sitzung, solange du angemeldet bist: ein kurzlebiges Zugriffscookie (`__Host-central`, 15 Minuten) und ein Erneuerungscookie (`__Host-central-refresh`, verlängert sich bei Nutzung gleitend um bis zu 3 Tage ohne Aktivität, höchstens jedoch 30 Tage ab Anmeldung). Gegen gefälschte Anfragen schützt sich die Seite ohne Cookie. Dafür braucht es keine Einwilligung (§ 25 Abs. 2 Nr. 2 TDDDG). Deine Sprach- und Darstellungswahl speichert der Browser lokal. Es gibt keine Tracking-Cookies und keine eingebundenen Dienste Dritter, die Daten über dich sammeln.
+
+Wenn du im Browser spielst, verknüpft Central dein Konto mit dem gewählten Gateway und deiner Website-Sitzung. Ein Einmalcode gilt 60 Sekunden. Das Gateway setzt das notwendige Cookie __Host-baylee-play, damit du beim Neuladen angemeldet bleibst. Die Spielsitzung endet beim Abmelden, 30 Minuten nach der letzten Erneuerung oder spätestens 12 Stunden nach der Passwortanmeldung. Eine neue Spielsitzung am selben Gateway ersetzt die bisherige.
 
 ## 5a. Chat und Benachrichtigungen
 
@@ -211,7 +213,11 @@ Zustellung verhindern.
   wenn du ihn teilst (Abschnitt 5a). Dein Profilbild kann jeder sehen, auch
   ohne Anmeldung, ebenso deinen Eintrag in einer Rangliste, die du freigibst,
   und deine Einträge in den Ranglisten der Ranglistenpartien (Abschnitt 3).
-  Dein Gegner in einer Ranglistenpartie sieht deinen Anzeigenamen mit Tag.
+  Dein Gegner in einer Ranglistenpartie sieht deinen Anzeigenamen mit Tag
+  und, sobald die Partie begonnen hat, den Namen deines Decks, wenn dein
+  Spiel ihn mitschickt, und dessen Werte aus der Deck-Rangliste (Elo-Zahl,
+  Liga, Division, Platzierungsfortschritt, Partien, Siege, Niederlagen und
+  Unentschieden).
   Wenn dein Spielerprofil öffentlich ist, kann jeder dort dein Abzeichen
   „Bughunter“ und seine Zahl sehen (gezählte Einsendungen und Startwert
   zusammen). Die Berichte selbst erscheinen nicht im Profil.
@@ -308,7 +314,8 @@ entscheidest du.
   sobald sie einen Tag alt sind, gerechnet ab dem Ende ihrer Wartezeit oder
   ihrer Partie. Eröffnung, Decks, Spielentscheidungen und Bedenkzeiten einer
   Partie löschen wir nach ihrem Ende, in der Regel nach wenigen Minuten,
-  spätestens am folgenden Tag. Die Aufzeichnung, die das Gateway der Partie
+  spätestens am folgenden Tag; den Namen deines Decks löschen wir in dem
+  Moment, in dem die Partie endet. Die Aufzeichnung, die das Gateway der Partie
   nach seinen eigenen Bedingungen führt, betrifft das nicht (Abschnitt 3 am
   Ende).
 - Was beim Koppeln eines Geräts anfällt, löschen wir, sobald die Kopplung

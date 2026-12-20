@@ -1,5 +1,5 @@
-<!-- version: 2026-12-18 -->
-<!-- updated: 2026-12-18 -->
+<!-- version: 2026-12-20 -->
+<!-- updated: 2026-12-20 -->
 
 # Baylee Central privacy policy
 
@@ -52,7 +52,7 @@ data protection officer, as none is required.
 - **Profile picture (optional):** a square picture of 256 × 256 pixels (AVIF and PNG, and for a moving picture an animation of at most 100 frames) without the photo's details (such as place, camera or time), its fingerprint (SHA-256) and when you set it, under a random key – showing it beside your display name; anyone can see it at its address, signed in or not. *Art. 6(1)(b) GDPR.* Reports about a picture (the reporting account, the picture's fingerprint, the reason, an optional note, the time; the person whose picture it is never learns who reported it) and the count of your uploads (ten an hour, thirty a day) – removing unlawful and abusive pictures. *Art. 6(1)(f) GDPR (our interest in a service free of such content)*
 - **Daily and weekly challenges and Tower expeditions:** attempts, results, hints used, chosen upgrades, remaining lives and badge progress; from the official gateway, a game's result and measured time – offering and scoring the challenges. Your display name, tag and result appear on a leaderboard only if you enable it for that challenge or season. *Art. 6(1)(b) GDPR*
 - **Tower Echoes** (tower.baylee.app, a separate service of the same controller): your runs with the starting deck you chose, purchases, equipment, gold, the cards you chose and the cards you sold, every duel with its result and its game record, and your deck and equipment before each duel, as well as your consent to echo use and your best completed expedition per cohort. If you agreed when you started a run, we assign that state to other players as an opponent (an "echo"); in the duel they play against your deck and equipment. Your display name and tag appear on the Tower leaderboard only if you publish them; Central passes them to the Tower service when you sign in. The Tower service reports verified victories and completed expeditions to Baylee Central for your permanent Tower medals. – offering Tower Echoes, assigning opponents, verifying and scoring duels. *Art. 6(1)(b) GDPR*
-- **Ranked play:** your entries in the queue (format, season, your Elo rating at that moment and a fingerprint of your deck); the games we pair you for (opponent, the gateways they run on, your approval of those gateways and their terms, times, result); your decks as fingerprints of the cards with their counts, never a deck name or notes; per format, season and deck your Elo rating, games, wins, losses and draws, placement progress, league and division, and your badges and the sleeves and playmats they unlock – pairing opponents, having the game played and scored on verified gateways, keeping the boards. While a game runs we also hold its opening, both decks, both players' decisions and their decision time, so that a second gateway can replay and check it or take it over after an outage. Your connection to the game runs through Baylee Central; the game's gateway sees our IP address there, not yours. The boards of every season are public: anyone, signed in or not, sees there everyone who played a rated ranked game that season, with display name, tag, Elo rating, league, division, games, wins, losses and draws, on the deck board with an identifier of the deck from which its cards cannot be read. This holds even if you turned your player profile off; whoever wants to appear on none of these boards does not play ranked games. *Art. 6(1)(b) GDPR*
+- **Ranked play:** your entries in the queue (format, season, your Elo rating at that moment and a fingerprint of your deck); the games we pair you for (opponent, the gateways they run on, your approval of those gateways and their terms, times, result); your decks as fingerprints of the cards with their counts, never your notes, and a deck name only while a game runs; per format, season and deck your Elo rating, games, wins, losses and draws, placement progress, league and division, and your badges and the sleeves and playmats they unlock – pairing opponents, having the game played and scored on verified gateways, keeping the boards. While a game runs we also hold its opening, both decks, both players' decisions and their decision time, so that a second gateway can replay and check it or take it over after an outage. If your game sends your deck's name along, we hold it for the same time to show it to your opponent. Your connection to the game runs through Baylee Central; the game's gateway sees our IP address there, not yours. The boards of every season are public: anyone, signed in or not, sees there everyone who played a rated ranked game that season, with display name, tag, Elo rating, league, division, games, wins, losses and draws, on the deck board with an identifier of the deck from which its cards cannot be read. This holds even if you turned your player profile off; whoever wants to appear on none of these boards does not play ranked games. *Art. 6(1)(b) GDPR*
 - **The versions of our terms and of the terms of the gateways you play on that you accepted, with the time** – proof of acceptance, showing new versions. *Art. 6(1)(b) and (c) GDPR*
 - **Listed gateways, their addresses, description and administrators** – gateway directory and management. *Art. 6(1)(b) GDPR*
 - **Bug reports you send, with the attachments you leave ticked** (directly or through a gateway) – finding and fixing bugs. When we review a forwarded report, the sender appears under a pseudonym only the gateway can generate. The gateway does not add your name, e-mail address or IP address. An attached game record identifies seats by number and names nobody. What you write into the text yourself and a ticked window picture (it can show other players' names) go as you send them. *Art. 6(1)(f) GDPR (our interest in a game without bugs)*
@@ -104,6 +104,8 @@ These providers learn your IP address, but nothing about your account.
 ## 5. Cookies and browser storage
 
 The website sets only strictly necessary session cookies while you are signed in: a short-lived access cookie (`__Host-central`, 15 minutes) and a sliding refresh cookie (`__Host-central-refresh`, 3 days of inactivity, capped at 30 days from sign-in). It protects itself against forged requests without a cookie. This needs no consent (section 25(2) no. 2 TDDDG). Your choice of language and display is stored locally by your browser. There are no tracking cookies and no embedded third-party services that collect data about you.
+
+When you play in the browser, Central links your account to the gateway you chose and your website session. A one-time code is valid for 60 seconds. The gateway sets the necessary cookie __Host-baylee-play to keep you signed in when you reload. The play session ends when you sign out, 30 minutes after the last renewal or at most 12 hours after signing in with your password. A new play session at the same gateway replaces the previous one.
 
 ## 5a. Chat and notifications
 
@@ -195,7 +197,9 @@ only after you choose to enable notifications; OS/browser settings can block del
   "offline" (section 5a). Anyone can see your profile picture, signed in or not, and
   your entry on a leaderboard you enable, and your entries on the boards of
   ranked play (section 3). Your opponent in a ranked game sees your display
-  name and tag.
+  name and tag and, once the game has started, your deck's name, if your
+  game sends it along, and its figures from the deck board (Elo rating,
+  league, division, placement progress, games, wins, losses and draws).
   If your player profile is public, anyone can see your Bughunter badge
   and its count there (counted submissions and starting count together).
   The reports themselves do not appear on your profile.
@@ -279,7 +283,8 @@ you sign in there or entrust a ranked game to them is your decision.
   in the queue are deleted daily once they are a day old, counted from the
   end of their wait or of their game. A game's opening, decks, decisions and
   decision time are deleted after it ends, usually within minutes, at the
-  latest the following day. The record the game's gateway keeps under its own
+  latest the following day; your deck's name is deleted the moment the game
+  ends. The record the game's gateway keeps under its own
   terms is not affected (end of section 3).
 - What pairing a device leaves is deleted once the pairing is redeemed, at
   the latest after five minutes.

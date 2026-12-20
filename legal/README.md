@@ -1,9 +1,28 @@
 # Legal texts of Baylee Central
 
 **Status: the terms are at version 2026-12-10, the privacy policy at
-2026-12-18** (Bughunter, and the administration's ranked history,
-statistics and country counts, both approved by the owner on 18.12.2026,
-directly below).
+2026-12-20** (a deck's name and figures at a ranked table, directly below).
+
+**Version 2026-12-20 of the privacy policy: a deck's name and figures at a
+ranked table (approved on 20 December 2026).** The two players of a ranked
+game may see each other's deck title and that deck's figures from the deck
+board ([ranked](../docs/ranked.md#a-deck-at-the-table)). The version before
+says that Central never keeps a deck name, and names the display name with its
+tag as what the opponent sees. § 3 now limits the first to the time a game
+runs, § 6 names what the opponent sees once the game has started, § 7 the
+name's deletion in the moment the game ends. The website's privacy page
+changes `privacy-ranked` and `privacy-updated` (eleven languages; the nine
+other than German and English are machine translations no speaker has read).
+The legal basis stays Art. 6(1)(b) GDPR, as for the rest of ranked play. The
+feature is off until the operator sets `"ranked_table_decks": true` in
+`central.json` ([operations](../docs/operations.md#ranked-deck-titles-and-records)),
+which happens only once this text is approved and deployed; until then
+Central keeps no title and shows none. The account download carries no title:
+it exists only during a game, like the opening and the decisions. Nothing is
+accepted anew: the terms are unchanged, and a new privacy policy is shown, not
+accepted. The owner also approved § 5 and `privacy-cookie` in all eleven languages
+for browser play, including the one-time code, gateway cookie, linked play
+session, replacement and expiry.
 
 **Version 2026-12-18 of the privacy policy, its second part: the
 administration's ranked history, statistics and country counts (approved by
