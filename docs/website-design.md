@@ -864,16 +864,18 @@ Wizards of the Coast" in its caption and the Fan Content notice at the
 hero's foot. The painting stays the page's largest paint and keeps the
 one image preload; the recording is asked for at low priority.
 
-**Loops** (owner, 18.12.2026). `shot-hero`, `shot-adventure` and
-`shot-table-entrance` are loops of four to six seconds: `shot-<name>.avif`
+**Loops** (owner, 18.12.2026). `shot-hero`, `shot-combat`,
+`shot-deck-builder`, `shot-ranked` and `shot-sleeves-playmats` (all five of
+Baylee 0.4.4), `shot-adventure` and `shot-table-entrance` are loops of four
+to eight seconds: `shot-<name>.avif`
 (and `-640`) is the animated AVIF, `shot-<name>.webp` its still poster of
 the same size. Each `<picture>` offers the loop first, as
 `<source type="image/avif" media="(prefers-reduced-motion: no-preference)">`,
 and the poster as its `<img>` (with `width`, `height` and alt text), so a
 reader who asked for less motion, or a browser without AVIF, sees the
-still and nothing moves; a still AVIF (the duel's, `shot-sleeves-playmats`)
-has no condition. Nothing of them is preloaded; the news' load once they
-come near. `cargo xtask site` takes an AVIF only beside its poster
+still and nothing moves. Every AVIF has that condition, whether it moves or
+not, but the duel's own still (`shot-table-duel-still`). Nothing of them is
+preloaded; the news' load once they come near. `cargo xtask site` takes an AVIF only beside its poster
 (`shot_files`). Held by `tests/hero.rs`
 (`a_loop_comes_first_under_its_motion_condition_and_the_poster_after_it`)
 and the browser suite, which reads which file the browser chose with and
@@ -884,13 +886,17 @@ highlights as five cards, each leading to the page that tells more; the
 first three take a recording each once one is made (`shot-adventure`,
 `shot-table-entrance`, `shot-sleeves-playmats`), and the credit then
 stands under the cards when one of them shows card images (the table's
-entrance; Adventure and the gallery of sleeves and playmats have none).
+entrance; Adventure and the sleeves and playmats have none). The sleeves
+and playmats are example designs made for the recording, which nobody can
+earn, and a line below the picture says so, here and on the features page
+(`Shot::note`).
 These cards have no sheen, and one with a recording does not fade in.
 Adventure's card lies across the row and shows a painting of
 Starhaven (`img/art-starhaven-*`) until its recording is made; the
-features page's Adventure, Challenges and Ranked parts and the minigames
-guide's Tower part stand a painting of ours under their heading (owner,
-18.12.2026; `docs/assets-sunlight.md`).
+features page's Adventure, Challenges and Ranked parts (Ranked's until
+`shot-ranked` is in the build) and the minigames guide's Tower part stand a
+painting of ours under their heading (owner, 18.12.2026;
+`docs/assets-sunlight.md`).
 
 ## Scrollbars, text smoothing and the download
 

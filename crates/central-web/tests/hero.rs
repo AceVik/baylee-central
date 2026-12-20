@@ -529,6 +529,39 @@ fn a_place_takes_its_new_recording_as_soon_as_the_build_has_it() {
     );
 }
 
+/// The sleeves and playmats in their recording were made for it and nobody
+/// can earn them: a line below the picture says so, in every language, on
+/// the start page and on the features page, and only where the picture is.
+#[test]
+fn the_example_designs_are_called_examples_wherever_they_are_shown() {
+    let with = build_with(&["sleeves-playmats"]);
+    for lang in Lang::ALL {
+        let note = words::shot_sleeves_note(lang);
+        let html = start_page(lang, &with);
+        let band = part(&html, "id=\"new\"", "</section>");
+        assert_eq!(band.matches(note).count(), 1, "{lang:?}");
+        // after the picture and before the card's own words
+        let picture = band.find("shot-sleeves-playmats").expect("the recording");
+        let said = band.find(note).expect("the note");
+        let title = band
+            .find(words::new_cosmetics_title(lang))
+            .expect("the card's title");
+        assert!(picture < said && said < title, "{lang:?}");
+        // no card is in it, and so no credit is owed
+        assert!(!band.contains(words::shots_credit(lang)), "{lang:?}");
+        assert!(
+            !start_page(lang, &Assets::default()).contains(note),
+            "{lang:?}"
+        );
+    }
+    let note = words::shot_sleeves_note(Lang::En);
+    let page = features_page(&with);
+    let table = part_of(&page, "id=\"features-table\"", "</section>");
+    let caption = part(table, "<figcaption", "</figcaption>");
+    assert!(caption.contains(note), "{caption}");
+    assert!(!features_page(&Assets::default()).contains(note));
+}
+
 /// Every recording of the features page is sized, fetched once it comes
 /// near, still for a reader who asked for less motion, whole, and credited
 /// where it shows card images.
@@ -540,7 +573,7 @@ fn the_features_page_s_recordings_keep_the_rules() {
         "ranked",
         "sleeves-playmats",
     ]));
-    for (name, credited) in [("table", 2), ("decks", 1), ("ranked", 1)] {
+    for (name, credited) in [("table", 1), ("decks", 1), ("ranked", 0)] {
         let section = part_of(&page, &format!("id=\"features-{name}\""), "</section>");
         assert_eq!(
             section.matches(words::shots_credit(Lang::En)).count(),

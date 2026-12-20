@@ -312,10 +312,14 @@ fn news(cx: &Context<'_>) -> impl IntoView + use<> {
             };
             // the credit stands under the cards once one shows card images
             carded |= shot.is_some_and(|shot| shot.cards);
+            let note = shot
+                .and_then(|shot| shot.note)
+                .map(|note| view! { <p class="small shot-note">{note(lang)}</p> });
             view! {
                 <li class=class>
                     {picture}
                     <div class="news-body">
+                        {note}
                         <div class="feat-head">{feature_icon_lucide(glyph)}<h3>{title(lang)}</h3></div>
                         <p>{text(lang)}</p>
                         <a class="news-more" href=format!("{}{fragment}", page.path(lang))>

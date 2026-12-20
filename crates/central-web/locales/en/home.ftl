@@ -32,12 +32,12 @@ shot-lobby-alt = The lobby: ranked play, the daily and the weekly challenge, and
 shot-lobby = <b>The lobby:</b> open tables, friends, invitations and an end-to-end encrypted chat.
 shot-room-alt = A hosted room with two people, and two empty chairs for the AI or a language model
 shot-room = <b>Seats for everyone:</b> people, the house AI at five levels, or a language model.
-shot-builder-alt = The deck builder: a card search in the grid, and the deck's mana curve beside it
+shot-builder-alt = The deck builder: a search narrows to Serra Angel, the card goes into the deck, and the mana curve follows
 shot-builder = <b>The deck builder</b> searches the whole pool as you type.
-# The recordings of Baylee 0.4.4 (shots.rs): shown once their files are in Baylee's web/site/img. The alt texts say what is in the picture: hold them to the new files.
-shot-combat-alt = Combat at Baylee's 3D table: attackers with their lines, and the creatures that block them
+# The recordings of Baylee 0.4.4 (shots.rs). An alt text says what is in the picture: a new file needs it read again.
+shot-combat-alt = Combat at Baylee's 3D table: four angels attack, dragons block three of them, and one dragon falls
 shot-combat = <b>Combat:</b> every attack and every block has its line.
-shot-ranked-alt = Ranked play in Baylee
+shot-ranked-alt = Two players line up for a ranked game, with league, Elo and record of each player and deck
 shot-ranked = <b>Ranked play:</b> one on one, with an Elo of its own in every format.
 about-eyebrow = What it is
 about-title = A complete Magic: The Gathering rules engine & a clear 3D table
@@ -192,7 +192,7 @@ feature-tablesTitle = Fourteen decision clocks
 feature-tables = From brisk 15‑second turns to relaxed untimed tables, configure the pace individually for every room.
 shots-eyebrow = At the table
 shots-title = Inside the game
-shots-lead = Short live recordings captured directly from the 3D client with card images from Scryfall (© Wizards of the Coast)—from duels and 4‑player rings to the encrypted lobby and deck builder.
+shots-lead = Short recordings captured directly from the 3D client with card images from Scryfall (© Wizards of the Coast)—from duels and 4‑player rings to the encrypted lobby and deck builder.
 shots-credit = Card images: Scryfall · © Wizards of the Coast
 shots-showLarge = Show large: { $title }
 shots-dialog = Screenshot
@@ -230,8 +230,8 @@ ai-trainingTitle = Native Baylee AI — trained to play directly on the engine l
 ai-training = Alongside the House AI and external LLM bridge, a dedicated native Baylee AI is being trained directly on the deterministic rules engine. It learns to evaluate board states, priority windows, combat math, and deck synergies like an experienced human player—with zero external API latency.
 ai-hostingLink = Gateway hosting & LLM setup
 # The hero's recording of the game (Baylee's web/site/img/shot-hero*): what it shows, and the line under it.
-hero-shot-alt = A Commander game of four at Baylee's 3D table: each battlefield on its playmat, attackers with their combat lines, and the player's hand
-hero-shot-caption = Recorded in the client, as it plays.
+hero-shot-alt = A Commander game of four at Baylee's 3D table: an angel attacks each opponent, and their life totals fall
+hero-shot-caption = Filmed in the client, in a staged game.
 # The sharing picture (og.jpg) of every page.
 og-alt = The Baylee wordmark with a cat asleep on a cloud, over a painted city among the clouds
 # The game's structured data: what it is searched by.
@@ -249,7 +249,9 @@ new-table = Before a game the players line up with the decks they chose, and fiv
 new-table-alt = The players lined up with their chosen decks before a game at Baylee's table
 new-cosmetics-title = Sleeves and playmats, signed
 new-cosmetics = What you earn behind Advent doors and in ranked play stays in your collection and dresses any deck, and on the desktop some designs move. New ones arrive in a signed catalogue that the client checks before it shows anything, without waiting for an update.
-new-cosmetics-alt = Sleeves and playmats in a player's collection in Baylee
+new-cosmetics-alt = Example designs: a sleeve and a playmat are chosen for a deck, and the table wears them
+# The line below the recording of sleeves and playmats: its designs are nobody's to earn.
+shot-sleeves-note = Example designs, made for this recording.
 new-mana-title = The Mana AI pays your costs
 new-mana = A small trained neural network picks which of your lands pay a cost, and the rule-based planner takes over whenever it cannot. It is the default under Settings, Gameplay, Mana payment, and the house AI pays with it at a gateway's tables.
 new-speed-title = Built from the game's own profile

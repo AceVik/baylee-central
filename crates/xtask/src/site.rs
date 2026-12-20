@@ -475,7 +475,7 @@ fn copy_tree(site: &mut Site, dir: &Path, prefix: &str) -> Result<()> {
 
 /// Which of a Baylee checkout's `web/site/img/` files are the site's
 /// recordings, each with its logical name: `shot-<name>.webp` is a still
-/// (the poster), `shot-<name>.avif` a still or a loop of four to six
+/// (the poster), `shot-<name>.avif` a still or a loop of four to eight
 /// seconds, both at 1200 px and, as `shot-<name>-640.*`, at 640. An AVIF is
 /// taken only beside its poster of the same name and width, so no page
 /// offers a loop that a reader who asked for less motion could not swap for

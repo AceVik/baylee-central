@@ -6,8 +6,8 @@
 //! with `BAYLEE_SRC`: `web/site/img/shot-<name>.{avif,webp}` at 1200 × 703
 //! and `shot-<name>-640.*` at 640 × 375) and never enter this repository.
 //! So a new picture needs its files under the name a place asks for, and its
-//! alt text (`shot-…-alt`); nothing else here changes. One that shows no
-//! card image may drop its credit (`cards`).
+//! alt text (`shot-…-alt`); nothing else here changes, unless it begins or
+//! ceases to show card images (`cards`).
 //!
 //! The rules hold for every place alike: the WebP is the poster, the AVIF
 //! may be a loop and is offered only to a reader who has not asked for less
@@ -33,6 +33,8 @@ pub struct Shot {
     pub alt: fn(Lang) -> &'static str,
     /// Whether card images are in it, which need their credit beside them.
     pub cards: bool,
+    /// What a reader has to know beside the picture, if anything.
+    pub note: Option<fn(Lang) -> &'static str>,
 }
 
 /// What may stand at a place, best first.
@@ -59,11 +61,13 @@ pub const LOBBY: Shot = shot("lobby", words::shot_lobby_alt, false);
 pub const ROOM: Shot = shot("room", words::shot_room_alt, false);
 /// The deck builder.
 pub const DECK_BUILDER: Shot = shot("deck-builder", words::shot_builder_alt, true);
-/// Ranked play. Not recorded yet: credited until its picture is known to
-/// show no card image.
-pub const RANKED: Shot = shot("ranked", words::shot_ranked_alt, true);
-/// Sleeves and playmats; credited as [`RANKED`] is.
-pub const SLEEVES: Shot = shot("sleeves-playmats", words::new_cosmetics_alt, true);
+/// Ranked play: two players line up.
+pub const RANKED: Shot = shot("ranked", words::shot_ranked_alt, false);
+/// Sleeves and playmats, in designs made for the recording.
+pub const SLEEVES: Shot = Shot {
+    note: Some(words::shot_sleeves_note),
+    ..shot("sleeves-playmats", words::new_cosmetics_alt, false)
+};
 /// The Adventure world.
 pub const ADVENTURE: Shot = shot("adventure", words::new_adventure_alt, false);
 /// The players lined up before a game.
@@ -75,6 +79,7 @@ const fn shot(name: &'static str, alt: fn(Lang) -> &'static str, cards: bool) ->
         still: None,
         alt,
         cards,
+        note: None,
     }
 }
 
