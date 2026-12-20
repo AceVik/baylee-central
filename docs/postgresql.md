@@ -563,49 +563,6 @@ operator's sweep deletes the months before the last 25.
   `DROP TABLE central_identity.country_counts;` and `DELETE FROM
   public.seaql_migrations WHERE version = 'm20261218_000070_country_counts';`.
 
-## A browser's sign-in at a gateway (migration 000072)
-
-`m20261219_000072_web_play` ([web accounts](web-accounts.md#signing-in-at-a-gateway-from-the-browser))
-adds two tables and the triggers that empty them:
-
-- `play_codes`: the digest of a code, the account and website session that approved
-  it, the gateway and origin it is for, the page's challenge and the password proof.
-  60 seconds at most, by a check; the rows go with the website session.
-- `play_sessions`: a `sid` at one gateway, unique for an account and gateway, with the
-  website session it was started from (`ON DELETE SET NULL`; a sign-out ends it by a
-  statement first), its 30 minutes and, by a check, at most 12 hours from the password
-  proof. `id` is what the account page names; the `sid` is shown to nobody but the
-  gateway.
-- `play_session_revoked` numbers every deleted row in the gateway's revocation stream,
-  with the function of migration 000024. `account_credential_ends_play`,
-  `account_deletion_ends_play` and `disabled_gateway_ends_play` delete an account's or a
-  gateway's rows. They run as their owner and lock in the one order every path takes:
-  the account, its sessions, the streams by origin, then the rows.
-
-The runtime holds `SELECT`, `INSERT` and `DELETE` on both and `UPDATE (expires_at,
-website_session)` on `play_sessions` (`ops/grants.sql`, checked at startup). No
-existing table, column or right changes.
-
-- **On live data:** two empty tables and triggers; nothing is rewritten. Adding the
-  triggers takes a short exclusive lock on `accounts` and `gateway_approvals`, under
-  the migration runner's lock timeout.
-- **Earlier binaries** start and serve over it: they never name the tables, hold no
-  right on them, and the triggers still end play sessions when such a binary changes a
-  password, deletes an account or disables a gateway. With them in place the sessions
-  a browser holds run out within 30 minutes of their last renewal. Their own migration
-  run refuses a history that names 000072.
-- **The way back, entirely,** with the previous binary in place: `DROP TRIGGER
-  account_credential_ends_play ON central_identity.accounts; DROP TRIGGER
-  account_deletion_ends_play ON central_identity.accounts; DROP TRIGGER
-  disabled_gateway_ends_play ON central_identity.gateway_approvals; DROP TABLE
-  central_identity.play_codes, central_identity.play_sessions; DROP FUNCTION
-  central_identity.end_account_play(); DROP FUNCTION
-  central_identity.end_gateway_play();` and `DELETE FROM public.seaql_migrations
-  WHERE version = 'm20261219_000072_web_play';`. The gateways' sessions then run out
-  with their tokens, within an hour.
-- **A backup** must leave both tables' rows out, as it leaves out `sessions`: they
-  point at website sessions, which no backup holds
-  ([operations](operations.md#the-browsers-sign-in-at-a-gateway)).
 ## Titles at a ranked table (migration 000071)
 
 `m20261219_000071_ranked_table_titles` adds `ranked_table_titles (match_id,
@@ -647,3 +604,47 @@ runs the check of the release in production, frozen word for word in
 tree's migrations and grants. After a release, replace the file with that
 release's check and name its commit there. A migration that cannot keep it
 passing needs a way back of its own in [operations](operations.md).
+
+## A browser's sign-in at a gateway (migration 000072)
+
+`m20261219_000072_web_play` ([web accounts](web-accounts.md#signing-in-at-a-gateway-from-the-browser))
+adds two tables and the triggers that empty them:
+
+- `play_codes`: the digest of a code, the account and website session that approved
+  it, the gateway and origin it is for, the page's challenge and the password proof.
+  60 seconds at most, by a check; the rows go with the website session.
+- `play_sessions`: a `sid` at one gateway, unique for an account and gateway, with the
+  website session it was started from (`ON DELETE SET NULL`; a sign-out ends it by a
+  statement first), its 30 minutes and, by a check, at most 12 hours from the password
+  proof. `id` is what the account page names; the `sid` is shown to nobody but the
+  gateway.
+- `play_session_revoked` numbers every deleted row in the gateway's revocation stream,
+  with the function of migration 000024. `account_credential_ends_play`,
+  `account_deletion_ends_play` and `disabled_gateway_ends_play` delete an account's or a
+  gateway's rows. They run as their owner and lock in the one order every path takes:
+  the account, its sessions, the streams by origin, then the rows.
+
+The runtime holds `SELECT`, `INSERT` and `DELETE` on both and `UPDATE (expires_at,
+website_session)` on `play_sessions` (`ops/grants.sql`, checked at startup). No
+existing table, column or right changes.
+
+- **On live data:** two empty tables and triggers; nothing is rewritten. Adding the
+  triggers takes a short exclusive lock on `accounts` and `gateway_approvals`, under
+  the migration runner's lock timeout.
+- **Earlier binaries** start and serve over it: they never name the tables, hold no
+  right on them, and the triggers still end play sessions when such a binary changes a
+  password, deletes an account or disables a gateway. They refuse every renewal, so a
+  browser's game ends within ten minutes ([operations](operations.md#the-browsers-sign-in-at-a-gateway)).
+  Their own migration run refuses a history that names 000072.
+- **The way back, entirely,** with the previous binary in place: `DROP TRIGGER
+  account_credential_ends_play ON central_identity.accounts; DROP TRIGGER
+  account_deletion_ends_play ON central_identity.accounts; DROP TRIGGER
+  disabled_gateway_ends_play ON central_identity.gateway_approvals; DROP TABLE
+  central_identity.play_codes, central_identity.play_sessions; DROP FUNCTION
+  central_identity.end_account_play(); DROP FUNCTION
+  central_identity.end_gateway_play();` and `DELETE FROM public.seaql_migrations
+  WHERE version = 'm20261219_000072_web_play';`. Every browser's game ends with it, as
+  above.
+- **A backup** must leave both tables' rows out, as it leaves out `sessions`: they
+  point at website sessions, which no backup holds
+  ([operations](operations.md#the-browsers-sign-in-at-a-gateway)).

@@ -60,7 +60,7 @@ username, expires_at }`; `username` is the account's canonical (lowercase)
 name. The native `SessionStatus` answer is unchanged: clients built before
 these refuse unknown fields. The page unwraps the master key only to check the password worked and
 keeps nothing. Then `TermsStatus`, and `AcceptTerms` where Central's terms in
-force are not accepted. `Logout` ends the session and clears the cookie.
+force are not accepted. `Logout` ends the session and clears the cookies.
 
 **Playing.** The native client signs in at Central for a gateway whose
 `/auth/config` says `central` (Baylee `docs/central-login.md`): discover, login,
@@ -469,8 +469,11 @@ The cookie is
 Max-Age=43200`: the session's 12-hour cap; the session itself ends after 30
 minutes unless renewed, and the cookie of an ended session finds none. The session is the native session with `kind = browser`. Only
 exactly one well-formed `__Host-central` counts; anything else in `Cookie` is
-no session. `Logout` clears the cookie (`Max-Age=0`) in every answer, also when
-the session was already gone.
+no session. `Logout` takes either cookie: the access cookie is gone after fifteen
+minutes, and the refresh cookie names the same session for days, also after a renewal
+whose answer was lost. It clears both (`Max-Age=0`) once the session has ended or was
+already gone. An answer that says neither (`429`, `503`, a timeout) leaves them, the page
+says that the person is still signed in, and the next try ends the session.
 
 Per-address budgets read the last `X-Forwarded-For` hop, and only from the
 loopback proxy. Without a well-formed last hop a request is refused (400).
@@ -677,7 +680,8 @@ gateway's page never sees a credential of Central's.
    `expires_at` its `exp`, `ends_at` the end no renewal moves. The code is deleted by
    the first redeem that names it, **whatever that redeem finds**: another
    gateway's credential or a wrong verifier spends it. Two at once cannot both have
-   it, since the deletion returns the row to one of them.
+   it, since the deletion returns the row to one of them. Without an approved
+   gateway's credential it is no redeem, and no code is looked at.
 6. `WebPlayRefresh { sid }` gives a new token and `WebPlayEnd { sid }` ends the
    session, both for a `sid` of that gateway alone. An end is `Done` for a `sid`
    that had ended or never was.
@@ -721,11 +725,24 @@ gateway is not approved. That is one read, writes and locks nothing, leaves no l
 in a log and no audit row, and has a budget apart from redeems and renewals.
 
 **Budgets.** `WebPlayTarget` 30 a minute and `WebPlayApprove` 10 a minute for one
-address. Each gateway: 16 redeems, 64 renewals and 16 ends a second, and all
-gateways together 64, 256 and 64, each counted by itself
-(`crates/central-identity/src/limits.rs`). A refused code, verifier, `sid` or origin
-does not speak against the gateway's credential or the website's session: anyone
-can post a made-up code at a gateway's page.
+address. What gateways ask is counted a second, each kind by itself
+(`crates/central-identity/src/limits.rs`):
+
+| | redeems | renewals | ends |
+| --- | --- | --- | --- |
+| one account's gateways together | 16 | 64 | 16 |
+| the gateways at one address together | 32 | 128 | 32 |
+| all registered gateways together | 64 | 256 | 64 |
+| the official gateway, beside all of those | 16 | 64 | 16 |
+
+Only the credential of a gateway an administrator approved draws on them, as the store
+said when it last looked. A session's capability, which anybody reads out of their own
+desktop token, is refused when it comes bare, before anything is counted or asked. A
+bearer nobody vouched for, and one of a gateway that waits for its approval, is the
+store's to refuse, out of the second all strangers share and their address's part of the
+minute. What the store says of the **credential** counts for or against it. What becomes
+of the code, the verifier or the `sid` that came with it does not: anyone can post a
+made-up code at a gateway's page.
 
 **The page** (`/{lang}/authorize`, `crates/central-web/src/islands/authorize.rs`).
 `boot.js`, the first script of the page, takes the fragment out of the address
