@@ -420,6 +420,36 @@ impl AccountStore {
     }
 }
 
+impl AccountStore {
+    /// Sign out the website session that `refresh` renews, or renewed last before an answer
+    /// with the next token was lost, and end the play sessions started from it. Answers the
+    /// session's digest, or none when there was none. A renewal under way is waited for, and
+    /// the session is found under its new name.
+    ///
+    /// # Errors
+    /// Storage failure.
+    pub async fn logout_refresh(&self, refresh: &Token) -> Result<Option<[u8; 32]>, Error> {
+        let tx = self.db.begin().await.map_err(|_| Error::Unavailable)?;
+        let Some(row) = tx
+            .query_one_raw(statement(
+                "SELECT digest FROM central_identity.sessions
+                 WHERE kind = 'browser' AND (refresh_digest = $1 OR previous_refresh_digest = $1)
+                 FOR UPDATE",
+                vec![Session::refresh_digest(refresh).to_vec().into()],
+            ))
+            .await
+            .map_err(|_| Error::Unavailable)?
+        else {
+            return Ok(None);
+        };
+        let digest: Vec<u8> = row.try_get("", "digest").map_err(|_| Error::Unavailable)?;
+        super::web_play::signed_out(&tx, &digest).await?;
+        delete_session_tx(&tx, &digest).await?;
+        tx.commit().await.map_err(|_| Error::Unavailable)?;
+        slice_digest(&digest).map(Some)
+    }
+}
+
 async fn rotate_browser_session_tx(
     tx: &impl sea_orm::ConnectionTrait,
     presented: &[u8],

@@ -720,9 +720,13 @@ fn terms_view(
             });
         });
     };
+    let failed = RwSignal::new(None::<&'static str>);
     let decline = move |_| {
         leptos::task::spawn_local(async move {
-            let _ = call(&Request::Logout).await;
+            if super::central::sign_out().await.is_err() {
+                failed.set(Some(words::sign_out_failed(lang)));
+                return;
+            }
             session::forget();
             session::go(&format!("/{}/", lang.code()));
         });
@@ -750,6 +754,7 @@ fn terms_view(
                     <span>{words::terms_accept(lang)}</span>
                 </button>
             </div>
+            <p class="error" role="alert">{move || failed.get()}</p>
         </section>
     }
 }

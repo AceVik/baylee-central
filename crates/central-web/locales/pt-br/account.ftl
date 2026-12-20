@@ -31,6 +31,7 @@ security-gateways = Em gateways
 security-end-client = Desconectar o cliente
 security-client-ended = O cliente foi desconectado.
 security-sign-out = Sair aqui
+sign-out-failed = Não foi possível sair. Você ainda está conectado aqui. Tente de novo.
 security-password-title = Senha
 security-password-lead = Seus dados criptografados e seu código de recuperação ficam como estão. Alterar a senha desconecta você de todos os lugares, menos daqui.
 privacy-export-title = Exportar seus dados

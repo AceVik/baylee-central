@@ -513,6 +513,16 @@ pub(crate) fn browser_sign_in(
     context: Context,
     password: &str,
 ) -> Token {
+    browser_sign_in_both(browser, identity, context, password).0
+}
+
+/// [`browser_sign_in`] with both cookies: the session's and the one that renews it.
+pub(crate) fn browser_sign_in_both(
+    browser: &Browser,
+    identity: Identity,
+    context: Context,
+    password: &str,
+) -> (Token, Token) {
     let (login, message) = Login::start(password.into(), context).unwrap();
     let Response::LoginChallenge { attempt, message } = browser
         .answer(&Request::LoginStart { identity, message }, None)
@@ -521,7 +531,7 @@ pub(crate) fn browser_sign_in(
         panic!("a challenge");
     };
     let result = login.finish(&message).unwrap();
-    browser
+    let reply = browser
         .call(
             &Request::LoginFinish {
                 attempt,
@@ -529,9 +539,11 @@ pub(crate) fn browser_sign_in(
             },
             None,
         )
-        .unwrap()
-        .session
-        .expect("a session for the cookie")
+        .unwrap();
+    (
+        reply.session.expect("a session for the cookie"),
+        reply.refresh.expect("a token that renews it"),
+    )
 }
 
 /// A sign-in begun before a password change and finished after it proves

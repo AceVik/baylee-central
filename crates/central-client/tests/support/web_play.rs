@@ -177,6 +177,7 @@ pub(crate) fn run(
     an_outsider_learns_nothing(fixture, &cookie);
     a_gateway_may_ask_what_is_served(fixture, &other, &pending);
     signing_out_reaches_the_gateway(fixture, &cookie);
+    signing_out_late_reaches_it_too(fixture);
     flood::one_account_holds_up_no_gateway(fixture);
     fixture.sql(
         "DELETE FROM central_identity.gateways WHERE official",
@@ -581,6 +582,65 @@ fn signing_out_reaches_the_gateway(fixture: &Fixture<'_>, cookie: &Token) {
     assert_eq!(
         http.exchange(&refresh(&sid), Some((*bridge).into())).err(),
         Some(Error::Rejected)
+    );
+}
+
+/// After a quarter of an hour the access cookie is gone and the refresh cookie is not: the
+/// sign-out with the second alone ends the website's session and the play session begun from
+/// it. A page elsewhere cannot send it, another browser's cookie ends nothing here, and with
+/// no cookie at all there is nothing to end.
+fn signing_out_late_reaches_it_too(fixture: &Fixture<'_>) {
+    const SITE: &str = "https://baylee.app";
+    let Fixture {
+        http,
+        bridge,
+        store,
+        runtime,
+        ..
+    } = fixture;
+    let page = &Browser {
+        address: fixture.browser.address,
+        client: "198.51.100.95",
+    };
+    let identity = runtime
+        .block_on(store.discover("play-web"))
+        .unwrap()
+        .unwrap();
+    let (cookie, refresh_cookie) =
+        password::browser_sign_in_both(page, identity, password::context(http, identity), OLD);
+    let Response::WebPlayApproved { code, .. } =
+        page.answer(&approve(OFFICIAL), Some(&cookie)).unwrap()
+    else {
+        panic!("a code");
+    };
+    let Response::WebPlaySession { token, .. } = http
+        .exchange(&redeem(&code), Some((*bridge).into()))
+        .unwrap()
+    else {
+        panic!("a play session");
+    };
+    let sid = http.gateway_claims(&token, OFFICIAL).sid;
+    let (_, last, _) = http.revoked(bridge, OFFICIAL, 0);
+    let named = |token: &Token| format!("__Host-central-refresh={}", token.hex().as_str());
+    let mine = named(&refresh_cookie);
+    assert_eq!(page.signs_out("https://evil.example", &mine), (403, false));
+    assert_eq!(
+        page.signs_out(SITE, &named(&Token::generate().unwrap())),
+        (200, true)
+    );
+    assert_eq!(page.signs_out(SITE, ""), (401, true));
+    http.exchange(&refresh(&sid), Some((*bridge).into()))
+        .expect("untouched by all of it");
+    assert_eq!(page.signs_out(SITE, &mine), (200, true));
+    assert_eq!(http.revoked(bridge, OFFICIAL, last).0, [sid.as_str()]);
+    assert_eq!(
+        http.exchange(&refresh(&sid), Some((*bridge).into())).err(),
+        Some(Error::Rejected)
+    );
+    assert_eq!(
+        page.answer(&Request::SessionStatus, Some(&cookie)).err(),
+        Some(Error::Rejected),
+        "the website's session ended with it"
     );
 }
 

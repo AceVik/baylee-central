@@ -256,9 +256,16 @@ test("a request that is not one gets an error page without a way on", async ({ p
     "#x",
     `${FRAGMENT}&return_to=https%3A%2F%2Fevil.example`,
     `${FRAGMENT}&state=${STATE}`,
+    // a state that is not 64 lowercase hex digits
     FRAGMENT.replace(STATE, STATE.toUpperCase()),
-    FRAGMENT.replace(CHALLENGE, "1f"),
+    FRAGMENT.replace(STATE, STATE.slice(1)),
+    FRAGMENT.replace(STATE, `${STATE}0`),
+    FRAGMENT.replace(STATE, `${STATE.slice(1)}g`),
+    FRAGMENT.replace(STATE, ""),
     FRAGMENT.replace(`&state=${STATE}`, ""),
+    FRAGMENT.replace(`&state=${STATE}`, `&state=${STATE}%00`),
+    FRAGMENT.replace(CHALLENGE, "1f"),
+    FRAGMENT.replace(`&challenge=${CHALLENGE}`, ""),
     `${FRAGMENT}&${"x".repeat(2000)}`,
   ]) {
     await page.goto("about:blank");
@@ -275,6 +282,31 @@ test("a request that is not one gets an error page without a way on", async ({ p
     await expect(steps(page).getByRole("heading", { level: 2 })).toHaveText("This link does not work");
   }
   expect(seen).toEqual([]);
+});
+
+test("a request that grew old under the open question is not approved", async ({ page }) => {
+  const seen = await central(page);
+  await page.goto(`/en/authorize${FRAGMENT}`);
+  await expect(go(page)).toHaveAttribute("aria-disabled", "false");
+  await page.evaluate(() => {
+    const kept = JSON.parse(sessionStorage.getItem("baylee-authorize") ?? "{}") as { at: number; asked: string };
+    sessionStorage.setItem("baylee-authorize", JSON.stringify({ ...kept, at: kept.at - 600_000 }));
+  });
+  await go(page).click();
+  await expect(steps(page).getByRole("heading", { level: 2 })).toHaveText("This link does not work");
+  await expect(steps(page)).toContainText("more than ten minutes old");
+  await expect(steps(page).locator("a, button")).toHaveCount(0);
+  expect(page.url()).toMatch(/\/en\/authorize$/);
+  expect(asked(seen, "web_play_approve")).toEqual([]);
+  expect(await page.evaluate(() => sessionStorage.getItem("baylee-authorize"))).toBeNull();
+});
+
+test("opened without a request, the page has nothing to confirm and asks for no password", async ({ page }) => {
+  const seen = await central(page, { signedIn: false });
+  await page.goto("/en/authorize");
+  await expect(steps(page).getByRole("heading", { level: 2 })).toHaveText("Nothing to confirm");
+  await expect(steps(page).locator("a, button")).toHaveCount(0);
+  expect(seen.map((body) => body.operation)).toEqual(["web_play_served"]);
 });
 
 test("a gateway Central refuses, and an answer that leads elsewhere, lead nowhere", async ({ page }, info) => {
@@ -388,6 +420,13 @@ test("another link in the same tab begins again with its own request", async ({ 
   await expect(go(page)).toBeVisible();
   expect(page.url()).toMatch(/\/en\/authorize$/);
   expect(asked(seen, "web_play_target").map((body) => body.gateway)).toEqual([GATEWAY, "https://other.example"]);
+  // what goes back to the page that asked is its own state, never the one before
+  const newer = "4c".repeat(32);
+  await Promise.all([page.waitForEvent("load"), page.evaluate((hash) => { location.hash = hash; }, FRAGMENT.replace(STATE, newer))]);
+  await expect(go(page)).toHaveAttribute("aria-disabled", "false");
+  await go(page).click();
+  await page.waitForURL(`${GATEWAY}/**`);
+  expect(page.url()).toBe(`${GATEWAY}/play/#code=${CODE}&state=${newer}`);
 });
 
 test("a gateway's own terms are read to their end, lead nowhere, and are accepted for that gateway", async ({ page }) => {
@@ -457,6 +496,47 @@ test("the account page lists the browsers at gateways and ends one", async ({ pa
   await expect(list).toContainText("No browser is signed in at a gateway.");
   await expect(list.getByRole("heading", { level: 2 })).toBeFocused();
   expect(ended).toEqual([ACCOUNT]);
+});
+
+test("a sign-out that failed says so, and the next one signs out", async ({ page }) => {
+  const answers = [503, 429, 0, 200];
+  const heard: string[] = [];
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem("begun")) localStorage.setItem("baylee-central-session", JSON.stringify({ expiresAt: 4_102_444_800 }));
+    sessionStorage.setItem("begun", "1");
+  });
+  await page.route("**/api/v1", (route) => {
+    const body = JSON.parse(route.request().postData() ?? "{}") as Body & { request?: { action: string } };
+    heard.push(body.operation);
+    const json = (value: unknown) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(value) });
+    if (body.operation === "account_summary") {
+      return json({
+        result: "account_summary", identity: { account: ACCOUNT, epoch: 1 }, username: "erika", display_name: "Erika", tag: 0x1a2b,
+        source: "registered", recovery: true, admin: false, signed_in_at: 1_794_000_000, expires_at: 4_102_444_800,
+      });
+    }
+    if (body.operation === "owner") return json({ result: "owner", answer: { answer: body.request?.action, sessions: [] } });
+    if (body.operation === "logout") {
+      const status = answers.shift() ?? 200;
+      if (status === 0) return route.abort();
+      return status === 200 ? json({ result: "done" }) : route.fulfill({ status, body: "account request rejected\n" });
+    }
+    return route.fulfill({ status: 401, body: "account request rejected\n" });
+  });
+  const record = () => page.evaluate(() => localStorage.getItem("baylee-central-session"));
+  await page.goto("/en/account/security");
+  const leave = page.getByRole("button", { name: "Sign out here" });
+  for (const failure of ["unavailable", "too many requests", "no answer"]) {
+    const before = heard.filter((operation) => operation === "logout").length;
+    await leave.click();
+    await expect.poll(() => heard.filter((operation) => operation === "logout").length).toBe(before + 1);
+    await expect(page.getByRole("alert").filter({ hasText: "You are still signed in here." }), failure).toBeVisible();
+    expect(page.url()).toContain("/en/account/security");
+    expect(await record(), failure).not.toBeNull();
+  }
+  await leave.click();
+  await page.waitForURL(/\/en\/$/);
+  expect(await record()).toBeNull();
 });
 
 test("the question in every language, dark and light, with targets for a thumb", async ({ page }) => {

@@ -31,6 +31,7 @@ security-gateways = At gateways
 security-end-client = Sign the client out
 security-client-ended = The client is signed out.
 security-sign-out = Sign out here
+sign-out-failed = Signing out did not work. You are still signed in here. Try again.
 security-password-title = Password
 security-password-lead = Your encrypted data and your recovery code stay as they are. Changing the password signs you out everywhere except here.
 privacy-export-title = Export your data

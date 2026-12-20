@@ -114,12 +114,18 @@ pub fn day(lang: Lang, seconds: i64) -> String {
     super::time::format_unix_date_local(lang, seconds)
 }
 
-/// Signs out here: Central ends the session and clears the cookie, the
-/// browser forgets the session's end and the chat's kept identity.
-async fn sign_out(worker: &str, lang: Lang) {
+/// Signs out here: Central ends the session and clears the cookies, the
+/// browser forgets the session's end and the chat's kept identity. When that
+/// did not work the page stays as it is, signed in, and `said` gets the
+/// sentence that says so.
+async fn sign_out(worker: &str, lang: Lang, said: RwSignal<Option<&'static str>>) {
+    said.set(None);
     // this device stops getting the account's notifications first
     let _ = super::push::disable().await;
-    let _ = call(&Request::Logout).await;
+    if super::central::sign_out().await.is_err() {
+        said.set(Some(words::sign_out_failed(lang)));
+        return;
+    }
     session::forget();
     if let Some(crypto) = Crypto::start(worker) {
         let _ = crypto.ask("forget", json!({})).await;
@@ -509,6 +515,7 @@ fn profile_identity_actions(
     named: Option<(String, u32)>,
 ) -> impl IntoView + use<> {
     let worker_logout = worker.to_owned();
+    let failed = RwSignal::new(None::<&'static str>);
     let open_profile = named.map(|(name, tag)| {
         let href = super::ui::copy_handle::player_path(lang, &name, &tag_text(tag));
         view! {
@@ -527,13 +534,14 @@ fn profile_identity_actions(
                 title=words::profile_sign_out(lang)
                 on:click=move |_| {
                     let worker = worker_logout.clone();
-                    leptos::task::spawn_local(async move { sign_out(&worker, lang).await });
+                    leptos::task::spawn_local(async move { sign_out(&worker, lang, failed).await });
                 }
             >
                 {glyph::glyph(glyph::LOG_OUT)}
                 <span>{words::profile_sign_out(lang)}</span>
             </button>
         </p>
+        <p class="error" role="alert">{move || failed.get()}</p>
     }
 }
 
@@ -994,9 +1002,10 @@ fn security(lang: Lang, worker: String) -> AnyView {
             }
         });
     };
+    let failed = RwSignal::new(None::<&'static str>);
     let leave = move |_| {
         let worker = worker.clone();
-        leptos::task::spawn_local(async move { sign_out(&worker, lang).await });
+        leptos::task::spawn_local(async move { sign_out(&worker, lang, failed).await });
     };
     view! {
         <section class="card" aria-labelledby="sessions-title">
@@ -1021,6 +1030,7 @@ fn security(lang: Lang, worker: String) -> AnyView {
                     <span>{words::security_sign_out(lang)}</span>
                 </button>
             </p>
+            <p class="error" role="alert">{move || failed.get()}</p>
         </section>
         {plays(lang)}
     }

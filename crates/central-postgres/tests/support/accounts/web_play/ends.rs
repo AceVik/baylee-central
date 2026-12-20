@@ -10,6 +10,7 @@ use central_postgres::RefreshOutcome;
 
 pub(super) async fn run(play: &Play<'_>, first: [u8; 16], second: [u8; 16]) {
     signing_out_ends_what_was_started_there(play).await;
+    signing_out_by_the_refresh_token_ends_the_same(play).await;
     a_website_session_that_is_replaced_or_runs_out_ends_nothing(play).await;
     a_rotated_cookie_goes_on_with_them(play).await;
     the_account_page_ends_one(play).await;
@@ -62,6 +63,75 @@ async fn signing_out_ends_what_was_started_there(play: &Play<'_>) {
         .unwrap();
     play.store.logout(&cookie).await.unwrap();
     play.refresh(&play.one, held).await.unwrap();
+}
+
+/// The access token lasts a quarter of an hour, the refresh token days. The second alone
+/// signs out as the first does, also when the website's session itself ran out meanwhile, when
+/// the answer to the last renewal was lost, and beside a renewal under way.
+async fn signing_out_by_the_refresh_token_ends_the_same(play: &Play<'_>) {
+    let token = || Token::generate().unwrap();
+    let cases = ["plain", "lapsed", "lost answer", "beside a renewal"];
+    for (number, case) in cases.into_iter().enumerate() {
+        let (identity, _) = play.player(&format!("play-late-{number}")).await;
+        let credential = play.store.credential(identity).await.unwrap().unwrap();
+        let (cookie, refresh) = (token(), token());
+        play.store
+            .issue_browser_session_with_refresh(&credential, &cookie, &refresh, None)
+            .await
+            .unwrap();
+        let (_, held, before) = playing(play, &cookie).await;
+        // Another's, or an access token in its place, ends nothing and is told nothing.
+        for other in [&token(), &cookie] {
+            assert_eq!(play.store.logout_refresh(other).await.unwrap(), None);
+        }
+        assert_eq!(play.held(identity).await, (1, 2));
+        let (next, next_refresh) = (token(), token());
+        match case {
+            "lapsed" => {
+                sql(
+                    play.operator,
+                    "UPDATE central_identity.sessions
+                     SET created_at = created_at - interval '1 hour',
+                         expires_at = pg_catalog.clock_timestamp() - interval '1 second',
+                         absolute_expires_at = absolute_expires_at - interval '1 hour'
+                     WHERE account_id = $1",
+                    vec![id(identity)],
+                )
+                .await;
+            }
+            "lost answer" => {
+                play.store
+                    .refresh_browser_session(&refresh, &next, &next_refresh)
+                    .await
+                    .unwrap();
+            }
+            _ => {}
+        }
+        let ended = if case == "beside a renewal" {
+            let (renewed, ended) = tokio::join!(
+                play.store
+                    .refresh_browser_session(&refresh, &next, &next_refresh),
+                play.store.logout_refresh(&refresh)
+            );
+            renewed.unwrap();
+            ended.unwrap()
+        } else {
+            play.store.logout_refresh(&refresh).await.unwrap()
+        };
+        assert!(ended.is_some(), "{case}");
+        all_ended(play, identity, held, before).await;
+        assert_eq!(
+            count(
+                play.operator,
+                "SELECT count(*) AS n FROM central_identity.sessions WHERE account_id = $1",
+                vec![id(identity)],
+            )
+            .await,
+            0,
+            "{case}"
+        );
+        assert_eq!(play.store.logout_refresh(&refresh).await.unwrap(), None);
+    }
 }
 
 /// Running out, and another sign-in elsewhere, leave a game in progress; the code

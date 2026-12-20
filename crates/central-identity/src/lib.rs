@@ -77,6 +77,7 @@ pub use push::{GatewayDelivery, GatewayOutcome};
 mod reports;
 pub use reports::{Filing, ReportCall, ReportReply};
 mod reset;
+mod sign_out;
 mod social;
 mod terms;
 mod tokens;

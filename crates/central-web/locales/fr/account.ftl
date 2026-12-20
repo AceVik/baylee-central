@@ -31,6 +31,7 @@ security-gateways = Sur les gateways
 security-end-client = Déconnecter le client
 security-client-ended = Le client est déconnecté.
 security-sign-out = Se déconnecter ici
+sign-out-failed = La déconnexion n'a pas abouti. Vous êtes toujours connecté ici. Réessayez.
 security-password-title = Mot de passe
 security-password-lead = Vos données chiffrées et votre code de récupération restent tels quels. Changer le mot de passe vous déconnecte partout sauf ici.
 privacy-export-title = Exporter vos données

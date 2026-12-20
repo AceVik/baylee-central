@@ -31,6 +31,7 @@ security-gateways = En gateways
 security-end-client = Cerrar la sesión del cliente
 security-client-ended = La sesión del cliente está cerrada.
 security-sign-out = Cerrar sesión aquí
+sign-out-failed = No se pudo cerrar la sesión. Aquí sigues con la sesión iniciada. Inténtalo de nuevo.
 security-password-title = Contraseña
 security-password-lead = Tus datos cifrados y tu código de recuperación se quedan como están. Cambiar la contraseña cierra tu sesión en todas partes menos aquí.
 privacy-export-title = Exportar tus datos

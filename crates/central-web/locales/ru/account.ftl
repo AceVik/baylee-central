@@ -31,6 +31,7 @@ security-gateways = На Gateway
 security-end-client = Выйти из клиента
 security-client-ended = Выход из клиента выполнен.
 security-sign-out = Выйти здесь
+sign-out-failed = Выйти не удалось. Вы всё ещё в системе. Попробуйте ещё раз.
 security-password-title = Пароль
 security-password-lead = Ваши зашифрованные данные и код восстановления остаются прежними. Смена пароля завершает ваши сеансы везде, кроме этого.
 privacy-export-title = Экспорт ваших данных

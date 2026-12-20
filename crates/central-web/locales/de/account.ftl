@@ -31,6 +31,7 @@ security-gateways = Bei Gateways
 security-end-client = Client abmelden
 security-client-ended = Der Client ist abgemeldet.
 security-sign-out = Hier abmelden
+sign-out-failed = Das Abmelden hat nicht geklappt. Du bist hier noch angemeldet. Versuch es noch einmal.
 security-password-title = Passwort
 security-password-lead = Deine verschlüsselten Daten und dein Wiederherstellungscode bleiben, wie sie sind. Wenn du das Passwort änderst, wirst du überall außer hier abgemeldet.
 privacy-export-title = Deine Daten exportieren

@@ -31,6 +31,7 @@ security-gateways = Sui gateway
 security-end-client = Disconnetti il client
 security-client-ended = Il client è disconnesso.
 security-sign-out = Esci da qui
+sign-out-failed = L'uscita non è riuscita. Qui sei ancora connesso. Riprova.
 security-password-title = Password
 security-password-lead = I tuoi dati cifrati e il tuo codice di recupero restano come sono. Cambiare la password ti disconnette ovunque tranne qui.
 privacy-export-title = Esporta i tuoi dati
