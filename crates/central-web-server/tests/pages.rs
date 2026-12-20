@@ -508,7 +508,25 @@ async fn nothing_promises_android_or_the_browser_before_they_are_there() {
             }
             // the start page lists the gateways, this one's own address among them
             if !page.is_empty() {
-                assert!(!html.contains("href=\"https://gateway.baylee.app/\""));
+                assert!(!html.contains("href=\"https://gateway.baylee.app/play/\""));
+            }
+        }
+    }
+}
+
+/// The pages that say what there is hold to every rule of a page in every
+/// state, as production will be in them: one heading, sized pictures,
+/// structured data that parses, nothing inline, nothing foreign.
+#[tokio::test]
+async fn the_pages_keep_their_rules_whatever_is_on_offer() {
+    for app in [offering(true, true), behind(true), behind(false)] {
+        for lang in Lang::ALL {
+            for page in [Page::Home, Page::Download, Page::Faq, Page::Features] {
+                for headers in [&[PHONE][..], &[]] {
+                    let (status, _, html) = get(&app, &page.path(lang), headers).await;
+                    assert_eq!(status, StatusCode::OK);
+                    check_page(&html, lang, page);
+                }
             }
         }
     }
@@ -618,7 +636,7 @@ async fn the_browser_is_offered_where_the_deployment_says_so() {
         assert!(home.contains(words::br_button(lang)), "{code}");
         let (_, _, page) = get(&app, &format!("/{code}/download"), &[]).await;
         assert_eq!(count(&page, "id=\"browser\""), 1, "{code}");
-        assert_eq!(count(&page, "href=\"https://gateway.baylee.app/\""), 1);
+        assert_eq!(count(&page, "href=\"https://gateway.baylee.app/play/\""), 1);
         for said in [
             words::br_lead(lang),
             words::br_yes_tables(lang),

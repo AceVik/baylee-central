@@ -2175,8 +2175,8 @@ repository, and the deploy hook builds and installs this site instead
   visitors are led to `LAST_INTEL_MAC` (`central_web::data`), and the
   download counts keep them.
 
-  **Baylee in the browser** (`https://gateway.baylee.app`) is offered only
-  with
+  **Baylee in the browser** (`https://gateway.baylee.app/play/`) is offered
+  only with
 
   ```json
   "browser": true
