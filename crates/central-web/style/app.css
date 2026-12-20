@@ -1259,6 +1259,33 @@ h3[tabindex="-1"]:focus:not(:focus-visible),
   block-size: 1.15em;
 }
 
+/* The consent to a gateway's sign-in names an address, in its title too: it
+   may break anywhere, and never gains a hyphen that is not in it. */
+.authorize-card {
+  hyphens: none;
+}
+
+.authorize-card .step-head > h2 {
+  hyphens: none;
+  overflow-wrap: anywhere;
+}
+
+#authorize-steps {
+  margin-block-end: var(--space-9);
+}
+
+@media (max-width: 599.98px) {
+  /* the whole address on a line of its own, for as long as it fits */
+  .authorize-card .facts {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1);
+  }
+
+  .authorize-card .facts dd + dt {
+    margin-block-start: var(--space-2);
+  }
+}
+
 @media (min-width: 600px) {
   .step-actions.two {
     grid-template-columns: repeat(2, minmax(0, 1fr));

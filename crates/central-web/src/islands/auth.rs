@@ -265,7 +265,7 @@ async fn finish_sign_in(
 /// Central's terms when a version in force is not accepted yet, checked:
 /// the texts must hash to the version's digest, so an acceptance names
 /// exactly what was shown.
-async fn terms_due() -> Result<Option<TermsDocument>, Problem> {
+pub(super) async fn terms_due() -> Result<Option<TermsDocument>, Problem> {
     let Response::TermsStatus { current, accepted } = call(&Request::TermsStatus).await? else {
         return Err(Problem::Failed);
     };
@@ -335,6 +335,41 @@ fn safe_next_target() -> Option<String> {
     {
         None
     }
+}
+
+/// The other form's address, which leads on to the same page afterwards.
+fn form_link(lang: Lang, form: &str, next: Option<&str>) -> String {
+    let next = next.map_or_else(String::new, |next| {
+        format!("?next={}", percent_encode_component(next))
+    });
+    format!("/{}/{form}{next}", lang.code())
+}
+
+/// The registration's address from the sign-in form: to the invitation the sign-in would
+/// have led back to, else with the page it leads on to.
+fn register_link(lang: Lang, next: Option<&str>) -> String {
+    let invite = format!("/{}/invite/", lang.code());
+    next.and_then(|next| next.strip_prefix(&invite))
+        .filter(|code| !code.is_empty() && !code.contains('/'))
+        .map_or_else(
+            || form_link(lang, "register", next),
+            |code| {
+                format!(
+                    "/{}/register?invite={}",
+                    lang.code(),
+                    percent_encode_component(code)
+                )
+            },
+        )
+}
+
+/// The page to go on to, for a form's links: set once the page is the browser's. The
+/// server never sees the query as its own, and what it drew is left as it stands until a
+/// signal changes.
+fn carried_on() -> RwSignal<Option<String>> {
+    let next = RwSignal::new(None);
+    Effect::new(move |_| next.set(safe_next_target()));
+    next
 }
 
 /// After a sign-in: a new account's code first (it is stored already, and
@@ -577,12 +612,25 @@ fn code_view(
     }
 }
 
-fn terms_details(lang: Lang, document: &TermsDocument) -> (Option<AnyView>, String, TermsVersion) {
+/// A document's text in the page's language, its version and date in words, and the
+/// version an acceptance names. `linked` is for Central's own texts; another's
+/// ([`markdown::render_unlinked`]) leads nowhere.
+pub(super) fn terms_details(
+    lang: Lang,
+    document: &TermsDocument,
+    linked: bool,
+) -> (Option<AnyView>, String, TermsVersion) {
     let found = text_in(document, lang);
     let updated = found
         .and_then(|t| t.updated.as_deref())
         .map(|d| crate::format::date(lang, d));
-    let text = found.map(|text| markdown::render(&text.markdown));
+    let text = found.map(|text| {
+        if linked {
+            markdown::render(&text.markdown)
+        } else {
+            markdown::render_unlinked(&text.markdown)
+        }
+    });
     let version_info = document.version.clone();
     let version_display = crate::format::date(lang, &version_info.version);
     let named = match updated {
@@ -592,7 +640,7 @@ fn terms_details(lang: Lang, document: &TermsDocument) -> (Option<AnyView>, Stri
     (text, named, version_info)
 }
 
-fn measure_terms_scroll(
+pub(super) fn measure_terms_scroll(
     seen: RwSignal<u8>,
     read: RwSignal<bool>,
     top: f64,
@@ -625,7 +673,7 @@ fn terms_view(
     who: Who,
     next_dest: StoredValue<Option<String>>,
 ) -> impl IntoView + use<> {
-    let (text, named, TermsVersion { version, digest }) = terms_details(lang, document);
+    let (text, named, TermsVersion { version, digest }) = terms_details(lang, document, true);
     let read = RwSignal::new(false);
     let seen = RwSignal::new(0_u8);
     let pressed = RwSignal::new(false);
@@ -796,25 +844,11 @@ pub fn SignIn(lang: Lang, worker: String) -> impl IntoView {
             step.set(next);
         });
     };
-    let invite_prefix = format!("/{}/invite/", lang.code());
-    let register = next_dest
-        .get_value()
-        .and_then(|dest| {
-            dest.strip_prefix(&invite_prefix)
-                .filter(|code| !code.is_empty() && !code.contains('/'))
-                .map(|code| {
-                    format!(
-                        "/{}/register?invite={}",
-                        lang.code(),
-                        percent_encode_component(code)
-                    )
-                })
-        })
-        .unwrap_or_else(|| format!("/{}/register", lang.code()));
+    let next = carried_on();
     // a page of its own, in the dialog as on the page: a plain link
     let reset = format!("/{}/reset", lang.code());
     let form = move || {
-        let (register, reset) = (register.clone(), reset.clone());
+        let reset = reset.clone();
         view! {
             <form class="form" method="post" novalidate=true on:submit=submit.clone()>
                 <div class="field">
@@ -839,7 +873,7 @@ pub fn SignIn(lang: Lang, worker: String) -> impl IntoView {
                 <button type="submit" class="button primary">{words::signin_submit(lang)}</button>
                 <div class="hints">
                     <p class="hint">{rich(words::signin_forgot(lang), move |tag| (tag == "reset").then(|| reset.clone()))}</p>
-                    <p class="hint">{rich(words::signin_no_account(lang), move |tag| (tag == "register").then(|| register.clone()))}</p>
+                    <p class="hint">{move || rich(words::signin_no_account(lang), |tag| (tag == "register").then(|| register_link(lang, next.get().as_deref())))}</p>
                 </div>
             </form>
         }
@@ -1380,7 +1414,7 @@ fn bind_invite_preview(
         let raw = invite_input.get();
         let code = normalize_invite_code(&raw);
         link_email.set(false);
-        next_dest.set_value(None);
+        next_dest.set_value(safe_next_target());
         if code.is_empty() {
             invite_preview.set(None);
             return;
@@ -1599,6 +1633,7 @@ pub fn Register(lang: Lang, worker: String, pow: String) -> impl IntoView {
     );
     Effect::new(move |_| state.shown.set_value(super::pow::now_ms()));
 
+    let next = carried_on();
     let terms = format!("/{}/terms", lang.code());
     let privacy = format!("/{}/privacy", lang.code());
     let form = move || {
@@ -1614,7 +1649,7 @@ pub fn Register(lang: Lang, worker: String, pow: String) -> impl IntoView {
                     percent_encode_component(&target)
                 )
             } else {
-                format!("/{}/signin", lang.code())
+                form_link(lang, "signin", next.get().as_deref())
             }
         };
         view! {
@@ -1711,6 +1746,24 @@ mod tests {
 
     /// A change to a good form, and the words it must bring.
     type Case = (fn(&mut RegisterFields), fn(Lang) -> &'static str);
+
+    #[test]
+    fn each_form_leads_to_the_other_with_the_page_to_go_on_to() {
+        let next = Some("/de/authorize");
+        assert_eq!(
+            form_link(Lang::De, "signin", next),
+            "/de/signin?next=%2Fde%2Fauthorize"
+        );
+        assert_eq!(
+            register_link(Lang::De, next),
+            "/de/register?next=%2Fde%2Fauthorize"
+        );
+        assert_eq!(register_link(Lang::De, None), "/de/register");
+        assert_eq!(
+            register_link(Lang::De, Some("/de/invite/ABC")),
+            "/de/register?invite=ABC"
+        );
+    }
 
     #[test]
     fn the_form_says_early_what_central_would_refuse() {

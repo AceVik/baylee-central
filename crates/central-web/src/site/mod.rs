@@ -84,6 +84,10 @@ pub enum Page {
     Player,
     /// `/{lang}/invite/{code}`: a personal friend invitation.
     Invite,
+    /// `/{lang}/authorize`: the consent to a browser's sign-in at a gateway
+    /// (`docs/web-accounts.md`). `https://baylee.app/authorize` is the address
+    /// gateways link, for good.
+    Authorize,
     /// Any path the site does not have (404).
     NotFound,
     /// A path the site had and removed for good (410).
@@ -163,6 +167,7 @@ impl Page {
             Page::FanContent => "fan-content",
             Page::Player => "player",
             Page::Invite => "invite",
+            Page::Authorize => "authorize",
         }
     }
 
@@ -224,6 +229,7 @@ impl Page {
                 Page::Reset,
                 Page::Offline,
                 Page::Changelog,
+                Page::Authorize,
             ])
             .chain(Section::ROUTED.map(Page::Account))
             .find(|page| page.slug() == slug)
@@ -246,6 +252,7 @@ impl Page {
                 | Page::Account(_)
                 | Page::Player
                 | Page::Invite
+                | Page::Authorize
         )
     }
 

@@ -8,7 +8,9 @@
 use std::fmt::Write as _;
 
 use central_api::email::MailCode;
-use central_api::owner::{GatewayScopes, OwnerAnswer, OwnerRequest, SessionInfo, SessionKind};
+use central_api::owner::{
+    GatewayScopes, OwnerAnswer, OwnerRequest, PlaySession, SessionInfo, SessionKind,
+};
 use central_api::picture::PictureKey;
 use central_api::profile::{
     MIN_BIRTH_AGE_YEARS, ProfileDetails, PublicBadges, is_at_least_age, parse_iso_date, tag_text,
@@ -858,6 +860,104 @@ fn session_row(lang: Lang, info: &SessionInfo) -> impl IntoView + use<> {
     }
 }
 
+/// One browser signed in at a gateway, with the way to end it.
+fn play_row(lang: Lang, info: &PlaySession, end: Callback<[u8; 16]>) -> impl IntoView + use<> {
+    let id = info.id;
+    let host = info
+        .origin
+        .split_once("://")
+        .map_or(info.origin.as_str(), |(_, host)| host)
+        .to_owned();
+    let official = info
+        .official
+        .then(|| view! { <span class="pill accent">{words::authorize_official(lang)}</span> });
+    view! {
+        <li class="card">
+            <h3><code translate="no">{host.clone()}</code> {official}</h3>
+            <dl class="facts">
+                <dt>{words::authorize_name(lang)}</dt>
+                <dd><bdi translate="no">{info.name.clone()}</bdi></dd>
+                <dt>{words::plays_since(lang)}</dt>
+                <dd>{super::time::format_datetime_local(lang, info.started_at)}</dd>
+                <dt>{words::plays_ends(lang)}</dt>
+                <dd>{super::time::format_datetime_local(lang, info.ends_at)}</dd>
+            </dl>
+            <p class="actions">
+                <button type="button" class="button danger" aria-label=format!("{} ({host})", words::plays_end(lang)) on:click=move |_| end.run(id)>
+                    {glyph::glyph(glyph::LOG_OUT)}
+                    <span>{words::plays_end(lang)}</span>
+                </button>
+            </p>
+        </li>
+    }
+}
+
+/// The browsers signed in at gateways for this account (`docs/web-accounts.md`
+/// §"Signing in at a gateway from the browser"), each with a way to end it. The section
+/// is there once one is, and stays after the last was ended here, to say so; where the
+/// feature is off, or Central does not know it yet, nobody sees it.
+fn plays(lang: Lang) -> AnyView {
+    let found = RwSignal::new(None::<Vec<PlaySession>>);
+    let notice = RwSignal::new(None::<&'static str>);
+    let load = move || {
+        leptos::task::spawn_local(async move {
+            if let Ok(Response::Owner {
+                answer: OwnerAnswer::PlaySessions { sessions },
+            }) = call(&Request::Owner {
+                request: OwnerRequest::PlaySessions,
+            })
+            .await
+            {
+                found.set(Some(sessions));
+            }
+        });
+    };
+    Effect::new(move |_| load());
+    let end = Callback::new(move |session: [u8; 16]| {
+        leptos::task::spawn_local(async move {
+            let ended = call(&Request::Owner {
+                request: OwnerRequest::EndPlaySession { session },
+            })
+            .await;
+            notice.set(Some(match ended {
+                Ok(_) => words::plays_ended(lang),
+                Err(failure) => problem_text(lang, Problem::outside_sign_in(failure)),
+            }));
+            // The row that held the focus goes with the list.
+            super::focus::after_render("#plays-title");
+            load();
+        });
+    });
+    (move || {
+        found.with(|found| {
+            let said = notice.with(Option::is_some);
+            found
+                .as_ref()
+                .filter(|list| said || !list.is_empty())
+                .map(|list| {
+                    let rows = if list.is_empty() {
+                        view! { <p class="meta">{words::plays_none(lang)}</p> }.into_any()
+                    } else {
+                        let rows = list
+                            .iter()
+                            .map(|info| play_row(lang, info, end))
+                            .collect_view();
+                        view! { <ul class="sessions">{rows}</ul> }.into_any()
+                    };
+                    view! {
+                        <section class="card" aria-labelledby="plays-title">
+                            <h2 id="plays-title" tabindex="-1">{words::plays_title(lang)}</h2>
+                            <p>{words::plays_lead(lang)}</p>
+                            {rows}
+                            <p class="meta" role="status">{move || notice.get()}</p>
+                        </section>
+                    }
+                })
+        })
+    })
+    .into_any()
+}
+
 /// Active browser and client sessions for this account.
 fn security(lang: Lang, worker: String) -> AnyView {
     let sessions = RwSignal::new(None::<Result<Vec<SessionInfo>, Problem>>);
@@ -922,6 +1022,7 @@ fn security(lang: Lang, worker: String) -> AnyView {
                 </button>
             </p>
         </section>
+        {plays(lang)}
     }
     .into_any()
 }

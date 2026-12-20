@@ -6,7 +6,8 @@
 // ("baylee-central-session", which holds only when it ends): with the
 // account's own picture, display name and tag where a page noted them
 // ("baylee-central-own"), opens dialogs in browsers without invoker commands,
-// closes the dropdowns as a menu closes, copies a gateway's address, pauses
+// closes the dropdowns as a menu closes, takes a gateway's sign-in request out
+// of the address, copies a gateway's address, pauses
 // the hero's light off screen, and marks what is on screen as the page opens.
 // Nothing here is required: without it the device's scheme decides and every
 // page still works.
@@ -27,6 +28,32 @@ interface StoredOwnNote {
 
 (() => {
   "use strict";
+  // A gateway's page sends the browser to `/authorize#gateway=…&challenge=…&state=…`
+  // to sign in (docs/web-accounts.md, "Signing in at a gateway from the browser").
+  // The fragment leaves the address here, in the first script the page runs: before
+  // anything else of the page is there that could read, log or pass on an address.
+  // It is kept for this tab alone, unread, until the page's island (`authorize.rs`)
+  // checks it; signing in first leads to other pages and back. One that is too long
+  // to be a request is kept as none, so an older one never stands in for it.
+  const REQUEST = "baylee-authorize";
+  const takeRequest = (): boolean => {
+    if (!/^\/[A-Za-z-]+\/authorize\/?$/.test(location.pathname) || location.href.indexOf("#") < 0) return false;
+    const asked = location.hash;
+    history.replaceState(history.state, "", location.pathname + location.search);
+    try {
+      sessionStorage.setItem(REQUEST, JSON.stringify({ at: Date.now(), asked: asked.length <= 1024 ? asked : "#" }));
+    } catch {
+      // No storage for this site: the page says that the link does not work.
+    }
+    return true;
+  };
+  takeRequest();
+  // The same page opened again by a link, in the tab that shows it: a browser takes
+  // that as a move within the page, so the page begins again with the new request.
+  window.addEventListener("hashchange", () => {
+    if (takeRequest()) location.reload();
+  });
+
   const root = document.documentElement;
   const KEY = "baylee-site-theme";
   const read = (key: string): string | null => {

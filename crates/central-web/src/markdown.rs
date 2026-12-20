@@ -287,10 +287,47 @@ fn spans_view(spans: Vec<Span>) -> AnyView {
         .into_any()
 }
 
+/// `spans` with every link as plain text, its address beside its label.
+fn unlinked(spans: Vec<Span>) -> Vec<Span> {
+    spans
+        .into_iter()
+        .map(|mut span| {
+            if let Some(href) = span.href.take()
+                && href != span.text
+            {
+                let _ = write!(span.text, " ({href})");
+            }
+            span
+        })
+        .collect()
+}
+
 /// A legal text drawn as HTML: its `#` heading is left out (the page has
 /// its own `h1`), `##` become `h2`, list items are grouped into lists.
 #[must_use]
 pub fn render(markdown: &str) -> AnyView {
+    blocks_view(parse(markdown))
+}
+
+/// [`render`] without a link: a text somebody else wrote (a gateway's terms),
+/// where the page must lead nowhere but where Central says. An address stays to be
+/// read, as text.
+#[must_use]
+pub fn render_unlinked(markdown: &str) -> AnyView {
+    blocks_view(
+        parse(markdown)
+            .into_iter()
+            .map(|block| match block {
+                Block::Heading(level, spans) => Block::Heading(level, unlinked(spans)),
+                Block::Paragraph(spans) => Block::Paragraph(unlinked(spans)),
+                Block::Item(number, spans) => Block::Item(number, unlinked(spans)),
+                Block::Rule => Block::Rule,
+            })
+            .collect(),
+    )
+}
+
+fn blocks_view(blocks: Vec<Block>) -> AnyView {
     let mut out: Vec<AnyView> = Vec::new();
     let mut list: Vec<AnyView> = Vec::new();
     let mut numbered: Option<u32> = None;
@@ -304,7 +341,7 @@ pub fn render(markdown: &str) -> AnyView {
             None => view! { <ul>{items}</ul> }.into_any(),
         });
     };
-    for block in parse(markdown) {
+    for block in blocks {
         match block {
             Block::Item(number, spans) => {
                 if list.is_empty() {

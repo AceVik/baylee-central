@@ -1528,6 +1528,46 @@ async fn the_reset_page_is_linked_from_signing_in_and_listed_nowhere() {
     }
 }
 
+/// The consent to a browser's sign-in at a gateway: an address gateways link for
+/// good, a page of its own with its island, framed by nobody, listed nowhere, and
+/// without script it says that nothing was passed on.
+#[tokio::test]
+async fn the_consent_to_a_gateway_s_sign_in_is_a_page_listed_nowhere() {
+    let app = app(true);
+    let (status, headers, _) = get(&app, "/authorize", &[("accept-language", "de")]).await;
+    assert_eq!(status, StatusCode::FOUND);
+    // without a fragment of its own, so the browser keeps the request's
+    assert_eq!(headers["location"], "/de/authorize");
+    for lang in Lang::ALL {
+        let (status, headers, html) = get(&app, &format!("/{}/authorize", lang.code()), &[]).await;
+        assert_eq!(status, StatusCode::OK, "{lang:?}");
+        secured(&headers);
+        assert_eq!(headers["x-frame-options"], "DENY");
+        assert_eq!(headers["referrer-policy"], "no-referrer");
+        assert!(
+            headers["content-security-policy"]
+                .to_str()
+                .unwrap()
+                .contains("frame-ancestors 'none'")
+        );
+        assert!(html.contains("<meta name=\"robots\" content=\"noindex"));
+        assert!(!html.contains("rel=\"canonical\""));
+        assert_eq!(count(&html, " id=\"authorize-steps\""), 1, "{lang:?}");
+        assert!(html.contains(words::authorize_noscript(lang)), "{lang:?}");
+        // the question, the way on and any gateway's name come from Central alone
+        assert_eq!(count(&html, " id=\"authorize-go\""), 0, "{lang:?}");
+        // the script that takes the request out of the address comes before
+        // the one that starts the islands
+        let boot = html.find("/assets/boot.").expect("the first script");
+        let islands = html.find("/assets/islands.").expect("the islands");
+        assert!(boot < islands, "{lang:?}");
+    }
+    for listing in ["/sitemap.xml", "/en/", "/en/gateways"] {
+        let (_, _, body) = get(&app, listing, &[]).await;
+        assert!(!body.contains("/authorize"), "{listing}");
+    }
+}
+
 /// The privacy notice tells of the optional e-mail address in a part of
 /// its own, after the account's, in the contents too; the account's part
 /// still says that no account needs one.
