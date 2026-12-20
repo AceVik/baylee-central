@@ -262,7 +262,8 @@ restarts when a new one fails, runs unchanged over it.
 `central-service --sweep-stdin` with the migration document deletes audit
 events older than three years, as the privacy notice allows, (since
 step 2b) the digests of expired reset codes and (since the pairing) expired
-pairings, in one transaction, and prints the three counts on standard error. A daily systemd timer runs it ([operations](operations.md)
+pairings, and (since migration 000072) the play sessions at gateways that ran
+out, in one transaction, and prints the counts on standard error. A daily systemd timer runs it ([operations](operations.md)
 §"Administration"). The runtime cannot.
 
 ## Departures from the design

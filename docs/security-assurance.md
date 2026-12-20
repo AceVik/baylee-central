@@ -9582,3 +9582,98 @@ SHA-256 is `e877e66ac4ed2cb6c36a8d6f177105d804dfd84458383fc09ea800b42e294b4f`).
 What was not done: no source audit of the moved packages.
 These passes are by the implementing agent and are not an independent
 audit.
+
+## A browser's sign-in at a gateway, 19 December 2026
+
+Migration 000072, `web_play` in the service's configuration, the page
+`/authorize` ([web accounts](web-accounts.md#signing-in-at-a-gateway-from-the-browser));
+Baylee's `docs/proposals/browser-sign-in.md` is the contract both sides build
+against. Off until the operator turns it on.
+
+**Design pass.** Trust boundaries: the gateway's page (anyone's, and it chooses
+everything in the address), the website's page and its cookie, Central's two
+listeners, and the gateway's server with its credential. Attacker capabilities
+considered: a page that links to `/authorize` with any origin, challenge and
+state; a person who can read another's address bar, history or referrer; a
+gateway that is approved and turns malicious; a player with a live session; a
+flood at a gateway's door; a Central rolled back to the release before.
+Invariants:
+
+1. Central names the target, never the request: the address is the registry's
+   origin and a fixed path, checked again by the page, and an origin that is no
+   target is refused with one answer.
+2. A code opens one play session, at the gateway whose credential presents it,
+   for who holds the verifier, within 60 seconds; the first redeem that names it
+   deletes it whatever it finds.
+3. A play session is no session at Central. Nothing can be asked here in its
+   name, and it never outlasts 12 hours from the password.
+4. Whatever ends an account's access ends its play sessions, as a numbered
+   revocation in the same transaction, whichever binary runs the statement.
+5. Codes, verifiers and `sid`s are in no log, error, audit row or page.
+6. Off, or at a Central from before, the requests are unknown ones.
+
+Alternatives not taken: a redirect address in the request with an allow list (one
+more thing to compare); the website's cookie on a gateway's origin (the cookie
+would leave its origin); a bearer for the page (the gateway's own cookie is
+`HttpOnly`, and Central gives the token to the server alone).
+
+**Implementation pass.** Safe Rust only, no new dependency, no new cryptography:
+the digest and the constant-time comparison are the pairing's (`challenge_of`,
+`subtle`), the token is the ordinary gateway token. SQL is parameterised; the
+one formatted part is the constant that says what gateway may take part. The
+locks come in one order (account, its sessions, the gateway, its approval, the
+streams by origin, then codes and play sessions), also in the triggers. Secrets
+are `Token`s, which print no content, and the verifier is wiped. The triggers
+run as their owner with a fixed `search_path` and no right for the public. New
+rights are on the new tables alone, so the release before starts over them.
+
+**Adversarial pass.** The finished tree read as an attacker, and what came of it:
+
+- *An address that reads as another one.* In a browser the page's title broke
+  "gateway.example" with a hyphen that is not in it. The consent names its
+  addresses without hyphenation now, and a browser test holds it.
+- *Two ends in a circle.* Deleting an account that owns a gateway ended the
+  play sessions of others there by the foreign keys' cascade, so after the
+  owner's own streams, against the order. The trigger takes both at once now. A
+  test holds the first stream while an account signs out, changes its password or
+  is deleted, and finds the later one still free.
+- *A refused code as a weapon.* A refused redeem would have counted against the
+  gateway's credential in the limiter, and anyone can post a made-up code at a
+  gateway's page. Refusals of these requests blame nobody's bearer, and each kind
+  has a window of its own.
+- *More codes than allowed by asking at once.* Open codes are counted under the
+  account's row lock, so approvals of one account count one after the other.
+- *The question whether it is served* (`WebPlayEnd` with a made-up `sid`) was
+  measured over the real listener: no transaction number is taken, so nothing is
+  written and no row locked, the credential's check included.
+- *The way through the sign-in.* The link between the website's two forms dropped
+  the page to go back to; both carry it now, and it takes only paths of this site.
+
+What was run over PostgreSQL 18.6 and the real listeners: eight times four
+redeems of one code at once, with and without a false verifier; a redeem against
+each thing that ends it (sign-out, password change, disabled gateway, deletion)
+in both orders; every refused origin, a missing and a false session, compared
+byte for byte; the same for a Central whose operator left it off, against an
+operation nobody knows, past every budget; a player's bearer, a stranger's and
+the website's cookie on each of the gateway's requests; another gateway's on
+refresh, end and redeem; the revocations as the gateway reads them after each end;
+the frozen role check of the release in production over this migration and its
+grants. Each rule's test was shown to fail with the rule taken out (below). In a
+browser: the headers against framing, the fragment gone before any other script,
+forged and repeated fields, answers that lead elsewhere, presses before 600 ms,
+the keyboard, a phone, both schemes and eleven languages.
+
+Faults put in one at a time, each caught by the store suite: any verifier taken; an
+expired code taken; a refused redeem that keeps the code; the gateway not compared at
+the redeem, at a renewal, at an end; the open codes not counted; 12 hours counted from
+the code; no end at a new password, at a disabled gateway, at a sign-out; an end that is
+no revocation; a person ending another account's session; a gateway that waits for its
+approval as a target; an owner's deletion left to the cascade; the client's streams
+forgotten in the order; the streams taken in the other order.
+
+Not prevented, and said so in the threat model: an approved gateway that turns
+malicious acts there as the people who sign in there, as it can for the desktop
+client. Central has no ban of an account today; a ban that raises the credential's
+revision, as a reset does, ends play sessions with the same trigger. These passes
+are by the implementing agent and are not an independent audit; the change waits
+for one before it is merged.
