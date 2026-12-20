@@ -1444,7 +1444,10 @@ mod tests {
             }],
         };
         assert!(release.best(Platform::MacX64).is_none());
-        assert!(release.for_platform(Platform::MacX64).is_empty());
+        assert_eq!(
+            release.for_platform(Platform::MacX64),
+            Vec::<&ReleaseFile>::new()
+        );
         for platform in Platform::ALL {
             assert_eq!(platform.offered(), platform != Platform::MacX64);
             assert_eq!(Platform::ALL[platform.index()], platform);

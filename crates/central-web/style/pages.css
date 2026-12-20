@@ -141,6 +141,11 @@
     gap: 0 2rem;
   }
 
+  /* while only the next version is on its way there are no steps */
+  .plat-wide > .plat-main:only-child {
+    grid-column: 1 / -1;
+  }
+
   .plat-wide .howto {
     margin-block-start: 0;
     padding-block-start: 0;

@@ -416,6 +416,31 @@ fn build_with(names: &[&str]) -> Assets {
     assets(&files.iter().map(String::as_str).collect::<Vec<_>>())
 }
 
+/// The features page in English, in a build with these assets.
+fn features_page(assets: &Assets) -> String {
+    render(
+        Page::Features,
+        &Context {
+            lang: Lang::En,
+            origin: "https://baylee.app",
+            assets,
+            data: &Snapshot::default(),
+            machine: machine("", None, None, None),
+            verification: None,
+            browser: false,
+        },
+    )
+}
+
+/// The address of every picture in a part of the features page.
+fn pictures_of(page: &str, part: &str) -> Vec<String> {
+    let section = part_of(page, &format!("id=\"features-{part}\""), "</section>");
+    section
+        .match_indices("<img")
+        .map(|(at, _)| attribute(img(&section[at..]), "src"))
+        .collect()
+}
+
 /// The places wait for the recordings of Baylee 0.4.4: with today's files
 /// each shows today's picture (or its painting, or its words alone), and
 /// once a file is there under the name the place asks for, that one, with
@@ -433,20 +458,6 @@ fn a_place_takes_its_new_recording_as_soon_as_the_build_has_it() {
         "adventure",
         "table-entrance",
     ];
-    let features = |assets: &Assets| {
-        render(
-            Page::Features,
-            &Context {
-                lang: Lang::En,
-                origin: "https://baylee.app",
-                assets,
-                data: &Snapshot::default(),
-                machine: machine("", None, None, None),
-                verification: None,
-                browser: false,
-            },
-        )
-    };
     let now = build_with(&today);
     let gallery = |html: &str| -> Vec<String> {
         part(html, "class=\"shots stagger\"", "</ul>")
@@ -470,23 +481,19 @@ fn a_place_takes_its_new_recording_as_soon_as_the_build_has_it() {
             "deck-builder"
         ]
     );
-    let page = features(&now);
-    let of = |page: &str, name: &str| -> Vec<String> {
-        let section = part_of(page, &format!("id=\"features-{name}\""), "</section>");
-        section
-            .match_indices("<img")
-            .map(|(at, _)| attribute(img(&section[at..]), "src"))
-            .collect()
-    };
+    let page = features_page(&now);
     assert_eq!(
-        of(&page, "table"),
+        pictures_of(&page, "table"),
         ["/assets/media/shot-table-duel-1200.webp"]
     );
     assert_eq!(
-        of(&page, "decks"),
+        pictures_of(&page, "decks"),
         ["/assets/media/shot-deck-builder-1200.webp"]
     );
-    assert_eq!(of(&page, "ranked"), ["/assets/img/art-arena-1536.webp"]);
+    assert_eq!(
+        pictures_of(&page, "ranked"),
+        ["/assets/img/art-arena-1536.webp"]
+    );
 
     let mut later = today.to_vec();
     later.extend(["combat", "ranked", "sleeves-playmats"]);
@@ -508,19 +515,31 @@ fn a_place_takes_its_new_recording_as_soon_as_the_build_has_it() {
     assert!(!band.contains(words::shot_duel_alt(Lang::En)), "{band}");
     let news = part(&html, "id=\"new\"", "</section>");
     assert!(news.contains("shot-sleeves-playmats-640.avif"), "{news}");
-    let page = features(&later);
+    let page = features_page(&later);
     assert_eq!(
-        of(&page, "table"),
+        pictures_of(&page, "table"),
         [
             "/assets/media/shot-combat-1200.webp",
             "/assets/media/shot-sleeves-playmats-1200.webp"
         ]
     );
-    assert_eq!(of(&page, "ranked"), ["/assets/media/shot-ranked-1200.webp"]);
+    assert_eq!(
+        pictures_of(&page, "ranked"),
+        ["/assets/media/shot-ranked-1200.webp"]
+    );
+}
 
-    // every recording of the features page: sized, fetched once it comes
-    // near, still for a reader who asked for less motion, and credited
-    // where it shows card images
+/// Every recording of the features page is sized, fetched once it comes
+/// near, still for a reader who asked for less motion, whole, and credited
+/// where it shows card images.
+#[test]
+fn the_features_page_s_recordings_keep_the_rules() {
+    let page = features_page(&build_with(&[
+        "combat",
+        "deck-builder",
+        "ranked",
+        "sleeves-playmats",
+    ]));
     for (name, credited) in [("table", 1), ("decks", 1), ("ranked", 0)] {
         let section = part_of(&page, &format!("id=\"features-{name}\""), "</section>");
         assert_eq!(
