@@ -20,9 +20,9 @@ use std::time::Duration;
 use central_api::gateway::{GatewayListing, validate_origin};
 use central_api::wire::{Request, Response};
 use central_web::data::{
-    Activity, CardStats, CardStatus, Change, DownloadCounts, Downloads, Funding, Gateway, Monthly,
-    Once, Platform, Release, ReleaseDownloads, ReleaseFile, ReleaseNote, Repo, SetCoverage,
-    classify, counted,
+    Activity, AndroidBefore, CardStats, CardStatus, Change, DownloadCounts, Downloads, Funding,
+    Gateway, Monthly, Once, Platform, Release, ReleaseDownloads, ReleaseFile, ReleaseNote, Repo,
+    SetCoverage, classify, counted,
 };
 use central_web::site::Snapshot;
 use serde::Deserialize;
@@ -101,6 +101,11 @@ fn agent(https: bool) -> ureq::Agent {
 }
 
 fn get<T: DeserializeOwned>(agent: &ureq::Agent, url: &str) -> Option<T> {
+    serde_json::from_str(&text(agent, url)?).ok()
+}
+
+/// What `url` answers, as text of at most [`LIMIT`].
+fn text(agent: &ureq::Agent, url: &str) -> Option<String> {
     let mut response = agent
         .get(url)
         .header("Accept", "application/vnd.github+json")
@@ -110,13 +115,12 @@ fn get<T: DeserializeOwned>(agent: &ureq::Agent, url: &str) -> Option<T> {
     if response.status() != 200 {
         return None;
     }
-    let text = response
+    response
         .body_mut()
         .with_config()
         .limit(LIMIT)
         .read_to_string()
-        .ok()?;
-    serde_json::from_str(&text).ok()
+        .ok()
 }
 
 #[derive(Deserialize)]
@@ -250,63 +254,113 @@ fn below(url: &str, prefix: &str, segments: usize) -> bool {
 
 /// The newest release that is not a draft and offers at least one client
 /// file, in GitHub's order (newest first), its files checked to come from
-/// Baylee's own releases.
-fn pick(releases: Vec<GhRelease>) -> Option<Release> {
-    releases.into_iter().find_map(|release| {
-        if release.draft
-            || !plain_tag(&release.tag_name)
-            || !below(&release.html_url, RELEASE_PAGES, 1)
-        {
-            return None;
-        }
-        let on_github = |asset: &GhAsset| below(&asset.browser_download_url, DOWNLOADS, 2);
-        let beside = |name: &str| {
-            release
-                .assets
-                .iter()
-                .find(|asset| asset.name == name && on_github(asset))
-                .map(|asset| asset.browser_download_url.clone())
-        };
-        let files: Vec<ReleaseFile> = release
+/// Baylee's own releases. While it has no Android package of its own, it
+/// comes with the newest older one, and with whether that still speaks this
+/// release's protocol; where `speaks` cannot say that of both, it does not.
+fn pick(
+    releases: &[GhRelease],
+    mut speaks: impl FnMut(&str) -> Option<Protocol>,
+) -> Option<Release> {
+    let mut offered = releases.iter().filter_map(offers);
+    let mut newest = offered.next()?;
+    if newest.best(Platform::AndroidArm64).is_none() {
+        newest.android_before = offered
+            .find_map(|release| {
+                let file = release.best(Platform::AndroidArm64)?.clone();
+                Some((release, file))
+            })
+            .map(|(release, file)| AndroidBefore {
+                works: speaks(&release.tag)
+                    .is_some_and(|before| speaks(&newest.tag) == Some(before)),
+                tag: release.tag,
+                page: release.page,
+                date: release.date,
+                file,
+            });
+    }
+    Some(newest)
+}
+
+/// What a client and a server compare when they meet: the protocol and the
+/// view's version. Baylee lets two meet only where both are the same.
+type Protocol = (u32, u32);
+
+/// The protocol of the release `tag`, from the two constants its source
+/// states. `None` where GitHub did not answer or the source says it some
+/// other way.
+fn protocol(agent: &ureq::Agent, tag: &str) -> Option<Protocol> {
+    let of = |file: &str, name: &str| {
+        constant(&text(agent, &format!("{RAW}/{tag}/crates/{file}"))?, name)
+    };
+    Some((
+        of("baylee-protocol/src/lib.rs", "PROTOCOL_VERSION")?,
+        of("baylee-view/src/lib.rs", "VIEW_VERSION")?,
+    ))
+}
+
+/// The value of `pub const <name>: u32 = <value>;` in a Rust source.
+fn constant(source: &str, name: &str) -> Option<u32> {
+    let head = format!("pub const {name}: u32 = ");
+    source
+        .lines()
+        .find_map(|line| line.strip_prefix(&head)?.strip_suffix(';')?.parse().ok())
+}
+
+/// What `release` offers, if it is not a draft and has at least one client
+/// file, its files checked to come from Baylee's own releases.
+fn offers(release: &GhRelease) -> Option<Release> {
+    if release.draft || !plain_tag(&release.tag_name) || !below(&release.html_url, RELEASE_PAGES, 1)
+    {
+        return None;
+    }
+    let on_github = |asset: &GhAsset| below(&asset.browser_download_url, DOWNLOADS, 2);
+    let beside = |name: &str| {
+        release
             .assets
             .iter()
-            .filter(|asset| on_github(asset))
-            .filter_map(|asset| {
-                let (platform, kind) = classify(&asset.name)?;
-                Some(ReleaseFile {
-                    name: asset.name.clone(),
-                    platform,
-                    kind,
-                    size: asset.size,
-                    url: asset.browser_download_url.clone(),
-                    checksum: beside(&format!("{}.sha256", asset.name)),
-                    signature: beside(&format!("{}.sig", asset.name)),
-                })
+            .find(|asset| asset.name == name && on_github(asset))
+            .map(|asset| asset.browser_download_url.clone())
+    };
+    let files: Vec<ReleaseFile> = release
+        .assets
+        .iter()
+        .filter(|asset| on_github(asset))
+        .filter_map(|asset| {
+            let (platform, kind) = classify(&asset.name)?;
+            Some(ReleaseFile {
+                name: asset.name.clone(),
+                platform,
+                kind,
+                size: asset.size,
+                url: asset.browser_download_url.clone(),
+                checksum: beside(&format!("{}.sha256", asset.name)),
+                signature: beside(&format!("{}.sig", asset.name)),
             })
-            // The Android package is added to a release already out, with
-            // its checksum and its signature: one without both is still
-            // being added, and waits for the next round.
-            .filter(|file| {
-                file.platform != Platform::AndroidArm64
-                    || (file.checksum.is_some() && file.signature.is_some())
-            })
-            .collect();
-        if files.is_empty() {
-            return None;
-        }
-        let date = release
-            .published_at
-            .as_deref()
-            .and_then(|d| d.get(..10))
-            .unwrap_or("")
-            .to_owned();
-        Some(Release {
-            tag: release.tag_name,
-            page: release.html_url,
-            date,
-            prerelease: release.prerelease,
-            files,
         })
+        // The Android package is added to a release already out, with
+        // its checksum and its signature: one without both is still
+        // being added, and waits for the next round.
+        .filter(|file| {
+            file.platform != Platform::AndroidArm64
+                || (file.checksum.is_some() && file.signature.is_some())
+        })
+        .collect();
+    if files.is_empty() {
+        return None;
+    }
+    let date = release
+        .published_at
+        .as_deref()
+        .and_then(|d| d.get(..10))
+        .unwrap_or("")
+        .to_owned();
+    Some(Release {
+        tag: release.tag_name.clone(),
+        page: release.html_url.clone(),
+        date,
+        prerelease: release.prerelease,
+        files,
+        android_before: None,
     })
 }
 
@@ -894,8 +948,17 @@ fn take_github(snapshot: &mut Snapshot, read: GitHubRead) {
     }
 }
 
-/// One round's requests to GitHub, and the tally after it.
-fn read_github(mut tally: Tally) -> (GitHubRead, Tally) {
+/// What the rounds keep between them: the download counts, and the
+/// protocols already read, which a tag's source never changes.
+#[derive(Debug, Default)]
+struct Rounds {
+    tally: Tally,
+    protocols: BTreeMap<String, Protocol>,
+}
+
+/// One round's requests to GitHub, and what it keeps for the next.
+fn read_github(mut rounds: Rounds) -> (GitHubRead, Rounds) {
+    let Rounds { tally, protocols } = &mut rounds;
     let agent = agent(true);
     let first: Option<Vec<GhRelease>> = get(&agent, &release_list(1));
     let newest = first.as_deref().map(counts_of);
@@ -908,7 +971,16 @@ fn read_github(mut tally: Tally) -> (GitHubRead, Tally) {
     });
     let downloads = tally.update(newest, every);
     let notes = first.as_deref().map(notes);
-    let release = first.and_then(pick);
+    let release = first.as_deref().and_then(|releases| {
+        pick(releases, |tag| {
+            if let Some(known) = protocols.get(tag) {
+                return Some(*known);
+            }
+            let read = protocol(&agent, tag)?;
+            protocols.insert(tag.to_owned(), read);
+            Some(read)
+        })
+    });
     let cards = release
         .as_ref()
         .and_then(|release| cards(&agent, &release.tag));
@@ -919,7 +991,7 @@ fn read_github(mut tally: Tally) -> (GitHubRead, Tally) {
         repo: repo(&agent),
         downloads,
     };
-    (read, tally)
+    (read, rounds)
 }
 
 /// Keeps `shared` fresh until the process ends: GitHub every ten minutes,
@@ -929,17 +1001,18 @@ pub fn spawn(config: &Config, shared: &Shared) {
         let shared = Arc::clone(shared);
         tokio::spawn(async move {
             let mut every = tokio::time::interval(Duration::from_secs(600));
-            let mut tally = Tally::default();
+            let mut rounds = Rounds::default();
             loop {
                 every.tick().await;
-                // A round that panicked loses the tally: the next reads every page.
+                // A round that panicked loses what the rounds kept: the next
+                // reads every page.
                 let Ok((read, kept)) =
-                    tokio::task::spawn_blocking(move || read_github(tally)).await
+                    tokio::task::spawn_blocking(move || read_github(rounds)).await
                 else {
-                    tally = Tally::default();
+                    rounds = Rounds::default();
                     continue;
                 };
-                tally = kept;
+                rounds = kept;
                 install(&shared, |snapshot| take_github(snapshot, read));
             }
         });
@@ -1047,7 +1120,7 @@ mod tests {
             ],
             body: String::new(),
         };
-        let release = pick(vec![draft, foreign, good]).expect("a release");
+        let release = pick(&[draft, foreign, good], |_| None).expect("a release");
         assert_eq!(release.tag, "v1");
         assert_eq!(release.date, "2026-11-01");
         assert_eq!(release.files.len(), 1);
@@ -1522,7 +1595,8 @@ mod tests {
         let (sum, sig) = (format!("{apk}.sha256"), format!("{apk}.sig"));
         let setup = ("Baylee-Setup-0.4.4-beta.o1-x64.exe", 0);
         let offered = |files: &[(&str, u64)]| {
-            let release = pick(vec![listed("v0.4.4-beta.o1", files)]).expect("a release");
+            let release = pick(&[listed("v0.4.4-beta.o1", files)], |_| None).expect("a release");
+            assert_eq!(release.android_before, None);
             assert!(release.best(Platform::WindowsX64).is_some());
             release.best(Platform::AndroidArm64).cloned()
         };
@@ -1535,6 +1609,70 @@ mod tests {
         assert_eq!(file.url, at(apk));
         assert_eq!(file.checksum, Some(at(&sum)));
         assert_eq!(file.signature, Some(at(&sig)));
+    }
+
+    /// A newer release without its own package yet comes with the newest
+    /// older one, which is offered only while it speaks the same protocol
+    /// and the same view: else, and where nobody can say, the new one is on
+    /// its way and that is all.
+    #[test]
+    fn an_older_android_package_is_offered_only_while_it_speaks_the_newest_protocol() {
+        let setup = |v: &str| format!("Baylee-Setup-{v}-x64.exe");
+        let apk = |v: &str| {
+            let apk = format!("Baylee-{v}-android-arm64-test.apk");
+            [format!("{apk}.sha256"), format!("{apk}.sig"), apk]
+        };
+        let with = |v: &str, android: bool| {
+            let mut files = vec![setup(v)];
+            if android {
+                files.extend(apk(v));
+            }
+            let files: Vec<(&str, u64)> = files.iter().map(|name| (name.as_str(), 0)).collect();
+            listed(&format!("v{v}"), &files)
+        };
+        let releases = [
+            with("0.4.6-beta.o1", false),
+            with("0.4.5-beta.o1", true),
+            with("0.4.4-beta.o1", true),
+        ];
+        let speaks = |newest: Option<Protocol>, before: Option<Protocol>| {
+            pick(&releases, |tag| match tag {
+                "v0.4.6-beta.o1" => newest,
+                "v0.4.5-beta.o1" => before,
+                other => panic!("{other} is not asked for"),
+            })
+            .expect("a release")
+            .android_before
+            .expect("the older package")
+        };
+        let same = speaks(Some((70, 116)), Some((70, 116)));
+        assert_eq!(same.tag, "v0.4.5-beta.o1");
+        assert_eq!(same.file.name, apk("0.4.5-beta.o1")[2]);
+        assert_eq!(same.date, "2026-12-18");
+        assert!(same.works);
+        for (newest, before) in [
+            (Some((71, 116)), Some((70, 116))),
+            (Some((70, 117)), Some((70, 116))),
+            (None, Some((70, 116))),
+            (Some((70, 116)), None),
+            (None, None),
+        ] {
+            assert!(!speaks(newest, before).works, "{newest:?} {before:?}");
+        }
+        // with its own there is no need of an older one, and none is asked about
+        let own = pick(&releases[1..], |_| panic!("asked")).expect("a release");
+        assert_eq!(own.android_before, None);
+        // and before the first package ever there is nothing to say
+        let none = pick(&releases[..1], |_| panic!("asked")).expect("a release");
+        assert_eq!(none.android_before, None);
+
+        let source = "/// Version 70 carries\npub const PROTOCOL_VERSION: u32 = 70;\n";
+        assert_eq!(constant(source, "PROTOCOL_VERSION"), Some(70));
+        assert_eq!(constant(source, "VIEW_VERSION"), None);
+        assert_eq!(
+            constant("pub const VIEW_VERSION: u32 = X + 1;", "VIEW_VERSION"),
+            None
+        );
     }
 
     /// The counts are Baylee's client releases alone: tagged `v…`, not

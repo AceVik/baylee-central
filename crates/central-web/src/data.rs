@@ -393,6 +393,28 @@ pub struct Release {
     pub prerelease: bool,
     /// Its client files, by platform and kind.
     pub files: Vec<ReleaseFile>,
+    /// Android's test version of an older release, while this one has none
+    /// of its own yet (it joins a release hours after the others).
+    #[serde(default)]
+    pub android_before: Option<AndroidBefore>,
+}
+
+/// The newest older release with an Android package.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AndroidBefore {
+    /// Its tag, `v0.4.4-beta.o1`.
+    pub tag: String,
+    /// Its page on GitHub.
+    pub page: String,
+    /// When it was published, `YYYY-MM-DD`.
+    pub date: String,
+    /// Its package.
+    pub file: ReleaseFile,
+    /// Whether it speaks the protocol of the newest release, and so of a
+    /// server that runs it: a server lets no client with another to a table
+    /// (Baylee `docs/protocol.md` §"Which side checks the protocol"). One
+    /// that does not is not offered any more.
+    pub works: bool,
 }
 
 impl Release {
@@ -1410,6 +1432,7 @@ mod tests {
             page: String::new(),
             date: String::new(),
             prerelease: true,
+            android_before: None,
             files: vec![ReleaseFile {
                 name: name.into(),
                 platform,
@@ -1457,6 +1480,7 @@ mod tests {
             date: String::new(),
             prerelease: false,
             files,
+            android_before: None,
         };
         assert_eq!(
             release.best(Platform::LinuxX64).map(|f| f.kind),

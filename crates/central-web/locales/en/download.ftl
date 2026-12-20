@@ -15,6 +15,9 @@ dl-mobile = There is no app for iPhone and iPad. Baylee runs on Windows, Linux a
 dl-mac-unsure = This browser does not say which chip your Mac has. The file above is for Apple chips (M1 and later). Macs with an Intel processor are no longer supported, and <last>0.4.3</last> is the last version that runs on them.
 dl-mac-intel = Your Mac has an Intel processor, and those are no longer supported. The last version that runs on it is <last>0.4.3</last>.
 dl-android-none = This release has no file for Android. Baylee runs on Windows, Linux and Mac.
+# The package joins a release hours after it: until then the one before, with its release, or, where that no longer speaks the protocol, only that the new one comes.
+dl-android-before = This is { $version }. The Android version of { $newest } follows.
+dl-android-coming = The Android version of { $newest } is on its way.
 dl-windows-unsure = On a Windows PC with an ARM processor (a Snapdragon laptop, say), take the ARM file below.
 dl-linux-unsure = Your browser does not name your processor, so x86-64 is assumed. The ARM file is below.
 dl-missing = This release has no file for your system. Older releases are on the <releases>releases page</releases>.

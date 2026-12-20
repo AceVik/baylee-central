@@ -2221,6 +2221,10 @@ browser client, no more builds for Intel Macs.
   gone: what is not there is not promised.
 - **Android** hangs on one thing, the package in the newest release with
   its checksum and signature ([operations](../operations.md#the-server-rendered-website-central-web)).
+  At the next release it would be gone for the hours until that one's is
+  signed, while the app's own update button leads to this page: the package
+  before it stays, with its version, if it speaks the newest release's
+  protocol, and else the page says that the new one is on its way.
   Wherever it is offered stands what a test version is, in the words the
   app itself uses (Baylee's `TestVersionNotice`), right below the button or
   on its card, never folded away; the menu and the start page's line lead
@@ -2243,7 +2247,9 @@ Tests: `nothing_promises_android_or_the_browser_before_they_are_there`,
 `the_browser_is_offered_where_the_deployment_says_so`,
 `an_intel_mac_is_led_to_the_last_release_that_runs_there`
 (`central-web-server/tests/pages.rs`),
-`the_android_package_is_offered_once_it_and_what_checks_it_are_there`
+`until_its_own_package_is_there_a_release_offers_the_one_before`,
+`the_android_package_is_offered_once_it_and_what_checks_it_are_there`,
+`an_older_android_package_is_offered_only_while_it_speaks_the_newest_protocol`
 (`fetch.rs`), `android_is_a_platform_of_its_own_and_the_intel_mac_keeps_its_history`
 (`central-web/tests/downloads.rs`),
 `a_place_takes_its_new_recording_as_soon_as_the_build_has_it` (`hero.rs`).

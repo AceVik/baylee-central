@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode};
-use central_web::data::{Kind, Platform, ReleaseFile, Section, machine};
+use central_web::data::{AndroidBefore, Kind, Platform, ReleaseFile, Section, machine};
 use central_web::site::{Assets, Context, Page, render};
 use central_web::words::{self, Lang};
 use central_web_server::config::Config;
@@ -365,21 +365,107 @@ fn offering(android: bool, browser: bool) -> axum::Router {
     if android {
         install(&state.data, |snapshot| {
             let release = snapshot.release.as_mut().expect("the fixture's release");
-            let name = "Baylee-0.4.4-beta.o1-android-arm64-test.apk";
-            let url =
-                format!("https://github.com/AceVik/baylee/releases/download/v0.4.4-beta.o1/{name}");
-            release.files.push(ReleaseFile {
-                name: name.into(),
-                platform: Platform::AndroidArm64,
-                kind: Kind::Installer,
-                size: 145_000_000,
-                checksum: Some(format!("{url}.sha256")),
-                signature: Some(format!("{url}.sig")),
-                url,
-            });
+            release.files.push(apk());
         });
     }
     router(state)
+}
+
+/// Android's package as a release has it.
+fn apk() -> ReleaseFile {
+    let name = "Baylee-0.4.4-beta.o1-android-arm64-test.apk";
+    let url = format!("https://github.com/AceVik/baylee/releases/download/v0.4.4-beta.o1/{name}");
+    ReleaseFile {
+        name: name.into(),
+        platform: Platform::AndroidArm64,
+        kind: Kind::Installer,
+        size: 145_000_000,
+        checksum: Some(format!("{url}.sha256")),
+        signature: Some(format!("{url}.sig")),
+        url,
+    }
+}
+
+/// The newest release (the fixture's) has no package of its own yet, and an
+/// older one has; `works` says whether that one still speaks its protocol.
+fn behind(works: bool) -> axum::Router {
+    let mut config = Config::development(site(), Some(data()));
+    config.origin = "https://baylee.app".into();
+    let state = central_web_server::app(config).expect("app");
+    install(&state.data, |snapshot| {
+        let release = snapshot.release.as_mut().expect("the fixture's release");
+        release.android_before = Some(AndroidBefore {
+            tag: "v0.4.4-beta.o1".into(),
+            page: "https://github.com/AceVik/baylee/releases/tag/v0.4.4-beta.o1".into(),
+            date: "2026-12-20".into(),
+            file: apk(),
+            works,
+        });
+    });
+    router(state)
+}
+
+/// Between a release and its Android package the one before stays on offer,
+/// under its own version, with the word that the new one follows; one that
+/// the newest release's servers would refuse is not offered, and the page
+/// says only that the new one is on its way.
+#[tokio::test]
+async fn until_its_own_package_is_there_a_release_offers_the_one_before() {
+    let file = "v0.4.4-beta.o1/Baylee-0.4.4-beta.o1-android-arm64-test.apk\"";
+    let (kept, coming) = (behind(true), behind(false));
+    for lang in Lang::ALL {
+        let code = lang.code();
+        let follows = words::dl_android_before(lang, "v0.4.4-beta.o1", "v0.2.0-beta.o1");
+        let on_its_way = words::dl_android_coming(lang, "v0.2.0-beta.o1");
+        for said in [&follows, &on_its_way] {
+            assert!(said.contains("v0.2.0-beta.o1"), "{code}: {said}");
+        }
+        for path in [format!("/{code}/"), format!("/{code}/download")] {
+            let (_, _, html) = get(&kept, &path, &[PHONE]).await;
+            assert!(html.contains(file), "{path}");
+            assert!(
+                html.contains("v0.4.4-beta.o1 · ARM64"),
+                "{path}: its version"
+            );
+            assert!(html.contains(&follows), "{path}");
+            assert!(html.contains(words::dl_android_hint(lang)), "{path}");
+            assert!(!html.contains(&on_its_way), "{path}");
+
+            let (_, _, html) = get(&coming, &path, &[PHONE]).await;
+            assert!(!html.contains(".apk"), "{path}: nothing to download");
+            assert!(html.contains(&on_its_way), "{path}");
+            assert!(!html.contains(&follows), "{path}");
+            assert!(!html.contains(words::dl_android_none(lang)), "{path}");
+        }
+        // on a desktop the card says the same, and every link to it arrives
+        let (_, _, html) = get(&coming, &format!("/{code}/download"), &[]).await;
+        assert_eq!(count(&html, "id=\"android-arm64\""), 1, "{code}");
+        assert!(
+            html.contains(&on_its_way) && !html.contains("<ol></ol>"),
+            "{code}"
+        );
+        assert!(
+            !html.contains(words::title_download_android(lang)),
+            "{code}"
+        );
+        assert!(!html.contains(words::dl_howto_android_3(lang)), "{code}");
+        let (_, _, home) = get(&coming, &format!("/{code}/"), &[]).await;
+        assert!(!home.contains(words::dl_android_link(lang)), "{code}");
+        assert!(
+            !home.contains("Linux, Android\""),
+            "{code}: the structured data"
+        );
+    }
+    // the facts below the button are the older release's, its notes too
+    let (_, _, html) = get(&kept, "/en/", &[PHONE]).await;
+    let facts = html.find("class=\"dl-meta\"").expect("the facts");
+    let facts = &html[facts..facts + html[facts..].find("</p>").expect("their end")];
+    assert!(
+        facts.contains("v0.4.4-beta.o1") && facts.contains("20 December 2026"),
+        "{facts}"
+    );
+    assert!(facts.contains("releases/tag/v0.4.4-beta.o1"), "{facts}");
+    assert!(!facts.contains("v0.2.0"), "{facts}");
 }
 
 const PHONE: (&str, &str) = (
