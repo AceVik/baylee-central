@@ -279,7 +279,10 @@ fn questions(cx: &Context<'_>) -> Vec<(&'static str, Vec<Piece>)> {
             .iter()
             .position(|(question, _)| *question == words::faq_systems_q(lang))
             .map_or(all.len(), |at| at + 1);
-        all.insert(after, (words::faq_browser_q(lang), words::faq_browser_a(lang)));
+        all.insert(
+            after,
+            (words::faq_browser_q(lang), words::faq_browser_a(lang)),
+        );
     }
     all
 }

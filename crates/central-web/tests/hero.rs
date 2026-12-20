@@ -372,7 +372,10 @@ fn the_guides_show_the_world_the_tower_and_the_arena() {
     }
     // the other parts stay words alone
     assert_eq!(features.matches("class=\"guide-figure\"").count(), 3);
-    assert!(!features.contains("media/shot-"), "no recording in this build");
+    assert!(
+        !features.contains("media/shot-"),
+        "no recording in this build"
+    );
     let modes = render_page(Page::Minigames);
     let tower = part_of(&modes, "id=\"minigames-tower\"", "</section>");
     assert_eq!(attribute(img(tower), "alt"), words::art_tower_alt(Lang::De));

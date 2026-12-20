@@ -399,14 +399,25 @@ async fn nothing_promises_android_or_the_browser_before_they_are_there() {
     let app = offering(false, false);
     for lang in Lang::ALL {
         let code = lang.code();
-        for page in ["", "download", "features", "faq", "commander", "technology", "linux"] {
+        for page in [
+            "",
+            "download",
+            "features",
+            "faq",
+            "commander",
+            "technology",
+            "linux",
+        ] {
             let (status, _, html) = get(&app, &format!("/{code}/{page}"), &[]).await;
             assert_eq!(status, StatusCode::OK);
             for (text, what) in [
                 ("Android", "Android"),
                 ("id=\"browser\"", "the browser's section"),
                 ("#browser", "a link to it"),
-                ("href=\"https://gateway.baylee.app/\"", "the browser's Baylee"),
+                (
+                    "href=\"https://gateway.baylee.app/\"",
+                    "the browser's Baylee",
+                ),
                 (words::br_button(lang), "its button"),
                 (words::faq_browser_q(lang), "its question"),
                 ("Web browser", "its structured data"),
@@ -460,12 +471,19 @@ async fn android_is_offered_with_the_release_that_has_it() {
         // a desktop: its own file, and the way to the test version
         let (_, _, home) = get(&app, &format!("/{code}/"), &[]).await;
         let card = format!("href=\"/{code}/download#android-arm64\"");
-        assert_eq!(count(&home, &card), 2, "{code}: the menu and the line below");
+        assert_eq!(
+            count(&home, &card),
+            2,
+            "{code}: the menu and the line below"
+        );
         assert!(home.contains(words::dl_android_link(lang)));
         let (_, _, page) = get(&app, &format!("/{code}/download"), &[]).await;
         assert!(page.contains("id=\"android-arm64\""), "{code}");
         assert!(page.contains(apk) && page.contains(hint), "{code}");
-        assert!(page.contains(&format!("<title>{}", escaped(words::title_download_android(lang)))));
+        assert!(page.contains(&format!(
+            "<title>{}",
+            escaped(words::title_download_android(lang))
+        )));
         let (_, _, faq) = get(&app, &format!("/{code}/faq"), &[]).await;
         // in the answer and in the structured data alike
         assert!(faq.contains(&card), "{code}: the FAQ leads there");
@@ -507,7 +525,10 @@ async fn the_browser_is_offered_where_the_deployment_says_so() {
     for lang in Lang::ALL {
         let code = lang.code();
         let (_, _, home) = get(&app, &format!("/{code}/"), &[]).await;
-        assert!(home.contains(&format!("href=\"/{code}/download#browser\"")), "{code}");
+        assert!(
+            home.contains(&format!("href=\"/{code}/download#browser\"")),
+            "{code}"
+        );
         assert!(home.contains(words::br_button(lang)), "{code}");
         let (_, _, page) = get(&app, &format!("/{code}/download"), &[]).await;
         assert_eq!(count(&page, "id=\"browser\""), 1, "{code}");
@@ -563,11 +584,15 @@ async fn an_intel_mac_is_led_to_the_last_release_that_runs_there() {
             html.contains("Your Mac has an Intel processor, and those are no longer supported."),
             "{path}"
         );
-        assert!(!html.contains("This release has no file for your system"), "{path}");
+        assert!(
+            !html.contains("This release has no file for your system"),
+            "{path}"
+        );
         let (_, _, html) = get(&app, path, &[("user-agent", safari)]).await;
         assert!(html.contains("-aarch64.dmg"), "{path}");
         assert!(
-            html.contains("This browser does not say which chip your Mac has.") && html.contains(last),
+            html.contains("This browser does not say which chip your Mac has.")
+                && html.contains(last),
             "{path}"
         );
     }
@@ -577,7 +602,10 @@ async fn an_intel_mac_is_led_to_the_last_release_that_runs_there() {
             assert!(html.contains(last), "{lang:?} {page}");
         }
     }
-    assert!(central_web::data::LAST_INTEL_MAC.starts_with("v0.4.3-"), "as the words say");
+    assert!(
+        central_web::data::LAST_INTEL_MAC.starts_with("v0.4.3-"),
+        "as the words say"
+    );
 }
 
 /// Text as the pages write it.
@@ -3023,7 +3051,7 @@ async fn every_page_leads_home_and_the_start_page_is_the_answer() {
         .split_once("<loc>https://baylee.app/en/</loc>")
         .expect("the start page in the sitemap");
     let entry = entry.split_once("</url>").expect("its end").0;
-    assert!(entry.contains("<lastmod>2026-12-18</lastmod>"), "{entry}");
+    assert!(entry.contains("<lastmod>2026-12-20</lastmod>"), "{entry}");
     // the start page is indexed and not refused to any crawler
     let (status, headers, html) = get(&app, "/en/", &[]).await;
     assert_eq!(status, StatusCode::OK);
