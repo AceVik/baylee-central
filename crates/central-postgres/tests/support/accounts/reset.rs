@@ -597,6 +597,7 @@ async fn ended(
             tickets: 0,
             activity: 0,
             countries: 0,
+            plays: 0,
         })
     );
     assert!(!state(operator, moved).await.code);

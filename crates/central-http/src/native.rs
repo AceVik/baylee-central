@@ -350,6 +350,10 @@ async fn process(
 ) -> Result<Vec<u8>, Error> {
     let presented = presented(&native.identity, headers, from.map(Place::from))?;
     let request = central_api::decode(body)?;
+    // Nothing is spent for what the operator has not turned on (`web_play`).
+    if !native.identity.serves(&request) {
+        return Err(Error::Rejected);
+    }
     super::addresses::charge(&native.budgets, &request, from)?;
     let place = from.map(Place::from);
     let mut response = match request {

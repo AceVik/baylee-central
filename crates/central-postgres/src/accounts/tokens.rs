@@ -85,7 +85,7 @@ pub(super) fn metadata(row: &QueryResult) -> Result<GatewayMetadata, Error> {
 /// The account behind the live browser session `browser`, and whether its
 /// password sign-in is less than 30 minutes old. `lock` takes the account
 /// row, so two changes of one account run one after the other.
-async fn owner(
+pub(super) async fn owner(
     db: &impl ConnectionTrait,
     browser: &Token,
     lock: bool,

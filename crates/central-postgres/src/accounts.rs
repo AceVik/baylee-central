@@ -57,6 +57,7 @@ mod terms;
 mod tokens;
 mod tower_access;
 mod tower_awards;
+mod web_play;
 pub use admin::{
     AUDIT_YEARS, Action, Appointed, AuditPage, Counting, Swept, appoint_admin, sweep, sweep_with,
 };
@@ -96,6 +97,7 @@ pub use streams::{
 };
 pub use terms::{MAX_GATEWAY_VERSIONS, SessionGate};
 pub use tower_awards::provision_tower_award_issuer;
+pub use web_play::{PLAY_CODES_IN_ALL, PLAY_CODES_PER_ACCOUNT, PlayAt, PlayGrant, PlayTarget};
 
 /// An OPAQUE credential snapshot. It cannot issue sessions without proof verification.
 pub struct Credential {

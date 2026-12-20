@@ -27,12 +27,13 @@ pub use accounts::{
     ImportedNote, ImportedReport, Issued, LIVE_CHECK, LegacyMove, MAIL_CODE_MINUTES,
     MAIL_CODE_TRIES, MAILED_RESET_HOURS, MAX_GATEWAY_VERSIONS, MAX_POLLS, MAX_REVOCATION,
     MAX_SIDS_PER_SESSION, MailedReset, OFFICIAL_STORED, OPEN_IN_ALL, OPEN_PER_ACCOUNT,
-    PUSH_ATTEMPTS, PushJob, PushResult, REPORT_BYTES, RESET_MAIL_GAP_MINUTES, RESET_MAILS_A_DAY,
-    RESTORE_STEP, REVOCATION_PAGE, RankedHostCredential, RecoveryBackupPrep, Redeemed,
-    RefreshOutcome, ReportCaller, ReportImport, ReportImportRefusal, ReportToken, Rerank,
-    RevocationPage, RunnerSession, Session, SessionGate, Status, Summary, Swept, TAG_DRAWS,
-    TagDraw, Told, administrators, appoint_admin, erase_account, provision_tower_award_issuer,
-    rerank, step_revocations, sweep, sweep_with,
+    PLAY_CODES_IN_ALL, PLAY_CODES_PER_ACCOUNT, PUSH_ATTEMPTS, PlayAt, PlayGrant, PlayTarget,
+    PushJob, PushResult, REPORT_BYTES, RESET_MAIL_GAP_MINUTES, RESET_MAILS_A_DAY, RESTORE_STEP,
+    REVOCATION_PAGE, RankedHostCredential, RecoveryBackupPrep, Redeemed, RefreshOutcome,
+    ReportCaller, ReportImport, ReportImportRefusal, ReportToken, Rerank, RevocationPage,
+    RunnerSession, Session, SessionGate, Status, Summary, Swept, TAG_DRAWS, TagDraw, Told,
+    administrators, appoint_admin, erase_account, provision_tower_award_issuer, rerank,
+    step_revocations, sweep, sweep_with,
 };
 /// The assistant's settings (`docs/assistant.md` §8, migration 000059).
 pub mod assistant {
