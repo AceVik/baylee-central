@@ -360,7 +360,7 @@ fn page(app: &App, headers: &HeaderMap, page: Page, lang: Lang) -> Response {
 }
 
 /// Old and unprefixed paths that live on under a language.
-const MOVED: [&str; 16] = [
+const MOVED: [&str; 17] = [
     "download",
     "gateways",
     "contact",
@@ -377,6 +377,7 @@ const MOVED: [&str; 16] = [
     "admin",
     "player",
     "invite",
+    "authorize",
 ];
 
 /// A qvalue (RFC 9110 §12.4.2) in thousandths: `0` to `0.999` or `1` to

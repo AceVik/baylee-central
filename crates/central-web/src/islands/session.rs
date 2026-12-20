@@ -675,4 +675,21 @@ mod tests {
             assert!(!form_address(path), "{path}");
         }
     }
+
+    /// The consent to a gateway's sign-in is gone back to after signing in or
+    /// registering; another site's address never is.
+    #[test]
+    fn signing_in_leads_back_to_the_consent_page() {
+        for path in ["/de/authorize", "/zh-hans/authorize"] {
+            assert!(local(path) && !form_address(path), "{path}");
+        }
+        for path in [
+            "https://evil.example/",
+            "//evil.example",
+            "/\\evil.example",
+            "",
+        ] {
+            assert!(!local(path), "{path}");
+        }
+    }
 }

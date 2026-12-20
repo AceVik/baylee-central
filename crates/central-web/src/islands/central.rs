@@ -186,6 +186,7 @@ const fn may_refresh_after(request: &Request) -> bool {
             | Request::PublicFigures { .. }
             | Request::PublicPopulation {}
             | Request::PublicFunding {}
+            | Request::WebPlayServed {}
             | Request::Admin {
                 request: AdminRequest::LegacyAccounts,
             }
@@ -204,7 +205,9 @@ const fn may_retry_after_401(request: &Request) -> bool {
             | Request::AccountSummary
             | Request::TermsStatus
             | Request::Owner {
-                request: OwnerRequest::Sessions | OwnerRequest::Gateways
+                request: OwnerRequest::Sessions
+                    | OwnerRequest::PlaySessions
+                    | OwnerRequest::Gateways
             }
             | Request::Social {
                 request: SocialRequest::Contacts
