@@ -47,8 +47,9 @@ pub fn platform_name(lang: Lang, platform: Platform) -> (&'static str, &'static 
     }
 }
 
-fn kind_name(lang: Lang, kind: Kind) -> &'static str {
-    match kind {
+fn kind_name(lang: Lang, file: &ReleaseFile) -> &'static str {
+    match file.kind {
+        Kind::Installer if file.platform.os() == Os::Android => "APK",
         Kind::Installer => words::dl_installer(lang),
         Kind::Deb => words::dl_deb(lang),
         Kind::Archive => words::dl_archive(lang),
@@ -156,7 +157,7 @@ fn menu_items(lang: Lang, release: &Release, mine: Option<Platform>) -> impl Int
                 .map(|(platform, file)| {
                     let is_mine = mine == Some(platform);
                     let title = arch(platform);
-                    let kind = kind_name(lang, file.kind);
+                    let kind = kind_name(lang, file);
                     let yours = is_mine
                         .then(|| view! { <span class="mine-tag">{words::dl_yours(lang)}</span> });
                     let level = cpu_level(platform).map(|level| view! { <span class="dl-level" translate="no">{level}</span> });
@@ -214,7 +215,7 @@ fn menu_android(
                         <span class="dl-plat">
                             <strong>{arch(Platform::AndroidArm64)}<span class="dl-level">{words::dl_test_tag(lang)}</span></strong>
                             <span class="dl-file num">
-                                {kind_name(lang, file.kind)}
+                                {kind_name(lang, file)}
                                 {sep()}
                                 {words::dl_size(lang, &format::megabytes(lang, file.size))}
                             </span>
@@ -240,7 +241,7 @@ fn lines(
     let meta = file.map(|file| {
         view! {
             {sep()}
-            {kind_name(lang, file.kind)}
+            {kind_name(lang, file)}
             {sep()}
             <span class="num">{words::dl_size(lang, &format::megabytes(lang, file.size))}</span>
         }
@@ -493,7 +494,7 @@ fn file_row(lang: Lang, file: &ReleaseFile) -> impl IntoView + use<> {
     });
     let aux = (checksum.is_some() || signature.is_some())
         .then(|| view! { <span class="aux">{checksum}{signature}</span> });
-    let kind = kind_name(lang, file.kind);
+    let kind = kind_name(lang, file);
     view! {
         <li>
             <a class="file" href=file.url.clone() target="_blank" rel="noopener noreferrer" translate="no">

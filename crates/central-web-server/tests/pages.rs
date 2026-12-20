@@ -414,15 +414,15 @@ async fn nothing_promises_android_or_the_browser_before_they_are_there() {
                 ("Android", "Android"),
                 ("id=\"browser\"", "the browser's section"),
                 ("#browser", "a link to it"),
-                (
-                    "href=\"https://gateway.baylee.app/\"",
-                    "the browser's Baylee",
-                ),
                 (words::br_button(lang), "its button"),
                 (words::faq_browser_q(lang), "its question"),
                 ("Web browser", "its structured data"),
             ] {
                 assert!(!html.contains(text), "/{code}/{page}: {what}");
+            }
+            // the start page lists the gateways, this one's own address among them
+            if !page.is_empty() {
+                assert!(!html.contains("href=\"https://gateway.baylee.app/\""));
             }
         }
     }
