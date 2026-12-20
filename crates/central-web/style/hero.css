@@ -1320,6 +1320,14 @@ body:has(dialog[open]) .wave {
   .hero-inner.has-shot .memorial-open {
     padding-block: 0.15rem;
   }
+
+  /* the buttons for Android and the browser make the words' column longer:
+     the recording then stands at its top, not at its middle, and stays in
+     the first screen in every language */
+  .hero-inner.has-shot:has(.dl-elsewhere) > .hero-shot {
+    align-self: start;
+    margin-block-start: 1.5rem;
+  }
 }
 
 /* A phone's first screen: the heading, the game and the download. What

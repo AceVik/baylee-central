@@ -19,8 +19,12 @@ use crate::site::{Context, Page};
 use crate::solid;
 use crate::words::{self, Lang, Piece};
 
-/// Where the browser's Baylee lives: the official gateway's own address.
-pub(super) const PLAY: &str = "https://gateway.baylee.app/";
+/// Where the browser's Baylee lives: on the official gateway, below
+/// `/play/`. Its bare address leads there too, but only once the gateway's
+/// own proxy says so (Baylee's `scripts/server/start.caddy`).
+pub(super) const PLAY: &str = "https://gateway.baylee.app/play/";
+/// The address as people know it.
+const PLAY_NAME: &str = "gateway.baylee.app";
 
 /// A platform's name and its line beneath.
 pub fn platform_name(lang: Lang, platform: Platform) -> (&'static str, &'static str) {
@@ -905,11 +909,11 @@ fn browser(cx: &Context<'_>) -> Option<impl IntoView + use<>> {
                 <h2 id="browser-title">{words::br_title(lang)}</h2>
                 <p class="lead">{words::br_lead(lang)}</p>
                 <p class="br-go">
-                    <a class="button button-big" href=PLAY>
+                    <a class="button button-big" href=PLAY target="_blank" rel="noopener noreferrer">
                         {icon(icons::GLOBE)}
                         <span>{words::br_button(lang)}</span>
                     </a>
-                    <span class="small" translate="no">{PLAY.trim_start_matches("https://").trim_end_matches('/')}</span>
+                    <span class="small" translate="no">{PLAY_NAME}</span>
                 </p>
                 <div class="two-col">
                     <div class="card glass install-card reveal">

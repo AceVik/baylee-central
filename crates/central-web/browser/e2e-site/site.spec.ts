@@ -313,7 +313,10 @@ test("a screenshot opens large, the arrows step, and Escape closes it", async ({
   await expect(viewer.locator("[data-shot-image]")).toHaveAttribute("src", /shot-table-ring-1200/);
   await viewer.locator('[data-shot-step="-1"]').click();
   await page.keyboard.press("ArrowLeft");
-  await expect(viewer.locator("[data-shot-image]")).toHaveAttribute("src", /shot-table-duel-1200/);
+  // the first place shows whichever recording of combat the build has (shots.rs)
+  const first = (await shots.first().getAttribute("data-still")) ?? "";
+  expect(first).toMatch(/\/shot-[a-z-]+-1200\./);
+  await expect(viewer.locator("[data-shot-image]")).toHaveAttribute("src", first);
   expect(await axe(page)).toEqual([]);
   await page.keyboard.press("Escape");
   await expect(viewer).toBeHidden();

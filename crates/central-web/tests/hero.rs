@@ -540,7 +540,7 @@ fn the_features_page_s_recordings_keep_the_rules() {
         "ranked",
         "sleeves-playmats",
     ]));
-    for (name, credited) in [("table", 1), ("decks", 1), ("ranked", 0)] {
+    for (name, credited) in [("table", 2), ("decks", 1), ("ranked", 1)] {
         let section = part_of(&page, &format!("id=\"features-{name}\""), "</section>");
         assert_eq!(
             section.matches(words::shots_credit(Lang::En)).count(),

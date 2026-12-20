@@ -38,7 +38,7 @@ pub struct Config {
     /// state directory by default.
     #[serde(default)]
     pub views: Option<PathBuf>,
-    /// Offer Baylee in the browser (`https://gateway.baylee.app`): the
+    /// Offer Baylee in the browser (`https://gateway.baylee.app/play/`): the
     /// button, its section on the download page, the question in the FAQ and
     /// the structured data. Off until the operator turns it on, once a
     /// player can sign in there (docs/operations.md §"The server-rendered
