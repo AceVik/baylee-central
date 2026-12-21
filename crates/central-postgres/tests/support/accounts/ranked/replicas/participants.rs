@@ -324,7 +324,7 @@ pub(super) async fn recorded(table: &Table<'_>, id: api::Id, second_seat: u8) {
 async fn credited_readers(table: &Table<'_>, id: api::Id, account: Uuid, seat: usize) {
     // Change only the synthetic fixture as its owner. The runtime cannot
     // update credit. Restore the fixture before the next host settlement.
-    let set = |credit: i16| {
+    let set_credit = |credit: i16| {
         Statement::from_sql_and_values(
             DbBackend::Postgres,
             "UPDATE central_identity.ranked_deck_ratings SET placement_credit=$2
@@ -333,7 +333,7 @@ async fn credited_readers(table: &Table<'_>, id: api::Id, account: Uuid, seat: u
         )
     };
     let token = table.seats[0].1;
-    table.db.execute_raw(set(9)).await.unwrap();
+    table.db.execute_raw(set_credit(9)).await.unwrap();
     let modern = read(table, token, id, None).await;
     let s = modern[seat].standing.as_ref().unwrap();
     assert_eq!((s.career.games, s.placement_games), (1, 10));
@@ -359,7 +359,7 @@ async fn credited_readers(table: &Table<'_>, id: api::Id, account: Uuid, seat: u
     assert!(old[seat].standing.is_none());
     assert_eq!(old[seat].title, modern[seat].title);
     assert_eq!(old[1 - seat], modern[1 - seat]);
-    table.db.execute_raw(set(0)).await.unwrap();
+    table.db.execute_raw(set_credit(0)).await.unwrap();
 }
 
 pub(super) async fn run(table: &Table<'_>, id: api::Id, second_seat: u8) {
