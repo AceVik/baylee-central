@@ -219,6 +219,8 @@ fn elite_requires_six_months_and_recent_activity() {
 #[test]
 fn deck_penalty_accelerates_and_deck_result_accounts_for_pilots() {
     assert_eq!(deck_start(2150, 0.0), 2150);
+    assert_eq!(deck_start(151, 0.001), DECK_FLOOR);
+    assert_eq!(deck_start(DECK_FLOOR, 0.01), DECK_FLOOR);
     assert_eq!(deck_start(2150, 0.25), 1950);
     assert_eq!(deck_start(2150, 0.50), 1550);
     assert_eq!(deck_start(2150, 0.75), 950);

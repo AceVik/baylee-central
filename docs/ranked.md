@@ -78,7 +78,7 @@ nor `AI-`, in any case or with `_`.
 
 ## Progress and deck edits
 
-Ten completed games in a format place the player. Ten games with a particular combined pool in that same format place the deck. Before the tenth result the rank is **Unranked**. Player and deck can finish placements on different games.
+Ten completed games in a format place the player. Deck placement requires ten confirmed results including inherited progress. Below ten the rank is **Unranked**. Player and deck can finish placements on different games.
 
 Once placed, league and division follow the Elo alone, as in chess or League of Legends (owner, 28.11.2026): a higher Elo is never a lower rank, and the number of games played after placement changes nothing. Paper is below 1,200 Elo; Wood starts at 1,200, Iron at 1,320, Bronze at 1,440, Silver at 1,560, Gold at 1,680, Platinum at 1,840 and Diamond at 2,000, each league's span split evenly into its divisions (three from Wood to Silver, four from Gold to Diamond). Master starts at 2,240 and Grandmaster at 2,350; both also require at least 184 elapsed days since the first game and a game within the last 14 days, else the record shows Diamond I. A Champion title needs 2,490 Elo and the same two conditions, and goes to the best 100 (below). There is no buffer below a division once held: the rank moves with the Elo, while the division badges and cosmetics a record earned stay.
 
@@ -88,9 +88,19 @@ Each account has one initial deck reference per format. A previously played comp
 
 When a player explicitly requests a ranked deck preview, the native client sends the selected format, normalized card identity digests and copy counts using the player's Central session. Central compares only that owner's versions in a read-only database transaction and returns the projected Elo, comparison size, deduction and placement progress. Selecting an unplayed list cannot reserve the first reference or earn a placement. Actual registration takes place with the verified result of a match.
 
-For a new composition let `q = 1 − multiset_overlap / max(reference_size, new_size)`. Its inherited Elo loses the fraction `0.2q + 0.8q²` of the reference's points above 150. A 50% rebuild from a 1,500 reference inherits 1,095. A complete rebuild inherits 150. Playing one game between edits cannot turn every intermediate deck into a new reference. A composition with at least forty results of its own can qualify as an additional reference at a season boundary.
+For a new composition let `q = 1 − multiset_overlap / max(reference_size, new_size)`. Its inherited Elo loses the fraction `0.2q + 0.8q²` of the reference's points above 150. Every real edit costs at least one point above the floor. A 50% rebuild from a 1,500 reference inherits 1,095. A complete rebuild inherits 150. Playing one game between edits cannot turn every intermediate deck into a new reference. A composition with at least forty results of its own can qualify as an additional reference at a season boundary.
 
 Player Elo accounts for the opponent's expected strength. The consequences of a first upset across a wide gap are capped separately for each player. Further surprising results are evaluated with recent opponent history. The same two accounts repeatedly playing each other provide less independent evidence. The reproducible experiments and their assumptions are in the [placement study](ranked-placement-study.md).
+
+An edit keeps placement up to and including 75% replacement. Central tests
+`4 × shared copies >= larger pool size` without rounding. It uses the closest
+eligible Elo reference first. A greater rebuild starts a new placement family
+unless it already belongs to another independently started pool. Such a pool
+can pass on progress but cannot set an Elo price until it qualifies as a
+reference. New lists inherit the family's highest placement progress, capped
+at ten. They keep separate real results, dates, season totals and eligibility
+for the forty-game cut. Each version freezes its credit at registration.
+This applies to human and automated participants alike.
 
 ## Publication and storage
 
@@ -145,7 +155,9 @@ title that a client sends all the same is dropped there: it reaches no table
 and no log. Switching it on later needs neither a client release nor a
 migration.
 
-The replica operation `table_decks` takes the assigned `match_id`. The client
+The replica operation `table_decks` takes the assigned `match_id`. New
+readers send `placement_credit: true`. For previous readers Central omits
+only a standing whose progress exceeds the version's actual games. The client
 can include the selected deck's display `title` in its first request and omit
 it when refreshing. The first title per seat stands. It is a single line of
 1 to 128 UTF-8 bytes with no surrounding whitespace, control characters or

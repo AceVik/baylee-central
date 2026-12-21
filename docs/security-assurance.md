@@ -9721,3 +9721,18 @@ The tests the review missed are there: bare capabilities, the shares, the offici
 gateway's own budget, a gateway that waits or lost its approval, a malformed state, a
 request that grows old under the open question and a page opened without one. Each new
 rule was taken out once and its test failed.
+
+## Ranked deck placement credit (21.12.2026)
+
+1. Authority stays with the verified match settlement. The preview uses
+   only the session account's format and reads in a separate transaction.
+   Neither operation accepts a claimed rank, reference, credit or cost.
+2. Multiplicity and the larger pool size determine overlap. Roots are
+   account and format scoped. Edited variants cannot change a reference
+   by passing their credit along. Preserve the existing Elo anchor rules,
+   season cut, ten-result cap and independent player counters.
+3. Exercise the boundary, a fresh rebuild, partial progress, a played
+   variant, season rollover and previous readers in the isolated store.
+   Legacy table replies omit an incompatible summary. Current clients
+   validate both sums of real results and bounds on inherited progress.
+   No root, digest, card or extra account identifier goes to another seat.

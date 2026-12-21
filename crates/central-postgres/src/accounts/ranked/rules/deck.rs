@@ -12,7 +12,8 @@ pub(crate) fn deck_start(rating: i32, edited_share: f64) -> i32 {
     let fraction = edited_share.clamp(0.0, 1.0);
     let loss = fraction * (0.2 + 0.8 * fraction);
     let anchor = rating.max(DECK_FLOOR);
-    anchor - rounded(f64::from(anchor - DECK_FLOOR) * loss)
+    let minimum = i32::from(fraction > 0.0 && anchor > DECK_FLOOR);
+    anchor - rounded(f64::from(anchor - DECK_FLOOR) * loss).max(minimum)
 }
 
 /// New Elo for the first seat's deck vs its opponent's pre-match deck Elo.

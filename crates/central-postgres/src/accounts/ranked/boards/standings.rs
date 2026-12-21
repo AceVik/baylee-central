@@ -52,6 +52,10 @@ impl Source {
         } else {
             "NULL::bytea"
         };
+        let progress = match track {
+            Track::Player => "r.games",
+            Track::Deck => "(LEAST(10,r.games)+r.placement_credit)",
+        };
         let inactive = format!(
             "r.league>=8 AND r.last_at <= LEAST(transaction_timestamp(),s.ends_at)
            - interval '24 hours' * {}",
@@ -59,10 +63,10 @@ impl Source {
         );
         format!(
             "SELECT r.season_id,r.format,r.account_id,r.elo,r.games,r.wins,r.losses,r.draws,
-         {public_deck} AS deck,{version} AS version,c.place,
-         CASE WHEN c.place IS NOT NULL THEN 10 WHEN r.games<10 THEN -1
+         {progress} AS progress,{public_deck} AS deck,{version} AS version,c.place,
+         CASE WHEN c.place IS NOT NULL THEN 10 WHEN {progress}<10 THEN -1
               WHEN {inactive} THEN 7 ELSE r.league END::smallint AS public_league,
-         CASE WHEN c.place IS NOT NULL OR r.games<10 THEN 0
+         CASE WHEN c.place IS NOT NULL OR {progress}<10 THEN 0
               WHEN {inactive} THEN 1 ELSE r.division END::smallint AS public_division,
          s.starts_at AS season_starts
          FROM {table} r {deck_join} JOIN central_identity.ranked_seasons s ON s.id=$1
@@ -101,7 +105,7 @@ fn count(row: &QueryResult, key: &str) -> Result<u32, Error> {
 }
 
 fn standing(row: &QueryResult, track: Track) -> Result<Standing, Error> {
-    let games = column::<i32>(row, "games")?;
+    let games = column::<i32>(row, "progress")?;
     let place = column::<Option<i16>>(row, "place")?
         .map(u8::try_from)
         .transpose()

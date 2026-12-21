@@ -21,6 +21,17 @@ disabled when absent. [Tower access](tower-access.md) describes migration 30,
 runtime grants and the online introspection contract; it enables no game hosting
 or Tower economy inside Central.
 
+## Deck placement after edits
+
+Migration 000074 and its matching service require production approval.
+Back up before applying it, stop the old writer and apply the normal
+grants. There is no global rerank. Confirm an existing list resumes its
+record, then preview edits at and beyond 75% on a dedicated test account.
+Verify a credited version shows its own wins, losses and draws. Legacy
+table readers keep titles but may lack that version's standing until its
+tenth result. After credited settlements use a forward fix or reviewed
+restore. An older binary would lose track of inherited progress.
+
 ## Signed game media
 
 Central serves private sleeves and playmats only to authorized clients.

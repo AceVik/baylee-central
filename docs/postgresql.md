@@ -27,6 +27,13 @@ the session reference. The runtime can select, insert, update and delete in the
 dedicated table. The retention sweep removes expired grants. See [private
 account access](mcp.md#private-account-access).
 
+Migration 000074 records a placement credit (0 through 10) per ranked deck
+rating and an optional placement root within the same account and format.
+Existing versions retain their counters and start as independent roots.
+The badge trigger observes credit only on the deck track. No new grants
+are needed. Apply forward before switching services and keep backup and
+migration receipts. Old services cannot interpret newly credited rows.
+
 ## IDs and client-side encryption
 
 Use native `uuid` columns with `DEFAULT pg_catalog.uuidv7()` and primary/unique

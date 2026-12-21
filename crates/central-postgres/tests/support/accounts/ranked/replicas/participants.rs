@@ -307,6 +307,7 @@ pub(super) async fn recorded(table: &Table<'_>, id: api::Id, second_seat: u8) {
         wins += s.wins;
     }
     assert_eq!(wins, 1);
+    credited_readers(table, id, other, usize::from(1 - second_seat)).await;
     let removed = table
         .db
         .execute_raw(Statement::from_sql_and_values(
@@ -318,6 +319,47 @@ pub(super) async fn recorded(table: &Table<'_>, id: api::Id, second_seat: u8) {
         .await
         .unwrap();
     assert_eq!(removed.rows_affected(), 1);
+}
+
+async fn credited_readers(table: &Table<'_>, id: api::Id, account: Uuid, seat: usize) {
+    // Change only the synthetic fixture as its owner. The runtime cannot
+    // update credit. Restore the fixture before the next host settlement.
+    let set = |credit: i16| {
+        Statement::from_sql_and_values(
+            DbBackend::Postgres,
+            "UPDATE central_identity.ranked_deck_ratings SET placement_credit=$2
+         WHERE account_id=$1 AND format='highlander' AND games=1",
+            vec![account.into(), credit.into()],
+        )
+    };
+    let token = table.seats[0].1;
+    table.db.execute_raw(set(9)).await.unwrap();
+    let modern = read(table, token, id, None).await;
+    let s = modern[seat].standing.as_ref().unwrap();
+    assert_eq!((s.career.games, s.placement_games), (1, 10));
+    assert_ne!(s.rank.league, api::League::Unranked);
+    let request = r::SeatRequest::TableDecks {
+        match_id: id,
+        title: None,
+        placement_credit: false,
+    };
+    let encoded = central_api::encode(&request).unwrap();
+    assert!(
+        !std::str::from_utf8(&encoded)
+            .unwrap()
+            .contains("placement_credit")
+    );
+    let r::SeatResponse::TableDecks { decks: old, .. } = table
+        .seat(token, central_api::decode(&encoded).unwrap())
+        .await
+        .unwrap()
+    else {
+        panic!("legacy table read")
+    };
+    assert!(old[seat].standing.is_none());
+    assert_eq!(old[seat].title, modern[seat].title);
+    assert_eq!(old[1 - seat], modern[1 - seat]);
+    table.db.execute_raw(set(0)).await.unwrap();
 }
 
 pub(super) async fn run(table: &Table<'_>, id: api::Id, second_seat: u8) {

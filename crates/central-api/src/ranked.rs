@@ -173,7 +173,7 @@ pub struct Record {
 pub struct Standing {
     /// Career total as of this season.
     pub career: Record,
-    /// Completed placement games for this player or exact deck pool, capped at ten.
+    /// Placement progress, including inherited credit for decks, capped at ten.
     pub placement_games: u8,
     /// Competitive format.
     pub format: Format,
@@ -367,7 +367,7 @@ pub struct DeckResult {
     pub elo: i32,
     /// Change due to this game.
     pub delta: i32,
-    /// Completed deck placement games, capped at ten.
+    /// Deck placement progress including inherited credit, capped at ten.
     pub placement_games: u8,
 }
 
