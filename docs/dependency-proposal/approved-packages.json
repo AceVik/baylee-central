@@ -77,7 +77,7 @@
     "blake2@0.10.6",
     "blake2@0.11.0",
     "block-buffer@0.10.4",
-    "block-buffer@0.12.2",
+    "block-buffer@0.12.3",
     "borsh-derive@1.8.1",
     "borsh@1.8.1",
     "built@0.8.1",
@@ -90,7 +90,7 @@
     "bytes@1.12.2",
     "camino@1.2.6",
     "cc@1.11.0",
-    "cc@1.14.0",
+    "cc@1.15.0",
     "cc@1.9.0",
     "cexpr@0.6.0",
     "cfg-if@1.0.5",
@@ -261,13 +261,13 @@
     "inout@0.2.6",
     "interpolate_name@0.2.4",
     "interpolator@0.5.0",
-    "inventory@0.3.25",
+    "inventory@0.3.27",
     "itertools@0.13.0",
     "itertools@0.14.0",
     "itertools@0.15.0",
     "itoa@1.0.18",
     "itoa@1.0.19",
-    "jobserver@0.1.35",
+    "jobserver@0.1.36",
     "js-sys@0.3.106",
     "js-sys@0.3.107",
     "jsonwebtoken-openssl@2.0.0",
@@ -276,7 +276,7 @@
     "jsonwebtoken@12.0.0",
     "konst@0.2.20",
     "konst_macro_rules@0.2.19",
-    "kurbo@0.13.1",
+    "kurbo@0.13.2",
     "lazy_static@1.5.1",
     "leb128@0.2.7",
     "leptos@0.9.0-rc2",
@@ -292,7 +292,7 @@
     "lexical-write-float@1.0.6",
     "lexical-write-integer@1.0.6",
     "libc@0.2.190",
-    "libc@0.2.191",
+    "libc@0.2.192",
     "libfuzzer-sys@0.4.13",
     "libloading@0.8.9",
     "libm@0.2.16",
@@ -418,7 +418,7 @@
     "roxmltree@0.21.3",
     "rstml@0.13.1",
     "rust_decimal@1.43.0",
-    "rustc-hash@2.1.4",
+    "rustc-hash@2.1.5",
     "rustc_version@0.4.1",
     "rustls-pki-types@1.15.1",
     "rustls-pki-types@1.16.0",
@@ -469,7 +469,7 @@
     "slotmap@1.1.1",
     "smallvec@1.16.3",
     "smallvec@1.16.4",
-    "smallvec@1.16.6",
+    "smallvec@1.16.7",
     "socket2@0.6.7",
     "spin@0.9.9",
     "sqlx-core@0.9.0",
@@ -537,7 +537,7 @@
     "tracing-attributes@0.1.32",
     "tracing-core@0.1.37",
     "tracing-subscriber@0.3.23",
-    "tracing@0.1.44",
+    "tracing@0.1.45",
     "typed-builder-macro@0.23.2",
     "typed-builder@0.23.2",
     "typenum@1.20.1",
@@ -635,10 +635,10 @@
     "zerovec-derive@0.11.7",
     "zerovec@0.11.8",
     "zerovec@0.11.9",
-    "zlib-rs@0.6.9",
+    "zlib-rs@0.6.10",
     "zmij@1.0.23",
-    "zune-core@0.5.4",
-    "zune-jpeg@0.5.15"
+    "zune-core@0.5.5",
+    "zune-jpeg@0.5.17"
   ],
   "scope": "Owner approved HTTP foundation via safe APIs after security checks; crypto and database excluded",
   "approved_on": "2026-10-19",
@@ -791,7 +791,7 @@
       "default"
     ],
     "signal-hook-registry@1.4.9": [],
-    "tracing@0.1.44": [
+    "tracing@0.1.45": [
       "attributes",
       "default",
       "log",
@@ -901,7 +901,7 @@
     ],
     "blake2@0.10.6": [],
     "block-buffer@0.10.4": [],
-    "block-buffer@0.12.2": [
+    "block-buffer@0.12.3": [
       "zeroize"
     ],
     "cfg-if@1.0.5": [],
@@ -993,7 +993,7 @@
     "hmac@0.12.1": [],
     "hybrid-array@0.4.16": [],
     "inout@0.2.4": [],
-    "libc@0.2.191": [
+    "libc@0.2.192": [
       "default",
       "extra_traits",
       "std"
@@ -2027,7 +2027,7 @@
     "foreign-types@0.3.2": [],
     "fs_extra@1.3.0": [],
     "itertools@0.13.0": [],
-    "jobserver@0.1.35": [],
+    "jobserver@0.1.36": [],
     "jsonwebtoken-openssl@2.0.0": [],
     "jsonwebtoken@11.1.0": [],
     "libloading@0.8.9": [],
@@ -2049,7 +2049,7 @@
     "prettyplease@0.2.37": [
       "verbatim"
     ],
-    "rustc-hash@2.1.4": [
+    "rustc-hash@2.1.5": [
       "default",
       "std"
     ],
@@ -2264,7 +2264,7 @@
     "interpolator@0.5.0": [
       "iter"
     ],
-    "inventory@0.3.25": [],
+    "inventory@0.3.27": [],
     "konst@0.2.20": [
       "rust_1_51",
       "rust_1_55",
@@ -2736,7 +2736,7 @@
       "deprecated"
     ],
     "interpolate_name@0.2.4": [],
-    "kurbo@0.13.1": [
+    "kurbo@0.13.2": [
       "default",
       "std"
     ],
@@ -2913,14 +2913,14 @@
       "zerocopy-derive"
     ],
     "zerocopy-derive@0.7.35": [],
-    "zlib-rs@0.6.9": [
+    "zlib-rs@0.6.10": [
       "rust-allocator",
       "std"
     ],
-    "zune-core@0.5.4": [
+    "zune-core@0.5.5": [
       "std"
     ],
-    "zune-jpeg@0.5.15": [
+    "zune-jpeg@0.5.17": [
       "std"
     ],
     "bumpalo@3.20.4": [
@@ -2930,7 +2930,7 @@
       "default",
       "std"
     ],
-    "cc@1.14.0": [
+    "cc@1.15.0": [
       "parallel"
     ],
     "errno@0.3.15": [
@@ -3038,7 +3038,7 @@
       "ring",
       "std"
     ],
-    "smallvec@1.16.6": [
+    "smallvec@1.16.7": [
       "const_generics",
       "const_new",
       "serde"
@@ -3320,7 +3320,7 @@
         "regex-syntax@0.8.12",
         "rustls-pki-types@1.16.0",
         "rustls-webpki@0.103.17",
-        "smallvec@1.16.6",
+        "smallvec@1.16.7",
         "sqlx@0.9.1",
         "sqlx-core@0.9.1",
         "sqlx-macros@0.9.1",
@@ -3376,7 +3376,7 @@
         "yuv@0.8.21",
         "zerocopy@0.8.65",
         "zerocopy-derive@0.8.65",
-        "zlib-rs@0.6.9",
+        "zlib-rs@0.6.10",
         "base64@0.23.1 as a direct dependency of central-http in place of base64@0.22.1, default features off, with alloc"
       ],
       "implied": "Each entry replaces the same package at an older version; no package and no feature is new to the graph. base64 0.23.1 was compiled already through jsonwebtoken 12.0.0 and leptos 0.9.0-rc1, and base64 0.22.1 stays through ece and sqlx-core. First-party unsafe stays forbidden. Not a third-party source audit."
@@ -3402,7 +3402,7 @@
         "find-msvc-tools@0.1.17",
         "zerocopy@0.8.66",
         "zerocopy-derive@0.8.66",
-        "zune-core@0.5.4"
+        "zune-core@0.5.5"
       ],
       "implied": "Each entry replaces the same package at an older version with the same approved features; no package, feature or build script is new to the graph. First-party unsafe stays forbidden. Not a third-party source audit."
     },
@@ -3540,6 +3540,26 @@
         "pxfm@0.2.2 in place of pxfm@0.1.30"
       ],
       "implied": "The same approved features, except that pxfm 0.2.2 declares an empty default feature (default = []), which moxcms takes and which enables nothing; its new bessel, erf and gamma features stay off. cpufeatures 0.3.2 gains a build script that runs rustc --print target-features for the target's architecture and writes a macro into OUT_DIR (it reads no host CPU and touches nothing else), a new Android-only FFI call __system_property_get(\"ro.arch\") to recognise the Exynos 9810, and stricter detection on x86-64 and aarch64 (AVX-512 needs AVX2, FMA, F16C and the OS's ZMM state; CPUID leaf bounds; all bits of grouped hwcaps). hpke 0.15.3 changes no unsafe line; on central-crypto's suite (X25519, HKDF-SHA256, ChaCha20-Poly1305) only a constant-false export-only check before open and seal is new. moxcms 0.8.2 changes nothing but its pxfm requirement. pxfm 0.2.2 adds one inline assembly block, an empty optimisation barrier compiled on aarch64 only (not in the x86-64 production build), and more AVX/FMA paths chosen at run time by is_x86_feature_detected. central-crypto's manifest moves, so the crypto-scope fingerprint and the graph check's hpke version are renewed; the browser crypto module is rebuilt. First-party unsafe stays forbidden. Not a third-party source audit."
+    },
+    {
+      "approved_on": "2026-12-21",
+      "reason": "owner 26.11.2026: weekly dependency run approved (patch, minor and simple major updates without asking, as long as nothing changes the goal)",
+      "for": "the dependency upgrade of 21 December 2026 (docs/dependency-proposal/upgrade-2026-12-21.md)",
+      "entries": [
+        "block-buffer@0.12.3 in place of block-buffer@0.12.2",
+        "cc@1.15.0 in place of cc@1.14.0",
+        "inventory@0.3.27 in place of inventory@0.3.25",
+        "jobserver@0.1.36 in place of jobserver@0.1.35",
+        "kurbo@0.13.2 in place of kurbo@0.13.1",
+        "libc@0.2.192 in place of libc@0.2.191",
+        "rustc-hash@2.1.5 in place of rustc-hash@2.1.4",
+        "smallvec@1.16.7 in place of smallvec@1.16.6",
+        "tracing@0.1.45 in place of tracing@0.1.44",
+        "zlib-rs@0.6.10 in place of zlib-rs@0.6.9",
+        "zune-core@0.5.5 in place of zune-core@0.5.4",
+        "zune-jpeg@0.5.17 in place of zune-jpeg@0.5.15"
+      ],
+      "implied": "Patch and minor releases of packages already in the graph, with the same approved features. zune-jpeg 0.5.17 adds lossless (SOF3) and scaled decoding and error recovery in safe code; its arithmetic decoder stays behind the arith feature (off), and all its new unsafe lines are in the AVX2 and NEON paths behind the x86 and neon features, which central-picture-codec does not enable. smallvec 1.16.7 makes Drain, DrainFilter and IntoIter drop panic-safe and adds bincode support behind a feature that is not enabled. zlib-rs 0.6.10 wraps partially initialised streams in their own types for end and reset and adds a POWER9 compare256. block-buffer 0.12.3 narrows a bound; libc 0.2.192 adds QNX's SIGEV_PULSE_INIT. No package, feature or build script is new to the graph; tokio 1.55.0 (released 20.12.2026, a large runtime release with its own Windows bindings) and cipher 0.5.3 and fearless_simd 1.4.0 (released 21.12.2026) wait a week, and openssl 0.10.83 with aws-lc-sys 0.47 (its build script now links a system AWS-LC it finds by default) is held back for the owner. The browser crypto module is rebuilt for block-buffer and smallvec. First-party unsafe stays forbidden. Not a third-party source audit."
     }
   ]
 }
