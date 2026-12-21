@@ -16,6 +16,7 @@ fn id(n: u8) -> Id {
 #[test]
 fn a_table_title_is_a_bounded_single_line_without_direction_overrides() {
     let request = |name: &str| SeatRequest::TableDecks {
+        placement_credit: true,
         match_id: id(1),
         title: Some(name.into()),
     };
@@ -335,6 +336,7 @@ fn consent_and_relay_shapes_accept_the_single_generation_and_no_foreign_match() 
         |match_id| SeatRequest::Hosts { match_id },
         |match_id| SeatRequest::Participants { match_id },
         |match_id| SeatRequest::TableDecks {
+            placement_credit: true,
             match_id,
             title: None,
         },

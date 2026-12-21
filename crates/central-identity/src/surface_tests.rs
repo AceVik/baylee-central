@@ -74,6 +74,7 @@ fn own_ladder() -> Vec<Request> {
         seat(replica::SeatRequest::Hosts { match_id: ID }),
         seat(replica::SeatRequest::Participants { match_id: ID }),
         seat(replica::SeatRequest::TableDecks {
+            placement_credit: true,
             match_id: ID,
             title: None,
         }),
@@ -143,6 +144,7 @@ fn playing_ladder() -> Vec<Request> {
         // Shows the opponent a text of this player's; reading alone
         // (`own_ladder`) stays open.
         seat(replica::SeatRequest::TableDecks {
+            placement_credit: true,
             match_id: ID,
             title: Some("Moon".into()),
         }),
@@ -353,6 +355,7 @@ fn playing_waits_for_the_terms_and_seeing_or_leaving_does_not() {
 fn the_switch_for_the_decks_at_a_table_names_that_operation_alone() {
     let decks = |title: Option<&str>| {
         seat(replica::SeatRequest::TableDecks {
+            placement_credit: true,
             match_id: ID,
             title: title.map(Into::into),
         })
@@ -398,6 +401,7 @@ fn an_ai_session_plays_its_seats_and_nothing_else() {
         seat(replica::SeatRequest::Hosts { match_id: ID }),
         seat(replica::SeatRequest::Participants { match_id: ID }),
         seat(replica::SeatRequest::TableDecks {
+            placement_credit: true,
             match_id: ID,
             title: Some("Moon".into()),
         }),

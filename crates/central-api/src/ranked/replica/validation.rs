@@ -46,9 +46,9 @@ impl SeatRequest {
             Self::Relay { fence, call } => fence.valid(true) && call.valid(),
             Self::RelayRoute { fence } => fence.valid(true),
             Self::Join { key, .. } => uuid(key),
-            Self::TableDecks { match_id, title } => {
-                uuid(match_id) && title.as_deref().is_none_or(valid_table_title)
-            }
+            Self::TableDecks {
+                match_id, title, ..
+            } => uuid(match_id) && title.as_deref().is_none_or(valid_table_title),
             Self::Status { match_id }
             | Self::Hosts { match_id }
             | Self::Participants { match_id } => uuid(match_id),

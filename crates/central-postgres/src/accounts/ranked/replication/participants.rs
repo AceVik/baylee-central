@@ -21,6 +21,7 @@ pub(super) async fn decks(
     me: Uuid,
     id: Uuid,
     title: Option<&str>,
+    placement_credit: bool,
 ) -> Result<rpc::SeatResponse, Error> {
     if title.is_some_and(|title| !rpc::valid_table_title(title)) {
         return Err(Error::Rejected);
@@ -75,7 +76,13 @@ pub(super) async fn decks(
     for ((deck, account), pool) in decks.iter_mut().zip(accounts).zip(["deck_a", "deck_b"]) {
         if let Some(pool) = column::<Option<String>>(&row, pool)? {
             let version = scoring::table_version(&pool)?;
-            deck.standing = boards::table_deck(db, season, account, format, version).await?;
+            // Older readers reject the entire response if progress exceeds
+            // this version's real match count. They can still show both titles.
+            deck.standing = boards::table_deck(db, season, account, format, version)
+                .await?
+                .filter(|s| {
+                    placement_credit || u32::from(s.placement_games) == s.career.games.min(10)
+                });
         }
     }
     Ok(rpc::SeatResponse::TableDecks {

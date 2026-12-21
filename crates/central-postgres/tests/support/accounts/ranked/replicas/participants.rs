@@ -11,6 +11,7 @@ type Decks = [r::TableDeck; 2];
 
 fn decks(match_id: api::Id, name: Option<&str>) -> r::SeatRequest {
     r::SeatRequest::TableDecks {
+        placement_credit: true,
         match_id,
         title: name.map(str::to_owned),
     }

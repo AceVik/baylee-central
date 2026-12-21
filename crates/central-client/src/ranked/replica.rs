@@ -39,7 +39,8 @@ fn table_deck(deck: &api::replica::TableDeck, format: api::Format) -> bool {
         && s.draws <= career.draws
         && summed(s.wins, s.losses, s.draws) == Some(s.games)
         && summed(career.wins, career.losses, career.draws) == Some(career.games)
-        && u32::from(s.placement_games) == career.games.min(10)
+        && u32::from(s.placement_games) >= career.games.min(10)
+        && s.placement_games <= 10
         && (s.rank.league == api::League::Unranked) == (s.placement_games < 10)
         && s.rank.division.is_none_or(|d| (1..=4).contains(&d))
         && s.rank.champion_place.is_none_or(|p| (1..=100).contains(&p))
@@ -400,6 +401,7 @@ mod tests {
     #[test]
     fn both_table_decks_are_bound_to_the_requested_match_and_format() {
         let query = SeatRequest::TableDecks {
+            placement_credit: true,
             match_id: FENCE.match_id,
             title: None,
         };
@@ -435,6 +437,17 @@ mod tests {
         let commander = api::Format::Commander;
         let valid = |d| answered(&query, &reply(FENCE.match_id, commander, d));
         assert!(valid(deck.clone()));
+        let mut edited = deck.clone();
+        let standing = edited.standing.as_mut().unwrap();
+        standing.placement_games = 10;
+        standing.rank.league = api::League::Silver;
+        standing.rank.division = Some(2);
+        assert!(valid(edited.clone()));
+        edited.standing.as_mut().unwrap().placement_games = 11;
+        assert!(!valid(edited));
+        let mut missing = deck.clone();
+        missing.standing.as_mut().unwrap().placement_games = 0;
+        assert!(!valid(missing));
         assert!(!answered(&query, &reply([9; 16], commander, deck.clone())));
         assert!(!answered(
             &query,
