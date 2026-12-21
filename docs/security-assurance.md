@@ -9736,3 +9736,44 @@ rule was taken out once and its test failed.
    Legacy table replies omit an incompatible summary. Current clients
    validate both sums of real results and bounds on inherited progress.
    No root, digest, card or extra account identifier goes to another seat.
+
+## The dependency upgrade of 21 December 2026
+
+The fifth run of the weekly dependency task the owner approved on
+26.11.2026 ([the inventory](dependency-proposal/upgrade-2026-12-21.md)).
+
+Design pass. What the upgrade touches: the JPEG decoder of
+`central-picture-codec` (`zune-jpeg` 0.5.17, new lossless and scaled
+decoding in safe code, its new SIMD `unsafe` behind features that stay
+off; `zune-core` 0.5.5) and ten compatible lock updates, among them
+`smallvec` 1.16.7 (panic-safe `Drain`) and `zlib-rs` 0.6.10 under the PNG
+path, two of them (`block-buffer`, `smallvec`) in the browser module's
+graph. What must not move stays where it was: OPAQUE's generation, the
+reviewed `central-crypto` manifest (so `rand_chacha` 0.10.1 waits), `chrono`
+0.4.45, `tokio` 1.54.2 (1.55.0 is one day old and large), `cipher` 0.5.2 and
+`fearless_simd` 1.3.0 (their new releases are from the day of the run), and
+the Web Push stack at `openssl` 0.10.82 with `aws-lc-sys` 0.41.0, because
+`aws-lc-sys` 0.47 links a system AWS-LC it finds unless told not to, which
+the Web Push review ruled out; held for the owner. Invariant for the graph:
+no package, feature or build script that is not already approved enters it.
+
+Implementation pass: the two exact pins by `sed`, then `cargo update`
+within the pins and `cargo update --precise` for the held packages;
+`approved-packages.json` replaces the twelve versions and records the
+approval; `cargo xtask wasm` rebuilds the browser module, which comes out
+byte for byte the same. CI's Node moves to 26.15.1 and the browser suites'
+`typescript` (7.1.0-beta to the stable 7.1.2), `@playwright/test` and
+`oxlint` to their newest releases.
+
+Adversarial pass, what was run on the final tree: a diff of every moved
+package's sources between both versions (the new `unsafe` lines and the
+features that guard them are listed in the inventory), the policy check,
+`crypto-scope`, `chrono-scope`, `cargo xtask wasm --check`, `cargo audit
+--deny warnings` and `cargo deny check`, clippy `-D warnings` on
+`central-picture-codec`, `central-push` and `central-identity` with all
+targets, the tests of `central-picture-codec`, and the browser suites'
+type check, emitted-script comparison and lint. The full gate,
+`postgres`, `smoke` and the browser end-to-end suites run in CI on the
+pull request. What was not done: no source audit of the moved packages.
+These passes are by the implementing agent and are not an independent
+audit.
