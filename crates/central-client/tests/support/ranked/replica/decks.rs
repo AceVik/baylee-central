@@ -111,6 +111,7 @@ impl Fixture<'_> {
 
 fn asked(match_id: api::Id, title: Option<&str>) -> r::SeatRequest {
     r::SeatRequest::TableDecks {
+        placement_credit: true,
         match_id,
         title: title.map(Into::into),
     }

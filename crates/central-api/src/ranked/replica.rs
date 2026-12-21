@@ -369,6 +369,9 @@ pub enum SeatRequest {
     /// where the operator has not turned them on refuses this exactly as one
     /// from before this operation does (`docs/ranked.md` §"A deck at the table").
     TableDecks {
+        /// This reader accepts placement progress inherited from earlier lists.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        placement_credit: bool,
         /// Assigned match, never a caller-selected account or seat.
         match_id: Id,
         /// The caller's deck title, for the other seat of this match alone.

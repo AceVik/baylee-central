@@ -5,6 +5,8 @@ use sea_orm::{ConnectionTrait, QueryResult, prelude::Uuid};
 
 pub(super) struct Quote {
     pub(super) elo: i32,
+    pub(super) credit: i16,
+    pub(super) root: Option<Vec<u8>>,
     loss: i32,
     changed: u16,
     size: u16,
@@ -32,6 +34,9 @@ pub(super) async fn inherit(
     // Live settlement freezes the previous season before registration. A preview
     // sees the identical new reference set even before the owner's first game
     // of the new season, without promoting or updating any stored version.
+    // Elo can only come from an established reference. For placement, a
+    // rebuild outside every reference can start a separate family. A small
+    // edit contributes progress, but never moves that family's origin.
     let row=db.query_one_raw(statement(
         "WITH cut AS MATERIALIZED (
          SELECT d.version,d.elo FROM central_identity.ranked_deck_ratings d
@@ -42,11 +47,33 @@ pub(super) async fn inherit(
              (SELECT 1 FROM cut WHERE cut.version=v.version)
          UNION ALL SELECT v.cards,v.copies,v.version,LEAST(v.elo,cut.elo) FROM cut
          JOIN central_identity.ranked_deck_versions v ON v.account_id=$1 AND v.format=$2 AND v.version=cut.version
-         ) SELECT refs.base,GREATEST(refs.copies,$4::integer) AS size,overlap.shared
-         FROM refs CROSS JOIN LATERAL (SELECT COALESCE(SUM(LEAST(e.value::integer,
-             COALESCE((refs.cards->>e.key)::integer,0))),0)::integer AS shared
-             FROM jsonb_each_text($3::jsonb) e) overlap
-         ORDER BY overlap.shared::numeric/GREATEST(refs.copies,$4::integer) DESC,refs.base,refs.version LIMIT 1",
+         ), candidates AS MATERIALIZED (
+            SELECT v.version,v.base, GREATEST(v.copies,$4::integer) AS size, overlap.shared
+            FROM (
+                SELECT * FROM refs
+                UNION ALL
+                SELECT p.cards,p.copies,p.version,NULL::integer FROM central_identity.ranked_deck_versions p
+                WHERE p.account_id=$1 AND p.format=$2 AND p.anchor IS NULL AND p.placement_root IS NULL
+                    AND NOT EXISTS (SELECT 1 FROM cut WHERE cut.version=p.version)
+            ) v CROSS JOIN LATERAL (
+                SELECT COALESCE(SUM(LEAST(e.value::integer,
+                    COALESCE((v.cards->>e.key)::integer,0))),0)::integer AS shared
+                FROM jsonb_each_text($3::jsonb) e
+            ) overlap
+         ), price AS (
+            SELECT * FROM candidates WHERE base IS NOT NULL
+            ORDER BY shared::numeric/size DESC,base,version LIMIT 1
+         ), family AS (
+            SELECT version FROM candidates WHERE shared*4 >= size
+            ORDER BY (base IS NULL),shared::numeric/size DESC,base,version LIMIT 1
+         )
+         SELECT price.base,price.size,price.shared,family.version AS root,
+             (SELECT COALESCE(MAX(LEAST(10,LEAST(d.games,10)+d.placement_credit)),0)::smallint
+              FROM central_identity.ranked_deck_versions v
+              JOIN central_identity.ranked_deck_ratings d USING (account_id,format,version)
+              WHERE v.account_id=$1 AND v.format=$2 AND
+                  (v.version=family.version OR v.placement_root=family.version)) AS credit
+         FROM price LEFT JOIN family ON true",
         vec![account.into(),format.into(),pool.counts.as_str().into(),pool.copies.into(),pending_cut.into()],
     )).await.map_err(unavailable)?;
     row.map(|row| {
@@ -57,6 +84,8 @@ pub(super) async fn inherit(
         let elo = rules::deck_start(base, f64::from(changed) / f64::from(size));
         Ok(Quote {
             elo,
+            credit: get(&row, "credit")?,
+            root: get(&row, "root")?,
             loss: base - elo,
             changed,
             size,
@@ -84,7 +113,7 @@ pub(in super::super::super) async fn preview(
     let now = get(&scope, "now")?;
     let copies = u16::try_from(pool.copies).map_err(unavailable)?;
     if let Some(row) = known(db, account, format.as_str(), &pool).await? {
-        let career = Career::read(&row)?;
+        let career = Career::deck(&row)?;
         let elo = get(&row, "elo")?;
         let place =
             boards::deck_champion_place(db, season, format.as_str(), account, &pool.version)
@@ -95,7 +124,7 @@ pub(in super::super::super) async fn preview(
             elo,
             edit_loss: 0,
             rank: published(&career, elo, now, place)?,
-            placement_games: u8::try_from(career.games().min(10)).map_err(unavailable)?,
+            placement_games: u8::try_from(career.progress().min(10)).map_err(unavailable)?,
             changed_copies: 0,
             compared_copies: copies,
         });
@@ -109,6 +138,11 @@ pub(in super::super::super) async fn preview(
         last.filter(|id| *id != season),
     )
     .await?;
+    let credit = quote.as_ref().map_or(0, |q| q.credit);
+    let career = Career {
+        credit,
+        ..Career::fresh(now)
+    };
     let (source, elo, edit_loss, changed_copies, compared_copies) =
         quote.map_or((api::PreviewSource::New, 1500, 0, 0, copies), |q| {
             (
@@ -124,8 +158,8 @@ pub(in super::super::super) async fn preview(
         source,
         elo,
         edit_loss,
-        rank: published(&Career::fresh(now), elo, now, None)?,
-        placement_games: 0,
+        rank: published(&career, elo, now, None)?,
+        placement_games: u8::try_from(credit).map_err(unavailable)?,
         changed_copies,
         compared_copies,
     })

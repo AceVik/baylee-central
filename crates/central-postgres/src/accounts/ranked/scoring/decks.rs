@@ -72,17 +72,17 @@ async fn register(
     game: &Fixture,
     seat: usize,
     pool: &Pool,
-) -> Result<i32, Error> {
+) -> Result<(i32, i16), Error> {
     let quote = valuation::inherit(tx, game.accounts[seat], &game.format, pool, None).await?;
     let initial = quote.is_none();
-    let elo = quote.map_or(1500, |quote| quote.elo);
+    let (elo, credit, root) = quote.map_or((1500, 0, None), |q| (q.elo, q.credit, q.root));
     tx.execute_raw(statement(
-        "INSERT INTO central_identity.ranked_deck_versions(account_id,format,version,cards,copies,elo,first_season,initial_pool,anchor)
-         VALUES ($1,$2,$3,$4::jsonb,$5,$6,$7,$8,CASE WHEN $8 THEN $6 ELSE NULL END)",
+        "INSERT INTO central_identity.ranked_deck_versions(account_id,format,version,cards,copies,elo,first_season,initial_pool,anchor,placement_root)
+         VALUES ($1,$2,$3,$4::jsonb,$5,$6,$7,$8,CASE WHEN $8 THEN $6 ELSE NULL END,$9)",
         vec![game.accounts[seat].into(),game.format.as_str().into(),pool.version.clone().into(),
-        pool.counts.as_str().into(),pool.copies.into(),elo.into(),game.season.into(),initial.into()],
+        pool.counts.as_str().into(),pool.copies.into(),elo.into(),game.season.into(),initial.into(),root.into()],
     )).await.map_err(unavailable)?;
-    Ok(elo)
+    Ok((elo, credit))
 }
 
 pub(super) async fn load(
@@ -97,7 +97,7 @@ pub(super) async fn load(
         return Ok(Standing {
             version: pool.version,
             elo: get(&row, "elo")?,
-            career: Career::read(&row)?,
+            career: Career::deck(&row)?,
             season_games: if same_season {
                 get(&row, "season_games")?
             } else {
@@ -105,11 +105,14 @@ pub(super) async fn load(
             },
         });
     }
-    let elo = register(tx, game, seat, &pool).await?;
+    let (elo, credit) = register(tx, game, seat, &pool).await?;
     Ok(Standing {
         version: pool.version,
         elo,
-        career: Career::fresh(game.now),
+        career: Career {
+            credit,
+            ..Career::fresh(game.now)
+        },
         season_games: 0,
     })
 }
@@ -139,11 +142,12 @@ pub(super) async fn save(
         elo.into(),
         deck.version.clone().into(),
         deck.season_games.into(),
+        deck.career.credit.into(),
     ]);
     tx.execute_raw(statement(
         "INSERT INTO central_identity.ranked_deck_ratings
-         (season_id,format,account_id,games,wins,losses,draws,first_at,league,division,elo,version,season_games)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+         (season_id,format,account_id,games,wins,losses,draws,first_at,league,division,elo,version,season_games,placement_credit)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
          ON CONFLICT(season_id,format,account_id,version) DO UPDATE SET games=EXCLUDED.games,
          wins=EXCLUDED.wins,losses=EXCLUDED.losses,draws=EXCLUDED.draws,
          league=EXCLUDED.league,division=EXCLUDED.division,
@@ -171,6 +175,6 @@ pub(super) async fn save(
         after: super::published(&deck.career, elo, game.now, place)?,
         elo,
         delta: elo - deck.elo,
-        placement_games: u8::try_from(deck.career.games().min(10)).map_err(unavailable)?,
+        placement_games: u8::try_from(deck.career.progress().min(10)).map_err(unavailable)?,
     })
 }

@@ -359,7 +359,7 @@ async fn decks(
     };
     let ratings = db
         .query_all_raw(statement(
-            "SELECT v.public_id,r.season_id,r.games,r.season_games,r.wins,r.losses,r.draws,r.league,r.division,r.elo,
+            "SELECT v.public_id,r.season_id,r.games,r.placement_credit,r.season_games,r.wins,r.losses,r.draws,r.league,r.division,r.elo,
              floor(extract(epoch FROM r.first_at))::bigint AS first_at,
              floor(extract(epoch FROM r.last_at))::bigint AS last_at,c.place
              FROM central_identity.ranked_deck_ratings r
@@ -374,7 +374,8 @@ async fn decks(
         .await
         .map_err(unavailable)?;
     for row in &ratings {
-        let games = column::<i32>(row, "games")?;
+        let progress = column::<i32>(row, "games")?
+            .saturating_add(i32::from(column::<i16>(row, "placement_credit")?));
         let deck = page
             .get_mut(&bytes32(row, "public_id")?)
             .ok_or(Error::Unavailable)?;
@@ -382,7 +383,7 @@ async fn decks(
             season: id(row, "season_id")?,
             career: career(row)?,
             season_games: count(row, "season_games")?,
-            rank: rank(row, games)?,
+            rank: rank(row, progress)?,
             elo: column(row, "elo")?,
             first_at: column(row, "first_at")?,
             last_at: column(row, "last_at")?,

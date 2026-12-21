@@ -222,12 +222,26 @@ pub(super) async fn run(
         (PreviewSource::Inherited, 1095, 405, 50, 100)
     );
 
+    assert_eq!(direct.placement_games, 10);
+    assert_ne!(direct.rank.league, League::Unranked);
+    let one = table.preview(0, 1).await;
+    assert_eq!((one.placement_games, one.edit_loss), (10, 3));
+    let boundary = table.preview(0, 75).await;
+    assert_eq!(boundary.placement_games, 10);
+    assert_ne!(boundary.rank.league, League::Unranked);
+    let reset = table.preview(0, 76).await;
+    assert_eq!(
+        (reset.placement_games, reset.rank.league),
+        (0, League::Unranked)
+    );
+
     // Completely different lists must never consume a second 1500 seed.
     let disjoint = table.draw([100, 100]).await;
     let (_, player, edited) = table.receipt(disjoint).await;
     assert_ne!(player.league, League::Unranked);
     assert_eq!(edited.after.league, League::Unranked);
     assert_eq!(edited.placement_games, 1);
+    assert_eq!(table.preview(0, 99).await.placement_games, 1);
     assert_eq!(table.latest(0).await, (150, 1));
     assert_eq!(table.latest(1).await, (150, 1));
     // One seat now takes intermediate steps and plays; neither seat touches
@@ -237,7 +251,11 @@ pub(super) async fn run(
     assert_eq!(table.preview(1, 25).await.source, PreviewSource::Recorded);
     table.draw([100, 35]).await;
     assert_eq!(table.preview(1, 50).await, direct);
-    table.draw([50, 50]).await;
+    let half = table.draw([50, 50]).await;
+    let (_, _, changed) = table.receipt(half).await;
+    assert_eq!(changed.before, direct.rank);
+    assert_eq!(changed.placement_games, 10);
+    assert_eq!(table.preview(0, 50).await.placement_games, 10);
     assert_eq!(table.latest(0).await, (1095, 1));
     assert_eq!(table.latest(1).await, (1095, 1));
     // Main/side swaps arrive as the same registered multiset.
@@ -282,7 +300,7 @@ async fn rollover(table: &Table<'_>) {
     let after_cut = table.draw([33, 33]).await;
     let (_, pilot, new_version) = table.receipt(after_cut).await;
     assert_ne!(pilot.league, League::Unranked);
-    assert_eq!(new_version.placement_games, 1);
+    assert_eq!(new_version.placement_games, 10);
     assert_eq!(table.latest(0).await, (1041, 1));
     assert_eq!(table.latest(1).await, (1041, 1));
     let restored = table.draw([50, 50]).await;

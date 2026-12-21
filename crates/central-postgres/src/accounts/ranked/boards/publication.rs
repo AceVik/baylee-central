@@ -93,7 +93,7 @@ async fn publish_holders(db: &DatabaseTransaction, season: Uuid) -> Result<(), E
             UNION ALL
             SELECT d.account_id,'deck',d.format,d.version,d.elo
             FROM central_identity.ranked_deck_ratings d CROSS JOIN cutoff
-            WHERE d.season_id=$1 AND d.elo >= $2 AND d.games >= $3
+            WHERE d.season_id=$1 AND d.elo >= $2 AND d.games >= $3 - d.placement_credit
             AND d.first_at <= instant - $4::integer * interval '24 hours'
             AND d.last_at > instant - ($5::integer + 1) * interval '24 hours'
         ), track_best AS MATERIALIZED (

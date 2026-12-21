@@ -206,7 +206,7 @@ async fn verify_migrations(operator: &sea_orm::DatabaseConnection) {
             "SELECT count(*)::bigint AS value FROM seaql_migrations"
         )
         .await,
-        71
+        72
     );
 
     history_as_sea_orm_left_it(operator).await;
@@ -451,7 +451,7 @@ async fn assert_reapplied_suffix(operator: &sea_orm::DatabaseConnection) {
             "SELECT count(*)::bigint AS value FROM public.seaql_migrations"
         )
         .await,
-        71
+        72
     );
     assert_eq!(
         scalar(

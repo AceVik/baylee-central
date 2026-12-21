@@ -63,7 +63,7 @@ fn ruled(row: &QueryResult) -> Result<(i16, i16), Error> {
     let last: TimeDateTimeWithTimeZone = column(row, "last_at")?;
     let rank = rules::rank(
         column(row, "elo")?,
-        column(row, "games")?,
+        column(row, "progress")?,
         (last - first).whole_days(),
         0,
     );
@@ -83,11 +83,16 @@ pub async fn rerank(db: &DatabaseConnection, apply: bool) -> Result<Vec<Rerank>,
     let txn = db.begin().await.map_err(unavailable)?;
     let mut changes = Vec::new();
     for (track, table, key) in TABLES {
+        let progress = if track == "deck" {
+            "(LEAST(10,games)+placement_credit)"
+        } else {
+            "games"
+        };
         let rows = txn
             .query_all_raw(statement(
                 &format!(
-                    "SELECT season_id,format,account_id{key},elo,games,first_at,last_at,league,division
-                     FROM central_identity.{table} WHERE games >= $1
+                    "SELECT season_id,format,account_id{key},elo,games,{progress} AS progress,first_at,last_at,league,division
+                     FROM central_identity.{table} WHERE {progress} >= $1
                      ORDER BY season_id,format,account_id{key} FOR UPDATE"
                 ),
                 vec![rules::PLACED_AFTER.into()],

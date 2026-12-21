@@ -32,6 +32,7 @@ impl Fixture {
 }
 
 struct Career {
+    credit: i16,
     wins: i32,
     losses: i32,
     draws: i32,
@@ -43,6 +44,7 @@ struct Career {
 impl Career {
     fn fresh(now: TimeDateTimeWithTimeZone) -> Self {
         Self {
+            credit: 0,
             wins: 0,
             losses: 0,
             draws: 0,
@@ -57,6 +59,7 @@ impl Career {
 
     fn read(row: &QueryResult) -> Result<Self, Error> {
         Ok(Self {
+            credit: 0,
             wins: get(row, "wins")?,
             losses: get(row, "losses")?,
             draws: get(row, "draws")?,
@@ -67,6 +70,17 @@ impl Career {
                 division: i32::from(get::<i16>(row, "division")?),
             },
         })
+    }
+
+    fn deck(row: &QueryResult) -> Result<Self, Error> {
+        Ok(Self {
+            credit: get(row, "placement_credit")?,
+            ..Self::read(row)?
+        })
+    }
+
+    fn progress(&self) -> i32 {
+        self.games().saturating_add(i32::from(self.credit))
     }
 
     fn games(&self) -> i32 {
@@ -81,7 +95,7 @@ impl Career {
             0 => self.draws += 1,
             _ => return Err(Error::Unavailable),
         }
-        self.rank = rules::rank(elo, self.games(), (now - self.first).whole_days(), 0);
+        self.rank = rules::rank(elo, self.progress(), (now - self.first).whole_days(), 0);
         self.last = now;
         Ok(())
     }
@@ -115,7 +129,7 @@ fn published(
 ) -> Result<api::Rank, Error> {
     let rank = rules::rank(
         elo,
-        career.games(),
+        career.progress(),
         (now - career.first).whole_days(),
         (now - career.last).whole_days(),
     );
@@ -127,7 +141,7 @@ fn published(
     boards::wire_rank(
         league,
         i16::try_from(rank.division).map_err(unavailable)?,
-        career.games(),
+        career.progress(),
         champion,
     )
 }
@@ -213,7 +227,7 @@ pub(super) async fn settle(
             old_deck[other],
             seat_gap,
             seat_result,
-            decks[seat].career.games(),
+            decks[seat].career.progress(),
         );
         let deck_result =
             decks::save(tx, &fixture, seat, &mut decks[seat], deck_elo, marks[seat]).await?;
