@@ -1301,6 +1301,7 @@ pub fn area(
         Section::AdminAudit => audit::page(cx).into_any(),
         Section::AdminLegacy => legacy::page(cx).into_any(),
         Section::AdminAi => ai::page(cx).into_any(),
+        Section::AdminAiPlayer(account) => ai::player_page(cx, account).into_any(),
         Section::AdminAssistant => assistant::page(cx).into_any(),
         Section::AdminPictures => super::moderation::section(lang, worker).into_any(),
         Section::FeedbackTokens => tokens::page(cx).into_any(),

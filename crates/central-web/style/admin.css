@@ -1141,11 +1141,15 @@
   margin-block-end: var(--space-4);
 }
 
-.rt-making .admin-chips legend {
+:is(.rt-making .admin-chips, .ai-part .admin-chips, .ai-group) > legend {
   margin-block-end: var(--space-2);
   padding: 0;
   color: var(--ink);
   font: 700 1rem var(--sans);
+}
+
+:is(.ai-part .admin-chips, .ai-group) > legend {
+  font-size: var(--text-sm);
 }
 
 .admin-gw .meta {
@@ -1174,6 +1178,383 @@
 
 .ai-edit h3 {
   margin: 0;
+}
+
+/* the list at a glance: two cards beside one another where they fit, each
+   with its way to the AI's page at the foot */
+.ai-roster {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+}
+
+.ai-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.ai-card > .actions {
+  margin-block-start: auto;
+  padding-block-start: var(--space-4);
+}
+
+/* why it plays nothing, or what its runner reports */
+.ai-why {
+  margin: var(--space-3) 0 0;
+  color: var(--ink-soft);
+  font-size: var(--text-sm);
+}
+
+.ai-card[data-standing="bad"] .ai-why {
+  color: var(--bad);
+}
+
+/* the three formats' Elo, in columns that keep to one another */
+.ai-rates {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: var(--space-4) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ai-rates > li {
+  display: grid;
+  min-inline-size: 0;
+  gap: 0;
+}
+
+.ai-rate-format,
+.ai-rate-rank {
+  color: var(--ink-faint);
+  font-size: var(--text-xs);
+  overflow-wrap: anywhere;
+}
+
+.ai-rate-elo {
+  display: flex;
+  align-items: center;
+  color: var(--ink);
+  font: 700 var(--text-lg) / 1.3 var(--sans);
+}
+
+.ai-hand {
+  display: flex;
+  margin-inline-start: 0.35em;
+  color: var(--ink-faint);
+}
+
+.ai-card > .facts {
+  margin-block: 0;
+}
+
+/* a card ends at its own padding, not at the margin of its last button */
+.ai-stack .actions {
+  margin-block-end: 0;
+}
+
+/* a switch among a card's own rows starts at their edge */
+.ai-part .admin-switch {
+  padding: 0;
+}
+
+.ai-draw label {
+  white-space: nowrap;
+}
+
+.ai-hand .icon {
+  inline-size: 0.75em;
+  block-size: 0.75em;
+}
+
+/* one AI's page: a heading inside a card, with what it heads */
+.ai-part .ai-sub {
+  margin: var(--space-5) 0 var(--space-3);
+  font-size: var(--text-md);
+}
+
+.ai-mind-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.ai-mind-row > div {
+  flex: 1 1 20rem;
+}
+
+.ai-mind-row p {
+  margin: 0;
+}
+
+.ai-group {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* what an Elo typed comes to, under its field; its line stays free */
+.ai-place {
+  min-block-size: 1.5em;
+  margin: 0;
+}
+
+.ai-format + .ai-format {
+  margin-block-start: var(--space-5);
+}
+
+.ai-part .ai-format h3 {
+  margin: 0;
+  font-size: var(--text-md);
+}
+
+.ai-format > .meta {
+  margin: 0 0 var(--space-3);
+}
+
+.ai-decks {
+  margin: 0;
+  padding: 0;
+  border-block-start: 1px solid var(--edge-soft);
+  list-style: none;
+}
+
+.ai-deck {
+  padding-block: var(--space-3);
+  border-block-end: 1px solid var(--edge-soft);
+}
+
+/* name, check, draw and buttons in columns that every row shares */
+.ai-deck-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 7.5rem max-content auto;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+.ai-decks > :last-child {
+  border-block-end: 0;
+}
+
+/* a deck's and a draft's name as it is written */
+:is(.ai-deck-who, .ai-draft) h4 {
+  margin: 0;
+  color: var(--ink);
+  font: 700 var(--text-md) / 1.4 var(--sans);
+  letter-spacing: normal;
+  text-transform: none;
+  overflow-wrap: anywhere;
+}
+
+.ai-deck-head p {
+  margin: 0;
+}
+
+.ai-deck-acts {
+  display: flex;
+  gap: var(--space-2);
+  justify-content: flex-end;
+}
+
+@media (width < 60rem) {
+  .ai-deck-head {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .ai-deck-acts {
+    justify-content: flex-start;
+    grid-column: 1 / -1;
+  }
+
+  .ai-deck-head > .ai-draw {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+
+/* why the check refused a list, in the runner's own words */
+.ai-problems {
+  margin: var(--space-2) 0 0;
+  padding-inline-start: 1.2em;
+  color: var(--bad);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.ai-editor {
+  margin-block-start: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--edge-soft);
+  border-radius: var(--radius-md);
+}
+
+/* a list as text, and a list as cards */
+.ai-text {
+  inline-size: 100%;
+  min-block-size: 8rem;
+  resize: vertical;
+}
+
+.ai-text[translate="no"] {
+  font-family: var(--mono);
+  font-size: var(--text-sm);
+}
+
+.ai-said {
+  min-block-size: 1.5em;
+  margin: 0;
+}
+
+.ai-list {
+  margin-block-start: var(--space-4);
+}
+
+.ai-cards {
+  columns: 15rem;
+  column-gap: var(--space-5);
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  font-size: var(--text-sm);
+  list-style: none;
+}
+
+.ai-cards > li {
+  break-inside: avoid;
+}
+
+/* the ready-made decks: one selection that scrolls in itself */
+.ai-ready-list {
+  max-block-size: 22rem;
+  margin-block-start: var(--space-3);
+  overflow: auto;
+}
+
+.ai-ready-list > .field-label {
+  margin: 0 0 var(--space-2);
+  font: 700 var(--text-sm) var(--sans);
+}
+
+.ai-picks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  gap: 0 var(--space-5);
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  list-style: none;
+}
+
+.ai-pick {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+.ai-pick .check {
+  flex: 1;
+  align-items: center;
+  min-inline-size: 0;
+}
+
+.ai-pick label {
+  display: flex;
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+
+/* versions of a deck and of a prompt, newest first */
+.ai-versions {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ai-version {
+  padding-block: var(--space-3);
+  border-block-start: 1px solid var(--edge-soft);
+}
+
+.ai-version-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.ai-version-head > p:first-child {
+  flex: 1 1 14rem;
+}
+
+.ai-version-head p {
+  margin: 0;
+}
+
+.ai-moves {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-4);
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  font-size: var(--text-sm);
+  list-style: none;
+}
+
+.ai-gone {
+  color: var(--bad);
+}
+
+.ai-come {
+  color: var(--ok);
+}
+
+.ai-note {
+  margin: var(--space-2) 0 0;
+  padding-inline-start: var(--space-3);
+  border-inline-start: 0.2rem solid var(--edge-soft);
+  color: var(--ink-soft);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* what the assistant said, and its drafts, each a card with its own buttons */
+#ai-drafts-answer > .ai-said {
+  max-inline-size: 70ch;
+  margin-block-start: var(--space-4);
+}
+
+.ai-drafts {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ai-draft {
+  padding: var(--space-4);
+  border: 1px solid var(--edge-soft);
+  border-radius: var(--radius-md);
+}
+
+.ai-draft h4 {
+  margin-block-end: var(--space-2);
+}
+
+.ai-draft .actions {
+  margin-block-start: var(--space-3);
+}
+
+.ai-behind {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.ai-behind[hidden] {
+  display: none;
 }
 
 /* ---- A change: its confirmation in the card of what it changes ------------ */

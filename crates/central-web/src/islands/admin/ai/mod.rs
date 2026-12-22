@@ -1,50 +1,57 @@
 //! `/{lang}/account/admin/ai`: the AI players (`docs/ai-players.md` §1,
-//! §5). Each is listed with whether it is on, its live matches, its games
-//! today, its offers and its runner's last sign-in
-//! (`AdminRequest::AiPlayers`). An administrator creates one
-//! (`CreateAiPlayer`: a new account without a password, switched off; its
-//! kind is chosen with the mark it wears beside its name), changes its
-//! label, limits and name (`SetAiPlayer`; the
-//! kind and the profile stay), switches it on and off (`SetAiEnabled`),
-//! removes it before its first match (`RemoveAiPlayer`), sets what holds
-//! for every AI (`AiSettings`, `SetAiSettings`) and stops them all at once
-//! (`StopAllAi`). The runner tokens are `ai_tokens`'s part of the page.
+//! §5, §11). The list shows each at a glance (`roster`) and leads to its own
+//! page (`one`), where its decks, its ratings, its prompt and its limits are
+//! changed. Here an administrator creates one (`create`), sets what holds
+//! for every AI (`AiSettings`, `SetAiSettings`), stops them all at once
+//! (`StopAllAi`) and makes the runners' tokens (`tokens`).
 //!
-//! A button's change goes through its confirmation (`common::Flow`); a
-//! form's is checked by Central's own rules before anything is sent, and
-//! asks for the password once more where Central needs a sign-in less than
-//! 30 minutes old (`AdminRequest::fresh`). Switching off, stopping every AI
-//! and revoking a runner token need none.
+//! A button's change goes through its confirmation (`common::Flow`, on one
+//! AI's page and for a new AI `act`); a form's is checked by Central's own
+//! rules before anything is sent, and asks for the password once more where
+//! Central needs a sign-in less than 30 minutes old
+//! (`AdminRequest::fresh`). Switching off, stopping every AI and revoking a
+//! runner token need none.
 
 use std::sync::Arc;
 
 use central_api::Token;
+use central_api::admin::ai::{AiAdmin, AiAdminAnswer, AiSetup};
 use central_api::admin::{AdminAiPlayer, AdminAnswer, AdminRequest, AiSettings};
 use central_api::ai_runner::AiRunnerTokenInfo;
 use central_api::ranked::Format;
-use central_api::ranked::ai::{AiBadge, AiKind, MAX_CAROUSEL_GAMES, MAX_GAMES, MAX_GLOBAL_SEATS};
+use central_api::ranked::ai::{AiKind, MAX_CAROUSEL_GAMES, MAX_GLOBAL_SEATS};
 use central_api::wire::{Request, Response};
 use leptos::prelude::*;
 
 use super::Listing;
 use super::common::{self, Asked, Came, Change, Cx, Flow, Note};
 use super::parts::{self, Figure, Tone};
-use crate::data::id_hex;
 use crate::islands::account::when;
 use crate::islands::auth::{Problem, problem_text};
 use crate::islands::central::{Failure, call};
 use crate::islands::chat::glyph;
-use crate::islands::choice::{self, Choice, Chooser};
 use crate::islands::field::{self, Labelled};
 use crate::islands::focus;
 use crate::islands::number::{self, Number};
-use crate::islands::ui::ai_badge::{ai_badge, kind_glyph, kind_key, kind_text};
 use crate::words::{self, Lang};
 
+mod act;
+mod create;
+mod decks;
+mod drafts;
 mod fields;
+mod one;
+mod rating;
+mod roster;
+mod rules;
+mod standing;
 mod tokens;
 
-use fields::{Fields, SettingsFields};
+use act::{Acts, Place};
+use create::{Create, Draft};
+use drafts::Drafting;
+use fields::SettingsFields;
+pub use one::page as player_page;
 use tokens::TokenFields;
 
 /// The most games a day a form takes: an AI player's, and the matches
@@ -63,10 +70,6 @@ const KINDS: [AiKind; 3] = [AiKind::House, AiKind::Model, AiKind::Net];
 /// Which of the page's forms a step belongs to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Which {
-    /// The new AI player's.
-    Create,
-    /// The change of the AI player with this account.
-    Edit([u8; 16]),
     /// The settings for every AI.
     Settings,
     /// The new runner token's.
@@ -77,9 +80,6 @@ impl Which {
     /// Its part of element ids.
     fn key(self) -> String {
         match self {
-            Which::Create => "new".to_owned(),
-            // one AI player is changed at a time
-            Which::Edit(_) => "edit".to_owned(),
             Which::Settings => "settings".to_owned(),
             Which::Token => "token".to_owned(),
         }
@@ -106,11 +106,10 @@ struct Made {
 /// What a failed form means before it is explained: `None` for Central's
 /// refusal, explained by what stands afterwards. An answer that did not
 /// arrive is no refusal: the change may have been made.
-fn at_form(which: Which, failure: Failure) -> Option<Came> {
+fn at_form(failure: Failure) -> Option<Came> {
     match failure {
         Failure::Rejected => None,
         Failure::Busy => Some(Came::Other(Problem::Busy)),
-        Failure::Conflict if which == Which::Create => Some(Came::Taken),
         Failure::Conflict | Failure::Forbidden => Some(Came::Other(Problem::Failed)),
         Failure::Unavailable | Failure::Malformed | Failure::Network => Some(Came::Lost),
     }
@@ -120,7 +119,6 @@ fn at_form(which: Which, failure: Failure) -> Option<Came> {
 /// password, says nobody is signed in, or says it was made.
 fn form_text(lang: Lang, which: Which, came: Came) -> Option<&'static str> {
     match (which, came) {
-        (_, Came::Taken) => Some(words::ai_tag_taken(lang)),
         (Which::Token, Came::Other(Problem::Busy)) => Some(words::ai_token_full(lang)),
         (Which::Token, Came::Lost) => Some(words::ai_token_lost(lang)),
         (_, Came::Lost) => Some(words::admin_change_lost(lang)),
@@ -130,16 +128,11 @@ fn form_text(lang: Lang, which: Which, came: Came) -> Option<&'static str> {
 
 /// Sends a form's `request`, once, after `AccountSummary` said it may be;
 /// `proven` where the password was proven just now.
-async fn send(
-    which: Which,
-    request: AdminRequest,
-    own: [u8; 16],
-    proven: bool,
-) -> Result<Response, Came> {
+async fn send(request: AdminRequest, own: [u8; 16], proven: bool) -> Result<Response, Came> {
     common::may_send(own, proven).await?;
     match call(&Request::Admin { request }).await {
         Ok(response) => Ok(response),
-        Err(failure) => match at_form(which, failure) {
+        Err(failure) => match at_form(failure) {
             Some(came) => Err(came),
             None => Err(common::refused(own, proven).await),
         },
@@ -150,7 +143,9 @@ async fn send(
 #[derive(Clone, Copy)]
 struct Page {
     cx: Cx,
-    players: RwSignal<Vec<AdminAiPlayer>>,
+    players: RwSignal<Vec<(AdminAiPlayer, AiSetup)>>,
+    /// The minds the runners named, for a new AI.
+    minds: RwSignal<Vec<String>>,
     settings: RwSignal<Option<(AiSettings, Option<i64>)>>,
     tokens: RwSignal<Vec<AiRunnerTokenInfo>>,
     listing: RwSignal<Listing>,
@@ -162,9 +157,10 @@ struct Page {
     wrong: RwSignal<Option<(Which, &'static str)>>,
     /// A form is on its way: nothing else is sent.
     busy: StoredValue<bool>,
-    new: RwSignal<Fields>,
-    /// The AI player being changed, and its fields.
-    edit: RwSignal<Option<([u8; 16], Fields)>>,
+    new: RwSignal<Draft>,
+    /// The new AI's change and the drafts', apart from the other forms'.
+    acts: Acts,
+    drafting: Drafting,
     set: RwSignal<SettingsFields>,
     token: RwSignal<TokenFields>,
     /// The runner token just made, shown once.
@@ -189,8 +185,15 @@ impl Page {
                 return;
             }
             let ok = match read {
-                Ok((players, settings, changed_at, tokens)) => {
+                Ok(Read {
+                    players,
+                    minds,
+                    settings,
+                    changed_at,
+                    tokens,
+                }) => {
                     self.players.set(players);
+                    self.minds.set(minds);
                     if refill || self.settings.get_untracked().is_none() {
                         self.set.set(SettingsFields::of(&settings));
                     }
@@ -222,27 +225,7 @@ impl Page {
     /// field.
     fn request(self, which: Which) -> Result<AdminRequest, (&'static str, String)> {
         let lang = self.cx.lang;
-        let field = |name: &str| format!("#ai-{}-{name}", which.key());
         match which {
-            Which::Create => {
-                let fields = self.new.get_untracked();
-                let settings = fields
-                    .settings(lang)
-                    .map_err(|(text, at)| (text, field(at)))?;
-                let tag = fields
-                    .tag()
-                    .map_err(|()| (words::ai_invalid_tag(lang), field("tag")))?;
-                Ok(AdminRequest::CreateAiPlayer { settings, tag })
-            }
-            Which::Edit(account) => {
-                let Some((_, fields)) = self.edit.get_untracked() else {
-                    return Err((problem_text(lang, Problem::Failed), field("name")));
-                };
-                let settings = fields
-                    .settings(lang)
-                    .map_err(|(text, at)| (text, field(at)))?;
-                Ok(AdminRequest::SetAiPlayer { account, settings })
-            }
             Which::Settings => {
                 let settings = self
                     .set
@@ -280,10 +263,10 @@ impl Page {
         leptos::task::spawn_local(async move {
             let sent = match password {
                 Some(password) => match common::prove(own, &worker, password).await {
-                    Ok(()) => send(which, request, own, true).await,
+                    Ok(()) => send(request, own, true).await,
                     Err(came) => Err(came),
                 },
-                None => send(which, request, own, false).await,
+                None => send(request, own, false).await,
             };
             self.ended(which, sent);
         });
@@ -298,13 +281,7 @@ impl Page {
         self.busy.set_value(false);
         let lang = self.cx.lang;
         let sent = sent.and_then(|response| match (which, response) {
-            (
-                Which::Create,
-                Response::Admin {
-                    answer: AdminAnswer::AiPlayerCreated { .. },
-                },
-            )
-            | (Which::Edit(_) | Which::Settings, Response::Done) => Ok(None),
+            (Which::Settings, Response::Done) => Ok(None),
             (
                 Which::Token,
                 Response::Admin {
@@ -318,14 +295,6 @@ impl Page {
             Ok(token) => {
                 self.stage.set(Stage::Idle);
                 let done = match which {
-                    Which::Create => {
-                        self.new.set(Fields::fresh());
-                        words::ai_created_done(lang)
-                    }
-                    Which::Edit(_) => {
-                        self.edit.set(None);
-                        words::ai_saved(lang)
-                    }
                     Which::Settings => words::ai_settings_saved(lang),
                     Which::Token => {
                         let name = self.token.get_untracked().name.trim().to_owned();
@@ -380,51 +349,7 @@ impl Page {
     fn forget(self) {
         let _ = self.shown.try_set(None);
         let _ = self.password.try_set(String::new());
-    }
-
-    /// "Switch on" or "Switch off": its confirmation.
-    fn switch(self, player: &AdminAiPlayer, enabled: bool) {
-        let lang = self.cx.lang;
-        let name = name_of(player);
-        let (title, text, action) = if enabled {
-            (
-                words::ai_on_title(lang, &name),
-                words::ai_on_text(lang),
-                words::ai_switch_on(lang),
-            )
-        } else {
-            (
-                words::ai_off_title(lang, &name),
-                words::ai_off_text(lang),
-                words::ai_switch_off(lang),
-            )
-        };
-        self.flow.ask(Asked {
-            change: Change::AiEnabled {
-                account: player.account,
-                enabled,
-            },
-            title,
-            text: text.to_owned(),
-            action,
-            danger: !enabled,
-            from: format!("#ai-switch-{}", id_hex(&player.account)),
-        });
-    }
-
-    /// "Remove": its confirmation.
-    fn remove(self, player: &AdminAiPlayer) {
-        let lang = self.cx.lang;
-        self.flow.ask(Asked {
-            change: Change::RemoveAi {
-                account: player.account,
-            },
-            title: words::ai_remove_title(lang, &name_of(player)),
-            text: words::ai_remove_text(lang).to_owned(),
-            action: words::ai_remove(lang),
-            danger: true,
-            from: format!("#ai-remove-{}", id_hex(&player.account)),
-        });
+        self.acts.forget();
     }
 
     /// "Stop every AI": its confirmation.
@@ -439,31 +364,36 @@ impl Page {
             from: "#ai-stop-all".to_owned(),
         });
     }
+}
 
-    /// "Change": the AI player's form opens in its card.
-    fn change(self, player: &AdminAiPlayer) {
-        if self.busy.get_value() {
-            return;
-        }
-        self.wrong.set(None);
-        self.stage.set(Stage::Idle);
-        self.edit.set(Some((player.account, Fields::of(player))));
-        focus::after_render("#ai-edit-name");
+/// What the page shows, read together.
+struct Read {
+    players: Vec<(AdminAiPlayer, AiSetup)>,
+    minds: Vec<String>,
+    settings: AiSettings,
+    changed_at: Option<i64>,
+    tokens: Vec<AiRunnerTokenInfo>,
+}
+
+/// Asks Central how AI players play, a read.
+async fn ask(request: AiAdmin) -> Result<AiAdminAnswer, common::Unread> {
+    match common::read(AdminRequest::Ai { request }).await? {
+        AdminAnswer::Ai { reply } => Ok(reply),
+        _ => Err(common::Unread::Other(Problem::Failed)),
     }
 }
 
-/// Reads what the page shows: the AI players, the settings, the tokens.
-async fn read_all() -> Result<
-    (
-        Vec<AdminAiPlayer>,
-        AiSettings,
-        Option<i64>,
-        Vec<AiRunnerTokenInfo>,
-    ),
-    common::Unread,
-> {
+/// Reads what the page shows: the AI players with their setups, the minds,
+/// the settings and the tokens.
+async fn read_all() -> Result<Read, common::Unread> {
     let unexpected = common::Unread::Other(Problem::Failed);
     let AdminAnswer::AiPlayers { players } = common::read(AdminRequest::AiPlayers).await? else {
+        return Err(unexpected);
+    };
+    let AiAdminAnswer::Setups { mut setups } = ask(AiAdmin::Setups).await? else {
+        return Err(unexpected);
+    };
+    let AiAdminAnswer::Choices { minds, .. } = ask(AiAdmin::Choices).await? else {
         return Err(unexpected);
     };
     let AdminAnswer::AiSettings {
@@ -477,7 +407,53 @@ async fn read_all() -> Result<
     else {
         return Err(unexpected);
     };
-    Ok((players, settings, changed_at, tokens))
+    // one created or removed between the two reads waits for the next
+    let players = players
+        .into_iter()
+        .filter_map(|player| {
+            let at = setups
+                .iter()
+                .position(|setup| setup.account == player.account)?;
+            Some((player, setups.swap_remove(at)))
+        })
+        .collect();
+    Ok(Read {
+        players,
+        minds: minds.into_iter().map(|mind| mind.profile).collect(),
+        settings,
+        changed_at,
+        tokens,
+    })
+}
+
+/// One AI's own page.
+fn one_path(lang: Lang, account: &[u8; 16]) -> String {
+    format!(
+        "/{}/{}/{}",
+        lang.code(),
+        crate::data::Section::AdminAi.slug(),
+        crate::data::id_hex(account)
+    )
+}
+
+/// A count as the language writes it.
+fn count(lang: Lang, count: usize) -> String {
+    words::number(lang, u64::try_from(count).unwrap_or(u64::MAX))
+}
+
+/// Who made a version: the model, this administrator, another one by the
+/// end of its id, or the operator.
+fn author(lang: Lang, own: &[u8; 16], by: Option<[u8; 16]>, by_model: bool) -> AnyView {
+    match by {
+        _ if by_model => words::ai_by_model(lang).into_any(),
+        Some(by) if by == *own => words::ai_by_you(lang).into_any(),
+        Some(by) => {
+            let end = common::id_end(&by);
+            view! { <a href=common::user_path(lang, &by)><code translate="no">{end}</code></a> }
+                .into_any()
+        }
+        None => words::admin_audit_operator(lang).into_any(),
+    }
 }
 
 /// An AI player as the page names it: its handle, else the end of its id.
@@ -561,319 +537,23 @@ fn idle(p: &Page, which: Which) -> impl Fn() -> bool + Send + Sync + 'static {
     move || !matches!(p.stage.get(), Stage::Password(at) | Stage::Working(at) if at == which)
 }
 
-/// What only a new AI player chooses: its tag, which stands beside its
-/// name, and its kind beside its profile.
-fn chosen_view(p: &Page) -> (AnyView, AnyView) {
-    let p = *p;
-    let lang = p.cx.lang;
-    let tag = Labelled {
-        id: "ai-new-tag",
-        label: words::ai_tag(lang),
-        hint: Some(words::ai_tag_hint(lang)),
-        mark: glyph::HASH,
-        auto: "off",
-        max: "9",
-    };
-    let profile = Labelled {
-        id: "ai-new-profile",
-        label: words::ai_profile(lang),
-        hint: Some(words::ai_profile_hint(lang)),
-        mark: glyph::BOT,
-        auto: "off",
-        max: "61",
-    };
-    // each kind with the mark it wears beside an AI player's name
-    let kinds = KINDS
-        .into_iter()
-        .map(|kind| Choice {
-            value: kind_key(kind).into(),
-            label: kind_text(lang, kind).into(),
-            mark: kind_glyph(kind),
-        })
-        .collect();
-    let choose = move |typed: String| {
-        let chosen = KINDS
-            .into_iter()
-            .find(|kind| kind_key(*kind) == typed)
-            .unwrap_or(AiKind::House);
-        p.new.update(|fields| {
-            // the profile's family follows the kind while it is all there is
-            let family = |kind: AiKind| format!("{}:", kind.as_str().unwrap_or("house"));
-            if fields.profile == family(fields.kind) || fields.profile.is_empty() {
-                fields.profile = family(chosen);
-            }
-            fields.kind = chosen;
-        });
-    };
-    let kind = Chooser {
-        id: "ai-new-kind".into(),
-        label: words::ai_kind(lang),
-        hint: Some(words::ai_kind_hint(lang)),
-    };
-    let tag = field::labelled(
-        lang,
-        tag,
-        move || p.new.with(|f| f.tag.clone()),
-        move |value| p.new.update(|f| f.tag = value),
-    );
-    let mind = view! {
-        <div class="admin-pair">
-            {choice::field(lang, kind, kinds, move || p.new.with(|f| kind_key(f.kind).to_owned()), choose)}
-            {field::labelled(lang, profile, move || p.new.with(|f| f.profile.clone()), move |value| p.new.update(|f| f.profile = value))}
-        </div>
-    };
-    (tag.into_any(), mind.into_any())
-}
-
-/// An AI player's fields: the new one's (`edit: None`) or the one being
-/// changed, whose kind and profile stay.
-fn fields_view(p: &Page, which: Which) -> impl IntoView + use<> {
-    let p = *p;
-    let lang = p.cx.lang;
-    let key = which.key();
-    let get = move || match which {
-        Which::Edit(_) => p
-            .edit
-            .with(|edit| edit.as_ref().map(|(_, fields)| fields.clone()))
-            .unwrap_or_else(Fields::fresh),
-        _ => p.new.get(),
-    };
-    let put = move |change: &dyn Fn(&mut Fields)| match which {
-        Which::Edit(_) => p.edit.update(|edit| {
-            if let Some((_, fields)) = edit {
-                change(fields);
-            }
-        }),
-        _ => p.new.update(|fields| change(fields)),
-    };
-    let creating = which == Which::Create;
-    let id = |new: &'static str, edit: &'static str| if creating { new } else { edit };
-    let name = Labelled {
-        id: id("ai-new-name", "ai-edit-name"),
-        label: words::ai_name(lang),
-        hint: Some(words::ai_name_hint(lang)),
-        mark: glyph::ID_CARD,
-        auto: "off",
-        max: "16",
-    };
-    let label = Labelled {
-        id: id("ai-new-label", "ai-edit-label"),
-        label: words::ai_label(lang),
-        hint: Some(words::ai_label_hint(lang)),
-        mark: glyph::PENCIL,
-        auto: "off",
-        max: "80",
-    };
-    let fixed = (!creating).then(|| {
-        let fields = get();
-        view! {
-            <dl class="facts">
-                <dt>{words::ai_kind(lang)}</dt>
-                <dd>{kind_text(lang, fields.kind)}</dd>
-                <dt>{words::ai_profile(lang)}</dt>
-                <dd><code translate="no">{fields.profile}</code></dd>
-            </dl>
-            <p class="meta">{words::ai_edit_lead(lang)}</p>
-        }
-    });
-    let games = Number {
-        id: format!("ai-{key}-games").into(),
-        label: words::ai_max_games(lang),
-        hint: None,
-        mark: glyph::LAYERS,
-        min: 1,
-        max: u64::from(MAX_GAMES),
-    };
-    let daily = Number {
-        id: format!("ai-{key}-daily").into(),
-        label: words::ai_daily_games(lang),
-        hint: Some(words::ai_daily_games_hint(lang)),
-        mark: glyph::CALENDAR,
-        min: 0,
-        max: DAILY_MOST,
-    };
-    let get_name = get;
-    let get_label = get;
-    let get_games = get;
-    let get_daily = get;
-    let name = field::labelled(
-        lang,
-        name,
-        move || get_name().name,
-        move |value| put(&move |f: &mut Fields| f.name.clone_from(&value)),
-    );
-    // a new one's name stands beside its tag, its kind beside its profile
-    let who = if creating {
-        let (tag, mind) = chosen_view(&p);
-        view! {
-            <div class="admin-pair">{name}{tag}</div>
-            {mind}
-        }
-        .into_any()
-    } else {
-        name.into_any()
-    };
-    view! {
-        {fixed}
-        {who}
-        {field::labelled(lang, label, move || get_label().label, move |value| put(&move |f: &mut Fields| f.label.clone_from(&value)))}
-        <div class="ai-numbers">
-            {number::field(lang, games, move || get_games().max_games, move |value| put(&move |f: &mut Fields| f.max_games.clone_from(&value)))}
-            {number::field(lang, daily, move || get_daily().daily, move |value| put(&move |f: &mut Fields| f.daily.clone_from(&value)))}
-        </div>
-    }
-}
-
 /// The new AI player's card.
 fn create_view(p: &Page) -> impl IntoView + use<> {
     let p = *p;
     let lang = p.cx.lang;
-    let which = Which::Create;
+    let minds = p.minds;
+    let form = Create {
+        lang,
+        acts: p.acts,
+        draft: p.new,
+        minds: Signal::derive(move || minds.get()),
+        copied: Signal::derive(|| None),
+    };
     view! {
         <section class="card rt-making" aria-labelledby="ai-new-title">
             {parts::head(glyph::USER_PLUS, "ai-new-title", words::ai_new(lang))}
-            <form class="form" method="post" novalidate=true on:submit=move |event: leptos::ev::SubmitEvent| {
-                event.prevent_default();
-                p.submit(which, None);
-            }>
-                {fields_view(&p, which)}
-                {wrong_line(&p, which)}
-                <p class="actions" hidden=move || !idle(&p, which)()>
-                    <button type="submit" class="button primary" id="ai-submit-new">{glyph::glyph(glyph::PLUS)}<span>{words::ai_create(lang)}</span></button>
-                </p>
-            </form>
-            {password_step(&p, which, words::ai_create(lang))}
+            {create::form(form)}
         </section>
-    }
-}
-
-/// What an AI player is, and what it does now.
-fn facts_view(lang: Lang, player: &AdminAiPlayer) -> impl IntoView + use<> {
-    let daily = player.settings.daily_games.map_or_else(
-        || words::ai_daily_none(lang).to_owned(),
-        |games| words::number(lang, u64::from(games)),
-    );
-    let offers = if player.offers.is_empty() {
-        words::ai_offers_none(lang).to_owned()
-    } else {
-        player
-            .offers
-            .iter()
-            .map(|format| format_name(*format))
-            .collect::<Vec<_>>()
-            .join(" · ")
-    };
-    let signed_in = player
-        .last_sign_in
-        .map_or_else(|| words::ai_never(lang).to_owned(), |at| when(lang, at));
-    view! {
-        <dl class="facts">
-            <dt>{words::ai_kind(lang)}</dt>
-            <dd>{kind_text(lang, player.settings.kind)}</dd>
-            <dt>{words::ai_profile(lang)}</dt>
-            <dd><code translate="no">{player.settings.profile.clone()}</code></dd>
-            <dt>{words::ai_max_games(lang)}</dt>
-            <dd class="num">{words::number(lang, u64::from(player.settings.max_games))}</dd>
-            <dt>{words::ai_daily_games(lang)}</dt>
-            <dd class="num">{daily}</dd>
-            <dt>{words::ai_live(lang)}</dt>
-            <dd class="num">{words::number(lang, u64::from(player.live_matches))}</dd>
-            <dt>{words::ai_today(lang)}</dt>
-            <dd class="num">{words::number(lang, u64::from(player.games_today))}</dd>
-            <dt>{words::ai_offers(lang)}</dt>
-            <dd translate="no">{offers}</dd>
-            <dt>{words::ai_last_sign_in(lang)}</dt>
-            <dd>{signed_in}</dd>
-            <dt>{words::admin_created(lang)}</dt>
-            <dd>{when(lang, player.set_at)}</dd>
-        </dl>
-    }
-}
-
-/// The form that changes the AI player `account`, in its card.
-fn edit_view(p: &Page, account: [u8; 16]) -> impl IntoView + use<> {
-    let p = *p;
-    let lang = p.cx.lang;
-    let which = Which::Edit(account);
-    view! {
-        <form class="form ai-edit" method="post" novalidate=true aria-labelledby="ai-edit-title"
-            on:submit=move |event: leptos::ev::SubmitEvent| {
-                event.prevent_default();
-                p.submit(which, None);
-            }>
-            <h3 id="ai-edit-title" tabindex="-1">{words::ai_edit_title(lang)}</h3>
-            {fields_view(&p, which)}
-            {wrong_line(&p, which)}
-            <p class="actions" hidden=move || !idle(&p, which)()>
-                <button type="submit" class="button" id=format!("ai-submit-{}", which.key())>{words::ai_save(lang)}</button>
-                <button type="button" class="button quiet" on:click=move |_| {
-                    p.edit.set(None);
-                    p.wrong.set(None);
-                    focus::after_render(format!("#ai-change-{}", id_hex(&account)));
-                }>{words::admin_back(lang)}</button>
-            </p>
-        </form>
-        {password_step(&p, which, words::ai_save(lang))}
-    }
-}
-
-/// An AI player's card: its state, its numbers and its changes.
-fn card(p: &Page, player: &AdminAiPlayer) -> impl IntoView + use<> {
-    let p = *p;
-    let lang = p.cx.lang;
-    let account = player.account;
-    let key = id_hex(&account);
-    let heading = format!("ai-player-{key}");
-    let badge = AiBadge {
-        kind: player.settings.kind,
-        label: player.settings.label.clone(),
-    };
-    let (state, tone) = if player.enabled {
-        (words::ai_on(lang), "ok")
-    } else {
-        (words::ai_off(lang), "off")
-    };
-    let enabled = player.enabled;
-    let switched = player.clone();
-    let removed = player.clone();
-    let changed = player.clone();
-    let (switch_class, switch_label) = if enabled {
-        ("button danger", words::ai_switch_off(lang))
-    } else {
-        ("button", words::ai_switch_on(lang))
-    };
-    // a memo: typing in the form changes its fields, and must not draw it again
-    let editing = Memo::new(move |_| {
-        p.edit
-            .with(|edit| edit.as_ref().is_some_and(|(at, _)| *at == account))
-    });
-    let edit_form = move || editing.get().then(|| edit_view(&p, account));
-    view! {
-        <li class="card admin-gw" data-standing=tone>
-            <div class="admin-gw-head">
-                <div class="admin-gw-who">
-                    <h3 class="admin-gw-name" id=heading.clone() tabindex="-1">
-                        <a href=common::user_path(lang, &account)><bdi translate="no">{name_of(player)}</bdi></a>
-                    </h3>
-                    <p class="pills">{ai_badge(lang, &badge)}</p>
-                </div>
-                <p class="pills"><span class=format!("pill {tone}")>{state}</span></p>
-            </div>
-            {facts_view(lang, player)}
-            <p class="actions" hidden=move || editing.get()>
-                <button type="button" class=switch_class id=format!("ai-switch-{key}") aria-describedby=heading.clone()
-                    on:click=move |_| p.switch(&switched, !enabled)>{switch_label}</button>
-                <button type="button" class="button quiet" id=format!("ai-change-{key}") aria-describedby=heading.clone()
-                    on:click=move |_| p.change(&changed)>{glyph::glyph(glyph::PENCIL)}<span>{words::ai_change(lang)}</span></button>
-                <button type="button" class="button danger" id=format!("ai-remove-{key}") aria-describedby=heading
-                    on:click=move |_| p.remove(&removed)>{glyph::glyph(glyph::TRASH_2)}<span>{words::ai_remove(lang)}</span></button>
-            </p>
-            {edit_form}
-            {p.flow.panel(move |change| matches!(
-                change,
-                Change::AiEnabled { account: at, .. } | Change::RemoveAi { account: at } if *at == account
-            ))}
-        </li>
     }
 }
 
@@ -1011,11 +691,14 @@ fn players_view(p: &Page) -> impl IntoView + use<> {
         if players.is_empty() {
             return parts::empty(glyph::BOT, words::ai_none(lang));
         }
-        let count = words::number(lang, u64::try_from(players.len()).unwrap_or(u64::MAX));
-        let cards = players.iter().map(|player| card(&p, player)).collect_view();
+        let count = count(lang, players.len());
+        let cards = players
+            .iter()
+            .map(|(player, setup)| roster::card(lang, player, setup))
+            .collect_view();
         view! {
             <p class="meta" role="status">{words::admin_count(lang, &count)}</p>
-            <ul class="admin-gws" id="ai-players">{cards}</ul>
+            <ul class="admin-gws ai-roster" id="ai-players">{cards}</ul>
         }
         .into_any()
     }
@@ -1032,12 +715,12 @@ fn figures_view(p: &Page) -> impl IntoView + use<> {
             let sum = |of: fn(&AdminAiPlayer) -> u32| {
                 players
                     .iter()
-                    .map(|player| u64::from(of(player)))
+                    .map(|(player, _)| u64::from(of(player)))
                     .sum::<u64>()
             };
             (
                 u64::try_from(players.len()).unwrap_or(u64::MAX),
-                u64::try_from(players.iter().filter(|player| player.enabled).count())
+                u64::try_from(players.iter().filter(|(player, _)| player.enabled).count())
                     .unwrap_or(u64::MAX),
                 sum(|player| player.live_matches),
                 sum(|player| player.games_today),
@@ -1136,6 +819,7 @@ fn results(p: &Page) -> impl IntoView + use<> {
                 {parts::head(glyph::BOT, "ai-players-title", words::ai_players(lang))}
                 {players_view(&p)}
             </section>
+            {drafts::section(&p.drafting)}
             {create_view(&p)}
             {settings_view(&p)}
             {tokens::section(&p)}
@@ -1154,9 +838,24 @@ pub fn page(cx: Cx) -> impl IntoView {
             p.read(change == Change::StopAllAi, Some(came));
         }
     });
+    let created = Callback::new(move |(at, came, _): (Place, Came, Option<AdminAnswer>)| {
+        if let Some(Some(p)) = ended.try_get_value() {
+            match at {
+                Place::Draft(number) if came == Came::Done => {
+                    p.drafting.made(number);
+                }
+                Place::Create if came == Came::Done => p.new.set(Draft::fresh()),
+                _ => {}
+            }
+            p.read(false, Some(came));
+        }
+    });
+    let players = RwSignal::new(Vec::new());
+    let acts = Acts::new(cx, note, created);
     let p = Page {
         cx,
-        players: RwSignal::new(Vec::new()),
+        players,
+        minds: RwSignal::new(Vec::new()),
         settings: RwSignal::new(None),
         tokens: RwSignal::new(Vec::new()),
         listing: RwSignal::new(Listing::Loading),
@@ -1165,8 +864,9 @@ pub fn page(cx: Cx) -> impl IntoView {
         password: RwSignal::new(String::new()),
         wrong: RwSignal::new(None),
         busy: StoredValue::new(false),
-        new: RwSignal::new(Fields::fresh()),
-        edit: RwSignal::new(None),
+        new: RwSignal::new(Draft::fresh()),
+        acts,
+        drafting: Drafting::new(cx, None, acts, players.into()),
         set: RwSignal::new(SettingsFields::default()),
         token: RwSignal::new(TokenFields::default()),
         shown: RwSignal::new(None),
@@ -1174,7 +874,10 @@ pub fn page(cx: Cx) -> impl IntoView {
     };
     ended.set_value(Some(p));
     // Effects run in the browser only.
-    Effect::new(move |_| p.read(true, None));
+    Effect::new(move |_| {
+        p.read(true, None);
+        p.drafting.look();
+    });
     #[cfg(target_arch = "wasm32")]
     {
         let away = window_event_listener_untyped("pagehide", move |_| p.forget());
@@ -1197,42 +900,32 @@ pub fn page(cx: Cx) -> impl IntoView {
 
 #[cfg(test)]
 mod tests {
+    use super::fields::Fields;
     use super::*;
 
-    fn typed() -> Fields {
-        Fields {
-            name: "KI-Haus-Expert".into(),
-            label: "Haus-KI · Expert".into(),
-            profile: "house:expert".into(),
-            ..Fields::fresh()
-        }
-    }
-
-    /// A taken tag, a full table and a lost answer each have their words;
+    /// A full table and a lost answer each have their words;
     /// Central's refusal is explained, never said as it came.
     #[test]
     fn what_a_failed_form_means() {
         for failure in [Failure::Unavailable, Failure::Malformed, Failure::Network] {
-            assert_eq!(at_form(Which::Create, failure), Some(Came::Lost));
+            assert_eq!(at_form(failure), Some(Came::Lost));
         }
-        assert_eq!(at_form(Which::Create, Failure::Rejected), None);
-        assert_eq!(at_form(Which::Create, Failure::Conflict), Some(Came::Taken));
+        assert_eq!(at_form(Failure::Rejected), None);
         assert_eq!(
-            at_form(Which::Settings, Failure::Conflict),
+            at_form(Failure::Conflict),
             Some(Came::Other(Problem::Failed))
         );
         for lang in Lang::ALL {
-            let taken = form_text(lang, Which::Create, Came::Taken);
             let full = form_text(lang, Which::Token, Came::Other(Problem::Busy));
             let lost = form_text(lang, Which::Token, Came::Lost);
             let changed = form_text(lang, Which::Settings, Came::Lost);
-            let texts = [taken, full, lost, changed];
+            let texts = [full, lost, changed];
             for (at, text) in texts.iter().enumerate() {
                 assert!(text.is_some_and(|text| !text.is_empty()), "{lang:?}");
                 assert!(!texts[..at].contains(text), "{lang:?}: {text:?}");
             }
             for came in [Came::Password, Came::SignedOut, Came::Done] {
-                assert_eq!(form_text(lang, Which::Create, came), None);
+                assert_eq!(form_text(lang, Which::Settings, came), None);
             }
         }
     }
@@ -1243,28 +936,19 @@ mod tests {
         let text = |request: AdminRequest| {
             serde_json::to_string(&Request::Admin { request }).expect("json")
         };
-        let settings = typed().settings(Lang::En).expect("valid");
-        assert_eq!(
-            text(AdminRequest::CreateAiPlayer {
-                settings: settings.clone(),
-                tag: Some(0x1a2b),
-            }),
-            r#"{"operation":"admin","request":{"action":"create_ai_player","settings":{"kind":"house","profile":"house:expert","label":"Haus-KI · Expert","max_games":1,"daily_games":null,"display_name":"KI-Haus-Expert"},"tag":6699}}"#
-        );
-        assert!(
-            text(AdminRequest::SetAiPlayer {
-                account: [2; 16],
-                settings,
-            })
-            .starts_with(
-                r#"{"operation":"admin","request":{"action":"set_ai_player","account":[2,"#
-            )
-        );
+        let settings = Fields {
+            name: "Inselfreund".into(),
+            profile: "house:expert".into(),
+            label: "Haus-KI".into(),
+            ..Fields::fresh()
+        }
+        .settings(Lang::En)
+        .expect("valid");
+        let change = || AdminRequest::SetAiPlayer {
+            account: [2; 16],
+            settings: settings.clone(),
+        };
         let fresh_needed = [
-            AdminRequest::CreateAiPlayer {
-                settings: typed().settings(Lang::En).expect("valid"),
-                tag: None,
-            },
             AdminRequest::SetAiSettings {
                 settings: SettingsFields::of(&AiSettings {
                     fill_in: true,
@@ -1278,7 +962,11 @@ mod tests {
                 .settings()
                 .expect("valid"),
             },
+            change(),
         ];
+        assert!(text(change()).starts_with(
+            r#"{"operation":"admin","request":{"action":"set_ai_player","account":[2,"#
+        ));
         assert!(fresh_needed.iter().all(AdminRequest::fresh));
     }
 

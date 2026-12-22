@@ -70,6 +70,7 @@ fn section_name(lang: Lang, section: Section) -> (&'static str, &'static str) {
         Section::AdminAudit => (words::admin_audit(lang), icons::HISTORY),
         Section::AdminLegacy => (words::admin_legacy(lang), icons::FILE_ARCHIVE),
         Section::AdminAi => (words::admin_ai_title(lang), icons::BOT),
+        Section::AdminAiPlayer(_) => (words::ai_one(lang), icons::BOT),
         Section::AdminAssistant => (words::admin_assistant_title(lang), icons::SPARKLES),
         Section::AdminPictures => (words::admin_pictures_title(lang), icons::FLAG),
         Section::Feedback => (words::fb_title(lang), icons::BUG),
@@ -180,13 +181,14 @@ fn account_groups(lang: Lang, section: Section) -> Vec<NavGroup> {
 /// The administration's rubrics, which an administrator sees on its pages
 /// in place of the account's: the way back to the account, then every page
 /// of the administration by what it is for. A page under a list (one
-/// account, one report) marks its list.
+/// account, one AI player, one report) marks its list.
 fn admin_groups(lang: Lang, section: Section) -> Vec<NavGroup> {
     let link = |item: Section, name: &'static str| {
         let (_, glyph) = section_name(lang, item);
         let here = if item == section {
             Some("page")
         } else if (item == Section::AdminUsers && matches!(section, Section::AdminUser(_)))
+            || (item == Section::AdminAi && matches!(section, Section::AdminAiPlayer(_)))
             || (item == Section::Feedback && section == Section::Report)
         {
             Some("true")

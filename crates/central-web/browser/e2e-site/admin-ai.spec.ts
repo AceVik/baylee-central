@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { ID, THEN, open, operations, sound, world } from "./admin-central.ts";
+import { ID, THEN, changesAi, open, operations, sound, world } from "./admin-central.ts";
 
 // The AI players' page (crates/central-web/src/islands/admin/ai/,
 // docs/ai-players.md §5) in a real browser against a stand-in Central
@@ -142,7 +142,7 @@ test("what a field is for is behind its question mark, and a row of fields is fi
   await expect(words).toBeHidden();
   // the fields of a row are as wide as each other, stand on one line and fill the row
   for (const row of await page.locator(".ai-numbers, .admin-pair").all()) {
-    const boxes = await row.locator(":scope > .field").evaluateAll((fields) =>
+    const boxes = await row.locator(":scope > .field, :scope > :not(.field) > .field").evaluateAll((fields) =>
       fields.flatMap((field) => {
         const input = field.querySelector("input, .choice-button")?.getBoundingClientRect();
         return input ? [{ left: Math.round(input.left), right: Math.round(input.right), top: Math.round(input.top), width: Math.round(input.width) }] : [];
@@ -182,7 +182,9 @@ test("a new AI player's kind is chosen from a list that shows each kind's mark, 
   await expect(kind).toHaveText("Language model");
   await expect(kind).toBeFocused();
   await expect(kind).toHaveAttribute("aria-expanded", "false");
-  // the profile's family follows the kind
+  // no runner named a language model yet: its profile is typed, and the family follows the kind
+  const mind = page.getByRole("combobox", { name: "Mind" });
+  await expect(mind).toHaveText("Another one, typed");
   await expect(page.locator("#ai-new-profile")).toHaveValue("model:");
   // the keyboard: the arrows walk the list, Enter takes, Escape leaves what stood; a letter chooses
   await page.keyboard.press("ArrowDown");
@@ -209,13 +211,34 @@ test("a new AI player's kind is chosen from a list that shows each kind's mark, 
   await sound(page);
   // a name without "KI-" passes the form's own check: the form asks Central
   await name.fill("Haus-Expert");
-  await page.locator("#ai-new-profile").fill("house:expert");
+  // the house's levels are chosen, not typed
+  await expect(page.locator("#ai-new-profile")).toHaveCount(0);
+  await mind.click();
+  await page.getByRole("listbox", { name: "Mind" }).getByRole("option", { name: "expert" }).click();
   await page.locator("#ai-new-label").fill("Haus-KI · Expert");
+  // a starting Elo says where it stands on the ladder; out of its bounds nothing is sent
+  const elo = page.getByRole("combobox", { name: "Highlander" });
+  await elo.fill("2300");
   from = seen.length;
   await page.locator("#ai-submit-new").click();
-  await expect.poll(() => seen.slice(from).some((body) => body.operation === "admin" && body.request?.action === "create_ai_player")).toBe(true);
-  const sent = seen.slice(from).find((body) => body.request?.action === "create_ai_player")?.request as { settings?: { display_name?: string; kind?: string } } | undefined;
-  expect(sent?.settings?.display_name).toBe("Haus-Expert");
-  expect(sent?.settings?.kind).toBe("house");
+  await expect(page.getByRole("alert").filter({ hasText: "from 500 to 2,239" })).toBeVisible();
+  await expect(elo).toBeFocused();
+  expect(changesAi(seen, from)).toEqual([]);
+  await elo.fill("1650");
+  await expect(page.locator("#ai-new-elo-highlander-place")).toHaveText("Gold II, place 12 of 84");
+  await page.locator("#ai-submit-new").click();
+  await expect(page.locator("#admin-done")).toHaveText(/created and switched off/);
+  expect(changesAi(seen, from)).toEqual([
+    {
+      action: "create",
+      plan: {
+        settings: { kind: "house", profile: "house:expert", label: "Haus-KI · Expert", max_games: 1, daily_games: null, display_name: "Haus-Expert" },
+        tag: null, ratings: [{ format: "highlander", elo: 1650 }], decks: [], guidance: null, changes: null,
+      },
+    },
+  ]);
+  // it stands in the list, with its way to its own page
+  await expect(page.locator("#ai-players > li")).toHaveCount(1);
+  await expect(page.locator("#ai-players").getByRole("link", { name: "Set up" })).toHaveAttribute("href", /^\/en\/account\/admin\/ai\/[0-9a-f]{32}$/);
   expect(problems).toEqual([]);
 });

@@ -265,12 +265,12 @@ impl Page {
         }
     }
 
-    /// The page's absolute path in `lang`, `/de/download`; one account's
-    /// page in the administration with the account's id.
+    /// The page's absolute path in `lang`, `/de/download`; one account's or
+    /// AI's page in the administration with the account's id.
     #[must_use]
     pub fn path(self, lang: Lang) -> String {
         match self {
-            Page::Account(Section::AdminUser(id)) => format!(
+            Page::Account(Section::AdminUser(id) | Section::AdminAiPlayer(id)) => format!(
                 "/{}/{}/{}",
                 lang.code(),
                 self.slug(),
@@ -301,14 +301,16 @@ impl Page {
     }
 
     /// Whether the server keeps the page once rendered: every page but one
-    /// account's in the administration, whose address the visitor chooses
+    /// account's or AI's in the administration, whose address the visitor chooses
     /// (a kept page per id would let requests fill the table), and public
     /// player profiles.
     #[must_use]
     pub const fn kept(self) -> bool {
         !matches!(
             self,
-            Page::Account(Section::AdminUser(_)) | Page::Player | Page::Invite
+            Page::Account(Section::AdminUser(_) | Section::AdminAiPlayer(_))
+                | Page::Player
+                | Page::Invite
         )
     }
 }

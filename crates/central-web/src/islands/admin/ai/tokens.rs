@@ -125,7 +125,7 @@ fn accounts_view(p: &Page) -> impl IntoView + use<> {
         }
         let boxes = players
             .iter()
-            .map(|player| {
+            .map(|(player, _)| {
                 let account = player.account;
                 let id = format!("ai-token-for-{}", id_hex(&account));
                 view! {

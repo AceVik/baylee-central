@@ -894,8 +894,8 @@ pub enum Section {
     /// `/account/admin/users`: every account, newest first, and a search.
     AdminUsers,
     /// `/account/admin/users/<its id in hex>`: one account and its changes.
-    /// The only address with a part the visitor chooses: [`Section::slug`]
-    /// gives its list's, and `Page::path` adds the id.
+    /// An address with a part the visitor chooses: [`Section::slug`] gives
+    /// its list's, and `Page::path` adds the id.
     AdminUser([u8; 16]),
     /// `/account/admin/games`: every finished ranked game of a period, by
     /// format and by who sat at the table (Central's
@@ -915,6 +915,10 @@ pub enum Section {
     /// `/account/admin/ai`: the AI players, the settings for every AI and
     /// the runner tokens (`docs/ai-players.md` §1, §2, §5).
     AdminAi,
+    /// `/account/admin/ai/<its id in hex>`: one AI player with its decks,
+    /// its ratings and its prompt (`docs/ai-players.md` §11). Its address is
+    /// read as [`Section::AdminUser`]'s.
+    AdminAiPlayer([u8; 16]),
     /// `/account/admin/assistant`: the assistant's provider, key, tiers and
     /// limits (`docs/assistant.md` §8).
     AdminAssistant,
@@ -950,8 +954,9 @@ impl Section {
     ];
 
     /// Every section with a fixed address: the navigation's and the
-    /// administration's. One account's page (`AdminUser`) has an address
-    /// per account and is read by [`Section::account_page`] apart.
+    /// administration's. One account's page (`AdminUser`) and one AI's
+    /// (`AdminAiPlayer`) have an address per account and are read by
+    /// [`Section::account_page`] apart.
     pub const ROUTED: [Section; 22] = [
         Section::Home,
         Section::Chat,
@@ -977,7 +982,8 @@ impl Section {
         Section::Report,
     ];
 
-    /// The path after `/{lang}/`; one account's page gives its list's.
+    /// The path after `/{lang}/`; one account's or AI's page gives its
+    /// list's.
     #[must_use]
     pub const fn slug(self) -> &'static str {
         match self {
@@ -997,7 +1003,7 @@ impl Section {
             Section::AdminGateways => "account/admin/gateways",
             Section::AdminAudit => "account/admin/audit",
             Section::AdminLegacy => "account/admin/legacy",
-            Section::AdminAi => "account/admin/ai",
+            Section::AdminAi | Section::AdminAiPlayer(_) => "account/admin/ai",
             Section::AdminAssistant => "account/admin/assistant",
             Section::AdminPictures => "account/admin/pictures",
             Section::Feedback | Section::Report => "account/admin/feedback",
@@ -1021,6 +1027,7 @@ impl Section {
                 | Section::AdminAudit
                 | Section::AdminLegacy
                 | Section::AdminAi
+                | Section::AdminAiPlayer(_)
                 | Section::AdminAssistant
                 | Section::AdminPictures
                 | Section::FeedbackTokens
@@ -1036,10 +1043,14 @@ impl Section {
         self.admin() || matches!(self, Section::Feedback | Section::Report)
     }
 
-    /// One account's page, at `slug` (after `/{lang}/`): the account's id
-    /// as 32 lowercase hex digits after the list's path, and nothing else.
+    /// One account's or one AI player's page, at `slug` (after `/{lang}/`):
+    /// the account's id as 32 lowercase hex digits after the list's path,
+    /// and nothing else.
     #[must_use]
     pub fn account_page(slug: &str) -> Option<Section> {
+        if let Some(hex) = slug.strip_prefix("account/admin/ai/") {
+            return id_from_hex(hex).map(Section::AdminAiPlayer);
+        }
         let hex = slug.strip_prefix("account/admin/users/")?;
         id_from_hex(hex).map(Section::AdminUser)
     }
@@ -1184,6 +1195,10 @@ mod tests {
             Section::account_page(&format!("account/admin/users/{hex}")),
             Some(Section::AdminUser(id))
         );
+        assert_eq!(
+            Section::account_page(&format!("account/admin/ai/{hex}")),
+            Some(Section::AdminAiPlayer(id))
+        );
         for bad in [
             String::new(),
             hex.to_uppercase(),
@@ -1195,8 +1210,10 @@ mod tests {
             format!(" {}", &hex[..31]),
         ] {
             assert_eq!(id_from_hex(&bad), None, "{bad}");
-            let slug = format!("account/admin/users/{bad}");
-            assert_eq!(Section::account_page(&slug), None, "{bad}");
+            for list in ["users", "ai"] {
+                let slug = format!("account/admin/{list}/{bad}");
+                assert_eq!(Section::account_page(&slug), None, "{slug}");
+            }
         }
         assert_eq!(
             Section::account_page(&format!("account/admin/user/{hex}")),
@@ -1209,6 +1226,8 @@ mod tests {
         assert!(Section::AdminUser(id).admin());
         assert!(Section::ALL.iter().all(|s| !s.admin()));
         assert_eq!(Section::AdminUser(id).slug(), Section::AdminUsers.slug());
+        assert!(Section::AdminAiPlayer(id).admin());
+        assert_eq!(Section::AdminAiPlayer(id).slug(), Section::AdminAi.slug());
     }
 
     /// The administration's island reads its page from the address as the
@@ -1229,6 +1248,10 @@ mod tests {
         assert_eq!(
             Section::administration_at(&format!("account/admin/users/{hex}")),
             Some(Section::AdminUser(id))
+        );
+        assert_eq!(
+            Section::administration_at(&format!("account/admin/ai/{hex}")),
+            Some(Section::AdminAiPlayer(id))
         );
         assert_eq!(
             Section::administration_at(&format!("account/admin/feedback/{hex}")),

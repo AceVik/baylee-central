@@ -11,6 +11,7 @@
 
 import { expect, type Locator, type Page, type Route } from "@playwright/test";
 
+import { type AiAsked, type Desk, type Player, change as changeAi, desk, drafted, playable, read as readAi } from "./admin-ai-central.ts";
 import { narrow, schemes, targets } from "./check.ts";
 
 export const id = (n: number) => Array.from({ length: 16 }, (_, i) => ({ 6: 0x70, 8: 0x80, 15: n })[i] ?? 0x10 + i);
@@ -330,6 +331,8 @@ export type World = {
   next: number | "lost" | "other" | null;
   /** The AI players, as `AdminRequest::AiPlayers` lists them. */
   aiPlayers: unknown[];
+  /** Their decks, ratings and prompts, and what a new one can be made from (`admin-ai-central.ts`). */
+  ai: Desk;
   /** A read that is refused or unanswered instead, by its action. */
   failing: Record<string, number>;
   /** The assistant's settings, what Central says of its key and what its running service counts today (docs/assistant.md §8); the key itself the stand-in keeps apart, as Central seals it. */
@@ -379,7 +382,7 @@ export const ASSISTANT = (): World["assistant"] => ({
 export const world = (more: Partial<World> = {}): World => ({
   accounts: ACCOUNTS(), gateways: GATEWAYS(), events: EVENTS(), reportTokens: REPORT_TOKENS(), legacy: LEGACY(),
   reports: { statuses: [["new", 4], ["triaged", 2], ["in_progress", 1], ["resolved", 9]], crashes: 2 },
-  admin: true, stale: false, as: OWN, gone: false, next: null, failing: {}, aiPlayers: [], assistant: ASSISTANT(), assistantKey: null,
+  admin: true, stale: false, as: OWN, gone: false, next: null, failing: {}, aiPlayers: [], ai: desk(), assistant: ASSISTANT(), assistantKey: null,
   games: GAMES(), gamesShort: 0, gamesFlying: 0, gamesMost: 0, statsAsked: [], statistics: STATISTICS, countries: COUNTRIES(), ...more,
 });
 
@@ -388,6 +391,8 @@ export type Asked = {
   tag?: number; gateway?: number[]; enabled?: boolean; verified?: boolean; token?: number[]; state?: string | null; filter?: unknown;
   name?: string; scopes?: Right[]; days?: number;
   settings?: AssistantSettings; key?: { key: "keep" | "set" | "remove"; value?: string };
+  /** One request about how an AI plays. */
+  request?: AiAsked;
 };
 export type Body = { operation?: string; request?: Asked; identity?: unknown } & Record<string, unknown>;
 
@@ -494,6 +499,29 @@ function change(w: World, asked: Asked, answer: Answer, done: (other: boolean) =
       const token = w.reportTokens.find((t) => same(t.id, asked.token));
       if (!token) return refused(401);
       Object.assign(token, { revoked_at: THEN, revoked_by: w.as, revoked_by_name: "Chef", revoked_by_tag: 0x0c4e });
+      made = true;
+      break;
+    }
+    case "ai": {
+      const came = changeAi(w.ai, w.aiPlayers as Player[], asked.request ?? {}, w.as);
+      if (typeof came === "number") return refused(came);
+      if (came !== null) return next === "lost" ? abort() : answer({ answer: "ai", reply: came.answer });
+      made = true;
+      break;
+    }
+    case "set_ai_player": {
+      const player = (w.aiPlayers as (Player & { settings: unknown; display_name: unknown })[]).find((one) => same(one.account, asked.account));
+      if (!player) return refused(401);
+      player.settings = asked.settings;
+      player.display_name = (asked.settings as unknown as { display_name: string }).display_name;
+      made = true;
+      break;
+    }
+    case "set_ai_enabled": {
+      const player = (w.aiPlayers as Player[]).find((one) => same(one.account, asked.account));
+      if (!player) return refused(401);
+      if (asked.enabled && !playable(w.ai, asked.account)) return refused(409);
+      player.enabled = asked.enabled === true;
       made = true;
       break;
     }
@@ -610,6 +638,15 @@ function admin(w: World, asked: Asked, answer: Answer, done: (other: boolean) =>
       return answer({ answer: "countries", counts: w.countries });
     case "assistant_settings":
       return answer({ answer: "assistant_settings", ...w.assistant });
+    case "ai": {
+      const read = readAi(w.ai, w.aiPlayers as Player[], asked.request ?? {});
+      if (read !== null) return answer({ answer: "ai", reply: read });
+      return change(w, asked, answer, done, refused, abort);
+    }
+    case "ai_drafts":
+      return answer({ answer: "ai_drafts", reply: drafted(w.ai, (asked.request ?? {}) as Record<string, unknown>) });
+    case "set_ai_enabled":
+    case "set_ai_player":
     case "set_assistant_settings":
       return change(w, asked, answer, done, refused, abort);
     case "set_admin":
@@ -733,6 +770,13 @@ export const changes = (seen: Body[], from = 0) =>
   asked(seen, from).filter((r) =>
     ["set_admin", "set_tag", "set_gateway_approval", "set_ranked_verification", "revoke_gateway_token", "create_report_token", "revoke_report_token", "set_assistant_settings"].includes(r?.action ?? ""),
   );
+
+/** The changes of how an AI plays since `from`, as they were asked for. */
+export const changesAi = (seen: Body[], from = 0) =>
+  asked(seen, from)
+    .filter((r) => r?.action === "ai")
+    .map((r) => r?.request)
+    .filter((r) => !["setups", "history", "choices", "template", "standing", "deck"].includes(r?.action ?? ""));
 
 export const button = (scope: Page | Locator, name: string) => scope.getByRole("button", { name, exact: true });
 
