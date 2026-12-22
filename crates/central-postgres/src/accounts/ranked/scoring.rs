@@ -10,7 +10,7 @@ use sea_orm::{
 
 mod decks;
 mod players;
-pub(super) use decks::{preview, table_version};
+pub(super) use decks::{compare, owe, preview, table_version};
 
 struct Fixture {
     id: Uuid,
@@ -201,6 +201,18 @@ pub(super) async fn hold(tx: &DatabaseTransaction, accounts: &[Uuid]) -> Result<
         .await
         .map_err(unavailable)?;
     }
+    Ok(())
+}
+
+/// Hold every rating: no settlement runs until the transaction ends.
+pub(super) async fn hold_all(tx: &DatabaseTransaction) -> Result<(), Error> {
+    let (all, key) = SETTLEMENTS;
+    tx.execute_raw(statement(
+        "SELECT pg_catalog.pg_advisory_xact_lock($1,$2)",
+        vec![all.into(), key.into()],
+    ))
+    .await
+    .map_err(unavailable)?;
     Ok(())
 }
 

@@ -21,8 +21,8 @@ pub use accounts::ai::operator::{
 };
 pub use accounts::{
     ACTIVITY_MONTHS, ALL_STORED, AUDIT_YEARS, AccountStore, Action, Appointed, Approval, AuditPage,
-    CHAT_SENDER_SHARE, CLOSED_TICKET_HOURS, Claim, Concerns, Counting, Credential,
-    EMAIL_FRESH_MINUTES, ERASE_BATCH, Email, Erased, Filer, FilerKind, GATEWAY_STORED,
+    CHAT_SENDER_SHARE, CLOSED_TICKET_HOURS, Claim, Concerns, Counting, Credential, DeckLift,
+    DeckLifts, EMAIL_FRESH_MINUTES, ERASE_BATCH, Email, Erased, Filer, FilerKind, GATEWAY_STORED,
     GatewayGrant, GatewayPush, GatewayPushResult, ISSUED_RESET_HOURS, ImportedHistory,
     ImportedNote, ImportedReport, Issued, LIVE_CHECK, LegacyMove, MAIL_CODE_MINUTES,
     MAIL_CODE_TRIES, MAILED_RESET_HOURS, MAX_GATEWAY_VERSIONS, MAX_POLLS, MAX_REVOCATION,
@@ -32,8 +32,8 @@ pub use accounts::{
     REVOCATION_PAGE, RankedHostCredential, RecoveryBackupPrep, Redeemed, RefreshOutcome,
     ReportCaller, ReportImport, ReportImportRefusal, ReportToken, Rerank, RevocationPage,
     RunnerSession, Session, SessionGate, Status, Summary, Swept, TAG_DRAWS, TagDraw, Told,
-    administrators, appoint_admin, erase_account, provision_tower_award_issuer, rerank,
-    step_revocations, sweep, sweep_with,
+    administrators, appoint_admin, erase_account, lift_decks, provision_tower_award_issuer, rerank,
+    step_revocations, sweep, sweep_with, unlift_decks,
 };
 /// The assistant's settings (`docs/assistant.md` §8, migration 000059).
 pub mod assistant {

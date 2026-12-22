@@ -133,6 +133,25 @@ at ten. They keep separate real results, dates, season totals and eligibility
 for the forty-game cut. Each version freezes its credit at registration.
 This applies to human and automated participants alike.
 
+### The lift of the decks that began at 150
+
+Before 22.12.2026 every deck but an account's first began at 150, or somewhat higher if its basic lands counted as shared. `central-service --lift-decks-stdin` lifts those decks once (owner, 22.12.2026). The operator starts it by hand after the deploy ([operations](operations.md#the-deck-lift)); no migration runs it.
+
+- **Which:** a deck that is not the account's first in the format, began lower than it would today, and is a new deck by the definition above or an edit of such a deck. An edit of an established deck keeps its deduction, and an account's first deck keeps its start at 1,500.
+- **How far:** all settled matches of the format are played again in the order they settled (at the same instant, by game ID). A deck that is lifted moves from its start under the present rule, by its own results and the pilots' gap as settled. It counts to an opponent with its rating in the replay; every other deck counts as it was settled, and so does every deck of an AI player.
+- **What a receipt tells:** it does not name the deck version. A match is tied to one by the list's commitment, the version's first and last match of a season, or its Elo. A match that fits no version, or more than one, is left out, and so is one whose opponent has erased the account. The report counts them.
+- **What stays:** no deck is lowered. Player ratings, receipts, matches and past seasons are not touched. The deck's row of the running season takes the new Elo and rank, and the badge triggers grant what it reaches, as after a settlement. A lifted deck not yet played in the running season keeps its old public row until its next match; the preview shows the new Elo at once.
+- **Once:** with one lifted deck on record a further run changes nothing. `ranked_deck_lifts` keeps what each deck was; taking the lift back removes the points it gave and leaves what the deck won or lost since. Badges stay.
+
+Why lifted opponents do not count as they were settled: their ratings were too low for the same reason, and a lifted deck then loses in full to a deck shown at 300 and wins nothing from it. **Synthetic** fields of 60 pilots, no live data, placed decks after an account's first; mean Elo and, in brackets, the correlation with the deck's true strength:
+
+| Rounds, chance of a new deck a match | Stored | Opponents as settled | Lifted opponents as replayed | This rule from the first match |
+| --- | ---: | ---: | ---: | ---: |
+| 30, 2% | 368 (0.33) | 1,639 (0.39) | 1,665 (0.38) | 1,753 (0.39) |
+| 100, 2% | 364 (0.36) | 1,488 (0.31) | 1,630 (0.42) | 1,756 (0.50) |
+| 300, 2% | 292 (0.40) | 1,352 (0.27) | 1,651 (0.47) | 1,758 (0.57) |
+| 100, 8% | 214 (0.37) | 1,650 (0.39) | 1,737 (0.48) | 1,755 (0.50) |
+
 ## Publication and storage
 
 Read a board by season, format, player/deck track, league and optional division. A keyset cursor breaks ties deterministically. Decks use opaque public identifiers so a spectator cannot match a public row against a known decklist hash. Profile lookup uses the public account ID or full display handle. The daily Champion publication shares at most 100 distinct people across the formats and both tracks. A player who qualifies in several categories occupies one of those 100 places.
@@ -167,7 +186,7 @@ Nothing settles from an ended ticket. A match's consent check reads its tickets 
 | `tickets` | request key, 30 | Every ticket Central still keeps: season, format, own deck commitment, queue Elo, protection choice, state, match ID, admission and end of waiting. |
 | `cosmetics` | league and division, 30 | Each unlocked division set and when it was earned. |
 
-The opponent appears only as its public account ID on a settled receipt. Settlement gives both players a rating row, and with it a public profile under that ID. This also holds for an opponent without a display name. The export never carries the opponent's commitment, deck, ratings or seat, and never its operator decisions. It also leaves out the receipt's `opponent_established` and `elo_gap` columns, which describe the opponent. Host aliases, journals, witnesses, seeds, clocks, start fingerprints, ranked tokens and credentials have no field in it. The private deck version hash is replaced by the deck's public ID. An account that never played gets empty, complete datasets.
+The opponent appears only as its public account ID on a settled receipt. Settlement gives both players a rating row, and with it a public profile under that ID. This also holds for an opponent without a display name. The export never carries the opponent's commitment, deck, ratings or seat, and never its operator decisions. It also leaves out the receipt's `opponent_established` and `elo_gap` columns, which describe the opponent. Host aliases, journals, witnesses, seeds, clocks, start fingerprints, ranked tokens and credentials have no field in it. Neither have a version's outstanding edit deduction, its inherited placement credit and what it was before the [lift](#the-lift-of-the-decks-that-began-at-150): each would be a new field on the wire. The private deck version hash is replaced by the deck's public ID. An account that never played gets empty, complete datasets.
 
 ## Replicated games
 

@@ -5,7 +5,7 @@ mod family;
 mod ladder;
 mod player;
 
-pub(crate) use deck::{Deck, UNRANKED_DECK, deck_after_match};
+pub(crate) use deck::{DECK_FLOOR, Deck, UNRANKED_DECK, deck_after_match};
 pub(crate) use family::{Relative, enter};
 pub(crate) use ladder::{
     CHAMPION_ELO, CHAMPION_LIMIT, ELITE_AGE_DAYS, ELITE_IDLE_DAYS, PLACED_AFTER, Rank, rank,
@@ -13,7 +13,7 @@ pub(crate) use ladder::{
 pub(crate) use player::{EVIDENCE_GAP, PLACEMENT_GAMES, Player, queue_elo, settle};
 #[cfg(test)]
 use {
-    deck::{DECK_FLOOR, deck_start},
+    deck::deck_start,
     family::{Edit, Entry},
     ladder::champion_eligible,
 };

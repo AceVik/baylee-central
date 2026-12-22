@@ -295,7 +295,7 @@ async fn season_champions(
 }
 
 /// The stored pool, `{"<64 hex digits>": copies}`, as ascending entries.
-fn cards(text: &str) -> Result<Vec<PoolEntry>, Error> {
+pub(super) fn cards(text: &str) -> Result<Vec<PoolEntry>, Error> {
     let counts: BTreeMap<String, u16> =
         central_api::decode(text.as_bytes()).map_err(unavailable)?;
     let mut cards = Vec::with_capacity(counts.len());

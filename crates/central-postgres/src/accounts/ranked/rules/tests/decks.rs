@@ -202,6 +202,7 @@ fn few_cards_beside_basic_lands_do_not_make_a_new_deck() {
     assert_eq!(
         burn.edit,
         Some(Edit {
+            from: 1,
             loss: 1600 - deck_start(1600, 4.0 / 30.0),
             changed: 4,
             copies: 30

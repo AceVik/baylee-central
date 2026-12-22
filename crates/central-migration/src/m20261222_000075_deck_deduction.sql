@@ -14,3 +14,21 @@ CREATE TABLE central_identity.ranked_deck_deductions (
         (account_id,format,version) ON DELETE CASCADE
 );
 REVOKE ALL ON central_identity.ranked_deck_deductions FROM PUBLIC;
+
+-- What a deck was before the one-time lift of the decks that began at 150
+-- (`central-service --lift-decks-stdin`), so that it can be taken back. Only
+-- the operator's login reads and writes it.
+CREATE TABLE central_identity.ranked_deck_lifts (
+    account_id uuid NOT NULL,
+    format text NOT NULL,
+    version bytea NOT NULL,
+    elo_before integer NOT NULL CHECK (elo_before >= 150),
+    elo_after integer NOT NULL CHECK (elo_after > elo_before),
+    owed_before integer NOT NULL CHECK (owed_before >= 0),
+    anchor_before integer CHECK (anchor_before >= 150),
+    lifted_at timestamptz NOT NULL DEFAULT transaction_timestamp(),
+    PRIMARY KEY (account_id,format,version),
+    FOREIGN KEY (account_id,format,version) REFERENCES central_identity.ranked_deck_versions
+        (account_id,format,version) ON DELETE CASCADE
+);
+REVOKE ALL ON central_identity.ranked_deck_lifts FROM PUBLIC;

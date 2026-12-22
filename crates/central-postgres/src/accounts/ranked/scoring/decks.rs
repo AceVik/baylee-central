@@ -9,6 +9,22 @@ mod basics;
 mod valuation;
 pub(in super::super) use valuation::preview;
 
+/// A stored list compared with every version its account has played in the
+/// format: shared and larger copies, without basic lands.
+pub(in super::super) async fn compare(
+    tx: &DatabaseTransaction,
+    account: sea_orm::prelude::Uuid,
+    format: &str,
+    cards: &str,
+) -> Result<BTreeMap<Vec<u8>, (i32, i32)>, Error> {
+    let pool = Pool::from_entries(&super::super::export::cards(cards)?)?;
+    let relatives = valuation::relatives(tx, account, format, &pool, None).await?;
+    Ok(relatives
+        .into_iter()
+        .map(|r| (r.id.to_vec(), (r.shared, r.copies)))
+        .collect())
+}
+
 /// Read the same internal pool key as settlement without allocating
 /// the per-card reference map or making a rating registration.
 pub(in super::super) fn table_version(text: &str) -> Result<Vec<u8>, Error> {

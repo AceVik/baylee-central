@@ -15,6 +15,7 @@ mod carousel;
 mod credentials;
 mod export;
 mod grants;
+mod lift;
 mod replicas;
 mod rerank;
 mod scoring;
@@ -378,6 +379,7 @@ pub(super) async fn run(store: &AccountStore, db: &DatabaseConnection, keys: &Se
     ai_operator::run(store, db, keys).await;
     carousel::run(store, db, keys).await;
     rerank::run(db).await;
+    lift::run(db).await;
 }
 
 async fn admission(store: &AccountStore, alice: &Token, bob: &Token) {

@@ -420,7 +420,7 @@ async fn revert_to_pre_presence(operator: &sea_orm::DatabaseConnection) {
              DROP INDEX central_identity.gateway_sids_one_ranked;
              DROP TABLE central_identity.ranked_badge_peaks, central_identity.ranked_champions,
                         central_identity.ranked_publications, central_identity.ranked_receipts, central_identity.ranked_deck_ratings,
-                        central_identity.ranked_deck_deductions, central_identity.ranked_deck_versions,
+                        central_identity.ranked_deck_lifts, central_identity.ranked_deck_deductions, central_identity.ranked_deck_versions,
                         central_identity.ranked_ratings,
                         central_identity.ranked_tickets, central_identity.ranked_matches,
                         central_identity.ranked_hosts, central_identity.ranked_seasons;

@@ -43,7 +43,10 @@ mod password;
 mod pictures;
 mod profiles;
 mod ranked;
-pub use ranked::{CLOSED_TICKET_HOURS, RankedHostCredential, Rerank, rerank};
+pub use ranked::{
+    CLOSED_TICKET_HOURS, DeckLift, DeckLifts, RankedHostCredential, Rerank, lift_decks, rerank,
+    unlift_decks,
+};
 mod recovery;
 mod registration;
 mod report_tokens;

@@ -28,7 +28,9 @@ pub(crate) struct Relative<Id> {
 
 /// The edit a list was priced as.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) struct Edit {
+pub(crate) struct Edit<Id> {
+    /// The version it was priced from.
+    pub(crate) from: Id,
     /// Points deducted from the version it was priced from.
     pub(crate) loss: i32,
     /// Copies that differ from that version.
@@ -45,7 +47,7 @@ pub(crate) struct Entry<Id> {
     /// The family it joins; None when it starts one.
     pub(crate) root: Option<Id>,
     /// None for a new deck.
-    pub(crate) edit: Option<Edit>,
+    pub(crate) edit: Option<Edit<Id>>,
 }
 
 impl<Id: Copy + Ord> Relative<Id> {
@@ -80,7 +82,7 @@ impl<Id: Copy + Ord> Relative<Id> {
     /// The new list's rating and edit if it is priced from this version. Its
     /// opponent goes on counting what this version is worth: the deduction is
     /// the editor's to win back and never the opponent's loss.
-    fn edited(&self) -> (Deck, Edit) {
+    fn edited(&self) -> (Deck, Edit<Id>) {
         let (price, changed, copies) = (self.price(), self.changed(), self.size());
         let elo = deck_start(price, f64::from(changed) / f64::from(copies));
         let deck = Deck {
@@ -89,6 +91,7 @@ impl<Id: Copy + Ord> Relative<Id> {
             progress: 0,
         };
         let edit = Edit {
+            from: self.id,
             loss: price - elo,
             changed,
             copies,

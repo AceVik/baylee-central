@@ -40,6 +40,9 @@ does). It is a table and not a column of `ranked_deck_versions`, because
 the service before it refuses to start with a right it does not know on a
 table it does; so the way back stays open. Apply the grants again before
 starting the service.
+It also creates `ranked_deck_lifts`, what each deck was before the one-time
+[deck lift](operations.md#the-deck-lift). Only the migrator login uses it, and
+it is deleted with the account.
 
 ## IDs and client-side encryption
 

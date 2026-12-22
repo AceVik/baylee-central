@@ -32,6 +32,29 @@ table readers keep titles but may lack that version's standing until its
 tenth result. After credited settlements use a forward fix or reviewed
 restore. An older binary would lose track of inherited progress.
 
+## The deck lift
+
+Migration 000075 and its service bring the deck rule of 22.12.2026
+([ranked play](ranked.md#what-a-deck-counts-and-where-it-starts)). It applies
+from the first match that settles under the new service. Apply the migration,
+then the grants (the runtime updates one more column), then switch the service.
+An older service keeps running on the new schema, but it does not know the
+deduction a deck still owes.
+
+The decks that began at 150 are lifted afterwards, by hand and once
+([what it does](ranked.md#the-lift-of-the-decks-that-began-at-150)):
+
+1. Back up. Run `central-service --lift-decks-stdin` with the migration
+   document. Without more it is a dry run. It prints, by format: how many decks
+   change, the median and the largest change, the decks by league before and
+   after, where the season's first twenty stand afterwards, and every changed
+   deck that ends above 2,000 Elo. It prints no name and no ID, and the same
+   data always gives the same report.
+2. Show the owner that report. Only after a yes run it again with
+   `"apply": true` in the document. Settlements wait for the few seconds it
+   takes; one that waits longer than five fails and the host sends it again.
+3. `"undo": true` takes it back, again as a dry run without `"apply": true`.
+
 ## Signed game media
 
 Central serves private sleeves and playmats only to authorized clients.
