@@ -37,6 +37,7 @@ use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement, Value, 
 use tokio::runtime::Runtime;
 
 mod handoff;
+mod setup;
 
 /// The administrator's website session.
 struct Desk<'a> {
@@ -140,6 +141,7 @@ pub(crate) fn run(
         panic!("work");
     };
     assert_eq!(settings.profile, "house:expert");
+    setup::run(http, &desk, &runner);
     handoff::run(http, &desk, (&session, &runner), runtime, operator);
     // Nothing that needs the master key, and nothing that needs a restore.
     assert_eq!(runner.chat_identity().err(), Some(Error::Rejected));
