@@ -213,7 +213,7 @@ pub(super) async fn settle(
         decks::load(tx, &fixture, 0).await?,
         decks::load(tx, &fixture, 1).await?,
     ];
-    let old_deck = decks.each_ref().map(|d| d.elo);
+    let old_deck = decks.each_ref().map(decks::Standing::deck);
     for seat in 0..2 {
         let other = 1 - seat;
         let seat_gap = elos[seat] - elos[other];
@@ -222,15 +222,10 @@ pub(super) async fn settle(
             -1 => Outcome::SecondWin,
             _ => Outcome::Draw,
         };
-        let deck_elo = rules::deck_after_match(
-            old_deck[seat],
-            old_deck[other],
-            seat_gap,
-            seat_result,
-            decks[seat].career.progress(),
-        );
+        let next_deck =
+            rules::deck_after_match(old_deck[seat], old_deck[other], seat_gap, seat_result);
         let deck_result =
-            decks::save(tx, &fixture, seat, &mut decks[seat], deck_elo, marks[seat]).await?;
+            decks::save(tx, &fixture, seat, &mut decks[seat], next_deck, marks[seat]).await?;
         let player = &mut players[seat];
         let champion =
             boards::champion_place(tx, fixture.season, &fixture.format, fixture.accounts[seat])

@@ -11,6 +11,8 @@ use sea_orm::{
     prelude::Uuid,
 };
 
+mod unranked;
+
 fn field<T: TryGetable>(row: &QueryResult, name: &str) -> T {
     row.try_get("", name).unwrap()
 }
@@ -32,8 +34,8 @@ fn entries(replaced: u16) -> Vec<PoolEntry> {
     entries
 }
 
-fn pool(replaced: u16) -> String {
-    String::from_utf8(central_api::encode(&entries(replaced)).unwrap()).unwrap()
+fn text(pool: &[PoolEntry]) -> String {
+    String::from_utf8(central_api::encode(&pool).unwrap()).unwrap()
 }
 
 struct Table<'a> {
@@ -48,13 +50,17 @@ struct Table<'a> {
 
 impl Table<'_> {
     async fn preview(&self, seat: usize, replaced: u16) -> api::DeckPreview {
+        self.preview_pool(seat, entries(replaced)).await
+    }
+
+    async fn preview_pool(&self, seat: usize, pool: Vec<PoolEntry>) -> api::DeckPreview {
         let result = self
             .store
             .ranked(
                 Some(self.owners[seat].into()),
                 api::Request::PreviewDeck {
                     format: api::Format::Commander,
-                    pool: entries(replaced),
+                    pool,
                 },
             )
             .await
@@ -78,7 +84,7 @@ impl Table<'_> {
             let fresh = self.preview(0, changed).await;
             assert_eq!(
                 (fresh.source, fresh.elo, fresh.placement_games),
-                (PreviewSource::New, 1500, 0)
+                (PreviewSource::New, 1750, 0)
             );
         }
         let row = self
@@ -113,6 +119,10 @@ impl Table<'_> {
         );
     }
     async fn draw(&self, edits: [u16; 2]) -> Uuid {
+        self.play(edits.map(entries), Outcome::Draw).await
+    }
+
+    async fn play(&self, pools: [Vec<PoolEntry>; 2], outcome: Outcome) -> Uuid {
         let fixture=self.db.query_one_raw(Statement::from_sql_and_values(DbBackend::Postgres,
             "INSERT INTO central_identity.ranked_matches(season_id,format,account_a,account_b,
              commitment_a,commitment_b,claimed_a,claimed_b,deck_a,deck_b,host_id,ranked_epoch,origin,state,game_id,start_fingerprint)
@@ -121,7 +131,7 @@ impl Table<'_> {
              FROM central_identity.ranked_seasons s, central_identity.gateway_approvals p
              WHERE p.gateway_id=$5 AND s.starts_at<=now() AND (s.ends_at IS NULL OR s.ends_at>now())
              RETURNING id,game_id",
-             vec![self.accounts[0].into(),self.accounts[1].into(),pool(edits[0]).into(),pool(edits[1]).into(),
+             vec![self.accounts[0].into(),self.accounts[1].into(),text(&pools[0]).into(),text(&pools[1]).into(),
              self.host.into(),self.origin.into()],
         )).await.unwrap().unwrap();
         let (id, game) = (
@@ -134,7 +144,7 @@ impl Table<'_> {
                 HostRequest::Finish {
                     match_id: *id.as_bytes(),
                     game: *game.as_bytes(),
-                    outcome: Outcome::Draw,
+                    outcome,
                 },
             )
             .await
@@ -143,13 +153,17 @@ impl Table<'_> {
     }
 
     async fn receipt(&self, match_id: Uuid) -> (Rank, Rank, DeckResult) {
+        self.receipt_of(match_id, 0).await
+    }
+
+    async fn receipt_of(&self, match_id: Uuid, seat: usize) -> (Rank, Rank, DeckResult) {
         let row = self
             .db
             .query_one_raw(Statement::from_sql_and_values(
                 DbBackend::Postgres,
                 "SELECT before_rank::text,after_rank::text,deck_result::text FROM central_identity.ranked_receipts
              WHERE match_id=$1 AND account_id=$2",
-                vec![match_id.into(), self.accounts[0].into()],
+                vec![match_id.into(), self.accounts[seat].into()],
             ))
             .await
             .unwrap()
@@ -201,10 +215,15 @@ pub(super) async fn run(
     let (before, after, deck) = table.receipt(tenth).await;
     assert_eq!(before.league, League::Unranked);
     assert_ne!(after.league, League::Unranked);
-    assert_eq!((deck.before, deck.after), (before, after));
-    assert_eq!((deck.placement_games, deck.elo, deck.delta), (10, 1500, 0));
+    // The pilot places at 1500 and the deck at 1750.
+    assert_eq!(deck.before, before);
+    assert_eq!(
+        (after.league, deck.after.league, deck.after.division),
+        (League::Bronze, League::Gold, Some(3))
+    );
+    assert_eq!((deck.placement_games, deck.elo, deck.delta), (10, 1750, 0));
     let original = table.latest(0).await;
-    assert_eq!(original, (1500, 10));
+    assert_eq!(original, (1750, 10));
     let unchanged = table.preview(0, 0).await;
     assert_eq!(
         (unchanged.source, unchanged.elo, unchanged.rank),
@@ -219,7 +238,7 @@ pub(super) async fn run(
             direct.changed_copies,
             direct.compared_copies
         ),
-        (PreviewSource::Inherited, 1095, 405, 50, 100)
+        (PreviewSource::Inherited, 1270, 480, 50, 100)
     );
 
     assert_eq!(direct.placement_games, 10);
@@ -231,19 +250,24 @@ pub(super) async fn run(
     assert_ne!(boundary.rank.league, League::Unranked);
     let reset = table.preview(0, 76).await;
     assert_eq!(
-        (reset.placement_games, reset.rank.league),
-        (0, League::Unranked)
+        (
+            reset.source,
+            reset.elo,
+            reset.placement_games,
+            reset.rank.league
+        ),
+        (PreviewSource::New, 1750, 0, League::Unranked)
     );
 
-    // Completely different lists must never consume a second 1500 seed.
+    // A completely different list is a deck of its own: it starts like the first.
     let disjoint = table.draw([100, 100]).await;
     let (_, player, edited) = table.receipt(disjoint).await;
     assert_ne!(player.league, League::Unranked);
     assert_eq!(edited.after.league, League::Unranked);
     assert_eq!(edited.placement_games, 1);
     assert_eq!(table.preview(0, 99).await.placement_games, 1);
-    assert_eq!(table.latest(0).await, (150, 1));
-    assert_eq!(table.latest(1).await, (150, 1));
+    assert_eq!(table.latest(0).await, (1750, 1));
+    assert_eq!(table.latest(1).await, (1750, 1));
     // One seat now takes intermediate steps and plays; neither seat touches
     // its fixed original. Both end with exactly half the same pool replaced.
     table.draw([100, 25]).await;
@@ -256,8 +280,11 @@ pub(super) async fn run(
     assert_eq!(changed.before, direct.rank);
     assert_eq!(changed.placement_games, 10);
     assert_eq!(table.preview(0, 50).await.placement_games, 10);
-    assert_eq!(table.latest(0).await, (1095, 1));
-    assert_eq!(table.latest(1).await, (1095, 1));
+    // Each counts the other without its deduction, as the 1750 deck it was
+    // made from: a draw is worth eleven points to a deck at 1270.
+    assert_eq!((changed.elo, changed.delta), (1281, 11));
+    assert_eq!(table.latest(0).await, (1281, 1));
+    assert_eq!(table.latest(1).await, (1281, 1));
     // Main/side swaps arrive as the same registered multiset.
     table.draw([0, 0]).await;
     assert_eq!(table.latest(0).await, (original.0, original.1 + 1));
@@ -265,6 +292,7 @@ pub(super) async fn run(
     assert_eq!(table.receipt(tenth).await, (before, after, deck));
 
     rollover(&table).await;
+    unranked::run(&table).await;
 }
 
 async fn rollover(table: &Table<'_>) {
@@ -273,7 +301,7 @@ async fn rollover(table: &Table<'_>) {
     for _ in 1..40 {
         table.draw([50, 50]).await;
     }
-    assert_eq!(table.latest(0).await, (1095, 40));
+    assert_eq!(table.latest(0).await, (1593, 40));
     table
         .db
         .execute_unprepared(
@@ -294,16 +322,16 @@ async fn rollover(table: &Table<'_>) {
                 preview.edit_loss,
                 preview.changed_copies
             ),
-            (PreviewSource::Inherited, 1041, 54, 17)
+            (PreviewSource::Inherited, 1511, 82, 17)
         );
     }
     let after_cut = table.draw([33, 33]).await;
     let (_, pilot, new_version) = table.receipt(after_cut).await;
     assert_ne!(pilot.league, League::Unranked);
     assert_eq!(new_version.placement_games, 10);
-    assert_eq!(table.latest(0).await, (1041, 1));
-    assert_eq!(table.latest(1).await, (1041, 1));
+    assert_eq!(table.latest(0).await, (1518, 1));
+    assert_eq!(table.latest(1).await, (1518, 1));
     let restored = table.draw([50, 50]).await;
     assert_eq!(table.receipt(restored).await.2.placement_games, 10);
-    assert_eq!(table.latest(0).await, (1095, 41));
+    assert_eq!(table.latest(0).await, (1598, 41));
 }

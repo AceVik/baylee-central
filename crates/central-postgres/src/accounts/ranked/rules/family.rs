@@ -1,0 +1,153 @@
+//! Which lists are the same deck, and what a changed list starts with. The
+//! settlement, the preview and what the opponent counts all ask here.
+
+use super::{Deck, UNRANKED_DECK, deck::deck_start};
+use std::cmp::Ordering;
+
+/// Two lists are compared without their basic lands, as at least this many
+/// copies. Otherwise four new cards beside fifty-six Mountains were a new deck.
+const COMPARED_COPIES: i32 = 30;
+
+/// A version the account has played, compared with a list it has not.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Relative<Id> {
+    pub(crate) id: Id,
+    /// The version its family started with; None for that version itself.
+    pub(crate) root: Option<Id>,
+    /// The version as it stands, with its results including inherited progress.
+    pub(crate) deck: Deck,
+    /// Its frozen reference rating, if it is one.
+    pub(crate) anchor: Option<i32>,
+    /// When it was last played, in any unit that orders.
+    pub(crate) played: i64,
+    /// Copies both lists have, by identity, without basic lands.
+    pub(crate) shared: i32,
+    /// Copies in the larger list, without basic lands.
+    pub(crate) copies: i32,
+}
+
+/// The edit a list was priced as.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) struct Edit {
+    /// Points deducted from the version it was priced from.
+    pub(crate) loss: i32,
+    /// Copies that differ from that version.
+    pub(crate) changed: i32,
+    /// Copies the two were compared as.
+    pub(crate) copies: i32,
+}
+
+/// What a list the account has not played starts with.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) struct Entry<Id> {
+    /// Its rating and inherited progress before the first result.
+    pub(crate) deck: Deck,
+    /// The family it joins; None when it starts one.
+    pub(crate) root: Option<Id>,
+    /// None for a new deck.
+    pub(crate) edit: Option<Edit>,
+}
+
+impl<Id: Copy + Ord> Relative<Id> {
+    fn size(&self) -> i32 {
+        self.copies.max(COMPARED_COPIES)
+    }
+
+    fn changed(&self) -> i32 {
+        (self.copies - self.shared).max(0)
+    }
+
+    /// Whether at least this many quarters of the compared copies are the same.
+    fn shares(&self, quarters: i32) -> bool {
+        (self.size() - self.changed()) * 4 >= self.size() * quarters
+    }
+
+    /// The Elo an edit starts from: for a reference the lesser of its frozen
+    /// and its current rating, for any other version the current one.
+    fn price(&self) -> i32 {
+        self.anchor
+            .map_or(self.deck.elo, |anchor| anchor.min(self.deck.elo))
+    }
+
+    /// The closer list first, then the cheaper, then a fixed order.
+    fn closer(&self, other: &Self) -> Ordering {
+        (self.changed() * other.size())
+            .cmp(&(other.changed() * self.size()))
+            .then_with(|| self.price().cmp(&other.price()))
+            .then_with(|| self.id.cmp(&other.id))
+    }
+
+    /// The new list's rating and edit if it is priced from this version. Its
+    /// opponent goes on counting what this version is worth: the deduction is
+    /// the editor's to win back and never the opponent's loss.
+    fn edited(&self) -> (Deck, Edit) {
+        let (price, changed, copies) = (self.price(), self.changed(), self.size());
+        let elo = deck_start(price, f64::from(changed) / f64::from(copies));
+        let deck = Deck {
+            elo,
+            owed: (self.deck.strength() - elo).max(0),
+            progress: 0,
+        };
+        let edit = Edit {
+            loss: price - elo,
+            changed,
+            copies,
+        };
+        (deck, edit)
+    }
+}
+
+/// The start of a list among the versions its account has played in the format.
+///
+/// Lists that share at least a quarter are the same deck. The list joins the
+/// closest family start or reference it shares that much with, is priced from
+/// it and inherits the furthest progress in that family. Without one, a list
+/// that still shares a quarter with a later version (a deck changed bit by
+/// bit) is priced from that version and starts a family of its own. A list
+/// that shares less with everything is a new deck and starts at
+/// [`UNRANKED_DECK`].
+///
+/// A list that shares three quarters with the one played last among such
+/// lists is that deck a few cards on, and starts no higher than where it
+/// stands. Otherwise swapping a card took back every loss since the last edit.
+pub(crate) fn enter<Id: Copy + Ord>(relatives: &[Relative<Id>]) -> Entry<Id> {
+    let family = relatives
+        .iter()
+        .filter(|r| r.shares(1) && (r.anchor.is_some() || r.root.is_none()))
+        .min_by(|a, b| (a.anchor.is_none().cmp(&b.anchor.is_none())).then_with(|| a.closer(b)));
+    let price = family.or_else(|| {
+        relatives
+            .iter()
+            .filter(|r| r.shares(1))
+            .min_by(|a, b| a.closer(b))
+    });
+    let lately = relatives
+        .iter()
+        .filter(|r| r.shares(3))
+        .max_by_key(|r| (r.played, r.id));
+    let root = family.map(|r| r.id);
+    let progress = relatives
+        .iter()
+        .filter(|r| root.is_some() && (Some(r.id) == root || r.root == root))
+        .map(|r| r.deck.progress)
+        .max()
+        .unwrap_or(0);
+    let start = [price, lately]
+        .into_iter()
+        .flatten()
+        .map(Relative::edited)
+        .min_by_key(|(deck, _)| deck.elo);
+    let new = Deck {
+        elo: UNRANKED_DECK,
+        owed: 0,
+        progress: 0,
+    };
+    Entry {
+        deck: Deck {
+            progress,
+            ..start.map_or(new, |(deck, _)| deck)
+        },
+        root,
+        edit: start.map(|(_, edit)| edit),
+    }
+}

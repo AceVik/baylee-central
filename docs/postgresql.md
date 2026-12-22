@@ -34,6 +34,13 @@ The badge trigger observes credit only on the deck track. No new grants
 are needed. Apply forward before switching services and keep backup and
 migration receipts. Old services cannot interpret newly credited rows.
 
+Migration 000075 adds `ranked_deck_deductions`, the edit deduction a deck
+version still owes (without a row it owes nothing, as every existing version
+does). It is a table and not a column of `ranked_deck_versions`, because
+the service before it refuses to start with a right it does not know on a
+table it does; so the way back stays open. Apply the grants again before
+starting the service.
+
 ## IDs and client-side encryption
 
 Use native `uuid` columns with `DEFAULT pg_catalog.uuidv7()` and primary/unique

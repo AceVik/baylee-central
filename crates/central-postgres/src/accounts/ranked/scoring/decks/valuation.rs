@@ -1,16 +1,7 @@
 //! Both live registration and a read-only preview value a new list here.
 use super::super::{api, boards, published, rules};
-use super::{Career, DatabaseTransaction, Error, Pool, get, statement, unavailable};
+use super::{Career, DatabaseTransaction, Error, Pool, basics, get, statement, unavailable};
 use sea_orm::{ConnectionTrait, QueryResult, prelude::Uuid};
-
-pub(super) struct Quote {
-    pub(super) elo: i32,
-    pub(super) credit: i16,
-    pub(super) root: Option<Vec<u8>>,
-    loss: i32,
-    changed: u16,
-    size: u16,
-}
 
 pub(super) async fn known(
     db: &DatabaseTransaction,
@@ -19,79 +10,88 @@ pub(super) async fn known(
     pool: &Pool,
 ) -> Result<Option<QueryResult>, Error> {
     db.query_one_raw(statement(
-        "SELECT * FROM central_identity.ranked_deck_ratings WHERE account_id=$1 AND format=$2 AND version=$3
-         ORDER BY last_at DESC,season_id DESC LIMIT 1",vec![account.into(),format.into(),pool.version.clone().into()],
-    )).await.map_err(unavailable)
+        // A version's own row holds the rating; its latest season the record.
+        "SELECT d.*,v.elo AS current_elo,COALESCE(o.owed,0) AS owed FROM central_identity.ranked_deck_ratings d
+         JOIN central_identity.ranked_deck_versions v USING (account_id,format,version)
+         LEFT JOIN central_identity.ranked_deck_deductions o USING (account_id,format,version)
+         WHERE account_id=$1 AND format=$2 AND version=$3
+         ORDER BY last_at DESC,season_id DESC LIMIT 1",
+        vec![account.into(), format.into(), pool.version.clone().into()],
+    ))
+    .await
+    .map_err(unavailable)
 }
 
-pub(super) async fn inherit(
+/// A version's key in the store.
+pub(super) type Version = [u8; 32];
+
+/// Every version the account has played in this format, compared with `pool`.
+///
+/// Live settlement freezes the previous season before registration. A preview
+/// passes that season as `pending_cut` and sees the identical references even
+/// before the owner's first game of the new season, without updating any
+/// stored version.
+pub(super) async fn relatives(
     db: &DatabaseTransaction,
     account: Uuid,
     format: &str,
     pool: &Pool,
     pending_cut: Option<Uuid>,
-) -> Result<Option<Quote>, Error> {
-    // Live settlement freezes the previous season before registration. A preview
-    // sees the identical new reference set even before the owner's first game
-    // of the new season, without promoting or updating any stored version.
-    // Elo can only come from an established reference. For placement, a
-    // rebuild outside every reference can start a separate family. A small
-    // edit contributes progress, but never moves that family's origin.
-    let row=db.query_one_raw(statement(
-        "WITH cut AS MATERIALIZED (
-         SELECT d.version,d.elo FROM central_identity.ranked_deck_ratings d
-         WHERE d.season_id=$5 AND d.account_id=$1 AND d.format=$2 AND d.season_games>=40
-         ), refs AS (
-         SELECT v.cards,v.copies,v.version,LEAST(v.elo,v.anchor) AS base FROM central_identity.ranked_deck_versions v
-         WHERE v.account_id=$1 AND v.format=$2 AND v.anchor IS NOT NULL AND NOT EXISTS
-             (SELECT 1 FROM cut WHERE cut.version=v.version)
-         UNION ALL SELECT v.cards,v.copies,v.version,LEAST(v.elo,cut.elo) FROM cut
-         JOIN central_identity.ranked_deck_versions v ON v.account_id=$1 AND v.format=$2 AND v.version=cut.version
-         ), candidates AS MATERIALIZED (
-            SELECT v.version,v.base, GREATEST(v.copies,$4::integer) AS size, overlap.shared
-            FROM (
-                SELECT * FROM refs
-                UNION ALL
-                SELECT p.cards,p.copies,p.version,NULL::integer FROM central_identity.ranked_deck_versions p
-                WHERE p.account_id=$1 AND p.format=$2 AND p.anchor IS NULL AND p.placement_root IS NULL
-                    AND NOT EXISTS (SELECT 1 FROM cut WHERE cut.version=p.version)
-            ) v CROSS JOIN LATERAL (
-                SELECT COALESCE(SUM(LEAST(e.value::integer,
-                    COALESCE((v.cards->>e.key)::integer,0))),0)::integer AS shared
-                FROM jsonb_each_text($3::jsonb) e
-            ) overlap
-         ), price AS (
-            SELECT * FROM candidates WHERE base IS NOT NULL
-            ORDER BY shared::numeric/size DESC,base,version LIMIT 1
-         ), family AS (
-            SELECT version FROM candidates WHERE shared*4 >= size
-            ORDER BY (base IS NULL),shared::numeric/size DESC,base,version LIMIT 1
-         )
-         SELECT price.base,price.size,price.shared,family.version AS root,
-             (SELECT COALESCE(MAX(LEAST(10,LEAST(d.games,10)+d.placement_credit)),0)::smallint
-              FROM central_identity.ranked_deck_versions v
-              JOIN central_identity.ranked_deck_ratings d USING (account_id,format,version)
-              WHERE v.account_id=$1 AND v.format=$2 AND
-                  (v.version=family.version OR v.placement_root=family.version)) AS credit
-         FROM price LEFT JOIN family ON true",
-        vec![account.into(),format.into(),pool.counts.as_str().into(),pool.copies.into(),pending_cut.into()],
-    )).await.map_err(unavailable)?;
-    row.map(|row| {
-        let size = u16::try_from(get::<i32>(&row, "size")?).map_err(unavailable)?;
-        let shared = u16::try_from(get::<i32>(&row, "shared")?).map_err(unavailable)?;
-        let changed = size.checked_sub(shared).ok_or(Error::Unavailable)?;
-        let base: i32 = get(&row, "base")?;
-        let elo = rules::deck_start(base, f64::from(changed) / f64::from(size));
-        Ok(Quote {
-            elo,
-            credit: get(&row, "credit")?,
-            root: get(&row, "root")?,
-            loss: base - elo,
-            changed,
-            size,
-        })
+) -> Result<Vec<rules::Relative<Version>>, Error> {
+    db.query_all_raw(statement(
+        "SELECT v.version,v.placement_root,v.elo,COALESCE(o.owed,0) AS owed,COALESCE(cut.elo,v.anchor) AS anchor,
+             record.progress,record.played,overlap.shared,
+             GREATEST($4::integer,v.copies-basic.copies) AS copies
+         FROM central_identity.ranked_deck_versions v
+         LEFT JOIN central_identity.ranked_deck_deductions o USING (account_id,format,version)
+         LEFT JOIN central_identity.ranked_deck_ratings cut ON cut.season_id=$5 AND cut.season_games>=40
+             AND (cut.account_id,cut.format,cut.version)=(v.account_id,v.format,v.version)
+         CROSS JOIN LATERAL (
+             SELECT COALESCE(SUM(LEAST(e.value::integer,
+                 COALESCE((v.cards->>e.key)::integer,0))),0)::integer AS shared
+             FROM jsonb_each_text($3::jsonb) e) overlap
+         CROSS JOIN LATERAL (
+             SELECT COALESCE(SUM((v.cards->>b)::integer),0)::integer AS copies
+             FROM pg_catalog.string_to_table($6::text,',') b) basic
+         CROSS JOIN LATERAL (
+             SELECT COALESCE(MAX(LEAST(10,LEAST(d.games,10)+d.placement_credit)),0)::integer AS progress,
+                 COALESCE((EXTRACT(EPOCH FROM MAX(d.last_at))*1000000)::bigint,0) AS played
+             FROM central_identity.ranked_deck_ratings d
+             WHERE (d.account_id,d.format,d.version)=(v.account_id,v.format,v.version)) record
+         WHERE v.account_id=$1 AND v.format=$2",
+        vec![
+            account.into(),
+            format.into(),
+            pool.compared.as_str().into(),
+            pool.compared_copies.into(),
+            pending_cut.into(),
+            basics::keys().join(",").into(),
+        ],
+    ))
+    .await
+    .map_err(unavailable)?
+    .iter()
+    .map(relative)
+    .collect()
+}
+
+fn relative(row: &QueryResult) -> Result<rules::Relative<Version>, Error> {
+    let version = |bytes: Vec<u8>| Version::try_from(bytes).map_err(|_| Error::Unavailable);
+    Ok(rules::Relative {
+        id: version(get(row, "version")?)?,
+        root: get::<Option<Vec<u8>>>(row, "placement_root")?
+            .map(version)
+            .transpose()?,
+        deck: rules::Deck {
+            elo: get(row, "elo")?,
+            owed: get(row, "owed")?,
+            progress: get(row, "progress")?,
+        },
+        anchor: get(row, "anchor")?,
+        played: get(row, "played")?,
+        shared: get(row, "shared")?,
+        copies: get(row, "copies")?,
     })
-    .transpose()
 }
 
 pub(in super::super::super) async fn preview(
@@ -114,7 +114,7 @@ pub(in super::super::super) async fn preview(
     let copies = u16::try_from(pool.copies).map_err(unavailable)?;
     if let Some(row) = known(db, account, format.as_str(), &pool).await? {
         let career = Career::deck(&row)?;
-        let elo = get(&row, "elo")?;
+        let elo = get(&row, "current_elo")?;
         let place =
             boards::deck_champion_place(db, season, format.as_str(), account, &pool.version)
                 .await?;
@@ -130,37 +130,40 @@ pub(in super::super::super) async fn preview(
         });
     }
     let last: Option<Uuid> = get(&scope, "last_season")?;
-    let quote = inherit(
-        db,
-        account,
-        format.as_str(),
-        &pool,
-        last.filter(|id| *id != season),
-    )
-    .await?;
-    let credit = quote.as_ref().map_or(0, |q| q.credit);
+    let entry = rules::enter(
+        &relatives(
+            db,
+            account,
+            format.as_str(),
+            &pool,
+            last.filter(|id| *id != season),
+        )
+        .await?,
+    );
+    let elo = entry.deck.elo;
     let career = Career {
-        credit,
+        credit: i16::try_from(entry.deck.progress).map_err(unavailable)?,
         ..Career::fresh(now)
     };
-    let (source, elo, edit_loss, changed_copies, compared_copies) =
-        quote.map_or((api::PreviewSource::New, 1500, 0, 0, copies), |q| {
-            (
-                api::PreviewSource::Inherited,
-                q.elo,
-                q.loss,
-                q.changed,
-                q.size,
-            )
-        });
+    let (source, edit) = entry.edit.map_or(
+        (
+            api::PreviewSource::New,
+            rules::Edit {
+                loss: 0,
+                changed: 0,
+                copies: pool.copies,
+            },
+        ),
+        |edit| (api::PreviewSource::Inherited, edit),
+    );
     Ok(api::DeckPreview {
         format,
         source,
         elo,
-        edit_loss,
+        edit_loss: edit.loss,
         rank: published(&career, elo, now, None)?,
-        placement_games: u8::try_from(credit).map_err(unavailable)?,
-        changed_copies,
-        compared_copies,
+        placement_games: u8::try_from(entry.deck.progress).map_err(unavailable)?,
+        changed_copies: u16::try_from(edit.changed).map_err(unavailable)?,
+        compared_copies: u16::try_from(edit.copies).map_err(unavailable)?,
     })
 }

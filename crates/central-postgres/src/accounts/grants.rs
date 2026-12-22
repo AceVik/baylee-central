@@ -135,6 +135,7 @@ const REQUIRED_GRANTS: &str = "WITH required(name, privileges, updatable) AS (VA
              ('ranked_tickets', ARRAY['SELECT'], ARRAY['state','match_id']),
              ('ranked_ratings', ARRAY['SELECT','INSERT'], ARRAY['elo','queue_elo','score','placement','allowance','games','wins','losses','draws','league','division','last_at']),
              ('ranked_deck_versions', ARRAY['SELECT','INSERT'], ARRAY['elo','anchor']),
+             ('ranked_deck_deductions', ARRAY['SELECT','INSERT'], ARRAY['owed']),
              ('ranked_deck_ratings', ARRAY['SELECT','INSERT'], ARRAY['elo','games','season_games','wins','losses','draws','league','division','last_at']),
              ('ranked_receipts', ARRAY['SELECT','INSERT'], NULL),
              ('ranked_publications', ARRAY['SELECT','INSERT'], ARRAY['published_on','finalized']),

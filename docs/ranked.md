@@ -84,20 +84,51 @@ Once placed, league and division follow the Elo alone, as in chess or League of 
 
 Until 28.11.2026 the rank also required a number of confirmed games (240 for Silver, 2,000 for Master, 3,000 for a Champion title, with a placement credit of up to 110 games up to Bronze) and kept a 15-point buffer below a held division. A player with more Elo but fewer games could then stand a division below one with less Elo. The operator's `central-service --rerank-stdin` (the migration document, and `"apply": true` to write; without it a dry run) gave every stored rank the new rule's once, from each record's own Elo, games and dates; the badge and cosmetic triggers granted what newly reached divisions earn.
 
-Each account has one initial deck reference per format. A previously played composition resumes its stored Elo and placement count. Card identity and multiplicity are combined across main deck and sideboard for rating. The commitment sent for the game also covers the actual zones and play choices.
+A previously played composition resumes its stored Elo and placement count. Card identity and multiplicity are combined across main deck and sideboard for rating. The commitment sent for the game also covers the actual zones and play choices.
 
-When a player explicitly requests a ranked deck preview, the native client sends the selected format, normalized card identity digests and copy counts using the player's Central session. Central compares only that owner's versions in a read-only database transaction and returns the projected Elo, comparison size, deduction and placement progress. Selecting an unplayed list cannot reserve the first reference or earn a placement. Actual registration takes place with the verified result of a match.
+When a player explicitly requests a ranked deck preview, the native client sends the selected format, normalized card identity digests and copy counts using the player's Central session. Central compares only that owner's versions in a read-only database transaction and returns the projected Elo, comparison size, deduction and placement progress. Selecting an unplayed list registers nothing and earns no placement. Actual registration takes place with the verified result of a match.
 
-For a new composition let `q = 1 − multiset_overlap / max(reference_size, new_size)`. Its inherited Elo loses the fraction `0.2q + 0.8q²` of the reference's points above 150. Every real edit costs at least one point above the floor. A 50% rebuild from a 1,500 reference inherits 1,095. A complete rebuild inherits 150. Playing one game between edits cannot turn every intermediate deck into a new reference. A composition with at least forty results of its own can qualify as an additional reference at a season boundary.
+### What a deck counts and where it starts
+
+Since 22.12.2026 (owner; before that an account's first deck in a format started at 1,500 and every later one at 150):
+
+- A deck is Unranked until its tenth confirmed result, inherited progress included. Until then it counts as **1,750** to its opponent, wherever its own Elo stands.
+- A placed deck loses at most ten points to an Unranked one. The Unranked deck moves in full, in steps of up to 40 (24 once placed).
+- A new deck starts at 1,750 itself.
+- A changed deck counts to its opponent **without its edit deduction**. The deduction is a debt of the edited version (`ranked_deck_deductions`): its Elo without the deduction moves by the same results, so the two meet as it wins the points back.
+
+The rule applies from the first match that settles after the deploy. Receipts and finished matches stay as they are.
+
+| Equal pilots | Before the match | After a win | After a loss |
+| --- | ---: | ---: | ---: |
+| Placed deck against an Unranked one | 1,500 | 1,519 | 1,495 |
+| Placed deck against an Unranked one | 2,000 | 2,005 | 1,990 |
+| New deck against a placed 1,500 one | 1,750 | 1,758 | 1,718 |
+| Placed deck against a half rebuilt one (1,500, now 1,095) | 1,500 | 1,512 | 1,488 |
+| The half rebuilt deck itself against a placed 1,500 one | 1,095 | 1,117 | 1,093 |
+
+### Which lists are the same deck
+
+One definition (`rules/family.rs`) serves the settlement, the preview and what the opponent counts. Two lists are the same deck if they share at least a quarter of their copies, main deck and sideboard together. **Basic lands are left out of the comparison**: the five, Wastes and all snow-covered ones. Nonbasic lands count like any other card. A comparison covers at least 30 copies, so a deck that is nearly all basic lands does not become a new one by exchanging a handful of spells.
+
+A list that shares less than a quarter with everything the account has played in the format is a new deck. Any other new list inherits an Elo. With `q = changed copies / compared copies` it loses the fraction `0.2q + 0.8q²` of the points above 150 of the version it is priced from, at least one point for a real edit. That version is the closest reference it shares a quarter with. A deck that starts a family is its reference from the first game on, and the reference follows its Elo through its first season. A version with at least forty results in a season becomes a further reference at the season boundary, frozen at its Elo then. A reference passes on the lesser of its frozen and its current rating. A deck changed bit by bit until it shares less than a quarter with every reference is priced from the closest version instead and starts a new placement family.
+
+A list that shares at least three quarters with the one played last among such lists starts no higher than where that one stands. Otherwise exchanging one card took back every loss since the last edit.
+
+| From a 1,500 deck | Copies compared | Starts at |
+| --- | ---: | ---: |
+| 1 of 75 cards exchanged | 75 | 1,496 |
+| 50 of 100 cards exchanged | 100 | 1,095 |
+| 24 Mountains exchanged for Snow-Covered Mountains | 36 | 1,500 |
+| Another deck with the same 24 Mountains and 36 other cards | 36 | 1,750, new |
+| 4 nonbasic lands for 4 of 24 Mountains | 40 | 1,462 |
+| All 4 spells of a deck with 56 basic lands | 30 | 1,445 |
 
 Player Elo accounts for the opponent's expected strength. The consequences of a first upset across a wide gap are capped separately for each player. Further surprising results are evaluated with recent opponent history. The same two accounts repeatedly playing each other provide less independent evidence. The reproducible experiments and their assumptions are in the [placement study](ranked-placement-study.md).
 
-An edit keeps placement up to and including 75% replacement. Central tests
-`4 × shared copies >= larger pool size` without rounding. It uses the closest
-eligible Elo reference first. A greater rebuild starts a new placement family
-unless it already belongs to another independently started pool. Such a pool
-can pass on progress but cannot set an Elo price until it qualifies as a
-reference. New lists inherit the family's highest placement progress, capped
+An edit keeps placement up to and including 75% replacement, tested without
+rounding. A greater rebuild starts a new placement family unless it belongs to
+another one of the account's. New lists inherit the family's highest placement progress, capped
 at ten. They keep separate real results, dates, season totals and eligibility
 for the forty-game cut. Each version freezes its credit at registration.
 This applies to human and automated participants alike.

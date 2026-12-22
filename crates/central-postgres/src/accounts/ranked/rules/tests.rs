@@ -1,5 +1,7 @@
 use super::*;
 
+#[path = "tests/decks.rs"]
+mod decks;
 #[path = "tests/placement_study.rs"]
 mod placement_study;
 
@@ -214,23 +216,4 @@ fn elite_requires_six_months_and_recent_activity() {
         assert!(!champion_eligible(elo, games, age, idle));
     }
     assert_eq!(CHAMPION_LIMIT, 100);
-}
-
-#[test]
-fn deck_penalty_accelerates_and_deck_result_accounts_for_pilots() {
-    assert_eq!(deck_start(2150, 0.0), 2150);
-    assert_eq!(deck_start(151, 0.001), DECK_FLOOR);
-    assert_eq!(deck_start(DECK_FLOOR, 0.01), DECK_FLOOR);
-    assert_eq!(deck_start(2150, 0.25), 1950);
-    assert_eq!(deck_start(2150, 0.50), 1550);
-    assert_eq!(deck_start(2150, 0.75), 950);
-    assert_eq!(deck_start(2150, 1.0), DECK_FLOOR);
-    assert_eq!(deck_after_match(1500, 1500, 0, Outcome::FirstWin, 10), 1512);
-    assert_eq!(deck_after_match(1500, 1500, 0, Outcome::FirstWin, 9), 1520);
-    assert_eq!(deck_after_match(1500, 1500, 0, Outcome::Draw, 10), 1500);
-    assert!(deck_after_match(1500, 1500, 400, Outcome::FirstWin, 10) < 1512);
-    assert_eq!(
-        deck_after_match(DECK_FLOOR, DECK_FLOOR, 0, Outcome::SecondWin, 10),
-        DECK_FLOOR
-    );
 }

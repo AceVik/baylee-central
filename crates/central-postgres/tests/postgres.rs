@@ -206,7 +206,7 @@ async fn verify_migrations(operator: &sea_orm::DatabaseConnection) {
             "SELECT count(*)::bigint AS value FROM seaql_migrations"
         )
         .await,
-        72
+        73
     );
 
     history_as_sea_orm_left_it(operator).await;
@@ -420,7 +420,8 @@ async fn revert_to_pre_presence(operator: &sea_orm::DatabaseConnection) {
              DROP INDEX central_identity.gateway_sids_one_ranked;
              DROP TABLE central_identity.ranked_badge_peaks, central_identity.ranked_champions,
                         central_identity.ranked_publications, central_identity.ranked_receipts, central_identity.ranked_deck_ratings,
-                        central_identity.ranked_deck_versions, central_identity.ranked_ratings,
+                        central_identity.ranked_deck_deductions, central_identity.ranked_deck_versions,
+                        central_identity.ranked_ratings,
                         central_identity.ranked_tickets, central_identity.ranked_matches,
                         central_identity.ranked_hosts, central_identity.ranked_seasons;
              DROP TABLE central_identity.legacy_deck_transfers;
@@ -451,7 +452,7 @@ async fn assert_reapplied_suffix(operator: &sea_orm::DatabaseConnection) {
             "SELECT count(*)::bigint AS value FROM public.seaql_migrations"
         )
         .await,
-        72
+        73
     );
     assert_eq!(
         scalar(

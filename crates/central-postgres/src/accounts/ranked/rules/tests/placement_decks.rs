@@ -1,6 +1,8 @@
-//! Direct, staged and reverted edits use identical outcomes for the final version.
+//! Staged edits never beat the direct one, and returns resume the version.
 
-use super::{Outcome, SEEDS, deck_after_match, deck_start, draw};
+use super::{
+    Deck, Outcome, Relative, SEEDS, UNRANKED_DECK, deck_after_match, deck_start, draw, enter,
+};
 use std::{cmp::Ordering, collections::BTreeMap};
 
 // First 60 slots are main, last 15 are sideboard. Repeated identities exercise copy-counting.
@@ -24,7 +26,7 @@ fn key(mut list: List) -> List {
     list
 }
 
-fn distance(first: List, second: List) -> f64 {
+fn shared(first: List, second: List) -> u16 {
     let (first, second) = (key(first), key(second));
     let (mut i, mut j, mut common) = (0, 0, 0);
     while i < first.len() && j < second.len() {
@@ -38,35 +40,91 @@ fn distance(first: List, second: List) -> f64 {
             }
         }
     }
-    f64::from(75 - common) / 75.0
+    common
 }
 
+fn distance(first: List, second: List) -> f64 {
+    f64::from(75 - shared(first, second)) / 75.0
+}
+
+/// One account's versions around a reference that is never rebased.
 struct Book {
     anchor: i32,
-    versions: BTreeMap<List, Record>,
+    versions: BTreeMap<List, Version>,
+    played: i64,
+}
+
+struct Version {
+    deck: Deck,
+    played: i64,
+    root: Option<List>,
 }
 
 impl Book {
     fn new(anchor: i32) -> Self {
         Self {
             anchor,
-            versions: BTreeMap::from([(key(base()), (anchor, 40))]),
+            versions: BTreeMap::from([(
+                key(base()),
+                Version {
+                    deck: Deck {
+                        elo: anchor,
+                        owed: 0,
+                        progress: 40,
+                    },
+                    played: 0,
+                    root: None,
+                },
+            )]),
+            played: 0,
         }
     }
 
     fn open(&mut self, list: List) -> Record {
-        let reference = self.anchor.min(self.versions[&key(base())].0);
-        *self
-            .versions
-            .entry(key(list))
-            .or_insert_with(|| (deck_start(reference, distance(base(), list)), 0))
+        let list = key(list);
+        if !self.versions.contains_key(&list) {
+            let relatives: Vec<_> = self
+                .versions
+                .iter()
+                .map(|(id, version)| Relative {
+                    id: *id,
+                    root: version.root,
+                    deck: version.deck,
+                    anchor: (*id == key(base())).then_some(self.anchor),
+                    played: version.played,
+                    shared: i32::from(shared(*id, list)),
+                    copies: 75,
+                })
+                .collect();
+            let entry = enter(&relatives);
+            self.versions.insert(
+                list,
+                Version {
+                    deck: entry.deck,
+                    played: 0,
+                    root: entry.root,
+                },
+            );
+        }
+        let deck = self.versions[&list].deck;
+        (deck.elo, deck.progress)
     }
 
     fn play(&mut self, list: List, against: i32, outcome: Outcome) -> Record {
-        let (elo, games) = self.open(list);
-        let updated = (deck_after_match(elo, against, 0, outcome, games), games + 1);
-        self.versions.insert(key(list), updated);
-        updated
+        self.open(list);
+        self.played += 1;
+        let version = self.versions.get_mut(&key(list)).unwrap();
+        version.deck = deck_after_match(version.deck, placed(against), 0, outcome);
+        version.played = self.played;
+        (version.deck.elo, version.deck.progress)
+    }
+}
+
+fn placed(elo: i32) -> Deck {
+    Deck {
+        elo,
+        owed: 0,
+        progress: 10,
     }
 }
 
@@ -99,24 +157,32 @@ fn staged_edits_and_returns() {
                     let outcome = result(&mut seed);
                     staged.play(list, 1500, outcome);
                     let naive_start = deck_start(previous_elo, distance(previous_list, list));
-                    previous_elo = deck_after_match(naive_start, 1500, 0, outcome, 0);
+                    let naive = Deck {
+                        elo: naive_start,
+                        owed: 0,
+                        progress: 0,
+                    };
+                    previous_elo = deck_after_match(naive, placed(1500), 0, outcome).elo;
                     previous_list = list;
                     matches += 1;
                 }
                 let final_list = edited(changes);
                 let inherited = direct.open(final_list);
-                assert_eq!(staged.open(final_list), inherited);
+                // Steps on the way never start the final list higher.
+                assert!(staged.open(final_list).0 <= inherited.0);
                 if changes == 75 {
-                    assert_eq!(inherited, (150, 0));
+                    // A deck of its own at once, the same deck card by card.
+                    assert_eq!(inherited, (UNRANKED_DECK, 0));
                     controls.push(
-                        deck_start(previous_elo, distance(previous_list, final_list)) - inherited.0,
+                        deck_start(previous_elo, distance(previous_list, final_list))
+                            - staged.open(final_list).0,
                     );
                 }
                 for _ in 0..10 {
                     let outcome = result(&mut seed);
-                    assert_eq!(
-                        staged.play(final_list, 1500, outcome),
-                        direct.play(final_list, 1500, outcome)
+                    assert!(
+                        staged.play(final_list, 1500, outcome).0
+                            <= direct.play(final_list, 1500, outcome).0
                     );
                     matches += 2;
                 }
@@ -124,8 +190,8 @@ fn staged_edits_and_returns() {
                 let mut sideboard_swap = final_list;
                 sideboard_swap.rotate_right(15);
                 assert_eq!(staged.open(base()), original);
-                assert_eq!(staged.open(sideboard_swap), saved);
-                assert_eq!(saved.1, 10);
+                assert_eq!(direct.open(sideboard_swap), saved);
+                assert!(saved.1 >= 10);
                 resumes += 2;
             }
         }
