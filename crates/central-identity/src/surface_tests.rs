@@ -393,6 +393,20 @@ fn an_ai_session_plays_its_seats_and_nothing_else() {
             request: ranked::ai::Request::Offer { offers: vec![] },
         }),
         ranked(ranked::Request::Ai {
+            request: ranked::ai::Request::OfferDecks { offers: vec![] },
+        }),
+        ranked(ranked::Request::Ai {
+            request: ranked::ai::Request::Setup,
+        }),
+        ranked(ranked::Request::Ai {
+            request: ranked::ai::Request::ChangeDeck {
+                deck: ID,
+                base: 1,
+                cards: vec![],
+                note: "n".into(),
+            },
+        }),
+        ranked(ranked::Request::Ai {
             request: ranked::ai::Request::Carousel {
                 format: ranked::Format::Standard,
             },
@@ -463,10 +477,15 @@ fn an_ai_session_plays_its_seats_and_nothing_else() {
     for request in services() {
         assert_eq!(ForAi::of(&request), ForAi::NoSession, "{}", name(&request));
     }
-    // What makes a match or stands for one waits for the terms, as a
-    // person's Join does; the work is read without them.
+}
+
+/// What makes a match or stands for one waits for the terms, as a person's
+/// Join does; the work and the setup are read without them.
+#[test]
+fn an_ai_s_offers_wait_for_the_terms() {
     let ai = |request| ranked(ranked::Request::Ai { request });
     for request in [
+        ranked::ai::Request::OfferDecks { offers: vec![] },
         ranked::ai::Request::Offer { offers: vec![] },
         ranked::ai::Request::Carousel {
             format: ranked::Format::Commander,
@@ -474,7 +493,9 @@ fn an_ai_session_plays_its_seats_and_nothing_else() {
     ] {
         assert!(terms::needs_acceptance(&ai(request.clone())), "{request:?}");
     }
-    assert!(!terms::needs_acceptance(&ai(ranked::ai::Request::Work)));
+    for request in [ranked::ai::Request::Work, ranked::ai::Request::Setup] {
+        assert!(!terms::needs_acceptance(&ai(request)));
+    }
 }
 
 /// The assistant's operations (`docs/assistant.md`).

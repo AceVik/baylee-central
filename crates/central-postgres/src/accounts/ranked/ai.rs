@@ -9,6 +9,9 @@ use api::ai::{
 };
 use sea_orm::{ConnectionTrait, DatabaseTransaction, QueryResult, prelude::Uuid};
 
+pub(super) mod offers;
+mod setup;
+
 /// How long an offer stands without renewal.
 const OFFER_SECONDS: f64 = 45.0;
 
@@ -22,18 +25,21 @@ pub(super) async fn handle(
     session: [u8; 32],
     request: &Request,
 ) -> Result<Response, Error> {
-    // Only an offer locks the AI's row here, so that a switch-off waits for
-    // it and then withdraws what it stored; the work reads it as it stands,
-    // and the carousel locks it later, after the settings, as fill-in does.
+    // Only an offer and a model's own deck change lock the AI's row here, so
+    // that a switch-off or an administrator's change waits for it and then
+    // withdraws what it stored; the rest reads it as it stands, and the
+    // carousel locks it later, after the settings, as fill-in does.
+    let lock = match request {
+        Request::Offer { .. } => " FOR SHARE",
+        Request::OfferDecks { .. } | Request::ChangeDeck { .. } => " FOR NO KEY UPDATE",
+        _ => "",
+    };
     let row = db
         .query_one_raw(statement(
-            if matches!(request, Request::Offer { .. }) {
+            &format!(
                 "SELECT kind, label, profile, enabled, max_games
-                 FROM central_identity.ai_players WHERE account_id = $1 FOR SHARE"
-            } else {
-                "SELECT kind, label, profile, enabled, max_games
-                 FROM central_identity.ai_players WHERE account_id = $1"
-            },
+                 FROM central_identity.ai_players WHERE account_id = $1{lock}"
+            ),
             vec![me.into()],
         ))
         .await
@@ -48,6 +54,25 @@ pub(super) async fn handle(
             }),
             Err(reason) => Ok(Response::Unseated { reason }),
         },
+        Request::Setup => setup::setup(db, me, &column::<String>(&row, "kind")?).await,
+        Request::Deck { deck, version } => setup::deck(db, me, *deck, *version).await,
+        Request::Recall { format, commitment } => setup::recall(db, me, *format, *commitment).await,
+        Request::Checked { checks } => setup::checked(db, me, checks).await,
+        Request::OfferDecks { offers } => {
+            offers::offer(db, me, session, column(&row, "enabled")?, offers).await
+        }
+        Request::ChangeDeck {
+            deck,
+            base,
+            cards,
+            note,
+        } => {
+            let kind: String = column(&row, "kind")?;
+            setup::change(db, me, &kind, *deck, *base, cards, note).await
+        }
+        Request::Announce { minds } => setup::announce(db, me, minds).await,
+        Request::Templates { templates } => setup::templates(db, templates).await,
+        Request::Report { problem } => setup::report(db, me, *problem).await,
     }
 }
 

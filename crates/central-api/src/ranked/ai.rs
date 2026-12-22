@@ -5,6 +5,9 @@
 use super::{Assignment, Format};
 use serde::{Deserialize, Serialize};
 
+pub mod list;
+pub mod setup;
+
 /// Which AI opponents a search accepts. Absent on the wire it is
 /// [`Self::None`], so a client built before AI players, which cannot show a
 /// badge, is never seated against an AI.
@@ -98,6 +101,13 @@ impl AiKind {
             "net" => Some(Self::Net),
             _ => None,
         }
+    }
+
+    /// The kind a profile's family names: `house:expert`, `model:haiku-high`,
+    /// `net:r1-2`.
+    #[must_use]
+    pub fn of_profile(profile: &str) -> Option<Self> {
+        Self::from_key(profile.split_once(':')?.0)
     }
 
     /// Whether playing it costs nothing but the operator's CPU.
@@ -245,6 +255,69 @@ pub enum Request {
         /// Competitive format of one of the account's offers.
         format: Format,
     },
+    /// The account's setup at Central: its decks, a language model's prompt
+    /// and what it may change (`docs/ai-players.md` section 11). A Central
+    /// before it refuses the question, and the runner then plays the decks on
+    /// its machine.
+    Setup,
+    /// One version of a deck of the setup, with its cards.
+    Deck {
+        /// The deck.
+        deck: super::Id,
+        /// The version.
+        version: u32,
+    },
+    /// The version of a deck that has this commitment, also one no longer in
+    /// the draw: for a runner that started again while a match runs.
+    Recall {
+        /// Its format.
+        format: Format,
+        /// The commitment the match was made with.
+        commitment: [u8; 32],
+    },
+    /// What the host's check says about versions of the account's decks, at
+    /// most [`setup::MAX_DECKS`] at once.
+    Checked {
+        /// The checks.
+        checks: Vec<setup::DeckCheck>,
+    },
+    /// Replace the account's offers with these sets of decks, one per format.
+    /// Central draws one deck evenly for the next match when the offer is
+    /// made, and again when a match has used it; a renewal keeps the drawn
+    /// one while it is still offered. Where the setup holds the account's
+    /// decks, only versions in the draw that passed are taken.
+    OfferDecks {
+        /// The offers; an empty list withdraws them.
+        offers: Vec<setup::DeckOffer>,
+    },
+    /// A language model's change of one of its decks: refused where the
+    /// administrator allows none, over today's number of cards, or with a
+    /// forbidden card; `Conflict` where the deck changed meanwhile.
+    ChangeDeck {
+        /// The deck.
+        deck: super::Id,
+        /// The version it changed.
+        base: u32,
+        /// The whole deck after the change.
+        cards: Vec<list::DeckCard>,
+        /// Why, in one line.
+        note: String,
+    },
+    /// The minds this runner can fly, for the administrator's choice.
+    Announce {
+        /// Their profiles.
+        minds: Vec<String>,
+    },
+    /// Ready-made decks of this runner's build, for the administrator's choice.
+    Templates {
+        /// At most [`setup::MAX_TEMPLATES_A_REPORT`] at once.
+        templates: Vec<setup::Template>,
+    },
+    /// Why the account makes no offers now, or none once it does.
+    Report {
+        /// The reason.
+        problem: Option<setup::Problem>,
+    },
 }
 
 /// Why a carousel request made no match: no more than the runner needs to
@@ -321,6 +394,23 @@ pub enum Response {
         /// When asking again can help.
         reason: Unseated,
     },
+    /// The account's setup.
+    Setup {
+        /// The setup.
+        setup: setup::Setup,
+    },
+    /// One version of a deck, or none that is the account's.
+    Deck {
+        /// The deck and its cards.
+        list: Option<setup::DeckList>,
+    },
+    /// The model's change stands as this version, not yet checked.
+    Changed {
+        /// The new version.
+        version: u32,
+    },
+    /// A report was taken.
+    Noted,
 }
 
 #[cfg(test)]

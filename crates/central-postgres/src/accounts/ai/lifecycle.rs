@@ -56,7 +56,10 @@ fn login() -> Result<String, Error> {
 /// that a fill-in's match, which only shares the key, does not. So the
 /// order is this row, then the AI's (`ai_players`), as an offer takes them;
 /// a fill-in that holds the AI's row writes its match and commits first.
-async fn lock(tx: &DatabaseTransaction, account: Uuid) -> Result<(String, String), Error> {
+pub(super) async fn lock(
+    tx: &DatabaseTransaction,
+    account: Uuid,
+) -> Result<(String, String), Error> {
     tx.query_one_raw(statement(
         "SELECT id FROM central_identity.accounts WHERE id = $1 FOR NO KEY UPDATE",
         vec![account.into()],
@@ -289,19 +292,7 @@ impl AccountStore {
         checked(settings)?;
         tag.map(tag_column).transpose()?;
         let (tx, actor) = self.acting_administrator(browser).await?;
-        // The administrator's tag or none: never another one drawn instead.
-        let made = if let Some(tag) = tag {
-            create(&tx, Some(actor), settings, tag).await?
-        } else {
-            let sealed = Sealed::new()?;
-            let row = self
-                .first_free_tag(&tx, None, None, Error::Unavailable, |tag| {
-                    sealed.row(settings, tag)
-                })
-                .await?
-                .ok_or(Error::Unavailable)?;
-            created(&tx, Some(actor), settings, &row).await?
-        };
+        let made = make(self, &tx, Some(actor), settings, tag).await?;
         tx.commit().await.map_err(unavailable)?;
         Ok(made)
     }
@@ -342,6 +333,32 @@ impl AccountStore {
         tx.commit().await.map_err(unavailable)?;
         Ok(ended)
     }
+}
+
+/// Create an AI player with the administrator's `tag`, or with a drawn one:
+/// never another one drawn instead of a taken tag.
+///
+/// # Errors
+/// As [`AccountStore::create_ai_player`].
+pub(super) async fn make(
+    store: &AccountStore,
+    tx: &DatabaseTransaction,
+    actor: Option<Uuid>,
+    settings: &AiPlayerSettings,
+    tag: Option<u32>,
+) -> Result<([u8; 16], u32), Error> {
+    if let Some(tag) = tag {
+        return create(tx, actor, settings, tag).await;
+    }
+    checked(settings)?;
+    let sealed = Sealed::new()?;
+    let row = store
+        .first_free_tag(tx, None, None, Error::Unavailable, |tag| {
+            sealed.row(settings, tag)
+        })
+        .await?
+        .ok_or(Error::Unavailable)?;
+    created(tx, actor, settings, &row).await
 }
 
 /// Remove the AI `account` in `tx`, for an administrator or the operator

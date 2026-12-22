@@ -127,6 +127,17 @@ pub(crate) async fn advent_only(operator: &DatabaseConnection) {
     store.close().await.unwrap();
 }
 
+/// The AI players alone, over the deployed grants.
+pub(crate) async fn ai_only(operator: &DatabaseConnection) {
+    grant(operator).await;
+    let store =
+        AccountStore::connect_dev(config("central_runtime", "CENTRAL_TEST_RUNTIME_PASSWORD"))
+            .await
+            .unwrap();
+    ranked::ai_players(&store, operator, &ServerKeys::generate()).await;
+    store.close().await.unwrap();
+}
+
 /// The browser's sign-in at a gateway alone, over the deployed grants.
 pub(crate) async fn web_play_only(operator: &DatabaseConnection) {
     grant(operator).await;

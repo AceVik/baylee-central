@@ -180,9 +180,18 @@ impl ForAi {
     const fn ranked(request: &ranked::Request) -> Self {
         match request {
             ranked::Request::Ai { request } => match request {
-                ai::Request::Offer { .. } | ai::Request::Work | ai::Request::Carousel { .. } => {
-                    Self::Allowed
-                }
+                ai::Request::Offer { .. }
+                | ai::Request::Work
+                | ai::Request::Carousel { .. }
+                | ai::Request::Setup
+                | ai::Request::Deck { .. }
+                | ai::Request::Recall { .. }
+                | ai::Request::Checked { .. }
+                | ai::Request::OfferDecks { .. }
+                | ai::Request::ChangeDeck { .. }
+                | ai::Request::Announce { .. }
+                | ai::Request::Templates { .. }
+                | ai::Request::Report { .. } => Self::Allowed,
             },
             ranked::Request::Replicate { request } => match request {
                 SeatRequest::Relay { .. }

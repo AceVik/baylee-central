@@ -38,6 +38,8 @@ pub enum Scope {
     TowerAwards,
     /// Codes and play sessions of a browser's sign-in at a gateway only.
     WebPlay,
+    /// AI players only: their life, runners, setup, ratings by hand, carousel.
+    AiPlayers,
 }
 
 /// What the fixture owns, for its cleanup.

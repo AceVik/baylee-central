@@ -883,6 +883,10 @@ only SQL can end a season or open a new one (open question 5).
 | Whether an account is an AI, or a person's preference, leaks | Public: kind and label. The administration only: profile, caps, who created it. A person's preference lives only in `ranked_ticket_ai`, in no reply but their own, in no host's work and no public view. `ai_fill_in_at` ignores other people's tickets. | Replies to the opponent, host work and public reads hold no preference. The host's assignment is unchanged; it may ask which seats are AIs (`HostRequest::AiSeats`, public through the badge), which its clock needs (2026-12-02). |
 | A fence names another match | The AI branch of `assigned_match` requires the account to sit in the match. `owned` and `RelayRoute` check it as today. | A foreign match's fence is refused. |
 | An AI in a protected (replicated) match | Fill-in and the carousel never create `ranked_replicas`. The replicated rules are unchanged. | AI matches are never protected. |
+| A rating given to a friend, or a person's set by hand | Only an administrator with a recent password, audited with both numbers; only an AI that is off and in no match; `ai_rating_changes` refers to `ai_players`; never Master or above; no badge or cosmetic (§12) | `SetRating` for a person is `Rejected` and writes nothing, and so does a row written by hand in SQL. It is `Conflict` while the AI is on or its match can settle. |
+| A runner, or who looks through it, chooses the deck after seeing the opponent | Central draws, when the offer is made and in the transaction that used it; a renewal keeps the drawn deck; only versions that passed the check are taken (§11) | Thirty renewals keep one deck. Each of 48 matches has the deck that stood before it. A commitment nobody checked is `Conflict`. |
+| A prompt or a deck makes the model cheat, or its reason or a card name speaks to a reader | The prompt is an administrator's, added after the seat's rules and replacing none; the model still sees only its own view and the host still judges every action. Names, reasons and problems are bounded single lines, shown as text and given to the assistant as data | A house AI's runner is told no prompt even if a row exists. A reason with a link is refused. |
+| One AI's runner reads or changes another's decks | Every statement names the session's own account | A foreign runner's `Deck`, `Recall`, `Checked` and `ChangeDeck` find nothing. |
 
 **Single host, single owner.** Production runs single-host with one owner,
 who runs both the host and the AI. A person playing an AI trusts that owner
@@ -974,6 +978,20 @@ changes no existing row, column or grant.
 | `ai_runner_tokens` | `SELECT`; `INSERT (name, digest, created_by, created_at, expires_at)`; `UPDATE (revoked_at, revoked_by, last_used_at)`. No token is deleted. |
 | `ai_runner_accounts` | `SELECT, INSERT` |
 | `ai_runner_signins` | `SELECT, INSERT, DELETE` |
+| `ai_setups` (000076) | `SELECT, INSERT`; `UPDATE (revision, cards_per_day, colours, card_sets, forbidden, read_revision, read_at, problem, problem_at)` |
+| `ai_decks` (000076) | `SELECT, INSERT`; `UPDATE (name, version, in_draw, removed_at)`. A removed deck stays. |
+| `ai_deck_versions` (000076) | `SELECT, INSERT`; `UPDATE (checked_at, commitment, problems)`: the cards never change. |
+| `ai_guidance` (000076), `ai_rating_changes` (000077) | `SELECT, INSERT` |
+| `ai_offer_decks`, `ai_minds` (000076) | `SELECT, INSERT, DELETE` |
+| `ai_templates` (000076) | `SELECT, INSERT, DELETE`; `UPDATE (name, cards, seen_at)` |
+
+**The setup's migrations** (§11, §12) only add tables, so the previous binary
+starts over them and plays on: `m20261222_000076_ai_setup` creates
+`ai_setups`, `ai_decks`, `ai_deck_versions`, `ai_guidance`, `ai_offer_decks`,
+`ai_minds` and `ai_templates`, and `m20261222_000077_ai_rating_by_hand` creates
+`ai_rating_changes` and writes the trigger `ranked_player_earned` anew with a
+condition; its function stays. Under the previous binary an offer keeps the
+deck that was drawn last, since that binary draws none.
 
 **Central's crates:**
 
@@ -1091,6 +1109,141 @@ revision. It changes in step:
 8. **Retiring protocol `2`.** *Recommended:* one client release after the
    badges ship. Until 04.12.2026 AI names carried the prefix for it; since
    then a new AI's name need not (§6).
+
+## 11. The setup at Central
+
+Owner, 22 December 2026: an administrator configures an AI on the website,
+with several decks, one drawn for each match, and a prompt for language
+models. Until then the runner's machine held all of that and Central only
+the limits. Now Central can hold it, and the runner reads it.
+
+**The mind** is fixed when the AI is created, as before (`kind`, `profile`).
+The people who met this AI met that mind, and its rating is that mind's. "Copy
+as new AI" on the page takes everything else into a new account instead. The
+choice offers the house's levels, what the runners announced
+(`ai::Request::Announce`) and what the AIs here play already. No key for a
+model ever reaches Central: the runner keeps its own.
+
+**Decks.** An AI has at most 16 decks a format, each with its versions. A
+deck comes from a pasted list, a ready-made deck or another AI's deck, and is
+a copy of its own from then on. Central reads the text into rows (copies,
+name, section) and knows neither cards nor legality. The runner fetches each
+version, runs the code a host runs on a person's deck, and answers with the
+frozen deck's commitment or with the reasons (`Checked`). Until then the page
+says "being checked", and the AI plays with its others. Without a deck in the
+draw that passed it makes no offer, the page says so, and it cannot be switched
+on (`SetAiEnabled` is `Conflict`; an AI without any deck here, which plays its
+runner's, can). A change is a new version and
+is checked again; the versions before stay, so a change can be taken back and
+a match under way still finds its cards (`Recall`).
+
+As soon as an AI has one deck here, the decks here are all it plays. An AI
+with none plays the decks on its runner's machine, so nothing changed for the
+AIs that existed.
+
+**The draw.** The runner offers every deck that passed (`OfferDecks`), and
+Central keeps the set in `ai_offer_decks`. It draws one of them evenly
+(`gen_random_uuid`, PostgreSQL's strong generator) into `ai_offers.commitment`
+when the offer is made, and again in the transaction whose match used it. So
+the deck is drawn before anybody knows the opponent, one draw serves one
+match, and the seat is bound to one commitment exactly as a person's is.
+Renewing an offer keeps the drawn deck while the set holds it: asking again
+never draws again. Fill-in and the carousel read the commitment as before,
+and an offer of one deck by an older runner stays valid. Central takes only
+commitments of versions in the draw that passed; another answer is
+`Conflict`, on which the runner reads the setup again.
+
+**What a deck starts at.** Deck ratings stay per deck, by the rule for
+everybody's (`docs/ranked.md`, "What a deck counts and where it starts"): a new
+one starts at 1,750, a changed one with its edit deduction. An administrator's
+start rating (§12) is the AI's own Elo and sets no deck's.
+
+**The prompt**, at most 4,000 characters, is a language model's alone, shown
+and edited by administrators only and kept by version. The runner puts it
+after the seat's own rules, marked as the operator's wishes: it adds to the
+rules on honesty, hidden information and legality and replaces none.
+
+**A model that changes its decks.** Off unless an administrator allows it:
+cards a UTC day (1 to 20, one swap is one card), colours, sets and forbidden
+cards. Central counts the cards, holds the forbidden ones back and refuses a
+change from an older version. Colours and sets need card data, which the
+runner's check has. Each change is a version with the model's reason, which
+an administrator reads and can take back.
+
+**What the runner says.** The page shows whether the runner read the last
+change (`ai_setups.read_revision`), and why an AI that is on makes no offers,
+from a closed list (`setup::Problem`): nothing of the machine reaches the
+page.
+
+**An older runner** never asks for a setup and plays as before; the page says
+that it does not read setups. **An older Central** refuses the question, and
+the runner plays its machine's decks.
+
+## 12. A rating set by hand
+
+An administrator can give a new AI a start rating in each format and change
+an AI's rating later, from 500 to 2,239: Master and above are only played for
+(their gate also asks for six months and recent games).
+
+- **Only an AI, and only while it stands still.** The AI is switched off and
+  no match of its can still settle; otherwise the answer is `Conflict`. The
+  store asks for the `ai_players` row, and `ai_rating_changes` refers to it,
+  so the database refuses a person's account as well.
+- **What it sets:** the public and the search Elo, the score and the placement
+  estimate behind them, the outstanding allowance (0) and the rank that
+  follows from the Elo.
+- **What stays:** confirmed games, results and dates, so an AI in its ten
+  placement games stays unranked until it played them; every receipt; every
+  deck's rating; and what each opponent won or lost.
+- **A new season** that the AI has not played in gets its row now, as its
+  first match there would write it: the career carried over, and the deck
+  versions with 40 games frozen as references (`scoring::players::load`).
+- **No badge.** The trigger that records a season's badges, and with them
+  the cosmetics, passes such a write by (`central.rating_by_hand`, set for
+  the one statement).
+- **It is seen.** `ai.rating_set` stands in the audit with the format and both
+  numbers, and the page shows every change with its reason and who made it.
+  An AI's own export does not exist: its session cannot ask for one (§2). An
+  opponent's export holds their own receipts, which do not change.
+
+### Implementation and adversarial pass of §11 and §12 (22 December 2026)
+
+What §11 and §12 add to the invariants above, and where each is held:
+
+1. **A match is played with a deck an administrator put in the draw and the
+   runner's check passed.** Both sides hold it: `OfferDecks` takes only
+   commitments of versions in force, in the draw and passed, in the
+   transaction that writes the offer, and the seat is bound to the drawn
+   commitment as before. A changed or removed deck withdraws the offer that
+   names it.
+2. **Nobody chooses the deck for an opponent.** The draw stands before the
+   pairing asks who it is. The runner cannot draw again by renewing, and a new
+   draw follows each match, a void one included.
+3. **A person's rating cannot be set.** The gate takes administrators of the
+   website alone; the store asks for the AI's row; the foreign key of
+   `ai_rating_changes` refuses the rest.
+4. **A prompt is a language model's alone** and leaves Central only for a
+   runner session of that account. A house or Baylee AI's answer has none even
+   if a row stood there.
+5. **A model's change is bounded in Central**: a day's cards, forbidden cards
+   and the version it changes are checked under the lock of the AI's row, so
+   two sessions of one AI cannot spend the day twice.
+
+Checks, as run by the store suite (`cargo xtask postgres --ai-only`,
+`ai_setup.rs`) on PostgreSQL 18: creation with ratings, decks and prompt; the
+choice of a list, template and copy; a check of an older revision, a foreign
+deck and a second commitment refused; offers of unchecked, removed and
+foreign decks refused; an offer renewed thirty times keeps its deck, and the
+draws of many matches reach every deck; the day's limit, a stale version, a
+forbidden card; a change taken back; the bounds, a person's account, a
+switched-on AI and an unsettled match refused for a rating; a season carried
+over; no badge; a match played out, after which each AI moved from the Elo it was
+given and each deck from 1,750; the removal of an AI with all of it.
+
+Left: Central cannot check colours and sets, because it knows no card. A
+runner that lies about its check offers a deck the game host then refuses at
+the table, as for a person. Deck lists of AIs are kept in clear, unlike a
+person's library: they belong to nobody.
 
 ## Where the concept and the code disagree
 

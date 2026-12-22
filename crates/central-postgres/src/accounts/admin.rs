@@ -70,6 +70,19 @@ pub enum Action {
     AiDisabled,
     /// An AI player's label, name or caps changed.
     AiChanged,
+    /// An administrator set an AI player's rating by hand; the detail holds the
+    /// format and the ratings before and after.
+    AiRatingSet,
+    /// An AI player got another deck.
+    AiDeckAdded,
+    /// An AI player's deck changed, was taken back or left or joined the draw.
+    AiDeckChanged,
+    /// An AI player lost a deck.
+    AiDeckRemoved,
+    /// A language model's prompt changed; the detail holds its version.
+    AiPromptChanged,
+    /// What a language model may change in its decks changed.
+    AiDeckRulesChanged,
     /// The settings for every AI changed; the detail holds the new numbers.
     AiSettingsChanged,
     /// An administrator made an AI runner token; the event names it by id.
@@ -109,6 +122,12 @@ impl Action {
             Self::AiEnabled => "ai.enabled",
             Self::AiDisabled => "ai.disabled",
             Self::AiChanged => "ai.changed",
+            Self::AiRatingSet => "ai.rating_set",
+            Self::AiDeckAdded => "ai.deck_added",
+            Self::AiDeckChanged => "ai.deck_changed",
+            Self::AiDeckRemoved => "ai.deck_removed",
+            Self::AiPromptChanged => "ai.prompt_changed",
+            Self::AiDeckRulesChanged => "ai.deck_rules_changed",
             Self::AiSettingsChanged => "ai.settings_changed",
             Self::AiRunnerTokenCreated => "ai.runner_token_created",
             Self::AiRunnerTokenRevoked => "ai.runner_token_revoked",

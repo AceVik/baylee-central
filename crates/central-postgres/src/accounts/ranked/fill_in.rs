@@ -282,7 +282,7 @@ pub(super) async fn seat(db: &DatabaseTransaction, ticket: &QueryResult) -> Resu
             .query_one_raw(statement(
                 "SELECT commitment FROM central_identity.ai_offers
                  WHERE account_id = $1 AND format = $2 AND expires_at > pg_catalog.clock_timestamp()
-                 FOR SHARE",
+                 FOR NO KEY UPDATE",
                 vec![id.into(), format.clone().into()],
             ))
             .await
@@ -429,5 +429,12 @@ pub(super) async fn write(
     ))
     .await
     .map_err(unavailable)?;
+    // The offer is used: the deck of each AI's next match is drawn now, before
+    // anybody knows its opponent.
+    for (seat, account) in [(1, a), (2, b)] {
+        if seats & seat != 0 {
+            super::ai::offers::draw(db, account, format).await?;
+        }
+    }
     Ok(Some(matched))
 }

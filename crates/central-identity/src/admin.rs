@@ -83,6 +83,16 @@ impl IdentityService {
             }
             // Profile pictures (`docs/profile-pictures.md`, `pictures.rs`).
             AdminRequest::Picture { request } => return self.picture_admin(request, cookie).await,
+            // How AI players play (`docs/ai-players.md` §11, §12): the store checks
+            // the administrator, a change's fresh sign-in, and writes the audit.
+            AdminRequest::Ai { request } => {
+                return Ok(match self.store.ai_setup_admin(cookie, &request).await? {
+                    Some(reply) => Response::Admin {
+                        answer: AdminAnswer::Ai { reply },
+                    },
+                    None => Response::Done,
+                });
+            }
             // AI players (`docs/ai-players.md`): the store checks the
             // administrator, the fresh sign-in where one is needed, and audits.
             request @ (AdminRequest::AiPlayers

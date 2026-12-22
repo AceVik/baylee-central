@@ -43,6 +43,17 @@ async fn tower_awards() {
 }
 
 #[tokio::test]
+#[ignore = "requires the owned PostgreSQL container from `cargo xtask postgres --ai-only`"]
+async fn ai_players() {
+    let operator = connect_dev(config("central_migrator", "CENTRAL_TEST_MIGRATOR_PASSWORD"))
+        .await
+        .unwrap();
+    central_migration::apply(&operator).await.unwrap();
+    support::ai_players(&operator).await;
+    operator.close().await.unwrap();
+}
+
+#[tokio::test]
 #[ignore = "requires the owned PostgreSQL container from `cargo xtask postgres --web-play-only`"]
 async fn web_play() {
     let operator = connect_dev(config("central_migrator", "CENTRAL_TEST_MIGRATOR_PASSWORD"))
@@ -206,7 +217,7 @@ async fn verify_migrations(operator: &sea_orm::DatabaseConnection) {
             "SELECT count(*)::bigint AS value FROM seaql_migrations"
         )
         .await,
-        73
+        75
     );
 
     history_as_sea_orm_left_it(operator).await;
@@ -375,6 +386,9 @@ async fn revert_to_pre_presence(operator: &sea_orm::DatabaseConnection) {
              DROP VIEW central_identity.bughunter_totals;
              DROP TABLE central_identity.bughunter_receipts;
              DROP TABLE central_identity.mcp_account_grants, central_identity.assistant_settings;
+             DROP TABLE central_identity.ai_rating_changes, central_identity.ai_templates, central_identity.ai_minds,
+                        central_identity.ai_offer_decks, central_identity.ai_guidance, central_identity.ai_deck_versions,
+                        central_identity.ai_decks, central_identity.ai_setups;
              DROP TABLE central_identity.ai_searches, central_identity.ai_matches, central_identity.ranked_ticket_ai,
                         central_identity.ai_offers, central_identity.ai_settings, central_identity.ai_players;
              DROP INDEX central_identity.gateway_sids_ai_match, central_identity.gateway_sids_one_each,
@@ -452,7 +466,7 @@ async fn assert_reapplied_suffix(operator: &sea_orm::DatabaseConnection) {
             "SELECT count(*)::bigint AS value FROM public.seaql_migrations"
         )
         .await,
-        73
+        75
     );
     assert_eq!(
         scalar(
