@@ -39,7 +39,7 @@ pub(super) async fn relatives(
     pending_cut: Option<Uuid>,
 ) -> Result<Vec<rules::Relative<Version>>, Error> {
     db.query_all_raw(statement(
-        "SELECT v.version,v.placement_root,v.elo,COALESCE(o.owed,0) AS owed,COALESCE(cut.elo,v.anchor) AS anchor,
+        "SELECT v.version,v.placement_root,v.elo,COALESCE(o.owed,0) AS owed,CASE WHEN cut.version IS NULL THEN v.anchor ELSE v.elo END AS anchor,
              record.progress,record.played,overlap.shared,
              GREATEST($4::integer,v.copies-basic.copies) AS copies
          FROM central_identity.ranked_deck_versions v
@@ -145,25 +145,25 @@ pub(in super::super::super) async fn preview(
         credit: i16::try_from(entry.deck.progress).map_err(unavailable)?,
         ..Career::fresh(now)
     };
-    let (source, edit) = entry.edit.map_or(
-        (
-            api::PreviewSource::New,
-            rules::Edit {
-                loss: 0,
-                changed: 0,
-                copies: pool.copies,
-            },
-        ),
-        |edit| (api::PreviewSource::Inherited, edit),
-    );
+    let (source, edit_loss, changed, compared) =
+        entry
+            .edit
+            .map_or((api::PreviewSource::New, 0, 0, pool.copies), |edit| {
+                (
+                    api::PreviewSource::Inherited,
+                    edit.loss,
+                    edit.changed,
+                    edit.copies,
+                )
+            });
     Ok(api::DeckPreview {
         format,
         source,
         elo,
-        edit_loss: edit.loss,
+        edit_loss,
         rank: published(&career, elo, now, None)?,
         placement_games: u8::try_from(entry.deck.progress).map_err(unavailable)?,
-        changed_copies: u16::try_from(edit.changed).map_err(unavailable)?,
-        compared_copies: u16::try_from(edit.copies).map_err(unavailable)?,
+        changed_copies: u16::try_from(changed).map_err(unavailable)?,
+        compared_copies: u16::try_from(compared).map_err(unavailable)?,
     })
 }

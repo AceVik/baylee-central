@@ -14,7 +14,8 @@ pub(super) use decks::{preview, table_version};
 
 struct Fixture {
     id: Uuid,
-    season: Uuid,
+    /// The season each seat's result counts in.
+    seasons: [Uuid; 2],
     format: String,
     accounts: [Uuid; 2],
     decks: [String; 2],
@@ -24,7 +25,7 @@ struct Fixture {
 impl Fixture {
     fn key(&self, seat: usize) -> Vec<Value> {
         vec![
-            self.season.into(),
+            self.seasons[seat].into(),
             self.format.as_str().into(),
             self.accounts[seat].into(),
         ]
@@ -171,6 +172,62 @@ pub(super) async fn receipt(
     ))
 }
 
+/// The advisory locks around ratings: one for every settlement together, one
+/// for each account. The first number is the one the migrations use
+/// (`central_migration`), the second key 3 is free there.
+const SETTLEMENTS: (i32, i32) = (1_862_384_219, 3);
+const ACCOUNT: i32 = 1_862_384_220;
+
+/// Hold these accounts' ratings until the transaction ends. A settlement
+/// reads them, computes and writes: two at once for one account (an AI plays
+/// several matches at a time) started from the same rating, and one of the two
+/// results was lost. Always in the same order, so that two never wait for
+/// each other. Several settlements of other accounts run side by side.
+pub(super) async fn hold(tx: &DatabaseTransaction, accounts: &[Uuid]) -> Result<(), Error> {
+    let (all, key) = SETTLEMENTS;
+    tx.execute_raw(statement(
+        "SELECT pg_catalog.pg_advisory_xact_lock_shared($1,$2)",
+        vec![all.into(), key.into()],
+    ))
+    .await
+    .map_err(unavailable)?;
+    let mut accounts = accounts.to_vec();
+    accounts.sort_unstable();
+    for account in accounts {
+        tx.execute_raw(statement(
+            "SELECT pg_catalog.pg_advisory_xact_lock($1,pg_catalog.hashtext($2::uuid::text))",
+            vec![ACCOUNT.into(), account.into()],
+        ))
+        .await
+        .map_err(unavailable)?;
+    }
+    Ok(())
+}
+
+/// The season a result counts in: the one its match began in, unless the
+/// account has already played in a later one. Counting on in
+/// the closed season made the next one's figures, which are the career less the
+/// season before, fall below zero, and no page showed the account any more.
+async fn season(
+    tx: &DatabaseTransaction,
+    begun: Uuid,
+    format: &str,
+    account: Uuid,
+) -> Result<Uuid, Error> {
+    let later = tx
+        .query_one_raw(statement(
+            "SELECT s.id FROM central_identity.ranked_ratings r
+             JOIN central_identity.ranked_seasons s ON s.id=r.season_id
+             WHERE r.account_id=$1 AND r.format=$2 AND s.starts_at>
+                 (SELECT b.starts_at FROM central_identity.ranked_seasons b WHERE b.id=$3)
+             ORDER BY s.starts_at DESC LIMIT 1",
+            vec![account.into(), format.into(), begun.into()],
+        ))
+        .await
+        .map_err(unavailable)?;
+    later.map_or(Ok(begun), |row| get(&row, "id"))
+}
+
 pub(super) async fn settle(
     tx: &DatabaseTransaction,
     match_id: Uuid,
@@ -187,15 +244,24 @@ pub(super) async fn settle(
          transaction_timestamp() AS now FROM central_identity.ranked_matches WHERE id=$1 FOR UPDATE",
         vec![match_id.into()],
     )).await.map_err(unavailable)?.ok_or(Error::Rejected)?;
+    let accounts: [Uuid; 2] = [get(&row, "account_a")?, get(&row, "account_b")?];
+    hold(tx, &accounts).await?;
+    let (begun, format): (Uuid, String) = (get(&row, "season_id")?, get(&row, "format")?);
     let fixture = Fixture {
         id: match_id,
-        season: get(&row, "season_id")?,
-        format: get(&row, "format")?,
-        accounts: [get(&row, "account_a")?, get(&row, "account_b")?],
+        seasons: [
+            season(tx, begun, &format, accounts[0]).await?,
+            season(tx, begun, &format, accounts[1]).await?,
+        ],
+        format,
+        accounts,
         decks: [get(&row, "deck_a")?, get(&row, "deck_b")?],
         now: get(&row, "now")?,
     };
-    boards::publish(tx, fixture.season).await?;
+    boards::publish(tx, fixture.seasons[0]).await?;
+    if fixture.seasons[1] != fixture.seasons[0] {
+        boards::publish(tx, fixture.seasons[1]).await?;
+    }
     let mut players = [
         players::load(tx, &fixture, 0).await?,
         players::load(tx, &fixture, 1).await?,
@@ -227,9 +293,13 @@ pub(super) async fn settle(
         let deck_result =
             decks::save(tx, &fixture, seat, &mut decks[seat], next_deck, marks[seat]).await?;
         let player = &mut players[seat];
-        let champion =
-            boards::champion_place(tx, fixture.season, &fixture.format, fixture.accounts[seat])
-                .await?;
+        let champion = boards::champion_place(
+            tx,
+            fixture.seasons[seat],
+            &fixture.format,
+            fixture.accounts[seat],
+        )
+        .await?;
         let before = published(&player.career, elos[seat], fixture.now, champion)?;
         player.player = next[seat];
         player

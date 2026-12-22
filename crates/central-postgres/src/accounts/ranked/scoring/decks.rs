@@ -116,7 +116,7 @@ async fn register(
          VALUES ($1,$2,$3,$4::jsonb,$5,$6,$7,$8,CASE WHEN $9::bytea IS NULL THEN $6::integer END,$9)",
         vec![game.accounts[seat].into(),game.format.as_str().into(),pool.version.clone().into(),
         pool.counts.as_str().into(),pool.copies.into(),entry.deck.elo.into(),
-        game.season.into(),relatives.is_empty().into(),entry.root.map(|root| root.to_vec()).into()],
+        game.seasons[seat].into(),relatives.is_empty().into(),entry.root.map(|root| root.to_vec()).into()],
     )).await.map_err(unavailable)?;
     if entry.deck.owed > 0 {
         owe(
@@ -163,7 +163,7 @@ pub(super) async fn load(
     let pool = Pool::read(&game.decks[seat])?;
     let row = valuation::known(tx, game.accounts[seat], &game.format, &pool).await?;
     if let Some(row) = row {
-        let same_season = get::<sea_orm::prelude::Uuid>(&row, "season_id")? == game.season;
+        let same_season = get::<sea_orm::prelude::Uuid>(&row, "season_id")? == game.seasons[seat];
         return Ok(Standing {
             version: pool.version,
             elo: get(&row, "current_elo")?,
@@ -200,7 +200,7 @@ pub(super) async fn save(
     let elo = next.elo;
     let place = super::boards::deck_champion_place(
         tx,
-        game.season,
+        game.seasons[seat],
         &game.format,
         game.accounts[seat],
         &deck.version,
@@ -239,7 +239,7 @@ pub(super) async fn save(
             game.format.as_str().into(),
             deck.version.clone().into(),
             elo.into(),
-            game.season.into(),
+            game.seasons[seat].into(),
         ],
     ))
     .await

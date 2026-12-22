@@ -11,6 +11,7 @@ use sea_orm::{
     prelude::Uuid,
 };
 
+mod settlement;
 mod unranked;
 
 fn field<T: TryGetable>(row: &QueryResult, name: &str) -> T {
@@ -123,6 +124,13 @@ impl Table<'_> {
     }
 
     async fn play(&self, pools: [Vec<PoolEntry>; 2], outcome: Outcome) -> Uuid {
+        let running = self.start(pools).await;
+        self.finish(running, outcome).await;
+        running.0
+    }
+
+    /// A match of the current season that is being played: its ID and game.
+    async fn start(&self, pools: [Vec<PoolEntry>; 2]) -> (Uuid, Uuid) {
         let fixture=self.db.query_one_raw(Statement::from_sql_and_values(DbBackend::Postgres,
             "INSERT INTO central_identity.ranked_matches(season_id,format,account_a,account_b,
              commitment_a,commitment_b,claimed_a,claimed_b,deck_a,deck_b,host_id,ranked_epoch,origin,state,game_id,start_fingerprint)
@@ -134,10 +142,10 @@ impl Table<'_> {
              vec![self.accounts[0].into(),self.accounts[1].into(),text(&pools[0]).into(),text(&pools[1]).into(),
              self.host.into(),self.origin.into()],
         )).await.unwrap().unwrap();
-        let (id, game) = (
-            field::<Uuid>(&fixture, "id"),
-            field::<Uuid>(&fixture, "game_id"),
-        );
+        (field(&fixture, "id"), field(&fixture, "game_id"))
+    }
+
+    async fn finish(&self, (id, game): (Uuid, Uuid), outcome: Outcome) {
         self.store
             .ranked_host(
                 central_postgres::RankedHostCredential::Registered(self.credential),
@@ -149,7 +157,6 @@ impl Table<'_> {
             )
             .await
             .unwrap();
-        id
     }
 
     async fn receipt(&self, match_id: Uuid) -> (Rank, Rank, DeckResult) {
@@ -293,6 +300,22 @@ pub(super) async fn run(
 
     rollover(&table).await;
     unranked::run(&table).await;
+    settlement::run(&table).await;
+}
+
+/// End the running season and open the next.
+async fn next_season(db: &DatabaseConnection, name: &str) {
+    db.execute_unprepared("UPDATE central_identity.ranked_seasons SET ends_at=clock_timestamp() WHERE ends_at IS NULL")
+        .await
+        .unwrap();
+    db.execute_raw(Statement::from_sql_and_values(
+        DbBackend::Postgres,
+        "INSERT INTO central_identity.ranked_seasons(starts_at,name)
+         SELECT MAX(ends_at),$1 FROM central_identity.ranked_seasons",
+        vec![name.into()],
+    ))
+    .await
+    .unwrap();
 }
 
 async fn rollover(table: &Table<'_>) {
@@ -302,17 +325,7 @@ async fn rollover(table: &Table<'_>) {
         table.draw([50, 50]).await;
     }
     assert_eq!(table.latest(0).await, (1593, 40));
-    table
-        .db
-        .execute_unprepared(
-            "WITH closed AS (
-          UPDATE central_identity.ranked_seasons SET ends_at=statement_timestamp()
-          WHERE ends_at IS NULL RETURNING ends_at)
-         INSERT INTO central_identity.ranked_seasons(starts_at,name)
-         SELECT ends_at,'Scoring era two' FROM closed",
-        )
-        .await
-        .unwrap();
+    next_season(table.db, "Scoring era two").await;
     for seat in 0..2 {
         let preview = table.preview(seat, 33).await;
         assert_eq!(
