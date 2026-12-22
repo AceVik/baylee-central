@@ -321,7 +321,10 @@ How an AI plays is the family `AdminRequest::Ai` (`central_api::admin::ai`,
 set by hand, the prompt for a language model and what such a model may change
 in its decks. Every change needs the recent password and writes
 `ai.rating_set`, `ai.deck_added`, `ai.deck_changed`, `ai.deck_removed`,
-`ai.prompt_changed` or `ai.deck_rules_changed`, with ids and numbers only.
+`ai.prompt_changed` or `ai.deck_rules_changed`, with ids and numbers only. The
+assistant can draft such changes (`AdminRequest::AiDrafts`,
+[the assistant](assistant.md#drafts-for-ai-players-22-december-2026)); it makes
+none.
 
 **The pages** are `/{lang}/account/admin/ai` and, for one AI,
 `/{lang}/account/admin/ai/<id>` (`islands/admin/ai/`, 27 November and 22

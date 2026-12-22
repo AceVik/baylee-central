@@ -93,6 +93,9 @@ impl IdentityService {
                     None => Response::Done,
                 });
             }
+            // Drafts of such changes (`docs/assistant.md`, `drafts.rs`): they
+            // change nothing, so the store checks the administrator alone.
+            AdminRequest::AiDrafts { request } => return self.ai_drafts(request, cookie).await,
             // AI players (`docs/ai-players.md`): the store checks the
             // administrator, the fresh sign-in where one is needed, and audits.
             request @ (AdminRequest::AiPlayers

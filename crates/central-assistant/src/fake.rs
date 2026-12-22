@@ -175,6 +175,22 @@ fn deck(text: &str) -> Value {
     json!({"name": null, "commander": commander, "main": main, "side": side})
 }
 
+/// A draft that switches the first AI player on or off where `words` say
+/// "on" or "off", and else only words.
+fn drafts(words: &str) -> Value {
+    let said = |word: &str| {
+        words
+            .split(|c: char| !c.is_alphanumeric())
+            .any(|one| one.eq_ignore_ascii_case(word))
+    };
+    let drafts: Vec<Value> = match (said("on"), said("off")) {
+        (true, false) => vec![json!({"do": "switch", "ai": 1, "on": true})],
+        (false, true) => vec![json!({"do": "switch", "ai": 1, "on": false})],
+        _ => Vec::new(),
+    };
+    json!({"said": "Built by the development model, not a provider.", "drafts": drafts})
+}
+
 /// An answer holding `content` in `dialect`: a chat completion, or a
 /// message.
 fn answer(dialect: Dialect, content: &Value) -> Vec<u8> {
@@ -239,6 +255,8 @@ impl Model for Fake {
             }
         } else if system.contains("one search filter") {
             search(block(0), block(1), german)
+        } else if system.contains("to set up its AI players") {
+            drafts(block(0))
         } else if system.contains("a deck list") {
             deck(block(0))
         } else {

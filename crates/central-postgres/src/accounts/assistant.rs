@@ -177,6 +177,17 @@ impl AccountStore {
         read(&self.db, false).await
     }
 
+    /// The account of the administrator `browser` signs in: whose requests
+    /// of the day an ask for drafts is counted with, and whose jobs it may
+    /// read (`docs/assistant.md` §"Drafts for AI players").
+    ///
+    /// # Errors
+    /// `Rejected` without an administrator; storage failure.
+    pub async fn administrator_account(&self, browser: &Token) -> Result<[u8; 16], Error> {
+        let (account, _) = Self::administrator(&self.db, browser).await?;
+        Ok(account.into_bytes())
+    }
+
     /// The row, for the service that offers the assistant.
     ///
     /// # Errors

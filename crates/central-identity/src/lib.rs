@@ -47,6 +47,8 @@ mod challenges;
 pub use challenge::{Agent, Seen};
 mod deletion;
 mod dispatch;
+mod drafts;
+pub use drafts::DraftAsk as AssistantDraftAsk;
 mod email;
 mod funding;
 pub use email::Delivery;

@@ -14,12 +14,16 @@ use super::{
 };
 use central_api::{
     Error, Token,
-    admin::{AdminAnswer, AdminRequest},
+    admin::{
+        AdminAnswer, AdminRequest, AiPlayerSettings,
+        ai::draft::{Draft, Reply, Request as Step},
+    },
     assistant::{
         Answer, Ask, DeckAsk, DeckSource, Language, Offer, SearchAsk, Surface, TableAsk,
         TableTemplate, Task, Tier,
         settings::{KeyChange, KeyState, ProviderKey, Settings},
     },
+    ranked::ai::AiKind,
     wire::{Request, Response},
 };
 use central_client::{
@@ -236,6 +240,84 @@ fn room_proposal(http: &Http, player: &Session) {
     ));
 }
 
+/// The drafts for AI players over the website's listener: the administrator
+/// asks, the development model answers from what Central holds, and nothing
+/// has changed when the draft arrives (`docs/assistant.md` §"Drafts for AI
+/// players").
+fn drafted(desk: &Desk<'_>) {
+    let step = |request: Step| {
+        let request = AdminRequest::AiDrafts { request };
+        match desk.ask(request) {
+            Ok(Response::Admin {
+                answer: AdminAnswer::AiDrafts { reply },
+            }) => reply,
+            _ => panic!("no answer about drafts"),
+        }
+    };
+    let settings = AiPlayerSettings {
+        kind: AiKind::House,
+        profile: "house:expert".into(),
+        label: "Haus-KI".into(),
+        max_games: 1,
+        daily_games: None,
+        display_name: "Entwurfsfreund".into(),
+    };
+    let created = desk.ask(AdminRequest::CreateAiPlayer {
+        settings,
+        tag: None,
+    });
+    let Ok(Response::Admin {
+        answer: AdminAnswer::AiPlayerCreated { account, .. },
+    }) = created
+    else {
+        panic!("no AI player");
+    };
+    let players = || match desk.ask(AdminRequest::AiPlayers) {
+        Ok(Response::Admin {
+            answer: AdminAnswer::AiPlayers { players },
+        }) => players,
+        _ => panic!("no AI players"),
+    };
+    let before = players();
+    let Reply::Offer { provider, left } = step(Step::Offer) else {
+        panic!("no offer");
+    };
+    assert_eq!((provider.as_str(), left), ("DeepSeek", 30));
+    let Reply::Asked { job, .. } = step(Step::Ask {
+        about: Some(account),
+        words: "Switch the first one off.\nThank you.".into(),
+    }) else {
+        panic!("no job started");
+    };
+    let answer = (0..100).find_map(|_| match step(Step::Poll { job }) {
+        Reply::Pending { .. } => {
+            std::thread::sleep(Duration::from_millis(50));
+            None
+        }
+        reply => Some(reply),
+    });
+    let Some(Reply::Done { drafts, left: 29 }) = answer else {
+        panic!("no drafts");
+    };
+    let [Draft::Switch { enabled: false, .. }] = drafts.drafts[..] else {
+        panic!("another draft");
+    };
+    assert_eq!(players(), before);
+    assert_eq!(step(Step::Poll { job }), Reply::Gone);
+    // out of its bounds, nothing is asked and nothing counted
+    let empty = desk.ask(AdminRequest::AiDrafts {
+        request: Step::Ask {
+            about: None,
+            words: " ".into(),
+        },
+    });
+    assert_eq!(empty.err(), Some(Error::Rejected));
+    assert!(matches!(
+        desk.ask(AdminRequest::RemoveAiPlayer { account }),
+        Ok(Response::Done)
+    ));
+}
+
 /// The administrator's website session.
 struct Desk<'a> {
     browser: &'a Browser,
@@ -309,10 +391,14 @@ pub(crate) fn run(
         browser: &browser,
         cookie,
     };
-    assert_eq!(
-        early.ask(AdminRequest::AssistantSettings).err(),
-        Some(Error::Rejected)
-    );
+    for request in [
+        AdminRequest::AssistantSettings,
+        AdminRequest::AiDrafts {
+            request: Step::Offer,
+        },
+    ] {
+        assert_eq!(early.ask(request).err(), Some(Error::Rejected));
+    }
     runtime
         .block_on(appoint_admin(operator, "assistant-settings-web"))
         .unwrap();
@@ -365,6 +451,8 @@ pub(crate) fn run(
     // The save configured the desk: a player is offered it and asks.
     let (_, player) = moved(http, bridge, "assistant-player");
     asked(http, &player);
+    // An administrator asks it for drafts about the AI players.
+    drafted(&desk);
 
     // The seal moved to another host by hand does not open there.
     exec(

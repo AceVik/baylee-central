@@ -292,6 +292,14 @@ pub enum AdminRequest {
         /// The action.
         request: ai::AiAdmin,
     },
+    /// Ask the assistant to draft changes of AI players (`docs/assistant.md`).
+    /// It changes nothing: a draft is a change only once the administrator
+    /// sends the request it stands for. Answered with
+    /// [`AdminAnswer::AiDrafts`].
+    AiDrafts {
+        /// The step.
+        request: ai::draft::Request,
+    },
     /// Every AI player (`docs/ai-players.md`), at most [`AI_PLAYERS`].
     AiPlayers,
     /// Create an AI player (`docs/ai-players.md` §1): a new account with no
@@ -584,6 +592,7 @@ impl AdminRequest {
             | Self::AiPlayers
             | Self::AiSettings
             | Self::AiRunnerTokens
+            | Self::AiDrafts { .. }
             | Self::AssistantSettings
             | Self::AccountGames { .. }
             | Self::Games { .. }
@@ -1013,6 +1022,11 @@ pub enum AdminAnswer {
     Ai {
         /// The answer.
         reply: ai::AiAdminAnswer,
+    },
+    /// What the assistant says to [`AdminRequest::AiDrafts`].
+    AiDrafts {
+        /// The answer.
+        reply: ai::draft::Reply,
     },
     /// An AI player just created, switched off.
     AiPlayerCreated {

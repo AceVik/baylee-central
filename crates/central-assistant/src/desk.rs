@@ -7,14 +7,15 @@
 //! after it.
 
 use crate::model::{Call, Model, Transport};
-use crate::prompt::{Prompt, prepare};
+use crate::prompt::Prompt;
 use crate::provider::{self, Failure, Limits};
-use crate::read;
+use crate::work::{Found, Work};
+use central_api::admin::ai::draft::Reply;
 use central_api::assistant::settings::{ProviderKey, Settings, Usage, said_secs};
 use central_api::assistant::{
-    self as api, Answer, Ask, Cause, Declined, Language, Offer, Task, Tier, TierOffer,
+    self as api, Ask, Cause, Declined, Language, Offer, Task, Tier, TierOffer,
 };
-use central_identity::{AssistantConfiguration, AssistantDesk};
+use central_identity::{AssistantConfiguration, AssistantDesk, AssistantDraftAsk};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -72,12 +73,14 @@ struct Configured {
 
 enum Stage {
     Running,
-    Done(Answer),
+    Done(Found),
     Failed(Cause),
 }
 
 struct Job {
     account: [u8; 16],
+    /// Drafts for an administrator, not a player's ask.
+    drafts: bool,
     started: Instant,
     within: Duration,
     stage: Stage,
@@ -189,20 +192,6 @@ fn id() -> Option<[u8; 16]> {
     Some(id)
 }
 
-const fn task_word(task: Task) -> &'static str {
-    match task {
-        Task::Search => "search",
-        Task::Table | Task::TableLoops => "table",
-        Task::Room => "room",
-        Task::GameLog => "game_log",
-        Task::LogExplanation => "log_explanation",
-        Task::BugReview => "bug_review",
-        Task::Deck => "deck",
-        Task::DeckLink => "deck_link",
-        Task::Other => "other",
-    }
-}
-
 const fn cause_word(cause: Cause) -> &'static str {
     match cause {
         Cause::Timeout => "timeout",
@@ -216,10 +205,9 @@ const fn cause_word(cause: Cause) -> &'static str {
 /// A job's line in the log: its task, tier, outcome, duration and the
 /// provider's token counts, and nothing a player or the model wrote
 /// (`docs/assistant.md` §6).
-fn line(task: Task, tier: Tier, outcome: &str, took: Duration, tokens: (u64, u64)) -> String {
+fn line(task: &str, tier: Tier, outcome: &str, took: Duration, tokens: (u64, u64)) -> String {
     format!(
-        "assistant job task={} tier={} outcome={outcome} ms={} tokens_in={} tokens_out={}",
-        task_word(task),
+        "assistant job task={task} tier={} outcome={outcome} ms={} tokens_in={} tokens_out={}",
         tier.word(),
         took.as_millis(),
         tokens.0,
@@ -288,15 +276,15 @@ impl<M: Model> Shared<M> {
         job: [u8; 16],
         configured: &Arc<Configured>,
         tier: Tier,
-        language: Language,
-        ask: &Ask,
+        work: &Work,
         prompt: &Prompt,
     ) {
         let started = self.clock.now();
         let settings = &configured.settings;
-        let within = Duration::from_secs(Limits::of(settings, tier, ask.task()).within_secs.into());
+        let task = work.task();
+        let within = Duration::from_secs(Limits::of(settings, tier, task).within_secs.into());
         let url = provider::url(settings);
-        let body = provider::body(settings, tier, ask.task(), prompt);
+        let body = provider::body(settings, tier, task, prompt);
         let dialect = provider::dialect(settings);
         let call = Call {
             url: &url,
@@ -310,20 +298,17 @@ impl<M: Model> Shared<M> {
             Err(Transport::Failed) => Err(Failure::of(Cause::Unavailable, true)),
             Ok(reply) => provider::read(dialect, reply.status, &reply.body).and_then(|content| {
                 let tokens = (content.tokens_in, content.tokens_out);
-                read::answer(ask, &content.text)
-                    .and_then(|answer| {
-                        crate::evidence::authorize(answer, ask, self.catalog.as_deref())
-                    })
-                    .map(|answer| (read::said(answer, ask, language), tokens))
+                work.read(&content.text, self.catalog.as_deref())
+                    .map(|found| (found, tokens))
                     .ok_or_else(|| Failure {
-                        cause: read::why(ask, &content.text),
+                        cause: work.why(&content.text),
                         trip: false,
                         tokens,
                     })
             }),
         };
         let now = self.clock.now();
-        let (word, tokens) = match &outcome {
+        let (came, tokens) = match &outcome {
             Ok((_, tokens)) => ("done", *tokens),
             Err(failure) => (cause_word(failure.cause), failure.tokens),
         };
@@ -342,7 +327,7 @@ impl<M: Model> Shared<M> {
         let kept = match state.jobs.get_mut(&job) {
             Some(entry) if matches!(entry.stage, Stage::Running) => {
                 entry.stage = match outcome {
-                    Ok((answer, _)) => Stage::Done(answer),
+                    Ok((found, _)) => Stage::Done(found),
                     Err(failure) => Stage::Failed(failure.cause),
                 };
                 entry.finished = Some(now);
@@ -352,9 +337,9 @@ impl<M: Model> Shared<M> {
         };
         drop(state);
         let mut line = line(
-            ask.task(),
+            work.word(),
             tier,
-            word,
+            came,
             now.saturating_duration_since(started),
             tokens,
         );
@@ -362,6 +347,108 @@ impl<M: Model> Shared<M> {
             line.push_str(" dropped");
         }
         (self.log)(&line);
+    }
+}
+
+/// What a poll finds of one kind of job.
+enum Polled {
+    Gone,
+    Pending(u16),
+    Done(Found, u16),
+    Failed(Cause),
+}
+
+impl<M: Model> Desk<M> {
+    /// Starts `work` for `account` within its budgets: the job's id and the
+    /// longest it takes. Without a `tier` it takes the most careful one
+    /// offered.
+    fn start(
+        &self,
+        account: [u8; 16],
+        tier: Option<Tier>,
+        work: Work,
+    ) -> Result<([u8; 16], u16), Declined> {
+        // Drawn before the lock; failing here costs the account nothing.
+        let job = id().ok_or(Declined::Busy)?;
+        let prompt = work
+            .prompt(self.shared.catalog.as_deref())
+            .ok_or(Declined::NotOffered)?;
+        let (mut state, now) = self.shared.current();
+        let configured = state.offered(now).ok_or(Declined::NotOffered)?;
+        let settings = &configured.settings;
+        let tier = tier
+            .or_else(|| {
+                let offered = |tier: &Tier| settings.tier(*tier).offered;
+                Tier::ALL.into_iter().rev().find(offered)
+            })
+            .filter(|tier| settings.tier(*tier).offered)
+            .ok_or(Declined::NotOffered)?;
+        if state.running(&account) {
+            return Err(Declined::Running);
+        }
+        if state.left(&account, settings) == 0 {
+            return Err(Declined::Exhausted);
+        }
+        // Today's requests spent for everyone is no offer at all (above).
+        if state.out >= settings.running
+            || state.jobs.len() >= JOBS_HELD
+            || state.jobs.contains_key(&job)
+        {
+            return Err(Declined::Busy);
+        }
+        let within_secs = Limits::of(settings, tier, work.task()).within_secs;
+        state.charge(account);
+        state.jobs.insert(
+            job,
+            Job {
+                account,
+                drafts: matches!(work, Work::Drafts(_)),
+                started: now,
+                within: Duration::from_secs(within_secs.into()),
+                stage: Stage::Running,
+                finished: None,
+            },
+        );
+        drop(state);
+        let shared = Arc::clone(&self.shared);
+        let spawned = std::thread::Builder::new()
+            .name("assistant-job".into())
+            .spawn(move || shared.run(job, &configured, tier, &work, &prompt));
+        if spawned.is_err() {
+            let mut state = self.shared.lock();
+            state.jobs.remove(&job);
+            state.refund(&account);
+            return Err(Declined::Busy);
+        }
+        Ok((job, said_secs(within_secs)))
+    }
+
+    /// How `account`'s `job` stands, of drafts or of a player's asks; a
+    /// finished one is handed out once.
+    fn take(&self, account: [u8; 16], job: [u8; 16], drafts: bool) -> Polled {
+        let (mut state, now) = self.shared.current();
+        let Some(entry) = state
+            .jobs
+            .get(&job)
+            .filter(|entry| entry.account == account && entry.drafts == drafts)
+        else {
+            return Polled::Gone;
+        };
+        if matches!(entry.stage, Stage::Running) {
+            let secs = now.saturating_duration_since(entry.started).as_secs();
+            return Polled::Pending(u16::try_from(secs).unwrap_or(u16::MAX));
+        }
+        match state.jobs.remove(&job).map(|entry| entry.stage) {
+            Some(Stage::Done(found)) => {
+                let left = state
+                    .configured
+                    .as_ref()
+                    .map_or(0, |configured| state.left(&account, &configured.settings));
+                Polled::Done(found, left)
+            }
+            Some(Stage::Failed(cause)) => Polled::Failed(cause),
+            Some(Stage::Running) | None => Polled::Gone,
+        }
     }
 }
 
@@ -402,95 +489,41 @@ impl<M: Model> AssistantDesk for Desk<M> {
     }
 
     fn ask(&self, account: [u8; 16], tier: Tier, language: Language, ask: Ask) -> api::Response {
-        let declined = |reason| api::Response::Declined { reason };
         if !TASKS.contains(&ask.task()) && ask.task() != Task::LogExplanation {
-            return declined(Declined::NotOffered);
+            return api::Response::Declined {
+                reason: Declined::NotOffered,
+            };
         }
-        // Drawn before the lock; failing here costs the account nothing.
-        let Some(job) = id() else {
-            return declined(Declined::Busy);
-        };
-        let Some(prompt) = prepare(&ask, language, self.shared.catalog.as_deref()) else {
-            return declined(Declined::NotOffered);
-        };
-        let (mut state, now) = self.shared.current();
-        let Some(configured) = state.offered(now) else {
-            return declined(Declined::NotOffered);
-        };
-        let settings = &configured.settings;
-        if !settings.tier(tier).offered {
-            return declined(Declined::NotOffered);
-        }
-        if state.running(&account) {
-            return declined(Declined::Running);
-        }
-        if state.left(&account, settings) == 0 {
-            return declined(Declined::Exhausted);
-        }
-        // Today's requests spent for everyone is no offer at all (above).
-        if state.out >= settings.running
-            || state.jobs.len() >= JOBS_HELD
-            || state.jobs.contains_key(&job)
-        {
-            return declined(Declined::Busy);
-        }
-        let within_secs = Limits::of(settings, tier, ask.task()).within_secs;
-        state.charge(account);
-        state.jobs.insert(
-            job,
-            Job {
-                account,
-                started: now,
-                within: Duration::from_secs(within_secs.into()),
-                stage: Stage::Running,
-                finished: None,
-            },
-        );
-        drop(state);
-        let shared = Arc::clone(&self.shared);
-        let spawned = std::thread::Builder::new()
-            .name("assistant-job".into())
-            .spawn(move || shared.run(job, &configured, tier, language, &ask, &prompt));
-        if spawned.is_err() {
-            let mut state = self.shared.lock();
-            state.jobs.remove(&job);
-            state.refund(&account);
-            return declined(Declined::Busy);
-        }
-        api::Response::Asked {
-            job,
-            within_secs: said_secs(within_secs),
+        match self.start(account, Some(tier), Work::Player(ask, language)) {
+            Ok((job, within_secs)) => api::Response::Asked { job, within_secs },
+            Err(reason) => api::Response::Declined { reason },
         }
     }
 
     fn poll(&self, account: [u8; 16], job: [u8; 16]) -> api::Response {
-        let (mut state, now) = self.shared.current();
-        let Some(entry) = state
-            .jobs
-            .get(&job)
-            .filter(|entry| entry.account == account)
-        else {
-            return api::Response::Gone;
-        };
-        if matches!(entry.stage, Stage::Running) {
-            let secs = now.saturating_duration_since(entry.started).as_secs();
-            return api::Response::Pending {
-                secs: u16::try_from(secs).unwrap_or(u16::MAX),
-            };
+        match self.take(account, job, false) {
+            Polled::Pending(secs) => api::Response::Pending { secs },
+            Polled::Done(Found::Answer(answer), left) => api::Response::Done { answer, left },
+            Polled::Failed(cause) => api::Response::Failed { cause },
+            // a player's job never holds drafts
+            Polled::Done(Found::Drafts(_), _) | Polled::Gone => api::Response::Gone,
         }
-        let Some(entry) = state.jobs.remove(&job) else {
-            return api::Response::Gone;
-        };
-        match entry.stage {
-            Stage::Done(answer) => {
-                let left = state
-                    .configured
-                    .as_ref()
-                    .map_or(0, |configured| state.left(&account, &configured.settings));
-                api::Response::Done { answer, left }
-            }
-            Stage::Failed(cause) => api::Response::Failed { cause },
-            Stage::Running => api::Response::Gone,
+    }
+
+    fn draft(&self, account: [u8; 16], ask: AssistantDraftAsk) -> Reply {
+        match self.start(account, None, Work::Drafts(Box::new(ask))) {
+            Ok((job, within_secs)) => Reply::Asked { job, within_secs },
+            Err(reason) => Reply::Declined { reason },
+        }
+    }
+
+    fn poll_drafts(&self, account: [u8; 16], job: [u8; 16]) -> Reply {
+        match self.take(account, job, true) {
+            Polled::Pending(secs) => Reply::Pending { secs },
+            Polled::Done(Found::Drafts(drafts), left) => Reply::Done { drafts, left },
+            Polled::Failed(cause) => Reply::Failed { cause },
+            // a job of drafts never holds a player's answer
+            Polled::Done(Found::Answer(_), _) | Polled::Gone => Reply::Gone,
         }
     }
 

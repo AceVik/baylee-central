@@ -2,7 +2,9 @@
 //! and the settings an administrator saves for it (§8). The desk itself (its
 //! jobs, budgets, model and fetches) lives outside this crate, which holds no
 //! transport; without one nothing is offered and no job starts.
+use super::drafts::DraftAsk;
 use super::{Error, IdentityService, Response, Surface, Token};
+use central_api::admin::ai::draft::Reply;
 use central_api::admin::{AdminAnswer, AdminRequest};
 use central_api::assistant::settings::{KeyChange, KeyState, ProviderKey, Settings, Usage};
 use central_api::assistant::{self as api, Ask, Declined, Language, Offer, Tier};
@@ -42,6 +44,22 @@ pub trait Desk: Send + Sync {
     /// Drop `account`'s `job`: [`api::Response::Cancelled`] or
     /// [`api::Response::Gone`].
     fn cancel(&self, account: [u8; 16], job: [u8; 16]) -> api::Response;
+    /// Start a job that drafts changes of AI players for the administrator
+    /// `account`: [`Reply::Asked`] or [`Reply::Declined`]. It counts as an
+    /// ask of the account's. A desk that drafts none declines it.
+    fn draft(&self, account: [u8; 16], ask: DraftAsk) -> Reply {
+        let _ = (account, ask);
+        Reply::Declined {
+            reason: Declined::NotOffered,
+        }
+    }
+    /// How `account`'s `job` of drafts stands: pending, done, failed or
+    /// gone. A player's job is gone here, and one of drafts is gone in
+    /// [`Self::poll`].
+    fn poll_drafts(&self, account: [u8; 16], job: [u8; 16]) -> Reply {
+        let _ = (account, job);
+        Reply::Gone
+    }
     /// The revision of the configuration the desk holds; none before the
     /// first, and always none for a desk that takes none.
     fn revision(&self) -> Option<i64> {

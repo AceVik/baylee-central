@@ -12,6 +12,7 @@ use crate::ranked::ai::setup::{
 use crate::ranked::{Format, Id, Rank};
 use serde::{Deserialize, Serialize};
 
+pub mod draft;
 
 /// The lowest rating an administrator sets by hand.
 pub const MIN_HAND_ELO: i32 = 500;
