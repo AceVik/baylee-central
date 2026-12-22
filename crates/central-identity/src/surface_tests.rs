@@ -536,3 +536,28 @@ fn the_assistant_is_a_person_s_game_client_s_after_the_terms() {
         assert_eq!(ForAi::of(&request), ForAi::Refused, "{}", name(&request));
     }
 }
+
+/// An account's own picture is read and removed on both listeners, by a
+/// person alone; the reports it filed are in the website's download.
+#[test]
+fn one_s_own_picture_is_a_person_s_on_both_listeners() {
+    use central_api::picture::PictureRequest;
+    let picture = |request| Request::Picture { request };
+    for request in [
+        picture(PictureRequest::Mine),
+        picture(PictureRequest::Remove),
+        picture(PictureRequest::Reports),
+    ] {
+        assert!(browser_operation(&request) && uses_session(&request));
+        assert_eq!(ai_gate::ForAi::of(&request), ai_gate::ForAi::Refused);
+        assert_eq!(
+            browser_only(&request),
+            matches!(
+                request,
+                Request::Picture {
+                    request: PictureRequest::Reports
+                }
+            )
+        );
+    }
+}

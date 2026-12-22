@@ -215,7 +215,11 @@ async fn the_account_page_ends_one(play: &Play<'_>) {
     let (identity, cookie) = play.player("play-page").await;
     let (_, stranger) = play.player("play-page-other").await;
     let (_, held, before) = playing(play, &cookie).await;
-    let listed = play.store.owner_play_sessions(&cookie).await.unwrap();
+    let listed = play
+        .store
+        .owner_play_sessions(Session::Browser(&cookie))
+        .await
+        .unwrap();
     assert_eq!(
         listed
             .iter()
@@ -224,16 +228,22 @@ async fn the_account_page_ends_one(play: &Play<'_>) {
         [TWO, ONE],
         "newest first"
     );
-    assert_eq!(play.store.owner_play_sessions(&stranger).await.unwrap(), []);
+    assert_eq!(
+        play.store
+            .owner_play_sessions(Session::Browser(&stranger))
+            .await
+            .unwrap(),
+        []
+    );
     // Another account's page ends nothing here, and is not told so.
     play.store
-        .end_owner_play(&stranger, listed[1].id)
+        .end_owner_play(Session::Browser(&stranger), listed[1].id)
         .await
         .unwrap();
     assert_eq!(play.last(&play.one).await, before[0]);
     for _ in 0..2 {
         play.store
-            .end_owner_play(&cookie, listed[1].id)
+            .end_owner_play(Session::Browser(&cookie), listed[1].id)
             .await
             .unwrap();
     }
@@ -243,11 +253,19 @@ async fn the_account_page_ends_one(play: &Play<'_>) {
     // No website session, no page.
     let nobody = Token::generate().unwrap();
     assert_eq!(
-        refused(play.store.owner_play_sessions(&nobody).await),
+        refused(
+            play.store
+                .owner_play_sessions(Session::Browser(&nobody))
+                .await
+        ),
         Some(Error::Rejected)
     );
     assert_eq!(
-        refused(play.store.end_owner_play(&nobody, listed[0].id).await),
+        refused(
+            play.store
+                .end_owner_play(Session::Browser(&nobody), listed[0].id)
+                .await
+        ),
         Some(Error::Rejected)
     );
 }

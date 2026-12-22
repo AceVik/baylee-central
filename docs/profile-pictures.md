@@ -275,6 +275,35 @@ Central refused, or `403 {"refusal": "blocked"}`, or the listener's usual
 statuses. A picture's refusal is never 401, which the page reads as an
 ended session.
 
+### From the game client
+
+*22.12.2026.* A person's native session reads and removes its picture with
+`Request::Picture` (`Mine`, `Remove`) and sets it with **`PUT /v1/picture`** on
+the native listener: the raw file, its media type, its length, the protocol
+header and the bearer. The bounds, the budget (one for both ways), the block,
+the slots, the worker and the store are the website's
+(`crates/central-http/src/pictures.rs`,
+`IdentityService::admit_native_picture`). In this order:
+
+1. Headers alone: no `Origin` and no fetch metadata (`boundary.rs`), the
+   protocol, one media type Central takes, one bearer, `Content-Length`
+   within the format's bound.
+2. The bearer as for every request: its kind, its budgets and its address's,
+   no AI player. Then the terms, the block and the budget's room.
+3. One of the address's four places for a large body; the body within 20
+   seconds, at the website's pace, to its announced length.
+
+What became of the picture is the answer, `200` with `PictureUpload`:
+`stored` with its facts, `refused` with the reason, or `blocked`. Every other
+end keeps the native route's statuses. `central_client::Session` has
+`own_picture`, `remove_picture` and `upload_picture`; a transport sends the
+file with `Transport::upload`. The client cuts the square the person chose
+and sends it as a PNG, or an animation as it is; the photo's own details do
+not leave the computer that way, as on the website.
+
+The service holds the bound itself. A proxy in front of it that bounds bodies
+too has to let 8 MiB through for this path.
+
 **`GET /api/v1/pictures/{key}.avif` and `.png`**, and
 **`{key}.sequence.avif`** for a picture that moves, to anyone:
 - same-origin or direct (`Sec-Fetch-Site` absent, `same-origin` or
@@ -520,10 +549,10 @@ browser but Chromium.
 
 ## Not done here
 
-- The native client's own upload and conversion: a picture is set on the
-  website only. Since M6 (19.11.2026) the native listener answers the keys
-  of tags (`SocialRequest::Pictures`); it refuses reports, one's own
-  picture's request and uploads.
+- Reports from the game client: the native listener answers the keys of tags
+  (`SocialRequest::Pictures`, since 19.11.2026) and one's own picture
+  ([above](#from-the-game-client), since 22.12.2026), and refuses the
+  download of one's reports.
 - Gateways: they receive no picture.
 - Translations: the nine languages besides English and German show the
   English words.

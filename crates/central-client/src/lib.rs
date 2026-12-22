@@ -12,6 +12,7 @@ use central_crypto::{
 };
 use zeroize::Zeroizing;
 
+mod account;
 pub mod advent;
 pub mod ai_runner;
 pub mod assistant;
@@ -34,6 +35,7 @@ mod social;
 mod terms;
 mod tower_access;
 mod tower_awards;
+pub use account::AccountSummary;
 pub use ai_runner::ai_runner_session;
 pub use central_crypto::pairing::PairingSecret;
 pub use deletion::Deletion;
@@ -46,7 +48,7 @@ pub use legacy::{LegacyEnrollment, legacy_login};
 pub use objects::ObjectDocument;
 pub use pairing::{PairedAccount, Pairing, claim};
 pub use password::MIN_PASSWORD_CHARS;
-pub use pictures::{PictureFile, picture_path};
+pub use pictures::{OwnPicture, PictureFile, picture_path};
 pub use presence::{read_presence, read_table};
 pub use reset::{ResetData, reset};
 pub use session::Session;
@@ -67,6 +69,27 @@ pub trait Transport {
     /// # Errors
     /// Returns redacted transport, authentication, conflict or capacity errors.
     fn exchange(&self, request: &Request, bearer: Option<Bearer<'_>>) -> Result<Response, Error>;
+
+    /// Send one file (`PUT`) to the native route `path` with its media type as
+    /// `Content-Type`, its length as `Content-Length`, the
+    /// [`central_api::PROTOCOL_HEADER`] header and `bearer`, and answer the
+    /// `200`'s JSON body, at most 64 KiB. Every other status is the error it is
+    /// for [`Self::exchange`]. Central reads the file within 20 seconds and
+    /// converts it before it answers, which can take 50 in all.
+    ///
+    /// A transport that sends no files keeps this answer.
+    ///
+    /// # Errors
+    /// As [`Self::exchange`].
+    fn upload(
+        &self,
+        _path: &'static str,
+        _media_type: &'static str,
+        _file: &[u8],
+        _bearer: Bearer<'_>,
+    ) -> Result<Vec<u8>, Error> {
+        Err(Error::Unavailable)
+    }
 }
 
 fn context(endpoint: &Endpoint, identity: Identity) -> Result<Context, Error> {

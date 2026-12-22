@@ -529,10 +529,12 @@ is fixed there.
 ### The account area
 
 *30.10.2026.* `Request::Owner { request: OwnerRequest }` (central-api
-`owner`) answers `Response::Owner { answer }`, or `Done`. Browser listener
-only; the native listener refuses it before anything else. The store finds
-the account through a live browser session of the current credential
-(`s.kind = 'browser'`), so a native bearer acts on nothing here.
+`owner`) answers `Response::Owner { answer }`, or `Done`. The browser
+listener serves all of it; the native listener only what
+`OwnerRequest::from_a_client` names ([below](#from-the-game-client)) and
+refuses the rest before anything else. The store finds the account through
+a live session of the asking listener's kind and of the current credential,
+so a cookie is no bearer and a bearer no cookie.
 
 - `Sessions` → the account's live sessions, the asking one first: kind
   (`browser` or `native`), whether it is the asking one, its password
@@ -561,6 +563,35 @@ recent password asks for it first and signs in again (the same OPAQUE
 sign-in, in its Worker), which replaces the browser session. A token is shown
 once, in its text form, in a dialog that closes only when the person says
 they kept it; the page keeps it nowhere.
+
+### From the game client
+
+*22.12.2026 (owner: a person sets their picture and sees their account in the
+client).* A person's native session may ask a part of the account page:
+
+| Request | In the client |
+| --- | --- |
+| `AccountSummary` | the account's name, tag and whether it has a recovery code. `admin` is always `false` there: administration is the website's, and a client's bearer is not told whose it is. |
+| `Picture { Mine }`, `Picture { Remove }`, `PUT /v1/picture` | its picture ([profile pictures](profile-pictures.md#from-the-game-client)) |
+| `SetDisplayName` | a name for an account without one, as on the website; no renaming |
+| `Owner { Sessions, PlaySessions, EndPlaySession }` | where it is signed in |
+| `Owner { EndBrowserSession }` | ends the website's session, as `EndClientSession` ends the client's |
+| `Owner { PublicPage, ShowPublicPage }` | the switch of the public page. A request of its own: the details beside it (`ProfileDetails`) are private, and a client that does not show them is never sent them. |
+
+**What a stolen bearer gains.** It could already read the library, write to
+friends and play as the account. Now it can also change what the person shows
+of themselves (picture, public page, a name once) and sign the website out.
+It cannot take the account: a password, a recovery code, an address, the
+download, the deletion, gateways and their tokens keep what they needed, and
+the person signs in again and ends the client's session on the website. The
+same person sees and undoes each of these changes.
+
+**What holds it.** The requests are named one by one
+(`browser_only`, `OwnerRequest::from_a_client`), so a new one stays the
+website's until somebody decides. An AI player's session is refused all of
+them (`ai_gate.rs`), a gateway's credential too (`credential_operation`), and
+they count in the session's budgets. A Central from before answers
+`Rejected`, and the client opens the website's page.
 
 ## Pairing
 

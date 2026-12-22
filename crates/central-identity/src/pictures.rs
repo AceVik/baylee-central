@@ -12,10 +12,13 @@
 //! converts it in a fresh process ([`central_picture::Worker`]), the
 //! service checks the answer and computes the digest, and one transaction
 //! stores it under a new random key.
-use super::{Error, IdentityService, Response, Surface, Token};
+use super::{Error, IdentityService, Place, Presented, Request, Response, Surface, Token};
 use central_api::admin::AdminAnswer;
-use central_api::picture::{PictureAdmin, PictureDigest, PictureKey, PictureRequest};
+use central_api::picture::{
+    PictureAdmin, PictureDigest, PictureKey, PictureRefusal, PictureRequest, PictureUpload,
+};
 use central_picture::{Converted, Format, Motion, Refusal, Worker};
+use central_postgres::Session;
 use central_postgres::pictures::{Encoding, OwnPicture, PictureFiles};
 use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -37,6 +40,31 @@ pub enum UploadRefusal {
     Blocked,
     /// The picture itself was refused.
     Picture(Refusal),
+}
+
+impl UploadRefusal {
+    /// What the native listener makes of it: a refused picture and a block
+    /// are answers a client has words for, the rest its account vocabulary.
+    ///
+    /// # Errors
+    /// The account's refusal.
+    pub fn native(self) -> Result<PictureUpload, Error> {
+        match self {
+            Self::Account(error) => Err(error),
+            Self::Blocked => Ok(PictureUpload::Blocked),
+            Self::Picture(refusal) => Ok(PictureUpload::Refused {
+                reason: match refusal {
+                    Refusal::Unsupported => PictureRefusal::Unsupported,
+                    Refusal::WrongType => PictureRefusal::WrongType,
+                    Refusal::TooLarge => PictureRefusal::TooLarge,
+                    Refusal::TooManyPixels => PictureRefusal::TooManyPixels,
+                    Refusal::TooSmall => PictureRefusal::TooSmall,
+                    Refusal::Malformed => PictureRefusal::Malformed,
+                    Refusal::Failed => PictureRefusal::Failed,
+                },
+            }),
+        }
+    }
 }
 
 impl From<Error> for UploadRefusal {
@@ -123,21 +151,23 @@ impl IdentityService {
         self
     }
 
-    /// The account's own picture requests, on the browser listener.
+    /// The account's own picture requests, on either listener; the reports it
+    /// filed belong to the website's download alone.
     pub(super) async fn picture_request(
         &self,
         request: PictureRequest,
-        cookie: &Token,
+        session: Session<'_>,
     ) -> Result<Response, Error> {
-        match request {
-            PictureRequest::Mine => Ok(answer(self.store.my_picture(cookie).await?)),
-            PictureRequest::Remove => {
-                self.store.remove_picture(cookie).await?;
+        match (request, session) {
+            (PictureRequest::Mine, _) => Ok(answer(self.store.my_picture(session).await?)),
+            (PictureRequest::Remove, _) => {
+                self.store.remove_picture(session).await?;
                 Ok(Response::Done)
             }
-            PictureRequest::Reports => Ok(Response::MyPictureReports {
+            (PictureRequest::Reports, Session::Browser(cookie)) => Ok(Response::MyPictureReports {
                 reports: self.store.my_picture_reports(cookie).await?,
             }),
+            (PictureRequest::Reports, Session::Native(_)) => Err(Error::Rejected),
         }
     }
 
@@ -194,12 +224,47 @@ impl IdentityService {
     /// `Account(Busy)` when the budget is spent or no slot is free, and
     /// `Account(Unavailable)` without a worker.
     pub async fn admit_picture(&self, cookie: &Token) -> Result<Admitted, UploadRefusal> {
+        self.require_worker()?;
+        self.require_terms(Some(cookie), Surface::Browser, true)
+            .await?;
+        self.admitted(Session::Browser(cookie)).await
+    }
+
+    /// Admit an upload by a native session, before its body is read. It asks
+    /// for the account's picture first, so the bearer's kind, its budgets at
+    /// `place` and the refusal of an AI player's session are those of every
+    /// other request.
+    ///
+    /// # Errors
+    /// As [`Self::admit_picture`]; a credential that is no session is
+    /// `Account(Rejected)`.
+    pub async fn admit_native_picture(
+        &self,
+        presented: Option<&Presented>,
+        place: Option<Place>,
+    ) -> Result<Admitted, UploadRefusal> {
+        let mine = Request::Picture {
+            request: PictureRequest::Mine,
+        };
+        self.handle_from(mine, presented, place).await?;
+        self.require_worker()?;
+        let bearer = presented.map(Presented::token);
+        self.require_terms(bearer, Surface::Native, true).await?;
+        self.admitted(Surface::Native.session(bearer)?).await
+    }
+
+    /// Without a worker no upload is admitted.
+    fn require_worker(&self) -> Result<(), UploadRefusal> {
         if self.pictures.worker.is_none() {
             return Err(Error::Unavailable.into());
         }
-        self.require_terms(Some(cookie), Surface::Browser, true)
-            .await?;
-        let admission = self.store.picture_admission(cookie).await?;
+        Ok(())
+    }
+
+    /// The account of `session`, unless a block is in force or its budget is
+    /// spent.
+    async fn admitted(&self, session: Session<'_>) -> Result<Admitted, UploadRefusal> {
+        let admission = self.store.picture_admission(session).await?;
         if admission.block.is_some() {
             return Err(UploadRefusal::Blocked);
         }
@@ -226,9 +291,7 @@ impl IdentityService {
         cookie: &Token,
         group: [u8; 16],
     ) -> Result<Admitted, UploadRefusal> {
-        if self.pictures.worker.is_none() {
-            return Err(Error::Unavailable.into());
-        }
+        self.require_worker()?;
         self.require_terms(Some(cookie), Surface::Browser, true)
             .await?;
         let admission = self.store.group_picture_admission(cookie, group).await?;
@@ -288,6 +351,37 @@ impl IdentityService {
         format: Format,
         bytes: Vec<u8>,
     ) -> Result<Response, UploadRefusal> {
+        self.stored(admitted, Session::Browser(cookie), format, bytes)
+            .await
+            .map(answer)
+    }
+
+    /// [`Self::store_picture`] for the native session `presented`, admitted
+    /// with [`Self::admit_native_picture`].
+    ///
+    /// # Errors
+    /// As [`Self::store_picture`].
+    pub async fn store_native_picture(
+        &self,
+        admitted: Admitted,
+        presented: &Presented,
+        format: Format,
+        bytes: Vec<u8>,
+    ) -> Result<PictureUpload, UploadRefusal> {
+        self.stored(admitted, Session::Native(presented.token()), format, bytes)
+            .await?
+            .picture
+            .map(|picture| PictureUpload::Stored { picture })
+            .ok_or(UploadRefusal::Account(Error::Unavailable))
+    }
+
+    async fn stored(
+        &self,
+        admitted: Admitted,
+        session: Session<'_>,
+        format: Format,
+        bytes: Vec<u8>,
+    ) -> Result<OwnPicture, UploadRefusal> {
         if admitted.group.is_some() {
             return Err(UploadRefusal::Account(Error::Rejected));
         }
@@ -297,7 +391,7 @@ impl IdentityService {
         let own = self
             .store
             .set_picture(
-                cookie,
+                session,
                 admitted.account,
                 key,
                 PictureFiles {
@@ -308,7 +402,7 @@ impl IdentityService {
                 },
             )
             .await?;
-        Ok(answer(own))
+        Ok(own)
     }
 
     /// Convert and store an admitted group picture upload of `bytes`, declared

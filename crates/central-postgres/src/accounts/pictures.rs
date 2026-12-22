@@ -87,22 +87,23 @@ fn unavailable(_: impl Sized) -> Error {
     Error::Unavailable
 }
 
-/// The account behind a live browser session, whatever its profile.
-async fn browser_account(
+/// The account behind a live session of either kind, whatever its profile. An
+/// AI player has no picture: the service refuses its session before this
+/// (`ai_gate.rs`).
+async fn account_of(
     db: &impl ConnectionTrait,
-    cookie: &Token,
+    session: Session<'_>,
     lock: bool,
 ) -> Result<Uuid, Error> {
-    let session = Session::Browser(cookie);
     db.query_one_raw(statement(
         &format!(
             "SELECT a.id FROM central_identity.accounts a JOIN central_identity.sessions s
              ON s.account_id = a.id AND s.credential_revision = a.credential_revision
-             WHERE s.digest = $1 AND s.kind = 'browser' AND s.expires_at > pg_catalog.clock_timestamp()
+             WHERE s.digest = $1 AND s.kind = $2 AND s.expires_at > pg_catalog.clock_timestamp()
              AND a.credential IS NOT NULL{}",
             if lock { " FOR SHARE OF s" } else { "" }
         ),
-        vec![session.digest().to_vec().into()],
+        vec![session.digest().to_vec().into(), session.kind().into()],
     ))
     .await
     .map_err(unavailable)?
@@ -276,13 +277,13 @@ impl AccountStore {
         )))
     }
 
-    /// What an upload by the browser session `cookie` may do, before its
+    /// What an upload by `session` may do, before its
     /// body is read: its account, a block in force and the budget's room.
     ///
     /// # Errors
-    /// `Rejected` without a live browser session; storage failure.
-    pub async fn picture_admission(&self, cookie: &Token) -> Result<Admission, Error> {
-        let account = browser_account(&self.db, cookie, false).await?;
+    /// `Rejected` without a live session; storage failure.
+    pub async fn picture_admission(&self, session: Session<'_>) -> Result<Admission, Error> {
+        let account = account_of(&self.db, session, false).await?;
         let block = block(&self.db, account).await?;
         let room = upload_room(&self.db, account).await?;
         Ok(Admission {
@@ -305,7 +306,7 @@ impl AccountStore {
         group: [u8; 16],
     ) -> Result<Admission, Error> {
         let group = group_uuid(group)?;
-        let account = browser_account(&self.db, cookie, false).await?;
+        let account = account_of(&self.db, Session::Browser(cookie), false).await?;
         let allowed = self
             .db
             .query_one_raw(statement(
@@ -368,7 +369,7 @@ impl AccountStore {
         }
     }
 
-    /// Set the browser session's picture to a converted pair under a new
+    /// Set the picture of `session`'s account to a converted pair under a new
     /// `key`, in one transaction that locks the account and checks the
     /// session and the block again. Open reports about the replaced picture
     /// become `gone`, and an old notice without a block in force goes.
@@ -379,7 +380,7 @@ impl AccountStore {
     /// taken; storage failure.
     pub async fn set_picture(
         &self,
-        cookie: &Token,
+        session: Session<'_>,
         account: [u8; 16],
         key: PictureKey,
         files: PictureFiles<'_>,
@@ -399,7 +400,7 @@ impl AccountStore {
         .await
         .map_err(unavailable)?
         .ok_or(Error::Rejected)?;
-        if browser_account(&tx, cookie, true).await? != account {
+        if account_of(&tx, session, true).await? != account {
             return Err(Error::Rejected);
         }
         if block(&tx, account).await?.is_some() {
@@ -502,7 +503,7 @@ impl AccountStore {
         .await
         .map_err(unavailable)?
         .ok_or(Error::Rejected)?;
-        if browser_account(&tx, cookie, true).await? != account {
+        if account_of(&tx, Session::Browser(cookie), true).await? != account {
             return Err(Error::Rejected);
         }
         if block(&tx, account).await?.is_some() {
@@ -541,23 +542,23 @@ impl AccountStore {
         Ok(concerns)
     }
 
-    /// The browser session's own picture, notice and block.
+    /// The picture, notice and block of `session`'s account.
     ///
     /// # Errors
-    /// `Rejected` without a live browser session; storage failure.
-    pub async fn my_picture(&self, cookie: &Token) -> Result<OwnPicture, Error> {
-        let account = browser_account(&self.db, cookie, false).await?;
+    /// `Rejected` without a live session; storage failure.
+    pub async fn my_picture(&self, session: Session<'_>) -> Result<OwnPicture, Error> {
+        let account = account_of(&self.db, session, false).await?;
         own(&self.db, account).await
     }
 
-    /// Delete the browser session's picture; both its URLs answer 404 at
+    /// Delete the picture of `session`'s account; both its URLs answer 404 at
     /// once. Open reports about it become `gone`.
     ///
     /// # Errors
-    /// `Rejected` without a live browser session; storage failure.
-    pub async fn remove_picture(&self, cookie: &Token) -> Result<(), Error> {
+    /// `Rejected` without a live session; storage failure.
+    pub async fn remove_picture(&self, session: Session<'_>) -> Result<(), Error> {
         let tx = self.db.begin().await.map_err(unavailable)?;
-        let account = browser_account(&tx, cookie, true).await?;
+        let account = account_of(&tx, session, true).await?;
         tx.execute_raw(statement(
             "UPDATE central_identity.picture_reports SET state = 'gone', decided_at = pg_catalog.clock_timestamp()
              WHERE account_id = $1 AND state = 'open'",
@@ -580,7 +581,7 @@ impl AccountStore {
     /// # Errors
     /// `Rejected` without a live browser session; storage failure.
     pub async fn my_picture_reports(&self, cookie: &Token) -> Result<Vec<FiledReport>, Error> {
-        let account = browser_account(&self.db, cookie, false).await?;
+        let account = account_of(&self.db, Session::Browser(cookie), false).await?;
         let rows = self
             .db
             .query_all_raw(statement(

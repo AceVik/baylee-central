@@ -50,10 +50,9 @@ pub(super) async fn run(store: &AccountStore, operator: &DatabaseConnection, key
         .unwrap();
     appointment(operator, first).await;
     let cookie = browser(store, first).await;
-    let summary = store.account_summary(&cookie).await.unwrap();
-    assert!(summary.admin);
+    assert!(is_admin(store, &cookie).await);
     let other = browser(store, second).await;
-    assert!(!store.account_summary(&other).await.unwrap().admin);
+    assert!(!is_admin(store, &other).await);
     rules(store, operator, first, second, &cookie, &other).await;
     reads(store, operator, first, second, &cookie).await;
     brake(store, operator, first, &cookie, &other).await;
@@ -89,7 +88,7 @@ async fn crowd(store: &AccountStore, keys: &ServerKeys, first: Identity) {
         });
     }
     // Someone else's request meanwhile: it is served, not kept waiting.
-    let summary = store.account_summary(&stranger).await;
+    let summary = store.account_summary(Session::Browser(&stranger)).await;
     while let Some(answer) = asking.join_next().await {
         assert_eq!(
             answer.unwrap(),
@@ -228,6 +227,11 @@ async fn appointment(operator: &DatabaseConnection, first: Identity) {
 }
 
 /// Who may change roles, and when.
+async fn is_admin(store: &AccountStore, cookie: &Token) -> bool {
+    let summary = store.account_summary(Session::Browser(cookie)).await;
+    summary.unwrap().admin
+}
+
 async fn rules(
     store: &AccountStore,
     operator: &DatabaseConnection,
@@ -293,7 +297,7 @@ async fn rules(
     store.set_admin(cookie, second.account, true).await.unwrap();
     store.set_admin(cookie, second.account, true).await.unwrap();
     assert_eq!(events().await, before + 1);
-    assert!(store.account_summary(other).await.unwrap().admin);
+    assert!(is_admin(store, other).await);
     store
         .set_admin(cookie, second.account, false)
         .await

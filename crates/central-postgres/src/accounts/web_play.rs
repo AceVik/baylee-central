@@ -658,13 +658,16 @@ impl AccountStore {
         tx.commit().await.map_err(|_| Error::Unavailable)
     }
 
-    /// The live play sessions of the account behind the website session `browser`,
-    /// newest first, with the gateway each is at and never its `sid`.
+    /// The live play sessions of the account behind `session`, newest first,
+    /// with the gateway each is at and never its `sid`.
     ///
     /// # Errors
-    /// `Rejected` without a live website session; storage failure.
-    pub async fn owner_play_sessions(&self, browser: &Token) -> Result<Vec<PlaySession>, Error> {
-        let (account, _) = super::tokens::owner(&self.db, browser, false).await?;
+    /// `Rejected` without a live session; storage failure.
+    pub async fn owner_play_sessions(
+        &self,
+        session: Session<'_>,
+    ) -> Result<Vec<PlaySession>, Error> {
+        let (account, _) = super::tokens::owner(&self.db, session, false).await?;
         self.db
             .query_all_raw(statement(
                 "SELECT p.id, p.audience, g.name, g.official,
@@ -694,14 +697,14 @@ impl AccountStore {
             .collect()
     }
 
-    /// End the play session `id` of the account behind the website session `browser`;
+    /// End the play session `id` of the account behind `session`;
     /// nothing when it is no live one of that account's.
     ///
     /// # Errors
-    /// `Rejected` without a live website session; storage failure.
-    pub async fn end_owner_play(&self, browser: &Token, id: [u8; 16]) -> Result<(), Error> {
+    /// `Rejected` without a live session; storage failure.
+    pub async fn end_owner_play(&self, session: Session<'_>, id: [u8; 16]) -> Result<(), Error> {
         let tx = self.db.begin().await.map_err(|_| Error::Unavailable)?;
-        let (account, _) = super::tokens::owner(&tx, browser, true).await?;
+        let (account, _) = super::tokens::owner(&tx, session, true).await?;
         end(
             &tx,
             "p.id = $1 AND p.account_id = $2",

@@ -112,6 +112,75 @@ impl PictureReportState {
     }
 }
 
+/// The native listener's route that takes a picture (`PUT`): the raw file,
+/// its media type in `Content-Type`, answered with [`PictureUpload`].
+pub const UPLOAD_PATH: &str = "/v1/picture";
+/// The largest picture file Central takes.
+pub const MAX_UPLOAD_BYTES: usize = 8 * 1024 * 1024;
+
+/// Why Central did not take a picture that was uploaded.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PictureRefusal {
+    /// Not a format Central takes.
+    Unsupported,
+    /// The file is of another format than it was declared as.
+    WrongType,
+    /// More bytes than its format may have.
+    TooLarge,
+    /// More pixels, or a longer side, than a picture may have.
+    TooManyPixels,
+    /// A side shorter than a picture may have.
+    TooSmall,
+    /// Truncated, damaged or not what it says.
+    Malformed,
+    /// The conversion failed for a reason of Central's own.
+    Failed,
+}
+
+/// What became of a picture uploaded on the native listener ([`UPLOAD_PATH`]).
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "upload", rename_all = "snake_case", deny_unknown_fields)]
+pub enum PictureUpload {
+    /// It is the account's picture now.
+    Stored {
+        /// The picture as stored.
+        picture: Picture,
+    },
+    /// An administrator blocked uploads of this account
+    /// ([`PictureRequest::Mine`] says until when).
+    Blocked,
+    /// The picture itself was refused.
+    Refused {
+        /// Why.
+        reason: PictureRefusal,
+    },
+}
+
+/// The media type of a picture file by its first bytes, for the formats a
+/// client uploads: PNG, JPEG, GIF, WebP, AVIF and BMP. Central looks at the
+/// file itself again.
+#[must_use]
+pub fn media_type(file: &[u8]) -> Option<&'static str> {
+    let brand =
+        |name: &[u8]| file.get(4..8) == Some(b"ftyp".as_slice()) && file.get(8..12) == Some(name);
+    if file.starts_with(b"\x89PNG\r\n\x1a\n") {
+        Some("image/png")
+    } else if file.starts_with(&[0xff, 0xd8, 0xff]) {
+        Some("image/jpeg")
+    } else if file.starts_with(b"GIF87a") || file.starts_with(b"GIF89a") {
+        Some("image/gif")
+    } else if file.starts_with(b"RIFF") && file.get(8..12) == Some(b"WEBP".as_slice()) {
+        Some("image/webp")
+    } else if brand(b"avif") || brand(b"avis") {
+        Some("image/avif")
+    } else if file.starts_with(b"BM") {
+        Some("image/bmp")
+    } else {
+        None
+    }
+}
+
 /// A picture as its owner and administrators see its facts.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

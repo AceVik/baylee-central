@@ -19,6 +19,7 @@ use axum::{
     response::{IntoResponse, Response},
     routing::get,
 };
+use central_api::picture::{MAX_UPLOAD_BYTES, UPLOAD_PATH};
 use central_api::reports::MAX_RECORD_GZIP;
 use http_body_util::{BodyExt, LengthLimitError, Limited};
 use tokio::time::Instant;
@@ -89,6 +90,23 @@ fn upload(request: &Request) -> bool {
     request.method() == Method::PUT && request.uri().path().starts_with("/v1/reports/")
 }
 
+/// A profile picture's upload (`PUT /v1/picture`, `pictures.rs`).
+fn picture(request: &Request) -> bool {
+    request.method() == Method::PUT && request.uri().path() == UPLOAD_PATH
+}
+
+/// The largest body and the time of an upload, whose handler checks its
+/// credential before it reads the body; `None` for every other request.
+fn upload_bounds(request: &Request) -> Option<(u64, Duration)> {
+    if upload(request) {
+        Some((u64::from(MAX_RECORD_GZIP), UPLOAD_TIME))
+    } else if picture(request) {
+        Some((MAX_UPLOAD_BYTES as u64, super::pictures::UPLOAD_TIME))
+    } else {
+        None
+    }
+}
+
 /// These handlers authenticate the request before reading its body ([`Unread`]).
 fn deferred(request: &Request) -> bool {
     let path = request.uri().path();
@@ -119,6 +137,12 @@ impl Unread {
         limit: usize,
     ) -> Result<(Bytes, Option<Permit<'_>>), Refusal> {
         whole(&self.0, parts, body, limit).await
+    }
+
+    /// One of the [`HEAVY`] places of the address that sent `parts`, for a
+    /// large body its handler reads itself, held until that request ends.
+    pub(crate) fn place(&self, parts: &Parts) -> Option<Permit<'_>> {
+        self.0.heavy.admit(client(parts), HEAVY)
     }
 }
 
@@ -195,7 +219,7 @@ async fn inspect(State(state): State<Arc<Boundary>>, request: Request, next: Nex
         request.headers(),
     ));
     request.extensions_mut().insert(from);
-    if !upload(&request) {
+    let Some((most, time)) = upload_bounds(&request) else {
         if deferred(&request) {
             let time = state.request_time;
             request.extensions_mut().insert(Unread(state));
@@ -203,8 +227,8 @@ async fn inspect(State(state): State<Arc<Boundary>>, request: Request, next: Nex
         }
         let limit = limit(&state, &request);
         return timed(state.request_time, admitted(&state, request, next, limit)).await;
-    }
-    // A part's upload declares its length, within the largest part; its
+    };
+    // An upload declares its length, within the largest of its kind; its
     // handler checks the credential and the announcement before it reads
     // the body (exactly the announced length), so nothing is read here.
     let declared = request
@@ -214,10 +238,13 @@ async fn inspect(State(state): State<Arc<Boundary>>, request: Request, next: Nex
         .and_then(|value| value.parse::<u64>().ok());
     match declared {
         None => (StatusCode::LENGTH_REQUIRED, "request rejected\n").into_response(),
-        Some(length) if length > u64::from(MAX_RECORD_GZIP) => {
+        Some(length) if length > most => {
             (StatusCode::PAYLOAD_TOO_LARGE, "request rejected\n").into_response()
         }
-        Some(_) => timed(UPLOAD_TIME, next.run(request)).await,
+        Some(_) => {
+            request.extensions_mut().insert(Unread(state));
+            timed(time, next.run(request)).await
+        }
     }
 }
 
