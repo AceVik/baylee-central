@@ -273,3 +273,57 @@ fn a_changed_list_starts_no_higher_than_the_list_played_last() {
     last.deck.elo = 1700;
     assert_eq!(enter(&[reference, last]).deck.elo, 1549);
 }
+
+fn change(deck: Deck, against: Deck, outcome: Outcome, earlier: i32) -> i32 {
+    deck_after_repeat(deck, against, 0, outcome, earlier).elo - deck.elo
+}
+
+#[test]
+fn ten_games_count_in_full_ten_half_ten_a_quarter_and_no_more() {
+    let even = placed(1500);
+    for (earlier, points) in [
+        (0, 12),
+        (9, 12),
+        (10, 6),
+        (19, 6),
+        (20, 3),
+        (29, 3),
+        (30, 0),
+    ] {
+        assert_eq!(change(even, even, Outcome::FirstWin, earlier), points);
+        assert_eq!(change(even, even, Outcome::SecondWin, earlier), -points);
+        assert_eq!(change(even, even, Outcome::Draw, earlier), 0);
+    }
+    // Nothing is counted beyond the last step.
+    assert_eq!(REPEATS_COUNTED, 30);
+}
+
+#[test]
+fn a_repeated_game_is_the_same_share_of_every_change() {
+    let new = Deck {
+        elo: UNRANKED_DECK,
+        owed: 0,
+        progress: 0,
+    };
+    // The cap of a placed deck's loss to an Unranked one shrinks with it.
+    let lost =
+        [0, 10, 20, 30].map(|earlier| change(placed(1750), new, Outcome::SecondWin, earlier));
+    assert_eq!(lost, [-10, -5, -3, 0]);
+    let won = [0, 10, 20, 30].map(|earlier| change(new, placed(1750), Outcome::FirstWin, earlier));
+    assert_eq!(won, [20, 10, 5, 0]);
+    // So does what a rebuilt deck wins back of its deduction; the game itself
+    // counts for the placement as every other.
+    let rebuilt = Deck {
+        elo: 1095,
+        owed: 405,
+        progress: 10,
+    };
+    let full = deck_after_match(rebuilt, placed(1500), 0, Outcome::FirstWin);
+    let quarter = deck_after_repeat(rebuilt, placed(1500), 0, Outcome::FirstWin, 20);
+    assert_eq!((full.elo, full.owed), (1117, 395));
+    assert_eq!((quarter.elo, quarter.owed), (1100, 403));
+    assert_eq!(quarter.progress, full.progress);
+    let none = deck_after_repeat(rebuilt, placed(1500), 0, Outcome::FirstWin, 30);
+    assert_eq!((none.elo, none.owed), (rebuilt.elo, rebuilt.owed));
+    assert_eq!(none.progress, full.progress);
+}

@@ -12,6 +12,26 @@ pub(crate) const UNRANKED_DECK: i32 = 1750;
 /// rule caps a favourite's loss to a newcomer at the same ten.
 const UNRANKED_LOSS: f64 = 10.0;
 
+/// How many games between the same two accounts in a week count in full for
+/// their decks. As many again count half and the next as many a quarter.
+const FULL_GAMES: i32 = 10;
+
+/// From this many on, a further game of that week moves neither deck.
+pub(crate) const REPEATS_COUNTED: i32 = 3 * FULL_GAMES;
+
+/// What a game counts after this many between the same two accounts.
+const fn repeat_weight(earlier: i32) -> f64 {
+    if earlier < FULL_GAMES {
+        1.0
+    } else if earlier < 2 * FULL_GAMES {
+        0.5
+    } else if earlier < REPEATS_COUNTED {
+        0.25
+    } else {
+        0.0
+    }
+}
+
 /// A deck version's rating.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) struct Deck {
@@ -65,11 +85,25 @@ pub(crate) fn deck_start(rating: i32, edited_share: f64) -> i32 {
 /// without its edit deduction, but no more than an Unranked one unless its own
 /// Elo is higher. Its rating without the deduction moves by the same result,
 /// so the two meet as it wins the points back.
+///
+/// This is a match that counts in full; see [`deck_after_repeat`].
 pub(crate) fn deck_after_match(
     deck: Deck,
     against: Deck,
     pilot_gap: i32,
     outcome: Outcome,
+) -> Deck {
+    deck_after_repeat(deck, against, pilot_gap, outcome, 0)
+}
+
+/// [`deck_after_match`] for two accounts that have played `earlier` games
+/// against each other this week. Winner and loser move by the same share.
+pub(crate) fn deck_after_repeat(
+    deck: Deck,
+    against: Deck,
+    pilot_gap: i32,
+    outcome: Outcome,
+    earlier: i32,
 ) -> Deck {
     let k = if deck.placed() { 24.0 } else { 40.0 };
     let capped = deck.placed() && !against.placed();
@@ -82,7 +116,8 @@ pub(crate) fn deck_after_match(
         } else {
             change
         };
-        elo.saturating_add(rounded(change)).max(DECK_FLOOR)
+        elo.saturating_add(rounded(repeat_weight(earlier) * change))
+            .max(DECK_FLOOR)
     };
     let elo = after(deck.elo);
     Deck {

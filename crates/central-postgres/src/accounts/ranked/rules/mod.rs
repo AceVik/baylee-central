@@ -5,7 +5,9 @@ mod family;
 mod ladder;
 mod player;
 
-pub(crate) use deck::{DECK_FLOOR, Deck, UNRANKED_DECK, deck_after_match};
+pub(crate) use deck::{
+    DECK_FLOOR, Deck, REPEATS_COUNTED, UNRANKED_DECK, deck_after_match, deck_after_repeat,
+};
 pub(crate) use family::{Line, Relative, enter, lost_after, same_deck};
 pub(crate) use ladder::{
     CHAMPION_ELO, CHAMPION_LIMIT, ELITE_AGE_DAYS, ELITE_IDLE_DAYS, PLACED_AFTER, Rank, rank,

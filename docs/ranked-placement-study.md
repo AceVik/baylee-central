@@ -75,7 +75,7 @@ In the deck-revision study a list reached in stages never starts or stands above
 
 ## New and rebuilt decks as opponents
 
-A test plays 5,000 games between two players, ten an evening, under the production rules. Either one player wins them all or the two win in turns. The winner plays its placed deck. The loser brings a fresh list each time: a new deck, or its placed deck with 38, 45 or 56 of the 75 cards exchanged. The rebuilt lists never lift the placed deck further than the new ones do. From 1,500 it ends at 2,427 at most, where a win against 1,750 rounds to nothing (`a_rebuilt_deck_gives_no_more_than_a_new_one`).
+A test plays 5,000 games between two players, ten an evening, under the production rules, but every game counts in full for the decks. Either one player wins them all or the two win in turns. The winner plays its placed deck. The loser brings a fresh list each time: a new deck, or its placed deck with 38, 45 or 56 of the 75 cards exchanged. The rebuilt lists never lift the placed deck further than the new ones do. From 1,500 it ends at 2,427 at most, where a win against 1,750 rounds to nothing (`a_rebuilt_deck_gives_no_more_than_a_new_one`).
 
 ## Replaying the study
 

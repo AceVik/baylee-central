@@ -255,6 +255,15 @@ async fn season(
     later.map_or(Ok(begun), |row| get(&row, "id"))
 }
 
+/// The outcome as the seat with this mark sees it.
+const fn seen_by(mark: i16) -> Outcome {
+    match mark {
+        1 => Outcome::FirstWin,
+        -1 => Outcome::SecondWin,
+        _ => Outcome::Draw,
+    }
+}
+
 pub(super) async fn settle(
     tx: &DatabaseTransaction,
     match_id: Uuid,
@@ -312,16 +321,17 @@ pub(super) async fn settle(
         decks::load(tx, &fixture, 1).await?,
     ];
     let old_deck = decks.each_ref().map(decks::Standing::deck);
+    let earlier = players::games_between(tx, &fixture).await?;
     for seat in 0..2 {
         let other = 1 - seat;
         let seat_gap = elos[seat] - elos[other];
-        let seat_result = match marks[seat] {
-            1 => Outcome::FirstWin,
-            -1 => Outcome::SecondWin,
-            _ => Outcome::Draw,
-        };
-        let next_deck =
-            rules::deck_after_match(old_deck[seat], old_deck[other], seat_gap, seat_result);
+        let next_deck = rules::deck_after_repeat(
+            old_deck[seat],
+            old_deck[other],
+            seat_gap,
+            seen_by(marks[seat]),
+            earlier,
+        );
         let deck_result =
             decks::save(tx, &fixture, seat, &mut decks[seat], next_deck, marks[seat]).await?;
         let player = &mut players[seat];

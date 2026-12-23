@@ -78,6 +78,29 @@ pub(super) async fn repeats(tx: &DatabaseTransaction, game: &Fixture) -> Result<
     get(&row, "n")
 }
 
+/// How many games the two accounts have settled against each other since Monday
+/// midnight UTC, in any format as [`repeats`] does, up to
+/// [`rules::REPEATS_COUNTED`]. A fixed week begins anew however often two
+/// people play; over the last seven days two who meet daily would stay at none.
+pub(super) async fn games_between(tx: &DatabaseTransaction, game: &Fixture) -> Result<i32, Error> {
+    let row = tx
+        .query_one_raw(statement(
+            "SELECT COUNT(*)::integer AS n FROM (SELECT 1 FROM central_identity.ranked_receipts
+             WHERE account_id=$1 AND opponent_id=$2 AND settled_at >= date_trunc('week', $3, 'UTC')
+             LIMIT $4) recent",
+            vec![
+                game.accounts[0].into(),
+                game.accounts[1].into(),
+                game.now.into(),
+                rules::REPEATS_COUNTED.into(),
+            ],
+        ))
+        .await
+        .map_err(unavailable)?
+        .ok_or(Error::Unavailable)?;
+    get(&row, "n")
+}
+
 pub(super) async fn evidence(
     tx: &DatabaseTransaction,
     game: &Fixture,
