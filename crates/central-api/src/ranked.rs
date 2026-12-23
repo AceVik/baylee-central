@@ -173,7 +173,8 @@ pub struct Record {
 pub struct Standing {
     /// Career total as of this season.
     pub career: Record,
-    /// Placement progress, including inherited credit for decks, capped at ten.
+    /// Placement progress, including inherited credit for decks and without
+    /// their games that counted nothing, capped at ten.
     pub placement_games: u8,
     /// Competitive format.
     pub format: Format,

@@ -174,6 +174,8 @@ GRANT SELECT, INSERT, UPDATE (elo, anchor) ON central_identity.ranked_deck_versi
 GRANT SELECT, INSERT, UPDATE (owed) ON central_identity.ranked_deck_deductions TO central_runtime;
 -- What the variants of a deck have lost (migration 000079).
 GRANT SELECT, INSERT, UPDATE (lost) ON central_identity.ranked_deck_lines TO central_runtime;
+-- The games that did not count for a deck's placement (migration 000079).
+GRANT SELECT, INSERT, UPDATE (games) ON central_identity.ranked_deck_uncounted TO central_runtime;
 -- What a deck was before the operator's lift, for its owner's export.
 GRANT SELECT ON central_identity.ranked_deck_lifts TO central_runtime;
 GRANT SELECT, INSERT (match_id,standby_id,standby_epoch,compatibility),

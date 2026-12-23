@@ -78,7 +78,7 @@ nor `AI-`, in any case or with `_`.
 
 ## Progress and deck edits
 
-Ten completed games in a format place the player. Deck placement requires ten confirmed results including inherited progress. Below ten the rank is **Unranked**. Player and deck can finish placements on different games.
+Ten completed games in a format place the player. Deck placement requires ten confirmed results including inherited progress; a game that counts nothing for the decks (below) is not one of them. Below ten the rank is **Unranked**. Player and deck can finish placements on different games.
 
 Once placed, league and division follow the Elo alone, as in chess or League of Legends (owner, 28.11.2026): a higher Elo is never a lower rank, and the number of games played after placement changes nothing. Paper is below 1,200 Elo; Wood starts at 1,200, Iron at 1,320, Bronze at 1,440, Silver at 1,560, Gold at 1,680, Platinum at 1,840 and Diamond at 2,000, each league's span split evenly into its divisions (three from Wood to Silver, four from Gold to Diamond). Master starts at 2,240 and Grandmaster at 2,350; both also require at least 184 elapsed days since the first game and a game within the last 14 days, else the record shows Diamond I. A Champion title needs 2,490 Elo and the same two conditions, and goes to the best 100 (below). There is no buffer below a division once held: the rank moves with the Elo, while the division badges and cosmetics a record earned stay.
 
@@ -96,7 +96,7 @@ Since 22.12.2026 (owner; before that an account's first deck in a format started
 - A placed deck loses at most ten points to an Unranked one. The Unranked deck moves in full, in steps of up to 40 (24 once placed).
 - A new deck starts at 1,750 itself.
 - A changed deck counts to its opponent **without its edit deduction**, but no more than 1,750 unless its own Elo is higher. The deduction is a debt of the edited version (`ranked_deck_deductions`): its Elo without the deduction moves by the same results, so the two meet as it wins the points back.
-- **Games between the same two accounts** count for both decks in full up to the tenth in a week, half up to the twentieth, a quarter up to the thirtieth, and from there not at all. Winner and loser move by the same share, the ten-point cap included. The week begins on Monday at midnight UTC. The count takes in all formats, as the players' own rule for repeated games does. A game always counts for the placement. What a variant did not lose is not carried on.
+- **Games between the same two accounts** count for both decks in full up to the tenth in a week, half up to the twentieth, a quarter up to the thirtieth, and from there not at all. Winner and loser move by the same share, the ten-point cap included. The week begins on Monday at midnight UTC. The count takes in all formats, as the players' own rule for repeated games does. A game that counts nothing stays among the deck's games, wins and losses, but not among the ten of its placement (`ranked_deck_uncounted`). What a variant did not lose is not carried on.
 - New and rebuilt decks alone never lift an opponent's deck past about 2,430, where a win against 1,750 rounds to nothing ([study](ranked-placement-study.md#new-and-rebuilt-decks-as-opponents)).
 
 The rule applies from the first match that settles after the deploy. Receipts and finished matches stay as they are.
@@ -136,7 +136,6 @@ The preview before a match shows the start, and its deduction includes the carri
 | The original | 1,500 | 0 |
 | First variant starts | 1,496 | 0 |
 | It loses five games | 1,441 | 55 |
-| The original, played again | 1,500 | 55 |
 | Second variant starts | 1,441 | 55 |
 | It wins five games | 1,507 | 0 |
 | Third variant starts | 1,496 | 0 |
@@ -208,7 +207,7 @@ Nothing settles from an ended ticket. A match's consent check reads its tickets 
 | Dataset | Key, page | Contents |
 | --- | --- | --- |
 | `seasons` | season ID, 8 | Season metadata. For each format the stored player rating: career games, wins, losses and draws; rank (Unranked before ten games, without the boards' inactivity clamp); Elo and queue Elo; the rating model's score, placement estimate and upset allowance in thousandths of a point; first and last game. Also the season's badge peaks and its Champion place, with the deck's public ID when a deck earned it. |
-| `decks` | public deck ID, 6 | Each rated version with its format, card-identity digests and combined copies, total copies, Elo, reference Elo, what it still owes of an edit, the deck it is a variant of with its start, what its variants have lost and its Elo before the lift where it has them, initial-reference flag and first season. Per season: career counts, season games, rank, Elo, first and last game. |
+| `decks` | public deck ID, 6 | Each rated version with its format, card-identity digests and combined copies, total copies, Elo, reference Elo, what it still owes of an edit, the deck it is a variant of with its start, what its variants have lost and its Elo before the lift where it has them, initial-reference flag and first season. Per season: career counts, season games, the games that did not count for the placement, rank, Elo, first and last game. |
 | `receipts` | match ID, 30 | Format, settlement time, won/lost/drawn, the opponent's public account ID, Elo after the game and its change, player rank before and after, and the played deck's settlement. |
 | `matches` | match ID, 30 | Season, format, this account's seat, own deck commitment and claim, host ID and origin, state, engine game ID, own result, reservation and end. Also this seat's own decisions about the named operators: host, origin, epoch, approved or declined, and the accepted terms version. |
 | `tickets` | request key, 30 | Every ticket Central still keeps: season, format, own deck commitment, queue Elo, protection choice, state, match ID, admission and end of waiting. |
@@ -235,7 +234,9 @@ migration.
 
 The replica operation `table_decks` takes the assigned `match_id`. New
 readers send `placement_credit: true`. For previous readers Central omits
-only a standing whose progress exceeds the version's actual games. The client
+a standing whose progress exceeds the version's actual games, and for every
+reader one whose progress is below them, as after a game that counted nothing:
+a client would refuse the whole answer. Titles are always sent. The client
 can include the selected deck's display `title` in its first request and omit
 it when refreshing. The first title per seat stands. It is a single line of
 1 to 128 UTF-8 bytes with no surrounding whitespace, control characters or

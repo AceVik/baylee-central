@@ -230,6 +230,27 @@ pub(in super::super) async fn owe(
     Ok(())
 }
 
+/// The games that counted nothing before a version was placed, kept beside its
+/// rating. Written before the rating, whose trigger reads them.
+async fn uncounted(
+    tx: &DatabaseTransaction,
+    game: &Fixture,
+    seat: usize,
+    deck: &Standing,
+) -> Result<(), Error> {
+    let mut values = game.key(seat);
+    values.extend([deck.version.clone().into(), deck.career.uncounted.into()]);
+    tx.execute_raw(statement(
+        "INSERT INTO central_identity.ranked_deck_uncounted(season_id,format,account_id,version,games)
+         VALUES ($1,$2,$3,$4,$5)
+         ON CONFLICT(season_id,format,account_id,version) DO UPDATE SET games=EXCLUDED.games",
+        values,
+    ))
+    .await
+    .map_err(unavailable)?;
+    Ok(())
+}
+
 pub(super) async fn load(
     tx: &DatabaseTransaction,
     game: &Fixture,
@@ -292,6 +313,13 @@ pub(super) async fn save(
     )
     .await?;
     let before = super::published(&deck.career, deck.elo, game.now, place)?;
+    let old = deck.deck();
+    if !old.placed() {
+        deck.career.uncounted += i32::from(next.progress == old.progress);
+        if deck.career.uncounted > 0 {
+            uncounted(tx, game, seat, deck).await?;
+        }
+    }
     deck.career.played(mark, elo, game.now)?;
     deck.season_games += 1;
     let mut values = game.key(seat);

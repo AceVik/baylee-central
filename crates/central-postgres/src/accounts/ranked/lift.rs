@@ -9,7 +9,7 @@
 //! What it was before is kept, so the lift can be taken back.
 
 use super::rules::{self, Deck, Outcome};
-use super::{api, column, scoring, statement, unavailable};
+use super::{api, column, placement, scoring, statement, unavailable};
 use central_api::Error;
 use replay::{Account, Game, Replayed, Side, Version};
 use sea_orm::{
@@ -275,10 +275,11 @@ async fn earlier(txn: &DatabaseTransaction) -> Result<u32, Error> {
 
 /// Every rated deck, with its record in the season it was last played in.
 async fn stored(txn: &DatabaseTransaction) -> Result<Formats, Error> {
+    let progress = placement::progress("d");
     let rows = txn
         .query_all_raw(statement(
-            "SELECT v.format,v.account_id,v.version,v.cards::text AS cards,v.elo,COALESCE(o.owed,0) AS owed,v.anchor,d.games,
-                 LEAST(10,LEAST(10,d.games)+d.placement_credit)::integer AS progress,d.first_at,d.last_at,
+            &format!("SELECT v.format,v.account_id,v.version,v.cards::text AS cards,v.elo,COALESCE(o.owed,0) AS owed,v.anchor,d.games,
+                 LEAST(10,{progress})::integer AS progress,d.first_at,d.last_at,
                  (EXTRACT(EPOCH FROM d.first_at)*1000000)::bigint AS began,
                  (EXTRACT(EPOCH FROM d.last_at)*1000000)::bigint AS played,
                  (s.starts_at<=transaction_timestamp() AND
@@ -287,7 +288,7 @@ async fn stored(txn: &DatabaseTransaction) -> Result<Formats, Error> {
              JOIN central_identity.ranked_deck_ratings d USING (account_id,format,version)
              LEFT JOIN central_identity.ranked_deck_deductions o USING (account_id,format,version)
              JOIN central_identity.ranked_seasons s ON s.id=d.season_id
-             ORDER BY v.format,v.account_id,v.version,d.last_at,d.season_id",
+             ORDER BY v.format,v.account_id,v.version,d.last_at,d.season_id"),
             vec![],
         ))
         .await

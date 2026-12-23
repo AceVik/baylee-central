@@ -60,6 +60,7 @@ fn deck(n: u8) -> Entry {
             season: id(1),
             career: record(),
             season_games: u32::MAX,
+            uncounted: Some(u32::MAX),
             rank: rank(League::Champion, None, Some(100)),
             elo: i32::MIN,
             first_at: i64::MIN,

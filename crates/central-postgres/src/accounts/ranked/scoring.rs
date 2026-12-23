@@ -34,6 +34,8 @@ impl Fixture {
 
 struct Career {
     credit: i16,
+    /// Games of a deck that counted nothing before it was placed.
+    uncounted: i32,
     wins: i32,
     losses: i32,
     draws: i32,
@@ -46,6 +48,7 @@ impl Career {
     fn fresh(now: TimeDateTimeWithTimeZone) -> Self {
         Self {
             credit: 0,
+            uncounted: 0,
             wins: 0,
             losses: 0,
             draws: 0,
@@ -61,6 +64,7 @@ impl Career {
     fn read(row: &QueryResult) -> Result<Self, Error> {
         Ok(Self {
             credit: 0,
+            uncounted: 0,
             wins: get(row, "wins")?,
             losses: get(row, "losses")?,
             draws: get(row, "draws")?,
@@ -76,12 +80,13 @@ impl Career {
     fn deck(row: &QueryResult) -> Result<Self, Error> {
         Ok(Self {
             credit: get(row, "placement_credit")?,
+            uncounted: get(row, "uncounted")?,
             ..Self::read(row)?
         })
     }
 
     fn progress(&self) -> i32 {
-        self.games().saturating_add(i32::from(self.credit))
+        (self.games() - self.uncounted).saturating_add(i32::from(self.credit))
     }
 
     fn games(&self) -> i32 {

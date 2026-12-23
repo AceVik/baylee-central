@@ -372,12 +372,13 @@ async fn decks(
     };
     let ratings = db
         .query_all_raw(statement(
-            "SELECT v.public_id,r.season_id,r.games,r.placement_credit,r.season_games,r.wins,r.losses,r.draws,r.league,r.division,r.elo,
+            "SELECT v.public_id,r.season_id,r.games,r.placement_credit,u.games AS uncounted,r.season_games,r.wins,r.losses,r.draws,r.league,r.division,r.elo,
              floor(extract(epoch FROM r.first_at))::bigint AS first_at,
              floor(extract(epoch FROM r.last_at))::bigint AS last_at,c.place
              FROM central_identity.ranked_deck_ratings r
              JOIN central_identity.ranked_deck_versions v USING (account_id,format,version)
              JOIN central_identity.ranked_seasons s ON s.id=r.season_id
+             LEFT JOIN central_identity.ranked_deck_uncounted u USING (season_id,account_id,format,version)
              LEFT JOIN central_identity.ranked_champions c ON c.season_id=r.season_id
                AND c.account_id=r.account_id AND c.deck_format=r.format AND c.version=r.version
              WHERE r.account_id=$1 AND ($2::bytea IS NULL OR v.public_id>$2) AND v.public_id<=$3
@@ -387,7 +388,8 @@ async fn decks(
         .await
         .map_err(unavailable)?;
     for row in &ratings {
-        let progress = column::<i32>(row, "games")?
+        let uncounted = column::<Option<i32>>(row, "uncounted")?;
+        let progress = (column::<i32>(row, "games")? - uncounted.unwrap_or(0))
             .saturating_add(i32::from(column::<i16>(row, "placement_credit")?));
         let deck = page
             .get_mut(&bytes32(row, "public_id")?)
@@ -396,6 +398,10 @@ async fn decks(
             season: id(row, "season_id")?,
             career: career(row)?,
             season_games: count(row, "season_games")?,
+            uncounted: uncounted
+                .map(u32::try_from)
+                .transpose()
+                .map_err(unavailable)?,
             rank: rank(row, progress)?,
             elo: column(row, "elo")?,
             first_at: column(row, "first_at")?,

@@ -16,8 +16,17 @@ const UNRANKED_LOSS: f64 = 10.0;
 /// their decks. As many again count half and the next as many a quarter.
 const FULL_GAMES: i32 = 10;
 
-/// From this many on, a further game of that week moves neither deck.
+/// From this many on, a further game of that week moves neither deck and
+/// counts for the placement of neither.
 pub(crate) const REPEATS_COUNTED: i32 = 3 * FULL_GAMES;
+
+/// When the week of this moment began: Monday midnight UTC. Both in seconds
+/// since 1970.
+pub(crate) const fn week_start(now: i64) -> i64 {
+    const DAY: i64 = 86_400;
+    // 1970 began on a Thursday; its first Monday was the fifth of January.
+    now - (now - 4 * DAY).rem_euclid(7 * DAY)
+}
 
 /// What a game counts after this many between the same two accounts.
 const fn repeat_weight(earlier: i32) -> f64 {
@@ -45,7 +54,7 @@ pub(crate) struct Deck {
 }
 
 impl Deck {
-    const fn placed(self) -> bool {
+    pub(crate) const fn placed(self) -> bool {
         self.progress >= PLACED_AFTER
     }
 
@@ -106,6 +115,7 @@ pub(crate) fn deck_after_repeat(
     earlier: i32,
 ) -> Deck {
     let k = if deck.placed() { 24.0 } else { 40.0 };
+    let weight = repeat_weight(earlier);
     let capped = deck.placed() && !against.placed();
     let after = |elo: i32| {
         let gap = f64::from(against.counts()) - f64::from(elo) - f64::from(pilot_gap);
@@ -116,13 +126,12 @@ pub(crate) fn deck_after_repeat(
         } else {
             change
         };
-        elo.saturating_add(rounded(repeat_weight(earlier) * change))
-            .max(DECK_FLOOR)
+        elo.saturating_add(rounded(weight * change)).max(DECK_FLOOR)
     };
     let elo = after(deck.elo);
     Deck {
         elo,
         owed: (after(deck.strength()) - elo).max(0),
-        progress: deck.progress + 1,
+        progress: deck.progress + i32::from(weight > 0.0),
     }
 }

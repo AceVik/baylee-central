@@ -311,8 +311,7 @@ fn a_repeated_game_is_the_same_share_of_every_change() {
     assert_eq!(lost, [-10, -5, -3, 0]);
     let won = [0, 10, 20, 30].map(|earlier| change(new, placed(1750), Outcome::FirstWin, earlier));
     assert_eq!(won, [20, 10, 5, 0]);
-    // So does what a rebuilt deck wins back of its deduction; the game itself
-    // counts for the placement as every other.
+    // So does what a rebuilt deck wins back of its deduction.
     let rebuilt = Deck {
         elo: 1095,
         owed: 405,
@@ -322,8 +321,31 @@ fn a_repeated_game_is_the_same_share_of_every_change() {
     let quarter = deck_after_repeat(rebuilt, placed(1500), 0, Outcome::FirstWin, 20);
     assert_eq!((full.elo, full.owed), (1117, 395));
     assert_eq!((quarter.elo, quarter.owed), (1100, 403));
-    assert_eq!(quarter.progress, full.progress);
     let none = deck_after_repeat(rebuilt, placed(1500), 0, Outcome::FirstWin, 30);
     assert_eq!((none.elo, none.owed), (rebuilt.elo, rebuilt.owed));
-    assert_eq!(none.progress, full.progress);
+}
+
+#[test]
+fn a_game_that_counts_nothing_does_not_count_for_the_placement() {
+    let new = Deck {
+        elo: UNRANKED_DECK,
+        owed: 0,
+        progress: 8,
+    };
+    for outcome in [Outcome::FirstWin, Outcome::SecondWin, Outcome::Draw] {
+        let after = |earlier| deck_after_repeat(new, placed(1500), 0, outcome, earlier).progress;
+        assert_eq!([0, 10, 20, 29, 30, 31].map(after), [9, 9, 9, 9, 8, 8]);
+    }
+}
+
+#[test]
+fn a_week_begins_on_monday_at_midnight_utc() {
+    // 21.12.2026, 00:00:00 UTC.
+    const MONDAY: i64 = 1_797_811_200;
+    const WEEK: i64 = 604_800;
+    assert_eq!(week_start(MONDAY - 1), MONDAY - WEEK);
+    assert_eq!(week_start(MONDAY), MONDAY);
+    assert_eq!(week_start(MONDAY + 1), MONDAY);
+    assert_eq!(week_start(MONDAY + WEEK - 1), MONDAY);
+    assert_eq!(week_start(MONDAY + WEEK), MONDAY + WEEK);
 }

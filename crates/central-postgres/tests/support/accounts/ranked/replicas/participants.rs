@@ -360,6 +360,26 @@ async fn credited_readers(table: &Table<'_>, id: api::Id, account: Uuid, seat: u
     assert_eq!(old[seat].title, modern[seat].title);
     assert_eq!(old[1 - seat], modern[1 - seat]);
     table.db.execute_raw(set_credit(0)).await.unwrap();
+
+    // A game that counted nothing leaves the progress below the games, which
+    // no reader takes. It still gets the title.
+    let uncounted = |text: &str| {
+        Statement::from_sql_and_values(DbBackend::Postgres, text, vec![account.into()])
+    };
+    let insert = uncounted(
+        "INSERT INTO central_identity.ranked_deck_uncounted(season_id,account_id,format,version,games)
+         SELECT season_id,account_id,format,version,1 FROM central_identity.ranked_deck_ratings
+         WHERE account_id=$1 AND format='highlander' AND games=1",
+    );
+    let added = table.db.execute_raw(insert).await.unwrap();
+    assert_eq!(added.rows_affected(), 1);
+    let below = read(table, token, id, None).await;
+    assert!(below[seat].standing.is_none());
+    assert_eq!(below[seat].title, modern[seat].title);
+    assert_eq!(below[1 - seat], modern[1 - seat]);
+    let delete =
+        uncounted("DELETE FROM central_identity.ranked_deck_uncounted WHERE account_id=$1");
+    table.db.execute_raw(delete).await.unwrap();
 }
 
 pub(super) async fn run(table: &Table<'_>, id: api::Id, second_seat: u8) {

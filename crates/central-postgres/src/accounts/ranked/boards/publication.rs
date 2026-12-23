@@ -1,7 +1,7 @@
 //! The first ranked read or settlement of a UTC day publishes the season's
 //! titles. The write and every awarded badge share the surrounding transaction.
 
-use super::super::{column, rules, statement, unavailable};
+use super::super::{column, placement, rules, statement, unavailable};
 use central_api::Error;
 use sea_orm::{ConnectionTrait, DatabaseTransaction, prelude::Uuid};
 
@@ -78,8 +78,10 @@ async fn publish_holders(db: &DatabaseTransaction, season: Uuid) -> Result<(), E
     ))
     .await
     .map_err(unavailable)?;
+    let progress = placement::progress("d");
     db.execute_raw(statement(
-        "WITH cutoff AS (
+        &format!(
+            "WITH cutoff AS (
             SELECT CASE WHEN p.finalized THEN s.ends_at ELSE
                 GREATEST(s.starts_at,p.published_on::timestamp AT TIME ZONE 'UTC') END AS instant
             FROM central_identity.ranked_publications p JOIN central_identity.ranked_seasons s
@@ -93,7 +95,7 @@ async fn publish_holders(db: &DatabaseTransaction, season: Uuid) -> Result<(), E
             UNION ALL
             SELECT d.account_id,'deck',d.format,d.version,d.elo
             FROM central_identity.ranked_deck_ratings d CROSS JOIN cutoff
-            WHERE d.season_id=$1 AND d.elo >= $2 AND d.games >= $3 - d.placement_credit
+            WHERE d.season_id=$1 AND d.elo >= $2 AND {progress} >= $3
             AND d.first_at <= instant - $4::integer * interval '24 hours'
             AND d.last_at > instant - ($5::integer + 1) * interval '24 hours'
         ), track_best AS MATERIALIZED (
@@ -110,7 +112,8 @@ async fn publish_holders(db: &DatabaseTransaction, season: Uuid) -> Result<(), E
             (season_id,account_id,player_format,deck_format,version,place)
         SELECT $1,h.account_id,p.format,d.format,d.version,h.place FROM holders h
         LEFT JOIN track_best p ON p.account_id=h.account_id AND p.track='player'
-        LEFT JOIN track_best d ON d.account_id=h.account_id AND d.track='deck'",
+        LEFT JOIN track_best d ON d.account_id=h.account_id AND d.track='deck'"
+        ),
         vec![
             season.into(),
             rules::CHAMPION_ELO.into(),

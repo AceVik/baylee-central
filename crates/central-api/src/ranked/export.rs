@@ -178,6 +178,10 @@ pub struct DeckRating {
     pub career: Record,
     /// Games of this version in this season.
     pub season_games: u32,
+    /// Games among the career's that did not count for the placement. Absent
+    /// when all did.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub uncounted: Option<u32>,
     /// Stored rank: Unranked before ten games.
     pub rank: Rank,
     /// Deck Elo.
