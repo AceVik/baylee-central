@@ -1182,7 +1182,8 @@ and one in is one card. What counts is the last match played with that very
 deck: a win, a match the house finished (§13) and an unfinished one earn
 nothing, and what was changed since the loss is taken off. A deck can hold a
 **reserve**, a list an administrator gave: then only its cards come in, and
-what goes out waits there. Central counts the cards, holds the forbidden ones
+what goes out waits there. Its last card stays in it, since a deck without a
+reserve takes any card. Central counts the cards, holds the forbidden ones
 back and refuses a change from an older version. Colours and sets need card data, which the
 runner's check has. Each change is a version with the model's reason, which
 an administrator reads and can take back.
@@ -1355,7 +1356,10 @@ then the house. No question of the game stays open. A substitute is reported
 badge beside the name shows it from then on; the match counts as usual, with
 the ten-point cap. Where the house finishes (`HouseTook`), the badge says so
 and the match counts as one against the house: for the person at the house's
-rating, and the AI's own ratings stay. A substitute plays that one match only.
+rating, and the AI's own ratings stay. A match that changed hands, to a
+substitute or to the house, moves the person and their deck by at most ten
+points, whatever the AI's games. Only a language model's runner may say either.
+A substitute plays that one match only.
 
 ## 14. Faults an AI noticed
 
@@ -1382,8 +1386,11 @@ fault is reported without their name.
 Migration `m20261223_000080_league_ai` creates `ai_models`, `ai_leagues`,
 `ai_providers`, `ai_league_players`, `ai_mind_changes`, `ai_paths`,
 `ai_league_decks`, `ai_match_substitutes`, `ai_faults` and
-`ai_fault_sightings`, and adds columns to `ai_setups`, `ai_decks`,
-`ai_deck_versions` and `ai_matches`.
+`ai_fault_sightings`, adds columns to `ai_setups`, `ai_decks`,
+`ai_deck_versions` and `ai_matches`, and drops `ai_setups.cards_per_day`. The
+runtime may write three columns of `ai_matches` from then on, so a binary from
+before does not start over it (`docs/operations.md`, "The setup of AI
+players").
 
 ## Where the concept and the code disagree
 

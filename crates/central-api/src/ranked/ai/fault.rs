@@ -145,20 +145,20 @@ impl Fault {
         let cards = if self.cards.is_empty() {
             "-".to_owned()
         } else {
-            self.cards.join(", ")
+            plain(&self.cards.join(", "))
         };
         format!(
             "Turn {}, {}. Question: {}. Kind: {}.\nCards: {cards}{}\n\nExpected:\n{}\n\nRule:\n{}\n\nHappened:\n{}\n\nModel: {}, version {}",
             self.turn,
             format.as_str(),
-            self.question,
+            plain(&self.question),
             self.kind.as_str(),
             if self.untested { " (untested)" } else { "" },
             plain(&self.expected),
             plain(&self.rule),
             plain(&self.happened),
-            self.model,
-            self.version,
+            plain(&self.model),
+            plain(&self.version),
         )
     }
 }
@@ -256,5 +256,15 @@ mod tests {
         );
         assert!(text.contains("Sol Ring, Clone (untested)"), "{text}");
         assert!(shown(&text, crate::reports::MAX_TEXT, true));
+        // Nor where a card or a word belongs.
+        let text = Fault {
+            cards: vec!["NachtFalke".into()],
+            question: "ask_nachtfalke".into(),
+            model: "NachtFalke".into(),
+            version: "nachtfalke".into(),
+            ..fault()
+        }
+        .text(Format::Standard, "Morgentau", "NachtFalke");
+        assert!(!text.to_ascii_lowercase().contains("nachtfalke"), "{text}");
     }
 }

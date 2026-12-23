@@ -57,9 +57,11 @@ fn eligible_sql() -> String {
            (SELECT count(*) FROM central_identity.ranked_matches m
              WHERE p.account_id IN (m.account_a, m.account_b) AND {LIVE}) AS live,
            p.max_games, p.daily_games,
-           (SELECT count(*) FROM central_identity.ai_matches am
+           -- walks the day's matches, so only for an AI with a limit
+           CASE WHEN p.daily_games IS NULL THEN 0 ELSE
+             (SELECT count(*) FROM central_identity.ai_matches am
              JOIN central_identity.ranked_matches m ON m.id = am.match_id
-             WHERE p.account_id IN (m.account_a, m.account_b) AND am.created_at >= {TODAY}) AS today
+             WHERE p.account_id IN (m.account_a, m.account_b) AND am.created_at >= {TODAY}) END AS today
          FROM central_identity.ai_players p
          LEFT JOIN central_identity.ai_league_players lp ON lp.account_id = p.account_id
          WHERE p.enabled AND p.account_id <> $1 AND ($4 OR p.kind <> 'model') AND {OFFERED}

@@ -61,9 +61,10 @@ impl Table {
         own
     }
 
-    /// Whether what this seat wins or loses is capped.
+    /// Whether what this seat wins or loses is capped. Also where the house
+    /// finished: nobody chose to play a match that changed hands.
     pub(super) fn caps(&self, seat: usize) -> bool {
-        self.capped[1 - seat] && self.house.is_none() && !self.league[seat]
+        (self.capped[1 - seat] || self.taken(1 - seat)) && !self.league[seat]
     }
 }
 
@@ -139,8 +140,9 @@ const fn house_deck() -> Deck {
     }
 }
 
-/// Whether the match between a person and this AI is live, locked. A match
-/// against another AI is none of these.
+/// Whether the match between a person and this language model is live, locked.
+/// A match against another AI is none of these, and no other kind of AI hands
+/// one over.
 async fn live(tx: &DatabaseTransaction, me: Uuid, match_id: Uuid) -> Result<QueryResult, Error> {
     tx.query_one_raw(statement(
         &format!(
@@ -148,7 +150,9 @@ async fn live(tx: &DatabaseTransaction, me: Uuid, match_id: Uuid) -> Result<Quer
              FROM central_identity.ranked_matches m
              JOIN central_identity.ai_matches am ON am.match_id = m.id
              WHERE m.id = $1 AND $2 IN (m.account_a, m.account_b)
-               AND am.arranged = 'fill_in' AND {} FOR UPDATE OF am",
+               AND am.arranged = 'fill_in' AND EXISTS (SELECT 1
+                 FROM central_identity.ai_players p WHERE p.account_id = $2 AND p.kind = 'model')
+               AND {} FOR UPDATE OF am",
             crate::accounts::ai::LIVE
         ),
         vec![match_id.into(), me.into()],
@@ -356,5 +360,22 @@ mod tests {
             rank(League::Master, None),
             rank(League::Diamond, Some(1))
         ));
+    }
+
+    /// A match against a model that is known by its games moves freely; one the
+    /// house finished never does, and the AI's own seat has no cap.
+    #[test]
+    fn a_match_that_changed_hands_is_capped_for_the_person() {
+        let mut table = Table {
+            league: [false, true],
+            capped: [false, false],
+            house: None,
+        };
+        assert!(!table.caps(0) && !table.caps(1));
+        table.house = Some((1, 1500));
+        assert!(table.caps(0) && !table.caps(1));
+        table.house = None;
+        table.capped = [false, true];
+        assert!(table.caps(0) && !table.caps(1));
     }
 }

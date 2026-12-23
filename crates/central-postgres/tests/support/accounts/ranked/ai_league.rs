@@ -665,6 +665,21 @@ async fn finishing(
         Err(Error::Rejected),
         "no match of its own"
     );
+    let kind = async |kind: &str| {
+        sql(
+            upper.db,
+            "UPDATE central_identity.ai_players SET kind = $2 WHERE account_id = $1",
+            vec![Uuid::from_bytes(bot).into(), kind.into()],
+        )
+        .await;
+    };
+    kind("house").await;
+    assert_eq!(
+        ai(upper.store, session, house(matched)).await,
+        Err(Error::Rejected),
+        "only a language model hands a match over"
+    );
+    kind("model").await;
     for _ in 0..2 {
         assert_eq!(
             ai(upper.store, session, house(matched)).await,
@@ -701,6 +716,20 @@ async fn finishing(
     for (before, after) in before.iter().zip(&after) {
         assert_eq!(before.elo, after.elo, "the AI's rating is not the house's");
     }
+    assert_eq!(
+        upper
+            .number(
+                &format!(
+                    "SELECT count(*) AS n FROM central_identity.ranked_receipts
+                     WHERE account_id = $1 AND match_id = '{}' AND delta BETWEEN 0 AND 10",
+                    Uuid::from_bytes(matched)
+                ),
+                pia_id
+            )
+            .await,
+        1,
+        "the person's gain keeps the cap"
+    );
     assert!(
         upper
             .read(session)
@@ -892,6 +921,24 @@ async fn changing(upper: &Upper<'_>, bot: [u8; 16]) {
     let minds = "SELECT count(*) AS n FROM central_identity.ai_mind_changes WHERE account_id = $1";
     let before = upper.number(minds, bot).await;
     let write = async |model: Model| upper.league(LeagueAdmin::SetModel { model }).await;
+    // Another model's ways and its turn as a substitute stand in every setup.
+    let revision =
+        "SELECT revision::bigint AS n FROM central_identity.ai_setups WHERE account_id = $1";
+    let read = upper.number(revision, bot).await;
+    let other = Model {
+        key: "nova-spare".into(),
+        model: "nova-spare".into(),
+        substitute: Some(9),
+        ..model.clone()
+    };
+    write(other.clone()).await.unwrap();
+    let with = upper.number(revision, bot).await;
+    assert!(with > read, "a new substitute");
+    upper
+        .league(LeagueAdmin::RemoveModel { key: other.key })
+        .await
+        .unwrap();
+    assert!(upper.number(revision, bot).await > with, "and without it");
     write(Model {
         label: "Nova".into(),
         ..model.clone()

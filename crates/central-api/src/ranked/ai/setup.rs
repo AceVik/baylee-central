@@ -383,7 +383,9 @@ pub fn valid_reserve(cards: &[DeckCard]) -> bool {
 
 /// The reserve after a change of the deck from `before` to `after`: what came
 /// in leaves it, what went out joins it, but for the `banned` cards. None
-/// where a card came in that the reserve does not hold.
+/// where a card came in that the reserve does not hold, and where nothing would
+/// be left of it: a deck without a reserve takes any card, so one that has a
+/// reserve keeps it.
 #[must_use]
 pub fn reserve_after(
     reserve: &[DeckCard],
@@ -414,7 +416,7 @@ pub fn reserve_after(
             });
         }
     }
-    Some(left)
+    (!left.is_empty()).then_some(left)
 }
 
 /// Whether a change only takes the `banned` cards out, all of them, and puts
@@ -625,11 +627,14 @@ mod tests {
         let banned = ["shock".to_owned()];
         let good = cards(&[(2, "Opt"), (20, "Mountain"), (4, "Lava Spike")]);
         assert!(repairs(&before, &good, &banned));
-        // A banned card does not join the reserve.
+        // A banned card does not join the reserve, and its last card stays:
+        // without one the deck would take any card.
+        let reserve = |spikes| cards(&[(spikes, "Lava Spike")]);
         assert_eq!(
-            reserve_after(&cards(&[(4, "Lava Spike")]), &before, &good, &banned),
-            Some(vec![])
+            reserve_after(&reserve(5), &before, &good, &banned),
+            Some(reserve(1))
         );
+        assert_eq!(reserve_after(&reserve(4), &before, &good, &banned), None);
         for bad in [
             // one stays
             cards(&[

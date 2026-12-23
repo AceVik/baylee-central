@@ -285,8 +285,14 @@ pub(super) async fn apply(
     .map_err(unavailable)?;
     match request {
         LeagueAdmin::Board => return Err(Error::Rejected),
-        LeagueAdmin::SetModel { model } => set_model(tx, actor, model).await?,
-        LeagueAdmin::RemoveModel { key } => remove_model(tx, key).await?,
+        LeagueAdmin::SetModel { model } => {
+            set_model(tx, actor, model).await?;
+            read_again(tx).await?;
+        }
+        LeagueAdmin::RemoveModel { key } => {
+            remove_model(tx, key).await?;
+            read_again(tx).await?;
+        }
         LeagueAdmin::SetLeague { plan } => {
             tx.execute_raw(statement(
                 "UPDATE central_identity.ai_leagues SET players = $2, effort = $3,
@@ -301,7 +307,10 @@ pub(super) async fn apply(
             .await
             .map_err(unavailable)?;
         }
-        LeagueAdmin::SetLimits { limits } => set_limits(tx, actor, limits).await?,
+        LeagueAdmin::SetLimits { limits } => {
+            set_limits(tx, actor, limits).await?;
+            read_again(tx).await?;
+        }
         LeagueAdmin::Fill => return fill(store, tx, actor).await.map(Some),
         LeagueAdmin::SetSeat { account, seat } => {
             set_seat(tx, actor, Uuid::from_bytes(*account), seat.as_ref()).await?;
@@ -406,7 +415,12 @@ async fn set_limits(
     ))
     .await
     .map_err(unavailable)?;
-    // Every league AI's runner reads it with its setup.
+    Ok(())
+}
+
+/// Let every league AI's runner read its setup again: a model's ways, the
+/// substitutes and the limits stand in each of them.
+async fn read_again(tx: &DatabaseTransaction) -> Result<(), Error> {
     tx.execute_raw(statement(
         "UPDATE central_identity.ai_setups s SET revision = revision + 1
          FROM central_identity.ai_league_players lp WHERE lp.account_id = s.account_id",
