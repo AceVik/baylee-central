@@ -112,10 +112,7 @@ impl Upper<'_> {
     }
 
     async fn enable(&self, account: [u8; 16], on: bool) -> Result<(), Error> {
-        self.store
-            .set_ai_enabled(&self.cookie, account, on)
-            .await
-            .map(|_| ())
+        self.store.set_ai_enabled(&self.cookie, account, on).await
     }
 }
 

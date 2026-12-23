@@ -895,6 +895,10 @@ async fn changing(desk: &Desk<'_>) {
 }
 
 /// A language model changes its own deck within the administrator's rules.
+#[expect(
+    clippy::too_many_lines,
+    reason = "one deck from its loss to the last refusal"
+)]
 async fn improving(desk: &Desk<'_>) {
     let store = desk.store;
     let decks = desk.pass(&desk.model_runner).await;
@@ -954,8 +958,8 @@ async fn improving(desk: &Desk<'_>) {
     assert!(now.by_model && now.check == CheckState::Waiting);
     let to_exchange = async || {
         let told = desk.read(&desk.model_runner).await;
-        let deck = told.decks.into_iter().find(|deck| deck.id == own.id);
-        deck.unwrap().exchanges
+        let mine = told.decks.into_iter().find(|one| one.id == own.id);
+        mine.unwrap().exchanges
     };
     assert_eq!((now.exchanges, to_exchange().await), (1, 1));
     assert_eq!(
@@ -1016,7 +1020,7 @@ async fn improving(desk: &Desk<'_>) {
 
 /// A settled match the deck lost, and by it a division: only what the
 /// exchanges read of it.
-async fn lost_match(desk: &Desk<'_>, deck: [u8; 16]) -> Uuid {
+async fn lost_match(desk: &Desk<'_>, with: [u8; 16]) -> Uuid {
     let row = desk
         .db
         .query_one_raw(Statement::from_sql_and_values(
@@ -1034,7 +1038,7 @@ async fn lost_match(desk: &Desk<'_>, deck: [u8; 16]) -> Uuid {
             vec![
                 Uuid::from_bytes(desk.model).into(),
                 Uuid::from_bytes(desk.house).into(),
-                Uuid::from_bytes(deck).into(),
+                Uuid::from_bytes(with).into(),
             ],
         ))
         .await

@@ -426,7 +426,7 @@ pub fn repairs(before: &[DeckCard], after: &[DeckCard], banned: &[String]) -> bo
     let sum = |rows: &[(String, u16)]| rows.iter().map(|(_, n)| u32::from(*n)).sum::<u32>();
     !out.is_empty()
         && out.iter().all(|(name, _)| is(name))
-        && !come.iter().any(|(name, _)| is(name))
+        && !after.iter().any(|card| is(&card.name))
         && sum(&out) == sum(&come)
 }
 
