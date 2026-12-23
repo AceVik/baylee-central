@@ -9,6 +9,7 @@
 use crate::prompt::Fence;
 use central_api::assistant::steps::{
     Cannot, Fate, MAX_CHAIR_DECKS, MAX_START_CARDS, MAX_STEPS, Picture, Step, Steps, StepsAsk,
+    freed,
 };
 use serde_json::{Map, Value, json};
 use std::fmt::Write as _;
@@ -34,12 +35,13 @@ The steps, each one of these shapes; leave out what is marked optional unless th
 - {"do": "house", "seats": [<seats>], "level": <number in levels>}: the house AI plays there, or plays at that level. The levels go from the weakest to the strongest. level is optional.
 - {"do": "model", "seat": <seat>, "model": <number in models>}: a language model plays there. model is optional.
 - {"do": "open", "seats": [<seats>]}: an AI leaves, so that people can sit down.
+- {"do": "remove_player", "seat": <seat>}: send that person out of the room, which cannot be undone; one step for each. Only if the words plainly say to kick, throw out or remove that very person, by their name or seat number. Other steps may use the chair as an empty one.
 - {"do": "decks", "seats": [<seats>], "named": [<numbers in decks>], "fitting": <number>}: decks of AIs, or the host's own. named are decks the words name; fitting is how many more the client picks by itself out of those that fit the room. Several decks for an AI are drawn from at the start. Both are optional; neither gives an AI back what it plays by itself. The host's own chair takes exactly one.
 - {"do": "host", "seat": <seat>}: give the room to that person.
 - {"do": "invite"}: copy the invitation.
 - {"do": "ready", "ready": true or false}: only the host's own readiness, and only if the words say so.
 - {"do": "begin"}: start the game, only if the words tell you to start it.
-- {"do": "cannot", "what": "<reason>"}: for each part of the words that no step expresses. The reasons: remove_player (send a person away), player_deck (another person's deck), player_name (rename a person), player_ready (another person's readiness), password (anything about it), clock, spectators, card_details (a starting card's printing or counters), own_model (a model or program the host runs), leave (leave or close the room), unclear (you cannot make out a change, or whom it means), other.
+- {"do": "cannot", "what": "<reason>"}: for each part of the words that no step expresses. The reasons: remove_player (send people away without saying who), player_deck (another person's deck), player_name (rename a person), player_ready (another person's readiness), password (anything about it), clock, spectators, card_details (a starting card's printing or counters), own_model (a model or program the host runs), leave (leave or close the room), unclear (you cannot make out a change, or whom it means), other.
 
 What holds:
 - Do everything the words ask for and nothing else. Do not repeat what the room already has.
@@ -48,7 +50,7 @@ What holds:
 - Every step that concerns the whole room stands at most once; put all seats that get the same into one step.
 Examples:
 Four seats, teams 1, 1, 2, 2; "spread the two teams evenly" -> {"steps": [{"do": "spread_teams"}]}
-Four seats, 3 and 4 nobody; "fill up with strong AIs, everyone 30 life, and kick Ben", Ben in seat 2 -> {"steps": [{"do": "house", "seats": [3, 4], "level": 4}, {"do": "rules", "life": 30}, {"do": "cannot", "what": "remove_player"}]}"#;
+Four seats, 3 and 4 nobody; "fill up with strong AIs, everyone 30 life, and kick Ben", Ben in seat 2 -> {"steps": [{"do": "house", "seats": [3, 4], "level": 4}, {"do": "rules", "life": 30}, {"do": "remove_player", "seat": 2}]}"#;
 
 /// A numbered list of what the words name, as the model reads it.
 fn numbered(names: &[String]) -> Value {
@@ -174,35 +176,54 @@ pub(crate) fn compose(ask: &StepsAsk, fence: &Fence, rule: &str) -> (String, Str
     (format!("{system}\n\n{rule}"), user)
 }
 
+/// Why the words do not carry `step`, if they do not. `sent` are the seats of
+/// everybody they send away.
+fn unasked(ask: &StepsAsk, sent: &[u8], step: &Step) -> Option<Cannot> {
+    Some(match step {
+        Step::Begin {} if !ask.asks_to_begin() => Cannot::Start,
+        Step::Ready { .. } if !ask.asks_for_ready() => Cannot::Start,
+        // Nobody who could be sent away has that chair.
+        Step::RemovePlayer { .. } if step.misplaced(&ask.room, &[]).next().is_some() => {
+            Cannot::Unclear
+        }
+        Step::RemovePlayer { seat } if !sent.contains(seat) => Cannot::RemovePlayer,
+        Step::Name { name } if !ask.says(name) => Cannot::Unclear,
+        Step::TeamName {
+            name: Some(name), ..
+        } if !ask.says(name) => Cannot::Unclear,
+        Step::Start { cards, .. } if !cards.iter().all(|name| ask.knows_card(name)) => {
+            Cannot::Unclear
+        }
+        _ => return None,
+    })
+}
+
 /// The model's list, without what the words or the room do not carry: a start
-/// nobody asked for, a name nobody wrote, a chair that is not a step's to
-/// give away. In its place stands the reason, which the host reads, and the
-/// rest stays.
+/// or a removal nobody asked for, a name nobody wrote, a chair that is not a
+/// step's to give away. In its place stands the reason, which the host reads,
+/// and the rest stays.
 pub(crate) fn read(ask: &StepsAsk, text: &str) -> Option<Steps> {
     let answer: Steps = serde_json::from_str(text).ok()?;
     if answer.steps.len() > MAX_STEPS {
         return None;
     }
-    let mut steps = Vec::with_capacity(answer.steps.len());
     let mut why = Vec::new();
-    for mut step in answer.steps {
-        let what = match &step {
-            Step::Begin {} if !ask.asks_to_begin() => Some(Cannot::Start),
-            Step::Ready { .. } if !ask.asks_for_ready() => Some(Cannot::Start),
-            Step::Name { name } if !ask.says(name) => Some(Cannot::Unclear),
-            Step::TeamName {
-                name: Some(name), ..
-            } if !ask.says(name) => Some(Cannot::Unclear),
-            Step::Start { cards, .. } if !cards.iter().all(|name| ask.knows_card(name)) => {
-                Some(Cannot::Unclear)
-            }
-            _ => None,
-        };
-        if what.is_some() {
-            why.extend(what);
-            continue;
-        }
-        let not_its: Vec<u8> = step.misplaced(&ask.room).collect();
+    let mut asked = answer.steps;
+    let sent = if freed(&asked).is_empty() {
+        Vec::new()
+    } else {
+        ask.sends_away()
+    };
+    asked.retain(|step| {
+        let what = unasked(ask, &sent, step);
+        why.extend(what);
+        what.is_none()
+    });
+    // Only a removal that stands frees a chair for the other steps.
+    let free = freed(&asked);
+    let mut steps = Vec::with_capacity(asked.len());
+    for mut step in asked {
+        let not_its: Vec<u8> = step.misplaced(&ask.room, &free).collect();
         if not_its.is_empty() {
             steps.push(step);
             continue;

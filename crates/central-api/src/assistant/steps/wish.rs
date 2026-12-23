@@ -1,5 +1,5 @@
 //! Whether words ask to start the game or speak of being ready, in the
-//! client's languages.
+//! client's languages, and in [`away`] whom they send out of the room.
 //!
 //! It bounds what the model may propose; the host still reads the step and
 //! presses. A start is only read out of a part of the sentence that says
@@ -7,6 +7,8 @@
 //! "start the game" is one, and "start with 30 life", "every player starts
 //! with a land" and "do not start yet" are none, in any language and without a
 //! list of what might stand beside the word.
+
+pub(super) mod away;
 
 /// Forms of "begin", as somebody is told to.
 const STARTS: &str = "\
