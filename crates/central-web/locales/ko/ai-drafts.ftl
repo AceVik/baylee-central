@@ -7,6 +7,7 @@ ai-drafts-field = 원하는 내용
 ai-drafts-goes = 입력한 글은 여기에서 설정한 AI 플레이어 내용과 함께 { $provider }(으)로 전송돼요. 오늘 남은 요청: { $left }
 ai-drafts-ask = 묻기
 ai-drafts-working = 어시스턴트가 작업 중이에요…
+ai-drafts-secs = { $secs }초
 ai-drafts-stop = 중지
 ai-drafts-empty = 원하는 내용을 8,000자 이내로 적으세요.
 ai-drafts-failed = 어시스턴트가 쓸 만한 답을 찾지 못했어요. 더 자세히 적거나 다시 시도하세요.

@@ -23,7 +23,7 @@ ai-why-other = Sein Runner meldet ein Problem. Welches, steht im Protokoll des R
 
 # The mind, and the copy
 ai-mind = Verstand
-ai-mind-hint = Die Verstande, die die Runner nach eigener Angabe spielen können. Hier wird kein API-Schlüssel eingegeben: Der Schlüssel eines Sprachmodells bleibt bei seinem Runner.
+ai-mind-hint = Was die Runner nach eigener Angabe spielen können. Hier wird kein API-Schlüssel eingegeben: Der Schlüssel eines Sprachmodells bleibt bei seinem Runner.
 ai-mind-typed = Ein anderer, eingetippt
 ai-mind-fixed = Er bleibt für immer: Elo, Verlauf und Label sind mit diesem Verstand entstanden. Für einen anderen Verstand kopierst du alles Übrige in einen neuen KI-Spieler.
 ai-copy = Als neue KI kopieren
@@ -37,7 +37,10 @@ ai-ratings = Elo
 ai-ratings-help = Eine Elo je Format, wie jeder Spieler sie hat. Auch jedes Deck hat eine eigene Elo, die eine Partie zusammen mit dieser bewegt.
 ai-rating = Elo
 ai-rating-none = Noch nicht gespielt
-ai-rating-record = { $games } Partien: { $wins } gewonnen, { $losses } verloren, { $draws } unentschieden
+ai-rating-record = { $games ->
+    [one] { $games } Partie: { $wins } gewonnen, { $losses } verloren, { $draws } unentschieden
+   *[other] { $games } Partien: { $wins } gewonnen, { $losses } verloren, { $draws } unentschieden
+}
 ai-rating-by-hand = von Hand auf { $elo } gesetzt, { $time }
 ai-set-by-hand = Von Hand gesetzt
 ai-place = { $rank }, Platz { $place } von { $players }
@@ -46,12 +49,9 @@ ai-start-elo-hint = Von 500 bis 2.239 in jedem Format. Leer: Er beginnt wie ein 
 ai-invalid-elo = Die Elo ist eine Zahl von 500 bis 2.239. Master wird nur erspielt.
 ai-rating-form = Elo von Hand setzen
 ai-rating-new = Neue Elo
-ai-rating-reason = Grund
-ai-rating-reason-hint = Bis zu 200 Zeichen. Er bleibt hier im Verlauf und im Protokoll.
-ai-invalid-reason = Nenne einen Grund mit bis zu 200 Zeichen in einer Zeile.
 ai-rating-set = Elo setzen
 ai-rating-title = Die Elo in { $format } auf { $elo } setzen?
-ai-rating-text = Seine Partien, seine Bilanz und die Elo seiner Decks bleiben, ebenso, was Menschen gegen ihn gewonnen oder verloren haben. Offene Platzierungspartien entfallen. Die Änderung erscheint hier und im Protokoll als von Hand gesetzt und bringt kein Abzeichen.
+ai-rating-text = Seine Partien, seine Bilanz und die Elo seiner Decks bleiben, ebenso, was Menschen gegen ihn gewonnen oder verloren haben. Mit weniger als zehn Partien in diesem Format bleibt er ohne Rang, bis er sie gespielt hat. Die Änderung erscheint hier und im Protokoll als von Hand gesetzt und bringt kein Abzeichen.
 ai-rating-done = Die Elo ist gesetzt.
 ai-rating-conflict = Die Elo wurde nicht gesetzt: Der KI-Spieler ist eingeschaltet oder noch in einer Partie. Schalte ihn aus und warte, bis seine Partien zu Ende sind.
 ai-rating-off-first = Von Hand wird die Elo nur gesetzt, solange der KI-Spieler ausgeschaltet ist.
@@ -61,14 +61,15 @@ ai-when = Wann
 ai-who = Wer
 ai-by-you = du
 ai-by-model = das Modell selbst
+ai-by-admin = ein Administrator
 
 # Decks
 ai-decks = Decks
-ai-decks-help = Vor jeder Partie wird eins der Decks in der Auswahl zufällig gezogen, jedes gleich wahrscheinlich und bevor der Gegner feststeht. Vorher besteht jedes Deck dieselbe Prüfung wie das Deck eines Menschen.
+ai-decks-help = Vor jeder Partie wird eins der Decks in der Auswahl zufällig gezogen, jedes gleich wahrscheinlich und bevor der Gegner feststeht. Vorher besteht jedes Deck dieselbe Prüfung wie das Deck eines Menschen. Eine laufende Partie behält das Deck, mit dem sie begann.
 ai-decks-runner = Hier ist kein Deck eingerichtet, darum spielt er die Decks auf dem Rechner seines Runners. Ab dem ersten Deck, das du hinzufügst, zählen nur noch die Decks hier.
 ai-decks-on-runner = Auf dem Rechner seines Runners
 ai-decks-checking = Seine Decks werden noch geprüft, darum spielt er noch nicht. Der Runner prüft sie, sobald er diese Einrichtung liest.
-ai-decks-none-passed = Keins seiner Decks darf gespielt werden, darum bleibt er aus. Nimm ein Deck in die Auswahl, das die Prüfung bestanden hat, oder berichtige ein abgelehntes.
+ai-decks-none-passed = Keins seiner Decks darf gespielt werden. Nimm ein Deck in die Auswahl, das die Prüfung bestanden hat, oder berichtige ein abgelehntes.
 ai-decks-drawn = in der Auswahl: { $decks }
 ai-decks-waiting = in Prüfung: { $decks }
 ai-decks-refused = abgelehnt: { $decks }
@@ -81,14 +82,21 @@ ai-check-refused = Abgelehnt
 ai-deck-in-draw = In der Auswahl
 ai-deck-in-done = Das Deck ist in der Auswahl.
 ai-deck-out-done = Das Deck ist nicht mehr in der Auswahl. Es bleibt hier, mit seiner Elo.
-ai-deck-cards = { $cards } Karten
+ai-deck-cards = { $cards ->
+    [one] { $cards } Karte
+   *[other] { $cards } Karten
+}
 ai-deck-version = Version { $version }
 ai-deck-by-model = zuletzt vom Modell selbst geändert
 ai-deck-open = Karten und Versionen
 ai-deck-remove-title = Das Deck „{ $name }“ entfernen?
-ai-deck-remove-text = Keine Partie zieht es mehr. Die Partien, in denen es gespielt wurde, behalten seine Liste, und war es das letzte Deck hier, spielt der KI-Spieler wieder die Decks auf dem Rechner seines Runners.
+ai-deck-remove-text = Keine Partie zieht es mehr; eine laufende wird mit ihm zu Ende gespielt. Die Partien, in denen es gespielt wurde, behalten seine Liste, und war es das letzte Deck hier, spielt der KI-Spieler wieder die Decks auf dem Rechner seines Runners.
 ai-deck-removed = Das Deck ist entfernt.
 ai-deck-conflict = Es wurde nichts geändert: Das Deck hat sich inzwischen geändert oder ist weg. Es wird jetzt so gezeigt, wie es ist.
+ai-deck-gone-kept = Dieses Deck wurde inzwischen entfernt. Was du getippt hast, steht hier als neue Liste.
+ai-deck-effect = Eine laufende Partie behält das Deck, mit dem sie begann. Eine geänderte Liste ist nicht in der Auswahl, bis der Runner sie geprüft hat.
+ai-draw-effect = Das gilt ab der nächsten Partie. Eine laufende Partie behält das Deck, mit dem sie begann.
+ai-problems = Das hat die Prüfung gefunden, auf Englisch:
 ai-section-commander = Commander
 ai-section-main = Hauptdeck
 ai-section-side = Sideboard
@@ -106,6 +114,7 @@ ai-ready-templates = Vorgefertigte Decks
 ai-ready-none = Noch hat kein Runner ein fertiges Deck für { $format } gemeldet. Füge stattdessen eine Liste ein.
 ai-pick-none = Wähle mindestens ein Deck.
 ai-look = Karten von { $name } ansehen
+ai-look-failed = Die Karten ließen sich nicht lesen. Versuch es noch einmal.
 ai-other-none = Kein anderer KI-Spieler hat hier ein Deck für { $format }.
 ai-other-deck = Dessen Deck
 ai-other-hint = Es wird eine eigene Kopie: Eine spätere Änderung dort ändert hier nichts.
@@ -120,6 +129,7 @@ ai-list-line = Zeile { $line } lässt sich nicht als Karte mit Anzahl lesen.
 ai-list-whole = Diese Liste ist leer oder zu lang.
 ai-deck-full = Nicht jedes Deck wurde hinzugefügt. Ein KI-Spieler hat je Format bis zu 16 Decks, und ein Deck, das kopiert werden sollte, kann inzwischen weg sein.
 ai-deck-add = Deck hinzufügen
+ai-add-effect = Ein neues Deck kommt in die Auswahl, sobald der Runner es geprüft hat. Eine laufende Partie behält das Deck, mit dem sie begann.
 ai-decks-add = { $decks } Decks hinzufügen
 ai-deck-added = Das Deck ist hinzugefügt. Es kommt in die Auswahl, sobald der Runner es geprüft hat.
 ai-decks-added = Die Decks sind hinzugefügt. Jedes kommt in die Auswahl, sobald der Runner es geprüft hat.
@@ -131,6 +141,10 @@ ai-deck-restored = Die frühere Version gilt wieder, als neue Version.
 ai-in-force = Gültig
 ai-bring-back = Zurückholen
 ai-versions = Versionen
+ai-newer-title = Jemand hat das inzwischen geändert
+ai-newer-text = Was du getippt hast, steht noch da. Darunter steht, was jetzt gilt. Behalte deins, um es über diese Fassung zu speichern, oder nimm diese Fassung.
+ai-newer-keep = Meins behalten
+ai-newer-take = Diese Fassung nehmen
 ai-close = Schließen
 
 # A language model's prompt
@@ -141,8 +155,9 @@ ai-prompt-length = { $typed } von { $most } Zeichen
 ai-prompt-invalid = Der Prompt hat bis zu 4.000 Zeichen, Zeilenumbrüche mitgezählt, und keine anderen Steuerzeichen.
 ai-prompt-same = Dieser Prompt gilt schon.
 ai-prompt-save = Prompt speichern
+ai-prompt-effect = Er gilt ab der nächsten Partie. Eine laufende Partie behält den Prompt, mit dem sie begann.
 ai-prompt-saved = Der Prompt ist gespeichert. Er gilt ab der nächsten Partie, die sein Runner beginnt.
-ai-prompt-conflict = Es wurde nichts geändert: Jemand hat das inzwischen geändert. Die Seite zeigt den jetzigen Stand, und was du getippt hast, steht noch im Feld.
+ai-prompt-conflict = Es wurde nichts geändert: Jemand hat das inzwischen geändert. Was du getippt hast, steht noch da.
 ai-prompt-none = Kein Prompt
 ai-prompt-take = Ins Feld übernehmen
 
@@ -150,7 +165,8 @@ ai-prompt-take = Ins Feld übernehmen
 ai-changes = Eigene Deckänderungen
 ai-changes-lead = Zwischen den Partien darf das Modell seine Decks selbst ändern, innerhalb dieser Regeln. Jede Änderung ist eine Version des Decks mit seiner Notiz, wird geprüft wie jede andere, und du kannst sie zurücknehmen.
 ai-changes-on = Das Modell darf seine Decks ändern
-ai-changes-today = Heute geändert: { $cards } von { $most } Karten.
+ai-changes-off = Das Modell darf seine Decks nicht ändern.
+ai-changes-today = Heute geänderte Karten: { $cards } von { $most }.
 ai-changes-cards = Karten pro Tag
 ai-changes-cards-hint = 1 bis 20 über alle seine Decks zusammen. Eine Karte heraus und eine hinein ist eine Änderung.
 ai-changes-cards-invalid = „Karten pro Tag“ ist eine Zahl von 1 bis 20.

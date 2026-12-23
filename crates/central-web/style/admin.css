@@ -1578,6 +1578,11 @@
   margin-block-start: var(--space-3);
 }
 
+/* it shows cards that went and came, whose colours are made for a card's ground */
+.admin-confirm.ai-newer {
+  background: var(--panel);
+}
+
 .admin-working {
   margin-block-start: var(--space-4);
 }

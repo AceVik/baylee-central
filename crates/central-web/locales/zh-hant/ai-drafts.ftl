@@ -7,6 +7,7 @@ ai-drafts-field = 你想要什麼？
 ai-drafts-goes = 你的文字會連同此處為 AI 玩家設定的內容一起傳送給 { $provider }。今天剩餘請求次數：{ $left }。
 ai-drafts-ask = 詢問
 ai-drafts-working = 助理正在處理…
+ai-drafts-secs = { $secs } 秒
 ai-drafts-stop = 停止
 ai-drafts-empty = 請寫下你想要的內容，最多 8,000 個字元。
 ai-drafts-failed = 助理沒有給出可用的回答。請說得更具體一些，或重試。

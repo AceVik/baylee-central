@@ -7,6 +7,7 @@ ai-drafts-field = Was möchtest du?
 ai-drafts-goes = Dein Text geht an { $provider }, zusammen mit dem, was hier für die KI-Spieler eingestellt ist. Heute noch übrige Anfragen: { $left }.
 ai-drafts-ask = Fragen
 ai-drafts-working = Der Assistent arbeitet …
+ai-drafts-secs = { $secs } s
 ai-drafts-stop = Abbrechen
 ai-drafts-empty = Schreib, was du möchtest, in bis zu 8.000 Zeichen.
 ai-drafts-failed = Der Assistent hat keine brauchbare Antwort gefunden. Sag es genauer oder versuch es noch einmal.

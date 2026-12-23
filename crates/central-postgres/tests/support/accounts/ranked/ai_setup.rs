@@ -15,12 +15,13 @@ use central_api::admin::ai::{
 use central_api::assistant::Section;
 use central_api::ranked::ai::list::DeckCard;
 use central_api::ranked::ai::setup::{
-    DeckChanges, DeckCheck, DeckOffer, Problem, Setup, SetupDeck, Template, TemplateSource, Verdict,
+    DeckChanges, DeckCheck, DeckList, DeckOffer, Problem, Setup, SetupDeck, Template,
+    TemplateSource, Verdict,
 };
 use central_api::ranked::ai::{AiKind, Offer, Request as Ask, Response as Told};
 use central_api::ranked::{Format, HostRequest, League};
-use central_postgres::{RankedHostCredential::Registered, appoint_admin};
-use sea_orm::{ConnectionTrait, DbBackend, Statement, prelude::Uuid};
+use central_postgres::{RankedHostCredential::Registered, appoint_admin, sweep};
+use sea_orm::{ConnectionTrait, DbBackend, Statement, Value, prelude::Uuid};
 use std::collections::BTreeSet;
 
 /// No other suite plays an AI in this format at the same time.
@@ -148,6 +149,24 @@ impl Desk<'_> {
         .await
     }
 
+    /// What a runner from before the setup asks: one deck of its machine.
+    async fn single(&self, session: &Token, deck: [u8; 32]) -> Result<Told, Error> {
+        let offers = vec![Offer {
+            format: FORMAT,
+            deck,
+        }];
+        ai(self.store, session, Ask::Offer { offers }).await
+    }
+
+    /// The list the runner of `session` finds again by its commitment.
+    async fn recall(&self, session: &Token, commitment: [u8; 32]) -> Option<DeckList> {
+        let format = FORMAT;
+        match ai(self.store, session, Ask::Recall { format, commitment }).await {
+            Ok(Told::Deck { list }) => list,
+            other => panic!("{other:?}"),
+        }
+    }
+
     /// The deck drawn for the AI's next match, if it offers one.
     async fn drawn(&self, account: [u8; 16]) -> Option<[u8; 32]> {
         self.db
@@ -222,6 +241,7 @@ pub(super) async fn run(store: &AccountStore, db: &DatabaseConnection, keys: &Se
     carrying(&desk).await;
     starting(&desk, &host).await;
     leaving(&desk).await;
+    forgetting(&desk, pia).await;
 
     // Clean up: this suite shares the instance, and the administration's
     // suite pages through every event.
@@ -420,10 +440,7 @@ async fn choosing(desk: &Desk<'_>) {
         [3, 2, 1]
     );
     assert_eq!(guidance[0].text.as_deref(), Some("Neu."));
-    assert_eq!(
-        (ratings[0].before, ratings[0].reason.as_ref()),
-        (None, None)
-    );
+    assert_eq!((ratings[0].before, ratings[0].at_start), (None, true));
 }
 
 /// A deck is played once the runner's check passed, never before; ready-made
@@ -497,7 +514,16 @@ async fn checking(desk: &Desk<'_>) {
         desk.offer(&desk.model_runner, &[[8; 32]]).await,
         Err(Error::Conflict)
     );
+    assert_eq!(
+        desk.single(&desk.model_runner, [8; 32]).await,
+        Err(Error::Conflict),
+        "nor by a runner that never reads the setup"
+    );
+    assert!(desk.single(&desk.model_runner, [9; 32]).await.is_ok());
     assert!(desk.offer(&desk.model_runner, &[[9; 32]]).await.is_ok());
+    // Without a deck here its runner's machine decides.
+    assert!(desk.single(&desk.house_runner, [7; 32]).await.is_ok());
+    assert_eq!(desk.drawn(desk.house).await, Some([7; 32]));
     assert_eq!(
         desk.offer(&desk.model_runner, &[[9; 32], [8; 32]]).await,
         Err(Error::Conflict)
@@ -521,7 +547,7 @@ async fn offering(desk: &Desk<'_>) {
             templates: vec![template.clone()],
         },
         Ask::Announce {
-            minds: vec!["house:expert".into(), "net:r1-2".into()],
+            minds: vec!["house:expert".into(), "net:sample".into()],
         },
         Ask::Report {
             problem: Some(Problem::MindNotReady),
@@ -536,6 +562,26 @@ async fn offering(desk: &Desk<'_>) {
         desk.setup(desk.house).await.problem,
         Some(Problem::MindNotReady)
     );
+    // A ready-made deck is looked after by the runner that named it first.
+    let other = Template {
+        cards: cards("Shock"),
+        ..template.clone()
+    };
+    let again = Ask::Templates {
+        templates: vec![other],
+    };
+    assert_eq!(ai(store, &desk.model_runner, again).await, Ok(Told::Noted));
+    let asked = AiAdmin::Template {
+        format: FORMAT,
+        source: TemplateSource::House,
+        key: "azure-tempo".into(),
+    };
+    assert_eq!(
+        desk.admin(asked).await,
+        Ok(Some(AiAdminAnswer::Template {
+            template: template.clone()
+        }))
+    );
     let Ok(Some(AiAdminAnswer::Choices { minds, templates })) = desk.admin(AiAdmin::Choices).await
     else {
         panic!("the choices are read");
@@ -546,7 +592,7 @@ async fn offering(desk: &Desk<'_>) {
             .find(|m| m.profile == name)
             .map(|m| m.seen_at.is_some())
     };
-    assert_eq!(seen("net:r1-2"), Some(true));
+    assert_eq!(seen("net:sample"), Some(true));
     assert_eq!(seen("house:novice"), Some(false));
     assert_eq!(seen("model:haiku-high"), Some(false), "an AI plays it here");
     assert!(templates.iter().any(|t| t.key == "azure-tempo"));
@@ -575,6 +621,14 @@ async fn offering(desk: &Desk<'_>) {
         .map(|d| d.name)
         .collect();
     assert_eq!(names, ["Azure Tempo", "Opt"]);
+    // From the first deck here on, the machine's is offered no more: neither
+    // the offer that stood nor one made again.
+    assert_eq!(desk.drawn(desk.house).await, None);
+    assert_eq!(
+        desk.single(&desk.house_runner, [7; 32]).await,
+        Err(Error::Conflict)
+    );
+    assert_eq!(desk.drawn(desk.house).await, None);
 }
 
 /// One deck is drawn when the offer is made and stays while it is renewed;
@@ -671,18 +725,7 @@ async fn drawing_again(desk: &Desk<'_>, host: &Token, ours: &[[u8; 32]]) {
     let others: Vec<_> = ours.iter().copied().filter(|d| *d != kept).collect();
     desk.offer(&desk.model_runner, &others).await.unwrap();
     assert!(others.contains(&desk.drawn(desk.model).await.unwrap()));
-    ai(
-        store,
-        &desk.model_runner,
-        Ask::Offer {
-            offers: vec![Offer {
-                format: FORMAT,
-                deck: kept,
-            }],
-        },
-    )
-    .await
-    .unwrap();
+    desk.single(&desk.model_runner, kept).await.unwrap();
     let Ok(Told::Seated { assignment }) =
         ai(store, &desk.model_runner, Ask::Carousel { format: FORMAT }).await
     else {
@@ -700,14 +743,83 @@ async fn void(store: &AccountStore, host: &Token, match_id: api::Id) {
         .unwrap();
 }
 
+/// The same version checked again while a match may be under way with it:
+/// refused, or passed under another commitment, it is still found by the one
+/// the match is bound to. The last eight are kept.
+async fn rechecking(desk: &Desk<'_>, drawn: &SetupDeck, old: [u8; 32]) {
+    let check = async |verdict| {
+        let asked = Ask::Checked {
+            checks: vec![DeckCheck {
+                deck: drawn.id,
+                version: drawn.version,
+                verdict,
+            }],
+        };
+        let told = ai(desk.store, &desk.model_runner, asked).await;
+        assert_eq!(told, Ok(Told::Noted));
+    };
+    let found = async |commitment| desk.recall(&desk.model_runner, commitment).await.is_some();
+    check(Verdict::Refused {
+        problems: vec!["«Opt» is banned in highlander".into()],
+    })
+    .await;
+    assert!(found(old).await, "refused now, and the match goes on");
+    assert_eq!(
+        desk.single(&desk.model_runner, old).await,
+        Err(Error::Conflict),
+        "but no new one begins with it"
+    );
+    for other in 100..108 {
+        check(Verdict::Passed {
+            commitment: [other; 32],
+        })
+        .await;
+        assert!(found([other; 32]).await);
+    }
+    assert!(found(old).await && found([100; 32]).await);
+    check(Verdict::Passed { commitment: old }).await;
+    assert!(found(old).await && found([107; 32]).await && !found([1; 32]).await);
+}
+
+/// Who changed a setup goes with that account, and after three years; the
+/// setup itself stays.
+async fn forgetting(desk: &Desk<'_>, person: [u8; 16]) {
+    let model: Value = Uuid::from_bytes(desk.model).into();
+    let known = async |version: i32| {
+        let kept = "SELECT count(*) AS n FROM central_identity.ai_guidance
+             WHERE account_id = $1 AND version = $2 AND changed_by IS NOT NULL";
+        count(desk.db, kept, vec![model.clone(), version.into()]).await == 1
+    };
+    assert!(known(1).await && known(2).await && known(3).await);
+    sql(
+        desk.db,
+        "UPDATE central_identity.ai_guidance SET created_at = clock_timestamp()
+           - CASE version WHEN 1 THEN interval '3 years 1 day' ELSE interval '3 years' - interval '1 day' END
+         WHERE account_id = $1 AND version < 3",
+        vec![model.clone()],
+    )
+    .await;
+    sweep(desk.db).await.unwrap();
+    assert!(!known(1).await && known(2).await && known(3).await);
+    let who: Value = Uuid::from_bytes(person).into();
+    let theirs = "UPDATE central_identity.ai_guidance SET changed_by = $2
+         WHERE account_id = $1 AND version = 3";
+    sql(desk.db, theirs, vec![model.clone(), who.clone()]).await;
+    let gone = "DELETE FROM central_identity.accounts WHERE id = $1";
+    sql(desk.db, gone, vec![who]).await;
+    assert!(known(2).await && !known(3).await);
+    let all = "SELECT count(*) AS n FROM central_identity.ai_guidance WHERE account_id = $1";
+    assert_eq!(count(desk.db, all, vec![model]).await, 3);
+}
+
 /// A changed deck waits for its check again and leaves the draw at once; a
 /// match made with the version before still finds its cards.
 async fn changing(desk: &Desk<'_>) {
-    let store = desk.store;
     let decks = desk.pass(&desk.model_runner).await;
     let all: Vec<_> = decks.iter().map(|(_, commitment)| *commitment).collect();
     desk.offer(&desk.model_runner, &all).await.unwrap();
     let (first, old) = decks[0].clone();
+    rechecking(desk, &first, old).await;
     let change = |base, name: &str, list: &str| AiAdmin::ChangeDeck {
         deck: first.id,
         base,
@@ -734,18 +846,8 @@ async fn changing(desk: &Desk<'_>) {
         Err(Error::Conflict)
     );
     desk.offer(&desk.model_runner, &all[1..]).await.unwrap();
-    let Ok(Told::Deck { list: Some(found) }) = ai(
-        store,
-        &desk.model_runner,
-        Ask::Recall {
-            format: FORMAT,
-            commitment: old,
-        },
-    )
-    .await
-    else {
-        panic!("the match under way finds its deck");
-    };
+    let found = desk.recall(&desk.model_runner, old).await;
+    let found = found.expect("the match under way finds its deck");
     assert_eq!((found.deck.version, found.cards), (1, cards("Opt")));
     // Taken back: the older cards as a new version, checked anew.
     desk.done(AiAdmin::RestoreDeck {
@@ -771,6 +873,10 @@ async fn changing(desk: &Desk<'_>) {
     assert_eq!(desk.read(&desk.model_runner).await.decks.len(), 2);
     let mut resting = old;
     resting[31] = 3;
+    assert_eq!(
+        desk.single(&desk.model_runner, resting).await,
+        Err(Error::Conflict)
+    );
     assert_eq!(
         desk.offer(&desk.model_runner, &[resting]).await,
         Err(Error::Conflict)
@@ -891,7 +997,6 @@ async fn rating(desk: &Desk<'_>, host: &Token, person: [u8; 16]) {
         account,
         format: FORMAT,
         elo,
-        reason: "Deutlich stärker als sein Rang".into(),
     };
     assert_eq!(
         desk.admin(set(desk.model, 1_900)).await,
@@ -959,7 +1064,6 @@ async fn moving_a_rating(desk: &Desk<'_>) {
         account,
         format: FORMAT,
         elo,
-        reason: "Deutlich stärker als sein Rang".into(),
     };
     let played = "UPDATE central_identity.ranked_ratings SET games = 30, wins = 20, losses = 9,
           draws = 1, league = 6, division = 4, allowance = 12, score = 1801.5,
@@ -994,7 +1098,7 @@ async fn moving_a_rating(desk: &Desk<'_>) {
         .await,
         1
     );
-    // The audit names it as set by hand, in numbers and without the reason.
+    // The audit names it as set by hand, in numbers.
     assert_eq!(
         count(
             desk.db,
@@ -1055,7 +1159,6 @@ async fn carrying(desk: &Desk<'_>) {
         account: desk.model,
         format: FORMAT,
         elo: 1_600,
-        reason: "Neue Saison".into(),
     })
     .await;
     let setup = desk.setup(desk.model).await;
@@ -1097,7 +1200,6 @@ async fn starting(desk: &Desk<'_>, host: &Token) {
         account: desk.model,
         format: FORMAT,
         elo: 1_800,
-        reason: "Wieder auf seinem Rang".into(),
     })
     .await;
     for (account, session) in [

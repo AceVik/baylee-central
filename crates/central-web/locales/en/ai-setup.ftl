@@ -37,7 +37,10 @@ ai-ratings = Elo
 ai-ratings-help = An Elo in each format, as every player has. Each deck also keeps an Elo of its own, which a match moves together with this one.
 ai-rating = Elo
 ai-rating-none = Not played yet
-ai-rating-record = { $games } games: { $wins } won, { $losses } lost, { $draws } drawn
+ai-rating-record = { $games ->
+    [one] { $games } game: { $wins } won, { $losses } lost, { $draws } drawn
+   *[other] { $games } games: { $wins } won, { $losses } lost, { $draws } drawn
+}
 ai-rating-by-hand = set by hand to { $elo }, { $time }
 ai-set-by-hand = Set by hand
 ai-place = { $rank }, place { $place } of { $players }
@@ -46,12 +49,9 @@ ai-start-elo-hint = From 500 to 2,239 in each format. Empty: it starts like a ne
 ai-invalid-elo = The Elo is a number from 500 to 2,239. Master is only played for.
 ai-rating-form = Set the Elo by hand
 ai-rating-new = New Elo
-ai-rating-reason = Reason
-ai-rating-reason-hint = Up to 200 characters. It stays in the history here and in the audit log.
-ai-invalid-reason = Give a reason of up to 200 characters, on one line.
 ai-rating-set = Set the Elo
 ai-rating-title = Set the Elo in { $format } to { $elo }?
-ai-rating-text = Its games, its record and its decks' own Elo stay, and so does what people won or lost against it. Placement matches it still had to play are over. The change shows here and in the audit log as set by hand, and it earns no badge.
+ai-rating-text = Its games, its record and its decks' own Elo stay, and so does what people won or lost against it. With fewer than ten games in this format it stays without a rank until it has played them. The change shows here and in the audit log as set by hand, and it earns no badge.
 ai-rating-done = The Elo is set.
 ai-rating-conflict = The Elo was not set: the AI player is switched on or still in a match. Switch it off and wait until its matches have ended.
 ai-rating-off-first = The Elo is set by hand only while the AI player is switched off.
@@ -61,14 +61,15 @@ ai-when = When
 ai-who = Who
 ai-by-you = you
 ai-by-model = the model itself
+ai-by-admin = an administrator
 
 # Decks
 ai-decks = Decks
-ai-decks-help = Before each match one of the decks in the draw is drawn at random, each as likely as the others, before the opponent is known. Every deck passes the same check as a person's deck first.
+ai-decks-help = Before each match one of the decks in the draw is drawn at random, each as likely as the others, before the opponent is known. Every deck passes the same check as a person's deck first. A match under way keeps the deck it began with.
 ai-decks-runner = No deck is set here, so it plays the decks on its runner's machine. With the first deck you add, only the decks here count.
 ai-decks-on-runner = On its runner's machine
 ai-decks-checking = Its decks are still being checked, so it plays nothing yet. The runner checks them as soon as it reads this setup.
-ai-decks-none-passed = None of its decks may be played, so it stays off. Put a deck into the draw that passed the check, or correct one that was refused.
+ai-decks-none-passed = None of its decks may be played. Put a deck into the draw that passed the check, or correct one that was refused.
 ai-decks-drawn = in the draw: { $decks }
 ai-decks-waiting = being checked: { $decks }
 ai-decks-refused = refused: { $decks }
@@ -81,14 +82,21 @@ ai-check-refused = Refused
 ai-deck-in-draw = In the draw
 ai-deck-in-done = The deck is in the draw.
 ai-deck-out-done = The deck is out of the draw. It stays here with its Elo.
-ai-deck-cards = { $cards } cards
+ai-deck-cards = { $cards ->
+    [one] { $cards } card
+   *[other] { $cards } cards
+}
 ai-deck-version = Version { $version }
 ai-deck-by-model = last changed by the model itself
 ai-deck-open = Cards and versions
 ai-deck-remove-title = Remove the deck “{ $name }”?
-ai-deck-remove-text = No match draws it any more. The matches it was played in keep its list, and if this was the last deck here, the AI player goes back to the decks on its runner's machine.
+ai-deck-remove-text = No match draws it any more; one under way is played to its end with it. The matches it was played in keep its list, and if this was the last deck here, the AI player goes back to the decks on its runner's machine.
 ai-deck-removed = The deck is removed.
 ai-deck-conflict = Nothing was changed: the deck changed meanwhile or is gone. It is shown as it is now.
+ai-deck-gone-kept = This deck was removed meanwhile. What you typed stands here as a new list.
+ai-deck-effect = A match under way keeps the deck it began with. A changed list leaves the draw until the runner has checked it.
+ai-draw-effect = It counts from the next match. A match under way keeps the deck it began with.
+ai-problems = What the check found, in English:
 ai-section-commander = Commander
 ai-section-main = Main deck
 ai-section-side = Sideboard
@@ -106,6 +114,7 @@ ai-ready-templates = Preconstructed decks
 ai-ready-none = No runner has reported a ready-made deck for { $format } yet. Paste a list instead.
 ai-pick-none = Choose at least one deck.
 ai-look = Look at the cards of { $name }
+ai-look-failed = The cards could not be read. Try again.
 ai-other-none = No other AI player has a deck here for { $format }.
 ai-other-deck = Its deck
 ai-other-hint = It becomes a copy of its own: a later change there changes nothing here.
@@ -120,6 +129,7 @@ ai-list-line = Line { $line } cannot be read as a card with its count.
 ai-list-whole = This list is empty or too long.
 ai-deck-full = Not every deck was added. An AI player keeps up to 16 decks in a format, and a deck to copy may be gone meanwhile.
 ai-deck-add = Add the deck
+ai-add-effect = A new deck joins the draw once the runner has checked it. A match under way keeps the deck it began with.
 ai-decks-add = Add { $decks } decks
 ai-deck-added = The deck is added. It joins the draw once the runner has checked it.
 ai-decks-added = The decks are added. Each joins the draw once the runner has checked it.
@@ -131,6 +141,10 @@ ai-deck-restored = The earlier version is back, as a new version.
 ai-in-force = In force
 ai-bring-back = Bring back
 ai-versions = Versions
+ai-newer-title = Someone changed this meanwhile
+ai-newer-text = What you typed is still there. Below is what holds now. Keep yours to save it over this version, or take this version.
+ai-newer-keep = Keep what I typed
+ai-newer-take = Take this version
 ai-close = Close
 
 # A language model's prompt
@@ -141,8 +155,9 @@ ai-prompt-length = { $typed } of { $most } characters
 ai-prompt-invalid = The prompt has up to 4,000 characters, line breaks among them, and no other control characters.
 ai-prompt-same = This prompt is in force already.
 ai-prompt-save = Save the prompt
+ai-prompt-effect = It holds from the next match. A match under way keeps the prompt it began with.
 ai-prompt-saved = The prompt is saved. It holds from the next match its runner starts.
-ai-prompt-conflict = Nothing was changed: someone changed this meanwhile. The page shows it as it is now, and what you typed is still in the field.
+ai-prompt-conflict = Nothing was changed: someone changed this meanwhile. What you typed is still there.
 ai-prompt-none = No prompt
 ai-prompt-take = Put into the field
 
@@ -150,7 +165,8 @@ ai-prompt-take = Put into the field
 ai-changes = Its own deck changes
 ai-changes-lead = Between matches the model may change its decks itself, within these rules. Each change is a version of the deck with its note, checked like any other, and you can take it back.
 ai-changes-on = The model may change its decks
-ai-changes-today = Changed today: { $cards } of { $most } cards.
+ai-changes-off = The model may not change its decks.
+ai-changes-today = Cards changed today: { $cards } of { $most }.
 ai-changes-cards = Cards a day
 ai-changes-cards-hint = 1 to 20 over all its decks together. A card taken out and one put in are one change.
 ai-changes-cards-invalid = Cards a day is a number from 1 to 20.

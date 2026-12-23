@@ -3,7 +3,7 @@
 //! model and what such a model may change in its own decks; and what the
 //! runner reports back. A runner built before this never asks and plays the
 //! decks on its machine, as before.
-use super::list::{DeckCard, valid_cards, valid_deck_name};
+use super::list::{DeckCard, valid_card_name, valid_cards, valid_deck_name};
 use crate::assistant::one_line;
 use crate::ranked::{Format, Id};
 use serde::{Deserialize, Serialize};
@@ -72,9 +72,7 @@ impl DeckChanges {
                 crate::assistant::valid_set(set) && !set.bytes().any(|b| b.is_ascii_uppercase())
             })
             && named(&self.forbidden)
-            && self.forbidden.iter().all(|card| {
-                one_line(card, crate::assistant::MAX_CARD_NAME_CHARS) && card.trim() == card
-            })
+            && self.forbidden.iter().all(|card| valid_card_name(card))
     }
 
     /// Whether `cards` holds none of the forbidden cards. A card with two
@@ -404,6 +402,7 @@ mod tests {
         assert!(!with(|r| r.sets = vec!["M11".into()]));
         assert!(!with(|r| r.sets = vec!["m11".into(), "m11".into()]));
         assert!(!with(|r| r.forbidden = vec![" Sol Ring".into()]));
+        assert!(!with(|r| r.forbidden = vec!["Sol\u{200B} Ring".into()]));
         assert!(!with(|r| r.forbidden = vec!["x".into(); MAX_NAMED + 1]));
     }
 
@@ -456,7 +455,7 @@ mod tests {
         assert!(valid_minds(&[
             "house:expert".into(),
             "model:haiku-high".into(),
-            "net:r1-2".into()
+            "net:sample".into()
         ]));
         for wrong in ["house:seer", "tower:x", "House:expert"] {
             assert!(!valid_minds(&[wrong.into()]), "{wrong}");

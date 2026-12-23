@@ -214,7 +214,7 @@ GRANT SELECT, INSERT, UPDATE (since, asked_at) ON central_identity.ai_searches T
 GRANT SELECT, INSERT, UPDATE (revision, cards_per_day, colours, card_sets, forbidden, read_revision,
   read_at, problem, problem_at) ON central_identity.ai_setups TO central_runtime;
 GRANT SELECT, INSERT, UPDATE (name, version, in_draw, removed_at) ON central_identity.ai_decks TO central_runtime;
-GRANT SELECT, INSERT, UPDATE (checked_at, commitment, problems)
+GRANT SELECT, INSERT, UPDATE (checked_at, commitment, earlier, problems)
   ON central_identity.ai_deck_versions TO central_runtime;
 GRANT SELECT, INSERT ON central_identity.ai_guidance, central_identity.ai_rating_changes TO central_runtime;
 GRANT SELECT, INSERT, DELETE ON central_identity.ai_offer_decks, central_identity.ai_minds TO central_runtime;

@@ -143,7 +143,9 @@ pub(super) async fn deck(
     })
 }
 
-/// The account's deck with this commitment, resting and removed ones too.
+/// The account's deck with this commitment, resting and removed ones too,
+/// and one that a later check names otherwise or refuses: a match under way
+/// is bound to the commitment it began with.
 pub(super) async fn recall(
     db: &DatabaseTransaction,
     me: Uuid,
@@ -155,7 +157,8 @@ pub(super) async fn recall(
             "SELECT d.id, v.version, d.format, d.name, v.cards::text AS cards
              FROM central_identity.ai_deck_versions v
              JOIN central_identity.ai_decks d ON d.id = v.deck_id
-             WHERE v.commitment = $3 AND d.account_id = $1 AND d.format = $2
+             WHERE (v.commitment = $3 OR $3 = ANY(v.earlier))
+               AND d.account_id = $1 AND d.format = $2
              ORDER BY d.id DESC, v.version DESC LIMIT 1",
             vec![
                 me.into(),
@@ -187,6 +190,9 @@ pub(super) async fn checked(
         };
         db.execute_raw(statement(
             "UPDATE central_identity.ai_deck_versions v SET commitment = $4,
+               earlier = CASE WHEN v.commitment <> COALESCE($4::bytea, '')
+                 THEN (v.earlier || v.commitment)[GREATEST(1, pg_catalog.cardinality(v.earlier) - 6):]
+                 ELSE v.earlier END,
                problems = $5::jsonb, checked_at = pg_catalog.clock_timestamp()
              FROM central_identity.ai_decks d
              WHERE d.id = v.deck_id AND d.account_id = $1 AND v.deck_id = $2 AND v.version = $3",
@@ -283,14 +289,16 @@ pub(super) async fn announce(
     Ok(Response::Noted)
 }
 
-/// Keep ready-made decks of a runner's build; those no runner named for 30
-/// days go.
+/// Keep ready-made decks of a runner's build; those not named for 30 days
+/// go. A deck belongs to the AI whose runner named it first, and only that
+/// one's runners keep it up to date.
 ///
 /// # Errors
 /// `Rejected` for reports out of bounds; `Busy` when a format is full;
 /// storage failure.
 pub(super) async fn templates(
     db: &DatabaseTransaction,
+    me: Uuid,
     templates: &[Template],
 ) -> Result<Response, Error> {
     if templates.len() > MAX_TEMPLATES_A_REPORT || !templates.iter().all(Template::valid) {
@@ -304,14 +312,22 @@ pub(super) async fn templates(
     .await
     .map_err(unavailable)?;
     for template in templates {
-        let done = db
-            .execute_raw(statement(
-                "INSERT INTO central_identity.ai_templates AS t (format, source, key, name, cards)
-                 SELECT $1, $2, $3, $4, $5::jsonb
-                 WHERE (SELECT count(*) FROM central_identity.ai_templates x
-                   WHERE x.format = $1 AND (x.source, x.key) <> ($2, $3)) < $6
-                 ON CONFLICT (format, source, key) DO UPDATE SET name = EXCLUDED.name,
-                   cards = EXCLUDED.cards, seen_at = pg_catalog.clock_timestamp()",
+        // Another's is counted as done: its first runner looks after it.
+        let row = db
+            .query_one_raw(statement(
+                "WITH kept AS (
+                   INSERT INTO central_identity.ai_templates AS t
+                     (format, source, key, name, cards, account_id)
+                   SELECT $1, $2, $3, $4, $5::jsonb, $7
+                   WHERE (SELECT count(*) FROM central_identity.ai_templates x
+                     WHERE x.format = $1 AND (x.source, x.key) <> ($2, $3)) < $6
+                   ON CONFLICT (format, source, key) DO UPDATE SET name = EXCLUDED.name,
+                     cards = EXCLUDED.cards, seen_at = pg_catalog.clock_timestamp()
+                     WHERE t.account_id = EXCLUDED.account_id
+                   RETURNING 1)
+                 SELECT EXISTS (SELECT 1 FROM kept) OR EXISTS (
+                   SELECT 1 FROM central_identity.ai_templates x
+                   WHERE x.format = $1 AND x.source = $2 AND x.key = $3) AS kept",
                 vec![
                     template.format.as_str().into(),
                     template.source.as_str().into(),
@@ -319,11 +335,13 @@ pub(super) async fn templates(
                     template.name.clone().into(),
                     json(&template.cards)?.into(),
                     i64::try_from(MAX_TEMPLATES).map_err(unavailable)?.into(),
+                    me.into(),
                 ],
             ))
             .await
-            .map_err(unavailable)?;
-        if done.rows_affected() != 1 {
+            .map_err(unavailable)?
+            .ok_or(Error::Unavailable)?;
+        if !column::<bool>(&row, "kept")? {
             return Err(Error::Busy);
         }
     }

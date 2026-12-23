@@ -30,8 +30,9 @@ fn rank(elo: i32, games: i32) -> Result<(i16, i16), Error> {
 }
 
 /// Set the AI `account`'s rating in `format` in `tx`, whose AI row the caller
-/// locked, switched off and in no match. The change stands beside it with its
-/// reason. A new season's first row carries the career over as its first
+/// locked, switched off and in no match. The change stands beside it;
+/// `at_start` marks the rating the AI is made with. A new season's first row
+/// carries the career over as its first
 /// match would (`scoring::players::load`), and badges are not earned by it.
 ///
 /// # Errors
@@ -43,7 +44,7 @@ pub(in crate::accounts) async fn set(
     account: Uuid,
     format: Format,
     elo: i32,
-    reason: Option<&str>,
+    at_start: bool,
 ) -> Result<Option<i32>, Error> {
     if !valid_hand_elo(elo) {
         return Err(Error::Rejected);
@@ -139,18 +140,18 @@ pub(in crate::accounts) async fn set(
         season,
         before,
         games,
-        reason,
+        at_start,
     };
     record(tx, actor, account, (format, elo), &kept).await?;
     Ok(before)
 }
 
-/// What stood when a rating was set, and why it was.
-struct Kept<'a> {
+/// What stood when a rating was set.
+struct Kept {
     season: Uuid,
     before: Option<i32>,
     games: i32,
-    reason: Option<&'a str>,
+    at_start: bool,
 }
 
 /// Write the change beside the rating. The table refers to the AI's row, so
@@ -160,11 +161,11 @@ async fn record(
     actor: Option<Uuid>,
     account: Uuid,
     (format, elo): (&str, i32),
-    kept: &Kept<'_>,
+    kept: &Kept,
 ) -> Result<(), Error> {
     tx.execute_raw(statement(
         "INSERT INTO central_identity.ai_rating_changes
-           (account_id, season_id, format, before_elo, after_elo, games, reason, changed_by)
+           (account_id, season_id, format, before_elo, after_elo, games, at_start, changed_by)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
         vec![
             account.into(),
@@ -173,7 +174,7 @@ async fn record(
             kept.before.into(),
             elo.into(),
             kept.games.into(),
-            kept.reason.map(str::to_owned).into(),
+            kept.at_start.into(),
             actor.into(),
         ],
     ))
@@ -285,7 +286,7 @@ pub(in crate::accounts) async fn history(
     account: Uuid,
 ) -> Result<Vec<RatingChange>, Error> {
     db.query_all_raw(statement(
-        "SELECT format, before_elo, after_elo, games, reason, changed_by,
+        "SELECT format, before_elo, after_elo, games, at_start, changed_by,
            floor(extract(epoch FROM changed_at))::bigint AS at
          FROM central_identity.ai_rating_changes WHERE account_id = $1
          ORDER BY id DESC LIMIT $2",
@@ -305,7 +306,7 @@ pub(in crate::accounts) async fn history(
             before: column(row, "before_elo")?,
             after: column(row, "after_elo")?,
             games: count(row, "games")?,
-            reason: column(row, "reason")?,
+            at_start: column(row, "at_start")?,
             by: column::<Option<Uuid>>(row, "changed_by")?.map(Uuid::into_bytes),
             at: column(row, "at")?,
         })

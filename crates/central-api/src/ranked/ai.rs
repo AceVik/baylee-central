@@ -104,7 +104,7 @@ impl AiKind {
     }
 
     /// The kind a profile's family names: `house:expert`, `model:haiku-high`,
-    /// `net:r1-2`.
+    /// `net:sample`.
     #[must_use]
     pub fn of_profile(profile: &str) -> Option<Self> {
         Self::from_key(profile.split_once(':')?.0)

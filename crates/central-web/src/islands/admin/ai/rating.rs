@@ -1,32 +1,27 @@
 //! An AI player's ratings on its page (`docs/ai-players.md` §12): one for
 //! each format with its rank and its games, a rating set by hand, only while
-//! the AI is switched off, and the ones set before with their reasons.
+//! the AI is switched off, and the ones set before.
 
-use central_api::admin::ai::{AiAdmin, AiRating, RatingChange, valid_reason};
+use central_api::admin::ai::{AiAdmin, AiRating, RatingChange};
 use central_api::ranked::Format;
 use leptos::prelude::*;
 
 use super::act::{Act, Place, Question, Step};
 use super::one::One;
 use super::standing::{self, ELO};
-use super::{author, format_name};
+use super::{author, elo_text, format_chips, format_name};
 use crate::islands::account::when;
 use crate::islands::admin::parts::{self, Figure, Tone};
 use crate::islands::chat::glyph;
-use crate::islands::field::{self, Labelled};
 use crate::islands::number::{self, Number};
 use crate::islands::ui::badges::rank_title;
 use crate::words::{self, Lang};
-
-/// What the reason's field takes: `MAX_REASON_CHARS`, as an attribute.
-const REASON_CHARS: &str = "200";
 
 /// The form as typed. All of it is `Copy`.
 #[derive(Clone, Copy)]
 pub(super) struct ByHand {
     pub(super) format: RwSignal<Format>,
     elo: RwSignal<String>,
-    reason: RwSignal<String>,
 }
 
 impl ByHand {
@@ -34,14 +29,12 @@ impl ByHand {
         ByHand {
             format: RwSignal::new(Format::Standard),
             elo: RwSignal::new(String::new()),
-            reason: RwSignal::new(String::new()),
         }
     }
 
     /// The rating is set: the form is empty.
     pub(super) fn done(self) {
         self.elo.set(String::new());
-        self.reason.set(String::new());
     }
 }
 
@@ -64,7 +57,7 @@ fn tile(lang: Lang, format: Format, rating: Option<&AiRating>) -> AnyView {
     let number = |value: u32| words::number(lang, u64::from(value));
     let played = words::ai_rating_record(
         lang,
-        &number(rating.games),
+        u64::from(rating.games),
         &number(rating.wins),
         &number(rating.losses),
         &number(rating.draws),
@@ -81,11 +74,6 @@ fn tile(lang: Lang, format: Format, rating: Option<&AiRating>) -> AnyView {
     )
 }
 
-/// A rating as the language writes it.
-fn elo_text(lang: Lang, elo: i32) -> String {
-    words::number(lang, u64::from(elo.unsigned_abs()))
-}
-
 impl One {
     /// "Set the rating": its question, with the number and what stays.
     fn set_rating(self) {
@@ -96,15 +84,6 @@ impl One {
                 .refuse(Place::Rating, words::ai_invalid_elo(lang), "#ai-rating-elo");
             return;
         };
-        let reason = form.reason.get_untracked().trim().to_owned();
-        if !valid_reason(&reason) {
-            self.acts.refuse(
-                Place::Rating,
-                words::ai_invalid_reason(lang),
-                "#ai-rating-reason",
-            );
-            return;
-        }
         let format = form.format.get_untracked();
         self.acts.start(Act {
             at: Place::Rating,
@@ -112,7 +91,6 @@ impl One {
                 account: self.id,
                 format,
                 elo,
-                reason,
             })],
             question: Some(Question {
                 title: words::ai_rating_title(lang, format_name(format), &elo_text(lang, elo)),
@@ -131,15 +109,6 @@ fn form_view(one: &One) -> AnyView {
     let one = *one;
     let lang = one.cx.lang;
     let form = one.by_hand;
-    let formats = Format::ALL
-        .into_iter()
-        .map(|format| {
-            view! {
-                <button type="button" class="chip-btn" aria-pressed=move || (form.format.get() == format).to_string()
-                    on:click=move |_| form.format.set(format)>{format_name(format)}</button>
-            }
-        })
-        .collect_view();
     let elo = Number {
         id: "ai-rating-elo".into(),
         label: words::ai_rating_new(lang),
@@ -147,14 +116,6 @@ fn form_view(one: &One) -> AnyView {
         mark: glyph::TROPHY,
         min: ELO.0,
         max: ELO.1,
-    };
-    let reason = Labelled {
-        id: "ai-rating-reason",
-        label: words::ai_rating_reason(lang),
-        hint: Some(words::ai_rating_reason_hint(lang)),
-        mark: glyph::PENCIL,
-        auto: "off",
-        max: REASON_CHARS,
     };
     let place = standing::line(lang, "ai-rating-place".to_owned(), move || {
         (form.format.get(), form.elo.get())
@@ -166,12 +127,13 @@ fn form_view(one: &One) -> AnyView {
                 one.set_rating();
             }>
             <h3 id="ai-rating-form">{words::ai_rating_form(lang)}</h3>
-            <fieldset class="admin-chips"><legend class="field-label">{words::ai_format(lang)}</legend>{formats}</fieldset>
+            {format_chips(lang, form.format, move |format| form.format.set(format))}
             <div class="admin-pair">
-                {number::field(lang, elo, move || form.elo.get(), move |value| form.elo.set(value))}
-                {field::labelled(lang, reason, move || form.reason.get(), move |value| form.reason.set(value))}
+                <div>
+                    {number::field(lang, elo, move || form.elo.get(), move |value| form.elo.set(value))}
+                    {place}
+                </div>
             </div>
-            {place}
             {one.acts.wrong(Place::Rating)}
             <p class="actions" hidden=move || !one.acts.idle(Place::Rating)>
                 <button type="submit" class="button" id="ai-submit-rating">{words::ai_rating_set(lang)}</button>
@@ -193,16 +155,14 @@ fn history_view(lang: Lang, own: &[u8; 16], changes: &[RatingChange]) -> Option<
             let before = change
                 .before
                 .map_or_else(|| "–".to_owned(), |elo| elo_text(lang, elo));
-            let reason = change.reason.clone().map_or_else(
-                || words::ai_rating_at_start(lang).into_any(),
-                |reason| view! { <span dir="auto">{reason}</span> }.into_any(),
-            );
+            let at_start = change
+                .at_start
+                .then(|| view! { <span class="pill">{words::ai_rating_at_start(lang)}</span> });
             view! {
                 <tr>
                     <td class="num">{when(lang, change.at)}</td>
                     <th scope="row" translate="no">{format_name(change.format)}</th>
-                    <td class="num">{before}" → "{elo_text(lang, change.after)}</td>
-                    <td>{reason}</td>
+                    <td class="num">{before}" → "{elo_text(lang, change.after)}" "{at_start}</td>
                     <td>{author(lang, own, change.by, false)}</td>
                 </tr>
             }
@@ -217,7 +177,6 @@ fn history_view(lang: Lang, own: &[u8; 16], changes: &[RatingChange]) -> Option<
                         <th scope="col">{words::ai_when(lang)}</th>
                         <th scope="col">{words::ai_format(lang)}</th>
                         <th scope="col">{words::ai_rating(lang)}</th>
-                        <th scope="col">{words::ai_rating_reason(lang)}</th>
                         <th scope="col">{words::ai_who(lang)}</th>
                     </tr></thead>
                     <tbody>{rows}</tbody>
@@ -266,15 +225,4 @@ pub(super) fn section(one: &One) -> AnyView {
         </section>
     }
     .into_any()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use central_api::admin::ai::MAX_REASON_CHARS;
-
-    #[test]
-    fn the_reason_s_field_takes_what_central_takes() {
-        assert_eq!(REASON_CHARS.parse(), Ok(MAX_REASON_CHARS));
-    }
 }

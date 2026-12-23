@@ -1247,7 +1247,8 @@ pub struct Swept {
 /// tickets older than [`super::CLOSED_TICKET_HOURS`], and fold the donations older
 /// than [`super::DONATION_DAYS`] into their sums, delete the activity counts older
 /// than [`super::ACTIVITY_MONTHS`] months and the country counts of months
-/// before the last 25, under the operator's (migrator's) login, as the
+/// before the last 25, and clear who set an AI player up longer ago than
+/// the audit's years, under the operator's (migrator's) login, as the
 /// privacy notice allows; all or none. It counts nothing new: that is
 /// [`sweep_with`]'s, and only where the operator turned it on.
 ///
@@ -1306,6 +1307,7 @@ pub async fn sweep_with(db: &DatabaseConnection, counting: Counting) -> Result<S
     .map_err(|_| Error::Unavailable)?;
     super::ranked::replication::sweep(&tx).await?;
     super::advent::table::sweep(&tx).await?;
+    super::ai::setup::sweep(&tx, AUDIT_YEARS).await?;
     let reports = super::reports::sweep(&tx).await?;
     // After the codes: what a confirmed address keeps of a mailed code is
     // tidied against the codes that are left.

@@ -9,14 +9,14 @@
 //! a change of its own.
 
 use central_api::admin::ai::draft::{Draft, MAX_WORDS_CHARS, Reply, Request, valid_words};
-use central_api::admin::ai::{AiSetup, DeckSource, NewAi, NewDeck};
-use central_api::admin::{AdminAiPlayer, AdminAnswer, AdminRequest, AiPlayerSettings};
+use central_api::admin::ai::{DeckSource, NewAi, NewDeck};
+use central_api::admin::{AdminAnswer, AdminRequest, AiPlayerSettings};
 use central_api::assistant::{Cause, Declined};
 use central_api::ranked::ai::setup::DeckChanges;
 use leptos::prelude::*;
 
 use super::act::{Act, Acts, Place, Step};
-use super::{count, decks, format_name, name_of, rules};
+use super::{Known, count, decks, elo_text, format_name, name_of, rules, standing};
 use crate::islands::admin::common::{self, Cx, Unread};
 use crate::islands::admin::parts;
 use crate::islands::auth::{Problem, problem_text};
@@ -29,9 +29,6 @@ use crate::words::{self, Lang};
 const EVERY: u32 = 1_000;
 /// Reads of a job that may fail one after another before it is given up.
 const LOST: u8 = 3;
-
-/// The AI players as the page read them, to name what a draft is about.
-pub(super) type Known = Vec<(AdminAiPlayer, AiSetup)>;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Stage {
@@ -57,8 +54,11 @@ pub(super) struct Drafting {
     offer: RwSignal<Option<(String, u16)>>,
     stage: RwSignal<Stage>,
     said: RwSignal<Option<String>>,
-    /// The drafts not yet confirmed or thrown away, each with its number.
+    /// The drafts not yet confirmed or thrown away, each with its number;
+    /// those of the next question join them.
     drafts: RwSignal<Vec<(u32, Draft)>>,
+    /// The number of the next draft.
+    number: StoredValue<u32>,
     wrong: RwSignal<Option<&'static str>>,
     /// The newest question: an older one's answer is not drawn.
     run: StoredValue<u32>,
@@ -101,6 +101,7 @@ impl Drafting {
             stage: RwSignal::new(Stage::Idle),
             said: RwSignal::new(None),
             drafts: RwSignal::new(Vec::new()),
+            number: StoredValue::new(0),
             wrong: RwSignal::new(None),
             run: StoredValue::new(0),
         }
@@ -142,7 +143,6 @@ impl Drafting {
         }
         self.wrong.set(None);
         self.said.set(None);
-        self.drafts.set(Vec::new());
         self.stage.set(Stage::Asking { job: None, secs: 0 });
         focus::after_render("#ai-drafts-working");
         let run = self.next();
@@ -224,7 +224,7 @@ impl Drafting {
                     }
                 });
                 self.said.set(said);
-                self.drafts.set((0..).zip(drafts).collect());
+                join(self.drafts, self.number, drafts);
                 focus::after_render("#ai-drafts-answer");
             }
             Err(text) => {
@@ -273,25 +273,21 @@ impl Drafting {
         focus::after_render("#ai-drafts-answer");
     }
 
-    /// The draft `number` was made: it leaves the list. Answers the form of
-    /// this page that shows the same and is filled again.
-    pub(super) fn made(self, number: u32) -> Option<Place> {
-        let made = self
-            .drafts
-            .with_untracked(|drafts| drafts.iter().find(|(held, _)| *held == number).cloned());
+    /// The draft `number` was made: it leaves the list.
+    pub(super) fn made(self, number: u32) {
         self.drafts
             .update(|drafts| drafts.retain(|(held, _)| *held != number));
-        let (_, draft) = made?;
-        if draft.account() != self.about {
-            return None;
-        }
-        match draft {
-            Draft::Settings { .. } => Some(Place::Limits),
-            Draft::Guidance { .. } => Some(Place::Prompt),
-            Draft::Changes { .. } => Some(Place::Changes),
-            _ => None,
-        }
     }
+}
+
+/// New drafts stand under the ones that wait, each with a number no other had
+/// on this page.
+fn join(held: RwSignal<Vec<(u32, Draft)>>, next: StoredValue<u32>, drafts: Vec<Draft>) {
+    let first = next.get_value();
+    let numbers = (first..).zip(drafts);
+    held.update(|held| held.extend(numbers));
+    let last = held.with_untracked(|held| held.last().map(|(number, _)| *number));
+    next.set_value(last.map_or(first, |last| first.max(last + 1)));
 }
 
 /// What the AI with `account` is called.
@@ -300,10 +296,6 @@ fn called(known: &Known, account: &[u8; 16]) -> String {
         .iter()
         .find(|(player, _)| player.account == *account)
         .map_or_else(|| common::id_end(account), |(player, _)| name_of(player))
-}
-
-fn elo_text(lang: Lang, elo: i32) -> String {
-    words::number(lang, u64::try_from(elo).unwrap_or(0))
 }
 
 /// What a draft would do, in one line.
@@ -342,7 +334,7 @@ fn title(lang: Lang, known: &Known, draft: &Draft) -> String {
 }
 
 /// One fact of a draft.
-fn fact(label: &'static str, value: String) -> AnyView {
+pub(super) fn fact(label: &'static str, value: String) -> AnyView {
     view! { <dt>{label}</dt><dd dir="auto">{value}</dd> }.into_any()
 }
 
@@ -354,7 +346,7 @@ fn daily(lang: Lang, daily: Option<u32>) -> String {
 }
 
 /// The rules for a model's own changes, as facts.
-fn rules_facts(lang: Lang, rules: &DeckChanges) -> Vec<AnyView> {
+pub(super) fn rules_facts(lang: Lang, rules: &DeckChanges) -> Vec<AnyView> {
     let mut facts = vec![fact(
         words::ai_changes_cards(lang),
         words::number(lang, u64::from(rules.cards_per_day)),
@@ -422,6 +414,28 @@ fn facts_view(facts: Vec<AnyView>) -> Option<AnyView> {
     (!facts.is_empty()).then(|| view! { <dl class="facts">{facts}</dl> }.into_any())
 }
 
+/// What a change comes to, as the page's own question or form says it.
+fn effect(text: &'static str) -> AnyView {
+    view! { <p class="meta">{text}</p> }.into_any()
+}
+
+/// A new AI's deck: its name, and opened its cards.
+fn deck_view(lang: Lang, deck: &NewDeck) -> AnyView {
+    let open = RwSignal::new(false);
+    let (format, source) = (deck.format, deck.source.clone());
+    let cards = move || {
+        open.get()
+            .then(|| decks::source_view(lang, format, source.clone()))
+    };
+    view! {
+        <details class="fb-more" on:toggle=move |_| open.set(true)>
+            <summary>{deck_line(deck)}</summary>
+            {cards}
+        </details>
+    }
+    .into_any()
+}
+
 /// Everything a new AI would be.
 fn new_view(lang: Lang, plan: &NewAi) -> AnyView {
     let settings = &plan.settings;
@@ -448,10 +462,6 @@ fn new_view(lang: Lang, plan: &NewAi) -> AnyView {
             .collect();
         facts.push(fact(words::ai_rating_at_start(lang), ratings.join(", ")));
     }
-    if !plan.decks.is_empty() {
-        let decks: Vec<_> = plan.decks.iter().map(deck_line).collect();
-        facts.push(fact(words::ai_decks(lang), decks.join(", ")));
-    }
     let rules = plan.changes.as_ref().map(|rules| {
         view! {
             <p class="field-label">{words::ai_changes(lang)}</p>
@@ -461,25 +471,36 @@ fn new_view(lang: Lang, plan: &NewAi) -> AnyView {
     let prompt = plan.guidance.as_deref().map(|text| {
         view! { <p class="field-label">{words::ai_prompt(lang)}</p>{quote(text)} }
     });
-    let lists = plan
-        .decks
-        .iter()
-        .filter_map(|deck| list_view(lang, deck))
-        .collect_view();
-    view! { {facts_view(facts)}{prompt}{rules}{lists} }.into_any()
+    let decks = (!plan.decks.is_empty()).then(|| {
+        let decks: Vec<_> = plan
+            .decks
+            .iter()
+            .map(|deck| deck_view(lang, deck))
+            .collect();
+        view! { <p class="field-label">{words::ai_decks(lang)}</p>{decks} }
+    });
+    view! { {facts_view(facts)}{prompt}{rules}{decks} }.into_any()
 }
 
-/// The cards of a deck the words brought along: what the model copied is
-/// read before it is taken.
-fn list_view(lang: Lang, deck: &NewDeck) -> Option<AnyView> {
-    let DeckSource::List { cards } = &deck.source else {
-        return None;
-    };
-    Some(decks::cards_view(lang, cards))
+/// Where a drafted deck comes from: a ready-made one, a list, or another
+/// AI's, with that deck's own name.
+fn origin(lang: Lang, known: &Known, source: &DeckSource) -> String {
+    match source {
+        DeckSource::Template { .. } => words::ai_from_ready(lang).to_owned(),
+        DeckSource::List { .. } => words::ai_from_list(lang).to_owned(),
+        DeckSource::Copy { deck } => known
+            .iter()
+            .find_map(|(player, setup)| {
+                let held = setup.decks.iter().find(|held| held.id == *deck)?;
+                Some(format!("{} · {}", name_of(player), held.name))
+            })
+            .unwrap_or_else(|| words::ai_from_other(lang).to_owned()),
+    }
 }
 
-/// All of what a draft would change.
-fn details(lang: Lang, known: &Known, draft: &Draft) -> Option<AnyView> {
+/// All of what a draft would change, and what follows from it: as much as the
+/// page says where the same is done by hand.
+fn details(lang: Lang, known: &Known, number: u32, draft: &Draft) -> Option<AnyView> {
     let held = |account: &[u8; 16]| {
         known
             .iter()
@@ -496,43 +517,44 @@ fn details(lang: Lang, known: &Known, draft: &Draft) -> Option<AnyView> {
             account,
             format,
             elo,
-            reason,
         } => {
             let before = held(account).and_then(|(_, setup)| {
                 let rating = setup.ratings.iter().find(|r| r.format == *format)?;
                 Some(elo_text(lang, rating.elo))
             });
             let before = before.unwrap_or_else(|| words::ai_rating_none(lang).to_owned());
-            facts_view(vec![
-                fact(
-                    words::ai_rating(lang),
-                    format!("{before} → {}", elo_text(lang, *elo)),
-                ),
-                fact(words::ai_rating_reason(lang), reason.clone()),
-            ])
+            let facts = facts_view(vec![fact(
+                words::ai_rating(lang),
+                format!("{before} → {}", elo_text(lang, *elo)),
+            )]);
+            let (format, elo) = (*format, elo.to_string());
+            let place = standing::line(lang, format!("ai-draft-place-{number}"), move || {
+                (format, elo.clone())
+            });
+            Some(view! { {facts}{place}{effect(words::ai_rating_text(lang))} }.into_any())
         }
         Draft::AddDeck { deck, .. } => {
-            let from = match &deck.source {
-                DeckSource::Template { .. } => words::ai_from_ready(lang),
-                DeckSource::List { .. } => words::ai_from_list(lang),
-                DeckSource::Copy { .. } => words::ai_from_other(lang),
-            };
             let facts = facts_view(vec![
                 fact(words::ai_format(lang), format_name(deck.format).to_owned()),
-                fact(words::ai_from(lang), from.to_owned()),
+                fact(words::ai_from(lang), origin(lang, known, &deck.source)),
             ]);
-            Some(view! { {facts}{list_view(lang, deck)} }.into_any())
+            let cards = decks::source_view(lang, deck.format, deck.source.clone());
+            Some(view! { {facts}{cards}{effect(words::ai_add_effect(lang))} }.into_any())
         }
-        Draft::Guidance {
-            text: Some(text), ..
-        } => Some(quote(text)),
+        Draft::Guidance { text, .. } => {
+            let text = text.as_deref().map(quote);
+            Some(view! { {text}{effect(words::ai_prompt_effect(lang))} }.into_any())
+        }
         Draft::Changes {
             rules: Some(rules), ..
         } => facts_view(rules_facts(lang, rules)),
-        Draft::Switch { .. }
-        | Draft::InDraw { .. }
-        | Draft::Guidance { text: None, .. }
-        | Draft::Changes { rules: None, .. } => None,
+        Draft::Switch { enabled, .. } => Some(effect(if *enabled {
+            words::ai_on_text(lang)
+        } else {
+            words::ai_off_text(lang)
+        })),
+        Draft::InDraw { .. } => Some(effect(words::ai_draw_effect(lang))),
+        Draft::Changes { rules: None, .. } => None,
     }
 }
 
@@ -541,9 +563,12 @@ fn draft_view(p: &Drafting, number: u32, draft: &Draft) -> AnyView {
     let p = *p;
     let lang = p.cx.lang;
     let at = Place::Draft(number);
-    let (heading, body) = p
-        .known
-        .with(|known| (title(lang, known, draft), details(lang, known, draft)));
+    let (heading, body) = p.known.with(|known| {
+        (
+            title(lang, known, draft),
+            details(lang, known, number, draft),
+        )
+    });
     let made = draft.clone();
     let id = format!("ai-draft-title-{number}");
     view! {
@@ -552,9 +577,10 @@ fn draft_view(p: &Drafting, number: u32, draft: &Draft) -> AnyView {
             {body}
             {p.acts.wrong(at)}
             <p class="actions" hidden=move || !p.acts.idle(at)>
-                <button type="button" class="button primary button-sm" id=format!("ai-draft-{number}")
+                <button type="button" class="button primary button-sm" id=format!("ai-draft-{number}") aria-describedby=id.clone()
                     on:click=move |_| p.confirm(number, made.clone())>{glyph::glyph(glyph::CHECK)}<span>{words::ai_draft_confirm(lang)}</span></button>
-                <button type="button" class="button quiet button-sm" on:click=move |_| p.drop_draft(number)>{words::ai_draft_drop(lang)}</button>
+                <button type="button" class="button quiet button-sm" aria-describedby=id.clone()
+                    on:click=move |_| p.drop_draft(number)>{words::ai_draft_drop(lang)}</button>
             </p>
             {p.acts.panel(at)}
         </li>
@@ -635,7 +661,7 @@ pub(super) fn section(p: &Drafting) -> impl IntoView + use<> {
                 Stage::Asking { secs, .. } => view! {
                     <p class="working" role="status" tabindex="-1" id="ai-drafts-working">{words::ai_drafts_working(lang)}
                         // counted for the eye alone, not read out every second
-                        <span class="meta num" aria-hidden="true">" "{secs}" s"</span></p>
+                        <span class="meta num" aria-hidden="true">" "{words::ai_drafts_secs(lang, &secs.to_string())}</span></p>
                     <p class="actions"><button type="button" class="button quiet" on:click=move |_| p.stop()>{words::ai_drafts_stop(lang)}</button></p>
                 }
                 .into_any(),
@@ -690,7 +716,6 @@ mod tests {
                 account,
                 format: Format::Standard,
                 elo: 1_700,
-                reason: "Plays above its league.".into(),
             },
             Draft::AddDeck {
                 account,
@@ -734,6 +759,25 @@ mod tests {
             }
         }
         assert_eq!(deck_line(&deck), "Standard: Inseln");
+    }
+
+    /// Asked again, the drafts that wait stay, and no two have one number.
+    #[test]
+    fn drafts_that_wait_outlive_the_next_question() {
+        let owner = Owner::new();
+        owner.set();
+        let drafts = RwSignal::new(Vec::new());
+        let number = StoredValue::new(0);
+        let off = Draft::Switch {
+            account: [7; 16],
+            enabled: false,
+        };
+        join(drafts, number, vec![off.clone(), off.clone()]);
+        drafts.update(|held| held.retain(|(number, _)| *number != 1));
+        join(drafts, number, vec![off]);
+        let numbers =
+            drafts.with_untracked(|held| held.iter().map(|(n, _)| *n).collect::<Vec<_>>());
+        assert_eq!(numbers, [0, 2]);
     }
 
     /// The reasons a person can do something about have their own words.

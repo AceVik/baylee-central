@@ -43,7 +43,7 @@ The drafts, each one of these shapes; leave out a field marked optional to keep 
 - {\"do\": \"settings\", \"ai\": <number>, \"name\", \"label\", \"at_once\", \"games_a_day\"}: the last four \
 are optional.
 - {\"do\": \"switch\", \"ai\": <number>, \"on\": true or false}
-- {\"do\": \"elo\", \"ai\": <number>, \"format\": \"<format>\", \"elo\": <number>, \"reason\": \"<why>\"}
+- {\"do\": \"elo\", \"ai\": <number>, \"format\": \"<format>\", \"elo\": <number>}
 - {\"do\": \"add_deck\", \"ai\": <number>, \"deck\": <deck>}
 - {\"do\": \"draw\", \"deck\": <number of a deck of an AI>, \"in_draw\": true or false}: whether its \
 matches may draw the deck.
@@ -79,7 +79,7 @@ fn bounds() -> String {
          {MIN_HAND_ELO} to {MAX_HAND_ELO}. Matches at once from 1 to {MAX_GAMES}. A language \
          model needs a number of games a day. At most {MAX_DECKS} decks in a format, \
          {MAX_GUIDANCE_CHARS} characters in a prompt and {MAX_CARDS_PER_DAY} cards a day that a \
-         model changes itself. Names, labels and reasons are one line."
+         model changes itself. Names and labels are one line."
     )
 }
 
@@ -261,7 +261,6 @@ enum Step {
         ai: usize,
         format: Format,
         elo: i32,
-        reason: String,
     },
     AddDeck {
         ai: usize,
@@ -433,16 +432,10 @@ fn draft(ask: &DraftAsk, step: Step) -> Option<Draft> {
             account: of(ai)?.0.account,
             enabled: on,
         },
-        Step::Elo {
-            ai,
-            format,
-            elo,
-            reason,
-        } => Draft::Rating {
+        Step::Elo { ai, format, elo } => Draft::Rating {
             account: of(ai)?.0.account,
             format,
             elo,
-            reason: reason.trim().to_owned(),
         },
         Step::AddDeck { ai, deck: one } => Draft::AddDeck {
             account: of(ai)?.0.account,

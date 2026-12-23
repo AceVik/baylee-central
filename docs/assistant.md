@@ -174,11 +174,14 @@ at most six drafts out of a closed list (`central_api::admin::ai::draft::Draft`)
 a new AI, its name, label and limits, on or off, a rating set by hand, another
 deck, a deck in or out of the draw, the prompt, and what a model may change in
 its decks. It changes nothing. The page shows each draft with all of what it
-would change, and only the administrator's own press sends the request it
-stands for (`Draft::request`), which is the one the page's forms send: with the
-sign-in less than 30 minutes old, the store's checks and the audit. A draft
-Central cannot take any more (a deck or a prompt changed meanwhile, an AI that
-is still on) is refused like a form's.
+would change and what follows from it, as the same change by hand does: where a
+rating would stand on the ladder, a deck's cards also where it is a ready-made
+one or a copy, and what a match under way keeps. Only the administrator's own
+press sends the request it stands for (`Draft::request`), which is the one the
+page's forms send: with the sign-in less than 30 minutes old, the store's checks
+and the audit. A draft Central cannot take any more (a deck or a prompt changed
+meanwhile, an AI that is still on) is refused like a form's. Drafts that wait
+stay when the administrator asks again; the new ones stand under them.
 
 It is an administrator's request (`AdminRequest::AiDrafts`) and exists on the
 website's listener alone; the native `Request::Assistant` has no word for it.

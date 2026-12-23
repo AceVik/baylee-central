@@ -71,12 +71,14 @@ pub(super) async fn handle(
             setup::change(db, me, &kind, *deck, *base, cards, note).await
         }
         Request::Announce { minds } => setup::announce(db, me, minds).await,
-        Request::Templates { templates } => setup::templates(db, templates).await,
+        Request::Templates { templates } => setup::templates(db, me, templates).await,
         Request::Report { problem } => setup::report(db, me, *problem).await,
     }
 }
 
-/// Replace the account's offers, one per format, under this session.
+/// Replace the account's offers, one per format, under this session: what a
+/// runner from before sets asks. Its deck passes the same question as a
+/// set's.
 async fn offer(
     db: &DatabaseTransaction,
     me: Uuid,
@@ -101,6 +103,7 @@ async fn offer(
     .map_err(unavailable)?;
     let mut until = None;
     for offer in offers {
+        offers::allowed(db, me, offer.format, &[offer.deck]).await?;
         let row = db
             .query_one_raw(statement(
                 "INSERT INTO central_identity.ai_offers

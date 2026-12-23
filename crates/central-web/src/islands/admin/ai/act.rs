@@ -4,19 +4,23 @@
 //! change here carries what was typed (a deck, a prompt), and one press can
 //! add several decks.
 
-use central_api::admin::ai::AiAdmin;
 use central_api::admin::ai::draft::Draft;
-use central_api::admin::{AdminAnswer, AdminRequest, AiPlayerSettings};
+use central_api::admin::ai::{AiAdmin, AiAdminAnswer};
+use central_api::admin::{AdminAnswer, AdminRequest, AiPlayerSettings, AiSettings};
+use central_api::ranked::ai::setup::DeckChanges;
 use central_api::wire::{Request, Response};
 use leptos::prelude::*;
 
+use super::ask;
+use super::fields::Fields;
+use super::rules::Rules;
 use crate::islands::admin::common::{self, Came, Cx, Note};
 use crate::islands::auth::Problem;
 use crate::islands::central::{Failure, call};
 use crate::islands::chat::glyph;
 use crate::islands::field::{self, Labelled};
 use crate::islands::focus;
-use crate::words;
+use crate::words::{self, Lang};
 
 /// The part of the page a change belongs to: its question, its password and
 /// what went wrong stand there.
@@ -40,6 +44,10 @@ pub(super) enum Place {
     Changes,
     /// The assistant's draft with this number.
     Draft(u32),
+    /// What holds for every AI.
+    Settings,
+    /// A new runner token.
+    Token,
 }
 
 impl Place {
@@ -55,7 +63,18 @@ impl Place {
             Place::Prompt => "prompt".to_owned(),
             Place::Changes => "changes".to_owned(),
             Place::Draft(number) => format!("draft-{number}"),
+            Place::Settings => "settings".to_owned(),
+            Place::Token => "token".to_owned(),
         }
+    }
+}
+
+/// The words for what a change at `at` came to; `None` where the page asks
+/// for the password, says nobody is signed in, or reads what became of it.
+fn came_text(lang: Lang, at: Place, came: Came) -> Option<&'static str> {
+    match (at, came) {
+        (Place::Token, Came::Other(Problem::Busy)) => Some(words::ai_token_full(lang)),
+        (_, came) => common::came_text(lang, came),
     }
 }
 
@@ -76,9 +95,17 @@ pub(super) struct Question {
 pub(super) enum Step {
     /// How an AI plays.
     Ai(AiAdmin),
-    /// Its name, label and limits.
+    /// What a model may change in its decks, typed over `base`: these rules
+    /// have no version, so they are read once more before they are sent.
+    Changes {
+        account: [u8; 16],
+        base: Rules,
+        rules: Option<DeckChanges>,
+    },
+    /// Its name, label and limits, typed over `base`, as above.
     Settings {
         account: [u8; 16],
+        base: Fields,
         settings: AiPlayerSettings,
     },
     /// On or off.
@@ -87,16 +114,67 @@ pub(super) enum Step {
     Remove { account: [u8; 16] },
     /// What a draft of the assistant's stands for.
     Drafted(Box<Draft>),
+    /// What holds for every AI.
+    ForAll(AiSettings),
+    /// A new runner token.
+    Token {
+        name: String,
+        accounts: Vec<[u8; 16]>,
+        days: u16,
+    },
 }
 
 impl Step {
     fn request(self) -> AdminRequest {
         match self {
             Step::Ai(request) => AdminRequest::Ai { request },
-            Step::Settings { account, settings } => AdminRequest::SetAiPlayer { account, settings },
+            Step::Changes { account, rules, .. } => AdminRequest::Ai {
+                request: AiAdmin::SetDeckChanges { account, rules },
+            },
+            Step::Settings {
+                account, settings, ..
+            } => AdminRequest::SetAiPlayer { account, settings },
             Step::Switch { account, enabled } => AdminRequest::SetAiEnabled { account, enabled },
             Step::Remove { account } => AdminRequest::RemoveAiPlayer { account },
             Step::Drafted(draft) => draft.request(),
+            Step::ForAll(settings) => AdminRequest::SetAiSettings { settings },
+            Step::Token {
+                name,
+                accounts,
+                days,
+            } => AdminRequest::CreateAiRunnerToken {
+                name,
+                accounts,
+                days,
+            },
+        }
+    }
+
+    /// Whether what it was typed over still holds; a read that fails leaves
+    /// it to the change to say why.
+    async fn stands(&self) -> bool {
+        match self {
+            Step::Changes { account, base, .. } => {
+                let Ok(AiAdminAnswer::Setups { setups }) = ask(AiAdmin::Setups).await else {
+                    return true;
+                };
+                setups
+                    .iter()
+                    .find(|setup| setup.account == *account)
+                    .is_none_or(|setup| Rules::of(setup.changes.as_ref()) == *base)
+            }
+            Step::Settings { account, base, .. } => {
+                let Ok(AdminAnswer::AiPlayers { players }) =
+                    common::read(AdminRequest::AiPlayers).await
+                else {
+                    return true;
+                };
+                players
+                    .iter()
+                    .find(|player| player.account == *account)
+                    .is_none_or(|player| Fields::of(player).same(base))
+            }
+            _ => true,
         }
     }
 }
@@ -143,16 +221,17 @@ pub(super) struct Acts {
     finished: Callback<(Place, Came, Option<AdminAnswer>)>,
 }
 
-/// Sends one request; `conflict` says what `Failure::Conflict` is here.
-async fn send(
-    request: AdminRequest,
-    own: [u8; 16],
-    proven: bool,
-) -> Result<Option<AdminAnswer>, Sent> {
+/// Sends one request, once what it was typed over is seen to hold.
+async fn send(step: Step, own: [u8; 16], proven: bool) -> Result<Option<AdminAnswer>, Sent> {
+    let stands = step.stands().await;
+    let request = step.request();
     let need = request.fresh();
     common::may_send(own, proven || !need)
         .await
         .map_err(Sent::Came)?;
+    if !stands {
+        return Err(Sent::Conflict);
+    }
     match call(&Request::Admin { request }).await {
         Ok(Response::Done) => Ok(None),
         Ok(Response::Admin { answer }) => Ok(Some(answer)),
@@ -257,7 +336,7 @@ impl Acts {
             // what is made already is not asked for again with the password
             let mut left = act.clone();
             while last.is_ok() && !left.requests.is_empty() {
-                last = send(left.requests[0].clone().request(), own, proven).await;
+                last = send(left.requests[0].clone(), own, proven).await;
                 if last.is_ok() {
                     left.requests.remove(0);
                 }
@@ -300,7 +379,7 @@ impl Acts {
                 self.stage.set(Stage::Idle);
                 self.note.set(match came {
                     Came::Done => Some(Note::Done(act.done)),
-                    came => common::came_text(lang, came).map(Note::Failed),
+                    came => came_text(lang, act.at, came).map(Note::Failed),
                 });
                 self.finished.run((act.at, came, answer));
             }
@@ -463,8 +542,55 @@ mod tests {
             Place::Changes,
             Place::Draft(0),
             Place::Draft(1),
+            Place::Settings,
+            Place::Token,
         ];
         let keys: std::collections::BTreeSet<String> = all.iter().map(|at| at.key()).collect();
         assert_eq!(keys.len(), all.len());
+    }
+
+    /// A full table of runner tokens is said as such; everywhere else Central
+    /// is busy.
+    #[test]
+    fn a_full_table_of_tokens_is_said() {
+        let busy = Came::Other(Problem::Busy);
+        for lang in Lang::ALL {
+            let full = came_text(lang, Place::Token, busy);
+            assert_eq!(full, Some(words::ai_token_full(lang)));
+            assert_ne!(full, came_text(lang, Place::Settings, busy));
+        }
+    }
+
+    /// The requests, as Central reads them; the ones for every AI want a
+    /// fresh sign-in.
+    #[test]
+    fn a_step_is_sent_as_central_reads_it() {
+        let base = Fields {
+            name: "Inselfreund".into(),
+            profile: "house:expert".into(),
+            label: "Haus-KI".into(),
+            ..Fields::fresh()
+        };
+        let settings = Step::Settings {
+            account: [2; 16],
+            settings: base.settings(Lang::En).expect("valid"),
+            base,
+        }
+        .request();
+        let for_all = Step::ForAll(AiSettings {
+            fill_in: true,
+            fill_in_after: 60,
+            drain_minutes: 120,
+            global_seats: 8,
+            host_reserve: 2,
+            carousel_games: 0,
+            carousel_daily: 0,
+        })
+        .request();
+        assert!(settings.fresh() && for_all.fresh());
+        let text = serde_json::to_string(&Request::Admin { request: settings }).expect("json");
+        assert!(text.starts_with(
+            r#"{"operation":"admin","request":{"action":"set_ai_player","account":[2,"#
+        ));
     }
 }

@@ -5,18 +5,17 @@
 
 use std::collections::BTreeSet;
 
-use central_api::admin::ai::{AiAdmin, AiAdminAnswer, DeckSource, NewDeck, TemplateLine};
+use central_api::admin::ai::{AiAdmin, DeckSource, NewDeck, TemplateLine};
 use central_api::ranked::Format;
-use central_api::ranked::ai::list::{
-    DeckCard, ListFault, MAX_LIST_CHARS, Parsed, parse, valid_deck_name,
-};
+use central_api::ranked::ai::list::{ListFault, MAX_LIST_CHARS, Parsed, parse, valid_deck_name};
 use central_api::ranked::ai::setup::TemplateSource;
 use leptos::prelude::*;
 
 use super::super::act::{Act, Place, Step};
 use super::super::one::One;
-use super::super::{ask, count, format_name};
-use super::{cards_view, room};
+use super::super::{chips, count, format_chips, format_name};
+use super::edit::Typed;
+use super::{room, source_view};
 use crate::data::{id_from_hex, id_hex};
 use crate::islands::chat::glyph;
 use crate::islands::choice::{self, Choice, Chooser};
@@ -35,9 +34,6 @@ enum Origin {
 /// A ready-made deck, by where it comes from and its key.
 type Picked = (TemplateSource, String);
 
-/// The cards of the ready-made deck looked at: none until they are read.
-type Look = (Picked, Option<Vec<DeckCard>>);
-
 /// The form as it stands. All of it is `Copy`.
 #[derive(Clone, Copy)]
 pub(in super::super) struct Add {
@@ -48,7 +44,7 @@ pub(in super::super) struct Add {
     /// What the ready-made decks are searched for.
     find: RwSignal<String>,
     /// The ready-made deck looked at.
-    look: RwSignal<Option<Look>>,
+    look: RwSignal<Option<Picked>>,
     name: RwSignal<String>,
     text: RwSignal<String>,
     /// Another AI's deck, its id in hex.
@@ -74,6 +70,28 @@ impl Add {
     pub(in super::super) fn done(self) {
         self.open.set(false);
         self.clear();
+    }
+
+    /// What was typed for a deck that is gone meanwhile stands here as a new
+    /// list, under one that is being typed already.
+    pub(in super::super) fn take_over(self, format: Format, typed: Typed) {
+        let held = self.text.get_untracked();
+        if held.trim().is_empty() {
+            self.format.set(format);
+            self.name.set(typed.name);
+            self.text.set(typed.text);
+        } else {
+            self.text
+                .set(format!("{}\n\n{}", held.trim_end(), typed.text));
+        }
+        self.from.set(Origin::List);
+        self.open.set(true);
+    }
+
+    /// Whether a list is typed that is not added yet.
+    #[cfg(target_arch = "wasm32")]
+    pub(in super::super) fn unsaved(self) -> bool {
+        self.open.get_untracked() && self.text.with_untracked(|text| !text.trim().is_empty())
     }
 
     /// Nothing is picked any more; what was typed stays.
@@ -169,7 +187,12 @@ pub(super) fn reads(lang: Lang, text: &str) -> Option<Result<String, String>> {
 }
 
 /// A list's text area, and under it what it reads as.
-pub(super) fn list_area(lang: Lang, id: &'static str, text: RwSignal<String>) -> AnyView {
+pub(super) fn list_area(
+    lang: Lang,
+    id: &'static str,
+    text: impl Fn() -> String + Copy + Send + Sync + 'static,
+    put: impl Fn(String) + 'static,
+) -> AnyView {
     let hint = format!("{id}-hint");
     let said = format!("{id}-said");
     let described = format!("{said} {hint}");
@@ -178,9 +201,9 @@ pub(super) fn list_area(lang: Lang, id: &'static str, text: RwSignal<String>) ->
             <label for=id>{words::ai_list(lang)}{field::help(lang, hint, words::ai_list(lang), words::ai_list_hint(lang))}</label>
             <textarea id=id class="ai-text" rows="12" maxlength=MAX_LIST_CHARS.to_string() spellcheck="false" autocomplete="off" autocapitalize="none"
                 aria-describedby=described placeholder="4 Island" translate="no"
-                on:input=move |ev| text.set(event_target_value(&ev)) prop:value=move || text.get()></textarea>
+                on:input=move |ev| put(event_target_value(&ev)) prop:value=text></textarea>
             <p class="hint ai-said" id=said aria-live="polite">
-                {move || match text.with(|text| reads(lang, text)) {
+                {move || match reads(lang, &text()) {
                     Some(Ok(said)) => said.into_any(),
                     Some(Err(said)) => view! { <span class="error">{said}</span> }.into_any(),
                     None => ().into_any(),
@@ -236,31 +259,10 @@ impl One {
         });
     }
 
-    /// Reads a ready-made deck's cards to look at; the same press closes
-    /// them.
-    fn look(self, picked: Picked) {
-        let look = self.add.look;
-        if look.with_untracked(|look| look.as_ref().is_some_and(|(at, _)| *at == picked)) {
-            look.set(None);
-            return;
-        }
-        look.set(Some((picked.clone(), None)));
-        let format = self.add.format.get_untracked();
-        leptos::task::spawn_local(async move {
-            let request = AiAdmin::Template {
-                format,
-                source: picked.0,
-                key: picked.1.clone(),
-            };
-            let read = match ask(request).await {
-                Ok(AiAdminAnswer::Template { template }) => Some(template.cards),
-                _ => None,
-            };
-            let _ = look.try_update(|look| {
-                if look.as_ref().is_some_and(|(at, _)| *at == picked) {
-                    *look = read.map(|cards| (picked, Some(cards)));
-                }
-            });
+    /// A ready-made deck to look at; the same press closes it.
+    fn look(self, picked: &Picked) {
+        self.add.look.update(|look| {
+            *look = (look.as_ref() != Some(picked)).then(|| picked.clone());
         });
     }
 }
@@ -288,11 +290,7 @@ fn ready(one: &One, title: &'static str, decks: Vec<TemplateLine>) -> Option<Any
             let key: Picked = (deck.source, deck.key.clone());
             let id = format!("ai-pick-{}-{}", deck.source.as_str(), deck.key);
             let (held, looked, shown) = (key.clone(), key.clone(), key.clone());
-            let open = move || {
-                one.add
-                    .look
-                    .with(|look| look.as_ref().is_some_and(|(at, _)| *at == shown))
-            };
+            let open = move || one.add.look.with(|look| look.as_ref() == Some(&shown));
             let name = deck.name.clone();
             view! {
                 <li class="ai-pick">
@@ -309,7 +307,7 @@ fn ready(one: &One, title: &'static str, decks: Vec<TemplateLine>) -> Option<Any
                     </div>
                     <button type="button" class="button quiet button-sm" aria-expanded=move || open().to_string()
                         aria-label=words::ai_look(lang, &name) title=words::ai_look(lang, &name)
-                        on:click=move |_| one.look(looked.clone())>{glyph::glyph(glyph::EYE)}</button>
+                        on:click=move |_| one.look(&looked)>{glyph::glyph(glyph::EYE)}</button>
                 </li>
             }
         })
@@ -363,10 +361,9 @@ fn ready_view(one: &One) -> AnyView {
         .into_any()
     };
     let look = move || {
-        one.add.look.get().map(|(_, cards)| match cards {
-            Some(cards) => cards_view(lang, &cards),
-            None => view! { <p class="meta" role="status">{words::account_loading(lang)}</p> }
-                .into_any(),
+        one.add.look.get().map(|(source, key)| {
+            let format = one.add.format.get_untracked();
+            source_view(lang, format, DeckSource::Template { source, key })
         })
     };
     let search = Labelled {
@@ -402,7 +399,7 @@ fn list_view(one: &One) -> AnyView {
     };
     view! {
         {field::labelled(lang, name, move || add.name.get(), move |value| add.name.set(value))}
-        {list_area(lang, "ai-add-list", add.text)}
+        {list_area(lang, "ai-add-list", move || add.text.get(), move |value| add.text.set(value))}
     }
     .into_any()
 }
@@ -451,35 +448,19 @@ pub(super) fn view(one: &One) -> AnyView {
     let one = *one;
     let lang = one.cx.lang;
     let add = one.add;
-    let formats = Format::ALL
-        .into_iter()
-        .map(|format| {
-            view! {
-                <button type="button" class="chip-btn" aria-pressed=move || (add.format.get() == format).to_string()
-                    on:click=move |_| {
-                        if add.format.get_untracked() != format {
-                            add.format.set(format);
-                            add.picked.set(BTreeSet::new());
-                            add.look.set(None);
-                            add.other.set(String::new());
-                        }
-                    }>{format_name(format)}</button>
-            }
-        })
-        .collect_view();
+    let of_format = move |format| {
+        if add.format.get_untracked() != format {
+            add.format.set(format);
+            add.picked.set(BTreeSet::new());
+            add.look.set(None);
+            add.other.set(String::new());
+        }
+    };
     let from = [
         (Origin::Ready, words::ai_from_ready(lang)),
         (Origin::List, words::ai_from_list(lang)),
         (Origin::Other, words::ai_from_other(lang)),
-    ]
-    .into_iter()
-    .map(|(from, text)| {
-        view! {
-            <button type="button" class="chip-btn" aria-pressed=move || (add.from.get() == from).to_string()
-                on:click=move |_| add.from.set(from)>{text}</button>
-        }
-    })
-    .collect_view();
+    ];
     let body = move || match add.from.get() {
         Origin::Ready => ready_view(&one),
         Origin::List => list_view(&one),
@@ -506,10 +487,11 @@ pub(super) fn view(one: &One) -> AnyView {
                     one.add_decks();
                 }>
                 <h3 id="ai-add-title" tabindex="-1">{words::ai_add_title(lang)}</h3>
-                <fieldset class="admin-chips"><legend class="field-label">{words::ai_format(lang)}</legend>{formats}</fieldset>
-                <fieldset class="admin-chips"><legend class="field-label">{words::ai_from(lang)}</legend>{from}</fieldset>
+                {format_chips(lang, add.format, of_format)}
+                {chips(words::ai_from(lang), from, add.from, move |from| add.from.set(from))}
                 {body}
                 {one.acts.wrong(Place::AddDeck)}
+                <p class="meta">{words::ai_add_effect(lang)}</p>
                 <p class="actions" hidden=move || !one.acts.idle(Place::AddDeck)>
                     <button type="submit" class="button" id="ai-submit-add">{glyph::glyph(glyph::PLUS)}<span>{submit}</span></button>
                     <button type="button" class="button quiet" on:click=close>{words::admin_back(lang)}</button>

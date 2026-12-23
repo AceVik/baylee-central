@@ -9,24 +9,25 @@
 use central_api::admin::ai::{
     AiAdmin, AiAdminAnswer, AiSetup, GuidanceVersion, RatingChange, TemplateLine,
 };
-use central_api::admin::{AdminAiPlayer, AdminAnswer, AdminRequest};
+use central_api::admin::{AdminAiPlayer, AdminAnswer};
 use central_api::ranked::Format;
 use central_api::ranked::ai::{AiBadge, AiKind, MAX_GAMES};
 use leptos::prelude::*;
 
 use super::act::{Act, Acts, Place, Question, Step};
 use super::create::{self, Copied, Create, Draft};
-use super::drafts::{self, Drafting, Known};
+use super::drafts::{self, Drafting};
 use super::fields::Fields;
+use super::over::{self, Over};
 use super::rating::ByHand;
 use super::rules::Rules;
-use super::{DAILY_MOST, ask, decks, name_of, rating, roster, rules};
+use super::{DAILY_MOST, Known, ask, decks, name_of, rating, read_roster, roster, rules};
 use crate::data::id_hex;
 use crate::islands::account::when;
 use crate::islands::admin::Listing;
 use crate::islands::admin::common::{self, Came, Cx, Note, Unread};
 use crate::islands::admin::parts;
-use crate::islands::auth::{Problem, problem_text};
+use crate::islands::auth::Problem;
 use crate::islands::chat::glyph;
 use crate::islands::field::{self, Labelled};
 use crate::islands::focus;
@@ -69,11 +70,11 @@ pub(super) struct One {
     pub(super) by_hand: ByHand,
     pub(super) add: decks::Add,
     pub(super) edit: decks::Edit,
-    pub(super) prompt: RwSignal<String>,
-    pub(super) rules: RwSignal<Rules>,
+    pub(super) prompt: RwSignal<Over<String>>,
+    pub(super) rules: RwSignal<Over<Rules>>,
     listing: RwSignal<Listing>,
     generation: StoredValue<u32>,
-    limits: RwSignal<Fields>,
+    limits: RwSignal<Over<Fields>>,
     /// "Copy as new AI" stands open.
     copying: RwSignal<bool>,
     draft: RwSignal<Draft>,
@@ -82,49 +83,29 @@ pub(super) struct One {
     drafting: Drafting,
 }
 
-/// Which forms are filled from what was read.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Refill {
-    All,
-    /// The form of the change that was made.
-    Of(Place),
-    None,
-}
-
-impl Refill {
-    fn covers(self, place: Place) -> bool {
-        self == Refill::All || self == Refill::Of(place)
-    }
-}
-
 /// Reads everything about the AI `id`.
 async fn read_all(id: [u8; 16]) -> Result<Held, Unread> {
-    let unexpected = Unread::Other(Problem::Failed);
-    let AdminAnswer::AiPlayers { players } = common::read(AdminRequest::AiPlayers).await? else {
-        return Err(unexpected);
-    };
-    let AiAdminAnswer::Setups { setups } = ask(AiAdmin::Setups).await? else {
-        return Err(unexpected);
-    };
-    let AiAdminAnswer::Choices { minds, templates } = ask(AiAdmin::Choices).await? else {
-        return Err(unexpected);
-    };
+    let super::Roster {
+        known,
+        minds,
+        templates,
+    } = read_roster().await?;
+    let (player, setup) = known
+        .iter()
+        .find(|(player, _)| player.account == id)
+        .cloned()
+        .ok_or(Unread::Missing)?;
     let AiAdminAnswer::History { guidance, ratings } =
         ask(AiAdmin::History { account: id }).await?
     else {
-        return Err(unexpected);
+        return Err(Unread::Other(Problem::Failed));
     };
-    let others = setups
+    let others = known
         .iter()
-        .filter(|setup| setup.account != id)
-        .filter_map(|setup| {
-            let ai = players
-                .iter()
-                .find(|player| player.account == setup.account)?;
-            Some((name_of(ai), &setup.decks))
-        })
-        .flat_map(|(ai, decks)| {
-            decks.iter().map(move |deck| Other {
+        .filter(|(player, _)| player.account != id)
+        .flat_map(|(player, setup)| {
+            let ai = name_of(player);
+            setup.decks.iter().map(move |deck| Other {
                 deck: deck.id,
                 format: deck.format,
                 ai: ai.clone(),
@@ -132,28 +113,12 @@ async fn read_all(id: [u8; 16]) -> Result<Held, Unread> {
             })
         })
         .collect();
-    let known = players
-        .iter()
-        .filter_map(|player| {
-            let setup = setups
-                .iter()
-                .find(|setup| setup.account == player.account)?;
-            Some((player.clone(), setup.clone()))
-        })
-        .collect();
-    let gone = Unread::Missing;
     Ok(Held {
-        player: players
-            .into_iter()
-            .find(|player| player.account == id)
-            .ok_or(gone)?,
-        setup: setups
-            .into_iter()
-            .find(|setup| setup.account == id)
-            .ok_or(gone)?,
+        player,
+        setup,
         guidance,
         changes: ratings,
-        minds: minds.into_iter().map(|mind| mind.profile).collect(),
+        minds,
         templates,
         others,
         known,
@@ -163,7 +128,7 @@ async fn read_all(id: [u8; 16]) -> Result<Held, Unread> {
 impl One {
     /// Reads the page (again); after a change it says what a lost answer
     /// came to.
-    fn read(self, refill: Refill, ended: Option<Came>) {
+    fn read(self, ended: Option<(Place, Came)>) {
         let Some(generation) = self.generation.try_get_value() else {
             return;
         };
@@ -177,13 +142,31 @@ impl One {
             }
             let ok = match read {
                 Ok(held) => {
-                    self.fill(refill, &held);
-                    self.edit.follow(&held.setup.decks);
+                    let decks = &held.setup.decks;
+                    if let Some((Place::Deck(deck), Came::Done)) = ended
+                        && !decks.iter().any(|held| held.id == deck)
+                    {
+                        self.edit.forget(&deck);
+                    }
+                    let lost = self.edit.follow(decks);
                     self.held.set(Some(held));
+                    self.fill(generation);
                     self.listing.set(Listing::Ready);
+                    self.read_deck();
+                    if !lost.is_empty() {
+                        for (format, typed) in lost {
+                            self.add.take_over(format, typed);
+                        }
+                        let kept = words::ai_deck_gone_kept(lang);
+                        self.acts.refuse(Place::AddDeck, kept, "#ai-add-list");
+                        return;
+                    }
                     true
                 }
                 Err(unread) => {
+                    if matches!(unread, Unread::Missing) {
+                        self.held.set(None);
+                    }
                     match self.cx.unread_text(unread, words::ai_gone(lang)) {
                         Some(text) => self.listing.set(Listing::Failed(text)),
                         None => return,
@@ -191,41 +174,58 @@ impl One {
                     false
                 }
             };
-            if let Some(came) = ended {
-                if came == Came::Lost {
-                    self.acts.note.set(Some(common::lost(lang, ok)));
-                }
+            if ended.is_some_and(|(_, came)| came == Came::Lost) {
+                self.acts.note.set(Some(common::lost(lang, ok)));
+            }
+            // a conflict is said at its own form, where the keyboard is
+            if ended.is_some() && self.acts.note.with_untracked(Option::is_some) {
                 common::focus_note(self.acts.note);
             }
         });
     }
 
-    /// Puts what was read into the forms that ask for it.
-    fn fill(self, refill: Refill, held: &Held) {
-        if refill.covers(Place::Limits) {
-            self.limits.set(Fields::of(&held.player));
-        }
-        if refill.covers(Place::Prompt) {
-            let text = held.guidance.first().and_then(|newest| newest.text.clone());
-            self.prompt.set(text.unwrap_or_default());
-        }
-        if refill.covers(Place::Changes) {
-            self.rules.set(Rules::of(held.setup.changes.as_ref()));
-        }
+    /// Shows what was read to the forms: one nobody typed in is filled, and
+    /// one somebody did keeps its words (`over`). `read` numbers the reads of
+    /// what has no version of its own.
+    fn fill(self, read: u32) {
+        let Some((limits, prompt, rules)) = self.held.with_untracked(|held| {
+            let held = held.as_ref()?;
+            let newest = held.guidance.first();
+            let prompt = (
+                newest.map_or(0, |newest| newest.version),
+                newest
+                    .and_then(|newest| newest.text.clone())
+                    .unwrap_or_default(),
+            );
+            let rules = Rules::of(held.setup.changes.as_ref());
+            Some((Fields::of(&held.player), prompt, rules))
+        }) else {
+            return;
+        };
+        self.limits.update(|form| form.read(read, limits));
+        self.prompt.update(|form| form.read(prompt.0, prompt.1));
+        self.rules.update(|form| form.read(read, rules));
+    }
+
+    /// Whether something is typed that leaving the page would lose.
+    #[cfg(target_arch = "wasm32")]
+    fn unsaved(self) -> bool {
+        self.held.with_untracked(Option::is_some)
+            && (self.limits.with_untracked(Over::unsaved)
+                || self.prompt.with_untracked(Over::unsaved)
+                || self.rules.with_untracked(Over::unsaved)
+                || self.edit.unsaved()
+                || self.add.unsaved())
     }
 
     /// A change ended: made, its form is emptied or closed; and the page is
     /// read again in any case.
     fn ended(self, at: Place, came: Came, answer: Option<&AdminAnswer>) {
-        let mut form = at;
         if came == Came::Done {
             match at {
-                // the form that shows the same is filled again, so that an
-                // older text in it is not saved over the draft's
-                Place::Draft(number) => form = self.drafting.made(number).unwrap_or(at),
+                Place::Draft(number) => self.drafting.made(number),
                 Place::Rating => self.by_hand.done(),
                 Place::AddDeck => self.add.done(),
-                Place::Deck(_) => self.read_deck(),
                 Place::Create => {
                     self.copying.set(false);
                     if let Some(AdminAnswer::Ai {
@@ -235,19 +235,13 @@ impl One {
                         self.made.set(Some(*account));
                     }
                 }
-                Place::Head | Place::Limits | Place::Prompt | Place::Changes => {}
+                _ => {}
             }
-        }
-        let refill = if came == Came::Done {
-            Refill::Of(form)
-        } else {
+        } else if at == Place::AddDeck {
             // of several decks some may be there: the list shows which
-            if at == Place::AddDeck {
-                self.add.unpick();
-            }
-            Refill::None
-        };
-        self.read(refill, Some(came));
+            self.add.unpick();
+        }
+        self.read(Some((at, came)));
     }
 
     /// "Switch on" or "Switch off": its question.
@@ -309,17 +303,19 @@ impl One {
     /// The limits' submit.
     fn save_limits(self) {
         let lang = self.cx.lang;
-        match self.limits.get_untracked().settings(lang) {
+        let form = self.limits.get_untracked();
+        match form.typed.settings(lang) {
             Ok(settings) => self.acts.start(Act {
                 at: Place::Limits,
                 requests: vec![Step::Settings {
                     account: self.id,
+                    base: form.base().clone(),
                     settings,
                 }],
                 question: None,
                 action: words::ai_save(lang),
                 done: words::ai_saved(lang),
-                conflict: problem_text(lang, Problem::Failed),
+                conflict: words::ai_prompt_conflict(lang),
                 from: "#ai-submit-edit".to_owned(),
             }),
             Err((text, at)) => self
@@ -462,6 +458,29 @@ fn mind_section(one: &One) -> AnyView {
     .into_any()
 }
 
+/// The limits set meanwhile, beside the ones typed over.
+fn newer_limits(lang: words::Lang, form: &Over<Fields>) -> AnyView {
+    let Some((_, held)) = form.newer() else {
+        return ().into_any();
+    };
+    let before = form.base();
+    let facts = [
+        (words::ai_name(lang), &before.name, &held.name),
+        (words::ai_label(lang), &before.label, &held.label),
+        (
+            words::ai_max_games(lang),
+            &before.max_games,
+            &held.max_games,
+        ),
+        (words::ai_daily_games(lang), &before.daily, &held.daily),
+    ]
+    .into_iter()
+    .filter(|(_, before, held)| before != held)
+    .map(|(label, before, held)| drafts::fact(label, format!("{before} → {held}")))
+    .collect_view();
+    view! { <dl class="facts">{facts}</dl> }.into_any()
+}
+
 /// Label, limits and name.
 fn limits_section(one: &One) -> AnyView {
     let one = *one;
@@ -507,13 +526,14 @@ fn limits_section(one: &One) -> AnyView {
                 one.save_limits();
             }>
                 <div class="admin-pair">
-                    {field::labelled(lang, name, move || limits.with(|f| f.name.clone()), move |value| limits.update(|f| f.name = value))}
-                    {field::labelled(lang, label, move || limits.with(|f| f.label.clone()), move |value| limits.update(|f| f.label = value))}
-                    {number::field(lang, games, move || limits.with(|f| f.max_games.clone()), move |value| limits.update(|f| f.max_games = value))}
-                    {number::field(lang, daily, move || limits.with(|f| f.daily.clone()), move |value| limits.update(|f| f.daily = value))}
+                    {field::labelled(lang, name, move || limits.with(|f| f.typed.name.clone()), move |value| limits.update(|f| f.typed.name = value))}
+                    {field::labelled(lang, label, move || limits.with(|f| f.typed.label.clone()), move |value| limits.update(|f| f.typed.label = value))}
+                    {number::field(lang, games, move || limits.with(|f| f.typed.max_games.clone()), move |value| limits.update(|f| f.typed.max_games = value))}
+                    {number::field(lang, daily, move || limits.with(|f| f.typed.daily.clone()), move |value| limits.update(|f| f.typed.daily = value))}
                 </div>
                 {one.acts.wrong(Place::Limits)}
-                <p class="actions" hidden=move || !one.acts.idle(Place::Limits)>
+                {over::choice(lang, limits, "#ai-edit-name", move |form| newer_limits(lang, form))}
+                <p class="actions" hidden=move || !(one.acts.idle(Place::Limits) && over::settled(limits))>
                     <button type="submit" class="button" id="ai-submit-edit">{glyph::glyph(glyph::SAVE)}<span>{words::ai_save(lang)}</span></button>
                 </p>
             </form>
@@ -537,7 +557,7 @@ fn state_view(one: &One) -> AnyView {
             <p class="actions">
                 <button type="button" class="button" on:click=move |_| {
                     one.listing.set(Listing::Loading);
-                    one.read(Refill::All, None);
+                    one.read(None);
                 }>{words::error_again(lang)}</button>
             </p>
         }
@@ -572,11 +592,13 @@ pub fn page(cx: Cx, id: [u8; 16]) -> impl IntoView {
         by_hand: ByHand::new(),
         add: decks::Add::new(),
         edit: decks::Edit::new(),
-        prompt: RwSignal::new(String::new()),
-        rules: RwSignal::new(Rules::of(None)),
+        prompt: RwSignal::new(Over::new(0, String::new(), |one, other| {
+            one.trim() == other.trim()
+        })),
+        rules: RwSignal::new(Over::new(0, Rules::of(None), Rules::same)),
         listing: RwSignal::new(Listing::Loading),
         generation: StoredValue::new(0),
-        limits: RwSignal::new(Fields::fresh()),
+        limits: RwSignal::new(Over::new(0, Fields::fresh(), Fields::same)),
         copying: RwSignal::new(false),
         draft: RwSignal::new(Draft::fresh()),
         made: RwSignal::new(None),
@@ -585,13 +607,25 @@ pub fn page(cx: Cx, id: [u8; 16]) -> impl IntoView {
     back.set_value(Some(one));
     // Effects run in the browser only.
     Effect::new(move |_| {
-        one.read(Refill::All, None);
+        one.read(None);
         one.drafting.look();
     });
     #[cfg(target_arch = "wasm32")]
     {
         let away = window_event_listener_untyped("pagehide", move |_| one.acts.forget());
-        on_cleanup(move || away.remove());
+        // the browser asks before the page goes with something typed in it;
+        // a link of the site loads its page as a document then (`nav.ts`)
+        let leaving = ["beforeunload", "baylee:leaving"].map(|name| {
+            window_event_listener_untyped(name, move |event| {
+                if one.unsaved() {
+                    event.prevent_default();
+                }
+            })
+        });
+        on_cleanup(move || {
+            away.remove();
+            leaving.into_iter().for_each(WindowListenerHandle::remove);
+        });
     }
     let model = Memo::new(move |_| {
         one.held.with(|held| {
@@ -603,7 +637,7 @@ pub fn page(cx: Cx, id: [u8; 16]) -> impl IntoView {
     view! {
         <div class="admin-top">
             <a class="button quiet button-sm" href=list>{glyph::glyph(glyph::BACK)}<span>{words::ai_all(lang)}</span></a>
-            <button type="button" class="button quiet button-sm" id="ai-refresh" on:click=move |_| one.read(Refill::None, None)>
+            <button type="button" class="button quiet button-sm" id="ai-refresh" on:click=move |_| one.read(None)>
                 {glyph::glyph(glyph::REFRESH_CW)}<span>{words::fb_refresh(lang)}</span>
             </button>
         </div>

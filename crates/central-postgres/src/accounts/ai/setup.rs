@@ -129,7 +129,7 @@ impl AccountStore {
         let (account, tag) = make(self, tx, actor, &plan.settings, plan.tag).await?;
         let id = Uuid::from_bytes(account);
         for start in &plan.ratings {
-            by_hand::set(tx, actor, id, start.format, start.elo, None).await?;
+            by_hand::set(tx, actor, id, start.format, start.elo, true).await?;
         }
         for deck in &plan.decks {
             decks::add(tx, actor, id, deck).await?;
@@ -155,13 +155,12 @@ async fn apply(
             account,
             format,
             elo,
-            reason,
         } => {
             let account = Uuid::from_bytes(*account);
             lock(tx, account).await?;
             idle(tx, account).await?;
-            let before = by_hand::set(tx, actor, account, *format, *elo, Some(reason)).await?;
-            // Numbers and the format's key; the reason stays beside the rating.
+            let before = by_hand::set(tx, actor, account, *format, *elo, false).await?;
+            // Numbers and the format's key.
             let detail = format!(
                 "{{\"format\":\"{}\",\"before\":{},\"after\":{elo}}}",
                 format.as_str(),
@@ -576,6 +575,31 @@ fn line(row: &QueryResult) -> Result<(Uuid, DeckLine), Error> {
             by_model: get(row, "by_model")?,
         },
     ))
+}
+
+/// Clear who changed an AI's setup where that is older than `years`, as the
+/// operator's daily sweep does with the audit.
+///
+/// # Errors
+/// Storage failure.
+pub(crate) async fn sweep(tx: &DatabaseTransaction, years: i32) -> Result<(), Error> {
+    for (table, who, at) in [
+        ("ai_decks", "created_by", "created_at"),
+        ("ai_deck_versions", "changed_by", "created_at"),
+        ("ai_guidance", "changed_by", "created_at"),
+        ("ai_rating_changes", "changed_by", "changed_at"),
+    ] {
+        tx.execute_raw(statement(
+            &format!(
+                "UPDATE central_identity.{table} SET {who} = NULL WHERE {who} IS NOT NULL
+                 AND {at} < pg_catalog.clock_timestamp() - pg_catalog.make_interval(years => $1)"
+            ),
+            vec![years.into()],
+        ))
+        .await
+        .map_err(unavailable)?;
+    }
+    Ok(())
 }
 
 /// Whether the AI has something to play: a deck in the draw that passed the

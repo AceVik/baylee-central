@@ -4,7 +4,6 @@
 //! [`super::AdminRequest::Ai`]; the AI itself, its switch and its limits stay
 //! with the requests beside it.
 use super::AiPlayerSettings;
-use crate::assistant::one_line;
 use crate::ranked::ai::list::{DeckCard, valid_cards, valid_deck_name};
 use crate::ranked::ai::setup::{
     DeckChanges, MAX_DECKS, Problem, Template, TemplateSource, valid_guidance,
@@ -18,8 +17,6 @@ pub mod draft;
 pub const MIN_HAND_ELO: i32 = 500;
 /// The highest one: the last point below Master, which is only played for.
 pub const MAX_HAND_ELO: i32 = 2_239;
-/// Most characters in the reason for a rating set by hand.
-pub const MAX_REASON_CHARS: usize = 200;
 /// Versions, rating changes and prompts shown at once, newest first.
 pub const HISTORY: usize = 50;
 
@@ -78,8 +75,6 @@ pub enum AiAdmin {
         format: Format,
         /// The rating, [`MIN_HAND_ELO`] to [`MAX_HAND_ELO`].
         elo: i32,
-        /// Why, one line of 1 to [`MAX_REASON_CHARS`] characters.
-        reason: String,
     },
     /// Give an AI another deck; `Conflict` at [`MAX_DECKS`] in its format.
     AddDeck {
@@ -176,9 +171,8 @@ impl AiAdmin {
             | Self::Deck { .. }
             | Self::SetDeckInDraw { .. }
             | Self::RemoveDeck { .. } => true,
-            Self::Standing { elo, .. } => valid_hand_elo(*elo),
+            Self::Standing { elo, .. } | Self::SetRating { elo, .. } => valid_hand_elo(*elo),
             Self::Create { plan } => plan.valid(),
-            Self::SetRating { elo, reason, .. } => valid_hand_elo(*elo) && valid_reason(reason),
             Self::AddDeck { deck, .. } => deck.valid(),
             Self::ChangeDeck { name, cards, .. } => valid_deck_name(name) && valid_cards(cards),
             Self::RestoreDeck { version, base, .. } => *version > 0 && version < base,
@@ -192,12 +186,6 @@ impl AiAdmin {
 #[must_use]
 pub const fn valid_hand_elo(elo: i32) -> bool {
     elo >= MIN_HAND_ELO && elo <= MAX_HAND_ELO
-}
-
-/// Whether `reason` may stand beside a rating set by hand.
-#[must_use]
-pub fn valid_reason(reason: &str) -> bool {
-    one_line(reason, MAX_REASON_CHARS) && reason.chars().all(crate::gateway::shown_char)
 }
 
 /// A deck to give an AI.
@@ -475,9 +463,10 @@ pub struct RatingChange {
     pub after: i32,
     /// Confirmed games at that moment.
     pub games: u32,
-    /// Why; none for a rating given at the AI's creation.
-    pub reason: Option<String>,
-    /// The administrator, or none for the operator.
+    /// Whether it is the rating the AI was made with.
+    pub at_start: bool,
+    /// The administrator; none for the operator, for an account that is gone
+    /// and after three years.
     pub by: Option<Id>,
     /// When, Unix seconds.
     pub at: i64,
@@ -633,19 +622,20 @@ mod tests {
     }
 
     #[test]
-    fn a_hand_set_rating_stays_below_master_and_has_a_reason() {
-        let set = |elo, reason: &str| {
+    fn a_hand_set_rating_stays_below_master() {
+        let set = |elo| {
             AiAdmin::SetRating {
                 account: [1; 16],
                 format: Format::Standard,
                 elo,
-                reason: reason.into(),
             }
             .valid()
         };
-        assert!(set(500, "Neues Deck") && set(2_239, "Neues Deck"));
-        assert!(!set(499, "x") && !set(2_240, "x"));
-        assert!(!set(1_500, "") && !set(1_500, "a\nb") && !set(1_500, &"x".repeat(201)));
+        assert!(set(500) && set(2_239));
+        assert!(!set(499) && !set(2_240));
+        // No words of an administrator are kept beside it.
+        let told = r#"{"action":"set_rating","account":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"format":"standard","elo":1500,"reason":"x"}"#;
+        assert!(serde_json::from_str::<AiAdmin>(told).is_err());
     }
 
     #[test]

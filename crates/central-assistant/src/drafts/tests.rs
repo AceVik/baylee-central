@@ -224,8 +224,9 @@ fn what_is_not_there_or_not_allowed_refuses_the_whole_answer() {
         json!({"do": "prompt", "ai": 2, "text": "Play red."}),
         json!({"do": "own_changes", "ai": 2, "rules": null}),
         // Master is played for
-        json!({"do": "elo", "ai": 1, "format": "standard", "elo": 2_240, "reason": "x"}),
-        json!({"do": "elo", "ai": 1, "format": "standard", "elo": 1_700, "reason": ""}),
+        json!({"do": "elo", "ai": 1, "format": "standard", "elo": 2_240}),
+        // no words are kept beside a rating
+        json!({"do": "elo", "ai": 1, "format": "standard", "elo": 1_700, "reason": "x"}),
         json!({"do": "add_deck", "ai": 1, "deck": {"ready": 2}}),
         json!({"do": "add_deck", "ai": 1, "deck": {"ready": 1, "format": "standard"}}),
         json!({"do": "add_deck", "ai": 1, "deck": {"ready": 1, "copy_of": 1}}),

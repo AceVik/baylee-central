@@ -68,7 +68,9 @@ pages are to go.*
 - **The runtime decides, and cannot rewrite the record** (decision 4). It
   holds `SELECT, INSERT, DELETE` on `account_roles` and `SELECT, INSERT` on
   `audit_events`, and its startup check refuses any wider or narrower grant
-  on either. Deleting events after three years is the operator's sweep.
+  on either. Deleting events after three years is the operator's sweep. Where
+  an AI player's setup names the administrator who changed it, that id goes
+  with the account and in the same sweep ([AI players](ai-players.md) §11).
 
 ## Roles
 
@@ -262,8 +264,10 @@ restarts when a new one fails, runs unchanged over it.
 `central-service --sweep-stdin` with the migration document deletes audit
 events older than three years, as the privacy notice allows, (since
 step 2b) the digests of expired reset codes and (since the pairing) expired
-pairings, and (since migration 000072) the play sessions at gateways that ran
-out, in one transaction, and prints the counts on standard error. A daily systemd timer runs it ([operations](operations.md)
+pairings, (since migration 000072) the play sessions at gateways that ran
+out, and (since 000076) clears who changed an AI player's decks, prompt or
+rating more than three years ago, in one transaction, and prints the counts
+on standard error. A daily systemd timer runs it ([operations](operations.md)
 §"Administration"). The runtime cannot.
 
 ## Departures from the design

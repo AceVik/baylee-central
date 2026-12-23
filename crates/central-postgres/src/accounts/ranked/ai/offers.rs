@@ -4,7 +4,10 @@
 //! `ai_offers.commitment`, which fill-in and the carousel read as ever, so
 //! the seat is bound to one frozen deck exactly as a person's is.
 use super::{Error, OFFER_SECONDS, column, statement, unavailable};
-use central_api::ranked::ai::{Response, setup::DeckOffer};
+use central_api::ranked::{
+    Format,
+    ai::{Response, setup::DeckOffer},
+};
 use sea_orm::{ConnectionTrait, DatabaseTransaction, prelude::Uuid};
 
 /// One deck of the offer's set, each as likely: ordered by 122 random bits of
@@ -44,7 +47,7 @@ pub(super) async fn offer(
     .map_err(unavailable)?;
     let mut until = None;
     for offer in offers {
-        allowed(db, me, offer).await?;
+        allowed(db, me, offer.format, &offer.decks).await?;
         until = Some(renew(db, me, session, offer).await?);
     }
     if until.is_some() {
@@ -73,7 +76,15 @@ const SET: &str = "SELECT pg_catalog.decode(x, 'hex') AS commitment
 
 /// Whether the account may offer these decks: any while Central holds none of
 /// its decks, else only versions in force that are in the draw and passed.
-async fn allowed(db: &DatabaseTransaction, me: Uuid, offer: &DeckOffer) -> Result<(), Error> {
+///
+/// # Errors
+/// `Conflict` where one of them is not; storage failure.
+pub(super) async fn allowed(
+    db: &DatabaseTransaction,
+    me: Uuid,
+    format: Format,
+    decks: &[[u8; 32]],
+) -> Result<(), Error> {
     let row = db
         .query_one_raw(statement(
             &format!(
@@ -86,11 +97,7 @@ async fn allowed(db: &DatabaseTransaction, me: Uuid, offer: &DeckOffer) -> Resul
                      WHERE d.account_id = $1 AND d.format = $2 AND d.removed_at IS NULL
                        AND d.in_draw AND v.commitment = s.commitment)) AS allowed"
             ),
-            vec![
-                me.into(),
-                offer.format.as_str().into(),
-                hexed(&offer.decks).into(),
-            ],
+            vec![me.into(), format.as_str().into(), hexed(decks).into()],
         ))
         .await
         .map_err(unavailable)?

@@ -11,8 +11,8 @@ use leptos::prelude::*;
 
 use super::act::{Act, Place, Step};
 use super::one::One;
-use super::{author, count};
-use crate::islands::account::when;
+use super::over::{self, Over};
+use super::{count, drafts};
 use crate::islands::admin::parts;
 use crate::islands::chat::glyph;
 use crate::islands::field;
@@ -48,6 +48,12 @@ impl Rules {
                 forbidden: rules.forbidden.join("\n"),
             },
         )
+    }
+
+    /// Whether two of them allow the same.
+    pub(super) fn same(&self, other: &Self) -> bool {
+        self == other
+            || matches!((self.read(Lang::En), other.read(Lang::En)), (Ok(one), Ok(two)) if one == two)
     }
 
     /// The rules typed, checked by Central's own; else the words and the
@@ -117,7 +123,8 @@ impl One {
     /// The prompt's submit: a new version, or none with an empty field.
     fn save_prompt(self) {
         let lang = self.cx.lang;
-        let typed = self.prompt.get_untracked().trim().to_owned();
+        let form = self.prompt.get_untracked();
+        let typed = form.typed.trim().to_owned();
         let text = (!typed.is_empty()).then_some(typed);
         if text.as_deref().is_some_and(|text| !valid_guidance(text)) {
             self.acts.refuse(
@@ -127,11 +134,7 @@ impl One {
             );
             return;
         }
-        let newest = self.held.with_untracked(|held| {
-            held.as_ref()
-                .and_then(|held| held.guidance.first().cloned())
-        });
-        if newest.as_ref().and_then(|newest| newest.text.as_ref()) == text.as_ref() {
+        if !form.unsaved() {
             self.acts.refuse(
                 Place::Prompt,
                 words::ai_prompt_same(lang),
@@ -143,7 +146,7 @@ impl One {
             at: Place::Prompt,
             requests: vec![Step::Ai(AiAdmin::SetGuidance {
                 account: self.id,
-                base: newest.map_or(0, |newest| newest.version),
+                base: form.at(),
                 text,
             })],
             question: None,
@@ -157,13 +160,15 @@ impl One {
     /// The rules' submit.
     fn save_changes(self) {
         let lang = self.cx.lang;
-        match self.rules.get_untracked().read(lang) {
+        let form = self.rules.get_untracked();
+        match form.typed.read(lang) {
             Ok(rules) => self.acts.start(Act {
                 at: Place::Changes,
-                requests: vec![Step::Ai(AiAdmin::SetDeckChanges {
+                requests: vec![Step::Changes {
                     account: self.id,
+                    base: form.base().clone(),
                     rules,
-                })],
+                }],
                 question: None,
                 action: words::ai_changes_save(lang),
                 done: words::ai_changes_saved(lang),
@@ -175,63 +180,75 @@ impl One {
     }
 }
 
-/// The prompts before the one in force, each to put back into the field.
+/// A prompt as it was written, or that there is none.
+fn said(lang: Lang, text: &str) -> AnyView {
+    if text.trim().is_empty() {
+        view! { <p class="meta">{words::ai_prompt_none(lang)}</p> }.into_any()
+    } else {
+        view! { <blockquote class="ai-note" dir="auto">{text.to_owned()}</blockquote> }.into_any()
+    }
+}
+
+/// The prompts, each older one to put back into the field.
 fn prompts_view(one: &One, prompts: &[GuidanceVersion]) -> Option<AnyView> {
     let one = *one;
     if prompts.is_empty() {
         return None;
     }
     let lang = one.cx.lang;
-    let own = one.cx.own;
-    let items = prompts
+    let kept = prompts
         .iter()
-        .enumerate()
-        .map(|(at, prompt)| {
+        .map(|prompt| {
             let text = prompt.text.clone().unwrap_or_default();
-            let act = if at == 0 {
-                view! { <span class="pill">{words::ai_in_force(lang)}</span> }.into_any()
-            } else {
-                let text = text.clone();
-                view! {
-                    <button type="button" class="button quiet button-sm" on:click=move |_| {
-                        one.prompt.set(text.clone());
-                        crate::islands::focus::after_render("#ai-prompt-text");
-                    }>{glyph::glyph(glyph::UNDO)}<span>{words::ai_prompt_take(lang)}</span></button>
-                }
-                .into_any()
-            };
-            let said = if text.is_empty() {
-                view! { <p class="meta">{words::ai_prompt_none(lang)}</p> }.into_any()
-            } else {
-                view! { <blockquote class="ai-note" dir="auto">{text}</blockquote> }.into_any()
-            };
-            view! {
-                <li class="ai-version">
-                    <div class="ai-version-head">
-                        <p><strong>{words::ai_deck_version(lang, &words::number(lang, u64::from(prompt.version)))}</strong>
-                            <span class="meta">" · "{when(lang, prompt.at)}" · "{author(lang, &own, prompt.by, false)}</span></p>
-                        {act}
-                    </div>
-                    {said}
-                </li>
+            let body = said(lang, &text);
+            let back = view! {
+                <button type="button" class="button quiet button-sm" on:click=move |_| {
+                    one.prompt.update(|form| form.typed.clone_from(&text));
+                    crate::islands::focus::after_render("#ai-prompt-text");
+                }>{glyph::glyph(glyph::UNDO)}<span>{words::ai_prompt_take(lang)}</span></button>
+            }
+            .into_any();
+            over::Version {
+                number: prompt.version,
+                at: prompt.at,
+                by: prompt.by,
+                by_model: false,
+                state: ().into_any(),
+                back,
+                body,
             }
         })
-        .collect_view();
+        .collect();
     Some(
         view! {
             <h3 class="ai-sub">{words::ai_versions(lang)}</h3>
-            <ol class="ai-versions" reversed=true>{items}</ol>
+            {over::versions(lang, &one.cx.own, kept)}
         }
         .into_any(),
     )
+}
+
+/// A prompt written meanwhile: whose it is and what it says.
+fn newer_prompt(one: &One, form: &Over<String>) -> AnyView {
+    let lang = one.cx.lang;
+    let Some((at, text)) = form.newer() else {
+        return ().into_any();
+    };
+    let line = one.held.with_untracked(|held| {
+        let prompt = held.as_ref()?.guidance.iter().find(|p| p.version == *at)?;
+        let who = (prompt.by, false);
+        Some(over::version_line(lang, &one.cx.own, *at, prompt.at, who))
+    });
+    view! { {line}{said(lang, text)} }.into_any()
 }
 
 /// The prompt's card.
 pub(super) fn prompt_section(one: &One) -> AnyView {
     let one = *one;
     let lang = one.cx.lang;
+    let prompt = one.prompt;
     let left = move || {
-        let typed = one.prompt.with(|text| text.chars().count());
+        let typed = prompt.with(|form| form.typed.chars().count());
         words::ai_prompt_length(lang, &count(lang, typed), &count(lang, MAX_GUIDANCE_CHARS))
     };
     let versions = move || {
@@ -250,11 +267,14 @@ pub(super) fn prompt_section(one: &One) -> AnyView {
                     <label for="ai-prompt-text">{words::ai_prompt_field(lang)}</label>
                     <textarea id="ai-prompt-text" class="ai-text ai-prompt" rows="8" maxlength=MAX_GUIDANCE_CHARS.to_string() dir="auto"
                         aria-describedby="ai-prompt-length"
-                        on:input=move |ev| one.prompt.set(event_target_value(&ev)) prop:value=move || one.prompt.get()></textarea>
+                        on:input=move |ev| { let text = event_target_value(&ev); prompt.update(|form| form.typed = text); }
+                        prop:value=move || prompt.with(|form| form.typed.clone())></textarea>
                     <p class="hint" id="ai-prompt-length">{left}</p>
                 </div>
                 {one.acts.wrong(Place::Prompt)}
-                <p class="actions" hidden=move || !one.acts.idle(Place::Prompt)>
+                {over::choice(lang, prompt, "#ai-prompt-text", move |form| newer_prompt(&one, form))}
+                <p class="meta">{words::ai_prompt_effect(lang)}</p>
+                <p class="actions" hidden=move || !(one.acts.idle(Place::Prompt) && over::settled(prompt))>
                     <button type="submit" class="button" id="ai-submit-prompt">{glyph::glyph(glyph::SAVE)}<span>{words::ai_prompt_save(lang)}</span></button>
                 </p>
             </form>
@@ -268,7 +288,7 @@ pub(super) fn prompt_section(one: &One) -> AnyView {
 /// The fields behind the switch.
 fn changes_fields(one: &One) -> AnyView {
     let lang = one.cx.lang;
-    let rules = one.rules;
+    let form = one.rules;
     let cards = Number {
         id: "ai-changes-cards".into(),
         label: words::ai_changes_cards(lang),
@@ -282,12 +302,13 @@ fn changes_fields(one: &One) -> AnyView {
         .map(|colour| {
             view! {
                 <button type="button" class="chip-btn"
-                    aria-pressed=move || rules.with(|rules| rules.colours.contains(&colour)).to_string()
-                    on:click=move |_| rules.update(|rules| {
-                        if rules.colours.contains(&colour) {
-                            rules.colours.retain(|held| *held != colour);
+                    aria-pressed=move || form.with(|form| form.typed.colours.contains(&colour)).to_string()
+                    on:click=move |_| form.update(|form| {
+                        let colours = &mut form.typed.colours;
+                        if colours.contains(&colour) {
+                            colours.retain(|held| *held != colour);
                         } else {
-                            rules.colours.push(colour);
+                            colours.push(colour);
                         }
                     })>{colour_text(lang, colour)}</button>
             }
@@ -303,8 +324,8 @@ fn changes_fields(one: &One) -> AnyView {
     };
     view! {
         <div class="admin-pair">
-            {number::field(lang, cards, move || rules.with(|r| r.cards.clone()), move |value| rules.update(|r| r.cards = value))}
-            {field::labelled(lang, sets, move || rules.with(|r| r.sets.clone()), move |value| rules.update(|r| r.sets = value))}
+            {number::field(lang, cards, move || form.with(|f| f.typed.cards.clone()), move |value| form.update(|f| f.typed.cards = value))}
+            {field::labelled(lang, sets, move || form.with(|f| f.typed.sets.clone()), move |value| form.update(|f| f.typed.sets = value))}
         </div>
         <fieldset class="admin-chips">
             <legend class="field-label"><span>{words::ai_changes_colours(lang)}</span>
@@ -315,20 +336,31 @@ fn changes_fields(one: &One) -> AnyView {
             <label for="ai-changes-forbidden">{words::ai_changes_forbidden(lang)}</label>
             <textarea id="ai-changes-forbidden" class="ai-text" rows="4" spellcheck="false" translate="no" placeholder="Sol Ring"
                 aria-describedby="ai-changes-forbidden-hint"
-                on:input=move |ev| { let text = event_target_value(&ev); rules.update(|r| r.forbidden = text); }
-                prop:value=move || rules.with(|r| r.forbidden.clone())></textarea>
+                on:input=move |ev| { let text = event_target_value(&ev); form.update(|f| f.typed.forbidden = text); }
+                prop:value=move || form.with(|f| f.typed.forbidden.clone())></textarea>
             <p class="hint" id="ai-changes-forbidden-hint">{words::ai_changes_forbidden_hint(lang)}</p>
         </div>
     }
     .into_any()
 }
 
+/// The rules set meanwhile.
+fn newer_rules(lang: Lang, form: &Over<Rules>) -> AnyView {
+    match form.newer().and_then(|(_, rules)| rules.read(lang).ok()) {
+        Some(Some(rules)) => {
+            view! { <dl class="facts">{drafts::rules_facts(lang, &rules)}</dl> }.into_any()
+        }
+        Some(None) => view! { <p class="meta">{words::ai_changes_off(lang)}</p> }.into_any(),
+        None => ().into_any(),
+    }
+}
+
 /// The card of what the model may change in its decks.
 pub(super) fn changes_section(one: &One) -> AnyView {
     let one = *one;
     let lang = one.cx.lang;
-    let rules = one.rules;
-    let on = Memo::new(move |_| rules.with(|rules| rules.on));
+    let form = one.rules;
+    let on = Memo::new(move |_| form.with(|form| form.typed.on));
     let today = move || {
         one.held.with(|held| {
             let setup = &held.as_ref()?.setup;
@@ -351,14 +383,15 @@ pub(super) fn changes_section(one: &One) -> AnyView {
                 <div class="admin-switch">
                     <div class="check">
                         <input id="ai-changes-on" type="checkbox" role="switch" prop:checked=move || on.get()
-                            on:change=move |ev| { let on = event_target_checked(&ev); rules.update(|r| r.on = on); } />
+                            on:change=move |ev| { let on = event_target_checked(&ev); form.update(|f| f.typed.on = on); } />
                         <label for="ai-changes-on">{words::ai_changes_on(lang)}</label>
                     </div>
                 </div>
                 <p class="meta">{today}</p>
                 <div class="ai-behind" hidden=move || !on.get()>{changes_fields(&one)}</div>
                 {one.acts.wrong(Place::Changes)}
-                <p class="actions" hidden=move || !one.acts.idle(Place::Changes)>
+                {over::choice(lang, form, "#ai-changes-on", move |form| newer_rules(lang, form))}
+                <p class="actions" hidden=move || !(one.acts.idle(Place::Changes) && over::settled(form))>
                     <button type="submit" class="button" id="ai-submit-changes">{glyph::glyph(glyph::SAVE)}<span>{words::ai_changes_save(lang)}</span></button>
                 </p>
             </form>
@@ -395,6 +428,8 @@ mod tests {
             }
         );
         assert!(rules.valid());
+        // typed another way, they are no change
+        assert!(typed.same(&Rules::of(Some(&rules))) && !typed.same(&Rules::of(None)));
         assert_eq!(Rules::of(Some(&rules)).read(lang), Ok(Some(rules)));
         assert_eq!(Rules::of(None).read(lang), Ok(None));
         for (field, wrong) in [

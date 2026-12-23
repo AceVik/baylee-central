@@ -4,7 +4,7 @@
 //! AI's deck (`add`); and one opened with its cards and its versions
 //! (`edit`). Every change is a version, checked again before it is played.
 
-use central_api::admin::ai::{AiAdmin, CheckState, DeckLine};
+use central_api::admin::ai::{AiAdmin, AiAdminAnswer, CheckState, DeckLine, DeckSource};
 use central_api::ranked::Format;
 use central_api::ranked::ai::list::DeckCard;
 use central_api::ranked::ai::setup::MAX_DECKS;
@@ -12,7 +12,7 @@ use leptos::prelude::*;
 
 use super::act::{Act, Place, Question, Step};
 use super::one::One;
-use super::{count, format_name};
+use super::{ask, count, format_name};
 use crate::data::id_hex;
 use crate::islands::admin::parts;
 use crate::islands::chat::glyph;
@@ -35,8 +35,9 @@ fn check_pill(lang: Lang, check: &CheckState) -> AnyView {
     view! { <span class=class>{text}</span> }.into_any()
 }
 
-/// Why the host's check refused a version, line by line, as it said it.
-fn problems(check: &CheckState) -> Option<AnyView> {
+/// Why the host's check refused a version, line by line, as it said it: in
+/// English, which the page says in its own language.
+fn problems(lang: Lang, check: &CheckState) -> Option<AnyView> {
     let CheckState::Refused(problems) = check else {
         return None;
     };
@@ -44,7 +45,64 @@ fn problems(check: &CheckState) -> Option<AnyView> {
         .iter()
         .map(|line| view! { <li>{line.clone()}</li> })
         .collect_view();
-    Some(view! { <ul class="ai-problems" lang="en">{lines}</ul> }.into_any())
+    Some(
+        view! {
+            <p class="meta">{words::ai_problems(lang)}</p>
+            <ul class="ai-problems" lang="en">{lines}</ul>
+        }
+        .into_any(),
+    )
+}
+
+/// The deck `source` names and its cards, or why they cannot be shown.
+async fn cards_of(
+    lang: Lang,
+    format: Format,
+    source: DeckSource,
+) -> Result<Vec<DeckCard>, &'static str> {
+    let request = match source {
+        DeckSource::List { cards } => return Ok(cards),
+        DeckSource::Template { source, key } => AiAdmin::Template {
+            format,
+            source,
+            key,
+        },
+        DeckSource::Copy { deck } => AiAdmin::Deck { deck },
+    };
+    match ask(request).await {
+        Ok(AiAdminAnswer::Template { template }) => Ok(template.cards),
+        Ok(AiAdminAnswer::Deck { versions }) => versions
+            .into_iter()
+            .next()
+            .map(|newest| newest.cards)
+            .ok_or(words::ai_deck_gone(lang)),
+        Ok(_) => Err(words::ai_deck_gone(lang)),
+        Err(_) => Err(words::ai_look_failed(lang)),
+    }
+}
+
+/// The cards of a deck before it is taken, read as this is drawn.
+pub(super) fn source_view(lang: Lang, format: Format, source: DeckSource) -> AnyView {
+    if let DeckSource::List { cards } = &source {
+        return cards_view(lang, cards);
+    }
+    let read = RwSignal::new(None::<Result<Vec<DeckCard>, &'static str>>);
+    // Effects run in the browser only.
+    Effect::new(move |_| {
+        let source = source.clone();
+        leptos::task::spawn_local(async move {
+            let cards = cards_of(lang, format, source).await;
+            let _ = read.try_set(Some(cards));
+        });
+    });
+    let cards = move || match read.get() {
+        None => {
+            view! { <p class="meta" role="status">{words::account_loading(lang)}</p> }.into_any()
+        }
+        Some(Ok(cards)) => cards_view(lang, &cards),
+        Some(Err(text)) => view! { <p class="error" role="alert">{text}</p> }.into_any(),
+    };
+    view! { <div>{cards}</div> }.into_any()
 }
 
 /// A list's cards, its sections one after another, in columns.
@@ -85,14 +143,14 @@ pub(super) fn drawn(decks: &[DeckLine], format: Format) -> usize {
 }
 
 impl One {
-    /// A deck's change without a question of its own.
+    /// A change of one deck.
     fn deck_act(self, deck: &DeckLine, request: AiAdmin, done: &'static str) -> Act {
         let lang = self.cx.lang;
         Act {
             at: Place::Deck(deck.id),
             requests: vec![Step::Ai(request)],
             question: None,
-            action: words::ai_save(lang),
+            action: words::ai_deck_save(lang),
             done,
             conflict: words::ai_deck_conflict(lang),
             from: format!("#ai-deck-{}", id_hex(&deck.id)),
@@ -141,10 +199,7 @@ fn row(one: &One, deck: &DeckLine) -> AnyView {
     let switch = format!("ai-draw-{hex}");
     let by_model = deck.by_model.then(|| words::ai_deck_by_model(lang));
     let facts = [
-        Some(words::ai_deck_cards(
-            lang,
-            &words::number(lang, u64::from(deck.copies)),
-        )),
+        Some(words::ai_deck_cards(lang, u64::from(deck.copies))),
         Some(words::ai_deck_version(
             lang,
             &words::number(lang, u64::from(deck.version)),
@@ -158,12 +213,14 @@ fn row(one: &One, deck: &DeckLine) -> AnyView {
     let (rested, opened, removed) = (deck.clone(), deck.clone(), deck.clone());
     let open = Memo::new(move |_| one.edit.at() == Some(id));
     let editor = move || open.get().then(|| edit::view(&one));
+    let waits = Memo::new(move |_| one.edit.waits(&id));
     view! {
         <li class="ai-deck">
             <div class="ai-deck-head">
                 <div class="ai-deck-who">
                     <h4 id=heading.clone() tabindex="-1">{deck.name.clone()}</h4>
                     <p class="meta">{facts}</p>
+                    <p class="notice" hidden=move || !waits.get()>{words::assistant_admin_unsaved(lang)}</p>
                 </div>
                 <p class="pills">{check_pill(lang, &deck.check)}</p>
                 <div class="admin-switch ai-draw">
@@ -182,7 +239,7 @@ fn row(one: &One, deck: &DeckLine) -> AnyView {
                         on:click=move |_| one.take_deck(&removed)>{glyph::glyph(glyph::TRASH_2)}</button>
                 </p>
             </div>
-            {problems(&deck.check)}
+            {problems(lang, &deck.check)}
             {editor}
             {one.acts.wrong(Place::Deck(id))}
             {one.acts.panel(Place::Deck(id))}

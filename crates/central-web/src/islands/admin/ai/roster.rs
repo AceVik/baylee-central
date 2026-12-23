@@ -9,7 +9,7 @@ use central_api::ranked::ai::AiBadge;
 use central_api::ranked::ai::setup::Problem;
 use leptos::prelude::*;
 
-use super::{count, decks, format_name, name_of, one, one_path};
+use super::{count, decks, elo_text, format_name, name_of, one, one_path};
 use crate::data::id_hex;
 use crate::islands::account::when;
 use crate::islands::chat::glyph;
@@ -154,12 +154,7 @@ fn rating(lang: Lang, format: Format, setup: &AiSetup) -> AnyView {
     let held = setup.ratings.iter().find(|rating| rating.format == format);
     let (elo, rank) = held.map_or_else(
         || ("–".to_owned(), words::ai_rating_none(lang).to_owned()),
-        |rating| {
-            (
-                words::number(lang, u64::from(rating.elo.unsigned_abs())),
-                rank_title(lang, rating.rank),
-            )
-        },
+        |rating| (elo_text(lang, rating.elo), rank_title(lang, rating.rank)),
     );
     // the mark says that the number was not only played for
     let by_hand = held.and_then(|rating| rating.by_hand).map(|_| {

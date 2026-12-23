@@ -28,7 +28,7 @@ ai-mind-typed = Un'altra, da scrivere
 ai-mind-fixed = Resta per sempre: il suo Elo, il suo storico e la sua etichetta sono nati con questa mente. Per un'altra mente, copia tutto il resto in un nuovo giocatore IA.
 ai-copy = Copia come nuova IA
 ai-copy-along = Prende con sé i mazzi di { $name } ({ $decks }), con nome ed Elo propri.
-ai-copy-rules = Vengono con sé anche il prompt e le regole per le sue modifiche.
+ai-copy-rules = Porta con sé anche il prompt e le regole per le sue modifiche.
 ai-create-conflict = Non è stato creato nulla. Un altro account ha questo tag, oppure il giocatore IA da copiare è cambiato o non c'è più. Lascia vuoto il tag per sorteggiarne uno, o ricarica la pagina.
 ai-open-new = Apri il nuovo giocatore IA
 
@@ -37,7 +37,10 @@ ai-ratings = Elo
 ai-ratings-help = Un Elo per formato, come per ogni giocatore. Anche ogni mazzo ha un proprio Elo, che una partita muove insieme a questo.
 ai-rating = Elo
 ai-rating-none = Non ancora giocato
-ai-rating-record = { $games } partite: { $wins } vinte, { $losses } perse, { $draws } pari
+ai-rating-record = { $games ->
+    [one] { $games } partita: vinte { $wins }, perse { $losses }, pari { $draws }
+   *[other] { $games } partite: vinte { $wins }, perse { $losses }, pari { $draws }
+}
 ai-rating-by-hand = impostato a mano a { $elo }, { $time }
 ai-set-by-hand = Impostato a mano
 ai-place = { $rank }, posto { $place } di { $players }
@@ -46,12 +49,9 @@ ai-start-elo-hint = Da 500 a 2.239 in ogni formato. Vuoto: comincia come un nuov
 ai-invalid-elo = L'Elo è un numero da 500 a 2.239. Master si raggiunge solo giocando.
 ai-rating-form = Impostare l'Elo a mano
 ai-rating-new = Nuovo Elo
-ai-rating-reason = Motivo
-ai-rating-reason-hint = Fino a 200 caratteri. Resta qui nello storico e nel registro di audit.
-ai-invalid-reason = Indica un motivo di massimo 200 caratteri, su una riga.
 ai-rating-set = Imposta l'Elo
 ai-rating-title = Impostare l'Elo in { $format } a { $elo }?
-ai-rating-text = Le sue partite, il suo bilancio e l'Elo dei suoi mazzi restano, e così ciò che le persone hanno vinto o perso contro di lui. Le partite di piazzamento mancanti decadono. La modifica appare qui e nel registro di audit come fatta a mano e non dà distintivi.
+ai-rating-text = Le sue partite, il suo bilancio e l'Elo dei suoi mazzi restano, e così ciò che le persone hanno vinto o perso contro di lui. Con meno di dieci partite in questo formato resta senza rango finché non le ha giocate. La modifica appare qui e nel registro di audit come fatta a mano e non dà distintivi.
 ai-rating-done = L'Elo è impostato.
 ai-rating-conflict = L'Elo non è stato impostato: il giocatore IA è attivo o ancora in partita. Disattivalo e aspetta che le sue partite finiscano.
 ai-rating-off-first = L'Elo si imposta a mano solo mentre il giocatore IA è disattivato.
@@ -61,14 +61,15 @@ ai-when = Quando
 ai-who = Chi
 ai-by-you = tu
 ai-by-model = il modello stesso
+ai-by-admin = un amministratore
 
 # Decks
 ai-decks = Mazzi
-ai-decks-help = Prima di ogni partita viene estratto a caso uno dei mazzi in sorteggio, tutti con la stessa probabilità e prima di conoscere l'avversario. Ogni mazzo supera prima lo stesso controllo del mazzo di una persona.
+ai-decks-help = Prima di ogni partita viene estratto a caso uno dei mazzi in sorteggio, tutti con la stessa probabilità e prima di conoscere l'avversario. Ogni mazzo supera prima lo stesso controllo del mazzo di una persona. Una partita in corso tiene il mazzo con cui è cominciata.
 ai-decks-runner = Qui non è impostato nessun mazzo, quindi gioca quelli sulla macchina del suo runner. Dal primo mazzo che aggiungi contano solo i mazzi qui.
 ai-decks-on-runner = Sulla macchina del suo runner
 ai-decks-checking = I suoi mazzi sono ancora in controllo, quindi non gioca ancora. Il runner li controlla appena legge questa configurazione.
-ai-decks-none-passed = Nessuno dei suoi mazzi può essere giocato, quindi resta disattivato. Metti in sorteggio un mazzo che ha superato il controllo, o correggine uno rifiutato.
+ai-decks-none-passed = Nessuno dei suoi mazzi può essere giocato. Metti in sorteggio un mazzo che ha superato il controllo, o correggine uno rifiutato.
 ai-decks-drawn = in sorteggio: { $decks }
 ai-decks-waiting = in controllo: { $decks }
 ai-decks-refused = rifiutati: { $decks }
@@ -81,15 +82,22 @@ ai-check-refused = Rifiutato
 ai-deck-in-draw = In sorteggio
 ai-deck-in-done = Il mazzo è in sorteggio.
 ai-deck-out-done = Il mazzo non è più in sorteggio. Resta qui con il suo Elo.
-ai-deck-cards = { $cards } carte
+ai-deck-cards = { $cards ->
+    [one] { $cards } carta
+   *[other] { $cards } carte
+}
 ai-deck-version = Versione { $version }
 ai-deck-by-model = modificato per ultimo dal modello stesso
 ai-deck-open = Carte e versioni
 ai-deck-remove-title = Rimuovere il mazzo «{ $name }»?
-ai-deck-remove-text = Nessuna partita lo estrae più. Le partite in cui è stato giocato conservano la sua lista e, se era l'ultimo mazzo qui, il giocatore IA torna ai mazzi sulla macchina del suo runner.
+ai-deck-remove-text = Nessuna partita lo estrae più; una in corso si gioca fino alla fine con esso. Le partite in cui è stato giocato conservano la sua lista e, se era l'ultimo mazzo qui, il giocatore IA torna ai mazzi sulla macchina del suo runner.
 ai-deck-removed = Il mazzo è rimosso.
 ai-deck-conflict = Non è stato modificato nulla: il mazzo è cambiato nel frattempo o non c'è più. È mostrato com'è ora.
-ai-section-commander = Commander
+ai-deck-gone-kept = Questo mazzo è stato rimosso nel frattempo. Ciò che hai scritto è qui come nuova lista.
+ai-deck-effect = Una partita in corso tiene il mazzo con cui è cominciata. Una lista modificata esce dal sorteggio finché il runner non l'ha controllata.
+ai-draw-effect = Vale dalla prossima partita. Una partita in corso tiene il mazzo con cui è cominciata.
+ai-problems = Che cosa ha trovato il controllo, in inglese:
+ai-section-commander = Comandante
 ai-section-main = Mazzo principale
 ai-section-side = Sideboard
 ai-add-open = Aggiungi mazzi
@@ -106,6 +114,7 @@ ai-ready-templates = Mazzi precostruiti
 ai-ready-none = Nessun runner ha ancora segnalato un mazzo pronto per { $format }. Incolla invece una lista.
 ai-pick-none = Scegli almeno un mazzo.
 ai-look = Guarda le carte di { $name }
+ai-look-failed = Non è stato possibile leggere le carte. Riprova.
 ai-other-none = Nessun altro giocatore IA ha qui un mazzo per { $format }.
 ai-other-deck = Il suo mazzo
 ai-other-hint = Diventa una copia a sé: una modifica successiva là non cambia nulla qui.
@@ -120,6 +129,7 @@ ai-list-line = La riga { $line } non si legge come una carta con il numero di co
 ai-list-whole = Questa lista è vuota o troppo lunga.
 ai-deck-full = Non tutti i mazzi sono stati aggiunti. Un giocatore IA tiene fino a 16 mazzi per formato, e un mazzo da copiare può essere sparito nel frattempo.
 ai-deck-add = Aggiungi il mazzo
+ai-add-effect = Un nuovo mazzo entra in sorteggio appena il runner lo ha controllato. Una partita in corso tiene il mazzo con cui è cominciata.
 ai-decks-add = Aggiungi { $decks } mazzi
 ai-deck-added = Il mazzo è aggiunto. Entra in sorteggio appena il runner lo ha controllato.
 ai-decks-added = I mazzi sono aggiunti. Ognuno entra in sorteggio appena il runner lo ha controllato.
@@ -131,6 +141,10 @@ ai-deck-restored = La versione precedente è tornata, come nuova versione.
 ai-in-force = In vigore
 ai-bring-back = Ripristina
 ai-versions = Versioni
+ai-newer-title = Qualcuno l'ha cambiato nel frattempo
+ai-newer-text = Ciò che hai scritto è ancora lì. Sotto c'è ciò che vale ora. Tieni il tuo per salvarlo sopra questa versione, oppure prendi questa versione.
+ai-newer-keep = Tieni il mio
+ai-newer-take = Prendi questa versione
 ai-close = Chiudi
 
 # A language model's prompt
@@ -141,8 +155,9 @@ ai-prompt-length = { $typed } caratteri su { $most }
 ai-prompt-invalid = Il prompt ha fino a 4.000 caratteri, a capo compresi, e nessun altro carattere di controllo.
 ai-prompt-same = Questo prompt è già in vigore.
 ai-prompt-save = Salva il prompt
+ai-prompt-effect = Vale dalla prossima partita. Una partita in corso tiene il prompt con cui è cominciata.
 ai-prompt-saved = Il prompt è salvato. Vale dalla prossima partita che il suo runner inizia.
-ai-prompt-conflict = Non è stato modificato nulla: qualcuno l'ha cambiato nel frattempo. La pagina mostra lo stato attuale e ciò che hai scritto è ancora nel campo.
+ai-prompt-conflict = Non è stato modificato nulla: qualcuno l'ha cambiato nel frattempo. Ciò che hai scritto è ancora lì.
 ai-prompt-none = Nessun prompt
 ai-prompt-take = Metti nel campo
 
@@ -150,7 +165,8 @@ ai-prompt-take = Metti nel campo
 ai-changes = Le sue modifiche ai mazzi
 ai-changes-lead = Tra una partita e l'altra il modello può modificare da sé i suoi mazzi, entro queste regole. Ogni modifica è una versione del mazzo con la sua nota, controllata come le altre, e puoi annullarla.
 ai-changes-on = Il modello può modificare i suoi mazzi
-ai-changes-today = Modificate oggi: { $cards } carte su { $most }.
+ai-changes-off = Il modello non può modificare i suoi mazzi.
+ai-changes-today = Carte modificate oggi: { $cards } su { $most }.
 ai-changes-cards = Carte al giorno
 ai-changes-cards-hint = Da 1 a 20 per tutti i suoi mazzi insieme. Una carta tolta e una messa sono una modifica.
 ai-changes-cards-invalid = «Carte al giorno» è un numero da 1 a 20.

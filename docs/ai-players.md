@@ -980,7 +980,7 @@ changes no existing row, column or grant.
 | `ai_runner_signins` | `SELECT, INSERT, DELETE` |
 | `ai_setups` (000076) | `SELECT, INSERT`; `UPDATE (revision, cards_per_day, colours, card_sets, forbidden, read_revision, read_at, problem, problem_at)` |
 | `ai_decks` (000076) | `SELECT, INSERT`; `UPDATE (name, version, in_draw, removed_at)`. A removed deck stays. |
-| `ai_deck_versions` (000076) | `SELECT, INSERT`; `UPDATE (checked_at, commitment, problems)`: the cards never change. |
+| `ai_deck_versions` (000076) | `SELECT, INSERT`; `UPDATE (checked_at, commitment, earlier, problems)`: the cards never change. |
 | `ai_guidance` (000076), `ai_rating_changes` (000077) | `SELECT, INSERT` |
 | `ai_offer_decks`, `ai_minds` (000076) | `SELECT, INSERT, DELETE` |
 | `ai_templates` (000076) | `SELECT, INSERT, DELETE`; `UPDATE (name, cards, seen_at)` |
@@ -1148,10 +1148,20 @@ when the offer is made, and again in the transaction whose match used it. So
 the deck is drawn before anybody knows the opponent, one draw serves one
 match, and the seat is bound to one commitment exactly as a person's is.
 Renewing an offer keeps the drawn deck while the set holds it: asking again
-never draws again. Fill-in and the carousel read the commitment as before,
-and an offer of one deck by an older runner stays valid. Central takes only
-commitments of versions in the draw that passed; another answer is
-`Conflict`, on which the runner reads the setup again.
+never draws again. Fill-in and the carousel read the commitment as before.
+Central takes only commitments of versions in the draw that passed, from an
+offer of a set and from an older runner's offer of one deck alike; another
+answer is `Conflict`, on which the runner reads the setup again. Where
+Central holds none of the AI's decks, its runner offers what it has.
+
+**A check again.** A runner checks a version anew when the host's card data
+change. A version then refused leaves the offers; its former commitments, the
+last eight, stay beside it (`ai_deck_versions.earlier`), so that a match that
+began with one still finds its list.
+
+**Ready-made decks** belong to the AI whose runner named them first: its
+runners keep them up to date, another's report of the same key changes
+nothing, and they go with that AI or 30 days after the last report.
 
 **What a deck starts at.** Deck ratings stay per deck, by the rule for
 everybody's (`docs/ranked.md`, "What a deck counts and where it starts"): a new
@@ -1175,9 +1185,16 @@ change (`ai_setups.read_revision`), and why an AI that is on makes no offers,
 from a closed list (`setup::Problem`): nothing of the machine reaches the
 page.
 
-**An older runner** never asks for a setup and plays as before; the page says
-that it does not read setups. **An older Central** refuses the question, and
-the runner plays its machine's decks.
+**An older runner** never asks for a setup. It plays its machine's decks as
+before while Central holds none for the AI; from the first deck here on its
+offers are refused and it plays nothing until it is updated, and the page says
+that its runner has not read the setup. **An older Central** refuses the
+question, and the runner plays its machine's decks.
+
+**Who changed it.** A deck, a version, a prompt and a rating set by hand name
+the administrator's account for as long as that account exists and for three
+years at most, as the audit does: a reference that empties itself, and the
+operator's daily sweep. No words of an administrator are kept beside them.
 
 ## 12. A rating set by hand
 
@@ -1202,7 +1219,7 @@ an AI's rating later, from 500 to 2,239: Master and above are only played for
   the cosmetics, passes such a write by (`central.rating_by_hand`, set for
   the one statement).
 - **It is seen.** `ai.rating_set` stands in the audit with the format and both
-  numbers, and the page shows every change with its reason and who made it.
+  numbers, and the page shows every change and who made it.
   An AI's own export does not exist: its session cannot ask for one (§2). An
   opponent's export holds their own receipts, which do not change.
 
@@ -1211,11 +1228,11 @@ an AI's rating later, from 500 to 2,239: Master and above are only played for
 What §11 and §12 add to the invariants above, and where each is held:
 
 1. **A match is played with a deck an administrator put in the draw and the
-   runner's check passed.** Both sides hold it: `OfferDecks` takes only
-   commitments of versions in force, in the draw and passed, in the
-   transaction that writes the offer, and the seat is bound to the drawn
-   commitment as before. A changed or removed deck withdraws the offer that
-   names it.
+   runner's check passed**, wherever Central holds the AI's decks. `Offer` and
+   `OfferDecks` ask the same question (`offers::allowed`): only commitments of
+   versions in force, in the draw and passed, in the transaction that writes
+   the offer; and the seat is bound to the drawn commitment as before. A
+   changed or removed deck withdraws the offer that names it.
 2. **Nobody chooses the deck for an opponent.** The draw stands before the
    pairing asks who it is. The runner cannot draw again by renewing, and a new
    draw follows each match, a void one included.
@@ -1233,17 +1250,36 @@ Checks, as run by the store suite (`cargo xtask postgres --ai-only`,
 `ai_setup.rs`) on PostgreSQL 18: creation with ratings, decks and prompt; the
 choice of a list, template and copy; a check of an older revision, a foreign
 deck and a second commitment refused; offers of unchecked, removed and
-foreign decks refused; an offer renewed thirty times keeps its deck, and the
+foreign decks refused, in a set and as an older runner's single deck; a
+version checked again and refused, still found by a match that began with it;
+a ready-made deck another runner reports; who changed a prompt gone with the
+account and after three years; an offer renewed thirty times keeps its deck, and the
 draws of many matches reach every deck; the day's limit, a stale version, a
 forbidden card; a change taken back; the bounds, a person's account, a
 switched-on AI and an unsettled match refused for a rating; a season carried
 over; no badge; a match played out, after which each AI moved from the Elo it was
 given and each deck from 1,750; the removal of an AI with all of it.
 
-Left: Central cannot check colours and sets, because it knows no card. A
-runner that lies about its check offers a deck the game host then refuses at
-the table, as for a person. Deck lists of AIs are kept in clear, unlike a
-person's library: they belong to nobody.
+**The page keeps what is typed.** It reads everything again after each change,
+and puts what it read into a field only where nothing is typed. A deck or a
+prompt is sent with the version it changes, so another's change in between is
+`Conflict`; the limits and the rules for own changes have no version, and the
+page reads them once more right before it sends them. Either way the other's
+version stands beside what is typed, and the administrator takes it or keeps
+their own and saves that over it. A closed deck keeps its text, a deck taken
+away in the meantime leaves it as a new list, and the browser asks before a page
+with unsaved text goes. What a change does to a match under way is said before
+it is saved.
+
+What the design leaves to others: colours and sets are held by the runner's
+check, because Central knows no card, and every deck is checked again by the
+game host at the table, as a person's is. Deck lists of AIs are kept in clear,
+unlike a person's library: they belong to nobody.
+
+Still to build: a key of the page's own for `Create` and `AddDeck`, so that a
+request sent twice makes one AI or one deck (today the page reads everything
+again after a lost answer and shows what is there); and a run of the previous
+binary's tests over the new schema.
 
 ## Where the concept and the code disagree
 

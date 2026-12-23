@@ -4,8 +4,10 @@
 -- before this migration never reads them, and an AI without a row here plays
 -- the decks on its runner's machine, as before.
 --
--- created_by, changed_by: account ids without a reference, as in the audit;
--- NULL is the operator, or the model itself where a version says so.
+-- created_by, changed_by: the administrator, for as long as that account
+-- exists and three years at most, as the audit keeps it (the operator's sweep
+-- clears them); NULL also for the operator, and for the model itself where a
+-- version says so.
 CREATE TABLE central_identity.ai_setups (
     account_id uuid PRIMARY KEY REFERENCES central_identity.ai_players(account_id) ON DELETE CASCADE,
     -- raised by every change, so that a runner sees whether it read the last
@@ -39,7 +41,7 @@ CREATE TABLE central_identity.ai_decks (
     version integer NOT NULL DEFAULT 1 CHECK (version > 0),
     in_draw boolean NOT NULL DEFAULT true,
     created_at timestamptz NOT NULL DEFAULT pg_catalog.clock_timestamp(),
-    created_by uuid,
+    created_by uuid REFERENCES central_identity.accounts(id) ON DELETE SET NULL,
     removed_at timestamptz
 );
 CREATE INDEX ai_decks_account ON central_identity.ai_decks(account_id, format) WHERE removed_at IS NULL;
@@ -55,11 +57,13 @@ CREATE TABLE central_identity.ai_deck_versions (
     -- cards moved against the version before
     moved integer NOT NULL CHECK (moved >= 0),
     author text NOT NULL CHECK (author IN ('administrator', 'model')),
-    changed_by uuid,
+    changed_by uuid REFERENCES central_identity.accounts(id) ON DELETE SET NULL,
     note text CHECK (pg_catalog.char_length(note) BETWEEN 1 AND 600 AND note !~ '[[:cntrl:]]'),
     created_at timestamptz NOT NULL DEFAULT pg_catalog.clock_timestamp(),
     checked_at timestamptz,
     commitment bytea CHECK (octet_length(commitment) = 32),
+    -- the last commitments it had before, for a match that began with one
+    earlier bytea[] NOT NULL DEFAULT '{}' CHECK (pg_catalog.cardinality(earlier) <= 8),
     problems jsonb CHECK (pg_catalog.jsonb_typeof(problems) = 'array'
         AND pg_catalog.jsonb_array_length(problems) BETWEEN 1 AND 8),
     PRIMARY KEY (deck_id, version),
@@ -67,8 +71,6 @@ CREATE TABLE central_identity.ai_deck_versions (
     CONSTRAINT ai_deck_checked CHECK (
         pg_catalog.num_nonnulls(commitment, problems) = CASE WHEN checked_at IS NULL THEN 0 ELSE 1 END)
 );
-CREATE INDEX ai_deck_versions_commitment ON central_identity.ai_deck_versions(commitment)
-    WHERE commitment IS NOT NULL;
 REVOKE ALL ON central_identity.ai_deck_versions FROM PUBLIC;
 
 -- The prompt for a language model, by version; the newest counts, and one
@@ -77,7 +79,7 @@ CREATE TABLE central_identity.ai_guidance (
     account_id uuid NOT NULL REFERENCES central_identity.ai_players(account_id) ON DELETE CASCADE,
     version integer NOT NULL CHECK (version > 0),
     body text CHECK (pg_catalog.char_length(body) BETWEEN 1 AND 4000),
-    changed_by uuid,
+    changed_by uuid REFERENCES central_identity.accounts(id) ON DELETE SET NULL,
     created_at timestamptz NOT NULL DEFAULT pg_catalog.clock_timestamp(),
     PRIMARY KEY (account_id, version)
 );
@@ -106,8 +108,9 @@ CREATE TABLE central_identity.ai_minds (
 );
 REVOKE ALL ON central_identity.ai_minds FROM PUBLIC;
 
--- Ready-made decks of the runners' build that passed the host's check. A
--- deck made from one is a copy of its own.
+-- Ready-made decks of the runners' build that passed the host's check, each
+-- kept by the AI whose runner named it first. A deck made from one is a copy
+-- of its own.
 CREATE TABLE central_identity.ai_templates (
     format text NOT NULL CHECK (format IN ('standard', 'highlander', 'commander')),
     source text NOT NULL CHECK (source IN ('house', 'template')),
@@ -115,6 +118,7 @@ CREATE TABLE central_identity.ai_templates (
     name text NOT NULL CHECK (pg_catalog.char_length(name) BETWEEN 1 AND 60 AND name !~ '[[:cntrl:]]'),
     cards jsonb NOT NULL CHECK (pg_catalog.jsonb_typeof(cards) = 'array'
         AND pg_catalog.jsonb_array_length(cards) BETWEEN 1 AND 250),
+    account_id uuid NOT NULL REFERENCES central_identity.ai_players(account_id) ON DELETE CASCADE,
     seen_at timestamptz NOT NULL DEFAULT pg_catalog.clock_timestamp(),
     PRIMARY KEY (format, source, key)
 );

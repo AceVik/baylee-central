@@ -34,6 +34,24 @@ pub fn valid_deck_name(name: &str) -> bool {
         && name.chars().all(crate::gateway::shown_char)
 }
 
+/// Whether `name` may be a card's name in a deck and in the rules of a
+/// model's changes: one bounded line that shows all of its characters, with
+/// single plain spaces, so that two names that look alike are one name.
+#[must_use]
+pub fn valid_card_name(name: &str) -> bool {
+    one_line(name, MAX_CARD_NAME_CHARS)
+        && single_spaces(name) == name
+        && name.chars().all(|c| {
+            crate::gateway::shown_char(c) && !matches!(c, '\u{200C}' | '\u{200D}' | '\u{00AD}')
+        })
+}
+
+/// `name` with one plain space for every run of white space: a page's text
+/// has no-break spaces where a card's name has none.
+fn single_spaces(name: &str) -> String {
+    name.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
 /// Whether `cards` is a list Central keeps: bounded rows, each name once a
 /// section, at least one card.
 #[must_use]
@@ -43,8 +61,7 @@ pub fn valid_cards(cards: &[DeckCard]) -> bool {
         && cards.iter().map(|c| u32::from(c.count)).sum::<u32>() <= MAX_COPIES
         && cards.iter().all(|card| {
             (1..=MAX_ROW_COUNT).contains(&card.count)
-                && one_line(&card.name, MAX_CARD_NAME_CHARS)
-                && card.name.trim() == card.name
+                && valid_card_name(&card.name)
                 && seen.insert((key(card.section), card.name.as_str()))
         })
 }
@@ -250,9 +267,8 @@ fn row_of(row: &str) -> Option<(u16, String)> {
         }
         (row[..digits].parse().ok()?, rest)
     };
-    let name = without_printing(rest.trim());
-    ((1..=MAX_ROW_COUNT).contains(&count) && one_line(name, MAX_CARD_NAME_CHARS))
-        .then(|| (count, name.to_owned()))
+    let name = single_spaces(without_printing(rest.trim()));
+    ((1..=MAX_ROW_COUNT).contains(&count) && valid_card_name(&name)).then_some((count, name))
 }
 
 /// The name without the printing an export puts behind it: a set code in
@@ -316,6 +332,8 @@ mod tests {
             parse("1 Erase (Not the Urza's Legacy One)").unwrap().cards[0].name,
             "Erase (Not the Urza's Legacy One)"
         );
+        // A page's no-break space is a space.
+        assert_eq!(parse("1 Sol\u{A0}Ring").unwrap().cards[0].name, "Sol Ring");
         // Equal rows of one section are one row.
         assert_eq!(
             parse("2 Island\n3 Island").unwrap().cards,
@@ -327,6 +345,11 @@ mod tests {
     fn a_text_that_is_no_list_names_its_line() {
         assert_eq!(parse("4 Island\n999 Swamp").unwrap_err().line, Some(2));
         assert_eq!(parse("4 Island\n0 Swamp").unwrap_err().line, Some(2));
+        assert_eq!(
+            parse("4 Island\n1 Sol\u{200B} Ring").unwrap_err().line,
+            Some(2),
+            "a character nobody sees"
+        );
         assert_eq!(parse("").unwrap_err().line, None);
         assert_eq!(parse("Deck\n# only a comment").unwrap_err().line, None);
         assert_eq!(parse(&"1 Island\n".repeat(5_000)).unwrap_err().line, None);
@@ -373,6 +396,11 @@ mod tests {
             vec![card(0, "Island", Section::Main)],
             vec![card(1, " Island", Section::Main)],
             vec![card(1, "Isl\nand", Section::Main)],
+            vec![card(1, "Isl\u{200B}and", Section::Main)],
+            vec![card(1, "Isl\u{200D}and", Section::Main)],
+            vec![card(1, "\u{202E}Island", Section::Main)],
+            vec![card(1, "Sol\u{A0}Ring", Section::Main)],
+            vec![card(1, "Sol  Ring", Section::Main)],
             vec![
                 card(1, "Island", Section::Main),
                 card(2, "Island", Section::Main),

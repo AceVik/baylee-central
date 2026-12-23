@@ -7,6 +7,7 @@ ai-drafts-field = What do you want?
 ai-drafts-goes = Your text goes to { $provider }, together with what is set here for the AI players. Requests left today: { $left }.
 ai-drafts-ask = Ask
 ai-drafts-working = The assistant is working…
+ai-drafts-secs = { $secs } s
 ai-drafts-stop = Stop
 ai-drafts-empty = Write what you want, in up to 8,000 characters.
 ai-drafts-failed = The assistant found no usable answer. Say it more precisely, or try again.

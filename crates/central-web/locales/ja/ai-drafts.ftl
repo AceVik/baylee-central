@@ -7,6 +7,7 @@ ai-drafts-field = ご希望の内容
 ai-drafts-goes = 入力した文章は、ここで設定されているAIプレイヤーの内容とともに{ $provider }へ送られます。本日の残り回数：{ $left }
 ai-drafts-ask = 聞く
 ai-drafts-working = アシスタントが作業中です…
+ai-drafts-secs = { $secs }秒
 ai-drafts-stop = 中止
 ai-drafts-empty = 希望する内容を8,000文字以内で書いてください。
 ai-drafts-failed = アシスタントは使える答えを出せませんでした。もう少し具体的に書くか、もう一度お試しください。

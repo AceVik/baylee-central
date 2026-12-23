@@ -151,7 +151,7 @@ const REQUIRED_GRANTS: &str = "WITH required(name, privileges, updatable) AS (VA
              ('ai_searches', ARRAY['SELECT','INSERT'], ARRAY['since','asked_at']),
              ('ai_setups', ARRAY['SELECT','INSERT'], ARRAY['revision','cards_per_day','colours','card_sets','forbidden','read_revision','read_at','problem','problem_at']),
              ('ai_decks', ARRAY['SELECT','INSERT'], ARRAY['name','version','in_draw','removed_at']),
-             ('ai_deck_versions', ARRAY['SELECT','INSERT'], ARRAY['checked_at','commitment','problems']),
+             ('ai_deck_versions', ARRAY['SELECT','INSERT'], ARRAY['checked_at','commitment','earlier','problems']),
              ('ai_guidance', ARRAY['SELECT','INSERT'], NULL),
              ('ai_rating_changes', ARRAY['SELECT','INSERT'], NULL),
              ('ai_offer_decks', ARRAY['SELECT','INSERT','DELETE'], NULL),

@@ -7,6 +7,7 @@ ai-drafts-field = O que você quer?
 ai-drafts-goes = Seu texto vai para { $provider }, junto com o que está definido aqui para os jogadores de IA. Pedidos restantes hoje: { $left }.
 ai-drafts-ask = Perguntar
 ai-drafts-working = O assistente está trabalhando…
+ai-drafts-secs = { $secs } s
 ai-drafts-stop = Parar
 ai-drafts-empty = Escreva o que quer, em até 8.000 caracteres.
 ai-drafts-failed = O assistente não encontrou uma resposta utilizável. Seja mais preciso ou tente de novo.
