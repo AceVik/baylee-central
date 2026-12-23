@@ -242,6 +242,14 @@ async fn standings(db: &DatabaseConnection, season: Uuid, me: Uuid, them: Uuid) 
         key(),
     )
     .await;
+    // Its variants have lost 45.
+    run_sql(
+        db,
+        "INSERT INTO central_identity.ranked_deck_lines(account_id,format,version,head,lost)
+         VALUES ($1,'standard',$2,$2,45)",
+        key(),
+    )
+    .await;
     run_sql(db,
         "INSERT INTO central_identity.ranked_champions(season_id,account_id,deck_format,version,place)
          VALUES ($1,$2,'standard',$3,42)",
@@ -382,6 +390,10 @@ fn mine_standing(all: &[(Table, Vec<Entry>)], f: &Fixture, public_id: [u8; 32]) 
         (60, 1561, Some(1500), true)
     );
     assert_eq!((deck.owed, deck.before_lift), (Some(120), Some(333)));
+    assert_eq!(
+        (deck.variant_of, deck.start, deck.variants_lost),
+        (None, None, Some(45))
+    );
     assert_eq!(deck.ratings.len(), 1);
     assert_eq!(deck.ratings[0].rank, rank(League::Champion, None, Some(42)));
     assert_eq!(deck.ratings[0].season_games, 12);

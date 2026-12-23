@@ -211,6 +211,16 @@ pub struct Deck {
     /// when it was not lifted.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub before_lift: Option<i32>,
+    /// The deck it is a variant of. Absent for a deck that is none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub variant_of: Option<[u8; 32]>,
+    /// Where a variant had started if none before it had lost.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub start: Option<i32>,
+    /// What the variants of this deck have lost and not won back. Absent when
+    /// that is nothing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub variants_lost: Option<i32>,
     /// The format's first reference of this account.
     pub initial: bool,
     /// Season of its first game.

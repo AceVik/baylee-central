@@ -4,6 +4,8 @@ use super::*;
 mod decks;
 #[path = "tests/placement_study.rs"]
 mod placement_study;
+#[path = "tests/variants.rs"]
+mod variants;
 
 const EPSILON: f64 = 1.0e-8;
 

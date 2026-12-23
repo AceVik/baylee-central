@@ -13,6 +13,7 @@ use sea_orm::{
 
 mod settlement;
 mod unranked;
+mod variants;
 
 fn field<T: TryGetable>(row: &QueryResult, name: &str) -> T {
     row.try_get("", name).unwrap()
@@ -300,6 +301,7 @@ pub(super) async fn run(
 
     rollover(&table).await;
     unranked::run(&table).await;
+    variants::run(&table).await;
     settlement::run(&table).await;
 }
 

@@ -117,6 +117,31 @@ A list that shares less than a quarter with everything the account has played in
 
 A list that shares at least three quarters with the one played last among such lists starts no higher than where that one stands. Otherwise exchanging one card took back every loss since the last edit.
 
+### What variants lose
+
+A list that shares at least half with the version it is priced from is a **variant** of that deck. A variant of a variant belongs to the same deck. From migration 000079 on:
+
+- **The original keeps its rating.** No result of a variant moves it.
+- What a deck's variants lose is taken off the start of its next variant, whichever list was played in between. Only points below a variant's own start count.
+- A variant that wins takes those points back. Once they are back, nothing is carried on; the rule that a new list starts no higher than the similar one played last still holds. What a variant wins beyond its start is its own.
+- A deck rebuilt by more than half is no variant. It carries nothing and has variants of its own.
+- A list between two decks is a variant of the one it is priced from. Where a list comes from (a template, an import, an earlier copy) makes no difference: only the cards are compared, and only with lists the account has played in the format.
+- For the opponent the carried points are results and no edit deduction, so it does not count them back.
+
+The preview before a match shows the start, and its deduction includes the carried points. A list first played before the migration is nobody's variant. `ranked_deck_lines` keeps which deck a list is a variant of, where it had started without the losses before it, and what the deck's variants have lost.
+
+| One of 75 cards changed, equal pilots, rivals at 1,500 | Elo | Carried on |
+| --- | ---: | ---: |
+| The original | 1,500 | 0 |
+| First variant starts | 1,496 | 0 |
+| It loses five games | 1,441 | 55 |
+| The original, played again | 1,500 | 55 |
+| Second variant starts | 1,441 | 55 |
+| It wins five games | 1,507 | 0 |
+| Third variant starts | 1,496 | 0 |
+
+### Starts by example
+
 | From a 1,500 deck | Copies compared | Starts at |
 | --- | ---: | ---: |
 | 1 of 75 cards exchanged | 75 | 1,496 |
@@ -166,7 +191,7 @@ An operator names, ends and opens seasons in SQL (`central_identity.ranked_seaso
 
 The authority receives account and opponent identifiers, timestamps, match/host identifiers, deck commitments, normalized card-identity digests and copy counts, confirmed outcomes and rating history. Normalized identities are derived from public card data and can be compared by the authority. Personal notes, reorderable cosmetics, encrypted library objects and seat tokens have no field in the public ranked protocol, and neither has a deck's name, with one exception that the operator must switch on: the title a player shows the opponent [at the table](#a-deck-at-the-table), which no rating row, board, receipt or export carries. Ranked account rows reference the account with erasure cascades. For the administrative procedure see [gateway verification](gateway-registry.md).
 
-Central keeps ratings, deck versions with what they owe of an edit and what they were before the [lift](#the-lift-of-the-decks-that-began-at-150), receipts, matches, badges, cosmetic unlocks and Champion places until the account is deleted. Administrators read the finished matches, with each player's result and Elo change, on the website ([administration](administration.md#ranked-games-18-december-2026)); never a deck, a commitment or a replica. Queue tickets are the exception. The operator's daily sweep (`--sweep-stdin`) deletes a ticket 24 hours after its waiting ended, or 24 hours after its match ended when it had one (`CLOSED_TICKET_HOURS`). It deletes in batches of 4,096 until a batch comes back short. Central marks a ticket closed only on its account's next queue request. The sweep therefore goes by those times, not by the mark: a ticket still marked waiting a day after its four minutes, or still marked assigned a day after its match ended, is deleted too. A ticket whose match is still reserved or playing stays. A day is far longer than anything that still reads an ended ticket:
+Central keeps ratings, deck versions with what they owe of an edit, what their variants have lost and what they were before the [lift](#the-lift-of-the-decks-that-began-at-150), receipts, matches, badges, cosmetic unlocks and Champion places until the account is deleted. Administrators read the finished matches, with each player's result and Elo change, on the website ([administration](administration.md#ranked-games-18-december-2026)); never a deck, a commitment or a replica. Queue tickets are the exception. The operator's daily sweep (`--sweep-stdin`) deletes a ticket 24 hours after its waiting ended, or 24 hours after its match ended when it had one (`CLOSED_TICKET_HOURS`). It deletes in batches of 4,096 until a batch comes back short. Central marks a ticket closed only on its account's next queue request. The sweep therefore goes by those times, not by the mark: a ticket still marked waiting a day after its four minutes, or still marked assigned a day after its match ended, is deleted too. A ticket whose match is still reserved or playing stays. A day is far longer than anything that still reads an ended ticket:
 
 - the admission cap of 24 tickets an hour, which counts the last hour's tickets;
 - the sparse-queue check, which counts the last two minutes';
@@ -182,7 +207,7 @@ Nothing settles from an ended ticket. A match's consent check reads its tickets 
 | Dataset | Key, page | Contents |
 | --- | --- | --- |
 | `seasons` | season ID, 8 | Season metadata. For each format the stored player rating: career games, wins, losses and draws; rank (Unranked before ten games, without the boards' inactivity clamp); Elo and queue Elo; the rating model's score, placement estimate and upset allowance in thousandths of a point; first and last game. Also the season's badge peaks and its Champion place, with the deck's public ID when a deck earned it. |
-| `decks` | public deck ID, 6 | Each rated version with its format, card-identity digests and combined copies, total copies, Elo, reference Elo, what it still owes of an edit and its Elo before the lift where it has them, initial-reference flag and first season. Per season: career counts, season games, rank, Elo, first and last game. |
+| `decks` | public deck ID, 6 | Each rated version with its format, card-identity digests and combined copies, total copies, Elo, reference Elo, what it still owes of an edit, the deck it is a variant of with its start, what its variants have lost and its Elo before the lift where it has them, initial-reference flag and first season. Per season: career counts, season games, rank, Elo, first and last game. |
 | `receipts` | match ID, 30 | Format, settlement time, won/lost/drawn, the opponent's public account ID, Elo after the game and its change, player rank before and after, and the played deck's settlement. |
 | `matches` | match ID, 30 | Season, format, this account's seat, own deck commitment and claim, host ID and origin, state, engine game ID, own result, reservation and end. Also this seat's own decisions about the named operators: host, origin, epoch, approved or declined, and the accepted terms version. |
 | `tickets` | request key, 30 | Every ticket Central still keeps: season, format, own deck commitment, queue Elo, protection choice, state, match ID, admission and end of waiting. |

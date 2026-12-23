@@ -102,8 +102,19 @@ pub(super) struct Standing {
     version: Vec<u8>,
     elo: i32,
     owed: i32,
+    variant: Option<Variant>,
     career: Career,
     season_games: i32,
+}
+
+/// The deck a version is a variant of.
+struct Variant {
+    /// The version that deck's line began with.
+    of: Vec<u8>,
+    /// Where this one had started if no variant before it had lost.
+    start: i32,
+    /// What the line's variants have lost and not won back.
+    lost: i32,
 }
 
 impl Standing {
@@ -122,7 +133,7 @@ async fn register(
     game: &Fixture,
     seat: usize,
     pool: &Pool,
-) -> Result<rules::Deck, Error> {
+) -> Result<(rules::Deck, Option<Variant>), Error> {
     let relatives = valuation::relatives(tx, game.accounts[seat], &game.format, pool, None).await?;
     let entry = rules::enter(&relatives);
     // A deck that starts a family is its reference from the first game on; an
@@ -144,7 +155,55 @@ async fn register(
         )
         .await?;
     }
-    Ok(entry.deck)
+    let variant = entry.variant.map(|variant| Variant {
+        of: variant.of.to_vec(),
+        start: variant.start,
+        lost: relatives
+            .iter()
+            .find(|relative| relative.line.head == variant.of)
+            .map_or(0, |relative| relative.line.lost),
+    });
+    if let Some(variant) = &variant {
+        tx.execute_raw(statement(
+            "INSERT INTO central_identity.ranked_deck_lines(account_id,format,version,head,start)
+             VALUES ($1,$2,$3,$4,$5)",
+            vec![
+                game.accounts[seat].into(),
+                game.format.as_str().into(),
+                pool.version.clone().into(),
+                variant.of.clone().into(),
+                variant.start.into(),
+            ],
+        ))
+        .await
+        .map_err(unavailable)?;
+    }
+    Ok((entry.deck, variant))
+}
+
+/// What the variants of a deck have lost and not won back, kept with the
+/// version its line began with.
+async fn carry(
+    tx: &DatabaseTransaction,
+    game: &Fixture,
+    seat: usize,
+    variant: &Variant,
+    lost: i32,
+) -> Result<(), Error> {
+    tx.execute_raw(statement(
+        "INSERT INTO central_identity.ranked_deck_lines(account_id,format,version,head,lost)
+         VALUES ($1,$2,$3,$3,$4)
+         ON CONFLICT(account_id,format,version) DO UPDATE SET lost=EXCLUDED.lost",
+        vec![
+            game.accounts[seat].into(),
+            game.format.as_str().into(),
+            variant.of.clone().into(),
+            lost.into(),
+        ],
+    ))
+    .await
+    .map_err(unavailable)?;
+    Ok(())
 }
 
 /// What a version still owes of its edit deduction. Without a row it owes nothing.
@@ -184,6 +243,15 @@ pub(super) async fn load(
             version: pool.version,
             elo: get(&row, "current_elo")?,
             owed: get(&row, "owed")?,
+            variant: get::<Option<Vec<u8>>>(&row, "head")?
+                .map(|of| {
+                    Ok::<_, Error>(Variant {
+                        of,
+                        start: get(&row, "start")?,
+                        lost: get(&row, "lost")?,
+                    })
+                })
+                .transpose()?,
             career: Career::deck(&row)?,
             season_games: if same_season {
                 get(&row, "season_games")?
@@ -192,11 +260,12 @@ pub(super) async fn load(
             },
         });
     }
-    let start = register(tx, game, seat, &pool).await?;
+    let (start, variant) = register(tx, game, seat, &pool).await?;
     Ok(Standing {
         version: pool.version,
         elo: start.elo,
         owed: start.owed,
+        variant,
         career: Career {
             credit: i16::try_from(start.progress).map_err(unavailable)?,
             ..Career::fresh(game.now)
@@ -270,6 +339,12 @@ pub(super) async fn save(
             next.owed,
         )
         .await?;
+    }
+    if let Some(variant) = &deck.variant {
+        let lost = rules::lost_after(variant.lost, variant.start, deck.elo, elo);
+        if lost != variant.lost {
+            carry(tx, game, seat, variant, lost).await?;
+        }
     }
     Ok(super::api::DeckResult {
         before,

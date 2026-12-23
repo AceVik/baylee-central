@@ -2,7 +2,7 @@
 
 use super::*;
 
-fn placed(elo: i32) -> Deck {
+pub(super) fn placed(elo: i32) -> Deck {
     unranked(elo, 10)
 }
 
@@ -99,7 +99,7 @@ fn an_unranked_deck_moves_by_its_own_result_against_the_deck_it_met() {
 }
 
 /// A version of the account's, compared with the new list.
-fn version(id: u8, elo: i32, shared: i32, copies: i32) -> Relative<u8> {
+pub(super) fn version(id: u8, elo: i32, shared: i32, copies: i32) -> Relative<u8> {
     Relative {
         id,
         root: None,
@@ -108,10 +108,15 @@ fn version(id: u8, elo: i32, shared: i32, copies: i32) -> Relative<u8> {
         played: 0,
         shared,
         copies,
+        line: Line {
+            head: id,
+            lost: 0,
+            behind: 0,
+        },
     }
 }
 
-fn edit_of(root: u8, version: Relative<u8>) -> Relative<u8> {
+pub(super) fn edit_of(root: u8, version: Relative<u8>) -> Relative<u8> {
     Relative {
         root: Some(root),
         anchor: None,
@@ -189,6 +194,7 @@ fn a_list_that_shares_less_than_a_quarter_is_a_new_deck() {
         deck: unranked(UNRANKED_DECK, 0),
         root: None,
         edit: None,
+        variant: None,
     };
     assert_eq!(enter::<u8>(&[]), new);
     assert_eq!(enter(&[version(1, 1900, 24, 100)]), new);

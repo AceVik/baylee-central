@@ -3,7 +3,7 @@
 //! the new decks they were, and where the rule of 22.12.2026 would have
 //! brought them by the same results.
 
-use super::super::rules::{self, Deck, Outcome, PLACED_AFTER, Relative};
+use super::super::rules::{self, Deck, Line, Outcome, PLACED_AFTER, Relative};
 use std::collections::BTreeMap;
 
 /// One account's decks of the format.
@@ -218,6 +218,12 @@ impl<'a> Book<'a> {
                     played: state.played,
                     shared,
                     copies,
+                    // A deck that is lifted was first played before variants carried losses.
+                    line: Line {
+                        head: id,
+                        lost: 0,
+                        behind: 0,
+                    },
                 })
             })
             .collect();

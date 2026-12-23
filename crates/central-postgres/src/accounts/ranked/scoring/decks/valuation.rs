@@ -11,11 +11,15 @@ pub(super) async fn known(
 ) -> Result<Option<QueryResult>, Error> {
     db.query_one_raw(statement(
         // A version's own row holds the rating; its latest season the record.
-        "SELECT d.*,v.elo AS current_elo,COALESCE(o.owed,0) AS owed FROM central_identity.ranked_deck_ratings d
+        "SELECT d.*,v.elo AS current_elo,COALESCE(o.owed,0) AS owed,
+             CASE WHEN l.start IS NOT NULL THEN l.head END AS head,l.start,COALESCE(h.lost,0) AS lost
+         FROM central_identity.ranked_deck_ratings d
          JOIN central_identity.ranked_deck_versions v USING (account_id,format,version)
          LEFT JOIN central_identity.ranked_deck_deductions o USING (account_id,format,version)
-         WHERE account_id=$1 AND format=$2 AND version=$3
-         ORDER BY last_at DESC,season_id DESC LIMIT 1",
+         LEFT JOIN central_identity.ranked_deck_lines l USING (account_id,format,version)
+         LEFT JOIN central_identity.ranked_deck_lines h ON (h.account_id,h.format,h.version)=(l.account_id,l.format,l.head)
+         WHERE d.account_id=$1 AND d.format=$2 AND d.version=$3
+         ORDER BY d.last_at DESC,d.season_id DESC LIMIT 1",
         vec![account.into(), format.into(), pool.version.clone().into()],
     ))
     .await
@@ -41,9 +45,12 @@ pub(super) async fn relatives(
     db.query_all_raw(statement(
         "SELECT v.version,v.placement_root,v.elo,COALESCE(o.owed,0) AS owed,CASE WHEN cut.version IS NULL THEN v.anchor ELSE v.elo END AS anchor,
              record.progress,record.played,overlap.shared,
-             GREATEST($4::integer,v.copies-basic.copies) AS copies
+             GREATEST($4::integer,v.copies-basic.copies) AS copies,
+             COALESCE(l.head,v.version) AS head,COALESCE(h.lost,0) AS lost,GREATEST(0,COALESCE(l.start-v.elo,0)) AS behind
          FROM central_identity.ranked_deck_versions v
          LEFT JOIN central_identity.ranked_deck_deductions o USING (account_id,format,version)
+         LEFT JOIN central_identity.ranked_deck_lines l USING (account_id,format,version)
+         LEFT JOIN central_identity.ranked_deck_lines h ON (h.account_id,h.format,h.version)=(l.account_id,l.format,l.head)
          LEFT JOIN central_identity.ranked_deck_ratings cut ON cut.season_id=$5 AND cut.season_games>=40
              AND (cut.account_id,cut.format,cut.version)=(v.account_id,v.format,v.version)
          CROSS JOIN LATERAL (
@@ -91,6 +98,11 @@ fn relative(row: &QueryResult) -> Result<rules::Relative<Version>, Error> {
         played: get(row, "played")?,
         shared: get(row, "shared")?,
         copies: get(row, "copies")?,
+        line: rules::Line {
+            head: version(get(row, "head")?)?,
+            lost: get(row, "lost")?,
+            behind: get(row, "behind")?,
+        },
     })
 }
 

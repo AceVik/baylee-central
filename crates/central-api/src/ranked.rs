@@ -303,7 +303,8 @@ pub struct DeckPreview {
     pub source: PreviewSource,
     /// Current or inherited deck rating before any further result.
     pub elo: i32,
-    /// Points deducted from the selected stable reference for these edits.
+    /// Points deducted from the selected reference: for these edits, and for
+    /// what earlier variants of the deck have lost and not won back.
     pub edit_loss: i32,
     /// Current published rank of this composition.
     pub rank: Rank,

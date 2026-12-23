@@ -172,6 +172,8 @@ GRANT SELECT, INSERT, UPDATE (elo, queue_elo, score, placement, allowance, games
 GRANT SELECT, INSERT, UPDATE (elo, anchor) ON central_identity.ranked_deck_versions TO central_runtime;
 -- The edit deduction a deck still owes (migration 000075).
 GRANT SELECT, INSERT, UPDATE (owed) ON central_identity.ranked_deck_deductions TO central_runtime;
+-- What the variants of a deck have lost (migration 000079).
+GRANT SELECT, INSERT, UPDATE (lost) ON central_identity.ranked_deck_lines TO central_runtime;
 -- What a deck was before the operator's lift, for its owner's export.
 GRANT SELECT ON central_identity.ranked_deck_lifts TO central_runtime;
 GRANT SELECT, INSERT (match_id,standby_id,standby_epoch,compatibility),

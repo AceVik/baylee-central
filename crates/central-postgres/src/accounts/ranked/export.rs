@@ -329,11 +329,14 @@ async fn decks(
     let rows = db
         .query_all_raw(statement(
             "SELECT v.public_id,v.format,v.cards::text AS cards,v.copies,v.elo,v.anchor,v.initial_pool,v.first_season,
-             NULLIF(o.owed,0) AS owed,l.elo_before
+             NULLIF(o.owed,0) AS owed,l.elo_before,head.public_id AS variant_of,line.start,NULLIF(line.lost,0) AS lost
              FROM central_identity.ranked_deck_versions v
              LEFT JOIN central_identity.ranked_deck_deductions o USING (account_id,format,version)
              LEFT JOIN central_identity.ranked_deck_lifts l USING (account_id,format,version)
-             WHERE account_id=$1 AND ($2::bytea IS NULL OR v.public_id>$2)
+             LEFT JOIN central_identity.ranked_deck_lines line USING (account_id,format,version)
+             LEFT JOIN central_identity.ranked_deck_versions head ON line.start IS NOT NULL
+                 AND (head.account_id,head.format,head.version)=(line.account_id,line.format,line.head)
+             WHERE v.account_id=$1 AND ($2::bytea IS NULL OR v.public_id>$2)
              ORDER BY v.public_id LIMIT $3",
             vec![me.into(), after.clone().into(), limit(Table::Decks).into()],
         ))
@@ -353,6 +356,11 @@ async fn decks(
                 anchor: column(row, "anchor")?,
                 owed: column(row, "owed")?,
                 before_lift: column(row, "elo_before")?,
+                variant_of: column::<Option<Vec<u8>>>(row, "variant_of")?
+                    .map(|deck| deck.try_into().map_err(|_| Error::Unavailable))
+                    .transpose()?,
+                start: column(row, "start")?,
+                variants_lost: column(row, "lost")?,
                 initial: column(row, "initial_pool")?,
                 first_season: id(row, "first_season")?,
                 ratings: Vec::new(),

@@ -5,7 +5,7 @@ use super::{Outcome, PoolEntry, PreviewSource, Table, Uuid};
 use sha2::{Digest, Sha256};
 
 /// A list of these cards, in the canonical order a client sends.
-fn list(cards: &[([u8; 32], u16)]) -> Vec<PoolEntry> {
+pub(super) fn list(cards: &[([u8; 32], u16)]) -> Vec<PoolEntry> {
     let mut pool: Vec<_> = cards
         .iter()
         .map(|&(card, copies)| PoolEntry { card, copies })
@@ -25,7 +25,11 @@ fn basic(oracle: u128) -> [u8; 32] {
 
 /// Play one match and hold both receipts against both previews: the rating
 /// and rank before it, and the progress after it.
-async fn as_previewed(table: &Table<'_>, pools: [Vec<PoolEntry>; 2], outcome: Outcome) -> [i32; 2] {
+pub(super) async fn as_previewed(
+    table: &Table<'_>,
+    pools: [Vec<PoolEntry>; 2],
+    outcome: Outcome,
+) -> [i32; 2] {
     let previews = [
         table.preview_pool(0, pools[0].clone()).await,
         table.preview_pool(1, pools[1].clone()).await,

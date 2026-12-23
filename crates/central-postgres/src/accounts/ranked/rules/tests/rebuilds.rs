@@ -3,7 +3,7 @@
 //! fresh list each time.
 
 use super::{
-    Deck, Outcome, Player, Relative, UNRANKED_DECK, deck_after_match, enter, player, rounded,
+    Deck, Line, Outcome, Player, Relative, UNRANKED_DECK, deck_after_match, enter, player, rounded,
     settle,
 };
 
@@ -38,6 +38,12 @@ impl Side {
             played,
             shared: 75 - changed,
             copies: 75,
+            // More than half is exchanged: every list is a deck of its own.
+            line: Line {
+                head: id,
+                lost: 0,
+                behind: 0,
+            },
         };
         let mut known = vec![relative(0, self.placed, self.played[0])];
         known.extend(self.fresh.map(|deck| relative(1_u8, deck, self.played[1])));
