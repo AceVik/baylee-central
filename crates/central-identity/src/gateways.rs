@@ -224,8 +224,9 @@ impl IdentityService {
                 }
                 self.gateway_token(&gateway, purpose, None, bearer).await
             }
-            // Decided with the grant (docs/gateway-registry.md); nobody gets one before.
-            Request::GatewayActToken { .. } => Err(Error::Rejected),
+            Request::GatewayActToken { gateway, act, game } => {
+                self.gateway_act_token(&gateway, act, game, bearer).await
+            }
             Request::RankedToken { gateway, fence } => {
                 self.gateway_token(
                     &gateway,

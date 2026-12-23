@@ -9777,3 +9777,39 @@ type check, emitted-script comparison and lint. The full gate,
 pull request. What was not done: no source audit of the moved packages.
 These passes are by the implementing agent and are not an independent
 audit.
+
+## A token for one act of an administrator (23 December 2026)
+
+Design pass. An administrator of a gateway may follow a running game there or
+end it. The gateway asks Central for each act, and what answers is one token
+for one act on one game ([gateway registry](gateway-registry.md#session-tokens)).
+Trust boundaries: the asker's native session, the gateway that reads the
+token, and Central, which alone knows who sits at a ranked table. What must
+hold:
+
+- the right is the `admin` token's, asked for again at each act, by the same
+  code in the same transaction and under the same session lock;
+- a player of a ranked match gets no act on its game, whatever the match's
+  state and lease, at whatever gateway they ask;
+- a match is named only to the gateway that hosts it now, by its row and not
+  by its origin alone, since an origin can be registered anew;
+- the token stands for no session, and a session's token for no act;
+- a revocation of the session reaches its acts. So the token names the `sid`
+  that administers there already. None is made for an act: the gateway has no
+  session to compare a new one with, and a removal that commits beside the
+  grant could miss a row it never saw, but not one that was there before;
+- no other token changes, and a gateway from before refuses this one.
+
+Implementation pass. `gateway_grant_scoped` and `gateway_act_grant` share the
+step that finds the asker and their right (`asker`); the first one's
+conditions moved there unchanged. The match is looked up by its game alone
+and judged after the right. `GatewayClaims::well_formed` ties the purpose, the
+claim, the UUID versions, the absent personal claims and the 60 seconds
+together, so the signer and every verifier refuse the same tokens. The
+request is a variant of its own and is named in every classification: a
+session's, the native listener's, behind Central's terms, in the control
+budget, refused to an AI player. No migration, no new package.
+
+Adversarial pass: ADVERSARIAL_PENDING
+
+These passes are by the implementing agent and are not an independent audit.

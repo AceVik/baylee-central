@@ -5,12 +5,16 @@
 //! nothing either: [`credential_operation`] keeps the two kinds of bearer apart, so a
 //! capability copied out of a token, presented bare, is refused like any other wrong bearer.
 use super::{Error, IdentityService, Place, Request, Response, Token, verified};
-use central_api::{SignedToken, wire::GatewayPurpose};
-use central_crypto::jwt::{
-    self, CENTRAL_TOKEN_SECONDS, CentralClaims, Expected, GATEWAY_TOKEN_SECONDS, GatewayClaims,
-    KeySet, Kind, PublicKey, Purpose, REVOCATION_SECONDS, RevocationClaims, SigningKey, TermsClaim,
+use central_api::{
+    SignedToken,
+    wire::{GatewayAct, GatewayPurpose},
 };
-use central_postgres::GatewayGrant;
+use central_crypto::jwt::{
+    self, Act, ActClaim, CENTRAL_TOKEN_SECONDS, CentralClaims, Expected, GATEWAY_ACT_SECONDS,
+    GATEWAY_TOKEN_SECONDS, GatewayClaims, KeySet, Kind, PublicKey, Purpose, REVOCATION_SECONDS,
+    RevocationClaims, SigningKey, TermsClaim,
+};
+use central_postgres::{GatewayActGrant, GatewayGrant};
 use std::{
     fmt::Write as _,
     time::{Instant, SystemTime, UNIX_EPOCH},
@@ -323,6 +327,53 @@ impl IdentityService {
         signed(token)
     }
 
+    /// What every token for the gateway at `audience` says: whose it is, the session it
+    /// names and its life, `seconds` and never past the session's cap.
+    fn gateway_claims(
+        &self,
+        audience: &str,
+        purpose: Purpose,
+        account: [u8; 16],
+        sid: [u8; 16],
+        seconds: i64,
+        cap: i64,
+    ) -> Result<GatewayClaims, Error> {
+        let time = now()?;
+        let exp = (time + seconds).min(cap);
+        if exp <= time {
+            return Err(Error::Rejected);
+        }
+        Ok(GatewayClaims {
+            iss: self.origin.clone(),
+            aud: audience.to_owned(),
+            sub: subject(account),
+            sid: hex(&sid),
+            jti: hex(&random_id()?),
+            iat: time,
+            nbf: time,
+            exp,
+            purpose,
+            ranked_match: None,
+            ranked_generation: None,
+            name: None,
+            tag: None,
+            legacy_id: None,
+            legacy_deck_source: None,
+            terms: None,
+            act: None,
+        })
+    }
+
+    /// The signed token and its end in Unix seconds.
+    fn signed_claims(&self, claims: &GatewayClaims) -> Result<(SignedToken, i64), Error> {
+        let token = self
+            .tokens
+            .signing
+            .sign(claims)
+            .map_err(|_| Error::Rejected)?;
+        Ok((signed(token)?, claims.exp))
+    }
+
     /// A token for the gateway a client asked for, and its end in Unix seconds. `audience`
     /// is that origin as asked for.
     pub(super) fn signed_grant(
@@ -331,25 +382,12 @@ impl IdentityService {
         purpose: GatewayPurpose,
         grant: GatewayGrant,
     ) -> Result<(SignedToken, i64), Error> {
-        let time = now()?;
-        let exp = (time + GATEWAY_TOKEN_SECONDS).min(grant.cap);
-        if exp <= time {
-            return Err(Error::Rejected);
-        }
-        let claims = GatewayClaims {
-            iss: self.origin.clone(),
-            aud: audience.to_owned(),
-            sub: subject(grant.account),
-            sid: hex(&grant.sid),
-            jti: hex(&random_id()?),
-            iat: time,
-            nbf: time,
-            exp,
-            purpose: match purpose {
-                GatewayPurpose::Admit => Purpose::Admit,
-                GatewayPurpose::Admin => Purpose::Admin,
-                GatewayPurpose::Ranked => Purpose::Ranked,
-            },
+        let purpose = match purpose {
+            GatewayPurpose::Admit => Purpose::Admit,
+            GatewayPurpose::Admin => Purpose::Admin,
+            GatewayPurpose::Ranked => Purpose::Ranked,
+        };
+        self.signed_claims(&GatewayClaims {
             ranked_match: grant.ranked_match,
             ranked_generation: grant.ranked_generation,
             name: grant.display_name,
@@ -360,15 +398,41 @@ impl IdentityService {
                 version: terms.version,
                 digest: hex(&terms.digest),
             }),
-            act: None,
+            ..self.gateway_claims(
+                audience,
+                purpose,
+                grant.account,
+                grant.sid,
+                GATEWAY_TOKEN_SECONDS,
+                grant.cap,
+            )?
+        })
+    }
+
+    /// A token for one act of an administrator on `game`, and its end in Unix seconds.
+    fn signed_act(
+        &self,
+        audience: &str,
+        act: GatewayAct,
+        game: [u8; 16],
+        grant: &GatewayActGrant,
+    ) -> Result<(SignedToken, i64), Error> {
+        let act = match act {
+            GatewayAct::Close => Act::Close,
+            GatewayAct::Watch => Act::Watch,
         };
-        let token = signed(
-            self.tokens
-                .signing
-                .sign(&claims)
-                .map_err(|_| Error::Rejected)?,
-        )?;
-        Ok((token, exp))
+        self.signed_claims(&GatewayClaims {
+            ranked_match: grant.ranked_match,
+            act: Some(ActClaim { act, game }),
+            ..self.gateway_claims(
+                audience,
+                Purpose::AdminAct,
+                grant.account,
+                grant.sid,
+                GATEWAY_ACT_SECONDS,
+                grant.cap,
+            )?
+        })
     }
 
     /// Issue or refresh a client's token for one gateway.
@@ -394,6 +458,27 @@ impl IdentityService {
             return Err(Error::Conflict);
         }
         let (token, expires_at) = self.signed_grant(gateway, purpose, grant)?;
+        Ok(Response::GatewayToken { token, expires_at })
+    }
+
+    /// Issue a token for one act on one game at a gateway its asker administers. It names
+    /// the session that administers there already and never stands for one.
+    pub(super) async fn gateway_act_token(
+        &self,
+        gateway: &str,
+        act: GatewayAct,
+        game: [u8; 16],
+        bearer: Option<&Token>,
+    ) -> Result<Response, Error> {
+        let session = bearer.ok_or(Error::Rejected)?;
+        let official = self.is_official(gateway);
+        let own = [gateway.to_owned()];
+        let set: &[String] = if official { &self.official } else { &own };
+        let grant = self
+            .store
+            .gateway_act_grant(session, set, !official, game)
+            .await?;
+        let (token, expires_at) = self.signed_act(gateway, act, game, &grant)?;
         Ok(Response::GatewayToken { token, expires_at })
     }
 

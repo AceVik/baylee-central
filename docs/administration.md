@@ -97,6 +97,15 @@ gateway is refused with `Conflict` while its account plays a ranked match: the
 host sees a ranked player under a name made for the match and could not tell
 that the administrator who asks to follow or end it is one of the two players.
 
+**One token, one act, one game** (23.12.2026). To follow a running game unseen
+or to end it, an administrator of any gateway, registered or official, gets a
+token for that act on that game (`GatewayActToken`,
+[gateway registry](gateway-registry.md#session-tokens)). The right is asked for
+at each act, in the transaction that grants it. Nobody gets one for a game of a
+ranked match they are a player of, in any state of the match; for another ranked
+match of that gateway the token names Central's match. The website has no such
+request.
+
 **The first administrator** is appointed by the operator:
 `central-service --appoint-admin-stdin` with `{"database": {…the migrator
 login…}, "username": "…"}` on standard input ([operations](operations.md)

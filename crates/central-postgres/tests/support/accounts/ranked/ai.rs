@@ -798,6 +798,15 @@ async fn admitting(
             .map(|_| ()),
         Err(Error::Rejected)
     );
+    // Nor for an administrator's act on a game, which it is told as an AI and not as
+    // somebody who plays.
+    assert_eq!(
+        store
+            .gateway_act_grant(bot, &[ORIGIN], true, id(206))
+            .await
+            .map(|_| ()),
+        Err(Error::Rejected)
+    );
     assert!(
         store
             .gateway_grant_scoped(

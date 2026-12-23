@@ -241,7 +241,7 @@ a new request does not compile until it is decided there. Allowed:
   `Hosts`, `ApproveHosts`, `DeclineHost`, `Participants`, `TableDecks`,
   `Presence` and `Status`;
 - ranked admission: `GatewayToken` and `RankedToken`. The store gives an AI
-  the `ranked` purpose alone.
+  the `ranked` purpose alone, and `GatewayActToken` is refused before it.
 
 Requests that act on no session (public reads, a gateway's, host's,
 Tower's or the bridge's credential, the sessionless sign-in, discovery,

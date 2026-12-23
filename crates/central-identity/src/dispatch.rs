@@ -160,6 +160,10 @@ impl IdentityService {
         }
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one line for each operation, so that none is left out"
+    )]
     async fn account_dispatch(
         &self,
         request: Request,

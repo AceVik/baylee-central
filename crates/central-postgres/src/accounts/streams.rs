@@ -38,6 +38,18 @@ pub struct GatewayGrant {
     pub terms: Option<TermsVersion>,
 }
 
+/// What a token for one act of an administrator on one game says beyond the act.
+pub struct GatewayActGrant {
+    /// The session as this gateway knows it: the `sid` of its `admin` token.
+    pub sid: [u8; 16],
+    /// The administrator's account UUID.
+    pub account: [u8; 16],
+    /// The session's 12-hour cap, in Unix seconds. No token outlives it.
+    pub cap: i64,
+    /// Central's match, when the game is a ranked match's at this gateway.
+    pub ranked_match: Option<[u8; 16]>,
+}
+
 /// One gateway's position, and the next numbers after the one asked for.
 pub struct RevocationPage {
     /// The first number of `sids`, when there are any.
@@ -176,7 +188,7 @@ struct Scope<'a> {
 /// (`docs/ai-players.md` section 1).
 async fn ranked_scope(
     tx: &DatabaseTransaction,
-    scope: Scope<'_>,
+    scope: &Scope<'_>,
 ) -> Result<(Option<Uuid>, Option<i64>, [u8; 16]), Error> {
     if scope.ai_seat && scope.purpose != GatewayPurpose::Ranked {
         return Err(Error::Rejected);
@@ -205,7 +217,6 @@ async fn ranked_scope(
     Ok((Some(id), generation, alias))
 }
 
-/// Reuse the SID for a refresh. A new ranked game gets its own revocable session.
 /// A ranked `sid`'s match and generation, and whether an AI seat holds it.
 #[derive(Clone, Copy)]
 struct RankedSid {
@@ -214,6 +225,36 @@ struct RankedSid {
     ai_seat: bool,
 }
 
+/// The `sid` a session has at a gateway for a purpose already, if any.
+async fn known_sid(
+    tx: &DatabaseTransaction,
+    digest: &[u8],
+    stream: &str,
+    purpose: GatewayPurpose,
+    ranked: RankedSid,
+) -> Result<Option<[u8; 16]>, Error> {
+    tx.query_one_raw(statement(
+        "SELECT sid FROM central_identity.gateway_sids
+         WHERE session_digest = $1 AND stream = $2 AND purpose = $3
+         AND ranked_match IS NOT DISTINCT FROM $4 AND ranked_generation IS NOT DISTINCT FROM $5",
+        vec![
+            digest.to_vec().into(),
+            stream.into(),
+            purpose.as_str().into(),
+            ranked.matched.into(),
+            ranked.generation.into(),
+        ],
+    ))
+    .await
+    .map_err(|_| Error::Unavailable)?
+    .map(|row| {
+        let sid: Vec<u8> = row.try_get("", "sid").map_err(|_| Error::Unavailable)?;
+        sid_bytes(&sid)
+    })
+    .transpose()
+}
+
+/// Reuse the SID for a refresh. A new ranked game gets its own revocable session.
 async fn held_sid(
     tx: &DatabaseTransaction,
     digest: &[u8],
@@ -227,24 +268,8 @@ async fn held_sid(
         generation,
         ai_seat,
     } = ranked;
-    let found = tx
-        .query_one_raw(statement(
-            "SELECT sid FROM central_identity.gateway_sids
-             WHERE session_digest = $1 AND stream = $2 AND purpose = $3
-             AND ranked_match IS NOT DISTINCT FROM $4 AND ranked_generation IS NOT DISTINCT FROM $5",
-            vec![
-                digest.to_vec().into(),
-                stream.into(),
-                purpose.as_str().into(),
-                ranked_match.into(),
-                generation.into(),
-            ],
-        ))
-        .await
-        .map_err(|_| Error::Unavailable)?;
-    if let Some(row) = found {
-        let sid: Vec<u8> = row.try_get("", "sid").map_err(|_| Error::Unavailable)?;
-        return sid_bytes(&sid);
+    if let Some(sid) = known_sid(tx, digest, stream, purpose, ranked).await? {
+        return Ok(sid);
     }
     if ai_seat {
         // An AI session keeps a ranked SID for each live match
@@ -378,6 +403,150 @@ async fn not_while_ranked(tx: &DatabaseTransaction, account: Uuid) -> Result<(),
     }
 }
 
+/// Refuses a purpose to an account that may not have it at this gateway, for
+/// every purpose but `ranked`, which its match decides ([`ranked_scope`]).
+async fn admitted(tx: &DatabaseTransaction, scope: &Scope<'_>) -> Result<(), Error> {
+    if scope.purpose == GatewayPurpose::Admin {
+        not_while_ranked(tx, scope.account).await?;
+    }
+    if scope.registered {
+        tx.query_one_raw(statement(
+            &format!(
+                "SELECT g.id FROM central_identity.gateways g
+                 WHERE g.origin = $1 AND NOT g.official AND {NOT_DISABLED}
+                 AND ($2 = 'admit' OR EXISTS(SELECT 1 FROM central_identity.gateway_admins m
+                     WHERE m.gateway_id = g.id AND m.account_id = $3))"
+            ),
+            vec![
+                scope.stream.into(),
+                scope.purpose.as_str().into(),
+                scope.account.into(),
+            ],
+        ))
+        .await
+        .map_err(|_| Error::Unavailable)?
+        .ok_or(Error::Rejected)?;
+        return Ok(());
+    }
+    // Admission needs a closed move, for an administrator too. The official
+    // gateway keeps no list of its own: Central's administrators administer it.
+    if !scope.unmoved
+        || (scope.purpose == GatewayPurpose::Admin && !holds_admin(tx, scope.account).await?)
+    {
+        return Err(Error::Rejected);
+    }
+    Ok(())
+}
+
+/// Who asks for a token of one purpose at one gateway, once everything that
+/// purpose asks of them holds. The session's row stays locked until the
+/// transaction ends.
+struct Asker {
+    row: sea_orm::QueryResult,
+    account: Uuid,
+    legacy_id: Option<String>,
+    ranked: RankedSid,
+    /// The match/host seat alias for ranked, the account UUID otherwise.
+    subject: [u8; 16],
+}
+
+async fn asker(
+    tx: &DatabaseTransaction,
+    digest: &[u8],
+    stream: &str,
+    registered: bool,
+    purpose: GatewayPurpose,
+    fence: Option<central_api::ranked::replica::Fence>,
+) -> Result<Asker, Error> {
+    let row = issuing_session(tx, digest).await?;
+    let account: Uuid = row.try_get("", "id").map_err(|_| Error::Unavailable)?;
+    let legacy_id: Option<String> = row
+        .try_get("", "legacy_id")
+        .map_err(|_| Error::Unavailable)?;
+    let closed: bool = row
+        .try_get("", "legacy_closed")
+        .map_err(|_| Error::Unavailable)?;
+    let ai_seat = super::ai::flagged(tx, account).await?;
+    let scope = Scope {
+        account,
+        stream,
+        registered,
+        purpose,
+        fence,
+        ai_seat,
+        unmoved: legacy_id.is_none() || closed,
+    };
+    let (matched, generation, subject) = ranked_scope(tx, &scope).await?;
+    if matched.is_none() {
+        admitted(tx, &scope).await?;
+    }
+    Ok(Asker {
+        row,
+        account,
+        legacy_id,
+        ranked: RankedSid {
+            matched,
+            generation,
+            ai_seat,
+        },
+        subject,
+    })
+}
+
+/// The ranked match `game` is at this gateway, or none when it is no ranked
+/// match's.
+///
+/// A match's own players are refused with `Conflict`, whatever its state and
+/// its lease: what they may do to it is a player's. The match is looked for by
+/// the game alone, so that this holds wherever it is played. A match whose host
+/// is another gateway, a mirrored one at its standby too, is refused to
+/// everybody and answered alike: the gateway asked for does not run it. A game
+/// that Central has not been told of is found by nobody, and the gateway, which
+/// knows its own ranked games, refuses a token for one that names no match.
+///
+/// Nothing is locked: the two players never change, and a host that changes
+/// afterwards has a minute at most to be named a match it ran.
+async fn administered_match<S: AsRef<str> + Sync>(
+    tx: &DatabaseTransaction,
+    account: Uuid,
+    set: &[S],
+    registered: bool,
+    game: Uuid,
+) -> Result<Option<Uuid>, Error> {
+    let own = any_origin(3);
+    let Some(row) = tx
+        .query_one_raw(statement(
+            &format!(
+                "SELECT m.id, $2 IN (m.account_a, m.account_b) AS seated,
+                     m.origin = {own} AND EXISTS(SELECT 1 FROM central_identity.gateways g
+                         WHERE g.id = m.host_id AND g.origin = {own}
+                         AND g.official <> $4 AND g.deleted_at IS NULL) AS here
+                 FROM central_identity.ranked_matches m WHERE m.game_id = $1"
+            ),
+            vec![
+                game.into(),
+                account.into(),
+                origins(set)?,
+                registered.into(),
+            ],
+        ))
+        .await
+        .map_err(|_| Error::Unavailable)?
+    else {
+        return Ok(None);
+    };
+    let flag = |name| {
+        row.try_get::<bool>("", name)
+            .map_err(|_| Error::Unavailable)
+    };
+    if flag("seated")? || !flag("here")? {
+        return Err(Error::Conflict);
+    }
+    row.try_get("", "id")
+        .map(Some)
+        .map_err(|_| Error::Unavailable)
+}
+
 /// End every `sid` that says `account` administers a gateway without being on
 /// that gateway's own list, which leaves the official gateway's, in the
 /// transaction that takes Central's role away.
@@ -477,60 +646,14 @@ impl AccountStore {
         let stream = set.first().ok_or(Error::Rejected)?.as_ref();
         let digest = session.digest().to_vec();
         let tx = self.db.begin().await.map_err(|_| Error::Unavailable)?;
-        let row = issuing_session(&tx, &digest).await?;
-        let account: Uuid = row.try_get("", "id").map_err(|_| Error::Unavailable)?;
-        let legacy_id: Option<String> = row
-            .try_get("", "legacy_id")
-            .map_err(|_| Error::Unavailable)?;
-        let closed: bool = row
-            .try_get("", "legacy_closed")
-            .map_err(|_| Error::Unavailable)?;
-        let ai_seat = super::ai::flagged(&tx, account).await?;
-        let (ranked_match, ranked_generation, subject) = ranked_scope(
-            &tx,
-            Scope {
-                account,
-                stream,
-                registered,
-                purpose,
-                fence,
-                ai_seat,
-                unmoved: legacy_id.is_none() || closed,
-            },
-        )
-        .await?;
-        if purpose == GatewayPurpose::Admin {
-            not_while_ranked(&tx, account).await?;
-        }
-        if registered && ranked_match.is_none() {
-            tx.query_one_raw(statement(
-                &format!(
-                    "SELECT g.id FROM central_identity.gateways g
-                     WHERE g.origin = $1 AND NOT g.official AND {NOT_DISABLED}
-                     AND ($2 = 'admit' OR EXISTS(SELECT 1 FROM central_identity.gateway_admins m
-                         WHERE m.gateway_id = g.id AND m.account_id = $3))"
-                ),
-                vec![stream.into(), purpose.as_str().into(), account.into()],
-            ))
-            .await
-            .map_err(|_| Error::Unavailable)?
-            .ok_or(Error::Rejected)?;
-        } else if !registered {
-            // Admission needs a closed move, for an administrator too.
-            if legacy_id.is_some() && !closed {
-                return Err(Error::Rejected);
-            }
-            // The official gateway keeps no list of its own: Central's
-            // administrators administer it.
-            if purpose == GatewayPurpose::Admin && !holds_admin(&tx, account).await? {
-                return Err(Error::Rejected);
-            }
-        }
-        let ranked = RankedSid {
-            matched: ranked_match,
-            generation: ranked_generation,
-            ai_seat,
-        };
+        let Asker {
+            row,
+            account,
+            legacy_id,
+            ranked,
+            subject,
+        } = asker(&tx, &digest, stream, registered, purpose, fence).await?;
+        let ranked_match = ranked.matched;
         let sid = held_sid(&tx, &digest, stream, purpose, ranked, fresh).await?;
         let (display_name, tag, terms) = if ranked_match.is_some() {
             (None, None, None)
@@ -545,7 +668,7 @@ impl AccountStore {
         tx.commit().await.map_err(|_| Error::Unavailable)?;
         Ok(GatewayGrant {
             ranked_match: ranked_match.map(Uuid::into_bytes),
-            ranked_generation: ranked_generation.map(count).transpose()?,
+            ranked_generation: ranked.generation.map(count).transpose()?,
             sid,
             account: subject,
             cap,
@@ -563,6 +686,55 @@ impl AccountStore {
                     .map_err(|_| Error::Unavailable)?
             },
             terms,
+        })
+    }
+
+    /// What a token for one act of an administrator on `game` at one gateway says. The
+    /// asker meets every condition of an `admin` token there ([`Self::gateway_grant`]), in
+    /// this transaction, and is no player of the ranked match the game is
+    /// ([`administered_match`]).
+    ///
+    /// The token names the `sid` of the session's `admin` token and none is made for it.
+    /// The gateway compares it with the session it holds, and there is none before that
+    /// token was used, so a new `sid` would match nothing. And a `sid` that is only read
+    /// cannot outlive its end: whatever takes the right away deletes the `sid`, a grant
+    /// before that named one which is then revoked, and a grant after it finds none.
+    ///
+    /// # Errors
+    /// Rejects a game that is no `UUIDv7`, a session not live, an account that does not
+    /// administer this gateway and a session without an `admin` token there; `Conflict`
+    /// while the asker plays a ranked match, for a game of their own ranked match in any
+    /// state, and for a ranked match of another host.
+    pub async fn gateway_act_grant<S: AsRef<str> + Sync>(
+        &self,
+        session: &Token,
+        set: &[S],
+        registered: bool,
+        game: [u8; 16],
+    ) -> Result<GatewayActGrant, Error> {
+        if !super::gateways::valid_id(game) {
+            return Err(Error::Rejected);
+        }
+        let stream = set.first().ok_or(Error::Rejected)?.as_ref();
+        let digest = session.digest().to_vec();
+        let purpose = GatewayPurpose::Admin;
+        let tx = self.db.begin().await.map_err(|_| Error::Unavailable)?;
+        let asker = asker(&tx, &digest, stream, registered, purpose, None).await?;
+        let sid = known_sid(&tx, &digest, stream, purpose, asker.ranked)
+            .await?
+            .ok_or(Error::Rejected)?;
+        let ranked_match =
+            administered_match(&tx, asker.account, set, registered, Uuid::from_bytes(game)).await?;
+        let cap = asker
+            .row
+            .try_get("", "cap")
+            .map_err(|_| Error::Unavailable)?;
+        tx.commit().await.map_err(|_| Error::Unavailable)?;
+        Ok(GatewayActGrant {
+            sid,
+            account: asker.subject,
+            cap,
+            ranked_match: ranked_match.map(Uuid::into_bytes),
         })
     }
 
