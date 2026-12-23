@@ -337,6 +337,77 @@ async fn issuing_session(
     )).await.map_err(|_|Error::Unavailable)?.ok_or(Error::Rejected)
 }
 
+/// Whether `account` is one of Central's administrators now.
+///
+/// Asked after the session's row is locked ([`issuing_session`]). Taking the
+/// role away locks the same rows first (`administrator_sids_end`), so it
+/// either waits for this grant and ends the `sid` it made, or was before it
+/// and is seen here.
+async fn holds_admin(tx: &DatabaseTransaction, account: Uuid) -> Result<bool, Error> {
+    Ok(tx
+        .query_one_raw(statement(
+            "SELECT 1 AS held FROM central_identity.account_roles
+             WHERE account_id = $1 AND role = 'admin'",
+            vec![account.into()],
+        ))
+        .await
+        .map_err(|_| Error::Unavailable)?
+        .is_some())
+}
+
+/// Refuses an administrator's token while `account` plays a ranked match.
+///
+/// A host sees a ranked player under a name made for that match, so it cannot
+/// tell that the administrator who asks to follow or to end the match is one
+/// of its two players. Central can.
+async fn not_while_ranked(tx: &DatabaseTransaction, account: Uuid) -> Result<(), Error> {
+    let playing = tx
+        .query_one_raw(statement(
+            "SELECT 1 AS playing FROM central_identity.ranked_matches m
+             WHERE $1 IN (m.account_a, m.account_b) AND m.state IN ('reserved','playing')
+             AND m.lease_until > pg_catalog.clock_timestamp() LIMIT 1",
+            vec![account.into()],
+        ))
+        .await
+        .map_err(|_| Error::Unavailable)?
+        .is_some();
+    if playing {
+        Err(Error::Conflict)
+    } else {
+        Ok(())
+    }
+}
+
+/// End every `sid` that says `account` administers a gateway without being on
+/// that gateway's own list, which leaves the official gateway's, in the
+/// transaction that takes Central's role away.
+///
+/// The account's sessions are locked first, as a grant locks its own, so none
+/// is made in between. The accounts are locked before their sessions by both.
+pub(super) async fn administrator_sids_end(
+    tx: &DatabaseTransaction,
+    account: Uuid,
+) -> Result<(), Error> {
+    tx.query_all_raw(statement(
+        "SELECT 1 AS locked FROM central_identity.sessions WHERE account_id = $1
+         ORDER BY digest FOR UPDATE",
+        vec![account.into()],
+    ))
+    .await
+    .map_err(|_| Error::Unavailable)?;
+    tx.execute_raw(statement(
+        "DELETE FROM central_identity.gateway_sids i USING central_identity.sessions s
+         WHERE s.digest = i.session_digest AND s.account_id = $1 AND i.purpose = 'admin'
+         AND NOT EXISTS (SELECT 1 FROM central_identity.gateway_admins m
+             JOIN central_identity.gateways g ON g.id = m.gateway_id
+             WHERE g.origin = i.stream AND NOT g.official AND m.account_id = $1)",
+        vec![account.into()],
+    ))
+    .await
+    .map_err(|_| Error::Unavailable)?;
+    Ok(())
+}
+
 /// Bind the online presentation to the same absolute expiry given to the signer.
 async fn presentation_deadline(
     tx: &DatabaseTransaction,
@@ -428,6 +499,9 @@ impl AccountStore {
             },
         )
         .await?;
+        if purpose == GatewayPurpose::Admin {
+            not_while_ranked(&tx, account).await?;
+        }
         if registered && ranked_match.is_none() {
             tx.query_one_raw(statement(
                 &format!(
@@ -441,11 +515,16 @@ impl AccountStore {
             .await
             .map_err(|_| Error::Unavailable)?
             .ok_or(Error::Rejected)?;
-        } else if !registered
-            && (purpose == GatewayPurpose::Admin || (legacy_id.is_some() && !closed))
-        {
-            // Admission needs a closed move; the official gateway has no Central admins.
-            return Err(Error::Rejected);
+        } else if !registered {
+            // Admission needs a closed move, for an administrator too.
+            if legacy_id.is_some() && !closed {
+                return Err(Error::Rejected);
+            }
+            // The official gateway keeps no list of its own: Central's
+            // administrators administer it.
+            if purpose == GatewayPurpose::Admin && !holds_admin(&tx, account).await? {
+                return Err(Error::Rejected);
+            }
         }
         let ranked = RankedSid {
             matched: ranked_match,

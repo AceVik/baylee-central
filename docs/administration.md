@@ -83,6 +83,20 @@ removing each other at once leave one: both lock the
 administrators' account rows in id order, the second sees after the lock
 that it no longer holds the role, and is refused.
 
+**Administrators administer the official gateway** (owner, 22.12.2026). It is
+in no list `SetGatewayAdmins` writes, so `GatewayToken { purpose: admin }` for
+one of its origins is given to the holders of this role, from a native session
+whose password was proven within twelve hours, as every gateway token. What the
+token opens there is the gateway's to say (Baylee's `docs/protocol.md`
+§"Administration from the client"). The role reaches no registered gateway:
+those keep the list their owner wrote. Removing the role deletes the account's
+`admin` sids of the official gateway in the same transaction, which revokes
+them there; the account's sessions are locked first, as issuing a token locks
+its own, so a token being made meanwhile is ended too. An `admin` token for any
+gateway is refused with `Conflict` while its account plays a ranked match: the
+host sees a ranked player under a name made for the match and could not tell
+that the administrator who asks to follow or end it is one of the two players.
+
 **The first administrator** is appointed by the operator:
 `central-service --appoint-admin-stdin` with `{"database": {…the migrator
 login…}, "username": "…"}` on standard input ([operations](operations.md)
