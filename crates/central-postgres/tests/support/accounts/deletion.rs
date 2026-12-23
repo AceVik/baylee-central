@@ -433,6 +433,21 @@ pub(super) async fn rows(operator: &DatabaseConnection, account: &Value) {
         vec![account.clone()],
     )
     .await;
+    // A deck with a game that counted nothing.
+    sql(
+        operator,
+        "WITH season AS (
+           SELECT id FROM central_identity.ranked_seasons ORDER BY starts_at DESC LIMIT 1
+         ), deck AS (
+           INSERT INTO central_identity.ranked_deck_versions
+             (account_id, format, version, cards, copies, elo, initial_pool, first_season)
+           SELECT $1, 'standard', decode(repeat('5c', 32), 'hex'), '{}', 60, 1750, false, id FROM season
+           RETURNING account_id, format, version, first_season)
+         INSERT INTO central_identity.ranked_deck_uncounted (season_id, format, account_id, version, games)
+         SELECT first_season, format, account_id, version, 1 FROM deck",
+        vec![account.clone()],
+    )
+    .await;
     // One it acted in, as an administrator would, about nobody.
     sql(
         operator,
@@ -497,6 +512,7 @@ async fn everything(store: &AccountStore, operator: &DatabaseConnection, keys: &
         "private_objects.account_id",
         "migration_archives.account_id",
         "terms_acceptances.account_id",
+        "ranked_deck_uncounted.account_id",
         "gateway_sids.session_digest",
     ] {
         assert!(

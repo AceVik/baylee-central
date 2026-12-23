@@ -2,7 +2,7 @@
 
 use super::*;
 
-fn placed(elo: i32) -> Deck {
+pub(super) fn placed(elo: i32) -> Deck {
     unranked(elo, 10)
 }
 
@@ -99,7 +99,7 @@ fn an_unranked_deck_moves_by_its_own_result_against_the_deck_it_met() {
 }
 
 /// A version of the account's, compared with the new list.
-fn version(id: u8, elo: i32, shared: i32, copies: i32) -> Relative<u8> {
+pub(super) fn version(id: u8, elo: i32, shared: i32, copies: i32) -> Relative<u8> {
     Relative {
         id,
         root: None,
@@ -108,10 +108,15 @@ fn version(id: u8, elo: i32, shared: i32, copies: i32) -> Relative<u8> {
         played: 0,
         shared,
         copies,
+        line: Line {
+            head: id,
+            lost: 0,
+            behind: 0,
+        },
     }
 }
 
-fn edit_of(root: u8, version: Relative<u8>) -> Relative<u8> {
+pub(super) fn edit_of(root: u8, version: Relative<u8>) -> Relative<u8> {
     Relative {
         root: Some(root),
         anchor: None,
@@ -189,6 +194,7 @@ fn a_list_that_shares_less_than_a_quarter_is_a_new_deck() {
         deck: unranked(UNRANKED_DECK, 0),
         root: None,
         edit: None,
+        variant: None,
     };
     assert_eq!(enter::<u8>(&[]), new);
     assert_eq!(enter(&[version(1, 1900, 24, 100)]), new);
@@ -266,4 +272,80 @@ fn a_changed_list_starts_no_higher_than_the_list_played_last() {
     // A list that did better than its reference passes nothing on.
     last.deck.elo = 1700;
     assert_eq!(enter(&[reference, last]).deck.elo, 1549);
+}
+
+fn change(deck: Deck, against: Deck, outcome: Outcome, earlier: i32) -> i32 {
+    deck_after_repeat(deck, against, 0, outcome, earlier).elo - deck.elo
+}
+
+#[test]
+fn ten_games_count_in_full_ten_half_ten_a_quarter_and_no_more() {
+    let even = placed(1500);
+    for (earlier, points) in [
+        (0, 12),
+        (9, 12),
+        (10, 6),
+        (19, 6),
+        (20, 3),
+        (29, 3),
+        (30, 0),
+    ] {
+        assert_eq!(change(even, even, Outcome::FirstWin, earlier), points);
+        assert_eq!(change(even, even, Outcome::SecondWin, earlier), -points);
+        assert_eq!(change(even, even, Outcome::Draw, earlier), 0);
+    }
+    // Nothing is counted beyond the last step.
+    assert_eq!(REPEATS_COUNTED, 30);
+}
+
+#[test]
+fn a_repeated_game_is_the_same_share_of_every_change() {
+    let new = Deck {
+        elo: UNRANKED_DECK,
+        owed: 0,
+        progress: 0,
+    };
+    // The cap of a placed deck's loss to an Unranked one shrinks with it.
+    let lost =
+        [0, 10, 20, 30].map(|earlier| change(placed(1750), new, Outcome::SecondWin, earlier));
+    assert_eq!(lost, [-10, -5, -3, 0]);
+    let won = [0, 10, 20, 30].map(|earlier| change(new, placed(1750), Outcome::FirstWin, earlier));
+    assert_eq!(won, [20, 10, 5, 0]);
+    // So does what a rebuilt deck wins back of its deduction.
+    let rebuilt = Deck {
+        elo: 1095,
+        owed: 405,
+        progress: 10,
+    };
+    let full = deck_after_match(rebuilt, placed(1500), 0, Outcome::FirstWin);
+    let quarter = deck_after_repeat(rebuilt, placed(1500), 0, Outcome::FirstWin, 20);
+    assert_eq!((full.elo, full.owed), (1117, 395));
+    assert_eq!((quarter.elo, quarter.owed), (1100, 403));
+    let none = deck_after_repeat(rebuilt, placed(1500), 0, Outcome::FirstWin, 30);
+    assert_eq!((none.elo, none.owed), (rebuilt.elo, rebuilt.owed));
+}
+
+#[test]
+fn a_game_that_counts_nothing_does_not_count_for_the_placement() {
+    let new = Deck {
+        elo: UNRANKED_DECK,
+        owed: 0,
+        progress: 8,
+    };
+    for outcome in [Outcome::FirstWin, Outcome::SecondWin, Outcome::Draw] {
+        let after = |earlier| deck_after_repeat(new, placed(1500), 0, outcome, earlier).progress;
+        assert_eq!([0, 10, 20, 29, 30, 31].map(after), [9, 9, 9, 9, 8, 8]);
+    }
+}
+
+#[test]
+fn a_week_begins_on_monday_at_midnight_utc() {
+    // 21.12.2026, 00:00:00 UTC.
+    const MONDAY: i64 = 1_797_811_200;
+    const WEEK: i64 = 604_800;
+    assert_eq!(week_start(MONDAY - 1), MONDAY - WEEK);
+    assert_eq!(week_start(MONDAY), MONDAY);
+    assert_eq!(week_start(MONDAY + 1), MONDAY);
+    assert_eq!(week_start(MONDAY + WEEK - 1), MONDAY);
+    assert_eq!(week_start(MONDAY + WEEK), MONDAY + WEEK);
 }

@@ -9,7 +9,7 @@
 //! What it was before is kept, so the lift can be taken back.
 
 use super::rules::{self, Deck, Outcome};
-use super::{api, column, scoring, statement, unavailable};
+use super::{api, column, placement, scoring, statement, unavailable};
 use central_api::Error;
 use replay::{Account, Game, Replayed, Side, Version};
 use sea_orm::{
@@ -26,6 +26,11 @@ pub use undo::unlift_decks;
 /// A start above this was no residue of a complete replacement. Decks of one
 /// colour began higher because their basic lands counted as shared.
 const RESIDUE: i32 = 300;
+
+/// From this migration on a game counts by the ones before it in its week.
+/// Nothing is settled between it and the start of its service, and after a
+/// rollback no lift is run (`docs/operations.md`).
+const REPEATS_SINCE: &str = "m20261223_000079_deck_lines";
 
 /// How many places a report follows at the head of a format's deck table.
 const TOP: usize = 20;
@@ -275,10 +280,11 @@ async fn earlier(txn: &DatabaseTransaction) -> Result<u32, Error> {
 
 /// Every rated deck, with its record in the season it was last played in.
 async fn stored(txn: &DatabaseTransaction) -> Result<Formats, Error> {
+    let progress = placement::progress("d");
     let rows = txn
         .query_all_raw(statement(
-            "SELECT v.format,v.account_id,v.version,v.cards::text AS cards,v.elo,COALESCE(o.owed,0) AS owed,v.anchor,d.games,
-                 LEAST(10,LEAST(10,d.games)+d.placement_credit)::integer AS progress,d.first_at,d.last_at,
+            &format!("SELECT v.format,v.account_id,v.version,v.cards::text AS cards,v.elo,COALESCE(o.owed,0) AS owed,v.anchor,d.games,
+                 LEAST(10,{progress})::integer AS progress,d.first_at,d.last_at,
                  (EXTRACT(EPOCH FROM d.first_at)*1000000)::bigint AS began,
                  (EXTRACT(EPOCH FROM d.last_at)*1000000)::bigint AS played,
                  (s.starts_at<=transaction_timestamp() AND
@@ -287,7 +293,7 @@ async fn stored(txn: &DatabaseTransaction) -> Result<Formats, Error> {
              JOIN central_identity.ranked_deck_ratings d USING (account_id,format,version)
              LEFT JOIN central_identity.ranked_deck_deductions o USING (account_id,format,version)
              JOIN central_identity.ranked_seasons s ON s.id=d.season_id
-             ORDER BY v.format,v.account_id,v.version,d.last_at,d.season_id",
+             ORDER BY v.format,v.account_id,v.version,d.last_at,d.season_id"),
             vec![],
         ))
         .await
@@ -372,13 +378,22 @@ async fn play_again(
             "SELECT (EXTRACT(EPOCH FROM a.settled_at)*1000000)::bigint AS at,
                  (EXTRACT(EPOCH FROM s.starts_at)*1000000)::bigint AS season,
                  m.account_a,m.account_b,m.commitment_a,m.commitment_b,a.elo_gap,a.outcome,
+                 CASE WHEN a.settled_at>=(SELECT to_timestamp(applied_at) FROM public.seaql_migrations WHERE version=$2)
+                 THEN (SELECT COUNT(*) FROM (SELECT 1 FROM central_identity.ranked_receipts e
+                     WHERE e.account_id=a.account_id AND e.opponent_id=a.opponent_id AND e.settled_at<a.settled_at
+                     AND e.settled_at>=date_trunc('week',a.settled_at,'UTC') LIMIT $3) week)
+                 ELSE 0 END::integer AS earlier,
                  a.deck_result::text AS deck_a,b.deck_result::text AS deck_b
              FROM central_identity.ranked_matches m
              JOIN central_identity.ranked_seasons s ON s.id=m.season_id
              JOIN central_identity.ranked_receipts a ON a.match_id=m.id AND a.account_id=m.account_a
              JOIN central_identity.ranked_receipts b ON b.match_id=m.id AND b.account_id=m.account_b
              WHERE m.format=$1 ORDER BY a.settled_at,m.game_id",
-            vec![format.into()],
+            vec![
+                format.into(),
+                REPEATS_SINCE.into(),
+                rules::REPEATS_COUNTED.into(),
+            ],
         ))
         .await
         .map_err(unavailable)?
@@ -389,6 +404,7 @@ async fn play_again(
 }
 
 fn game(row: &QueryResult, places: &BTreeMap<Uuid, usize>) -> Result<Game, Error> {
+    let earlier = column(row, "earlier")?;
     let side = |account, commitment, deck| -> Result<Side, Error> {
         let result: api::DeckResult =
             central_api::decode(column::<String>(row, deck)?.as_bytes()).map_err(unavailable)?;
@@ -402,7 +418,7 @@ fn game(row: &QueryResult, places: &BTreeMap<Uuid, usize>) -> Result<Game, Error
                 // A receipt keeps no deduction; a match before this rule had none.
                 owed: 0,
                 progress: if result.before.league == api::League::Unranked {
-                    i32::from(result.placement_games) - 1
+                    i32::from(result.placement_games) - rules::placement_step(earlier)
                 } else {
                     rules::PLACED_AFTER
                 },
@@ -423,6 +439,7 @@ fn game(row: &QueryResult, places: &BTreeMap<Uuid, usize>) -> Result<Game, Error
             -1 => Outcome::SecondWin,
             _ => Outcome::Draw,
         },
+        earlier,
     })
 }
 

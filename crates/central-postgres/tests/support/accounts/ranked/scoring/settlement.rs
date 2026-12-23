@@ -106,6 +106,21 @@ async fn waiting(table: &Table<'_>, transactions: i64) {
 /// may play several matches at a time.)
 async fn at_once(table: &Table<'_>, list: Vec<PoolEntry>) {
     let before = [games(table, 0).await, games(table, 1).await];
+    let [first, second] = meet(table, list, Outcome::FirstWins).await;
+    let after = [games(table, 0).await, games(table, 1).await];
+    assert_eq!(after, before.map(|seat| seat.map(|games| games + 2)));
+    for [from, to] in first.iter().chain(&second).flatten() {
+        assert_ne!(from, to, "both results moved it");
+    }
+}
+
+/// What two matches with these lists changed that settled at once, in the
+/// order of their receipts: the later one goes on from the earlier.
+pub(super) async fn meet(
+    table: &Table<'_>,
+    list: Vec<PoolEntry>,
+    outcome: Outcome,
+) -> [[[[i32; 2]; 2]; 2]; 2] {
     let running = [
         table.start([list.clone(), entries(0)]).await,
         table.start([list, entries(0)]).await,
@@ -121,12 +136,10 @@ async fn at_once(table: &Table<'_>, list: Vec<PoolEntry>) {
         gate.commit().await.unwrap();
     };
     tokio::join!(
-        table.finish(running[0], Outcome::FirstWins),
-        table.finish(running[1], Outcome::FirstWins),
+        table.finish(running[0], outcome),
+        table.finish(running[1], outcome),
         open
     );
-    let after = [games(table, 0).await, games(table, 1).await];
-    assert_eq!(after, before.map(|seat| seat.map(|games| games + 2)));
     // Whichever came first, its receipts say so and the other goes on from it.
     let mut matches = running.map(|(id, _)| id);
     if !in_order(table, matches).await {
@@ -137,10 +150,10 @@ async fn at_once(table: &Table<'_>, list: Vec<PoolEntry>) {
         moves(table, matches[0]).await,
         moves(table, matches[1]).await,
     ];
-    for ([from, met], [left, to]) in first.iter().flatten().zip(second.iter().flatten()) {
+    for ([_, met], [left, _]) in first.iter().flatten().zip(second.iter().flatten()) {
         assert_eq!(met, left, "{first:?} then {second:?}");
-        assert!(from != met && left != to, "both results moved it");
     }
+    [first, second]
 }
 
 /// A settlement that began first but got to the accounts second is the later

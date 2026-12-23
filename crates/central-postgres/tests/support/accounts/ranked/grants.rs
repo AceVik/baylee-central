@@ -49,6 +49,17 @@ pub(super) async fn assigned(
         .await
         .unwrap();
     assert_eq!(game.ranked_match, Some(matched));
+    // Nobody administers a gateway while they play a ranked match: its host
+    // could not tell that the match they ask about is their own.
+    for registered in [true, false] {
+        assert!(matches!(
+            store
+                .gateway_grant(token, &[ORIGIN], registered, GatewayPurpose::Admin, id(88))
+                .await
+                .err(),
+            Some(Error::Conflict)
+        ));
+    }
     assert!(lobby.ranked_match.is_none());
     assert_ne!(game.sid, lobby.sid);
     assert_ne!(game.account, lobby.account);

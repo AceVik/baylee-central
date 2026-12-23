@@ -44,6 +44,7 @@ pub(super) async fn run(store: &AccountStore, operator: &DatabaseConnection, key
     attempts_are_bounded_and_a_crash_loses_nothing(store, operator, keys).await;
     a_page_that_aged_out_needs_no_call(store, operator, keys).await;
     a_removed_administrator_loses_the_admin_sid_only(store, operator, keys).await;
+    centrals_administrators_administer_the_official_gateway(store, operator, keys).await;
     a_disabled_gateway_gets_no_token(store, operator, keys).await;
     only_a_plain_path_is_registered(store, operator).await;
     the_runtime_cannot_rewrite_a_revocation(operator).await;
@@ -101,7 +102,7 @@ async fn a_grant_says_what_the_token_needs(store: &AccountStore, keys: &ServerKe
         (grant.cap - (now + 12 * 3600)).abs() < 60,
         "the session's cap, not its next expiry"
     );
-    // The official gateway has no Central administrators.
+    // Nobody administers the official gateway without Central's role.
     assert!(matches!(
         store
             .gateway_grant(&session, &["https://says.example"], false, Admin, sid(6))
@@ -585,4 +586,149 @@ async fn the_runtime_cannot_rewrite_a_revocation(operator: &DatabaseConnection) 
             .unwrap();
         assert!(!row.try_get::<bool>("", "allowed").unwrap(), "{privilege}");
     }
+}
+
+/// The official gateway keeps no list: Central's administrators administer it.
+/// The token ends with the role, at once and for the official gateway alone.
+async fn centrals_administrators_administer_the_official_gateway(
+    store: &AccountStore,
+    operator: &DatabaseConnection,
+    keys: &ServerKeys,
+) {
+    const OFFICIAL: &str = "https://official-admin.example";
+    const OWN: &str = "http://127.0.0.1:29107";
+    const SECOND: &str = "https://official-admin-two.example";
+    let held = |session: Token| async move {
+        let answer = store
+            .gateway_grant(&session, &[OFFICIAL], false, Admin, sid(0x61))
+            .await;
+        (session, answer.map(|grant| grant.sid))
+    };
+    // Enrolled first, moved later: the role alone is not enough before that.
+    let identity = enroll(store, keys, "official-admin", "official-admin").await;
+    let session = login(store, keys, identity).await;
+    store.confirm_restore(&session, 1).await.unwrap();
+    central_postgres::appoint_admin(operator, "official-admin")
+        .await
+        .unwrap();
+    let (session, unmoved) = held(session).await;
+    assert_eq!(unmoved, Err(Error::Rejected), "its move is still open");
+    store
+        .close_legacy("official-admin", identity)
+        .await
+        .unwrap();
+    let (session, given) = held(session).await;
+    assert_eq!(given, Ok(sid(0x61)));
+    // A sid of its own beside the one it plays with.
+    let playing = grant(store, &session, OFFICIAL, 0x62).await;
+    assert_eq!(playing, sid(0x62));
+    // Someone without the role is not one, whatever they own elsewhere.
+    let (stranger, stranger_id) = account(store, keys, "official-stranger").await;
+    let (stranger, refused) = held(stranger).await;
+    assert_eq!(refused, Err(Error::Rejected));
+    // Nor does the role reach a gateway with a list of its own.
+    let own = store
+        .register_gateway(
+            &stranger,
+            OWN,
+            &metadata(OWN),
+            &Token::generate().unwrap(),
+            &Token::generate().unwrap(),
+            true,
+        )
+        .await
+        .unwrap();
+    approval(operator, own, true).await;
+    assert!(matches!(
+        store
+            .gateway_grant(&session, &[OWN], true, Admin, sid(0x63))
+            .await,
+        Err(Error::Rejected)
+    ));
+    store
+        .set_gateway_admins(&stranger, own, 1, &[identity.account, stranger_id])
+        .await
+        .unwrap();
+    store
+        .gateway_grant(&session, &[OWN], true, Admin, sid(0x64))
+        .await
+        .unwrap();
+
+    let other = enroll(store, keys, "official-other", "official-other").await;
+    central_postgres::appoint_admin(operator, "official-other")
+        .await
+        .unwrap();
+    let acting = super::super::admin::browser(store, other).await;
+    let before = store.last_revocation(OFFICIAL).await.unwrap();
+    assert_eq!(before, 0);
+    remove_while_granting(store, operator, acting, identity.account, OFFICIAL, SECOND).await;
+    let second = store.revocation_page(SECOND, 0).await.unwrap();
+    assert_eq!(second.sids, vec![sid(0x66)], "what was made meanwhile");
+    let page = store.revocation_page(OFFICIAL, before).await.unwrap();
+    assert_eq!(page.sids, vec![sid(0x61)], "the admin sid and no other");
+    assert_eq!(
+        store.last_revocation(OWN).await.unwrap(),
+        0,
+        "another gateway's list is not Central's role"
+    );
+    let (session, after) = held(session).await;
+    assert_eq!(after, Err(Error::Rejected));
+    assert_eq!(
+        grant(store, &session, OFFICIAL, 0x65).await,
+        sid(0x62),
+        "they play on"
+    );
+    // Leave the registry's administrators as they were.
+    operator
+        .execute_unprepared(
+            "DELETE FROM central_identity.account_roles WHERE account_id IN (
+                 SELECT id FROM central_identity.accounts WHERE legacy_id = 'official-other')",
+        )
+        .await
+        .unwrap();
+}
+
+/// Another administrator takes `target`'s role away while a grant is being made
+/// on a second official origin: the removal waits for the grant, which holds the
+/// session's row, and ends what it made as well.
+async fn remove_while_granting(
+    store: &AccountStore,
+    operator: &DatabaseConnection,
+    acting: Token,
+    target: [u8; 16],
+    official: &str,
+    second: &str,
+) {
+    let grant_in_flight = operator.begin().await.unwrap();
+    grant_in_flight
+        .execute_unprepared(&format!(
+            "SELECT 1 FROM central_identity.sessions s JOIN central_identity.accounts a
+                 ON a.id = s.account_id WHERE a.legacy_id = 'official-admin' FOR UPDATE OF s;
+             INSERT INTO central_identity.gateway_streams(origin) VALUES ('{second}');
+             INSERT INTO central_identity.gateway_sids(session_digest, stream, purpose, sid)
+             SELECT i.session_digest, '{second}', 'admin', decode('{}', 'hex')
+             FROM central_identity.gateway_sids i WHERE i.stream = '{official}' AND i.purpose = 'admin'",
+            sea_orm::prelude::Uuid::from_bytes(sid(0x66)).simple()
+        ))
+        .await
+        .unwrap();
+    let removing = {
+        let store = store.clone();
+        tokio::spawn(async move { store.set_admin(&acting, target, false).await })
+    };
+    let observer = central_postgres::connect_dev(super::super::config(
+        "central_runtime",
+        "CENTRAL_TEST_RUNTIME_PASSWORD",
+    ))
+    .await
+    .unwrap();
+    super::super::revocation_race::wait_for_runtime_lock(&observer, "ORDER BY digest FOR UPDATE")
+        .await;
+    observer.close().await.unwrap();
+    grant_in_flight.commit().await.unwrap();
+    tokio::time::timeout(std::time::Duration::from_secs(5), removing)
+        .await
+        .unwrap()
+        .unwrap()
+        .unwrap();
 }
