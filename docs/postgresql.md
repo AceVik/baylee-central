@@ -51,7 +51,9 @@ of, and what a deck's variants have lost
 badge trigger now leaves out of its placement. Existing versions get no row
 and nothing about them changes. Apply the grants again before starting the
 service. The service before it settles without the tables, before the grants and
-after them. Both are deleted with the account.
+after them. Nothing is settled between this migration and the start of its
+service, and after a rollback the [deck lift](operations.md#the-deck-lift) is
+not run. Both tables are deleted with the account.
 
 ## IDs and client-side encryption
 

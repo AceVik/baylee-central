@@ -28,6 +28,8 @@ pub use undo::unlift_decks;
 const RESIDUE: i32 = 300;
 
 /// From this migration on a game counts by the ones before it in its week.
+/// Nothing is settled between it and the start of its service, and after a
+/// rollback no lift is run (`docs/operations.md`).
 const REPEATS_SINCE: &str = "m20261223_000079_deck_lines";
 
 /// How many places a report follows at the head of a format's deck table.

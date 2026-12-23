@@ -13,6 +13,9 @@ const SECOND: [u8; 32] = [0xd2; 32];
 const REBUILT: [u8; 32] = [0xd3; 32];
 /// A list first played after the lift.
 const LATER: [u8; 32] = [0xd5; 32];
+/// A list first played in the second week, and the same with another sideboard.
+const WEEKLY: [u8; 32] = [0xd4; 32];
+const SIDED: [u8; 32] = [0xd6; 32];
 /// The other account's only deck.
 const OTHER: [u8; 32] = [0xdd; 32];
 /// The two accounts' tags.
@@ -70,19 +73,23 @@ fn receipt(elo: [i32; 2], games: u8, placed: bool) -> String {
 }
 
 async fn play(db: &DatabaseConnection, game: Game) {
+    play_in(db, "standard", game).await;
+}
+
+async fn play_in(db: &DatabaseConnection, format: &str, game: Game) {
     let mark: i16 = if game.won { 1 } else { -1 };
     execute(
         db,
         "WITH played AS (
            INSERT INTO central_identity.ranked_matches(season_id,format,account_a,account_b,commitment_a,commitment_b,
              claimed_a,claimed_b,start_fingerprint,host_id,ranked_epoch,origin,state,game_id,outcome,finished_at)
-           SELECT s.id,'standard',a.id,b.id,$1,decode(repeat('dd',32),'hex'),true,true,decode(repeat('00',32),'hex'),
+           SELECT s.id,$6,a.id,b.id,$1,decode(repeat('dd',32),'hex'),true,true,decode(repeat('00',32),'hex'),
              pg_catalog.uuidv7(),1,'https://lift.test','finished',pg_catalog.uuidv7(),CASE WHEN $2=1 THEN 1 ELSE 2 END,now()
            FROM central_identity.ranked_seasons s,central_identity.accounts a,central_identity.accounts b
            WHERE s.ends_at IS NULL AND a.tag=600000301 AND b.tag=600000302 RETURNING id,account_a,account_b)
          INSERT INTO central_identity.ranked_receipts(match_id,account_id,format,opponent_id,settled_at,
            opponent_established,elo_gap,outcome,elo,delta,before_rank,after_rank,deck_result)
-         SELECT p.id,seat.me,'standard',seat.other,'2026-01-05 10:00 UTC'::timestamptz+$3*interval '1 minute',
+         SELECT p.id,seat.me,$6,seat.other,'2026-01-05 10:00 UTC'::timestamptz+$3*interval '1 minute',
            true,0,seat.mark,1500,0,'{}','{}',seat.deck::jsonb
          FROM played p CROSS JOIN LATERAL (VALUES
            (p.account_a,p.account_b,$2::smallint,$4::text),(p.account_b,p.account_a,-$2::smallint,$5::text)) seat(me,other,mark,deck)",
@@ -92,6 +99,7 @@ async fn play(db: &DatabaseConnection, game: Game) {
             game.minute.into(),
             receipt(game.elo, game.games, false).into(),
             receipt([1500, 1500], 10, true).into(),
+            format.into(),
         ],
     )
     .await;
@@ -309,6 +317,70 @@ async fn built_on(db: &DatabaseConnection) {
     .await;
 }
 
+/// A deck in placement whose first game was the thirtieth of a week between
+/// the two accounts, in two formats together, and its second the first that
+/// counted nothing. Its third came after the next Monday and counts in full.
+async fn a_full_week(db: &DatabaseConnection) {
+    // Monday 12.01.2026, 00:00 UTC, in minutes from the first game's hour.
+    const MONDAY: i32 = 6 * 1440 + 14 * 60;
+    let turn = "UPDATE public.seaql_migrations SET applied_at=-applied_at
+         WHERE version='m20261223_000079_deck_lines'";
+    let filler = |minute: i32| Game {
+        minute,
+        deck: FIRST,
+        elo: [1480, 1480],
+        games: 1,
+        won: true,
+    };
+    // One on Sunday at 23:59, then 29 from Monday 00:00 on.
+    for minute in MONDAY - 1..MONDAY + 29 {
+        let format = if minute % 9 == 0 {
+            "standard"
+        } else {
+            "highlander"
+        };
+        play_in(db, format, filler(minute)).await;
+    }
+    let minutes = [MONDAY + 29, MONDAY + 30, MONDAY + 7 * 1440];
+    // As they were settled: a quarter, nothing, and in full.
+    let settled = [
+        (WEEKLY, [150, 160], 1),
+        (SIDED, [160, 160], 1),
+        (WEEKLY, [160, 200], 2),
+    ];
+    for (minute, (deck, elo, games)) in minutes.into_iter().zip(settled) {
+        let game = Game {
+            minute,
+            deck,
+            elo,
+            games,
+            won: true,
+        };
+        play(db, game).await;
+    }
+    let cards = format!("{{\"{}\":60}}", "a5".repeat(32));
+    deck(db, LIFTED, WEEKLY, &cards, 200).await;
+    record(db, WEEKLY, true, 200, [minutes[0], minutes[0] + 2]).await;
+    execute(
+        db,
+        "UPDATE central_identity.ranked_deck_ratings
+         SET last_at='2026-01-05 10:00 UTC'::timestamptz+$1*interval '1 minute' WHERE version=$2",
+        vec![minutes[2].into(), WEEKLY.to_vec().into()],
+    )
+    .await;
+    db.execute_unprepared(turn).await.unwrap();
+    let report = lift_decks(db, false).await.unwrap().formats["standard"].clone();
+    db.execute_unprepared(turn).await.unwrap();
+    // Every game is found, the second by its Elo and placement alone: from
+    // 1750 to 1752, 1752 and 1760.
+    assert_eq!(
+        (report.meant, report.lifted, report.incomplete),
+        (2, 2, 0),
+        "{report:?}"
+    );
+    assert_eq!(report.largest, 1760 - 200);
+}
+
 pub(super) async fn run(db: &DatabaseConnection) {
     fixture(db).await;
     let (before, rest) = (text(db, STATE).await, text(db, REST).await);
@@ -389,6 +461,7 @@ pub(super) async fn run(db: &DatabaseConnection) {
         unlift_decks(db, true).await.unwrap().formats["standard"].lifted,
         0
     );
+    a_full_week(db).await;
     db.execute_unprepared(
         "DELETE FROM central_identity.accounts WHERE legacy_id LIKE 'liftfixture%';
          DELETE FROM central_identity.ranked_seasons WHERE name='Lift era';",
