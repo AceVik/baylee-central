@@ -9810,6 +9810,25 @@ request is a variant of its own and is named in every classification: a
 session's, the native listener's, behind Central's terms, in the control
 budget, refused to an AI player. No migration, no new package.
 
-Adversarial pass: ADVERSARIAL_PENDING
+Adversarial pass. On PostgreSQL 18 an act is asked for by an owner who is no
+administrator, before any `admin` token, after the removal from the list, back
+on the list without a new `admin` token, after the loss of Central's role at
+an official gateway and its alias, at a disabled gateway, after the logout and
+by an AI player; with ids that are no UUIDv7; by a player on either side of the
+table, with a live lease, after it ran out, `finished` and `void`, at the host
+and at another gateway; for a mirrored match at its leader, its standby and
+its former host; and at an origin registered anew. Over the native listener
+the token's claims are read as a gateway reads them, at another gateway it is
+refused, and as a bearer at Central it is refused by every request tried, a
+renewal and a logout among them. Less than a minute before the session's cap
+it ends with the session. The claims are tried malformed in both directions.
+
+Four faults were put in one at a time, and the store suite failed on each at
+the state meant for it: a player refused only while the match is being played
+(`finished`), only under a live lease (`expired`), a match named to any host,
+and a host known by its origin alone.
+
+A token already granted stays good for its minute when the match changes its
+host meanwhile; the players it was judged by never change.
 
 These passes are by the implementing agent and are not an independent audit.
