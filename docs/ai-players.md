@@ -733,7 +733,8 @@ A language model plays in the carousel only when its own runner asks for it
 (owner, 11.12.2026: the rule of 05.12. that it plays people only came from the
 agent CLIs; the models play over MCP now), and is no other AI's partner
 (owner, 12.12.2026: a model otherwise waits for people; a runner asks only
-while its operator lets it, `--no-carousel` keeps it out). A person's ticket
+while its operator lets it, `--no-carousel` keeps it out). An AI of an upper
+league (§13) plays people alone: its ask is answered `off`. A person's ticket
 still says whether a model may come to it through fill-in.
 
 **The carousel.** The runner sends `Ai::Carousel { format }` for an AI with
