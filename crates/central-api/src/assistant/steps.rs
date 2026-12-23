@@ -15,8 +15,10 @@
 //! the client works out what it would change in the room as it then is, shows
 //! that, and sends only what the host accepts through the host's own controls.
 //!
-//! The enums here are closed on both sides. A step a later Central wants to
-//! propose needs a new ask, as this one was new beside [`super::room`].
+//! The enums here are closed on both sides, and a client refuses an answer
+//! with a step it does not know. Once clients that ask this are released, a
+//! step a later Central wants to propose needs a new ask, as this one was new
+//! beside [`super::room`].
 use super::{
     Fault, MAX_CHOICE_CHARS, MAX_CHOICES, MAX_NAME_CHARS, MAX_PROMPT_CHARS, TableLoops, line,
     unlinked,
@@ -24,6 +26,8 @@ use super::{
 use serde::{Deserialize, Serialize};
 
 mod wish;
+
+use wish::away;
 
 /// The most steps an answer lists, and the most an ask remembers.
 pub const MAX_STEPS: usize = 24;
@@ -307,6 +311,13 @@ pub enum Step {
         /// Which.
         seats: Vec<u8>,
     },
+    /// Send a seated person out of the room, asked for in words that name
+    /// them ([`StepsAsk::asks_to_remove`]). One step for each person. Their
+    /// chair is empty for the other steps of the answer, whatever the order.
+    RemovePlayer {
+        /// Whose chair.
+        seat: u8,
+    },
     /// The decks of chairs nobody plays, or the host's own. Several are a
     /// draw at the start; none at all is what an AI plays by itself.
     Decks {
@@ -344,7 +355,9 @@ pub enum Step {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Cannot {
-    /// Send a seated person away.
+    /// Send a seated person away, or take their chair, where the words do not
+    /// plainly say so of that very person. Central puts it for a step it
+    /// takes out.
     RemovePlayer,
     /// Choose another person's deck.
     PlayerDeck,
@@ -486,7 +499,22 @@ impl StepsAsk {
         self.asks(wish::ready, |step| matches!(step, Step::Ready { .. }))
     }
 
-    fn asks(&self, wish: fn(&str) -> bool, of: impl Fn(&Step) -> bool) -> bool {
+    /// Whether the words send away the very person on `seat`, by the name in
+    /// the picture or the seat's number: the new ones, or the earlier ones
+    /// where a removal proposed for this seat still stands and the new ones do
+    /// not say that they stay. Not whether a person sits there
+    /// ([`Step::misplaced`]).
+    #[must_use]
+    pub fn asks_to_remove(&self, seat: u8) -> bool {
+        let sends = |words: &str| away::sent(words, &self.room).contains(&seat);
+        let kept = away::kept(&self.prompt, &self.room, seat);
+        self.asks(
+            sends,
+            |step| matches!(step, Step::RemovePlayer { seat: one } if *one == seat && !kept),
+        )
+    }
+
+    fn asks(&self, wish: impl Fn(&str) -> bool, of: impl Fn(&Step) -> bool) -> bool {
         wish(&self.prompt)
             || self.earlier.as_ref().is_some_and(|earlier| {
                 let open = |past: &Past| past.fate == Fate::Open && of(&past.step);
@@ -518,28 +546,32 @@ impl StepsAsk {
         };
         let steps = std::mem::take(&mut earlier.steps);
         self.earlier = Some(earlier);
-        let count = count(steps.iter().map(|past| &past.step), self);
+        let told = Told::of(&steps, self);
         let mut chars = 0;
-        let kept: Vec<Past> = steps
+        let mut kept: Vec<Past> = steps
             .into_iter()
             .filter(|past| {
                 chars += past.step.card_chars();
-                chars <= MAX_STEPS_CARD_CHARS && self.stands(&past.step, count)
+                chars <= MAX_STEPS_CARD_CHARS && self.stands(&past.step, &told)
             })
             .take(MAX_STEPS)
             .collect();
+        // What went may have added or freed the chair another one is about.
+        let told = Told::of(&kept, self);
+        kept.retain(|past| self.stands(&past.step, &told));
         if let Some(earlier) = &mut self.earlier {
             earlier.steps = kept;
         }
     }
 
     /// Whether an earlier step still has its words.
-    fn stands(&self, step: &Step, count: u8) -> bool {
+    fn stands(&self, step: &Step, told: &Told) -> bool {
         let said = |wish: fn(&str) -> bool| self.words().any(wish);
-        step.check(self, count).is_ok()
+        step.check(self, &told.whole).is_ok()
             && match step {
                 Step::Begin {} => said(wish::begin),
                 Step::Ready { .. } => said(wish::ready),
+                Step::RemovePlayer { seat } => told.sent.contains(seat),
                 _ => true,
             }
     }
@@ -591,11 +623,12 @@ impl StepsAsk {
                 return Err(Fault::List("earlier"));
             }
             // A step the host took apart stands here in its parts, so only
-            // each of them is held, not one to another.
-            let mut steps = earlier.steps.iter().map(|past| &past.step);
-            cards_fit(steps.clone())?;
-            let count = count(steps.clone(), self);
-            if !steps.all(|step| self.stands(step, count)) {
+            // each of them is held, not one to another. A chair counts as
+            // freed whatever became of its removal: the proposal was whole
+            // when it was made, and no answer gets a chair from here.
+            cards_fit(earlier.steps.iter().map(|past| &past.step))?;
+            let told = Told::of(&earlier.steps, self);
+            if !earlier.steps.iter().all(|past| self.stands(&past.step, &told)) {
                 return Err(Fault::List("earlier"));
             }
         }
@@ -666,30 +699,79 @@ impl Steps {
     }
 }
 
-/// How many chairs the room has once the steps are done.
-fn count<'a>(mut steps: impl Iterator<Item = &'a Step>, ask: &StepsAsk) -> u8 {
-    let count = steps.find_map(|step| match step {
-        Step::Chairs { count } => Some(*count),
-        _ => None,
-    });
-    count.unwrap_or_else(|| ask.room.seats())
+/// What all steps of a proposal make of the room, for each of them to be held
+/// to.
+struct Whole {
+    /// How many chairs there are once they are done.
+    count: u8,
+    /// Whose persons they send away.
+    freed: Vec<u8>,
+}
+
+impl Whole {
+    fn of<'a>(steps: impl Iterator<Item = &'a Step> + Clone, ask: &StepsAsk) -> Self {
+        let count = steps.clone().find_map(|step| match step {
+            Step::Chairs { count } => Some(*count),
+            _ => None,
+        });
+        Self {
+            count: count.unwrap_or_else(|| ask.room.seats()),
+            freed: freed(steps),
+        }
+    }
+}
+
+/// An earlier proposal, and whom any of the words send away.
+struct Told {
+    whole: Whole,
+    sent: Vec<u8>,
+}
+
+impl Told {
+    fn of(steps: &[Past], ask: &StepsAsk) -> Self {
+        let whole = Whole::of(steps.iter().map(|past| &past.step), ask);
+        let sent = if whole.freed.is_empty() {
+            Vec::new()
+        } else {
+            let sent = |words| away::sent(words, &ask.room);
+            ask.words().flat_map(sent).collect()
+        };
+        Self { whole, sent }
+    }
+}
+
+/// The seats whose person `steps` send away. Their chairs count as empty for
+/// the other steps of the same answer ([`Step::misplaced`]).
+#[must_use]
+pub fn freed<'a>(steps: impl IntoIterator<Item = &'a Step>) -> Vec<u8> {
+    let steps = steps.into_iter();
+    steps
+        .filter_map(|step| match step {
+            Step::RemovePlayer { seat } => Some(*seat),
+            _ => None,
+        })
+        .collect()
 }
 
 /// Holds `steps` to the picture and the words of `ask`, and to each other:
-/// what the whole room has once is proposed once, and a chair gets no more
-/// than it holds from all of them together. Two steps may otherwise be about
-/// one chair ("everybody a land, Mira 50 life"); what comes of them the client
-/// works out and shows.
+/// what the whole room has once is proposed once, a person is sent away once,
+/// and a chair gets no more than it holds from all of them together. Two steps
+/// may otherwise be about one chair ("everybody a land, Mira 50 life"); what
+/// comes of them the client works out and shows.
 fn hold<'a>(steps: impl Iterator<Item = &'a Step> + Clone, ask: &StepsAsk) -> Result<(), Fault> {
-    let count = count(steps.clone(), ask);
+    let whole = Whole::of(steps.clone(), ask);
     cards_fit(steps.clone())?;
+    distinct(&whole.freed, MAX_CHAIRS, "seats")?;
     let mut once = Vec::new();
     let mut given = [(0, 0); MAX_CHAIRS as usize + 1];
     for step in steps {
-        step.check(ask, count)?;
+        step.check(ask, &whole)?;
         match step {
             Step::Begin {} if !ask.asks_to_begin() => return Err(Fault::Range("start")),
             Step::Ready { .. } if !ask.asks_for_ready() => return Err(Fault::Range("ready")),
+            Step::RemovePlayer { seat } if !ask.asks_to_remove(*seat) => {
+                return Err(Fault::Range("remove_player"));
+            }
             _ => {}
         }
         if let Some(kind) = step.once() {
@@ -759,11 +841,18 @@ impl Step {
         })
     }
 
-    /// The seats it names that belong to somebody it is not for.
-    pub fn misplaced<'a>(&'a self, room: &'a Picture) -> impl Iterator<Item = u8> + 'a {
+    /// The seats it names that belong to somebody it is not for. `freed` are
+    /// the persons' chairs the same answer empties ([`freed`]).
+    pub fn misplaced<'a>(
+        &'a self,
+        room: &'a Picture,
+        freed: &'a [u8],
+    ) -> impl Iterator<Item = u8> + 'a {
         let seats: &[u8] = match self {
             Self::House { seats, .. } | Self::Open { seats } | Self::Decks { seats, .. } => seats,
-            Self::Model { seat, .. } | Self::Host { seat } => std::slice::from_ref(seat),
+            Self::Model { seat, .. } | Self::Host { seat } | Self::RemovePlayer { seat } => {
+                std::slice::from_ref(seat)
+            }
             _ => &[],
         };
         seats.iter().copied().filter(|seat| {
@@ -772,8 +861,11 @@ impl Step {
                 .checked_sub(1)
                 .and_then(|at| room.chairs.get(usize::from(at)));
             let who = chair.map_or(Who::Nobody, |chair| chair.who);
+            let gone = who == Who::Person && freed.contains(seat);
             match self {
-                Self::Host { .. } => who != Who::Person,
+                Self::RemovePlayer { .. } => who != Who::Person,
+                Self::Host { .. } => who != Who::Person || gone,
+                _ if gone => false,
                 Self::Decks { .. } => who == Who::Person,
                 _ => matches!(who, Who::Person | Who::Host),
             }
@@ -807,21 +899,21 @@ impl Step {
     }
 
     /// Its own bounds, and who has the chairs in the picture: a person's chair
-    /// is not emptied or given to an AI, their deck is theirs, and only a
-    /// person becomes the host. What else fits the room the client works out,
-    /// which knows it as it is by then, and shows with the reason.
-    fn check(&self, ask: &StepsAsk, count: u8) -> Result<(), Fault> {
+    /// is not given to an AI unless they are sent away, their deck is theirs,
+    /// and only a person becomes the host. What else fits the room the client
+    /// works out, which knows it as it is by then, and shows with the reason.
+    fn check(&self, ask: &StepsAsk, all: &Whole) -> Result<(), Fault> {
         let room = &ask.room;
         // The seats it may name: those of the picture, and those added.
-        let seats = count.max(room.seats());
-        let whole = |list: &[u8]| of_everybody(list, room, count);
+        let seats = all.count.max(room.seats());
+        let whole = |list: &[u8]| of_everybody(list, room, all.count);
         let some = |list: &[u8]| {
             if list.is_empty() {
                 return Err(Fault::List("seats"));
             }
             distinct(list, seats, "seats")
         };
-        if self.misplaced(room).next().is_some() {
+        if self.misplaced(room, &all.freed).next().is_some() {
             return Err(Fault::Range("who"));
         }
         match self {
@@ -829,7 +921,8 @@ impl Step {
                 whole(order)?;
                 distinct(order, u8::try_from(order.len()).unwrap_or(0), "seats")
             }
-            // The last two only where the words say so ([`hold`]).
+            // The last two only where the words say so ([`hold`]), and so for
+            // the removal below.
             Self::SpreadTeams {}
             | Self::Invite {}
             | Self::Cannot { .. }
@@ -908,7 +1001,7 @@ impl Step {
                 }
                 Ok(())
             }
-            Self::Host { seat } => number(*seat, 1..=seats, "seat"),
+            Self::Host { seat } | Self::RemovePlayer { seat } => number(*seat, 1..=seats, "seat"),
         }
     }
 }

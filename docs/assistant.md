@@ -180,11 +180,11 @@ each chair who has it (nobody, the host, a person, the house AI, a model), its
 team and whether it is fixed or ready, and the room's rules. The answer is 1 to
 24 steps of a closed list (`central_api::assistant::steps::Step`): who sits
 where, teams, fixed seats, chairs, rules, starting positions, the room's and a
-team's name, the ban list, AIs, their levels and decks, the host, the
-invitation, being ready, the start; and `cannot` with one of thirteen reasons for
-what the words want and the room does not offer. There is no note in it, and
-two kinds of text: a new name, which has to be in the host's words, and the
-names of starting cards. A card's name is the model's own where the host writes
+team's name, the ban list, AIs, their levels and decks, a person sent out of
+the room, the host, the invitation, being ready, the start; and `cannot` with
+one of thirteen reasons for what the words want and the room does not offer.
+There is no note in it, and two kinds of text: a new name, which has to be in
+the host's words, and the names of starting cards. A card's name is the model's own where the host writes
 in another language, so it is either in the host's words or shaped as English
 cards are called: at most 80 characters and 14 words, letters, digits and the
 marks in card names, a capital letter in every word but the small ones between
@@ -218,11 +218,11 @@ nothing between two.
 **Bounds.** Seat numbers count from 1 and mean who has that chair in the
 picture; who sits where is a permutation of all chairs; what the room has once
 stands once, and no chair gets more cards or decks from all steps together than
-it holds. A person's chair is not emptied or given to an AI, their deck stays
-theirs, and only a person becomes the host. What else fits the room the client
-works out, which knows it as it is by then, and shows with the reason. A new
-name is a piece of the host's words, without a link. A start and the host's
-readiness stand only where the words ask for them, in the new sentence or in the
+it holds. A person's chair is not given to an AI unless the same answer sends
+the person away, their deck stays theirs, and only a person becomes the host.
+What else fits the room the client works out, which knows it as it is by then,
+and shows with the reason. A new name is a piece of the host's words, without a
+link. A start and the host's readiness stand only where the words ask for them, in the new sentence or in the
 ones before it while the start they led to is still open. A start is read only
 out of a clause whose every word belongs to a request to begin the game, in the
 client's languages (`steps/wish.rs`), so "start with 30 life" and "do not start
@@ -232,6 +232,35 @@ name that is not in the words, a card that is not shaped as one and a chair that
 is not the step's to give away are taken out in the same way. Any other entry
 that is not right refuses the whole answer. The task has a deck's limits
 (§5): 24 steps of eight seats are longer than a filter.
+
+**Sending a person away.** Owner, 23 December 2026: the host of a waiting room
+may remove a seated player, and the assistant may propose it (`remove_player`,
+one step for one person). The host cannot undo it, so it stands only where the
+host's own words send that very person away, and Central and the client both
+hold the answer to that (`StepsAsk::asks_to_remove`):
+
+- The person is named, by the name the picture has from the words or by their
+  seat's number. "Remove everybody" names nobody. After a verb that is said of
+  things as well, a seat alone is not enough: "remove seat 3" may be about the
+  chair, "remove the player on seat 3" and "kick seat 3" are not.
+- The part of the sentence that names them is a request to send somebody away
+  and nothing else, by word lists in the client's languages
+  (`steps/wish/away.rs`). "Swap Ben and me", "remove Ben's starting life",
+  "take away a chair", "kick off" and "Ben is out of town" are none.
+- The sentence has no "not", "if", "later", "somebody says" or the like, is no
+  mere question and is not taken back by the next one.
+- What cannot be told apart is none. The host then removes the person by hand.
+- Every name in the picture is blanked before the words are read, so what a
+  player, a deck or a model is called is neither a verb nor a number.
+- Earlier words count while the removal of this same seat is still open and the
+  new words do not say that the person stays. A refused one needs new words.
+
+Without that the reading puts `cannot` with `remove_player` in the step's place.
+Only a person's chair can be meant: a removal of the host, an AI or an empty
+chair becomes `cannot` with `unclear`, and the same person twice refuses the
+answer. A chair that is freed so counts as empty for the other steps of the
+same answer, whatever their order ("throw Ben out and put a strong AI there");
+one whose removal was taken out does not, and the person cannot become the host.
 
 **Implementation.** `central-api` (`assistant/steps.rs`) has the types and both
 checks, `central-assistant` (`room.rs`) the prompt and the reading. The prompt
@@ -251,6 +280,12 @@ a provider.
   its aim is not: which of the steps and seats it names is the model's reading
   of the words, right or wrong. The worst case is a proposal the host does not
   want, on the host's own screen: it says what it would do and waits.
+- *Can somebody be sent away whom the host did not send away?* Not by a player's
+  name that reads like an order, nor by a model that names another seat, an AI
+  or everybody: each of these is a test, and so are requests and sentences that
+  only look like one in every language of the client. The word lists are not
+  the language, so an unusual sentence can still be misread; the step is then a
+  line of the proposal that says it cannot be undone, and waits for the host.
 - *Can an earlier proposal carry text back in?* Only a room's or a team's name,
   which must be in the host's words, and names shaped as cards are called. The
   client that sends them is the one whose player reads the answer.

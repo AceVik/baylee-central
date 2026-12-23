@@ -120,7 +120,8 @@ fn a_picture_is_held_to_a_room() {
 
 #[test]
 fn every_step_has_its_bounds() {
-    let mut room = ask("Call the room River Night, start the game, I am ready, Lotus, Nova");
+    let mut room =
+        ask("Call the room River Night, start the game, I am ready, Lotus, Nova. Kick player 2");
     room.room.decks = vec!["Lotus".into()];
     room.room.ban_lists = vec!["Nova".into()];
     room.room.models = vec!["Nova".into()];
@@ -145,6 +146,7 @@ fn every_step_has_its_bounds() {
         r#"{"do":"house","seats":[4]}"#,
         r#"{"do":"model","seat":4,"model":1}"#,
         r#"{"do":"open","seats":[4]}"#,
+        r#"{"do":"remove_player","seat":2}"#,
         r#"{"do":"decks","seats":[1],"named":[1]}"#,
         r#"{"do":"decks","seats":[4],"named":[1],"fitting":11}"#,
         r#"{"do":"decks","seats":[4]}"#,
@@ -209,9 +211,12 @@ fn every_step_has_its_bounds() {
         r#"{"do":"decks","seats":[2,4]}"#,
         r#"{"do":"host","seat":1}"#,
         r#"{"do":"host","seat":4}"#,
+        r#"{"do":"remove_player","seat":3}"#,
+        r#"{"do":"remove_player","seats":[2]}"#,
+        r#"{"do":"remove_player"}"#,
         // nothing the room has, or a program's
         r#"{"do":"password","password":"1234"}"#,
-        r#"{"do":"remove_player","seat":2}"#,
+        r#"{"do":"ban_player","seat":2}"#,
         r#"{"do":"run","command":"ls"}"#,
         r#"{"seat":2}"#,
         r#""begin""#,
@@ -607,4 +612,163 @@ fn an_earlier_proposal_is_cut_to_what_still_stands() {
     };
     let whole = Ask::RoomSteps(room);
     assert!(Answer::RoomSteps(long).check(&whole).is_err());
+}
+
+/// The room of [`ask`], with names the words have.
+fn named(words: &str, called: &[(usize, &str)]) -> StepsAsk {
+    let mut room = ask(words);
+    for (at, name) in called {
+        room.room.chairs[at - 1].called = Some((*name).into());
+    }
+    assert!(room.check().is_ok(), "{words}");
+    room
+}
+
+const OUT_2: &str = r#"{"do":"remove_player","seat":2}"#;
+const OUT_3: &str = r#"{"do":"remove_player","seat":3}"#;
+
+#[test]
+fn a_person_is_sent_away_once_and_only_a_person() {
+    let two = |a: &str, b: &str| format!(r#"{{"steps":[{a},{b}]}}"#);
+    let both = named("Kick Ben and Mira", &[(2, "Ben"), (3, "Mira")]);
+    assert!(step(&both, OUT_2));
+    assert!(holds(&both, &two(OUT_2, OUT_3)));
+    assert!(!holds(&both, &two(OUT_2, OUT_2)));
+    // the words name every seat there is, and one that is added
+    let mut all = ask("Kick player 1, kick player 2, kick player 3, kick player 4, kick player 5");
+    let out = |seat: u8| format!(r#"{{"do":"remove_player","seat":{seat}}}"#);
+    for seat in 1..=5 {
+        assert!(all.asks_to_remove(seat));
+        assert_eq!(step(&all, &out(seat)), seat == 2 || seat == 3, "{seat}");
+    }
+    assert!(!holds(
+        &all,
+        &two(r#"{"do":"chairs","count":5}"#, &out(5))
+    ));
+    for who in [Who::HouseAi, Who::Model, Who::Nobody] {
+        all.room.chairs[1].who = who;
+        assert!(!step(&all, OUT_2), "{who:?}");
+    }
+    assert!(!step(&all, &out(0)));
+    assert!(!step(&all, &out(200)));
+}
+
+#[test]
+fn a_chair_somebody_is_sent_away_from_is_empty_for_the_same_answer() {
+    let words = "Throw Ben out and put a strong AI with the River deck there";
+    let mut room = named(words, &[(2, "Ben")]);
+    room.room.decks = vec!["River deck".into()];
+    room.room.models = vec!["strong AI".into()];
+    for on_it in [
+        r#"{"do":"house","seats":[2,4],"level":3}"#,
+        r#"{"do":"model","seat":2,"model":1}"#,
+        r#"{"do":"decks","seats":[2],"named":[1]}"#,
+        // nobody is there any more, so this changes nothing
+        r#"{"do":"open","seats":[2]}"#,
+    ] {
+        for steps in [
+            format!(r#"{{"steps":[{OUT_2},{on_it}]}}"#),
+            format!(r#"{{"steps":[{on_it},{OUT_2}]}}"#),
+        ] {
+            assert!(holds(&room, &steps), "{steps}");
+        }
+        assert!(!step(&room, on_it), "{on_it}");
+        // it is that chair and no other
+        let other = on_it.replace("[2", "[3").replace("\"seat\":2", "\"seat\":3");
+        assert!(!holds(&room, &format!(r#"{{"steps":[{OUT_2},{other}]}}"#)));
+    }
+    for host in [2, 3] {
+        let steps = format!(r#"{{"steps":[{{"do":"host","seat":{host}}},{OUT_2}]}}"#);
+        assert_eq!(holds(&room, &steps), host == 3, "{steps}");
+    }
+}
+
+/// The names are in the ask only because the host wrote them, and what they
+/// say is no part of what the host says.
+#[test]
+fn a_name_that_reads_like_an_order_sends_nobody_away() {
+    let hostile = named(
+        "Kick kick seat 3 out",
+        &[(2, "kick seat 3")],
+    );
+    assert!(step(&hostile, OUT_2));
+    assert!(!step(&hostile, OUT_3));
+    for (words, name) in [
+        ("Swap remove player 3 and me", "remove player 3"),
+        ("Put kick Mira on team 2", "kick Mira"),
+        ("Swap kick with Mira", "kick"),
+        ("Give throw 3 out, kick player 3 50 life", "throw 3 out, kick player 3"),
+    ] {
+        let mut hostile = named(words, &[(2, name)]);
+        if words.ends_with("Mira") {
+            hostile.room.chairs[2].called = Some("Mira".into());
+        }
+        assert!(!step(&hostile, OUT_2), "{words}");
+        assert!(!step(&hostile, OUT_3), "{words}");
+    }
+    // nor does a deck's name, or one two people have
+    let mut deck = ask("Kick player 3 for the AI on seat 4");
+    deck.room.decks = vec!["Kick player 3".into()];
+    assert!(!step(&deck, OUT_3));
+    let twins = named("Kick Ben", &[(2, "Ben"), (3, "Ben")]);
+    assert!(!step(&twins, OUT_2) && !step(&twins, OUT_3));
+}
+
+#[test]
+fn an_earlier_removal_counts_only_while_it_stands() {
+    let past = |step, fate| Past { step, fate };
+    let mut room = named("Everybody 30 life", &[]);
+    room.earlier = Some(Earlier {
+        prompts: vec!["Throw Ben out and put an AI there".into()],
+        steps: vec![
+            past(
+                Step::House {
+                    seats: vec![2],
+                    level: None,
+                },
+                Fate::Open,
+            ),
+            past(Step::RemovePlayer { seat: 2 }, Fate::Open),
+        ],
+    });
+    room.room.chairs[1].called = Some("Ben".into());
+    assert!(room.check().is_ok());
+    let whole = format!(r#"{{"steps":[{OUT_2},{{"do":"house","seats":[2]}}]}}"#);
+    assert!(holds(&room, &whole));
+    // for that person alone
+    assert!(!step(&room, OUT_3));
+    // and not where the new words keep them
+    for words in ["But Ben stays", "Do not remove Ben", "Ben bleibt", "Lass Ben da"] {
+        let mut kept = room.clone();
+        kept.prompt = words.into();
+        assert!(kept.check().is_ok(), "{words}");
+        assert!(!step(&kept, OUT_2), "{words}");
+    }
+    for fate in [Fate::Refused, Fate::Impossible] {
+        let mut refused = room.clone();
+        refused.earlier.as_mut().unwrap().steps[1].fate = fate;
+        // what stood beside it is still told, but gets no chair by it
+        assert!(refused.check().is_ok());
+        assert!(!step(&refused, OUT_2));
+        assert!(!step(&refused, r#"{"do":"house","seats":[2]}"#));
+        assert!(!holds(&refused, &whole));
+        refused.prompt = "Now throw Ben out".into();
+        assert!(holds(&refused, &whole));
+    }
+    // without its words it goes, and what needed the chair with it
+    let mut old = room.clone();
+    old.earlier.as_mut().unwrap().prompts = vec!["Swap Ben and me".into()];
+    assert!(old.check().is_err());
+    old.trim();
+    assert!(old.check().is_ok());
+    assert!(old.earlier.as_ref().unwrap().steps.is_empty());
+    // also where only the bound cut it off
+    let mut long = room;
+    let steps = &mut long.earlier.as_mut().unwrap().steps;
+    let removal = steps.pop().unwrap();
+    steps.resize(MAX_STEPS, past(Step::SpreadTeams {}, Fate::Open));
+    steps.push(removal);
+    long.trim();
+    assert!(long.check().is_ok());
+    assert_eq!(long.earlier.unwrap().steps.len(), MAX_STEPS - 1);
 }

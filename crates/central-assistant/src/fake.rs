@@ -176,7 +176,7 @@ fn deck(text: &str) -> Value {
 }
 
 /// Steps for a few plain wishes: teams spread, a start life, empty chairs
-/// for the house AI, a start.
+/// for the house AI, somebody sent away and an AI in their place, a start.
 fn room(picture: &str, words: &str) -> Value {
     let words = words.to_lowercase();
     let says = |parts: &[&str]| parts.iter().any(|part| words.contains(part));
@@ -191,15 +191,30 @@ fn room(picture: &str, words: &str) -> Value {
     {
         steps.push(json!({"do": "rules", "life": life}));
     }
+    let chairs = || {
+        let lines = picture.lines();
+        lines.filter_map(|line| serde_json::from_str::<Value>(line).ok())
+    };
     if says(&["fill", "füll"]) {
-        let empty: Vec<Value> = picture
-            .lines()
-            .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+        let empty: Vec<Value> = chairs()
             .filter(|chair| chair["who"] == "nobody")
             .map(|chair| chair["seat"].clone())
             .collect();
         if !empty.is_empty() {
             steps.push(json!({"do": "house", "seats": empty}));
+        }
+    }
+    if says(&["kick", "throw", "remove", "wirf", "entfern"]) {
+        // Everybody the words name: what they do not say is taken out again.
+        let away: Vec<Value> = chairs()
+            .filter(|chair| chair["who"] == "person" && chair["called"].is_string())
+            .map(|chair| chair["seat"].clone())
+            .collect();
+        for seat in &away {
+            steps.push(json!({"do": "remove_player", "seat": seat}));
+        }
+        if !away.is_empty() && says(&[" an ai", "eine ki"]) {
+            steps.push(json!({"do": "house", "seats": away}));
         }
     }
     if says(&["start the game", "starte das spiel"]) {
@@ -447,6 +462,70 @@ mod tests {
             ]
         );
         assert_eq!(plan.name, None);
+    }
+
+    #[test]
+    fn the_fake_sends_away_only_whom_the_words_do() {
+        use central_api::assistant::steps::{Cannot, Chair, GameKind, Picture, Step, StepsAsk, Who};
+        let chair = |who, called: Option<&str>| Chair {
+            who,
+            called: called.map(str::to_owned),
+            team: 0,
+            fixed: false,
+            ready: false,
+            deck: false,
+            level: None,
+            life: None,
+            cards: 0,
+        };
+        let steps = |words: &str, called: [Option<&str>; 2]| {
+            let ask = Ask::RoomSteps(StepsAsk {
+                prompt: words.into(),
+                room: Picture {
+                    chairs: vec![
+                        chair(Who::Host, None),
+                        chair(Who::Person, called[0]),
+                        chair(Who::Person, called[1]),
+                    ],
+                    game: GameKind::Commander,
+                    life: 40,
+                    mulligans: 1,
+                    loops: None,
+                    ban_list: false,
+                    levels: Vec::new(),
+                    decks: Vec::new(),
+                    ban_lists: Vec::new(),
+                    models: Vec::new(),
+                },
+                earlier: None,
+            });
+            let Answer::RoomSteps(plan) = run(&ask, Language::En) else {
+                panic!("steps for a room");
+            };
+            plan.steps
+        };
+        assert!(matches!(
+            steps("Kick Ben and Mira", [Some("Ben"), Some("Mira")]).as_slice(),
+            [
+                Step::RemovePlayer { seat: 2 },
+                Step::RemovePlayer { seat: 3 }
+            ]
+        ));
+        assert!(matches!(
+            steps("Throw Ben out and put an AI there", [Some("Ben"), None]).as_slice(),
+            [Step::RemovePlayer { seat: 2 }, Step::House { seats, .. }] if *seats == [2]
+        ));
+        // this model names everybody the words do
+        assert!(matches!(
+            steps("Kick Ben, and an AI for Mira", [Some("Ben"), Some("Mira")]).as_slice(),
+            [
+                Step::RemovePlayer { seat: 2 },
+                Step::House { seats, .. },
+                Step::Cannot {
+                    what: Cannot::RemovePlayer
+                },
+            ] if *seats == [2]
+        ));
     }
 
     #[test]
