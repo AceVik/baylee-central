@@ -578,13 +578,12 @@ client).* A person's native session may ask a part of the account page:
 | `Owner { EndBrowserSession }` | ends the website's session, as `EndClientSession` ends the client's |
 | `Owner { PublicPage, ShowPublicPage }` | the switch of the public page. A request of its own: the details beside it (`ProfileDetails`) are private, and a client that does not show them is never sent them. |
 
-**What a stolen bearer gains.** It could already read the library, write to
-friends and play as the account. Now it can also change what the person shows
-of themselves (picture, public page, a name once) and sign the website out.
-It cannot take the account: a password, a recovery code, an address, the
-download, the deletion, gateways and their tokens keep what they needed, and
-the person signs in again and ends the client's session on the website. The
-same person sees and undoes each of these changes.
+**What the client's session may do.** It shows and changes what the person
+shows of themselves (picture, public page, a name once) and ends the
+website's session. A password, a recovery code, an address, the download, the
+deletion, gateways and their tokens stay with the website and its fresh
+sign-in. The person sees each change at the account page, takes it back there
+and ends the client's session there.
 
 **What holds it.** The requests are named one by one
 (`browser_only`, `OwnerRequest::from_a_client`), so a new one stays the

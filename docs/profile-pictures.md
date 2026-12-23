@@ -301,8 +301,8 @@ file with `Transport::upload`. The client cuts the square the person chose
 and sends it as a PNG, or an animation as it is; the photo's own details do
 not leave the computer that way, as on the website.
 
-The service holds the bound itself. A proxy in front of it that bounds bodies
-too has to let 8 MiB through for this path.
+The service holds the bound itself, 8 MiB for this path; whatever stands in
+front of it lets as much through.
 
 **`GET /api/v1/pictures/{key}.avif` and `.png`**, and
 **`{key}.sequence.avif`** for a picture that moves, to anyone:
