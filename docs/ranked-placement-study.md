@@ -2,6 +2,8 @@
 
 *28.11.2026: leagues and divisions follow the Elo alone since this day ([ranked play](ranked.md#progress-and-deck-edits)); the game-count gates, the Bronze cap of the ten-game reveal and the division buffer this study measured are gone. Its rating results stand; its league counts describe the earlier rule.*
 
+*23.12.2026: a new deck starts at 1,750 since 22.12.2026 and counts as that to its opponent until its tenth result ([ranked play](ranked.md#what-a-deck-counts-and-where-it-starts)). The deck Elo of the first table, the full replacement in "Changes to a placed deck" and the 1,500 a first deck starts at describe the earlier rule; [the last study](#new-decks-under-the-rule-of-22-december-2026) has the present figures. The player figures came out identical when all studies ran again.*
+
 On 22 November 2026 the production ranked rules processed 2,764,800 simulated victories and defeats across 27,648 new careers. The three tracks share these rules and keep separate records. Each of nine scenarios used six fixed seeds with 512 careers per seed. A career lasted 100 games at ten games per simulated day. The first deck started at 1500 Elo. The experiment supplied opponents directly and measured the rating and league decisions after each match.
 
 In the dense field, opponents were established accounts with true skill equal to the nearest 50-point interval around the seeker's provisional matchmaking Elo. Each opponent brought a 1500-Elo deck. In the two-player fields the returning rival kept its earned player and deck ratings. Its intrinsic strength stayed fixed, as did the seeker's. The chance of winning was 4% plus 92% of the logistic Elo probability. Player strength alone determined outcomes. Deck Elo therefore measures how much of an initially unknown player's strength was attributed to their deck. These are controlled synthetic estimates.
@@ -42,12 +44,45 @@ The deck-revision study started with three established reference ratings and a 6
 
 Across 71,100 result applications, direct and staged edits had the same final-version starting Elo and ten-game record. All 2,700 returns to an original version or main/sideboard permutations kept Elo and completed games. Full replacement left 150 Elo. A control that repeatedly inherited from the immediate predecessor retained a median 1,189 additional Elo at full replacement.
 
+## New decks under the rule of 22 December 2026
+
+The first study again, with a deck that starts at 1,750. Every opponent brings a placed 1,500-Elo deck. Deck Elo of the seeker after 10 and 100 games:
+
+| Field | True player Elo | Deck Elo at 10 | Deck Elo at 100 |
+| --- | ---: | ---: | ---: |
+| Dense | 1100 | 1526.8 | 1452.3 |
+| Dense | 1500 | 1647.8 | 1507.4 |
+| Dense | 1900 | 1769.6 | 1567.3 |
+| One 1000-Elo opponent | 1100 | 1616.9 | 1552.6 |
+| One 1000-Elo opponent | 1500 | 1721.1 | 1617.8 |
+| One 1000-Elo opponent | 1900 | 1736.6 | 1670.7 |
+| One 2000-Elo opponent | 1100 | 1704.6 | 1642.1 |
+| One 2000-Elo opponent | 1500 | 1718.0 | 1671.6 |
+| One 2000-Elo opponent | 1900 | 1799.2 | 1699.3 |
+
+So an average deck among 1,500 decks gives the head start back within its first hundred games.
+
+A fourth study plays a closed ladder: 120 populations of 60 pilots, 800 rounds each, 5,760,000 results for each rule. Before a match a pilot brings a new deck with a chance of 2% and returns to an old one with a chance of 2%. Pilots and decks have a fixed strength of their own. The mean Elo of all placed decks after every hundred rounds:
+
+| Rule | 100 | 200 | 300 | 400 | 500 | 600 | 700 | 800 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Before (first deck 1,500, every later one 150) | 695 | 493 | 409 | 362 | 332 | 312 | 297 | 286 |
+| Since 22.12.2026 | 1756 | 1758 | 1759 | 1759 | 1760 | 1760 | 1760 | 1760 |
+
+The earlier rule drew the whole deck ladder down with every new deck. The present one holds it at the value a new deck starts with, and does not inflate it.
+
+In the deck-revision study a list reached in stages never starts or stands above the same list edited directly, in 71,100 results, and all 2,700 returns kept their Elo and games. Inheriting from the immediate predecessor would keep a median 634 Elo more at a full rebuild.
+
+## New and rebuilt decks as opponents
+
+A test plays 5,000 games between two players, ten an evening, under the production rules. Either one player wins them all or the two win in turns. The winner plays its placed deck. The loser brings a fresh list each time: a new deck, or its placed deck with 38, 45 or 56 of the 75 cards exchanged. The rebuilt lists never lift the placed deck further than the new ones do. From 1,500 it ends at 2,427 at most, where a win against 1,750 rounds to nothing (`a_rebuilt_deck_gives_no_more_than_a_new_one`).
+
 ## Replaying the study
 
-From the Central workspace, invoke the three opt-in tests with the pinned toolchain.
+From the Central workspace, invoke the four opt-in tests with the pinned toolchain.
 
 ```sh
 cargo test --locked -p central-postgres --lib placement_study -- --ignored --nocapture
 ```
 
-The tests print the number of placements in every league, the mean public and matchmaking ratings, deck Elo, observed upset caps and the deck revision controls. They use the same settlement and league functions that Central uses for live results.
+The tests print the number of placements in every league, the mean public and matchmaking ratings, deck Elo, observed upset caps, the deck revision controls and the deck ladder under both rules. They use the same settlement and league functions that Central uses for live results.

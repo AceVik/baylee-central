@@ -284,9 +284,10 @@ pub fn valid_pool(entries: &[PoolEntry]) -> bool {
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum PreviewSource {
-    /// This account has never played a deck in the selected format.
+    /// A deck of its own: this account has played nothing it could be an edit
+    /// of in the selected format.
     New,
-    /// This exact composition has never played; a stable reference applies.
+    /// This exact composition has never played; it is an edit of one that has.
     Inherited,
     /// Resume the exact composition's confirmed Elo and placement games.
     Recorded,

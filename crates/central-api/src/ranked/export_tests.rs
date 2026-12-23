@@ -76,6 +76,8 @@ fn deck(n: u8) -> Entry {
             copies: 250,
             elo: i32::MIN,
             anchor: Some(i32::MIN),
+            owed: Some(i32::MIN),
+            before_lift: Some(i32::MIN),
             initial: false,
             first_season: id(1),
             ratings,

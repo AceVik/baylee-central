@@ -2,10 +2,32 @@ use super::{
     Career, ConnectionTrait, DatabaseTransaction, Error, Fixture, Player, get, public_elo, rules,
     statement, unavailable,
 };
+use sea_orm::prelude::Uuid;
 
 pub(super) struct Standing {
     pub(super) player: Player,
     pub(super) career: Career,
+}
+
+/// Freeze every 40-game version once at this account's season cut, from the
+/// season it played last. Later edits compare directly to these references
+/// until the next cut.
+pub(in super::super) async fn freeze_decks(
+    tx: &DatabaseTransaction,
+    account: Uuid,
+    format: &str,
+    played: Uuid,
+) -> Result<(), Error> {
+    tx.execute_raw(statement(
+        "UPDATE central_identity.ranked_deck_versions v SET anchor=v.elo
+         FROM central_identity.ranked_deck_ratings d WHERE d.season_id=$1 AND d.format=$2
+         AND d.account_id=$3 AND d.season_games>=40 AND
+         (v.account_id,v.format,v.version)=(d.account_id,d.format,d.version)",
+        vec![played.into(), format.into(), account.into()],
+    ))
+    .await
+    .map_err(unavailable)?;
+    Ok(())
 }
 
 pub(super) async fn load(
@@ -32,23 +54,9 @@ pub(super) async fn load(
             career: Career::fresh(game.now),
         });
     };
-    let season = get::<sea_orm::prelude::Uuid>(&row, "season_id")?;
-    if season != game.season {
-        // Freeze every 40-game version once at this account's season cut.
-        // Later edits compare directly to these references until the next cut.
-        tx.execute_raw(statement(
-            "UPDATE central_identity.ranked_deck_versions v SET anchor=d.elo
-             FROM central_identity.ranked_deck_ratings d WHERE d.season_id=$1 AND d.format=$2
-             AND d.account_id=$3 AND d.season_games>=40 AND
-             (v.account_id,v.format,v.version)=(d.account_id,d.format,d.version)",
-            vec![
-                season.into(),
-                game.format.as_str().into(),
-                game.accounts[seat].into(),
-            ],
-        ))
-        .await
-        .map_err(unavailable)?;
+    let season = get::<Uuid>(&row, "season_id")?;
+    if season != game.seasons[seat] {
+        freeze_decks(tx, game.accounts[seat], &game.format, season).await?;
     }
     Ok(Standing {
         player: Player {
@@ -88,28 +96,89 @@ pub(super) async fn evidence(
          ORDER BY settled_at DESC,match_id DESC LIMIT 12",
          vec![game.accounts[seat].into(),game.format.as_str().into()],
     )).await.map_err(unavailable)?;
-    let mut opponents = std::collections::BTreeSet::new();
-    for row in rows {
-        let prior_gap: i32 = get(&row, "elo_gap")?;
-        let result: i16 = get(&row, "outcome")?;
-        if !get::<bool>(&row, "opponent_established")?
-            || prior_gap.abs() < rules::EVIDENCE_GAP
-            || prior_gap.signum() != gap.signum()
-            || result == 0
+    let history: Vec<_> = rows
+        .iter()
+        .map(|row| {
+            Ok(Prior {
+                opponent: get(row, "opponent_id")?,
+                established: get(row, "opponent_established")?,
+                gap: get(row, "elo_gap")?,
+                result: get(row, "outcome")?,
+            })
+        })
+        .collect::<Result<_, Error>>()?;
+    Ok(streak(&history, gap, game.accounts[1 - seat]))
+}
+
+/// One settled match of the account, newest first.
+struct Prior {
+    opponent: Uuid,
+    established: bool,
+    gap: i32,
+    result: i16,
+}
+
+/// Distinct established opponents of the running streak of upsets in the role
+/// `gap` puts the account in, without the current one, at most three.
+fn streak(history: &[Prior], gap: i32, current: Uuid) -> u8 {
+    let mut opponents = Vec::with_capacity(3);
+    for prior in history {
+        if !prior.established
+            || prior.gap.abs() < rules::EVIDENCE_GAP
+            || prior.gap.signum() != gap.signum()
+            || prior.result == 0
         {
             continue;
         }
-        if i32::from(result).signum() == gap.signum() {
+        if i32::from(prior.result).signum() == gap.signum() {
             break;
         }
-        let opponent = get::<sea_orm::prelude::Uuid>(&row, "opponent_id")?;
-        opponents.insert(opponent);
+        if prior.opponent != current && !opponents.contains(&prior.opponent) {
+            opponents.push(prior.opponent);
+        }
         if opponents.len() == 3 {
-            break;
+            return 3;
         }
     }
-    opponents.remove(&game.accounts[1 - seat]);
-    u8::try_from(opponents.len()).map_err(unavailable)
+    u8::try_from(opponents.len()).unwrap_or(3)
+}
+
+#[test]
+fn a_streak_counts_three_opponents_beside_the_current_one() {
+    let upset = |opponent| Prior {
+        opponent: Uuid::from_u128(opponent),
+        established: true,
+        gap: -400,
+        result: 1,
+    };
+    let current = Uuid::from_u128(1);
+    // The current opponent is among the last three: a fourth still counts.
+    let history = [upset(2), upset(1), upset(3), upset(2), upset(4)];
+    assert_eq!(streak(&history, -300, current), 3);
+    assert_eq!(streak(&history[..4], -300, current), 2);
+    // A normal result ends it, also against the current opponent.
+    let normal = Prior {
+        result: -1,
+        ..upset(1)
+    };
+    assert_eq!(streak(&[upset(2), normal, upset(3)], -300, current), 1);
+    // Draws, small gaps and unplaced opponents neither count nor end it.
+    let passed_over = [
+        Prior {
+            result: 0,
+            ..upset(5)
+        },
+        Prior {
+            gap: -249,
+            ..upset(6)
+        },
+        Prior {
+            established: false,
+            ..upset(7)
+        },
+    ];
+    let history: Vec<_> = passed_over.into_iter().chain([upset(2)]).collect();
+    assert_eq!(streak(&history, -300, current), 1);
 }
 
 pub(super) async fn save(
@@ -126,16 +195,17 @@ pub(super) async fn save(
         p.player.score.into(),
         p.player.placement.into(),
         p.player.allowance.into(),
+        p.career.last.into(),
     ]);
     tx.execute_raw(statement(
         "INSERT INTO central_identity.ranked_ratings
-         (season_id,format,account_id,games,wins,losses,draws,first_at,league,division,elo,queue_elo,score,placement,allowance)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
+         (season_id,format,account_id,games,wins,losses,draws,first_at,league,division,elo,queue_elo,score,placement,allowance,last_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
          ON CONFLICT(season_id,format,account_id) DO UPDATE SET games=EXCLUDED.games,
          wins=EXCLUDED.wins,losses=EXCLUDED.losses,draws=EXCLUDED.draws,
          league=EXCLUDED.league,division=EXCLUDED.division,
          elo=EXCLUDED.elo,queue_elo=EXCLUDED.queue_elo,score=EXCLUDED.score,
-         placement=EXCLUDED.placement,allowance=EXCLUDED.allowance,last_at=transaction_timestamp()",
+         placement=EXCLUDED.placement,allowance=EXCLUDED.allowance,last_at=EXCLUDED.last_at",
          values,
     )).await.map_err(unavailable)?;
     Ok(())

@@ -226,6 +226,22 @@ async fn standings(db: &DatabaseConnection, season: Uuid, me: Uuid, them: Uuid) 
              VALUES ($1,$2,'standard',$3,1561,12,12,8,4,0,5,4,'2003-02-01 UTC','2003-03-01 UTC')",
             vec![season.into(), account.into(), version.to_vec().into()]).await;
     }
+    // My deck still owes 120 of an edit and was lifted from 333.
+    let key = || vec![me.into(), vec![0x77u8; 32].into()];
+    run_sql(
+        db,
+        "INSERT INTO central_identity.ranked_deck_deductions(account_id,format,version,owed)
+         VALUES ($1,'standard',$2,120)",
+        key(),
+    )
+    .await;
+    run_sql(
+        db,
+        "INSERT INTO central_identity.ranked_deck_lifts(account_id,format,version,elo_before,elo_after,owed_before,owed_after)
+         VALUES ($1,'standard',$2,333,1561,0,120)",
+        key(),
+    )
+    .await;
     run_sql(db,
         "INSERT INTO central_identity.ranked_champions(season_id,account_id,deck_format,version,place)
          VALUES ($1,$2,'standard',$3,42)",
@@ -365,6 +381,7 @@ fn mine_standing(all: &[(Table, Vec<Entry>)], f: &Fixture, public_id: [u8; 32]) 
         (deck.copies, deck.elo, deck.anchor, deck.initial),
         (60, 1561, Some(1500), true)
     );
+    assert_eq!((deck.owed, deck.before_lift), (Some(120), Some(333)));
     assert_eq!(deck.ratings.len(), 1);
     assert_eq!(deck.ratings[0].rank, rank(League::Champion, None, Some(42)));
     assert_eq!(deck.ratings[0].season_games, 12);

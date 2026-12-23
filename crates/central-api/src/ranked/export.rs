@@ -204,6 +204,13 @@ pub struct Deck {
     pub elo: i32,
     /// Elo a later edit inherits from, when this version is a reference.
     pub anchor: Option<i32>,
+    /// What it still owes of its edit deduction. Absent when it owes nothing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub owed: Option<i32>,
+    /// Its Elo before the one-time lift of the decks that began at 150. Absent
+    /// when it was not lifted.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub before_lift: Option<i32>,
     /// The format's first reference of this account.
     pub initial: bool,
     /// Season of its first game.

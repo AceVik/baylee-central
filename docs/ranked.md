@@ -84,23 +84,75 @@ Once placed, league and division follow the Elo alone, as in chess or League of 
 
 Until 28.11.2026 the rank also required a number of confirmed games (240 for Silver, 2,000 for Master, 3,000 for a Champion title, with a placement credit of up to 110 games up to Bronze) and kept a 15-point buffer below a held division. A player with more Elo but fewer games could then stand a division below one with less Elo. The operator's `central-service --rerank-stdin` (the migration document, and `"apply": true` to write; without it a dry run) gave every stored rank the new rule's once, from each record's own Elo, games and dates; the badge and cosmetic triggers granted what newly reached divisions earn.
 
-Each account has one initial deck reference per format. A previously played composition resumes its stored Elo and placement count. Card identity and multiplicity are combined across main deck and sideboard for rating. The commitment sent for the game also covers the actual zones and play choices.
+A previously played composition resumes its stored Elo and placement count. Card identity and multiplicity are combined across main deck and sideboard for rating. The commitment sent for the game also covers the actual zones and play choices.
 
-When a player explicitly requests a ranked deck preview, the native client sends the selected format, normalized card identity digests and copy counts using the player's Central session. Central compares only that owner's versions in a read-only database transaction and returns the projected Elo, comparison size, deduction and placement progress. Selecting an unplayed list cannot reserve the first reference or earn a placement. Actual registration takes place with the verified result of a match.
+When a player explicitly requests a ranked deck preview, the native client sends the selected format, normalized card identity digests and copy counts using the player's Central session. Central compares only that owner's versions in a read-only database transaction and returns the projected Elo, comparison size, deduction and placement progress. Selecting an unplayed list registers nothing and earns no placement. Actual registration takes place with the verified result of a match.
 
-For a new composition let `q = 1 − multiset_overlap / max(reference_size, new_size)`. Its inherited Elo loses the fraction `0.2q + 0.8q²` of the reference's points above 150. Every real edit costs at least one point above the floor. A 50% rebuild from a 1,500 reference inherits 1,095. A complete rebuild inherits 150. Playing one game between edits cannot turn every intermediate deck into a new reference. A composition with at least forty results of its own can qualify as an additional reference at a season boundary.
+### What a deck counts and where it starts
+
+Since 22.12.2026 (owner; before that an account's first deck in a format started at 1,500 and every later one at 150):
+
+- A deck is Unranked until its tenth confirmed result, inherited progress included. Until then it counts as **1,750** to its opponent, wherever its own Elo stands.
+- A placed deck loses at most ten points to an Unranked one. The Unranked deck moves in full, in steps of up to 40 (24 once placed).
+- A new deck starts at 1,750 itself.
+- A changed deck counts to its opponent **without its edit deduction**, but no more than 1,750 unless its own Elo is higher. The deduction is a debt of the edited version (`ranked_deck_deductions`): its Elo without the deduction moves by the same results, so the two meet as it wins the points back.
+- New and rebuilt decks alone never lift an opponent's deck past about 2,430, where a win against 1,750 rounds to nothing ([study](ranked-placement-study.md#new-and-rebuilt-decks-as-opponents)).
+
+The rule applies from the first match that settles after the deploy. Receipts and finished matches stay as they are.
+
+| Equal pilots | Before the match | After a win | After a loss |
+| --- | ---: | ---: | ---: |
+| Placed deck against an Unranked one | 1,500 | 1,519 | 1,495 |
+| Placed deck against an Unranked one | 2,000 | 2,005 | 1,990 |
+| New deck against a placed 1,500 one | 1,750 | 1,758 | 1,718 |
+| Placed deck against a half rebuilt one (1,500, now 1,095) | 1,500 | 1,512 | 1,488 |
+| Placed deck against a half rebuilt one (2,000, now 1,445; counts 1,750) | 1,500 | 1,519 | 1,495 |
+| The half rebuilt deck itself against a placed 1,500 one | 1,095 | 1,117 | 1,093 |
+
+### Which lists are the same deck
+
+One definition (`rules/family.rs`) serves the settlement, the preview and what the opponent counts. Two lists are the same deck if they share at least a quarter of their copies, main deck and sideboard together. **Basic lands are left out of the comparison**: the five, Wastes and all snow-covered ones. Nonbasic lands count like any other card. A comparison covers at least 30 copies, so a deck that is nearly all basic lands does not become a new one by exchanging a handful of spells.
+
+A list that shares less than a quarter with everything the account has played in the format is a new deck. Any other new list inherits an Elo. With `q = changed copies / compared copies` it loses the fraction `0.2q + 0.8q²` of the points above 150 of the version it is priced from, at least one point for a real edit. That version is the closest reference it shares a quarter with. A deck that starts a family is its reference from the first game on, and the reference follows its Elo through its first season. A version with at least forty results in a season becomes a further reference at the season boundary, frozen at its Elo then. A reference passes on the lesser of its frozen and its current rating. A deck changed bit by bit until it shares less than a quarter with every reference is priced from the closest version instead and starts a new placement family.
+
+A list that shares at least three quarters with the one played last among such lists starts no higher than where that one stands. Otherwise exchanging one card took back every loss since the last edit.
+
+| From a 1,500 deck | Copies compared | Starts at |
+| --- | ---: | ---: |
+| 1 of 75 cards exchanged | 75 | 1,496 |
+| 50 of 100 cards exchanged | 100 | 1,095 |
+| 24 Mountains exchanged for Snow-Covered Mountains | 36 | 1,500 |
+| Another deck with the same 24 Mountains and 36 other cards | 36 | 1,750, new |
+| 4 nonbasic lands for 4 of 24 Mountains | 40 | 1,462 |
+| All 4 spells of a deck with 56 basic lands | 30 | 1,445 |
 
 Player Elo accounts for the opponent's expected strength. The consequences of a first upset across a wide gap are capped separately for each player. Further surprising results are evaluated with recent opponent history. The same two accounts repeatedly playing each other provide less independent evidence. The reproducible experiments and their assumptions are in the [placement study](ranked-placement-study.md).
 
-An edit keeps placement up to and including 75% replacement. Central tests
-`4 × shared copies >= larger pool size` without rounding. It uses the closest
-eligible Elo reference first. A greater rebuild starts a new placement family
-unless it already belongs to another independently started pool. Such a pool
-can pass on progress but cannot set an Elo price until it qualifies as a
-reference. New lists inherit the family's highest placement progress, capped
+An edit keeps placement up to and including 75% replacement, tested without
+rounding. A greater rebuild starts a new placement family unless it belongs to
+another one of the account's. New lists inherit the family's highest placement progress, capped
 at ten. They keep separate real results, dates, season totals and eligibility
 for the forty-game cut. Each version freezes its credit at registration.
 This applies to human and automated participants alike.
+
+### The lift of the decks that began at 150
+
+Before 22.12.2026 every deck but an account's first began at 150, or somewhat higher if its basic lands counted as shared. `central-service --lift-decks-stdin` lifts those decks once (owner, 22.12.2026). The operator starts it by hand after the deploy ([operations](operations.md#the-deck-lift)); no migration runs it.
+
+- **Which:** a deck that is not the account's first in the format, began lower than it would today, and is a new deck by the definition above or an edit of such a deck. An edit of an established deck keeps its deduction, and an account's first deck keeps its start at 1,500.
+- **How far:** all settled matches of the format are played again in the order they settled (at the same instant, by game ID). A deck that is lifted moves from its start under the present rule, by its own results and the pilots' gap as settled. It counts to an opponent with its rating in the replay; every other deck counts as it was settled, and so does every deck of an AI player.
+- **What a receipt tells:** it does not name the deck version. A match is tied to one by the list's commitment, the version's first and last match of a season, or its Elo. A match that fits no version, or more than one, is left out, and so is one whose opponent has erased the account. Each such game on a deck's record counts as lost to a deck as strong as itself, so no deck rises above what its known results allow. The report counts these decks and games.
+- **What stays:** no deck is lowered. Player ratings, receipts, matches and past seasons are not touched. The deck's row of the running season takes the new Elo and rank, and the badge triggers grant what it reaches, as after a settlement. A lifted deck not yet played in the running season keeps its old public row until its next match; the preview shows the new Elo at once.
+- **Once:** with one lifted deck on record a further run changes nothing. `ranked_deck_lifts` keeps what each deck was; taking the lift back removes the points it gave and leaves what the deck won, lost or paid off since. A lifted deck stays as it is if its owner has since played a new list that is the same deck, because that list started from the new Elo. The report counts these. Badges stay.
+
+Why lifted opponents do not count as they were settled: their ratings were too low for the same reason, and a lifted deck then loses in full to a deck shown at 300 and wins nothing from it. **Synthetic** fields of 60 pilots, no live data, placed decks after an account's first; mean Elo and, in brackets, the correlation with the deck's true strength:
+
+| Rounds, chance of a new deck a match | Stored | Opponents as settled | Lifted opponents as replayed | This rule from the first match |
+| --- | ---: | ---: | ---: | ---: |
+| 30, 2% | 368 (0.33) | 1,639 (0.39) | 1,665 (0.38) | 1,753 (0.39) |
+| 100, 2% | 364 (0.36) | 1,488 (0.31) | 1,630 (0.42) | 1,756 (0.50) |
+| 300, 2% | 292 (0.40) | 1,352 (0.27) | 1,651 (0.47) | 1,758 (0.57) |
+| 100, 8% | 214 (0.37) | 1,650 (0.39) | 1,737 (0.48) | 1,755 (0.50) |
 
 ## Publication and storage
 
@@ -108,13 +160,13 @@ Read a board by season, format, player/deck track, league and optional division.
 
 The website's leaderboards (`/{lang}/ranked`, [website design](website-design.md#the-leaderboards)) read the same `Board` and `Seasons` through the browser listener, with no session, and mark AI players with their badge.
 
-The active season is the unique database interval containing the current time. Season boundaries are exclusive at the end. History, first-match age and career totals survive a rollover. The public profile distinguishes season results, career totals and awarded badges. A closed season has its own board.
+The active season is the unique database interval containing the current time. Season boundaries are exclusive at the end. History, first-match age and career totals survive a rollover. The public profile distinguishes season results, career totals and awarded badges. A closed season has its own board. A result counts in the season its match began in, unless the account has already finished a match of that format in a later one; then it counts there. Results of one account settle one after another, also when several of its matches end at once.
 
 An operator names, ends and opens seasons in SQL (`central_identity.ranked_seasons`: `name`, `starts_at`, `ends_at`; periods are half-open and cannot overlap, so a running season is ended before the next is inserted). A closed season's final standing is a season-finish award, unless the operator set `finish_awards` off for it (migration 000056). The first one is: the pre-season from the first ranked games until Season 0 (01.12.2026 to 31.03.2027, German time) closes without them, Elo and placements carried on (owner, 28.11.2026). Division badges, cosmetics and Champion places are earned while a season runs and stay.
 
 The authority receives account and opponent identifiers, timestamps, match/host identifiers, deck commitments, normalized card-identity digests and copy counts, confirmed outcomes and rating history. Normalized identities are derived from public card data and can be compared by the authority. Personal notes, reorderable cosmetics, encrypted library objects and seat tokens have no field in the public ranked protocol, and neither has a deck's name, with one exception that the operator must switch on: the title a player shows the opponent [at the table](#a-deck-at-the-table), which no rating row, board, receipt or export carries. Ranked account rows reference the account with erasure cascades. For the administrative procedure see [gateway verification](gateway-registry.md).
 
-Central keeps ratings, deck versions, receipts, matches, badges, cosmetic unlocks and Champion places until the account is deleted. Administrators read the finished matches, with each player's result and Elo change, on the website ([administration](administration.md#ranked-games-18-december-2026)); never a deck, a commitment or a replica. Queue tickets are the exception. The operator's daily sweep (`--sweep-stdin`) deletes a ticket 24 hours after its waiting ended, or 24 hours after its match ended when it had one (`CLOSED_TICKET_HOURS`). It deletes in batches of 4,096 until a batch comes back short. Central marks a ticket closed only on its account's next queue request. The sweep therefore goes by those times, not by the mark: a ticket still marked waiting a day after its four minutes, or still marked assigned a day after its match ended, is deleted too. A ticket whose match is still reserved or playing stays. A day is far longer than anything that still reads an ended ticket:
+Central keeps ratings, deck versions with what they owe of an edit and what they were before the [lift](#the-lift-of-the-decks-that-began-at-150), receipts, matches, badges, cosmetic unlocks and Champion places until the account is deleted. Administrators read the finished matches, with each player's result and Elo change, on the website ([administration](administration.md#ranked-games-18-december-2026)); never a deck, a commitment or a replica. Queue tickets are the exception. The operator's daily sweep (`--sweep-stdin`) deletes a ticket 24 hours after its waiting ended, or 24 hours after its match ended when it had one (`CLOSED_TICKET_HOURS`). It deletes in batches of 4,096 until a batch comes back short. Central marks a ticket closed only on its account's next queue request. The sweep therefore goes by those times, not by the mark: a ticket still marked waiting a day after its four minutes, or still marked assigned a day after its match ended, is deleted too. A ticket whose match is still reserved or playing stays. A day is far longer than anything that still reads an ended ticket:
 
 - the admission cap of 24 tickets an hour, which counts the last hour's tickets;
 - the sparse-queue check, which counts the last two minutes';
@@ -130,13 +182,13 @@ Nothing settles from an ended ticket. A match's consent check reads its tickets 
 | Dataset | Key, page | Contents |
 | --- | --- | --- |
 | `seasons` | season ID, 8 | Season metadata. For each format the stored player rating: career games, wins, losses and draws; rank (Unranked before ten games, without the boards' inactivity clamp); Elo and queue Elo; the rating model's score, placement estimate and upset allowance in thousandths of a point; first and last game. Also the season's badge peaks and its Champion place, with the deck's public ID when a deck earned it. |
-| `decks` | public deck ID, 6 | Each rated version with its format, card-identity digests and combined copies, total copies, Elo, reference Elo, initial-reference flag and first season. Per season: career counts, season games, rank, Elo, first and last game. |
+| `decks` | public deck ID, 6 | Each rated version with its format, card-identity digests and combined copies, total copies, Elo, reference Elo, what it still owes of an edit and its Elo before the lift where it has them, initial-reference flag and first season. Per season: career counts, season games, rank, Elo, first and last game. |
 | `receipts` | match ID, 30 | Format, settlement time, won/lost/drawn, the opponent's public account ID, Elo after the game and its change, player rank before and after, and the played deck's settlement. |
 | `matches` | match ID, 30 | Season, format, this account's seat, own deck commitment and claim, host ID and origin, state, engine game ID, own result, reservation and end. Also this seat's own decisions about the named operators: host, origin, epoch, approved or declined, and the accepted terms version. |
 | `tickets` | request key, 30 | Every ticket Central still keeps: season, format, own deck commitment, queue Elo, protection choice, state, match ID, admission and end of waiting. |
 | `cosmetics` | league and division, 30 | Each unlocked division set and when it was earned. |
 
-The opponent appears only as its public account ID on a settled receipt. Settlement gives both players a rating row, and with it a public profile under that ID. This also holds for an opponent without a display name. The export never carries the opponent's commitment, deck, ratings or seat, and never its operator decisions. It also leaves out the receipt's `opponent_established` and `elo_gap` columns, which describe the opponent. Host aliases, journals, witnesses, seeds, clocks, start fingerprints, ranked tokens and credentials have no field in it. The private deck version hash is replaced by the deck's public ID. An account that never played gets empty, complete datasets.
+The opponent appears only as its public account ID on a settled receipt. Settlement gives both players a rating row, and with it a public profile under that ID. This also holds for an opponent without a display name. The export never carries the opponent's commitment, deck, ratings or seat, and never its operator decisions. It also leaves out the receipt's `opponent_established` and `elo_gap` columns, which describe the opponent. Host aliases, journals, witnesses, seeds, clocks, start fingerprints, ranked tokens and credentials have no field in it. Neither has a version's inherited placement credit. The private deck version hash is replaced by the deck's public ID. An account that never played gets empty, complete datasets.
 
 ## Replicated games
 

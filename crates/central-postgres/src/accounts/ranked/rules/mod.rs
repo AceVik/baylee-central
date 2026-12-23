@@ -1,16 +1,22 @@
 //! Ranked policy used by Central for confirmed 1v1 results.
 
 mod deck;
+mod family;
 mod ladder;
 mod player;
 
-pub(crate) use deck::{deck_after_match, deck_start};
+pub(crate) use deck::{DECK_FLOOR, Deck, UNRANKED_DECK, deck_after_match};
+pub(crate) use family::{Relative, enter, same_deck};
 pub(crate) use ladder::{
     CHAMPION_ELO, CHAMPION_LIMIT, ELITE_AGE_DAYS, ELITE_IDLE_DAYS, PLACED_AFTER, Rank, rank,
 };
 pub(crate) use player::{EVIDENCE_GAP, PLACEMENT_GAMES, Player, queue_elo, settle};
 #[cfg(test)]
-use {deck::DECK_FLOOR, ladder::champion_eligible};
+use {
+    deck::deck_start,
+    family::{Edit, Entry},
+    ladder::champion_eligible,
+};
 
 /// The authoritative result, relative to the first seat of the supplied pair.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

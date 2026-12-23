@@ -170,6 +170,10 @@ GRANT SELECT, INSERT ON central_identity.ranked_table_titles TO central_runtime;
 GRANT SELECT, INSERT, UPDATE (elo, queue_elo, score, placement, allowance, games, wins, losses, draws, league, division, last_at)
   ON central_identity.ranked_ratings TO central_runtime;
 GRANT SELECT, INSERT, UPDATE (elo, anchor) ON central_identity.ranked_deck_versions TO central_runtime;
+-- The edit deduction a deck still owes (migration 000075).
+GRANT SELECT, INSERT, UPDATE (owed) ON central_identity.ranked_deck_deductions TO central_runtime;
+-- What a deck was before the operator's lift, for its owner's export.
+GRANT SELECT ON central_identity.ranked_deck_lifts TO central_runtime;
 GRANT SELECT, INSERT (match_id,standby_id,standby_epoch,compatibility),
   UPDATE (seed,generation,standby_id,standby_epoch,primary_until,standby_until,paused_until,phase,position,head_digest,state_digest,opening_chain,setup,initial_pools,initial_evidence,evidence,journal_bytes,retire_at)
   ON central_identity.ranked_replicas TO central_runtime;

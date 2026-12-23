@@ -1,8 +1,8 @@
 //! Reproducible offline study of the production policy, with no database or network.
 
 use super::super::{
-    ELITE_AGE_DAYS, Outcome, Player, Rank, deck_after_match, deck_start, queue_elo, rank, rounded,
-    settle,
+    Deck, ELITE_AGE_DAYS, Outcome, Player, Rank, Relative, UNRANKED_DECK, deck_after_match,
+    deck_start, enter, queue_elo, rank, rounded, settle,
 };
 
 const SEEDS: [u64; 6] = [581, 1901, 3299, 7429, 8191, 13_007];
@@ -88,14 +88,23 @@ impl Study {
     fn history(&mut self, field: Field, skill: i32, mut seed: u64) {
         let mut pilot = player(1500, 0);
         let mut opponent = player(field.opponent(pilot), 500);
-        let mut deck = 1500;
-        let mut rival_deck = 1500;
+        let mut deck = Deck {
+            elo: UNRANKED_DECK,
+            owed: 0,
+            progress: 0,
+        };
+        let rival = Deck {
+            elo: 1500,
+            owed: 0,
+            progress: 500,
+        };
+        let mut rival_deck = rival;
         let mut wins = 0;
         for game in 1..=100 {
             let rival_skill = field.opponent(pilot);
             let prior_meetings = if matches!(field, Field::Dense) {
                 opponent = player(rival_skill, 500);
-                rival_deck = 1500;
+                rival_deck = rival;
                 0
             } else {
                 // Ten games per day, finished inside six hours, followed by an overnight break.
@@ -121,16 +130,16 @@ impl Study {
                     .max(old_opponent_score - opponent.score);
             }
             (deck, rival_deck) = (
-                deck_after_match(deck, rival_deck, gap, outcome, game - 1),
-                deck_after_match(rival_deck, deck, -gap, reverse, 500 + game - 1),
+                deck_after_match(deck, rival_deck, gap, outcome),
+                deck_after_match(rival_deck, deck, -gap, reverse),
             );
             let badge = rank(rounded(pilot.score), game, i64::from((game - 1) / 10), 0);
             if game < 10 {
                 assert_eq!(badge.league, -1, "published before placement completed");
             } else if game == 10 {
-                self.at_ten.add(wins, pilot, badge, deck);
+                self.at_ten.add(wins, pilot, badge, deck.elo);
             } else if game == 100 {
-                self.at_hundred.add(wins, pilot, badge, deck);
+                self.at_hundred.add(wins, pilot, badge, deck.elo);
             }
         }
     }
@@ -177,3 +186,9 @@ mod deck_edits;
 
 #[path = "placement_progression.rs"]
 mod progression;
+
+#[path = "unranked_decks.rs"]
+mod unranked_decks;
+
+#[path = "rebuilds.rs"]
+mod rebuilds;

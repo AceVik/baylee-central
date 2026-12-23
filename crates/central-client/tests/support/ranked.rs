@@ -121,7 +121,7 @@ pub(super) fn private(http: &Http, session: &Session, unverified: &Token) {
     assert_eq!(preview.source, central_api::ranked::PreviewSource::New);
     assert_eq!(
         (preview.elo, preview.placement_games, preview.rank.league),
-        (1500, 0, League::Unranked)
+        (1750, 0, League::Unranked)
     );
     let request = wire::Request::Ranked {
         request: Request::Status,

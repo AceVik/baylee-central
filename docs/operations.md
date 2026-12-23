@@ -32,6 +32,36 @@ table readers keep titles but may lack that version's standing until its
 tenth result. After credited settlements use a forward fix or reviewed
 restore. An older binary would lose track of inherited progress.
 
+## The deck lift
+
+Migration 000075 and its service bring the deck rule of 22.12.2026
+([ranked play](ranked.md#what-a-deck-counts-and-where-it-starts)). It applies
+from the first match that settles under the new service. Apply the migration,
+then the grants (the runtime writes one more table and reads another), then switch the
+service. The service before it still starts on the new schema and grants, so the
+way back stays open. It settles by the earlier rule and leaves the deductions
+that decks still owe as they stand.
+
+The decks that began at 150 are lifted afterwards, by hand and once
+([what it does](ranked.md#the-lift-of-the-decks-that-began-at-150)):
+
+1. Back up. Run `central-service --lift-decks-stdin` with the migration
+   document. Without more it is a dry run. It prints, by format: how many decks
+   change, the median and the largest change, the decks by league before and
+   after, where the season's first twenty stand afterwards, and every changed
+   deck that ends above 2,000 Elo. It prints no name and no ID, and the same
+   data always gives the same report. It writes nothing and holds nothing up.
+   Decks with games that no receipt ties to them have a line of their own; each
+   such game counts as lost.
+2. Show the owner that report. Only after a yes run it again with
+   `"apply": true` in the document. Settlements wait for the few seconds it
+   takes; one that waits longer than five fails and the host sends it again.
+   If it says that it failed, start a dry run: the answer to the commit may be
+   all that was lost. "An earlier run lifted" means that it was written.
+3. `"undo": true` takes it back, again as a dry run without `"apply": true`.
+   Every deck keeps what it won or lost since. Lifted decks that a new list was
+   built from since stay lifted; the report counts them. So decide soon.
+
 ## Signed game media
 
 Central serves private sleeves and playmats only to authorized clients.
