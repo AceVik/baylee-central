@@ -243,6 +243,6 @@ mod tests {
         assert!(numbers("0.5.10") > numbers("0.5.9"));
         assert!(numbers("0.5.0") < numbers("0.5.1"));
         assert_eq!(numbers("0.5.0-beta.1"), [0, 5, 0]);
-        assert!(numbers("dev").is_empty());
+        assert_eq!(numbers("dev"), Vec::<u32>::new());
     }
 }

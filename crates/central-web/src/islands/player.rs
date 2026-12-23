@@ -11,7 +11,7 @@ use super::central;
 use super::ui::ai_badge::ai_badge;
 use super::ui::badges::{badge_wall, rank_title};
 use super::ui::copy_handle::handle_with_copy;
-use super::ui::rank_avatar::{AvatarSize, rank_avatar};
+use super::ui::rank_avatar::{AvatarSize, ai_avatar, rank_avatar};
 
 #[cfg_attr(all(not(target_arch = "wasm32"), not(test)), allow(dead_code))]
 fn percent_decode(input: &str) -> String {
@@ -55,9 +55,20 @@ pub fn handle_from_path(pathname: &str) -> Option<String> {
     Some(format!("{name}#{}", raw_tag.to_ascii_lowercase()))
 }
 
+/// Their picture, framed by their best rank: an AI account's is the mark of
+/// an AI, never a person's initials.
+fn face(profile: &PublicProfile, seed: &str) -> AnyView {
+    let best = profile.badges.best_rank;
+    if profile.ai.is_some() {
+        return ai_avatar(seed, best, AvatarSize::Large);
+    }
+    let picture = profile.picture.as_ref().map(|p| (p.key, p.moving));
+    let name = profile.display_name.clone();
+    rank_avatar(name, seed, picture, best, AvatarSize::Large)
+}
+
 fn player_card(lang: Lang, profile: PublicProfile) -> AnyView {
     let tag_hex = tag_text(profile.tag);
-    let pic = profile.picture.as_ref().map(|p| (p.key, p.moving));
     let seed = format!("{}#{tag_hex}", profile.display_name);
     let career_games: u32 = profile
         .badges
@@ -103,6 +114,7 @@ fn player_card(lang: Lang, profile: PublicProfile) -> AnyView {
         || words::rank_league_unranked(lang).to_owned(),
         |r| rank_title(lang, r),
     );
+    let picture = face(&profile, &seed);
     let wall = badge_wall(lang, &profile.badges);
     // an AI account is never shown without its label (docs/ai-players.md §6)
     let ai = profile.ai.as_ref().map(|badge| {
@@ -116,13 +128,7 @@ fn player_card(lang: Lang, profile: PublicProfile) -> AnyView {
         <div class="stack">
             <section class="card player-hero">
                 <div class="player-hero-head">
-                    {rank_avatar(
-                        profile.display_name.clone(),
-                        &seed,
-                        pic,
-                        profile.badges.best_rank,
-                        AvatarSize::Large,
-                    )}
+                    {picture}
                     <div class="player-hero-meta">
                         <h1><bdi>{profile.display_name.clone()}</bdi></h1>
                         {profile.ai.is_none().then(|| handle_with_copy(lang, profile.display_name, tag_hex, false))}

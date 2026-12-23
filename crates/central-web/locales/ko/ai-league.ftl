@@ -15,6 +15,7 @@ ai-effort-low = 낮음
 ai-effort-medium = 보통
 ai-effort-high = 높음
 ai-nothing-new = 여기에는 바뀐 것이 없어요.
+ai-leagues-saved = 저장했어요. 러너가 다음에 접속할 때 읽어요.
 ai-fill = 부족한 AI 만들기
 ai-fill-title = AI { $count }명을 만들까요?
 ai-fill-text = 각각 리그의 모델, 추첨한 덱, 임시 이름을 받아요. 모델이 이름을 제안하고 하나를 고를 때까지 꺼져 있어요.

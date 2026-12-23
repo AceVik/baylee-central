@@ -465,6 +465,8 @@ mod tests {
                 check: CheckState::Passed,
                 changed_at: 0,
                 by_model: false,
+                reserve: 0,
+                exchanges: 0,
             }],
             guidance: Some("No combos.".into()),
             changes: None,

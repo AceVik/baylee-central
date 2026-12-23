@@ -450,6 +450,7 @@ mod tests {
                 carousel_games: Some(17),
                 ..AiSettingsPlan::default()
             }),
+            league_decks: Vec::new(),
             revoke: vec![[1; 16], [1; 16]],
             remove: Vec::new(),
             token: Some(RunnerTokenPlan {

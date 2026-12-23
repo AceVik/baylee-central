@@ -818,7 +818,7 @@ async fn waiting(upper: &Upper<'_>, session: &Token, pia: &Token, pia_id: [u8; 1
 /// A league AI stands in its league from its first game on, among the AIs
 /// and never among everyone, and holds no numbered place.
 async fn listing(upper: &Upper<'_>, bot: [u8; 16]) {
-    let listed = async |players| {
+    let listed = async |among| {
         let request = Request::Board {
             season: None,
             format: FORMAT,
@@ -826,7 +826,7 @@ async fn listing(upper: &Upper<'_>, bot: [u8; 16]) {
             league: League::Champion,
             division: None,
             after: None,
-            players,
+            players: among,
         };
         match upper.store.ranked(None, request).await.unwrap() {
             api::Response::Board { entries, .. } => {
@@ -894,22 +894,22 @@ async fn changing(upper: &Upper<'_>, bot: [u8; 16]) {
     );
     let minds = "SELECT count(*) AS n FROM central_identity.ai_mind_changes WHERE account_id = $1";
     let before = upper.number(minds, bot).await;
-    let set = async |model: Model| upper.league(LeagueAdmin::SetModel { model }).await;
-    set(Model {
+    let write = async |model: Model| upper.league(LeagueAdmin::SetModel { model }).await;
+    write(Model {
         label: "Nova".into(),
         ..model.clone()
     })
     .await
     .unwrap();
     assert_eq!(upper.number(minds, bot).await, before, "a label is no mind");
-    set(Model {
+    write(Model {
         model: "nova-next".into(),
         ..model.clone()
     })
     .await
     .unwrap();
     assert_eq!(upper.number(minds, bot).await, before + 1);
-    set(model).await.unwrap();
+    write(model).await.unwrap();
     upper.enable(bot, false).await.unwrap();
     upper
         .league(LeagueAdmin::SetSeat {

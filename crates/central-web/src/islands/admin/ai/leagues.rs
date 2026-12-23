@@ -238,7 +238,7 @@ impl Leagues {
                 .collect(),
             question: None,
             action: words::ai_save(lang),
-            done: words::ai_saved(lang),
+            done: words::ai_leagues_saved(lang),
             conflict: words::ai_league_conflict(lang),
             from: from.to_owned(),
         }

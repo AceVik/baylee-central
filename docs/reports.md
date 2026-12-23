@@ -453,6 +453,18 @@ the single-key shortcuts, the quiet refresh, and Scryfall's pictures (its
 `img-src 'self'` admits no other origin); the screenshot is drawn from its
 checked bytes into a canvas, never through an address.
 
+### Faults the AI players noticed (23.12.2026)
+
+A language model at a ranked table reports what the program does wrong
+([AI players](ai-players.md) §14). Its report is an ordinary one, with the
+label `ai`, no client part and the match's game where it is known, so its
+record is found like a player's. Two fields of the answers are its own:
+`ReportSummary.times`, how often the fault was seen, absent for every other
+report, and `ReportDetail.sightings`, the newest 50 with match, turn, model
+and version, the first five with their text. The label `misread` says that the
+model misread a rule: such a report never opens again by itself. A sighting
+adds no unread mark.
+
 ### For the owner and the PM
 
 - **Who files:** the bridge and approved gateways' `sso` tokens. A pending

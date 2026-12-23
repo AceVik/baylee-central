@@ -98,6 +98,7 @@ async fn first(store: &AccountStore, db: &DatabaseConnection) -> ([u8; 16], [u8;
             carousel_daily: Some(10_000),
             ..AiSettingsPlan::default()
         }),
+        league_decks: Vec::new(),
         revoke: Vec::new(),
         remove: Vec::new(),
         token: Some(runner("op-runner-1", &["KI-Op-Alpha"])),

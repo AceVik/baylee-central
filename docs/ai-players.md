@@ -114,7 +114,7 @@ lives in a new table, `central_identity.ai_players`:
 | `label` | the public label, such as "Haus-KI · Expert": 1 to 40 characters, no control characters |
 | `enabled` | takes part in fill-in and the carousel; false until an administrator switches it on |
 | `max_games` | matches at once, 1 to 16, default 1 |
-| `daily_games` | games a UTC day, `NULL` for no cap; a CHECK requires it for `model` |
+| `daily_games` | games a UTC day, `NULL` for no cap (until 000080 a CHECK required it for `model`) |
 | `set_at`, `set_by` | when the AI was created and by which administrator (`NULL`: the operator) |
 | `changed_at`, `changed_by` | the last change |
 
@@ -454,8 +454,9 @@ candidates) -> Option<usize>`, ranks them and has its own tests. The proposal
   `net`) come before `model`;
 - then lower cost, fewer live matches, and the account id.
 
-A language model is eligible only while its `daily_games` has room, which is
-a hard rule. Other policies the owner might choose (the nearest only, a draw
+A language model with a `daily_games` is eligible only while it has room,
+which is a hard rule; without one Central sets no limit (owner, 23.12.2026).
+An AI of an upper league has rules of its own (§13). Other policies the owner might choose (the nearest only, a draw
 among the near ones, house only) fit the same signature.
 
 **The match.** One host, never a pair. One seat is the operator's own AI, so
@@ -967,7 +968,7 @@ less.
 | `ai_settings` | `SELECT`; `UPDATE` of every column except the key, `fill_in` (000055) among them |
 | `ai_offers` | `SELECT, INSERT, DELETE`; `UPDATE (session_digest, commitment, renewed_at, expires_at)` |
 | `ranked_ticket_ai` | `SELECT, INSERT` |
-| `ai_matches` | `SELECT, INSERT` |
+| `ai_matches` | `SELECT, INSERT`; `UPDATE (house_at, house_label, house_elo)` (000080) |
 | `ai_searches` (000058) | `SELECT, INSERT`; `UPDATE (since, asked_at)`. No search is deleted but with its account. |
 
 **The search window's migration**, `m20261129_000058_ai_searches` (§7, "The
@@ -978,7 +979,7 @@ changes no existing row, column or grant.
 | `ai_runner_tokens` | `SELECT`; `INSERT (name, digest, created_by, created_at, expires_at)`; `UPDATE (revoked_at, revoked_by, last_used_at)`. No token is deleted. |
 | `ai_runner_accounts` | `SELECT, INSERT` |
 | `ai_runner_signins` | `SELECT, INSERT, DELETE` |
-| `ai_setups` (000076) | `SELECT, INSERT`; `UPDATE (revision, cards_per_day, colours, card_sets, forbidden, read_revision, read_at, problem, problem_at)` |
+| `ai_setups` (000076) | `SELECT, INSERT`; `UPDATE (revision, after_loss, after_drop, colours, card_sets, forbidden, read_revision, read_at, problem, problem_at, name_wanted, names)` |
 | `ai_decks` (000076) | `SELECT, INSERT`; `UPDATE (name, version, in_draw, removed_at)`. A removed deck stays. |
 | `ai_deck_versions` (000076) | `SELECT, INSERT`; `UPDATE (checked_at, commitment, earlier, problems)`: the cards never change. |
 | `ai_guidance` (000076), `ai_rating_changes` (000077) | `SELECT, INSERT` |
@@ -1174,11 +1175,23 @@ after the seat's own rules, marked as the operator's wishes: it adds to the
 rules on honesty, hidden information and legality and replaces none.
 
 **A model that changes its decks.** Off unless an administrator allows it:
-cards a UTC day (1 to 20, one swap is one card), colours, sets and forbidden
-cards. Central counts the cards, holds the forbidden ones back and refuses a
-change from an older version. Colours and sets need card data, which the
+how many cards after a loss (0 or 1) and after one by which it fell a
+division or a league (0 to 3), colours, sets and forbidden cards. One card out
+and one in is one card. What counts is the last match played with that very
+deck: a win, a match the house finished (§13) and an unfinished one earn
+nothing, and what was changed since the loss is taken off. A deck can hold a
+**reserve**, a list an administrator gave: then only its cards come in, and
+what goes out waits there. Central counts the cards, holds the forbidden ones
+back and refuses a change from an older version. Colours and sets need card data, which the
 runner's check has. Each change is a version with the model's reason, which
 an administrator reads and can take back.
+
+**A ban list changed.** A deck in force that the runner's check now refuses is
+no longer offered. Its model may mend it, whatever its rules say about other
+changes: the request names the banned cards, and Central takes it only for a
+refused version, only if no other card goes and no more cards come in than
+went. Such a version is marked (`ai_deck_versions.repair`) and counts against
+nothing. Central knows no ban list; the runner reads it at the game host.
 
 **What the runner says.** The page shows whether the runner read the last
 change (`ai_setups.read_revision`), and why an AI that is on makes no offers,
@@ -1200,7 +1213,8 @@ operator's daily sweep. No words of an administrator are kept beside them.
 
 An administrator can give a new AI a start rating in each format and change
 an AI's rating later, from 500 to 2,239: Master and above are only played for
-(their gate also asks for six months and recent games).
+(their gate also asks for six months and recent games). An AI with a place in
+an upper league can be set up to 2,700 (§13).
 
 - **Only an AI, and only while it stands still.** The AI is switched off and
   no match of its can still settle; otherwise the answer is `Conflict`. The
@@ -1242,9 +1256,9 @@ What §11 and §12 add to the invariants above, and where each is held:
 4. **A prompt is a language model's alone** and leaves Central only for a
    runner session of that account. A house or Baylee AI's answer has none even
    if a row stood there.
-5. **A model's change is bounded in Central**: a day's cards, forbidden cards
-   and the version it changes are checked under the lock of the AI's row, so
-   two sessions of one AI cannot spend the day twice.
+5. **A model's change is bounded in Central**: what the last loss earned, the
+   forbidden cards, the reserve and the version it changes are checked under
+   the lock of the AI's row, so two sessions of one AI cannot spend it twice.
 
 Checks, as run by the store suite (`cargo xtask postgres --ai-only`,
 `ai_setup.rs`) on PostgreSQL 18: creation with ratings, decks and prompt; the
@@ -1254,7 +1268,7 @@ foreign decks refused, in a set and as an older runner's single deck; a
 version checked again and refused, still found by a match that began with it;
 a ready-made deck another runner reports; who changed a prompt gone with the
 account and after three years; an offer renewed thirty times keeps its deck, and the
-draws of many matches reach every deck; the day's limit, a stale version, a
+draws of many matches reach every deck; what a loss earns, a stale version, a
 forbidden card; a change taken back; the bounds, a person's account, a
 switched-on AI and an unsettled match refused for a rating; a season carried
 over; no badge; a match played out, after which each AI moved from the Elo it was
@@ -1280,6 +1294,95 @@ Still to build: a key of the page's own for `Create` and `AddDeck`, so that a
 request sent twice makes one AI or one deck (today the page reads everything
 again after a lost answer and shows what is there); and a run of the previous
 binary's tests over the new schema.
+
+## 13. The AIs of the upper leagues
+
+Owner, 23 December 2026: from Platinum up every league gets a few language
+models, so that whoever climbs there finds an opponent and a goal. They play
+people alone, each with several decks of that league, and an administrator
+sets everything on the website. Where no person of that strength searches yet,
+they simply wait.
+
+**The plan.** `ai_leagues` says for each of the five leagues how many AIs it is
+to have (0 to 8) and how hard they think (`Effort`); `ai_models` lists the
+models: a key, the provider, the model's ID as the provider writes it, the
+label players see, the lowest league it plays in, the ways to it in their
+order, and its turn as a substitute. "Create the missing AIs" (`Fill`) makes
+them: each takes a model of its league that plays there least, a start rating
+spread evenly over the league, and three decks per format from the league's
+list (`ai_league_decks`, brought by the operator's plan, `docs/operations.md`),
+those held least first. A new AI is switched off.
+
+**Who meets whom.** A league AI is found by a search only within 350 Elo of its
+own, by the queue's Elo of both, at most twice by the same person in six hours,
+and never by another AI: the carousel answers `Off` for it. The rules of §3
+hold beside that.
+
+**Its rating.** It is set by hand with its place (§12) and moves with each game
+like anybody's. Three things differ:
+
+- It counts as placed: its rank follows its rating from the first game, up to
+  Champion, without the months and games a person needs there. It holds no
+  numbered Champion place, takes nobody's, and earns no badge.
+- It stands on the boards of the AIs and of its league's filter "AI players",
+  and not among "Everyone": the first place of a league is a person's.
+- In its first 30 games in a format, since its rating or its mind was last set,
+  the person's gain and loss against it are at most ten points, for their
+  deck as well. Another model ID and another effort are another mind: each is
+  written down with its day (`ai_mind_changes`), and the 30 games begin anew.
+
+With a new season its next offer sets it to its start rating again. In between
+it moves freely; the page marks one that left the league it was put into.
+
+**Its name.** It is made with a working name and cannot be switched on under it.
+Its model proposes names, Central says for each what stands against it (the
+form of a name, an office, a provider or model, an insult, a well-known
+person, somebody's name here), and an administrator takes one. An answer never
+says whose name it resembles. The language models that played before can be
+asked in the same way; they keep their ratings and records.
+
+**The ways to a model.** Keys and sign-ins stay beside the runner and never
+reach Central; the page has no field for them. The runner says how each way
+stands (`Paths`), from a closed list. A provider's limits (`ai_providers`) are
+numbers the runner keeps to; an empty one is none, and the hard stop is the
+limit set with the provider itself.
+
+**When a model gives out in the middle of a match** the runner goes on with the
+next way: the same model by its other way, then the substitutes in their turn,
+then the house. No question of the game stays open. A substitute is reported
+(`Substituted`) with its model and the turn before its first answer, and the
+badge beside the name shows it from then on; the match counts as usual, with
+the ten-point cap. Where the house finishes (`HouseTook`), the badge says so
+and the match counts as one against the house: for the person at the house's
+rating, and the AI's own ratings stay. A substitute plays that one match only.
+
+## 14. Faults an AI noticed
+
+A language model at a table reads every question and every card, so it notices
+where the program does something else than the card or the rule says. It
+reports that (`ai::Request::Fault`): the match, the turn, the question, the
+cards, what it expected and by which rule, what happened, and the model and
+version. The report comes to the administration's reports (`docs/reports.md`)
+with the label `ai`.
+
+- **One fault, one report.** Reports of the same kind, question and cards are
+  one entry with a count and its sightings (`ai_fault_sightings`), the first
+  five in full. One marked done opens again when a newer version shows it; one
+  with the label `misread` never does.
+- **What it may say.** The text is plain text everywhere. The opponent's name
+  is taken out by Central, a report holds no chat, and names no card that was
+  hidden from the seat.
+- **How much.** 25 a match and 50 a day per AI. A report never holds up the
+  game: the runner sends it beside the answer.
+
+The consent a person gives before meeting a language model says that such a
+fault is reported without their name.
+
+Migration `m20261223_000080_league_ai` creates `ai_models`, `ai_leagues`,
+`ai_providers`, `ai_league_players`, `ai_mind_changes`, `ai_paths`,
+`ai_league_decks`, `ai_match_substitutes`, `ai_faults` and
+`ai_fault_sightings`, and adds columns to `ai_setups`, `ai_decks`,
+`ai_deck_versions` and `ai_matches`.
 
 ## Where the concept and the code disagree
 

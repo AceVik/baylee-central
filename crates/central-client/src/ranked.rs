@@ -416,6 +416,7 @@ mod tests {
             version: 3,
             format: api::Format::Standard,
             name: "Inseln".into(),
+            exchanges: 0,
         };
         let held = |deck: &setup::SetupDeck, count| A::Deck {
             list: Some(setup::DeckList {
@@ -425,6 +426,7 @@ mod tests {
                     name: "Island".into(),
                     section: central_api::assistant::Section::Main,
                 }],
+                reserve: vec![],
             }),
         };
         let asked = |version| Q::Deck {
@@ -447,6 +449,8 @@ mod tests {
                 decks,
                 guidance: None,
                 changes: None,
+                seat: None,
+                name_wanted: false,
             },
         };
         assert!(ask(Q::Setup, held(true, vec![deck.clone()])));
@@ -458,6 +462,7 @@ mod tests {
             base: 3,
             cards: vec![],
             note: "n".into(),
+            banned: vec![],
         };
         assert!(ask(change.clone(), A::Changed { version: 4 }));
         assert!(!ask(change, A::Changed { version: 5 }));

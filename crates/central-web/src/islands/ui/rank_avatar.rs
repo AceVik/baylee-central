@@ -9,6 +9,7 @@ use central_api::ranked::{League, Rank};
 use leptos::prelude::*;
 
 use super::super::central;
+use super::super::chat::glyph::{self, glyph};
 use super::super::chat::model::{hue, initials};
 use super::super::picture;
 use super::super::session;
@@ -121,12 +122,40 @@ pub fn rank_canvas(kind: &'static str, rank: Rank, deck: bool, px: u32) -> AnyVi
     .into_any()
 }
 
+/// The picture of every AI account: no person's initials, but the mark an AI
+/// has everywhere, framed as anybody's.
+pub fn ai_avatar(seed: &str, rank: Option<Rank>, size: AvatarSize) -> AnyView {
+    framed(
+        glyph(glyph::BOT),
+        "rank-avatar-plate is-ai",
+        seed,
+        rank,
+        size,
+    )
+}
+
 /// Avatar disc (`picture` or monogram initials) framed with `rank`'s shader
 /// border.
 pub fn rank_avatar(
     display_name: String,
     seed: &str,
     picture_key: Option<(PictureKey, bool)>,
+    rank: Option<Rank>,
+    size: AvatarSize,
+) -> AnyView {
+    let content: AnyView = match picture_key {
+        Some((key, moving)) => picture::face(&key, moving, display_name).into_any(),
+        None => {
+            view! { <span class="rank-avatar-initials">{initials(&display_name)}</span> }.into_any()
+        }
+    };
+    framed(content, "rank-avatar-plate", seed, rank, size)
+}
+
+fn framed(
+    content: AnyView,
+    plate: &'static str,
+    seed: &str,
     rank: Option<Rank>,
     size: AvatarSize,
 ) -> AnyView {
@@ -137,20 +166,28 @@ pub fn rank_avatar(
     } else {
         format!("{} has-rank {scale}", size.class())
     };
-    let plate_content: AnyView = match picture_key {
-        Some((key, moving)) => picture::face(&key, moving, display_name).into_any(),
-        None => {
-            view! { <span class="rank-avatar-initials">{initials(&display_name)}</span> }.into_any()
-        }
-    };
     let overlay = rank.map(|r| rank_canvas("frame", r, false, px));
     view! {
         <span class=outer_class aria-hidden="true">
-            <span class="rank-avatar-plate" data-hue=hue(seed).to_string()>
-                {plate_content}
+            <span class=plate data-hue=hue(seed).to_string()>
+                {content}
             </span>
             {overlay}
         </span>
     }
     .into_any()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// An AI's picture is the mark of an AI and holds no letter of its name.
+    #[test]
+    fn an_ais_picture_is_no_persons() {
+        let owner = Owner::new();
+        let html = owner.with(|| ai_avatar("Mira Quell#1a2b", None, AvatarSize::Small).to_html());
+        assert!(html.contains("rank-avatar-plate is-ai") && html.contains("<svg"));
+        assert!(!html.contains("rank-avatar-initials"));
+    }
 }

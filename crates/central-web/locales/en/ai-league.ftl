@@ -15,6 +15,7 @@ ai-effort-low = Low
 ai-effort-medium = Medium
 ai-effort-high = High
 ai-nothing-new = Nothing has changed here.
+ai-leagues-saved = Saved. The runners read it with their next visit.
 ai-fill = Create the missing AIs
 ai-fill-title = { $count ->
     [one] Create { $count } AI?

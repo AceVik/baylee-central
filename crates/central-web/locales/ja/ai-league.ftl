@@ -15,6 +15,7 @@ ai-effort-low = 浅い
 ai-effort-medium = 普通
 ai-effort-high = 深い
 ai-nothing-new = ここには変更がありません。
+ai-leagues-saved = 保存しました。ランナーは次のアクセス時に読み込みます。
 ai-fill = 足りないAIを作成
 ai-fill-title = AIを{ $count }人作成しますか？
 ai-fill-text = それぞれにリーグのモデル、抽選したデッキ、仮の名前が付きます。モデルが名前を提案し、あなたが1つ選ぶまで無効のままです。

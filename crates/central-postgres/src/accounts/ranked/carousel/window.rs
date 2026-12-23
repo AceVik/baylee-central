@@ -149,9 +149,11 @@ mod tests {
         Candidate {
             id: Uuid::from_u128(id),
             kind: AiKind::House,
+            league: false,
             elo,
             meetings: 0,
             live: 0,
+            free: true,
         }
     }
 

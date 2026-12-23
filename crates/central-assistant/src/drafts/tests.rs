@@ -5,6 +5,10 @@ use central_api::ranked::{League, Rank};
 
 /// Two AIs, a language model with two decks and a house AI with one, whose
 /// refusal carries an instruction as a runner could write it.
+#[expect(
+    clippy::too_many_lines,
+    reason = "one literal of everything a question holds"
+)]
 pub(crate) fn sample(words: &str) -> DraftAsk {
     let gold = Rank {
         league: League::Gold,

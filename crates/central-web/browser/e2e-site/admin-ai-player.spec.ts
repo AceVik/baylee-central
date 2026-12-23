@@ -54,8 +54,8 @@ const model = (more: Partial<Setup> = {}): Setup =>
       { format: "standard", before: null, after: 1500, games: 0, at_start: true, by: null, at: THEN },
     ],
     prompts: [{ version: 1, text: "Play red.\nNo counterspells.", by: OWN, at: THEN }],
-    changes: { cards_per_day: 4, colours: "R", sets: ["dmu"], forbidden: ["Sol Ring"] },
-    moved_today: 1, runner: "behind", read_at: THEN, ...more,
+    changes: { after_loss: 1, after_drop: 3, colours: "R", sets: ["dmu"], forbidden: ["Sol Ring"] },
+    runner: "behind", read_at: THEN, ...more,
   });
 
 const ready = () => [
@@ -244,17 +244,16 @@ test("a language model has a prompt and rules for its own changes, and nobody's 
   await button(page, "Save the prompt").click();
   await expect(done(page)).toHaveText(/The prompt is saved/);
   const rules = page.locator("section").filter({ has: page.locator("#ai-changes-title") });
-  await expect(rules).toContainText("Cards changed today: 1 of 4.");
   await expect(button(rules, "Red")).toHaveAttribute("aria-pressed", "true");
   await button(rules, "Blue").click();
-  await rules.getByRole("combobox", { name: "Cards a day" }).fill("6");
+  await rules.locator("#ai-changes-drop").fill("2");
   await sound(page);
   await button(rules, "Save the rules").click();
   await expect(done(page)).toHaveText("The rules are saved.");
   expect(changesAi(seen)).toEqual([
     { action: "set_guidance", account: MODEL, base: 1, text: "Play red, and explain nothing." },
     { action: "set_guidance", account: MODEL, base: 2, text: "Play red, and explain nothing." },
-    { action: "set_deck_changes", account: MODEL, rules: { cards_per_day: 6, colours: "UR", sets: ["dmu"], forbidden: ["Sol Ring"] } },
+    { action: "set_deck_changes", account: MODEL, rules: { after_loss: 1, after_drop: 2, colours: "UR", sets: ["dmu"], forbidden: ["Sol Ring"] } },
   ]);
   expect(problems).toEqual([]);
 });
@@ -363,14 +362,14 @@ test("rules and limits that another changed are not written over unseen", async 
   const w = all();
   const { seen, problems } = await open(page, w, pageOf(MODEL));
   const rules = page.locator("section").filter({ has: page.locator("#ai-changes-title") });
-  const cards = rules.getByRole("combobox", { name: "Cards a day" });
-  await cards.fill("9");
-  w.ai.setups[1].changes = { cards_per_day: 2, colours: "R", sets: [], forbidden: [] };
+  const cards = rules.locator("#ai-changes-drop");
+  await cards.fill("1");
+  w.ai.setups[1].changes = { after_loss: 1, after_drop: 2, colours: "R", sets: [], forbidden: [] };
   await button(rules, "Save the rules").click();
   await expect(page.locator("#ai-wrong-changes")).toHaveText(/someone changed this meanwhile/);
   const newer = page.getByRole("group", { name: "Someone changed this meanwhile" });
-  await expect(newer.locator("dd").first()).toHaveText("2");
-  await expect(cards).toHaveValue("9");
+  await expect(newer.locator("dd").nth(1)).toHaveText("2");
+  await expect(cards).toHaveValue("1");
   await button(newer, "Take this version").click();
   await expect(cards).toHaveValue("2");
   const limits = page.locator("section").filter({ has: page.locator("#ai-edit-title") });

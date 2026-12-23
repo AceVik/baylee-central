@@ -952,21 +952,21 @@ async fn improving(desk: &Desk<'_>) {
     let setup = desk.setup(desk.model).await;
     let now = setup.decks.iter().find(|d| d.id == own.id).unwrap();
     assert!(now.by_model && now.check == CheckState::Waiting);
-    let left = async || {
+    let to_exchange = async || {
         let told = desk.read(&desk.model_runner).await;
         let deck = told.decks.into_iter().find(|deck| deck.id == own.id);
         deck.unwrap().exchanges
     };
-    assert_eq!((now.exchanges, left().await), (1, 1));
+    assert_eq!((now.exchanges, to_exchange().await), (1, 1));
     assert_eq!(
         change(own.id, 2, cards("Shock")).await,
         Err(Error::Busy),
         "what it changed counts, also back"
     );
     // A loss without a fall is worth one card, which is used; a win none.
-    for (what, left_now) in [
-        ("after_rank = before_rank", 0),
-        ("outcome = 1, after_rank = before_rank", 0),
+    for what in [
+        "after_rank = before_rank",
+        "outcome = 1, after_rank = before_rank",
     ] {
         sql(
             desk.db,
@@ -974,7 +974,7 @@ async fn improving(desk: &Desk<'_>) {
             vec![lost.into()],
         )
         .await;
-        assert_eq!(left().await, left_now, "{what}");
+        assert_eq!(to_exchange().await, 0, "{what}");
     }
     unlost(desk, lost).await;
     let versions = desk.versions(own.id).await;
@@ -1071,12 +1071,12 @@ async fn lost_match(desk: &Desk<'_>, deck: [u8; 16]) -> Uuid {
     id
 }
 
-async fn unlost(desk: &Desk<'_>, lost: Uuid) {
+async fn unlost(desk: &Desk<'_>, matched: Uuid) {
     for table in ["ranked_receipts WHERE match_id", "ranked_matches WHERE id"] {
         sql(
             desk.db,
             &format!("DELETE FROM central_identity.{table} = $1"),
-            vec![lost.into()],
+            vec![matched.into()],
         )
         .await;
     }

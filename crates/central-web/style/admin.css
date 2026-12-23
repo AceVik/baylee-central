@@ -1339,7 +1339,8 @@
 }
 
 /* a deck's and a draft's name as it is written */
-:is(.ai-deck-who, .ai-draft) h4 {
+:is(.ai-deck-who, .ai-draft) :is(h3, h4),
+:is(.ai-league, .ai-provider) h3 {
   margin: 0;
   color: var(--ink);
   font: 700 var(--text-md) / 1.4 var(--sans);
@@ -1372,6 +1373,53 @@
     grid-column: 1 / -1;
     grid-row: 2;
   }
+}
+
+/* a league's facts and its two fields, and a provider's ways and limits, one
+   under the other with a line between */
+.ai-leagues,
+.ai-providers,
+.ai-names {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ai-league,
+.ai-provider {
+  display: grid;
+  gap: var(--space-3) var(--space-4);
+  padding-block: var(--space-4);
+  border-block-end: 1px solid var(--edge-soft);
+}
+
+.ai-league > *,
+.ai-provider > * {
+  min-inline-size: 0;
+}
+
+:is(.ai-league, .ai-provider) p {
+  margin: 0;
+}
+
+@media (min-width: 48rem) {
+  .ai-league {
+    grid-template-columns: minmax(0, 1fr) 10rem 12rem;
+    align-items: end;
+  }
+}
+
+.ai-way {
+  overflow-wrap: anywhere;
+}
+
+/* the names a model proposed, each with what is said about it */
+.ai-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  min-block-size: 2.5rem;
 }
 
 /* why the check refused a list, in the runner's own words */

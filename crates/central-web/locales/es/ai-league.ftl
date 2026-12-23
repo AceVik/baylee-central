@@ -15,6 +15,7 @@ ai-effort-low = Poca
 ai-effort-medium = Media
 ai-effort-high = Mucha
 ai-nothing-new = Aquí no ha cambiado nada.
+ai-leagues-saved = Guardado. Los runners lo leerán en su próxima visita.
 ai-fill = Crear las IA que faltan
 ai-fill-title = { $count ->
     [one] ¿Crear { $count } IA?

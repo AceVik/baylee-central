@@ -1057,7 +1057,7 @@ transaction, whole or not at all:
   made twice. Anything else is ambiguous and refuses the whole plan: a tag a
   person or another AI holds, the name under another tag, another kind or
   profile (a mind is fixed, [AI players](ai-players.md) §1). `daily_games`
-  is required for `"kind": "model"`. `house:seer` is refused.
+  is optional: left out, Central sets no limit. `house:seer` is refused.
 - **`settings`.** The settings for every AI; those left out stay. Calibration
   is `fill_in` false with high `carousel_games` and `carousel_daily`
   (§7); `global_seats` 0 stops every AI. `global_seats` reaches 32 and
@@ -1070,6 +1070,13 @@ transaction, whole or not at all:
   32: past 16 such seats, people meeting people find fewer relays, so
   spend seats above 16 in the carousel (`fill_in` false when people play
   each other a lot).
+- **`league_decks`.** Decks the AIs of an upper league are dealt from
+  ([AI players](ai-players.md) §13), each
+  `{"league": "platinum", "format": "standard", "name": "…", "cards": "4 …\n…", "reserve": "2 …"}`:
+  two pasted lists, the reserve empty for none. One of the same league, format
+  and name is replaced; decks an AI was dealt already stay as they are. The
+  input takes 128 KiB, so bring one league a call. They are dealt when an
+  administrator presses "Create the missing AIs".
 - **`revoke`.** Runner token ids, as the listing prints them. Each ends every
   session it minted in the same transaction; one revoked already is no
   error, an unknown id refuses the plan.

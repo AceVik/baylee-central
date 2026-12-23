@@ -15,6 +15,7 @@ ai-effort-low = 低
 ai-effort-medium = 中
 ai-effort-high = 高
 ai-nothing-new = 這裡沒有變化。
+ai-leagues-saved = 已儲存。runner 下次連線時會讀取。
 ai-fill = 建立缺少的 AI
 ai-fill-title = 建立 { $count } 個 AI？
 ai-fill-text = 每個 AI 會得到所在段位的模型、隨機抽取的牌組和一個臨時名稱。在它的模型提出名稱並由你選定之前，它保持停用。

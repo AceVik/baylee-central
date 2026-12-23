@@ -15,6 +15,7 @@ ai-effort-low = Wenig
 ai-effort-medium = Mittel
 ai-effort-high = Viel
 ai-nothing-new = Hier hat sich nichts geändert.
+ai-leagues-saved = Gespeichert. Die Runner lesen es bei ihrem nächsten Besuch.
 ai-fill = Fehlende KIs anlegen
 ai-fill-title = { $count ->
     [one] { $count } KI anlegen?
