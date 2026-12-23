@@ -32,6 +32,9 @@ pub const MAX_NAMED: usize = 12;
 pub const MAX_CHAIR_DECKS: u8 = 12;
 /// The most permanents a chair starts with.
 pub const MAX_START_CARDS: usize = 32;
+/// The most characters of card names an answer holds, and as many again in an
+/// earlier proposal: a game log's bound, because both are read by a model.
+pub const MAX_STEPS_CARD_CHARS: usize = 12_000;
 
 /// The host's words and the room they are about. No account, address, table
 /// identifier or password.
@@ -355,6 +358,9 @@ pub enum Cannot {
     Leave,
     /// No change of the room can be made out.
     Unclear,
+    /// Start the game, or be ready, where the words do not plainly say so.
+    /// Central puts it for a step it takes out.
+    Start,
     /// Anything else.
     #[serde(other)]
     Other,
@@ -367,6 +373,13 @@ struct Wish {
     words: &'static [&'static str],
     /// How words begin.
     begins: &'static [&'static str],
+    /// How words begin that are about something else after all.
+    not: &'static [&'static str],
+    /// Words that say it at the end of a clause only: elsewhere they are an
+    /// article or another verb.
+    last: &'static [&'static str],
+    /// Two words in a row.
+    pairs: &'static [(&'static str, &'static str)],
     /// Parts, in writing without spaces.
     parts: &'static [&'static str],
 }
@@ -377,11 +390,11 @@ const BEGIN: Wish = Wish {
     words: &[
         "start",
         "starts",
-        "go",
+        "started",
         "starte",
         "starten",
         "startet",
-        "los",
+        "gestartet",
         "anfang",
         "anfangen",
         "fang",
@@ -392,10 +405,12 @@ const BEGIN: Wish = Wish {
         "inicie",
         "iniciemos",
         "iniciamos",
+        "início",
         "inizia",
         "iniziare",
         "iniziamo",
         "iniziate",
+        "partire",
         "partiamo",
         "avvia",
         "avviare",
@@ -423,7 +438,9 @@ const BEGIN: Wish = Wish {
         "cominc",
         "lanc",
         "lanç",
+        "lanz",
         "commenc",
+        "commenç",
         "démarr",
         "demarr",
         "начн",
@@ -431,9 +448,13 @@ const BEGIN: Wish = Wish {
         "старт",
         "запус",
     ],
+    not: &["beginner", "стартовая", "стартово", "стартовую", "стартовы"],
+    last: &["go", "los"],
+    pairs: &[("go", "ahead"), ("los", "geht"), ("dar", "inicio")],
     parts: &[
         "開始",
         "始め",
+        "はじめ",
         "スタート",
         "시작",
         "开始",
@@ -441,12 +462,16 @@ const BEGIN: Wish = Wish {
         "開局",
         "开打",
         "開打",
+        "启动",
+        "啟動",
     ],
 };
 
 /// To be ready, or not.
 const READY: Wish = Wish {
-    words: &["listo", "lista", "prêt", "prête", "pret", "prete"],
+    words: &[
+        "listo", "listos", "listas", "prêt", "prête", "pret", "prete",
+    ],
     begins: &[
         "ready",
         "unready",
@@ -457,18 +482,76 @@ const READY: Wish = Wish {
         "pront",
         "готов",
     ],
-    parts: &["準備", "レディ", "준비", "准备", "就绪", "就緒"],
+    not: &[],
+    last: &[],
+    // "lista" alone is a list.
+    pairs: &[("estoy", "lista"), ("como", "lista"), ("ya", "lista")],
+    parts: &["準備", "レディ", "준비", "레디", "准备", "就绪", "就緒"],
 };
 
 impl Wish {
     fn is_in(&self, words: &str) -> bool {
         let words = words.to_lowercase();
         self.parts.iter().any(|part| words.contains(part))
-            || words.split(|c: char| !c.is_alphanumeric()).any(|word| {
-                self.words.contains(&word)
-                    || self.begins.iter().any(|start| word.starts_with(start))
-            })
+            || words
+                .split(|c: char| !c.is_alphanumeric() && !c.is_whitespace())
+                .any(|clause| self.in_clause(clause))
     }
+
+    fn in_clause(&self, clause: &str) -> bool {
+        let mut rest = clause.split_whitespace().peekable();
+        while let Some(word) = rest.next() {
+            let next = rest.peek().copied();
+            let said = self.words.contains(&word)
+                || self.begins.iter().any(|start| word.starts_with(start))
+                    && !self.not.iter().any(|start| word.starts_with(start))
+                || next.is_none() && self.last.contains(&word)
+                || next.is_some_and(|next| self.pairs.contains(&(word, next)));
+            if said {
+                return true;
+            }
+        }
+        false
+    }
+}
+
+/// A name in one spelling: models write other quotes, spaces and case than
+/// the words they read.
+fn folded(text: &str) -> String {
+    let plain: String = text
+        .chars()
+        .map(|c| match c {
+            '’' | '‘' | 'ʼ' | '`' | '´' => '\'',
+            '“' | '”' | '„' | '«' | '»' => '"',
+            c => c,
+        })
+        .collect();
+    let plain = plain.to_lowercase();
+    plain.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// Whether `name` is made of what cards are called: letters, digits and the
+/// marks in their names, and no address.
+fn card_name(name: &str) -> Result<(), Fault> {
+    unlinked(Some(name), MAX_CARD_NAME_CHARS, "card")?;
+    let mark = |c: char| " ',-./!?:;&+\"()_’‘“”®꞉".contains(c);
+    let dotted = name
+        .split('.')
+        .skip(1)
+        .any(|rest| rest.chars().take(2).filter(|c| c.is_alphanumeric()).count() == 2);
+    if dotted || !name.chars().all(|c| c.is_alphanumeric() || mark(c)) {
+        return Err(Fault::Line("card"));
+    }
+    Ok(())
+}
+
+/// Holds the card names of all `steps` together to one bound.
+fn cards_fit<'a>(steps: impl Iterator<Item = &'a Step>) -> Result<(), Fault> {
+    let all = steps.map(Step::card_chars).sum::<usize>();
+    if all > MAX_STEPS_CARD_CHARS {
+        return Err(Fault::List("cards"));
+    }
+    Ok(())
 }
 
 fn number(
@@ -504,16 +587,68 @@ impl StepsAsk {
             .chain(std::iter::once(self.prompt.as_str()))
     }
 
-    /// Whether the words ask to start the game.
+    /// Whether the words ask to start the game: the new ones, or the earlier
+    /// ones where a start proposed for them still stands.
     #[must_use]
     pub fn asks_to_begin(&self) -> bool {
-        self.words().any(|words| BEGIN.is_in(words))
+        self.asks(&BEGIN, |step| matches!(step, Step::Begin {}))
     }
 
-    /// Whether the words speak of being ready.
+    /// Whether the words speak of being ready, in the same way.
     #[must_use]
     pub fn asks_for_ready(&self) -> bool {
-        self.words().any(|words| READY.is_in(words))
+        self.asks(&READY, |step| matches!(step, Step::Ready { .. }))
+    }
+
+    fn asks(&self, wish: &Wish, of: impl Fn(&Step) -> bool) -> bool {
+        wish.is_in(&self.prompt)
+            || self.earlier.as_ref().is_some_and(|earlier| {
+                let open = |past: &Past| past.fate == Fate::Open && of(&past.step);
+                earlier.steps.iter().any(open)
+                    && earlier.prompts.iter().any(|words| wish.is_in(words))
+            })
+    }
+
+    /// Whether `name` is in the host's words, in whatever case and quotes.
+    #[must_use]
+    pub fn says(&self, name: &str) -> bool {
+        let name = folded(name);
+        self.words().any(|words| folded(words).contains(&name))
+    }
+
+    /// Takes out of the earlier proposal what no longer stands beside the
+    /// words and the room: what named a sentence that is no longer told, and
+    /// what is over the bounds. A client calls it before it sends.
+    pub fn trim(&mut self) {
+        let Some(mut earlier) = self.earlier.take() else {
+            return;
+        };
+        let steps = std::mem::take(&mut earlier.steps);
+        self.earlier = Some(earlier);
+        let count = count(steps.iter().map(|past| &past.step), self);
+        let mut chars = 0;
+        let kept: Vec<Past> = steps
+            .into_iter()
+            .filter(|past| {
+                chars += past.step.card_chars();
+                chars <= MAX_STEPS_CARD_CHARS && self.stands(&past.step, count)
+            })
+            .take(MAX_STEPS)
+            .collect();
+        if let Some(earlier) = &mut self.earlier {
+            earlier.steps = kept;
+        }
+    }
+
+    /// Whether an earlier step still has its words.
+    fn stands(&self, step: &Step, count: u8) -> bool {
+        let said = |wish: &Wish| self.words().any(|words| wish.is_in(words));
+        step.check(self, count).is_ok()
+            && match step {
+                Step::Begin {} => said(&BEGIN),
+                Step::Ready { .. } => said(&READY),
+                _ => true,
+            }
     }
 
     /// A name is only ever what the host wrote.
@@ -526,14 +661,10 @@ impl StepsAsk {
         }
     }
 
-    /// A new name is the host's own words too, in whatever case.
+    /// A new name is the host's own words too.
     fn said(&self, name: &str) -> Result<(), Fault> {
         unlinked(Some(name), MAX_NAME_CHARS, "name")?;
-        let name = name.to_lowercase();
-        if self
-            .words()
-            .any(|words| words.to_lowercase().contains(&name))
-        {
+        if self.says(name) {
             Ok(())
         } else {
             Err(Fault::Line("name"))
@@ -557,10 +688,11 @@ impl StepsAsk {
             }
             // A step the host took apart stands here in its parts, so only
             // each of them is held, not one to another.
-            let steps = earlier.steps.iter().map(|past| &past.step);
-            let seats = added(steps.clone(), self);
-            for step in steps {
-                step.check(self, seats)?;
+            let mut steps = earlier.steps.iter().map(|past| &past.step);
+            cards_fit(steps.clone())?;
+            let count = count(steps.clone(), self);
+            if !steps.all(|step| self.stands(step, count)) {
+                return Err(Fault::List("earlier"));
             }
         }
         Ok(())
@@ -630,27 +762,48 @@ impl Steps {
     }
 }
 
-/// The seats steps may name: those of the picture, and those they add.
-fn added<'a>(mut steps: impl Iterator<Item = &'a Step>, ask: &StepsAsk) -> u8 {
+/// How many chairs the room has once the steps are done.
+fn count<'a>(mut steps: impl Iterator<Item = &'a Step>, ask: &StepsAsk) -> u8 {
     let count = steps.find_map(|step| match step {
         Step::Chairs { count } => Some(*count),
         _ => None,
     });
-    count.unwrap_or(0).max(ask.room.seats())
+    count.unwrap_or_else(|| ask.room.seats())
 }
 
 /// Holds `steps` to the picture and the words of `ask`, and to each other:
-/// what the whole room has once is proposed once.
+/// what the whole room has once is proposed once, and a chair gets no more
+/// than it holds from all of them together. Two steps may otherwise be about
+/// one chair ("everybody a land, Mira 50 life"); what comes of them the client
+/// works out and shows.
 fn hold<'a>(steps: impl Iterator<Item = &'a Step> + Clone, ask: &StepsAsk) -> Result<(), Fault> {
-    let seats = added(steps.clone(), ask);
+    let count = count(steps.clone(), ask);
+    cards_fit(steps.clone())?;
     let mut once = Vec::new();
+    let mut given = [(0, 0); MAX_CHAIRS as usize + 1];
     for step in steps {
-        step.check(ask, seats)?;
+        step.check(ask, count)?;
+        match step {
+            Step::Begin {} if !ask.asks_to_begin() => return Err(Fault::Range("start")),
+            Step::Ready { .. } if !ask.asks_for_ready() => return Err(Fault::Range("ready")),
+            _ => {}
+        }
         if let Some(kind) = step.once() {
             if once.contains(&kind) {
                 return Err(Fault::List("steps"));
             }
             once.push(kind);
+        }
+        let (to, cards, decks) = step.gives();
+        for seat in to {
+            let Some(all) = given.get_mut(usize::from(*seat)) else {
+                return Err(Fault::List("seats"));
+            };
+            all.0 += cards;
+            all.1 += decks;
+            if all.0 > MAX_START_CARDS || all.1 > usize::from(MAX_CHAIR_DECKS) {
+                return Err(Fault::List("seats"));
+            }
         }
     }
     Ok(())
@@ -667,9 +820,10 @@ fn distinct(list: &[u8], most: u8, field: &'static str) -> Result<(), Fault> {
     Ok(())
 }
 
-/// An entry for every chair, or for every chair with the added ones.
-fn of_everybody(list: &[u8], room: &Picture, seats: u8) -> Result<(), Fault> {
-    if list.len() == room.chairs.len() || list.len() == usize::from(seats) {
+/// An entry for every chair of the picture, or for every chair there is
+/// after the steps; those it leaves out stay as they are.
+fn of_everybody(list: &[u8], room: &Picture, count: u8) -> Result<(), Fault> {
+    if list.len() == room.chairs.len() || list.len() == usize::from(count) {
         Ok(())
     } else {
         Err(Fault::List("seats"))
@@ -687,8 +841,7 @@ impl Step {
     /// What the whole room has once, so that two steps cannot fight over it.
     const fn once(&self) -> Option<&'static str> {
         Some(match self {
-            Self::Seating { .. } => "seating",
-            Self::SpreadTeams {} => "spread_teams",
+            Self::Seating { .. } | Self::SpreadTeams {} => "seating",
             Self::Teams { .. } => "teams",
             Self::Chairs { .. } => "chairs",
             Self::Rules { .. } => "rules",
@@ -702,9 +855,40 @@ impl Step {
         })
     }
 
-    fn check(&self, ask: &StepsAsk, seats: u8) -> Result<(), Fault> {
+    /// How many characters of card names it holds.
+    fn card_chars(&self) -> usize {
+        match self {
+            Self::Start { cards, .. } => cards.iter().map(|name| name.chars().count()).sum(),
+            _ => 0,
+        }
+    }
+
+    /// The chairs it gives permanents or decks to, and how many of each.
+    fn gives(&self) -> (&[u8], usize, usize) {
+        match self {
+            Self::Start {
+                seats,
+                lands,
+                cards,
+                ..
+            } => (seats, cards.len() + usize::from(*lands) * 5, 0),
+            Self::Decks {
+                seats,
+                named,
+                fitting,
+            } => (seats, 0, named.len() + usize::from(*fitting)),
+            _ => (&[], 0, 0),
+        }
+    }
+
+    /// Its own bounds. Whether it fits who sits there is not held: the client
+    /// knows the room as it is by then, and shows a step that does not fit
+    /// with the reason.
+    fn check(&self, ask: &StepsAsk, count: u8) -> Result<(), Fault> {
         let room = &ask.room;
-        let whole = |list: &[u8]| of_everybody(list, room, seats);
+        // The seats it may name: those of the picture, and those added.
+        let seats = count.max(room.seats());
+        let whole = |list: &[u8]| of_everybody(list, room, count);
         let some = |list: &[u8]| {
             if list.is_empty() {
                 return Err(Fault::List("seats"));
@@ -716,10 +900,17 @@ impl Step {
                 whole(order)?;
                 distinct(order, u8::try_from(order.len()).unwrap_or(0), "seats")
             }
-            Self::SpreadTeams {} | Self::Invite {} | Self::Cannot { .. } => Ok(()),
+            // The last two only where the words say so ([`hold`]).
+            Self::SpreadTeams {}
+            | Self::Invite {}
+            | Self::Cannot { .. }
+            | Self::Ready { .. }
+            | Self::Begin {} => Ok(()),
             Self::Teams { teams } => {
                 whole(teams)?;
-                teams.iter().try_for_each(|t| number(*t, 0..=seats, "team"))
+                teams
+                    .iter()
+                    .try_for_each(|t| number(*t, 0..=MAX_CHAIRS, "team"))
             }
             Self::Fix { seats, .. } | Self::ClearStart { seats } | Self::Open { seats } => {
                 some(seats)
@@ -750,9 +941,7 @@ impl Step {
                 {
                     return Err(Fault::List("cards"));
                 }
-                cards
-                    .iter()
-                    .try_for_each(|name| unlinked(Some(name), MAX_CARD_NAME_CHARS, "card"))
+                cards.iter().try_for_each(|name| card_name(name))
             }
             Self::CopyStart { seats: list, from } => {
                 some(list)?;
@@ -793,9 +982,6 @@ impl Step {
                 Ok(())
             }
             Self::Host { seat } => number(*seat, 1..=seats, "seat"),
-            Self::Ready { .. } if ask.asks_for_ready() => Ok(()),
-            Self::Begin {} if ask.asks_to_begin() => Ok(()),
-            Self::Ready { .. } | Self::Begin {} => Err(Fault::Range("start")),
         }
     }
 }

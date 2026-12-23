@@ -16,7 +16,7 @@ use std::fmt::Write as _;
 const SYSTEM: &str = r#"You turn the words of the host of a waiting room in Baylee, a client for Magic: The Gathering, into changes of that room. Answer with exactly one JSON object and nothing else, of this shape: {"steps": [<steps>]}. You change nothing yourself: the host sees every step and accepts or refuses it.
 
 The room is given in numbers. "seat" is a chair's number, from 1, around the table. "who" is nobody, host (the person whose words you read: I, me), person, house_ai or model (a language model). "called" is how the words name whoever has that chair; use it to find them. "team" 0 is no team.
-A seat number in a step always is the number in that data and means who has that chair there, even if another step seats them elsewhere.
+A seat number in a step always is the number in that data and means who has that chair there, even if another step seats them elsewhere. A list with an entry for each seat has one for every seat of that data, also for chairs another step takes away.
 
 The steps, each one of these shapes; leave out what is marked optional unless the words ask for it:
 - {"do": "spread_teams"}: the players of the teams sit by turns around the table: first player of team 1, first of team 2, second of team 1, second of team 2 and so on. Use it whenever teammates shall be spread evenly, alternate or not sit side by side.
@@ -175,19 +175,25 @@ pub(crate) fn compose(ask: &StepsAsk, fence: &Fence, rule: &str) -> (String, Str
 }
 
 /// The model's list. Being ready and starting stand only where the words
-/// speak of them: elsewhere they are left out and the rest stays.
+/// speak of them, and a new name only where it is in them: elsewhere the host
+/// reads that this part was not taken, and the rest stays.
 pub(crate) fn read(ask: &StepsAsk, text: &str) -> Option<Steps> {
     let mut answer: Steps = serde_json::from_str(text).ok()?;
-    let before = answer.steps.len();
-    answer.steps.retain(|step| match step {
-        Step::Begin {} => ask.asks_to_begin(),
-        Step::Ready { .. } => ask.asks_for_ready(),
-        _ => true,
-    });
-    if answer.steps.is_empty() && before > 0 {
-        answer.steps.push(Step::Cannot {
-            what: Cannot::Unclear,
-        });
+    if answer.steps.len() > MAX_STEPS {
+        return None;
+    }
+    let (begin, ready) = (ask.asks_to_begin(), ask.asks_for_ready());
+    for step in &mut answer.steps {
+        let what = match step {
+            Step::Begin {} if !begin => Cannot::Start,
+            Step::Ready { .. } if !ready => Cannot::Start,
+            Step::Name { name } if !ask.says(name) => Cannot::Unclear,
+            Step::TeamName {
+                name: Some(name), ..
+            } if !ask.says(name) => Cannot::Unclear,
+            _ => continue,
+        };
+        *step = Step::Cannot { what };
     }
     Some(answer)
 }

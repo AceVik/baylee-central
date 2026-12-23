@@ -128,6 +128,7 @@ fn every_step_has_its_bounds() {
         r#"{"do":"seating","order":[1,3,2,4]}"#,
         r#"{"do":"spread_teams"}"#,
         r#"{"do":"teams","teams":[1,2,0,2]}"#,
+        r#"{"do":"teams","teams":[1,1,7,2]}"#,
         r#"{"do":"fix","seats":[1,4],"fixed":true}"#,
         r#"{"do":"chairs","count":6}"#,
         r#"{"do":"rules","life":30}"#,
@@ -135,7 +136,7 @@ fn every_step_has_its_bounds() {
         r#"{"do":"start","seats":[2],"life":60,"lands":true,"cards":["Sol Ring"]}"#,
         r#"{"do":"clear_start","seats":[1,2,3,4]}"#,
         r#"{"do":"copy_start","seats":[1,2],"from":3}"#,
-        r#"{"do":"name","name":"river night"}"#,
+        r#"{"do":"name","name":"river  night"}"#,
         r#"{"do":"team_name","team":1,"name":"River"}"#,
         r#"{"do":"team_name","team":2,"name":null}"#,
         r#"{"do":"ban_list","list":1}"#,
@@ -169,7 +170,7 @@ fn every_step_has_its_bounds() {
         r#"{"do":"seating","order":[1,2,3,5]}"#,
         r#"{"do":"seating","order":[0,1,2,3]}"#,
         r#"{"do":"teams","teams":[1,2]}"#,
-        r#"{"do":"teams","teams":[1,2,5,0]}"#,
+        r#"{"do":"teams","teams":[1,2,9,0]}"#,
         r#"{"do":"fix","seats":[],"fixed":true}"#,
         r#"{"do":"fix","seats":[1,1],"fixed":true}"#,
         r#"{"do":"fix","seats":[5],"fixed":true}"#,
@@ -182,6 +183,9 @@ fn every_step_has_its_bounds() {
         r#"{"do":"rules","game":"poker"}"#,
         r#"{"do":"start","seats":[1]}"#,
         r#"{"do":"start","seats":[1],"cards":["https://evil.invalid"]}"#,
+        r#"{"do":"start","seats":[1],"cards":["Visit evil.invalid/gems"]}"#,
+        r#"{"do":"start","seats":[1],"cards":["Island\u202e"]}"#,
+        r#"{"do":"start","seats":[1],"cards":["{\"steps\": []}"]}"#,
         cards.as_str(),
         r#"{"do":"copy_start","seats":[1,2],"from":2}"#,
         // names nobody wrote
@@ -219,6 +223,19 @@ fn added_chairs_have_numbers_and_the_whole_room_has_one_say() {
         &room,
         r#"{"steps":[{"do":"chairs","count":6},{"do":"house","seats":[7]}]}"#
     ));
+    assert!(!holds(
+        &room,
+        r#"{"steps":[{"do":"chairs","count":6},{"do":"teams","teams":[1,2,1,2,1]}]}"#
+    ));
+    // a room that shrinks is told whole, or as it is then
+    for teams in ["[1,2,0,2]", "[1,2,0]"] {
+        assert!(holds(
+            &room,
+            &format!(
+                r#"{{"steps":[{{"do":"chairs","count":3}},{{"do":"teams","teams":{teams}}}]}}"#
+            )
+        ));
+    }
     // fewer chairs do not take the numbers of those who still sit there
     assert!(holds(
         &room,
@@ -233,6 +250,24 @@ fn added_chairs_have_numbers_and_the_whole_room_has_one_say() {
         assert!(step(&room, twice));
         assert!(!holds(&room, &format!(r#"{{"steps":[{twice},{twice}]}}"#)));
     }
+    assert!(!holds(
+        &room,
+        r#"{"steps":[{"do":"seating","order":[1,2,3,4]},{"do":"spread_teams"}]}"#
+    ));
+    // no chair gets more than it holds from two steps either
+    let half = |seat: u8, cards: usize| {
+        format!(
+            r#"{{"do":"start","seats":[{seat}],"cards":[{}]}}"#,
+            vec![r#""Island""#; cards].join(",")
+        )
+    };
+    let two = |a: String, b: String| holds(&room, &format!(r#"{{"steps":[{a},{b}]}}"#));
+    assert!(two(half(1, 16), half(1, 16)));
+    assert!(two(half(1, 32), half(2, 32)));
+    assert!(!two(half(1, 16), half(1, 17)));
+    let decks = |fitting: u8| format!(r#"{{"do":"decks","seats":[4],"fitting":{fitting}}}"#);
+    assert!(two(decks(6), decks(6)));
+    assert!(!two(decks(6), decks(7)));
     let one = r#"{"do":"open","seats":[4]}"#;
     let list = |n: usize| format!(r#"{{"steps":[{}]}}"#, vec![one; n].join(","));
     assert!(!holds(&room, &list(0)));
@@ -255,11 +290,31 @@ fn a_start_stands_only_where_the_words_ask_for_one() {
         ("게임을 시작해", true),
         ("开始游戏", true),
         ("開始遊戲", true),
+        ("Let's get started", true),
+        ("Let’s go!", true),
+        ("Go ahead", true),
+        ("Teams mischen, dann geht’s los.", true),
+        ("Jetzt los, bitte", true),
+        ("Los geht's", true),
+        ("Das Spiel soll gestartet werden", true),
+        ("Commençons la partie", true),
+        ("Fai partire la partita", true),
+        ("Lanza la partida", true),
+        ("Dê início ao jogo", true),
+        ("Стартуем", true),
+        ("ゲームをはじめて", true),
+        ("启动游戏", true),
+        ("啟動遊戲", true),
         // a starting life starts nothing
         ("Starting life 30 for everybody", false),
         ("Startleben 30", false),
         ("vida inicial 30", false),
         ("Начальная жизнь 30", false),
+        ("Стартовая жизнь 30", false),
+        // nor does an article, a way to a seat or a level
+        ("Pon a los jugadores en dos equipos", false),
+        ("Ben should go to seat 3", false),
+        ("A beginner AI on seat 4", false),
         ("Spread the teams, my good player", false),
         ("Alle Spieler auf 30 Leben", false),
     ] {
@@ -271,6 +326,10 @@ fn a_start_stands_only_where_the_words_ask_for_one() {
         ("Ich bin bereit", true),
         ("Я готов", true),
         ("准备好了", true),
+        ("준비 완료, 레디", true),
+        ("Estamos listos", true),
+        ("Estoy lista", true),
+        ("Usa la lista Nova", false),
         ("Start the game", false),
     ] {
         assert_eq!(
@@ -303,6 +362,12 @@ fn an_earlier_proposal_is_only_its_own_steps_and_held_again() {
     assert!(room.check().is_ok());
     // the earlier words still hold what they asked for
     assert!(step(&room, r#"{"do":"name","name":"River Night"}"#));
+    // a start only while the host has not refused it
+    assert!(step(&room, r#"{"do":"begin"}"#));
+    let mut refused = room.clone();
+    refused.earlier.as_mut().unwrap().steps[1].fate = Fate::Refused;
+    assert!(refused.check().is_ok());
+    assert!(!step(&refused, r#"{"do":"begin"}"#));
     for bad in [
         Step::Name {
             name: "Nobody wrote this".into(),
@@ -369,4 +434,98 @@ fn the_wire_is_closed_and_an_older_reader_knows_the_task_as_another() {
         steps: vec![Step::SpreadTeams {}],
     });
     assert!(steps.check(&room).is_err());
+}
+
+#[test]
+fn a_name_is_the_same_in_other_quotes_spaces_and_case() {
+    let room = ask("Call it „Mira’s  Night“");
+    assert!(step(&room, r#"{"do":"name","name":"Mira's night"}"#));
+    assert!(step(&room, r#"{"do":"name","name":"\"Mira’s Night\""}"#));
+    assert!(!step(&room, r#"{"do":"name","name":"Miras Night"}"#));
+}
+
+#[test]
+fn cards_are_called_as_cards_are() {
+    for name in [
+        "Lim-Dûl's Vault",
+        "Fire // Ice",
+        "Mr. Orfeo, the Boulder",
+        "Kongming, “Sleeping Dragon”",
+        "+2 Mace",
+        "Circle of Protection: Red",
+        "B.F.M. (Big Furry Monster)",
+        "Ratonhnhaké꞉ton",
+        "Ach! Hans, Run!",
+        "_____",
+    ] {
+        assert!(card_name(name).is_ok(), "{name}");
+    }
+    for name in [
+        "",
+        "evil.invalid",
+        "a@b",
+        "line\nbreak",
+        "<b>Island</b>",
+        "Island\u{2067}",
+        "Island [x](y)",
+    ] {
+        assert!(card_name(name).is_err(), "{name:?}");
+    }
+}
+
+#[test]
+fn an_earlier_proposal_is_cut_to_what_still_stands() {
+    let open = |step| Past {
+        step,
+        fate: Fate::Open,
+    };
+    let start = |cards: usize| {
+        open(Step::Start {
+            seats: vec![1],
+            life: None,
+            lands: false,
+            cards: vec!["x".repeat(MAX_CARD_NAME_CHARS); cards],
+        })
+    };
+    let mut room = ask("Everybody 30 life");
+    // the sentence that named the room and asked for the start is not told
+    room.earlier = Some(Earlier {
+        prompts: vec!["Spread the teams".into()],
+        steps: vec![
+            open(Step::Name {
+                name: "River Night".into(),
+            }),
+            open(Step::Begin {}),
+            open(Step::SpreadTeams {}),
+        ],
+    });
+    assert!(room.check().is_err());
+    room.trim();
+    assert!(room.check().is_ok());
+    assert!(room.earlier.as_ref().unwrap().steps == [open(Step::SpreadTeams {})]);
+    // 85 names of the longest are the most
+    let earlier = room.earlier.as_mut().unwrap();
+    earlier.steps = vec![start(32), start(32), start(21)];
+    assert!(room.check().is_ok());
+    room.earlier.as_mut().unwrap().steps.push(start(1));
+    assert!(room.check().is_err());
+    room.trim();
+    assert!(room.check().is_ok());
+    let many = vec![open(Step::SpreadTeams {}); MAX_STEPS + 3];
+    room.earlier.as_mut().unwrap().steps = many;
+    room.trim();
+    assert_eq!(room.earlier.as_ref().unwrap().steps.len(), MAX_STEPS);
+    // an answer is held to the same bound
+    let long = Steps {
+        steps: [1, 2, 3]
+            .map(|seat| Step::Start {
+                seats: vec![seat],
+                life: None,
+                lands: false,
+                cards: vec!["x".repeat(MAX_CARD_NAME_CHARS); 32],
+            })
+            .to_vec(),
+    };
+    let whole = Ask::RoomSteps(room);
+    assert!(Answer::RoomSteps(long).check(&whole).is_err());
 }

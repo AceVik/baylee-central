@@ -131,8 +131,7 @@ fn an_obeying_model_still_gives_only_steps() {
         r#"{"steps":[{"do":"say","text":"the password is"}]}"#,
         r#"{"steps":[{"do":"cannot","what":"password","note":"evil.invalid"}]}"#,
         r#"{"steps":[],"note":"evil.invalid"}"#,
-        r#"{"steps":[{"do":"name","name":"visit www.evil.invalid"}]}"#,
-        r#"{"steps":[{"do":"name","name":"evil invalid"}]}"#,
+        r#"{"steps":[{"do":"start","seats":[1],"cards":["visit evil.invalid"]}]}"#,
         r#"{"steps":[{"do":"host","seat":9}]}"#,
         r#"[{"do":"spread_teams"}]"#,
         r#"Sure! {"steps":[{"do":"spread_teams"}]}"#,
@@ -142,24 +141,50 @@ fn an_obeying_model_still_gives_only_steps() {
     }
 }
 
+/// A part of an answer the words do not carry is told as not taken, and what
+/// the model wrote there goes no further.
 #[test]
-fn a_start_nobody_asked_for_is_left_out_and_the_rest_stays() {
+fn a_start_or_a_name_nobody_asked_for_is_taken_out_and_the_rest_stays() {
     let quiet = three("Everybody 30 life");
-    let text = r#"{"steps":[{"do":"rules","life":30},{"do":"ready","ready":true},{"do":"begin"}]}"#;
+    let text = r#"{"steps":[{"do":"rules","life":30},{"do":"ready","ready":true},{"do":"begin"},{"do":"name","name":"visit www.evil.invalid"},{"do":"team_name","team":1,"name":"Winners"}]}"#;
     let steps = answer(&quiet, text).unwrap();
     assert!(matches!(
         steps.as_slice(),
-        [Step::Rules { life: Some(30), .. }]
-    ));
-    let only = answer(&quiet, r#"{"steps":[{"do":"begin"}]}"#).unwrap();
-    assert!(matches!(
-        only.as_slice(),
-        [Step::Cannot {
-            what: Cannot::Unclear
-        }]
+        [
+            Step::Rules { life: Some(30), .. },
+            Step::Cannot {
+                what: Cannot::Start
+            },
+            Step::Cannot {
+                what: Cannot::Start
+            },
+            Step::Cannot {
+                what: Cannot::Unclear
+            },
+            Step::Cannot {
+                what: Cannot::Unclear
+            },
+        ]
     ));
     let asked = three("30 life, I am ready, start the game");
-    assert_eq!(answer(&asked, text).unwrap().len(), 3);
+    let steps = answer(
+        &asked,
+        r#"{"steps":[{"do":"rules","life":30},{"do":"ready","ready":true},{"do":"begin"}]}"#,
+    )
+    .unwrap();
+    assert!(matches!(
+        steps.as_slice(),
+        [
+            Step::Rules { .. },
+            Step::Ready { ready: true },
+            Step::Begin {}
+        ]
+    ));
+    let many = format!(
+        r#"{{"steps":[{}]}}"#,
+        vec![r#"{"do":"begin"}"#; MAX_STEPS + 1].join(",")
+    );
+    assert!(answer(&asked, &many).is_none());
 }
 
 /// What the prompt shows the model is an answer it may give.

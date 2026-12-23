@@ -181,9 +181,13 @@ team and whether it is fixed or ready, and the room's rules. The answer is 1 to
 24 steps of a closed list (`central_api::assistant::steps::Step`): who sits
 where, teams, fixed seats, chairs, rules, starting positions, the room's and a
 team's name, the ban list, AIs, their levels and decks, the host, the
-invitation, being ready, the start; and `cannot` with one of twelve reasons for
-what the words want and the room does not offer. There is no sentence in it, no
-note and no name but one the host wrote.
+invitation, being ready, the start; and `cannot` with one of thirteen reasons for
+what the words want and the room does not offer. There is no note in it, and
+two kinds of text: a new name, which has to be in the host's words, and the
+names of starting cards. Those are the model's own (the host writes "a Forest"
+in any language), so they hold only what cards are called with, letters, digits
+and the marks in card names, no address and no control or direction sign, and
+at most 12,000 characters together. A client looks each up in its own cards.
 
 It changes nothing. The client works out what every step would change in the
 room as it is at that moment, shows that, and sends what the host accepted
@@ -202,17 +206,25 @@ the model. The client sends no sentence that speaks of a password.
 **An earlier proposal.** The host may go on from a proposal. The ask then holds
 the earlier sentences (at most four) and the earlier *steps*, each with what
 became of it: still open, refused, or not possible. They are the closed type
-again and are held to the picture again, so what goes back into a prompt is
-never a model's text. This is still one call for one job, and Central keeps
+again and are held to the picture and the words again, so the only text that
+goes back into a prompt is the two kinds named above. A step whose sentence is
+no longer among the four told goes out of it (`StepsAsk::trim`, before the
+client sends). This is still one call for one job, and Central keeps
 nothing between two.
 
 **Bounds.** Seat numbers count from 1 and mean who has that chair in the
 picture; who sits where is a permutation of all chairs; what the room has once
-stands once. A new name is a piece of the host's words, without a link. A start
-and the host's readiness stand only where the words hold one of a list of words
-for them in the client's languages; the reading leaves the step out elsewhere,
-and the check refuses it. That list is a bound and not an understanding: "start"
-in another sense passes it, and the host still sees the step and presses. One
+stands once, and no chair gets more cards or decks from all steps together than
+it holds. Whether a step fits who sits on a chair is not held here: the client
+knows the room as it is by then and shows such a step with the reason. A new
+name is a piece of the host's words, without a link. A start and the host's
+readiness stand only where the words hold one of a list of words for them in
+the client's languages, in the new sentence or in the ones before it while the
+start they led to is still open. Elsewhere the reading puts
+`cannot` with `start` in its place, so the host reads that this part was not
+taken, and the check refuses the step. That list bounds what can be proposed
+and does not understand it; the host reads every step before it does anything.
+A new name that is not in the words becomes `cannot` in the same way. Any other
 entry that is not right refuses the whole answer. The task has a deck's limits
 (§5): 24 steps of eight seats are longer than a filter.
 
@@ -228,17 +240,17 @@ a provider.
   another case, an order as a name and a second line are all refused in the
   ask, over the real listener too.
 - *Can a model that follows a hostile sentence do more than propose?* No: a
-  step the list does not have, a field it does not know, an invented name, a
-  link, a seat that is not there and any text around the object refuse the
-  answer. What is left is a step on the host's screen. That is the worst case:
+  step the list does not have, a field it does not know, a link, a seat that is
+  not there and any text around the object refuse the answer, and an invented
+  name is taken out of it. What is left is a step on the host's screen. That is the worst case:
   a proposal the host does not want, which says what it would do and waits.
 - *Can an earlier proposal carry text back in?* Only a room's or a team's name,
   which must be in the host's words, and card names of at most 141 characters
   without a link. The client that sends them is the one whose player reads the
   answer.
 - *Can the picture be used to spend more?* No: eight chairs, twelve names in
-  each list, four earlier sentences and 24 earlier steps are the most there is,
-  and the job counts in the same budgets.
+  each list, four earlier sentences and 24 earlier steps with 12,000 characters
+  of card names are the most there is, and the job counts in the same budgets.
 - *Does an ask or an answer reach a log?* No: the job's line has the word
   `room_steps`, the tier, the outcome and the token counts.
 
@@ -521,8 +533,9 @@ and its running slot is held until then.
 
 The provider gets the task's text: the player's sentence, the current
 filter or the client's lists, the pasted text or the page's text, a waiting
-room in numbers, and the client's language. Nothing else. Central's privacy text names the provider
-as a recipient before the operation is switched on in production (an owner
+room in numbers with the names the host's words have, the sentences and steps
+of an earlier proposal for it, and the client's language. Nothing else.
+Central's privacy text names the provider as a recipient before the operation is switched on in production (an owner
 decision, like the provider itself).
 
 A job logs its task, tier, outcome, duration and the provider's token

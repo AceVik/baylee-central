@@ -18,15 +18,16 @@ pub(crate) const BODY_LIMIT: u64 = 1 << 20;
 /// least this many tokens. A structured log explanation gets the same
 /// floor: up to 1200 characters, eight printings of two UUIDs each and
 /// eight marks, read from an excerpt of up to 128 KiB, which a quick tier's
-/// cap and time would cut off and still charge.
+/// cap and time would cut off and still charge. So do a waiting room's
+/// changes: 24 steps of eight seats each.
 const DECK_TOKENS: u32 = 4_096;
 /// And it may take at least this many seconds.
 const DECK_SECS: u16 = 60;
 // `clamp` panics when its floor is over its ceiling.
 const _: () = assert!(DECK_TOKENS <= MAX_TOKENS && DECK_SECS <= MAX_TIER_SECS);
 
-/// What one job may spend: its tier's settings, raised for a deck or a
-/// structured log explanation to [`DECK_TOKENS`] and [`DECK_SECS`] within
+/// What one job may spend: its tier's settings, raised for a deck, a
+/// structured log explanation or a waiting room's changes to [`DECK_TOKENS`] and [`DECK_SECS`] within
 /// the settings' own bounds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Limits {
