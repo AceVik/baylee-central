@@ -504,6 +504,9 @@ async fn asker(
 /// that Central has not been told of is found by nobody, and the gateway, which
 /// knows its own ranked games, refuses a token for one that names no match.
 ///
+/// While the asker sits in a match whose game has no id yet, no game can be told
+/// apart from theirs, so they are refused for every one, whatever the lease.
+///
 /// Nothing is locked: the two players never change, and a host that changes
 /// afterwards has a minute at most to be named a match it ran.
 async fn administered_match<S: AsRef<str> + Sync>(
@@ -513,6 +516,19 @@ async fn administered_match<S: AsRef<str> + Sync>(
     registered: bool,
     game: Uuid,
 ) -> Result<Option<Uuid>, Error> {
+    if tx
+        .query_one_raw(statement(
+            "SELECT 1 AS unnamed FROM central_identity.ranked_matches m
+             WHERE $1 IN (m.account_a, m.account_b) AND m.state IN ('reserved','playing')
+             AND m.game_id IS NULL LIMIT 1",
+            vec![account.into()],
+        ))
+        .await
+        .map_err(|_| Error::Unavailable)?
+        .is_some()
+    {
+        return Err(Error::Conflict);
+    }
     let own = any_origin(3);
     let Some(row) = tx
         .query_one_raw(statement(

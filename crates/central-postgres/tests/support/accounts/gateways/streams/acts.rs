@@ -14,8 +14,11 @@ const ALIAS: &str = "https://official-acts-before.example";
 const CASUAL: [u8; 16] = [
     1, 0x9a, 0, 0, 0, 0, 0x70, 0, 0x80, 0, 0, 0, 0, 0, 0xac, 0x75,
 ];
-/// Every way a match can stand once its game has an id.
-const STATES: [&str; 4] = ["playing", "expired", "finished", "void"];
+/// Every way a match can stand: before its game has an id, with a live lease and past
+/// it, and after.
+const STATES: [&str; 6] = [
+    "reserved", "overdue", "playing", "expired", "finished", "void",
+];
 
 /// The accounts and gateways of these tests. Both gateways list the same two
 /// administrators: one who plays ranked matches here and one who plays none.
@@ -109,11 +112,19 @@ async fn ranked(
     (id("id"), id("game_id"))
 }
 
-/// Bring the match to one of [`STATES`].
-async fn stands(operator: &DatabaseConnection, matched: [u8; 16], state: &str) {
+/// Bring the match to one of [`STATES`], which it goes through in their order. `game` is
+/// its game's id, which it has from `playing` on.
+async fn stands(operator: &DatabaseConnection, (matched, game): ([u8; 16], [u8; 16]), state: &str) {
     let change = match state {
-        "playing" => "lease_until = pg_catalog.clock_timestamp() + interval '1 hour'",
-        "expired" => "lease_until = pg_catalog.clock_timestamp() - interval '1 minute'",
+        "reserved" => {
+            "state = 'reserved', deck_a = NULL, deck_b = NULL,
+             lease_until = pg_catalog.clock_timestamp() + interval '1 hour'"
+        }
+        "playing" => {
+            "state = 'playing', deck_a = '[]', deck_b = '[]',
+             lease_until = pg_catalog.clock_timestamp() + interval '1 hour'"
+        }
+        "overdue" | "expired" => "lease_until = pg_catalog.clock_timestamp() - interval '1 minute'",
         "finished" => {
             "state = 'finished', outcome = 1, deck_a = NULL, deck_b = NULL,
              finished_at = pg_catalog.clock_timestamp()"
@@ -126,10 +137,22 @@ async fn stands(operator: &DatabaseConnection, matched: [u8; 16], state: &str) {
     };
     operated(
         operator,
-        &format!("UPDATE central_identity.ranked_matches SET {change} WHERE id = $1"),
-        vec![Uuid::from_bytes(matched).into()],
+        &format!(
+            "UPDATE central_identity.ranked_matches SET {change},
+                 game_id = CASE WHEN $2 THEN NULL ELSE $3::uuid END WHERE id = $1"
+        ),
+        vec![
+            Uuid::from_bytes(matched).into(),
+            unnamed(state).into(),
+            Uuid::from_bytes(game).into(),
+        ],
     )
     .await;
+}
+
+/// Whether a match's game has no id yet.
+fn unnamed(state: &str) -> bool {
+    matches!(state, "reserved" | "overdue")
 }
 
 pub(super) async fn run(store: &AccountStore, operator: &DatabaseConnection, keys: &ServerKeys) {
@@ -287,7 +310,7 @@ async fn a_player_gets_none_for_their_own_match(
     ] {
         let (matched, game) = ranked(operator, cast.own, OWN, players).await;
         for state in STATES {
-            stands(operator, matched, state).await;
+            stands(operator, (matched, game), state).await;
             for origin in [OWN, OTHER] {
                 assert_eq!(
                     act(store, &cast.player, &[origin], true, game).await,
@@ -297,7 +320,7 @@ async fn a_player_gets_none_for_their_own_match(
             }
             assert_eq!(
                 act(store, &cast.player, &[OWN], true, CASUAL).await,
-                if state == "playing" {
+                if state == "playing" || unnamed(state) {
                     Err(Error::Conflict)
                 } else {
                     Ok(None)
@@ -306,7 +329,7 @@ async fn a_player_gets_none_for_their_own_match(
             );
             assert_eq!(
                 act(store, &cast.judge, &[OWN], true, game).await,
-                Ok(Some(matched)),
+                Ok((!unnamed(state)).then_some(matched)),
                 "{state}"
             );
             assert_eq!(
@@ -331,7 +354,7 @@ async fn a_match_is_its_hosts_alone(
     cast: &Cast,
 ) {
     let (matched, game) = ranked(operator, cast.own, OWN, [cast.player_id, cast.guest_id]).await;
-    stands(operator, matched, "expired").await;
+    stands(operator, (matched, game), "expired").await;
     operated(
         operator,
         "INSERT INTO central_identity.ranked_replicas(match_id, compatibility, standby_id,
@@ -430,7 +453,7 @@ async fn the_official_gateway_asks_for_centrals_role(
         [cast.guest_id, cast.player_id],
     )
     .await;
-    stands(operator, matched, "finished").await;
+    stands(operator, (matched, game), "finished").await;
     for origin in SET {
         operated(
             operator,
@@ -531,7 +554,7 @@ async fn an_origin_registered_anew_has_no_old_match(
     cast: &Cast,
 ) {
     let (matched, game) = ranked(operator, cast.own, OWN, [cast.player_id, cast.guest_id]).await;
-    stands(operator, matched, "finished").await;
+    stands(operator, (matched, game), "finished").await;
     assert_eq!(
         act(store, &cast.judge, &[OWN], true, game).await,
         Ok(Some(matched))
