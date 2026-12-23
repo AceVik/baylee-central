@@ -1,8 +1,8 @@
 //! Reproducible offline study of the production policy, with no database or network.
 
 use super::super::{
-    DECK_FLOOR, Deck, ELITE_AGE_DAYS, Outcome, Player, Rank, Relative, UNRANKED_DECK,
-    deck_after_match, deck_start, enter, queue_elo, rank, rounded, settle,
+    Deck, ELITE_AGE_DAYS, Outcome, Player, Rank, Relative, UNRANKED_DECK, deck_after_match,
+    deck_start, enter, queue_elo, rank, rounded, settle,
 };
 
 const SEEDS: [u64; 6] = [581, 1901, 3299, 7429, 8191, 13_007];
@@ -190,5 +190,5 @@ mod progression;
 #[path = "unranked_decks.rs"]
 mod unranked_decks;
 
-#[path = "partners.rs"]
-mod partners;
+#[path = "rebuilds.rs"]
+mod rebuilds;

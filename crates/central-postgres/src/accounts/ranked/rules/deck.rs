@@ -35,8 +35,7 @@ impl Deck {
     }
 
     /// What it counts to its opponent. The Elo a rebuild gave up counts no
-    /// further than a new deck does: its losses never reach the deck it came
-    /// from, so a partner could feed endless rebuilds of a strong deck.
+    /// further than a new deck does.
     fn counts(self) -> i32 {
         if self.placed() {
             self.elo.max(self.strength().min(UNRANKED_DECK))
