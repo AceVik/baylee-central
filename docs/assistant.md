@@ -184,10 +184,13 @@ team's name, the ban list, AIs, their levels and decks, the host, the
 invitation, being ready, the start; and `cannot` with one of thirteen reasons for
 what the words want and the room does not offer. There is no note in it, and
 two kinds of text: a new name, which has to be in the host's words, and the
-names of starting cards. Those are the model's own (the host writes "a Forest"
-in any language), so they hold only what cards are called with, letters, digits
-and the marks in card names, no address and no control or direction sign, and
-at most 12,000 characters together. A client looks each up in its own cards.
+names of starting cards. A card's name is the model's own where the host writes
+in another language, so it is either in the host's words or shaped as English
+cards are called: at most 80 characters and 14 words, letters, digits and the
+marks in card names, a capital letter in every word but the small ones between
+them, no address and no control or direction sign; 12,000 characters together.
+Every card name up to December 2026 is shaped so, and prose is not. A client
+looks each up in its own cards and does not show one it does not find.
 
 It changes nothing. The client works out what every step would change in the
 room as it is at that moment, shows that, and sends what the host accepted
@@ -215,17 +218,19 @@ nothing between two.
 **Bounds.** Seat numbers count from 1 and mean who has that chair in the
 picture; who sits where is a permutation of all chairs; what the room has once
 stands once, and no chair gets more cards or decks from all steps together than
-it holds. Whether a step fits who sits on a chair is not held here: the client
-knows the room as it is by then and shows such a step with the reason. A new
+it holds. A person's chair is not emptied or given to an AI, their deck stays
+theirs, and only a person becomes the host. What else fits the room the client
+works out, which knows it as it is by then, and shows with the reason. A new
 name is a piece of the host's words, without a link. A start and the host's
-readiness stand only where the words hold one of a list of words for them in
-the client's languages, in the new sentence or in the ones before it while the
-start they led to is still open. Elsewhere the reading puts
-`cannot` with `start` in its place, so the host reads that this part was not
-taken, and the check refuses the step. That list bounds what can be proposed
-and does not understand it; the host reads every step before it does anything.
-A new name that is not in the words becomes `cannot` in the same way. Any other
-entry that is not right refuses the whole answer. The task has a deck's limits
+readiness stand only where the words ask for them, in the new sentence or in the
+ones before it while the start they led to is still open. A start is read only
+out of a clause whose every word belongs to a request to begin the game, in the
+client's languages (`steps/wish.rs`), so "start with 30 life" and "do not start
+yet" are none. Elsewhere the reading puts `cannot` with `start` in its place, so
+the host reads that this part was not taken, and the check refuses the step. A
+name that is not in the words, a card that is not shaped as one and a chair that
+is not the step's to give away are taken out in the same way. Any other entry
+that is not right refuses the whole answer. The task has a deck's limits
 (§5): 24 steps of eight seats are longer than a filter.
 
 **Implementation.** `central-api` (`assistant/steps.rs`) has the types and both
@@ -242,12 +247,13 @@ a provider.
 - *Can a model that follows a hostile sentence do more than propose?* No: a
   step the list does not have, a field it does not know, a link, a seat that is
   not there and any text around the object refuse the answer, and an invented
-  name is taken out of it. What is left is a step on the host's screen. That is the worst case:
-  a proposal the host does not want, which says what it would do and waits.
+  name or prose in a card's place is taken out of it. Its text is bounded so;
+  its aim is not: which of the steps and seats it names is the model's reading
+  of the words, right or wrong. The worst case is a proposal the host does not
+  want, on the host's own screen: it says what it would do and waits.
 - *Can an earlier proposal carry text back in?* Only a room's or a team's name,
-  which must be in the host's words, and card names of at most 141 characters
-  without a link. The client that sends them is the one whose player reads the
-  answer.
+  which must be in the host's words, and names shaped as cards are called. The
+  client that sends them is the one whose player reads the answer.
 - *Can the picture be used to spend more?* No: eight chairs, twelve names in
   each list, four earlier sentences and 24 earlier steps with 12,000 characters
   of card names are the most there is, and the job counts in the same budgets.

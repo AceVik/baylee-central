@@ -927,7 +927,7 @@ fn a_job_s_log_line_holds_no_words_no_filter_and_no_answer() {
             panic!("not asked");
         };
         bench.send.send(Ok(completion(&said))).unwrap();
-        assert!(answer(&bench.settle(ME, job)).is_some());
+        assert!(matches!(bench.settle(ME, job), api::Response::Done { .. }));
         let lines = bench.lines.lock().unwrap();
         assert_eq!(lines.len(), 1);
         let line = &lines[0];

@@ -7,18 +7,23 @@
 //! ([`StepsAsk::check`]). So a name somebody gave themselves has no way to the
 //! model, and nothing it says can become a step.
 //!
-//! The answer is a list of [`Step`]s and never a sentence. Each is held to the
-//! picture it answers, by Central and by the client again. A step is a proposal:
+//! The answer is a list of [`Step`]s. The only text in it is a new name for the
+//! room or a team, which is a piece of the host's words, and the names of
+//! starting cards, which are in those words or shaped as cards are called
+//! ([`StepsAsk::knows_card`]); there is no room for a sentence. Each step is
+//! held to the picture it answers, by Central and by the client again. A step is a proposal:
 //! the client works out what it would change in the room as it then is, shows
 //! that, and sends only what the host accepts through the host's own controls.
 //!
 //! The enums here are closed on both sides. A step a later Central wants to
 //! propose needs a new ask, as this one was new beside [`super::room`].
 use super::{
-    Fault, MAX_CARD_NAME_CHARS, MAX_CHOICE_CHARS, MAX_CHOICES, MAX_NAME_CHARS, MAX_PROMPT_CHARS,
-    TableLoops, line, unlinked,
+    Fault, MAX_CHOICE_CHARS, MAX_CHOICES, MAX_NAME_CHARS, MAX_PROMPT_CHARS, TableLoops, line,
+    unlinked,
 };
 use serde::{Deserialize, Serialize};
+
+mod wish;
 
 /// The most steps an answer lists, and the most an ask remembers.
 pub const MAX_STEPS: usize = 24;
@@ -32,6 +37,9 @@ pub const MAX_NAMED: usize = 12;
 pub const MAX_CHAIR_DECKS: u8 = 12;
 /// The most permanents a chair starts with.
 pub const MAX_START_CARDS: usize = 32;
+/// The most characters of a starting card's name; the longest name there is
+/// has 61.
+pub const MAX_START_CARD_CHARS: usize = 80;
 /// The most characters of card names an answer holds, and as many again in an
 /// earlier proposal: a game log's bound, because both are read by a model.
 pub const MAX_STEPS_CARD_CHARS: usize = 12_000;
@@ -366,155 +374,6 @@ pub enum Cannot {
     Other,
 }
 
-/// How a wish is worded in the client's languages. It bounds what the model may
-/// propose; whether the words mean it is the host's to say.
-struct Wish {
-    /// Whole words.
-    words: &'static [&'static str],
-    /// How words begin.
-    begins: &'static [&'static str],
-    /// How words begin that are about something else after all.
-    not: &'static [&'static str],
-    /// Words that say it at the end of a clause only: elsewhere they are an
-    /// article or another verb.
-    last: &'static [&'static str],
-    /// Two words in a row.
-    pairs: &'static [(&'static str, &'static str)],
-    /// Parts, in writing without spaces.
-    parts: &'static [&'static str],
-}
-
-/// To start the game. "Starting life" is none, in any language that tells
-/// the two apart.
-const BEGIN: Wish = Wish {
-    words: &[
-        "start",
-        "starts",
-        "started",
-        "starte",
-        "starten",
-        "startet",
-        "gestartet",
-        "anfang",
-        "anfangen",
-        "fang",
-        "fangt",
-        "fangen",
-        "inicia",
-        "iniciar",
-        "inicie",
-        "iniciemos",
-        "iniciamos",
-        "início",
-        "inizia",
-        "iniziare",
-        "iniziamo",
-        "iniziate",
-        "partire",
-        "partiamo",
-        "avvia",
-        "avviare",
-        "avviamo",
-        "поехали",
-        "начать",
-        "начало",
-    ],
-    begins: &[
-        "begin",
-        "launch",
-        "losg",
-        "losl",
-        "empez",
-        "empec",
-        "empiez",
-        "empiec",
-        "comenz",
-        "comenc",
-        "comienz",
-        "comienc",
-        "arranc",
-        "começ",
-        "comec",
-        "cominc",
-        "lanc",
-        "lanç",
-        "lanz",
-        "commenc",
-        "commenç",
-        "démarr",
-        "demarr",
-        "начн",
-        "начин",
-        "старт",
-        "запус",
-    ],
-    not: &["beginner", "стартовая", "стартово", "стартовую", "стартовы"],
-    last: &["go", "los"],
-    pairs: &[("go", "ahead"), ("los", "geht"), ("dar", "inicio")],
-    parts: &[
-        "開始",
-        "始め",
-        "はじめ",
-        "スタート",
-        "시작",
-        "开始",
-        "开局",
-        "開局",
-        "开打",
-        "開打",
-        "启动",
-        "啟動",
-    ],
-};
-
-/// To be ready, or not.
-const READY: Wish = Wish {
-    words: &[
-        "listo", "listos", "listas", "prêt", "prête", "pret", "prete",
-    ],
-    begins: &[
-        "ready",
-        "unready",
-        "bereit",
-        "unbereit",
-        "fertig",
-        "prepar",
-        "pront",
-        "готов",
-    ],
-    not: &[],
-    last: &[],
-    // "lista" alone is a list.
-    pairs: &[("estoy", "lista"), ("como", "lista"), ("ya", "lista")],
-    parts: &["準備", "レディ", "준비", "레디", "准备", "就绪", "就緒"],
-};
-
-impl Wish {
-    fn is_in(&self, words: &str) -> bool {
-        let words = words.to_lowercase();
-        self.parts.iter().any(|part| words.contains(part))
-            || words
-                .split(|c: char| !c.is_alphanumeric() && !c.is_whitespace())
-                .any(|clause| self.in_clause(clause))
-    }
-
-    fn in_clause(&self, clause: &str) -> bool {
-        let mut rest = clause.split_whitespace().peekable();
-        while let Some(word) = rest.next() {
-            let next = rest.peek().copied();
-            let said = self.words.contains(&word)
-                || self.begins.iter().any(|start| word.starts_with(start))
-                    && !self.not.iter().any(|start| word.starts_with(start))
-                || next.is_none() && self.last.contains(&word)
-                || next.is_some_and(|next| self.pairs.contains(&(word, next)));
-            if said {
-                return true;
-            }
-        }
-        false
-    }
-}
-
 /// A name in one spelling: models write other quotes, spaces and case than
 /// the words they read.
 fn folded(text: &str) -> String {
@@ -530,20 +389,47 @@ fn folded(text: &str) -> String {
     plain.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-/// Whether `name` is made of what cards are called: letters, digits and the
-/// marks in their names, and no address.
-fn card_name(name: &str) -> Result<(), Fault> {
-    unlinked(Some(name), MAX_CARD_NAME_CHARS, "card")?;
-    let mark = |c: char| " ',-./!?:;&+\"()_’‘“”®꞉".contains(c);
-    let dotted = name
-        .split('.')
-        .skip(1)
-        .any(|rest| rest.chars().take(2).filter(|c| c.is_alphanumeric()).count() == 2);
-    if dotted || !name.chars().all(|c| c.is_alphanumeric() || mark(c)) {
-        return Err(Fault::Line("card"));
-    }
-    Ok(())
+/// Whether `name` is shaped as cards are called: up to 14 words of letters,
+/// digits and the marks in their names, each with a capital letter but the
+/// small words between them, of which no three stand in a row. Every English
+/// card name up to December 2026 is, and a sentence is not.
+fn card_shaped(name: &str) -> bool {
+    let mark = |c: char| ",'’‘-—./!?:;&+\"“”_®꞉".contains(c);
+    let small = |word: &str| {
+        !word
+            .chars()
+            .any(|c| c.is_uppercase() || c.is_numeric() || c == '_')
+            && word.chars().any(char::is_alphabetic)
+    };
+    let words: Vec<&str> = name.split(' ').collect();
+    // An address is no name: two letters or more on both sides of a point.
+    let pieces: Vec<&str> = name.split('.').collect();
+    let two = |chars: &mut dyn Iterator<Item = char>| {
+        chars.take(2).filter(|c| c.is_alphanumeric()).count() == 2
+    };
+    let dotted = pieces
+        .windows(2)
+        .any(|near| two(&mut near[0].chars().rev()) && two(&mut near[1].chars()));
+    !dotted
+        && words.len() <= 14
+        && name
+            .chars()
+            .all(|c| c.is_alphanumeric() || c == ' ' || mark(c))
+        && words
+            .iter()
+            .filter(|word| small(word))
+            .all(|word| SMALL_WORDS.contains(&word.trim_matches(mark)))
+        && !words
+            .windows(3)
+            .any(|three| three.iter().all(|word| small(word)))
 }
+
+/// What stands small in card names.
+const SMALL_WORDS: &[&str] = &[
+    "a", "a.m", "an", "and", "as", "at", "but", "by", "da", "de", "del", "der", "du", "en", "for",
+    "from", "in", "into", "la", "le", "nor", "o", "of", "off", "on", "or", "out", "over", "per",
+    "sheet", "than", "the", "to", "up", "upon", "van", "von", "vs", "with", "yae", "yn",
+];
 
 /// Holds the card names of all `steps` together to one bound.
 fn cards_fit<'a>(steps: impl Iterator<Item = &'a Step>) -> Result<(), Fault> {
@@ -591,21 +477,20 @@ impl StepsAsk {
     /// ones where a start proposed for them still stands.
     #[must_use]
     pub fn asks_to_begin(&self) -> bool {
-        self.asks(&BEGIN, |step| matches!(step, Step::Begin {}))
+        self.asks(wish::begin, |step| matches!(step, Step::Begin {}))
     }
 
     /// Whether the words speak of being ready, in the same way.
     #[must_use]
     pub fn asks_for_ready(&self) -> bool {
-        self.asks(&READY, |step| matches!(step, Step::Ready { .. }))
+        self.asks(wish::ready, |step| matches!(step, Step::Ready { .. }))
     }
 
-    fn asks(&self, wish: &Wish, of: impl Fn(&Step) -> bool) -> bool {
-        wish.is_in(&self.prompt)
+    fn asks(&self, wish: fn(&str) -> bool, of: impl Fn(&Step) -> bool) -> bool {
+        wish(&self.prompt)
             || self.earlier.as_ref().is_some_and(|earlier| {
                 let open = |past: &Past| past.fate == Fate::Open && of(&past.step);
-                earlier.steps.iter().any(open)
-                    && earlier.prompts.iter().any(|words| wish.is_in(words))
+                earlier.steps.iter().any(open) && earlier.prompts.iter().any(|words| wish(words))
             })
     }
 
@@ -614,6 +499,14 @@ impl StepsAsk {
     pub fn says(&self, name: &str) -> bool {
         let name = folded(name);
         self.words().any(|words| folded(words).contains(&name))
+    }
+
+    /// Whether `name` may be a starting card's: one the host wrote, or one
+    /// shaped as cards are called.
+    #[must_use]
+    pub fn knows_card(&self, name: &str) -> bool {
+        unlinked(Some(name), MAX_START_CARD_CHARS, "card").is_ok()
+            && (self.says(name) || card_shaped(name))
     }
 
     /// Takes out of the earlier proposal what no longer stands beside the
@@ -642,11 +535,11 @@ impl StepsAsk {
 
     /// Whether an earlier step still has its words.
     fn stands(&self, step: &Step, count: u8) -> bool {
-        let said = |wish: &Wish| self.words().any(|words| wish.is_in(words));
+        let said = |wish: fn(&str) -> bool| self.words().any(wish);
         step.check(self, count).is_ok()
             && match step {
-                Step::Begin {} => said(&BEGIN),
-                Step::Ready { .. } => said(&READY),
+                Step::Begin {} => said(wish::begin),
+                Step::Ready { .. } => said(wish::ready),
                 _ => true,
             }
     }
@@ -669,6 +562,17 @@ impl StepsAsk {
         } else {
             Err(Fault::Line("name"))
         }
+    }
+
+    /// The permanents of one step: few enough, and each called as a card is.
+    fn deals(&self, cards: &[String], lands: bool) -> Result<(), Fault> {
+        if cards.len() + usize::from(lands) * 5 > MAX_START_CARDS {
+            return Err(Fault::List("cards"));
+        }
+        if !cards.iter().all(|name| self.knows_card(name)) {
+            return Err(Fault::Line("card"));
+        }
+        Ok(())
     }
 
     pub(super) fn check(&self) -> Result<(), Fault> {
@@ -855,6 +759,27 @@ impl Step {
         })
     }
 
+    /// The seats it names that belong to somebody it is not for.
+    pub fn misplaced<'a>(&'a self, room: &'a Picture) -> impl Iterator<Item = u8> + 'a {
+        let seats: &[u8] = match self {
+            Self::House { seats, .. } | Self::Open { seats } | Self::Decks { seats, .. } => seats,
+            Self::Model { seat, .. } | Self::Host { seat } => std::slice::from_ref(seat),
+            _ => &[],
+        };
+        seats.iter().copied().filter(|seat| {
+            // A chair the steps add has nobody yet.
+            let chair = seat
+                .checked_sub(1)
+                .and_then(|at| room.chairs.get(usize::from(at)));
+            let who = chair.map_or(Who::Nobody, |chair| chair.who);
+            match self {
+                Self::Host { .. } => who != Who::Person,
+                Self::Decks { .. } => who == Who::Person,
+                _ => matches!(who, Who::Person | Who::Host),
+            }
+        })
+    }
+
     /// How many characters of card names it holds.
     fn card_chars(&self) -> usize {
         match self {
@@ -881,9 +806,10 @@ impl Step {
         }
     }
 
-    /// Its own bounds. Whether it fits who sits there is not held: the client
-    /// knows the room as it is by then, and shows a step that does not fit
-    /// with the reason.
+    /// Its own bounds, and who has the chairs in the picture: a person's chair
+    /// is not emptied or given to an AI, their deck is theirs, and only a
+    /// person becomes the host. What else fits the room the client works out,
+    /// which knows it as it is by then, and shows with the reason.
     fn check(&self, ask: &StepsAsk, count: u8) -> Result<(), Fault> {
         let room = &ask.room;
         // The seats it may name: those of the picture, and those added.
@@ -895,6 +821,9 @@ impl Step {
             }
             distinct(list, seats, "seats")
         };
+        if self.misplaced(room).next().is_some() {
+            return Err(Fault::Range("who"));
+        }
         match self {
             Self::Seating { order } => {
                 whole(order)?;
@@ -936,12 +865,10 @@ impl Step {
             } => {
                 some(list)?;
                 life(*start)?;
-                if start.is_none() && !lands && cards.is_empty()
-                    || cards.len() + usize::from(*lands) * 5 > MAX_START_CARDS
-                {
+                if start.is_none() && !lands && cards.is_empty() {
                     return Err(Fault::List("cards"));
                 }
-                cards.iter().try_for_each(|name| card_name(name))
+                ask.deals(cards, *lands)
             }
             Self::CopyStart { seats: list, from } => {
                 some(list)?;

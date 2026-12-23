@@ -174,28 +174,61 @@ pub(crate) fn compose(ask: &StepsAsk, fence: &Fence, rule: &str) -> (String, Str
     (format!("{system}\n\n{rule}"), user)
 }
 
-/// The model's list. Being ready and starting stand only where the words
-/// speak of them, and a new name only where it is in them: elsewhere the host
-/// reads that this part was not taken, and the rest stays.
+/// The model's list, without what the words or the room do not carry: a start
+/// nobody asked for, a name nobody wrote, a chair that is not a step's to
+/// give away. In its place stands the reason, which the host reads, and the
+/// rest stays.
 pub(crate) fn read(ask: &StepsAsk, text: &str) -> Option<Steps> {
-    let mut answer: Steps = serde_json::from_str(text).ok()?;
+    let answer: Steps = serde_json::from_str(text).ok()?;
     if answer.steps.len() > MAX_STEPS {
         return None;
     }
-    let (begin, ready) = (ask.asks_to_begin(), ask.asks_for_ready());
-    for step in &mut answer.steps {
-        let what = match step {
-            Step::Begin {} if !begin => Cannot::Start,
-            Step::Ready { .. } if !ready => Cannot::Start,
-            Step::Name { name } if !ask.says(name) => Cannot::Unclear,
+    let mut steps = Vec::with_capacity(answer.steps.len());
+    let mut why = Vec::new();
+    for mut step in answer.steps {
+        let what = match &step {
+            Step::Begin {} if !ask.asks_to_begin() => Some(Cannot::Start),
+            Step::Ready { .. } if !ask.asks_for_ready() => Some(Cannot::Start),
+            Step::Name { name } if !ask.says(name) => Some(Cannot::Unclear),
             Step::TeamName {
                 name: Some(name), ..
-            } if !ask.says(name) => Cannot::Unclear,
-            _ => continue,
+            } if !ask.says(name) => Some(Cannot::Unclear),
+            Step::Start { cards, .. } if !cards.iter().all(|name| ask.knows_card(name)) => {
+                Some(Cannot::Unclear)
+            }
+            _ => None,
         };
-        *step = Step::Cannot { what };
+        if what.is_some() {
+            why.extend(what);
+            continue;
+        }
+        let not_its: Vec<u8> = step.misplaced(&ask.room).collect();
+        if not_its.is_empty() {
+            steps.push(step);
+            continue;
+        }
+        why.push(match &step {
+            Step::Host { .. } => Cannot::Unclear,
+            Step::Decks { .. } => Cannot::PlayerDeck,
+            _ => Cannot::RemovePlayer,
+        });
+        // The other chairs of the same step are still meant.
+        if let Step::House { seats, .. } | Step::Open { seats } | Step::Decks { seats, .. } =
+            &mut step
+        {
+            seats.retain(|seat| !not_its.contains(seat));
+            if !seats.is_empty() {
+                steps.push(step);
+            }
+        }
     }
-    Some(answer)
+    for what in why {
+        let told = |step: &Step| matches!(step, Step::Cannot { what: told } if *told == what);
+        if steps.len() < MAX_STEPS && !steps.iter().any(told) {
+            steps.push(Step::Cannot { what });
+        }
+    }
+    Some(Steps { steps })
 }
 
 #[cfg(test)]
