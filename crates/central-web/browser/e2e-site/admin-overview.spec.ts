@@ -21,10 +21,14 @@ const PAGES = [
   ["/en/account/admin/audit", "Audit log"],
   ["/en/account/admin/legacy", "Legacy accounts"],
   ["/en/account/admin/ai", "AI players"],
+  [`/en/account/admin/ai/${"0a".repeat(16)}`, "AI player"],
   ["/en/account/admin/assistant", "Assistant"],
   ["/en/account/admin/feedback-tokens", "Feedback tokens"],
   ["/en/account/admin", "Reset a login"],
 ] as const;
+
+/** The pages under a page of the navigation, by their title: whose they are. */
+const UNDER: Record<string, string> = { "An account": "Accounts", "AI player": "AI players" };
 
 test("without the role every page of the administration says so, has no navigation and asks nothing", async ({ page }) => {
   const w = world({ admin: false });
@@ -77,8 +81,8 @@ test("an administrator finds the navigation on every page of the administration,
     expect(await links.evaluateAll((all) => all.map((a) => a.getAttribute("href")))).toEqual(NAV_PATHS);
     // where the page is
     const current = await links.evaluateAll((all) => all.map((a) => a.getAttribute("aria-current")));
-    const at = NAV.indexOf(title === "Administration" ? "Overview" : title === "An account" ? "Accounts" : title);
-    expect(current).toEqual(NAV.map((_, i) => (i === at ? (title === "An account" ? "true" : "page") : null)));
+    const at = NAV.indexOf(title === "Administration" ? "Overview" : (UNDER[title] ?? title));
+    expect(current).toEqual(NAV.map((_, i) => (i === at ? (title in UNDER ? "true" : "page") : null)));
     // in place of the account's rubrics, which the first link leads back to
     await expect(page.locator(".frame-nav .frame-own:visible")).toHaveCount(0);
   }

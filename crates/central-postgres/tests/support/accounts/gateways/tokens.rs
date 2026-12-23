@@ -619,7 +619,10 @@ async fn admitted(store: &AccountStore, native: &Token, owner_browser: &Token) -
         .await
         .unwrap()
         .sid;
-    let sessions = store.owner_sessions(owner_browser).await.unwrap();
+    let sessions = store
+        .owner_sessions(Session::Browser(owner_browser))
+        .await
+        .unwrap();
     let client = sessions
         .iter()
         .find(|s| s.kind == SessionKind::Native)
@@ -708,18 +711,27 @@ async fn tags(
 
 /// The account's sessions, and ending the client's.
 async fn sessions(store: &AccountStore, browser: &Token, native: &Token) {
-    let before = store.owner_sessions(browser).await.unwrap();
+    let before = store
+        .owner_sessions(Session::Browser(browser))
+        .await
+        .unwrap();
     assert_eq!(before.len(), 2);
     assert!(before[0].current && before[0].kind == SessionKind::Browser);
-    store.end_client_session(browser).await.unwrap();
-    let after = store.owner_sessions(browser).await.unwrap();
+    store
+        .end_other_session(Session::Browser(browser))
+        .await
+        .unwrap();
+    let after = store
+        .owner_sessions(Session::Browser(browser))
+        .await
+        .unwrap();
     assert_eq!(after.len(), 1);
     assert!(
         store.session_status(native).await.is_err(),
         "the client's session is gone"
     );
     assert_eq!(
-        store.owner_sessions(native).await.err(),
+        store.owner_sessions(Session::Browser(native)).await.err(),
         Some(Error::Rejected)
     );
 }

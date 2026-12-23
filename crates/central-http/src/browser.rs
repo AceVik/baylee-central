@@ -5,7 +5,7 @@
 //! token travels only in the `__Host-central` cookie.
 use super::in_flight::{Client, InFlight, Permit, forwarded};
 
-mod pictures;
+pub(crate) mod pictures;
 use axum::{
     Router,
     body::{Body, Bytes},

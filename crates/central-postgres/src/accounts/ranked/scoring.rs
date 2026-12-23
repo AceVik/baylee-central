@@ -11,6 +11,7 @@ use sea_orm::{
 mod decks;
 mod players;
 pub(super) use decks::{compare, owe, preview, table_version};
+pub(super) use players::freeze_decks;
 
 struct Fixture {
     id: Uuid,

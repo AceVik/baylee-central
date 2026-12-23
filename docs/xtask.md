@@ -55,6 +55,11 @@ under concurrent redeems, its binding and expiry, what ends a play session,
 and the races between them. The full command includes it, and the same
 sign-in over both real listeners.
 
+`cargo xtask postgres --ai-only` runs the AI players alone
+([ai-players.md](ai-players.md)): their life, runner tokens, the operator's
+plans, decks and the draw, ratings set by hand and the carousel. The full
+command and `--store-only` include them.
+
 ## Which runner runs what
 
 Production runs on one Linux x86-64 host, and only the Baylee client must be

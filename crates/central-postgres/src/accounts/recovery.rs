@@ -39,14 +39,13 @@ pub(super) fn source(value: &str) -> Result<AccountSource, Error> {
 }
 
 impl AccountStore {
-    /// The account of the live browser session `browser` (the website's
-    /// cookie), without renewing it. A native bearer is no browser session.
+    /// The account of the live `session`, without renewing it. A bearer
+    /// presented as a cookie, and a cookie as a bearer, find none.
     ///
     /// # Errors
-    /// Rejects revoked, expired or stale-credential sessions and a native
-    /// bearer, and reports storage failure.
-    pub async fn account_summary(&self, browser: &Token) -> Result<Summary, Error> {
-        let session = Session::Browser(browser);
+    /// Rejects revoked, expired or stale-credential sessions, and reports
+    /// storage failure.
+    pub async fn account_summary(&self, session: Session<'_>) -> Result<Summary, Error> {
         let row = self
             .db
             .query_one_raw(statement(

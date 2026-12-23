@@ -10,6 +10,7 @@ use sea_orm::{ConnectionTrait, DbBackend, Statement, prelude::Uuid};
 mod ai;
 mod ai_operator;
 mod ai_runner;
+mod ai_setup;
 mod boards;
 mod carousel;
 mod credentials;
@@ -377,6 +378,7 @@ pub(super) async fn run(store: &AccountStore, db: &DatabaseConnection, keys: &Se
     ai::run(store, db, keys).await;
     ai_runner::run(store, db, keys).await;
     ai_operator::run(store, db, keys).await;
+    ai_setup::run(store, db, keys).await;
     carousel::run(store, db, keys).await;
     rerank::run(db).await;
     lift::run(db).await;
@@ -553,4 +555,13 @@ async fn expiry(
         queue(store, alice, Request::Status).await.unwrap(),
         QueueState::Idle
     );
+}
+
+/// The AI players alone (`cargo xtask postgres --ai-only`).
+pub(super) async fn ai_players(store: &AccountStore, db: &DatabaseConnection, keys: &ServerKeys) {
+    ai::run(store, db, keys).await;
+    ai_runner::run(store, db, keys).await;
+    ai_operator::run(store, db, keys).await;
+    ai_setup::run(store, db, keys).await;
+    carousel::run(store, db, keys).await;
 }

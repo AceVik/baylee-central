@@ -32,6 +32,15 @@ table readers keep titles but may lack that version's standing until its
 tenth result. After credited settlements use a forward fix or reviewed
 restore. An older binary would lose track of inherited progress.
 
+## The setup of AI players
+
+Migrations 000076 and 000077, the grants and their service bring the setup of
+AI players ([AI players](ai-players.md) §11, §12). They change no row: an AI
+without a deck here plays its runner's files, and a runner from before keeps
+working. The runners follow once Baylee's pin names this revision. After a
+rollback of the service, the tables stay unused and every AI plays its runner's
+files again.
+
 ## The deck lift
 
 Migration 000075 and its service bring the deck rule of 22.12.2026
@@ -759,6 +768,7 @@ The audit keeps administrators' and the operator's actions for three years;
 a daily timer deletes older events, the digests of expired reset codes,
 expired pairings, e-mail addresses whose confirmation code has ended and
 ranked queue tickets closed for a day ([ranked](ranked.md#publication-and-storage)),
+and clears who changed an AI player's setup that long ago,
 with the migration document
 (`/etc/baylee-central/migrate.json`), under the same `systemd-run` user as
 the deploy hook's migration:

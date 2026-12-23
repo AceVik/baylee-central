@@ -68,7 +68,9 @@ pages are to go.*
 - **The runtime decides, and cannot rewrite the record** (decision 4). It
   holds `SELECT, INSERT, DELETE` on `account_roles` and `SELECT, INSERT` on
   `audit_events`, and its startup check refuses any wider or narrower grant
-  on either. Deleting events after three years is the operator's sweep.
+  on either. Deleting events after three years is the operator's sweep. Where
+  an AI player's setup names the administrator who changed it, that id goes
+  with the account and in the same sweep ([AI players](ai-players.md) §11).
 
 ## Roles
 
@@ -262,8 +264,10 @@ restarts when a new one fails, runs unchanged over it.
 `central-service --sweep-stdin` with the migration document deletes audit
 events older than three years, as the privacy notice allows, (since
 step 2b) the digests of expired reset codes and (since the pairing) expired
-pairings, and (since migration 000072) the play sessions at gateways that ran
-out, in one transaction, and prints the counts on standard error. A daily systemd timer runs it ([operations](operations.md)
+pairings, (since migration 000072) the play sessions at gateways that ran
+out, and (since 000076) clears who changed an AI player's decks, prompt or
+rating more than three years ago, in one transaction, and prints the counts
+on standard error. A daily systemd timer runs it ([operations](operations.md)
 §"Administration"). The runtime cannot.
 
 ## Departures from the design
@@ -316,12 +320,25 @@ instead (`SetAiEnabled`). All three need the recent password and write
 request makes a person's account an AI. `SetAdmin` and `ResetLogin` refuse
 an AI player; `SetTag` serves one.
 
-**The page** is `/{lang}/account/admin/ai` (`islands/admin/ai/`, 27
-November 2026). It lists every AI player with its badge, whether it is on,
-its kind, profile and caps, its live matches, its games today, the formats
-it offers a deck for and its runner's last sign-in; each card switches it
-on or off, changes its label, caps and name, and removes it (a `Conflict`
-says that it has played and is switched off instead). Below are the form
+How an AI plays is the family `AdminRequest::Ai` (`central_api::admin::ai`,
+22 December 2026; [AI players](ai-players.md) §11, §12): its decks, a rating
+set by hand, the prompt for a language model and what such a model may change
+in its decks. Every change needs the recent password and writes
+`ai.rating_set`, `ai.deck_added`, `ai.deck_changed`, `ai.deck_removed`,
+`ai.prompt_changed` or `ai.deck_rules_changed`, with ids and numbers only. The
+assistant can draft such changes (`AdminRequest::AiDrafts`,
+[the assistant](assistant.md#drafts-for-ai-players-22-december-2026)); it makes
+none.
+
+**The pages** are `/{lang}/account/admin/ai` and, for one AI,
+`/{lang}/account/admin/ai/<id>` (`islands/admin/ai/`, 27 November and 22
+December 2026). The list shows each AI player at a glance: its badge, whether it
+is on and, where it plays nothing, why; its Elo and rank in each format, its
+games today and its decks. Its own page switches it on or off and removes it (a
+`Conflict` says that it has played and is switched off instead), names its mind
+and why that stays, with "Copy as new AI" beside it, and changes its ratings,
+its decks, for a language model the prompt and the rules, and its label, caps
+and name. The list's page also holds the assistant's card, the form
 for a new one (its kind is chosen from a list that shows each kind's mark,
 the tag is drawn when left empty, a language model needs a daily cap), the settings for every AI with
 `Stop every AI`, and the runner tokens: listed with the AI players they
@@ -333,7 +350,7 @@ token ask for no password; everything else asks once where the sign-in is
 older than 30 minutes. `AdminAccount` carries no badge, so the accounts'
 list, an account's page and the reset code's search read `AiPlayers` once
 and mark every AI account in them; an AI's page offers neither the role nor
-a reset code. The audit names the eight `ai.*` actions in words.
+a reset code. The audit names every `ai.*` action in words.
 
 **Without the website.** The live operator signs in to the website as no
 administrator, and no operator account is appointed one for this.

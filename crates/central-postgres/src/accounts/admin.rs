@@ -70,6 +70,19 @@ pub enum Action {
     AiDisabled,
     /// An AI player's label, name or caps changed.
     AiChanged,
+    /// An administrator set an AI player's rating by hand; the detail holds the
+    /// format and the ratings before and after.
+    AiRatingSet,
+    /// An AI player got another deck.
+    AiDeckAdded,
+    /// An AI player's deck changed, was taken back or left or joined the draw.
+    AiDeckChanged,
+    /// An AI player lost a deck.
+    AiDeckRemoved,
+    /// A language model's prompt changed; the detail holds its version.
+    AiPromptChanged,
+    /// What a language model may change in its decks changed.
+    AiDeckRulesChanged,
     /// The settings for every AI changed; the detail holds the new numbers.
     AiSettingsChanged,
     /// An administrator made an AI runner token; the event names it by id.
@@ -109,6 +122,12 @@ impl Action {
             Self::AiEnabled => "ai.enabled",
             Self::AiDisabled => "ai.disabled",
             Self::AiChanged => "ai.changed",
+            Self::AiRatingSet => "ai.rating_set",
+            Self::AiDeckAdded => "ai.deck_added",
+            Self::AiDeckChanged => "ai.deck_changed",
+            Self::AiDeckRemoved => "ai.deck_removed",
+            Self::AiPromptChanged => "ai.prompt_changed",
+            Self::AiDeckRulesChanged => "ai.deck_rules_changed",
             Self::AiSettingsChanged => "ai.settings_changed",
             Self::AiRunnerTokenCreated => "ai.runner_token_created",
             Self::AiRunnerTokenRevoked => "ai.runner_token_revoked",
@@ -1228,7 +1247,8 @@ pub struct Swept {
 /// tickets older than [`super::CLOSED_TICKET_HOURS`], and fold the donations older
 /// than [`super::DONATION_DAYS`] into their sums, delete the activity counts older
 /// than [`super::ACTIVITY_MONTHS`] months and the country counts of months
-/// before the last 25, under the operator's (migrator's) login, as the
+/// before the last 25, and clear who set an AI player up longer ago than
+/// the audit's years, under the operator's (migrator's) login, as the
 /// privacy notice allows; all or none. It counts nothing new: that is
 /// [`sweep_with`]'s, and only where the operator turned it on.
 ///
@@ -1287,6 +1307,7 @@ pub async fn sweep_with(db: &DatabaseConnection, counting: Counting) -> Result<S
     .map_err(|_| Error::Unavailable)?;
     super::ranked::replication::sweep(&tx).await?;
     super::advent::table::sweep(&tx).await?;
+    super::ai::setup::sweep(&tx, AUDIT_YEARS).await?;
     let reports = super::reports::sweep(&tx).await?;
     // After the codes: what a confirmed address keeps of a mailed code is
     // tidied against the codes that are left.

@@ -15,6 +15,7 @@ mod countries;
 mod in_flight;
 mod mcp;
 mod native;
+mod pictures;
 mod ranked_socket;
 mod relay;
 mod reports;

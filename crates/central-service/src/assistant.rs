@@ -3,12 +3,13 @@
 //! every five minutes after, and after every save by the administration
 //! itself.
 
+use central_api::admin::ai::draft::Reply;
 use central_api::assistant::{
     self as api, Ask, Language, Offer, Tier,
     settings::{ProviderKey, Settings},
 };
 use central_assistant::{Desk, Fake, Outbound};
-use central_identity::{AssistantConfiguration, AssistantDesk, IdentityService};
+use central_identity::{AssistantConfiguration, AssistantDesk, AssistantDraftAsk, IdentityService};
 use std::{sync::Arc, time::Duration};
 use tokio::sync::watch;
 
@@ -55,6 +56,14 @@ impl AssistantDesk for Development {
 
     fn cancel(&self, account: [u8; 16], job: [u8; 16]) -> api::Response {
         self.0.cancel(account, job)
+    }
+
+    fn draft(&self, account: [u8; 16], ask: AssistantDraftAsk) -> Reply {
+        self.0.draft(account, ask)
+    }
+
+    fn poll_drafts(&self, account: [u8; 16], job: [u8; 16]) -> Reply {
+        self.0.poll_drafts(account, job)
     }
 
     fn revision(&self) -> Option<i64> {

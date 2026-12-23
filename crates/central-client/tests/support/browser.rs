@@ -487,7 +487,7 @@ fn moved(
     let set = |r: &WrappedMasterKey| Request::SetRecovery {
         recovery: r.as_bytes().to_vec(),
     };
-    // The native listener serves neither, with its own session or the cookie.
+    // The native listener stores none, with its own session or the cookie.
     let token = native_refuses(http, context, identity, &cookie, &set(&recovery));
     assert_eq!(
         browser.answer(&set(&recovery), None).err(),
@@ -1048,8 +1048,9 @@ fn moved_sign_in(
     (context, identity, master, cookie)
 }
 
-/// A native session of the moved account: the native listener refuses the
-/// account page's requests with it, and with the cookie. Returns the session.
+/// A native session of the moved account: the native listener takes no
+/// recovery code, tells the account's name but not whether it is an
+/// administrator's, and knows no cookie. Returns the session.
 fn native_refuses(
     http: &Http,
     context: Context,
@@ -1080,13 +1081,18 @@ fn native_refuses(
     let name = Request::SetDisplayName {
         display_name: "Moved_Player".into(),
     };
+    let own = |request: &Request| http.exchange(request, Some(Bearer::from(&token)));
+    assert_eq!(own(set).err(), Some(Error::Rejected));
+    assert_eq!(own(&name).err(), Some(Error::TermsRequired));
+    assert!(matches!(
+        own(&Request::AccountSummary),
+        Ok(Response::AccountSummary { admin: false, .. })
+    ));
     for request in [&Request::AccountSummary, set, &name] {
-        for bearer in [Bearer::from(&token), Bearer::from(cookie)] {
-            assert_eq!(
-                http.exchange(request, Some(bearer)).err(),
-                Some(Error::Rejected)
-            );
-        }
+        assert_eq!(
+            http.exchange(request, Some(Bearer::from(cookie))).err(),
+            Some(Error::Rejected)
+        );
     }
     token
 }

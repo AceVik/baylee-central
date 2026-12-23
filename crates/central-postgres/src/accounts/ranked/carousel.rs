@@ -135,8 +135,9 @@ async fn lock(db: &DatabaseTransaction, pair: [Uuid; 2]) -> Result<Vec<Uuid>, Er
     .collect()
 }
 
-/// Both AIs' live offers for the format, in account order and shared, so
-/// that the end of a session they were made under waits for this match.
+/// Both AIs' live offers for the format, in account order and locked, so
+/// that the end of a session they were made under waits for this match, which
+/// draws the next deck of each (`fill_in::write`).
 async fn offers(
     db: &DatabaseTransaction,
     pair: [Uuid; 2],
@@ -145,7 +146,7 @@ async fn offers(
     db.query_all_raw(statement(
         "SELECT account_id, commitment FROM central_identity.ai_offers
          WHERE account_id IN ($1, $2) AND format = $3 AND expires_at > pg_catalog.clock_timestamp()
-         ORDER BY account_id FOR SHARE",
+         ORDER BY account_id FOR NO KEY UPDATE",
         vec![pair[0].into(), pair[1].into(), format.into()],
     ))
     .await

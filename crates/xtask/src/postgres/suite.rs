@@ -61,6 +61,7 @@ pub(super) fn run(
                 Scope::Tower => "tower_authority",
                 Scope::TowerAwards => "tower_awards",
                 Scope::WebPlay => "web_play",
+                Scope::AiPlayers => "ai_players",
                 _ => "migrations_ids_roles_rollback_and_locking",
             }),
         );

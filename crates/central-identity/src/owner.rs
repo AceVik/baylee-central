@@ -1,32 +1,59 @@
-//! An account's own sessions and gateways on the website (`docs/web-accounts.md`
-//! §"The account area"): on the browser listener only, with the cookie's
-//! session, checked again by the store in the transaction that acts. Minting
-//! a token needs a password sign-in less than 30 minutes old.
+//! An account's own sessions, public page and gateways (`docs/web-accounts.md`
+//! §"The account area" and §"From the game client"): the session is checked
+//! again by the store in the transaction that acts. Its sessions and its
+//! public page the game client's session may ask for too; its gateways and
+//! tokens only the website's cookie, and minting one needs a password sign-in
+//! less than 30 minutes old.
 use super::{Error, IdentityService, Response, Token};
 use central_api::owner::{OwnerAnswer, OwnerRequest};
+use central_postgres::Session;
 
 impl IdentityService {
     pub(super) async fn owner_request(
         &self,
         request: OwnerRequest,
-        cookie: &Token,
+        session: Session<'_>,
     ) -> Result<Response, Error> {
-        let answer = match request {
-            OwnerRequest::Sessions => OwnerAnswer::Sessions {
-                sessions: self.store.owner_sessions(cookie).await?,
+        let answer = match (request, session) {
+            (OwnerRequest::Sessions, _) => OwnerAnswer::Sessions {
+                sessions: self.store.owner_sessions(session).await?,
             },
-            OwnerRequest::EndClientSession => {
-                let account = self.store.end_client_session(cookie).await?;
+            // Each ends the other's; its own ends with `Logout`.
+            (OwnerRequest::EndClientSession, Session::Browser(_))
+            | (OwnerRequest::EndBrowserSession, Session::Native(_)) => {
+                let account = self.store.end_other_session(session).await?;
                 self.sessions_changed(&account);
                 return Ok(Response::Done);
             }
-            OwnerRequest::PlaySessions => OwnerAnswer::PlaySessions {
-                sessions: self.store.owner_play_sessions(cookie).await?,
+            (OwnerRequest::PlaySessions, _) => OwnerAnswer::PlaySessions {
+                sessions: self.store.owner_play_sessions(session).await?,
             },
-            OwnerRequest::EndPlaySession { session } => {
-                self.store.end_owner_play(cookie, session).await?;
+            (OwnerRequest::EndPlaySession { session: play }, _) => {
+                self.store.end_owner_play(session, play).await?;
                 return Ok(Response::Done);
             }
+            (OwnerRequest::PublicPage, _) => OwnerAnswer::PublicPage {
+                shown: self.store.profile_shown(session).await?,
+            },
+            (OwnerRequest::ShowPublicPage { shown }, _) => {
+                self.store.show_profile(session, shown).await?;
+                return Ok(Response::Done);
+            }
+            (request, Session::Browser(cookie)) => {
+                return self.owned_gateways(request, cookie).await;
+            }
+            (_, Session::Native(_)) => return Err(Error::Rejected),
+        };
+        Ok(Response::Owner { answer })
+    }
+
+    /// The gateways an account owns and their tokens, on the website alone.
+    async fn owned_gateways(
+        &self,
+        request: OwnerRequest,
+        cookie: &Token,
+    ) -> Result<Response, Error> {
+        let answer = match request {
             OwnerRequest::Gateways => OwnerAnswer::Gateways {
                 gateways: self.store.owner_gateways(cookie).await?,
             },
@@ -73,6 +100,7 @@ impl IdentityService {
                 self.store.revoke_own_gateway_token(cookie, token).await?;
                 return Ok(Response::Done);
             }
+            _ => return Err(Error::Rejected),
         };
         Ok(Response::Owner { answer })
     }

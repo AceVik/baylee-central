@@ -11,6 +11,7 @@
 #![forbid(unsafe_code)]
 
 mod desk;
+mod drafts;
 mod evidence;
 pub use evidence::{Catalog, Printing};
 mod fake;
@@ -18,6 +19,7 @@ mod model;
 mod prompt;
 mod provider;
 mod read;
+mod work;
 
 pub use desk::Desk;
 pub use fake::Fake;

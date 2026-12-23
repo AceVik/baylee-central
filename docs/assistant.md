@@ -28,7 +28,8 @@ the web for anybody).
 
 Callers: a signed-in native session of a person's account that accepted
 the terms in force. Not the website (the client is the only place it is
-used), not an AI account's session (a runner has no use for it), not a
+used, but for an administrator's [drafts for AI players](#drafts-for-ai-players-22-december-2026)),
+not an AI account's session (a runner has no use for it), not a
 gateway, not a stranger. An administrator sets the provider, its key and
 the budgets on the website (§8), with a fresh sign-in. The provider is a
 third party: its answers are untrusted input. A fetched page is hostile
@@ -161,6 +162,60 @@ unknown actions, links, out-of-range seats, repeated recipients and
 invented choices. The fake provider exercises a position swap through
 the native SDK and local HTTP fixture in the PostgreSQL suite. No
 production provider, account or game is needed for these checks.
+
+## Drafts for AI players (22 December 2026)
+
+Owner, 22 December 2026: an administrator configures the AI players
+([AI players](ai-players.md) §11, §12) with the assistant's help too.
+
+**Design.** On the pages of the AI players an administrator says in words
+what they want or want to know. The assistant answers with one paragraph and
+at most six drafts out of a closed list (`central_api::admin::ai::draft::Draft`):
+a new AI, its name, label and limits, on or off, a rating set by hand, another
+deck, a deck in or out of the draw, the prompt, and what a model may change in
+its decks. It changes nothing. The page shows each draft with all of what it
+would change and what follows from it, as the same change by hand does: where a
+rating would stand on the ladder, a deck's cards also where it is a ready-made
+one or a copy, and what a match under way keeps. Only the administrator's own
+press sends the request it stands for (`Draft::request`), which is the one the
+page's forms send: with the sign-in less than 30 minutes old, the store's checks
+and the audit. A draft Central cannot take any more (a deck or a prompt changed
+meanwhile, an AI that is still on) is refused like a form's. Drafts that wait
+stay when the administrator asks again; the new ones stand under them.
+
+It is an administrator's request (`AdminRequest::AiDrafts`) and exists on the
+website's listener alone; the native `Request::Assistant` has no word for it.
+Every step asks the store for the administrator again. The job belongs to that
+account and counts in its budget (§5), and neither kind of job can be polled as
+the other. It has a deck's limits and takes the most careful tier offered. The
+page shows the card only while the assistant is offered.
+
+**What the provider gets.** The administrator's words, and of every AI player
+its name, mind, label, limits, ratings, decks by name with what the check said,
+and its rules for own changes; the prompt only of the AI whose page it is asked
+from. No account ID, no person, no opponent, no match, no key: Central holds
+none for a runner. The lists carry numbers in place of IDs, and the answer
+names an AI, a deck or a mind by its number.
+
+**Implementation.** `central-identity` (`drafts.rs`) reads the lists as the
+page reads them, `central-assistant` (`drafts.rs`) writes the fenced prompt and
+reads the answer. One entry that names what is not there, leaves a bound or
+gives a house AI a prompt refuses the whole answer. What it says is one
+paragraph without a link, shown as text; a longer or link-shaped one is
+dropped. The bounds in the prompt and the ladder in the data come from the
+rules themselves, so neither can fall behind them.
+
+**Adversarial checks.** The texts that others write into the lists are a
+runner's reasons for a refused deck, a language model's deck names and an
+administrator's prompts. All of them are inside the fence, and a runner's reason
+that gives orders reaches the model as data (unit test). Should a model follow
+it, the worst it can do is a draft on the page, which says what it would do and
+waits. It can draft no administrator, no gateway, no person's account and no
+setting for every AI, because the list has no such entry. A rating at or above
+Master is refused here as in the form. The job's log line says `ai_drafts`,
+its tier, outcome and token counts, and none of the words. Over the real
+listener, an account without the role is refused, and after a finished job the
+AI players read exactly as before.
 
 ## 1. The wire
 
@@ -393,7 +448,8 @@ of them.
 
 ## 7. What it does not do
 
-No conversation: every request stands alone. No card knowledge in Central:
+No conversation: every request stands alone. No change of its own, for an
+administrator neither. No card knowledge in Central:
 the client resolves names, legality and prints. No pictures. Nothing is
 stored beyond the in-memory job and budgets.
 

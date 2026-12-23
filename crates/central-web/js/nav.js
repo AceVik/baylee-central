@@ -156,6 +156,9 @@ function place(doc) {
         }
     }
 }
+// Whether somebody on this page still has something typed that would go with
+// it. The next page is then loaded as a document, and the browser asks first.
+const typed = () => !document.dispatchEvent(new Event("baylee:leaving", { bubbles: true, cancelable: true }));
 function settle(url, top) {
     const mark = url.hash.length > 1 ? document.getElementById(decodeURIComponent(url.hash.slice(1))) : null;
     if (mark && top === undefined)
@@ -230,6 +233,8 @@ if (parse && typeof history.pushState === "function") {
             scrollTo({ top: 0 });
             return;
         }
+        if (typed())
+            return;
         event.preventDefault();
         void go(url, { push: true });
     });
@@ -245,7 +250,7 @@ if (parse && typeof history.pushState === "function") {
         catch {
             // not an address
         }
-        if (!url || url.origin !== location.origin || !PAGE.test(url.pathname) || chat(url.pathname) || chat(location.pathname)) {
+        if (!url || url.origin !== location.origin || !PAGE.test(url.pathname) || chat(url.pathname) || chat(location.pathname) || typed()) {
             location.reload();
             return;
         }

@@ -1,13 +1,29 @@
-//! Profile pictures (`docs/profile-pictures.md`) for a client: the keys of
-//! the pictures of public tags, a report of one, and the path a picture is
-//! read at. Both listeners answer [`Session::picture_keys`] by the same
-//! rules (on the native one since M6, 19.11.2026); a report is the
-//! website's, and the native listener answers it `Rejected`. The bytes are
-//! never on this wire: a client reads a picture at its path on Central's
+//! Profile pictures (`docs/profile-pictures.md`) for a client: its own
+//! picture, which it reads, sets and removes, the keys of the pictures of
+//! public tags, a report of one, and the path a picture is read at. Both
+//! listeners answer [`Session::picture_keys`] by the same rules (on the
+//! native one since M6, 19.11.2026); a report is the website's, and the
+//! native listener answers it `Rejected`. The bytes of a stored picture are
+//! never on this wire: a client reads one at its path on Central's
 //! website, by its random key, with a plain `GET` that carries no bearer.
 use super::{Error, Session, Transport};
-use central_api::picture::{PictureKey, PictureReason, TaggedPicture, key_hex};
+use central_api::picture::{
+    MAX_UPLOAD_BYTES, Picture, PictureKey, PictureNotice, PictureReason, PictureRefusal,
+    PictureRequest, PictureUpload, TaggedPicture, UPLOAD_PATH, UploadBlock, key_hex, media_type,
+};
 use central_api::social::{SocialRequest, SocialResponse};
+use central_api::wire::{Request, Response};
+
+/// An account's own picture, and what an administrator said of it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OwnPicture {
+    /// The current picture, if any.
+    pub picture: Option<Picture>,
+    /// An administrator's last removal, if any: when and why.
+    pub notice: Option<PictureNotice>,
+    /// An upload block in force, if any.
+    pub block: Option<UploadBlock>,
+}
 
 /// One of a picture's files, which share its key. Every picture has the
 /// still's two; one that moves ([`TaggedPicture::moving`]) also has its
@@ -43,6 +59,77 @@ pub fn picture_path(key: &PictureKey, file: PictureFile) -> String {
 }
 
 impl Session {
+    /// This account's own picture. A Central from before 22.12.2026 answers
+    /// it on the website alone, and this `Rejected`.
+    ///
+    /// # Errors
+    /// `Rejected` without a session and for an unexpected answer.
+    pub fn own_picture(&self, transport: &impl Transport) -> Result<OwnPicture, Error> {
+        match self.picture(transport, PictureRequest::Mine)? {
+            Response::MyPicture {
+                picture,
+                notice,
+                block,
+            } => Ok(OwnPicture {
+                picture,
+                notice,
+                block,
+            }),
+            _ => Err(Error::Rejected),
+        }
+    }
+
+    /// Remove this account's picture: its files answer `404` at once. Also
+    /// without one.
+    ///
+    /// # Errors
+    /// As [`Self::own_picture`].
+    pub fn remove_picture(&self, transport: &impl Transport) -> Result<(), Error> {
+        match self.picture(transport, PictureRequest::Remove)? {
+            Response::Done => Ok(()),
+            _ => Err(Error::Rejected),
+        }
+    }
+
+    /// Make `file` (a PNG, JPEG, GIF, WebP, AVIF or BMP as it is on disk) this
+    /// account's picture. Central keeps its centred square, so send the square
+    /// the person chose. It converts the file and answers what became of it;
+    /// each upload counts against the account's budget, stored or not.
+    /// Another kind of file and one over [`MAX_UPLOAD_BYTES`] are refused here
+    /// and not sent.
+    ///
+    /// # Errors
+    /// `TermsRequired` before Central's terms are accepted, `Busy` when the
+    /// budget is spent or Central converts others' pictures, `Conflict` when a
+    /// block began meanwhile, `Rejected` without a session.
+    pub fn upload_picture(
+        &self,
+        transport: &impl Transport,
+        file: &[u8],
+    ) -> Result<PictureUpload, Error> {
+        self.same_endpoint(transport)?;
+        let Some(kind) = media_type(file) else {
+            return Ok(PictureUpload::Refused {
+                reason: PictureRefusal::Unsupported,
+            });
+        };
+        if file.len() > MAX_UPLOAD_BYTES {
+            return Ok(PictureUpload::Refused {
+                reason: PictureRefusal::TooLarge,
+            });
+        }
+        central_api::decode(&transport.upload(UPLOAD_PATH, kind, file, (&self.token).into())?)
+    }
+
+    fn picture(
+        &self,
+        transport: &impl Transport,
+        request: PictureRequest,
+    ) -> Result<Response, Error> {
+        self.same_endpoint(transport)?;
+        transport.exchange(&Request::Picture { request }, Some((&self.token).into()))
+    }
+
     /// The current picture keys of `tags`, in their order; tags without a
     /// picture, unknown ones and accounts with a block between them and
     /// this one are absent. Its own tag, its contacts' and its groups'
@@ -106,7 +193,7 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use central_api::wire::{Identity, Request, Response};
+    use central_api::wire::Identity;
     use central_api::{Bearer, Endpoint, SignedToken};
     use central_crypto::vault::MasterKey;
     use std::cell::RefCell;
@@ -200,6 +287,72 @@ mod tests {
         assert_eq!(
             session().report_picture(&keys, 7, [1; 16], PictureReason::Other, None),
             Err(Error::Rejected)
+        );
+    }
+
+    /// A transport that keeps what is uploaded.
+    struct Taking {
+        endpoint: Endpoint,
+        sent: RefCell<Vec<(&'static str, &'static str, usize)>>,
+    }
+
+    impl Transport for Taking {
+        fn endpoint(&self) -> &Endpoint {
+            &self.endpoint
+        }
+        fn exchange(&self, _: &Request, _: Option<Bearer<'_>>) -> Result<Response, Error> {
+            panic!("an upload is no exchange")
+        }
+        fn upload(
+            &self,
+            path: &'static str,
+            kind: &'static str,
+            file: &[u8],
+            _: Bearer<'_>,
+        ) -> Result<Vec<u8>, Error> {
+            self.sent.borrow_mut().push((path, kind, file.len()));
+            Ok(br#"{"upload":"refused","reason":"too_small"}"#.to_vec())
+        }
+    }
+
+    /// One's own picture is asked for, removed and sent as a file of its own
+    /// kind; what no Central takes stays here.
+    #[test]
+    fn one_s_own_picture_is_read_removed_and_sent() {
+        let mine = central(&Response::MyPicture {
+            picture: None,
+            notice: None,
+            block: Some(UploadBlock::UntilLifted),
+        });
+        let own = session().own_picture(&mine).unwrap();
+        assert_eq!(own.block, Some(UploadBlock::UntilLifted));
+        assert_eq!(
+            mine.asked.borrow()[0],
+            r#"{"operation":"picture","request":{"action":"mine"}}"#
+        );
+        assert_eq!(session().remove_picture(&mine), Err(Error::Rejected));
+        session().remove_picture(&central(&Response::Done)).unwrap();
+
+        let taking = Taking {
+            endpoint: Endpoint::live(),
+            sent: RefCell::default(),
+        };
+        let refused = |reason| Ok(PictureUpload::Refused { reason });
+        let send = |file: &[u8]| session().upload_picture(&taking, file);
+        assert_eq!(send(b"%PDF-1.7"), refused(PictureRefusal::Unsupported));
+        let mut large = b"GIF89a".to_vec();
+        large.resize(MAX_UPLOAD_BYTES + 1, 0);
+        assert_eq!(send(&large), refused(PictureRefusal::TooLarge));
+        assert!(taking.sent.borrow().is_empty());
+        assert_eq!(send(b"GIF89a...."), refused(PictureRefusal::TooSmall));
+        assert_eq!(
+            *taking.sent.borrow(),
+            [("/v1/picture", "image/gif", 10_usize)]
+        );
+        // A transport from before sends no files and says so.
+        assert_eq!(
+            session().upload_picture(&mine, b"GIF89a...."),
+            Err(Error::Unavailable)
         );
     }
 

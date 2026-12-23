@@ -393,6 +393,20 @@ fn an_ai_session_plays_its_seats_and_nothing_else() {
             request: ranked::ai::Request::Offer { offers: vec![] },
         }),
         ranked(ranked::Request::Ai {
+            request: ranked::ai::Request::OfferDecks { offers: vec![] },
+        }),
+        ranked(ranked::Request::Ai {
+            request: ranked::ai::Request::Setup,
+        }),
+        ranked(ranked::Request::Ai {
+            request: ranked::ai::Request::ChangeDeck {
+                deck: ID,
+                base: 1,
+                cards: vec![],
+                note: "n".into(),
+            },
+        }),
+        ranked(ranked::Request::Ai {
             request: ranked::ai::Request::Carousel {
                 format: ranked::Format::Standard,
             },
@@ -463,10 +477,15 @@ fn an_ai_session_plays_its_seats_and_nothing_else() {
     for request in services() {
         assert_eq!(ForAi::of(&request), ForAi::NoSession, "{}", name(&request));
     }
-    // What makes a match or stands for one waits for the terms, as a
-    // person's Join does; the work is read without them.
+}
+
+/// What makes a match or stands for one waits for the terms, as a person's
+/// Join does; the work and the setup are read without them.
+#[test]
+fn an_ai_s_offers_wait_for_the_terms() {
     let ai = |request| ranked(ranked::Request::Ai { request });
     for request in [
+        ranked::ai::Request::OfferDecks { offers: vec![] },
         ranked::ai::Request::Offer { offers: vec![] },
         ranked::ai::Request::Carousel {
             format: ranked::Format::Commander,
@@ -474,7 +493,9 @@ fn an_ai_session_plays_its_seats_and_nothing_else() {
     ] {
         assert!(terms::needs_acceptance(&ai(request.clone())), "{request:?}");
     }
-    assert!(!terms::needs_acceptance(&ai(ranked::ai::Request::Work)));
+    for request in [ranked::ai::Request::Work, ranked::ai::Request::Setup] {
+        assert!(!terms::needs_acceptance(&ai(request)));
+    }
 }
 
 /// The assistant's operations (`docs/assistant.md`).
@@ -513,5 +534,30 @@ fn the_assistant_is_a_person_s_game_client_s_after_the_terms() {
         assert!(terms::needs_acceptance(&request), "{}", name(&request));
         // An AI account's runner has no use for it.
         assert_eq!(ForAi::of(&request), ForAi::Refused, "{}", name(&request));
+    }
+}
+
+/// An account's own picture is read and removed on both listeners, by a
+/// person alone; the reports it filed are in the website's download.
+#[test]
+fn one_s_own_picture_is_a_person_s_on_both_listeners() {
+    use central_api::picture::PictureRequest;
+    let picture = |request| Request::Picture { request };
+    for request in [
+        picture(PictureRequest::Mine),
+        picture(PictureRequest::Remove),
+        picture(PictureRequest::Reports),
+    ] {
+        assert!(browser_operation(&request) && uses_session(&request));
+        assert_eq!(ai_gate::ForAi::of(&request), ai_gate::ForAi::Refused);
+        assert_eq!(
+            browser_only(&request),
+            matches!(
+                request,
+                Request::Picture {
+                    request: PictureRequest::Reports
+                }
+            )
+        );
     }
 }

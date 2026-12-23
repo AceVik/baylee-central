@@ -4,6 +4,7 @@
 //! could carry a wrapper, a document or any other ciphertext, and three can
 //! carry a secret, each answered once to the change that made it and never
 //! again: a reset code, a new report token and a new AI runner token.
+pub mod ai;
 pub mod countries;
 pub mod games;
 pub mod stats;
@@ -284,6 +285,21 @@ pub enum AdminRequest {
         /// The action.
         request: crate::picture::PictureAdmin,
     },
+    /// How AI players play (`docs/ai-players.md` §11, §12): decks, ratings set
+    /// by hand, prompts and a model's own deck changes. Answered with
+    /// [`AdminAnswer::Ai`], a change without an answer with `Done`.
+    Ai {
+        /// The action.
+        request: ai::AiAdmin,
+    },
+    /// Ask the assistant to draft changes of AI players (`docs/assistant.md`).
+    /// It changes nothing: a draft is a change only once the administrator
+    /// sends the request it stands for. Answered with
+    /// [`AdminAnswer::AiDrafts`].
+    AiDrafts {
+        /// The step.
+        request: ai::draft::Request,
+    },
     /// Every AI player (`docs/ai-players.md`), at most [`AI_PLAYERS`].
     AiPlayers,
     /// Create an AI player (`docs/ai-players.md` §1): a new account with no
@@ -555,6 +571,7 @@ impl AdminRequest {
             | Self::RevokeAiRunnerToken { .. }
             | Self::SetAssistantSettings { .. } => true,
             Self::Picture { request } => request.changes(),
+            Self::Ai { request } => request.changes(),
             Self::Accounts { .. }
             | Self::Account { .. }
             | Self::Audit { .. }
@@ -575,6 +592,7 @@ impl AdminRequest {
             | Self::AiPlayers
             | Self::AiSettings
             | Self::AiRunnerTokens
+            | Self::AiDrafts { .. }
             | Self::AssistantSettings
             | Self::AccountGames { .. }
             | Self::Games { .. }
@@ -999,6 +1017,16 @@ pub enum AdminAnswer {
     AiPlayers {
         /// At most [`AI_PLAYERS`].
         players: Vec<AdminAiPlayer>,
+    },
+    /// An answer about how AI players play.
+    Ai {
+        /// The answer.
+        reply: ai::AiAdminAnswer,
+    },
+    /// What the assistant says to [`AdminRequest::AiDrafts`].
+    AiDrafts {
+        /// The answer.
+        reply: ai::draft::Reply,
     },
     /// An AI player just created, switched off.
     AiPlayerCreated {

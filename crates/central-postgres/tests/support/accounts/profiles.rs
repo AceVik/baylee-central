@@ -4,6 +4,7 @@
 //! once only), and a carried tag another account holds draws a new one; the
 //! draw widens and retries, seen with the range injected small.
 use super::{AccountStore, Error, Identity, ServerKeys, Token, enroll, login};
+use central_api::owner::SessionKind;
 use central_api::profile::{MAX_TAG, REGISTERED_TAG_FLOOR};
 use central_postgres::{Session, TAG_DRAWS, TagDraw};
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement};
@@ -136,7 +137,10 @@ async fn chosen(store: &AccountStore, operator: &DatabaseConnection, keys: &Serv
     assert_eq!(name.as_deref(), Some("Chosen_Name"), "kept as typed");
     assert!(four_digits(tag) && timed, "{tag:?}");
     let cookie = browser(store, identity).await;
-    let summary = store.account_summary(&cookie).await.unwrap();
+    let summary = store
+        .account_summary(Session::Browser(&cookie))
+        .await
+        .unwrap();
     assert_eq!(summary.display_name.as_deref(), Some("Chosen_Name"));
     assert_eq!(summary.tag.map(|t| i32::try_from(t).unwrap()), tag);
     // Two reservations never share a tag.
@@ -163,16 +167,28 @@ async fn later(store: &AccountStore, operator: &DatabaseConnection, keys: &Serve
         (&cookie, "Later Name"),
     ] {
         assert_eq!(
-            store.set_display_name(token, name).await.err(),
+            store
+                .set_display_name(Session::Browser(token), name)
+                .await
+                .err(),
             Some(Error::Rejected),
             "{name}"
         );
     }
     assert_eq!(registered(operator, "profile-later").await.0, None);
-    store.set_display_name(&cookie, "Later_Name").await.unwrap();
-    store.set_display_name(&cookie, "Later_Name").await.unwrap();
+    store
+        .set_display_name(Session::Browser(&cookie), "Later_Name")
+        .await
+        .unwrap();
+    store
+        .set_display_name(Session::Browser(&cookie), "Later_Name")
+        .await
+        .unwrap();
     assert_eq!(
-        store.set_display_name(&cookie, "Other_Name").await.err(),
+        store
+            .set_display_name(Session::Browser(&cookie), "Other_Name")
+            .await
+            .err(),
         Some(Error::Conflict),
         "renaming comes later"
     );
@@ -183,16 +199,19 @@ async fn later(store: &AccountStore, operator: &DatabaseConnection, keys: &Serve
     );
     assert_eq!(
         store
-            .account_summary(&cookie)
+            .account_summary(Session::Browser(&cookie))
             .await
             .unwrap()
             .display_name
             .as_deref(),
         Some("Later_Name")
     );
-    store.logout(Session::Browser(&cookie)).await.unwrap();
+    from_the_client(store, &native, &cookie).await;
     assert_eq!(
-        store.set_display_name(&cookie, "Later_Name").await.err(),
+        store
+            .set_display_name(Session::Browser(&cookie), "Later_Name")
+            .await
+            .err(),
         Some(Error::Rejected),
         "no live session"
     );
@@ -209,7 +228,7 @@ async fn later(store: &AccountStore, operator: &DatabaseConnection, keys: &Serve
     assert!(four_digits(drawn), "{drawn:?}");
     assert_eq!(
         store
-            .account_summary(&cookie)
+            .account_summary(Session::Browser(&cookie))
             .await
             .unwrap()
             .tag
@@ -231,24 +250,33 @@ async fn waiting(store: &AccountStore, operator: &DatabaseConnection, keys: &Ser
         (None, None, false)
     );
     assert_eq!(
-        store.set_display_name(&cookie, "Waiting_Name").await.err(),
+        store
+            .set_display_name(Session::Browser(&cookie), "Waiting_Name")
+            .await
+            .err(),
         Some(Error::Rejected)
     );
     store
         .legacy_profile("profile-waiting", Some("Waiting_Name"), 0x301)
         .await
         .unwrap();
-    let summary = store.account_summary(&cookie).await.unwrap();
+    let summary = store
+        .account_summary(Session::Browser(&cookie))
+        .await
+        .unwrap();
     assert_eq!(
         (summary.display_name.as_deref(), summary.tag),
         (Some("Waiting_Name"), Some(0x301))
     );
     store
-        .set_display_name(&cookie, "Waiting_Name")
+        .set_display_name(Session::Browser(&cookie), "Waiting_Name")
         .await
         .unwrap();
     assert_eq!(
-        store.set_display_name(&cookie, "Other_Name").await.err(),
+        store
+            .set_display_name(Session::Browser(&cookie), "Other_Name")
+            .await
+            .err(),
         Some(Error::Conflict)
     );
     store.logout(Session::Browser(&cookie)).await.unwrap();
@@ -265,7 +293,7 @@ async fn waiting(store: &AccountStore, operator: &DatabaseConnection, keys: &Ser
     );
     let cookie = browser(store, unnamed).await;
     store
-        .set_display_name(&cookie, "Unnamed_Now")
+        .set_display_name(Session::Browser(&cookie), "Unnamed_Now")
         .await
         .unwrap();
     assert_eq!(
@@ -473,5 +501,63 @@ async fn drawn(store: &AccountStore, operator: &DatabaseConnection) {
             .await
             .err(),
         Some(Error::Busy)
+    );
+}
+
+/// What a signed-in game client does of its account page (22.12.2026): it
+/// reads the summary, sees both sessions with its own first, keeps the name
+/// that stands, switches the public page alone and ends the website's
+/// session, never its own.
+async fn from_the_client(store: &AccountStore, native: &Token, cookie: &Token) {
+    let me = Session::Native(native);
+    assert_eq!(
+        store
+            .account_summary(me)
+            .await
+            .unwrap()
+            .display_name
+            .as_deref(),
+        Some("Later_Name")
+    );
+    assert_eq!(
+        store.account_summary(Session::Native(cookie)).await.err(),
+        Some(Error::Rejected),
+        "a cookie is no bearer"
+    );
+    assert_eq!(
+        store.set_display_name(me, "Other_Name").await,
+        Err(Error::Conflict)
+    );
+    let mut details = store.profile_details(cookie).await.unwrap();
+    details.first_name = Some("Synthetic".into());
+    details.public_profile = false;
+    store.set_profile_details(cookie, &details).await.unwrap();
+    assert_eq!(store.profile_shown(me).await, Ok(false));
+    store.show_profile(me, true).await.unwrap();
+    assert_eq!(store.profile_shown(me).await, Ok(true));
+    details.public_profile = true;
+    assert_eq!(
+        store.profile_details(cookie).await.unwrap(),
+        details,
+        "nothing else of the details moved"
+    );
+    store
+        .show_profile(Session::Browser(cookie), false)
+        .await
+        .unwrap();
+    let sessions = store.owner_sessions(me).await.unwrap();
+    assert_eq!(
+        sessions
+            .iter()
+            .map(|session| (session.kind, session.current))
+            .collect::<Vec<_>>(),
+        [(SessionKind::Native, true), (SessionKind::Browser, false)]
+    );
+    store.end_other_session(me).await.unwrap();
+    store.end_other_session(me).await.unwrap();
+    assert_eq!(store.owner_sessions(me).await.unwrap().len(), 1);
+    assert_eq!(
+        store.account_summary(Session::Browser(cookie)).await.err(),
+        Some(Error::Rejected)
     );
 }

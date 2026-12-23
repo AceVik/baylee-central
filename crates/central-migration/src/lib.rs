@@ -35,7 +35,7 @@ macro_rules! migrations {
 
 /// Every migration, in the order they are applied. Append only: a database records
 /// the names it ran, and one it ran is never run again or removed.
-const MIGRATIONS: [Migration; 74] = migrations![
+const MIGRATIONS: [Migration; 76] = migrations![
     "m20261019_000001_pending_accounts",
     "m20261019_000002_native_accounts",
     "m20261019_000003_ticket_purpose",
@@ -109,6 +109,8 @@ const MIGRATIONS: [Migration; 74] = migrations![
     "m20261220_000073_personal_cosmetics",
     "m20261221_000074_deck_placement",
     "m20261222_000075_deck_deduction",
+    "m20261222_000076_ai_setup",
+    "m20261222_000077_ai_rating_by_hand",
     "m20261223_000079_deck_lines",
 ];
 
@@ -233,7 +235,7 @@ mod tests {
 
     #[test]
     fn the_list_is_ordered_unique_and_shaped() {
-        assert_eq!(MIGRATIONS.len(), 74);
+        assert_eq!(MIGRATIONS.len(), 76);
         for pair in MIGRATIONS.windows(2) {
             // the history is read in this order, so the list must be in it too
             assert!(pair[0].name < pair[1].name, "{}", pair[1].name);
@@ -547,6 +549,67 @@ mod tests {
         ] {
             assert!(!statements.contains(absent), "{absent}");
         }
+    }
+
+    /// The AI players' setup and ratings by hand: tables of their own, closed to
+    /// PUBLIC and gone with the AI, so the previous binary starts over them. Of
+    /// what stood before, only the badge trigger is written anew, over the same
+    /// function.
+    #[test]
+    fn ai_setup_migrations_only_add_tables_and_guard_the_badges() {
+        let sql = |name: &str| {
+            MIGRATIONS
+                .iter()
+                .find(|m| m.name == name)
+                .expect("AI setup migration is present")
+                .sql
+                .lines()
+                .filter(|line| !line.trim_start().starts_with("--"))
+                .collect::<Vec<_>>()
+                .join("\n")
+        };
+        let setup = sql("m20261222_000076_ai_setup");
+        for table in [
+            "ai_setups",
+            "ai_decks",
+            "ai_deck_versions",
+            "ai_guidance",
+            "ai_offer_decks",
+            "ai_minds",
+            "ai_templates",
+        ] {
+            assert!(
+                setup.contains(&format!("CREATE TABLE central_identity.{table} (")),
+                "{table}"
+            );
+            assert!(
+                setup.contains(&format!(
+                    "REVOKE ALL ON central_identity.{table} FROM PUBLIC"
+                )),
+                "{table}"
+            );
+        }
+        for absent in ["ALTER", "DROP", "GRANT", "INSERT ", "TRIGGER"] {
+            assert!(!setup.contains(absent), "{absent}");
+        }
+        let rating = sql("m20261222_000077_ai_rating_by_hand");
+        for said in [
+            "account_id uuid NOT NULL REFERENCES central_identity.ai_players(account_id) ON DELETE CASCADE",
+            "CHECK (after_elo BETWEEN 500 AND 2239)",
+            "REVOKE ALL ON central_identity.ai_rating_changes FROM PUBLIC",
+            "WHEN (pg_catalog.current_setting('central.rating_by_hand', true) IS DISTINCT FROM 'on')",
+            "EXECUTE FUNCTION central_identity.ranked_earned_badge('player')",
+        ] {
+            assert!(rating.contains(said), "{said}");
+        }
+        for absent in [
+            "ALTER",
+            "GRANT",
+            "FUNCTION central_identity.ranked_earned_badge()",
+        ] {
+            assert!(!rating.contains(absent), "{absent}");
+        }
+        assert_eq!(rating.matches("DROP").count(), 1, "the trigger alone");
     }
 
     /// The assistant's settings: one row, off, closed to PUBLIC, the key only

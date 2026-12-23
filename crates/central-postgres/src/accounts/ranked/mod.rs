@@ -7,6 +7,7 @@ use sea_orm::{ConnectionTrait, DatabaseTransaction, QueryResult, TransactionTrai
 
 mod ai;
 pub(super) mod boards;
+pub(super) mod by_hand;
 mod carousel;
 mod credentials;
 mod export;

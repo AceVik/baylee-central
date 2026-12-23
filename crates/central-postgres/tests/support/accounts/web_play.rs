@@ -826,7 +826,11 @@ async fn only_digests_are_kept(play: &Play<'_>) {
     );
     play.redeem(&play.one, &code).await.unwrap();
     // What the account page reads names a session by an id of its own.
-    let listed = play.store.owner_play_sessions(&cookie).await.unwrap();
+    let listed = play
+        .store
+        .owner_play_sessions(Session::Browser(&cookie))
+        .await
+        .unwrap();
     assert_eq!(listed.len(), 1);
     assert_eq!(
         (listed[0].origin.as_str(), listed[0].official),

@@ -110,20 +110,19 @@ impl AccountStore {
         Err(Error::Busy)
     }
 
-    /// The live browser session's account chooses its display name; see
+    /// The live session's account chooses its display name; see
     /// [`central_api::wire::Request::SetDisplayName`]. Renaming is not
     /// allowed yet: the same name again is `Done`, another `Conflict`.
     ///
     /// # Errors
-    /// `Rejected` for a name a person may not choose, no live browser session
-    /// or an account without a tag (a moved account whose name and tag the
+    /// `Rejected` for a name a person may not choose, no live session or an
+    /// account without a tag (a moved account whose name and tag the
     /// bridge has not carried yet); `Conflict` for another name while one is
     /// set; `Unavailable` for storage failure.
-    pub async fn set_display_name(&self, browser: &Token, name: &str) -> Result<(), Error> {
+    pub async fn set_display_name(&self, session: Session<'_>, name: &str) -> Result<(), Error> {
         if !profile::choosable(name) {
             return Err(Error::Rejected);
         }
-        let session = Session::Browser(browser);
         let tx = self.db.begin().await.map_err(|_| Error::Unavailable)?;
         let row = tx
             .query_one_raw(statement(
@@ -299,6 +298,41 @@ impl AccountStore {
         if updated.is_none() {
             return Err(Error::Rejected);
         }
+        tx.commit().await.map_err(|_| Error::Unavailable)
+    }
+
+    /// Whether the public page of the account behind `session` is shown.
+    ///
+    /// # Errors
+    /// `Rejected` without a live session; storage failure.
+    pub async fn profile_shown(&self, session: Session<'_>) -> Result<bool, Error> {
+        let (account, _) = super::tokens::owner(&self.db, session, false).await?;
+        self.db
+            .query_one_raw(statement(
+                "SELECT public_profile FROM central_identity.accounts WHERE id = $1",
+                vec![account.into()],
+            ))
+            .await
+            .map_err(|_| Error::Unavailable)?
+            .ok_or(Error::Rejected)?
+            .try_get("", "public_profile")
+            .map_err(|_| Error::Unavailable)
+    }
+
+    /// Show the public page of the account behind `session`, or not; nothing
+    /// else of its details is read or written.
+    ///
+    /// # Errors
+    /// `Rejected` without a live session; storage failure.
+    pub async fn show_profile(&self, session: Session<'_>, shown: bool) -> Result<(), Error> {
+        let tx = self.db.begin().await.map_err(|_| Error::Unavailable)?;
+        let (account, _) = super::tokens::owner(&tx, session, true).await?;
+        tx.execute_raw(statement(
+            "UPDATE central_identity.accounts SET public_profile = $2 WHERE id = $1",
+            vec![account.into(), shown.into()],
+        ))
+        .await
+        .map_err(|_| Error::Unavailable)?;
         tx.commit().await.map_err(|_| Error::Unavailable)
     }
 

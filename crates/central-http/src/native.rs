@@ -11,9 +11,10 @@ use axum::{
     http::{Extensions, HeaderMap, StatusCode, header},
     middleware::{self, Next},
     response::{IntoResponse, Response},
-    routing::{get, post},
+    routing::{get, post, put},
 };
 use central_api::admin::countries::Country;
+use central_api::picture::UPLOAD_PATH;
 use central_api::{
     Error, PROTOCOL_HEADER, PROTOCOL_VERSION, PROTOCOL_VERSIONS, UPDATE_REQUIRED_BODY,
     UPDATE_REQUIRED_STATUS, ranked, wire,
@@ -25,9 +26,9 @@ use std::{
 };
 
 #[derive(Clone)]
-struct Native {
+pub(crate) struct Native {
     relay: crate::relay::Relay,
-    identity: Arc<IdentityService>,
+    pub(crate) identity: Arc<IdentityService>,
     /// What each client address may ask in its window (`addresses.rs`).
     budgets: Arc<Mutex<Budgets>>,
     /// On the deployed listener, the requests that came without the
@@ -73,6 +74,8 @@ pub(crate) fn router(
     };
     Router::new()
         .route("/v1/native", post(call))
+        // A signed-in client's own picture, its raw file as the body.
+        .route(UPLOAD_PATH, put(super::pictures::upload))
         .merge(advent)
         .merge(reports)
         // Above this line every route speaks the protocol; the key set below is public.
@@ -110,8 +113,19 @@ pub(crate) fn origin(extensions: &Extensions, unplaced: Option<&Unplaced>) -> Op
 }
 
 impl Native {
-    fn origin(&self, extensions: &Extensions) -> Option<Client> {
+    pub(crate) fn origin(&self, extensions: &Extensions) -> Option<Client> {
         origin(extensions, self.unplaced.as_deref())
+    }
+
+    /// The bearer of a request that must have one.
+    pub(crate) fn bearer(
+        &self,
+        headers: &HeaderMap,
+        place: Option<Place>,
+    ) -> Result<Presented, Error> {
+        let value = headers.get(header::AUTHORIZATION).ok_or(Error::Rejected)?;
+        self.identity
+            .present(value.to_str().map_err(|_| Error::Rejected)?, place)
     }
 }
 

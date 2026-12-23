@@ -1,7 +1,8 @@
 use super::*;
 use crate::model::{Dialect, Reply};
+use central_api::admin::ai::draft::Reply as Drafted;
 use central_api::assistant::settings::Effort;
-use central_api::assistant::{SearchAsk, Surface, TableAsk};
+use central_api::assistant::{Answer, SearchAsk, Surface, TableAsk};
 use serde_json::json;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -965,4 +966,84 @@ fn a_deck_is_given_its_time_and_tokens_and_an_empty_one_says_no_deck() {
         )))
         .unwrap();
     assert_eq!(failed(&bench.settle(ME, job)), Some(Cause::Unreadable));
+}
+
+/// An administrator's job of drafts, started.
+fn drafted(bench: &Bench, account: [u8; 16], words: &str) -> [u8; 16] {
+    let ask = crate::drafts::tests::sample(words);
+    match bench.desk.draft(account, ask) {
+        Drafted::Asked { job, within_secs } => {
+            // the most careful tier offered, not the quickest
+            let high = settings().tier(Tier::High).within_secs;
+            assert_eq!(within_secs, said_secs(high.max(60)));
+            job
+        }
+        other => panic!("not asked: {other:?}"),
+    }
+}
+
+fn settled_drafts(bench: &Bench, account: [u8; 16], job: [u8; 16]) -> Drafted {
+    for _ in 0..4_000 {
+        match bench.desk.poll_drafts(account, job) {
+            Drafted::Pending { .. } => std::thread::sleep(Duration::from_millis(1)),
+            other => return other,
+        }
+    }
+    panic!("the job never finished");
+}
+
+#[test]
+fn drafts_share_the_budget_and_belong_to_who_asked() {
+    let b = Bench::configured(settings());
+    let left = b.desk.offer(ME).left;
+    let job = drafted(&b, ME, "Switch Funkenflug off.");
+    // one job at a time, whichever kind
+    assert_eq!(b.declined(ME), Some(Declined::Running));
+    // another account's poll finds nothing, and a player's poll never does
+    assert_eq!(b.desk.poll_drafts(YOU, job), Drafted::Gone);
+    assert!(matches!(b.desk.poll(ME, job), api::Response::Gone));
+    let off =
+        json!({"said": "Funkenflug rests.", "drafts": [{"do": "switch", "ai": 1, "on": false}]});
+    assert!(b.send.send(Ok(completion(&off))).is_ok());
+    let Drafted::Done {
+        drafts,
+        left: after,
+    } = settled_drafts(&b, ME, job)
+    else {
+        panic!("no drafts");
+    };
+    assert_eq!(after, left - 1);
+    assert_eq!(drafts.said.as_deref(), Some("Funkenflug rests."));
+    assert_eq!(drafts.drafts.len(), 1);
+    // read once
+    assert_eq!(b.desk.poll_drafts(ME, job), Drafted::Gone);
+    // and an administrator's poll never finds a player's job
+    let search = b.asked(ME, "red goblins");
+    assert_eq!(b.desk.poll_drafts(ME, search), Drafted::Gone);
+    // the log says that it was asked, not what
+    let lines = b.lines.lock().unwrap().join("\n");
+    assert!(lines.contains("task=ai_drafts tier=high outcome=done"));
+    assert!(!lines.contains("Funkenflug"));
+}
+
+#[test]
+fn an_answer_that_names_what_is_not_there_fails_the_job() {
+    let b = Bench::configured(settings());
+    let job = drafted(&b, ME, "Switch the ninth AI off.");
+    let wrong = json!({"said": null, "drafts": [{"do": "switch", "ai": 9, "on": false}]});
+    assert!(b.send.send(Ok(completion(&wrong))).is_ok());
+    assert_eq!(
+        settled_drafts(&b, ME, job),
+        Drafted::Failed {
+            cause: Cause::Unreadable
+        }
+    );
+    // switched off, nobody drafts
+    b.desk.configure(configuration(2, Settings::default()));
+    assert_eq!(
+        b.desk.draft(ME, crate::drafts::tests::sample("Hello")),
+        Drafted::Declined {
+            reason: Declined::NotOffered
+        }
+    );
 }

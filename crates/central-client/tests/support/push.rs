@@ -9,9 +9,9 @@ use super::{
     password::{self, NEW, OLD, Registered},
 };
 use central_api::{
-    Bearer, Error, SignedToken, Token,
+    Bearer, Error, PROTOCOL_HEADER, PROTOCOL_VERSION, SignedToken, Token,
     owner::OwnerRequest,
-    picture::{MAX_PICTURE_TAGS, PictureReason, TaggedPicture},
+    picture::{MAX_PICTURE_TAGS, PictureReason, PictureRequest, TaggedPicture},
     presence::{Activity, Choice, Table, table_frame},
     social::{ContactAction, SocialRequest, SocialResponse},
     terms::TermsSubject,
@@ -252,6 +252,7 @@ impl Socket {
     }
 
     /// The next text, which must come.
+    #[track_caller]
     fn text(&mut self) -> String {
         match self.hear(Duration::from_secs(5)) {
             Heard::Text(text) => text,
@@ -265,6 +266,7 @@ impl Socket {
     }
 
     /// Nothing comes for a while.
+    #[track_caller]
     fn quiet(&mut self) {
         assert_eq!(self.hear(QUIET), Heard::Nothing);
     }
@@ -315,10 +317,22 @@ impl Socket {
     }
 
     /// The client closes, and the server answers.
+    #[track_caller]
     fn close(mut self) {
         self.send(&masked(0x88, &1000_u16.to_be_bytes()));
         assert_eq!(self.hear(Duration::from_secs(5)), Heard::Close(1000));
         assert_eq!(self.hear(Duration::from_secs(5)), Heard::End);
+    }
+
+    /// As [`Self::close`], after changes of the account's own whose requests
+    /// went out and were not waited for: how many of them were served, and so
+    /// told here, is the machine's pace.
+    #[track_caller]
+    fn close_after_own_changes(mut self) {
+        while let Heard::Text(text) = self.hear(QUIET) {
+            assert_eq!(text, SOCIAL);
+        }
+        self.close();
     }
 }
 
@@ -605,11 +619,53 @@ fn pictures(runtime: &Runtime, operator: &DatabaseConnection, http: &Http, [a, b
         },
     };
     assert_eq!(a.ask(http, &report).err(), Some(Error::Rejected));
-    runtime
-        .block_on(operator.execute_unprepared(&format!(
-            "DELETE FROM central_identity.pictures WHERE account_id = '{account}'"
-        )))
-        .unwrap();
+    own_picture(http, [a, b], key);
+}
+
+/// One's own picture with a native bearer: read and removed as on the
+/// website, and an upload refused before its body is read for anything but a
+/// signed-in person's picture. This fixture has no worker, so an upload that
+/// passed every check of its bearer ends there.
+fn own_picture(http: &Http, [a, b]: [&Player; 2], key: [u8; 16]) {
+    let picture = |player: &Player, request| player.ask(http, &Request::Picture { request });
+    let mine = |player: &Player| match picture(player, PictureRequest::Mine) {
+        Ok(Response::MyPicture { picture, .. }) => picture.map(|picture| picture.key),
+        _ => panic!("one's own picture"),
+    };
+    assert_eq!((mine(a), mine(b)), (None, Some(key)));
+    // The filed reports are in the website's download.
+    assert_eq!(
+        picture(b, PictureRequest::Reports).err(),
+        Some(Error::Rejected)
+    );
+    for _ in 0..2 {
+        assert!(matches!(
+            picture(b, PictureRequest::Remove),
+            Ok(Response::Done)
+        ));
+        assert_eq!(mine(b), None);
+    }
+    let bearer = b.bearer();
+    let protocol = (PROTOCOL_HEADER, PROTOCOL_VERSION);
+    let put = |headers: &[(&str, &str)]| http.raw("PUT /v1/picture", headers, b"GIF89a").0;
+    let kind = ("Content-Type", "image/gif");
+    assert_eq!(put(&[protocol, kind, ("Authorization", &bearer)]), 503);
+    assert_eq!(put(&[protocol, kind]), 401, "no session");
+    let stranger = format!("Bearer {}", "ab".repeat(32));
+    assert_eq!(
+        put(&[protocol, kind, ("Authorization", &stranger)]),
+        401,
+        "a gateway's kind of credential"
+    );
+    let html = ("Content-Type", "text/html");
+    assert_eq!(put(&[protocol, html, ("Authorization", &bearer)]), 415);
+    assert_eq!(put(&[kind, ("Authorization", &bearer)]), 426);
+    let origin = ("Origin", "https://baylee.app");
+    assert_eq!(
+        put(&[protocol, kind, ("Authorization", &bearer), origin]),
+        403,
+        "no page asks the native listener"
+    );
 }
 
 fn limits(http: &Http, a: &Player) {
@@ -724,9 +780,9 @@ fn addressing(http: &Http, home: &Browser, [a, b, c]: [&mut Player; 3]) -> Token
     a.contact(http, c, ContactAction::Unblock);
     carol.quiet();
     carol.answers_a_ping();
-    for socket in [alice, bob, carol] {
-        socket.close();
-    }
+    alice.close_after_own_changes();
+    bob.close();
+    carol.close();
     cookie
 }
 
@@ -996,10 +1052,45 @@ fn revocation(
     session.confirm_restored(http).unwrap();
     b.token = recording.taken();
     let bob = dial(http, &b.bearer()).unwrap().opened(&[]);
+    account_page(http, home, &session, cookie);
     let deletion = session.start_deletion(http, OLD.into()).unwrap();
     session.delete_account(http, deletion).unwrap();
     bob.revoked();
     assert_eq!(dial(http, &b.bearer()).err().unwrap().status, 401);
+}
+
+/// The account page of a game client, through the SDK: the account as the
+/// website shows it, the switch of its public page, and the end of the
+/// website's session. What stays the website's is refused.
+fn account_page(http: &Http, home: &Browser, session: &central_client::Session, cookie: &Token) {
+    let summary = session.account_summary(http).unwrap();
+    assert!(summary.recovery && summary.tag.is_some());
+    let name = summary.display_name.expect("registered with a name");
+    session.set_display_name(http, &name).unwrap();
+    assert_eq!(
+        session.set_display_name(http, "Another_Name"),
+        Err(Error::Conflict)
+    );
+    let shown = session.public_page(http).unwrap();
+    session.show_public_page(http, !shown).unwrap();
+    assert_eq!(session.public_page(http), Ok(!shown));
+    let details = home.answer(&Request::ProfileDetails, Some(cookie));
+    assert!(
+        matches!(details, Ok(Response::ProfileDetails { details }) if details.public_profile != shown)
+    );
+    assert_eq!(session.play_sessions(http), Ok(vec![]));
+    session.end_play_session(http, [7; 16]).unwrap();
+    let sessions = session.sessions(http).unwrap();
+    assert_eq!(
+        sessions.iter().map(|s| s.current).collect::<Vec<_>>(),
+        [true, false]
+    );
+    session.end_browser_session(http).unwrap();
+    assert_eq!(session.sessions(http).unwrap().len(), 1);
+    assert_eq!(
+        home.answer(&Request::AccountSummary, Some(cookie)).err(),
+        Some(Error::Rejected)
+    );
 }
 
 /// Send `request` with `player`'s session on a connection of its own and

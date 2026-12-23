@@ -53,6 +53,20 @@ impl Fields {
         }
     }
 
+    /// Whether two of them are kept the same way.
+    pub(super) fn same(&self, other: &Self) -> bool {
+        let kept = |fields: &Self| {
+            [
+                &fields.name,
+                &fields.label,
+                &fields.max_games,
+                &fields.daily,
+            ]
+            .map(|text| text.trim().to_owned())
+        };
+        kept(self) == kept(other)
+    }
+
     /// The settings typed, checked by Central's own rules; else the words
     /// for the first field that breaks one, and that field's id (`prefix`
     /// and its name).

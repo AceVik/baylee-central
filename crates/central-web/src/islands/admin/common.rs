@@ -273,6 +273,12 @@ pub fn action_text(lang: Lang, action: &str) -> Option<&'static str> {
         "ai.removed" => words::admin_audit_ai_removed(lang),
         "ai.enabled" => words::admin_audit_ai_enabled(lang),
         "ai.disabled" => words::admin_audit_ai_disabled(lang),
+        "ai.rating_set" => words::admin_audit_ai_rating_set(lang),
+        "ai.deck_added" => words::admin_audit_ai_deck_added(lang),
+        "ai.deck_changed" => words::admin_audit_ai_deck_changed(lang),
+        "ai.deck_removed" => words::admin_audit_ai_deck_removed(lang),
+        "ai.prompt_changed" => words::admin_audit_ai_prompt_changed(lang),
+        "ai.deck_rules_changed" => words::admin_audit_ai_deck_rules_changed(lang),
         "ai.settings_changed" => words::admin_audit_ai_settings_changed(lang),
         "ai.runner_token_created" => words::admin_audit_ai_runner_token_created(lang),
         "ai.runner_token_revoked" => words::admin_audit_ai_runner_token_revoked(lang),
@@ -383,10 +389,6 @@ pub enum Change {
     Revoke { gateway: [u8; 16], token: [u8; 16] },
     /// Revoke a report token.
     RevokeReport { token: [u8; 16] },
-    /// Switch an AI player on or off.
-    AiEnabled { account: [u8; 16], enabled: bool },
-    /// Remove an AI player before its first match.
-    RemoveAi { account: [u8; 16] },
     /// Stop every AI at once.
     StopAllAi,
     /// Revoke an AI runner token, and every session it signed in.
@@ -407,18 +409,14 @@ impl Change {
             }
             Change::Revoke { token, .. } => AdminRequest::RevokeGatewayToken { token },
             Change::RevokeReport { token } => AdminRequest::RevokeReportToken { token },
-            Change::AiEnabled { account, enabled } => {
-                AdminRequest::SetAiEnabled { account, enabled }
-            }
-            Change::RemoveAi { account } => AdminRequest::RemoveAiPlayer { account },
             Change::StopAllAi => AdminRequest::StopAllAi,
             Change::RevokeRunner { token } => AdminRequest::RevokeAiRunnerToken { token },
         }
     }
 
     /// Whether Central asks for a password sign-in less than 30 minutes old
-    /// (`AdminRequest::fresh`): switching an AI off, stopping every AI and
-    /// revoking a runner token only take exposure away, and need none.
+    /// (`AdminRequest::fresh`): stopping every AI and revoking a
+    /// runner token only take exposure away, and need none.
     pub fn fresh(self) -> bool {
         self.request().fresh()
     }
@@ -426,10 +424,9 @@ impl Change {
     /// The read that tells whether what it changes still exists.
     fn target(self) -> AdminRequest {
         match self {
-            Change::Role { account, .. }
-            | Change::Tag { account, .. }
-            | Change::AiEnabled { account, .. }
-            | Change::RemoveAi { account } => AdminRequest::Account { account },
+            Change::Role { account, .. } | Change::Tag { account, .. } => {
+                AdminRequest::Account { account }
+            }
             Change::Approval { gateway, .. }
             | Change::Ranked { gateway, .. }
             | Change::Revoke { gateway, .. } => AdminRequest::Gateway { gateway },
@@ -442,10 +439,7 @@ impl Change {
     /// What Central refuses for when what it changes is gone.
     fn missing(self) -> Came {
         match self {
-            Change::Role { .. }
-            | Change::Tag { .. }
-            | Change::AiEnabled { .. }
-            | Change::RemoveAi { .. } => Came::AccountGone,
+            Change::Role { .. } | Change::Tag { .. } => Came::AccountGone,
             Change::Approval { .. } | Change::Ranked { .. } | Change::Revoke { .. } => {
                 Came::GatewayGone
             }
@@ -469,9 +463,6 @@ impl Change {
             } => words::admin_gw_ranked_revoked(lang),
             Change::Revoke { .. } => words::tokens_revoked_now(lang),
             Change::RevokeReport { .. } => words::rt_revoked_done(lang),
-            Change::AiEnabled { enabled: true, .. } => words::ai_on_done(lang),
-            Change::AiEnabled { enabled: false, .. } => words::ai_off_done(lang),
-            Change::RemoveAi { .. } => words::ai_removed(lang),
             Change::StopAllAi => words::ai_stop_done(lang),
             Change::RevokeRunner { .. } => words::ai_token_revoked_done(lang),
         }
@@ -503,9 +494,6 @@ pub enum Came {
     TokenGone,
     /// Another account holds the tag, or the account's chat keeps its own.
     Taken,
-    /// The AI player has played a match: it stays, and is switched off
-    /// instead.
-    Played,
     /// No answer came back: it may have been made.
     Lost,
     /// Anything else, in the forms' shared words: nothing was made.
@@ -547,7 +535,6 @@ fn at_change(change: Change, failure: Failure) -> Option<Came> {
     match failure {
         Failure::Rejected => None,
         Failure::Conflict if matches!(change, Change::Tag { .. }) => Some(Came::Taken),
-        Failure::Conflict if matches!(change, Change::RemoveAi { .. }) => Some(Came::Played),
         Failure::Conflict | Failure::Forbidden => Some(Came::Other(Problem::Failed)),
         Failure::Busy => Some(Came::Other(Problem::Busy)),
         Failure::Unavailable | Failure::Malformed | Failure::Network => Some(Came::Lost),
@@ -590,7 +577,6 @@ pub fn came_text(lang: Lang, came: Came) -> Option<&'static str> {
         Came::GatewayGone => Some(words::admin_refused_gateway(lang)),
         Came::TokenGone => Some(words::rt_missing(lang)),
         Came::Taken => Some(words::admin_tag_taken(lang)),
-        Came::Played => Some(words::ai_played(lang)),
         Came::Other(problem) => Some(problem_text(lang, problem)),
     }
 }
@@ -759,6 +745,23 @@ pub fn focus_note(note: RwSignal<Option<Note>>) {
     focus::after_render(at);
 }
 
+/// The lines that say what the last change came to: made (a status) or not
+/// (an alert). Each takes the keyboard when the page sends it there.
+pub fn notes(note: RwSignal<Option<Note>>) -> impl IntoView {
+    let done = move || match note.get() {
+        Some(Note::Done(text)) => Some(text),
+        _ => None,
+    };
+    let failed = move || match note.get() {
+        Some(Note::Failed(text)) => Some(text),
+        _ => None,
+    };
+    view! {
+        <p class="admin-done" role="status" id="admin-done" tabindex="-1">{done}</p>
+        <p class="error" role="alert" id="admin-note" tabindex="-1">{failed}</p>
+    }
+}
+
 /// A page's changes: one at a time, from its confirmation to its outcome.
 #[derive(Clone, Copy)]
 pub struct Flow {
@@ -908,18 +911,7 @@ impl Flow {
     /// The lines that say what the last change came to: made (a status) or
     /// not (an alert). Each takes the keyboard when the page sends it there.
     pub fn notes(self) -> impl IntoView {
-        let done = move || match self.note.get() {
-            Some(Note::Done(text)) => Some(text),
-            _ => None,
-        };
-        let failed = move || match self.note.get() {
-            Some(Note::Failed(text)) => Some(text),
-            _ => None,
-        };
-        view! {
-            <p class="admin-done" role="status" id="admin-done" tabindex="-1">{done}</p>
-            <p class="error" role="alert" id="admin-note" tabindex="-1">{failed}</p>
-        }
+        notes(self.note)
     }
 
     /// The confirmation, the password or the work, where `here` says the
@@ -1011,7 +1003,7 @@ mod tests {
         Failure::Network,
     ];
 
-    fn changes() -> [Change; 14] {
+    fn changes() -> [Change; 11] {
         [
             Change::Role {
                 account: OTHER,
@@ -1046,15 +1038,6 @@ mod tests {
                 verified: false,
             },
             Change::RevokeReport { token: [4; 16] },
-            Change::AiEnabled {
-                account: OTHER,
-                enabled: true,
-            },
-            Change::AiEnabled {
-                account: OTHER,
-                enabled: false,
-            },
-            Change::RemoveAi { account: OTHER },
             Change::StopAllAi,
             Change::RevokeRunner { token: [5; 16] },
         ]
@@ -1107,9 +1090,6 @@ mod tests {
                     Failure::Conflict if matches!(change, Change::Tag { .. }) => {
                         assert_eq!(came, Some(Came::Taken));
                     }
-                    Failure::Conflict if matches!(change, Change::RemoveAi { .. }) => {
-                        assert_eq!(came, Some(Came::Played));
-                    }
                     Failure::Conflict | Failure::Forbidden => {
                         assert_eq!(came, Some(Came::Other(Problem::Failed)));
                     }
@@ -1124,10 +1104,7 @@ mod tests {
     fn a_refusal_is_explained_by_what_central_holds_now() {
         for change in changes() {
             let gone = match change {
-                Change::Role { .. }
-                | Change::Tag { .. }
-                | Change::AiEnabled { .. }
-                | Change::RemoveAi { .. } => Came::AccountGone,
+                Change::Role { .. } | Change::Tag { .. } => Came::AccountGone,
                 Change::RevokeReport { .. } | Change::RevokeRunner { .. } => Came::TokenGone,
                 Change::StopAllAi => Came::Other(Problem::Failed),
                 _ => Came::GatewayGone,
@@ -1139,7 +1116,7 @@ mod tests {
                 assert_eq!(explain(change, true, Some(false), proven), gone);
             }
             if !change.fresh() {
-                // switching off, stopping and revoking ask for no password
+                // stopping and revoking ask for no password
                 for proven in [false, true] {
                     for exists in [None, Some(true)] {
                         assert_eq!(
@@ -1185,7 +1162,6 @@ mod tests {
             Came::GatewayGone,
             Came::TokenGone,
             Came::Taken,
-            Came::Played,
         ];
         for lang in Lang::ALL {
             let texts: Vec<&str> = said
@@ -1225,15 +1201,9 @@ mod tests {
             verify,
             withdraw,
             revoke_report,
-            switch_on,
-            switch_off,
-            remove_ai,
             stop_all,
             revoke_runner,
         ] = changes();
-        assert!(text(switch_on.request()).contains(r#""action":"set_ai_enabled""#));
-        assert!(text(switch_off.request()).ends_with(r#""enabled":false}}"#));
-        assert!(text(remove_ai.request()).contains(r#""action":"remove_ai_player""#));
         assert_eq!(
             text(stop_all.request()),
             r#"{"operation":"admin","request":{"action":"stop_all_ai"}}"#
@@ -1246,8 +1216,7 @@ mod tests {
         assert_eq!(
             fresh,
             [
-                true, true, true, true, true, true, true, true, true, true, false, true, false,
-                false
+                true, true, true, true, true, true, true, true, true, false, false
             ]
         );
         assert!(text(verify.request()).contains(r#""action":"set_ranked_verification""#));
@@ -1317,6 +1286,12 @@ mod tests {
             "ai.removed",
             "ai.enabled",
             "ai.disabled",
+            "ai.rating_set",
+            "ai.deck_added",
+            "ai.deck_changed",
+            "ai.deck_removed",
+            "ai.prompt_changed",
+            "ai.deck_rules_changed",
             "ai.settings_changed",
             "ai.runner_token_created",
             "ai.runner_token_revoked",

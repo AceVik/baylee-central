@@ -82,26 +82,27 @@ pub(super) fn metadata(row: &QueryResult) -> Result<GatewayMetadata, Error> {
     })
 }
 
-/// The account behind the live browser session `browser`, and whether its
-/// password sign-in is less than 30 minutes old. `lock` takes the account
-/// row, so two changes of one account run one after the other.
+/// The account behind the live `session`, and whether its password sign-in
+/// is less than 30 minutes old. `lock` takes the account row, so two changes
+/// of one account run one after the other. Everything of an account's
+/// gateways and tokens asks with the website's cookie; its sessions and the
+/// public profile also with a client's bearer.
 pub(super) async fn owner(
     db: &impl ConnectionTrait,
-    browser: &Token,
+    session: Session<'_>,
     lock: bool,
 ) -> Result<(Uuid, bool), Error> {
-    let session = Session::Browser(browser);
     let row = db
         .query_one_raw(statement(
             &format!(
                 "SELECT a.id, COALESCE(s.proven_at, s.created_at) > pg_catalog.clock_timestamp() - interval '30 minutes' AS fresh
                  FROM central_identity.accounts a JOIN central_identity.sessions s
                  ON s.account_id = a.id AND s.credential_revision = a.credential_revision
-                 WHERE s.digest = $1 AND s.kind = 'browser' AND a.credential IS NOT NULL
+                 WHERE s.digest = $1 AND s.kind = $2 AND a.credential IS NOT NULL
                  AND s.expires_at > pg_catalog.clock_timestamp(){}",
                 if lock { " FOR UPDATE OF a" } else { "" }
             ),
-            vec![session.digest().to_vec().into()],
+            vec![session.digest().to_vec().into(), session.kind().into()],
         ))
         .await
         .map_err(|_| Error::Unavailable)?
@@ -113,14 +114,14 @@ pub(super) async fn owner(
 }
 
 impl AccountStore {
-    /// The live sessions of the account behind `browser`, the asking one
+    /// The live sessions of the account behind `session`, the asking one
     /// first, each with the gateways it is signed in to now.
     ///
     /// # Errors
-    /// `Rejected` without a live browser session; storage failure.
-    pub async fn owner_sessions(&self, browser: &Token) -> Result<Vec<SessionInfo>, Error> {
+    /// `Rejected` without a live session; storage failure.
+    pub async fn owner_sessions(&self, session: Session<'_>) -> Result<Vec<SessionInfo>, Error> {
         let tx = self.db.begin().await.map_err(|_| Error::Unavailable)?;
-        let (account, _) = owner(&tx, browser, false).await?;
+        let (account, _) = owner(&tx, session, false).await?;
         let rows = tx
             .query_all_raw(statement(
                 "SELECT s.kind, s.digest = $2 AS current,
@@ -137,7 +138,7 @@ impl AccountStore {
                  ORDER BY current DESC, s.kind LIMIT 4",
                 vec![
                     account.into(),
-                    Session::Browser(browser).digest().to_vec().into(),
+                    session.digest().to_vec().into(),
                 ],
             ))
             .await
@@ -170,18 +171,20 @@ impl AccountStore {
             .collect()
     }
 
-    /// End the client (native) session of the account behind `browser`,
-    /// and with it its tokens at gateways. Returns the account, whose push
-    /// sockets check their session again (`docs/push-socket.md`).
+    /// End the account's other session: asked by the website the client's,
+    /// and with it its tokens at gateways, and asked by the client the
+    /// website's, with its refresh token. Nothing when there is none. Returns
+    /// the account, whose push sockets check their session again
+    /// (`docs/push-socket.md`).
     ///
     /// # Errors
-    /// `Rejected` without a live browser session; storage failure.
-    pub async fn end_client_session(&self, browser: &Token) -> Result<[u8; 16], Error> {
+    /// `Rejected` without a live session; storage failure.
+    pub async fn end_other_session(&self, session: Session<'_>) -> Result<[u8; 16], Error> {
         let tx = self.db.begin().await.map_err(|_| Error::Unavailable)?;
-        let (account, _) = owner(&tx, browser, true).await?;
+        let (account, _) = owner(&tx, session, true).await?;
         tx.execute_raw(statement(
-            "DELETE FROM central_identity.sessions WHERE account_id = $1 AND kind = 'native'",
-            vec![account.into()],
+            "DELETE FROM central_identity.sessions WHERE account_id = $1 AND kind <> $2",
+            vec![account.into(), session.kind().into()],
         ))
         .await
         .map_err(|_| Error::Unavailable)?;
@@ -196,7 +199,7 @@ impl AccountStore {
     /// `Rejected` without a live browser session; storage failure.
     pub async fn owner_gateways(&self, browser: &Token) -> Result<Vec<MyGateway>, Error> {
         let tx = self.db.begin().await.map_err(|_| Error::Unavailable)?;
-        let (account, _) = owner(&tx, browser, false).await?;
+        let (account, _) = owner(&tx, Session::Browser(browser), false).await?;
         let rows = tx
             .query_all_raw(statement(
                 &format!(
@@ -323,7 +326,7 @@ impl AccountStore {
         };
         metadata.validate(origin)?;
         let tx = self.db.begin().await.map_err(|_| Error::Unavailable)?;
-        let (account, _) = owner(&tx, browser, true).await?;
+        let (account, _) = owner(&tx, Session::Browser(browser), true).await?;
         let moved = tx
             .query_one_raw(statement(
                 "SELECT legacy_closed OR source = 'registered' AS moved
@@ -385,7 +388,7 @@ impl AccountStore {
     ) -> Result<(), Error> {
         let trimmed = name.trim();
         let tx = self.db.begin().await.map_err(|_| Error::Unavailable)?;
-        let (account, _) = owner(&tx, browser, true).await?;
+        let (account, _) = owner(&tx, Session::Browser(browser), true).await?;
         let gateway = Uuid::from_bytes(gateway);
         let row = tx
             .query_one_raw(statement(
@@ -427,7 +430,7 @@ impl AccountStore {
         gateway: [u8; 16],
     ) -> Result<(), Error> {
         let tx = self.db.begin().await.map_err(|_| Error::Unavailable)?;
-        let (account, fresh) = owner(&tx, browser, true).await?;
+        let (account, fresh) = owner(&tx, Session::Browser(browser), true).await?;
         if !fresh {
             return Err(Error::Rejected);
         }
@@ -496,7 +499,7 @@ impl AccountStore {
             return Err(Error::Rejected);
         }
         let tx = self.db.begin().await.map_err(|_| Error::Unavailable)?;
-        let (account, fresh) = owner(&tx, browser, false).await?;
+        let (account, fresh) = owner(&tx, Session::Browser(browser), false).await?;
         if !fresh {
             return Err(Error::Rejected);
         }
@@ -571,7 +574,7 @@ impl AccountStore {
         token: [u8; 16],
     ) -> Result<(), Error> {
         let tx = self.db.begin().await.map_err(|_| Error::Unavailable)?;
-        let (account, _) = owner(&tx, browser, false).await?;
+        let (account, _) = owner(&tx, Session::Browser(browser), false).await?;
         let token = Uuid::from_bytes(token);
         let owned = tx
             .query_one_raw(statement(
