@@ -645,7 +645,10 @@ not carried over: it is for readers of the server's document.
 The scripts of a page follow one contract: `baylee:leave` goes out before a
 page is taken away (stop loops, let go of what hangs on the document),
 `baylee:page` once the next one stands (start over on its nodes). A script
-that binds only to a page's own nodes needs the second alone.
+that binds only to a page's own nodes needs the second alone. A page with
+something typed answers `baylee:leaving`, which goes out before a link or Back
+is followed, by preventing it: the next page is then loaded as a document, and
+the browser's own question about unsaved changes comes first.
 
 What makes this safe (`docs/security-assurance.md`, the three passes): the
 response is parsed into a document that runs nothing, and its nodes are
