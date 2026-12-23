@@ -175,6 +175,42 @@ fn deck(text: &str) -> Value {
     json!({"name": null, "commander": commander, "main": main, "side": side})
 }
 
+/// Steps for a few plain wishes: teams spread, a start life, empty chairs
+/// for the house AI, a start.
+fn room(picture: &str, words: &str) -> Value {
+    let words = words.to_lowercase();
+    let says = |parts: &[&str]| parts.iter().any(|part| words.contains(part));
+    let mut steps = Vec::new();
+    if says(&["spread", "evenly", "verteil", "abwechselnd"]) {
+        steps.push(json!({"do": "spread_teams"}));
+    }
+    if says(&["life", "leben"])
+        && let Some(life) = words
+            .split(|c: char| !c.is_ascii_digit())
+            .find_map(|n| n.parse::<u16>().ok().filter(|n| (1..=999).contains(n)))
+    {
+        steps.push(json!({"do": "rules", "life": life}));
+    }
+    if says(&["fill", "füll"]) {
+        let empty: Vec<Value> = picture
+            .lines()
+            .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+            .filter(|chair| chair["who"] == "nobody")
+            .map(|chair| chair["seat"].clone())
+            .collect();
+        if !empty.is_empty() {
+            steps.push(json!({"do": "house", "seats": empty}));
+        }
+    }
+    if says(&["start the game", "starte das spiel"]) {
+        steps.push(json!({"do": "begin"}));
+    }
+    if steps.is_empty() {
+        steps.push(json!({"do": "cannot", "what": "unclear"}));
+    }
+    json!({"steps": steps})
+}
+
 /// A draft that switches the first AI player on or off where `words` say
 /// "on" or "off", and else only words.
 fn drafts(words: &str) -> Value {
@@ -253,6 +289,8 @@ impl Model for Fake {
                 }
                 _ => json!({"action":"table","control":"decline"}),
             }
+        } else if system.contains("host of a waiting room") {
+            room(block(0), blocks.last().map_or("", String::as_str))
         } else if system.contains("one search filter") {
             search(block(0), block(1), german)
         } else if system.contains("to set up its AI players") {

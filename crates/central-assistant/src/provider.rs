@@ -43,7 +43,7 @@ impl Limits {
             tokens: tier.max_tokens,
             within_secs: tier.within_secs,
         };
-        if matches!(task, Task::Deck | Task::LogExplanation) {
+        if matches!(task, Task::Deck | Task::LogExplanation | Task::RoomSteps) {
             limits.tokens = limits.tokens.clamp(DECK_TOKENS, MAX_TOKENS);
             limits.within_secs = limits.within_secs.clamp(DECK_SECS, MAX_TIER_SECS);
         }

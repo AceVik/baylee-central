@@ -342,6 +342,7 @@ fn nothing_is_offered_until_a_configuration_is_switched_on() {
             Task::TableLoops,
             Task::GameLog,
             Task::BugReview,
+            Task::RoomSteps,
         ]
     );
     // on, with one
@@ -357,6 +358,7 @@ fn nothing_is_offered_until_a_configuration_is_switched_on() {
             Task::TableLoops,
             Task::GameLog,
             Task::BugReview,
+            Task::RoomSteps,
         ]
     );
     assert_eq!(

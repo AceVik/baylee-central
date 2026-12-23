@@ -250,6 +250,10 @@ pub(crate) fn compose(ask: &Ask, lang: Language, fence: &Fence) -> Option<Prompt
             );
             return Some(Prompt { system, user });
         }
+        Ask::RoomSteps(ask) => {
+            let (system, user) = crate::room::compose(ask, fence, &data_rule(fence));
+            return Some(Prompt { system, user });
+        }
         Ask::Table(TableAsk {
             prompt,
             clocks,
@@ -327,6 +331,7 @@ pub(crate) fn data(ask: &Ask) -> Vec<&str> {
         Ask::LogExplanation(_) => Vec::new(),
         Ask::Search(ask) => vec![&ask.prompt, &ask.current],
         Ask::Room(ask) => vec![&ask.prompt],
+        Ask::RoomSteps(ask) => crate::room::data(ask),
         Ask::GameLog(log) | Ask::BugReview(log) => std::iter::once(log.prompt.as_str())
             .chain(log.lines.iter().map(String::as_str))
             .collect(),
