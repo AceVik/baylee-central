@@ -20,7 +20,7 @@ export type Rules = { cards_per_day: number; colours: string | null; sets: strin
 export type Setup = {
   account: Id; decks: Deck[]; ratings: Rating[]; prompts: { version: number; text: string | null; by: Id | null; at: number }[];
   changes: Rules | null; moved_today: number; runner: "never" | "behind" | "current"; read_at: number | null; problem: string | null;
-  by_hand: { format: string; before: number | null; after: number; games: number; reason: string | null; by: Id | null; at: number }[];
+  by_hand: { format: string; before: number | null; after: number; games: number; at_start: boolean; by: Id | null; at: number }[];
 };
 export type Template = { source: "house" | "template"; key: string; format: string; name: string; cards: Card[] };
 /** What the assistant answers the next question with, or why there is none. */
@@ -197,7 +197,7 @@ export function change(d: Desk, players: Player[], asked: AiAsked, by: Id): numb
       const elo = asked.elo as number;
       const held = setup.ratings.find((one) => one.format === asked.format);
       setup.by_hand.unshift({
-        format: asked.format as string, before: held?.elo ?? null, after: elo, games: held?.games ?? 0, reason: asked.reason as string, by, at: NOON,
+        format: asked.format as string, before: held?.elo ?? null, after: elo, games: held?.games ?? 0, at_start: false, by, at: NOON,
       });
       const next = { elo, rank: rankOf(elo), by_hand: { elo, at: NOON } };
       if (held) Object.assign(held, next);

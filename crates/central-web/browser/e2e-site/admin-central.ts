@@ -517,6 +517,13 @@ function change(w: World, asked: Asked, answer: Answer, done: (other: boolean) =
       made = true;
       break;
     }
+    case "remove_ai_player": {
+      const at = (w.aiPlayers as Player[]).findIndex((one) => same(one.account, asked.account));
+      if (at < 0) return refused(401);
+      w.aiPlayers.splice(at, 1);
+      made = true;
+      break;
+    }
     case "set_ai_enabled": {
       const player = (w.aiPlayers as Player[]).find((one) => same(one.account, asked.account));
       if (!player) return refused(401);
@@ -647,6 +654,7 @@ function admin(w: World, asked: Asked, answer: Answer, done: (other: boolean) =>
       return answer({ answer: "ai_drafts", reply: drafted(w.ai, (asked.request ?? {}) as Record<string, unknown>) });
     case "set_ai_enabled":
     case "set_ai_player":
+    case "remove_ai_player":
     case "set_assistant_settings":
       return change(w, asked, answer, done, refused, abort);
     case "set_admin":
