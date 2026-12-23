@@ -520,15 +520,16 @@ their tests and one shared constant. `src/jwt/claims.rs` gains the purpose
 their rules in `well_formed`: the purpose and the claim only together, both
 ids of UUID version 7, nothing that says who the subject is, and a life of
 at most `GATEWAY_ACT_SECONDS`, 60 seconds, declared in `src/lib.rs`. The
-rules of the other purposes are the same; the five "is absent" conditions of
-a ranked seat moved into one function that both use. The changed code
-compares enum tags, public id bytes and two timestamps. Signing,
-verification, the header, the fixed Ristretto suite, the KDFs and the
-hash-to-group code are unchanged, as are the manifest and `Cargo.lock`. So
-the advisory's path is as on 15.12.2026: `crypto-bigint` 0.5.5 through
+rules of the other purposes are the same; the five "is absent" conditions
+of a ranked seat moved into one function that both use. The tests fix every
+other token to the byte with vectors computed apart from the crate. The
+changed code compares enum tags, public id bytes and two timestamps.
+Signing, verification, the header, the fixed Ristretto suite, the KDFs and
+the hash-to-group code are unchanged, as are the manifest and `Cargo.lock`.
+So the advisory's path is as on 15.12.2026: `crypto-bigint` 0.5.5 through
 `elliptic-curve` 0.13.8, whose callers remain `opaque-ke` 4.0.1 and `voprf`
 0.5.0 (`cargo xtask crypto-scope` checks the graph before the sources). The
 whole-crate SHA-256, computed by a separate implementation of the same
 algorithm that reproduces `7fe06787…` on `main`, is
-`aa2929dd3962b0296fb03353db89f0f7270d81a12f051e217924d726dc6b947e`. This is
+`70d3dd20b1aff20374ac989eb37a1e2313dc26f517252f4020b5993c07b10557`. This is
 the implementing agent's review, not an independent audit.

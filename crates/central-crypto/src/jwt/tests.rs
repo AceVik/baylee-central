@@ -291,6 +291,77 @@ fn an_older_gateway_refuses_an_act_and_reads_the_rest() {
     assert!(!claims(&gateway_claims()), "no other token carries it");
 }
 
+/// Fixed vectors, computed apart from this crate (RFC 8032, RFC 7638): a claim that one
+/// purpose has changes no byte of any other token.
+#[test]
+fn every_other_token_is_fixed_to_the_byte() {
+    fn check(claims: &impl Claims, typ: &str, payload: &str, seal: &str) {
+        let header = format!(
+            r#"{{"alg":"EdDSA","typ":"{typ}","kid":"UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4"}}"#
+        );
+        let expected = format!(
+            "{}.{}.{seal}",
+            encode(header.as_bytes()),
+            encode(payload.as_bytes())
+        );
+        assert_eq!(*key(1).sign(claims).unwrap(), expected, "{payload}");
+    }
+    check(
+        &gateway_claims(),
+        "baylee-gateway+jwt",
+        r#"{"iss":"https://central.baylee.app","aud":"https://gateway.example","sub":"019a0000-0000-7000-8000-000000000001","sid":"0123456789abcdef0123456789abcdef","jti":"fedcba9876543210fedcba9876543210","iat":1800000000,"nbf":1800000000,"exp":1800003600,"purpose":"admit","name":"Ace","tag":7}"#,
+        "hOh4XVcDHl0YibiHP-0INRMfAMzsoH8GyLxqU8r6TFPc8rMprSYZnjrw5L-YzaqkqeZca7xOurBvkfJWmkEBCg",
+    );
+    check(
+        &GatewayClaims {
+            legacy_id: Some("old".into()),
+            legacy_deck_source: Some([1; 32]),
+            terms: Some(TermsClaim {
+                version: "release".into(),
+                digest: "00".repeat(32),
+            }),
+            ..gateway_claims()
+        },
+        "baylee-gateway+jwt",
+        r#"{"iss":"https://central.baylee.app","aud":"https://gateway.example","sub":"019a0000-0000-7000-8000-000000000001","sid":"0123456789abcdef0123456789abcdef","jti":"fedcba9876543210fedcba9876543210","iat":1800000000,"nbf":1800000000,"exp":1800003600,"purpose":"admit","name":"Ace","tag":7,"legacy_id":"old","legacy_deck_source":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"terms":{"version":"release","digest":"0000000000000000000000000000000000000000000000000000000000000000"}}"#,
+        "qql1Ql4kDPHl0wqHCw5KuEc2B6ZNVlhh_9tdNfPKKgirK89oxgPdvVtXiYts2cUrzg38B5mhIaVxhsw9yK7_Dw",
+    );
+    check(
+        &GatewayClaims {
+            purpose: Purpose::Admin,
+            ..gateway_claims()
+        },
+        "baylee-gateway+jwt",
+        r#"{"iss":"https://central.baylee.app","aud":"https://gateway.example","sub":"019a0000-0000-7000-8000-000000000001","sid":"0123456789abcdef0123456789abcdef","jti":"fedcba9876543210fedcba9876543210","iat":1800000000,"nbf":1800000000,"exp":1800003600,"purpose":"admin","name":"Ace","tag":7}"#,
+        "OEIV37JIbjuGeOp48ps9J-ejmVXmJNm2QYaIUiBZOoYeV-l-e1163KIzwV-pac7B6P2gK3iGPQJO7HRm9dx9AA",
+    );
+    check(
+        &GatewayClaims {
+            purpose: Purpose::Ranked,
+            ranked_match: Some(MATCH),
+            ranked_generation: Some(2),
+            name: None,
+            tag: None,
+            ..gateway_claims()
+        },
+        "baylee-gateway+jwt",
+        r#"{"iss":"https://central.baylee.app","aud":"https://gateway.example","sub":"019a0000-0000-7000-8000-000000000001","sid":"0123456789abcdef0123456789abcdef","jti":"fedcba9876543210fedcba9876543210","iat":1800000000,"nbf":1800000000,"exp":1800003600,"purpose":"ranked_seat","ranked_match":[1,154,0,0,0,0,112,0,128,0,0,0,0,0,0,3],"ranked_generation":2}"#,
+        "Sp-HuKnjBeCYHwda0YkP3TbRnLM-lw3oZLWIWYFzUpdEa8n6a9DAJ-uan9v1PgXm7WYCpByXlTZeofTqJbjtBg",
+    );
+    check(
+        &revocation_claims(),
+        "baylee-revocation+jwt",
+        r#"{"iss":"https://central.baylee.app","aud":"https://gateway.example","jti":"fedcba9876543210fedcba9876543210","iat":1800000000,"nbf":1800000000,"exp":1800000060,"from":4,"seq":4,"sids":["0123456789abcdef0123456789abcdef"]}"#,
+        "Ysxbpoisy79BWr_ksAXjt4TrRj9G5vAHdj6OMqqstlBaP2tLR_m5J0qho40lFyetngPNgarbq457WV9dDI2UCg",
+    );
+    check(
+        &central_claims(),
+        "baylee-central+jwt",
+        r#"{"iss":"https://central.baylee.app","aud":"https://central.baylee.app","sub":"019a0000-0000-7000-8000-000000000001","sid":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","jti":"fedcba9876543210fedcba9876543210","iat":1800000000,"nbf":1800000000,"exp":1800043200}"#,
+        "fJg9abQO5l7AYXdAMT3Kc60r-HYoyOHwSoE-rPBVBdMI7rRsM-daYNkyVznUYEtRlFUstj2wMxsRBkn5kokkDQ",
+    );
+}
+
 fn revocation_claims() -> RevocationClaims {
     RevocationClaims {
         iss: CENTRAL.into(),
