@@ -27,6 +27,17 @@ impl GatewayPurpose {
     }
 }
 
+/// What an administrator does to one running game at a gateway
+/// ([`Request::GatewayActToken`]).
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GatewayAct {
+    /// End the game.
+    Close,
+    /// Follow the game unseen.
+    Watch,
+}
+
 /// Immutable identity metadata authenticated by the configured central HTTPS endpoint.
 #[derive(Clone, Copy, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -429,6 +440,19 @@ pub enum Request {
         gateway: String,
         /// What the token admits to.
         purpose: GatewayPurpose,
+    },
+    /// Issue a token for one act of an administrator on one game at one gateway. It opens
+    /// and renews no session there, and lives a minute at most. It names the session the
+    /// administrator already has at that gateway, so a token of purpose `admin`
+    /// ([`Request::GatewayToken`]) comes first. Refused with `Conflict` when the asker is a
+    /// player of the ranked match that game is. Answered with [`Response::GatewayToken`].
+    GatewayActToken {
+        /// Exact canonical gateway origin; it becomes the token's `aud`.
+        gateway: String,
+        /// What is done.
+        act: GatewayAct,
+        /// The game's `UUIDv7` at that gateway.
+        game: [u8; 16],
     },
     /// Name the path of this gateway's invalidate endpoint, under its SSO credential or
     /// the bridge. A path and never a URL: scheme, host and port come from the approved
@@ -1238,7 +1262,7 @@ pub enum Response {
         /// Immutable central account mapping.
         identity: Identity,
     },
-    /// A token for one gateway ([`Request::GatewayToken`]).
+    /// A token for one gateway ([`Request::GatewayToken`], [`Request::GatewayActToken`]).
     GatewayToken {
         /// The signed token, for that gateway alone.
         token: SignedToken,
@@ -2221,6 +2245,58 @@ mod tests {
             String::from_utf8(crate::encode(&decoded).unwrap()).unwrap(),
             text
         );
+    }
+
+    #[test]
+    fn a_request_for_one_act_names_the_act_and_the_game() {
+        for (act, text) in [(GatewayAct::Close, "close"), (GatewayAct::Watch, "watch")] {
+            let request = Request::GatewayActToken {
+                gateway: "https://gateway.example".into(),
+                act,
+                game: [7; 16],
+            };
+            let written = String::from_utf8(crate::encode(&request).unwrap()).unwrap();
+            assert_eq!(
+                written,
+                format!(
+                    r#"{{"operation":"gateway_act_token","gateway":"https://gateway.example","act":"{text}","game":[7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7]}}"#
+                )
+            );
+            let Request::GatewayActToken {
+                gateway,
+                act: read,
+                game,
+            } = crate::decode(written.as_bytes()).unwrap()
+            else {
+                panic!("another request");
+            };
+            assert_eq!(
+                (gateway.as_str(), read, game),
+                ("https://gateway.example", act, [7; 16])
+            );
+        }
+        // Every field is asked for, nothing else is taken, and neither request is the
+        // other with a field more.
+        let start = r#"{"operation":"gateway_act_token","gateway":"https://g.example""#;
+        for text in [
+            format!("{start}}}"),
+            format!(r#"{start},"act":"close"}}"#),
+            format!(r#"{start},"game":{ID}}}"#),
+            format!(r#"{start},"act":"close","game":null}}"#),
+            format!(r#"{start},"act":"close","game":[1,2,3]}}"#),
+            format!(r#"{start},"act":"open","game":{ID}}}"#),
+            format!(r#"{start},"act":"Close","game":{ID}}}"#),
+            format!(r#"{start},"act":["close","watch"],"game":{ID}}}"#),
+            format!(r#"{start},"act":"close","game":{ID},"purpose":"admin"}}"#),
+            format!(r#"{start},"act":"close","act":"watch","game":{ID}}}"#),
+            format!(
+                r#"{{"operation":"gateway_token","gateway":"https://g.example","purpose":"admin","act":"close","game":{ID}}}"#
+            ),
+            r#"{"operation":"gateway_token","gateway":"https://g.example","purpose":"admin_act"}"#
+                .to_owned(),
+        ] {
+            assert!(crate::decode::<Request>(text.as_bytes()).is_err(), "{text}");
+        }
     }
 
     #[test]

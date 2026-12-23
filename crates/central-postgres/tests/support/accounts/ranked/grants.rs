@@ -59,6 +59,13 @@ pub(super) async fn assigned(
                 .err(),
             Some(Error::Conflict)
         ));
+        assert!(matches!(
+            store
+                .gateway_act_grant(token, &[ORIGIN], registered, id(88))
+                .await
+                .err(),
+            Some(Error::Conflict)
+        ));
     }
     assert!(lobby.ranked_match.is_none());
     assert_ne!(game.sid, lobby.sid);

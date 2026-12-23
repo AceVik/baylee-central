@@ -7,6 +7,8 @@ use central_api::wire::GatewayPurpose::{Admin, Admit};
 use central_postgres::{GatewayPushResult, MAX_SIDS_PER_SESSION, PUSH_ATTEMPTS, REVOCATION_PAGE};
 use sea_orm::{ConnectionTrait, TransactionTrait};
 
+mod acts;
+
 /// A `sid` of this file's own, apart from the other tests'. In service they are random.
 fn sid(number: u8) -> [u8; 16] {
     let mut id = [number; 16];
@@ -45,6 +47,7 @@ pub(super) async fn run(store: &AccountStore, operator: &DatabaseConnection, key
     a_page_that_aged_out_needs_no_call(store, operator, keys).await;
     a_removed_administrator_loses_the_admin_sid_only(store, operator, keys).await;
     centrals_administrators_administer_the_official_gateway(store, operator, keys).await;
+    acts::run(store, operator, keys).await;
     a_disabled_gateway_gets_no_token(store, operator, keys).await;
     only_a_plain_path_is_registered(store, operator).await;
     the_runtime_cannot_rewrite_a_revocation(operator).await;

@@ -515,7 +515,7 @@ vouched for:
   store refuses for a token that is no live session or credential:
   `SessionStatus`, `RenewSession`, `AccountSummary`, `TermsStatus`,
   `Social`, `Notifications`, the object and document requests,
-  `GatewayToken`, `RegisterInvalidate`, `GatewayRevocations`,
+  `GatewayToken`, `GatewayActToken`, `RegisterInvalidate`, `GatewayRevocations`,
   `GatewayHeartbeat`, `GatewayPulse`, `GatewayStatus` (a request that is
   not on this list vouches for nothing);
 - the official gateway's bridge credential, always.

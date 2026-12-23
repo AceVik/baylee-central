@@ -541,6 +541,8 @@ impl AccountStore {
         if result.rows_affected() != 1 {
             return Err(Error::Conflict);
         }
+        let listed = accounts.iter().map(|id| uuid(*id)).collect();
+        super::streams::hold_leaving(&tx, uuid(gateway), listed, session).await?;
         tx.execute_raw(statement(
             "DELETE FROM central_identity.gateway_admins WHERE gateway_id=$1",
             vec![uuid(gateway).into()],

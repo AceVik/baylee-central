@@ -4,6 +4,7 @@
 //! other person waiting in its season, format and kind gets one.
 use super::{Error, column, statement, unavailable};
 use crate::accounts::ai::{self, LIVE, TODAY};
+use crate::accounts::streams::HeldAdministration;
 use central_api::ranked::ai::AiKind;
 use sea_orm::{ConnectionTrait, DatabaseTransaction, QueryResult, prelude::Uuid};
 
@@ -238,6 +239,9 @@ pub(super) async fn seat(db: &DatabaseTransaction, ticket: &QueryResult) -> Resu
     {
         return Ok(());
     }
+    // The person's own sessions and never the AI's: a runner's exchange that ends one
+    // waits for the fill-in that holds its offer.
+    let held = HeldAdministration::hold(db, [me, me]).await?;
     let settings = ai::settings(db, true).await?;
     // Asked again under the lock: fill-in switched off for calibration
     // seats nothing from that commit on, and a person who joined while this
@@ -290,20 +294,22 @@ pub(super) async fn seat(db: &DatabaseTransaction, ticket: &QueryResult) -> Resu
         else {
             continue;
         };
-        return place(db, ticket, id, &offer, settings.host_reserve).await;
+        return place(db, ticket, id, &offer, settings.host_reserve, held).await;
     }
     Ok(())
 }
 
 /// Make the match between the waiting person and the chosen AI: one host
 /// that keeps `reserve` slots, a drawn seat order, the record of how the
-/// match was made, and the person's ticket assigned.
+/// match was made, the person's ticket assigned and what they administered
+/// ended.
 async fn place(
     db: &DatabaseTransaction,
     ticket: &QueryResult,
     id: Uuid,
     offer: &QueryResult,
     reserve: u8,
+    held: HeldAdministration,
 ) -> Result<(), Error> {
     let me: Uuid = column(ticket, "account_id")?;
     let key: Uuid = column(ticket, "request_id")?;
@@ -342,7 +348,7 @@ async fn place(
     if changed.rows_affected() != 1 {
         return Err(Error::Conflict);
     }
-    Ok(())
+    held.end(db).await
 }
 
 /// A fair coin from the database's generator: whether the first of two

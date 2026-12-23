@@ -343,7 +343,9 @@ no gateway operation. Renewal changes nothing in the token. A website's session 
 **A gateway token.** `GatewayToken { gateway, purpose }`, under the session, answers
 `GatewayToken { token, expires_at }`. It is refused for Central's terms not accepted, an
 unfinished move, a disabled or unknown gateway, an `admin` purpose without current
-membership, and with `Conflict` for an `admin` purpose while the account plays a ranked match.
+membership, and with `Conflict` for an `admin` purpose while the account plays a ranked match
+(so is a token for one act, below). The reservation of that match ends every `admin` `sid` its
+people have, at every gateway.
 The official gateway is administered by Central's administrators
 ([administration](administration.md#roles)), and admits a moved account once its move is closed. `purpose` is `admit`, `admin`, or the game-scoped `ranked`. Other claims: `sub`, `sid`, `jti`,
 `iat`, `nbf`, `exp`, and, while there is one, `name` and `tag` (a gateway learns the names of
@@ -351,6 +353,38 @@ the people who sign in there, nobody else's), `legacy_id` (the official gateway,
 only) and `terms` (the newest of this gateway's terms the account accepted, which the gateway
 compares with its own). Central's own terms are a condition of issue, so no claim says them.
 Asking again refreshes: `exp` moves, `name`, `tag` and `terms` are read again, `sid` stays.
+
+**A token for one act.** An administrator follows a running game unseen or ends it with a
+token made for that act on that game: `GatewayActToken { gateway, act, game }`, under the
+session, with `act` `close` or `watch` and `game` the game's UUIDv7 at that gateway. The
+answer is `GatewayToken { token, expires_at }`. Everything an `admin` token asks for is
+asked for again, in the same transaction, and the session must have an `admin` `sid` at that
+gateway already: the token names that `sid`, by which the gateway knows whose session it is,
+and Central makes none for it. So a revocation of the session is one of its acts too, and an
+act brings no session back. The claims are `purpose` `admin_act` and `act`
+(`{ "act": …, "game": [16 bytes] }`), each only with the other, beside `sub`, `sid`, `jti`,
+`iat`, `nbf` and `exp`, 60 seconds after `iat` at most and never past the session's cap; a
+verifier refuses a longer one, and allows its 30 seconds of leeway on this `exp` as on every
+other. No name, tag, old id or terms are in it. A gateway from before this purpose refuses the
+token.
+
+The verifier says what a token says. The rest is the gateway's, and a gateway that takes acts
+must:
+
+- take each `jti` once, with `ReplayCache` or its like, and refuse it the second time;
+- take the token only over the live session whose `sid` it names, which an `admin` token opened
+  there;
+- match the purpose by name, `admin_act` where an act is taken and `admit`, `admin` or
+  `ranked_seat` where a session is opened or renewed, so that neither ever stands for the other;
+- compare `act` and `game` with what is asked for, and refuse an act on a ranked game of its own
+  unless `ranked_match` names that game's match.
+
+`ranked_match` in it is Central's match when the game is a ranked match's, in whatever state,
+and absent otherwise. A player of that match is refused with `Conflict`, in every state and
+whatever its lease, and for every game while theirs has no id yet. For a ranked match whose
+host is another gateway everybody is refused with `Conflict`: a mirrored match belongs to the
+gateway that leads it, its standby is told nothing about it until it leads, and a gateway
+registered anew at an old origin did not run that origin's matches.
 
 **`sid`.** Sixteen random bytes per session, gateway and purpose, in
 `central_identity.gateway_sids`, at most 32 per session (`Busy`; a refresh is no new one). Two
@@ -484,7 +518,8 @@ two ending sessions, the sweep's prefix), the push queue (only approved gateways
 bounded attempts, a sender dying mid-call, a page that aged out) and migration 000024 over live
 rows. Over real HTTP it exercises the old client's refusal, a gateway token offered at Central
 and at another gateway, a capability copied out of a token, a changed token, a token whose session
-ended, each bearer on the other's side, catch-up and a push. No production accounts or credentials
+ended, each bearer on the other's side, a token for one act (its claims, its asker, a player of
+the match, and that it is no session), catch-up and a push. No production accounts or credentials
 are used. CI must also validate the shared Rust implementation
 on Windows, Linux and macOS before release.
 

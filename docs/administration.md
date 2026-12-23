@@ -96,6 +96,21 @@ its own, so a token being made meanwhile is ended too. An `admin` token for any
 gateway is refused with `Conflict` while its account plays a ranked match: the
 host sees a ranked player under a name made for the match and could not tell
 that the administrator who asks to follow or end it is one of the two players.
+What they administered before ends with the reservation: every `admin` `sid` of
+the people in a match, at every gateway, is deleted in the transaction that
+makes the match, and revoked there. Once the match is over they ask for a token
+again, which makes a new `sid`.
+
+**One token, one act, one game** (23.12.2026). To follow a running game unseen
+or to end it, an administrator of any gateway, registered or official, gets a
+token for that act on that game (`GatewayActToken`,
+[gateway registry](gateway-registry.md#session-tokens)). The right is asked for
+at each act, in the transaction that grants it. Nobody gets one for a game of a
+ranked match they are a player of, in any state of the match, nor for any game
+while theirs has no id yet; for another ranked match of that gateway the token
+names Central's match. The website has no such request. What the gateway must
+check before it acts is in the
+[gateway registry](gateway-registry.md#session-tokens).
 
 **The first administrator** is appointed by the operator:
 `central-service --appoint-admin-stdin` with `{"database": {…the migrator

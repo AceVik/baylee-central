@@ -24,6 +24,8 @@ pub mod vault;
 pub use context::Context;
 /// Longest validity of a gateway JWT or its matching ranked seat presentation.
 pub const GATEWAY_TOKEN_SECONDS: i64 = 3600;
+/// Longest validity of a gateway JWT for one act of an administrator on one game.
+pub const GATEWAY_ACT_SECONDS: i64 = 60;
 
 use std::fmt;
 

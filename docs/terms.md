@@ -114,7 +114,8 @@ information, not a contract, and is never "accepted".
   document fits the wire limit even when every byte needs escaping), at most
   256 published versions per gateway (`Rejected` past it), and the public
   reads `Terms` and `GatewayTerms` fall under the global request limit like
-  `Discover`; `GatewayToken` and `TermsStatus` are control requests.
+  `Discover`; `GatewayToken`, `GatewayActToken` and `TermsStatus` are control
+  requests.
 - Only an approved, enabled gateway (or the bridge, for the official origin)
   publishes, and only for its own origin. Central serves a stored version only
   if its texts still hash to its digest; tampered rows are `Unavailable`.

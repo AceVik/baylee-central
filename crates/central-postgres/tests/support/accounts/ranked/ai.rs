@@ -4,8 +4,8 @@
 //! matches at once; no flow gives an AI a password, and one that never
 //! played can be removed.
 use super::{
-    AccountStore, DatabaseConnection, Error, ORIGIN, ServerKeys, Token, api, enroll, id, login,
-    queue, ready, replicas, setup_gateway,
+    AccountStore, DatabaseConnection, Error, ORIGIN, ServerKeys, Token, administers, api, enroll,
+    id, login, queue, ready, replicas, setup_gateway,
 };
 use central_api::admin::{AiPlayerSettings, AiSettings};
 use central_api::ranked::ai::{
@@ -660,9 +660,20 @@ async fn seating(
         first.opponent_ai.as_ref().map(|b| b.kind),
         Some(AiKind::House)
     );
+    // A match with an AI ends what its person administers, as one with a person does
+    // (`administers`), and not before it is made.
+    let administered = "https://administered-by-quinn.example";
+    administers::gateway(store, db, owner, administered, &[quinn_id]).await;
+    let admin = administers::admin(store, quinn, administered, 0xa1).await;
+    assert_eq!(admin, Ok(id(0xa1)));
+    let before = store.last_revocation(administered).await.unwrap();
     queue(store, quinn, join(93, AiOpponents::Local))
         .await
         .unwrap();
+    assert_eq!(
+        administers::told(store, administered, before).await,
+        Vec::<api::Id>::new()
+    );
     waited(db, quinn_id).await;
     let QueueState::Assigned {
         assignment: second, ..
@@ -670,6 +681,10 @@ async fn seating(
     else {
         panic!("quinn should get the AI too");
     };
+    assert_eq!(
+        administers::told(store, administered, before).await,
+        [id(0xa1)]
+    );
     assert_ne!(first.match_id, second.match_id);
     (host_credential, first, second)
 }
@@ -794,6 +809,15 @@ async fn admitting(
     assert_eq!(
         store
             .gateway_grant(bot, &[ORIGIN], true, GatewayPurpose::Admit, id(203))
+            .await
+            .map(|_| ()),
+        Err(Error::Rejected)
+    );
+    // Nor for an administrator's act on a game, which it is told as an AI and not as
+    // somebody who plays.
+    assert_eq!(
+        store
+            .gateway_act_grant(bot, &[ORIGIN], true, id(206))
             .await
             .map(|_| ()),
         Err(Error::Rejected)

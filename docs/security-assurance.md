@@ -9777,3 +9777,82 @@ type check, emitted-script comparison and lint. The full gate,
 pull request. What was not done: no source audit of the moved packages.
 These passes are by the implementing agent and are not an independent
 audit.
+
+## A token for one act of an administrator (23 December 2026)
+
+Design pass. An administrator of a gateway may follow a running game there or
+end it. The gateway asks Central for each act, and what answers is one token
+for one act on one game ([gateway registry](gateway-registry.md#session-tokens)).
+Trust boundaries: the asker's native session, the gateway that reads the
+token, and Central, which alone knows who sits at a ranked table. What must
+hold:
+
+- the right is the `admin` token's, asked for again at each act, by the same
+  code in the same transaction and under the same session lock;
+- a player of a ranked match gets no act on its game, whatever the match's
+  state and lease, at whatever gateway they ask. While its game has no id yet
+  they get none on any game;
+- a match is named only to the gateway that hosts it now, by its row and not
+  by its origin alone, since an origin can be registered anew;
+- the token stands for no session, and a session's token for no act;
+- a revocation of the session reaches its acts. So the token names the `sid`
+  that administers there already. None is made for an act: the gateway has no
+  session to compare a new one with;
+- the end of a right and a grant beside it have an order. Taking an account off
+  a gateway's list, or Central's role from it, locks its sessions first, as the
+  grant locks its own: a grant before it is seen and its `sid` ended, a grant
+  after it finds the right gone;
+- whoever is seated in a ranked match administers nothing while it lasts. The
+  reservation ends their `admin` `sid`s at every gateway in its transaction;
+- no other token changes, and a gateway from before refuses this one.
+
+Implementation pass. `gateway_grant_scoped` and `gateway_act_grant` share the
+step that finds the asker and their right (`asker`); the first one's
+conditions moved there unchanged. The match is looked up by its game alone
+and judged after the right. `GatewayClaims::well_formed` ties the purpose, the
+claim, the UUID versions, the absent personal claims and the 60 seconds
+together, so the signer and every verifier refuse the same tokens.
+`hold_leaving` locks the sessions of those who leave a gateway's list, and
+`HeldAdministration` those of a match's people. The second is taken with the
+tickets and before a host or the AIs' settings, so nothing waits on a session
+while it holds those; the order is accounts, sessions, `sid`s, then streams by
+origin, and an AI's session is not in it. Only the value that step returns can
+end the `sid`s, once the match is written. The request is a variant of its own
+and is named in every classification: a session's, the native listener's,
+behind Central's terms, in the control budget, refused to an AI player. No
+migration, no new package.
+
+Adversarial pass. On PostgreSQL 18 an act is asked for by an owner who is no
+administrator, before any `admin` token, after the removal from the list, back
+on the list without a new `admin` token, after the loss of Central's role at
+an official gateway and its alias, at a disabled gateway, after the logout and
+by an AI player; with ids that are no UUIDv7; by a player on either side of
+the table, `reserved` and `playing`, with a live lease and after it ran out,
+`finished` and `void`, at the host and at another gateway; for a mirrored
+match at its leader, its standby and its former host; and at an origin
+registered anew. Over the native listener the token's claims are read as a
+gateway reads them, at another gateway it is refused, and as a bearer at
+Central it is refused by every request tried, a renewal and a logout among
+them. Less than a minute before the session's cap it ends with the session.
+The claims are tried malformed in both directions, and every other token is
+compared with a fixed vector computed apart from the crate. Two transactions
+are run against each other in both orders, each held at a lock until the other
+waits for it: a grant and a removal from the list, a grant and the reservation
+of a match. Somebody without a session signs in beside each of the two and
+waits as well.
+
+Thirteen faults were put in one at a time, and the store suite failed on each
+at the state or the order meant for it: a player refused only while the match
+is being played (`finished`), only under a live lease (`expired`), a match
+named to any host, a host known by its origin alone, and a host that counts
+after its removal (the origin registered anew); no look for a match whose game
+has no id, and one under a live lease only (`reserved`, past its lease); a
+removal from the list and a reservation that lock no session (the grant beside
+it no longer waits), and that lock no account (the sign-in beside it no longer
+waits); a match of two people that ends nothing, and one with an AI that ends
+nothing.
+
+A token already granted stays good for its minute when the match changes its
+host meanwhile; the players it was judged by never change.
+
+These passes are by the implementing agent and are not an independent audit.

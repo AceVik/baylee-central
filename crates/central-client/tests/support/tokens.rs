@@ -2,7 +2,7 @@
 //! a gateway and an attacker holding a real token each get. The rules of the format itself
 //! are tested where it lives, in `central-crypto`.
 use super::{
-    Http, now,
+    GAME, Http, now,
     password::{OLD, close, moved},
 };
 use central_api::{
@@ -10,14 +10,15 @@ use central_api::{
     UPDATE_REQUIRED_BODY,
     gateway::GatewayMetadata,
     wire::{
+        GatewayAct,
         GatewayPurpose::{Admin, Admit},
         Identity, Request, Response,
     },
 };
 use central_client::{Session, Transport};
 use central_crypto::jwt::{
-    self, CentralClaims, Expected, GATEWAY_TOKEN_SECONDS, GatewayClaims, JwtError, ReplayCache,
-    RevocationClaims,
+    self, Act, ActClaim, CentralClaims, Expected, GATEWAY_ACT_SECONDS, GATEWAY_TOKEN_SECONDS,
+    GatewayClaims, JwtError, Purpose, ReplayCache, RevocationClaims,
 };
 use central_identity::{GatewayDelivery, GatewayOutcome};
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement, prelude::Uuid};
@@ -27,6 +28,8 @@ use tokio::runtime::Runtime;
 const OFFICIAL: &str = "http://127.0.0.1:28766";
 const ORIGIN: &str = "http://127.0.0.1:29201";
 const OTHER: &str = "http://127.0.0.1:29202";
+/// A gateway this account administers.
+const RUN: &str = "http://127.0.0.1:29203";
 const PATH: &str = "/auth/central/invalidate";
 
 /// Passes everything on, and keeps the Central token that goes by: what the client holds,
@@ -111,6 +114,13 @@ pub(crate) fn run(http: &Http, bridge: &Token, runtime: &Runtime, operator: &Dat
     close(http, bridge, "token-tests", identity);
     let recording = Recording::new(http);
     let mut session = central_client::login(&recording, identity, OLD.into()).unwrap();
+    assert_eq!(
+        session
+            .gateway_act_token(http, RUN.into(), GatewayAct::Close, GAME)
+            .err(),
+        Some(Error::Rejected),
+        "nothing before the restoration"
+    );
     session.confirm_restored(http).unwrap();
     let taken = recording.taken();
     let central = taken.expose();
@@ -119,6 +129,9 @@ pub(crate) fn run(http: &Http, bridge: &Token, runtime: &Runtime, operator: &Dat
     a_changed_token_opens_nothing(http, central);
     let (credential, heartbeat, other) = gateways(http, &session, runtime, operator);
     a_gateway_token_is_for_that_gateway_alone(http, &session, identity);
+    an_act_is_for_one_game_and_opens_no_session(http, &session, identity);
+    an_act_is_not_for_its_own_player(http, &session, identity, runtime, operator);
+    an_act_never_outlives_its_session(http, &session, identity, runtime, operator);
     a_bearer_keeps_to_its_own_side(http, central, &credential, &heartbeat);
     revocations_reach_the_gateway(
         http,
@@ -346,6 +359,190 @@ fn a_gateway_token_is_for_that_gateway_alone(http: &Http, session: &Session, ide
         session.gateway_token(http, OFFICIAL.into(), Admin).err(),
         Some(Error::Rejected)
     );
+}
+
+/// One token, one act, one game: what the gateway reads in it, and that it is a session
+/// neither there nor at Central.
+fn an_act_is_for_one_game_and_opens_no_session(http: &Http, session: &Session, identity: Identity) {
+    let ask = |origin: &str, act, game| session.gateway_act_token(http, origin.into(), act, game);
+    let refused = |origin: &str, game| {
+        assert_eq!(
+            ask(origin, GatewayAct::Close, game).err(),
+            Some(Error::Rejected),
+            "{origin}"
+        );
+    };
+    let gateway = session
+        .register_gateway(http, RUN.into(), metadata(RUN))
+        .unwrap();
+    refused(RUN, GAME); // its owner, and no administrator of it
+    session
+        .set_gateway_admins(http, gateway.gateway, 1, vec![identity.account])
+        .unwrap();
+    refused(RUN, GAME); // no session of theirs administers there yet
+    let (admin, _) = session.gateway_token(http, RUN.into(), Admin).unwrap();
+    let admin = http.gateway_claims(&admin, RUN);
+    assert!(admin.purpose == Purpose::Admin && admin.act.is_none());
+    refused(RUN, [0; 16]);
+    refused(ORIGIN, GAME);
+    refused(OFFICIAL, GAME);
+    refused("https://attacker.invalid", GAME);
+
+    let mut seen = Vec::new();
+    for (asked, act) in [
+        (GatewayAct::Close, Act::Close),
+        (GatewayAct::Watch, Act::Watch),
+        (GatewayAct::Watch, Act::Watch),
+    ] {
+        let (token, expires_at) = ask(RUN, asked, GAME).unwrap();
+        let claims = http.gateway_claims(&token, RUN);
+        assert!(claims.purpose == Purpose::AdminAct);
+        assert!(claims.act == Some(ActClaim { act, game: GAME }));
+        assert_eq!(claims.sid, admin.sid, "the session that administers");
+        assert_eq!(claims.account(), Some(identity.account));
+        assert_eq!(claims.exp, expires_at);
+        assert_eq!(claims.exp - claims.iat, GATEWAY_ACT_SECONDS);
+        assert!(claims.ranked_match.is_none() && claims.ranked_generation.is_none());
+        assert!(claims.name.is_none() && claims.tag.is_none() && claims.terms.is_none());
+        assert!(claims.legacy_id.is_none() && claims.legacy_deck_source.is_none());
+        assert!(!seen.contains(&claims.jti), "each its own");
+        seen.push(claims.jti.clone());
+        // At another gateway it is nothing, and at Central neither a session nor a gateway.
+        let origin = http.endpoint().origin();
+        assert_eq!(
+            jwt::verify::<GatewayClaims>(
+                token.expose(),
+                &http.keys(),
+                Expected {
+                    issuer: origin,
+                    audience: ORIGIN,
+                    now: now(),
+                },
+            )
+            .err(),
+            Some(JwtError::Audience)
+        );
+        for request in [
+            Request::SessionStatus,
+            Request::RenewSession,
+            Request::ReadDocument,
+            Request::GatewayToken {
+                gateway: RUN.into(),
+                purpose: Admin,
+            },
+            Request::GatewayActToken {
+                gateway: RUN.into(),
+                act: asked,
+                game: GAME,
+            },
+            Request::GatewayRevocations { after: 0 },
+            Request::Logout,
+        ] {
+            assert_eq!(status_with(http, token.expose(), &request), 401);
+        }
+    }
+    // The session it named is as it was.
+    let (again, _) = session.gateway_token(http, RUN.into(), Admin).unwrap();
+    assert_eq!(http.gateway_claims(&again, RUN).sid, admin.sid);
+}
+
+/// The player of a ranked match gets no act on its game, long after it ended too. An
+/// administrator who is no player of it gets Central's match named with the game.
+fn an_act_is_not_for_its_own_player(
+    http: &Http,
+    session: &Session,
+    identity: Identity,
+    runtime: &Runtime,
+    operator: &DatabaseConnection,
+) {
+    let insert = |seated: bool| {
+        let row = runtime
+            .block_on(operator.query_one_raw(Statement::from_sql_and_values(
+                DbBackend::Postgres,
+                "INSERT INTO central_identity.ranked_matches(season_id, format, account_a,
+                     account_b, commitment_a, commitment_b, claimed_a, claimed_b, host_id,
+                     ranked_epoch, origin, state, game_id, start_fingerprint, outcome, finished_at)
+                 SELECT s.id, 'standard', others.ids[1],
+                     CASE WHEN $2 THEN $1 ELSE others.ids[2] END,
+                     decode(repeat('00', 32), 'hex'), decode(repeat('01', 32), 'hex'), true, true,
+                     g.id, 0, g.origin, 'finished', pg_catalog.uuidv7(),
+                     decode(repeat('02', 32), 'hex'), 1, pg_catalog.clock_timestamp()
+                 FROM central_identity.gateways g,
+                     (SELECT id FROM central_identity.ranked_seasons
+                      ORDER BY starts_at DESC LIMIT 1) s,
+                     (SELECT array_agg(id ORDER BY id) AS ids
+                      FROM central_identity.accounts WHERE id <> $1) others
+                 WHERE g.origin = $3 AND g.deleted_at IS NULL RETURNING id, game_id",
+                vec![
+                    Uuid::from_bytes(identity.account).into(),
+                    seated.into(),
+                    RUN.into(),
+                ],
+            )))
+            .unwrap()
+            .unwrap();
+        let id = |column| row.try_get::<Uuid>("", column).unwrap().into_bytes();
+        (id("id"), id("game_id"))
+    };
+    let (own, own_game) = insert(true);
+    let (others, others_game) = insert(false);
+    for act in [GatewayAct::Close, GatewayAct::Watch] {
+        assert_eq!(
+            session
+                .gateway_act_token(http, RUN.into(), act, own_game)
+                .err(),
+            Some(Error::Conflict)
+        );
+        let (token, _) = session
+            .gateway_act_token(http, RUN.into(), act, others_game)
+            .unwrap();
+        let claims = http.gateway_claims(&token, RUN);
+        assert_eq!(claims.ranked_match, Some(others));
+        assert!(claims.act.is_some_and(|act| act.game == others_game));
+    }
+    for matched in [own, others] {
+        runtime
+            .block_on(operator.execute_raw(Statement::from_sql_and_values(
+                DbBackend::Postgres,
+                "DELETE FROM central_identity.ranked_matches WHERE id = $1",
+                vec![Uuid::from_bytes(matched).into()],
+            )))
+            .unwrap();
+    }
+}
+
+/// Less than a minute before the session's cap, an act ends with the session.
+fn an_act_never_outlives_its_session(
+    http: &Http,
+    session: &Session,
+    identity: Identity,
+    runtime: &Runtime,
+    operator: &DatabaseConnection,
+) {
+    let change = |change: &str| {
+        let changed = runtime
+            .block_on(operator.execute_raw(Statement::from_sql_and_values(
+                DbBackend::Postgres,
+                format!(
+                    "UPDATE central_identity.sessions SET {change}
+                     WHERE account_id = $1 AND kind = 'native'"
+                ),
+                vec![Uuid::from_bytes(identity.account).into()],
+            )))
+            .unwrap();
+        assert_eq!(changed.rows_affected(), 1);
+    };
+    change(
+        "proven_at = pg_catalog.clock_timestamp() - interval '12 hours' + interval '40 seconds',
+         expires_at = pg_catalog.clock_timestamp() + interval '30 seconds'",
+    );
+    let (token, expires_at) = session
+        .gateway_act_token(http, RUN.into(), GatewayAct::Watch, GAME)
+        .unwrap();
+    let claims = http.gateway_claims(&token, RUN);
+    assert_eq!(claims.exp, expires_at);
+    assert!((1..=40).contains(&(claims.exp - claims.iat)));
+    change("proven_at = NULL, expires_at = pg_catalog.clock_timestamp() + interval '30 minutes'");
 }
 
 fn a_bearer_keeps_to_its_own_side(http: &Http, central: &str, credential: &Token, beat: &Token) {

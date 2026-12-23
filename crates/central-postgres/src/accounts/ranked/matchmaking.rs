@@ -4,6 +4,7 @@
 //! are paired under the conditions people are; `carousel::window`).
 
 use super::{Error, column, statement, unavailable};
+use crate::accounts::streams::HeldAdministration;
 use sea_orm::{ConnectionTrait, DatabaseTransaction, QueryResult, prelude::Uuid};
 
 /// One side of a pair as the queue judges it: the account, the Unix second
@@ -125,7 +126,8 @@ async fn candidate(
 }
 
 /// Locks both still-live tickets in account order. Simultaneous status polls do not
-/// take one seat apiece while waiting to acquire the other.
+/// take one seat apiece while waiting to acquire the other. Whoever gets a match
+/// administers no gateway from then on ([`HeldAdministration`]).
 pub(super) async fn pair(db: &DatabaseTransaction, ticket: &QueryResult) -> Result<(), Error> {
     let season: Uuid = column(ticket, "season_id")?;
     let format: String = column(ticket, "format")?;
@@ -145,6 +147,7 @@ pub(super) async fn pair(db: &DatabaseTransaction, ticket: &QueryResult) -> Resu
     let [low, high] = rows.as_slice() else {
         return Ok(());
     };
+    let administration = HeldAdministration::hold(db, [mine.id, other]).await?;
     let Some(allocation) = super::host::allocate(db, replicated).await? else {
         return Ok(());
     };
@@ -175,6 +178,7 @@ pub(super) async fn pair(db: &DatabaseTransaction, ticket: &QueryResult) -> Resu
         if changed.rows_affected() != 2 {
             return Err(Error::Conflict);
         }
+        administration.end(db).await?;
     }
     Ok(())
 }

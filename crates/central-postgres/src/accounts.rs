@@ -95,8 +95,8 @@ pub use reset::{
 pub use sessions::{Issued, RefreshOutcome, Session};
 pub use stats::ACTIVITY_MONTHS;
 pub use streams::{
-    GatewayGrant, GatewayPush, GatewayPushResult, MAX_SIDS_PER_SESSION, PUSH_ATTEMPTS,
-    REVOCATION_PAGE, RevocationPage,
+    GatewayActGrant, GatewayGrant, GatewayPush, GatewayPushResult, MAX_SIDS_PER_SESSION,
+    PUSH_ATTEMPTS, REVOCATION_PAGE, RevocationPage,
 };
 pub use terms::{MAX_GATEWAY_VERSIONS, SessionGate};
 pub use tower_awards::provision_tower_award_issuer;

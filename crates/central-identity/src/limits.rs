@@ -302,6 +302,7 @@ fn class(request: &Request) -> Class {
             | Request::RenewSession
             | Request::RefreshSession
             | Request::GatewayToken { .. }
+            | Request::GatewayActToken { .. }
             | Request::RankedToken { .. }
             | Request::GatewayRevocations { .. }
             | Request::TermsStatus
@@ -376,6 +377,7 @@ fn tells(request: &Request) -> Tells {
         | Request::ReadDocument
         | Request::WriteDocument { .. }
         | Request::GatewayToken { .. }
+        | Request::GatewayActToken { .. }
         | Request::RankedToken { .. }
         | Request::RegisterInvalidate { .. }
         | Request::GatewayRevocations { .. }
@@ -1219,6 +1221,39 @@ mod tests {
                 None,
                 now + Duration::from_secs(1),
             )
+            .unwrap();
+    }
+
+    /// An act draws on the same control requests as a session's other tokens, and leaves
+    /// the data requests alone.
+    #[test]
+    fn an_administrator_s_acts_spend_the_control_budget() {
+        let act = Request::GatewayActToken {
+            gateway: "https://gateway.example".into(),
+            act: central_api::wire::GatewayAct::Watch,
+            game: [0; 16],
+        };
+        assert!(matches!(class(&act), Class::Control));
+        let now = Instant::now();
+        let mut limits = Limits::default();
+        let token = Token::generate().unwrap();
+        limits.issued(&token, now);
+        assert_eq!(
+            drawn_by(&mut limits, &act, &token, None, BEARER_CONTROL + 1, now),
+            (BEARER_CONTROL, Some(Error::Busy))
+        );
+        let admin = Request::GatewayToken {
+            gateway: "https://gateway.example".into(),
+            purpose: central_api::wire::GatewayPurpose::Admin,
+        };
+        for control in [admin, Request::SessionStatus] {
+            assert_eq!(
+                limits.request(&control, Some(&token), None, now),
+                Err(Error::Busy)
+            );
+        }
+        limits
+            .request(&Request::ReadDocument, Some(&token), None, now)
             .unwrap();
     }
 

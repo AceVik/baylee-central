@@ -75,6 +75,7 @@ impl ForAi {
             | Request::Social { .. }
             | Request::RegisterGateway { .. }
             | Request::SetGatewayAdmins { .. }
+            | Request::GatewayActToken { .. }
             | Request::LegacyExport
             | Request::LegacySourcePage { .. }
             | Request::LegacyFinishArchive { .. }

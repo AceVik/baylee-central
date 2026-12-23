@@ -128,3 +128,80 @@ pub(super) async fn wait_for_runtime_lock(operator: &DatabaseConnection, marker:
         }
     }).await.expect("runtime mutation must actually block on the held account lock");
 }
+
+async fn number(db: &impl ConnectionTrait, sql: &str, values: Vec<sea_orm::Value>) -> i64 {
+    db.query_one_raw(Statement::from_sql_and_values(
+        DbBackend::Postgres,
+        sql,
+        values,
+    ))
+    .await
+    .unwrap()
+    .unwrap()
+    .try_get("", "n")
+    .unwrap()
+}
+
+/// A backend that waits for a lock `backend` holds, once there is one.
+async fn waits_for(operator: &DatabaseConnection, backend: i64) -> i64 {
+    tokio::time::timeout(Duration::from_secs(20), async {
+        loop {
+            let waiting = number(
+                operator,
+                "SELECT COALESCE(min(pid), 0)::bigint AS n FROM pg_catalog.pg_stat_activity
+                 WHERE $1 = ANY(pg_catalog.pg_blocking_pids(pid))",
+                vec![i32::try_from(backend).unwrap().into()],
+            )
+            .await;
+            if waiting != 0 {
+                return waiting;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .expect("the one waits for the other")
+}
+
+/// Two transactions of the store in a certain order. `first` runs until it needs the
+/// stream of `origin`, which is held here, with the locks it took before that. Then
+/// `second` starts, and must come to wait for `first`. Both go on together from there.
+pub(super) async fn one_behind_the_other<A, B>(
+    operator: &DatabaseConnection,
+    origin: &str,
+    first: impl Future<Output = A>,
+    second: impl Future<Output = B>,
+) -> (A, B) {
+    let holder = operator.begin().await.unwrap();
+    holder
+        .query_one_raw(Statement::from_sql_and_values(
+            DbBackend::Postgres,
+            "SELECT 1 FROM central_identity.gateway_streams WHERE origin = $1 FOR UPDATE",
+            [origin.into()],
+        ))
+        .await
+        .unwrap()
+        .expect("the gateway has a stream");
+    let held = number(
+        &holder,
+        "SELECT pg_catalog.pg_backend_pid()::bigint AS n",
+        vec![],
+    )
+    .await;
+    let ahead = waits_for(operator, held);
+    let (go, ready) = tokio::sync::oneshot::channel();
+    let (first, second, ()) = tokio::join!(
+        first,
+        async {
+            ready.await.unwrap();
+            second.await
+        },
+        async {
+            let ahead = ahead.await;
+            go.send(()).unwrap();
+            waits_for(operator, ahead).await;
+            holder.rollback().await.unwrap();
+        }
+    );
+    (first, second)
+}

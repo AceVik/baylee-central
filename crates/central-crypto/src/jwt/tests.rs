@@ -37,6 +37,25 @@ fn gateway_claims() -> GatewayClaims {
         legacy_id: None,
         legacy_deck_source: None,
         terms: None,
+        act: None,
+    }
+}
+
+const GAME: [u8; 16] = [1, 0x9a, 0, 0, 0, 0, 0x70, 0, 0x80, 0, 0, 0, 0, 0, 0, 2];
+const MATCH: [u8; 16] = [1, 0x9a, 0, 0, 0, 0, 0x70, 0, 0x80, 0, 0, 0, 0, 0, 0, 3];
+
+/// An administrator's act on [`GAME`].
+fn act_claims() -> GatewayClaims {
+    GatewayClaims {
+        exp: NOW + GATEWAY_ACT_SECONDS,
+        purpose: Purpose::AdminAct,
+        name: None,
+        tag: None,
+        act: Some(ActClaim {
+            act: Act::Close,
+            game: GAME,
+        }),
+        ..gateway_claims()
     }
 }
 
@@ -86,6 +105,261 @@ fn only_the_ranked_purpose_can_bind_an_assigned_match() {
     assert_eq!(signing.sign(&claims).err(), Some(JwtError::Claims));
     claims.ranked_match = None;
     assert_eq!(signing.sign(&claims).err(), Some(JwtError::Claims));
+}
+
+#[test]
+fn a_token_for_one_act_names_the_act_and_the_game() {
+    let key = key(1);
+    for act in [Act::Close, Act::Watch] {
+        for ranked_match in [None, Some(MATCH)] {
+            let mut claims = act_claims();
+            claims.act = Some(ActClaim { act, game: GAME });
+            claims.ranked_match = ranked_match;
+            let token = key.sign(&claims).unwrap();
+            let read: GatewayClaims = verify(&token, &keys(&key), AT_GATEWAY).unwrap();
+            assert!(read.purpose == Purpose::AdminAct);
+            assert!(read.act == Some(ActClaim { act, game: GAME }));
+            assert_eq!(read.ranked_match, ranked_match);
+            assert_eq!(read.sid, SID);
+        }
+    }
+    let payload = serde_json::to_string(&act_claims()).unwrap();
+    assert!(payload.contains(r#""purpose":"admin_act""#));
+    assert!(payload.contains(r#""act":{"act":"close","game":[1,154,"#));
+}
+
+/// Signs what this module's signer refuses, and says what a verifier makes of it.
+fn read_unchecked(claims: &GatewayClaims) -> Option<JwtError> {
+    let key = key(1);
+    let header = format!(
+        r#"{{"alg":"EdDSA","typ":"baylee-gateway+jwt","kid":"{}"}}"#,
+        key.public().kid()
+    );
+    let payload = serde_json::to_string(claims).unwrap();
+    verify::<GatewayClaims>(&forged(&key, &header, &payload), &keys(&key), AT_GATEWAY).err()
+}
+
+#[test]
+fn neither_the_signer_nor_a_verifier_takes_a_malformed_act() {
+    assert_eq!(read_unchecked(&act_claims()), None);
+    let with = |change: fn(&mut GatewayClaims)| {
+        let mut claims = act_claims();
+        change(&mut claims);
+        claims
+    };
+    let act = Some(ActClaim {
+        act: Act::Close,
+        game: GAME,
+    });
+    let ranked = |act| GatewayClaims {
+        purpose: Purpose::Ranked,
+        ranked_match: Some(MATCH),
+        name: None,
+        tag: None,
+        act,
+        ..gateway_claims()
+    };
+    assert_eq!(read_unchecked(&ranked(None)), None);
+    for (why, claims) in [
+        ("no act", with(|c| c.act = None)),
+        ("no game", with(|c| c.act.as_mut().unwrap().game = [0; 16])),
+        (
+            "a game of another version",
+            with(|c| c.act.as_mut().unwrap().game[6] = 0x40),
+        ),
+        (
+            "a game of another variant",
+            with(|c| c.act.as_mut().unwrap().game[8] = 0xc0),
+        ),
+        ("no match", with(|c| c.ranked_match = Some([0; 16]))),
+        ("a generation", with(|c| c.ranked_generation = Some(1))),
+        (
+            "a match's generation",
+            with(|c| {
+                c.ranked_match = Some(MATCH);
+                c.ranked_generation = Some(1);
+            }),
+        ),
+        ("a name", with(|c| c.name = Some("Ace".into()))),
+        ("a tag", with(|c| c.tag = Some(7))),
+        ("an old id", with(|c| c.legacy_id = Some("old".into()))),
+        (
+            "an old id's decks",
+            with(|c| {
+                c.legacy_id = Some("old".into());
+                c.legacy_deck_source = Some([1; 32]);
+            }),
+        ),
+        (
+            "terms",
+            with(|c| {
+                c.terms = Some(TermsClaim {
+                    version: "release".into(),
+                    digest: "00".repeat(32),
+                });
+            }),
+        ),
+        (
+            "a second too long",
+            with(|c| c.exp = NOW + GATEWAY_ACT_SECONDS + 1),
+        ),
+        // And no session's token carries an act, nor is one made of an act's.
+        (
+            "to play",
+            GatewayClaims {
+                act,
+                ..gateway_claims()
+            },
+        ),
+        (
+            "to administer",
+            GatewayClaims {
+                purpose: Purpose::Admin,
+                act,
+                ..gateway_claims()
+            },
+        ),
+        ("for a ranked seat", ranked(act)),
+        ("an act to play", with(|c| c.purpose = Purpose::Admit)),
+        ("an act to administer", with(|c| c.purpose = Purpose::Admin)),
+        (
+            "an act for a ranked seat",
+            with(|c| {
+                c.purpose = Purpose::Ranked;
+                c.ranked_match = Some(MATCH);
+            }),
+        ),
+    ] {
+        assert_eq!(key(1).sign(&claims).err(), Some(JwtError::Claims), "{why}");
+        assert_eq!(read_unchecked(&claims), Some(JwtError::Claims), "{why}");
+    }
+}
+
+#[test]
+fn an_act_is_read_strictly() {
+    let key = key(1);
+    let header = format!(
+        r#"{{"alg":"EdDSA","typ":"baylee-gateway+jwt","kid":"{}"}}"#,
+        key.public().kid()
+    );
+    let payload = serde_json::to_string(&act_claims()).unwrap();
+    let act = r#""act":{"act":"close","#;
+    assert!(payload.contains(act));
+    for changed in [
+        payload.replace(act, r#""act":{"act":"close","seat":1,"#),
+        payload.replace(act, r#""act":{"act":"close","act":"watch","#),
+        payload.replace(act, r#""act":{"act":"admit","#),
+        payload.replace(act, r#""act":{"#),
+        payload.replace(act, r#""act":{"act":["close","watch"],"#),
+        payload.replace("admin_act", "admin-act"),
+    ] {
+        assert_ne!(changed, payload);
+        assert_eq!(
+            refusal::<GatewayClaims>(&forged(&key, &header, &changed), &keys(&key), AT_GATEWAY),
+            JwtError::Claims,
+            "{changed}"
+        );
+    }
+}
+
+/// A gateway built before the acts refuses such a token twice over, by the purpose and by
+/// the claim it does not know, and reads every other token as before.
+#[test]
+fn an_older_gateway_refuses_an_act_and_reads_the_rest() {
+    #[derive(serde::Deserialize)]
+    #[serde(rename_all = "snake_case")]
+    enum Before {
+        Admit,
+        Admin,
+        #[serde(rename = "ranked_seat")]
+        Ranked,
+    }
+    for known in ["admit", "admin", "ranked_seat"] {
+        let read: Before = serde_json::from_str(&format!("\"{known}\"")).unwrap();
+        assert!(matches!(
+            (known, read),
+            ("admit", Before::Admit) | ("admin", Before::Admin) | ("ranked_seat", Before::Ranked)
+        ));
+    }
+    let purpose = serde_json::to_string(&Purpose::AdminAct).unwrap();
+    assert!(serde_json::from_str::<Before>(&purpose).is_err());
+    let claims = |claims: &GatewayClaims| {
+        let value = serde_json::to_value(claims).unwrap();
+        value.as_object().unwrap().contains_key("act")
+    };
+    assert!(claims(&act_claims()));
+    assert!(!claims(&gateway_claims()), "no other token carries it");
+}
+
+/// Fixed vectors, computed apart from this crate (RFC 8032, RFC 7638): a claim that one
+/// purpose has changes no byte of any other token.
+#[test]
+fn every_other_token_is_fixed_to_the_byte() {
+    fn check(claims: &impl Claims, typ: &str, payload: &str, seal: &str) {
+        let header = format!(
+            r#"{{"alg":"EdDSA","typ":"{typ}","kid":"UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4"}}"#
+        );
+        let expected = format!(
+            "{}.{}.{seal}",
+            encode(header.as_bytes()),
+            encode(payload.as_bytes())
+        );
+        assert_eq!(*key(1).sign(claims).unwrap(), expected, "{payload}");
+    }
+    check(
+        &gateway_claims(),
+        "baylee-gateway+jwt",
+        r#"{"iss":"https://central.baylee.app","aud":"https://gateway.example","sub":"019a0000-0000-7000-8000-000000000001","sid":"0123456789abcdef0123456789abcdef","jti":"fedcba9876543210fedcba9876543210","iat":1800000000,"nbf":1800000000,"exp":1800003600,"purpose":"admit","name":"Ace","tag":7}"#,
+        "hOh4XVcDHl0YibiHP-0INRMfAMzsoH8GyLxqU8r6TFPc8rMprSYZnjrw5L-YzaqkqeZca7xOurBvkfJWmkEBCg",
+    );
+    check(
+        &GatewayClaims {
+            legacy_id: Some("old".into()),
+            legacy_deck_source: Some([1; 32]),
+            terms: Some(TermsClaim {
+                version: "release".into(),
+                digest: "00".repeat(32),
+            }),
+            ..gateway_claims()
+        },
+        "baylee-gateway+jwt",
+        r#"{"iss":"https://central.baylee.app","aud":"https://gateway.example","sub":"019a0000-0000-7000-8000-000000000001","sid":"0123456789abcdef0123456789abcdef","jti":"fedcba9876543210fedcba9876543210","iat":1800000000,"nbf":1800000000,"exp":1800003600,"purpose":"admit","name":"Ace","tag":7,"legacy_id":"old","legacy_deck_source":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"terms":{"version":"release","digest":"0000000000000000000000000000000000000000000000000000000000000000"}}"#,
+        "qql1Ql4kDPHl0wqHCw5KuEc2B6ZNVlhh_9tdNfPKKgirK89oxgPdvVtXiYts2cUrzg38B5mhIaVxhsw9yK7_Dw",
+    );
+    check(
+        &GatewayClaims {
+            purpose: Purpose::Admin,
+            ..gateway_claims()
+        },
+        "baylee-gateway+jwt",
+        r#"{"iss":"https://central.baylee.app","aud":"https://gateway.example","sub":"019a0000-0000-7000-8000-000000000001","sid":"0123456789abcdef0123456789abcdef","jti":"fedcba9876543210fedcba9876543210","iat":1800000000,"nbf":1800000000,"exp":1800003600,"purpose":"admin","name":"Ace","tag":7}"#,
+        "OEIV37JIbjuGeOp48ps9J-ejmVXmJNm2QYaIUiBZOoYeV-l-e1163KIzwV-pac7B6P2gK3iGPQJO7HRm9dx9AA",
+    );
+    check(
+        &GatewayClaims {
+            purpose: Purpose::Ranked,
+            ranked_match: Some(MATCH),
+            ranked_generation: Some(2),
+            name: None,
+            tag: None,
+            ..gateway_claims()
+        },
+        "baylee-gateway+jwt",
+        r#"{"iss":"https://central.baylee.app","aud":"https://gateway.example","sub":"019a0000-0000-7000-8000-000000000001","sid":"0123456789abcdef0123456789abcdef","jti":"fedcba9876543210fedcba9876543210","iat":1800000000,"nbf":1800000000,"exp":1800003600,"purpose":"ranked_seat","ranked_match":[1,154,0,0,0,0,112,0,128,0,0,0,0,0,0,3],"ranked_generation":2}"#,
+        "Sp-HuKnjBeCYHwda0YkP3TbRnLM-lw3oZLWIWYFzUpdEa8n6a9DAJ-uan9v1PgXm7WYCpByXlTZeofTqJbjtBg",
+    );
+    check(
+        &revocation_claims(),
+        "baylee-revocation+jwt",
+        r#"{"iss":"https://central.baylee.app","aud":"https://gateway.example","jti":"fedcba9876543210fedcba9876543210","iat":1800000000,"nbf":1800000000,"exp":1800000060,"from":4,"seq":4,"sids":["0123456789abcdef0123456789abcdef"]}"#,
+        "Ysxbpoisy79BWr_ksAXjt4TrRj9G5vAHdj6OMqqstlBaP2tLR_m5J0qho40lFyetngPNgarbq457WV9dDI2UCg",
+    );
+    check(
+        &central_claims(),
+        "baylee-central+jwt",
+        r#"{"iss":"https://central.baylee.app","aud":"https://central.baylee.app","sub":"019a0000-0000-7000-8000-000000000001","sid":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","jti":"fedcba9876543210fedcba9876543210","iat":1800000000,"nbf":1800000000,"exp":1800043200}"#,
+        "fJg9abQO5l7AYXdAMT3Kc60r-HYoyOHwSoE-rPBVBdMI7rRsM-daYNkyVznUYEtRlFUstj2wMxsRBkn5kokkDQ",
+    );
 }
 
 fn revocation_claims() -> RevocationClaims {

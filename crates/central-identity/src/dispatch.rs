@@ -160,6 +160,10 @@ impl IdentityService {
         }
     }
 
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one line for each operation, so that none is left out"
+    )]
     async fn account_dispatch(
         &self,
         request: Request,
@@ -222,6 +226,7 @@ impl IdentityService {
             | Request::PublicPopulation {}
             | Request::SetGatewayAdmins { .. }
             | Request::GatewayToken { .. }
+            | Request::GatewayActToken { .. }
             | Request::RankedToken { .. }
             | Request::RegisterInvalidate { .. }
             | Request::GatewayRevocations { .. }

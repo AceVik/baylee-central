@@ -18,7 +18,9 @@ mod replay;
 #[cfg(test)]
 mod tests;
 
-pub use claims::{CentralClaims, Claims, GatewayClaims, Purpose, RevocationClaims, TermsClaim};
+pub use claims::{
+    Act, ActClaim, CentralClaims, Claims, GatewayClaims, Purpose, RevocationClaims, TermsClaim,
+};
 #[cfg(feature = "server")]
 pub use keys::SigningKey;
 pub use keys::{KeySet, MAX_JWKS_BYTES, MAX_KEYS, PublicKey};
@@ -31,7 +33,7 @@ use zeroize::Zeroizing;
 
 /// Seconds of clock difference tolerated on `exp` and `nbf`.
 pub const LEEWAY_SECONDS: i64 = 30;
-pub use crate::GATEWAY_TOKEN_SECONDS;
+pub use crate::{GATEWAY_ACT_SECONDS, GATEWAY_TOKEN_SECONDS};
 /// A Central token's longest life: the session's cap.
 pub const CENTRAL_TOKEN_SECONDS: i64 = 12 * 3600;
 /// A revocation message's life.
