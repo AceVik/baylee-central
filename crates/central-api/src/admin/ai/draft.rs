@@ -4,7 +4,7 @@
 //! page shows each draft, and only the administrator's own confirmation sends
 //! the request it stands for ([`Draft::request`]), with the sign-in, the
 //! checks and the audit that request always has.
-use super::{AiAdmin, NewAi, NewDeck, valid_hand_elo};
+use super::{AiAdmin, NewAi, NewDeck, valid_start_elo};
 use crate::admin::{AdminRequest, AiPlayerSettings};
 use crate::assistant::{Cause, Declined};
 use crate::ranked::ai::setup::{DeckChanges, valid_guidance};
@@ -260,7 +260,7 @@ impl Draft {
             Self::Create { plan } => plan.valid(),
             Self::Settings { settings, .. } => settings.valid(),
             Self::Switch { .. } | Self::InDraw { .. } => true,
-            Self::Rating { elo, .. } => valid_hand_elo(*elo),
+            Self::Rating { elo, .. } => valid_start_elo(*elo),
             Self::AddDeck { deck, .. } => deck.name.is_some() && deck.valid(),
             Self::Guidance { text, .. } => text.as_deref().is_none_or(valid_guidance),
             Self::Changes { rules, .. } => rules.as_ref().is_none_or(DeckChanges::valid),

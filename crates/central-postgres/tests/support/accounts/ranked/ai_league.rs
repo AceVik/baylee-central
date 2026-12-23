@@ -57,6 +57,17 @@ impl Upper<'_> {
         }
     }
 
+    /// No league is to have an AI: a fresh Central wants some in each.
+    async fn want_none(&self) {
+        for league in self.board().await.leagues {
+            let plan = LeaguePlan {
+                players: 0,
+                ..league.plan
+            };
+            self.league(LeagueAdmin::SetLeague { plan }).await.unwrap();
+        }
+    }
+
     async fn fill(&self) -> (u32, u32) {
         match self.league(LeagueAdmin::Fill).await {
             Ok(Some(AiAdminAnswer::Filled { created, decks })) => (created, decks),
@@ -173,13 +184,7 @@ pub(super) async fn run(store: &AccountStore, db: &DatabaseConnection, keys: &Se
     renewing(&upper, bot, &session).await;
     changing(&upper, bot).await;
 
-    for league in upper.board().await.leagues {
-        let plan = LeaguePlan {
-            players: 0,
-            ..league.plan
-        };
-        upper.league(LeagueAdmin::SetLeague { plan }).await.unwrap();
-    }
+    upper.want_none().await;
     sql(
         db,
         "UPDATE central_identity.ai_settings SET global_seats = 8, host_reserve = 2",
@@ -216,6 +221,8 @@ pub(super) async fn run(store: &AccountStore, db: &DatabaseConnection, keys: &Se
 /// The places a league has are filled once: switched off, each with another
 /// model, without a name of its own, and rated in its league.
 async fn making(upper: &Upper<'_>) -> Vec<[u8; 16]> {
+    assert_eq!(upper.board().await.missing(), 20, "four in each of five");
+    upper.want_none().await;
     assert_eq!(upper.fill().await, (0, 0), "no league has a place yet");
     let plan = LeaguePlan {
         league: League::Platinum,

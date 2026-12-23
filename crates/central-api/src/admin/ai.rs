@@ -225,6 +225,12 @@ pub const fn valid_hand_elo(elo: i32) -> bool {
     elo >= MIN_HAND_ELO && elo <= league::MAX_LEAGUE_ELO
 }
 
+/// Whether an AI without a place in a league may start at this rating.
+#[must_use]
+pub const fn valid_start_elo(elo: i32) -> bool {
+    elo >= MIN_HAND_ELO && elo <= MAX_HAND_ELO
+}
+
 /// A deck to give an AI.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -307,7 +313,7 @@ impl NewAi {
             && self
                 .ratings
                 .iter()
-                .all(|start| formats.insert(start.format) && valid_hand_elo(start.elo))
+                .all(|start| formats.insert(start.format) && valid_start_elo(start.elo))
             && self.decks.iter().all(NewDeck::valid)
             && Format::ALL.iter().all(|format| {
                 self.decks.iter().filter(|d| d.format == *format).count() <= MAX_DECKS
@@ -673,7 +679,7 @@ mod tests {
         let mut twice = house();
         twice.ratings.push(twice.ratings[0]);
         assert!(!twice.valid());
-        for elo in [MIN_HAND_ELO - 1, league::MAX_LEAGUE_ELO + 1] {
+        for elo in [MIN_HAND_ELO - 1, MAX_HAND_ELO + 1] {
             let mut wrong = house();
             wrong.ratings[0].elo = elo;
             assert!(!wrong.valid());

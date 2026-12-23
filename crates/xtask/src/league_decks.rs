@@ -46,8 +46,7 @@ fn plans(files: &BTreeMap<String, String>) -> Result<BTreeMap<String, Value>> {
             .ok_or_else(|| Fail::new(format!("{file}: no line `# name: …`")))?;
         let reserve = files
             .get(&format!("{stem}.reserve.txt"))
-            .map(|text| rows(text))
-            .unwrap_or_default();
+            .map_or_default(|text| rows(text));
         leagues.entry(league.to_owned()).or_default().push(json!({
             "league": league,
             "format": format,
