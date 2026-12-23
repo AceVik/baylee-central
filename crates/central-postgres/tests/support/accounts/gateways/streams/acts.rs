@@ -1,5 +1,6 @@
 //! A token for one act of an administrator on one game: who gets one, which session and
 //! which ranked match it names, and that a match's own players get none for it.
+use super::super::super::revocation_race::one_behind_the_other;
 use super::{
     AccountStore, Admin, Admit, DatabaseConnection, Error, ServerKeys, Token, account, approval,
     metadata, sid,
@@ -24,6 +25,7 @@ const STATES: [&str; 6] = [
 /// administrators: one who plays ranked matches here and one who plays none.
 struct Cast {
     owner: Token,
+    owner_id: [u8; 16],
     judge: Token,
     judge_id: [u8; 16],
     player: Token,
@@ -156,7 +158,7 @@ fn unnamed(state: &str) -> bool {
 }
 
 pub(super) async fn run(store: &AccountStore, operator: &DatabaseConnection, keys: &ServerKeys) {
-    let (owner, _) = account(store, keys, "act-owner").await;
+    let (owner, owner_id) = account(store, keys, "act-owner").await;
     let (judge, judge_id) = account(store, keys, "act-judge").await;
     let (player, player_id) = account(store, keys, "act-player").await;
     let (guest, guest_id) = account(store, keys, "act-guest").await;
@@ -170,6 +172,7 @@ pub(super) async fn run(store: &AccountStore, operator: &DatabaseConnection, key
     }
     let cast = Cast {
         owner,
+        owner_id,
         judge,
         judge_id,
         player,
@@ -184,6 +187,7 @@ pub(super) async fn run(store: &AccountStore, operator: &DatabaseConnection, key
     a_match_is_its_hosts_alone(store, operator, &cast).await;
     the_official_gateway_asks_for_centrals_role(store, operator, &cast).await;
     the_right_is_asked_for_each_act(store, operator, &cast).await;
+    a_grant_beside_a_removal_is_seen_or_waits(store, operator, &cast).await;
     an_origin_registered_anew_has_no_old_match(store, operator, &cast).await;
     operator
         .execute_unprepared(
@@ -544,6 +548,61 @@ async fn the_right_is_asked_for_each_act(
         Err(Error::Rejected)
     );
     approval(operator, cast.own, true).await;
+}
+
+/// The end of a right and a token for it, begun together: whichever is first, nothing
+/// that says the right is left, and the gateway hears of what there was.
+async fn a_grant_beside_a_removal_is_seen_or_waits(
+    store: &AccountStore,
+    operator: &DatabaseConnection,
+    cast: &Cast,
+) {
+    let list = |revision, people: Vec<[u8; 16]>| async move {
+        store
+            .set_gateway_admins(&cast.owner, cast.own, revision, &people)
+            .await
+    };
+    let admin = |fresh| async move {
+        store
+            .gateway_grant(&cast.judge, &[OWN], true, Admin, sid(fresh))
+            .await
+            .map(|grant| grant.sid)
+    };
+    // The removal first: the grant waits for it and finds the new list.
+    let before = store.last_revocation(OWN).await.unwrap();
+    let (removed, (granted, acted)) =
+        one_behind_the_other(operator, OWN, list(4, vec![cast.player_id]), async {
+            tokio::join!(admin(0x78), act(store, &cast.judge, &[OWN], true, CASUAL))
+        })
+        .await;
+    assert_eq!(removed, Ok(5));
+    assert_eq!(granted, Err(Error::Rejected));
+    assert_eq!(acted, Err(Error::Rejected));
+    let page = store.revocation_page(OWN, before).await.unwrap();
+    assert_eq!(page.sids, vec![sid(0x77)]);
+
+    // The grant first: the removal waits for it and ends the `sid` it made.
+    list(5, vec![cast.player_id, cast.judge_id]).await.unwrap();
+    let before = store.last_revocation(OWN).await.unwrap();
+    let (granted, removed) =
+        one_behind_the_other(operator, OWN, admin(0x79), list(6, vec![cast.player_id])).await;
+    assert_eq!(granted, Ok(sid(0x79)));
+    assert_eq!(removed, Ok(7));
+    let page = store.revocation_page(OWN, before).await.unwrap();
+    assert_eq!(page.sids, vec![sid(0x79)]);
+    assert_eq!(admin(0x7a).await, Err(Error::Rejected));
+
+    // The owner takes themself off the list, under the session that administers.
+    list(7, vec![cast.owner_id]).await.unwrap();
+    let before = store.last_revocation(OWN).await.unwrap();
+    store
+        .gateway_grant(&cast.owner, &[OWN], true, Admin, sid(0x7b))
+        .await
+        .unwrap();
+    list(8, vec![cast.player_id, cast.judge_id]).await.unwrap();
+    let page = store.revocation_page(OWN, before).await.unwrap();
+    assert_eq!(page.sids, vec![sid(0x7b)]);
+    admin(0x7c).await.unwrap();
 }
 
 /// An origin whose gateway was deleted can be registered again. The new gateway did not

@@ -593,6 +593,45 @@ pub(super) async fn administrator_sids_end(
     Ok(())
 }
 
+/// Lock the sessions of everybody who leaves `gateway`'s list of administrators,
+/// before the list changes, as [`administrator_sids_end`] locks an account's. A
+/// grant locks its session first and reads the list after that: it either ends
+/// before this and its `sid` is seen, or waits and finds the new list.
+///
+/// The caller holds the gateway's row, so the list is not changed by anybody else.
+/// Every account of the old and the new list is locked before the sessions, as
+/// accounts are everywhere, for the rows that name them. The caller's own session
+/// is `calling` and is left out: they share it already, which a grant waits for too.
+pub(super) async fn hold_leaving(
+    tx: &DatabaseTransaction,
+    gateway: Uuid,
+    listed: Vec<Uuid>,
+    calling: &Token,
+) -> Result<(), Error> {
+    tx.query_all_raw(statement(
+        "SELECT a.id FROM central_identity.accounts a WHERE a.id = ANY($2) OR a.id IN (
+             SELECT m.account_id FROM central_identity.gateway_admins m WHERE m.gateway_id = $1)
+         ORDER BY a.id FOR KEY SHARE OF a",
+        vec![gateway.into(), listed.clone().into()],
+    ))
+    .await
+    .map_err(|_| Error::Unavailable)?;
+    tx.query_all_raw(statement(
+        "SELECT s.digest FROM central_identity.sessions s WHERE s.account_id IN (
+             SELECT m.account_id FROM central_identity.gateway_admins m WHERE m.gateway_id = $1)
+         AND NOT s.account_id = ANY($2) AND s.digest <> $3
+         ORDER BY s.digest FOR UPDATE OF s",
+        vec![
+            gateway.into(),
+            listed.into(),
+            calling.digest().to_vec().into(),
+        ],
+    ))
+    .await
+    .map_err(|_| Error::Unavailable)?;
+    Ok(())
+}
+
 /// Bind the online presentation to the same absolute expiry given to the signer.
 async fn presentation_deadline(
     tx: &DatabaseTransaction,
