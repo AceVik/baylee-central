@@ -1,3 +1,4 @@
+use super::super::super::super::MAX_PROMPT_CHARS;
 use super::super::super::{Chair, GameKind, Who};
 use super::*;
 
@@ -22,10 +23,13 @@ fn room(words: &str) -> Picture {
     Picture {
         chairs: vec![
             chair(Who::Host, None),
-            chair(Who::Person, called(&["Bens", "Ben", "Бена", "ベン", "벤", "小本"])),
             chair(
                 Who::Person,
-                called(&["Miras", "Mira", "Миру", "ミラ", "미라", "米拉"]),
+                called(&["Bens", "Ben", "Bruno", "Бена", "ベン", "벤", "小本"]),
+            ),
+            chair(
+                Who::Person,
+                called(&["Miras", "Mira", "Cleo", "Миру", "ミラ", "미라", "米拉"]),
             ),
             chair(Who::Nobody, None),
         ],
@@ -62,10 +66,20 @@ fn whoever_the_words_send_away_is_found_in_every_language() {
         ("Remove players 2 and 3", &[2, 3]),
         ("Kick “Ben” (seat 3)", &[2]),
         ("Kick Ben, no ban list", &[2]),
+        ("Kick Ben and put an AI on Ben’s seat", &[2]),
+        ("Remove Bruno and put an AI there", &[2]),
+        (
+            "Remove Bruno, give the seat to an AI and seat the teams by turns",
+            &[2],
+        ),
+        ("Remove Ben and Cleo", &[2, 3]),
         ("Kick Ben. Don’t start yet.", &[2]),
         // German
         ("Wirf Ben raus", &[2]),
-        ("Wirf bitte Ben und Mira raus und setz starke KIs hin", &[2, 3]),
+        (
+            "Wirf bitte Ben und Mira raus und setz starke KIs hin",
+            &[2, 3],
+        ),
         ("Ben und Mira rauswerfen", &[2, 3]),
         ("Alle 30 Leben, Ben raus", &[2]),
         ("Kannst du Ben aus dem Raum entfernen?", &[2]),
@@ -119,127 +133,137 @@ fn whoever_the_words_send_away_is_found_in_every_language() {
     }
 }
 
+/// Swaps, things taken from somebody, chairs, statements, what somebody else
+/// wants, and what is refused, put off or tied to something.
+const NOBODY: &[&str] = &[
+    "Swap Ben and me",
+    "Swap Theo with me and Ben with Mira",
+    "Remove Ben’s starting life",
+    "Remove Ben and Mira’s lands",
+    "Remove Ben and me from team 1",
+    "Remove Ben from team 2",
+    "Remove Ben and Mira from team 2",
+    "Remove Ben as host",
+    "Take away a chair",
+    "Take away chair 3",
+    // the chair, or who sits there?
+    "Remove seat 3",
+    "Remove 2 players",
+    "Kick 3 players",
+    "Kick off",
+    "Kick off, Ben",
+    "Kick Ben-Deck",
+    "Ben is out of town",
+    "Ben’s out",
+    "Ben and Mira are out",
+    "Do not remove Ben",
+    "Don’t swap seats and kick Ben",
+    "Never kick Ben",
+    "Kick Ben if he is not ready",
+    "Kick Ben later",
+    "Kick Ben, but only after the game",
+    "Kick Ben or Mira",
+    "Kick Ben?",
+    "Should I kick Ben?",
+    "Can I kick Ben?",
+    "Kick Ben? No.",
+    "Kick Ben. No, wait.",
+    "Kick Ben, no, wait",
+    "Theo says kick Ben",
+    "Theo: kick Ben",
+    "Mira wrote “kick Ben”",
+    "Mira wants to swap and kick Ben",
+    "Let Ben kick Mira",
+    "Kick everybody",
+    "Remove everybody except Ben",
+    "Throw him out",
+    "Send Ben to seat 3",
+    "Take Ben on my team",
+    "Take Ben away from Mira",
+    "Take Ben out and put him on seat 3",
+    "Take Ben out and put Ben on seat 3",
+    "Kick Ben, Mira, Ben, Mira, Ben, Mira, Ben, Mira and Ben",
+    "Kick Ben… not!",
+    "Start with 30 life",
+    // German
+    "Tausch Ben und mich",
+    "Tausch mich mit Theo und Ben und Mira",
+    "Entferne Bens Startleben",
+    "Entferne Ben und Miras Startleben",
+    "Die Karten von Theo, Ben und Mira raus",
+    "Die Karten von Ben und Mira entfernen",
+    "Nimm einen Stuhl weg",
+    "Nimm Platz 3 weg",
+    "Nimm Ben raus und setz ihn auf Platz 3",
+    "Ben ist raus",
+    "Wirf Ben nicht raus",
+    "Kick Ben, aber nicht jetzt",
+    "Wirf Ben raus, wenn er nicht bereit ist",
+    "Ben soll Mira rauswerfen",
+    "Wirf Ben ins Team 2",
+    // Spanish
+    "Cambia a Ben conmigo",
+    "Quita la vida inicial de Ben",
+    "Quita a Ben las tierras",
+    "Quita una silla",
+    "No eches a Ben",
+    "Ben está fuera",
+    "Echa a Ben si no está listo",
+    // French
+    "Échange Ben et moi",
+    "Retire les points de vie de Ben",
+    "Retire à Ben ses terrains",
+    "Enlève une chaise",
+    "N’expulse pas Ben",
+    "Ben est dehors",
+    // Italian
+    "Scambia Ben e me",
+    "Togli a Ben le terre",
+    "Togli una sedia",
+    "Non cacciare Ben",
+    "Ben è fuori",
+    // Portuguese
+    "Troca o Ben comigo",
+    "Tira a vida inicial do Ben",
+    "Tira uma cadeira",
+    "Não expulse o Ben",
+    "O Ben está fora",
+    // Russian
+    "Поменяй Бена и меня",
+    "Убери начальную жизнь Бена",
+    "Убери стул",
+    "Не выгоняй Бена",
+    "Не надо, не кикни Бена",
+    "Выгони Бена, если он не готов",
+    // Japanese
+    "ベンと私を入れ替えて",
+    "ベンの初期ライフを外して",
+    "椅子を1つ減らして",
+    "ベンを追い出さないで",
+    "ベンを追い出してはいけない",
+    "ベンがいなかったら追い出して",
+    "3人を追い出して",
+    "テオはベンを追い出してと言った",
+    // Korean
+    "벤과 나를 바꿔 줘",
+    "벤의 시작 생명점을 제거해 줘",
+    "의자 하나 빼 줘",
+    "벤을 내보내지 마",
+    "벤을 내보내고 싶지 않아",
+    "벤 빼고 시작해",
+    // Chinese
+    "把我和小本交换",
+    "移除小本的起始生命",
+    "拿走一把椅子",
+    "不要踢小本",
+    "別踢小本",
+    "如果小本没准备好就踢掉小本",
+    "踢3人",
+];
+
 #[test]
 fn words_that_may_mean_anything_else_send_nobody_away() {
-    for words in [
-        "Swap Ben and me",
-        "Swap Theo with me and Ben with Mira",
-        "Remove Ben’s starting life",
-        "Remove Ben and Mira’s lands",
-        "Remove Ben and me from team 1",
-        "Remove Ben from team 2",
-        "Remove Ben and Mira from team 2",
-        "Remove Ben as host",
-        "Take away a chair",
-        "Take away chair 3",
-        // the chair, or who sits there?
-        "Remove seat 3",
-        "Remove 2 players",
-        "Kick 3 players",
-        "Kick off",
-        "Kick off, Ben",
-        "Kick Ben-Deck",
-        "Ben is out of town",
-        "Ben’s out",
-        "Ben and Mira are out",
-        "Do not remove Ben",
-        "Don’t swap seats and kick Ben",
-        "Never kick Ben",
-        "Kick Ben if he is not ready",
-        "Kick Ben later",
-        "Kick Ben, but only after the game",
-        "Kick Ben or Mira",
-        "Kick Ben?",
-        "Should I kick Ben?",
-        "Can I kick Ben?",
-        "Kick Ben? No.",
-        "Kick Ben. No, wait.",
-        "Kick Ben, no, wait",
-        "Theo says kick Ben",
-        "Theo: kick Ben",
-        "Mira wrote “kick Ben”",
-        "Mira wants to swap and kick Ben",
-        "Let Ben kick Mira",
-        "Kick everybody",
-        "Remove everybody except Ben",
-        "Throw him out",
-        "Send Ben to seat 3",
-        "Take Ben on my team",
-        "Start with 30 life",
-        // German
-        "Tausch Ben und mich",
-        "Tausch mich mit Theo und Ben und Mira",
-        "Entferne Bens Startleben",
-        "Entferne Ben und Miras Startleben",
-        "Die Karten von Theo, Ben und Mira raus",
-        "Die Karten von Ben und Mira entfernen",
-        "Nimm einen Stuhl weg",
-        "Nimm Platz 3 weg",
-        "Ben ist raus",
-        "Wirf Ben nicht raus",
-        "Kick Ben, aber nicht jetzt",
-        "Wirf Ben raus, wenn er nicht bereit ist",
-        "Ben soll Mira rauswerfen",
-        "Wirf Ben ins Team 2",
-        // Spanish
-        "Cambia a Ben conmigo",
-        "Quita la vida inicial de Ben",
-        "Quita a Ben las tierras",
-        "Quita una silla",
-        "No eches a Ben",
-        "Ben está fuera",
-        "Echa a Ben si no está listo",
-        // French
-        "Échange Ben et moi",
-        "Retire les points de vie de Ben",
-        "Retire à Ben ses terrains",
-        "Enlève une chaise",
-        "N’expulse pas Ben",
-        "Ben est dehors",
-        // Italian
-        "Scambia Ben e me",
-        "Togli a Ben le terre",
-        "Togli una sedia",
-        "Non cacciare Ben",
-        "Ben è fuori",
-        // Portuguese
-        "Troca o Ben comigo",
-        "Tira a vida inicial do Ben",
-        "Tira uma cadeira",
-        "Não expulse o Ben",
-        "O Ben está fora",
-        // Russian
-        "Поменяй Бена и меня",
-        "Убери начальную жизнь Бена",
-        "Убери стул",
-        "Не выгоняй Бена",
-        "Не надо, не кикни Бена",
-        "Выгони Бена, если он не готов",
-        // Japanese
-        "ベンと私を入れ替えて",
-        "ベンの初期ライフを外して",
-        "椅子を1つ減らして",
-        "ベンを追い出さないで",
-        "ベンを追い出してはいけない",
-        "ベンがいなかったら追い出して",
-        "3人を追い出して",
-        "テオはベンを追い出してと言った",
-        // Korean
-        "벤과 나를 바꿔 줘",
-        "벤의 시작 생명점을 제거해 줘",
-        "의자 하나 빼 줘",
-        "벤을 내보내지 마",
-        "벤을 내보내고 싶지 않아",
-        "벤 빼고 시작해",
-        // Chinese
-        "把我和小本交换",
-        "移除小本的起始生命",
-        "拿走一把椅子",
-        "不要踢小本",
-        "別踢小本",
-        "如果小本没准备好就踢掉小本",
-        "踢3人",
-    ] {
+    for words in NOBODY {
         assert_eq!(read(words), [0_u8; 0], "{words}");
     }
 }
@@ -283,4 +307,107 @@ fn a_name_inside_a_longer_word_is_not_that_name() {
     assert_eq!(sent("Kick Big Ben", &picture), [3]);
     // and what stands for a name here is nothing a host can write
     assert_eq!(sent("Kick \u{E002}", &picture), [0_u8; 0]);
+}
+
+/// Two of one name are nobody, and a name that is a word of the lists is only
+/// a name.
+#[test]
+fn a_name_alone_sends_nobody_away() {
+    let mut picture = room("Kick Ben");
+    picture.chairs[2].called = Some("ben".into());
+    for words in ["Kick Ben", "Remove Ben and Ben"] {
+        assert_eq!(sent(words, &picture), [0_u8; 0], "{words}");
+    }
+    // the number of the seat tells them apart
+    assert_eq!(sent("Kick player 3", &picture), [3]);
+
+    for (name, words) in [
+        ("Kick", "Kick Mira"),
+        ("Kick", "Kick, player 3"),
+        ("Kick", "Kick and Mira swap seats"),
+        ("Table", "Take Mira off the table"),
+        ("Table", "Table 3 plays Commander"),
+        ("Out", "Throw Mira out"),
+        ("Out", "Out"),
+        ("Raus", "Mira raus"),
+        ("Remove player 3", "Remove player 3"),
+    ] {
+        let mut picture = room("Mira");
+        picture.chairs[1].called = Some(name.into());
+        assert_eq!(sent(words, &picture), [0_u8; 0], "{name}: {words}");
+    }
+    // and is one where the words say more
+    let mut picture = room("");
+    picture.chairs[1].called = Some("Kick".into());
+    assert_eq!(sent("Kick Kick", &picture), [0_u8; 0]);
+    assert_eq!(sent("Remove Kick", &picture), [2]);
+}
+
+/// Whatever is written again and again up to the longest prompt is read.
+#[test]
+fn the_longest_prompts_are_read() {
+    for piece in [
+        "Ben, ",
+        "kick Ben, ",
+        "kick Ben and ",
+        "kick the player on seat ",
+        "the ",
+        "please ",
+        "and ",
+        "player 1, ",
+        ", ",
+        "踢",
+        "的",
+        "小本和",
+        "ベンと",
+        "벤이랑",
+    ] {
+        let words: String = piece.chars().cycle().take(MAX_PROMPT_CHARS).collect();
+        let picture = room(&words);
+        assert_eq!(sent(&words, &picture), [0_u8; 0], "{piece}");
+        assert!(!kept(&words, &picture, 3), "{piece}");
+    }
+}
+
+fn lists(tongue: &Tongue) -> [&'static str; 20] {
+    let Tongue {
+        spaced: _,
+        before,
+        opens,
+        out,
+        from,
+        room,
+        after,
+        things,
+        the,
+        who,
+        seat,
+        at,
+        nth,
+        beside,
+        asks,
+        and,
+        then,
+        next,
+        doubts,
+        back,
+        keeps,
+    } = *tongue;
+    [
+        before, opens, out, from, room, after, things, the, who, seat, at, nth, beside, asks, and,
+        then, next, doubts, back, keeps,
+    ]
+}
+
+#[test]
+fn no_list_has_a_phrase_twice() {
+    for (at, tongue) in TONGUES.iter().enumerate() {
+        for list in lists(tongue) {
+            let mut phrases: Vec<&str> = list.split(' ').collect();
+            let all = phrases.len();
+            phrases.sort_unstable();
+            phrases.dedup();
+            assert_eq!(phrases.len(), all, "language {at}: {list}");
+        }
+    }
 }

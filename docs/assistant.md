@@ -247,8 +247,9 @@ hold the answer to that (`StepsAsk::asks_to_remove`):
   and nothing else, by word lists in the client's languages
   (`steps/wish/away.rs`). "Swap Ben and me", "remove Ben's starting life",
   "take away a chair", "kick off" and "Ben is out of town" are none.
-- The sentence has no "not", "if", "later", "somebody says" or the like, is no
-  mere question and is not taken back by the next one.
+- The sentence has no "not", "if", "later", "somebody says" or the like, does
+  not name the person again ("take Ben out and put Ben on seat 3"), is no mere
+  question and is not taken back by the next one.
 - What cannot be told apart is none. The host then removes the person by hand.
 - Every name in the picture is blanked before the words are read, so what a
   player, a deck or a model is called is neither a verb nor a number.

@@ -47,7 +47,7 @@ pub(super) struct Tongue {
     /// How a next wish begins as an order.
     pub next: &'static str,
     /// What turns a sentence round, puts it off, ties it to something, tells
-    /// what somebody else wants or is about a team.
+    /// what somebody else wants, seats the person elsewhere or is about a team.
     pub doubts: &'static str,
     /// What takes a wish back or answers no.
     pub back: &'static str,
@@ -86,8 +86,9 @@ pub(super) static TONGUES: [Tongue; 10] = [
                  whenever once unless until till after before while as_soon_as only except later \
                  soon tomorrow says said say asks asked told tells wants want thinks thought \
                  should shall would could may might can_i how why what \
+                 put_him put_her put_them seat_him seat_her seat_them move_him move_her move_them \
                  from_team from_the_team off_the_team nicht pas pero não",
-        back: "no nope nah wait stop never_mind nevermind not_now not_yet not_really better_not \
+        back: "no nope nah wait stop never_mind nevermind not not_now not_yet not_really better_not \
                rather_not just_kidding kidding cancel",
         keeps: "stay stays keep keeps leave remain remains",
     },
@@ -119,8 +120,9 @@ pub(super) static TONGUES: [Tongue; 10] = [
                tausche verteil verteile stell stelle misch mische pack packe öffne lade nenn nenne",
         doubts: "nicht nie niemals wenn falls sobald sofern bevor ehe bis nachdem später morgen \
                  erst nur außer ausser sagt sagte meint meinte will wollte fragt fragte sollte \
-                 könnte würde darf ob warum wieso aus_team aus_dem_team vom_team",
-        back: "nein nee nö warte stopp stop halt moment doch_nicht lieber_nicht nicht_jetzt \
+                 könnte würde darf ob warum wieso setz_ihn setz_sie setze_ihn setze_sie \
+                 aus_team aus_dem_team vom_team",
+        back: "nein nee nö nicht warte stopp stop halt moment doch_nicht lieber_nicht nicht_jetzt \
                noch_nicht vergiss_es",
         keeps: "bleibt bleiben bleib behalte behalten lass lasst",
     },
@@ -152,7 +154,7 @@ pub(super) static TONGUES: [Tongue; 10] = [
                sienta mezcla mueve invita abre llama",
         doubts: "no nunca jamás si cuando salvo excepto hasta antes después luego mientras solo \
                  sólo tarde mañana dice dijo dicen pide pidió quiere quieren por_qué debería \
-                 debo puedo del_equipo",
+                 debo puedo ponlo ponla siéntalo siéntala del_equipo",
         back: "no espera para mejor_no ahora_no todavía_no aún_no olvídalo",
         keeps: "queda quede quedan deja dejad mantén sigue",
     },
@@ -186,8 +188,8 @@ pub(super) static TONGUES: [Tongue; 10] = [
                place répartis échange mélange change invite ouvre appelle",
         doubts: "ne pas jamais rien si sil sils quand lorsque dès sauf seulement avant après \
                  ensuite demain tard dit disait veut veulent demande demandé pourquoi devrait \
-                 puis_je je_peux léquipe",
-        back: "non attends attendez stop pas_maintenant pas_encore plutôt_pas laisse_tomber oublie",
+                 puis_je je_peux mets_le mets_la place_le place_la léquipe",
+        back: "non pas attends attendez stop pas_maintenant pas_encore plutôt_pas laisse_tomber oublie",
         keeps: "reste restent garde gardez laisse laissez",
     },
     // Italian
@@ -215,9 +217,9 @@ pub(super) static TONGUES: [Tongue; 10] = [
         next: "metti mettete dai date fai avvia avviate inizia comincia riempi aggiungi scambia \
                mescola dividi sposta invita apri chiama",
         doubts: "non mai se quando appena finché prima dopo poi tranne eccetto solo soltanto \
-                 domani tardi dice chiede vuole vogliono posso dovrei dovrebbe dalla_squadra \
-                 dal_team",
-        back: "no aspetta aspettate fermo ferma lascia_stare non_ora non_ancora meglio_di_no",
+                 domani tardi dice chiede vuole vogliono posso dovrei dovrebbe mettilo mettila \
+                 dalla_squadra dal_team",
+        back: "no non aspetta aspettate fermo ferma lascia_stare non_ora non_ancora meglio_di_no",
         keeps: "resta restano rimane rimangono tieni lascia",
     },
     // Portuguese
@@ -246,6 +248,7 @@ pub(super) static TONGUES: [Tongue; 10] = [
                sorteia mistura move mude convida abre chama",
         doubts: "não nao nunca jamais se quando até antes depois enquanto exceto menos só somente \
                  apenas amanhã tarde diz disse pede pediu quer querem por_que posso deveria \
+                 coloca_ele coloca_ela põe_ele põe_ela \
                  do_time da_equipe",
         back: "não nao espera espere melhor_não agora_não ainda_não deixa_pra_lá",
         keeps: "fica ficam fique mantém mantenha deixa deixe",
@@ -278,7 +281,8 @@ pub(super) static TONGUES: [Tongue; 10] = [
         next: "поставь поставьте посади посадите дай дайте начни начните запусти запустите добавь \
                заполни поменяй перемешай раздели открой пригласи сделай назови",
         doubts: "не никогда если когда пока после потом затем позже завтра только кроме прежде \
-                 говорит сказал сказала просит просил хочет хотят почему зачем должен из_команды",
+                 говорит сказал сказала просит просил хочет хотят почему зачем должен посади_его \
+                 посади_её посади_ее поставь_его из_команды",
         back: "нет стой стоп подожди погоди не_сейчас не_надо отмена",
         keeps: "останется остаётся остается остаются оставь оставьте пусть",
     },

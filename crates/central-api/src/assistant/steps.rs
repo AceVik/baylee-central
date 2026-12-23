@@ -499,22 +499,38 @@ impl StepsAsk {
         self.asks(wish::ready, |step| matches!(step, Step::Ready { .. }))
     }
 
-    /// Whether the words send away the very person on `seat`, by the name in
-    /// the picture or the seat's number: the new ones, or the earlier ones
-    /// where a removal proposed for this seat still stands and the new ones do
-    /// not say that they stay. Not whether a person sits there
-    /// ([`Step::misplaced`]).
+    /// Whether the words send away the very person on `seat`
+    /// ([`Self::sends_away`]).
     #[must_use]
     pub fn asks_to_remove(&self, seat: u8) -> bool {
-        let sends = |words: &str| away::sent(words, &self.room).contains(&seat);
-        let kept = away::kept(&self.prompt, &self.room, seat);
-        self.asks(
-            sends,
-            |step| matches!(step, Step::RemovePlayer { seat: one } if *one == seat && !kept),
-        )
+        self.sends_away().contains(&seat)
     }
 
-    fn asks(&self, wish: impl Fn(&str) -> bool, of: impl Fn(&Step) -> bool) -> bool {
+    /// The seats of everybody the words send away, by the name in the picture
+    /// or the seat's number: the new ones, or the earlier ones where a removal
+    /// proposed for this seat still stands and the new ones do not say that
+    /// they stay. Not whether a person sits there ([`Step::misplaced`]).
+    #[must_use]
+    pub fn sends_away(&self) -> Vec<u8> {
+        let mut seats = away::sent(&self.prompt, &self.room);
+        if let Some(earlier) = &self.earlier {
+            let open = earlier.steps.iter().filter(|past| past.fate == Fate::Open);
+            let mut open = freed(open.map(|past| &past.step));
+            open.sort_unstable();
+            open.dedup();
+            open.retain(|seat| {
+                !seats.contains(seat) && !away::kept(&self.prompt, &self.room, *seat)
+            });
+            if !open.is_empty() {
+                let said = |words: &String| away::sent(words, &self.room);
+                let said: Vec<u8> = earlier.prompts.iter().flat_map(said).collect();
+                seats.extend(open.into_iter().filter(|seat| said.contains(seat)));
+            }
+        }
+        seats
+    }
+
+    fn asks(&self, wish: fn(&str) -> bool, of: impl Fn(&Step) -> bool) -> bool {
         wish(&self.prompt)
             || self.earlier.as_ref().is_some_and(|earlier| {
                 let open = |past: &Past| past.fate == Fate::Open && of(&past.step);
@@ -628,7 +644,11 @@ impl StepsAsk {
             // when it was made, and no answer gets a chair from here.
             cards_fit(earlier.steps.iter().map(|past| &past.step))?;
             let told = Told::of(&earlier.steps, self);
-            if !earlier.steps.iter().all(|past| self.stands(&past.step, &told)) {
+            if !earlier
+                .steps
+                .iter()
+                .all(|past| self.stands(&past.step, &told))
+            {
                 return Err(Fault::List("earlier"));
             }
         }
@@ -762,6 +782,11 @@ fn hold<'a>(steps: impl Iterator<Item = &'a Step> + Clone, ask: &StepsAsk) -> Re
     let whole = Whole::of(steps.clone(), ask);
     cards_fit(steps.clone())?;
     distinct(&whole.freed, MAX_CHAIRS, "seats")?;
+    let sent = if whole.freed.is_empty() {
+        Vec::new()
+    } else {
+        ask.sends_away()
+    };
     let mut once = Vec::new();
     let mut given = [(0, 0); MAX_CHAIRS as usize + 1];
     for step in steps {
@@ -769,7 +794,7 @@ fn hold<'a>(steps: impl Iterator<Item = &'a Step> + Clone, ask: &StepsAsk) -> Re
         match step {
             Step::Begin {} if !ask.asks_to_begin() => return Err(Fault::Range("start")),
             Step::Ready { .. } if !ask.asks_for_ready() => return Err(Fault::Range("ready")),
-            Step::RemovePlayer { seat } if !ask.asks_to_remove(*seat) => {
+            Step::RemovePlayer { seat } if !sent.contains(seat) => {
                 return Err(Fault::Range("remove_player"));
             }
             _ => {}

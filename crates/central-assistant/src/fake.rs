@@ -466,7 +466,9 @@ mod tests {
 
     #[test]
     fn the_fake_sends_away_only_whom_the_words_do() {
-        use central_api::assistant::steps::{Cannot, Chair, GameKind, Picture, Step, StepsAsk, Who};
+        use central_api::assistant::steps::{
+            Cannot, Chair, GameKind, Picture, Step, StepsAsk, Who,
+        };
         let chair = |who, called: Option<&str>| Chair {
             who,
             called: called.map(str::to_owned),

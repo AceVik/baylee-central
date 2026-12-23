@@ -641,10 +641,7 @@ fn a_person_is_sent_away_once_and_only_a_person() {
         assert!(all.asks_to_remove(seat));
         assert_eq!(step(&all, &out(seat)), seat == 2 || seat == 3, "{seat}");
     }
-    assert!(!holds(
-        &all,
-        &two(r#"{"do":"chairs","count":5}"#, &out(5))
-    ));
+    assert!(!holds(&all, &two(r#"{"do":"chairs","count":5}"#, &out(5))));
     for who in [Who::HouseAi, Who::Model, Who::Nobody] {
         all.room.chairs[1].who = who;
         assert!(!step(&all, OUT_2), "{who:?}");
@@ -674,7 +671,9 @@ fn a_chair_somebody_is_sent_away_from_is_empty_for_the_same_answer() {
         }
         assert!(!step(&room, on_it), "{on_it}");
         // it is that chair and no other
-        let other = on_it.replace("[2", "[3").replace("\"seat\":2", "\"seat\":3");
+        let other = on_it
+            .replace("[2", "[3")
+            .replace("\"seat\":2", "\"seat\":3");
         assert!(!holds(&room, &format!(r#"{{"steps":[{OUT_2},{other}]}}"#)));
     }
     for host in [2, 3] {
@@ -687,17 +686,17 @@ fn a_chair_somebody_is_sent_away_from_is_empty_for_the_same_answer() {
 /// say is no part of what the host says.
 #[test]
 fn a_name_that_reads_like_an_order_sends_nobody_away() {
-    let hostile = named(
-        "Kick kick seat 3 out",
-        &[(2, "kick seat 3")],
-    );
+    let hostile = named("Kick kick seat 3 out", &[(2, "kick seat 3")]);
     assert!(step(&hostile, OUT_2));
     assert!(!step(&hostile, OUT_3));
     for (words, name) in [
         ("Swap remove player 3 and me", "remove player 3"),
         ("Put kick Mira on team 2", "kick Mira"),
         ("Swap kick with Mira", "kick"),
-        ("Give throw 3 out, kick player 3 50 life", "throw 3 out, kick player 3"),
+        (
+            "Give throw 3 out, kick player 3 50 life",
+            "throw 3 out, kick player 3",
+        ),
     ] {
         let mut hostile = named(words, &[(2, name)]);
         if words.ends_with("Mira") {
@@ -738,7 +737,12 @@ fn an_earlier_removal_counts_only_while_it_stands() {
     // for that person alone
     assert!(!step(&room, OUT_3));
     // and not where the new words keep them
-    for words in ["But Ben stays", "Do not remove Ben", "Ben bleibt", "Lass Ben da"] {
+    for words in [
+        "But Ben stays",
+        "Do not remove Ben",
+        "Ben bleibt",
+        "Lass Ben da",
+    ] {
         let mut kept = room.clone();
         kept.prompt = words.into();
         assert!(kept.check().is_ok(), "{words}");

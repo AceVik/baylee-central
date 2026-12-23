@@ -48,6 +48,7 @@ pub(in super::super) fn sent(words: &str, room: &Picture) -> Vec<u8> {
                 tongue.holds(tongue.doubts, words) || later.any(|part| tongue.takes_back(part));
         }
         if !doubted {
+            here.retain(|seat| !sentence.repeats(*seat));
             seats.append(&mut here);
         }
     }
@@ -72,7 +73,15 @@ pub(in super::super) fn kept(words: &str, room: &Picture, seat: u8) -> bool {
 
 /// Whether these letters are written without spaces between words.
 const fn unspaced(c: char) -> bool {
-    matches!(c, '\u{3005}' | '\u{3040}'..='\u{30FF}' | '\u{3400}'..='\u{4DBF}' | '\u{4E00}'..='\u{9FFF}' | '\u{AC00}'..='\u{D7AF}' | '\u{F900}'..='\u{FAFF}')
+    matches!(
+        c,
+        '\u{3005}'
+            | '\u{3040}'..='\u{30FF}'
+            | '\u{3400}'..='\u{4DBF}'
+            | '\u{4E00}'..='\u{9FFF}'
+            | '\u{AC00}'..='\u{D7AF}'
+            | '\u{F900}'..='\u{FAFF}'
+    )
 }
 
 /// Whether a word may end between the two.
@@ -91,7 +100,10 @@ fn masked(words: &str, room: &Picture) -> String {
     let people = room.chairs.iter().zip(NAMES);
     let people = people.filter_map(|(chair, name)| Some((chair.called.as_deref()?, name)));
     let things = [&room.decks, &room.ban_lists, &room.models];
-    let things = things.into_iter().flatten().map(|name| (&**name, OTHER));
+    let things = things
+        .into_iter()
+        .flatten()
+        .map(|name| (name.as_str(), OTHER));
     let mut names: Vec<(String, char)> = Vec::new();
     for (name, mark) in people.chain(things) {
         let name = folded(name);
@@ -109,13 +121,13 @@ fn masked(words: &str, room: &Picture) -> String {
     let mut before = None;
     let mut rest = plain.as_str();
     while let Some(next) = rest.chars().next() {
-        let named = names.iter().find_map(|(name, mark)| {
+        let found = names.iter().find_map(|(name, mark)| {
             let left = rest.strip_prefix(name.as_str())?;
             let whole = apart(before, name.chars().next())
                 && apart(name.chars().next_back(), left.chars().next());
             whole.then_some((name, *mark, left))
         });
-        if let Some((name, mark, left)) = named {
+        if let Some((name, mark, left)) = found {
             text.push(mark);
             before = name.chars().next_back();
             rest = left;
@@ -135,6 +147,19 @@ struct Sentence {
     words: String,
     /// Whether it ends as a question.
     asked: bool,
+}
+
+impl Sentence {
+    /// Whether it says more of this person than one request does: "take Ben
+    /// out and put Ben on seat 3". Not where something of theirs is named:
+    /// "Ben's seat".
+    fn repeats(&self, seat: u8) -> bool {
+        let name = usize::from(seat).checked_sub(1);
+        name.and_then(|at| NAMES.get(at)).is_some_and(|name| {
+            let after = self.words.split(*name).skip(1);
+            after.filter(|rest| !rest.starts_with(OTHER)).count() > 1
+        })
+    }
 }
 
 fn sentences(text: &str) -> Vec<Sentence> {
@@ -273,9 +298,9 @@ impl Tongue {
         let spaced = self.spaced;
         words
             .char_indices()
-            .map(|(at, _)| words.split_at(at))
+            .map(move |(at, _)| words.split_at(at))
             .filter(move |(before, rest)| {
-                let within = |c: char| c.is_alphanumeric();
+                let within = char::is_alphanumeric;
                 !(spaced && before.ends_with(within) && rest.starts_with(within))
             })
     }
@@ -332,7 +357,9 @@ impl Tongue {
                     asks |= what == Aside::Asks;
                     rest = left;
                 }
-                let found = self.verb_first(rest).or_else(|| self.verb_last(rest, start))?;
+                let found = self
+                    .verb_first(rest)
+                    .or_else(|| self.verb_last(rest, start))?;
                 (!asked || asks || found.asks).then_some(found.seats)
             })
             .flatten()
@@ -351,13 +378,13 @@ impl Tongue {
             asks |= what == Aside::Asks;
             left = next;
         }
-        let mut list = self.people(left);
-        let mut last = list.last()?;
+        let mut people = self.people(left, NAMES.len());
+        let mut last = people.last()?;
         let mut end = self.end(last.rest);
         if end.is_none() && !last.joined {
-            // "Kick Ben, Mira is the host": Mira is not in the list.
-            list.pop();
-            last = list.last()?;
+            // "Kick Ben, Mira is the host": Mira is none of them.
+            people.pop();
+            last = people.last()?;
             end = self.end(last.rest);
         }
         let end = end?;
@@ -365,7 +392,7 @@ impl Tongue {
         let closed = end.rest.len() != last.rest.len();
         let comma = end.rest.starts_with(',');
         let and = self.eat(&[self.and], end.rest).is_some();
-        let clear = closed || !comma && !and || self.orders(end.rest);
+        let clear = closed || !(comma || and) || self.orders(end.rest);
         // "Remove Ben and my lands" may be about Ben's lands.
         if !(out || end.out) || things && and && !clear {
             return None;
@@ -374,7 +401,7 @@ impl Tongue {
         // together get 30 life".
         let whole = clear || comma && last.joined;
         Some(Request {
-            seats: about(if whole { &list } else { &list[..1] }, things),
+            seats: about(if whole { &people } else { &people[..1] }, things),
             asks: asks || end.asks,
         })
     }
@@ -382,14 +409,15 @@ impl Tongue {
     /// "Ben rauswerfen". A list counts only where nothing stands before it:
     /// "die Karten von Theo, Ben und Mira raus" is about cards.
     fn verb_last(&self, rest: &str, start: Start) -> Option<Request> {
-        let list = self.people(rest);
-        let last = list.last()?;
-        let clear = if list.len() == 1 {
-            start != Start::Joined
-        } else {
-            start == Start::First && last.joined
+        let most = match start {
+            _ if self.after.is_empty() => return None,
+            Start::First => NAMES.len(),
+            Start::Later => 1,
+            Start::Joined => return None,
         };
-        if !clear {
+        let people = self.people(rest, most);
+        let last = people.last()?;
+        if people.len() > 1 && !last.joined {
             return None;
         }
         let mut left = last.rest;
@@ -405,14 +433,17 @@ impl Tongue {
         let things = self.eat(&[self.things], left) == Some(verb);
         let end = self.end(verb)?;
         Some(Request {
-            seats: about(&list, things),
+            seats: about(&people, things),
             asks: asks || end.asks,
         })
     }
 
     fn plea<'a>(&self, rest: &'a str) -> Option<(Aside, &'a str)> {
         let asks = self.eat(&[self.asks], rest).map(|left| (Aside::Asks, left));
-        asks.or_else(|| self.eat(&[self.beside], rest).map(|left| (Aside::Plea, left)))
+        asks.or_else(|| {
+            self.eat(&[self.beside], rest)
+                .map(|left| (Aside::Plea, left))
+        })
     }
 
     fn aside<'a>(&self, rest: &'a str) -> Option<(Aside, &'a str)> {
@@ -453,8 +484,9 @@ impl Tongue {
         self.eat(&orders, self.skip(&[self.then], rest)).is_some()
     }
 
-    /// Everybody named one after another.
-    fn people<'a>(&self, mut rest: &'a str) -> Vec<Named<'a>> {
+    /// Everybody named one after another, and nobody where that is more than
+    /// `most`.
+    fn people<'a>(&self, mut rest: &'a str, most: usize) -> Vec<Named<'a>> {
         let mut all: Vec<Named<'a>> = Vec::new();
         let mut joined = false;
         loop {
@@ -473,6 +505,9 @@ impl Tongue {
             let Some(named) = named else {
                 return all;
             };
+            if all.len() == most {
+                return Vec::new();
+            }
             rest = named.rest;
             all.push(Named { joined, ..named });
             let comma = rest.strip_prefix(',').map(str::trim_start);
@@ -536,7 +571,9 @@ impl Tongue {
 
     fn nouns<'a>(&self, mut rest: &'a str) -> (Nouns, &'a str) {
         let mut nouns = Nouns::default();
-        loop {
+        // As many as "the player on the seat number" and some more, so that
+        // no words take long to read.
+        for _ in 0..8 {
             rest = if let Some(left) = self.eat(&[self.who], rest) {
                 nouns.who = true;
                 left
@@ -551,9 +588,10 @@ impl Tongue {
                 nouns.at = true;
                 left
             } else {
-                return (nouns, rest);
+                break;
             };
         }
+        (nouns, rest)
     }
 
     fn number<'a>(&self, rest: &'a str) -> Option<(u8, &'a str)> {

@@ -176,8 +176,9 @@ pub(crate) fn compose(ask: &StepsAsk, fence: &Fence, rule: &str) -> (String, Str
     (format!("{system}\n\n{rule}"), user)
 }
 
-/// Why the words do not carry `step`, if they do not.
-fn unasked(ask: &StepsAsk, step: &Step) -> Option<Cannot> {
+/// Why the words do not carry `step`, if they do not. `sent` are the seats of
+/// everybody they send away.
+fn unasked(ask: &StepsAsk, sent: &[u8], step: &Step) -> Option<Cannot> {
     Some(match step {
         Step::Begin {} if !ask.asks_to_begin() => Cannot::Start,
         Step::Ready { .. } if !ask.asks_for_ready() => Cannot::Start,
@@ -185,7 +186,7 @@ fn unasked(ask: &StepsAsk, step: &Step) -> Option<Cannot> {
         Step::RemovePlayer { .. } if step.misplaced(&ask.room, &[]).next().is_some() => {
             Cannot::Unclear
         }
-        Step::RemovePlayer { seat } if !ask.asks_to_remove(*seat) => Cannot::RemovePlayer,
+        Step::RemovePlayer { seat } if !sent.contains(seat) => Cannot::RemovePlayer,
         Step::Name { name } if !ask.says(name) => Cannot::Unclear,
         Step::TeamName {
             name: Some(name), ..
@@ -208,8 +209,13 @@ pub(crate) fn read(ask: &StepsAsk, text: &str) -> Option<Steps> {
     }
     let mut why = Vec::new();
     let mut asked = answer.steps;
+    let sent = if freed(&asked).is_empty() {
+        Vec::new()
+    } else {
+        ask.sends_away()
+    };
     asked.retain(|step| {
-        let what = unasked(ask, step);
+        let what = unasked(ask, &sent, step);
         why.extend(what);
         what.is_none()
     });
