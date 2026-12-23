@@ -272,7 +272,7 @@ async fn naming(
 ) {
     sql(
         upper.db,
-        "UPDATE central_identity.accounts SET display_name = 'Pia Fixture' WHERE id = $1",
+        "UPDATE central_identity.accounts SET display_name = 'Pia Fixture', display_name_at = pg_catalog.clock_timestamp() WHERE id = $1",
         vec![Uuid::from_bytes(pia).into()],
     )
     .await;
@@ -701,6 +701,19 @@ async fn finishing(
         Err(Error::Rejected),
         "the house plays it to its end"
     );
+    counting(upper, bot, session, (pia, pia_id), matched).await;
+    matched
+}
+
+/// What a match counts that the house finished: nothing for the AI, and for
+/// the person at most what the cap leaves.
+async fn counting(
+    upper: &Upper<'_>,
+    bot: [u8; 16],
+    session: &Token,
+    (pia, pia_id): (&Token, [u8; 16]),
+    matched: [u8; 16],
+) {
     let before = upper.setup(bot).await.ratings;
     let deck = bound(upper, bot, matched).await;
     let person = Uuid::from_bytes(pia_id);
@@ -746,7 +759,6 @@ async fn finishing(
             .all(|other| commitment(other) != deck || other.exchanges == 0),
         "nothing to learn from the house's game"
     );
-    matched
 }
 
 /// The same fault is one report, however often and by whoever it is seen,

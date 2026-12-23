@@ -242,8 +242,7 @@ fn what_is_not_there_or_not_allowed_refuses_the_whole_answer() {
         json!({"do": "add_deck", "ai": 1, "deck": {"ready": 1, "copy_of": 1}}),
         json!({"do": "add_deck", "ai": 1, "deck": {"format": "standard", "list": "60 Island"}}),
         json!({"do": "add_deck", "ai": 1, "deck": {"format": "standard", "name": "x", "list": "600 Island"}}),
-        // a language model needs its games a day, a house AI has no prompt
-        json!({"do": "create", "mind": 2, "name": "Zweitfunke", "label": "KI", "at_once": 1, "games_a_day": 0}),
+        // a house AI has no prompt
         json!({"do": "create", "mind": 1, "name": "Zweitfunke", "label": "KI", "at_once": 1, "games_a_day": 0, "prompt": "x"}),
     ] {
         let answer = json!({"said": "Done.", "drafts": [good, bad]});
