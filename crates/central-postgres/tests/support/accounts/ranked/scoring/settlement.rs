@@ -9,7 +9,14 @@ use sea_orm::{ConnectionTrait, TransactionTrait};
 use std::time::Duration;
 
 pub(super) async fn run(table: &Table<'_>) {
-    at_once(table).await;
+    // A list with a record, whose second result would overwrite the first, and
+    // one neither match has registered yet.
+    at_once(table, entries(0)).await;
+    let new = PoolEntry {
+        card: [31; 32],
+        copies: 60,
+    };
+    at_once(table, vec![new]).await;
     after_the_season(table).await;
 }
 
@@ -31,20 +38,13 @@ async fn games(table: &Table<'_>, seat: usize) -> [i32; 2] {
     [field(&row, "pilot"), field(&row, "decks")]
 }
 
-/// Two matches of the same accounts settle at once, with a list neither has
-/// played. Both count, and the list is registered once. (An AI may play
-/// several matches at a time.)
-async fn at_once(table: &Table<'_>) {
-    let new = || {
-        vec![PoolEntry {
-            card: [31; 32],
-            copies: 60,
-        }]
-    };
+/// Two matches of the same accounts settle at once. Both count, and a new list
+/// is registered once. (An AI may play several matches at a time.)
+async fn at_once(table: &Table<'_>, list: Vec<PoolEntry>) {
     let before = [games(table, 0).await, games(table, 1).await];
     let running = [
-        table.start([new(), entries(0)]).await,
-        table.start([new(), entries(0)]).await,
+        table.start([list.clone(), entries(0)]).await,
+        table.start([list, entries(0)]).await,
     ];
     // Hold both at their first receipt, so that neither can commit before the
     // other has read what it needs.
@@ -85,16 +85,57 @@ async fn standing(store: &AccountStore, account: Uuid) -> api::Standing {
         .unwrap()
 }
 
+/// The account's row on the running season's board of players.
+async fn on_the_board(store: &AccountStore, account: Uuid) -> api::Standing {
+    let mut found = Vec::new();
+    for league in [
+        api::League::Paper,
+        api::League::Wood,
+        api::League::Iron,
+        api::League::Bronze,
+        api::League::Silver,
+        api::League::Gold,
+    ] {
+        let request = api::Request::Board {
+            season: None,
+            format: api::Format::Commander,
+            track: api::Track::Player,
+            league,
+            division: None,
+            after: None,
+            players: api::ai::BoardPlayers::Everyone,
+        };
+        let Response::Board { entries, .. } = store
+            .ranked(None, request)
+            .await
+            .expect("one account's figures never close the board to everyone")
+        else {
+            panic!("expected a board")
+        };
+        let rows = entries
+            .into_iter()
+            .filter(|row| row.account == *account.as_bytes());
+        found.extend(rows.map(|row| row.standing));
+    }
+    assert_eq!(found.len(), 1);
+    found.remove(0)
+}
+
 /// A match that ends after its account has already played in the next season
 /// counts there. Counted in the season it began in, the closed season had
-/// more results than the running one, and the running one's figures (career
-/// less the season before) fell below zero.
+/// more results than the running one. The profile then showed no game of the
+/// running season, and the board, whose figures are the career less the season
+/// before, fell below zero and answered nobody.
 async fn after_the_season(table: &Table<'_>) {
     let late = table.start([entries(0), entries(0)]).await;
     next_season(table.db, "Scoring era three").await;
     table.play([entries(0), entries(0)], Outcome::Draw).await;
     let career = standing(table.store, table.accounts[0]).await.career.games;
     table.finish(late, Outcome::FirstWins).await;
+    assert_eq!(
+        on_the_board(table.store, table.accounts[0]).await,
+        standing(table.store, table.accounts[0]).await
+    );
     let now = standing(table.store, table.accounts[0]).await;
     assert_eq!((now.games, now.wins, now.draws), (2, 1, 1));
     assert_eq!(now.career.games, career + 1);
