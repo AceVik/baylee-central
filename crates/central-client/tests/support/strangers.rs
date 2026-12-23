@@ -165,6 +165,12 @@ fn vouching() -> Vec<Request> {
             gateway: "http://127.0.0.1:28766".into(),
             purpose: GatewayPurpose::Admit,
         },
+        Request::GatewayActToken {
+            gateway: "http://127.0.0.1:28766".into(),
+            act: central_api::wire::GatewayAct::Close,
+            // Well formed, so that the bearer and nothing else is what is refused.
+            game: super::GAME,
+        },
         Request::RegisterInvalidate {
             path: "/auth/central/invalidate".into(),
         },

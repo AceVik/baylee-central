@@ -296,6 +296,11 @@ mod tests {
                 gateway: String::new(),
                 purpose: GatewayPurpose::Admit,
             },
+            Request::GatewayActToken {
+                gateway: String::new(),
+                act: central_api::wire::GatewayAct::Close,
+                game: [0; 16],
+            },
             Request::GatewayRevocations { after: 0 },
         ] {
             assert!(!web_play(&request));

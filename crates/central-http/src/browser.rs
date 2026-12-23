@@ -1505,6 +1505,11 @@ mod tests {
                 gateway: central_api::OFFICIAL_ORIGIN.into(),
                 purpose: GatewayPurpose::Admit,
             },
+            Request::GatewayActToken {
+                gateway: central_api::OFFICIAL_ORIGIN.into(),
+                act: central_api::wire::GatewayAct::Close,
+                game: [0; 16],
+            },
             Request::LegacyReserve {
                 legacy_id: "x".into(),
                 username: "synthetic".into(),

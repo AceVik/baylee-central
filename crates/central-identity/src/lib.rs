@@ -259,6 +259,8 @@ pub fn browser_operation(request: &Request) -> bool {
         | Request::ConfirmRestore { .. }
         | Request::LegacyStatus { .. }
         | Request::GatewayToken { .. }
+        // an administrator's act at a gateway is the game client's alone
+        | Request::GatewayActToken { .. }
         | Request::RankedToken { .. }
         | Request::RegisterInvalidate { .. }
         | Request::GatewayRevocations { .. }
@@ -1250,6 +1252,11 @@ mod tests {
                 gateway: "https://gateway.invalid".into(),
                 purpose: GatewayPurpose::Admit,
             },
+            Request::GatewayActToken {
+                gateway: "https://gateway.invalid".into(),
+                act: central_api::wire::GatewayAct::Close,
+                game: [0; 16],
+            },
             Request::RegisterInvalidate {
                 path: "/auth/central/invalidate".into(),
             },
@@ -1365,7 +1372,7 @@ mod tests {
                 text[start..].split('"').next().unwrap().to_owned()
             })
             .collect();
-        assert_eq!(named.len(), 86, "every operation is in one of the lists");
+        assert_eq!(named.len(), 87, "every operation is in one of the lists");
     }
 
     /// Every operation is decided for an AI account's session

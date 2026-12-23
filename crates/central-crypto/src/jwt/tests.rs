@@ -37,6 +37,25 @@ fn gateway_claims() -> GatewayClaims {
         legacy_id: None,
         legacy_deck_source: None,
         terms: None,
+        act: None,
+    }
+}
+
+const GAME: [u8; 16] = [1, 0x9a, 0, 0, 0, 0, 0x70, 0, 0x80, 0, 0, 0, 0, 0, 0, 2];
+const MATCH: [u8; 16] = [1, 0x9a, 0, 0, 0, 0, 0x70, 0, 0x80, 0, 0, 0, 0, 0, 0, 3];
+
+/// An administrator's act on [`GAME`].
+fn act_claims() -> GatewayClaims {
+    GatewayClaims {
+        exp: NOW + GATEWAY_ACT_SECONDS,
+        purpose: Purpose::AdminAct,
+        name: None,
+        tag: None,
+        act: Some(ActClaim {
+            act: Act::Close,
+            game: GAME,
+        }),
+        ..gateway_claims()
     }
 }
 
@@ -86,6 +105,190 @@ fn only_the_ranked_purpose_can_bind_an_assigned_match() {
     assert_eq!(signing.sign(&claims).err(), Some(JwtError::Claims));
     claims.ranked_match = None;
     assert_eq!(signing.sign(&claims).err(), Some(JwtError::Claims));
+}
+
+#[test]
+fn a_token_for_one_act_names_the_act_and_the_game() {
+    let key = key(1);
+    for act in [Act::Close, Act::Watch] {
+        for ranked_match in [None, Some(MATCH)] {
+            let mut claims = act_claims();
+            claims.act = Some(ActClaim { act, game: GAME });
+            claims.ranked_match = ranked_match;
+            let token = key.sign(&claims).unwrap();
+            let read: GatewayClaims = verify(&token, &keys(&key), AT_GATEWAY).unwrap();
+            assert!(read.purpose == Purpose::AdminAct);
+            assert!(read.act == Some(ActClaim { act, game: GAME }));
+            assert_eq!(read.ranked_match, ranked_match);
+            assert_eq!(read.sid, SID);
+        }
+    }
+    let payload = serde_json::to_string(&act_claims()).unwrap();
+    assert!(payload.contains(r#""purpose":"admin_act""#));
+    assert!(payload.contains(r#""act":{"act":"close","game":[1,154,"#));
+}
+
+/// Signs what this module's signer refuses, and says what a verifier makes of it.
+fn read_unchecked(claims: &GatewayClaims) -> Option<JwtError> {
+    let key = key(1);
+    let header = format!(
+        r#"{{"alg":"EdDSA","typ":"baylee-gateway+jwt","kid":"{}"}}"#,
+        key.public().kid()
+    );
+    let payload = serde_json::to_string(claims).unwrap();
+    verify::<GatewayClaims>(&forged(&key, &header, &payload), &keys(&key), AT_GATEWAY).err()
+}
+
+#[test]
+fn neither_the_signer_nor_a_verifier_takes_a_malformed_act() {
+    assert_eq!(read_unchecked(&act_claims()), None);
+    let with = |change: fn(&mut GatewayClaims)| {
+        let mut claims = act_claims();
+        change(&mut claims);
+        claims
+    };
+    let act = Some(ActClaim {
+        act: Act::Close,
+        game: GAME,
+    });
+    let ranked = |act| GatewayClaims {
+        purpose: Purpose::Ranked,
+        ranked_match: Some(MATCH),
+        name: None,
+        tag: None,
+        act,
+        ..gateway_claims()
+    };
+    assert_eq!(read_unchecked(&ranked(None)), None);
+    for (why, claims) in [
+        ("no act", with(|c| c.act = None)),
+        ("no game", with(|c| c.act.as_mut().unwrap().game = [0; 16])),
+        (
+            "a game of another version",
+            with(|c| c.act.as_mut().unwrap().game[6] = 0x40),
+        ),
+        (
+            "a game of another variant",
+            with(|c| c.act.as_mut().unwrap().game[8] = 0xc0),
+        ),
+        ("no match", with(|c| c.ranked_match = Some([0; 16]))),
+        ("a generation", with(|c| c.ranked_generation = Some(1))),
+        (
+            "a match's generation",
+            with(|c| {
+                c.ranked_match = Some(MATCH);
+                c.ranked_generation = Some(1);
+            }),
+        ),
+        ("a name", with(|c| c.name = Some("Ace".into()))),
+        ("a tag", with(|c| c.tag = Some(7))),
+        ("an old id", with(|c| c.legacy_id = Some("old".into()))),
+        (
+            "an old id's decks",
+            with(|c| {
+                c.legacy_id = Some("old".into());
+                c.legacy_deck_source = Some([1; 32]);
+            }),
+        ),
+        (
+            "terms",
+            with(|c| {
+                c.terms = Some(TermsClaim {
+                    version: "release".into(),
+                    digest: "00".repeat(32),
+                });
+            }),
+        ),
+        (
+            "a second too long",
+            with(|c| c.exp = NOW + GATEWAY_ACT_SECONDS + 1),
+        ),
+        // And no session's token carries an act, nor is one made of an act's.
+        (
+            "to play",
+            GatewayClaims {
+                act,
+                ..gateway_claims()
+            },
+        ),
+        (
+            "to administer",
+            GatewayClaims {
+                purpose: Purpose::Admin,
+                act,
+                ..gateway_claims()
+            },
+        ),
+        ("for a ranked seat", ranked(act)),
+        ("an act to play", with(|c| c.purpose = Purpose::Admit)),
+        ("an act to administer", with(|c| c.purpose = Purpose::Admin)),
+        (
+            "an act for a ranked seat",
+            with(|c| {
+                c.purpose = Purpose::Ranked;
+                c.ranked_match = Some(MATCH);
+            }),
+        ),
+    ] {
+        assert_eq!(key(1).sign(&claims).err(), Some(JwtError::Claims), "{why}");
+        assert_eq!(read_unchecked(&claims), Some(JwtError::Claims), "{why}");
+    }
+}
+
+#[test]
+fn an_act_is_read_strictly() {
+    let key = key(1);
+    let header = format!(
+        r#"{{"alg":"EdDSA","typ":"baylee-gateway+jwt","kid":"{}"}}"#,
+        key.public().kid()
+    );
+    let payload = serde_json::to_string(&act_claims()).unwrap();
+    let act = r#""act":{"act":"close","#;
+    assert!(payload.contains(act));
+    for changed in [
+        payload.replace(act, r#""act":{"act":"close","seat":1,"#),
+        payload.replace(act, r#""act":{"act":"close","act":"watch","#),
+        payload.replace(act, r#""act":{"act":"admit","#),
+        payload.replace(act, r#""act":{"#),
+        payload.replace(act, r#""act":{"act":["close","watch"],"#),
+        payload.replace("admin_act", "admin-act"),
+    ] {
+        assert_ne!(changed, payload);
+        assert_eq!(
+            refusal::<GatewayClaims>(&forged(&key, &header, &changed), &keys(&key), AT_GATEWAY),
+            JwtError::Claims,
+            "{changed}"
+        );
+    }
+}
+
+/// A gateway built before the acts refuses such a token twice over, by the purpose and by
+/// the claim it does not know, and reads every other token as before.
+#[test]
+fn an_older_gateway_refuses_an_act_and_reads_the_rest() {
+    #[derive(serde::Deserialize)]
+    #[serde(rename_all = "snake_case")]
+    enum Before {
+        Admit,
+        Admin,
+        #[serde(rename = "ranked_seat")]
+        Ranked,
+    }
+    for known in ["admit", "admin", "ranked_seat"] {
+        let read: Before = serde_json::from_str(&format!("\"{known}\"")).unwrap();
+        assert!(matches!(
+            (known, read),
+            ("admit", Before::Admit) | ("admin", Before::Admin) | ("ranked_seat", Before::Ranked)
+        ));
+    }
+    let purpose = serde_json::to_string(&Purpose::AdminAct).unwrap();
+    assert!(serde_json::from_str::<Before>(&purpose).is_err());
+    let claims = |claims: &GatewayClaims| {
+        let value = serde_json::to_value(claims).unwrap();
+        value.as_object().unwrap().contains_key("act")
+    };
+    assert!(claims(&act_claims()));
+    assert!(!claims(&gateway_claims()), "no other token carries it");
 }
 
 fn revocation_claims() -> RevocationClaims {

@@ -272,6 +272,34 @@ impl Session {
         }
     }
 
+    /// Ask for a token for one act on one game at a gateway this session administers. A
+    /// token of purpose `admin` for that gateway comes first: this one names the same
+    /// session there and opens none. The answer is the token and its absolute expiry in
+    /// Unix seconds, a minute ahead at most; hand it to that gateway and to no one else.
+    ///
+    /// # Errors
+    /// Rejects unconfirmed restoration, a gateway this session does not administer, expiry
+    /// or transport failure; `Conflict` for a game of the asker's own ranked match.
+    pub fn gateway_act_token(
+        &self,
+        transport: &impl Transport,
+        gateway: String,
+        act: central_api::wire::GatewayAct,
+        game: [u8; 16],
+    ) -> Result<(SignedToken, i64), Error> {
+        self.same_endpoint(transport)?;
+        if !self.confirmed {
+            return Err(Error::Rejected);
+        }
+        match transport.exchange(
+            &Request::GatewayActToken { gateway, act, game },
+            Some((&self.token).into()),
+        )? {
+            Response::GatewayToken { token, expires_at } => Ok((token, expires_at)),
+            _ => Err(Error::Rejected),
+        }
+    }
+
     /// Obtain scoped identity access after restoration. Only the returned trusted
     /// Tower origin may receive this credential; it is not a Central session.
     /// # Errors

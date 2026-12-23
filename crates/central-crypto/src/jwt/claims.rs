@@ -1,6 +1,6 @@
 //! What each token says. Every type refuses unknown and duplicate fields, and none
 //! implements `Debug`, so that no claim set reaches a log by accident.
-use super::{Kind, MAX_SIDS};
+use super::{GATEWAY_ACT_SECONDS, Kind, MAX_SIDS};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use zeroize::{Zeroize, ZeroizeOnDrop};
 
@@ -67,6 +67,29 @@ pub enum Purpose {
     /// identity-bearing ranked token has a distinct, unrecognized wire value.
     #[serde(rename = "ranked_seat")]
     Ranked,
+    /// One act of an administrator on one game, which [`GatewayClaims::act`] names. It
+    /// opens and renews no session.
+    AdminAct,
+}
+
+/// What an administrator does to a running game.
+#[derive(Clone, Copy, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Act {
+    /// End it.
+    Close,
+    /// Follow it unseen.
+    Watch,
+}
+
+/// The one act a token of [`Purpose::AdminAct`] is for.
+#[derive(Clone, Copy, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ActClaim {
+    /// What is done.
+    pub act: Act,
+    /// The `UUIDv7` of the one game at this gateway it is done to.
+    pub game: [u8; 16],
 }
 
 /// The gateway's terms an account accepted last.
@@ -144,7 +167,8 @@ pub struct GatewayClaims {
     pub exp: i64,
     /// What the token admits to.
     pub purpose: Purpose,
-    /// Central's match ID. Required for a ranked seat and absent for every other purpose.
+    /// Central's match ID. Required for a ranked seat. With an administrator's act it is
+    /// there exactly when the game is that ranked match's. Absent for every other purpose.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ranked_match: Option<[u8; 16]>,
     /// Leadership term of a mirrored ranked match. Single-host grants omit it.
@@ -165,6 +189,15 @@ pub struct GatewayClaims {
     /// This gateway's terms the account accepted last.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub terms: Option<TermsClaim>,
+    /// The one act on one game. Required for [`Purpose::AdminAct`] and absent for every
+    /// other purpose.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub act: Option<ActClaim>,
+}
+
+/// The version and variant bits of a `UUIDv7`.
+const fn uuid_v7(id: [u8; 16]) -> bool {
+    id[6] >> 4 == 7 && id[8] >> 6 == 2
 }
 
 impl GatewayClaims {
@@ -177,6 +210,15 @@ impl GatewayClaims {
             *byte = u8::from_str_radix(digits.get(index * 2..index * 2 + 2)?, 16).ok()?;
         }
         (digits.len() == 32).then_some(bytes)
+    }
+
+    /// Nothing in the token says who the subject is beyond `sub`.
+    const fn names_nobody(&self) -> bool {
+        self.name.is_none()
+            && self.tag.is_none()
+            && self.legacy_id.is_none()
+            && self.legacy_deck_source.is_none()
+            && self.terms.is_none()
     }
 }
 
@@ -203,19 +245,23 @@ impl Claims for GatewayClaims {
                 .ranked_generation
                 .is_none_or(|term| self.purpose == Purpose::Ranked && term > 0)
             && (self.legacy_deck_source.is_none() || self.legacy_id.is_some())
-            && match (self.purpose, self.ranked_match) {
-                (Purpose::Ranked, Some(id)) => {
-                    id[6] >> 4 == 7
-                        && id[8] >> 6 == 2
+            && match (self.purpose, self.ranked_match, self.act) {
+                (Purpose::Ranked, Some(id), None) => {
+                    uuid_v7(id)
                         && self.sub.as_bytes()[14] == b'7'
                         && matches!(self.sub.as_bytes()[19], b'8' | b'9' | b'a' | b'b')
-                        && self.name.is_none()
-                        && self.tag.is_none()
-                        && self.legacy_id.is_none()
-                        && self.legacy_deck_source.is_none()
-                        && self.terms.is_none()
+                        && self.names_nobody()
                 }
-                (Purpose::Admit | Purpose::Admin, None) => true,
+                (Purpose::AdminAct, matched, Some(act)) => {
+                    uuid_v7(act.game)
+                        && matched.is_none_or(uuid_v7)
+                        && self.names_nobody()
+                        && self
+                            .exp
+                            .checked_sub(self.iat)
+                            .is_some_and(|life| life <= GATEWAY_ACT_SECONDS)
+                }
+                (Purpose::Admit | Purpose::Admin, None, None) => true,
                 _ => false,
             }
             && self

@@ -744,6 +744,14 @@ fn outside(browser: &Browser, bridge: &Token, cookie: &Token) {
             },
             cookie,
         ),
+        (
+            Request::GatewayActToken {
+                gateway: GATEWAY.into(),
+                act: central_api::wire::GatewayAct::Close,
+                game: super::GAME,
+            },
+            cookie,
+        ),
         // (a gateway's terms are accepted here since 19.12.2026, for one a browser may
         // be sent to: `web_play.rs`)
         (

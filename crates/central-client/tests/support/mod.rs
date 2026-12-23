@@ -60,6 +60,9 @@ pub(super) fn administration(
     assistant_settings::run(http, browser, bridge, runtime, operator);
 }
 
+/// A game's well-formed id, which no gateway of the suite runs.
+pub(crate) const GAME: [u8; 16] = [1, 0x9a, 0, 0, 0, 0, 0x70, 0, 0x80, 0, 0, 0, 0, 0, 0, 1];
+
 pub(super) fn config(user: &str, password: &str) -> DevConfig {
     assert_eq!(
         std::env::var("CENTRAL_TEST_FIXTURE").unwrap(),

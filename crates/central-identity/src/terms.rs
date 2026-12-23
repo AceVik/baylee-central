@@ -117,6 +117,7 @@ pub(super) fn needs_acceptance(request: &Request) -> bool {
             | Request::RegisterGateway { .. }
             | Request::SetGatewayAdmins { .. }
             | Request::GatewayToken { .. }
+            | Request::GatewayActToken { .. }
             | Request::RankedToken { .. }
             | Request::TowerToken {}
             | Request::SetRecovery { .. }
@@ -327,6 +328,11 @@ mod tests {
         assert!(needs_acceptance(&Request::GatewayToken {
             gateway: "https://gateway.invalid".into(),
             purpose: central_api::wire::GatewayPurpose::Admit,
+        }));
+        assert!(needs_acceptance(&Request::GatewayActToken {
+            gateway: "https://gateway.invalid".into(),
+            act: central_api::wire::GatewayAct::Watch,
+            game: [0; 16],
         }));
         assert!(needs_acceptance(&Request::SetRecovery {
             recovery: vec![1; 73]

@@ -139,6 +139,7 @@ pub const fn credential_operation(request: &Request) -> bool {
         | Request::WriteDocument { .. }
         | Request::ConfirmRestore { .. }
         | Request::GatewayToken { .. }
+        | Request::GatewayActToken { .. }
         | Request::RankedToken { .. }
         | Request::Logout
         | Request::Terms
@@ -359,6 +360,7 @@ impl IdentityService {
                 version: terms.version,
                 digest: hex(&terms.digest),
             }),
+            act: None,
         };
         let token = signed(
             self.tokens
@@ -509,6 +511,11 @@ mod tests {
             Request::GatewayToken {
                 gateway: "https://gateway.invalid".into(),
                 purpose: GatewayPurpose::Admit,
+            },
+            Request::GatewayActToken {
+                gateway: "https://gateway.invalid".into(),
+                act: central_api::wire::GatewayAct::Close,
+                game: [0; 16],
             },
             Request::FriendInviteInfo {
                 code: "AAAAAAAAAAAAAAAAAAAAAA".into(),

@@ -222,6 +222,7 @@ impl IdentityService {
             | Request::PublicPopulation {}
             | Request::SetGatewayAdmins { .. }
             | Request::GatewayToken { .. }
+            | Request::GatewayActToken { .. }
             | Request::RankedToken { .. }
             | Request::RegisterInvalidate { .. }
             | Request::GatewayRevocations { .. }
