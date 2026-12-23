@@ -8,7 +8,9 @@ use central_api::picture::{
     BlockChoice, PictureDecision, PictureReason, PictureReportState, TaggedPicture, UploadBlock,
 };
 use central_api::social::{SocialRequest as Request, SocialResponse as Response};
-use central_postgres::pictures::{Encoding, PictureFiles, UPLOADS_PER_DAY, UPLOADS_PER_HOUR};
+use central_postgres::pictures::{
+    Encoding, OwnPicture, PictureFiles, UPLOADS_PER_DAY, UPLOADS_PER_HOUR,
+};
 use central_postgres::{Session, appoint_admin, sweep};
 use sea_orm::{ConnectionTrait, DatabaseConnection};
 
@@ -51,7 +53,7 @@ async fn set(
     let (avif, png, sha) = pair(n);
     store
         .set_picture(
-            cookie,
+            Session::Browser(cookie),
             account.account,
             [key; 16],
             PictureFiles {
@@ -160,12 +162,27 @@ pub(super) async fn run(store: &AccountStore, operator: &DatabaseConnection, key
 /// Set, replace, remove: a new key each time, the old one finds nothing.
 async fn pictures(store: &AccountStore, people: &People) {
     let (owner, cookie) = &people.owner;
-    let admission = store.picture_admission(cookie).await.unwrap();
+    let admission = store
+        .picture_admission(Session::Browser(cookie))
+        .await
+        .unwrap();
     assert_eq!(admission.account, owner.account);
     assert_eq!((admission.block, admission.room), (None, true));
-    assert!(store.my_picture(cookie).await.unwrap().picture.is_none());
+    assert!(
+        store
+            .my_picture(Session::Browser(cookie))
+            .await
+            .unwrap()
+            .picture
+            .is_none()
+    );
     set(store, cookie, *owner, 1, 10).await.unwrap();
-    let mine = store.my_picture(cookie).await.unwrap().picture.unwrap();
+    let mine = store
+        .my_picture(Session::Browser(cookie))
+        .await
+        .unwrap()
+        .picture
+        .unwrap();
     assert_eq!(
         (mine.key, mine.side, mine.avif_bytes, mine.png_bytes),
         ([1; 16], 256, 100, 200)
@@ -204,11 +221,14 @@ async fn pictures(store: &AccountStore, people: &People) {
     );
     let stranger = Token::generate().unwrap();
     assert_eq!(
-        store.picture_admission(&stranger).await.err(),
+        store
+            .picture_admission(Session::Browser(&stranger))
+            .await
+            .err(),
         Some(Error::Rejected)
     );
     assert_eq!(
-        store.my_picture(&stranger).await.err(),
+        store.my_picture(Session::Browser(&stranger)).await.err(),
         Some(Error::Rejected)
     );
     assert_eq!(
@@ -220,12 +240,25 @@ async fn pictures(store: &AccountStore, people: &People) {
         "a still has no sequence"
     );
     moving(store, cookie, *owner).await;
-    store.remove_picture(cookie).await.unwrap();
+    store
+        .remove_picture(Session::Browser(cookie))
+        .await
+        .unwrap();
     for (key, encoding) in [([2; 16], Encoding::Avif), ([11; 16], Encoding::Sequence)] {
         assert_eq!(store.picture_bytes(key, encoding).await.unwrap(), None);
     }
-    assert!(store.my_picture(cookie).await.unwrap().picture.is_none());
-    store.remove_picture(cookie).await.unwrap();
+    assert!(
+        store
+            .my_picture(Session::Browser(cookie))
+            .await
+            .unwrap()
+            .picture
+            .is_none()
+    );
+    store
+        .remove_picture(Session::Browser(cookie))
+        .await
+        .unwrap();
     set(store, cookie, *owner, 4, 40).await.unwrap();
 }
 
@@ -235,7 +268,7 @@ async fn moving(store: &AccountStore, cookie: &Token, owner: Identity) {
     let sequence = vec![0x5e; 300];
     store
         .set_picture(
-            cookie,
+            Session::Browser(cookie),
             owner.account,
             [11; 16],
             PictureFiles {
@@ -247,7 +280,12 @@ async fn moving(store: &AccountStore, cookie: &Token, owner: Identity) {
         )
         .await
         .unwrap();
-    let mine = store.my_picture(cookie).await.unwrap().picture.unwrap();
+    let mine = store
+        .my_picture(Session::Browser(cookie))
+        .await
+        .unwrap()
+        .picture
+        .unwrap();
     assert_eq!((mine.key, mine.sequence_bytes), ([11; 16], Some(300)));
     assert_eq!(
         store
@@ -265,7 +303,13 @@ async fn budget(store: &AccountStore, operator: &DatabaseConnection, people: &Pe
         store.charge_picture(viewer.account).await.unwrap();
     }
     assert_eq!(store.charge_picture(viewer.account).await, Err(Error::Busy));
-    assert!(!store.picture_admission(cookie).await.unwrap().room);
+    assert!(
+        !store
+            .picture_admission(Session::Browser(cookie))
+            .await
+            .unwrap()
+            .room
+    );
     let id = uuid(*viewer);
     operator
         .execute_unprepared(&format!(
@@ -274,7 +318,13 @@ async fn budget(store: &AccountStore, operator: &DatabaseConnection, people: &Pe
         ))
         .await
         .unwrap();
-    assert!(store.picture_admission(cookie).await.unwrap().room);
+    assert!(
+        store
+            .picture_admission(Session::Browser(cookie))
+            .await
+            .unwrap()
+            .room
+    );
     store.charge_picture(viewer.account).await.unwrap();
     operator
         .execute_unprepared(&format!(
@@ -284,7 +334,13 @@ async fn budget(store: &AccountStore, operator: &DatabaseConnection, people: &Pe
         .await
         .unwrap();
     assert_eq!(store.charge_picture(viewer.account).await, Err(Error::Busy));
-    assert!(!store.picture_admission(cookie).await.unwrap().room);
+    assert!(
+        !store
+            .picture_admission(Session::Browser(cookie))
+            .await
+            .unwrap()
+            .room
+    );
     operator
         .execute_unprepared(&format!(
             "UPDATE central_identity.picture_budgets SET day_start = day_start - interval '25 hours'
@@ -522,7 +578,14 @@ async fn reports(store: &AccountStore, operator: &DatabaseConnection, people: &P
     );
     assert_eq!(filed[0].note.as_deref(), Some("Synthetic note."));
     // the reported person never learns of a report
-    assert!(store.my_picture(owner).await.unwrap().notice.is_none());
+    assert!(
+        store
+            .my_picture(Session::Browser(owner))
+            .await
+            .unwrap()
+            .notice
+            .is_none()
+    );
     // twenty an hour from one reporter
     operator
         .execute_unprepared(&format!(
@@ -667,7 +730,7 @@ async fn removal(
         store.picture_bytes([4; 16], Encoding::Avif).await.unwrap(),
         None
     );
-    let own = store.my_picture(owner).await.unwrap();
+    let own = store.my_picture(Session::Browser(owner)).await.unwrap();
     assert!(own.picture.is_none());
     let notice = own.notice.unwrap();
     assert_eq!(
@@ -706,7 +769,7 @@ async fn removal(
     );
     assert!(
         store
-            .picture_admission(owner)
+            .picture_admission(Session::Browser(owner))
             .await
             .unwrap()
             .block
@@ -720,6 +783,10 @@ async fn removal(
 
 /// A block until lifted, then lifted; a replaced picture's open reports are
 /// gone.
+async fn own(store: &AccountStore, owner: &Token) -> OwnPicture {
+    store.my_picture(Session::Browser(owner)).await.unwrap()
+}
+
 async fn blocks(
     store: &AccountStore,
     operator: &DatabaseConnection,
@@ -743,7 +810,7 @@ async fn blocks(
         .unwrap();
     set(store, owner, *owner_id, 7, 70).await.unwrap();
     assert!(
-        store.my_picture(owner).await.unwrap().notice.is_none(),
+        own(store, owner).await.notice.is_none(),
         "a new picture ends the notice"
     );
     store
@@ -751,14 +818,14 @@ async fn blocks(
         .await
         .unwrap();
     assert_eq!(
-        store.my_picture(owner).await.unwrap().block,
+        own(store, owner).await.block,
         Some(UploadBlock::UntilLifted)
     );
     store
         .lift_picture_block(moderator, owner_id.account)
         .await
         .unwrap();
-    assert_eq!(store.my_picture(owner).await.unwrap().block, None);
+    assert_eq!(own(store, owner).await.block, None);
     assert_eq!(count(operator, &audit("picture.unblocked")).await, 1);
     let case = store
         .admin_picture_case(moderator, owner_id.account)
@@ -816,7 +883,7 @@ async fn blocks(
         .decide_picture(moderator, owner_id.account, [120; 32], &unreported)
         .await
         .unwrap();
-    assert!(store.my_picture(owner).await.unwrap().picture.is_none());
+    assert!(own(store, owner).await.picture.is_none());
     assert_eq!(count(operator, &audit("picture.removed")).await, 3);
 }
 

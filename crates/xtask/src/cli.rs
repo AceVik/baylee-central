@@ -74,7 +74,7 @@ tasks:
   gate [--client]               fmt, policy, clippy, tests, doc tests, release build;
                                 --client: only the client's crates, no release build
   policy [--compiler-probe]     the code policy: unsafe, native sources, links, dependencies
-  postgres [--exercise-failure | --store-only | --advent-only | --tower-only | --tower-access-only | --tower-awards-only | --web-play-only] the PostgreSQL integration fixture (needs Docker and OpenSSL)
+  postgres [--exercise-failure | --store-only | --advent-only | --tower-only | --tower-access-only | --tower-awards-only | --web-play-only | --ai-only] the PostgreSQL integration fixture (needs Docker and OpenSSL)
   smoke [--exercise-failure]    the development listener smoke test (build --release first)
   secrets                       the secret scan of the tree and the full history (pinned gitleaks)
   wasm [--check]                the website's WebAssembly crypto and glue (crates/central-web/crypto)
@@ -264,6 +264,10 @@ pub fn parse(args: &[String]) -> Result<Task> {
         ("postgres", Some("--web-play-only")) => Ok(Task::Postgres {
             exercise_failure: false,
             scope: postgres::Scope::WebPlay,
+        }),
+        ("postgres", Some("--ai-only")) => Ok(Task::Postgres {
+            exercise_failure: false,
+            scope: postgres::Scope::AiPlayers,
         }),
         ("postgres", Some("--store-only")) => Ok(Task::Postgres {
             exercise_failure: false,

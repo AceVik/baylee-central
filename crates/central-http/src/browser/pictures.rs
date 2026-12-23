@@ -39,7 +39,7 @@ use std::{
 };
 
 /// How long an upload's body may take, its pace held throughout.
-pub(super) const BODY_TIME: Duration = Duration::from_secs(20);
+pub(crate) const BODY_TIME: Duration = Duration::from_secs(20);
 /// An upload from its headers to its answer: the body, the worker's own
 /// time (`central_picture::TIME`, an animation's encoding included) and
 /// the store.
@@ -60,7 +60,7 @@ pub(super) const READS_PER_MINUTE: u32 = 600;
 pub(super) const CACHE: &str = "private, max-age=3600";
 
 /// An upload's format, from its `Content-Type`: exactly one value naming one.
-fn format(headers: &HeaderMap) -> Option<Format> {
+pub(crate) fn format(headers: &HeaderMap) -> Option<Format> {
     let mut values = headers.get_all(header::CONTENT_TYPE).iter();
     let value = values.next()?.to_str().ok()?;
     if values.next().is_some() {
@@ -98,7 +98,7 @@ fn permitted(parts: &Parts, site: &super::BrowserOrigin) -> bool {
 }
 
 /// The announced length: exactly one well-formed `Content-Length`.
-fn length(headers: &HeaderMap) -> Option<usize> {
+pub(crate) fn length(headers: &HeaderMap) -> Option<usize> {
     let mut values = headers.get_all(header::CONTENT_LENGTH).iter();
     let value = values.next()?.to_str().ok()?;
     if values.next().is_some() || value.is_empty() || !value.bytes().all(|b| b.is_ascii_digit()) {

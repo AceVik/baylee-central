@@ -1819,6 +1819,7 @@ pub fn Account(lang: Lang, section: Section, worker: String) -> impl IntoView {
         | Section::AdminAudit
         | Section::AdminLegacy
         | Section::AdminAi
+        | Section::AdminAiPlayer(_)
         | Section::AdminAssistant
         | Section::AdminPictures
         | Section::Feedback

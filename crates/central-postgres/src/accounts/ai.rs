@@ -8,6 +8,7 @@ use sea_orm::{ConnectionTrait, DatabaseTransaction, QueryResult, prelude::Uuid};
 
 mod lifecycle;
 pub(crate) mod operator;
+pub(crate) mod setup;
 
 /// An `accounts` row, named `accounts` in its statement, that is no AI
 /// player: the condition the sessionless flows put on the account they
@@ -212,7 +213,8 @@ impl AccountStore {
     ///
     /// # Errors
     /// `Rejected` without an administrator (a fresh one to switch on) or for a
-    /// person; storage failure.
+    /// person; `Conflict` to switch on an AI whose decks here none passed the
+    /// host's check; storage failure.
     pub async fn set_ai_enabled(
         &self,
         browser: &Token,
@@ -280,7 +282,9 @@ impl AccountStore {
 /// changes. Answers whether it changed.
 ///
 /// # Errors
-/// `Rejected` for an account that is no AI player; storage failure.
+/// `Rejected` for an account that is no AI player; `Conflict` to switch one
+/// on whose decks here are none a host seats (`docs/ai-players.md` §11);
+/// storage failure.
 pub(crate) async fn switch(
     tx: &DatabaseTransaction,
     actor: Option<Uuid>,
@@ -299,6 +303,9 @@ pub(crate) async fn switch(
     )?;
     if before == enabled {
         return Ok(false);
+    }
+    if enabled && !setup::playable(tx, account).await? {
+        return Err(Error::Conflict);
     }
     tx.execute_raw(statement(
         "UPDATE central_identity.ai_players SET enabled = $2,

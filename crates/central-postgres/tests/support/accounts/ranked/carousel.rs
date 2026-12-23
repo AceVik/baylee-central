@@ -607,12 +607,13 @@ fn pools() -> [Vec<PoolEntry>; 2] {
 }
 
 /// Both runners approve the host and take their seat's grant, the host
-/// claims both seats, starts the game and reports it won by `winner`.
-async fn play_out(
+/// claims both seats, starts the game and reports it won by `winner`. `seat`
+/// names an AI's runner session and the deck its seat is bound to.
+pub(super) async fn play_out<'a>(
     store: &AccountStore,
     db: &DatabaseConnection,
     host: &Token,
-    bots: &Bots,
+    seat: impl Fn(Uuid) -> (&'a Token, [u8; 32]),
     match_id: api::Id,
     (game, winner): (u8, Uuid),
 ) {
@@ -635,13 +636,13 @@ async fn play_out(
     };
     // The host learns its seats' aliases once both runners consented.
     for account in seats {
-        replicas::privacy::approve_all(store, &bots.by(account).session, match_id).await;
+        replicas::privacy::approve_all(store, seat(account).0, match_id).await;
     }
     for (index, account) in (0_u8..).zip(seats) {
-        let bot = bots.by(account);
+        let (session, deck) = seat(account);
         let grant = store
             .gateway_grant_scoped(
-                &bot.session,
+                session,
                 &[ORIGIN],
                 true,
                 GatewayPurpose::Ranked,
@@ -657,7 +658,7 @@ async fn play_out(
                     match_id,
                     account: grant.account,
                     proof: api::SeatProof::from_bytes(grant.sid),
-                    deck: bot.deck,
+                    deck,
                 },
             )
             .await
@@ -745,7 +746,10 @@ async fn scoring(
             store,
             db,
             host,
-            bots,
+            |account| {
+                let bot = bots.by(account);
+                (&bot.session, bot.deck)
+            },
             assignment.match_id,
             (230 + 2 * round, bots.a.id()),
         )

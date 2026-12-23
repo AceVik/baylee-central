@@ -12,7 +12,7 @@ use central_api::assistant::{
 use serde::Deserialize;
 
 /// The object in `text`: all of it, or all of one code fence.
-fn object(text: &str) -> &str {
+pub(crate) fn object(text: &str) -> &str {
     let text = text.trim();
     text.strip_prefix("```")
         .and_then(|rest| rest.strip_suffix("```"))

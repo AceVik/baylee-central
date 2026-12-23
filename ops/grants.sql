@@ -206,6 +206,19 @@ GRANT SELECT, INSERT ON central_identity.ranked_ticket_ai, central_identity.ai_m
 -- An AI's carousel search (migration 000058): begun and asked again by the
 -- AI itself, never deleted but with the AI.
 GRANT SELECT, INSERT, UPDATE (since, asked_at) ON central_identity.ai_searches TO central_runtime;
+-- How an AI plays (docs/ai-players.md sections 11 and 12): its setup, decks,
+-- prompts and the ratings set by hand. Versions, prompts and rating changes
+-- are written once; of a version only the runner's check changes. A removed
+-- deck stays, so none of these is deleted but with its AI. What an offer
+-- holds, the minds and the ready-made decks are replaced by the runner.
+GRANT SELECT, INSERT, UPDATE (revision, cards_per_day, colours, card_sets, forbidden, read_revision,
+  read_at, problem, problem_at) ON central_identity.ai_setups TO central_runtime;
+GRANT SELECT, INSERT, UPDATE (name, version, in_draw, removed_at) ON central_identity.ai_decks TO central_runtime;
+GRANT SELECT, INSERT, UPDATE (checked_at, commitment, earlier, problems)
+  ON central_identity.ai_deck_versions TO central_runtime;
+GRANT SELECT, INSERT ON central_identity.ai_guidance, central_identity.ai_rating_changes TO central_runtime;
+GRANT SELECT, INSERT, DELETE ON central_identity.ai_offer_decks, central_identity.ai_minds TO central_runtime;
+GRANT SELECT, INSERT, DELETE, UPDATE (name, cards, seen_at) ON central_identity.ai_templates TO central_runtime;
 -- AI runner tokens (docs/ai-players.md section 2): stored by digest with the
 -- accounts they list; afterwards only their revocation and last use change,
 -- and none is deleted. Each exchange is kept 90 days and then pruned.

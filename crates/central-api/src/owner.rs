@@ -218,6 +218,19 @@ pub enum OwnerRequest {
         /// [`PlaySession::id`].
         session: [u8; 16],
     },
+    /// End the account's website session, asked by its game client: the
+    /// other way round of [`OwnerRequest::EndClientSession`]. `Done` also
+    /// when there is none. The website's own session ends with `Logout`.
+    EndBrowserSession,
+    /// Whether the account's public page is shown. Answered with
+    /// [`OwnerAnswer::PublicPage`]. A client that only has the switch asks
+    /// this and never the details beside it, which are private.
+    PublicPage,
+    /// Show the public page, or not; the account's other details stay.
+    ShowPublicPage {
+        /// Whether it is shown.
+        shown: bool,
+    },
     /// The gateways the account owns, with their tokens. Answered with
     /// [`OwnerAnswer::Gateways`].
     Gateways,
@@ -278,10 +291,36 @@ impl OwnerRequest {
             | Self::EndClientSession
             | Self::PlaySessions
             | Self::EndPlaySession { .. }
+            | Self::EndBrowserSession
+            | Self::PublicPage
+            | Self::ShowPublicPage { .. }
             | Self::Gateways
             | Self::AddGateway { .. }
             | Self::UpdateGateway { .. }
             | Self::DeleteGateway { .. }
+            | Self::RevokeToken { .. } => false,
+        }
+    }
+
+    /// Whether the game client's session may ask it too: the account's
+    /// sessions and its public page. Gateways and their tokens are the
+    /// website's. Every action is named, so a new one does not compile until
+    /// it is decided here.
+    #[must_use]
+    pub const fn from_a_client(&self) -> bool {
+        match self {
+            Self::Sessions
+            | Self::PlaySessions
+            | Self::EndPlaySession { .. }
+            | Self::EndBrowserSession
+            | Self::PublicPage
+            | Self::ShowPublicPage { .. } => true,
+            Self::EndClientSession
+            | Self::Gateways
+            | Self::AddGateway { .. }
+            | Self::UpdateGateway { .. }
+            | Self::DeleteGateway { .. }
+            | Self::CreateToken { .. }
             | Self::RevokeToken { .. } => false,
         }
     }
@@ -307,6 +346,11 @@ pub enum OwnerAnswer {
     PlaySessions {
         /// At most one for each gateway.
         sessions: Vec<PlaySession>,
+    },
+    /// Whether the account's public page is shown.
+    PublicPage {
+        /// As it is now.
+        shown: bool,
     },
     /// The account's gateways, newest first.
     Gateways {

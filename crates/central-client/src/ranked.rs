@@ -140,9 +140,71 @@ fn ai_responds(
                 && assignment.format == *format
                 && assignment.opponent_ai.is_some()
         }
-        (Q::Carousel { .. }, A::Unseated { .. }) => true,
+        (Q::Carousel { .. }, A::Unseated { .. })
+        | (
+            Q::Checked { .. } | Q::Announce { .. } | Q::Templates { .. } | Q::Report { .. },
+            A::Noted,
+        )
+        | (Q::Deck { .. } | Q::Recall { .. }, A::Deck { list: None }) => true,
+        (Q::OfferDecks { offers }, A::Offered { until }) => offers.is_empty() == until.is_none(),
+        (Q::Setup, A::Setup { setup }) => sound(setup),
+        (Q::Deck { deck, version }, A::Deck { list: Some(list) }) => {
+            list.deck.id == *deck && list.deck.version == *version && kept(list)
+        }
+        (Q::Recall { format, .. }, A::Deck { list: Some(list) }) => {
+            list.deck.format == *format && kept(list)
+        }
+        (Q::ChangeDeck { base, .. }, A::Changed { version }) => {
+            base.checked_add(1) == Some(*version)
+        }
         _ => false,
     }
+}
+
+/// Whether Central can take the request: what it refuses for its size is not sent.
+fn fits(request: &api::ai::Request) -> bool {
+    use api::ai::{Request as Q, list::valid_cards, setup};
+    match request {
+        Q::Offer { offers } => offers.len() <= api::ai::MAX_OFFERS,
+        Q::OfferDecks { offers } => setup::DeckOffer::all_valid(offers),
+        Q::Checked { checks } => {
+            checks.len() <= setup::MAX_DECKS && checks.iter().all(setup::DeckCheck::valid)
+        }
+        Q::ChangeDeck { cards, note, .. } => valid_cards(cards) && setup::valid_note(note),
+        Q::Announce { minds } => setup::valid_minds(minds),
+        Q::Templates { templates } => {
+            templates.len() <= setup::MAX_TEMPLATES_A_REPORT
+                && templates.iter().all(setup::Template::valid)
+        }
+        Q::Work
+        | Q::Carousel { .. }
+        | Q::Setup
+        | Q::Deck { .. }
+        | Q::Recall { .. }
+        | Q::Report { .. } => true,
+    }
+}
+
+/// A setup within the bounds Central keeps: decks of their own, a prompt and
+/// rules in range, so a runner never holds more than it was promised.
+fn sound(setup: &api::ai::setup::Setup) -> bool {
+    use api::ai::setup::{MAX_DECKS, valid_guidance};
+    let ids: std::collections::BTreeSet<_> = setup.decks.iter().map(|deck| deck.id).collect();
+    setup.decks.len() <= MAX_DECKS * api::Format::ALL.len()
+        && ids.len() == setup.decks.len()
+        && (setup.decks_here || setup.decks.is_empty())
+        && setup
+            .decks
+            .iter()
+            .all(|deck| api::ai::list::valid_deck_name(&deck.name))
+        && setup.guidance.as_deref().is_none_or(valid_guidance)
+        && setup.changes.as_ref().is_none_or(|changes| {
+            changes.rules.valid() && changes.left_today <= changes.rules.cards_per_day
+        })
+}
+
+fn kept(list: &api::ai::setup::DeckList) -> bool {
+    api::ai::list::valid_deck_name(&list.deck.name) && api::ai::list::valid_cards(&list.cards)
 }
 
 impl Session {
@@ -158,9 +220,7 @@ impl Session {
         transport: &impl Transport,
         request: api::ai::Request,
     ) -> Result<api::ai::Response, Error> {
-        if let api::ai::Request::Offer { offers } = &request
-            && offers.len() > api::ai::MAX_OFFERS
-        {
+        if !fits(&request) {
             return Err(Error::Rejected);
         }
         let api::Response::Ai { response } =
@@ -187,9 +247,7 @@ impl Session {
         match self.ai(transport, api::ai::Request::Carousel { format })? {
             api::ai::Response::Seated { assignment } => Ok(Ok(assignment)),
             api::ai::Response::Unseated { reason } => Ok(Err(reason)),
-            api::ai::Response::Offered { .. } | api::ai::Response::Work { .. } => {
-                Err(Error::Rejected)
-            }
+            _ => Err(Error::Rejected),
         }
     }
 
@@ -322,6 +380,70 @@ mod tests {
         ));
         assert!(!responds(&request, &work(2), Some([9; 16])));
         assert!(!responds(&request, &work(2), None));
+    }
+
+    /// A deck answered is the one asked for, a setup is within its bounds, and
+    /// a change is the next version; no answer of one answers another.
+    #[test]
+    fn a_setup_and_its_decks_answer_their_own_question() {
+        use api::ai::{Request as Q, Response as A, list::DeckCard, setup};
+        let ask = |request: Q, reply: A| {
+            responds(
+                &api::Request::Ai { request },
+                &api::Response::Ai { response: reply },
+                Some([1; 16]),
+            )
+        };
+        let deck = setup::SetupDeck {
+            id: [2; 16],
+            version: 3,
+            format: api::Format::Standard,
+            name: "Inseln".into(),
+        };
+        let held = |deck: &setup::SetupDeck, count| A::Deck {
+            list: Some(setup::DeckList {
+                deck: deck.clone(),
+                cards: vec![DeckCard {
+                    count,
+                    name: "Island".into(),
+                    section: central_api::assistant::Section::Main,
+                }],
+            }),
+        };
+        let asked = |version| Q::Deck {
+            deck: [2; 16],
+            version,
+        };
+        assert!(ask(asked(3), held(&deck, 60)) && ask(asked(3), A::Deck { list: None }));
+        assert!(!ask(asked(2), held(&deck, 60)) && !ask(asked(3), held(&deck, 0)));
+        assert!(!ask(
+            Q::Recall {
+                format: api::Format::Commander,
+                commitment: [0; 32]
+            },
+            held(&deck, 60)
+        ));
+        let held = |decks_here, decks| A::Setup {
+            setup: setup::Setup {
+                revision: 1,
+                decks_here,
+                decks,
+                guidance: None,
+                changes: None,
+            },
+        };
+        assert!(ask(Q::Setup, held(true, vec![deck.clone()])));
+        assert!(!ask(Q::Setup, held(false, vec![deck.clone()])));
+        assert!(!ask(Q::Setup, held(true, vec![deck.clone(), deck])));
+        assert!(!ask(Q::Work, held(true, vec![])) && !ask(Q::Setup, A::Noted));
+        let change = Q::ChangeDeck {
+            deck: [2; 16],
+            base: 3,
+            cards: vec![],
+            note: "n".into(),
+        };
+        assert!(ask(change.clone(), A::Changed { version: 4 }));
+        assert!(!ask(change, A::Changed { version: 5 }));
     }
 
     /// A carousel seat is this account's, in the format it asked for, and

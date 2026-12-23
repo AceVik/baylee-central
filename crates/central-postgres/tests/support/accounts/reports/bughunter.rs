@@ -173,7 +173,12 @@ async fn same_key_other_owner(
 }
 
 async fn check_profile(store: &AccountStore, cookie: &Token) {
-    let tag = store.account_summary(cookie).await.unwrap().tag.unwrap();
+    let tag = store
+        .account_summary(Session::Browser(cookie))
+        .await
+        .unwrap()
+        .tag
+        .unwrap();
     let name = handle("HunterTest", tag);
     let profile = store.public_profile(&name).await.unwrap();
     assert!(

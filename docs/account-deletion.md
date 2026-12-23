@@ -191,7 +191,10 @@ gateways into the new document (Baylee `baylee_account::Account::login`).
   the account row. The foreign keys do the rest, under the runtime's grants:
   `gateway_approvals`, `migration_archives` and `terms_acceptances` are not
   the runtime's to delete, and need not be, since a cascade does not check
-  the child table's privileges. No migration, no grant change.
+  the child table's privileges. Where the account changed an
+  AI player's decks, prompt or rating as an administrator, its id there becomes
+  NULL and the version stays ([AI players](ai-players.md) §11). No migration, no
+  grant change.
 - On the browser listener a finished deletion clears the cookie; a refused
   one leaves it.
 - `central-client`: `Session::start_deletion(transport, password)` proves

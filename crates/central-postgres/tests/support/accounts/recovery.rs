@@ -113,7 +113,13 @@ pub(super) async fn run(store: &AccountStore, operator: &DatabaseConnection, key
     // bytes are a conflict and change nothing.
     store.set_recovery(&cookie, &wrapper(2)).await.unwrap();
     assert_eq!(stored(operator, "recovery-moved").await, Some(wrapper(2)));
-    assert!(store.account_summary(&cookie).await.unwrap().recovery);
+    assert!(
+        store
+            .account_summary(Session::Browser(&cookie))
+            .await
+            .unwrap()
+            .recovery
+    );
     store.set_recovery(&cookie, &wrapper(2)).await.unwrap();
     assert_eq!(
         store.set_recovery(&cookie, &wrapper(3)).await.err(),
@@ -153,7 +159,7 @@ pub(super) async fn run(store: &AccountStore, operator: &DatabaseConnection, key
         Some(Error::Rejected)
     );
     assert_eq!(
-        store.account_summary(&cookie).await.err(),
+        store.account_summary(Session::Browser(&cookie)).await.err(),
         Some(Error::Rejected)
     );
     store.logout(&native).await.unwrap();
@@ -166,7 +172,10 @@ pub(super) async fn run(store: &AccountStore, operator: &DatabaseConnection, key
 /// `AccountSummary`: the browser session's account only, read without
 /// renewing anything.
 async fn summary(store: &AccountStore, identity: Identity, cookie: &Token, native: &Token) {
-    let summary = store.account_summary(cookie).await.unwrap();
+    let summary = store
+        .account_summary(Session::Browser(cookie))
+        .await
+        .unwrap();
     assert_eq!(summary.identity.account, identity.account);
     assert_eq!(summary.identity.epoch, identity.epoch);
     assert_eq!(summary.username, "recovery-moved");
@@ -187,11 +196,14 @@ async fn summary(store: &AccountStore, identity: Identity, cookie: &Token, nativ
     assert!((summary.signed_in_at - now).abs() < 60);
     // A renewal moves the end, never the sign-in.
     store.renew_session(Session::Browser(cookie)).await.unwrap();
-    let renewed = store.account_summary(cookie).await.unwrap();
+    let renewed = store
+        .account_summary(Session::Browser(cookie))
+        .await
+        .unwrap();
     assert_eq!(renewed.signed_in_at, summary.signed_in_at);
     assert!(renewed.expires_at >= summary.expires_at);
     assert_eq!(
-        store.account_summary(native).await.err(),
+        store.account_summary(Session::Browser(native)).await.err(),
         Some(Error::Rejected),
         "a native bearer is no browser session"
     );
@@ -218,7 +230,10 @@ async fn registered(store: &AccountStore, operator: &DatabaseConnection, keys: &
         .unwrap();
     let cookie = browser(store, identity).await;
     let session = Session::Browser(&cookie);
-    let summary = store.account_summary(&cookie).await.unwrap();
+    let summary = store
+        .account_summary(Session::Browser(&cookie))
+        .await
+        .unwrap();
     assert_eq!(summary.source, AccountSource::Registered);
     assert!(summary.recovery);
     assert_eq!(summary.username, "recovery-registered");

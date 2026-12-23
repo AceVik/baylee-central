@@ -307,7 +307,12 @@ fn detail_view(a: &Account, detail: &Detail) -> AnyView {
     let ai = row.ai.is_some();
     let acts = !pending && row.id != a.cx.own && !ai;
     let ai_card = ai.then(|| {
-        let href = format!("/{}/{}", lang.code(), crate::data::Section::AdminAi.slug());
+        let href = format!(
+            "/{}/{}/{}",
+            lang.code(),
+            crate::data::Section::AdminAi.slug(),
+            id_hex(&row.id)
+        );
         view! {
             <section class="card" aria-labelledby="admin-user-ai">
                 {parts::head(glyph::BOT, "admin-user-ai", words::admin_ai_account(lang))}

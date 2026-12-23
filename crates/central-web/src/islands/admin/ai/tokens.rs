@@ -12,14 +12,14 @@
 //! back-forward cache). The `Token` wipes its own bytes; it never goes into
 //! an address, a log, the console, storage or a field with a name.
 
-use central_api::admin::AdminRequest;
 use central_api::ai_runner::{AiRunnerTokenInfo, MAX_ACCOUNTS, token_text, validate_new};
 use central_api::owner::{MAX_TOKEN_DAYS, MAX_TOKEN_NAME};
 use leptos::prelude::*;
 
 use super::super::common::{self, Asked, Change};
 use super::super::parts;
-use super::{Made, Page, Which, idle, name_of, password_step, wrong_line};
+use super::act::{Act, Place, Step};
+use super::{Made, Page, name_of};
 use crate::data::id_hex;
 use crate::islands::account::when;
 use crate::islands::chat::glyph;
@@ -83,22 +83,33 @@ fn person(id: &[u8; 16], name: Option<&str>, tag: Option<u32>) -> String {
     common::handle(name, tag).unwrap_or_else(|| common::id_end(id))
 }
 
-/// The request the form asks for, checked by Central's rules first; else
-/// the words that say why not, and where the keyboard goes.
-pub(super) fn request(p: &Page) -> Result<AdminRequest, (&'static str, String)> {
+/// The form's submit, checked by Central's rules first.
+fn make(p: &Page) {
+    let lang = p.cx.lang;
     let fields = p.token.get_untracked();
     let name = fields.name.trim().to_owned();
-    validate_new(&name, &fields.accounts, fields.days).map_err(|_| {
-        (
-            words::ai_token_invalid(p.cx.lang),
-            "#ai-token-name".to_owned(),
-        )
-    })?;
-    Ok(AdminRequest::CreateAiRunnerToken {
-        name,
-        accounts: fields.accounts,
-        days: fields.days,
-    })
+    if validate_new(&name, &fields.accounts, fields.days).is_err() {
+        p.acts.refuse(
+            Place::Token,
+            words::ai_token_invalid(lang),
+            "#ai-token-name",
+        );
+        return;
+    }
+    p.acts.start(Act {
+        at: Place::Token,
+        requests: vec![Step::Token {
+            name,
+            accounts: fields.accounts,
+            days: fields.days,
+        }],
+        question: None,
+        action: words::tokens_make(lang),
+        // the token shown says it
+        done: "",
+        conflict: words::ai_token_invalid(lang),
+        from: "#ai-submit-token".to_owned(),
+    });
 }
 
 /// A token's "Revoke": its confirmation.
@@ -125,7 +136,7 @@ fn accounts_view(p: &Page) -> impl IntoView + use<> {
         }
         let boxes = players
             .iter()
-            .map(|player| {
+            .map(|(player, _)| {
                 let account = player.account;
                 let id = format!("ai-token-for-{}", id_hex(&account));
                 view! {
@@ -162,7 +173,6 @@ fn accounts_view(p: &Page) -> impl IntoView + use<> {
 fn form_view(p: &Page) -> AnyView {
     let p = *p;
     let lang = p.cx.lang;
-    let which = Which::Token;
     let spec = Labelled {
         id: "ai-token-name",
         label: words::tokens_name(lang),
@@ -182,7 +192,7 @@ fn form_view(p: &Page) -> AnyView {
     view! {
         <form class="form" method="post" novalidate=true on:submit=move |event: leptos::ev::SubmitEvent| {
             event.prevent_default();
-            p.submit(which, None);
+            make(&p);
         }>
             // the token's name and how long it lasts share a row
             <div class="admin-pair">
@@ -199,12 +209,12 @@ fn form_view(p: &Page) -> AnyView {
                 )}
             </div>
             {accounts_view(&p)}
-            {wrong_line(&p, which)}
-            <p class="actions" hidden=move || !idle(&p, which)()>
+            {p.acts.wrong(Place::Token)}
+            <p class="actions" hidden=move || !p.acts.idle(Place::Token)>
                 <button type="submit" class="button" id="ai-submit-token">{words::tokens_make(lang)}</button>
             </p>
         </form>
-        {password_step(&p, which, words::tokens_make(lang))}
+        {p.acts.panel(Place::Token)}
     }
     .into_any()
 }
@@ -370,6 +380,7 @@ const _: () = assert!(MAX_ACCOUNTS == 16, "the hint says 1 to 16");
 #[cfg(test)]
 mod tests {
     use super::*;
+    use central_api::admin::AdminRequest;
     use central_api::ai_runner::AiRunnerAccount;
 
     const NOW: i64 = 1_800_000_000;
@@ -377,7 +388,7 @@ mod tests {
     fn token() -> AiRunnerTokenInfo {
         AiRunnerTokenInfo {
             id: [1; 16],
-            name: "bigace".into(),
+            name: "pc-1".into(),
             accounts: vec![AiRunnerAccount {
                 id: [3; 16],
                 display_name: Some("KI-Haus-Expert".into()),
@@ -431,7 +442,7 @@ mod tests {
     fn the_request_serializes_as_central_reads_it() {
         let request = central_api::wire::Request::Admin {
             request: AdminRequest::CreateAiRunnerToken {
-                name: "bigace".into(),
+                name: "pc-1".into(),
                 accounts: vec![[3; 16]],
                 days: 90,
             },
@@ -439,13 +450,13 @@ mod tests {
         let text = serde_json::to_string(&request).expect("json");
         assert!(
             text.starts_with(
-                r#"{"operation":"admin","request":{"action":"create_ai_runner_token","name":"bigace","accounts":[[3,"#
+                r#"{"operation":"admin","request":{"action":"create_ai_runner_token","name":"pc-1","accounts":[[3,"#
             ),
             "{text}"
         );
         assert!(text.ends_with(r#"]],"days":90}}"#), "{text}");
-        assert!(validate_new("bigace", &[[3; 16]], DAYS[3]).is_ok());
-        assert!(validate_new("bigace", &[], DAYS[1]).is_err());
+        assert!(validate_new("pc-1", &[[3; 16]], DAYS[3]).is_ok());
+        assert!(validate_new("pc-1", &[], DAYS[1]).is_err());
         assert_eq!(TokenFields::default().days, 90);
     }
 }

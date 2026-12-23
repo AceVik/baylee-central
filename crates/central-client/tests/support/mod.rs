@@ -93,6 +93,38 @@ impl Transport for Http {
     fn exchange(&self, request: &Request, bearer: Option<Bearer<'_>>) -> Result<Response, Error> {
         self.sent(request, bearer, None)
     }
+    fn upload(
+        &self,
+        path: &'static str,
+        media_type: &'static str,
+        file: &[u8],
+        bearer: Bearer<'_>,
+    ) -> Result<Vec<u8>, Error> {
+        let (status, _, body) = self.raw(
+            &format!("PUT {path}"),
+            &[
+                (PROTOCOL_HEADER, PROTOCOL_VERSION),
+                ("Content-Type", media_type),
+                ("Authorization", bearer.header().as_str()),
+            ],
+            file,
+        );
+        answered(&status.to_string())?;
+        Ok(body)
+    }
+}
+
+/// What a status is to a client, as its transport tells it.
+fn answered(status: &str) -> Result<(), Error> {
+    match status {
+        "200" => Ok(()),
+        "403" => Err(Error::TermsRequired),
+        "409" => Err(Error::Conflict),
+        "426" => Err(Error::UpdateRequired),
+        "429" => Err(Error::Busy),
+        "503" => Err(Error::Unavailable),
+        _ => Err(Error::Rejected),
+    }
 }
 
 impl Http {
@@ -205,16 +237,7 @@ impl Http {
             .ok_or(Error::Rejected)?;
         let head = std::str::from_utf8(&response[..split]).map_err(|_| Error::Rejected)?;
         assert!(head.to_lowercase().contains("cache-control: no-store"));
-        let status = head.split_whitespace().nth(1).ok_or(Error::Rejected)?;
-        match status {
-            "200" => {}
-            "403" => return Err(Error::TermsRequired),
-            "409" => return Err(Error::Conflict),
-            "426" => return Err(Error::UpdateRequired),
-            "429" => return Err(Error::Busy),
-            "503" => return Err(Error::Unavailable),
-            _ => return Err(Error::Rejected),
-        }
+        answered(head.split_whitespace().nth(1).ok_or(Error::Rejected)?)?;
         Ok(response.split_off(split + 4))
     }
 }

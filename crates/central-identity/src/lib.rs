@@ -47,6 +47,8 @@ mod challenges;
 pub use challenge::{Agent, Seen};
 mod deletion;
 mod dispatch;
+mod drafts;
+pub use drafts::DraftAsk as AssistantDraftAsk;
 mod email;
 mod funding;
 pub use email::Delivery;
@@ -281,12 +283,16 @@ pub fn browser_operation(request: &Request) -> bool {
 }
 
 /// Operations the browser listener alone serves: registration has its
-/// per-address budget there, the account page's requests are the website's
-/// (the native client makes no recovery code and chooses no display name
-/// yet, M6), administration is the website's (`docs/administration.md`),
-/// and so is an account's area with its sessions, gateways and tokens.
-/// The native listener refuses them before anything else is checked.
+/// per-address budget there, a recovery code, the private details, a
+/// download and an account's gateways and tokens are the website's, and so
+/// is administration (`docs/administration.md`). An account's name, picture,
+/// sessions and public page the game client has too (22.12.2026,
+/// `docs/web-accounts.md` §"From the game client"). The native listener
+/// refuses the others before anything else is checked.
 fn browser_only(request: &Request) -> bool {
+    if let Request::Owner { request } = request {
+        return !request.from_a_client();
+    }
     matches!(
         request,
         Request::Notifications { .. }
@@ -295,16 +301,13 @@ fn browser_only(request: &Request) -> bool {
             | Request::RegisterInviteChallenge { .. }
             | Request::Register { .. }
             | Request::RefreshSession
-            | Request::AccountSummary
             | Request::SetRecovery { .. }
-            | Request::SetDisplayName { .. }
             | Request::ProfileDetails
             | Request::SetProfileDetails { .. }
             | Request::ExportProfileDetails
             | Request::OwnBadges
             | Request::SendRecoveryBackupMail { .. }
             | Request::Admin { .. }
-            | Request::Owner { .. }
             | Request::PairStart
             | Request::PairStatus { .. }
             | Request::PairApprove { .. }
@@ -312,7 +315,11 @@ fn browser_only(request: &Request) -> bool {
             | Request::WebPlayServed {}
             | Request::WebPlayTarget { .. }
             | Request::WebPlayApprove { .. }
-            | Request::Picture { .. }
+            // its own picture is an account's on either listener; the
+            // reports it filed are in the website's download
+            | Request::Picture {
+                request: central_api::picture::PictureRequest::Reports,
+            }
     )
 }
 
@@ -1458,7 +1465,7 @@ mod tests {
     fn the_native_listener_refuses_the_websites_own_operations() {
         let (served, _) = (served(), refused());
         let only: Vec<&Request> = served.iter().filter(|r| browser_only(r)).collect();
-        assert_eq!(only.len(), 23);
+        assert_eq!(only.len(), 19);
         // Both ways to ask for a registration challenge: neither is served
         // where no address is counted.
         assert!(browser_only(&Request::RegisterChallenge));
@@ -1470,10 +1477,19 @@ mod tests {
         assert!(!browser_only(&Request::FriendInviteInfo {
             code: "AAAAAAAAAAAAAAAAAAAAAA".into(),
         }));
-        // An account's own area is the website's alone, as administration is.
-        assert!(browser_only(&Request::Owner {
-            request: central_api::owner::OwnerRequest::Gateways,
-        }));
+        // Its gateways and their tokens are the website's alone, as
+        // administration is; its name and sessions are not (docs/web-accounts.md
+        // §"From the game client").
+        for (request, website) in [
+            (central_api::owner::OwnerRequest::Gateways, true),
+            (central_api::owner::OwnerRequest::EndClientSession, true),
+            (central_api::owner::OwnerRequest::Sessions, false),
+            (central_api::owner::OwnerRequest::EndBrowserSession, false),
+            (central_api::owner::OwnerRequest::PublicPage, false),
+        ] {
+            assert_eq!(browser_only(&Request::Owner { request }), website);
+        }
+        assert!(!browser_only(&Request::AccountSummary));
         assert!(browser_only(&Request::Admin {
             request: central_api::admin::AdminRequest::Accounts {
                 query: None,

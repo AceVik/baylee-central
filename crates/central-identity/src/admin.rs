@@ -83,6 +83,19 @@ impl IdentityService {
             }
             // Profile pictures (`docs/profile-pictures.md`, `pictures.rs`).
             AdminRequest::Picture { request } => return self.picture_admin(request, cookie).await,
+            // How AI players play (`docs/ai-players.md` §11, §12): the store checks
+            // the administrator, a change's fresh sign-in, and writes the audit.
+            AdminRequest::Ai { request } => {
+                return Ok(match self.store.ai_setup_admin(cookie, &request).await? {
+                    Some(reply) => Response::Admin {
+                        answer: AdminAnswer::Ai { reply },
+                    },
+                    None => Response::Done,
+                });
+            }
+            // Drafts of such changes (`docs/assistant.md`, `drafts.rs`): they
+            // change nothing, so the store checks the administrator alone.
+            AdminRequest::AiDrafts { request } => return self.ai_drafts(request, cookie).await,
             // AI players (`docs/ai-players.md`): the store checks the
             // administrator, the fresh sign-in where one is needed, and audits.
             request @ (AdminRequest::AiPlayers

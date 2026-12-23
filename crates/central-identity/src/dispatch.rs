@@ -8,6 +8,7 @@ use central_api::{
     groups::{Change as GroupChange, GroupRequest, GroupResponse},
     social::{ContactAction, SocialRequest, SocialResponse},
 };
+use central_postgres::Session;
 use std::{collections::BTreeSet, time::Instant};
 
 impl IdentityService {
@@ -465,44 +466,52 @@ impl IdentityService {
         }
     }
 
-    /// The account page's requests, on the browser listener only
-    /// ([`browser_only`]): the session's account, a recovery wrapper for an
-    /// account without one, and a display name for an account without one
-    /// (`docs/web-accounts.md`); and administration (`docs/administration.md`).
+    /// The account page's requests (`docs/web-accounts.md`): on either
+    /// listener what the game client's account page has too, the session's
+    /// account, its picture, a display name for an account without one, its
+    /// sessions and its public page; on the browser listener alone
+    /// ([`browser_only`]) the rest and administration
+    /// (`docs/administration.md`).
     async fn account_request(
         &self,
         request: Request,
         bearer: Option<&Token>,
         surface: Surface,
     ) -> Result<Response, Error> {
-        let (Surface::Browser, Some(cookie)) = (surface, bearer) else {
-            return Err(Error::Rejected);
-        };
-        match request {
-            Request::Admin { request } => self.admin_request(request, bearer, surface).await,
-            Request::Owner { request } => self.owner_request(request, cookie).await,
+        let session = surface.session(bearer)?;
+        let request = match request {
             // An account's own picture (`docs/profile-pictures.md`).
-            Request::Picture { request } => self.picture_request(request, cookie).await,
+            Request::Picture { request } => return self.picture_request(request, session).await,
+            Request::Owner { request } => return self.owner_request(request, session).await,
             Request::AccountSummary => {
-                let summary = self.store.account_summary(cookie).await?;
-                Ok(Response::AccountSummary {
+                let summary = self.store.account_summary(session).await?;
+                return Ok(Response::AccountSummary {
                     identity: summary.identity,
                     username: summary.username,
                     display_name: summary.display_name,
                     tag: summary.tag,
                     source: summary.source,
                     recovery: summary.recovery,
-                    admin: summary.admin,
+                    // Administration is the website's: a client's bearer is
+                    // not told that it is an administrator's.
+                    admin: summary.admin && surface == Surface::Browser,
                     signed_in_at: summary.signed_in_at,
                     expires_at: summary.expires_at,
-                })
-            }
-            Request::SetRecovery { recovery } => {
-                self.store.set_recovery(cookie, &recovery).await?;
-                Ok(Response::Done)
+                });
             }
             Request::SetDisplayName { display_name } => {
-                self.store.set_display_name(cookie, &display_name).await?;
+                self.store.set_display_name(session, &display_name).await?;
+                return Ok(Response::Done);
+            }
+            request => request,
+        };
+        let Session::Browser(cookie) = session else {
+            return Err(Error::Rejected);
+        };
+        match request {
+            Request::Admin { request } => self.admin_request(request, bearer, surface).await,
+            Request::SetRecovery { recovery } => {
+                self.store.set_recovery(cookie, &recovery).await?;
                 Ok(Response::Done)
             }
             Request::ProfileDetails => Ok(Response::ProfileDetails {
