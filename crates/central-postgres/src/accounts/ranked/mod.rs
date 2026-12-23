@@ -13,6 +13,7 @@ mod credentials;
 mod export;
 mod fill_in;
 mod host;
+pub(super) mod league;
 mod matchmaking;
 mod placement;
 mod played;

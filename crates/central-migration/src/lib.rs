@@ -112,6 +112,7 @@ const MIGRATIONS: [Migration; 76] = migrations![
     "m20261222_000076_ai_setup",
     "m20261222_000077_ai_rating_by_hand",
     "m20261223_000079_deck_lines",
+    "m20261223_000080_league_ai",
 ];
 
 /// The history table exactly as `sea-orm-migration` 2.0.4 created it

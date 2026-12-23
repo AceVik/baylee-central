@@ -6,6 +6,7 @@ use central_api::admin::{AI_PLAYERS, AdminAiPlayer, AiPlayerSettings, AiSettings
 use central_api::ranked::ai::{AiBadge, AiKind};
 use sea_orm::{ConnectionTrait, DatabaseTransaction, QueryResult, prelude::Uuid};
 
+pub(crate) mod league;
 mod lifecycle;
 pub(crate) mod operator;
 pub(crate) mod setup;
@@ -276,6 +277,20 @@ impl AccountStore {
     }
 }
 
+/// Whether an AI has a name somebody chose: a league AI is made with a
+/// working name, which nobody is to meet.
+async fn named(tx: &DatabaseTransaction, account: Uuid) -> Result<bool, Error> {
+    Ok(tx
+        .query_one_raw(statement(
+            "SELECT 1 AS one FROM central_identity.ai_league_players
+             WHERE account_id = $1 AND NOT named",
+            vec![account.into()],
+        ))
+        .await
+        .map_err(unavailable)?
+        .is_none())
+}
+
 /// Switch the AI `account` on or off in `tx`, for an administrator or the
 /// operator (`actor` none), as [`AccountStore::set_ai_enabled`] says: its
 /// row locked, its offers withdrawn when it goes off, audited when it
@@ -304,7 +319,7 @@ pub(crate) async fn switch(
     if before == enabled {
         return Ok(false);
     }
-    if enabled && !setup::playable(tx, account).await? {
+    if enabled && !(setup::playable(tx, account).await? && named(tx, account).await?) {
         return Err(Error::Conflict);
     }
     tx.execute_raw(statement(

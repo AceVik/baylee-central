@@ -252,14 +252,7 @@ pub(crate) async fn change(
     ))
     .await
     .map_err(unavailable)?;
-    tx.execute_raw(statement(
-        "UPDATE central_identity.accounts SET display_name = $2,
-           display_name_at = pg_catalog.clock_timestamp()
-         WHERE id = $1 AND display_name IS DISTINCT FROM $2",
-        vec![account.into(), settings.display_name.clone().into()],
-    ))
-    .await
-    .map_err(unavailable)?;
+    rename(tx, account, &settings.display_name).await?;
     audit(
         tx,
         actor,
@@ -268,6 +261,38 @@ pub(crate) async fn change(
         Some(detail(settings)),
     )
     .await
+}
+
+/// Give the AI `account`, whose row the caller locked, a name. From another
+/// name than before on it is one somebody chose; the names its model proposed
+/// go.
+pub(super) async fn rename(
+    tx: &DatabaseTransaction,
+    account: Uuid,
+    name: &str,
+) -> Result<(), Error> {
+    let changed = tx
+        .execute_raw(statement(
+            "UPDATE central_identity.accounts SET display_name = $2,
+               display_name_at = pg_catalog.clock_timestamp()
+             WHERE id = $1 AND display_name IS DISTINCT FROM $2",
+            vec![account.into(), name.into()],
+        ))
+        .await
+        .map_err(unavailable)?;
+    if changed.rows_affected() == 0 {
+        return Ok(());
+    }
+    for sql in [
+        "UPDATE central_identity.ai_league_players SET named = true WHERE account_id = $1",
+        "UPDATE central_identity.ai_setups SET name_wanted = false, names = '[]'
+         WHERE account_id = $1",
+    ] {
+        tx.execute_raw(statement(sql, vec![account.into()]))
+            .await
+            .map_err(unavailable)?;
+    }
+    Ok(())
 }
 
 impl AccountStore {

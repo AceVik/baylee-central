@@ -22,6 +22,10 @@ pub(crate) struct Held {
     pub(crate) version: i32,
     pub(crate) in_draw: bool,
     pub(crate) cards: Vec<DeckCard>,
+    /// Whether the host's check refused the version in force.
+    pub(crate) refused: bool,
+    /// What its model may put in.
+    pub(crate) reserve: Vec<DeckCard>,
 }
 
 /// Who wrote a version.
@@ -29,14 +33,16 @@ pub(crate) struct Held {
 pub(crate) enum Author<'a> {
     /// An administrator, or the operator without one.
     Administrator(Option<Uuid>),
-    /// The language model that plays the deck, with its reason.
-    Model(&'a str),
+    /// The language model that plays the deck, with its reason; a repair
+    /// only takes out what is not allowed any more.
+    Model { note: &'a str, repair: bool },
 }
 
 /// The deck, unless it was removed.
 pub(crate) async fn held(db: &impl ConnectionTrait, deck: Uuid) -> Result<Option<Held>, Error> {
     db.query_one_raw(statement(
-        "SELECT d.id, d.account_id, d.format, d.name, d.version, d.in_draw, v.cards::text AS cards
+        "SELECT d.id, d.account_id, d.format, d.name, d.version, d.in_draw, v.cards::text AS cards,
+           v.problems IS NOT NULL AS refused, d.reserve::text AS reserve
          FROM central_identity.ai_decks d
          JOIN central_identity.ai_deck_versions v ON v.deck_id = d.id AND v.version = d.version
          WHERE d.id = $1 AND d.removed_at IS NULL",
@@ -53,9 +59,39 @@ pub(crate) async fn held(db: &impl ConnectionTrait, deck: Uuid) -> Result<Option
             version: get(&row, "version")?,
             in_draw: get(&row, "in_draw")?,
             cards: parsed(&row, "cards")?,
+            refused: get(&row, "refused")?,
+            reserve: parsed(&row, "reserve")?,
         })
     })
     .transpose()
+}
+
+/// Write what a deck's model may put in; the caller holds the AI's row.
+pub(crate) async fn set_reserve(
+    tx: &DatabaseTransaction,
+    deck: Uuid,
+    reserve: &[DeckCard],
+) -> Result<(), Error> {
+    tx.execute_raw(statement(
+        "UPDATE central_identity.ai_decks SET reserve = $2::jsonb WHERE id = $1",
+        vec![deck.into(), json(&reserve)?.into()],
+    ))
+    .await
+    .map_err(unavailable)?;
+    Ok(())
+}
+
+/// An administrator says what a deck's model may put in.
+pub(super) async fn reserve(
+    tx: &DatabaseTransaction,
+    actor: Option<Uuid>,
+    deck: [u8; 16],
+    cards: &[DeckCard],
+) -> Result<(), Error> {
+    let now = locked(tx, deck, None).await?;
+    set_reserve(tx, now.id, cards).await?;
+    touch(tx, now.account).await?;
+    audit(tx, actor, Action::AiDeckChanged, Some(now.account), None).await
 }
 
 /// The deck an administrator changes, its AI's row locked: read again under
@@ -135,13 +171,27 @@ pub(super) async fn add(
         // From the first deck here on, only decks here count.
         withdraw(tx, account, None).await?;
     }
+    give(tx, actor, account, deck.format, &name, &cards)
+        .await
+        .map(drop)
+}
+
+/// Write a new deck of the AI's with its first version, not yet checked.
+pub(crate) async fn give(
+    tx: &DatabaseTransaction,
+    actor: Option<Uuid>,
+    account: Uuid,
+    format: Format,
+    name: &str,
+    cards: &[DeckCard],
+) -> Result<Uuid, Error> {
     let row = tx
         .query_one_raw(statement(
             "INSERT INTO central_identity.ai_decks (account_id, format, name, created_by)
              VALUES ($1, $2, $3, $4) RETURNING id",
             vec![
                 account.into(),
-                deck.format.as_str().into(),
+                format.as_str().into(),
                 name.into(),
                 actor.into(),
             ],
@@ -154,13 +204,14 @@ pub(super) async fn add(
         tx,
         id,
         1,
-        &cards,
-        moved(&[], &cards),
+        cards,
+        moved(&[], cards),
         Author::Administrator(actor),
     )
     .await?;
     touch(tx, account).await?;
-    audit(tx, actor, Action::AiDeckAdded, Some(account), None).await
+    audit(tx, actor, Action::AiDeckAdded, Some(account), None).await?;
+    Ok(id)
 }
 
 /// Write one version's row.
@@ -175,14 +226,14 @@ async fn store(
     if !valid_cards(cards) {
         return Err(Error::Rejected);
     }
-    let (by, actor, note) = match author {
-        Author::Administrator(actor) => ("administrator", actor, None),
-        Author::Model(note) => ("model", None, Some(note.to_owned())),
+    let (by, actor, note, repair) = match author {
+        Author::Administrator(actor) => ("administrator", actor, None, false),
+        Author::Model { note, repair } => ("model", None, Some(note.to_owned()), repair),
     };
     tx.execute_raw(statement(
         "INSERT INTO central_identity.ai_deck_versions
-           (deck_id, version, cards, moved, author, changed_by, note)
-         VALUES ($1, $2, $3::jsonb, $4, $5, $6, $7)",
+           (deck_id, version, cards, moved, author, changed_by, note, repair)
+         VALUES ($1, $2, $3::jsonb, $4, $5, $6, $7, $8)",
         vec![
             deck.into(),
             version.into(),
@@ -191,6 +242,7 @@ async fn store(
             by.into(),
             actor.into(),
             note.into(),
+            repair.into(),
         ],
     ))
     .await
@@ -330,7 +382,9 @@ pub(super) async fn lines(db: &impl ConnectionTrait) -> Result<Vec<(Uuid, DeckLi
                (SELECT COALESCE(sum((c->>'count')::integer), 0)::integer
                   FROM pg_catalog.jsonb_array_elements(v.cards) c) AS copies,
                floor(extract(epoch FROM v.created_at))::bigint AS changed_at,
-               v.author = 'model' AS by_model, {CHECK}
+               v.author = 'model' AS by_model,
+               (SELECT COALESCE(sum((c->>'count')::integer), 0)::integer
+                  FROM pg_catalog.jsonb_array_elements(d.reserve) c) AS reserve, {CHECK}
              FROM central_identity.ai_decks d
              JOIN central_identity.ai_deck_versions v ON v.deck_id = d.id AND v.version = d.version
              WHERE d.removed_at IS NULL

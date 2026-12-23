@@ -61,14 +61,18 @@ fn stored(row: &QueryResult) -> Result<(i16, i16), Error> {
 fn ruled(row: &QueryResult) -> Result<(i16, i16), Error> {
     let first: TimeDateTimeWithTimeZone = column(row, "first_at")?;
     let last: TimeDateTimeWithTimeZone = column(row, "last_at")?;
-    let rank = rules::rank(
-        column(row, "elo")?,
-        column(row, "progress")?,
-        (last - first).whole_days(),
-        0,
-    );
+    let rank = if column(row, "placed")? {
+        rules::placed_rank(column(row, "elo")?)
+    } else {
+        rules::rank(
+            column(row, "elo")?,
+            column(row, "progress")?,
+            (last - first).whole_days(),
+            0,
+        )
+    };
     Ok((
-        i16::try_from(rank.league.max(0)).map_err(unavailable)?,
+        i16::try_from(rank.league.clamp(0, 9)).map_err(unavailable)?,
         i16::try_from(rank.division).map_err(unavailable)?,
     ))
 }
@@ -88,10 +92,18 @@ pub async fn rerank(db: &DatabaseConnection, apply: bool) -> Result<Vec<Rerank>,
         } else {
             "games".into()
         };
+        // A league AI's own rank follows its rating alone; its decks' do not.
+        let placed = if track == "deck" {
+            "false"
+        } else {
+            "EXISTS (SELECT 1 FROM central_identity.ai_league_players lp
+               WHERE lp.account_id = r.account_id)"
+        };
         let rows = txn
             .query_all_raw(statement(
                 &format!(
-                    "SELECT season_id,format,account_id{key},elo,games,{progress} AS progress,first_at,last_at,league,division
+                    "SELECT season_id,format,account_id{key},elo,games,{progress} AS progress,first_at,last_at,league,division,
+                       {placed} AS placed
                      FROM central_identity.{table} r WHERE {progress} >= $1
                      ORDER BY season_id,format,account_id{key} FOR UPDATE"
                 ),

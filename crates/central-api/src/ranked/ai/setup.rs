@@ -3,6 +3,7 @@
 //! model and what such a model may change in its own decks; and what the
 //! runner reports back. A runner built before this never asks and plays the
 //! decks on its machine, as before.
+use super::league::{MAX_AFTER_DROP, MAX_AFTER_LOSS, Seat};
 use super::list::{DeckCard, valid_card_name, valid_cards, valid_deck_name};
 use crate::assistant::one_line;
 use crate::ranked::{Format, Id};
@@ -12,8 +13,6 @@ use serde::{Deserialize, Serialize};
 pub const MAX_DECKS: usize = 16;
 /// Most characters in the prompt for a language model.
 pub const MAX_GUIDANCE_CHARS: usize = 4_000;
-/// Most cards a day a language model may be allowed to change.
-pub const MAX_CARDS_PER_DAY: u8 = 20;
 /// Most sets and most forbidden cards the rules for its changes name.
 pub const MAX_NAMED: usize = 64;
 /// Most characters in a model's note on a change.
@@ -42,8 +41,10 @@ pub const HOUSE_MINDS: [&str; 5] = [
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct DeckChanges {
-    /// Cards a UTC day, over all of its decks; one swap is one card.
-    pub cards_per_day: u8,
+    /// Cards in a deck after a match it lost; one swap is one card.
+    pub after_loss: u8,
+    /// Cards instead, where by that match the AI fell a division or a league.
+    pub after_drop: u8,
     /// The colours a card that comes in may have, of `WUBRG` in that order;
     /// none for any. A colourless card is always inside.
     #[serde(default)]
@@ -65,7 +66,9 @@ impl DeckChanges {
             let mut seen = std::collections::BTreeSet::new();
             list.len() <= MAX_NAMED && list.iter().all(|entry| seen.insert(entry.as_str()))
         };
-        (1..=MAX_CARDS_PER_DAY).contains(&self.cards_per_day)
+        self.after_loss <= MAX_AFTER_LOSS
+            && self.after_drop <= MAX_AFTER_DROP
+            && self.after_loss + self.after_drop > 0
             && self.colours.as_deref().is_none_or(valid_colours)
             && named(&self.sets)
             && self.sets.iter().all(|set| {
@@ -122,6 +125,11 @@ pub struct SetupDeck {
     pub format: Format,
     /// Its name.
     pub name: String,
+    /// Cards the model may exchange in it now: what its last match earned it,
+    /// less what it changed since. It ends when the next match with the deck
+    /// begins, so nothing adds up.
+    #[serde(default)]
+    pub exchanges: u8,
 }
 
 /// An AI account's setup, as [`super::Request::Setup`] is answered.
@@ -139,20 +147,16 @@ pub struct Setup {
     /// rules and never replaces one.
     #[serde(default)]
     pub guidance: Option<String>,
-    /// What the model may change in its decks, and how many cards of today
-    /// are left; none where it may not.
+    /// What the model may change in its decks; none where it may not.
     #[serde(default)]
-    pub changes: Option<Allowance>,
-}
-
-/// The rules for a model's own deck changes and what is left of today.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Allowance {
-    /// The rules.
-    pub rules: DeckChanges,
-    /// Cards it may still change today (UTC).
-    pub left_today: u8,
+    pub changes: Option<DeckChanges>,
+    /// What it plays with, for a league AI.
+    #[serde(default)]
+    pub seat: Option<Box<Seat>>,
+    /// Whether the model is to be asked for [`super::league::NAMES_WANTED`]
+    /// names of its own.
+    #[serde(default)]
+    pub name_wanted: bool,
 }
 
 /// One version of a deck with its cards.
@@ -163,6 +167,9 @@ pub struct DeckList {
     pub deck: SetupDeck,
     /// Its rows.
     pub cards: Vec<DeckCard>,
+    /// The cards the model may put in; empty leaves it to the rules.
+    #[serde(default)]
+    pub reserve: Vec<DeckCard>,
 }
 
 /// What the host's own check, run by the runner, says about one version.
@@ -365,6 +372,88 @@ pub fn valid_minds(minds: &[String]) -> bool {
         })
 }
 
+/// Most rows of the cards a model may put into a deck.
+pub const MAX_RESERVE: usize = 64;
+
+/// Whether a deck's reserve keeps its bounds.
+#[must_use]
+pub fn valid_reserve(cards: &[DeckCard]) -> bool {
+    cards.len() <= MAX_RESERVE && valid_cards(cards)
+}
+
+/// The reserve after a change of the deck from `before` to `after`: what came
+/// in leaves it, what went out joins it, but for the `banned` cards. None
+/// where a card came in that the reserve does not hold.
+#[must_use]
+pub fn reserve_after(
+    reserve: &[DeckCard],
+    before: &[DeckCard],
+    after: &[DeckCard],
+    banned: &[String],
+) -> Option<Vec<DeckCard>> {
+    let (out, come) = totals(before, after);
+    let mut left = reserve.to_vec();
+    for (name, count) in come {
+        let held = left
+            .iter_mut()
+            .find(|c| c.name == name && c.count >= count)?;
+        held.count -= count;
+    }
+    left.retain(|card| card.count > 0);
+    for (name, count) in out {
+        if banned.iter().any(|b| b.eq_ignore_ascii_case(&name)) {
+            continue;
+        }
+        if let Some(held) = left.iter_mut().find(|c| c.name == name) {
+            held.count = held.count.saturating_add(count);
+        } else if left.len() < MAX_RESERVE {
+            left.push(DeckCard {
+                count,
+                name,
+                section: crate::assistant::Section::Main,
+            });
+        }
+    }
+    Some(left)
+}
+
+/// Whether a change only takes the `banned` cards out, all of them, and puts
+/// as many others in: a repair.
+#[must_use]
+pub fn repairs(before: &[DeckCard], after: &[DeckCard], banned: &[String]) -> bool {
+    let is = |name: &str| banned.iter().any(|b| b.eq_ignore_ascii_case(name));
+    let (out, come) = totals(before, after);
+    let sum = |rows: &[(String, u16)]| rows.iter().map(|(_, n)| u32::from(*n)).sum::<u32>();
+    !out.is_empty()
+        && out.iter().all(|(name, _)| is(name))
+        && !come.iter().any(|(name, _)| is(name))
+        && !after.iter().any(|card| is(&card.name))
+        && sum(&out) == sum(&come)
+}
+
+/// What left a deck and what came into it, by name over every section.
+fn totals(before: &[DeckCard], after: &[DeckCard]) -> (Vec<(String, u16)>, Vec<(String, u16)>) {
+    let mut change = std::collections::BTreeMap::<&str, i32>::new();
+    for card in before {
+        *change.entry(&card.name).or_default() -= i32::from(card.count);
+    }
+    for card in after {
+        *change.entry(&card.name).or_default() += i32::from(card.count);
+    }
+    let side = |sign: i32| {
+        change
+            .iter()
+            .filter_map(|(name, n)| {
+                u16::try_from(n * sign)
+                    .ok()
+                    .filter(|n| *n > 0)
+                    .map(|n| ((*name).to_owned(), n))
+            })
+            .collect()
+    };
+    (side(-1), side(1))
+}
+
 /// Whether a model's note on its change may be kept: one line, no link.
 #[must_use]
 pub fn valid_note(note: &str) -> bool {
@@ -378,7 +467,8 @@ mod tests {
 
     fn rules() -> DeckChanges {
         DeckChanges {
-            cards_per_day: 4,
+            after_loss: 1,
+            after_drop: 3,
             colours: Some("UR".into()),
             sets: vec!["m11".into()],
             forbidden: vec!["Fire".into(), "Sol Ring".into()],
@@ -394,8 +484,11 @@ mod tests {
             rules.valid()
         };
         assert!(with(|r| r.colours = None));
-        assert!(!with(|r| r.cards_per_day = 0));
-        assert!(!with(|r| r.cards_per_day = MAX_CARDS_PER_DAY + 1));
+        assert!(with(|r| r.after_loss = 0));
+        assert!(with(|r| r.after_drop = 0));
+        assert!(!with(|r| (r.after_loss, r.after_drop) = (0, 0)));
+        assert!(!with(|r| r.after_loss = MAX_AFTER_LOSS + 1));
+        assert!(!with(|r| r.after_drop = MAX_AFTER_DROP + 1));
         assert!(!with(|r| r.colours = Some(String::new())));
         assert!(!with(|r| r.colours = Some("RU".into())));
         assert!(!with(|r| r.colours = Some("UU".into())));
@@ -496,5 +589,63 @@ mod tests {
         ] {
             assert!(!DeckOffer::all_valid(&wrong));
         }
+    }
+
+    fn cards(rows: &[(u16, &str)]) -> Vec<DeckCard> {
+        rows.iter()
+            .map(|(count, name)| DeckCard {
+                count: *count,
+                name: (*name).into(),
+                section: Section::Main,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn an_exchange_goes_through_the_reserve() {
+        let (before, reserve) = (
+            cards(&[(4, "Shock"), (20, "Mountain")]),
+            cards(&[(2, "Lava Spike"), (1, "Opt")]),
+        );
+        let after = cards(&[(3, "Shock"), (20, "Mountain"), (1, "Lava Spike")]);
+        assert_eq!(
+            reserve_after(&reserve, &before, &after, &[]),
+            Some(cards(&[(1, "Lava Spike"), (1, "Opt"), (1, "Shock")]))
+        );
+        // Not in the reserve, or not that often.
+        let after = cards(&[(3, "Shock"), (20, "Mountain"), (1, "Bolt")]);
+        assert_eq!(reserve_after(&reserve, &before, &after, &[]), None);
+        let after = cards(&[(2, "Shock"), (20, "Mountain"), (2, "Opt")]);
+        assert_eq!(reserve_after(&reserve, &before, &after, &[]), None);
+        assert!(valid_reserve(&reserve) && !valid_reserve(&[]));
+    }
+
+    #[test]
+    fn a_repair_takes_only_the_banned_cards() {
+        let before = cards(&[(4, "Shock"), (2, "Opt"), (20, "Mountain")]);
+        let banned = ["shock".to_owned()];
+        let good = cards(&[(2, "Opt"), (20, "Mountain"), (4, "Lava Spike")]);
+        assert!(repairs(&before, &good, &banned));
+        // A banned card does not join the reserve.
+        assert_eq!(
+            reserve_after(&cards(&[(4, "Lava Spike")]), &before, &good, &banned),
+            Some(vec![])
+        );
+        for bad in [
+            // one stays
+            cards(&[
+                (1, "Shock"),
+                (2, "Opt"),
+                (20, "Mountain"),
+                (3, "Lava Spike"),
+            ]),
+            // another card goes as well
+            cards(&[(1, "Opt"), (20, "Mountain"), (5, "Lava Spike")]),
+            // fewer come in
+            cards(&[(2, "Opt"), (20, "Mountain"), (3, "Lava Spike")]),
+        ] {
+            assert!(!repairs(&before, &bad, &banned));
+        }
+        assert!(!repairs(&before, &before, &banned));
     }
 }

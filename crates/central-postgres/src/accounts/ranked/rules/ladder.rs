@@ -46,6 +46,18 @@ fn elite_eligible(age_days: i64, idle_days: i64) -> bool {
     age_days >= i64::from(ELITE_AGE_DAYS) && (0..=i64::from(ELITE_IDLE_DAYS)).contains(&idle_days)
 }
 
+/// The rank of a league AI: its rating's from the first game on, Champion
+/// without a place among it. Its age and its idleness say nothing.
+pub(crate) fn placed_rank(elo: i32) -> Rank {
+    if elo >= CHAMPION_ELO {
+        return Rank {
+            league: 10,
+            division: 0,
+        };
+    }
+    rank(elo, PLACED_AFTER, i64::from(ELITE_AGE_DAYS), 0)
+}
+
 /// Determine eligibility before global top-100 selection and tiebreaking.
 #[cfg(test)]
 pub(crate) fn champion_eligible(elo: i32, games: i32, age_days: i64, idle_days: i64) -> bool {

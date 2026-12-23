@@ -1,3 +1,4 @@
+use super::player::GUESSED;
 use super::{Outcome, PLACED_AFTER, rounded};
 
 /// Minimum inherited rating after edits against an established reference,
@@ -120,6 +121,29 @@ pub(crate) fn deck_after_repeat(
     outcome: Outcome,
     earlier: i32,
 ) -> Deck {
+    moved(deck, against, pilot_gap, outcome, earlier, f64::INFINITY)
+}
+
+/// [`deck_after_repeat`] for a person's deck against a rating that is still
+/// a guess: it moves by [`GUESSED`] points at most, won or lost.
+pub(crate) fn deck_capped(
+    deck: Deck,
+    against: Deck,
+    pilot_gap: i32,
+    outcome: Outcome,
+    earlier: i32,
+) -> Deck {
+    moved(deck, against, pilot_gap, outcome, earlier, GUESSED)
+}
+
+fn moved(
+    deck: Deck,
+    against: Deck,
+    pilot_gap: i32,
+    outcome: Outcome,
+    earlier: i32,
+    most: f64,
+) -> Deck {
     let k = if deck.placed() { 24.0 } else { 40.0 };
     let weight = repeat_weight(earlier);
     let capped = deck.placed() && !against.placed();
@@ -132,6 +156,7 @@ pub(crate) fn deck_after_repeat(
         } else {
             change
         };
+        let change = change.clamp(-most, most);
         elo.saturating_add(rounded(weight * change)).max(DECK_FLOOR)
     };
     let elo = after(deck.elo);

@@ -179,8 +179,15 @@ pub(super) async fn seat(
     }
     let since = window::begin(db, me, format).await?;
     let reserve = i16::from(settings.host_reserve);
-    let candidates =
-        fill_in::eligible(db, me, format, MODELS, settings.drain_minutes, None).await?;
+    let candidates = fill_in::eligible(
+        db,
+        (me, counted.elo),
+        format,
+        MODELS,
+        settings.drain_minutes,
+        None,
+    )
+    .await?;
     let candidates = window::admitted(db, (me, since, counted.elo), format, candidates).await?;
     if candidates.is_empty() || !room_single(db, COMPATIBLE, reserve).await? {
         return Ok(Err(Unseated::Later));
@@ -221,7 +228,7 @@ pub(super) async fn seat(
         // other match is made for either, so neither search can end now.
         let still = fill_in::eligible(
             db,
-            me,
+            (me, counted.elo),
             format,
             MODELS,
             settings.drain_minutes,

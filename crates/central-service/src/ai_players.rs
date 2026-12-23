@@ -18,9 +18,10 @@ use central_api::Token;
 use central_api::admin::AiPlayerSettings;
 use central_api::ai_runner::{AiRunnerTokenInfo, token_text};
 use central_api::ranked::ai::AiKind;
+use central_api::ranked::{Format, League};
 use central_postgres::{
-    AiApplied, AiPlan, AiPlayerPlan, AiSettingsPlan, PlanFault, PlayerOutcome, RemoveTarget,
-    RunnerTokenPlan, ai_runner_tokens, apply_ai_plan, connect_server, plan_faults,
+    AiApplied, AiPlan, AiPlayerPlan, AiSettingsPlan, LeagueDeckPlan, PlanFault, PlayerOutcome,
+    RemoveTarget, RunnerTokenPlan, ai_runner_tokens, apply_ai_plan, connect_server, plan_faults,
 };
 use serde::Deserialize;
 use std::process::ExitCode;
@@ -47,6 +48,9 @@ struct Input {
     #[serde(default)]
     #[zeroize(skip)]
     token: Option<NewToken>,
+    #[serde(default)]
+    #[zeroize(skip)]
+    league_decks: Vec<LeagueDeck>,
     #[serde(default)]
     #[zeroize(skip)]
     list: bool,
@@ -89,6 +93,18 @@ struct NewToken {
     accounts: Vec<String>,
     #[serde(default = "ninety")]
     days: u16,
+}
+
+/// A ready deck for a league's AIs, its lists as text.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LeagueDeck {
+    league: League,
+    format: Format,
+    name: String,
+    cards: String,
+    #[serde(default)]
+    reserve: String,
 }
 
 /// The lifetime the administration's page offers too.
@@ -140,6 +156,7 @@ struct Parts<'a> {
     revoke: &'a [String],
     remove: &'a [String],
     token: Option<&'a NewToken>,
+    league_decks: &'a [LeagueDeck],
     list: bool,
 }
 
@@ -151,6 +168,7 @@ impl Input {
             revoke: &self.revoke,
             remove: &self.remove,
             token: self.token.as_ref(),
+            league_decks: &self.league_decks,
             list: self.list,
         }
     }
@@ -182,16 +200,18 @@ fn plan(input: &Parts<'_>) -> Result<AiPlan, Vec<String>> {
         || input.settings.is_some()
         || !input.revoke.is_empty()
         || !input.remove.is_empty()
-        || input.token.is_some();
+        || input.token.is_some()
+        || !input.league_decks.is_empty();
     let mut wrong = Vec::new();
     if input.list && changes {
         wrong.push(
-            "list: a listing goes alone, without players, settings, revoke, remove or token"
+            "list: a listing goes alone, without players, settings, revoke, remove, token or league_decks"
                 .to_owned(),
         );
     } else if !input.list && !changes {
         wrong.push(
-            "nothing asked: give players, settings, revoke, remove, token, or list".to_owned(),
+            "nothing asked: give players, settings, revoke, remove, token, league_decks, or list"
+                .to_owned(),
         );
     }
     let mut revoke = Vec::with_capacity(input.revoke.len());
@@ -248,6 +268,17 @@ fn plan(input: &Parts<'_>) -> Result<AiPlan, Vec<String>> {
             accounts: token.accounts.clone(),
             days: token.days,
         }),
+        league_decks: input
+            .league_decks
+            .iter()
+            .map(|deck| LeagueDeckPlan {
+                league: deck.league,
+                format: deck.format,
+                name: deck.name.clone(),
+                cards: deck.cards.clone(),
+                reserve: deck.reserve.clone(),
+            })
+            .collect(),
     })
 }
 
@@ -283,6 +314,8 @@ struct Shape {
     #[serde(default)]
     token: Option<NewToken>,
     #[serde(default)]
+    league_decks: Vec<LeagueDeck>,
+    #[serde(default)]
     list: bool,
 }
 
@@ -305,6 +338,7 @@ fn unread(bytes: &[u8]) -> Vec<String> {
         revoke: &shape.revoke,
         remove: &shape.remove,
         token: shape.token.as_ref(),
+        league_decks: &shape.league_decks,
         list: shape.list,
     };
     let mut wrong = vec![login.to_owned()];
@@ -361,6 +395,9 @@ fn report(applied: &AiApplied) {
             uuid_text(&removed.account),
             removed.sessions
         );
+    }
+    if applied.league_decks > 0 {
+        eprintln!("central: {} ready decks kept", applied.league_decks);
     }
     if let Some((id, expires_at)) = applied.token {
         eprintln!(
@@ -481,7 +518,7 @@ mod tests {
         assert!(planned(format!(r#"{{{LOGIN},"list":true}}"#)).is_ok());
         assert_eq!(
             planned(format!(r"{{{LOGIN}}}")).unwrap_err(),
-            ["nothing asked: give players, settings, revoke, remove, token, or list"]
+            ["nothing asked: give players, settings, revoke, remove, token, league_decks, or list"]
         );
         assert!(
             planned(format!(

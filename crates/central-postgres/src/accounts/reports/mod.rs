@@ -100,7 +100,7 @@ fn filer(row: &QueryResult, kind: FilerKind) -> Result<Filer, Error> {
 
 /// One line of a report's history, in `db`'s transaction: who (none for
 /// the gateway that filed it or the sweep), what, the change in short.
-async fn history(
+pub(super) async fn history(
     db: &impl ConnectionTrait,
     report: Uuid,
     actor: Option<&Actor>,

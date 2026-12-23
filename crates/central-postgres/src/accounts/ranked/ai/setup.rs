@@ -1,17 +1,20 @@
 //! What a runner reads of its AI's setup at Central and reports about it
 //! (`docs/ai-players.md` §11). Everything here is the account's own: a deck of
 //! another account is not there for it.
+use super::super::league::exchanges;
 use super::{Error, column, statement, unavailable};
-use crate::accounts::ai::TODAY;
-use crate::accounts::ai::setup::decks::{Author, held, replace};
+use crate::accounts::ai::setup::decks::{Author, held, replace, set_reserve};
 use crate::accounts::ai::setup::{format_of, json, parsed, rules_of};
 use central_api::ranked::ai::list::{DeckCard, moved};
 use central_api::ranked::ai::setup::{
-    Allowance, DeckCheck, DeckList, MAX_DECKS, MAX_TEMPLATES, MAX_TEMPLATES_A_REPORT, Problem,
-    Setup, SetupDeck, Template, Verdict, valid_minds, valid_note,
+    DeckCheck, DeckList, MAX_DECKS, MAX_TEMPLATES, MAX_TEMPLATES_A_REPORT, Problem, Setup,
+    SetupDeck, Template, Verdict, repairs, reserve_after, valid_minds, valid_note,
 };
 use central_api::ranked::{Format, Id, ai::Response};
 use sea_orm::{ConnectionTrait, DatabaseTransaction, QueryResult, prelude::Uuid};
+
+/// Most cards one repair names as not allowed any more.
+const MAX_BANNED: usize = 64;
 
 /// The AI's setup, and the note that its runner has read it.
 pub(super) async fn setup(
@@ -27,7 +30,7 @@ pub(super) async fn setup(
              VALUES ($1, 1, pg_catalog.clock_timestamp())
              ON CONFLICT (account_id) DO UPDATE SET read_revision = s.revision,
                read_at = pg_catalog.clock_timestamp()
-             RETURNING revision, cards_per_day, colours, card_sets::text AS card_sets,
+             RETURNING revision, name_wanted, after_loss, after_drop, colours, card_sets::text AS card_sets,
                forbidden::text AS forbidden",
             vec![me.into()],
         ))
@@ -58,17 +61,15 @@ pub(super) async fn setup(
     } else {
         None
     };
-    let changes = match rules_of(&row)? {
-        Some(rules) if model => Some(Allowance {
-            left_today: left_today(db, me, rules.cards_per_day).await?,
-            rules,
-        }),
-        _ => None,
-    };
+    let changes = rules_of(&row)?.filter(|_| model);
     let mut drawn = Vec::new();
     for deck in &decks {
         if column(deck, "in_draw")? {
-            drawn.push(setup_deck(deck)?);
+            let mut line = setup_deck(deck)?;
+            if let Some(rules) = &changes {
+                line.exchanges = exchanges(db, me, column(deck, "id")?, rules).await?;
+            }
+            drawn.push(line);
         }
     }
     Ok(Response::Setup {
@@ -78,6 +79,8 @@ pub(super) async fn setup(
             decks: drawn,
             guidance,
             changes,
+            seat: super::minds::seat(db, me).await?.map(Box::new),
+            name_wanted: model && column(&row, "name_wanted")?,
         },
     })
 }
@@ -88,32 +91,15 @@ fn setup_deck(row: &QueryResult) -> Result<SetupDeck, Error> {
         version: u32::try_from(column::<i32>(row, "version")?).map_err(unavailable)?,
         format: format_of(row)?,
         name: column(row, "name")?,
+        exchanges: 0,
     })
-}
-
-/// How many of `daily` cards the model has not changed yet today.
-async fn left_today(db: &DatabaseTransaction, me: Uuid, daily: u8) -> Result<u8, Error> {
-    let row = db
-        .query_one_raw(statement(
-            &format!(
-                "SELECT COALESCE(sum(v.moved), 0)::bigint AS moved
-                 FROM central_identity.ai_deck_versions v
-                 JOIN central_identity.ai_decks d ON d.id = v.deck_id
-                 WHERE d.account_id = $1 AND v.author = 'model' AND v.created_at >= {TODAY}"
-            ),
-            vec![me.into()],
-        ))
-        .await
-        .map_err(unavailable)?
-        .ok_or(Error::Unavailable)?;
-    let moved = column::<i64>(&row, "moved")?;
-    Ok(u8::try_from(i64::from(daily).saturating_sub(moved).max(0)).unwrap_or(0))
 }
 
 fn list(row: &QueryResult) -> Result<DeckList, Error> {
     Ok(DeckList {
         deck: setup_deck(row)?,
         cards: parsed(row, "cards")?,
+        reserve: parsed(row, "reserve")?,
     })
 }
 
@@ -126,7 +112,8 @@ pub(super) async fn deck(
 ) -> Result<Response, Error> {
     let found = db
         .query_one_raw(statement(
-            "SELECT d.id, v.version, d.format, d.name, v.cards::text AS cards
+            "SELECT d.id, v.version, d.format, d.name, v.cards::text AS cards,
+               d.reserve::text AS reserve
              FROM central_identity.ai_decks d
              JOIN central_identity.ai_deck_versions v ON v.deck_id = d.id
              WHERE d.account_id = $1 AND d.id = $2 AND v.version = $3",
@@ -154,7 +141,8 @@ pub(super) async fn recall(
 ) -> Result<Response, Error> {
     let found = db
         .query_one_raw(statement(
-            "SELECT d.id, v.version, d.format, d.name, v.cards::text AS cards
+            "SELECT d.id, v.version, d.format, d.name, v.cards::text AS cards,
+               d.reserve::text AS reserve
              FROM central_identity.ai_deck_versions v
              JOIN central_identity.ai_decks d ON d.id = v.deck_id
              WHERE (v.commitment = $3 OR $3 = ANY(v.earlier))
@@ -212,28 +200,45 @@ pub(super) async fn checked(
     Ok(Response::Noted)
 }
 
-/// A language model's change of one of its own decks; the caller holds the
-/// AI's row, so two changes cannot share what is left of today.
+/// A language model's change of one of its own decks.
+pub(super) struct Change<'a> {
+    pub(super) deck: Uuid,
+    pub(super) base: u32,
+    pub(super) cards: &'a [DeckCard],
+    pub(super) note: &'a str,
+    /// The cards the host's check does not allow any more; with them it is a
+    /// repair.
+    pub(super) banned: &'a [String],
+}
+
+/// Put a model's change in force; the caller holds the AI's row, so two
+/// changes cannot share what a deck's last match earned it.
 ///
 /// # Errors
-/// `Rejected` where it may change nothing, for a forbidden card, a deck that
-/// is not its own and a list out of bounds; `Busy` over today's cards;
+/// `Rejected` where it may change nothing, for a forbidden card or one from
+/// outside the deck's reserve, a deck that is not its own, a list out of
+/// bounds, and a repair of a version that the host's check did not refuse or
+/// that moves another card; `Busy` over what the last match earned;
 /// `Conflict` where another version is in force; storage failure.
 pub(super) async fn change(
     db: &DatabaseTransaction,
     me: Uuid,
     kind: &str,
-    deck: Id,
-    base: u32,
-    cards: &[DeckCard],
-    note: &str,
+    change: &Change<'_>,
 ) -> Result<Response, Error> {
-    if kind != "model" || !valid_note(note) {
+    let Change {
+        cards,
+        note,
+        banned,
+        ..
+    } = *change;
+    if kind != "model" || !valid_note(note) || banned.len() > MAX_BANNED {
         return Err(Error::Rejected);
     }
     let rules = db
         .query_one_raw(statement(
-            "SELECT cards_per_day, colours, card_sets::text AS card_sets, forbidden::text AS forbidden
+            "SELECT after_loss, after_drop, colours, card_sets::text AS card_sets,
+               forbidden::text AS forbidden
              FROM central_identity.ai_setups WHERE account_id = $1",
             vec![me.into()],
         ))
@@ -241,23 +246,37 @@ pub(super) async fn change(
         .map_err(unavailable)?
         .map(|row| rules_of(&row))
         .transpose()?
-        .flatten()
-        .ok_or(Error::Rejected)?;
-    let now = held(db, Uuid::from_bytes(deck))
+        .flatten();
+    let now = held(db, change.deck)
         .await?
         .filter(|held| held.account == me && held.in_draw)
         .ok_or(Error::Conflict)?;
-    if i64::from(base) != i64::from(now.version) {
+    if i64::from(change.base) != i64::from(now.version) {
         return Err(Error::Conflict);
     }
     let count = moved(&now.cards, cards);
-    if count == 0 || !rules.allows(cards) {
+    if count == 0 || rules.as_ref().is_some_and(|rules| !rules.allows(cards)) {
         return Err(Error::Rejected);
     }
-    if count > u32::from(left_today(db, me, rules.cards_per_day).await?) {
-        return Err(Error::Busy);
+    let repair = !banned.is_empty();
+    if repair {
+        // Every language model may keep its decks allowed, also one that may
+        // change nothing else.
+        if !now.refused || !repairs(&now.cards, cards, banned) {
+            return Err(Error::Rejected);
+        }
+    } else {
+        let rules = rules.as_ref().ok_or(Error::Rejected)?;
+        if count > u32::from(exchanges(db, me, now.id, rules).await?) {
+            return Err(Error::Busy);
+        }
     }
-    let version = replace(db, &now, cards, Author::Model(note)).await?;
+    if !now.reserve.is_empty() {
+        let reserve =
+            reserve_after(&now.reserve, &now.cards, cards, banned).ok_or(Error::Rejected)?;
+        set_reserve(db, now.id, &reserve).await?;
+    }
+    let version = replace(db, &now, cards, Author::Model { note, repair }).await?;
     Ok(Response::Changed {
         version: u32::try_from(version).map_err(unavailable)?,
     })

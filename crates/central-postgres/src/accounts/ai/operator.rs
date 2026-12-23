@@ -12,12 +12,15 @@
 //! counts them), the settings for every AI, the tokens to revoke (as an
 //! exchange takes its token first), the AI accounts and their rows, the
 //! revoked tokens' sessions, and a new token last.
+use super::league::keep_deck;
 use super::lifecycle::{change, create, remove};
 use super::{get, settings, switch, unavailable, write_settings};
 use crate::accounts::ai_runner::{listed, make, revoke};
 use crate::accounts::{Error, Token, statement, uuid};
 use central_api::admin::{AiPlayerSettings, AiSettings};
 use central_api::ai_runner::{AiRunnerTokenInfo, LIVE_TOKENS, TOKENS_PER_DAY};
+use central_api::ranked::ai::list::parse;
+use central_api::ranked::{Format, League};
 use sea_orm::{
     ConnectionTrait, DatabaseConnection, DatabaseTransaction, QueryResult, TransactionTrait,
     prelude::Uuid,
@@ -95,6 +98,24 @@ pub struct AiPlan {
     pub remove: Vec<RemoveTarget>,
     /// A runner token to make.
     pub token: Option<RunnerTokenPlan>,
+    /// Ready decks for the leagues' AIs.
+    pub league_decks: Vec<LeagueDeckPlan>,
+}
+
+/// A ready deck of a league (`docs/ai-players.md` §13), as text: one that is
+/// there under the name is replaced.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LeagueDeckPlan {
+    /// The league whose new AIs may be dealt it.
+    pub league: League,
+    /// Its format.
+    pub format: Format,
+    /// Its name.
+    pub name: String,
+    /// Its list.
+    pub cards: String,
+    /// The cards its model may put in, a list too; empty for none.
+    pub reserve: String,
 }
 
 /// An AI player the plan removes: by its id, or by its display name and
@@ -173,6 +194,8 @@ pub struct AiApplied {
     pub removed: Vec<RemovedApplied>,
     /// The new token's id and expiry, in Unix seconds.
     pub token: Option<([u8; 16], i64)>,
+    /// How many ready decks of leagues were kept.
+    pub league_decks: usize,
 }
 
 /// Why the operator's plan was refused: the error the store would answer,
@@ -587,6 +610,18 @@ pub async fn apply_ai_plan(
                 other => other.into(),
             })?;
         applied.revoked.push((*id, ended.len()));
+    }
+    for deck in &plan.league_decks {
+        // `plan_faults` read both lists before.
+        let rejected = |_| Error::Rejected;
+        let cards = parse(&deck.cards).map_err(rejected)?.cards;
+        let reserve = if deck.reserve.is_empty() {
+            vec![]
+        } else {
+            parse(&deck.reserve).map_err(rejected)?.cards
+        };
+        keep_deck(&tx, deck.league, deck.format, &deck.name, &cards, &reserve).await?;
+        applied.league_decks += 1;
     }
     if let (Some(wanted), Some(secret)) = (&plan.token, secret) {
         applied.token = Some(token(&tx, wanted, secret).await?);

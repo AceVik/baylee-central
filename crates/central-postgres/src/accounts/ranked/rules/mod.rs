@@ -7,13 +7,14 @@ mod player;
 
 pub(crate) use deck::{
     DECK_FLOOR, Deck, REPEATS_COUNTED, UNRANKED_DECK, deck_after_match, deck_after_repeat,
-    placement_step, week_start,
+    deck_capped, placement_step, week_start,
 };
 pub(crate) use family::{Line, Relative, enter, lost_after, same_deck};
 pub(crate) use ladder::{
-    CHAMPION_ELO, CHAMPION_LIMIT, ELITE_AGE_DAYS, ELITE_IDLE_DAYS, PLACED_AFTER, Rank, rank,
+    CHAMPION_ELO, CHAMPION_LIMIT, ELITE_AGE_DAYS, ELITE_IDLE_DAYS, PLACED_AFTER, Rank, placed_rank,
+    rank,
 };
-pub(crate) use player::{EVIDENCE_GAP, PLACEMENT_GAMES, Player, queue_elo, settle};
+pub(crate) use player::{EVIDENCE_GAP, PLACEMENT_GAMES, Player, capped, queue_elo, settle};
 #[cfg(test)]
 use {
     deck::deck_start,

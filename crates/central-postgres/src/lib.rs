@@ -16,8 +16,9 @@ mod legacy;
 pub use accounts::mcp_oauth;
 mod pending;
 pub use accounts::ai::operator::{
-    AiApplied, AiPlan, AiPlayerPlan, AiSettingsPlan, PlanFault, PlayerApplied, PlayerOutcome,
-    RemoveTarget, RemovedApplied, RunnerTokenPlan, ai_runner_tokens, apply_ai_plan, plan_faults,
+    AiApplied, AiPlan, AiPlayerPlan, AiSettingsPlan, LeagueDeckPlan, PlanFault, PlayerApplied,
+    PlayerOutcome, RemoveTarget, RemovedApplied, RunnerTokenPlan, ai_runner_tokens, apply_ai_plan,
+    plan_faults,
 };
 pub use accounts::{
     ACTIVITY_MONTHS, ALL_STORED, AUDIT_YEARS, AccountStore, Action, Appointed, Approval, AuditPage,

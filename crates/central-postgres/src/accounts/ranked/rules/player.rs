@@ -5,6 +5,9 @@ pub(crate) const PLACEMENT_GAMES: i32 = 20;
 /// Minimum public Elo difference for a result to contribute streak evidence.
 pub(crate) const EVIDENCE_GAP: i32 = 250;
 const ALLOWANCE_CAP: f64 = 64.0;
+/// The most a person or their deck wins or loses against a rating that is
+/// still a guess: a league AI's in its first games (`docs/ai-players.md` §13).
+pub(super) const GUESSED: f64 = 10.0;
 
 /// Persistent state for one account in a format. Both seats must come from the
 /// same pre-match snapshot; a result advances both records in one transaction.
@@ -32,6 +35,14 @@ pub(crate) fn queue_elo(player: Player) -> i32 {
 pub(crate) fn expectation(gap: i32) -> f64 {
     let logistic = 1.0 / (1.0 + 10_f64.powf(-f64::from(gap.clamp(-4000, 4000)) / 400.0));
     0.04 + 0.92 * logistic
+}
+
+/// `after` with no more than [`GUESSED`] points won or lost since `before`.
+pub(crate) fn capped(before: Player, after: Player) -> Player {
+    Player {
+        score: before.score + (after.score - before.score).clamp(-GUESSED, GUESSED),
+        ..after
+    }
 }
 
 fn balance(players: &mut [Player; 2], points: &mut [f64; 2], ordinary: bool) {

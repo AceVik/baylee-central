@@ -1,7 +1,7 @@
 //! An AI runner's operations on its account's native session
 //! (`docs/ai-players.md` sections 4 and 7): standing offers, its live
 //! matches, and a match against another AI.
-use super::{Error, api, carousel, column, statement, unavailable};
+use super::{Error, api, carousel, column, league, statement, unavailable};
 use crate::accounts::ai::{LIVE, badge};
 use api::ai::{
     AiBadge, AiKind, FINISHED, Finished, MAX_GAMES, MAX_OFFERS, MatchResult, Offer, Request,
@@ -9,6 +9,8 @@ use api::ai::{
 };
 use sea_orm::{ConnectionTrait, DatabaseTransaction, QueryResult, prelude::Uuid};
 
+mod faults;
+mod minds;
 pub(super) mod offers;
 mod setup;
 
@@ -31,13 +33,18 @@ pub(super) async fn handle(
     // carousel locks it later, after the settings, as fill-in does.
     let lock = match request {
         Request::Offer { .. } => " FOR SHARE",
-        Request::OfferDecks { .. } | Request::ChangeDeck { .. } => " FOR NO KEY UPDATE",
+        Request::OfferDecks { .. }
+        | Request::ChangeDeck { .. }
+        | Request::Names { .. }
+        | Request::Fault { .. } => " FOR NO KEY UPDATE",
         _ => "",
     };
     let row = db
         .query_one_raw(statement(
             &format!(
-                "SELECT kind, label, profile, enabled, max_games
+                "SELECT kind, label, profile, enabled, max_games,
+                   EXISTS (SELECT 1 FROM central_identity.ai_league_players lp
+                     WHERE lp.account_id = $1) AS league
                  FROM central_identity.ai_players WHERE account_id = $1{lock}"
             ),
             vec![me.into()],
@@ -48,6 +55,10 @@ pub(super) async fn handle(
     match request {
         Request::Offer { offers } => offer(db, me, session, column(&row, "enabled")?, offers).await,
         Request::Work => work(db, me, &row).await,
+        // A league AI plays people alone, whoever asks for it.
+        Request::Carousel { .. } if column(&row, "league")? => Ok(Response::Unseated {
+            reason: api::ai::Unseated::Off,
+        }),
         Request::Carousel { format } => match carousel::seat(db, me, *format).await? {
             Ok(matched) => Ok(Response::Seated {
                 assignment: seated(db, me, matched).await?,
@@ -59,6 +70,9 @@ pub(super) async fn handle(
         Request::Recall { format, commitment } => setup::recall(db, me, *format, *commitment).await,
         Request::Checked { checks } => setup::checked(db, me, checks).await,
         Request::OfferDecks { offers } => {
+            if column(&row, "league")? && !offers.is_empty() {
+                league::renew(db, me).await?;
+            }
             offers::offer(db, me, session, column(&row, "enabled")?, offers).await
         }
         Request::ChangeDeck {
@@ -66,13 +80,33 @@ pub(super) async fn handle(
             base,
             cards,
             note,
+            banned,
         } => {
             let kind: String = column(&row, "kind")?;
-            setup::change(db, me, &kind, *deck, *base, cards, note).await
+            let change = setup::Change {
+                deck: Uuid::from_bytes(*deck),
+                base: *base,
+                cards,
+                note,
+                banned,
+            };
+            setup::change(db, me, &kind, &change).await
         }
         Request::Announce { minds } => setup::announce(db, me, minds).await,
         Request::Templates { templates } => setup::templates(db, me, templates).await,
         Request::Report { problem } => setup::report(db, me, *problem).await,
+        Request::Paths { paths } => minds::paths(db, me, paths).await,
+        Request::Names { names } => minds::names(db, me, names).await,
+        Request::Substituted {
+            match_id,
+            turn,
+            model,
+            path,
+        } => league::substituted(db, me, Uuid::from_bytes(*match_id), *turn, model, *path).await,
+        Request::HouseTook { match_id, profile } => {
+            league::house_took(db, me, Uuid::from_bytes(*match_id), profile).await
+        }
+        Request::Fault { fault } => faults::file(db, me, fault).await,
     }
 }
 

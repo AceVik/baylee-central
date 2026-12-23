@@ -5,12 +5,15 @@
 //! breaks. These words go to the operator's standard error and nowhere
 //! else: the network-facing requests keep their one `Rejected`. A plan holds
 //! no secret, so a value may be quoted.
-use super::{AiPlan, AiPlayerPlan, AiSettingsPlan, RemoveTarget, RunnerTokenPlan};
+use super::{AiPlan, AiPlayerPlan, AiSettingsPlan, LeagueDeckPlan, RemoveTarget, RunnerTokenPlan};
 use central_api::admin::AI_PLAYERS;
 use central_api::ai_runner::{LISTED_TOKENS, MAX_ACCOUNTS};
 use central_api::gateway::shown_char;
 use central_api::owner::{MAX_TOKEN_DAYS, MAX_TOKEN_NAME};
 use central_api::profile::{MAX_TAG, ai_name, reserved, valid_tag};
+use central_api::ranked::ai::league::LEAGUES;
+use central_api::ranked::ai::list::{ListFault, parse, valid_deck_name};
+use central_api::ranked::ai::setup::valid_reserve;
 use central_api::ranked::ai::{
     AiKind, LABEL_CHARS, MAX_CAROUSEL_GAMES, MAX_GAMES, MAX_GLOBAL_SEATS, UNFAIR_PROFILES,
     valid_label, valid_profile,
@@ -248,6 +251,44 @@ fn remove_faults(plan: &AiPlan) -> Vec<String> {
     wrong
 }
 
+/// What is wrong with the plan's ready decks.
+fn league_deck_faults(decks: &[LeagueDeckPlan]) -> Vec<String> {
+    let mut wrong = Vec::new();
+    let mut seen = BTreeMap::new();
+    for (index, deck) in decks.iter().enumerate() {
+        let at = format!("league_decks[{index}]");
+        if !LEAGUES.contains(&deck.league) {
+            wrong.push(format!("{at}.league: AIs play from Platinum up"));
+        }
+        if !valid_deck_name(&deck.name) {
+            wrong.push(format!("{at}.name {:?}: no name for a deck", deck.name));
+        }
+        let key = (deck.league, deck.format.as_str(), deck.name.as_str());
+        if let Some(before) = first(&mut seen, key, index) {
+            wrong.push(format!("{at}: the same deck as league_decks[{before}]"));
+        }
+        let place = |fault: ListFault| {
+            fault.line.map_or_else(
+                || "empty, or not a list Central keeps".to_owned(),
+                |line| format!("line {line} is no row of a deck"),
+            )
+        };
+        if let Err(fault) = parse(&deck.cards) {
+            wrong.push(format!("{at}.cards: {}", place(fault)));
+        }
+        if !deck.reserve.is_empty() {
+            match parse(&deck.reserve) {
+                Err(fault) => wrong.push(format!("{at}.reserve: {}", place(fault))),
+                Ok(list) if !valid_reserve(&list.cards) => {
+                    wrong.push(format!("{at}.reserve: not a list Central keeps"));
+                }
+                Ok(_) => {}
+            }
+        }
+    }
+    wrong
+}
+
 /// Every fault of `plan`, field by field, in the plan's order; none when it
 /// fits. `secret` says whether the caller brought a token's secret, which
 /// it must exactly when the plan makes a token.
@@ -294,6 +335,7 @@ pub fn plan_faults(plan: &AiPlan, secret: bool) -> Vec<String> {
         }
     }
     wrong.extend(remove_faults(plan));
+    wrong.extend(league_deck_faults(&plan.league_decks));
     if let Some(token) = &plan.token {
         wrong.extend(token_faults(token));
     }
@@ -309,6 +351,7 @@ pub fn plan_faults(plan: &AiPlan, secret: bool) -> Vec<String> {
 mod tests {
     use super::*;
     use central_api::admin::{AiPlayerSettings, AiSettings};
+    use central_api::ranked::{Format, League};
 
     fn player(name: &str) -> AiPlayerPlan {
         AiPlayerPlan {
@@ -537,5 +580,40 @@ mod tests {
             assert_eq!(settings_faults(&edge), Vec::<String>::new());
             assert!(edge.over(held).valid());
         }
+    }
+    #[test]
+    fn a_ready_decks_faults_name_its_line() {
+        let deck = |name: &str, cards: &str, reserve: &str| LeagueDeckPlan {
+            league: League::Platinum,
+            format: Format::Standard,
+            name: name.to_owned(),
+            cards: cards.to_owned(),
+            reserve: reserve.to_owned(),
+        };
+        let good = deck("Quick Fire", "4 Shock\n20 Mountain", "2 Lightning Strike");
+        let plan = |league_decks| AiPlan {
+            league_decks,
+            ..AiPlan::default()
+        };
+        assert_eq!(plan_faults(&plan(vec![good.clone()]), false), [""; 0]);
+        let mut low = good.clone();
+        low.league = League::Gold;
+        assert_eq!(
+            plan_faults(
+                &plan(vec![
+                    good.clone(),
+                    good,
+                    low,
+                    deck("Slow Fire", "4 Shock\nfour Mountain", "Shock and more")
+                ]),
+                false
+            ),
+            [
+                "league_decks[1]: the same deck as league_decks[0]",
+                "league_decks[2].league: AIs play from Platinum up",
+                "league_decks[3].cards: line 2 is no row of a deck",
+                "league_decks[3].reserve: line 1 is no row of a deck",
+            ]
+        );
     }
 }

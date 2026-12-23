@@ -410,7 +410,7 @@ fn the_ai_players_command_names_every_fault_and_never_the_login() {
         (
             format!(r#"{{{login},"list":true,"revoke":["nope"]}}"#),
             vec![
-                "central: list: a listing goes alone, without players, settings, revoke, remove or token",
+                "central: list: a listing goes alone, without players, settings, revoke, remove, token or league_decks",
                 r#"central: revoke[0] "nope": a runner token's id"#,
             ],
         ),

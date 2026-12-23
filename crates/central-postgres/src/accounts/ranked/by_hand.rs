@@ -6,7 +6,8 @@
 use super::boards::wire_rank;
 use super::rules::{self, Player};
 use super::scoring;
-use super::{Error, column, statement, unavailable};
+use super::{Error, column, league, statement, unavailable};
+use central_api::admin::ai::league::{FIRST_GAMES, MAX_LEAGUE_ELO, REACH};
 use central_api::admin::ai::{
     AiRating, HISTORY, HandRating, MAX_HAND_ELO, MIN_HAND_ELO, RatingChange, valid_hand_elo,
 };
@@ -14,17 +15,22 @@ use central_api::ranked::{Format, Rank};
 use sea_orm::{ConnectionTrait, DatabaseTransaction, QueryResult, prelude::Uuid};
 
 /// The season that is open now.
-const OPEN: &str = "SELECT s.id FROM central_identity.ranked_seasons s
+pub(super) const OPEN: &str = "SELECT s.id FROM central_identity.ranked_seasons s
     WHERE s.starts_at <= pg_catalog.clock_timestamp()
       AND (s.ends_at IS NULL OR s.ends_at > pg_catalog.clock_timestamp())
     ORDER BY s.starts_at DESC LIMIT 1";
 
-/// The rank `elo` holds after `games` confirmed games. A rating set by hand
-/// ends below Master, so no age or activity counts.
-fn rank(elo: i32, games: i32) -> Result<(i16, i16), Error> {
-    let rank = rules::rank(elo, games, 0, 0);
+/// The rank `elo` is stored with after `games` confirmed games. Only a
+/// league AI's rating, which is `placed`, goes to Master and above; Champion
+/// is published and never stored.
+fn rank(elo: i32, games: i32, placed: bool) -> Result<(i16, i16), Error> {
+    let rank = if placed {
+        rules::placed_rank(elo)
+    } else {
+        rules::rank(elo, games, 0, 0)
+    };
     Ok((
-        i16::try_from(rank.league.max(0)).map_err(unavailable)?,
+        i16::try_from(rank.league.clamp(0, 9)).map_err(unavailable)?,
         i16::try_from(rank.division).map_err(unavailable)?,
     ))
 }
@@ -36,9 +42,33 @@ fn rank(elo: i32, games: i32) -> Result<(i16, i16), Error> {
 /// match would (`scoring::players::load`), and badges are not earned by it.
 ///
 /// # Errors
-/// `Rejected` for a rating out of bounds, for an account that is no AI player
-/// or is switched on, and while no season is open; storage failure.
+/// `Rejected` for a rating out of bounds (above [`MAX_HAND_ELO`] for all but
+/// a league AI), for an account that is no AI player or is switched on, and
+/// while no season is open; storage failure.
 pub(in crate::accounts) async fn set(
+    tx: &DatabaseTransaction,
+    actor: Option<Uuid>,
+    account: Uuid,
+    format: Format,
+    elo: i32,
+    at_start: bool,
+) -> Result<Option<i32>, Error> {
+    tx.query_one_raw(statement(
+        "SELECT 1 AS one FROM central_identity.ai_players WHERE account_id = $1 AND NOT enabled",
+        vec![account.into()],
+    ))
+    .await
+    .map_err(unavailable)?
+    .ok_or(Error::Rejected)?;
+    place(tx, actor, account, format, elo, at_start).await
+}
+
+/// [`set`] for an AI that may be switched on: a league AI's season begins.
+/// The caller holds its row and knows that it plays nothing.
+///
+/// # Errors
+/// As [`set`], but for the switch.
+pub(super) async fn place(
     tx: &DatabaseTransaction,
     actor: Option<Uuid>,
     account: Uuid,
@@ -53,8 +83,10 @@ pub(in crate::accounts) async fn set(
     let row = tx
         .query_one_raw(statement(
             &format!(
-                "SELECT ({OPEN}) AS season FROM central_identity.ai_players
-                 WHERE account_id = $1 AND NOT enabled"
+                "SELECT ({OPEN}) AS season, lp.account_id IS NOT NULL AS placed
+                 FROM central_identity.ai_players p
+                 LEFT JOIN central_identity.ai_league_players lp ON lp.account_id = p.account_id
+                 WHERE p.account_id = $1"
             ),
             vec![account.into()],
         ))
@@ -62,6 +94,10 @@ pub(in crate::accounts) async fn set(
         .map_err(unavailable)?
         .ok_or(Error::Rejected)?;
     let season = column::<Option<Uuid>>(&row, "season")?.ok_or(Error::Rejected)?;
+    let placed: bool = column(&row, "placed")?;
+    if elo > MAX_HAND_ELO && !placed {
+        return Err(Error::Rejected);
+    }
     // No match of its is under way (the caller asked); this waits for one that
     // is settled past its lease, and for the operator's lift of deck ratings.
     scoring::hold(tx, &[account]).await?;
@@ -78,7 +114,7 @@ pub(in crate::accounts) async fn set(
         Some(row) => (Some(column::<i32>(row, "elo")?), column(row, "games")?),
         None => (None, 0),
     };
-    let (league, division) = rank(elo, games)?;
+    let (league, division) = rank(elo, games, placed)?;
     let score = f64::from(elo);
     // What the search reads follows from the same numbers, as after a match.
     let queue = rules::queue_elo(Player {
@@ -184,7 +220,7 @@ async fn record(
 }
 
 /// Tell the badge trigger that a rating written now was not played for.
-async fn by_hand(tx: &DatabaseTransaction, on: bool) -> Result<(), Error> {
+pub(super) async fn by_hand(tx: &DatabaseTransaction, on: bool) -> Result<(), Error> {
     tx.execute_raw(statement(
         "SELECT pg_catalog.set_config('central.rating_by_hand', $1, true)",
         vec![if on { "on" } else { "off" }.into()],
@@ -199,11 +235,21 @@ pub(in crate::accounts) async fn ratings(
     db: &impl ConnectionTrait,
 ) -> Result<Vec<(Uuid, AiRating)>, Error> {
     db.query_all_raw(statement(
-        "SELECT p.account_id, r.format, r.elo, r.games, r.wins, r.losses, r.draws,
+        &format!(
+            "SELECT p.account_id, r.format, r.elo, r.games, r.wins, r.losses, r.draws,
            floor(extract(epoch FROM pg_catalog.clock_timestamp() - r.first_at) / 86400)::bigint AS age,
            floor(extract(epoch FROM pg_catalog.clock_timestamp() - r.last_at) / 86400)::bigint AS idle,
-           h.after_elo AS hand_elo, floor(extract(epoch FROM h.changed_at))::bigint AS hand_at
+           h.after_elo AS hand_elo, floor(extract(epoch FROM h.changed_at))::bigint AS hand_at,
+           lp.account_id IS NOT NULL AS placed,
+           CASE WHEN lp.account_id IS NOT NULL THEN {} END AS first_games,
+           CASE WHEN lp.account_id IS NOT NULL THEN (SELECT count(*)::integer
+             FROM central_identity.ranked_ratings o
+             WHERE o.season_id = ({OPEN}) AND o.format = f.format
+               AND o.queue_elo BETWEEN r.queue_elo - {REACH} AND r.queue_elo + {REACH}
+               AND NOT EXISTS (SELECT 1 FROM central_identity.ai_players q
+                 WHERE q.account_id = o.account_id)) END AS in_reach
          FROM central_identity.ai_players p
+         LEFT JOIN central_identity.ai_league_players lp ON lp.account_id = p.account_id
          CROSS JOIN (VALUES ('standard'), ('highlander'), ('commander')) f(format)
          CROSS JOIN LATERAL (SELECT x.* FROM central_identity.ranked_ratings x
            WHERE x.account_id = p.account_id AND x.format = f.format
@@ -212,6 +258,8 @@ pub(in crate::accounts) async fn ratings(
            FROM central_identity.ai_rating_changes c
            WHERE c.account_id = p.account_id AND c.format = f.format
            ORDER BY c.id DESC LIMIT 1) h ON true",
+            league::first_games("f.format")
+        ),
         vec![],
     ))
     .await
@@ -232,13 +280,24 @@ fn count(row: &QueryResult, name: &str) -> Result<u32, Error> {
 /// Only if the rule named a rank the wire has no word for.
 pub(in crate::accounts) fn ladder() -> Result<Vec<(Rank, i32)>, Error> {
     let mut ladder: Vec<(Rank, i32)> = Vec::new();
-    for elo in MIN_HAND_ELO..=MAX_HAND_ELO {
-        let rank = shown(elo, rules::PLACED_AFTER, 0, 0)?;
+    for elo in MIN_HAND_ELO..=MAX_LEAGUE_ELO {
+        let rank = placed(elo)?;
         if ladder.last().is_none_or(|(last, _)| *last != rank) {
             ladder.push((rank, elo));
         }
     }
     Ok(ladder)
+}
+
+/// The rank a league AI shows at `elo`.
+fn placed(elo: i32) -> Result<Rank, Error> {
+    let rank = rules::placed_rank(elo);
+    wire_rank(
+        i16::try_from(rank.league).map_err(unavailable)?,
+        i16::try_from(rank.division).map_err(unavailable)?,
+        rules::PLACED_AFTER,
+        None,
+    )
 }
 
 /// The rank a profile shows for these numbers, a Champion's place left out.
@@ -266,17 +325,30 @@ fn rating(row: &QueryResult) -> Result<AiRating, Error> {
             .parse()
             .map_err(unavailable)?,
         elo,
-        rank: shown(
-            elo,
-            column(row, "games")?,
-            column(row, "age")?,
-            column(row, "idle")?,
-        )?,
+        rank: if column(row, "placed")? {
+            placed(elo)?
+        } else {
+            shown(
+                elo,
+                column(row, "games")?,
+                column(row, "age")?,
+                column(row, "idle")?,
+            )?
+        },
         games: count(row, "games")?,
         wins: count(row, "wins")?,
         losses: count(row, "losses")?,
         draws: count(row, "draws")?,
         by_hand,
+        first_games: column::<Option<i32>>(row, "first_games")?
+            .map(u32::try_from)
+            .transpose()
+            .map_err(unavailable)?
+            .filter(|games| *games < FIRST_GAMES),
+        in_reach: column::<Option<i32>>(row, "in_reach")?
+            .map(u32::try_from)
+            .transpose()
+            .map_err(unavailable)?,
     })
 }
 
@@ -338,9 +410,5 @@ pub(in crate::accounts) async fn standing(
         .map_err(unavailable)?
         .ok_or(Error::Unavailable)?;
     let number = |name| u32::try_from(column::<i64>(&row, name)?).map_err(unavailable);
-    Ok((
-        shown(elo, rules::PLACED_AFTER, 0, 0)?,
-        number("place")?,
-        number("players")?,
-    ))
+    Ok((placed(elo)?, number("place")?, number("players")?))
 }

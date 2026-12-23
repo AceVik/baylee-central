@@ -83,6 +83,9 @@ pub enum Action {
     AiPromptChanged,
     /// What a language model may change in its decks changed.
     AiDeckRulesChanged,
+    /// The models, leagues or limits of league AIs changed, or who holds a
+    /// place.
+    AiLeagueChanged,
     /// The settings for every AI changed; the detail holds the new numbers.
     AiSettingsChanged,
     /// An administrator made an AI runner token; the event names it by id.
@@ -128,6 +131,7 @@ impl Action {
             Self::AiDeckRemoved => "ai.deck_removed",
             Self::AiPromptChanged => "ai.prompt_changed",
             Self::AiDeckRulesChanged => "ai.deck_rules_changed",
+            Self::AiLeagueChanged => "ai.league_changed",
             Self::AiSettingsChanged => "ai.settings_changed",
             Self::AiRunnerTokenCreated => "ai.runner_token_created",
             Self::AiRunnerTokenRevoked => "ai.runner_token_revoked",
