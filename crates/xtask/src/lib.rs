@@ -21,6 +21,7 @@ mod client;
 mod crypto_scope;
 mod dev_site;
 mod gate;
+mod league_decks;
 mod pgo;
 mod postgres;
 mod process;

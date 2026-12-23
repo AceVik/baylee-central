@@ -1075,7 +1075,9 @@ transaction, whole or not at all:
   `{"league": "platinum", "format": "standard", "name": "…", "cards": "4 …\n…", "reserve": "2 …"}`:
   two pasted lists, the reserve empty for none. One of the same league, format
   and name is replaced; decks an AI was dealt already stay as they are. The
-  input takes 128 KiB, so bring one league a call. They are dealt when an
+  input takes 128 KiB, so bring one league a call: `cargo xtask league-decks
+  <directory>` writes such a plan for each league from
+  `<league>-<format>-<any>.txt` and its `.reserve.txt`. They are dealt when an
   administrator presses "Create the missing AIs".
 - **`revoke`.** Runner token ids, as the listing prints them. Each ends every
   session it minted in the same transaction; one revoked already is no

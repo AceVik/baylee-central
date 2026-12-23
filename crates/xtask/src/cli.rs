@@ -3,8 +3,8 @@
 use crate::fail::{Fail, Result};
 pub use crate::postgres::Scope as PostgresScope;
 use crate::{
-    cards_ingest, chrono_scope, crypto_scope, dev_site, gate, pgo, policy, postgres, secrets,
-    security_audio, site, smoke, wasm, workspace,
+    cards_ingest, chrono_scope, crypto_scope, dev_site, gate, league_decks, pgo, policy, postgres,
+    secrets, security_audio, site, smoke, wasm, workspace,
 };
 
 /// What to run.
@@ -57,6 +57,11 @@ pub enum Task {
         /// Optional path to an existing Scryfall `.jsonl` or `.jsonl.gz` bulk file.
         bulk_path: Option<String>,
     },
+    /// The upper leagues' decks as plans for `--ai-players-stdin`.
+    LeagueDecks {
+        /// The directory with the deck lists.
+        from: String,
+    },
     /// Synthesizes `/security` narrated `.opus` clips and step-sync `cues.json`
     /// manifests via `ElevenLabs` `eleven_v4`.
     SecurityAudio(security_audio::Options),
@@ -81,6 +86,7 @@ tasks:
   site                          the website's assets into target/site (BAYLEE_SRC: screenshots)
   dev-site                      run local Central + website stack on http://127.0.0.1:28794
   cards-ingest [bulk-path]      import Scryfall's all-cards catalog into local dev-site PostgreSQL
+  league-decks <directory>      write the upper leagues' decks as plans for the operator's command
   security-audio [--lang <list>] [--voice-id <id>] [--dry-run] [--force]
                                 synthesize /security audio clips + cues.json via ElevenLabs v4 (reads ELEVENLABS_API_KEY from env)
   pgo [--out <dir>] [--target-cpu <cpu>] [--profile-only | --profile-use <file>] [--compare]
@@ -285,6 +291,9 @@ pub fn parse(args: &[String]) -> Result<Task> {
         ("site", None) => Ok(Task::Site),
         ("dev-site", None) => Ok(Task::DevSite),
         ("cards-ingest", None) => Ok(Task::CardsIngest { bulk_path: None }),
+        ("league-decks", Some(from)) => Ok(Task::LeagueDecks {
+            from: from.to_owned(),
+        }),
         ("cards-ingest", Some(path)) => Ok(Task::CardsIngest {
             bulk_path: Some(path.to_owned()),
         }),
@@ -317,6 +326,7 @@ pub fn run(args: &[String]) -> Result<()> {
         Task::Wasm { check } => wasm::run(&root, check),
         Task::Site => site::run(&root),
         Task::DevSite => dev_site::run(&root),
+        Task::LeagueDecks { from } => league_decks::run(&root, &from),
         Task::CardsIngest { bulk_path } => cards_ingest::run(&root, bulk_path.as_deref()),
         Task::SecurityAudio(options) => security_audio::run(&root, &options),
         Task::Pgo(options) => pgo::run(&root, &options),
