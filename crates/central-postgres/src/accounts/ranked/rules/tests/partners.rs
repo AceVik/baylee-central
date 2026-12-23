@@ -3,8 +3,8 @@
 //! rating nobody needs.
 
 use super::{
-    Deck, Outcome, Player, Relative, UNRANKED_DECK, deck_after_match, enter, player, rounded,
-    settle,
+    DECK_FLOOR, Deck, Outcome, Player, Relative, UNRANKED_DECK, deck_after_match, enter, player,
+    rounded, settle,
 };
 
 /// The list the loser brings.
@@ -19,7 +19,7 @@ enum Throwaway {
 /// What the throwaway counts to its opponent, and who pays for its losses.
 #[derive(Clone, Copy, PartialEq)]
 enum Rule {
-    /// Its own Elo, as before 22.12.2026.
+    /// Its own Elo, as before 22.12.2026. A new deck began at the floor then.
     OwnElo,
     /// Its Elo without the edit deduction, without a bound.
     Whole,
@@ -48,9 +48,16 @@ fn placed(elo: i32) -> Deck {
 
 impl Side {
     /// Every throwaway changes the same cards, each time to others.
-    fn build(&self, kind: Throwaway) -> Deck {
+    fn build(&self, kind: Throwaway, rule: Rule) -> Deck {
         let Throwaway::Edit(changed) = kind else {
-            return enter::<u8>(&[]).deck;
+            let new = enter::<u8>(&[]).deck;
+            if rule == Rule::OwnElo {
+                return Deck {
+                    elo: DECK_FLOOR,
+                    ..new
+                };
+            }
+            return new;
         };
         let relative = |id, deck, played| Relative {
             id,
@@ -94,13 +101,13 @@ impl Table {
             let winner = usize::from(self.turns && game % 2 == 0);
             let loser = 1 - winner;
             if sides[loser].throwaway.is_none() || sides[loser].games == self.kept {
-                let next = sides[loser].build(self.kind);
+                let next = sides[loser].build(self.kind, self.rule);
                 sides[loser].throwaway = Some(next);
                 sides[loser].games = 0;
             }
             let (won, lost) = (sides[winner].real, sides[loser].throwaway.unwrap());
             let counts = match self.rule {
-                Rule::OwnElo if matches!(self.kind, Throwaway::Edit(_)) => placed(lost.elo),
+                Rule::OwnElo => placed(lost.elo),
                 Rule::Whole if lost.owed > 0 => placed(lost.elo + lost.owed),
                 _ => lost,
             };
