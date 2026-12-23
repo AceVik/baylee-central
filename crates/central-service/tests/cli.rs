@@ -163,7 +163,7 @@ fn production_modes_reject_missing_or_invalid_input_without_echoing_it() {
         ),
         (
             "--lift-decks-stdin",
-            "central: the deck lift rejected configuration or failed; nothing written",
+            "central: the deck lift rejected its configuration; nothing written",
         ),
         (
             "--after-restore-stdin",
