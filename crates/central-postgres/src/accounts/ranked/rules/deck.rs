@@ -17,8 +17,8 @@ const UNRANKED_LOSS: f64 = 10.0;
 pub(crate) struct Deck {
     /// Its own Elo.
     pub(crate) elo: i32,
-    /// The edit deduction it has not won back yet. Its opponent counts it on
-    /// top of the Elo.
+    /// The edit deduction it has not won back yet. Its opponent counts the
+    /// deck without it, up to [`UNRANKED_DECK`].
     pub(crate) owed: i32,
     /// Confirmed results including inherited placement progress.
     pub(crate) progress: i32,
@@ -34,10 +34,12 @@ impl Deck {
         self.elo.saturating_add(self.owed)
     }
 
-    /// What it counts to its opponent.
-    const fn counts(self) -> i32 {
+    /// What it counts to its opponent. The Elo a rebuild gave up counts no
+    /// further than a new deck does: its losses never reach the deck it came
+    /// from, so a partner could feed endless rebuilds of a strong deck.
+    fn counts(self) -> i32 {
         if self.placed() {
-            self.strength()
+            self.elo.max(self.strength().min(UNRANKED_DECK))
         } else {
             UNRANKED_DECK
         }
@@ -61,8 +63,9 @@ pub(crate) fn deck_start(rating: i32, edited_share: f64) -> i32 {
 /// An Unranked opponent counts as [`UNRANKED_DECK`] until its tenth result,
 /// wherever its own Elo stands, and a placed deck loses at most
 /// [`UNRANKED_LOSS`] points to it. A changed deck counts to its opponent
-/// without its edit deduction. Its rating without the deduction moves by the
-/// same result, so the two meet as it wins the points back.
+/// without its edit deduction, but no more than an Unranked one unless its own
+/// Elo is higher. Its rating without the deduction moves by the same result,
+/// so the two meet as it wins the points back.
 pub(crate) fn deck_after_match(
     deck: Deck,
     against: Deck,

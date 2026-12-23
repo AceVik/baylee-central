@@ -73,12 +73,31 @@ The earlier rule drew the whole deck ladder down with every new deck. The presen
 
 In the deck-revision study a list reached in stages never starts or stands above the same list edited directly, in 71,100 results, and all 2,700 returns kept their Elo and games. Inheriting from the immediate predecessor would keep a median 634 Elo more at a full rebuild.
 
+## Partners who lose on purpose
+
+A fifth study lets two partners throw games to each other, ten an evening. The winner plays a real deck and the loser a throwaway, built from the real one by changing the same cards to others each time. The study uses the production rules for decks and players. Both real decks begin at 1,500 and the two win in turns. Elo of a real deck after 200, 1,000 and 2,000 games:
+
+| Throwaway, games before the next one | Its own Elo counts (before) | Production | Its source pays too |
+| --- | ---: | ---: | ---: |
+| New deck, 1 | none gained | 2161 / 2427 / 2427 | |
+| 38 of 75 changed, 1 | 1700 / 2101 / 2370 | 2150 / 2427 / 2427 | 1496 / 1496 / 1496 |
+| 38 of 75 changed, 15 | 1670 / 2075 / 2363 | 2120 / 2427 / 2427 | 1496 / 1496 / 1496 |
+| 20 of 75 changed, 1 | 2139 / 3601 / 4537 | 2260 / 3650 / 4562 | 1496 / 1496 / 1496 |
+| 20 of 75 changed, 15 | 1992 / 3306 / 4279 | 2148 / 3395 / 4331 | 1496 / 1496 / 1496 |
+| 1 of 75 changed, 1 | 2700 / 7500 / 13156 | 2700 / 7500 / 13156 | 1496 / 1496 / 1496 |
+| 1 of 75 changed, 15 | 2310 / 5471 / 9328 | 2314 / 5475 / 9332 | 1496 / 1496 / 1496 |
+
+- **New decks and rebuilds of about half the deck or more end at 2,427.** There a win against 1,750 rounds to nothing. A quick test holds this bound (`a_rebuilding_partner_gives_no_more_than_one_with_new_decks`).
+- **Light edits have no bound, and had none before.** The edit's own Elo stays close to the real deck's however high that climbs.
+- "Its source pays too" is no rule of Central's. There, a result of an edited list also moves the deck it was built from. Nothing appears from nowhere then, but trying out a variant costs the original deck. Beside the bound of 1,750 it also takes too much: two 2,000 decks sink to about 1,740, because the winner is paid for a 1,750 deck and the loser pays for a 2,000 one. It would have to replace that bound for edited lists.
+- If only one partner wins, the pilots' gap ends it sooner: 1,940 with new decks from 1,500. Against throwaway rebuilds of a 2,000 deck a 1,500 one reaches 2,094 at 38 of 75 cards, as with new decks, and 2,128 at 20.
+
 ## Replaying the study
 
-From the Central workspace, invoke the four opt-in tests with the pinned toolchain.
+From the Central workspace, invoke the five opt-in tests with the pinned toolchain.
 
 ```sh
 cargo test --locked -p central-postgres --lib placement_study -- --ignored --nocapture
 ```
 
-The tests print the number of placements in every league, the mean public and matchmaking ratings, deck Elo, observed upset caps, the deck revision controls and the deck ladder under both rules. They use the same settlement and league functions that Central uses for live results.
+The tests print the number of placements in every league, the mean public and matchmaking ratings, deck Elo, observed upset caps, the deck revision controls, the deck ladder under both rules and the partners' gains. They use the same settlement and league functions that Central uses for live results.

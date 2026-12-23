@@ -95,7 +95,7 @@ Since 22.12.2026 (owner; before that an account's first deck in a format started
 - A deck is Unranked until its tenth confirmed result, inherited progress included. Until then it counts as **1,750** to its opponent, wherever its own Elo stands.
 - A placed deck loses at most ten points to an Unranked one. The Unranked deck moves in full, in steps of up to 40 (24 once placed).
 - A new deck starts at 1,750 itself.
-- A changed deck counts to its opponent **without its edit deduction**. The deduction is a debt of the edited version (`ranked_deck_deductions`): its Elo without the deduction moves by the same results, so the two meet as it wins the points back.
+- A changed deck counts to its opponent **without its edit deduction**, but no more than 1,750 unless its own Elo is higher. The deduction is a debt of the edited version (`ranked_deck_deductions`): its Elo without the deduction moves by the same results, so the two meet as it wins the points back.
 
 The rule applies from the first match that settles after the deploy. Receipts and finished matches stay as they are.
 
@@ -105,7 +105,23 @@ The rule applies from the first match that settles after the deploy. Receipts an
 | Placed deck against an Unranked one | 2,000 | 2,005 | 1,990 |
 | New deck against a placed 1,500 one | 1,750 | 1,758 | 1,718 |
 | Placed deck against a half rebuilt one (1,500, now 1,095) | 1,500 | 1,512 | 1,488 |
+| Placed deck against a half rebuilt one (2,000, now 1,445; counts 1,750) | 1,500 | 1,519 | 1,495 |
 | The half rebuilt deck itself against a placed 1,500 one | 1,095 | 1,117 | 1,093 |
+
+### What partners who lose on purpose can gain
+
+Two accounts that meet again and again can throw games. With their real decks they gain nothing together. With a throwaway list the loss lands on a rating nobody needs, so points appear from nowhere. The 1,750 bounds this for new decks and for rebuilds of about half the deck or more. **For a light edit there is no bound.** Its own Elo is just below the real deck's, and what it loses never reaches that deck. This gap is older than the rule of 22.12.2026 and is still open.
+
+Elo of a real deck after 200, 1,000 and 2,000 games. Both real decks begin at 1,500, the partners win in turns, and the loser brings a new throwaway each time ([study](ranked-placement-study.md#partners-who-lose-on-purpose)):
+
+| Throwaway | Before 22.12.2026 | Now |
+| --- | ---: | ---: |
+| A new deck | none gained | 2,161 / 2,427 / 2,427 |
+| 38 of 75 cards changed | 1,700 / 2,101 / 2,370 | 2,150 / 2,427 / 2,427 |
+| 20 of 75 cards changed | 2,139 / 3,601 / 4,537 | 2,260 / 3,650 / 4,562 |
+| 1 of 75 cards changed | 2,700 / 7,500 / 13,156 | 2,700 / 7,500 / 13,156 |
+
+If only one of the two wins, the player ratings drift apart and end it sooner: 1,940 with new decks, from 1,500.
 
 ### Which lists are the same deck
 

@@ -189,3 +189,6 @@ mod progression;
 
 #[path = "unranked_decks.rs"]
 mod unranked_decks;
+
+#[path = "partners.rs"]
+mod partners;

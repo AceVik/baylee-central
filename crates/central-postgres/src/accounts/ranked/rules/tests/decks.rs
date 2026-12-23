@@ -166,6 +166,16 @@ fn a_rebuilt_deck_counts_for_its_opponent_without_the_deduction() {
         deck.owed < 20 && (1480..=1520).contains(&deck.elo),
         "{deck:?}"
     );
+    // A half rebuilt 2000 deck counts like an Unranked one and no more, and one
+    // whose own Elo is higher counts that.
+    for (source, elo, counts) in [(2000, 1445, 1750), (2600, 1865, 1865)] {
+        let rebuilt = enter(&[version(1, source, 50, 100)]).deck;
+        assert_eq!((rebuilt.elo, rebuilt.owed), (elo, source - elo));
+        assert_eq!(
+            deck_after_match(placed(1500), rebuilt, 0, Outcome::FirstWin),
+            deck_after_match(placed(1500), placed(counts), 0, Outcome::FirstWin)
+        );
+    }
     // A deck that keeps losing takes the value for its opponent along.
     let losing = (0..60).fold(rebuilt, |deck, _| {
         deck_after_match(deck, placed(1500), 0, Outcome::SecondWin)
