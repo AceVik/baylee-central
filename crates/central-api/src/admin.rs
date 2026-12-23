@@ -441,7 +441,7 @@ pub struct AiPlayerSettings {
     pub label: String,
     /// Matches at once, 1 to [`crate::ranked::ai::MAX_GAMES`].
     pub max_games: u8,
-    /// Games a UTC day; required for a language model.
+    /// Games a UTC day; none for no limit.
     pub daily_games: Option<u32>,
     /// The display name: one an AI may carry ([`crate::profile::ai_name`]).
     pub display_name: String,
@@ -500,7 +500,6 @@ impl AiPlayerSettings {
             && crate::ranked::ai::valid_label(&self.label)
             && (1..=crate::ranked::ai::MAX_GAMES).contains(&self.max_games)
             && self.daily_games.is_none_or(|games| games <= 10_000)
-            && (self.kind != crate::ranked::ai::AiKind::Model || self.daily_games.is_some())
             && crate::profile::ai_name(&self.display_name)
     }
 }

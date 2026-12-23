@@ -17,5 +17,6 @@ admin-audit-ai-removed = 移除 AI 玩家
 admin-audit-ai-enabled = 启用 AI 玩家
 admin-audit-ai-disabled = 停用 AI 玩家
 admin-audit-ai-settings-changed = 更改全部 AI 的设置
+admin-audit-ai-league-changed = 高段位 AI 已更改
 admin-audit-ai-runner-token-created = 创建 AI runner 令牌
 admin-audit-ai-runner-token-revoked = 吊销 AI runner 令牌

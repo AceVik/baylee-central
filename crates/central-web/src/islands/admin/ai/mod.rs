@@ -14,6 +14,7 @@
 use std::sync::Arc;
 
 use central_api::Token;
+use central_api::admin::ai::league::{Board, LeagueAdmin};
 use central_api::admin::ai::{AiAdmin, AiAdminAnswer, AiSetup, TemplateLine};
 use central_api::admin::{AdminAiPlayer, AdminAnswer, AdminRequest, AiSettings};
 use central_api::ai_runner::AiRunnerTokenInfo;
@@ -36,11 +37,13 @@ mod create;
 mod decks;
 mod drafts;
 mod fields;
+mod leagues;
 mod one;
 mod over;
 mod rating;
 mod roster;
 mod rules;
+mod seat;
 mod standing;
 mod tokens;
 
@@ -48,6 +51,7 @@ use act::{Act, Acts, Place, Step};
 use create::{Create, Draft};
 use drafts::Drafting;
 use fields::SettingsFields;
+use leagues::Leagues;
 pub use one::page as player_page;
 use tokens::TokenFields;
 
@@ -87,6 +91,7 @@ struct Page {
     /// The forms' and the drafts' changes.
     acts: Acts,
     drafting: Drafting,
+    leagues: Leagues,
     set: RwSignal<SettingsFields>,
     token: RwSignal<TokenFields>,
     /// The runner token just made, shown once.
@@ -116,7 +121,9 @@ impl Page {
                     settings,
                     changed_at,
                     tokens,
+                    board,
                 }) => {
+                    self.leagues.read(board, refill);
                     self.players.set(roster.known);
                     self.minds.set(roster.minds);
                     if refill || self.settings.get_untracked().is_none() {
@@ -180,6 +187,7 @@ impl Page {
         match at {
             Place::Draft(number) if done => self.drafting.made(number),
             Place::Create if done => self.new.set(Draft::fresh()),
+            Place::Models if done => self.leagues.done(),
             Place::Token if done => {
                 let name = self.token.get_untracked().name.trim().to_owned();
                 self.token.set(TokenFields::default());
@@ -194,7 +202,8 @@ impl Page {
             }
             _ => {}
         }
-        self.read(done && at == Place::Settings, Some((Some(at), came)));
+        let refill = matches!(at, Place::Settings | Place::Leagues | Place::Providers);
+        self.read(done && refill, Some((Some(at), came)));
     }
 
     /// A page put away takes no token and no password with it.
@@ -235,6 +244,7 @@ struct Read {
     settings: AiSettings,
     changed_at: Option<i64>,
     tokens: Vec<AiRunnerTokenInfo>,
+    board: Board,
 }
 
 /// Asks Central how AI players play, a read.
@@ -290,11 +300,15 @@ async fn read_all() -> Result<Read, common::Unread> {
     else {
         return Err(unexpected);
     };
+    let AiAdminAnswer::League { board } = ask(AiAdmin::League(LeagueAdmin::Board)).await? else {
+        return Err(unexpected);
+    };
     Ok(Read {
         roster,
         settings,
         changed_at,
         tokens,
+        board: *board,
     })
 }
 
@@ -660,6 +674,7 @@ fn results(p: &Page) -> impl IntoView + use<> {
                 {players_view(&p)}
             </section>
             {drafts::section(&p.drafting)}
+            {leagues::section(p.leagues)}
             {create_view(&p)}
             {settings_view(&p)}
             {tokens::section(&p)}
@@ -698,6 +713,7 @@ pub fn page(cx: Cx) -> impl IntoView {
         new: RwSignal::new(Draft::fresh()),
         acts,
         drafting: Drafting::new(cx, None, acts, players.into()),
+        leagues: Leagues::new(lang, acts),
         set: RwSignal::new(SettingsFields::default()),
         token: RwSignal::new(TokenFields::default()),
         shown: RwSignal::new(None),

@@ -27,7 +27,8 @@ pub(super) const SUMMARY_COLUMNS: &str = "r.id,
     floor(extract(epoch FROM r.done_at))::bigint AS done_at,
     floor(extract(epoch FROM r.deleted_at))::bigint AS deleted_at,
     EXISTS (SELECT 1 FROM central_identity.report_seen s WHERE s.admin = $1 AND s.report_id = r.id) AS seen,
-    (SELECT count(*) FROM central_identity.report_notes n WHERE n.report_id = r.id)::bigint AS notes";
+    (SELECT count(*) FROM central_identity.report_notes n WHERE n.report_id = r.id)::bigint AS notes,
+    (SELECT count(*) FROM central_identity.ai_fault_sightings f WHERE f.report_id = r.id)::bigint AS times";
 
 const _: () = assert!(EXCERPT == 300, "SUMMARY_COLUMNS cuts the excerpt at 300");
 
@@ -94,6 +95,7 @@ pub(super) fn summary(row: &QueryResult) -> Result<ReportSummary, Error> {
         deleted_at: get(row, "deleted_at")?,
         seen: get(row, "seen")?,
         notes: u32::try_from(get::<i64>(row, "notes")?).map_err(|_| Error::Unavailable)?,
+        times: u32::try_from(get::<i64>(row, "times")?).map_err(|_| Error::Unavailable)?,
     })
 }
 

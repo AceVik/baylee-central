@@ -25,8 +25,6 @@ use sea_orm::{ConnectionTrait, DatabaseTransaction, QueryResult, prelude::Uuid};
 
 /// Decks a new league AI is dealt in each format, of those its league has.
 const DEALT: usize = 3;
-/// Matches a new league AI may play in a UTC day.
-const DAILY_GAMES: u32 = 40;
 
 /// A league as its column holds it.
 pub(crate) fn number(league: League) -> Result<i16, Error> {
@@ -608,7 +606,7 @@ async fn create(
         profile: format!("model:{}", model.key),
         label: model.label.clone(),
         max_games: 1,
-        daily_games: Some(DAILY_GAMES),
+        daily_games: None,
         display_name: format!(
             "Neu-{}",
             hex(&crate::accounts::Token::generate()?.to_secret_bytes()[..4])

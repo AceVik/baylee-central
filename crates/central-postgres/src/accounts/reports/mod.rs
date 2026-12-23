@@ -98,9 +98,20 @@ fn filer(row: &QueryResult, kind: FilerKind) -> Result<Filer, Error> {
     })
 }
 
+/// A line of a report's history that nobody wrote: what a fault an AI player
+/// noticed did to it.
+pub(super) async fn note_fault(
+    db: &impl ConnectionTrait,
+    report: Uuid,
+    action: &str,
+    detail: &str,
+) -> Result<(), Error> {
+    history(db, report, None, action, detail).await
+}
+
 /// One line of a report's history, in `db`'s transaction: who (none for
 /// the gateway that filed it or the sweep), what, the change in short.
-pub(super) async fn history(
+async fn history(
     db: &impl ConnectionTrait,
     report: Uuid,
     actor: Option<&Actor>,

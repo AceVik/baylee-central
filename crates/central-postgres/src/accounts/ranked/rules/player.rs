@@ -23,6 +23,16 @@ pub(crate) struct Player {
     pub(crate) games: i32,
 }
 
+impl Player {
+    /// The same record after a match that moves no rating of its own.
+    pub(crate) const fn only_counted(self) -> Self {
+        Self {
+            games: self.games.saturating_add(1),
+            ..self
+        }
+    }
+}
+
 /// Elo used to search for opponents, blending out placement after 20 matches.
 pub(crate) fn queue_elo(player: Player) -> i32 {
     let remaining = PLACEMENT_GAMES - player.games.clamp(0, PLACEMENT_GAMES);

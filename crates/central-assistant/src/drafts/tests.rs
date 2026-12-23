@@ -40,6 +40,8 @@ pub(crate) fn sample(words: &str) -> DraftAsk {
         check,
         changed_at: 1,
         by_model: false,
+        reserve: 0,
+        exchanges: 0,
     };
     let setup = |id: u8, decks, guidance| AiSetup {
         account: [id; 16],
@@ -53,10 +55,14 @@ pub(crate) fn sample(words: &str) -> DraftAsk {
             losses: 9,
             draws: 0,
             by_hand: None,
+            first_games: None,
+            in_reach: None,
         }],
         guidance,
         changes: None,
-        moved_today: 0,
+        name_wanted: false,
+        names: vec![],
+        seat: None,
         runner: RunnerRead::Current,
         read_at: Some(1),
         problem: None,
@@ -191,7 +197,7 @@ fn a_new_ai_takes_its_mind_and_decks_from_the_lists() {
             {"format": "standard", "name": "Inseln", "list": "60 Island\nSideboard\n15 Swamp"},
         ],
         "prompt": "Play blue.",
-        "own_changes": {"cards_per_day": 4, "colours": "UR", "sets": [], "forbidden": ["Sol Ring"]},
+        "own_changes": {"after_loss": 1, "after_drop": 3, "colours": "UR", "sets": [], "forbidden": ["Sol Ring"]},
     })) else {
         panic!("no new AI");
     };

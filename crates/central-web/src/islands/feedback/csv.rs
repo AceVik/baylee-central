@@ -139,6 +139,7 @@ pub(super) mod tests {
             deleted_at: None,
             seen: false,
             notes: 0,
+            times: 0,
         }
     }
 

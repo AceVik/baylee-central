@@ -17,5 +17,6 @@ admin-audit-ai-removed = AI player removed
 admin-audit-ai-enabled = AI player switched on
 admin-audit-ai-disabled = AI player switched off
 admin-audit-ai-settings-changed = Settings for every AI changed
+admin-audit-ai-league-changed = AIs of the upper leagues changed
 admin-audit-ai-runner-token-created = AI runner token created
 admin-audit-ai-runner-token-revoked = AI runner token revoked

@@ -17,5 +17,6 @@ admin-audit-ai-removed = KI-Spieler entfernt
 admin-audit-ai-enabled = KI-Spieler eingeschaltet
 admin-audit-ai-disabled = KI-Spieler ausgeschaltet
 admin-audit-ai-settings-changed = Einstellungen für alle KIs geändert
+admin-audit-ai-league-changed = KIs der oberen Ligen geändert
 admin-audit-ai-runner-token-created = KI-Runner-Token erstellt
 admin-audit-ai-runner-token-revoked = KI-Runner-Token widerrufen

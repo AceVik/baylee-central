@@ -7,7 +7,7 @@
 //! where the visitor named no league, the page asks from Champion down and
 //! shows the first league anybody stands in, and remembers which it was.
 
-mod choice;
+pub(in crate::islands) mod choice;
 mod rows;
 mod tools;
 

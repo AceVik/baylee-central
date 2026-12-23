@@ -57,6 +57,43 @@ pub(crate) async fn badge(
     }
 }
 
+/// Who plays the AI `p`'s seat in the match `m` now, as `ai_kind` and
+/// `ai_label` (each NULL for a person): the house or another model where one
+/// of them finishes the match (`docs/ai-players.md` §13), else the AI itself.
+/// Beside [`SEAT_JOINS`].
+pub(crate) const SEAT_BADGE: &str =
+    "CASE WHEN p.kind IS NOT NULL AND am.house_at IS NOT NULL THEN 'house' ELSE p.kind END AS ai_kind,
+     CASE WHEN p.kind IS NULL THEN NULL ELSE COALESCE(am.house_label, other.label, p.label) END AS ai_label";
+/// The joins under [`SEAT_BADGE`]. Only a match with one AI seat has either.
+pub(crate) const SEAT_JOINS: &str = "LEFT JOIN central_identity.ai_matches am ON am.match_id = m.id
+     LEFT JOIN LATERAL (SELECT COALESCE(k.label, pg_catalog.left(x.model, 40)) AS label
+       FROM central_identity.ai_match_substitutes x
+       LEFT JOIN central_identity.ai_models k ON k.model = x.model
+       WHERE x.match_id = m.id ORDER BY x.since DESC, k.key LIMIT 1) other ON true";
+
+/// The badge of who plays `account`'s seat in a match now, none for a person.
+pub(crate) async fn seat_badge(
+    db: &impl ConnectionTrait,
+    account: Uuid,
+    matched: Uuid,
+) -> Result<Option<AiBadge>, Error> {
+    match db
+        .query_one_raw(statement(
+            &format!(
+                "SELECT {SEAT_BADGE} FROM central_identity.ranked_matches m
+                 JOIN central_identity.ai_players p ON p.account_id = $1 {SEAT_JOINS}
+                 WHERE m.id = $2"
+            ),
+            vec![account.into(), matched.into()],
+        ))
+        .await
+        .map_err(unavailable)?
+    {
+        Some(row) => badge_of(&row),
+        None => Ok(None),
+    }
+}
+
 /// Whether `account` is an AI player, switched on or off.
 pub(crate) async fn flagged(db: &impl ConnectionTrait, account: Uuid) -> Result<bool, Error> {
     Ok(db

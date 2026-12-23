@@ -17,5 +17,6 @@ admin-audit-ai-removed = Giocatore IA rimosso
 admin-audit-ai-enabled = Giocatore IA attivato
 admin-audit-ai-disabled = Giocatore IA disattivato
 admin-audit-ai-settings-changed = Impostazioni di tutte le IA modificate
+admin-audit-ai-league-changed = IA delle leghe superiori modificate
 admin-audit-ai-runner-token-created = Token del runner IA creato
 admin-audit-ai-runner-token-revoked = Token del runner IA revocato

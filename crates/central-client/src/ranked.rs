@@ -142,7 +142,15 @@ fn ai_responds(
         }
         (Q::Carousel { .. }, A::Unseated { .. })
         | (
-            Q::Checked { .. } | Q::Announce { .. } | Q::Templates { .. } | Q::Report { .. },
+            Q::Checked { .. }
+            | Q::Announce { .. }
+            | Q::Templates { .. }
+            | Q::Report { .. }
+            | Q::Paths { .. }
+            | Q::Names { .. }
+            | Q::Substituted { .. }
+            | Q::HouseTook { .. }
+            | Q::Fault { .. },
             A::Noted,
         )
         | (Q::Deck { .. } | Q::Recall { .. }, A::Deck { list: None }) => true,
@@ -171,12 +179,17 @@ fn fits(request: &api::ai::Request) -> bool {
             checks.len() <= setup::MAX_DECKS && checks.iter().all(setup::DeckCheck::valid)
         }
         Q::ChangeDeck { cards, note, .. } => valid_cards(cards) && setup::valid_note(note),
+        Q::Paths { paths } => api::ai::league::valid_paths(paths),
+        Q::Names { names } => api::ai::name::valid_names(names),
+        Q::Fault { fault } => fault.valid(),
         Q::Announce { minds } => setup::valid_minds(minds),
         Q::Templates { templates } => {
             templates.len() <= setup::MAX_TEMPLATES_A_REPORT
                 && templates.iter().all(setup::Template::valid)
         }
         Q::Work
+        | Q::Substituted { .. }
+        | Q::HouseTook { .. }
         | Q::Carousel { .. }
         | Q::Setup
         | Q::Deck { .. }
@@ -198,13 +211,17 @@ fn sound(setup: &api::ai::setup::Setup) -> bool {
             .iter()
             .all(|deck| api::ai::list::valid_deck_name(&deck.name))
         && setup.guidance.as_deref().is_none_or(valid_guidance)
-        && setup.changes.as_ref().is_none_or(|changes| {
-            changes.rules.valid() && changes.left_today <= changes.rules.cards_per_day
-        })
+        && setup
+            .changes
+            .as_ref()
+            .is_none_or(api::ai::setup::DeckChanges::valid)
+        && setup.seat.as_ref().is_none_or(|seat| seat.valid())
 }
 
 fn kept(list: &api::ai::setup::DeckList) -> bool {
-    api::ai::list::valid_deck_name(&list.deck.name) && api::ai::list::valid_cards(&list.cards)
+    api::ai::list::valid_deck_name(&list.deck.name)
+        && api::ai::list::valid_cards(&list.cards)
+        && (list.reserve.is_empty() || api::ai::setup::valid_reserve(&list.reserve))
 }
 
 impl Session {

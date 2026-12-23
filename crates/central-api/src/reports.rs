@@ -673,7 +673,40 @@ pub struct ReportSummary {
     pub seen: bool,
     /// Its notes.
     pub notes: u32,
+    /// How often AI players noticed this fault; 0 for a report nobody but
+    /// its reporter made.
+    #[serde(default, skip_serializing_if = "none")]
+    pub times: u32,
 }
+
+#[allow(clippy::trivially_copy_pass_by_ref)] // serde's signature
+pub(crate) const fn none(times: &u32) -> bool {
+    *times == 0
+}
+
+/// One time an AI player noticed the fault (`docs/ai-players.md` §14).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ReportSighting {
+    /// When.
+    pub at: i64,
+    /// The match.
+    pub match_id: [u8; 16],
+    /// The AI's name.
+    pub player: String,
+    /// The model that wrote it.
+    pub model: String,
+    /// The version it played.
+    pub version: String,
+    /// The turn.
+    pub turn: u32,
+    /// What it wrote, of the first few.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
+}
+
+/// Most sightings a report shows, the newest.
+pub const SIGHTINGS: usize = 50;
 
 /// A note on a report: an administrator's or a report token's, internal.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -747,6 +780,10 @@ pub struct ReportDetail {
     /// Its history has older lines.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub older: bool,
+    /// When AI players noticed the fault, newest first, at most
+    /// [`SIGHTINGS`].
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sightings: Vec<ReportSighting>,
 }
 
 /// How many reports have one value of a dimension.

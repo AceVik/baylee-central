@@ -340,6 +340,17 @@ pub struct Mind {
     pub paths: Vec<Path>,
 }
 
+impl Mind {
+    fn valid(&self) -> bool {
+        let ways = match self.paths.as_slice() {
+            [_] => true,
+            [one, two] => one != two,
+            _ => false,
+        };
+        ways && identifier(&self.model, 64)
+    }
+}
+
 /// What a league AI plays with, as its runner reads it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -353,6 +364,18 @@ pub struct Seat {
     pub substitutes: Vec<Mind>,
     /// What each of these providers may be used for.
     pub limits: Vec<Limits>,
+}
+
+impl Seat {
+    /// Whether a runner may play by it.
+    #[must_use]
+    pub fn valid(&self) -> bool {
+        upper(self.league)
+            && self.mind.valid()
+            && self.substitutes.len() <= MAX_MODELS
+            && self.substitutes.iter().all(Mind::valid)
+            && self.limits.iter().all(Limits::valid)
+    }
 }
 
 /// What Central says about a name a model proposed.

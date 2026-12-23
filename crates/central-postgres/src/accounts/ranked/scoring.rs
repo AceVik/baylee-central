@@ -287,17 +287,8 @@ const fn seen_by(mark: i16) -> Outcome {
     }
 }
 
-pub(super) async fn settle(
-    tx: &DatabaseTransaction,
-    match_id: Uuid,
-    outcome: i16,
-) -> Result<(), Error> {
-    let (result, marks) = match outcome {
-        0 => (Outcome::Draw, [0, 0]),
-        1 => (Outcome::FirstWin, [1, -1]),
-        2 => (Outcome::SecondWin, [-1, 1]),
-        _ => return Err(Error::Rejected),
-    };
+/// The match to settle, its row and both players' held.
+async fn fixture(tx: &DatabaseTransaction, match_id: Uuid) -> Result<Fixture, Error> {
     let row = tx
         .query_one_raw(statement(
             "SELECT season_id,format,account_a,account_b,deck_a::text,deck_b::text
@@ -311,7 +302,7 @@ pub(super) async fn settle(
     hold(tx, &accounts).await?;
     let now = clock(tx).await?;
     let (begun, format): (Uuid, String) = (get(&row, "season_id")?, get(&row, "format")?);
-    let fixture = Fixture {
+    Ok(Fixture {
         id: match_id,
         seasons: [
             season(tx, begun, &format, accounts[0]).await?,
@@ -321,7 +312,21 @@ pub(super) async fn settle(
         accounts,
         decks: [get(&row, "deck_a")?, get(&row, "deck_b")?],
         now,
+    })
+}
+
+pub(super) async fn settle(
+    tx: &DatabaseTransaction,
+    match_id: Uuid,
+    outcome: i16,
+) -> Result<(), Error> {
+    let (result, marks) = match outcome {
+        0 => (Outcome::Draw, [0, 0]),
+        1 => (Outcome::FirstWin, [1, -1]),
+        2 => (Outcome::SecondWin, [-1, 1]),
+        _ => return Err(Error::Rejected),
     };
+    let fixture = fixture(tx, match_id).await?;
     boards::publish(tx, fixture.seasons[0]).await?;
     if fixture.seasons[1] != fixture.seasons[0] {
         boards::publish(tx, fixture.seasons[1]).await?;
@@ -332,12 +337,7 @@ pub(super) async fn settle(
     ];
     let table = league::table(tx, match_id, &fixture.format, fixture.accounts).await?;
     let own = players.each_ref().map(|p| p.player);
-    // A match the house finished is one against the house: at its rating, and
-    // with a deck nobody knows. The AI's own ratings stay.
-    let mut prior = own;
-    if let Some((seat, elo)) = table.house {
-        prior[seat] = league::house_player(elo);
-    }
+    let prior = table.players(own);
     let elos = prior.map(public_elo);
     let gap = elos[0] - elos[1];
     let upsets = [
@@ -350,32 +350,24 @@ pub(super) async fn settle(
         decks::load(tx, &fixture, 0).await?,
         decks::load(tx, &fixture, 1).await?,
     ];
-    let mut old_deck = decks.each_ref().map(decks::Standing::deck);
-    let own_deck = old_deck;
-    if let Some((seat, _)) = table.house {
-        old_deck[seat] = league::house_deck();
-    }
+    let own_deck = decks.each_ref().map(decks::Standing::deck);
+    let old_deck = table.decks(own_deck);
     let earlier = players::games_between(tx, &fixture).await?;
     for seat in 0..2 {
         let other = 1 - seat;
         let seat_gap = elos[seat] - elos[other];
-        let taken = table.house.is_some_and(|(house, _)| house == seat);
-        let capped = table.capped[other] && table.house.is_none() && !table.league[seat];
+        let taken = table.taken(seat);
+        let capped = table.caps(seat);
         let rule = if capped {
             rules::deck_capped
         } else {
             rules::deck_after_repeat
         };
+        let mark = seen_by(marks[seat]);
         let next_deck = if taken {
             own_deck[seat]
         } else {
-            rule(
-                old_deck[seat],
-                old_deck[other],
-                seat_gap,
-                seen_by(marks[seat]),
-                earlier,
-            )
+            rule(old_deck[seat], old_deck[other], seat_gap, mark, earlier)
         };
         // A league AI earns no badge, and nothing that follows one.
         by_hand::by_hand(tx, table.league[seat]).await?;
@@ -392,32 +384,49 @@ pub(super) async fn settle(
         let elo_before = public_elo(own[seat]);
         player.career.placed = table.league[seat];
         let before = published(&player.career, elo_before, fixture.now, champion)?;
-        player.player = if taken {
-            Player {
-                games: own[seat].games.saturating_add(1),
-                ..own[seat]
-            }
-        } else if capped {
-            rules::capped(prior[seat], next[seat])
-        } else {
-            next[seat]
+        player.player = match (taken, capped) {
+            (true, _) => own[seat].only_counted(),
+            (_, true) => rules::capped(prior[seat], next[seat]),
+            _ => next[seat],
         };
         let elo_after = public_elo(player.player);
         player.career.played(marks[seat], elo_after, fixture.now)?;
         players::save(tx, &fixture, seat, player).await?;
         by_hand::by_hand(tx, false).await?;
         let after = published(&player.career, elo_after, fixture.now, champion)?;
-        tx.execute_raw(statement(
-            "INSERT INTO central_identity.ranked_receipts
+        let deck_result = String::from_utf8(central_api::encode(&deck_result)?);
+        keep_receipt(
+            tx,
+            vec![
+                fixture.id.into(),
+                fixture.accounts[seat].into(),
+                fixture.format.as_str().into(),
+                fixture.accounts[other].into(),
+                (prior[other].games >= rules::PLACEMENT_GAMES).into(),
+                seat_gap.into(),
+                marks[seat].into(),
+                (elo_after - elo_before).into(),
+                elo_after.into(),
+                serialized(before)?.into(),
+                serialized(after)?.into(),
+                deck_result.map_err(unavailable)?.into(),
+                fixture.now.into(),
+            ],
+        )
+        .await?;
+    }
+    Ok(())
+}
+
+/// Write a seat's receipt, its values in the columns' order.
+async fn keep_receipt(tx: &DatabaseTransaction, values: Vec<Value>) -> Result<(), Error> {
+    tx.execute_raw(statement(
+        "INSERT INTO central_identity.ranked_receipts
             (match_id,account_id,format,opponent_id,opponent_established,elo_gap,outcome,delta,elo,before_rank,after_rank,deck_result,settled_at)
             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11::jsonb,$12::jsonb,$13)",
-            vec![fixture.id.into(),fixture.accounts[seat].into(),fixture.format.as_str().into(),
-            fixture.accounts[other].into(),(prior[other].games >= rules::PLACEMENT_GAMES).into(),
-            seat_gap.into(),marks[seat].into(),(elo_after-elo_before).into(),
-            elo_after.into(),serialized(before)?.into(),serialized(after)?.into(),
-            String::from_utf8(central_api::encode(&deck_result)?).map_err(unavailable)?.into(),
-            fixture.now.into()],
-        )).await.map_err(unavailable)?;
-    }
+        values,
+    ))
+    .await
+    .map_err(unavailable)?;
     Ok(())
 }

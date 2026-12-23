@@ -50,9 +50,10 @@ fn list(name: &str) -> NewDeck {
     }
 }
 
-fn rules(cards_per_day: u8) -> DeckChanges {
+fn rules(after_loss: u8) -> DeckChanges {
     DeckChanges {
-        cards_per_day,
+        after_loss,
+        after_drop: 3,
         colours: Some("UR".into()),
         sets: vec!["m11".into()],
         forbidden: vec!["Sol Ring".into()],
@@ -90,7 +91,7 @@ impl Desk<'_> {
 
     async fn versions(&self, deck: [u8; 16]) -> Vec<DeckVersion> {
         match self.admin(AiAdmin::Deck { deck }).await.unwrap() {
-            Some(AiAdminAnswer::Deck { versions }) => versions,
+            Some(AiAdminAnswer::Deck { versions, .. }) => versions,
             other => panic!("{other:?}"),
         }
     }
@@ -295,7 +296,7 @@ async fn creating(
         }],
         decks: vec![list("Opt"), list("Shock"), list("Duress")],
         guidance: Some("Spiele fair.\nKeine Kombos.".into()),
-        changes: Some(rules(6)),
+        changes: Some(rules(1)),
     };
     let create = |plan: NewAi| async {
         store
@@ -386,8 +387,12 @@ async fn choosing(desk: &Desk<'_>) {
         told.guidance.as_deref(),
         Some("Spiele fair.\nKeine Kombos.")
     );
-    let changes = told.changes.unwrap();
-    assert_eq!((changes.rules, changes.left_today), (rules(6), 6));
+    assert_eq!(told.changes, Some(rules(1)));
+    assert!(told.seat.is_none() && !told.name_wanted);
+    assert!(
+        told.decks.iter().all(|deck| deck.exchanges == 0),
+        "nothing lost, nothing to exchange"
+    );
     assert_eq!(desk.setup(desk.model).await.runner, RunnerRead::Current);
     // The house AI has no deck here and no prompt: its runner plays what its
     // machine holds. Not even a stray row reaches it.
@@ -909,14 +914,22 @@ async fn improving(desk: &Desk<'_>) {
         base,
         cards,
         note: "Mehr Karten nach drei Niederlagen.".into(),
+        banned: vec![],
     };
     let change = async |deck: [u8; 16], base, cards| {
         ai(store, &desk.model_runner, ask(deck, base, cards)).await
     };
     assert_eq!(
-        change(own.id, 1, swap(7, "Opt")).await,
+        change(own.id, 1, swap(1, "Opt")).await,
         Err(Error::Busy),
-        "six cards a day"
+        "not lost yet"
+    );
+    // The deck's last match, lost, and by it a division.
+    let lost = lost_match(desk, own.id).await;
+    assert_eq!(
+        change(own.id, 1, swap(4, "Opt")).await,
+        Err(Error::Busy),
+        "three cards after a fall"
     );
     assert_eq!(
         change(own.id, 1, swap(1, "Sol Ring")).await,
@@ -933,26 +946,37 @@ async fn improving(desk: &Desk<'_>) {
         "no change"
     );
     assert_eq!(
-        change(own.id, 1, swap(4, "Opt")).await,
+        change(own.id, 1, swap(2, "Opt")).await,
         Ok(Told::Changed { version: 2 })
     );
     let setup = desk.setup(desk.model).await;
-    assert_eq!(setup.moved_today, 4);
     let now = setup.decks.iter().find(|d| d.id == own.id).unwrap();
     assert!(now.by_model && now.check == CheckState::Waiting);
-    assert_eq!(
-        desk.read(&desk.model_runner)
-            .await
-            .changes
-            .unwrap()
-            .left_today,
-        2
-    );
+    let left = async || {
+        let told = desk.read(&desk.model_runner).await;
+        let deck = told.decks.into_iter().find(|deck| deck.id == own.id);
+        deck.unwrap().exchanges
+    };
+    assert_eq!((now.exchanges, left().await), (1, 1));
     assert_eq!(
         change(own.id, 2, cards("Shock")).await,
         Err(Error::Busy),
         "what it changed counts, also back"
     );
+    // A loss without a fall is worth one card, which is used; a win none.
+    for (what, left_now) in [
+        ("after_rank = before_rank", 0),
+        ("outcome = 1, after_rank = before_rank", 0),
+    ] {
+        sql(
+            desk.db,
+            &format!("UPDATE central_identity.ranked_receipts SET {what} WHERE match_id = $1"),
+            vec![lost.into()],
+        )
+        .await;
+        assert_eq!(left().await, left_now, "{what}");
+    }
+    unlost(desk, lost).await;
     let versions = desk.versions(own.id).await;
     assert_eq!(
         versions[0].note.as_deref(),
@@ -980,7 +1004,7 @@ async fn improving(desk: &Desk<'_>) {
     let theirs = desk.read(&desk.house_runner).await.decks[0].clone();
     sql(
         desk.db,
-        "UPDATE central_identity.ai_setups SET cards_per_day = 20 WHERE account_id = $1",
+        "UPDATE central_identity.ai_setups SET after_loss = 1, after_drop = 3 WHERE account_id = $1",
         vec![Uuid::from_bytes(desk.house).into()],
     )
     .await;
@@ -988,6 +1012,74 @@ async fn improving(desk: &Desk<'_>) {
         ai(store, &desk.house_runner, ask(theirs.id, 1, cards("Shock"))).await,
         Err(Error::Rejected)
     );
+}
+
+/// A settled match the deck lost, and by it a division: only what the
+/// exchanges read of it.
+async fn lost_match(desk: &Desk<'_>, deck: [u8; 16]) -> Uuid {
+    let row = desk
+        .db
+        .query_one_raw(Statement::from_sql_and_values(
+            DbBackend::Postgres,
+            "WITH played AS (SELECT commitment FROM central_identity.ai_deck_versions
+                 WHERE deck_id = $3 AND commitment IS NOT NULL ORDER BY version DESC LIMIT 1),
+               m AS (INSERT INTO central_identity.ranked_matches (season_id, format, account_a,
+                   account_b, commitment_a, commitment_b, host_id, ranked_epoch, origin, state,
+                   finished_at)
+                 SELECT s.id, 'highlander', $1, $2, played.commitment, played.commitment, $1, 1,
+                   'https://nowhere.example', 'void', pg_catalog.clock_timestamp()
+                 FROM central_identity.ranked_seasons s, played
+                 WHERE s.ends_at IS NULL RETURNING id)
+             SELECT id FROM m",
+            vec![
+                Uuid::from_bytes(desk.model).into(),
+                Uuid::from_bytes(desk.house).into(),
+                Uuid::from_bytes(deck).into(),
+            ],
+        ))
+        .await
+        .unwrap()
+        .unwrap();
+    let id: Uuid = row.try_get("", "id").unwrap();
+    let rank = |division: u8| {
+        String::from_utf8(
+            central_api::encode(&api::Rank {
+                league: League::Platinum,
+                division: Some(division),
+                champion_place: None,
+            })
+            .unwrap(),
+        )
+        .unwrap()
+    };
+    sql(
+        desk.db,
+        "INSERT INTO central_identity.ranked_receipts (match_id, account_id, format, opponent_id,
+           opponent_established, elo_gap, outcome, delta, elo, before_rank, after_rank, deck_result,
+           settled_at)
+         VALUES ($1, $2, 'highlander', $3, true, 0, -1, -10, 1900, $4::jsonb, $5::jsonb, '{}',
+           pg_catalog.clock_timestamp())",
+        vec![
+            id.into(),
+            Uuid::from_bytes(desk.model).into(),
+            Uuid::from_bytes(desk.house).into(),
+            rank(2).into(),
+            rank(3).into(),
+        ],
+    )
+    .await;
+    id
+}
+
+async fn unlost(desk: &Desk<'_>, lost: Uuid) {
+    for table in ["ranked_receipts WHERE match_id", "ranked_matches WHERE id"] {
+        sql(
+            desk.db,
+            &format!("DELETE FROM central_identity.{table} = $1"),
+            vec![lost.into()],
+        )
+        .await;
+    }
 }
 
 /// A rating is set by hand for an AI alone, while it is off and plays

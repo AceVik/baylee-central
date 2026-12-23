@@ -391,7 +391,7 @@ pub fn reserve_after(
     after: &[DeckCard],
     banned: &[String],
 ) -> Option<Vec<DeckCard>> {
-    let (out, come) = totals(before, after);
+    let [out, come] = totals(before, after);
     let mut left = reserve.to_vec();
     for (name, count) in come {
         let held = left
@@ -422,17 +422,16 @@ pub fn reserve_after(
 #[must_use]
 pub fn repairs(before: &[DeckCard], after: &[DeckCard], banned: &[String]) -> bool {
     let is = |name: &str| banned.iter().any(|b| b.eq_ignore_ascii_case(name));
-    let (out, come) = totals(before, after);
+    let [out, come] = totals(before, after);
     let sum = |rows: &[(String, u16)]| rows.iter().map(|(_, n)| u32::from(*n)).sum::<u32>();
     !out.is_empty()
         && out.iter().all(|(name, _)| is(name))
         && !come.iter().any(|(name, _)| is(name))
-        && !after.iter().any(|card| is(&card.name))
         && sum(&out) == sum(&come)
 }
 
 /// What left a deck and what came into it, by name over every section.
-fn totals(before: &[DeckCard], after: &[DeckCard]) -> (Vec<(String, u16)>, Vec<(String, u16)>) {
+fn totals(before: &[DeckCard], after: &[DeckCard]) -> [Vec<(String, u16)>; 2] {
     let mut change = std::collections::BTreeMap::<&str, i32>::new();
     for card in before {
         *change.entry(&card.name).or_default() -= i32::from(card.count);
@@ -451,7 +450,7 @@ fn totals(before: &[DeckCard], after: &[DeckCard]) -> (Vec<(String, u16)>, Vec<(
             })
             .collect()
     };
-    (side(-1), side(1))
+    [side(-1), side(1)]
 }
 
 /// Whether a model's note on its change may be kept: one line, no link.

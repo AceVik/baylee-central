@@ -2,13 +2,14 @@
 //! each format with its rank and its games, a rating set by hand, only while
 //! the AI is switched off, and the ones set before.
 
-use central_api::admin::ai::{AiAdmin, AiRating, RatingChange};
+use central_api::admin::ai::league::FIRST_GAMES;
+use central_api::admin::ai::{AiAdmin, AiRating, MAX_HAND_ELO, RatingChange};
 use central_api::ranked::Format;
 use leptos::prelude::*;
 
 use super::act::{Act, Place, Question, Step};
 use super::one::One;
-use super::standing::{self, ELO};
+use super::standing::{self, LEAGUE_ELO};
 use super::{author, elo_text, format_chips, format_name};
 use crate::islands::account::when;
 use crate::islands::admin::parts::{self, Figure, Tone};
@@ -68,9 +69,26 @@ fn tile(lang: Lang, format: Format, rating: Option<&AiRating>) -> AnyView {
             words::ai_rating_by_hand(lang, &elo_text(lang, set.elo), &when(lang, set.at))
         )
     });
+    // a league AI's first games, and whether anybody is near enough to play it
+    let first = rating
+        .first_games
+        .filter(|games| *games < FIRST_GAMES)
+        .map_or_default(|games| {
+            format!(
+                " · {}",
+                words::ai_first_games(lang, &number(games), &number(FIRST_GAMES))
+            )
+        });
+    let nobody = rating
+        .in_reach
+        .filter(|people| *people == 0)
+        .map_or_default(|_| format!(" · {}", words::ai_nobody_in_reach(lang)));
     plain(
         elo_text(lang, rating.elo),
-        format!("{} · {played}{by_hand}", rank_title(lang, rating.rank)),
+        format!(
+            "{} · {played}{first}{nobody}{by_hand}",
+            rank_title(lang, rating.rank)
+        ),
     )
 }
 
@@ -79,10 +97,20 @@ impl One {
     fn set_rating(self) {
         let lang = self.cx.lang;
         let form = self.by_hand;
-        let Ok(Some(elo)) = standing::typed(&form.elo.get_untracked()) else {
-            self.acts
-                .refuse(Place::Rating, words::ai_invalid_elo(lang), "#ai-rating-elo");
-            return;
+        let league = self
+            .held
+            .with_untracked(|held| held.as_ref().is_some_and(|held| held.setup.seat.is_some()));
+        let elo = match standing::typed(&form.elo.get_untracked()) {
+            Ok(Some(elo)) if league || elo <= MAX_HAND_ELO => elo,
+            _ => {
+                let text = if league {
+                    words::ai_invalid_league_elo(lang)
+                } else {
+                    words::ai_invalid_elo(lang)
+                };
+                self.acts.refuse(Place::Rating, text, "#ai-rating-elo");
+                return;
+            }
         };
         let format = form.format.get_untracked();
         self.acts.start(Act {
@@ -114,8 +142,8 @@ fn form_view(one: &One) -> AnyView {
         label: words::ai_rating_new(lang),
         hint: None,
         mark: glyph::TROPHY,
-        min: ELO.0,
-        max: ELO.1,
+        min: LEAGUE_ELO.0,
+        max: LEAGUE_ELO.1,
     };
     let place = standing::line(lang, "ai-rating-place".to_owned(), move || {
         (form.format.get(), form.elo.get())

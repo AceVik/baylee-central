@@ -192,6 +192,11 @@ impl ForAi {
                 | ai::Request::ChangeDeck { .. }
                 | ai::Request::Announce { .. }
                 | ai::Request::Templates { .. }
+                | ai::Request::Paths { .. }
+                | ai::Request::Names { .. }
+                | ai::Request::Substituted { .. }
+                | ai::Request::HouseTook { .. }
+                | ai::Request::Fault { .. }
                 | ai::Request::Report { .. } => Self::Allowed,
             },
             ranked::Request::Replicate { request } => match request {

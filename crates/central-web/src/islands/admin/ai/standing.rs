@@ -4,6 +4,7 @@
 
 use std::time::Duration;
 
+use central_api::admin::ai::league::MAX_LEAGUE_ELO;
 use central_api::admin::ai::{AiAdmin, AiAdminAnswer, MAX_HAND_ELO, MIN_HAND_ELO, valid_hand_elo};
 use central_api::ranked::Format;
 use leptos::prelude::*;
@@ -15,6 +16,12 @@ use crate::words::{self, Lang};
 pub(super) const ELO: (u64, u64) = (
     MIN_HAND_ELO.unsigned_abs() as u64,
     MAX_HAND_ELO.unsigned_abs() as u64,
+);
+
+/// The same for an AI with a place in an upper league.
+pub(super) const LEAGUE_ELO: (u64, u64) = (
+    MIN_HAND_ELO.unsigned_abs() as u64,
+    MAX_LEAGUE_ELO.unsigned_abs() as u64,
 );
 
 /// How long the typing rests before Central is asked.
@@ -96,7 +103,7 @@ mod tests {
         assert_eq!(typed(" "), Ok(None));
         assert_eq!(typed(" 1800 "), Ok(Some(1_800)));
         assert_eq!(typed("500"), Ok(Some(500)));
-        for bad in ["499", "2240", "-1", "x", "1800.5", "99999999999"] {
+        for bad in ["499", "2701", "-1", "x", "1800.5", "99999999999"] {
             assert_eq!(typed(bad), Err(()), "{bad}");
         }
     }

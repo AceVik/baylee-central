@@ -17,5 +17,6 @@ admin-audit-ai-removed = AIプレイヤーの削除
 admin-audit-ai-enabled = AIプレイヤーの有効化
 admin-audit-ai-disabled = AIプレイヤーの無効化
 admin-audit-ai-settings-changed = すべてのAIの設定の変更
+admin-audit-ai-league-changed = 上位リーグのAIを変更
 admin-audit-ai-runner-token-created = AIランナートークンの作成
 admin-audit-ai-runner-token-revoked = AIランナートークンの失効

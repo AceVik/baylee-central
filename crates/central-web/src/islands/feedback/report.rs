@@ -779,6 +779,47 @@ fn facts_view(r: &Rep) -> impl IntoView + use<> {
     section("fb-facts", words::fb_facts(lang), body)
 }
 
+/// Where AI players noticed it, for a fault they noticed themselves: each
+/// time its match, turn, model and version, and what was written of the
+/// first few. All of it is text and never markup.
+fn sightings_view(r: &Rep) -> impl IntoView + use<> {
+    let r = *r;
+    let lang = r.c.lang;
+    move || {
+        r.with(|d| {
+            if d.sightings.is_empty() {
+                return ().into_any();
+            }
+            let rows = d
+                .sightings
+                .iter()
+                .map(|seen| {
+                    let turn = words::ai_fault_turn(lang, &words::number(lang, u64::from(seen.turn)));
+                    let game = words::ai_fault_match(lang, &hex(&seen.match_id));
+                    let text = seen
+                        .text
+                        .clone()
+                        .map(|text| view! { <p class="fb-text" dir="auto">{text}</p> });
+                    view! {
+                        <li>
+                            <span class="meta">{when(lang, seen.at)}</span>" "<bdi translate="no">{seen.player.clone()}</bdi>
+                            <span class="meta">" · "<code translate="no">{seen.model.clone()}</code>" · "<code translate="no">{seen.version.clone()}</code>" · "{turn}<br />{game}</span>
+                            {text}
+                        </li>
+                    }
+                })
+                .collect_view();
+            let times = words::ai_fault_times(lang, u64::from(d.summary.times));
+            section(
+                "fb-sightings",
+                words::ai_fault_list(lang),
+                view! { <p class="meta">{times}</p><ol class="fb-history">{rows}</ol> },
+            )
+            .into_any()
+        })
+    }
+}
+
 /// The end of a report token's id, by which two of one name are told apart.
 fn token_id(id: &[u8; 16]) -> impl IntoView + use<> {
     view! { <code class="fb-code" translate="no" title=hex(id)>{format!("…{}", short_id(id))}</code> }
@@ -1507,6 +1548,7 @@ fn article(r: &Rep) -> AnyView {
             <div class="fb-report-grid">
                 <div class="fb-report-col">
                     {wrote_view(&r)}
+                    {sightings_view(&r)}
                     {sent_view(&r)}
                     {facts_view(&r)}
                     {history_view(&r)}

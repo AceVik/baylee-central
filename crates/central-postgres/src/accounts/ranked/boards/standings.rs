@@ -182,6 +182,27 @@ pub(super) struct Page {
     pub(super) players: BoardPlayers,
 }
 
+/// The rows of a board's league `n`: an indexable base predicate in addition
+/// to the projected league.
+const fn eligible(
+    n: i16,
+    division: Option<u8>,
+    track: Track,
+    players: BoardPlayers,
+) -> &'static str {
+    match (n, division) {
+        (-1, _) if matches!(track, Track::Player) => "r.league=0 AND r.games<10",
+        (-1, _) => "r.league=0",
+        (7, None | Some(1)) => "r.league BETWEEN 7 AND 9",
+        (10, _) if matches!((track, players), (Track::Player, BoardPlayers::Ai)) => {
+            "(c.place IS NOT NULL OR (lp.account_id IS NOT NULL AND r.league=9))"
+        }
+        (10, _) => "c.place IS NOT NULL",
+        (_, Some(_)) => "r.league=$3 AND r.division=$4",
+        _ => "r.league=$3",
+    }
+}
+
 pub(super) async fn board(
     db: &DatabaseTransaction,
     season: Uuid,
@@ -207,18 +228,7 @@ pub(super) async fn board(
         return Err(Error::Rejected);
     }
     let src = Source::new(track);
-    // Keep an indexable base predicate in addition to the projected league.
-    let eligible = match (n, division) {
-        (-1, _) if track == Track::Player => "r.league=0 AND r.games<10",
-        (-1, _) => "r.league=0",
-        (7, None | Some(1)) => "r.league BETWEEN 7 AND 9",
-        (10, _) if track == Track::Player && players == BoardPlayers::Ai => {
-            "(c.place IS NOT NULL OR (lp.account_id IS NOT NULL AND r.league=9))"
-        }
-        (10, _) => "c.place IS NOT NULL",
-        (_, Some(_)) => "r.league=$3 AND r.division=$4",
-        _ => "r.league=$3",
-    };
+    let eligible = eligible(n, division, track, players);
     let who = players_filter(players);
     let rows = src.rows(
         track,

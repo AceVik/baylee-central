@@ -258,9 +258,10 @@ async fn render(
         vec![id.into()]
     )).await.map_err(unavailable)?.ok_or(Error::Unavailable)?;
     let seat = u8::from(column::<Uuid>(&row, "account_a")? != me);
-    let opponent_ai = crate::accounts::ai::badge(
+    let opponent_ai = crate::accounts::ai::seat_badge(
         db,
         column(&row, if seat == 0 { "account_b" } else { "account_a" })?,
+        id,
     )
     .await?;
     match column::<String>(&row, "state")?.as_str() {

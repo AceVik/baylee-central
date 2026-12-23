@@ -5,12 +5,11 @@
 //! with the requests beside it.
 use super::AiPlayerSettings;
 use crate::ranked::ai::league::NameIdea;
-use crate::ranked::ai::league::{LeaguePlan, Limits, Model, NameIdea, PathReport, Provider};
 use crate::ranked::ai::list::{DeckCard, valid_cards, valid_deck_name};
 use crate::ranked::ai::setup::{
     DeckChanges, MAX_DECKS, Problem, Template, TemplateSource, valid_guidance, valid_reserve,
 };
-use crate::ranked::{Format, Id, League, Rank};
+use crate::ranked::{Format, Id, Rank};
 use serde::{Deserialize, Serialize};
 
 pub mod draft;

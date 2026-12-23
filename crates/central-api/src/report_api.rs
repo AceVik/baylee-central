@@ -7,7 +7,7 @@
 use crate::reports::{
     BulkAction, Channel, CrashGroup, DayCount, PAGE, PartState, Priority, RecordOrigin,
     ReportAdmin, ReportAuditRow, ReportChange, ReportDetail, ReportFacets, ReportFilter,
-    ReportKind, ReportNote, ReportSort, ReportStatus, ReportSummary, hex, present,
+    ReportKind, ReportNote, ReportSighting, ReportSort, ReportStatus, ReportSummary, hex, present,
 };
 use crate::{Error, reports};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -395,6 +395,10 @@ pub struct Report {
     pub deleted_at: Option<i64>,
     /// How many notes it has.
     pub notes: u32,
+    /// How often AI players noticed this fault; left out for a report nobody
+    /// but its reporter made.
+    #[serde(default, skip_serializing_if = "reports::none")]
+    pub times: u32,
 }
 
 impl From<ReportSummary> for Report {
@@ -429,6 +433,7 @@ impl From<ReportSummary> for Report {
             done_at: r.done_at,
             deleted_at: r.deleted_at,
             notes: r.notes,
+            times: r.times,
         }
     }
 }
@@ -543,6 +548,43 @@ pub struct Detail {
     pub history: Vec<HistoryRow>,
     /// Its history has older lines.
     pub older: bool,
+    /// When AI players noticed the fault, newest first, at most
+    /// [`reports::SIGHTINGS`]; left out where none did.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sightings: Vec<Sighting>,
+}
+
+/// One time an AI player noticed the fault.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Sighting {
+    /// When.
+    pub at: i64,
+    /// The match.
+    pub match_id: Id,
+    /// The AI's name.
+    pub player: String,
+    /// The model that wrote it.
+    pub model: String,
+    /// The version it played.
+    pub version: String,
+    /// The turn.
+    pub turn: u32,
+    /// What it wrote, of the first few.
+    pub text: Option<String>,
+}
+
+impl From<ReportSighting> for Sighting {
+    fn from(s: ReportSighting) -> Self {
+        Self {
+            at: s.at,
+            match_id: Id(s.match_id),
+            player: s.player,
+            model: s.model,
+            version: s.version,
+            turn: s.turn,
+            text: s.text,
+        }
+    }
 }
 
 impl From<ReportDetail> for Detail {
@@ -559,6 +601,7 @@ impl From<ReportDetail> for Detail {
             notes: d.notes.into_iter().map(Note::from).collect(),
             history: d.audit.into_iter().map(HistoryRow::from).collect(),
             older: d.older,
+            sightings: d.sightings.into_iter().map(Sighting::from).collect(),
         }
     }
 }
@@ -910,6 +953,7 @@ mod tests {
             deleted_at: None,
             seen: false,
             notes: 1,
+            times: 0,
         }
     }
 
@@ -999,6 +1043,7 @@ mod tests {
                 },
             ],
             older: true,
+            sightings: vec![],
         }
         .into();
         assert_eq!(

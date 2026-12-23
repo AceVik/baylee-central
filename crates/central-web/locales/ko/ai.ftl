@@ -17,5 +17,6 @@ admin-audit-ai-removed = AI 플레이어 삭제됨
 admin-audit-ai-enabled = AI 플레이어 활성화됨
 admin-audit-ai-disabled = AI 플레이어 비활성화됨
 admin-audit-ai-settings-changed = 모든 AI의 설정 변경됨
+admin-audit-ai-league-changed = 상위 리그 AI 변경됨
 admin-audit-ai-runner-token-created = AI 러너 토큰 생성됨
 admin-audit-ai-runner-token-revoked = AI 러너 토큰 폐기됨

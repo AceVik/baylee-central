@@ -1601,6 +1601,9 @@ fn row_marks(l: &List, r: &ReportSummary) -> impl IntoView + use<> {
     let notes = (r.notes > 0).then(|| {
         view! { <span class="meta">{words::fb_notes_n(lang, &words::number(lang, u64::from(r.notes)))}</span> }
     });
+    let times = (r.times > 0).then(
+        || view! { <span class="meta">{words::ai_fault_times(lang, u64::from(r.times))}</span> },
+    );
     let dup = r
         .duplicate_of
         .map(|d| view! { <span class="meta">{words::fb_dup_of(lang, &short_id(&d))}</span> });
@@ -1623,7 +1626,7 @@ fn row_marks(l: &List, r: &ReportSummary) -> impl IntoView + use<> {
     view! {
         <span class="fb-marks">
             <span class="fb-status-inline">{status_pill(lang, r.status)}</span>
-            {labels}{notes}{dup}{record}{issue}
+            {labels}{times}{notes}{dup}{record}{issue}
         </span>
     }
 }

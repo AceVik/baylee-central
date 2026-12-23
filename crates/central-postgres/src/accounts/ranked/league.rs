@@ -37,6 +37,36 @@ pub(super) struct Table {
     pub(super) house: Option<(usize, i32)>,
 }
 
+impl Table {
+    /// Whether the house finished in this seat.
+    pub(super) fn taken(&self, seat: usize) -> bool {
+        self.house.is_some_and(|(house, _)| house == seat)
+    }
+
+    /// The two players as the match counts them. One the house finished is one
+    /// against the house: at its rating, and with a deck nobody knows
+    /// ([`Self::decks`]). The AI's own ratings stay.
+    pub(super) fn players(&self, mut own: [Player; 2]) -> [Player; 2] {
+        if let Some((seat, elo)) = self.house {
+            own[seat] = house_player(elo);
+        }
+        own
+    }
+
+    /// The two decks, as [`Self::players`].
+    pub(super) fn decks(&self, mut own: [Deck; 2]) -> [Deck; 2] {
+        if let Some((seat, _)) = self.house {
+            own[seat] = house_deck();
+        }
+        own
+    }
+
+    /// Whether what this seat wins or loses is capped.
+    pub(super) fn caps(&self, seat: usize) -> bool {
+        self.capped[1 - seat] && self.house.is_none() && !self.league[seat]
+    }
+}
+
 pub(super) async fn table(
     tx: &DatabaseTransaction,
     match_id: Uuid,
@@ -91,7 +121,7 @@ pub(super) async fn table(
 }
 
 /// The house as an opponent: a settled player at its rating.
-pub(super) fn house_player(elo: i32) -> Player {
+fn house_player(elo: i32) -> Player {
     Player {
         score: f64::from(elo),
         placement: f64::from(elo),
@@ -101,7 +131,7 @@ pub(super) fn house_player(elo: i32) -> Player {
 }
 
 /// The deck the house finished with, to its opponent: one nobody knows.
-pub(super) const fn house_deck() -> Deck {
+const fn house_deck() -> Deck {
     Deck {
         elo: rules::UNRANKED_DECK,
         owed: 0,
@@ -247,7 +277,7 @@ pub(super) async fn renew(tx: &DatabaseTransaction, me: Uuid) -> Result<(), Erro
 }
 
 /// Whether the AI stands below where it stood: a league or a division lower.
-fn fell(before: &Rank, after: &Rank) -> bool {
+fn fell(before: Rank, after: Rank) -> bool {
     after.league < before.league
         || (after.league == before.league
             && matches!((before.division, after.division), (Some(b), Some(a)) if a > b))
@@ -295,7 +325,7 @@ pub(in crate::accounts) async fn exchanges(
     let rank = |name| -> Result<Rank, Error> {
         central_api::decode(column::<String>(&row, name)?.as_bytes()).map_err(unavailable)
     };
-    let earned = if fell(&rank("before")?, &rank("after")?) {
+    let earned = if fell(rank("before")?, rank("after")?) {
         rules.after_drop.max(rules.after_loss)
     } else {
         rules.after_loss
@@ -317,14 +347,14 @@ mod tests {
             champion_place: None,
         };
         let from = rank(League::Diamond, Some(4));
-        assert!(fell(&from, &rank(League::Platinum, Some(1))));
-        assert!(fell(&rank(League::Diamond, Some(3)), &from));
-        assert!(!fell(&from, &from));
-        assert!(!fell(&from, &rank(League::Diamond, Some(3))));
-        assert!(!fell(&from, &rank(League::Master, None)));
+        assert!(fell(from, rank(League::Platinum, Some(1))));
+        assert!(fell(rank(League::Diamond, Some(3)), from));
+        assert!(!fell(from, from));
+        assert!(!fell(from, rank(League::Diamond, Some(3))));
+        assert!(!fell(from, rank(League::Master, None)));
         assert!(fell(
-            &rank(League::Master, None),
-            &rank(League::Diamond, Some(1))
+            rank(League::Master, None),
+            rank(League::Diamond, Some(1))
         ));
     }
 }

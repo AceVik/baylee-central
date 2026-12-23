@@ -280,6 +280,7 @@ pub fn action_text(lang: Lang, action: &str) -> Option<&'static str> {
         "ai.prompt_changed" => words::admin_audit_ai_prompt_changed(lang),
         "ai.deck_rules_changed" => words::admin_audit_ai_deck_rules_changed(lang),
         "ai.settings_changed" => words::admin_audit_ai_settings_changed(lang),
+        "ai.league_changed" => words::admin_audit_ai_league_changed(lang),
         "ai.runner_token_created" => words::admin_audit_ai_runner_token_created(lang),
         "ai.runner_token_revoked" => words::admin_audit_ai_runner_token_revoked(lang),
         "assistant.settings_changed" => words::admin_audit_assistant_settings_changed(lang),
@@ -1293,6 +1294,7 @@ mod tests {
             "ai.prompt_changed",
             "ai.deck_rules_changed",
             "ai.settings_changed",
+            "ai.league_changed",
             "ai.runner_token_created",
             "ai.runner_token_revoked",
         ];

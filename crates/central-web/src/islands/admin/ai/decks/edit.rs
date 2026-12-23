@@ -8,7 +8,9 @@ use std::collections::BTreeMap;
 
 use central_api::admin::ai::{AiAdmin, AiAdminAnswer, DeckLine, DeckVersion};
 use central_api::ranked::Format;
+use central_api::ranked::ai::AiKind;
 use central_api::ranked::ai::list::{DeckCard, difference, parse, valid_deck_name, write};
+use central_api::ranked::ai::setup::valid_reserve;
 use leptos::prelude::*;
 
 use super::super::act::Place;
@@ -61,7 +63,13 @@ pub(in super::super) struct Edit {
     versions: RwSignal<Versions>,
     /// The open deck's form.
     form: RwSignal<Over<Typed>>,
+    /// The open deck's reserve, a list too.
+    reserve: RwSignal<Over<String>>,
     kept: RwSignal<Kept>,
+}
+
+fn no_reserve() -> Over<String> {
+    Over::new(0, String::new(), |one, other| one.trim() == other.trim())
 }
 
 fn empty() -> Over<Typed> {
@@ -74,6 +82,7 @@ impl Edit {
             open: RwSignal::new(None),
             versions: RwSignal::new(Versions::Loading),
             form: RwSignal::new(empty()),
+            reserve: RwSignal::new(no_reserve()),
             kept: RwSignal::new(BTreeMap::new()),
         }
     }
@@ -174,6 +183,7 @@ impl One {
         let mut form = None;
         edit.kept.update(|kept| form = kept.remove(&deck.id));
         edit.form.set(form.map_or_else(empty, |(_, form)| form));
+        edit.reserve.set(no_reserve());
         edit.versions.set(Versions::Loading);
         edit.open.set(Some(deck.clone()));
         self.read_deck();
@@ -189,7 +199,15 @@ impl One {
         };
         leptos::task::spawn_local(async move {
             let read = match ask(AiAdmin::Deck { deck: deck.id }).await {
-                Ok(AiAdminAnswer::Deck { versions }) => Versions::Ready(versions),
+                Ok(AiAdminAnswer::Deck { versions, reserve }) => {
+                    let held = if reserve.is_empty() {
+                        String::new()
+                    } else {
+                        write(&reserve)
+                    };
+                    edit.reserve.update(|form| form.read(deck.version, held));
+                    Versions::Ready(versions)
+                }
                 Ok(_) => Versions::Failed(words::ai_deck_gone(lang)),
                 Err(unread) => {
                     match self
@@ -258,6 +276,36 @@ impl One {
         };
         self.acts
             .start(self.deck_act(&deck, request, words::ai_deck_saved(lang)));
+    }
+
+    /// The reserve's submit: what the deck's model may put in.
+    fn save_reserve(self) {
+        let lang = self.cx.lang;
+        let Some(deck) = self.edit.open.get_untracked() else {
+            return;
+        };
+        let text = self.edit.reserve.with_untracked(|form| form.typed.clone());
+        let cards = if text.trim().is_empty() {
+            Vec::new()
+        } else {
+            match parse(&text) {
+                Ok(list) if valid_reserve(&list.cards) => list.cards,
+                _ => {
+                    self.acts.refuse(
+                        Place::Deck(deck.id),
+                        words::ai_list_invalid(lang),
+                        "#ai-deck-reserve",
+                    );
+                    return;
+                }
+            }
+        };
+        let request = AiAdmin::SetReserve {
+            deck: deck.id,
+            cards,
+        };
+        self.acts
+            .start(self.deck_act(&deck, request, words::ai_saved(lang)));
     }
 
     /// "Bring back": an older version, as a new one after `newest`.
@@ -365,6 +413,33 @@ fn versions_view(one: &One, versions: &[DeckVersion]) -> AnyView {
     .into_any()
 }
 
+/// What the deck's model may put in: a list, or empty for the rules alone.
+fn reserve_form(one: &One, at: Option<[u8; 16]>) -> AnyView {
+    let one = *one;
+    let lang = one.cx.lang;
+    let form = one.edit.reserve;
+    let idle = move || at.is_none_or(|at| one.acts.idle(Place::Deck(at)));
+    view! {
+        <form class="form" method="post" novalidate=true on:submit=move |event: leptos::ev::SubmitEvent| {
+            event.prevent_default();
+            one.save_reserve();
+        }>
+            <div class="field">
+                <label for="ai-deck-reserve">{words::ai_reserve(lang)}</label>
+                <textarea id="ai-deck-reserve" class="ai-text" rows="6" spellcheck="false" translate="no"
+                    aria-describedby="ai-deck-reserve-hint"
+                    on:input=move |ev| { let text = event_target_value(&ev); form.update(|f| f.typed = text); }
+                    prop:value=move || form.with(|f| f.typed.clone())></textarea>
+                <p class="hint" id="ai-deck-reserve-hint">{words::ai_reserve_hint(lang)}</p>
+            </div>
+            <p class="actions" hidden=move || !(idle() && form.with(Over::unsaved))>
+                <button type="submit" class="button quiet">{glyph::glyph(glyph::SAVE)}<span>{words::ai_reserve_save(lang)}</span></button>
+            </p>
+        </form>
+    }
+    .into_any()
+}
+
 /// The deck opened, under its row.
 pub(super) fn view(one: &One) -> AnyView {
     let one = *one;
@@ -418,7 +493,12 @@ pub(super) fn view(one: &One) -> AnyView {
         Versions::Failed(text) => view! { <p class="error" role="alert">{text}</p> }.into_any(),
         Versions::Ready(versions) => versions_view(&one, &versions),
     };
-    view! { <div class="ai-editor">{fields}{below}</div> }.into_any()
+    let model = one.held.with_untracked(|held| {
+        held.as_ref()
+            .is_some_and(|held| held.player.settings.kind == AiKind::Model)
+    });
+    let reserve = move || (model && ready.get()).then(|| reserve_form(&one, at));
+    view! { <div class="ai-editor">{fields}{reserve}{below}</div> }.into_any()
 }
 
 #[cfg(test)]
@@ -456,6 +536,8 @@ mod tests {
             check: CheckState::Passed,
             changed_at: 0,
             by_model: false,
+            reserve: 0,
+            exchanges: 0,
         }
     }
 

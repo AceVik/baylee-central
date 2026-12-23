@@ -3,6 +3,7 @@
 //! each time it was seen is a line beside it. The texts of the first few are
 //! kept, later ones count.
 use super::{Error, column, statement, unavailable};
+use crate::accounts::reports::note_fault;
 use central_api::ranked::Format;
 use central_api::ranked::ai::Response;
 use central_api::ranked::ai::fault::{Fault, KEPT_WHOLE, LABEL, MISREAD, PER_DAY, PER_MATCH};
@@ -179,7 +180,7 @@ async fn again(db: &DatabaseTransaction, report: Uuid, fault: &Fault) -> Result<
     ))
     .await
     .map_err(unavailable)?;
-    line(
+    note_fault(
         db,
         report,
         "reopened",
@@ -229,17 +230,8 @@ async fn first(
     ))
     .await
     .map_err(unavailable)?;
-    line(db, report, "filed", "by an AI player").await?;
+    note_fault(db, report, "filed", "by an AI player").await?;
     Ok(report)
-}
-
-async fn line(
-    db: &DatabaseTransaction,
-    report: Uuid,
-    action: &str,
-    detail: &str,
-) -> Result<(), Error> {
-    crate::accounts::reports::history(db, report, None, action, detail).await
 }
 
 #[cfg(test)]

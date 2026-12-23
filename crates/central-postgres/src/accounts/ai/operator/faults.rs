@@ -15,8 +15,8 @@ use central_api::ranked::ai::league::LEAGUES;
 use central_api::ranked::ai::list::{ListFault, parse, valid_deck_name};
 use central_api::ranked::ai::setup::valid_reserve;
 use central_api::ranked::ai::{
-    AiKind, LABEL_CHARS, MAX_CAROUSEL_GAMES, MAX_GAMES, MAX_GLOBAL_SEATS, UNFAIR_PROFILES,
-    valid_label, valid_profile,
+    LABEL_CHARS, MAX_CAROUSEL_GAMES, MAX_GAMES, MAX_GLOBAL_SEATS, UNFAIR_PROFILES, valid_label,
+    valid_profile,
 };
 use std::collections::BTreeMap;
 
@@ -115,16 +115,10 @@ fn player_faults(at: &str, player: &AiPlayerPlan) -> Vec<String> {
             settings.max_games
         ));
     }
-    match settings.daily_games {
-        Some(daily) if daily > MOST_DAILY => {
-            wrong.push(format!("{at}.daily_games {daily}: 0 to {MOST_DAILY}"));
-        }
-        None if settings.kind == AiKind::Model => {
-            wrong.push(format!(
-                "{at}.daily_games: required for a language model (kind model)"
-            ));
-        }
-        _ => {}
+    if let Some(daily) = settings.daily_games
+        && daily > MOST_DAILY
+    {
+        wrong.push(format!("{at}.daily_games {daily}: 0 to {MOST_DAILY}"));
     }
     wrong
 }
@@ -351,6 +345,7 @@ pub fn plan_faults(plan: &AiPlan, secret: bool) -> Vec<String> {
 mod tests {
     use super::*;
     use central_api::admin::{AiPlayerSettings, AiSettings};
+    use central_api::ranked::ai::AiKind;
     use central_api::ranked::{Format, League};
 
     fn player(name: &str) -> AiPlayerPlan {
@@ -430,13 +425,6 @@ mod tests {
         let mut wrong = player("KI-Haus-Expert");
         wrong.settings.daily_games = Some(10_001);
         cases.push((wrong, "players[0].daily_games 10001: 0 to 10000"));
-        let mut wrong = player("KI-Claude-Haiku");
-        wrong.settings.kind = AiKind::Model;
-        wrong.settings.profile = "model:haiku".into();
-        cases.push((
-            wrong,
-            "players[0].daily_games: required for a language model (kind model)",
-        ));
         for (wrong, said) in cases {
             let faults = player_faults("players[0]", &wrong);
             assert!(!wrong.settings.valid() || !valid_tag(wrong.tag), "{said}");

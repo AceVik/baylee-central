@@ -17,9 +17,8 @@ use central_api::admin::ai::{
 use central_api::admin::{AdminAiPlayer, AiPlayerSettings};
 use central_api::assistant::{link_shaped, one_line};
 use central_api::ranked::Format;
-use central_api::ranked::ai::setup::{
-    DeckChanges, MAX_CARDS_PER_DAY, MAX_DECKS, MAX_GUIDANCE_CHARS,
-};
+use central_api::ranked::ai::league::{MAX_AFTER_DROP, MAX_AFTER_LOSS};
+use central_api::ranked::ai::setup::{DeckChanges, MAX_DECKS, MAX_GUIDANCE_CHARS};
 use central_api::ranked::ai::{AiKind, MAX_GAMES, list};
 use central_identity::AssistantDraftAsk as DraftAsk;
 use serde::Deserialize;
@@ -53,7 +52,8 @@ A deck is one of {\"ready\": <number of a ready-made deck>}, {\"copy_of\": <numb
 AI>} or {\"format\": \"<format>\", \"name\": \"<name>\", \"list\": \"<one card a line, as 4 Lightning \
 Bolt, with the lines Commander and Sideboard before those lists>\"}. Write a list only when the \
 administrator's words hold it; copy it and invent no card.
-Rules for a model's own changes are {\"cards_per_day\": <number>, \"colours\": \"<of WUBRG, in that \
+Rules for a model's own changes are {\"after_loss\": <cards it may exchange after a loss>, \
+\"after_drop\": <cards after a loss by which it fell a division or a league>, \"colours\": \"<of WUBRG, in that \
 order>\" or null for any, \"sets\": [\"<set code>\"], \"forbidden\": [\"<card name>\"]}; an empty list is \
 no limit.
 What holds:
@@ -76,10 +76,10 @@ words, without links and without repeating the drafts' values.";
 fn bounds() -> String {
     format!(
         "At most {MAX_DRAFTS} drafts and {MAX_SAID_CHARS} characters said. Elo from \
-         {MIN_HAND_ELO} to {MAX_HAND_ELO}. Matches at once from 1 to {MAX_GAMES}. A language \
-         model needs a number of games a day. At most {MAX_DECKS} decks in a format, \
-         {MAX_GUIDANCE_CHARS} characters in a prompt and {MAX_CARDS_PER_DAY} cards a day that a \
-         model changes itself. Names and labels are one line."
+         {MIN_HAND_ELO} to {MAX_HAND_ELO}. Matches at once from 1 to {MAX_GAMES}. At most \
+         {MAX_DECKS} decks in a format, {MAX_GUIDANCE_CHARS} characters in a prompt, \
+         {MAX_AFTER_LOSS} card after a loss and {MAX_AFTER_DROP} after a fall that a model \
+         exchanges itself. Names and labels are one line."
     )
 }
 
@@ -130,7 +130,6 @@ fn player(number: usize, player: &AdminAiPlayer, setup: &AiSetup, decks: &[Value
         "decks": decks,
         "has_prompt": setup.guidance.is_some(),
         "own_changes": setup.changes,
-        "cards_changed_today": setup.moved_today,
         "runner_reports": setup.problem,
     })
 }

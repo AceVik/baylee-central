@@ -165,6 +165,10 @@ ALTER TABLE central_identity.ai_matches
 ALTER TABLE central_identity.ai_rating_changes DROP CONSTRAINT ai_rating_changes_after_elo_check,
     ADD CONSTRAINT ai_rating_changes_after_elo_check CHECK (after_elo BETWEEN 500 AND 2700);
 
+-- A language model needs no limit a day any more: what its provider allows
+-- ends its day, and an administrator may still set one.
+ALTER TABLE central_identity.ai_players DROP CONSTRAINT ai_model_capped;
+
 -- Neither does a league AI earn a badge with a deck: the condition the
 -- player's trigger has since 000077.
 DROP TRIGGER ranked_deck_earned ON central_identity.ranked_deck_ratings;
