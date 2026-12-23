@@ -44,6 +44,17 @@ It also creates `ranked_deck_lifts`, what each deck was before the one-time
 [deck lift](operations.md#the-deck-lift). Only the migrator login writes it;
 the service reads it for the owner's export. It is deleted with the account.
 
+Migration 000079 adds `ranked_deck_lines`: which deck a list is a variant
+of, and what a deck's variants have lost
+([ranked play](ranked.md#what-variants-lose)). It also adds
+`ranked_deck_uncounted`, the games that counted nothing for a deck, which the
+badge trigger now leaves out of its placement. Existing versions get no row
+and nothing about them changes. Apply the grants again before starting the
+service. The service before it settles without the tables, before the grants and
+after them. Nothing is settled between this migration and the start of its
+service, and after a rollback the [deck lift](operations.md#the-deck-lift) is
+not run. Both tables are deleted with the account.
+
 ## IDs and client-side encryption
 
 Use native `uuid` columns with `DEFAULT pg_catalog.uuidv7()` and primary/unique

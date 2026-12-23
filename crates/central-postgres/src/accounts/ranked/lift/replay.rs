@@ -3,7 +3,7 @@
 //! the new decks they were, and where the rule of 22.12.2026 would have
 //! brought them by the same results.
 
-use super::super::rules::{self, Deck, Outcome, PLACED_AFTER, Relative};
+use super::super::rules::{self, Deck, Line, Outcome, PLACED_AFTER, Relative};
 use std::collections::BTreeMap;
 
 /// One account's decks of the format.
@@ -32,6 +32,9 @@ pub(super) struct Game {
     /// The first pilot's Elo less the second's, and the result between them.
     pub(super) gap: i32,
     pub(super) outcome: Outcome,
+    /// The two accounts' games in its week before it, as it was settled by;
+    /// none under the rule before these counted.
+    pub(super) earlier: i32,
 }
 
 /// One seat of a match, as it was settled.
@@ -218,6 +221,12 @@ impl<'a> Book<'a> {
                     played: state.played,
                     shared,
                     copies,
+                    // A deck that is lifted was first played before variants carried losses.
+                    line: Line {
+                        head: id,
+                        lost: 0,
+                        behind: 0,
+                    },
                 })
             })
             .collect();
@@ -270,12 +279,12 @@ impl<'a> Book<'a> {
         let side = &game.sides[seat];
         let replayed = &mut state.replayed;
         replayed.deck = if replayed.meant {
-            rules::deck_after_match(replayed.deck, against, gap, outcome)
+            rules::deck_after_repeat(replayed.deck, against, gap, outcome, game.earlier)
         } else {
             Deck {
                 elo: side.after,
                 owed: 0,
-                progress: side.before.progress + 1,
+                progress: side.before.progress + rules::placement_step(game.earlier),
             }
         };
         if state.follows == Some(self.season) {

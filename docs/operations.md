@@ -49,7 +49,10 @@ from the first match that settles under the new service. Apply the migration,
 then the grants (the runtime writes one more table and reads another), then switch the
 service. The service before it still starts on the new schema and grants, so the
 way back stays open. It settles by the earlier rule and leaves the deductions
-that decks still owe as they stand.
+that decks still owe as they stand. Between migration 000079 and the start of
+the new service no match is settled (the deploy hook stops the old one first),
+and after a rollback the lift below is not run: it replays every match since
+that migration by the new rule.
 
 The decks that began at 150 are lifted afterwards, by hand and once
 ([what it does](ranked.md#the-lift-of-the-decks-that-began-at-150)):

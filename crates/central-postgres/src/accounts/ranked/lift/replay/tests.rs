@@ -58,6 +58,7 @@ fn game(at: i64, list: u8, elo: i32, progress: i32, won: bool) -> Game {
         sides: [side(0, list, before, after), side(1, 0, rival, 1500)],
         gap: 0,
         outcome,
+        earlier: 0,
     }
 }
 
@@ -180,6 +181,18 @@ fn a_deck_is_not_lifted_above_what_its_known_games_allow() {
     assert_eq!(second.with_lost(0), second);
 }
 
+#[test]
+fn a_repeated_game_counts_as_it_was_settled() {
+    let (versions, mut games) = two_decks();
+    // The first deck's second game and the second deck's third counted
+    // nothing, and the second deck's second one half.
+    (games[1].earlier, games[3].earlier, games[4].earlier) = (30, 10, 30);
+    let decks = replayed(versions, &games);
+    assert_eq!(decks[0].unwrap().deck.progress, 1);
+    let second = decks[1].unwrap();
+    assert_eq!((second.deck, second.games), (deck(1762, 2), 3));
+}
+
 /// Two placed second decks meet after both began at 150: each counts to the
 /// other what the replay makes of it. An AI player's counts as stored.
 #[test]
@@ -194,6 +207,7 @@ fn a_lifted_opponent_counts_with_its_replayed_rating() {
             sides: [first(0), first(1)],
             gap: 0,
             outcome: Outcome::Draw,
+            earlier: 0,
         },
         Game {
             at: 2,
@@ -201,6 +215,7 @@ fn a_lifted_opponent_counts_with_its_replayed_rating() {
             sides: [low(0, 2), low(1, 2)],
             gap: 0,
             outcome: Outcome::FirstWin,
+            earlier: 0,
         },
         Game {
             at: 3,
@@ -208,6 +223,7 @@ fn a_lifted_opponent_counts_with_its_replayed_rating() {
             sides: [low(0, 2), low(1, 2)],
             gap: 0,
             outcome: Outcome::SecondWin,
+            earlier: 0,
         },
     ];
     let elo = |machine| {

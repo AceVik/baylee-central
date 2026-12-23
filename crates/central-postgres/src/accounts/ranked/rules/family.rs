@@ -1,7 +1,7 @@
 //! Which lists are the same deck, and what a changed list starts with. The
 //! settlement, the preview and what the opponent counts all ask here.
 
-use super::{Deck, UNRANKED_DECK, deck::deck_start};
+use super::{DECK_FLOOR, Deck, UNRANKED_DECK, deck::deck_start};
 use std::cmp::Ordering;
 
 /// Two lists are compared without their basic lands, as at least this many
@@ -24,6 +24,31 @@ pub(crate) struct Relative<Id> {
     pub(crate) shared: i32,
     /// Copies in the larger list, without basic lands.
     pub(crate) copies: i32,
+    /// The deck it is, or is a variant of.
+    pub(crate) line: Line<Id>,
+}
+
+/// A deck and its variants: lists that share at least half with the version
+/// they started from, and so on from there.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Line<Id> {
+    /// The version the line began with; the version itself for one that is no
+    /// variant.
+    pub(crate) head: Id,
+    /// What the line's variants have lost and not won back.
+    pub(crate) lost: i32,
+    /// How much of that this version stands for itself: how far it is below
+    /// [`Variant::start`].
+    pub(crate) behind: i32,
+}
+
+/// A new list that continues a line.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) struct Variant<Id> {
+    /// The version its line began with.
+    pub(crate) of: Id,
+    /// Where it had started if no variant before it had lost.
+    pub(crate) start: i32,
 }
 
 /// The edit a list was priced as.
@@ -48,6 +73,9 @@ pub(crate) struct Entry<Id> {
     pub(crate) root: Option<Id>,
     /// None for a new deck.
     pub(crate) edit: Option<Edit<Id>>,
+    /// None for a new deck and for one rebuilt by more than half: they carry
+    /// nothing and begin a line of their own.
+    pub(crate) variant: Option<Variant<Id>>,
 }
 
 /// Whether at least this many quarters of two lists' compared copies are the
@@ -90,25 +118,50 @@ impl<Id: Copy + Ord> Relative<Id> {
             .then_with(|| self.id.cmp(&other.id))
     }
 
-    /// The new list's rating and edit if it is priced from this version. The
-    /// deduction is the editor's to win back: the opponent goes on counting
-    /// what this version is worth, up to what a new deck is.
-    fn edited(&self) -> (Deck, Edit<Id>) {
+    /// The new list if it is priced from this version. The edit deduction is
+    /// the editor's to win back: the opponent goes on counting what this
+    /// version is worth, up to what a new deck is. What earlier variants lost
+    /// is no deduction but their result, and counts for nobody.
+    fn edited(&self) -> Entry<Id> {
         let (price, changed, copies) = (self.price(), self.changed(), self.size());
-        let elo = deck_start(price, f64::from(changed) / f64::from(copies));
-        let deck = Deck {
-            elo,
-            owed: (self.deck.strength() - elo).max(0),
-            progress: 0,
+        let start = deck_start(price, f64::from(changed) / f64::from(copies));
+        // What this version lost itself already shows in its price. The new
+        // one takes over all of it, and so can win all of it back.
+        let own = self.line.behind.min(self.line.lost);
+        let variant = self.shares(2).then_some(Variant {
+            of: self.line.head,
+            start: start + own,
+        });
+        let elo = if variant.is_some() {
+            (start - (self.line.lost - own)).max(DECK_FLOOR)
+        } else {
+            start
         };
-        let edit = Edit {
-            from: self.id,
-            loss: price - elo,
-            changed,
-            copies,
-        };
-        (deck, edit)
+        Entry {
+            deck: Deck {
+                elo,
+                owed: (self.deck.strength() - start).max(0),
+                progress: 0,
+            },
+            root: None,
+            edit: Some(Edit {
+                from: self.id,
+                loss: price - elo,
+                changed,
+                copies,
+            }),
+            variant,
+        }
     }
+}
+
+/// What a line's variants have lost and not won back, after one of them that
+/// had started at `start` moved from `before` to `after`. A variant adds what
+/// it falls below its start and takes back what it regains of it. What it wins
+/// beyond is its own.
+pub(crate) fn lost_after(lost: i32, start: i32, before: i32, after: i32) -> i32 {
+    let behind = |elo: i32| (start - elo).max(0);
+    (lost + behind(after) - behind(before)).max(0)
 }
 
 /// The start of a list among the versions its account has played in the format.
@@ -124,6 +177,10 @@ impl<Id: Copy + Ord> Relative<Id> {
 /// A list that shares three quarters with the one played last among such
 /// lists is that deck a few cards on, and starts no higher than where it
 /// stands. Otherwise swapping a card took back every loss since the last edit.
+///
+/// A list that shares at least half with the version it is priced from is a
+/// variant of it. It starts lower by what the variants before it have lost and
+/// not won back ([`lost_after`]). The original keeps its rating.
 pub(crate) fn enter<Id: Copy + Ord>(relatives: &[Relative<Id>]) -> Entry<Id> {
     let family = relatives
         .iter()
@@ -146,22 +203,28 @@ pub(crate) fn enter<Id: Copy + Ord>(relatives: &[Relative<Id>]) -> Entry<Id> {
         .map(|r| r.deck.progress)
         .max()
         .unwrap_or(0);
+    let new = Entry {
+        deck: Deck {
+            elo: UNRANKED_DECK,
+            owed: 0,
+            progress: 0,
+        },
+        root: None,
+        edit: None,
+        variant: None,
+    };
     let start = [price, lately]
         .into_iter()
         .flatten()
         .map(Relative::edited)
-        .min_by_key(|(deck, _)| deck.elo);
-    let new = Deck {
-        elo: UNRANKED_DECK,
-        owed: 0,
-        progress: 0,
-    };
+        .min_by_key(|entry| entry.deck.elo)
+        .unwrap_or(new);
     Entry {
         deck: Deck {
             progress,
-            ..start.map_or(new, |(deck, _)| deck)
+            ..start.deck
         },
         root,
-        edit: start.map(|(_, edit)| edit),
+        ..start
     }
 }

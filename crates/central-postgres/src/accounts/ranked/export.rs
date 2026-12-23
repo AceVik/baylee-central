@@ -329,11 +329,14 @@ async fn decks(
     let rows = db
         .query_all_raw(statement(
             "SELECT v.public_id,v.format,v.cards::text AS cards,v.copies,v.elo,v.anchor,v.initial_pool,v.first_season,
-             NULLIF(o.owed,0) AS owed,l.elo_before
+             NULLIF(o.owed,0) AS owed,l.elo_before,head.public_id AS variant_of,line.start,NULLIF(line.lost,0) AS lost
              FROM central_identity.ranked_deck_versions v
              LEFT JOIN central_identity.ranked_deck_deductions o USING (account_id,format,version)
              LEFT JOIN central_identity.ranked_deck_lifts l USING (account_id,format,version)
-             WHERE account_id=$1 AND ($2::bytea IS NULL OR v.public_id>$2)
+             LEFT JOIN central_identity.ranked_deck_lines line USING (account_id,format,version)
+             LEFT JOIN central_identity.ranked_deck_versions head ON line.start IS NOT NULL
+                 AND (head.account_id,head.format,head.version)=(line.account_id,line.format,line.head)
+             WHERE v.account_id=$1 AND ($2::bytea IS NULL OR v.public_id>$2)
              ORDER BY v.public_id LIMIT $3",
             vec![me.into(), after.clone().into(), limit(Table::Decks).into()],
         ))
@@ -353,6 +356,11 @@ async fn decks(
                 anchor: column(row, "anchor")?,
                 owed: column(row, "owed")?,
                 before_lift: column(row, "elo_before")?,
+                variant_of: column::<Option<Vec<u8>>>(row, "variant_of")?
+                    .map(|deck| deck.try_into().map_err(|_| Error::Unavailable))
+                    .transpose()?,
+                start: column(row, "start")?,
+                variants_lost: column(row, "lost")?,
                 initial: column(row, "initial_pool")?,
                 first_season: id(row, "first_season")?,
                 ratings: Vec::new(),
@@ -364,12 +372,13 @@ async fn decks(
     };
     let ratings = db
         .query_all_raw(statement(
-            "SELECT v.public_id,r.season_id,r.games,r.placement_credit,r.season_games,r.wins,r.losses,r.draws,r.league,r.division,r.elo,
+            "SELECT v.public_id,r.season_id,r.games,r.placement_credit,u.games AS uncounted,r.season_games,r.wins,r.losses,r.draws,r.league,r.division,r.elo,
              floor(extract(epoch FROM r.first_at))::bigint AS first_at,
              floor(extract(epoch FROM r.last_at))::bigint AS last_at,c.place
              FROM central_identity.ranked_deck_ratings r
              JOIN central_identity.ranked_deck_versions v USING (account_id,format,version)
              JOIN central_identity.ranked_seasons s ON s.id=r.season_id
+             LEFT JOIN central_identity.ranked_deck_uncounted u USING (season_id,account_id,format,version)
              LEFT JOIN central_identity.ranked_champions c ON c.season_id=r.season_id
                AND c.account_id=r.account_id AND c.deck_format=r.format AND c.version=r.version
              WHERE r.account_id=$1 AND ($2::bytea IS NULL OR v.public_id>$2) AND v.public_id<=$3
@@ -379,7 +388,8 @@ async fn decks(
         .await
         .map_err(unavailable)?;
     for row in &ratings {
-        let progress = column::<i32>(row, "games")?
+        let uncounted = column::<Option<i32>>(row, "uncounted")?;
+        let progress = (column::<i32>(row, "games")? - uncounted.unwrap_or(0))
             .saturating_add(i32::from(column::<i16>(row, "placement_credit")?));
         let deck = page
             .get_mut(&bytes32(row, "public_id")?)
@@ -388,6 +398,10 @@ async fn decks(
             season: id(row, "season_id")?,
             career: career(row)?,
             season_games: count(row, "season_games")?,
+            uncounted: uncounted
+                .map(u32::try_from)
+                .transpose()
+                .map_err(unavailable)?,
             rank: rank(row, progress)?,
             elo: column(row, "elo")?,
             first_at: column(row, "first_at")?,

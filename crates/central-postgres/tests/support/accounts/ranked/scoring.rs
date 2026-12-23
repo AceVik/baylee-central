@@ -11,8 +11,10 @@ use sea_orm::{
     prelude::Uuid,
 };
 
+mod repeats;
 mod settlement;
 mod unranked;
+mod variants;
 
 fn field<T: TryGetable>(row: &QueryResult, name: &str) -> T {
     row.try_get("", name).unwrap()
@@ -123,7 +125,47 @@ impl Table<'_> {
         self.play(edits.map(entries), Outcome::Draw).await
     }
 
+    /// Move the two accounts' games to the week before, all but the latest
+    /// ones. The tests of the rule play far more than ten games, and each is
+    /// to count in full for its decks. The latest four keep what the players'
+    /// own rule for repeated games sees.
+    async fn apart(&self, latest: i32) {
+        self.db
+            .execute_raw(Statement::from_sql_and_values(
+                DbBackend::Postgres,
+                "UPDATE central_identity.ranked_receipts SET settled_at=settled_at-interval '7 days'
+                 WHERE account_id=ANY(ARRAY[$1,$2]) AND opponent_id=ANY(ARRAY[$1,$2])
+                     AND settled_at>clock_timestamp()-interval '7 days'
+                     AND match_id NOT IN (SELECT match_id FROM central_identity.ranked_receipts
+                         WHERE account_id=$1 AND opponent_id=$2
+                         ORDER BY settled_at DESC,match_id DESC LIMIT $3)",
+                vec![
+                    self.accounts[0].into(),
+                    self.accounts[1].into(),
+                    latest.into(),
+                ],
+            ))
+            .await
+            .unwrap();
+    }
+
+    /// The week the database is in.
+    async fn week(&self) -> String {
+        let row = self
+            .db
+            .query_one_raw(Statement::from_string(
+                DbBackend::Postgres,
+                "SELECT date_trunc('week',clock_timestamp(),'UTC')::text AS week",
+            ))
+            .await
+            .unwrap()
+            .unwrap();
+        field(&row, "week")
+    }
+
+    /// A match that counts in full.
     async fn play(&self, pools: [Vec<PoolEntry>; 2], outcome: Outcome) -> Uuid {
+        self.apart(4).await;
         let running = self.start(pools).await;
         self.finish(running, outcome).await;
         running.0
@@ -300,7 +342,9 @@ pub(super) async fn run(
 
     rollover(&table).await;
     unranked::run(&table).await;
+    variants::run(&table).await;
     settlement::run(&table).await;
+    repeats::run(&table).await;
 }
 
 /// End the running season and open the next.

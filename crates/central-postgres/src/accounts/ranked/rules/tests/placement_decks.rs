@@ -1,7 +1,8 @@
 //! Staged edits never beat the direct one, and returns resume the version.
 
 use super::{
-    Deck, Outcome, Relative, SEEDS, UNRANKED_DECK, deck_after_match, deck_start, draw, enter,
+    Deck, Line, Outcome, Relative, SEEDS, UNRANKED_DECK, Variant, deck_after_match, deck_start,
+    draw, enter, lost_after,
 };
 use std::{cmp::Ordering, collections::BTreeMap};
 
@@ -51,6 +52,8 @@ fn distance(first: List, second: List) -> f64 {
 struct Book {
     anchor: i32,
     versions: BTreeMap<List, Version>,
+    /// What the variants of a deck have lost, by the version its line began with.
+    lost: BTreeMap<List, i32>,
     played: i64,
 }
 
@@ -58,6 +61,7 @@ struct Version {
     deck: Deck,
     played: i64,
     root: Option<List>,
+    variant: Option<Variant<List>>,
 }
 
 impl Book {
@@ -74,8 +78,10 @@ impl Book {
                     },
                     played: 0,
                     root: None,
+                    variant: None,
                 },
             )]),
+            lost: BTreeMap::new(),
             played: 0,
         }
     }
@@ -86,14 +92,23 @@ impl Book {
             let relatives: Vec<_> = self
                 .versions
                 .iter()
-                .map(|(id, version)| Relative {
-                    id: *id,
-                    root: version.root,
-                    deck: version.deck,
-                    anchor: (*id == key(base())).then_some(self.anchor),
-                    played: version.played,
-                    shared: i32::from(shared(*id, list)),
-                    copies: 75,
+                .map(|(id, version)| {
+                    let head = version.variant.map_or(*id, |variant| variant.of);
+                    let start = version.variant.map_or(0, |variant| variant.start);
+                    Relative {
+                        id: *id,
+                        root: version.root,
+                        deck: version.deck,
+                        anchor: (*id == key(base())).then_some(self.anchor),
+                        played: version.played,
+                        shared: i32::from(shared(*id, list)),
+                        copies: 75,
+                        line: Line {
+                            head,
+                            lost: self.lost.get(&head).copied().unwrap_or(0),
+                            behind: (start - version.deck.elo).max(0),
+                        },
+                    }
                 })
                 .collect();
             let entry = enter(&relatives);
@@ -103,6 +118,7 @@ impl Book {
                     deck: entry.deck,
                     played: 0,
                     root: entry.root,
+                    variant: entry.variant,
                 },
             );
         }
@@ -114,8 +130,13 @@ impl Book {
         self.open(list);
         self.played += 1;
         let version = self.versions.get_mut(&key(list)).unwrap();
+        let before = version.deck.elo;
         version.deck = deck_after_match(version.deck, placed(against), 0, outcome);
         version.played = self.played;
+        if let Some(variant) = version.variant {
+            let carried = self.lost.entry(variant.of).or_default();
+            *carried = lost_after(*carried, variant.start, before, version.deck.elo);
+        }
         (version.deck.elo, version.deck.progress)
     }
 }

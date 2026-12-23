@@ -76,12 +76,14 @@ pub(super) async fn decks(
     for ((deck, account), pool) in decks.iter_mut().zip(accounts).zip(["deck_a", "deck_b"]) {
         if let Some(pool) = column::<Option<String>>(&row, pool)? {
             let version = scoring::table_version(&pool)?;
-            // Older readers reject the entire response if progress exceeds
-            // this version's real match count. They can still show both titles.
+            // A reader rejects the entire response if progress falls below this
+            // version's real match count, as after a game that counted nothing;
+            // an older one also if it exceeds it. Both can still show the titles.
             deck.standing = boards::table_deck(db, season, account, format, version)
                 .await?
                 .filter(|s| {
-                    placement_credit || u32::from(s.placement_games) == s.career.games.min(10)
+                    let (progress, games) = (u32::from(s.placement_games), s.career.games.min(10));
+                    progress == games || placement_credit && progress > games
                 });
         }
     }

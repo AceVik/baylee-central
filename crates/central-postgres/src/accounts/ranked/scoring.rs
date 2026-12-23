@@ -35,6 +35,8 @@ impl Fixture {
 
 struct Career {
     credit: i16,
+    /// A deck's games that counted nothing.
+    uncounted: i32,
     wins: i32,
     losses: i32,
     draws: i32,
@@ -47,6 +49,7 @@ impl Career {
     fn fresh(now: TimeDateTimeWithTimeZone) -> Self {
         Self {
             credit: 0,
+            uncounted: 0,
             wins: 0,
             losses: 0,
             draws: 0,
@@ -62,6 +65,7 @@ impl Career {
     fn read(row: &QueryResult) -> Result<Self, Error> {
         Ok(Self {
             credit: 0,
+            uncounted: 0,
             wins: get(row, "wins")?,
             losses: get(row, "losses")?,
             draws: get(row, "draws")?,
@@ -77,12 +81,13 @@ impl Career {
     fn deck(row: &QueryResult) -> Result<Self, Error> {
         Ok(Self {
             credit: get(row, "placement_credit")?,
+            uncounted: get(row, "uncounted")?,
             ..Self::read(row)?
         })
     }
 
     fn progress(&self) -> i32 {
-        self.games().saturating_add(i32::from(self.credit))
+        (self.games() - self.uncounted).saturating_add(i32::from(self.credit))
     }
 
     fn games(&self) -> i32 {
@@ -256,6 +261,15 @@ async fn season(
     later.map_or(Ok(begun), |row| get(&row, "id"))
 }
 
+/// The outcome as the seat with this mark sees it.
+const fn seen_by(mark: i16) -> Outcome {
+    match mark {
+        1 => Outcome::FirstWin,
+        -1 => Outcome::SecondWin,
+        _ => Outcome::Draw,
+    }
+}
+
 pub(super) async fn settle(
     tx: &DatabaseTransaction,
     match_id: Uuid,
@@ -313,16 +327,17 @@ pub(super) async fn settle(
         decks::load(tx, &fixture, 1).await?,
     ];
     let old_deck = decks.each_ref().map(decks::Standing::deck);
+    let earlier = players::games_between(tx, &fixture).await?;
     for seat in 0..2 {
         let other = 1 - seat;
         let seat_gap = elos[seat] - elos[other];
-        let seat_result = match marks[seat] {
-            1 => Outcome::FirstWin,
-            -1 => Outcome::SecondWin,
-            _ => Outcome::Draw,
-        };
-        let next_deck =
-            rules::deck_after_match(old_deck[seat], old_deck[other], seat_gap, seat_result);
+        let next_deck = rules::deck_after_repeat(
+            old_deck[seat],
+            old_deck[other],
+            seat_gap,
+            seen_by(marks[seat]),
+            earlier,
+        );
         let deck_result =
             decks::save(tx, &fixture, seat, &mut decks[seat], next_deck, marks[seat]).await?;
         let player = &mut players[seat];

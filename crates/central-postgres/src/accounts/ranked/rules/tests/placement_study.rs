@@ -1,8 +1,8 @@
 //! Reproducible offline study of the production policy, with no database or network.
 
 use super::super::{
-    Deck, ELITE_AGE_DAYS, Outcome, Player, Rank, Relative, UNRANKED_DECK, deck_after_match,
-    deck_start, enter, queue_elo, rank, rounded, settle,
+    Deck, ELITE_AGE_DAYS, Line, Outcome, Player, Rank, Relative, UNRANKED_DECK, Variant,
+    deck_after_match, deck_start, enter, lost_after, queue_elo, rank, rounded, settle,
 };
 
 const SEEDS: [u64; 6] = [581, 1901, 3299, 7429, 8191, 13_007];

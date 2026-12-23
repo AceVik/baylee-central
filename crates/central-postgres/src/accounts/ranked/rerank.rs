@@ -8,7 +8,7 @@
 //! would; what was earned before stays.
 
 use super::rules;
-use super::{column, statement, unavailable};
+use super::{column, placement, statement, unavailable};
 use central_api::Error;
 use sea_orm::{
     ConnectionTrait, DatabaseConnection, QueryResult, TransactionTrait, Value,
@@ -84,15 +84,15 @@ pub async fn rerank(db: &DatabaseConnection, apply: bool) -> Result<Vec<Rerank>,
     let mut changes = Vec::new();
     for (track, table, key) in TABLES {
         let progress = if track == "deck" {
-            "(LEAST(10,games)+placement_credit)"
+            placement::progress("r")
         } else {
-            "games"
+            "games".into()
         };
         let rows = txn
             .query_all_raw(statement(
                 &format!(
                     "SELECT season_id,format,account_id{key},elo,games,{progress} AS progress,first_at,last_at,league,division
-                     FROM central_identity.{table} WHERE {progress} >= $1
+                     FROM central_identity.{table} r WHERE {progress} >= $1
                      ORDER BY season_id,format,account_id{key} FOR UPDATE"
                 ),
                 vec![rules::PLACED_AFTER.into()],
