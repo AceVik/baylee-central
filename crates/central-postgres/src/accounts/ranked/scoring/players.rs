@@ -195,16 +195,17 @@ pub(super) async fn save(
         p.player.score.into(),
         p.player.placement.into(),
         p.player.allowance.into(),
+        p.career.last.into(),
     ]);
     tx.execute_raw(statement(
         "INSERT INTO central_identity.ranked_ratings
-         (season_id,format,account_id,games,wins,losses,draws,first_at,league,division,elo,queue_elo,score,placement,allowance)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
+         (season_id,format,account_id,games,wins,losses,draws,first_at,league,division,elo,queue_elo,score,placement,allowance,last_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
          ON CONFLICT(season_id,format,account_id) DO UPDATE SET games=EXCLUDED.games,
          wins=EXCLUDED.wins,losses=EXCLUDED.losses,draws=EXCLUDED.draws,
          league=EXCLUDED.league,division=EXCLUDED.division,
          elo=EXCLUDED.elo,queue_elo=EXCLUDED.queue_elo,score=EXCLUDED.score,
-         placement=EXCLUDED.placement,allowance=EXCLUDED.allowance,last_at=transaction_timestamp()",
+         placement=EXCLUDED.placement,allowance=EXCLUDED.allowance,last_at=EXCLUDED.last_at",
          values,
     )).await.map_err(unavailable)?;
     Ok(())

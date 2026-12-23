@@ -204,6 +204,21 @@ pub(super) async fn hold(tx: &DatabaseTransaction, accounts: &[Uuid]) -> Result<
     Ok(())
 }
 
+/// The time now, not when the transaction began. A settlement reads it once it
+/// holds its accounts, so the times of one account's results are in the order
+/// they were counted in, whichever of two began first.
+async fn clock(tx: &DatabaseTransaction) -> Result<TimeDateTimeWithTimeZone, Error> {
+    let row = tx
+        .query_one_raw(statement(
+            "SELECT pg_catalog.clock_timestamp() AS now",
+            vec![],
+        ))
+        .await
+        .map_err(unavailable)?
+        .ok_or(Error::Unavailable)?;
+    get(&row, "now")
+}
+
 /// Hold every rating: no settlement runs until the transaction ends.
 pub(super) async fn hold_all(tx: &DatabaseTransaction) -> Result<(), Error> {
     let (all, key) = SETTLEMENTS;
@@ -251,13 +266,18 @@ pub(super) async fn settle(
         2 => (Outcome::SecondWin, [-1, 1]),
         _ => return Err(Error::Rejected),
     };
-    let row=tx.query_one_raw(statement(
-        "SELECT season_id,format,account_a,account_b,deck_a::text,deck_b::text,
-         transaction_timestamp() AS now FROM central_identity.ranked_matches WHERE id=$1 FOR UPDATE",
-        vec![match_id.into()],
-    )).await.map_err(unavailable)?.ok_or(Error::Rejected)?;
+    let row = tx
+        .query_one_raw(statement(
+            "SELECT season_id,format,account_a,account_b,deck_a::text,deck_b::text
+         FROM central_identity.ranked_matches WHERE id=$1 FOR UPDATE",
+            vec![match_id.into()],
+        ))
+        .await
+        .map_err(unavailable)?
+        .ok_or(Error::Rejected)?;
     let accounts: [Uuid; 2] = [get(&row, "account_a")?, get(&row, "account_b")?];
     hold(tx, &accounts).await?;
+    let now = clock(tx).await?;
     let (begun, format): (Uuid, String) = (get(&row, "season_id")?, get(&row, "format")?);
     let fixture = Fixture {
         id: match_id,
@@ -268,7 +288,7 @@ pub(super) async fn settle(
         format,
         accounts,
         decks: [get(&row, "deck_a")?, get(&row, "deck_b")?],
-        now: get(&row, "now")?,
+        now,
     };
     boards::publish(tx, fixture.seasons[0]).await?;
     if fixture.seasons[1] != fixture.seasons[0] {
@@ -326,13 +346,14 @@ pub(super) async fn settle(
         )?;
         tx.execute_raw(statement(
             "INSERT INTO central_identity.ranked_receipts
-            (match_id,account_id,format,opponent_id,opponent_established,elo_gap,outcome,delta,elo,before_rank,after_rank,deck_result)
-            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11::jsonb,$12::jsonb)",
+            (match_id,account_id,format,opponent_id,opponent_established,elo_gap,outcome,delta,elo,before_rank,after_rank,deck_result,settled_at)
+            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11::jsonb,$12::jsonb,$13)",
             vec![fixture.id.into(),fixture.accounts[seat].into(),fixture.format.as_str().into(),
             fixture.accounts[other].into(),(prior[other].games >= rules::PLACEMENT_GAMES).into(),
             seat_gap.into(),marks[seat].into(),(public_elo(next[seat])-elos[seat]).into(),
             public_elo(next[seat]).into(),serialized(before)?.into(),serialized(after)?.into(),
-            String::from_utf8(central_api::encode(&deck_result)?).map_err(unavailable)?.into()],
+            String::from_utf8(central_api::encode(&deck_result)?).map_err(unavailable)?.into(),
+            fixture.now.into()],
         )).await.map_err(unavailable)?;
     }
     Ok(())

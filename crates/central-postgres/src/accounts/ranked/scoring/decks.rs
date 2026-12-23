@@ -232,15 +232,16 @@ pub(super) async fn save(
         deck.version.clone().into(),
         deck.season_games.into(),
         deck.career.credit.into(),
+        deck.career.last.into(),
     ]);
     tx.execute_raw(statement(
         "INSERT INTO central_identity.ranked_deck_ratings
-         (season_id,format,account_id,games,wins,losses,draws,first_at,league,division,elo,version,season_games,placement_credit)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
+         (season_id,format,account_id,games,wins,losses,draws,first_at,league,division,elo,version,season_games,placement_credit,last_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
          ON CONFLICT(season_id,format,account_id,version) DO UPDATE SET games=EXCLUDED.games,
          wins=EXCLUDED.wins,losses=EXCLUDED.losses,draws=EXCLUDED.draws,
          league=EXCLUDED.league,division=EXCLUDED.division,
-         elo=EXCLUDED.elo,season_games=EXCLUDED.season_games,last_at=transaction_timestamp()",
+         elo=EXCLUDED.elo,season_games=EXCLUDED.season_games,last_at=EXCLUDED.last_at",
         values,
     )).await.map_err(unavailable)?;
     // The first pool of a family sets the price of its edits, and that price
