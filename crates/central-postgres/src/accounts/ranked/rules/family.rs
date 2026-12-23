@@ -50,6 +50,18 @@ pub(crate) struct Entry<Id> {
     pub(crate) edit: Option<Edit<Id>>,
 }
 
+/// Whether at least this many quarters of two lists' compared copies are the
+/// same: `shared` of the `copies` in the larger one, without basic lands.
+fn shares(shared: i32, copies: i32, quarters: i32) -> bool {
+    let size = copies.max(COMPARED_COPIES);
+    (size - (copies - shared).max(0)) * 4 >= size * quarters
+}
+
+/// Whether two lists are the same deck, so that one can be priced from the other.
+pub(crate) fn same_deck(shared: i32, copies: i32) -> bool {
+    shares(shared, copies, 1)
+}
+
 impl<Id: Copy + Ord> Relative<Id> {
     fn size(&self) -> i32 {
         self.copies.max(COMPARED_COPIES)
@@ -59,9 +71,8 @@ impl<Id: Copy + Ord> Relative<Id> {
         (self.copies - self.shared).max(0)
     }
 
-    /// Whether at least this many quarters of the compared copies are the same.
     fn shares(&self, quarters: i32) -> bool {
-        (self.size() - self.changed()) * 4 >= self.size() * quarters
+        shares(self.shared, self.copies, quarters)
     }
 
     /// The Elo an edit starts from: for a reference the lesser of its frozen
@@ -79,9 +90,9 @@ impl<Id: Copy + Ord> Relative<Id> {
             .then_with(|| self.id.cmp(&other.id))
     }
 
-    /// The new list's rating and edit if it is priced from this version. Its
-    /// opponent goes on counting what this version is worth: the deduction is
-    /// the editor's to win back and never the opponent's loss.
+    /// The new list's rating and edit if it is priced from this version. The
+    /// deduction is the editor's to win back: the opponent goes on counting
+    /// what this version is worth, up to what a new deck is.
     fn edited(&self) -> (Deck, Edit<Id>) {
         let (price, changed, copies) = (self.price(), self.changed(), self.size());
         let elo = deck_start(price, f64::from(changed) / f64::from(copies));

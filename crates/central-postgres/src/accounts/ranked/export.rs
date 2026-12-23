@@ -328,9 +328,12 @@ async fn decks(
     };
     let rows = db
         .query_all_raw(statement(
-            "SELECT v.public_id,v.format,v.cards::text AS cards,v.copies,v.elo,v.anchor,v.initial_pool,v.first_season
+            "SELECT v.public_id,v.format,v.cards::text AS cards,v.copies,v.elo,v.anchor,v.initial_pool,v.first_season,
+             NULLIF(o.owed,0) AS owed,l.elo_before
              FROM central_identity.ranked_deck_versions v
-             WHERE v.account_id=$1 AND ($2::bytea IS NULL OR v.public_id>$2)
+             LEFT JOIN central_identity.ranked_deck_deductions o USING (account_id,format,version)
+             LEFT JOIN central_identity.ranked_deck_lifts l USING (account_id,format,version)
+             WHERE account_id=$1 AND ($2::bytea IS NULL OR v.public_id>$2)
              ORDER BY v.public_id LIMIT $3",
             vec![me.into(), after.clone().into(), limit(Table::Decks).into()],
         ))
@@ -348,6 +351,8 @@ async fn decks(
                 copies: count(row, "copies")?,
                 elo: column(row, "elo")?,
                 anchor: column(row, "anchor")?,
+                owed: column(row, "owed")?,
+                before_lift: column(row, "elo_before")?,
                 initial: column(row, "initial_pool")?,
                 first_season: id(row, "first_season")?,
                 ratings: Vec::new(),

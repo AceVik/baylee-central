@@ -13,12 +13,15 @@ use super::{api, column, scoring, statement, unavailable};
 use central_api::Error;
 use replay::{Account, Game, Replayed, Side, Version};
 use sea_orm::{
-    ConnectionTrait, DatabaseConnection, DatabaseTransaction, QueryResult, TransactionTrait,
+    AccessMode, ConnectionTrait, DatabaseConnection, DatabaseTransaction, IsolationLevel,
+    QueryResult, TransactionTrait,
     prelude::{TimeDateTimeWithTimeZone, Uuid},
 };
 use std::collections::{BTreeMap, BTreeSet};
 
 mod replay;
+mod undo;
+pub use undo::unlift_decks;
 
 /// A start above this was no residue of a complete replacement. Decks of one
 /// colour began higher because their basic lands counted as shared.
@@ -41,9 +44,14 @@ pub struct DeckLift {
     pub lifted: u32,
     /// Those of the lifted that began above 300, for their basic lands.
     pub shared_lands: u32,
-    /// Games of the lifted decks the replay left out: their receipt went with
-    /// an erased opponent, or it tells no deck.
+    /// Those of the lifted with games the replay could not find: their receipt
+    /// went with an erased opponent, or it does not tell which deck played.
+    pub incomplete: u32,
+    /// Those games. Each counts as lost.
     pub missing_games: u32,
+    /// Taking back only: lifted decks that stay, because their owner has since
+    /// played a list that started from what the lift gave them.
+    pub built_on: u32,
     /// Decks by league before: Unranked, then Paper to Champion.
     pub before: [u32; 12],
     /// The same after.
@@ -110,13 +118,15 @@ struct Change {
     anchor: Option<i32>,
 }
 
-/// Lift the decks that began too low; without `apply` nothing is written (a
-/// dry run). Settlements wait until it is done.
+/// Lift the decks that began too low; settlements wait until it is done.
+/// Without `apply` nothing is written and nobody waits (a dry run).
 ///
 /// # Errors
-/// [`Error::Unavailable`] when the database fails; then nothing is written.
+/// [`Error::Unavailable`] when the database fails. Without `apply` nothing is
+/// written then; with it the answer to the commit may be what was lost, and a
+/// dry run tells.
 pub async fn lift_decks(db: &DatabaseConnection, apply: bool) -> Result<DeckLifts, Error> {
-    let txn = begin(db).await?;
+    let txn = begin(db, apply).await?;
     let mut lifts = DeckLifts {
         earlier: earlier(&txn).await?,
         ..DeckLifts::default()
@@ -131,7 +141,11 @@ pub async fn lift_decks(db: &DatabaseConnection, apply: bool) -> Result<DeckLift
         let mut tally = Tally::default();
         for (account, decks) in &accounts {
             for deck in decks {
-                let replayed = replays.next().flatten().filter(|r| r.meant);
+                let replayed = replays
+                    .next()
+                    .flatten()
+                    .filter(|r| r.meant)
+                    .map(|r| r.with_lost(deck.games - r.games));
                 let change = replayed
                     .filter(|r| r.deck.elo > deck.deck.elo)
                     .map(|r| Change {
@@ -147,39 +161,6 @@ pub async fn lift_decks(db: &DatabaseConnection, apply: bool) -> Result<DeckLift
             }
         }
         lifts.formats.insert(format, tally.report());
-    }
-    end(txn, apply).await?;
-    Ok(lifts)
-}
-
-/// Take the lift back: each lifted deck loses the points it was given and
-/// keeps what it won or lost since; without `apply` nothing is written.
-///
-/// # Errors
-/// [`Error::Unavailable`] when the database fails; then nothing is written.
-pub async fn unlift_decks(db: &DatabaseConnection, apply: bool) -> Result<DeckLifts, Error> {
-    let txn = begin(db).await?;
-    let mut lifts = DeckLifts {
-        earlier: earlier(&txn).await?,
-        ..DeckLifts::default()
-    };
-    for (format, accounts) in stored(&txn).await? {
-        let mut tally = Tally::default();
-        for (account, decks) in &accounts {
-            for deck in decks {
-                let change = kept(&txn, *account, &format, deck).await?;
-                tally.count(deck, None, change.as_ref());
-                if let (Some(change), true) = (change, apply) {
-                    write(&txn, *account, &format, deck, &change).await?;
-                }
-            }
-        }
-        lifts.formats.insert(format, tally.report());
-    }
-    if apply {
-        txn.execute_unprepared("DELETE FROM central_identity.ranked_deck_lifts")
-            .await
-            .map_err(unavailable)?;
     }
     end(txn, apply).await?;
     Ok(lifts)
@@ -213,7 +194,9 @@ impl Tally {
         report.lifted += 1;
         if let Some(replayed) = meant {
             report.shared_lands += u32::from(replayed.began > RESIDUE);
-            report.missing_games += u32::try_from(deck.games - replayed.games).unwrap_or(0);
+            let missing = u32::try_from(deck.games - replayed.games).unwrap_or(0);
+            report.incomplete += u32::from(missing > 0);
+            report.missing_games += missing;
         }
         if elo[1] > HIGH {
             report.high.push(elo);
@@ -252,7 +235,18 @@ fn places(table: &[[i32; 2]]) -> Vec<u32> {
         .collect()
 }
 
-async fn begin(db: &DatabaseConnection) -> Result<DatabaseTransaction, Error> {
+/// A run that writes holds every rating. One that only reads sees the store as
+/// it stands at this moment and holds nothing up.
+async fn begin(db: &DatabaseConnection, apply: bool) -> Result<DatabaseTransaction, Error> {
+    if !apply {
+        return db
+            .begin_with_config(
+                Some(IsolationLevel::RepeatableRead),
+                Some(AccessMode::ReadOnly),
+            )
+            .await
+            .map_err(unavailable);
+    }
     let txn = db.begin().await.map_err(unavailable)?;
     scoring::hold_all(&txn).await?;
     Ok(txn)
@@ -442,8 +436,8 @@ async fn keep(
 ) -> Result<(), Error> {
     txn.execute_raw(statement(
         "INSERT INTO central_identity.ranked_deck_lifts
-         (account_id,format,version,elo_before,elo_after,owed_before,anchor_before)
-         VALUES ($1,$2,$3,$4,$5,$6,$7)",
+         (account_id,format,version,elo_before,elo_after,owed_before,owed_after,anchor_before,anchor_after)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)",
         vec![
             account.into(),
             format.into(),
@@ -451,38 +445,14 @@ async fn keep(
             deck.deck.elo.into(),
             change.elo.into(),
             deck.deck.owed.into(),
+            change.owed.into(),
             deck.anchor.into(),
+            change.anchor.into(),
         ],
     ))
     .await
     .map_err(unavailable)?;
     Ok(())
-}
-
-/// What a lifted deck goes back to.
-async fn kept(
-    txn: &DatabaseTransaction,
-    account: Uuid,
-    format: &str,
-    deck: &Stored,
-) -> Result<Option<Change>, Error> {
-    let row = txn
-        .query_one_raw(statement(
-            "SELECT elo_after-elo_before AS given,owed_before,anchor_before
-             FROM central_identity.ranked_deck_lifts
-             WHERE account_id=$1 AND format=$2 AND version=$3",
-            vec![account.into(), format.into(), deck.version.clone().into()],
-        ))
-        .await
-        .map_err(unavailable)?;
-    row.map(|row| {
-        Ok(Change {
-            elo: (deck.deck.elo - column::<i32>(&row, "given")?).max(rules::DECK_FLOOR),
-            owed: column(&row, "owed_before")?,
-            anchor: column(&row, "anchor_before")?,
-        })
-    })
-    .transpose()
 }
 
 /// The deck itself, and its row of the running season if it has one. A past

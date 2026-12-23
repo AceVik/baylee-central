@@ -4,12 +4,15 @@
 use super::DatabaseConnection;
 use central_api::ranked::{DeckResult, League, Rank};
 use central_postgres::{DeckLift, lift_decks, unlift_decks};
-use sea_orm::{ConnectionTrait, DbBackend, Statement, Value};
+use sea_orm::{ConnectionTrait, DbBackend, Statement, TransactionTrait, Value};
+use std::time::Duration;
 
 const FIRST: [u8; 32] = [0xd1; 32];
 const SECOND: [u8; 32] = [0xd2; 32];
 /// An edit of the first deck that lost half its cards and stands low for it.
 const REBUILT: [u8; 32] = [0xd3; 32];
+/// A list first played after the lift.
+const LATER: [u8; 32] = [0xd5; 32];
 /// The other account's only deck.
 const OTHER: [u8; 32] = [0xdd; 32];
 /// The two accounts' tags.
@@ -224,6 +227,75 @@ const REST: &str = "SELECT md5(concat(
      (SELECT string_agg(d::text,'|' ORDER BY d.account_id,d.version) FROM central_identity.ranked_deck_ratings d
       JOIN central_identity.ranked_seasons s ON s.id=d.season_id WHERE s.ends_at IS NOT NULL)))";
 
+/// Three more games on the second deck's record than there are receipts for:
+/// they count as lost, twelve points each.
+async fn incomplete(db: &DatabaseConnection) {
+    let add = |games: i32| {
+        format!(
+            "UPDATE central_identity.ranked_deck_ratings SET games=games+({games}),losses=losses+({games})
+             WHERE elo=350 AND games+losses>0"
+        )
+    };
+    let whole = lift_decks(db, false).await.unwrap().formats["standard"].clone();
+    db.execute_unprepared(&add(3)).await.unwrap();
+    let less = lift_decks(db, false).await.unwrap().formats["standard"].clone();
+    db.execute_unprepared(&add(-3)).await.unwrap();
+    assert_eq!((whole.incomplete, whole.missing_games), (0, 0));
+    assert_eq!((less.incomplete, less.missing_games), (1, 3));
+    assert_eq!(less.largest, whole.largest - 36);
+}
+
+/// A list first played since the lift that shares a quarter with the lifted
+/// deck started from its new Elo: the deck then stays when the lift is taken
+/// back. An unrelated one does not hold it.
+async fn built_on(db: &DatabaseConnection) {
+    let list = |shared: u16| {
+        format!(
+            r#"{{"{}":{shared},"{}":{}}}"#,
+            "a2".repeat(32),
+            "a5".repeat(32),
+            60 - shared
+        )
+    };
+    deck(db, LIFTED, LATER, &list(15), 900).await;
+    execute(
+        db,
+        "INSERT INTO central_identity.ranked_deck_ratings
+           (season_id,account_id,format,version,elo,games,season_games,wins,first_at,last_at)
+         SELECT s.id,a.id,'standard',$1,900,1,1,1,clock_timestamp(),clock_timestamp()
+         FROM central_identity.accounts a,central_identity.ranked_seasons s
+         WHERE a.tag=$2 AND s.ends_at IS NULL",
+        vec![LATER.to_vec().into(), LIFTED.into()],
+    )
+    .await;
+    let state = text(db, STATE).await;
+    let back = unlift_decks(db, true).await.unwrap();
+    let standard = &back.formats["standard"];
+    assert_eq!(
+        (back.earlier, standard.built_on, standard.lifted),
+        (1, 1, 0)
+    );
+    assert_eq!(text(db, STATE).await, state);
+    execute(
+        db,
+        "UPDATE central_identity.ranked_deck_versions SET cards=$1::jsonb WHERE version=$2",
+        vec![list(14).into(), LATER.to_vec().into()],
+    )
+    .await;
+    let back = unlift_decks(db, false).await.unwrap();
+    let standard = &back.formats["standard"];
+    assert_eq!(
+        (back.earlier, standard.built_on, standard.lifted),
+        (1, 0, 1)
+    );
+    execute(
+        db,
+        "DELETE FROM central_identity.ranked_deck_versions WHERE version=$1",
+        vec![LATER.to_vec().into()],
+    )
+    .await;
+}
+
 pub(super) async fn run(db: &DatabaseConnection) {
     fixture(db).await;
     let (before, rest) = (text(db, STATE).await, text(db, REST).await);
@@ -232,7 +304,18 @@ pub(super) async fn run(db: &DatabaseConnection) {
         "d1 1480 0 1480 1480 0 0 1\nd2 350 0 333 0 0 5\nd2 350 0 350 0 0 10\nd3 1063 0 1063 0 0 1\ndd 1500 0 1500 1500 0 0 12"
     );
 
-    let dry = lift_decks(db, false).await.unwrap();
+    incomplete(db).await;
+    // A settlement is under way; a dry run neither waits for it nor holds it up.
+    let settling = db.begin().await.unwrap();
+    settling
+        .execute_unprepared("SELECT pg_catalog.pg_advisory_xact_lock_shared(1862384219,3)")
+        .await
+        .unwrap();
+    let dry = tokio::time::timeout(Duration::from_secs(30), lift_decks(db, false))
+        .await
+        .expect("a dry run waits for nobody")
+        .unwrap();
+    settling.rollback().await.unwrap();
     assert_eq!(text(db, STATE).await, before, "a dry run writes nothing");
     let mut expected = DeckLift {
         decks: 4,
@@ -261,6 +344,8 @@ pub(super) async fn run(db: &DatabaseConnection) {
     let again = lift_decks(db, true).await.unwrap();
     assert_eq!((again.earlier, again.formats["standard"].lifted), (1, 0));
     assert_eq!(text(db, STATE).await, lifted, "it is done once");
+    built_on(db).await;
+    assert_eq!(text(db, STATE).await, lifted);
 
     // Taken back after the deck won seven points more: those it keeps.
     db.execute_unprepared(

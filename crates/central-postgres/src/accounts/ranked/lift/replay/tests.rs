@@ -152,6 +152,34 @@ fn a_season_cut_freezes_what_was_played_forty_times() {
     assert!((1480..1650).contains(&second.deck.elo), "{second:?}");
 }
 
+/// Two decks at the floor look alike, and a loss there changes neither: sixty
+/// of them under a list only one of the two had are nobody's. Then they count
+/// as lost, or the deck would rise on the four games that are known.
+#[test]
+fn a_deck_is_not_lifted_above_what_its_known_games_allow() {
+    let versions = vec![
+        version(&[1], &[(1, 0), (2, 0)]),
+        version(&[2, 70], &[(0, 0), (2, 0)]),
+        version(&[3, 71], &[(0, 0), (1, 0)]),
+    ];
+    let mut games = vec![
+        game(1, 1, 1500, 0, true),
+        game(2, 2, 150, 10, false),
+        game(3, 3, 150, 10, false),
+    ];
+    games.extend((4..64).map(|at| game(at, 9, 150, 10, false)));
+    games.push(game(70, 2, 150, 10, false));
+    games.push(game(71, 3, 150, 10, false));
+    let second = replayed(versions, &games)[1].unwrap();
+    assert_eq!((second.meant, second.games), (true, 2));
+    assert!(second.deck.elo > 1700, "{second:?}");
+    let bounded = second.with_lost(62 - second.games);
+    assert_eq!(bounded.deck.elo, second.deck.elo - 60 * 12);
+    assert_eq!(bounded.anchor, Some(bounded.deck.elo));
+    assert_eq!(bounded.deck.progress, second.deck.progress);
+    assert_eq!(second.with_lost(0), second);
+}
+
 /// Two placed second decks meet after both began at 150: each counts to the
 /// other what the replay makes of it. An AI player's counts as stored.
 #[test]

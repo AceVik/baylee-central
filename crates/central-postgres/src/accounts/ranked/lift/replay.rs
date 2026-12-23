@@ -60,6 +60,31 @@ pub(super) struct Replayed {
     pub(super) games: i32,
 }
 
+impl Replayed {
+    /// The deck if the games of its record that the replay did not find were
+    /// all lost, to decks of its own strength. So it is never lifted above what
+    /// the known results allow.
+    pub(super) fn with_lost(self, missing: i32) -> Self {
+        let deck = (0..missing).fold(self.deck, |deck, _| {
+            let even = Deck {
+                elo: deck.elo,
+                owed: 0,
+                progress: PLACED_AFTER,
+            };
+            let lost = rules::deck_after_match(deck, even, 0, Outcome::SecondWin);
+            Deck {
+                progress: deck.progress,
+                ..lost
+            }
+        });
+        Self {
+            deck,
+            anchor: self.anchor.map(|anchor| anchor.min(deck.elo)),
+            ..self
+        }
+    }
+}
+
 struct State {
     replayed: Replayed,
     root: Option<usize>,

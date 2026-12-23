@@ -37,9 +37,12 @@ const LEAGUES: [&str; 12] = [
 ];
 
 pub(super) async fn run() -> ExitCode {
-    let Ok((lifts, apply, undo)) = lifted().await else {
-        eprintln!("central: the deck lift rejected configuration or failed; nothing written");
-        return ExitCode::FAILURE;
+    let (lifts, apply, undo) = match lifted().await {
+        Ok(lifted) => lifted,
+        Err(failure) => {
+            eprintln!("central: {}", failure.text());
+            return ExitCode::FAILURE;
+        }
     };
     let mut text = String::new();
     for (format, lift) in &lifts.formats {
@@ -56,6 +59,26 @@ pub(super) async fn run() -> ExitCode {
     }
     eprintln!("central: {}", verdict(&lifts, apply, undo));
     ExitCode::SUCCESS
+}
+
+/// Why there is no report.
+#[derive(Clone, Copy)]
+enum Failure {
+    Configuration,
+    /// Before anything could be written, or in a dry run.
+    Read,
+    /// In a run that writes. The answer to its commit may be what was lost.
+    Write,
+}
+
+impl Failure {
+    const fn text(self) -> &'static str {
+        match self {
+            Self::Configuration => "the deck lift rejected its configuration; nothing written",
+            Self::Read => "the deck lift failed; nothing written",
+            Self::Write => "the deck lift failed; a dry run tells whether it was written",
+        }
+    }
 }
 
 fn verdict(lifts: &DeckLifts, apply: bool, undo: bool) -> String {
@@ -79,10 +102,24 @@ fn verdict(lifts: &DeckLifts, apply: bool, undo: bool) -> String {
 
 fn table(format: &str, lift: &DeckLift) -> String {
     let mut text = format!(
-        "{format}: {} decks, {} began too low, {} change ({} of them began above 300 for their basic lands), {} of their games left out\n",
-        lift.decks, lift.meant, lift.lifted, lift.shared_lands, lift.missing_games
+        "{format}: {} decks, {} began too low, {} change ({} of them began above 300 for their basic lands)\n",
+        lift.decks, lift.meant, lift.lifted, lift.shared_lands
     );
     // Writing to a String cannot fail.
+    if lift.incomplete > 0 {
+        let _ = writeln!(
+            text,
+            "  decks with games that no receipt ties to them: {}, games: {}, each counted as lost",
+            lift.incomplete, lift.missing_games
+        );
+    }
+    if lift.built_on > 0 {
+        let _ = writeln!(
+            text,
+            "  lifted decks that stay, because a list was built from them since: {}",
+            lift.built_on
+        );
+    }
     let _ = writeln!(
         text,
         "  change of a deck: median {:+}, largest {:+}",
@@ -106,23 +143,24 @@ fn table(format: &str, lift: &DeckLift) -> String {
     text
 }
 
-async fn lifted() -> Result<(DeckLifts, bool, bool), ()> {
-    let bytes = read_settings()?;
-    let mut settings: Lifting = parse(&bytes)?;
+async fn lifted() -> Result<(DeckLifts, bool, bool), Failure> {
+    let rejected = |()| Failure::Configuration;
+    let bytes = read_settings().map_err(rejected)?;
+    let mut settings: Lifting = parse(&bytes).map_err(rejected)?;
     drop(bytes);
     let (apply, undo) = (settings.apply, settings.undo);
-    let database = settings.database.server()?;
+    let database = settings.database.server().map_err(rejected)?;
     drop(settings);
-    let db = connect_server(database).await.map_err(|_| ())?;
+    let db = connect_server(database).await.map_err(|_| Failure::Read)?;
     let lifts = if undo {
         unlift_decks(&db, apply).await
     } else {
         lift_decks(&db, apply).await
     };
-    let closed = db.close().await.map_err(|_| ());
-    let lifts = lifts.map_err(|_| ())?;
-    closed?;
-    Ok((lifts, apply, undo))
+    // The run is over: what it wrote stands whether or not this succeeds.
+    let _ = db.close().await;
+    let failure = if apply { Failure::Write } else { Failure::Read };
+    Ok((lifts.map_err(|_| failure)?, apply, undo))
 }
 
 #[cfg(test)]
@@ -137,6 +175,7 @@ mod tests {
             meant: 4,
             lifted: 3,
             shared_lands: 1,
+            incomplete: 1,
             missing_games: 2,
             median: 1510,
             largest: 1702,
@@ -147,7 +186,8 @@ mod tests {
         (lift.before[1], lift.after[6], lift.after[8]) = (3, 2, 1);
         assert_eq!(
             table("standard", &lift),
-            "standard: 9 decks, 4 began too low, 3 change (1 of them began above 300 for their basic lands), 2 of their games left out
+            "standard: 9 decks, 4 began too low, 3 change (1 of them began above 300 for their basic lands)
+  decks with games that no receipt ties to them: 1, games: 2, each counted as lost
   change of a deck: median +1510, largest +1702
   decks by league, before and after:
     Paper            3     0
@@ -166,6 +206,16 @@ mod tests {
             "3 decks rise; dry run, nothing written"
         );
         assert_eq!(verdict(&lifts, true, true), "3 decks go back; written");
+        let back = DeckLift {
+            decks: 1,
+            built_on: 1,
+            ..DeckLift::default()
+        };
+        assert!(
+            table("modern", &back).contains(
+                "\n  lifted decks that stay, because a list was built from them since: 1\n"
+            )
+        );
         lifts.earlier = 3;
         assert_eq!(
             verdict(&lifts, true, false),
