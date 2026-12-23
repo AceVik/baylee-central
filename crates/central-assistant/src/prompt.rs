@@ -259,30 +259,7 @@ pub(crate) fn compose(ask: &Ask, lang: Language, fence: &Fence) -> Option<Prompt
             clocks,
             levels,
             ..
-        }) => {
-            let mut user = format!("The player's words:\n{}", fence.around(prompt));
-            for (title, list) in [("The clocks", clocks), ("The house AI's levels", levels)] {
-                let mut lines = String::new();
-                for (at, label) in list.iter().enumerate() {
-                    let _ = write!(lines, "{}{at}: {label}", if at == 0 { "" } else { "\n" });
-                }
-                if list.is_empty() {
-                    let _ = write!(user, "\n{title}: none are offered; leave the field out.");
-                } else {
-                    let _ = write!(user, "\n{title}, by position:\n{}", fence.around(&lines));
-                }
-            }
-            // A form that offers no level seats no house AI either: the
-            // player gives it a chair in the room.
-            if levels.is_empty() {
-                user.push_str(
-                    "\nThis form does not seat the house AI: leave \"house\" out too, and if the \
-                     words ask for it, say in the note that a chair is given to the AI in the \
-                     room.",
-                );
-            }
-            (TABLE, user)
-        }
+        }) => (TABLE, table_words(prompt, clocks, levels, fence)),
         Ask::Deck(DeckAsk {
             prompt,
             source: DeckSource::Text { text },
@@ -323,6 +300,31 @@ pub(crate) fn compose(ask: &Ask, lang: Language, fence: &Fence) -> Option<Prompt
     };
     let system = format!("{head}{}.{loops}\n\n{}", language(lang), data_rule(fence));
     Some(Prompt { system, user })
+}
+
+/// The player's words for a table, and what its form offers by position.
+fn table_words(prompt: &str, clocks: &[String], levels: &[String], fence: &Fence) -> String {
+    let mut user = format!("The player's words:\n{}", fence.around(prompt));
+    for (title, list) in [("The clocks", clocks), ("The house AI's levels", levels)] {
+        let mut lines = String::new();
+        for (at, label) in list.iter().enumerate() {
+            let _ = write!(lines, "{}{at}: {label}", if at == 0 { "" } else { "\n" });
+        }
+        if list.is_empty() {
+            let _ = write!(user, "\n{title}: none are offered; leave the field out.");
+        } else {
+            let _ = write!(user, "\n{title}, by position:\n{}", fence.around(&lines));
+        }
+    }
+    // A form that offers no level seats no house AI either: the player gives
+    // it a chair in the room.
+    if levels.is_empty() {
+        user.push_str(
+            "\nThis form does not seat the house AI: leave \"house\" out too, and if the words \
+             ask for it, say in the note that a chair is given to the AI in the room.",
+        );
+    }
+    user
 }
 
 /// Every text of `ask` that goes into a prompt, for [`Fence::fresh`].

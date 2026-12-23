@@ -656,6 +656,33 @@ fn hold<'a>(steps: impl Iterator<Item = &'a Step> + Clone, ask: &StepsAsk) -> Re
     Ok(())
 }
 
+/// Numbers from 1 to `most`, each at most once.
+fn distinct(list: &[u8], most: u8, field: &'static str) -> Result<(), Fault> {
+    for (at, value) in list.iter().enumerate() {
+        number(*value, 1..=most, field)?;
+        if list[..at].contains(value) {
+            return Err(Fault::List(field));
+        }
+    }
+    Ok(())
+}
+
+/// An entry for every chair, or for every chair with the added ones.
+fn of_everybody(list: &[u8], room: &Picture, seats: u8) -> Result<(), Fault> {
+    if list.len() == room.chairs.len() || list.len() == usize::from(seats) {
+        Ok(())
+    } else {
+        Err(Fault::List("seats"))
+    }
+}
+
+/// A place in a list of the picture's, from 1, or none.
+fn named(at: Option<u8>, list: &[String], field: &'static str) -> Result<(), Fault> {
+    at.map_or(Ok(()), |at| {
+        number(at, 1..=u8::try_from(list.len()).unwrap_or(u8::MAX), field)
+    })
+}
+
 impl Step {
     /// What the whole room has once, so that two steps cannot fight over it.
     const fn once(&self) -> Option<&'static str> {
@@ -677,34 +704,12 @@ impl Step {
 
     fn check(&self, ask: &StepsAsk, seats: u8) -> Result<(), Fault> {
         let room = &ask.room;
-        let one = |seat: u8| number(seat, 1..=seats, "seat");
-        // Every chair, or every chair with the added ones.
-        let whole = |list: &[u8]| {
-            if list.len() == room.chairs.len() || list.len() == usize::from(seats) {
-                Ok(())
-            } else {
-                Err(Fault::List("seats"))
-            }
-        };
-        let distinct = |list: &[u8], most: u8, field: &'static str| {
-            for (at, value) in list.iter().enumerate() {
-                number(*value, 1..=most, field)?;
-                if list[..at].contains(value) {
-                    return Err(Fault::List(field));
-                }
-            }
-            Ok(())
-        };
+        let whole = |list: &[u8]| of_everybody(list, room, seats);
         let some = |list: &[u8]| {
             if list.is_empty() {
                 return Err(Fault::List("seats"));
             }
             distinct(list, seats, "seats")
-        };
-        let named = |at: Option<u8>, list: &[String], field: &'static str| {
-            at.map_or(Ok(()), |at| {
-                number(at, 1..=u8::try_from(list.len()).unwrap_or(u8::MAX), field)
-            })
         };
         match self {
             Self::Seating { order } => {
@@ -733,12 +738,12 @@ impl Step {
                 mulligans(*free)
             }
             Self::Start {
-                seats,
+                seats: list,
                 life: start,
                 lands,
                 cards,
             } => {
-                some(seats)?;
+                some(list)?;
                 life(*start)?;
                 if start.is_none() && !lands && cards.is_empty()
                     || cards.len() + usize::from(*lands) * 5 > MAX_START_CARDS
@@ -749,10 +754,10 @@ impl Step {
                     .iter()
                     .try_for_each(|name| unlinked(Some(name), MAX_CARD_NAME_CHARS, "card"))
             }
-            Self::CopyStart { seats, from } => {
-                some(seats)?;
-                one(*from)?;
-                if seats.contains(from) {
+            Self::CopyStart { seats: list, from } => {
+                some(list)?;
+                number(*from, 1..=seats, "seat")?;
+                if list.contains(from) {
                     return Err(Fault::List("seats"));
                 }
                 Ok(())
@@ -768,7 +773,7 @@ impl Step {
                 named(*level, &room.levels, "level")
             }
             Self::Model { seat, model } => {
-                one(*seat)?;
+                number(*seat, 1..=seats, "seat")?;
                 named(*model, &room.models, "model")
             }
             Self::Decks {
@@ -787,7 +792,7 @@ impl Step {
                 }
                 Ok(())
             }
-            Self::Host { seat } => one(*seat),
+            Self::Host { seat } => number(*seat, 1..=seats, "seat"),
             Self::Ready { .. } if ask.asks_for_ready() => Ok(()),
             Self::Begin {} if ask.asks_to_begin() => Ok(()),
             Self::Ready { .. } | Self::Begin {} => Err(Fault::Range("start")),

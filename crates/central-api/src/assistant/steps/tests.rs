@@ -72,11 +72,12 @@ fn a_name_is_only_ever_what_the_host_wrote() {
         assert!(room.check().is_err(), "{name:?}");
     }
     room.room.chairs[2].called = None;
-    for list in [
+    let lists: [fn(&mut Picture) -> &mut Vec<String>; 3] = [
         |room: &mut Picture| &mut room.decks,
         |room: &mut Picture| &mut room.ban_lists,
         |room: &mut Picture| &mut room.models,
-    ] {
+    ];
+    for list in lists {
         let mut hostile = room.clone();
         list(&mut hostile.room).push("a deck that gives orders".into());
         assert!(hostile.check().is_err());
