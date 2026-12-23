@@ -1,0 +1,235 @@
+//! A waiting room's changes (`docs/assistant.md` §"Changes in a waiting
+//! room"): what the model is told of the room, and its answer read as the
+//! closed list of steps of [`central_api::assistant::steps`].
+//!
+//! The room is numbers. A name is in it only where the host wrote that name
+//! in the very words the model reads ([`StepsAsk`]'s check), so what players
+//! call themselves, their decks or their tables never arrives here.
+
+use crate::prompt::Fence;
+use central_api::assistant::steps::{
+    Cannot, Fate, MAX_CHAIR_DECKS, MAX_START_CARDS, MAX_STEPS, Picture, Step, Steps, StepsAsk,
+};
+use serde_json::{Map, Value, json};
+use std::fmt::Write as _;
+
+const SYSTEM: &str = r#"You turn the words of the host of a waiting room in Baylee, a client for Magic: The Gathering, into changes of that room. Answer with exactly one JSON object and nothing else, of this shape: {"steps": [<steps>]}. You change nothing yourself: the host sees every step and accepts or refuses it.
+
+The room is given in numbers. "seat" is a chair's number, from 1, around the table. "who" is nobody, host (the person whose words you read: I, me), person, house_ai or model (a language model). "called" is how the words name whoever has that chair; use it to find them. "team" 0 is no team.
+A seat number in a step always is the number in that data and means who has that chair there, even if another step seats them elsewhere. A list with an entry for each seat has one for every seat of that data, also for chairs another step takes away.
+
+The steps, each one of these shapes; leave out what is marked optional unless the words ask for it:
+- {"do": "spread_teams"}: the players of the teams sit by turns around the table: first player of team 1, first of team 2, second of team 1, second of team 2 and so on. Use it whenever teammates shall be spread evenly, alternate or not sit side by side.
+- {"do": "seating", "order": [<number>, ...]}: who sits where. One entry for each chair in order: the seat its new occupant has now. Swapping seats 1 and 3 of four is [3, 2, 1, 4]. Everybody keeps their team.
+- {"do": "teams", "teams": [<team>, ...]}: one entry for each seat in order, 0 for no team. Give every seat, also those that stay. Who sits where does not change.
+- {"do": "fix", "seats": [<seats>], "fixed": true or false}: hold people to their seats, or let them move.
+- {"do": "chairs", "count": <2 to 8>}: how many chairs the room has. Chairs it adds have the numbers after the last one, and other steps may name them.
+- {"do": "rules", "game": "commander", "duel", "mixed" or "two_headed_giant", "life": <1 to 999>, "mulligans": <free mulligans, 0 to 7>, "loops": "off", "break" or "draw"}: all optional, at least one. commander starts at 40 life, duel at 20, mixed takes decks of every format, two_headed_giant is two teams of two with 30 shared life. Give life only if the words name a number. loops is only for endless loops: off, break (run once, then stop) or draw (the game is a draw).
+- {"do": "start", "seats": [<seats>], "life": <1 to 999>, "lands": true, "cards": ["<English card name>"]}: what some players start with beside the rules: their own life, one of each basic land, permanents by name, one entry for each copy. Life, lands and cards are optional, at least one.
+- {"do": "clear_start", "seats": [<seats>]}: they start as the rules say.
+- {"do": "copy_start", "seats": [<seats>], "from": <seat>}: they start as another one does.
+- {"do": "name", "name": "<the room's new name as the words write it>"}
+- {"do": "team_name", "team": <team>, "name": "<as the words write it>" or null for its number}
+- {"do": "ban_list", "list": <number in ban_lists> or null for none}
+- {"do": "house", "seats": [<seats>], "level": <number in levels>}: the house AI plays there, or plays at that level. The levels go from the weakest to the strongest. level is optional.
+- {"do": "model", "seat": <seat>, "model": <number in models>}: a language model plays there. model is optional.
+- {"do": "open", "seats": [<seats>]}: an AI leaves, so that people can sit down.
+- {"do": "decks", "seats": [<seats>], "named": [<numbers in decks>], "fitting": <number>}: decks of AIs, or the host's own. named are decks the words name; fitting is how many more the client picks by itself out of those that fit the room. Several decks for an AI are drawn from at the start. Both are optional; neither gives an AI back what it plays by itself. The host's own chair takes exactly one.
+- {"do": "host", "seat": <seat>}: give the room to that person.
+- {"do": "invite"}: copy the invitation.
+- {"do": "ready", "ready": true or false}: only the host's own readiness, and only if the words say so.
+- {"do": "begin"}: start the game, only if the words tell you to start it.
+- {"do": "cannot", "what": "<reason>"}: for each part of the words that no step expresses. The reasons: remove_player (send a person away), player_deck (another person's deck), player_name (rename a person), player_ready (another person's readiness), password (anything about it), clock, spectators, card_details (a starting card's printing or counters), own_model (a model or program the host runs), leave (leave or close the room), unclear (you cannot make out a change, or whom it means), other.
+
+What holds:
+- Do everything the words ask for and nothing else. Do not repeat what the room already has.
+- If a name in the words belongs to no chair, or to more than one, do not guess: use cannot with unclear for that part.
+- If the words only ask a question or talk about something else, answer {"steps": [{"do": "cannot", "what": "unclear"}]}.
+- Every step that concerns the whole room stands at most once; put all seats that get the same into one step.
+Examples:
+Four seats, teams 1, 1, 2, 2; "spread the two teams evenly" -> {"steps": [{"do": "spread_teams"}]}
+Four seats, 3 and 4 nobody; "fill up with strong AIs, everyone 30 life, and kick Ben", Ben in seat 2 -> {"steps": [{"do": "house", "seats": [3, 4], "level": 4}, {"do": "rules", "life": 30}, {"do": "cannot", "what": "remove_player"}]}"#;
+
+/// A numbered list of what the words name, as the model reads it.
+fn numbered(names: &[String]) -> Value {
+    names
+        .iter()
+        .enumerate()
+        .map(|(at, name)| (format!("{}", at + 1), json!(name)))
+        .collect::<Map<_, _>>()
+        .into()
+}
+
+/// The room, with the numbers the steps use.
+fn picture(room: &Picture) -> String {
+    let mut lines = String::new();
+    for (at, chair) in room.chairs.iter().enumerate() {
+        let mut one = Map::new();
+        one.insert("seat".into(), json!(at + 1));
+        one.insert("who".into(), json!(chair.who));
+        if let Some(called) = &chair.called {
+            one.insert("called".into(), json!(called));
+        }
+        one.insert("team".into(), json!(chair.team));
+        for (name, set) in [
+            ("fixed", chair.fixed),
+            ("ready", chair.ready),
+            ("has_deck", chair.deck),
+        ] {
+            if set {
+                one.insert(name.into(), json!(true));
+            }
+        }
+        if let Some(level) = chair.level {
+            one.insert("level".into(), json!(level + 1));
+        }
+        if let Some(life) = chair.life {
+            one.insert("own_life".into(), json!(life));
+        }
+        if chair.cards > 0 {
+            one.insert("starting_cards".into(), json!(chair.cards));
+        }
+        let _ = writeln!(lines, "{}", Value::Object(one));
+    }
+    let mut rest = Map::new();
+    rest.insert("game".into(), json!(room.game));
+    rest.insert("life".into(), json!(room.life));
+    rest.insert("free_mulligans".into(), json!(room.mulligans));
+    if let Some(loops) = room.loops {
+        rest.insert("loops".into(), json!(loops));
+    }
+    rest.insert("has_ban_list".into(), json!(room.ban_list));
+    for (name, list) in [
+        ("levels", &room.levels),
+        ("decks", &room.decks),
+        ("ban_lists", &room.ban_lists),
+        ("models", &room.models),
+    ] {
+        if !list.is_empty() {
+            rest.insert(name.into(), numbered(list));
+        }
+    }
+    let _ = write!(lines, "{}", Value::Object(rest));
+    lines
+}
+
+/// Earlier sentences and what became of the steps they led to.
+fn earlier(ask: &StepsAsk) -> Option<(String, String)> {
+    let earlier = ask.earlier.as_ref()?;
+    let steps = earlier
+        .steps
+        .iter()
+        .map(|past| {
+            let fate = match past.fate {
+                Fate::Open => "proposed",
+                Fate::Refused => "refused by the host",
+                Fate::Impossible => "not possible in this room",
+            };
+            json!({"step": past.step, "fate": fate}).to_string()
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    Some((earlier.prompts.join("\n"), steps))
+}
+
+/// Every text that goes into the prompt, for [`Fence::fresh`].
+pub(crate) fn data(ask: &StepsAsk) -> Vec<&str> {
+    // Other names are parts of the words, and all else is this crate's own.
+    let cards = ask.earlier.iter().flat_map(|earlier| {
+        earlier.steps.iter().flat_map(|past| match &past.step {
+            Step::Start { cards, .. } => cards.as_slice(),
+            _ => &[],
+        })
+    });
+    ask.words()
+        .chain(ask.room.levels.iter().chain(cards).map(String::as_str))
+        .collect()
+}
+
+/// The system prompt and the user message.
+pub(crate) fn compose(ask: &StepsAsk, fence: &Fence, rule: &str) -> (String, String) {
+    let mut user = format!("The room:\n{}", fence.around(&picture(&ask.room)));
+    let mut system = format!(
+        "{SYSTEM}\nAt most {MAX_STEPS} steps, {MAX_CHAIR_DECKS} decks for one chair and \
+         {MAX_START_CARDS} starting permanents."
+    );
+    if let Some((words, steps)) = earlier(ask) {
+        system.push_str(
+            "\nThe host goes on from an earlier proposal. Answer with the whole new proposal: keep \
+             the earlier steps the new words do not change, leave out what was refused unless the \
+             new words ask for it again, and do not repeat what is not possible.",
+        );
+        let _ = write!(
+            user,
+            "\nThe host's earlier words:\n{}\nWhat became of the earlier proposal:\n{}",
+            fence.around(&words),
+            fence.around(&steps)
+        );
+    }
+    let _ = write!(
+        user,
+        "\nThe host's words now:\n{}",
+        fence.around(&ask.prompt)
+    );
+    (format!("{system}\n\n{rule}"), user)
+}
+
+/// The model's list, without what the words or the room do not carry: a start
+/// nobody asked for, a name nobody wrote, a chair that is not a step's to
+/// give away. In its place stands the reason, which the host reads, and the
+/// rest stays.
+pub(crate) fn read(ask: &StepsAsk, text: &str) -> Option<Steps> {
+    let answer: Steps = serde_json::from_str(text).ok()?;
+    if answer.steps.len() > MAX_STEPS {
+        return None;
+    }
+    let mut steps = Vec::with_capacity(answer.steps.len());
+    let mut why = Vec::new();
+    for mut step in answer.steps {
+        let what = match &step {
+            Step::Begin {} if !ask.asks_to_begin() => Some(Cannot::Start),
+            Step::Ready { .. } if !ask.asks_for_ready() => Some(Cannot::Start),
+            Step::Name { name } if !ask.says(name) => Some(Cannot::Unclear),
+            Step::TeamName {
+                name: Some(name), ..
+            } if !ask.says(name) => Some(Cannot::Unclear),
+            Step::Start { cards, .. } if !cards.iter().all(|name| ask.knows_card(name)) => {
+                Some(Cannot::Unclear)
+            }
+            _ => None,
+        };
+        if what.is_some() {
+            why.extend(what);
+            continue;
+        }
+        let not_its: Vec<u8> = step.misplaced(&ask.room).collect();
+        if not_its.is_empty() {
+            steps.push(step);
+            continue;
+        }
+        why.push(match &step {
+            Step::Host { .. } => Cannot::Unclear,
+            Step::Decks { .. } => Cannot::PlayerDeck,
+            _ => Cannot::RemovePlayer,
+        });
+        // The other chairs of the same step are still meant.
+        if let Step::House { seats, .. } | Step::Open { seats } | Step::Decks { seats, .. } =
+            &mut step
+        {
+            seats.retain(|seat| !not_its.contains(seat));
+            if !seats.is_empty() {
+                steps.push(step);
+            }
+        }
+    }
+    for what in why {
+        let told = |step: &Step| matches!(step, Step::Cannot { what: told } if *told == what);
+        if steps.len() < MAX_STEPS && !steps.iter().any(told) {
+            steps.push(Step::Cannot { what });
+        }
+    }
+    Some(Steps { steps })
+}
+
+#[cfg(test)]
+mod tests;

@@ -163,6 +163,106 @@ invented choices. The fake provider exercises a position swap through
 the native SDK and local HTTP fixture in the PostgreSQL suite. No
 production provider, account or game is needed for these checks.
 
+## Changes in a waiting room (23 December 2026)
+
+Owner, 23 December 2026: what a host can do in the waiting room, the assistant
+should be able to do on the host's word, with a clear proposal first that the
+host accepts, refuses or answers with another sentence. The one action of
+[the proposals above](#waiting-room-host-proposals-12-december-2026) could not
+express "seat the players of the two teams by turns", because it knew the
+number of chairs and nothing else.
+
+**Design.** A new task, `room_steps`, beside `room`, which stays as it is for
+clients in the field. Those read the new word in an offer as `other` and never
+ask for it; a new client on an older Central is not offered it and keeps to
+`room`. The ask is the host's words and a picture of the room in numbers: for
+each chair who has it (nobody, the host, a person, the house AI, a model), its
+team and whether it is fixed or ready, and the room's rules. The answer is 1 to
+24 steps of a closed list (`central_api::assistant::steps::Step`): who sits
+where, teams, fixed seats, chairs, rules, starting positions, the room's and a
+team's name, the ban list, AIs, their levels and decks, the host, the
+invitation, being ready, the start; and `cannot` with one of thirteen reasons for
+what the words want and the room does not offer. There is no note in it, and
+two kinds of text: a new name, which has to be in the host's words, and the
+names of starting cards. A card's name is the model's own where the host writes
+in another language, so it is either in the host's words or shaped as English
+cards are called: at most 80 characters and 14 words, letters, digits and the
+marks in card names, a capital letter in every word but the small ones between
+them, no address and no control or direction sign; 12,000 characters together.
+Every card name up to December 2026 is shaped so, and prose is not. A client
+looks each up in its own cards and does not show one it does not find.
+
+It changes nothing. The client works out what every step would change in the
+room as it is at that moment, shows that, and sends what the host accepted
+through the same controls the host presses. The game host judges each request
+as before. Central never learns whether anything came of it.
+
+**What the provider gets.** The words and the numbers. A name is in the picture
+only where the host wrote it: the client looks the words up in its own room and
+sends the piece of the sentence it matched (`called`, and the lists of decks,
+ban lists and models), and Central refuses an ask with a name that is not in
+the words. So the names of the people at the table, their decks and everything
+else they wrote stay in the client, the provider still learns no one who is not
+in the sentence, and a player who names themselves after an order has no way to
+the model. The client sends no sentence that speaks of a password.
+
+**An earlier proposal.** The host may go on from a proposal. The ask then holds
+the earlier sentences (at most four) and the earlier *steps*, each with what
+became of it: still open, refused, or not possible. They are the closed type
+again and are held to the picture and the words again, so the only text that
+goes back into a prompt is the two kinds named above. A step whose sentence is
+no longer among the four told goes out of it (`StepsAsk::trim`, before the
+client sends). This is still one call for one job, and Central keeps
+nothing between two.
+
+**Bounds.** Seat numbers count from 1 and mean who has that chair in the
+picture; who sits where is a permutation of all chairs; what the room has once
+stands once, and no chair gets more cards or decks from all steps together than
+it holds. A person's chair is not emptied or given to an AI, their deck stays
+theirs, and only a person becomes the host. What else fits the room the client
+works out, which knows it as it is by then, and shows with the reason. A new
+name is a piece of the host's words, without a link. A start and the host's
+readiness stand only where the words ask for them, in the new sentence or in the
+ones before it while the start they led to is still open. A start is read only
+out of a clause whose every word belongs to a request to begin the game, in the
+client's languages (`steps/wish.rs`), so "start with 30 life" and "do not start
+yet" are none. Elsewhere the reading puts `cannot` with `start` in its place, so
+the host reads that this part was not taken, and the check refuses the step. A
+name that is not in the words, a card that is not shaped as one and a chair that
+is not the step's to give away are taken out in the same way. Any other entry
+that is not right refuses the whole answer. The task has a deck's limits
+(§5): 24 steps of eight seats are longer than a filter.
+
+**Implementation.** `central-api` (`assistant/steps.rs`) has the types and both
+checks, `central-assistant` (`room.rs`) the prompt and the reading. The prompt
+names every step the schema has, and its examples are read by a unit test. The
+development model knows a few plain wishes, so the client can be driven without
+a provider.
+
+**Adversarial checks.** Asked and answered by tests:
+
+- *Can a name reach the model that the host did not write?* No: another name,
+  another case, an order as a name and a second line are all refused in the
+  ask, over the real listener too.
+- *Can a model that follows a hostile sentence do more than propose?* No: a
+  step the list does not have, a field it does not know, a link, a seat that is
+  not there and any text around the object refuse the answer, and an invented
+  name or prose in a card's place is taken out of it. Its text is bounded so;
+  its aim is not: which of the steps and seats it names is the model's reading
+  of the words, right or wrong. The worst case is a proposal the host does not
+  want, on the host's own screen: it says what it would do and waits.
+- *Can an earlier proposal carry text back in?* Only a room's or a team's name,
+  which must be in the host's words, and names shaped as cards are called. The
+  client that sends them is the one whose player reads the answer.
+- *Can the picture be used to spend more?* No: eight chairs, twelve names in
+  each list, four earlier sentences and 24 earlier steps with 12,000 characters
+  of card names are the most there is, and the job counts in the same budgets.
+- *Does an ask or an answer reach a log?* No: the job's line has the word
+  `room_steps`, the tier, the outcome and the token counts.
+
+What stays: Central cannot tell whether the picture is true. A client that lies
+about its room gets steps that do not fit it, and only its own player sees them.
+
 ## Drafts for AI players (22 December 2026)
 
 Owner, 22 December 2026: an administrator configures the AI players
@@ -354,7 +454,9 @@ The defence is the shape, not a promise in the prompt:
 - **Fences.** The page's text and the player's words sit inside fences of
   a fresh random token. Text that tries to close the fence cannot guess it.
   The system prompt names the fence and says what is inside is data.
-- **One shot.** One model call per job. No answer goes back into a prompt.
+- **One shot.** One model call per job. No answer goes back into a prompt as
+  text: an earlier proposal for a waiting room returns as its own closed steps
+  and is checked again ("Changes in a waiting room").
 
 ## 4. Fetching a page
 
@@ -410,7 +512,7 @@ them, which a deploy causes and nothing else. The limits are settings
 | Requests in all per UTC day | 2,000 | 0 to 1,048,576 |
 | Tokens out per call | 2,048, 4,096, 8,192 by tier | 256 to 131,072 |
 | Time per call | 20, 45, 90 s by tier | 5 to 1,024 s |
-| A deck job or a structured log explanation, at least | 4,096 tokens, 60 s | within the two above |
+| A deck job, a structured log explanation or a waiting room's changes, at least | 4,096 tokens, 60 s | within the two above |
 | Jobs held, running and finished | 256 | fixed |
 
 The ranges were widened on 4 December 2026 (owner: higher limits; migration
@@ -436,9 +538,10 @@ and its running slot is held until then.
 ## 6. Privacy and logs
 
 The provider gets the task's text: the player's sentence, the current
-filter or the client's lists, the pasted text or the page's text, and the
-client's language. Nothing else. Central's privacy text names the provider
-as a recipient before the operation is switched on in production (an owner
+filter or the client's lists, the pasted text or the page's text, a waiting
+room in numbers with the names the host's words have, the sentences and steps
+of an earlier proposal for it, and the client's language. Nothing else.
+Central's privacy text names the provider as a recipient before the operation is switched on in production (an owner
 decision, like the provider itself).
 
 A job logs its task, tier, outcome, duration and the provider's token
@@ -448,8 +551,9 @@ of them.
 
 ## 7. What it does not do
 
-No conversation: every request stands alone. No change of its own, for an
-administrator neither. No card knowledge in Central:
+No conversation: every request stands alone, and one that goes on from an
+earlier proposal brings it along. No change of its own, for an administrator
+or a host neither. No card knowledge in Central:
 the client resolves names, legality and prints. No pictures. Nothing is
 stored beyond the in-memory job and budgets.
 

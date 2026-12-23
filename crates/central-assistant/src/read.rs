@@ -133,6 +133,7 @@ pub(crate) fn answer(ask: &Ask, text: &str) -> Option<Answer> {
             })
         }
         Ask::Room(_) => Answer::Room(serde_json::from_str(text).ok()?),
+        Ask::RoomSteps(ask) => Answer::RoomSteps(crate::room::read(ask, text)?),
         Ask::GameLog(_) => Answer::GameLog(serde_json::from_str(text).ok()?),
         Ask::LogExplanation(_) => Answer::LogExplanation(serde_json::from_str(text).ok()?),
         Ask::BugReview(_) => Answer::BugReview(serde_json::from_str(text).ok()?),
