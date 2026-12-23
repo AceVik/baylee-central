@@ -37,9 +37,10 @@ restore. An older binary would lose track of inherited progress.
 Migration 000075 and its service bring the deck rule of 22.12.2026
 ([ranked play](ranked.md#what-a-deck-counts-and-where-it-starts)). It applies
 from the first match that settles under the new service. Apply the migration,
-then the grants (the runtime updates one more column), then switch the service.
-An older service keeps running on the new schema, but it does not know the
-deduction a deck still owes.
+then the grants (the runtime reads and writes one more table), then switch the
+service. The service before it still starts on the new schema and grants, so the
+way back stays open. It settles by the earlier rule and leaves the deductions
+that decks still owe as they stand.
 
 The decks that began at 150 are lifted afterwards, by hand and once
 ([what it does](ranked.md#the-lift-of-the-decks-that-began-at-150)):
