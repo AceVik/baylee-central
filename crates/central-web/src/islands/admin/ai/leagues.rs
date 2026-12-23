@@ -378,6 +378,7 @@ pub(super) const fn provider_name(provider: Provider) -> &'static str {
         Provider::Openai => "OpenAI",
         Provider::Google => "Google",
         Provider::Deepseek => "DeepSeek",
+        Provider::Mistral => "Mistral",
     }
 }
 
@@ -731,14 +732,9 @@ fn model_form(l: Leagues, held: bool) -> AnyView {
         "64",
     );
     let label = text("ai-model-label", words::ai_label(lang), None, "40");
-    let providers = [
-        Provider::Anthropic,
-        Provider::Openai,
-        Provider::Google,
-        Provider::Deepseek,
-    ]
-    .map(|p| (p, p.as_str(), provider_name(p).to_owned()))
-    .to_vec();
+    let providers = Provider::ALL
+        .map(|p| (p, p.as_str(), provider_name(p).to_owned()))
+        .to_vec();
     let substitute = Number {
         id: "ai-model-substitute".into(),
         label: words::ai_model_substitute(lang),

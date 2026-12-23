@@ -39,11 +39,19 @@ pub enum Provider {
     Google,
     /// `DeepSeek`.
     Deepseek,
+    /// Mistral.
+    Mistral,
 }
 
 impl Provider {
     /// Every provider.
-    pub const ALL: [Self; 4] = [Self::Anthropic, Self::Openai, Self::Google, Self::Deepseek];
+    pub const ALL: [Self; 5] = [
+        Self::Anthropic,
+        Self::Openai,
+        Self::Google,
+        Self::Deepseek,
+        Self::Mistral,
+    ];
 
     /// Its key in storage and in words.
     #[must_use]
@@ -53,6 +61,7 @@ impl Provider {
             Self::Openai => "openai",
             Self::Google => "google",
             Self::Deepseek => "deepseek",
+            Self::Mistral => "mistral",
         }
     }
 

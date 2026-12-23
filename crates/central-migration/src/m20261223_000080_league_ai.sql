@@ -9,7 +9,7 @@
 -- The language models. A model's ID is exactly what its provider calls it.
 CREATE TABLE central_identity.ai_models (
     key text PRIMARY KEY CHECK (key ~ '^[a-z0-9_.-]{1,40}$'),
-    provider text NOT NULL CHECK (provider IN ('anthropic', 'openai', 'google', 'deepseek')),
+    provider text NOT NULL CHECK (provider IN ('anthropic', 'openai', 'google', 'deepseek', 'mistral')),
     model text NOT NULL CHECK (model ~ '^[a-z0-9_.-]{1,64}$'),
     label text NOT NULL CHECK (pg_catalog.char_length(label) BETWEEN 1 AND 40
         AND label !~ '[[:cntrl:]]' AND label = pg_catalog.btrim(label)),
@@ -35,7 +35,8 @@ INSERT INTO central_identity.ai_models (key, provider, model, label, from_league
     ('astra', 'openai', 'gpt-6.3-astra', 'GPT Astra', 10, 'subscription,key', true, NULL),
     ('opus', 'anthropic', 'claude-opus-5-6', 'Claude Opus', 10, 'subscription,key', true, NULL),
     ('carbon', 'google', 'gemini-4-carbon', 'Gemini Carbon', 10, 'key', true, NULL),
-    ('deepseek', 'deepseek', 'deepseek-flash', 'DeepSeek Flash', 6, 'key', false, 4);
+    ('deepseek', 'deepseek', 'deepseek-flash', 'DeepSeek Flash', 6, 'key', false, 4),
+    ('mistral', 'mistral', 'mistral-5-flash', 'Mistral 5 Flash', 6, 'key', false, 5);
 
 -- How many AIs a league is to have and how hard they think there.
 CREATE TABLE central_identity.ai_leagues (
@@ -52,7 +53,7 @@ INSERT INTO central_identity.ai_leagues (league, effort) VALUES
 -- What a provider may be used for. The runner keeps to it; NULL is no limit,
 -- and then the provider's own limit is the only one.
 CREATE TABLE central_identity.ai_providers (
-    provider text PRIMARY KEY CHECK (provider IN ('anthropic', 'openai', 'google', 'deepseek')),
+    provider text PRIMARY KEY CHECK (provider IN ('anthropic', 'openai', 'google', 'deepseek', 'mistral')),
     subscription_daily smallint CHECK (subscription_daily BETWEEN 1 AND 500),
     subscription_at_once smallint NOT NULL DEFAULT 1 CHECK (subscription_at_once BETWEEN 1 AND 16),
     -- US cents: the whole provider in a UTC month, one AI in a UTC day
@@ -63,7 +64,7 @@ CREATE TABLE central_identity.ai_providers (
 );
 REVOKE ALL ON central_identity.ai_providers FROM PUBLIC;
 INSERT INTO central_identity.ai_providers (provider, subscription_at_once) VALUES
-    ('anthropic', 2), ('openai', 1), ('google', 1), ('deepseek', 1);
+    ('anthropic', 2), ('openai', 1), ('google', 1), ('deepseek', 1), ('mistral', 1);
 
 -- The AIs that hold a place in a league. Such an AI has the rank of its
 -- rating from its first game on, and never a numbered place.

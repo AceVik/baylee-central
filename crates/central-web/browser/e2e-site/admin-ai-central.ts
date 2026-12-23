@@ -57,7 +57,7 @@ const own = (n: number): Id => Array.from({ length: 16 }, (_, i) => ({ 6: 0x70, 
 
 export const HOUSE = ["novice", "casual", "steady", "sharp", "expert"].map((level) => ({ profile: `house:${level}`, seen_at: NOON as number | null }));
 const modelOf = (key: string, provider: string, model: string, label: string, from: string, more: Partial<Model> = {}): Model => ({
-  key, provider, model, label, from, paths: provider === "google" || provider === "deepseek" ? ["key"] : ["subscription", "key"], plays: true, substitute: null, ...more,
+  key, provider, model, label, from, paths: provider === "anthropic" || provider === "openai" ? ["subscription", "key"] : ["key"], plays: true, substitute: null, ...more,
 });
 export const boardOf = (): Board => ({
   leagues: ["platinum", "diamond", "master", "grandmaster", "champion"].map((league) => ({
@@ -68,8 +68,9 @@ export const boardOf = (): Board => ({
     modelOf("haiku", "anthropic", "claude-haiku-5-5", "Claude Haiku 5.5", "platinum"),
     modelOf("opus", "anthropic", "claude-opus-5-6", "Claude Opus 5.6", "champion"),
     modelOf("deepseek", "deepseek", "deepseek-flash", "DeepSeek V4.1 Flash", "platinum", { plays: false, substitute: 1 }),
+    modelOf("mistral", "mistral", "mistral-5-flash", "Mistral 5 Flash", "platinum", { plays: false, substitute: 2 }),
   ],
-  providers: ["anthropic", "openai", "google", "deepseek"].map((provider) => ({
+  providers: ["anthropic", "openai", "google", "deepseek", "mistral"].map((provider) => ({
     limits: { provider, subscription_daily: null, subscription_at_once: 1, month_cents: null, day_cents: null }, paths: [],
   })),
 });
