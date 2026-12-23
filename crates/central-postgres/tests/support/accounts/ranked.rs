@@ -7,6 +7,7 @@ use central_api::{
 use central_postgres::RankedHostCredential::{Official, Registered};
 use sea_orm::{ConnectionTrait, DbBackend, Statement, prelude::Uuid};
 
+mod administers;
 mod ai;
 mod ai_operator;
 mod ai_runner;
@@ -337,6 +338,7 @@ pub(super) async fn run(store: &AccountStore, db: &DatabaseConnection, keys: &Se
     let (host, credential, denied) = setup_gateway(store, db, &alice).await;
     admission(store, &alice, &bob).await;
     available(store, &credential, &alice, &bob).await;
+    administers::run(store, db, keys, &credential).await;
     game(
         store,
         db,

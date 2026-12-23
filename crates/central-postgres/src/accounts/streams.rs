@@ -380,7 +380,8 @@ async fn holds_admin(tx: &DatabaseTransaction, account: Uuid) -> Result<bool, Er
         .is_some())
 }
 
-/// Refuses an administrator's token while `account` plays a ranked match.
+/// Refuses an administrator's token while `account` plays a ranked match. The
+/// tokens from before it ended when it was reserved ([`HeldAdministration`]).
 ///
 /// A host sees a ranked player under a name made for that match, so it cannot
 /// tell that the administrator who asks to follow or to end the match is one
@@ -630,6 +631,81 @@ pub(super) async fn hold_leaving(
     .await
     .map_err(|_| Error::Unavailable)?;
     Ok(())
+}
+
+/// The people about to be seated in a ranked match, and that every `admin` `sid`
+/// of theirs is locked until the transaction ends. [`Self::end`] ends them once
+/// the match is made; dropped, nothing has changed.
+pub(super) struct HeldAdministration {
+    people: [Uuid; 2],
+    any: bool,
+}
+
+impl HeldAdministration {
+    /// Lock what `people` administer, for a match about to be reserved for them:
+    /// one person twice when the other seat is an AI's, which administers nothing.
+    ///
+    /// Called with their tickets locked and before anything else the match needs, so
+    /// that nothing waits here while it holds a host or the AIs' settings. The order is
+    /// the accounts, their native sessions, the `sid`s, then the gateways' streams by
+    /// origin. The key share on a session is what a grant waits for, and everything
+    /// that ends a session or takes a right away: a grant either ends before this and
+    /// its `sid` is found, or waits and finds the match. A session in use, which its
+    /// other requests share, is not waited for.
+    pub(super) async fn hold(tx: &DatabaseTransaction, people: [Uuid; 2]) -> Result<Self, Error> {
+        let both = || vec![people[0].into(), people[1].into()];
+        for lock in [
+            "SELECT id FROM central_identity.accounts WHERE id IN ($1, $2)
+             ORDER BY id FOR KEY SHARE",
+            "SELECT digest FROM central_identity.sessions WHERE account_id IN ($1, $2)
+             AND kind = 'native' ORDER BY digest FOR KEY SHARE",
+        ] {
+            tx.query_all_raw(statement(lock, both()))
+                .await
+                .map_err(|_| Error::Unavailable)?;
+        }
+        let held = tx
+            .query_all_raw(statement(
+                "SELECT i.sid FROM central_identity.gateway_sids i
+                 JOIN central_identity.sessions s ON s.digest = i.session_digest
+                 WHERE s.account_id IN ($1, $2) AND i.purpose = 'admin'
+                 ORDER BY i.stream, i.sid FOR UPDATE OF i",
+                both(),
+            ))
+            .await
+            .map_err(|_| Error::Unavailable)?;
+        let any = !held.is_empty();
+        if any {
+            tx.query_all_raw(statement(
+                "SELECT t.origin FROM central_identity.gateway_streams t WHERE t.origin IN (
+                     SELECT i.stream FROM central_identity.gateway_sids i
+                     JOIN central_identity.sessions s ON s.digest = i.session_digest
+                     WHERE s.account_id IN ($1, $2) AND i.purpose = 'admin')
+                 ORDER BY t.origin FOR NO KEY UPDATE OF t",
+                both(),
+            ))
+            .await
+            .map_err(|_| Error::Unavailable)?;
+        }
+        Ok(Self { people, any })
+    }
+
+    /// The match is made: end every `admin` `sid` of its people at every gateway, each
+    /// told to its gateway like any other end.
+    pub(super) async fn end(self, tx: &DatabaseTransaction) -> Result<(), Error> {
+        if !self.any {
+            return Ok(());
+        }
+        tx.execute_raw(statement(
+            "DELETE FROM central_identity.gateway_sids i USING central_identity.sessions s
+             WHERE s.digest = i.session_digest AND s.account_id IN ($1, $2)
+             AND i.purpose = 'admin'",
+            vec![self.people[0].into(), self.people[1].into()],
+        ))
+        .await
+        .map_err(|_| Error::Unavailable)?;
+        Ok(())
+    }
 }
 
 /// Bind the online presentation to the same absolute expiry given to the signer.
