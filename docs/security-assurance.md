@@ -9823,10 +9823,11 @@ refused, and as a bearer at Central it is refused by every request tried, a
 renewal and a logout among them. Less than a minute before the session's cap
 it ends with the session. The claims are tried malformed in both directions.
 
-Four faults were put in one at a time, and the store suite failed on each at
+Five faults were put in one at a time, and the store suite failed on each at
 the state meant for it: a player refused only while the match is being played
 (`finished`), only under a live lease (`expired`), a match named to any host,
-and a host known by its origin alone.
+a host known by its origin alone, and a host that counts after its removal
+(the origin registered anew).
 
 A token already granted stays good for its minute when the match changes its
 host meanwhile; the players it was judged by never change.
