@@ -2,7 +2,7 @@ use super::*;
 use crate::model::{Dialect, Reply};
 use central_api::admin::ai::draft::Reply as Drafted;
 use central_api::assistant::settings::Effort;
-use central_api::assistant::{Answer, SearchAsk, Surface, TableAsk};
+use central_api::assistant::{Answer, SearchAsk, Surface, TableAsk, steps};
 use serde_json::json;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -342,6 +342,7 @@ fn nothing_is_offered_until_a_configuration_is_switched_on() {
             Task::TableLoops,
             Task::GameLog,
             Task::BugReview,
+            Task::RoomSteps,
         ]
     );
     // on, with one
@@ -357,6 +358,7 @@ fn nothing_is_offered_until_a_configuration_is_switched_on() {
             Task::TableLoops,
             Task::GameLog,
             Task::BugReview,
+            Task::RoomSteps,
         ]
     );
     assert_eq!(
@@ -869,39 +871,72 @@ fn a_table_is_asked_with_its_lists_and_held_to_them() {
 
 #[test]
 fn a_job_s_log_line_holds_no_words_no_filter_and_no_answer() {
-    let mut high = settings();
-    high.tiers[2].effort = Some(Effort::High);
-    let bench = Bench::configured(high);
     let secret = "zanzibarquokka";
-    let api::Response::Asked { job, .. } = bench.desk.ask(
-        ME,
-        Tier::High,
-        Language::En,
-        Ask::Search(SearchAsk {
-            prompt: format!("cards like {secret}"),
-            surface: Surface::Pool,
-            current: format!("o:{secret}"),
-        }),
-    ) else {
-        panic!("not asked");
+    let chair = |who, called: Option<&str>| steps::Chair {
+        who,
+        called: called.map(str::to_owned),
+        team: 0,
+        fixed: false,
+        ready: false,
+        deck: false,
+        level: None,
+        life: None,
+        cards: 0,
     };
-    bench
-        .send
-        .send(Ok(completion(
-            &json!({"query": format!("o:{secret}"), "note": format!("{secret} found")}),
-        )))
-        .unwrap();
-    assert!(answer(&bench.settle(ME, job)).is_some());
-    let lines = bench.lines.lock().unwrap();
-    assert_eq!(lines.len(), 1);
-    let line = &lines[0];
-    assert!(!line.contains(secret), "{line}");
-    assert!(!line.contains(KEY), "{line}");
-    assert!(
-        line.starts_with("assistant job task=search tier=high outcome=done ms="),
-        "{line}"
-    );
-    assert!(line.ends_with("tokens_in=700 tokens_out=30"), "{line}");
+    let room = Ask::RoomSteps(steps::StepsAsk {
+        prompt: format!("Call the room {secret}"),
+        room: steps::Picture {
+            chairs: vec![
+                chair(steps::Who::Host, None),
+                chair(steps::Who::Person, Some(secret)),
+            ],
+            game: steps::GameKind::Duel,
+            life: 20,
+            mulligans: 0,
+            loops: None,
+            ban_list: false,
+            levels: Vec::new(),
+            decks: vec![secret.into()],
+            ban_lists: Vec::new(),
+            models: Vec::new(),
+        },
+        earlier: None,
+    });
+    let search = Ask::Search(SearchAsk {
+        prompt: format!("cards like {secret}"),
+        surface: Surface::Pool,
+        current: format!("o:{secret}"),
+    });
+    for (ask, said, task) in [
+        (
+            search,
+            json!({"query": format!("o:{secret}"), "note": format!("{secret} found")}),
+            "search",
+        ),
+        (
+            room,
+            json!({"steps": [{"do": "name", "name": secret}]}),
+            "room_steps",
+        ),
+    ] {
+        let mut high = settings();
+        high.tiers[2].effort = Some(Effort::High);
+        let bench = Bench::configured(high);
+        let api::Response::Asked { job, .. } = bench.desk.ask(ME, Tier::High, Language::En, ask)
+        else {
+            panic!("not asked");
+        };
+        bench.send.send(Ok(completion(&said))).unwrap();
+        assert!(matches!(bench.settle(ME, job), api::Response::Done { .. }));
+        let lines = bench.lines.lock().unwrap();
+        assert_eq!(lines.len(), 1);
+        let line = &lines[0];
+        assert!(!line.contains(secret), "{line}");
+        assert!(!line.contains(KEY), "{line}");
+        let head = format!("assistant job task={task} tier=high outcome=done ms=");
+        assert!(line.starts_with(&head), "{line}");
+        assert!(line.ends_with("tokens_in=700 tokens_out=30"), "{line}");
+    }
 }
 
 #[test]

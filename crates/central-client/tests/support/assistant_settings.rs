@@ -82,6 +82,7 @@ fn asked(http: &Http, player: &Session) {
             Task::TableLoops,
             Task::GameLog,
             Task::BugReview,
+            Task::RoomSteps,
             Task::LogExplanation,
         ]
     );
@@ -159,6 +160,7 @@ fn asked(http: &Http, player: &Session) {
     room_proposal(http, player);
     game_log_advice(http, player);
     structured_log(http, player);
+    room_steps(http, player);
 }
 
 fn structured_log(http: &Http, player: &Session) {
@@ -237,6 +239,66 @@ fn room_proposal(http: &Http, player: &Session) {
             }),
             26
         )
+    ));
+}
+
+/// A room's words with its numbered picture, answered as closed steps; and a
+/// picture that names somebody the words do not is no ask at all.
+fn room_steps(http: &Http, player: &Session) {
+    use central_api::assistant::steps::{Chair, GameKind, Picture, Step, StepsAsk, Who};
+    let chair = |who, team| Chair {
+        who,
+        called: None,
+        team,
+        fixed: false,
+        ready: false,
+        deck: false,
+        level: None,
+        life: None,
+        cards: 0,
+    };
+    let room = StepsAsk {
+        prompt: "Spread the teams evenly and start the game".into(),
+        room: Picture {
+            chairs: vec![
+                chair(Who::Host, 1),
+                chair(Who::Person, 1),
+                chair(Who::Person, 2),
+                chair(Who::Person, 2),
+            ],
+            game: GameKind::Commander,
+            life: 40,
+            mulligans: 1,
+            loops: None,
+            ban_list: false,
+            levels: vec!["novice".into()],
+            decks: Vec::new(),
+            ban_lists: Vec::new(),
+            models: Vec::new(),
+        },
+        earlier: None,
+    };
+    let mut named = room.clone();
+    named.room.chairs[1].called = Some("Somebody else".into());
+    assert!(
+        player
+            .assistant_ask(http, Tier::Low, Language::En, Ask::RoomSteps(named))
+            .is_err()
+    );
+    let ask = Ask::RoomSteps(room);
+    let Started::Job { job, within_secs } = player
+        .assistant_ask(http, Tier::Low, Language::En, ask.clone())
+        .unwrap()
+    else {
+        panic!("no job of steps started");
+    };
+    assert_eq!(within_secs, 60);
+    let (Answer::RoomSteps(plan), 22) = settled(http, player, job, &ask) else {
+        panic!("no steps, or the wrong quota")
+    };
+    assert!(matches!(
+        plan.steps.as_slice(),
+        [Step::SpreadTeams {}, Step::Begin {}]
     ));
 }
 

@@ -19,6 +19,7 @@ mod model;
 mod prompt;
 mod provider;
 mod read;
+mod room;
 mod work;
 
 pub use desk::Desk;

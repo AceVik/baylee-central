@@ -21,6 +21,7 @@ pub use explanation::{
 pub mod room;
 pub mod search;
 pub mod settings;
+pub mod steps;
 
 /// The longest sentence a player may send, in characters.
 pub const MAX_PROMPT_CHARS: usize = 400;
@@ -111,6 +112,8 @@ pub enum Task {
     BugReview,
     /// Read-only, typed references to visible events and printings.
     LogExplanation,
+    /// Changes in a waiting room as a closed list of steps.
+    RoomSteps,
     /// A task a later Central offers that this build does not know; never
     /// asked for, and ignored where it is offered.
     #[serde(other)]
@@ -307,6 +310,8 @@ pub enum Ask {
     BugReview(LogAsk),
     /// An excerpt with exact printing references.
     LogExplanation(ExplanationAsk),
+    /// The host's words and a numbered picture of the waiting room.
+    RoomSteps(steps::StepsAsk),
 }
 
 /// Private text only. No account data, replay, attachments or chat.
@@ -423,6 +428,8 @@ pub enum Answer {
     BugReview(LogAnswer),
     /// Checked links and ranges. No game actions.
     LogExplanation(Explanation),
+    /// Proposed changes in a waiting room, never a gateway request.
+    RoomSteps(steps::Steps),
 }
 
 /// Plain text, with no executable action or link.
@@ -709,6 +716,7 @@ impl Ask {
             Self::GameLog(_) => Task::GameLog,
             Self::BugReview(_) => Task::BugReview,
             Self::LogExplanation(_) => Task::LogExplanation,
+            Self::RoomSteps(_) => Task::RoomSteps,
             Self::Deck(DeckAsk {
                 source: DeckSource::Text { .. },
                 ..
@@ -737,6 +745,7 @@ impl Ask {
             Self::GameLog(ask) => ask.check(false),
             Self::BugReview(ask) => ask.check(true),
             Self::LogExplanation(ask) => ask.check(),
+            Self::RoomSteps(ask) => ask.check(),
             Self::Table(ask) => {
                 line(&ask.prompt, MAX_PROMPT_CHARS, "prompt")?;
                 for list in [&ask.clocks, &ask.levels] {
@@ -794,6 +803,7 @@ impl Answer {
             (Self::GameLog(plan), Ask::GameLog(_)) if !plan.misunderstanding => plan.check(),
             (Self::BugReview(plan), Ask::BugReview(_)) => plan.check(),
             (Self::LogExplanation(plan), Ask::LogExplanation(ask)) => plan.check(ask),
+            (Self::RoomSteps(plan), Ask::RoomSteps(ask)) => plan.check(ask),
             (Self::Table(plan), Ask::Table(ask)) => {
                 if plan.players.is_some_and(|p| !(2..=8).contains(&p)) {
                     return Err(Fault::Range("players"));
