@@ -34,7 +34,7 @@ impl Fixture {
 
 struct Career {
     credit: i16,
-    /// Games of a deck that counted nothing before it was placed.
+    /// A deck's games that counted nothing.
     uncounted: i32,
     wins: i32,
     losses: i32,

@@ -7,7 +7,7 @@ mod player;
 
 pub(crate) use deck::{
     DECK_FLOOR, Deck, REPEATS_COUNTED, UNRANKED_DECK, deck_after_match, deck_after_repeat,
-    week_start,
+    placement_step, week_start,
 };
 pub(crate) use family::{Line, Relative, enter, lost_after, same_deck};
 pub(crate) use ladder::{

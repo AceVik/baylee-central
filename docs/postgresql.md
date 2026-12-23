@@ -47,8 +47,8 @@ the service reads it for the owner's export. It is deleted with the account.
 Migration 000079 adds `ranked_deck_lines`: which deck a list is a variant
 of, and what a deck's variants have lost
 ([ranked play](ranked.md#what-variants-lose)). It also adds
-`ranked_deck_uncounted`, the games of a deck that do not count for its
-placement, which the badge trigger now leaves out. Existing versions get no row
+`ranked_deck_uncounted`, the games that counted nothing for a deck, which the
+badge trigger now leaves out of its placement. Existing versions get no row
 and nothing about them changes. Apply the grants again before starting the
 service. The service before it settles without the tables, before the grants and
 after them. Both are deleted with the account.

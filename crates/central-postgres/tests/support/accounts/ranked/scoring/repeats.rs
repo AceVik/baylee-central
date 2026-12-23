@@ -152,6 +152,8 @@ pub(super) async fn run(table: &Table<'_>) {
     half_carried(table).await;
     at_once(table).await;
     placement(table).await;
+    // The suites after this one begin their week anew.
+    table.apart(0).await;
 }
 
 /// An AI player's games count as anyone's.
@@ -276,12 +278,13 @@ async fn before_the_grants(table: &Table<'_>, elo: i32) {
         let text = format!("{change} central_runtime");
         table.db.execute_unprepared(&text).await.unwrap();
     };
-    table_right("REVOKE SELECT ON central_identity.ranked_deck_uncounted FROM").await;
     let service =
         central_postgres::connect_dev(config("central_runtime", "CENTRAL_TEST_RUNTIME_PASSWORD"))
             .await
             .unwrap();
     let settling = service.begin().await.unwrap();
+    // Nothing between the two can panic, so the right always comes back.
+    table_right("REVOKE SELECT ON central_identity.ranked_deck_uncounted FROM").await;
     let settled = settling
         .execute_raw(Statement::from_sql_and_values(
             DbBackend::Postgres,
@@ -290,8 +293,9 @@ async fn before_the_grants(table: &Table<'_>, elo: i32) {
             vec![table.accounts[0].into(), elo.into()],
         ))
         .await;
-    settling.rollback().await.unwrap();
+    let ended = settling.rollback().await;
     table_right("GRANT SELECT ON central_identity.ranked_deck_uncounted TO").await;
+    ended.unwrap();
     assert!(settled.unwrap().rows_affected() > 0);
 }
 
@@ -367,4 +371,29 @@ async fn placement(table: &Table<'_>) {
     let row = on_the_board(table, tenth.after.league, tenth.elo).await;
     assert_eq!(row.len(), 1, "{row:?}");
     assert_eq!(row[0].placement_games, 10);
+    // A placed deck stays placed, and the row counts this one too.
+    let further = in_one_week(table, async || {
+        after(table, earlier(30), list(100), Outcome::SecondWins).await[0]
+    })
+    .await;
+    assert_eq!(
+        (further.elo, further.delta, further.placement_games),
+        (tenth.elo, 0, 10)
+    );
+    assert_eq!(further.after, tenth.after);
+    let kept = table
+        .db
+        .query_one_raw(Statement::from_sql_and_values(
+            DbBackend::Postgres,
+            "SELECT u.games>=2 AND d.games-u.games=10 AS kept
+             FROM central_identity.ranked_deck_uncounted u
+             JOIN central_identity.ranked_deck_ratings d USING (season_id,format,account_id,version)
+             JOIN central_identity.ranked_seasons s ON s.id=u.season_id
+             WHERE u.account_id=$1 AND d.elo=$2 AND s.ends_at IS NULL",
+            vec![table.accounts[0].into(), tenth.elo.into()],
+        ))
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(field::<bool>(&kept, "kept"));
 }

@@ -32,6 +32,9 @@ pub(super) struct Game {
     /// The first pilot's Elo less the second's, and the result between them.
     pub(super) gap: i32,
     pub(super) outcome: Outcome,
+    /// The two accounts' games in its week before it, as it was settled by;
+    /// none under the rule before these counted.
+    pub(super) earlier: i32,
 }
 
 /// One seat of a match, as it was settled.
@@ -276,12 +279,12 @@ impl<'a> Book<'a> {
         let side = &game.sides[seat];
         let replayed = &mut state.replayed;
         replayed.deck = if replayed.meant {
-            rules::deck_after_match(replayed.deck, against, gap, outcome)
+            rules::deck_after_repeat(replayed.deck, against, gap, outcome, game.earlier)
         } else {
             Deck {
                 elo: side.after,
                 owed: 0,
-                progress: side.before.progress + 1,
+                progress: side.before.progress + rules::placement_step(game.earlier),
             }
         };
         if state.follows == Some(self.season) {

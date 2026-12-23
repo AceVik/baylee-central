@@ -23,8 +23,8 @@ CREATE TABLE central_identity.ranked_deck_lines (
 );
 REVOKE ALL ON central_identity.ranked_deck_lines FROM PUBLIC;
 
--- Games of a deck that counted nothing before it was placed: they are in its
--- rating's games, wins, losses and draws, but not in its placement progress.
+-- Games of a deck that counted nothing: they are in its rating's games, wins,
+-- losses and draws, but not in its placement progress.
 -- A rating without a row has none.
 CREATE TABLE central_identity.ranked_deck_uncounted (
     season_id uuid NOT NULL REFERENCES central_identity.ranked_seasons(id),

@@ -245,6 +245,19 @@ async fn incomplete(db: &DatabaseConnection) {
     assert_eq!(less.largest, whole.largest - 36);
 }
 
+/// Had the weekly count held for these games already, the deck's last one
+/// would be the eleventh between the two accounts and its loss half.
+async fn counted(db: &DatabaseConnection) {
+    let turn = "UPDATE public.seaql_migrations SET applied_at=-applied_at
+         WHERE version='m20261223_000079_deck_lines'";
+    let largest = async || lift_decks(db, false).await.unwrap().formats["standard"].largest;
+    let whole = largest().await;
+    db.execute_unprepared(turn).await.unwrap();
+    let half = largest().await;
+    db.execute_unprepared(turn).await.unwrap();
+    assert_eq!((whole, half), (1293, 1307));
+}
+
 /// A list first played since the lift that shares a quarter with the lifted
 /// deck started from its new Elo: the deck then stays when the lift is taken
 /// back. An unrelated one does not hold it.
@@ -305,6 +318,7 @@ pub(super) async fn run(db: &DatabaseConnection) {
     );
 
     incomplete(db).await;
+    counted(db).await;
     // A settlement is under way; a dry run neither waits for it nor holds it up.
     let settling = db.begin().await.unwrap();
     settling

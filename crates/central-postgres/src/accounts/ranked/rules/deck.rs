@@ -41,6 +41,12 @@ const fn repeat_weight(earlier: i32) -> f64 {
     }
 }
 
+/// What a game after this many between the same two accounts adds to a deck's
+/// placement progress: nothing if it counts nothing.
+pub(crate) fn placement_step(earlier: i32) -> i32 {
+    i32::from(repeat_weight(earlier) > 0.0)
+}
+
 /// A deck version's rating.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) struct Deck {
@@ -54,7 +60,7 @@ pub(crate) struct Deck {
 }
 
 impl Deck {
-    pub(crate) const fn placed(self) -> bool {
+    const fn placed(self) -> bool {
         self.progress >= PLACED_AFTER
     }
 
@@ -132,6 +138,6 @@ pub(crate) fn deck_after_repeat(
     Deck {
         elo,
         owed: (after(deck.strength()) - elo).max(0),
-        progress: deck.progress + i32::from(weight > 0.0),
+        progress: deck.progress + placement_step(earlier),
     }
 }
