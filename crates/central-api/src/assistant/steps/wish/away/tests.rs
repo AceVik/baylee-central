@@ -1,5 +1,5 @@
 use super::super::super::super::MAX_PROMPT_CHARS;
-use super::super::super::{Chair, GameKind, Who};
+use super::super::super::{Bans, Chair, GameKind, Terms, Who};
 use super::*;
 
 /// Four chairs, of whom the words call the second and the third by one of
@@ -37,7 +37,14 @@ fn room(words: &str) -> Picture {
         life: 40,
         mulligans: 1,
         loops: None,
-        ban_list: false,
+        formats: Vec::new(),
+        rules: Terms {
+            full: true,
+            admitted: Vec::new(),
+            by: Bans::Official,
+            list: None,
+            strict: true,
+        },
         levels: Vec::new(),
         decks: Vec::new(),
         ban_lists: Vec::new(),

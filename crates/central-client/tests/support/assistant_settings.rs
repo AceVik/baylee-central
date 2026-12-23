@@ -245,7 +245,9 @@ fn room_proposal(http: &Http, player: &Session) {
 /// A room's words with its numbered picture, answered as closed steps; and a
 /// picture that names somebody the words do not is no ask at all.
 fn room_steps(http: &Http, player: &Session) {
-    use central_api::assistant::steps::{Chair, GameKind, Picture, Step, StepsAsk, Who};
+    use central_api::assistant::steps::{
+        Bans, Chair, GameKind, Picture, Step, StepsAsk, Terms, Who,
+    };
     let chair = |who, team| Chair {
         who,
         called: None,
@@ -270,7 +272,14 @@ fn room_steps(http: &Http, player: &Session) {
             life: 40,
             mulligans: 1,
             loops: None,
-            ban_list: false,
+            formats: Vec::new(),
+            rules: Terms {
+                full: true,
+                admitted: Vec::new(),
+                by: Bans::Official,
+                list: None,
+                strict: true,
+            },
             levels: vec!["novice".into()],
             decks: Vec::new(),
             ban_lists: Vec::new(),

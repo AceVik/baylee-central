@@ -180,11 +180,12 @@ each chair who has it (nobody, the host, a person, the house AI, a model), its
 team and whether it is fixed or ready, and the room's rules. The answer is 1 to
 24 steps of a closed list (`central_api::assistant::steps::Step`): who sits
 where, teams, fixed seats, chairs, rules, starting positions, the room's and a
-team's name, the ban list, AIs, their levels and decks, a person sent out of
-the room, the host, the invitation, being ready, the start; and `cannot` with
-one of thirteen reasons for what the words want and the room does not offer.
-There is no note in it, and two kinds of text: a new name, which has to be in
-the host's words, and the names of starting cards. A card's name is the model's own where the host writes
+team's name, the formats admitted, whose bans hold and whether they must be
+kept, AIs, their levels and decks, a person sent out of the room, the host, the
+invitation, being ready, the start; and `cannot` with one of fourteen reasons
+for what the words want and the room does not offer. There is no note in it,
+and two kinds of text: a new name, which has to be in the host's words, and the
+names of starting cards. A card's name is the model's own where the host writes
 in another language, so it is either in the host's words or shaped as English
 cards are called: at most 80 characters and 14 words, letters, digits and the
 marks in card names, a capital letter in every word but the small ones between
@@ -206,6 +207,29 @@ else they wrote stay in the client, the provider still learns no one who is not
 in the sentence, and a player who names themselves after an order has no way to
 the model. The client sends no sentence that speaks of a password.
 
+**Formats and bans.** Owner, 23 December 2026: the host sets which formats the
+room admits, whose bans hold, for all of them or for one, and whether a deck
+that breaks them is turned away or only warned about. The picture has the
+formats a room there can admit by fixed keys (at most forty, "modern"), those
+admitted by name now (at most eight), whose bans hold for each and for all
+others (the format's own, nobody's or a list's), and whether they must be kept.
+A ban list has a name there only where the host's words name it. Where the room
+holds decks to a list the words do not name, the provider is told that there is
+one and not what it is called. Three steps change this:
+
+- `formats` has all formats admitted from then on, none by name if empty.
+- `ban_list` says whose bans hold, for one format or for all without bans of
+  their own, once for each.
+- `keep_rules` says whether they must be kept.
+
+Central holds the numbers to the picture's lists and a list to `by: list`.
+Whether a format is admitted when its bans change, and whether a list is one for
+that format, the client works out from the room and shows. An older game server
+knows one list for all decks or none (`full: false`): every other step of these
+three is refused there, and the reading puts `cannot` with `table_rules` in its
+place. None of this needs a word of its own from the host as a start does: these
+are changes of the room that the host reads and accepts, and can undo.
+
 **An earlier proposal.** The host may go on from a proposal. The ask then holds
 the earlier sentences (at most four) and the earlier *steps*, each with what
 became of it: still open, refused, or not possible. They are the closed type
@@ -222,15 +246,17 @@ it holds. A person's chair is not given to an AI unless the same answer sends
 the person away, their deck stays theirs, and only a person becomes the host.
 What else fits the room the client works out, which knows it as it is by then,
 and shows with the reason. A new name is a piece of the host's words, without a
-link. A start and the host's readiness stand only where the words ask for them, in the new sentence or in the
-ones before it while the start they led to is still open. A start is read only
-out of a clause whose every word belongs to a request to begin the game, in the
-client's languages (`steps/wish.rs`), so "start with 30 life" and "do not start
-yet" are none. Elsewhere the reading puts `cannot` with `start` in its place, so
-the host reads that this part was not taken, and the check refuses the step. A
-name that is not in the words, a card that is not shaped as one and a chair that
-is not the step's to give away are taken out in the same way. Any other entry
-that is not right refuses the whole answer. The task has a deck's limits
+link. A start and the host's readiness stand only where the words ask for them,
+in the new sentence or in the ones before it while the start they led to is
+still open. A start is read only out of a clause whose every word belongs to a
+request to begin the game, in the client's languages (`steps/wish.rs`), so
+"start with 30 life" and "do not start yet" are none; a name in the picture
+that is more than one word is blanked first, so a list called "Rules and start"
+starts nothing. Elsewhere the reading puts `cannot` with `start` in its place,
+so the host reads that this part was not taken, and the check refuses the step.
+A name that is not in the words, a card that is not shaped as one and a chair
+that is not the step's to give away are taken out in the same way. Any other
+entry that is not right refuses the whole answer. The task has a deck's limits
 (§5): 24 steps of eight seats are longer than a filter.
 
 **Sending a person away.** Owner, 23 December 2026: the host of a waiting room
@@ -290,9 +316,13 @@ a provider.
 - *Can an earlier proposal carry text back in?* Only a room's or a team's name,
   which must be in the host's words, and names shaped as cards are called. The
   client that sends them is the one whose player reads the answer.
+- *Can what a ban list is called do anything?* No: its name is a piece of the
+  host's words inside the fence and a number in every step, and a start or a
+  readiness a model takes from it is taken out.
 - *Can the picture be used to spend more?* No: eight chairs, twelve names in
-  each list, four earlier sentences and 24 earlier steps with 12,000 characters
-  of card names are the most there is, and the job counts in the same budgets.
+  each list, forty format keys of at most forty characters, four earlier
+  sentences and 24 earlier steps with 12,000 characters of card names are the
+  most there is, and the job counts in the same budgets.
 - *Does an ask or an answer reach a log?* No: the job's line has the word
   `room_steps`, the tier, the outcome and the token counts.
 

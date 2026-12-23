@@ -24,6 +24,7 @@ use super::{
     unlinked,
 };
 use serde::{Deserialize, Serialize};
+use std::cmp::Reverse;
 
 mod wish;
 
@@ -37,6 +38,10 @@ pub const MAX_CHAIRS: u8 = 8;
 pub const MAX_EARLIER: usize = 4;
 /// The most decks, ban lists or models an ask names, each.
 pub const MAX_NAMED: usize = 12;
+/// The most formats an ask knows.
+pub const MAX_KNOWN_FORMATS: usize = 40;
+/// The most formats a room admits by name.
+pub const MAX_FORMATS: usize = 8;
 /// The most decks one chair without a person draws from.
 pub const MAX_CHAIR_DECKS: u8 = 12;
 /// The most permanents a chair starts with.
@@ -112,9 +117,12 @@ pub struct Picture {
     /// The rule for endless loops, where the room says one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub loops: Option<TableLoops>,
-    /// Whether the room holds decks to a ban list.
+    /// The formats a room here can admit, by their fixed keys ("modern").
+    /// [`Terms`] and steps name them by their place, from 1.
     #[serde(default)]
-    pub ban_list: bool,
+    pub formats: Vec<String>,
+    /// Which decks the room takes.
+    pub rules: Terms,
     /// The house AI's levels by their fixed words, weakest first.
     #[serde(default)]
     pub levels: Vec<String>,
@@ -127,6 +135,55 @@ pub struct Picture {
     /// Language models the host's words name, as they are written there.
     #[serde(default)]
     pub models: Vec<String>,
+}
+
+/// Which decks a room takes, and what becomes of one that it does not.
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Terms {
+    /// Whether the game server knows all of this. An older one has one ban
+    /// list for all decks, or none ([`Step::unknown_to`]).
+    pub full: bool,
+    /// The formats it admits by name, at most [`MAX_FORMATS`]. None where the
+    /// host's deck decides, or where a mixed table takes every format.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub admitted: Vec<Admitted>,
+    /// Whose bans hold for every format without bans of its own.
+    pub by: Bans,
+    /// The list's number in the picture's `ban_lists`, from 1, only where a
+    /// list holds and the host's words name it. Without it the room has a list
+    /// whose name nobody here is told.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub list: Option<u8>,
+    /// Whether a deck that breaks them is turned away, or only warned about.
+    pub strict: bool,
+}
+
+/// One format a room admits by name.
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Admitted {
+    /// Its number in the picture's `formats`, from 1.
+    pub format: u8,
+    /// Whose bans hold for it.
+    pub by: Bans,
+    /// As in [`Terms`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub list: Option<u8>,
+}
+
+/// Whose bans hold.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Bans {
+    /// The format's own.
+    Official,
+    /// Nobody's.
+    None,
+    /// A list's instead of the format's.
+    List,
+    /// Of one format only: the same as for the others.
+    Table,
 }
 
 /// One chair.
@@ -284,11 +341,33 @@ pub enum Step {
         #[serde(default)]
         name: Option<String>,
     },
-    /// Hold decks to a ban list, or to none.
+    /// The formats the room admits by name from then on, all of them: also
+    /// those that stay.
+    Formats {
+        /// Numbers in the picture's `formats`, from 1, at most
+        /// [`MAX_FORMATS`]. None: the host's deck decides, or a mixed table
+        /// takes every format.
+        formats: Vec<u8>,
+    },
+    /// Whose bans hold, for one format or for every format without bans of its
+    /// own. Whether the room admits that format, and whether the list is one
+    /// for it, is not held here: the client judges both by the room as it then
+    /// is, and shows the reason.
     BanList {
-        /// Its number in the picture's `ban_lists`, from 1.
-        #[serde(default)]
+        /// Whose. [`Bans::Table`] only for one format.
+        by: Bans,
+        /// The list's number in the picture's `ban_lists`, from 1; with
+        /// [`Bans::List`] and only there.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
         list: Option<u8>,
+        /// The format's number in the picture's `formats`, from 1.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        format: Option<u8>,
+    },
+    /// Whether a deck that breaks the formats or the bans is turned away.
+    KeepRules {
+        /// Turned away, or only warned about.
+        must: bool,
     },
     /// The house AI on some chairs, or its level there.
     House {
@@ -382,6 +461,10 @@ pub enum Cannot {
     /// Start the game, or be ready, where the words do not plainly say so.
     /// Central puts it for a step it takes out.
     Start,
+    /// Choose formats, one format's bans or whether decks are held to them,
+    /// where the game server is too old for it. Central puts it for a step it
+    /// takes out.
+    TableRules,
     /// Anything else.
     #[serde(other)]
     Other,
@@ -531,11 +614,30 @@ impl StepsAsk {
     }
 
     fn asks(&self, wish: fn(&str) -> bool, of: impl Fn(&Step) -> bool) -> bool {
+        let wish = |words: &str| wish(&self.unnamed(words));
         wish(&self.prompt)
             || self.earlier.as_ref().is_some_and(|earlier| {
                 let open = |past: &Past| past.fate == Fate::Open && of(&past.step);
                 earlier.steps.iter().any(open) && earlier.prompts.iter().any(|words| wish(words))
             })
+    }
+
+    /// `words` with an "x" for every name in the picture that is more than one
+    /// word: what a list, a deck or a person is called is no request ("use the
+    /// list Rules and start"). One word alone stays, since "start" may be what
+    /// the host means.
+    fn unnamed(&self, words: &str) -> String {
+        let room = &self.room;
+        let people = room.chairs.iter().filter_map(|chair| chair.called.as_ref());
+        let things = [&room.decks, &room.ban_lists, &room.models];
+        let names = people.chain(things.into_iter().flatten());
+        let mut names: Vec<&String> = names
+            .filter(|name| !name.chars().all(char::is_alphanumeric))
+            .collect();
+        names.sort_by_key(|name| Reverse(name.len()));
+        names.into_iter().fold(words.to_owned(), |words, name| {
+            words.replace(name.as_str(), "x")
+        })
     }
 
     /// Whether `name` is in the host's words, in whatever case and quotes.
@@ -582,7 +684,7 @@ impl StepsAsk {
 
     /// Whether an earlier step still has its words.
     fn stands(&self, step: &Step, told: &Told) -> bool {
-        let said = |wish: fn(&str) -> bool| self.words().any(wish);
+        let said = |wish: fn(&str) -> bool| self.words().any(|words| wish(&self.unnamed(words)));
         step.check(self, &told.whole).is_ok()
             && match step {
                 Step::Begin {} => said(wish::begin),
@@ -667,18 +769,9 @@ impl Picture {
         number(self.seats(), 2..=MAX_CHAIRS, "chairs")?;
         life(Some(self.life))?;
         mulligans(Some(self.mulligans))?;
-        if self.levels.len() > MAX_CHOICES {
-            return Err(Fault::List("levels"));
-        }
-        for level in &self.levels {
-            if !(1..=MAX_CHOICE_CHARS).contains(&level.len())
-                || !level
-                    .bytes()
-                    .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
-            {
-                return Err(Fault::Line("level"));
-            }
-        }
+        keys(&self.levels, MAX_CHOICES, "levels")?;
+        keys(&self.formats, MAX_KNOWN_FORMATS, "formats")?;
+        self.rules.check(self)?;
         for list in [&self.decks, &self.ban_lists, &self.models] {
             if list.len() > MAX_NAMED {
                 return Err(Fault::List("named"));
@@ -707,6 +800,24 @@ impl Picture {
             }
         }
         Ok(())
+    }
+}
+
+impl Terms {
+    fn check(&self, room: &Picture) -> Result<(), Fault> {
+        let formats: Vec<u8> = self.admitted.iter().map(|one| one.format).collect();
+        admits(&formats, room)?;
+        if self.by == Bans::Table {
+            return Err(Fault::Range("ban_list"));
+        }
+        let whole = std::iter::once((self.by, self.list));
+        let each = self.admitted.iter().map(|one| (one.by, one.list));
+        whole.chain(each).try_for_each(|(by, list)| {
+            if list.is_some() && by != Bans::List {
+                return Err(Fault::Range("ban_list"));
+            }
+            named(list, &room.ban_lists, "ban_list")
+        })
     }
 }
 
@@ -841,6 +952,33 @@ fn of_everybody(list: &[u8], room: &Picture, count: u8) -> Result<(), Fault> {
     }
 }
 
+/// Fixed words of the client's: small letters, digits and "-".
+fn keys(list: &[String], most: usize, field: &'static str) -> Result<(), Fault> {
+    if list.len() > most {
+        return Err(Fault::List(field));
+    }
+    let key = |word: &String| {
+        (1..=MAX_CHOICE_CHARS).contains(&word.len())
+            && word
+                .bytes()
+                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+    };
+    if list.iter().all(key) {
+        Ok(())
+    } else {
+        Err(Fault::Line(field))
+    }
+}
+
+/// Formats a room admits by name: those the picture knows, each once.
+fn admits(formats: &[u8], room: &Picture) -> Result<(), Fault> {
+    if formats.len() > MAX_FORMATS {
+        return Err(Fault::List("formats"));
+    }
+    let known = u8::try_from(room.formats.len()).unwrap_or(u8::MAX);
+    distinct(formats, known, "formats")
+}
+
 /// A place in a list of the picture's, from 1, or none.
 fn named(at: Option<u8>, list: &[String], field: &'static str) -> Result<(), Fault> {
     at.map_or(Ok(()), |at| {
@@ -849,21 +987,59 @@ fn named(at: Option<u8>, list: &[String], field: &'static str) -> Result<(), Fau
 }
 
 impl Step {
-    /// What the whole room has once, so that two steps cannot fight over it.
-    const fn once(&self) -> Option<&'static str> {
-        Some(match self {
+    /// What the whole room has once, so that two steps cannot fight over it;
+    /// bans it has once for each format, and once for all others (0).
+    fn once(&self) -> Option<(&'static str, u8)> {
+        let what = match self {
             Self::Seating { .. } | Self::SpreadTeams {} => "seating",
             Self::Teams { .. } => "teams",
             Self::Chairs { .. } => "chairs",
             Self::Rules { .. } => "rules",
             Self::Name { .. } => "name",
-            Self::BanList { .. } => "ban_list",
+            Self::Formats { .. } => "formats",
+            Self::BanList { format, .. } => return Some(("ban_list", format.unwrap_or(0))),
+            Self::KeepRules { .. } => "keep_rules",
             Self::Host { .. } => "host",
             Self::Invite {} => "invite",
             Self::Ready { .. } => "ready",
             Self::Begin {} => "begin",
             _ => return None,
-        })
+        };
+        Some((what, 0))
+    }
+
+    /// Whether it says more of which decks the room takes than its game server
+    /// knows ([`Terms::full`]): an older one takes one list for all decks, or
+    /// none, and nothing else of [`Self::Formats`], [`Self::BanList`] and
+    /// [`Self::KeepRules`].
+    #[must_use]
+    pub fn unknown_to(&self, room: &Picture) -> bool {
+        !room.rules.full
+            && match self {
+                Self::Formats { .. } | Self::KeepRules { .. } => true,
+                Self::BanList { by, format, .. } => {
+                    format.is_some() || !matches!(by, Bans::List | Bans::None)
+                }
+                _ => false,
+            }
+    }
+
+    /// The bounds of the steps about which decks the room takes.
+    fn terms(&self, room: &Picture) -> Result<(), Fault> {
+        if self.unknown_to(room) {
+            return Err(Fault::Range("rules"));
+        }
+        match self {
+            Self::Formats { formats } => admits(formats, room),
+            Self::BanList { by, list, format } => {
+                if list.is_some() != (*by == Bans::List) || *by == Bans::Table && format.is_none() {
+                    return Err(Fault::Range("ban_list"));
+                }
+                named(*list, &room.ban_lists, "ban_list")?;
+                named(*format, &room.formats, "format")
+            }
+            _ => Ok(()),
+        }
     }
 
     /// The seats it names that belong to somebody it is not for. `freed` are
@@ -1001,7 +1177,9 @@ impl Step {
                 number(*team, 1..=MAX_CHAIRS, "team")?;
                 name.as_deref().map_or(Ok(()), |name| ask.said(name))
             }
-            Self::BanList { list } => named(*list, &room.ban_lists, "ban_list"),
+            Self::Formats { .. } | Self::BanList { .. } | Self::KeepRules { .. } => {
+                self.terms(room)
+            }
             Self::House { seats, level } => {
                 some(seats)?;
                 named(*level, &room.levels, "level")

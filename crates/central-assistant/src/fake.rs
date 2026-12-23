@@ -4,7 +4,7 @@
 //! configuration may switch it on; the production one has no field for it.
 
 use crate::model::{Call, Dialect, Model, Reply, Transport};
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 /// Answers a search with the colours, types and "cheap" it recognises in
 /// the player's words, a table with a template and a number of chairs it
@@ -175,8 +175,46 @@ fn deck(text: &str) -> Value {
     json!({"name": null, "commander": commander, "main": main, "side": side})
 }
 
-/// Steps for a few plain wishes: teams spread, a start life, empty chairs
-/// for the house AI, somebody sent away and an AI in their place, a start.
+/// The formats and ban lists `words` name, by their numbers in the picture,
+/// and whether decks are held to them.
+fn terms(picture: &str, words: &str, everything: bool) -> Vec<Value> {
+    let says = |parts: &[&str]| parts.iter().any(|part| words.contains(part));
+    let room = picture.lines().last().map(serde_json::from_str::<Value>);
+    let room = room.and_then(Result::ok).unwrap_or_default();
+    let numbers = |list: &str, said: &dyn Fn(&str) -> bool| -> Vec<u8> {
+        let list = room.get(list).and_then(Value::as_object);
+        let named = list.into_iter().flatten();
+        let named = named.filter(|(_, name)| name.as_str().is_some_and(said));
+        let mut numbers: Vec<u8> = named.filter_map(|(at, _)| at.parse().ok()).collect();
+        numbers.sort_unstable();
+        numbers
+    };
+    let formats = numbers("formats", &|key| {
+        let mut all = words.split(|c: char| !c.is_alphanumeric() && c != '-');
+        all.any(|word| word == key)
+    });
+    let mut steps = Vec::new();
+    if everything || !formats.is_empty() && says(&["allow", "erlaub"]) {
+        steps.push(json!({"do": "formats", "formats": formats}));
+    }
+    if says(&["no ban list", "keine bannliste"]) {
+        steps.push(json!({"do": "ban_list", "by": "none"}));
+    } else if says(&["official ban", "offizielle bann"]) {
+        steps.push(json!({"do": "ban_list", "by": "official"}));
+    } else if let Some(list) = numbers("ban_lists", &|_| true).first() {
+        steps.push(json!({"do": "ban_list", "by": "list", "list": list}));
+    }
+    if says(&["only warn", "nur warnen"]) {
+        steps.push(json!({"do": "keep_rules", "must": false}));
+    } else if says(&["turn away", "abweisen"]) {
+        steps.push(json!({"do": "keep_rules", "must": true}));
+    }
+    steps
+}
+
+/// Steps for a few plain wishes: teams spread, a start life, formats, bans and
+/// whether they are kept, empty chairs for the house AI, somebody sent away
+/// and an AI in their place, a start.
 fn room(picture: &str, words: &str) -> Value {
     let words = words.to_lowercase();
     let says = |parts: &[&str]| parts.iter().any(|part| words.contains(part));
@@ -184,13 +222,23 @@ fn room(picture: &str, words: &str) -> Value {
     if says(&["spread", "evenly", "verteil", "abwechselnd"]) {
         steps.push(json!({"do": "spread_teams"}));
     }
+    let everything = says(&["everything allowed", "alles erlaubt"]);
+    let mut rules = Map::new();
+    if everything {
+        rules.insert("game".into(), json!("mixed"));
+    }
     if says(&["life", "leben"])
         && let Some(life) = words
             .split(|c: char| !c.is_ascii_digit())
             .find_map(|n| n.parse::<u16>().ok().filter(|n| (1..=999).contains(n)))
     {
-        steps.push(json!({"do": "rules", "life": life}));
+        rules.insert("life".into(), json!(life));
     }
+    if !rules.is_empty() {
+        rules.insert("do".into(), json!("rules"));
+        steps.push(Value::Object(rules));
+    }
+    steps.extend(terms(picture, &words, everything));
     let chairs = || {
         let lines = picture.lines();
         lines.filter_map(|line| serde_json::from_str::<Value>(line).ok())
@@ -328,6 +376,9 @@ mod tests {
     use crate::prompt::{Fence, compose, data};
     use crate::provider::{body, dialect, read, url};
     use central_api::assistant::settings::{ApiKind, ProviderKey, Settings};
+    use central_api::assistant::steps::{
+        Bans, Cannot, Chair, GameKind, Picture, Step, StepsAsk, Terms, Who,
+    };
     use central_api::assistant::{
         Answer, Ask, DeckAsk, DeckSource, Language, SearchAsk, Section, Surface, TableAsk, Tier,
     };
@@ -464,11 +515,9 @@ mod tests {
         assert_eq!(plan.name, None);
     }
 
-    #[test]
-    fn the_fake_sends_away_only_whom_the_words_do() {
-        use central_api::assistant::steps::{
-            Cannot, Chair, GameKind, Picture, Step, StepsAsk, Who,
-        };
+    /// A host, two people by these names and what `change` makes of the room,
+    /// answered.
+    fn waiting(words: &str, called: [Option<&str>; 2], change: fn(&mut Picture)) -> Vec<Step> {
         let chair = |who, called: Option<&str>| Chair {
             who,
             called: called.map(str::to_owned),
@@ -480,32 +529,79 @@ mod tests {
             life: None,
             cards: 0,
         };
-        let steps = |words: &str, called: [Option<&str>; 2]| {
-            let ask = Ask::RoomSteps(StepsAsk {
-                prompt: words.into(),
-                room: Picture {
-                    chairs: vec![
-                        chair(Who::Host, None),
-                        chair(Who::Person, called[0]),
-                        chair(Who::Person, called[1]),
-                    ],
-                    game: GameKind::Commander,
-                    life: 40,
-                    mulligans: 1,
-                    loops: None,
-                    ban_list: false,
-                    levels: Vec::new(),
-                    decks: Vec::new(),
-                    ban_lists: Vec::new(),
-                    models: Vec::new(),
-                },
-                earlier: None,
-            });
-            let Answer::RoomSteps(plan) = run(&ask, Language::En) else {
-                panic!("steps for a room");
-            };
-            plan.steps
+        let mut room = Picture {
+            chairs: vec![
+                chair(Who::Host, None),
+                chair(Who::Person, called[0]),
+                chair(Who::Person, called[1]),
+            ],
+            game: GameKind::Commander,
+            life: 40,
+            mulligans: 1,
+            loops: None,
+            formats: ["modern", "pauper", "commander"]
+                .map(str::to_owned)
+                .to_vec(),
+            rules: Terms {
+                full: true,
+                admitted: Vec::new(),
+                by: Bans::Official,
+                list: None,
+                strict: true,
+            },
+            levels: Vec::new(),
+            decks: Vec::new(),
+            ban_lists: Vec::new(),
+            models: Vec::new(),
         };
+        change(&mut room);
+        let ask = Ask::RoomSteps(StepsAsk {
+            prompt: words.into(),
+            room,
+            earlier: None,
+        });
+        let Answer::RoomSteps(plan) = run(&ask, Language::En) else {
+            panic!("steps for a room");
+        };
+        plan.steps
+    }
+
+    #[test]
+    fn the_fake_knows_formats_bans_and_whether_they_are_kept() {
+        let river = |room: &mut Picture| room.ban_lists = vec!["River".into()];
+        let told = |words: &str, change: fn(&mut Picture)| {
+            let steps = waiting(words, [None, None], change);
+            serde_json::to_string(&steps).unwrap()
+        };
+        assert_eq!(
+            told("Allow Modern and Pauper, only warn", |_| {}),
+            r#"[{"do":"formats","formats":[1,2]},{"do":"keep_rules","must":false}]"#
+        );
+        assert_eq!(
+            told("Everything allowed, no ban list", |_| {}),
+            r#"[{"do":"rules","game":"mixed"},{"do":"formats","formats":[]},{"do":"ban_list","by":"none"}]"#
+        );
+        assert_eq!(
+            told("Turn away what is on River", river),
+            r#"[{"do":"ban_list","by":"list","list":1},{"do":"keep_rules","must":true}]"#
+        );
+        assert_eq!(
+            told("Official bans", |_| {}),
+            r#"[{"do":"ban_list","by":"official"}]"#
+        );
+        // an older game server
+        assert_eq!(
+            told("Allow Modern, River, only warn", |room| {
+                room.ban_lists = vec!["River".into()];
+                room.rules.full = false;
+            }),
+            r#"[{"do":"ban_list","by":"list","list":1},{"do":"cannot","what":"table_rules"}]"#
+        );
+    }
+
+    #[test]
+    fn the_fake_sends_away_only_whom_the_words_do() {
+        let steps = |words: &str, called| waiting(words, called, |_| {});
         assert!(matches!(
             steps("Kick Ben and Mira", [Some("Ben"), Some("Mira")]).as_slice(),
             [

@@ -8,8 +8,8 @@
 
 use crate::prompt::Fence;
 use central_api::assistant::steps::{
-    Cannot, Fate, MAX_CHAIR_DECKS, MAX_START_CARDS, MAX_STEPS, Picture, Step, Steps, StepsAsk,
-    freed,
+    Bans, Cannot, Fate, MAX_CHAIR_DECKS, MAX_START_CARDS, MAX_STEPS, Picture, Step, Steps,
+    StepsAsk, freed,
 };
 use serde_json::{Map, Value, json};
 use std::fmt::Write as _;
@@ -17,6 +17,7 @@ use std::fmt::Write as _;
 const SYSTEM: &str = r#"You turn the words of the host of a waiting room in Baylee, a client for Magic: The Gathering, into changes of that room. Answer with exactly one JSON object and nothing else, of this shape: {"steps": [<steps>]}. You change nothing yourself: the host sees every step and accepts or refuses it.
 
 The room is given in numbers. "seat" is a chair's number, from 1, around the table. "who" is nobody, host (the person whose words you read: I, me), person, house_ai or model (a language model). "called" is how the words name whoever has that chair; use it to find them. "team" 0 is no team.
+"formats" are all formats there are. "admitted" are those whose decks the room takes by name now; without it the host's deck decides, or in a mixed room every format may come. "bans", and "by" at an admitted format, say whose bans hold, as in ban_list below; a list without a number is one the words do not name. With "one_list_only" only ban_list with by list or none and without format works. "strict" says whether a deck that breaks formats or bans is turned away (true) or only warned about (false).
 A seat number in a step always is the number in that data and means who has that chair there, even if another step seats them elsewhere. A list with an entry for each seat has one for every seat of that data, also for chairs another step takes away.
 
 The steps, each one of these shapes; leave out what is marked optional unless the words ask for it:
@@ -31,7 +32,9 @@ The steps, each one of these shapes; leave out what is marked optional unless th
 - {"do": "copy_start", "seats": [<seats>], "from": <seat>}: they start as another one does.
 - {"do": "name", "name": "<the room's new name as the words write it>"}
 - {"do": "team_name", "team": <team>, "name": "<as the words write it>" or null for its number}
-- {"do": "ban_list", "list": <number in ban_lists> or null for none}
+- {"do": "formats", "formats": [<numbers in formats>]}: all formats the room takes by name from then on, up to 8, also those that stay. [] is none by name. "Everything allowed" is rules with game mixed and formats [].
+- {"do": "ban_list", "by": "official", "none", "list" or "table", "list": <number in ban_lists>, "format": <number in formats>}: whose bans hold: official is each format's own, none is no bans, list is that list instead and the only one with a number in list. format is optional: the bans of that one format; without it, of every format that has none of its own. table is only for one format: as for the others. One step for each format. It does not change strict.
+- {"do": "keep_rules", "must": true or false}: strict. true if the words hold decks to the formats or a list, forbid something or turn decks away, false if they say to only warn; else leave it out.
 - {"do": "house", "seats": [<seats>], "level": <number in levels>}: the house AI plays there, or plays at that level. The levels go from the weakest to the strongest. level is optional.
 - {"do": "model", "seat": <seat>, "model": <number in models>}: a language model plays there. model is optional.
 - {"do": "open", "seats": [<seats>]}: an AI leaves, so that people can sit down.
@@ -41,16 +44,19 @@ The steps, each one of these shapes; leave out what is marked optional unless th
 - {"do": "invite"}: copy the invitation.
 - {"do": "ready", "ready": true or false}: only the host's own readiness, and only if the words say so.
 - {"do": "begin"}: start the game, only if the words tell you to start it.
-- {"do": "cannot", "what": "<reason>"}: for each part of the words that no step expresses. The reasons: remove_player (send people away without saying who), player_deck (another person's deck), player_name (rename a person), player_ready (another person's readiness), password (anything about it), clock, spectators, card_details (a starting card's printing or counters), own_model (a model or program the host runs), leave (leave or close the room), unclear (you cannot make out a change, or whom it means), other.
+- {"do": "cannot", "what": "<reason>"}: for each part of the words that no step expresses. The reasons: remove_player (send people away without saying who), player_deck (another person's deck), player_name (rename a person), player_ready (another person's readiness), password (anything about it), clock, spectators, card_details (a starting card's printing or counters), own_model (a model or program the host runs), table_rules (formats, bans of one format or strict with one_list_only), leave (leave or close the room), unclear (you cannot make out a change, or whom it means), other.
 
 What holds:
 - Do everything the words ask for and nothing else. Do not repeat what the room already has.
 - If a name in the words belongs to no chair, or to more than one, do not guess: use cannot with unclear for that part.
+- If the words name a ban list that is not in ban_lists, do not guess a number either: cannot with unclear.
 - If the words only ask a question or talk about something else, answer {"steps": [{"do": "cannot", "what": "unclear"}]}.
-- Every step that concerns the whole room stands at most once; put all seats that get the same into one step.
+- Every step that concerns the whole room stands at most once, ban_list once for each format; put all seats that get the same into one step.
 Examples:
 Four seats, teams 1, 1, 2, 2; "spread the two teams evenly" -> {"steps": [{"do": "spread_teams"}]}
-Four seats, 3 and 4 nobody; "fill up with strong AIs, everyone 30 life, and kick Ben", Ben in seat 2 -> {"steps": [{"do": "house", "seats": [3, 4], "level": 4}, {"do": "rules", "life": 30}, {"do": "remove_player", "seat": 2}]}"#;
+Four seats, 3 and 4 nobody; "fill up with strong AIs, everyone 30 life, and kick Ben", Ben in seat 2 -> {"steps": [{"do": "house", "seats": [3, 4], "level": 4}, {"do": "rules", "life": 30}, {"do": "remove_player", "seat": 2}]}
+Formats 1 modern, 2 pauper, 3 commander, modern admitted; "Pauper too, and only warn" -> {"steps": [{"do": "formats", "formats": [1, 2]}, {"do": "keep_rules", "must": false}]}
+The same with River as list 1; "forbid what is on River, but Commander as usual" -> {"steps": [{"do": "ban_list", "by": "list", "list": 1}, {"do": "ban_list", "by": "official", "format": 3}, {"do": "keep_rules", "must": true}]}"#;
 
 /// A numbered list of what the words name, as the model reads it.
 fn numbered(names: &[String]) -> Value {
@@ -100,8 +106,30 @@ fn picture(room: &Picture) -> String {
     if let Some(loops) = room.loops {
         rest.insert("loops".into(), json!(loops));
     }
-    rest.insert("has_ban_list".into(), json!(room.ban_list));
+    let bans = |by: Bans, list: Option<u8>| {
+        let mut one = Map::new();
+        one.insert("by".into(), json!(by));
+        if let Some(list) = list {
+            one.insert("list".into(), json!(list));
+        }
+        one
+    };
+    let rules = &room.rules;
+    if !rules.full {
+        rest.insert("one_list_only".into(), json!(true));
+    }
+    if !rules.admitted.is_empty() {
+        let admitted = rules.admitted.iter().map(|format| {
+            let mut one = bans(format.by, format.list);
+            one.insert("format".into(), json!(format.format));
+            Value::Object(one)
+        });
+        rest.insert("admitted".into(), admitted.collect());
+    }
+    rest.insert("bans".into(), bans(rules.by, rules.list).into());
+    rest.insert("strict".into(), json!(rules.strict));
     for (name, list) in [
+        ("formats", &room.formats),
         ("levels", &room.levels),
         ("decks", &room.decks),
         ("ban_lists", &room.ban_lists),
@@ -144,7 +172,14 @@ pub(crate) fn data(ask: &StepsAsk) -> Vec<&str> {
         })
     });
     ask.words()
-        .chain(ask.room.levels.iter().chain(cards).map(String::as_str))
+        .chain(
+            ask.room
+                .levels
+                .iter()
+                .chain(&ask.room.formats)
+                .chain(cards)
+                .map(String::as_str),
+        )
         .collect()
 }
 
@@ -187,6 +222,7 @@ fn unasked(ask: &StepsAsk, sent: &[u8], step: &Step) -> Option<Cannot> {
             Cannot::Unclear
         }
         Step::RemovePlayer { seat } if !sent.contains(seat) => Cannot::RemovePlayer,
+        _ if step.unknown_to(&ask.room) => Cannot::TableRules,
         Step::Name { name } if !ask.says(name) => Cannot::Unclear,
         Step::TeamName {
             name: Some(name), ..

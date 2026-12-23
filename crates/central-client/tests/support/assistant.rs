@@ -9,7 +9,7 @@ use central_api::{
     Token,
     assistant::{
         self as api, Ask, DeckAsk, DeckSource, Declined, Language, Offer, SearchAsk, Surface, Tier,
-        steps::{Chair, GameKind, Picture, StepsAsk, Who},
+        steps::{Bans, Chair, GameKind, Picture, StepsAsk, Terms, Who},
     },
     wire::{Request, Response},
 };
@@ -47,7 +47,14 @@ fn room(called: Option<&str>) -> Ask {
             life: 40,
             mulligans: 1,
             loops: None,
-            ban_list: false,
+            formats: Vec::new(),
+            rules: Terms {
+                full: true,
+                admitted: Vec::new(),
+                by: Bans::Official,
+                list: None,
+                strict: true,
+            },
             levels: Vec::new(),
             decks: Vec::new(),
             ban_lists: Vec::new(),
