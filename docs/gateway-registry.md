@@ -343,8 +343,9 @@ no gateway operation. Renewal changes nothing in the token. A website's session 
 **A gateway token.** `GatewayToken { gateway, purpose }`, under the session, answers
 `GatewayToken { token, expires_at }`. It is refused for Central's terms not accepted, an
 unfinished move, a disabled or unknown gateway, an `admin` purpose without current
-membership. The official gateway has no Central administrators, and admits a moved account
-once its move is closed. `purpose` is `admit`, `admin`, or the game-scoped `ranked`. Other claims: `sub`, `sid`, `jti`,
+membership, and with `Conflict` for an `admin` purpose while the account plays a ranked match.
+The official gateway is administered by Central's administrators
+([administration](administration.md#roles)), and admits a moved account once its move is closed. `purpose` is `admit`, `admin`, or the game-scoped `ranked`. Other claims: `sub`, `sid`, `jti`,
 `iat`, `nbf`, `exp`, and, while there is one, `name` and `tag` (a gateway learns the names of
 the people who sign in there, nobody else's), `legacy_id` (the official gateway, closed moves
 only) and `terms` (the newest of this gateway's terms the account accepted, which the gateway

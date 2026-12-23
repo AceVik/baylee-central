@@ -1068,7 +1068,8 @@ impl AccountStore {
     /// administrators removing each other at once leave one. Nobody removes their own role,
     /// which keeps the last administrator; only an enrolled account is
     /// appointed. A removal waits for what the account's report tokens are
-    /// changing, and nothing of theirs is stored after it. The same state
+    /// changing, and nothing of theirs is stored after it. The sessions that
+    /// administered the official gateway are revoked there with it. The same state
     /// again changes nothing; a change writes its audit event in the same
     /// transaction.
     ///
@@ -1103,14 +1104,18 @@ impl AccountStore {
                 == 1
         } else {
             super::report_tokens::hold_back(&tx, target).await?;
-            tx.execute_raw(statement(
-                "DELETE FROM central_identity.account_roles WHERE account_id = $1 AND role = 'admin'",
-                vec![target.into()],
-            ))
-            .await
-            .map_err(|_| Error::Unavailable)?
-            .rows_affected()
-                == 1
+            let ended = tx
+                .execute_raw(statement(
+                    "DELETE FROM central_identity.account_roles WHERE account_id = $1 AND role = 'admin'",
+                    vec![target.into()],
+                ))
+                .await
+                .map_err(|_| Error::Unavailable)?
+                .rows_affected()
+                == 1;
+            // And the official gateway hears of it at once.
+            super::streams::administrator_sids_end(&tx, target).await?;
+            ended
         };
         if changed {
             let action = if admin {
