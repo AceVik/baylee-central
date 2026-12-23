@@ -9838,17 +9838,19 @@ The claims are tried malformed in both directions, and every other token is
 compared with a fixed vector computed apart from the crate. Two transactions
 are run against each other in both orders, each held at a lock until the other
 waits for it: a grant and a removal from the list, a grant and the reservation
-of a match.
+of a match. Somebody without a session signs in beside each of the two and
+waits as well.
 
-Eleven faults were put in one at a time, and the store suite failed on each at
-the state or the order meant for it: a player refused only while the match is
-being played (`finished`), only under a live lease (`expired`), a match named
-to any host, a host known by its origin alone, and a host that counts after
-its removal (the origin registered anew); no look for a match whose game has
-no id, and one under a live lease only (`reserved`, past its lease); a removal
-from the list and a reservation that lock no session (the grant beside it no
-longer waits); a match of two people that ends nothing, and one with an AI
-that ends nothing.
+Thirteen faults were put in one at a time, and the store suite failed on each
+at the state or the order meant for it: a player refused only while the match
+is being played (`finished`), only under a live lease (`expired`), a match
+named to any host, a host known by its origin alone, and a host that counts
+after its removal (the origin registered anew); no look for a match whose game
+has no id, and one under a live lease only (`reserved`, past its lease); a
+removal from the list and a reservation that lock no session (the grant beside
+it no longer waits), and that lock no account (the sign-in beside it no longer
+waits); a match of two people that ends nothing, and one with an AI that ends
+nothing.
 
 A token already granted stays good for its minute when the match changes its
 host meanwhile; the players it was judged by never change.

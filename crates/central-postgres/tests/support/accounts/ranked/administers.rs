@@ -4,9 +4,12 @@
 use super::super::revocation_race::one_behind_the_other;
 use super::{
     AccountStore, DatabaseConnection, Error, GatewayMetadata, HostRequest, QueueState, Registered,
-    Request, ServerKeys, Token, ai, api, id, join, queue, ready, verify,
+    Request, ServerKeys, Token, ai, api, id, join, login, queue, ready, verify,
 };
-use central_api::wire::GatewayPurpose::{Admin, Admit};
+use central_api::wire::{
+    GatewayPurpose::{Admin, Admit},
+    Identity,
+};
 
 const ONE: &str = "https://administered-one.example";
 const TWO: &str = "https://administered-two.example";
@@ -115,17 +118,18 @@ pub(super) async fn run(
 ) {
     let (owner, owner_id, _) = ai::person(store, keys, "seated-owner").await;
     let (judge, judge_id, _) = ai::person(store, keys, "seated-judge").await;
-    let (rival, rival_id, _) = ai::person(store, keys, "seated-rival").await;
+    let (rival, rival_id, identity) = ai::person(store, keys, "seated-rival").await;
     for origin in [ONE, TWO] {
         gateway(store, db, &owner, origin, &[judge_id, rival_id]).await;
     }
-    let cast = Cast {
+    let mut cast = Cast {
         credential,
         judge,
         rival,
     };
     a_match_ends_what_its_people_administer(store, &cast).await;
     a_grant_beside_a_reservation_is_seen_or_waits(store, db, &cast).await;
+    a_sign_in_beside_a_reservation_waits(store, db, keys, &mut cast, identity).await;
     ai::forget(db, &[owner_id, judge_id, rival_id]).await;
 }
 
@@ -223,5 +227,35 @@ async fn a_grant_beside_a_reservation_is_seen_or_waits(
     .await;
     assert_eq!(granted, Ok(id(0xbd)));
     assert_eq!(told(store, TWO, before).await, [id(0xbd)]);
+    cast.over(store, seated.unwrap()).await;
+}
+
+/// Somebody who searched and signed out is matched, and signs in again beside that: the
+/// sign-in waits for the reservation, and the new session finds the match.
+async fn a_sign_in_beside_a_reservation_waits(
+    store: &AccountStore,
+    db: &DatabaseConnection,
+    keys: &ServerKeys,
+    cast: &mut Cast<'_>,
+    rival: Identity,
+) {
+    assert_eq!(admin(store, &cast.judge, ONE, 0xc0).await, Ok(id(0xc0)));
+    let before = store.last_revocation(ONE).await.unwrap();
+    queue(store, &cast.rival, join(0xc1, 1)).await.unwrap();
+    store.logout(&cast.rival).await.unwrap();
+    let (seated, (session, granted)) = one_behind_the_other(
+        db,
+        ONE,
+        Box::pin(queue(store, &cast.judge, join(0xc2, 2))),
+        Box::pin(async {
+            let session = login(store, keys, rival).await;
+            let granted = admin(store, &session, TWO, 0xc3).await;
+            (session, granted)
+        }),
+    )
+    .await;
+    assert_eq!(granted, Err(Error::Conflict));
+    assert_eq!(told(store, ONE, before).await, [id(0xc0)]);
+    cast.rival = session;
     cast.over(store, seated.unwrap()).await;
 }

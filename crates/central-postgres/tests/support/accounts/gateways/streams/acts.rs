@@ -3,7 +3,7 @@
 use super::super::super::revocation_race::one_behind_the_other;
 use super::{
     AccountStore, Admin, Admit, DatabaseConnection, Error, ServerKeys, Token, account, approval,
-    metadata, sid,
+    enroll, login, metadata, sid,
 };
 use sea_orm::{ConnectionTrait, DbBackend, Statement, Value, prelude::Uuid};
 
@@ -188,6 +188,7 @@ pub(super) async fn run(store: &AccountStore, operator: &DatabaseConnection, key
     the_official_gateway_asks_for_centrals_role(store, operator, &cast).await;
     the_right_is_asked_for_each_act(store, operator, &cast).await;
     a_grant_beside_a_removal_is_seen_or_waits(store, operator, &cast).await;
+    a_sign_in_beside_a_removal_waits(store, operator, keys, &cast).await;
     an_origin_registered_anew_has_no_old_match(store, operator, &cast).await;
     operator
         .execute_unprepared(
@@ -603,6 +604,50 @@ async fn a_grant_beside_a_removal_is_seen_or_waits(
     let page = store.revocation_page(OWN, before).await.unwrap();
     assert_eq!(page.sids, vec![sid(0x7b)]);
     admin(0x7c).await.unwrap();
+}
+
+/// Somebody on the list who has no session signs in beside their removal: the sign-in
+/// waits for it, and the new session finds the new list.
+async fn a_sign_in_beside_a_removal_waits(
+    store: &AccountStore,
+    operator: &DatabaseConnection,
+    keys: &ServerKeys,
+    cast: &Cast,
+) {
+    let away = enroll(store, keys, "act-away", "act-away").await;
+    let session = login(store, keys, away).await;
+    store.confirm_restore(&session, 1).await.unwrap();
+    store.close_legacy("act-away", away).await.unwrap();
+    store.logout(&session).await.unwrap();
+    let list = |revision, people: Vec<[u8; 16]>| async move {
+        store
+            .set_gateway_admins(&cast.owner, cast.own, revision, &people)
+            .await
+    };
+    list(9, vec![cast.judge_id, away.account]).await.unwrap();
+    let before = store.last_revocation(OWN).await.unwrap();
+    let (removed, granted) = one_behind_the_other(
+        operator,
+        OWN,
+        list(10, vec![cast.player_id]),
+        Box::pin(async {
+            let session = login(store, keys, away).await;
+            store
+                .gateway_grant(&session, &[OWN], true, Admin, sid(0x7d))
+                .await
+                .map(|grant| grant.sid)
+        }),
+    )
+    .await;
+    assert_eq!(removed, Ok(11));
+    assert_eq!(granted, Err(Error::Rejected));
+    let page = store.revocation_page(OWN, before).await.unwrap();
+    assert_eq!(page.sids, vec![sid(0x7c)]);
+    list(11, vec![cast.player_id, cast.judge_id]).await.unwrap();
+    store
+        .gateway_grant(&cast.judge, &[OWN], true, Admin, sid(0x7e))
+        .await
+        .unwrap();
 }
 
 /// An origin whose gateway was deleted can be registered again. The new gateway did not
