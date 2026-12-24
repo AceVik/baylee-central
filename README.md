@@ -74,7 +74,7 @@ Every check is a Rust task:
 ```bash
 cargo xtask gate       # format, policy, clippy, tests, release build
 cargo xtask postgres   # the store and the client libraries against a real PostgreSQL
-cargo xtask smoke      # the development listener's HTTP boundary
+cargo xtask smoke      # the development listener's HTTP boundary (after cargo build --release)
 cargo xtask secrets    # looks for secrets in the tree and its history
 ```
 
@@ -85,8 +85,8 @@ into `target/site/`.
 What each task does is in [docs/xtask.md](docs/xtask.md), and how the
 development mode is kept apart from real operation in
 [docs/dev-mode.md](docs/dev-mode.md). To run Central together with a gateway
-and the game, use `cargo dev stack up --central <this checkout>` in
-[AceVik/baylee](https://github.com/AceVik/baylee).
+and the game, use `cargo dev stack up --central <this checkout>` in a sibling
+checkout of [AceVik/baylee](https://github.com/AceVik/baylee).
 
 ## Reading on
 
