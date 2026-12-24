@@ -100,28 +100,19 @@ pub const fn format_name(format: central_api::ranked::Format) -> &'static str {
     }
 }
 
-/// A medal's symbol for `badges.js`.
-pub struct Insignia {
-    /// What it shows (`INSIGNIA_MOTIFS`).
-    pub motif: &'static str,
-    /// Its metal; none is a medal still ahead.
-    pub tier: Option<Tier>,
-    /// Its size in device-independent pixels.
-    pub px: u32,
-}
-
 /// The canvas `badges.js` draws a medal in. Decoration: the name beside it
-/// says what it is.
-pub fn insignia(of: Insignia) -> AnyView {
+/// says what it is. `motif` is one of the script's `INSIGNIA_MOTIFS`, a tier
+/// of none is a medal still ahead, `px` are device-independent pixels.
+pub fn insignia(motif: &'static str, tier: Option<Tier>, px: u32) -> AnyView {
     view! {
         <canvas
             class="rank-badge-canvas"
-            width=of.px
-            height=of.px
+            width=px
+            height=px
             aria-hidden="true"
             data-rank-kind="insignia"
-            data-rank-motif=of.motif
-            data-rank-tier=tier_num(of.tier)
+            data-rank-motif=motif
+            data-rank-tier=tier_num(tier)
         ></canvas>
     }
     .into_any()
@@ -193,7 +184,7 @@ pub fn recruiter_medal_banner(lang: Lang, badge: &SocialBadge) -> AnyView {
             aria-label=words::invite_badge_title(lang)
         >
             <div class="invite-medal-art">
-                {insignia(Insignia { motif: "recruiter", tier, px: 84 })}
+                {insignia("recruiter", tier, 84)}
             </div>
             <div class="invite-medal-body">
                 <div class="invite-medal-head">

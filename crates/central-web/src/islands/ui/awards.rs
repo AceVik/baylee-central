@@ -10,9 +10,7 @@ use central_api::ranked::{self, AwardKind, League, Rank, Standing, Track};
 use leptos::prelude::*;
 
 use super::super::field::{Explained, explained};
-use super::badges::{
-    self, Insignia, bug_hunter, format_name, insignia, rank_title, tier_name, tier_slug,
-};
+use super::badges::{self, bug_hunter, format_name, insignia, rank_title, tier_name, tier_slug};
 use super::rank_avatar::rank_canvas;
 use crate::words::{self, Lang};
 
@@ -33,11 +31,7 @@ impl Symbol {
         match self {
             Self::Rank(rank, deck) => rank_canvas("badge", *rank, *deck, px),
             Self::Medal(medal) => match motif(medal.kind) {
-                Some(motif) => insignia(Insignia {
-                    motif,
-                    tier: medal.tier,
-                    px,
-                }),
+                Some(motif) => insignia(motif, medal.tier, px),
                 None => bug_hunter::medal().into_any(),
             },
         }
