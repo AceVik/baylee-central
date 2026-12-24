@@ -593,7 +593,7 @@ mod tests {
                     good.clone(),
                     good,
                     low,
-                    deck("Slow Fire", "4 Shock\nfour Mountain", "Shock and more")
+                    deck("Slow Fire", "4 Shock\n0 Mountain", "0 Shock")
                 ]),
                 false
             ),

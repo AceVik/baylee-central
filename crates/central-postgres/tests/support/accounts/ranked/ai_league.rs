@@ -1133,8 +1133,9 @@ async fn changing(upper: &Upper<'_>, bot: [u8; 16]) {
         .await
         .unwrap();
     assert!(upper.placed().await.iter().all(|s| s.account != bot));
-    let highest = "SELECT max(elo)::bigint AS n FROM central_identity.ranked_ratings
-         WHERE account_id = $1";
+    let highest = "SELECT max(r.elo)::bigint AS n FROM central_identity.ranked_ratings r
+         JOIN central_identity.ranked_seasons s ON s.id = r.season_id
+         WHERE r.account_id = $1 AND s.ends_at IS NULL";
     assert_eq!(
         upper.number(highest, bot).await,
         i64::from(MAX_HAND_ELO),
