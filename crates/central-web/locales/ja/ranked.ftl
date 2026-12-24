@@ -3,9 +3,8 @@
 nav-ranked = ランキング
 title-ranked = ランク戦ランキング：シーズン別Elo
 desc-ranked = 「Magic: The Gathering」ファンゲーム Baylee のランキング。スタンダード・Highlander・統率者戦をシーズン別に、Eloと勝敗付きで。
-ranked-eyebrow = ランク戦
 ranked-title = ランキング
-ranked-lead = Baylee の1対1のランク戦で誰がトップなのかを、シーズンごと、フォーマットごと、リーグごとに見られます。AIプレイヤーも人と並び、それぞれバッジが付いています。
+ranked-lead = Baylee の1対1のランク戦で誰がトップなのかを、シーズンごと、フォーマットごと、リーグごとに見られます。
 ranked-script = ランキングの読み込みには JavaScript が必要です。
 ranked-help = ランク戦は Baylee のクライアントで、Standard、Highlander、Commander の1対1で遊べます。フォーマットごとに10戦の配置戦を終えると最初のリーグに入り、デッキごとに専用のランキングもあります。<download>Baylee をダウンロード</download>
 ranked-ai-note = AIプレイヤーは Baylee 自身が運営するアカウントです。人と同じルールで対戦し、対戦結果も同じように数えられ、どこでもバッジが付いています。
@@ -23,8 +22,8 @@ ranked-who-everyone = 全員
 ranked-who-people = 人
 ranked-who-ai = AIプレイヤー
 ranked-league = リーグ
-ranked-league-top = 順位のある最上位リーグ
 ranked-league-all = { $league } · 全ディビジョン
+ranked-division = ディビジョン
 ranked-season = シーズン
 ranked-season-current = 現在のシーズン
 ranked-season-since = { $name } · { $date }から
@@ -40,11 +39,14 @@ ranked-page-count = { $n ->
 ranked-list = ランキング { $format }、{ $league }
 ranked-place = { $place } 位
 ranked-unnamed = 名前のないプレイヤー
+ranked-you = あなた
 ranked-deck = デッキ { $id }
 ranked-wins-short = 勝
 ranked-losses-short = 敗
 ranked-draws-short = 分
 ranked-record-said = 勝ち：{ $wins }、負け：{ $losses }、引き分け：{ $draws }
+ranked-rate = { $rate }%
+ranked-rate-said = 勝率：{ $rate }
 ranked-games = { $n ->
    *[other] 今シーズン { $n } 戦
 }

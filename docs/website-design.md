@@ -735,42 +735,80 @@ navigation that did not start on one of the site's own pages and is not a reload
 `/ranked` (`pages/ranked.rs`, the island `islands/ranked/`,
 `style/ranked.css`) shows the public boards of ranked play
 ([global ranked play](ranked.md) §"Publication and storage") as the Baylee
-client's leaderboards show them, owner's wish of 28.11.2026: a season, a
-format (Standard, Highlander, Commander), the players' or the decks'
-ladder, a league or one of its divisions, forty places a page, each with
-Elo, wins, losses and draws. The page asks Central's public `Board` and
-`Seasons` reads through `/api/v1`, the very requests the client makes: no
-session (`may_refresh_after` leaves them out, so an expired session stops
-nothing), no new endpoint, the directory's budget of sixty a minute.
+client's leaderboards show them (owner's wishes of 28.11.2026 and
+24.12.2026): a season, a format (Standard, Highlander, Commander), the
+players' or the decks' ladder, a league or one of its divisions, forty
+places a page, each with Elo, wins, losses and draws. The page asks
+Central's public `Board` and `Seasons` reads through `/api/v1`, the very
+requests the client makes, and for a page of players one
+[`BoardPictures`](ranked.md#pictures-on-the-boards): no session
+(`may_refresh_after` leaves them out, so an expired session stops nothing),
+the directory's budget of sixty a minute.
 
-- **The bar** (`.ladder-tools`, glass): the three formats as chips in the
-  middle, then four fields of one width (two and two on a tablet, one above
-  the other on a phone), each under its small label: the ladder (players,
-  decks), who (everyone, people, AI players: `Board.players`), the league
-  (a menu: the highest league with standings first, then every league from
-  Champion down, a league with divisions a group of its own with all of
-  them first) and the season (the running one, then every season Central
-  lists with its dates). The chips are `.chip-btn`, the menus the gateway
-  directory's sort field (`.dir-sort`). What is chosen stands in the address
-  (`?format= &track= &who= &league=gold-2 &season=<id>`), defaults left out;
-  a value the page does not know falls back to its default.
+- **The page's head** (`.ranked-head`) is one slim line over the board: the
+  page's name and what it shows, one above the other on a phone.
+- **The panel** (`.ladder`) is the client's walnut by candlelight, and
+  parchment by day. Its colours are tokens of their own (`--board-*`,
+  `--medal-*`, `--plate-*`, `--rate-*`, `--tier-*` in `tokens.css`, each
+  pair measured by `tests/contrast.rs`), and the panel hands them to the
+  site's own controls inside it (`--gold`, `--ink`, …), so a chip, a menu
+  or a button there needs no rule of its own. A little of the league's
+  colour lies behind its head.
+- **The choices** (`.ladder-tools`): the format, who (everyone, people, AI
+  players: `Board.players`) and the ladder (players, decks) as joined
+  buttons, the season as a menu (the running one, then every season Central
+  lists with its dates); in a line, wrapping as the language's words ask.
+  On a phone they are folded behind one button that names them
+  (`.ladder-fold`, "Standard · Players", with who is listed once that is
+  narrowed), and "Refresh" stands beside it, so the first three places are on
+  the first screen (390 × 844) in every language. The chips are `.chip-btn`,
+  the menu the gateway directory's sort field (`.dir-sort`). What is chosen stands in
+  the address (`?format= &track= &who= &league=gold-2 &season=<id>`),
+  defaults left out; a value the page does not know falls back to its
+  default.
+- **The league and its bar.** The league's badge (`badges.js`, as on the
+  profiles) beside its name and a line naming format, ladder, filter and
+  season, "Refresh" as a round button at the end. Under them the twelve
+  leagues by their emblems, from the first steps to Champion (the names
+  under the pointer and for a reader, six and six on a phone), and the
+  divisions of the league on screen with all of them last, in its colour;
+  a league without divisions shows none. The emblems of a
+  ladder are one picture (`assets/img/rank-emblems-*.webp`,
+  [provenance](assets-sunlight.md)), so the bar costs one request.
 - **The highest league with standings.** Central serves one league at a
   time. Where the address names none, the page asks from Champion down and
   shows the first league anybody stands in (at most twelve questions, the
   newest answer winning), and remembers it for that season, format, ladder
-  and filter, so coming back costs one question. "Refresh" forgets it.
-- **The board** (`.ladder`, glass): the league's badge (`badges.js`, as on
-  the profiles) over its name and a line naming format, ladder, filter and
-  season; "Refresh" as a round button in its corner. The rows have one
-  height and the same columns: the place (Champion's published place, else
-  the place on this board, a medal before the first three, as in the
-  client), the rank's badge, the portrait in the rank's frame (a deck's
-  mark on the deck ladder), the handle linking the public profile with the
-  AI badge beside an AI player's name, the rank and a deck's own id under
-  it, the season's wins, losses and draws with its games (in placement: the
-  games of the ten), and the Elo in the information accent. Figures are
-  tabular. On a phone the portrait goes and the record moves under the name.
-- **Nothing jumps.** Every control of the bar is 44 px high whatever is
+  and filter, so coming back costs one question. "Refresh" forgets it. The
+  bar presses the league the page found.
+- **The rows** have the client's order: the place (Champion's published
+  place, else the place on this board, a medal before the first three), the
+  rank's badge, the portrait in the rank's frame, the handle linking the
+  public profile with the AI badge beside an AI player's name, under it the
+  rank, an AI's kind and a deck's own id, the season's wins, losses and
+  draws with how many of a hundred games were won and their shares as a bar
+  (an SVG, since the CSP refuses a width in a `style`; in placement: the
+  games of the ten), and the Elo. Figures are tabular. The first three
+  stand higher, in gold, silver and bronze; light runs over them once as
+  they arrive, and not at all under reduced motion. Under 1000 px
+  the badge goes, since the portrait's frame says the rank (on the deck
+  ladder the deck's mark goes instead); on a phone the record moves under
+  the name, the AI badge stands beside the rank, and all rows are one height,
+  the one the empty and the waiting board reserve.
+- **Portraits.** A person's picture, still or moving
+  ([profile pictures](profile-pictures.md)), or their initials; an AI
+  player's mark by its kind, as in the client; a deck's mark on the deck
+  ladder. The pictures of a page are one question, asked once the rows
+  stand and only for the league finally shown; each is loaded as it comes
+  into view, onto a disc of its size.
+- **A league of few.** Up to the eight rows the first answer waits in, the
+  places nobody has yet are dashed outlines with their number, hidden from
+  a screen reader, so a league of one or two is a board and not a gap.
+- **The reader's own row** has the site's blue at its edge and says "You",
+  so it is no second first place under the gold one. The page compares the
+  rows with the header's note of who is signed in (`session::noted_handle`)
+  and asks and sends nothing for it.
+- **Nothing jumps.** Every control is at least 44 px high whatever is
   chosen; the board's body is as tall as the eight rows the first answer
   waits in (`.bone`s that pulse, still under reduced motion), and a board
   without rows keeps that height; while the next answer is on its way the
@@ -783,7 +821,8 @@ nothing), no new endpoint, the directory's budget of sixty a minute.
   where a filter narrowed it, "show the highest league with standings"
   where a league was named), nobody anywhere this season (the download),
   no season running (earlier seasons in the menu), too many requests
-  (429), and a failure with "Try again".
+  (429), and a failure with "Try again". No answer for the pictures is no
+  state: the initials stand.
 - **Without script** a line says the boards need it.
 
 ### The gateway directory

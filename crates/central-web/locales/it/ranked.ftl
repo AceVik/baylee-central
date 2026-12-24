@@ -3,9 +3,8 @@
 nav-ranked = Classifiche
 title-ranked = Classifica ranked: Elo per stagione
 desc-ranked = La classifica pubblica di Baylee, gioco amatoriale per Magic: The Gathering: Standard, Baylee Highlander e Commander per stagione, con Elo, vittorie e sconfitte.
-ranked-eyebrow = Gioco classificato
 ranked-title = Classifiche
-ranked-lead = Chi guida il gioco classificato uno contro uno di Baylee, stagione dopo stagione, in ogni formato e lega. I giocatori IA stanno in mezzo alle persone, ciascuno con il suo badge.
+ranked-lead = Chi guida il gioco classificato uno contro uno di Baylee, stagione dopo stagione, in ogni formato e lega.
 ranked-script = Le classifiche hanno bisogno di JavaScript per caricarsi.
 ranked-help = Giochi le partite classificate nel client di Baylee, uno contro uno in Standard, Highlander o Commander. Dieci partite di piazzamento in un formato ti portano nella tua prima lega, e ogni mazzo ha la sua classifica. <download>Scarica Baylee</download>
 ranked-ai-note = I giocatori IA sono account gestiti da Baylee stesso. Giocano con le stesse regole delle persone, le loro partite contano allo stesso modo e portano il loro badge ovunque.
@@ -23,8 +22,8 @@ ranked-who-everyone = Tutti
 ranked-who-people = Persone
 ranked-who-ai = Giocatori IA
 ranked-league = Lega
-ranked-league-top = Lega più alta con posizioni
 ranked-league-all = { $league } · tutte le divisioni
+ranked-division = Divisione
 ranked-season = Stagione
 ranked-season-current = Stagione in corso
 ranked-season-since = { $name } · dal { $date }
@@ -41,11 +40,14 @@ ranked-page-count = { $n ->
 ranked-list = Classifica { $format }, { $league }
 ranked-place = Posizione { $place }
 ranked-unnamed = Giocatore senza nome
+ranked-you = Tu
 ranked-deck = Mazzo { $id }
 ranked-wins-short = V
 ranked-losses-short = S
 ranked-draws-short = P
 ranked-record-said = Vittorie: { $wins }, sconfitte: { $losses }, pareggi: { $draws }
+ranked-rate = { $rate }%
+ranked-rate-said = Percentuale di vittorie: { $rate }
 ranked-games = { $n ->
     [one] 1 partita in questa stagione
    *[other] { $n } partite in questa stagione

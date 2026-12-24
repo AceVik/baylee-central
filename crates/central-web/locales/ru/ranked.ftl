@@ -3,9 +3,8 @@
 nav-ranked = Рейтинг
 title-ranked = Рейтинг: таблицы Elo по сезонам
 desc-ranked = Публичный рейтинг Baylee, фанатской игры по Magic: The Gathering: дуэли Standard, Baylee Highlander и Commander по сезонам и лигам, с Elo, победами и поражениями.
-ranked-eyebrow = Рейтинговая игра
 ranked-title = Рейтинги
-ranked-lead = Кто лидирует в рейтинговой игре Baylee один на один, сезон за сезоном, в каждом формате и лиге. ИИ-игроки стоят среди людей, каждый со своим значком.
+ranked-lead = Кто лидирует в рейтинговой игре Baylee один на один, сезон за сезоном, в каждом формате и лиге.
 ranked-script = Для загрузки рейтингов нужен JavaScript.
 ranked-help = Рейтинговые партии вы играете в клиенте Baylee, один на один в Standard, Highlander или Commander. Десять калибровочных партий в формате определяют вашу первую лигу, а у каждой колоды есть свой рейтинг. <download>Скачать Baylee</download>
 ranked-ai-note = ИИ-игроки — это аккаунты, которыми управляет сам Baylee. Они играют по тем же правилам, что и люди, их партии засчитываются так же, и значок есть у них везде.
@@ -23,8 +22,8 @@ ranked-who-everyone = Все
 ranked-who-people = Люди
 ranked-who-ai = ИИ-игроки
 ranked-league = Лига
-ranked-league-top = Высшая лига с участниками
 ranked-league-all = { $league } · все дивизионы
+ranked-division = Дивизион
 ranked-season = Сезон
 ranked-season-current = Текущий сезон
 ranked-season-since = { $name } · с { $date }
@@ -42,11 +41,14 @@ ranked-page-count = { $n ->
 ranked-list = Рейтинг { $format }, { $league }
 ranked-place = Место { $place }
 ranked-unnamed = Игрок без имени
+ranked-you = Вы
 ranked-deck = Колода { $id }
 ranked-wins-short = В
 ranked-losses-short = П
 ranked-draws-short = Н
 ranked-record-said = Победы: { $wins }, поражения: { $losses }, ничьи: { $draws }
+ranked-rate = { $rate } %
+ranked-rate-said = Доля побед: { $rate }
 ranked-games = { $n ->
     [one] { $n } партия в этом сезоне
     [few] { $n } партии в этом сезоне

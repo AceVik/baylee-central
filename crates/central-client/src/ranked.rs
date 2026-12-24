@@ -55,6 +55,10 @@ fn responds(request: &api::Request, reply: &api::Response, owner: Option<api::Id
         (Q::PreviewDeck { format, .. }, A::DeckPreview { preview }) => preview.format == *format,
         (Q::Join { .. } | Q::Cancel { .. } | Q::Status, A::Queue { .. })
         | (Q::Seasons { .. }, A::Seasons { .. }) => true,
+        (Q::BoardPictures { accounts }, A::BoardPictures { pictures }) => {
+            pictures.len() <= accounts.len()
+                && pictures.iter().all(|p| accounts.contains(&p.account))
+        }
         (Q::Ai { request }, A::Ai { response }) => ai_responds(request, response, owner),
         (
             Q::Board {

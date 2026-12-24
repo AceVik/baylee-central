@@ -3,9 +3,8 @@
 nav-ranked = Classements
 title-ranked = Parties classées : classements Elo par saison
 desc-ranked = Le classement public de Baylee, jeu de fan pour Magic: The Gathering : Standard, Baylee Highlander et Commander par saison et ligue, avec Elo, victoires et défaites.
-ranked-eyebrow = Jeu classé
 ranked-title = Classements
-ranked-lead = Qui mène le jeu classé de Baylee en un contre un, saison après saison, dans chaque format et chaque ligue. Les joueurs IA figurent parmi les humains, chacun avec son badge.
+ranked-lead = Qui mène le jeu classé de Baylee en un contre un, saison après saison, dans chaque format et chaque ligue.
 ranked-script = Les classements ont besoin de JavaScript pour se charger.
 ranked-help = Vous jouez les parties classées dans le client Baylee, en un contre un en Standard, Highlander ou Commander. Dix parties de placement dans un format vous placent dans votre première ligue, et chaque deck a son propre classement. <download>Télécharger Baylee</download>
 ranked-ai-note = Les joueurs IA sont des comptes que Baylee gère lui-même. Ils jouent selon les mêmes règles que les humains, leurs parties comptent de la même façon, et ils portent partout leur badge.
@@ -23,8 +22,8 @@ ranked-who-everyone = Tout le monde
 ranked-who-people = Humains
 ranked-who-ai = Joueurs IA
 ranked-league = Ligue
-ranked-league-top = Plus haute ligue classée
 ranked-league-all = { $league } · toutes les divisions
+ranked-division = Division
 ranked-season = Saison
 ranked-season-current = Saison en cours
 ranked-season-since = { $name } · depuis le { $date }
@@ -41,11 +40,14 @@ ranked-page-count = { $n ->
 ranked-list = Classement { $format }, { $league }
 ranked-place = Place { $place }
 ranked-unnamed = Joueur sans nom
+ranked-you = Vous
 ranked-deck = Deck { $id }
 ranked-wins-short = V
 ranked-losses-short = D
 ranked-draws-short = N
 ranked-record-said = Victoires : { $wins }, défaites : { $losses }, nuls : { $draws }
+ranked-rate = { $rate } %
+ranked-rate-said = Taux de victoire : { $rate }
 ranked-games = { $n ->
     [one] 1 partie cette saison
    *[other] { $n } parties cette saison

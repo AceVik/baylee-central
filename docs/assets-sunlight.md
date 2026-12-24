@@ -173,3 +173,24 @@ Two pictures are new on the start page:
 | `world-960.webp` | 93554 | `0861ff5de970fcce562a2345ca3ff889ad356370cd9e785962fa2492653665b3` |
 | `world-1200.avif` | 79263 | `2fc8a07b9b44aa7b390111529a8fd3b733ab446926ca403731cb69dd901961f4` |
 | `world-1600.avif` | 112051 | `e8f073050be584eae1547e549f3e7971aa572651e5c105c8c2e996f363eb8b34` |
+
+## The emblems of the leaderboards' bar — 24 December 2026
+
+`assets/img/rank-emblems-player.webp` and `assets/img/rank-emblems-deck.webp`
+(1056 × 96, eleven squares of 96 px from Paper to Champion) are the project's
+own rank badges as the site already serves them, side by side and small: from
+`assets/ranks/player/` and `assets/ranks/deck/` the files `papier`, `holz`,
+`eisen`, `bronze`, `silber`, `gold`, `platin`, `diamant`, `master`,
+`grandmaster` and `champion` (`.png`). Nothing was drawn anew; the badges'
+provenance is Baylee's `art/baylee/ranks/README.md`. Per ladder:
+
+```sh
+# each input: [n:v]format=rgba,premultiply=inplace=1,scale=96:96:flags=lanczos,unpremultiply=inplace=1[sn]
+ffmpeg -i papier.png … -i champion.png -filter_complex "…;[s0]…[s10]hstack=inputs=11" -frames:v 1 strip.png
+cwebp -q 86 -alpha_q 90 -m 6 strip.png -o rank-emblems-LADDER.webp
+```
+
+| File | SHA-256 |
+| --- | --- |
+| `rank-emblems-player.webp` | `3d887a695782b460754d3e97792ca38885003671ca47dcb644f5a46324ea800b` |
+| `rank-emblems-deck.webp` | `6284a2d4961135c2c64ad5afa8979c6a5ace4f7a51994a7a544fb90e336d3e16` |
