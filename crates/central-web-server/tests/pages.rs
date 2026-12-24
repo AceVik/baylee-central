@@ -1796,18 +1796,20 @@ async fn the_figures_are_shown_only_while_a_source_reports_them() {
     // the strip adds up what the four reporting gateways say, each group
     // a short label and its figures, each figure its glyph and number with
     // its name for a screen reader
-    for (label, figures) in [
-        ("Spieler", &["44", "34", "9"][..]),
-        ("Partien", &["12", "4"][..]),
-        ("Konten", &["1.180", "54"][..]),
-        ("Aufrufe", &["48.213"][..]),
+    // (the last two stand beside the gateways too, for a phone, whose strip
+    // leaves them out)
+    for (label, figures, times) in [
+        ("Spieler", &["44", "34", "9"][..], 1),
+        ("Partien", &["12", "4"][..], 1),
+        ("Konten", &["1.180", "54"][..], 2),
+        ("Aufrufe", &["48.213"][..], 2),
     ] {
         assert_eq!(
             count(
                 &home,
                 &format!("<span class=\"strip-label\">{label}</span>")
             ),
-            1,
+            times,
             "{label}"
         );
         for figure in figures {
@@ -1816,7 +1818,7 @@ async fn the_figures_are_shown_only_while_a_source_reports_them() {
                     &home,
                     &format!("<span>{figure}</span><span class=\"visually-hidden\">")
                 ),
-                1,
+                times,
                 "{label}: {figure}"
             );
         }
@@ -1827,7 +1829,7 @@ async fn the_figures_are_shown_only_while_a_source_reports_them() {
             &home,
             "Σ</span>1.234<span class=\"visually-hidden\"> insgesamt</span>"
         ),
-        1
+        2
     );
     // the gateways online, of all that are listed
     assert_eq!(
@@ -1916,7 +1918,19 @@ async fn the_strip_has_a_cell_for_each_reported_group_and_nothing_of_github() {
             + usize::from(live)
             + usize::from(counted)
             + usize::from(views);
-        assert_eq!(count(strip, "class=\"strip-cell\""), cells, "{silent:04b}");
+        assert_eq!(count(strip, "class=\"strip-cell"), cells, "{silent:04b}");
+        // what a phone's one line leaves out stands beside the gateways
+        let later = usize::from(counted) + usize::from(views);
+        assert_eq!(count(strip, "class=\"strip-cell is-later\""), later);
+        assert_eq!(
+            count(&home, "class=\"strip-cell is-later\""),
+            2 * later,
+            "{silent:04b}"
+        );
+        assert_eq!(
+            count(&home, "class=\"strip-list strip-rest\""),
+            usize::from(later > 0)
+        );
         assert!(
             strip.contains(&format!("data-count=\"{cells}\"")),
             "{silent:04b}"
@@ -1981,7 +1995,7 @@ async fn page_views_are_shown_and_told_only_where_they_are_counted() {
             &home,
             "<span class=\"strip-label\">Aufrufe</span></dt><dd translate=\"no\" class=\"num\"><span class=\"strip-fig\">"
         ),
-        1
+        2
     );
     assert!(home.contains("<span>48.213</span><span class=\"visually-hidden\"> Aufrufe</span>"));
     assert!(home.contains("Seitenaufrufe seit 1. November 2026"));
@@ -1991,7 +2005,7 @@ async fn page_views_are_shown_and_told_only_where_they_are_counted() {
             &english,
             "<span class=\"strip-label\">Views</span></dt><dd translate=\"no\" class=\"num\"><span class=\"strip-fig\">"
         ),
-        1
+        2
     );
     let (_, _, privacy) = get(&counted, "/de/privacy", &[]).await;
     assert_eq!(count(&privacy, "id=\"views\""), 1);

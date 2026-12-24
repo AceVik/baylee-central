@@ -60,7 +60,8 @@ fn the_pages_the_list_and_the_files_agree() {
     for entry in fs::read_dir(here("assets/img")).expect("the folder") {
         let name = entry.expect("an entry").file_name();
         let name = name.to_string_lossy().into_owned();
-        let kept = ["icon-", "qr-", "og.jpg", "memorial"];
+        // the leagues' emblems are a strip of the badges, drawn at one size
+        let kept = ["icon-", "qr-", "og.jpg", "memorial", "rank-emblems-"];
         assert!(
             made.contains(&name) || kept.iter().any(|kept| name.starts_with(kept)),
             "{name}"

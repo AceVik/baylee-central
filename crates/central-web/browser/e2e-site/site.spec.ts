@@ -50,36 +50,35 @@ for (const lang of LANGS) {
   }
 }
 
-test("no page needs sideways scrolling from 320 to 2560 px, portrait or landscape", async ({ page }, info) => {
-  onlyDesktop(info, "sets its own window sizes, so the project's size is irrelevant");
-  // every size loads every page, and a page now fades into the next
-  test.slow();
-  for (const width of WIDTHS) {
-    for (const height of [width < 1024 ? 812 : 900, 360]) {
+// a test for each size of the window, so that each has its own time and they
+// run beside each other: a size loads every page
+for (const width of WIDTHS) {
+  for (const height of [width < 1024 ? 812 : 900, 360]) {
+    test(`no page needs sideways scrolling at ${width}×${height}`, async ({ page }, info) => {
+      onlyDesktop(info, "sets its own window size, so the project's size is irrelevant");
       await page.setViewportSize({ width, height });
       for (const slug of PAGES) {
         await page.goto(`/en/${slug}`);
         const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-        expect(wide, `${slug} at ${width}×${height}`).toBeLessThanOrEqual(0);
+        expect(wide, slug).toBeLessThanOrEqual(0);
       }
-    }
+    });
   }
-});
+}
 
-test("nor while signed in, where the bar names the account", async ({ page }, info) => {
-  onlyDesktop(info, "sets its own window sizes, so the project's size is irrelevant");
-  test.slow();
-  await page.addInitScript(() => localStorage.setItem("baylee-central-session", JSON.stringify({ expiresAt: 4_102_444_800 })));
-  for (const width of [375, 1440]) {
+for (const width of [375, 1440]) {
+  test(`nor while signed in at ${width} px, where the bar names the account`, async ({ page }, info) => {
+    onlyDesktop(info, "sets its own window size, so the project's size is irrelevant");
+    await page.addInitScript(() => localStorage.setItem("baylee-central-session", JSON.stringify({ expiresAt: 4_102_444_800 })));
     await page.setViewportSize({ width, height: width < 1024 ? 812 : 900 });
     for (const slug of ["", "download", "account", "account/chat"]) {
       await page.goto(`/en/${slug}`);
       await expect(page.locator("a.nav-account")).toHaveAttribute("href", "/en/account");
       const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-      expect(wide, `${slug} at ${width}`).toBeLessThanOrEqual(0);
+      expect(wide, slug).toBeLessThanOrEqual(0);
     }
-  }
-});
+  });
+}
 
 test("the skip link comes first and moves to the content", async ({ page }) => {
   await page.goto("/en/download");
