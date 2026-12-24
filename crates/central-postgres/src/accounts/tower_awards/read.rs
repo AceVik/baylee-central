@@ -81,8 +81,12 @@ impl AccountStore {
 /// game client never restored does not stop them: an account that has only
 /// used the website reads its zero totals and empty history, and its
 /// download completes (`docs/tower-echoes.md`). Deliveries still need a
-/// restored account (`write.rs`).
-async fn caller(db: &impl ConnectionTrait, session: Session<'_>) -> Result<Uuid, Error> {
+/// restored account (`write.rs`). The awards (`profiles.rs`) are read for
+/// the same callers.
+pub(in crate::accounts) async fn caller(
+    db: &impl ConnectionTrait,
+    session: Session<'_>,
+) -> Result<Uuid, Error> {
     let row = db
         .query_one_raw(statement(
             "SELECT a.id FROM central_identity.accounts a JOIN central_identity.sessions s

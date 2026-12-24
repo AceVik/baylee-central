@@ -3,6 +3,7 @@ use super::{AccountStore, DatabaseConnection, Error, ServerKeys, Token, enroll, 
 use central_api::advent::{self as api, Request as Q, Response as A};
 use sea_orm::{ConnectionTrait, DbBackend, Statement, prelude::Uuid};
 
+mod award;
 mod bughunter;
 mod calendar;
 #[path = "../advent_material.rs"]
@@ -110,6 +111,7 @@ pub(super) async fn run(store: &AccountStore, db: &DatabaseConnection, keys: &Se
     material::provision(db, YEAR).await;
     let (sleeve, mat) = calendar::run(&fixture).await;
     presentation::run(&fixture, sleeve, mat, keys).await;
+    award::run(&fixture, keys).await;
     for player in [fixture.alice, fixture.bob, fixture.observer] {
         db.execute_raw(Statement::from_sql_and_values(
             DbBackend::Postgres,

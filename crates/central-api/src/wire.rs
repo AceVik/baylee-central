@@ -831,8 +831,20 @@ pub enum Request {
     ExportProfileDetails,
     /// Read a player's own ranked standings and permanent badge progress across
     /// Ranked, Challenges, Legacy Tower and Tower Echoes in one round-trip.
-    /// Answered with [`Response::OwnBadges`].
+    /// Answered with [`Response::OwnBadges`]. The website before
+    /// [`Request::OwnAwards`] asks it; its answer stays as it is.
     OwnBadges,
+    /// Everything the signed-in player has earned, sorted for display, for
+    /// the website and the game client (`docs/web-accounts.md` §"Awards").
+    /// Answered with [`Response::OwnAwards`].
+    OwnAwards {},
+    /// Another player's name, picture and awards, without authentication
+    /// and exactly where [`Request::PublicProfile`] answers. Answered with
+    /// [`Response::PlayerAwards`].
+    PlayerAwards {
+        /// Canonical `Name#tag` handle.
+        handle: String,
+    },
     /// Read a public player profile at `/{lang}/player/{Name}-{tag}` without
     /// authentication. Returns `Rejected` when disabled or unknown.
     /// Answered with [`Response::PublicProfile`].
@@ -1474,6 +1486,16 @@ pub enum Response {
         /// Public display identity, picture key, ranked stats and badges.
         profile: Box<crate::profile::PublicProfile>,
     },
+    /// The signed-in player's standings, distinctions and medals.
+    OwnAwards {
+        /// Sorted for display.
+        awards: Box<crate::awards::Awards>,
+    },
+    /// A player with a public profile, with everything earned.
+    PlayerAwards {
+        /// Public display identity and awards.
+        player: Box<crate::awards::PlayerAwards>,
+    },
     /// Public capability-scoped preview for a friend invite code.
     FriendInviteInfo {
         /// Inviter summary, status, expiry and registration-open metadata.
@@ -1490,6 +1512,7 @@ impl Response {
         match self {
             Self::Ranked { response } => response.omit_ai(),
             Self::PublicProfile { profile } => profile.ai = None,
+            Self::PlayerAwards { player } => player.ai = None,
             Self::AdventHost { .. }
             | Self::Advent { .. }
             | Self::Assistant { .. }
@@ -1563,6 +1586,7 @@ impl Response {
             | Self::MyPictureReports { .. }
             | Self::ProfileDetails { .. }
             | Self::OwnBadges { .. }
+            | Self::OwnAwards { .. }
             | Self::FriendInviteInfo { .. } => {}
         }
     }

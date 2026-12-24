@@ -2,8 +2,12 @@
 //! §"Display name and tag"): the tag a registered account draws, the name it
 //! chooses and the name and tag the bridge carries from the official gateway.
 use super::{AccountStore, Error, Session, Token, statement};
-use central_api::profile::{
-    self, ProfileDetails, PublicBadges, PublicPicture, PublicProfile, REGISTERED_TAG_FLOOR,
+use central_api::{
+    awards::{Awards, PlayerAwards},
+    profile::{
+        self, ProfileDetails, PublicBadges, PublicPicture, PublicProfile, REGISTERED_TAG_FLOOR,
+    },
+    ranked::ai::AiBadge,
 };
 use sea_orm::{
     ConnectionTrait, DatabaseTransaction, QueryResult, SqlErr, Statement, TransactionTrait,
@@ -362,6 +366,19 @@ impl AccountStore {
         Ok(badges)
     }
 
+    /// Everything the account behind `session` has earned, in display order.
+    ///
+    /// # Errors
+    /// `Rejected` without a live session of the website or the game client;
+    /// storage failure.
+    pub async fn own_awards(&self, session: Session<'_>) -> Result<Awards, Error> {
+        let tx = self.db.begin().await.map_err(|_| Error::Unavailable)?;
+        let account = super::tower_awards::caller(&tx, session).await?;
+        let awards = collect_awards(&tx, account).await?;
+        tx.commit().await.map_err(|_| Error::Unavailable)?;
+        Ok(awards)
+    }
+
     /// Public showcase for a player handle (`Name#tag` or `Name-tag`), served
     /// when `public_profile = true`. Private or missing handles both return
     /// `Rejected` so opt-out is indistinguishable from absence.
@@ -370,53 +387,92 @@ impl AccountStore {
     /// `Rejected` for invalid handle, private profile, or unknown account;
     /// storage failure.
     pub async fn public_profile(&self, raw_handle: &str) -> Result<PublicProfile, Error> {
-        let (name, tag) = profile::parse_handle(raw_handle)?;
-        let tag_num = wire_tag(tag)?;
         let tx = self.db.begin().await.map_err(|_| Error::Unavailable)?;
-        let row = tx
-            .query_one_raw(statement(
-                "SELECT id, display_name, tag FROM central_identity.accounts
-                 WHERE display_name = $1 AND tag = $2
-                 AND credential IS NOT NULL AND public_profile",
-                vec![name.into(), tag_num.into()],
-            ))
-            .await
-            .map_err(|_| Error::Unavailable)?
-            .ok_or(Error::Rejected)?;
-        let account: Uuid = row.try_get("", "id").map_err(|_| Error::Unavailable)?;
-        let (display_name, tag) = columns(&row)?;
-        let (Some(display_name), Some(tag)) = (display_name, tag) else {
-            return Err(Error::Rejected);
-        };
-        let pic = tx
-            .query_one_raw(statement(
-                "SELECT key, sequence IS NOT NULL AS moving
-                 FROM central_identity.pictures WHERE account_id = $1",
-                vec![account.into()],
-            ))
-            .await
-            .map_err(|_| Error::Unavailable)?;
-        let picture = pic
-            .map(|p| {
-                let bytes: Vec<u8> = p.try_get("", "key").map_err(|_| Error::Unavailable)?;
-                let key = <[u8; 16]>::try_from(bytes).map_err(|_| Error::Unavailable)?;
-                Ok::<_, Error>(PublicPicture {
-                    key,
-                    moving: p.try_get("", "moving").map_err(|_| Error::Unavailable)?,
-                })
-            })
-            .transpose()?;
-        let badges = collect_badges(&tx, account).await?;
-        let ai = super::ai::badge(&tx, account).await?;
+        let shown = shown(&tx, raw_handle).await?;
+        let badges = collect_badges(&tx, shown.account).await?;
         tx.commit().await.map_err(|_| Error::Unavailable)?;
         Ok(PublicProfile {
-            display_name,
-            tag,
-            picture,
+            display_name: shown.display_name,
+            tag: shown.tag,
+            picture: shown.picture,
             badges,
-            ai,
+            ai: shown.ai,
         })
     }
+
+    /// [`Self::public_profile`] with the awards in display order, for whom
+    /// and under the conditions it answers.
+    ///
+    /// # Errors
+    /// As [`Self::public_profile`].
+    pub async fn player_awards(&self, raw_handle: &str) -> Result<PlayerAwards, Error> {
+        let tx = self.db.begin().await.map_err(|_| Error::Unavailable)?;
+        let shown = shown(&tx, raw_handle).await?;
+        let awards = collect_awards(&tx, shown.account).await?;
+        tx.commit().await.map_err(|_| Error::Unavailable)?;
+        Ok(PlayerAwards {
+            display_name: shown.display_name,
+            tag: shown.tag,
+            picture: shown.picture,
+            ai: shown.ai,
+            awards,
+        })
+    }
+}
+
+/// Who a public profile shows, before what they earned.
+struct Shown {
+    account: Uuid,
+    display_name: String,
+    tag: u32,
+    picture: Option<PublicPicture>,
+    ai: Option<AiBadge>,
+}
+
+/// The account behind `raw_handle`, only while its profile is public.
+async fn shown(tx: &DatabaseTransaction, raw_handle: &str) -> Result<Shown, Error> {
+    let (name, tag) = profile::parse_handle(raw_handle)?;
+    let tag_num = wire_tag(tag)?;
+    let row = tx
+        .query_one_raw(statement(
+            "SELECT id, display_name, tag FROM central_identity.accounts
+             WHERE display_name = $1 AND tag = $2
+             AND credential IS NOT NULL AND public_profile",
+            vec![name.into(), tag_num.into()],
+        ))
+        .await
+        .map_err(|_| Error::Unavailable)?
+        .ok_or(Error::Rejected)?;
+    let account: Uuid = row.try_get("", "id").map_err(|_| Error::Unavailable)?;
+    let (display_name, tag) = columns(&row)?;
+    let (Some(display_name), Some(tag)) = (display_name, tag) else {
+        return Err(Error::Rejected);
+    };
+    let pic = tx
+        .query_one_raw(statement(
+            "SELECT key, sequence IS NOT NULL AS moving
+             FROM central_identity.pictures WHERE account_id = $1",
+            vec![account.into()],
+        ))
+        .await
+        .map_err(|_| Error::Unavailable)?;
+    let picture = pic
+        .map(|p| {
+            let bytes: Vec<u8> = p.try_get("", "key").map_err(|_| Error::Unavailable)?;
+            let key = <[u8; 16]>::try_from(bytes).map_err(|_| Error::Unavailable)?;
+            Ok::<_, Error>(PublicPicture {
+                key,
+                moving: p.try_get("", "moving").map_err(|_| Error::Unavailable)?,
+            })
+        })
+        .transpose()?;
+    Ok(Shown {
+        account,
+        display_name,
+        tag,
+        picture,
+        ai: super::ai::badge(tx, account).await?,
+    })
 }
 
 async fn read_profile_details(
@@ -463,6 +519,8 @@ async fn read_profile_details(
     })
 }
 
+/// Not for a read-only transaction: the day's first reader of a ranked
+/// season publishes its Champion places (`ranked/boards/publication.rs`).
 async fn collect_badges(tx: &DatabaseTransaction, account: Uuid) -> Result<PublicBadges, Error> {
     let (ranked_season, ranked_standings, ranked_awards) =
         super::ranked::boards::account_ranked_badges(tx, account).await?;
@@ -487,6 +545,13 @@ async fn collect_badges(tx: &DatabaseTransaction, account: Uuid) -> Result<Publi
         echoes_badges,
         social_badges,
     })
+}
+
+/// [`collect_badges`] and the complete Advent years, in display order.
+async fn collect_awards(tx: &DatabaseTransaction, account: Uuid) -> Result<Awards, Error> {
+    let badges = collect_badges(tx, account).await?;
+    let advent_years = super::advent::complete_years(tx, account).await?;
+    Ok(Awards::new(badges, advent_years))
 }
 
 /// What one write with one tag came to.

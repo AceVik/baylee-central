@@ -413,23 +413,12 @@ impl SocialBadgeKind {
     /// Evaluates a verified count into a tiered [`SocialBadge`].
     #[must_use]
     pub fn progress(self, count: u32) -> SocialBadge {
-        let tiers = [
-            crate::challenges::Tier::Bronze,
-            crate::challenges::Tier::Silver,
-            crate::challenges::Tier::Gold,
-            crate::challenges::Tier::Platinum,
-            crate::challenges::Tier::Obsidian,
-        ];
-        let thresholds = self.thresholds();
-        let reached = thresholds
-            .iter()
-            .take_while(|&&target| count >= target)
-            .count();
+        let (tier, next) = crate::challenges::Tier::reached(count, self.thresholds());
         SocialBadge {
             kind: self,
             count,
-            tier: reached.checked_sub(1).map(|idx| tiers[idx]),
-            next: thresholds.get(reached).copied(),
+            tier,
+            next,
         }
     }
 }

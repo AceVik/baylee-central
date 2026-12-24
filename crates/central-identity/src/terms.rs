@@ -412,7 +412,11 @@ mod tests {
             Request::RefreshSession,
             Request::ProfileDetails,
             Request::OwnBadges,
+            Request::OwnAwards {},
             Request::PublicProfile {
+                handle: "Synthetic-0001".into(),
+            },
+            Request::PlayerAwards {
                 handle: "Synthetic-0001".into(),
             },
             Request::SendRecoveryBackupMail {

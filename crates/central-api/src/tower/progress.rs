@@ -239,23 +239,12 @@ impl BadgeKind {
     /// Project an authoritative deduplicated count for either interface.
     #[must_use]
     pub fn progress(self, count: u32) -> Badge {
-        let tiers = [
-            Tier::Bronze,
-            Tier::Silver,
-            Tier::Gold,
-            Tier::Platinum,
-            Tier::Obsidian,
-        ];
-        let targets = self.thresholds();
-        let reached = targets
-            .iter()
-            .take_while(|&&target| count >= target)
-            .count();
+        let (tier, next) = Tier::reached(count, &self.thresholds());
         Badge {
             kind: self,
             count,
-            tier: reached.checked_sub(1).map(|i| tiers[i]),
-            next: targets.get(reached).copied(),
+            tier,
+            next,
         }
     }
 }

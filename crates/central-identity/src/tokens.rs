@@ -167,7 +167,9 @@ pub const fn credential_operation(request: &Request) -> bool {
         | Request::SetProfileDetails { .. }
         | Request::ExportProfileDetails
         | Request::OwnBadges
+        | Request::OwnAwards {}
         | Request::PublicProfile { .. }
+        | Request::PlayerAwards { .. }
         | Request::FriendInviteInfo { .. }
         | Request::SendRecoveryBackupMail { .. }
         | Request::AccountExport
