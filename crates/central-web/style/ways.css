@@ -52,6 +52,22 @@
   grid-column: span 2;
 }
 
+/* three cards of words under the two pictures, until a release has Android's
+   package: a third of the row each */
+@media (min-width: 1100px) {
+  .ways.is-news.is-odd {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .ways.is-news.is-odd > li {
+    grid-column: span 2;
+  }
+
+  .ways.is-news.is-odd > .has-art {
+    grid-column: span 3;
+  }
+}
+
 .way-body {
   display: flex;
   flex: 1;
@@ -107,34 +123,6 @@
   object-fit: cover;
 }
 
-.feat-head {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.feat-icon {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 2.35rem;
-  height: 2.35rem;
-  border: 1px solid var(--edge-soft);
-  border-radius: 10px;
-  background: var(--violet-soft);
-  color: var(--violet);
-  transition:
-    box-shadow var(--dur-slow) ease,
-    color var(--dur-slow) ease,
-    border-color var(--dur-slow) ease;
-}
-
-.feat-icon .icon {
-  width: 1.2rem;
-  height: 1.2rem;
-}
-
 /* the icon of the card under the pointer takes the gold light */
 .ways > li:hover .feat-icon {
   border-color: var(--gold);
@@ -142,7 +130,7 @@
   box-shadow: 0 0 1.1rem -0.2rem color-mix(in srgb, var(--gold) 55%, transparent);
 }
 
-@media (max-width: 1100px) {
+@media (max-width: 1099.98px) {
   .ways,
   .ways.is-news {
     grid-template-columns: repeat(2, minmax(0, 1fr));

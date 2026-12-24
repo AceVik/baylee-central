@@ -55,14 +55,8 @@ pub const DUEL_STILL: Shot = Shot {
 pub const LOG: Shot = shot("game-log", words::shot_log_alt, true);
 /// Four seats around the battlefield.
 pub const RING: Shot = shot("table-ring", words::shot_ring_alt, true);
-/// The lobby.
-pub const LOBBY: Shot = shot("lobby", words::shot_lobby_alt, false);
-/// A hosted room.
-pub const ROOM: Shot = shot("room", words::shot_room_alt, false);
 /// The deck builder.
 pub const DECK_BUILDER: Shot = shot("deck-builder", words::shot_builder_alt, true);
-/// Ranked play: two players line up.
-pub const RANKED: Shot = shot("ranked", words::shot_ranked_alt, false);
 /// Sleeves and playmats, in designs made for the recording.
 pub const SLEEVES: Shot = Shot {
     note: Some(words::shot_sleeves_note),
@@ -91,12 +85,10 @@ pub const HERO: Place = &[&TABLE, &DUEL_STILL];
 pub type Framed = &'static [(&'static Shot, fn(Lang) -> Vec<words::Piece>)];
 
 /// The start page's gallery, "Inside the game".
-pub const GALLERY: [Framed; 6] = [
+pub const GALLERY: [Framed; 4] = [
     &[(&COMBAT, words::shot_combat), (&DUEL, words::shot_duel)],
     &[(&ADVENTURE, words::shot_adventure), (&LOG, words::shot_log)],
     &[(&RING, words::shot_ring)],
-    &[(&RANKED, words::shot_ranked), (&LOBBY, words::shot_lobby)],
-    &[(&ROOM, words::shot_room)],
     &[(&DECK_BUILDER, words::shot_builder)],
 ];
 
@@ -109,7 +101,6 @@ pub fn features(part: &str) -> &'static [Place] {
         "table" => &[&[&COMBAT, &DUEL], &[&ENTRANCE], &[&SLEEVES]],
         "rules" => &[&[&LOG]],
         "decks" => &[&[&DECK_BUILDER]],
-        "ranked" => &[&[&RANKED]],
         _ => &[],
     }
 }

@@ -134,7 +134,7 @@ pub(super) fn android<'a>(cx: &Context<'a>) -> Option<Android<'a>> {
 }
 
 /// Whether there is a file for Android to download.
-fn android_offered(cx: &Context<'_>) -> bool {
+pub(super) fn android_offered(cx: &Context<'_>) -> bool {
     android(cx).and_then(Android::offer).is_some()
 }
 

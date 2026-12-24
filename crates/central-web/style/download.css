@@ -415,31 +415,6 @@
   }
 }
 
-/* a list with gold points, as the old site set its plain lists */
-.plain {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.plain li {
-  position: relative;
-  margin: 0 0 0.7em;
-  padding-left: 1.2em;
-}
-
-.plain li::before {
-  content: "";
-  position: absolute;
-  top: 0.62em;
-  left: 0;
-  width: 0.45em;
-  height: 0.45em;
-  border-radius: 50%;
-  background: var(--gold);
-  box-shadow: 0 0 0 3px var(--violet-soft);
-}
-
 #install .two-col {
   align-items: stretch;
   gap: var(--space-4);

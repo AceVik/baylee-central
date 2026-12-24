@@ -577,10 +577,11 @@ async fn android_is_offered_with_the_release_that_has_it() {
         let card = format!("href=\"/{code}/download#android-arm64\"");
         assert_eq!(
             count(&home, &card),
-            2,
-            "{code}: the menu and the line below"
+            3,
+            "{code}: the menu, the line below and what is new"
         );
         assert!(home.contains(words::dl_android_link(lang)));
+        assert!(home.contains(words::new_android_title(lang)));
         let (_, _, page) = get(&app, &format!("/{code}/download"), &[]).await;
         assert!(page.contains("id=\"android-arm64\""), "{code}");
         assert!(page.contains(apk) && page.contains(hint), "{code}");
@@ -3135,7 +3136,8 @@ async fn the_player_profile_page_renders_with_clean_url() {
         let (status, _, html) = get(&app, path, &[]).await;
         assert_eq!(status, StatusCode::OK, "{path}");
         assert!(html.contains("class=\"nav-progress\""), "{path}");
-        assert!(html.contains("name=\"baylee-ranks\""), "{path}");
+        // the renderer of badges and frames comes with this page
+        assert!(html.contains("src=\"/assets/badges."), "{path}");
         assert!(html.contains("PlayerProfile"), "{path}");
         assert!(!html.contains("(Quellcode einsehbar)"), "{path}");
     }

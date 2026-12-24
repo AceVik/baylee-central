@@ -845,3 +845,61 @@ h2.count {
   border-radius: var(--radius-md);
   box-shadow: var(--shadow);
 }
+
+/* a card's sign and title side by side, on every page with cards */
+.feat-head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.feat-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.35rem;
+  height: 2.35rem;
+  border: 1px solid var(--edge-soft);
+  border-radius: 10px;
+  background: var(--violet-soft);
+  color: var(--violet);
+  transition:
+    box-shadow var(--dur-slow) ease,
+    color var(--dur-slow) ease,
+    border-color var(--dur-slow) ease;
+}
+
+.feat-icon .icon {
+  width: 1.2rem;
+  height: 1.2rem;
+}
+
+/* a list with gold points, as the old site set its plain lists */
+.plain {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plain li {
+  position: relative;
+  margin: 0 0 0.7em;
+  padding-left: 1.2em;
+}
+
+.plain li::before {
+  content: "";
+  position: absolute;
+  top: 0.62em;
+  left: 0;
+  width: 0.45em;
+  height: 0.45em;
+  border-radius: 50%;
+  background: var(--gold);
+  box-shadow: 0 0 0 3px var(--violet-soft);
+}
+
+.ok {
+  color: var(--ok);
+}

@@ -222,7 +222,10 @@ fn the_news_show_the_tavern_and_the_book() {
     for lang in Lang::ALL {
         let html = start_page(lang, &Assets::default());
         let band = part(&html, "id=\"new\"", "</section>");
-        assert_eq!(band.matches("<li ").count(), 6, "{band}");
+        // no release here has Android's package, so its card is not there
+        assert_eq!(band.matches("<li ").count(), 5, "{band}");
+        assert!(band.contains("is-news is-odd"), "{band}");
+        assert!(!band.contains(words::new_android_title(lang)), "{band}");
         let pictures: Vec<&str> = band
             .match_indices("<img")
             .map(|(at, _)| img(&band[at..]))
@@ -414,8 +417,6 @@ fn a_place_takes_its_new_recording_as_soon_as_the_build_has_it() {
         "table-duel",
         "game-log",
         "table-ring",
-        "lobby",
-        "room",
         "deck-builder",
         "adventure",
         "table-entrance",
@@ -434,14 +435,7 @@ fn a_place_takes_its_new_recording_as_soon_as_the_build_has_it() {
     let html = start_page(Lang::En, &now);
     assert_eq!(
         gallery(&html),
-        [
-            "table-duel",
-            "adventure",
-            "table-ring",
-            "lobby",
-            "room",
-            "deck-builder"
-        ]
+        ["table-duel", "adventure", "table-ring", "deck-builder"]
     );
     let page = features_page(&now);
     assert_eq!(
@@ -461,19 +455,12 @@ fn a_place_takes_its_new_recording_as_soon_as_the_build_has_it() {
     );
 
     let mut later = today.to_vec();
-    later.extend(["combat", "ranked", "sleeves-playmats"]);
+    later.extend(["combat", "sleeves-playmats"]);
     let later = build_with(&later);
     let html = start_page(Lang::En, &later);
     assert_eq!(
         gallery(&html),
-        [
-            "combat",
-            "adventure",
-            "table-ring",
-            "ranked",
-            "room",
-            "deck-builder"
-        ]
+        ["combat", "adventure", "table-ring", "deck-builder"]
     );
     let band = part(&html, "id=\"screens\"", "</section>");
     assert!(band.contains(words::shot_combat_alt(Lang::En)), "{band}");
@@ -486,10 +473,6 @@ fn a_place_takes_its_new_recording_as_soon_as_the_build_has_it() {
             "/assets/media/shot-table-entrance-1200.webp",
             "/assets/media/shot-sleeves-playmats-1200.webp"
         ]
-    );
-    assert_eq!(
-        pictures_of(&page, "ranked"),
-        ["/assets/media/shot-ranked-1200.webp"]
     );
 }
 
@@ -512,13 +495,8 @@ fn the_example_designs_are_called_examples_wherever_they_are_shown() {
 /// where it shows card images.
 #[test]
 fn the_features_page_s_recordings_keep_the_rules() {
-    let page = features_page(&build_with(&[
-        "combat",
-        "deck-builder",
-        "ranked",
-        "sleeves-playmats",
-    ]));
-    for (name, credited) in [("table", 1), ("decks", 1), ("ranked", 0)] {
+    let page = features_page(&build_with(&["combat", "deck-builder", "sleeves-playmats"]));
+    for (name, credited) in [("table", 1), ("decks", 1)] {
         let section = part_of(&page, &format!("id=\"features-{name}\""), "</section>");
         assert_eq!(
             section.matches(words::shots_credit(Lang::En)).count(),

@@ -28,18 +28,12 @@ shot-log-alt = Un duello con il registro di gioco aperto: gli attacchi e i blocc
 shot-log = <b>Il registro di gioco</b> annota ogni passaggio come una chat. Il nome di una carta apre la sua anteprima.
 shot-ring-alt = Un tavolo da quattro posti disposti ad anello
 shot-ring = <b>Tavoli fino a otto posti</b> che si dispongono da soli attorno al campo di battaglia.
-shot-lobby-alt = La lobby: il gioco classificato, la sfida giornaliera e quella settimanale, e due tavoli aperti
-shot-lobby = <b>La lobby:</b> tavoli aperti, amici, inviti e una chat con crittografia end-to-end.
-shot-room-alt = Una stanza con due persone e due sedie vuote per l'IA o un modello linguistico
-shot-room = <b>Un posto per tutti:</b> persone, l'IA della casa al livello che scegli, o un modello linguistico.
 shot-builder-alt = Il deck builder: una ricerca porta a Serra Angel, la carta entra nel mazzo, e la curva di mana la segue
 shot-builder = <b>Il deck builder</b> cerca in tutte le carte mentre scrivi.
 shot-combat-alt = Un combattimento al tavolo 3D di Baylee: quattro angeli attaccano, i draghi ne bloccano tre, e un drago cade
 shot-combat = <b>Il combattimento:</b> ogni attacco e ogni blocco ha la sua linea.
-shot-ranked-alt = Due giocatori prima di una partita classificata, con lega, Elo e bilancio di ogni giocatore e di ogni mazzo
-shot-ranked = <b>Il gioco classificato:</b> uno contro uno, con un Elo proprio in ogni formato.
 about-eyebrow = Che cos'è
-about-title = Un motore di regole completo per Magic: The Gathering e un tavolo 3D chiaro
+about-title = Tutte le regole, un tavolo 3D chiaro
 about-engine = Priorità, pila, livelli, effetti di sostituzione, abilità innescate, azioni basate sullo stato e combattimento: il motore in Rust applica il regolamento completo e calcola le scelte legali esatte a ogni passaggio. Il client mostra solo quelle azioni valide.
 open-central = Baylee Central su GitHub
 
@@ -171,9 +165,7 @@ feature-seatsTitle = Fino a otto giocatori a un tavolo
 feature-seats = Duelli, tutti contro tutti e partite a squadre (come il 2 contro 2) fino a 8 posti. I compagni di squadra condividono i turni e possono mostrarsi a vicenda le carte in mano.
 shots-eyebrow = Al tavolo
 shots-title = Dentro il gioco
-shots-lead = Brevi registrazioni catturate direttamente dal client 3D con immagini delle
-    carte da Scryfall (© Wizards of the Coast), da duelli e tavoli da 4 giocatori fino alla lobby
-    cifrata e al deck builder.
+shots-lead = Brevi registrazioni prese direttamente dal client 3D, con immagini delle carte da Scryfall (© Wizards of the Coast).
 shots-credit = Immagini delle carte: Scryfall · © Wizards of the Coast
 shots-showLarge = Mostra in grande: { $title }
 shots-dialog = Schermata

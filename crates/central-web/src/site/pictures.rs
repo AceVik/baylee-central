@@ -136,6 +136,7 @@ impl Picture {
 
     /// The picture on a page: `sizes` is the width it is drawn at, `on` the
     /// class of the `picture` and of its `img`.
+    #[must_use]
     pub fn view(
         &self,
         assets: &Assets,

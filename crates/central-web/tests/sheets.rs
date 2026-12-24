@@ -34,8 +34,10 @@ fn bundles() -> BTreeMap<String, Vec<String>> {
         .collect()
 }
 
-/// The class names a stylesheet has rules for.
-fn classes(css: &str) -> BTreeSet<String> {
+/// The class names a stylesheet has rules for, and of those the ones with a
+/// rule of their own (`.name {`): a state or a place of a thing (`.card:hover
+/// .icon {`) does not draw it.
+fn classes(css: &str) -> (BTreeSet<String>, BTreeSet<String>) {
     let mut plain = String::new();
     let mut rest = css;
     while let Some(at) = rest.find("/*") {
@@ -44,6 +46,7 @@ fn classes(css: &str) -> BTreeSet<String> {
     }
     plain.push_str(rest);
     let mut found = BTreeSet::new();
+    let mut own = BTreeSet::new();
     // what stands before a `{` is a selector or an at-rule
     for piece in plain.split('{') {
         let selector = piece.rsplit(['}', ';']).next().unwrap_or("");
@@ -56,8 +59,17 @@ fn classes(css: &str) -> BTreeSet<String> {
                 found.insert(name);
             }
         }
+        for alone in selector.split(',') {
+            if let Some(name) = alone.trim().strip_prefix('.')
+                && name
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
+            {
+                own.insert(name.to_owned());
+            }
+        }
     }
-    found
+    (found, own)
 }
 
 /// Every page there is, with its sheet: the listed ones and those that are
@@ -109,12 +121,19 @@ fn every_page_s_sheet_is_a_bundle_and_every_file_is_in_one() {
 fn a_page_loads_the_rules_its_markup_needs() {
     let bundles = bundles();
     let mut homes: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    let mut drawn: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     for file in bundles.values().flatten() {
         let css = fs::read_to_string(styles().join(format!("{file}.css"))).expect(file);
-        for class in classes(&css) {
+        let (found, own) = classes(&css);
+        for class in found {
             homes.entry(class).or_default().insert(file.clone());
         }
+        for class in own {
+            drawn.entry(class).or_default().insert(file.clone());
+        }
     }
+    // where a class is drawn, else wherever it is spoken of
+    homes.extend(drawn);
     // a build with the recordings, so that their markup is there too
     let mut assets = Assets::default();
     for shot in [
@@ -122,8 +141,6 @@ fn a_page_loads_the_rules_its_markup_needs() {
         "combat",
         "adventure",
         "table-ring",
-        "ranked",
-        "room",
         "deck-builder",
         "game-log",
         "table-entrance",

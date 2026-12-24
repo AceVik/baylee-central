@@ -321,7 +321,7 @@ fn news(cx: &Context<'_>) -> impl IntoView + use<> {
     let more = |page: Page, part: &str| {
         vec![(format!("{}{part}", page.path(lang)), words::new_more(lang))]
     };
-    let cards = [
+    let mut cards = vec![
         Way {
             glyph: icons::HOUSE,
             title: words::new_tavern_title(lang),
@@ -357,22 +357,30 @@ fn news(cx: &Context<'_>) -> impl IntoView + use<> {
             links: more(Page::Features, "#features-formats"),
             art: None,
         },
-        Way {
+    ];
+    // said once there is a package to download, not before
+    let android = super::download::android_offered(cx);
+    if android {
+        cards.push(Way {
             glyph: icons::SMARTPHONE,
             title: words::new_android_title(lang),
             text: words::new_android(lang),
-            links: more(Page::Download, ""),
+            links: more(Page::Download, "#android-arm64"),
             art: None,
-        },
-    ]
-    .map(|card| way(cx, card))
-    .collect_view();
+        });
+    }
+    let list = if android {
+        "ways is-news stagger"
+    } else {
+        "ways is-news is-odd stagger"
+    };
+    let cards = cards.into_iter().map(|card| way(cx, card)).collect_view();
     view! {
         <section class="band" id="new" aria-labelledby="new-title">
             <div class="wrap">
                 {section_head(words::new_eyebrow(lang), words::new_title(lang), "new-title")}
                 <p class="lead">{words::new_lead(lang)}</p>
-                <ul class="ways is-news stagger">{cards}</ul>
+                <ul class=list>{cards}</ul>
             </div>
         </section>
     }
@@ -498,7 +506,7 @@ fn title_of(caption: &[crate::words::Piece]) -> String {
 /// near: the still (WebP), and its recording (a short AVIF that loops, a
 /// few hundred kB) for those who did not ask for less motion. On a phone
 /// the cards start a screen below the first, inside the browser's own
-/// lazy-loading reach, and six stills taken then delayed the painting.
+/// lazy-loading reach, and the stills taken then delayed the painting.
 /// Without script the `<noscript>` picture shows the still.
 fn screens(cx: &Context<'_>) -> Option<impl IntoView + use<>> {
     let lang = cx.lang;
@@ -508,7 +516,7 @@ fn screens(cx: &Context<'_>) -> Option<impl IntoView + use<>> {
         .filter_map(|place| place.iter().find(|(shot, _)| shot.made(assets)))
         .collect();
     let first = assets.url(&shown.first()?.0.poster(1200));
-    let sizes = "(max-width: 600px) 92vw, (max-width: 1000px) 46vw, 380px";
+    let sizes = "(max-width: 600px) 92vw, (max-width: 1232px) 46vw, 568px";
     let figures = shown
         .into_iter()
         .enumerate()
@@ -1025,6 +1033,7 @@ fn gateways(cx: &Context<'_>) -> impl IntoView + use<> {
         });
         view! {
             {gateway_totals(lang, listed)}
+            {crate::site::strip::rest(cx)}
             {gateway_columns(lang, false)}
             <ul class="gateways hgw-list stagger" data-view="list" data-count=n.to_string()>{cards}</ul>
             <p class="small gw-hint">{hint}</p>

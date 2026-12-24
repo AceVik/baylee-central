@@ -48,17 +48,33 @@ for (const [lang, tag] of Object.entries(TAGS)) {
     await expect(page.locator("h1")).toHaveCount(1);
     expect(((await page.locator("h1").textContent()) ?? "").trim().length).toBeGreaterThan(0);
     await expect(page.locator(".machine-note")).toHaveCount(lang === "de" ? 0 : 1);
-    const bar = await page.evaluate(() => {
-      const links = [...document.querySelectorAll<HTMLElement>(".nav > a")].filter((link) => link.offsetParent !== null);
-      return {
-        wide: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-        rows: new Set(links.map((link) => Math.round(link.getBoundingClientRect().top))).size,
-        tall: Math.max(0, ...links.map((link) => link.getBoundingClientRect().height)),
-      };
-    });
-    expect(bar.wide, `${lang} overflow`).toBeLessThanOrEqual(0);
-    expect(bar.rows, `${lang} nav rows`).toBe(1);
-    expect(bar.tall, `${lang} wrapped nav label`).toBeLessThan(60);
+    // the sections stand bold in one line from the width the whole bar shows at
+    for (const width of [1081, 1279, 1280, 1440]) {
+      await page.setViewportSize({ width, height: 800 });
+      const bar = await page.evaluate(() => {
+        const links = [...document.querySelectorAll<HTMLElement>(".nav > a")].filter((link) => link.offsetParent !== null);
+        const parts = [...document.querySelectorAll<HTMLElement>(".top-inner > *")]
+          .filter((part) => part.getClientRects().length > 0)
+          .map((part) => part.getBoundingClientRect());
+        return {
+          count: links.length,
+          wide: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          rows: new Set(links.map((link) => Math.round(link.getBoundingClientRect().top))).size,
+          tall: Math.max(0, ...links.map((link) => link.getBoundingClientRect().height)),
+          low: Math.min(...links.map((link) => link.getBoundingClientRect().height)),
+          weights: [...new Set(links.map((link) => getComputedStyle(link).fontWeight))],
+          overlaps: parts.filter((part, index) => index > 0 && part.left < (parts[index - 1]?.right ?? 0) - 0.5).length,
+        };
+      });
+      const at = `${lang} at ${width}`;
+      expect(bar.count, `${at}: sections`).toBeGreaterThanOrEqual(6);
+      expect(bar.wide, `${at}: overflow`).toBeLessThanOrEqual(0);
+      expect(bar.rows, `${at}: nav rows`).toBe(1);
+      expect(bar.tall, `${at}: wrapped nav label`).toBeLessThan(60);
+      expect(bar.low, `${at}: target`).toBeGreaterThanOrEqual(43.9);
+      expect(bar.weights, `${at}: bold`).toEqual(["700"]);
+      expect(bar.overlaps, `${at}: parts over each other`).toBe(0);
+    }
     expect(problems).toEqual([]);
   });
 }

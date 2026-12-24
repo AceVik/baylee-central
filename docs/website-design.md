@@ -392,9 +392,10 @@ Each lives in one stylesheet named after it and one component under
   short label over its figures, each figure a glyph and a value whose name
   a screen reader hears and the pointer shows; a live dot marks a group
   where something is going on. A number nobody reported is no figure, and
-  a group without one is no cell. A phone stands the cells three to a
-  line (five as three and two); from 600 px they share one line, sized to
-  their figures, with a hairline between neighbours and before the sum,
+  a group without one is no cell. A phone shows the gateways, the players
+  and the games in one line, and the accounts and visits beside the
+  gateways' numbers on the start page and in the directory (`.strip-rest`);
+  from 600 px all share one line, sized to their figures, with a hairline between neighbours and before the sum,
   and from 1100 px a cell is one line, label, then figures. The cards'
   numbers are not here; they have their section.
 - **Dialogs** (`components/Modal.tsx`): the native `<dialog>`, centred,
@@ -935,8 +936,7 @@ hero's foot. The painting stays the page's largest paint and keeps the
 one image preload; the recording is asked for at low priority.
 
 **Loops** (owner, 18.12.2026). `shot-hero`, `shot-combat`,
-`shot-deck-builder`, `shot-ranked` and `shot-sleeves-playmats` (all five of
-Baylee 0.4.4), `shot-adventure` and `shot-table-entrance` are loops of four
+`shot-deck-builder` and `shot-sleeves-playmats` (all four of Baylee 0.4.4), `shot-adventure` and `shot-table-entrance` are loops of four
 to eight seconds: `shot-<name>.avif`
 (and `-640`) is the animated AVIF, `shot-<name>.webp` its still poster of
 the same size. Each `<picture>` offers the loop first, as
@@ -963,7 +963,9 @@ a visitor asks, says each thing once and leaves the rest to the page that
 is about it:
 
 1. the hero: what it is, one recording, the download;
-2. `#screens`, "Inside the game": six recordings, Adventure among them;
+2. `#screens`, "Inside the game": four recordings, two in a row, Adventure
+   among them. One that no longer looks like the game goes (the room's and
+   the ranked entrance's did);
 3. `#about`: what Baylee does, in six cards;
 4. `#new`: what the newest releases brought, two cards with a picture over
    four of words;
@@ -985,8 +987,7 @@ When a release brings something new, the news card about the oldest thing
 goes. A card says only what the released client has. Pictures there are
 Baylee's own: the tavern's painting, and the profile's book from the running
 client on a page without a card picture. The features page's Challenges and
-Ranked parts (Ranked's until `shot-ranked` is in the build), its Adventure
-part and the minigames guide's Tower part stand a painting of ours under
+Ranked parts, its Adventure part and the minigames guide's Tower part stand a painting of ours under
 their heading (owner, 18.12.2026; `docs/assets-sunlight.md`). The sleeves
 and playmats of their recording are example designs, which nobody can earn;
 a line below the picture on the features page says so (`Shot::note`).

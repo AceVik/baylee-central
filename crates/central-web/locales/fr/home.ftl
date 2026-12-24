@@ -28,18 +28,12 @@ shot-log-alt = Un duel avec le journal de partie ouvert : les attaques et les bl
 shot-log = <b>Le journal de partie</b> consigne chaque étape comme un chat. Le nom d’une carte en ouvre l’aperçu.
 shot-ring-alt = Une table à quatre places disposées en anneau
 shot-ring = <b>Des tables jusqu’à huit places</b> s’organisent autour du champ de bataille.
-shot-lobby-alt = Le salon : le jeu classé, le défi quotidien et le défi hebdomadaire, et deux tables ouvertes
-shot-lobby = <b>Le salon :</b> tables ouvertes, amis, invitations et un chat chiffré de bout en bout.
-shot-room-alt = Une salle avec deux personnes et deux chaises vides pour l’IA ou un modèle de langage
-shot-room = <b>Une place pour chacun :</b> des personnes, l’IA maison au niveau de votre choix, ou un modèle de langage.
 shot-builder-alt = L’éditeur de decks : une recherche mène à Serra Angel, la carte entre dans le deck, et la courbe de mana suit
 shot-builder = <b>L’éditeur de decks</b> fouille toute la réserve pendant que vous tapez.
 shot-combat-alt = Un combat à la table 3D de Baylee : quatre anges attaquent, des dragons en bloquent trois, et un dragon tombe
 shot-combat = <b>Le combat :</b> chaque attaque et chaque blocage a sa ligne.
-shot-ranked-alt = Deux joueurs avant une partie classée, avec la ligue, l’Elo et le bilan de chaque joueur et de chaque deck
-shot-ranked = <b>Le jeu classé :</b> en un contre un, avec un Elo propre à chaque format.
 about-eyebrow = Ce que c’est
-about-title = Un moteur de règles complet pour Magic: The Gathering et une table 3D claire
+about-title = Toutes les règles, une table 3D claire
 about-engine = Priorité, pile, couches, effets de remplacement, capacités déclenchées, actions basées sur l’état et combat : le moteur en Rust applique l’ensemble complet des règles et calcule les choix légaux exacts à chaque étape. Le client ne présente que ces actions valides.
 open-central = Baylee Central sur GitHub
 
@@ -171,9 +165,7 @@ feature-seatsTitle = Jusqu’à huit joueurs à une même table
 feature-seats = Duels, chacun pour soi et parties par équipes (comme le 2 contre 2) jusqu’à 8 places. Les équipiers partagent les tours et peuvent se montrer les cartes de leur main.
 shots-eyebrow = À la table
 shots-title = Dans le jeu
-shots-lead = De courts enregistrements capturés directement dans le client 3D, avec des images de
-    cartes de Scryfall (© Wizards of the Coast)—des duels et des parties à 4 joueurs jusqu’au salon
-    chiffré et à l’éditeur de decks.
+shots-lead = De courts enregistrements pris directement dans le client 3D, avec des images de cartes de Scryfall (© Wizards of the Coast).
 shots-credit = Images de cartes : Scryfall · © Wizards of the Coast
 shots-showLarge = Agrandir : { $title }
 shots-dialog = Capture d’écran

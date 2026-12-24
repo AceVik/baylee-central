@@ -41,7 +41,7 @@
 
 .shots {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1rem;
   margin: 0;
   padding: 0;
@@ -133,12 +133,6 @@
 .shots-credit {
   margin: 1rem 0 0;
   text-align: center;
-}
-
-@media (max-width: 960px) {
-  .shots {
-    grid-template-columns: 1fr 1fr;
-  }
 }
 
 @media (max-width: 600px) {
