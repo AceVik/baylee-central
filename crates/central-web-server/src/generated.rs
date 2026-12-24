@@ -56,6 +56,7 @@ fn changed(page: Page, data: &Snapshot) -> Option<String> {
         | Page::PlayVsAi
         | Page::Faq
         | Page::Technology
+        | Page::Contact
         | Page::Rules
         | Page::Formats
         | Page::Linux => Some("2026-12-25".to_owned()),

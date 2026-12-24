@@ -149,7 +149,7 @@ function ended(runs: readonly Animation[]): Promise<boolean> {
 }
 
 // Each of them once, shortly before it comes into view.
-function onceNear(elements: Iterable<HTMLElement>, act: (element: HTMLElement) => void): void {
+function onceNear(elements: Iterable<HTMLElement>, act: (element: HTMLElement) => void, reach = "300px 0px"): void {
   if (typeof IntersectionObserver !== "function") {
     for (const element of elements) act(element);
     return;
@@ -162,7 +162,7 @@ function onceNear(elements: Iterable<HTMLElement>, act: (element: HTMLElement) =
         if (entry.target instanceof HTMLElement) act(entry.target);
       }
     },
-    { rootMargin: "300px 0px" },
+    { rootMargin: reach },
   );
   for (const element of elements) near.observe(element);
 }
@@ -798,11 +798,22 @@ function page(): void {
     image.srcset = button.dataset.stills ?? "";
     image.src = button.dataset.still ?? "";
     picture.append(image);
-    animate(picture, button.dataset.movings ?? "", button.dataset.sizes ?? "");
     button.prepend(picture);
   };
 
+  // The still comes first, once its tile is near; the recording, several
+  // times its size, when the tile is in sight. A phone's tile takes the
+  // smaller one of the two: opened large it still gets the other.
+  const play = (button: HTMLElement): void => {
+    draw(button);
+    const picture = button.querySelector("picture");
+    const movings = button.dataset.movings ?? "";
+    const wanted = matchMedia("(max-width: 600px)").matches ? movings.split(", ")[0] : movings;
+    if (picture && wanted) animate(picture, wanted, button.dataset.sizes ?? "");
+  };
+
   onceNear(document.querySelectorAll<HTMLElement>("button.shot-open[data-stills]"), draw);
+  onceNear(document.querySelectorAll<HTMLElement>("button.shot-open[data-movings]"), play, "-60px 0px");
 
   const shotViewer = document.getElementById("shot-viewer");
 
@@ -811,6 +822,9 @@ function page(): void {
     const picture = shotViewer.querySelector("[data-shot-picture]");
     const image = shotViewer.querySelector("[data-shot-image]");
     const words = shotViewer.querySelector("[data-shot-caption]");
+    // the picture for a browser without script; here `show` names it, and a
+    // closed viewer loads none
+    image?.removeAttribute("src");
     let at = 0;
     const show = (to: number): void => {
       at = (to + shots.length) % shots.length;

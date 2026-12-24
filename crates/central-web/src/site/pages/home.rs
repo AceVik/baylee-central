@@ -503,8 +503,9 @@ fn title_of(caption: &[crate::words::Piece]) -> String {
 
 /// The client's screenshots, each opening large in `#shot-viewer` (the
 /// arrow keys step). `home.js` draws each picture once its card comes
-/// near: the still (WebP), and its recording (a short AVIF that loops, a
-/// few hundred kB) for those who did not ask for less motion. On a phone
+/// near: the still (WebP). Its recording (a short AVIF that loops, a few
+/// hundred kB) follows once the card is in sight, for those who did not
+/// ask for less motion, and on a phone in its smaller size. On a phone
 /// the cards start a screen below the first, inside the browser's own
 /// lazy-loading reach, and the stills taken then delayed the painting.
 /// Without script the `<noscript>` picture shows the still.
