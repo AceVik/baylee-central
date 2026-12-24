@@ -668,7 +668,7 @@ test("the first screen's picture is there without a script, and moves once the p
 });
 
 test("what stands on the first screen does not wait to be revealed", async ({ page }) => {
-  await page.goto("/en/features");
+  await page.goto("/en/download");
   await expect(page.locator("[data-seen]").first()).toBeAttached();
   await page.goto("/en/");
   // what lies further down keeps its entrance
