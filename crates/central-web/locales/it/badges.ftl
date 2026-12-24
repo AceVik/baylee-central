@@ -74,5 +74,5 @@ how-echoes-unbroken = Spedizioni degli Echi senza sconfitte: { $n }.
 how-tower-pathfinder = Piani della Torre scalati: { $n }.
 how-tower-summit = Torri settimanali scalate fino in cima: { $n }.
 how-tower-unbroken = Torri settimanali scalate senza sconfitte: { $n }.
-how-advent = Tutte le 24 porte di un calendario dell’Avvento aperte prima che si chiudano dopo il 6 gennaio.
+how-advent = Tutte le 24 porte di un calendario dell’Avvento aperte entro il 6 gennaio.
 how-recruiter = Amici arrivati con un invito personale: { $n }.

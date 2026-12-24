@@ -72,5 +72,5 @@ how-echoes-unbroken = 沒有敗場的回響遠征：{ $n }。
 how-tower-pathfinder = 攀登的高塔樓層：{ $n }。
 how-tower-summit = 登頂的每週高塔：{ $n }。
 how-tower-unbroken = 沒有敗場登頂的每週高塔：{ $n }。
-how-advent = 在 1 月 6 日關閉前，打開降臨節日曆的全部 24 扇門。
+how-advent = 在 1 月 6 日前（含當日）打開降臨節日曆的全部 24 扇門。
 how-recruiter = 透過個人邀請加入的好友：{ $n }。

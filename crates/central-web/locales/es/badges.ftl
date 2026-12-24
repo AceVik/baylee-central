@@ -74,5 +74,5 @@ how-echoes-unbroken = Expediciones de Ecos sin derrota: { $n }.
 how-tower-pathfinder = Pisos de la Torre superados: { $n }.
 how-tower-summit = Torres semanales coronadas: { $n }.
 how-tower-unbroken = Torres semanales coronadas sin derrota: { $n }.
-how-advent = Las 24 puertas de un calendario de Adviento abiertas antes de que se cierren tras el 6 de enero.
+how-advent = Las 24 puertas de un calendario de Adviento abiertas a más tardar el 6 de enero.
 how-recruiter = Amigos que se unieron por una invitación personal: { $n }.

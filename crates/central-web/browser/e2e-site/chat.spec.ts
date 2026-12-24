@@ -334,11 +334,11 @@ test("a person's preview shows the highest ranks, then the medals they hold, in 
   await chip.hover();
   const card = page.locator(".chat-preview-popover[data-kind='user']");
   await expect(card.locator(".award-row[data-row='ranks'] .award-face .award-name")).toHaveText(["Gold II", "Silver I", "Platinum IV"]);
-  // six symbols and how many more; nothing that is still ahead
+  // six symbols and how many awards more; nothing that is still ahead
   const medals = card.locator(".award-row[data-row='medals']");
   await expect(medals.locator(".award-face")).toHaveCount(6);
   await expect(medals.locator(".award-face").first()).toHaveAccessibleName("Weekly · Gold");
-  await expect(medals.locator(".award-more")).toHaveText("+4");
+  await expect(medals.locator(".award-more")).toHaveText("+6");
   await expect(card.locator(".is-ahead")).toHaveCount(0);
   // the hint of a symbol opens over the preview and leaves it open
   await medals.locator(".award-face").first().hover();

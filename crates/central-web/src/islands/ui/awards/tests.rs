@@ -178,6 +178,11 @@ fn a_preview_shows_what_is_held_and_counts_the_rest() {
     };
     many.medals = vec![medal; 10];
     assert!(html(|| preview(Lang::En, &many)).contains("+4"));
+    // one number for both rows, also where there is only one
+    many.distinctions.push(many.distinctions[0].clone());
+    assert!(html(|| preview(Lang::En, &many)).contains("+5"));
+    many.medals.clear();
+    assert!(html(|| preview(Lang::En, &many)).contains("+1"));
     let nothing = html(|| preview(Lang::En, &Awards::default()));
     assert!(nothing.contains(words::badges_empty(Lang::En)));
 }

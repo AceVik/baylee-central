@@ -74,7 +74,7 @@ test("a pointer, the keyboard and a finger all open what an award counts", async
   const face = tile.locator(".award-face");
   const words = tile.locator(".award-about");
   await expect(words).toBeHidden();
-  await expect(face).toHaveAccessibleDescription("All 24 doors of an Advent calendar opened, before they close on 6 January.");
+  await expect(face).toHaveAccessibleDescription("All 24 doors of an Advent calendar opened by 6 January.");
   if (hasTouch) {
     await face.tap();
   } else {
@@ -117,10 +117,19 @@ test("no award is cut in any language or width", async ({ page }, info) => {
     for (const width of [320, 412, 768, 1024, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       expect(await narrow(page), `${lang} at ${width}`).toBe(0);
-      const cut = await page.locator(".award-face, .award-face .award-name, .award-head").evaluateAll((all) =>
+      const cut = await page.locator(".award-words, .award-face .award-name, .award-head").evaluateAll((all) =>
         all.filter((one) => one.scrollWidth > one.clientWidth + 1 && getComputedStyle(one).display !== "inline").map((one) => one.textContent),
       );
       expect(cut, `${lang} at ${width}`).toEqual([]);
+      // a symbol is round and stands over its name, never on it
+      const off = await page.locator(".award-face").evaluateAll((all) =>
+        all.filter((one) => {
+          const drawn = one.querySelector(".award-art > *")?.getBoundingClientRect();
+          const art = one.querySelector(".award-art")?.getBoundingClientRect();
+          return !drawn || !art || Math.abs(drawn.width - drawn.height) > 1 || drawn.height > art.height * 1.4;
+        }).map((one) => one.textContent),
+      );
+      expect(off, `${lang} at ${width}`).toEqual([]);
     }
   }
 });

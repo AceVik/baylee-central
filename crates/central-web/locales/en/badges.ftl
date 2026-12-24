@@ -74,5 +74,5 @@ how-echoes-unbroken = Echoes runs without a loss: { $n }.
 how-tower-pathfinder = Tower floors climbed: { $n }.
 how-tower-summit = Weekly Towers climbed to the top: { $n }.
 how-tower-unbroken = Weekly Towers climbed without a loss: { $n }.
-how-advent = All 24 doors of an Advent calendar opened, before they close on 6 January.
+how-advent = All 24 doors of an Advent calendar opened by 6 January.
 how-recruiter = Friends who joined by a personal invitation: { $n }.

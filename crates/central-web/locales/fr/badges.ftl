@@ -74,5 +74,5 @@ how-echoes-unbroken = Expéditions d’Échos sans défaite : { $n }.
 how-tower-pathfinder = Étages de la Tour gravis : { $n }.
 how-tower-summit = Tours hebdomadaires gravies jusqu’au sommet : { $n }.
 how-tower-unbroken = Tours hebdomadaires gravies sans défaite : { $n }.
-how-advent = Les 24 portes d’un calendrier de l’Avent ouvertes avant leur fermeture après le 6 janvier.
+how-advent = Les 24 portes d’un calendrier de l’Avent ouvertes au plus tard le 6 janvier.
 how-recruiter = Amis venus par une invitation personnelle : { $n }.

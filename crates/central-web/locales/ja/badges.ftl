@@ -72,5 +72,5 @@ how-echoes-unbroken = 無敗のエコー遠征：{ $n }。
 how-tower-pathfinder = 登ったタワーの階：{ $n }。
 how-tower-summit = 頂上まで登ったウィークリータワー：{ $n }。
 how-tower-unbroken = 無敗で登ったウィークリータワー：{ $n }。
-how-advent = アドベントカレンダーの24の扉を、1月6日の終了までにすべて開く。
+how-advent = アドベントカレンダーの24の扉を、1月6日までにすべて開く。
 how-recruiter = 個人の招待で参加した友達：{ $n }。

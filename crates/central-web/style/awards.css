@@ -17,7 +17,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-5) var(--space-6);
-  margin-block-start: var(--space-4);
+  margin-block-start: var(--space-5);
 }
 
 .award-group {
@@ -135,8 +135,11 @@
   background: var(--surface-raised);
 }
 
+/* The one track is as large as the box, so that a canvas, whose own size
+   follows what it is shown at, never gives the size. */
 .award-art {
   display: grid;
+  grid-template: 100% / 100%;
   place-items: center;
   inline-size: 5.5rem;
   block-size: 5.5rem;
@@ -307,6 +310,12 @@
 
 .profile-awards {
   margin: 0;
+}
+
+.profile-awards a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--target);
 }
 
 @media (forced-colors: active) {

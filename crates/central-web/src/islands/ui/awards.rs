@@ -477,15 +477,18 @@ pub fn preview(lang: Lang, awards: &Awards) -> AnyView {
     if ranks.is_empty() && medals.is_empty() {
         return view! { <p class="meta">{words::badges_empty(lang)}</p> }.into_any();
     }
+    // what has no room is one number at the end of the last row
+    let more =
+        ranks.len().saturating_sub(PREVIEW_RANKS) + medals.len().saturating_sub(PREVIEW_MEDALS);
+    let last = if medals.is_empty() { "ranks" } else { "medals" };
     let row = |name: &'static str, of: Vec<Entry>, room: usize, look: Look| {
-        let more = of.len().saturating_sub(room);
         let head = format!("preview-{name}");
         let items = entries(lang, &head, of.into_iter().take(room), look);
         (!items.is_empty()).then(|| {
             view! {
                 <ul class="award-row" data-row=name>
                     {items}
-                    {(more > 0).then(|| view! { <li class="award-more" translate="no">{format!("+{more}")}</li> })}
+                    {(more > 0 && name == last).then(|| view! { <li class="award-more" translate="no">{format!("+{more}")}</li> })}
                 </ul>
             }
         })

@@ -72,5 +72,5 @@ how-echoes-unbroken = 패배 없는 메아리 탐험: { $n }.
 how-tower-pathfinder = 오른 탑의 층: { $n }.
 how-tower-summit = 정상까지 오른 주간 탑: { $n }.
 how-tower-unbroken = 패배 없이 오른 주간 탑: { $n }.
-how-advent = 1월 6일에 닫히기 전에 어드벤트 달력의 문 24개를 모두 여세요.
+how-advent = 1월 6일까지 어드벤트 달력의 문 24개를 모두 여세요.
 how-recruiter = 개인 초대로 가입한 친구: { $n }.
