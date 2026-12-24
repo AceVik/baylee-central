@@ -15,6 +15,7 @@ mod fill_in;
 mod host;
 mod matchmaking;
 mod placement;
+mod played;
 pub(super) mod privacy;
 mod queue;
 pub use queue::CLOSED_TICKET_HOURS;

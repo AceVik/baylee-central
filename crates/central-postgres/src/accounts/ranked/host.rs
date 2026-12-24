@@ -277,6 +277,10 @@ pub(super) async fn handle(
             });
         }
         api::HostRequest::Ready { capacity } => return ready(db, host, *capacity, None).await,
+        // No match of its own to lock: it reads finished ones only.
+        api::HostRequest::Played { proof, before } => {
+            return super::played::list(db, host, proof, *before).await;
+        }
         api::HostRequest::Claim { match_id, .. }
         | api::HostRequest::Start { match_id, .. }
         | api::HostRequest::Void { match_id }
@@ -349,6 +353,8 @@ pub(super) async fn handle(
                 seats: ai_seats(db, &row).await?,
             })
         }
-        api::HostRequest::Ready { .. } | api::HostRequest::Replicate { .. } => Err(Error::Rejected),
+        api::HostRequest::Ready { .. }
+        | api::HostRequest::Replicate { .. }
+        | api::HostRequest::Played { .. } => Err(Error::Rejected),
     }
 }

@@ -144,6 +144,10 @@ const BEARER_DATA: u32 = 64;
 const PLACE_CONTROL: u32 = SHARED_CONTROL / 2;
 const PLACE_DATA: u32 = SHARED_DATA / 2;
 const _: () = assert!(PLACE_CONTROL >= 2 * BEARER_CONTROL && PLACE_DATA >= 2 * BEARER_DATA);
+/// Of a bearer's data requests, those that read a person's finished matches
+/// (`HostRequest::Played`): people ask by opening a list, so a quarter, and
+/// the rest stays with the matches being played.
+const BEARER_HISTORIES: u32 = BEARER_DATA / 4;
 const _: () = assert!(PLACE_CONTROL < SHARED_CONTROL && PLACE_DATA < SHARED_DATA);
 /// What gateways ask for the browsers signed in there (`web_play.rs`), a second: codes
 /// redeemed, play sessions renewed, and ends, among them the made-up ones a gateway sends
@@ -630,6 +634,8 @@ pub(super) struct Limits {
     pairing: Window,
     /// What each unit drew of its own budget in the current second.
     peers: BTreeMap<(Unit, bool), Window>,
+    /// What each unit drew of [`BEARER_HISTORIES`] in the current second.
+    histories: BTreeMap<Unit, Window>,
     /// What each place's bearers drew together of `control` (`true`) and
     /// of `data` in the current second ([`PLACE_CONTROL`], [`PLACE_DATA`]).
     sharing: BTreeMap<(Place, bool), Window>,
@@ -750,6 +756,7 @@ impl Limits {
         };
         self.peers.retain(|_, window| window.live(now));
         self.sharing.retain(|_, window| window.live(now));
+        self.histories.retain(|_, window| window.live(now));
         // A gateway's bearer is counted with every other credential and
         // token of its owner's gateways ([`Unit`]).
         let key = (unit, control);
@@ -781,6 +788,20 @@ impl Limits {
         if !room {
             return Err(Error::Busy);
         }
+        let history = matches!(
+            request,
+            Request::RankedHost {
+                request: central_api::ranked::HostRequest::Played { .. }
+            }
+        );
+        if history
+            && self
+                .histories
+                .get(&unit)
+                .is_some_and(|window| !window.fits(now, BEARER_HISTORIES))
+        {
+            return Err(Error::Busy);
+        }
         if control {
             self.control.charge(now, shared)?;
         } else {
@@ -788,6 +809,12 @@ impl Limits {
         }
         if let Some(spot) = spot {
             self.sharing.entry(spot).or_default().charge(now, share)?;
+        }
+        if history {
+            self.histories
+                .entry(unit)
+                .or_default()
+                .charge(now, BEARER_HISTORIES)?;
         }
         self.peers.entry(key).or_default().charge(now, own)
     }
@@ -1721,6 +1748,39 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// Reading finished matches spends a quarter of a gateway's data
+    /// requests at most; what its running matches need is still there.
+    #[test]
+    fn lists_of_finished_matches_leave_the_running_ones_their_requests() {
+        use central_api::ranked::{HostRequest, SeatProof};
+        let now = Instant::now();
+        let mut limits = Limits::default();
+        let gateway = Token::generate().unwrap();
+        limits.issued(&gateway, now);
+        let host = |request| Request::RankedHost { request };
+        let list = host(HostRequest::Played {
+            proof: SeatProof::from_bytes([1; 16]),
+            before: None,
+        });
+        let running = host(HostRequest::AiSeats { match_id: [1; 16] });
+        let mut ask = |request: &Request, now| {
+            (0..BEARER_DATA)
+                .filter(|_| {
+                    limits
+                        .request(request, Some(&gateway), Some(place(1)), now)
+                        .is_ok()
+                })
+                .count()
+        };
+        assert_eq!(ask(&list, now), BEARER_HISTORIES as usize);
+        assert_eq!(
+            ask(&running, now),
+            (BEARER_DATA - BEARER_HISTORIES) as usize
+        );
+        let later = now + Duration::from_secs(1);
+        assert_eq!(ask(&list, later), BEARER_HISTORIES as usize);
     }
 
     /// A household: six signed-in clients behind one address, each asking
