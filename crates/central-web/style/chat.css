@@ -3591,9 +3591,11 @@
 }
 
 .invite-medal-bar {
-  max-inline-size: none;
-  margin: 0;
   --metal: var(--medal-accent, var(--gold));
+
+  inline-size: 100%;
+  block-size: 6px;
+  margin: 0;
 }
 
 .invite-medal-foot {

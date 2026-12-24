@@ -74,5 +74,5 @@ how-echoes-unbroken = Echo-Läufe ohne Niederlage: { $n }.
 how-tower-pathfinder = Turmetagen erklommen: { $n }.
 how-tower-summit = Wochentürme bis zur Spitze erklommen: { $n }.
 how-tower-unbroken = Wochentürme ohne Niederlage erklommen: { $n }.
-how-advent = Alle 24 Türchen eines Adventskalenders bis zum 6. Januar geöffnet.
+how-advent = Alle 24 Türchen eines Adventskalenders bis zum 6. Januar geöffnet.
 how-recruiter = Freunde, die einer persönlichen Einladung gefolgt sind: { $n }.

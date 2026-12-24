@@ -359,8 +359,10 @@ test("the invitation's dialog draws the recruiter's medal and the way to the nex
   const art = await banner.locator("canvas[data-rank-motif='recruiter']").boundingBox();
   if (!art) throw new Error("no medal");
   expect(Math.abs(art.width - art.height)).toBeLessThanOrEqual(1);
+  // as wide as the words over it
   const bar = await banner.locator("progress").boundingBox();
-  expect(bar?.width ?? 0).toBeGreaterThan(80);
+  const body = await banner.locator(".invite-medal-body").boundingBox();
+  expect(Math.abs((bar?.width ?? 0) - (body?.width ?? 0))).toBeLessThanOrEqual(1);
   expect(bar?.height ?? 0).toBeGreaterThanOrEqual(3);
   await expect(banner.locator(".invite-medal-pip[data-earned='true']")).toHaveCount(2);
   expect(problems).toEqual([]);
