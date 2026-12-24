@@ -62,13 +62,29 @@ mod tests {
         let bytes = crate::encode(&ask).unwrap();
         assert!(bytes.starts_with(b"{\"played\":{\"proof\":"));
         assert_eq!(crate::decode::<HostRequest>(&bytes).unwrap(), ask);
-        assert!(format!("{ask:?}").contains("REDACTED"));
         let answer = HostResponse::Played {
             matches: vec![game("Synthetic")],
             more: false,
         };
         let bytes = crate::encode(&answer).unwrap();
         assert_eq!(crate::decode::<HostResponse>(&bytes).unwrap(), answer);
+    }
+
+    /// The session is in the bytes that carry it and in nothing that is
+    /// printed of them: a log line or a panic says `[REDACTED]`. The wire's
+    /// own `Request`, which holds this one, cannot be printed at all.
+    #[test]
+    fn the_session_is_never_printed() {
+        let ask = HostRequest::Played {
+            proof: SeatProof::from_bytes([0xa7; 16]),
+            before: None,
+        };
+        for printed in [format!("{ask:?}"), format!("{ask:#?}")] {
+            assert!(printed.contains("[REDACTED]"), "{printed}");
+            for form in ["167", "a7a7", "A7A7", "0xa7"] {
+                assert!(!printed.contains(form), "{printed}");
+            }
+        }
     }
 
     /// A full page of the longest names fits one message with room to spare.

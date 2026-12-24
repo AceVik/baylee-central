@@ -37,6 +37,23 @@ async fn made(db: &DatabaseConnection, text: &str, values: Vec<Value>) -> Uuid {
     .unwrap()
 }
 
+/// How many rows of any of Central's tables hold a session's id.
+async fn rows_naming(db: &DatabaseConnection, sid: [u8; 16]) -> i64 {
+    db.query_one_raw(Statement::from_sql_and_values(
+        DbBackend::Postgres,
+        "SELECT sum((xpath('/row/n/text()', query_to_xml(format(
+             'SELECT count(*) AS n FROM %I.%I t WHERE strpos(t::text, %L) > 0',
+             schemaname, tablename, encode($1, 'hex')), false, true, '')))[1]::text::bigint)::bigint AS rows
+         FROM pg_tables WHERE schemaname='central_identity'",
+        vec![sid.to_vec().into()],
+    ))
+    .await
+    .unwrap()
+    .unwrap()
+    .try_get("", "rows")
+    .unwrap()
+}
+
 type Answer = (Vec<PlayedMatch>, bool);
 
 async fn ask(
@@ -107,19 +124,16 @@ struct Person {
 
 /// Signed in at the official gateway through its other address: the grant is
 /// one for the gateway, whichever address the client knows.
-async fn person(store: &AccountStore, keys: &ServerKeys, name: &str, sid: u8) -> Person {
+async fn person(store: &AccountStore, keys: &ServerKeys, name: &str, nth: u8) -> Person {
+    // Not one byte sixteen times over: other fixtures' keys look like that.
+    let mut sid = *b"replay list of #";
+    sid[15] = nth;
     let identity = enroll(store, keys, name, name).await;
     let session = login(store, keys, identity).await;
     store.confirm_restore(&session, 1).await.unwrap();
     store.close_legacy(name, identity).await.unwrap();
     let grant = store
-        .gateway_grant(
-            &session,
-            &[HOST, ALIAS],
-            false,
-            GatewayPurpose::Admit,
-            [sid; 16],
-        )
+        .gateway_grant(&session, &[HOST, ALIAS], false, GatewayPurpose::Admit, sid)
         .await
         .unwrap();
     Person {
@@ -167,7 +181,10 @@ pub(super) async fn run(
     )
     .await;
 
+    let held = rows_naming(db, me.sid).await;
     own_matches_alone(store, [&me, &rival, &third], [first, second]).await;
+    assert_eq!(held, 1, "the session's own row");
+    assert_eq!(rows_naming(db, me.sid).await, held, "asking writes nothing");
     only_the_official_host_and_a_home_session(store, db, host, foreign, &me).await;
     an_ai_is_named_as_one(store, db, &me, &rival).await;
     pages(store, db, season, host, [&me, &rival], second).await;
