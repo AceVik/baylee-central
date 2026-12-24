@@ -271,6 +271,21 @@ impl Awards {
             .filter(|standing| standing.rank.league != League::Unranked)
     }
 
+    /// The highest rank the player ever held: now, at a season's peak or at
+    /// its end. As in [`Self::career`], a deck's own ladder does not count.
+    /// [`Self::best_rank`] is the running season's.
+    #[must_use]
+    pub fn highest_rank(&self) -> Option<Rank> {
+        let now = self
+            .placed()
+            .map(|standing| (standing.track, standing.rank));
+        let before = self.distinctions.iter().map(|a| (a.track, a.rank));
+        now.chain(before)
+            .filter(|(track, _)| *track == Track::Player)
+            .min_by_key(|(track, rank)| ladder_place(*track, *rank))
+            .map(|(_, rank)| rank)
+    }
+
     /// Games and wins of the player's whole career, over all formats.
     #[must_use]
     pub fn career(&self) -> (u32, u32) {

@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
 import { AWARDS } from "./awards.ts";
-import { narrow, onlyDesktop, schemes, targets, watch } from "./check.ts";
+import { narrow, onlyDesktop, rings, schemes, targets, watch } from "./check.ts";
 
 // What a player has earned: one view with one order on the account's
 // overview and on the public player page, and what an award counts under a
@@ -45,6 +45,14 @@ for (const path of [OWN, PUBLIC]) {
   test(`${path} shows every award in one order`, async ({ page, baseURL }) => {
     const problems = watch(page, baseURL ?? "");
     await open(page, path);
+    // the highest rank ever, a past peak included; the ring is this season's
+    await expect(page.locator(".overview-stats dd").first()).toHaveText("Platinum IV");
+    await expect(page.locator(".rank-avatar canvas[data-rank-kind='frame']")).toBeVisible();
+    expect(await rings(page)).toEqual([]);
+    // the tag stands beside the name, not against it
+    const name = await page.locator("main .handle-with-copy bdi").first().boundingBox();
+    const tag = await page.locator("main .handle-with-copy .handle-tag").first().boundingBox();
+    expect((tag?.x ?? 0) - (name?.x ?? 0) - (name?.width ?? 0)).toBeGreaterThanOrEqual(4);
     await expect(page.locator(".award-season .award-note")).toHaveText("Winter 2026");
     expect(await names(page.locator(".award-season"))).toEqual(["Gold II", "Silver I", "Unranked"]);
     await expect(page.locator(".awards .award-head h3")).toHaveText(["Ranked", "Challenges", "Tower", "Advent", "Community"]);
@@ -69,6 +77,31 @@ for (const path of [OWN, PUBLIC]) {
     expect(problems).toEqual([]);
   });
 }
+
+test("the ring of a rank stays around the picture when the window changes", async ({ page }, info) => {
+  onlyDesktop(info, "it sets its own window sizes");
+  for (const path of [OWN, PUBLIC]) {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await open(page, path);
+    const ring = page.locator(".rank-avatar canvas[data-rank-kind='frame']");
+    const width = () => ring.evaluate((one) => one.getBoundingClientRect().width);
+    const wide = await width();
+    // out of sight nothing is drawn, so the ring only learns the two sizes
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await expect(ring).not.toBeInViewport();
+    await page.waitForTimeout(300);
+    for (const size of [400, 1440]) {
+      await page.setViewportSize({ width: size, height: 900 });
+      await page.waitForTimeout(300);
+      expect(await rings(page), `${path} at ${size}`).toEqual([]);
+    }
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect(ring).toBeInViewport();
+    await page.waitForTimeout(300);
+    expect(await rings(page), `${path} in sight again`).toEqual([]);
+    expect(await width()).toBeCloseTo(wide, 0);
+  }
+});
 
 test("a pointer, the keyboard and a finger all open what an award counts", async ({ page, hasTouch }) => {
   await open(page, PUBLIC);

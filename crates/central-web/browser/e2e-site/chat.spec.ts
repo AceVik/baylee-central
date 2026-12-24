@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 
 import { expect, type Locator, type Page, type Route, test } from "@playwright/test";
 
-import { axe, narrow, onlyDesktop, schemes, targets } from "./check.ts";
+import { axe, narrow, onlyDesktop, rings, schemes, targets } from "./check.ts";
 import { AWARDS } from "./awards.ts";
 
 const ACCOUNT = [1, 2, 3, 4, 5, 6, 0x70, 8, 0x80, 10, 11, 12, 13, 14, 15, 16];
@@ -335,6 +335,10 @@ test("a person's preview shows the highest ranks, then the medals they hold, in 
   await chip.hover();
   const card = page.locator(".chat-preview-popover[data-kind='user']");
   await expect(card.locator(".award-row[data-row='ranks'] .award-face .award-name")).toHaveText(["Gold II", "Silver I", "Platinum IV"]);
+  await expect(card.locator(".preview-user-stats dd").first()).toHaveText("Platinum IV");
+  // the rank's ring sits around every picture: here, in the talk and the header
+  await expect(card.locator("canvas[data-rank-kind='frame']")).toBeVisible();
+  expect(await rings(page)).toEqual([]);
   // six symbols and how many awards more; nothing that is still ahead
   const medals = card.locator(".award-row[data-row='medals']");
   await expect(medals.locator(".award-face")).toHaveCount(6);

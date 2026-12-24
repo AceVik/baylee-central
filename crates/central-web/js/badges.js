@@ -1359,7 +1359,7 @@ class BadgeEngine {
                         if (!m)
                             continue;
                         const cr = entry.contentRect;
-                        if (this.syncCssSize(canvas, m, cr.width, cr.height)) {
+                        if (this.syncCssSize(m, cr.width, cr.height)) {
                             changed = true;
                         }
                     }
@@ -1849,21 +1849,11 @@ class BadgeEngine {
                 this.loadImage(this.urls[key]);
         }
     }
-    syncCssSize(canvas, m, boxW, boxH) {
+    /** Take the box's size over for the next drawing. The site's CSS sizes every
+        canvas drawn here, so the box never follows the bitmap. */
+    syncCssSize(m, boxW, boxH) {
         if (boxW <= 0 || boxH <= 0)
             return false;
-        const expandedToBacking = m.backingW > 0 &&
-            m.backingH > 0 &&
-            Math.abs(boxW - m.backingW) <= 1 &&
-            Math.abs(boxH - m.backingH) <= 1 &&
-            (m.backingW > Math.round(m.cssW) + 1 || m.backingH > Math.round(m.cssH) + 1);
-        if (expandedToBacking) {
-            // Unconstrained canvas (`width/height: auto`) resized its layout box to the
-            // DPR-scaled bitmap; pin CSS size to the true pre-DPR layout box instead.
-            canvas.style.inlineSize = `${m.cssW}px`;
-            canvas.style.blockSize = `${m.cssH}px`;
-            return false;
-        }
         if (Math.abs(m.cssW - boxW) > 0.25 || Math.abs(m.cssH - boxH) > 0.25) {
             m.cssW = boxW;
             m.cssH = boxH;
@@ -1881,8 +1871,6 @@ class BadgeEngine {
             m = {
                 cssW: rect.width || canvas.clientWidth || attrW || 40,
                 cssH: rect.height || canvas.clientHeight || attrH || 40,
-                backingW: 0,
-                backingH: 0,
                 lastKey: "",
                 lastDrawMs: 0,
                 hoverUntil: 0,
@@ -1899,7 +1887,7 @@ class BadgeEngine {
     markIfVisible(canvas) {
         const rect = canvas.getBoundingClientRect();
         const m = this.ensureMeta(canvas);
-        this.syncCssSize(canvas, m, rect.width, rect.height);
+        this.syncCssSize(m, rect.width, rect.height);
         const vh = window.innerHeight || 900;
         const vw = window.innerWidth || 1200;
         const inView = rect.width > 0 &&
@@ -2080,8 +2068,6 @@ class BadgeEngine {
         if (resized) {
             canvas.width = w;
             canvas.height = h;
-            m.backingW = w;
-            m.backingH = h;
             m.lastKey = "";
         }
         const animated = this.isAnimated(canvas);

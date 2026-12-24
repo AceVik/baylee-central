@@ -1160,7 +1160,7 @@ fn user_overlay_body(lang: Lang, state: &UserOverlay) -> AnyView {
             <dl class="preview-user-stats">
                 <div>
                     <dt>{words::player_best_rank(lang)}</dt>
-                    <dd>{awards::best_rank(lang, &p.awards)}</dd>
+                    <dd>{awards::highest_rank(lang, &p.awards)}</dd>
                 </div>
                 <div>
                     <dt>{words::player_career_games(lang)}</dt>

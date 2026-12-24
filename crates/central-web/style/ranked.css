@@ -284,7 +284,6 @@
 .ladder-name .handle-text {
   flex: 0 1 auto;
   flex-wrap: nowrap;
-  gap: 0 0.35em;
   min-inline-size: 0;
   overflow: hidden;
 }

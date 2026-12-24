@@ -451,7 +451,10 @@ them; neither needs accepted terms.
   within the same budget.
 
 `awards` (`central_api::awards::Awards`) holds the running `season`, the
-`best_rank`, the ranked `standings` and `distinctions`, and the `medals`.
+`best_rank` of that season (the ring around a picture), the ranked
+`standings` and `distinctions`, and the `medals`. "Highest rank" on a page is
+`Awards::highest_rank`: the highest of the player's own standings and
+distinctions of every season, never a deck's.
 They come sorted: standings and distinctions with the highest rank first and
 the player's before a deck's of the same rank; medals by section (Challenges, Tower,
 Advent, Community), in each the highest metal first and what is still ahead

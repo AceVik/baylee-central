@@ -118,3 +118,26 @@ export function watch(page: Page, origin: string, expected404 = false): string[]
 export function onlyDesktop(info: TestInfo, reason: string, phoneToo = false): void {
   test.skip(info.project.name !== "desktop" && !phoneToo, reason);
 }
+
+/** The rank rings in the window that do not sit around their picture: a ring is
+ *  as large as the box of its picture and has the same centre, and the picture
+ *  lies inside it. */
+export function rings(page: Page): Promise<string[]> {
+  return page.locator("canvas[data-rank-kind='frame']").evaluateAll((all) =>
+    all.flatMap((ring) => {
+      const box = (of: Element | null | undefined) => {
+        const at = of?.getBoundingClientRect();
+        return at && at.width > 0 ? { x: at.x + at.width / 2, y: at.y + at.height / 2, w: at.width } : undefined;
+      };
+      const host = ring.parentElement;
+      const drawn = box(ring);
+      const around = box(host);
+      if (!drawn || !around) return [];
+      const face = box(host?.querySelector(":scope > .rank-avatar-plate, :scope > picture"));
+      const apart = (one: typeof drawn, other: typeof drawn) => Math.max(Math.abs(one.x - other.x), Math.abs(one.y - other.y));
+      const sits = apart(drawn, around) <= 1 && Math.abs(drawn.w - around.w) <= 1
+        && (!face || (apart(drawn, face) <= 1 && face.w < drawn.w));
+      return sits ? [] : [`${host?.className}: ring ${JSON.stringify(drawn)}, box ${JSON.stringify(around)}, picture ${JSON.stringify(face)}`];
+    }),
+  );
+}

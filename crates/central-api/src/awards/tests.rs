@@ -250,6 +250,34 @@ fn the_questions_and_their_answers_keep_their_shape() {
     );
 }
 
+/// The season's rank and the highest ever are two things, and a deck's rank is
+/// neither.
+#[test]
+fn the_highest_rank_counts_peaks_and_finishes_and_no_deck() {
+    let awards = Awards::new(badges(), 0);
+    assert_eq!(awards.best_rank, Some(rank(League::Gold, Some(2), None)));
+    let champion = rank(League::Champion, None, Some(1));
+    assert_eq!(awards.highest_rank(), Some(champion));
+    // without a distinction it is the best standing, not the deck's Master
+    let running = Awards {
+        distinctions: Vec::new(),
+        ..awards
+    };
+    let gold = rank(League::Gold, Some(1), None);
+    assert_eq!(running.highest_rank(), Some(gold));
+    // a peak lower than what is held now changes nothing
+    let lower = Awards {
+        distinctions: vec![distinction(
+            AwardKind::Peak,
+            Track::Player,
+            rank(League::Silver, Some(1), None),
+        )],
+        ..running
+    };
+    assert_eq!(lower.highest_rank(), Some(gold));
+    assert_eq!(Awards::default().highest_rank(), None);
+}
+
 /// What a released client and a website module kept by a browser read stays
 /// the text it was: neither the Advent medal nor its order reaches them.
 #[test]

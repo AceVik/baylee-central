@@ -503,7 +503,7 @@ pub fn preview(lang: Lang, awards: &Awards) -> AnyView {
     .into_any()
 }
 
-/// The best rank, the career's games and wins and the number of awards: the
+/// The highest rank, the career's games and wins and the number of awards: the
 /// figures under a player's name. `awards` is not there while it is read.
 pub fn figures(lang: Lang, awards: Option<&Awards>) -> AnyView {
     let dash = || "–".to_owned();
@@ -513,7 +513,7 @@ pub fn figures(lang: Lang, awards: Option<&Awards>) -> AnyView {
         (Some(games), Some(wins))
     });
     let count = |n: Option<u32>| n.map_or_else(dash, |n| number(u64::from(n)));
-    let best = awards.map_or_else(dash, |awards| best_rank(lang, awards));
+    let best = awards.map_or_else(dash, |awards| highest_rank(lang, awards));
     let held = awards.map_or_else(dash, |awards| awards.earned().to_string());
     view! {
         <dl class="overview-stats">
@@ -526,10 +526,10 @@ pub fn figures(lang: Lang, awards: Option<&Awards>) -> AnyView {
     .into_any()
 }
 
-/// The best rank of the running season in words.
+/// The highest rank the player ever held, in words.
 #[must_use]
-pub fn best_rank(lang: Lang, awards: &Awards) -> String {
-    awards.best_rank.map_or_else(
+pub fn highest_rank(lang: Lang, awards: &Awards) -> String {
+    awards.highest_rank().map_or_else(
         || words::rank_league_unranked(lang).to_owned(),
         |rank| rank_title(lang, rank),
     )
