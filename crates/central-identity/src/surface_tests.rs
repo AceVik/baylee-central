@@ -57,6 +57,7 @@ fn public_ladder() -> Vec<Request> {
             season: None,
         }),
         ranked(ranked::Request::Seasons { before: None }),
+        ranked(ranked::Request::BoardPictures { accounts: vec![ID] }),
     ]
 }
 

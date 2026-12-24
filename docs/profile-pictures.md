@@ -331,7 +331,10 @@ no picture:
 - the profile page's card;
 - the messenger: one's own, the conversation list, the conversation's
   head, a group message's author, contacts, requests, group members, a
-  group invitation (its sign), and the safety number's view.
+  group invitation (its sign), and the safety number's view;
+- the leaderboards (`islands/ranked/faces.rs`): the people on the page of a
+  board, asked for in one question once the rows stand. Until its answer the
+  disc has its colour alone, so no initials flash before a picture.
 
 Every one of these draws its picture through one function each (`face`
 in `islands/picture.rs`, `ownFace` in `js/boot.js`), so a picture that
@@ -358,6 +361,12 @@ account already:
   a unit of the existing lookup budget (120 an hour), all or none. Unknown
   tags, accounts without a picture and pairs with a block either way
   between them are absent.
+- the public profile and the public awards of a player, for a player whose
+  profile is public;
+- `ranked::Request::BoardPictures { accounts }`, for the rows of a public
+  leaderboard, without a session and at most a page of 40, under the public
+  profile's conditions ([ranked play](ranked.md#pictures-on-the-boards)).
+  Everybody else is absent alike;
 - the administration.
 
 **The game client** asks `SocialRequest::Pictures` on the native listener

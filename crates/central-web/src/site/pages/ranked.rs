@@ -41,10 +41,9 @@ pub fn page(cx: &Context<'_>) -> Built {
         (tag == "download").then(|| download.clone())
     });
     let body = view! {
-        <section class="page-head wrap" aria-labelledby="ranked-title">
-            <p class="eyebrow">{words::ranked_eyebrow(lang)}</p>
+        <section class="wrap ranked-head" aria-labelledby="ranked-title">
             <h1 id="ranked-title">{words::ranked_title(lang)}</h1>
-            <p class="lead">{words::ranked_lead(lang)}</p>
+            <p>{words::ranked_lead(lang)}</p>
         </section>
         <div class="wrap ladder-wrap">
             <noscript><p class="notice">{words::ranked_script(lang)}</p></noscript>

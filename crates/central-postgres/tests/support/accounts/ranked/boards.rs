@@ -1,7 +1,8 @@
 //! History, pagination and the scarce global title are public data contracts.
 use super::{AccountStore, DatabaseConnection};
 use central_api::ranked::{
-    AwardKind, Format, League, ProfileTarget, Request, Response, Row, Track,
+    AwardKind, BOARD_PICTURES, BoardPicture, Format, League, ProfileTarget, Request, Response, Row,
+    Track,
 };
 use sea_orm::{ConnectionTrait, DbBackend, Statement, prelude::Uuid};
 use std::collections::BTreeSet;
@@ -117,6 +118,7 @@ pub(super) async fn run(store: &AccountStore, db: &DatabaseConnection) {
             .all(|w| w[0].standing.deck < w[1].standing.deck)
     );
     champion_board(store, db, season).await;
+    pictures(store, db, season).await;
     archive_profile(store, season).await;
     finish_without_awards(store, db, season).await;
     an_award_is_the_profiles_to_tell(store, db, season).await;
@@ -202,6 +204,139 @@ async fn champion_board(store: &AccountStore, db: &DatabaseConnection, season: [
         .map(|row| row.try_get_by_index::<Uuid>(0).unwrap().into_bytes())
         .collect();
     assert_eq!(grants, players);
+}
+
+/// Enrols the player behind `tag`, as a public profile asks.
+async fn enrol(db: &DatabaseConnection, tag: u32) {
+    db.execute_unprepared(&format!(
+        "UPDATE central_identity.accounts SET credential='\\x01',
+         wrapped_master=decode(repeat('01',73),'hex'),document=decode(repeat('01',41),'hex'),
+         document_revision=1,restored=true WHERE tag={tag}"
+    ))
+    .await
+    .unwrap();
+}
+
+/// Gives the player behind `tag` a picture whose key is sixteen times
+/// `0xb{at}`.
+async fn give_picture(db: &DatabaseConnection, at: u8, tag: u32, moving: bool) {
+    let sequence = if moving {
+        "decode(repeat('03',64),'hex')"
+    } else {
+        "NULL"
+    };
+    db.execute_unprepared(&format!(
+        "INSERT INTO central_identity.pictures(account_id,key,avif,png,sequence,sha256,side)
+         SELECT id,decode(repeat('b{at}',16),'hex'),decode(repeat('01',64),'hex'),
+         decode(repeat('02',100),'hex'),{sequence},decode(repeat('04',32),'hex'),256
+         FROM central_identity.accounts WHERE tag={tag}"
+    ))
+    .await
+    .unwrap();
+}
+
+/// One question brings the pictures of a page of rows, to anybody: those of
+/// enrolled players with a public profile. A hidden profile, no enrolment,
+/// no picture, an account on no board and no account at all are absent
+/// alike, and the profile's switch works at once.
+async fn pictures(store: &AccountStore, db: &DatabaseConnection, season: [u8; 16]) {
+    let rows = board(
+        store,
+        season,
+        Format::Standard,
+        Track::Player,
+        League::Champion,
+    )
+    .await;
+    let account = |at: usize| rows[at].account;
+    let sql = |text: String| async move { db.execute_unprepared(&text).await.unwrap() };
+    let tag = |at: usize| rows[at].tag.unwrap();
+    // 0 a still, 1 a picture that moves, 2 a hidden profile, 3 no picture,
+    // 4 never enrolled, and one who stands on the decks' board alone
+    for tag in [tag(0), tag(1), tag(2), tag(3), 600_000_107] {
+        enrol(db, tag).await;
+    }
+    for (at, tag, moving) in [
+        (0, tag(0), false),
+        (1, tag(1), true),
+        (2, tag(2), false),
+        (4, tag(4), false),
+        (7, 600_000_107, false),
+    ] {
+        give_picture(db, at, tag, moving).await;
+    }
+    let hide = |hidden: bool| {
+        format!(
+            "UPDATE central_identity.accounts SET public_profile={} WHERE tag={}",
+            !hidden,
+            tag(2)
+        )
+    };
+    sql(hide(true)).await;
+    let ask = |accounts: Vec<[u8; 16]>| async move {
+        store
+            .ranked(None, Request::BoardPictures { accounts })
+            .await
+            .map(|answer| match answer {
+                Response::BoardPictures { pictures } => pictures,
+                _ => panic!("expected pictures"),
+            })
+    };
+    let shown = |at: usize, moving: bool| BoardPicture {
+        account: account(at),
+        key: [0xb0 + u8::try_from(at).unwrap(); 16],
+        moving,
+    };
+    let everyone = vec![
+        account(4),
+        account(1),
+        account(3),
+        [7; 16],
+        account(2),
+        account(0),
+        account(1),
+    ];
+    assert_eq!(
+        ask(everyone.clone()).await.unwrap(),
+        [shown(1, true), shown(0, false)],
+        "in the order asked, each once, and nothing said of the others"
+    );
+    sql(hide(false)).await;
+    assert_eq!(
+        ask(everyone).await.unwrap(),
+        [shown(1, true), shown(2, false), shown(0, false)]
+    );
+    // a public profile with a picture, on no players' board
+    let deck_only = board(
+        store,
+        season,
+        Format::Highlander,
+        Track::Deck,
+        League::Champion,
+    )
+    .await
+    .into_iter()
+    .find(|row| row.tag == Some(600_000_107))
+    .unwrap()
+    .account;
+    assert_eq!(ask(vec![deck_only]).await.unwrap(), []);
+    assert_eq!(ask(Vec::new()).await.unwrap(), []);
+    let page: Vec<_> = rows
+        .iter()
+        .take(BOARD_PICTURES)
+        .map(|r| r.account)
+        .collect();
+    assert_eq!(ask(page).await.unwrap().len(), 3);
+    let more: Vec<_> = rows
+        .iter()
+        .take(BOARD_PICTURES + 1)
+        .map(|r| r.account)
+        .collect();
+    assert_eq!(
+        ask(more).await.unwrap_err(),
+        central_api::Error::Rejected,
+        "a page at a time"
+    );
 }
 
 async fn archive_profile(store: &AccountStore, season: [u8; 16]) {

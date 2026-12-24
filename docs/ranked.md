@@ -190,6 +190,16 @@ Read a board by season, format, player/deck track, league and optional division.
 
 The website's leaderboards (`/{lang}/ranked`, [website design](website-design.md#the-leaderboards)) read the same `Board` and `Seasons` through the browser listener, with no session, and mark AI players with their badge.
 
+### Pictures on the boards
+
+`Request::BoardPictures { accounts }` answers the profile pictures of the players on a page of a board: the rows' public account IDs, at most 40 (`BOARD_PICTURES`, a page), and for each of them that has one to show its current key and whether it moves ([profile pictures](profile-pictures.md)). One question serves the whole page. It needs no session, as the board does not, and spends the same public budget (`crates/central-postgres/src/accounts/ranked/boards/pictures.rs`).
+
+An account answers under the conditions of its public profile (enrolled, named, the profile public) and only while it has a standing. So the question tells nobody a picture that the profile page of the same player would not show them. An unknown account, one without a standing, one with its public profile switched off and one without a picture are all absent, and nothing in the answer tells them apart. More than 40 accounts are `Rejected`. The IDs are random UUIDs a reader has from the board itself; the question takes neither a name nor a tag, so it cannot be used to look somebody up. Blocks play no part, as they play none on the public profile: a reader without a session is nobody's contact.
+
+The board's `Row` carries no picture. Its answer is read strictly by every client there is, and a page of rows is useful before its pictures are known.
+
+### Seasons and what is kept
+
 The active season is the unique database interval containing the current time. Season boundaries are exclusive at the end. History, first-match age and career totals survive a rollover. The public profile distinguishes season results, career totals and awarded badges. A closed season has its own board. A result counts in the season its match began in, unless the account has already finished a match of that format in a later one; then it counts there. Results of one account settle one after another, also when several of its matches end at once.
 
 An operator names, ends and opens seasons in SQL (`central_identity.ranked_seasons`: `name`, `starts_at`, `ends_at`; periods are half-open and cannot overlap, so a running season is ended before the next is inserted). A closed season's final standing is a season-finish award, unless the operator set `finish_awards` off for it (migration 000056). The first one is: the pre-season from the first ranked games until Season 0 (01.12.2026 to 31.03.2027, German time) closes without them, Elo and placements carried on (owner, 28.11.2026). Division badges, cosmetics and Champion places are earned while a season runs and stay.

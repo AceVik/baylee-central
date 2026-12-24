@@ -101,6 +101,77 @@ const TEXT: [(&str, &str); 47] = [
     ("--ink-faint", "--panel-2"),
 ];
 
+/// The leaderboards' panel (`ranked.css`) under its own inks.
+const BOARD: [&str; 5] = [
+    "--board",
+    "--board-top",
+    "--board-row",
+    "--board-row-2",
+    "--board-own",
+];
+const PLATES: [&str; 3] = ["--plate-1", "--plate-2", "--plate-3"];
+const MEDALS: [&str; 3] = ["--medal-1", "--medal-2", "--medal-3"];
+const TIERS: [&str; 12] = [
+    "--tier-unranked",
+    "--tier-paper",
+    "--tier-wood",
+    "--tier-iron",
+    "--tier-bronze",
+    "--tier-silver",
+    "--tier-gold",
+    "--tier-platinum",
+    "--tier-diamond",
+    "--tier-master",
+    "--tier-grandmaster",
+    "--tier-champion",
+];
+
+/// An ink on its ground.
+type Pair = (&'static str, &'static str);
+
+/// The leaderboards' pairs: text on every ground a row can have, a medal's
+/// ink on its own plate, and the league's colour around its button.
+fn board_pairs() -> (Vec<Pair>, Vec<Pair>) {
+    let mut text = vec![
+        ("--board-gold-ink", "--board-gold"),
+        ("--board-gold-ink", "--board-gold-2"),
+        ("--board-ink", "--board-field"),
+        ("--board-ink-soft", "--board-field"),
+        ("--board-gold", "--board-field"),
+        // the word at the reader's own row
+        ("--board-field", "--violet"),
+    ];
+    let mut graphics = vec![("--violet", "--board"), ("--violet", "--board-own")];
+    for ground in BOARD {
+        for ink in [
+            "--board-ink",
+            "--board-ink-soft",
+            "--board-ink-faint",
+            "--board-gold",
+        ] {
+            text.push((ink, ground));
+        }
+    }
+    for ground in BOARD.into_iter().chain(PLATES) {
+        for ink in [
+            "--board-ink",
+            "--board-ink-soft",
+            "--rate-up",
+            "--rate-even",
+            "--rate-down",
+        ] {
+            text.push((ink, ground));
+        }
+    }
+    for (medal, plate) in MEDALS.into_iter().zip(PLATES) {
+        text.push((medal, plate));
+    }
+    for tier in TIERS {
+        graphics.push((tier, "--board"));
+    }
+    (text, graphics)
+}
+
 /// Non-text that carries meaning (the focus ring, field borders, the gold
 /// button against the page): 3:1.
 const GRAPHICS: [(&str, &str); 8] = [
@@ -116,7 +187,13 @@ const GRAPHICS: [(&str, &str); 8] = [
 
 fn check(scheme: &str, colours: &HashMap<String, [f64; 3]>) -> Vec<String> {
     let mut failures = Vec::new();
-    for (pairs, least) in [(&TEXT[..], 4.5), (&GRAPHICS[..], 3.0)] {
+    let (board_text, board_graphics) = board_pairs();
+    for (pairs, least) in [
+        (&TEXT[..], 4.5),
+        (&board_text[..], 4.5),
+        (&GRAPHICS[..], 3.0),
+        (&board_graphics[..], 3.0),
+    ] {
         for (front, back) in pairs {
             let (Some(f), Some(b)) = (colours.get(*front), colours.get(*back)) else {
                 failures.push(format!("{scheme}: {front} or {back} is missing"));

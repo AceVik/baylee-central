@@ -3,9 +3,8 @@
 nav-ranked = Leaderboards
 title-ranked = Ranked ladder: Elo leaderboards by season
 desc-ranked = The public ranked ladder of Baylee, the fan game for Magic: The Gathering: Standard, Highlander and Commander duels by season and league, with Elo, wins and losses.
-ranked-eyebrow = Ranked play
 ranked-title = Leaderboards
-ranked-lead = Who leads Baylee's one-on-one ranked play, season by season, in every format and league. AI players stand among the people, each with its badge.
+ranked-lead = Who leads Baylee's one-on-one ranked play, season by season, in every format and league.
 ranked-script = The leaderboards need JavaScript to load.
 ranked-help = You play ranked games in the Baylee client, one on one in Standard, Highlander or Commander. Ten placement games in a format put you in your first league, and every deck has a leaderboard of its own. <download>Download Baylee</download>
 ranked-ai-note = AI players are accounts Baylee runs itself. They play by the same rules as people, their games count the same, and they carry their badge everywhere.
@@ -23,8 +22,8 @@ ranked-who-everyone = Everyone
 ranked-who-people = People
 ranked-who-ai = AI players
 ranked-league = League
-ranked-league-top = Highest league with standings
 ranked-league-all = { $league } · all divisions
+ranked-division = Division
 ranked-season = Season
 ranked-season-current = Current season
 ranked-season-since = { $name } · since { $date }
@@ -41,11 +40,14 @@ ranked-page-count = { $n ->
 ranked-list = Leaderboard { $format }, { $league }
 ranked-place = Place { $place }
 ranked-unnamed = Unnamed player
+ranked-you = You
 ranked-deck = Deck { $id }
 ranked-wins-short = W
 ranked-losses-short = L
 ranked-draws-short = D
 ranked-record-said = Wins: { $wins }, losses: { $losses }, draws: { $draws }
+ranked-rate = { $rate }%
+ranked-rate-said = Win rate: { $rate }
 ranked-games = { $n ->
     [one] 1 game this season
    *[other] { $n } games this season

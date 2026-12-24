@@ -6,8 +6,11 @@
 //! Central serves one league (or one division) a page of forty at a time;
 //! where the visitor named no league, the page asks from Champion down and
 //! shows the first league anybody stands in, and remembers which it was.
+//! Once a page of the players' ladder stands, one more public question
+//! brings its pictures (`faces`).
 
 pub(in crate::islands) mod choice;
+mod faces;
 mod rows;
 mod tools;
 
@@ -19,7 +22,9 @@ use central_api::wire;
 use leptos::prelude::*;
 
 use self::choice::{Choice, Key, TOP_DOWN};
+use self::faces::Faces;
 use super::central::{Failure, call};
+use super::session;
 use crate::words::Lang;
 
 /// Rows Central sends in a page at most (`boards.rs`'s `PAGE`).
@@ -87,9 +92,15 @@ struct Ladder {
     pages: RwSignal<Vec<Cursor>>,
     /// The board on screen, which stays while the next one loads.
     board: RwSignal<Board>,
+    /// The pictures of the players on it.
+    faces: Faces,
     /// A board is being asked for.
     busy: RwSignal<bool>,
     seasons: RwSignal<Seasons>,
+    /// On a phone, whether the choices are unfolded.
+    unfolded: RwSignal<bool>,
+    /// The display name and tag of who is signed in here, to mark their row.
+    own: RwSignal<Option<(String, String)>>,
     /// The highest league with standings, for each board without its league.
     top: StoredValue<HashMap<Key, League>>,
     /// The number of the newest question: only its answer is shown.
@@ -107,8 +118,11 @@ impl Ladder {
                 page: 0,
                 shown: Shown::Waiting,
             }),
+            faces: Faces::new(),
             busy: RwSignal::new(true),
             seasons: RwSignal::new(Seasons::Asking),
+            unfolded: RwSignal::new(false),
+            own: RwSignal::new(None),
             top: StoredValue::new(HashMap::new()),
             asked: StoredValue::new(0),
         }
@@ -121,6 +135,9 @@ impl Ladder {
             .and_then(|window| window.location().search().ok())
             .unwrap_or_default();
         self.choice.set(Choice::from_search(&search));
+        let own = self.own;
+        own.set(session::noted_handle());
+        session::on_change(move || own.set(session::noted_handle()));
         self.load(false);
         let seasons = self.seasons;
         leptos::task::spawn_local(async move {
@@ -189,6 +206,7 @@ impl Ladder {
                     top.insert(choice.key(), league);
                 });
             }
+            let faces = self.faces.turn(&shown);
             self.board.set(Board {
                 choice,
                 page: pages.len(),
@@ -198,6 +216,13 @@ impl Ladder {
             if turned {
                 #[cfg(target_arch = "wasm32")]
                 super::focus::after_render("#ladder-title");
+            }
+            if faces.is_empty() {
+                return;
+            }
+            let pictures = faces::ask(faces.clone()).await;
+            if asked.get_value() == ticket {
+                self.faces.answer(&faces, pictures);
             }
         });
     }
@@ -388,10 +413,7 @@ pub fn RankedLadder(lang: Lang) -> impl IntoView {
     #[cfg(target_arch = "wasm32")]
     Effect::new(move |_| ladder.start());
     view! {
-        <div class="ladder-page">
-            {tools::tools(ladder)}
-            {rows::board(ladder)}
-        </div>
+        <div class="ladder-page">{rows::board(ladder)}</div>
     }
 }
 

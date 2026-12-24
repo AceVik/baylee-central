@@ -3,9 +3,8 @@
 nav-ranked = Rankings
 title-ranked = Ranking ranqueado: Elo por temporada
 desc-ranked = O ranking público do Baylee, jogo de fã de Magic: The Gathering: Standard, Baylee Highlander e Commander por temporada e liga, com Elo, vitórias e derrotas.
-ranked-eyebrow = Jogo ranqueado
 ranked-title = Rankings
-ranked-lead = Quem lidera o jogo ranqueado um contra um do Baylee, temporada após temporada, em cada formato e liga. Os jogadores de IA ficam entre as pessoas, cada um com seu emblema.
+ranked-lead = Quem lidera o jogo ranqueado um contra um do Baylee, temporada após temporada, em cada formato e liga.
 ranked-script = Os rankings precisam de JavaScript para carregar.
 ranked-help = Você joga as partidas ranqueadas no cliente do Baylee, um contra um em Standard, Highlander ou Commander. Dez partidas de classificação em um formato colocam você na sua primeira liga, e cada deck tem seu próprio ranking. <download>Baixar o Baylee</download>
 ranked-ai-note = Os jogadores de IA são contas que o próprio Baylee opera. Eles jogam com as mesmas regras das pessoas, suas partidas contam da mesma forma e eles exibem seu emblema em todo lugar.
@@ -23,8 +22,8 @@ ranked-who-everyone = Todos
 ranked-who-people = Pessoas
 ranked-who-ai = Jogadores de IA
 ranked-league = Liga
-ranked-league-top = Maior liga com classificados
 ranked-league-all = { $league } · todas as divisões
+ranked-division = Divisão
 ranked-season = Temporada
 ranked-season-current = Temporada atual
 ranked-season-since = { $name } · desde { $date }
@@ -41,11 +40,14 @@ ranked-page-count = { $n ->
 ranked-list = Ranking { $format }, { $league }
 ranked-place = Posição { $place }
 ranked-unnamed = Jogador sem nome
+ranked-you = Você
 ranked-deck = Deck { $id }
 ranked-wins-short = V
 ranked-losses-short = D
 ranked-draws-short = E
 ranked-record-said = Vitórias: { $wins }, derrotas: { $losses }, empates: { $draws }
+ranked-rate = { $rate }%
+ranked-rate-said = Taxa de vitórias: { $rate }
 ranked-games = { $n ->
     [one] 1 partida nesta temporada
    *[other] { $n } partidas nesta temporada

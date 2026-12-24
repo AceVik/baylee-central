@@ -221,7 +221,8 @@ impl ForAi {
             | ranked::Request::OwnProfile { .. }
             | ranked::Request::Board { .. }
             | ranked::Request::Profile { .. }
-            | ranked::Request::Seasons { .. } => Self::Allowed,
+            | ranked::Request::Seasons { .. }
+            | ranked::Request::BoardPictures { .. } => Self::Allowed,
             ranked::Request::Join { .. }
             | ranked::Request::Cancel { .. }
             | ranked::Request::PreviewDeck { .. }
