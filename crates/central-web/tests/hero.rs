@@ -158,9 +158,10 @@ fn the_hero_shows_the_duel_until_its_own_recording_exists() {
     assert_eq!(attribute(picture, "width"), "1200");
     assert_eq!(attribute(picture, "height"), "703");
     assert_eq!(attribute(picture, "alt"), words::shot_duel_alt(Lang::En));
-    // asked for after the painting, never lazily: it stands in the first screen
-    assert_eq!(attribute(picture, "fetchpriority"), "low");
-    assert!(!picture.contains("loading=\"lazy\""), "{picture}");
+    // it stands in the first screen: at once, never lazily
+    assert_eq!(attribute(picture, "fetchpriority"), "high");
+    assert!(!picture.contains("loading="), "{picture}");
+    assert!(!figure.contains("data-movings"), "{figure}");
     // the duel's AVIF is a still: offered whatever motion the reader asked for
     assert!(!figure.contains("media=\""), "{figure}");
     // the credit stands beside the card images, in the figure itself
@@ -564,27 +565,56 @@ fn sources(html: &str) -> Vec<(String, String, String, String)> {
 /// says whether its file moves, so a still may be exchanged for a loop of
 /// the same name. Both widths of both, for the hero and the features alike.
 #[test]
+fn the_first_screen_s_picture_stands_still_at_once_and_waits_for_nothing() {
+    let build = build_with(&["hero"]);
+    let html = start_page(Lang::En, &build);
+    let hero = part(&html, "<figure class=\"hero-shot\">", "</figure>");
+    // the poster alone is asked for; the recording is named for the script
+    let found = sources(hero);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0].0, "img");
+    assert_eq!(found[0].3, both_widths("hero", "webp"));
+    assert_eq!(attribute(img(hero), "fetchpriority"), "high");
+    assert!(!img(hero).contains("loading="), "{hero}");
+    assert!(
+        hero.contains(&format!("data-movings=\"{}\"", both_widths("hero", "avif"))),
+        "{hero}"
+    );
+
+    // an AVIF still, where the build has one, goes before the poster
+    let mut build = build_with(&["hero"]);
+    let still = assets(&[
+        "media/shot-hero-still-640.avif",
+        "media/shot-hero-still-1200.avif",
+    ]);
+    build.files.extend(still.files);
+    let html = start_page(Lang::En, &build);
+    let hero = part(&html, "<figure class=\"hero-shot\">", "</figure>");
+    let found = sources(hero);
+    assert_eq!(found.len(), 2, "{found:?}");
+    assert_eq!(
+        (found[0].1.as_str(), found[0].2.as_str()),
+        ("image/avif", "")
+    );
+    assert_eq!(found[0].3, both_widths("hero-still", "avif"));
+    assert_eq!(found[1].3, both_widths("hero", "webp"));
+}
+
+#[test]
 fn a_loop_comes_first_under_its_motion_condition_and_the_poster_after_it() {
     let assets = build_with(&["hero", "sleeves-playmats"]);
     let html = start_page(Lang::En, &assets);
-    let hero = part(&html, "<figure class=\"hero-shot\">", "</figure>");
     let features = features_page(&assets);
     let table = part_of(&features, "id=\"features-table\"", "</section>");
-    for (picture, name) in [(hero, "hero"), (table, "sleeves-playmats")] {
-        let found = sources(picture);
-        assert_eq!(found.len(), 2, "{name}: {found:?}");
-        let (tag, kind, media, set) = &found[0];
-        assert_eq!(
-            (tag.as_str(), kind.as_str()),
-            ("source", "image/avif"),
-            "{name}"
-        );
-        assert_eq!(media, "(prefers-reduced-motion: no-preference)", "{name}");
-        assert_eq!(set, &both_widths(name, "avif"), "{name}");
-        let (tag, _, _, set) = &found[1];
-        assert_eq!(tag, "img", "{name}");
-        assert_eq!(set, &both_widths(name, "webp"), "{name}");
-    }
+    let found = sources(table);
+    assert_eq!(found.len(), 2, "{found:?}");
+    let (tag, kind, media, set) = &found[0];
+    assert_eq!((tag.as_str(), kind.as_str()), ("source", "image/avif"));
+    assert_eq!(media, "(prefers-reduced-motion: no-preference)");
+    assert_eq!(set, &both_widths("sleeves-playmats", "avif"));
+    let (tag, _, _, set) = &found[1];
+    assert_eq!(tag, "img");
+    assert_eq!(set, &both_widths("sleeves-playmats", "webp"));
     // nothing of the loops is preloaded: the painting is the one picture
     assert_eq!(html.matches("rel=\"preload\" as=\"image\"").count(), 1);
     assert!(

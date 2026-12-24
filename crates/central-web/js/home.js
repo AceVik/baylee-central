@@ -121,6 +121,27 @@ function onceNear(elements, act, reach = "300px 0px") {
     for (const element of elements)
         near.observe(element);
 }
+// Of a recording's two widths a phone's picture takes the smaller.
+function recording(element) {
+    const both = element.dataset.movings ?? "";
+    return matchMedia("(max-width: 600px)").matches ? (both.split(", ")[0] ?? "") : both;
+}
+/** A gallery's tile gets its picture: the still. */
+function drawStill(button) {
+    if (button.querySelector("picture"))
+        return;
+    const picture = document.createElement("picture");
+    const image = document.createElement("img");
+    image.width = 1200;
+    image.height = 703;
+    image.alt = button.dataset.alt ?? "";
+    image.decoding = "async";
+    image.sizes = button.dataset.sizes ?? "";
+    image.srcset = button.dataset.stills ?? "";
+    image.src = button.dataset.still ?? "";
+    picture.append(image);
+    button.prepend(picture);
+}
 function page() {
     const album = document.getElementById("album");
     const viewer = document.getElementById("photo-viewer");
@@ -778,33 +799,31 @@ function page() {
             source.sizes = sizes;
         source.srcset = srcset;
     };
-    const draw = (button) => {
-        if (button.querySelector("picture"))
-            return;
-        const picture = document.createElement("picture");
-        const image = document.createElement("img");
-        image.width = 1200;
-        image.height = 703;
-        image.alt = button.dataset.alt ?? "";
-        image.decoding = "async";
-        image.sizes = button.dataset.sizes ?? "";
-        image.srcset = button.dataset.stills ?? "";
-        image.src = button.dataset.still ?? "";
-        picture.append(image);
-        button.prepend(picture);
-    };
+    // The table beside the heading stands still from the first paint
+    // (`Shot::first`) and moves once the page has all it needs.
+    const table = document.querySelector(".hero-shot picture[data-movings]");
+    if (table) {
+        const move = () => {
+            const image = table.querySelector("img");
+            if (image)
+                image.fetchPriority = "low";
+            animate(table, recording(table), table.dataset.sizes ?? "");
+        };
+        if (document.readyState === "complete")
+            move();
+        else
+            window.addEventListener("load", move, { once: true });
+    }
     // The still comes first, once its tile is near; the recording, several
-    // times its size, when the tile is in sight. A phone's tile takes the
-    // smaller one of the two: opened large it still gets the other.
+    // times its size, when the tile is in sight. Opened large, a phone gets
+    // the larger one too.
     const play = (button) => {
-        draw(button);
+        drawStill(button);
         const picture = button.querySelector("picture");
-        const movings = button.dataset.movings ?? "";
-        const wanted = matchMedia("(max-width: 600px)").matches ? movings.split(", ")[0] : movings;
-        if (picture && wanted)
-            animate(picture, wanted, button.dataset.sizes ?? "");
+        if (picture)
+            animate(picture, recording(button), button.dataset.sizes ?? "");
     };
-    onceNear(document.querySelectorAll("button.shot-open[data-stills]"), draw);
+    onceNear(document.querySelectorAll("button.shot-open[data-stills]"), drawStill);
     onceNear(document.querySelectorAll("button.shot-open[data-movings]"), play, "-60px 0px");
     const shotViewer = document.getElementById("shot-viewer");
     if (shotViewer instanceof HTMLDialogElement) {

@@ -10,7 +10,7 @@ use leptos::tachys::html::attribute::custom::custom_attribute;
 use serde_json::json;
 
 use super::download::download_block;
-use super::shots::{self, Arrives};
+use super::shots;
 use super::{Built, section_head};
 use crate::data::{self, CardStatus, Gateway};
 use crate::format;
@@ -183,7 +183,7 @@ fn hero_shot(cx: &Context<'_>) -> Option<impl IntoView + use<>> {
     let shot = shots::at(shots::HERO, cx.assets)?;
     Some(view! {
         <figure class="hero-shot">
-            {shot.picture(cx.assets, lang, HERO_SHOT_SIZES, None, Arrives::First)}
+            {shot.first(cx.assets, lang, HERO_SHOT_SIZES)}
             <figcaption>
                 <span>{words::hero_shot_caption(lang)}</span>
                 <span class="hero-shot-credit">{words::shots_credit(lang)}</span>

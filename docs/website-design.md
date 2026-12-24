@@ -980,8 +980,12 @@ game show its card images") binds it: drawn whole and at one scale,
 nothing of ours over it (it stands above the hero's fading foot), no
 filter, tint or fade of ours, the credit "Card images: Scryfall · ©
 Wizards of the Coast" in its caption and the Fan Content notice at the
-hero's foot. The painting stays the page's largest paint and keeps the
-one image preload; the recording is asked for at low priority.
+hero's foot. The painting keeps the one image preload. The picture stands
+still from the first paint (`Shot::first`): Baylee's poster, 640 or 1200
+wide, asked for with the page and at high priority, so it waits for neither
+a script nor the recording (owner, 24.12.2026). A build that has
+`shot-hero-still` in AVIF at both widths offers that before it. `home.ts`
+asks for the recording once the page has loaded.
 
 **Loops** (owner, 18.12.2026). `shot-hero`, `shot-combat`,
 `shot-deck-builder` and `shot-sleeves-playmats` (all four of Baylee 0.4.4), `shot-adventure` and `shot-table-entrance` are loops of four
@@ -992,11 +996,12 @@ the same size. Each `<picture>` offers the loop first, as
 and the poster as its `<img>` (with `width`, `height` and alt text), so a
 reader who asked for less motion, or a browser without AVIF, sees the
 still and nothing moves. Every AVIF has that condition, whether it moves or
-not, but the duel's own still (`shot-table-duel-still`). Nothing of them is
-preloaded. The screenshots of "Inside the game" are drawn by `home.ts` shortly before
-they come into view, first the poster and then the loop, because a browser's
-own lazy loading would fetch a phone's Adventure loop (about 1 MB) with the
-page.
+not, but a still of its own (`shot-<name>-still`). Nothing of them is
+preloaded. The screenshots of "Inside the game" are drawn by `home.ts`: the
+poster shortly before its tile comes into view, the loop once the tile is in
+sight, because a browser's own lazy loading would fetch a phone's Adventure
+loop (about 1 MB) with the page. On a phone the hero and the tiles take the
+smaller loop alone; opened large, a tile gets the larger one.
 The poster stands until the loop is there, in the same box; a visitor
 without scripts keeps it. `cargo xtask site` takes an AVIF only beside its
 poster (`shot_files`). Held by `tests/hero.rs`

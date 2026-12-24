@@ -624,24 +624,56 @@ test("a recording's loop moves only without reduced motion; otherwise its still 
   for (const motion of ["no-preference", "reduce"] as const) {
     await page.emulateMedia({ reducedMotion: motion });
     await page.goto("/en/");
-    // (the news' get their source once they come near)
-    const loops = page.locator("picture:has(> source[media]), picture[data-movings]");
+    // (the gallery's get their source once they are in sight, the hero's
+    // once the page has loaded)
+    const loops = page.locator(".shot-open picture, .hero-shot picture[data-movings]");
     // the loops come from a Baylee checkout (BAYLEE_SRC); a build without them has none
     test.skip((await loops.count()) === 0, "built without Baylee's looping recordings");
     for (const picture of await loops.all()) {
       await picture.scrollIntoViewIfNeeded();
-      await expect(picture.locator("source")).toHaveCount(1);
-      // the AVIF loop is the first source, under its condition, the WebP poster the <img> after it
+      await expect(picture.locator("source[media]")).toHaveCount(1);
+      // the AVIF loop is the first source, under its condition, the poster after it
       const order = await picture.evaluate((node) =>
         Array.from(node.children).map((child) => `${child.tagName.toLowerCase()}:${child.getAttribute("type") ?? ""}:${child.getAttribute("media") ?? ""}`),
       );
-      expect(order).toEqual(["source:image/avif:(prefers-reduced-motion: no-preference)", "img::"]);
+      expect(order[0]).toBe("source:image/avif:(prefers-reduced-motion: no-preference)");
+      expect(order.at(-1)).toBe("img::");
       const image = picture.locator("img");
       await expect(image).toHaveJSProperty("complete", true);
       // a poster stands until its loop has arrived
-      await expect.poll(() => chosen(image), motion).toMatch(motion === "reduce" ? /\.webp$/ : /\.avif$/);
+      const poster = /\/shot-[a-z-]+-(still-(640|1200)\.[0-9a-f]+\.avif|(640|1200)\.[0-9a-f]+\.webp)$/;
+      if (motion === "reduce") await expect.poll(() => chosen(image), motion).toMatch(poster);
+      else await expect.poll(() => chosen(image), motion).toMatch(/\/shot-[a-z]+(-[a-z]+)?-(640|1200)\.[0-9a-f]+\.avif$/);
     }
   }
+});
+
+test("the first screen's picture is there without a script, and moves once the page has loaded", async ({ browser, page, isMobile }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false, viewport: page.viewportSize() });
+  const quiet = await context.newPage();
+  await quiet.goto("/en/");
+  const still = quiet.locator(".hero-shot img");
+  // the shot comes from a Baylee checkout (BAYLEE_SRC); a build without one has none
+  test.skip((await still.count()) === 0, "built without Baylee's recordings");
+  await expect(still).toHaveJSProperty("complete", true);
+  expect(await still.evaluate((image) => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  expect(await chosen(still)).toMatch(/\.webp$|-still-/);
+  await context.close();
+  await page.goto("/en/");
+  const moving = page.locator(".hero-shot source[data-moving-source]");
+  await expect(moving).toHaveCount(1);
+  // a phone is offered the smaller recording alone
+  const widths = ((await moving.getAttribute("srcset")) ?? "").split(", ").map((file) => file.split(" ")[1]);
+  expect(widths).toEqual(isMobile ? ["640w"] : ["640w", "1200w"]);
+});
+
+test("what stands on the first screen does not wait to be revealed", async ({ page }) => {
+  await page.goto("/en/features");
+  await expect(page.locator("[data-seen]").first()).toBeAttached();
+  await page.goto("/en/");
+  // what lies further down keeps its entrance
+  await expect(page.locator("#trust .reveal").first()).toBeAttached();
+  await expect(page.locator("#trust [data-seen]")).toHaveCount(0);
 });
 
 test("the download page counts the client's downloads and folds every release until asked", async ({ page }) => {
