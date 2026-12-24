@@ -125,19 +125,16 @@ export function onlyDesktop(info: TestInfo, reason: string, phoneToo = false): v
 export function rings(page: Page): Promise<string[]> {
   return page.locator("canvas[data-rank-kind='frame']").evaluateAll((all) =>
     all.flatMap((ring) => {
-      const box = (of: Element | null | undefined) => {
+      const host = ring.parentElement;
+      const face = host?.querySelector(":scope > .rank-avatar-plate, :scope > picture");
+      const [drawn, around, pictured] = [ring, host, face].map((of) => {
         const at = of?.getBoundingClientRect();
         return at && at.width > 0 ? { x: at.x + at.width / 2, y: at.y + at.height / 2, w: at.width } : undefined;
-      };
-      const host = ring.parentElement;
-      const drawn = box(ring);
-      const around = box(host);
+      });
       if (!drawn || !around) return [];
-      const face = box(host?.querySelector(":scope > .rank-avatar-plate, :scope > picture"));
-      const apart = (one: typeof drawn, other: typeof drawn) => Math.max(Math.abs(one.x - other.x), Math.abs(one.y - other.y));
-      const sits = apart(drawn, around) <= 1 && Math.abs(drawn.w - around.w) <= 1
-        && (!face || (apart(drawn, face) <= 1 && face.w < drawn.w));
-      return sits ? [] : [`${host?.className}: ring ${JSON.stringify(drawn)}, box ${JSON.stringify(around)}, picture ${JSON.stringify(face)}`];
+      const [off, offFace] = [around, pictured ?? drawn].map((to) => Math.max(Math.abs(drawn.x - to.x), Math.abs(drawn.y - to.y)));
+      const sits = off <= 1 && Math.abs(drawn.w - around.w) <= 1 && offFace <= 1 && (!pictured || pictured.w < drawn.w);
+      return sits ? [] : [`${host?.className}: ring ${JSON.stringify(drawn)}, box ${JSON.stringify(around)}, picture ${JSON.stringify(pictured)}`];
     }),
   );
 }
