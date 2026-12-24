@@ -689,13 +689,13 @@ pub fn link(lang: Lang, tag: &str) -> Option<String> {
 pub const GUIDE_FIGURE_SIZES: &str = "(max-width: 800px) calc(100vw - 2rem), 46rem";
 
 /// The paintings of ours that stand under a part's heading: the Adventure
-/// world, the Tower and the ranked arena (the owner's yes to the game's art
+/// world, the Tower and the ranked table (the owner's yes to the game's art
 /// on the website, 18.12.2026).
 fn figure_of(page: Page, part: &str) -> Option<&'static super::Art> {
     match (page, part) {
         (Page::Features, "adventure") => Some(&super::SONNENHAIN),
         (Page::Features, "modes") | (Page::Minigames, "tower") => Some(&super::TOWER),
-        (Page::Features, "ranked") => Some(&super::ARENA),
+        (Page::Features, "ranked") => Some(&super::COLOSSEUM),
         _ => None,
     }
 }
@@ -818,6 +818,8 @@ pub fn page(cx: &Context<'_>, guide: &Guide) -> Built {
         </article>
         {guide.cards.then(|| super::home::cards(lang, cx.data.cards.as_ref()))}
         {guide.sets.then(|| sets(lang, cx.data.cards.as_ref()))}
+        {(guide.page == Page::PlayVsAi).then(|| super::home::ai(lang))}
+        {(guide.page == Page::Technology).then(|| super::home::source(cx))}
         <div class="wrap reading prose guide">
             <section class="guide-part guide-questions" aria-labelledby="guide-questions">
                 <h2 id="guide-questions">{words::guide_questions(lang)}</h2>

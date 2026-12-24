@@ -18,6 +18,7 @@ the gate starts never replace the running executable, which Windows refuses.
 | `cargo xtask secrets` | the secret scan of the tree and the full history, after the scanner's own regressions | `scripts/scan-secrets.ps1`, `scripts/test-secret-scanner.ps1` |
 | `cargo xtask wasm [--check]` | `central-web-crypto` built to WebAssembly with its wasm-bindgen glue, written to `crates/central-web/crypto/`; `--check` requires the committed files to equal a fresh build | (new, 2026-10-21) |
 | `cargo xtask league-decks <directory>` | The upper leagues' decks as plans for `central-service --ai-players-stdin`, one a league in `target/league-decks/` | (new, 2026-12-23) |
+| `cargo xtask pictures [name…]` | the site's pictures as AVIF in several widths and one WebP, from the originals `crates/central-web/pictures.json` names ([below](#the-sites-pictures-pictures)) | (new, 2026-12-24) |
 | `cargo xtask site` | the server-rendered site's assets into `target/site/` ([below](#the-sites-assets-site)) | (new, 2026-11-10) |
 | `cargo xtask pgo [--compare] [--profile-only \| --profile-use <file>]` | the website, the picture worker and `central-service` trained, built from their profile and checked that it took; `--compare` measures them against the deploy hook's build ([below](#profile-guided-builds-pgo)); needs Docker and OpenSSL for the service's database | (new, 2026-11-25; rebuilt 2026-11-28; `central-service` 2026-12-04) |
 
@@ -276,8 +277,9 @@ is served by `central-web` from `target/site/`, which this task writes:
   not measured. With it browsers before Safari 16.4 (iOS 15) could not run
   the islands, and so could not sign in, which the open beta should not
   cost for 1 %;
-- the stylesheet: `crates/central-web/style/` joined in the order of
-  `site::STYLES`, every `url("/assets/<name>")` rewritten to the hashed
+- the stylesheets: the files of `crates/central-web/style/` joined into
+  `<name>.css` as `style/bundles.txt` lists them (`site` for every page, one
+  more for most), every `url("/assets/<name>")` rewritten to the hashed
   file (a missing one fails);
 - `boot.js`, `pwa.js` and `pow-worker.js`, the crypto Worker with the
   committed `central-web-crypto` module (checked against its `SHA256SUMS`),
@@ -531,13 +533,33 @@ they would not match.
   PowerShell script's; the others are from the release's checksum file, whose
   entries for those two match the pinned ones.
 
+## The site's pictures (`pictures`)
+
+`cargo xtask pictures` makes every picture of the site from its original,
+`cargo xtask pictures world logo` only those two. The list is
+`crates/central-web/pictures.json`: for each picture the Baylee commit and
+path of its original (or a path in this repository, for a picture of the
+running client), the original's SHA-256, the part that is shown, the shape,
+the widths, avifenc's constant quality for colour and transparency, the
+lowest SSIMULACRA2 score a file may have, and the width and quality of the
+one WebP. The paintings are read from a Baylee checkout (`BAYLEE_SRC`) with
+`git show`, so an original is always the lossless one and never a
+derivative.
+
+The files go to `crates/central-web/assets/img/` and are committed; a build
+makes none. A file under its score fails the task. Without `ssimulacra2`
+and `avifdec` it says that nothing was measured: look at the pictures then.
+To add one: put it in the list, run the task, look at the files, add it to
+`site/pictures.rs`, and write its source into `docs/assets-sunlight.md`.
+
 ## Tools it calls
 
 `cargo`, `rustc`, `git`, and for the tasks that need them `docker` and
 `openssl` (postgres), `curl` and `tar` (secrets: Windows 10 1803 and later
 ship both, as do macOS and the CI runners), the wasm-bindgen CLI it
 installs itself (wasm), and `llvm-profdata` (the toolchain's `llvm-tools`)
-and `ffmpeg` (pgo). A missing tool fails its step
+and `ffmpeg` (pgo, pictures), `avifenc` with, where they are installed,
+`avifdec` and `ssimulacra2` (pictures). A missing tool fails its step
 with that step's sentence.
 
 ## Dependencies

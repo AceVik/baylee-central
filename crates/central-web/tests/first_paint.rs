@@ -90,11 +90,13 @@ fn the_hero_logo_s_sizes_are_the_widths_hero_css_draws_it_at() {
     );
     let html = start_page();
     let logo = picture(&html, "class=\"hero-logo\"");
+    let at = html.find(logo).expect("the logo");
+    let source = &html[html[..at].rfind("<source").expect("its AVIF")..at];
     assert_eq!(
-        attribute(logo, "sizes"),
+        attribute(source, "sizes"),
         format!("(max-width: 480px) {phone}, {wide}")
     );
-    let set = attribute(logo, "srcset");
+    let set = attribute(source, "srcset");
     assert!(set.contains(" 480w") && set.contains(" 960w"), "{set}");
 }
 

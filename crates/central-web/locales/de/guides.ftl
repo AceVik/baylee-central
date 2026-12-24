@@ -43,7 +43,7 @@ commander-limits-title = Was es noch nicht gibt
 commander-limits-body =
     Baylee ist in der offenen Beta und sagt das offen. Die meisten Karten von Magic spielen genau wie gedruckt, aber noch nicht jede: Die Startseite zeigt, <cards>wie viele das neueste Release kennt</cards>. Brawl, Oathbreaker und Planechase sind nicht gebaut. Die volle Version läuft auf Windows, macOS und Linux; was es sonst noch gibt, zeigt die <download>Download-Seite</download>.
 commander-q1 = Ist Commander in Baylee kostenlos?
-commander-a1 = Ja. Baylee ist kostenlos und bleibt es: keine Bezahlschranke, keine Booster, keine Werbung. Sammeln musst du auch nicht; der Deckbuilder bietet jede Karte an, die Baylee spielen kann.
+commander-a1 = Ja. Baylee ist kostenlos und bleibt es: keine Bezahlschranke, keine Booster zu kaufen, keine Werbung. Sammeln musst du auch nicht; der Deckbuilder bietet jede Karte an, die Baylee spielen kann.
 commander-q2 = Kann ich Commander offline gegen den Computer spielen?
 commander-a2 = Ja. Wähl „Offline spielen“, leg einen Tisch mit der Vorlage Commander an und gib die freien Plätze der Haus-KI. Du brauchst weder einen Account noch eine Internetverbindung.
 commander-q3 = Wie viele Spieler passen an einen Commander-Tisch?
@@ -122,7 +122,7 @@ formats-more-title = Modern, Pioneer, Pauper und mehr im Deckbuilder
 formats-more-body =
     Der Deckbuilder prüft ein Deck gegen die offiziellen Bannlisten vieler weiterer Formate: Pioneer, Modern, Legacy, Vintage, Pauper, Premodern, Old School, Penny Dreadful, Historic, Timeless, Gladiator, Alchemy, Duel Commander und andere. Ihre Decks spielen an einem freien Tisch mit der passenden Vorlage, bei den meisten ein Duell mit 20 Leben.
 
-    Manche Sonderregeln eines Formats prüft er noch nicht, etwa die Seltenheit des Commanders in Pauper Commander. Brawl, Oathbreaker und Tiny Leaders sind nicht als Formate gebaut, und Draft oder Sealed gibt es nicht.
+    Manche Sonderregeln eines Formats prüft er noch nicht, etwa die Seltenheit des Commanders in Pauper Commander. Brawl, Oathbreaker und Tiny Leaders sind nicht als Formate gebaut, und Sealed gibt es nicht.
 formats-ranked-title = Rangliste: drei Formate, Elo und Saisons
 formats-ranked-body =
     Im <ranked>Ranglistenspiel</ranked> treffen zwei Menschen in Standard, Baylee Highlander oder Commander aufeinander. Das Gateway prüft beide Decks, wenn ihr euch anstellt, und noch einmal, wenn die Partie beginnt, jede Karte muss voll spielbar sein, jeder hat genau einen freien Mulligan, und wer beginnt, wird ausgelost. Jeder Spieler und jedes Deck hat eine Elo; nach zehn Platzierungspartien entscheidet die Elo über Liga und Division, und die Saisons, jeweils ein paar Monate lang, haben öffentliche Bestenlisten. Du wählst, ob du auch auf die Haus-KI oder Sprachmodelle triffst, und ihre Accounts sind als KI gekennzeichnet.
@@ -385,10 +385,10 @@ features-title = Alles, was Baylee kann
 features-lead = Baylee ist ein kostenloses Fanspiel zu Magic: The Gathering für Windows, macOS und Linux. Hier steht alles an einem Ort, mit den Ratgebern, die mehr erzählen.
 features-play-title = Offline und online spielen
 features-play-body =
-    <b>Offline</b>, ohne Account und ohne Internetverbindung: Duelle und Commander gegen die Haus-KI, der Deckbuilder, Wiederholungen. <b>Online</b>, auf Gateways: Tische für <b>zwei bis acht Spieler</b>, jeder gegen jeden oder im Team, auch ungleiche, mit Freunden, Fremden oder KI-Spielern auf den freien Plätzen, Zuschauer, wenn der Gastgeber sie zulässt, und drei Minuten, um nach einem Verbindungsabbruch zurückzukommen. Jeder kann ein Gateway betreiben; Baylee Sanctuary steht allen mit einem kostenlosen Account offen.
+    <b>Offline</b>, ohne Account und ohne Internetverbindung: Duelle und Commander gegen die Haus-KI, der Deckbuilder, Wiederholungen. <b>Online</b>, auf Gateways: Tische für <b>zwei bis acht Spieler</b>, jeder gegen jeden oder im Team, auch ungleiche, mit Freunden, Fremden oder KI-Spielern auf den freien Plätzen, Zuschauer, wenn der Gastgeber sie zulässt, und drei Minuten, um nach einem Verbindungsabbruch zurückzukommen. Jeder kann ein Gateway betreiben; Baylee Sanctuary steht allen mit einem kostenlosen Account offen. Im lokalen Netz beginnt eine LAN-Party aus dem Offline-Spiel: Die anderen kommen mit ihrer Adresse und einem sechsstelligen Code dazu, ohne Account und ohne Internet.
 features-formats-title = Jedes Format am Tisch
 features-formats-body =
-    <commander>Commander</commander> mit Kommandozone, Steuer und Schaden; <standard>Standard</standard> mit der aktuellen Liste; <highlander>Baylee Highlander</highlander>, 100 Karten mit dem Pool von Vintage; freie Tische für jedes Deck, mit Startleben, freien Mulligans und Startkarten deiner Wahl; und der Deckbuilder prüft Pioneer, Modern, Legacy, Vintage, Pauper und mehr. <formats>Der Ratgeber zu den Formaten</formats> hat sie alle.
+    <commander>Commander</commander> mit Kommandozone, Steuer und Schaden; <standard>Standard</standard> mit der aktuellen Liste; <highlander>Baylee Highlander</highlander>, 100 Karten mit dem Pool von Vintage; freie Tische für jedes Deck, mit Startleben, freien Mulligans und Startkarten deiner Wahl; und der Deckbuilder prüft Pioneer, Modern, Legacy, Vintage, Pauper und mehr. Der Booster Draft gibt jedes Set aus, dessen Karten alle spielbar sind, und der Gastgeber wählt Formate und Bannliste eines Tisches, die der Client mit ihren Änderungen zeigt. <formats>Der Ratgeber zu den Formaten</formats> hat sie alle.
 features-opponents-title = Gegner jeder Art
 features-opponents-body =
     Die <ai>Haus-KI</ai> in sechs Stufen, von Anfänger bis zum unfairen Seher, offline auf jedem Platz; natürlich Menschen; und im Ranglistenspiel KI-Gegner, die Haus-KI und Baylees eigene KI, die nach denselben Regeln spielen und in jeder Bestenliste als KI gekennzeichnet sind.
@@ -408,12 +408,12 @@ features-modes-body =
     Jeden Tag und jede Woche eine neue Challenge für alle, mit Ranglisten und Abzeichen, der Tower, ein Roguelike-Lauf aus Commander-Duellen mit Gegenständen, Tränken und Medaillen, und im Dezember ein Adventskalender mit 24 Rätselduellen und einer Kartenhülle oder Spielmatte hinter jedem Türchen. <modes>Mehr zu den Minispielen</modes>.
 features-social-title = Freunde und ein verschlüsselter Chat
 features-social-body =
-    Freunde, Einladungen an deinen Tisch, Flüstern, Gruppen-, Tisch- und Teamchats, Ende-zu-Ende-verschlüsselt, und ein öffentlicher Lobby-Chat. Dein Chatverlauf wird verschlüsselt gesichert, also macht ein neuer Computer dort weiter, wo der alte aufgehört hat, und der Chat öffnet sich auch auf dieser Webseite. Eine öffentliche Spielerseite zeigt deine Ranglistenplätze und Abzeichen.
+    Freunde, Einladungen an deinen Tisch, Flüstern, Gruppen-, Tisch- und Teamchats, Ende-zu-Ende-verschlüsselt, und ein öffentlicher Lobby-Chat. Dein Chatverlauf wird verschlüsselt gesichert, also macht ein neuer Computer dort weiter, wo der alte aufgehört hat, und der Chat öffnet sich auch auf dieser Webseite. Eine öffentliche Spielerseite zeigt deine Ranglistenplätze und Abzeichen. Die Lobby ist eine gemalte Taverne und dein eigenes Profil ein Buch mit deinen Ranglistenspielen, Decks und Auszeichnungen.
 features-platform-title = Schnell, nativ und kostenlos
 features-platform-body =
     Native Builds für Windows und Linux auf x64 und ARM64 und für Macs mit Apple-Chip, mit dem eigenen Profil des Spiels optimiert, in Rust; signierte Updates, die sich selbst installieren; Kartentexte in bis zu 19 Sprachen; kostenlos und Open Source unter der GNU AGPL 3.0, keine Werbung, nichts zu kaufen. <technology>Die Technik dahinter</technology>.
 features-q1 = Ist Baylee kostenlos?
-features-q1-a = Ja, vollständig: keine Bezahlschranke, keine Booster, keine Werbung, nichts freizuschalten.
+features-q1-a = Ja, vollständig: keine Bezahlschranke, keine Booster zu kaufen, keine Werbung, nichts freizuschalten.
 features-q2 = Kann ich Baylee offline spielen?
 features-q2-a = Ja: Duelle und Commander gegen die Haus-KI und der Deckbuilder funktionieren ohne Account und ohne Internetverbindung.
 features-q3 = Wie viele Spieler passen an einen Tisch?

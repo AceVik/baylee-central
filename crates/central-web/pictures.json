@@ -1,0 +1,97 @@
+{
+  "about": "The site's pictures and the originals they are made from: `cargo xtask pictures` (docs/xtask.md, docs/assets-sunlight.md). `shape` is width by height, `quality` and `alpha` avifenc's constant quality for colour and transparency, `score` the lowest SSIMULACRA2 a file may have, `webp` the width and quality of the one fallback.",
+  "pictures": [
+    {
+      "name": "world",
+      "commit": "4fcd41de1736",
+      "path": "crates/baylee-client/assets/scenes/baylees-world.png",
+      "sha256": "1d43c67ee33b9f69d3e0cd8426849b4a727d77bc95847bcacc99b4252f3f3609",
+      "crop": "1672:940:0:0",
+      "shape": [16, 9],
+      "widths": [480, 828, 1200, 1600],
+      "quality": 45,
+      "score": 64,
+      "webp": [960, 78]
+    },
+    {
+      "name": "cloud",
+      "commit": "4fcd41de1736",
+      "path": "crates/baylee-client/assets/scenes/baylee-cloud.png",
+      "sha256": "1c76c23d31ef8f447d3e403ecef6df92326f64f8d6d67c1a5912cfbb7eec316e",
+      "shape": [3, 2],
+      "widths": [300, 600],
+      "quality": 50,
+      "alpha": 60,
+      "score": 76,
+      "webp": [600, 85]
+    },
+    {
+      "name": "logo",
+      "commit": "4fcd41de1736",
+      "path": "crates/baylee-client/assets/brand/baylee-logo.png",
+      "sha256": "f099699401206d2c8fbef87d59d8708bbfeca88c2c570857d8a2fce915610588",
+      "shape": [12, 5],
+      "widths": [480, 640, 960],
+      "quality": 47,
+      "alpha": 60,
+      "score": 76,
+      "webp": [480, 88]
+    },
+    {
+      "name": "art-tavern",
+      "commit": "3105eb063b92",
+      "path": "art/baylee/lobby/master.png",
+      "sha256": "190d39ab96c1e07b2084713ee954b228b7d748fbf5ae0d072e03b8cbda5fe160",
+      "crop": "2622:1536:49:0",
+      "shape": [1200, 703],
+      "widths": [480, 800, 1200],
+      "quality": 50,
+      "score": 66,
+      "webp": [800, 78]
+    },
+    {
+      "name": "profile-book",
+      "path": "crates/central-web/pictures/profile-book.png",
+      "sha256": "8fcd471e6e9a503eda68c351a303ebf0470b189e921bd629b5a36646ef7e1fd1",
+      "shape": [1200, 703],
+      "widths": [480, 800, 1200],
+      "quality": 58,
+      "score": 72,
+      "webp": [800, 80]
+    },
+    {
+      "name": "art-sonnenhain",
+      "commit": "5d1a31523260",
+      "path": "crates/baylee-client/assets/world/heartlands.png",
+      "sha256": "447d427414ab785ae5c5fdf3bd79d62536217111f36bd30ba40f30f5b836b0fc",
+      "crop": "900:300:0:0",
+      "shape": [3, 1],
+      "widths": [480, 900],
+      "quality": 50,
+      "score": 66,
+      "webp": [900, 78]
+    },
+    {
+      "name": "art-tower",
+      "commit": "5d1a31523260",
+      "path": "crates/baylee-client/assets/tower/scenes/tower.png",
+      "sha256": "51e5e6859161d393a44b0179235b13ba57bb6a3e2e07f3d612725af91e88ccfd",
+      "shape": [3, 2],
+      "widths": [480, 960, 1536],
+      "quality": 44,
+      "score": 58,
+      "webp": [960, 78]
+    },
+    {
+      "name": "art-colosseum",
+      "commit": "5d1a31523260",
+      "path": "crates/baylee-client/assets/tower/scenes/ranked-arena.png",
+      "sha256": "6d1284ec446f1508f4560ec9725c81e23ea5e4fa5deedf517b0f1b68ebca1e8c",
+      "shape": [3, 2],
+      "widths": [480, 960, 1536],
+      "quality": 44,
+      "score": 58,
+      "webp": [960, 78]
+    }
+  ]
+}

@@ -43,7 +43,7 @@ commander-limits-title = 目前還沒有的功能
 commander-limits-body =
     Baylee 處於公開測試階段，而且坦白地說明了這一點。Magic 的大多數牌都完全依照印刷內容運作，但還不是每一張：起始頁會顯示<cards>最新版本認得多少張牌</cards>。Brawl、Oathbreaker 與 Planechase 尚未實作。完整版可在 Windows、macOS 與 Linux 上執行；其他版本請見<download>下載頁面</download>。
 commander-q1 = Baylee 裡的指揮官是免費的嗎？
-commander-a1 = 是的。Baylee 免費，而且會一直免費：沒有付費牆，沒有卡包，也沒有廣告。你也不需要收集卡牌，牌組建構器提供 Baylee 能玩的每一張牌。
+commander-a1 = 是的。Baylee 免費，而且會一直免費：沒有付費牆，沒有要買的卡包，也沒有廣告。你也不需要收集卡牌，牌組建構器提供 Baylee 能玩的每一張牌。
 commander-q2 = 我可以離線對著電腦玩指揮官嗎？
 commander-a2 = 可以。選擇「Play offline」，用 Commander 範本建立牌桌，把空位交給內建 AI。你既不需要帳號，也不需要網路連線。
 commander-q3 = 一張指揮官牌桌可以坐幾個人？
@@ -122,7 +122,7 @@ formats-more-title = 近代、先驅、純普等，用牌組建構器檢查
 formats-more-body =
     牌組建構器可以依更多賽制的官方禁牌表檢查牌組：先驅、近代、傳統、特選、純普、Premodern、Old School、Penny Dreadful、Historic、Timeless、Gladiator、Alchemy、Duel Commander 等等。這些牌組可以用合適的範本在休閒牌桌上打，大多數是 20 點生命的對決。
 
-    有些賽制的特殊規則目前還不會檢查，例如純普指揮官的指揮官稀有度。Brawl、Oathbreaker 與 Tiny Leaders 還沒有做成賽制，也沒有輪抽或現開。
+    有些賽制的特殊規則目前還不會檢查，例如純普指揮官的指揮官稀有度。Brawl、Oathbreaker 與 Tiny Leaders 還沒有做成賽制，也沒有現開。
 formats-ranked-title = 排位：三種賽制、Elo 與賽季
 formats-ranked-body =
     在<ranked>排位賽</ranked>中，兩個人以標準、Baylee Highlander 或指揮官對戰。Gateway 會在你排隊時與牌局開始時各檢查一次雙方的牌組，每張牌都必須完全可玩，每人恰有一次免費調度，先手由抽籤決定。每位玩家與每副牌組都有 Elo；打完十場定級賽後，由 Elo 決定聯賽與分組，賽季每個持續幾個月，並設有公開排行榜。你可以選擇是否也遇到內建 AI 或語言模型，它們的帳號會標明是 AI。
@@ -385,10 +385,10 @@ features-title = Baylee 能做的一切
 features-lead = Baylee 是適用於 Windows、macOS 和 Linux 的免費《魔法風雲會》同好遊戲。這裡把所有內容彙整在一處，並附上講得更詳細的指南。
 features-play-title = 離線與線上遊玩
 features-play-body =
-    <b>離線</b>時不需要帳號也不需要網路：與內建 AI 的對決和指揮官、牌組建構器、重播。<b>線上</b>時在 Gateway 上：<b>兩到八位玩家</b>的牌桌，混戰或組隊，人數不均的隊伍也行，空座位可以由朋友、陌生人或 AI 玩家填上，主持人允許的話還可以觀戰，斷線後有三分鐘的時間回來。任何人都能架設 Gateway；Baylee Sanctuary 對每個擁有免費帳號的人開放。
+    <b>離線</b>時不需要帳號也不需要網路：與內建 AI 的對決和指揮官、牌組建構器、重播。<b>線上</b>時在 Gateway 上：<b>兩到八位玩家</b>的牌桌，混戰或組隊，人數不均的隊伍也行，空座位可以由朋友、陌生人或 AI 玩家填上，主持人允許的話還可以觀戰，斷線後有三分鐘的時間回來。任何人都能架設 Gateway；Baylee Sanctuary 對每個擁有免費帳號的人開放。在區域網路中，可以從離線遊戲開一場區網聚會：其他人用它的位址和六位數代碼加入，不需要帳號，也不需要網際網路。
 features-formats-title = 牌桌上的每種賽制
 features-formats-body =
-    <commander>指揮官</commander>，有指揮區、指揮官稅和指揮官傷害；<standard>標準</standard>，使用目前的清單；<highlander>Baylee Highlander</highlander>，100 張牌，使用特選（Vintage）的牌池；任何牌組都能用的休閒牌桌，起始生命、免費調度和起始永久物都由你來定；牌組建構器還能檢查先驅、近代、傳統、特選、純普等賽制。<formats>賽制指南</formats>裡全都有。
+    <commander>指揮官</commander>，有指揮區、指揮官稅和指揮官傷害；<standard>標準</standard>，使用目前的清單；<highlander>Baylee Highlander</highlander>，100 張牌，使用特選（Vintage）的牌池；任何牌組都能用的休閒牌桌，起始生命、免費調度和起始永久物都由你來定；牌組建構器還能檢查先驅、近代、傳統、特選、純普等賽制。補充包輪抽可以使用所有牌都能玩的系列；牌桌的賽制和禁牌表由主持人選擇，用戶端會顯示禁牌表及其變動。<formats>賽制指南</formats>裡全都有。
 features-opponents-title = 各式各樣的對手
 features-opponents-body =
     六個等級的<ai>內建 AI</ai>，從新手到不公平的 Seer，離線時可以坐在任何座位上；當然還有真人；在排位賽中，AI 對手是內建 AI 和 Baylee 自己的 AI，遵守同樣的規則，並在每個排行榜上都標明是 AI。
@@ -408,12 +408,12 @@ features-modes-body =
     每天每週為所有人更新的每日與每週挑戰，附排名和徽章；高塔，一場由指揮官對決組成、有物品、藥水和勳章的 roguelike 闖關；十二月還有 24 場謎題對決的降臨節日曆，每扇門後都有一個卡套或一張遊戲墊。<modes>小遊戲詳情</modes>。
 features-social-title = 好友與加密聊天
 features-social-body =
-    好友、牌桌邀請、私語、群組、牌桌和隊伍聊天（端對端加密），以及公開的大廳聊天。你的聊天紀錄會加密備份，所以換了新電腦也能接著上次繼續，聊天也可以在這個網站上打開。公開的玩家頁面會顯示你的排位名次和徽章。
+    好友、牌桌邀請、私語、群組、牌桌和隊伍聊天（端對端加密），以及公開的大廳聊天。你的聊天紀錄會加密備份，所以換了新電腦也能接著上次繼續，聊天也可以在這個網站上打開。公開的玩家頁面會顯示你的排位名次和徽章。大廳是一間畫出來的酒館，你自己的個人檔案是一本書，裡面有排位對局、牌組和獎項。
 features-platform-title = 快速、原生、免費
 features-platform-body =
     針對 Windows 和 Linux（x64 與 ARM64）以及 Apple 晶片 Mac 的原生建置，用 Rust 撰寫，並用遊戲自己的執行資料最佳化；簽章更新會自動安裝；牌張文字支援多達 19 種語言；免費，依 GNU AGPL 3.0 開放原始碼，沒有廣告，沒有要購買的東西。<technology>背後的技術</technology>。
 features-q1 = Baylee 免費嗎？
-features-q1-a = 是的，完全免費：沒有付費牆，沒有卡包，沒有廣告，沒有需要解鎖的東西。
+features-q1-a = 是的，完全免費：沒有付費牆，沒有要買的卡包，沒有廣告，沒有需要解鎖的東西。
 features-q2 = 我可以離線玩 Baylee 嗎？
 features-q2-a = 可以：與內建 AI 的對決和指揮官，以及牌組建構器，不需要帳號、不需要網路就能使用。
 features-q3 = 一張牌桌可以坐多少人？

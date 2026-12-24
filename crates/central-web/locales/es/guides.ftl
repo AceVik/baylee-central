@@ -43,7 +43,7 @@ commander-limits-title = Lo que aún no está
 commander-limits-body =
     Baylee está en beta abierta y lo dice con claridad. La mayoría de las cartas de Magic se juegan exactamente como están impresas, pero aún no todas: la página de inicio muestra <cards>cuántas conoce la última versión</cards>. Brawl, Oathbreaker y Planechase no están construidos. La versión completa funciona en Windows, macOS y Linux; la <download>página de descargas</download> muestra qué más hay.
 commander-q1 = ¿Es gratis Commander en Baylee?
-commander-a1 = Sí. Baylee es gratis y lo seguirá siendo: sin muros de pago, sin sobres, sin publicidad. Tampoco coleccionas cartas; el constructor de mazos ofrece todas las cartas que Baylee puede jugar.
+commander-a1 = Sí. Baylee es gratis y lo seguirá siendo: sin muros de pago, sin sobres que comprar, sin publicidad. Tampoco coleccionas cartas; el constructor de mazos ofrece todas las cartas que Baylee puede jugar.
 commander-q2 = ¿Puedo jugar a Commander contra el ordenador, sin conexión?
 commander-a2 = Sí. Elige "Play offline", crea una mesa con la plantilla Commander y da los asientos vacíos a la IA de la casa. No necesitas ni cuenta ni conexión a internet.
 commander-q3 = ¿Cuántos jugadores caben en una mesa de Commander?
@@ -122,7 +122,7 @@ formats-more-title = Modern, Pioneer, Pauper y más en el constructor de mazos
 formats-more-body =
     El constructor de mazos comprueba un mazo según las listas de prohibiciones oficiales de muchos formatos más: Pioneer, Modern, Legacy, Vintage, Pauper, Premodern, Old School, Penny Dreadful, Historic, Timeless, Gladiator, Alchemy, Duel Commander y otros. Sus mazos se juegan en una mesa casual con la plantilla adecuada, un duelo a 20 puntos de vida en la mayoría.
 
-    Las reglas especiales de algunos formatos aún no se comprueban: la rareza del comandante de un Pauper Commander, por ejemplo. Brawl, Oathbreaker y Tiny Leaders no están construidos como formatos, y no hay draft ni sellado.
+    Las reglas especiales de algunos formatos aún no se comprueban: la rareza del comandante de un Pauper Commander, por ejemplo. Brawl, Oathbreaker y Tiny Leaders no están construidos como formatos, y no hay sellado.
 formats-ranked-title = Clasificatorio: tres formatos, Elo y temporadas
 formats-ranked-body =
     En el <ranked>juego clasificatorio</ranked> dos personas se enfrentan en Standard, Baylee Highlander o Commander. El gateway comprueba ambos mazos cuando te pones en cola y de nuevo cuando empieza la partida, cada carta tiene que poder jugarse por completo, cada jugador tiene exactamente un mulligan gratis y quién empieza se decide al azar. Cada jugador y cada mazo tiene un Elo; tras diez partidas de colocación el Elo decide la liga y la división, y las temporadas, de unos meses cada una, tienen clasificaciones públicas. Tú eliges si también te enfrentas a la IA de la casa o a modelos de lenguaje, y sus cuentas están marcadas como IA.
@@ -384,10 +384,10 @@ features-title = Todo lo que sabe hacer Baylee
 features-lead = Baylee es un juego de fans gratuito de Magic: The Gathering para Windows, macOS y Linux. Aquí está todo en un solo sitio, con las guías que cuentan más.
 features-play-title = Juega sin conexión y en línea
 features-play-body =
-    <b>Sin conexión</b>, sin cuenta ni internet: duelos y Commander contra la IA de la casa, constructor de mazos, repeticiones. <b>En línea</b>, en gateways: mesas de <b>dos a ocho jugadores</b>, todos contra todos o por equipos, incluso desiguales, con amigos, desconocidos o jugadores de IA en los asientos vacíos, espectadores si el anfitrión lo permite y tres minutos para volver tras perder la conexión. Cualquiera puede ejecutar un gateway; Baylee Sanctuary está abierto a todos con una cuenta gratuita.
+    <b>Sin conexión</b>, sin cuenta ni internet: duelos y Commander contra la IA de la casa, constructor de mazos, repeticiones. <b>En línea</b>, en gateways: mesas de <b>dos a ocho jugadores</b>, todos contra todos o por equipos, incluso desiguales, con amigos, desconocidos o jugadores de IA en los asientos vacíos, espectadores si el anfitrión lo permite y tres minutos para volver tras perder la conexión. Cualquiera puede ejecutar un gateway; Baylee Sanctuary está abierto a todos con una cuenta gratuita. En una red local, una fiesta LAN empieza desde el juego sin conexión: los demás entran con su dirección y un código de seis cifras, sin cuenta ni internet.
 features-formats-title = Todos los formatos en la mesa
 features-formats-body =
-    <commander>Commander</commander> con su zona de mando, impuesto y daño; <standard>Standard</standard> con la lista actual; <highlander>Baylee Highlander</highlander>, 100 cartas con las cartas de Vintage; mesas casual para cualquier mazo, con puntos de vida iniciales, mulligans gratis y permanentes iniciales a tu elección; y el constructor de mazos comprueba Pioneer, Modern, Legacy, Vintage, Pauper y más. <formats>La guía de formatos</formats> los trae todos.
+    <commander>Commander</commander> con su zona de mando, impuesto y daño; <standard>Standard</standard> con la lista actual; <highlander>Baylee Highlander</highlander>, 100 cartas con las cartas de Vintage; mesas casual para cualquier mazo, con puntos de vida iniciales, mulligans gratis y permanentes iniciales a tu elección; y el constructor de mazos comprueba Pioneer, Modern, Legacy, Vintage, Pauper y más. El draft de sobres reparte cualquier colección cuyas cartas se jueguen todas, y el anfitrión elige los formatos y la lista de prohibidas de una mesa, que el cliente muestra con sus cambios. <formats>La guía de formatos</formats> los trae todos.
 features-opponents-title = Rivales de todo tipo
 features-opponents-body =
     La <ai>IA de la casa</ai> en seis niveles, de novato al despiadado Seer, sin conexión en cualquier asiento; personas, claro; y en el juego clasificatorio rivales de IA, la IA de la casa y la propia IA de Baylee, que juegan con las mismas reglas y van marcadas como IA en cada clasificación.
@@ -407,12 +407,12 @@ features-modes-body =
     Un reto diario y semanal nuevo para todos con clasificaciones e insignias, la Torre, una partida roguelike de duelos Commander con objetos, pociones y medallas, y en diciembre un calendario de Adviento de 24 duelos-puzle con una funda o un tapete tras cada puerta. <modes>Más sobre los minijuegos</modes>.
 features-social-title = Amigos y un chat cifrado
 features-social-body =
-    Amigos, invitaciones a tu mesa, susurros, chats de grupo, de mesa y de equipo, cifrados de extremo a extremo, y un chat público del lobby. El historial de tu chat se guarda cifrado, así que un ordenador nuevo sigue donde lo dejó el anterior, y el chat también se abre en este sitio web. Una página pública de jugador muestra tus clasificaciones e insignias.
+    Amigos, invitaciones a tu mesa, susurros, chats de grupo, de mesa y de equipo, cifrados de extremo a extremo, y un chat público del lobby. El historial de tu chat se guarda cifrado, así que un ordenador nuevo sigue donde lo dejó el anterior, y el chat también se abre en este sitio web. Una página pública de jugador muestra tus clasificaciones e insignias. El lobby es una taberna pintada, y tu perfil un libro con tus partidas clasificatorias, tus mazos y tus reconocimientos.
 features-platform-title = Rápido, nativo y gratuito
 features-platform-body =
     Compilaciones nativas para Windows y Linux en x64 y ARM64 y para los Mac con chip de Apple, optimizadas con el perfil del propio juego, en Rust; actualizaciones firmadas que se instalan solas; textos de cartas en hasta 19 idiomas; gratuito y de código abierto bajo la GNU AGPL 3.0, sin publicidad, nada que comprar. <technology>La tecnología detrás de todo esto</technology>.
 features-q1 = ¿Es Baylee gratis?
-features-q1-a = Sí, del todo: sin muro de pago, sin sobres, sin publicidad, nada que desbloquear.
+features-q1-a = Sí, del todo: sin muro de pago, sin sobres que comprar, sin publicidad, nada que desbloquear.
 features-q2 = ¿Puedo jugar a Baylee sin conexión?
 features-q2-a = Sí: los duelos y Commander contra la IA de la casa y el constructor de mazos funcionan sin cuenta y sin conexión a internet.
 features-q3 = ¿Cuántos jugadores caben en una mesa?

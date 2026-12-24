@@ -804,22 +804,6 @@ function page(): void {
 
   onceNear(document.querySelectorAll<HTMLElement>("button.shot-open[data-stills]"), draw);
 
-  // A picture whose loop waits (the news): its poster is in the page, and
-  // stands until the loop is there. One that is still on its way comes first,
-  // so that a jump to the news shows it rather than an empty frame.
-  onceNear(document.querySelectorAll<HTMLElement>("picture[data-movings]"), (picture) => {
-    const image = picture.querySelector("img");
-    if (!image) return;
-    const move = (): void => {
-      if (!picture.querySelector("source")) animate(picture, picture.dataset.movings ?? "", image.sizes);
-    };
-    if (image.complete) {
-      move();
-      return;
-    }
-    for (const kind of ["load", "error"] as const) image.addEventListener(kind, move, { once: true });
-  });
-
   const shotViewer = document.getElementById("shot-viewer");
 
   if (shotViewer instanceof HTMLDialogElement) {

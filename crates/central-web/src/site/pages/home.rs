@@ -1,6 +1,7 @@
-//! The start page: what Baylee is, the download for this machine, the
-//! project's state, the card numbers, the table, the gateways, the open
-//! source promise, and Baylee's album behind the big logo.
+//! The start page, in the order a visitor asks: what Baylee is with the
+//! download for this machine, what it looks like, what it does, what is new,
+//! the card numbers, the gateways, what to know about it, and Baylee's album
+//! behind the big logo (`docs/website-design.md` §"The start page").
 
 use std::fmt::Write as _;
 
@@ -9,13 +10,14 @@ use leptos::tachys::html::attribute::custom::custom_attribute;
 use serde_json::json;
 
 use super::download::download_block;
-use super::shots::{self, Arrives, Place};
+use super::shots::{self, Arrives};
 use super::{Built, section_head};
 use crate::data::{self, CardStatus, Gateway};
 use crate::format;
 use crate::islands::ContactForm;
 use crate::rich::{icon, paragraphs, plain, rich};
 use crate::site::icons;
+use crate::site::pictures::{self, When};
 use crate::site::shell::{CENTRAL_REPOSITORY, DISCORD, Meta, REPOSITORY, WHATSAPP, policy_url};
 use crate::site::{Context, Page};
 use crate::solid;
@@ -78,17 +80,14 @@ pub fn page(cx: &Context<'_>) -> Built {
         "sameAs": [REPOSITORY, CENTRAL_REPOSITORY],
     }));
     meta.data.push(super::download::software(cx));
-    meta.islands = true;
     let body = view! {
         {hero(cx)}
-        {news(cx)}
-        {gateways(cx)}
         {screens(cx)}
-        {about(lang)}
-        {super::security::teaser(lang)}
+        {about(cx)}
+        {news(cx)}
         {cards(lang, cx.data.cards.as_ref())}
-        {contact(lang)}
-        {source(cx)}
+        {gateways(cx)}
+        {trust(cx)}
         {super::donate::band(lang)}
         {album(cx)}
     }
@@ -103,14 +102,6 @@ fn hero(cx: &Context<'_>) -> impl IntoView + use<> {
     let fan = rich(words::fan_content(lang), move |tag| {
         (tag == "policy").then(|| policy.to_owned())
     });
-    let world = |kind: &str| {
-        format!(
-            "{} 640w, {} 960w, {} 1600w",
-            assets.url(&format!("img/world-640.{kind}")),
-            assets.url(&format!("img/world-960.{kind}")),
-            assets.url(&format!("img/world-1600.{kind}"))
-        )
-    };
     let shot = hero_shot(cx);
     let has_shot = shot.is_some();
     // the widths `hero.css` draws the logo at: beside a recording, smaller on
@@ -123,18 +114,7 @@ fn hero(cx: &Context<'_>) -> impl IntoView + use<> {
     view! {
         <section class="hero" aria-labelledby="hero-title">
             <div class="sky" aria-hidden="true">
-                <picture class="sky-painting">
-                    <source type="image/avif" srcset=world("avif") sizes="100vw" />
-                    <img
-                        src=assets.url("img/world-1600.webp")
-                        srcset=world("webp")
-                        sizes="100vw"
-                        width="1600"
-                        height="900"
-                        alt=""
-                        fetchpriority="high"
-                    />
-                </picture>
+                {pictures::WORLD.view(assets, "100vw", ("sky-painting", None), "", When::First)}
                 <div class="sky-beams"></div>
                 <div class="sky-motes"></div>
                 <div class="sky-light"></div>
@@ -144,19 +124,8 @@ fn hero(cx: &Context<'_>) -> impl IntoView + use<> {
             <div class="hero-inner" class:has-shot=has_shot>
                 <button type="button" class="memorial-open" commandfor="album" command="show-modal" aria-haspopup="dialog">
                     <span class="halo" aria-hidden="true"></span>
-                    // `sizes` says the width `.hero-logo` is drawn at
-                    // (hero.css): a phone then takes the 480 file, not the
-                    // 960 one at three times the bytes before its first paint
-                    <img
-                        class="hero-logo"
-                        src=assets.url("img/logo-960.webp")
-                        srcset=format!("{} 480w, {} 960w", assets.url("img/logo-480.webp"), assets.url("img/logo-960.webp"))
-                        sizes=logo_sizes
-                        width="960"
-                        height="400"
-                        alt=""
-                        fetchpriority="low"
-                    />
+                    // `sizes` says the width `.hero-logo` is drawn at (hero.css)
+                    {pictures::LOGO.view(assets, logo_sizes, ("", Some("hero-logo")), "", When::Page)}
                     <span class="visually-hidden">{words::hero_memorial(lang)}</span>
                 </button>
                 <ul class="hero-badges" aria-label=words::hero_badges(lang)>
@@ -223,132 +192,232 @@ fn hero_shot(cx: &Context<'_>) -> Option<impl IntoView + use<>> {
     })
 }
 
-/// What the newest releases brought: an icon, a title, its words, the
-/// guide that tells more, the recording it may show ([`shots`]), and a
-/// painting of ours it shows until that is made. A card draws its recording
-/// only when the build has it; until then its painting, or its words alone.
-type News = (
-    &'static str,
-    fn(Lang) -> &'static str,
-    fn(Lang) -> &'static str,
-    (Page, &'static str),
-    Place,
-    Option<&'static super::Art>,
-);
+/// A card of the start page: an icon, a title, its words, and where it leads
+/// (each link its address and its words). All cards of the page have this one
+/// shape; one with a painting carries it on top.
+struct Way {
+    glyph: &'static str,
+    title: &'static str,
+    text: &'static str,
+    links: Vec<(String, &'static str)>,
+    art: Option<&'static super::Art>,
+}
 
-pub const NEWS: [News; 5] = [
-    (
-        icons::GLOBE,
-        words::new_adventure_title,
-        words::new_adventure,
-        (Page::Features, "#features-adventure"),
-        &[&shots::ADVENTURE],
-        Some(&super::STARHAVEN),
-    ),
-    (
-        icons::LAYOUT_DASHBOARD,
-        words::new_table_title,
-        words::new_table,
-        (Page::Features, "#features-table"),
-        &[&shots::ENTRANCE],
-        None,
-    ),
-    (
-        icons::LAYERS,
-        words::new_cosmetics_title,
-        words::new_cosmetics,
-        (Page::Features, "#features-table"),
-        &[&shots::SLEEVES],
-        None,
-    ),
-    (
-        icons::BOT,
-        words::new_mana_title,
-        words::new_mana,
-        (Page::Features, "#features-table"),
-        &[],
-        None,
-    ),
-    (
-        icons::CPU,
-        words::new_speed_title,
-        words::new_speed,
-        (Page::Technology, "#technology-pgo"),
-        &[],
-        None,
-    ),
-];
+/// What a card's painting is drawn at (`ways.css`, `.ways.is-news`).
+pub const WAY_ART_SIZES: &str = "(max-width: 600px) 92vw, (max-width: 1300px) 46vw, 37rem";
 
-/// What a news card's recording is drawn at (`home.css`, `.news`).
-pub const NEWS_SHOT_SIZES: &str = "(max-width: 600px) 92vw, min(46vw, 36rem)";
-
-/// What is new: the newest releases' highlights, each leading to the page
-/// that tells more. The card images' credit stands under the cards once
-/// one of them shows a recording with card images in it.
-fn news(cx: &Context<'_>) -> impl IntoView + use<> {
-    let lang = cx.lang;
-    let assets = cx.assets;
-    let mut carded = false;
-    let cards = NEWS
-        .iter()
-        .map(|(glyph, title, text, (page, fragment), place, art)| {
-            let shot = shots::at(place, assets);
-            let recording = shot.map(|shot| {
-                shot.picture(assets, lang, NEWS_SHOT_SIZES, Some("news-shot"), Arrives::Near)
-            });
-            let has = shot.is_some();
-            // until its recording is made, a card may show a painting of ours
-            let painting = (!has).then_some(*art).flatten();
-            let class = match (has, painting.is_some()) {
-                (true, _) => "glass has-shot",
-                (false, true) => "glass reveal has-art",
-                (false, false) => "glass reveal",
-            };
-            let picture = match (recording, painting) {
-                (Some(recording), _) => Some(recording.into_any()),
-                (None, Some(art)) => Some(
-                    super::art_picture(assets, lang, art, NEWS_SHOT_SIZES, "news-shot news-art").into_any(),
-                ),
-                (None, None) => None,
-            };
-            // the credit stands under the cards once one shows card images
-            carded |= shot.is_some_and(|shot| shot.cards);
-            let note = shot
-                .and_then(|shot| shot.note)
-                .map(|note| view! { <p class="small shot-note">{note(lang)}</p> });
+fn way(cx: &Context<'_>, way: Way) -> impl IntoView + use<> {
+    let class = if way.art.is_some() {
+        "glass reveal has-art"
+    } else {
+        "glass reveal"
+    };
+    let art = way
+        .art
+        .map(|art| super::art_picture(cx.assets, cx.lang, art, WAY_ART_SIZES, "way-art"));
+    let links = way
+        .links
+        .into_iter()
+        .map(|(href, words)| {
+            let away = href.starts_with("https://");
             view! {
-                <li class=class>
-                    {picture}
-                    <div class="news-body">
-                        {note}
-                        <div class="feat-head">{feature_icon_lucide(glyph)}<h3>{title(lang)}</h3></div>
-                        <p>{text(lang)}</p>
-                        <a class="news-more" href=format!("{}{fragment}", page.path(lang))>
-                            <span>{words::new_more(lang)}<span class="visually-hidden">{format!(": {}", title(lang))}</span></span>{icon(icons::ARROW_RIGHT)}
-                        </a>
-                    </div>
-                </li>
+                <a href=href target=away.then_some("_blank") rel=away.then_some("noopener noreferrer")>
+                    // a link that leaves carries the new-tab mark already
+                    <span>{words}</span>{(!away).then(|| icon(icons::ARROW_RIGHT))}
+                </a>
             }
         })
         .collect_view();
-    let credit =
-        carded.then(|| view! { <p class="small shots-credit">{words::shots_credit(lang)}</p> });
     view! {
-        <section class="band" id="new" aria-labelledby="new-title">
+        <li class=class>
+            {art}
+            <div class="way-body">
+                <div class="feat-head"><span class="feat-icon">{icon(way.glyph)}</span><h3>{way.title}</h3></div>
+                <p>{way.text}</p>
+                <p class="way-links">{links}</p>
+            </div>
+        </li>
+    }
+}
+
+/// What Baylee does, in six cards, each leading to the guides that tell more.
+fn about(cx: &Context<'_>) -> impl IntoView + use<> {
+    let lang = cx.lang;
+    let guide = |guide: &super::guide::Guide| (guide.page.path(lang), (guide.crumb)(lang));
+    let cards = [
+        Way {
+            glyph: icons::SCALE,
+            title: words::about_engine_title(lang),
+            text: words::about_engine(lang),
+            links: vec![
+                guide(&super::guide::RULES),
+                guide(&super::guide::TECHNOLOGY),
+            ],
+            art: None,
+        },
+        Way {
+            glyph: icons::LIST,
+            title: words::about_formats_title(lang),
+            text: words::about_formats(lang),
+            links: vec![
+                guide(&super::guide::COMMANDER),
+                guide(&super::guide::STANDARD),
+                guide(&super::guide::HIGHLANDER),
+                guide(&super::guide::FORMATS),
+            ],
+            art: None,
+        },
+        Way {
+            glyph: icons::BOT,
+            title: words::about_ai_title(lang),
+            text: words::about_ai(lang),
+            links: vec![guide(&super::guide::PLAY_VS_AI)],
+            art: None,
+        },
+        Way {
+            glyph: icons::LAYERS,
+            title: words::about_decks_title(lang),
+            text: words::about_decks(lang),
+            links: vec![
+                guide(&super::guide::DECK_BUILDER),
+                guide(&super::guide::CARDS),
+            ],
+            art: None,
+        },
+        Way {
+            glyph: icons::TROPHY,
+            title: words::about_modes_title(lang),
+            text: words::about_modes(lang),
+            links: vec![
+                guide(&super::guide::MODES),
+                (Page::Ranked.path(lang), words::nav_ranked(lang)),
+            ],
+            art: None,
+        },
+        Way {
+            glyph: icons::USERS,
+            title: words::feature_seats_title(lang),
+            text: words::feature_seats(lang),
+            links: vec![guide(&super::guide::FEATURES), guide(&super::guide::LINUX)],
+            art: None,
+        },
+    ]
+    .map(|card| way(cx, card))
+    .collect_view();
+    view! {
+        <section class="band alt" id="about" aria-labelledby="about-title">
             <div class="wrap">
-                {section_head(words::new_eyebrow(lang), words::new_title(lang), "new-title")}
-                <p class="lead reveal">{words::new_lead(lang)}</p>
-                <ul class="news stagger">{cards}</ul>
-                {credit}
+                {section_head(words::about_eyebrow(lang), words::about_title(lang), "about-title")}
+                <ul class="ways stagger">{cards}</ul>
             </div>
         </section>
     }
 }
 
-/// A feature's icon from the line set (`icons`), in the same frame as the
-/// solid ones (`feature_icon`).
-fn feature_icon_lucide(path: &'static str) -> impl IntoView + use<> {
-    view! { <span class="feat-icon">{icon(path)}</span> }
+/// What the newest releases brought: two paintings of the client's own over
+/// four cards of words, each leading to the page that tells more.
+fn news(cx: &Context<'_>) -> impl IntoView + use<> {
+    let lang = cx.lang;
+    let more = |page: Page, part: &str| {
+        vec![(format!("{}{part}", page.path(lang)), words::new_more(lang))]
+    };
+    let cards = [
+        Way {
+            glyph: icons::HOUSE,
+            title: words::new_tavern_title(lang),
+            text: words::new_tavern(lang),
+            links: more(Page::Features, "#features-social"),
+            art: Some(&super::TAVERN),
+        },
+        Way {
+            glyph: icons::BOOK_OPEN,
+            title: words::new_book_title(lang),
+            text: words::new_book(lang),
+            links: more(Page::Features, "#features-ranked"),
+            art: Some(&super::BOOK),
+        },
+        Way {
+            glyph: icons::REPEAT,
+            title: words::new_draft_title(lang),
+            text: words::new_draft(lang),
+            links: more(Page::Formats, "#guide-questions"),
+            art: None,
+        },
+        Way {
+            glyph: icons::LAPTOP,
+            title: words::new_lan_title(lang),
+            text: words::new_lan(lang),
+            links: more(Page::Features, "#features-play"),
+            art: None,
+        },
+        Way {
+            glyph: icons::BAN,
+            title: words::new_rules_title(lang),
+            text: words::new_rules(lang),
+            links: more(Page::Features, "#features-formats"),
+            art: None,
+        },
+        Way {
+            glyph: icons::SMARTPHONE,
+            title: words::new_android_title(lang),
+            text: words::new_android(lang),
+            links: more(Page::Download, ""),
+            art: None,
+        },
+    ]
+    .map(|card| way(cx, card))
+    .collect_view();
+    view! {
+        <section class="band" id="new" aria-labelledby="new-title">
+            <div class="wrap">
+                {section_head(words::new_eyebrow(lang), words::new_title(lang), "new-title")}
+                <p class="lead">{words::new_lead(lang)}</p>
+                <ul class="ways is-news stagger">{cards}</ul>
+            </div>
+        </section>
+    }
+}
+
+/// What to know about it: how it treats passwords and chats, that its source
+/// is open, and whom to ask.
+fn trust(cx: &Context<'_>) -> impl IntoView + use<> {
+    let lang = cx.lang;
+    let cards = [
+        Way {
+            glyph: icons::SHIELD_CHECK,
+            title: words::sec_title(lang),
+            text: words::trust_security(lang),
+            links: vec![(Page::Security.path(lang), words::nav_security(lang))],
+            art: None,
+        },
+        Way {
+            glyph: icons::TERMINAL,
+            title: words::source_title(lang),
+            text: words::trust_source(lang),
+            links: vec![
+                (REPOSITORY.to_owned(), words::hero_github(lang)),
+                (CENTRAL_REPOSITORY.to_owned(), words::open_central(lang)),
+            ],
+            art: None,
+        },
+        Way {
+            glyph: icons::MESSAGE_CIRCLE,
+            title: words::contact_title(lang),
+            text: words::trust_contact(lang),
+            links: vec![(Page::Contact.path(lang), words::trust_contact_more(lang))],
+            art: None,
+        },
+    ]
+    .map(|card| way(cx, card))
+    .collect_view();
+    view! {
+        <section class="band alt" id="trust" aria-labelledby="trust-title">
+            <div class="wrap">
+                {section_head(words::trust_eyebrow(lang), words::trust_title(lang), "trust-title")}
+                <ul class="ways stagger">{cards}</ul>
+            </div>
+        </section>
+    }
 }
 
 /// One card number, large, with what it means behind a small button.
@@ -495,53 +564,6 @@ fn screens(cx: &Context<'_>) -> Option<impl IntoView + use<>> {
     })
 }
 
-/// What Baylee does: nine things, an icon and two messages each.
-type Feature = (
-    &'static str,
-    fn(Lang) -> &'static str,
-    fn(Lang) -> &'static str,
-);
-
-const FEATURES: [Feature; 9] = [
-    (
-        solid::EYE_OFF,
-        words::feature_hidden_title,
-        words::feature_hidden,
-    ),
-    (
-        solid::PEOPLE,
-        words::feature_seats_title,
-        words::feature_seats,
-    ),
-    (
-        solid::CROWN,
-        words::feature_commander_title,
-        words::feature_commander,
-    ),
-    (solid::CHIP, words::feature_ai_title, words::feature_ai),
-    (
-        solid::GRID,
-        words::feature_process_title,
-        words::feature_process,
-    ),
-    (
-        solid::GLOBE,
-        words::feature_languages_title,
-        words::feature_languages,
-    ),
-    (solid::EYE, words::feature_watch_title, words::feature_watch),
-    (
-        solid::WIFI,
-        words::feature_connection_title,
-        words::feature_connection,
-    ),
-    (
-        solid::SLIDERS,
-        words::feature_tables_title,
-        words::feature_tables,
-    ),
-];
-
 /// The language models a seat can take, by their makers' names.
 const PROVIDERS: [&str; 5] = [
     "Google Gemini",
@@ -555,69 +577,17 @@ fn feature_icon(path: &'static str) -> impl IntoView + use<> {
     view! { <span class="feat-icon">{solid::icon(path)}</span> }
 }
 
-fn about(lang: Lang) -> impl IntoView + use<> {
-    let features = FEATURES
-        .iter()
-        .map(|(glyph, title, text)| {
-            view! {
-                <li class="glass reveal">
-                    <div class="feat-head">{feature_icon(glyph)}<h3>{title(lang)}</h3></div>
-                    <p>{text(lang)}</p>
-                </li>
-            }
-        })
-        .collect_view();
-    view! {
-        <section class="band" id="about" aria-labelledby="about-title">
-            <div class="wrap">
-                {section_head(words::about_eyebrow(lang), words::about_title(lang), "about-title")}
-                <div class="two-col about-arch-grid">
-                    <div class="about-arch-card glass reveal">
-                        <div class="about-arch-head">{feature_icon(solid::SHIELD)}<h3>{words::about_engine_title(lang)}</h3></div>
-                        <p>{words::about_engine(lang)}</p>
-                        <p>{words::about_deterministic(lang)}</p>
-                    </div>
-                    <div class="about-arch-card glass reveal">
-                        <div class="about-arch-head">{feature_icon(solid::GRID)}<h3>{words::about_table_title(lang)}</h3></div>
-                        <p>{words::about_table(lang)}</p>
-                        <p>{words::about_keys(lang)}</p>
-                    </div>
-                </div>
-                <ul class="features stagger">{features}</ul>
-                {guides(lang)}
-                {ai(lang)}
-            </div>
-        </section>
-    }
-}
-
-/// The guides, a line of links under the features: what a reader who
-/// came for Commander or a computer opponent reads next.
-fn guides(lang: Lang) -> impl IntoView + use<> {
-    let links = super::guide::ALL
-        .iter()
-        .map(|guide| view! { <li><a href=guide.page.path(lang)>{(guide.crumb)(lang)}</a></li> })
-        .collect_view();
-    view! {
-        <nav class="about-guides" aria-label=words::foot_guides(lang)>
-            <ul>{links}</ul>
-        </nav>
-    }
-}
-
 /// The opponents: the house AI, language models, hosted seats, and the
-/// native AI in training.
-fn ai(lang: Lang) -> impl IntoView + use<> {
+/// native AI in training: at the end of the guide about playing the AI.
+pub(super) fn ai(lang: Lang) -> impl IntoView + use<> {
     let providers = PROVIDERS
         .iter()
         .map(|name| view! { <li class="ai-provider-chip" translate="no">{*name}</li> })
         .collect_view();
     view! {
-        <div id="ai" class="ai-showcase">
-            <div class="ai-showcase-head">
-                <p class="eyebrow">{words::ai_eyebrow(lang)}</p>
-                <h2 class="ai-showcase-title">{words::ai_title(lang)}</h2>
-            </div>
+        <section class="band ai-showcase" id="ai" aria-labelledby="ai-title">
+            <div class="wrap">
+            {section_head(words::ai_eyebrow(lang), words::ai_title(lang), "ai-title")}
             <div class="ai-cards-grid stagger">
                 <div class="ai-card glass reveal">
                     <div class="ai-card-top">{feature_icon(solid::CHIP)}<span class="pill">{words::ai_house_pill(lang)}</span></div>
@@ -651,7 +621,8 @@ fn ai(lang: Lang) -> impl IntoView + use<> {
                     </a>
                 </div>
             </div>
-        </div>
+            </div>
+        </section>
     }
 }
 
@@ -1086,9 +1057,8 @@ fn gateways(cx: &Context<'_>) -> impl IntoView + use<> {
     }
 }
 
-/// Writing to the people behind Baylee: the channels, and the form; on the
-/// start page and on the contact page. `reports` is where "Reports &
-/// privacy" leads.
+/// Writing to the people behind Baylee: the channels, and the form, on the
+/// contact page. `reports` is where "Reports & privacy" leads.
 pub fn contact_columns(lang: Lang, reports: String) -> impl IntoView + use<> {
     let impressum = Page::Impressum.path(lang);
     let operator = rich(words::contact_operator(lang), move |tag| {
@@ -1135,19 +1105,9 @@ pub fn contact_columns(lang: Lang, reports: String) -> impl IntoView + use<> {
     }
 }
 
-fn contact(lang: Lang) -> impl IntoView + use<> {
-    view! {
-        <section class="band alt" id="contact" aria-labelledby="contact-title">
-            <div class="wrap">
-                {section_head(words::contact_eyebrow(lang), words::contact_title(lang), "contact-title")}
-                {contact_columns(lang, format!("{}#reports", Page::Contact.path(lang)))}
-            </div>
-        </section>
-    }
-}
-
-/// The open-source promise, and the repository as it stands.
-fn source(cx: &Context<'_>) -> impl IntoView + use<> {
+/// The open-source promise, and the repository as it stands: at the end of
+/// the technology guide.
+pub(super) fn source(cx: &Context<'_>) -> impl IntoView + use<> {
     let lang = cx.lang;
     let repo = &cx.data.repo;
     let rules = rich(words::source_rust(lang), |tag| match tag {
@@ -1258,10 +1218,10 @@ fn album(cx: &Context<'_>) -> impl IntoView + use<> {
         .collect_view();
     let (tabs, chapters) = story(lang);
     view! {
-        <dialog id="album" class="book album" aria-labelledby="album-title" data-photos=PHOTOS.len().to_string()>
+        <dialog id="album" data-nosnippet="" class="book album" aria-labelledby="album-title" data-photos=PHOTOS.len().to_string()>
             <header class="album-masthead">
                 <div class="album-light" aria-hidden="true"></div>
-                <img class="album-cloud" src=assets.url("img/cloud-600.webp") width="600" height="400" alt="" loading="lazy" decoding="async" />
+                {pictures::CLOUD.view(assets, "8.5rem", ("", Some("album-cloud")), "", When::Near)}
                 <div class="album-heading">
                     <p class="eyebrow">{words::baylee_eyebrow(lang)}</p>
                     <h2 id="album-title">{words::site_name(lang)}</h2>

@@ -339,21 +339,19 @@ test("a gateway's address is copied from its card, and the page says so", async 
   await expect(copy).toHaveText("Copy address");
 });
 
-test("the start page fetches no WebAssembly until its form comes near, then the form takes over", async ({ page }) => {
+test("the start page fetches no WebAssembly, however far it is read", async ({ page }) => {
   const wasm: string[] = [];
   page.on("request", (request) => {
     if (request.url().endsWith(".wasm")) wasm.push(request.url());
   });
-  await page.goto("/en/");
-  await page.waitForLoadState("load");
+  await page.goto("/en/", { waitUntil: "load" });
+  await page.locator("#trust").scrollIntoViewIfNeeded();
+  await page.locator("footer").scrollIntoViewIfNeeded();
   await page.waitForTimeout(1200);
   expect(wasm).toEqual([]);
-  await page.locator("#contact").scrollIntoViewIfNeeded();
-  await expect(page.locator("html")).toHaveAttribute("data-islands", "ready", { timeout: 15_000 });
-  expect(wasm).toHaveLength(1);
-  // hydrated: an empty message is refused in place, nothing is sent
-  await page.locator("#contact button[type=submit]").click();
-  await expect(page.locator("#contact-error")).not.toBeEmpty();
+  // the form is a page of its own, one step from here
+  await page.locator('#trust a[href="/en/contact"]').click();
+  await expect(page.locator("#contact-message")).toBeVisible();
 });
 
 test("the gateway directory finds by name or address, narrows, sorts and lays out, and its address says what is shown", async ({ page }) => {
@@ -643,42 +641,6 @@ test("a recording's loop moves only without reduced motion; otherwise its still 
       await expect.poll(() => chosen(image), motion).toMatch(motion === "reduce" ? /\.webp$/ : /\.avif$/);
     }
   }
-});
-
-test("the news' loops are fetched only shortly before they come into view, and nothing shifts", async ({ page, browser }) => {
-  const asked: string[] = [];
-  page.on("request", (request) => {
-    if (request.url().endsWith(".avif")) asked.push(request.url());
-  });
-  await page.goto("/en/", { waitUntil: "networkidle" });
-  const loops = page.locator("#new picture[data-movings]");
-  test.skip((await loops.count()) === 0, "built without Baylee's looping recordings");
-  const boxes = () => loops.evaluateAll((all) => all.map((one) => one.getBoundingClientRect()).map((box) => ({ top: Math.round(box.top + scrollY), width: box.width, height: box.height })));
-  const before = await boxes();
-  const height = page.viewportSize()?.height ?? 0;
-  const names = await loops.evaluateAll((all) => all.map((one) => /shot-([a-z-]+)-640/.exec((one as HTMLElement).dataset.movings ?? "")?.[1] ?? ""));
-  const far = names.filter((_, at) => (before[at]?.top ?? 0) > height + 300);
-  // at least the last of them begins well below the first screen
-  expect(far).toContain(names.at(-1));
-  for (const name of far) expect(asked.filter((url) => url.includes(`shot-${name}-`)), name).toEqual([]);
-  for (const picture of await loops.all()) {
-    await picture.scrollIntoViewIfNeeded();
-    await expect.poll(() => chosen(picture.locator("img"))).toMatch(/\.avif$/);
-    await expect(picture.locator("img")).toHaveJSProperty("complete", true);
-  }
-  for (const name of names) expect(asked.filter((url) => url.includes(`shot-${name}-`)), name).toHaveLength(1);
-  expect(await boxes()).toEqual(before);
-
-  // without scripts the posters stand there
-  const context = await browser.newContext({ javaScriptEnabled: false });
-  const still = await context.newPage();
-  await still.goto("/en/");
-  for (const image of await still.locator("#new picture[data-movings] img").all()) {
-    await image.scrollIntoViewIfNeeded();
-    await expect(image).toHaveJSProperty("complete", true);
-    expect(await chosen(image)).toMatch(/\.webp$/);
-  }
-  await context.close();
 });
 
 test("the download page counts the client's downloads and folds every release until asked", async ({ page }) => {

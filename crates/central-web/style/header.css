@@ -63,9 +63,11 @@ body:has(dialog[open]) .top {
   display: flex;
   justify-content: center;
   gap: 0.15rem;
+  /* bold, and for that a little smaller (owner, 24.12.2026): the row keeps
+     its width in every language */
   font-family: var(--sans);
-  font-size: 0.98rem;
-  font-weight: 500;
+  font-size: 0.9rem;
+  font-weight: 700;
 }
 
 /* the same element is the narrow screens' menu (a popover); on wide ones it
@@ -123,10 +125,6 @@ body:has(dialog[open]) .top {
 
 .nav a[aria-current="page"] {
   color: var(--title);
-}
-
-.nav .nav-account {
-  font-weight: 700;
 }
 
 @media (min-width: 1081px) {
@@ -767,7 +765,7 @@ body:has(dialog[open]) .top {
     min-height: 48px;
     padding: 0 0.6em;
     color: var(--ink);
-    font-size: 1.05rem;
+    font-size: 1rem;
   }
 
   .nav a::after {
@@ -805,7 +803,7 @@ body:has(dialog[open]) .top {
     margin: var(--space-2) 0 0 0.6em;
     padding: 0 var(--space-4) 0 var(--space-3);
     border-radius: var(--pill);
-    font: 500 1rem var(--sans);
+    font: 700 1rem var(--sans);
   }
 
   .brand img {

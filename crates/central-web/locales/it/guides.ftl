@@ -43,7 +43,7 @@ commander-limits-title = Che cosa non c'è ancora
 commander-limits-body =
     Baylee è in beta aperta e lo dice chiaramente. La maggior parte delle carte di Magic si gioca esattamente come stampata, ma non ancora tutte: la pagina iniziale mostra <cards>quante ne conosce l'ultima versione</cards>. Brawl, Oathbreaker e Planechase non sono realizzati. La versione completa gira su Windows, macOS e Linux; la <download>pagina dei download</download> mostra che cos'altro c'è.
 commander-q1 = Commander è gratis in Baylee?
-commander-a1 = Sì. Baylee è gratuito e lo resta: niente paywall, niente bustine, niente pubblicità. Non si collezionano nemmeno le carte; il deck builder offre tutte le carte che Baylee sa giocare.
+commander-a1 = Sì. Baylee è gratuito e lo resta: niente paywall, niente bustine da comprare, niente pubblicità. Non si collezionano nemmeno le carte; il deck builder offre tutte le carte che Baylee sa giocare.
 commander-q2 = Posso giocare a Commander contro il computer, offline?
 commander-a2 = Sì. Scegli "Play offline", crea un tavolo con il modello Commander e dai i posti vuoti all'IA della casa. Non servono né un account né una connessione a internet.
 commander-q3 = Quanti giocatori ci stanno a un tavolo Commander?
@@ -122,7 +122,7 @@ formats-more-title = Modern, Pioneer, Pauper e altri nel deck builder
 formats-more-body =
     Il deck builder controlla un mazzo secondo le liste di ban ufficiali di molti altri formati: Pioneer, Modern, Legacy, Vintage, Pauper, Premodern, Old School, Penny Dreadful, Historic, Timeless, Gladiator, Alchemy, Duel Commander e altri. I loro mazzi si giocano a un tavolo casual con il modello adatto, per la maggior parte un duello a 20 punti vita.
 
-    Le regole speciali di alcuni formati non sono ancora controllate: la rarità del comandante di un Pauper Commander, per esempio. Brawl, Oathbreaker e Tiny Leaders non sono costruiti come formati, e non ci sono né draft né sealed.
+    Le regole speciali di alcuni formati non sono ancora controllate: la rarità del comandante di un Pauper Commander, per esempio. Brawl, Oathbreaker e Tiny Leaders non sono costruiti come formati, e il sealed non c'è.
 formats-ranked-title = Classificato: tre formati, Elo e stagioni
 formats-ranked-body =
     Nel <ranked>gioco classificato</ranked> due persone si incontrano in Standard, Baylee Highlander o Commander. Il gateway controlla entrambi i mazzi quando ti metti in coda e di nuovo all'inizio della partita, ogni carta deve essere pienamente giocabile, ogni giocatore ha esattamente un mulligan gratuito e chi inizia si decide a sorte. Ogni giocatore e ogni mazzo ha un Elo; dopo dieci partite di piazzamento l'Elo decide la lega e la divisione, e le stagioni, di alcuni mesi ciascuna, hanno classifiche pubbliche. Scegli tu se incontrare anche l'IA della casa o modelli linguistici, e i loro account sono contrassegnati come IA.
@@ -384,10 +384,10 @@ features-title = Tutto ciò che sa fare Baylee
 features-lead = Baylee è un gioco amatoriale gratuito per Magic: The Gathering su Windows, macOS e Linux. Ecco tutto in un posto solo, con le guide che dicono di più.
 features-play-title = Gioca offline e online
 features-play-body =
-    <b>Offline</b>, senza account né connessione a internet: duelli e Commander contro l'IA della casa, deck builder, replay. <b>Online</b>, sui gateway: tavoli da <b>due a otto giocatori</b>, tutti contro tutti o a squadre, anche squadre diseguali, con amici, sconosciuti o giocatori IA nei posti vuoti, spettatori se l'host li permette e tre minuti per rientrare dopo una connessione persa. Chiunque può gestire un gateway; Baylee Sanctuary è aperto a tutti con un account gratuito.
+    <b>Offline</b>, senza account né connessione a internet: duelli e Commander contro l'IA della casa, deck builder, replay. <b>Online</b>, sui gateway: tavoli da <b>due a otto giocatori</b>, tutti contro tutti o a squadre, anche squadre diseguali, con amici, sconosciuti o giocatori IA nei posti vuoti, spettatori se l'host li permette e tre minuti per rientrare dopo una connessione persa. Chiunque può gestire un gateway; Baylee Sanctuary è aperto a tutti con un account gratuito. In una rete locale un LAN party parte dal gioco offline: gli altri entrano con il suo indirizzo e un codice di sei cifre, senza account né internet.
 features-formats-title = Ogni formato al tavolo
 features-formats-body =
-    <commander>Commander</commander> con la sua zona di comando, tassa e danno; <standard>Standard</standard> con la lista attuale; <highlander>Baylee Highlander</highlander>, 100 carte con le carte del Vintage; tavoli casual per qualsiasi mazzo, con punti vita iniziali, mulligan gratuiti e permanenti iniziali a tua scelta; e il deck builder controlla Pioneer, Modern, Legacy, Vintage, Pauper e altri. <formats>La guida ai formati</formats> li presenta tutti.
+    <commander>Commander</commander> con la sua zona di comando, tassa e danno; <standard>Standard</standard> con la lista attuale; <highlander>Baylee Highlander</highlander>, 100 carte con le carte del Vintage; tavoli casual per qualsiasi mazzo, con punti vita iniziali, mulligan gratuiti e permanenti iniziali a tua scelta; e il deck builder controlla Pioneer, Modern, Legacy, Vintage, Pauper e altri. Il booster draft distribuisce ogni set le cui carte si giocano tutte, e l'host sceglie i formati e la lista dei ban di un tavolo, che il client mostra con le sue modifiche. <formats>La guida ai formati</formats> li presenta tutti.
 features-opponents-title = Avversari di ogni tipo
 features-opponents-body =
     L'<ai>IA della casa</ai> a sei livelli, dal principiante all'impietoso Seer, offline in qualsiasi posto; persone, naturalmente; e nel gioco classificato avversari IA, l'IA della casa e l'IA propria di Baylee, che giocano con le stesse regole e sono contrassegnati come IA in ogni classifica.
@@ -407,12 +407,12 @@ features-modes-body =
     Una nuova sfida giornaliera e settimanale per tutti con classifiche e badge, la Torre, una run roguelike di duelli Commander con oggetti, pozioni e medaglie, e a dicembre un calendario dell'Avvento di 24 duelli rompicapo con una bustina protettiva o un tappetino dietro ogni porta. <modes>Di più sui minigiochi</modes>.
 features-social-title = Amici e una chat cifrata
 features-social-body =
-    Amici, inviti al tuo tavolo, sussurri, chat di gruppo, di tavolo e di squadra, cifrate end-to-end, e una chat pubblica della lobby. La cronologia della tua chat è salvata cifrata, così un nuovo computer riprende da dove si era fermato il precedente, e la chat si apre anche su questo sito web. Una pagina pubblica del giocatore mostra le tue classifiche e i tuoi badge.
+    Amici, inviti al tuo tavolo, sussurri, chat di gruppo, di tavolo e di squadra, cifrate end-to-end, e una chat pubblica della lobby. La cronologia della tua chat è salvata cifrata, così un nuovo computer riprende da dove si era fermato il precedente, e la chat si apre anche su questo sito web. Una pagina pubblica del giocatore mostra le tue classifiche e i tuoi badge. La lobby è una taverna dipinta e il tuo profilo un libro con le tue partite classificate, i mazzi e i riconoscimenti.
 features-platform-title = Veloce, nativo e gratuito
 features-platform-body =
     Build native per Windows e Linux su x64 e ARM64 e per i Mac con chip Apple, ottimizzate con il profilo del gioco stesso, in Rust; aggiornamenti firmati che si installano da soli; testi delle carte in fino a 19 lingue; gratuito e open source con la GNU AGPL 3.0, senza pubblicità, nulla da comprare. <technology>La tecnologia dietro tutto questo</technology>.
 features-q1 = Baylee è gratuito?
-features-q1-a = Sì, del tutto: nessun paywall, nessun booster, nessuna pubblicità, nulla da sbloccare.
+features-q1-a = Sì, del tutto: nessun paywall, nessun booster da comprare, nessuna pubblicità, nulla da sbloccare.
 features-q2 = Posso giocare a Baylee offline?
 features-q2-a = Sì: duelli e Commander contro l'IA della casa e il deck builder funzionano senza account e senza connessione a internet.
 features-q3 = Quanti giocatori ci stanno a un tavolo?

@@ -2,6 +2,7 @@
 
 use leptos::prelude::*;
 
+use super::pictures::{self, Picture, When};
 use super::shell::{self, Meta};
 use super::{Context, Page};
 
@@ -75,60 +76,47 @@ pub fn section_head(eyebrow: &str, title: &str, id: &str) -> impl IntoView + use
 }
 
 /// A painting of Baylee's own on a page (`docs/assets-sunlight.md`, "Game
-/// art on the website"): its files `img/art-<name>-<width>.{avif,webp}` at
-/// each of `widths` (smallest first), the largest one's size, and what it
-/// shows. Paintings, never card art: no credit is owed beside them.
+/// art on the website") and what it shows. Paintings, never card art: no
+/// credit is owed beside them.
 pub struct Art {
-    /// The files' name between `art-` and the width.
-    pub name: &'static str,
-    /// The widths the files were made at, smallest first.
-    pub widths: &'static [u32],
-    /// The largest file's width.
-    pub width: u32,
-    /// The largest file's height.
-    pub height: u32,
+    /// Its files.
+    pub picture: &'static Picture,
     /// What the painting shows.
     pub alt: fn(crate::words::Lang) -> &'static str,
 }
 
-/// High Town in Starhaven, from the Adventure world's map sheet.
-pub const STARHAVEN: Art = Art {
-    name: "starhaven",
-    widths: &[320, 510],
-    width: 510,
-    height: 340,
-    alt: crate::words::art_starhaven_alt,
+/// The lobby: the tavern.
+pub const TAVERN: Art = Art {
+    picture: &pictures::TAVERN,
+    alt: crate::words::art_tavern_alt,
+};
+
+/// A player's profile, a picture of the running client without a card in it.
+pub const BOOK: Art = Art {
+    picture: &pictures::BOOK,
+    alt: crate::words::art_book_alt,
 };
 
 /// Sonnenhain, the Adventure world's first village.
 pub const SONNENHAIN: Art = Art {
-    name: "sonnenhain",
-    widths: &[600, 900],
-    width: 900,
-    height: 300,
+    picture: &pictures::SONNENHAIN,
     alt: crate::words::art_sonnenhain_alt,
 };
 
 /// The Tower, from its run's lobby scene.
 pub const TOWER: Art = Art {
-    name: "tower",
-    widths: &[768, 1536],
-    width: 1536,
-    height: 1024,
+    picture: &pictures::TOWER,
     alt: crate::words::art_tower_alt,
 };
 
-/// The ranked arena, from the ranked lobby's scene.
-pub const ARENA: Art = Art {
-    name: "arena",
-    widths: &[768, 1536],
-    width: 1536,
-    height: 1024,
-    alt: crate::words::art_arena_alt,
+/// The stone table ranked games are played at.
+pub const COLOSSEUM: Art = Art {
+    picture: &pictures::COLOSSEUM,
+    alt: crate::words::art_colosseum_alt,
 };
 
-/// A painting as a picture: AVIF where the browser takes it, else WebP, at
-/// the width `sizes` says it is drawn at; fetched once it comes near.
+/// A painting as a picture, at the width `sizes` says it is drawn at;
+/// fetched once it comes near.
 pub fn art_picture(
     assets: &super::Assets,
     lang: crate::words::Lang,
@@ -136,27 +124,6 @@ pub fn art_picture(
     sizes: &'static str,
     class: &'static str,
 ) -> impl IntoView + use<> {
-    let file = |width: u32, kind: &str| assets.url(&format!("img/art-{}-{width}.{kind}", art.name));
-    let set = |kind: &str| {
-        art.widths
-            .iter()
-            .map(|width| format!("{} {width}w", file(*width, kind)))
-            .collect::<Vec<_>>()
-            .join(", ")
-    };
-    view! {
-        <picture class=class>
-            <source type="image/avif" srcset=set("avif") sizes=sizes />
-            <img
-                src=file(art.width, "webp")
-                srcset=set("webp")
-                sizes=sizes
-                width=art.width.to_string()
-                height=art.height.to_string()
-                alt=(art.alt)(lang)
-                loading="lazy"
-                decoding="async"
-            />
-        </picture>
-    }
+    art.picture
+        .view(assets, sizes, (class, None), (art.alt)(lang), When::Near)
 }

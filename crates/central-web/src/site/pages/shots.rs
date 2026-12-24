@@ -93,7 +93,7 @@ pub type Framed = &'static [(&'static Shot, fn(Lang) -> Vec<words::Piece>)];
 /// The start page's gallery, "Inside the game".
 pub const GALLERY: [Framed; 6] = [
     &[(&COMBAT, words::shot_combat), (&DUEL, words::shot_duel)],
-    &[(&LOG, words::shot_log)],
+    &[(&ADVENTURE, words::shot_adventure), (&LOG, words::shot_log)],
     &[(&RING, words::shot_ring)],
     &[(&RANKED, words::shot_ranked), (&LOBBY, words::shot_lobby)],
     &[(&ROOM, words::shot_room)],
@@ -106,7 +106,8 @@ pub const GALLERY: [Framed; 6] = [
 #[must_use]
 pub fn features(part: &str) -> &'static [Place] {
     match part {
-        "table" => &[&[&COMBAT, &DUEL], &[&SLEEVES]],
+        "table" => &[&[&COMBAT, &DUEL], &[&ENTRANCE], &[&SLEEVES]],
+        "rules" => &[&[&LOG]],
         "decks" => &[&[&DECK_BUILDER]],
         "ranked" => &[&[&RANKED]],
         _ => &[],
@@ -161,22 +162,15 @@ impl Shot {
         let moving = [640, 1200]
             .iter()
             .all(|width| assets.has(&self.avif(*width)));
-        let movings = moving.then(|| set(&|width| self.avif(width)));
-        // a still of its own is offered whatever motion a reader asked for,
-        // and weighs too little to wait for
-        let waits = arrives == Arrives::Near && self.still.is_none();
-        let (offered, waiting) = if waits {
-            (None, movings)
-        } else {
-            (movings, None)
-        };
+        // a still of its own is offered whatever motion a reader asked for
+        let offered = moving.then(|| set(&|width| self.avif(width)));
         let avif = offered.map(|set| {
             let media = self.still.is_none().then_some(LOOP_MEDIA);
             view! { <source type="image/avif" media=media srcset=set sizes=sizes /> }
         });
         let first = arrives == Arrives::First;
         view! {
-            <picture class=class data-movings=waiting>
+            <picture class=class>
                 {avif}
                 <img
                     src=assets.url(&self.poster(1200))
@@ -203,11 +197,6 @@ pub enum Arrives {
     /// When the browser's own lazy loading asks for it, which may be more
     /// than a screen ahead.
     Lazily,
-    /// The poster lazily, the loop only shortly before it comes into view:
-    /// its files stand in `data-movings`, and `home.ts` offers them then.
-    /// For a page most readers do not read to its end; without the script
-    /// the poster stays.
-    Near,
 }
 
 /// What stands at `place` in this build, if anything does.

@@ -1,0 +1,552 @@
+/* The download page. */
+
+/* ---- Download -------------------------------------------------------------------
+   The old site's page: the button in the head, the release's line, a card
+   per platform (the visitor's in gold), and what a first start needs. */
+
+.page-dl {
+  display: flex;
+  justify-content: center;
+  margin-top: 1.5rem;
+}
+
+.page-dl :is(.dl-meta, .dl-sub, .dl-arch) {
+  text-align: center;
+  text-shadow: none;
+}
+
+.release-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem 1rem;
+  max-inline-size: fit-content;
+  margin: 0 auto 1.65rem;
+  padding: 0.45rem 1.2rem;
+  border: 1px solid var(--edge-soft);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--panel) 84%, transparent);
+  box-shadow:
+    inset 0 1px 0 var(--sheen),
+    var(--shadow);
+  color: var(--ink-soft);
+  font-family: var(--sans);
+  font-size: 0.92rem;
+  text-align: center;
+}
+
+.release-head .ver {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--title);
+  font-family: var(--serif);
+  font-size: 1.32rem;
+  font-weight: 700;
+}
+
+.release-head .icon {
+  inline-size: 1rem;
+  block-size: 1rem;
+  color: var(--gold);
+}
+
+.release-head .release-date {
+  padding: 0.28em 0.8em;
+  border-color: var(--edge-soft);
+  background: color-mix(in srgb, var(--panel-2) 60%, transparent);
+  color: var(--ink-soft);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.release-head .release-date .icon {
+  inline-size: 0.92rem;
+  block-size: 0.92rem;
+}
+
+.release-head a:not(.button) {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: var(--target);
+  padding-inline: 0.45rem;
+  border-radius: var(--radius-sm);
+  font-weight: 600;
+  text-decoration: none;
+  transition:
+    background-color var(--dur-fast) ease,
+    color var(--dur-fast) ease;
+}
+
+.release-head a:not(.button):hover,
+.release-head a:not(.button):focus-visible {
+  background: color-mix(in srgb, var(--panel-2) 82%, transparent);
+  color: var(--title);
+}
+
+.tag {
+  padding: 0.14em 0.7em;
+  border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--edge));
+  border-radius: var(--pill);
+  background: color-mix(in srgb, var(--warn) 12%, transparent);
+  color: var(--warn);
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* Three systems, three equal cards (the visitor's first and lit); an
+   architecture inside each, its files under it. Where three do not fit
+   the cards stand one under the other, in a column as wide as a reading
+   line, never two and a stray one. */
+.platforms {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.15rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plat {
+  display: flex;
+  flex-direction: column;
+  padding: 1.4rem 1.45rem 1.3rem;
+  scroll-margin-top: calc(var(--top-h) + 1rem);
+}
+
+.plat:hover {
+  border-color: var(--gold);
+  box-shadow: var(--shadow-lift);
+}
+
+.plat.mine {
+  border-color: var(--gold);
+  box-shadow: var(--shadow-lift);
+}
+
+/* A test version has a row of its own below the desktop's three: what it is
+   and its file beside the steps to install it. */
+.plat-wide {
+  grid-column: 1 / -1;
+}
+
+@media (min-width: 1081px) {
+  .plat-wide {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0 2rem;
+  }
+
+  /* while only the next version is on its way there are no steps */
+  .plat-wide > .plat-main:only-child {
+    grid-column: 1 / -1;
+  }
+
+  .plat-wide .howto {
+    margin-block-start: 0;
+    padding-block-start: 0;
+    padding-inline-start: 2rem;
+    border-block-start: 0;
+    border-inline-start: 1px solid var(--edge-soft);
+  }
+}
+
+.plat-main {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+.plat-wide .dl-test {
+  margin: 0 0 1rem;
+  max-inline-size: none;
+}
+
+.plat-name {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  margin: 0 0 0.2rem;
+  font-size: 1.28rem;
+}
+
+.plat-name .os {
+  flex: none;
+  width: 1.35rem;
+  height: 1.35rem;
+  color: var(--gold);
+}
+
+/* a line icon where a system has no mark of its own here */
+.plat-name .os-line,
+.plat-name .os-line .icon {
+  display: block;
+  width: 1.35rem;
+  height: 1.35rem;
+}
+
+.mine-tag {
+  padding: 0.15em 0.65em;
+  border-radius: var(--pill);
+  background: var(--gold);
+  color: var(--gold-ink);
+  font: 700 0.72rem var(--sans);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.plat-sub {
+  margin: 0 0 1rem;
+  color: var(--ink-faint);
+  font-family: var(--sans);
+  font-size: 0.9rem;
+}
+
+.plat-none {
+  margin: 0 0 1rem;
+  color: var(--ink-soft);
+  font-size: 0.95rem;
+}
+
+.archs {
+  display: grid;
+  gap: 0.9rem;
+  margin-block-end: auto;
+}
+
+.arch {
+  padding: 0.95rem 1rem 0.85rem;
+  border: 1px solid var(--edge-soft);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--panel-2) 48%, transparent);
+  scroll-margin-top: calc(var(--top-h) + 1rem);
+}
+
+.arch.mine {
+  border-color: color-mix(in srgb, var(--gold) 65%, var(--edge));
+  background: color-mix(in srgb, var(--gold) 10%, var(--panel-solid));
+}
+
+.arch-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem 0.5rem;
+  margin: 0;
+  color: var(--title);
+  font: 700 0.98rem var(--sans);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.dl-level {
+  padding: 0.05em 0.5em;
+  border: 1px solid var(--edge-soft);
+  border-radius: 6px;
+  color: var(--ink-soft);
+  font: 600 0.7rem var(--mono);
+  letter-spacing: 0;
+}
+
+.arch-sub {
+  margin: 0.1rem 0 0.4rem;
+  color: var(--ink-faint);
+  font-family: var(--sans);
+  font-size: 0.85rem;
+}
+
+.plat-files {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--sans);
+  font-size: 0.88rem;
+}
+
+.plat-files li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 0.8rem;
+  padding-block: 0.5rem;
+  border-top: 1px solid var(--edge-soft);
+}
+
+.plat-files .file {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: flex-start;
+  gap: 0.5rem;
+  min-height: var(--target);
+  padding-block: 0.25rem;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+
+.plat-files .file .dl-get {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  margin-block-start: 0.18em;
+  color: var(--gold);
+}
+
+.plat-files .file-name {
+  min-inline-size: 0;
+}
+
+.plat-files .file:hover .file-name,
+.plat-files .file:focus-visible .file-name {
+  text-decoration: underline;
+  text-decoration-thickness: 0.08em;
+  text-underline-offset: 0.2em;
+}
+
+.plat-files .kind {
+  color: var(--ink-soft);
+}
+
+.plat-files .size {
+  color: var(--ink-faint);
+  text-align: end;
+}
+
+.plat-files .aux {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 0.2rem 0.9rem;
+  color: var(--ink-faint);
+}
+
+.plat-files .aux a {
+  display: inline-flex;
+  align-items: center;
+  min-width: var(--target);
+  min-height: var(--target);
+  margin-block: -0.5rem;
+}
+
+.howto {
+  margin-block-start: 1.1rem;
+  padding-block-start: 0.9rem;
+  border-block-start: 1px solid var(--edge-soft);
+  font-family: var(--sans);
+}
+
+.howto h4 {
+  margin: 0 0 0.4rem;
+  color: var(--ink-faint);
+  font: 700 0.7rem var(--sans);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.howto ol {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding-inline-start: 1.25rem;
+  color: var(--ink-soft);
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+
+.howto li::marker {
+  color: var(--gold);
+  font-weight: 700;
+}
+
+.howto code {
+  font-size: 0.92em;
+}
+
+/* what there is nothing for */
+.soon {
+  display: grid;
+  justify-items: center;
+  gap: 0.6rem;
+  margin: 1rem auto 0;
+  padding: 1.2rem 1.4rem;
+  max-width: 44rem;
+  text-align: center;
+}
+
+.soon h3 {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+}
+
+.soon h3 .icon {
+  width: 1.1rem;
+  height: 1.1rem;
+  color: var(--ink-faint);
+}
+
+.soon p {
+  margin: 0;
+  color: var(--ink-soft);
+  font-family: var(--sans);
+  font-size: 0.92rem;
+}
+
+/* the browser's button, and the address it leads to */
+.br-go {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem 1.1rem;
+  margin: 0 0 1.6rem;
+}
+
+@media (max-width: 1080px) {
+  .platforms {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 44rem;
+    margin-inline: auto;
+  }
+}
+
+/* a list with gold points, as the old site set its plain lists */
+.plain {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plain li {
+  position: relative;
+  margin: 0 0 0.7em;
+  padding-left: 1.2em;
+}
+
+.plain li::before {
+  content: "";
+  position: absolute;
+  top: 0.62em;
+  left: 0;
+  width: 0.45em;
+  height: 0.45em;
+  border-radius: 50%;
+  background: var(--gold);
+  box-shadow: 0 0 0 3px var(--violet-soft);
+}
+
+#install .two-col {
+  align-items: stretch;
+  gap: var(--space-4);
+}
+
+#install h3 {
+  margin-top: 0;
+  font-size: 1.22rem;
+}
+
+.install-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: clamp(1.3rem, 2.6vw, 1.8rem);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+}
+
+.install-card:hover {
+  border-color: var(--gold);
+  box-shadow: var(--shadow-lift);
+}
+
+.install-card:hover .feat-icon {
+  border-color: var(--gold);
+  color: var(--gold);
+  box-shadow: 0 0 1.1rem -0.2rem color-mix(in srgb, var(--gold) 55%, transparent);
+}
+
+.install-card-head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.install-card-sub {
+  margin-block-start: var(--space-2);
+  padding-block-start: var(--space-3);
+  border-block-start: 1px solid var(--edge-soft);
+}
+
+.install-card-foot {
+  margin-block-start: auto;
+  padding-block-start: var(--space-2);
+}
+
+.install-card-icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  inline-size: 2.35rem;
+  block-size: 2.35rem;
+  border: 1px solid var(--edge-soft);
+  border-radius: 10px;
+  background: var(--violet-soft);
+  color: var(--gold);
+}
+
+.install-card-icon .icon {
+  inline-size: 1.2rem;
+  block-size: 1.2rem;
+}
+
+.install-card h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  margin: 0;
+  color: var(--title);
+}
+
+.install-card h3 .icon {
+  flex: none;
+  inline-size: 1.2rem;
+  block-size: 1.2rem;
+  color: var(--gold);
+}
+
+.install-card p + h3,
+.install-card p + .install-card-head {
+  margin-block-start: var(--space-2);
+  padding-block-start: var(--space-3);
+  border-block-start: 1px solid var(--edge-soft);
+}
+
+.install-card p {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.96rem;
+  line-height: 1.6;
+}
+
+.install-card .plain {
+  display: grid;
+  gap: 0.65rem;
+  margin: 0;
+}
+
+.install-card .plain li {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.95rem;
+  line-height: 1.55;
+}
+
+.install-card > p:last-child {
+  margin-block-start: auto;
+}
+

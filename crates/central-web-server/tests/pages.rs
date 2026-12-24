@@ -2846,7 +2846,7 @@ async fn the_start_page_asks_once_and_leads_to_the_donation_page() {
         let (_, _, home) = get(&app, &format!("/{}/", lang.code()), &[]).await;
         assert_eq!(count(&home, "id=\"support\""), 1, "{lang:?}");
         let at = |id: &str| home.find(&format!("id=\"{id}\"")).expect("a section");
-        assert!(at("source") < at("support"), "{lang:?}");
+        assert!(at("trust") < at("support"), "{lang:?}");
         let (_, band) = home.split_at(at("support"));
         let band = band.split_once("</section>").expect("its end").0;
         assert_eq!(

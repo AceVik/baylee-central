@@ -3,7 +3,8 @@
  * 11.11.2026), both SIL OFL 1.1 and variable in weight, in the subsets of
  * @fontsource-variable 5.3.0 (Latin, Latin Extended, Cyrillic, Cyrillic
  * Extended); `unicode-range` lets a browser fetch only the subsets a page
- * writes. East Asian text comes from the device's own fonts, by the page's
+ * writes, and the files hold the weights from 400 up (docs/website-design.md,
+ * Typography). East Asian text comes from the device's own fonts, by the page's
  * language.
  *
  * Design tokens: the old site's look (owner, 11.11.2026: "das Design das
@@ -16,7 +17,7 @@
 @font-face {
   font-family: "Inter";
   src: url("/assets/fonts/Inter-cyrillic-ext.woff2") format("woff2");
-  font-weight: 100 900;
+  font-weight: 400 900;
   font-style: normal;
   font-display: swap;
   unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
@@ -25,7 +26,7 @@
 @font-face {
   font-family: "Inter";
   src: url("/assets/fonts/Inter-cyrillic.woff2") format("woff2");
-  font-weight: 100 900;
+  font-weight: 400 900;
   font-style: normal;
   font-display: swap;
   unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
@@ -34,7 +35,7 @@
 @font-face {
   font-family: "Inter";
   src: url("/assets/fonts/Inter-latin-ext.woff2") format("woff2");
-  font-weight: 100 900;
+  font-weight: 400 900;
   font-style: normal;
   font-display: swap;
   unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
@@ -45,7 +46,7 @@
 @font-face {
   font-family: "Inter";
   src: url("/assets/fonts/Inter-latin.woff2") format("woff2");
-  font-weight: 100 900;
+  font-weight: 400 900;
   font-style: normal;
   font-display: swap;
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308,
@@ -55,7 +56,7 @@
 @font-face {
   font-family: "Literata";
   src: url("/assets/fonts/Literata-cyrillic-ext.woff2") format("woff2");
-  font-weight: 200 900;
+  font-weight: 400 900;
   font-style: normal;
   font-display: swap;
   unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
@@ -64,7 +65,7 @@
 @font-face {
   font-family: "Literata";
   src: url("/assets/fonts/Literata-cyrillic.woff2") format("woff2");
-  font-weight: 200 900;
+  font-weight: 400 900;
   font-style: normal;
   font-display: swap;
   unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
@@ -73,7 +74,7 @@
 @font-face {
   font-family: "Literata";
   src: url("/assets/fonts/Literata-latin-ext.woff2") format("woff2");
-  font-weight: 200 900;
+  font-weight: 400 900;
   font-style: normal;
   font-display: swap;
   unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
@@ -84,7 +85,7 @@
 @font-face {
   font-family: "Literata";
   src: url("/assets/fonts/Literata-latin.woff2") format("woff2");
-  font-weight: 200 900;
+  font-weight: 400 900;
   font-style: normal;
   font-display: swap;
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308,
@@ -94,7 +95,7 @@
 @font-face {
   font-family: "Literata";
   src: url("/assets/fonts/Literata-Italic-cyrillic-ext.woff2") format("woff2");
-  font-weight: 200 900;
+  font-weight: 400 900;
   font-style: italic;
   font-display: swap;
   unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
@@ -103,7 +104,7 @@
 @font-face {
   font-family: "Literata";
   src: url("/assets/fonts/Literata-Italic-cyrillic.woff2") format("woff2");
-  font-weight: 200 900;
+  font-weight: 400 900;
   font-style: italic;
   font-display: swap;
   unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
@@ -112,7 +113,7 @@
 @font-face {
   font-family: "Literata";
   src: url("/assets/fonts/Literata-Italic-latin-ext.woff2") format("woff2");
-  font-weight: 200 900;
+  font-weight: 400 900;
   font-style: italic;
   font-display: swap;
   unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
@@ -123,7 +124,7 @@
 @font-face {
   font-family: "Literata";
   src: url("/assets/fonts/Literata-Italic-latin.woff2") format("woff2");
-  font-weight: 200 900;
+  font-weight: 400 900;
   font-style: italic;
   font-display: swap;
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308,

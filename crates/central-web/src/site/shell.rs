@@ -7,6 +7,7 @@ use leptos::prelude::*;
 use leptos::tachys::html::attribute::custom::custom_attribute;
 use serde_json::{Value, json};
 
+use super::pictures::{self, When};
 use super::{Assets, Context, Page, icons};
 use crate::islands::{PairClient, Register, Reset, SignIn};
 use crate::rich::{icon, rich};
@@ -134,12 +135,7 @@ fn crumbs(lang: Lang, trail: &[(String, Page)]) -> Option<impl IntoView + use<>>
 /// is set in.
 fn preloads(page: Page, lang: Lang, assets: &Assets) -> impl IntoView + use<> {
     let painting = page.start().then(|| {
-        let set = format!(
-            "{} 640w, {} 960w, {} 1600w",
-            assets.url("img/world-640.avif"),
-            assets.url("img/world-960.avif"),
-            assets.url("img/world-1600.avif")
-        );
+        let set = pictures::WORLD.set(assets);
         view! {
             <link rel="preload" r#as="image" type="image/avif" imagesrcset=set imagesizes="100vw" fetchpriority="high" />
         }
@@ -294,12 +290,26 @@ fn head(page: Page, cx: &Context<'_>, meta: &Meta) -> impl IntoView + use<> {
         let name = islands_script(page);
         view! { <script type="module" src=assets.url(name) integrity=assets.integrity(name) fetchpriority="low"></script> }
     });
-    let rank_urls: std::collections::BTreeMap<&str, &str> = assets
-        .files
-        .iter()
-        .filter_map(|(k, v)| k.strip_prefix("ranks/").map(|name| (name, v.url.as_str())))
-        .collect();
-    let rank_urls_json = serde_json::to_string(&rank_urls).unwrap_or_else(|_| "{}".to_owned());
+    let sheet = page.sheet().map(|name| {
+        view! { <link rel="stylesheet" href=assets.url(name) integrity=assets.integrity(name) /> }
+    });
+    // the renderer of badges and frames: with the pages that show them, and
+    // for every other page its address, which `nav.js` loads it from once a
+    // badge is there (100 KB of script no page runs for nothing)
+    let ranks = matches!(
+        page,
+        Page::Ranked | Page::Player | Page::Invite | Page::Account(_)
+    );
+    let badges = if ranks {
+        view! { <script type="module" src=assets.url("badges.js") integrity=assets.integrity("badges.js") fetchpriority="low"></script> }.into_any()
+    } else {
+        let at = format!(
+            "{} {}",
+            assets.url("badges.js"),
+            assets.integrity("badges.js")
+        );
+        view! { <meta name="baylee-badges" content=at /> }.into_any()
+    };
     view! {
         <head>
             <meta charset="utf-8" />
@@ -316,14 +326,14 @@ fn head(page: Page, cx: &Context<'_>, meta: &Meta) -> impl IntoView + use<> {
             <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f5f2e9" />
             <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0f1b2d" />
             <meta name="referrer" content="no-referrer" />
-            <meta name="baylee-ranks" content=rank_urls_json />
             {preloads(page, lang, assets)}
             <link rel="stylesheet" href=assets.url("site.css") integrity=assets.integrity("site.css") />
+            {sheet}
             <script src=assets.url("boot.js") integrity=assets.integrity("boot.js")></script>
             <script type="module" src=assets.url("pwa.js") integrity=assets.integrity("pwa.js")></script>
             <script type="module" src=assets.url("nav.js") integrity=assets.integrity("nav.js")></script>
             <script type="module" src=assets.url("hint.js") integrity=assets.integrity("hint.js") fetchpriority="low"></script>
-            <script type="module" src=assets.url("badges.js") integrity=assets.integrity("badges.js") fetchpriority="low"></script>
+            {badges}
             {own}
             {sky}
             {islands}
@@ -502,21 +512,7 @@ fn translated(page: Page, lang: Lang) -> String {
 /// Baylee's world, quiet behind the page: decorative, small, late.
 fn world(cx: &Context<'_>) -> impl IntoView + use<> {
     let assets = cx.assets;
-    view! {
-        <picture class="world" aria-hidden="true">
-            <source type="image/avif" srcset=format!("{} 640w, {} 960w", assets.url("img/world-640.avif"), assets.url("img/world-960.avif")) sizes="100vw" />
-            <img
-                src=assets.url("img/world-960.webp")
-                srcset=format!("{} 640w, {} 960w", assets.url("img/world-640.webp"), assets.url("img/world-960.webp"))
-                sizes="100vw"
-                width="960"
-                height="540"
-                alt=""
-                decoding="async"
-                fetchpriority="low"
-            />
-        </picture>
-    }
+    pictures::QUIET_WORLD.view(assets, "100vw", ("world", None), "", When::Page)
 }
 
 /// A section in the bar, saying when it is the current page.
@@ -761,7 +757,6 @@ fn bar(page: Page, cx: &Context<'_>) -> impl IntoView + use<> {
 
 /// The footer's way home: Baylee's BIMI mark and the sunlight wordmark.
 fn foot_logo(lang: Lang, assets: &Assets) -> impl IntoView + use<> {
-    let wordmark = assets.url("img/logo-480.webp");
     view! {
         <a class="foot-logo-link" href=Page::Home.path(lang) aria-label=words::site_name(lang)>
             // The BIMI mark, the very file mail providers fetch
@@ -776,15 +771,7 @@ fn foot_logo(lang: Lang, assets: &Assets) -> impl IntoView + use<> {
                 alt="Baylee"
                 decoding="async"
             />
-            <img
-                class="foot-logo"
-                src=wordmark
-                width="480"
-                height="200"
-                alt=""
-                loading="lazy"
-                decoding="async"
-            />
+            {pictures::LOGO.view(assets, "8.5rem", ("", Some("foot-logo")), "", When::Near)}
         </a>
     }
 }
@@ -884,7 +871,7 @@ fn footer(page: Page, cx: &Context<'_>) -> impl IntoView + use<> {
     });
     // in a language a machine translated, the footer says so
     let machine = lang.machine_translated().then(|| {
-        let contact = format!("{}#contact", Page::Home.path(lang));
+        let contact = Page::Contact.path(lang);
         let note = rich(words::machine_note(lang), move |tag| {
             (tag == "link").then(|| contact.clone())
         });
