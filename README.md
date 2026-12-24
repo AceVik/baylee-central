@@ -1,128 +1,137 @@
 # Baylee Central
 
-The account service and website behind [Baylee](https://github.com/AceVik/baylee),
-a free, unofficial fan client for Magic: The Gathering with its own rules
-engine, played at a 3D table with friends or against the AI on Windows, macOS
-and Linux. Central runs the website [baylee.app](https://baylee.app/) and the
-service at `https://central.baylee.app`, both live since the open beta.
+The account service and the website behind
+[Baylee](https://github.com/AceVik/baylee), a free, unofficial fan client for
+Magic: The Gathering. One Rust workspace, two things that run:
 
-<p>
-  <a href="https://baylee.app/"><b>Website</b></a> ·
-  <a href="https://github.com/AceVik/baylee"><b>The game, its client and gateways (AceVik/baylee, AGPL-3.0)</b></a> ·
-  <a href="https://baylee.app/en/download"><b>Download</b></a> ·
-  <a href="https://discord.gg/4pP3uAwgY"><b>Discord</b></a> ·
-  <a href="SECURITY.md"><b>Security</b></a>
-</p>
+- **`central.baylee.app`**, the service that Baylee's client and its gateways
+  (the servers that host tables) talk to: accounts, friends, chat, Ranked.
+- **[baylee.app](https://baylee.app/)**, the website: downloads, guides, the
+  account pages, leaderboards and the chat in the browser.
 
-You do not need this repository to play: the game and its servers live in
+You do not need this repository to play. The game and its servers live in
 [AceVik/baylee](https://github.com/AceVik/baylee), and playing offline needs
-no account. Central is public so that anyone can read exactly how it handles
-their data.
+no account. Central's source is public so that anyone can read exactly how it
+handles their data.
 
-## What Central does
+[Website](https://baylee.app/) ·
+[Download the game](https://baylee.app/en/download) ·
+[Discord](https://discord.gg/4pP3uAwgY) ·
+[Security](SECURITY.md)
 
-- **Accounts without the password on the server.** Sign-in uses OPAQUE
-  (RFC 9807): the device proves it knows the password without sending it.
-  Recovery codes, an optional e-mail address for password resets.
-  ([crypto protocol](docs/crypto-protocol.md), [native login](docs/native-login.md))
-- **Encrypted personal storage.** Private data and chat history are
-  encrypted on the device before they reach Central.
-  ([private objects](docs/private-objects.md))
-- **Friends, presence and end-to-end encrypted chat**, in the desktop client
-  and on the website, with a push socket for the client.
-  ([chat](docs/central-chat.md), [push socket](docs/push-socket.md))
-- **The gateway directory.** Gateways are the community servers that host
-  online tables; Central lists those an administrator approved and signs the
-  short-lived tokens they check players with.
-  ([gateway registry](docs/gateway-registry.md))
-- **Ranked play**: Elo for players and decks, placement games, leagues,
-  seasons and public leaderboards; the games themselves run on a gateway.
-  ([ranked](docs/ranked.md))
-- **Daily and Weekly challenges, the Tower and the Advent calendar**: their
-  progress, rankings and rewards. ([challenges](docs/challenges.md),
-  [Tower](docs/tower.md), [Advent](docs/advent.md))
-- **The website** at baylee.app: rendered on the server in Rust (Leptos),
-  in eleven languages, with the account area, the messenger, the gateway
-  directory, the leaderboards and the guides. No tracker, no advertising,
-  no font or script from another host; the public pages load nothing from
-  elsewhere, and the signed-in chat may show card pictures from Scryfall
-  where the person has not turned that off.
-  ([website design](docs/website-design.md))
-- **Scoped administration** and the moderation of bug reports.
-  ([administration](docs/administration.md), [reports](docs/reports.md))
+## What it does
 
-Status and what is deployed: [docs/status.md](docs/status.md).
-Privacy: [privacy and training](docs/privacy-training.md), and the
-[privacy notice](https://baylee.app/en/privacy) on the website.
+| | |
+| --- | --- |
+| **Accounts** | Sign-in uses OPAQUE (RFC 9807): the device proves that it knows the password without sending it. An e-mail address is optional. [Crypto protocol](docs/crypto-protocol.md), [native login](docs/native-login.md) |
+| **Encrypted storage** | Settings, the gateway list, deck backups and chat history, encrypted on the device. [Private objects](docs/private-objects.md) |
+| **Friends and chat** | Friends, presence and end-to-end encrypted messages, in the client and on the website. [Chat](docs/central-chat.md) |
+| **The gateway directory** | Which gateways exist, and the short-lived signed tokens a player shows them. [Gateway registry](docs/gateway-registry.md) |
+| **Ranked** | Elo for players and decks, leagues, seasons, leaderboards. The games themselves run on a gateway. [Ranked](docs/ranked.md) |
+| **Challenges, Tower, Advent** | Progress, rankings and rewards. [Challenges](docs/challenges.md), [Tower](docs/tower.md), [Advent](docs/advent.md) |
+| **The website** | Rendered on the server in Rust with Leptos, in eleven languages. No tracker and no advertising. [Website design](docs/website-design.md) |
+| **Administration** | Scoped roles, bug reports and moderation. [Administration](docs/administration.md), [reports](docs/reports.md) |
 
-## Repository
+## What it holds
+
+An account needs only a username and a password, and the password never
+arrives here. Central keeps what it takes to run the account: the username, a
+display name with its tag, the sign-in record, sessions, friends, and the
+results of Ranked and the challenges. An e-mail address, a profile picture and
+the rest of the profile are up to the person.
+
+Settings, deck backups and chat history reach Central encrypted, with keys it
+does not have. It still sees that they exist, how large they are and when they
+changed.
+
+The complete list, with purposes and storage times, is the
+[privacy policy](https://baylee.app/en/privacy); its text is in
+[legal/](legal/README.md). People can export their data and delete their
+account themselves ([account deletion](docs/account-deletion.md)).
+
+## The code
 
 | Path | What |
 | --- | --- |
-| `crates/central-service` | the executable: local development and deployed operation |
-| `crates/central-http`, `central-identity`, `central-policy` | the HTTP boundary, authentication and fail-closed policy |
+| `crates/central-service` | the executable, for local development and for deployed operation |
+| `crates/central-http`, `central-identity`, `central-policy` | the HTTP boundary, authentication, the fail-closed policy |
 | `crates/central-postgres`, `central-migration` | PostgreSQL 18 storage and its versioned migrations |
-| `crates/central-api`, `central-client`, `central-crypto` | the protocol and the SDK the Baylee client links (`MIT OR Apache-2.0`) |
-| `crates/central-web`, `central-web-server`, `central-web-islands` | baylee.app: pages, server and the WebAssembly islands |
-| `crates/central-mail`, `central-push`, `central-picture*`, `central-assistant`, `central-funding`, `central-outbound` | mail, Web Push, profile pictures, the assistant, donations, bounded outbound HTTP |
-| `crates/xtask` | the checks and build tasks (`cargo xtask`) |
-| `docs/` | architecture, threat model, protocols, operations and every design decision |
+| `crates/central-api`, `central-client`, `central-crypto` | the protocol and the libraries that Baylee's client links (`MIT OR Apache-2.0`) |
+| `crates/central-web`, `central-web-server`, `central-web-islands`, `central-web-crypto` | the website: pages, server, and the parts that run in the browser as WebAssembly |
+| `crates/central-mail`, `central-push`, `central-picture`, `central-picture-codec`, `central-assistant`, `central-funding`, `central-outbound` | mail, Web Push, profile pictures, the assistant, donations, bounded outbound HTTP |
+| `crates/central-load`, `crates/xtask` | synthetic load for measurements, and the checks and build tasks |
 
-## Building and checking
+The priorities, in this order: security, quality assurance, performance, clean
+code. Our own crates contain no `unsafe` Rust and no assembly, and there is no
+cryptography of our own making.
 
-Rust is pinned in `rust-toolchain.toml`; the integration tests need
-PostgreSQL 18 (Docker). Every check is a Rust task
-([docs/xtask.md](docs/xtask.md)):
+## Building and testing
+
+You need [rustup](https://rustup.rs), which installs the Rust version that
+`rust-toolchain.toml` names, and Docker for the tests against PostgreSQL 18.
+Every check is a Rust task:
 
 ```bash
 cargo xtask gate       # format, policy, clippy, tests, release build
-cargo xtask site       # the website's assets into target/site/
-cargo xtask dev-site   # Central and the website locally on http://127.0.0.1:28794
+cargo xtask postgres   # the store and the client libraries against a real PostgreSQL
+cargo xtask smoke      # the development listener's HTTP boundary
+cargo xtask secrets    # looks for secrets in the tree and its history
 ```
 
-Development mode and its isolation: [docs/dev-mode.md](docs/dev-mode.md).
-The binding rules for people and coding agents are in [AGENTS.md](AGENTS.md).
+`cargo xtask dev-site` runs Central and the website locally on
+`http://127.0.0.1:28794`, and `cargo xtask site` builds only the website's assets
+into `target/site/`.
 
-**Priorities: security > QA > performance > clean code.** First-party
-`unsafe` Rust and assembly are forbidden in every crate, no custom
-cryptography, every dependency pinned and reviewed
-([threat model](docs/threat-model.md),
-[security assurance](docs/security-assurance.md)). Report a vulnerability as
-[SECURITY.md](SECURITY.md) describes, not in a public issue.
+What each task does is in [docs/xtask.md](docs/xtask.md), and how the
+development mode is kept apart from real operation in
+[docs/dev-mode.md](docs/dev-mode.md). To run Central together with a gateway
+and the game, use `cargo dev stack up --central <this checkout>` in
+[AceVik/baylee](https://github.com/AceVik/baylee).
+
+## Reading on
+
+| Topic | Document |
+| --- | --- |
+| Working rules, for people and coding agents | [AGENTS.md](AGENTS.md) |
+| Architecture | [docs/architecture.md](docs/architecture.md) |
+| Threat model and security assurance | [docs/threat-model.md](docs/threat-model.md), [docs/security-assurance.md](docs/security-assurance.md) |
+| Database | [docs/postgresql.md](docs/postgresql.md) |
+| Operation | [docs/operations.md](docs/operations.md) |
+| Training data and consent | [docs/privacy-training.md](docs/privacy-training.md) |
+
+Report a vulnerability as [SECURITY.md](SECURITY.md) describes, not in a
+public issue.
 
 ## Licence
 
-The source is public so that anyone can read exactly how Baylee Central
-handles their data. It is *source-available*, not open source: under the
+Central is *source-available*, not open source. Under the
 [Baylee Central Source-Available License](LICENSE.md) you may read it, build
 and run it unmodified to check its claims or to test software against the
-official service, and propose changes; copying, changing, distributing or
+official service, and propose changes. Copying, changing, distributing or
 operating it needs the owner's written permission. `crates/central-api`,
-`crates/central-client` and `crates/central-crypto`, which the Baylee client
-links, are under `MIT OR Apache-2.0` (the texts are in each crate's
-directory). Versions published before the licence changes remain available
-under the AGPL.
+`crates/central-client` and `crates/central-crypto` are under
+`MIT OR Apache-2.0`; the texts are in each crate's directory. Versions
+published before the licence changes remain available under the AGPL.
 
 No Wizards assets, user data, replay corpus, production secrets or
 credentials belong in this repository.
 
-## Fan content, and responsible only for its own services
+## Fan content and responsibility
 
-Baylee is unofficial Fan Content permitted under the Fan Content Policy. Not
-approved/endorsed by Wizards. Portions of the materials used are property of
+Baylee is unofficial Fan Content permitted under the
+[Fan Content Policy](https://company.wizards.com/en/legal/fancontentpolicy).
+Not approved/endorsed by Wizards. Portions of the materials used are property of
 Wizards of the Coast. ©Wizards of the Coast LLC. It is a non-commercial
-project. The owner runs only the official services (baylee.app,
-central.baylee.app and the official gateway) and publishes only the releases
-of this repository and of [AceVik/baylee](https://github.com/AceVik/baylee);
-only these can the owner change or take offline. Anyone who runs a copy or a
-modified version, within the licence or beyond it, does so on their own
-responsibility, also towards Wizards of the Coast and other rights holders.
-The Software comes without warranty and with limited liability
-([licence](LICENSE.md) § 7). A rights holder who objects to something in the
-official services reaches the owner through the contact in the
-[legal notice](https://baylee.app/impressum) and the procedure on
-[baylee.app/fan-content](https://baylee.app/fan-content); what a
-comprehensible notice objects to goes offline promptly.
+project.
 
-Initial operator: one official central deployment; federation is deferred.
-Repository visibility: public, authorized by the owner on 2026-10-19.
+The owner runs only the official services (baylee.app, central.baylee.app and
+the official gateway) and publishes only the releases of this repository and of
+[AceVik/baylee](https://github.com/AceVik/baylee); only these can the owner
+change or take offline. Anyone who runs a copy or a modified version, within
+the licence or beyond it, does so on their own responsibility, also towards
+Wizards of the Coast and other rights holders. The Software comes without
+warranty and with limited liability ([licence](LICENSE.md) § 7). A rights
+holder who objects to something in the official services reaches the owner
+through the contact in the [legal notice](https://baylee.app/impressum) and the
+procedure on [baylee.app/fan-content](https://baylee.app/fan-content); what a
+comprehensible notice objects to goes offline promptly.
