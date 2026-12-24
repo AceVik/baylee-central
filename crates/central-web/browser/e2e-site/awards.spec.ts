@@ -58,6 +58,8 @@ for (const path of [OWN, PUBLIC]) {
     // what is still ahead stands last in its section, and quietly
     await expect(group(page, "tower").locator(".is-ahead")).toHaveCount(2);
     await expect(group(page, "tower").locator(".award").last()).toHaveClass(/is-ahead/);
+    // after the last step there is nothing to reach any more
+    await expect(group(page, "tower").locator(".award").first().locator(".award-figure")).toHaveText("264");
     const advent = group(page, "advent").locator(".award");
     await expect(advent.locator(".award-line")).toHaveText("Silver");
     await expect(advent.locator(".award-figure")).toHaveText("2 / 3");
@@ -126,7 +128,9 @@ test("no award is cut in any language or width", async ({ page }, info) => {
         all.filter((one) => {
           const drawn = one.querySelector(".award-art > *")?.getBoundingClientRect();
           const art = one.querySelector(".award-art")?.getBoundingClientRect();
-          return !drawn || !art || Math.abs(drawn.width - drawn.height) > 1 || drawn.height > art.height * 1.4;
+          const words = one.querySelector(".award-words")?.getBoundingClientRect();
+          return !drawn || !art || !words || Math.abs(drawn.width - drawn.height) > 1
+            || drawn.height > art.height * 1.2 || drawn.bottom > words.top + 1;
         }).map((one) => one.textContent),
       );
       expect(off, `${lang} at ${width}`).toEqual([]);

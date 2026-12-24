@@ -101,7 +101,7 @@ fn the_season_stands_apart_with_the_unplaced_last() {
     let shown = html(|| season(Lang::En, &collected(0, 0)).unwrap());
     in_order(
         &shown,
-        &["This season", "Autumn", "Gold II", "1700 Elo", "is-ahead"],
+        &["This season", "Autumn", "Gold II", "1,700 Elo", "is-ahead"],
     );
     in_order(&shown, &["is-ahead", "Unranked", "3 / 10"]);
     assert!(season(Lang::En, &Awards::default()).is_none());

@@ -174,7 +174,14 @@ fn standing_entry(lang: Lang, standing: &Standing) -> Entry {
             &n(standing.losses),
             &n(standing.draws),
         );
-        (format!("{} Elo", standing.elo), record)
+        (
+            format!(
+                "{} {}",
+                badges::rating(lang, standing.elo),
+                words::ranked_elo(lang)
+            ),
+            record,
+        )
     } else {
         let played = standing.placement_games.to_string();
         (

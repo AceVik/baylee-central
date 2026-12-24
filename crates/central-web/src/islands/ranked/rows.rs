@@ -14,7 +14,7 @@ use super::super::central::Failure;
 use super::super::chat::glyph::{self, glyph};
 use super::super::time;
 use super::super::ui::ai_badge::ai_badge;
-use super::super::ui::badges::{format_name, rank_title};
+use super::super::ui::badges::{format_name, rank_title, rating};
 use super::super::ui::copy_handle::player_path;
 use super::super::ui::rank_avatar::{AvatarSize, ai_avatar, rank_avatar, rank_canvas};
 use super::choice::Choice;
@@ -220,12 +220,6 @@ fn row(lang: Lang, entry: &Row, ordinal: usize) -> AnyView {
             }
         }
     };
-    let magnitude = words::number(lang, u64::from(standing.elo.unsigned_abs()));
-    let elo = if standing.elo < 0 {
-        format!("−{magnitude}")
-    } else {
-        magnitude
-    };
     view! {
         <li class="ladder-row" class:is-ai=entry.ai.is_some()>
             {place(lang, entry, ordinal)}
@@ -236,7 +230,7 @@ fn row(lang: Lang, entry: &Row, ordinal: usize) -> AnyView {
             {who(lang, entry)}
             {record(lang, entry)}
             <span class="ladder-elo num">
-                <strong>{elo}</strong>
+                <strong>{rating(lang, standing.elo)}</strong>
                 <span>{words::ranked_elo(lang)}</span>
             </span>
         </li>

@@ -115,7 +115,7 @@
   display: grid;
   justify-items: center;
   align-content: start;
-  gap: var(--space-1);
+  gap: var(--space-2);
   inline-size: 100%;
   block-size: 100%;
   padding: var(--space-2) var(--space-1) var(--space-3);
@@ -151,11 +151,12 @@
   block-size: 100%;
 }
 
-/* A medal's drawing keeps the room of the largest laurel around the metal:
-   it stands larger, so that a medal, a shield and the beetle weigh the same. */
+/* A medal's drawing keeps room for the last metal's crown and stone: it
+   reaches into the space around the box, never onto the name, so that a
+   medal, a shield and the beetle weigh nearly the same. */
 .award-art > canvas[data-rank-motif] {
-  inline-size: 136%;
-  block-size: 136%;
+  inline-size: 118%;
+  block-size: 118%;
 }
 
 .award-art > .bug-hunter-medal {

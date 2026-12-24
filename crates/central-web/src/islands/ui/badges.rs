@@ -100,6 +100,17 @@ pub const fn format_name(format: central_api::ranked::Format) -> &'static str {
     }
 }
 
+/// A rating as the language writes numbers; it can stand below zero.
+#[must_use]
+pub fn rating(lang: Lang, elo: i32) -> String {
+    let magnitude = words::number(lang, u64::from(elo.unsigned_abs()));
+    if elo < 0 {
+        format!("−{magnitude}")
+    } else {
+        magnitude
+    }
+}
+
 /// The canvas `badges.js` draws a medal in. Decoration: the name beside it
 /// says what it is. `motif` is one of the script's `INSIGNIA_MOTIFS`, a tier
 /// of none is a medal still ahead, `px` are device-independent pixels.
@@ -141,17 +152,10 @@ pub fn recruiter_medal_banner(lang: Lang, badge: &SocialBadge) -> AnyView {
         ),
         _ => words::invite_badge_max(lang, &count_str),
     };
-    let bar = match badge.next {
-        Some(target) if target > 0 => (
-            "badge-bar invite-medal-bar",
-            badge.count.min(target).to_string(),
-            target.to_string(),
-        ),
-        _ => (
-            "badge-bar invite-medal-bar is-max",
-            "1".to_owned(),
-            "1".to_owned(),
-        ),
+    // past the last step the bar is full
+    let (value, max) = match badge.next {
+        Some(target) if target > 0 => (badge.count.min(target), target),
+        _ => (1, 1),
     };
     let pips: Vec<AnyView> = RECRUITER_THRESHOLDS
         .into_iter()
@@ -191,7 +195,7 @@ pub fn recruiter_medal_banner(lang: Lang, badge: &SocialBadge) -> AnyView {
                     <strong class="invite-medal-title">{words::invite_badge_title(lang)}</strong>
                     <span class="invite-medal-tier">{tier_label}</span>
                 </div>
-                <progress class=bar.0 value=bar.1 max=bar.2 aria-hidden="true"></progress>
+                <progress class="badge-bar invite-medal-bar" value=value.to_string() max=max.to_string() aria-hidden="true"></progress>
                 <div class="invite-medal-foot">
                     <span class="invite-medal-sub">{status_text}</span>
                     <div class="invite-medal-pips">{pips}</div>
