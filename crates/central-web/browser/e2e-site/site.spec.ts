@@ -307,15 +307,17 @@ test("a screenshot opens large, the arrows step, and Escape closes it", async ({
   await shots.nth(1).click();
   const viewer = page.locator("dialog#shot-viewer");
   await expect(viewer).toBeVisible();
-  await expect(viewer.locator("[data-shot-image]")).toHaveAttribute("src", /shot-game-log-1200/);
-  await expect(viewer.locator("[data-shot-caption] strong")).toHaveText("The game log");
+  // the first two places show whichever recordings the build has (shots.rs)
+  const still = async (place: number): Promise<string> => (await shots.nth(place).getAttribute("data-still")) ?? "";
+  const [first, second] = [await still(0), await still(1)];
+  expect(first).toMatch(/\/shot-[a-z-]+-1200\./);
+  expect(second).toMatch(/\/shot-(adventure|game-log)-1200\./);
+  await expect(viewer.locator("[data-shot-image]")).toHaveAttribute("src", second);
+  await expect(viewer.locator("[data-shot-caption] strong")).toHaveText(/^(Adventure:|The game log)$/);
   await page.keyboard.press("ArrowRight");
   await expect(viewer.locator("[data-shot-image]")).toHaveAttribute("src", /shot-table-ring-1200/);
   await viewer.locator('[data-shot-step="-1"]').click();
   await page.keyboard.press("ArrowLeft");
-  // the first place shows whichever recording of combat the build has (shots.rs)
-  const first = (await shots.first().getAttribute("data-still")) ?? "";
-  expect(first).toMatch(/\/shot-[a-z-]+-1200\./);
   await expect(viewer.locator("[data-shot-image]")).toHaveAttribute("src", first);
   expect(await axe(page)).toEqual([]);
   await page.keyboard.press("Escape");
@@ -345,7 +347,7 @@ test("the start page fetches no WebAssembly, however far it is read", async ({ p
   });
   await page.goto("/en/", { waitUntil: "load" });
   await page.locator("#trust").scrollIntoViewIfNeeded();
-  await page.locator("footer").scrollIntoViewIfNeeded();
+  await page.locator("footer.foot").scrollIntoViewIfNeeded();
   await page.waitForTimeout(1200);
   expect(wasm).toEqual([]);
   // the form is a page of its own, one step from here
