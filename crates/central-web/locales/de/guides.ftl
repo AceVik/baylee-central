@@ -131,14 +131,14 @@ formats-a1 = Ja, an einem freien Tisch: Bau das Deck, lass es vom Deckbuilder ge
 formats-q2 = Was ist Baylee Highlander?
 formats-a2 = Ein Einzelkartenformat für Duelle: genau 100 Karten, von jeder außer Standardländern nur eine, ein Sideboard mit bis zu 15 Karten, der Kartenpool von Vintage und 20 Leben. Kein Commander und keine Punkteliste.
 formats-q3 = Gibt es Draft oder Sealed?
-formats-a3 = Nein. Baylee ist für gebaute Decks; es gibt keine Booster zu öffnen.
+formats-a3 = Booster-Draft ja: Wähl ein Set, dessen Karten in Baylee alle spielbar sind, oder Booster aus allen spielbaren Karten, und drafte mit Freunden oder Fremden. Eine private Runde hat ein Passwort, und wer gerade weg ist, für den wählt das Haus. Sealed gibt es noch nicht.
 
 ## /rules
-title-rules = So arbeitet Baylees MTG-Regel-Engine: Stapel, Schichten, Kampf
-desc-rules = Baylees Regel-Engine folgt den Comprehensive Rules von Magic: The Gathering: Priorität, Stapel, Schichten, ausgelöste Fähigkeiten und Kampf, in jedem Schritt geprüft. Kostenlos und Open Source.
-rules-crumb = Regel-Engine
-rules-eyebrow = Die Regel-Engine
-rules-title = So arbeitet Baylees Regel-Engine
+title-rules = Stapel, Schichten und Kampf in Baylee, erklärt
+desc-rules = Priorität, Stapel, Schichten, ausgelöste Fähigkeiten und Kampf: was Baylee in jedem Schritt einer Partie prüft, was noch fehlt und wie viele Karten spielen.
+rules-crumb = Stapel, Schichten und Kampf
+rules-eyebrow = Die Regeln im Detail
+rules-title = Stapel, Schichten und Kampf, Schritt für Schritt
 rules-lead = Baylee kennt die Regeln, damit euer Tisch nicht über sie streiten muss. In jedem Moment rechnet es genau aus, was jeder Spieler tun darf, und der Tisch bietet genau das an und nichts anderes.
 rules-what-title = Worüber die Engine Buch führt
 rules-what-body =
@@ -213,7 +213,7 @@ sets-how-title = Wie eine Karte in Baylee kommt
 sets-how-body =
     Der Regeltext jeder Karte wird in der eigenen Kartensprache der Engine geschrieben und gegen die gedruckte Karte geprüft. Eine Karte gilt als <b>umgesetzt</b>, wenn jede ihrer Regeln funktioniert und von Hand getestet ist, und als <b>generiert</b>, wenn Baylees Generator sie aus dem Regeltext geschrieben hat und jeder ihrer Sätze gelesen wurde, es aber noch keinen eigenen Test gibt; beide spielen wie gedruckt. Eine <b>teilweise umgesetzte</b> Karte ist spielbar, aber eine ihrer Fähigkeiten oder ein Randfall fehlt noch.
 
-    Karten über Ante, Geschicklichkeit oder Unterspiele werden nie gebaut, und ein Set gilt als vollständig, wenn jede andere seiner Karten spielt. Der <rules>Ratgeber zur Regel-Engine</rules> erzählt, was die Engine mit ihnen macht.
+    Karten über Ante, Geschicklichkeit oder Unterspiele werden nie gebaut, und ein Set gilt als vollständig, wenn jede andere seiner Karten spielt. Der Ratgeber <rules>Stapel, Schichten und Kampf</rules> erzählt, was die Engine mit ihnen macht.
 sets-missing-title = Dir fehlt eine Karte?
 sets-missing-body =
     Die meisten Sets wachsen mit jedem Release, und ein Release kommt alle paar Tage. Wenn eine Karte deines Decks fehlt oder falsch spielt, drück im Spiel F8 oder eröffne ein Issue auf <source>GitHub</source>: Der Bericht sagt, welche Karte, und das nächste Release hat sie oft schon. Im <deckbuilder>Deckbuilder</deckbuilder> findet <code>is:playable</code> die Karten, die heute spielen.
@@ -233,8 +233,8 @@ sets-q3 = Wie oft kommen neue Karten dazu?
 sets-q3-a = Mit fast jedem Release, alle paar Tage. Der Client aktualisiert sich selbst, neue Karten kommen also, ohne dass du etwas von Hand herunterlädst.
 
 ## /linux
-title-linux = Linux: ein natives, freies Fanspiel für Magic: The Gathering
-desc-linux = Spiel Magic: The Gathering unter Linux mit Baylee: ein nativer Client für x86-64 und ARM64 als AppImage, .deb oder Archiv, offline gegen die KI oder online. Kostenlos, Open Source.
+title-linux = Unter Linux MTG spielen: nativer Client, ohne Wine
+desc-linux = Baylee läuft nativ unter Linux, auf x86-64 und ARM64, als AppImage, .deb oder Archiv: offline gegen die KI oder online. Kostenlos und Open Source.
 linux-crumb = Linux
 linux-eyebrow = Linux
 linux-title = Baylee unter Linux, nativ
@@ -352,7 +352,7 @@ technology-crumb = Technik
 technology-eyebrow = Unter der Haube
 technology-title = Schnell, modern und effizient
 technology-lead = Am Desktop ist Baylee keine Webseite in einem Fenster und kein Java-Programm: Es ist ein natives Spiel in Rust, mit eigener Regel-Engine und einem 3D-Tisch, gebaut für den Prozessor, den dein Computer hat.
-technology-engine-title = Eine Regel-Engine in Rust
+technology-engine-title = Ein deterministischer Kern in Rust
 technology-engine-body =
     Die Regel-Engine ist ein eigenes Programm, in Rust geschrieben und getrennt vom Client, der den Tisch zeichnet. Sie rechnet in jedem Schritt jeden legalen Zug aus, und sie ist deterministisch: Eine Partie ist ihre Startstellung und die Liste der Züge darin, also lässt sich jede Partie genau nachspielen, von jedem Platz aus noch einmal ansehen und mit einem Fehlerbericht mitschicken.
 
@@ -377,8 +377,8 @@ technology-q3 = Ist Baylee Open Source?
 technology-q3-a = Das Spiel ist es: Client, Regel-Engine und Gateways stehen unter der GNU AGPL 3.0. Der Code von Baylee Central und dieser Website ist ebenfalls öffentlich auf GitHub, damit jeder prüfen kann, wie er mit Daten umgeht, steht aber unter einer Source-Available-Lizenz und ist kein Open Source.
 
 ## /features
-title-features = Alle Funktionen von Baylee, dem freien Fanspiel zu Magic: The Gathering
-desc-features = Alles, was Baylee kann: Commander, Standard und Highlander für 2 bis 8 Spieler, offline und online, Haus-KI, Elo-Rangliste, Deckbuilder, Challenges, verschlüsselter Chat und mehr.
+title-features = Alle Funktionen von Baylee: Formate, Draft, KI, Rangliste
+desc-features = Alles, was Baylee kann: Commander, Standard, Highlander und Booster-Draft, offline und online, Haus-KI, Elo-Rangliste, Deckbuilder, Challenges, verschlüsselter Chat.
 features-crumb = Alle Funktionen
 features-eyebrow = Alles auf einen Blick
 features-title = Alles, was Baylee kann
@@ -397,7 +397,7 @@ features-assistant-body = Angemeldet macht Baylees Assistent aus einem Satz eine
 features-decks-title = Ein Deckbuilder, der die Formate kennt
 features-decks-body =
     Jede spielbare Karte beim Tippen durchsuchen, mit der Syntax, die Spieler kennen; Manakurve, Farben, Kartentypen und eine Probehand; Legalität live für viele Formate mit den offiziellen Bannlisten und eigenen Listen; Import aus Moxfield und Textlisten, Export in vier Formaten; vorgefertigte Decks als Start. <deckbuilder>Mehr zum Deckbuilder</deckbuilder>.
-features-rules-title = Eine Regel-Engine, die die Regeln kennt
+features-rules-title = Jeder Schritt wird gegen die Regeln geprüft
 features-rules-body =
     Priorität, Stapel, Schichten, Ersatzeffekte, ausgelöste Fähigkeiten und Kampf nach den Comprehensive Rules, mit nur legalen Zügen im Angebot und einem Bezahlfenster, das Länder vormerkt, bevor etwas getappt wird. Die meisten Karten von Magic spielen genau wie gedruckt, und <sets>die Kartenseite</sets> zeigt den Stand jedes Sets. Spiel mit der Maus oder ganz mit der Tastatur.
 features-ranked-title = Ranglistenspiel mit Elo und Saisons

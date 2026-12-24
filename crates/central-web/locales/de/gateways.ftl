@@ -1,8 +1,8 @@
 # Public gateway directory, self-hosting guide, FAQ, contact, reports, and donations.
 
 title-gateways = Baylee-Gateways: die Server für Online-Tische
-desc-gateways = Das öffentliche Verzeichnis der Baylee-Gateways, der Server, auf denen Online-Tische für Magic: The Gathering laufen, mit allen, die gerade spielen, und wie du dein eigenes betreibst.
-title-faq = Baylee FAQ: das kostenlose Fanspiel, Commander, KI, Accounts
+desc-gateways = Das öffentliche Verzeichnis der Baylee-Gateways, der Server für Online-Tische, mit allen, die gerade spielen, und wie du dein eigenes betreibst.
+title-faq = Baylee FAQ: Kosten, Formate, KI, Online-Spiel, Accounts
 desc-faq = Antworten zu Baylee, dem kostenlosen Fanspiel zu Magic: The Gathering: was es kostet, Commander und Formate, die KI, die Sprachen, Online-Spiel, Accounts und deine Daten.
 title-contact = Kontakt
 desc-contact = Schreib der Person hinter Baylee oder melde einen Fehler.

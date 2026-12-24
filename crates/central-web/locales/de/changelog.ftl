@@ -3,7 +3,7 @@
 
 foot-changelog = Änderungen (Englisch)
 title-changelog = Baylee-Changelog: was jedes Release geändert hat
-desc-changelog = Was sich in jedem neuen Release von Baylee geändert hat, dem kostenlosen Fanspiel zu Magic: The Gathering: neue Karten, Korrekturen und Funktionen.
+desc-changelog = Was sich in jedem neuen Release von Baylee geändert hat: neue Karten, Korrekturen und Funktionen, Release für Release.
 changelog-crumb = Changelog
 changelog-eyebrow = Releases
 changelog-title = Changelog

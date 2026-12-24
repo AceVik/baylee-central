@@ -1,6 +1,6 @@
 # Download button, dropdown, platforms, releases, and installation instructions.
 
-title-download = 下载 Baylee：免费《万智牌》爱好者游戏
+title-download = 免费下载 Baylee：Windows、macOS、Linux
 title-download-android = 下载 Baylee：Windows、macOS、Linux、Android（测试版）
 desc-download = 免费《Magic: The Gathering》爱好者游戏 Baylee 下载，支持 Windows、macOS（苹果芯片）、Linux，附校验和与签名。
 desc-download-android = 免费《Magic: The Gathering》爱好者游戏 Baylee 下载，支持 Windows、macOS（苹果芯片）、Linux，另有 Android 测试版，附校验和与签名。

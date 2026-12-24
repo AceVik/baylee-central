@@ -131,14 +131,14 @@ formats-a1 = 可以，在休閒牌桌上：組好牌組，讓牌組建構器依�
 formats-q2 = 什麼是 Baylee Highlander？
 formats-a2 = 一種單張的雙人對決賽制：恰好 100 張牌，除基本地外每張牌只有一張，備牌最多 15 張，使用特選的牌池，20 點生命。沒有指揮官，也沒有積分表。
 formats-q3 = 有輪抽或現開活動嗎？
-formats-a3 = 沒有。Baylee 是為構築牌組而做的，沒有需要拆開的卡包。
+formats-a3 = 有補充包輪抽：選擇一個所有牌都能在 Baylee 中使用的系列，或由全部可用牌組成的補充包，與朋友或陌生人一起輪抽。私人輪抽設有密碼，有人離開時由內建 AI 代為選牌。目前還沒有現開。
 
 ## /rules
-title-rules = Baylee 的 MTG 規則引擎如何運作：堆疊、層、戰鬥
-desc-rules = Baylee 的規則引擎遵循《魔法風雲會》完整規則：優先權、堆疊、層、觸發與戰鬥，每一步都有檢查。免費、開放原始碼。
-rules-crumb = 規則引擎
-rules-eyebrow = 規則引擎
-rules-title = Baylee 的規則引擎如何運作
+title-rules = Baylee 中的堆疊、層與戰鬥詳解
+desc-rules = 優先權、堆疊、層、觸發式異能與戰鬥：Baylee 在對局的每一步檢查什麼、還有哪些不足，以及有多少牌可以玩。
+rules-crumb = 堆疊、層與戰鬥
+rules-eyebrow = 規則詳解
+rules-title = 堆疊、層與戰鬥，一步一步來
 rules-lead = Baylee 懂規則，所以牌桌上不必為規則爭論。在每一個時刻，它都會準確算出每位玩家能做什麼，牌桌只提供這些，其他的都不給。
 rules-what-title = 引擎會追蹤什麼
 rules-what-body =
@@ -213,7 +213,7 @@ sets-how-title = 一張牌如何進入 Baylee
 sets-how-body =
     每張牌的規則文字都以引擎自己的卡牌語言寫成，並與印刷出來的牌核對。一張牌的所有規則都能運作並經過手動測試，就算<b>已實作</b>；由 Baylee 的產生器根據規則文字寫出、每一句都有人讀過，但還沒有專屬測試的，算<b>已生成</b>。兩者都依印刷內容遊玩。<b>部分實作</b>的牌可以玩，但仍缺少某個異能或某種邊緣情況。
 
-    涉及賭注、靈巧與子遊戲的牌永遠不會實作；除此之外的牌全部可玩，這個系列就算完整。<rules>規則引擎指南</rules>會介紹引擎如何處理這些牌。
+    涉及賭注、靈巧與子遊戲的牌永遠不會實作；除此之外的牌全部可玩，這個系列就算完整。<rules>堆疊、層與戰鬥指南</rules>會介紹引擎如何處理這些牌。
 sets-missing-title = 你需要的牌還沒有嗎？
 sets-missing-body =
     大多數系列每個版本都在增加，而版本每隔幾天就會發布。如果你牌組裡的牌缺少或表現不對，請在遊戲裡按 F8，或到 <source>GitHub</source> 開 issue：回報會說明是哪張牌，下一個版本往往就有了。在<deckbuilder>牌組建構器</deckbuilder>裡，用 <code>is:playable</code> 可以找到今天能玩的牌。
@@ -233,8 +233,8 @@ sets-q3 = 新牌多久更新一次？
 sets-q3-a = 幾乎每個版本都有，每隔幾天一次。用戶端會自動更新，所以新牌不必手動下載就會送到。
 
 ## /linux
-title-linux = Linux：免費原生的魔法風雲會同好遊戲
-desc-linux = 在 Linux 上用 Baylee 玩《魔法風雲會》：x86-64 與 ARM64 原生用戶端，AppImage、.deb 或壓縮檔，可離線打 AI 或連線。免費開源。
+title-linux = 在 Linux 上玩 MTG：原生用戶端，不需 Wine
+desc-linux = Baylee 在 Linux 上原生執行，支援 x86-64 與 ARM64，提供 AppImage、.deb 與壓縮檔，可離線對戰 AI，也可連線。免費開源。
 linux-crumb = Linux
 linux-eyebrow = Linux
 linux-title = 在 Linux 上原生運行 Baylee
@@ -352,7 +352,7 @@ technology-crumb = 技術
 technology-eyebrow = 幕後
 technology-title = 快速、現代、高效
 technology-lead = 桌面版 Baylee 不是視窗裡的網頁，也不是 Java 程式：它是用 Rust 撰寫的原生遊戲，有自己的規則引擎和 3D 牌桌，並針對你電腦的處理器建置。
-technology-engine-title = 用 Rust 撰寫的規則引擎
+technology-engine-title = 用 Rust 撰寫的確定性核心
 technology-engine-body =
     規則引擎本身就是一個獨立的程式，用 Rust 撰寫，與繪製牌桌的用戶端分開。它在每一步都算出所有合法的操作，而且是確定性的：一局遊戲就是它的起始局面加上其中所做操作的清單，因此每一局都能完全重播，可以從任一座位重新觀看，還能隨錯誤回報一起送出。
 
@@ -377,8 +377,8 @@ technology-q3 = Baylee 是開放原始碼的嗎？
 technology-q3-a = 遊戲是的：用戶端、規則引擎與 Gateway 採用 GNU AGPL 3.0。Baylee Central 與本網站的程式碼同樣公開在 GitHub 上，任何人都可以查核它如何處理資料，但它是原始碼可見（source-available），並非開源。
 
 ## /features
-title-features = Baylee 的全部功能：免費的魔法風雲會同好遊戲
-desc-features = Baylee 的全部功能：2 至 8 人的指揮官、標準與 Highlander，離線與線上，內建 AI，Elo 排位，牌組建構器，挑戰，加密聊天等。
+title-features = Baylee 的全部功能：賽制、輪抽、AI、排位
+desc-features = Baylee 的全部功能：指揮官、標準、Highlander 與補充包輪抽，離線與線上，內建 AI，Elo 排位，牌組建構器，挑戰，加密聊天等。
 features-crumb = 全部功能
 features-eyebrow = 一覽無遺
 features-title = Baylee 能做的一切
@@ -397,7 +397,7 @@ features-assistant-body = 登入後，Baylee 的助手能把一句話變成卡�
 features-decks-title = 了解各種賽制的牌組建構器
 features-decks-body =
     邊輸入邊搜尋每一張可玩的牌，使用玩家熟悉的語法；法術力曲線、顏色、牌張類型和範例手牌；依官方禁牌表和你自己的清單對許多賽制做即時合法性檢查；可從 Moxfield 和文字清單匯入，以四種格式匯出；還有預組牌組作為起點。<deckbuilder>牌組建構器詳情</deckbuilder>。
-features-rules-title = 懂規則的規則引擎
+features-rules-title = 每一步都依規則檢查
 features-rules-body =
     優先權、堆疊、層、替代效應、觸發式異能和戰鬥，一律依照完整規則，只提供合法的操作，支付視窗會在任何東西橫置之前先把地擺出來。《魔法風雲會》的大多數牌張都完全依印刷效果運作，<sets>牌張頁面</sets>展示每個系列的狀態。可以用滑鼠玩，也可以完全用鍵盤玩。
 features-ranked-title = 有 Elo 與賽季的排位賽

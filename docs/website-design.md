@@ -477,7 +477,7 @@ to feel slow and over the 60 ms where it reads as a snap.
 ## Words
 
 The words are Fluent messages, one file per language in
-`crates/central-web/locales/<code>/site.ftl`; the build refuses a language
+`crates/central-web/locales/<code>/`; the build refuses a language
 that lacks a message, a variable, a tag or a plural form the English has.
 English and German are written by hand; French, Italian, Spanish, Brazilian
 Portuguese, Russian, Japanese, Korean and both Chinese scripts are machine
@@ -487,6 +487,36 @@ The reader is *du* in German. A button says what it does, as a verb ("Create tok
 "Revoke"), and a question asks in the words of the button that answers it.
 An error says what happened and what to do next; it never blames, and it
 never shows a server's diagnostic.
+
+### Words for a search (24.12.2026)
+
+A search for a rules engine led to the guide about the stack, not to the
+start page (owner, 24.12.2026). Two pages used the same words for
+themselves, and every page linked the guide with exactly those words. So
+every page has one job:
+
+- **The start page is the answer to "a free rules engine and fan client for
+  Magic: The Gathering"**: its title, its `h1`, its description, its
+  structured data (whose `url` is the start page wherever the block
+  stands) and the words of every link home from running text and from the
+  footer say so.
+- **Every other page has a narrower subject** and says only that in its
+  title and its headings: the stack, layers and combat; Commander on a PC;
+  playing against the computer; the deck builder; Linux; the cards set by
+  set. None of them calls itself the rules engine, and no link gives that
+  phrase to one of them.
+- **Baylee is the product's only name.** "Magic: The Gathering" and "MTG"
+  say what it is for: at most once in a title and twice in a description,
+  never first in a title or a heading, and beside "fan" or "unofficial" on
+  the start page. A subpage goes without them where it can. "Arena" stands
+  in no title, description, heading or file name.
+- A page whose words change gets its day in `changed()`
+  (`central-web-server/src/generated.rs`), which the sitemap gives as
+  `lastmod`.
+
+Held by `crates/central-web/tests/search.rs`, in every language: who owns
+the phrase, where its links lead, titles and descriptions unique and short
+enough for a result, the marks' limits, the game's structured data.
 
 ## Accessibility
 

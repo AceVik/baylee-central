@@ -31,7 +31,7 @@ shot-ring = <b>Tables with up to eight seats</b> arrange themselves around the b
 shot-lobby-alt = The lobby: ranked play, the daily and the weekly challenge, and two open tables
 shot-lobby = <b>The lobby:</b> open tables, friends, invitations and an end-to-end encrypted chat.
 shot-room-alt = A hosted room with two people, and two empty chairs for the AI or a language model
-shot-room = <b>Seats for everyone:</b> people, the house AI at five levels, or a language model.
+shot-room = <b>Seats for everyone:</b> people, the house AI at the level you choose, or a language model.
 shot-builder-alt = The deck builder: a search narrows to Serra Angel, the card goes into the deck, and the mana curve follows
 shot-builder = <b>The deck builder</b> searches the whole pool as you type.
 # The recordings of Baylee 0.4.4 (shots.rs). An alt text says what is in the picture: a new file needs it read again.

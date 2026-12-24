@@ -131,14 +131,14 @@ formats-a1 = 可以，在休闲牌桌上：组好套牌，让套牌构筑器按�
 formats-q2 = 什么是 Baylee Highlander？
 formats-a2 = 一种单卡的双人对决赛制：恰好 100 张牌，除基本地外每张牌只有一张，备牌最多 15 张，使用特选的牌池，20 点生命。没有指挥官，也没有积分表。
 formats-q3 = 有轮抽或现开活动吗？
-formats-a3 = 没有。Baylee 面向构筑套牌，没有需要拆开的卡包。
+formats-a3 = 有补充包轮抽：选择一个所有牌都能在 Baylee 中使用的系列，或由全部可用牌组成的补充包，与朋友或陌生人一起轮抽。私人轮抽设有密码，有人离开时由内置 AI 代为选牌。目前还没有现开。
 
 ## /rules
-title-rules = Baylee 的 MTG 规则引擎如何运作：堆叠、层、战斗
-desc-rules = Baylee 的规则引擎遵循《万智牌》完整规则：优先权、堆叠、层、触发与战斗，每一步都有检查。免费、开源。
-rules-crumb = 规则引擎
-rules-eyebrow = 规则引擎
-rules-title = Baylee 的规则引擎如何运作
+title-rules = Baylee 中的堆叠、层与战斗详解
+desc-rules = 优先权、堆叠、层、触发式异能与战斗：Baylee 在对局的每一步检查什么、还有哪些不足，以及有多少牌可以玩。
+rules-crumb = 堆叠、层与战斗
+rules-eyebrow = 规则详解
+rules-title = 堆叠、层与战斗，一步一步来
 rules-lead = Baylee 懂规则，所以牌桌上不必为规则争论。在每一个时刻，它都会准确算出每位玩家能做什么，牌桌只提供这些，别的都不给。
 rules-what-title = 引擎会跟踪什么
 rules-what-body =
@@ -213,7 +213,7 @@ sets-how-title = 一张牌如何进入 Baylee
 sets-how-body =
     每张牌的规则文字都用引擎自己的卡牌语言写成，并与印刷出来的牌核对。一张牌的所有规则都能运行并经过手工测试，就算<b>已实现</b>；由 Baylee 的生成器根据规则文字写出、每一句都有人读过，但还没有专门测试的，算<b>已生成</b>。两者都按印刷内容游玩。<b>部分实现</b>的牌可以玩，但仍缺少某个异能或某种边缘情况。
 
-    涉及赌注、灵巧和子游戏的牌永远不会实现；除此之外的牌全部可玩，这个系列就算完整。<rules>规则引擎指南</rules>会介绍引擎如何处理这些牌。
+    涉及赌注、灵巧和子游戏的牌永远不会实现；除此之外的牌全部可玩，这个系列就算完整。<rules>堆叠、层与战斗指南</rules>会介绍引擎如何处理这些牌。
 sets-missing-title = 你需要的牌还没有？
 sets-missing-body =
     大多数系列每个版本都在增加，而版本每隔几天就会发布。如果你套牌里的牌缺失或表现不对，请在游戏里按 F8，或到 <source>GitHub</source> 提交 issue：报告会说明是哪张牌，下一个版本往往就有了。在<deckbuilder>套牌构筑器</deckbuilder>里，用 <code>is:playable</code> 可以找到今天能玩的牌。
@@ -233,8 +233,8 @@ sets-q3 = 新牌多久更新一次？
 sets-q3-a = 几乎每个版本都有，每隔几天一次。客户端会自动更新，所以新牌无需手动下载就会到来。
 
 ## /linux
-title-linux = Linux：免费原生的万智牌爱好者游戏
-desc-linux = 在 Linux 上用 Baylee 玩《万智牌》：x86-64 与 ARM64 原生客户端，AppImage、.deb 或压缩包，可离线对战 AI，也可联机。免费开源。
+title-linux = 在 Linux 上玩 MTG：原生客户端，无需 Wine
+desc-linux = Baylee 在 Linux 上原生运行，支持 x86-64 与 ARM64，提供 AppImage、.deb 和压缩包，可离线对战 AI，也可联机。免费开源。
 linux-crumb = Linux
 linux-eyebrow = Linux
 linux-title = 在 Linux 上原生运行 Baylee
@@ -352,7 +352,7 @@ technology-crumb = 技术
 technology-eyebrow = 幕后
 technology-title = 快速、现代、高效
 technology-lead = 桌面版 Baylee 不是窗口里的网页，也不是 Java 程序：它是用 Rust 编写的原生游戏，有自己的规则引擎和 3D 牌桌，并针对你电脑的处理器构建。
-technology-engine-title = 用 Rust 编写的规则引擎
+technology-engine-title = 用 Rust 编写的确定性核心
 technology-engine-body =
     规则引擎本身就是一个独立的程序，用 Rust 编写，与绘制牌桌的客户端分开。它在每一步都算出所有合法的操作，并且是确定性的：一局游戏就是它的起始局面加上其中所做操作的列表，因此每一局都能完全重放，可以从任一座位重新观看，还能随错误报告一起发送。
 
@@ -377,8 +377,8 @@ technology-q3 = Baylee 是开源的吗？
 technology-q3-a = 游戏是的：客户端、规则引擎和 Gateway 采用 GNU AGPL 3.0。Baylee Central 和本网站的代码同样公开在 GitHub 上，任何人都可以核查它如何处理数据，但它是源代码可见（source-available），并非开源。
 
 ## /features
-title-features = Baylee 的全部功能：免费的万智牌爱好者游戏
-desc-features = Baylee 的全部功能：2 至 8 人的指挥官、标准与 Highlander，离线与在线，内置 AI，Elo 排位，套牌构筑器，挑战，加密聊天等。
+title-features = Baylee 的全部功能：赛制、轮抽、AI、排位
+desc-features = Baylee 的全部功能：指挥官、标准、Highlander 与补充包轮抽，离线与在线，内置 AI，Elo 排位，套牌构筑器，挑战，加密聊天等。
 features-crumb = 全部功能
 features-eyebrow = 一览无余
 features-title = Baylee 能做的一切
@@ -397,7 +397,7 @@ features-assistant-body = 登录后，Baylee 的助手能把一句话变成卡�
 features-decks-title = 了解各种赛制的套牌构筑器
 features-decks-body =
     边输入边搜索每一张可玩的牌，使用玩家熟悉的语法；法术力曲线、颜色、牌张类型和示例手牌；按官方禁牌表和你自己的清单对许多赛制做实时合法性检查；可从 Moxfield 和文本列表导入，以四种格式导出；还有预组套牌作为起点。<deckbuilder>套牌构筑器详情</deckbuilder>。
-features-rules-title = 懂规则的规则引擎
+features-rules-title = 每一步都按规则检查
 features-rules-body =
     优先权、堆叠、层、替代效应、触发式异能和战斗，一律依照完整规则，只提供合法的操作，支付窗口会在任何东西横置之前先把地摆出来。《万智牌》的大多数牌张都完全按印刷效果运行，<sets>牌张页面</sets>展示每个系列的状态。可以用鼠标玩，也可以完全用键盘玩。
 features-ranked-title = 有 Elo 和赛季的排位赛

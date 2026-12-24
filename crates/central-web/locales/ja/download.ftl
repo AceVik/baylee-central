@@ -1,6 +1,6 @@
 # Download button, dropdown, platforms, releases, and installation instructions.
 
-title-download = Baylee をダウンロード｜無料MTGファンゲーム
+title-download = Baylee を無料ダウンロード｜Windows・macOS・Linux
 title-download-android = Baylee をダウンロード｜Windows・macOS・Linux・Android（テスト版）
 desc-download = 「Magic: The Gathering」の無料ファンゲーム Baylee をダウンロード。Windows・macOS（Apple チップ）・Linux対応、チェックサム・署名付き。
 desc-download-android = 「Magic: The Gathering」の無料ファンゲーム Baylee をダウンロード。Windows・macOS（Apple チップ）・Linux対応、Android はテスト版。チェックサム・署名付き。

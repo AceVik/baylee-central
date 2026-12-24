@@ -131,14 +131,14 @@ formats-a1 = 네, 캐주얼 테이블에서요. 덱을 만들고, 덱 빌더가 
 formats-q2 = Baylee Highlander가 뭔가요?
 formats-a2 = 싱글턴 듀얼 포맷이에요. 정확히 100장, 기본 대지를 제외하고 카드마다 한 장씩, 사이드보드는 최대 15장, 카드 풀은 빈티지, 생명은 20점이에요. 커맨더도 점수 목록도 없어요.
 formats-q3 = 드래프트나 실드 이벤트가 있나요?
-formats-a3 = 아니요. Baylee는 구축 덱을 위한 게임이라 뜯을 팩이 없어요.
+formats-a3 = 부스터 드래프트가 있어요. 모든 카드가 Baylee에서 플레이되는 세트나, 플레이되는 카드 전체로 만든 팩을 골라 친구나 처음 만나는 사람과 드래프트하세요. 비공개 라운드에는 비밀번호가 있고, 자리를 비운 사람 대신 하우스 AI가 골라요. 실드는 아직 없어요.
 
 ## /rules
-title-rules = Baylee의 MTG 룰 엔진이 작동하는 방식: 스택, 계층, 전투
-desc-rules = Baylee의 룰 엔진은 매직의 종합 규칙을 따라요. 우선권, 스택, 계층, 유발 능력, 전투를 단계마다 확인해요. 무료 오픈 소스.
-rules-crumb = 룰 엔진
-rules-eyebrow = 룰 엔진
-rules-title = Baylee의 룰 엔진이 작동하는 방식
+title-rules = 스택, 계층, 전투를 단계별로 자세히
+desc-rules = 우선권, 스택, 계층, 유발 능력, 전투. Baylee가 게임의 단계마다 무엇을 확인하는지, 아직 부족한 점과 플레이되는 카드 수를 알려 드려요.
+rules-crumb = 스택, 계층, 전투
+rules-eyebrow = 규칙 자세히 보기
+rules-title = 스택, 계층, 전투를 단계별로
 rules-lead = Baylee는 규칙을 알고 있어서 테이블에서 규칙으로 다툴 일이 없어요. 매 순간 각 플레이어가 할 수 있는 일을 정확히 계산하고, 테이블은 그것만 보여 줘요.
 rules-what-title = 엔진이 추적하는 것
 rules-what-body =
@@ -213,7 +213,7 @@ sets-how-title = 카드가 Baylee에 들어오는 과정
 sets-how-body =
     모든 카드의 룰 텍스트는 엔진 고유의 카드 언어로 쓰고 인쇄된 카드와 대조해요. 카드의 모든 규칙이 동작하고 손으로 테스트했으면 <b>구현됨</b>, Baylee의 생성기가 룰 텍스트로 작성하고 모든 문장을 사람이 읽었지만 아직 그 카드만의 테스트가 없으면 <b>생성됨</b>으로 세요. 둘 다 인쇄된 대로 플레이돼요. <b>일부 구현</b> 카드는 플레이할 수 있지만 능력 하나나 예외 상황이 아직 빠져 있어요.
 
-    앤티, 손재주, 서브게임에 관한 카드는 앞으로도 만들지 않으며, 세트는 나머지 모든 카드가 플레이되면 완전한 세트로 쳐요. 엔진이 이 카드들을 어떻게 다루는지는 <rules>룰 엔진 가이드</rules>에 있어요.
+    앤티, 손재주, 서브게임에 관한 카드는 앞으로도 만들지 않으며, 세트는 나머지 모든 카드가 플레이되면 완전한 세트로 쳐요. 엔진이 이 카드들을 어떻게 다루는지는 <rules>스택, 계층, 전투 가이드</rules>에 있어요.
 sets-missing-title = 필요한 카드가 없나요?
 sets-missing-body =
     대부분의 세트는 릴리스마다 늘어나고, 릴리스는 며칠에 한 번씩 나와요. 내 덱의 카드가 없거나 잘못 동작하면 게임에서 F8을 누르거나 <source>GitHub</source>에 이슈를 열어 주세요. 리포트에 어떤 카드인지 담기고, 다음 릴리스에 들어 있는 경우가 많아요. <deckbuilder>덱 빌더</deckbuilder>에서 <code>is:playable</code>로 오늘 플레이되는 카드를 찾을 수 있어요.
@@ -233,8 +233,8 @@ sets-q3 = 새 카드는 얼마나 자주 들어오나요?
 sets-q3-a = 거의 모든 릴리스, 며칠에 한 번씩이에요. 클라이언트가 스스로 업데이트하니 직접 내려받지 않아도 새 카드가 들어와요.
 
 ## /linux
-title-linux = 리눅스용 무료 네이티브 팬 게임, 매직: 더 개더링
-desc-linux = Baylee로 리눅스에서 매직: 더 개더링을. 네이티브 클라이언트, 오프라인 AI 대전, 무료 오픈 소스.
+title-linux = 리눅스에서 MTG 플레이: 네이티브 클라이언트, Wine 불필요
+desc-linux = Baylee는 리눅스에서 네이티브로 실행돼요. x86-64·ARM64, AppImage·.deb·압축 파일. AI와는 오프라인으로, 친구와는 온라인으로. 무료 오픈 소스.
 linux-crumb = Linux
 linux-eyebrow = Linux
 linux-title = Baylee를 리눅스에서 네이티브로
@@ -352,7 +352,7 @@ technology-crumb = 기술
 technology-eyebrow = 내부 구조
 technology-title = 빠르고 현대적이며 효율적으로
 technology-lead = 데스크톱의 Baylee는 창 안에 담긴 웹 페이지도, Java 프로그램도 아니에요. Rust로 쓴 네이티브 게임이고, 자체 룰 엔진과 3D 테이블을 갖췄으며, 내 컴퓨터의 프로세서에 맞춰 빌드했어요.
-technology-engine-title = Rust로 만든 룰 엔진
+technology-engine-title = Rust로 만든 결정론적 코어
 technology-engine-body =
     룰 엔진은 테이블을 그리는 클라이언트와 분리된, Rust로 쓴 독립 프로그램이에요. 모든 단계에서 가능한 모든 합법 수를 계산하고, 결정론적이에요. 게임은 시작 상태와 그 안에서 둔 수의 목록이므로 모든 게임을 그대로 재현하고, 어느 자리에서든 다시 보고, 버그 리포트와 함께 보낼 수 있어요.
 
@@ -377,8 +377,8 @@ technology-q3 = Baylee는 오픈 소스인가요?
 technology-q3-a = 게임은 그래요. 클라이언트, 규칙 엔진, Gateway는 GNU AGPL 3.0을 따라요. Baylee Central과 이 웹사이트의 코드도 GitHub에 공개되어 있어 데이터를 어떻게 다루는지 누구나 확인할 수 있지만, 오픈소스가 아니라 소스 공개(source-available)예요.
 
 ## /features
-title-features = Baylee의 모든 기능: 무료 매직: 더 개더링 팬 게임
-desc-features = Baylee의 모든 기능. 2~8인 커맨더·스탠다드·Highlander, 오프라인·온라인, 하우스 AI, 랭크 Elo, 덱 빌더, 암호화 채팅.
+title-features = Baylee의 모든 기능: 포맷, 드래프트, AI, 랭크
+desc-features = Baylee의 모든 기능. 커맨더·스탠다드·Highlander·부스터 드래프트, 오프라인·온라인, 하우스 AI, 랭크 Elo, 덱 빌더, 암호화 채팅.
 features-crumb = 모든 기능
 features-eyebrow = 한눈에 보기
 features-title = Baylee가 할 수 있는 모든 것
@@ -397,7 +397,7 @@ features-assistant-body = 로그인하면 Baylee의 어시스턴트가 문장을
 features-decks-title = 포맷을 아는 덱 빌더
 features-decks-body =
     플레이어에게 익숙한 문법으로, 입력하는 동안 플레이할 수 있는 모든 카드를 검색해요. 마나 곡선, 색, 카드 종류, 샘플 핸드가 있고, 공식 금지 목록과 직접 만든 목록으로 여러 포맷의 합법성을 실시간으로 검사해요. Moxfield와 텍스트 목록에서 가져오고 네 가지 형식으로 내보낼 수 있으며, 시작용 프리컨 덱도 있어요. <deckbuilder>덱 빌더 더 알아보기</deckbuilder>.
-features-rules-title = 규칙을 아는 룰 엔진
+features-rules-title = 모든 단계를 규칙에 맞춰 확인
 features-rules-body =
     우선권, 스택, 계층, 대체 효과, 유발 능력, 전투를 종합 규칙에 따라 처리해요. 합법적인 수만 제시하고, 무엇이든 탭하기 전에 대지를 먼저 골라 두는 지불 창이 있어요. 매직의 카드 대부분이 인쇄된 그대로 작동하고, <sets>카드 페이지</sets>에서 모든 세트의 상태를 볼 수 있어요. 마우스로도, 키보드만으로도 플레이할 수 있어요.
 features-ranked-title = Elo와 시즌이 있는 랭크 플레이

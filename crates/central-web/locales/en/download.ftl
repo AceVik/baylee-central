@@ -1,6 +1,6 @@
 # Download button, dropdown, platforms, releases, and installation instructions.
 
-title-download = Download Baylee: free MTG fan game for Windows, macOS & Linux
+title-download = Download Baylee free for Windows, macOS and Linux
 title-download-android = Download Baylee for Windows, macOS, Linux and Android (test)
 desc-download = Download Baylee, the free fan game for Magic: The Gathering, for Windows, macOS (Apple chips) and Linux: installers and archives with checksums and signatures.
 desc-download-android = Download Baylee, the free fan game for Magic: The Gathering, for Windows, macOS (Apple chips) and Linux, and as a test version for Android, with checksums and signatures.

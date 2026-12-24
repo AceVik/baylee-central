@@ -3,7 +3,7 @@
 
 foot-changelog = 更新日誌（英文）
 title-changelog = Baylee 更新日誌：每個版本改了什麼
-desc-changelog = 《Magic: The Gathering》免費同好遊戲 Baylee 每個新版本的變化：新卡牌、修正與新功能。
+desc-changelog = Baylee 每個新版本的變化：新卡牌、修正與新功能，逐版列出。
 changelog-crumb = 更新日誌
 changelog-eyebrow = 版本
 changelog-title = 更新日誌

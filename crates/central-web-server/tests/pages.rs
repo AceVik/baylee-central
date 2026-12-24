@@ -2906,8 +2906,8 @@ async fn a_title_names_the_site_and_the_footer_is_one_landmark() {
         ),
         (
             "/en/download",
-            "Download Baylee: free MTG fan game for Windows, macOS &amp; Linux",
-            "Download Baylee: free MTG fan game for Windows, macOS &amp; Linux",
+            "Download Baylee free for Windows, macOS and Linux",
+            "Download Baylee free for Windows, macOS and Linux",
         ),
         // the account area names the site itself, and so its title stays
         ("/en/account", "Overview – Baylee", "Overview – Baylee"),
@@ -3253,7 +3253,7 @@ async fn every_page_leads_home_and_the_start_page_is_the_answer() {
         .split_once("<loc>https://baylee.app/en/</loc>")
         .expect("the start page in the sitemap");
     let entry = entry.split_once("</url>").expect("its end").0;
-    assert!(entry.contains("<lastmod>2026-12-20</lastmod>"), "{entry}");
+    assert!(entry.contains("<lastmod>2026-12-25</lastmod>"), "{entry}");
     // the start page is indexed and not refused to any crawler
     let (status, headers, html) = get(&app, "/en/", &[]).await;
     assert_eq!(status, StatusCode::OK);

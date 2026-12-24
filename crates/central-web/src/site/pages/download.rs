@@ -536,9 +536,10 @@ pub(super) fn reach_link(lang: Lang, tag: &str) -> Option<String> {
 
 /// Structured data for the game itself: a video game that is also a
 /// downloadable application (Google reads `SoftwareApplication`, and the
-/// game's own fields come from `VideoGame`). Its languages are the
-/// client's, English and German, whatever the page's; no rating or review
-/// is claimed, since there are none to show.
+/// game's own fields come from `VideoGame`). Its address is the
+/// start page wherever it stands: that page says what Baylee is, the
+/// download only where to get it. No rating or review is claimed, since
+/// there are none to show.
 pub fn software(cx: &Context<'_>) -> Value {
     let origin = cx.origin;
     let mut systems = vec!["Windows", "macOS", "Linux"];
@@ -560,7 +561,8 @@ pub fn software(cx: &Context<'_>) -> Value {
         "operatingSystem": operating,
         "playMode": ["https://schema.org/SinglePlayer", "https://schema.org/MultiPlayer"],
         "numberOfPlayers": {"@type": "QuantitativeValue", "minValue": 1, "maxValue": 8},
-        "url": format!("{origin}{}", Page::Download.path(cx.lang)),
+        "url": format!("{origin}{}", Page::Home.path(cx.lang)),
+        "downloadUrl": format!("{origin}{}", Page::Download.path(cx.lang)),
         "image": format!("{origin}{}", cx.assets.url("img/og.jpg")),
         "license": "https://www.gnu.org/licenses/agpl-3.0.html",
         "isAccessibleForFree": true,
@@ -574,7 +576,6 @@ pub fn software(cx: &Context<'_>) -> Value {
     });
     if let Some(release) = &cx.data.release {
         app["softwareVersion"] = json!(release.tag.trim_start_matches('v'));
-        app["downloadUrl"] = json!(release.page);
         app["datePublished"] = json!(release.date);
     }
     app

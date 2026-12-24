@@ -1,6 +1,6 @@
 # Download button, dropdown, platforms, releases, and installation instructions.
 
-title-download = 下載 Baylee：免費《魔法風雲會》同好遊戲
+title-download = 免費下載 Baylee：Windows、macOS、Linux
 title-download-android = 下載 Baylee：Windows、macOS、Linux、Android（測試版）
 desc-download = 免費《Magic: The Gathering》同好遊戲 Baylee 下載，支援 Windows、macOS（Apple 晶片）、Linux，附校驗碼與簽章。
 desc-download-android = 免費《Magic: The Gathering》同好遊戲 Baylee 下載，支援 Windows、macOS（Apple 晶片）、Linux，另有 Android 測試版，附校驗碼與簽章。
