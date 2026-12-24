@@ -245,3 +245,54 @@ test("a dialog that needs more room scrolls its card on a thin bar, and the regi
   await page.waitForTimeout(400);
   expect(await targets(page)).toEqual([]);
 });
+
+test("signed in, a gateway's button opens the dialog that hands it to the client", async ({ page, baseURL }) => {
+  const problems = watch(page, baseURL ?? "");
+  await page.addInitScript(() => localStorage.setItem("baylee-central-session", JSON.stringify({ expiresAt: 4_102_444_800 })));
+  await page.route("**/api/v1", (route) => {
+    const body = JSON.parse(route.request().postData() ?? "{}");
+    if (body.operation !== "account_summary") return route.fulfill({ status: 401, body: "rejected\n" });
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        result: "account_summary", identity: { account: Array.from({ length: 16 }, (_, i) => ({ 6: 0x70, 8: 0x80 })[i] ?? 0x10 + i), epoch: 1 },
+        username: "erika", display_name: "Erika", tag: 0x1a2b,
+        source: "registered", recovery: true, admin: false, signed_in_at: 1_794_000_000, expires_at: 4_102_444_800,
+      }),
+    });
+  });
+  const dialog = page.locator("#auth-pair");
+  const plain = dialog.getByRole("link", { name: "Open without auto sign-in" });
+  for (const path of ["/en/gateways", "/en/"]) {
+    await page.goto(path);
+    const buttons = page.locator("a[data-gw-open]");
+    // the first opening is what starts the island, with the gateway already
+    // on the dialog: it once panicked there and said "Loading …" for ever
+    const first = buttons.first();
+    const origin = (await first.getAttribute("data-gw-open")) ?? "";
+    await first.click();
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator("leptos-island")).toHaveAttribute("data-hydrated", "", { timeout: 15_000 });
+    await expect(dialog.locator(".gw-pair-origin")).toHaveText(origin);
+    await expect(dialog.locator("#gw-pair-password")).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Open & sign in" })).toBeVisible();
+    await expect(plain).toHaveAttribute("href", `baylee://gateway/add?origin=${encodeURIComponent(origin)}`);
+    expect(await axe(page)).toEqual([]);
+    expect(await targets(page)).toEqual([]);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+  }
+
+  // another gateway's button, with the island running: its own address
+  await page.goto("/en/gateways");
+  const second = page.locator("a[data-gw-open]").nth(1);
+  const other = (await second.getAttribute("data-gw-open")) ?? "";
+  await page.locator("a[data-gw-open]").first().click();
+  await expect(plain).toBeVisible();
+  await page.keyboard.press("Escape");
+  await second.click();
+  await expect(dialog.locator(".gw-pair-origin")).toHaveText(other);
+  await expect(plain).toHaveAttribute("href", `baylee://gateway/add?origin=${encodeURIComponent(other)}`);
+  expect(problems).toEqual([]);
+});

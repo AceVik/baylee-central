@@ -418,14 +418,8 @@ pub(super) fn panel(
                         view! {
                             <form class="form gw-pair-form" method="post" novalidate=true on:submit=on_submit>
                                 <p class="meta"><bdi>{who}</bdi></p>
-                                <input
-                                    type="text"
-                                    class="visually-hidden"
-                                    autocomplete="username"
-                                    tabindex="-1"
-                                    aria-hidden="true"
-                                    prop:value=username
-                                />
+                                // for a password manager: whose password this is
+                                <input type="text" autocomplete="username" readonly=true hidden=true value=username />
                                 {field::password_box(
                                     lang,
                                     "gw-pair-password",
@@ -669,10 +663,16 @@ pub fn PairClient(lang: Lang, worker: String) -> impl IntoView {
                 .get_attribute("data-origin")
                 .filter(|value| !value.is_empty())
         };
-        // Pick up the origin already placed on the dialog when hydrated on first open.
-        if let Some(initial) = read_dialog_origin() {
-            origin.set(Some(initial));
-        }
+        // The dialog already carries the origin when its first opening is what
+        // hydrates this island. It is picked up in an effect, which runs once
+        // the island has taken over the server's markup: that markup was made
+        // without an origin, and a view with one would not match it (the
+        // hydration then panics, and the dialog says "Loading …" for ever).
+        Effect::new(move |_| {
+            if let Some(initial) = read_dialog_origin() {
+                origin.set(Some(initial));
+            }
+        });
         let open_listener =
             leptos::prelude::window_event_listener_untyped("baylee:pair-open", move |_ev| {
                 origin.set(read_dialog_origin());
