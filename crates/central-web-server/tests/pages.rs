@@ -1677,6 +1677,43 @@ async fn the_privacy_notice_explains_how_signed_in_bugs_count() {
     }
 }
 
+/// The privacy notice says what opening the replays asks Central and what the
+/// game server keeps of the answer, and names the language models' providers
+/// among the recipients outside the European Economic Area, both in the
+/// owner's words of 24.12.2026.
+#[tokio::test]
+async fn the_privacy_notice_tells_of_replays_and_of_models_outside_the_eea() {
+    let app = app(true);
+    let part = |html: &str, id: &str| {
+        let (_, rest) = html
+            .split_once(&format!("<h2 id=\"{id}\">"))
+            .expect("a part");
+        rest.split_once("</section>").expect("its end").0.to_owned()
+    };
+    let (_, _, german) = get(&app, "/de/privacy", &[]).await;
+    assert!(part(&german, "ranked").contains(
+        "Wenn du deine Replays öffnest, fragt unser Spielserver bei Baylee Central nach, welche \
+         Ranked-Partien deine waren. Er speichert das nur, wenn du eine davon archivierst. \
+         Spielst du gegen ein Sprachmodell, erhält dessen Anbieter den Verlauf der Partie, aber \
+         nicht deinen Namen."
+    ));
+    assert!(part(&german, "recipients").contains(
+        "Länder außerhalb des Europäischen Wirtschaftsraums: Wenn du Benachrichtigungen \
+         einschaltest, überbringt sie der Push-Dienst deines Browsers (Google, Mozilla oder \
+         Apple, USA). Spielst du gegen ein Sprachmodell, kann dessen Anbieter den Verlauf der \
+         Partie, ohne deinen Namen, auch dort verarbeiten."
+    ));
+    let (_, _, english) = get(&app, "/en/privacy", &[]).await;
+    assert!(part(&english, "ranked").contains(
+        "When you open your replays, our game server asks Baylee Central which ranked games were \
+         yours. It stores that only if you archive one of them."
+    ));
+    assert!(part(&english, "recipients").contains(
+        "If you play against a language model, its provider may process the course of the game, \
+         without your name, there too."
+    ));
+}
+
 /// The privacy notice tells of ranked play in a part of its own, after the
 /// Tower's, in the contents too: that its boards are public whether or not
 /// the player profile is, that a game's gateways see an alias and the relay,
