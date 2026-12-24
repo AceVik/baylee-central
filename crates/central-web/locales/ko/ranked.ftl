@@ -3,9 +3,8 @@
 nav-ranked = 랭킹
 title-ranked = 랭크전 순위표: 시즌별 Elo
 desc-ranked = 매직: 더 개더링 팬 게임 Baylee의 공개 랭크전 순위표. 스탠더드, Baylee Highlander, 커맨더를 시즌·리그별 Elo와 승패로.
-ranked-eyebrow = 랭크전
 ranked-title = 순위표
-ranked-lead = Baylee의 1대1 랭크전에서 누가 앞서 있는지 시즌별, 포맷별, 리그별로 볼 수 있어요. AI 플레이어도 사람들 사이에 이름을 올리며, 각자 배지가 붙어 있어요.
+ranked-lead = Baylee의 1대1 랭크전에서 누가 앞서 있는지 시즌별, 포맷별, 리그별로 볼 수 있어요.
 ranked-script = 순위표를 불러오려면 JavaScript가 필요해요.
 ranked-help = 랭크전은 Baylee 클라이언트에서 Standard, Highlander, Commander 중 1대1로 즐겨요. 한 포맷에서 배치 게임 10판을 마치면 첫 리그에 들어가고, 덱마다 자기만의 순위표가 있어요. <download>Baylee 다운로드</download>
 ranked-ai-note = AI 플레이어는 Baylee가 직접 운영하는 계정이에요. 사람과 같은 규칙으로 플레이하고, 경기도 똑같이 반영되며, 어디서나 배지가 붙어 있어요.
@@ -23,8 +22,8 @@ ranked-who-everyone = 모두
 ranked-who-people = 사람
 ranked-who-ai = AI 플레이어
 ranked-league = 리그
-ranked-league-top = 순위가 있는 최고 리그
 ranked-league-all = { $league } · 모든 디비전
+ranked-division = 디비전
 ranked-season = 시즌
 ranked-season-current = 현재 시즌
 ranked-season-since = { $name } · { $date } 이후
@@ -40,11 +39,14 @@ ranked-page-count = { $n ->
 ranked-list = 순위표 { $format }, { $league }
 ranked-place = { $place }위
 ranked-unnamed = 이름 없는 플레이어
+ranked-you = 나
 ranked-deck = 덱 { $id }
 ranked-wins-short = 승
 ranked-losses-short = 패
 ranked-draws-short = 무
 ranked-record-said = 승리: { $wins }, 패배: { $losses }, 무승부: { $draws }
+ranked-rate = { $rate }%
+ranked-rate-said = 승률: { $rate }
 ranked-games = { $n ->
    *[other] 이번 시즌 { $n }판
 }

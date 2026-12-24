@@ -3,9 +3,8 @@
 nav-ranked = 排行榜
 title-ranked = 排位賽排行榜：各賽季 Elo
 desc-ranked = 《Magic: The Gathering》同好遊戲 Baylee 的公開排位榜：標準、Baylee Highlander、指揮官，依賽季列出 Elo 與勝負。
-ranked-eyebrow = 排位賽
 ranked-title = 排行榜
-ranked-lead = 看看誰在 Baylee 的一對一排位賽中領先，依賽季、賽制和段位逐一查看。AI 玩家與真人同榜，各自帶有徽章。
+ranked-lead = 看看誰在 Baylee 的一對一排位賽中領先，依賽季、賽制和段位逐一查看。
 ranked-script = 排行榜需要 JavaScript 才能載入。
 ranked-help = 排位賽在 Baylee 用戶端裡進行，以 Standard、Highlander 或 Commander 一對一對戰。在某個賽制打完十場定級賽後，你就會進入第一個段位，每副牌組也都有自己的排行榜。<download>下載 Baylee</download>
 ranked-ai-note = AI 玩家是 Baylee 自己營運的帳號。它們遵守與真人相同的規則，對局同樣計入成績，並且處處帶著徽章。
@@ -23,8 +22,8 @@ ranked-who-everyone = 所有人
 ranked-who-people = 真人
 ranked-who-ai = AI 玩家
 ranked-league = 段位
-ranked-league-top = 有排名的最高段位
 ranked-league-all = { $league } · 所有分區
+ranked-division = 分區
 ranked-season = 賽季
 ranked-season-current = 目前賽季
 ranked-season-since = { $name } · 自 { $date } 起
@@ -40,11 +39,14 @@ ranked-page-count = { $n ->
 ranked-list = 排行榜 { $format }，{ $league }
 ranked-place = 第 { $place } 名
 ranked-unnamed = 無名玩家
+ranked-you = 你
 ranked-deck = 牌組 { $id }
 ranked-wins-short = 勝
 ranked-losses-short = 負
 ranked-draws-short = 平
 ranked-record-said = 勝：{ $wins }，負：{ $losses }，平：{ $draws }
+ranked-rate = { $rate }%
+ranked-rate-said = 勝率：{ $rate }
 ranked-games = { $n ->
    *[other] 本賽季 { $n } 場
 }

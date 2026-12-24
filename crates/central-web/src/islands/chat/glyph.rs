@@ -229,7 +229,6 @@ pub const CHEVRON_LEFT: &[Shape] = &[Path("m15 18-6-6 6-6")];
 /// `chevron-right`.
 pub const CHEVRON_RIGHT: &[Shape] = &[Path("m9 18 6-6-6-6")];
 /// `chevron-down`: a field that unfolds a list.
-#[cfg(any(not(target_arch = "wasm32"), feature = "admin"))]
 pub const CHEVRON_DOWN: &[Shape] = &[Path("m6 9 6 6 6-6")];
 /// `power`: what is switched on or off.
 #[cfg(any(not(target_arch = "wasm32"), feature = "admin"))]
@@ -266,7 +265,6 @@ pub const PLUG: &[Shape] = &[
     Path("M9 8V2"),
 ];
 /// `sliders-horizontal`: settings to choose among.
-#[cfg(any(not(target_arch = "wasm32"), feature = "admin"))]
 pub const SLIDERS: &[Shape] = &[
     Path("M10 5H3"),
     Path("M12 19H3"),

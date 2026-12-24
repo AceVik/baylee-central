@@ -862,6 +862,20 @@ body:has(dialog[open]) .top {
     padding: 0 0.42rem 0 0.5rem;
   }
 
+  /* there is room for the flag or the language's code: the code, and where
+     two writings share one, the character that names the writing */
+  .lang-main .flag:not(.script) {
+    display: none;
+  }
+
+  .lang-main .flag.script + .lang-code {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
   .lang-toggle {
     min-width: 32px;
     padding: 0 0.42rem 0 0.38rem;

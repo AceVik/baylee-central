@@ -5,6 +5,7 @@
 use std::collections::BTreeMap;
 
 use central_api::picture::PictureKey;
+use central_api::ranked::ai::AiKind;
 use central_api::ranked::{League, Rank};
 use leptos::prelude::*;
 
@@ -13,13 +14,15 @@ use super::super::chat::glyph::{self, glyph};
 use super::super::chat::model::{hue, initials};
 use super::super::picture;
 use super::super::session;
+use super::ai_badge::{kind_glyph, kind_key};
 
 /// Pixel size presets for ranked avatar discs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AvatarSize {
-    /// Small avatar (`36px`, a leaderboard's row).
+    /// Small avatar (`48px`, a leaderboard's row).
     Small,
-    /// Medium avatar (`64px`, player preview overlay).
+    /// Medium avatar (`64px`, player preview overlay, a leaderboard's first
+    /// three).
     Medium,
     /// Large avatar (`96px`, overview / profile / public player).
     Large,
@@ -28,7 +31,7 @@ pub enum AvatarSize {
 impl AvatarSize {
     const fn px(self) -> u32 {
         match self {
-            Self::Small => 36,
+            Self::Small => 48,
             Self::Medium => 64,
             Self::Large => 96,
         }
@@ -134,6 +137,62 @@ pub fn ai_avatar(seed: &str, rank: Option<Rank>, size: AvatarSize) -> AnyView {
     )
 }
 
+/// An AI account's mark by its kind, as the game client's lists draw it: a
+/// robot for the house AI, sparks for a language model, a chip for a net.
+pub fn ai_disc(kind: AiKind, rank: Rank, size: AvatarSize) -> AnyView {
+    let mark = view! {
+        <span class="ai-disc" data-kind=kind_key(kind)>{glyph(kind_glyph(kind))}</span>
+    };
+    framed(
+        mark.into_any(),
+        "rank-avatar-plate is-ai",
+        "",
+        Some(rank),
+        size,
+    )
+}
+
+/// What a page knows of somebody's picture that it asks for after the rows
+/// stand.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Face {
+    /// Not answered yet: the disc keeps its colour alone, so no initials
+    /// flash before a picture.
+    Asked,
+    /// There is none to show: the initials stand.
+    Absent,
+    /// The picture's key, and whether it moves.
+    Shown(PictureKey, bool),
+}
+
+/// The avatar of somebody whose picture arrives after the page stands. The
+/// disc and its frame are drawn once; `face` changes what is on the disc.
+pub fn asked_avatar(
+    display_name: String,
+    seed: &str,
+    face: impl Fn() -> Face + Send + 'static,
+    rank: Rank,
+    size: AvatarSize,
+) -> AnyView {
+    let content = move || match face() {
+        Face::Asked => None,
+        Face::Absent => Some(monogram(&display_name)),
+        // hidden from a reader, as the name stands beside it: no words of its own
+        Face::Shown(key, moving) => Some(picture::face(&key, moving, String::new()).into_any()),
+    };
+    framed(
+        content.into_any(),
+        "rank-avatar-plate",
+        seed,
+        Some(rank),
+        size,
+    )
+}
+
+fn monogram(display_name: &str) -> AnyView {
+    view! { <span class="rank-avatar-initials">{initials(display_name)}</span> }.into_any()
+}
+
 /// Avatar disc (`picture` or monogram initials) framed with `rank`'s shader
 /// border.
 pub fn rank_avatar(
@@ -145,9 +204,7 @@ pub fn rank_avatar(
 ) -> AnyView {
     let content: AnyView = match picture_key {
         Some((key, moving)) => picture::face(&key, moving, display_name).into_any(),
-        None => {
-            view! { <span class="rank-avatar-initials">{initials(&display_name)}</span> }.into_any()
-        }
+        None => monogram(&display_name),
     };
     framed(content, "rank-avatar-plate", seed, rank, size)
 }
