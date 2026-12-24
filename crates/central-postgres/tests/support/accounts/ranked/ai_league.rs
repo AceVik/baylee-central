@@ -4,7 +4,7 @@
 //! rating is a guess, their deck changed after a loss alone, finished by
 //! another model or the house, set again each season, and the faults they
 //! notice kept as one report each.
-use super::ai::{ai, count, desk, forget, person, runner, runner_token, sql, waited};
+use super::ai::{ai, count, desk, forget, person, runner, runner_token, sql};
 use super::carousel::play_out;
 use super::{
     AccountStore, DatabaseConnection, Error, ServerKeys, Token, api, id, queue, ready,
@@ -272,7 +272,7 @@ async fn naming(
 ) {
     sql(
         upper.db,
-        "UPDATE central_identity.accounts SET display_name = 'Pia Fixture', display_name_at = pg_catalog.clock_timestamp() WHERE id = $1",
+        "UPDATE central_identity.accounts SET display_name = 'Pia-Fixture', display_name_at = pg_catalog.clock_timestamp() WHERE id = $1",
         vec![Uuid::from_bytes(pia).into()],
     )
     .await;
@@ -280,7 +280,7 @@ async fn naming(
     let names = |names: &[&str]| Ask::Names {
         names: names.iter().map(|name| (*name).to_owned()).collect(),
     };
-    let proposed = names(&["Mira Quell", "Baylee Team", "Pia  Fixture", "mira quell"]);
+    let proposed = names(&["Mira-Quell", "Baylee-Team", "pia_fixture", "mira_quell"]);
     assert_eq!(
         ai(upper.store, session, proposed.clone()).await,
         Ok(Told::Noted)
@@ -300,16 +300,16 @@ async fn naming(
     assert_eq!(said[0], NameVerdict::Fine);
     assert_eq!(said[1], NameVerdict::Office);
     assert_eq!(said[3], NameVerdict::Taken, "twice in one list");
-    assert_ne!(said[2], NameVerdict::Fine, "a person's");
+    assert_eq!(said[2], NameVerdict::Taken, "a person's");
     let take = |account, name: &str| AiAdmin::SetName {
         account,
         name: name.into(),
     };
-    upper.admin(take(bot, "Mira Quell")).await.unwrap();
+    upper.admin(take(bot, "Mira-Quell")).await.unwrap();
     let now = upper.setup(bot).await;
     assert!(now.seat.unwrap().named && now.names.is_empty() && !now.name_wanted);
     // Nobody else gets it, whether the model asks or the administrator.
-    ai(upper.store, other, names(&["MIRA QUELL", "Tarn"]))
+    ai(upper.store, other, names(&["MIRA-QUELL", "Tarn"]))
         .await
         .unwrap();
     let ideas = upper.setup(second).await.names;
@@ -337,15 +337,15 @@ async fn dealing(upper: &Upper<'_>, bot: [u8; 16]) {
         league: League::Platinum,
         format: FORMAT,
         name: name.into(),
-        cards: format!("40 Island\n20 {card}"),
+        cards: format!("56 Island\n4 {card}"),
         reserve: reserve.into(),
     };
     let applied = apply_ai_plan(
         upper.db,
         &AiPlan {
             league_decks: vec![
-                plan("Welle", "Opt", "3 Shock\n1 Duress"),
-                plan("Funke", "Shock", "2 Opt"),
+                plan("Welle", "Opt", "5 Shock\n1 Duress"),
+                plan("Funke", "Shock", "5 Opt\n1 Duress"),
             ],
             ..AiPlan::default()
         },
@@ -420,7 +420,14 @@ async fn at(upper: &Upper<'_>, bot: [u8; 16], elo: i32) {
 
 /// The match of a person's search, once it waited; none while it waits.
 async fn found(upper: &Upper<'_>, person: &Token, id: [u8; 16]) -> Option<api::Assignment> {
-    waited(upper.db, id).await;
+    // Its earlier searches too, so that this one stays the newest.
+    sql(
+        upper.db,
+        "UPDATE central_identity.ranked_tickets SET created_at = created_at - interval '61 seconds'
+         WHERE account_id = $1",
+        vec![Uuid::from_bytes(id).into()],
+    )
+    .await;
     match queue(upper.store, person, Request::Status).await.unwrap() {
         QueueState::Assigned { assignment, .. } => Some(assignment),
         QueueState::Waiting { .. } => None,
@@ -451,8 +458,8 @@ async fn bound(upper: &Upper<'_>, bot: [u8; 16], matched: [u8; 16]) -> [u8; 32] 
 }
 
 /// A person finds a league AI 350 points away and none a point farther, wins,
-/// and gains at most ten points, for their deck too, while the AI's own
-/// rating moves in full.
+/// and gains at most ten points, for their deck too. The AI's own rating
+/// moves as the ladder says.
 async fn reaching(
     upper: &Upper<'_>,
     bot: [u8; 16],
@@ -508,8 +515,8 @@ async fn reaching(
         )
     };
     assert_eq!(gained(pia_id).await, 10);
-    let own = gained(bot).await;
-    assert!(own < -10, "its own rating moves in full: {own}");
+    // The ladder takes no more from a favourite for a loss to somebody so new.
+    assert_eq!(gained(bot).await, -10);
     assert_eq!(
         count(
             upper.db,
@@ -547,7 +554,7 @@ async fn exchanging(upper: &Upper<'_>, session: &Token, lost: [u8; 32]) {
         ("Shock", "Opt")
     };
     let change = async |base, moved: u16, name: &str| {
-        let cards = vec![row(40, "Island"), row(20 - moved, own), row(moved, name)];
+        let cards = vec![row(56, "Island"), row(4 - moved, own), row(moved, name)];
         ai(
             upper.store,
             session,
@@ -601,7 +608,7 @@ async fn repairing(upper: &Upper<'_>, session: &Token) {
         )
         .await
     };
-    let mended = vec![row(58, "Island"), row(2, spare)];
+    let mended = vec![row(56, "Island"), row(4, spare)];
     assert_eq!(
         mend(mended.clone(), own).await,
         Err(Error::Rejected),
@@ -623,7 +630,7 @@ async fn repairing(upper: &Upper<'_>, session: &Token) {
     .await
     .unwrap();
     assert_eq!(
-        mend(vec![row(38, "Island"), row(20, own), row(2, spare)], own).await,
+        mend(vec![row(55, "Island"), row(5, spare)], own).await,
         Err(Error::Rejected),
         "another card moved"
     );
@@ -770,9 +777,9 @@ async fn noticing(upper: &Upper<'_>, session: &Token, matched: [u8; 16]) {
         kind: Kind::Rules,
         question: "choose_targets".into(),
         cards: vec!["Shock".into()],
-        expected: "Pia Fixture should lose two life.".into(),
+        expected: "Pia-Fixture should lose two life.".into(),
         rule: "120.3".into(),
-        happened: "Pia Fixture lost none.".into(),
+        happened: "Pia-Fixture lost none.".into(),
         untested: false,
         model: "nova-mini".into(),
         version: version.into(),
