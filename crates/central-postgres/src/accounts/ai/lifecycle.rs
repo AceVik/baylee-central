@@ -285,8 +285,7 @@ pub(super) async fn rename(
     }
     for sql in [
         "UPDATE central_identity.ai_league_players SET named = true WHERE account_id = $1",
-        "UPDATE central_identity.ai_setups SET name_wanted = false, names = '[]'
-         WHERE account_id = $1",
+        "UPDATE central_identity.ai_names SET wanted = false, ideas = '[]' WHERE account_id = $1",
     ] {
         tx.execute_raw(statement(sql, vec![account.into()]))
             .await

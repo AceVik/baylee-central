@@ -969,7 +969,7 @@ less.
 | `ai_settings` | `SELECT`; `UPDATE` of every column except the key, `fill_in` (000055) among them |
 | `ai_offers` | `SELECT, INSERT, DELETE`; `UPDATE (session_digest, commitment, renewed_at, expires_at)` |
 | `ranked_ticket_ai` | `SELECT, INSERT` |
-| `ai_matches` | `SELECT, INSERT`; `UPDATE (house_at, house_label, house_elo)` (000080) |
+| `ai_matches`, `ai_match_houses` (000080) | `SELECT, INSERT` |
 | `ai_searches` (000058) | `SELECT, INSERT`; `UPDATE (since, asked_at)`. No search is deleted but with its account. |
 
 **The search window's migration**, `m20261129_000058_ai_searches` (§7, "The
@@ -980,7 +980,10 @@ changes no existing row, column or grant.
 | `ai_runner_tokens` | `SELECT`; `INSERT (name, digest, created_by, created_at, expires_at)`; `UPDATE (revoked_at, revoked_by, last_used_at)`. No token is deleted. |
 | `ai_runner_accounts` | `SELECT, INSERT` |
 | `ai_runner_signins` | `SELECT, INSERT, DELETE` |
-| `ai_setups` (000076) | `SELECT, INSERT`; `UPDATE (revision, after_loss, after_drop, colours, card_sets, forbidden, read_revision, read_at, problem, problem_at, name_wanted, names)` |
+| `ai_setups` (000076) | `SELECT, INSERT`; `UPDATE (revision, cards_per_day, colours, card_sets, forbidden, read_revision, read_at, problem, problem_at)`; nothing reads `cards_per_day` since 000080 |
+| `ai_exchange_rules` (000080) | `SELECT, INSERT, DELETE`; `UPDATE (after_loss, after_drop)` |
+| `ai_names` (000080) | `SELECT, INSERT`; `UPDATE (wanted, ideas)` |
+| `ai_deck_reserves` (000080) | `SELECT, INSERT`; `UPDATE (cards)` |
 | `ai_decks` (000076) | `SELECT, INSERT`; `UPDATE (name, version, in_draw, removed_at)`. A removed deck stays. |
 | `ai_deck_versions` (000076) | `SELECT, INSERT`; `UPDATE (checked_at, commitment, earlier, problems)`: the cards never change. |
 | `ai_guidance` (000076), `ai_rating_changes` (000077) | `SELECT, INSERT` |
@@ -1385,12 +1388,11 @@ fault is reported without their name.
 
 Migration `m20261223_000080_league_ai` creates `ai_models`, `ai_leagues`,
 `ai_providers`, `ai_league_players`, `ai_mind_changes`, `ai_paths`,
-`ai_league_decks`, `ai_match_substitutes`, `ai_faults` and
-`ai_fault_sightings`, adds columns to `ai_setups`, `ai_decks`,
-`ai_deck_versions` and `ai_matches`, and drops `ai_setups.cards_per_day`. The
-runtime may write three columns of `ai_matches` from then on, so a binary from
-before does not start over it (`docs/operations.md`, "The setup of AI
-players").
+`ai_league_decks`, `ai_match_substitutes`, `ai_match_houses`,
+`ai_deck_reserves`, `ai_exchange_rules`, `ai_names`, `ai_faults` and
+`ai_fault_sightings`, and adds the column `ai_deck_versions.repair`. No right
+on an older table changes, so the binary before starts over it
+(`docs/operations.md`, "The setup of AI players").
 
 ## Where the concept and the code disagree
 

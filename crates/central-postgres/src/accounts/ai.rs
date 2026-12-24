@@ -62,10 +62,11 @@ pub(crate) async fn badge(
 /// of them finishes the match (`docs/ai-players.md` §13), else the AI itself.
 /// Beside [`SEAT_JOINS`].
 pub(crate) const SEAT_BADGE: &str =
-    "CASE WHEN p.kind IS NOT NULL AND am.house_at IS NOT NULL THEN 'house' ELSE p.kind END AS ai_kind,
-     CASE WHEN p.kind IS NULL THEN NULL ELSE COALESCE(am.house_label, other.label, p.label) END AS ai_label";
+    "CASE WHEN p.kind IS NOT NULL AND ah.match_id IS NOT NULL THEN 'house' ELSE p.kind END AS ai_kind,
+     CASE WHEN p.kind IS NULL THEN NULL ELSE COALESCE(ah.label, other.label, p.label) END AS ai_label";
 /// The joins under [`SEAT_BADGE`]. Only a match with one AI seat has either.
-pub(crate) const SEAT_JOINS: &str = "LEFT JOIN central_identity.ai_matches am ON am.match_id = m.id
+pub(crate) const SEAT_JOINS: &str =
+    "LEFT JOIN central_identity.ai_match_houses ah ON ah.match_id = m.id
      LEFT JOIN LATERAL (SELECT COALESCE(k.label, pg_catalog.left(x.model, 40)) AS label
        FROM central_identity.ai_match_substitutes x
        LEFT JOIN central_identity.ai_models k ON k.model = x.model

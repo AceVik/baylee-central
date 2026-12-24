@@ -467,6 +467,14 @@ async fn reaching(
     pia: &Token,
     pia_id: [u8; 16],
 ) -> [u8; 32] {
+    // The ladder itself takes ten from a favourite for a loss to somebody new.
+    sql(
+        upper.db,
+        "INSERT INTO central_identity.ranked_ratings (season_id, format, account_id, games, wins, losses)
+         SELECT id, 'highlander', $1, 20, 10, 10 FROM central_identity.ranked_seasons WHERE ends_at IS NULL",
+        vec![Uuid::from_bytes(pia_id).into()],
+    )
+    .await;
     at(upper, bot, REACH + 1).await;
     // A check of its decks comes before the switch.
     assert_eq!(upper.offer(session).await, Err(Error::Rejected), "off");
@@ -515,8 +523,8 @@ async fn reaching(
         )
     };
     assert_eq!(gained(pia_id).await, 10);
-    // The ladder takes no more from a favourite for a loss to somebody so new.
-    assert_eq!(gained(bot).await, -10);
+    let own = gained(bot).await;
+    assert!(own < -10, "its own rating keeps no cap: {own}");
     assert_eq!(
         count(
             upper.db,
@@ -532,8 +540,9 @@ async fn reaching(
     deck
 }
 
-/// After the loss the model exchanges one card of that deck for one of its
-/// reserve, and what it took out waits there.
+/// By the loss the AI fell a division, so its model exchanges up to three cards
+/// of that deck for those of its reserve, and what it took out waits there.
+/// After a loss without a fall it is one (`ai_setup.rs`).
 async fn exchanging(upper: &Upper<'_>, session: &Token, lost: [u8; 32]) {
     let decks = upper.read(session).await.decks;
     let deck = decks
@@ -541,7 +550,7 @@ async fn exchanging(upper: &Upper<'_>, session: &Token, lost: [u8; 32]) {
         .find(|deck| commitment(deck) == lost)
         .unwrap()
         .clone();
-    assert_eq!(deck.exchanges, 1);
+    assert_eq!(deck.exchanges, 3);
     assert!(
         decks
             .iter()
@@ -568,7 +577,7 @@ async fn exchanging(upper: &Upper<'_>, session: &Token, lost: [u8; 32]) {
         )
         .await
     };
-    assert_eq!(change(1, 2, spare).await, Err(Error::Busy));
+    assert_eq!(change(1, 4, spare).await, Err(Error::Busy));
     assert_eq!(
         change(1, 1, "Ponder").await,
         Err(Error::Rejected),
@@ -581,7 +590,7 @@ async fn exchanging(upper: &Upper<'_>, session: &Token, lost: [u8; 32]) {
         panic!("the deck is read");
     };
     assert!(reserve.iter().any(|card| card.name == own));
-    assert_eq!(change(2, 2, spare).await, Err(Error::Busy), "used");
+    assert_eq!(change(2, 4, spare).await, Err(Error::Busy), "one is used");
 }
 
 /// A deck the host refuses since a ban list changed is mended by its model,

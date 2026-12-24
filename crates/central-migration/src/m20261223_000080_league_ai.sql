@@ -121,23 +121,40 @@ CREATE TABLE central_identity.ai_league_decks (
 );
 REVOKE ALL ON central_identity.ai_league_decks FROM PUBLIC;
 
--- The cards a model may exchange into a deck; empty leaves it to the rules
--- for colours and sets.
-ALTER TABLE central_identity.ai_decks
-    ADD COLUMN reserve jsonb NOT NULL DEFAULT '[]' CHECK (pg_catalog.jsonb_typeof(reserve) = 'array'
-        AND pg_catalog.jsonb_array_length(reserve) <= 64);
+-- What the service writes beside an AI's setup, its decks and a match is in
+-- tables of its own: a new right on an older table would keep the previous
+-- release from starting (docs/postgresql.md, "The previous release's role
+-- check").
+
+-- The cards a model may exchange into a deck; none leaves it to the rules for
+-- colours and sets.
+CREATE TABLE central_identity.ai_deck_reserves (
+    deck_id uuid PRIMARY KEY REFERENCES central_identity.ai_decks(id) ON DELETE CASCADE,
+    cards jsonb NOT NULL CHECK (pg_catalog.jsonb_typeof(cards) = 'array'
+        AND pg_catalog.jsonb_array_length(cards) <= 64)
+);
+REVOKE ALL ON central_identity.ai_deck_reserves FROM PUBLIC;
 
 -- A model's exchanges follow its results, no longer the day: cards after a
--- loss, and after one by which it fell a division or a league.
-ALTER TABLE central_identity.ai_setups DROP COLUMN cards_per_day,
-    ADD COLUMN after_loss smallint CHECK (after_loss BETWEEN 0 AND 1),
-    ADD COLUMN after_drop smallint CHECK (after_drop BETWEEN 0 AND 3),
-    ADD CONSTRAINT ai_setup_exchanges CHECK ((after_loss IS NULL) = (after_drop IS NULL)),
-    -- whether the model is to be asked for names, and those it proposed, each
-    -- with what Central says about it
-    ADD COLUMN name_wanted boolean NOT NULL DEFAULT false,
-    ADD COLUMN names jsonb NOT NULL DEFAULT '[]' CHECK (pg_catalog.jsonb_typeof(names) = 'array'
-        AND pg_catalog.jsonb_array_length(names) <= 8);
+-- loss, and after one by which it fell a division or a league. Without a row
+-- it exchanges none. `ai_setups.cards_per_day` stays for the release before
+-- and is not read any more.
+CREATE TABLE central_identity.ai_exchange_rules (
+    account_id uuid PRIMARY KEY REFERENCES central_identity.ai_setups(account_id) ON DELETE CASCADE,
+    after_loss smallint NOT NULL CHECK (after_loss BETWEEN 0 AND 1),
+    after_drop smallint NOT NULL CHECK (after_drop BETWEEN 0 AND 3)
+);
+REVOKE ALL ON central_identity.ai_exchange_rules FROM PUBLIC;
+
+-- Whether a model is to be asked for names, and those it proposed, each with
+-- what Central says about it.
+CREATE TABLE central_identity.ai_names (
+    account_id uuid PRIMARY KEY REFERENCES central_identity.ai_setups(account_id) ON DELETE CASCADE,
+    wanted boolean NOT NULL,
+    ideas jsonb NOT NULL DEFAULT '[]' CHECK (pg_catalog.jsonb_typeof(ideas) = 'array'
+        AND pg_catalog.jsonb_array_length(ideas) <= 8)
+);
+REVOKE ALL ON central_identity.ai_names FROM PUBLIC;
 
 -- A version by which a model only took out cards that are not allowed any
 -- more: it counts against no exchange.
@@ -156,11 +173,13 @@ REVOKE ALL ON central_identity.ai_match_substitutes FROM PUBLIC;
 
 -- The house took the AI's seat in the middle of the match: from then on it is
 -- a game against the house, and counts as one.
-ALTER TABLE central_identity.ai_matches
-    ADD COLUMN house_at timestamptz,
-    ADD COLUMN house_label text CHECK (pg_catalog.char_length(house_label) BETWEEN 1 AND 40),
-    ADD COLUMN house_elo integer,
-    ADD CONSTRAINT ai_match_house CHECK (pg_catalog.num_nonnulls(house_at, house_label, house_elo) IN (0, 3));
+CREATE TABLE central_identity.ai_match_houses (
+    match_id uuid PRIMARY KEY REFERENCES central_identity.ai_matches(match_id) ON DELETE CASCADE,
+    label text NOT NULL CHECK (pg_catalog.char_length(label) BETWEEN 1 AND 40),
+    elo integer NOT NULL,
+    since timestamptz NOT NULL DEFAULT pg_catalog.clock_timestamp()
+);
+REVOKE ALL ON central_identity.ai_match_houses FROM PUBLIC;
 
 -- A league AI may be set above what others may; the service asks which it is.
 ALTER TABLE central_identity.ai_rating_changes DROP CONSTRAINT ai_rating_changes_after_elo_check,

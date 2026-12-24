@@ -27,7 +27,7 @@ pub(super) async fn handle(
     session: [u8; 32],
     request: &Request,
 ) -> Result<Response, Error> {
-    // Only an offer and a model's own deck change lock the AI's row here, so
+    // Only an offer and what a model changes itself lock the AI's row here, so
     // that a switch-off or an administrator's change waits for it and then
     // withdraws what it stored; the rest reads it as it stands, and the
     // carousel locks it later, after the settings, as fill-in does.
@@ -36,6 +36,8 @@ pub(super) async fn handle(
         Request::OfferDecks { .. }
         | Request::ChangeDeck { .. }
         | Request::Names { .. }
+        | Request::Substituted { .. }
+        | Request::HouseTook { .. }
         | Request::Fault { .. } => " FOR NO KEY UPDATE",
         _ => "",
     };

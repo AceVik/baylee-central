@@ -3,7 +3,7 @@
 //! another account is not there for it.
 use super::super::league::exchanges;
 use super::{Error, column, statement, unavailable};
-use crate::accounts::ai::setup::decks::{Author, held, replace, set_reserve};
+use crate::accounts::ai::setup::decks::{Author, RESERVE, held, replace, set_reserve};
 use crate::accounts::ai::setup::{format_of, json, parsed, rules_of};
 use central_api::ranked::ai::list::{DeckCard, moved};
 use central_api::ranked::ai::setup::{
@@ -16,6 +16,12 @@ use sea_orm::{ConnectionTrait, DatabaseTransaction, QueryResult, prelude::Uuid};
 /// Most cards one repair names as not allowed any more.
 const MAX_BANNED: usize = 64;
 
+/// The columns [`rules_of`] reads of the setup `s`, before [`RULES_FROM`].
+const RULES: &str = "SELECT x.after_loss, x.after_drop, s.colours, s.card_sets::text AS card_sets,
+   s.forbidden::text AS forbidden";
+const RULES_FROM: &str = "FROM central_identity.ai_setups s
+   LEFT JOIN central_identity.ai_exchange_rules x ON x.account_id = s.account_id";
+
 /// The AI's setup, and the note that its runner has read it.
 pub(super) async fn setup(
     db: &DatabaseTransaction,
@@ -24,14 +30,26 @@ pub(super) async fn setup(
 ) -> Result<Response, Error> {
     // First its own row: a change under way is waited for, and what follows
     // reads the setup this revision names.
-    let row = db
+    let revision: i64 = db
         .query_one_raw(statement(
             "INSERT INTO central_identity.ai_setups AS s (account_id, read_revision, read_at)
              VALUES ($1, 1, pg_catalog.clock_timestamp())
              ON CONFLICT (account_id) DO UPDATE SET read_revision = s.revision,
                read_at = pg_catalog.clock_timestamp()
-             RETURNING revision, name_wanted, after_loss, after_drop, colours, card_sets::text AS card_sets,
-               forbidden::text AS forbidden",
+             RETURNING revision",
+            vec![me.into()],
+        ))
+        .await
+        .map_err(unavailable)?
+        .ok_or(Error::Unavailable)
+        .and_then(|row| column(&row, "revision"))?;
+    let row = db
+        .query_one_raw(statement(
+            &format!(
+                "{RULES}, COALESCE(n.wanted, false) AS name_wanted {RULES_FROM}
+             LEFT JOIN central_identity.ai_names n ON n.account_id = s.account_id
+             WHERE s.account_id = $1"
+            ),
             vec![me.into()],
         ))
         .await
@@ -74,7 +92,7 @@ pub(super) async fn setup(
     }
     Ok(Response::Setup {
         setup: Setup {
-            revision: column(&row, "revision")?,
+            revision,
             decks_here: !decks.is_empty(),
             decks: drawn,
             guidance,
@@ -112,11 +130,13 @@ pub(super) async fn deck(
 ) -> Result<Response, Error> {
     let found = db
         .query_one_raw(statement(
-            "SELECT d.id, v.version, d.format, d.name, v.cards::text AS cards,
-               d.reserve::text AS reserve
-             FROM central_identity.ai_decks d
-             JOIN central_identity.ai_deck_versions v ON v.deck_id = d.id
-             WHERE d.account_id = $1 AND d.id = $2 AND v.version = $3",
+            &format!(
+                "SELECT d.id, v.version, d.format, d.name, v.cards::text AS cards,
+                   {RESERVE}::text AS reserve
+                 FROM central_identity.ai_decks d
+                 JOIN central_identity.ai_deck_versions v ON v.deck_id = d.id
+                 WHERE d.account_id = $1 AND d.id = $2 AND v.version = $3"
+            ),
             vec![
                 me.into(),
                 Uuid::from_bytes(deck).into(),
@@ -141,13 +161,15 @@ pub(super) async fn recall(
 ) -> Result<Response, Error> {
     let found = db
         .query_one_raw(statement(
-            "SELECT d.id, v.version, d.format, d.name, v.cards::text AS cards,
-               d.reserve::text AS reserve
-             FROM central_identity.ai_deck_versions v
-             JOIN central_identity.ai_decks d ON d.id = v.deck_id
-             WHERE (v.commitment = $3 OR $3 = ANY(v.earlier))
-               AND d.account_id = $1 AND d.format = $2
-             ORDER BY d.id DESC, v.version DESC LIMIT 1",
+            &format!(
+                "SELECT d.id, v.version, d.format, d.name, v.cards::text AS cards,
+                   {RESERVE}::text AS reserve
+                 FROM central_identity.ai_deck_versions v
+                 JOIN central_identity.ai_decks d ON d.id = v.deck_id
+                 WHERE (v.commitment = $3 OR $3 = ANY(v.earlier))
+                   AND d.account_id = $1 AND d.format = $2
+                 ORDER BY d.id DESC, v.version DESC LIMIT 1"
+            ),
             vec![
                 me.into(),
                 format.as_str().into(),
@@ -237,9 +259,7 @@ pub(super) async fn change(
     }
     let rules = db
         .query_one_raw(statement(
-            "SELECT after_loss, after_drop, colours, card_sets::text AS card_sets,
-               forbidden::text AS forbidden
-             FROM central_identity.ai_setups WHERE account_id = $1",
+            &format!("{RULES} {RULES_FROM} WHERE s.account_id = $1"),
             vec![me.into()],
         ))
         .await

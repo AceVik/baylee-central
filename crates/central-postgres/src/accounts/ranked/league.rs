@@ -81,9 +81,11 @@ pub(super) async fn table(
     };
     let Some(row) = tx
         .query_one_raw(statement(
-            "SELECT m.ai_seats, m.house_elo, EXISTS (SELECT 1
+            "SELECT m.ai_seats, h.elo AS house_elo, EXISTS (SELECT 1
                FROM central_identity.ai_match_substitutes s WHERE s.match_id = m.match_id) AS other
-             FROM central_identity.ai_matches m WHERE m.match_id = $1",
+             FROM central_identity.ai_matches m
+             LEFT JOIN central_identity.ai_match_houses h ON h.match_id = m.match_id
+             WHERE m.match_id = $1",
             vec![match_id.into()],
         ))
         .await
@@ -140,19 +142,20 @@ const fn house_deck() -> Deck {
     }
 }
 
-/// Whether the match between a person and this language model is live, locked.
-/// A match against another AI is none of these, and no other kind of AI hands
-/// one over.
+/// Whether the match between a person and this language model is live. A match
+/// against another AI is none of these, and no other kind of AI hands one over.
+/// The caller holds the AI's row, so two such changes follow one another.
 async fn live(tx: &DatabaseTransaction, me: Uuid, match_id: Uuid) -> Result<QueryResult, Error> {
     tx.query_one_raw(statement(
         &format!(
-            "SELECT m.format, am.house_at IS NOT NULL AS house
+            "SELECT m.format, EXISTS (SELECT 1 FROM central_identity.ai_match_houses h
+               WHERE h.match_id = m.id) AS house
              FROM central_identity.ranked_matches m
              JOIN central_identity.ai_matches am ON am.match_id = m.id
              WHERE m.id = $1 AND $2 IN (m.account_a, m.account_b)
                AND am.arranged = 'fill_in' AND EXISTS (SELECT 1
                  FROM central_identity.ai_players p WHERE p.account_id = $2 AND p.kind = 'model')
-               AND {} FOR UPDATE OF am",
+               AND {}",
             crate::accounts::ai::LIVE
         ),
         vec![match_id.into(), me.into()],
@@ -228,11 +231,9 @@ pub(super) async fn house_took(
              WHERE p.profile = $4 ORDER BY r.games DESC, r.last_at DESC LIMIT 1),
            own AS (SELECT r.elo FROM central_identity.ranked_ratings r
              WHERE r.account_id = $2 AND r.format = $3 ORDER BY r.last_at DESC LIMIT 1)
-         UPDATE central_identity.ai_matches SET house_at = pg_catalog.clock_timestamp(),
-           house_label = COALESCE((SELECT label FROM house), 'House'),
-           house_elo = LEAST(COALESCE((SELECT elo FROM house), 1500),
-             COALESCE((SELECT elo FROM own), 1500))
-         WHERE match_id = $1",
+         INSERT INTO central_identity.ai_match_houses (match_id, label, elo)
+         VALUES ($1, COALESCE((SELECT label FROM house), 'House'),
+           LEAST(COALESCE((SELECT elo FROM house), 1500), COALESCE((SELECT elo FROM own), 1500)))",
         vec![
             match_id.into(),
             me.into(),
@@ -306,7 +307,8 @@ pub(in crate::accounts) async fn exchanges(
                  CROSS JOIN LATERAL pg_catalog.unnest(v.earlier) e(commitment)
                  WHERE v.deck_id = $2)
              SELECT r.outcome, r.before_rank::text AS before, r.after_rank::text AS after,
-               am.house_at IS NOT NULL AS house,
+               EXISTS (SELECT 1 FROM central_identity.ai_match_houses h
+                 WHERE h.match_id = m.id) AS house,
                (SELECT COALESCE(sum(v.moved), 0)::bigint FROM central_identity.ai_deck_versions v
                  WHERE v.deck_id = $2 AND v.author = 'model' AND NOT v.repair
                    AND v.created_at >= r.settled_at) AS moved
@@ -314,8 +316,7 @@ pub(in crate::accounts) async fn exchanges(
                WHERE (m.account_a = $1 AND m.commitment_a IN (SELECT c.commitment FROM played c))
                   OR (m.account_b = $1 AND m.commitment_b IN (SELECT c.commitment FROM played c))
                ORDER BY m.created_at DESC, m.id DESC LIMIT 1) m
-             LEFT JOIN central_identity.ranked_receipts r ON r.match_id = m.id AND r.account_id = $1
-             LEFT JOIN central_identity.ai_matches am ON am.match_id = m.id",
+             LEFT JOIN central_identity.ranked_receipts r ON r.match_id = m.id AND r.account_id = $1",
             vec![account.into(), deck.into()],
         ))
         .await

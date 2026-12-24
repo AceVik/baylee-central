@@ -42,12 +42,12 @@ rollback of the service, the tables stay unused and every AI plays its runner's
 files again.
 
 Migration 000080 brings the AIs of the upper leagues and the faults AIs report
-(§13, §14). Apply the grants with it. **The binary before it does not start on
-its grants:** the runtime may update `ai_matches`, and the startup check is
-exact. So take a dump before this deploy, as in "Before the deploy: a dump"; the
-way back is that dump with the previous `ops/grants.sql`. Runners built between
-000076 and 000080 do not read the new setup: update them with the service.
-Older ones, which ask for no setup, play on.
+(§13, §14). Apply the grants with it. The binary before it starts over both, so
+the way back stays open: league AIs and what they did stay unused, and a model
+exchanges cards by the number a day it had before. Switch the league AIs off
+before going back, since that binary knows neither their limits nor their
+substitutes. Runners built between 000076 and 000080 do not read the new setup:
+update them with the service. Older ones, which ask for no setup, play on.
 
 ## The deck lift
 

@@ -28,6 +28,10 @@ pub(crate) struct Held {
     pub(crate) reserve: Vec<DeckCard>,
 }
 
+/// What the model of the deck `d` may put in, `[]` for none, in SQL.
+pub(crate) const RESERVE: &str = "COALESCE((SELECT r.cards FROM central_identity.ai_deck_reserves r
+       WHERE r.deck_id = d.id), '[]')";
+
 /// Who wrote a version.
 #[derive(Clone, Copy)]
 pub(crate) enum Author<'a> {
@@ -41,11 +45,13 @@ pub(crate) enum Author<'a> {
 /// The deck, unless it was removed.
 pub(crate) async fn held(db: &impl ConnectionTrait, deck: Uuid) -> Result<Option<Held>, Error> {
     db.query_one_raw(statement(
-        "SELECT d.id, d.account_id, d.format, d.name, d.version, d.in_draw, v.cards::text AS cards,
-           v.problems IS NOT NULL AS refused, d.reserve::text AS reserve
-         FROM central_identity.ai_decks d
-         JOIN central_identity.ai_deck_versions v ON v.deck_id = d.id AND v.version = d.version
-         WHERE d.id = $1 AND d.removed_at IS NULL",
+        &format!(
+            "SELECT d.id, d.account_id, d.format, d.name, d.version, d.in_draw, v.cards::text AS cards,
+               v.problems IS NOT NULL AS refused, {RESERVE}::text AS reserve
+             FROM central_identity.ai_decks d
+             JOIN central_identity.ai_deck_versions v ON v.deck_id = d.id AND v.version = d.version
+             WHERE d.id = $1 AND d.removed_at IS NULL"
+        ),
         vec![deck.into()],
     ))
     .await
@@ -73,7 +79,8 @@ pub(crate) async fn set_reserve(
     reserve: &[DeckCard],
 ) -> Result<(), Error> {
     tx.execute_raw(statement(
-        "UPDATE central_identity.ai_decks SET reserve = $2::jsonb WHERE id = $1",
+        "INSERT INTO central_identity.ai_deck_reserves (deck_id, cards) VALUES ($1, $2::jsonb)
+         ON CONFLICT (deck_id) DO UPDATE SET cards = EXCLUDED.cards",
         vec![deck.into(), json(&reserve)?.into()],
     ))
     .await
@@ -384,7 +391,7 @@ pub(super) async fn lines(db: &impl ConnectionTrait) -> Result<Vec<(Uuid, DeckLi
                floor(extract(epoch FROM v.created_at))::bigint AS changed_at,
                v.author = 'model' AS by_model,
                (SELECT COALESCE(sum((c->>'count')::integer), 0)::integer
-                  FROM pg_catalog.jsonb_array_elements(d.reserve) c) AS reserve, {CHECK}
+                  FROM pg_catalog.jsonb_array_elements({RESERVE}) c) AS reserve, {CHECK}
              FROM central_identity.ai_decks d
              JOIN central_identity.ai_deck_versions v ON v.deck_id = d.id AND v.version = d.version
              WHERE d.removed_at IS NULL

@@ -1008,7 +1008,8 @@ async fn improving(desk: &Desk<'_>) {
     let theirs = desk.read(&desk.house_runner).await.decks[0].clone();
     sql(
         desk.db,
-        "UPDATE central_identity.ai_setups SET after_loss = 1, after_drop = 3 WHERE account_id = $1",
+        "INSERT INTO central_identity.ai_exchange_rules (account_id, after_loss, after_drop)
+         VALUES ($1, 1, 3)",
         vec![Uuid::from_bytes(desk.house).into()],
     )
     .await;

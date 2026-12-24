@@ -652,8 +652,8 @@ async fn create(
 pub(super) async fn ask_names(tx: &DatabaseTransaction, account: Uuid) -> Result<(), Error> {
     touch(tx, account).await?;
     tx.execute_raw(statement(
-        "UPDATE central_identity.ai_setups SET name_wanted = true, names = '[]'
-         WHERE account_id = $1",
+        "INSERT INTO central_identity.ai_names (account_id, wanted) VALUES ($1, true)
+         ON CONFLICT (account_id) DO UPDATE SET wanted = true, ideas = '[]'",
         vec![account.into()],
     ))
     .await

@@ -321,12 +321,10 @@ pub(super) async fn write_rules(
     touch(tx, account).await?;
     let none = Vec::new();
     tx.execute_raw(statement(
-        "UPDATE central_identity.ai_setups SET after_loss = $2, after_drop = $3, colours = $4,
-           card_sets = $5::jsonb, forbidden = $6::jsonb WHERE account_id = $1",
+        "UPDATE central_identity.ai_setups SET colours = $2, card_sets = $3::jsonb,
+           forbidden = $4::jsonb WHERE account_id = $1",
         vec![
             account.into(),
-            rules.map(|r| i16::from(r.after_loss)).into(),
-            rules.map(|r| i16::from(r.after_drop)).into(),
             rules.and_then(|r| r.colours.clone()).into(),
             json(rules.map_or(&none, |r| &r.sets))?.into(),
             json(rules.map_or(&none, |r| &r.forbidden))?.into(),
@@ -334,6 +332,23 @@ pub(super) async fn write_rules(
     ))
     .await
     .map_err(unavailable)?;
+    let exchanges = match rules {
+        Some(rules) => statement(
+            "INSERT INTO central_identity.ai_exchange_rules (account_id, after_loss, after_drop)
+             VALUES ($1, $2, $3) ON CONFLICT (account_id) DO UPDATE SET
+               after_loss = EXCLUDED.after_loss, after_drop = EXCLUDED.after_drop",
+            vec![
+                account.into(),
+                i16::from(rules.after_loss).into(),
+                i16::from(rules.after_drop).into(),
+            ],
+        ),
+        None => statement(
+            "DELETE FROM central_identity.ai_exchange_rules WHERE account_id = $1",
+            vec![account.into()],
+        ),
+    };
+    tx.execute_raw(exchanges).await.map_err(unavailable)?;
     audit(
         tx,
         actor,
@@ -404,9 +419,9 @@ async fn setups(db: &impl ConnectionTrait) -> Result<Vec<AiSetup>, Error> {
     let rows = db
         .query_all_raw(statement(
             &format!(
-                "SELECT p.account_id, s.revision, s.read_revision, s.problem, s.after_loss,
-                   s.after_drop, COALESCE(s.name_wanted, false) AS name_wanted,
-                   COALESCE(s.names, '[]')::text AS names, s.colours, COALESCE(s.card_sets, '[]')::text AS card_sets,
+                "SELECT p.account_id, s.revision, s.read_revision, s.problem, x.after_loss,
+                   x.after_drop, COALESCE(n.wanted, false) AS name_wanted,
+                   COALESCE(n.ideas, '[]')::text AS names, s.colours, COALESCE(s.card_sets, '[]')::text AS card_sets,
                    COALESCE(s.forbidden, '[]')::text AS forbidden,
                    floor(extract(epoch FROM s.read_at))::bigint AS read_at,
                    (SELECT CASE WHEN g.body IS NULL THEN NULL ELSE g.version END
@@ -414,6 +429,8 @@ async fn setups(db: &impl ConnectionTrait) -> Result<Vec<AiSetup>, Error> {
                       ORDER BY g.version DESC LIMIT 1) AS guidance
                  FROM central_identity.ai_players p
                  LEFT JOIN central_identity.ai_setups s ON s.account_id = p.account_id
+                 LEFT JOIN central_identity.ai_exchange_rules x ON x.account_id = p.account_id
+                 LEFT JOIN central_identity.ai_names n ON n.account_id = p.account_id
                  ORDER BY p.set_at, p.account_id LIMIT {}",
                 central_api::admin::AI_PLAYERS
             ),

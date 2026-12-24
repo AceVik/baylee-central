@@ -167,9 +167,9 @@ pub(super) async fn names(
     }
     let wanted = db
         .query_one_raw(statement(
-            "SELECT 1 AS one FROM central_identity.ai_setups s
-             JOIN central_identity.ai_players p ON p.account_id = s.account_id
-             WHERE s.account_id = $1 AND s.name_wanted AND p.kind = 'model'",
+            "SELECT 1 AS one FROM central_identity.ai_names n
+             JOIN central_identity.ai_players p ON p.account_id = n.account_id
+             WHERE n.account_id = $1 AND n.wanted AND p.kind = 'model'",
             vec![me.into()],
         ))
         .await
@@ -202,7 +202,7 @@ pub(super) async fn names(
         ideas.push(kept(name, said));
     }
     db.execute_raw(statement(
-        "UPDATE central_identity.ai_setups SET name_wanted = false, names = $2::jsonb
+        "UPDATE central_identity.ai_names SET wanted = false, ideas = $2::jsonb
          WHERE account_id = $1",
         vec![me.into(), json(&ideas)?.into()],
     ))
