@@ -1,14 +1,24 @@
-# Ranked leagues, divisions, tracks, and Challenge, Tower, and Echoes badges.
+# Ranked leagues and divisions, and the awards of every section.
 
-badges-title = Insignias y logros
-badges-empty = Aún no hay insignias desbloqueadas.
+badges-title = Distinciones
+badges-empty = Aún no hay nada aquí.
 badges-tab-ranked = Clasificatoria
-badges-tab-challenges = Comunidad, tareas, Torre y Ecos
+badges-tab-challenges = Retos
+badges-tab-tower = Torre
+badges-tab-advent = Adviento
+badges-tab-community = Comunidad
 badges-peak-award = Máximo de temporada
 badges-season-award = Cierre de temporada
 badges-player-track = Jugador
 badges-deck-track = Mazo
 badges-locked = Bloqueada
+badges-of = { $earned } de { $total }
+badges-season = Esta temporada
+badges-earlier-season = una temporada anterior
+badges-next = { $metal } con { $n }.
+badges-top = Nivel más alto.
+badges-not-yet = Aún sin conseguir.
+badges-see = Ver tus distinciones
 rank-league-unranked = Sin clasificar
 rank-league-paper = Papel
 rank-league-wood = Madera
@@ -30,16 +40,40 @@ badge-daily = Jugador diario
 badge-weekly = Vencedor semanal
 badge-tactician = Estratega
 badge-first-try = Al primer intento
-badge-regular = Habitual
+badge-regular = Visitante habitual
 badge-tower-pathfinder = Explorador
 badge-tower-summit = Cima
 badge-tower-unbroken = Inquebrantable
 badge-echoes-victories = Victorias de eco
 badge-echoes-ascents = Ascensos de eco
-badge-echoes-unbroken = Ecos inquebrantables
+badge-echoes-unbroken = Ecos impecables
+badge-advent = Adviento
 badge-recruiter = Reclutador
-badge-bug-hunter = Bughunter
+badge-bug-hunter = Bug Hunter
 badge-bug-hunter-total = { $n ->
     [one] { $n } informe de error enviado
    *[other] { $n } informes de errores enviados
 }
+badge-bug-hunter-count = { $n ->
+    [one] { $n } informe
+   *[other] { $n } informes
+}
+
+# What an award counts and how it is earned: its hover and focus text.
+how-standing = Rango en la temporada en curso, { $format }. Diez partidas clasificatorias dan el primero.
+how-deck-standing = Rango del mejor mazo de la temporada en curso, { $format }. Diez partidas clasificatorias con un mazo dan el primero.
+how-peak = Rango más alto alcanzado en { $season }, { $format }.
+how-finish = Rango al final de { $season }, { $format }.
+how-daily = Tareas diarias resueltas: { $n }.
+how-weekly = Tareas semanales resueltas: { $n }.
+how-tactician = Tareas resueltas dentro del objetivo de turnos: { $n }.
+how-first-try = Tareas resueltas al primer intento y sin pistas: { $n }.
+how-regular = Semanas con una tarea semanal o tres diarias resueltas: { $n }.
+how-echoes-victories = Duelos ganados en Tower Echoes: { $n }.
+how-echoes-ascents = Expediciones de Ecos con ocho victorias: { $n }.
+how-echoes-unbroken = Expediciones de Ecos sin derrota: { $n }.
+how-tower-pathfinder = Pisos de la Torre superados: { $n }.
+how-tower-summit = Torres semanales coronadas: { $n }.
+how-tower-unbroken = Torres semanales coronadas sin derrota: { $n }.
+how-advent = Las 24 puertas de un calendario de Adviento abiertas antes de que se cierren tras el 6 de enero.
+how-recruiter = Amigos que se unieron por una invitación personal: { $n }.

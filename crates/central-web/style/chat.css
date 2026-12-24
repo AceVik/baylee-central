@@ -2217,7 +2217,6 @@
   .preview-card-plinth,
   .pill-button,
   .mention-print-select,
-  .preview-ranked-item,
   .action-menu-popover {
     border: 1px solid CanvasText;
   }
@@ -2909,129 +2908,6 @@
   gap: var(--space-3);
 }
 
-.preview-badges-wrap {
-  display: grid;
-  gap: var(--space-2);
-}
-
-.preview-ranked-hero {
-  display: grid;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  border: var(--hairline) solid color-mix(in srgb, var(--gold) 44%, var(--edge));
-  border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--gold) 8%, var(--bg-alt));
-}
-
-.preview-ranked-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-1);
-}
-
-.preview-ranked-kicker {
-  color: var(--gold);
-  font-size: var(--text-xs);
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-}
-
-.preview-ranked-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(4.9rem, 1fr));
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.preview-ranked-item {
-  display: grid;
-  justify-items: center;
-  align-content: start;
-  gap: 0.12rem;
-  padding: var(--space-2) 0.35rem;
-  border: var(--hairline) solid var(--edge-soft);
-  border-radius: var(--radius-sm);
-  background: var(--panel-solid);
-  text-align: center;
-}
-
-.preview-ranked-art {
-  inline-size: 4rem;
-  block-size: 4rem;
-}
-
-@media (min-width: 40rem) {
-  .preview-ranked-art {
-    inline-size: 4.35rem;
-    block-size: 4.35rem;
-  }
-}
-
-.preview-ranked-art canvas {
-  display: block;
-  inline-size: 100%;
-  block-size: 100%;
-  filter: drop-shadow(0 4px 10px color-mix(in srgb, #000 35%, transparent));
-}
-
-.preview-ranked-title {
-  color: var(--title);
-  font-size: var(--text-xs);
-  font-weight: 700;
-  line-height: 1.25;
-}
-
-.preview-ranked-format {
-  color: var(--ink-soft);
-  font-size: 0.7rem;
-  font-weight: 600;
-}
-
-.preview-ranked-elo {
-  color: var(--gold);
-  font-size: 0.7rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.preview-ranked-record {
-  color: var(--ink-faint);
-  font-size: 0.68rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.preview-trophies {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.preview-trophy-item {
-  display: grid;
-  place-items: center;
-  inline-size: 2.25rem;
-  block-size: 2.25rem;
-  aspect-ratio: 1;
-  overflow: hidden;
-  border: var(--hairline) solid var(--edge-soft);
-  border-radius: var(--radius-sm);
-  background: var(--bg-alt);
-}
-
-.preview-trophy-item canvas {
-  display: block;
-  inline-size: 100%;
-  block-size: 100%;
-}
-
 .preview-user-stats {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -3717,7 +3593,7 @@
 .invite-medal-bar {
   max-inline-size: none;
   margin: 0;
-  --badge-accent: var(--medal-accent, var(--gold));
+  --metal: var(--medal-accent, var(--gold));
 }
 
 .invite-medal-foot {

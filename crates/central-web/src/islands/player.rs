@@ -1,7 +1,7 @@
 //! Clean-URL public player showcase island (`/{lang}/player/{Name}-{tag}`).
 
-use central_api::profile::{PublicProfile, tag_text};
-use central_api::ranked::Track;
+use central_api::awards::PlayerAwards;
+use central_api::profile::tag_text;
 use leptos::prelude::*;
 
 use crate::words::{self, Lang};
@@ -9,7 +9,7 @@ use crate::words::{self, Lang};
 #[cfg(target_arch = "wasm32")]
 use super::central;
 use super::ui::ai_badge::ai_badge;
-use super::ui::badges::{badge_wall, rank_title};
+use super::ui::awards::{awards, figures, season};
 use super::ui::copy_handle::handle_with_copy;
 use super::ui::rank_avatar::{AvatarSize, ai_avatar, rank_avatar};
 
@@ -38,7 +38,7 @@ fn percent_decode(input: &str) -> String {
 }
 
 /// Converts a clean URL slug (`Name-0001` or `Name%20Two-0001`) into
-/// `Name#0001` suitable for `Request::PublicProfile`.
+/// `Name#0001` suitable for `Request::PlayerAwards`.
 #[cfg_attr(all(not(target_arch = "wasm32"), not(test)), allow(dead_code))]
 #[must_use]
 pub fn handle_from_path(pathname: &str) -> Option<String> {
@@ -57,8 +57,8 @@ pub fn handle_from_path(pathname: &str) -> Option<String> {
 
 /// Their picture, framed by their best rank: an AI account's is the mark of
 /// an AI, never a person's initials.
-fn face(profile: &PublicProfile, seed: &str) -> AnyView {
-    let best = profile.badges.best_rank;
+fn face(profile: &PlayerAwards, seed: &str) -> AnyView {
+    let best = profile.awards.best_rank;
     if profile.ai.is_some() {
         return ai_avatar(seed, best, AvatarSize::Large);
     }
@@ -67,55 +67,13 @@ fn face(profile: &PublicProfile, seed: &str) -> AnyView {
     rank_avatar(name, seed, picture, best, AvatarSize::Large)
 }
 
-fn player_card(lang: Lang, profile: PublicProfile) -> AnyView {
+fn player_card(lang: Lang, profile: PlayerAwards) -> AnyView {
     let tag_hex = tag_text(profile.tag);
     let seed = format!("{}#{tag_hex}", profile.display_name);
-    let career_games: u32 = profile
-        .badges
-        .ranked_standings
-        .iter()
-        .filter(|s| s.track == Track::Player)
-        .map(|s| s.career.games)
-        .sum();
-    let career_wins: u32 = profile
-        .badges
-        .ranked_standings
-        .iter()
-        .filter(|s| s.track == Track::Player)
-        .map(|s| s.career.wins)
-        .sum();
-    let unlocked = profile.badges.ranked_standings.len()
-        + profile.badges.ranked_awards.len()
-        + profile
-            .badges
-            .challenge_badges
-            .iter()
-            .filter(|b| b.tier.is_some())
-            .count()
-        + profile
-            .badges
-            .tower_badges
-            .iter()
-            .filter(|b| b.tier.is_some())
-            .count()
-        + profile
-            .badges
-            .echoes_badges
-            .iter()
-            .filter(|b| b.tier.is_some())
-            .count()
-        + profile
-            .badges
-            .social_badges
-            .iter()
-            .filter(|b| b.tier.is_some())
-            .count();
-    let best_rank = profile.badges.best_rank.map_or_else(
-        || words::rank_league_unranked(lang).to_owned(),
-        |r| rank_title(lang, r),
-    );
     let picture = face(&profile, &seed);
-    let wall = badge_wall(lang, &profile.badges);
+    let wall = awards(lang, &profile.awards);
+    let stats = figures(lang, Some(&profile.awards));
+    let season = season(lang, &profile.awards);
     // an AI account is never shown without its label (docs/ai-players.md §6)
     let ai = profile.ai.as_ref().map(|badge| {
         view! {
@@ -135,29 +93,10 @@ fn player_card(lang: Lang, profile: PublicProfile) -> AnyView {
                         {ai}
                     </div>
                 </div>
-                <dl class="overview-stats">
-                    <div>
-                        <dt>{words::player_best_rank(lang)}</dt>
-                        <dd>{best_rank}</dd>
-                    </div>
-                    <div>
-                        <dt>{words::player_career_games(lang)}</dt>
-                        <dd translate="no">{career_games.to_string()}</dd>
-                    </div>
-                    <div>
-                        <dt>{words::player_career_wins(lang)}</dt>
-                        <dd translate="no">{career_wins.to_string()}</dd>
-                    </div>
-                    <div>
-                        <dt>{words::player_badges_count(lang)}</dt>
-                        <dd translate="no">{unlocked.to_string()}</dd>
-                    </div>
-                </dl>
+                {stats}
+                {season}
             </section>
-            <section class="card">
-                <h2>{words::badges_title(lang)}</h2>
-                {wall}
-            </section>
+            {wall}
         </div>
     }
     .into_any()
@@ -166,7 +105,7 @@ fn player_card(lang: Lang, profile: PublicProfile) -> AnyView {
 /// Public player profile showcase mounted on `/{lang}/player/{Name}-{tag}`.
 #[island]
 pub fn PlayerProfile(lang: Lang) -> impl IntoView {
-    let state = RwSignal::new(None::<Option<PublicProfile>>);
+    let state = RwSignal::new(None::<Option<PlayerAwards>>);
 
     #[cfg(target_arch = "wasm32")]
     Effect::new(move |_| {
@@ -178,7 +117,7 @@ pub fn PlayerProfile(lang: Lang) -> impl IntoView {
             return;
         };
         leptos::task::spawn_local(async move {
-            let loaded = central::public_profile(&handle).await.ok();
+            let loaded = central::player_awards(&handle).await.ok();
             state.set(Some(loaded));
         });
     });
@@ -224,16 +163,16 @@ mod tests {
     /// person's shows none.
     #[test]
     fn an_ai_player_s_profile_carries_its_label() {
-        use central_api::profile::PublicBadges;
+        use central_api::awards::Awards;
         use central_api::ranked::ai::{AiBadge, AiKind};
-        let person = PublicProfile {
+        let person = PlayerAwards {
             display_name: "Erika".into(),
             tag: 0x1a2b,
             picture: None,
-            badges: PublicBadges::default(),
+            awards: Awards::default(),
             ai: None,
         };
-        let ai = PublicProfile {
+        let ai = PlayerAwards {
             display_name: "KI-Haus-Expert".into(),
             ai: Some(AiBadge {
                 kind: AiKind::House,

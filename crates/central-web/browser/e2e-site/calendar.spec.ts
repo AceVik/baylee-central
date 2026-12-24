@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { schemes, targets } from "./check.ts";
+import { NO_AWARDS } from "./awards.ts";
 
 // The site's calendar (crates/central-web/src/islands/ui/datepicker.rs) in a
 // real browser, as the profile's birth date opens it: a head that holds its
@@ -32,14 +33,8 @@ async function open(page: Page, path = "/en/account/profile") {
         return json({ result: "my_picture", picture: null, notice: null, block: null });
       case "profile_details":
         return json({ result: "profile_details", details: { first_name: null, last_name: null, birth_date: null, public_profile: false } });
-      case "own_badges":
-        return json({
-          result: "own_badges",
-          badges: {
-            ranked_season: null, ranked_standings: [], ranked_awards: [], best_rank: null, challenge_badges: [], tower_badges: [], echoes_badges: [],
-            social_badges: [],
-          },
-        });
+      case "own_awards":
+        return json({ result: "own_awards", awards: NO_AWARDS });
       default:
         return route.fulfill({ status: 401, body: "rejected\n" });
     }

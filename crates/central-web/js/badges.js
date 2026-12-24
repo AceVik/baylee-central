@@ -62,6 +62,7 @@ const INSIGNIA_MOTIFS = {
     echoes_ascents: [9, [0.32, 0.86, 0.77]],
     echoes_unbroken: [10, [0.72, 0.58, 1.0]],
     recruiter: [11, [0.24, 0.88, 0.72]],
+    advent: [12, [0.86, 0.14, 0.22]],
 };
 const ROMAN = ["", "i", "ii", "iii", "iv"];
 const MAX_SLOTS = 128;
@@ -428,6 +429,25 @@ fn emblem(p: vec2<f32>, kind: f32, aa: f32) -> f32 {
     );
     return max(ring, max(shaft, head));
   }
+  if (kind > 11.5) {
+    // Advent: an arched door ajar on its sill, a star in the opening.
+    let arch = min(
+      max(abs(p.x) - 0.15, abs(p.y - 0.07) - 0.15),
+      length(p - vec2<f32>(0.0, -0.08)) - 0.15
+    );
+    let frame = iStroke(arch, 0.017, aa) * iFill(p.y - 0.22, aa);
+    let sill = iStroke(iSegment(p, vec2<f32>(-0.19, 0.22), vec2<f32>(0.19, 0.22)), 0.014, aa);
+    let lx = p.x + 0.15;
+    let leafShape = max(max(-lx, lx - 0.13), max(-0.10 + lx * 0.42 - p.y, p.y - 0.22 + lx * 0.27));
+    let knob = iFill(length(p - vec2<f32>(-0.05, 0.07)) - 0.016, aa);
+    let leaf = iFill(leafShape, aa) * (1.0 - knob);
+    let c = p - vec2<f32>(0.065, -0.03);
+    let star = max(
+      iFill(iDiamond(c, vec2<f32>(0.035, 0.10)), aa),
+      iFill(iDiamond(c, vec2<f32>(0.075, 0.035)), aa)
+    );
+    return max(max(frame, sill), max(leaf, star));
+  }
   if (kind > 10.5) {
     let leftNode = length(p - vec2<f32>(-0.17, 0.04));
     let rightNode = length(p - vec2<f32>(0.17, 0.04));
@@ -520,7 +540,9 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
   let edge = iStroke(r - 0.51, 0.028, aa);
   let bevel = iStroke(r - 0.465, 0.012, aa);
   let inset = iFill(r - 0.44, aa);
-  let engraving = iStroke(r - 0.399, 0.005, aa);
+  // The engraved ring; the Advent medal's is 24 ticks, one for every door.
+  let ticks = iStroke(r - 0.40, 0.015, aa) * iStroke(sin(a * 12.0), 0.30, aa * 12.0);
+  let engraving = select(iStroke(r - 0.399, 0.005, aa), ticks, uMotif > 11.5);
   let light = clamp(0.56 - p.y * 0.42 - p.x * 0.24, 0.18, 1.0);
 
   var color = metal * light * 0.44;
@@ -973,6 +995,25 @@ float emblem(vec2 p, float kind, float aa) {
     );
     return max(ring, max(shaft, head));
   }
+  if (kind > 11.5) {
+    // Advent: an arched door ajar on its sill, a star in the opening.
+    float arch = min(
+      max(abs(p.x) - 0.15, abs(p.y - 0.07) - 0.15),
+      length(p - vec2(0.0, -0.08)) - 0.15
+    );
+    float frame = stroke(arch, 0.017, aa) * fill(p.y - 0.22, aa);
+    float sill = stroke(segment(p, vec2(-0.19, 0.22), vec2(0.19, 0.22)), 0.014, aa);
+    float lx = p.x + 0.15;
+    float leafShape = max(max(-lx, lx - 0.13), max(-0.10 + lx * 0.42 - p.y, p.y - 0.22 + lx * 0.27));
+    float knob = fill(length(p - vec2(-0.05, 0.07)) - 0.016, aa);
+    float leaf = fill(leafShape, aa) * (1.0 - knob);
+    vec2 c = p - vec2(0.065, -0.03);
+    float star = max(
+      fill(diamond(c, vec2(0.035, 0.10)), aa),
+      fill(diamond(c, vec2(0.075, 0.035)), aa)
+    );
+    return max(max(frame, sill), max(leaf, star));
+  }
   if (kind > 10.5) {
     float leftNode = length(p - vec2(-0.17, 0.04));
     float rightNode = length(p - vec2(0.17, 0.04));
@@ -1060,7 +1101,9 @@ void main() {
   float edge = stroke(r - 0.51, 0.028, aa);
   float bevel = stroke(r - 0.465, 0.012, aa);
   float inset = fill(r - 0.44, aa);
-  float engraving = stroke(r - 0.399, 0.005, aa);
+  // The engraved ring; the Advent medal's is 24 ticks, one for every door.
+  float ticks = stroke(r - 0.40, 0.015, aa) * stroke(sin(a * 12.0), 0.30, aa * 12.0);
+  float engraving = uMotif > 11.5 ? ticks : stroke(r - 0.399, 0.005, aa);
   float light = clamp(0.56 - p.y * 0.42 - p.x * 0.24, 0.18, 1.0);
 
   vec3 color = metal * light * 0.44;

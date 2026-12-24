@@ -39,14 +39,55 @@ pub fn eye(lang: Lang, shown: RwSignal<bool>, field: &'static str) -> impl IntoV
 /// description (`aria-describedby`), so a reader hears them with the field
 /// and need not open anything. Inside a field (`.inset`) it stands at the
 /// field's end; beside a label, a legend or a heading it follows them.
-///
-/// Words closed while the pointer still rests on the question mark or the
-/// focus is still its own (Escape hands it back) stay closed: the browser's
-/// interest would open them again a moment later, so it is declined until
-/// the pointer leaves or the focus goes. A click or Enter still opens them.
 pub fn help(lang: Lang, id: String, label: &str, text: impl IntoView + 'static) -> AnyView {
-    let named = format!("{} – {label}", words::cards_help(lang));
+    explained(
+        Explained {
+            id,
+            class: "tip field-tip",
+            words: "tip-body field-tip-body",
+            named: Some(format!("{} – {label}", words::cards_help(lang))),
+            describes: None,
+            follows: false,
+        },
+        glyph::glyph(glyph::CIRCLE_HELP),
+        text,
+    )
+}
+
+/// How a control and the words that explain it are drawn ([`explained`]).
+pub struct Explained {
+    /// The words' own id.
+    pub id: String,
+    /// The button's class.
+    pub class: &'static str,
+    /// The words' class.
+    pub words: &'static str,
+    /// The button's name, where its face has no words.
+    pub named: Option<String>,
+    /// The id of the part of the words that describes the button itself.
+    pub describes: Option<String>,
+    /// Whether a resting pointer and the keyboard's focus open the words also
+    /// where the browser has no interest invokers. The style sheet then has
+    /// to name the anchor: a popover a script opens has none of its own.
+    pub follows: bool,
+}
+
+/// A button that opens the words about it in a popover: on a click and the
+/// keyboard everywhere, and under a resting pointer or the keyboard's focus
+/// where the browser has interest invokers ([`Explained::follows`] has the
+/// others follow). Escape and a tap elsewhere close it.
+///
+/// Words closed while the pointer still rests on the button or the focus is
+/// still its own (Escape hands it back) stay closed: the browser's interest
+/// would open them again a moment later, so it is declined until the pointer
+/// leaves or the focus goes. A click or Enter still opens them.
+pub fn explained(
+    of: Explained,
+    face: impl IntoView + 'static,
+    text: impl IntoView + 'static,
+) -> AnyView {
     let button = NodeRef::<leptos::html::Button>::new();
+    let note = NodeRef::<leptos::html::Span>::new();
     let quiet = StoredValue::new(false);
     let still = move || {
         button.get_untracked().is_some_and(|button| {
@@ -65,16 +106,84 @@ pub fn help(lang: Lang, id: String, label: &str, text: impl IntoView + 'static) 
             ev.prevent_default();
         }
     };
-    let away = move || quiet.set_value(false);
+    let follows = of.follows;
+    let open = move || {
+        if follows && !quiet.get_value() && !has_interest(button) {
+            show(note, true);
+        }
+    };
+    let away = move || {
+        quiet.set_value(false);
+        if follows && !has_interest(button) {
+            leave(button, note);
+        }
+    };
+    let id = of.id;
     view! {
-        <button type="button" class="tip field-tip" node_ref=button popovertarget=id.clone() {..custom_attribute("interestfor", id.clone())}
-            aria-label=named on:blur=move |_| away() on:pointerleave=move |_| away()>
-            {glyph::glyph(glyph::CIRCLE_HELP)}
+        <button type="button" class=of.class node_ref=button popovertarget=id.clone() {..custom_attribute("interestfor", id.clone())}
+            aria-label=of.named aria-describedby=of.describes
+            on:pointerenter=move |ev| if ev.pointer_type() == "mouse" { open() }
+            on:focus=move |_| if button.get_untracked().is_some_and(|b| b.matches(":focus-visible").unwrap_or(false)) { open() }
+            on:blur=move |_| away() on:pointerleave=move |_| away()>
+            {face}
         </button>
-        <span id=id class="tip-body field-tip-body" popover="auto" role="note"
-            {..event::on(leptos::ev::Custom::new("interest"), interest)} on:beforetoggle=toggling>{text}</span>
+        <span id=id class=of.words node_ref=note popover="auto" role="note"
+            {..event::on(leptos::ev::Custom::new("interest"), interest)} on:beforetoggle=toggling
+            on:pointerleave=move |_| away()>{text}</span>
     }
     .into_any()
+}
+
+/// Whether the browser itself opens a popover on interest (`interestfor`).
+fn has_interest(button: NodeRef<leptos::html::Button>) -> bool {
+    #[cfg(target_arch = "wasm32")]
+    {
+        button.get_untracked().is_some_and(|button| {
+            js_sys::Reflect::has(
+                &button,
+                &wasm_bindgen::JsValue::from_str("interestForElement"),
+            )
+            .unwrap_or(false)
+        })
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let _ = button;
+        true
+    }
+}
+
+/// Shows or hides the words; showing shown ones, or hiding hidden ones, is
+/// what the browser refuses and nothing here.
+fn show(note: NodeRef<leptos::html::Span>, shown: bool) {
+    #[cfg(target_arch = "wasm32")]
+    if let Some(note) = note.get_untracked() {
+        let _ = if shown {
+            note.show_popover()
+        } else {
+            note.hide_popover()
+        };
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    let _ = (note, shown);
+}
+
+/// Hides the words a moment after the pointer or the focus went, unless it
+/// is on them (they can be read and selected) or back on the button.
+fn leave(button: NodeRef<leptos::html::Button>, note: NodeRef<leptos::html::Span>) {
+    let _ = set_timeout(
+        move || {
+            let on = |node: Option<leptos::web_sys::Element>, what: &str| {
+                node.is_some_and(|node| node.matches(what).unwrap_or(false))
+            };
+            let face = || button.get_untracked().map(|b| (*b).clone().into());
+            let words = note.get_untracked().map(|n| (*n).clone().into());
+            if !(on(words, ":hover") || on(face(), ":hover") || on(face(), ":focus-visible")) {
+                show(note, false);
+            }
+        },
+        std::time::Duration::from_millis(200),
+    );
 }
 
 /// What a labelled field is, apart from what it holds.

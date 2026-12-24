@@ -1,0 +1,124 @@
+import { expect, type Locator, type Page, test } from "@playwright/test";
+
+import { AWARDS } from "./awards.ts";
+import { narrow, onlyDesktop, schemes, targets, watch } from "./check.ts";
+
+// What a player has earned: one view with one order on the account's
+// overview and on the public player page, and what an award counts under a
+// pointer, the keyboard's focus and a finger (`islands/ui/awards.rs`).
+
+const OWN = "/en/account";
+const PUBLIC = "/en/player/Erika-1a2b";
+
+/** Central, for a signed-in Erika whose public page everybody can open. */
+async function open(page: Page, path: string): Promise<void> {
+  await page.addInitScript(() => localStorage.setItem("baylee-central-session", JSON.stringify({ expiresAt: 4_102_444_800 })));
+  await page.route("**/api/v1", (route) => {
+    const body = JSON.parse(route.request().postData() ?? "{}");
+    const json = (value: unknown) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(value) });
+    switch (body.operation) {
+      case "account_summary":
+        return json({
+          result: "account_summary", identity: { account: Array(16).fill(3), epoch: 1 }, username: "erika", display_name: "Erika", tag: 0x1a2b,
+          source: "registered", recovery: true, admin: false, signed_in_at: 1_794_000_000, expires_at: 4_102_444_800,
+        });
+      case "own_awards":
+        return json({ result: "own_awards", awards: AWARDS });
+      case "player_awards":
+        expect(body.handle).toBe("Erika#1A2B");
+        return json({ result: "player_awards", player: { display_name: "Erika", tag: 0x1a2b, picture: null, ai: null, awards: AWARDS } });
+      default:
+        return route.fulfill({ status: 401, body: "rejected\n" });
+    }
+  });
+  await page.goto(path);
+  await expect(page.locator("html")).toHaveAttribute("data-islands", "ready");
+  await expect(page.locator(".awards .award").first()).toBeVisible();
+}
+
+const group = (page: Page, slug: string) => page.locator(`.award-group[data-group="${slug}"]`);
+const names = (of: Locator) => of.locator(".award-face .award-name").allTextContents();
+
+for (const path of [OWN, PUBLIC]) {
+  test(`${path} shows every award in one order`, async ({ page, baseURL }) => {
+    const problems = watch(page, baseURL ?? "");
+    await open(page, path);
+    await expect(page.locator(".award-season .award-note")).toHaveText("Winter 2026");
+    expect(await names(page.locator(".award-season"))).toEqual(["Gold II", "Silver I", "Unranked"]);
+    await expect(page.locator(".awards .award-head h3")).toHaveText(["Ranked", "Challenges", "Tower", "Advent", "Community"]);
+    await expect(page.locator(".awards .award-note")).toHaveText(["3", "4 of 5", "4 of 6", "1 of 1", "1 of 2"]);
+    expect(await names(group(page, "ranked"))).toEqual(["Platinum IV", "Gold I", "Silver III"]);
+    expect(await names(group(page, "challenges"))).toEqual(["Weekly", "Daily", "Tactician", "Regular", "First try"]);
+    expect(await names(group(page, "tower"))).toEqual([
+      "Pathfinder", "Echo victories", "Echo ascents", "Summit", "Flawless echoes", "Unbroken",
+    ]);
+    expect(await names(group(page, "community"))).toEqual(["Bug Hunter", "Recruiter"]);
+    // what is still ahead stands last in its section, and quietly
+    await expect(group(page, "tower").locator(".is-ahead")).toHaveCount(2);
+    await expect(group(page, "tower").locator(".award").last()).toHaveClass(/is-ahead/);
+    const advent = group(page, "advent").locator(".award");
+    await expect(advent.locator(".award-line")).toHaveText("Silver");
+    await expect(advent.locator(".award-figure")).toHaveText("2 / 3");
+    await expect(advent.locator("canvas[data-rank-motif='advent']")).toBeVisible();
+    expect(await targets(page)).toEqual([]);
+    expect(await schemes(page)).toEqual([]);
+    expect(problems).toEqual([]);
+  });
+}
+
+test("a pointer, the keyboard and a finger all open what an award counts", async ({ page, hasTouch }) => {
+  await open(page, PUBLIC);
+  const tile = group(page, "advent").locator(".award");
+  const face = tile.locator(".award-face");
+  const words = tile.locator(".award-about");
+  await expect(words).toBeHidden();
+  await expect(face).toHaveAccessibleDescription("All 24 doors of an Advent calendar opened, before they close on 6 January.");
+  if (hasTouch) {
+    await face.tap();
+  } else {
+    await face.hover();
+  }
+  await expect(words).toBeVisible();
+  await expect(words).toContainText("Advent · Silver");
+  await expect(words.locator(".award-next")).toHaveText("Gold at 3.");
+  // the words stand at their tile and inside the window
+  const at = await face.boundingBox();
+  const box = await words.boundingBox();
+  const width = page.viewportSize()?.width ?? 0;
+  if (!at || !box) throw new Error("no box");
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(width);
+  const gap = box.y >= at.y + at.height ? box.y - at.y - at.height : at.y - box.y - box.height;
+  expect(Math.abs(gap)).toBeLessThanOrEqual(12);
+  await page.keyboard.press("Escape");
+  await expect(words).toBeHidden();
+  if (hasTouch) return;
+  await page.mouse.move(0, 0);
+  // the keyboard: from the tile before it
+  await group(page, "tower").locator(".award-face").last().focus();
+  await page.keyboard.press("Tab");
+  await expect(face).toBeFocused();
+  await expect(words).toBeVisible();
+  // one hint at a time
+  await page.keyboard.press("Tab");
+  await expect(words).toBeHidden();
+  const beetle = group(page, "community").locator(".award").first();
+  await expect(beetle.locator(".award-about")).toBeVisible();
+  await expect(beetle.locator(".award-how")).toHaveText("12 bug reports submitted");
+});
+
+test("no award is cut in any language or width", async ({ page }, info) => {
+  onlyDesktop(info, "it sets its own window sizes");
+  test.setTimeout(120_000);
+  for (const lang of ["en", "de", "ru", "fr", "pt-br", "ja"]) {
+    await open(page, `/${lang}/player/Erika-1a2b`);
+    for (const width of [320, 412, 768, 1024, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      expect(await narrow(page), `${lang} at ${width}`).toBe(0);
+      const cut = await page.locator(".award-face, .award-face .award-name, .award-head").evaluateAll((all) =>
+        all.filter((one) => one.scrollWidth > one.clientWidth + 1 && getComputedStyle(one).display !== "inline").map((one) => one.textContent),
+      );
+      expect(cut, `${lang} at ${width}`).toEqual([]);
+    }
+  }
+});
