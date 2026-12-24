@@ -31,7 +31,7 @@ use crate::fail::{Fail, OrFail, Result};
 use crate::{process, random, wasm, workspace};
 
 /// The stylesheets, in the order they are joined.
-pub const STYLES: [&str; 20] = [
+pub const STYLES: [&str; 21] = [
     "tokens.css",
     "base.css",
     "buttons.css",
@@ -41,6 +41,7 @@ pub const STYLES: [&str; 20] = [
     "hero.css",
     "pages.css",
     "awards.css",
+    "games.css",
     "home.css",
     "gateways.css",
     "ranked.css",

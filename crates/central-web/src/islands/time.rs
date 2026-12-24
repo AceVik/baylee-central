@@ -65,7 +65,6 @@ pub fn weekday_monday0(year: i32, month: u8, day: u8) -> u8 {
 
 /// Format an ISO date string (`YYYY-MM-DD`) in `lang`.
 #[must_use]
-#[cfg_attr(not(any(test, feature = "admin")), allow(dead_code))]
 pub fn format_date_locale(lang: Lang, iso: &str) -> String {
     #[cfg(target_arch = "wasm32")]
     if let Some((y, m, d)) = parse_iso_date(iso)
@@ -203,7 +202,6 @@ fn intl_format_iso_datetime(lang: Lang, raw: &str) -> Option<String> {
 }
 
 #[cfg(target_arch = "wasm32")]
-#[cfg_attr(not(any(test, feature = "admin")), allow(dead_code))]
 fn intl_format_ymd(lang: Lang, year: i32, month: u8, day: u8) -> Option<String> {
     use wasm_bindgen::{JsCast, JsValue};
 

@@ -330,6 +330,15 @@ Each lives in one stylesheet named after it and one component under
   in the running season, whose best is the ring around the picture; the
   Ranked section holds only what stays after a season. The account's profile
   page has the form alone and a link to the overview.
+- **Ranked games** (`games.css`, `islands/ui/games.rs`): the last card of the
+  public player page, because it is the one that grows. A game is one row:
+  the result as a pill in words, the opponent over format and season, the
+  day, and the Elo change over the Elo after it. By the width of the card the
+  row becomes two lines: opponent and Elo, then result and day. An opponent
+  Central does not name reads "A player", in italics and without a link, and
+  only then a line under the title says why. "Show more" puts the next page
+  below and moves the focus to its first game; a page that failed keeps the
+  games shown, says so and offers to try again.
 - **Tables** (`tables.css`): for administration only. Header row in the
   interface face, tabular figures, row hover, the first column the thing's
   name (in the heading's ink, underlined under the pointer), the last column

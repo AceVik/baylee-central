@@ -1,0 +1,141 @@
+/* A player's ranked games (`islands/ui/games.rs`) on their public page: one
+   row a game, in two lines where the page is narrow. */
+
+.games {
+  container: games / inline-size;
+}
+
+.games > h2 {
+  margin: 0;
+  font-size: var(--text-lg);
+}
+
+.games > .meta {
+  margin: var(--space-2) 0 0;
+}
+
+.game-rows {
+  display: grid;
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.game-rows:empty {
+  display: none;
+}
+
+.game-row {
+  display: grid;
+  grid-template-areas: "who who elo" "result day day";
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  padding-block: var(--space-3);
+  border-block-end: var(--hairline) solid var(--edge-soft);
+}
+
+.game-result {
+  grid-area: result;
+  justify-self: start;
+}
+
+.game-who {
+  display: grid;
+  grid-area: who;
+  gap: 0.15rem;
+  min-inline-size: 0;
+}
+
+.game-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem var(--space-2);
+  min-inline-size: 0;
+}
+
+/* one line, the name cut before the tag as on the boards; an AI's label
+   takes a line of its own where both do not fit */
+.game-name .handle-link {
+  flex-wrap: nowrap;
+  max-inline-size: 100%;
+  overflow: hidden;
+}
+
+.game-name .handle-link bdi {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.game-unnamed {
+  color: var(--ink-soft);
+  font-style: italic;
+}
+
+.game-sub,
+.game-day {
+  color: var(--ink-faint);
+  font: 500 var(--text-sm) / 1.3 var(--sans);
+}
+
+.game-day {
+  grid-area: day;
+  text-align: end;
+}
+
+.game-elo {
+  display: grid;
+  grid-area: elo;
+  justify-items: end;
+  gap: 0.15rem;
+  font-family: var(--sans);
+  white-space: nowrap;
+}
+
+.game-change {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.game-after {
+  color: var(--ink-faint);
+  font-size: var(--text-sm);
+}
+
+.game-after strong {
+  color: var(--violet);
+}
+
+.game-foot {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  margin-block-start: var(--space-4);
+}
+
+.game-foot .meta {
+  margin: 0;
+}
+
+.game-foot .button[aria-disabled="true"] {
+  opacity: 0.55;
+}
+
+/* One line a game: every row takes the list's columns, so results, days and
+   ratings stand under each other in every language. */
+@supports (grid-template-columns: subgrid) {
+  @container games (min-width: 40rem) {
+    .game-rows {
+      grid-template-columns: auto minmax(0, 1fr) auto auto;
+      column-gap: var(--space-5);
+    }
+
+    .game-row {
+      grid-column: 1 / -1;
+      grid-template-areas: "result who day elo";
+      grid-template-columns: subgrid;
+    }
+  }
+}

@@ -10,6 +10,7 @@ use central_api::admin::AdminRequest;
 use central_api::awards::{Awards, PlayerAwards};
 use central_api::chat::ChatRequest;
 use central_api::email;
+use central_api::games::{GameCursor, GamePage};
 use central_api::groups::GroupRequest;
 use central_api::owner::OwnerRequest;
 use central_api::profile::ProfileDetails;
@@ -164,6 +165,7 @@ const fn may_refresh_after(request: &Request) -> bool {
             | Request::RegisterInviteChallenge { .. }
             | Request::Discover { .. }
             | Request::PlayerAwards { .. }
+            | Request::PlayerGames { .. }
             | Request::FriendInviteInfo { .. }
             | Request::ResetStart { .. }
             | Request::ResetFinish { .. }
@@ -436,6 +438,24 @@ pub async fn player_awards(handle: &str) -> Result<PlayerAwards, Failure> {
     .await?
     {
         Response::PlayerAwards { player } => Ok(*player),
+        _ => Err(Failure::Malformed),
+    }
+}
+
+/// A page of the finished ranked games of the player `handle` names, the
+/// newest first; `after` is the page before's `next`.
+///
+/// # Errors
+/// Returns a [`Failure`] when the player is hidden or unknown, or Central is unavailable.
+#[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+pub async fn player_games(handle: &str, after: Option<GameCursor>) -> Result<GamePage, Failure> {
+    match call(&Request::PlayerGames {
+        handle: handle.to_owned(),
+        after,
+    })
+    .await?
+    {
+        Response::PlayerGames { player } if player.page.valid() => Ok(player.page),
         _ => Err(Failure::Malformed),
     }
 }
