@@ -11,22 +11,37 @@ export type Check = "waiting" | "passed" | { refused: string[] };
 export type Version = {
   version: number; cards: Card[]; moved: number; by_model: boolean; by: Id | null; note: string | null; at: number; check: Check;
 };
-export type Deck = { id: Id; format: string; name: string; in_draw: boolean; versions: Version[] };
+export type Deck = { id: Id; format: string; name: string; in_draw: boolean; versions: Version[]; reserve?: Card[]; exchanges?: number };
 export type Rating = {
   format: string; elo: number; rank: { league: string; division: number | null; champion_place: number | null };
   games: number; wins: number; losses: number; draws: number; by_hand: { elo: number; at: number } | null;
 };
-export type Rules = { cards_per_day: number; colours: string | null; sets: string[]; forbidden: string[] };
+export type Rules = { after_loss: number; after_drop: number; colours: string | null; sets: string[]; forbidden: string[] };
 export type Setup = {
   account: Id; decks: Deck[]; ratings: Rating[]; prompts: { version: number; text: string | null; by: Id | null; at: number }[];
-  changes: Rules | null; moved_today: number; runner: "never" | "behind" | "current"; read_at: number | null; problem: string | null;
+  changes: Rules | null; name_wanted: boolean; names: { name: string; verdict: string }[]; seat: Seat | null; runner: "never" | "behind" | "current"; read_at: number | null; problem: string | null;
   by_hand: { format: string; before: number | null; after: number; games: number; at_start: boolean; by: Id | null; at: number }[];
+};
+export type Path = {
+  path: "subscription" | "key"; state: string; until?: number; games_today?: number; month_cents?: number; at: number;
+};
+export type Model = {
+  key: string; provider: string; model: string; label: string; from: string; paths: string[]; plays: boolean; substitute: number | null;
+};
+/** A language model's place in an upper league (docs/ai-players.md §13). */
+export type Seat = { plan: { league: string; model: string; start_elo: number }; named: boolean; mind_since: number | null; others_today: number; house_today: number; paths: Path[] };
+export type Limits = {
+  provider: string; subscription_daily: number | null; subscription_at_once: number; month_cents: number | null; day_cents: number | null;
+};
+export type Board = {
+  leagues: { plan: { league: string; players: number; effort: string }; present: number; decks: [string, number][] }[];
+  models: Model[]; providers: { limits: Limits; paths: Path[] }[];
 };
 export type Template = { source: "house" | "template"; key: string; format: string; name: string; cards: Card[] };
 /** What the assistant answers the next question with, or why there is none. */
 export type Answered = { said: string | null; drafts: Record<string, unknown>[] } | { cause: string };
 export type Desk = {
-  setups: Setup[]; minds: { profile: string; seen_at: number | null }[]; templates: Template[];
+  setups: Setup[]; board: Board; minds: { profile: string; seen_at: number | null }[]; templates: Template[];
   /** The assistant, or none where it is not offered (docs/assistant.md, "Drafts for AI players"). */
   assistant: Assistant | null;
 };
@@ -41,9 +56,27 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 const own = (n: number): Id => Array.from({ length: 16 }, (_, i) => ({ 6: 0x70, 8: 0x80, 15: n })[i] ?? 0x30 + i);
 
 export const HOUSE = ["novice", "casual", "steady", "sharp", "expert"].map((level) => ({ profile: `house:${level}`, seen_at: NOON as number | null }));
-export const desk = (more: Partial<Desk> = {}): Desk => ({ setups: [], minds: HOUSE, templates: [], assistant: null, ...more });
+const modelOf = (key: string, provider: string, model: string, label: string, from: string, more: Partial<Model> = {}): Model => ({
+  key, provider, model, label, from, paths: provider === "anthropic" || provider === "openai" ? ["subscription", "key"] : ["key"], plays: true, substitute: null, ...more,
+});
+export const boardOf = (): Board => ({
+  leagues: ["platinum", "diamond", "master", "grandmaster", "champion"].map((league) => ({
+    plan: { league, players: 0, effort: league === "platinum" || league === "diamond" ? "low" : "medium" }, present: 0,
+    decks: [["standard", 4], ["highlander", 4], ["commander", 4]],
+  })),
+  models: [
+    modelOf("haiku", "anthropic", "claude-haiku-5-5", "Claude Haiku 5.5", "platinum"),
+    modelOf("opus", "anthropic", "claude-opus-5-6", "Claude Opus 5.6", "champion"),
+    modelOf("deepseek", "deepseek", "deepseek-flash", "DeepSeek V4.1 Flash", "platinum", { plays: false, substitute: 1 }),
+    modelOf("mistral", "mistral", "mistral-5-flash", "Mistral 5 Flash", "platinum", { plays: false, substitute: 2 }),
+  ],
+  providers: ["anthropic", "openai", "google", "deepseek", "mistral"].map((provider) => ({
+    limits: { provider, subscription_daily: null, subscription_at_once: 1, month_cents: null, day_cents: null }, paths: [],
+  })),
+});
+export const desk = (more: Partial<Desk> = {}): Desk => ({ board: boardOf(), setups: [], minds: HOUSE, templates: [], assistant: null, ...more });
 export const setupOf = (account: Id, more: Partial<Setup> = {}): Setup => ({
-  account, decks: [], ratings: [], prompts: [], changes: null, moved_today: 0, runner: "never", read_at: null, problem: null, by_hand: [], ...more,
+  account, decks: [], ratings: [], prompts: [], changes: null, name_wanted: false, names: [], seat: null, runner: "never", read_at: null, problem: null, by_hand: [], ...more,
 });
 export const versionOf = (version: number, cards: Card[], more: Partial<Version> = {}): Version => ({
   version, cards, moved: 0, by_model: false, by: null, note: null, at: NOON, check: "passed", ...more,
@@ -84,9 +117,9 @@ export function read(d: Desk, players: Player[], asked: AiAsked): unknown {
           return {
             ...rest,
             guidance: prompts[0]?.text ? prompts[0].version : null,
-            decks: decks.map(({ versions: [now], ...deck }) => ({
+            decks: decks.map(({ versions: [now], reserve, exchanges, ...deck }) => ({
               ...deck, version: now.version, copies: now.cards.reduce((sum, card) => sum + card.count, 0), check: now.check,
-              changed_at: now.at, by_model: now.by_model,
+              changed_at: now.at, by_model: now.by_model, reserve: (reserve ?? []).reduce((sum, card) => sum + card.count, 0), exchanges: exchanges ?? 0,
             })),
           };
         }),
@@ -105,8 +138,10 @@ export function read(d: Desk, players: Player[], asked: AiAsked): unknown {
       return { kind: "standing", rank: rankOf(asked.elo as number), place: 12, players: 84 };
     case "deck": {
       const deck = d.setups.flatMap((s) => s.decks).find((one) => same(one.id, asked.deck));
-      return deck ? { kind: "deck", versions: deck.versions } : { kind: "gone" };
+      return deck ? { kind: "deck", versions: deck.versions, reserve: deck.reserve ?? [] } : { kind: "gone" };
     }
+    case "league":
+      return asked.ask === "board" ? { kind: "league", board: d.board } : null;
     default:
       return null;
   }
@@ -155,6 +190,55 @@ const add = (d: Desk, setup: Setup, asked: unknown, by: Id): boolean => {
   setup.decks.push(deckOf(made, deck.format, cards.name, [versionOf(1, cards.cards, { by, check: "waiting" })]));
   return true;
 };
+
+/** A change of the upper leagues: a status where it is refused, an answer of its own, or none. */
+function leagues(d: Desk, players: Player[], asked: AiAsked): number | { answer: unknown } | null {
+  const board = d.board;
+  switch (asked.ask) {
+    case "set_league": {
+      const plan = asked.plan as Board["leagues"][0]["plan"];
+      const line = board.leagues.find((one) => one.plan.league === plan.league);
+      if (!line) return 401;
+      line.plan = plan;
+      return null;
+    }
+    case "set_model": {
+      const model = asked.model as Model;
+      const at = board.models.findIndex((one) => one.key === model.key);
+      if (at < 0) board.models.push(model);
+      else if (board.models[at].provider !== model.provider) return 409;
+      else board.models[at] = model;
+      return null;
+    }
+    case "remove_model":
+      if (d.setups.some((one) => one.seat?.plan.model === asked.key)) return 409;
+      board.models = board.models.filter((one) => one.key !== asked.key);
+      return null;
+    case "set_limits": {
+      const limits = asked.limits as Limits;
+      const line = board.providers.find((one) => one.limits.provider === limits.provider);
+      if (!line) return 401;
+      line.limits = limits;
+      return null;
+    }
+    case "set_seat": {
+      const setup = setupIn(d, players, asked.account);
+      const player = players.find((one) => same(one.account, asked.account));
+      if (!setup || !player) return 401;
+      if (player.enabled || player.live_matches > 0) return 409;
+      const plan = asked.seat as Seat["plan"] | null;
+      setup.seat = plan && { plan, named: setup.seat?.named ?? true, mind_since: NOON, others_today: 0, house_today: 0, paths: setup.seat?.paths ?? [] };
+      return null;
+    }
+    case "fill": {
+      const created = board.leagues.reduce((sum, one) => sum + Math.max(0, one.plan.players - one.present), 0);
+      for (const one of board.leagues) one.present = Math.max(one.present, one.plan.players);
+      return { answer: { kind: "filled", created, decks: created * 3 } };
+    }
+    default:
+      return 401;
+  }
+}
 
 /**
  * A change by the administrator `by`: a status where it is refused, an answer
@@ -225,6 +309,24 @@ export function change(d: Desk, players: Player[], asked: AiAsked, by: Id): numb
       if (!deck || !holder) return 409;
       holder.decks = holder.decks.filter((one) => one !== deck);
       return null;
+    case "set_reserve":
+      if (!deck) return 409;
+      deck.reserve = asked.cards as Card[];
+      return null;
+    case "ask_names":
+      if (!setup) return 401;
+      Object.assign(setup, { name_wanted: true, names: [] });
+      return null;
+    case "set_name": {
+      const player = players.find((one) => same(one.account, asked.account)) as (Player & { display_name?: unknown }) | undefined;
+      if (!setup || !player) return 401;
+      player.display_name = asked.name;
+      Object.assign(setup, { name_wanted: false, names: [] });
+      if (setup.seat) setup.seat.named = true;
+      return null;
+    }
+    case "league":
+      return leagues(d, players, asked);
     case "set_guidance":
       if (!setup) return 401;
       if ((setup.prompts[0]?.version ?? 0) !== asked.base) return 409;

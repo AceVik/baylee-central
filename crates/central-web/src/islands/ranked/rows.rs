@@ -16,7 +16,7 @@ use super::super::time;
 use super::super::ui::ai_badge::ai_badge;
 use super::super::ui::badges::{format_name, rank_title};
 use super::super::ui::copy_handle::player_path;
-use super::super::ui::rank_avatar::{AvatarSize, rank_avatar, rank_canvas};
+use super::super::ui::rank_avatar::{AvatarSize, ai_avatar, rank_avatar, rank_canvas};
 use super::choice::Choice;
 use super::{Board, Ladder, PAGE, Seasons, Shown};
 use crate::words::{self, Lang};
@@ -213,7 +213,11 @@ fn row(lang: Lang, entry: &Row, ordinal: usize) -> AnyView {
                 || crate::data::id_hex(&entry.account),
                 |tag| format!("{shown}#{}", tag_text(tag)),
             );
-            rank_avatar(shown, &seed, None, Some(standing.rank), AvatarSize::Small)
+            if entry.ai.is_some() {
+                ai_avatar(&seed, Some(standing.rank), AvatarSize::Small)
+            } else {
+                rank_avatar(shown, &seed, None, Some(standing.rank), AvatarSize::Small)
+            }
         }
     };
     let magnitude = words::number(lang, u64::from(standing.elo.unsigned_abs()));

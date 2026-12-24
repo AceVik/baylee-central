@@ -71,7 +71,7 @@ async fn cards_of(
     };
     match ask(request).await {
         Ok(AiAdminAnswer::Template { template }) => Ok(template.cards),
-        Ok(AiAdminAnswer::Deck { versions }) => versions
+        Ok(AiAdminAnswer::Deck { versions, .. }) => versions
             .into_iter()
             .next()
             .map(|newest| newest.cards)
@@ -205,6 +205,8 @@ fn row(one: &One, deck: &DeckLine) -> AnyView {
             &words::number(lang, u64::from(deck.version)),
         )),
         by_model.map(str::to_owned),
+        (deck.reserve > 0).then(|| words::ai_deck_reserve(lang, u64::from(deck.reserve))),
+        (deck.exchanges > 0).then(|| words::ai_deck_may(lang, u64::from(deck.exchanges))),
     ]
     .into_iter()
     .flatten()
@@ -326,6 +328,8 @@ mod tests {
             check,
             changed_at: 0,
             by_model: false,
+            reserve: 0,
+            exchanges: 0,
         }
     }
 

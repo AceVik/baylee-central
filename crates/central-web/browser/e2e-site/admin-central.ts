@@ -784,7 +784,9 @@ export const changesAi = (seen: Body[], from = 0) =>
   asked(seen, from)
     .filter((r) => r?.action === "ai")
     .map((r) => r?.request)
-    .filter((r) => !["setups", "history", "choices", "template", "standing", "deck"].includes(r?.action ?? ""));
+    .filter((r) => !["setups", "history", "choices", "template", "standing", "deck"].includes(r?.action ?? ""))
+    // the leagues' board is read with every list
+    .filter((r) => !(r?.action === "league" && r?.ask === "board"));
 
 export const button = (scope: Page | Locator, name: string) => scope.getByRole("button", { name, exact: true });
 

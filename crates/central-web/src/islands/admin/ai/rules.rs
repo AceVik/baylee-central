@@ -4,9 +4,8 @@
 //! rules on honesty, hidden information and legality; it replaces none.
 
 use central_api::admin::ai::{AiAdmin, GuidanceVersion};
-use central_api::ranked::ai::setup::{
-    DeckChanges, MAX_CARDS_PER_DAY, MAX_GUIDANCE_CHARS, valid_guidance,
-};
+use central_api::ranked::ai::league::{MAX_AFTER_DROP, MAX_AFTER_LOSS};
+use central_api::ranked::ai::setup::{DeckChanges, MAX_GUIDANCE_CHARS, valid_guidance};
 use leptos::prelude::*;
 
 use super::act::{Act, Place, Step};
@@ -26,7 +25,9 @@ const COLOURS: [char; 5] = ['W', 'U', 'B', 'R', 'G'];
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(super) struct Rules {
     on: bool,
-    cards: String,
+    /// Cards after a loss, and after one by which it fell.
+    loss: String,
+    drop: String,
     /// The colours it may play; none of them ticked is any colour.
     colours: Vec<char>,
     sets: String,
@@ -37,12 +38,14 @@ impl Rules {
     pub(super) fn of(rules: Option<&DeckChanges>) -> Self {
         rules.map_or_else(
             || Rules {
-                cards: "4".to_owned(),
+                loss: MAX_AFTER_LOSS.to_string(),
+                drop: MAX_AFTER_DROP.to_string(),
                 ..Rules::default()
             },
             |rules| Rules {
                 on: true,
-                cards: rules.cards_per_day.to_string(),
+                loss: rules.after_loss.to_string(),
+                drop: rules.after_drop.to_string(),
                 colours: rules.colours.as_deref().unwrap_or("").chars().collect(),
                 sets: rules.sets.join(", ").to_uppercase(),
                 forbidden: rules.forbidden.join("\n"),
@@ -62,13 +65,16 @@ impl Rules {
         if !self.on {
             return Ok(None);
         }
-        let cards_per_day = self
-            .cards
-            .trim()
-            .parse::<u8>()
-            .ok()
-            .filter(|cards| (1..=MAX_CARDS_PER_DAY).contains(cards))
-            .ok_or((words::ai_changes_cards_invalid(lang), "#ai-changes-cards"))?;
+        let cards = |typed: &str, most: u8, at: &'static str| {
+            typed
+                .trim()
+                .parse::<u8>()
+                .ok()
+                .filter(|cards| *cards <= most)
+                .ok_or((words::ai_changes_cards_invalid(lang), at))
+        };
+        let after_loss = cards(&self.loss, MAX_AFTER_LOSS, "#ai-changes-loss")?;
+        let after_drop = cards(&self.drop, MAX_AFTER_DROP, "#ai-changes-drop")?;
         let mut sets: Vec<String> = Vec::new();
         for set in self
             .sets
@@ -91,7 +97,8 @@ impl Rules {
             .filter(|colour| self.colours.contains(colour))
             .collect();
         let plain = |sets: Vec<String>, forbidden: Vec<String>| DeckChanges {
-            cards_per_day,
+            after_loss,
+            after_drop,
             colours: None,
             sets,
             forbidden,
@@ -289,13 +296,21 @@ pub(super) fn prompt_section(one: &One) -> AnyView {
 fn changes_fields(one: &One) -> AnyView {
     let lang = one.cx.lang;
     let form = one.rules;
-    let cards = Number {
-        id: "ai-changes-cards".into(),
-        label: words::ai_changes_cards(lang),
+    let loss = Number {
+        id: "ai-changes-loss".into(),
+        label: words::ai_changes_loss(lang),
         hint: Some(words::ai_changes_cards_hint(lang)),
         mark: glyph::ARROW_UP_DOWN,
-        min: 1,
-        max: u64::from(MAX_CARDS_PER_DAY),
+        min: 0,
+        max: u64::from(MAX_AFTER_LOSS),
+    };
+    let drop = Number {
+        id: "ai-changes-drop".into(),
+        label: words::ai_changes_drop(lang),
+        hint: None,
+        mark: glyph::ARROW_UP_DOWN,
+        min: 0,
+        max: u64::from(MAX_AFTER_DROP),
     };
     let colours = COLOURS
         .into_iter()
@@ -324,7 +339,8 @@ fn changes_fields(one: &One) -> AnyView {
     };
     view! {
         <div class="admin-pair">
-            {number::field(lang, cards, move || form.with(|f| f.typed.cards.clone()), move |value| form.update(|f| f.typed.cards = value))}
+            {number::field(lang, loss, move || form.with(|f| f.typed.loss.clone()), move |value| form.update(|f| f.typed.loss = value))}
+            {number::field(lang, drop, move || form.with(|f| f.typed.drop.clone()), move |value| form.update(|f| f.typed.drop = value))}
             {field::labelled(lang, sets, move || form.with(|f| f.typed.sets.clone()), move |value| form.update(|f| f.typed.sets = value))}
         </div>
         <fieldset class="admin-chips">
@@ -361,17 +377,6 @@ pub(super) fn changes_section(one: &One) -> AnyView {
     let lang = one.cx.lang;
     let form = one.rules;
     let on = Memo::new(move |_| form.with(|form| form.typed.on));
-    let today = move || {
-        one.held.with(|held| {
-            let setup = &held.as_ref()?.setup;
-            let allowed = setup.changes.as_ref()?.cards_per_day;
-            Some(words::ai_changes_today(
-                lang,
-                &words::number(lang, u64::from(setup.moved_today)),
-                &words::number(lang, u64::from(allowed)),
-            ))
-        })
-    };
     view! {
         <section class="card ai-part" aria-labelledby="ai-changes-title">
             {parts::head(glyph::ARROW_UP_DOWN, "ai-changes-title", words::ai_changes(lang))}
@@ -387,7 +392,6 @@ pub(super) fn changes_section(one: &One) -> AnyView {
                         <label for="ai-changes-on">{words::ai_changes_on(lang)}</label>
                     </div>
                 </div>
-                <p class="meta">{today}</p>
                 <div class="ai-behind" hidden=move || !on.get()>{changes_fields(&one)}</div>
                 {one.acts.wrong(Place::Changes)}
                 {over::choice(lang, form, "#ai-changes-on", move |form| newer_rules(lang, form))}
@@ -412,7 +416,8 @@ mod tests {
         let lang = Lang::En;
         let typed = Rules {
             on: true,
-            cards: " 4 ".into(),
+            loss: " 1 ".into(),
+            drop: "3".into(),
             colours: vec!['R', 'U'],
             sets: "M11, dmu".into(),
             forbidden: "Sol Ring\n\nSol Ring\n Fireball ".into(),
@@ -421,7 +426,8 @@ mod tests {
         assert_eq!(
             rules,
             DeckChanges {
-                cards_per_day: 4,
+                after_loss: 1,
+                after_drop: 3,
                 colours: Some("UR".into()),
                 sets: vec!["m11".into(), "dmu".into()],
                 forbidden: vec!["Sol Ring".into(), "Fireball".into()],
@@ -434,9 +440,16 @@ mod tests {
         assert_eq!(Rules::of(None).read(lang), Ok(None));
         for (field, wrong) in [
             (
-                "#ai-changes-cards",
+                "#ai-changes-loss",
                 Rules {
-                    cards: "21".into(),
+                    loss: "2".into(),
+                    ..typed.clone()
+                },
+            ),
+            (
+                "#ai-changes-drop",
+                Rules {
+                    drop: "4".into(),
                     ..typed.clone()
                 },
             ),

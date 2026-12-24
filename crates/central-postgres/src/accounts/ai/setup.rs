@@ -3,10 +3,11 @@
 //! its own decks, and a rating set by hand (`ranked::by_hand`). Every change
 //! holds the AI's row, writes the audit and raises the setup's revision, by
 //! which its runner sees that something changed.
-use super::lifecycle::{lock, make};
-use super::{LIVE, TODAY, audit, get, unavailable};
-use crate::accounts::ranked::by_hand;
+use super::lifecycle::{lock, make, rename};
+use super::{LIVE, audit, get, league, unavailable};
+use crate::accounts::ranked::{by_hand, league::exchanges};
 use crate::accounts::{AccountStore, Action, Error, Token, statement};
+use central_api::admin::ai::league::LeagueAdmin;
 use central_api::admin::ai::{
     AiAdmin, AiAdminAnswer, AiSetup, CheckState, DeckLine, DeckVersion, GuidanceVersion, HISTORY,
     Mind, NewAi, RunnerRead, TemplateLine,
@@ -66,11 +67,15 @@ pub(crate) async fn touch(tx: &DatabaseTransaction, account: Uuid) -> Result<(),
 
 /// The rules in a row's columns, none where it has none.
 pub(crate) fn rules_of(row: &QueryResult) -> Result<Option<DeckChanges>, Error> {
-    let Some(cards) = get::<Option<i16>>(row, "cards_per_day")? else {
+    let (Some(loss), Some(drop)) = (
+        get::<Option<i16>>(row, "after_loss")?,
+        get::<Option<i16>>(row, "after_drop")?,
+    ) else {
         return Ok(None);
     };
     Ok(Some(DeckChanges {
-        cards_per_day: u8::try_from(cards).map_err(unavailable)?,
+        after_loss: u8::try_from(loss).map_err(unavailable)?,
+        after_drop: u8::try_from(drop).map_err(unavailable)?,
         colours: get(row, "colours")?,
         sets: parsed(row, "card_sets")?,
         forbidden: parsed(row, "forbidden")?,
@@ -109,11 +114,13 @@ impl AccountStore {
         }
         let (tx, actor) = self.acting_administrator(browser).await?;
         let actor = Some(actor);
-        let answer = if let AiAdmin::Create { plan } = request {
-            Some(self.create(&tx, actor, plan).await?)
-        } else {
-            apply(&tx, actor, request).await?;
-            None
+        let answer = match request {
+            AiAdmin::Create { plan } => Some(self.create(&tx, actor, plan).await?),
+            AiAdmin::League(request) => league::apply(self, &tx, actor, request).await?,
+            _ => {
+                apply(&tx, actor, request).await?;
+                None
+            }
         };
         tx.commit().await.map_err(unavailable)?;
         Ok(answer)
@@ -202,7 +209,21 @@ async fn apply(
             language_model(tx, account).await?;
             write_rules(tx, actor, account, rules.as_ref()).await
         }
-        AiAdmin::Create { .. }
+        AiAdmin::SetReserve { deck, cards } => decks::reserve(tx, actor, *deck, cards).await,
+        AiAdmin::AskNames { account } => {
+            let account = Uuid::from_bytes(*account);
+            language_model(tx, account).await?;
+            league::ask_names(tx, account).await?;
+            audit(tx, actor, Action::AiChanged, Some(account), None).await
+        }
+        AiAdmin::SetName { account, name } => {
+            let account = Uuid::from_bytes(*account);
+            lock(tx, account).await?;
+            rename(tx, account, name).await?;
+            audit(tx, actor, Action::AiChanged, Some(account), None).await
+        }
+        AiAdmin::League(_)
+        | AiAdmin::Create { .. }
         | AiAdmin::Setups
         | AiAdmin::History { .. }
         | AiAdmin::Choices
@@ -226,7 +247,7 @@ async fn language_model(tx: &DatabaseTransaction, account: Uuid) -> Result<(), E
 /// a result would be worked out from the rating before the change. A match
 /// past its lease can no longer be settled; the minute covers a settlement
 /// that began just before.
-async fn idle(tx: &DatabaseTransaction, account: Uuid) -> Result<(), Error> {
+pub(super) async fn idle(tx: &DatabaseTransaction, account: Uuid) -> Result<(), Error> {
     let busy = tx
         .query_one_raw(statement(
             &format!(
@@ -291,7 +312,7 @@ async fn write_guidance(
     .await
 }
 
-async fn write_rules(
+pub(super) async fn write_rules(
     tx: &DatabaseTransaction,
     actor: Option<Uuid>,
     account: Uuid,
@@ -300,11 +321,10 @@ async fn write_rules(
     touch(tx, account).await?;
     let none = Vec::new();
     tx.execute_raw(statement(
-        "UPDATE central_identity.ai_setups SET cards_per_day = $2, colours = $3,
-           card_sets = $4::jsonb, forbidden = $5::jsonb WHERE account_id = $1",
+        "UPDATE central_identity.ai_setups SET colours = $2, card_sets = $3::jsonb,
+           forbidden = $4::jsonb WHERE account_id = $1",
         vec![
             account.into(),
-            rules.map(|r| i16::from(r.cards_per_day)).into(),
             rules.and_then(|r| r.colours.clone()).into(),
             json(rules.map_or(&none, |r| &r.sets))?.into(),
             json(rules.map_or(&none, |r| &r.forbidden))?.into(),
@@ -312,14 +332,32 @@ async fn write_rules(
     ))
     .await
     .map_err(unavailable)?;
+    let exchanges = match rules {
+        Some(rules) => statement(
+            "INSERT INTO central_identity.ai_exchange_rules (account_id, after_loss, after_drop)
+             VALUES ($1, $2, $3) ON CONFLICT (account_id) DO UPDATE SET
+               after_loss = EXCLUDED.after_loss, after_drop = EXCLUDED.after_drop",
+            vec![
+                account.into(),
+                i16::from(rules.after_loss).into(),
+                i16::from(rules.after_drop).into(),
+            ],
+        ),
+        None => statement(
+            "DELETE FROM central_identity.ai_exchange_rules WHERE account_id = $1",
+            vec![account.into()],
+        ),
+    };
+    tx.execute_raw(exchanges).await.map_err(unavailable)?;
     audit(
         tx,
         actor,
         Action::AiDeckRulesChanged,
         Some(account),
         Some(format!(
-            "{{\"cards_per_day\":{}}}",
-            rules.map_or(0, |r| r.cards_per_day)
+            "{{\"after_loss\":{},\"after_drop\":{}}}",
+            rules.map_or(0, |r| r.after_loss),
+            rules.map_or(0, |r| r.after_drop)
         )),
     )
     .await
@@ -359,13 +397,19 @@ async fn read(db: &impl ConnectionTrait, request: &AiAdmin) -> Result<AiAdminAns
             }
         }
         AiAdmin::Deck { deck } => {
-            let versions = versions(db, Uuid::from_bytes(*deck)).await?;
-            if versions.is_empty() {
-                AiAdminAnswer::Gone
-            } else {
-                AiAdminAnswer::Deck { versions }
+            let deck = Uuid::from_bytes(*deck);
+            let versions = versions(db, deck).await?;
+            match decks::held(db, deck).await? {
+                Some(held) if !versions.is_empty() => AiAdminAnswer::Deck {
+                    versions,
+                    reserve: held.reserve,
+                },
+                _ => AiAdminAnswer::Gone,
             }
         }
+        AiAdmin::League(LeagueAdmin::Board) => AiAdminAnswer::League {
+            board: Box::new(league::board(db).await?),
+        },
         _ => return Err(Error::Rejected),
     })
 }
@@ -375,20 +419,18 @@ async fn setups(db: &impl ConnectionTrait) -> Result<Vec<AiSetup>, Error> {
     let rows = db
         .query_all_raw(statement(
             &format!(
-                "SELECT p.account_id, s.revision, s.read_revision, s.problem, s.cards_per_day,
-                   s.colours, COALESCE(s.card_sets, '[]')::text AS card_sets,
+                "SELECT p.account_id, s.revision, s.read_revision, s.problem, x.after_loss,
+                   x.after_drop, COALESCE(n.wanted, false) AS name_wanted,
+                   COALESCE(n.ideas, '[]')::text AS names, s.colours, COALESCE(s.card_sets, '[]')::text AS card_sets,
                    COALESCE(s.forbidden, '[]')::text AS forbidden,
                    floor(extract(epoch FROM s.read_at))::bigint AS read_at,
                    (SELECT CASE WHEN g.body IS NULL THEN NULL ELSE g.version END
                       FROM central_identity.ai_guidance g WHERE g.account_id = p.account_id
-                      ORDER BY g.version DESC LIMIT 1) AS guidance,
-                   (SELECT COALESCE(sum(v.moved), 0)::integer
-                      FROM central_identity.ai_deck_versions v
-                      JOIN central_identity.ai_decks d ON d.id = v.deck_id
-                      WHERE d.account_id = p.account_id AND v.author = 'model'
-                        AND v.created_at >= {TODAY}) AS moved_today
+                      ORDER BY g.version DESC LIMIT 1) AS guidance
                  FROM central_identity.ai_players p
                  LEFT JOIN central_identity.ai_setups s ON s.account_id = p.account_id
+                 LEFT JOIN central_identity.ai_exchange_rules x ON x.account_id = p.account_id
+                 LEFT JOIN central_identity.ai_names n ON n.account_id = p.account_id
                  ORDER BY p.set_at, p.account_id LIMIT {}",
                 central_api::admin::AI_PLAYERS
             ),
@@ -398,20 +440,32 @@ async fn setups(db: &impl ConnectionTrait) -> Result<Vec<AiSetup>, Error> {
         .map_err(unavailable)?;
     let mut lines = decks::lines(db).await?;
     let mut ratings = by_hand::ratings(db).await?;
+    let mut seats = league::seats(db).await?;
     let mut out = Vec::with_capacity(rows.len());
     for row in &rows {
         let account: Uuid = get(row, "account_id")?;
         let revision: Option<i64> = get(row, "revision")?;
+        let changes = rules_of(row)?;
+        let mut decks = taken(&mut lines, account);
+        if let Some(rules) = &changes {
+            for deck in &mut decks {
+                deck.exchanges = exchanges(db, account, Uuid::from_bytes(deck.id), rules)
+                    .await?
+                    .into();
+            }
+        }
         out.push(AiSetup {
             account: account.into_bytes(),
-            decks: taken(&mut lines, account),
+            decks,
             ratings: taken(&mut ratings, account),
             guidance: get::<Option<i32>>(row, "guidance")?
                 .map(u32::try_from)
                 .transpose()
                 .map_err(unavailable)?,
-            changes: rules_of(row)?,
-            moved_today: number(row, "moved_today")?,
+            changes,
+            name_wanted: get(row, "name_wanted")?,
+            names: parsed(row, "names")?,
+            seat: taken(&mut seats, account).pop(),
             runner: match get::<Option<i64>>(row, "read_revision")? {
                 None => RunnerRead::Never,
                 read if read == revision => RunnerRead::Current,
@@ -573,6 +627,8 @@ fn line(row: &QueryResult) -> Result<(Uuid, DeckLine), Error> {
             check: check_of(row)?,
             changed_at: get(row, "changed_at")?,
             by_model: get(row, "by_model")?,
+            reserve: number(row, "reserve")?,
+            exchanges: 0,
         },
     ))
 }
@@ -588,6 +644,10 @@ pub(crate) async fn sweep(tx: &DatabaseTransaction, years: i32) -> Result<(), Er
         ("ai_deck_versions", "changed_by", "created_at"),
         ("ai_guidance", "changed_by", "created_at"),
         ("ai_rating_changes", "changed_by", "changed_at"),
+        ("ai_mind_changes", "changed_by", "changed_at"),
+        ("ai_models", "changed_by", "changed_at"),
+        ("ai_leagues", "changed_by", "changed_at"),
+        ("ai_providers", "changed_by", "changed_at"),
     ] {
         tx.execute_raw(statement(
             &format!(

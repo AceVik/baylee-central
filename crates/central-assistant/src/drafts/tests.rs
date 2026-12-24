@@ -5,6 +5,10 @@ use central_api::ranked::{League, Rank};
 
 /// Two AIs, a language model with two decks and a house AI with one, whose
 /// refusal carries an instruction as a runner could write it.
+#[expect(
+    clippy::too_many_lines,
+    reason = "one literal of everything a question holds"
+)]
 pub(crate) fn sample(words: &str) -> DraftAsk {
     let gold = Rank {
         league: League::Gold,
@@ -40,6 +44,8 @@ pub(crate) fn sample(words: &str) -> DraftAsk {
         check,
         changed_at: 1,
         by_model: false,
+        reserve: 0,
+        exchanges: 0,
     };
     let setup = |id: u8, decks, guidance| AiSetup {
         account: [id; 16],
@@ -53,10 +59,14 @@ pub(crate) fn sample(words: &str) -> DraftAsk {
             losses: 9,
             draws: 0,
             by_hand: None,
+            first_games: None,
+            in_reach: None,
         }],
         guidance,
         changes: None,
-        moved_today: 0,
+        name_wanted: false,
+        names: vec![],
+        seat: None,
         runner: RunnerRead::Current,
         read_at: Some(1),
         problem: None,
@@ -191,7 +201,7 @@ fn a_new_ai_takes_its_mind_and_decks_from_the_lists() {
             {"format": "standard", "name": "Inseln", "list": "60 Island\nSideboard\n15 Swamp"},
         ],
         "prompt": "Play blue.",
-        "own_changes": {"cards_per_day": 4, "colours": "UR", "sets": [], "forbidden": ["Sol Ring"]},
+        "own_changes": {"after_loss": 1, "after_drop": 3, "colours": "UR", "sets": [], "forbidden": ["Sol Ring"]},
     })) else {
         panic!("no new AI");
     };
@@ -232,8 +242,7 @@ fn what_is_not_there_or_not_allowed_refuses_the_whole_answer() {
         json!({"do": "add_deck", "ai": 1, "deck": {"ready": 1, "copy_of": 1}}),
         json!({"do": "add_deck", "ai": 1, "deck": {"format": "standard", "list": "60 Island"}}),
         json!({"do": "add_deck", "ai": 1, "deck": {"format": "standard", "name": "x", "list": "600 Island"}}),
-        // a language model needs its games a day, a house AI has no prompt
-        json!({"do": "create", "mind": 2, "name": "Zweitfunke", "label": "KI", "at_once": 1, "games_a_day": 0}),
+        // a house AI has no prompt
         json!({"do": "create", "mind": 1, "name": "Zweitfunke", "label": "KI", "at_once": 1, "games_a_day": 0, "prompt": "x"}),
     ] {
         let answer = json!({"said": "Done.", "drafts": [good, bad]});

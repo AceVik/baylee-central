@@ -3,6 +3,7 @@
 //! ticket or exposes host identities or stable account and deck identifiers.
 use super::super::{boards, scoring};
 use super::{Error, column, rpc, statement, unavailable};
+use crate::accounts::ai::{SEAT_BADGE, SEAT_JOINS};
 use central_api::profile;
 use sea_orm::{ConnectionTrait, DatabaseTransaction, prelude::Uuid};
 
@@ -101,14 +102,17 @@ pub(super) async fn read(
 ) -> Result<rpc::SeatResponse, Error> {
     let rows = db
         .query_all_raw(statement(
-            "SELECT a.display_name, a.tag, p.kind AS ai_kind, p.label AS ai_label
+            &format!(
+                "SELECT a.display_name, a.tag, {SEAT_BADGE}
          FROM central_identity.ranked_matches m
          CROSS JOIN LATERAL (VALUES (0,m.account_a),(1,m.account_b)) AS s(seat,account_id)
          JOIN central_identity.accounts a ON a.id=s.account_id
          LEFT JOIN central_identity.ai_players p ON p.account_id=s.account_id
+         {SEAT_JOINS}
          WHERE m.id=$1 AND $2 IN (m.account_a,m.account_b)
            AND m.state IN ('reserved','playing')
-         ORDER BY s.seat",
+         ORDER BY s.seat"
+            ),
             vec![id.into(), me.into()],
         ))
         .await

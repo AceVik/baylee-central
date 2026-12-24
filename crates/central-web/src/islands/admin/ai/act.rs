@@ -42,6 +42,16 @@ pub(super) enum Place {
     Prompt,
     /// What a model may change in its decks.
     Changes,
+    /// A model's place in an upper league.
+    Seat,
+    /// The names a model proposed.
+    Names,
+    /// How many AIs each league is to have.
+    Leagues,
+    /// The language models.
+    Models,
+    /// What each provider may be used for.
+    Providers,
     /// The assistant's draft with this number.
     Draft(u32),
     /// What holds for every AI.
@@ -62,6 +72,11 @@ impl Place {
             Place::Deck(deck) => format!("deck-{}", crate::data::id_hex(&deck)),
             Place::Prompt => "prompt".to_owned(),
             Place::Changes => "changes".to_owned(),
+            Place::Seat => "seat".to_owned(),
+            Place::Names => "names".to_owned(),
+            Place::Leagues => "leagues".to_owned(),
+            Place::Models => "models".to_owned(),
+            Place::Providers => "providers".to_owned(),
             Place::Draft(number) => format!("draft-{number}"),
             Place::Settings => "settings".to_owned(),
             Place::Token => "token".to_owned(),

@@ -9,7 +9,7 @@ use central_api::ranked::ai::AiBadge;
 use central_api::ranked::ai::setup::Problem;
 use leptos::prelude::*;
 
-use super::{count, decks, elo_text, format_name, name_of, one, one_path};
+use super::{count, decks, elo_text, format_name, name_of, one, one_path, seat};
 use crate::data::id_hex;
 use crate::islands::account::when;
 use crate::islands::chat::glyph;
@@ -33,6 +33,11 @@ pub(super) fn nothing_to_play(setup: &AiSetup) -> bool {
             .all(|format| decks::drawn(&setup.decks, *format) == 0)
 }
 
+/// Whether it still has the working name it was made with.
+pub(super) fn unnamed(setup: &AiSetup) -> bool {
+    setup.seat.as_ref().is_some_and(|seat| !seat.named)
+}
+
 /// How the AI stands.
 pub(super) fn state(lang: Lang, player: &AdminAiPlayer, setup: &AiSetup) -> State {
     let waiting = setup
@@ -47,6 +52,8 @@ pub(super) fn state(lang: Lang, player: &AdminAiPlayer, setup: &AiSetup) -> Stat
         } else {
             words::ai_decks_none_passed(lang)
         })
+    } else if !player.enabled && unnamed(setup) {
+        Some(words::ai_why_unnamed(lang))
     } else if player.enabled {
         setup.problem.map(|problem| match problem {
             Problem::WrongMind => words::ai_why_wrong_mind(lang),
@@ -185,13 +192,13 @@ pub(super) fn card(lang: Lang, player: &AdminAiPlayer, setup: &AiSetup) -> AnyVi
         .map(|format| rating(lang, format, setup))
         .collect_view();
     view! {
-        <li class="card admin-gw ai-card" data-standing=state.tone>
+        <li class="card admin-gw ai-entry" data-standing=state.tone>
             <div class="admin-gw-head">
                 <div class="admin-gw-who">
                     <h3 class="admin-gw-name" id=heading.clone()>
                         <a href=one_path(lang, &player.account)><bdi translate="no">{name_of(player)}</bdi></a>
                     </h3>
-                    <p class="pills">{ai_badge(lang, &badge)}</p>
+                    <p class="pills">{ai_badge(lang, &badge)}{seat::pills(lang, setup)}</p>
                 </div>
                 <p class="pills"><span class=format!("pill {}", state.tone)>{state.word}</span></p>
             </div>
@@ -262,12 +269,16 @@ mod tests {
                     check: check.clone(),
                     changed_at: 0,
                     by_model: false,
+                    reserve: 0,
+                    exchanges: 0,
                 })
                 .collect(),
             ratings: vec![],
             guidance: None,
             changes: None,
-            moved_today: 0,
+            name_wanted: false,
+            names: vec![],
+            seat: None,
             runner,
             read_at: None,
             problem: Some(Problem::MindNotReady),

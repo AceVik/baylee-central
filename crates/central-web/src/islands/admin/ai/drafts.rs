@@ -347,10 +347,11 @@ fn daily(lang: Lang, daily: Option<u32>) -> String {
 
 /// The rules for a model's own changes, as facts.
 pub(super) fn rules_facts(lang: Lang, rules: &DeckChanges) -> Vec<AnyView> {
-    let mut facts = vec![fact(
-        words::ai_changes_cards(lang),
-        words::number(lang, u64::from(rules.cards_per_day)),
-    )];
+    let cards = |cards: u8| words::number(lang, u64::from(cards));
+    let mut facts = vec![
+        fact(words::ai_changes_loss(lang), cards(rules.after_loss)),
+        fact(words::ai_changes_drop(lang), cards(rules.after_drop)),
+    ];
     if let Some(colours) = &rules.colours {
         let names: Vec<_> = colours
             .chars()
@@ -693,7 +694,8 @@ mod tests {
     fn every_draft_says_what_it_would_do() {
         let account = [7; 16];
         let rules = DeckChanges {
-            cards_per_day: 4,
+            after_loss: 1,
+            after_drop: 3,
             colours: Some("UR".into()),
             sets: vec!["dmu".into()],
             forbidden: vec!["Sol Ring".into()],

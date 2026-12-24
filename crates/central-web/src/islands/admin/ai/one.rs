@@ -6,11 +6,13 @@
 //! together and again after each change; what is typed stays typed until
 //! Central took it.
 
+use central_api::admin::ai::league::LeagueAdmin;
 use central_api::admin::ai::{
     AiAdmin, AiAdminAnswer, AiSetup, GuidanceVersion, RatingChange, TemplateLine,
 };
 use central_api::admin::{AdminAiPlayer, AdminAnswer};
 use central_api::ranked::Format;
+use central_api::ranked::ai::league::Model;
 use central_api::ranked::ai::{AiBadge, AiKind, MAX_GAMES};
 use leptos::prelude::*;
 
@@ -21,6 +23,7 @@ use super::fields::Fields;
 use super::over::{self, Over};
 use super::rating::ByHand;
 use super::rules::Rules;
+use super::seat::{self, Spot};
 use super::{DAILY_MOST, Known, ask, decks, name_of, rating, read_roster, roster, rules};
 use crate::data::id_hex;
 use crate::islands::account::when;
@@ -56,6 +59,8 @@ pub(super) struct Held {
     pub(super) minds: Vec<String>,
     pub(super) templates: Vec<TemplateLine>,
     pub(super) others: Vec<Other>,
+    /// The language models of the upper leagues.
+    pub(super) models: Vec<Model>,
     /// Every AI player, to name what a draft is about.
     known: Known,
 }
@@ -72,6 +77,7 @@ pub(super) struct One {
     pub(super) edit: decks::Edit,
     pub(super) prompt: RwSignal<Over<String>>,
     pub(super) rules: RwSignal<Over<Rules>>,
+    pub(super) seat: RwSignal<Over<Spot>>,
     listing: RwSignal<Listing>,
     generation: StoredValue<u32>,
     limits: RwSignal<Over<Fields>>,
@@ -100,6 +106,9 @@ async fn read_all(id: [u8; 16]) -> Result<Held, Unread> {
     else {
         return Err(Unread::Other(Problem::Failed));
     };
+    let AiAdminAnswer::League { board } = ask(AiAdmin::League(LeagueAdmin::Board)).await? else {
+        return Err(Unread::Other(Problem::Failed));
+    };
     let others = known
         .iter()
         .filter(|(player, _)| player.account != id)
@@ -121,6 +130,7 @@ async fn read_all(id: [u8; 16]) -> Result<Held, Unread> {
         minds,
         templates,
         others,
+        models: board.models,
         known,
     })
 }
@@ -188,7 +198,7 @@ impl One {
     /// one somebody did keeps its words (`over`). `read` numbers the reads of
     /// what has no version of its own.
     fn fill(self, read: u32) {
-        let Some((limits, prompt, rules)) = self.held.with_untracked(|held| {
+        let Some((limits, prompt, rules, seat)) = self.held.with_untracked(|held| {
             let held = held.as_ref()?;
             let newest = held.guidance.first();
             let prompt = (
@@ -198,13 +208,15 @@ impl One {
                     .unwrap_or_default(),
             );
             let rules = Rules::of(held.setup.changes.as_ref());
-            Some((Fields::of(&held.player), prompt, rules))
+            let seat = Spot::of(held.setup.seat.as_ref());
+            Some((Fields::of(&held.player), prompt, rules, seat))
         }) else {
             return;
         };
         self.limits.update(|form| form.read(read, limits));
         self.prompt.update(|form| form.read(prompt.0, prompt.1));
         self.rules.update(|form| form.read(read, rules));
+        self.seat.update(|form| form.read(read, seat));
     }
 
     /// Whether something is typed that leaving the page would lose.
@@ -214,6 +226,7 @@ impl One {
             && (self.limits.with_untracked(Over::unsaved)
                 || self.prompt.with_untracked(Over::unsaved)
                 || self.rules.with_untracked(Over::unsaved)
+                || self.seat.with_untracked(Over::unsaved)
                 || self.edit.unsaved()
                 || self.add.unsaved())
     }
@@ -277,7 +290,7 @@ impl One {
             }),
             action,
             done,
-            conflict: words::ai_decks_none_passed(lang),
+            conflict: words::ai_on_conflict(lang),
             from: "#ai-switch".to_owned(),
         });
     }
@@ -356,15 +369,17 @@ fn head_view(one: &One, held: &Held) -> AnyView {
     } else {
         ("button", words::ai_switch_on(lang))
     };
-    // it has nothing to play: it stays off, and the line above says why
-    let stays_off = !player.enabled && roster::nothing_to_play(&held.setup);
+    // it has nothing to play, or no name yet: it stays off, and the line above
+    // says why
+    let stays_off =
+        !player.enabled && (roster::nothing_to_play(&held.setup) || roster::unnamed(&held.setup));
     let (switched, removed) = (player.clone(), player.clone());
     let account = one.id;
     view! {
         <div class="admin-gw-head">
             <div class="admin-gw-who">
                 <h2 class="admin-gw-name" id="ai-one-title" tabindex="-1"><bdi translate="no">{name_of(player)}</bdi></h2>
-                <p class="pills">{ai_badge(lang, &badge)}</p>
+                <p class="pills">{ai_badge(lang, &badge)}{seat::pills(lang, &held.setup)}</p>
             </div>
             <p class="pills"><span class=format!("pill {}", state.tone)>{state.word}</span></p>
         </div>
@@ -596,6 +611,7 @@ pub fn page(cx: Cx, id: [u8; 16]) -> impl IntoView {
             one.trim() == other.trim()
         })),
         rules: RwSignal::new(Over::new(0, Rules::of(None), Rules::same)),
+        seat: RwSignal::new(Over::new(0, Spot::of(None), Spot::same)),
         listing: RwSignal::new(Listing::Loading),
         generation: StoredValue::new(0),
         limits: RwSignal::new(Over::new(0, Fields::fresh(), Fields::same)),
@@ -654,7 +670,7 @@ pub fn page(cx: Cx, id: [u8; 16]) -> impl IntoView {
                 {mind_section(&one)}
                 {rating::section(&one)}
                 {decks::section(&one)}
-                {move || model.get().then(|| view! { {rules::prompt_section(&one)}{rules::changes_section(&one)} })}
+                {move || model.get().then(|| view! { {seat::section(&one)}{rules::prompt_section(&one)}{rules::changes_section(&one)} })}
                 {limits_section(&one)}
             </div>
         </div>

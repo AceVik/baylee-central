@@ -9,6 +9,7 @@ use sea_orm::{ConnectionTrait, DbBackend, Statement, prelude::Uuid};
 
 mod administers;
 mod ai;
+mod ai_league;
 mod ai_operator;
 mod ai_runner;
 mod ai_setup;
@@ -384,6 +385,7 @@ pub(super) async fn run(store: &AccountStore, db: &DatabaseConnection, keys: &Se
     ai_operator::run(store, db, keys).await;
     ai_setup::run(store, db, keys).await;
     carousel::run(store, db, keys).await;
+    ai_league::run(store, db, keys).await;
     rerank::run(db).await;
     lift::run(db).await;
 }
@@ -568,4 +570,5 @@ pub(super) async fn ai_players(store: &AccountStore, db: &DatabaseConnection, ke
     ai_operator::run(store, db, keys).await;
     ai_setup::run(store, db, keys).await;
     carousel::run(store, db, keys).await;
+    ai_league::run(store, db, keys).await;
 }

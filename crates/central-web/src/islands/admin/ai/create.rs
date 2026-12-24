@@ -3,7 +3,9 @@
 //! along. Everything goes in one request (`AiAdmin::Create`), and the new AI
 //! begins switched off.
 
-use central_api::admin::ai::{AiAdmin, DeckLine, DeckSource, NewAi, NewDeck, StartRating};
+use central_api::admin::ai::{
+    AiAdmin, DeckLine, DeckSource, NewAi, NewDeck, StartRating, valid_start_elo,
+};
 use central_api::ranked::Format;
 use central_api::ranked::ai::AiKind;
 use central_api::ranked::ai::setup::DeckChanges;
@@ -86,9 +88,9 @@ impl Draft {
         let mut ratings = Vec::new();
         for (at, format) in Format::ALL.into_iter().enumerate() {
             match standing::typed(&self.elo[at]) {
-                Ok(Some(elo)) => ratings.push(StartRating { format, elo }),
+                Ok(Some(elo)) if valid_start_elo(elo) => ratings.push(StartRating { format, elo }),
                 Ok(None) => {}
-                Err(()) => return Err((words::ai_invalid_elo(lang), elo_field(format))),
+                _ => return Err((words::ai_invalid_elo(lang), elo_field(format))),
             }
         }
         let model = settings.kind == AiKind::Model;
@@ -465,6 +467,8 @@ mod tests {
                 check: CheckState::Passed,
                 changed_at: 0,
                 by_model: false,
+                reserve: 0,
+                exchanges: 0,
             }],
             guidance: Some("No combos.".into()),
             changes: None,

@@ -43,7 +43,7 @@ pub(crate) async fn search_path(operator: &DatabaseConnection) {
             "SELECT count(*)::bigint AS value FROM public.seaql_migrations"
         )
         .await,
-        76
+        77
     );
     operator
         .execute_unprepared(

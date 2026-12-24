@@ -1,6 +1,7 @@
 //! Which eligible AI fills a lonely search: one swappable decision
 //! (`docs/ai-players.md` section 3, open question 2). The hard rules (enabled,
 //! a live offer, free slots, caps) are the caller's; this only ranks.
+use central_api::admin::ai::league::REACH;
 use central_api::ranked::ai::AiKind;
 use sea_orm::prelude::Uuid;
 
@@ -9,12 +10,29 @@ use sea_orm::prelude::Uuid;
 pub(crate) struct Candidate {
     pub(crate) id: Uuid,
     pub(crate) kind: AiKind,
+    /// Whether it holds a place in a league.
+    pub(crate) league: bool,
     /// Its queue Elo in the search's format.
     pub(crate) elo: i32,
     /// Finished matches with this person in the last six hours.
     pub(crate) meetings: i32,
     /// Its matches reserved or playing now.
     pub(crate) live: i64,
+    /// Whether it may take one more match now.
+    pub(crate) free: bool,
+}
+
+/// Matches a person may finish against one league AI in six hours.
+pub(crate) const MEETINGS: i32 = 2;
+
+/// Whether a league AI may play this person: near in strength, so that
+/// nobody meets a deck of a league far from their own, and not over and over.
+/// The person's league says nothing here: Master and above ask for months of
+/// play, a rating does not. Every other AI fits.
+pub(crate) fn fits(person: i32, candidate: &Candidate) -> bool {
+    !candidate.league
+        || ((i64::from(person) - i64::from(candidate.elo)).abs() <= i64::from(REACH)
+            && candidate.meetings < MEETINGS)
 }
 
 /// The queue's own repeat cost for each recent meeting (`matchmaking::preference`).
@@ -57,9 +75,11 @@ mod tests {
         Candidate {
             id: Uuid::from_u128(id),
             kind,
+            league: false,
             elo,
             meetings,
             live,
+            free: true,
         }
     }
 
@@ -74,6 +94,22 @@ mod tests {
         // More than three meetings cost no more than three.
         assert_eq!(cost(1500, &ai(1, AiKind::House, 1500, 9, 0)), 3 * REPEAT);
         assert_eq!(cost(1500, &ai(1, AiKind::House, 1500, -4, 0)), 0);
+    }
+
+    #[test]
+    fn a_league_ai_plays_only_those_near_it_and_twice_in_six_hours() {
+        let champion = |elo, meetings| Candidate {
+            league: true,
+            ..ai(1, AiKind::Model, elo, meetings, 0)
+        };
+        assert!(fits(1940, &champion(2290, 0)));
+        assert!(!fits(1940, &champion(2291, 0)));
+        assert!(fits(1940, &champion(1590, 1)));
+        assert!(!fits(1940, &champion(1589, 0)));
+        assert!(!fits(1940, &champion(1940, MEETINGS)));
+        // Nobody else is asked.
+        assert!(fits(1000, &ai(1, AiKind::House, 1700, 9, 0)));
+        assert!(fits(1000, &ai(1, AiKind::Model, 1700, 9, 0)));
     }
 
     #[test]

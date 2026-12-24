@@ -217,7 +217,7 @@ async fn verify_migrations(operator: &sea_orm::DatabaseConnection) {
             "SELECT count(*)::bigint AS value FROM seaql_migrations"
         )
         .await,
-        76
+        77
     );
 
     history_as_sea_orm_left_it(operator).await;
@@ -386,6 +386,12 @@ async fn revert_to_pre_presence(operator: &sea_orm::DatabaseConnection) {
              DROP VIEW central_identity.bughunter_totals;
              DROP TABLE central_identity.bughunter_receipts;
              DROP TABLE central_identity.mcp_account_grants, central_identity.assistant_settings;
+             DROP TABLE central_identity.ai_fault_sightings, central_identity.ai_faults,
+                        central_identity.ai_match_houses, central_identity.ai_deck_reserves,
+                        central_identity.ai_exchange_rules, central_identity.ai_names,
+                        central_identity.ai_match_substitutes, central_identity.ai_paths, central_identity.ai_mind_changes,
+                        central_identity.ai_league_players, central_identity.ai_league_decks, central_identity.ai_leagues,
+                        central_identity.ai_models, central_identity.ai_providers;
              DROP TABLE central_identity.ai_rating_changes, central_identity.ai_templates, central_identity.ai_minds,
                         central_identity.ai_offer_decks, central_identity.ai_guidance, central_identity.ai_deck_versions,
                         central_identity.ai_decks, central_identity.ai_setups;
@@ -466,7 +472,7 @@ async fn assert_reapplied_suffix(operator: &sea_orm::DatabaseConnection) {
             "SELECT count(*)::bigint AS value FROM public.seaql_migrations"
         )
         .await,
-        76
+        77
     );
     assert_eq!(
         scalar(

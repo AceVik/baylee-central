@@ -4,19 +4,26 @@
 //! [`super::AdminRequest::Ai`]; the AI itself, its switch and its limits stay
 //! with the requests beside it.
 use super::AiPlayerSettings;
+use crate::ranked::ai::league::NameIdea;
 use crate::ranked::ai::list::{DeckCard, valid_cards, valid_deck_name};
 use crate::ranked::ai::setup::{
-    DeckChanges, MAX_DECKS, Problem, Template, TemplateSource, valid_guidance,
+    DeckChanges, MAX_DECKS, Problem, Template, TemplateSource, valid_guidance, valid_reserve,
 };
 use crate::ranked::{Format, Id, Rank};
 use serde::{Deserialize, Serialize};
 
 pub mod draft;
+pub mod league;
 
 /// The lowest rating an administrator sets by hand.
 pub const MIN_HAND_ELO: i32 = 500;
 /// The highest one: the last point below Master, which is only played for.
 pub const MAX_HAND_ELO: i32 = 2_239;
+/// The highest a league AI can be set to: Champion, and some above.
+pub const MAX_LEAGUE_ELO: i32 = 2_700;
+/// An AI's first games since its rating, model or effort was set: until they
+/// are played, nobody wins or loses more than ten points against it.
+pub const FIRST_GAMES: u32 = 30;
 /// Versions, rating changes and prompts shown at once, newest first.
 pub const HISTORY: usize = 50;
 
@@ -134,6 +141,27 @@ pub enum AiAdmin {
         /// The rules, or none.
         rules: Option<DeckChanges>,
     },
+    /// Say what a model may put into a deck; empty leaves it to the rules.
+    SetReserve {
+        /// The deck.
+        deck: Id,
+        /// The cards.
+        cards: Vec<DeckCard>,
+    },
+    /// Ask a language model for names of its own.
+    AskNames {
+        /// The AI's account.
+        account: Id,
+    },
+    /// Give an AI a name: one its model proposed, or another.
+    SetName {
+        /// The AI's account.
+        account: Id,
+        /// The name.
+        name: String,
+    },
+    /// Everything about league AIs.
+    League(league::LeagueAdmin),
 }
 
 impl AiAdmin {
@@ -156,7 +184,11 @@ impl AiAdmin {
             | Self::SetDeckInDraw { .. }
             | Self::RemoveDeck { .. }
             | Self::SetGuidance { .. }
-            | Self::SetDeckChanges { .. } => true,
+            | Self::SetDeckChanges { .. }
+            | Self::SetReserve { .. }
+            | Self::AskNames { .. }
+            | Self::SetName { .. } => true,
+            Self::League(request) => request.changes(),
         }
     }
 
@@ -170,7 +202,8 @@ impl AiAdmin {
             | Self::Template { .. }
             | Self::Deck { .. }
             | Self::SetDeckInDraw { .. }
-            | Self::RemoveDeck { .. } => true,
+            | Self::RemoveDeck { .. }
+            | Self::AskNames { .. } => true,
             Self::Standing { elo, .. } | Self::SetRating { elo, .. } => valid_hand_elo(*elo),
             Self::Create { plan } => plan.valid(),
             Self::AddDeck { deck, .. } => deck.valid(),
@@ -178,13 +211,23 @@ impl AiAdmin {
             Self::RestoreDeck { version, base, .. } => *version > 0 && version < base,
             Self::SetGuidance { text, .. } => text.as_deref().is_none_or(valid_guidance),
             Self::SetDeckChanges { rules, .. } => rules.as_ref().is_none_or(DeckChanges::valid),
+            Self::SetReserve { cards, .. } => cards.is_empty() || valid_reserve(cards),
+            Self::SetName { name, .. } => crate::profile::ai_name(name),
+            Self::League(request) => request.valid(),
         }
     }
 }
 
-/// Whether an administrator may set this rating.
+/// Whether an administrator may set this rating: above [`MAX_HAND_ELO`] only
+/// a league AI's, which the store knows.
 #[must_use]
 pub const fn valid_hand_elo(elo: i32) -> bool {
+    elo >= MIN_HAND_ELO && elo <= league::MAX_LEAGUE_ELO
+}
+
+/// Whether an AI without a place in a league may start at this rating.
+#[must_use]
+pub const fn valid_start_elo(elo: i32) -> bool {
     elo >= MIN_HAND_ELO && elo <= MAX_HAND_ELO
 }
 
@@ -270,7 +313,7 @@ impl NewAi {
             && self
                 .ratings
                 .iter()
-                .all(|start| formats.insert(start.format) && valid_hand_elo(start.elo))
+                .all(|start| formats.insert(start.format) && valid_start_elo(start.elo))
             && self.decks.iter().all(NewDeck::valid)
             && Format::ALL.iter().all(|format| {
                 self.decks.iter().filter(|d| d.format == *format).count() <= MAX_DECKS
@@ -333,6 +376,8 @@ pub enum AiAdminAnswer {
     Deck {
         /// Newest first, at most [`HISTORY`]; the first is in force.
         versions: Vec<DeckVersion>,
+        /// The cards its model may put in.
+        reserve: Vec<DeckCard>,
     },
     /// The new AI.
     Created {
@@ -340,6 +385,18 @@ pub enum AiAdminAnswer {
         account: Id,
         /// Its tag.
         tag: u32,
+    },
+    /// The leagues, models and providers.
+    League {
+        /// All of it.
+        board: Box<league::Board>,
+    },
+    /// What [`league::LeagueAdmin::Fill`] did.
+    Filled {
+        /// AIs created.
+        created: u32,
+        /// Decks dealt.
+        decks: u32,
     },
     /// What was asked for is not there any more.
     Gone,
@@ -360,8 +417,12 @@ pub struct AiSetup {
     pub guidance: Option<u32>,
     /// What it may change in its decks.
     pub changes: Option<DeckChanges>,
-    /// Cards it changed itself today (UTC).
-    pub moved_today: u32,
+    /// Whether its model is to be asked for names.
+    pub name_wanted: bool,
+    /// The names its model proposed, with what Central says about each.
+    pub names: Vec<NameIdea>,
+    /// Its place in a league, for a league AI.
+    pub seat: Option<league::SeatLine>,
     /// Whether the runner read the last change of the setup.
     pub runner: RunnerRead,
     /// When it last read it, Unix seconds.
@@ -405,6 +466,10 @@ pub struct DeckLine {
     pub changed_at: i64,
     /// Whether the model made it.
     pub by_model: bool,
+    /// Copies the model may put in.
+    pub reserve: u32,
+    /// Cards it may exchange now.
+    pub exchanges: u32,
 }
 
 /// What the host's check says about a version.
@@ -439,6 +504,12 @@ pub struct AiRating {
     pub draws: u32,
     /// The last rating set by hand here, none if it was only ever played for.
     pub by_hand: Option<HandRating>,
+    /// Of a league AI's first [`league::FIRST_GAMES`], how many it has
+    /// played; none once they are over, and for every other AI.
+    pub first_games: Option<u32>,
+    /// How many people of this season stand within [`league::REACH`] of a
+    /// league AI; none for every other AI.
+    pub in_reach: Option<u32>,
 }
 
 /// A rating set by hand, as it stood at that moment.
@@ -580,7 +651,8 @@ mod tests {
             let mut plan = plan(AiKind::Model, "model:haiku-high");
             plan.guidance = Some("Keine Kombos.".into());
             plan.changes = Some(DeckChanges {
-                cards_per_day: 3,
+                after_loss: 1,
+                after_drop: 3,
                 colours: None,
                 sets: vec![],
                 forbidden: vec![],
@@ -622,7 +694,7 @@ mod tests {
     }
 
     #[test]
-    fn a_hand_set_rating_stays_below_master() {
+    fn a_hand_set_rating_keeps_its_bounds() {
         let set = |elo| {
             AiAdmin::SetRating {
                 account: [1; 16],
@@ -631,8 +703,8 @@ mod tests {
             }
             .valid()
         };
-        assert!(set(500) && set(2_239));
-        assert!(!set(499) && !set(2_240));
+        assert!(set(500) && set(2_700));
+        assert!(!set(499) && !set(2_701));
         // No words of an administrator are kept beside it.
         let told = r#"{"action":"set_rating","account":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"format":"standard","elo":1500,"reason":"x"}"#;
         assert!(serde_json::from_str::<AiAdmin>(told).is_err());

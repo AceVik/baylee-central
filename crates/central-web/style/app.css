@@ -2756,6 +2756,11 @@ html[data-nav-collapsed] .frame-nav .frame-group.frame-lead {
   object-fit: cover;
 }
 
+.rank-avatar-plate.is-ai .icon {
+  inline-size: 55%;
+  block-size: 55%;
+}
+
 .rank-avatar-initials {
   display: grid;
   place-items: center;

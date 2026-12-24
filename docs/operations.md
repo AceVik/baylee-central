@@ -41,6 +41,14 @@ working. The runners follow once Baylee's pin names this revision. After a
 rollback of the service, the tables stay unused and every AI plays its runner's
 files again.
 
+Migration 000080 brings the AIs of the upper leagues and the faults AIs report
+(§13, §14). Apply the grants with it. The binary before it starts over both, so
+the way back stays open: league AIs and what they did stay unused, and a model
+exchanges cards by the number a day it had before. Switch the league AIs off
+before going back, since that binary knows neither their limits nor their
+substitutes. Runners built between 000076 and 000080 do not read the new setup:
+update them with the service. Older ones, which ask for no setup, play on.
+
 ## The deck lift
 
 Migration 000075 and its service bring the deck rule of 22.12.2026
@@ -1057,7 +1065,7 @@ transaction, whole or not at all:
   made twice. Anything else is ambiguous and refuses the whole plan: a tag a
   person or another AI holds, the name under another tag, another kind or
   profile (a mind is fixed, [AI players](ai-players.md) §1). `daily_games`
-  is required for `"kind": "model"`. `house:seer` is refused.
+  is optional: left out, Central sets no limit. `house:seer` is refused.
 - **`settings`.** The settings for every AI; those left out stay. Calibration
   is `fill_in` false with high `carousel_games` and `carousel_daily`
   (§7); `global_seats` 0 stops every AI. `global_seats` reaches 32 and
@@ -1070,6 +1078,15 @@ transaction, whole or not at all:
   32: past 16 such seats, people meeting people find fewer relays, so
   spend seats above 16 in the carousel (`fill_in` false when people play
   each other a lot).
+- **`league_decks`.** Decks the AIs of an upper league are dealt from
+  ([AI players](ai-players.md) §13), each
+  `{"league": "platinum", "format": "standard", "name": "…", "cards": "4 …\n…", "reserve": "2 …"}`:
+  two pasted lists, the reserve empty for none. One of the same league, format
+  and name is replaced; decks an AI was dealt already stay as they are. The
+  input takes 128 KiB, so bring one league a call: `cargo xtask league-decks
+  <directory>` writes such a plan for each league from
+  `<league>-<format>-<any>.txt` and its `.reserve.txt`. They are dealt when an
+  administrator presses "Create the missing AIs".
 - **`revoke`.** Runner token ids, as the listing prints them. Each ends every
   session it minted in the same transaction; one revoked already is no
   error, an unknown id refuses the plan.

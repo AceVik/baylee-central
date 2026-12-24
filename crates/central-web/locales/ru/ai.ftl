@@ -17,5 +17,6 @@ admin-audit-ai-removed = ИИ-игрок удалён
 admin-audit-ai-enabled = ИИ-игрок включён
 admin-audit-ai-disabled = ИИ-игрок отключён
 admin-audit-ai-settings-changed = Настройки всех ИИ изменены
+admin-audit-ai-league-changed = ИИ высших лиг изменены
 admin-audit-ai-runner-token-created = Токен раннера ИИ создан
 admin-audit-ai-runner-token-revoked = Токен раннера ИИ отозван

@@ -664,12 +664,20 @@ pub(super) async fn play_out<'a>(
             .await
             .unwrap();
     }
-    // Both seats are AIs: the host clocks neither as a person facing one.
+    // Of two AIs the host clocks neither as a person facing one.
+    let seated = count(
+        db,
+        "SELECT ai_seats::bigint AS n FROM central_identity.ai_matches WHERE match_id = $1",
+        vec![Uuid::from_bytes(match_id).into()],
+    )
+    .await;
     assert_eq!(
         store
             .ranked_host(Registered(host), HostRequest::AiSeats { match_id })
             .await,
-        Ok(api::HostResponse::AiSeats { seats: 3 })
+        Ok(api::HostResponse::AiSeats {
+            seats: u8::try_from(seated).unwrap()
+        })
     );
     store
         .ranked_host(

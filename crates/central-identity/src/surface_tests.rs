@@ -375,6 +375,24 @@ fn the_switch_for_the_decks_at_a_table_names_that_operation_alone() {
     }
 }
 
+/// What a language model's runner says beside its match: how the ways to its
+/// model stand, the names it proposed and who finishes a match for it.
+#[test]
+fn an_ai_session_speaks_of_its_model() {
+    use ranked::ai::Request as Ask;
+    for request in [
+        Ask::Paths { paths: vec![] },
+        Ask::Names { names: vec![] },
+        Ask::HouseTook {
+            match_id: ID,
+            profile: "house:expert".into(),
+        },
+    ] {
+        let request = ranked(ranked::Request::Ai { request });
+        assert_eq!(ai_gate::ForAi::of(&request), ai_gate::ForAi::Allowed);
+    }
+}
+
 /// A runner session's ranked requests (`ai_gate.rs`, `docs/ai-players.md`
 /// §2): the reads, its own AI requests and what a seat needs to play its
 /// match. A person's search, a deck preview, the ranked export, a
@@ -404,6 +422,7 @@ fn an_ai_session_plays_its_seats_and_nothing_else() {
                 base: 1,
                 cards: vec![],
                 note: "n".into(),
+                banned: vec![],
             },
         }),
         ranked(ranked::Request::Ai {

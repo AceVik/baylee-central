@@ -47,8 +47,10 @@ test("the page counts its players, their matches and the seats", async ({ page }
   // nothing asks for a look while there are seats
   await expect(page.locator(".admin-figure-warn")).toHaveCount(0);
   // every part of the page has its heading, each with its glyph
-  await expect(page.locator(".admin-head")).toHaveText(["The AI players", "New AI player", "Every AI", "Runner tokens"]);
-  await expect(page.locator(".admin-head .icon")).toHaveCount(4);
+  await expect(page.locator(".admin-head")).toHaveText([
+    "The AI players", "AIs of the upper leagues", "Language models", "Providers", "New AI player", "Every AI", "Runner tokens",
+  ]);
+  await expect(page.locator(".admin-head .icon")).toHaveCount(7);
   // read again on request: what Central counts now, with nothing emptied meanwhile
   (w.aiPlayers[0] as { live_matches: number }).live_matches = 5;
   await page.getByRole("button", { name: "Refresh" }).click();
@@ -88,9 +90,9 @@ test("a limit is typed or chosen from the powers of two, and one out of its rang
   await expect(games).toHaveValue("1");
   await expect(page.locator("#ai-new-games-range")).toHaveText("1 – 16");
   await expect(games).toHaveAttribute("aria-describedby", "ai-new-games-range");
-  const daily = page.getByRole("combobox", { name: "Games a day" });
+  const daily = page.locator("#ai-new-daily");
   await expect(page.locator("#ai-new-daily-range")).toHaveText("0 – 10,000");
-  await expect(page.locator("#ai-new-daily-hint")).toHaveText("Empty for no limit. A language model needs one.");
+  await expect(page.locator("#ai-new-daily-hint")).toHaveText("Empty for no limit.");
   await expect(daily).toHaveValue("");
   await expect(daily).not.toHaveAttribute("aria-invalid", "true");
   // out of its range: marked where it stands, and the form sends nothing

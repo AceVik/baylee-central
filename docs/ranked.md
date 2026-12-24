@@ -69,7 +69,11 @@ nor `AI-`, in any case or with `_`.
   calibration runs it with fill-in switched off.
 - **Scoring.** A match with an AI seat scores as people's do, repeat damping
   included. AI players stand on the boards beside people; a board takes a
-  filter (`players`: everyone, people or AI players). Protocol 2 callers get
+  filter (`players`: everyone, people or AI players). The language models
+  placed in the leagues from Platinum up stand under "AI players" alone, hold
+  no numbered place, are found only within 350 Elo and cost or bring a person
+  at most ten points while their rating is new
+  ([AI players](ai-players.md) §13). Protocol 2 callers get
   no badge and no new field anywhere; there an AI is told by its name.
 - **Caps.** One AI plays at most its `max_games` at once, all AI seats
   together at most `global_seats`, a language model at most its

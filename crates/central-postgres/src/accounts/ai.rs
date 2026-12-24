@@ -6,6 +6,7 @@ use central_api::admin::{AI_PLAYERS, AdminAiPlayer, AiPlayerSettings, AiSettings
 use central_api::ranked::ai::{AiBadge, AiKind};
 use sea_orm::{ConnectionTrait, DatabaseTransaction, QueryResult, prelude::Uuid};
 
+pub(crate) mod league;
 mod lifecycle;
 pub(crate) mod operator;
 pub(crate) mod setup;
@@ -47,6 +48,45 @@ pub(crate) async fn badge(
             "SELECT kind AS ai_kind, label AS ai_label
              FROM central_identity.ai_players WHERE account_id = $1",
             vec![account.into()],
+        ))
+        .await
+        .map_err(unavailable)?
+    {
+        Some(row) => badge_of(&row),
+        None => Ok(None),
+    }
+}
+
+/// Who plays the AI `p`'s seat in the match `m` now, as `ai_kind` and
+/// `ai_label` (each NULL for a person): the house or another model where one
+/// of them finishes the match (`docs/ai-players.md` §13), else the AI itself. A
+/// model is named only by its label here: one that stands in no list is not.
+/// Beside [`SEAT_JOINS`].
+pub(crate) const SEAT_BADGE: &str =
+    "CASE WHEN p.kind IS NOT NULL AND ah.match_id IS NOT NULL THEN 'house' ELSE p.kind END AS ai_kind,
+     CASE WHEN p.kind IS NULL THEN NULL ELSE COALESCE(ah.label, other.label, p.label) END AS ai_label";
+/// The joins under [`SEAT_BADGE`]. Only a match with one AI seat has either.
+pub(crate) const SEAT_JOINS: &str =
+    "LEFT JOIN central_identity.ai_match_houses ah ON ah.match_id = m.id
+     LEFT JOIN LATERAL (SELECT k.label
+       FROM central_identity.ai_match_substitutes x
+       LEFT JOIN central_identity.ai_models k ON k.model = x.model
+       WHERE x.match_id = m.id ORDER BY x.since DESC, k.key LIMIT 1) other ON true";
+
+/// The badge of who plays `account`'s seat in a match now, none for a person.
+pub(crate) async fn seat_badge(
+    db: &impl ConnectionTrait,
+    account: Uuid,
+    matched: Uuid,
+) -> Result<Option<AiBadge>, Error> {
+    match db
+        .query_one_raw(statement(
+            &format!(
+                "SELECT {SEAT_BADGE} FROM central_identity.ranked_matches m
+                 JOIN central_identity.ai_players p ON p.account_id = $1 {SEAT_JOINS}
+                 WHERE m.id = $2"
+            ),
+            vec![account.into(), matched.into()],
         ))
         .await
         .map_err(unavailable)?
@@ -276,6 +316,20 @@ impl AccountStore {
     }
 }
 
+/// Whether an AI has a name somebody chose: a league AI is made with a
+/// working name, which nobody is to meet.
+async fn named(tx: &DatabaseTransaction, account: Uuid) -> Result<bool, Error> {
+    Ok(tx
+        .query_one_raw(statement(
+            "SELECT 1 AS one FROM central_identity.ai_league_players
+             WHERE account_id = $1 AND NOT named",
+            vec![account.into()],
+        ))
+        .await
+        .map_err(unavailable)?
+        .is_none())
+}
+
 /// Switch the AI `account` on or off in `tx`, for an administrator or the
 /// operator (`actor` none), as [`AccountStore::set_ai_enabled`] says: its
 /// row locked, its offers withdrawn when it goes off, audited when it
@@ -304,7 +358,7 @@ pub(crate) async fn switch(
     if before == enabled {
         return Ok(false);
     }
-    if enabled && !setup::playable(tx, account).await? {
+    if enabled && !(setup::playable(tx, account).await? && named(tx, account).await?) {
         return Err(Error::Conflict);
     }
     tx.execute_raw(statement(

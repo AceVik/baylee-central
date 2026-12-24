@@ -11,7 +11,7 @@ use central_api::report_tokens::ReportScope;
 use central_api::reports::{
     BulkAction, HISTORY, MAX_BULK, MAX_HANDED_ON, MAX_NOTE, MAX_NOTES_BYTES, MAX_SEEN, MAX_VIEWS,
     NOTE_BYTES, PartState, ReportAdmin, ReportAuditRow, ReportChange, ReportDetail, ReportNote,
-    ReportStatus, SavedView, valid_view,
+    ReportSighting, ReportStatus, SIGHTINGS, SavedView, valid_view,
 };
 use sea_orm::{ConnectionTrait, DatabaseTransaction, QueryResult, TransactionTrait, prelude::Uuid};
 
@@ -332,6 +332,33 @@ fn right(how: &BulkAction) -> ReportScope {
     }
 }
 
+/// When AI players noticed the fault `report` is about, newest first.
+async fn sightings(tx: &DatabaseTransaction, report: Uuid) -> Result<Vec<ReportSighting>, Error> {
+    tx.query_all_raw(statement(
+        "SELECT floor(extract(epoch FROM f.seen_at))::bigint AS at, f.match_id, f.turn, f.model,
+           f.version, f.text, COALESCE(a.display_name, '') AS player
+         FROM central_identity.ai_fault_sightings f
+         JOIN central_identity.accounts a ON a.id = f.account_id
+         WHERE f.report_id = $1 ORDER BY f.id DESC LIMIT $2",
+        vec![report.into(), limit(SIGHTINGS)],
+    ))
+    .await
+    .map_err(|_| Error::Unavailable)?
+    .iter()
+    .map(|s| {
+        Ok(ReportSighting {
+            at: get(s, "at")?,
+            match_id: *get::<Uuid>(s, "match_id")?.as_bytes(),
+            player: get(s, "player")?,
+            model: get(s, "model")?,
+            version: get(s, "version")?,
+            turn: u32::try_from(get::<i32>(s, "turn")?).map_err(|_| Error::Unavailable)?,
+            text: get(s, "text")?,
+        })
+    })
+    .collect()
+}
+
 impl AccountStore {
     /// The administrator behind `browser` in `tx`.
     async fn triager(tx: &DatabaseTransaction, browser: &Token) -> Result<Uuid, Error> {
@@ -423,6 +450,7 @@ impl AccountStore {
             notes,
             audit,
             older: lines.len() > HISTORY,
+            sightings: sightings(tx, report).await?,
         })
     }
 

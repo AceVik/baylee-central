@@ -46,7 +46,7 @@ pub(super) async fn consent(
 
 fn eligible_sql() -> String {
     format!(
-        "SELECT p.account_id, p.kind,
+        "SELECT p.account_id, p.kind, lp.account_id IS NOT NULL AS league,
            COALESCE((SELECT r.queue_elo FROM central_identity.ranked_ratings r
              WHERE r.account_id = p.account_id AND r.format = $2
              ORDER BY r.last_at DESC LIMIT 1), 1500) AS elo,
@@ -57,22 +57,39 @@ fn eligible_sql() -> String {
            (SELECT count(*) FROM central_identity.ranked_matches m
              WHERE p.account_id IN (m.account_a, m.account_b) AND {LIVE}) AS live,
            p.max_games, p.daily_games,
-           (SELECT count(*) FROM central_identity.ai_matches am
+           -- counted only where the AI has a limit
+           CASE WHEN p.daily_games IS NULL THEN 0 ELSE
+             (SELECT count(*) FROM central_identity.ai_matches am
              JOIN central_identity.ranked_matches m ON m.id = am.match_id
-             WHERE p.account_id IN (m.account_a, m.account_b) AND am.created_at >= {TODAY}) AS today
+             WHERE p.account_id IN (m.account_a, m.account_b) AND am.created_at >= {TODAY}) END AS today
          FROM central_identity.ai_players p
+         LEFT JOIN central_identity.ai_league_players lp ON lp.account_id = p.account_id
          WHERE p.enabled AND p.account_id <> $1 AND ($4 OR p.kind <> 'model') AND {OFFERED}
            AND ($5::uuid IS NULL OR p.account_id = $5)
-         ORDER BY p.account_id LIMIT 64"
+         ORDER BY p.account_id LIMIT 128"
     )
 }
 
-/// The AIs other than `person` (the person searching, or the AI asking the
-/// carousel) that pass every hard rule but the global bound, or just
-/// `only`; their meetings are those with `person`.
+/// The AIs other than `person` (the person searching at `elo`, or the AI
+/// asking the carousel) that pass every hard rule but the global bound, or
+/// just `only`; their meetings are those with `person`.
 pub(super) async fn eligible(
     db: &DatabaseTransaction,
-    person: Uuid,
+    (person, elo): (Uuid, i32),
+    format: &str,
+    models: bool,
+    drain: u16,
+    only: Option<Uuid>,
+) -> Result<Vec<policy::Candidate>, Error> {
+    let mut candidates = fitting(db, (person, elo), format, models, drain, only).await?;
+    candidates.retain(|candidate| candidate.free);
+    Ok(candidates)
+}
+
+/// The AIs [`eligible`] would name if none of them were busy.
+async fn fitting(
+    db: &DatabaseTransaction,
+    (person, elo): (Uuid, i32),
     format: &str,
     models: bool,
     drain: u16,
@@ -97,17 +114,22 @@ pub(super) async fn eligible(
         let max: i16 = column(&row, "max_games")?;
         let daily: Option<i32> = column(&row, "daily_games")?;
         let today: i64 = column(&row, "today")?;
-        if live >= i64::from(max) || daily.is_some_and(|cap| today >= i64::from(cap)) {
+        if daily.is_some_and(|cap| today >= i64::from(cap)) {
             continue;
         }
         let kind: String = column(&row, "kind")?;
-        out.push(policy::Candidate {
+        let candidate = policy::Candidate {
             id: column(&row, "account_id")?,
             kind: AiKind::from_key(&kind).ok_or(Error::Unavailable)?,
+            league: column(&row, "league")?,
             elo: column(&row, "elo")?,
             meetings: column(&row, "meetings")?,
             live,
-        });
+            free: live < i64::from(max),
+        };
+        if policy::fits(elo, &candidate) {
+            out.push(candidate);
+        }
     }
     Ok(out)
 }
@@ -152,8 +174,9 @@ async fn person_waiting(db: &DatabaseTransaction, ticket: &QueryResult) -> Resul
 }
 
 /// The Unix second from which an AI may fill this waiting ticket, while it
-/// accepts one and an enabled AI offers a deck for its format. It ignores
-/// other people's tickets, which it must not reveal.
+/// accepts one and an AI that [`seat`] would take, or would once it is free,
+/// offers a deck for its format. It ignores other people's tickets, which it
+/// must not reveal.
 pub(super) async fn due(
     db: &DatabaseTransaction,
     ticket: &QueryResult,
@@ -166,23 +189,16 @@ pub(super) async fn due(
     if settings.global_seats == 0 || !settings.fill_in {
         return Ok(None);
     }
-    let available = db
-        .query_one_raw(statement(
-            &format!(
-                "SELECT 1 AS one FROM central_identity.ai_players p
-                 WHERE p.enabled AND p.account_id <> $1 AND ($4 OR p.kind <> 'model') AND {OFFERED} LIMIT 1"
-            ),
-            vec![
-                me.into(),
-                column::<String>(ticket, "format")?.into(),
-                i32::from(settings.drain_minutes).into(),
-                models.into(),
-            ],
-        ))
-        .await
-        .map_err(unavailable)?
-        .is_some();
-    available
+    let available = fitting(
+        db,
+        (me, column(ticket, "queue_elo")?),
+        &column::<String>(ticket, "format")?,
+        models,
+        settings.drain_minutes,
+        None,
+    )
+    .await?;
+    (!available.is_empty())
         .then(|| {
             column::<i64>(ticket, "at")
                 .map(|at| at.saturating_add(i64::from(settings.fill_in_after)))
@@ -221,7 +237,8 @@ pub(super) async fn seat(db: &DatabaseTransaction, ticket: &QueryResult) -> Resu
     {
         return Ok(());
     }
-    let candidates = eligible(db, me, &format, models, settings.drain_minutes, None).await?;
+    let elo: i32 = column(ticket, "queue_elo")?;
+    let candidates = eligible(db, (me, elo), &format, models, settings.drain_minutes, None).await?;
     if candidates.is_empty() {
         return Ok(());
     }
@@ -252,7 +269,6 @@ pub(super) async fn seat(db: &DatabaseTransaction, ticket: &QueryResult) -> Resu
     {
         return Ok(());
     }
-    let elo: i32 = column(ticket, "queue_elo")?;
     for index in policy::order(elo, &candidates).into_iter().take(TRIES) {
         let id = candidates[index].id;
         // Its row locked (skipped while the switch or another fill-in holds
@@ -276,10 +292,15 @@ pub(super) async fn seat(db: &DatabaseTransaction, ticket: &QueryResult) -> Resu
         {
             continue;
         }
-        if eligible(db, me, &format, models, settings.drain_minutes, Some(id))
-            .await?
-            .is_empty()
-        {
+        let still = eligible(
+            db,
+            (me, elo),
+            &format,
+            models,
+            settings.drain_minutes,
+            Some(id),
+        );
+        if still.await?.is_empty() {
             continue;
         }
         let Some(offer) = db

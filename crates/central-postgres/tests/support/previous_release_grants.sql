@@ -1,6 +1,6 @@
 -- The role check that Central's startup runs in the release production has
 -- today: `REQUIRED_GRANTS` of crates/central-postgres/src/accounts/grants.rs
--- at 463ac7d6 (0.4.3), word for word. The store suite runs it as the runtime
+-- at c69deb65 (0.5.0), word for word. The store suite runs it as the runtime
 -- role over this tree's migrations and ops/grants.sql, because the deploy
 -- hook's way back starts that release over both (docs/postgresql.md, "The
 -- previous release's role check"). Replace it, with the commit named here,
@@ -26,6 +26,8 @@ WITH required(name, privileges, updatable) AS (VALUES
              ('account_email_pending', ARRAY['SELECT','INSERT','UPDATE','DELETE'], NULL),
              ('audit_events', ARRAY['SELECT','INSERT'], NULL),
              ('pairings', ARRAY['SELECT','INSERT','UPDATE','DELETE'], NULL),
+             ('play_codes', ARRAY['SELECT','INSERT','DELETE'], NULL),
+             ('play_sessions', ARRAY['SELECT','INSERT','DELETE'], ARRAY['expires_at','website_session']),
              ('social_contacts', ARRAY['SELECT','INSERT','UPDATE','DELETE'], NULL),
              ('social_blocks', ARRAY['SELECT','INSERT','DELETE'], NULL),
              ('social_budgets', ARRAY['SELECT','INSERT','UPDATE'], NULL),
@@ -104,9 +106,14 @@ WITH required(name, privileges, updatable) AS (VALUES
              ('ranked_clocks', ARRAY['SELECT','INSERT','DELETE'], ARRAY['checkpoint']),
              ('ranked_hosts', ARRAY['SELECT'], ARRAY['ranked_epoch','capacity','seen_at','continuity_since','compatibility']),
              ('ranked_matches', ARRAY['SELECT'], ARRAY['claimed_a','claimed_b','game_id','start_fingerprint','deck_a','deck_b','state','outcome','finished_at','lease_until','host_id','ranked_epoch','origin']),
+             ('ranked_table_titles', ARRAY['SELECT','INSERT'], NULL),
              ('ranked_tickets', ARRAY['SELECT'], ARRAY['state','match_id']),
              ('ranked_ratings', ARRAY['SELECT','INSERT'], ARRAY['elo','queue_elo','score','placement','allowance','games','wins','losses','draws','league','division','last_at']),
              ('ranked_deck_versions', ARRAY['SELECT','INSERT'], ARRAY['elo','anchor']),
+             ('ranked_deck_deductions', ARRAY['SELECT','INSERT'], ARRAY['owed']),
+             ('ranked_deck_lines', ARRAY['SELECT','INSERT'], ARRAY['lost']),
+             ('ranked_deck_uncounted', ARRAY['SELECT','INSERT'], ARRAY['games']),
+             ('ranked_deck_lifts', ARRAY['SELECT'], NULL),
              ('ranked_deck_ratings', ARRAY['SELECT','INSERT'], ARRAY['elo','games','season_games','wins','losses','draws','league','division','last_at']),
              ('ranked_receipts', ARRAY['SELECT','INSERT'], NULL),
              ('ranked_publications', ARRAY['SELECT','INSERT'], ARRAY['published_on','finalized']),
@@ -119,6 +126,14 @@ WITH required(name, privileges, updatable) AS (VALUES
              ('ranked_ticket_ai', ARRAY['SELECT','INSERT'], NULL),
              ('ai_matches', ARRAY['SELECT','INSERT'], NULL),
              ('ai_searches', ARRAY['SELECT','INSERT'], ARRAY['since','asked_at']),
+             ('ai_setups', ARRAY['SELECT','INSERT'], ARRAY['revision','cards_per_day','colours','card_sets','forbidden','read_revision','read_at','problem','problem_at']),
+             ('ai_decks', ARRAY['SELECT','INSERT'], ARRAY['name','version','in_draw','removed_at']),
+             ('ai_deck_versions', ARRAY['SELECT','INSERT'], ARRAY['checked_at','commitment','earlier','problems']),
+             ('ai_guidance', ARRAY['SELECT','INSERT'], NULL),
+             ('ai_rating_changes', ARRAY['SELECT','INSERT'], NULL),
+             ('ai_offer_decks', ARRAY['SELECT','INSERT','DELETE'], NULL),
+             ('ai_minds', ARRAY['SELECT','INSERT','DELETE'], NULL),
+             ('ai_templates', ARRAY['SELECT','INSERT','DELETE'], ARRAY['name','cards','seen_at']),
              ('ai_runner_tokens', ARRAY['SELECT'], ARRAY['revoked_at','revoked_by','last_used_at']),
              ('ai_runner_accounts', ARRAY['SELECT','INSERT'], NULL),
              ('ai_runner_signins', ARRAY['SELECT','INSERT','DELETE'], NULL)),

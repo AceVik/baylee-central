@@ -7,7 +7,7 @@ use super::{
 };
 use central_api::{
     Error,
-    ranked::{Cursor, Format, League, Record, Row, Standing, Track},
+    ranked::{Cursor, Format, League, Record, Row, Standing, Track, ai::BoardPlayers},
 };
 use sea_orm::{ConnectionTrait, DatabaseTransaction, QueryResult, Value, prelude::Uuid};
 
@@ -52,24 +52,32 @@ impl Source {
         } else {
             "NULL::bytea"
         };
-        let progress = match track {
-            Track::Player => "r.games".into(),
-            Track::Deck => placement::progress("r"),
+        // A league AI holds the rank of its rating from the first game on,
+        // without a day of age or activity, and Champion without a place.
+        let (progress, placed) = match track {
+            Track::Player => (
+                "CASE WHEN lp.account_id IS NULL THEN r.games ELSE GREATEST(r.games,10) END".into(),
+                "lp.account_id IS NOT NULL",
+            ),
+            Track::Deck => (placement::progress("r"), "false"),
         };
+        let champion = rules::CHAMPION_ELO;
         let inactive = format!(
-            "r.league>=8 AND r.last_at <= LEAST(transaction_timestamp(),s.ends_at)
+            "NOT ({placed}) AND r.league>=8 AND r.last_at <= LEAST(transaction_timestamp(),s.ends_at)
            - interval '24 hours' * {}",
             rules::ELITE_IDLE_DAYS + 1
         );
         format!(
             "SELECT r.season_id,r.format,r.account_id,r.elo,r.games,r.wins,r.losses,r.draws,
          {progress} AS progress,{public_deck} AS deck,{version} AS version,c.place,
-         CASE WHEN c.place IS NOT NULL THEN 10 WHEN {progress}<10 THEN -1
+         CASE WHEN c.place IS NOT NULL OR ({placed} AND r.elo>={champion}) THEN 10
+              WHEN {progress}<10 THEN -1
               WHEN {inactive} THEN 7 ELSE r.league END::smallint AS public_league,
-         CASE WHEN c.place IS NOT NULL OR {progress}<10 THEN 0
+         CASE WHEN c.place IS NOT NULL OR ({placed} AND r.elo>={champion}) OR {progress}<10 THEN 0
               WHEN {inactive} THEN 1 ELSE r.division END::smallint AS public_division,
          s.starts_at AS season_starts
          FROM {table} r {deck_join} JOIN central_identity.ranked_seasons s ON s.id=$1
+         LEFT JOIN central_identity.ai_league_players lp ON lp.account_id=r.account_id
          LEFT JOIN central_identity.ranked_champions c ON c.season_id=s.id
            AND c.account_id=r.account_id AND c.{}_format=r.format {champion_version}
            AND c.season_id=r.season_id
@@ -150,14 +158,15 @@ fn league_number(league: League) -> i16 {
 }
 
 /// People, AI players or both (docs/ai-players.md section 6), as a predicate
-/// on the ladder row `r`.
-const fn players_filter(players: central_api::ranked::ai::BoardPlayers) -> &'static str {
+/// on the ladder row `r`. A league AI stands only among the AI players: its
+/// rank was given to it, and a list of everyone numbers its rows.
+const fn players_filter(players: BoardPlayers) -> &'static str {
     match players {
-        central_api::ranked::ai::BoardPlayers::Everyone => "",
-        central_api::ranked::ai::BoardPlayers::People => {
+        BoardPlayers::Everyone => " AND lp.account_id IS NULL",
+        BoardPlayers::People => {
             " AND NOT EXISTS (SELECT 1 FROM central_identity.ai_players p WHERE p.account_id=r.account_id)"
         }
-        central_api::ranked::ai::BoardPlayers::Ai => {
+        BoardPlayers::Ai => {
             " AND EXISTS (SELECT 1 FROM central_identity.ai_players p WHERE p.account_id=r.account_id)"
         }
     }
@@ -170,7 +179,28 @@ pub(super) struct Page {
     pub(super) league: League,
     pub(super) division: Option<u8>,
     pub(super) after: Option<Cursor>,
-    pub(super) players: central_api::ranked::ai::BoardPlayers,
+    pub(super) players: BoardPlayers,
+}
+
+/// The rows of a board's league `n`: an indexable base predicate in addition
+/// to the projected league.
+const fn eligible(
+    n: i16,
+    division: Option<u8>,
+    track: Track,
+    players: BoardPlayers,
+) -> &'static str {
+    match (n, division) {
+        (-1, _) if matches!(track, Track::Player) => "r.league=0 AND r.games<10",
+        (-1, _) => "r.league=0",
+        (7, None | Some(1)) => "r.league BETWEEN 7 AND 9",
+        (10, _) if matches!((track, players), (Track::Player, BoardPlayers::Ai)) => {
+            "(c.place IS NOT NULL OR (lp.account_id IS NOT NULL AND r.league=9))"
+        }
+        (10, _) => "c.place IS NOT NULL",
+        (_, Some(_)) => "r.league=$3 AND r.division=$4",
+        _ => "r.league=$3",
+    }
 }
 
 pub(super) async fn board(
@@ -198,15 +228,7 @@ pub(super) async fn board(
         return Err(Error::Rejected);
     }
     let src = Source::new(track);
-    // Keep an indexable base predicate in addition to the projected league.
-    let eligible = match (n, division) {
-        (-1, _) if track == Track::Player => "r.league=0 AND r.games<10",
-        (-1, _) => "r.league=0",
-        (7, None | Some(1)) => "r.league BETWEEN 7 AND 9",
-        (10, _) => "c.place IS NOT NULL",
-        (_, Some(_)) => "r.league=$3 AND r.division=$4",
-        _ => "r.league=$3",
-    };
+    let eligible = eligible(n, division, track, players);
     let who = players_filter(players);
     let rows = src.rows(
         track,
@@ -219,7 +241,7 @@ pub(super) async fn board(
         division.map(i16::from).into(),
     ];
     let order = if league == League::Champion {
-        "place,account_id,deck"
+        "place,elo DESC,account_id,deck"
     } else {
         "elo DESC,account_id,deck"
     };

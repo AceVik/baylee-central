@@ -5,7 +5,10 @@
 use super::{Assignment, Format};
 use serde::{Deserialize, Serialize};
 
+pub mod fault;
+pub mod league;
 pub mod list;
+pub mod name;
 pub mod setup;
 
 /// Which AI opponents a search accepts. Absent on the wire it is
@@ -291,8 +294,10 @@ pub enum Request {
         offers: Vec<setup::DeckOffer>,
     },
     /// A language model's change of one of its decks: refused where the
-    /// administrator allows none, over today's number of cards, or with a
-    /// forbidden card; `Conflict` where the deck changed meanwhile.
+    /// administrator allows none, over what its last match earned the deck
+    /// ([`setup::SetupDeck::exchanges`]), with a forbidden card or one from
+    /// outside the deck's reserve; `Conflict` where the deck changed
+    /// meanwhile.
     ChangeDeck {
         /// The deck.
         deck: super::Id,
@@ -302,6 +307,12 @@ pub enum Request {
         cards: Vec<list::DeckCard>,
         /// Why, in one line.
         note: String,
+        /// The cards the host's check does not allow any more, by name. With
+        /// them this is a repair of a version that check refused: they alone
+        /// leave the deck, as many come in, and it counts against no
+        /// exchange.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        banned: Vec<String>,
     },
     /// The minds this runner can fly, for the administrator's choice.
     Announce {
@@ -317,6 +328,43 @@ pub enum Request {
     Report {
         /// The reason.
         problem: Option<setup::Problem>,
+    },
+    /// How the ways to a league AI's own model stand, each once.
+    Paths {
+        /// The ways.
+        paths: Vec<league::PathReport>,
+    },
+    /// The names the account's model proposed for itself, where the setup
+    /// wants them.
+    Names {
+        /// At most [`league::MAX_NAMES`].
+        names: Vec<String>,
+    },
+    /// Another model finishes this live match of the account's, because its
+    /// own has no way left. The match counts as any other, with the cap of an
+    /// AI's first games.
+    Substituted {
+        /// The match.
+        match_id: super::Id,
+        /// The turn it takes over in.
+        turn: u32,
+        /// The exact ID of the model.
+        model: String,
+        /// The way it is reached.
+        path: league::Path,
+    },
+    /// The house finishes this live match of the account's. From here on it
+    /// is a game against the house, and counts as one for the person.
+    HouseTook {
+        /// The match.
+        match_id: super::Id,
+        /// The house level's profile, one of [`setup::HOUSE_MINDS`].
+        profile: String,
+    },
+    /// A fault of the program the account's model noticed.
+    Fault {
+        /// The fault.
+        fault: Box<fault::Fault>,
     },
 }
 

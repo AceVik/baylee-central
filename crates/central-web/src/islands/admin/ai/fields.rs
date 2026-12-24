@@ -108,7 +108,7 @@ impl Fields {
             display_name: name,
         };
         if !settings.valid() {
-            // a language model needs a daily limit; every other rule is above
+            // every rule is above but the limit's
             return Err((words::ai_invalid_daily(lang), "daily"));
         }
         Ok(settings)
@@ -267,16 +267,9 @@ mod tests {
             }),
             "daily"
         );
-        // a language model needs a daily limit
-        let model = Fields {
-            kind: AiKind::Model,
-            profile: "model:haiku".into(),
-            ..typed()
-        };
-        assert_eq!(broken(model.clone()), "daily");
         let limited = Fields {
             daily: "40".into(),
-            ..model
+            ..typed()
         };
         assert_eq!(limited.settings(lang).expect("valid").daily_games, Some(40));
     }
