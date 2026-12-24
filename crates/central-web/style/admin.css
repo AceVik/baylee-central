@@ -1186,12 +1186,12 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
 }
 
-.ai-card {
+.ai-entry {
   display: flex;
   flex-direction: column;
 }
 
-.ai-card > .actions {
+.ai-entry > .actions {
   margin-block-start: auto;
   padding-block-start: var(--space-4);
 }
@@ -1203,7 +1203,7 @@
   font-size: var(--text-sm);
 }
 
-.ai-card[data-standing="bad"] .ai-why {
+.ai-entry[data-standing="bad"] .ai-why {
   color: var(--bad);
 }
 
@@ -1243,7 +1243,7 @@
   color: var(--ink-faint);
 }
 
-.ai-card > .facts {
+.ai-entry > .facts {
   margin-block: 0;
 }
 
@@ -1372,6 +1372,13 @@
   .ai-deck-head > .ai-draw {
     grid-column: 1 / -1;
     grid-row: 2;
+  }
+}
+
+/* a phone has no room for a name beside two pills */
+@media (width < 40rem) {
+  .ai-deck-head > .pills {
+    grid-column: 1 / -1;
   }
 }
 

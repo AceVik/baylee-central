@@ -38,7 +38,7 @@ const all = (enabled = false) => {
         }],
         ratings: [rating("highlander", 1850), rating("standard", 2010, { rank: { ...platinum, league: "diamond" } })],
         changes: { after_loss: 1, after_drop: 3, colours: null, sets: [], forbidden: [] },
-        names: [{ name: "Mira Quell", verdict: "fine" }, { name: "Baylee Team", verdict: "office" }],
+        names: [{ name: "Mira-Quell", verdict: "fine" }, { name: "Baylee-Team", verdict: "office" }],
         seat: {
           plan: { league: "platinum", model: "haiku", start_elo: 1850 }, named: false, mind_since: THEN, paths: board.providers[0].paths,
         },
@@ -62,14 +62,15 @@ test("the leagues, their models and the providers' limits are set on the list's 
   await leagues.locator("#ai-league-diamond").fill("3");
   await leagues.locator("#ai-leagues-save").click();
   await expect(page.locator("#admin-done")).toHaveText(/^Saved\./);
+  await expect(leagues.locator("#ai-leagues-fill")).toHaveText("Create the missing AIs (4)");
   await leagues.locator("#ai-leagues-fill").click();
   await expect(leagues).toContainText("Create 4 AIs?");
-  await button(leagues.getByRole("group").last(), "Create the missing AIs").click();
+  await leagues.locator("#ai-act").click();
   await expect(page.locator("#admin-done")).toHaveText("The missing AIs are created.");
   await expect(leagues.locator("#ai-leagues-fill")).toBeHidden();
 
   const models = page.locator("section").filter({ has: page.locator("#ai-models-title") });
-  await expect(models.locator(".ai-deck")).toHaveCount(3);
+  await expect(models.locator(".ai-deck")).toHaveCount(4);
   await expect(models).toContainText("Subscription, then API key");
   await models.locator("#ai-model-new").click();
   await models.locator("#ai-model-key").fill("nova");
@@ -81,7 +82,7 @@ test("the leagues, their models and the providers' limits are set on the list's 
   await models.locator("#ai-model-id").fill("nova-2");
   await sound(page);
   await models.locator("#ai-model-save").click();
-  await expect(models.locator(".ai-deck")).toHaveCount(4);
+  await expect(models.locator(".ai-deck")).toHaveCount(5);
 
   const providers = page.locator("section").filter({ has: page.locator("#ai-providers-title") });
   await expect(providers.locator(".ai-provider").first()).toContainText("Quota used up");
@@ -109,8 +110,8 @@ test("the leagues, their models and the providers' limits are set on the list's 
 test("an AI's place, its name and its deck's reserve are set on its page", async ({ page }) => {
   const { seen, problems } = await open(page, all(), `${LIST}/${hex(MODEL)}`);
   // it stays off until it has a name, and the page says where it stands
-  await expect(page.locator(".ai-why").first()).toContainText("It still has its working name.");
-  await expect(page.locator("#ai-switch")).toBeHidden();
+  await expect(page.locator("p.notice").first()).toContainText("It still has its working name.");
+  await expect(page.locator("#ai-switch")).toBeDisabled();
   const seat = page.locator("section").filter({ has: page.locator("#ai-seat-title") });
   await expect(seat).toContainText("It is no longer in the league it was put into.");
   await expect(seat).toContainText("Quota used up");
@@ -122,7 +123,7 @@ test("an AI's place, its name and its deck's reserve are set on its page", async
   await seat.locator("#ai-seat-elo").fill("1900");
   await seat.locator("#ai-seat-save").click();
   await expect(seat).toContainText("Put it into Platinum?");
-  await button(seat.getByRole("group").last(), "Save").click();
+  await seat.locator("#ai-act").click();
   await expect(page.locator("#admin-done")).toHaveText("The AI player is changed.");
   // only a free name can be taken
   await expect(seat.locator(".ai-name")).toHaveCount(2);
@@ -130,8 +131,8 @@ test("an AI's place, its name and its deck's reserve are set on its page", async
   await expect(seat.locator(".ai-name").nth(1).getByRole("button")).toHaveCount(0);
   await sound(page);
   await button(seat.locator(".ai-name").first(), "Take").click();
-  await button(seat.getByRole("group").last(), "Take").click();
-  await expect(page.locator("#ai-one-title")).toContainText("Mira Quell");
+  await seat.locator("#ai-act").click();
+  await expect(page.locator("#ai-one-title")).toContainText("Mira-Quell");
   const deck = page.locator(".ai-deck").first();
   await expect(deck).toContainText("2 cards in reserve");
   await expect(deck).toContainText("may swap 1 card now");
@@ -142,7 +143,7 @@ test("an AI's place, its name and its deck's reserve are set on its page", async
   await expect(deck).toContainText("3 cards in reserve");
   expect(changesAi(seen)).toEqual([
     { action: "league", ask: "set_seat", account: MODEL, seat: { league: "platinum", model: "haiku", start_elo: 1900 } },
-    { action: "set_name", account: MODEL, name: "Mira Quell" },
+    { action: "set_name", account: MODEL, name: "Mira-Quell" },
     { action: "set_reserve", deck: expect.any(Array), cards: [main(3, "Opt")] },
   ]);
   expect(problems).toEqual([]);

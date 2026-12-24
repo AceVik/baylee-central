@@ -90,9 +90,9 @@ test("a limit is typed or chosen from the powers of two, and one out of its rang
   await expect(games).toHaveValue("1");
   await expect(page.locator("#ai-new-games-range")).toHaveText("1 – 16");
   await expect(games).toHaveAttribute("aria-describedby", "ai-new-games-range");
-  const daily = page.getByRole("combobox", { name: "Games a day" });
+  const daily = page.locator("#ai-new-daily");
   await expect(page.locator("#ai-new-daily-range")).toHaveText("0 – 10,000");
-  await expect(page.locator("#ai-new-daily-hint")).toHaveText("Empty for no limit. A language model needs one.");
+  await expect(page.locator("#ai-new-daily-hint")).toHaveText("Empty for no limit.");
   await expect(daily).toHaveValue("");
   await expect(daily).not.toHaveAttribute("aria-invalid", "true");
   // out of its range: marked where it stands, and the form sends nothing

@@ -186,7 +186,7 @@ mod tests {
     #[test]
     fn an_ais_picture_is_no_persons() {
         let owner = Owner::new();
-        let html = owner.with(|| ai_avatar("Mira Quell#1a2b", None, AvatarSize::Small).to_html());
+        let html = owner.with(|| ai_avatar("Mira-Quell#1a2b", None, AvatarSize::Small).to_html());
         assert!(html.contains("rank-avatar-plate is-ai") && html.contains("<svg"));
         assert!(!html.contains("rank-avatar-initials"));
     }

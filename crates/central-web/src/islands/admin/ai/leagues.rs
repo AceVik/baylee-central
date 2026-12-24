@@ -604,7 +604,7 @@ fn leagues_view(l: Leagues) -> AnyView {
                 <p class="actions" hidden=move || !l.acts.idle(Place::Leagues)>
                     <button type="submit" class="button" id="ai-leagues-save">{glyph::glyph(glyph::SAVE)}<span>{words::ai_save(lang)}</span></button>
                     <button type="button" class="button quiet" id="ai-leagues-fill" hidden=move || missing.get() == 0 on:click=move |_| l.fill(missing.get_untracked())>
-                        {glyph::glyph(glyph::USER_PLUS)}<span>{words::ai_fill(lang)}</span></button>
+                        {glyph::glyph(glyph::USER_PLUS)}<span>{words::ai_fill(lang)}" ("{move || words::number(lang, u64::from(missing.get()))}")"</span></button>
                 </p>
             </form>
             {l.acts.panel(Place::Leagues)}

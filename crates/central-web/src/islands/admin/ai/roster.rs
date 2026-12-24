@@ -192,7 +192,7 @@ pub(super) fn card(lang: Lang, player: &AdminAiPlayer, setup: &AiSetup) -> AnyVi
         .map(|format| rating(lang, format, setup))
         .collect_view();
     view! {
-        <li class="card admin-gw ai-card" data-standing=state.tone>
+        <li class="card admin-gw ai-entry" data-standing=state.tone>
             <div class="admin-gw-head">
                 <div class="admin-gw-who">
                     <h3 class="admin-gw-name" id=heading.clone()>
