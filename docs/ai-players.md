@@ -1192,8 +1192,8 @@ runner's check has. Each change is a version with the model's reason, which
 an administrator reads and can take back.
 
 **A ban list changed.** A deck in force that the runner's check now refuses is
-no longer offered. Its model may mend it, whatever its rules say about other
-changes: the request names the banned cards, and Central takes it only for a
+no longer offered. Its model may mend a deck that has a reserve, twice in a row
+at most (`MAX_REPAIRS`), whatever its rules say about other changes: the request names the banned cards, and Central takes it only for a
 refused version, only if no other card goes and no more cards come in than
 went. Such a version is marked (`ai_deck_versions.repair`) and counts against
 nothing. Central knows no ban list; the runner reads it at the game host.
@@ -1356,13 +1356,19 @@ limit set with the provider itself.
 next way: the same model by its other way, then the substitutes in their turn,
 then the house. No question of the game stays open. A substitute is reported
 (`Substituted`) with its model and the turn before its first answer, and the
-badge beside the name shows it from then on; the match counts as usual, with
-the ten-point cap. Where the house finishes (`HouseTook`), the badge says so
+badge beside the name shows it from then on, where the model stands in
+`ai_models`; the match counts as usual, with the ten-point cap. Where the house finishes (`HouseTook`), the badge says so
 and the match counts as one against the house: for the person at the house's
 rating, and the AI's own ratings stay. A match that changed hands, to a
 substitute or to the house, moves the person and their deck by at most ten
-points, whatever the AI's games. Only a language model's runner may say either.
-A substitute plays that one match only.
+points, whatever the AI's games. Only the runner of an AI with a place in a league may
+say either, and the AI's page counts both for the day. A substitute plays that
+one match only.
+
+**A place taken away.** The AI keeps its decks, its name and its ratings, and a
+rating above what any AI may be set to (`MAX_HAND_ELO`) comes down to it. Every
+change of the plan stands in the audit with the account or the key and the
+numbers.
 
 ## 14. Faults an AI noticed
 
@@ -1376,12 +1382,14 @@ with the label `ai`.
 - **One fault, one report.** Reports of the same kind, question and cards are
   one entry with a count and its sightings (`ai_fault_sightings`), the first
   five in full. One marked done opens again when a newer version shows it; one
-  with the label `misread` never does.
-- **What it may say.** The text is plain text everywhere. The opponent's name
-  is taken out by Central, a report holds no chat, and names no card that was
+  with the label `misread` never does, nor one without the label `ai`, a
+  person's report the fault was joined to.
+- **What it may say.** The text is plain text everywhere. Both players' names
+  are taken out by Central, from the model and the version too; a report holds no chat, and names no card that was
   hidden from the seat.
-- **How much.** 25 a match and 50 a day per AI. A report never holds up the
-  game: the runner sends it beside the answer.
+- **How much.** 25 a match and 50 a day per AI, and 300 a day of all AIs
+  together. A report never holds up the game: the runner sends it beside the
+  answer.
 
 The consent a person gives before meeting a language model says that such a
 fault is reported without their name.

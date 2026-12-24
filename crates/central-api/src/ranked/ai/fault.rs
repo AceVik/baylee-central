@@ -12,10 +12,14 @@ use sha2::{Digest, Sha256};
 pub const MAX_CARDS: usize = 4;
 /// Most characters of each of a report's texts.
 pub const MAX_TEXT: usize = 1_500;
+/// Most characters of the question's key, the model and the version.
+const MAX_WORD: usize = 64;
 /// Reports an AI may make about one match.
 pub const PER_MATCH: u32 = 25;
 /// Reports an AI may make in a UTC day.
 pub const PER_DAY: u32 = 50;
+/// Reports all AIs together may make in a UTC day.
+pub const PER_DAY_ALL: u32 = 300;
 /// How many reports of one fault are kept whole; of later ones only that
 /// they were made.
 pub const KEPT_WHOLE: u32 = 5;
@@ -90,15 +94,15 @@ impl Fault {
     #[must_use]
     pub fn valid(&self) -> bool {
         let text = |text: &str| !text.trim().is_empty() && shown(text, MAX_TEXT, true);
-        let word = |word: &str, max: usize| {
-            (1..=max).contains(&word.len()) && word.bytes().all(|b| b.is_ascii_graphic())
+        let word = |word: &str| {
+            (1..=MAX_WORD).contains(&word.len()) && word.bytes().all(|b| b.is_ascii_graphic())
         };
         self.turn <= 10_000
             && self.cards.len() <= MAX_CARDS
             && self.cards.iter().all(|card| valid_card_name(card))
-            && word(&self.question, 64)
-            && word(&self.model, 64)
-            && word(&self.version, 64)
+            && word(&self.question)
+            && word(&self.model)
+            && word(&self.version)
             && text(&self.expected)
             && text(&self.rule)
             && text(&self.happened)
@@ -131,34 +135,44 @@ impl Fault {
         crate::reports::hex(&digest[..16])
     }
 
-    /// The report's text, with both handles of the match read as what they
-    /// are, so that no name is kept.
+    /// The fault with both handles of the match said as what they are wherever
+    /// they stand, so that no name is kept.
     #[must_use]
-    pub fn text(&self, format: Format, own: &str, opponent: &str) -> String {
-        let plain = |text: &str| {
-            let mut text = text.to_owned();
-            for (name, said) in [(opponent, "[opponent]"), (own, "[this AI]")] {
-                text = without(&text, name, said);
-            }
-            text
-        };
+    pub fn nameless(&self, own: &str, opponent: &str) -> Self {
+        let plain = |text: &str| without(&without(text, opponent, "[opponent]"), own, "[this AI]");
+        let word = |text: &str| plain(text).chars().take(MAX_WORD).collect::<String>();
+        Self {
+            question: word(&self.question),
+            cards: self.cards.iter().map(|card| plain(card)).collect(),
+            expected: plain(&self.expected),
+            rule: plain(&self.rule),
+            happened: plain(&self.happened),
+            model: word(&self.model),
+            version: word(&self.version),
+            ..self.clone()
+        }
+    }
+
+    /// The report's text; of a [`Self::nameless`] fault, where it is kept.
+    #[must_use]
+    pub fn text(&self, format: Format) -> String {
         let cards = if self.cards.is_empty() {
             "-".to_owned()
         } else {
-            plain(&self.cards.join(", "))
+            self.cards.join(", ")
         };
         format!(
             "Turn {}, {}. Question: {}. Kind: {}.\nCards: {cards}{}\n\nExpected:\n{}\n\nRule:\n{}\n\nHappened:\n{}\n\nModel: {}, version {}",
             self.turn,
             format.as_str(),
-            plain(&self.question),
+            self.question,
             self.kind.as_str(),
             if self.untested { " (untested)" } else { "" },
-            plain(&self.expected),
-            plain(&self.rule),
-            plain(&self.happened),
-            plain(&self.model),
-            plain(&self.version),
+            self.expected,
+            self.rule,
+            self.happened,
+            self.model,
+            self.version,
         )
     }
 }
@@ -247,7 +261,9 @@ mod tests {
 
     #[test]
     fn no_name_of_a_player_is_kept() {
-        let text = fault().text(Format::Standard, "Morgentau", "NachtFalke");
+        let text = fault()
+            .nameless("Morgentau", "NachtFalke")
+            .text(Format::Standard);
         assert!(!text.to_ascii_lowercase().contains("nachtfalke"), "{text}");
         assert!(!text.contains("Morgentau"), "{text}");
         assert!(
@@ -257,14 +273,16 @@ mod tests {
         assert!(text.contains("Sol Ring, Clone (untested)"), "{text}");
         assert!(shown(&text, crate::reports::MAX_TEXT, true));
         // Nor where a card or a word belongs.
-        let text = Fault {
+        let kept = Fault {
             cards: vec!["NachtFalke".into()],
             question: "ask_nachtfalke".into(),
             model: "NachtFalke".into(),
             version: "nachtfalke".into(),
             ..fault()
         }
-        .text(Format::Standard, "Morgentau", "NachtFalke");
+        .nameless("Morgentau", "NachtFalke");
+        assert_eq!((&*kept.model, &*kept.version), ("[opponent]", "[opponent]"));
+        let text = kept.text(Format::Standard);
         assert!(!text.to_ascii_lowercase().contains("nachtfalke"), "{text}");
     }
 }

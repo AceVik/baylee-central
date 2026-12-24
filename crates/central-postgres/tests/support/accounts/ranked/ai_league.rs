@@ -11,9 +11,9 @@ use super::{
     setup_gateway,
 };
 use central_api::admin::ai::league::{Board, LeagueAdmin, SeatPlan};
-use central_api::admin::ai::{AiAdmin, AiAdminAnswer, AiSetup};
+use central_api::admin::ai::{AiAdmin, AiAdminAnswer, AiSetup, MAX_HAND_ELO};
 use central_api::assistant::Section;
-use central_api::ranked::ai::fault::{Fault, Kind, PER_MATCH};
+use central_api::ranked::ai::fault::{Fault, Kind, PER_DAY_ALL, PER_MATCH};
 use central_api::ranked::ai::league::{
     Effort, LeaguePlan, Model, NameVerdict, Path, PathReport, PathState,
 };
@@ -603,13 +603,13 @@ async fn repairing(upper: &Upper<'_>, session: &Token) {
     } else {
         ("Shock", "Opt")
     };
-    let mend = async |cards: Vec<DeckCard>, banned: &str| {
+    let mend = async |base, cards: Vec<DeckCard>, banned: &str| {
         ai(
             upper.store,
             session,
             Ask::ChangeDeck {
                 deck: deck.id,
-                base: 1,
+                base,
                 cards,
                 note: "Die gebannte Karte ist ersetzt.".into(),
                 banned: vec![banned.into()],
@@ -617,34 +617,69 @@ async fn repairing(upper: &Upper<'_>, session: &Token) {
         )
         .await
     };
-    let mended = vec![row(56, "Island"), row(4, spare)];
+    let refused = async |version, name: &str| {
+        let checks = vec![DeckCheck {
+            deck: deck.id,
+            version,
+            verdict: Verdict::Refused {
+                problems: vec![format!("{name} is banned")],
+            },
+        }];
+        ai(upper.store, session, Ask::Checked { checks })
+            .await
+            .unwrap();
+    };
+    let reserve = async |name: Option<&str>| {
+        let id: sea_orm::Value = Uuid::from_bytes(deck.id).into();
+        sql(
+            upper.db,
+            "DELETE FROM central_identity.ai_deck_reserves WHERE deck_id = $1",
+            vec![id.clone()],
+        )
+        .await;
+        if let Some(name) = name {
+            sql(
+                upper.db,
+                "INSERT INTO central_identity.ai_deck_reserves (deck_id, cards) VALUES ($1,
+                   jsonb_build_array(jsonb_build_object('count', 8, 'name', $2::text, 'section', 'main')))",
+                vec![id, name.into()],
+            )
+            .await;
+        }
+    };
+    let with = |name: &str| vec![row(56, "Island"), row(4, name)];
     assert_eq!(
-        mend(mended.clone(), own).await,
+        mend(1, with(spare), own).await,
         Err(Error::Rejected),
         "no host refused it"
     );
-    ai(
-        upper.store,
-        session,
-        Ask::Checked {
-            checks: vec![DeckCheck {
-                deck: deck.id,
-                version: 1,
-                verdict: Verdict::Refused {
-                    problems: vec![format!("{own} is banned")],
-                },
-            }],
-        },
-    )
-    .await
-    .unwrap();
+    refused(1, own).await;
     assert_eq!(
-        mend(vec![row(55, "Island"), row(5, spare)], own).await,
+        mend(1, vec![row(55, "Island"), row(5, spare)], own).await,
         Err(Error::Rejected),
         "another card moved"
     );
-    let done = mend(mended, own).await;
-    assert_eq!(done, Ok(Told::Changed { version: 2 }));
+    reserve(None).await;
+    assert_eq!(
+        mend(1, with(spare), own).await,
+        Err(Error::Rejected),
+        "no reserve to mend it from"
+    );
+    // Twice in a row at most, whatever the host goes on refusing.
+    for (version, out, come) in [(1, own, spare), (2, spare, own)] {
+        reserve(Some(come)).await;
+        refused(version, out).await;
+        let done = mend(version, with(come), out).await;
+        assert_eq!(
+            done,
+            Ok(Told::Changed {
+                version: version + 1
+            })
+        );
+    }
+    reserve(Some(spare)).await;
+    refused(3, own).await;
+    assert_eq!(mend(3, with(spare), own).await, Err(Error::Busy));
 }
 
 /// In the middle of a match another model takes over, then the house: each is
@@ -678,7 +713,22 @@ async fn finishing(
         ai(upper.store, session, stands_in("nova-mini")).await,
         Ok(Told::Noted)
     );
-    assert_eq!(label().await.label, "nova-mini");
+    assert_eq!(label().await.label, own.label, "a model in no list");
+    let known =
+        "SELECT label AS name FROM central_identity.ai_models WHERE model = 'gpt-6.1-terra'";
+    let known: String = upper
+        .db
+        .query_one_raw(Statement::from_string(DbBackend::Postgres, known))
+        .await
+        .unwrap()
+        .unwrap()
+        .try_get("", "name")
+        .unwrap();
+    assert_eq!(
+        ai(upper.store, session, stands_in("gpt-6.1-terra")).await,
+        Ok(Told::Noted)
+    );
+    assert_eq!(label().await.label, known);
     let house = |match_id| Ask::HouseTook {
         match_id,
         profile: "house:expert".into(),
@@ -703,12 +753,21 @@ async fn finishing(
         "only a language model hands a match over"
     );
     kind("model").await;
+    placeless(
+        upper,
+        bot,
+        session,
+        [stands_in("gpt-6.1-terra"), house(matched)],
+    )
+    .await;
     for _ in 0..2 {
         assert_eq!(
             ai(upper.store, session, house(matched)).await,
             Ok(Told::Noted)
         );
     }
+    let seat = upper.setup(bot).await.seat.unwrap();
+    assert_eq!((seat.others_today, seat.house_today), (1, 1));
     let now = label().await;
     assert_eq!(now.kind, AiKind::House);
     assert_ne!(now.label, own.label);
@@ -719,6 +778,34 @@ async fn finishing(
     );
     counting(upper, bot, session, (pia, pia_id), matched).await;
     matched
+}
+
+/// An AI without a place in a league hands no match over.
+async fn placeless(upper: &Upper<'_>, bot: [u8; 16], session: &Token, asks: [Ask; 2]) {
+    let away = "WITH away AS (DELETE FROM central_identity.ai_league_players
+           WHERE account_id = $1 RETURNING *)
+         INSERT INTO al_fixture_place SELECT * FROM away";
+    sql(
+        upper.db,
+        "CREATE TABLE al_fixture_place AS SELECT * FROM central_identity.ai_league_players WITH NO DATA",
+        vec![],
+    )
+    .await;
+    sql(upper.db, away, vec![Uuid::from_bytes(bot).into()]).await;
+    for ask in asks {
+        assert_eq!(
+            ai(upper.store, session, ask).await,
+            Err(Error::Rejected),
+            "only an AI with a place in a league"
+        );
+    }
+    sql(
+        upper.db,
+        "INSERT INTO central_identity.ai_league_players SELECT * FROM al_fixture_place",
+        vec![],
+    )
+    .await;
+    sql(upper.db, "DROP TABLE al_fixture_place", vec![]).await;
 }
 
 /// What a match counts that the house finished: nothing for the AI, and for
@@ -790,7 +877,7 @@ async fn noticing(upper: &Upper<'_>, session: &Token, matched: [u8; 16]) {
         rule: "120.3".into(),
         happened: "Pia-Fixture lost none.".into(),
         untested: false,
-        model: "nova-mini".into(),
+        model: "Pia-Fixture".into(),
         version: version.into(),
     };
     let tell = async |fault: Fault| {
@@ -823,7 +910,8 @@ async fn noticing(upper: &Upper<'_>, session: &Token, matched: [u8; 16]) {
     assert_eq!(
         count(
             upper.db,
-            "SELECT count(*) AS n FROM central_identity.ai_fault_sightings WHERE text LIKE '%Pia%'",
+            "SELECT count(*) AS n FROM central_identity.ai_fault_sightings
+             WHERE concat(text, model, version) ILIKE '%pia%'",
             vec![],
         )
         .await,
@@ -841,12 +929,51 @@ async fn noticing(upper: &Upper<'_>, session: &Token, matched: [u8; 16]) {
     .await;
     tell(fault(7, "0.5.0")).await.unwrap();
     assert_eq!(count(upper.db, open, vec![]).await, 0, "an old version");
+    let labels = async |labels: &str| {
+        sql(
+            upper.db,
+            &format!(
+                "UPDATE central_identity.reports r SET labels = {labels}
+                 FROM central_identity.ai_faults f WHERE f.report_id = r.id"
+            ),
+            vec![],
+        )
+        .await;
+    };
+    labels("array_remove(r.labels, 'ai')").await;
     tell(fault(7, "0.5.1")).await.unwrap();
+    assert_eq!(count(upper.db, open, vec![]).await, 0, "a person's report");
+    labels("array_append(r.labels, 'ai')").await;
+    tell(fault(7, "0.5.2")).await.unwrap();
     assert_eq!(count(upper.db, open, vec![]).await, 1, "a newer one");
-    for _ in 4..PER_MATCH {
-        tell(fault(8, "0.5.1")).await.unwrap();
+    crowding(upper, async || tell(fault(8, "0.5.2")).await).await;
+    for _ in 6..PER_MATCH {
+        tell(fault(8, "0.5.2")).await.unwrap();
     }
-    assert_eq!(tell(fault(9, "0.5.1")).await, Err(Error::Busy));
+    assert_eq!(tell(fault(9, "0.5.2")).await, Err(Error::Busy));
+}
+
+/// All AIs together report 300 faults a day: after five of this one and those
+/// of another there is place for one more.
+async fn crowding(upper: &Upper<'_>, tell: impl AsyncFn() -> Result<Told, Error>) {
+    let others = "INSERT INTO central_identity.ai_fault_sightings
+           (report_id, match_id, account_id, turn, model, version)
+         SELECT s.report_id, s.match_id, p.account_id, 1, 'other', '0.5.0'
+         FROM (SELECT * FROM central_identity.ai_fault_sightings LIMIT 1) s,
+           (SELECT p.account_id FROM central_identity.ai_players p
+             WHERE NOT EXISTS (SELECT 1 FROM central_identity.ai_fault_sightings t
+               WHERE t.account_id = p.account_id) LIMIT 1) p,
+           generate_series(1, $1)";
+    let most = i32::try_from(PER_DAY_ALL).unwrap() - 6;
+    sql(upper.db, others, vec![most.into()]).await;
+    tell().await.unwrap();
+    assert_eq!(tell().await, Err(Error::Busy), "all AIs");
+    sql(
+        upper.db,
+        "DELETE FROM central_identity.ai_fault_sightings WHERE model = 'other'",
+        vec![],
+    )
+    .await;
 }
 
 /// The same person meets the same league AI twice in six hours, not more.
@@ -988,8 +1115,16 @@ async fn changing(upper: &Upper<'_>, bot: [u8; 16]) {
     .await
     .unwrap();
     assert_eq!(upper.number(minds, bot).await, before + 1);
-    write(model).await.unwrap();
+    write(model.clone()).await.unwrap();
     upper.enable(bot, false).await.unwrap();
+    upper
+        .admin(AiAdmin::SetRating {
+            account: bot,
+            format: FORMAT,
+            elo: MAX_HAND_ELO + 60,
+        })
+        .await
+        .unwrap();
     upper
         .league(LeagueAdmin::SetSeat {
             account: bot,
@@ -998,4 +1133,23 @@ async fn changing(upper: &Upper<'_>, bot: [u8; 16]) {
         .await
         .unwrap();
     assert!(upper.placed().await.iter().all(|s| s.account != bot));
+    let highest = "SELECT max(elo)::bigint AS n FROM central_identity.ranked_ratings
+         WHERE account_id = $1";
+    assert_eq!(
+        upper.number(highest, bot).await,
+        i64::from(MAX_HAND_ELO),
+        "what any AI may be set to"
+    );
+    // Who changed what stands in the audit: the account, or the key and numbers.
+    let said = "SELECT count(*) AS n FROM central_identity.audit_events
+         WHERE action = 'ai.league_changed' AND account_id = $1 AND detail::jsonb ? 'seat'
+           AND detail::jsonb ->> 'seat' IS NULL";
+    assert_eq!(upper.number(said, bot).await, 1);
+    let said = "SELECT count(*) AS n FROM central_identity.audit_events
+         WHERE action = 'ai.league_changed' AND detail::jsonb ->> 'key' = $1
+           AND detail::jsonb ->> 'model' = 'nova-next'";
+    assert_eq!(count(upper.db, said, vec![model.key.into()]).await, 1);
+    let bare = "SELECT count(*) AS n FROM central_identity.audit_events
+         WHERE action = 'ai.league_changed' AND detail IS NULL";
+    assert_eq!(count(upper.db, bare, vec![]).await, 0);
 }

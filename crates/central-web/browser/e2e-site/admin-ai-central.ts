@@ -29,7 +29,7 @@ export type Model = {
   key: string; provider: string; model: string; label: string; from: string; paths: string[]; plays: boolean; substitute: number | null;
 };
 /** A language model's place in an upper league (docs/ai-players.md §13). */
-export type Seat = { plan: { league: string; model: string; start_elo: number }; named: boolean; mind_since: number | null; paths: Path[] };
+export type Seat = { plan: { league: string; model: string; start_elo: number }; named: boolean; mind_since: number | null; others_today: number; house_today: number; paths: Path[] };
 export type Limits = {
   provider: string; subscription_daily: number | null; subscription_at_once: number; month_cents: number | null; day_cents: number | null;
 };
@@ -227,7 +227,7 @@ function leagues(d: Desk, players: Player[], asked: AiAsked): number | { answer:
       if (!setup || !player) return 401;
       if (player.enabled || player.live_matches > 0) return 409;
       const plan = asked.seat as Seat["plan"] | null;
-      setup.seat = plan && { plan, named: setup.seat?.named ?? true, mind_since: NOON, paths: setup.seat?.paths ?? [] };
+      setup.seat = plan && { plan, named: setup.seat?.named ?? true, mind_since: NOON, others_today: 0, house_today: 0, paths: setup.seat?.paths ?? [] };
       return null;
     }
     case "fill": {

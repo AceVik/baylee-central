@@ -5,14 +5,14 @@
 use super::lifecycle::{lock, make};
 use super::setup::decks;
 use super::setup::{idle, json, parsed, touch};
-use super::{audit, get, unavailable};
+use super::{TODAY, audit, get, unavailable};
 use crate::accounts::ranked::by_hand;
 use crate::accounts::{AccountStore, Action, Error, statement};
 use central_api::admin::AiPlayerSettings;
-use central_api::admin::ai::AiAdminAnswer;
 use central_api::admin::ai::league::{
     Board, LeagueAdmin, LeagueLine, MAX_LEAGUE_ELO, PathLine, ProviderLine, SeatLine, SeatPlan,
 };
+use central_api::admin::ai::{AiAdminAnswer, MAX_HAND_ELO};
 use central_api::ranked::ai::AiKind;
 use central_api::ranked::ai::league::{
     Effort, LEAGUES, LeaguePlan, Limits, MAX_MODELS, Model, Path, PathState, Provider,
@@ -22,6 +22,7 @@ use central_api::ranked::ai::setup::DeckChanges;
 use central_api::ranked::{Format, League};
 use central_api::reports::hex;
 use sea_orm::{ConnectionTrait, DatabaseTransaction, QueryResult, prelude::Uuid};
+use std::collections::BTreeMap;
 
 /// Decks a new league AI is dealt in each format, of those its league has.
 const DEALT: usize = 3;
@@ -238,9 +239,18 @@ pub(super) async fn seats(db: &impl ConnectionTrait) -> Result<Vec<(Uuid, SeatLi
         .map(|row| Ok((get(row, "account_id")?, path_of(row)?)))
         .collect::<Result<Vec<(Uuid, PathLine)>, Error>>()?;
     db.query_all_raw(statement(
-        "SELECT lp.*, (SELECT floor(extract(epoch FROM max(c.changed_at)))::bigint
-           FROM central_identity.ai_mind_changes c WHERE c.account_id = lp.account_id) AS since
-         FROM central_identity.ai_league_players lp",
+        &format!(
+            "SELECT lp.*, (SELECT floor(extract(epoch FROM max(c.changed_at)))::bigint
+               FROM central_identity.ai_mind_changes c WHERE c.account_id = lp.account_id) AS since,
+               (SELECT count(DISTINCT x.match_id)::integer
+                 FROM central_identity.ai_match_substitutes x
+                 JOIN central_identity.ranked_matches m ON m.id = x.match_id
+                 WHERE x.since >= {TODAY} AND lp.account_id IN (m.account_a, m.account_b)) AS others,
+               (SELECT count(*)::integer FROM central_identity.ai_match_houses h
+                 JOIN central_identity.ranked_matches m ON m.id = h.match_id
+                 WHERE h.since >= {TODAY} AND lp.account_id IN (m.account_a, m.account_b)) AS house
+             FROM central_identity.ai_league_players lp"
+        ),
         vec![],
     ))
     .await
@@ -258,6 +268,8 @@ pub(super) async fn seats(db: &impl ConnectionTrait) -> Result<Vec<(Uuid, SeatLi
                 },
                 named: get(row, "named")?,
                 mind_since: get(row, "since")?,
+                others_today: get::<i32>(row, "others")?.try_into().map_err(unavailable)?,
+                house_today: get::<i32>(row, "house")?.try_into().map_err(unavailable)?,
                 paths: paths
                     .extract_if(.., |(owner, _)| *owner == account)
                     .map(|(_, line)| line)
@@ -283,15 +295,18 @@ pub(super) async fn apply(
     ))
     .await
     .map_err(unavailable)?;
-    match request {
+    // The account, or the key and the numbers, for the audit.
+    let (account, detail) = match request {
         LeagueAdmin::Board => return Err(Error::Rejected),
         LeagueAdmin::SetModel { model } => {
             set_model(tx, actor, model).await?;
             read_again(tx).await?;
+            (None, json(model)?)
         }
         LeagueAdmin::RemoveModel { key } => {
             remove_model(tx, key).await?;
             read_again(tx).await?;
+            (None, json(&BTreeMap::from([("removed", key)]))?)
         }
         LeagueAdmin::SetLeague { plan } => {
             tx.execute_raw(statement(
@@ -306,18 +321,22 @@ pub(super) async fn apply(
             ))
             .await
             .map_err(unavailable)?;
+            (None, json(plan)?)
         }
         LeagueAdmin::SetLimits { limits } => {
             set_limits(tx, actor, limits).await?;
             read_again(tx).await?;
+            (None, json(limits)?)
         }
         LeagueAdmin::Fill => return fill(store, tx, actor).await.map(Some),
         LeagueAdmin::SetSeat { account, seat } => {
-            set_seat(tx, actor, Uuid::from_bytes(*account), seat.as_ref()).await?;
+            let account = Uuid::from_bytes(*account);
+            set_seat(tx, actor, account, seat.as_ref()).await?;
+            (Some(account), json(&BTreeMap::from([("seat", seat)]))?)
         }
-    }
+    };
     minds_changed(tx, actor).await?;
-    audit(tx, actor, Action::AiLeagueChanged, None, None).await?;
+    audit(tx, actor, Action::AiLeagueChanged, account, Some(detail)).await?;
     Ok(None)
 }
 
@@ -470,13 +489,21 @@ async fn set_seat(
         return Err(Error::Rejected);
     }
     let Some(seat) = seat else {
-        // Its rating stays, and holds the rank anybody's would.
+        // Its rating stays, and holds the rank anybody's would; one that only a
+        // league AI may be set to comes down to what others may.
         tx.execute_raw(statement(
             "DELETE FROM central_identity.ai_league_players WHERE account_id = $1",
             vec![account.into()],
         ))
         .await
         .map_err(unavailable)?;
+        for (_, rating) in by_hand::ratings(tx)
+            .await?
+            .into_iter()
+            .filter(|(owner, rating)| *owner == account && rating.elo > MAX_HAND_ELO)
+        {
+            by_hand::set(tx, actor, account, rating.format, MAX_HAND_ELO, false).await?;
+        }
         return touch(tx, account).await;
     };
     let before = tx
@@ -583,7 +610,8 @@ async fn fill(
     minds_changed(tx, actor).await?;
     let decks = deal(tx, actor).await?;
     if created > 0 || decks > 0 {
-        audit(tx, actor, Action::AiLeagueChanged, None, None).await?;
+        let detail = json(&BTreeMap::from([("created", created), ("decks", decks)]))?;
+        audit(tx, actor, Action::AiLeagueChanged, None, Some(detail)).await?;
     }
     Ok(AiAdminAnswer::Filled { created, decks })
 }

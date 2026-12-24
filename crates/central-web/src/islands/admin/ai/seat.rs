@@ -4,7 +4,7 @@
 //! proposed, of which an administrator takes one.
 
 use central_api::admin::ai::league::{LeagueAdmin, SeatLine, SeatPlan};
-use central_api::admin::ai::{AiAdmin, AiSetup};
+use central_api::admin::ai::{AiAdmin, AiSetup, MAX_HAND_ELO};
 use central_api::ranked::League;
 use central_api::ranked::ai::league::{Model, NameIdea, NameVerdict};
 use leptos::prelude::*;
@@ -117,7 +117,10 @@ impl One {
             },
             text: match &seat {
                 Some(_) => words::ai_seat_text(lang).to_owned(),
-                None => words::ai_seat_leave_text(lang).to_owned(),
+                None => words::ai_seat_leave_text(
+                    lang,
+                    &words::number(lang, u64::from(MAX_HAND_ELO.unsigned_abs())),
+                ),
             },
             danger: false,
         };
@@ -245,6 +248,15 @@ fn state(lang: Lang, setup: &AiSetup) -> Option<AnyView> {
     let since = seat
         .mind_since
         .map(|at| view! { <p class="meta">{words::ai_seat_since(lang, &when(lang, at))}</p> });
+    let taken = view! {
+        <p class="meta">
+            {words::ai_seat_taken_over(
+                lang,
+                &words::number(lang, u64::from(seat.others_today)),
+                &words::number(lang, u64::from(seat.house_today)),
+            )}
+        </p>
+    };
     let ways = seat
         .paths
         .iter()
@@ -266,7 +278,7 @@ fn state(lang: Lang, setup: &AiSetup) -> Option<AnyView> {
             .join(" · ");
         view! { <p class="notice">{words::ai_seat_left_text(lang)}" "{now}</p> }
     });
-    Some(view! { {left}{since}{ways} }.into_any())
+    Some(view! { {left}{since}{taken}{ways} }.into_any())
 }
 
 fn verdict_text(lang: Lang, verdict: NameVerdict) -> &'static str {

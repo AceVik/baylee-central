@@ -3,10 +3,13 @@
 //! each time it was seen is a line beside it. The texts of the first few are
 //! kept, later ones count.
 use super::{Error, column, statement, unavailable};
+use crate::accounts::ai::TODAY;
 use crate::accounts::reports::note_fault;
 use central_api::ranked::Format;
 use central_api::ranked::ai::Response;
-use central_api::ranked::ai::fault::{Fault, KEPT_WHOLE, LABEL, MISREAD, PER_DAY, PER_MATCH};
+use central_api::ranked::ai::fault::{
+    Fault, KEPT_WHOLE, LABEL, MISREAD, PER_DAY, PER_DAY_ALL, PER_MATCH,
+};
 use central_api::reports::hex;
 use sea_orm::{ConnectionTrait, DatabaseTransaction, prelude::Uuid};
 
@@ -48,13 +51,12 @@ async fn played(db: &DatabaseTransaction, me: Uuid, id: Uuid) -> Result<Played, 
     })
 }
 
-/// Keep a fault the account's model noticed; the caller holds the AI's row,
-/// so its counts hold.
+/// Keep a fault the account's model noticed, without either player's name.
 ///
 /// # Errors
 /// `Rejected` for a match that is not the account's or is over for days, and
-/// for a report out of bounds; `Busy` past the match's and the day's number;
-/// storage failure.
+/// for a report out of bounds; `Busy` past the match's, the day's and all AIs'
+/// number; storage failure.
 pub(super) async fn file(
     db: &DatabaseTransaction,
     me: Uuid,
@@ -65,13 +67,24 @@ pub(super) async fn file(
     }
     let id = Uuid::from_bytes(fault.match_id);
     let played = played(db, me, id).await?;
+    let signature = fault.signature();
+    let fault = &fault.nameless(&played.own, &played.opponent);
+    // One at a time: the counts hold, and of two AIs that see one fault at once
+    // the second finds the first one's report.
+    db.execute_raw(statement(
+        "SELECT pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('ai_fault', 0))",
+        vec![],
+    ))
+    .await
+    .map_err(unavailable)?;
     let counted = db
         .query_one_raw(statement(
             &format!(
                 "SELECT count(*) FILTER (WHERE s.match_id = $2) AS here,
-                   count(*) FILTER (WHERE s.seen_at >= {}) AS today
-                 FROM central_identity.ai_fault_sightings s WHERE s.account_id = $1",
-                crate::accounts::ai::TODAY
+                   count(*) FILTER (WHERE s.seen_at >= {TODAY}) AS today,
+                   (SELECT count(*) FROM central_identity.ai_fault_sightings a
+                     WHERE a.seen_at >= {TODAY}) AS everyone
+                 FROM central_identity.ai_fault_sightings s WHERE s.account_id = $1"
             ),
             vec![me.into(), id.into()],
         ))
@@ -80,18 +93,11 @@ pub(super) async fn file(
         .ok_or(Error::Unavailable)?;
     if column::<i64>(&counted, "here")? >= i64::from(PER_MATCH)
         || column::<i64>(&counted, "today")? >= i64::from(PER_DAY)
+        || column::<i64>(&counted, "everyone")? >= i64::from(PER_DAY_ALL)
     {
         return Err(Error::Busy);
     }
-    let text = fault.text(played.format, &played.own, &played.opponent);
-    let signature = fault.signature();
-    // Two AIs that see one fault at once: the second waits and finds it.
-    db.execute_raw(statement(
-        "SELECT pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('ai_fault:' || $1, 0))",
-        vec![signature.clone().into()],
-    ))
-    .await
-    .map_err(unavailable)?;
+    let text = fault.text(played.format);
     let report = match known(db, &signature).await? {
         Some(report) => {
             again(db, report, fault).await?;
@@ -146,13 +152,15 @@ fn numbers(version: &str) -> Vec<u32> {
 }
 
 /// A fault seen again. One that was called done and shows in a newer version
-/// than any before is open again; a misread rule never is.
+/// than any before is open again; a misread rule never is, nor a person's
+/// report that an administrator joined it to.
 async fn again(db: &DatabaseTransaction, report: Uuid, fault: &Fault) -> Result<(), Error> {
     let done = db
         .query_one_raw(statement(
             "SELECT 1 AS one FROM central_identity.reports r
-             WHERE r.id = $1 AND r.status = 'resolved' AND NOT $2 = ANY(r.labels) FOR UPDATE",
-            vec![report.into(), MISREAD.into()],
+             WHERE r.id = $1 AND r.status = 'resolved' AND $2 = ANY(r.labels)
+               AND NOT $3 = ANY(r.labels) FOR UPDATE",
+            vec![report.into(), LABEL.into(), MISREAD.into()],
         ))
         .await
         .map_err(unavailable)?

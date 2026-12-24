@@ -57,7 +57,7 @@ fn eligible_sql() -> String {
            (SELECT count(*) FROM central_identity.ranked_matches m
              WHERE p.account_id IN (m.account_a, m.account_b) AND {LIVE}) AS live,
            p.max_games, p.daily_games,
-           -- walks the day's matches, so only for an AI with a limit
+           -- counted only where the AI has a limit
            CASE WHEN p.daily_games IS NULL THEN 0 ELSE
              (SELECT count(*) FROM central_identity.ai_matches am
              JOIN central_identity.ranked_matches m ON m.id = am.match_id

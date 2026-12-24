@@ -142,8 +142,8 @@ const fn house_deck() -> Deck {
     }
 }
 
-/// Whether the match between a person and this language model is live. A match
-/// against another AI is none of these, and no other kind of AI hands one over.
+/// Whether the match between a person and this league AI is live. A match
+/// against another AI is none of these, and no other AI hands one over.
 /// The caller holds the AI's row, so two such changes follow one another.
 async fn live(tx: &DatabaseTransaction, me: Uuid, match_id: Uuid) -> Result<QueryResult, Error> {
     tx.query_one_raw(statement(
@@ -154,7 +154,9 @@ async fn live(tx: &DatabaseTransaction, me: Uuid, match_id: Uuid) -> Result<Quer
              JOIN central_identity.ai_matches am ON am.match_id = m.id
              WHERE m.id = $1 AND $2 IN (m.account_a, m.account_b)
                AND am.arranged = 'fill_in' AND EXISTS (SELECT 1
-                 FROM central_identity.ai_players p WHERE p.account_id = $2 AND p.kind = 'model')
+                 FROM central_identity.ai_players p
+                 JOIN central_identity.ai_league_players lp ON lp.account_id = p.account_id
+                 WHERE p.account_id = $2 AND p.kind = 'model')
                AND {}",
             crate::accounts::ai::LIVE
         ),

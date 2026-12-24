@@ -7,8 +7,8 @@ use crate::accounts::ai::setup::decks::{Author, RESERVE, held, replace, set_rese
 use crate::accounts::ai::setup::{format_of, json, parsed, rules_of};
 use central_api::ranked::ai::list::{DeckCard, moved};
 use central_api::ranked::ai::setup::{
-    DeckCheck, DeckList, MAX_DECKS, MAX_TEMPLATES, MAX_TEMPLATES_A_REPORT, Problem, Setup,
-    SetupDeck, Template, Verdict, repairs, reserve_after, valid_minds, valid_note,
+    DeckCheck, DeckList, MAX_DECKS, MAX_REPAIRS, MAX_TEMPLATES, MAX_TEMPLATES_A_REPORT, Problem,
+    Setup, SetupDeck, Template, Verdict, repairs, reserve_after, valid_minds, valid_note,
 };
 use central_api::ranked::{Format, Id, ai::Response};
 use sea_orm::{ConnectionTrait, DatabaseTransaction, QueryResult, prelude::Uuid};
@@ -239,8 +239,9 @@ pub(super) struct Change<'a> {
 /// # Errors
 /// `Rejected` where it may change nothing, for a forbidden card or one from
 /// outside the deck's reserve, a deck that is not its own, a list out of
-/// bounds, and a repair of a version that the host's check did not refuse or
-/// that moves another card; `Busy` over what the last match earned;
+/// bounds, and a repair of a version that the host's check did not refuse, of a
+/// deck without a reserve or that moves another card; `Busy` over what the last
+/// match earned and past [`MAX_REPAIRS`];
 /// `Conflict` where another version is in force; storage failure.
 pub(super) async fn change(
     db: &DatabaseTransaction,
@@ -280,10 +281,13 @@ pub(super) async fn change(
     }
     let repair = !banned.is_empty();
     if repair {
-        // Every language model may keep its decks allowed, also one that may
-        // change nothing else.
-        if !now.refused || !repairs(&now.cards, cards, banned) {
+        // Every language model may keep a deck with a reserve allowed, also one
+        // that may change nothing else.
+        if !now.refused || now.reserve.is_empty() || !repairs(&now.cards, cards, banned) {
             return Err(Error::Rejected);
+        }
+        if repaired(db, now.id).await? >= MAX_REPAIRS {
+            return Err(Error::Busy);
         }
     } else {
         let rules = rules.as_ref().ok_or(Error::Rejected)?;
@@ -300,6 +304,22 @@ pub(super) async fn change(
     Ok(Response::Changed {
         version: u32::try_from(version).map_err(unavailable)?,
     })
+}
+
+/// How often in a row a model repaired the deck: since the last version that
+/// was no repair.
+async fn repaired(db: &DatabaseTransaction, deck: Uuid) -> Result<i64, Error> {
+    db.query_one_raw(statement(
+        "SELECT count(*) AS n FROM central_identity.ai_deck_versions v
+         WHERE v.deck_id = $1 AND v.repair AND NOT EXISTS (SELECT 1
+           FROM central_identity.ai_deck_versions w
+           WHERE w.deck_id = $1 AND NOT w.repair AND w.version > v.version)",
+        vec![deck.into()],
+    ))
+    .await
+    .map_err(unavailable)?
+    .ok_or(Error::Unavailable)
+    .and_then(|row| column(&row, "n"))
 }
 
 /// Replace the minds this runner can fly.

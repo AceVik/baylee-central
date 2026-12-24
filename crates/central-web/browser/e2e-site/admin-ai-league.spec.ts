@@ -40,7 +40,8 @@ const all = (enabled = false) => {
         changes: { after_loss: 1, after_drop: 3, colours: null, sets: [], forbidden: [] },
         names: [{ name: "Mira-Quell", verdict: "fine" }, { name: "Baylee-Team", verdict: "office" }],
         seat: {
-          plan: { league: "platinum", model: "haiku", start_elo: 1850 }, named: false, mind_since: THEN, paths: board.providers[0].paths,
+          plan: { league: "platinum", model: "haiku", start_elo: 1850 }, named: false, mind_since: THEN, others_today: 2, house_today: 1,
+          paths: board.providers[0].paths,
         },
         runner: "current", read_at: THEN,
       })],
@@ -114,6 +115,7 @@ test("an AI's place, its name and its deck's reserve are set on its page", async
   await expect(page.locator("#ai-switch")).toBeDisabled();
   const seat = page.locator("section").filter({ has: page.locator("#ai-seat-title") });
   await expect(seat).toContainText("It is no longer in the league it was put into.");
+  await expect(seat).toContainText("Taken over today by another model: 2, by the house: 1.");
   await expect(seat).toContainText("Quota used up");
   await expect(page.locator("body")).toContainText("no opponents in range yet");
   await expect(page.locator("body")).toContainText("first games: 4 of 30");

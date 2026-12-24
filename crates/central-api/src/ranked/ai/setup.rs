@@ -128,8 +128,15 @@ pub struct SetupDeck {
     /// Cards the model may exchange in it now: what its last match earned it,
     /// less what it changed since. It ends when the next match with the deck
     /// begins, so nothing adds up.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "none")]
     pub exchanges: u8,
+}
+
+// What only a league AI has is left out where there is none, so that a runner
+// from before reads the setup of any other AI.
+#[allow(clippy::trivially_copy_pass_by_ref)] // serde hands a reference
+const fn none(count: &u8) -> bool {
+    *count == 0
 }
 
 /// An AI account's setup, as [`super::Request::Setup`] is answered.
@@ -151,11 +158,11 @@ pub struct Setup {
     #[serde(default)]
     pub changes: Option<DeckChanges>,
     /// What it plays with, for a league AI.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub seat: Option<Box<Seat>>,
     /// Whether the model is to be asked for [`super::league::NAMES_WANTED`]
     /// names of its own.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub name_wanted: bool,
 }
 
@@ -168,7 +175,7 @@ pub struct DeckList {
     /// Its rows.
     pub cards: Vec<DeckCard>,
     /// The cards the model may put in; empty leaves it to the rules.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub reserve: Vec<DeckCard>,
 }
 
@@ -371,6 +378,10 @@ pub fn valid_minds(minds: &[String]) -> bool {
                 && seen.insert(mind.as_str())
         })
 }
+
+/// How often in a row a model may repair one deck: after that an administrator
+/// changes it, or it stays out of the draw.
+pub const MAX_REPAIRS: i64 = 2;
 
 /// Most rows of the cards a model may put into a deck.
 pub const MAX_RESERVE: usize = 64;
@@ -619,6 +630,49 @@ mod tests {
         let after = cards(&[(2, "Shock"), (20, "Mountain"), (2, "Opt")]);
         assert_eq!(reserve_after(&reserve, &before, &after, &[]), None);
         assert!(valid_reserve(&reserve) && !valid_reserve(&[]));
+    }
+
+    #[test]
+    fn a_setup_without_a_league_reads_as_before_leagues() {
+        let deck = SetupDeck {
+            id: [1; 16],
+            version: 2,
+            format: Format::Standard,
+            name: "Azure".into(),
+            exchanges: 0,
+        };
+        let list = DeckList {
+            deck: deck.clone(),
+            cards: vec![],
+            reserve: vec![],
+        };
+        let setup = Setup {
+            revision: 3,
+            decks_here: true,
+            decks: vec![deck],
+            guidance: None,
+            changes: None,
+            seat: None,
+            name_wanted: false,
+        };
+        let keys = |value: &serde_json::Value| -> Vec<String> {
+            let mut keys: Vec<_> = value.as_object().unwrap().keys().cloned().collect();
+            keys.sort();
+            keys
+        };
+        let setup = serde_json::to_value(setup).unwrap();
+        assert_eq!(
+            keys(&setup),
+            ["changes", "decks", "decks_here", "guidance", "revision"]
+        );
+        assert_eq!(
+            keys(&setup["decks"][0]),
+            ["format", "id", "name", "version"]
+        );
+        assert_eq!(
+            keys(&serde_json::to_value(list).unwrap()),
+            ["cards", "deck"]
+        );
     }
 
     #[test]

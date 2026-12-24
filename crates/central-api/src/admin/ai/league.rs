@@ -182,6 +182,10 @@ pub struct SeatLine {
     pub named: bool,
     /// Since when it plays with this model at this effort, Unix seconds.
     pub mind_since: Option<i64>,
+    /// Its matches that another model took over today (UTC).
+    pub others_today: u32,
+    /// Its matches that the house took over today (UTC).
+    pub house_today: u32,
     /// The ways to its model, as its runner last said.
     pub paths: Vec<PathLine>,
 }

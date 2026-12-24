@@ -59,7 +59,8 @@ pub(crate) async fn badge(
 
 /// Who plays the AI `p`'s seat in the match `m` now, as `ai_kind` and
 /// `ai_label` (each NULL for a person): the house or another model where one
-/// of them finishes the match (`docs/ai-players.md` §13), else the AI itself.
+/// of them finishes the match (`docs/ai-players.md` §13), else the AI itself. A
+/// model is named only by its label here: one that stands in no list is not.
 /// Beside [`SEAT_JOINS`].
 pub(crate) const SEAT_BADGE: &str =
     "CASE WHEN p.kind IS NOT NULL AND ah.match_id IS NOT NULL THEN 'house' ELSE p.kind END AS ai_kind,
@@ -67,7 +68,7 @@ pub(crate) const SEAT_BADGE: &str =
 /// The joins under [`SEAT_BADGE`]. Only a match with one AI seat has either.
 pub(crate) const SEAT_JOINS: &str =
     "LEFT JOIN central_identity.ai_match_houses ah ON ah.match_id = m.id
-     LEFT JOIN LATERAL (SELECT COALESCE(k.label, pg_catalog.left(x.model, 40)) AS label
+     LEFT JOIN LATERAL (SELECT k.label
        FROM central_identity.ai_match_substitutes x
        LEFT JOIN central_identity.ai_models k ON k.model = x.model
        WHERE x.match_id = m.id ORDER BY x.since DESC, k.key LIMIT 1) other ON true";
