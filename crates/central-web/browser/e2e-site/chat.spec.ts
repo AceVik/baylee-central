@@ -15,6 +15,7 @@ import { fileURLToPath } from "node:url";
 import { expect, type Locator, type Page, type Route, test } from "@playwright/test";
 
 import { axe, narrow, onlyDesktop, schemes, targets } from "./check.ts";
+import { AWARDS } from "./awards.ts";
 
 const ACCOUNT = [1, 2, 3, 4, 5, 6, 0x70, 8, 0x80, 10, 11, 12, 13, 14, 15, 16];
 const OWN = 0x1a2b;
@@ -149,6 +150,9 @@ function central(held: World) {
         result: "account_summary", identity: { account: ACCOUNT, epoch: 1 }, username: "erika", display_name: "Erika", tag: OWN,
         source: "registered", recovery: true, admin: false, signed_in_at: 1_794_000_000, expires_at: 4_102_444_800,
       });
+    }
+    if (body.operation === "player_awards" && body.handle === "Bea#2C3D") {
+      return json({ result: "player_awards", player: { display_name: "Bea", tag: BEA, picture: null, ai: null, awards: AWARDS } });
     }
     if (body.operation !== "social") return route.fulfill({ status: 401, body: "rejected\n" });
     const r = body.request;
@@ -317,6 +321,30 @@ test("changed keys stop writing until the safety number is confirmed", async ({ 
   await expect(page.locator(".safety-item[data-warn] .avatar")).toHaveAttribute("aria-hidden", "true");
   await page.getByRole("button", { name: "It matches: trust the new keys" }).click();
   await expect(page.getByLabel("Write a message")).toBeVisible({ timeout: 15_000 });
+  expect(problems).toEqual([]);
+});
+
+test("a person's preview shows the highest ranks, then the medals they hold, in the awards' order", async ({ page }, info) => {
+  test.skip(info.project.name === "phone", "a resting pointer opens it");
+  const inbox = [delivery(1, BEA, "Bea", "Ask [@Bea#2c3d] about it", Date.now() - 3_600_000)];
+  const { problems } = await open(page, [], world(inbox));
+  await page.goto(`/en/account/chat?c=${CONV}`);
+  const chip = page.locator(".chat-mention-user");
+  await expect(chip).toBeVisible({ timeout: 15_000 });
+  await chip.hover();
+  const card = page.locator(".chat-preview-popover[data-kind='user']");
+  await expect(card.locator(".award-row[data-row='ranks'] .award-face .award-name")).toHaveText(["Gold II", "Silver I", "Platinum IV"]);
+  // six symbols and how many more; nothing that is still ahead
+  const medals = card.locator(".award-row[data-row='medals']");
+  await expect(medals.locator(".award-face")).toHaveCount(6);
+  await expect(medals.locator(".award-face").first()).toHaveAccessibleName("Weekly · Gold");
+  await expect(medals.locator(".award-more")).toHaveText("+4");
+  await expect(card.locator(".is-ahead")).toHaveCount(0);
+  // the hint of a symbol opens over the preview and leaves it open
+  await medals.locator(".award-face").first().hover();
+  await expect(medals.locator(".award-how").first()).toHaveText("Weekly tasks solved: 14.");
+  await expect(medals.locator(".award-how").first()).toBeVisible();
+  await expect(card).toBeVisible();
   expect(problems).toEqual([]);
 });
 

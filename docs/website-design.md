@@ -309,6 +309,26 @@ Each lives in one stylesheet named after it and one component under
   AI the chip) and the administrator's label, cut with an ellipsis rather
   than wrapped. The kind is its pointer tip, and a screen reader hears
   "AI player, <kind>:" before the label.
+- **Awards** (`awards.css`, `islands/ui/awards.rs`): what a player has
+  earned, drawn once for every place that shows it: the account's overview,
+  the public player page and, shortened, the chat's preview of a person. No
+  page orders awards itself: the order comes with Central's answer
+  ([awards](web-accounts.md#awards)). A tile is the symbol over its name,
+  the metal's word and the count beside the next step's, with a thin line
+  for the way there; it has no frame of its own. Six stand abreast on a wide
+  page, three on a narrower one, two on a phone, by the width of the card
+  and not of the window. What is still ahead stands last in its section,
+  its symbol paler and without a line; its words keep their contrast. The
+  sections are Ranked, Challenges, Tower, Advent and Community, each headed
+  with how much of it is held.
+  A tile is a button: what it counts, how it is earned and the next step
+  come in a popover under a resting pointer, the keyboard's focus or a tap
+  (`field::explained`, which a field's question mark shares), and what it
+  counts is the button's description for a reader. The head of the overview
+  and of the player page holds the four figures and, under **This season**,
+  the places in the running season; the Ranked section holds only what
+  stays after a season. The account's profile page has the form alone and a
+  link to the overview.
 - **Tables** (`tables.css`): for administration only. Header row in the
   interface face, tabular figures, row hover, the first column the thing's
   name (in the heading's ink, underlined under the pointer), the last column
