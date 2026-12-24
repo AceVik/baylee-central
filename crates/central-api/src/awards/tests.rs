@@ -123,11 +123,11 @@ fn sections_and_metals_stand_in_the_owners_order() {
     assert_eq!(
         ladder,
         [
+            (Track::Deck, 2100),
             (Track::Player, 1510),
             (Track::Player, 1500),
             (Track::Player, 1490),
             (Track::Player, 0),
-            (Track::Deck, 2100),
         ]
     );
     let places: Vec<_> = awards
@@ -138,6 +138,19 @@ fn sections_and_metals_stand_in_the_owners_order() {
     assert_eq!(places, [Some(1), Some(3), None]);
     // Four placed standings of five, three distinctions, nine medals.
     assert_eq!(awards.earned(), 4 + 3 + 9);
+    assert_eq!(awards.placed().count(), 4);
+}
+
+/// The figures beside the awards count the player's games, never a deck's.
+#[test]
+fn a_career_adds_up_the_formats_of_the_player_alone() {
+    let mut badges = badges();
+    for (standing, games) in badges.ranked_standings.iter_mut().zip([100, 0, 30, 4, 6]) {
+        standing.career.games = games;
+        standing.career.wins = games / 2;
+    }
+    assert_eq!(Awards::new(badges, 0).career(), (40, 20));
+    assert_eq!(Awards::default().career(), (0, 0));
 }
 
 #[test]

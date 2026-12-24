@@ -149,10 +149,11 @@ pub struct Awards {
     pub season: Option<Season>,
     /// Best placed player rank of the running season.
     pub best_rank: Option<Rank>,
-    /// Standings of the running season: the player's before the decks', the
-    /// highest rank first.
+    /// Standings of the running season: the highest rank first, the player's
+    /// before a deck's of the same rank, and one still unranked last.
     pub standings: Vec<Standing>,
-    /// Season peaks and finishes, in the same order.
+    /// Season peaks and finishes, in the same order; of the same rank the
+    /// latest season's first.
     pub distinctions: Vec<ranked::Award>,
     /// Permanent medals, those still ahead included. A track this build does
     /// not know is left out while reading, so Central can add one without
@@ -161,13 +162,13 @@ pub struct Awards {
     pub medals: Vec<Medal>,
 }
 
-/// Player before deck, then the highest rank.
+/// The highest rank first, then the player's before a deck's.
 fn ladder_place(track: Track, rank: Rank) -> impl Ord {
     (
-        track != Track::Player,
         Reverse(rank.league),
         rank.champion_place.unwrap_or(u8::MAX),
         rank.division.unwrap_or(u8::MAX),
+        track != Track::Player,
     )
 }
 
@@ -187,7 +188,11 @@ impl Awards {
             social_badges,
         } = badges;
         ranked_standings.sort_by_key(|s| (ladder_place(s.track, s.rank), Reverse(s.elo), s.format));
-        ranked_awards.sort_by_key(|a| (ladder_place(a.track, a.rank), a.kind, a.format));
+        // a season's id is a UUIDv7, so the later season has the higher one
+        ranked_awards.sort_by_key(|a| {
+            let place = ladder_place(a.track, a.rank);
+            (place, Reverse(a.season), a.kind, a.format)
+        });
         let tasks = challenge_badges.into_iter().map(|b| Medal {
             kind: match b.kind {
                 TaskKind::Daily => MedalKind::Daily,
@@ -259,12 +264,31 @@ impl Awards {
             .filter_map(|medals| medals.first().map(|first| (first.kind.group(), medals)))
     }
 
-    /// How many ranks, distinctions and medals the player holds. A ladder
-    /// lists every format, and one still without a rank is not held.
+    /// The standings that have a rank; a ladder lists every format.
+    pub fn placed(&self) -> impl Iterator<Item = &Standing> {
+        self.standings
+            .iter()
+            .filter(|standing| standing.rank.league != League::Unranked)
+    }
+
+    /// Games and wins of the player's whole career, over all formats.
+    #[must_use]
+    pub fn career(&self) -> (u32, u32) {
+        self.standings
+            .iter()
+            .filter(|standing| standing.track == Track::Player)
+            .fold((0, 0), |(games, wins), standing| {
+                (
+                    games.saturating_add(standing.career.games),
+                    wins.saturating_add(standing.career.wins),
+                )
+            })
+    }
+
+    /// How many ranks, distinctions and medals the player holds.
     #[must_use]
     pub fn earned(&self) -> usize {
-        let placed = |s: &&Standing| s.rank.league != League::Unranked;
-        self.standings.iter().filter(placed).count()
+        self.placed().count()
             + self.distinctions.len()
             + self.medals.iter().filter(|medal| medal.earned()).count()
     }

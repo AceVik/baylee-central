@@ -452,8 +452,8 @@ them; neither needs accepted terms.
 
 `awards` (`central_api::awards::Awards`) holds the running `season`, the
 `best_rank`, the ranked `standings` and `distinctions`, and the `medals`.
-They come sorted: standings and distinctions with the player's before the
-decks' and the highest rank first; medals by section (Challenges, Tower,
+They come sorted: standings and distinctions with the highest rank first and
+the player's before a deck's of the same rank; medals by section (Challenges, Tower,
 Advent, Community), in each the highest metal first and what is still ahead
 last. `Awards::groups` gives the medals section by section, `Medal::earned`
 says whether one is held. A medal is `{ kind, count, tier, next }`:
