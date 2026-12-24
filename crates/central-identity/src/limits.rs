@@ -282,6 +282,7 @@ fn class(request: &Request) -> Class {
             | Request::PublicFunding {}
             | Request::PublicProfile { .. }
             | Request::PlayerAwards { .. }
+            | Request::PlayerGames { .. }
             | Request::WebPlayServed {}
             | Request::Challenges {
                 request: central_api::challenges::Request::Catalogue { .. }
@@ -371,6 +372,7 @@ fn tells(request: &Request) -> Tells {
         | Request::ExportProfileDetails
         | Request::OwnBadges
         | Request::OwnAwards {}
+        | Request::OwnGames { .. }
         | Request::SendRecoveryBackupMail { .. }
         | Request::TermsStatus
         | Request::Social { .. }

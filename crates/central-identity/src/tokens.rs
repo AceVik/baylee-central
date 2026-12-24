@@ -168,8 +168,10 @@ pub const fn credential_operation(request: &Request) -> bool {
         | Request::ExportProfileDetails
         | Request::OwnBadges
         | Request::OwnAwards {}
+        | Request::OwnGames { .. }
         | Request::PublicProfile { .. }
         | Request::PlayerAwards { .. }
+        | Request::PlayerGames { .. }
         | Request::FriendInviteInfo { .. }
         | Request::SendRecoveryBackupMail { .. }
         | Request::AccountExport

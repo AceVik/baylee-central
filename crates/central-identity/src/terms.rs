@@ -413,11 +413,16 @@ mod tests {
             Request::ProfileDetails,
             Request::OwnBadges,
             Request::OwnAwards {},
+            Request::OwnGames { after: None },
             Request::PublicProfile {
                 handle: "Synthetic-0001".into(),
             },
             Request::PlayerAwards {
                 handle: "Synthetic-0001".into(),
+            },
+            Request::PlayerGames {
+                handle: "Synthetic-0001".into(),
+                after: None,
             },
             Request::SendRecoveryBackupMail {
                 email: "player@example.org".into(),

@@ -83,6 +83,8 @@ fn handle(value: &str) -> Result<(&str, i32), Error> {
     Ok((name, i32::try_from(parsed).map_err(|_| Error::Rejected)?))
 }
 
+/// The account a stranger asks for. Whoever has a ranked rating stands on the
+/// boards and is found; anyone else only while their profile is public.
 async fn profile_identity(
     db: &DatabaseTransaction,
     target: &ProfileTarget,
@@ -99,8 +101,9 @@ async fn profile_identity(
     };
     db.query_one_raw(statement(
         &format!(
-            "SELECT a.id,a.display_name,a.tag FROM central_identity.accounts a WHERE {filter}
-         AND ((a.display_name IS NOT NULL AND a.tag IS NOT NULL) OR
+            "SELECT a.id,a.display_name,a.tag,a.public_profile FROM central_identity.accounts a
+         WHERE {filter}
+         AND ((a.public_profile AND a.display_name IS NOT NULL AND a.tag IS NOT NULL) OR
           EXISTS (SELECT 1 FROM central_identity.ranked_ratings r WHERE r.account_id=a.id))"
         ),
         values,
@@ -231,7 +234,8 @@ pub(super) async fn read(
                 profile_identity(db, target).await?
             } else {
                 db.query_one_raw(statement(
-                    "SELECT id,display_name,tag FROM central_identity.accounts WHERE id=$1",
+                    "SELECT id,display_name,tag,true AS public_profile
+                     FROM central_identity.accounts WHERE id=$1",
                     vec![owner.ok_or(Error::Rejected)?.into()],
                 ))
                 .await
@@ -240,7 +244,12 @@ pub(super) async fn read(
             };
             let id: Uuid = column(&identity, "id")?;
             let (name, tag) = super::super::profiles::columns(&identity)?;
-            let (formats, awards) = season_profile(db, season_id, &season, id, finish).await?;
+            let (formats, mut awards) = season_profile(db, season_id, &season, id, finish).await?;
+            // The boards show a rank whatever the player chose; what was
+            // earned is the profile's to tell, and the player's own.
+            if !column::<bool>(&identity, "public_profile")? {
+                awards.clear();
+            }
             Ok(api::Response::Profile {
                 season,
                 account: *id.as_bytes(),

@@ -1,5 +1,5 @@
 //! Two real sessions and a registered game host traverse the same store calls as native ranked.
-use super::{AccountStore, DatabaseConnection, Error, ServerKeys, Token, enroll, login};
+use super::{AccountStore, DatabaseConnection, Error, Identity, ServerKeys, Token, enroll, login};
 use central_api::{
     gateway::GatewayMetadata,
     ranked::{self as api, Format, HostRequest, HostResponse, Outcome, QueueState, Request},
@@ -18,6 +18,7 @@ mod carousel;
 mod credentials;
 mod export;
 mod grants;
+mod history;
 mod lift;
 mod played;
 mod replicas;
@@ -368,6 +369,7 @@ pub(super) async fn run(store: &AccountStore, db: &DatabaseConnection, keys: &Se
     boards::run(store, db).await;
     export::run(store, db, keys).await;
     played::run(store, db, keys, host, &credential).await;
+    history::run(store, db, keys).await;
     // Removing our two fixture accounts also removes the gateway owned by the first,
     // its approval and every account-scoped ticket. Other suites share this instance.
     db.execute_raw(Statement::from_sql_and_values(

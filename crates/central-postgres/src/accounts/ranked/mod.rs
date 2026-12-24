@@ -12,6 +12,7 @@ mod carousel;
 mod credentials;
 mod export;
 mod fill_in;
+pub(super) mod history;
 mod host;
 pub(super) mod league;
 mod matchmaking;

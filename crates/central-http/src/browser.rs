@@ -788,6 +788,7 @@ impl Budgets {
             Request::Discover { .. }
             | Request::PublicProfile { .. }
             | Request::PlayerAwards { .. }
+            | Request::PlayerGames { .. }
             | Request::FriendInviteInfo { .. } => self.discover.charge(client, now, 30, MINUTE),
             Request::Ranked { request } if request.is_public() => {
                 self.directory.charge(client, now, 60, MINUTE)
