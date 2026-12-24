@@ -1697,11 +1697,14 @@ async fn the_privacy_notice_tells_of_replays_and_of_models_outside_the_eea() {
          Spielst du gegen ein Sprachmodell, erhält dessen Anbieter den Verlauf der Partie, aber \
          nicht deinen Namen."
     ));
+    // the basis is the push services' alone, so it stands before the models
     assert!(part(&german, "recipients").contains(
         "Länder außerhalb des Europäischen Wirtschaftsraums: Wenn du Benachrichtigungen \
          einschaltest, überbringt sie der Push-Dienst deines Browsers (Google, Mozilla oder \
-         Apple, USA). Spielst du gegen ein Sprachmodell, kann dessen Anbieter den Verlauf der \
-         Partie, ohne deinen Namen, auch dort verarbeiten."
+         Apple, USA). Grundlage ist der Angemessenheitsbeschluss der EU-Kommission zum \
+         EU-US-Datenschutzrahmen (Data Privacy Framework), soweit der Anbieter danach \
+         zertifiziert ist. Spielst du gegen ein Sprachmodell, kann dessen Anbieter den Verlauf \
+         der Partie, ohne deinen Namen, auch dort verarbeiten."
     ));
     let (_, _, english) = get(&app, "/en/privacy", &[]).await;
     assert!(part(&english, "ranked").contains(
@@ -1709,8 +1712,9 @@ async fn the_privacy_notice_tells_of_replays_and_of_models_outside_the_eea() {
          yours. It stores that only if you archive one of them."
     ));
     assert!(part(&english, "recipients").contains(
-        "If you play against a language model, its provider may process the course of the game, \
-         without your name, there too."
+        "as far as the provider is certified under it. If you play against a language model, its \
+         provider may process the course of the game, without your name, outside the European \
+         Economic Area too."
     ));
 }
 
