@@ -202,7 +202,9 @@ pub fn browser_operation(request: &Request) -> bool {
         | Request::SetProfileDetails { .. }
         | Request::ExportProfileDetails
         | Request::OwnBadges
+        | Request::OwnAwards {}
         | Request::PublicProfile { .. }
+        | Request::PlayerAwards { .. }
         | Request::FriendInviteInfo { .. }
         | Request::SendRecoveryBackupMail { .. }
         | Request::ChangePasswordStart { .. }
@@ -349,6 +351,7 @@ fn uses_session(request: &Request) -> bool {
             | Request::SetProfileDetails { .. }
             | Request::ExportProfileDetails
             | Request::OwnBadges
+            | Request::OwnAwards {}
             | Request::SendRecoveryBackupMail { .. }
             | Request::ChangePasswordStart { .. }
             | Request::ChangePasswordFinish { .. }
@@ -1102,7 +1105,11 @@ mod tests {
             },
             Request::ExportProfileDetails,
             Request::OwnBadges,
+            Request::OwnAwards {},
             Request::PublicProfile {
+                handle: "Synthetic-0001".into(),
+            },
+            Request::PlayerAwards {
                 handle: "Synthetic-0001".into(),
             },
             Request::FriendInviteInfo {
@@ -1372,7 +1379,7 @@ mod tests {
                 text[start..].split('"').next().unwrap().to_owned()
             })
             .collect();
-        assert_eq!(named.len(), 87, "every operation is in one of the lists");
+        assert_eq!(named.len(), 89, "every operation is in one of the lists");
     }
 
     /// Every operation is decided for an AI account's session

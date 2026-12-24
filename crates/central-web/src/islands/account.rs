@@ -7,16 +7,17 @@
 
 use std::fmt::Write as _;
 
+use central_api::awards::Awards;
 use central_api::email::MailCode;
 use central_api::owner::{
     GatewayScopes, OwnerAnswer, OwnerRequest, PlaySession, SessionInfo, SessionKind,
 };
 use central_api::picture::PictureKey;
 use central_api::profile::{
-    MIN_BIRTH_AGE_YEARS, ProfileDetails, PublicBadges, is_at_least_age, parse_iso_date, tag_text,
+    MIN_BIRTH_AGE_YEARS, ProfileDetails, is_at_least_age, parse_iso_date, tag_text,
     utc_date_from_unix_secs, validate_birth_date, validate_person_name,
 };
-use central_api::ranked::{Rank, Track};
+use central_api::ranked::Rank;
 use central_api::wire::{AccountSource, Request, Response};
 use leptos::prelude::*;
 use serde_json::json;
@@ -26,6 +27,7 @@ pub(super) use super::auth::{Problem, problem_text};
 use super::central::{Failure, call};
 use super::chat::glyph;
 use super::crypto::{Crypto, field_bytes};
+use super::ui::awards::{awards, figures, season};
 use super::{fragment, session};
 use crate::data::Section;
 use crate::words::{self, Lang};
@@ -135,7 +137,7 @@ async fn sign_out(worker: &str, lang: Lang, said: RwSignal<Option<&'static str>>
 
 /// Reads the account's remembered highest rank from the browser's local
 /// session note so overview and profile avatars draw their ranked border
-/// immediately while `own_badges()` is in flight.
+/// immediately while `own_awards()` is in flight.
 #[cfg(target_arch = "wasm32")]
 fn remembered_rank() -> Option<Rank> {
     use central_api::ranked::League;
@@ -243,73 +245,6 @@ fn uuid_v7_unix_secs(id: &[u8; 16]) -> Option<i64> {
     i64::try_from(millis / 1000).ok()
 }
 
-fn badge_summary(lang: Lang, badges: &PublicBadges) -> (String, u32, u32, usize) {
-    let career_games: u32 = badges
-        .ranked_standings
-        .iter()
-        .filter(|s| s.track == Track::Player)
-        .map(|s| s.career.games)
-        .sum();
-    let career_wins: u32 = badges
-        .ranked_standings
-        .iter()
-        .filter(|s| s.track == Track::Player)
-        .map(|s| s.career.wins)
-        .sum();
-    let unlocked = badges.ranked_standings.len()
-        + badges.ranked_awards.len()
-        + badges
-            .challenge_badges
-            .iter()
-            .filter(|b| b.tier.is_some())
-            .count()
-        + badges
-            .tower_badges
-            .iter()
-            .filter(|b| b.tier.is_some())
-            .count()
-        + badges
-            .echoes_badges
-            .iter()
-            .filter(|b| b.tier.is_some())
-            .count()
-        + badges
-            .social_badges
-            .iter()
-            .filter(|b| b.tier.is_some())
-            .count();
-    let best_rank = badges.best_rank.map_or_else(
-        || words::rank_league_unranked(lang).to_owned(),
-        |r| super::ui::badges::rank_title(lang, r),
-    );
-    (best_rank, career_games, career_wins, unlocked)
-}
-
-type OverviewBadgeStats = (String, u32, u32, usize);
-
-fn overview_stats(lang: Lang, stats: Memo<Option<OverviewBadgeStats>>) -> impl IntoView {
-    view! {
-        <dl class="overview-stats">
-            <div>
-                <dt>{words::player_best_rank(lang)}</dt>
-                <dd>{move || stats.with(|s| s.as_ref().map_or_else(|| "–".to_owned(), |s| s.0.clone()))}</dd>
-            </div>
-            <div>
-                <dt>{words::player_career_games(lang)}</dt>
-                <dd translate="no">{move || stats.with(|s| s.as_ref().map_or_else(|| "–".to_owned(), |s| s.1.to_string()))}</dd>
-            </div>
-            <div>
-                <dt>{words::player_career_wins(lang)}</dt>
-                <dd translate="no">{move || stats.with(|s| s.as_ref().map_or_else(|| "–".to_owned(), |s| s.2.to_string()))}</dd>
-            </div>
-            <div>
-                <dt>{words::player_badges_count(lang)}</dt>
-                <dd translate="no">{move || stats.with(|s| s.as_ref().map_or_else(|| "–".to_owned(), |s| s.3.to_string()))}</dd>
-            </div>
-        </dl>
-    }
-}
-
 fn home_admin_cards(lang: Lang, code: &'static str) -> impl IntoView {
     let to = |slug: &'static str, name: &'static str| {
         view! { <li><a class="button button-ghost" href=format!("/{code}/account/admin{slug}")>{name}</a></li> }
@@ -330,21 +265,20 @@ fn home_admin_cards(lang: Lang, code: &'static str) -> impl IntoView {
 
 fn home(lang: Lang, summary: &Summary) -> AnyView {
     let code = lang.code();
-    let badges = RwSignal::new(None::<PublicBadges>);
+    let earned = RwSignal::new(None::<Awards>);
     let pic = RwSignal::new(super::picture::remembered_tuple());
     let initial_rank = remembered_rank();
     Effect::new(move |_| {
         leptos::task::spawn_local(async move {
-            if let Ok(found) = super::central::own_badges().await {
+            if let Ok(found) = super::central::own_awards().await {
                 session::note_rank(found.best_rank.as_ref());
-                badges.set(Some(found));
+                earned.set(Some(found));
             }
         });
         leptos::task::spawn_local(async move {
             pic.set(super::picture::own_tuple().await);
         });
     });
-    let stats = Memo::new(move |_| badges.with(|b| b.as_ref().map(|b| badge_summary(lang, b))));
     let needs = (!summary.recovery).then(|| {
         view! { <li><a href=format!("/{code}/account/profile")>{words::account_needs_code(lang)}</a></li> }
     });
@@ -389,7 +323,7 @@ fn home(lang: Lang, summary: &Summary) -> AnyView {
                 face_name.clone(),
                 &seed,
                 pic.get(),
-                badges.with(|b| b.as_ref().map_or(initial_rank, |b| b.best_rank)),
+                earned.with(|e| e.as_ref().map_or(initial_rank, |e| e.best_rank)),
                 super::ui::rank_avatar::AvatarSize::Large,
             )}
             <div class="me-text">
@@ -407,16 +341,12 @@ fn home(lang: Lang, summary: &Summary) -> AnyView {
                     <span>{words::account_profile(lang)}</span>
                 </a>
             </div>
-            {overview_stats(lang, stats)}
+            {move || earned.with(|e| figures(lang, e.as_ref()))}
+            {move || earned.with(|e| e.as_ref().and_then(|e| season(lang, e)))}
         </section>
         {attention}
         {admin}
-        {move || badges.with(|b| b.as_ref().map(|b| view! {
-            <section class="card" aria-labelledby="badges-title">
-                <h2 id="badges-title">{words::badges_title(lang)}</h2>
-                {super::ui::badges::badge_wall(lang, b)}
-            </section>
-        }))}
+        {move || earned.with(|e| e.as_ref().map(|e| awards(lang, e)))}
     }
     .into_any()
 }
@@ -629,6 +559,7 @@ fn profile_identity_card(
             </dl>
             {profile_identity_actions(lang, worker, named)}
             {public_profile_row(lang, state)}
+            <p class="profile-awards"><a href=format!("/{}/account", lang.code())>{words::badges_see(lang)}</a></p>
             <div class="profile-code-block" aria-labelledby="profile-code">
                 <h3 id="profile-code">{words::profile_code_title(lang)}</h3>
                 {recovery_code_block(lang, worker, summary.recovery)}
@@ -783,21 +714,14 @@ fn profile(
     reload: Callback<()>,
     focus_next: StoredValue<Option<&'static str>>,
     handed: StoredValue<Option<MailCode>>,
-    prefetched_badges: Option<PublicBadges>,
 ) -> AnyView {
-    let needs_badge_fetch = prefetched_badges.is_none();
-    let initial_rank = prefetched_badges
-        .as_ref()
-        .and_then(|b| b.best_rank)
-        .or_else(remembered_rank);
-    let badges_data = RwSignal::new(prefetched_badges);
     let state = ProfileDetailsState {
         details: RwSignal::new(None),
         first_name: RwSignal::new(String::new()),
         last_name: RwSignal::new(String::new()),
         birth_date: RwSignal::new(None),
         public_profile: RwSignal::new(false),
-        rank: RwSignal::new(initial_rank),
+        rank: RwSignal::new(remembered_rank()),
     };
     Effect::new(move |_| {
         leptos::task::spawn_local(async move {
@@ -813,25 +737,17 @@ fn profile(
                 state.details.set(Some(loaded));
             }
         });
-        if needs_badge_fetch {
-            leptos::task::spawn_local(async move {
-                if let Ok(found) = super::central::own_badges().await {
-                    session::note_rank(found.best_rank.as_ref());
-                    state.rank.set(found.best_rank);
-                    badges_data.set(Some(found));
-                }
-            });
-        }
+        // the frame around the picture; the awards are on the overview
+        leptos::task::spawn_local(async move {
+            if let Ok(found) = super::central::own_awards().await {
+                session::note_rank(found.best_rank.as_ref());
+                state.rank.set(found.best_rank);
+            }
+        });
     });
     let noop = Callback::new(|()| {});
     view! {
         {profile_identity_card(lang, worker, summary, reload, focus_next, state)}
-        {move || badges_data.with(|b| b.as_ref().map(|b| view! {
-            <section class="card profile-badges" aria-labelledby="profile-badges-title">
-                <h2 id="profile-badges-title">{words::badges_title(lang)}</h2>
-                {super::ui::badges::badge_wall(lang, b)}
-            </section>
-        }))}
         {profile_personal_card(lang, worker, &summary.username, noop, reload, handed, state)}
         {super::password::section(lang, worker.to_owned(), summary.username.clone(), noop, reload)}
     }
@@ -1671,18 +1587,6 @@ pub struct Area {
     focus_next: StoredValue<Option<&'static str>>,
     /// The confirmation code a mail's link handed the security page.
     handed: StoredValue<Option<MailCode>>,
-    /// Prefetched badges for the profile page so the showcase renders with
-    /// `Load::Ready` at zero layout shift.
-    badges: StoredValue<Option<PublicBadges>>,
-}
-
-async fn prefetch_profile_badges(section: Section, load: &Load) -> Option<PublicBadges> {
-    if section != Section::Profile || !matches!(load, Load::Ready(_)) {
-        return None;
-    }
-    let loaded = super::central::own_badges().await.ok()?;
-    session::note_rank(loaded.best_rank.as_ref());
-    Some(loaded)
 }
 
 /// The frame of every page of the area but the messenger's: the account
@@ -1717,7 +1621,6 @@ where
         ));
     }
     let handed = StoredValue::new(mail_code.filter(|_| section == Section::Profile));
-    let badges = StoredValue::new(None::<PublicBadges>);
     let reload = Callback::new(move |()| {
         generation.update(|value| *value = value.wrapping_add(1));
         let started = generation.get_untracked();
@@ -1726,11 +1629,6 @@ where
             if generation.get_untracked() != started {
                 return;
             }
-            let loaded_badges = prefetch_profile_badges(section, &load).await;
-            if generation.get_untracked() != started {
-                return;
-            }
-            badges.set_value(loaded_badges);
             if !matches!(load, Load::Ready(_)) {
                 handed.set_value(None);
             }
@@ -1747,7 +1645,6 @@ where
         reload,
         focus_next,
         handed,
-        badges,
     };
     let code = lang.code();
     move || {
@@ -1797,7 +1694,6 @@ pub fn Account(lang: Lang, section: Section, worker: String) -> impl IntoView {
             area.reload,
             area.focus_next,
             area.handed,
-            area.badges.get_value(),
         ),
         Section::Security => security(lang, worker.clone()),
         Section::Privacy => privacy(lang, worker.clone()),

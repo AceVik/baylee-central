@@ -69,6 +69,7 @@ const INSIGNIA_MOTIFS: Record<string, readonly [number, RgbTuple]> = {
   echoes_ascents: [9, [0.32, 0.86, 0.77]],
   echoes_unbroken: [10, [0.72, 0.58, 1.0]],
   recruiter: [11, [0.24, 0.88, 0.72]],
+  advent: [12, [0.86, 0.14, 0.22]],
 };
 
 const ROMAN: readonly string[] = ["", "i", "ii", "iii", "iv"];
@@ -446,6 +447,25 @@ fn emblem(p: vec2<f32>, kind: f32, aa: f32) -> f32 {
     );
     return max(ring, max(shaft, head));
   }
+  if (kind > 11.5) {
+    // Advent: an arched door ajar on its sill, a star in the opening.
+    let arch = min(
+      max(abs(p.x) - 0.15, abs(p.y - 0.07) - 0.15),
+      length(p - vec2<f32>(0.0, -0.08)) - 0.15
+    );
+    let frame = iStroke(arch, 0.017, aa) * iFill(p.y - 0.22, aa);
+    let sill = iStroke(iSegment(p, vec2<f32>(-0.19, 0.22), vec2<f32>(0.19, 0.22)), 0.014, aa);
+    let lx = p.x + 0.15;
+    let leafShape = max(max(-lx, lx - 0.13), max(-0.10 + lx * 0.42 - p.y, p.y - 0.22 + lx * 0.27));
+    let knob = iFill(length(p - vec2<f32>(-0.05, 0.07)) - 0.016, aa);
+    let leaf = iFill(leafShape, aa) * (1.0 - knob);
+    let c = p - vec2<f32>(0.065, -0.03);
+    let star = max(
+      iFill(iDiamond(c, vec2<f32>(0.035, 0.10)), aa),
+      iFill(iDiamond(c, vec2<f32>(0.075, 0.035)), aa)
+    );
+    return max(max(frame, sill), max(leaf, star));
+  }
   if (kind > 10.5) {
     let leftNode = length(p - vec2<f32>(-0.17, 0.04));
     let rightNode = length(p - vec2<f32>(0.17, 0.04));
@@ -538,7 +558,9 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
   let edge = iStroke(r - 0.51, 0.028, aa);
   let bevel = iStroke(r - 0.465, 0.012, aa);
   let inset = iFill(r - 0.44, aa);
-  let engraving = iStroke(r - 0.399, 0.005, aa);
+  // The engraved ring; the Advent medal's is 24 ticks, one for every door.
+  let ticks = iStroke(r - 0.40, 0.015, aa) * iStroke(sin(a * 12.0), 0.30, aa * 12.0);
+  let engraving = select(iStroke(r - 0.399, 0.005, aa), ticks, uMotif > 11.5);
   let light = clamp(0.56 - p.y * 0.42 - p.x * 0.24, 0.18, 1.0);
 
   var color = metal * light * 0.44;
@@ -996,6 +1018,25 @@ float emblem(vec2 p, float kind, float aa) {
     );
     return max(ring, max(shaft, head));
   }
+  if (kind > 11.5) {
+    // Advent: an arched door ajar on its sill, a star in the opening.
+    float arch = min(
+      max(abs(p.x) - 0.15, abs(p.y - 0.07) - 0.15),
+      length(p - vec2(0.0, -0.08)) - 0.15
+    );
+    float frame = stroke(arch, 0.017, aa) * fill(p.y - 0.22, aa);
+    float sill = stroke(segment(p, vec2(-0.19, 0.22), vec2(0.19, 0.22)), 0.014, aa);
+    float lx = p.x + 0.15;
+    float leafShape = max(max(-lx, lx - 0.13), max(-0.10 + lx * 0.42 - p.y, p.y - 0.22 + lx * 0.27));
+    float knob = fill(length(p - vec2(-0.05, 0.07)) - 0.016, aa);
+    float leaf = fill(leafShape, aa) * (1.0 - knob);
+    vec2 c = p - vec2(0.065, -0.03);
+    float star = max(
+      fill(diamond(c, vec2(0.035, 0.10)), aa),
+      fill(diamond(c, vec2(0.075, 0.035)), aa)
+    );
+    return max(max(frame, sill), max(leaf, star));
+  }
   if (kind > 10.5) {
     float leftNode = length(p - vec2(-0.17, 0.04));
     float rightNode = length(p - vec2(0.17, 0.04));
@@ -1083,7 +1124,9 @@ void main() {
   float edge = stroke(r - 0.51, 0.028, aa);
   float bevel = stroke(r - 0.465, 0.012, aa);
   float inset = fill(r - 0.44, aa);
-  float engraving = stroke(r - 0.399, 0.005, aa);
+  // The engraved ring; the Advent medal's is 24 ticks, one for every door.
+  float ticks = stroke(r - 0.40, 0.015, aa) * stroke(sin(a * 12.0), 0.30, aa * 12.0);
+  float engraving = uMotif > 11.5 ? ticks : stroke(r - 0.399, 0.005, aa);
   float light = clamp(0.56 - p.y * 0.42 - p.x * 0.24, 0.18, 1.0);
 
   vec3 color = metal * light * 0.44;
@@ -1261,8 +1304,6 @@ type ShaderBackend = "webgpu" | "webgl2" | "2d";
 interface CanvasMeta {
   cssW: number;
   cssH: number;
-  backingW: number;
-  backingH: number;
   lastKey: string;
   lastDrawMs: number;
   hoverUntil: number;
@@ -1481,7 +1522,7 @@ class BadgeEngine {
               const m = this.meta.get(canvas);
               if (!m) continue;
               const cr = entry.contentRect;
-              if (this.syncCssSize(canvas, m, cr.width, cr.height)) {
+              if (this.syncCssSize(m, cr.width, cr.height)) {
                 changed = true;
               }
             }
@@ -1992,26 +2033,10 @@ class BadgeEngine {
     }
   }
 
-  private syncCssSize(
-    canvas: HTMLCanvasElement,
-    m: CanvasMeta,
-    boxW: number,
-    boxH: number,
-  ): boolean {
+  /** Take the box's size over for the next drawing. The site's CSS sizes every
+      canvas drawn here, so the box never follows the bitmap. */
+  private syncCssSize(m: CanvasMeta, boxW: number, boxH: number): boolean {
     if (boxW <= 0 || boxH <= 0) return false;
-    const expandedToBacking =
-      m.backingW > 0 &&
-      m.backingH > 0 &&
-      Math.abs(boxW - m.backingW) <= 1 &&
-      Math.abs(boxH - m.backingH) <= 1 &&
-      (m.backingW > Math.round(m.cssW) + 1 || m.backingH > Math.round(m.cssH) + 1);
-    if (expandedToBacking) {
-      // Unconstrained canvas (`width/height: auto`) resized its layout box to the
-      // DPR-scaled bitmap; pin CSS size to the true pre-DPR layout box instead.
-      canvas.style.inlineSize = `${m.cssW}px`;
-      canvas.style.blockSize = `${m.cssH}px`;
-      return false;
-    }
     if (Math.abs(m.cssW - boxW) > 0.25 || Math.abs(m.cssH - boxH) > 0.25) {
       m.cssW = boxW;
       m.cssH = boxH;
@@ -2030,8 +2055,6 @@ class BadgeEngine {
       m = {
         cssW: rect.width || canvas.clientWidth || attrW || 40,
         cssH: rect.height || canvas.clientHeight || attrH || 40,
-        backingW: 0,
-        backingH: 0,
         lastKey: "",
         lastDrawMs: 0,
         hoverUntil: 0,
@@ -2049,7 +2072,7 @@ class BadgeEngine {
   markIfVisible(canvas: HTMLCanvasElement): boolean {
     const rect = canvas.getBoundingClientRect();
     const m = this.ensureMeta(canvas);
-    this.syncCssSize(canvas, m, rect.width, rect.height);
+    this.syncCssSize(m, rect.width, rect.height);
     const vh = window.innerHeight || 900;
     const vw = window.innerWidth || 1200;
     const inView =
@@ -2225,8 +2248,6 @@ class BadgeEngine {
     if (resized) {
       canvas.width = w;
       canvas.height = h;
-      m.backingW = w;
-      m.backingH = h;
       m.lastKey = "";
     }
 

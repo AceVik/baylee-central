@@ -7,13 +7,12 @@
 //! refusal is read by its status only, never by its text.
 
 use central_api::admin::AdminRequest;
+use central_api::awards::{Awards, PlayerAwards};
 use central_api::chat::ChatRequest;
 use central_api::email;
 use central_api::groups::GroupRequest;
 use central_api::owner::OwnerRequest;
-use central_api::profile::{
-    BADGES_HEADER, BADGES_VERSION, ProfileDetails, PublicBadges, PublicProfile,
-};
+use central_api::profile::ProfileDetails;
 use central_api::social::{SocialRequest, SocialResponse, TaggedRank};
 use central_api::wire::{Request, Response};
 
@@ -123,25 +122,13 @@ mod busy {
     }
 }
 
-/// Only profile reads opt in to newer badge kinds. Older browser modules
-/// reject unrecognised variants when decoding the entire response.
-const fn request_headers(request: &Request) -> &'static [(&'static str, &'static str)] {
-    const CENTRAL: (&str, &str) = ("X-Baylee-Central", "1");
-    match request {
-        Request::OwnBadges | Request::PublicProfile { .. } => {
-            &[CENTRAL, (BADGES_HEADER, BADGES_VERSION)]
-        }
-        _ => &[CENTRAL],
-    }
-}
-
 async fn send_once(request: &Request) -> Result<Response, Failure> {
     let body = serde_json::to_string(request).map_err(|_| Failure::Malformed)?;
     let (status, text) = net::request(
         "POST",
         "/api/v1",
         Some(&body),
-        request_headers(request),
+        &[("X-Baylee-Central", "1")],
         Credentials::SameOrigin,
     )
     .await
@@ -176,7 +163,7 @@ const fn may_refresh_after(request: &Request) -> bool {
             | Request::RegisterChallengeFor { .. }
             | Request::RegisterInviteChallenge { .. }
             | Request::Discover { .. }
-            | Request::PublicProfile { .. }
+            | Request::PlayerAwards { .. }
             | Request::FriendInviteInfo { .. }
             | Request::ResetStart { .. }
             | Request::ResetFinish { .. }
@@ -426,29 +413,29 @@ pub async fn export_profile_details() -> Result<ProfileDetails, Failure> {
     }
 }
 
-/// Fetch the signed-in account's unlocked badges (ranked + challenges + tower + echoes).
+/// Everything the signed-in account has earned, in display order.
 ///
 /// # Errors
 /// Returns a [`Failure`] when the request fails or the session is rejected.
-pub async fn own_badges() -> Result<PublicBadges, Failure> {
-    match call(&Request::OwnBadges).await? {
-        Response::OwnBadges { badges } => Ok(*badges),
+pub async fn own_awards() -> Result<Awards, Failure> {
+    match call(&Request::OwnAwards {}).await? {
+        Response::OwnAwards { awards } => Ok(*awards),
         _ => Err(Failure::Malformed),
     }
 }
 
-/// Fetch a public player profile by handle (`Name#tag`).
+/// A player and their awards by handle (`Name#tag`).
 ///
 /// # Errors
-/// Returns a [`Failure`] when the player is hidden/unknown or Central is unavailable.
+/// Returns a [`Failure`] when the player is hidden or unknown, or Central is unavailable.
 #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
-pub async fn public_profile(handle: &str) -> Result<PublicProfile, Failure> {
-    match call(&Request::PublicProfile {
+pub async fn player_awards(handle: &str) -> Result<PlayerAwards, Failure> {
+    match call(&Request::PlayerAwards {
         handle: handle.to_owned(),
     })
     .await?
     {
-        Response::PublicProfile { profile } => Ok(*profile),
+        Response::PlayerAwards { player } => Ok(*player),
         _ => Err(Failure::Malformed),
     }
 }
@@ -559,22 +546,6 @@ mod tests {
         assert!(!valid_username("er"));
         assert!(!valid_username("_erika"));
         assert!(!valid_username(&"e".repeat(25)));
-    }
-
-    #[test]
-    fn only_profile_reads_negotiate_the_new_badge_kinds() {
-        let expected = [("X-Baylee-Central", "1"), (BADGES_HEADER, "2")];
-        assert_eq!(request_headers(&Request::OwnBadges), expected);
-        assert_eq!(
-            request_headers(&Request::PublicProfile {
-                handle: "Erika#1234".into()
-            }),
-            expected
-        );
-        assert_eq!(
-            request_headers(&Request::ProfileDetails),
-            &[("X-Baylee-Central", "1")]
-        );
     }
 
     #[test]

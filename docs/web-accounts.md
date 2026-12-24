@@ -436,8 +436,47 @@ the page sends it with `credentials: "omit"`.
 The native listener refuses all three (`Rejected`): making a code and
 choosing a name in the client are M6.
 
-On `OwnBadges` and `PublicProfile`, `X-Baylee-Badges: 2` opts into the
-[Bughunter counter](bughunter.md#profile-protocol). A client without that
+#### Awards
+
+*24.12.2026.* Two questions answer everything a player has earned, in the
+order both the website and the game client show it. Both listeners serve
+them; neither needs accepted terms.
+
+- `OwnAwards {}` (a live session of the website or the game client) answers
+  `OwnAwards { awards }`.
+- `PlayerAwards { handle }` (no session; the full handle, `Name#0007`)
+  answers `PlayerAwards { player }`: display name, tag, picture, an AI's
+  badge and `awards`. It answers for whom `PublicProfile` answers and
+  refuses a private, an unknown and a malformed handle alike (`Rejected`),
+  within the same budget.
+
+`awards` (`central_api::awards::Awards`) holds the running `season`, the
+`best_rank` of that season (the ring around a picture), the ranked
+`standings` and `distinctions`, and the `medals`. "Highest rank" on a page is
+`Awards::highest_rank`: the highest of the player's own standings and
+distinctions of every season, never a deck's.
+They come sorted: standings and distinctions with the highest rank first and
+the player's before a deck's of the same rank; medals by section (Challenges, Tower,
+Advent, Community), in each the highest metal first and what is still ahead
+last. `Awards::groups` gives the medals section by section, `Medal::earned`
+says whether one is held. A medal is `{ kind, count, tier, next }`:
+
+| section | `kind` |
+| --- | --- |
+| Challenges | `daily`, `weekly`, `tactician`, `first_try`, `regular` |
+| Tower | `echoes_victories`, `echoes_ascents`, `echoes_unbroken`, `tower_pathfinder`, `tower_summit`, `tower_unbroken` |
+| Advent | `advent` ([the award](advent.md#the-award)) |
+| Community | `bug_hunter` ([no metal, no next step](bughunter.md); listed from the first report), `recruiter` |
+
+A reader skips a medal of a `kind` it does not know, so Central can add one
+without breaking a released client; everything else is as strict as the rest
+of the wire. A Central from before 24.12.2026 refuses both questions
+(`Rejected`), which says nothing about the session.
+
+`OwnBadges` and `PublicProfile` stay for the pages a browser still holds and
+do not change any more: their readers refuse a field or a badge they do not
+know. There `X-Baylee-Badges: 2` opts into the
+[Bughunter counter](bughunter.md#profile-protocol); a caller without that
 capability receives the original badge vocabulary.
 
 A request is refused (403, `request not permitted`) unless all of these hold.

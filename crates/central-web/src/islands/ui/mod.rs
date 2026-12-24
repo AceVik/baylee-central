@@ -3,6 +3,7 @@
 
 pub mod action_menu;
 pub mod ai_badge;
+pub mod awards;
 pub mod badges;
 pub mod copy_handle;
 pub mod datepicker;

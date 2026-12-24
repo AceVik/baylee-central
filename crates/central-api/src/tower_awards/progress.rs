@@ -105,23 +105,12 @@ impl BadgeKind {
     /// Project a deduplicated permanent count for either UI, with no clock dependency.
     #[must_use]
     pub fn progress(self, count: u64) -> Badge {
-        let targets = self.thresholds();
-        let tiers = [
-            Tier::Bronze,
-            Tier::Silver,
-            Tier::Gold,
-            Tier::Platinum,
-            Tier::Obsidian,
-        ];
-        let reached = targets
-            .iter()
-            .take_while(|&&target| count >= target)
-            .count();
+        let (tier, next) = Tier::reached(count, &self.thresholds());
         Badge {
             kind: self,
             count,
-            tier: reached.checked_sub(1).map(|index| tiers[index]),
-            next: targets.get(reached).copied(),
+            tier,
+            next,
         }
     }
 }

@@ -4,10 +4,12 @@ use central_api::advent as api;
 use sea_orm::{ConnectionTrait, DatabaseTransaction, QueryResult, TransactionTrait, prelude::Uuid};
 
 pub(super) mod art;
+mod award;
 mod doors;
 mod inventory;
 mod looks;
 pub(super) mod table;
+pub(super) use award::complete_years;
 
 fn unavailable(_: impl Sized) -> Error {
     Error::Unavailable

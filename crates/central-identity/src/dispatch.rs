@@ -152,6 +152,12 @@ impl IdentityService {
             Request::PublicProfile { handle } => Ok(Response::PublicProfile {
                 profile: Box::new(self.store.public_profile(&handle).await?),
             }),
+            Request::PlayerAwards { handle } => Ok(Response::PlayerAwards {
+                player: Box::new(self.store.player_awards(&handle).await?),
+            }),
+            Request::OwnAwards {} => Ok(Response::OwnAwards {
+                awards: Box::new(self.store.own_awards(surface.session(bearer)?).await?),
+            }),
             Request::FriendInviteInfo { code } => self.friend_invite_info(&code).await,
             other => {
                 self.account_dispatch(other, bearer, surface, seen, place)

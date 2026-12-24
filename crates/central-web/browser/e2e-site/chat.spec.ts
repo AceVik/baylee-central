@@ -14,7 +14,8 @@ import { fileURLToPath } from "node:url";
 
 import { expect, type Locator, type Page, type Route, test } from "@playwright/test";
 
-import { axe, narrow, onlyDesktop, schemes, targets } from "./check.ts";
+import { axe, narrow, onlyDesktop, rings, schemes, targets } from "./check.ts";
+import { AWARDS } from "./awards.ts";
 
 const ACCOUNT = [1, 2, 3, 4, 5, 6, 0x70, 8, 0x80, 10, 11, 12, 13, 14, 15, 16];
 const OWN = 0x1a2b;
@@ -112,6 +113,7 @@ interface World {
   contactsWait?: number;
   contactsFail?: number;
   people?: Named[];
+  recruiter?: { kind: "recruiter"; count: number; tier: string; next: number | null };
   pushWs?: () => void;
 }
 
@@ -150,6 +152,9 @@ function central(held: World) {
         source: "registered", recovery: true, admin: false, signed_in_at: 1_794_000_000, expires_at: 4_102_444_800,
       });
     }
+    if (body.operation === "player_awards" && body.handle === "Bea#2c3d") {
+      return json({ result: "player_awards", player: { display_name: "Bea", tag: BEA, picture: null, ai: null, awards: AWARDS } });
+    }
     if (body.operation !== "social") return route.fulfill({ status: 401, body: "rejected\n" });
     const r = body.request;
     if (r.action === "contacts") {
@@ -168,7 +173,7 @@ function central(held: World) {
       return social({ kind: "pictures", pictures: r.tags.includes(BEA) ? [{ tag: BEA, key: BEA_KEY, moving: true }] : [] });
     }
     if (r.action === "friend_invites") {
-      return social({ kind: "friend_invites", invites: [], active_limit: 10, mail_available: true, recruiter_badge: null });
+      return social({ kind: "friend_invites", invites: [], active_limit: 10, mail_available: true, recruiter_badge: held.recruiter ?? null });
     }
     if (r.action === "ranks") {
       return social({ kind: "ranks", ranks: [] });
@@ -317,6 +322,53 @@ test("changed keys stop writing until the safety number is confirmed", async ({ 
   await expect(page.locator(".safety-item[data-warn] .avatar")).toHaveAttribute("aria-hidden", "true");
   await page.getByRole("button", { name: "It matches: trust the new keys" }).click();
   await expect(page.getByLabel("Write a message")).toBeVisible({ timeout: 15_000 });
+  expect(problems).toEqual([]);
+});
+
+test("a person's preview shows the highest ranks, then the medals they hold, in the awards' order", async ({ page }, info) => {
+  test.skip(info.project.name === "phone", "a resting pointer opens it");
+  const inbox = [delivery(1, BEA, "Bea", "Ask [@Bea#2c3d] about it", Date.now() - 3_600_000)];
+  const { problems } = await open(page, [], world(inbox));
+  await page.goto(`/en/account/chat?c=${CONV}`);
+  const chip = page.locator(".chat-mention-user");
+  await expect(chip).toBeVisible({ timeout: 15_000 });
+  await chip.hover();
+  const card = page.locator(".chat-preview-popover[data-kind='user']");
+  await expect(card.locator(".award-row[data-row='ranks'] .award-face .award-name")).toHaveText(["Gold II", "Silver I", "Platinum IV"]);
+  await expect(card.locator(".preview-user-stats dd").first()).toHaveText("Platinum IV");
+  // the rank's ring sits around every picture: here, in the talk and the header
+  await expect(card.locator("canvas[data-rank-kind='frame']")).toBeVisible();
+  expect(await rings(page)).toEqual([]);
+  // six symbols and how many awards more; nothing that is still ahead
+  const medals = card.locator(".award-row[data-row='medals']");
+  await expect(medals.locator(".award-face")).toHaveCount(6);
+  await expect(medals.locator(".award-face").first()).toHaveAccessibleName("Weekly · Platinum");
+  await expect(medals.locator(".award-more")).toHaveText("+6");
+  await expect(card.locator(".is-ahead")).toHaveCount(0);
+  // the hint of a symbol opens over the preview and leaves it open
+  await medals.locator(".award-face").first().hover();
+  await expect(medals.locator(".award-how").first()).toHaveText("Weekly tasks solved: 30.");
+  await expect(medals.locator(".award-how").first()).toBeVisible();
+  await expect(card).toBeVisible();
+  expect(problems).toEqual([]);
+});
+
+test("the invitation's dialog draws the recruiter's medal and the way to the next one", async ({ page }) => {
+  const { problems } = await open(page, [], { ...world([]), recruiter: { kind: "recruiter", count: 4, tier: "silver", next: 10 } });
+  await page.goto("/en/account/chat");
+  await page.locator(".msgr-tabs").getByRole("link", { name: /Contacts/ }).click({ timeout: 15_000 });
+  await page.locator("#people-invite-btn").click();
+  const banner = page.locator(".invite-medal-banner[data-tier='silver']");
+  await expect(banner).toBeVisible();
+  const art = await banner.locator("canvas[data-rank-motif='recruiter']").boundingBox();
+  if (!art) throw new Error("no medal");
+  expect(Math.abs(art.width - art.height)).toBeLessThanOrEqual(1);
+  // as wide as the words over it
+  const bar = await banner.locator("progress").boundingBox();
+  const body = await banner.locator(".invite-medal-body").boundingBox();
+  expect(Math.abs((bar?.width ?? 0) - (body?.width ?? 0))).toBeLessThanOrEqual(1);
+  expect(bar?.height ?? 0).toBeGreaterThanOrEqual(3);
+  await expect(banner.locator(".invite-medal-pip[data-earned='true']")).toHaveCount(2);
   expect(problems).toEqual([]);
 });
 

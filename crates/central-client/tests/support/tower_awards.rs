@@ -1,6 +1,7 @@
 //! Real native HTTP and SDK scope tests, using only owned synthetic identities.
 #![forbid(unsafe_code)]
 use super::*;
+use central_api::awards::{Group, Medal, MedalKind};
 use central_api::tower_awards::{Delivery, Disposition, Fact, Outcome, Progress};
 use sea_orm::{DbBackend, Statement, prelude::Uuid};
 
@@ -72,6 +73,15 @@ fn exercise(
     assert_eq!(recorded.disposition, Disposition::Recorded);
     assert!(central_client::deliver_tower_award(http, &credential, delivery).unwrap() == recorded);
     assert_eq!(session.tower_award_progress(http).unwrap().victories, 1);
+    runtime
+        .block_on(operator.execute_raw(Statement::from_sql_and_values(
+            DbBackend::Postgres,
+            "UPDATE central_identity.accounts
+             SET display_name='TowerFixture',tag=7,display_name_at=now() WHERE id=$1",
+            vec![Uuid::from_bytes(delivery.account).into()],
+        )))
+        .unwrap();
+    awards(http, &session);
     let export = session.tower_award_export(http, None).unwrap();
     assert_eq!(export.receipts.len(), 1);
     assert!(export.receipts[0].fact == delivery.fact);
@@ -103,6 +113,44 @@ fn exercise(
         .is_ok()
     );
     revoke_and_delete(http, runtime, operator, &credential, delivery);
+}
+
+/// The two questions about awards on the native listener: a player's own with
+/// the session, anybody else's as far as that player shows them, and nothing
+/// for a caller without a session or with a made-up one.
+fn awards(http: &Http, session: &central_client::Session) {
+    let own = session.own_awards(http).unwrap();
+    let leading = own.groups().nth(1).unwrap();
+    assert_eq!(leading.0, Group::Tower);
+    assert_eq!(
+        leading.1[0],
+        Medal {
+            kind: MedalKind::EchoesVictories,
+            count: 1,
+            tier: Some(central_api::challenges::Tier::Bronze),
+            next: Some(10),
+        }
+    );
+    assert!(own.medals.contains(&Medal::advent(0)));
+    assert!(http.exchange(&Request::OwnAwards {}, None).is_err());
+    assert!(
+        http.exchange(
+            &Request::OwnAwards {},
+            Some((&Token::generate().unwrap()).into())
+        )
+        .is_err()
+    );
+    let handle = central_api::profile::handle("TowerFixture", 7);
+    session.show_public_page(http, true).unwrap();
+    let shown = central_client::player_awards(http, &handle).unwrap();
+    assert_eq!(shown.awards, own);
+    session.show_public_page(http, false).unwrap();
+    for unseen in [handle.as_str(), "NobodyHere#1fff"] {
+        assert_eq!(
+            central_client::player_awards(http, unseen),
+            Err(Error::Rejected)
+        );
+    }
 }
 
 fn signed_session_refuses_issuer_scope(http: &Http, account: Identity, delivery: Delivery) {
@@ -157,9 +205,17 @@ fn browser_listener(
             browser.answer(&Request::TowerAwardExport { after: None }, Some(&cookie)),
             Ok(Response::TowerAwardExport { export }) if export.receipts.is_empty()
         ));
+        let Response::OwnAwards { awards } = browser
+            .answer(&Request::OwnAwards {}, Some(&cookie))
+            .unwrap()
+        else {
+            panic!("own awards")
+        };
+        assert_eq!(awards.earned(), 0, "{awards:?}");
         for read in [
             Request::TowerProgress {},
             Request::TowerAwardExport { after: None },
+            Request::OwnAwards {},
         ] {
             assert!(browser.answer(&read, None).is_err());
         }

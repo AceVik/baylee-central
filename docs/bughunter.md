@@ -31,7 +31,7 @@ The owner (Viktor, relayed by the PM) decided on 18.12.2026:
   gateway's report budget.
 - **No export of its own.** Neither the account download nor a new
   question carries the receipts, the 2026 start count or its release
-  time. The account sees their sum on its badge (`OwnBadges`); an
+  time. The account sees their sum on its badge (`OwnAwards`); an
   Art. 15 request goes through the Impressum's contact.
 
 ## Reviewed 2026 baseline and collection
@@ -141,8 +141,13 @@ reads committed totals.
 
 ## Profile protocol
 
-The website requests `OwnBadges` and `PublicProfile` with
-`X-Baylee-Badges: 2`. This presentation capability never grants access
+Since 24.12.2026 the website and the game client read the count with
+everything else a player earned ([awards](web-accounts.md#awards)): kind
+`bug_hunter` with its `count`, listed from the first credit on, without a
+metal (`tier` is null) and without a next step.
+
+The website before that requested `OwnBadges` and `PublicProfile` with
+`X-Baylee-Badges: 2`, and Central still answers it. This presentation capability never grants access
 to an account or bypasses profile privacy. Absent, duplicate and unknown
 versions preserve the previous social badge vocabulary for cached clients.
 The first credit adds one entry to `social_badges` with

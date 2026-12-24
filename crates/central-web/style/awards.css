@@ -1,0 +1,330 @@
+/* What a player has earned (`islands/ui/awards.rs`): the same tiles on the
+   account's overview, the public player page and in the chat's preview. A
+   tile is its symbol over its name, the metal's word and the count, without
+   a frame of its own until it is pointed at; its hint says what it counts. */
+
+.awards,
+.award-season {
+  container: awards / inline-size;
+}
+
+.awards > h2 {
+  margin: 0;
+  font-size: var(--text-lg);
+}
+
+.award-groups {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5) var(--space-6);
+  margin-block-start: var(--space-5);
+}
+
+.award-group {
+  min-inline-size: 0;
+}
+
+.award-season {
+  grid-column: 1 / -1;
+  margin-block-start: var(--space-2);
+}
+
+.award-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-block-end: var(--space-2);
+  border-block-end: var(--hairline) solid var(--edge-soft);
+}
+
+.award-head :is(h2, h3) {
+  margin: 0;
+  color: var(--title);
+  font: 700 var(--text-md) / var(--leading-tight) var(--sans);
+}
+
+.award-note {
+  color: var(--ink-faint);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+/* Two abreast on a phone, three where there is room, six on a page: the
+   Tower's six and the five tasks are then one row each, and Advent and the
+   community share the last one. */
+.award-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+@container awards (min-width: 27rem) {
+  .award-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@container awards (min-width: 44rem) {
+  .award-groups {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .award-group:not([data-group="advent"], [data-group="community"]) {
+    grid-column: 1 / -1;
+  }
+
+  .award-group:not([data-group="advent"], [data-group="community"]) .award-list {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+.award {
+  --metal: var(--gold);
+
+  position: relative;
+  min-inline-size: 0;
+  anchor-scope: --award;
+}
+
+.award[data-tier="bronze"] {
+  --metal: light-dark(#95501f, #d98e58);
+}
+
+.award[data-tier="silver"] {
+  --metal: light-dark(#4f667b, #c4d6e6);
+}
+
+.award[data-tier="gold"] {
+  --metal: light-dark(#84590c, #eab856);
+}
+
+.award[data-tier="platinum"] {
+  --metal: light-dark(#186f7a, #7ad8de);
+}
+
+.award[data-tier="obsidian"] {
+  --metal: light-dark(#6446a8, #b9a5f0);
+}
+
+.award-face {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: var(--space-2);
+  inline-size: 100%;
+  block-size: 100%;
+  padding: var(--space-2) var(--space-1) var(--space-3);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+  anchor-name: --award;
+  transition: background-color var(--dur-fast) ease;
+}
+
+.award-face:hover,
+.award:has(.award-about:popover-open) > .award-face {
+  background: var(--surface-raised);
+}
+
+/* The one track is as large as the box, so that a canvas, whose own size
+   follows what it is shown at, never gives the size. */
+.award-art {
+  display: grid;
+  grid-template: 100% / 100%;
+  place-items: center;
+  inline-size: 5.5rem;
+  block-size: 5.5rem;
+}
+
+.award-art :is(canvas, svg) {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+/* A medal's drawing keeps room for the last metal's crown and stone: it
+   reaches into the space around the box, never onto the name, so that a
+   medal, a shield and the beetle weigh nearly the same. */
+.award-art > canvas[data-rank-motif] {
+  inline-size: 118%;
+  block-size: 118%;
+}
+
+.award-art > .bug-hunter-medal {
+  inline-size: 72%;
+  block-size: 72%;
+}
+
+.award-words {
+  display: grid;
+  justify-items: center;
+  gap: 0.2rem;
+  inline-size: 100%;
+}
+
+.award-name {
+  color: var(--title);
+  font: 700 var(--text-sm) / 1.25 var(--sans);
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  text-wrap: balance;
+}
+
+.award-line {
+  color: var(--metal);
+  font: 600 var(--text-xs) / 1.3 var(--sans);
+}
+
+.award-figure {
+  color: var(--ink-soft);
+  font: 500 var(--text-xs) / 1.3 var(--sans);
+  font-variant-numeric: tabular-nums;
+}
+
+.badge-bar {
+  appearance: none;
+  display: block;
+  inline-size: min(100%, 5rem);
+  block-size: 4px;
+  margin-block-start: var(--space-1);
+  border: 0;
+  border-radius: var(--radius-full);
+  overflow: hidden;
+  background: color-mix(in srgb, var(--ink-faint) 30%, transparent);
+}
+
+.badge-bar::-webkit-progress-bar {
+  background: transparent;
+}
+
+.badge-bar::-webkit-progress-value {
+  border-radius: var(--radius-full);
+  background: var(--metal, var(--gold));
+}
+
+.badge-bar::-moz-progress-bar {
+  border-radius: var(--radius-full);
+  background: var(--metal, var(--gold));
+}
+
+/* Still ahead: the symbol steps back, the words stay readable. */
+.award.is-ahead .award-art {
+  opacity: 0.68;
+}
+
+.award.is-ahead .award-face .award-name {
+  color: var(--ink-faint);
+  font-weight: 500;
+}
+
+.award.is-ahead :is(.award-line, .award-figure) {
+  color: var(--ink-faint);
+}
+
+.award.is-ahead .award-next {
+  color: var(--ink-soft);
+}
+
+/* What it counts (`field::explained`): under the tile, or over it where the
+   window ends. */
+.award-about {
+  inline-size: max-content;
+  max-inline-size: min(19rem, calc(100vw - 2 * var(--gutter)));
+  text-align: start;
+}
+
+.award-about:popover-open {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.award-about .award-next {
+  color: var(--ink-soft);
+}
+
+@supports (anchor-scope: --a) {
+  .award-about {
+    position-anchor: --award;
+    margin: var(--space-1) var(--space-2);
+  }
+}
+
+/* A person's preview: the highest ranks side by side, the medals as symbols
+   on one line. */
+.award-preview {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.award-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.award-row[data-row="medals"] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.award.is-tile .award-art {
+  inline-size: 4.25rem;
+  block-size: 4.25rem;
+}
+
+.award.is-symbol .award-face {
+  inline-size: var(--target);
+  block-size: var(--target);
+  padding: 0;
+  place-items: center;
+  align-content: center;
+}
+
+.award.is-symbol .award-art {
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+}
+
+.award-more {
+  color: var(--ink-faint);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.award-row[data-row="ranks"] > .award-more {
+  grid-column: 1 / -1;
+  text-align: end;
+}
+
+.profile-awards {
+  margin: 0;
+}
+
+.profile-awards a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--target);
+}
+
+@media (forced-colors: active) {
+  .badge-bar {
+    border: 1px solid CanvasText;
+  }
+
+  .award-face:hover {
+    outline: 1px solid Highlight;
+  }
+}

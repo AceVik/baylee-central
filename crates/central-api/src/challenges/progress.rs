@@ -19,7 +19,7 @@ pub enum BadgeKind {
 }
 
 /// Earned material tier; absence means the first threshold is still ahead.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Tier {
     /// First accomplishment.
@@ -32,6 +32,31 @@ pub enum Tier {
     Platinum,
     /// Highest permanent tier.
     Obsidian,
+}
+
+impl Tier {
+    /// Every tier, ascending.
+    pub const ALL: [Self; 5] = [
+        Self::Bronze,
+        Self::Silver,
+        Self::Gold,
+        Self::Platinum,
+        Self::Obsidian,
+    ];
+
+    /// The tier `count` has earned on a track whose tiers begin at the
+    /// ascending `targets`, and the next target, or none after the last.
+    #[must_use]
+    pub fn reached<N: Copy + PartialOrd>(count: N, targets: &[N]) -> (Option<Self>, Option<N>) {
+        let reached = targets
+            .iter()
+            .take_while(|&&target| count >= target)
+            .count();
+        let tier = reached
+            .checked_sub(1)
+            .and_then(|last| Self::ALL.get(last).copied());
+        (tier, targets.get(reached).copied())
+    }
 }
 
 /// One account's durable, deduplicated progress on one track.
@@ -71,23 +96,12 @@ impl BadgeKind {
     /// Describe a validated server-side count; no clock or streak reset is involved.
     #[must_use]
     pub fn progress(self, count: u32) -> Badge {
-        let tiers = [
-            Tier::Bronze,
-            Tier::Silver,
-            Tier::Gold,
-            Tier::Platinum,
-            Tier::Obsidian,
-        ];
-        let thresholds = self.thresholds();
-        let reached = thresholds
-            .iter()
-            .take_while(|&&target| count >= target)
-            .count();
+        let (tier, next) = Tier::reached(count, &self.thresholds());
         Badge {
             kind: self,
             count,
-            tier: reached.checked_sub(1).map(|index| tiers[index]),
-            next: thresholds.get(reached).copied(),
+            tier,
+            next,
         }
     }
 }

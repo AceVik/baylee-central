@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page, type Route, test } from "@playwright/test";
 
 import { narrow, schemes, targets } from "./check.ts";
+import { NO_AWARDS } from "./awards.ts";
 
 // An account's optional e-mail address in the account area
 // (crates/central-web/src/islands/email.rs) in a real browser, against a
@@ -112,20 +113,8 @@ function central(seen: Body[], w: World) {
           result: "profile_details",
           details: { first_name: null, last_name: null, birth_date: null, public_profile: false },
         });
-      case "own_badges":
-        return json({
-          result: "own_badges",
-          badges: {
-            ranked_season: null,
-            ranked_standings: [],
-            ranked_awards: [],
-            best_rank: null,
-            challenge_badges: [],
-            tower_badges: [],
-            echoes_badges: [],
-            social_badges: [],
-          },
-        });
+      case "own_awards":
+        return json({ result: "own_awards", awards: NO_AWARDS });
       case "owner":
         if (body.request?.action !== "sessions") return refused(401);
         return json({

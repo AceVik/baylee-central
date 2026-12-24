@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { expect, type Page, type Route, test } from "@playwright/test";
 
 import { axe, targets } from "./check.ts";
+import { NO_AWARDS } from "./awards.ts";
 
 // The sign-in's browser crypto, for real: the committed central-web-crypto
 // module in its Worker (started through the Trusted Types policy, compiled
@@ -463,21 +464,14 @@ test("badges rescale cleanly when devicePixelRatio changes without a layout resi
         return json({ result: "my_picture", picture: null, notice: null, block: null });
       case "profile_details":
         return json({ result: "profile_details", details: { first_name: null, last_name: null, birth_date: null, public_profile: false } });
-      case "own_badges":
-        expect(route.request().headers()["x-baylee-badges"]).toBe("2");
+      case "own_awards":
         return json({
-          result: "own_badges",
-          badges: {
-            ranked_season: null,
-            ranked_standings: [],
-            ranked_awards: [],
-            best_rank: { league: "gold", division: 2, champion_place: null },
-            challenge_badges: [],
-            tower_badges: [],
-            echoes_badges: [],
-            social_badges: [
+          result: "own_awards",
+          awards: {
+            ...NO_AWARDS,
+            medals: [
+              { kind: "bug_hunter", count: 12345, tier: null, next: null },
               { kind: "recruiter", count: 3, tier: "silver", next: 5 },
-              { kind: "bug_hunter", count: 12345, tier: "bronze", next: null },
             ],
           },
         });
@@ -492,10 +486,10 @@ test("badges rescale cleanly when devicePixelRatio changes without a layout resi
   });
   await page.goto("/en/account");
   await expect(page.locator("html")).toHaveAttribute("data-islands", "ready");
-  const medal = page.locator(".badge-card.badge-bug-hunter");
-  await expect(medal.locator("svg.bug-hunter-medal")).toBeVisible();
-  await expect(medal.locator(".badge-title")).toHaveText("Bughunter");
-  await expect(medal.locator(".badge-sub")).toHaveText("12,345 bug reports submitted");
+  const medal = page.locator(".award", { has: page.locator("svg.bug-hunter-medal") });
+  await expect(medal.locator(".award-face .award-name")).toHaveText("Bug Hunter");
+  await expect(medal.locator(".award-figure")).toHaveText("12,345 reports");
+  await expect(medal.locator(".award-how")).toHaveText("12,345 bug reports submitted");
   await expect(medal.locator("progress")).toHaveCount(0);
   await expect(page.locator("canvas[data-rank-motif='recruiter']")).toBeVisible();
   const canvas = page.locator("canvas[data-rank-kind]").first();

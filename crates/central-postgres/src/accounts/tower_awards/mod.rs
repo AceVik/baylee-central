@@ -5,6 +5,7 @@ use sea_orm::{ConnectionTrait, DatabaseConnection, QueryResult, TransactionTrait
 
 mod read;
 mod write;
+pub(super) use read::caller;
 
 const MAX_DUELS: u64 = 1_000_000;
 

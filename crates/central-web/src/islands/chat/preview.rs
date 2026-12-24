@@ -9,8 +9,8 @@
 
 use std::time::Duration;
 
-use central_api::profile::PublicProfile;
-use central_api::ranked::{Rank, Track};
+use central_api::awards::PlayerAwards;
+use central_api::ranked::Rank;
 use central_api::social::{CardPrinting, CardSuggestion};
 use leptos::html;
 use leptos::prelude::*;
@@ -19,7 +19,7 @@ use leptos::web_sys;
 use super::super::central;
 use super::super::picture;
 use super::super::ui::ai_badge::ai_badge;
-use super::super::ui::badges::{preview_badges_showcase, rank_title};
+use super::super::ui::awards;
 use super::super::ui::copy_handle::{handle_with_copy, player_path};
 use super::super::ui::rank_avatar::{AvatarSize, rank_avatar, rank_of};
 use super::cache;
@@ -149,7 +149,7 @@ struct UserOverlay {
     name: String,
     tag_hex: String,
     loading: bool,
-    profile: Option<PublicProfile>,
+    profile: Option<PlayerAwards>,
 }
 
 #[derive(Clone, Debug)]
@@ -764,7 +764,7 @@ impl PreviewCtl {
         }));
 
         leptos::task::spawn_local(async move {
-            let loaded = central::public_profile(&handle).await.ok();
+            let loaded = central::player_awards(&handle).await.ok();
             cache::put_user_profile(cache_key, loaded.clone());
             if self.request_gen.get_value() != gen_id {
                 return;
@@ -1069,7 +1069,7 @@ impl PreviewCtl {
             Some(p) => (
                 p.display_name.clone(),
                 p.picture.as_ref().map(|k| (k.key, k.moving)).or(ctx_pic),
-                p.badges.best_rank.or(ctx_rank),
+                p.awards.best_rank.or(ctx_rank),
             ),
             None => (state.name.clone(), ctx_pic, ctx_rank),
         };
@@ -1153,31 +1153,14 @@ fn user_overlay_body(lang: Lang, state: &UserOverlay) -> AnyView {
     let Some(p) = &state.profile else {
         return view! { <p class="meta">{words::chat_user_private(lang)}</p> }.into_any();
     };
-    let games: u32 = p
-        .badges
-        .ranked_standings
-        .iter()
-        .filter(|s| s.track == Track::Player)
-        .map(|s| s.career.games)
-        .sum();
-    let wins: u32 = p
-        .badges
-        .ranked_standings
-        .iter()
-        .filter(|s| s.track == Track::Player)
-        .map(|s| s.career.wins)
-        .sum();
-    let best_label = p.badges.best_rank.map_or_else(
-        || words::rank_league_unranked(lang).to_owned(),
-        |r| rank_title(lang, r),
-    );
+    let (games, wins) = p.awards.career();
     view! {
         <div class="preview-user-content">
-            {preview_badges_showcase(lang, &p.badges)}
+            {awards::preview(lang, &p.awards)}
             <dl class="preview-user-stats">
                 <div>
                     <dt>{words::player_best_rank(lang)}</dt>
-                    <dd>{best_label}</dd>
+                    <dd>{awards::highest_rank(lang, &p.awards)}</dd>
                 </div>
                 <div>
                     <dt>{words::player_career_games(lang)}</dt>

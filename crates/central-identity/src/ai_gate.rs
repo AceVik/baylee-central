@@ -109,6 +109,7 @@ impl ForAi {
             | Request::SetProfileDetails { .. }
             | Request::ExportProfileDetails
             | Request::OwnBadges
+            | Request::OwnAwards {}
             | Request::SendRecoveryBackupMail { .. } => Self::Refused,
             Request::CreateObject
             | Request::ReadObject { .. }
@@ -165,6 +166,7 @@ impl ForAi {
             | Request::PublicPopulation {}
             | Request::PublicFunding {}
             | Request::PublicProfile { .. }
+            | Request::PlayerAwards { .. }
             | Request::FriendInviteInfo { .. } => Self::NoSession,
         }
     }

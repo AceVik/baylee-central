@@ -1,7 +1,6 @@
 //! A single community award. Its total counts submissions since tracking began.
 //! The API's earned marker is never a visible metal tier or a next goal.
 
-use crate::words::{self, Lang};
 use leptos::prelude::*;
 
 // Binding the enamel colours keeps every individual SVG element on Leptos'
@@ -48,7 +47,7 @@ fn flank(transform: &'static str) -> impl IntoView {
 
 /// Original vector artwork, sharp at both the small chat and profile sizes.
 /// The adjacent text describes the award without any GPU dependency.
-fn medal() -> impl IntoView {
+pub fn medal() -> impl IntoView {
     view! {
         <svg class="bug-hunter-medal" viewBox="0 0 112 112" aria-hidden="true" focusable="false">
             <circle cx="56" cy="56" r="51" fill=BASE stroke=AMBER stroke-width="3" />
@@ -66,81 +65,5 @@ fn medal() -> impl IntoView {
             <path d="M56 55L60 60L56 70L52 60Z" fill=GOLD />
             <path d="M56 57L58 60L56 65L54 60Z" fill=RED />
         </svg>
-    }
-}
-
-pub(super) fn card(lang: Lang, title: &'static str, count: u64) -> AnyView {
-    view! {
-        <li class="badge-card badge-bug-hunter">
-            <div class="badge-art">{medal()}</div>
-            <div class="badge-meta">
-                <strong class="badge-title" translate="no">{title}</strong>
-                <span class="badge-sub">{words::badge_bug_hunter_total(lang, count)}</span>
-            </div>
-        </li>
-    }
-    .into_any()
-}
-
-pub(super) fn preview(lang: Lang, title: &'static str, count: u64) -> AnyView {
-    let total = words::badge_bug_hunter_total(lang, count);
-    let label = format!("{title} · {total}");
-    view! {
-        <li class="preview-trophy-item badge-bug-hunter" title=label.clone() aria-label=label>
-            {medal()}
-        </li>
-    }
-    .into_any()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use central_api::challenges::Tier;
-    use central_api::profile::PublicBadges;
-    use central_api::social::{SocialBadge, SocialBadgeKind};
-
-    fn profile(count: u32, tier: Option<Tier>) -> PublicBadges {
-        PublicBadges {
-            social_badges: vec![SocialBadge {
-                kind: SocialBadgeKind::BugHunter,
-                count,
-                tier,
-                next: None,
-            }],
-            ..PublicBadges::default()
-        }
-    }
-
-    #[test]
-    fn requires_both_a_positive_count_and_an_earned_badge() {
-        for badges in [profile(0, Some(Tier::Bronze)), profile(1, None)] {
-            assert!(super::super::trophy_entries(Lang::En, &badges).is_empty());
-        }
-    }
-
-    #[test]
-    fn the_first_report_and_the_full_total_are_visible_without_a_tier_or_goal() {
-        let owner = Owner::new();
-        for lang in Lang::ALL {
-            for count in [1, 12_345] {
-                let badges = profile(count, Some(Tier::Bronze));
-                let total = words::badge_bug_hunter_total(lang, u64::from(count));
-                assert!(total.contains(&words::number(lang, u64::from(count))));
-                for html in owner.with(|| {
-                    [
-                        super::super::badge_wall(lang, &badges).to_html(),
-                        super::super::preview_badges_showcase(lang, &badges).to_html(),
-                    ]
-                }) {
-                    assert!(
-                        html.contains("Bughunter") && html.contains(&total),
-                        "{lang:?}"
-                    );
-                    assert!(html.contains("bug-hunter-medal"));
-                    assert!(!html.contains("<progress") && !html.contains("data-tier="));
-                }
-            }
-        }
     }
 }

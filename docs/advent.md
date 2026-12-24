@@ -20,6 +20,30 @@ The shipping code contains the puzzle evaluator, calendar logic and generic pres
 
 Each private image transfer authorizes its scope again for every bounded 192 KiB range. Clients can confirm a cache hit using the expected digest. A changed or partial transfer is discarded. The receiving client verifies the final byte count, digest, declared dimensions and supported format before displaying an image.
 
+## The award
+
+*24.12.2026.* An account has one permanent award for complete calendars. Its
+count is the number of years in which all 24 doors are recorded for the
+account, and it earns Bronze, Silver, Gold, Platinum and Obsidian at 1, 2, 3,
+5 and 10 years. Central stores nothing for it: the count is read from
+`advent_solutions` with each answer ([awards](web-accounts.md#awards)), so
+2026 counts from the moment the last door is in.
+
+- A door counts for its campaign's year whenever it was opened while the
+  campaign ran, up to January 6.
+- A door is recorded once per account, year and number, whether the move was
+  submitted here or the official gateway attested it, so opening one again
+  adds nothing.
+- Only a door its campaign has can be recorded. A year with fewer than 24
+  doors would count for nobody; the importer publishes 24 or none.
+- A recorded door stays recorded. Correcting a door's puzzle, hints or
+  reward, or closing the campaign, takes no year away.
+- Deleting the account deletes its doors and with them the award.
+
+The count is shown like a Challenge medal: to the player, and to others where
+the player's profile is public. Which doors are open in an unfinished year
+is told to nobody but the player, by the calendar alone.
+
 ## Individual gifts
 
 Migration 000073 permits one account to own a particular static sleeve or

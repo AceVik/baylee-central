@@ -11,7 +11,7 @@
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 
-use central_api::profile::PublicProfile;
+use central_api::awards::PlayerAwards;
 use central_api::social::{CardPrinting, CardSuggestion};
 use serde::{Deserialize, Serialize};
 
@@ -67,7 +67,7 @@ struct CachedSuggestEntry {
 
 #[derive(Clone, Debug)]
 struct CachedUserEntry {
-    profile: Option<PublicProfile>,
+    profile: Option<PlayerAwards>,
     saved_at_ms: f64,
 }
 
@@ -305,7 +305,7 @@ pub fn put_card_suggestions(key: String, items: &[CardSuggestion]) {
 #[derive(Clone, Debug)]
 pub enum CachedUserProfile {
     /// Fresh cached public profile.
-    Found(Box<PublicProfile>),
+    Found(Box<PlayerAwards>),
     /// Fresh negative cache hit (user missing or private).
     Missing,
 }
@@ -336,7 +336,7 @@ pub fn get_user_profile(handle_lower: &str) -> Option<CachedUserProfile> {
 }
 
 /// Stores an `@User` public profile strictly in memory (never `localStorage`).
-pub fn put_user_profile(handle_lower: String, profile: Option<PublicProfile>) {
+pub fn put_user_profile(handle_lower: String, profile: Option<PlayerAwards>) {
     let now = now_ms();
     USER_CACHE.with(|cell| {
         let mut map = cell.borrow_mut();

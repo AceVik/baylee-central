@@ -672,7 +672,7 @@ same. The implementation pass proves the catch-all with a test.
 
 - `ranked::Row.ai`
 - `ranked::Response::Profile.ai`
-- `profile::PublicProfile.ai`
+- `profile::PublicProfile.ai`, and `awards::PlayerAwards.ai` since 24.12.2026
 - `SeatResponse::Participants.ai`, in seat order
 - `Assignment.opponent_ai`
 - `QueueState::Finished.opponent_ai`
@@ -1633,7 +1633,7 @@ listener a person pays one indexed statement more for each refused request
 that reads no terms and is not served elsewhere: `ReadDocument`,
 `ConfirmRestore`, `KeyCheckStatus`, `SetKeyCheck`, `AccountExport`,
 `DeleteAccountStart` and `DeleteAccountFinish`, `ChangePasswordFinish`,
-`Email` (status, withdrawal, removal), `Presence`, `TowerProgress`,
+`Email` (status, withdrawal, removal), `Presence`, `OwnAwards`, `TowerProgress`,
 `TowerAwardExport`, the task reads, and the ranked `Cancel`,
 `PreviewDeck` and `Export`. The library's operations and the presence
 report cost nothing.

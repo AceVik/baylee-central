@@ -1,6 +1,7 @@
 import { expect, type Page, type Route, test } from "@playwright/test";
 
 import { axe, narrow, targets } from "./check.ts";
+import { NO_AWARDS } from "./awards.ts";
 
 // The password's change in the account area (docs/native-login.md §"Password
 // change") in a real browser, against a stand-in for Central's browser
@@ -54,20 +55,8 @@ function central(seen: Body[], state: { gone: boolean }) {
           result: "profile_details",
           details: { first_name: null, last_name: null, birth_date: null, public_profile: false },
         });
-      case "own_badges":
-        return json({
-          result: "own_badges",
-          badges: {
-            ranked_season: null,
-            ranked_standings: [],
-            ranked_awards: [],
-            best_rank: null,
-            challenge_badges: [],
-            tower_badges: [],
-            echoes_badges: [],
-            social_badges: [],
-          },
-        });
+      case "own_awards":
+        return json({ result: "own_awards", awards: NO_AWARDS });
       default:
         return rejected();
     }

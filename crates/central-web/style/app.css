@@ -2812,7 +2812,7 @@ html[data-nav-collapsed] .frame-nav .frame-group.frame-lead {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 0 0.08em;
+  gap: 0 0.35em;
   min-inline-size: 0;
   color: var(--title);
   font-weight: 700;
