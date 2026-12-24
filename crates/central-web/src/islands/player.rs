@@ -83,7 +83,7 @@ fn player_card(lang: Lang, profile: PlayerAwards) -> AnyView {
     });
 
     view! {
-        <div class="stack">
+        <div class="player-cards">
             <section class="card player-hero">
                 <div class="player-hero-head">
                     {picture}
@@ -123,7 +123,7 @@ pub fn PlayerProfile(lang: Lang) -> impl IntoView {
     });
 
     view! {
-        <div class="stack">
+        <div class="player-page">
             {move || match state.get() {
                 None => view! {
                     <section class="card">

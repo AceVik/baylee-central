@@ -9,7 +9,6 @@ badges-tab-advent = 어드벤트
 badges-tab-community = 커뮤니티
 badges-peak-award = 시즌 최고 기록
 badges-season-award = 시즌 마감
-badges-player-track = 플레이어
 badges-deck-track = 덱
 badges-locked = 잠김
 badges-of = { $total }개 중 { $earned }개

@@ -9,7 +9,6 @@ badges-tab-advent = Адвент
 badges-tab-community = Сообщество
 badges-peak-award = Пик сезона
 badges-season-award = Итог сезона
-badges-player-track = Игрок
 badges-deck-track = Колода
 badges-locked = Закрыто
 badges-of = { $earned } из { $total }

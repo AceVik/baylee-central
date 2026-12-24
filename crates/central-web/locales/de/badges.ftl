@@ -9,7 +9,6 @@ badges-tab-advent = Advent
 badges-tab-community = Gemeinschaft
 badges-peak-award = Saison-Bestwert
 badges-season-award = Saisonabschluss
-badges-player-track = Spieler
 badges-deck-track = Deck
 badges-locked = Gesperrt
 badges-of = { $earned } von { $total }

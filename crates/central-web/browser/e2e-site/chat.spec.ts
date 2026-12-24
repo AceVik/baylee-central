@@ -151,7 +151,7 @@ function central(held: World) {
         source: "registered", recovery: true, admin: false, signed_in_at: 1_794_000_000, expires_at: 4_102_444_800,
       });
     }
-    if (body.operation === "player_awards" && body.handle === "Bea#2C3D") {
+    if (body.operation === "player_awards" && body.handle === "Bea#2c3d") {
       return json({ result: "player_awards", player: { display_name: "Bea", tag: BEA, picture: null, ai: null, awards: AWARDS } });
     }
     if (body.operation !== "social") return route.fulfill({ status: 401, body: "rejected\n" });

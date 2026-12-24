@@ -729,6 +729,15 @@
 
 /* ---- Public player profile (its awards: `awards.css`) ------------------------ */
 
+.player-page {
+  padding-block-end: var(--space-section);
+}
+
+.player-cards {
+  display: grid;
+  gap: var(--space-5);
+}
+
 .player-hero {
   display: grid;
   gap: var(--space-5);

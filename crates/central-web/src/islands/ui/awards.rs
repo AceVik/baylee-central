@@ -48,7 +48,7 @@ impl Symbol {
 struct Entry {
     symbol: Symbol,
     name: String,
-    /// The metal's word, the format or whether it is a player's or a deck's.
+    /// The metal's word, a place's format or what an honour is for.
     line: Option<String>,
     /// The count beside the next step's, the rating or the format.
     figure: String,
@@ -233,14 +233,15 @@ fn distinction_entry(lang: Lang, awards: &Awards, award: &ranked::Award) -> Entr
     Entry {
         symbol: Symbol::Rank(award.rank, award.track == Track::Deck),
         name: rank_title(lang, award.rank),
-        line: Some(match award.track {
-            Track::Player => words::badges_player_track(lang).to_owned(),
-            Track::Deck => words::badges_deck_track(lang).to_owned(),
-        }),
-        figure: format.to_owned(),
+        line: Some(kind.to_owned()),
+        figure: if award.track == Track::Deck {
+            format!("{format} · {}", words::badges_deck_track(lang))
+        } else {
+            format.to_owned()
+        },
         bar: None,
         how,
-        next: Some(kind.to_owned()),
+        next: None,
         held: true,
     }
 }

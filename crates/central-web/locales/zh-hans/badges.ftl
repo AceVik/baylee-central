@@ -9,7 +9,6 @@ badges-tab-advent = 降临节
 badges-tab-community = 社区
 badges-peak-award = 赛季最高
 badges-season-award = 赛季结算
-badges-player-track = 玩家
 badges-deck-track = 套牌
 badges-locked = 未解锁
 badges-of = { $earned } / { $total }

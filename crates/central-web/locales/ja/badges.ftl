@@ -9,7 +9,6 @@ badges-tab-advent = アドベント
 badges-tab-community = コミュニティ
 badges-peak-award = シーズン最高到達
 badges-season-award = シーズン最終順位
-badges-player-track = プレイヤー
 badges-deck-track = デッキ
 badges-locked = 未獲得
 badges-of = { $total }個中{ $earned }個

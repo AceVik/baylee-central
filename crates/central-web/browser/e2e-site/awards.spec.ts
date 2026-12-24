@@ -22,10 +22,12 @@ async function open(page: Page, path: string): Promise<void> {
           result: "account_summary", identity: { account: Array(16).fill(3), epoch: 1 }, username: "erika", display_name: "Erika", tag: 0x1a2b,
           source: "registered", recovery: true, admin: false, signed_in_at: 1_794_000_000, expires_at: 4_102_444_800,
         });
+      case "picture":
+        return json({ result: "my_picture", picture: null, notice: null, block: null });
       case "own_awards":
         return json({ result: "own_awards", awards: AWARDS });
       case "player_awards":
-        expect(body.handle).toBe("Erika#1A2B");
+        expect(body.handle).toBe("Erika#1a2b");
         return json({ result: "player_awards", player: { display_name: "Erika", tag: 0x1a2b, picture: null, ai: null, awards: AWARDS } });
       default:
         return route.fulfill({ status: 401, body: "rejected\n" });

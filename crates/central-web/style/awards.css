@@ -10,6 +10,7 @@
 
 .awards > h2 {
   margin: 0;
+  font-size: var(--text-lg);
 }
 
 .award-groups {
@@ -25,6 +26,7 @@
 
 .award-season {
   grid-column: 1 / -1;
+  margin-block-start: var(--space-2);
 }
 
 .award-head {
@@ -146,7 +148,13 @@
   block-size: 100%;
 }
 
-/* The beetle fills its drawing, a medal leaves room for its laurel. */
+/* A medal's drawing keeps the room of the largest laurel around the metal:
+   it stands larger, so that a medal, a shield and the beetle weigh the same. */
+.award-art > canvas[data-rank-motif] {
+  inline-size: 136%;
+  block-size: 136%;
+}
+
 .award-art > .bug-hunter-medal {
   inline-size: 72%;
   block-size: 72%;
@@ -242,7 +250,7 @@
 @supports (anchor-scope: --a) {
   .award-about {
     position-anchor: --award;
-    margin-block: var(--space-1);
+    margin: var(--space-1) var(--space-2);
   }
 }
 
