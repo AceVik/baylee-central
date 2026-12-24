@@ -3,8 +3,10 @@ use serde::{Deserialize, Serialize};
 
 pub mod ai;
 pub mod export;
+mod played;
 mod proof;
 pub mod replica;
+pub use played::{PLAYED_PAGE, PlayedMatch, PlayedOpponent};
 pub use proof::SeatProof;
 
 /// Wire representation of a UUID.
@@ -669,6 +671,18 @@ pub enum HostRequest {
         /// Central's match ID.
         match_id: Id,
     },
+    /// Ask which finished matches of this host the person of a presented
+    /// session played, so they find them in the host's replay list. Only
+    /// the official gateway is answered. A session that ended, or that is
+    /// no home session at this gateway, has played nothing here. Its own
+    /// request, as [`Self::AiSeats`] is, for the same reason. Read-only.
+    Played {
+        /// The home session the person presented to this gateway, which
+        /// Central looks up itself: the host names no account.
+        proof: SeatProof,
+        /// Only games older than this one; absent for the newest.
+        before: Option<Id>,
+    },
 }
 
 /// Private host acknowledgement.
@@ -694,6 +708,14 @@ pub enum HostResponse {
         /// One bit per seat, bit 0 for seat 0, as `ai_matches.ai_seats`
         /// counts them; zero between two people.
         seats: u8,
+    },
+    /// The person's finished matches here ([`HostRequest::Played`]).
+    Played {
+        /// At most [`PLAYED_PAGE`], the newest game first.
+        matches: Vec<PlayedMatch>,
+        /// Whether older ones follow; they are asked for with the last
+        /// game of this answer.
+        more: bool,
     },
 }
 

@@ -18,6 +18,7 @@ mod credentials;
 mod export;
 mod grants;
 mod lift;
+mod played;
 mod replicas;
 mod rerank;
 mod scoring;
@@ -365,6 +366,7 @@ pub(super) async fn run(store: &AccountStore, db: &DatabaseConnection, keys: &Se
     replicas::run(store, db, keys, [(a.account, &alice), (b.account, &bob)]).await;
     boards::run(store, db).await;
     export::run(store, db, keys).await;
+    played::run(store, db, keys, host, &credential).await;
     // Removing our two fixture accounts also removes the gateway owned by the first,
     // its approval and every account-scoped ticket. Other suites share this instance.
     db.execute_raw(Statement::from_sql_and_values(

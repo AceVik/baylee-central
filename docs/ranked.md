@@ -215,6 +215,18 @@ Nothing settles from an ended ticket. A match's consent check reads its tickets 
 
 The opponent appears only as its public account ID on a settled receipt. Settlement gives both players a rating row, and with it a public profile under that ID. This also holds for an opponent without a display name. The export never carries the opponent's commitment, deck, ratings or seat, and never its operator decisions. It also leaves out the receipt's `opponent_established` and `elo_gap` columns, which describe the opponent. Host aliases, journals, witnesses, seeds, clocks, start fingerprints, ranked tokens and credentials have no field in it. Neither has a version's inherited placement credit. The private deck version hash is replaced by the deck's public ID. An account that never played gets empty, complete datasets.
 
+### Own finished matches in the gateway's replay list
+
+A gateway's record of a ranked game names no account, because a host knows a player only by an alias made for the match. So that players find their own ranked games in the replay list of the official gateway (owner, 23.12.2026), that gateway asks Central (`HostRequest::Played { proof, before }`):
+
+- The question carries the session the person presented to the gateway, never an account. Central looks the session up: a native client's or a browser's own session at that gateway, not ended, not expired, of the current credential. A ranked seat's or an administrator's session is none, and a session that is unknown or over has played nothing (an empty answer).
+- Only the official gateway is answered. Every other host is refused.
+- The answer holds finished matches alone, and only those this host ran: the host's own game ID, the person's seat, and the opponent's public name, tag and kind of AI. It carries no account ID, no match ID, no rating and no deck. A running match or one that came to nothing is never named.
+- It is read when somebody opens the list. Central writes nothing for it, and the gateway stores nothing in its record.
+- The newest 512 come first (`PLAYED_PAGE`); `before` continues with the last game named. A gateway may spend a quarter of its data requests on the question.
+
+A match goes with either player's account, so it leaves the other player's list when an opponent deletes theirs. A Central built before the question refuses it, and the gateway then shows the list without ranked games.
+
 ## Replicated games
 
 Central prefers a pair of recently available verified gateways with the same rules and engine compatibility commitment, capacity for a duel and different registered owners. The primary serves the table. The standby replays the same opening and the ordered decisions independently. Both players stay signed in to their home gateway. If Central can allocate only one compatible operator at the initial assignment, the participants see single-host protection. A replicated match keeps its two-host settlement requirement throughout recovery.
