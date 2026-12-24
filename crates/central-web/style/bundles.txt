@@ -10,4 +10,4 @@ directory: home gateways directory
 ladders: home gateways directory ranked
 security: security
 donate: donate
-account: hero dl download awards ways home parts gateways directory console ranked app chat security donate admin feedback
+account: hero dl download awards games ways home parts gateways directory console ranked app chat security donate admin feedback

@@ -1,5 +1,5 @@
-<!-- version: 2026-12-20 -->
-<!-- updated: 2026-12-20 -->
+<!-- version: 2026-12-24 -->
+<!-- updated: 2026-12-24 -->
 
 # Baylee Central privacy policy
 
@@ -86,6 +86,12 @@ game's identifier, without times and without account identifiers. What the
 gateway records, why, on what basis and how you object is in its terms
 (sections 9 and 16). What Baylee Central itself keeps of a ranked game is
 deleted after the game ends (section 7).
+
+When you open your replays, our game server asks Baylee Central which ranked
+games were yours. It stores that only if you archive one of them. If you play
+against a language model, its provider receives the course of the game, but
+not your name. If the model gives out, another one or the house AI plays the
+game to its end.
 
 ## 4. What the Baylee app connects to by itself
 
@@ -203,6 +209,14 @@ only after you choose to enable notifications; OS/browser settings can block del
   If your player profile is public, anyone can see your Bughunter badge
   and its count there (counted submissions and starting count together).
   The reports themselves do not appear on your profile.
+  If your profile is public, it also shows your finished ranked games: the
+  day, season, format, result and your Elo rating with its change. It names
+  human opponents only if their profile is public too, and AI opponents
+  always. In turn, the game also stands in your opponent's public profile,
+  with your name only if your profile is public. It never shows the contents
+  of your decks, replays or games at private tables.
+  If your profile is public, it also shows in how many years you opened all 24
+  doors of the Advent calendar.
   In Tower Echoes, other players play against your echo, that is, against
   your deck and equipment before one of your duels, if you agreed to that
   when you started the run.
@@ -220,16 +234,22 @@ only after you choose to enable notifications; OS/browser settings can block del
   none of it on, and adheres to the Google API Services User Data Policy,
   including the Limited Use requirements. Legal basis: Art. 6(1)(f) GDPR (our
   legitimate interest in restoring the data after a failure).
+- **The providers of the language models you play against** (the course of the
+  game without your name); they may be based outside the European Economic
+  Area.
 - **Authorities** receive data only where we are legally obliged.
 
-Data is transferred to countries outside the European Economic Area in two
-cases only: if you enable notifications, your browser's push provider
+Data is transferred to countries outside the European Economic Area in
+these cases only: if you enable notifications, your browser's push provider
 (Google, Mozilla or Apple, USA) carries them, and Google may also keep our
 encrypted backups in data centres outside the European Economic Area, for
 example at Google LLC in the USA. Each rests on the European Commission's
 adequacy decision on the EU-US Data Privacy Framework, as far as the provider
-is certified under it. Gateways run by others can be in any country; whether
-you sign in there or entrust a ranked game to them is your decision.
+is certified under it.
+If you play against a language model, its provider may process the course of
+the game, without your name, outside the European Economic Area too. Gateways
+run by others can be in any country; whether you sign in there or entrust a
+ranked game to them is your decision.
 
 ## 7. How long we keep data
 
@@ -290,6 +310,9 @@ you sign in there or entrust a ranked game to them is your decision.
   the latest after five minutes.
 - Bug and crash reports are deleted once the bug is dealt with, after three
   years at the latest.
+  If a language model notices a fault of the program in a ranked game, it
+  reports it to Central, without your name and without chat. It is kept for
+  the same time.
 - We delete the fingerprint in the bug report with the report. The
   separate Bughunter fingerprints, the 2026 starting count with its time,
   the count and the badge stay until you delete your account.

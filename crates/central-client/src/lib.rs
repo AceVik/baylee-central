@@ -22,6 +22,7 @@ pub mod chat;
 mod deletion;
 mod email;
 mod export;
+mod games;
 mod gateways;
 mod legacy;
 mod objects;
@@ -42,6 +43,7 @@ pub use awards::player_awards;
 pub use central_crypto::pairing::PairingSecret;
 pub use deletion::Deletion;
 pub use email::reset_mail;
+pub use games::player_games;
 pub use gateways::{
     GatewayRegistration, PublicFigures, gateway_directory, gateway_pulse, public_figures,
     public_population,

@@ -31,6 +31,7 @@ The native client enters Standard, Baylee Highlander or two-player Commander thr
 | Operation | Authority |
 | --- | --- |
 | Read seasons, division boards or public profiles | Anyone, including a signed-out native client. The native and browser listeners apply the directory rate budget. |
+| Read a player's finished ranked games | The player, with their own session; anyone else only while that player's profile is public, and an opponent is named to them only while the opponent's is too ([the list](web-accounts.md#ranked-games-of-a-player)). |
 | Read your own placement progress | An authenticated session. The account comes from that session. Before the first confirmed game, each format shows Unranked at 0/10, including for accounts without a public handle. |
 | Export your own ranked rows for the account download | An authenticated native or browser session, the only non-public ranked operation the browser listener serves. The account comes from that session; no acceptance of the current terms is needed ([below](#own-data-in-the-account-download)). |
 | Join, inspect or cancel a ticket | The live native Central session for its own account. A join requires acceptance of the current terms. |
@@ -185,7 +186,7 @@ Why lifted opponents do not count as they were settled: their ratings were too l
 
 ## Publication and storage
 
-Read a board by season, format, player/deck track, league and optional division. A keyset cursor breaks ties deterministically. Decks use opaque public identifiers so a spectator cannot match a public row against a known decklist hash. Profile lookup uses the public account ID or full display handle. The daily Champion publication shares at most 100 distinct people across the formats and both tracks. A player who qualifies in several categories occupies one of those 100 places.
+Read a board by season, format, player/deck track, league and optional division. A keyset cursor breaks ties deterministically. Decks use opaque public identifiers so a spectator cannot match a public row against a known decklist hash. Profile lookup uses the public account ID or full display handle. It shows the standings the boards show, whatever the player chose; the awards belong to the public profile and are left out while that is switched off, and an account that never had a rating is found only while its profile is public. The daily Champion publication shares at most 100 distinct people across the formats and both tracks. A player who qualifies in several categories occupies one of those 100 places.
 
 The website's leaderboards (`/{lang}/ranked`, [website design](website-design.md#the-leaderboards)) read the same `Board` and `Seasons` through the browser listener, with no session, and mark AI players with their badge.
 

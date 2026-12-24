@@ -2,6 +2,7 @@
 #![forbid(unsafe_code)]
 use super::*;
 use central_api::awards::{Group, Medal, MedalKind};
+use central_api::games::{GameCursor, GamePage};
 use central_api::tower_awards::{Delivery, Disposition, Fact, Outcome, Progress};
 use sea_orm::{DbBackend, Statement, prelude::Uuid};
 
@@ -52,6 +53,14 @@ fn exercise(
             defeats: 0,
         },
     };
+    runtime
+        .block_on(operator.execute_raw(Statement::from_sql_and_values(
+            DbBackend::Postgres,
+            "UPDATE central_identity.accounts
+             SET display_name='TowerFixture',tag=7,display_name_at=now() WHERE id=$1",
+            vec![Uuid::from_bytes(delivery.account).into()],
+        )))
+        .unwrap();
     browser_listener(http, runtime, &credential, delivery, account);
     assert_eq!(
         session.tower_award_progress(http).unwrap(),
@@ -73,14 +82,6 @@ fn exercise(
     assert_eq!(recorded.disposition, Disposition::Recorded);
     assert!(central_client::deliver_tower_award(http, &credential, delivery).unwrap() == recorded);
     assert_eq!(session.tower_award_progress(http).unwrap().victories, 1);
-    runtime
-        .block_on(operator.execute_raw(Statement::from_sql_and_values(
-            DbBackend::Postgres,
-            "UPDATE central_identity.accounts
-             SET display_name='TowerFixture',tag=7,display_name_at=now() WHERE id=$1",
-            vec![Uuid::from_bytes(delivery.account).into()],
-        )))
-        .unwrap();
     awards(http, &session);
     let export = session.tower_award_export(http, None).unwrap();
     assert_eq!(export.receipts.len(), 1);
@@ -144,13 +145,53 @@ fn awards(http: &Http, session: &central_client::Session) {
     session.show_public_page(http, true).unwrap();
     let shown = central_client::player_awards(http, &handle).unwrap();
     assert_eq!(shown.awards, own);
+    games(http, session, &handle);
     session.show_public_page(http, false).unwrap();
     for unseen in [handle.as_str(), "NobodyHere#1fff"] {
         assert_eq!(
             central_client::player_awards(http, unseen),
             Err(Error::Rejected)
         );
+        assert_eq!(
+            central_client::player_games(http, unseen, None),
+            Err(Error::Rejected)
+        );
     }
+    // the player's own list does not hang on the switch
+    assert_eq!(
+        session.own_games(http, None).unwrap(),
+        GamePage {
+            games: vec![],
+            next: None
+        }
+    );
+}
+
+/// The two questions about ranked games, the same way, for a player whose
+/// profile is public and who has not finished one yet.
+fn games(http: &Http, session: &central_client::Session, handle: &str) {
+    let shown = central_client::player_games(http, handle, None).unwrap();
+    assert_eq!(
+        (shown.display_name.as_str(), shown.tag),
+        ("TowerFixture", 7)
+    );
+    assert_eq!(shown.page, session.own_games(http, None).unwrap());
+    assert!(shown.page.games.is_empty() && shown.page.next.is_none());
+    let nobody = Token::generate().unwrap();
+    for token in [None, Some((&nobody).into())] {
+        assert!(
+            http.exchange(&Request::OwnGames { after: None }, token)
+                .is_err()
+        );
+    }
+    // A place no page ends at is refused by the listener as well.
+    let after = Some(GameCursor { day: -1, left: 0 });
+    let asked = Request::PlayerGames {
+        handle: handle.to_owned(),
+        after,
+    };
+    assert!(http.exchange(&asked, None).is_err());
+    assert_eq!(session.own_games(http, after), Err(Error::Rejected));
 }
 
 fn signed_session_refuses_issuer_scope(http: &Http, account: Identity, delivery: Delivery) {
@@ -212,10 +253,25 @@ fn browser_listener(
             panic!("own awards")
         };
         assert_eq!(awards.earned(), 0, "{awards:?}");
+        let own = Request::OwnGames { after: None };
+        assert!(matches!(
+            browser.answer(&own, Some(&cookie)),
+            Ok(Response::OwnGames { page }) if page.games.is_empty()
+        ));
+        let of = |handle: &str| Request::PlayerGames {
+            handle: handle.to_owned(),
+            after: None,
+        };
+        assert!(matches!(
+            browser.answer(&of("TowerFixture#0007"), None),
+            Ok(Response::PlayerGames { player }) if player.page.games.is_empty()
+        ));
+        assert!(browser.answer(&of("NobodyHere#1fff"), None).is_err());
         for read in [
             Request::TowerProgress {},
             Request::TowerAwardExport { after: None },
             Request::OwnAwards {},
+            own,
         ] {
             assert!(browser.answer(&read, None).is_err());
         }

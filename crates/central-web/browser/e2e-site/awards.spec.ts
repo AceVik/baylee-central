@@ -29,6 +29,8 @@ async function open(page: Page, path: string): Promise<void> {
       case "player_awards":
         expect(body.handle).toBe("Erika#1a2b");
         return json({ result: "player_awards", player: { display_name: "Erika", tag: 0x1a2b, picture: null, ai: null, awards: AWARDS } });
+      case "player_games":
+        return json({ result: "player_games", player: { display_name: "Erika", tag: 0x1a2b, page: { games: [], next: null } } });
       default:
         return route.fulfill({ status: 401, body: "rejected\n" });
     }

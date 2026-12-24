@@ -872,6 +872,22 @@ pub enum Request {
         /// Single-use friend invite code.
         code: String,
     },
+    /// The signed-in player's own finished ranked games, newest first, for
+    /// the website and the game client (`docs/web-accounts.md` §"Ranked games
+    /// of a player"). Answered with [`Response::OwnGames`].
+    OwnGames {
+        /// The cursor of the page before; none for the newest games.
+        after: Option<crate::games::GameCursor>,
+    },
+    /// Another player's, without authentication and exactly where
+    /// [`Request::PublicProfile`] answers. Answered with
+    /// [`Response::PlayerGames`].
+    PlayerGames {
+        /// Canonical `Name#tag` handle.
+        handle: String,
+        /// The cursor of the page before; none for the newest games.
+        after: Option<crate::games::GameCursor>,
+    },
 }
 
 /// What a reset does with the account's encrypted data.
@@ -1501,6 +1517,16 @@ pub enum Response {
         /// Inviter summary, status, expiry and registration-open metadata.
         invite: crate::social::FriendInvitePreview,
     },
+    /// A page of the signed-in player's ranked games.
+    OwnGames {
+        /// Newest first.
+        page: crate::games::GamePage,
+    },
+    /// A page of the ranked games of a player with a public profile.
+    PlayerGames {
+        /// Public display identity and the page.
+        player: crate::games::PlayerGames,
+    },
 }
 
 impl Response {
@@ -1587,6 +1613,10 @@ impl Response {
             | Self::ProfileDetails { .. }
             | Self::OwnBadges { .. }
             | Self::OwnAwards { .. }
+            // Both questions are younger than protocol 3: who asks them reads
+            // an AI opponent whole, and one is never shown without its label.
+            | Self::OwnGames { .. }
+            | Self::PlayerGames { .. }
             | Self::FriendInviteInfo { .. } => {}
         }
     }

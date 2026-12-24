@@ -11,6 +11,7 @@ use super::central;
 use super::ui::ai_badge::ai_badge;
 use super::ui::awards::{awards, figures, season};
 use super::ui::copy_handle::handle_with_copy;
+use super::ui::games::games;
 use super::ui::rank_avatar::{AvatarSize, ai_avatar, rank_avatar};
 
 #[cfg_attr(all(not(target_arch = "wasm32"), not(test)), allow(dead_code))]
@@ -74,6 +75,7 @@ fn player_card(lang: Lang, profile: PlayerAwards) -> AnyView {
     let wall = awards(lang, &profile.awards);
     let stats = figures(lang, Some(&profile.awards));
     let season = season(lang, &profile.awards);
+    let games = games(lang, seed.clone());
     // an AI account is never shown without its label (docs/ai-players.md §6)
     let ai = profile.ai.as_ref().map(|badge| {
         view! {
@@ -97,6 +99,7 @@ fn player_card(lang: Lang, profile: PlayerAwards) -> AnyView {
                 {season}
             </section>
             {wall}
+            {games}
         </div>
     }
     .into_any()
