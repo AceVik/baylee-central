@@ -199,6 +199,44 @@
   --avatar-4: #2c4a86;
   --avatar-5: #8a3b2e;
   --on-avatar: #fffdf7;
+  /* the leaderboards (ranked.css): the game client's walnut and candlelight,
+     its three medals and its leagues' own colours */
+  --board: #1b130d;
+  --board-top: #2a1e13;
+  --board-row: #261c12;
+  --board-row-2: #372b1d;
+  --board-field: #120c07;
+  --board-ink: #ece3d0;
+  --board-ink-soft: #d3c7ae;
+  --board-ink-faint: #b8ab92;
+  --board-gold: #e0aa4c;
+  --board-gold-2: #f1c878;
+  --board-gold-ink: #1a1206;
+  --board-own: #252c43;
+  --medal-1: #f0c56f;
+  --medal-2: #d3dcea;
+  --medal-3: #eba673;
+  --plate-1: #533a16;
+  --plate-2: #414753;
+  --plate-3: #52301d;
+  --rate-up: #93d67c;
+  --rate-even: #93d2c6;
+  --rate-down: #f5a193;
+  --tier-unranked: #b8ab92;
+  --tier-paper: #d6ccb8;
+  --tier-wood: #ad7a4d;
+  --tier-iron: #9ea8b8;
+  --tier-bronze: #cc8552;
+  --tier-silver: #c7d6e6;
+  --tier-gold: #d6a34f;
+  --tier-platinum: #73dbe0;
+  --tier-diamond: #75bdff;
+  --tier-master: #c27afa;
+  --tier-grandmaster: #f56170;
+  --tier-champion: #ffd152;
+  --board-line: rgb(214 164 79 / 0.24);
+  --board-edge: rgb(214 164 79 / 0.5);
+  --board-shine: rgb(255 246 222 / 0.16);
 
   /* Giving: the heart of a donation button, the three platforms' parts of
      the goal's bar and the paper under a QR code, the same in both schemes
@@ -353,6 +391,44 @@
     --shade: rgb(31 58 64 / 0.06);
     --shade-strong: rgb(31 58 64 / 0.18);
     --shade-deep: rgb(31 58 64 / 0.28);
+    /* the leaderboards (ranked.css): the game client's walnut and candlelight,
+       its three medals and its leagues' own colours */
+    --board: #fbf3e2;
+    --board-top: #fffaf0;
+    --board-row: #f4e8cf;
+    --board-row-2: #eadab8;
+    --board-field: #fffdf7;
+    --board-ink: #2a1c0d;
+    --board-ink-soft: #4f3d27;
+    --board-ink-faint: #5f4a31;
+    --board-gold: #7a4e0c;
+    --board-gold-2: #633d06;
+    --board-gold-ink: #fff8ea;
+    --board-own: #d9e8ea;
+    --medal-1: #664304;
+    --medal-2: #3c4859;
+    --medal-3: #7d3a12;
+    --plate-1: #f3d58d;
+    --plate-2: #d7dfea;
+    --plate-3: #f1c9a9;
+    --rate-up: #265c1d;
+    --rate-even: #1b5852;
+    --rate-down: #8f281e;
+    --tier-unranked: #655036;
+    --tier-paper: #7d7058;
+    --tier-wood: #7d4e27;
+    --tier-iron: #55606f;
+    --tier-bronze: #9a5323;
+    --tier-silver: #5b6b80;
+    --tier-gold: #94650f;
+    --tier-platinum: #1c7a80;
+    --tier-diamond: #1f69b3;
+    --tier-master: #7c3cb8;
+    --tier-grandmaster: #b5293a;
+    --tier-champion: #9a6a00;
+    --board-line: rgb(122 78 12 / 0.24);
+    --board-edge: rgb(122 78 12 / 0.5);
+    --board-shine: rgb(255 255 255 / 0.6);
   }
 }
 
@@ -412,4 +488,42 @@
   --shade: rgb(31 58 64 / 0.06);
   --shade-strong: rgb(31 58 64 / 0.18);
   --shade-deep: rgb(31 58 64 / 0.28);
+  /* the leaderboards (ranked.css): the game client's walnut and candlelight,
+     its three medals and its leagues' own colours */
+  --board: #fbf3e2;
+  --board-top: #fffaf0;
+  --board-row: #f4e8cf;
+  --board-row-2: #eadab8;
+  --board-field: #fffdf7;
+  --board-ink: #2a1c0d;
+  --board-ink-soft: #4f3d27;
+  --board-ink-faint: #5f4a31;
+  --board-gold: #7a4e0c;
+  --board-gold-2: #633d06;
+  --board-gold-ink: #fff8ea;
+  --board-own: #d9e8ea;
+  --medal-1: #664304;
+  --medal-2: #3c4859;
+  --medal-3: #7d3a12;
+  --plate-1: #f3d58d;
+  --plate-2: #d7dfea;
+  --plate-3: #f1c9a9;
+  --rate-up: #265c1d;
+  --rate-even: #1b5852;
+  --rate-down: #8f281e;
+  --tier-unranked: #655036;
+  --tier-paper: #7d7058;
+  --tier-wood: #7d4e27;
+  --tier-iron: #55606f;
+  --tier-bronze: #9a5323;
+  --tier-silver: #5b6b80;
+  --tier-gold: #94650f;
+  --tier-platinum: #1c7a80;
+  --tier-diamond: #1f69b3;
+  --tier-master: #7c3cb8;
+  --tier-grandmaster: #b5293a;
+  --tier-champion: #9a6a00;
+  --board-line: rgb(122 78 12 / 0.24);
+  --board-edge: rgb(122 78 12 / 0.5);
+  --board-shine: rgb(255 255 255 / 0.6);
 }

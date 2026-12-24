@@ -338,6 +338,24 @@ pub fn noted_picture() -> bool {
         .is_some_and(|len| len == 32)
 }
 
+/// The display name and the tag of the header's note of this sign-in, for a
+/// public list to mark the reader's own line; read here and sent nowhere.
+#[cfg(target_arch = "wasm32")]
+#[must_use]
+pub fn noted_handle() -> Option<(String, String)> {
+    own_handle(&marker()?, &read(OWN)?)
+}
+
+/// The name and tag of the note `held` where it belongs to the session
+/// record `of`.
+#[cfg(any(target_arch = "wasm32", test))]
+fn own_handle(of: &str, held: &str) -> Option<(String, String)> {
+    let held = serde_json::from_str::<serde_json::Value>(held).ok()?;
+    let text = |field: &str| held.get(field)?.as_str().map(str::to_owned);
+    (text("of")? == of).then_some(())?;
+    Some((text("name")?, text("tag")?))
+}
+
 #[cfg(target_arch = "wasm32")]
 fn now_secs() -> Option<i64> {
     format!("{:.0}", (js_sys::Date::now() / 1000.0).trunc())
@@ -543,6 +561,13 @@ pub fn remembered() -> Option<i64> {
     None
 }
 
+/// The server knows nobody's sign-in.
+#[cfg(not(target_arch = "wasm32"))]
+#[must_use]
+pub fn noted_handle() -> Option<(String, String)> {
+    None
+}
+
 /// On the server there is no browser session to expire.
 #[cfg(not(target_arch = "wasm32"))]
 #[must_use]
@@ -591,9 +616,23 @@ pub fn go(_path: &str) {}
 #[cfg(test)]
 mod tests {
     use super::{
-        REFRESH_GRACE_SECS, extract_login_stamp, form_address, local, renewed_record,
+        REFRESH_GRACE_SECS, extract_login_stamp, form_address, local, own_handle, renewed_record,
         same_login_refresh, within_refresh_grace,
     };
+
+    /// The note is read for the sign-in it was written for and no other.
+    #[test]
+    fn the_note_names_its_own_sign_in_only() {
+        let note = r#"{"of":"record","name":"Erika","tag":"1000","key":null,"moving":false}"#;
+        let erika = Some(("Erika".to_owned(), "1000".to_owned()));
+        assert_eq!(own_handle("record", note), erika);
+        assert_eq!(own_handle("another", note), None);
+        assert_eq!(
+            own_handle("record", r#"{"of":"record","name":"Erika"}"#),
+            None
+        );
+        assert_eq!(own_handle("record", "no JSON"), None);
+    }
 
     #[test]
     fn refresh_grace_covers_three_days_from_issue() {

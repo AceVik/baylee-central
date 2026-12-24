@@ -9856,3 +9856,38 @@ A token already granted stays good for its minute when the match changes its
 host meanwhile; the players it was judged by never change.
 
 These passes are by the implementing agent and are not an independent audit.
+
+## Profile pictures on the public leaderboards (24 December 2026)
+
+Design pass. The leaderboards are read by anybody, and their rows show
+initials only. The published privacy text lets everyone see a picture, beside
+its owner's display name, and lets a player switch their public profile off;
+its list of what a board shows does not name the picture. So a picture may
+stand on a board where the player's public profile, open to the same reader,
+shows it already, and nowhere else. What must hold:
+
+- the answer says nothing the public profile does not: the same conditions,
+  and a standing besides;
+- unknown, private, unnamed, pictureless and unranked accounts are one
+  answer, an absence;
+- the question finds nobody: it takes account IDs that the board publishes and
+  that cannot be guessed, no name and no tag;
+- one question for a page, bounded by it, in the budget of the public reads.
+
+Implementation pass. `BoardPictures` is a request and an answer of its own, so
+a strict reader of `Row` never meets a field it does not know. It is public by
+`Request::is_public`, the one place that says so, and named in every
+classification beside `Board`. One statement reads the page by primary key,
+inside the transaction of the boards' reads. `central-client` refuses an answer
+with an account it did not ask for, and the page drops one. The reader's own
+row is found in the browser, by name and tag together, in a note that counts
+only for the session record it was written for. No migration, no new package.
+
+Adversarial pass. On PostgreSQL 18 the store is asked for a page that mixes a
+still and a moving picture with a profile switched off, an account without a
+picture, one never enrolled, one without a standing, and an ID nobody has;
+the answer holds the first two, in the order asked and once each however often
+they were named. Forty accounts pass and 41 are refused. In a browser a page
+of forty rows asks once, for its people and never for an AI player, and not at
+all on the deck ladder; a refused question leaves the initials; and the
+questions of a signed-in reader do not hold their name.

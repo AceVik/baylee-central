@@ -11,8 +11,10 @@ use leptos::prelude::*;
 use serde_json::{Value, json};
 
 use super::choice::Choice;
+use super::faces::{self, Faces};
 use super::{Board, PAGE, Shown, board_request, fits, refused};
 use crate::islands::central::Failure;
+use crate::islands::ui::rank_avatar::Face;
 use crate::words::{self, Lang};
 
 const FIXTURE: &str = include_str!("../../../browser/e2e-site/ranked.json");
@@ -184,6 +186,52 @@ fn an_answer_of_another_board_is_refused() {
     assert!(!fits(&choice, League::Master, None, &too_many));
 }
 
+/// The page's one question for pictures names the people on it and nobody
+/// else, needs no session, and holds a whole page. What the answer says
+/// nothing of keeps its initials; nothing is taken for somebody not asked
+/// for.
+#[test]
+fn the_pictures_of_a_page_are_one_public_question() {
+    const { assert!(api::BOARD_PICTURES >= PAGE) };
+    let person = row("person");
+    let mut unnamed = row("person");
+    unnamed.name = None;
+    let page = |entries| Shown::Page {
+        season: season("season"),
+        league: League::Master,
+        entries,
+        next: None,
+    };
+    let request = faces::request(vec![person.account]);
+    let wire::Request::Ranked { request } = &request else {
+        panic!("a ranked request");
+    };
+    assert!(request.is_public(), "the board needs no session");
+    Owner::new().with(|| {
+        let faces = Faces::new();
+        assert_eq!(faces.of(&person.account), Face::Asked);
+        let asked = faces.turn(&page(vec![row("ai"), person.clone(), unnamed, row("deck")]));
+        assert_eq!(asked, [person.account]);
+        assert_eq!(faces.of(&person.account), Face::Asked);
+        let picture = |account, key| api::BoardPicture {
+            account,
+            key: [key; 16],
+            moving: key == 2,
+        };
+        faces.answer(
+            &asked,
+            vec![picture(person.account, 2), picture([9; 16], 3)],
+        );
+        assert_eq!(faces.of(&person.account), Face::Shown([2; 16], true));
+        assert_eq!(faces.of(&[9; 16]), Face::Absent, "nobody asked for them");
+        // the next page starts anew, and one without people asks nothing
+        let nobody: [api::Id; 0] = [];
+        assert_eq!(faces.turn(&page(vec![row("ai")])), nobody);
+        assert_eq!(faces.of(&person.account), Face::Absent);
+        assert_eq!(faces.turn(&Shown::NoSeason), nobody);
+    });
+}
+
 /// No running season is a state of its own; a refusal of a season the
 /// visitor named is a failure.
 #[test]
@@ -202,9 +250,18 @@ fn no_running_season_is_no_failure() {
 }
 
 fn drawn(board: Board) -> String {
+    drawn_for(board, None)
+}
+
+/// The board as somebody signed in under `own` (display name, tag) sees it.
+fn drawn_for(board: Board, own: Option<(&str, &str)>) -> String {
     let owner = Owner::new();
     owner.with(|| {
         let ladder = super::Ladder::new(Lang::En);
+        ladder
+            .own
+            .set(own.map(|(name, tag)| (name.to_owned(), tag.to_owned())));
+        ladder.choice.set(board.choice);
         ladder.board.set(board);
         ladder.busy.set(false);
         super::rows::board(ladder).to_html()
@@ -279,6 +336,132 @@ fn a_row_says_who_and_marks_an_ai() {
         !placing.contains("/en/player/"),
         "no handle, no profile: {placing}"
     );
+}
+
+/// The season's games of a row: the tally, how many of a hundred were won,
+/// rounded as the client rounds, their shares as a bar, and all of it in
+/// words for a reader; without a game no rate and no bar.
+#[test]
+fn a_record_has_its_rate_and_its_shares() {
+    let with = |wins, losses, draws| {
+        let mut entry = row("person");
+        entry.standing.wins = wins;
+        entry.standing.losses = losses;
+        entry.standing.draws = draws;
+        entry.standing.games = wins + losses + draws;
+        drawn(Board {
+            choice: Choice::default(),
+            page: 0,
+            shown: Shown::Page {
+                season: season("season"),
+                league: League::Master,
+                entries: vec![entry],
+                next: None,
+            },
+        })
+    };
+    for (record, rate, kind) in [
+        ((11, 9, 0), "55%", "up"),
+        ((109, 91, 0), "55%", "up"),
+        ((1, 1, 0), "50%", "even"),
+        ((9, 11, 0), "45%", "even"),
+        ((2, 3, 0), "40%", "down"),
+        ((0, 0, 4), "0%", "down"),
+    ] {
+        let html = with(record.0, record.1, record.2);
+        assert!(html.contains(&format!(r#"data-rate="{kind}""#)), "{html}");
+        assert!(
+            html.contains(&words::ranked_rate_said(Lang::En, rate)),
+            "{html}"
+        );
+    }
+    let shares = with(2, 1, 1);
+    assert!(shares.contains(r#"width="500""#), "{shares}");
+    assert_eq!(shares.matches(r#"width="250""#).count(), 2, "{shares}");
+    let none = with(0, 0, 0);
+    assert!(!none.contains("ladder-share"), "{none}");
+    assert!(!none.contains("data-rate"), "{none}");
+}
+
+/// The first three of a board stand in their medal, and the row of who is
+/// signed in here is marked by name and tag together, wherever it stands.
+#[test]
+fn the_first_three_and_the_reader_s_own_row_are_marked() {
+    let board = || {
+        let mut namesake = row("person");
+        namesake.tag = Some(0x1001);
+        Board {
+            choice: Choice::default(),
+            page: 0,
+            shown: Shown::Page {
+                season: season("season"),
+                league: League::Master,
+                entries: vec![row("ai"), namesake, row("person"), row("person")],
+                next: None,
+            },
+        }
+    };
+    let you = format!(">{}<", words::ranked_you(Lang::En));
+    let stranger = drawn(board());
+    assert_eq!(stranger.matches("data-medal=").count(), 3, "{stranger}");
+    assert!(!stranger.contains(&you), "{stranger}");
+    let own = drawn_for(board(), Some(("Erika", "1000")));
+    assert_eq!(own.matches(&you).count(), 2, "{own}");
+    let nobody = drawn_for(board(), Some(("Erika", "1002")));
+    assert!(!nobody.contains(&you), "{nobody}");
+}
+
+/// A league with a few rows shows the places nobody has yet, up to the rows
+/// the first answer waits in, counted on and hidden from a reader; a full
+/// page shows none.
+#[test]
+fn a_league_of_few_shows_its_free_places() {
+    let with = |count: usize, page| {
+        drawn(Board {
+            choice: Choice::default(),
+            page,
+            shown: Shown::Page {
+                season: season("season"),
+                league: League::Gold,
+                entries: vec![row("person"); count],
+                next: None,
+            },
+        })
+    };
+    let one = with(1, 0);
+    assert_eq!(one.matches("is-free").count(), 7, "{one}");
+    assert_eq!(one.matches("data-medal=").count(), 3, "{one}");
+    assert!(one.contains(">8<") && !one.contains(">9<"), "{one}");
+    let later = with(6, 1);
+    assert_eq!(later.matches("is-free").count(), 2, "{later}");
+    assert!(later.contains(">48<"), "{later}");
+    assert!(!later.contains("data-medal="), "{later}");
+    assert!(!with(8, 0).contains("is-free"));
+}
+
+/// Every league has its button, the one on screen pressed, and its
+/// divisions beside it: the client's order, all of them last.
+#[test]
+fn the_bar_has_every_league_and_the_divisions_of_the_one_on_screen() {
+    let empty = |league| {
+        drawn(Board {
+            choice: Choice {
+                league: Some(league),
+                ..Choice::default()
+            },
+            page: 0,
+            shown: Shown::Waiting,
+        })
+    };
+    let html = empty(League::Gold);
+    assert_eq!(html.matches("ladder-emblem").count(), 12, "{html}");
+    for shown in [">IV<", ">I<", ">I–IV<"] {
+        assert!(html.contains(shown), "{shown}: {html}");
+    }
+    assert_eq!(html.matches("ladder-division\"").count(), 5, "{html}");
+    let champion = empty(League::Champion);
+    assert!(!champion.contains("ladder-division\""), "{champion}");
+    assert!(champion.contains("is-none"), "{champion}");
 }
 
 /// Waiting, empty, seasonless, busy and failed each say so in words of

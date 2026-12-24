@@ -3,9 +3,11 @@ use serde::{Deserialize, Serialize};
 
 pub mod ai;
 pub mod export;
+mod pictures;
 mod played;
 mod proof;
 pub mod replica;
+pub use pictures::{BOARD_PICTURES, BoardPicture};
 pub use played::{PLAYED_PAGE, PlayedMatch, PlayedOpponent};
 pub use proof::SeatProof;
 
@@ -497,6 +499,13 @@ pub enum Request {
         /// Exclusive continuation.
         before: Option<Id>,
     },
+    /// The profile pictures of the players on one page of a board, asked
+    /// once for the whole page. Its own request rather than a field of
+    /// [`Row`]: a client built before it never meets it.
+    BoardPictures {
+        /// The rows' [`Row::account`], at most [`BOARD_PICTURES`].
+        accounts: Vec<Id>,
+    },
     /// Page through the authenticated account's own ranked data, for its
     /// download; on either listener, without the terms.
     Export {
@@ -565,6 +574,13 @@ pub enum Response {
         /// Exclusive continuation.
         next: Option<Id>,
     },
+    /// The pictures of a page ([`Request::BoardPictures`]).
+    BoardPictures {
+        /// In the order asked, each account at most once. An account that
+        /// is unknown, on no board, without a public profile or without a
+        /// picture is absent alike.
+        pictures: Vec<BoardPicture>,
+    },
     /// At most [`export::Table::page_size`] of the account's own rows.
     Export {
         /// Ascending by key.
@@ -600,12 +616,13 @@ impl Response {
             Self::Queue { state } => state.omit_ai(),
             Self::Board { entries, .. } => entries.iter_mut().for_each(|row| row.ai = None),
             Self::Profile { ai, .. } => *ai = None,
-            // Nothing protocol 3 added is in the first three. The runner's
+            // Nothing protocol 3 added is in the first four. The runner's
             // answers came with protocol 3 (its work and the carousel's seat
             // carry the opponent's badge): only a runner asks for them, and
             // it reads them whole.
             Self::DeckPreview { .. }
             | Self::Seasons { .. }
+            | Self::BoardPictures { .. }
             | Self::Export { .. }
             | Self::Ai { .. } => {}
         }
@@ -725,7 +742,10 @@ impl Request {
     pub const fn is_public(&self) -> bool {
         matches!(
             self,
-            Self::Board { .. } | Self::Profile { .. } | Self::Seasons { .. }
+            Self::Board { .. }
+                | Self::Profile { .. }
+                | Self::Seasons { .. }
+                | Self::BoardPictures { .. }
         )
     }
 }

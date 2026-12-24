@@ -150,3 +150,24 @@ its outputs to train a machine-learning model, which the website does not.
 | `art-starhaven-510.webp` | `7625b2836104064cb23357feb4a6d855405339ad667c3800d5e8dbe46e2687be` |
 | `art-tower-1536.webp` | `3bd6900f84f7f9a4b7ed05a96ab346a72fade0b6d77aca539eebae5275363c50` |
 | `art-tower-768.webp` | `93f6144a9d88bd2b504177a20136c4a51e66531b16ea02ae51fb66611a6f6b4b` |
+
+## The emblems of the leaderboards' bar — 24 December 2026
+
+`assets/img/rank-emblems-player.webp` and `assets/img/rank-emblems-deck.webp`
+(1056 × 96, eleven squares of 96 px from Paper to Champion) are the project's
+own rank badges as the site already serves them, side by side and small: from
+`assets/ranks/player/` and `assets/ranks/deck/` the files `papier`, `holz`,
+`eisen`, `bronze`, `silber`, `gold`, `platin`, `diamant`, `master`,
+`grandmaster` and `champion` (`.png`). Nothing was drawn anew; the badges'
+provenance is Baylee's `art/baylee/ranks/README.md`. Per ladder:
+
+```sh
+# each input: [n:v]format=rgba,premultiply=inplace=1,scale=96:96:flags=lanczos,unpremultiply=inplace=1[sn]
+ffmpeg -i papier.png … -i champion.png -filter_complex "…;[s0]…[s10]hstack=inputs=11" -frames:v 1 strip.png
+cwebp -q 86 -alpha_q 90 -m 6 strip.png -o rank-emblems-LADDER.webp
+```
+
+| File | SHA-256 |
+| --- | --- |
+| `rank-emblems-player.webp` | `3d887a695782b460754d3e97792ca38885003671ca47dcb644f5a46324ea800b` |
+| `rank-emblems-deck.webp` | `6284a2d4961135c2c64ad5afa8979c6a5ace4f7a51994a7a544fb90e336d3e16` |

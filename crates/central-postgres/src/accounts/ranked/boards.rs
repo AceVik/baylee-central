@@ -1,6 +1,7 @@
 //! Only confirmed competition statistics and the public display identity leave
 //! this module. Personal decks, private account names and sessions never do.
 
+mod pictures;
 mod publication;
 mod standings;
 
@@ -182,6 +183,11 @@ pub(super) async fn read(
 ) -> Result<api::Response, Error> {
     let selected = match request {
         api::Request::Seasons { before } => return seasons(db, *before).await,
+        api::Request::BoardPictures { accounts } => {
+            return Ok(api::Response::BoardPictures {
+                pictures: pictures::read(db, accounts).await?,
+            });
+        }
         api::Request::Profile { season, .. }
         | api::Request::Board { season, .. }
         | api::Request::OwnProfile { season } => season,

@@ -1,7 +1,8 @@
-//! Choosing a board: the format above, then the ladder, who stands on it,
-//! the league and the season, each a control of the same height in a grid
-//! of equal columns, so nothing moves when a choice changes. The pressed
-//! chips are the directory's (`.chip-btn`), the two menus its sort field
+//! Choosing a board: the format, who stands on it and the ladder as rows of
+//! joined buttons, the season's menu beside them, and under the board's name the leagues by their emblems with
+//! the divisions of the one on screen. Every control has its height and its
+//! place whatever is chosen, so nothing moves when a choice changes. The
+//! buttons are the directory's chips (`.chip-btn`), the menu its sort field
 //! (`.dir-sort`).
 
 use central_api::ranked::ai::BoardPlayers;
@@ -10,9 +11,10 @@ use leptos::prelude::*;
 
 use super::super::chat::glyph::{self, glyph};
 use super::super::time;
-use super::super::ui::badges::{format_name, league_name};
+use super::super::ui::badges::{format_name, league_name, rank_title};
 use super::choice::{Choice, TOP_DOWN, divisions, league_key};
-use super::{Ladder, Seasons};
+use super::rows::track_word;
+use super::{Ladder, Seasons, Shown};
 use crate::data::id_hex;
 use crate::words;
 
@@ -100,56 +102,135 @@ fn who(ladder: Ladder) -> impl IntoView {
     .collect_view()
 }
 
-/// An option of the league menu, selected while it is the choice.
-fn league_option(ladder: Ladder, value: String, label: String) -> AnyView {
-    let choice = ladder.choice;
-    let mine = value.clone();
+/// The league on screen: the one the visitor named, or else the one the page
+/// found the first standings in.
+fn league_on_screen(ladder: Ladder) -> Option<League> {
+    ladder.choice.get().league.or_else(|| {
+        ladder.board.with(|board| match &board.shown {
+            Shown::Page { league, .. } => Some(*league),
+            _ => None,
+        })
+    })
+}
+
+/// A league by its emblem, its name under the pointer and for a reader. The
+/// emblems are one picture (`ranked.css`), so the bar costs one request.
+fn league_button(ladder: Ladder, on_screen: Memo<Option<League>>, league: League) -> AnyView {
+    let name = league_name(ladder.lang, league);
+    // players in placement have no emblem yet
+    let open = (league == League::Unranked).then(|| glyph(glyph::CIRCLE_HELP));
     view! {
-        <option value=value prop:selected=move || choice.get().league_value() == mine>
-            {label}
-        </option>
+        <button
+            type="button"
+            class="ladder-league"
+            data-league=league_key(league)
+            title=name
+            aria-pressed=move || if on_screen.get() == Some(league) { "true" } else { "false" }
+            on:click=move |_| {
+                ladder.choose(Choice {
+                    league: Some(league),
+                    division: None,
+                    ..ladder.choice.get_untracked()
+                });
+            }
+        >
+            <span class="ladder-emblem" aria-hidden="true">{open}</span>
+            <span class="visually-hidden">{name}</span>
+        </button>
     }
     .into_any()
 }
 
-/// The league menu: the highest league with standings first, then every
-/// league from the top down; a league with divisions is a group of its
-/// own, all of them first.
-fn leagues(ladder: Ladder) -> impl IntoView {
+/// A division of the league on screen, or with none all of them.
+fn division_button(ladder: Ladder, league: League, division: Option<u8>) -> AnyView {
     let lang = ladder.lang;
-    let top = league_option(
-        ladder,
-        String::new(),
-        words::ranked_league_top(lang).to_owned(),
-    );
-    let rest = TOP_DOWN
-        .into_iter()
-        .map(|league: League| {
-            let name = league_name(lang, league);
-            let key = league_key(league);
-            let count = divisions(league);
-            if count == 0 {
-                return league_option(ladder, key.to_owned(), name.to_owned());
+    let rank = |division| central_api::ranked::Rank {
+        league,
+        division: Some(division),
+        champion_place: None,
+    };
+    let numeral = |division| {
+        let whole = rank_title(lang, rank(division));
+        whole
+            .rsplit_once(' ')
+            .map_or_else(String::new, |(_, numeral)| numeral.to_owned())
+    };
+    let (shown, said) = match division {
+        Some(division) => (numeral(division), rank_title(lang, rank(division))),
+        None => (
+            format!("{}\u{2013}{}", numeral(1), numeral(divisions(league))),
+            words::ranked_league_all(lang, league_name(lang, league)),
+        ),
+    };
+    let tip = said.clone();
+    view! {
+        <button
+            type="button"
+            class="ladder-division"
+            title=tip
+            aria-pressed=move || {
+                if ladder.choice.get().division == division { "true" } else { "false" }
             }
-            let all = league_option(ladder, key.to_owned(), words::ranked_league_all(lang, name));
-            let each = (1..=count)
-                .map(|division| {
-                    let rank = central_api::ranked::Rank {
-                        league,
-                        division: Some(division),
-                        champion_place: None,
-                    };
-                    league_option(
-                        ladder,
-                        format!("{key}-{division}"),
-                        super::super::ui::badges::rank_title(lang, rank),
-                    )
-                })
-                .collect_view();
-            view! { <optgroup label=name>{all}{each}</optgroup> }.into_any()
-        })
+            on:click=move |_| {
+                ladder.choose(Choice {
+                    league: Some(league),
+                    division,
+                    ..ladder.choice.get_untracked()
+                });
+            }
+        >
+            <span aria-hidden="true">{shown}</span>
+            <span class="visually-hidden">{said}</span>
+        </button>
+    }
+    .into_any()
+}
+
+/// The leagues from the first steps up to Champion, and the divisions of the
+/// one on screen; a league without divisions shows none.
+pub(super) fn leagues(ladder: Ladder) -> impl IntoView {
+    let lang = ladder.lang;
+    // the buttons are drawn again for another league only, never for a press
+    // among them, so the pressed one keeps the focus
+    let on_screen = Memo::new(move |_| league_on_screen(ladder));
+    let strip = TOP_DOWN
+        .into_iter()
+        .rev()
+        .map(|league| league_button(ladder, on_screen, league))
         .collect_view();
-    view! { {top}{rest} }
+    let pills = move || {
+        let league = on_screen.get()?;
+        let count = divisions(league);
+        (count > 0).then(|| {
+            (1..=count)
+                .rev()
+                .map(Some)
+                .chain([None])
+                .map(|division| division_button(ladder, league, division))
+                .collect_view()
+        })
+    };
+    view! {
+        <div class="ladder-leagues">
+            <div
+                class="ladder-strip"
+                class:is-deck=move || ladder.choice.get().track == Track::Deck
+                role="group"
+                aria-label=words::ranked_league(lang)
+            >
+                {strip}
+            </div>
+            <div
+                class="ladder-divisions"
+                class:is-asked=move || on_screen.get().is_none()
+                class:is-none=move || on_screen.get().is_some_and(|league| divisions(league) == 0)
+                role="group"
+                aria-label=words::ranked_division(lang)
+            >
+                {pills}
+            </div>
+        </div>
+    }
 }
 
 /// The season menu: the running one first, then every season Central
@@ -191,14 +272,49 @@ fn seasons(ladder: Ladder) -> impl IntoView {
     view! { {current}{listed} }
 }
 
+/// On a phone the choices are folded behind one button that names them, so
+/// the first places are on the first screen; elsewhere it is not shown.
+pub(super) fn fold(ladder: Ladder) -> impl IntoView {
+    let lang = ladder.lang;
+    let unfolded = ladder.unfolded;
+    let now = move || {
+        let choice = ladder.choice.get();
+        // everybody goes without saying, as in the board's head
+        let who = match choice.players {
+            BoardPlayers::Everyone => None,
+            BoardPlayers::People => Some(words::ranked_who_people(lang)),
+            BoardPlayers::Ai => Some(words::ranked_who_ai(lang)),
+        };
+        [
+            Some(format_name(choice.format)),
+            Some(track_word(lang, choice.track)),
+            who,
+        ]
+        .into_iter()
+        .flatten()
+        .collect::<Vec<_>>()
+        .join(" · ")
+    };
+    view! {
+        <button
+            type="button"
+            class="ladder-fold"
+            aria-controls="ladder-tools"
+            aria-expanded=move || if unfolded.get() { "true" } else { "false" }
+            on:click=move |_| unfolded.update(|open| *open = !*open)
+        >
+            {glyph(glyph::SLIDERS)}
+            <span class="visually-hidden">{words::ranked_tools(lang)}": "</span>
+            <span class="ladder-fold-now">{now}</span>
+            {glyph(glyph::CHEVRON_DOWN)}
+        </button>
+    }
+}
+
 /// The toolbar.
 pub(super) fn tools(ladder: Ladder) -> impl IntoView {
     let lang = ladder.lang;
     let choice = ladder.choice;
-    let pick_league = move |ev: leptos::ev::Event| {
-        let value = event_target_value(&ev);
-        ladder.choose(choice.get_untracked().with_league_value(&value));
-    };
     let pick_season = move |ev: leptos::ev::Event| {
         let value = event_target_value(&ev);
         ladder.choose(Choice {
@@ -207,43 +323,28 @@ pub(super) fn tools(ladder: Ladder) -> impl IntoView {
         });
     };
     view! {
-        <div class="ladder-tools glass" role="group" aria-label=words::ranked_tools(lang)>
-            <div class="ladder-formats" role="group" aria-label=words::ranked_format(lang)>
+        <div
+            id="ladder-tools"
+            class="ladder-tools"
+            class:is-folded=move || !ladder.unfolded.get()
+            role="group"
+            aria-label=words::ranked_tools(lang)
+        >
+            <div class="ladder-seg ladder-formats" role="group" aria-label=words::ranked_format(lang)>
                 {formats(ladder)}
             </div>
-            <div class="ladder-fields">
-                <div class="ladder-field">
-                    <span class="ladder-label" id="ladder-track-label">{words::ranked_track(lang)}</span>
-                    <div class="ladder-seg" role="group" aria-labelledby="ladder-track-label">
-                        {tracks(ladder)}
-                    </div>
-                </div>
-                <div class="ladder-field">
-                    <span class="ladder-label" id="ladder-who-label">{words::ranked_who(lang)}</span>
-                    <div class="ladder-seg ladder-seg-3" role="group" aria-labelledby="ladder-who-label">
-                        {who(ladder)}
-                    </div>
-                </div>
-                <div class="ladder-field">
-                    <span class="ladder-label" aria-hidden="true">{words::ranked_league(lang)}</span>
-                    <div class="dir-sort ladder-pick">
-                        <label for="ladder-league">
-                            {glyph(glyph::TROPHY)}
-                            <span class="visually-hidden">{words::ranked_league(lang)}</span>
-                        </label>
-                        <select id="ladder-league" on:change=pick_league>{leagues(ladder)}</select>
-                    </div>
-                </div>
-                <div class="ladder-field">
-                    <span class="ladder-label" aria-hidden="true">{words::ranked_season(lang)}</span>
-                    <div class="dir-sort ladder-pick">
-                        <label for="ladder-season">
-                            {glyph(glyph::CALENDAR)}
-                            <span class="visually-hidden">{words::ranked_season(lang)}</span>
-                        </label>
-                        <select id="ladder-season" on:change=pick_season>{seasons(ladder)}</select>
-                    </div>
-                </div>
+            <div class="ladder-seg ladder-people" role="group" aria-label=words::ranked_who(lang)>
+                {who(ladder)}
+            </div>
+            <div class="ladder-seg ladder-tracks" role="group" aria-label=words::ranked_track(lang)>
+                {tracks(ladder)}
+            </div>
+            <div class="dir-sort ladder-pick">
+                <label for="ladder-season">
+                    {glyph(glyph::CALENDAR)}
+                    <span class="visually-hidden">{words::ranked_season(lang)}</span>
+                </label>
+                <select id="ladder-season" on:change=pick_season>{seasons(ladder)}</select>
             </div>
         </div>
     }
