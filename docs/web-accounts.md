@@ -479,6 +479,62 @@ know. There `X-Baylee-Badges: 2` opts into the
 [Bughunter counter](bughunter.md#profile-protocol); a caller without that
 capability receives the original badge vocabulary.
 
+#### Ranked games of a player
+
+*24.12.2026.* Two questions list a player's finished ranked games, the
+newest first, for the profile book of the game client and the player's page
+of the website. Both listeners serve them; neither needs accepted terms.
+
+- `OwnGames { after }` (a live session of the website or the game client)
+  answers `OwnGames { page }`. It does not depend on the public profile and
+  names every opponent who has a display name.
+- `PlayerGames { handle, after }` (no session; the full handle) answers
+  `PlayerGames { player }`: display name, tag and `page`. It answers for whom
+  `PlayerAwards` answers, refuses a private, an unknown, a deleted and a
+  malformed handle alike (`Rejected`), and takes from the same budget.
+
+A page (`central_api::games::GamePage`) has at most 25 `games`; nobody can
+ask for more. A game is
+
+| field | what it says |
+| --- | --- |
+| `day` | the UTC day it ended, in days since 1.1.1970, shown as that calendar day; never a time |
+| `format`, `season` | the format, and the name of the season the game **began** in; at a season's turn it can count in the next one ([ranked play](ranked.md#publication-and-storage)) |
+| `result` | `won`, `lost` or `drawn`, for this player |
+| `delta`, `elo` | what it changed in the player's Elo of that format, and that Elo after it |
+| `opponent` | `person` (name and tag), `ai` (name, tag and badge) or `unnamed` |
+
+**Who is named.** To anybody but the player, a person sitting opposite is
+named only while that person's own profile is public, asked anew for every
+page; otherwise the game says `unnamed`, and the name does not leave the
+database. An AI player is always named, as on the boards, with the badge of
+what played the seat at the end. A block changes nothing here: the public
+page has no session, so it cannot know who asks.
+
+**What it never says.** Decks, their fingerprints, titles and ratings; match
+and account IDs; the gateway; replays; a time of day; who an unnamed opponent
+is; games that did not count (void, casual, at a private table, still being
+played). The wire has no field for any of them.
+
+**Paging.** `next` is the place the following page begins at, `{ day, left }`:
+every game before `day`, and the `left` earliest ones of that day. It is given
+back as it came. It names no game, no time and no player, so nothing is
+learned from one, and using it on another player's list reads only that list.
+A place no page can end at is refused, and so is a `left` over 5,000. The queue
+takes a person at most 576 times a day; the list of an AI player that finished
+more than 5,000 in one goes on at the last 5,000 of them. Where an account of
+an opponent is deleted between two pages, one game can be missed at the seam;
+nothing is kept to prevent that.
+
+A game leaves with either player's account ([account
+deletion](account-deletion.md)), so the list can be shorter than the career
+record beside it. No index was added: each format's receipts are read from
+the cursor on by `ranked_evidence`, so the newest page and an old one of a
+long career cost the same.
+
+A Central from before 24.12.2026 refuses both questions (`Rejected`), which
+says nothing about the session.
+
 A request is refused (403, `request not permitted`) unless all of these hold.
 Each header is compared byte for byte and must appear exactly once.
 

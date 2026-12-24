@@ -1,7 +1,23 @@
 # Legal texts of Baylee Central
 
 **Status: the terms are at version 2026-12-10, the privacy policy at
-2026-12-20** (a deck's name and figures at a ranked table, directly below).
+2026-12-24** (what a public profile shows of ranked games and of Advent,
+replays and language models, directly below).
+
+**Version 2026-12-24 of the privacy policy: what a public profile shows of
+ranked games and of Advent, replays and language models (approved by the owner
+on 24 December 2026, relayed by the PM).** The two files were brought to the
+text of the website's page of the same date (what opening the replays asks,
+what a language model's provider receives, the faults a model reports), and
+two new sentences say that a public profile also shows the player's finished
+ranked games ([the list](../docs/web-accounts.md#ranked-games-of-a-player))
+and in how many years they opened all doors of the Advent calendar
+([the award](../docs/advent.md#the-award)). The new sentences are in § 6 here
+and in `privacy-ranked-profile` and `privacy-profile-advent` on the website,
+where the hint under the switch (`profile-public-hint`) names the ranked games
+too (eleven languages; the nine other than German and English are machine
+translations no speaker has read). No legal basis changes. Nothing is accepted
+anew: the terms are unchanged, and a new privacy policy is shown, not accepted.
 
 **Version 2026-12-20 of the privacy policy: a deck's name and figures at a
 ranked table (approved on 20 December 2026).** The two players of a ranked

@@ -121,9 +121,10 @@ pub(super) async fn run(store: &AccountStore, db: &DatabaseConnection) {
     pictures(store, db, season).await;
     archive_profile(store, season).await;
     finish_without_awards(store, db, season).await;
+    an_award_is_the_profiles_to_tell(store, db, season).await;
     db.execute_unprepared(
         "DELETE FROM central_identity.accounts WHERE legacy_id LIKE 'boardfixture%'
-            AND tag BETWEEN 600000001 AND 600000109;
+            AND tag BETWEEN 600000001 AND 600000110;
          DELETE FROM central_identity.ranked_publications WHERE season_id IN (
             SELECT id FROM central_identity.ranked_seasons WHERE name IN ('Board era one','Board era two'));
          DELETE FROM central_identity.ranked_seasons WHERE name IN ('Board era one','Board era two')",
@@ -446,6 +447,77 @@ async fn finish_without_awards(store: &AccountStore, db: &DatabaseConnection, se
     db.execute_unprepared(&switch(true)).await.unwrap();
     let awards = awards_of(store, season).await;
     assert!(awards.iter().any(|a| a.kind == AwardKind::SeasonFinish));
+}
+
+/// Whose profile is not public still stands on the boards, so the rank stays
+/// readable; the distinctions do not, and an account that never played a
+/// ranked game is as unknown as one that does not exist.
+async fn an_award_is_the_profiles_to_tell(
+    store: &AccountStore,
+    db: &DatabaseConnection,
+    season: [u8; 16],
+) {
+    let show = async |tag: i32, shown: bool| {
+        db.execute_unprepared(&format!(
+            "UPDATE central_identity.accounts SET public_profile={shown} WHERE tag={tag}"
+        ))
+        .await
+        .unwrap();
+    };
+    let read = async |target: ProfileTarget| {
+        let request = Request::Profile {
+            target,
+            season: Some(season),
+        };
+        store.ranked(None, request).await
+    };
+    let boarder = |tag| ProfileTarget::Handle(central_api::profile::handle("Boarder", tag));
+    let Response::Profile {
+        account,
+        formats,
+        awards,
+        ..
+    } = read(boarder(600_000_106)).await.unwrap()
+    else {
+        panic!("expected profile")
+    };
+    assert_ne!(awards, []);
+    show(600_000_106, false).await;
+    for target in [boarder(600_000_106), ProfileTarget::Account(account)] {
+        let Response::Profile {
+            formats: standings,
+            awards,
+            ..
+        } = read(target).await.unwrap()
+        else {
+            panic!("expected profile")
+        };
+        assert_eq!(standings, formats);
+        assert_eq!(awards, []);
+    }
+    show(600_000_106, true).await;
+    assert_eq!(awards_of(store, season).await, awards);
+
+    // Somebody with a name and no ranked game.
+    let row = db
+        .query_one_raw(Statement::from_string(
+            DbBackend::Postgres,
+            "INSERT INTO central_identity.accounts(legacy_id,username_key,display_name,display_name_at,tag)
+             VALUES('boardfixture110','boardfixture110','Boarder',now(),600000110) RETURNING id",
+        ))
+        .await
+        .unwrap()
+        .unwrap();
+    let account = row.try_get::<Uuid>("", "id").unwrap().into_bytes();
+    let both = || [boarder(600_000_110), ProfileTarget::Account(account)];
+    for target in both() {
+        assert!(read(target).await.is_ok());
+    }
+    show(600_000_110, false).await;
+    let unknown = [boarder(600_000_111), ProfileTarget::Account([0xee; 16])];
+    for target in both().into_iter().chain(unknown) {
+        assert_eq!(read(target).await, Err(central_api::Error::Rejected));
+    }
 }
 
 pub(super) async fn own_placements(store: &AccountStore, session: &super::Token, owner: [u8; 16]) {

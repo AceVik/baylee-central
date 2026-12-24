@@ -1,17 +1,19 @@
 //! Display names and tags (migration 000011, `docs/web-accounts.md`
 //! §"Display name and tag"): the tag a registered account draws, the name it
 //! chooses and the name and tag the bridge carries from the official gateway.
+use super::ranked::history::{self, Reader};
 use super::{AccountStore, Error, Session, Token, statement};
 use central_api::{
     awards::{Awards, PlayerAwards},
+    games::{GameCursor, GamePage, PlayerGames},
     profile::{
         self, ProfileDetails, PublicBadges, PublicPicture, PublicProfile, REGISTERED_TAG_FLOOR,
     },
     ranked::ai::AiBadge,
 };
 use sea_orm::{
-    ConnectionTrait, DatabaseTransaction, QueryResult, SqlErr, Statement, TransactionTrait,
-    prelude::Uuid,
+    AccessMode, ConnectionTrait, DatabaseTransaction, IsolationLevel, QueryResult, SqlErr,
+    Statement, TransactionTrait, prelude::Uuid,
 };
 use std::{ops::RangeInclusive, sync::Arc};
 
@@ -37,6 +39,11 @@ impl Default for Tags {
         }
     }
 }
+
+/// Whether the profile of the account `a` is public now: the one condition
+/// under which a stranger is told who a player is, on the public page as in
+/// another player's games.
+pub(super) const PUBLIC: &str = "a.credential IS NOT NULL AND a.public_profile";
 
 /// The display name and tag columns of `row`.
 pub(super) fn columns(row: &QueryResult) -> Result<(Option<String>, Option<u32>), Error> {
@@ -420,6 +427,60 @@ impl AccountStore {
     }
 }
 
+impl AccountStore {
+    /// A page of the finished ranked games of the account behind `session`,
+    /// newest first.
+    ///
+    /// # Errors
+    /// `Rejected` without a live session of the website or the game client
+    /// and for a cursor out of range; storage failure.
+    pub async fn own_games(
+        &self,
+        session: Session<'_>,
+        after: Option<GameCursor>,
+    ) -> Result<GamePage, Error> {
+        let tx = self.snapshot().await?;
+        let account = super::tower_awards::caller(&tx, session).await?;
+        let page = history::page(&tx, account, after, Reader::Player).await?;
+        tx.commit().await.map_err(|_| Error::Unavailable)?;
+        Ok(page)
+    }
+
+    /// A page of the finished ranked games of the player `raw_handle`, for
+    /// whom and under the conditions [`Self::public_profile`] answers. The
+    /// answer to a refused handle comes before any game is read.
+    ///
+    /// # Errors
+    /// As [`Self::public_profile`]; `Rejected` for a cursor out of range.
+    pub async fn player_games(
+        &self,
+        raw_handle: &str,
+        after: Option<GameCursor>,
+    ) -> Result<PlayerGames, Error> {
+        let tx = self.snapshot().await?;
+        let (account, display_name, tag) = shown_account(&tx, raw_handle).await?;
+        let page = history::page(&tx, account, after, Reader::Anyone).await?;
+        tx.commit().await.map_err(|_| Error::Unavailable)?;
+        Ok(PlayerGames {
+            display_name,
+            tag,
+            page,
+        })
+    }
+
+    /// A read of one moment: who may see a list, whom it names and its rows
+    /// belong together.
+    async fn snapshot(&self) -> Result<DatabaseTransaction, Error> {
+        self.db
+            .begin_with_config(
+                Some(IsolationLevel::RepeatableRead),
+                Some(AccessMode::ReadOnly),
+            )
+            .await
+            .map_err(|_| Error::Unavailable)
+    }
+}
+
 /// Who a public profile shows, before what they earned.
 struct Shown {
     account: Uuid,
@@ -429,15 +490,20 @@ struct Shown {
     ai: Option<AiBadge>,
 }
 
-/// The account behind `raw_handle`, only while its profile is public.
-async fn shown(tx: &DatabaseTransaction, raw_handle: &str) -> Result<Shown, Error> {
+/// The account behind `raw_handle` with its name and tag, only while its
+/// profile is public.
+async fn shown_account(
+    tx: &DatabaseTransaction,
+    raw_handle: &str,
+) -> Result<(Uuid, String, u32), Error> {
     let (name, tag) = profile::parse_handle(raw_handle)?;
     let tag_num = wire_tag(tag)?;
     let row = tx
         .query_one_raw(statement(
-            "SELECT id, display_name, tag FROM central_identity.accounts
-             WHERE display_name = $1 AND tag = $2
-             AND credential IS NOT NULL AND public_profile",
+            &format!(
+                "SELECT a.id, a.display_name, a.tag FROM central_identity.accounts a
+                 WHERE a.display_name = $1 AND a.tag = $2 AND {PUBLIC}"
+            ),
             vec![name.into(), tag_num.into()],
         ))
         .await
@@ -448,6 +514,12 @@ async fn shown(tx: &DatabaseTransaction, raw_handle: &str) -> Result<Shown, Erro
     let (Some(display_name), Some(tag)) = (display_name, tag) else {
         return Err(Error::Rejected);
     };
+    Ok((account, display_name, tag))
+}
+
+/// [`shown_account`] with the picture and an AI's badge.
+async fn shown(tx: &DatabaseTransaction, raw_handle: &str) -> Result<Shown, Error> {
+    let (account, display_name, tag) = shown_account(tx, raw_handle).await?;
     let pic = tx
         .query_one_raw(statement(
             "SELECT key, sequence IS NOT NULL AS moving

@@ -232,7 +232,13 @@ pub fn privacy(cx: &Context<'_>) -> Built {
             {section("account", words::privacy_account_title(lang), words::privacy_account(lang).into_any())}
             {section("challenges", words::privacy_challenges_title(lang), words::privacy_challenges(lang).into_any())}
             {section("tower", words::tower_title(lang), words::tower_privacy(lang).into_any())}
-            {section("ranked", words::privacy_ranked_title(lang), words::privacy_ranked(lang).into_any())}
+            <section class="legal-part" aria-labelledby="ranked">
+                <h2 id="ranked">{words::privacy_ranked_title(lang)}</h2>
+                <p>{words::privacy_ranked(lang)}</p>
+                // what a public profile adds to the boards
+                <p>{words::privacy_ranked_profile(lang)}</p>
+                <p>{words::privacy_profile_advent(lang)}</p>
+            </section>
             {section("email", words::privacy_email_title(lang), words::privacy_email(lang).into_any())}
             {section("picture", words::privacy_picture_title(lang), words::privacy_picture(lang).into_any())}
             {section("cookie", words::privacy_cookie_title(lang), plain(words::privacy_cookie(lang)))}

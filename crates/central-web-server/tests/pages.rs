@@ -1749,6 +1749,61 @@ async fn the_privacy_notice_has_a_part_for_ranked_play() {
     assert!(german.contains("meist nach wenigen Minuten, spätestens am folgenden Tag"));
 }
 
+/// What a public profile shows of ranked games and of Advent, in the words the
+/// owner approved on 24.12.2026: paragraphs of their own after the boards', in
+/// every language, and the same in the two files of the record (`legal/`).
+#[tokio::test]
+async fn the_privacy_notice_says_what_a_public_profile_shows() {
+    let app = app(true);
+    let paragraphs = |html: &str| -> Vec<String> {
+        let (_, rest) = html.split_once("<h2 id=\"ranked\">").expect("the part");
+        let (part, _) = rest.split_once("</section>").expect("its end");
+        let texts = part.split("<p>").skip(1);
+        texts
+            .map(|text| text.split("</p>").next().unwrap_or_default().to_owned())
+            .collect()
+    };
+    for lang in Lang::ALL {
+        let (_, _, html) = get(&app, &format!("/{}/privacy", lang.code()), &[]).await;
+        assert_eq!(paragraphs(&html).len(), 3, "{lang:?}");
+        let games = words::privacy_ranked_profile(lang);
+        assert!(
+            games.contains("AI")
+                || games.contains("IA")
+                || games.contains("KI")
+                || games.contains("ИИ"),
+            "{lang:?}"
+        );
+        assert!(
+            words::privacy_profile_advent(lang).contains("24"),
+            "{lang:?}"
+        );
+    }
+    let german = [
+        "Ist dein Profil öffentlich, zeigt es auch deine beendeten Ranglistenpartien: Tag, Saison, \
+         Format, Ergebnis und deine Elo-Zahl mit ihrer Änderung. Menschliche Gegner nennt es nur, \
+         wenn auch deren Profil öffentlich ist, KI-Gegner immer. Umgekehrt steht die Partie auch im \
+         öffentlichen Profil deines Gegners, mit deinem Namen nur, wenn dein Profil öffentlich ist. \
+         Den Inhalt deiner Decks, Replays und Partien an privaten Tischen zeigt es nie.",
+        "Ist dein Profil öffentlich, zeigt es auch, in wie vielen Jahren du alle 24 Türchen des \
+         Adventskalenders geöffnet hast.",
+    ];
+    let (_, _, html) = get(&app, "/de/privacy", &[]).await;
+    assert_eq!(paragraphs(&html)[1..], german);
+    for (lang, record) in [
+        (Lang::De, include_str!("../../../legal/privacy.de.md")),
+        (Lang::En, include_str!("../../../legal/privacy.en.md")),
+    ] {
+        let record = record.split_whitespace().collect::<Vec<_>>().join(" ");
+        for text in [
+            words::privacy_ranked_profile(lang),
+            words::privacy_profile_advent(lang),
+        ] {
+            assert!(record.contains(text), "{lang:?}: {text}");
+        }
+    }
+}
+
 /// The privacy notice tells of the encrypted backups in Google Drive in a
 /// part of its own, before the recipients, in the contents too, and the
 /// recipients name Google; the security page has a block about them that

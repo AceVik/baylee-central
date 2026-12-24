@@ -7,6 +7,7 @@ pub mod awards;
 pub mod badges;
 pub mod copy_handle;
 pub mod datepicker;
+pub mod games;
 pub mod invite_dialog;
 pub mod qr;
 pub mod rank_avatar;

@@ -1,5 +1,5 @@
-<!-- version: 2026-12-20 -->
-<!-- updated: 2026-12-20 -->
+<!-- version: 2026-12-24 -->
+<!-- updated: 2026-12-24 -->
 
 # Datenschutzerklärung von Baylee Central
 
@@ -89,6 +89,12 @@ Was das Gateway aufzeichnet, wozu, auf welcher Grundlage und wie du
 widersprichst, steht in seinen Bedingungen (Abschnitte 9 und 16). Was
 Baylee Central selbst von einer Ranglistenpartie verwahrt, löschen wir nach
 ihrem Ende (Abschnitt 7).
+
+Wenn du deine Replays öffnest, fragt unser Spielserver bei Baylee Central
+nach, welche Ranked-Partien deine waren. Er speichert das nur, wenn du eine
+davon archivierst. Spielst du gegen ein Sprachmodell, erhält dessen Anbieter
+den Verlauf der Partie, aber nicht deinen Namen. Fällt das Modell aus, spielt
+ein anderes oder die Haus-KI die Partie zu Ende.
 
 ## 4. Was die Baylee-App selbst verbindet
 
@@ -221,6 +227,14 @@ Zustellung verhindern.
   Wenn dein Spielerprofil öffentlich ist, kann jeder dort dein Abzeichen
   „Bughunter“ und seine Zahl sehen (gezählte Einsendungen und Startwert
   zusammen). Die Berichte selbst erscheinen nicht im Profil.
+  Ist dein Profil öffentlich, zeigt es auch deine beendeten Ranglistenpartien:
+  Tag, Saison, Format, Ergebnis und deine Elo-Zahl mit ihrer Änderung.
+  Menschliche Gegner nennt es nur, wenn auch deren Profil öffentlich ist,
+  KI-Gegner immer. Umgekehrt steht die Partie auch im öffentlichen Profil
+  deines Gegners, mit deinem Namen nur, wenn dein Profil öffentlich ist. Den
+  Inhalt deiner Decks, Replays und Partien an privaten Tischen zeigt es nie.
+  Ist dein Profil öffentlich, zeigt es auch, in wie vielen Jahren du alle 24
+  Türchen des Adventskalenders geöffnet hast.
   In Tower Echoes spielen andere Spieler gegen dein Echo, also gegen dein
   Deck und deine Ausrüstung vor einem deiner Duelle, wenn du dem beim Start
   des Runs zugestimmt hast.
@@ -241,16 +255,21 @@ Zustellung verhindern.
   Anforderungen an die eingeschränkte Nutzung (Limited Use).
   Rechtsgrundlage: Art. 6 Abs. 1 lit. f DSGVO (unser berechtigtes
   Interesse, die Daten nach einem Ausfall wiederherzustellen).
+- **Die Anbieter der Sprachmodelle, gegen die du spielst** (Verlauf der Partie
+  ohne deinen Namen); sie können ihren Sitz außerhalb des Europäischen
+  Wirtschaftsraums haben.
 - **Behörden** erhalten Daten nur, wenn wir gesetzlich dazu verpflichtet sind.
 
 Eine Übermittlung in Länder außerhalb des Europäischen Wirtschaftsraums
-findet nur in zwei Fällen statt: Wenn du Benachrichtigungen aktivierst,
+findet nur in diesen Fällen statt: Wenn du Benachrichtigungen aktivierst,
 überbringt sie der Push-Anbieter deines Browsers (Google, Mozilla oder
 Apple, USA), und Google kann unsere verschlüsselten Sicherungen auch in
 Rechenzentren außerhalb des Europäischen Wirtschaftsraums speichern, etwa
 bei der Google LLC in den USA. Grundlage ist jeweils der
 Angemessenheitsbeschluss der EU-Kommission zum EU-US-Datenschutzrahmen
 (Data Privacy Framework), soweit der Anbieter danach zertifiziert ist.
+Spielst du gegen ein Sprachmodell, kann dessen Anbieter den Verlauf der
+Partie, ohne deinen Namen, auch dort verarbeiten.
 Gateways anderer Betreiber können in jedem Land stehen; ob
 du dich dort anmeldest oder ihnen eine Ranglistenpartie anvertraust,
 entscheidest du.
@@ -322,6 +341,9 @@ entscheidest du.
   eingelöst ist, spätestens nach fünf Minuten.
 - Fehler- und Absturzberichte löschen wir, wenn der Fehler erledigt ist,
   spätestens nach drei Jahren.
+  Bemerkt ein Sprachmodell in einer Ranglistenpartie einen Fehler des
+  Programms, meldet es ihn an Central, ohne deinen Namen und ohne Chat. Dafür
+  gelten dieselben Fristen.
 - Der Prüfwert im Fehlerbericht wird mit dem Bericht gelöscht. Die
   getrennten Prüfwerte für „Bughunter“, der Startwert für 2026 mit seinem
   Zeitpunkt, der Zähler und das Abzeichen bleiben bis zur Löschung deines

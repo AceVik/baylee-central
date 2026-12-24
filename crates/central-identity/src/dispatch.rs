@@ -158,6 +158,15 @@ impl IdentityService {
             Request::OwnAwards {} => Ok(Response::OwnAwards {
                 awards: Box::new(self.store.own_awards(surface.session(bearer)?).await?),
             }),
+            Request::PlayerGames { handle, after } => Ok(Response::PlayerGames {
+                player: self.store.player_games(&handle, after).await?,
+            }),
+            Request::OwnGames { after } => Ok(Response::OwnGames {
+                page: self
+                    .store
+                    .own_games(surface.session(bearer)?, after)
+                    .await?,
+            }),
             Request::FriendInviteInfo { code } => self.friend_invite_info(&code).await,
             other => {
                 self.account_dispatch(other, bearer, surface, seen, place)
