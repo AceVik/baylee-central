@@ -113,7 +113,12 @@ pub(crate) fn run(root: &Path, names: &[String]) -> Result<()> {
         .iter()
         .filter(|picture| names.is_empty() || names.contains(&picture.name))
     {
-        make(picture, &original(root, picture, baylee.as_deref())?, &work, &root.join(TO))?;
+        make(
+            picture,
+            &original(root, picture, baylee.as_deref())?,
+            &work,
+            &root.join(TO),
+        )?;
     }
     Ok(())
 }
@@ -122,8 +127,8 @@ pub(crate) fn run(root: &Path, names: &[String]) -> Result<()> {
 fn original(root: &Path, picture: &Picture, baylee: Option<&Path>) -> Result<Vec<u8>> {
     let original = match &picture.commit {
         Some(commit) => {
-            let baylee = baylee
-                .or_fail("set BAYLEE_SRC to a Baylee checkout: the paintings are there")?;
+            let baylee =
+                baylee.or_fail("set BAYLEE_SRC to a Baylee checkout: the paintings are there")?;
             process::capture(
                 Command::new("git")
                     .arg("-C")

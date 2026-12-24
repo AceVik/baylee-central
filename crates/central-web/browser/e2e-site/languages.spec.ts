@@ -74,6 +74,26 @@ for (const [lang, tag] of Object.entries(TAGS)) {
       expect(bar.low, `${at}: target`).toBeGreaterThanOrEqual(43.9);
       expect(bar.weights, `${at}: bold`).toEqual(["700"]);
       expect(bar.overlaps, `${at}: parts over each other`).toBe(0);
+      // nor does a name in the footer run into the one beside it
+      const run = await page.evaluate(() => {
+        const names = [...document.querySelectorAll(".foot-list li")].map((item) => {
+          const words = document.createRange();
+          words.selectNodeContents(item);
+          return { name: item.textContent?.trim(), box: words.getBoundingClientRect() };
+        });
+        return names.flatMap((a) =>
+          names
+            .filter(
+              (b) =>
+                a.box.left < b.box.left &&
+                a.box.right > b.box.left &&
+                a.box.top < b.box.bottom &&
+                b.box.top < a.box.bottom,
+            )
+            .map((b) => `${a.name} | ${b.name}`),
+        );
+      });
+      expect(run, String(width)).toEqual([]);
     }
     expect(problems).toEqual([]);
   });

@@ -598,11 +598,6 @@ pub(super) fn ai(lang: Lang) -> impl IntoView + use<> {
             {section_head(words::ai_eyebrow(lang), words::ai_title(lang), "ai-title")}
             <div class="ai-cards-grid stagger">
                 <div class="ai-card glass reveal">
-                    <div class="ai-card-top">{feature_icon(solid::CHIP)}<span class="pill">{words::ai_house_pill(lang)}</span></div>
-                    <h3>{words::ai_house_title(lang)}</h3>
-                    <p>{words::ai_house(lang)}</p>
-                </div>
-                <div class="ai-card glass reveal">
                     <div class="ai-card-top">{feature_icon(solid::GLOBE)}<span class="pill gold" translate="no">"Seat-Bridge · Bring Your Own Model"</span></div>
                     <h3>{words::ai_model_title(lang)}</h3>
                     <p>{plain(words::ai_model(lang))}</p>

@@ -381,3 +381,15 @@
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 11.5rem), 1fr));
   column-gap: var(--space-5);
 }
+
+/* columns of one width each: a name longer than its column takes a second
+   line, in every width, rather than run into the next */
+.foot-guides .foot-list a {
+  white-space: normal;
+}
+
+@media (max-width: 600px) {
+  .foot-guides .foot-list {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr));
+  }
+}

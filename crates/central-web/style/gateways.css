@@ -713,7 +713,7 @@
   .gateways[data-view="list"],
   .dir-cols {
     /* the last holds the three actions side by side in every language */
-    --gw-cols: minmax(0, 1fr) 5.25rem 21.5rem 6.5rem 17rem;
+    --gw-cols: minmax(0, 1fr) 5.25rem 21.5rem 7rem 16.75rem;
     --gw-now-cols: minmax(0, 0.97fr) minmax(0, 1.1fr) minmax(0, 1.36fr) minmax(0, 0.57fr);
     --gw-pad: var(--space-4);
   }
@@ -922,6 +922,7 @@
 
   .gateways[data-view="list"] .gw-current {
     margin-inline-start: 0;
+    padding-inline: 0.5em;
   }
 
   .gateways[data-view="list"] .gw-actions {
