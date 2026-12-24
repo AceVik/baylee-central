@@ -216,6 +216,7 @@ pub(super) async fn run(store: &AccountStore, db: &DatabaseConnection, keys: &Se
     refused_alike(&f, &me, &session).await;
     a_block_changes_nothing(&f, &me, &friend).await;
     pages(&f, &me, &friend, &session).await;
+    a_day_past_the_count(&f, &friend).await;
     gone_with_the_opponent(&f, &me, &friend, &session).await;
 
     for person in [&me, &shy, &robot] {
@@ -658,14 +659,69 @@ async fn a_cursor_is_a_place_alone(
     for day in [i64::MIN, -1, GameCursor::LAST_DAY + 1, i64::MAX] {
         assert_eq!(ask(me, day, 0).await, Err(Error::Rejected), "{day}");
     }
+    for left in [GameCursor::MOST_LEFT + 1, u32::MAX] {
+        let refused = ask(me, FIRST_DAY + 11, left).await;
+        assert_eq!(refused, Err(Error::Rejected), "{left}");
+    }
     let page = |from: usize| shown[from..].iter().take(GAMES_PAGE).cloned().collect();
     // Before the first game there is none, long after the last there are all,
     // and more of a day than it had is the whole day.
     assert_eq!(ask(me, 0, 0).await, Ok(Vec::new()));
-    assert_eq!(ask(me, 0, u32::MAX).await, Ok(Vec::new()));
+    assert_eq!(ask(me, 0, GameCursor::MOST_LEFT).await, Ok(Vec::new()));
     assert_eq!(ask(me, GameCursor::LAST_DAY, 0).await, Ok(page(0)));
-    assert_eq!(ask(me, FIRST_DAY + 11, u32::MAX).await, Ok(page(0)));
+    assert_eq!(
+        ask(me, FIRST_DAY + 11, GameCursor::MOST_LEFT).await,
+        Ok(page(0))
+    );
     assert_eq!(ask(me, FIRST_DAY + 11, 0).await, Ok(page(44)));
+}
+
+/// A day with more games than a cursor counts still gives an answer a reader
+/// takes: the pages go on at the last ones it can name.
+async fn a_day_past_the_count(f: &Fixture<'_>, friend: &Person) {
+    let tireless = f.person("Tireless", 0x51_0007).await;
+    let most = i64::from(GameCursor::MOST_LEFT);
+    sql(
+        f.db,
+        "WITH played AS (
+           INSERT INTO central_identity.ranked_matches(season_id,format,account_a,account_b,commitment_a,commitment_b,
+             claimed_a,claimed_b,start_fingerprint,host_id,ranked_epoch,origin,state,game_id,outcome,finished_at)
+           SELECT $1,'standard',$2,$3,$4,$4,true,true,$4,$5,0,'https://history.example','finished',
+             pg_catalog.uuidv7(),1,now() FROM generate_series(1,$6::bigint) RETURNING id)
+         INSERT INTO central_identity.ranked_receipts(match_id,account_id,format,opponent_id,opponent_established,
+           elo_gap,outcome,delta,elo,before_rank,after_rank,deck_result,settled_at)
+         SELECT id,$2,'standard',$3,true,0,1,0,row_number() OVER (ORDER BY id),'{}','{}','{}',
+           to_timestamp($7::bigint)+row_number() OVER (ORDER BY id)*interval '1 ms' FROM played",
+        vec![
+            f.seasons[1].into(),
+            tireless.account.into(),
+            friend.account.into(),
+            vec![0x5a_u8; 32].into(),
+            f.host.into(),
+            (most + 30).into(),
+            ((FIRST_DAY + 30) * 86_400).into(),
+        ],
+    )
+    .await;
+    let ask = async |after| {
+        let shown = f.store.player_games(&tireless.handle(), after).await;
+        shown.unwrap().page
+    };
+    let first = ask(None).await;
+    assert!(first.valid());
+    assert_eq!(i64::from(first.games[0].elo), most + 30);
+    let next = first.next.unwrap();
+    assert_eq!(next.left, GameCursor::MOST_LEFT);
+    let second = ask(Some(next)).await;
+    assert!(second.valid());
+    assert_eq!(i64::from(second.games[0].elo), most);
+    assert_eq!(i64::from(second.next.unwrap().left), most - 25);
+    sql(
+        f.db,
+        "DELETE FROM central_identity.accounts WHERE id=$1",
+        vec![tireless.account.into()],
+    )
+    .await;
 }
 
 /// An opponent who deletes the account takes the games with it, as every

@@ -520,9 +520,11 @@ played). The wire has no field for any of them.
 every game before `day`, and the `left` earliest ones of that day. It is given
 back as it came. It names no game, no time and no player, so nothing is
 learned from one, and using it on another player's list reads only that list.
-A place no page can end at is refused. Where an account of an opponent is
-deleted between two pages, one game can be missed at the seam; nothing is
-kept to prevent that.
+A place no page can end at is refused, and so is a `left` over 5,000. The queue
+takes a person at most 576 times a day; the list of an AI player that finished
+more than 5,000 in one goes on at the last 5,000 of them. Where an account of
+an opponent is deleted between two pages, one game can be missed at the seam;
+nothing is kept to prevent that.
 
 A game leaves with either player's account ([account
 deletion](account-deletion.md)), so the list can be shorter than the career

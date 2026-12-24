@@ -152,7 +152,11 @@ fn a_page_keeps_its_bound_its_order_and_its_cursor() {
     }
     let edge = GameCursor {
         day: GameCursor::LAST_DAY,
-        left: u32::MAX,
+        left: GameCursor::MOST_LEFT,
     };
     assert!(edge.valid());
+    for left in [GameCursor::MOST_LEFT + 1, u32::MAX] {
+        assert!(!GameCursor { left, ..edge }.valid(), "{left}");
+        assert!(!page(&[4], Some(GameCursor { day: 4, left })).valid());
+    }
 }

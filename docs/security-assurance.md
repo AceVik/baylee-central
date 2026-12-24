@@ -9856,3 +9856,63 @@ A token already granted stays good for its minute when the match changes its
 host meanwhile; the players it was judged by never change.
 
 These passes are by the implementing agent and are not an independent audit.
+
+## A player's ranked games, 24 December 2026
+
+`PlayerGames` tells anybody the finished ranked games of a player whose
+profile is public, `OwnGames` tells a player their own
+([the list](web-accounts.md#ranked-games-of-a-player)). Assets: who played
+whom and when, and the existence of an account that does not show itself.
+Trust boundaries: a caller without a session, the switch of the player asked
+for, and the switch of each person they played. What must hold:
+
+- a list is given for exactly the accounts whose public page is given, and
+  the refusal says nothing about why;
+- a person is named to a stranger only while their own profile is public, read
+  anew for each page;
+- an answer never says a time, a match, an account, a gateway, a deck or a
+  replay;
+- no caller chooses how much is read: neither by the page nor by the cursor;
+- the own list belongs to the session's account, whatever is asked;
+- no released client or gateway receives anything it does not know.
+
+Implementation pass. The condition of the public page is one constant,
+`profiles::PUBLIC`, used for the player asked for and for each opponent. The
+name of an opponent it does not cover is left out by the query itself, and the
+wire type of such an opponent has no field for one. The whole answer is read
+in one read-only snapshot, the refusal before any game. A page has 25 games,
+fixed in the server. A cursor is a day and a count of at most 5,000, checked by
+the client, the store and the reader; it is no secret, belongs to nobody and
+opens nothing. Both questions are variants of their own at the end of the wire
+enum and are named in every classification beside the awards': a session's or
+nobody's, both listeners, no accepted terms, the directory's rate budget,
+refused to an AI player's session where it is the session's own. No migration,
+no new package, nothing stored. The same change makes the ranked profile read
+follow the public profile: the standings are the boards', the awards the
+profile's.
+
+Adversarial pass. On PostgreSQL 18 a stranger asks for a player with the
+switch on and off, for a deleted and a made-up account, for a name under
+another tag and in another case, and for no handle at all, with and without a
+cursor: one refusal for all. The encoded answer is searched for
+every hidden name, tag and account, the match, the seasons, the host, the
+origin and the ranks and deck results stored beside the game. Opponents turn
+their switch between two readings; one has no name, one never enrolled, one is
+an AI player with the switch off; one has blocked the player. Pages are read through a day with
+more games than a page and through one with more than a cursor counts, a cursor
+is used on another player's list, and days and counts outside the bounds are
+refused. The own list is asked for without a session over both listeners, and
+with a made-up token over the native one.
+
+Eight faults were put in one at a time, and the store tests failed on each:
+every opponent named, the player's switch ignored, an opponent who never
+enrolled named, a cursor's own day left out, one game too many left to come,
+an AI player under the switch, the own list read as a stranger's, and awards
+told despite the switch.
+
+Not prevented: whoever recorded the public boards from day to day can compare
+the Elo changes and guess who an unnamed opponent was ([threat
+model](threat-model.md)).
+
+These passes are by the implementing agent, and another model read the change
+afterwards; neither is an independent audit.

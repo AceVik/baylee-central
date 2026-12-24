@@ -67,18 +67,22 @@ pub struct Game {
 pub struct GameCursor {
     /// UTC day, as [`Game::day`]. Every game before it is still to come.
     pub day: i64,
-    /// How many games of `day` itself, its earliest, are still to come.
+    /// How many games of `day` itself, its earliest, are still to come; at
+    /// most [`Self::MOST_LEFT`].
     pub left: u32,
 }
 
 impl GameCursor {
     /// The last day a cursor may name, in the year 2243.
     pub const LAST_DAY: i64 = 100_000;
+    /// The most games of one day a cursor may leave to come. The queue takes
+    /// a person at most 576 times a day, so no list of a person reaches it.
+    pub const MOST_LEFT: u32 = 5_000;
 
     /// Whether the store takes it; any other is refused.
     #[must_use]
     pub const fn valid(&self) -> bool {
-        self.day >= 0 && self.day <= Self::LAST_DAY
+        self.day >= 0 && self.day <= Self::LAST_DAY && self.left <= Self::MOST_LEFT
     }
 }
 

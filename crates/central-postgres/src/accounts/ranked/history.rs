@@ -110,7 +110,8 @@ fn formats() -> String {
         .join(",")
 }
 
-/// How many games `account` finished on `day` before the one of `matched`.
+/// How many games `account` finished on `day` before the one of `matched`, as
+/// far as a cursor counts.
 async fn earlier_that_day(
     db: &DatabaseTransaction,
     account: Uuid,
@@ -120,12 +121,14 @@ async fn earlier_that_day(
     let row = db
         .query_one_raw(statement(
             &format!(
-                "SELECT count(*) AS n FROM central_identity.ranked_receipts last
-                 JOIN central_identity.ranked_receipts r ON r.account_id=last.account_id
-                   AND r.format IN ({}) AND r.settled_at>=to_timestamp($3::bigint)
-                   AND (r.settled_at,r.match_id)<(last.settled_at,last.match_id)
-                 WHERE last.match_id=$2 AND last.account_id=$1",
-                formats()
+                "SELECT count(*) AS n FROM (
+                   SELECT 1 FROM central_identity.ranked_receipts last
+                   JOIN central_identity.ranked_receipts r ON r.account_id=last.account_id
+                     AND r.format IN ({}) AND r.settled_at>=to_timestamp($3::bigint)
+                     AND (r.settled_at,r.match_id)<(last.settled_at,last.match_id)
+                   WHERE last.match_id=$2 AND last.account_id=$1 LIMIT {}) earlier",
+                formats(),
+                GameCursor::MOST_LEFT
             ),
             vec![account.into(), matched.into(), (day * DAY).into()],
         ))
