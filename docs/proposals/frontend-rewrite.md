@@ -2119,7 +2119,7 @@ Tests: `the_guides_are_pages_of_their_own_and_linked_from_everywhere`,
 `guide::tests`.
 
 **More guides** (third step): `/{lang}/formats` (casual tables and their
-templates, Commander, Standard, Baylee Highlander with Vintage's card pool,
+templates, Commander, Standard, European Highlander with its council's list,
 the formats the deck builder checks, ranked play; what is not built),
 `/{lang}/rules` (what the engine keeps track of, legal moves only, fair by
 construction, deterministic replays, where it falls short, and the start

@@ -99,11 +99,11 @@ vsai-q4-a = Sí. Cualquier asiento de una mesa de Commander, de dos a ocho jugad
 
 ## /formats
 title-formats = Commander, Standard, Highlander y más: los formatos de Baylee
-desc-formats = Qué formatos de Magic: The Gathering juegas en Baylee: Commander, Standard, Baylee Highlander y mesas casual, con legalidad comprobada para Modern, Pauper y más.
+desc-formats = Qué formatos de Magic: The Gathering juegas en Baylee: Commander, Standard, European Highlander y mesas casual, con legalidad comprobada para Modern, Pauper y más.
 formats-crumb = Formatos
 formats-eyebrow = Formatos
 formats-title = Todos los formatos de Baylee
-formats-lead = Juega cualquier mazo en una mesa casual, Commander de dos a ocho jugadores, o los tres formatos clasificatorios: Standard, Baylee Highlander y Commander. El constructor de mazos comprueba un mazo según el formato que indiques antes de que te sientes.
+formats-lead = Juega cualquier mazo en una mesa casual, Commander de dos a ocho jugadores, o los tres formatos clasificatorios: Standard, European Highlander y Commander. El constructor de mazos comprueba un mazo según el formato que indiques antes de que te sientes.
 formats-casual-title = Mesas casual: cualquier mazo, tus reglas de la casa
 formats-casual-body =
     Una mesa parte de una plantilla y el anfitrión la ajusta: <b>Commander</b> con 40 puntos de vida, un <b>duelo</b> con 20, o <b>Mixta</b>, donde se enfrentan mazos de formatos distintos. De dos a ocho asientos, todos contra todos o por equipos, unos puntos de vida iniciales de 1 a 999 para todos o para un solo asiento, de cero a siete mulligans gratis y hasta 32 permanentes con los que empieza un asiento, para una ventaja o una regla de la casa.
@@ -115,9 +115,9 @@ formats-commander-body =
 formats-standard-title = Standard: 60 cartas, cuatro copias
 formats-standard-body =
     Un mazo Standard tiene al menos 60 cartas, no más de cuatro copias de una carta salvo las tierras básicas y hasta 15 cartas en el banquillo, todas legales en Standard según la lista oficial de hoy. Con 20 puntos de vida se juega en una mesa de duelo, y en el juego clasificatorio Standard es uno de los tres formatos.
-formats-highlander-title = Baylee Highlander: 100 cartas, las cartas de Vintage
+formats-highlander-title = European Highlander: al menos 100 cartas, sin banquillo
 formats-highlander-body =
-    Baylee Highlander es un formato singleton propio: exactamente 100 cartas en el mazo principal, hasta 15 en el banquillo, una sola copia de cada carta salvo las tierras básicas entre ambos, y las cartas de Vintage, con sus cartas prohibidas y restringidas, con 20 puntos de vida. No es el Highlander europeo ni el canadiense con sus listas de puntos: es el espíritu singleton de Commander para un duelo, sin comandante y sin identidad de color.
+    European Highlander es un formato singleton para duelos: al menos 100 cartas en el mazo principal, sin banquillo, una sola copia de cada carta salvo las tierras básicas, y las cartas de Vintage con una lista de prohibidas propia, con 20 puntos de vida. Es el espíritu singleton de Commander para un duelo, sin comandante y sin identidad de color, y a diferencia del Highlander canadiense no tiene lista de puntos. Cuando el consejo del formato cambia la lista de prohibidas, Baylee la sigue por sí solo.
 formats-more-title = Modern, Pioneer, Pauper y más en el constructor de mazos
 formats-more-body =
     El constructor de mazos comprueba un mazo según las listas de prohibiciones oficiales de muchos formatos más: Pioneer, Modern, Legacy, Vintage, Pauper, Premodern, Old School, Penny Dreadful, Historic, Timeless, Gladiator, Alchemy, Duel Commander y otros. Sus mazos se juegan en una mesa casual con la plantilla adecuada, un duelo a 20 puntos de vida en la mayoría.
@@ -125,11 +125,11 @@ formats-more-body =
     Las reglas especiales de algunos formatos aún no se comprueban: la rareza del comandante de un Pauper Commander, por ejemplo. Brawl, Oathbreaker y Tiny Leaders no están construidos como formatos, y no hay sellado.
 formats-ranked-title = Clasificatorio: tres formatos, Elo y temporadas
 formats-ranked-body =
-    En el <ranked>juego clasificatorio</ranked> dos personas se enfrentan en Standard, Baylee Highlander o Commander. El gateway comprueba ambos mazos cuando te pones en cola y de nuevo cuando empieza la partida, cada carta tiene que poder jugarse por completo, cada jugador tiene exactamente un mulligan gratis y quién empieza se decide al azar. Cada jugador y cada mazo tiene un Elo; tras diez partidas de colocación el Elo decide la liga y la división, y las temporadas, de unos meses cada una, tienen clasificaciones públicas. Tú eliges si también te enfrentas a la IA de la casa o a modelos de lenguaje, y sus cuentas están marcadas como IA.
+    En el <ranked>juego clasificatorio</ranked> dos personas se enfrentan en Standard, European Highlander o Commander. El gateway comprueba ambos mazos cuando te pones en cola y de nuevo cuando empieza la partida, cada carta tiene que poder jugarse por completo, cada jugador tiene exactamente un mulligan gratis y quién empieza se decide al azar. Cada jugador y cada mazo tiene un Elo; tras diez partidas de colocación el Elo decide la liga y la división, y las temporadas, de unos meses cada una, tienen clasificaciones públicas. Tú eliges si también te enfrentas a la IA de la casa o a modelos de lenguaje, y sus cuentas están marcadas como IA.
 formats-q1 = ¿Puedo jugar a Modern o Pioneer en Baylee?
-formats-a1 = Sí, en una mesa casual: construye el mazo, deja que el constructor de mazos lo compruebe con la lista de prohibiciones del formato y juega un duelo a 20 puntos de vida. El juego clasificatorio solo tiene Standard, Baylee Highlander y Commander.
-formats-q2 = ¿Qué es Baylee Highlander?
-formats-a2 = Un formato de duelo singleton: exactamente 100 cartas, una sola copia de cada una salvo las tierras básicas, un banquillo de hasta 15 cartas, las cartas de Vintage y 20 puntos de vida. Sin comandante y sin lista de puntos.
+formats-a1 = Sí, en una mesa casual: construye el mazo, deja que el constructor de mazos lo compruebe con la lista de prohibiciones del formato y juega un duelo a 20 puntos de vida. El juego clasificatorio solo tiene Standard, European Highlander y Commander.
+formats-q2 = ¿Qué es European Highlander?
+formats-a2 = Un formato de duelo singleton: al menos 100 cartas, una sola copia de cada una salvo las tierras básicas, sin banquillo, las cartas de Vintage con una lista de prohibidas propia y 20 puntos de vida. Sin comandante y sin lista de puntos.
 formats-q3 = ¿Hay eventos de draft o sellado?
 formats-a3 = Draft de sobres, sí: elige una colección cuyas cartas se jueguen todas en Baylee, o sobres con todas las cartas jugables, y haz draft con amigos o desconocidos. Una ronda privada tiene contraseña, y la casa elige por quien se ausente. Sellado todavía no hay.
 
@@ -286,28 +286,30 @@ standard-q3 = ¿Puedo jugar Standard clasificatorio?
 standard-q3-a = Sí, con una cuenta de Baylee gratuita: duelos uno contra uno con un Elo para ti y para tu mazo, temporadas y clasificaciones públicas.
 
 ## /highlander
-title-highlander = Baylee Highlander: duelos singleton de 100 cartas
-desc-highlander = Baylee Highlander, duelo singleton de Magic: The Gathering: 100 cartas distintas, cartas de Vintage, 20 puntos de vida, clasificatorio o contra la IA. Gratis.
+title-highlander = European Highlander: duelos singleton desde 100 cartas
+desc-highlander = European Highlander, duelo singleton de Magic: The Gathering: al menos 100 cartas, sin banquillo, lista de prohibidas propia, 20 puntos de vida, clasificatorio o contra la IA. Gratis.
 highlander-crumb = Highlander
-highlander-eyebrow = Baylee Highlander
-highlander-title = Baylee Highlander: 100 cartas, una de cada
-highlander-lead = Baylee Highlander toma el mazo singleton que gusta a los jugadores en Commander y lo lleva a un duelo: 100 cartas, una copia de cada una, todas las cartas de Vintage y ningún comandante. Cada partida se juega distinta y cualquier carta puede aparecer.
+highlander-eyebrow = European Highlander
+highlander-title = European Highlander: 100 cartas o más, una de cada
+highlander-lead = European Highlander toma el mazo singleton que gusta a los jugadores en Commander y lo lleva a un duelo: al menos 100 cartas, una copia de cada una, las cartas de Vintage con una lista de prohibidas propia y ningún comandante. Cada partida se juega distinta.
 highlander-rules-title = Las reglas del formato
 highlander-rules-body =
-    Exactamente 100 cartas en el mazo principal y hasta 15 en el banquillo, con una sola copia de cada carta entre ambos, salvo las tierras básicas. Toda carta debe ser legal en Vintage, con las cartas prohibidas y restringidas de Vintage, y ambos jugadores empiezan con 20 puntos de vida. No hay comandante y por tanto tampoco identidad de color: un mazo puede jugar los colores que sea capaz de pagar.
-highlander-not-title = No es el Highlander europeo ni el canadiense
+    Al menos 100 cartas en el mazo principal y sin banquillo. Una sola copia de cada carta, salvo las tierras básicas y las cartas que permiten más por sí mismas. Las cartas son las de Vintage, con prohibiciones propias del formato: una carta que Vintage solo restringe está permitida como cualquier otra, a menos que este formato la prohíba. Ambos jugadores empiezan con 20 puntos de vida. No hay comandante y por tanto tampoco identidad de color: un mazo puede jugar los colores que sea capaz de pagar.
+
+    Las reglas y la lista de prohibidas son obra del consejo del formato, que las publica en <council>su página de reglas</council>. Baylee sigue esa lista: un gateway la lee una vez al día, y lo que el consejo cambia se aplica por sí solo en el juego clasificatorio, en las mesas y en el constructor de mazos. Baylee no tiene ninguna relación con el consejo.
+highlander-not-title = Europeo, no canadiense: sin lista de puntos
 highlander-not-body =
-    Los formatos Highlander que se juegan en las tiendas suelen limitar las cartas más fuertes con una lista de puntos. Baylee Highlander no tiene puntos: lo que Vintage permite, lo permite. Es un formato propio, hecho para los duelos clasificatorios de Baylee y llamado así para que nadie lo confunda con los demás.
+    Los formatos Highlander comparten una idea, una sola copia de cada carta, y se diferencian en cómo frenan las cartas más fuertes. El Highlander canadiense da puntos a esas cartas, y un mazo solo puede llevar hasta cierto total. European Highlander no tiene lista de puntos: una carta está prohibida o permitida, lleve lo que lleve el resto del mazo.
 highlander-ranked-title = Highlander clasificatorio
 highlander-ranked-body =
-    En el <ranked>juego clasificatorio</ranked> Baylee Highlander tiene clasificaciones propias, para jugadores y para mazos, junto a Standard y Commander. El gateway comprueba ambos mazos cuando te pones en cola y de nuevo cuando empieza la partida; tu Elo tras diez partidas de colocación decide tu liga y las clasificaciones de la temporada son públicas.
+    En el <ranked>juego clasificatorio</ranked> European Highlander tiene clasificaciones propias, para jugadores y para mazos, junto a Standard y Commander. El gateway comprueba ambos mazos cuando te pones en cola y de nuevo cuando empieza la partida; tu Elo tras diez partidas de colocación decide tu liga y las clasificaciones de la temporada son públicas.
 highlander-build-title = Constrúyelo y pruébalo
 highlander-build-body =
-    El constructor de mazos comprueba un mazo Highlander en directo: 100 cartas, una de cada, todas legales en Vintage. Sirve una lista pegada desde Moxfield o en líneas "1 Nombre de la carta", y la IA de la casa está ahí, sin conexión, para probar el mazo al nivel que elijas. <deckbuilder>La guía del constructor de mazos</deckbuilder> muestra la sintaxis de búsqueda.
-highlander-q1 = ¿Qué es Baylee Highlander?
-highlander-q1-a = Un formato de duelo singleton: exactamente 100 cartas, una copia de cada una salvo las tierras básicas, un banquillo de hasta 15, las cartas de Vintage y 20 puntos de vida.
+    El constructor de mazos comprueba un mazo Highlander en directo: al menos 100 cartas, una de cada, sin banquillo y ninguna carta prohibida por el formato. Sirve una lista pegada desde Moxfield o en líneas "1 Nombre de la carta", y la IA de la casa está ahí, sin conexión, para probar el mazo al nivel que elijas. <deckbuilder>La guía del constructor de mazos</deckbuilder> muestra la sintaxis de búsqueda.
+highlander-q1 = ¿Qué es European Highlander?
+highlander-q1-a = Un formato de duelo singleton: al menos 100 cartas, una copia de cada una salvo las tierras básicas, sin banquillo, las cartas de Vintage con una lista de prohibidas propia y 20 puntos de vida. En Baylee se juega en clasificatorias y en cualquier mesa, y el constructor de mazos lo comprueba.
 highlander-q2 = ¿Es lo mismo que el Highlander canadiense?
-highlander-q2-a = No. No tiene lista de puntos; se permite toda carta legal en Vintage, con las restricciones de Vintage.
+highlander-q2-a = No. El Highlander canadiense limita las cartas más fuertes con una lista de puntos. European Highlander no tiene ninguna: algunas cartas están prohibidas, y se permite cualquier otra carta de Vintage, en una sola copia.
 highlander-q3 = ¿Puedo jugar a Highlander contra el ordenador?
 highlander-q3-a = Sí, sin conexión y sin cuenta, a cualquiera de los niveles de la IA de la casa.
 
@@ -387,7 +389,7 @@ features-play-body =
     <b>Sin conexión</b>, sin cuenta ni internet: duelos y Commander contra la IA de la casa, constructor de mazos, repeticiones. <b>En línea</b>, en gateways: mesas de <b>dos a ocho jugadores</b>, todos contra todos o por equipos, incluso desiguales, con amigos, desconocidos o jugadores de IA en los asientos vacíos, espectadores si el anfitrión lo permite y tres minutos para volver tras perder la conexión. Cualquiera puede ejecutar un gateway; Baylee Sanctuary está abierto a todos con una cuenta gratuita. En una red local, una fiesta LAN empieza desde el juego sin conexión: los demás entran con su dirección y un código de seis cifras, sin cuenta ni internet.
 features-formats-title = Todos los formatos en la mesa
 features-formats-body =
-    <commander>Commander</commander> con su zona de mando, impuesto y daño; <standard>Standard</standard> con la lista actual; <highlander>Baylee Highlander</highlander>, 100 cartas con las cartas de Vintage; mesas casual para cualquier mazo, con puntos de vida iniciales, mulligans gratis y permanentes iniciales a tu elección; y el constructor de mazos comprueba Pioneer, Modern, Legacy, Vintage, Pauper y más. El draft de sobres reparte cualquier colección cuyas cartas se jueguen todas, y el anfitrión elige los formatos y la lista de prohibidas de una mesa, que el cliente muestra con sus cambios. <formats>La guía de formatos</formats> los trae todos.
+    <commander>Commander</commander> con su zona de mando, impuesto y daño; <standard>Standard</standard> con la lista actual; <highlander>European Highlander</highlander>, al menos 100 cartas de entre las de Vintage, con una lista de prohibidas propia; mesas casual para cualquier mazo, con puntos de vida iniciales, mulligans gratis y permanentes iniciales a tu elección; y el constructor de mazos comprueba Pioneer, Modern, Legacy, Vintage, Pauper y más. El draft de sobres reparte cualquier colección cuyas cartas se jueguen todas, y el anfitrión elige los formatos y la lista de prohibidas de una mesa, que el cliente muestra con sus cambios. <formats>La guía de formatos</formats> los trae todos.
 features-opponents-title = Rivales de todo tipo
 features-opponents-body =
     La <ai>IA de la casa</ai> en seis niveles, de novato al despiadado Seer, sin conexión en cualquier asiento; personas, claro; y en el juego clasificatorio rivales de IA, la IA de la casa y la propia IA de Baylee, que juegan con las mismas reglas y van marcadas como IA en cada clasificación.
@@ -401,7 +403,7 @@ features-rules-body =
     Prioridad, pila, capas, efectos de reemplazo, habilidades disparadas y combate, según las reglas completas, con solo jugadas legales ofrecidas y una ventana de pago que prepara las tierras antes de que nada se gire. La mayoría de las cartas de Magic se juegan exactamente como están impresas, y <sets>la página de cartas</sets> muestra el estado de cada expansión. Juega con el ratón o solo con el teclado.
 features-ranked-title = Juego clasificatorio con Elo y temporadas
 features-ranked-body =
-    Duelos clasificatorios uno contra uno en Standard, Baylee Highlander y Commander, un Elo para cada jugador y cada mazo, diez partidas de colocación, ligas de Paper a Champion, temporadas con <ranked>clasificaciones</ranked> públicas, y una funda y un tapete por cada división que alcances.
+    Duelos clasificatorios uno contra uno en Standard, European Highlander y Commander, un Elo para cada jugador y cada mazo, diez partidas de colocación, ligas de Paper a Champion, temporadas con <ranked>clasificaciones</ranked> públicas, y una funda y un tapete por cada división que alcances.
 features-modes-title = Retos, la Torre y el calendario de Adviento
 features-modes-body =
     Un reto diario y semanal nuevo para todos con clasificaciones e insignias, la Torre, una partida roguelike de duelos Commander con objetos, pociones y medallas, y en diciembre un calendario de Adviento de 24 duelos-puzle con una funda o un tapete tras cada puerta. <modes>Más sobre los minijuegos</modes>.

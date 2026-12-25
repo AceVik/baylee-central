@@ -265,3 +265,33 @@ fn the_game_s_address_is_the_start_page() {
         assert_eq!(data["isAccessibleForFree"], true);
     }
 }
+
+/// The game plays European Highlander, so no page names the format Baylee
+/// had before it; the guide, and only the guide, links the council's rules
+/// once, as every outside page is linked.
+#[test]
+fn the_highlander_of_the_site_is_european_highlander() {
+    for lang in Lang::ALL {
+        let code = lang.code();
+        for page in Page::LISTED {
+            let html = html(lang, page);
+            assert!(!html.contains("Baylee Highlander"), "{code} {page:?}");
+            let council: Vec<_> = elements(&html, "a")
+                .into_iter()
+                .filter(|(tag, _)| tag.contains("https://europeanhighlander.eu/rules/"))
+                .collect();
+            assert_eq!(
+                council.len(),
+                usize::from(page == Page::Highlander),
+                "{code} {page:?}"
+            );
+            for (tag, _) in council {
+                assert!(tag.contains("rel=\"noopener noreferrer\""), "{code}: {tag}");
+            }
+        }
+        let guide = html(lang, Page::Highlander);
+        for words in [title(&guide), description(&guide)] {
+            assert!(words.contains("European Highlander"), "{code}: {words}");
+        }
+    }
+}

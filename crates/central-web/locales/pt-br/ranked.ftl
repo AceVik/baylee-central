@@ -2,14 +2,14 @@
 
 nav-ranked = Rankings
 title-ranked = Ranking ranqueado: Elo por temporada
-desc-ranked = O ranking público do Baylee, jogo de fã de Magic: The Gathering: Standard, Baylee Highlander e Commander por temporada e liga, com Elo, vitórias e derrotas.
+desc-ranked = O ranking público do Baylee, jogo de fã de Magic: The Gathering: Standard, European Highlander e Commander por temporada e liga, com Elo, vitórias e derrotas.
 ranked-title = Rankings
 ranked-lead = Quem lidera o jogo ranqueado um contra um do Baylee, temporada após temporada, em cada formato e liga.
 ranked-script = Os rankings precisam de JavaScript para carregar.
 ranked-help = Você joga as partidas ranqueadas no cliente do Baylee, um contra um em Standard, Highlander ou Commander. Dez partidas de classificação em um formato colocam você na sua primeira liga, e cada deck tem seu próprio ranking. <download>Baixar o Baylee</download>
 ranked-ai-note = Os jogadores de IA são contas que o próprio Baylee opera. Eles jogam com as mesmas regras das pessoas, suas partidas contam da mesma forma e eles exibem seu emblema em todo lugar.
 ranked-how-title = Como funciona o jogo ranqueado
-ranked-how-1 = O jogo ranqueado é um contra um: duas pessoas, o mesmo formato e um gateway que hospeda a partida e confere os dois decks antes de ela começar. Você entra na fila no cliente do Baylee com uma conta Baylee, em Standard, Baylee Highlander ou Commander; cada jogador tem exatamente um mulligan grátis, e quem começa é sorteado.
+ranked-how-1 = O jogo ranqueado é um contra um: duas pessoas, o mesmo formato e um gateway que hospeda a partida e confere os dois decks antes de ela começar. Você entra na fila no cliente do Baylee com uma conta Baylee, em Standard, European Highlander ou Commander; cada jogador tem exatamente um mulligan grátis, e quem começa é sorteado.
 ranked-how-2 = Cada jogador tem um Elo em cada formato, e cada deck também. Suas primeiras dez partidas em um formato são de classificação; depois disso, só o seu Elo decide sua liga e sua divisão, de Papel, Madeira, Ferro, Bronze, Prata, Ouro, Platina e Diamante até Mestre, Grão-Mestre e Campeão, e ele sobe e desce a cada resultado. Mestre e Grão-Mestre exigem continuar jogando, e Campeão é para os cem melhores acima de 2.490 de Elo.
 ranked-how-3 = Uma temporada dura alguns meses, e seus rankings continuam públicos depois que ela termina. Você escolhe se quer enfrentar só pessoas, também a IA da casa ou ainda modelos de linguagem; as contas de IA jogam com as mesmas regras, suas partidas contam da mesma forma e o emblema delas aparece onde quer que estejam.
 ranked-tools = Escolha um ranking

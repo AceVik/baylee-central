@@ -99,11 +99,11 @@ vsai-q4-a = 會。2 至 8 人的指揮官牌桌上，任何一個座位都可以
 
 ## /formats
 title-formats = 指揮官、標準、Highlander 等：Baylee 的賽制
-desc-formats = Baylee 支援的魔法風雲會賽制：指揮官、標準、Baylee Highlander 與休閒牌桌，並可檢查先驅、近代、純普等賽制的牌組是否合法。
+desc-formats = Baylee 支援的魔法風雲會賽制：指揮官、標準、European Highlander 與休閒牌桌，並可檢查先驅、近代、純普等賽制的牌組是否合法。
 formats-crumb = 賽制
 formats-eyebrow = 賽制
 formats-title = Baylee 支援的全部賽制
-formats-lead = 在休閒牌桌上用任何牌組開打，玩 2 至 8 人的指揮官，或是打三種排位賽制：標準、Baylee Highlander 與指揮官。入座之前，牌組建構器會依你指定的賽制檢查牌組是否合法。
+formats-lead = 在休閒牌桌上用任何牌組開打，玩 2 至 8 人的指揮官，或是打三種排位賽制：標準、European Highlander 與指揮官。入座之前，牌組建構器會依你指定的賽制檢查牌組是否合法。
 formats-casual-title = 休閒牌桌：任何牌組，照你們的家規
 formats-casual-body =
     牌桌從範本開始，再由主持人調整：40 點生命的<b>Commander</b>、20 點生命的<b>對決</b>，或是讓不同賽制的牌組同桌交手的<b>Mixed</b>。座位從兩個到八個，可以混戰也可以組隊；所有人或某一個座位的起始生命可設為 1 至 999，免費調度從零次到七次，每個座位還能在開局時就帶上最多 32 個永久物，用來平衡實力或當作家規。
@@ -115,9 +115,9 @@ formats-commander-body =
 formats-standard-title = 標準：60 張牌，每張最多四張
 formats-standard-body =
     標準牌組至少 60 張牌，除基本地外每張牌最多四張，備牌最多 15 張，而且所有牌都符合官方清單目前的標準合法性。它在 20 點生命的對決牌桌上進行，在排位賽中，標準是三種賽制之一。
-formats-highlander-title = Baylee Highlander：100 張牌，特選的牌池
+formats-highlander-title = European Highlander：至少 100 張牌，沒有備牌
 formats-highlander-body =
-    Baylee Highlander 是一種獨立的單張賽制：主牌組恰好 100 張，備牌最多 15 張，除基本地外，主牌與備牌合計每張牌只有一張，牌池為特選（Vintage）的牌池，禁牌與限牌表照用，20 點生命。它不是帶積分表的歐洲或加拿大 Highlander，而是把指揮官的單張精神帶到雙人對決裡：沒有指揮官，也沒有標識色。
+    European Highlander 是一種用於雙人對決的單張賽制：主牌組至少 100 張，沒有備牌，除基本地外每張牌只有一張，使用特選（Vintage）的牌池和自己的禁牌表，20 點生命。它把指揮官的單張精神帶到雙人對決裡：沒有指揮官，也沒有標識色；和加拿大 Highlander 不同，它沒有積分表。該賽制的委員會更改禁牌表時，Baylee 會自動跟進。
 formats-more-title = 近代、先驅、純普等，用牌組建構器檢查
 formats-more-body =
     牌組建構器可以依更多賽制的官方禁牌表檢查牌組：先驅、近代、傳統、特選、純普、Premodern、Old School、Penny Dreadful、Historic、Timeless、Gladiator、Alchemy、Duel Commander 等等。這些牌組可以用合適的範本在休閒牌桌上打，大多數是 20 點生命的對決。
@@ -125,11 +125,11 @@ formats-more-body =
     有些賽制的特殊規則目前還不會檢查，例如純普指揮官的指揮官稀有度。Brawl、Oathbreaker 與 Tiny Leaders 還沒有做成賽制，也沒有現開。
 formats-ranked-title = 排位：三種賽制、Elo 與賽季
 formats-ranked-body =
-    在<ranked>排位賽</ranked>中，兩個人以標準、Baylee Highlander 或指揮官對戰。Gateway 會在你排隊時與牌局開始時各檢查一次雙方的牌組，每張牌都必須完全可玩，每人恰有一次免費調度，先手由抽籤決定。每位玩家與每副牌組都有 Elo；打完十場定級賽後，由 Elo 決定聯賽與分組，賽季每個持續幾個月，並設有公開排行榜。你可以選擇是否也遇到內建 AI 或語言模型，它們的帳號會標明是 AI。
+    在<ranked>排位賽</ranked>中，兩個人以標準、European Highlander 或指揮官對戰。Gateway 會在你排隊時與牌局開始時各檢查一次雙方的牌組，每張牌都必須完全可玩，每人恰有一次免費調度，先手由抽籤決定。每位玩家與每副牌組都有 Elo；打完十場定級賽後，由 Elo 決定聯賽與分組，賽季每個持續幾個月，並設有公開排行榜。你可以選擇是否也遇到內建 AI 或語言模型，它們的帳號會標明是 AI。
 formats-q1 = 我可以在 Baylee 裡玩近代或先驅嗎？
-formats-a1 = 可以，在休閒牌桌上：組好牌組，讓牌組建構器依該賽制的禁牌表檢查，然後打一局 20 點生命的對決。排位賽只有標準、Baylee Highlander 與指揮官。
-formats-q2 = 什麼是 Baylee Highlander？
-formats-a2 = 一種單張的雙人對決賽制：恰好 100 張牌，除基本地外每張牌只有一張，備牌最多 15 張，使用特選的牌池，20 點生命。沒有指揮官，也沒有積分表。
+formats-a1 = 可以，在休閒牌桌上：組好牌組，讓牌組建構器依該賽制的禁牌表檢查，然後打一局 20 點生命的對決。排位賽只有標準、European Highlander 與指揮官。
+formats-q2 = 什麼是 European Highlander？
+formats-a2 = 一種單張的雙人對決賽制：至少 100 張牌，除基本地外每張牌只有一張，沒有備牌，使用特選的牌池和自己的禁牌表，20 點生命。沒有指揮官，也沒有積分表。
 formats-q3 = 有輪抽或現開活動嗎？
 formats-a3 = 有補充包輪抽：選擇一個所有牌都能在 Baylee 中使用的系列，或由全部可用牌組成的補充包，與朋友或陌生人一起輪抽。私人輪抽設有密碼，有人離開時由內建 AI 代為選牌。目前還沒有現開。
 
@@ -287,28 +287,30 @@ standard-q3 = 我可以玩標準排位賽嗎？
 standard-q3-a = 可以，只需要一個免費的 Baylee 帳號：一對一對決，你和你的牌組各有 Elo，設有賽季與公開排行榜。
 
 ## /highlander
-title-highlander = Baylee Highlander：100 張單張對決
-desc-highlander = 為《魔法風雲會》設計的 100 張單張對決賽制：特選（Vintage）牌池，20 點生命，可排位或對戰 AI。在 Baylee 裡免費。
+title-highlander = European Highlander：100 張起的單張對決
+desc-highlander = European Highlander，為《魔法風雲會》設計的單張對決賽制：至少 100 張牌，沒有備牌，有自己的禁牌表，20 點生命，可排位或對戰 AI。在 Baylee 裡免費。
 highlander-crumb = Highlander
-highlander-eyebrow = Baylee Highlander
-highlander-title = Baylee Highlander：100 張牌，每張只有一張
-highlander-lead = Baylee Highlander 把指揮官玩家喜愛的單張牌組帶進了對決：100 張牌，每張只有一張，使用特選（Vintage）的全部牌池，沒有指揮官。每一局都不一樣，每張牌都有機會登場。
+highlander-eyebrow = European Highlander
+highlander-title = European Highlander：至少 100 張牌，每張只有一張
+highlander-lead = European Highlander 把指揮官玩家喜愛的單張牌組帶進了對決：至少 100 張牌，每張只有一張，使用特選（Vintage）的牌池和自己的禁牌表，沒有指揮官。每一局都不一樣。
 highlander-rules-title = 賽制規則
 highlander-rules-body =
-    主牌組恰好 100 張，備牌最多 15 張，主牌與備牌合計除基本地外每張牌只能有一張。每張牌都必須在特選（Vintage）中合法，並遵守特選的禁牌與限牌，雙方都從 20 點生命開始。沒有指揮官，因此也沒有標識色：牌組可以使用任何你能支付法術力的顏色。
-highlander-not-title = 不是歐洲或加拿大的 Highlander
+    主牌組至少 100 張，沒有備牌。除基本地和自身允許更多數量的牌外，每張牌只能有一張。牌池與特選（Vintage）相同，但禁牌由這個賽制自己決定：在特選中只是限牌的牌，只要這個賽制沒有禁用，就和其他牌一樣可以使用。雙方都從 20 點生命開始。沒有指揮官，因此也沒有標識色：牌組可以使用任何你能支付法術力的顏色。
+
+    規則和禁牌表由該賽制的委員會制定，並公布在<council>委員會的規則頁面</council>上。Baylee 遵循這份禁牌表：Gateway 每天讀取一次，委員會的變動會自動在排位賽、牌桌與牌組建構器中生效。Baylee 與該委員會沒有任何關聯。
+highlander-not-title = 歐洲式，而非加拿大式：沒有積分表
 highlander-not-body =
-    牌店裡常玩的 Highlander 賽制往往用積分表來限制最強的牌。Baylee Highlander 沒有積分：特選允許的，這裡就允許。它是為 Baylee 的排位對決打造的獨立賽制，取這個名字是為了不和其他賽制混淆。
+    各種 Highlander 賽制都有同一個想法：每張牌只有一張；不同之處在於如何約束最強的牌。加拿大 Highlander 給這些牌標上積分，一副牌組的積分總和有上限。European Highlander 沒有積分表：不管牌組裡還有什麼，一張牌要麼被禁用，要麼可以使用。
 highlander-ranked-title = Highlander 排位賽
 highlander-ranked-body =
-    在<ranked>排位賽</ranked>中，Baylee Highlander 與標準和指揮官並列，有各自面向玩家與牌組的天梯。Gateway 會在你排隊時與牌局開始時各檢查一次雙方的牌組；打完十場定級賽後，你的 Elo 決定你的聯賽，賽季排行榜是公開的。
+    在<ranked>排位賽</ranked>中，European Highlander 與標準和指揮官並列，有各自面向玩家與牌組的天梯。Gateway 會在你排隊時與牌局開始時各檢查一次雙方的牌組；打完十場定級賽後，你的 Elo 決定你的聯賽，賽季排行榜是公開的。
 highlander-build-title = 建構並測試
 highlander-build-body =
-    牌組建構器會即時檢查 Highlander 牌組：100 張牌，每張只有一張，每張都在特選（Vintage）中合法。可以貼上來自 Moxfield 的清單或依「1 Card Name」逐行寫成的清單，離線時有內建 AI 可以依你選的等級來測試牌組。<deckbuilder>牌組建構器指南</deckbuilder>介紹了搜尋語法。
-highlander-q1 = 什麼是 Baylee Highlander？
-highlander-q1-a = 一種單張的對決賽制：恰好 100 張牌，除基本地外每張牌只有一張，備牌最多 15 張，使用特選（Vintage）的牌池，20 點生命。
+    牌組建構器會即時檢查 Highlander 牌組：至少 100 張牌，每張只有一張，沒有備牌，也沒有該賽制禁用的牌。可以貼上來自 Moxfield 的清單或依「1 Card Name」逐行寫成的清單，離線時有內建 AI 可以依你選的等級來測試牌組。<deckbuilder>牌組建構器指南</deckbuilder>介紹了搜尋語法。
+highlander-q1 = 什麼是 European Highlander？
+highlander-q1-a = 一種單張的對決賽制：至少 100 張牌，除基本地外每張牌只有一張，沒有備牌，使用特選（Vintage）的牌池和自己的禁牌表，20 點生命。在 Baylee 裡可以打排位，也可以在任何牌桌上玩，牌組建構器會檢查牌組。
 highlander-q2 = 它和加拿大 Highlander 一樣嗎？
-highlander-q2-a = 不一樣。它沒有積分表；特選中合法的每張牌都允許使用，並遵守特選的限制。
+highlander-q2-a = 不一樣。加拿大 Highlander 用積分表來限制最強的牌。European Highlander 沒有積分表：一部分牌被禁用，特選牌池中的其他牌都可以使用，每張一張。
 highlander-q3 = 我可以和電腦打 Highlander 嗎？
 highlander-q3-a = 可以，離線也不需要帳號，內建 AI 的任何等級都行。
 
@@ -388,7 +390,7 @@ features-play-body =
     <b>離線</b>時不需要帳號也不需要網路：與內建 AI 的對決和指揮官、牌組建構器、重播。<b>線上</b>時在 Gateway 上：<b>兩到八位玩家</b>的牌桌，混戰或組隊，人數不均的隊伍也行，空座位可以由朋友、陌生人或 AI 玩家填上，主持人允許的話還可以觀戰，斷線後有三分鐘的時間回來。任何人都能架設 Gateway；Baylee Sanctuary 對每個擁有免費帳號的人開放。在區域網路中，可以從離線遊戲開一場區網聚會：其他人用它的位址和六位數代碼加入，不需要帳號，也不需要網際網路。
 features-formats-title = 牌桌上的每種賽制
 features-formats-body =
-    <commander>指揮官</commander>，有指揮區、指揮官稅和指揮官傷害；<standard>標準</standard>，使用目前的清單；<highlander>Baylee Highlander</highlander>，100 張牌，使用特選（Vintage）的牌池；任何牌組都能用的休閒牌桌，起始生命、免費調度和起始永久物都由你來定；牌組建構器還能檢查先驅、近代、傳統、特選、純普等賽制。補充包輪抽可以使用所有牌都能玩的系列；牌桌的賽制和禁牌表由主持人選擇，用戶端會顯示禁牌表及其變動。<formats>賽制指南</formats>裡全都有。
+    <commander>指揮官</commander>，有指揮區、指揮官稅和指揮官傷害；<standard>標準</standard>，使用目前的清單；<highlander>European Highlander</highlander>，至少 100 張牌，使用特選（Vintage）的牌池和自己的禁牌表；任何牌組都能用的休閒牌桌，起始生命、免費調度和起始永久物都由你來定；牌組建構器還能檢查先驅、近代、傳統、特選、純普等賽制。補充包輪抽可以使用所有牌都能玩的系列；牌桌的賽制和禁牌表由主持人選擇，用戶端會顯示禁牌表及其變動。<formats>賽制指南</formats>裡全都有。
 features-opponents-title = 各式各樣的對手
 features-opponents-body =
     六個等級的<ai>內建 AI</ai>，從新手到不公平的 Seer，離線時可以坐在任何座位上；當然還有真人；在排位賽中，AI 對手是內建 AI 和 Baylee 自己的 AI，遵守同樣的規則，並在每個排行榜上都標明是 AI。
@@ -402,7 +404,7 @@ features-rules-body =
     優先權、堆疊、層、替代效應、觸發式異能和戰鬥，一律依照完整規則，只提供合法的操作，支付視窗會在任何東西橫置之前先把地擺出來。《魔法風雲會》的大多數牌張都完全依印刷效果運作，<sets>牌張頁面</sets>展示每個系列的狀態。可以用滑鼠玩，也可以完全用鍵盤玩。
 features-ranked-title = 有 Elo 與賽季的排位賽
 features-ranked-body =
-    標準、Baylee Highlander 和指揮官的一對一排位對決，每位玩家與每副牌組都有 Elo，十場定級賽，從紙牌到冠軍的聯賽，設有公開<ranked>排行榜</ranked>的賽季，以及你達到的每個分組對應的一個卡套和一張遊戲墊。
+    標準、European Highlander 和指揮官的一對一排位對決，每位玩家與每副牌組都有 Elo，十場定級賽，從紙牌到冠軍的聯賽，設有公開<ranked>排行榜</ranked>的賽季，以及你達到的每個分組對應的一個卡套和一張遊戲墊。
 features-modes-title = 挑戰、高塔與降臨節日曆
 features-modes-body =
     每天每週為所有人更新的每日與每週挑戰，附排名和徽章；高塔，一場由指揮官對決組成、有物品、藥水和勳章的 roguelike 闖關；十二月還有 24 場謎題對決的降臨節日曆，每扇門後都有一個卡套或一張遊戲墊。<modes>小遊戲詳情</modes>。

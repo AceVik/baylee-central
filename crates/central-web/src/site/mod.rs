@@ -44,7 +44,7 @@ pub enum Page {
     Linux,
     /// `/{lang}/standard`: a guide to Standard in Baylee.
     Standard,
-    /// `/{lang}/highlander`: a guide to Baylee Highlander.
+    /// `/{lang}/highlander`: a guide to European Highlander.
     Highlander,
     /// `/{lang}/minigames`: the Daily and Weekly challenges, the Tower and
     /// the Advent calendar.

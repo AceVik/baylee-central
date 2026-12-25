@@ -190,16 +190,6 @@
   height: 1.35rem;
 }
 
-.mine-tag {
-  padding: 0.15em 0.65em;
-  border-radius: var(--pill);
-  background: var(--gold);
-  color: var(--gold-ink);
-  font: 700 0.72rem var(--sans);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
 .plat-sub {
   margin: 0 0 1rem;
   color: var(--ink-faint);
@@ -242,15 +232,6 @@
   font: 700 0.98rem var(--sans);
   letter-spacing: 0;
   text-transform: none;
-}
-
-.dl-level {
-  padding: 0.05em 0.5em;
-  border: 1px solid var(--edge-soft);
-  border-radius: 6px;
-  color: var(--ink-soft);
-  font: 600 0.7rem var(--mono);
-  letter-spacing: 0;
 }
 
 .arch-sub {

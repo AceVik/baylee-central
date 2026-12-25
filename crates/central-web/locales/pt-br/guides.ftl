@@ -99,11 +99,11 @@ vsai-q4-a = Sim. Qualquer lugar de uma mesa de Commander, de dois a oito jogador
 
 ## /formats
 title-formats = Commander, Standard, Highlander e mais: os formatos do Baylee
-desc-formats = Os formatos de Magic: The Gathering no Baylee: Commander, Standard, Baylee Highlander e mesas casuais, com conferência de legalidade para Modern, Pauper e mais.
+desc-formats = Os formatos de Magic: The Gathering no Baylee: Commander, Standard, European Highlander e mesas casuais, com conferência de legalidade para Modern, Pauper e mais.
 formats-crumb = Formatos
 formats-eyebrow = Formatos
 formats-title = Todos os formatos do Baylee
-formats-lead = Jogue qualquer deck em uma mesa casual, Commander para dois a oito jogadores ou os três formatos ranqueados: Standard, Baylee Highlander e Commander. O montador de decks confere o deck contra o formato que você indicar antes de você se sentar.
+formats-lead = Jogue qualquer deck em uma mesa casual, Commander para dois a oito jogadores ou os três formatos ranqueados: Standard, European Highlander e Commander. O montador de decks confere o deck contra o formato que você indicar antes de você se sentar.
 formats-casual-title = Mesas casuais: qualquer deck, suas regras da casa
 formats-casual-body =
     Uma mesa parte de um modelo e o anfitrião o ajusta: <b>Commander</b> com 40 pontos de vida, um <b>duelo</b> com 20 ou <b>Misto</b>, em que decks de formatos diferentes se encontram. De dois a oito lugares, todos contra todos ou em equipes, vida inicial de 1 a 999 para todos ou para um só lugar, de nenhum a sete mulligans grátis e até 32 permanentes com que cada lugar começa, para um handicap ou uma regra da casa.
@@ -115,9 +115,9 @@ formats-commander-body =
 formats-standard-title = Standard: 60 cards, quatro cópias
 formats-standard-body =
     Um deck de Standard tem pelo menos 60 cards, no máximo quatro cópias de um card exceto terrenos básicos e até 15 cards no sideboard, todos legais em Standard segundo a lista oficial de hoje. Com 20 pontos de vida, joga-se em uma mesa de duelo, e no jogo ranqueado o Standard é um dos três formatos.
-formats-highlander-title = Baylee Highlander: 100 cards, o conjunto de cards do Vintage
+formats-highlander-title = European Highlander: no mínimo 100 cards, sem sideboard
 formats-highlander-body =
-    O Baylee Highlander é um formato singleton próprio: exatamente 100 cards no deck principal, até 15 no sideboard, uma cópia de cada card exceto terrenos básicos somando os dois, e o conjunto de cards do Vintage, com seus cards banidos e restritos, a 20 pontos de vida. Não é o Highlander europeu nem o canadense, com suas listas de pontos: é o espírito singleton do Commander para um duelo, sem comandante e sem identidade de cor.
+    O European Highlander é um formato singleton para duelos: no mínimo 100 cards no deck principal, sem sideboard, uma cópia de cada card exceto terrenos básicos, e o conjunto de cards do Vintage com uma lista de banidos própria, a 20 pontos de vida. É o espírito singleton do Commander para um duelo, sem comandante e sem identidade de cor, e, ao contrário do Highlander canadense, não tem lista de pontos. Quando o conselho do formato muda a lista de banidos, o Baylee acompanha sozinho.
 formats-more-title = Modern, Pioneer, Pauper e mais no montador de decks
 formats-more-body =
     O montador de decks confere um deck contra as listas oficiais de banidos de muitos outros formatos: Pioneer, Modern, Legacy, Vintage, Pauper, Premodern, Old School, Penny Dreadful, Historic, Timeless, Gladiator, Alchemy, Duel Commander e outros. Os decks deles jogam em uma mesa casual com o modelo adequado, para a maioria um duelo a 20 pontos de vida.
@@ -125,11 +125,11 @@ formats-more-body =
     As regras especiais de alguns formatos ainda não são conferidas: a raridade do comandante no Pauper Commander, por exemplo. Brawl, Oathbreaker e Tiny Leaders não foram feitos como formatos, e não há sealed.
 formats-ranked-title = Ranqueado: três formatos, Elo e temporadas
 formats-ranked-body =
-    No <ranked>jogo ranqueado</ranked> duas pessoas se enfrentam em Standard, Baylee Highlander ou Commander. O gateway confere os dois decks quando você entra na fila e de novo quando a partida começa, todos os cards precisam ser totalmente jogáveis, cada jogador tem exatamente um mulligan grátis e quem começa é sorteado. Cada jogador e cada deck tem um Elo; depois de dez partidas de classificação, o Elo decide a liga e a divisão, e as temporadas, de alguns meses cada, têm rankings públicos. Você escolhe se também enfrenta a IA da casa ou modelos de linguagem, e as contas deles são marcadas como IA.
+    No <ranked>jogo ranqueado</ranked> duas pessoas se enfrentam em Standard, European Highlander ou Commander. O gateway confere os dois decks quando você entra na fila e de novo quando a partida começa, todos os cards precisam ser totalmente jogáveis, cada jogador tem exatamente um mulligan grátis e quem começa é sorteado. Cada jogador e cada deck tem um Elo; depois de dez partidas de classificação, o Elo decide a liga e a divisão, e as temporadas, de alguns meses cada, têm rankings públicos. Você escolhe se também enfrenta a IA da casa ou modelos de linguagem, e as contas deles são marcadas como IA.
 formats-q1 = Posso jogar Modern ou Pioneer no Baylee?
-formats-a1 = Sim, em uma mesa casual: monte o deck, deixe o montador de decks conferi-lo contra a lista de banidos do formato e jogue um duelo a 20 pontos de vida. O jogo ranqueado tem apenas Standard, Baylee Highlander e Commander.
-formats-q2 = O que é o Baylee Highlander?
-formats-a2 = Um formato singleton de duelo: exatamente 100 cards, uma cópia de cada exceto terrenos básicos, um sideboard de até 15, o conjunto de cards do Vintage e 20 pontos de vida. Sem comandante e sem lista de pontos.
+formats-a1 = Sim, em uma mesa casual: monte o deck, deixe o montador de decks conferi-lo contra a lista de banidos do formato e jogue um duelo a 20 pontos de vida. O jogo ranqueado tem apenas Standard, European Highlander e Commander.
+formats-q2 = O que é o European Highlander?
+formats-a2 = Um formato singleton de duelo: no mínimo 100 cards, uma cópia de cada exceto terrenos básicos, sem sideboard, o conjunto de cards do Vintage com uma lista de banidos própria e 20 pontos de vida. Sem comandante e sem lista de pontos.
 formats-q3 = Há eventos de draft ou sealed?
 formats-a3 = Draft de boosters, sim: escolha uma coleção cujos cards jogam todos no Baylee, ou boosters com todos os cards jogáveis, e drafte com amigos ou desconhecidos. Uma rodada privada tem senha, e a casa escolhe por quem estiver ausente. Sealed ainda não há.
 
@@ -287,28 +287,30 @@ standard-q3 = Posso jogar Standard ranqueado?
 standard-q3-a = Sim, com uma conta gratuita do Baylee: duelos um contra um com um Elo para você e outro para o seu deck, temporadas e rankings públicos.
 
 ## /highlander
-title-highlander = Baylee Highlander: duelos singleton com 100 cards
-desc-highlander = Baylee Highlander é um formato singleton de Magic: The Gathering: 100 cards diferentes, o conjunto do Vintage, 20 pontos de vida, ranqueado ou contra a IA. Grátis.
+title-highlander = European Highlander: duelos singleton a partir de 100 cards
+desc-highlander = European Highlander, duelo singleton de Magic: The Gathering: no mínimo 100 cards, sem sideboard, lista de banidos própria, 20 pontos de vida, ranqueado ou contra a IA. Grátis.
 highlander-crumb = Highlander
-highlander-eyebrow = Baylee Highlander
-highlander-title = Baylee Highlander: 100 cards, um de cada
-highlander-lead = O Baylee Highlander pega o deck singleton que os jogadores adoram no Commander e o leva para o duelo: 100 cards, uma cópia de cada, todo o conjunto de cards do Vintage e nenhum comandante. Cada partida é diferente, e qualquer card pode aparecer.
+highlander-eyebrow = European Highlander
+highlander-title = European Highlander: 100 cards ou mais, um de cada
+highlander-lead = O European Highlander pega o deck singleton que os jogadores adoram no Commander e o leva para o duelo: no mínimo 100 cards, uma cópia de cada, o conjunto de cards do Vintage com uma lista de banidos própria e nenhum comandante. Cada partida é diferente.
 highlander-rules-title = As regras do formato
 highlander-rules-body =
-    Exatamente 100 cards no deck principal e até 15 no sideboard, com apenas uma cópia de cada card somando os dois, exceto terrenos básicos. Todo card precisa ser legal em Vintage, com os cards banidos e restritos do Vintage, e os dois jogadores começam com 20 pontos de vida. Não há comandante e, portanto, nem identidade de cor: um deck pode usar as cores que conseguir pagar.
-highlander-not-title = Não é o Highlander europeu nem o canadense
+    No mínimo 100 cards no deck principal e nenhum sideboard. Uma cópia de cada card, exceto terrenos básicos e cards que por si mesmos permitem mais. O conjunto de cards é o do Vintage, com banimentos próprios do formato: um card que o Vintage apenas restringe é permitido como qualquer outro, a menos que este formato o bana. Os dois jogadores começam com 20 pontos de vida. Não há comandante e, portanto, nem identidade de cor: um deck pode usar as cores que conseguir pagar.
+
+    As regras e a lista de banidos são obra do conselho do formato, que as publica na <council>sua página de regras</council>. O Baylee segue essa lista: um gateway a lê uma vez por dia, e o que o conselho muda passa a valer sozinho no jogo ranqueado, nas mesas e no montador de decks. O Baylee não tem nenhuma ligação com o conselho.
+highlander-not-title = Europeu, não canadense: sem lista de pontos
 highlander-not-body =
-    Os formatos Highlander jogados em lojas costumam limitar os cards mais fortes com uma lista de pontos. O Baylee Highlander não tem pontos: o que o Vintage permite, ele permite. É um formato próprio, feito para os duelos ranqueados do Baylee e batizado assim para que ninguém o confunda com os outros.
+    Os formatos Highlander compartilham uma ideia, uma única cópia de cada card, e diferem no modo de conter os cards mais fortes. O Highlander canadense dá pontos a esses cards, e um deck só pode ter até um certo total. O European Highlander não tem lista de pontos: um card é banido ou permitido, seja qual for o resto do deck.
 highlander-ranked-title = Highlander ranqueado
 highlander-ranked-body =
-    No <ranked>jogo ranqueado</ranked>, o Baylee Highlander tem ladders próprias, para jogadores e para decks, ao lado de Standard e Commander. O gateway confere os dois decks quando você entra na fila e de novo quando a partida começa; seu Elo depois de dez partidas de classificação decide sua liga, e os rankings da temporada são públicos.
+    No <ranked>jogo ranqueado</ranked>, o European Highlander tem ladders próprias, para jogadores e para decks, ao lado de Standard e Commander. O gateway confere os dois decks quando você entra na fila e de novo quando a partida começa; seu Elo depois de dez partidas de classificação decide sua liga, e os rankings da temporada são públicos.
 highlander-build-title = Monte e teste
 highlander-build-body =
-    O montador de decks confere um deck Highlander em tempo real: 100 cards, um de cada, todos legais em Vintage. Uma lista colada do Moxfield ou em linhas "1 Card Name" funciona, e a IA da casa está lá, offline, para testar o deck, no nível que você escolher. <deckbuilder>O guia do montador de decks</deckbuilder> mostra a sintaxe de busca.
-highlander-q1 = O que é o Baylee Highlander?
-highlander-q1-a = Um formato de duelo singleton: exatamente 100 cards, uma cópia de cada, exceto terrenos básicos, sideboard de até 15, o conjunto de cards do Vintage e 20 pontos de vida.
+    O montador de decks confere um deck Highlander em tempo real: no mínimo 100 cards, um de cada, sem sideboard e nenhum card banido pelo formato. Uma lista colada do Moxfield ou em linhas "1 Card Name" funciona, e a IA da casa está lá, offline, para testar o deck, no nível que você escolher. <deckbuilder>O guia do montador de decks</deckbuilder> mostra a sintaxe de busca.
+highlander-q1 = O que é o European Highlander?
+highlander-q1-a = Um formato de duelo singleton: no mínimo 100 cards, uma cópia de cada, exceto terrenos básicos, sem sideboard, o conjunto de cards do Vintage com uma lista de banidos própria e 20 pontos de vida. No Baylee ele é jogado no ranqueado e em qualquer mesa, e o montador de decks o confere.
 highlander-q2 = É o mesmo que o Highlander canadense?
-highlander-q2-a = Não. Não há lista de pontos; todo card legal em Vintage é permitido, com as restrições do Vintage.
+highlander-q2-a = Não. O Highlander canadense limita os cards mais fortes com uma lista de pontos. O European Highlander não tem nenhuma: alguns cards são banidos, e qualquer outro card do Vintage é permitido, em uma única cópia.
 highlander-q3 = Posso jogar Highlander contra o computador?
 highlander-q3-a = Sim, offline e sem conta, em qualquer um dos níveis da IA da casa.
 
@@ -388,7 +390,7 @@ features-play-body =
     <b>Offline</b>, sem conta e sem conexão com a internet: duelos e Commander contra a IA da casa, o montador de decks, replays. <b>Online</b>, em gateways: mesas para <b>dois a oito jogadores</b>, todos contra todos ou em equipes, até desiguais, com amigos, desconhecidos ou jogadores de IA nos lugares vazios, espectadores se o anfitrião permitir e três minutos para voltar depois de uma conexão perdida. Qualquer pessoa pode rodar um gateway; o Baylee Sanctuary está aberto a todos com uma conta gratuita. Em uma rede local, uma LAN party começa pelo jogo offline: os outros entram com o endereço dela e um código de seis dígitos, sem conta nem internet.
 features-formats-title = Todos os formatos na mesa
 features-formats-body =
-    <commander>Commander</commander> com zona de comando, taxa e dano; <standard>Standard</standard> com a lista atual; <highlander>Baylee Highlander</highlander>, 100 cards com o conjunto do Vintage; mesas casuais para qualquer deck, com a vida inicial, mulligans grátis e permanentes iniciais que você escolher; e o montador de decks confere Pioneer, Modern, Legacy, Vintage, Pauper e mais. O booster draft distribui qualquer coleção cujos cards sejam todos jogáveis, e o anfitrião escolhe os formatos e a lista de banidas de uma mesa, que o cliente mostra com suas mudanças. <formats>O guia de formatos</formats> traz todos eles.
+    <commander>Commander</commander> com zona de comando, taxa e dano; <standard>Standard</standard> com a lista atual; <highlander>European Highlander</highlander>, no mínimo 100 cards do conjunto do Vintage, com uma lista de banidos própria; mesas casuais para qualquer deck, com a vida inicial, mulligans grátis e permanentes iniciais que você escolher; e o montador de decks confere Pioneer, Modern, Legacy, Vintage, Pauper e mais. O booster draft distribui qualquer coleção cujos cards sejam todos jogáveis, e o anfitrião escolhe os formatos e a lista de banidas de uma mesa, que o cliente mostra com suas mudanças. <formats>O guia de formatos</formats> traz todos eles.
 features-opponents-title = Oponentes de todos os tipos
 features-opponents-body =
     A <ai>IA da casa</ai> em seis níveis, do novato ao injusto Seer, offline em qualquer lugar da mesa; pessoas, é claro; e, no jogo ranqueado, oponentes de IA, a IA da casa e a IA própria do Baylee, jogando pelas mesmas regras e marcados como IA em todos os rankings.
@@ -402,7 +404,7 @@ features-rules-body =
     Prioridade, pilha, camadas, efeitos de substituição, habilidades disparadas e combate, segundo as Regras Completas, com apenas jogadas legais oferecidas e uma janela de pagamento que separa os terrenos antes de qualquer um ser virado. A maioria dos cards de Magic funciona exatamente como impressa, e <sets>a página dos cards</sets> mostra o estado de cada set. Jogue com o mouse ou inteiramente com o teclado.
 features-ranked-title = Jogo ranqueado com Elo e temporadas
 features-ranked-body =
-    Duelos ranqueados um contra um em Standard, Baylee Highlander e Commander, um Elo para cada jogador e cada deck, dez partidas de classificação, ligas de Papel a Campeão, temporadas com <ranked>rankings</ranked> públicos e uma capa de cartas (sleeve) e um tapete (playmat) para cada divisão que você alcança.
+    Duelos ranqueados um contra um em Standard, European Highlander e Commander, um Elo para cada jogador e cada deck, dez partidas de classificação, ligas de Papel a Campeão, temporadas com <ranked>rankings</ranked> públicos e uma capa de cartas (sleeve) e um tapete (playmat) para cada divisão que você alcança.
 features-modes-title = Desafios, a Torre e o calendário do Advento
 features-modes-body =
     Um novo desafio diário e semanal para todos, com rankings e emblemas, a Torre, uma jornada roguelike de duelos de Commander com itens, poções e medalhas, e, em dezembro, um calendário do Advento com 24 duelos-enigma e uma capa de cartas ou um tapete atrás de cada porta. <modes>Mais sobre os minijogos</modes>.

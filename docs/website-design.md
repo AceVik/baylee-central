@@ -531,13 +531,20 @@ every page has one job:
   never first in a title or a heading, and beside "fan" or "unofficial" on
   the start page. A subpage goes without them where it can. "Arena" stands
   in no title, description, heading or file name.
+- **The Highlander the site describes is European Highlander**, the one the
+  game plays in ranked duels, at tables and in the deck builder: at least
+  100 cards, no sideboard, no points list, Vintage's pool with the bans of
+  the format's council. Its guide links the council's rules page once
+  (`guide::HIGHLANDER_COUNCIL`) and says that Baylee has no connection to
+  the council.
 - A page whose words change gets its day in `changed()`
   (`central-web-server/src/generated.rs`), which the sitemap gives as
   `lastmod`.
 
 Held by `crates/central-web/tests/search.rs`, in every language: who owns
 the phrase, where its links lead, titles and descriptions unique and short
-enough for a result, the marks' limits, the game's structured data.
+enough for a result, the marks' limits, the game's structured data, the
+Highlander format's name and its one link to the council.
 
 ## Accessibility
 
@@ -705,8 +712,9 @@ bar does not blink, and Back and Forward bring a page back where it stood.
 Every page has the styles of `site.css`, and most one sheet of their own
 (`Page::sheet`, `style/bundles.txt`): the next page's is loaded before the
 page is shown, and the last page's leaves with it. A page never loads rules
-only another one draws with (`tests/sheets.rs`); before 24.12.2026 all of
-them were one file, 490 kB in front of every first paint.
+only another one draws with, and what a script may show on any page (the
+update offer) is in the shared one (`tests/sheets.rs`); before 24.12.2026
+all of them were one file, 490 kB in front of every first paint.
 A link is fetched a moment before its press (the pointer over it, the
 keyboard on it, a finger down), not at all where the device asks to save
 data; a page that still takes longer than a blink shows a line running

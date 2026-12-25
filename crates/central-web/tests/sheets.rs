@@ -10,7 +10,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use central_web::data::{Activity, Gateway, machine};
+use central_web::data::{Activity, Gateway, Kind, Platform, Release, ReleaseFile, machine};
 use central_web::site::{Asset, Assets, Context, Page, Snapshot, render};
 use central_web::words::Lang;
 
@@ -34,9 +34,35 @@ fn bundles() -> BTreeMap<String, Vec<String>> {
         .collect()
 }
 
-/// The class names a stylesheet has rules for, and of those the ones with a
-/// rule of their own (`.name {`): a state or a place of a thing (`.card:hover
-/// .icon {`) does not draw it.
+/// `css`, without its comments, less what stands in `@media print`: hiding
+/// a thing on paper does not draw it, and the update offer lost its look on
+/// every public page unseen that way.
+fn on_screen(css: &str) -> String {
+    let mut out = String::new();
+    let mut rest = css;
+    while let Some((before, print)) = rest.split_once("@media print") {
+        out.push_str(before);
+        let mut depth = 0_usize;
+        let end = print
+            .char_indices()
+            .find_map(|(at, c)| {
+                match c {
+                    '{' => depth += 1,
+                    '}' => depth = depth.checked_sub(1).expect("a block opens first"),
+                    _ => {}
+                }
+                (c == '}' && depth == 0).then_some(at + 1)
+            })
+            .expect("the block's end");
+        rest = &print[end..];
+    }
+    out.push_str(rest);
+    out
+}
+
+/// The class names a stylesheet has rules for on a screen, and of those the
+/// ones with a rule of their own (`.name {`): a state or a place of a thing
+/// (`.card:hover .icon {`) does not draw it.
 fn classes(css: &str) -> (BTreeSet<String>, BTreeSet<String>) {
     let mut plain = String::new();
     let mut rest = css;
@@ -45,6 +71,7 @@ fn classes(css: &str) -> (BTreeSet<String>, BTreeSet<String>) {
         rest = rest[at..].split_once("*/").map_or("", |(_, after)| after);
     }
     plain.push_str(rest);
+    let plain = on_screen(&plain);
     let mut found = BTreeSet::new();
     let mut own = BTreeSet::new();
     // what stands before a `{` is a selector or an at-rule
@@ -89,6 +116,29 @@ fn pages() -> Vec<Page> {
             Page::Offline,
         ])
         .collect()
+}
+
+/// A release with a file for every system.
+fn release() -> Release {
+    Release {
+        tag: "v0.5.1".to_owned(),
+        page: "https://github.com/AceVik/baylee/releases/tag/v0.5.1".to_owned(),
+        date: "2026-12-25".to_owned(),
+        prerelease: true,
+        files: Platform::ALL
+            .into_iter()
+            .map(|platform| ReleaseFile {
+                name: format!("{platform:?}"),
+                platform,
+                kind: Kind::Installer,
+                size: 1,
+                url: format!("https://github.com/AceVik/baylee/{platform:?}"),
+                checksum: None,
+                signature: None,
+            })
+            .collect(),
+        android_before: None,
+    }
 }
 
 #[test]
@@ -157,8 +207,10 @@ fn a_page_loads_the_rules_its_markup_needs() {
             );
         }
     }
-    // and with a gateway in the directory, for its rows
+    // with a gateway in the directory, for its rows, and a release with a
+    // file for every system, for the download's menu
     let data = Snapshot {
+        release: Some(release()),
         gateways: Some(vec![Gateway {
             origin: "https://sanctuary.example".to_owned(),
             name: "Sanctuary".to_owned(),
@@ -175,8 +227,13 @@ fn a_page_loads_the_rules_its_markup_needs() {
         }]),
         ..Snapshot::default()
     };
+    // an unknown machine, and two whose own file the menu marks
+    let agents = ["", "Windows NT 10.0; Win64; x64", "Linux; Android 16"];
     let mut missing = BTreeSet::new();
-    for page in pages() {
+    for (page, agent) in pages()
+        .into_iter()
+        .flat_map(|page| agents.map(|agent| (page, agent)))
+    {
         let html = render(
             page,
             &Context {
@@ -184,7 +241,7 @@ fn a_page_loads_the_rules_its_markup_needs() {
                 origin: "https://baylee.app",
                 assets: &assets,
                 data: &data,
-                machine: machine("", None, None, None),
+                machine: machine(agent, None, None, None),
                 verification: None,
                 browser: false,
             },

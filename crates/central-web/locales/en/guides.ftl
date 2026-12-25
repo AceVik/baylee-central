@@ -99,11 +99,11 @@ vsai-q4-a = Yes. Any seat of a Commander table, from two to eight players, can t
 
 ## /formats
 title-formats = Commander, Standard, Highlander and more: the formats in Baylee
-desc-formats = Which Magic: The Gathering formats you can play in Baylee: Commander, Standard, Baylee Highlander and casual tables, with legality checks for Modern, Pauper and more.
+desc-formats = Which Magic: The Gathering formats you can play in Baylee: Commander, Standard, European Highlander and casual tables, with legality checks for Modern, Pauper and more.
 formats-crumb = Formats
 formats-eyebrow = Formats
 formats-title = Every format Baylee plays
-formats-lead = Play any deck at a casual table, Commander for two to eight players, or the three ranked formats: Standard, Baylee Highlander and Commander. The deck builder checks a deck against the format you name before you sit down.
+formats-lead = Play any deck at a casual table, Commander for two to eight players, or the three ranked formats: Standard, European Highlander and Commander. The deck builder checks a deck against the format you name before you sit down.
 formats-casual-title = Casual tables: any deck, your house rules
 formats-casual-body =
     A table starts from a template and the host adjusts it: <b>Commander</b> with 40 life, a <b>duel</b> with 20, or <b>Mixed</b>, where decks of different formats meet. From two to eight seats, free-for-all or in teams, a starting life from 1 to 999 for everyone or for one seat, from none to seven free mulligans, and up to 32 permanents a seat starts with, for a handicap or a house rule.
@@ -115,9 +115,9 @@ formats-commander-body =
 formats-standard-title = Standard: 60 cards, four copies
 formats-standard-body =
     A Standard deck has at least 60 cards, no more than four copies of a card except basic lands, and up to 15 cards in the sideboard, all of them legal in Standard as the official list says today. At 20 life it plays at a duel table, and in ranked play Standard is one of the three formats.
-formats-highlander-title = Baylee Highlander: 100 cards, Vintage's card pool
+formats-highlander-title = European Highlander: at least 100 cards, no sideboard
 formats-highlander-body =
-    Baylee Highlander is a singleton format of its own: exactly 100 cards in the main deck, up to 15 in the sideboard, one copy of each card except basic lands across both, and the card pool of Vintage, with its banned and restricted cards, at 20 life. It is not the European or the Canadian Highlander with their points lists: it is Commander's singleton spirit for a duel, without a commander and without colour identity.
+    European Highlander is a singleton format for duels: at least 100 cards in the main deck, no sideboard, one copy of each card except basic lands, and Vintage's card pool with a ban list of its own, at 20 life. It is Commander's singleton spirit for a duel, without a commander and without colour identity, and unlike Canadian Highlander it has no points list. When the format's council changes the ban list, Baylee follows by itself.
 formats-more-title = Modern, Pioneer, Pauper and more in the deck builder
 formats-more-body =
     The deck builder checks a deck against the official ban lists of many more formats: Pioneer, Modern, Legacy, Vintage, Pauper, Premodern, Old School, Penny Dreadful, Historic, Timeless, Gladiator, Alchemy, Duel Commander and others. Their decks play at a casual table with the template that fits, a duel at 20 life for most of them.
@@ -125,11 +125,11 @@ formats-more-body =
     Some formats' special rules are not checked yet: the rarity of a Pauper Commander's commander, for one. Brawl, Oathbreaker and Tiny Leaders are not built as formats, and there is no sealed.
 formats-ranked-title = Ranked: three formats, Elo and seasons
 formats-ranked-body =
-    In <ranked>ranked play</ranked> two people meet in Standard, Baylee Highlander or Commander. The gateway checks both decks when you queue and again when the game starts, every card has to be fully playable, every player has exactly one free mulligan, and who starts is drawn by lot. Every player and every deck has an Elo; after ten placement games the Elo decides the league and the division, and the seasons, a few months each, have public leaderboards. You choose whether you also meet the house AI or language models, and their accounts are marked as AI.
+    In <ranked>ranked play</ranked> two people meet in Standard, European Highlander or Commander. The gateway checks both decks when you queue and again when the game starts, every card has to be fully playable, every player has exactly one free mulligan, and who starts is drawn by lot. Every player and every deck has an Elo; after ten placement games the Elo decides the league and the division, and the seasons, a few months each, have public leaderboards. You choose whether you also meet the house AI or language models, and their accounts are marked as AI.
 formats-q1 = Can I play Modern or Pioneer in Baylee?
-formats-a1 = Yes, at a casual table: build the deck, let the deck builder check it against the format's ban list, and play a duel at 20 life. Ranked play has Standard, Baylee Highlander and Commander only.
-formats-q2 = What is Baylee Highlander?
-formats-a2 = A singleton duel format: exactly 100 cards, one copy of each except basic lands, a sideboard of up to 15, the card pool of Vintage and 20 life. No commander and no points list.
+formats-a1 = Yes, at a casual table: build the deck, let the deck builder check it against the format's ban list, and play a duel at 20 life. Ranked play has Standard, European Highlander and Commander only.
+formats-q2 = What is European Highlander?
+formats-a2 = A singleton duel format: at least 100 cards, one copy of each except basic lands, no sideboard, the card pool of Vintage with a ban list of its own, and 20 life. No commander and no points list.
 formats-q3 = Are there draft or sealed events?
 formats-a3 = Booster draft, yes: choose a set whose cards all play in Baylee, or packs dealt from every playable card, and draft with friends or strangers. A private round has a password, and the house picks for anyone who is away. There is no sealed yet.
 
@@ -287,28 +287,30 @@ standard-q3 = Can I play ranked Standard?
 standard-q3-a = Yes, with a free Baylee account: one-on-one duels with an Elo for you and for your deck, seasons and public leaderboards.
 
 ## /highlander
-title-highlander = Baylee Highlander: 100-card singleton duels
-desc-highlander = Baylee Highlander is a singleton duel format for Magic: The Gathering: 100 different cards, the card pool of Vintage, 20 life, ranked or against the AI. Free in Baylee.
+title-highlander = European Highlander: singleton duels, 100+ cards
+desc-highlander = European Highlander in Baylee: singleton duels for Magic: The Gathering with at least 100 cards, no sideboard, a ban list of its own and 20 life, ranked or against the AI. Free.
 highlander-crumb = Highlander
-highlander-eyebrow = Baylee Highlander
-highlander-title = Baylee Highlander: 100 cards, one of each
-highlander-lead = Baylee Highlander takes the singleton deck players love from Commander and puts it into a duel: 100 cards, one copy of each, the whole card pool of Vintage, and no commander. Every game plays differently, and every card can show up.
+highlander-eyebrow = European Highlander
+highlander-title = European Highlander: 100 cards or more, one of each
+highlander-lead = European Highlander takes the singleton deck players love from Commander and puts it into a duel: at least 100 cards, one copy of each, the card pool of Vintage with a ban list of its own, and no commander. Every game plays differently.
 highlander-rules-title = The rules of the format
 highlander-rules-body =
-    Exactly 100 cards in the main deck and up to 15 in the sideboard, with only one copy of each card across both, basic lands excepted. Every card must be legal in Vintage, with Vintage's banned and restricted cards, and both players start at 20 life. There is no commander and so no colour identity: a deck may play any colours it can pay for.
-highlander-not-title = Not the European or Canadian Highlander
+    At least 100 cards in the main deck and no sideboard. One copy of each card, except basic lands and cards that allow more themselves. The card pool is Vintage's, with a ban list of the format's own: a card that Vintage only restricts is allowed like any other, unless that list names it. Both players start at 20 life. There is no commander and so no colour identity: a deck may play any colours it can pay for.
+
+    The rules and the ban list are the work of the format's council, which publishes them on <council>its rules page</council>. Baylee follows that list: a gateway reads it once a day, and what the council changes applies by itself to ranked play, to tables and in the deck builder. Baylee has no connection to the council.
+highlander-not-title = European, not Canadian: no points list
 highlander-not-body =
-    Highlander formats played in shops often limit the strongest cards with a points list. Baylee Highlander has no points: what Vintage allows, it allows. It is a format of its own, made for Baylee's ranked duels, and named so that nobody confuses it with the others.
+    Highlander formats share one idea, a single copy of each card, and differ in how they hold the strongest cards back. Canadian Highlander gives those cards points, and a deck may hold only so many. European Highlander has no points list: a card is banned or it is allowed, whatever else is in the deck.
 highlander-ranked-title = Ranked Highlander
 highlander-ranked-body =
-    In <ranked>ranked play</ranked> Baylee Highlander has its own ladders, for players and for decks, beside Standard and Commander. The gateway checks both decks when you queue and again when the game starts; your Elo after ten placement games decides your league, and the season's leaderboards are public.
+    In <ranked>ranked play</ranked> European Highlander has its own ladders, for players and for decks, beside Standard and Commander. The gateway checks both decks when you queue and again when the game starts; your Elo after ten placement games decides your league, and the season's leaderboards are public.
 highlander-build-title = Build and test it
 highlander-build-body =
-    The deck builder checks a Highlander deck live: 100 cards, one of each, every card legal in Vintage. A pasted list from Moxfield or in "1 Card Name" lines works, and the house AI is there offline to test the deck against, at the level you choose. <deckbuilder>The deck builder's guide</deckbuilder> shows the search syntax.
-highlander-q1 = What is Baylee Highlander?
-highlander-q1-a = A singleton duel format: exactly 100 cards, one copy of each except basic lands, a sideboard of up to 15, the card pool of Vintage and 20 life.
+    The deck builder checks a Highlander deck live: at least 100 cards, one of each, no sideboard and no card the format bans. A pasted list from Moxfield or in "1 Card Name" lines works, and the house AI is there offline to test the deck against, at the level you choose. <deckbuilder>The deck builder's guide</deckbuilder> shows the search syntax.
+highlander-q1 = What is European Highlander?
+highlander-q1-a = A singleton duel format: at least 100 cards, one copy of each except basic lands, no sideboard, the card pool of Vintage with a ban list of its own, and 20 life. Baylee plays it ranked and at any table, and the deck builder checks it.
 highlander-q2 = Is it the same as Canadian Highlander?
-highlander-q2-a = No. It has no points list; every card legal in Vintage is allowed, with Vintage's restrictions.
+highlander-q2-a = No. Canadian Highlander limits the strongest cards with a points list. European Highlander has none: some cards are banned, and every other card of Vintage's pool is allowed, one copy of each.
 highlander-q3 = Can I play Highlander against the computer?
 highlander-q3-a = Yes, offline and without an account, at any of the house AI's levels.
 
@@ -388,7 +390,7 @@ features-play-body =
     <b>Offline</b>, without an account or an internet connection: duels and Commander against the house AI, the deck builder, replays. <b>Online</b>, on gateways: tables for <b>two to eight players</b>, free-for-all or in teams, even uneven ones, with friends, strangers or AI players in the empty seats, spectators if the host allows them, and three minutes to come back after a lost connection. Anyone can run a gateway; Baylee Sanctuary is open to everyone with a free account. On a local network, a LAN party starts from offline play: the others join with its address and a six-digit code, without an account or the internet.
 features-formats-title = Every format at the table
 features-formats-body =
-    <commander>Commander</commander> with its command zone, tax and damage; <standard>Standard</standard> with the current list; <highlander>Baylee Highlander</highlander>, 100 cards with Vintage's pool; casual tables for any deck, with a starting life, free mulligans and starting permanents of your choosing; and the deck builder checks Pioneer, Modern, Legacy, Vintage, Pauper and more. Booster draft deals every set whose cards all play, and the host picks a table's formats and ban list, which the client shows with its changes. <formats>The formats' guide</formats> has them all.
+    <commander>Commander</commander> with its command zone, tax and damage; <standard>Standard</standard> with the current list; <highlander>European Highlander</highlander>, at least 100 cards from Vintage's pool with a ban list of its own; casual tables for any deck, with a starting life, free mulligans and starting permanents of your choosing; and the deck builder checks Pioneer, Modern, Legacy, Vintage, Pauper and more. Booster draft deals every set whose cards all play, and the host picks a table's formats and ban list, which the client shows with its changes. <formats>The formats' guide</formats> has them all.
 features-opponents-title = Opponents of every kind
 features-opponents-body =
     The <ai>house AI</ai> at six levels, from novice to the unfair Seer, offline in any seat; people, of course; and in ranked play AI opponents, the house AI and Baylee's own AI, playing by the same rules and marked as AI on every leaderboard.
@@ -402,7 +404,7 @@ features-rules-body =
     Priority, the stack, layers, replacement effects, triggers and combat, by the Comprehensive Rules, with only legal moves offered and a payment window that stages lands before anything taps. Most of Magic's cards play exactly as printed, and <sets>the cards' page</sets> shows every set's state. Play with the mouse or entirely with the keyboard.
 features-ranked-title = Ranked play with Elo and seasons
 features-ranked-body =
-    One-on-one ranked duels in Standard, Baylee Highlander and Commander, an Elo for every player and every deck, ten placement games, leagues from Paper to Champion, seasons with public <ranked>leaderboards</ranked>, and a sleeve and playmat for every division you reach.
+    One-on-one ranked duels in Standard, European Highlander and Commander, an Elo for every player and every deck, ten placement games, leagues from Paper to Champion, seasons with public <ranked>leaderboards</ranked>, and a sleeve and playmat for every division you reach.
 features-modes-title = Challenges, the Tower and the Advent calendar
 features-modes-body =
     A new Daily and Weekly challenge for everyone with rankings and badges, the Tower, a roguelike run of Commander duels with items, potions and medals, and in December an Advent calendar of 24 puzzle duels with a sleeve or a playmat behind every door. <modes>More on the minigames</modes>.

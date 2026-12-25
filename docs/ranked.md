@@ -24,7 +24,7 @@ authorization before delivering the privately provisioned image.
 
 ## Play
 
-The native client enters Standard, Baylee Highlander or two-player Commander through its signed Central session. Each format has a player ladder and a deck ladder. The home gateway stays selected throughout a match. Personal contacts, private chat and the deck vault retain their Central account scope.
+The native client enters Standard, European Highlander or two-player Commander through its signed Central session. Each format has a player ladder and a deck ladder. The home gateway stays selected throughout a match. Personal contacts, private chat and the deck vault retain their Central account scope.
 
 ## Who can do what
 

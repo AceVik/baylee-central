@@ -458,7 +458,7 @@ pub const HIGHLANDER: Guide = Guide {
         Part {
             id: "rules",
             heading: words::highlander_rules_title,
-            body: Body::Plain(words::highlander_rules_body),
+            body: Body::Rich(words::highlander_rules_body),
         },
         Part {
             id: "not",
@@ -655,6 +655,11 @@ pub const FEATURES: Guide = Guide {
     ],
 };
 
+/// The rules and the ban list of European Highlander, on its council's own
+/// page. The Highlander guide links it once; Baylee has no connection to the
+/// council.
+const HIGHLANDER_COUNCIL: &str = "https://europeanhighlander.eu/rules/";
+
 /// Where a guide's tags lead: the site's own pages, in the reader's
 /// language. A tag no page answers is drawn as its text.
 pub fn link(lang: Lang, tag: &str) -> Option<String> {
@@ -675,6 +680,7 @@ pub fn link(lang: Lang, tag: &str) -> Option<String> {
         "linux" => Page::Linux,
         "host" => return Some(format!("{}#host", Page::Gateways.path(lang))),
         "source" => return Some(REPOSITORY.to_owned()),
+        "council" => return Some(HIGHLANDER_COUNCIL.to_owned()),
         "ranked" => Page::Ranked,
         "gateways" => Page::Gateways,
         "faq" => Page::Faq,
@@ -924,7 +930,7 @@ fn more(lang: Lang, here: Page) -> impl IntoView + use<> {
 
 #[cfg(test)]
 mod tests {
-    use super::{ALL, link};
+    use super::{ALL, HIGHLANDER_COUNCIL, link};
     use crate::words::Lang;
 
     #[test]
@@ -948,6 +954,10 @@ mod tests {
             assert!(href.starts_with("/de/"), "{tag}: {href}");
         }
         assert_eq!(link(Lang::En, "cards").as_deref(), Some("/en/cards"));
+        assert_eq!(
+            link(Lang::En, "council").as_deref(),
+            Some(HIGHLANDER_COUNCIL)
+        );
         assert_eq!(link(Lang::En, "b"), None);
     }
 

@@ -272,6 +272,17 @@
   color: var(--title);
 }
 
+/* the file for the visitor's own system, here and on the download page */
+.mine-tag {
+  padding: 0.15em 0.65em;
+  border-radius: var(--pill);
+  background: var(--gold);
+  color: var(--gold-ink);
+  font: 700 0.72rem var(--sans);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
 .dl-item .mine-tag {
   flex: none;
   align-self: center;
@@ -285,11 +296,12 @@
 /* an x86-64 build says which level it needs */
 .dl-level {
   margin-inline-start: 0;
-  padding: 0.04em 0.45em;
+  padding: 0.05em 0.5em;
   border: 1px solid var(--edge-soft);
   border-radius: 6px;
-  color: var(--ink-faint);
-  font: 600 0.66rem var(--mono);
+  color: var(--ink-soft);
+  font: 600 0.7rem var(--mono);
+  letter-spacing: 0;
 }
 
 /* the systems arrive one after the other as the menu opens */

@@ -42,24 +42,6 @@
   margin-block-start: var(--space-2);
 }
 
-.cards-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
-  gap: var(--space-4);
-  margin-block-start: var(--space-6);
-}
-
-/* equal columns, and a row that is not full stands in the middle */
-.grid-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 28rem));
-  justify-content: center;
-  gap: var(--space-4);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
 .facts {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
@@ -93,10 +75,6 @@
   .facts dd + dt {
     margin-block-start: var(--space-2);
   }
-}
-
-.cards-grid > .card {
-  container-type: inline-size;
 }
 
 .address {
@@ -297,16 +275,6 @@
 .error:empty,
 .meta[role="status"]:empty {
   display: none;
-}
-
-.empty-state {
-  margin-block: var(--space-5);
-  padding: var(--space-5);
-  border: var(--hairline) dashed var(--edge-soft);
-  border-radius: var(--radius-sm);
-  background: var(--bg-alt);
-  color: var(--ink-soft);
-  text-align: center;
 }
 
 /* ---- Forms --------------------------------------------------------------- */
@@ -752,13 +720,6 @@ h2.count {
   font-weight: 500;
 }
 
-/* a link that stands alone on its line: a 44 px target, the text as it was */
-.more-link {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--target);
-}
-
 /* ---- Standardized dialog close button ----------------------------------- */
 
 .dialog-close {
@@ -902,4 +863,35 @@ h2.count {
 
 .ok {
   color: var(--ok);
+}
+
+/* ---- The update offer, which `pwa.js` may show on any page ---------------- */
+
+.update {
+  position: fixed;
+  inset-inline: var(--gutter);
+  inset-block-end: calc(var(--dock-height) + var(--space-3));
+  z-index: 30;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  max-inline-size: 36rem;
+  margin-inline: auto;
+  padding: var(--space-3) var(--space-4);
+  border: var(--hairline) solid var(--edge);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--elevation-3);
+}
+
+.update p {
+  flex: 1 1 14rem;
+  margin: 0;
+}
+
+@media (min-width: 40rem) {
+  .update {
+    inset-block-end: var(--space-4);
+  }
 }
