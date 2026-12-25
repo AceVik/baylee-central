@@ -155,10 +155,11 @@ Since 25.12.2026 (owner) a single loss costs a person little. Only repeated loss
 - To an opponent rated **the same or higher** a loss costs at most 5 points.
 - To a **lower rated** one it depends on the player's level in the format: at most 5 points at level 0, 10 at level 1 and 15 at level 2. At level 3 it costs its full points, the streak of surprises included.
 - **The level** is counted anew for every game, from the player's last twelve games of the format within fourteen days, the oldest first. It begins at 0. A loss to a lower rated opponent raises it by one, up to 3. A win over one lowers it by one and does not clear it, because somebody rated too high wins now and then too. Draws and games against equal or higher rated opponents leave it. Lower or higher goes by the two Elos before the game, as the receipt keeps them.
-- **The deck** loses at most the same number of points in that game.
+- **The deck** has the same limit in that game, whatever it is rated itself.
+- **From Diamond on** (2,000) the relief fades, and from Master on (2,240) there is none. With `e` the player's public Elo before the game, a loss that costs `full` points by the rules above and `spared` by this section costs `spared + (full − spared) · (e − 2,000) / 240` in between. The deck's loss goes by the deck's own Elo in the same way, rounded to whole points, so a deck in Master loses in full also beside a pilot in Gold. What an edited deck still owes goes by its rating without the deduction, so a loss may shrink the deduction and never makes it larger. Both bounds are the leagues' own (`rules/ladder.rs`).
 - A loss never costs more than without the limits: repeated games, a deck's ten points to an Unranked one and the ten points while an AI's rating is new still count. A draw never costs more than the loss would.
 
-| Losses in a row, each to another opponent this far below | 1st | 2nd | 3rd | 4th | 5th |
+| Losses in a row below Diamond, each to another opponent this far below | 1st | 2nd | 3rd | 4th | 5th |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | 100 or 200 below, a person | 5 | 10 | 15 | 15 or 18 | 15 or 18 |
 | 300 below, a person | 5 | 10 | 15 | 24 | 24 |
@@ -168,7 +169,7 @@ The limits (`rules/spared.rs`) come last, on what the rules above have made of t
 
 The rule applies from the first match that settles after the deploy. Nothing settled is recalculated, but games settled before count for the level.
 
-**The price.** The points a loser is spared are new points, so ratings rise with every game people play. Between two people of the same Elo a game used to take from one what it gave the other; now the two gain 7 points together. The [study](ranked-placement-study.md#what-the-limits-on-a-loss-cost) has the figures.
+**The price, and why the relief ends.** The points a loser is spared are new points. Between two people of the same Elo a game used to take from one what it gave the other; below Diamond the two now gain 7 points together, so every even game would lift the whole ladder. That is why Master, Grandmaster and Champion are earned by the full rule: there an even game makes no points. The fade slows the rise and does not end it, because everybody below Master still brings new points in and ratings carry over from season to season. In the [study](ranked-placement-study.md#what-the-limits-on-a-loss-cost) a closed ladder that starts at 1,500 has a mean of 2,081 after 300 games each and of 2,377, past Master, after 1,000 (without the fade 2,173 and 3,663).
 
 ### Starts by example
 

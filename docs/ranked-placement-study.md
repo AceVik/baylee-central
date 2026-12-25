@@ -4,7 +4,7 @@
 
 *23.12.2026: a new deck starts at 1,750 since 22.12.2026 and counts as that to its opponent until its tenth result ([ranked play](ranked.md#what-a-deck-counts-and-where-it-starts)). The deck Elo of the first table, the full replacement in "Changes to a placed deck" and the 1,500 a first deck starts at describe the earlier rule; [the last study](#new-decks-under-the-rule-of-22-december-2026) has the present figures. The player figures came out identical when all studies ran again.*
 
-*25.12.2026: what a loss costs a person is limited since this day ([ranked play](ranked.md#what-a-loss-costs-a-person)). All studies but the [last](#what-the-limits-on-a-loss-cost) count every loss in full, as an AI player's still is.*
+*25.12.2026: what a loss costs a person below Master is limited since this day ([ranked play](ranked.md#what-a-loss-costs-a-person)). All studies but the [last](#what-the-limits-on-a-loss-cost) count every loss in full, as an AI player's still is.*
 
 On 22 November 2026 the production ranked rules processed 2,764,800 simulated victories and defeats across 27,648 new careers. The three tracks share these rules and keep separate records. Each of nine scenarios used six fixed seeds with 512 careers per seed. A career lasted 100 games at ten games per simulated day. The first deck started at 1500 Elo. The experiment supplied opponents directly and measured the rating and league decisions after each match.
 
@@ -92,21 +92,21 @@ The first table has the mean points a game of an established player who wins thi
 | 80% | +7.2 / +8.6 | +4.1 / +5.8 | +1.4 / +3.6 | −0.1 / +1.8 | −1.0 / +0.6 |
 | 90% | +9.6 / +10.3 | +6.5 / +7.5 | +3.8 / +5.0 | +1.9 / +2.9 | +0.7 / +1.6 |
 
-Against equals five points a loss and twelve a win break even at 29% of wins.
+Against equals five points a loss and twelve a win break even at 29% of wins. The table is for a player below Diamond. From there on the relief fades, and from Master on the first figure of each pair holds again.
 
-The second has the mean Elo of 200 careers above opponents who all stay at the same Elo, if the share of wins stays the same too:
+The second has the mean Elo of 200 careers above opponents who all stay at 1,500, if the share of wins stays the same too:
 
-| Share of wins | After 100 games | After 300 | After 1,000 |
-| ---: | ---: | ---: | ---: |
-| 50% | 5 / 73 | −5 / 65 | −5 / 65 |
-| 67% | 135 / 237 | 135 / 263 | 135 / 267 |
-| 80% | 245 / 331 | 277 / 408 | 275 / 424 |
-| 90% | 344 / 391 | 443 / 552 | 469 / 698 |
-| 95% | 397 / 422 | 561 / 630 | 718 / 949 |
+| Share of wins | After 100 games | After 300 | After 1,000 | After 3,000 |
+| ---: | ---: | ---: | ---: | ---: |
+| 50% | 5 / 73 | −5 / 65 | −5 / 65 | −2 / 69 |
+| 67% | 135 / 237 | 135 / 263 | 135 / 267 | 139 / 268 |
+| 80% | 245 / 331 | 277 / 407 | 275 / 424 | 279 / 427 |
+| 90% | 344 / 391 | 443 / 544 | 469 / 590 | 472 / 591 |
+| 95% | 397 / 422 | 561 / 615 | 718 / 754 | 796 / 808 |
 
-Up to 88% of wins there is a height at which a player stops, and a test holds that for up to 85%. From 89% on (before: 96%) somebody climbs without end however weak the opponents are, because even the most certain win is worth about half a point. Far above them that is a few tenths of a point a game.
+Up to 95% of wins there is a height at which a player stops, and a test holds that. From 96% on somebody climbs without end however weak the opponents are, because even the most certain win is worth about half a point. That was so before the limits; without the fade over Diamond it would begin at 89%.
 
-A person's deck keeps most of the 1,750 it starts with, because the limit goes by the pilots and not by the decks. Between equal pilots a loss costs it five points however far it stands above the other deck, so one that wins half its games settles about 230 above its opponents. Mean Elo of 1,000 new decks among placed ones at 1,500, before / since:
+A person's deck keeps most of the 1,750 it starts with, because the limit goes by the pilots and not by the decks. Between equal pilots a loss costs it five points however far it stands above the other deck (below Diamond), so one that wins half its games settles about 230 above its opponents. Mean Elo of 1,000 new decks among placed ones at 1,500, before / since:
 
 | Share of wins | After 10 games | After 100 | After 300 |
 | ---: | ---: | ---: | ---: |
@@ -115,16 +115,27 @@ A person's deck keeps most of the 1,750 it starts with, because the limit goes b
 | 50% | 1,647 / 1,762 | 1,506 / 1,743 | 1,497 / 1,732 |
 | 60% | 1,680 / 1,774 | 1,576 / 1,799 | 1,568 / 1,812 |
 
-What does rise without end is the ladder as a whole. Twenty closed ladders of 60 players each, true strengths spread by 210 Elo, everybody against somebody near; mean Elo of all players, who begin at 1,500:
+What rises is the ladder as a whole. Twenty closed ladders of 60 people each, true strengths around 1,500 and spread by 210 Elo, everybody against somebody near; mean Elo of all players, who begin at 1,500:
 
-| Ladder | After 100 games each | After 300 | After 1,000 |
-| --- | ---: | ---: | ---: |
-| People, before | 1,500 | 1,500 | 1,500 |
-| People, since | 1,743 | 2,173 | 3,663 |
-| People among as many AI players, since | 1,668 | 1,912 | 2,717 |
-| Those AI players, since | 1,586 | 1,806 | 2,585 |
+| Ladder | After 100 games each | After 300 | After 1,000 | After 3,000 |
+| --- | ---: | ---: | ---: | ---: |
+| People, before | 1,500 | 1,500 | 1,500 | 1,500 |
+| People, since | 1,743 | 2,081 | 2,377 | 2,544 |
+| People, if the relief did not fade | 1,743 | 2,173 | 3,663 | 7,918 |
+| People among as many AI players, since | 1,668 | 1,887 | 2,241 | 2,463 |
+| Those AI players, since | 1,586 | 1,794 | 2,211 | 2,451 |
+| People among AI players, if the relief did not fade | 1,668 | 1,912 | 2,717 | 5,017 |
 
-So a player who wins half their games against equals rises by about two points a game along with everybody else, and a league that begins at a fixed Elo becomes easier to reach the more is played. AI players rise too, because they win in full what a person no longer loses.
+The fade turns a steady climb into one that slows down, and it does not hold the average player below Master. Nobody from 2,240 on is spared anything, but every person below still brings new points in, and those above win them. Share of the people who are truly stronger than the average / truly weaker, and stand at or above the bound:
+
+| Ladder and bound, since | After 100 games each | After 300 | After 1,000 | After 3,000 |
+| --- | ---: | ---: | ---: | ---: |
+| People, Master (2,240) | 0% / 0% | 34% / 0% | 100% / 47% | 100% / 81% |
+| People, Champion (2,490) | 0% / 0% | 1% / 0% | 55% / 0% | 97% / 19% |
+| People among AI players, Master | 0% / 0% | 8% / 0% | 87% / 5% | 100% / 65% |
+| People among AI players, Champion | 0% / 0% | 0% / 0% | 20% / 0% | 83% / 4% |
+
+Before the limits hardly anybody reaches Master in these ladders and nobody Champion. Since then the bound of 2,490 takes real strength for some hundred games each: after 300 those above it have a true strength of about 2,020 in the ladder of people, after 1,000 of 1,740 and after 3,000 of 1,634. AI players rise too, because they win in full what a person no longer loses. A closed ladder in which everybody plays as much is the hard case; newcomers at 1,500 and people who play less are not in these figures.
 
 ## Replaying the study
 

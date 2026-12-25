@@ -125,9 +125,16 @@ fn a_deduction_never_grows_by_a_loss() {
                         let full = deck_after_match(deck, placed(against), gap, Outcome::SecondWin);
                         let next = deck_spared(deck, full, most);
                         assert!((0..=owed).contains(&next.owed), "{deck:?} {next:?}");
-                        assert!((0..=most).contains(&(deck.elo - next.elo)));
-                        let by = deck.strength() - next.strength();
-                        assert!((0..=most).contains(&by), "{deck:?} {next:?}");
+                        // No rating moves further than the limit below Diamond,
+                        // and none further than without one.
+                        for (at, next, full) in [
+                            (deck.elo, next.elo, full.elo),
+                            (deck.strength(), next.strength(), full.strength()),
+                        ] {
+                            let most = if at <= 2000 { most } else { at - full };
+                            assert!((0..=most).contains(&(at - next)), "{deck:?}");
+                            assert!(next >= full, "{deck:?}");
+                        }
                         assert_eq!(next.progress, full.progress);
                     }
                 }
@@ -150,6 +157,83 @@ fn a_deduction_never_grows_by_a_loss() {
         deck = deck_spared(deck, after, 5);
     }
     assert!(deck.owed < 20, "{deck:?}");
+}
+
+/// What a loss of `full` points costs a player and a deck at this Elo.
+fn costs(elo: i32, full: i32, most: i32) -> (f64, i32) {
+    let me = established(elo);
+    let after = Player {
+        score: me.score - f64::from(full),
+        ..me
+    };
+    let deck = placed(elo);
+    let lost = Deck {
+        elo: elo - full,
+        ..deck
+    };
+    (
+        me.score - spared(me, after, most).score,
+        deck.elo - deck_spared(deck, lost, most).elo,
+    )
+}
+
+#[test]
+fn the_relief_fades_over_diamond_and_ends_at_master() {
+    let league = |elo| rank(elo, PLACED_AFTER, i64::from(ELITE_AGE_DAYS), 0).league;
+    assert_eq!([1999, 2000, 2239, 2240].map(league), [6, 7, 7, 8]);
+    for (elo, share, deck) in [
+        (150, 0.0, 5),
+        (1999, 0.0, 5),
+        (2000, 0.0, 5),
+        (2060, 0.25, 8),
+        (2120, 0.5, 11),
+        (2239, 239.0 / 240.0, 17),
+        (2240, 1.0, 17),
+        (2700, 1.0, 17),
+    ] {
+        let (player, lost) = costs(elo, 17, 5);
+        near(player, 5.0 + 12.0 * share);
+        assert_eq!(lost, deck, "{elo}");
+        // One that costs less than the limit costs the same everywhere.
+        assert_eq!(costs(elo, 3, 5), (3.0, 3));
+    }
+    // The deck goes by its own Elo and a changed one's rating without the
+    // deduction by where it stands itself.
+    let deck = Deck {
+        owed: 240,
+        ..placed(2000)
+    };
+    let lost = Deck {
+        elo: 1983,
+        owed: 238,
+        ..deck
+    };
+    let next = deck_spared(deck, lost, 5);
+    assert_eq!((next.elo, next.strength()), (1995, 2221));
+}
+
+#[test]
+fn no_loss_gets_cheaper_as_the_rating_rises() {
+    for most in [5, 10, 15] {
+        for full in 0..=40 {
+            let mut before = (0.0, 0);
+            for elo in 1900..=2300 {
+                let now = costs(elo, full, most);
+                assert!(now.0 >= before.0 - EPSILON && now.1 >= before.1);
+                assert!(now.0 <= f64::from(full) + EPSILON && now.1 <= full);
+                before = now;
+            }
+        }
+    }
+    // The same for a deck among opponents who stay where they are.
+    for against in [placed(1500), placed(2100), placed(2500)] {
+        let lost = |elo| {
+            let deck = placed(elo);
+            let after = deck_after_match(deck, against, 0, Outcome::SecondWin);
+            elo - deck_spared(deck, after, 5).elo
+        };
+        assert!((200..2700).all(|elo| lost(elo) <= lost(elo + 1)));
+    }
 }
 
 /// No draw costs more than the loss would, whoever plays and whatever is
