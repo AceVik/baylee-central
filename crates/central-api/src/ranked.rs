@@ -20,7 +20,7 @@ pub type Id = [u8; 16];
 pub enum Format {
     /// Standard constructed.
     Standard,
-    /// Baylee Highlander.
+    /// European Highlander.
     Highlander,
     /// Two-seat Commander.
     Commander,

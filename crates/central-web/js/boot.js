@@ -302,14 +302,21 @@
         // is asked where it stands only when its band reaches that screen:
         // asking one further down would lay its band out at once, which on the
         // start page waits until the band comes near (`content-visibility`).
-        const fold = window.innerHeight + 80;
-        for (const part of document.querySelectorAll(".reveal, .band > .wrap > .eyebrow, .band > .wrap > h2, .share-bar")) {
-            const band = part.closest(".band");
-            if (band && band.getBoundingClientRect().top >= fold)
-                continue;
-            if (part.getBoundingClientRect().top < fold)
-                part.dataset.seen = "";
-        }
+        // The answer is read from the first frame's own layout, which a
+        // `ResizeObserver` sees before that frame is painted. Asked here, the
+        // page would be laid out once for this alone, before its first picture.
+        const standing = new ResizeObserver(() => {
+            standing.disconnect();
+            const fold = window.innerHeight + 80;
+            for (const part of document.querySelectorAll(".reveal, .band > .wrap > .eyebrow, .band > .wrap > h2, .share-bar")) {
+                const band = part.closest(".band");
+                if (band && band.getBoundingClientRect().top >= fold)
+                    continue;
+                if (part.getBoundingClientRect().top < fold)
+                    part.dataset.seen = "";
+            }
+        });
+        standing.observe(document.documentElement);
     };
     if (document.readyState === "loading")
         document.addEventListener("DOMContentLoaded", ready, { once: true });

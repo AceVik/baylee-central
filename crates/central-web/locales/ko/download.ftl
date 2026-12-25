@@ -1,6 +1,6 @@
 # Download button, dropdown, platforms, releases, and installation instructions.
 
-title-download = Baylee 다운로드 – 무료 MTG 팬 게임
+title-download = Baylee 무료 다운로드: Windows, macOS, Linux
 title-download-android = Baylee 다운로드 – Windows, macOS, Linux, Android(테스트)
 desc-download = 매직: 더 개더링 무료 팬 게임 Baylee를 Windows, macOS(Apple 칩), Linux용으로 내려받으세요. 체크섬·서명 제공.
 desc-download-android = 매직: 더 개더링 무료 팬 게임 Baylee를 Windows, macOS(Apple 칩), Linux용으로, 그리고 Android 테스트 버전으로 내려받으세요. 체크섬·서명 제공.

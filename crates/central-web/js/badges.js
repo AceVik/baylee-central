@@ -71,18 +71,9 @@ const UNIFORM_STRIDE_FLOATS = 64;
 const ATLAS_WIDTH = 1024;
 const ATLAS_MAX_HEIGHT = 2048;
 const MAX_SCRATCH_TEXTURES = 16;
-function rankUrls() {
-    const meta = document.querySelector('meta[name="baylee-ranks"]');
-    if (!meta)
-        return {};
-    try {
-        const parsed = JSON.parse(meta.getAttribute("content") || "{}");
-        return typeof parsed === "object" && parsed !== null ? parsed : {};
-    }
-    catch {
-        return {};
-    }
-}
+// Each rank picture's address in this build (`cargo xtask site` writes them
+// here), by its name under `assets/ranks/`.
+const RANK_URLS = /* the rank pictures */ {};
 export function assetKey(kind, tier, div, podium, track) {
     const t = Math.max(0, Math.min(11, Number(tier) || 0));
     if (t >= 11)
@@ -1345,7 +1336,7 @@ class BadgeEngine {
     ro;
     io;
     constructor() {
-        this.urls = rankUrls();
+        this.urls = RANK_URLS;
         this.reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
         this.ro =
             typeof ResizeObserver === "function"
@@ -1963,8 +1954,6 @@ class BadgeEngine {
             newlyVisible.push(canvas);
     }
     scan(root = document) {
-        if (root === document)
-            this.urls = rankUrls();
         const newVisible = [];
         for (const canvas of root.querySelectorAll("canvas[data-rank-kind]")) {
             this.registerRankCanvas(canvas, newVisible);

@@ -50,36 +50,35 @@ for (const lang of LANGS) {
   }
 }
 
-test("no page needs sideways scrolling from 320 to 2560 px, portrait or landscape", async ({ page }, info) => {
-  onlyDesktop(info, "sets its own window sizes, so the project's size is irrelevant");
-  // every size loads every page, and a page now fades into the next
-  test.slow();
-  for (const width of WIDTHS) {
-    for (const height of [width < 1024 ? 812 : 900, 360]) {
+// a test for each size of the window, so that each has its own time and they
+// run beside each other: a size loads every page
+for (const width of WIDTHS) {
+  for (const height of [width < 1024 ? 812 : 900, 360]) {
+    test(`no page needs sideways scrolling at ${width}×${height}`, async ({ page }, info) => {
+      onlyDesktop(info, "sets its own window size, so the project's size is irrelevant");
       await page.setViewportSize({ width, height });
       for (const slug of PAGES) {
         await page.goto(`/en/${slug}`);
         const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-        expect(wide, `${slug} at ${width}×${height}`).toBeLessThanOrEqual(0);
+        expect(wide, slug).toBeLessThanOrEqual(0);
       }
-    }
+    });
   }
-});
+}
 
-test("nor while signed in, where the bar names the account", async ({ page }, info) => {
-  onlyDesktop(info, "sets its own window sizes, so the project's size is irrelevant");
-  test.slow();
-  await page.addInitScript(() => localStorage.setItem("baylee-central-session", JSON.stringify({ expiresAt: 4_102_444_800 })));
-  for (const width of [375, 1440]) {
+for (const width of [375, 1440]) {
+  test(`nor while signed in at ${width} px, where the bar names the account`, async ({ page }, info) => {
+    onlyDesktop(info, "sets its own window size, so the project's size is irrelevant");
+    await page.addInitScript(() => localStorage.setItem("baylee-central-session", JSON.stringify({ expiresAt: 4_102_444_800 })));
     await page.setViewportSize({ width, height: width < 1024 ? 812 : 900 });
     for (const slug of ["", "download", "account", "account/chat"]) {
       await page.goto(`/en/${slug}`);
       await expect(page.locator("a.nav-account")).toHaveAttribute("href", "/en/account");
       const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-      expect(wide, `${slug} at ${width}`).toBeLessThanOrEqual(0);
+      expect(wide, slug).toBeLessThanOrEqual(0);
     }
-  }
-});
+  });
+}
 
 test("the skip link comes first and moves to the content", async ({ page }) => {
   await page.goto("/en/download");
@@ -308,15 +307,17 @@ test("a screenshot opens large, the arrows step, and Escape closes it", async ({
   await shots.nth(1).click();
   const viewer = page.locator("dialog#shot-viewer");
   await expect(viewer).toBeVisible();
-  await expect(viewer.locator("[data-shot-image]")).toHaveAttribute("src", /shot-game-log-1200/);
-  await expect(viewer.locator("[data-shot-caption] strong")).toHaveText("The game log");
+  // the first two places show whichever recordings the build has (shots.rs)
+  const still = async (place: number): Promise<string> => (await shots.nth(place).getAttribute("data-still")) ?? "";
+  const [first, second] = [await still(0), await still(1)];
+  expect(first).toMatch(/\/shot-[a-z-]+-1200\./);
+  expect(second).toMatch(/\/shot-(adventure|game-log)-1200\./);
+  await expect(viewer.locator("[data-shot-image]")).toHaveAttribute("src", second);
+  await expect(viewer.locator("[data-shot-caption] strong")).toHaveText(/^(Adventure:|The game log)$/);
   await page.keyboard.press("ArrowRight");
   await expect(viewer.locator("[data-shot-image]")).toHaveAttribute("src", /shot-table-ring-1200/);
   await viewer.locator('[data-shot-step="-1"]').click();
   await page.keyboard.press("ArrowLeft");
-  // the first place shows whichever recording of combat the build has (shots.rs)
-  const first = (await shots.first().getAttribute("data-still")) ?? "";
-  expect(first).toMatch(/\/shot-[a-z-]+-1200\./);
   await expect(viewer.locator("[data-shot-image]")).toHaveAttribute("src", first);
   expect(await axe(page)).toEqual([]);
   await page.keyboard.press("Escape");
@@ -339,21 +340,19 @@ test("a gateway's address is copied from its card, and the page says so", async 
   await expect(copy).toHaveText("Copy address");
 });
 
-test("the start page fetches no WebAssembly until its form comes near, then the form takes over", async ({ page }) => {
+test("the start page fetches no WebAssembly, however far it is read", async ({ page }) => {
   const wasm: string[] = [];
   page.on("request", (request) => {
     if (request.url().endsWith(".wasm")) wasm.push(request.url());
   });
-  await page.goto("/en/");
-  await page.waitForLoadState("load");
+  await page.goto("/en/", { waitUntil: "load" });
+  await page.locator("#trust").scrollIntoViewIfNeeded();
+  await page.locator("footer.foot").scrollIntoViewIfNeeded();
   await page.waitForTimeout(1200);
   expect(wasm).toEqual([]);
-  await page.locator("#contact").scrollIntoViewIfNeeded();
-  await expect(page.locator("html")).toHaveAttribute("data-islands", "ready", { timeout: 15_000 });
-  expect(wasm).toHaveLength(1);
-  // hydrated: an empty message is refused in place, nothing is sent
-  await page.locator("#contact button[type=submit]").click();
-  await expect(page.locator("#contact-error")).not.toBeEmpty();
+  // the form is a page of its own, one step from here
+  await page.locator('#trust a[href="/en/contact"]').click();
+  await expect(page.locator("#contact-message")).toBeVisible();
 });
 
 test("the gateway directory finds by name or address, narrows, sorts and lays out, and its address says what is shown", async ({ page }) => {
@@ -625,60 +624,56 @@ test("a recording's loop moves only without reduced motion; otherwise its still 
   for (const motion of ["no-preference", "reduce"] as const) {
     await page.emulateMedia({ reducedMotion: motion });
     await page.goto("/en/");
-    // (the news' get their source once they come near)
-    const loops = page.locator("picture:has(> source[media]), picture[data-movings]");
+    // (the gallery's get their source once they are in sight, the hero's
+    // once the page has loaded)
+    const loops = page.locator(".shot-open picture, .hero-shot picture[data-movings]");
     // the loops come from a Baylee checkout (BAYLEE_SRC); a build without them has none
     test.skip((await loops.count()) === 0, "built without Baylee's looping recordings");
     for (const picture of await loops.all()) {
       await picture.scrollIntoViewIfNeeded();
-      await expect(picture.locator("source")).toHaveCount(1);
-      // the AVIF loop is the first source, under its condition, the WebP poster the <img> after it
+      await expect(picture.locator("source[media]")).toHaveCount(1);
+      // the AVIF loop is the first source, under its condition, the poster after it
       const order = await picture.evaluate((node) =>
         Array.from(node.children).map((child) => `${child.tagName.toLowerCase()}:${child.getAttribute("type") ?? ""}:${child.getAttribute("media") ?? ""}`),
       );
-      expect(order).toEqual(["source:image/avif:(prefers-reduced-motion: no-preference)", "img::"]);
+      expect(order[0]).toBe("source:image/avif:(prefers-reduced-motion: no-preference)");
+      expect(order.at(-1)).toBe("img::");
       const image = picture.locator("img");
       await expect(image).toHaveJSProperty("complete", true);
       // a poster stands until its loop has arrived
-      await expect.poll(() => chosen(image), motion).toMatch(motion === "reduce" ? /\.webp$/ : /\.avif$/);
+      const poster = /\/shot-[a-z-]+-(still-(640|1200)\.[0-9a-f]+\.avif|(640|1200)\.[0-9a-f]+\.webp)$/;
+      if (motion === "reduce") await expect.poll(() => chosen(image), motion).toMatch(poster);
+      else await expect.poll(() => chosen(image), motion).toMatch(/\/shot-[a-z]+(-[a-z]+)?-(640|1200)\.[0-9a-f]+\.avif$/);
     }
   }
 });
 
-test("the news' loops are fetched only shortly before they come into view, and nothing shifts", async ({ page, browser }) => {
-  const asked: string[] = [];
-  page.on("request", (request) => {
-    if (request.url().endsWith(".avif")) asked.push(request.url());
-  });
-  await page.goto("/en/", { waitUntil: "networkidle" });
-  const loops = page.locator("#new picture[data-movings]");
-  test.skip((await loops.count()) === 0, "built without Baylee's looping recordings");
-  const boxes = () => loops.evaluateAll((all) => all.map((one) => one.getBoundingClientRect()).map((box) => ({ top: Math.round(box.top + scrollY), width: box.width, height: box.height })));
-  const before = await boxes();
-  const height = page.viewportSize()?.height ?? 0;
-  const names = await loops.evaluateAll((all) => all.map((one) => /shot-([a-z-]+)-640/.exec((one as HTMLElement).dataset.movings ?? "")?.[1] ?? ""));
-  const far = names.filter((_, at) => (before[at]?.top ?? 0) > height + 300);
-  // at least the last of them begins well below the first screen
-  expect(far).toContain(names.at(-1));
-  for (const name of far) expect(asked.filter((url) => url.includes(`shot-${name}-`)), name).toEqual([]);
-  for (const picture of await loops.all()) {
-    await picture.scrollIntoViewIfNeeded();
-    await expect.poll(() => chosen(picture.locator("img"))).toMatch(/\.avif$/);
-    await expect(picture.locator("img")).toHaveJSProperty("complete", true);
-  }
-  for (const name of names) expect(asked.filter((url) => url.includes(`shot-${name}-`)), name).toHaveLength(1);
-  expect(await boxes()).toEqual(before);
-
-  // without scripts the posters stand there
-  const context = await browser.newContext({ javaScriptEnabled: false });
-  const still = await context.newPage();
-  await still.goto("/en/");
-  for (const image of await still.locator("#new picture[data-movings] img").all()) {
-    await image.scrollIntoViewIfNeeded();
-    await expect(image).toHaveJSProperty("complete", true);
-    expect(await chosen(image)).toMatch(/\.webp$/);
-  }
+test("the first screen's picture is there without a script, and moves once the page has loaded", async ({ browser, page, isMobile }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false, viewport: page.viewportSize() });
+  const quiet = await context.newPage();
+  await quiet.goto("/en/");
+  const still = quiet.locator(".hero-shot img");
+  // the shot comes from a Baylee checkout (BAYLEE_SRC); a build without one has none
+  test.skip((await still.count()) === 0, "built without Baylee's recordings");
+  await expect(still).toHaveJSProperty("complete", true);
+  expect(await still.evaluate((image) => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  expect(await chosen(still)).toMatch(/\.webp$|-still-/);
   await context.close();
+  await page.goto("/en/");
+  const moving = page.locator(".hero-shot source[data-moving-source]");
+  await expect(moving).toHaveCount(1);
+  // a phone is offered the smaller recording alone
+  const widths = ((await moving.getAttribute("srcset")) ?? "").split(", ").map((file) => file.split(" ")[1]);
+  expect(widths).toEqual(isMobile ? ["640w"] : ["640w", "1200w"]);
+});
+
+test("what stands on the first screen does not wait to be revealed", async ({ page }) => {
+  await page.goto("/en/download");
+  await expect(page.locator("[data-seen]").first()).toBeAttached();
+  await page.goto("/en/");
+  // what lies further down keeps its entrance
+  await expect(page.locator("#trust .reveal").first()).toBeAttached();
+  await expect(page.locator("#trust [data-seen]")).toHaveCount(0);
 });
 
 test("the download page counts the client's downloads and folds every release until asked", async ({ page }) => {

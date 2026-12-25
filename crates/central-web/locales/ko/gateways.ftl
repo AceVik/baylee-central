@@ -1,8 +1,8 @@
 # Public gateway directory, self-hosting guide, FAQ, contact, reports, and donations.
 
 title-gateways = Baylee Gateways: 온라인 테이블 서버
-desc-gateways = Magic: The Gathering 온라인 테이블이 열리는 Baylee Gateway(서버)의 공개 목록과 직접 운영하는 방법을 안내해요.
-title-faq = Baylee FAQ: 무료 팬 게임, 커맨더, AI
+desc-gateways = 온라인 테이블이 열리는 Baylee Gateway(서버)의 공개 목록과 직접 운영하는 방법을 안내해요.
+title-faq = Baylee FAQ: 비용, 포맷, AI, 온라인 플레이, 계정
 desc-faq = Magic: The Gathering 무료 팬 게임 Baylee의 비용, 커맨더와 포맷, AI, 언어, 온라인 플레이, 계정, 데이터 안내예요.
 title-contact = 문의
 desc-contact = Baylee를 만든 사람에게 글을 보내거나 버그를 신고하세요.
@@ -31,7 +31,7 @@ faq-commander-a = 네. 커맨더 템플릿 테이블에는 2~8명이 생명 40�
 faq-ai-q = 컴퓨터와 대전할 수 있나요?
 faq-ai-a = 네, 오프라인에서 계정 없이도 가능해요. 하우스 AI는 초보부터 전문가까지 다섯 단계로 플레이하며, 듀얼이든 커맨더든 빈 자리를 맡아요. 직접 가진 키로 언어 모델을 자리에 앉힐 수도 있어요.
 faq-formats-q = 어떤 포맷을 플레이할 수 있나요?
-faq-formats-a = 자유 테이블에서는 원하는 덱을 혼자서든 친구와 함께든 쓸 수 있어요. 덱 빌더는 스탠더드, 파이오니어, 모던, 레거시, 빈티지, 파우퍼, 커맨더 같은 포맷의 공식 금지 목록으로 덱을 확인하고, 랭크전은 스탠더드, Baylee Highlander, 커맨더예요.
+faq-formats-a = 자유 테이블에서는 원하는 덱을 혼자서든 친구와 함께든 쓸 수 있어요. 덱 빌더는 스탠더드, 파이오니어, 모던, 레거시, 빈티지, 파우퍼, 커맨더 같은 포맷의 공식 금지 목록으로 덱을 확인하고, 랭크전은 스탠더드, European Highlander, 커맨더예요.
 faq-language-q = 게임은 어떤 언어를 지원하나요?
 faq-language-a = 게임 메뉴는 이 웹사이트와 같은 11개 언어를 지원해요. 모험 세계는 아직 독일어와 영어만 지원해요. Gateway에 카드 카탈로그가 있으면 카드는 최대 19개 언어로 읽을 수 있고, Magic이 인쇄되는 모든 언어가 포함돼요.
 faq-account-q = 계정이 필요한가요?

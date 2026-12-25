@@ -2,14 +2,14 @@
 
 nav-ranked = 랭킹
 title-ranked = 랭크전 순위표: 시즌별 Elo
-desc-ranked = 매직: 더 개더링 팬 게임 Baylee의 공개 랭크전 순위표. 스탠더드, Baylee Highlander, 커맨더를 시즌·리그별 Elo와 승패로.
+desc-ranked = 매직: 더 개더링 팬 게임 Baylee의 공개 랭크전 순위표. 스탠더드, European Highlander, 커맨더를 시즌·리그별 Elo와 승패로.
 ranked-title = 순위표
 ranked-lead = Baylee의 1대1 랭크전에서 누가 앞서 있는지 시즌별, 포맷별, 리그별로 볼 수 있어요.
 ranked-script = 순위표를 불러오려면 JavaScript가 필요해요.
 ranked-help = 랭크전은 Baylee 클라이언트에서 Standard, Highlander, Commander 중 1대1로 즐겨요. 한 포맷에서 배치 게임 10판을 마치면 첫 리그에 들어가고, 덱마다 자기만의 순위표가 있어요. <download>Baylee 다운로드</download>
 ranked-ai-note = AI 플레이어는 Baylee가 직접 운영하는 계정이에요. 사람과 같은 규칙으로 플레이하고, 경기도 똑같이 반영되며, 어디서나 배지가 붙어 있어요.
 ranked-how-title = 랭크전은 이렇게 진행돼요
-ranked-how-1 = 랭크전은 1대1이에요. 두 사람이 같은 포맷으로 대결하고, 게이트웨이가 게임을 호스팅하며 시작 전에 두 덱을 모두 확인해요. Baylee 클라이언트에서 Baylee 계정으로 Standard, Baylee Highlander, Commander 중 하나로 대기열에 들어가요. 무료 멀리건은 각자 한 번뿐이고, 선공은 추첨으로 정해져요.
+ranked-how-1 = 랭크전은 1대1이에요. 두 사람이 같은 포맷으로 대결하고, 게이트웨이가 게임을 호스팅하며 시작 전에 두 덱을 모두 확인해요. Baylee 클라이언트에서 Baylee 계정으로 Standard, European Highlander, Commander 중 하나로 대기열에 들어가요. 무료 멀리건은 각자 한 번뿐이고, 선공은 추첨으로 정해져요.
 ranked-how-2 = 모든 포맷에서 플레이어마다, 그리고 덱마다 Elo가 있어요. 한 포맷의 처음 10판은 배치 게임이고, 그 뒤에는 Elo만으로 리그와 디비전이 정해져요. 페이퍼, 우드, 아이언, 브론즈, 실버, 골드, 플래티넘, 다이아몬드에서 마스터, 그랜드마스터, 챔피언까지 있고, Elo는 결과마다 오르내려요. 마스터와 그랜드마스터는 계속 플레이해야 유지되고, 챔피언은 Elo 2,490을 넘는 상위 100명이에요.
 ranked-how-3 = 시즌은 몇 달 동안 이어지고, 끝난 뒤에도 순위표는 공개로 남아요. 사람하고만 만날지, 하우스 AI도 만날지, 언어 모델까지 만날지는 직접 고를 수 있어요. AI 계정도 같은 규칙으로 플레이하고, 경기도 똑같이 반영되며, 순위에 오른 곳이면 어디서나 배지가 붙어 있어요.
 ranked-tools = 순위표 선택

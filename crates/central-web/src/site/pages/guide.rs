@@ -10,7 +10,7 @@ use serde_json::json;
 
 use super::Built;
 use super::download::{reach, reach_link};
-use super::shots::{self, Arrives};
+use super::shots;
 use crate::data::CardStatus;
 use crate::format;
 use crate::rich::{icon, paragraphs, rich, rich_paragraphs};
@@ -458,7 +458,7 @@ pub const HIGHLANDER: Guide = Guide {
         Part {
             id: "rules",
             heading: words::highlander_rules_title,
-            body: Body::Plain(words::highlander_rules_body),
+            body: Body::Rich(words::highlander_rules_body),
         },
         Part {
             id: "not",
@@ -655,6 +655,11 @@ pub const FEATURES: Guide = Guide {
     ],
 };
 
+/// The rules and the ban list of European Highlander, on its council's own
+/// page. The Highlander guide links it once; Baylee has no connection to the
+/// council.
+const HIGHLANDER_COUNCIL: &str = "https://europeanhighlander.eu/rules/";
+
 /// Where a guide's tags lead: the site's own pages, in the reader's
 /// language. A tag no page answers is drawn as its text.
 pub fn link(lang: Lang, tag: &str) -> Option<String> {
@@ -675,6 +680,7 @@ pub fn link(lang: Lang, tag: &str) -> Option<String> {
         "linux" => Page::Linux,
         "host" => return Some(format!("{}#host", Page::Gateways.path(lang))),
         "source" => return Some(REPOSITORY.to_owned()),
+        "council" => return Some(HIGHLANDER_COUNCIL.to_owned()),
         "ranked" => Page::Ranked,
         "gateways" => Page::Gateways,
         "faq" => Page::Faq,
@@ -689,13 +695,13 @@ pub fn link(lang: Lang, tag: &str) -> Option<String> {
 pub const GUIDE_FIGURE_SIZES: &str = "(max-width: 800px) calc(100vw - 2rem), 46rem";
 
 /// The paintings of ours that stand under a part's heading: the Adventure
-/// world, the Tower and the ranked arena (the owner's yes to the game's art
+/// world, the Tower and the ranked table (the owner's yes to the game's art
 /// on the website, 18.12.2026).
 fn figure_of(page: Page, part: &str) -> Option<&'static super::Art> {
     match (page, part) {
         (Page::Features, "adventure") => Some(&super::SONNENHAIN),
         (Page::Features, "modes") | (Page::Minigames, "tower") => Some(&super::TOWER),
-        (Page::Features, "ranked") => Some(&super::ARENA),
+        (Page::Features, "ranked") => Some(&super::COLOSSEUM),
         _ => None,
     }
 }
@@ -721,7 +727,7 @@ fn recordings(cx: &Context<'_>, page: Page, part: &str) -> Vec<AnyView> {
             });
             view! {
                 <figure class="guide-figure">
-                    {shot.picture(cx.assets, lang, GUIDE_FIGURE_SIZES, Some("guide-shot"), Arrives::Lazily)}
+                    {shot.picture(cx.assets, lang, GUIDE_FIGURE_SIZES, Some("guide-shot"))}
                     {caption}
                 </figure>
             }
@@ -818,6 +824,8 @@ pub fn page(cx: &Context<'_>, guide: &Guide) -> Built {
         </article>
         {guide.cards.then(|| super::home::cards(lang, cx.data.cards.as_ref()))}
         {guide.sets.then(|| sets(lang, cx.data.cards.as_ref()))}
+        {(guide.page == Page::PlayVsAi).then(|| super::home::ai(lang))}
+        {(guide.page == Page::Technology).then(|| super::home::source(cx))}
         <div class="wrap reading prose guide">
             <section class="guide-part guide-questions" aria-labelledby="guide-questions">
                 <h2 id="guide-questions">{words::guide_questions(lang)}</h2>
@@ -922,7 +930,7 @@ fn more(lang: Lang, here: Page) -> impl IntoView + use<> {
 
 #[cfg(test)]
 mod tests {
-    use super::{ALL, link};
+    use super::{ALL, HIGHLANDER_COUNCIL, link};
     use crate::words::Lang;
 
     #[test]
@@ -946,6 +954,10 @@ mod tests {
             assert!(href.starts_with("/de/"), "{tag}: {href}");
         }
         assert_eq!(link(Lang::En, "cards").as_deref(), Some("/en/cards"));
+        assert_eq!(
+            link(Lang::En, "council").as_deref(),
+            Some(HIGHLANDER_COUNCIL)
+        );
         assert_eq!(link(Lang::En, "b"), None);
     }
 

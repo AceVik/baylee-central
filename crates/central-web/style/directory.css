@@ -1,0 +1,314 @@
+/* The directory page and the signed-in area's gateways: the list, the bar
+   that finds, narrows, sorts and lays out, and the shell lines for running
+   one's own. A gateway's card and the numbers: `gateways.css`. */
+
+/* ---- the directory --------------------------------------------------------- */
+
+.directory {
+  margin-top: var(--space-6);
+  text-align: start;
+}
+
+.dir-empty {
+  display: block;
+  margin: 0;
+  text-align: center;
+}
+
+/* finding one: the field, the order and the layout in a row; below it what
+   to show, and how many that leaves */
+.directory .dir-tools {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0 auto var(--space-4);
+  padding: var(--space-3);
+}
+
+.dir-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* from a tablet held wide on, the bar stays in sight under the page's own */
+@media (min-width: 860px) {
+  .directory .dir-tools {
+    position: sticky;
+    inset-block-start: calc(var(--top-h) + var(--space-2));
+    z-index: 5;
+    background:
+      linear-gradient(180deg, var(--sheen), transparent 5.5rem),
+      var(--panel-solid);
+  }
+}
+
+.dir-search {
+  position: relative;
+  flex: 1 1 16rem;
+}
+
+.dir-search-mark {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  color: var(--ink-soft);
+  pointer-events: none;
+  transition: color var(--dur) ease;
+}
+
+.dir-search:focus-within .dir-search-mark {
+  color: var(--gold);
+}
+
+.dir-search-mark .icon {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+
+.dir-search input {
+  width: 100%;
+  min-height: var(--target);
+  padding: 0.5em 4.4rem 0.5em 2.75rem;
+  border: 1px solid var(--field-edge);
+  border-radius: var(--pill);
+  background: var(--field-bg);
+  color: var(--ink);
+  font: 1rem var(--sans);
+  transition:
+    border-color var(--dur-fast) ease,
+    box-shadow var(--dur-fast) ease;
+}
+
+.dir-search input:focus-visible {
+  outline: 2px solid transparent;
+  border-color: var(--gold);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--gold) 35%, transparent);
+}
+
+/* the keys that lead here, shown while the field is empty and elsewhere */
+.dir-key {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-end: 0.8rem;
+  padding: 0.12rem 0.4rem;
+  border: 1px solid var(--edge-soft);
+  border-radius: 6px;
+  background: var(--kbd-bg);
+  color: var(--ink-soft);
+  font: 600 var(--text-xs) var(--sans);
+  pointer-events: none;
+  translate: 0 -50%;
+}
+
+.dir-search:focus-within .dir-key,
+.dir-search input:not(:placeholder-shown) ~ .dir-key {
+  display: none;
+}
+
+@media (hover: none) {
+  .dir-key {
+    display: none;
+  }
+
+  .dir-search input {
+    padding-inline-end: 1rem;
+  }
+}
+
+.dir-sort {
+  position: relative;
+  display: flex;
+  flex: 1 1 11rem;
+  align-items: center;
+}
+
+.dir-sort::after {
+  content: "";
+  position: absolute;
+  inset-inline-end: 1.05rem;
+  inset-block-start: 50%;
+  inline-size: 0.48rem;
+  block-size: 0.48rem;
+  border-inline-end: 2px solid var(--ink-soft);
+  border-block-end: 2px solid var(--ink-soft);
+  border-radius: 0 0 1px 0;
+  transform: translateY(-65%) rotate(45deg);
+  pointer-events: none;
+  transition: border-color var(--dur-fast) ease;
+}
+
+.dir-sort:hover::after,
+.dir-sort:focus-within::after {
+  border-color: var(--gold);
+}
+
+.dir-sort label {
+  position: absolute;
+  inset-inline-start: 0.85rem;
+  display: grid;
+  color: var(--ink-soft);
+  pointer-events: none;
+}
+
+.dir-sort label .icon {
+  width: 1rem;
+  height: 1rem;
+}
+
+.dir-sort select {
+  appearance: none;
+  -webkit-appearance: none;
+  inline-size: 100%;
+  min-height: var(--target);
+  padding-block: 0;
+  padding-inline: 2.4rem 2.35rem;
+  border: 1px solid var(--field-edge);
+  border-radius: var(--pill);
+  background: var(--field-bg);
+  color: var(--ink);
+  font: 600 var(--text-sm) var(--sans);
+  cursor: pointer;
+  transition:
+    border-color var(--dur-fast) ease,
+    box-shadow var(--dur-fast) ease;
+}
+
+.dir-sort select:hover {
+  border-color: var(--gold);
+}
+
+.dir-sort select:focus-visible {
+  outline: 2px solid transparent;
+  outline-offset: 0;
+  border-color: var(--gold);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--gold) 35%, transparent);
+}
+
+@media (min-width: 600px) {
+  .dir-sort {
+    flex: 0 1 auto;
+  }
+}
+
+/* cards or a list: only where the list has the room for its rows */
+.dir-view {
+  display: none;
+  gap: var(--space-1);
+}
+
+@media (min-width: 1100px) {
+  .dir-view {
+    display: flex;
+  }
+}
+
+.dir-view .round-btn[aria-pressed="true"] {
+  border-color: var(--gold);
+  background: var(--gold);
+  color: var(--gold-ink);
+}
+
+.dir-narrow {
+  justify-content: space-between;
+}
+
+.dir-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.dir-chips .chip-btn[aria-pressed="true"] .dot {
+  background: var(--gold-ink);
+  box-shadow: none;
+}
+
+.dir-count {
+  display: block;
+  flex: 1 1 auto;
+  margin: 0;
+  padding-inline: var(--space-2);
+  color: var(--ink-soft);
+  font-family: var(--sans);
+  text-align: end;
+}
+
+/* on a phone the chips are two and two, each as wide as the other */
+@media (max-width: 599.98px) {
+  .dir-chips {
+    display: grid;
+    flex: 1 1 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dir-chips .chip-btn {
+    justify-content: center;
+    padding-inline: var(--space-2);
+    font-size: var(--text-sm);
+    line-height: 1.15;
+    text-align: center;
+  }
+
+  .dir-count {
+    flex-basis: 100%;
+    text-align: center;
+  }
+}
+
+/* nothing found: what was asked for shows nothing, and the way back */
+.dir-none {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  max-inline-size: 30rem;
+  margin: var(--space-5) auto 0;
+  padding: var(--space-6) var(--space-5);
+  color: var(--ink-soft);
+  text-align: center;
+}
+
+.dir-none > .icon {
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
+  color: var(--ink-faint);
+}
+
+.dir-none p {
+  margin: 0;
+}
+
+.dir-failure {
+  max-width: 36rem;
+  margin: var(--space-4) auto 0;
+  padding: var(--space-5);
+  text-align: center;
+}
+
+/* ---- the shell lines -------------------------------------------------------- */
+
+pre.code {
+  max-width: 100%;
+  margin: 0 0 1em;
+  padding: 1.1em 1.2em;
+  overflow-x: auto;
+  border: 1px solid var(--edge-soft);
+  border-radius: 14px;
+  background: var(--code-bg);
+  box-shadow: var(--shadow);
+  color: var(--code-ink);
+  font-size: 0.78rem;
+  line-height: 1.6;
+}
+
+pre.code code {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 1em;
+  white-space: pre;
+}

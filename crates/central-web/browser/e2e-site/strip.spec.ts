@@ -1,7 +1,8 @@
 // The strip under the bar (docs/proposals/frontend-rewrite.md §18): Baylee
 // in numbers (five groups: gateways, players, games, accounts, page views,
 // each a label over its figures), nothing of GitHub's, and its cells in
-// even, centred rows for every count the server can write, at every width.
+// one even, centred line for every count the server can write, at every
+// width: on a phone the first three groups, the others beside the gateways.
 import { expect, test, type Page } from "@playwright/test";
 
 import { axe, onlyDesktop, targets } from "./check.ts";
@@ -20,6 +21,8 @@ const WIDTHS = [320, 375, 599, 600, 768, 1024, 1099, 1100, 1440, 2560];
  */
 const ORDER = ["gateways", "players", "games", "accounts", "views"];
 const OPTIONAL = ["players", "games", "accounts", "views"];
+/** The groups a phone shows beside the gateways instead. */
+const LATER = ["accounts", "views"];
 /** Every set of silent groups the server can write: twelve. */
 const SILENCES = [...Array(16).keys()]
   .map((bits) => OPTIONAL.filter((_, at) => ((bits >> at) & 1) === 1))
@@ -56,7 +59,7 @@ async function layout(page: Page): Promise<{ rows: Row[]; width: number; cut: st
     const list = document.querySelector<HTMLElement>(".strip-list");
     if (!list) throw new Error("no strip");
     const box = list.getBoundingClientRect();
-    const cells = [...list.querySelectorAll<HTMLElement>(".strip-cell")].map((cell) => ({
+    const cells = [...list.querySelectorAll<HTMLElement>(".strip-cell")].filter((cell) => cell.getClientRects().length > 0).map((cell) => ({
       cell,
       rect: cell.getBoundingClientRect(),
     }));
@@ -99,8 +102,7 @@ function faults(count: number, { rows, cut, scroll }: Awaited<ReturnType<typeof 
   const found: string[] = [...cut];
   const counts = rows.map((row) => row.cells);
   if (counts.reduce((a, b) => a + b, 0) !== count) found.push(`${counts.join("+")} cells, not ${count}`);
-  if (Math.max(...counts) - Math.min(...counts) > 1) found.push(`lines of ${counts.join(", ")}`);
-  if (count > 1 && counts.includes(1)) found.push(`a cell alone on a line: ${counts.join(", ")}`);
+  if (counts.length !== 1) found.push(`lines of ${counts.join(", ")}`);
   for (const row of rows) {
     if (Math.abs(row.left - row.right) > 1.5) found.push(`a line of ${row.cells} off centre: ${row.left.toFixed(1)} | ${row.right.toFixed(1)}`);
     if (row.gaps.length > 0 && Math.max(...row.gaps) - Math.min(...row.gaps) > 1) found.push(`gaps of ${row.gaps.map((g) => g.toFixed(1)).join(", ")}`);
@@ -164,6 +166,22 @@ test("in German the strip is named and counts as German does", async ({ page }) 
   await expect(cells.nth(4).locator(".strip-fig")).toHaveText("48.213 Aufrufe");
 });
 
+test("a phone reads the accounts and the page views beside the gateways, a desktop under the bar", async ({ page }, info) => {
+  onlyDesktop(info, "sets its own window sizes, so the project's size is irrelevant");
+  for (const path of ["/en/", "/en/gateways"]) {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(path);
+    const rest = page.locator("dl.strip-rest");
+    await expect(rest).toBeVisible();
+    await expect(rest.locator(".strip-label")).toHaveText(["Accounts", "Views"]);
+    await expect(rest.locator(".strip-sum")).toHaveText("Σ1,234 in total");
+    await expect(page.locator(".strip .is-later").first()).toBeHidden();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(rest).toBeHidden();
+    await expect(page.locator(".strip .is-later").first()).toBeVisible();
+  }
+});
+
 for (const lang of ["en", "de"]) {
   test(`${lang}: the strip's lines are even and centred for every set of silent sources, at every width`, async ({ page }, info) => {
     onlyDesktop(info, "sets its own window sizes, so the project's size is irrelevant");
@@ -175,7 +193,9 @@ for (const lang of ["en", "de"]) {
       for (const gone of SILENCES) {
         const count = await silence(page, gone);
         const silent = gone.length === 0 ? "none silent" : `${gone.join(", ")} silent`;
-        for (const fault of faults(count, await layout(page))) problems.push(`${width}px, ${silent}: ${fault}`);
+        // a phone leaves the accounts and the page views to the gateways' section
+        const later = width < 600 ? LATER.filter((group) => !gone.includes(group)).length : 0;
+        for (const fault of faults(count - later, await layout(page))) problems.push(`${width}px, ${silent}: ${fault}`);
       }
     }
     expect(problems).toEqual([]);

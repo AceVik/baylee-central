@@ -166,6 +166,7 @@ fn directory(cx: &Context<'_>) -> impl IntoView + use<> {
     view! {
         <div class="directory">
             {gateway_totals(lang, all)}
+            {crate::site::strip::rest(cx)}
             {tools}
             <div class="dir-none glass" hidden=true data-no-match="">
                 {icon(icons::SEARCH)}

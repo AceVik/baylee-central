@@ -577,10 +577,11 @@ async fn android_is_offered_with_the_release_that_has_it() {
         let card = format!("href=\"/{code}/download#android-arm64\"");
         assert_eq!(
             count(&home, &card),
-            2,
-            "{code}: the menu and the line below"
+            3,
+            "{code}: the menu, the line below and what is new"
         );
         assert!(home.contains(words::dl_android_link(lang)));
+        assert!(home.contains(words::new_android_title(lang)));
         let (_, _, page) = get(&app, &format!("/{code}/download"), &[]).await;
         assert!(page.contains("id=\"android-arm64\""), "{code}");
         assert!(page.contains(apk) && page.contains(hint), "{code}");
@@ -1850,18 +1851,20 @@ async fn the_figures_are_shown_only_while_a_source_reports_them() {
     // the strip adds up what the four reporting gateways say, each group
     // a short label and its figures, each figure its glyph and number with
     // its name for a screen reader
-    for (label, figures) in [
-        ("Spieler", &["44", "34", "9"][..]),
-        ("Partien", &["12", "4"][..]),
-        ("Konten", &["1.180", "54"][..]),
-        ("Aufrufe", &["48.213"][..]),
+    // (the last two stand beside the gateways too, for a phone, whose strip
+    // leaves them out)
+    for (label, figures, times) in [
+        ("Spieler", &["44", "34", "9"][..], 1),
+        ("Partien", &["12", "4"][..], 1),
+        ("Konten", &["1.180", "54"][..], 2),
+        ("Aufrufe", &["48.213"][..], 2),
     ] {
         assert_eq!(
             count(
                 &home,
                 &format!("<span class=\"strip-label\">{label}</span>")
             ),
-            1,
+            times,
             "{label}"
         );
         for figure in figures {
@@ -1870,7 +1873,7 @@ async fn the_figures_are_shown_only_while_a_source_reports_them() {
                     &home,
                     &format!("<span>{figure}</span><span class=\"visually-hidden\">")
                 ),
-                1,
+                times,
                 "{label}: {figure}"
             );
         }
@@ -1881,7 +1884,7 @@ async fn the_figures_are_shown_only_while_a_source_reports_them() {
             &home,
             "Σ</span>1.234<span class=\"visually-hidden\"> insgesamt</span>"
         ),
-        1
+        2
     );
     // the gateways online, of all that are listed
     assert_eq!(
@@ -1970,7 +1973,19 @@ async fn the_strip_has_a_cell_for_each_reported_group_and_nothing_of_github() {
             + usize::from(live)
             + usize::from(counted)
             + usize::from(views);
-        assert_eq!(count(strip, "class=\"strip-cell\""), cells, "{silent:04b}");
+        assert_eq!(count(strip, "class=\"strip-cell"), cells, "{silent:04b}");
+        // what a phone's one line leaves out stands beside the gateways
+        let later = usize::from(counted) + usize::from(views);
+        assert_eq!(count(strip, "class=\"strip-cell is-later\""), later);
+        assert_eq!(
+            count(&home, "class=\"strip-cell is-later\""),
+            2 * later,
+            "{silent:04b}"
+        );
+        assert_eq!(
+            count(&home, "class=\"strip-list strip-rest\""),
+            usize::from(later > 0)
+        );
         assert!(
             strip.contains(&format!("data-count=\"{cells}\"")),
             "{silent:04b}"
@@ -2035,7 +2050,7 @@ async fn page_views_are_shown_and_told_only_where_they_are_counted() {
             &home,
             "<span class=\"strip-label\">Aufrufe</span></dt><dd translate=\"no\" class=\"num\"><span class=\"strip-fig\">"
         ),
-        1
+        2
     );
     assert!(home.contains("<span>48.213</span><span class=\"visually-hidden\"> Aufrufe</span>"));
     assert!(home.contains("Seitenaufrufe seit 1. November 2026"));
@@ -2045,7 +2060,7 @@ async fn page_views_are_shown_and_told_only_where_they_are_counted() {
             &english,
             "<span class=\"strip-label\">Views</span></dt><dd translate=\"no\" class=\"num\"><span class=\"strip-fig\">"
         ),
-        1
+        2
     );
     let (_, _, privacy) = get(&counted, "/de/privacy", &[]).await;
     assert_eq!(count(&privacy, "id=\"views\""), 1);
@@ -2901,7 +2916,7 @@ async fn the_start_page_asks_once_and_leads_to_the_donation_page() {
         let (_, _, home) = get(&app, &format!("/{}/", lang.code()), &[]).await;
         assert_eq!(count(&home, "id=\"support\""), 1, "{lang:?}");
         let at = |id: &str| home.find(&format!("id=\"{id}\"")).expect("a section");
-        assert!(at("source") < at("support"), "{lang:?}");
+        assert!(at("trust") < at("support"), "{lang:?}");
         let (_, band) = home.split_at(at("support"));
         let band = band.split_once("</section>").expect("its end").0;
         assert_eq!(
@@ -2961,8 +2976,8 @@ async fn a_title_names_the_site_and_the_footer_is_one_landmark() {
         ),
         (
             "/en/download",
-            "Download Baylee: free MTG fan game for Windows, macOS &amp; Linux",
-            "Download Baylee: free MTG fan game for Windows, macOS &amp; Linux",
+            "Download Baylee free for Windows, macOS and Linux",
+            "Download Baylee free for Windows, macOS and Linux",
         ),
         // the account area names the site itself, and so its title stays
         ("/en/account", "Overview – Baylee", "Overview – Baylee"),
@@ -3190,7 +3205,8 @@ async fn the_player_profile_page_renders_with_clean_url() {
         let (status, _, html) = get(&app, path, &[]).await;
         assert_eq!(status, StatusCode::OK, "{path}");
         assert!(html.contains("class=\"nav-progress\""), "{path}");
-        assert!(html.contains("name=\"baylee-ranks\""), "{path}");
+        // the renderer of badges and frames comes with this page
+        assert!(html.contains("src=\"/assets/badges."), "{path}");
         assert!(html.contains("PlayerProfile"), "{path}");
         assert!(!html.contains("(Quellcode einsehbar)"), "{path}");
     }
@@ -3308,7 +3324,7 @@ async fn every_page_leads_home_and_the_start_page_is_the_answer() {
         .split_once("<loc>https://baylee.app/en/</loc>")
         .expect("the start page in the sitemap");
     let entry = entry.split_once("</url>").expect("its end").0;
-    assert!(entry.contains("<lastmod>2026-12-20</lastmod>"), "{entry}");
+    assert!(entry.contains("<lastmod>2026-12-25</lastmod>"), "{entry}");
     // the start page is indexed and not refused to any crawler
     let (status, headers, html) = get(&app, "/en/", &[]).await;
     assert_eq!(status, StatusCode::OK);

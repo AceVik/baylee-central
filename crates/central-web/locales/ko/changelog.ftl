@@ -3,7 +3,7 @@
 
 foot-changelog = 변경 내역(영어)
 title-changelog = Baylee 변경 내역: 릴리스마다 달라진 점
-desc-changelog = 매직: 더 개더링 무료 팬 게임 Baylee의 릴리스별 변경 사항: 새 카드, 수정, 새 기능을 모았어요.
+desc-changelog = Baylee의 릴리스별 변경 사항: 새 카드, 수정, 새 기능을 릴리스마다 모았어요.
 changelog-crumb = 변경 내역
 changelog-eyebrow = 릴리스
 changelog-title = 변경 내역

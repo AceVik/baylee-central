@@ -1,0 +1,154 @@
+/* The start page's cards (`home.rs`, `Way`): what Baylee does, what is new,
+   what to know. One shape everywhere: a sign with a title, a few words, and
+   where they lead, at the card's foot so that a row's links stand in line.
+   Three in a row; what is new has two with a painting over four of words.
+   Two in a row on a tablet, one on a phone. */
+
+/* a sheen slides across a card as the pointer arrives */
+.ways > li {
+  isolation: isolate;
+  overflow: hidden;
+}
+
+.ways > li::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(105deg, transparent 30%, rgb(227 192 126 / 0.09) 50%, transparent 70%);
+  transform: translateX(-110%);
+  transition: transform 0.9s var(--ease);
+  pointer-events: none;
+}
+
+.ways > li:hover::after {
+  transform: translateX(110%);
+}
+
+.ways > li:hover {
+  border-color: var(--gold);
+  box-shadow: var(--shadow-lift);
+}
+
+.ways {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ways > li {
+  display: flex;
+  flex-direction: column;
+}
+
+.ways.is-news {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.ways.is-news > .has-art {
+  grid-column: span 2;
+}
+
+/* three cards of words under the two pictures, until a release has Android's
+   package: a third of the row each */
+@media (min-width: 1100px) {
+  .ways.is-news.is-odd {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .ways.is-news.is-odd > li {
+    grid-column: span 2;
+  }
+
+  .ways.is-news.is-odd > .has-art {
+    grid-column: span 3;
+  }
+}
+
+.way-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-5) var(--space-5) var(--space-3);
+}
+
+.way-body h3 {
+  margin: 0;
+  color: var(--title);
+  font: 600 1.14rem/1.24 var(--serif);
+}
+
+.way-body p {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.95rem;
+  line-height: 1.55;
+}
+
+.way-body .way-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-4);
+  margin-top: auto;
+  font-family: var(--sans);
+  font-weight: 600;
+}
+
+.way-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: var(--target);
+}
+
+.way-links .icon {
+  width: 1rem;
+  height: 1rem;
+}
+
+.way-art {
+  display: block;
+  border-bottom: 1px solid var(--edge-soft);
+}
+
+.way-art img {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  aspect-ratio: 16 / 8;
+  object-fit: cover;
+}
+
+/* the icon of the card under the pointer takes the gold light */
+.ways > li:hover .feat-icon {
+  border-color: var(--gold);
+  color: var(--gold);
+  box-shadow: 0 0 1.1rem -0.2rem color-mix(in srgb, var(--gold) 55%, transparent);
+}
+
+@media (max-width: 1099.98px) {
+  .ways,
+  .ways.is-news {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ways.is-news > .has-art {
+    grid-column: auto;
+  }
+
+  /* an odd one out takes the whole row instead of leaving a hole */
+  .ways > li:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 600px) {
+  .ways,
+  .ways.is-news {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

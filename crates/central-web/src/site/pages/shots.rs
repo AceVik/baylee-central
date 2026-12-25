@@ -12,7 +12,8 @@
 //! The rules hold for every place alike: the WebP is the poster, the AVIF
 //! may be a loop and is offered only to a reader who has not asked for less
 //! motion ([`LOOP_MEDIA`]), the box is held by width and height, a picture
-//! below the first screen is fetched once it comes near ([`Arrives`]), and
+//! below the first screen is fetched once it comes near, the
+//! one on it stands still at once and moves later ([`Shot::first`]), and
 //! one that shows card images has their credit beside it, whole, at one scale and with
 //! nothing of ours on it (Baylee's `docs/legal.md` §3).
 
@@ -55,14 +56,8 @@ pub const DUEL_STILL: Shot = Shot {
 pub const LOG: Shot = shot("game-log", words::shot_log_alt, true);
 /// Four seats around the battlefield.
 pub const RING: Shot = shot("table-ring", words::shot_ring_alt, true);
-/// The lobby.
-pub const LOBBY: Shot = shot("lobby", words::shot_lobby_alt, false);
-/// A hosted room.
-pub const ROOM: Shot = shot("room", words::shot_room_alt, false);
 /// The deck builder.
 pub const DECK_BUILDER: Shot = shot("deck-builder", words::shot_builder_alt, true);
-/// Ranked play: two players line up.
-pub const RANKED: Shot = shot("ranked", words::shot_ranked_alt, false);
 /// Sleeves and playmats, in designs made for the recording.
 pub const SLEEVES: Shot = Shot {
     note: Some(words::shot_sleeves_note),
@@ -91,12 +86,10 @@ pub const HERO: Place = &[&TABLE, &DUEL_STILL];
 pub type Framed = &'static [(&'static Shot, fn(Lang) -> Vec<words::Piece>)];
 
 /// The start page's gallery, "Inside the game".
-pub const GALLERY: [Framed; 6] = [
+pub const GALLERY: [Framed; 4] = [
     &[(&COMBAT, words::shot_combat), (&DUEL, words::shot_duel)],
-    &[(&LOG, words::shot_log)],
+    &[(&ADVENTURE, words::shot_adventure), (&LOG, words::shot_log)],
     &[(&RING, words::shot_ring)],
-    &[(&RANKED, words::shot_ranked), (&LOBBY, words::shot_lobby)],
-    &[(&ROOM, words::shot_room)],
     &[(&DECK_BUILDER, words::shot_builder)],
 ];
 
@@ -106,9 +99,9 @@ pub const GALLERY: [Framed; 6] = [
 #[must_use]
 pub fn features(part: &str) -> &'static [Place] {
     match part {
-        "table" => &[&[&COMBAT, &DUEL], &[&SLEEVES]],
+        "table" => &[&[&COMBAT, &DUEL], &[&ENTRANCE], &[&SLEEVES]],
+        "rules" => &[&[&LOG]],
         "decks" => &[&[&DECK_BUILDER]],
-        "ranked" => &[&[&RANKED]],
         _ => &[],
     }
 }
@@ -141,15 +134,50 @@ impl Shot {
             .all(|width| assets.has(&self.poster(*width)))
     }
 
-    /// The picture: the AVIF at both widths where the build has them, then
-    /// the poster at both; `arrives` says when they are fetched.
+    /// The picture of the first screen: its still at once and before the
+    /// rest, so that it waits for neither a script nor the recording. The
+    /// still is Baylee's poster, before it an AVIF still
+    /// (`shot-<name>-still`) where the build has one. The recording, several
+    /// times its size, is named for `home.js`, which asks for it once the
+    /// page has loaded.
+    pub fn first(&self, assets: &Assets, lang: Lang, sizes: &'static str) -> impl IntoView + use<> {
+        let both = |file: &dyn Fn(u32) -> String| {
+            let made = [640, 1200].iter().all(|width| assets.has(&file(*width)));
+            made.then(|| {
+                format!(
+                    "{} 640w, {} 1200w",
+                    assets.url(&file(640)),
+                    assets.url(&file(1200))
+                )
+            })
+        };
+        let name = self.name;
+        let still = both(&|width| format!("media/shot-{name}-still-{width}.avif"));
+        let moving = both(&|width| self.avif(width)).filter(|_| self.still.is_none());
+        view! {
+            <picture data-movings=moving data-sizes=sizes>
+                {still.map(|set| view! { <source type="image/avif" srcset=set sizes=sizes /> })}
+                <img
+                    src=assets.url(&self.poster(1200))
+                    srcset=both(&|width| self.poster(width))
+                    sizes=sizes
+                    width="1200"
+                    height="703"
+                    alt=(self.alt)(lang)
+                    fetchpriority="high"
+                />
+            </picture>
+        }
+    }
+
+    /// The picture further down: the AVIF at both widths where the build has
+    /// them, then the poster at both.
     pub fn picture(
         &self,
         assets: &Assets,
         lang: Lang,
         sizes: &'static str,
         class: Option<&'static str>,
-        arrives: Arrives,
     ) -> impl IntoView + use<> {
         let set = |file: &dyn Fn(u32) -> String| {
             format!(
@@ -161,22 +189,14 @@ impl Shot {
         let moving = [640, 1200]
             .iter()
             .all(|width| assets.has(&self.avif(*width)));
-        let movings = moving.then(|| set(&|width| self.avif(width)));
-        // a still of its own is offered whatever motion a reader asked for,
-        // and weighs too little to wait for
-        let waits = arrives == Arrives::Near && self.still.is_none();
-        let (offered, waiting) = if waits {
-            (None, movings)
-        } else {
-            (movings, None)
-        };
+        // a still of its own is offered whatever motion a reader asked for
+        let offered = moving.then(|| set(&|width| self.avif(width)));
         let avif = offered.map(|set| {
             let media = self.still.is_none().then_some(LOOP_MEDIA);
             view! { <source type="image/avif" media=media srcset=set sizes=sizes /> }
         });
-        let first = arrives == Arrives::First;
         view! {
-            <picture class=class data-movings=waiting>
+            <picture class=class>
                 {avif}
                 <img
                     src=assets.url(&self.poster(1200))
@@ -185,29 +205,12 @@ impl Shot {
                     width="1200"
                     height="703"
                     alt=(self.alt)(lang)
-                    loading=(!first).then_some("lazy")
-                    fetchpriority=first.then_some("low")
+                    loading="lazy"
                     decoding="async"
                 />
             </picture>
         }
     }
-}
-
-/// When a recording's files are fetched.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Arrives {
-    /// With the page: the one on the first screen, asked for after the
-    /// painting but not lazily.
-    First,
-    /// When the browser's own lazy loading asks for it, which may be more
-    /// than a screen ahead.
-    Lazily,
-    /// The poster lazily, the loop only shortly before it comes into view:
-    /// its files stand in `data-movings`, and `home.ts` offers them then.
-    /// For a page most readers do not read to its end; without the script
-    /// the poster stays.
-    Near,
 }
 
 /// What stands at `place` in this build, if anything does.

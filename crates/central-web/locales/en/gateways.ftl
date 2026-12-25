@@ -1,8 +1,8 @@
 # Public gateway directory, self-hosting guide, FAQ, contact, reports, and donations.
 
 title-gateways = Baylee gateways: the servers for online tables
-desc-gateways = The public directory of Baylee gateways, the servers where online tables of Magic: The Gathering live, with who is playing right now, and how to run your own.
-title-faq = Baylee FAQ: the free fan game, Commander, AI, accounts
+desc-gateways = The public directory of Baylee gateways, the servers that host online tables, with who is playing right now, and how to run your own.
+title-faq = Baylee FAQ: cost, formats, AI, online play, accounts
 desc-faq = Answers about Baylee, the free fan game for Magic: The Gathering: what it costs, Commander and formats, the AI, the languages, online play, accounts and your data.
 title-contact = Contact
 desc-contact = Write to the person behind Baylee, or report a bug.
@@ -31,7 +31,7 @@ faq-commander-a = Yes. A table with the Commander template seats 2 to 8 players 
 faq-ai-q = Can I play against the computer?
 faq-ai-a = Yes, offline and without an account: the house AI plays at five levels, from novice to expert, and takes any empty seat, in a duel as in Commander. You can also seat a language model on your own key.
 faq-formats-q = Which formats can I play?
-faq-formats-a = At a casual table, any deck you like, alone or with friends. The deck builder checks a deck against the official ban lists of formats such as Standard, Pioneer, Modern, Legacy, Vintage, Pauper and Commander, and ranked play has Standard, Baylee Highlander and Commander.
+faq-formats-a = At a casual table, any deck you like, alone or with friends. The deck builder checks a deck against the official ban lists of formats such as Standard, Pioneer, Modern, Legacy, Vintage, Pauper and Commander, and ranked play has Standard, European Highlander and Commander.
 faq-language-q = Which languages does the game speak?
 faq-language-a = The game's menus are in eleven languages, the same as this website's; the Adventure world speaks German and English so far. Cards can be read in up to 19 languages, Magic's own printed languages among them, when the gateway has the card catalog.
 faq-account-q = Do I need an account?

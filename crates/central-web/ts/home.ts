@@ -149,7 +149,7 @@ function ended(runs: readonly Animation[]): Promise<boolean> {
 }
 
 // Each of them once, shortly before it comes into view.
-function onceNear(elements: Iterable<HTMLElement>, act: (element: HTMLElement) => void): void {
+function onceNear(elements: Iterable<HTMLElement>, act: (element: HTMLElement) => void, reach = "300px 0px"): void {
   if (typeof IntersectionObserver !== "function") {
     for (const element of elements) act(element);
     return;
@@ -162,9 +162,31 @@ function onceNear(elements: Iterable<HTMLElement>, act: (element: HTMLElement) =
         if (entry.target instanceof HTMLElement) act(entry.target);
       }
     },
-    { rootMargin: "300px 0px" },
+    { rootMargin: reach },
   );
   for (const element of elements) near.observe(element);
+}
+
+// Of a recording's two widths a phone's picture takes the smaller.
+function recording(element: HTMLElement): string {
+  const both = element.dataset.movings ?? "";
+  return matchMedia("(max-width: 600px)").matches ? (both.split(", ")[0] ?? "") : both;
+}
+
+/** A gallery's tile gets its picture: the still. */
+function drawStill(button: HTMLElement): void {
+  if (button.querySelector("picture")) return;
+  const picture = document.createElement("picture");
+  const image = document.createElement("img");
+  image.width = 1200;
+  image.height = 703;
+  image.alt = button.dataset.alt ?? "";
+  image.decoding = "async";
+  image.sizes = button.dataset.sizes ?? "";
+  image.srcset = button.dataset.stills ?? "";
+  image.src = button.dataset.still ?? "";
+  picture.append(image);
+  button.prepend(picture);
 }
 
 function page(): void {
@@ -786,39 +808,30 @@ function page(): void {
     source.srcset = srcset;
   };
 
-  const draw = (button: HTMLElement): void => {
-    if (button.querySelector("picture")) return;
-    const picture = document.createElement("picture");
-    const image = document.createElement("img");
-    image.width = 1200;
-    image.height = 703;
-    image.alt = button.dataset.alt ?? "";
-    image.decoding = "async";
-    image.sizes = button.dataset.sizes ?? "";
-    image.srcset = button.dataset.stills ?? "";
-    image.src = button.dataset.still ?? "";
-    picture.append(image);
-    animate(picture, button.dataset.movings ?? "", button.dataset.sizes ?? "");
-    button.prepend(picture);
+  // The table beside the heading stands still from the first paint
+  // (`Shot::first`) and moves once the page has all it needs.
+  const table = document.querySelector<HTMLElement>(".hero-shot picture[data-movings]");
+  if (table) {
+    const move = (): void => {
+      const image = table.querySelector("img");
+      if (image) image.fetchPriority = "low";
+      animate(table, recording(table), table.dataset.sizes ?? "");
+    };
+    if (document.readyState === "complete") move();
+    else window.addEventListener("load", move, { once: true });
+  }
+
+  // The still comes first, once its tile is near; the recording, several
+  // times its size, when the tile is in sight. Opened large, a phone gets
+  // the larger one too.
+  const play = (button: HTMLElement): void => {
+    drawStill(button);
+    const picture = button.querySelector("picture");
+    if (picture) animate(picture, recording(button), button.dataset.sizes ?? "");
   };
 
-  onceNear(document.querySelectorAll<HTMLElement>("button.shot-open[data-stills]"), draw);
-
-  // A picture whose loop waits (the news): its poster is in the page, and
-  // stands until the loop is there. One that is still on its way comes first,
-  // so that a jump to the news shows it rather than an empty frame.
-  onceNear(document.querySelectorAll<HTMLElement>("picture[data-movings]"), (picture) => {
-    const image = picture.querySelector("img");
-    if (!image) return;
-    const move = (): void => {
-      if (!picture.querySelector("source")) animate(picture, picture.dataset.movings ?? "", image.sizes);
-    };
-    if (image.complete) {
-      move();
-      return;
-    }
-    for (const kind of ["load", "error"] as const) image.addEventListener(kind, move, { once: true });
-  });
+  onceNear(document.querySelectorAll<HTMLElement>("button.shot-open[data-stills]"), drawStill);
+  onceNear(document.querySelectorAll<HTMLElement>("button.shot-open[data-movings]"), play, "-60px 0px");
 
   const shotViewer = document.getElementById("shot-viewer");
 
@@ -827,6 +840,9 @@ function page(): void {
     const picture = shotViewer.querySelector("[data-shot-picture]");
     const image = shotViewer.querySelector("[data-shot-image]");
     const words = shotViewer.querySelector("[data-shot-caption]");
+    // the picture for a browser without script; here `show` names it, and a
+    // closed viewer loads none
+    image?.removeAttribute("src");
     let at = 0;
     const show = (to: number): void => {
       at = (to + shots.length) % shots.length;

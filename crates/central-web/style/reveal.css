@@ -1,0 +1,58 @@
+/* Cards that brighten as they come into view, on any page. */
+
+/* ---- as they come into view ------------------------------------------------
+   Driven by the scroll itself (no script, nothing waits): a card rises and
+   brightens while it enters, the ones beside it a beat later; the share of
+   playable cards fills. What starts on screen is already there. */
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .reveal {
+      animation: reveal linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 60%;
+    }
+
+    .stagger > .reveal:nth-child(3n + 2) {
+      animation-range: entry 6% entry 66%;
+    }
+
+    .stagger > .reveal:nth-child(3n) {
+      animation-range: entry 12% entry 72%;
+    }
+
+    .band > .wrap > .eyebrow,
+    .band > .wrap > h2 {
+      animation: reveal linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 100%;
+    }
+
+    .share-bar {
+      animation: fill linear both;
+      animation-timeline: view();
+      animation-range: entry 20% cover 45%;
+    }
+
+    /* what was on screen as the page opened (boot.js) */
+    .reveal[data-seen],
+    .band > .wrap > :is(.eyebrow, h2)[data-seen],
+    .share-bar[data-seen] {
+      animation: none;
+    }
+  }
+}
+
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(1.6rem);
+  }
+}
+
+@keyframes fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+

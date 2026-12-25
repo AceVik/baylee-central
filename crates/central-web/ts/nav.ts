@@ -97,7 +97,14 @@ const warm = (target: EventTarget | null, wait: number): void => {
   warming = window.setTimeout(() => void fetched(url), wait);
 };
 
-const sheet = (doc: Document): string => doc.querySelector('link[rel="stylesheet"]')?.getAttribute("href") ?? "";
+// A page's style sheets in their order: the site's own, which every page
+// has, and those of the page's own parts (`Page::sheets`).
+const sheets = (doc: Document): HTMLLinkElement[] => [
+  ...doc.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]'),
+];
+const address = (link: HTMLLinkElement): string => link.getAttribute("href") ?? "";
+const sheet = (doc: Document): string => sheets(doc).map(address)[0] ?? "";
+const SHEET = /^\/assets\/[A-Za-z0-9._-]+\.css$/;
 const modules = (doc: Document): string[] =>
   [...doc.querySelectorAll('script[type="module"][src]')].map((script) => script.getAttribute("src") ?? "");
 const islands = (doc: Document): string => modules(doc).find((src) => /islands\.[^/]*js$/.test(src)) ?? "";
@@ -107,6 +114,38 @@ function fits(doc: Document): boolean {
   if (sheet(doc) !== sheet(document)) return false;
   const [mine, theirs] = [islands(document), islands(doc)];
   return mine === "" || theirs === "" || mine === theirs;
+}
+
+// The next page's own style sheets, each at its place in the order, before
+// that page is shown: its first frame is styled. False when one of them is
+// not the site's or does not come; the page is then loaded as a document.
+async function dress(doc: Document): Promise<boolean> {
+  const coming: Promise<boolean>[] = [];
+  let before: Element | null = null;
+  for (const theirs of sheets(doc)) {
+    const href = address(theirs);
+    if (!SHEET.test(href)) return false;
+    let mine = sheets(document).find((link) => address(link) === href);
+    if (!mine) {
+      mine = document.createElement("link");
+      mine.rel = "stylesheet";
+      mine.integrity = theirs.integrity;
+      mine.setAttribute("href", href);
+      if (before) before.after(mine);
+      else document.head.append(mine);
+    }
+    if (!mine.sheet) {
+      const link = mine;
+      coming.push(
+        new Promise((done) => {
+          link.addEventListener("load", () => done(true), { once: true });
+          link.addEventListener("error", () => done(false), { once: true });
+        }),
+      );
+    }
+    before = mine;
+  }
+  return (await Promise.all(coming)).every(Boolean);
 }
 
 let shown = key(location);
@@ -139,8 +178,23 @@ function stay(next: DocumentFragment): void {
   }
 }
 
+// One of the site's module scripts, by its address and integrity value.
+function start(src: string, integrity: string): void {
+  try {
+    const mine = document.createElement("script");
+    mine.type = "module";
+    mine.integrity = integrity;
+    mine.src = vouch(src);
+    document.head.append(mine);
+  } catch {
+    // not one of the site's scripts: the page stands without it
+  }
+}
+
 function place(doc: Document): void {
   document.dispatchEvent(new Event("baylee:leave"));
+  const worn = new Set(sheets(doc).map(address));
+  for (const old of sheets(document)) if (!worn.has(address(old))) old.remove();
   document.title = doc.title;
   for (const old of document.head.querySelectorAll(`${OWN},${DATA}`)) old.remove();
   for (const fresh of doc.head.querySelectorAll(OWN)) document.head.append(document.importNode(fresh, true));
@@ -155,17 +209,28 @@ function place(doc: Document): void {
   const have = new Set(modules(document));
   for (const script of doc.querySelectorAll('script[type="module"][src]')) {
     const src = script.getAttribute("src") ?? "";
-    if (have.has(src)) continue;
-    try {
-      const mine = document.createElement("script");
-      mine.type = "module";
-      mine.integrity = script.getAttribute("integrity") ?? "";
-      mine.src = vouch(src);
-      document.head.append(mine);
-    } catch {
-      // not one of the site's scripts: the page stands without it
-    }
+    if (!have.has(src)) start(src, script.getAttribute("integrity") ?? "");
   }
+}
+
+// The renderer of badges and frames is by far the largest script, and most
+// pages show neither. It comes with the first canvas that asks for it: an
+// island may draw one on any page (the bar's picture of a ranked player).
+const RANKS = "canvas[data-rank-kind], canvas[data-card-finish]";
+function badges(): boolean {
+  if (modules(document).some((src) => /\/badges\.[^/]*js$/.test(src))) return true;
+  const told = document.querySelector('meta[name="baylee-badges"]')?.getAttribute("content") ?? "";
+  const [src, integrity] = told.split(" ");
+  if (!src) return true;
+  if (!document.querySelector(RANKS)) return false;
+  start(src, integrity ?? "");
+  return true;
+}
+if (!badges()) {
+  const waiting = new MutationObserver(() => {
+    if (badges()) waiting.disconnect();
+  });
+  waiting.observe(root, { childList: true, subtree: true });
 }
 
 // Whether somebody on this page still has something typed that would go with
@@ -190,11 +255,12 @@ async function go(url: URL, { push, top }: { push: boolean; top?: number }): Pro
   if (mine !== turn) return;
   delete root.dataset.loading;
   held.delete(key(url));
-  if (!page || !fits(page.doc)) {
+  if (!page || !fits(page.doc) || !(await dress(page.doc))) {
     if (push) location.assign(url.href);
     else location.reload();
     return;
   }
+  if (mine !== turn) return;
   const landed = page.url;
   landed.hash = url.hash;
   const apply = (): void => {

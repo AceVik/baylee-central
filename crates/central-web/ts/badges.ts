@@ -80,16 +80,9 @@ const ATLAS_WIDTH = 1024;
 const ATLAS_MAX_HEIGHT = 2048;
 const MAX_SCRATCH_TEXTURES = 16;
 
-function rankUrls(): Record<string, string> {
-  const meta = document.querySelector('meta[name="baylee-ranks"]');
-  if (!meta) return {};
-  try {
-    const parsed = JSON.parse(meta.getAttribute("content") || "{}") as unknown;
-    return typeof parsed === "object" && parsed !== null ? (parsed as Record<string, string>) : {};
-  } catch {
-    return {};
-  }
-}
+// Each rank picture's address in this build (`cargo xtask site` writes them
+// here), by its name under `assets/ranks/`.
+const RANK_URLS: Record<string, string> = /* the rank pictures */ {};
 
 export function assetKey(
   kind: string | undefined,
@@ -1509,7 +1502,7 @@ class BadgeEngine {
   readonly io: IntersectionObserver | null;
 
   constructor() {
-    this.urls = rankUrls();
+    this.urls = RANK_URLS;
     this.reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
 
     this.ro =
@@ -2148,7 +2141,6 @@ class BadgeEngine {
   }
 
   scan(root: Document | Element = document): void {
-    if (root === document) this.urls = rankUrls();
     const newVisible: HTMLCanvasElement[] = [];
     for (const canvas of root.querySelectorAll<HTMLCanvasElement>("canvas[data-rank-kind]")) {
       this.registerRankCanvas(canvas, newVisible);

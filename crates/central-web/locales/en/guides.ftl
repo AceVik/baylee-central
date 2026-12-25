@@ -43,7 +43,7 @@ commander-limits-title = What is not there yet
 commander-limits-body =
     Baylee is in open beta, and it says so plainly. Most of Magic's cards play exactly as printed, but not every one yet: the start page shows <cards>how many the newest release knows</cards>. Brawl, Oathbreaker and Planechase are not built. The full version runs on Windows, macOS and Linux; the <download>download page</download> shows what else there is.
 commander-q1 = Is Commander free in Baylee?
-commander-a1 = Yes. Baylee is free and stays free: no paywall, no packs, no advertising. You do not collect cards either; the deck builder offers every card Baylee can play.
+commander-a1 = Yes. Baylee is free and stays free: no paywall, no packs to buy, no advertising. You do not collect cards either; the deck builder offers every card Baylee can play.
 commander-q2 = Can I play Commander against the computer, offline?
 commander-a2 = Yes. Choose "Play offline", create a table with the Commander template and give the empty seats to the house AI. You need neither an account nor an internet connection.
 commander-q3 = How many players fit at a Commander table?
@@ -99,11 +99,11 @@ vsai-q4-a = Yes. Any seat of a Commander table, from two to eight players, can t
 
 ## /formats
 title-formats = Commander, Standard, Highlander and more: the formats in Baylee
-desc-formats = Which Magic: The Gathering formats you can play in Baylee: Commander, Standard, Baylee Highlander and casual tables, with legality checks for Modern, Pauper and more.
+desc-formats = Which Magic: The Gathering formats you can play in Baylee: Commander, Standard, European Highlander and casual tables, with legality checks for Modern, Pauper and more.
 formats-crumb = Formats
 formats-eyebrow = Formats
 formats-title = Every format Baylee plays
-formats-lead = Play any deck at a casual table, Commander for two to eight players, or the three ranked formats: Standard, Baylee Highlander and Commander. The deck builder checks a deck against the format you name before you sit down.
+formats-lead = Play any deck at a casual table, Commander for two to eight players, or the three ranked formats: Standard, European Highlander and Commander. The deck builder checks a deck against the format you name before you sit down.
 formats-casual-title = Casual tables: any deck, your house rules
 formats-casual-body =
     A table starts from a template and the host adjusts it: <b>Commander</b> with 40 life, a <b>duel</b> with 20, or <b>Mixed</b>, where decks of different formats meet. From two to eight seats, free-for-all or in teams, a starting life from 1 to 999 for everyone or for one seat, from none to seven free mulligans, and up to 32 permanents a seat starts with, for a handicap or a house rule.
@@ -115,30 +115,30 @@ formats-commander-body =
 formats-standard-title = Standard: 60 cards, four copies
 formats-standard-body =
     A Standard deck has at least 60 cards, no more than four copies of a card except basic lands, and up to 15 cards in the sideboard, all of them legal in Standard as the official list says today. At 20 life it plays at a duel table, and in ranked play Standard is one of the three formats.
-formats-highlander-title = Baylee Highlander: 100 cards, Vintage's card pool
+formats-highlander-title = European Highlander: at least 100 cards, no sideboard
 formats-highlander-body =
-    Baylee Highlander is a singleton format of its own: exactly 100 cards in the main deck, up to 15 in the sideboard, one copy of each card except basic lands across both, and the card pool of Vintage, with its banned and restricted cards, at 20 life. It is not the European or the Canadian Highlander with their points lists: it is Commander's singleton spirit for a duel, without a commander and without colour identity.
+    European Highlander is a singleton format for duels: at least 100 cards in the main deck, no sideboard, one copy of each card except basic lands, and Vintage's card pool with a ban list of its own, at 20 life. It is Commander's singleton spirit for a duel, without a commander and without colour identity, and unlike Canadian Highlander it has no points list. When the format's council changes the ban list, Baylee follows by itself.
 formats-more-title = Modern, Pioneer, Pauper and more in the deck builder
 formats-more-body =
     The deck builder checks a deck against the official ban lists of many more formats: Pioneer, Modern, Legacy, Vintage, Pauper, Premodern, Old School, Penny Dreadful, Historic, Timeless, Gladiator, Alchemy, Duel Commander and others. Their decks play at a casual table with the template that fits, a duel at 20 life for most of them.
 
-    Some formats' special rules are not checked yet: the rarity of a Pauper Commander's commander, for one. Brawl, Oathbreaker and Tiny Leaders are not built as formats, and there is no draft or sealed.
+    Some formats' special rules are not checked yet: the rarity of a Pauper Commander's commander, for one. Brawl, Oathbreaker and Tiny Leaders are not built as formats, and there is no sealed.
 formats-ranked-title = Ranked: three formats, Elo and seasons
 formats-ranked-body =
-    In <ranked>ranked play</ranked> two people meet in Standard, Baylee Highlander or Commander. The gateway checks both decks when you queue and again when the game starts, every card has to be fully playable, every player has exactly one free mulligan, and who starts is drawn by lot. Every player and every deck has an Elo; after ten placement games the Elo decides the league and the division, and the seasons, a few months each, have public leaderboards. You choose whether you also meet the house AI or language models, and their accounts are marked as AI.
+    In <ranked>ranked play</ranked> two people meet in Standard, European Highlander or Commander. The gateway checks both decks when you queue and again when the game starts, every card has to be fully playable, every player has exactly one free mulligan, and who starts is drawn by lot. Every player and every deck has an Elo; after ten placement games the Elo decides the league and the division, and the seasons, a few months each, have public leaderboards. You choose whether you also meet the house AI or language models, and their accounts are marked as AI.
 formats-q1 = Can I play Modern or Pioneer in Baylee?
-formats-a1 = Yes, at a casual table: build the deck, let the deck builder check it against the format's ban list, and play a duel at 20 life. Ranked play has Standard, Baylee Highlander and Commander only.
-formats-q2 = What is Baylee Highlander?
-formats-a2 = A singleton duel format: exactly 100 cards, one copy of each except basic lands, a sideboard of up to 15, the card pool of Vintage and 20 life. No commander and no points list.
+formats-a1 = Yes, at a casual table: build the deck, let the deck builder check it against the format's ban list, and play a duel at 20 life. Ranked play has Standard, European Highlander and Commander only.
+formats-q2 = What is European Highlander?
+formats-a2 = A singleton duel format: at least 100 cards, one copy of each except basic lands, no sideboard, the card pool of Vintage with a ban list of its own, and 20 life. No commander and no points list.
 formats-q3 = Are there draft or sealed events?
-formats-a3 = No. Baylee is for constructed decks; there are no packs to open.
+formats-a3 = Booster draft, yes: choose a set whose cards all play in Baylee, or packs dealt from every playable card, and draft with friends or strangers. A private round has a password, and the house picks for anyone who is away. There is no sealed yet.
 
 ## /rules
-title-rules = How Baylee's MTG rules engine works: stack, layers, combat
-desc-rules = Baylee's rules engine follows Magic: The Gathering's Comprehensive Rules: priority, the stack, layers, triggers and combat, checked at every step. Free and open source.
-rules-crumb = Rules engine
-rules-eyebrow = The rules engine
-rules-title = How Baylee's rules engine works
+title-rules = The stack, layers and combat in Baylee, explained
+desc-rules = Priority, the stack, layers, triggered abilities and combat: what Baylee checks at every step of a game, where it still falls short and how many cards play.
+rules-crumb = Stack, layers and combat
+rules-eyebrow = The rules in detail
+rules-title = The stack, layers and combat, step by step
 rules-lead = Baylee knows the rules, so your table does not have to argue about them. At every moment it works out exactly what each player may do, and the table offers that and nothing else.
 rules-what-title = What the engine keeps track of
 rules-what-body =
@@ -213,7 +213,7 @@ sets-how-title = How a card gets into Baylee
 sets-how-body =
     Every card's rules text is written in the engine's own card language and checked against the printed card. A card counts as <b>implemented</b> when every one of its rules works and is tested by hand, and as <b>generated</b> when Baylee's generator wrote it from the rules text and every sentence of it was read, but no test of its own exists yet; both play as printed. A <b>partly implemented</b> card is playable, but one of its abilities or an edge case is still missing.
 
-    Cards about ante, dexterity or subgames will never be built, and a set counts as complete when every other card of it plays. The <rules>rules engine's guide</rules> tells what the engine does with them.
+    Cards about ante, dexterity or subgames will never be built, and a set counts as complete when every other card of it plays. The guide to <rules>the stack, layers and combat</rules> tells what the engine does with them.
 sets-missing-title = A card you need is missing?
 sets-missing-body =
     Most sets grow with every release, and a release comes every few days. If a card of your deck is missing or plays wrong, press F8 in the game or open an issue on <source>GitHub</source>: the report tells which card, and the next release often has it. In the <deckbuilder>deck builder</deckbuilder>, <code>is:playable</code> finds the cards that play today.
@@ -233,8 +233,8 @@ sets-q3 = How often do more cards arrive?
 sets-q3-a = With almost every release, every few days. The client updates itself, so new cards arrive without downloading anything by hand.
 
 ## /linux
-title-linux = Linux: a native, free fan game for Magic: The Gathering
-desc-linux = Play Magic: The Gathering on Linux with Baylee: a native client for x86-64 and ARM64 as AppImage, .deb or archive, offline against the AI or online. Free and open source.
+title-linux = Play MTG on Linux: a native client, no Wine
+desc-linux = Baylee runs natively on Linux, on x86-64 and ARM64, as an AppImage, a .deb or an archive: offline against the AI or online. Free and open source.
 linux-crumb = Linux
 linux-eyebrow = Linux
 linux-title = Baylee on Linux, natively
@@ -287,28 +287,30 @@ standard-q3 = Can I play ranked Standard?
 standard-q3-a = Yes, with a free Baylee account: one-on-one duels with an Elo for you and for your deck, seasons and public leaderboards.
 
 ## /highlander
-title-highlander = Baylee Highlander: 100-card singleton duels
-desc-highlander = Baylee Highlander is a singleton duel format for Magic: The Gathering: 100 different cards, the card pool of Vintage, 20 life, ranked or against the AI. Free in Baylee.
+title-highlander = European Highlander: singleton duels, 100+ cards
+desc-highlander = European Highlander in Baylee: singleton duels for Magic: The Gathering with at least 100 cards, no sideboard, a ban list of its own and 20 life, ranked or against the AI. Free.
 highlander-crumb = Highlander
-highlander-eyebrow = Baylee Highlander
-highlander-title = Baylee Highlander: 100 cards, one of each
-highlander-lead = Baylee Highlander takes the singleton deck players love from Commander and puts it into a duel: 100 cards, one copy of each, the whole card pool of Vintage, and no commander. Every game plays differently, and every card can show up.
+highlander-eyebrow = European Highlander
+highlander-title = European Highlander: 100 cards or more, one of each
+highlander-lead = European Highlander takes the singleton deck players love from Commander and puts it into a duel: at least 100 cards, one copy of each, the card pool of Vintage with a ban list of its own, and no commander. Every game plays differently.
 highlander-rules-title = The rules of the format
 highlander-rules-body =
-    Exactly 100 cards in the main deck and up to 15 in the sideboard, with only one copy of each card across both, basic lands excepted. Every card must be legal in Vintage, with Vintage's banned and restricted cards, and both players start at 20 life. There is no commander and so no colour identity: a deck may play any colours it can pay for.
-highlander-not-title = Not the European or Canadian Highlander
+    At least 100 cards in the main deck and no sideboard. One copy of each card, except basic lands and cards that allow more themselves. The card pool is Vintage's, with a ban list of the format's own: a card that Vintage only restricts is allowed like any other, unless that list names it. Both players start at 20 life. There is no commander and so no colour identity: a deck may play any colours it can pay for.
+
+    The rules and the ban list are the work of the format's council, which publishes them on <council>its rules page</council>. Baylee follows that list: a gateway reads it once a day, and what the council changes applies by itself to ranked play, to tables and in the deck builder. Baylee has no connection to the council.
+highlander-not-title = European, not Canadian: no points list
 highlander-not-body =
-    Highlander formats played in shops often limit the strongest cards with a points list. Baylee Highlander has no points: what Vintage allows, it allows. It is a format of its own, made for Baylee's ranked duels, and named so that nobody confuses it with the others.
+    Highlander formats share one idea, a single copy of each card, and differ in how they hold the strongest cards back. Canadian Highlander gives those cards points, and a deck may hold only so many. European Highlander has no points list: a card is banned or it is allowed, whatever else is in the deck.
 highlander-ranked-title = Ranked Highlander
 highlander-ranked-body =
-    In <ranked>ranked play</ranked> Baylee Highlander has its own ladders, for players and for decks, beside Standard and Commander. The gateway checks both decks when you queue and again when the game starts; your Elo after ten placement games decides your league, and the season's leaderboards are public.
+    In <ranked>ranked play</ranked> European Highlander has its own ladders, for players and for decks, beside Standard and Commander. The gateway checks both decks when you queue and again when the game starts; your Elo after ten placement games decides your league, and the season's leaderboards are public.
 highlander-build-title = Build and test it
 highlander-build-body =
-    The deck builder checks a Highlander deck live: 100 cards, one of each, every card legal in Vintage. A pasted list from Moxfield or in "1 Card Name" lines works, and the house AI is there offline to test the deck against, at the level you choose. <deckbuilder>The deck builder's guide</deckbuilder> shows the search syntax.
-highlander-q1 = What is Baylee Highlander?
-highlander-q1-a = A singleton duel format: exactly 100 cards, one copy of each except basic lands, a sideboard of up to 15, the card pool of Vintage and 20 life.
+    The deck builder checks a Highlander deck live: at least 100 cards, one of each, no sideboard and no card the format bans. A pasted list from Moxfield or in "1 Card Name" lines works, and the house AI is there offline to test the deck against, at the level you choose. <deckbuilder>The deck builder's guide</deckbuilder> shows the search syntax.
+highlander-q1 = What is European Highlander?
+highlander-q1-a = A singleton duel format: at least 100 cards, one copy of each except basic lands, no sideboard, the card pool of Vintage with a ban list of its own, and 20 life. Baylee plays it ranked and at any table, and the deck builder checks it.
 highlander-q2 = Is it the same as Canadian Highlander?
-highlander-q2-a = No. It has no points list; every card legal in Vintage is allowed, with Vintage's restrictions.
+highlander-q2-a = No. Canadian Highlander limits the strongest cards with a points list. European Highlander has none: some cards are banned, and every other card of Vintage's pool is allowed, one copy of each.
 highlander-q3 = Can I play Highlander against the computer?
 highlander-q3-a = Yes, offline and without an account, at any of the house AI's levels.
 
@@ -352,7 +354,7 @@ technology-crumb = Technology
 technology-eyebrow = Under the hood
 technology-title = Fast, modern and efficient
 technology-lead = On the desktop, Baylee is not a web page in a window and not a Java program: it is a native game written in Rust, with a rules engine of its own and a 3D table, built for the processor your computer has.
-technology-engine-title = A rules engine in Rust
+technology-engine-title = A deterministic core in Rust
 technology-engine-body =
     The rules engine is a program of its own, written in Rust, and separate from the client that draws the table. It works out every legal move at every step, and it is deterministic: a game is its starting position and the list of moves made in it, so every game can be replayed exactly, watched again from any seat, and sent along with a bug report.
 
@@ -377,18 +379,18 @@ technology-q3 = Is Baylee open source?
 technology-q3-a = The game is: the client, the rules engine and the gateways are under the GNU AGPL 3.0. The code of Baylee Central and of this website is public on GitHub too, so anyone can check how it handles data, but it is source-available, not open source.
 
 ## /features
-title-features = Every feature of Baylee, the free Magic: The Gathering fan game
-desc-features = All Baylee can do: Commander, Standard and Highlander for 2 to 8 players, offline and online, house AI, ranked Elo, deck builder, challenges, encrypted chat and more.
+title-features = Every feature of Baylee: formats, draft, AI, ranked, decks
+desc-features = All Baylee can do: Commander, Standard, Highlander and booster draft, offline and online, house AI, ranked Elo, deck builder, challenges, encrypted chat.
 features-crumb = All features
 features-eyebrow = Everything at a glance
 features-title = Everything Baylee can do
 features-lead = Baylee is a free fan game for Magic: The Gathering on Windows, macOS and Linux. Here is all of it in one place, with the guides that tell more.
 features-play-title = Play offline and online
 features-play-body =
-    <b>Offline</b>, without an account or an internet connection: duels and Commander against the house AI, the deck builder, replays. <b>Online</b>, on gateways: tables for <b>two to eight players</b>, free-for-all or in teams, even uneven ones, with friends, strangers or AI players in the empty seats, spectators if the host allows them, and three minutes to come back after a lost connection. Anyone can run a gateway; Baylee Sanctuary is open to everyone with a free account.
+    <b>Offline</b>, without an account or an internet connection: duels and Commander against the house AI, the deck builder, replays. <b>Online</b>, on gateways: tables for <b>two to eight players</b>, free-for-all or in teams, even uneven ones, with friends, strangers or AI players in the empty seats, spectators if the host allows them, and three minutes to come back after a lost connection. Anyone can run a gateway; Baylee Sanctuary is open to everyone with a free account. On a local network, a LAN party starts from offline play: the others join with its address and a six-digit code, without an account or the internet.
 features-formats-title = Every format at the table
 features-formats-body =
-    <commander>Commander</commander> with its command zone, tax and damage; <standard>Standard</standard> with the current list; <highlander>Baylee Highlander</highlander>, 100 cards with Vintage's pool; casual tables for any deck, with a starting life, free mulligans and starting permanents of your choosing; and the deck builder checks Pioneer, Modern, Legacy, Vintage, Pauper and more. <formats>The formats' guide</formats> has them all.
+    <commander>Commander</commander> with its command zone, tax and damage; <standard>Standard</standard> with the current list; <highlander>European Highlander</highlander>, at least 100 cards from Vintage's pool with a ban list of its own; casual tables for any deck, with a starting life, free mulligans and starting permanents of your choosing; and the deck builder checks Pioneer, Modern, Legacy, Vintage, Pauper and more. Booster draft deals every set whose cards all play, and the host picks a table's formats and ban list, which the client shows with its changes. <formats>The formats' guide</formats> has them all.
 features-opponents-title = Opponents of every kind
 features-opponents-body =
     The <ai>house AI</ai> at six levels, from novice to the unfair Seer, offline in any seat; people, of course; and in ranked play AI opponents, the house AI and Baylee's own AI, playing by the same rules and marked as AI on every leaderboard.
@@ -397,23 +399,23 @@ features-assistant-body = Signed in, Baylee's assistant turns a sentence into a 
 features-decks-title = A deck builder that knows the formats
 features-decks-body =
     Search every playable card as you type, with the syntax players know; mana curve, colours, card types and a sample hand; live legality for many formats with the official ban lists and lists of your own; import from Moxfield and text lists, export in four formats; preconstructed decks as a start. <deckbuilder>More on the deck builder</deckbuilder>.
-features-rules-title = A rules engine that knows the rules
+features-rules-title = Every step checked against the rules
 features-rules-body =
     Priority, the stack, layers, replacement effects, triggers and combat, by the Comprehensive Rules, with only legal moves offered and a payment window that stages lands before anything taps. Most of Magic's cards play exactly as printed, and <sets>the cards' page</sets> shows every set's state. Play with the mouse or entirely with the keyboard.
 features-ranked-title = Ranked play with Elo and seasons
 features-ranked-body =
-    One-on-one ranked duels in Standard, Baylee Highlander and Commander, an Elo for every player and every deck, ten placement games, leagues from Paper to Champion, seasons with public <ranked>leaderboards</ranked>, and a sleeve and playmat for every division you reach.
+    One-on-one ranked duels in Standard, European Highlander and Commander, an Elo for every player and every deck, ten placement games, leagues from Paper to Champion, seasons with public <ranked>leaderboards</ranked>, and a sleeve and playmat for every division you reach.
 features-modes-title = Challenges, the Tower and the Advent calendar
 features-modes-body =
     A new Daily and Weekly challenge for everyone with rankings and badges, the Tower, a roguelike run of Commander duels with items, potions and medals, and in December an Advent calendar of 24 puzzle duels with a sleeve or a playmat behind every door. <modes>More on the minigames</modes>.
 features-social-title = Friends and an encrypted chat
 features-social-body =
-    Friends, invitations to your table, whispers, group, table and team chats, end-to-end encrypted, and a public lobby chat. Your chat history is backed up encrypted, so a new computer picks up where the last one left off, and the chat also opens on this website. A public player page shows your ranked standings and badges.
+    Friends, invitations to your table, whispers, group, table and team chats, end-to-end encrypted, and a public lobby chat. Your chat history is backed up encrypted, so a new computer picks up where the last one left off, and the chat also opens on this website. A public player page shows your ranked standings and badges. The lobby is a painted tavern, and your own profile a book with your ranked games, decks and awards.
 features-platform-title = Fast, native and free
 features-platform-body =
     Native builds for Windows and Linux on x64 and ARM64 and for Macs with an Apple chip, optimised with the game's own profile, in Rust; signed updates that install themselves; card texts in up to 19 languages; free and open source under the GNU AGPL 3.0, no advertising, nothing to buy. <technology>The technology behind it</technology>.
 features-q1 = Is Baylee free?
-features-q1-a = Yes, completely: no paywall, no packs, no advertising, nothing to unlock.
+features-q1-a = Yes, completely: no paywall, no packs to buy, no advertising, nothing to unlock.
 features-q2 = Can I play Baylee offline?
 features-q2-a = Yes: duels and Commander against the house AI and the deck builder work without an account and without an internet connection.
 features-q3 = How many players fit at one table?

@@ -30,16 +30,11 @@ const PAGES = [
 /** The pages under a page of the navigation, by their title: whose they are. */
 const UNDER: Record<string, string> = { "An account": "Accounts", "AI player": "AI players" };
 
-test("without the role every page of the administration says so, has no navigation and asks nothing", async ({ page }) => {
-  const w = world({ admin: false });
-  const { seen, problems } = await open(page, w, "/en/account");
-  // the account's own overview leads nowhere there
-  await expect(page.locator("section.me")).toBeVisible();
-  await expect(page.locator("a[href*='/account/admin']")).toHaveCount(0);
-  // the reported pictures' page too (its moderation is picture.spec.ts's)
-  for (const [path, title] of [...PAGES, ["/en/account/admin/pictures", "Reported profile pictures"] as const]) {
-    await page.goto(path);
-    await expect(page.locator("html")).toHaveAttribute("data-islands", "ready");
+// a test a page, so that each has its own time and they run beside each other;
+// the reported pictures' page too (its moderation is picture.spec.ts's)
+for (const [path, title] of [...PAGES, ["/en/account/admin/pictures", "Reported profile pictures"] as const]) {
+  test(`without the role ${path.slice("/en/account/".length)} says so, has no navigation and asks nothing`, async ({ page }) => {
+    const { seen, problems } = await open(page, world({ admin: false }), path);
     await expect(page.locator("h1")).toHaveText(title);
     await expect(page.getByText("This page is only for administrators.")).toBeVisible();
     // the sidebar shows the account's rubrics, as on every other page
@@ -50,7 +45,16 @@ test("without the role every page of the administration says so, has no navigati
     await expect(page.locator(":is(table, .admin-figures, .admin-gws, form):not(.admin-only *)")).toHaveCount(0);
     // what the server renders for administrators beside the island (the download counts under the statistics) stays hidden
     await expect(page.locator(".admin-only:visible")).toHaveCount(0);
-  }
+    expect(seen.filter((body) => body.operation === "admin")).toEqual([]);
+    expect(problems).toEqual([]);
+  });
+}
+
+test("without the role the account leads nowhere there, and a note written by hand grants nothing", async ({ page }) => {
+  const w = world({ admin: false });
+  const { seen, problems } = await open(page, w, "/en/account");
+  await expect(page.locator("section.me")).toBeVisible();
+  await expect(page.locator("a[href*='/account/admin']")).toHaveCount(0);
   // the browser's note that an administrator is signed in grants nothing: written by hand, the page says the same, and the island takes it away
   await page.evaluate(() => localStorage.setItem("baylee-central-admin", "1"));
   await page.goto("/en/account/admin/overview");
@@ -64,17 +68,10 @@ test("without the role every page of the administration says so, has no navigati
   expect(problems).toEqual([]);
 });
 
-test("an administrator finds the navigation on every page of the administration, the reset code's included", async ({ page }) => {
-  const w = world();
-  const { problems } = await open(page, w, "/en/account");
-  // the account area's overview leads to the administration's
-  const link = page.locator(".admin-card").getByRole("link", { name: "Overview", exact: true });
-  await expect(link).toHaveAttribute("href", "/en/account/admin/overview");
-  await link.click();
-  await expect(page).toHaveURL(/\/en\/account\/admin\/overview$/);
-  for (const [path, title] of PAGES) {
-    await page.goto(path);
-    await expect(page.locator("html")).toHaveAttribute("data-islands", "ready");
+// the page that resets a login included
+for (const [path, title] of PAGES) {
+  test(`an administrator finds the navigation on ${path.slice("/en/account/".length)}`, async ({ page }) => {
+    const { problems } = await open(page, world(), path);
     await expect(page.locator("h1")).toHaveText(title);
     const links = nav(page).getByRole("link");
     await expect(links).toHaveText(NAV);
@@ -85,7 +82,18 @@ test("an administrator finds the navigation on every page of the administration,
     expect(current).toEqual(NAV.map((_, i) => (i === at ? (title in UNDER ? "true" : "page") : null)));
     // in place of the account's rubrics, which the first link leads back to
     await expect(page.locator(".frame-nav .frame-own:visible")).toHaveCount(0);
-  }
+    expect(problems).toEqual([]);
+  });
+}
+
+test("the account's overview leads an administrator to the navigation, and the keyboard goes through it", async ({ page }) => {
+  const w = world();
+  const { problems } = await open(page, w, "/en/account");
+  // the account area's overview leads to the administration's
+  const link = page.locator(".admin-card").getByRole("link", { name: "Overview", exact: true });
+  await expect(link).toHaveAttribute("href", "/en/account/admin/overview");
+  await link.click();
+  await expect(page).toHaveURL(/\/en\/account\/admin\/overview$/);
   // the keyboard goes through it in its order
   await page.goto("/en/account/admin/overview");
   await expect(page.locator("html")).toHaveAttribute("data-islands", "ready");

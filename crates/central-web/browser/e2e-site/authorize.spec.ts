@@ -248,33 +248,40 @@ test("cancelling passes nothing on and forgets the request", async ({ page }) =>
   expect(asked(seen, "web_play_approve")).toEqual([]);
 });
 
-test("a request that is not one gets an error page without a way on", async ({ page }, info) => {
-  onlyDesktop(info, "no width changes it");
-  const seen = await central(page);
-  for (const fragment of [
-    "#",
-    "#x",
-    `${FRAGMENT}&return_to=https%3A%2F%2Fevil.example`,
-    `${FRAGMENT}&state=${STATE}`,
-    // a state that is not 64 lowercase hex digits
-    FRAGMENT.replace(STATE, STATE.toUpperCase()),
-    FRAGMENT.replace(STATE, STATE.slice(1)),
-    FRAGMENT.replace(STATE, `${STATE}0`),
-    FRAGMENT.replace(STATE, `${STATE.slice(1)}g`),
-    FRAGMENT.replace(STATE, ""),
-    FRAGMENT.replace(`&state=${STATE}`, ""),
-    FRAGMENT.replace(`&state=${STATE}`, `&state=${STATE}%00`),
-    FRAGMENT.replace(CHALLENGE, "1f"),
-    FRAGMENT.replace(`&challenge=${CHALLENGE}`, ""),
-    `${FRAGMENT}&${"x".repeat(2000)}`,
-  ]) {
-    await page.goto("about:blank");
+/** What a link may carry that is not a request, each its own test. */
+const NOT_REQUESTS = [
+  "#",
+  "#x",
+  `${FRAGMENT}&return_to=https%3A%2F%2Fevil.example`,
+  `${FRAGMENT}&state=${STATE}`,
+  // a state that is not 64 lowercase hex digits
+  FRAGMENT.replace(STATE, STATE.toUpperCase()),
+  FRAGMENT.replace(STATE, STATE.slice(1)),
+  FRAGMENT.replace(STATE, `${STATE}0`),
+  FRAGMENT.replace(STATE, `${STATE.slice(1)}g`),
+  FRAGMENT.replace(STATE, ""),
+  FRAGMENT.replace(`&state=${STATE}`, ""),
+  FRAGMENT.replace(`&state=${STATE}`, `&state=${STATE}%00`),
+  FRAGMENT.replace(CHALLENGE, "1f"),
+  FRAGMENT.replace(`&challenge=${CHALLENGE}`, ""),
+  `${FRAGMENT}&${"x".repeat(2000)}`,
+];
+
+for (const [at, fragment] of NOT_REQUESTS.entries()) {
+  test(`a request that is not one (${at + 1}) gets an error page without a way on`, async ({ page }, info) => {
+    onlyDesktop(info, "no width changes it");
+    const seen = await central(page);
     await page.goto(`/en/authorize${fragment}`);
     await expect(steps(page).getByRole("heading", { level: 2 }), fragment).toHaveText("This link does not work");
     await expect(steps(page).locator("a, button")).toHaveCount(0);
     expect(page.url()).toMatch(/\/en\/authorize$/);
-  }
-  // ten minutes old, or from a clock set back
+    expect(seen).toEqual([]);
+  });
+}
+
+test("a request ten minutes old, or from a clock set back, gets the same page", async ({ page }, info) => {
+  onlyDesktop(info, "no width changes it");
+  const seen = await central(page);
   for (const at of [Date.now() - 600_001, Date.now() + 60_000]) {
     await page.goto("/en/security");
     await page.evaluate((kept) => sessionStorage.setItem("baylee-authorize", JSON.stringify(kept)), { at, asked: FRAGMENT });
@@ -539,21 +546,24 @@ test("a sign-out that failed says so, and the next one signs out", async ({ page
   expect(await record()).toBeNull();
 });
 
-test("the question in every language, dark and light, with targets for a thumb", async ({ page }) => {
-  await central(page, { target: { origin: `https://${"a-long-name.".repeat(6)}example` } });
-  const titles = new Set<string>();
-  for (const lang of LANGS) {
-    await page.goto("about:blank");
+/** How the question begins in English, and in no other language. */
+const ENGLISH = "Play at";
+
+// a test a language, so that each has its own time and they run beside each other
+for (const lang of LANGS) {
+  test(`${lang}: the question in its own words, dark and light, with targets for a thumb`, async ({ page }) => {
+    await central(page, { target: { origin: `https://${"a-long-name.".repeat(6)}example` } });
     await page.goto(`/${lang}/authorize${FRAGMENT}`);
     await expect(go(page)).toHaveAttribute("aria-disabled", "false");
-    titles.add(await steps(page).getByRole("heading", { level: 2 }).innerText());
+    const title = steps(page).getByRole("heading", { level: 2 });
+    if (lang === "en") await expect(title).toContainText(ENGLISH);
+    else await expect(title).not.toContainText(ENGLISH);
     // an address that breaks gains no hyphen: it would read as another one
-    await expect(steps(page).getByRole("heading", { level: 2 })).toHaveCSS("hyphens", "none");
-    expect(await targets(page), lang).toEqual([]);
+    await expect(title).toHaveCSS("hyphens", "none");
+    expect(await targets(page)).toEqual([]);
     const width = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
-    expect(width[0], `${lang}: nothing runs out of the window`).toBeLessThanOrEqual(width[1] ?? 0);
+    expect(width[0], "nothing runs out of the window").toBeLessThanOrEqual(width[1] ?? 0);
     await expect(page.locator("head meta[name=robots]")).toHaveAttribute("content", /noindex/);
-  }
-  expect(titles.size).toBeGreaterThanOrEqual(9);
-  expect(await schemes(page)).toEqual([]);
-});
+    expect(await schemes(page)).toEqual([]);
+  });
+}

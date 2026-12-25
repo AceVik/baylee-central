@@ -29,8 +29,24 @@ fn figure(name: &str, glyph: &'static str, value: AnyView, titled: bool) -> AnyV
 /// going on there) and its figures. `title` says the group in full under
 /// the pointer.
 fn cell(title: &str, label: &'static str, live: bool, figures: Vec<AnyView>) -> AnyView {
+    group("strip-cell", title, label, live, figures)
+}
+
+/// A cell a phone does not show under the bar, but beside the gateways
+/// ([`rest`]).
+fn later(title: &str, label: &'static str, figures: Vec<AnyView>) -> AnyView {
+    group("strip-cell is-later", title, label, false, figures)
+}
+
+fn group(
+    class: &'static str,
+    title: &str,
+    label: &'static str,
+    live: bool,
+    figures: Vec<AnyView>,
+) -> AnyView {
     view! {
-        <div class="strip-cell" title=title.to_owned()>
+        <div class=class title=title.to_owned()>
             <dt>
                 {live.then(|| view! { <span class="dot ok live" aria-hidden="true"></span> })}
                 <span class="strip-label">{label}</span>
@@ -192,10 +208,9 @@ fn accounts_cell(
             false,
         )]
     };
-    Some(cell(
+    Some(later(
         words::strip_accounts(lang),
         words::strip_l_accounts(lang),
-        false,
         figures,
     ))
 }
@@ -203,10 +218,9 @@ fn accounts_cell(
 /// The page views since counting began.
 fn views_cell(lang: words::Lang, views: Option<&data::Views>) -> Option<AnyView> {
     let views = views?;
-    Some(cell(
+    Some(later(
         &words::strip_views(lang, &format::date(lang, &views.since)),
         words::strip_l_views(lang),
-        false,
         vec![figure(
             words::strip_l_views(lang),
             icons::EYE,
@@ -243,6 +257,22 @@ pub(crate) fn strip(cx: &Context<'_>) -> impl IntoView + use<> {
             </div>
         </section>
     }
+}
+
+/// The groups a phone leaves out of the strip, so that it is one line there
+/// (owner's site review, 24.12.2026): the accounts and the page views, beside
+/// the gateways' numbers on the pages that show those. Wider, the strip has
+/// them and these are not drawn.
+pub(crate) fn rest(cx: &Context<'_>) -> Option<impl IntoView + use<>> {
+    let lang = cx.lang;
+    let cells: Vec<AnyView> = [
+        accounts_cell(lang, cx.data.population, cx.data.accounts),
+        views_cell(lang, cx.data.views.as_ref()),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    (!cells.is_empty()).then(|| view! { <dl class="strip-list strip-rest">{cells}</dl> })
 }
 
 /// A number as the language writes it, as a view.

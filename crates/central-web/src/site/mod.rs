@@ -12,6 +12,7 @@ use crate::words::Lang;
 
 pub mod icons;
 mod pages;
+pub mod pictures;
 mod shell;
 pub use shell::x_default;
 mod strip;
@@ -43,7 +44,7 @@ pub enum Page {
     Linux,
     /// `/{lang}/standard`: a guide to Standard in Baylee.
     Standard,
-    /// `/{lang}/highlander`: a guide to Baylee Highlander.
+    /// `/{lang}/highlander`: a guide to European Highlander.
     Highlander,
     /// `/{lang}/minigames`: the Daily and Weekly challenges, the Tower and
     /// the Advent calendar.
@@ -124,6 +125,30 @@ impl Page {
         Page::Terms,
         Page::FanContent,
     ];
+
+    /// The stylesheet a page loads besides `site.css`, which has what every
+    /// page shows (`style/bundles.txt`). A visitor from a search loads one
+    /// page's styles, not the messenger's and the administration's.
+    #[must_use]
+    pub const fn sheet(self) -> Option<&'static str> {
+        Some(match self {
+            Page::Home | Page::SignIn | Page::Register | Page::Reset => "start.css",
+            Page::Download => "download.css",
+            Page::Gateways => "directory.css",
+            Page::Ranked => "ladders.css",
+            Page::Security => "security.css",
+            Page::Donate => "donate.css",
+            Page::Features
+            | Page::Rules
+            | Page::Cards
+            | Page::PlayVsAi
+            | Page::Technology
+            | Page::Faq
+            | Page::Contact => "parts.css",
+            Page::Account(_) | Page::Player | Page::Invite | Page::Authorize => "account.css",
+            _ => return None,
+        })
+    }
 
     /// The slugs of pages the site had and removed for good; each answers
     /// as [`Page::Gone`] in every language. `challenges`: Daily and Weekly

@@ -24,7 +24,7 @@ pub fn robots(origin: &str) -> String {
 
 /// The day the start page's own words last changed (its title, heading
 /// and the news of the newest releases).
-const HOME_WORDS: &str = "2026-12-20";
+const HOME_WORDS: &str = "2026-12-25";
 
 /// The date a page's content last changed, `YYYY-MM-DD`, where known.
 fn changed(page: Page, data: &Snapshot) -> Option<String> {
@@ -43,7 +43,6 @@ fn changed(page: Page, data: &Snapshot) -> Option<String> {
                 .max()
         }
         Page::Privacy => Some("2026-11-10".to_owned()),
-        // the day a guide's words last changed
         // the cards' counts are the newest release's, and so is the changelog
         Page::Cards => data.cards.as_ref().map(|cards| cards.date.clone()),
         Page::Changelog => data
@@ -51,13 +50,19 @@ fn changed(page: Page, data: &Snapshot) -> Option<String> {
             .as_ref()
             .and_then(|notes| notes.first())
             .map(|note| note.date.clone()),
-        Page::Commander | Page::Features | Page::Faq | Page::Technology => {
-            Some("2026-12-20".to_owned())
-        }
-        Page::Rules | Page::Formats | Page::Standard => Some("2026-12-18".to_owned()),
-        Page::PlayVsAi | Page::DeckBuilder | Page::Linux | Page::Highlander | Page::Minigames => {
-            Some("2026-12-09".to_owned())
-        }
+        // the day a guide's words last changed
+        Page::Features
+        | Page::Commander
+        | Page::PlayVsAi
+        | Page::Faq
+        | Page::Technology
+        | Page::Contact
+        | Page::Rules
+        | Page::Formats
+        | Page::Highlander
+        | Page::Linux => Some("2026-12-25".to_owned()),
+        Page::Standard => Some("2026-12-18".to_owned()),
+        Page::DeckBuilder | Page::Minigames => Some("2026-12-09".to_owned()),
         _ => None,
     }
     .filter(|date| date.len() == 10)

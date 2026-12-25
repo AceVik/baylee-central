@@ -5,7 +5,8 @@
 //!   `--profile islands`, paths remapped; [`MODULES`]): the public one, and
 //!   the administration's, which only its pages load; each with its
 //!   wasm-bindgen glue (the pinned CLI of `wasm`) and its bootstrap;
-//! - the stylesheet (`crates/central-web/style/`, in [`STYLES`]' order), the
+//! - the stylesheets (`crates/central-web/style/`, joined as its
+//!   `bundles.txt` says: one for every page, one more per kind of page), the
 //!   scripts (`crates/central-web/js/`), the fonts and pictures
 //!   (`crates/central-web/assets/`);
 //! - every file under a content-hashed name (`/assets/<name>.<hash>.<ext>`)
@@ -30,30 +31,9 @@ use sha2::{Digest, Sha256, Sha384};
 use crate::fail::{Fail, OrFail, Result};
 use crate::{process, random, wasm, workspace};
 
-/// The stylesheets, in the order they are joined.
-pub const STYLES: [&str; 21] = [
-    "tokens.css",
-    "base.css",
-    "buttons.css",
-    "layout.css",
-    "header.css",
-    "components.css",
-    "hero.css",
-    "pages.css",
-    "awards.css",
-    "games.css",
-    "home.css",
-    "gateways.css",
-    "ranked.css",
-    "album.css",
-    "footer.css",
-    "app.css",
-    "chat.css",
-    "security.css",
-    "donate.css",
-    "admin.css",
-    "feedback.css",
-];
+/// The stylesheets' folder in `crates/central-web`, and its list of what is
+/// joined into which served sheet.
+const BUNDLES: &str = "style/bundles.txt";
 
 /// The scripts served under hashed names.
 const SCRIPTS: [&str; 10] = [
@@ -117,20 +97,32 @@ pub(crate) fn run(root: &Path) -> Result<()> {
     }
     for name in SCRIPTS {
         let bytes = fs::read(web.join("js").join(name)).or_fail("a script is missing")?;
+        let bytes = if name == "badges.js" {
+            rank_pictures(&bytes, &site.files)?
+        } else {
+            bytes
+        };
         site.add(name, &bytes)?;
     }
     islands(root, &target, &mut site)?;
     crypto(root, &target, &mut site)?;
-    let mut css = String::new();
-    for name in STYLES {
-        css.push_str(&lean_css(
-            &fs::read_to_string(web.join("style").join(name)).or_fail("a stylesheet is missing")?,
-        )?);
-    }
     let languages = languages(&web)?;
-    css.push_str(&new_tab_rules(&web, &languages)?);
-    let css = site.rewrite(&css)?;
-    site.add("site.css", css.as_bytes())?;
+    let list =
+        fs::read_to_string(web.join(BUNDLES)).or_fail("the list of stylesheets is missing")?;
+    for (name, parts) in bundles(&list)? {
+        let mut css = String::new();
+        for part in parts {
+            css.push_str(&lean_css(
+                &fs::read_to_string(web.join("style").join(format!("{part}.css")))
+                    .or_fail("a stylesheet is missing")?,
+            )?);
+        }
+        if name == "site" {
+            css.push_str(&new_tab_rules(&web, &languages)?);
+        }
+        let css = site.rewrite(&css)?;
+        site.add(&format!("{name}.css"), css.as_bytes())?;
+    }
 
     for name in ["favicon.ico", "icon-192.png", "apple-touch-icon.png"] {
         fs::copy(web.join("assets").join(name), out.join(name))
@@ -161,6 +153,47 @@ pub(crate) fn run(root: &Path) -> Result<()> {
         site.files.len()
     );
     Ok(())
+}
+
+/// `badges.js` with every rank picture's address in this build, by its name
+/// under `assets/ranks/`: the script fetches those a page shows.
+fn rank_pictures(source: &[u8], files: &BTreeMap<String, Value>) -> Result<Vec<u8>> {
+    const PLACE: &str = "/* the rank pictures */ {}";
+    let text = std::str::from_utf8(source).or_fail("badges.js is not text")?;
+    let ranks: BTreeMap<&str, &str> = files
+        .iter()
+        .filter_map(|(name, file)| Some((name.strip_prefix("ranks/")?, file["url"].as_str()?)))
+        .collect();
+    let map = serde_json::to_string(&ranks).or_fail("the rank pictures could not be written")?;
+    let stamped = text.replacen(PLACE, &map, 1);
+    if stamped == text {
+        return Err(Fail::new("js/badges.js has no place for the rank pictures"));
+    }
+    Ok(stamped.into_bytes())
+}
+
+/// The served stylesheets of `style/bundles.txt`, each with the names of the
+/// files joined into it: `name: part part …`, `#` a comment.
+///
+/// # Errors
+/// A line of another shape.
+pub fn bundles(list: &str) -> Result<Vec<(&str, Vec<&str>)>> {
+    list.lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty() && !line.starts_with('#'))
+        .map(|line| {
+            let (name, parts) = line
+                .split_once(':')
+                .or_fail("a line of style/bundles.txt has no name")?;
+            let parts: Vec<&str> = parts.split_whitespace().collect();
+            if parts.is_empty() {
+                return Err(Fail::new(format!(
+                    "style/bundles.txt: {name} joins nothing"
+                )));
+            }
+            Ok((name.trim(), parts))
+        })
+        .collect()
 }
 
 /// The BIMI mark (`/bimi/baylee.svg`): SVG Tiny PS, approved by the owner on

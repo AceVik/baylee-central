@@ -1,31 +1,20 @@
-/* The start page below the hero, as the old site set it: the screenshots
-   and their dialog, the gateways, what Baylee is, the opponents, the card
-   numbers, writing to us, and the open source promise. Hovering lights a
+/* The screenshots with their dialog and the card numbers, on the start page
+   and the pages that show them too. Hovering lights a
    card (its edge, its shadow, a sheen sliding across); nothing moves or
    grows as a whole (owner, 11.11.2026; tests/hover.rs). */
 
 /* ---- glass cards and their light ------------------------------------------ */
 
 /* a sheen slides across a card as the pointer arrives */
-.features > li,
-.about-arch-card,
-.ai-card,
 .number,
 .shots > li,
-.gw,
-.channels a,
-.repo-card {
+.gw {
   isolation: isolate;
   overflow: hidden;
 }
 
-.features > li::after,
-.about-arch-card::after,
-.ai-card::after,
 .number::after,
-.gw::after,
-.channels a::after,
-.repo-card::after {
+.gw::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -36,23 +25,14 @@
   pointer-events: none;
 }
 
-.features > li:hover::after,
-.about-arch-card:hover::after,
-.ai-card:hover::after,
 .number:hover::after,
-.gw:hover::after,
-.channels a:hover::after,
-.repo-card:hover::after {
+.gw:hover::after {
   transform: translateX(110%);
 }
 
-.features > li:hover,
-.about-arch-card:hover,
-.ai-card:hover,
 .number:hover,
 .shots > li:hover,
-.gw:hover,
-.repo-card:hover {
+.gw:hover {
   border-color: var(--gold);
   box-shadow: var(--shadow-lift);
 }
@@ -61,7 +41,7 @@
 
 .shots {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1rem;
   margin: 0;
   padding: 0;
@@ -155,12 +135,6 @@
   text-align: center;
 }
 
-@media (max-width: 960px) {
-  .shots {
-    grid-template-columns: 1fr 1fr;
-  }
-}
-
 @media (max-width: 600px) {
   .shots {
     grid-template-columns: 1fr;
@@ -237,234 +211,6 @@
 
 .lightbox-next {
   inset-inline-end: 0.75rem;
-}
-
-/* ---- what it is ------------------------------------------------------------- */
-
-.about-arch-grid {
-  gap: 1rem;
-  margin-bottom: 1rem;
-  align-items: stretch;
-}
-
-.about-arch-card {
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-  padding: 1.35rem 1.45rem;
-}
-
-.about-arch-card p,
-.features p,
-.ai-card p,
-.ai-training-badge-col p {
-  margin: 0;
-  color: var(--ink-soft);
-  font-size: 0.95rem;
-  line-height: 1.55;
-}
-
-.about-arch-head,
-.feat-head {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.about-arch-head h3,
-.features h3,
-.ai-card h3,
-.ai-training-badge-col h3 {
-  margin: 0;
-  color: var(--title);
-  font-family: var(--serif);
-  font-weight: 600;
-  line-height: 1.24;
-}
-
-.about-arch-head h3 {
-  font-size: 1.26rem;
-}
-
-.features h3 {
-  font-size: 1.14rem;
-}
-
-.feat-icon {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 2.35rem;
-  height: 2.35rem;
-  border: 1px solid var(--edge-soft);
-  border-radius: 10px;
-  background: var(--violet-soft);
-  color: var(--violet);
-  transition:
-    box-shadow var(--dur-slow) ease,
-    color var(--dur-slow) ease,
-    border-color var(--dur-slow) ease;
-}
-
-.feat-icon .icon {
-  width: 1.2rem;
-  height: 1.2rem;
-}
-
-/* the icon of the card under the pointer takes the gold light */
-:is(.features > li, .about-arch-card, .ai-card):hover .feat-icon {
-  border-color: var(--gold);
-  color: var(--gold);
-  box-shadow: 0 0 1.1rem -0.2rem color-mix(in srgb, var(--gold) 55%, transparent);
-}
-
-.features {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.features > li {
-  display: flex;
-  flex-direction: column;
-  gap: 0.55rem;
-  padding: 1.2rem 1.3rem;
-}
-
-@media (max-width: 960px) {
-  .features {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  /* an odd one out takes the whole row instead of leaving a hole */
-  .features > li:last-child:nth-child(odd) {
-    grid-column: 1 / -1;
-  }
-}
-
-@media (max-width: 600px) {
-  .features {
-    grid-template-columns: 1fr;
-  }
-}
-
-/* ---- the opponents ---------------------------------------------------------- */
-
-.ai-showcase {
-  display: flex;
-  flex-direction: column;
-  gap: 1.1rem;
-  margin-top: clamp(2rem, 3.8vw, 2.8rem);
-  padding-top: clamp(1.75rem, 3.2vw, 2.4rem);
-  border-top: 1px solid var(--edge-soft);
-}
-
-.ai-showcase-head {
-  max-width: 46rem;
-  margin: 0 auto 0.2rem;
-  text-align: center;
-}
-
-.ai-showcase-title {
-  margin: 0;
-  font-size: clamp(1.5rem, 2.3vw, 2.05rem);
-  line-height: 1.18;
-}
-
-.ai-cards-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1rem;
-}
-
-.ai-card {
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-  padding: 1.25rem 1.35rem;
-}
-
-.ai-card-top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-}
-
-.ai-card h3 {
-  font-size: 1.18rem;
-}
-
-.ai-provider-badges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
-  margin: auto 0 0;
-  padding: 0.3rem 0 0;
-  list-style: none;
-  font-family: var(--sans);
-}
-
-.ai-provider-chip {
-  display: inline-flex;
-  align-items: center;
-  padding: 0.18rem 0.56rem;
-  border: 1px solid color-mix(in srgb, var(--gold) 45%, var(--edge-soft));
-  border-radius: var(--pill);
-  background: color-mix(in srgb, var(--gold) 12%, var(--panel-2));
-  color: var(--title);
-  font-size: 0.74rem;
-  font-weight: 700;
-}
-
-.ai-training-banner {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1.15rem;
-  padding: 1.35rem 1.55rem;
-  border-color: color-mix(in srgb, var(--ok) 48%, var(--edge));
-  background:
-    radial-gradient(ellipse 65% 90% at 0% 0%, color-mix(in srgb, var(--ok) 11%, transparent), transparent 70%),
-    color-mix(in srgb, var(--panel-solid) 88%, var(--bg-alt));
-}
-
-.ai-training-badge-col {
-  display: flex;
-  flex: 1 1 32rem;
-  flex-direction: column;
-  gap: 0.45rem;
-  min-inline-size: 0;
-}
-
-/* a long language's badge takes a second line on a phone */
-.ai-training-pill {
-  align-self: flex-start;
-  max-inline-size: 100%;
-  border-radius: 0.9rem;
-  white-space: normal;
-}
-
-.ai-training-badge-col h3 {
-  font-size: 1.24rem;
-}
-
-.ai-training-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.55rem;
-}
-
-@media (max-width: 960px) {
-  .ai-cards-grid {
-    grid-template-columns: 1fr;
-  }
 }
 
 /* ---- the card numbers ------------------------------------------------------- */
@@ -590,145 +336,6 @@
   }
 }
 
-/* ---- writing to us ------------------------------------------------------------ */
-
-.channels {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.8rem;
-  margin: 1.4rem 0;
-  padding: 0;
-  list-style: none;
-}
-
-.channels a {
-  display: flex;
-  align-items: center;
-  gap: 0.8rem;
-  min-height: 56px;
-  height: 100%;
-  padding: 0.9rem 1rem;
-  color: var(--ink);
-  font-family: var(--sans);
-  font-weight: 700;
-  text-decoration: none;
-}
-
-.channels a:hover {
-  border-color: var(--gold);
-  background: var(--panel-2);
-  color: var(--title);
-}
-
-.channels a > span {
-  display: flex;
-  flex-direction: column;
-}
-
-.channels small {
-  color: var(--ink-faint);
-  font-size: 0.86rem;
-  font-weight: 400;
-}
-
-.channels .icon {
-  width: 1.6rem;
-  height: 1.6rem;
-  color: var(--violet);
-  transition: color var(--dur) ease;
-}
-
-.channels a:hover .icon {
-  color: var(--gold);
-}
-
-.contact-card {
-  padding: clamp(1.2rem, 3vw, 1.8rem);
-}
-
-.privacy-note {
-  margin: var(--space-4) 0 0;
-}
-
-@media (max-width: 480px) {
-  .channels {
-    grid-template-columns: 1fr;
-  }
-}
-
-/* ---- open source -------------------------------------------------------------- */
-
-.promise {
-  padding-left: 1rem;
-  border-left: 3px solid var(--gold);
-  color: var(--title);
-  font-size: 1.12rem;
-}
-
-.repo-card {
-  padding: 1.5rem;
-}
-
-.repo-card h3 {
-  font-size: 1.2rem;
-}
-
-/* ---- as they come into view ------------------------------------------------
-   Driven by the scroll itself (no script, nothing waits): a card rises and
-   brightens while it enters, the ones beside it a beat later; the share of
-   playable cards fills. What starts on screen is already there. */
-
-@supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) {
-    .reveal {
-      animation: reveal linear both;
-      animation-timeline: view();
-      animation-range: entry 0% entry 60%;
-    }
-
-    .stagger > .reveal:nth-child(3n + 2) {
-      animation-range: entry 6% entry 66%;
-    }
-
-    .stagger > .reveal:nth-child(3n) {
-      animation-range: entry 12% entry 72%;
-    }
-
-    .band > .wrap > .eyebrow,
-    .band > .wrap > h2 {
-      animation: reveal linear both;
-      animation-timeline: view();
-      animation-range: entry 0% entry 100%;
-    }
-
-    .share-bar {
-      animation: fill linear both;
-      animation-timeline: view();
-      animation-range: entry 20% cover 45%;
-    }
-
-    /* what was on screen as the page opened (boot.js) */
-    .reveal[data-seen],
-    .band > .wrap > :is(.eyebrow, h2)[data-seen],
-    .share-bar[data-seen] {
-      animation: none;
-    }
-  }
-}
-
-@keyframes reveal {
-  from {
-    opacity: 0;
-    transform: translateY(1.6rem);
-  }
-}
-
-@keyframes fill {
-  from {
-    transform: scaleX(0);
-  }
-}
-
 /* ---- what lies far below waits ---------------------------------------------
    A band below the hero is styled, laid out and painted when it comes near
    the screen, not while the page opens: the first pass then handles the
@@ -740,156 +347,4 @@
 .hero ~ .band {
   content-visibility: auto;
   contain-intrinsic-size: auto 50rem;
-}
-
-/* ---- the guides under the features: one line of links ----------------------- */
-
-.about-guides ul {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: var(--space-2) var(--space-5);
-  margin: var(--space-6) 0 0;
-  padding: 0;
-  list-style: none;
-  font-family: var(--sans);
-  font-weight: 600;
-}
-
-.about-guides a {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: var(--target);
-  /* a short name ("Linux") is still a whole target */
-  min-inline-size: var(--target);
-}
-
-/* ---- what is new: the newest releases' highlights ------------------------- */
-
-/* Adventure, the largest step, across the whole row with its picture
-   beside its words; the other four two by two. A recording is drawn whole,
-   at one scale, with nothing over it: these cards have no sheen, and a
-   card that shows one does not fade in (Baylee's docs/legal.md §3). */
-.news {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 1rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.news > li {
-  display: flex;
-  flex-direction: column;
-  grid-column: span 3;
-  overflow: hidden;
-}
-
-.news > li:first-child {
-  grid-column: 1 / -1;
-}
-
-@media (min-width: 961px) {
-  .news > li:first-child:is(.has-shot, .has-art) {
-    flex-direction: row;
-    align-items: stretch;
-  }
-
-  .news > li:first-child:is(.has-shot, .has-art) > .news-shot {
-    flex: 0 0 46%;
-    border-bottom: 0;
-    border-right: 1px solid var(--edge-soft);
-  }
-
-  /* a painting may fill its half; a recording never is cropped */
-  .news > li:first-child.has-art > .news-art img {
-    block-size: 100%;
-    aspect-ratio: auto;
-    object-fit: cover;
-  }
-}
-
-.news > li:hover {
-  border-color: var(--gold);
-  box-shadow: var(--shadow-lift);
-}
-
-.news > li:hover .feat-icon {
-  border-color: var(--gold);
-  color: var(--gold);
-}
-
-.news-shot {
-  display: block;
-  border-bottom: 1px solid var(--edge-soft);
-}
-
-.news-shot img {
-  display: block;
-  inline-size: 100%;
-  block-size: auto;
-  aspect-ratio: 1200 / 703;
-}
-
-.news-art img {
-  aspect-ratio: 510 / 340;
-}
-
-.news-body {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 0.55rem;
-  padding: 1.2rem 1.3rem;
-}
-
-.news h3 {
-  margin: 0;
-}
-
-.news-body p {
-  margin: 0;
-}
-
-/* a word on the recording, right below it */
-.news-body .shot-note {
-  margin-block-start: -0.45rem;
-  color: var(--ink-faint);
-}
-
-.news-more {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  align-self: flex-start;
-  min-height: var(--target);
-  margin-top: auto;
-  font-weight: 600;
-}
-
-.news-more .icon {
-  width: 1rem;
-  height: 1rem;
-}
-
-@media (max-width: 960px) {
-  .news {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .news > li {
-    grid-column: auto;
-  }
-
-  .news > li:first-child {
-    grid-column: 1 / -1;
-  }
-}
-
-@media (max-width: 600px) {
-  .news {
-    grid-template-columns: 1fr;
-  }
 }

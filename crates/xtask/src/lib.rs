@@ -23,6 +23,7 @@ mod dev_site;
 mod gate;
 mod league_decks;
 mod pgo;
+mod pictures;
 mod postgres;
 mod process;
 mod security_audio;

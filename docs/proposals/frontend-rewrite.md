@@ -2092,6 +2092,11 @@ but promises nothing: Google no longer draws it.
 
 Tests: `a_search_result_says_what_baylee_is` (`tests/pages.rs`).
 
+Since 24.12.2026 only the start page answers for "rules engine" and "fan
+client"; the subpages have narrower subjects and link home with the phrase
+(`docs/website-design.md` §"Words for a search",
+`crates/central-web/tests/search.rs`).
+
 **Guides** (second step): `/{lang}/commander` and `/{lang}/play-vs-ai`,
 two searches where the results had no answer from Baylee (Fable's look at
 the results, 09.12.2026: "Commander against the AI", "play Magic against the computer",
@@ -2114,7 +2119,7 @@ Tests: `the_guides_are_pages_of_their_own_and_linked_from_everywhere`,
 `guide::tests`.
 
 **More guides** (third step): `/{lang}/formats` (casual tables and their
-templates, Commander, Standard, Baylee Highlander with Vintage's card pool,
+templates, Commander, Standard, European Highlander with its council's list,
 the formats the deck builder checks, ranked play; what is not built),
 `/{lang}/rules` (what the engine keeps track of, legal moves only, fair by
 construction, deterministic replays, where it falls short, and the start

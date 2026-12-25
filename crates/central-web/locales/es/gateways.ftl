@@ -1,8 +1,8 @@
 # Public gateway directory, self-hosting guide, FAQ, contact, reports, and donations.
 
 title-gateways = Gateways de Baylee: los servidores de mesas online
-desc-gateways = El directorio público de los gateways de Baylee, los servidores de las mesas online de Magic: The Gathering, con quién juega ahora y cómo montar el tuyo.
-title-faq = FAQ de Baylee: el juego de fans gratis, Commander, IA, cuentas
+desc-gateways = El directorio público de los gateways de Baylee, los servidores de las mesas online, con quién juega ahora y cómo montar el tuyo.
+title-faq = FAQ de Baylee: coste, formatos, IA, juego online, cuentas
 desc-faq = Respuestas sobre Baylee, el juego de fans gratuito de Magic: The Gathering: coste, Commander y formatos, IA, idiomas, juego online, cuentas y datos.
 title-contact = Contacto
 desc-contact = Escribe a la persona que está detrás de Baylee o informa de un error.
@@ -31,7 +31,7 @@ faq-commander-a = Sí. Una mesa con la plantilla Commander admite de 2 a 8 jugad
 faq-ai-q = ¿Puedo jugar contra el ordenador?
 faq-ai-a = Sí, sin conexión y sin cuenta: la IA de la casa juega en cinco niveles, de principiante a experto, y ocupa cualquier asiento libre, en un duelo igual que en Commander. También puedes sentar a un modelo de lenguaje con tu propia clave.
 faq-formats-q = ¿Qué formatos puedo jugar?
-faq-formats-a = En una mesa libre, cualquier mazo que quieras, solo o con amigos. El constructor de mazos comprueba un mazo con las listas de cartas prohibidas oficiales de formatos como Standard, Pioneer, Modern, Legacy, Vintage, Pauper y Commander, y el juego clasificatorio tiene Standard, Baylee Highlander y Commander.
+faq-formats-a = En una mesa libre, cualquier mazo que quieras, solo o con amigos. El constructor de mazos comprueba un mazo con las listas de cartas prohibidas oficiales de formatos como Standard, Pioneer, Modern, Legacy, Vintage, Pauper y Commander, y el juego clasificatorio tiene Standard, European Highlander y Commander.
 faq-language-q = ¿En qué idiomas habla el juego?
 faq-language-a = Los menús del juego están en once idiomas, los mismos que este sitio; el mundo de Aventura habla por ahora alemán e inglés. Las cartas se pueden leer en hasta 19 idiomas, entre ellos todos en los que se imprime Magic, cuando el gateway tiene el catálogo de cartas.
 faq-account-q = ¿Necesito una cuenta?

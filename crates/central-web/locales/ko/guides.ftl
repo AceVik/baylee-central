@@ -43,7 +43,7 @@ commander-limits-title = 아직 없는 것
 commander-limits-body =
     Baylee는 오픈 베타이고, 그 사실을 솔직하게 밝혀요. Magic의 카드 대부분은 인쇄된 그대로 동작하지만 아직 전부는 아니에요. 시작 페이지에서 <cards>최신 릴리스가 몇 장을 아는지</cards> 볼 수 있어요. Brawl, Oathbreaker, Planechase는 아직 만들지 않았어요. 모든 기능이 있는 버전은 Windows, macOS, Linux에서 돌아가요. 그 밖에 무엇이 있는지는 <download>다운로드 페이지</download>에서 볼 수 있어요.
 commander-q1 = Baylee에서 커맨더는 무료인가요?
-commander-a1 = 네. Baylee는 무료이고 앞으로도 무료예요. 유료 결제도, 팩도, 광고도 없어요. 카드를 수집할 필요도 없어요. 덱 빌더가 Baylee에서 플레이할 수 있는 모든 카드를 보여 줘요.
+commander-a1 = 네. Baylee는 무료이고 앞으로도 무료예요. 유료 결제도, 사야 할 팩도, 광고도 없어요. 카드를 수집할 필요도 없어요. 덱 빌더가 Baylee에서 플레이할 수 있는 모든 카드를 보여 줘요.
 commander-q2 = 컴퓨터와 오프라인으로 커맨더를 할 수 있나요?
 commander-a2 = 네. "Play offline"을 고르고, 커맨더 템플릿으로 테이블을 만든 뒤 빈자리를 하우스 AI에게 맡기세요. 계정도 인터넷 연결도 필요 없어요.
 commander-q3 = 커맨더 테이블에는 몇 명까지 앉을 수 있나요?
@@ -99,11 +99,11 @@ vsai-q4-a = 네. 2~8인 커맨더 테이블의 어느 자리든 하우스 AI가 
 
 ## /formats
 title-formats = 커맨더, 스탠다드, 하이랜더 등 Baylee의 포맷
-desc-formats = Baylee에서 즐기는 매직: 더 개더링 포맷: 커맨더, 스탠다드, Baylee Highlander, 캐주얼. 모던·파우퍼 합법성 검사도 지원해요.
+desc-formats = Baylee에서 즐기는 매직: 더 개더링 포맷: 커맨더, 스탠다드, European Highlander, 캐주얼. 모던·파우퍼 합법성 검사도 지원해요.
 formats-crumb = 포맷
 formats-eyebrow = 포맷
 formats-title = Baylee가 지원하는 모든 포맷
-formats-lead = 캐주얼 테이블에서는 어떤 덱이든, 2~8인 커맨더, 또는 랭크 포맷 세 가지인 스탠다드, Baylee Highlander, 커맨더로 즐겨요. 덱 빌더는 자리에 앉기 전에 덱이 고른 포맷에 맞는지 검사해요.
+formats-lead = 캐주얼 테이블에서는 어떤 덱이든, 2~8인 커맨더, 또는 랭크 포맷 세 가지인 스탠다드, European Highlander, 커맨더로 즐겨요. 덱 빌더는 자리에 앉기 전에 덱이 고른 포맷에 맞는지 검사해요.
 formats-casual-title = 캐주얼 테이블: 어떤 덱이든, 우리 하우스 룰로
 formats-casual-body =
     테이블은 템플릿에서 시작하고 호스트가 조정해요. 생명 40점의 <b>커맨더</b>, 20점의 <b>듀얼</b>, 서로 다른 포맷의 덱이 만나는 <b>혼합</b>이 있어요. 자리는 2~8개, 난전이든 팀전이든 되고, 시작 생명은 모두에게 또는 한 자리에만 1~999점, 무료 멀리건은 0~7번, 각 자리가 시작할 때 놓고 시작하는 영속물은 최대 32개까지 정할 수 있어요. 핸디캡이나 하우스 룰로 쓰기 좋아요.
@@ -115,30 +115,30 @@ formats-commander-body =
 formats-standard-title = 스탠다드: 60장, 같은 카드 네 장까지
 formats-standard-body =
     스탠다드 덱은 최소 60장이고, 기본 대지를 제외하면 같은 카드는 네 장까지, 사이드보드는 최대 15장이에요. 모든 카드가 오늘의 공식 목록 기준으로 스탠다드에서 합법이어야 해요. 생명 20점으로 듀얼 테이블에서 플레이하고, 랭크 플레이에서는 세 가지 포맷 중 하나예요.
-formats-highlander-title = Baylee Highlander: 100장, 빈티지 카드 풀
+formats-highlander-title = European Highlander: 100장 이상, 사이드보드 없음
 formats-highlander-body =
-    Baylee Highlander는 독자적인 싱글턴 포맷이에요. 메인 덱은 정확히 100장, 사이드보드는 최대 15장이고, 둘을 합쳐 기본 대지를 제외하고 카드마다 한 장씩이에요. 카드 풀은 금지·제한 카드를 포함한 빈티지이고, 생명은 20점이에요. 점수 목록을 쓰는 유럽식이나 캐나다식 하이랜더와는 달라요. 커맨더 없이, 색깔 정체성 없이 커맨더의 싱글턴 정신을 듀얼로 옮긴 포맷이에요.
+    European Highlander는 듀얼을 위한 싱글턴 포맷이에요. 메인 덱은 100장 이상, 사이드보드는 없고, 기본 대지를 제외하고 카드마다 한 장씩이에요. 카드 풀은 빈티지에 독자적인 금지 목록을 더한 것이고, 생명은 20점이에요. 커맨더 없이, 색깔 정체성 없이 커맨더의 싱글턴 정신을 듀얼로 옮긴 포맷이고, 캐나다 하이랜더와 달리 점수 목록이 없어요. 포맷의 위원회가 금지 목록을 바꾸면 Baylee도 저절로 따라가요.
 formats-more-title = 덱 빌더의 모던, 파이오니어, 파우퍼 등
 formats-more-body =
     덱 빌더는 훨씬 더 많은 포맷의 공식 금지 목록으로 덱을 검사해요. 파이오니어, 모던, 레거시, 빈티지, 파우퍼, Premodern, Old School, Penny Dreadful, Historic, Timeless, Gladiator, Alchemy, Duel Commander 등이에요. 이런 덱은 캐주얼 테이블에서 알맞은 템플릿으로 플레이하고, 대부분은 생명 20점의 듀얼이에요.
 
-    일부 포맷의 특별 규칙은 아직 검사하지 않아요. 예를 들어 파우퍼 커맨더에서 커맨더의 희귀도가 그래요. Brawl, Oathbreaker, Tiny Leaders는 포맷으로 만들어져 있지 않고, 드래프트와 실드도 없어요.
+    일부 포맷의 특별 규칙은 아직 검사하지 않아요. 예를 들어 파우퍼 커맨더에서 커맨더의 희귀도가 그래요. Brawl, Oathbreaker, Tiny Leaders는 포맷으로 만들어져 있지 않고, 실드도 없어요.
 formats-ranked-title = 랭크: 포맷 세 가지, Elo, 시즌
 formats-ranked-body =
-    <ranked>랭크 플레이</ranked>에서는 두 사람이 스탠다드, Baylee Highlander, 커맨더로 맞붙어요. Gateway는 대기열에 들어갈 때와 게임이 시작될 때 두 덱을 모두 검사하고, 모든 카드는 완전히 플레이 가능해야 하며, 무료 멀리건은 각자 한 번뿐이고, 선공은 추첨으로 정해요. 모든 플레이어와 모든 덱에 Elo가 있고, 배치 게임 열 판을 치르면 Elo가 리그와 디비전을 정해요. 시즌은 몇 달씩 이어지고 공개 순위표가 있어요. 하우스 AI나 언어 모델과도 만날지는 직접 고르고, 그들의 계정에는 AI 표시가 붙어요.
+    <ranked>랭크 플레이</ranked>에서는 두 사람이 스탠다드, European Highlander, 커맨더로 맞붙어요. Gateway는 대기열에 들어갈 때와 게임이 시작될 때 두 덱을 모두 검사하고, 모든 카드는 완전히 플레이 가능해야 하며, 무료 멀리건은 각자 한 번뿐이고, 선공은 추첨으로 정해요. 모든 플레이어와 모든 덱에 Elo가 있고, 배치 게임 열 판을 치르면 Elo가 리그와 디비전을 정해요. 시즌은 몇 달씩 이어지고 공개 순위표가 있어요. 하우스 AI나 언어 모델과도 만날지는 직접 고르고, 그들의 계정에는 AI 표시가 붙어요.
 formats-q1 = Baylee에서 모던이나 파이오니어를 할 수 있나요?
-formats-a1 = 네, 캐주얼 테이블에서요. 덱을 만들고, 덱 빌더가 포맷의 금지 목록으로 검사하게 한 뒤, 생명 20점으로 듀얼을 하세요. 랭크 플레이는 스탠다드, Baylee Highlander, 커맨더만 있어요.
-formats-q2 = Baylee Highlander가 뭔가요?
-formats-a2 = 싱글턴 듀얼 포맷이에요. 정확히 100장, 기본 대지를 제외하고 카드마다 한 장씩, 사이드보드는 최대 15장, 카드 풀은 빈티지, 생명은 20점이에요. 커맨더도 점수 목록도 없어요.
+formats-a1 = 네, 캐주얼 테이블에서요. 덱을 만들고, 덱 빌더가 포맷의 금지 목록으로 검사하게 한 뒤, 생명 20점으로 듀얼을 하세요. 랭크 플레이는 스탠다드, European Highlander, 커맨더만 있어요.
+formats-q2 = European Highlander가 뭔가요?
+formats-a2 = 싱글턴 듀얼 포맷이에요. 100장 이상, 기본 대지를 제외하고 카드마다 한 장씩, 사이드보드 없음, 빈티지의 카드 풀에 독자적인 금지 목록, 생명은 20점이에요. 커맨더도 점수 목록도 없어요.
 formats-q3 = 드래프트나 실드 이벤트가 있나요?
-formats-a3 = 아니요. Baylee는 구축 덱을 위한 게임이라 뜯을 팩이 없어요.
+formats-a3 = 부스터 드래프트가 있어요. 모든 카드가 Baylee에서 플레이되는 세트나, 플레이되는 카드 전체로 만든 팩을 골라 친구나 처음 만나는 사람과 드래프트하세요. 비공개 라운드에는 비밀번호가 있고, 자리를 비운 사람 대신 하우스 AI가 골라요. 실드는 아직 없어요.
 
 ## /rules
-title-rules = Baylee의 MTG 룰 엔진이 작동하는 방식: 스택, 계층, 전투
-desc-rules = Baylee의 룰 엔진은 매직의 종합 규칙을 따라요. 우선권, 스택, 계층, 유발 능력, 전투를 단계마다 확인해요. 무료 오픈 소스.
-rules-crumb = 룰 엔진
-rules-eyebrow = 룰 엔진
-rules-title = Baylee의 룰 엔진이 작동하는 방식
+title-rules = 스택, 계층, 전투를 단계별로 자세히
+desc-rules = 우선권, 스택, 계층, 유발 능력, 전투. Baylee가 게임의 단계마다 무엇을 확인하는지, 아직 부족한 점과 플레이되는 카드 수를 알려 드려요.
+rules-crumb = 스택, 계층, 전투
+rules-eyebrow = 규칙 자세히 보기
+rules-title = 스택, 계층, 전투를 단계별로
 rules-lead = Baylee는 규칙을 알고 있어서 테이블에서 규칙으로 다툴 일이 없어요. 매 순간 각 플레이어가 할 수 있는 일을 정확히 계산하고, 테이블은 그것만 보여 줘요.
 rules-what-title = 엔진이 추적하는 것
 rules-what-body =
@@ -213,7 +213,7 @@ sets-how-title = 카드가 Baylee에 들어오는 과정
 sets-how-body =
     모든 카드의 룰 텍스트는 엔진 고유의 카드 언어로 쓰고 인쇄된 카드와 대조해요. 카드의 모든 규칙이 동작하고 손으로 테스트했으면 <b>구현됨</b>, Baylee의 생성기가 룰 텍스트로 작성하고 모든 문장을 사람이 읽었지만 아직 그 카드만의 테스트가 없으면 <b>생성됨</b>으로 세요. 둘 다 인쇄된 대로 플레이돼요. <b>일부 구현</b> 카드는 플레이할 수 있지만 능력 하나나 예외 상황이 아직 빠져 있어요.
 
-    앤티, 손재주, 서브게임에 관한 카드는 앞으로도 만들지 않으며, 세트는 나머지 모든 카드가 플레이되면 완전한 세트로 쳐요. 엔진이 이 카드들을 어떻게 다루는지는 <rules>룰 엔진 가이드</rules>에 있어요.
+    앤티, 손재주, 서브게임에 관한 카드는 앞으로도 만들지 않으며, 세트는 나머지 모든 카드가 플레이되면 완전한 세트로 쳐요. 엔진이 이 카드들을 어떻게 다루는지는 <rules>스택, 계층, 전투 가이드</rules>에 있어요.
 sets-missing-title = 필요한 카드가 없나요?
 sets-missing-body =
     대부분의 세트는 릴리스마다 늘어나고, 릴리스는 며칠에 한 번씩 나와요. 내 덱의 카드가 없거나 잘못 동작하면 게임에서 F8을 누르거나 <source>GitHub</source>에 이슈를 열어 주세요. 리포트에 어떤 카드인지 담기고, 다음 릴리스에 들어 있는 경우가 많아요. <deckbuilder>덱 빌더</deckbuilder>에서 <code>is:playable</code>로 오늘 플레이되는 카드를 찾을 수 있어요.
@@ -233,8 +233,8 @@ sets-q3 = 새 카드는 얼마나 자주 들어오나요?
 sets-q3-a = 거의 모든 릴리스, 며칠에 한 번씩이에요. 클라이언트가 스스로 업데이트하니 직접 내려받지 않아도 새 카드가 들어와요.
 
 ## /linux
-title-linux = 리눅스용 무료 네이티브 팬 게임, 매직: 더 개더링
-desc-linux = Baylee로 리눅스에서 매직: 더 개더링을. 네이티브 클라이언트, 오프라인 AI 대전, 무료 오픈 소스.
+title-linux = 리눅스에서 MTG 플레이: 네이티브 클라이언트, Wine 불필요
+desc-linux = Baylee는 리눅스에서 네이티브로 실행돼요. x86-64·ARM64, AppImage·.deb·압축 파일. AI와는 오프라인으로, 친구와는 온라인으로. 무료 오픈 소스.
 linux-crumb = Linux
 linux-eyebrow = Linux
 linux-title = Baylee를 리눅스에서 네이티브로
@@ -287,28 +287,30 @@ standard-q3 = 랭크 스탠다드를 할 수 있나요?
 standard-q3-a = 네, 무료 Baylee 계정이 있으면 돼요. 나와 내 덱의 Elo가 있는 1대1 듀얼, 시즌, 공개 순위표가 있어요.
 
 ## /highlander
-title-highlander = Baylee Highlander: 100장 싱글턴 듀얼
-desc-highlander = Baylee Highlander는 매직: 더 개더링의 싱글턴 듀얼 포맷이에요. 서로 다른 100장, 빈티지 카드 풀, 랭크·AI 대전. 무료.
+title-highlander = European Highlander: 100장 이상의 싱글턴 듀얼
+desc-highlander = European Highlander는 매직: 더 개더링의 싱글턴 듀얼 포맷이에요. 100장 이상, 사이드보드 없음, 독자적인 금지 목록, 랭크·AI 대전. 무료.
 highlander-crumb = Highlander
-highlander-eyebrow = Baylee Highlander
-highlander-title = Baylee Highlander: 100장, 카드마다 한 장씩
-highlander-lead = Baylee Highlander는 플레이어들이 커맨더에서 좋아하는 싱글턴 덱을 듀얼로 옮겼어요. 100장, 카드마다 한 장씩, 빈티지의 카드 풀 전체, 그리고 커맨더는 없어요. 게임마다 전개가 다르고, 어떤 카드든 나올 수 있어요.
+highlander-eyebrow = European Highlander
+highlander-title = European Highlander: 100장 이상, 카드마다 한 장씩
+highlander-lead = European Highlander는 플레이어들이 커맨더에서 좋아하는 싱글턴 덱을 듀얼로 옮긴 포맷이에요. 100장 이상, 카드마다 한 장씩, 빈티지의 카드 풀에 독자적인 금지 목록, 그리고 커맨더는 없어요. 게임마다 전개가 달라요.
 highlander-rules-title = 포맷 규칙
 highlander-rules-body =
-    메인 덱은 정확히 100장, 사이드보드는 최대 15장이고, 둘을 합쳐 기본 대지를 제외하고 카드마다 한 장씩만 넣을 수 있어요. 모든 카드가 빈티지에서 합법이어야 하고 빈티지의 금지·제한 카드가 그대로 적용돼요. 두 플레이어 모두 라이프 20으로 시작해요. 커맨더가 없으니 색깔 정체성도 없어서, 덱은 마나를 낼 수 있는 어떤 색이든 쓸 수 있어요.
-highlander-not-title = 유럽이나 캐나다의 하이랜더가 아니에요
+    메인 덱은 100장 이상이고 사이드보드는 없어요. 기본 대지와 스스로 더 많은 장수를 허용하는 카드를 제외하고 카드마다 한 장씩만 넣을 수 있어요. 카드 풀은 빈티지와 같지만 금지 카드는 따로 정해요. 빈티지에서 제한만 된 카드는 이 포맷이 금지하지 않는 한 다른 카드처럼 쓸 수 있어요. 두 플레이어 모두 라이프 20으로 시작해요. 커맨더가 없으니 색깔 정체성도 없어서, 덱은 마나를 낼 수 있는 어떤 색이든 쓸 수 있어요.
+
+    규칙과 금지 목록은 이 포맷의 위원회가 정하고, <council>위원회의 규칙 페이지</council>에 공개해요. Baylee는 그 목록을 따라요. Gateway가 하루에 한 번 목록을 읽고, 위원회가 바꾼 내용은 랭크 플레이와 테이블, 덱 빌더에 저절로 적용돼요. Baylee는 위원회와 제휴한 관계가 아니에요.
+highlander-not-title = 캐나다식이 아닌 유럽식: 점수 목록 없음
 highlander-not-body =
-    매장에서 하는 하이랜더 포맷은 가장 강한 카드를 점수 목록으로 제한하는 경우가 많아요. Baylee Highlander에는 점수가 없어요. 빈티지가 허용하면 허용돼요. Baylee의 랭크 듀얼을 위해 만든 독자적인 포맷이고, 다른 포맷과 헷갈리지 않도록 이런 이름을 붙였어요.
+    하이랜더 포맷들은 카드마다 한 장이라는 생각은 같지만, 가장 강한 카드를 억제하는 방법이 달라요. 캐나다 하이랜더는 그런 카드에 점수를 매기고, 덱에 넣을 수 있는 점수의 합을 제한해요. European Highlander에는 점수 목록이 없어요. 덱에 다른 무엇이 있든 카드는 금지이거나 허용이에요.
 highlander-ranked-title = 랭크 하이랜더
 highlander-ranked-body =
-    <ranked>랭크 플레이</ranked>에서 Baylee Highlander는 스탠다드, 커맨더와 나란히 플레이어용과 덱용 래더를 따로 갖고 있어요. Gateway는 대기열에 들어갈 때와 게임이 시작될 때 두 덱을 모두 검사해요. 배치 게임 열 판을 치른 뒤의 Elo가 리그를 정하고, 시즌 순위표는 공개돼요.
+    <ranked>랭크 플레이</ranked>에서 European Highlander는 스탠다드, 커맨더와 나란히 플레이어용과 덱용 래더를 따로 갖고 있어요. Gateway는 대기열에 들어갈 때와 게임이 시작될 때 두 덱을 모두 검사해요. 배치 게임 열 판을 치른 뒤의 Elo가 리그를 정하고, 시즌 순위표는 공개돼요.
 highlander-build-title = 만들고 테스트하기
 highlander-build-body =
-    덱 빌더는 하이랜더 덱을 실시간으로 검사해요. 100장, 카드마다 한 장씩, 모든 카드가 빈티지에서 합법이어야 해요. Moxfield에서 붙여 넣은 목록이나 "1 Card Name" 형식의 줄도 쓸 수 있고, 오프라인에서도 내가 고른 레벨의 하우스 AI와 덱을 테스트할 수 있어요. 검색 문법은 <deckbuilder>덱 빌더 가이드</deckbuilder>에 나와 있어요.
-highlander-q1 = Baylee Highlander가 뭔가요?
-highlander-q1-a = 싱글턴 듀얼 포맷이에요. 정확히 100장, 기본 대지를 제외하고 카드마다 한 장씩, 사이드보드는 최대 15장, 빈티지의 카드 풀, 라이프 20이에요.
+    덱 빌더는 하이랜더 덱을 실시간으로 검사해요. 100장 이상, 카드마다 한 장씩이고, 사이드보드와 이 포맷의 금지 카드는 없어야 해요. Moxfield에서 붙여 넣은 목록이나 "1 Card Name" 형식의 줄도 쓸 수 있고, 오프라인에서도 내가 고른 레벨의 하우스 AI와 덱을 테스트할 수 있어요. 검색 문법은 <deckbuilder>덱 빌더 가이드</deckbuilder>에 나와 있어요.
+highlander-q1 = European Highlander가 뭔가요?
+highlander-q1-a = 싱글턴 듀얼 포맷이에요. 100장 이상, 기본 대지를 제외하고 카드마다 한 장씩, 사이드보드 없음, 빈티지의 카드 풀에 독자적인 금지 목록, 라이프 20이에요. Baylee에서는 랭크 플레이로도 어느 테이블에서도 할 수 있고, 덱 빌더가 검사해 줘요.
 highlander-q2 = 캐나다 하이랜더와 같은가요?
-highlander-q2-a = 아니요. 점수 목록이 없어요. 빈티지에서 합법인 카드는 모두 허용되고, 빈티지의 제한도 그대로 따라요.
+highlander-q2-a = 아니요. 캐나다 하이랜더는 가장 강한 카드를 점수 목록으로 제한해요. European Highlander에는 점수 목록이 없어요. 일부 카드가 금지되어 있고, 빈티지 카드 풀의 다른 카드는 모두 한 장씩 쓸 수 있어요.
 highlander-q3 = 컴퓨터와 하이랜더를 할 수 있나요?
 highlander-q3-a = 네, 오프라인에서 계정 없이 하우스 AI의 어느 레벨로든 할 수 있어요.
 
@@ -352,7 +354,7 @@ technology-crumb = 기술
 technology-eyebrow = 내부 구조
 technology-title = 빠르고 현대적이며 효율적으로
 technology-lead = 데스크톱의 Baylee는 창 안에 담긴 웹 페이지도, Java 프로그램도 아니에요. Rust로 쓴 네이티브 게임이고, 자체 룰 엔진과 3D 테이블을 갖췄으며, 내 컴퓨터의 프로세서에 맞춰 빌드했어요.
-technology-engine-title = Rust로 만든 룰 엔진
+technology-engine-title = Rust로 만든 결정론적 코어
 technology-engine-body =
     룰 엔진은 테이블을 그리는 클라이언트와 분리된, Rust로 쓴 독립 프로그램이에요. 모든 단계에서 가능한 모든 합법 수를 계산하고, 결정론적이에요. 게임은 시작 상태와 그 안에서 둔 수의 목록이므로 모든 게임을 그대로 재현하고, 어느 자리에서든 다시 보고, 버그 리포트와 함께 보낼 수 있어요.
 
@@ -377,18 +379,18 @@ technology-q3 = Baylee는 오픈 소스인가요?
 technology-q3-a = 게임은 그래요. 클라이언트, 규칙 엔진, Gateway는 GNU AGPL 3.0을 따라요. Baylee Central과 이 웹사이트의 코드도 GitHub에 공개되어 있어 데이터를 어떻게 다루는지 누구나 확인할 수 있지만, 오픈소스가 아니라 소스 공개(source-available)예요.
 
 ## /features
-title-features = Baylee의 모든 기능: 무료 매직: 더 개더링 팬 게임
-desc-features = Baylee의 모든 기능. 2~8인 커맨더·스탠다드·Highlander, 오프라인·온라인, 하우스 AI, 랭크 Elo, 덱 빌더, 암호화 채팅.
+title-features = Baylee의 모든 기능: 포맷, 드래프트, AI, 랭크
+desc-features = Baylee의 모든 기능. 커맨더·스탠다드·Highlander·부스터 드래프트, 오프라인·온라인, 하우스 AI, 랭크 Elo, 덱 빌더, 암호화 채팅.
 features-crumb = 모든 기능
 features-eyebrow = 한눈에 보기
 features-title = Baylee가 할 수 있는 모든 것
 features-lead = Baylee는 Windows, macOS, Linux에서 즐기는 무료 매직: 더 개더링 팬 게임이에요. 모든 것을 한곳에 모았고, 더 자세한 내용은 가이드에서 볼 수 있어요.
 features-play-title = 오프라인과 온라인 플레이
 features-play-body =
-    <b>오프라인</b>에서는 계정도 인터넷 연결도 필요 없어요. 하우스 AI와의 듀얼과 커맨더, 덱 빌더, 리플레이를 즐겨요. <b>온라인</b>은 Gateway에서 해요. <b>두 명에서 여덟 명</b>까지 앉는 테이블이고, 난전이나 팀전, 인원이 맞지 않는 팀도 돼요. 친구, 낯선 사람, 빈자리를 채우는 AI 플레이어와 함께하고, 호스트가 허용하면 관전도 가능하며, 연결이 끊겨도 3분 안에 돌아올 수 있어요. 누구나 Gateway를 운영할 수 있고, Baylee Sanctuary는 무료 계정이 있는 누구에게나 열려 있어요.
+    <b>오프라인</b>에서는 계정도 인터넷 연결도 필요 없어요. 하우스 AI와의 듀얼과 커맨더, 덱 빌더, 리플레이를 즐겨요. <b>온라인</b>은 Gateway에서 해요. <b>두 명에서 여덟 명</b>까지 앉는 테이블이고, 난전이나 팀전, 인원이 맞지 않는 팀도 돼요. 친구, 낯선 사람, 빈자리를 채우는 AI 플레이어와 함께하고, 호스트가 허용하면 관전도 가능하며, 연결이 끊겨도 3분 안에 돌아올 수 있어요. 누구나 Gateway를 운영할 수 있고, Baylee Sanctuary는 무료 계정이 있는 누구에게나 열려 있어요. 같은 네트워크에서는 오프라인 플레이에서 LAN 파티를 열 수 있어요. 다른 사람들은 주소와 여섯 자리 코드로 들어오고, 계정도 인터넷도 필요 없어요.
 features-formats-title = 테이블에서 즐기는 모든 포맷
 features-formats-body =
-    커맨드 존, 세금, 피해가 있는 <commander>커맨더</commander>. 현재 목록을 쓰는 <standard>스탠다드</standard>. 빈티지의 카드 풀로 100장을 쓰는 <highlander>Baylee Highlander</highlander>. 어떤 덱이든 시작 라이프, 무료 멀리건, 시작 영속물을 마음대로 정하는 캐주얼 테이블. 그리고 덱 빌더는 파이오니어, 모던, 레거시, 빈티지, 파우퍼 등도 검사해요. 모든 포맷은 <formats>포맷 가이드</formats>에 있어요.
+    커맨드 존, 세금, 피해가 있는 <commander>커맨더</commander>. 현재 목록을 쓰는 <standard>스탠다드</standard>. 빈티지의 카드 풀과 독자적인 금지 목록으로 100장 이상을 쓰는 <highlander>European Highlander</highlander>. 어떤 덱이든 시작 라이프, 무료 멀리건, 시작 영속물을 마음대로 정하는 캐주얼 테이블. 그리고 덱 빌더는 파이오니어, 모던, 레거시, 빈티지, 파우퍼 등도 검사해요. 부스터 드래프트는 모든 카드를 플레이할 수 있는 세트를 나눠 주고, 테이블의 포맷과 금지 목록은 호스트가 골라요. 클라이언트는 금지 목록을 변경 내역과 함께 보여 줘요. 모든 포맷은 <formats>포맷 가이드</formats>에 있어요.
 features-opponents-title = 모든 종류의 상대
 features-opponents-body =
     초보부터 불공평한 Seer까지 여섯 레벨의 <ai>하우스 AI</ai>가 오프라인에서 어느 자리에든 앉아요. 물론 사람도 있고, 랭크 플레이에서는 AI 상대, 즉 하우스 AI와 Baylee 자체 AI가 같은 규칙으로 플레이하며 모든 순위표에 AI로 표시돼요.
@@ -397,23 +399,23 @@ features-assistant-body = 로그인하면 Baylee의 어시스턴트가 문장을
 features-decks-title = 포맷을 아는 덱 빌더
 features-decks-body =
     플레이어에게 익숙한 문법으로, 입력하는 동안 플레이할 수 있는 모든 카드를 검색해요. 마나 곡선, 색, 카드 종류, 샘플 핸드가 있고, 공식 금지 목록과 직접 만든 목록으로 여러 포맷의 합법성을 실시간으로 검사해요. Moxfield와 텍스트 목록에서 가져오고 네 가지 형식으로 내보낼 수 있으며, 시작용 프리컨 덱도 있어요. <deckbuilder>덱 빌더 더 알아보기</deckbuilder>.
-features-rules-title = 규칙을 아는 룰 엔진
+features-rules-title = 모든 단계를 규칙에 맞춰 확인
 features-rules-body =
     우선권, 스택, 계층, 대체 효과, 유발 능력, 전투를 종합 규칙에 따라 처리해요. 합법적인 수만 제시하고, 무엇이든 탭하기 전에 대지를 먼저 골라 두는 지불 창이 있어요. 매직의 카드 대부분이 인쇄된 그대로 작동하고, <sets>카드 페이지</sets>에서 모든 세트의 상태를 볼 수 있어요. 마우스로도, 키보드만으로도 플레이할 수 있어요.
 features-ranked-title = Elo와 시즌이 있는 랭크 플레이
 features-ranked-body =
-    스탠다드, Baylee Highlander, 커맨더의 1대1 랭크 듀얼, 모든 플레이어와 모든 덱의 Elo, 배치 게임 열 판, 페이퍼부터 챔피언까지의 리그, 공개 <ranked>순위표</ranked>가 있는 시즌, 그리고 도달한 디비전마다 받는 슬리브와 플레이매트가 있어요.
+    스탠다드, European Highlander, 커맨더의 1대1 랭크 듀얼, 모든 플레이어와 모든 덱의 Elo, 배치 게임 열 판, 페이퍼부터 챔피언까지의 리그, 공개 <ranked>순위표</ranked>가 있는 시즌, 그리고 도달한 디비전마다 받는 슬리브와 플레이매트가 있어요.
 features-modes-title = 과제, 탑, 어드벤트 달력
 features-modes-body =
     모두에게 똑같이 주어지는 새 일일·주간 과제와 순위, 배지. 아이템, 물약, 메달이 있는 커맨더 듀얼 로그라이크 탑. 그리고 12월에는 문마다 슬리브나 플레이매트가 기다리는 24개 퍼즐 듀얼의 어드벤트 달력. <modes>미니 게임 더 알아보기</modes>.
 features-social-title = 친구와 암호화 채팅
 features-social-body =
-    친구, 내 테이블로의 초대, 귓속말, 그룹·테이블·팀 채팅은 종단간 암호화되고, 공개 로비 채팅도 있어요. 채팅 기록은 암호화되어 백업되므로 새 컴퓨터에서도 이전 컴퓨터에서 멈춘 곳부터 이어 갈 수 있고, 채팅은 이 웹사이트에서도 열려요. 공개 플레이어 페이지에는 랭크 순위와 배지가 나와요.
+    친구, 내 테이블로의 초대, 귓속말, 그룹·테이블·팀 채팅은 종단간 암호화되고, 공개 로비 채팅도 있어요. 채팅 기록은 암호화되어 백업되므로 새 컴퓨터에서도 이전 컴퓨터에서 멈춘 곳부터 이어 갈 수 있고, 채팅은 이 웹사이트에서도 열려요. 공개 플레이어 페이지에는 랭크 순위와 배지가 나와요. 로비는 그림 속 선술집이고, 내 프로필은 랭크전과 덱, 수상 기록이 담긴 책이에요.
 features-platform-title = 빠르고, 네이티브이고, 무료
 features-platform-body =
     Windows와 Linux용 x64·ARM64 네이티브 빌드와 Apple 칩 Mac용 네이티브 빌드를 Rust로 만들고 게임 자체의 프로파일로 최적화했어요. 서명된 업데이트는 스스로 설치돼요. 카드 텍스트는 최대 19개 언어를 지원하고, GNU AGPL 3.0의 무료 오픈 소스이며, 광고도 없고 살 것도 없어요. <technology>그 뒤의 기술</technology>.
 features-q1 = Baylee는 무료인가요?
-features-q1-a = 네, 완전히요. 유료 벽도 없고, 팩도 없고, 광고도 없고, 잠금 해제할 것도 없어요.
+features-q1-a = 네, 완전히요. 유료 벽도 없고, 사야 할 팩도 없고, 광고도 없고, 잠금 해제할 것도 없어요.
 features-q2 = Baylee를 오프라인으로 플레이할 수 있나요?
 features-q2-a = 네. 하우스 AI와의 듀얼과 커맨더, 덱 빌더는 계정 없이 인터넷 연결 없이도 작동해요.
 features-q3 = 한 테이블에 몇 명이 앉을 수 있나요?

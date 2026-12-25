@@ -283,6 +283,19 @@ impl Bench {
         panic!("the job never finished");
     }
 
+    /// The log, once a line stands in it: a job is done a moment before
+    /// its line is written.
+    fn logged(&self) -> Vec<String> {
+        for _ in 0..4_000 {
+            let lines = self.lines.lock().unwrap().clone();
+            if !lines.is_empty() {
+                return lines;
+            }
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        panic!("no line was written");
+    }
+
     /// Waits until no call is out.
     fn idle(&self) {
         for _ in 0..4_000 {
@@ -750,7 +763,7 @@ fn a_cancelled_job_frees_its_account_but_holds_its_call_until_it_returns() {
         .send(Ok(completion(&json!({"query": "t:goblin"}))))
         .unwrap();
     assert!(answer(&bench.settle(ME, again)).is_some());
-    let lines = bench.lines.lock().unwrap();
+    let lines = bench.logged();
     assert!(lines[0].ends_with(" dropped"), "{}", lines[0]);
 }
 
@@ -928,7 +941,7 @@ fn a_job_s_log_line_holds_no_words_no_filter_and_no_answer() {
         };
         bench.send.send(Ok(completion(&said))).unwrap();
         assert!(matches!(bench.settle(ME, job), api::Response::Done { .. }));
-        let lines = bench.lines.lock().unwrap();
+        let lines = bench.logged();
         assert_eq!(lines.len(), 1);
         let line = &lines[0];
         assert!(!line.contains(secret), "{line}");
@@ -1056,7 +1069,7 @@ fn drafts_share_the_budget_and_belong_to_who_asked() {
     let search = b.asked(ME, "red goblins");
     assert_eq!(b.desk.poll_drafts(ME, search), Drafted::Gone);
     // the log says that it was asked, not what
-    let lines = b.lines.lock().unwrap().join("\n");
+    let lines = b.logged().join("\n");
     assert!(lines.contains("task=ai_drafts tier=high outcome=done"));
     assert!(!lines.contains("Funkenflug"));
 }

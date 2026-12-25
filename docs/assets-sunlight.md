@@ -101,8 +101,7 @@ The owner's yes of 18 December 2026 (through the PM): the game's own
 paintings (the Adventure world's maps and regions, the Tower scenes, the
 ranked arena and the rank artwork), the Higgsfield world art included, may
 be shown on the website; Baylee's `docs/legal.md` records it beside the
-Higgsfield entry. Four of them stand on the site: Adventure's card in "New
-in Baylee" on the start page (Starhaven, until its recording is made) and
+Higgsfield entry. Three of them stand on the site,
 under the features page's Adventure, Challenges and Ranked parts and the
 minigames guide's Tower part. None shows a card, a card's art, a logo or
 anything of Wizards of the Coast's, and none needs a credit.
@@ -110,46 +109,70 @@ anything of Wizards of the Coast's, and none needs a credit.
 All sources were read from Baylee's `crates/baylee-client/assets/` at
 commit `5d1a315232` (0.4.2-beta.o1) with `git show`:
 
-| Website files | Source | What, and where its provenance is |
+| Picture | Source | What, and where its provenance is |
 | --- | --- | --- |
-| `assets/img/art-starhaven-{320,510}.{avif,webp}` | `world/regions.png` (1020 × 1020, SHA-256 `412e771993d16de8ad0e421363f6289b494e26dae49242d03e3a5f74671b0d4e`), its middle-right 510 × 340 cell (`crop=510:340:510:340`), High Town in Starhaven | Higgsfield `nano_banana_3`, text only, 17.12.2026, job `af45ecac-76e9-426b-9fc8-5e2a1d59340b`; Baylee `art/baylee/world/starhaven.md` |
-| `assets/img/art-sonnenhain-{600,900}.{avif,webp}` | `world/heartlands.png` (900 × 900, SHA-256 `447d427414ab785ae5c5fdf3bd79d62536217111f36bd30ba40f30f5b836b0fc`), its top 900 × 300 strip (`crop=900:300:0:0`), Sonnenhain | Higgsfield `nano_banana_3`, 17.12.2026, job `5eebe808-3d35-469a-a7cd-b658cc644004`, with the regions sheet as its only reference; `starhaven.md` §"Companion landscapes" |
-| `assets/img/art-tower-{768,1536}.{avif,webp}` | `tower/scenes/tower.png` (1536 × 1024, SHA-256 `51e5e6859161d393a44b0179235b13ba57bb6a3e2e07f3d612725af91e88ccfd`) | the built-in ImageGen tool, text only, 16.11.2026; `crates/baylee-client/assets/tower/scenes/README.md` |
-| `assets/img/art-arena-{768,1536}.{avif,webp}` | `tower/scenes/ranked-arena.png` (1536 × 1024, SHA-256 `6d1284ec446f1508f4560ec9725c81e23ea5e4fa5deedf517b0f1b68ebca1e8c`) | the built-in ImageGen tool, text only, 23.11.2026; the same README §"Ranked arena" |
+| `art-sonnenhain` | `world/heartlands.png` (900 × 900, SHA-256 `447d427414ab785ae5c5fdf3bd79d62536217111f36bd30ba40f30f5b836b0fc`), its top 900 × 300 strip (`crop=900:300:0:0`), Sonnenhain | Higgsfield `nano_banana_3`, 17.12.2026, job `5eebe808-3d35-469a-a7cd-b658cc644004`, with the regions sheet as its only reference; `starhaven.md` §"Companion landscapes" |
+| `art-tower` | `tower/scenes/tower.png` (1536 × 1024, SHA-256 `51e5e6859161d393a44b0179235b13ba57bb6a3e2e07f3d612725af91e88ccfd`) | the built-in ImageGen tool, text only, 16.11.2026; `crates/baylee-client/assets/tower/scenes/README.md` |
+| `art-colosseum` | `tower/scenes/ranked-arena.png` (1536 × 1024, SHA-256 `6d1284ec446f1508f4560ec9725c81e23ea5e4fa5deedf517b0f1b68ebca1e8c`) | the built-in ImageGen tool, text only, 23.11.2026; the same README §"Ranked arena" |
 
-Only cropping, scaling and format conversion were applied, with FFmpeg
-9.1 (Lanczos), cwebp 1.6.0 and SVT-AV1 4.3.0 (one still frame, 8-bit
-4:2:0; the files carry the `avif` brand):
-
-```bash
-ffmpeg -i SOURCE.png -vf "crop=…" CROPPED.png        # Starhaven and Sonnenhain only
-ffmpeg -i CROPPED.png -vf "scale=WIDTH:-2:flags=lanczos" -frames:v 1 W.png
-cwebp -q 82 -m 6 -metadata none W.png -o art-NAME-WIDTH.webp
-ffmpeg -i W.png -frames:v 1 -c:v libsvtav1 -preset 4 -crf 30 -pix_fmt yuv420p -map_metadata -1 art-NAME-WIDTH.avif
-```
+How the files are made: the next section.
 
 The restrictions recorded with the sources travel with them: they are not
 a stock library to redistribute, and Higgsfield's §5.2(iv) forbids using
 its outputs to train a machine-learning model, which the website does not.
 
-| File | SHA-256 |
-| --- | --- |
-| `art-arena-1536.avif` | `1e36ca889173d8f46d0edb99666ff480dd3b7522e00cd9d5d8d88d529c70146b` |
-| `art-arena-768.avif` | `1bfc0c77758e1033b82fb7d0bd9e8db00645ffe1ca88affaf466dbfdc8d614b1` |
-| `art-sonnenhain-600.avif` | `04e38bb2ccbe32f66a850e92eb613a33e58266b2a97475869eddcdcdaf7e2565` |
-| `art-sonnenhain-900.avif` | `612e951ac280c8c963065fbd7e563d6e1090a4e6a4f19ea783f6076ac158d3f3` |
-| `art-starhaven-320.avif` | `9316d0f1722420df594f56d6babc128332fb3b8bb5b33c10562827d5840e8684` |
-| `art-starhaven-510.avif` | `e2b44dfdb4f9e8e8ff55dcfe6c6544b645f62672f545dc6c1df92abc7d0f3845` |
-| `art-tower-1536.avif` | `1b3c2f8b41b3964ebab46644dbb2d7baddd97ef2e017354106593387d759fb92` |
-| `art-tower-768.avif` | `2773c0ed00aac75ff4bbb3ffc05fb2b74139bad7d1dc2efcaf8094d7e94f681f` |
-| `art-arena-1536.webp` | `2feadf353a827912a66765204de8d746dd39e695ef8da94d7f369486abf5a93a` |
-| `art-arena-768.webp` | `49ada21f049988adfa5f554e5548d4c9bce8193eef97cd47d7fd294c434b8c64` |
-| `art-sonnenhain-600.webp` | `ae1fc9988294a4f38cec44be1cf387137d82abdb3d9d72b2f1ab5bbaa82c743e` |
-| `art-sonnenhain-900.webp` | `4e7a41e153eb29a151d4541d4159fe7cebdbebbd421c0ebd5fde018d2d482a66` |
-| `art-starhaven-320.webp` | `0a8d29a6dcf3877a7573de282b46eeff55a75f879ef5c234c4df2ea3a0928495` |
-| `art-starhaven-510.webp` | `7625b2836104064cb23357feb4a6d855405339ad667c3800d5e8dbe46e2687be` |
-| `art-tower-1536.webp` | `3bd6900f84f7f9a4b7ed05a96ab346a72fade0b6d77aca539eebae5275363c50` |
-| `art-tower-768.webp` | `93f6144a9d88bd2b504177a20136c4a51e66531b16ea02ae51fb66611a6f6b4b` |
+## Every picture as AVIF — 24 December 2026
+
+Owner, 24.12.2026: the large pictures as well compressed AVIF, smaller ones
+for phones. Since then `cargo xtask pictures` makes the world, the cloud,
+the wordmark and the game's art from `crates/central-web/pictures.json`,
+which names each original with its commit and SHA-256 (`docs/xtask.md`
+§"The site's pictures"). Only cropping, scaling (FFmpeg, Lanczos, 16 bits a
+channel) and format conversion are applied: AVIF with avifenc 1.3.0 (libaom
+3.13.1, speed 2, ten bits, 4:4:4, constant quality), one WebP with FFmpeg's
+libwebp. The files of the first table above that these replace are gone from
+the site.
+
+Two pictures are new on the start page:
+
+| Picture | Source | What |
+| --- | --- | --- |
+| `art-tavern` | Baylee `art/baylee/lobby/master.png` (2720 × 1536) at `3105eb063b92` | the painting Baylee's lobby is drawn in; its provenance is in that folder's `README.md`. The cards the painted people hold are painted for it, none is a real card |
+| `profile-book` | `crates/central-web/pictures/profile-book.png` (1740 × 1019) | the client's own profile, page "awards", photographed in the running client on 24.12.2026 without its top bar: Baylee's own badges and painting, invented test data, no card picture |
+
+| File | Bytes | SHA-256 |
+| --- | --- | --- |
+| `art-colosseum-480.avif` | 18049 | `3ea3b442550e4b09f1c2934998cf85caebdf396b78ff3afc4eba4c22abbaa00b` |
+| `art-colosseum-960.avif` | 58834 | `25326cf2e08c054ea56bd9eb82ce1ade471396944793b4948275ccff34f91d97` |
+| `art-colosseum-960.webp` | 105074 | `86da7c00f5956a97a5c878fd27b55260de24c3279c0d1e17328451bf12f26ad8` |
+| `art-colosseum-1536.avif` | 120425 | `6cba81423bbe92244ffcfd8640efaf3e344590c620172ff6d9896a0bbb670bf3` |
+| `art-sonnenhain-480.avif` | 13326 | `e1e049a5a6ec0cc502f93aca32c46ea18487b6f56d1ae9317f86f51268bb4071` |
+| `art-sonnenhain-900.avif` | 33832 | `77f47cde3bdf83fd75c30ebc80ab0614ba9fa837b537440e780e1210cebbeabd` |
+| `art-sonnenhain-900.webp` | 48928 | `77e0fe703134a6ebc1f686236df967f5779a89ee7ce6bcdd12f648a11e118e9d` |
+| `art-tavern-480.avif` | 16070 | `5f9a87c5c833fa733f1e878fd8b4dbd7a991829e3dc6c246cf95433131762438` |
+| `art-tavern-800.avif` | 35027 | `f821811bc8477434f6aa1dfd5c79954b5a7a83bb1f275ff50bc51beec85a5764` |
+| `art-tavern-800.webp` | 54088 | `43b5411bade0715b6d2ee968664b8e2cf960275a668b441f6bd59a0d81fdde9a` |
+| `art-tavern-1200.avif` | 65610 | `41290a065cdf3a48a56e572a665c979cb9a5001a8fb2256172dee72c639843b6` |
+| `art-tower-480.avif` | 12939 | `ac4486ab80bc265ef1c30af32467d793bd7dc89d98c0d3e7f2e61d269a43c18c` |
+| `art-tower-960.avif` | 39709 | `c178855b3b4b58a741d50c4596cdf754928b2299c8b598ffe0416f6905e9de98` |
+| `art-tower-960.webp` | 72722 | `9dadf65f239580250b87683842f8d44a019831dde9fcb679525e72d3107b21ff` |
+| `art-tower-1536.avif` | 78569 | `fc04288fcc4c0cad978eb8b1e1318feb1ad449d75bd0e39fd3284a54a22c1ea2` |
+| `cloud-300.avif` | 15001 | `f844754cd5c8165346ad29eab32b3a69417c62b500aa2e918b23002950d2e58a` |
+| `cloud-600.avif` | 41037 | `be907b944158861055edbf3e0cfbf555674633ddad489ab58df1629cf4f7ccd3` |
+| `cloud-600.webp` | 85214 | `42f34b0de9a2004bbc2c0a51c6f44b4e95156fbc1eaf4377611452bb9afdf6f0` |
+| `logo-480.avif` | 30317 | `c6bc9b050ae0f73abbbe45c926aa2b43d9d60098ab48527c9ea9cf40d563bef1` |
+| `logo-480.webp` | 54016 | `de35c31600ee1a278d83865c12ca3d1ec9243a5ce966f5ec26ebf0bcbd8c1ce0` |
+| `logo-640.avif` | 45724 | `43dca79eae49f1940a3c05c130abcc2fb62cc46ca28cb1d447bb724642347ea4` |
+| `logo-960.avif` | 80706 | `fa2b7699f077c5edc7f3b7f21f5a5ed5cce0984a3f02247246c46e972aaa136a` |
+| `profile-book-480.avif` | 11548 | `0bd3e4b1071d524678cbf2eec1ba3520d6ee0886e8eeda78a4d85ec294fe8f57` |
+| `profile-book-800.avif` | 24960 | `5cd46154996cc158aab140093a10bf2119003918db223b456ead94d171194829` |
+| `profile-book-800.webp` | 30968 | `a57e9c204874ec0dfb853e92026e7c1df32105ceae4d2b0febe2543d0eba8b4a` |
+| `profile-book-1200.avif` | 46025 | `f4c1db9c5b7bb17e788bfb5ffbb1beb6b95337b3a418e18ec739b0674be7dc07` |
+| `world-480.avif` | 17439 | `c6df831bdad3ef67079f52e90b989719bf8f8a63d8435b473af30ef4c0305b50` |
+| `world-828.avif` | 43670 | `1d4081018b5e47c71cfbcc51f1df38450dd0d33055e1702c779050b0bf0ae35d` |
+| `world-960.webp` | 93554 | `0861ff5de970fcce562a2345ca3ff889ad356370cd9e785962fa2492653665b3` |
+| `world-1200.avif` | 79263 | `2fc8a07b9b44aa7b390111529a8fd3b733ab446926ca403731cb69dd901961f4` |
+| `world-1600.avif` | 112051 | `e8f073050be584eae1547e549f3e7971aa572651e5c105c8c2e996f363eb8b34` |
 
 ## The emblems of the leaderboards' bar — 24 December 2026
 

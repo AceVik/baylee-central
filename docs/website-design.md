@@ -108,6 +108,13 @@ Both fonts are SIL OFL 1.1 and served from this site
 (`crates/central-web/assets/fonts/`, each beside its licence text; the
 Latin, extended Latin and Cyrillic subsets of `@fontsource-variable` 5.3.0,
 chosen by `unicode-range`, so a page loads only the scripts it shows).
+Since 24.12.2026 the files hold the weights 400 to 900 alone, and of the
+OpenType features those a page uses: no text here is lighter, and the light
+half was a quarter of every file in front of the first paint. Made with
+fontTools 4.69.1, per file:
+`fonttools varLib.instancer IN wght=400:`, then `pyftsubset --unicodes='*'
+--layout-features=kern,mark,mkmk,ccmp,locl,liga,calt,rvrn,tnum,pnum
+--name-IDs='*' --flavor=woff2`. The letters from 400 up are the same.
 Japanese, Korean and Chinese are drawn with the reader's own system fonts
 (`:root:lang(…)` in `base.css` names them per language): a web font for
 them weighs megabytes, and the system's is the one its readers know. A
@@ -374,6 +381,10 @@ Each lives in one stylesheet named after it and one component under
   the gateway list), then every part of the area as a tile that is one
   link: its sign over its name and one line on what is there, the sign
   beside the words on a phone.
+- **The header's sections** (`.nav` in `header.css`): bold and a little
+  smaller than the text (0.9rem, weight 700; owner, 24.12.2026), in one line
+  at every width that shows them, in every language. On a phone they stand
+  in the menu at the text's size, each 48 px high.
 - **The header's account link** (`.nav-account`, `boot.js`): signed out
   it says "Sign in"; signed in it shows the own picture, the display name
   and the tag where a page noted them (`docs/web-accounts.md`), otherwise
@@ -390,9 +401,10 @@ Each lives in one stylesheet named after it and one component under
   short label over its figures, each figure a glyph and a value whose name
   a screen reader hears and the pointer shows; a live dot marks a group
   where something is going on. A number nobody reported is no figure, and
-  a group without one is no cell. A phone stands the cells three to a
-  line (five as three and two); from 600 px they share one line, sized to
-  their figures, with a hairline between neighbours and before the sum,
+  a group without one is no cell. A phone shows the gateways, the players
+  and the games in one line, and the accounts and visits beside the
+  gateways' numbers on the start page and in the directory (`.strip-rest`);
+  from 600 px all share one line, sized to their figures, with a hairline between neighbours and before the sum,
   and from 1100 px a cell is one line, label, then figures. The cards'
   numbers are not here; they have their section.
 - **Dialogs** (`components/Modal.tsx`): the native `<dialog>`, centred,
@@ -486,7 +498,7 @@ to feel slow and over the 60 ms where it reads as a snap.
 ## Words
 
 The words are Fluent messages, one file per language in
-`crates/central-web/locales/<code>/site.ftl`; the build refuses a language
+`crates/central-web/locales/<code>/`; the build refuses a language
 that lacks a message, a variable, a tag or a plural form the English has.
 English and German are written by hand; French, Italian, Spanish, Brazilian
 Portuguese, Russian, Japanese, Korean and both Chinese scripts are machine
@@ -496,6 +508,43 @@ The reader is *du* in German. A button says what it does, as a verb ("Create tok
 "Revoke"), and a question asks in the words of the button that answers it.
 An error says what happened and what to do next; it never blames, and it
 never shows a server's diagnostic.
+
+### Words for a search (24.12.2026)
+
+A search for a rules engine led to the guide about the stack, not to the
+start page (owner, 24.12.2026). Two pages used the same words for
+themselves, and every page linked the guide with exactly those words. So
+every page has one job:
+
+- **The start page is the answer to "a free rules engine and fan client for
+  Magic: The Gathering"**: its title, its `h1`, its description, its
+  structured data (whose `url` is the start page wherever the block
+  stands) and the words of every link home from running text and from the
+  footer say so.
+- **Every other page has a narrower subject** and says only that in its
+  title and its headings: the stack, layers and combat; Commander on a PC;
+  playing against the computer; the deck builder; Linux; the cards set by
+  set. None of them calls itself the rules engine, and no link gives that
+  phrase to one of them.
+- **Baylee is the product's only name.** "Magic: The Gathering" and "MTG"
+  say what it is for: at most once in a title and twice in a description,
+  never first in a title or a heading, and beside "fan" or "unofficial" on
+  the start page. A subpage goes without them where it can. "Arena" stands
+  in no title, description, heading or file name.
+- **The Highlander the site describes is European Highlander**, the one the
+  game plays in ranked duels, at tables and in the deck builder: at least
+  100 cards, no sideboard, no points list, Vintage's pool with the bans of
+  the format's council. Its guide links the council's rules page once
+  (`guide::HIGHLANDER_COUNCIL`) and says that Baylee has no connection to
+  the council.
+- A page whose words change gets its day in `changed()`
+  (`central-web-server/src/generated.rs`), which the sitemap gives as
+  `lastmod`.
+
+Held by `crates/central-web/tests/search.rs`, in every language: who owns
+the phrase, where its links lead, titles and descriptions unique and short
+enough for a result, the marks' limits, the game's structured data, the
+Highlander format's name and its one link to the council.
 
 ## Accessibility
 
@@ -658,8 +707,14 @@ first visit, a search engine and a browser without script get. Between
 pages of the public site `js/nav.js` fetches the next page (the same
 request a navigation makes) and puts its part of the document in place of
 the one on screen: the title, the head's words about that page, and the
-body. The style sheet, the fonts, the scripts and the WebAssembly stay, the
+body. The fonts, the scripts and the WebAssembly stay, the
 bar does not blink, and Back and Forward bring a page back where it stood.
+Every page has the styles of `site.css`, and most one sheet of their own
+(`Page::sheet`, `style/bundles.txt`): the next page's is loaded before the
+page is shown, and the last page's leaves with it. A page never loads rules
+only another one draws with, and what a script may show on any page (the
+update offer) is in the shared one (`tests/sheets.rs`); before 24.12.2026
+all of them were one file, 490 kB in front of every first paint.
 A link is fetched a moment before its press (the pointer over it, the
 keyboard on it, a finger down), not at all where the device asks to save
 data; a page that still takes longer than a blink shows a line running
@@ -933,12 +988,15 @@ game show its card images") binds it: drawn whole and at one scale,
 nothing of ours over it (it stands above the hero's fading foot), no
 filter, tint or fade of ours, the credit "Card images: Scryfall · ©
 Wizards of the Coast" in its caption and the Fan Content notice at the
-hero's foot. The painting stays the page's largest paint and keeps the
-one image preload; the recording is asked for at low priority.
+hero's foot. The painting keeps the one image preload. The picture stands
+still from the first paint (`Shot::first`): Baylee's poster, 640 or 1200
+wide, asked for with the page and at high priority, so it waits for neither
+a script nor the recording (owner, 24.12.2026). A build that has
+`shot-hero-still` in AVIF at both widths offers that before it. `home.ts`
+asks for the recording once the page has loaded.
 
 **Loops** (owner, 18.12.2026). `shot-hero`, `shot-combat`,
-`shot-deck-builder`, `shot-ranked` and `shot-sleeves-playmats` (all five of
-Baylee 0.4.4), `shot-adventure` and `shot-table-entrance` are loops of four
+`shot-deck-builder` and `shot-sleeves-playmats` (all four of Baylee 0.4.4), `shot-adventure` and `shot-table-entrance` are loops of four
 to eight seconds: `shot-<name>.avif`
 (and `-640`) is the animated AVIF, `shot-<name>.webp` its still poster of
 the same size. Each `<picture>` offers the loop first, as
@@ -946,66 +1004,71 @@ the same size. Each `<picture>` offers the loop first, as
 and the poster as its `<img>` (with `width`, `height` and alt text), so a
 reader who asked for less motion, or a browser without AVIF, sees the
 still and nothing moves. Every AVIF has that condition, whether it moves or
-not, but the duel's own still (`shot-table-duel-still`). Nothing of them is
-preloaded. The news' pictures hold the poster alone and the loop's addresses in
-`data-movings`: `home.ts` adds the `<source>` 300 px before the picture
-comes into view, as it does for the screenshots, because a browser's own lazy
-loading would fetch a phone's Adventure loop (about 1 MB) with the page.
+not, but a still of its own (`shot-<name>-still`). Nothing of them is
+preloaded. The screenshots of "Inside the game" are drawn by `home.ts`: the
+poster shortly before its tile comes into view, the loop once the tile is in
+sight, because a browser's own lazy loading would fetch a phone's Adventure
+loop (about 1 MB) with the page. On a phone the hero and the tiles take the
+smaller loop alone; opened large, a tile gets the larger one.
 The poster stands until the loop is there, in the same box; a visitor
 without scripts keeps it. `cargo xtask site` takes an AVIF only beside its
 poster (`shot_files`). Held by `tests/hero.rs`
-(`a_loop_comes_first_under_its_motion_condition_and_the_poster_after_it`,
-`the_news_loops_wait_beside_their_posters`)
+(`a_loop_comes_first_under_its_motion_condition_and_the_poster_after_it`)
 and the browser suite, which reads which file the browser chose with and
-without reduced motion, and that the news' loops wait.
+without reduced motion.
 
-Under the hero, "New in Baylee" (`#new`) shows the newest releases'
-highlights as five cards, each leading to the page that tells more; the
-first three take a recording each once one is made (`shot-adventure`,
-`shot-table-entrance`, `shot-sleeves-playmats`), and the credit then
-stands under the cards when one of them shows card images (the table's
-entrance; Adventure and the sleeves and playmats have none). The sleeves
-and playmats are example designs made for the recording, which nobody can
-earn, and a line below the picture says so, here and on the features page
-(`Shot::note`).
-These cards have no sheen, and one with a recording does not fade in.
-Adventure's card lies across the row and shows a painting of
-Starhaven (`img/art-starhaven-*`) until its recording is made; the
-features page's Adventure, Challenges and Ranked parts (Ranked's until
-`shot-ranked` is in the build) and the minigames guide's Tower part stand a
-painting of ours under their heading (owner, 18.12.2026;
-`docs/assets-sunlight.md`).
+### The start page (24.12.2026)
 
-## Scrollbars, text smoothing and the download
+The owner: tidy the page up and bring it up to date. It answers in the order
+a visitor asks, says each thing once and leaves the rest to the page that
+is about it:
 
-- **One scrollbar everywhere** (`base.css`): the root sets `scrollbar-color`
-  (it inherits) and `*` sets `scrollbar-width: thin`, so the page and every
-  box that scrolls, listed or not, wears a thin bar in the page's ink on no
-  track; Safari before `scrollbar-color` gets the same by `::-webkit-scrollbar`
-  under `@supports not`. A component that needs its own bar sets its own.
-  A new scrolling box needs no rule.
-- **Text is antialiased** (`-webkit-font-smoothing`, `-moz-osx-font-smoothing`,
-  `text-rendering`) on `:root`; form controls and placeholders say `inherit`.
-- **A link in the download line carries no underline** (a text-shadow was
-  drawing under the transparent one); hover and focus tint behind the words.
-- **The download page** shows three system cards (the visitor's first, in
-  gold), an architecture in each with its files, checksums and signatures
-  (an x86-64 build marked `x86-64-v2`, the one level Baylee builds since
-  0.2.6; the `-v2` copies a release keeps for updaters from 0.2.5 are not
-  offered, owner 02.12.2026); the steps of a first start per system; and
-  what has no download yet (Android, iOS, browser). The menu of the download
-  button shows the same variants. At its foot, `#download-counts` says how
-  often the client was downloaded (owner, 18.12.2026): per system and
-  architecture for the newest release and for all of them, each system
-  together and the totals, and folded, every release in a row of its own.
-  The counts are GitHub's `download_count` of each `v…` release's client
-  packages (installers, Debian packages, archives and their `-v2` copies;
-  not checksums, signatures, profiles or the engine's components; a
-  package that names no platform under "Other files", `data::counted`),
-  read with the release list (`fetch.rs`, `Tally`), so an installed
-  client's updates count too, and the page says so: downloads, not
-  people. Held by `crates/central-web/tests/downloads.rs` and the fetch
-  tests.
+1. the hero: what it is, one recording, the download;
+2. `#screens`, "Inside the game": four recordings, two in a row, Adventure
+   among them. One that no longer looks like the game goes (the room's and
+   the ranked entrance's did);
+3. `#about`: what Baylee does, in six cards;
+4. `#new`: what the newest releases brought, two cards with a picture over
+   four of words;
+5. `#cards`: the card numbers, from the release's own data;
+6. `#gateways`: where people play online now;
+7. `#trust`: passwords and chats, the open source, whom to ask;
+8. the card about donating, and Baylee's album behind the logo.
+
+The cards of 3, 4 and 7 have one shape (`.ways` in `ways.css`, `Way` in
+`home.rs`): a sign with a title, a few words, and at the foot where they
+lead, so that the links of a row stand in line. Three in a row (four for
+the news), two on a tablet, one on a phone; an odd last one takes its whole
+row. The page shows no form: writing to us is the contact page's, the
+opponents in full stand at the end of the guide about playing the AI, and
+the open source promise with the repository's state at the end of the
+technology guide.
+
+When a release brings something new, the news card about the oldest thing
+goes. A card says only what the released client has. Pictures there are
+Baylee's own: the tavern's painting, and the profile's book from the running
+client on a page without a card picture. The features page's Challenges and
+Ranked parts, its Adventure part and the minigames guide's Tower part stand a painting of ours under
+their heading (owner, 18.12.2026; `docs/assets-sunlight.md`). The sleeves
+and playmats of their recording are example designs, which nobody can earn;
+a line below the picture on the features page says so (`Shot::note`).
+
+### Pictures
+
+Owner, 24.12.2026: pictures are well compressed AVIF, and a phone gets a
+smaller one. `crates/central-web/pictures.json` lists every picture of the
+site with its original, and `cargo xtask pictures` makes the files
+(`docs/xtask.md`): AVIF at a constant quality with ten bits a channel, in
+two to four widths, and one WebP for a browser without AVIF. The quality is
+chosen by looking: no bands in skies and dark wood, faces that stay faces;
+the list keeps the lowest SSIMULACRA2 score each picture's files may have.
+`site/pictures.rs` puts them on a page. `sizes` says the width a picture is
+drawn at, width and height are always set, what lies below the first screen
+is lazy, and the start page's sky alone is preloaded, with the same set of
+files. The sky behind every other page takes the two smaller files only.
+Recordings of the game (`shot-*`) come finished from Baylee's repository.
+Held by `tests/pictures.rs`: the page, the list and the files agree, and
+each file and the first screen have a limit in bytes.
 
 ## How it is held
 
@@ -1013,7 +1076,7 @@ Today (the server-rendered site):
 
 - `crates/central-web/tests/hero.rs`: the start page's heading in every
   language, the hero's recording (which one, its widths, its credit, nothing
-  over it, not preloaded) and the news' recordings.
+  over it, not preloaded), the order of its sections and its cards.
 - `crates/central-web-server/tests/pages.rs` renders every page in every
   language and reads the markup: one title and one `h1`, the head's words,
   the policy, no inline script or style, each part of a page this document

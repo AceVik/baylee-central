@@ -1,8 +1,8 @@
 # Public gateway directory, self-hosting guide, FAQ, contact, reports, and donations.
 
 title-gateways = Baylee-Gateways: die Server für Online-Tische
-desc-gateways = Das öffentliche Verzeichnis der Baylee-Gateways, der Server, auf denen Online-Tische für Magic: The Gathering laufen, mit allen, die gerade spielen, und wie du dein eigenes betreibst.
-title-faq = Baylee FAQ: das kostenlose Fanspiel, Commander, KI, Accounts
+desc-gateways = Das öffentliche Verzeichnis der Baylee-Gateways, der Server für Online-Tische, mit allen, die gerade spielen, und wie du dein eigenes betreibst.
+title-faq = Baylee FAQ: Kosten, Formate, KI, Online-Spiel, Accounts
 desc-faq = Antworten zu Baylee, dem kostenlosen Fanspiel zu Magic: The Gathering: was es kostet, Commander und Formate, die KI, die Sprachen, Online-Spiel, Accounts und deine Daten.
 title-contact = Kontakt
 desc-contact = Schreib der Person hinter Baylee oder melde einen Fehler.
@@ -31,7 +31,7 @@ faq-commander-a = Ja. Ein Tisch mit der Vorlage Commander hat 2 bis 8 Plätze mi
 faq-ai-q = Kann ich gegen den Computer spielen?
 faq-ai-a = Ja, offline und ohne Account: Die Haus-KI spielt in fünf Stufen von Anfänger bis Experte und übernimmt jeden freien Platz, im Duell wie im Commander. Du kannst auch ein Sprachmodell mit deinem eigenen Schlüssel an den Tisch setzen.
 faq-formats-q = Welche Formate kann ich spielen?
-faq-formats-a = An einem freien Tisch jedes Deck, das du willst, allein oder mit Freunden. Der Deckbuilder prüft ein Deck gegen die offiziellen Bannlisten von Formaten wie Standard, Pioneer, Modern, Legacy, Vintage, Pauper und Commander, und im Ranglistenspiel gibt es Standard, Baylee Highlander und Commander.
+faq-formats-a = An einem freien Tisch jedes Deck, das du willst, allein oder mit Freunden. Der Deckbuilder prüft ein Deck gegen die offiziellen Bannlisten von Formaten wie Standard, Pioneer, Modern, Legacy, Vintage, Pauper und Commander, und im Ranglistenspiel gibt es Standard, European Highlander und Commander.
 faq-language-q = Welche Sprachen spricht das Spiel?
 faq-language-a = Die Menüs des Spiels gibt es in elf Sprachen, denselben wie diese Webseite; die Abenteuerwelt spricht bisher Deutsch und Englisch. Karten kannst du in bis zu 19 Sprachen lesen, darunter alle, in denen Magic gedruckt wird, wenn das Gateway den Kartenkatalog hat.
 faq-account-q = Brauche ich einen Account?

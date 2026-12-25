@@ -1,0 +1,13 @@
+# The site's stylesheets as they are served: `<name>.css` is the files after
+# the colon, joined in their order (`cargo xtask site`). Every page has
+# `site`; most have one more (`Page::sheet`), which goes after it. So a file
+# may stand in several bundles, but never in `site` and in another.
+site: tokens base buttons layout header components pages footer forms give pair reveal
+start: hero dl ways home gateways album
+download: dl download home
+parts: ways home parts
+directory: home gateways directory
+ladders: home gateways directory ranked
+security: security
+donate: donate
+account: hero dl download awards games ways home parts gateways directory console ranked app chat security donate admin feedback
