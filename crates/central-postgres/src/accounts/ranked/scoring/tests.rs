@@ -45,6 +45,7 @@ fn play(seats: [&mut Seat; 2], mark: i16) {
     let players = seats.each_ref().map(|seat| seat.player);
     let decks = seats.each_ref().map(|seat| seat.deck);
     let ids = seats.each_ref().map(|seat| seat.id);
+    let people = seats.each_ref().map(|seat| seat.person);
     let gap = public_elo(players[0]) - public_elo(players[1]);
     let upsets = [
         evidence(&seats[0].recent, gap, ids[1]),
@@ -67,6 +68,7 @@ fn play(seats: [&mut Seat; 2], mark: i16) {
             0,
             Prior {
                 opponent: ids[1 - at],
+                person: people[1 - at],
                 established: true,
                 gap,
                 result: mark,
@@ -150,6 +152,37 @@ fn a_win_between_losses_takes_back_one_step() {
     // One loss after a run of wins costs the least there is.
     let mut person = seat(1, true, 1500);
     near(changes(&mut person, 300, &[1, 1, 1, 1, 1, -1])[5].0, -5.0);
+}
+
+/// Nobody holds their level down with one friend or a second account. Which AI
+/// player somebody meets is not theirs to choose, so each win over one counts.
+#[test]
+fn the_same_person_takes_back_one_step_only() {
+    // Loses to ever other AI players and in between beats these.
+    let lost = |beaten: [(u32, bool); 2]| {
+        let mut me = seat(1, true, FIELD);
+        let mut lost = Vec::new();
+        for at in 0..3 {
+            me.player = seat(1, true, FIELD).player;
+            changes(&mut me, 300, &[-1]);
+            lost.push(f64::from(FIELD) - me.player.score);
+            if let Some((id, person)) = beaten.get(at) {
+                me.player = seat(1, true, FIELD).player;
+                play([&mut me, &mut seat(*id, *person, FIELD - 300)], 1);
+            }
+        }
+        lost
+    };
+    for (beaten, last) in [
+        ([(7, true), (7, true)], 10.0),
+        ([(7, true), (8, true)], 5.0),
+        ([(7, false), (7, false)], 5.0),
+    ] {
+        let lost = lost(beaten);
+        for (lost, want) in lost.iter().zip([5.0, 5.0, last]) {
+            near(*lost, want);
+        }
+    }
 }
 
 /// Wins, an AI's results and what both still owe of unequal points are the
@@ -262,6 +295,7 @@ fn points(rate: f64, below: i32, person: bool) -> f64 {
                 chance *= if won { rate } else { 1.0 - rate };
                 Prior {
                     opponent: Uuid::from_u128(u128::from(10 + at)),
+                    person: false,
                     established: true,
                     gap: below,
                     result: if won { 1 } else { -1 },

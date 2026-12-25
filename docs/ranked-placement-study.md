@@ -120,22 +120,22 @@ What rises is the ladder as a whole. Twenty closed ladders of 60 people each, tr
 | Ladder | After 100 games each | After 300 | After 1,000 | After 3,000 |
 | --- | ---: | ---: | ---: | ---: |
 | People, before | 1,500 | 1,500 | 1,500 | 1,500 |
-| People, since | 1,743 | 2,081 | 2,377 | 2,544 |
-| People, if the relief did not fade | 1,743 | 2,173 | 3,663 | 7,918 |
-| People among as many AI players, since | 1,668 | 1,887 | 2,241 | 2,463 |
-| Those AI players, since | 1,586 | 1,794 | 2,211 | 2,451 |
-| People among AI players, if the relief did not fade | 1,668 | 1,912 | 2,717 | 5,017 |
+| People, since | 1,742 | 2,080 | 2,377 | 2,542 |
+| People, if the relief did not fade | 1,742 | 2,172 | 3,645 | 7,855 |
+| People among as many AI players, since | 1,668 | 1,886 | 2,238 | 2,463 |
+| Those AI players, since | 1,586 | 1,796 | 2,213 | 2,453 |
+| People among AI players, if the relief did not fade | 1,667 | 1,909 | 2,713 | 4,972 |
 
 The fade turns a steady climb into one that slows down, and it does not hold the average player below Master. Nobody from 2,240 on is spared anything, but every person below still brings new points in, and those above win them. Share of the people who are truly stronger than the average / truly weaker, and stand at or above the bound:
 
 | Ladder and bound, since | After 100 games each | After 300 | After 1,000 | After 3,000 |
 | --- | ---: | ---: | ---: | ---: |
-| People, Master (2,240) | 0% / 0% | 34% / 0% | 100% / 47% | 100% / 81% |
-| People, Champion (2,490) | 0% / 0% | 1% / 0% | 55% / 0% | 97% / 19% |
-| People among AI players, Master | 0% / 0% | 8% / 0% | 87% / 5% | 100% / 65% |
-| People among AI players, Champion | 0% / 0% | 0% / 0% | 20% / 0% | 83% / 4% |
+| People, Master (2,240) | 0% / 0% | 32% / 0% | 100% / 47% | 100% / 81% |
+| People, Champion (2,490) | 0% / 0% | 1% / 0% | 54% / 0% | 97% / 19% |
+| People among AI players, Master | 0% / 0% | 7% / 0% | 86% / 6% | 100% / 65% |
+| People among AI players, Champion | 0% / 0% | 0% / 0% | 18% / 0% | 85% / 4% |
 
-Before the limits hardly anybody reaches Master in these ladders and nobody Champion. Since then the bound of 2,490 takes real strength for some hundred games each: after 300 those above it have a true strength of about 2,020 in the ladder of people, after 1,000 of 1,740 and after 3,000 of 1,634. AI players rise too, because they win in full what a person no longer loses. A closed ladder in which everybody plays as much is the hard case; newcomers at 1,500 and people who play less are not in these figures.
+Before the limits hardly anybody reaches Master in these ladders and nobody Champion. Since then the bound of 2,490 takes real strength for some hundred games each: after 300 those above it have a true strength of about 2,060 in the ladder of people, after 1,000 of 1,743 and after 3,000 of 1,633. AI players rise too, because they win in full what a person no longer loses. A closed ladder in which everybody plays as much is the hard case; newcomers at 1,500 and people who play less are not in these figures.
 
 ## Replaying the study
 

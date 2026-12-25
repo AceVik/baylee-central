@@ -108,8 +108,9 @@ pub(super) async fn recent(
     seat: usize,
 ) -> Result<Vec<Prior>, Error> {
     let rows=tx.query_all_raw(statement(
-        "SELECT opponent_id,opponent_established,elo_gap,outcome FROM central_identity.ranked_receipts
-         WHERE account_id=$1 AND format=$2 AND settled_at>=transaction_timestamp()-interval '14 days'
+        "SELECT opponent_id,opponent_established,elo_gap,outcome,
+         NOT EXISTS (SELECT 1 FROM central_identity.ai_players p WHERE p.account_id=r.opponent_id) AS person
+         FROM central_identity.ranked_receipts r WHERE account_id=$1 AND format=$2 AND settled_at>=transaction_timestamp()-interval '14 days'
          ORDER BY settled_at DESC,match_id DESC LIMIT 12",
          vec![game.accounts[seat].into(),game.format.as_str().into()],
     )).await.map_err(unavailable)?;
@@ -117,6 +118,7 @@ pub(super) async fn recent(
         .map(|row| {
             Ok(Prior {
                 opponent: get(row, "opponent_id")?,
+                person: get(row, "person")?,
                 established: get(row, "opponent_established")?,
                 gap: get(row, "elo_gap")?,
                 result: get(row, "outcome")?,
@@ -136,13 +138,18 @@ pub(super) fn evidence(recent: &[Prior], gap: i32, current: Uuid) -> u8 {
 
 /// How far repeated losses to lower rated opponents have brought an account.
 pub(super) fn level(recent: &[Prior]) -> u8 {
-    rules::level(recent.iter().rev().map(|prior| (prior.gap, prior.result)))
+    rules::level(recent.iter().rev().map(|prior| {
+        let person = prior.person.then_some(prior.opponent);
+        (prior.gap, prior.result, person)
+    }))
 }
 
 /// One settled match of an account.
 #[derive(Clone, Copy)]
 pub(super) struct Prior {
     pub(super) opponent: Uuid,
+    /// Whether the opponent is a person and not an AI player.
+    pub(super) person: bool,
     pub(super) established: bool,
     /// Its Elo before the match less the opponent's.
     pub(super) gap: i32,
@@ -183,6 +190,7 @@ fn streak(history: &[Prior], gap: i32, current: Uuid) -> u8 {
 fn a_streak_counts_three_opponents_beside_the_current_one() {
     let upset = |opponent| Prior {
         opponent: Uuid::from_u128(opponent),
+        person: true,
         established: true,
         gap: -400,
         result: 1,

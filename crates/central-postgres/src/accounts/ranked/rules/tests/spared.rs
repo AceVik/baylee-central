@@ -8,7 +8,7 @@ const WON: i16 = 1;
 const DRAWN: i16 = 0;
 
 fn level_after(results: &[(i32, i16)]) -> u8 {
-    level(results.iter().copied())
+    level(results.iter().map(|(gap, result)| (*gap, *result, None)))
 }
 
 #[test]

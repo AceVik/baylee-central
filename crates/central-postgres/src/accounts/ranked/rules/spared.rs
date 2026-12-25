@@ -14,23 +14,35 @@
 
 use super::ladder::{DIAMOND_ELO, MASTER_ELO};
 use super::{Deck, Player, rounded};
+use sea_orm::prelude::Uuid;
 
 /// From this level on a loss to a lower rated opponent costs its full points.
 const FULL: u8 = 3;
 
 /// How far repeated losses to lower rated opponents have brought a person, by
 /// their gap (above zero for a lower rated opponent) and result (1, 0 or -1)
-/// in their recent games of the format, the oldest first.
+/// in their recent games of the format, the oldest first, and who the opponent
+/// was if a person.
 ///
 /// A win takes back one step and not all of them: somebody rated too high
-/// wins now and then too. Draws and other opponents say nothing here.
-pub(crate) fn level(games: impl IntoIterator<Item = (i32, i16)>) -> u8 {
-    let lower = games.into_iter().filter(|(gap, _)| *gap > 0);
-    lower.fold(0, |level: u8, (_, result)| match result.signum() {
-        -1 => (level + 1).min(FULL),
-        1 => level.saturating_sub(1),
-        _ => level,
-    })
+/// wins now and then too. The same person takes back one step only, or a
+/// friend or a second account could hold the level at none. An AI player does
+/// every time, because nobody can choose which one they meet. Draws and other
+/// opponents say nothing here.
+pub(crate) fn level(games: impl IntoIterator<Item = (i32, i16, Option<Uuid>)>) -> u8 {
+    let mut level = 0;
+    let mut beaten = Vec::new();
+    for (_, result, person) in games.into_iter().filter(|(gap, ..)| *gap > 0) {
+        match result.signum() {
+            -1 => level = FULL.min(level + 1),
+            1 if level > 0 && !person.is_some_and(|person| beaten.contains(&person)) => {
+                level -= 1;
+                beaten.extend(person);
+            }
+            _ => {}
+        }
+    }
+    level
 }
 
 /// The most points a loss takes below Diamond from a person `gap` above their

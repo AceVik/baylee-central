@@ -77,6 +77,10 @@ pub(super) async fn run(table: &Table<'_>) {
         [[-5, -5], [-10, -10], [-10, -10]]
     );
     assert!(mixed[2].iter().all(|won| *won > 0), "{mixed:?}");
+    // The same person takes back one step only.
+    later(table, "15 days").await;
+    let lost = course(table, 200, &[LOST, WON, LOST, WON, LOST]).await;
+    assert_eq!([0, 2, 4].map(|at| lost[at][0]), [-5, -5, -10]);
     // A draw with somebody far below costs no more than the loss.
     later(table, "15 days").await;
     assert_eq!(course(table, 300, &[Outcome::Draw]).await[0][0], -5);
@@ -85,7 +89,8 @@ pub(super) async fn run(table: &Table<'_>) {
 }
 
 /// An AI in the second seat loses all of it by the first game, while the person
-/// beside it is spared; and a person wins the same from either.
+/// beside it is spared; and a person wins the same from either. Every win over
+/// an AI takes back a step.
 async fn an_ai(table: &Table<'_>) {
     later(table, "15 days").await;
     let account = || vec![table.accounts[1].into()];
@@ -104,6 +109,10 @@ async fn an_ai(table: &Table<'_>) {
     assert_eq!((person, ai), ([-5, -5], [12, 12]));
     let [person, ai] = game(table, [1500, 1500], Outcome::FirstWins).await;
     assert_eq!((person, ai), ([12, 12], [-12, -12]));
+    later(table, "15 days").await;
+    let results = [1, 0, 1, 0, 1].map(|seat| [Outcome::FirstWins, Outcome::SecondWins][seat]);
+    let lost = course(table, 200, &results).await;
+    assert_eq!([0, 2, 4].map(|at| lost[at][0]), [-5, -5, -5]);
     sql(
         table,
         "DELETE FROM central_identity.ai_players WHERE account_id=$1",
