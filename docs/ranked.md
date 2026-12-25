@@ -69,11 +69,12 @@ nor `AI-`, in any case or with `_`.
   the format, within `carousel_games` at once and `carousel_daily` a day;
   calibration runs it with fill-in switched off.
 - **Scoring.** A match with an AI seat scores as people's do, repeat damping
-  included. AI players stand on the boards beside people; a board takes a
-  filter (`players`: everyone, people or AI players). The language models
-  placed in the leagues from Platinum up stand under "AI players" alone, hold
-  no numbered place, are found only within 350 Elo and cost or bring a person
-  at most ten points while their rating is new
+  included; only the limit on [what a loss costs](#what-a-loss-costs-a-person)
+  is for people alone, and an AI loses in full. AI players stand on the boards
+  beside people; a board takes a filter (`players`: everyone, people or AI
+  players). The language models placed in the leagues from Platinum up stand
+  under "AI players" alone, hold no numbered place, are found only within 350
+  Elo and cost or bring a person at most ten points while their rating is new
   ([AI players](ai-players.md) §13). Protocol 2 callers get
   no badge and no new field anywhere; there an AI is told by its name.
 - **Caps.** One AI plays at most its `max_games` at once, all AI seats
@@ -98,13 +99,15 @@ When a player explicitly requests a ranked deck preview, the native client sends
 Since 22.12.2026 (owner; before that an account's first deck in a format started at 1,500 and every later one at 150):
 
 - A deck is Unranked until its tenth confirmed result, inherited progress included. Until then it counts as **1,750** to its opponent, wherever its own Elo stands.
-- A placed deck loses at most ten points to an Unranked one. The Unranked deck moves in full, in steps of up to 40 (24 once placed).
+- A placed deck loses at most ten points to an Unranked one. The Unranked deck moves in full, in steps of up to 40 (24 once placed); a person's loses no more than its pilot may ([below](#what-a-loss-costs-a-person)).
 - A new deck starts at 1,750 itself.
 - A changed deck counts to its opponent **without its edit deduction**, but no more than 1,750 unless its own Elo is higher. The deduction is a debt of the edited version (`ranked_deck_deductions`): its Elo without the deduction moves by the same results, so the two meet as it wins the points back.
-- **Games between the same two accounts** count for both decks in full up to the tenth in a week, half up to the twentieth, a quarter up to the thirtieth, and from there not at all. Winner and loser move by the same share, the ten-point cap included. The week begins on Monday at midnight UTC. The count takes in all formats, as the players' own rule for repeated games does. A game that counts nothing stays among the deck's games, wins and losses, but not among the ten of its placement (`ranked_deck_uncounted`). What a variant did not lose is not carried on.
+- **Games between the same two accounts** count for both decks in full up to the tenth in a week, half up to the twentieth, a quarter up to the thirtieth, and from there not at all. Winner and loser move by the same share, the ten-point cap included; the limit on what a loss costs a person is not divided. The week begins on Monday at midnight UTC. The count takes in all formats, as the players' own rule for repeated games does. A game that counts nothing stays among the deck's games, wins and losses, but not among the ten of its placement (`ranked_deck_uncounted`). What a variant did not lose is not carried on.
 - New and rebuilt decks alone never lift an opponent's deck past about 2,430, where a win against 1,750 rounds to nothing ([study](ranked-placement-study.md#new-and-rebuilt-decks-as-opponents)).
 
 The rule applies from the first match that settles after the deploy. Receipts and finished matches stay as they are.
+
+The losses in this table and in the one on variants are those before the limit on [what a loss costs a person](#what-a-loss-costs-a-person), as an AI player still pays them. Between equal pilots a person's deck loses five points at most.
 
 | Equal pilots | Before the match | After a win | After a loss |
 | --- | ---: | ---: | ---: |
@@ -136,7 +139,7 @@ A list that shares at least half with the version it is priced from is a **varia
 
 The preview before a match shows the start, and its deduction includes the carried points. A list first played before the migration is nobody's variant. `ranked_deck_lines` keeps which deck a list is a variant of, where it had started without the losses before it, and what the deck's variants have lost.
 
-| One of 75 cards changed, equal pilots, rivals at 1,500 | Elo | Carried on |
+| One of 75 cards changed, equal pilots, rivals at 1,500, losses in full | Elo | Carried on |
 | --- | ---: | ---: |
 | The original | 1,500 | 0 |
 | First variant starts | 1,496 | 0 |
@@ -144,6 +147,29 @@ The preview before a match shows the start, and its deduction includes the carri
 | Second variant starts | 1,441 | 55 |
 | It wins five games | 1,507 | 0 |
 | Third variant starts | 1,496 | 0 |
+
+### What a loss costs a person
+
+Since 25.12.2026 (owner) a single loss costs a person little. Only repeated losses to weaker opponents cost more, so that somebody rated too high still comes down. The rule holds for people alone. An AI player loses in full, and nobody's win changes.
+
+- To an opponent rated **the same or higher** a loss costs at most 5 points.
+- To a **lower rated** one it depends on the player's level in the format: at most 5 points at level 0, 10 at level 1 and 15 at level 2. At level 3 it costs its full points, the streak of surprises included.
+- **The level** is counted anew for every game, from the player's last twelve games of the format within fourteen days, the oldest first. It begins at 0. A loss to a lower rated opponent raises it by one, up to 3. A win over one lowers it by one and does not clear it, because somebody rated too high wins now and then too. Draws and games against equal or higher rated opponents leave it. Lower or higher goes by the two Elos before the game, as the receipt keeps them.
+- **The deck** has the same limit in that game, whatever it is rated itself.
+- **From Diamond on** (2,000) the relief fades, and from Master on (2,240) there is none. With `e` the player's public Elo before the game, a loss that costs `full` points by the rules above and `spared` by this section costs `spared + (full − spared) · (e − 2,000) / 240` in between. The deck's loss goes by the deck's own Elo in the same way, rounded to whole points, so a deck in Master loses in full also beside a pilot in Gold. What an edited deck still owes goes by its rating without the deduction, so a loss may shrink the deduction and never makes it larger. Both bounds are the leagues' own (`rules/ladder.rs`).
+- A loss never costs more than without the limits: repeated games, a deck's ten points to an Unranked one and the ten points while an AI's rating is new still count. A draw never costs more than the loss would.
+
+| Losses in a row below Diamond, each to another opponent this far below | 1st | 2nd | 3rd | 4th | 5th |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 100 or 200 below, a person | 5 | 10 | 15 | 15 or 18 | 15 or 18 |
+| 300 below, a person | 5 | 10 | 15 | 24 | 24 |
+| 300 below, an AI player | 15 | 18 | 21 | 24 | 24 |
+
+The limits (`rules/spared.rs`) come last, on what the rules above have made of the game. The winner's gain, an AI's result and both allowances for unequal points are therefore the ones without them. The spared points are not booked as an allowance: the next games would take them back, a point a game, and out of wins as well.
+
+The rule applies from the first match that settles after the deploy. Nothing settled is recalculated, but games settled before count for the level.
+
+**The price, and why the relief ends.** The points a loser is spared are new points. Between two people of the same Elo a game used to take from one what it gave the other; below Diamond the two now gain 7 points together, so every even game would lift the whole ladder. That is why Master, Grandmaster and Champion are earned by the full rule: there an even game makes no points. The fade slows the rise and does not end it, because everybody below Master still brings new points in and ratings carry over from season to season. In the [study](ranked-placement-study.md#what-the-limits-on-a-loss-cost) a closed ladder that starts at 1,500 has a mean of 2,081 after 300 games each and of 2,377, past Master, after 1,000 (without the fade 2,173 and 3,663).
 
 ### Starts by example
 
@@ -170,7 +196,7 @@ This applies to human and automated participants alike.
 Before 22.12.2026 every deck but an account's first began at 150, or somewhat higher if its basic lands counted as shared. `central-service --lift-decks-stdin` lifts those decks once (owner, 22.12.2026). The operator starts it by hand after the deploy ([operations](operations.md#the-deck-lift)); no migration runs it.
 
 - **Which:** a deck that is not the account's first in the format, began lower than it would today, and is a new deck by the definition above or an edit of such a deck. An edit of an established deck keeps its deduction, and an account's first deck keeps its start at 1,500.
-- **How far:** all settled matches of the format are played again in the order they settled (at the same instant, by game ID). A deck that is lifted moves from its start under the present rule, by its own results and the pilots' gap as settled. It counts to an opponent with its rating in the replay; every other deck counts as it was settled, and so does every deck of an AI player. A match counts as the rule of its time had it: in full before migration 000079, since then by the games between the two accounts in its week.
+- **How far:** all settled matches of the format are played again in the order they settled (at the same instant, by game ID). A deck that is lifted moves from its start under the present rule, by its own results and the pilots' gap as settled. It counts to an opponent with its rating in the replay; every other deck counts as it was settled, and so does every deck of an AI player. A match counts as the rule of its time had it: in full before migration 000079, since then by the games between the two accounts in its week. The limit on what a loss costs a person is left out, so a lifted deck may end a little lower than it would have.
 - **What a receipt tells:** it does not name the deck version. A match is tied to one by the list's commitment, the version's first and last match of a season, or its Elo. A match that fits no version, or more than one, is left out, and so is one whose opponent has erased the account. Each such game on a deck's record counts as lost to a deck as strong as itself, so no deck rises above what its known results allow. The report counts these decks and games.
 - **What stays:** no deck is lowered. Player ratings, receipts, matches and past seasons are not touched. The deck's row of the running season takes the new Elo and rank, and the badge triggers grant what it reaches, as after a settlement. A lifted deck not yet played in the running season keeps its old public row until its next match; the preview shows the new Elo at once.
 - **Once:** with one lifted deck on record a further run changes nothing. `ranked_deck_lifts` keeps what each deck was; taking the lift back removes the points it gave and leaves what the deck won, lost or paid off since. A lifted deck stays as it is if its owner has since played a new list that is the same deck, because that list started from the new Elo. The report counts these. Badges stay.

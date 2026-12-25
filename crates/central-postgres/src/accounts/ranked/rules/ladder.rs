@@ -30,8 +30,14 @@ const GATES: [(i32, i32); 11] = [
     (2350, 0),
     (CHAMPION_ELO, 0),
 ];
+const DIAMOND: usize = 7;
 const MASTER: usize = 8;
 const CHAMPION: usize = 10;
+
+/// Where Diamond begins.
+pub(super) const DIAMOND_ELO: i32 = GATES[DIAMOND].0;
+/// Where Master begins.
+pub(super) const MASTER_ELO: i32 = GATES[MASTER].0;
 
 /// Public league and Roman division numeral, independent of localization.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]

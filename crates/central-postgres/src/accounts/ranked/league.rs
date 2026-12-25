@@ -28,6 +28,8 @@ pub(super) fn first_games(format: &str) -> String {
 
 /// What settlement asks about the seats of a match.
 pub(super) struct Table {
+    /// Whether each seat is a person's.
+    pub(super) people: [bool; 2],
     /// Whether each seat is a league AI's.
     pub(super) league: [bool; 2],
     /// Whether what the other seat wins or loses is capped: against a league
@@ -74,7 +76,9 @@ pub(super) async fn table(
     format: &str,
     accounts: [Uuid; 2],
 ) -> Result<Table, Error> {
+    let ai = super::host::ai_seats(tx, accounts).await?;
     let mut table = Table {
+        people: [ai & 1 == 0, ai & 2 == 0],
         league: [false; 2],
         capped: [false; 2],
         house: None,
@@ -370,6 +374,7 @@ mod tests {
     #[test]
     fn a_match_that_changed_hands_is_capped_for_the_person() {
         let mut table = Table {
+            people: [true, false],
             league: [false, true],
             capped: [false, false],
             house: None,

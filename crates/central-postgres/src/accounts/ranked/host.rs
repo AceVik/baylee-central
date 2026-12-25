@@ -120,15 +120,12 @@ fn assignment(row: &QueryResult, aliases: [api::Id; 2]) -> Result<api::HostAssig
 /// counts them, read from who sits there rather than from how the match
 /// was made ([`api::HostRequest::AiSeats`]). The host gives a person facing
 /// an AI no decision clock.
-async fn ai_seats(db: &DatabaseTransaction, row: &QueryResult) -> Result<u8, Error> {
+pub(super) async fn ai_seats(db: &DatabaseTransaction, [a, b]: [Uuid; 2]) -> Result<u8, Error> {
     let seats = db
         .query_one_raw(statement(
             "SELECT (CASE WHEN EXISTS (SELECT 1 FROM central_identity.ai_players p WHERE p.account_id=$1) THEN 1 ELSE 0 END
                + CASE WHEN EXISTS (SELECT 1 FROM central_identity.ai_players p WHERE p.account_id=$2) THEN 2 ELSE 0 END)::smallint AS ai_seats",
-            vec![
-                column::<Uuid>(row, "account_a")?.into(),
-                column::<Uuid>(row, "account_b")?.into(),
-            ],
+            vec![a.into(), b.into()],
         ))
         .await
         .map_err(unavailable)?
@@ -350,7 +347,8 @@ pub(super) async fn handle(
                 return Err(Error::Rejected);
             }
             Ok(api::HostResponse::AiSeats {
-                seats: ai_seats(db, &row).await?,
+                seats: ai_seats(db, [column(&row, "account_a")?, column(&row, "account_b")?])
+                    .await?,
             })
         }
         api::HostRequest::Ready { .. }

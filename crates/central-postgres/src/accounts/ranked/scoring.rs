@@ -1,7 +1,7 @@
 //! Settlement under the verified host's locked match and its two exclusive seats.
 //! All four ratings and both evidence receipts live in the caller's transaction.
 
-use super::rules::{self, Outcome, Player, Rank};
+use super::rules::{self, Deck, Outcome, Player, Rank};
 use super::{Error, api, boards, by_hand, column as get, league, statement, unavailable};
 use sea_orm::{
     ConnectionTrait, DatabaseTransaction, QueryResult, Value,
@@ -287,6 +287,53 @@ const fn seen_by(mark: i16) -> Outcome {
     }
 }
 
+/// How far one game moves a seat's player and deck at most.
+#[derive(Clone, Copy)]
+struct Limits {
+    /// Against a rating that is still a guess: ten points, won or lost.
+    guessed: bool,
+    /// What a loss costs a person ([`rules::most_lost`]).
+    lost: Option<i32>,
+}
+
+impl Limits {
+    /// This seat's, `gap` above the other one and with these games behind it.
+    fn of(table: &league::Table, seat: usize, gap: i32, recent: &[players::Prior]) -> Self {
+        Self {
+            guessed: table.caps(seat),
+            lost: if table.people[seat] {
+                rules::most_lost(gap, players::level(recent))
+            } else {
+                None
+            },
+        }
+    }
+
+    /// A player after the game, `after` as the two ratings alone have it.
+    fn player(self, before: Player, after: Player) -> Player {
+        let after = if self.guessed {
+            rules::capped(before, after)
+        } else {
+            after
+        };
+        self.lost
+            .map_or(after, |most| rules::spared(before, after, most))
+    }
+
+    /// The first of two decks after the game, as [`rules::deck_after_repeat`].
+    fn deck(self, decks: [Deck; 2], pilot_gap: i32, outcome: Outcome, earlier: i32) -> Deck {
+        let rule = if self.guessed {
+            rules::deck_capped
+        } else {
+            rules::deck_after_repeat
+        };
+        let [before, against] = decks;
+        let after = rule(before, against, pilot_gap, outcome, earlier);
+        self.lost
+            .map_or(after, |most| rules::deck_spared(before, after, most))
+    }
+}
+
 /// The match to settle, its row and both players' held.
 async fn fixture(tx: &DatabaseTransaction, match_id: Uuid) -> Result<Fixture, Error> {
     let row = tx
@@ -340,9 +387,13 @@ pub(super) async fn settle(
     let prior = table.players(own);
     let elos = prior.map(public_elo);
     let gap = elos[0] - elos[1];
+    let recent = [
+        players::recent(tx, &fixture, 0).await?,
+        players::recent(tx, &fixture, 1).await?,
+    ];
     let upsets = [
-        players::evidence(tx, &fixture, 0, gap).await?,
-        players::evidence(tx, &fixture, 1, -gap).await?,
+        players::evidence(&recent[0], gap, fixture.accounts[1]),
+        players::evidence(&recent[1], -gap, fixture.accounts[0]),
     ];
     let repeats = players::repeats(tx, &fixture).await?;
     let next = rules::settle(prior, result, upsets, repeats);
@@ -357,17 +408,12 @@ pub(super) async fn settle(
         let other = 1 - seat;
         let seat_gap = elos[seat] - elos[other];
         let taken = table.taken(seat);
-        let capped = table.caps(seat);
-        let rule = if capped {
-            rules::deck_capped
-        } else {
-            rules::deck_after_repeat
-        };
-        let mark = seen_by(marks[seat]);
+        let limits = Limits::of(&table, seat, seat_gap, &recent[seat]);
         let next_deck = if taken {
             own_deck[seat]
         } else {
-            rule(old_deck[seat], old_deck[other], seat_gap, mark, earlier)
+            let decks = [old_deck[seat], old_deck[other]];
+            limits.deck(decks, seat_gap, seen_by(marks[seat]), earlier)
         };
         // A league AI earns no badge, and nothing that follows one.
         by_hand::by_hand(tx, table.league[seat]).await?;
@@ -384,10 +430,10 @@ pub(super) async fn settle(
         let elo_before = public_elo(own[seat]);
         player.career.placed = table.league[seat];
         let before = published(&player.career, elo_before, fixture.now, champion)?;
-        player.player = match (taken, capped) {
-            (true, _) => own[seat].only_counted(),
-            (_, true) => rules::capped(prior[seat], next[seat]),
-            _ => next[seat],
+        player.player = if taken {
+            own[seat].only_counted()
+        } else {
+            limits.player(prior[seat], next[seat])
         };
         let elo_after = public_elo(player.player);
         player.career.played(marks[seat], elo_after, fixture.now)?;
@@ -430,3 +476,6 @@ async fn keep_receipt(tx: &DatabaseTransaction, values: Vec<Value>) -> Result<()
     .map_err(unavailable)?;
     Ok(())
 }
+
+#[cfg(test)]
+mod tests;

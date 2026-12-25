@@ -104,20 +104,29 @@ async fn after(
     ]
 }
 
-/// A win and a loss after these games together move each deck by this many
-/// points. For a placed deck counted in full that is 24, whatever both stand at.
-async fn moves(table: &Table<'_>, earlier: Earlier, points: i32) {
-    let moved = in_one_week(table, async || {
-        let won = after(table, earlier, own(DECK), Outcome::FirstWins).await;
-        let lost = after(table, earlier, own(DECK), Outcome::SecondWins).await;
-        [0, 1].map(|seat: usize| won[seat].delta.abs() + lost[seat].delta.abs())
+/// A win of either deck after these games: together they gain this many points.
+/// For placed decks counted in full that is 24, whatever both stand at. The
+/// loser loses no more than the winner gains, a person less (`losses.rs`), and
+/// nothing where the game counts nothing. Returned is what winner and loser move
+/// by, for a win of the first seat and of the second.
+async fn moves(table: &Table<'_>, earlier: Earlier, points: i32) -> [[i32; 2]; 2] {
+    let [first, second] = in_one_week(table, async || {
+        let first = after(table, earlier, own(DECK), Outcome::FirstWins).await;
+        let [loser, winner] = after(table, earlier, own(DECK), Outcome::SecondWins).await;
+        [first, [winner, loser]].map(|game| game.map(|deck| deck.delta))
     })
     .await;
+    let near = |by: i32| (by - points).abs() <= points.min(2);
     assert!(
-        moved.iter().all(|by| (by - points).abs() <= points.min(2)),
-        "{moved:?} and not {points} after {}",
+        near(first[0] + second[0]),
+        "{first:?} {second:?} and not {points} after {}",
         earlier.games
     );
+    for [won, lost] in [first, second] {
+        assert!((0..=won).contains(&-lost), "{won} {lost}");
+        assert_eq!(won == 0, lost == 0, "{won} {lost}");
+    }
+    [first, second]
 }
 
 pub(super) async fn run(table: &Table<'_>) {
@@ -156,7 +165,7 @@ pub(super) async fn run(table: &Table<'_>) {
     table.apart(0).await;
 }
 
-/// An AI player's games count as anyone's.
+/// An AI player's games count as anyone's, and it loses what the winner gains.
 async fn an_ai(table: &Table<'_>) {
     let account = || vec![table.accounts[1].into()];
     sql(
@@ -166,7 +175,8 @@ async fn an_ai(table: &Table<'_>) {
         account(),
     )
     .await;
-    moves(table, earlier(10), 12).await;
+    let [[won, lost], _] = moves(table, earlier(10), 12).await;
+    assert_eq!(won, -lost);
     moves(table, earlier(30), 0).await;
     sql(
         table,
@@ -224,9 +234,10 @@ async fn at_once(table: &Table<'_>) {
         .map(|seats| seats.map(|[_, [from, to]]| (to - from).abs()))
     };
     let [full, half] = met(9).await;
-    for (full, half) in full.into_iter().zip(half) {
-        assert!((full - 2 * half).abs() <= 2 && half > 2, "{full} {half}");
-    }
+    // What the loser pays has a limit of its own.
+    let winner = usize::from(outcome == Outcome::SecondWins);
+    let (full, half) = (full[winner], half[winner]);
+    assert!((full - 2 * half).abs() <= 2 && half > 2, "{full} {half}");
     let [quarter, none] = met(29).await;
     assert!(quarter.iter().all(|by| *by > 0), "{quarter:?}");
     assert_eq!(none, [0, 0]);
