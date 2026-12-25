@@ -265,6 +265,28 @@ fn climb(rate: f64, person: bool, games: [u32; 3]) -> [f64; 3] {
     sums.map(|sum| sum / f64::from(CAREERS))
 }
 
+/// The mean Elo of a new deck after so many games among placed decks at 1,500,
+/// its pilot always as strong as the other one.
+fn new_deck(rate: f64, person: bool, games: [u32; 3]) -> [f64; 3] {
+    const CAREERS: u32 = 1000;
+    let mut sums = [0.0; 3];
+    for career in 0..CAREERS {
+        let mut seed = (u64::from(career) << 32) + 3299;
+        let mut me = seat(1, person, FIELD);
+        me.deck.elo = rules::UNRANKED_DECK;
+        me.deck.progress = 0;
+        for game in 1..=games[2] {
+            me.player = seat(1, person, FIELD).player;
+            let mark = if draw(&mut seed) < rate { 1 } else { -1 };
+            play([&mut me, &mut seat(1 + game, false, FIELD)], mark);
+            for (sum, _) in sums.iter_mut().zip(games).filter(|(_, at)| *at == game) {
+                *sum += f64::from(me.deck.elo);
+            }
+        }
+    }
+    sums.map(|sum| sum / f64::from(CAREERS))
+}
+
 /// The mean Elo of 60 people, and with `ais` of as many AI players among them,
 /// after so many games each, everybody against somebody near.
 fn ladder(limited: bool, ais: bool, games: [u32; 3]) -> [[f64; 2]; 3] {
@@ -322,6 +344,10 @@ fn the_price_of_the_limits() {
         println!("Elo above the same opponents after 100, 300, 1,000 games");
         for rate in [0.5, 0.67, 0.8, 0.9, 0.95] {
             println!("  {rate}: {:.0?}", climb(rate, person, [100, 300, 1000]));
+        }
+        println!("A new deck among placed ones at 1,500 after 10, 100, 300 games");
+        for rate in [0.3, 0.4, 0.5, 0.6] {
+            println!("  {rate}: {:.0?}", new_deck(rate, person, [10, 100, 300]));
         }
         let endless = (50..100).find(|share| points(f64::from(*share) / 100.0, 3000, person) > 0.0);
         println!("Climbs without end from this share of wins on: {endless:?}");

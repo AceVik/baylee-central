@@ -62,7 +62,7 @@ The first study again, with a deck that starts at 1,750. Every opponent brings a
 | One 2000-Elo opponent | 1500 | 1718.0 | 1671.6 |
 | One 2000-Elo opponent | 1900 | 1799.2 | 1699.3 |
 
-So an average deck among 1,500 decks gives the head start back within its first hundred games.
+So an average deck among 1,500 decks gives the head start back within its first hundred games. For a person's deck that ended on 25 December 2026 ([below](#what-the-limits-on-a-loss-cost)).
 
 A fourth study plays a closed ladder: 120 populations of 60 pilots, 800 rounds each, 5,760,000 results for each rule. Before a match a pilot brings a new deck with a chance of 2% and returns to an old one with a chance of 2%. Pilots and decks have a fixed strength of their own. The mean Elo of all placed decks after every hundred rounds:
 
@@ -105,6 +105,15 @@ The second has the mean Elo of 200 careers above opponents who all stay at the s
 | 95% | 397 / 422 | 561 / 630 | 718 / 949 |
 
 Up to 88% of wins there is a height at which a player stops, and a test holds that for up to 85%. From 89% on (before: 96%) somebody climbs without end however weak the opponents are, because even the most certain win is worth about half a point. Far above them that is a few tenths of a point a game.
+
+A person's deck keeps most of the 1,750 it starts with, because the limit goes by the pilots and not by the decks. Between equal pilots a loss costs it five points however far it stands above the other deck, so one that wins half its games settles about 230 above its opponents. Mean Elo of 1,000 new decks among placed ones at 1,500, before / since:
+
+| Share of wins | After 10 games | After 100 | After 300 |
+| ---: | ---: | ---: | ---: |
+| 30% | 1,583 / 1,739 | 1,366 / 1,607 | 1,349 / 1,520 |
+| 40% | 1,614 / 1,751 | 1,437 / 1,680 | 1,426 / 1,640 |
+| 50% | 1,647 / 1,762 | 1,506 / 1,743 | 1,497 / 1,732 |
+| 60% | 1,680 / 1,774 | 1,576 / 1,799 | 1,568 / 1,812 |
 
 What does rise without end is the ladder as a whole. Twenty closed ladders of 60 players each, true strengths spread by 210 Elo, everybody against somebody near; mean Elo of all players, who begin at 1,500:
 
