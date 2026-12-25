@@ -4,6 +4,8 @@
 
 *23.12.2026: a new deck starts at 1,750 since 22.12.2026 and counts as that to its opponent until its tenth result ([ranked play](ranked.md#what-a-deck-counts-and-where-it-starts)). The deck Elo of the first table, the full replacement in "Changes to a placed deck" and the 1,500 a first deck starts at describe the earlier rule; [the last study](#new-decks-under-the-rule-of-22-december-2026) has the present figures. The player figures came out identical when all studies ran again.*
 
+*25.12.2026: what a loss costs a person is limited since this day ([ranked play](ranked.md#what-a-loss-costs-a-person)). All studies but the [last](#what-the-limits-on-a-loss-cost) count every loss in full, as an AI player's still is.*
+
 On 22 November 2026 the production ranked rules processed 2,764,800 simulated victories and defeats across 27,648 new careers. The three tracks share these rules and keep separate records. Each of nine scenarios used six fixed seeds with 512 careers per seed. A career lasted 100 games at ten games per simulated day. The first deck started at 1500 Elo. The experiment supplied opponents directly and measured the rating and league decisions after each match.
 
 In the dense field, opponents were established accounts with true skill equal to the nearest 50-point interval around the seeker's provisional matchmaking Elo. Each opponent brought a 1500-Elo deck. In the two-player fields the returning rival kept its earned player and deck ratings. Its intrinsic strength stayed fixed, as did the seeker's. The chance of winning was 4% plus 92% of the logistic Elo probability. Player strength alone determined outcomes. Deck Elo therefore measures how much of an initially unknown player's strength was attributed to their deck. These are controlled synthetic estimates.
@@ -77,12 +79,51 @@ In the deck-revision study a list reached in stages never starts or stands above
 
 A test plays 5,000 games between two players, ten an evening, under the production rules, but every game counts in full for the decks. Either one player wins them all or the two win in turns. The winner plays its placed deck. The loser brings a fresh list each time: a new deck, or its placed deck with 38, 45 or 56 of the 75 cards exchanged. The rebuilt lists never lift the placed deck further than the new ones do. From 1,500 it ends at 2,427 at most, where a win against 1,750 rounds to nothing (`a_rebuilt_deck_gives_no_more_than_a_new_one`).
 
+## What the limits on a loss cost
+
+Computed on 25 December 2026 for the [limits on what a loss costs a person](ranked.md#what-a-loss-costs-a-person), with the functions Central settles by. **Synthetic** throughout.
+
+The first table has the mean points a game of an established player who wins this share of their games against ever new opponents, each this far below. It weighs every course the twelve games before can have taken by its chance, the level and the streak of surprises included. Before / since:
+
+| True share of wins | The same Elo | 100 below | 200 below | 300 below | 400 below |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 50% | 0.0 / +3.5 | −3.1 / −1.1 | −5.7 / −2.8 | −7.0 / −4.4 | −7.4 / −5.2 |
+| 67% | +4.1 / +6.4 | +1.0 / +3.2 | −1.6 / +1.4 | −2.9 / −0.2 | −3.6 / −1.2 |
+| 80% | +7.2 / +8.6 | +4.1 / +5.8 | +1.4 / +3.6 | −0.1 / +1.8 | −1.0 / +0.6 |
+| 90% | +9.6 / +10.3 | +6.5 / +7.5 | +3.8 / +5.0 | +1.9 / +2.9 | +0.7 / +1.6 |
+
+Against equals five points a loss and twelve a win break even at 29% of wins.
+
+The second has the mean Elo of 200 careers above opponents who all stay at the same Elo, if the share of wins stays the same too:
+
+| Share of wins | After 100 games | After 300 | After 1,000 |
+| ---: | ---: | ---: | ---: |
+| 50% | 5 / 73 | −5 / 65 | −5 / 65 |
+| 67% | 135 / 237 | 135 / 263 | 135 / 267 |
+| 80% | 245 / 331 | 277 / 408 | 275 / 424 |
+| 90% | 344 / 391 | 443 / 552 | 469 / 698 |
+| 95% | 397 / 422 | 561 / 630 | 718 / 949 |
+
+Up to 88% of wins there is a height at which a player stops, and a test holds that for up to 85%. From 89% on (before: 96%) somebody climbs without end however weak the opponents are, because even the most certain win is worth about half a point. Far above them that is a few tenths of a point a game.
+
+What does rise without end is the ladder as a whole. Twenty closed ladders of 60 players each, true strengths spread by 210 Elo, everybody against somebody near; mean Elo of all players, who begin at 1,500:
+
+| Ladder | After 100 games each | After 300 | After 1,000 |
+| --- | ---: | ---: | ---: |
+| People, before | 1,500 | 1,500 | 1,500 |
+| People, since | 1,743 | 2,173 | 3,663 |
+| People among as many AI players, since | 1,668 | 1,912 | 2,717 |
+| Those AI players, since | 1,586 | 1,806 | 2,585 |
+
+So a player who wins half their games against equals rises by about two points a game along with everybody else, and a league that begins at a fixed Elo becomes easier to reach the more is played. AI players rise too, because they win in full what a person no longer loses.
+
 ## Replaying the study
 
-From the Central workspace, invoke the four opt-in tests with the pinned toolchain.
+From the Central workspace, invoke the five opt-in tests with the pinned toolchain.
 
 ```sh
 cargo test --locked -p central-postgres --lib placement_study -- --ignored --nocapture
+cargo test --locked -p central-postgres --lib the_price_of_the_limits -- --ignored --nocapture
 ```
 
-The tests print the number of placements in every league, the mean public and matchmaking ratings, deck Elo, observed upset caps, the deck revision controls and the deck ladder under both rules. They use the same settlement and league functions that Central uses for live results.
+The tests print the number of placements in every league, the mean public and matchmaking ratings, deck Elo, observed upset caps, the deck revision controls, the deck ladder under both rules and the price of the limits on a loss. They use the same settlement and league functions that Central uses for live results.

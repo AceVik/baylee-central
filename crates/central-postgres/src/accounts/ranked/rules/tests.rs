@@ -3,7 +3,9 @@ use super::*;
 #[path = "tests/decks.rs"]
 mod decks;
 #[path = "tests/placement_study.rs"]
-mod placement_study;
+pub(crate) mod placement_study;
+#[path = "tests/spared.rs"]
+mod spared;
 #[path = "tests/variants.rs"]
 mod variants;
 

@@ -9,7 +9,7 @@ const SEEDS: [u64; 6] = [581, 1901, 3299, 7429, 8191, 13_007];
 const HISTORIES: u32 = 512;
 
 /// A deterministic draw from `SplitMix64` for the simulation's match outcomes.
-fn draw(seed: &mut u64) -> f64 {
+pub(crate) fn draw(seed: &mut u64) -> f64 {
     *seed = seed.wrapping_add(0x9e37_79b9_7f4a_7c15);
     let a = (*seed ^ (*seed >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
     let b = (a ^ (a >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
