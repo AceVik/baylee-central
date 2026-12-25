@@ -118,6 +118,7 @@ pub(super) fn needs_acceptance(request: &Request) -> bool {
             | Request::SetGatewayAdmins { .. }
             | Request::GatewayToken { .. }
             | Request::GatewayActToken { .. }
+            | Request::GatewayOrderToken { .. }
             | Request::RankedToken { .. }
             | Request::TowerToken {}
             | Request::SetRecovery { .. }
@@ -126,6 +127,7 @@ pub(super) fn needs_acceptance(request: &Request) -> bool {
             | Request::ChangePasswordStart { .. }
             | Request::WebPlayApprove { .. }
             | Request::Admin { .. }
+            | Request::AdminClient { .. }
             // A move's export and close wait for the terms, as gateway tokens (`docs/native-login.md` §"Legacy login").
             | Request::LegacyExport
             | Request::LegacySourcePage { .. }
@@ -333,6 +335,13 @@ mod tests {
             gateway: "https://gateway.invalid".into(),
             act: central_api::wire::GatewayAct::Watch,
             game: [0; 16],
+        }));
+        assert!(needs_acceptance(&Request::GatewayOrderToken {
+            gateway: "https://gateway.invalid".into(),
+            order: central_api::wire::GatewayOrder::Announce {},
+        }));
+        assert!(needs_acceptance(&Request::AdminClient {
+            request: central_api::admin::client::Ask::Overview {},
         }));
         assert!(needs_acceptance(&Request::SetRecovery {
             recovery: vec![1; 73]

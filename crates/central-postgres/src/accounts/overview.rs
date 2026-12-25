@@ -2,19 +2,22 @@
 //! `docs/administration.md` §"Reads"): how many accounts and gateways there
 //! are, by kind and state, in one statement of counts. No row leaves.
 use super::tokens::LIVE_TOKEN;
-use super::{AccountStore, Error, Token, statement};
+use super::{AccountStore, AdminSession, Error, statement};
 use central_api::admin::AdminOverview;
 use sea_orm::{ConnectionTrait, TransactionTrait};
 
 impl AccountStore {
-    /// The counts for the administrator behind `browser`.
+    /// The counts for the administrator behind `session`.
     ///
     /// # Errors
-    /// `Rejected` without an administrator's live browser session; storage
+    /// `Rejected` without an administrator's live session; storage
     /// failure.
-    pub async fn admin_overview(&self, browser: &Token) -> Result<AdminOverview, Error> {
+    pub async fn admin_overview(
+        &self,
+        session: impl Into<AdminSession<'_>>,
+    ) -> Result<AdminOverview, Error> {
         let tx = self.db.begin().await.map_err(|_| Error::Unavailable)?;
-        Self::administrator(&tx, browser).await?;
+        Self::administrator(&tx, session).await?;
         // One pass over each table; the official gateway is not a registered one.
         let row = tx
             .query_one_raw(statement(

@@ -7,12 +7,12 @@
 use super::{Error, IdentityService, Place, Request, Response, Token, verified};
 use central_api::{
     SignedToken,
-    wire::{GatewayAct, GatewayPurpose},
+    wire::{GatewayAct, GatewayOrder, GatewayPurpose},
 };
 use central_crypto::jwt::{
     self, Act, ActClaim, CENTRAL_TOKEN_SECONDS, CentralClaims, Expected, GATEWAY_ACT_SECONDS,
-    GATEWAY_TOKEN_SECONDS, GatewayClaims, KeySet, Kind, PublicKey, Purpose, REVOCATION_SECONDS,
-    RevocationClaims, SigningKey, TermsClaim,
+    GATEWAY_TOKEN_SECONDS, GatewayClaims, KeySet, Kind, OrderClaim, PublicKey, Purpose,
+    REVOCATION_SECONDS, RevocationClaims, SigningKey, TermsClaim,
 };
 use central_postgres::{GatewayActGrant, GatewayGrant};
 use std::{
@@ -144,6 +144,7 @@ pub const fn credential_operation(request: &Request) -> bool {
         | Request::ConfirmRestore { .. }
         | Request::GatewayToken { .. }
         | Request::GatewayActToken { .. }
+        | Request::GatewayOrderToken { .. }
         | Request::RankedToken { .. }
         | Request::Logout
         | Request::Terms
@@ -162,6 +163,7 @@ pub const fn credential_operation(request: &Request) -> bool {
         | Request::Owner { .. }
         | Request::Picture { .. }
         | Request::Admin { .. }
+        | Request::AdminClient { .. }
         | Request::RefreshSession
         | Request::ProfileDetails
         | Request::SetProfileDetails { .. }
@@ -365,6 +367,7 @@ impl IdentityService {
             legacy_deck_source: None,
             terms: None,
             act: None,
+            order: None,
         })
     }
 
@@ -439,6 +442,27 @@ impl IdentityService {
         })
     }
 
+    /// A token for one order of an administrator, and its end in Unix seconds.
+    fn signed_order(
+        &self,
+        audience: &str,
+        order: GatewayOrder,
+        grant: &GatewayActGrant,
+    ) -> Result<(SignedToken, i64), Error> {
+        self.signed_claims(&GatewayClaims {
+            ranked_match: grant.ranked_match,
+            order: Some(order_claim(order)),
+            ..self.gateway_claims(
+                audience,
+                Purpose::AdminOrder,
+                grant.account,
+                grant.sid,
+                GATEWAY_ACT_SECONDS,
+                grant.cap,
+            )?
+        })
+    }
+
     /// Issue or refresh a client's token for one gateway.
     pub(super) async fn gateway_token(
         &self,
@@ -483,6 +507,26 @@ impl IdentityService {
             .gateway_act_grant(session, set, !official, game)
             .await?;
         let (token, expires_at) = self.signed_act(gateway, act, game, &grant)?;
+        Ok(Response::GatewayToken { token, expires_at })
+    }
+
+    /// Issue a token for one order at a gateway its asker administers, on the terms of
+    /// [`Self::gateway_act_token`]. The signer refuses an order that names nothing.
+    pub(super) async fn gateway_order_token(
+        &self,
+        gateway: &str,
+        order: GatewayOrder,
+        bearer: Option<&Token>,
+    ) -> Result<Response, Error> {
+        let session = bearer.ok_or(Error::Rejected)?;
+        let official = self.is_official(gateway);
+        let own = [gateway.to_owned()];
+        let set: &[String] = if official { &self.official } else { &own };
+        let grant = self
+            .store
+            .gateway_order_grant(session, set, !official, order.game())
+            .await?;
+        let (token, expires_at) = self.signed_order(gateway, order, &grant)?;
         Ok(Response::GatewayToken { token, expires_at })
     }
 
@@ -534,10 +578,53 @@ impl IdentityService {
     }
 }
 
+/// The claim an order becomes, one for one: the wire and the token are read by different
+/// programs, so neither borrows the other's type.
+const fn order_claim(order: GatewayOrder) -> OrderClaim {
+    match order {
+        GatewayOrder::Ban { account } => OrderClaim::Ban { account },
+        GatewayOrder::LiftBan { account } => OrderClaim::LiftBan { account },
+        GatewayOrder::BlockCard { card } => OrderClaim::BlockCard { card },
+        GatewayOrder::LiftBlock { block } => OrderClaim::LiftBlock { block },
+        GatewayOrder::Announce {} => OrderClaim::Announce {},
+        GatewayOrder::EndAnnouncement { announcement } => {
+            OrderClaim::EndAnnouncement { announcement }
+        }
+        GatewayOrder::Say { game } => OrderClaim::Say { game },
+        GatewayOrder::Remove { game, account } => OrderClaim::Remove { game, account },
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use central_crypto::jwt::SigningKey;
+
+    /// The wire's order and the token's claim are written alike, so that each says the same
+    /// to a reader of either.
+    #[test]
+    fn an_order_becomes_the_claim_of_the_same_words() {
+        let id = [1; 16];
+        for order in [
+            GatewayOrder::Ban { account: id },
+            GatewayOrder::LiftBan { account: id },
+            GatewayOrder::BlockCard { card: 7 },
+            GatewayOrder::LiftBlock { block: id },
+            GatewayOrder::Announce {},
+            GatewayOrder::EndAnnouncement { announcement: id },
+            GatewayOrder::Say { game: id },
+            GatewayOrder::Remove {
+                game: id,
+                account: id,
+            },
+        ] {
+            assert_eq!(
+                central_api::encode(&order).unwrap(),
+                central_api::encode(&order_claim(order)).unwrap()
+            );
+            assert_eq!(order.game(), order_claim(order).game());
+        }
+    }
 
     fn key(byte: u8) -> SigningKey {
         SigningKey::from_seed(&Zeroizing::new([byte; 32]))
@@ -605,6 +692,13 @@ mod tests {
                 gateway: "https://gateway.invalid".into(),
                 act: central_api::wire::GatewayAct::Close,
                 game: [0; 16],
+            },
+            Request::GatewayOrderToken {
+                gateway: "https://gateway.invalid".into(),
+                order: GatewayOrder::Announce {},
+            },
+            Request::AdminClient {
+                request: central_api::admin::client::Ask::Overview {},
             },
             Request::FriendInviteInfo {
                 code: "AAAAAAAAAAAAAAAAAAAAAA".into(),

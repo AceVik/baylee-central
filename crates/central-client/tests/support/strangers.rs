@@ -171,6 +171,13 @@ fn vouching() -> Vec<Request> {
             // Well formed, so that the bearer and nothing else is what is refused.
             game: super::GAME,
         },
+        Request::GatewayOrderToken {
+            gateway: "http://127.0.0.1:28766".into(),
+            order: central_api::wire::GatewayOrder::Announce {},
+        },
+        Request::AdminClient {
+            request: central_api::admin::client::Ask::Overview {},
+        },
         Request::RegisterInvalidate {
             path: "/auth/central/invalidate".into(),
         },

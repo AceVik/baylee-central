@@ -1,6 +1,7 @@
-//! Who reads or changes reports: an administrator by their browser session,
-//! or a report token with the right the act needs. Either is checked in the
+//! Who reads or changes reports: an administrator by their browser session or
+//! the game client's, or a report token with the right the act needs. Either is checked in the
 //! transaction that acts, and what it did names it as what it was.
+use super::super::AdminSession;
 use super::super::report_tokens::{Hold, ReportToken, authenticated};
 use super::{AccountStore, Error, Token};
 use central_api::report_tokens::ReportScope;
@@ -12,6 +13,8 @@ use sea_orm::{DatabaseTransaction, prelude::Uuid};
 pub enum ReportCaller<'a> {
     /// An administrator, by the browser session's cookie.
     Admin(&'a Token),
+    /// An administrator, by the game client's session. It never purges.
+    Client(&'a Token),
     /// A report token.
     Token(&'a Token),
 }
@@ -54,6 +57,16 @@ impl Actor {
                 }
                 Ok(Self {
                     id,
+                    token_name: None,
+                })
+            }
+            ReportCaller::Client(token) => {
+                if right == ReportScope::Purge {
+                    return Err(Error::Rejected);
+                }
+                let session = AdminSession::Client(token);
+                Ok(Self {
+                    id: AccountStore::administrator(tx, session).await?.0,
                     token_name: None,
                 })
             }

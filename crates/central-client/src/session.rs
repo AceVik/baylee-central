@@ -300,6 +300,85 @@ impl Session {
         }
     }
 
+    /// Ask for a token for one order at a gateway this session administers, on the terms of
+    /// [`Self::gateway_act_token`]. A Central from before orders answers `Rejected`.
+    ///
+    /// # Errors
+    /// As [`Self::gateway_act_token`]; `Conflict` for an order about a game of the asker's
+    /// own ranked match.
+    pub fn gateway_order_token(
+        &self,
+        transport: &impl Transport,
+        gateway: String,
+        order: central_api::wire::GatewayOrder,
+    ) -> Result<(SignedToken, i64), Error> {
+        self.same_endpoint(transport)?;
+        if !self.confirmed {
+            return Err(Error::Rejected);
+        }
+        match transport.exchange(
+            &Request::GatewayOrderToken { gateway, order },
+            Some((&self.token).into()),
+        )? {
+            Response::GatewayToken { token, expires_at } => Ok((token, expires_at)),
+            _ => Err(Error::Rejected),
+        }
+    }
+
+    /// Ask one of an administrator's questions at Central
+    /// (`central_api::admin::client`). The answer is plain JSON: the client reads the
+    /// fields it knows, so one that is new breaks nothing.
+    ///
+    /// # Errors
+    /// `Rejected` where the account does not administer Central, where the question is out
+    /// of its bounds and at a Central from before it: all three mean "nothing to show", none
+    /// that the session ended. Transport failure.
+    pub fn administration(
+        &self,
+        transport: &impl Transport,
+        ask: central_api::admin::client::Ask,
+    ) -> Result<central_api::admin::client::Json, Error> {
+        self.same_endpoint(transport)?;
+        if !self.confirmed {
+            return Err(Error::Rejected);
+        }
+        match transport.exchange(
+            &Request::AdminClient { request: ask },
+            Some((&self.token).into()),
+        )? {
+            Response::AdminClient { answer } => Ok(answer),
+            _ => Err(Error::Rejected),
+        }
+    }
+
+    /// Make one change at Central as an administrator: ask for its permit and carry it out
+    /// with that, once. `false` where Central wants a new password sign-in first, and then
+    /// nothing was done.
+    ///
+    /// # Errors
+    /// As [`Self::administration`]; `Conflict` for a change against what is in force now, and
+    /// `Busy` for too many in a minute. When the transport fails the change may have been
+    /// made: read again, never repeat.
+    pub fn administer(
+        &self,
+        transport: &impl Transport,
+        change: central_api::admin::client::Change,
+    ) -> Result<bool, Error> {
+        use central_api::admin::client::{Ask, permit, prove_again};
+        let given = self.administration(
+            transport,
+            Ask::Permit {
+                change: change.clone(),
+            },
+        )?;
+        if prove_again(&given) {
+            return Ok(false);
+        }
+        let permit = permit(&given).ok_or(Error::Rejected)?;
+        self.administration(transport, Ask::Carry { permit, change })
+            .map(|_| true)
+    }
+
     /// Obtain scoped identity access after restoration. Only the returned trusted
     /// Tower origin may receive this credential; it is not a Central session.
     /// # Errors

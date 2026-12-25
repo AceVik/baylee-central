@@ -1,10 +1,12 @@
 //! Central administration (`docs/administration.md`): what an administrator
 //! asks and is answered, on the browser listener only, with a browser session
-//! whose account holds the administrator role. No answer has a field that
+//! whose account holds the administrator role; what the game client asks is a
+//! list of its own ([`client`]). No answer has a field that
 //! could carry a wrapper, a document or any other ciphertext, and three can
 //! carry a secret, each answered once to the change that made it and never
 //! again: a reset code, a new report token and a new AI runner token.
 pub mod ai;
+pub mod client;
 pub mod countries;
 pub mod games;
 pub mod stats;
@@ -631,6 +633,9 @@ impl AdminRequest {
 pub enum AccountQuery {
     /// Part of a username or display name, lowercase.
     Text(String),
+    /// Part of a display name alone, lowercase: the game client's search
+    /// ([`client`]), which says nothing of a sign-in name.
+    Name(String),
     /// A tag, written `#3fa2`.
     Tag(u32),
 }
@@ -663,6 +668,17 @@ impl AccountQuery {
             };
         }
         Ok(Self::Text(query.to_ascii_lowercase()))
+    }
+
+    /// As [`Self::parse`], with text that is looked for in display names alone.
+    ///
+    /// # Errors
+    /// As [`Self::parse`].
+    pub fn parse_shown(query: &str) -> Result<Self, Error> {
+        Ok(match Self::parse(query)? {
+            Self::Text(text) => Self::Name(text),
+            other => other,
+        })
     }
 }
 

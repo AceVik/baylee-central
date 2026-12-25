@@ -10,7 +10,7 @@ use central_api::{
     UPDATE_REQUIRED_BODY,
     gateway::GatewayMetadata,
     wire::{
-        GatewayAct,
+        GatewayAct, GatewayOrder,
         GatewayPurpose::{Admin, Admit},
         Identity, Request, Response,
     },
@@ -18,7 +18,7 @@ use central_api::{
 use central_client::{Session, Transport};
 use central_crypto::jwt::{
     self, Act, ActClaim, CentralClaims, Expected, GATEWAY_ACT_SECONDS, GATEWAY_TOKEN_SECONDS,
-    GatewayClaims, JwtError, Purpose, ReplayCache, RevocationClaims,
+    GatewayClaims, JwtError, OrderClaim, Purpose, ReplayCache, RevocationClaims,
 };
 use central_identity::{GatewayDelivery, GatewayOutcome};
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement, prelude::Uuid};
@@ -435,6 +435,10 @@ fn an_act_is_for_one_game_and_opens_no_session(http: &Http, session: &Session, i
                 act: asked,
                 game: GAME,
             },
+            Request::GatewayOrderToken {
+                gateway: RUN.into(),
+                order: central_api::wire::GatewayOrder::Announce {},
+            },
             Request::GatewayRevocations { after: 0 },
             Request::Logout,
         ] {
@@ -444,6 +448,55 @@ fn an_act_is_for_one_game_and_opens_no_session(http: &Http, session: &Session, i
     // The session it named is as it was.
     let (again, _) = session.gateway_token(http, RUN.into(), Admin).unwrap();
     assert_eq!(http.gateway_claims(&again, RUN).sid, admin.sid);
+    orders_name_one_thing_each(http, session, identity, &admin.sid);
+}
+
+/// One token, one order, one object, on the terms of an act.
+fn orders_name_one_thing_each(http: &Http, session: &Session, identity: Identity, sid: &str) {
+    const THING: [u8; 16] = [9; 16];
+    let ask = |origin: &str, order| session.gateway_order_token(http, origin.into(), order);
+    let mut seen = Vec::new();
+    for (order, claim) in [
+        (
+            GatewayOrder::Ban { account: THING },
+            OrderClaim::Ban { account: THING },
+        ),
+        (
+            GatewayOrder::BlockCard { card: 12 },
+            OrderClaim::BlockCard { card: 12 },
+        ),
+        (GatewayOrder::Announce {}, OrderClaim::Announce {}),
+        (
+            GatewayOrder::Say { game: GAME },
+            OrderClaim::Say { game: GAME },
+        ),
+    ] {
+        let (token, expires_at) = ask(RUN, order).unwrap();
+        let claims = http.gateway_claims(&token, RUN);
+        assert!(claims.purpose == Purpose::AdminOrder);
+        assert!(claims.order == Some(claim) && claims.act.is_none());
+        assert_eq!(claims.sid, sid, "the session that administers");
+        assert_eq!(claims.account(), Some(identity.account));
+        assert_eq!(claims.exp, expires_at);
+        assert_eq!(claims.exp - claims.iat, GATEWAY_ACT_SECONDS);
+        assert!(claims.name.is_none() && claims.tag.is_none() && claims.terms.is_none());
+        assert!(!seen.contains(&claims.jti), "each its own");
+        seen.push(claims.jti.clone());
+        assert_eq!(
+            status_with(http, token.expose(), &Request::SessionStatus),
+            401
+        );
+    }
+    // Nothing named, no game, and a gateway this session does not administer.
+    for (origin, order) in [
+        (RUN, GatewayOrder::Ban { account: [0; 16] }),
+        (RUN, GatewayOrder::Say { game: THING }),
+        (ORIGIN, GatewayOrder::Announce {}),
+        (OFFICIAL, GatewayOrder::Announce {}),
+        ("https://attacker.invalid", GatewayOrder::Announce {}),
+    ] {
+        assert_eq!(ask(origin, order).err(), Some(Error::Rejected), "{origin}");
+    }
 }
 
 /// The player of a ranked match gets no act on its game, long after it ended too. An

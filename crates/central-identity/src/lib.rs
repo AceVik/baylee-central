@@ -35,6 +35,7 @@ impl IdentityService {
 }
 
 mod admin;
+mod admin_client;
 mod advent;
 mod ai_gate;
 mod ai_runner;
@@ -263,8 +264,11 @@ pub fn browser_operation(request: &Request) -> bool {
         | Request::ConfirmRestore { .. }
         | Request::LegacyStatus { .. }
         | Request::GatewayToken { .. }
+        // an administrator's questions from the game client: the website has its own
+        | Request::AdminClient { .. }
         // an administrator's act at a gateway is the game client's alone
         | Request::GatewayActToken { .. }
+        | Request::GatewayOrderToken { .. }
         | Request::RankedToken { .. }
         | Request::RegisterInvalidate { .. }
         | Request::GatewayRevocations { .. }
@@ -441,6 +445,7 @@ pub struct IdentityService {
     /// Registration's proofs of work and the last hour's registrations.
     challenges: Mutex<challenge::Challenges>,
     limits: Mutex<limits::Limits>,
+    permits: Mutex<admin_client::Permits>,
     /// The public figures' number of accounts and when it was counted
     /// ([`gateways::FIGURES_SECONDS`]); one value, whoever asks.
     accounts: Mutex<gateways::Counted<central_api::gateway::PublicPopulation>>,
@@ -516,6 +521,7 @@ impl IdentityService {
             resets: Mutex::default(),
             challenges: Mutex::default(),
             limits: Mutex::new(limits::Limits::keeping(bridge.digest())),
+            permits: Mutex::default(),
             accounts: Mutex::default(),
             workers: Arc::new(Semaphore::new(4)),
             terms: terms::central()?,
@@ -1272,6 +1278,13 @@ mod tests {
                 act: central_api::wire::GatewayAct::Close,
                 game: [0; 16],
             },
+            Request::GatewayOrderToken {
+                gateway: "https://gateway.invalid".into(),
+                order: central_api::wire::GatewayOrder::Announce {},
+            },
+            Request::AdminClient {
+                request: central_api::admin::client::Ask::Overview {},
+            },
             Request::RegisterInvalidate {
                 path: "/auth/central/invalidate".into(),
             },
@@ -1387,7 +1400,7 @@ mod tests {
                 text[start..].split('"').next().unwrap().to_owned()
             })
             .collect();
-        assert_eq!(named.len(), 91, "every operation is in one of the lists");
+        assert_eq!(named.len(), 93, "every operation is in one of the lists");
     }
 
     /// Every operation is decided for an AI account's session

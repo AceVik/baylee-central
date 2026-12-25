@@ -76,6 +76,7 @@ impl ForAi {
             | Request::RegisterGateway { .. }
             | Request::SetGatewayAdmins { .. }
             | Request::GatewayActToken { .. }
+            | Request::GatewayOrderToken { .. }
             | Request::LegacyExport
             | Request::LegacySourcePage { .. }
             | Request::LegacyFinishArchive { .. }
@@ -91,6 +92,7 @@ impl ForAi {
             | Request::Email { .. }
             | Request::Owner { .. }
             | Request::Admin { .. }
+            | Request::AdminClient { .. }
             | Request::AccountExport
             | Request::DeleteAccountStart { .. }
             | Request::DeleteAccountFinish { .. }

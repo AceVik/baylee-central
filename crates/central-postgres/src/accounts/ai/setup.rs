@@ -3,6 +3,7 @@
 //! its own decks, and a rating set by hand (`ranked::by_hand`). Every change
 //! holds the AI's row, writes the audit and raises the setup's revision, by
 //! which its runner sees that something changed.
+use super::super::AdminSession;
 use super::lifecycle::{lock, make, rename};
 use super::{LIVE, audit, get, league, unavailable};
 use crate::accounts::ranked::{by_hand, league::exchanges};
@@ -124,6 +125,19 @@ impl AccountStore {
         };
         tx.commit().await.map_err(unavailable)?;
         Ok(answer)
+    }
+
+    /// Every AI's setup, as [`AiAdmin::Setups`] answers it, for the administrator behind
+    /// `session`: the one question of this family the game client asks.
+    ///
+    /// # Errors
+    /// `Rejected` without an administrator's live session; storage failure.
+    pub async fn admin_ai_setups(
+        &self,
+        session: impl Into<AdminSession<'_>>,
+    ) -> Result<Vec<AiSetup>, Error> {
+        Self::administrator(&self.db, session).await?;
+        setups(&self.db).await
     }
 
     /// A new AI with its ratings, decks, prompt and rules, whole or not at all.

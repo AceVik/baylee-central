@@ -227,6 +227,9 @@ impl IdentityService {
             Request::GatewayActToken { gateway, act, game } => {
                 self.gateway_act_token(&gateway, act, game, bearer).await
             }
+            Request::GatewayOrderToken { gateway, order } => {
+                self.gateway_order_token(&gateway, order, bearer).await
+            }
             Request::RankedToken { gateway, fence } => {
                 self.gateway_token(
                     &gateway,

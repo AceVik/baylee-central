@@ -62,7 +62,8 @@ mod tower_access;
 mod tower_awards;
 mod web_play;
 pub use admin::{
-    AUDIT_YEARS, Action, Appointed, AuditPage, Counting, Swept, appoint_admin, sweep, sweep_with,
+    AUDIT_YEARS, Action, AdminSession, Appointed, AuditPage, Counting, Swept, appoint_admin, sweep,
+    sweep_with,
 };
 pub use donations::{
     CONVERT_DAYS, DONATION_DAYS, Donation, DonationKind, DonationSums, GITHUB_WINDOW_DAYS,

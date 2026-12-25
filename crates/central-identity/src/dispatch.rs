@@ -214,6 +214,10 @@ impl IdentityService {
                 self.send_recovery_backup_mail(bearer, &email, attachment_base64, encrypted, &lang)
                     .await
             }
+            Request::AdminClient { request } if surface == Surface::Native => {
+                self.admin_client(request, bearer).await
+            }
+            Request::AdminClient { .. } => Err(Error::Rejected),
             request @ (Request::AccountSummary
             | Request::SetRecovery { .. }
             | Request::SetDisplayName { .. }
@@ -242,6 +246,7 @@ impl IdentityService {
             | Request::SetGatewayAdmins { .. }
             | Request::GatewayToken { .. }
             | Request::GatewayActToken { .. }
+            | Request::GatewayOrderToken { .. }
             | Request::RankedToken { .. }
             | Request::RegisterInvalidate { .. }
             | Request::GatewayRevocations { .. }

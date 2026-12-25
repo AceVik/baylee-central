@@ -19,7 +19,8 @@ mod replay;
 mod tests;
 
 pub use claims::{
-    Act, ActClaim, CentralClaims, Claims, GatewayClaims, Purpose, RevocationClaims, TermsClaim,
+    Act, ActClaim, CentralClaims, Claims, GatewayClaims, OrderClaim, Purpose, RevocationClaims,
+    TermsClaim,
 };
 #[cfg(feature = "server")]
 pub use keys::SigningKey;

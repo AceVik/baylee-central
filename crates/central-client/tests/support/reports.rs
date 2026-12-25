@@ -110,7 +110,7 @@ fn answered(stream: TcpStream) -> Option<(u16, String)> {
 }
 
 /// File a report announcing `client`; its id as the routes spell it.
-fn filed(http: &Http, bearer: &Token, client: &Announced) -> String {
+pub(crate) fn filed(http: &Http, bearer: &Token, client: &Announced) -> String {
     let report = ReportIntake {
         bughunter: None,
         gateway: GatewaySays {

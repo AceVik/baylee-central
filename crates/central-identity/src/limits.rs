@@ -309,6 +309,7 @@ fn class(request: &Request) -> Class {
             | Request::RefreshSession
             | Request::GatewayToken { .. }
             | Request::GatewayActToken { .. }
+            | Request::GatewayOrderToken { .. }
             | Request::RankedToken { .. }
             | Request::GatewayRevocations { .. }
             | Request::TermsStatus
@@ -386,6 +387,7 @@ fn tells(request: &Request) -> Tells {
         | Request::WriteDocument { .. }
         | Request::GatewayToken { .. }
         | Request::GatewayActToken { .. }
+        | Request::GatewayOrderToken { .. }
         | Request::RankedToken { .. }
         | Request::RegisterInvalidate { .. }
         | Request::GatewayRevocations { .. }

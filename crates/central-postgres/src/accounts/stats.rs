@@ -8,7 +8,7 @@
 //! the list of ranked games counts its period: the period is a range of the
 //! primary key.
 use super::games::earliest_id;
-use super::{AccountStore, Error, Token, statement};
+use super::{AccountStore, AdminSession, Error, statement};
 use central_api::admin::stats::{
     Accounts, ActivityDay, DayCount, Durations, GameDay, HOSTS, HostCount, LeagueCount, Outcomes,
     RETENTION_WEEKS, RetentionCell, Statistics, valid_days,
@@ -303,17 +303,21 @@ const fn monday(day: i64) -> i64 {
 
 impl AccountStore {
     /// The statistics of the last `days` UTC days, today among them, for the
-    /// administrator behind `browser`.
+    /// administrator behind `session`.
     ///
     /// # Errors
     /// `Rejected` for a period that is no real one or without an
-    /// administrator's live browser session; storage failure.
-    pub async fn admin_statistics(&self, browser: &Token, days: u16) -> Result<Statistics, Error> {
+    /// administrator's live session; storage failure.
+    pub async fn admin_statistics(
+        &self,
+        session: impl Into<AdminSession<'_>>,
+        days: u16,
+    ) -> Result<Statistics, Error> {
         if !valid_days(days) {
             return Err(Error::Rejected);
         }
         let tx = self.db.begin().await.map_err(|_| Error::Unavailable)?;
-        Self::administrator(&tx, browser).await?;
+        Self::administrator(&tx, session).await?;
         let today = today(&tx).await?;
         let first_day = today - i64::from(days) + 1;
         let from = || Value::from(earliest_id(first_day * DAY));
