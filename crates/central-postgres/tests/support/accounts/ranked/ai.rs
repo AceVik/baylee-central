@@ -1,8 +1,8 @@
 //! AI players (`docs/ai-players.md`): an administrator creates one with no
 //! password, its runner offers a deck under a runner session, and a lonely
-//! person's search gets it after 60 s; one AI session holds a seat in two
-//! matches at once; no flow gives an AI a password, and one that never
-//! played can be removed.
+//! person's search gets it at once, or after the wait an administrator set;
+//! one AI session holds a seat in two matches at once; no flow gives an AI a
+//! password, and one that never played can be removed.
 use super::{
     AccountStore, DatabaseConnection, Error, ORIGIN, ServerKeys, Token, administers, api, enroll,
     id, login, queue, ready, replicas, setup_gateway,
@@ -15,7 +15,10 @@ use central_api::ranked::{Format, QueueState, Request};
 use central_api::terms::TermsVersion;
 use central_api::wire::{GatewayPurpose, Identity};
 use central_postgres::{Credential, RankedHostCredential::Registered, Session, appoint_admin};
-use sea_orm::{ConnectionTrait, DbBackend, Statement, prelude::Uuid};
+use sea_orm::{ConnectionTrait, DbBackend, Statement, TransactionTrait, prelude::Uuid};
+
+const AT_ONCE: &str =
+    include_str!("../../../../../central-migration/src/m20261225_000081_fill_in_at_once.sql");
 
 pub(super) fn join(key: u8, ai: AiOpponents) -> Request {
     Request::Replicate {
@@ -189,6 +192,10 @@ pub(super) async fn run(store: &AccountStore, db: &DatabaseConnection, keys: &Se
     let (sam, _, _) = person(store, keys, "ai-fixture-sam").await;
     let tess = person(store, keys, "ai-fixture-tess").await;
     appoint_admin(db, "ai-fixture-admin").await.unwrap();
+    installed(db).await;
+    // The scenarios up to the races order what happens before an AI may come,
+    // which a wait gives them; `at_once` has none.
+    waits(db, 60).await;
     let cookie = desk(store, admin_identity).await;
     drop(admin);
 
@@ -254,21 +261,76 @@ pub(super) async fn run(store: &AccountStore, db: &DatabaseConnection, keys: &Se
         (&tess.0, tess.1),
     )
     .await;
+    let quick = at_once(
+        store,
+        db,
+        (&owner, admin_identity, &host_credential),
+        [(&pia, pia_id), (&quinn, quinn_id), (&rosa, rosa_id)],
+    )
+    .await;
 
     // Clean up: this suite shares the instance.
     sql(
         db,
-        "UPDATE central_identity.ai_settings SET global_seats = 8",
+        "UPDATE central_identity.ai_settings SET global_seats = 8, fill_in_after = 0",
         vec![],
     )
     .await;
-    forget(db, &[[bot_id].as_slice(), &removed, &raced].concat()).await;
+    forget(db, &[[bot_id, quick].as_slice(), &removed, &raced].concat()).await;
     sql(
         db,
         "DELETE FROM central_identity.accounts WHERE username_key LIKE 'ai-fixture-%'",
         vec![],
     )
     .await;
+}
+
+/// The seconds a search waits before an AI may fill it.
+async fn waits(db: &DatabaseConnection, seconds: i16) {
+    sql(
+        db,
+        "UPDATE central_identity.ai_settings SET fill_in_after = $1",
+        vec![seconds.into()],
+    )
+    .await;
+}
+
+/// A new Central waits for nobody. Over an older one the migration moves the
+/// old default alone: a wait an administrator chose stays, and the table's
+/// bounds are the administration's.
+async fn installed(db: &DatabaseConnection) {
+    const WAIT: &str = "SELECT fill_in_after::bigint AS n FROM central_identity.ai_settings";
+    assert_eq!(count(db, WAIT, vec![]).await, 0);
+    for (held, becomes) in [(60, 0), (30, 30), (90, 90), (600, 600)] {
+        let tx = db.begin().await.unwrap();
+        // As 000053 left the table.
+        tx.execute_unprepared(&format!(
+            "UPDATE central_identity.ai_settings SET fill_in_after = {held};
+             ALTER TABLE central_identity.ai_settings
+                 DROP CONSTRAINT ai_settings_fill_in_after_check,
+                 ADD CONSTRAINT ai_settings_fill_in_after_check
+                     CHECK (fill_in_after BETWEEN 30 AND 600),
+                 ALTER COLUMN fill_in_after SET DEFAULT 60"
+        ))
+        .await
+        .unwrap();
+        tx.execute_unprepared(AT_ONCE).await.unwrap();
+        let row = tx
+            .query_one_raw(Statement::from_string(DbBackend::Postgres, WAIT))
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(row.try_get::<i64>("", "n").unwrap(), becomes, "{held}");
+        tx.rollback().await.unwrap();
+    }
+    for (seconds, holds) in [(-1, false), (600, true), (601, false), (0, true)] {
+        let wrote = db
+            .execute_unprepared(&format!(
+                "UPDATE central_identity.ai_settings SET fill_in_after = {seconds}"
+            ))
+            .await;
+        assert_eq!(wrote.is_ok(), holds, "{seconds}");
+    }
 }
 
 /// Only an administrator creates an AI, with a name an AI may carry (no
@@ -1040,4 +1102,258 @@ async fn racing(
         }
     }
     stayed
+}
+
+/// The table `at_once` plays at, and who sits down there.
+struct Hall<'a> {
+    store: &'a AccountStore,
+    db: &'a DatabaseConnection,
+    host: &'a Token,
+}
+
+impl Hall<'_> {
+    /// Room for two matches above the hosts' reserve, seen again as a live
+    /// host is every few seconds.
+    async fn open(&self) {
+        self.store
+            .ranked_host(Registered(self.host), ready(4))
+            .await
+            .unwrap();
+    }
+
+    async fn over(&self, seat: &api::Assignment) {
+        self.store
+            .ranked_host(
+                Registered(self.host),
+                api::HostRequest::Void {
+                    match_id: seat.match_id,
+                },
+            )
+            .await
+            .unwrap();
+    }
+
+    /// The matches a person or an AI holds a seat in now.
+    async fn seats(&self, account: [u8; 16]) -> i64 {
+        count(
+            self.db,
+            "SELECT count(*) AS n FROM central_identity.ranked_matches
+             WHERE $1 IN (account_a, account_b) AND state IN ('reserved', 'playing')",
+            vec![Uuid::from_bytes(account).into()],
+        )
+        .await
+    }
+
+    async fn asks(&self, person: &Token, request: Request) -> QueueState {
+        queue(self.store, person, request).await.unwrap()
+    }
+}
+
+/// The seat an answer gives, against an AI or not.
+fn seated(state: &QueueState, ai: bool) -> &api::Assignment {
+    let QueueState::Assigned { assignment, .. } = state else {
+        panic!("seated: {state:?}");
+    };
+    assert_eq!(assignment.opponent_ai.is_some(), ai, "{assignment:?}");
+    assignment
+}
+
+/// Whether the answer is a search that waits, and from when an AI may come
+/// into it: with no wait, from its beginning.
+fn waiting(state: &QueueState, ai: bool) {
+    let QueueState::Waiting {
+        queued_at,
+        ai_fill_in_at,
+        ..
+    } = state
+    else {
+        panic!("waiting: {state:?}");
+    };
+    assert_eq!(*ai_fill_in_at, ai.then_some(*queued_at));
+}
+
+/// With no wait (`fill_in_after` 0, as installed) the Join itself seats an AI
+/// when nobody else waits, and every other rule of fill-in stays. No ticket
+/// here is made older for an AI to come. Answers the AI.
+async fn at_once(
+    store: &AccountStore,
+    db: &DatabaseConnection,
+    (owner, admin, host): (&Token, Identity, &Token),
+    people: [(&Token, [u8; 16]); 3],
+) -> [u8; 16] {
+    let hall = Hall { store, db, host };
+    let [pia, quinn, rosa] = people;
+    let cookie = desk(store, admin).await;
+    let none = AiSettings {
+        fill_in: true,
+        fill_in_after: 0,
+        drain_minutes: 120,
+        global_seats: 8,
+        host_reserve: 2,
+        carousel_games: 0,
+        carousel_daily: 0,
+    };
+    store.set_ai_settings(&cookie, Some(&none)).await.unwrap();
+    let bot_id = created(store, &cookie, "KI-Prompt").await;
+    let games = async |most| {
+        let mut one = settings("house:expert", "KI-Prompt");
+        one.max_games = most;
+        store.set_ai_player(&cookie, bot_id, &one).await.unwrap();
+    };
+    games(1).await;
+    let bot = runner(
+        store,
+        &runner_token(store, &cookie, &[bot_id]).await,
+        bot_id,
+    )
+    .await;
+    ai(store, &bot, standard()).await.unwrap();
+
+    let first = alone(&hall, owner, pia, &bot).await;
+    busy(&hall, first, quinn).await;
+    people_first(&hall, pia, rosa, bot_id).await;
+    together(&hall, pia, quinn, bot_id, &games).await;
+
+    // Stopping every AI works from no wait as from any.
+    store.set_ai_settings(&cookie, None).await.unwrap();
+    waiting(
+        &hall.asks(pia.0, join(159, AiOpponents::Local)).await,
+        false,
+    );
+    hall.asks(pia.0, Request::Cancel { key: id(159) }).await;
+    bot_id
+}
+
+/// Nobody else searches: the Join answers with the seat. Sent twice at once,
+/// or again after a lost answer, it is one match; the runner finds it in its
+/// work at once, and what the person administered has ended with it.
+async fn alone(
+    hall: &Hall<'_>,
+    owner: &Token,
+    (pia, pia_id): (&Token, [u8; 16]),
+    bot: &Token,
+) -> api::Assignment {
+    let Hall { store, db, .. } = *hall;
+    let administered = "https://administered-at-once.example";
+    administers::gateway(store, db, owner, administered, &[pia_id]).await;
+    let admin = administers::admin(store, pia, administered, 0xa2).await;
+    assert_eq!(admin, Ok(id(0xa2)));
+    let before = store.last_revocation(administered).await.unwrap();
+    hall.open().await;
+    let search = || join(140, AiOpponents::Local);
+    let (left, right) = tokio::join!(hall.asks(pia, search()), hall.asks(pia, search()));
+    let first = seated(&left, true).clone();
+    assert_eq!(left, right);
+    assert_eq!(hall.asks(pia, search()).await, left, "a retry");
+    assert_eq!(hall.asks(pia, Request::Status).await, left);
+    assert_eq!(
+        queue(store, pia, join(140, AiOpponents::Any)).await,
+        Err(Error::Conflict)
+    );
+    assert_eq!(hall.seats(pia_id).await, 1);
+    let AiResponse::Work { assignments, .. } = ai(store, bot, AiRequest::Work).await.unwrap()
+    else {
+        panic!("work");
+    };
+    let work: Vec<_> = assignments.iter().map(|a| a.match_id).collect();
+    assert_eq!(work, [first.match_id]);
+    assert_eq!(
+        administers::told(store, administered, before).await,
+        [id(0xa2)]
+    );
+    first
+}
+
+/// Every AI plays: the search goes on, and the first poll after one is free
+/// seats it.
+async fn busy(hall: &Hall<'_>, first: api::Assignment, (quinn, _): (&Token, [u8; 16])) {
+    hall.open().await;
+    waiting(&hall.asks(quinn, join(141, AiOpponents::Local)).await, true);
+    waiting(&hall.asks(quinn, Request::Status).await, true);
+    hall.over(&first).await;
+    let state = hall.asks(quinn, Request::Status).await;
+    hall.over(seated(&state, true)).await;
+}
+
+/// A search for people alone waits beside a free AI. While it does, nobody
+/// else gets the AI either: the two are paired once the queue's own window
+/// lets them.
+async fn people_first(
+    hall: &Hall<'_>,
+    (pia, pia_id): (&Token, [u8; 16]),
+    (rosa, rosa_id): (&Token, [u8; 16]),
+    bot_id: [u8; 16],
+) {
+    hall.open().await;
+    waiting(&hall.asks(rosa, join(142, AiOpponents::None)).await, false);
+    waiting(&hall.asks(rosa, Request::Status).await, false);
+    // Too strong for pia's first seconds.
+    sql(
+        hall.db,
+        "UPDATE central_identity.ranked_tickets SET queue_elo = queue_elo + 500
+         WHERE account_id = $1 AND state = 'waiting'",
+        vec![Uuid::from_bytes(rosa_id).into()],
+    )
+    .await;
+    waiting(&hall.asks(pia, join(143, AiOpponents::Local)).await, true);
+    waiting(&hall.asks(pia, Request::Status).await, true);
+    assert_eq!(hall.seats(bot_id).await, 0);
+    // Two minutes on, the window is open for anybody. Rosa's earlier searches
+    // go back as far, so that this one stays her newest.
+    sql(
+        hall.db,
+        "UPDATE central_identity.ranked_tickets
+         SET created_at = created_at - interval '122 seconds' WHERE account_id = $1",
+        vec![Uuid::from_bytes(rosa_id).into()],
+    )
+    .await;
+    let state = hall.asks(pia, Request::Status).await;
+    let met = seated(&state, false);
+    let other = hall.asks(rosa, Request::Status).await;
+    assert_eq!(seated(&other, false).match_id, met.match_id);
+    assert_eq!((hall.seats(pia_id).await, hall.seats(bot_id).await), (1, 0));
+    hall.over(met).await;
+}
+
+/// Two people join in the same moment, so that neither Join sees the other's
+/// search. With one AI seat free, one of them gets it and the other waits;
+/// with two, each gets one. Nobody ever sits at two tables, and neither Join
+/// fails on the other.
+async fn together(
+    hall: &Hall<'_>,
+    (pia, pia_id): (&Token, [u8; 16]),
+    (quinn, quinn_id): (&Token, [u8; 16]),
+    bot_id: [u8; 16],
+    games: impl AsyncFn(u8),
+) {
+    for round in 0..6_u8 {
+        let free = 1 + round % 2;
+        games(free).await;
+        hall.open().await;
+        let search = || join(144 + round, AiOpponents::Local);
+        let (left, right) = tokio::join!(hall.asks(pia, search()), hall.asks(quinn, search()));
+        let seats = [&left, &right].map(|s| matches!(s, QueueState::Assigned { .. }));
+        assert_eq!(
+            seats.iter().filter(|seat| **seat).count(),
+            usize::from(free),
+            "round {round}: {left:?} and {right:?}"
+        );
+        assert_eq!(hall.seats(bot_id).await, i64::from(free));
+        for ((person, account), state) in [((pia, pia_id), left), ((quinn, quinn_id), right)] {
+            if let QueueState::Waiting { .. } = state {
+                waiting(&state, true);
+                assert_eq!(hall.seats(account).await, 0);
+                hall.asks(
+                    person,
+                    Request::Cancel {
+                        key: id(144 + round),
+                    },
+                )
+                .await;
+            } else {
+                assert_eq!(hall.seats(account).await, 1);
+                hall.over(seated(&state, true)).await;
+            }
+        }
+    }
 }

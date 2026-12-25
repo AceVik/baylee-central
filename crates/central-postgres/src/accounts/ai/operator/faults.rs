@@ -136,7 +136,7 @@ fn settings_faults(settings: &AiSettingsPlan) -> Vec<String> {
     range(
         "fill_in_after",
         settings.fill_in_after.map(u32::from),
-        30,
+        0,
         600,
     );
     range(
@@ -445,7 +445,7 @@ mod tests {
         let plan = AiPlan {
             players: vec![player("KI-Haus-Expert"), second, player("KI-Haus-Expert")],
             settings: Some(AiSettingsPlan {
-                fill_in_after: Some(5),
+                fill_in_after: Some(601),
                 global_seats: Some(33),
                 carousel_games: Some(17),
                 ..AiSettingsPlan::default()
@@ -466,7 +466,7 @@ mod tests {
             "players[1].tag 6699: also players[0].tag",
             "players[2].tag 6699: also players[0].tag",
             "players[2].display_name \"KI-Haus-Expert\": also players[0].display_name",
-            "settings.fill_in_after 5: 30 to 600",
+            "settings.fill_in_after 601: 0 to 600",
             "settings.global_seats 33: 0 to 32",
             "settings.carousel_games 17: 0 to 16",
             "revoke[1]: also revoke[0]",
@@ -548,7 +548,7 @@ mod tests {
         };
         for edge in [
             AiSettingsPlan {
-                fill_in_after: Some(30),
+                fill_in_after: Some(0),
                 drain_minutes: Some(600),
                 global_seats: Some(32),
                 host_reserve: Some(64),

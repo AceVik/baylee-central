@@ -455,7 +455,8 @@ pub struct AiSettings {
     /// plays alone (`docs/ai-players.md` §7). On unless set off.
     #[serde(default = "fill_in_default")]
     pub fill_in: bool,
-    /// Seconds a search waits before an AI may fill it, 30 to 600.
+    /// Seconds a search waits before an AI may fill it, 0 to 600; 0 seats one at
+    /// once, in the request that begins the search.
     pub fill_in_after: u16,
     /// Minutes an AI's session must have left before its cap, 30 to 600.
     pub drain_minutes: u16,
@@ -480,8 +481,7 @@ impl AiSettings {
     /// Whether every value is in its range.
     #[must_use]
     pub const fn valid(&self) -> bool {
-        self.fill_in_after >= 30
-            && self.fill_in_after <= 600
+        self.fill_in_after <= 600
             && self.drain_minutes >= 30
             && self.drain_minutes <= 600
             && self.global_seats <= crate::ranked::ai::MAX_GLOBAL_SEATS
@@ -1390,6 +1390,14 @@ mod tests {
             carousel_daily: 10_000,
         };
         assert!(most.valid());
+        // The wait before a fill-in: none at all up to ten minutes.
+        for (fill_in_after, holds) in [(0, true), (1, true), (601, false)] {
+            let settings = AiSettings {
+                fill_in_after,
+                ..most
+            };
+            assert_eq!(settings.valid(), holds, "{fill_in_after}");
+        }
         assert!(
             AiSettings {
                 global_seats: 0,

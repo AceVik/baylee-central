@@ -183,7 +183,8 @@ never the label or a name ([administration](administration.md)
 §"Rules").
 
 Global settings live in a one-row table, `ai_settings`, like registration's
-switch: `fill_in_after` (seconds, 30 to 600, default 60), `drain_minutes`
+switch: `fill_in_after` (seconds, 0 to 600, default 0, which is at once; 30 to
+600 and 60 until migration 000081), `drain_minutes`
 (default 120, §2), `global_seats` (AI seats at once, where a match between
 two AIs takes two; 0 to 32 since migration 000057, default 8; 0 stops every
 AI), `host_reserve` (slots each host keeps for people, default 2),
@@ -390,13 +391,22 @@ Join and Status, and so does fill-in, right after `matchmaking::pair`. It runs
 while the person's ticket is still `waiting` and:
 
 1. the ticket accepts an AI;
-2. it has waited `fill_in_after` (60 s) since `created_at`;
+2. it has waited `fill_in_after` since `created_at`. The default is 0 (owner,
+   25.12.2026: with nobody there to be matched, the search goes to the AIs at
+   once), so the Join that begins the search is answered with the seat;
 3. no other live waiting ticket of the same season, format and `replicable`
    exists. This is "people first", whatever kept `pair` from pairing: the
    radius, newcomer protection, `SKIP LOCKED` or a full host. A person who
-   arrives during the countdown is paired as soon as the queue's own rules
-   allow;
-4. an AI is eligible and a host has room (below).
+   arrives while another still waits is paired as soon as the queue's own
+   rules allow;
+4. an AI is eligible and a host has room (below). While every AI plays, the
+   search goes on, and the first poll after one is free seats it.
+
+Two people who join in the same moment do not see each other's search, which
+is not committed yet, and with a wait of 0 neither is still waiting when the
+other's is done: each gets an AI, or, with one AI seat free, one gets it and
+the other waits on. Nobody holds two seats. A person who should meet people
+first chooses "people only", or an administrator sets a wait.
 
 **Locks**, always in this order:
 
@@ -489,10 +499,13 @@ seat (everyone on the clock).
 `ai_fill_in_at`. It is `created_at + fill_in_after` while the ticket accepts
 an AI and an enabled AI has a live offer for the format; otherwise it is
 absent. It is the earliest time an AI may be seated, not a promise. The
-client counts down to it, then shows the search again until `Assigned`. It
+client counts down to it, then shows the search again until `Assigned`. With
+a wait of 0 it is `queued_at`, so there is nothing to count down. It
 deliberately ignores whether other people are waiting: otherwise it would
-tell one person about another person's ticket. The person's own poll is the
-clock, so a client polls Status at least every 2 to 3 seconds near that time.
+tell one person about another person's ticket. A search that goes on past it
+does say that somebody waits or that every AI plays, not which. The person's
+own poll is the clock, so a client polls Status at least every 2 to 3 seconds
+near that time.
 
 ## 4. Several games at once
 
@@ -962,6 +975,12 @@ against its address and its website refuses to save them: before a fallback
 to it, the settings go back to `global_seats` 16 and `carousel_games` 8 or
 less.
 
+**Migration 000081**, `m20261225_000081_fill_in_at_once` (25.12.2026, §3), lets
+`fill_in_after` be 0, makes that the default and moves a row at the old
+default to it. No grant or table changes. The previous binary seats an AI at
+once over it too, but refuses to write settings that hold 0
+([PostgreSQL](postgresql.md#an-ai-at-once-migration-000081)).
+
 **The runtime's grants**, exact, in `ops/grants.sql` and the startup check
 (`accounts/grants.rs`):
 
@@ -1112,7 +1131,8 @@ revision. It changes in step:
    Switching on, creating and every other change keep the rule.
 7. **Starting numbers.** *Recommended* until the speed check and load
    measurements exist: `max_games` 4 for house levels, `global_seats` 8,
-   `host_reserve` 2, `drain_minutes` 120, `fill_in_after` 60.
+   `host_reserve` 2, `drain_minutes` 120, `fill_in_after` 60 (*changed by the
+   owner, 25.12.2026:* 0, §3).
 8. **Retiring protocol `2`.** *Recommended:* one client release after the
    badges ship. Until 04.12.2026 AI names carried the prefix for it; since
    then a new AI's name need not (§6).

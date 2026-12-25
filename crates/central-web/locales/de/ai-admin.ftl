@@ -58,6 +58,7 @@ ai-settings-changed = Zuletzt geändert { $time }.
 ai-settings-never = Seit der Einrichtung nicht geändert.
 ai-stopped = Alle KIs sind gestoppt: Es gibt keine KI-Plätze, also bekommt keine KI eine neue Partie.
 ai-fill-in-after = Warten, bevor eine KI einspringt (Sekunden)
+ai-fill-in-after-hint = 0 heißt sofort: Sucht gerade niemand sonst, kommt die KI gleich.
 ai-drain = Sitzungszeit, die eine neue Partie braucht (Minuten)
 ai-drain-hint = Eine Sitzung des Runners mit weniger Restzeit bekommt keine neue Partie.
 ai-global-seats = KI-Plätze gleichzeitig

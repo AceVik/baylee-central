@@ -1,7 +1,8 @@
 //! An AI fills a lonely person's search (`docs/ai-players.md` section 3).
 //! It runs inside the person's own Join or Status, after people were paired:
-//! only a ticket that accepts an AI, has waited `fill_in_after`, and has no
-//! other person waiting in its season, format and kind gets one.
+//! only a ticket that accepts an AI, has waited `fill_in_after` (0 by default, so
+//! that the Join itself seats one), and has no other person waiting in its season,
+//! format and kind gets one.
 use super::{Error, column, statement, unavailable};
 use crate::accounts::ai::{self, LIVE, TODAY};
 use crate::accounts::streams::HeldAdministration;

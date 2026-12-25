@@ -58,6 +58,7 @@ ai-settings-changed = Último cambio: { $time }.
 ai-settings-never = Sin cambios desde que se configuraron.
 ai-stopped = Todas las IA están detenidas: no hay plazas de IA, así que ninguna IA recibe una partida nueva.
 ai-fill-in-after = Espera antes de que una IA cubra el puesto (segundos)
+ai-fill-in-after-hint = 0 significa al momento: si nadie más busca partida, la IA entra enseguida.
 ai-drain = Tiempo de sesión que necesita una partida nueva (minutos)
 ai-drain-hint = Una sesión del runner con menos tiempo restante no recibe ninguna partida nueva.
 ai-global-seats = Plazas de IA a la vez

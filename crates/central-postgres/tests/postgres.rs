@@ -217,7 +217,7 @@ async fn verify_migrations(operator: &sea_orm::DatabaseConnection) {
             "SELECT count(*)::bigint AS value FROM seaql_migrations"
         )
         .await,
-        77
+        78
     );
 
     history_as_sea_orm_left_it(operator).await;
@@ -360,8 +360,8 @@ async fn history_as_sea_orm_left_it(operator: &sea_orm::DatabaseConnection) {
 
 async fn revert_to_pre_presence(operator: &sea_orm::DatabaseConnection) {
     // Rebuild the suffix over the pre-presence schema. Older files would fail if run twice.
-    // 000056 and 000057 change only tables dropped here (`ranked_seasons`, `ai_settings`),
-    // so neither needs an undo of its own; 000058's table and its two indexes on
+    // 000056, 000057 and 000081 change only tables dropped here (`ranked_seasons`,
+    // `ai_settings`), so none needs an undo of its own; 000058's table and its two indexes on
     // `ranked_matches` go with the tables they belong to, and 000059's table is
     // its own, as are 000069's two and 000070's one. 000071 and 000072 undo their
     // triggers on older tables as well.
@@ -472,7 +472,7 @@ async fn assert_reapplied_suffix(operator: &sea_orm::DatabaseConnection) {
             "SELECT count(*)::bigint AS value FROM public.seaql_migrations"
         )
         .await,
-        77
+        78
     );
     assert_eq!(
         scalar(

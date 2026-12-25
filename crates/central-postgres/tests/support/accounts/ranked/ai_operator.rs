@@ -114,7 +114,7 @@ async fn first(store: &AccountStore, db: &DatabaseConnection) -> ([u8; 16], [u8;
         (settings.carousel_games, settings.carousel_daily),
         (8, 10_000)
     );
-    assert_eq!(settings.fill_in_after, 60, "what the plan left out stays");
+    assert_eq!(settings.fill_in_after, 0, "what the plan left out stays");
     let (token_id, _) = applied.token.unwrap();
     for action in [
         "ai.created",
