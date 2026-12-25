@@ -3,6 +3,7 @@
 //! person's search gets it at once, or after the wait an administrator set;
 //! one AI session holds a seat in two matches at once; no flow gives an AI a
 //! password, and one that never played can be removed.
+use super::super::revocation_race::waits_for;
 use super::{
     AccountStore, DatabaseConnection, Error, ORIGIN, ServerKeys, Token, administers, api, enroll,
     id, login, queue, ready, replicas, setup_gateway,
@@ -1211,7 +1212,9 @@ async fn at_once(
 
     let first = alone(&hall, owner, pia, &bot).await;
     busy(&hall, first, quinn).await;
-    people_first(&hall, pia, rosa, bot_id).await;
+    far_apart(&hall, pia, rosa, &games).await;
+    who_fit(&hall, pia, rosa, bot_id).await;
+    beside_the_lock(&hall, pia, rosa, bot_id).await;
     together(&hall, pia, quinn, bot_id, &games).await;
 
     // Stopping every AI works from no wait as from any.
@@ -1275,44 +1278,136 @@ async fn busy(hall: &Hall<'_>, first: api::Assignment, (quinn, _): (&Token, [u8;
     hall.over(seated(&state, true)).await;
 }
 
-/// A search for people alone waits beside a free AI. While it does, nobody
-/// else gets the AI either: the two are paired once the queue's own window
-/// lets them.
-async fn people_first(
-    hall: &Hall<'_>,
-    (pia, pia_id): (&Token, [u8; 16]),
-    (rosa, rosa_id): (&Token, [u8; 16]),
-    bot_id: [u8; 16],
-) {
-    hall.open().await;
-    waiting(&hall.asks(rosa, join(142, AiOpponents::None)).await, false);
-    waiting(&hall.asks(rosa, Request::Status).await, false);
-    // Too strong for pia's first seconds.
+/// Make a person's waiting search one of a player 500 stronger: too far off
+/// for anybody who has just begun.
+async fn raised(hall: &Hall<'_>, person: [u8; 16]) {
     sql(
         hall.db,
         "UPDATE central_identity.ranked_tickets SET queue_elo = queue_elo + 500
          WHERE account_id = $1 AND state = 'waiting'",
-        vec![Uuid::from_bytes(rosa_id).into()],
+        vec![Uuid::from_bytes(person).into()],
     )
     .await;
-    waiting(&hall.asks(pia, join(143, AiOpponents::Local)).await, true);
-    waiting(&hall.asks(pia, Request::Status).await, true);
+}
+
+/// A search for people alone waits beside a free AI. It holds the AI back from
+/// nobody it could not be paired with now: the other's Join is answered with
+/// the seat. So are two far apart who both accept one, once there is room.
+async fn far_apart(
+    hall: &Hall<'_>,
+    (pia, pia_id): (&Token, [u8; 16]),
+    (rosa, rosa_id): (&Token, [u8; 16]),
+    games: &impl AsyncFn(u8),
+) {
+    hall.open().await;
+    waiting(&hall.asks(rosa, join(142, AiOpponents::None)).await, false);
+    raised(hall, rosa_id).await;
+    let state = hall.asks(pia, join(143, AiOpponents::Local)).await;
+    waiting(&hall.asks(rosa, Request::Status).await, false);
+    hall.over(seated(&state, true)).await;
+    hall.asks(rosa, Request::Cancel { key: id(142) }).await;
+
+    games(2).await;
+    hall.store
+        .ranked_host(Registered(hall.host), ready(0))
+        .await
+        .unwrap();
+    waiting(&hall.asks(rosa, join(150, AiOpponents::Local)).await, true);
+    raised(hall, rosa_id).await;
+    waiting(&hall.asks(pia, join(151, AiOpponents::Local)).await, true);
+    hall.open().await;
+    let states = [
+        hall.asks(pia, Request::Status).await,
+        hall.asks(rosa, Request::Status).await,
+    ];
+    let [left, right] = states.each_ref().map(|state| seated(state, true));
+    assert_ne!(left.match_id, right.match_id);
+    for account in [pia_id, rosa_id] {
+        assert_eq!(hall.seats(account).await, 1);
+    }
+    hall.over(left).await;
+    hall.over(right).await;
+    games(1).await;
+}
+
+/// Two who fit are paired with each other, though an AI is free: also when one's
+/// search is held just then, by a request of its own or somebody else's.
+async fn who_fit(
+    hall: &Hall<'_>,
+    (pia, _): (&Token, [u8; 16]),
+    (rosa, rosa_id): (&Token, [u8; 16]),
+    bot_id: [u8; 16],
+) {
+    hall.open().await;
+    waiting(&hall.asks(rosa, join(152, AiOpponents::None)).await, false);
+    let holder = hall.db.begin().await.unwrap();
+    holder
+        .query_one_raw(Statement::from_sql_and_values(
+            DbBackend::Postgres,
+            "SELECT 1 FROM central_identity.ranked_tickets
+             WHERE account_id = $1 AND state = 'waiting' FOR UPDATE",
+            vec![Uuid::from_bytes(rosa_id).into()],
+        ))
+        .await
+        .unwrap()
+        .expect("rosa waits");
+    waiting(&hall.asks(pia, join(153, AiOpponents::Local)).await, true);
+    holder.rollback().await.unwrap();
+    paired(hall, pia, rosa, bot_id).await;
+}
+
+/// Both who waited meet at the next question, and no AI does.
+async fn paired(hall: &Hall<'_>, pia: &Token, rosa: &Token, bot_id: [u8; 16]) {
     assert_eq!(hall.seats(bot_id).await, 0);
-    // Two minutes on, the window is open for anybody. Rosa's earlier searches
-    // go back as far, so that this one stays her newest.
-    sql(
-        hall.db,
-        "UPDATE central_identity.ranked_tickets
-         SET created_at = created_at - interval '122 seconds' WHERE account_id = $1",
-        vec![Uuid::from_bytes(rosa_id).into()],
-    )
-    .await;
     let state = hall.asks(pia, Request::Status).await;
     let met = seated(&state, false);
     let other = hall.asks(rosa, Request::Status).await;
     assert_eq!(seated(&other, false).match_id, met.match_id);
-    assert_eq!((hall.seats(pia_id).await, hall.seats(bot_id).await), (1, 0));
     hall.over(met).await;
+}
+
+/// Somebody joins while the first search, alone when it looked, waits for the
+/// lock on the settings: it asks again behind it. Who fits is left to be paired;
+/// who is too far off holds nothing back.
+async fn beside_the_lock(
+    hall: &Hall<'_>,
+    (pia, _): (&Token, [u8; 16]),
+    (rosa, rosa_id): (&Token, [u8; 16]),
+    bot_id: [u8; 16],
+) {
+    for (key, fits) in [(154, true), (156, false)] {
+        hall.open().await;
+        let holder = hall.db.begin().await.unwrap();
+        let held = holder
+            .query_one_raw(Statement::from_string(
+                DbBackend::Postgres,
+                "SELECT pg_catalog.pg_backend_pid()::bigint AS n
+                 FROM central_identity.ai_settings FOR UPDATE",
+            ))
+            .await
+            .unwrap()
+            .unwrap()
+            .try_get::<i64>("", "n")
+            .unwrap();
+        let (first, ()) = tokio::join!(hall.asks(pia, join(key, AiOpponents::Local)), async {
+            waits_for(hall.db, held).await;
+            waiting(
+                &hall.asks(rosa, join(key + 1, AiOpponents::None)).await,
+                false,
+            );
+            if !fits {
+                raised(hall, rosa_id).await;
+            }
+            holder.rollback().await.unwrap();
+        });
+        if fits {
+            waiting(&first, true);
+            paired(hall, pia, rosa, bot_id).await;
+        } else {
+            hall.over(seated(&first, true)).await;
+            hall.asks(rosa, Request::Cancel { key: id(key + 1) }).await;
+        }
+    }
 }
 
 /// Two people join in the same moment, so that neither Join sees the other's

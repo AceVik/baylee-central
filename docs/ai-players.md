@@ -394,11 +394,12 @@ while the person's ticket is still `waiting` and:
 2. it has waited `fill_in_after` since `created_at`. The default is 0 (owner,
    25.12.2026: with nobody there to be matched, the search goes to the AIs at
    once), so the Join that begins the search is answered with the seat;
-3. no other live waiting ticket of the same season, format and `replicable`
-   exists. This is "people first", whatever kept `pair` from pairing: the
-   radius, newcomer protection, `SKIP LOCKED` or a full host. A person who
-   arrives while another still waits is paired as soon as the queue's own
-   rules allow;
+3. nobody else who waits could be paired with it at this moment, by the
+   queue's own rule (`matchmaking::anyone`). This is "people first": `pair` has
+   just run, so it holds an AI back for a person whose ticket another
+   transaction holds, who joined meanwhile, or for whom no host had room. A
+   person too far off in Elo right now holds nobody back (owner, 25.12.2026;
+   before, any waiting person did). After a wait above 0 the same rule applies;
 4. an AI is eligible and a host has room (below). While every AI plays, the
    search goes on, and the first poll after one is free seats it.
 
@@ -436,8 +437,7 @@ sessions (§2); the operator's plan takes the administrators' rows, the
 settings' row, the tokens it revokes, the AI accounts and rows, and only
 then the revoked tokens' sessions (§5). Fill-in reads eligibility without
 locks first and takes `ai_settings` only when an AI looks available, and
-asks again under that lock whether another person waits. When several people wait, no
-fill-in runs at all.
+asks again under that lock whether a person who fits waits by now.
 
 **Eligible AIs.** These are hard rules, not policy:
 
@@ -503,9 +503,9 @@ client counts down to it, then shows the search again until `Assigned`. With
 a wait of 0 it is `queued_at`, so there is nothing to count down. It
 deliberately ignores whether other people are waiting: otherwise it would
 tell one person about another person's ticket. A search that goes on past it
-does say that somebody waits or that every AI plays, not which. The person's
-own poll is the clock, so a client polls Status at least every 2 to 3 seconds
-near that time.
+does say that somebody who fits waits, that every AI plays or that no host has
+room, not which. The person's own poll is the clock, so a client polls Status
+at least every 2 to 3 seconds near that time.
 
 ## 4. Several games at once
 
@@ -1439,7 +1439,8 @@ on an older table changes, so the binary before starts over it
   quiet queue only: a busy queue opens fully at 120 s, and newcomer
   protection holds back a newcomer more than 350 points away for 10 s. The
   people-first condition of §3 makes "a person who arrives during the
-  countdown takes precedence" hold either way.
+  countdown takes precedence" hold either way (since 25.12.2026 for a person
+  the queue could pair at that moment).
 - The concept calibrates "before Season 1 opens". A season has been open
   since migration 000035, and no tool manages seasons (open question 5).
 - An additive reply field is not backward compatible here, because the

@@ -125,6 +125,22 @@ async fn candidate(
     Ok(best.map(|(_, _, id, key)| (id, key)))
 }
 
+/// Whether somebody's waiting search could be paired with this one now, by the
+/// rule [`pair`] goes by. After [`pair`] left the ticket waiting, that is
+/// somebody whose ticket another transaction holds, who came since, or for whom
+/// no host had room; fill-in leaves the ticket to them.
+pub(super) async fn anyone(db: &DatabaseTransaction, ticket: &QueryResult) -> Result<bool, Error> {
+    let format: String = column(ticket, "format")?;
+    let found = candidate(
+        db,
+        seat(ticket)?,
+        column(ticket, "season_id")?,
+        &format,
+        column(ticket, "replicable")?,
+    );
+    Ok(found.await?.is_some())
+}
+
 /// Locks both still-live tickets in account order. Simultaneous status polls do not
 /// take one seat apiece while waiting to acquire the other. Whoever gets a match
 /// administers no gateway from then on ([`HeldAdministration`]).

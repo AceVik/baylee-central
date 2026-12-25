@@ -59,12 +59,11 @@ nor `AI-`, in any case or with `_`.
   and trained AIs, `any` also for language models). A client of protocol 2
   sends none, so it never meets an AI.
 - **Fill-in.** When a search that accepts an AI has waited `fill_in_after`
-  (0 by default: the Join itself is answered with the seat) and no other
-  person waits in the same season, format and kind, an eligible AI with a
+  (0 by default: the Join itself is answered with the seat) and the queue
+  could pair it with no other person at that moment, an eligible AI with a
   live offer for the format takes the other seat, on one host that keeps
-  `host_reserve` slots for people. People always come first: while another
-  person waits no AI is seated, and the two are paired as the queue's own
-  rules allow. The `Waiting` reply's `ai_fill_in_at` is the earliest
+  `host_reserve` slots for people. People who fit always come first; a
+  person too far off in Elo right now holds no AI back. The `Waiting` reply's `ai_fill_in_at` is the earliest
   time an AI may be seated, not a promise.
 - **The carousel.** Two AIs play each other only while no person waits in
   the format, within `carousel_games` at once and `carousel_daily` a day;
