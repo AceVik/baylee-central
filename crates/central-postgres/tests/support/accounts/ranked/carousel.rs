@@ -67,7 +67,7 @@ impl Bots {
 async fn set(db: &DatabaseConnection, games: i16, daily: i32, seats: i16, reserve: i16) {
     sql(
         db,
-        "UPDATE central_identity.ai_settings SET fill_in_after = 60, drain_minutes = 120,
+        "UPDATE central_identity.ai_settings SET fill_in_after = 0, drain_minutes = 120,
            carousel_games = $1, carousel_daily = $2, global_seats = $3, host_reserve = $4",
         vec![games.into(), daily.into(), seats.into(), reserve.into()],
     )

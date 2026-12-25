@@ -676,3 +676,29 @@ existing table, column or right changes.
 - **A backup** must leave both tables' rows out, as it leaves out `sessions`: they
   point at website sessions, which no backup holds
   ([operations](operations.md#the-browsers-sign-in-at-a-gateway)).
+
+## An AI at once (migration 000081)
+
+`m20261225_000081_fill_in_at_once` (owner, 25.12.2026;
+[AI players](ai-players.md#3-fill-in)) changes one column of the one-row table
+`ai_settings`: `fill_in_after`, the seconds a search waits before an AI may fill
+it, may be 0 (0 to 600, before 30 to 600), and 0 is its default. A row that
+still holds the old default 60 becomes 0; any other wait stays. No table or
+right changes.
+
+- **On live data:** one short exclusive lock on `ai_settings`, under the
+  migration runner's lock timeout. A search that is filled at that moment is
+  finished first.
+- **Earlier binaries** start over it (their role check is unchanged), read 0
+  and seat an AI at once. They refuse to write settings that hold it, and that
+  includes "Stop every AI" and a plan of the operator that leaves the wait out.
+  After a fallback to one, save a wait of 30 seconds or more first, on the page
+  or in the operator's plan; then every setting works as before. Switching
+  a single AI off needs no such step.
+- **The way back, entirely,** with the previous binary in place: `UPDATE
+  central_identity.ai_settings SET fill_in_after = 60 WHERE fill_in_after < 30;`,
+  `ALTER TABLE central_identity.ai_settings DROP CONSTRAINT
+  ai_settings_fill_in_after_check, ADD CONSTRAINT ai_settings_fill_in_after_check
+  CHECK (fill_in_after BETWEEN 30 AND 600), ALTER COLUMN fill_in_after SET DEFAULT
+  60;` and `DELETE FROM public.seaql_migrations WHERE version =
+  'm20261225_000081_fill_in_at_once';`.

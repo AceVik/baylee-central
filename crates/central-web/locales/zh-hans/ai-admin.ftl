@@ -58,6 +58,7 @@ ai-settings-changed = 最近更改：{ $time }。
 ai-settings-never = 自设置以来未更改。
 ai-stopped = 所有 AI 已停止：没有 AI 席位，因此没有 AI 会获得新的对局。
 ai-fill-in-after = AI 顶替入座前的等待时间（秒）
+ai-fill-in-after-hint = 0 表示立即：没有合适的人在搜索时，AI 会马上入座。
 ai-drain = 新对局所需的会话时间（分钟）
 ai-drain-hint = 剩余时间少于此值的 runner 会话不会获得新的对局。
 ai-global-seats = 同时 AI 席位数

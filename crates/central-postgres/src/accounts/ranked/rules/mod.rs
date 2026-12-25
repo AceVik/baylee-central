@@ -4,6 +4,7 @@ mod deck;
 mod family;
 mod ladder;
 mod player;
+mod spared;
 
 pub(crate) use deck::{
     DECK_FLOOR, Deck, REPEATS_COUNTED, UNRANKED_DECK, deck_after_match, deck_after_repeat,
@@ -15,6 +16,7 @@ pub(crate) use ladder::{
     rank,
 };
 pub(crate) use player::{EVIDENCE_GAP, PLACEMENT_GAMES, Player, capped, queue_elo, settle};
+pub(crate) use spared::{deck_spared, level, most_lost, spared};
 #[cfg(test)]
 use {
     deck::deck_start,
@@ -54,4 +56,4 @@ pub(crate) fn rounded(value: f64) -> i32 {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

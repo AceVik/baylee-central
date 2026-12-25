@@ -89,7 +89,7 @@ pub(super) async fn run(table: &Table<'_>) {
         fell = as_previewed(table, [changed(0, 2), steady()], Outcome::SecondWins).await[0];
     }
     let lost = first.elo - fell;
-    assert!(lost > 20, "{lost}");
+    assert!(lost >= 15, "{lost}");
     assert_eq!(lines(table.db, table).await, (with(lost), variants + 1));
 
     // Tried at once, the next one is priced from the list just played, whose

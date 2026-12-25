@@ -178,7 +178,7 @@ impl SettingsFields {
         if settings.valid() {
             return Ok(settings);
         }
-        Err(if !(30..=600).contains(&settings.fill_in_after) {
+        Err(if settings.fill_in_after > 600 {
             "ai-fill-in-after"
         } else if !(30..=600).contains(&settings.drain_minutes) {
             "ai-drain"
@@ -310,10 +310,17 @@ mod tests {
             change(&mut fields);
             fields.settings()
         };
+        for past in ["601", "-1", ""] {
+            let mut fields = SettingsFields::of(&held);
+            fields.fill_in_after = past.into();
+            assert_eq!(fields.settings(), Err("ai-fill-in-after"), "{past}");
+        }
+        // No wait at all; what a runner's session must have left keeps its least.
         assert_eq!(
-            off(|f| f.fill_in_after = "29".into()),
-            Err("ai-fill-in-after")
+            off(|f| f.fill_in_after = "0".into()).map(|s| s.fill_in_after),
+            Ok(0)
         );
+        assert_eq!(off(|f| f.drain_minutes = "29".into()), Err("ai-drain"));
         assert_eq!(off(|f| f.drain_minutes = "601".into()), Err("ai-drain"));
         assert_eq!(
             off(|f| f.global_seats = "33".into()),

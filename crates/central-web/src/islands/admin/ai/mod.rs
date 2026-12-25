@@ -58,9 +58,10 @@ use tokens::TokenFields;
 /// The most games a day a form takes: an AI player's, and the matches
 /// between two AIs (`central-api`'s rule, which the forms' checks repeat).
 const DAILY_MOST: u64 = 10_000;
-/// The seconds an AI waits before it fills in, and the minutes of a
-/// runner's session a new match needs: the same range.
-const WAIT: (u64, u64) = (30, 600);
+/// The seconds an AI waits before it fills in; 0 seats it at once.
+const WAIT: (u64, u64) = (0, 600);
+/// The minutes of a runner's session a new match needs.
+const DRAIN: (u64, u64) = (30, 600);
 /// The most slots a host keeps for people.
 const RESERVE_MOST: u64 = 64;
 
@@ -440,12 +441,13 @@ fn settings_numbers(p: &Page) -> AnyView {
     };
     let seats = (0, u64::from(MAX_GLOBAL_SEATS));
     let carousel = (0, u64::from(MAX_CAROUSEL_GAMES));
+    let wait_hint = Some(words::ai_fill_in_after_hint(lang));
     let drain_hint = Some(words::ai_drain_hint(lang));
     let seats_hint = Some(words::ai_global_seats_hint(lang));
     let wait = number(
         "ai-fill-in-after",
         words::ai_fill_in_after(lang),
-        None,
+        wait_hint,
         glyph::TIMER,
         WAIT,
     );
@@ -454,7 +456,7 @@ fn settings_numbers(p: &Page) -> AnyView {
         words::ai_drain(lang),
         drain_hint,
         glyph::HOURGLASS,
-        WAIT,
+        DRAIN,
     );
     let global = number(
         "ai-global-seats",

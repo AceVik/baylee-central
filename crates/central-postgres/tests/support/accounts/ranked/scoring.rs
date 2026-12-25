@@ -11,6 +11,7 @@ use sea_orm::{
     prelude::Uuid,
 };
 
+mod losses;
 mod repeats;
 mod settlement;
 mod unranked;
@@ -345,6 +346,7 @@ pub(super) async fn run(
     variants::run(&table).await;
     settlement::run(&table).await;
     repeats::run(&table).await;
+    losses::run(&table).await;
 }
 
 /// End the running season and open the next.

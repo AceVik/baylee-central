@@ -143,7 +143,7 @@ async fn number(db: &impl ConnectionTrait, sql: &str, values: Vec<sea_orm::Value
 }
 
 /// A backend that waits for a lock `backend` holds, once there is one.
-async fn waits_for(operator: &DatabaseConnection, backend: i64) -> i64 {
+pub(super) async fn waits_for(operator: &DatabaseConnection, backend: i64) -> i64 {
     tokio::time::timeout(Duration::from_secs(20), async {
         loop {
             let waiting = number(

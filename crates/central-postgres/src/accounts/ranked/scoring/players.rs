@@ -100,48 +100,69 @@ pub(super) async fn games_between(tx: &DatabaseTransaction, game: &Fixture) -> R
     get(&row, "n")
 }
 
-pub(super) async fn evidence(
+/// The account's latest games of the format, the newest first: twelve at most
+/// and none older than fourteen days.
+pub(super) async fn recent(
     tx: &DatabaseTransaction,
     game: &Fixture,
     seat: usize,
-    gap: i32,
-) -> Result<u8, Error> {
-    if gap.abs() < rules::EVIDENCE_GAP {
-        return Ok(0);
-    }
-    // A normal win by a favourite (or a normal loss by an underdog) resets
-    // that role's streak. Current opponent is excluded only from evidence,
-    // so a normal result against that same opponent still resets the streak.
+) -> Result<Vec<Prior>, Error> {
     let rows=tx.query_all_raw(statement(
-        "SELECT opponent_id,opponent_established,elo_gap,outcome FROM central_identity.ranked_receipts
-         WHERE account_id=$1 AND format=$2 AND settled_at>=transaction_timestamp()-interval '14 days'
+        "SELECT opponent_id,opponent_established,elo_gap,outcome,
+         NOT EXISTS (SELECT 1 FROM central_identity.ai_players p WHERE p.account_id=r.opponent_id) AS person
+         FROM central_identity.ranked_receipts r WHERE account_id=$1 AND format=$2 AND settled_at>=transaction_timestamp()-interval '14 days'
          ORDER BY settled_at DESC,match_id DESC LIMIT 12",
          vec![game.accounts[seat].into(),game.format.as_str().into()],
     )).await.map_err(unavailable)?;
-    let history: Vec<_> = rows
-        .iter()
+    rows.iter()
         .map(|row| {
             Ok(Prior {
                 opponent: get(row, "opponent_id")?,
+                person: get(row, "person")?,
                 established: get(row, "opponent_established")?,
                 gap: get(row, "elo_gap")?,
                 result: get(row, "outcome")?,
             })
         })
-        .collect::<Result<_, Error>>()?;
-    Ok(streak(&history, gap, game.accounts[1 - seat]))
+        .collect()
 }
 
-/// One settled match of the account, newest first.
-struct Prior {
-    opponent: Uuid,
-    established: bool,
-    gap: i32,
-    result: i16,
+/// The upsets behind an account in the role `gap` puts it in, as
+/// [`rules::settle`] asks for them.
+pub(super) fn evidence(recent: &[Prior], gap: i32, current: Uuid) -> u8 {
+    if gap.abs() < rules::EVIDENCE_GAP {
+        return 0;
+    }
+    streak(recent, gap, current)
+}
+
+/// How far repeated losses to lower rated opponents have brought an account.
+pub(super) fn level(recent: &[Prior]) -> u8 {
+    rules::level(recent.iter().rev().map(|prior| {
+        let person = prior.person.then_some(prior.opponent);
+        (prior.gap, prior.result, person)
+    }))
+}
+
+/// One settled match of an account.
+#[derive(Clone, Copy)]
+pub(super) struct Prior {
+    pub(super) opponent: Uuid,
+    /// Whether the opponent is a person and not an AI player.
+    pub(super) person: bool,
+    pub(super) established: bool,
+    /// Its Elo before the match less the opponent's.
+    pub(super) gap: i32,
+    /// 1 won, 0 drawn, -1 lost.
+    pub(super) result: i16,
 }
 
 /// Distinct established opponents of the running streak of upsets in the role
 /// `gap` puts the account in, without the current one, at most three.
+///
+/// A normal win by a favourite (or a normal loss by an underdog) ends that
+/// role's streak, also one against the current opponent, who is left out only
+/// of the evidence.
 fn streak(history: &[Prior], gap: i32, current: Uuid) -> u8 {
     let mut opponents = Vec::with_capacity(3);
     for prior in history {
@@ -169,6 +190,7 @@ fn streak(history: &[Prior], gap: i32, current: Uuid) -> u8 {
 fn a_streak_counts_three_opponents_beside_the_current_one() {
     let upset = |opponent| Prior {
         opponent: Uuid::from_u128(opponent),
+        person: true,
         established: true,
         gap: -400,
         result: 1,

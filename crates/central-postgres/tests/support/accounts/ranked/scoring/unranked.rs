@@ -53,7 +53,7 @@ pub(super) async fn run(table: &Table<'_>) {
     let placed = || list(&[([1; 32], 100)]);
     let new = |swapped: u16| list(&[([10; 32], 60 - swapped), ([11; 32], 15 + swapped)]);
     // Both pilots have only drawn so far, so their Elo gap is zero. The placed
-    // 1750 deck loses ten points to the new one, not twelve.
+    // 1750 deck loses five points to the new one, as its pilot does.
     let first = table.preview_pool(0, new(0)).await;
     assert_eq!(
         (first.source, first.elo, first.edit_loss),
@@ -61,14 +61,14 @@ pub(super) async fn run(table: &Table<'_>) {
     );
     assert_eq!(
         as_previewed(table, [new(0), placed()], Outcome::FirstWins).await,
-        [1770, 1740]
+        [1770, 1745]
     );
     // It loses three, and one swapped card does not bring them back.
     for _ in 0..3 {
         as_previewed(table, [new(0), placed()], Outcome::SecondWins).await;
     }
     let fallen = table.preview_pool(0, new(0)).await;
-    assert!(fallen.elo < 1720, "{fallen:?}");
+    assert!(fallen.elo <= 1755, "{fallen:?}");
     let swapped = table.preview_pool(0, new(1)).await;
     assert_eq!(
         (swapped.source, swapped.placement_games),

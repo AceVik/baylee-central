@@ -4,6 +4,8 @@
 
 *23.12.2026: a new deck starts at 1,750 since 22.12.2026 and counts as that to its opponent until its tenth result ([ranked play](ranked.md#what-a-deck-counts-and-where-it-starts)). The deck Elo of the first table, the full replacement in "Changes to a placed deck" and the 1,500 a first deck starts at describe the earlier rule; [the last study](#new-decks-under-the-rule-of-22-december-2026) has the present figures. The player figures came out identical when all studies ran again.*
 
+*25.12.2026: what a loss costs a person below Master is limited since this day ([ranked play](ranked.md#what-a-loss-costs-a-person)). All studies but the [last](#what-the-limits-on-a-loss-cost) count every loss in full, as an AI player's still is.*
+
 On 22 November 2026 the production ranked rules processed 2,764,800 simulated victories and defeats across 27,648 new careers. The three tracks share these rules and keep separate records. Each of nine scenarios used six fixed seeds with 512 careers per seed. A career lasted 100 games at ten games per simulated day. The first deck started at 1500 Elo. The experiment supplied opponents directly and measured the rating and league decisions after each match.
 
 In the dense field, opponents were established accounts with true skill equal to the nearest 50-point interval around the seeker's provisional matchmaking Elo. Each opponent brought a 1500-Elo deck. In the two-player fields the returning rival kept its earned player and deck ratings. Its intrinsic strength stayed fixed, as did the seeker's. The chance of winning was 4% plus 92% of the logistic Elo probability. Player strength alone determined outcomes. Deck Elo therefore measures how much of an initially unknown player's strength was attributed to their deck. These are controlled synthetic estimates.
@@ -60,7 +62,7 @@ The first study again, with a deck that starts at 1,750. Every opponent brings a
 | One 2000-Elo opponent | 1500 | 1718.0 | 1671.6 |
 | One 2000-Elo opponent | 1900 | 1799.2 | 1699.3 |
 
-So an average deck among 1,500 decks gives the head start back within its first hundred games.
+So an average deck among 1,500 decks gives the head start back within its first hundred games. For a person's deck that ended on 25 December 2026 ([below](#what-the-limits-on-a-loss-cost)).
 
 A fourth study plays a closed ladder: 120 populations of 60 pilots, 800 rounds each, 5,760,000 results for each rule. Before a match a pilot brings a new deck with a chance of 2% and returns to an old one with a chance of 2%. Pilots and decks have a fixed strength of their own. The mean Elo of all placed decks after every hundred rounds:
 
@@ -77,12 +79,71 @@ In the deck-revision study a list reached in stages never starts or stands above
 
 A test plays 5,000 games between two players, ten an evening, under the production rules, but every game counts in full for the decks. Either one player wins them all or the two win in turns. The winner plays its placed deck. The loser brings a fresh list each time: a new deck, or its placed deck with 38, 45 or 56 of the 75 cards exchanged. The rebuilt lists never lift the placed deck further than the new ones do. From 1,500 it ends at 2,427 at most, where a win against 1,750 rounds to nothing (`a_rebuilt_deck_gives_no_more_than_a_new_one`).
 
+## What the limits on a loss cost
+
+Computed on 25 December 2026 for the [limits on what a loss costs a person](ranked.md#what-a-loss-costs-a-person), with the functions Central settles by. **Synthetic** throughout.
+
+The first table has the mean points a game of an established player who wins this share of their games against ever new opponents, each this far below. It weighs every course the twelve games before can have taken by its chance, the level and the streak of surprises included. Before / since:
+
+| True share of wins | The same Elo | 100 below | 200 below | 300 below | 400 below |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 50% | 0.0 / +3.5 | −3.1 / −1.1 | −5.7 / −2.8 | −7.0 / −4.4 | −7.4 / −5.2 |
+| 67% | +4.1 / +6.4 | +1.0 / +3.2 | −1.6 / +1.4 | −2.9 / −0.2 | −3.6 / −1.2 |
+| 80% | +7.2 / +8.6 | +4.1 / +5.8 | +1.4 / +3.6 | −0.1 / +1.8 | −1.0 / +0.6 |
+| 90% | +9.6 / +10.3 | +6.5 / +7.5 | +3.8 / +5.0 | +1.9 / +2.9 | +0.7 / +1.6 |
+
+Against equals five points a loss and twelve a win break even at 29% of wins. The table is for a player below Diamond. From there on the relief fades, and from Master on the first figure of each pair holds again.
+
+The second has the mean Elo of 200 careers above opponents who all stay at 1,500, if the share of wins stays the same too:
+
+| Share of wins | After 100 games | After 300 | After 1,000 | After 3,000 |
+| ---: | ---: | ---: | ---: | ---: |
+| 50% | 5 / 73 | −5 / 65 | −5 / 65 | −2 / 69 |
+| 67% | 135 / 237 | 135 / 263 | 135 / 267 | 139 / 268 |
+| 80% | 245 / 331 | 277 / 407 | 275 / 424 | 279 / 427 |
+| 90% | 344 / 391 | 443 / 544 | 469 / 590 | 472 / 591 |
+| 95% | 397 / 422 | 561 / 615 | 718 / 754 | 796 / 808 |
+
+Up to 95% of wins there is a height at which a player stops, and a test holds that. From 96% on somebody climbs without end however weak the opponents are, because even the most certain win is worth about half a point. That was so before the limits; without the fade over Diamond it would begin at 89%.
+
+A person's deck keeps most of the 1,750 it starts with, because the limit goes by the pilots and not by the decks. Between equal pilots a loss costs it five points however far it stands above the other deck (below Diamond), so one that wins half its games settles about 230 above its opponents. Mean Elo of 1,000 new decks among placed ones at 1,500, before / since:
+
+| Share of wins | After 10 games | After 100 | After 300 |
+| ---: | ---: | ---: | ---: |
+| 30% | 1,583 / 1,739 | 1,366 / 1,607 | 1,349 / 1,520 |
+| 40% | 1,614 / 1,751 | 1,437 / 1,680 | 1,426 / 1,640 |
+| 50% | 1,647 / 1,762 | 1,506 / 1,743 | 1,497 / 1,732 |
+| 60% | 1,680 / 1,774 | 1,576 / 1,799 | 1,568 / 1,812 |
+
+What rises is the ladder as a whole. Twenty closed ladders of 60 people each, true strengths around 1,500 and spread by 210 Elo, everybody against somebody near; mean Elo of all players, who begin at 1,500:
+
+| Ladder | After 100 games each | After 300 | After 1,000 | After 3,000 |
+| --- | ---: | ---: | ---: | ---: |
+| People, before | 1,500 | 1,500 | 1,500 | 1,500 |
+| People, since | 1,742 | 2,080 | 2,377 | 2,542 |
+| People, if the relief did not fade | 1,742 | 2,172 | 3,645 | 7,855 |
+| People among as many AI players, since | 1,668 | 1,886 | 2,238 | 2,463 |
+| Those AI players, since | 1,586 | 1,796 | 2,213 | 2,453 |
+| People among AI players, if the relief did not fade | 1,667 | 1,909 | 2,713 | 4,972 |
+
+The fade turns a steady climb into one that slows down, and it does not hold the average player below Master. Nobody from 2,240 on is spared anything, but every person below still brings new points in, and those above win them. Share of the people who are truly stronger than the average / truly weaker, and stand at or above the bound:
+
+| Ladder and bound, since | After 100 games each | After 300 | After 1,000 | After 3,000 |
+| --- | ---: | ---: | ---: | ---: |
+| People, Master (2,240) | 0% / 0% | 32% / 0% | 100% / 47% | 100% / 81% |
+| People, Champion (2,490) | 0% / 0% | 1% / 0% | 54% / 0% | 97% / 19% |
+| People among AI players, Master | 0% / 0% | 7% / 0% | 86% / 6% | 100% / 65% |
+| People among AI players, Champion | 0% / 0% | 0% / 0% | 18% / 0% | 85% / 4% |
+
+Before the limits hardly anybody reaches Master in these ladders and nobody Champion. Since then the bound of 2,490 takes real strength for some hundred games each: after 300 those above it have a true strength of about 2,060 in the ladder of people, after 1,000 of 1,743 and after 3,000 of 1,633. AI players rise too, because they win in full what a person no longer loses. A closed ladder in which everybody plays as much is the hard case; newcomers at 1,500 and people who play less are not in these figures.
+
 ## Replaying the study
 
-From the Central workspace, invoke the four opt-in tests with the pinned toolchain.
+From the Central workspace, invoke the five opt-in tests with the pinned toolchain.
 
 ```sh
 cargo test --locked -p central-postgres --lib placement_study -- --ignored --nocapture
+cargo test --locked -p central-postgres --lib the_price_of_the_limits -- --ignored --nocapture
 ```
 
-The tests print the number of placements in every league, the mean public and matchmaking ratings, deck Elo, observed upset caps, the deck revision controls and the deck ladder under both rules. They use the same settlement and league functions that Central uses for live results.
+The tests print the number of placements in every league, the mean public and matchmaking ratings, deck Elo, observed upset caps, the deck revision controls, the deck ladder under both rules and the price of the limits on a loss. They use the same settlement and league functions that Central uses for live results.

@@ -1,8 +1,9 @@
 //! An AI fills a lonely person's search (`docs/ai-players.md` section 3).
 //! It runs inside the person's own Join or Status, after people were paired:
-//! only a ticket that accepts an AI, has waited `fill_in_after`, and has no
-//! other person waiting in its season, format and kind gets one.
-use super::{Error, column, statement, unavailable};
+//! only a ticket that accepts an AI, has waited `fill_in_after` (0 by default, so
+//! that the Join itself seats one), and that the queue could pair with no other
+//! person now (`matchmaking::anyone`) gets one.
+use super::{Error, column, matchmaking, statement, unavailable};
 use crate::accounts::ai::{self, LIVE, TODAY};
 use crate::accounts::streams::HeldAdministration;
 use central_api::ranked::ai::AiKind;
@@ -152,27 +153,6 @@ pub(super) async fn seats_live(db: &impl ConnectionTrait) -> Result<i64, Error> 
     )
 }
 
-/// Whether another person's ticket waits in the same season, format and kind.
-async fn person_waiting(db: &DatabaseTransaction, ticket: &QueryResult) -> Result<bool, Error> {
-    Ok(db
-        .query_one_raw(statement(
-            "SELECT 1 AS one FROM central_identity.ranked_tickets t
-             WHERE t.season_id = $1 AND t.format = $2 AND t.replicable = $3 AND t.state = 'waiting'
-               AND t.expires_at > pg_catalog.clock_timestamp() AND t.account_id <> $4
-               AND NOT EXISTS (SELECT 1 FROM central_identity.ai_players p WHERE p.account_id = t.account_id)
-             LIMIT 1",
-            vec![
-                column::<Uuid>(ticket, "season_id")?.into(),
-                column::<String>(ticket, "format")?.into(),
-                column::<bool>(ticket, "replicable")?.into(),
-                column::<Uuid>(ticket, "account_id")?.into(),
-            ],
-        ))
-        .await
-        .map_err(unavailable)?
-        .is_some())
-}
-
 /// The Unix second from which an AI may fill this waiting ticket, while it
 /// accepts one and an AI that [`seat`] would take, or would once it is free,
 /// offers a deck for its format. It ignores other people's tickets, which it
@@ -233,7 +213,7 @@ pub(super) async fn seat(db: &DatabaseTransaction, ticket: &QueryResult) -> Resu
     if !waited
         || !settings.fill_in
         || settings.global_seats == 0
-        || person_waiting(db, ticket).await?
+        || matchmaking::anyone(db, ticket).await?
     {
         return Ok(());
     }
@@ -262,10 +242,10 @@ pub(super) async fn seat(db: &DatabaseTransaction, ticket: &QueryResult) -> Resu
     let settings = ai::settings(db, true).await?;
     // Asked again under the lock: fill-in switched off for calibration
     // seats nothing from that commit on, and a person who joined while this
-    // waited for the lock is paired first (people first, section 3).
+    // waited for the lock, and fits, is paired first (people first, section 3).
     if !settings.fill_in
         || seats_live(db).await? >= i64::from(settings.global_seats)
-        || person_waiting(db, ticket).await?
+        || matchmaking::anyone(db, ticket).await?
     {
         return Ok(());
     }

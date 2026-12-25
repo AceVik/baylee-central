@@ -42,7 +42,7 @@ async fn games(table: &Table<'_>, seat: usize) -> [i32; 2] {
 }
 
 /// What a match changed: player and deck Elo before and after, of both seats.
-async fn moves(table: &Table<'_>, id: Uuid) -> [[[i32; 2]; 2]; 2] {
+pub(super) async fn moves(table: &Table<'_>, id: Uuid) -> [[[i32; 2]; 2]; 2] {
     let mut seats = [[[0; 2]; 2]; 2];
     for (seat, moved) in seats.iter_mut().enumerate() {
         let row = table

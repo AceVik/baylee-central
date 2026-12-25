@@ -2,11 +2,11 @@
 //! a runner machine; it trades itself for native sessions of the AI accounts
 //! it lists, at most four at once for an account; two of them hold a seat in
 //! two matches at once; a revocation ends every session it minted.
-use super::ai::{ai, count, created, forget, join, person, sql, waited};
+use super::ai::{ai, count, created, forget, join, person, sql};
 use super::{AccountStore, DatabaseConnection, Error, ORIGIN, ServerKeys, Token, api, id, login};
 use super::{queue, ready, replicas, setup_gateway};
 use central_api::ranked::ai::{AiOpponents, Offer, Request as AiRequest, Response as AiResponse};
-use central_api::ranked::{Format, QueueState, Request};
+use central_api::ranked::{Format, QueueState};
 use central_api::wire::{GatewayPurpose, Identity};
 use central_postgres::{RankedHostCredential::Registered, RunnerSession, Session, appoint_admin};
 use sea_orm::{ConnectionTrait, DbBackend, Statement, prelude::Uuid};
@@ -92,14 +92,8 @@ pub(super) async fn run(store: &AccountStore, db: &DatabaseConnection, keys: &Se
     let (token, token_id) = making(store, db, &admin, [bot, other, outsider]).await;
     let minted = exchanging(store, db, &token, [bot, other, outsider]).await;
     let held = capping(store, db, &token, bot, minted).await;
-    let (host, matches, sids) = seating(
-        store,
-        db,
-        &owner,
-        [&held[2], &held[3]],
-        [(&pia.0, pia.1), (&quinn.0, quinn.1)],
-    )
-    .await;
+    let (host, matches, sids) =
+        seating(store, db, &owner, [&held[2], &held[3]], [&pia.0, &quinn.0]).await;
     relayed(store, db, (&held, token_id), bot, &pia.0).await;
     revoking(store, db, &admin, (&token, token_id), bot, &held, &sids).await;
     // Revoked: none of its sessions is a runner's relay any more.
@@ -348,7 +342,7 @@ async fn seating(
     db: &DatabaseConnection,
     owner: &Token,
     runners: [&Token; 2],
-    people: [(&Token, [u8; 16]); 2],
+    people: [&Token; 2],
 ) -> (Token, [api::Id; 2], Vec<[u8; 16]>) {
     let (_, host, _) = setup_gateway(store, db, owner).await;
     store
@@ -356,7 +350,7 @@ async fn seating(
         .await
         .unwrap();
     let mut matches = [[0; 16]; 2];
-    for (n, (runner, (person, person_id))) in runners.into_iter().zip(people).enumerate() {
+    for (n, (runner, person)) in runners.into_iter().zip(people).enumerate() {
         let key = 110 + u8::try_from(n).unwrap();
         let AiResponse::Offered { until: Some(_) } = ai(
             store,
@@ -372,12 +366,10 @@ async fn seating(
         .unwrap() else {
             panic!("the offer should stand");
         };
-        queue(store, person, join(key, AiOpponents::Local))
-            .await
-            .unwrap();
-        waited(db, person_id).await;
         let QueueState::Assigned { assignment, .. } =
-            queue(store, person, Request::Status).await.unwrap()
+            queue(store, person, join(key, AiOpponents::Local))
+                .await
+                .unwrap()
         else {
             panic!("the AI should fill the search");
         };

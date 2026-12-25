@@ -183,7 +183,8 @@ never the label or a name ([administration](administration.md)
 §"Rules").
 
 Global settings live in a one-row table, `ai_settings`, like registration's
-switch: `fill_in_after` (seconds, 30 to 600, default 60), `drain_minutes`
+switch: `fill_in_after` (seconds, 0 to 600, default 0, which is at once; 30 to
+600 and 60 until migration 000081), `drain_minutes`
 (default 120, §2), `global_seats` (AI seats at once, where a match between
 two AIs takes two; 0 to 32 since migration 000057, default 8; 0 stops every
 AI), `host_reserve` (slots each host keeps for people, default 2),
@@ -390,13 +391,23 @@ Join and Status, and so does fill-in, right after `matchmaking::pair`. It runs
 while the person's ticket is still `waiting` and:
 
 1. the ticket accepts an AI;
-2. it has waited `fill_in_after` (60 s) since `created_at`;
-3. no other live waiting ticket of the same season, format and `replicable`
-   exists. This is "people first", whatever kept `pair` from pairing: the
-   radius, newcomer protection, `SKIP LOCKED` or a full host. A person who
-   arrives during the countdown is paired as soon as the queue's own rules
-   allow;
-4. an AI is eligible and a host has room (below).
+2. it has waited `fill_in_after` since `created_at`. The default is 0 (owner,
+   25.12.2026: with nobody there to be matched, the search goes to the AIs at
+   once), so the Join that begins the search is answered with the seat;
+3. nobody else who waits could be paired with it at this moment, by the
+   queue's own rule (`matchmaking::anyone`). This is "people first": `pair` has
+   just run, so it holds an AI back for a person whose ticket another
+   transaction holds, who joined meanwhile, or for whom no host had room. A
+   person too far off in Elo right now holds nobody back (owner, 25.12.2026;
+   before, any waiting person did). After a wait above 0 the same rule applies;
+4. an AI is eligible and a host has room (below). While every AI plays, the
+   search goes on, and the first poll after one is free seats it.
+
+Two people who join in the same moment do not see each other's search, which
+is not committed yet, and with a wait of 0 neither is still waiting when the
+other's is done: each gets an AI, or, with one AI seat free, one gets it and
+the other waits on. Nobody holds two seats. A person who should meet people
+first chooses "people only", or an administrator sets a wait.
 
 **Locks**, always in this order:
 
@@ -426,8 +437,7 @@ sessions (§2); the operator's plan takes the administrators' rows, the
 settings' row, the tokens it revokes, the AI accounts and rows, and only
 then the revoked tokens' sessions (§5). Fill-in reads eligibility without
 locks first and takes `ai_settings` only when an AI looks available, and
-asks again under that lock whether another person waits. When several people wait, no
-fill-in runs at all.
+asks again under that lock whether a person who fits waits by now.
 
 **Eligible AIs.** These are hard rules, not policy:
 
@@ -489,10 +499,13 @@ seat (everyone on the clock).
 `ai_fill_in_at`. It is `created_at + fill_in_after` while the ticket accepts
 an AI and an enabled AI has a live offer for the format; otherwise it is
 absent. It is the earliest time an AI may be seated, not a promise. The
-client counts down to it, then shows the search again until `Assigned`. It
+client counts down to it, then shows the search again until `Assigned`. With
+a wait of 0 it is `queued_at`, so there is nothing to count down. It
 deliberately ignores whether other people are waiting: otherwise it would
-tell one person about another person's ticket. The person's own poll is the
-clock, so a client polls Status at least every 2 to 3 seconds near that time.
+tell one person about another person's ticket. A search that goes on past it
+does say that somebody who fits waits, that every AI plays or that no host has
+room, not which. The person's own poll is the clock, so a client polls Status
+at least every 2 to 3 seconds near that time.
 
 ## 4. Several games at once
 
@@ -879,7 +892,7 @@ only SQL can end a season or open a new one (open question 5).
 | An AI passes as a person | An AI stays after its first match. `kind` and `profile` have no `UPDATE` grant. No own profile change, deletion, administrator role, social request or lobby admission. | Removal after a match is refused. `SetAdmin` on an AI account is refused. An AI account's Join, contact request, whisper and `admit` grant are refused. |
 | A ticket that refused AIs meets an AI | AI accounts cannot Join. Fill-in reads the ticket's choice. The carousel pairs AIs only. As a second guard, `matchmaking::candidate` excludes AI accounts. | Every path is tried with a `none` ticket and an eligible AI: no match. An absent field decodes as `none`. |
 | An old client gets an AI without a badge | An absent `ai` is `none`, so a protocol `2` ticket never meets one. Protocol `2` replies carry no new field; on its ladder an AI stands by its name alone, which says that it is one only where the administrator kept the prefix (§6, accepted by the owner on 04.12.2026). | A protocol `2` Join waits past 60 s and gets no AI. A protocol `2` board decodes with the old types. |
-| Farming a fixed-strength AI | The repeat cost in the choice, the repeat damping (half, then a quarter), the AI's rating falling as it loses, one ticket and 24 joins an hour, a fixed profile, the switch | Policy tests: a person who keeps meeting one AI is offered another when one is near. Settlement tests for repeat damping with an AI seat. |
+| Farming a fixed-strength AI | The repeat cost in the choice, the repeat damping (half, then a quarter), the AI's rating falling as it loses, one ticket and 24 joins an hour, a fixed profile, the switch. Since 25.12.2026 a person's loss costs less ([Ranked](ranked.md#what-a-loss-costs-a-person)); who really wins half their games against AIs 200 or more below still falls | Policy tests: a person who keeps meeting one AI is offered another when one is near. Settlement tests for repeat damping with an AI seat. |
 | Exhausting the AIs | One ticket per person, 24 joins an hour, `max_games`, `global_seats`, a cancel before the claim freeing the slot, the carousel yielding to people, registration's own limits | Parallel fill-ins race for the last slot and exactly one wins. `max_games` holds under concurrency. |
 | Exhausting hosts or relays with AI matches, or starving people on the runner's address | `host_reserve`; `global_seats` at most 32; a runner's proven relays leave its address for the runners' own budget (16 an AI account, 32 together, half of the 64 relay slots, 32 dials a minute an account and 64 together, one a seat), decided by Central's ticket alone (record "More AI seats at once") | Fill-in is refused when a host would fall below its reserve. A match between two AIs counts two seats. A person on the runner's address keeps every socket and dial; a socket that proves no runner's gains nothing; the ceilings hold and a closed relay gives back what it held. |
 | A dead runner leaves a person stranded | Offers live 45 s. A match the AI never claims becomes void after the 2-minute lease, as today. | Offer expiry. The void and the person's next search. |
@@ -961,6 +974,12 @@ checked, and stopping every AI still passes), but counts a runner's relays
 against its address and its website refuses to save them: before a fallback
 to it, the settings go back to `global_seats` 16 and `carousel_games` 8 or
 less.
+
+**Migration 000081**, `m20261225_000081_fill_in_at_once` (25.12.2026, §3), lets
+`fill_in_after` be 0, makes that the default and moves a row at the old
+default to it. No grant or table changes. The previous binary seats an AI at
+once over it too, but refuses to write settings that hold 0
+([PostgreSQL](postgresql.md#an-ai-at-once-migration-000081)).
 
 **The runtime's grants**, exact, in `ops/grants.sql` and the startup check
 (`accounts/grants.rs`):
@@ -1112,7 +1131,8 @@ revision. It changes in step:
    Switching on, creating and every other change keep the rule.
 7. **Starting numbers.** *Recommended* until the speed check and load
    measurements exist: `max_games` 4 for house levels, `global_seats` 8,
-   `host_reserve` 2, `drain_minutes` 120, `fill_in_after` 60.
+   `host_reserve` 2, `drain_minutes` 120, `fill_in_after` 60 (*changed by the
+   owner, 25.12.2026:* 0, §3).
 8. **Retiring protocol `2`.** *Recommended:* one client release after the
    badges ship. Until 04.12.2026 AI names carried the prefix for it; since
    then a new AI's name need not (§6).
@@ -1419,7 +1439,8 @@ on an older table changes, so the binary before starts over it
   quiet queue only: a busy queue opens fully at 120 s, and newcomer
   protection holds back a newcomer more than 350 points away for 10 s. The
   people-first condition of §3 makes "a person who arrives during the
-  countdown takes precedence" hold either way.
+  countdown takes precedence" hold either way (since 25.12.2026 for a person
+  the queue could pair at that moment).
 - The concept calibrates "before Season 1 opens". A season has been open
   since migration 000035, and no tool manages seasons (open question 5).
 - An additive reply field is not backward compatible here, because the
