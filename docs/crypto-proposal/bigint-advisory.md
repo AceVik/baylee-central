@@ -533,3 +533,35 @@ whole-crate SHA-256, computed by a separate implementation of the same
 algorithm that reproduces `7fe06787…` on `main`, is
 `70d3dd20b1aff20374ac989eb37a1e2313dc26f517252f4020b5993c07b10557`. This is
 the implementing agent's review, not an independent audit.
+
+### A token for one order at a gateway, 26 December 2026
+
+Compared with `dcbe43fc`, the last reviewed tree, three files of the crate
+differ: `src/jwt.rs`, `src/jwt/claims.rs` and `src/jwt/tests.rs`. The claims
+gain the purpose `admin_order` and the optional claim `order`: a closed list
+of eight orders, each with the one thing it is about, a 16-byte id or a
+card's number. `well_formed` takes the purpose and the claim only together
+and never beside `act`, asks that the object is named, allows a ranked match
+only for the two orders about a game, and holds the token to the rules of an
+act's: nothing that says who the subject is, and a life of at most
+`GATEWAY_ACT_SECONDS`, whose check moved into a function both use. For the
+other purposes the match gained one position that must be empty; the fixed
+vectors of the older tokens pass unchanged.
+
+The question the advisory asks is whether any of this reaches
+`crypto-bigint`'s arithmetic. It does not. The new code compares enum tags,
+public id bytes and two timestamps, and none of it is secret: it is what the
+token says in clear. The token is signed and verified as every other one,
+through `ed25519-dalek` on `curve25519-dalek`; neither that code, the header,
+the replay cache, the fixed Ristretto suite, the KDFs nor the hash-to-group
+code has changed. The crate's manifest, its features and `Cargo.lock` are
+the same bytes as at `dcbe43fc`, so the only path to the affected
+arithmetic is still `crypto-bigint` 0.5.5 under `elliptic-curve` 0.13.8,
+whose callers remain `opaque-ke` 4.0.1 and `voprf` 0.5.0 (`cargo xtask
+crypto-scope` checks the graph before the sources). The exception stands as
+it was and covers nothing new.
+
+The whole-crate SHA-256, computed by a separate implementation of the same
+algorithm that reproduces `70d3dd20…` on `dcbe43fc`, is
+`64f5d3b11dc99c8d9db9e6aea14fb7e71fcd4908dd98188bd53eb93516243fa0`. This is
+the implementing agent's review, not an independent audit.
