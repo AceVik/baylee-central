@@ -695,3 +695,20 @@ impl AccountStore {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::RESULTS;
+    use central_api::ranked::League;
+
+    #[test]
+    fn a_promotion_goes_by_the_leagues_in_their_order() {
+        let names = std::iter::once(League::Unranked)
+            .chain(League::PLACED)
+            .map(|league| format!("'{}'", format!("{league:?}").to_lowercase()))
+            .collect::<Vec<_>>()
+            .join(",");
+        let written: String = RESULTS.split_whitespace().collect();
+        assert!(written.contains(&format!("ARRAY[{names}]")), "{names}");
+    }
+}

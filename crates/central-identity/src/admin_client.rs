@@ -88,6 +88,9 @@ impl IdentityService {
         if !request.valid() {
             return Err(Error::Rejected);
         }
+        if let Some(sum) = self.client_sum(&request, client).await? {
+            return Ok(sum);
+        }
         let answer = match request {
             Ask::Permit { change } => self.permit(client, change).await?,
             Ask::Carry { permit, change } => {
@@ -107,10 +110,6 @@ impl IdentityService {
             | Ask::AiSettings {}
             | Ask::Reports { .. }
             | Ask::Report { .. }) => self.client_work(request, client).await?,
-            request @ (Ask::Ladder { .. }
-            | Ask::AiResults { .. }
-            | Ask::Challenges { .. }
-            | Ask::ChatHealth { .. }) => self.client_sums(request, client).await?,
             request => self.client_read(request, client).await?,
         };
         answer.response()
@@ -175,7 +174,7 @@ impl IdentityService {
         }
     }
 
-    /// Accounts, games, statistics, gateways and the audit trail.
+    /// Accounts, games, gateways and the audit trail.
     async fn client_read(&self, request: Ask, client: &Token) -> Result<Answer, Error> {
         let by = AdminSession::Client(client);
         Ok(match request {
@@ -193,9 +192,6 @@ impl IdentityService {
                     },
                 }
             }
-            Ask::Statistics { days } => Answer::Statistics {
-                statistics: Box::new(self.store.admin_statistics(by, days).await?),
-            },
             Ask::Countries {} => Answer::Countries {
                 counts: self.store.admin_countries(by).await?,
             },
@@ -265,29 +261,6 @@ impl IdentityService {
                         })
                         .collect(),
                     more: page.more,
-                }
-            }
-            _ => return Err(Error::Rejected),
-        })
-    }
-
-    /// The sums of a period and of the one before it.
-    async fn client_sums(&self, request: Ask, client: &Token) -> Result<Answer, Error> {
-        let by = AdminSession::Client(client);
-        Ok(match request {
-            Ask::Ladder { days } => Answer::Ladder {
-                ladder: Box::new(self.store.admin_ladder(by, days).await?),
-            },
-            Ask::AiResults { days } => Answer::AiResults {
-                players: self.store.admin_ai_results(by, days).await?,
-            },
-            Ask::Challenges { days } => Answer::Challenges {
-                challenges: Box::new(self.store.admin_challenges(by, days).await?),
-            },
-            Ask::ChatHealth { days } => {
-                self.write_chat_counts().await;
-                Answer::ChatHealth {
-                    chat: self.store.admin_chat_health(by, days).await?,
                 }
             }
             _ => return Err(Error::Rejected),

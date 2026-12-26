@@ -36,6 +36,7 @@ impl IdentityService {
 
 mod admin;
 mod admin_client;
+mod admin_sums;
 mod advent;
 mod ai_gate;
 mod ai_runner;
@@ -447,6 +448,7 @@ pub struct IdentityService {
     challenges: Mutex<challenge::Challenges>,
     limits: Mutex<limits::Limits>,
     permits: Mutex<admin_client::Permits>,
+    sums: admin_sums::Sums,
     chat_counts: Mutex<chat_counts::ChatCounts>,
     /// The public figures' number of accounts and when it was counted
     /// ([`gateways::FIGURES_SECONDS`]); one value, whoever asks.
@@ -524,6 +526,7 @@ impl IdentityService {
             challenges: Mutex::default(),
             limits: Mutex::new(limits::Limits::keeping(bridge.digest())),
             permits: Mutex::default(),
+            sums: admin_sums::Sums::default(),
             chat_counts: Mutex::default(),
             accounts: Mutex::default(),
             workers: Arc::new(Semaphore::new(4)),

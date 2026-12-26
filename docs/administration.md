@@ -365,7 +365,13 @@ has no word in it, so it is refused where the request is read.
 
 **The sums** (26 December 2026, `central_api::admin::sums`) are of the last 1 to
 366 UTC days, today among them, beside those of as many days before, so that
-each can show its change. They name no account but an AI player's. Most are
+each can show its change. They name no account but an AI player's. They and
+`statistics` read the most of all questions, and the store has four connections
+for everybody: so they are counted one at a time, whoever asks (a question that
+waits longer than 20 seconds is answered `Busy`), each statement for five seconds
+at most, and an answer is given again for a minute, for more than 31 days ten
+minutes (`central-identity`, `admin_sums.rs`). The role is read for a kept answer
+too. Most are
 counted from what play leaves behind; two things nothing else keeps are kept
 for them since migration 000082. A person's wait is kept with the match it ended in
 (`ranked_waits`; older matches have none), so a search that found nobody is in
