@@ -277,6 +277,7 @@ pub fn browser_operation(request: &Request) -> bool {
         | Request::GatewayTerms { .. }
         | Request::PublishGatewayTerms { .. }
         | Request::GatewayStatus
+        | Request::GatewayAdministrator { .. }
         | Request::LegacyLogin { .. }
         | Request::LegacyExport
         | Request::LegacySourcePage { .. }
@@ -1304,6 +1305,7 @@ mod tests {
             },
             // a gateway's token is no website's business
             Request::GatewayStatus,
+            Request::GatewayAdministrator { account: [1; 16] },
             // what a native client is doing, heard only with its push socket
             Request::ReportPresence {
                 activity: None,
@@ -1406,7 +1408,7 @@ mod tests {
                 text[start..].split('"').next().unwrap().to_owned()
             })
             .collect();
-        assert_eq!(named.len(), 93, "every operation is in one of the lists");
+        assert_eq!(named.len(), 94, "every operation is in one of the lists");
     }
 
     /// Every operation is decided for an AI account's session

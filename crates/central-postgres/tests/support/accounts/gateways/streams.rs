@@ -611,9 +611,12 @@ async fn centrals_administrators_administer_the_official_gateway(
     let identity = enroll(store, keys, "official-admin", "official-admin").await;
     let session = login(store, keys, identity).await;
     store.confirm_restore(&session, 1).await.unwrap();
+    let administers = async || store.administers(None, identity.account).await.unwrap();
+    assert!(!administers().await);
     central_postgres::appoint_admin(operator, "official-admin")
         .await
         .unwrap();
+    assert!(administers().await, "as soon as it has the role");
     let (session, unmoved) = held(session).await;
     assert_eq!(unmoved, Err(Error::Rejected), "its move is still open");
     store

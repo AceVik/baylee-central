@@ -686,6 +686,14 @@ pub enum Request {
     /// for a live token whatever the approval, so a new gateway's console
     /// can say it waits for one; anything else is `Rejected`.
     GatewayStatus,
+    /// Whether an account administers the gateway that asks, under its SSO credential
+    /// or the bridge (`docs/gateway-registry.md` §"Discovery, heartbeats and
+    /// administrators"): a gateway lets no administrator ban another. Answered with
+    /// [`Response::GatewayAdministrator`].
+    GatewayAdministrator {
+        /// The account's id at Central.
+        account: [u8; 16],
+    },
     /// An administrator's request (`docs/administration.md`): browser
     /// listener only, a browser session whose account holds the role, and
     /// Central's terms accepted; a change also needs a password sign-in less
@@ -1412,6 +1420,13 @@ pub enum Response {
         /// The answer.
         answer: crate::owner::OwnerAnswer,
     },
+    /// Whether the account administers the gateway that asked
+    /// ([`Request::GatewayAdministrator`]).
+    GatewayAdministrator {
+        /// It is on the gateway's list or owns the gateway; for the official gateway,
+        /// it is an administrator of Central.
+        administers: bool,
+    },
     /// The token's gateway as Central knows it ([`Request::GatewayStatus`]).
     GatewayStatus {
         /// The gateway's id.
@@ -1678,6 +1693,7 @@ impl Response {
             | Self::TermsPublished { .. }
             | Self::Owner { .. }
             | Self::GatewayStatus { .. }
+            | Self::GatewayAdministrator { .. }
             | Self::Admin { .. }
             | Self::AdminClient { .. }
             | Self::AccountSummary { .. }

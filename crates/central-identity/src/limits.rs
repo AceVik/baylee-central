@@ -394,6 +394,7 @@ fn tells(request: &Request) -> Tells {
         | Request::GatewayHeartbeat { .. }
         | Request::GatewayPulse { .. }
         | Request::GatewayStatus
+        | Request::GatewayAdministrator { .. }
         | Request::WebPlayTarget { .. } => Tells::Proves,
         // The first two are answered alike whoever asks; after the other
         // two the session that asked is gone.

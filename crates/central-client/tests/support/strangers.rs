@@ -190,6 +190,10 @@ fn vouching() -> Vec<Request> {
             },
         },
         Request::GatewayStatus,
+        Request::GatewayAdministrator {
+            // An id like any other, and nobody's.
+            account: super::GAME,
+        },
     ]
 }
 

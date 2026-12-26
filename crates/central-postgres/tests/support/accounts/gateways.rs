@@ -115,6 +115,7 @@ pub(super) async fn run(store: &AccountStore, operator: &DatabaseConnection, key
     assert!(!listed(operator, gateway, owner.account).await);
     assert!(listed(operator, gateway, member.account).await);
     assert!(!listed(operator, foreign, owner.account).await);
+    who_administers(store, gateway, foreign, owner.account, member.account).await;
     delegation(store, &member_session, operator, gateway, origin).await;
 
     admin_revocation(
@@ -134,6 +135,34 @@ pub(super) async fn run(store: &AccountStore, operator: &DatabaseConnection, key
     tokens::run(store, operator, keys).await;
     streams::run(store, operator, keys).await;
     activity::run(store, operator, keys).await;
+}
+
+/// What a gateway is told about an account: whether it is on its list or owns it, not
+/// what it is at another gateway (`streams` asks for the official one).
+async fn who_administers(
+    store: &AccountStore,
+    gateway: [u8; 16],
+    foreign: [u8; 16],
+    owner: [u8; 16],
+    member: [u8; 16],
+) {
+    let asked = async |gateway, account| store.administers(gateway, account).await.unwrap();
+    assert!(asked(Some(gateway), member).await, "on its list");
+    assert!(asked(Some(gateway), owner).await, "owns it");
+    assert!(
+        !asked(Some(foreign), owner).await,
+        "the member's own gateway"
+    );
+    assert!(
+        !asked(None, owner).await,
+        "a gateway's owner is not Central's"
+    );
+    assert!(!asked(None, member).await);
+    assert_eq!(
+        store.administers(Some(gateway), [1; 16]).await,
+        Err(Error::Rejected),
+        "no account's id"
+    );
 }
 
 /// A registered gateway's token: no legacy id, the session's cap, and no token for an origin

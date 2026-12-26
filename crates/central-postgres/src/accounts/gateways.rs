@@ -505,6 +505,44 @@ impl AccountStore {
         Ok(())
     }
 
+    /// Whether `account` administers `gateway`, or the official gateway for `None`:
+    /// Central's administrators do there, elsewhere the accounts on the gateway's own
+    /// list and its owner, who may not be on it.
+    ///
+    /// # Errors
+    /// Rejects what can be no account's id.
+    pub async fn administers(
+        &self,
+        gateway: Option<[u8; 16]>,
+        account: [u8; 16],
+    ) -> Result<bool, Error> {
+        if !valid_id(account) {
+            return Err(Error::Rejected);
+        }
+        let account = uuid(account).into();
+        let question = match gateway {
+            None => statement(
+                "SELECT EXISTS(SELECT 1 FROM central_identity.account_roles
+                     WHERE account_id = $1 AND role = 'admin') AS administers",
+                vec![account],
+            ),
+            Some(gateway) => statement(
+                "SELECT EXISTS(SELECT 1 FROM central_identity.gateway_admins
+                     WHERE account_id = $1 AND gateway_id = $2)
+                 OR EXISTS(SELECT 1 FROM central_identity.gateways
+                     WHERE owner_id = $1 AND id = $2) AS administers",
+                vec![account, uuid(gateway).into()],
+            ),
+        };
+        self.db
+            .query_one_raw(question)
+            .await
+            .map_err(|_| Error::Unavailable)?
+            .ok_or(Error::Unavailable)?
+            .try_get("", "administers")
+            .map_err(|_| Error::Unavailable)
+    }
+
     /// Replace one owned gateway's administrator list under an account/session and revision check.
     /// Registry ownership alone never authorizes access to the gateway's admin backend.
     ///

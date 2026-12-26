@@ -250,7 +250,8 @@ impl IdentityService {
             | Request::RankedToken { .. }
             | Request::RegisterInvalidate { .. }
             | Request::GatewayRevocations { .. }
-            | Request::GatewayStatus) => self.gateway_request(request, bearer).await,
+            | Request::GatewayStatus
+            | Request::GatewayAdministrator { .. }) => self.gateway_request(request, bearer).await,
             request @ (Request::AccountExport
             | Request::ExportProfileDetails
             | Request::DeleteAccountStart { .. }

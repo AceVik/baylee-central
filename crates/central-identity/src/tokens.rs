@@ -89,6 +89,7 @@ pub const fn credential_operation(request: &Request) -> bool {
         | Request::GatewayHeartbeat { .. }
         | Request::GatewayPulse { .. }
         | Request::GatewayStatus
+        | Request::GatewayAdministrator { .. }
         | Request::RegisterInvalidate { .. }
         | Request::GatewayRevocations { .. }
         | Request::PublishGatewayTerms { .. }
@@ -659,6 +660,9 @@ mod tests {
             after: 0
         }));
         assert!(credential_operation(&Request::GatewayStatus));
+        assert!(credential_operation(&Request::GatewayAdministrator {
+            account: [1; 16]
+        }));
         for request in [
             Request::WebPlayRedeem {
                 code: Token::generate().unwrap(),

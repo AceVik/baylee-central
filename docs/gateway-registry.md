@@ -198,6 +198,12 @@ claims, and neither does a pulse. A token for the `admin` purpose needs current 
 and a removed member's `admin` `sid` is revoked in the same transaction, while their `admit`
 `sid` stays.
 
+`GatewayAdministrator { account }` (26 December 2026) asks, under the gateway's SSO
+credential or a token with `sso`, whether that account is on the gateway's list or owns
+the gateway; the bridge asks it of Central's administrators. A gateway keeps no list of
+its own and lets no administrator ban another (owner), so it asks before a ban. It
+learns of no other gateway, and refuses the ban when Central does not answer.
+
 ## Activity and the public figures
 
 *11.11.2026, migration 000025.* The owner's decision: the website shows how

@@ -612,6 +612,7 @@ fn a_bearer_keeps_to_its_own_side(http: &Http, central: &str, credential: &Token
     for request in [
         Request::GatewayRevocations { after: 0 },
         Request::GatewayStatus,
+        Request::GatewayAdministrator { account: [1; 16] },
         Request::RegisterInvalidate { path: PATH.into() },
         Request::GatewayHeartbeat {
             metadata: metadata(ORIGIN),

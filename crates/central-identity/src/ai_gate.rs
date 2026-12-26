@@ -136,6 +136,7 @@ impl ForAi {
             | Request::GatewayHeartbeat { .. }
             | Request::GatewayPulse { .. }
             | Request::GatewayStatus
+            | Request::GatewayAdministrator { .. }
             | Request::RegisterInvalidate { .. }
             | Request::GatewayRevocations { .. }
             | Request::PublishGatewayTerms { .. }

@@ -247,6 +247,12 @@ impl IdentityService {
             }
             Request::GatewayRevocations { after } => self.revocations(after, bearer).await,
             Request::GatewayStatus => self.gateway_status(bearer).await,
+            Request::GatewayAdministrator { account } => {
+                let (gateway, _) = self.gateway_authority(bearer).await?;
+                Ok(Response::GatewayAdministrator {
+                    administers: self.store.administers(gateway, account).await?,
+                })
+            }
             _ => Err(Error::Rejected),
         }
     }

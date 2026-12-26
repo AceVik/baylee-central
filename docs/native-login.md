@@ -517,7 +517,8 @@ vouched for:
   `Social`, `Notifications`, the object and document requests,
   `GatewayToken`, `GatewayActToken`, `GatewayOrderToken`, `RegisterInvalidate`,
   `GatewayRevocations`,
-  `GatewayHeartbeat`, `GatewayPulse`, `GatewayStatus` (a request that is
+  `GatewayHeartbeat`, `GatewayPulse`, `GatewayStatus`,
+  `GatewayAdministrator` (a request that is
   not on this list vouches for nothing);
 - the official gateway's bridge credential, always.
 
