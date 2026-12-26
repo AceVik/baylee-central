@@ -38,6 +38,64 @@ pub enum GatewayAct {
     Watch,
 }
 
+/// What an administrator orders at a gateway, with the one thing it is about
+/// ([`Request::GatewayOrderToken`]). The ids are the gateway's own, and Central knows
+/// nothing about them but what a game is.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "order", rename_all = "snake_case", deny_unknown_fields)]
+pub enum GatewayOrder {
+    /// Ban an account at the gateway.
+    Ban {
+        /// The account's id at the gateway.
+        account: [u8; 16],
+    },
+    /// Lift an account's ban.
+    LiftBan {
+        /// The account's id at the gateway.
+        account: [u8; 16],
+    },
+    /// Take a card out of play.
+    BlockCard {
+        /// The card's index.
+        card: u32,
+    },
+    /// Lift a card block.
+    LiftBlock {
+        /// The block's id.
+        block: [u8; 16],
+    },
+    /// Make one announcement to everybody at the gateway.
+    Announce {},
+    /// End an announcement.
+    EndAnnouncement {
+        /// The announcement's id.
+        announcement: [u8; 16],
+    },
+    /// Say one line to a table.
+    Say {
+        /// The game's `UUIDv7`.
+        game: [u8; 16],
+    },
+    /// Take a person out of a waiting table.
+    Remove {
+        /// The table's `UUIDv7`.
+        game: [u8; 16],
+        /// The account's id at the gateway.
+        account: [u8; 16],
+    },
+}
+
+impl GatewayOrder {
+    /// The game it is about, where it is about one.
+    #[must_use]
+    pub const fn game(&self) -> Option<[u8; 16]> {
+        match self {
+            Self::Say { game } | Self::Remove { game, .. } => Some(*game),
+            _ => None,
+        }
+    }
+}
+
 /// Immutable identity metadata authenticated by the configured central HTTPS endpoint.
 #[derive(Clone, Copy, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -454,6 +512,16 @@ pub enum Request {
         /// The game's `UUIDv7` at that gateway.
         game: [u8; 16],
     },
+    /// Issue a token for one order of an administrator at one gateway, on the terms of
+    /// [`Request::GatewayActToken`]: under the session that administers there already, for a
+    /// minute at most, for the one thing it names. A Central from before it answers
+    /// `Rejected`. Answered with [`Response::GatewayToken`].
+    GatewayOrderToken {
+        /// Exact canonical gateway origin; it becomes the token's `aud`.
+        gateway: String,
+        /// What is ordered.
+        order: GatewayOrder,
+    },
     /// Name the path of this gateway's invalidate endpoint, under its SSO credential or
     /// the bridge. A path and never a URL: scheme, host and port come from the approved
     /// origin ([`crate::gateway::valid_invalidate_path`]).
@@ -618,6 +686,14 @@ pub enum Request {
     /// for a live token whatever the approval, so a new gateway's console
     /// can say it waits for one; anything else is `Rejected`.
     GatewayStatus,
+    /// Whether an account administers the gateway that asks, under its SSO credential
+    /// or the bridge (`docs/gateway-registry.md` §"Discovery, heartbeats and
+    /// administrators"): a gateway lets no administrator ban another. Answered with
+    /// [`Response::GatewayAdministrator`].
+    GatewayAdministrator {
+        /// The account's id at Central.
+        account: [u8; 16],
+    },
     /// An administrator's request (`docs/administration.md`): browser
     /// listener only, a browser session whose account holds the role, and
     /// Central's terms accepted; a change also needs a password sign-in less
@@ -626,6 +702,14 @@ pub enum Request {
     Admin {
         /// The action.
         request: crate::admin::AdminRequest,
+    },
+    /// An administrator's request from the game client (`docs/administration.md` §"From the
+    /// game client"): native listener only, a closed list of its own that is shorter than
+    /// the website's, with Central's terms accepted and the role read again for each. A
+    /// Central from before it answers `Rejected`. Answered with [`Response::AdminClient`].
+    AdminClient {
+        /// The question or the change.
+        request: crate::admin::client::Ask,
     },
     /// Everything Central stores about the session's account apart from its
     /// secrets and ciphertext (`docs/account-deletion.md`), on either
@@ -1290,7 +1374,8 @@ pub enum Response {
         /// Immutable central account mapping.
         identity: Identity,
     },
-    /// A token for one gateway ([`Request::GatewayToken`], [`Request::GatewayActToken`]).
+    /// A token for one gateway ([`Request::GatewayToken`], [`Request::GatewayActToken`],
+    /// [`Request::GatewayOrderToken`]).
     GatewayToken {
         /// The signed token, for that gateway alone.
         token: SignedToken,
@@ -1335,6 +1420,13 @@ pub enum Response {
         /// The answer.
         answer: crate::owner::OwnerAnswer,
     },
+    /// Whether the account administers the gateway that asked
+    /// ([`Request::GatewayAdministrator`]).
+    GatewayAdministrator {
+        /// It is on the gateway's list or owns the gateway; for the official gateway,
+        /// it is an administrator of Central.
+        administers: bool,
+    },
     /// The token's gateway as Central knows it ([`Request::GatewayStatus`]).
     GatewayStatus {
         /// The gateway's id.
@@ -1354,6 +1446,12 @@ pub enum Response {
     Admin {
         /// The answer.
         answer: crate::admin::AdminAnswer,
+    },
+    /// What an administrator asked from the game client ([`Request::AdminClient`]).
+    AdminClient {
+        /// A [`crate::admin::client::Answer`], left as it is for the client to read
+        /// leniently: a field that is new there breaks no client that is out.
+        answer: serde_json::Value,
     },
     /// The browser session's account ([`Request::AccountSummary`]).
     AccountSummary {
@@ -1595,7 +1693,9 @@ impl Response {
             | Self::TermsPublished { .. }
             | Self::Owner { .. }
             | Self::GatewayStatus { .. }
+            | Self::GatewayAdministrator { .. }
             | Self::Admin { .. }
+            | Self::AdminClient { .. }
             | Self::AccountSummary { .. }
             | Self::KeyCheck { .. }
             | Self::Presence { .. }

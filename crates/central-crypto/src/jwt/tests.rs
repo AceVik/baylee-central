@@ -38,6 +38,7 @@ fn gateway_claims() -> GatewayClaims {
         legacy_deck_source: None,
         terms: None,
         act: None,
+        order: None,
     }
 }
 
@@ -289,6 +290,190 @@ fn an_older_gateway_refuses_an_act_and_reads_the_rest() {
     };
     assert!(claims(&act_claims()));
     assert!(!claims(&gateway_claims()), "no other token carries it");
+    let act = serde_json::to_value(act_claims()).unwrap();
+    assert!(
+        !act.as_object().unwrap().contains_key("order"),
+        "a gateway from before orders reads an act as before"
+    );
+}
+
+const OBJECT: [u8; 16] = [9; 16];
+
+/// An administrator's order at the gateway.
+fn order_claims(order: OrderClaim) -> GatewayClaims {
+    GatewayClaims {
+        purpose: Purpose::AdminOrder,
+        act: None,
+        order: Some(order),
+        ..act_claims()
+    }
+}
+
+/// Every order there is, and whether it is about a game.
+const ORDERS: [(OrderClaim, bool); 8] = [
+    (OrderClaim::Ban { account: OBJECT }, false),
+    (OrderClaim::LiftBan { account: OBJECT }, false),
+    (OrderClaim::BlockCard { card: 0 }, false),
+    (OrderClaim::LiftBlock { block: OBJECT }, false),
+    (OrderClaim::Announce {}, false),
+    (
+        OrderClaim::EndAnnouncement {
+            announcement: OBJECT,
+        },
+        false,
+    ),
+    (OrderClaim::Say { game: GAME }, true),
+    (
+        OrderClaim::Remove {
+            game: GAME,
+            account: OBJECT,
+        },
+        true,
+    ),
+];
+
+#[test]
+fn a_token_for_one_order_names_the_order_and_its_object() {
+    let key = key(1);
+    for (order, about_a_game) in ORDERS {
+        for ranked_match in [None, Some(MATCH)] {
+            let mut claims = order_claims(order);
+            claims.ranked_match = ranked_match;
+            if ranked_match.is_some() && !about_a_game {
+                assert_eq!(key.sign(&claims).err(), Some(JwtError::Claims));
+                assert_eq!(read_unchecked(&claims), Some(JwtError::Claims));
+                continue;
+            }
+            let token = key.sign(&claims).unwrap();
+            let read: GatewayClaims = verify(&token, &keys(&key), AT_GATEWAY).unwrap();
+            assert!(read.purpose == Purpose::AdminOrder);
+            assert!(read.order == Some(order) && read.act.is_none());
+            assert_eq!(read.ranked_match, ranked_match);
+        }
+    }
+    let payload = serde_json::to_string(&order_claims(ORDERS[0].0)).unwrap();
+    assert!(payload.contains(r#""purpose":"admin_order""#));
+    assert!(payload.contains(r#""order":{"order":"ban","account":[9,9,"#));
+}
+
+#[test]
+fn neither_the_signer_nor_a_verifier_takes_a_malformed_order() {
+    let nobody = [0; 16];
+    let with = |change: fn(&mut GatewayClaims)| {
+        let mut claims = order_claims(OrderClaim::Announce {});
+        change(&mut claims);
+        claims
+    };
+    let order = Some(OrderClaim::Announce {});
+    for (why, claims) in [
+        ("no order", with(|c| c.order = None)),
+        ("an act too", with(|c| c.act = act_claims().act)),
+        ("an order in an act's token", {
+            let mut claims = act_claims();
+            claims.order = order;
+            claims
+        }),
+        ("only an order in an act's token", {
+            let mut claims = act_claims();
+            claims.act = None;
+            claims.order = order;
+            claims
+        }),
+        ("only an act in an order's token", {
+            let mut claims = act_claims();
+            claims.purpose = Purpose::AdminOrder;
+            claims
+        }),
+        (
+            "to play",
+            GatewayClaims {
+                order,
+                ..gateway_claims()
+            },
+        ),
+        (
+            "to administer",
+            GatewayClaims {
+                purpose: Purpose::Admin,
+                order,
+                ..gateway_claims()
+            },
+        ),
+        ("a name", with(|c| c.name = Some("Ace".into()))),
+        ("a tag", with(|c| c.tag = Some(7))),
+        ("an old id", with(|c| c.legacy_id = Some("old".into()))),
+        ("a generation", with(|c| c.ranked_generation = Some(1))),
+        (
+            "a second too long",
+            with(|c| c.exp = NOW + GATEWAY_ACT_SECONDS + 1),
+        ),
+        (
+            "a ban of nobody",
+            order_claims(OrderClaim::Ban { account: nobody }),
+        ),
+        (
+            "a lift of nobody's ban",
+            order_claims(OrderClaim::LiftBan { account: nobody }),
+        ),
+        (
+            "a lift of no block",
+            order_claims(OrderClaim::LiftBlock { block: nobody }),
+        ),
+        (
+            "an end of no announcement",
+            order_claims(OrderClaim::EndAnnouncement {
+                announcement: nobody,
+            }),
+        ),
+        (
+            "a line to no game",
+            order_claims(OrderClaim::Say { game: OBJECT }),
+        ),
+        (
+            "a removal from no game",
+            order_claims(OrderClaim::Remove {
+                game: nobody,
+                account: OBJECT,
+            }),
+        ),
+        (
+            "a removal of nobody",
+            order_claims(OrderClaim::Remove {
+                game: GAME,
+                account: nobody,
+            }),
+        ),
+    ] {
+        assert_eq!(key(1).sign(&claims).err(), Some(JwtError::Claims), "{why}");
+        assert_eq!(read_unchecked(&claims), Some(JwtError::Claims), "{why}");
+    }
+}
+
+#[test]
+fn an_order_is_read_strictly() {
+    let key = key(1);
+    let header = format!(
+        r#"{{"alg":"EdDSA","typ":"baylee-gateway+jwt","kid":"{}"}}"#,
+        key.public().kid()
+    );
+    let payload = serde_json::to_string(&order_claims(ORDERS[0].0)).unwrap();
+    let order = r#""order":{"order":"ban","#;
+    assert!(payload.contains(order));
+    for changed in [
+        payload.replace(order, r#""order":{"order":"ban","until":1,"#),
+        payload.replace(order, r#""order":{"order":"announce","#),
+        payload.replace(order, r#""order":{"order":"make_admin","#),
+        payload.replace(order, r#""order":{"#),
+        payload.replace("admin_order", "admin_act"),
+        payload.replace("admin_order", "admin"),
+    ] {
+        assert_ne!(changed, payload);
+        assert_eq!(
+            refusal::<GatewayClaims>(&forged(&key, &header, &changed), &keys(&key), AT_GATEWAY),
+            JwtError::Claims,
+            "{changed}"
+        );
+    }
 }
 
 /// Fixed vectors, computed apart from this crate (RFC 8032, RFC 7638): a claim that one

@@ -70,6 +70,9 @@ pub enum Purpose {
     /// One act of an administrator on one game, which [`GatewayClaims::act`] names. It
     /// opens and renews no session.
     AdminAct,
+    /// One order of an administrator at this gateway, which [`GatewayClaims::order`] names
+    /// with the one thing it is about. It opens and renews no session.
+    AdminOrder,
 }
 
 /// What an administrator does to a running game.
@@ -90,6 +93,77 @@ pub struct ActClaim {
     pub act: Act,
     /// The `UUIDv7` of the one game at this gateway it is done to.
     pub game: [u8; 16],
+}
+
+/// The one order a token of [`Purpose::AdminOrder`] is for: what is done, and to what. The
+/// ids are the gateway's own.
+#[derive(Clone, Copy, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "order", rename_all = "snake_case", deny_unknown_fields)]
+pub enum OrderClaim {
+    /// Ban this account at the gateway.
+    Ban {
+        /// The account's id at the gateway.
+        account: [u8; 16],
+    },
+    /// Lift this account's ban.
+    LiftBan {
+        /// The account's id at the gateway.
+        account: [u8; 16],
+    },
+    /// Take this card out of play.
+    BlockCard {
+        /// The card's index.
+        card: u32,
+    },
+    /// Lift this card block.
+    LiftBlock {
+        /// The block's id.
+        block: [u8; 16],
+    },
+    /// Make one announcement to everybody at the gateway.
+    Announce {},
+    /// End this announcement.
+    EndAnnouncement {
+        /// The announcement's id.
+        announcement: [u8; 16],
+    },
+    /// Say one line to this table.
+    Say {
+        /// The game's id.
+        game: [u8; 16],
+    },
+    /// Take this person out of this waiting table.
+    Remove {
+        /// The table's id.
+        game: [u8; 16],
+        /// The account's id at the gateway.
+        account: [u8; 16],
+    },
+}
+
+impl OrderClaim {
+    /// The game it is about, where it is about one. Only such an order may name a ranked
+    /// match.
+    #[must_use]
+    pub const fn game(&self) -> Option<[u8; 16]> {
+        match self {
+            Self::Say { game } | Self::Remove { game, .. } => Some(*game),
+            _ => None,
+        }
+    }
+
+    /// What it is about is named, not left empty.
+    fn names_its_object(&self) -> bool {
+        let named = |id: &[u8; 16]| id.iter().any(|byte| *byte != 0);
+        match self {
+            Self::Ban { account } | Self::LiftBan { account } => named(account),
+            Self::LiftBlock { block } => named(block),
+            Self::EndAnnouncement { announcement } => named(announcement),
+            Self::Say { game } => uuid_v7(*game),
+            Self::Remove { game, account } => uuid_v7(*game) && named(account),
+            Self::BlockCard { .. } | Self::Announce {} => true,
+        }
+    }
 }
 
 /// The gateway's terms an account accepted last.
@@ -193,6 +267,10 @@ pub struct GatewayClaims {
     /// other purpose.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub act: Option<ActClaim>,
+    /// The one order. Required for [`Purpose::AdminOrder`] and absent for every other purpose,
+    /// so a gateway from before it reads every other token as it always did.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub order: Option<OrderClaim>,
 }
 
 /// The version and variant bits of a `UUIDv7`.
@@ -220,6 +298,13 @@ impl GatewayClaims {
             && self.legacy_deck_source.is_none()
             && self.terms.is_none()
     }
+
+    /// It lives no longer than a token for one act may.
+    fn lives_for_one_act(&self) -> bool {
+        self.exp
+            .checked_sub(self.iat)
+            .is_some_and(|life| life <= GATEWAY_ACT_SECONDS)
+    }
 }
 
 impl Claims for GatewayClaims {
@@ -245,23 +330,26 @@ impl Claims for GatewayClaims {
                 .ranked_generation
                 .is_none_or(|term| self.purpose == Purpose::Ranked && term > 0)
             && (self.legacy_deck_source.is_none() || self.legacy_id.is_some())
-            && match (self.purpose, self.ranked_match, self.act) {
-                (Purpose::Ranked, Some(id), None) => {
+            && match (self.purpose, self.ranked_match, self.act, self.order) {
+                (Purpose::Ranked, Some(id), None, None) => {
                     uuid_v7(id)
                         && self.sub.as_bytes()[14] == b'7'
                         && matches!(self.sub.as_bytes()[19], b'8' | b'9' | b'a' | b'b')
                         && self.names_nobody()
                 }
-                (Purpose::AdminAct, matched, Some(act)) => {
+                (Purpose::AdminAct, matched, Some(act), None) => {
                     uuid_v7(act.game)
                         && matched.is_none_or(uuid_v7)
                         && self.names_nobody()
-                        && self
-                            .exp
-                            .checked_sub(self.iat)
-                            .is_some_and(|life| life <= GATEWAY_ACT_SECONDS)
+                        && self.lives_for_one_act()
                 }
-                (Purpose::Admit | Purpose::Admin, None, None) => true,
+                (Purpose::AdminOrder, matched, None, Some(order)) => {
+                    order.names_its_object()
+                        && matched.is_none_or(|id| uuid_v7(id) && order.game().is_some())
+                        && self.names_nobody()
+                        && self.lives_for_one_act()
+                }
+                (Purpose::Admit | Purpose::Admin, None, None, None) => true,
                 _ => false,
             }
             && self

@@ -44,7 +44,7 @@ working) module, and the task refuses to run there. From any other machine,
 run it in the pinned image (`docs/xtask.md` §"The website's WebAssembly"):
 
 ```bash
-docker run --rm --platform linux/amd64 -v "$PWD":/work -w /work -e CARGO_TARGET_DIR=target/linux-amd64 rust:1.99.0-bookworm@sha256:114c7a4425406451c2866b6aafe69fe29b1b298832db1277d411ac73c82d04d6 bash -c 'rustup target add wasm32-unknown-unknown && cargo xtask wasm'
+docker run --rm --platform linux/amd64 -v "$PWD":/work -w /work -e CARGO_TARGET_DIR=target/linux-amd64 rust:1.100.0-bookworm@sha256:75d26c23c24cc6ea1cdabf0714a6bff8fd7bf3248716043fd7ae86dac7f41b94 bash -c 'rustup target add wasm32-unknown-unknown && cargo xtask wasm'
 ```
 
 `cargo xtask wasm --check` builds into a temporary directory and fails

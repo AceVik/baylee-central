@@ -16,6 +16,7 @@ use std::{
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 pub(super) mod admin;
+pub(super) mod admin_client;
 pub(super) mod advent;
 pub(super) mod ai_runner;
 pub(super) mod assistant;
@@ -55,6 +56,7 @@ pub(super) fn administration(
     operator: &sea_orm::DatabaseConnection,
 ) {
     admin::run(http, browser, bridge, runtime, operator);
+    admin_client::run(http, browser, bridge, runtime, operator);
     report_tokens::run(http, browser, bridge, runtime, operator);
     ai_runner::run(http, browser, bridge, runtime, operator);
     assistant_settings::run(http, browser, bridge, runtime, operator);

@@ -198,6 +198,12 @@ claims, and neither does a pulse. A token for the `admin` purpose needs current 
 and a removed member's `admin` `sid` is revoked in the same transaction, while their `admit`
 `sid` stays.
 
+`GatewayAdministrator { account }` (26 December 2026) asks, under the gateway's SSO
+credential or a token with `sso`, whether that account is on the gateway's list or owns
+the gateway; the bridge asks it of Central's administrators. A gateway keeps no list of
+its own and lets no administrator ban another (owner), so it asks before a ban. It
+learns of no other gateway, and refuses the ban when Central does not answer.
+
 ## Activity and the public figures
 
 *11.11.2026, migration 000025.* The owner's decision: the website shows how
@@ -378,6 +384,20 @@ must:
   `ranked_seat` where a session is opened or renewed, so that neither ever stands for the other;
 - compare `act` and `game` with what is asked for, and refuse an act on a ranked game of its own
   unless `ranked_match` names that game's match.
+
+**A token for one order** (25.12.2026). Everything an administrator orders at a gateway that
+is not one of those two acts has a token of its own: `GatewayOrderToken { gateway, order }`,
+with `order` one of `ban` and `lift_ban` (`account`), `block_card` (`card`, its index),
+`lift_block` (`block`), `announce`, `end_announcement` (`announcement`), `say` (`game`) and
+`remove` (`game`, `account`). It is asked for, granted and lives as a token for one act, from
+the same `admin` `sid`. The claims are `purpose` `admin_order` and `order`
+(`{ "order": …, … }`), each only with the other and never beside `act`. The ids are the
+gateway's own and Central knows none of them but a game's: an order about a game is refused to
+a player of that ranked match, and names the match, as an act does; an order about anything
+else names none. What an order says besides, a reason or a text, is between the client and the
+gateway and in no token. A gateway that takes orders does all four of the above, comparing
+`order` whole; one from before them refuses the purpose. The two are apart so that a gateway
+that takes acts reads every token as it did.
 
 `ranked_match` in it is Central's match when the game is a ranked match's, in whatever state,
 and absent otherwise. A player of that match is refused with `Conflict`, in every state and

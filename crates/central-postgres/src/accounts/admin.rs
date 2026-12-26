@@ -167,9 +167,36 @@ const ACCOUNT_COLUMNS: &str = "a.id, a.username_key, a.display_name, a.tag, a.so
 pub(super) const EVENT_COLUMNS: &str = "e.id, floor(extract(epoch FROM e.at))::bigint AS at,
     e.actor_account, e.action, e.account_id, e.gateway_id, e.beta_key_id";
 
-/// The live browser session `browser` of an administrator, as a condition on
+/// An administrator's session and the door it came through. A bare token is the
+/// website's cookie: what the website alone may do takes `&Token` and can ask about
+/// nothing else, so it does not compile with the game client's session. What the game
+/// client may ask as well (`central_api::admin::client`) takes either.
+#[derive(Clone, Copy)]
+pub enum AdminSession<'a> {
+    /// The website's cookie, on the browser listener.
+    Website(&'a Token),
+    /// The game client's bearer, on the native listener.
+    Client(&'a Token),
+}
+
+impl<'a> From<&'a Token> for AdminSession<'a> {
+    fn from(browser: &'a Token) -> Self {
+        Self::Website(browser)
+    }
+}
+
+impl<'a> From<AdminSession<'a>> for Session<'a> {
+    fn from(session: AdminSession<'a>) -> Self {
+        match session {
+            AdminSession::Website(browser) => Self::Browser(browser),
+            AdminSession::Client(token) => Self::Native(token),
+        }
+    }
+}
+
+/// The live session `$1` of the kind `$2` of an administrator, as a condition on
 /// `accounts a` joined to `sessions s`.
-const ADMIN_SESSION: &str = "s.digest = $1 AND s.kind = 'browser'
+const ADMIN_SESSION: &str = "s.digest = $1 AND s.kind = $2
     AND s.expires_at > pg_catalog.clock_timestamp() AND a.credential IS NOT NULL
     AND EXISTS (SELECT 1 FROM central_identity.account_roles r
         WHERE r.account_id = a.id AND r.role = 'admin')";
@@ -368,13 +395,23 @@ fn admin_gateway(row: &QueryResult) -> Result<AdminGateway, Error> {
 }
 
 impl AccountStore {
-    /// The administrator behind the live browser session `browser`, with
-    /// whether its password sign-in is less than 30 minutes old.
+    /// The administrator behind the game client's session `client`, with whether its
+    /// password sign-in is less than 30 minutes old.
+    ///
+    /// # Errors
+    /// `Rejected` without an administrator's live session; storage failure.
+    pub async fn client_administrator(&self, client: &Token) -> Result<([u8; 16], bool), Error> {
+        let (account, fresh) = Self::administrator(&self.db, AdminSession::Client(client)).await?;
+        Ok((*account.as_bytes(), fresh))
+    }
+
+    /// The administrator behind a live session, with whether its password
+    /// sign-in is less than 30 minutes old.
     pub(super) async fn administrator(
         db: &impl ConnectionTrait,
-        browser: &Token,
+        session: impl Into<AdminSession<'_>>,
     ) -> Result<(Uuid, bool), Error> {
-        let session = Session::Browser(browser);
+        let session = Session::from(session.into());
         let row = db
             .query_one_raw(statement(
                 &format!(
@@ -383,7 +420,7 @@ impl AccountStore {
                      ON s.account_id = a.id AND s.credential_revision = a.credential_revision
                      WHERE {ADMIN_SESSION}"
                 ),
-                vec![session.digest().to_vec().into()],
+                vec![session.digest().to_vec().into(), session.kind().into()],
             ))
             .await
             .map_err(|_| Error::Unavailable)?
@@ -394,29 +431,31 @@ impl AccountStore {
         ))
     }
 
-    /// A page of accounts for the administrator behind `browser`, newest
+    /// A page of accounts for the administrator behind `session`, newest
     /// first: all, those whose username or display name contains the text,
     /// or the one with the tag.
     ///
     /// # Errors
-    /// `Rejected` without an administrator's live browser session; storage
+    /// `Rejected` without an administrator's live session; storage
     /// failure.
     pub async fn admin_accounts(
         &self,
-        browser: &Token,
+        session: impl Into<AdminSession<'_>>,
         query: Option<&AccountQuery>,
         before: Option<[u8; 16]>,
     ) -> Result<(Vec<AdminAccount>, bool), Error> {
-        let (text, tag) = match query {
-            None => (None, None),
-            Some(AccountQuery::Text(text)) => (Some(text.clone()), None),
+        let (text, name, tag) = match query {
+            None => (None, None, None),
+            Some(AccountQuery::Text(text)) => (Some(text.clone()), None, None),
+            Some(AccountQuery::Name(name)) => (None, Some(name.clone()), None),
             Some(AccountQuery::Tag(tag)) => (
+                None,
                 None,
                 Some(i32::try_from(*tag).map_err(|_| Error::Rejected)?),
             ),
         };
         let tx = self.db.begin().await.map_err(|_| Error::Unavailable)?;
-        Self::administrator(&tx, browser).await?;
+        Self::administrator(&tx, session).await?;
         let rows = tx
             .query_all_raw(statement(
                 &format!(
@@ -425,6 +464,7 @@ impl AccountStore {
                          OR strpos(lower(a.display_name), $1) > 0)
                      AND ($2::integer IS NULL OR a.tag = $2)
                      AND ($3::uuid IS NULL OR a.id < $3)
+                     AND ($5::text IS NULL OR strpos(lower(a.display_name), $5) > 0)
                      ORDER BY a.id DESC LIMIT $4"
                 ),
                 vec![
@@ -432,6 +472,7 @@ impl AccountStore {
                     tag.into(),
                     before.map(Uuid::from_bytes).into(),
                     limit(PAGE + 1),
+                    name.into(),
                 ],
             ))
             .await
@@ -441,20 +482,20 @@ impl AccountStore {
         Ok(page)
     }
 
-    /// One account for the administrator behind `browser`: its row, whether
+    /// One account for the administrator behind `session`: its row, whether
     /// it has a recovery wrapper, the gateways it owns and its latest audit
     /// events.
     ///
     /// # Errors
-    /// `Rejected` without an administrator's live browser session or for an
+    /// `Rejected` without an administrator's live session or for an
     /// unknown account; storage failure.
     pub async fn admin_account(
         &self,
-        browser: &Token,
+        session: impl Into<AdminSession<'_>>,
         target: [u8; 16],
     ) -> Result<(AdminAccount, bool, Vec<OwnedGateway>, Vec<AuditEvent>), Error> {
         let tx = self.db.begin().await.map_err(|_| Error::Unavailable)?;
-        Self::administrator(&tx, browser).await?;
+        Self::administrator(&tx, session).await?;
         let target = Uuid::from_bytes(target);
         let row = tx
             .query_one_raw(statement(
@@ -500,20 +541,20 @@ impl AccountStore {
         Ok((account, recovery, gateways, audit))
     }
 
-    /// A page of audit events for the administrator behind `browser`, newest
+    /// A page of audit events for the administrator behind `session`, newest
     /// first, of one account or all.
     ///
     /// # Errors
-    /// `Rejected` without an administrator's live browser session; storage
+    /// `Rejected` without an administrator's live session; storage
     /// failure.
     pub async fn admin_audit(
         &self,
-        browser: &Token,
+        session: impl Into<AdminSession<'_>>,
         target: Option<[u8; 16]>,
         before: Option<[u8; 16]>,
     ) -> Result<AuditPage, Error> {
         let tx = self.db.begin().await.map_err(|_| Error::Unavailable)?;
-        Self::administrator(&tx, browser).await?;
+        Self::administrator(&tx, session).await?;
         // The record names ids; the same statement reads what those accounts
         // and gateways are called today, so names and events agree.
         let rows = tx
@@ -630,10 +671,11 @@ impl AccountStore {
     /// (`AdminRequest::fresh`).
     pub(super) async fn acting_administrator_fresh(
         &self,
-        browser: &Token,
+        session: impl Into<AdminSession<'_>>,
         needs_fresh: bool,
     ) -> Result<(sea_orm::DatabaseTransaction, Uuid), Error> {
-        Self::administrator(&self.db, browser).await?;
+        let session = session.into();
+        Self::administrator(&self.db, session).await?;
         let tx = self.db.begin().await.map_err(|_| Error::Unavailable)?;
         tx.query_all_raw(statement(
             "SELECT a.id FROM central_identity.accounts a JOIN central_identity.account_roles r
@@ -642,7 +684,7 @@ impl AccountStore {
         ))
         .await
         .map_err(|_| Error::Unavailable)?;
-        let (actor, fresh) = Self::administrator(&tx, browser).await?;
+        let (actor, fresh) = Self::administrator(&tx, session).await?;
         if needs_fresh && !fresh {
             return Err(Error::Rejected);
         }
@@ -650,14 +692,14 @@ impl AccountStore {
     }
 
     /// A page of registered gateways for the administrator behind
-    /// `browser`, newest first, all or those in `filter`'s state.
+    /// `session`, newest first, all or those in `filter`'s state.
     ///
     /// # Errors
-    /// `Rejected` without an administrator's live browser session; storage
+    /// `Rejected` without an administrator's live session; storage
     /// failure.
     pub async fn admin_gateways(
         &self,
-        browser: &Token,
+        session: impl Into<AdminSession<'_>>,
         filter: Option<GatewayState>,
         before: Option<[u8; 16]>,
     ) -> Result<(Vec<AdminGateway>, bool), Error> {
@@ -667,7 +709,7 @@ impl AccountStore {
             GatewayState::Disabled => "disabled",
         });
         let tx = self.db.begin().await.map_err(|_| Error::Unavailable)?;
-        Self::administrator(&tx, browser).await?;
+        Self::administrator(&tx, session).await?;
         let rows = tx
             .query_all_raw(statement(
                 &format!(
@@ -737,22 +779,22 @@ impl AccountStore {
     }
 
     /// Approve or enable `gateway` (`enabled`), or disable it, for the
-    /// administrator behind `browser`, whose password sign-in must be less
+    /// administrator behind `session`, whose password sign-in must be less
     /// than 30 minutes old. Disabling ends every session at that gateway, each
     /// revoked; its credentials and tokens stop authenticating with the approval. The same state again
     /// changes nothing; a change writes its audit event in the same
     /// transaction.
     ///
     /// # Errors
-    /// `Rejected` without a fresh administrator's browser session or for an
+    /// `Rejected` without a fresh administrator's session or for an
     /// unknown gateway; storage failure.
     pub async fn set_gateway_approval(
         &self,
-        browser: &Token,
+        session: impl Into<AdminSession<'_>>,
         gateway: [u8; 16],
         enabled: bool,
     ) -> Result<(), Error> {
-        let (tx, actor) = self.acting_administrator(browser).await?;
+        let (tx, actor) = self.acting_administrator_fresh(session, true).await?;
         let gateway = Uuid::from_bytes(gateway);
         tx.query_one_raw(statement(
             "SELECT id FROM central_identity.gateways WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",

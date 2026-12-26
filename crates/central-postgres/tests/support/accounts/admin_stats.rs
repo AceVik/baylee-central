@@ -19,15 +19,19 @@ use sea_orm::{ConnectionTrait, DbBackend, Statement, prelude::Uuid};
 
 const ORIGIN: &str = "https://stats-host.example";
 
-fn statement(sql: &str, values: Vec<sea_orm::Value>) -> Statement {
+pub(super) fn statement(sql: &str, values: Vec<sea_orm::Value>) -> Statement {
     Statement::from_sql_and_values(DbBackend::Postgres, sql, values)
 }
 
-async fn sql(db: &DatabaseConnection, text: &str, values: Vec<sea_orm::Value>) {
+pub(super) async fn sql(db: &DatabaseConnection, text: &str, values: Vec<sea_orm::Value>) {
     db.execute_raw(statement(text, values)).await.unwrap();
 }
 
-async fn number(db: &DatabaseConnection, text: &str, values: Vec<sea_orm::Value>) -> i64 {
+pub(super) async fn number(
+    db: &DatabaseConnection,
+    text: &str,
+    values: Vec<sea_orm::Value>,
+) -> i64 {
     db.query_one_raw(statement(text, values))
         .await
         .unwrap()
@@ -36,7 +40,7 @@ async fn number(db: &DatabaseConnection, text: &str, values: Vec<sea_orm::Value>
         .unwrap()
 }
 
-fn uuid(account: [u8; 16]) -> Uuid {
+pub(super) fn uuid(account: [u8; 16]) -> Uuid {
     Uuid::from_bytes(account)
 }
 
@@ -143,6 +147,7 @@ pub(super) async fn run(store: &AccountStore, operator: &DatabaseConnection, key
         vec![accounts.into()],
     )
     .await;
+    super::admin_sums::run(store, operator, keys).await;
 }
 
 /// The runtime reads both tables and can write neither, and refuses to
@@ -282,7 +287,7 @@ async fn activity(operator: &DatabaseConnection, people: &[[u8; 16]], ai: [u8; 1
 
 /// A match made now between `a` and `b`, as `state` says, with receipts
 /// when it is finished and how an AI match was made.
-async fn made(
+pub(super) async fn made(
     operator: &DatabaseConnection,
     [a, b]: [[u8; 16]; 2],
     format: Format,

@@ -370,6 +370,7 @@ pub(super) async fn run(store: &AccountStore, db: &DatabaseConnection, keys: &Se
     export::run(store, db, keys).await;
     played::run(store, db, keys, host, &credential).await;
     history::run(store, db, keys).await;
+    super::admin_sums::waits_are_kept(db, "people", 2).await;
     // Removing our two fixture accounts also removes the gateway owned by the first,
     // its approval and every account-scoped ticket. Other suites share this instance.
     db.execute_raw(Statement::from_sql_and_values(

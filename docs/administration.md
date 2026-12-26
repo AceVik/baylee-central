@@ -21,7 +21,8 @@ pages are to go.*
   `__Host-central` cookie) whose account holds the administrator role, and
   Central's terms accepted. The native listener refuses it before anything
   else (`browser_only`); a native bearer is no browser session in the store
-  either.
+  either. Since 25.12.2026 the game client has a second, shorter request of
+  its own on the native listener ([below](#from-the-game-client-25-december-2026)).
 - **The role is checked where it acts.** Each read checks the
   administrator in its own transaction; a change locks the administrators'
   account rows first and checks the acting role after the lock, in a fresh
@@ -110,7 +111,10 @@ ranked match they are a player of, in any state of the match, nor for any game
 while theirs has no id yet; for another ranked match of that gateway the token
 names Central's match. The website has no such request. What the gateway must
 check before it acts is in the
-[gateway registry](gateway-registry.md#session-tokens).
+[gateway registry](gateway-registry.md#session-tokens). Since 25.12.2026 an
+order that is not about following or ending a game (a ban, a card block, an
+announcement, a line to a table, taking somebody out of a waiting one) has a
+token of its own on the same terms (`GatewayOrderToken`).
 
 **The first administrator** is appointed by the operator:
 `central-service --appoint-admin-stdin` with `{"database": {…the migrator
@@ -307,11 +311,12 @@ on standard error. A daily systemd timer runs it ([operations](operations.md)
   order so two changes cannot deadlock.
 - `Accounts` searches no account id; `Account` takes one.
 - The account row has no restriction yet, and `Account` no restrictions or
-  reports: they come with the design's steps 6 and 8. The admin answers are
-  the browser's alone and change together with `crates/central-web/`, so adding fields
-  then breaks no gateway or client.
-- The native client has no administration (the SDK has no call): the
-  owner's design serves it on the website only.
+  reports: they come with the design's steps 6 and 8. The answers to
+  `Request::Admin` are the browser's alone and change together with
+  `crates/central-web/`, so adding fields then breaks no gateway or client.
+- The design served administration on the website only. Since 25.12.2026 the
+  game client asks some of it with a request of its own
+  ([below](#from-the-game-client-25-december-2026)).
 
 ## Before it goes live
 
@@ -332,6 +337,88 @@ administrators on the account overview. The closed beta's keys, which this
 section's earlier plans listed, are gone ([registration
 abuse](registration-abuse.md)); `audit_events.beta_key_id` keeps the ids
 older events name.
+
+## From the game client (25 December 2026)
+
+`Request::AdminClient { request: Ask }` (`central_api::admin::client`) is
+served on the native listener only, with a game client's session whose account
+holds the administrator role, and with Central's terms accepted. It is a closed
+list of its own and not a door to `AdminRequest`: what the website alone does
+has no word in it, so it is refused where the request is read.
+
+| Asked | Answered |
+| --- | --- |
+| `overview` | counts of accounts and gateways |
+| `statistics { days }` | the website's [statistics](#statistics-18-december-2026) |
+| `countries` | the website's [countries](#countries-18-december-2026), counts below five without a number |
+| `games { filter, before }`, `account_games { account, before }` | finished ranked games, as on the [website](#ranked-games-18-december-2026) |
+| `accounts { query, before }`, `account { account }` | accounts, by display name or tag; one with the gateways it registered |
+| `ai_players`, `ai_settings` | the AI players with rating, games and what is known of their runner; the settings for all |
+| `ladder { days }` | how the ratings of people and of AI players are spread in each format, how they moved on each day, promotions and demotions, and how long people waited for a match and how often an AI filled their search |
+| `ai_results { days }` | each AI player's games against people and against AI players: won, drawn, how long |
+| `challenges { days }` | the Daily and the Weekly, each task of the period, the Tower's expeditions and its duels by floor: begun, won, lost, given up |
+| `chat_health { days }` | how many messages Central took and how many it refused, by the answer the sender got; how many accounts have a chat device |
+| `reports { … }`, `report { report }` | bug reports |
+| `gateways { state, before }` | registered gateways |
+| `audit { account, before }` | the audit, with today's names |
+| `permit { change }`, `carry { permit, change }` | a change, below |
+
+**The sums** (26 December 2026, `central_api::admin::sums`) are of the last 7, 30,
+90 or 365 UTC days, today among them, beside those of as many days before, so that
+each can show its change; any other number is refused. `statistics` answers no days
+before, so it takes 14, 60 and 180 as well, which a client splits in two. They name no account but an AI player's. They and
+`statistics` read the most of all questions, and the store has four connections
+for everybody: so there are 23 of them in all, they are counted one at a time, whoever asks (a question that
+waits longer than 20 seconds is answered `Busy`), each statement for five seconds
+at most, and an answer is given again for a minute, for more than 31 days ten
+minutes (`central-identity`, `admin_sums.rs`). The role is read for a kept answer
+too. Most are
+counted from what play leaves behind; two things nothing else keeps are kept
+for them since migration 000082. A person's wait is kept with the match it ended in
+(`ranked_waits`; older matches have none), so a search that found nobody is in
+none of them. `chat_days` holds
+for each day how many messages were taken and how many refused, by the error the
+sender was told. It is written about once a minute from counts in memory, of
+which a restart loses the latest; nothing about a message, its sender or its
+reader is in it, and a message a gateway carried itself is not counted. An AI
+player's league is no promotion or demotion, nor is the first league after the
+placement games.
+
+**What is not in it.** Giving or taking the role, resetting a sign-in, a tag,
+report, runner and gateway tokens, registration, the assistant's key and
+settings, making, changing or removing an AI, trashing and purging reports,
+ranked verification. **What the answers leave out**: the sign-in name (the
+website shows it), whether an account administers, an outstanding reset,
+whether it has a recovery code, how many tokens a gateway holds, and who sent
+a report. The search finds nobody by a sign-in name, so it cannot be used to
+try one. `central-identity` (`admin_client.rs`) copies the store's rows into
+these answers field by field.
+
+**Which session.** The store functions this request may reach take an
+`AdminSession`, the website's or the client's; a bare token is the website's.
+Every other function of the administration takes a bare token and does not
+compile with a client's session. The role is read in the statement or
+transaction that acts, as for the website.
+
+**A change takes two requests.** `permit` names it whole and is answered with
+32 random bytes, kept by their digest in memory for 30 seconds. `carry` brings
+them and the same change; they are taken whatever comes of it, belong to the
+session that asked, and are good for that change and once. A session is given
+20 in a minute, and 256 wait at once. The role is read when the permit is
+asked for and again by the change.
+
+A change that starts something (an AI switched on, the settings, a gateway's
+approval or its end) needs a password sign-in less than 30 minutes old, as on
+the website; its `permit` is answered `prove_again` where that is missing, and
+nothing was done. What only stops something (an AI switched off, all of them
+stopped), a report's state and a note do not. A client's session is not made
+young again: the person signs in anew, which ends the session before.
+
+**Versions.** The client gets the answer as plain JSON and reads the fields it
+knows; a new field breaks none that is out. A new question is a new variant. A
+Central from before this request answers `Rejected`, as one does whose
+administrator the account is not: to a client both mean "nothing to show", and
+neither that its session ended.
 
 ## AI players (26 November 2026)
 

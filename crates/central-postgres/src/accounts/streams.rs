@@ -843,7 +843,24 @@ impl AccountStore {
         registered: bool,
         game: [u8; 16],
     ) -> Result<GatewayActGrant, Error> {
-        if !super::gateways::valid_id(game) {
+        self.gateway_order_grant(session, set, registered, Some(game))
+            .await
+    }
+
+    /// What a token for one order of an administrator at one gateway says: as
+    /// [`Self::gateway_act_grant`], where `game` is the game the order is about, if it is
+    /// about one. An order about anything else names no ranked match.
+    ///
+    /// # Errors
+    /// As [`Self::gateway_act_grant`].
+    pub async fn gateway_order_grant<S: AsRef<str> + Sync>(
+        &self,
+        session: &Token,
+        set: &[S],
+        registered: bool,
+        game: Option<[u8; 16]>,
+    ) -> Result<GatewayActGrant, Error> {
+        if game.is_some_and(|game| !super::gateways::valid_id(game)) {
             return Err(Error::Rejected);
         }
         let stream = set.first().ok_or(Error::Rejected)?.as_ref();
@@ -854,8 +871,13 @@ impl AccountStore {
         let sid = known_sid(&tx, &digest, stream, purpose, asker.ranked)
             .await?
             .ok_or(Error::Rejected)?;
-        let ranked_match =
-            administered_match(&tx, asker.account, set, registered, Uuid::from_bytes(game)).await?;
+        let ranked_match = match game {
+            Some(game) => {
+                administered_match(&tx, asker.account, set, registered, Uuid::from_bytes(game))
+                    .await?
+            }
+            None => None,
+        };
         let cap = asker
             .row
             .try_get("", "cap")

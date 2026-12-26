@@ -227,6 +227,9 @@ impl IdentityService {
             Request::GatewayActToken { gateway, act, game } => {
                 self.gateway_act_token(&gateway, act, game, bearer).await
             }
+            Request::GatewayOrderToken { gateway, order } => {
+                self.gateway_order_token(&gateway, order, bearer).await
+            }
             Request::RankedToken { gateway, fence } => {
                 self.gateway_token(
                     &gateway,
@@ -244,6 +247,12 @@ impl IdentityService {
             }
             Request::GatewayRevocations { after } => self.revocations(after, bearer).await,
             Request::GatewayStatus => self.gateway_status(bearer).await,
+            Request::GatewayAdministrator { account } => {
+                let (gateway, _) = self.gateway_authority(bearer).await?;
+                Ok(Response::GatewayAdministrator {
+                    administers: self.store.administers(gateway, account).await?,
+                })
+            }
             _ => Err(Error::Rejected),
         }
     }

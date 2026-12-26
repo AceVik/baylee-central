@@ -82,7 +82,7 @@ async fn crowd(store: &AccountStore, keys: &ServerKeys, first: Identity) {
                 0 => store.set_admin(&stranger, first.account, false).await,
                 1 => store.set_registration(&stranger, false).await,
                 2 => store.set_tag(&stranger, first.account, 7).await,
-                3 => store.set_gateway_approval(&stranger, [7; 16], true).await,
+                3 => store.set_gateway_approval(&*stranger, [7; 16], true).await,
                 _ => store.admin_revoke_gateway_token(&stranger, [7; 16]).await,
             }
         });

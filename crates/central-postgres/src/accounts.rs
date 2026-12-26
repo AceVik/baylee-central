@@ -32,6 +32,7 @@ mod grants;
 mod legacy;
 mod live;
 mod stats;
+mod sums;
 pub use live::{Concerns, LIVE_CHECK};
 mod migration;
 mod notifications;
@@ -62,7 +63,8 @@ mod tower_access;
 mod tower_awards;
 mod web_play;
 pub use admin::{
-    AUDIT_YEARS, Action, Appointed, AuditPage, Counting, Swept, appoint_admin, sweep, sweep_with,
+    AUDIT_YEARS, Action, AdminSession, Appointed, AuditPage, Counting, Swept, appoint_admin, sweep,
+    sweep_with,
 };
 pub use donations::{
     CONVERT_DAYS, DONATION_DAYS, Donation, DonationKind, DonationSums, GITHUB_WINDOW_DAYS,

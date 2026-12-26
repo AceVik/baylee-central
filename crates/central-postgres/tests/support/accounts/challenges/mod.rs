@@ -200,6 +200,8 @@ pub(super) async fn run(store: &AccountStore, operator: &DatabaseConnection, key
     edges::run(store, keys, now, &daily, &weekly).await;
     boundaries::run(store, operator, keys, now).await;
     tower::run(store, operator, keys, now).await;
+    // What it leaves behind, in the administration's sums.
+    super::admin_sums::played(store, operator, keys).await;
 }
 
 pub(super) async fn tower_only(

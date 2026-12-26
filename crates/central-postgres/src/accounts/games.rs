@@ -13,7 +13,7 @@
 //! account's matches went with it (both seats' foreign keys cascade), so a
 //! survivor's list no longer shows them, though its ratings still count them.
 use super::admin::{limit, page};
-use super::{AccountStore, Error, Token, statement};
+use super::{AccountStore, AdminSession, Error, statement};
 use central_api::admin::PAGE;
 use central_api::admin::games::{
     AdminGame, GameArranged, GameFilter, GamePlayer, GameResult, SCAN,
@@ -114,21 +114,21 @@ fn game(row: &QueryResult) -> Result<AdminGame, Error> {
 
 impl AccountStore {
     /// A page of `account`'s finished ranked games, from either seat, newest
-    /// first, for the administrator behind `browser`, starting below
+    /// first, for the administrator behind `session`, starting below
     /// `before`, with where the next page starts. An unknown account has
     /// none.
     ///
     /// # Errors
-    /// `Rejected` without an administrator's live browser session; storage
+    /// `Rejected` without an administrator's live session; storage
     /// failure.
     pub async fn admin_account_games(
         &self,
-        browser: &Token,
+        session: impl Into<AdminSession<'_>>,
         account: [u8; 16],
         before: Option<[u8; 16]>,
     ) -> Result<(Vec<AdminGame>, Option<[u8; 16]>), Error> {
         let tx = self.db.begin().await.map_err(|_| Error::Unavailable)?;
-        Self::administrator(&tx, browser).await?;
+        Self::administrator(&tx, session).await?;
         // Each seat's newest finished matches below the cursor, then the
         // newest of both: the planner reads each seat by the primary key
         // backwards for an account in many games (an AI in the carousel) and
@@ -170,16 +170,16 @@ impl AccountStore {
 
     /// A page of every finished ranked game begun in the filter's period,
     /// newest first, of its format and seats, for the administrator behind
-    /// `browser`, starting below `before`, with where the next page starts.
+    /// `session`, starting below `before`, with where the next page starts.
     /// It reads at most [`SCAN`] matches: a filter that finds few among them
     /// answers a short page, or an empty one, that has a next.
     ///
     /// # Errors
     /// `Rejected` for a period that is no real one or without an
-    /// administrator's live browser session; storage failure.
+    /// administrator's live session; storage failure.
     pub async fn admin_games(
         &self,
-        browser: &Token,
+        session: impl Into<AdminSession<'_>>,
         filter: &GameFilter,
         before: Option<[u8; 16]>,
     ) -> Result<(Vec<AdminGame>, Option<[u8; 16]>), Error> {
@@ -195,7 +195,7 @@ impl AccountStore {
         let until = earliest_id(filter.until);
         let upper = before.map_or(until, |before| until.min(Uuid::from_bytes(before)));
         let tx = self.db.begin().await.map_err(|_| Error::Unavailable)?;
-        Self::administrator(&tx, browser).await?;
+        Self::administrator(&tx, session).await?;
         let rows = tx
             .query_all_raw(statement(
                 &format!(

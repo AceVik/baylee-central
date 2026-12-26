@@ -1,7 +1,7 @@
 //! AI players (`docs/ai-players.md`): the accounts an administrator creates
 //! as AIs, the settings for every AI, and the badge every reply naming one
 //! carries.
-use super::{AccountStore, Action, Error, Token, statement};
+use super::{AccountStore, Action, AdminSession, Error, statement};
 use central_api::admin::{AI_PLAYERS, AdminAiPlayer, AiPlayerSettings, AiSettings};
 use central_api::ranked::ai::{AiBadge, AiKind};
 use sea_orm::{ConnectionTrait, DatabaseTransaction, QueryResult, prelude::Uuid};
@@ -213,12 +213,15 @@ fn player(row: &QueryResult) -> Result<AdminAiPlayer, Error> {
 }
 
 impl AccountStore {
-    /// Every AI player, oldest first, for the administrator behind `browser`.
+    /// Every AI player, oldest first, for the administrator behind `session`.
     ///
     /// # Errors
-    /// `Rejected` without an administrator's live browser session; storage failure.
-    pub async fn admin_ai_players(&self, browser: &Token) -> Result<Vec<AdminAiPlayer>, Error> {
-        Self::administrator(&self.db, browser).await?;
+    /// `Rejected` without an administrator's live session; storage failure.
+    pub async fn admin_ai_players(
+        &self,
+        session: impl Into<AdminSession<'_>>,
+    ) -> Result<Vec<AdminAiPlayer>, Error> {
+        Self::administrator(&self.db, session).await?;
         let rows = self
             .db
             .query_all_raw(statement(
@@ -257,11 +260,11 @@ impl AccountStore {
     /// host's check; storage failure.
     pub async fn set_ai_enabled(
         &self,
-        browser: &Token,
+        session: impl Into<AdminSession<'_>>,
         account: [u8; 16],
         enabled: bool,
     ) -> Result<(), Error> {
-        let (tx, actor) = self.acting_administrator_fresh(browser, enabled).await?;
+        let (tx, actor) = self.acting_administrator_fresh(session, enabled).await?;
         switch(&tx, Some(actor), Uuid::from_bytes(account), enabled).await?;
         tx.commit().await.map_err(unavailable)
     }
@@ -269,12 +272,12 @@ impl AccountStore {
     /// The settings for every AI and when they last changed.
     ///
     /// # Errors
-    /// `Rejected` without an administrator's live browser session; storage failure.
+    /// `Rejected` without an administrator's live session; storage failure.
     pub async fn admin_ai_settings(
         &self,
-        browser: &Token,
+        session: impl Into<AdminSession<'_>>,
     ) -> Result<(AiSettings, Option<i64>), Error> {
-        Self::administrator(&self.db, browser).await?;
+        Self::administrator(&self.db, session).await?;
         let row = self
             .db
             .query_one_raw(statement(
@@ -296,14 +299,14 @@ impl AccountStore {
     /// for values out of range; storage failure.
     pub async fn set_ai_settings(
         &self,
-        browser: &Token,
+        session: impl Into<AdminSession<'_>>,
         new: Option<&AiSettings>,
     ) -> Result<(), Error> {
         if new.is_some_and(|s| !s.valid()) {
             return Err(Error::Rejected);
         }
         let (tx, actor) = self
-            .acting_administrator_fresh(browser, new.is_some())
+            .acting_administrator_fresh(session, new.is_some())
             .await?;
         let mut next = settings(&tx, true).await?;
         if let Some(new) = new {

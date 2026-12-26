@@ -752,6 +752,19 @@ fn outside(browser: &Browser, bridge: &Token, cookie: &Token) {
             },
             cookie,
         ),
+        (
+            Request::GatewayOrderToken {
+                gateway: GATEWAY.into(),
+                order: central_api::wire::GatewayOrder::Announce {},
+            },
+            cookie,
+        ),
+        (
+            Request::AdminClient {
+                request: central_api::admin::client::Ask::Overview {},
+            },
+            cookie,
+        ),
         // (a gateway's terms are accepted here since 19.12.2026, for one a browser may
         // be sent to: `web_play.rs`)
         (

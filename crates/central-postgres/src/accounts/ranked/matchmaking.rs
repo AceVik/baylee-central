@@ -184,6 +184,7 @@ pub(super) async fn pair(db: &DatabaseTransaction, ticket: &QueryResult) -> Resu
     )).await.map_err(unavailable)?;
     if let Some(row) = matched {
         let matched: Uuid = column(&row, "id")?;
+        waited(db, matched, mine.id, other).await?;
         if let Some((standby, compatibility)) = allocation.replica {
             super::replication::routing::assign(db, matched, &standby, &compatibility).await?;
         }
@@ -196,6 +197,28 @@ pub(super) async fn pair(db: &DatabaseTransaction, ticket: &QueryResult) -> Resu
         }
         administration.end(db).await?;
     }
+    Ok(())
+}
+
+/// Keeps how long the players of the new match `matched` have waited, for the
+/// administration's sums: their tickets, which still wait here, are deleted a day
+/// after it ends. An AI player has none.
+pub(super) async fn waited(
+    db: &DatabaseTransaction,
+    matched: Uuid,
+    a: Uuid,
+    b: Uuid,
+) -> Result<(), Error> {
+    db.execute_raw(statement(
+        "WITH w AS (SELECT account_id,
+                 GREATEST(0, floor(extract(epoch FROM pg_catalog.clock_timestamp() - created_at)))::integer AS secs
+             FROM central_identity.ranked_tickets WHERE account_id IN ($2, $3) AND state = 'waiting')
+         INSERT INTO central_identity.ranked_waits (match_id, waited_a, waited_b)
+         SELECT $1, (SELECT secs FROM w WHERE account_id = $2), (SELECT secs FROM w WHERE account_id = $3)",
+        vec![matched.into(), a.into(), b.into()],
+    ))
+    .await
+    .map_err(unavailable)?;
     Ok(())
 }
 

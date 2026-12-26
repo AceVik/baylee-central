@@ -8,7 +8,7 @@
 //! the list of ranked games counts its period: the period is a range of the
 //! primary key.
 use super::games::earliest_id;
-use super::{AccountStore, Error, Token, statement};
+use super::{AccountStore, AdminSession, Error, statement};
 use central_api::admin::stats::{
     Accounts, ActivityDay, DayCount, Durations, GameDay, HOSTS, HostCount, LeagueCount, Outcomes,
     RETENTION_WEEKS, RetentionCell, Statistics, valid_days,
@@ -27,15 +27,15 @@ pub const ACTIVITY_MONTHS: i32 = 25;
 const PERSON: &str = "a.credential IS NOT NULL AND NOT EXISTS (
     SELECT 1 FROM central_identity.ai_players p WHERE p.account_id = a.id)";
 
-fn get<T: sea_orm::TryGetable>(row: &QueryResult, column: &str) -> Result<T, Error> {
+pub(super) fn get<T: sea_orm::TryGetable>(row: &QueryResult, column: &str) -> Result<T, Error> {
     row.try_get("", column).map_err(|_| Error::Unavailable)
 }
 
-fn count(row: &QueryResult, column: &str) -> Result<u64, Error> {
+pub(super) fn count(row: &QueryResult, column: &str) -> Result<u64, Error> {
     u64::try_from(get::<i64>(row, column)?).map_err(|_| Error::Unavailable)
 }
 
-fn format(row: &QueryResult) -> Result<Format, Error> {
+pub(super) fn format(row: &QueryResult) -> Result<Format, Error> {
     get::<String>(row, "format")?
         .parse()
         .map_err(|_| Error::Unavailable)
@@ -46,7 +46,7 @@ fn seconds(row: &QueryResult, column: &str) -> Result<u32, Error> {
     Ok(u32::try_from(get::<i64>(row, column)?.max(0)).unwrap_or(u32::MAX))
 }
 
-async fn rows(
+pub(super) async fn rows(
     tx: &DatabaseTransaction,
     sql: &str,
     values: Vec<Value>,
@@ -61,7 +61,7 @@ const MADE_DAY: &str = "((pg_catalog.uuid_extract_timestamp(m.id) AT TIME ZONE '
     - DATE '1970-01-01')";
 
 /// Today, as days since 1970 (UTC).
-async fn today(tx: &DatabaseTransaction) -> Result<i64, Error> {
+pub(super) async fn today(tx: &DatabaseTransaction) -> Result<i64, Error> {
     let row = rows(
         tx,
         "SELECT ((pg_catalog.clock_timestamp() AT TIME ZONE 'UTC')::date - DATE '1970-01-01')::bigint AS today",
@@ -303,17 +303,21 @@ const fn monday(day: i64) -> i64 {
 
 impl AccountStore {
     /// The statistics of the last `days` UTC days, today among them, for the
-    /// administrator behind `browser`.
+    /// administrator behind `session`.
     ///
     /// # Errors
     /// `Rejected` for a period that is no real one or without an
-    /// administrator's live browser session; storage failure.
-    pub async fn admin_statistics(&self, browser: &Token, days: u16) -> Result<Statistics, Error> {
+    /// administrator's live session; storage failure.
+    pub async fn admin_statistics(
+        &self,
+        session: impl Into<AdminSession<'_>>,
+        days: u16,
+    ) -> Result<Statistics, Error> {
         if !valid_days(days) {
             return Err(Error::Rejected);
         }
         let tx = self.db.begin().await.map_err(|_| Error::Unavailable)?;
-        Self::administrator(&tx, browser).await?;
+        Self::administrator(&tx, session).await?;
         let today = today(&tx).await?;
         let first_day = today - i64::from(days) + 1;
         let from = || Value::from(earliest_id(first_day * DAY));

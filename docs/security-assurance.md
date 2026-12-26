@@ -9952,3 +9952,55 @@ they were named. Forty accounts pass and 41 are refused. In a browser a page
 of forty rows asks once, for its people and never for an AI player, and not at
 all on the deck ladder; a refused question leaves the initials; and the
 questions of a signed-in reader do not hold their name.
+
+## Administration from the game client (25 December 2026)
+
+Design pass. The website's administration is kept off the native listener by
+three locks: the listener refuses `Request::Admin` before anything is looked
+at, the service asks for a cookie, and the store's statement asks for a session
+of the browser kind. None of them is opened. The game client gets a request of
+its own ([administration](administration.md#from-the-game-client-25-december-2026)).
+What must hold:
+
+- what the website alone does cannot be asked for: rights, a sign-in's reset,
+  tags, tokens and keys of any kind, registration, anything that deletes;
+- the store decides by the account's right now, in the statement or the
+  transaction that acts, and by nothing a client says;
+- an answer holds what the pages show and no sign-in name, right, reset, token
+  or sender of a report, whatever the store reads;
+- a change is made once, for the thing it was asked for, and what starts
+  something needs the recent password it needs on the website;
+- released clients and gateways read what they read before.
+
+Implementation pass. `Ask` and `Change` are enums of their own, so a new
+request at the website reaches the client only when somebody writes it down
+here. `AdminSession` names the door: a bare token converts to the website's
+cookie, and only the fifteen store functions this request needs, and the
+reports' two reads and two changes, take a client's. The kind of the session is
+bound in the statement beside its digest. `admin_client.rs` copies the rows
+field by field into types without a place for the rest. A permit is a random
+token kept by its digest with the session's digest and the whole change, taken
+from the map before anything is compared. The change functions are the
+website's, with their locks, their second look at the role, the sign-in's age
+and their audit. The request is named in every classification: the native
+listener's, a session's, behind Central's terms, in the data budget, refused to
+an AI player, vouching for nothing. `GatewayOrderToken` is granted by the code
+of a token for one act; an order about no game skips the look for a match and
+can name none. No migration, no new package, no new grant.
+
+Adversarial pass. Every question and a change are asked by a person before the
+role and after it is taken, by the website's cookie on the browser listener,
+and by nobody. Seventeen of the website's words are tried as questions and as
+changes and are unknown. Every answer is walked for eleven field names and for
+the administrator's own sign-in name, which also finds nobody in the search. A
+permit is offered for another change, by another session, twice, after its
+time, and after the role was taken. After 31 minutes the settings answer
+`prove_again` and keep their numbers, and stopping goes through. A report
+changed meanwhile is a conflict. The order's claims are read as a gateway
+reads them, tried malformed in both directions, and refused at Central as a
+session; the other tokens keep their fixed vectors.
+
+A session's thief reads and stops, and is noted in the audit for each change.
+Reads leave no trace, here as on the website.
+
+These passes are by the implementing agent and are not an independent audit.

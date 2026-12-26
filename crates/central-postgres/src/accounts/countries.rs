@@ -3,7 +3,7 @@
 //! country this month, the administrator's read of the months' counts, and
 //! the sweep's deletion of months past [`MONTHS`]. The store is handed a
 //! country's two letters and never an address; no row names an account.
-use super::{AccountStore, Error, Token, statement};
+use super::{AccountStore, AdminSession, Error, statement};
 use central_api::admin::countries::{Country, CountryCount, CountryEvent, MONTHS, Tally};
 use sea_orm::{ConnectionTrait, DatabaseTransaction, TransactionTrait};
 
@@ -34,15 +34,18 @@ impl AccountStore {
     }
 
     /// The counts of the last [`MONTHS`] months for the administrator behind
-    /// `browser`, newest month first, then by country and event; a count
+    /// `session`, newest month first, then by country and event; a count
     /// below five without its number ([`Tally`]).
     ///
     /// # Errors
-    /// `Rejected` without an administrator's live browser session; storage
+    /// `Rejected` without an administrator's live session; storage
     /// failure.
-    pub async fn admin_countries(&self, browser: &Token) -> Result<Vec<CountryCount>, Error> {
+    pub async fn admin_countries(
+        &self,
+        session: impl Into<AdminSession<'_>>,
+    ) -> Result<Vec<CountryCount>, Error> {
         let tx = self.db.begin().await.map_err(|_| Error::Unavailable)?;
-        Self::administrator(&tx, browser).await?;
+        Self::administrator(&tx, session).await?;
         let rows = tx
             .query_all_raw(statement(
                 &format!(

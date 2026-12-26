@@ -214,6 +214,10 @@ impl IdentityService {
                 self.send_recovery_backup_mail(bearer, &email, attachment_base64, encrypted, &lang)
                     .await
             }
+            Request::AdminClient { request } if surface == Surface::Native => {
+                self.admin_client(request, bearer).await
+            }
+            Request::AdminClient { .. } => Err(Error::Rejected),
             request @ (Request::AccountSummary
             | Request::SetRecovery { .. }
             | Request::SetDisplayName { .. }
@@ -242,10 +246,12 @@ impl IdentityService {
             | Request::SetGatewayAdmins { .. }
             | Request::GatewayToken { .. }
             | Request::GatewayActToken { .. }
+            | Request::GatewayOrderToken { .. }
             | Request::RankedToken { .. }
             | Request::RegisterInvalidate { .. }
             | Request::GatewayRevocations { .. }
-            | Request::GatewayStatus) => self.gateway_request(request, bearer).await,
+            | Request::GatewayStatus
+            | Request::GatewayAdministrator { .. }) => self.gateway_request(request, bearer).await,
             request @ (Request::AccountExport
             | Request::ExportProfileDetails
             | Request::DeleteAccountStart { .. }
@@ -357,10 +363,18 @@ impl IdentityService {
         }
         let session = surface.session(bearer)?;
         let hint = social_hint(&request);
-        let (response, concerns) = self.store.social_concerning(session, request).await?;
+        let message = matches!(hint, SocialHint::ChatSend { .. });
+        let answered = self.store.social_concerning(session, request).await;
         // Committed: the push sockets of exactly the accounts it concerns are
         // told, whichever listener the change came from (`live.rs`).
-        self.tell_social(session, hint, &response, &concerns).await;
+        if let Ok((response, concerns)) = &answered {
+            self.tell_social(session, hint, response, concerns).await;
+        }
+        // Its reader has been told, so nobody waits for the count but the sender.
+        if message {
+            self.count_chat(&answered).await;
+        }
+        let (response, _) = answered?;
         Ok(Response::Social { response })
     }
 

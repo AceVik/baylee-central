@@ -1512,6 +1512,13 @@ mod tests {
                 act: central_api::wire::GatewayAct::Close,
                 game: [0; 16],
             },
+            Request::GatewayOrderToken {
+                gateway: central_api::OFFICIAL_ORIGIN.into(),
+                order: central_api::wire::GatewayOrder::Announce {},
+            },
+            Request::AdminClient {
+                request: central_api::admin::client::Ask::Overview {},
+            },
             Request::LegacyReserve {
                 legacy_id: "x".into(),
                 username: "synthetic".into(),
