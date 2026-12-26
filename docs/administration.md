@@ -354,10 +354,28 @@ has no word in it, so it is refused where the request is read.
 | `games { filter, before }`, `account_games { account, before }` | finished ranked games, as on the [website](#ranked-games-18-december-2026) |
 | `accounts { query, before }`, `account { account }` | accounts, by display name or tag; one with the gateways it registered |
 | `ai_players`, `ai_settings` | the AI players with rating, games and what is known of their runner; the settings for all |
+| `ladder { days }` | how the ratings of people and of AI players are spread in each format, how they moved on each day, promotions and demotions, and how long people waited for a match and how often an AI filled their search |
+| `ai_results { days }` | each AI player's games against people and against AI players: won, drawn, how long |
+| `challenges { days }` | the Daily and the Weekly, each task of the period, the Tower's expeditions and its duels by floor: begun, won, lost, given up |
+| `chat_health { days }` | how many messages Central took and how many it refused, by the answer the sender got; how many accounts have a chat device |
 | `reports { … }`, `report { report }` | bug reports |
 | `gateways { state, before }` | registered gateways |
 | `audit { account, before }` | the audit, with today's names |
 | `permit { change }`, `carry { permit, change }` | a change, below |
+
+**The sums** (26 December 2026, `central_api::admin::sums`) are of the last 1 to
+366 UTC days, today among them, beside those of as many days before, so that
+each can show its change. They name no account but an AI player's. Most are
+counted from what play leaves behind; two things nothing else keeps are kept
+for them since migration 000082. A person's wait is kept with the match it ended in
+(`ranked_waits`; older matches have none), so a search that found nobody is in
+none of them. `chat_days` holds
+for each day how many messages were taken and how many refused, by the error the
+sender was told. It is written about once a minute from counts in memory, of
+which a restart loses the latest; nothing about a message, its sender or its
+reader is in it, and a message a gateway carried itself is not counted. An AI
+player's league is no promotion or demotion, nor is the first league after the
+placement games.
 
 **What is not in it.** Giving or taking the role, resetting a sign-in, a tag,
 report, runner and gateway tokens, registration, the assistant's key and

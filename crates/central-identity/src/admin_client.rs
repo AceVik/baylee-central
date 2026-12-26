@@ -107,6 +107,10 @@ impl IdentityService {
             | Ask::AiSettings {}
             | Ask::Reports { .. }
             | Ask::Report { .. }) => self.client_work(request, client).await?,
+            request @ (Ask::Ladder { .. }
+            | Ask::AiResults { .. }
+            | Ask::Challenges { .. }
+            | Ask::ChatHealth { .. }) => self.client_sums(request, client).await?,
             request => self.client_read(request, client).await?,
         };
         answer.response()
@@ -261,6 +265,29 @@ impl IdentityService {
                         })
                         .collect(),
                     more: page.more,
+                }
+            }
+            _ => return Err(Error::Rejected),
+        })
+    }
+
+    /// The sums of a period and of the one before it.
+    async fn client_sums(&self, request: Ask, client: &Token) -> Result<Answer, Error> {
+        let by = AdminSession::Client(client);
+        Ok(match request {
+            Ask::Ladder { days } => Answer::Ladder {
+                ladder: Box::new(self.store.admin_ladder(by, days).await?),
+            },
+            Ask::AiResults { days } => Answer::AiResults {
+                players: self.store.admin_ai_results(by, days).await?,
+            },
+            Ask::Challenges { days } => Answer::Challenges {
+                challenges: Box::new(self.store.admin_challenges(by, days).await?),
+            },
+            Ask::ChatHealth { days } => {
+                self.write_chat_counts().await;
+                Answer::ChatHealth {
+                    chat: self.store.admin_chat_health(by, days).await?,
                 }
             }
             _ => return Err(Error::Rejected),

@@ -130,6 +130,10 @@ fn questions(identity: Identity) -> Vec<Ask> {
         Ask::Overview {},
         Ask::Statistics { days: 7 },
         Ask::Countries {},
+        Ask::Ladder { days: 7 },
+        Ask::AiResults { days: 7 },
+        Ask::Challenges { days: 7 },
+        Ask::ChatHealth { days: 7 },
         Ask::Games {
             filter: every_game(),
             before: None,
@@ -208,6 +212,10 @@ fn reads(desk: &Desk<'_>) {
         "overview",
         "statistics",
         "countries",
+        "ladder",
+        "ai_results",
+        "challenges",
+        "chat_health",
         "games",
         "accounts",
         "account",
@@ -240,6 +248,8 @@ fn reads(desk: &Desk<'_>) {
     // Out of bounds, whoever asks.
     for ask in [
         Ask::Statistics { days: 0 },
+        Ask::Ladder { days: 0 },
+        Ask::ChatHealth { days: 367 },
         Ask::Accounts {
             query: Some("#zz".into()),
             before: None,

@@ -702,3 +702,26 @@ right changes.
   CHECK (fill_in_after BETWEEN 30 AND 600), ALTER COLUMN fill_in_after SET DEFAULT
   60;` and `DELETE FROM public.seaql_migrations WHERE version =
   'm20261225_000081_fill_in_at_once';`.
+
+## The administration's sums (migration 000082)
+
+`m20261226_000082_administration_sums` (owner, 26.12.2026;
+[administration](administration.md#from-the-game-client-25-december-2026)) adds
+two tables with what those sums cannot find again later. `ranked_waits (match_id,
+waited_a, waited_b)` is how many seconds each person's search had waited when the
+match was made, null for an AI player. It is written with the match, never changed
+and deleted with it; a match from before has no row. `chat_days (day, answer,
+messages)` counts a day's chat messages by what the sender was answered, `sent` or
+an error's word: no account and nothing of a message. The runtime holds `SELECT`
+and `INSERT` on both and `UPDATE (messages)` on the second (`ops/grants.sql`,
+checked at startup). No table, row or right that was there changes: the waits are
+no columns of `ranked_matches`, because the right to write them would stop [the
+previous release](#the-previous-releases-role-check).
+
+- **On live data:** a brief lock on `ranked_matches` for the foreign key.
+- **Earlier binaries** never name the tables and run unchanged over them, with the
+  old grants or the new ones; the matches they make have no wait.
+- **The way back, entirely,** with the previous binary in place:
+  `DROP TABLE central_identity.ranked_waits, central_identity.chat_days;` and
+  `DELETE FROM public.seaql_migrations WHERE version =
+  'm20261226_000082_administration_sums';`.

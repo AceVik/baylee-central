@@ -32,6 +32,7 @@ mod grants;
 mod legacy;
 mod live;
 mod stats;
+mod sums;
 pub use live::{Concerns, LIVE_CHECK};
 mod migration;
 mod notifications;

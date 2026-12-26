@@ -10,6 +10,7 @@ pub mod client;
 pub mod countries;
 pub mod games;
 pub mod stats;
+pub mod sums;
 
 use crate::Error;
 use crate::Token;

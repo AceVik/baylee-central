@@ -282,6 +282,7 @@ pub(super) async fn run(store: &AccountStore, db: &DatabaseConnection, keys: &Se
         .chain([&admin_id])
         .map(|account| Uuid::from_bytes(*account))
         .collect();
+    super::super::admin_sums::waits_are_kept(db, "carousel", 0).await;
     sql(
         db,
         "DELETE FROM central_identity.audit_events

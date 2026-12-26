@@ -35,7 +35,7 @@ macro_rules! migrations {
 
 /// Every migration, in the order they are applied. Append only: a database records
 /// the names it ran, and one it ran is never run again or removed.
-const MIGRATIONS: [Migration; 78] = migrations![
+const MIGRATIONS: [Migration; 79] = migrations![
     "m20261019_000001_pending_accounts",
     "m20261019_000002_native_accounts",
     "m20261019_000003_ticket_purpose",
@@ -114,6 +114,7 @@ const MIGRATIONS: [Migration; 78] = migrations![
     "m20261223_000079_deck_lines",
     "m20261223_000080_league_ai",
     "m20261225_000081_fill_in_at_once",
+    "m20261226_000082_administration_sums",
 ];
 
 /// The history table exactly as `sea-orm-migration` 2.0.4 created it
@@ -237,7 +238,7 @@ mod tests {
 
     #[test]
     fn the_list_is_ordered_unique_and_shaped() {
-        assert_eq!(MIGRATIONS.len(), 78);
+        assert_eq!(MIGRATIONS.len(), 79);
         for pair in MIGRATIONS.windows(2) {
             // the history is read in this order, so the list must be in it too
             assert!(pair[0].name < pair[1].name, "{}", pair[1].name);
@@ -536,6 +537,36 @@ mod tests {
         }
         assert_eq!(statements.matches(';').count(), 2, "two statements");
         for absent in ["GRANT", "INSERT", "DELETE", "DROP TABLE", "COLUMN fill_in "] {
+            assert!(!statements.contains(absent), "{absent}");
+        }
+    }
+
+    /// The administration's sums: two tables of their own that name nobody and
+    /// are closed to PUBLIC. No table, row or right that was there changes.
+    #[test]
+    fn administration_sums_migration_only_adds_what_nothing_else_keeps() {
+        let m = MIGRATIONS
+            .iter()
+            .find(|m| m.name == "m20261226_000082_administration_sums")
+            .expect("the sums' migration is present");
+        let statements = m
+            .sql
+            .lines()
+            .filter(|line| !line.trim_start().starts_with("--"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        for said in [
+            "CREATE TABLE central_identity.ranked_waits",
+            "waited_a integer CHECK (waited_a >= 0)",
+            "waited_b integer CHECK (waited_b >= 0)",
+            "REVOKE ALL ON central_identity.ranked_waits FROM PUBLIC;",
+            "CREATE TABLE central_identity.chat_days",
+            "REVOKE ALL ON central_identity.chat_days FROM PUBLIC;",
+        ] {
+            assert!(statements.contains(said), "{said}");
+        }
+        assert_eq!(statements.matches(';').count(), 4, "two tables, closed");
+        for absent in ["ALTER", "UPDATE", "INSERT", "DROP", "GRANT", "account"] {
             assert!(!statements.contains(absent), "{absent}");
         }
     }

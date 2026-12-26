@@ -429,6 +429,7 @@ pub(super) async fn write(
         return Ok(None);
     };
     let matched: Uuid = column(&matched, "id")?;
+    super::matchmaking::waited(db, matched, a, b).await?;
     let (key, seats) = arranged.row();
     db.execute_raw(statement(
         "INSERT INTO central_identity.ai_matches(match_id, arranged, ai_seats) VALUES ($1, $2, $3)",

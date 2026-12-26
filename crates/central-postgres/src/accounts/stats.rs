@@ -27,15 +27,15 @@ pub const ACTIVITY_MONTHS: i32 = 25;
 const PERSON: &str = "a.credential IS NOT NULL AND NOT EXISTS (
     SELECT 1 FROM central_identity.ai_players p WHERE p.account_id = a.id)";
 
-fn get<T: sea_orm::TryGetable>(row: &QueryResult, column: &str) -> Result<T, Error> {
+pub(super) fn get<T: sea_orm::TryGetable>(row: &QueryResult, column: &str) -> Result<T, Error> {
     row.try_get("", column).map_err(|_| Error::Unavailable)
 }
 
-fn count(row: &QueryResult, column: &str) -> Result<u64, Error> {
+pub(super) fn count(row: &QueryResult, column: &str) -> Result<u64, Error> {
     u64::try_from(get::<i64>(row, column)?).map_err(|_| Error::Unavailable)
 }
 
-fn format(row: &QueryResult) -> Result<Format, Error> {
+pub(super) fn format(row: &QueryResult) -> Result<Format, Error> {
     get::<String>(row, "format")?
         .parse()
         .map_err(|_| Error::Unavailable)
@@ -46,7 +46,7 @@ fn seconds(row: &QueryResult, column: &str) -> Result<u32, Error> {
     Ok(u32::try_from(get::<i64>(row, column)?.max(0)).unwrap_or(u32::MAX))
 }
 
-async fn rows(
+pub(super) async fn rows(
     tx: &DatabaseTransaction,
     sql: &str,
     values: Vec<Value>,
@@ -61,7 +61,7 @@ const MADE_DAY: &str = "((pg_catalog.uuid_extract_timestamp(m.id) AT TIME ZONE '
     - DATE '1970-01-01')";
 
 /// Today, as days since 1970 (UTC).
-async fn today(tx: &DatabaseTransaction) -> Result<i64, Error> {
+pub(super) async fn today(tx: &DatabaseTransaction) -> Result<i64, Error> {
     let row = rows(
         tx,
         "SELECT ((pg_catalog.clock_timestamp() AT TIME ZONE 'UTC')::date - DATE '1970-01-01')::bigint AS today",

@@ -217,7 +217,7 @@ async fn verify_migrations(operator: &sea_orm::DatabaseConnection) {
             "SELECT count(*)::bigint AS value FROM seaql_migrations"
         )
         .await,
-        78
+        79
     );
 
     history_as_sea_orm_left_it(operator).await;
@@ -363,7 +363,7 @@ async fn revert_to_pre_presence(operator: &sea_orm::DatabaseConnection) {
     // 000056, 000057 and 000081 change only tables dropped here (`ranked_seasons`,
     // `ai_settings`), so none needs an undo of its own; 000058's table and its two indexes on
     // `ranked_matches` go with the tables they belong to, and 000059's table is
-    // its own, as are 000069's two and 000070's one. 000071 and 000072 undo their
+    // its own, as are 000069's two, 000070's one and 000082's two. 000071 and 000072 undo their
     // triggers on older tables as well.
     undo_runner_tokens(operator).await;
     operator
@@ -377,7 +377,7 @@ async fn revert_to_pre_presence(operator: &sea_orm::DatabaseConnection) {
              DROP TRIGGER retire_ranked_titles ON central_identity.ranked_matches;
              DROP FUNCTION central_identity.retire_ranked_titles();
              DROP TABLE central_identity.ranked_table_titles;
-             DROP TABLE central_identity.country_counts, central_identity.activity_weeks, central_identity.activity_days;
+             DROP TABLE central_identity.ranked_waits, central_identity.chat_days, central_identity.country_counts, central_identity.activity_weeks, central_identity.activity_days;
              DROP FUNCTION central_identity.stage_bughunter_legacy(uuid, bigint);
              DROP TRIGGER check_bughunter_equip ON central_identity.cosmetic_equip_rights;
              DROP FUNCTION central_identity.check_bughunter_equip();
@@ -472,7 +472,7 @@ async fn assert_reapplied_suffix(operator: &sea_orm::DatabaseConnection) {
             "SELECT count(*)::bigint AS value FROM public.seaql_migrations"
         )
         .await,
-        78
+        79
     );
     assert_eq!(
         scalar(

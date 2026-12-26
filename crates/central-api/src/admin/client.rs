@@ -19,6 +19,7 @@
 use super::countries::CountryCount;
 use super::games::{AdminGame, GameFilter};
 use super::stats::Statistics;
+use super::sums::{AiResult, Challenges, ChatHealth, Ladder};
 use super::{AccountQuery, AccountState, AiSettings, OwnedGateway};
 use crate::Token;
 use crate::gateway::GatewayState;
@@ -73,6 +74,28 @@ pub enum Ask {
     /// Registrations and sign-ins by country and month. Answered with
     /// [`Answer::Countries`].
     Countries {},
+    /// How the ladder's ratings stand and move and how long people wait. Answered with
+    /// [`Answer::Ladder`].
+    Ladder {
+        /// Days back from today, 1 to [`super::sums::MAX_DAYS`]; the same before them is
+        /// answered beside them.
+        days: u16,
+    },
+    /// How each AI player does. Answered with [`Answer::AiResults`].
+    AiResults {
+        /// As for [`Self::Ladder`].
+        days: u16,
+    },
+    /// The Daily and Weekly tasks and the Tower. Answered with [`Answer::Challenges`].
+    Challenges {
+        /// As for [`Self::Ladder`].
+        days: u16,
+    },
+    /// Whether the chat works, in counts. Answered with [`Answer::ChatHealth`].
+    ChatHealth {
+        /// As for [`Self::Ladder`].
+        days: u16,
+    },
     /// Finished ranked games, newest first. Answered with [`Answer::Games`].
     Games {
         /// Which games.
@@ -228,6 +251,10 @@ impl Ask {
     pub fn valid(&self) -> bool {
         match self {
             Self::Statistics { days } => super::stats::valid_days(*days),
+            Self::Ladder { days }
+            | Self::AiResults { days }
+            | Self::Challenges { days }
+            | Self::ChatHealth { days } => (1..=super::sums::MAX_DAYS).contains(days),
             Self::Games { filter, .. } => filter.valid(),
             Self::Accounts { query, .. } => query
                 .as_deref()
@@ -283,6 +310,26 @@ pub enum Answer {
     Countries {
         /// The counts; one below [`super::countries::SHOWN_FROM`] is `null`.
         counts: Vec<CountryCount>,
+    },
+    /// The ladder.
+    Ladder {
+        /// Its sums; no account is in them.
+        ladder: Box<Ladder>,
+    },
+    /// The AI players' results.
+    AiResults {
+        /// Each AI player, those with the most games first.
+        players: Vec<AiResult>,
+    },
+    /// The tasks and the Tower.
+    Challenges {
+        /// Their sums; no account is in them.
+        challenges: Box<Challenges>,
+    },
+    /// The chat's health.
+    ChatHealth {
+        /// Its sums; no account and no message is in them.
+        chat: ChatHealth,
     },
     /// A page of ranked games.
     Games {

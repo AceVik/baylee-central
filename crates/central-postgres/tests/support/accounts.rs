@@ -15,6 +15,7 @@ mod admin;
 mod admin_countries;
 mod admin_games;
 mod admin_stats;
+mod admin_sums;
 mod advent;
 mod assistant;
 mod challenges;

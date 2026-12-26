@@ -270,6 +270,8 @@ pub(super) async fn run(store: &AccountStore, db: &DatabaseConnection, keys: &Se
     )
     .await;
 
+    super::super::admin_sums::waits_are_kept(db, "fill_in", 1).await;
+
     // Clean up: this suite shares the instance.
     sql(
         db,
