@@ -60,6 +60,13 @@ pub const PERMIT_SECONDS: u64 = 30;
 /// hand, and no more.
 pub const PERMITS_PER_MINUTE: u32 = 20;
 
+/// The periods of the sums, in days. A closed list, because each is counted over the
+/// whole of its days and its answer is kept for the next who asks.
+pub const PERIODS: [u16; 4] = [7, 30, 90, 365];
+
+/// Twice each of [`PERIODS`] that still fits a year.
+const TWICE: [u16; 3] = [14, 60, 180];
+
 /// An administrator's request from the game client.
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(tag = "ask", rename_all = "snake_case", deny_unknown_fields)]
@@ -68,7 +75,8 @@ pub enum Ask {
     Overview {},
     /// The website's statistics. Answered with [`Answer::Statistics`].
     Statistics {
-        /// Days back from today, 1 to [`super::stats::MAX_DAYS`].
+        /// Days back from today, one of [`PERIODS`] or twice one: the period before is
+        /// not answered beside these, so a client asks for both together.
         days: u16,
     },
     /// Registrations and sign-ins by country and month. Answered with
@@ -77,8 +85,8 @@ pub enum Ask {
     /// How the ladder's ratings stand and move and how long people wait. Answered with
     /// [`Answer::Ladder`].
     Ladder {
-        /// Days back from today, 1 to [`super::sums::MAX_DAYS`]; the same before them is
-        /// answered beside them.
+        /// Days back from today, one of [`PERIODS`]; the same before them is answered
+        /// beside them.
         days: u16,
     },
     /// How each AI player does. Answered with [`Answer::AiResults`].
@@ -250,11 +258,11 @@ impl Ask {
     #[must_use]
     pub fn valid(&self) -> bool {
         match self {
-            Self::Statistics { days } => super::stats::valid_days(*days),
+            Self::Statistics { days } => PERIODS.contains(days) || TWICE.contains(days),
             Self::Ladder { days }
             | Self::AiResults { days }
             | Self::Challenges { days }
-            | Self::ChatHealth { days } => (1..=super::sums::MAX_DAYS).contains(days),
+            | Self::ChatHealth { days } => PERIODS.contains(days),
             Self::Games { filter, .. } => filter.valid(),
             Self::Accounts { query, .. } => query
                 .as_deref()
@@ -844,9 +852,20 @@ mod tests {
         assert!(!accounts(""));
         assert!(!accounts("#0"));
         assert!(!accounts(&"a".repeat(super::super::MAX_QUERY + 1)));
-        assert!(Ask::Statistics { days: 365 }.valid());
-        assert!(!Ask::Statistics { days: 0 }.valid());
-        assert!(!Ask::Statistics { days: 367 }.valid());
+        let taken = |ask: fn(u16) -> Ask| {
+            (0..=u16::MAX)
+                .filter(|days| ask(*days).valid())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(taken(|days| Ask::Ladder { days }), PERIODS);
+        assert_eq!(taken(|days| Ask::AiResults { days }), PERIODS);
+        assert_eq!(taken(|days| Ask::Challenges { days }), PERIODS);
+        assert_eq!(taken(|days| Ask::ChatHealth { days }), PERIODS);
+        let doubled = [7, 14, 30, 60, 90, 180, 365];
+        assert_eq!(taken(|days| Ask::Statistics { days }), doubled);
+        for days in doubled {
+            assert!(super::super::stats::valid_days(days), "the store takes it");
+        }
         let reports = |filter: ReportFilter, offset, limit| {
             Ask::Reports {
                 filter: Box::new(filter),

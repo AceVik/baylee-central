@@ -248,8 +248,9 @@ fn reads(desk: &Desk<'_>) {
     // Out of bounds, whoever asks.
     for ask in [
         Ask::Statistics { days: 0 },
-        Ask::Ladder { days: 0 },
-        Ask::ChatHealth { days: 367 },
+        Ask::Statistics { days: 8 },
+        Ask::Ladder { days: 14 },
+        Ask::ChatHealth { days: 366 },
         Ask::Accounts {
             query: Some("#zz".into()),
             before: None,

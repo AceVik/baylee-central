@@ -15,7 +15,8 @@ const KEPT: Duration = Duration::from_secs(60);
 /// And one about more.
 const KEPT_LONG: Duration = Duration::from_secs(600);
 const SHORT: u16 = 31;
-/// How many answers are kept.
+/// How many answers are kept: more than there are sums and periods
+/// (`central_api::admin::client::PERIODS`), so none pushes out another.
 const ANSWERS: usize = 32;
 /// How long a question waits for those before it.
 const TURN: Duration = Duration::from_secs(20);
@@ -142,16 +143,16 @@ mod tests {
         let mut kept = Kept::default();
         let told = || Arc::new(Answer::Done {});
         kept.put(("ladder", 7), began, told());
-        kept.put(("ladder", 366), began, told());
+        kept.put(("ladder", 365), began, told());
         assert!(kept.get(("ladder", 7), after(59)).is_some());
         assert!(kept.get(("ladder", 7), after(60)).is_none());
         assert!(
-            kept.get(("ladder", 8), after(1)).is_none(),
+            kept.get(("ladder", 30), after(1)).is_none(),
             "another period"
         );
         assert!(kept.get(("ai_results", 7), after(1)).is_none());
-        assert!(kept.get(("ladder", 366), after(599)).is_some());
-        assert!(kept.get(("ladder", 366), after(600)).is_none());
+        assert!(kept.get(("ladder", 365), after(599)).is_some());
+        assert!(kept.get(("ladder", 365), after(600)).is_none());
 
         for days in 1..=100 {
             kept.put(("ladder", days), after(u64::from(days)), told());
@@ -164,8 +165,8 @@ mod tests {
     fn only_the_sums_wait_for_each_other() {
         assert_eq!(which(&Ask::Statistics { days: 7 }), Some(("statistics", 7)));
         assert_eq!(
-            which(&Ask::ChatHealth { days: 9 }),
-            Some(("chat_health", 9))
+            which(&Ask::ChatHealth { days: 90 }),
+            Some(("chat_health", 90))
         );
         assert_eq!(which(&Ask::Overview {}), None);
         assert_eq!(which(&Ask::Countries {}), None);
