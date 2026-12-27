@@ -193,7 +193,7 @@ Since 27.12.2026 (owner) every win of a person counts, and winning again and aga
 
 The rule (`rules/won.rs`) comes last, as the limits on a loss do. The points are new ones and no allowance knows of them. It applies from the first match that settles after the deploy. Nothing settled is recalculated, but games settled before count for the row.
 
-**How far it carries.** Somebody who wins as often as their rating says, against opponents who stay 200 to 400 points lower, stops in Platinum or Diamond and not in Master. The [study](ranked-placement-study.md#what-the-least-win-and-the-row-add) has the figures, and why the bonus is no larger.
+**How far it carries.** A player who begins at 1,700, whose opponents stay 200 to 400 points below that and who wins as often as the two ratings say, stops in Platinum or Diamond and not in Master. The [study](ranked-placement-study.md#what-the-least-win-and-the-row-add) has the figures, and why the bonus is no larger.
 
 ### Starts by example
 
