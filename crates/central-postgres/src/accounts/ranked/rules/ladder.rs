@@ -35,9 +35,16 @@ const MASTER: usize = 8;
 const CHAMPION: usize = 10;
 
 /// Where Diamond begins.
-pub(super) const DIAMOND_ELO: i32 = GATES[DIAMOND].0;
+const DIAMOND_ELO: i32 = GATES[DIAMOND].0;
 /// Where Master begins.
-pub(super) const MASTER_ELO: i32 = GATES[MASTER].0;
+const MASTER_ELO: i32 = GATES[MASTER].0;
+
+/// How much of what eases a person's climb is left at this Elo: all of it
+/// below Diamond, evenly less over Diamond and nothing from Master on.
+pub(super) fn ease(elo: i32) -> f64 {
+    let left = f64::from(MASTER_ELO - elo) / f64::from(MASTER_ELO - DIAMOND_ELO);
+    left.clamp(0.0, 1.0)
+}
 
 /// Public league and Roman division numeral, independent of localization.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]

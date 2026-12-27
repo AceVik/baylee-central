@@ -5,6 +5,7 @@ mod family;
 mod ladder;
 mod player;
 mod spared;
+mod won;
 
 pub(crate) use deck::{
     DECK_FLOOR, Deck, REPEATS_COUNTED, UNRANKED_DECK, deck_after_match, deck_after_repeat,
@@ -17,6 +18,7 @@ pub(crate) use ladder::{
 };
 pub(crate) use player::{EVIDENCE_GAP, PLACEMENT_GAMES, Player, capped, queue_elo, settle};
 pub(crate) use spared::{deck_spared, level, most_lost, spared};
+pub(crate) use won::{deck_won, row, won};
 #[cfg(test)]
 use {
     deck::deck_start,

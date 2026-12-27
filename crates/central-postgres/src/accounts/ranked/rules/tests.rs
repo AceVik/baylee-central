@@ -8,6 +8,8 @@ pub(crate) mod placement_study;
 mod spared;
 #[path = "tests/variants.rs"]
 mod variants;
+#[path = "tests/won.rs"]
+mod won;
 
 const EPSILON: f64 = 1.0e-8;
 

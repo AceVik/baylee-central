@@ -138,10 +138,21 @@ pub(super) fn evidence(recent: &[Prior], gap: i32, current: Uuid) -> u8 {
 
 /// How far repeated losses to lower rated opponents have brought an account.
 pub(super) fn level(recent: &[Prior]) -> u8 {
-    rules::level(recent.iter().rev().map(|prior| {
+    rules::level(results(recent))
+}
+
+/// The wins over lower rated opponents in a row an account has with this one,
+/// `gap` above its opponent, who is named if a person.
+pub(super) fn row(recent: &[Prior], gap: i32, person: Option<Uuid>) -> u8 {
+    rules::row(results(recent).chain([(gap, 1, person)]))
+}
+
+/// The recent games as the two rules above read them, the oldest first.
+fn results(recent: &[Prior]) -> impl Iterator<Item = (i32, i16, Option<Uuid>)> {
+    recent.iter().rev().map(|prior| {
         let person = prior.person.then_some(prior.opponent);
         (prior.gap, prior.result, person)
-    }))
+    })
 }
 
 /// One settled match of an account.

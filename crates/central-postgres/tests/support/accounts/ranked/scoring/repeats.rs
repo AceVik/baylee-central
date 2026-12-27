@@ -1,7 +1,8 @@
 //! Games between the same two accounts in a week count for their decks in full
 //! up to the tenth, half up to the twentieth, a quarter up to the thirtieth and
-//! then not at all, for the winner and the loser alike. One that counts nothing
-//! does not count for a placement either.
+//! then not at all, for the winner and the loser alike, but that a person's win
+//! brings their deck one point always (`wins.rs`). One that counts nothing does
+//! not count for a placement either.
 use super::{
     DbBackend, DeckResult, League, Outcome, PoolEntry, PreviewSource, Statement, Table, api,
     entries, field, next_season, settlement,
@@ -106,16 +107,11 @@ async fn after(
 
 /// A win of either deck after these games: together they gain this many points.
 /// For placed decks counted in full that is 24, whatever both stand at. The
-/// loser loses no more than the winner gains, a person less (`losses.rs`), and
-/// nothing where the game counts nothing. Returned is what winner and loser move
-/// by, for a win of the first seat and of the second.
+/// loser loses no more than the winner gains, a person less (`losses.rs`).
+/// Returned is what winner and loser move by, for a win of the first seat and of
+/// the second.
 async fn moves(table: &Table<'_>, earlier: Earlier, points: i32) -> [[i32; 2]; 2] {
-    let [first, second] = in_one_week(table, async || {
-        let first = after(table, earlier, own(DECK), Outcome::FirstWins).await;
-        let [loser, winner] = after(table, earlier, own(DECK), Outcome::SecondWins).await;
-        [first, [winner, loser]].map(|game| game.map(|deck| deck.delta))
-    })
-    .await;
+    let [first, second] = both_ways(table, earlier).await;
     let near = |by: i32| (by - points).abs() <= points.min(2);
     assert!(
         near(first[0] + second[0]),
@@ -129,14 +125,26 @@ async fn moves(table: &Table<'_>, earlier: Earlier, points: i32) -> [[i32; 2]; 2
     [first, second]
 }
 
+/// What winner and loser move by after these games, as [`moves`].
+async fn both_ways(table: &Table<'_>, earlier: Earlier) -> [[i32; 2]; 2] {
+    in_one_week(table, async || {
+        let first = after(table, earlier, own(DECK), Outcome::FirstWins).await;
+        let [loser, winner] = after(table, earlier, own(DECK), Outcome::SecondWins).await;
+        [first, [winner, loser]].map(|game| game.map(|deck| deck.delta))
+    })
+    .await
+}
+
 pub(super) async fn run(table: &Table<'_>) {
     // Ten games that count in full place the first deck; the other one is.
     for _ in 0..10 {
         table.play([own(DECK), entries(0)], Outcome::Draw).await;
     }
-    for (games, points) in [(9, 24), (10, 12), (19, 12), (20, 6), (29, 6), (30, 0)] {
+    for (games, points) in [(9, 24), (10, 12), (19, 12), (20, 6), (29, 6)] {
         moves(table, earlier(games), points).await;
     }
+    // From there on nobody loses, and a person's win brings its one point.
+    assert_eq!(both_ways(table, earlier(30)).await, [[1, 0], [1, 0]]);
     // A game settled at Monday 00:00:00 UTC belongs to the week, as above. One
     // settled a microsecond before does not.
     let sunday = Earlier {
@@ -166,6 +174,7 @@ pub(super) async fn run(table: &Table<'_>) {
 }
 
 /// An AI player's games count as anyone's, and it loses what the winner gains.
+/// Its win brings its deck nothing where the game counts nothing.
 async fn an_ai(table: &Table<'_>) {
     let account = || vec![table.accounts[1].into()];
     sql(
@@ -177,7 +186,7 @@ async fn an_ai(table: &Table<'_>) {
     .await;
     let [[won, lost], _] = moves(table, earlier(10), 12).await;
     assert_eq!(won, -lost);
-    moves(table, earlier(30), 0).await;
+    assert_eq!(both_ways(table, earlier(30)).await, [[1, 0], [0, 0]]);
     sql(
         table,
         "DELETE FROM central_identity.ai_players WHERE account_id=$1",
@@ -240,7 +249,7 @@ async fn at_once(table: &Table<'_>) {
     assert!((full - 2 * half).abs() <= 2 && half > 2, "{full} {half}");
     let [quarter, none] = met(29).await;
     assert!(quarter.iter().all(|by| *by > 0), "{quarter:?}");
-    assert_eq!(none, [0, 0]);
+    assert_eq!([none[winner], none[1 - winner]], [1, 0]);
 }
 
 /// The new deck's row on the board of its league.
