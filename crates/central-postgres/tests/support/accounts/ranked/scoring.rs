@@ -16,6 +16,7 @@ mod repeats;
 mod settlement;
 mod unranked;
 mod variants;
+mod wins;
 
 fn field<T: TryGetable>(row: &QueryResult, name: &str) -> T {
     row.try_get("", name).unwrap()
@@ -347,6 +348,7 @@ pub(super) async fn run(
     settlement::run(&table).await;
     repeats::run(&table).await;
     losses::run(&table).await;
+    wins::run(&table).await;
 }
 
 /// End the running season and open the next.

@@ -287,30 +287,44 @@ const fn seen_by(mark: i16) -> Outcome {
     }
 }
 
-/// How far one game moves a seat's player and deck at most.
+/// How far one game moves a seat's player and deck, at most and at least.
 #[derive(Clone, Copy)]
 struct Limits {
     /// Against a rating that is still a guess: ten points, won or lost.
     guessed: bool,
     /// What a loss costs a person ([`rules::most_lost`]).
     lost: Option<i32>,
+    /// For a person's win, how long a row it makes ([`rules::row`]).
+    won: Option<u8>,
 }
 
 impl Limits {
-    /// This seat's, `gap` above the other one and with these games behind it.
-    fn of(table: &league::Table, seat: usize, gap: i32, recent: &[players::Prior]) -> Self {
+    /// This seat's, `gap` above the other one, with these games behind the two.
+    fn of(
+        table: &league::Table,
+        accounts: [Uuid; 2],
+        seat: usize,
+        gap: i32,
+        mark: i16,
+        recent: &[Vec<players::Prior>; 2],
+    ) -> Self {
+        let (person, other) = (table.people[seat], 1 - seat);
+        let recent = &recent[seat];
+        let against = table.people[other].then_some(accounts[other]);
         Self {
             guessed: table.caps(seat),
-            lost: if table.people[seat] {
+            lost: if person {
                 rules::most_lost(gap, players::level(recent))
             } else {
                 None
             },
+            won: (person && mark == 1).then(|| players::row(recent, gap, against)),
         }
     }
 
     /// A player after the game, `after` as the two ratings alone have it.
     fn player(self, before: Player, after: Player) -> Player {
+        let after = self.won.map_or(after, |row| rules::won(before, after, row));
         let after = if self.guessed {
             rules::capped(before, after)
         } else {
@@ -329,6 +343,9 @@ impl Limits {
         };
         let [before, against] = decks;
         let after = rule(before, against, pilot_gap, outcome, earlier);
+        if self.won.is_some() {
+            return rules::deck_won(before, after);
+        }
         self.lost
             .map_or(after, |most| rules::deck_spared(before, after, most))
     }
@@ -407,18 +424,19 @@ pub(super) async fn settle(
     for seat in 0..2 {
         let other = 1 - seat;
         let seat_gap = elos[seat] - elos[other];
+        let mark = marks[seat];
         let taken = table.taken(seat);
-        let limits = Limits::of(&table, seat, seat_gap, &recent[seat]);
+        let limits = Limits::of(&table, fixture.accounts, seat, seat_gap, mark, &recent);
         let next_deck = if taken {
             own_deck[seat]
         } else {
             let decks = [old_deck[seat], old_deck[other]];
-            limits.deck(decks, seat_gap, seen_by(marks[seat]), earlier)
+            limits.deck(decks, seat_gap, seen_by(mark), earlier)
         };
         // A league AI earns no badge, and nothing that follows one.
         by_hand::by_hand(tx, table.league[seat]).await?;
         let deck_result =
-            decks::save(tx, &fixture, seat, &mut decks[seat], next_deck, marks[seat]).await?;
+            decks::save(tx, &fixture, seat, &mut decks[seat], next_deck, mark).await?;
         let player = &mut players[seat];
         let champion = boards::champion_place(
             tx,
@@ -436,7 +454,7 @@ pub(super) async fn settle(
             limits.player(prior[seat], next[seat])
         };
         let elo_after = public_elo(player.player);
-        player.career.played(marks[seat], elo_after, fixture.now)?;
+        player.career.played(mark, elo_after, fixture.now)?;
         players::save(tx, &fixture, seat, player).await?;
         by_hand::by_hand(tx, false).await?;
         let after = published(&player.career, elo_after, fixture.now, champion)?;
@@ -450,7 +468,7 @@ pub(super) async fn settle(
                 fixture.accounts[other].into(),
                 (prior[other].games >= rules::PLACEMENT_GAMES).into(),
                 seat_gap.into(),
-                marks[seat].into(),
+                mark.into(),
                 (elo_after - elo_before).into(),
                 elo_after.into(),
                 serialized(before)?.into(),

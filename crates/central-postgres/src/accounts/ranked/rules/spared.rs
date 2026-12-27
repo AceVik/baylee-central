@@ -1,5 +1,5 @@
 //! What a loss costs a person and their deck at most (owner, 25.12.2026).
-//! AI players lose in full, and no win is touched.
+//! AI players lose in full. What a win counts is [`super::won`]'s.
 //!
 //! The relief is full below Diamond, fades evenly over Diamond and is gone
 //! from Master on. The spared points are new ones, and with them everywhere
@@ -12,7 +12,7 @@
 //! allowance stays as the balance left it, or the next games would take them
 //! back, a point a game.
 
-use super::ladder::{DIAMOND_ELO, MASTER_ELO};
+use super::ladder::ease;
 use super::{Deck, Player, rounded};
 use sea_orm::prelude::Uuid;
 
@@ -59,8 +59,7 @@ pub(crate) fn most_lost(gap: i32, level: u8) -> Option<i32> {
 /// How many of `full` lost points are given back to somebody at this Elo
 /// before the game, if below Diamond a loss costs `most` at most.
 fn relief(elo: i32, full: f64, most: i32) -> f64 {
-    let left = f64::from(MASTER_ELO - elo) / f64::from(MASTER_ELO - DIAMOND_ELO);
-    (full - f64::from(most)).max(0.0) * left.clamp(0.0, 1.0)
+    (full - f64::from(most)).max(0.0) * ease(elo)
 }
 
 /// `after` with the [`relief`] for what was lost since `before`.

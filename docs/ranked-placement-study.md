@@ -77,11 +77,11 @@ In the deck-revision study a list reached in stages never starts or stands above
 
 ## New and rebuilt decks as opponents
 
-A test plays 5,000 games between two players, ten an evening, under the production rules, but every game counts in full for the decks. Either one player wins them all or the two win in turns. The winner plays its placed deck. The loser brings a fresh list each time: a new deck, or its placed deck with 38, 45 or 56 of the 75 cards exchanged. The rebuilt lists never lift the placed deck further than the new ones do. From 1,500 it ends at 2,427 at most, where a win against 1,750 rounds to nothing (`a_rebuilt_deck_gives_no_more_than_a_new_one`).
+A test plays 5,000 games between two players, ten an evening, under the production rules, but every game counts in full for the decks. Either one player wins them all or the two win in turns. The winner plays its placed deck. The loser brings a fresh list each time: a new deck, or its placed deck with 38, 45 or 56 of the 75 cards exchanged. The rebuilt lists never lift the placed deck further than the new ones do. From 1,500 it ends at 2,427 at most, where a win against 1,750 rounds to nothing (`a_rebuilt_deck_gives_no_more_than_a_new_one`). The test leaves out that a person's win [counts one point at least](ranked.md#what-a-win-counts-for-a-person) since 27 December 2026.
 
 ## What the limits on a loss cost
 
-Computed on 25 December 2026 for the [limits on what a loss costs a person](ranked.md#what-a-loss-costs-a-person), with the functions Central settles by. **Synthetic** throughout.
+Computed on 25 December 2026 for the [limits on what a loss costs a person](ranked.md#what-a-loss-costs-a-person), with the functions Central settles by. **Synthetic** throughout. What a win counts since 27 December is not in these figures but in the [next section](#what-the-least-win-and-the-row-add).
 
 The first table has the mean points a game of an established player who wins this share of their games against ever new opponents, each this far below. It weighs every course the twelve games before can have taken by its chance, the level and the streak of surprises included. Before / since:
 
@@ -104,7 +104,7 @@ The second has the mean Elo of 200 careers above opponents who all stay at 1,500
 | 90% | 344 / 391 | 443 / 544 | 469 / 590 | 472 / 591 |
 | 95% | 397 / 422 | 561 / 615 | 718 / 754 | 796 / 808 |
 
-Up to 95% of wins there is a height at which a player stops, and a test holds that. From 96% on somebody climbs without end however weak the opponents are, because even the most certain win is worth about half a point. That was so before the limits; without the fade over Diamond it would begin at 89%.
+Up to 95% of wins there is a height at which a player stops. From 96% on somebody climbs without end however weak the opponents are, because even the most certain win is worth about half a point. That was so before the limits; without the fade over Diamond it would begin at 89%.
 
 A person's deck keeps most of the 1,750 it starts with, because the limit goes by the pilots and not by the decks. Between equal pilots a loss costs it five points however far it stands above the other deck (below Diamond), so one that wins half its games settles about 230 above its opponents. Mean Elo of 1,000 new decks among placed ones at 1,500, before / since:
 
@@ -137,13 +137,51 @@ The fade turns a steady climb into one that slows down, and it does not hold the
 
 Before the limits hardly anybody reaches Master in these ladders and nobody Champion. Since then the bound of 2,490 takes real strength for some hundred games each: after 300 those above it have a true strength of about 2,060 in the ladder of people, after 1,000 of 1,743 and after 3,000 of 1,633. AI players rise too, because they win in full what a person no longer loses. A closed ladder in which everybody plays as much is the hard case; newcomers at 1,500 and people who play less are not in these figures.
 
+## What the least win and the row add
+
+Computed on 27 December 2026 for [what a win counts](ranked.md#what-a-win-counts-for-a-person), with the functions Central settles by. **Synthetic** throughout, for a person whose opponents are ever other AI players. "Before" is the rule with the limits on a loss alone.
+
+Mean points gained by 200 careers that begin at 1,700, if the opponents all stay at one rating and the share of wins stays the same too. The last row of each kind is somebody who really is that much stronger, and so wins as often as the rating expects. Before / since:
+
+| Opponents | Share of wins | After 100 games | After 300 | After 1,000 | After 3,000 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| At 1,300 | 85% | 58 / 153 | 105 / 330 | 132 / 376 | 139 / 381 |
+| | 90% | 98 / 214 | 194 / 417 | 296 / 446 | 310 / 447 |
+| | 95% | 137 / 276 | 287 / 496 | 463 / 687 | 507 / 1,174 |
+| | 87.6%, as expected | 78 / 184 | 148 / 376 | 210 / 409 | 226 / 413 |
+| At 1,100 | 85% | −12 / 101 | −38 / 269 | −66 / 370 | −61 / 375 |
+| | 90% | 29 / 163 | 67 / 390 | 128 / 441 | 166 / 443 |
+| | 95% | 71 / 228 | 176 / 477 | 393 / 675 | 467 / 1,162 |
+| | 93.2%, as expected | 56 / 205 | 137 / 447 | 305 / 529 | 368 / 579 |
+| At 1,500 | 73.9%, as expected | 116 / 160 | 136 / 218 | 138 / 231 | 141 / 233 |
+
+Who wins as often as expected against opponents 200 or 400 below stops at about 1,930 and 2,110, short of Master (2,240). Against opponents 600 below they get there after some thousand games. The bonus only shortens that way: with the one point alone they stand at about 2,150 after 1,000 games and at 2,265 after 3,000.
+
+The bonus was meant to be one point for the second win, two for the third and three from the fourth on. With these steps the player against opponents 600 below is at 2,190 after 300 games instead of 2,150 and past Master after 1,000, and somebody who wins 85% of those games, fewer than they should, climbs by 370 points in 300 games instead of 270. So the steps are one, one and two. The figures for the one point alone and for the larger steps are from 500 careers each and not in the test below.
+
+A player still stops somewhere up to 93% of wins, and a test holds that. The height at which the points a game turn negative, above opponents at 1,500, in steps of 50:
+
+| Share of wins | 50% | 67% | 80% | 85% | 90% | 93% | 95% |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Before | 50 | 300 | 550 | 600 | 650 | 750 | 1,100 |
+| Since | 100 | 350 | 600 | 650 | 700 | 750 | none |
+
+From 94% on somebody climbs without end, before from 96% on: the most certain win now counts a whole point instead of about half. In Master and above that is the only change.
+
+The ladders of the last section hardly notice, because there everybody meets somebody near and long rows are rare. Mean Elo of the people, before / since:
+
+| Ladder | After 100 games each | After 300 | After 1,000 | After 3,000 |
+| --- | ---: | ---: | ---: | ---: |
+| People | 1,742 / 1,757 | 2,080 / 2,099 | 2,377 / 2,381 | 2,542 / 2,544 |
+| People among as many AI players | 1,668 / 1,681 | 1,886 / 1,903 | 2,238 / 2,247 | 2,463 / 2,464 |
+
 ## Replaying the study
 
 From the Central workspace, invoke the five opt-in tests with the pinned toolchain.
 
 ```sh
 cargo test --locked -p central-postgres --lib placement_study -- --ignored --nocapture
-cargo test --locked -p central-postgres --lib the_price_of_the_limits -- --ignored --nocapture
+cargo test --locked -p central-postgres --lib the_price_of_the_rules_for_people -- --ignored --nocapture
 ```
 
-The tests print the number of placements in every league, the mean public and matchmaking ratings, deck Elo, observed upset caps, the deck revision controls, the deck ladder under both rules and the price of the limits on a loss. They use the same settlement and league functions that Central uses for live results.
+The tests print the number of placements in every league, the mean public and matchmaking ratings, deck Elo, observed upset caps, the deck revision controls, the deck ladder under both rules and the price of the rules for people, each without them, with the limits on a loss and with what a win counts as well. They use the same settlement and league functions that Central uses for live results.

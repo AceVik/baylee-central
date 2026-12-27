@@ -4,13 +4,13 @@
 use super::{DbBackend, Outcome, Statement, Table, entries, settlement};
 use sea_orm::{ConnectionTrait, Value};
 
-async fn sql(table: &Table<'_>, text: &str, values: Vec<Value>) {
+pub(super) async fn sql(table: &Table<'_>, text: &str, values: Vec<Value>) {
     let statement = Statement::from_sql_and_values(DbBackend::Postgres, text, values);
     table.db.execute_raw(statement).await.unwrap();
 }
 
 /// Date the two accounts' games this much further back.
-async fn later(table: &Table<'_>, time: &str) {
+pub(super) async fn later(table: &Table<'_>, time: &str) {
     sql(
         table,
         "UPDATE central_identity.ranked_receipts SET settled_at=settled_at-$2::interval
@@ -22,7 +22,7 @@ async fn later(table: &Table<'_>, time: &str) {
 
 /// A game between the two at these ratings, their decks at 1500 each, hours
 /// after the one before: what it moves each player and each deck by.
-async fn game(table: &Table<'_>, elos: [i32; 2], outcome: Outcome) -> [[i32; 2]; 2] {
+pub(super) async fn game(table: &Table<'_>, elos: [i32; 2], outcome: Outcome) -> [[i32; 2]; 2] {
     for (account, elo) in table.accounts.into_iter().zip(elos) {
         for text in [
             "UPDATE central_identity.ranked_ratings SET elo=$2,queue_elo=$2,score=$2,placement=$2,allowance=0
@@ -42,7 +42,7 @@ async fn game(table: &Table<'_>, elos: [i32; 2], outcome: Outcome) -> [[i32; 2];
 }
 
 /// What the first seat loses by these results against somebody this far below.
-async fn course(table: &Table<'_>, below: i32, results: &[Outcome]) -> Vec<[i32; 2]> {
+pub(super) async fn course(table: &Table<'_>, below: i32, results: &[Outcome]) -> Vec<[i32; 2]> {
     let mut moved = Vec::new();
     for outcome in results {
         moved.push(game(table, [1500 + below, 1500], *outcome).await[0]);
