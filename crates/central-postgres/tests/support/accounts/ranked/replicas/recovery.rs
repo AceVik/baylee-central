@@ -6,14 +6,18 @@ use super::{
 };
 use sea_orm::{ConnectionTrait, DbBackend, Statement, prelude::Uuid};
 
-enum Deadline {
+pub(super) enum Deadline {
     Leader,
+    Standby,
     Recovery,
 }
-async fn expire(table: &Table<'_>, matched: api::Id, deadline: Deadline) {
+pub(super) async fn expire(table: &Table<'_>, matched: api::Id, deadline: Deadline) {
     let sql = match deadline {
         Deadline::Leader => {
             "UPDATE central_identity.ranked_replicas SET primary_until=clock_timestamp()-interval '1 second' WHERE match_id=$1"
+        }
+        Deadline::Standby => {
+            "UPDATE central_identity.ranked_replicas SET standby_until=clock_timestamp()-interval '1 second' WHERE match_id=$1"
         }
         Deadline::Recovery => {
             "UPDATE central_identity.ranked_replicas SET paused_until=clock_timestamp()-interval '1 second' WHERE match_id=$1"
@@ -31,7 +35,7 @@ async fn expire(table: &Table<'_>, matched: api::Id, deadline: Deadline) {
     assert_eq!(changed.rows_affected(), 1);
 }
 
-async fn input(table: &Table<'_>, live: &Game<'_>, key: u8) -> r::Head {
+pub(super) async fn input(table: &Table<'_>, live: &Game<'_>, key: u8) -> r::Head {
     let id = super::super::id(key);
     let bytes = [0x61, key, 0x07];
     assert_eq!(
@@ -79,7 +83,7 @@ async fn divergence(table: &Table<'_>) {
     assert_eq!(table.receipt_count(fence.match_id).await, 0);
 }
 
-async fn stale(table: &Table<'_>, live: &Game<'_>, head: r::Head) {
+pub(super) async fn stale(table: &Table<'_>, live: &Game<'_>, head: r::Head) {
     let fence = live.fence;
     let requests = [
         r::HostRequest::Read { fence, after: 0 },

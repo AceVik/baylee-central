@@ -1,5 +1,5 @@
 //! Lease and verification evidence come from Central's own clock and registry.
-use super::{Error, Host, column, offers, statement, unavailable};
+use super::{Error, Host, KEEPS_PLACE, column, offers, statement, unavailable};
 use central_api::ranked::replica::Role;
 use sea_orm::{ConnectionTrait, DatabaseTransaction, QueryResult, prelude::Uuid};
 
@@ -25,23 +25,23 @@ async fn can_maintain(db: &DatabaseTransaction, row: &QueryResult) -> Result<boo
 }
 
 pub(super) async fn health(db: &DatabaseTransaction, id: Uuid) -> Result<Health, Error> {
-    let row=db.query_one_raw(statement("WITH slots AS (
-        SELECT m.id, r.compatibility,m.lease_until,r.paused_until,m.host_id,m.ranked_epoch,r.primary_until,
+    let row=db.query_one_raw(statement(&format!("WITH slots AS (
+        SELECT r.match_id,r.compatibility,m.lease_until,r.paused_until,m.host_id,m.ranked_epoch,r.primary_until,
             r.standby_id,r.standby_epoch,r.standby_until FROM central_identity.ranked_matches m
             JOIN central_identity.ranked_replicas r ON r.match_id=m.id WHERE m.id=$1),
         alive AS (
-        SELECT assigned.leader FROM slots s
-        CROSS JOIN LATERAL(VALUES (true,s.host_id,s.ranked_epoch,s.primary_until),
-                                  (false,s.standby_id,s.standby_epoch,s.standby_until)) assigned(leader,id,epoch,until_at)
+        SELECT assigned.leader FROM slots r
+        CROSS JOIN LATERAL(VALUES (true,r.host_id,r.ranked_epoch,r.primary_until),
+                                  (false,r.standby_id,r.standby_epoch,r.standby_until)) assigned(leader,id,epoch,until_at)
         JOIN central_identity.ranked_hosts h ON h.host_id=assigned.id
         JOIN central_identity.gateway_approvals p ON p.gateway_id=h.host_id
         WHERE p.enabled AND p.ranked_verified AND p.ranked_epoch=assigned.epoch AND h.ranked_epoch=assigned.epoch
-         AND h.compatibility=s.compatibility AND assigned.until_at>clock_timestamp()
+         AND {KEEPS_PLACE} AND assigned.until_at>clock_timestamp()
          AND h.continuity_since<=assigned.until_at-interval '45 seconds'
          AND h.seen_at>clock_timestamp()-interval '90 seconds' ORDER BY h.host_id FOR SHARE OF h,p)
         SELECT EXISTS(SELECT 1 FROM alive WHERE leader) AS primary_live,
          EXISTS(SELECT 1 FROM alive WHERE NOT leader) AS standby_live,
-         (lease_until<=clock_timestamp() OR COALESCE(paused_until<=clock_timestamp(),false)) AS expired FROM slots",
+         (lease_until<=clock_timestamp() OR COALESCE(paused_until<=clock_timestamp(),false)) AS expired FROM slots"),
         vec![id.into()])).await.map_err(unavailable)?.ok_or(Error::Rejected)?;
     Ok(Health {
         primary: column(&row, "primary_live")?,
@@ -154,10 +154,10 @@ pub(super) async fn maintain(db: &DatabaseTransaction, row: &QueryResult) -> Res
         ))
         .await
         .map_err(unavailable)?;
-        let next = offers::replacement(db, leader, Some(primary), &build).await?;
+        let next = offers::replacement(db, id, leader, Some(primary), &build).await?;
         return rotate(db, id, next.as_ref()).await;
     }
-    let next = offers::replacement(db, primary, backup, &build).await?;
+    let next = offers::replacement(db, id, primary, backup, &build).await?;
     if next.is_some() || backup.is_some() {
         rotate(db, id, next.as_ref()).await
     } else {

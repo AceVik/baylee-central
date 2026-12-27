@@ -190,21 +190,46 @@ pub(in crate::accounts::ranked) async fn allocate_single(
     .transpose()
 }
 
+/// Whether the host has voted in this match, so that it has run its build.
+async fn voted(db: &DatabaseTransaction, id: Uuid, host: Uuid) -> Result<bool, Error> {
+    Ok(db
+        .query_one_raw(statement(
+            "SELECT 1 FROM central_identity.ranked_witnesses WHERE match_id=$1 AND host_id=$2 LIMIT 1",
+            vec![id.into(), host.into()],
+        ))
+        .await
+        .map_err(unavailable)?
+        .is_some())
+}
+
+/// The host for the empty place beside `primary`: one that offers the match's
+/// build, else one that has voted in this very match and may have been updated
+/// since. Either has another owner than the primary and needs both players'
+/// consent. One that cannot run the build after all does not pulse, and its
+/// place is empty again when its lease ends.
 pub(super) async fn replacement(
     db: &DatabaseTransaction,
+    id: Uuid,
     primary: Uuid,
     exclude: Option<Uuid>,
     build: &[u8],
 ) -> Result<Option<Host>, Error> {
     let pick = format!(
-        "{OFFERS} AND h.compatibility=$1 AND h.host_id<>$2 AND h.host_id IS DISTINCT FROM $3
+        "{OFFERS} AND (h.compatibility=$1 OR EXISTS (SELECT 1 FROM central_identity.ranked_witnesses w
+         WHERE w.match_id=$4 AND w.host_id=h.host_id)) AND h.host_id<>$2 AND h.host_id IS DISTINCT FROM $3
        AND h.seen_at>clock_timestamp()-interval '45 seconds' AND g.owner_id IS DISTINCT FROM
-        (SELECT owner_id FROM central_identity.gateways WHERE id=$2) ORDER BY {ORDER} LIMIT 1"
+        (SELECT owner_id FROM central_identity.gateways WHERE id=$2)
+       ORDER BY (h.compatibility IS NOT DISTINCT FROM $1) DESC,{ORDER} LIMIT 1"
     );
     let row = db
         .query_one_raw(statement(
             &pick,
-            vec![build.to_vec().into(), primary.into(), exclude.into()],
+            vec![
+                build.to_vec().into(),
+                primary.into(),
+                exclude.into(),
+                id.into(),
+            ],
         ))
         .await
         .map_err(unavailable)?;
@@ -213,7 +238,9 @@ pub(super) async fn replacement(
     let Some(row) = locked.first() else {
         return Ok(None);
     };
-    if column::<Option<Vec<u8>>>(row, "compatibility")?.as_deref() != Some(build) {
+    if column::<Option<Vec<u8>>>(row, "compatibility")?.as_deref() != Some(build)
+        && !voted(db, id, column(row, "host_id")?).await?
+    {
         return Ok(None);
     }
     let independent = db

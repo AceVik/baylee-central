@@ -3,6 +3,7 @@
 //! A `sid` is issued here; the migration's trigger turns every end of one into a numbered
 //! revocation, so no path that ends a session can forget. Nothing here signs: the identity
 //! service does, and the sender takes the page it is given.
+use super::ranked::replication::KEEPS_PLACE;
 use super::{AccountStore, Error, NOT_DISABLED, Token, any_origin, number, origins, statement};
 use central_api::{gateway::valid_invalidate_path, terms::TermsVersion, wire::GatewayPurpose};
 use sea_orm::{ConnectionTrait, DatabaseTransaction, TransactionTrait, prelude::Uuid};
@@ -148,7 +149,7 @@ async fn assigned_match(
            AND g.origin=$2 AND g.official<>$3 AND p.enabled AND p.ranked_verified
            AND p.ranked_epoch=m.ranked_epoch AND h.ranked_epoch=m.ranked_epoch
            AND ((r.match_id IS NULL AND m.created_at>=h.continuity_since) OR
-                (r.phase IN ('preparing','playing','paused') AND h.compatibility=r.compatibility
+                (r.phase IN ('preparing','playing','paused') AND {KEEPS_PLACE}
                  AND r.primary_until>clock_timestamp() AND h.continuity_since<=r.primary_until-interval '45 seconds'))
            AND h.seen_at>clock_timestamp()-interval '5 minutes'
            AND m.state IN ('reserved','playing') AND m.lease_until>clock_timestamp()
