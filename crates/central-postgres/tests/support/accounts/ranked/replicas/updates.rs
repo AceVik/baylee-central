@@ -104,6 +104,7 @@ async fn admitted(table: &Table<'_>, live: &Game<'_>, fence: r::Fence, host: &No
     }
 }
 
+/// A draw: a win would widen the players' gap until the queue keeps them apart.
 async fn settle(
     table: &Table<'_>,
     live: &Game<'_>,
@@ -111,7 +112,7 @@ async fn settle(
     fence: r::Fence,
     head: r::Head,
 ) {
-    let result = attestation(fence, head, 8, Some(api::Outcome::SecondWins));
+    let result = attestation(fence, head, 8, Some(api::Outcome::Draw));
     leader.host(table.store, result.clone()).await.unwrap();
     assert_eq!(table.receipt_count(live.fence.match_id).await, 0);
     standby.host(table.store, result).await.unwrap();
@@ -273,9 +274,9 @@ async fn before_the_game(table: &Table<'_>) {
 }
 
 pub(super) async fn run(table: &Table<'_>) {
+    before_the_game(table).await;
+    without_the_engine(table).await;
     within_the_lease(table).await;
     after_the_lease(table).await;
-    without_the_engine(table).await;
-    before_the_game(table).await;
     pair(table).await;
 }

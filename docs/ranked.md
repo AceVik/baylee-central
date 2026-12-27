@@ -302,7 +302,7 @@ Each participant reviews the selected operators and their current terms before r
 
 The build a host offers decides which **new** matches it gets. It says nothing about those it runs:
 
-- A match with a game goes on when its host returns within its lease (45 seconds, replicated) or within five minutes (single host), whatever build it offers by then. The gateway keeps the match's own engine for it. New matches are paired on the new build at once.
+- A match with a game goes on when its host returns within its lease (45 seconds, replicated) or within five minutes (single host), whatever build it offers by then. It takes a gateway that still runs the match's own engine beside the new one. New matches are paired on the new build at once.
 - In a replicated match this holds for a host that has voted in the match, and so has run its build. One that has not voted yet has to offer the build.
 - After a lost lease the other host leads. The empty place goes to a verified host that offers the match's build, or else to one that has voted in this very match. The owner rule, both players' consent and the fresh vote of a new generation apply to either.
 - A host without the engine does not pulse for the game. Its place is empty again when the lease ends, and the five minutes of the pause run on from their first beginning.
