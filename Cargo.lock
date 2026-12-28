@@ -835,6 +835,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "central-deploy"
+version = "0.1.0"
+dependencies = [
+ "central-package",
+ "serde",
+ "serde_json",
+ "ureq",
+]
+
+[[package]]
 name = "central-funding"
 version = "0.1.0"
 dependencies = [
