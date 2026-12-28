@@ -147,12 +147,13 @@ impl AccountStore {
         Ok(response)
     }
 
-    /// The host of a game without a second host told Central's relay that it has
-    /// no seat for this player in the game Central holds for the match. A host
+    /// The host of a game without a second host told Central's relay whether it
+    /// has this player's seat in the game Central holds for the match. A host
     /// that plays the game seats the player, and one that restarts answers only
-    /// once it has its games back, so the game is gone or over. Its result has
-    /// five minutes left to arrive; then the match ends unrated and both players
-    /// are free (`docs/ranked.md`).
+    /// once it has its games back, so without a seat the game is gone or over.
+    /// Its result has five minutes left to arrive; then the match ends unrated
+    /// and both players are free (`docs/ranked.md`). A seat after all, for
+    /// either player, takes that back.
     ///
     /// Only the host's own word counts: a seat whose proof had run out would
     /// have been refused for that. Nothing happens to it, or to a match with
@@ -160,19 +161,22 @@ impl AccountStore {
     ///
     /// # Errors
     /// Database failures.
-    pub async fn ranked_seat_missing(
+    pub async fn ranked_seat_answered(
         &self,
         session: &Token,
         match_id: api::Id,
+        seated: bool,
     ) -> Result<(), Error> {
         self.db
             .execute_raw(statement(
                 "UPDATE central_identity.ranked_matches m
-                  SET lease_until=LEAST(m.lease_until,clock_timestamp()+interval '5 minutes')
+                  SET lease_until=CASE WHEN $3 THEN m.created_at+interval '12 hours'
+                   ELSE LEAST(m.lease_until,clock_timestamp()+interval '5 minutes') END
                   FROM central_identity.gateway_sids k
                   JOIN central_identity.sessions s ON s.digest=k.session_digest
                   JOIN central_identity.gateways g ON g.origin=k.stream
                   WHERE m.id=$1 AND m.state='playing' AND m.host_id=g.id
+                   AND (NOT $3 OR m.lease_until<m.created_at+interval '12 hours')
                    AND k.session_digest=$2 AND k.purpose='ranked' AND k.ranked_match=m.id
                    AND k.ranked_proof_until>clock_timestamp() AND s.expires_at>clock_timestamp()
                    AND s.account_id IN (m.account_a,m.account_b) AND NOT EXISTS
@@ -180,6 +184,7 @@ impl AccountStore {
                 vec![
                     Uuid::from_bytes(match_id).into(),
                     session.digest().to_vec().into(),
+                    seated.into(),
                 ],
             ))
             .await

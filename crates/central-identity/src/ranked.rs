@@ -38,13 +38,21 @@ impl IdentityService {
         })
     }
 
-    /// The host answered Central's relay that it has no seat for this session's
-    /// player in the game of `match_id` (`AccountStore::ranked_seat_missing`).
+    /// The host answered Central's relay whether it has the seat of this
+    /// session's player in the game of `match_id`
+    /// (`AccountStore::ranked_seat_answered`).
     ///
     /// # Errors
     /// Storage failure.
-    pub async fn ranked_seat_missing(&self, session: &Token, match_id: Id) -> Result<(), Error> {
-        self.store.ranked_seat_missing(session, match_id).await
+    pub async fn ranked_seat_answered(
+        &self,
+        session: &Token,
+        match_id: Id,
+        seated: bool,
+    ) -> Result<(), Error> {
+        self.store
+            .ranked_seat_answered(session, match_id, seated)
+            .await
     }
 
     pub(super) async fn ranked_host(

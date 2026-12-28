@@ -181,9 +181,13 @@ pub(super) async fn pulse(
     let role = super::role(db, &row, host).await?;
     let live = role_live(db, &row, role).await?;
     // A host that awaits the players' approval pulses before it has an engine.
-    // That keeps the place of one that offers the build, and gives one that is
-    // here by its vote no longer than its lease runs.
-    if offers::offered(db, id, host.id).await? || privacy::approves(db, id, host.id).await? {
+    // That keeps the second place for one that offers the build. One that is
+    // here by its vote has its lease to be approved: another may offer the
+    // build. Nobody waits for the lead, and the pause bounds it.
+    if role == Role::Primary
+        || offers::offered(db, id, host.id).await?
+        || privacy::approves(db, id, host.id).await?
+    {
         leases::pulse(db, id, role).await?;
     }
     if role == Role::Primary && !live.standby {

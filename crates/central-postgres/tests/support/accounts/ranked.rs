@@ -188,6 +188,8 @@ async fn game(
             Ok(HostResponse::AiSeats { seats: 0 })
         );
     }
+    // A game that is just over has no seat to come back to. Its result counts.
+    answered(store, tokens[0], matched, false).await;
     let finish = HostRequest::Finish {
         match_id: matched,
         game: id(21),
@@ -540,6 +542,29 @@ async fn available(store: &AccountStore, credential: &Token, alice: &Token, bob:
     );
 }
 
+/// Seconds until the match ends for want of a result.
+async fn left(db: &DatabaseConnection, matched: api::Id) -> i64 {
+    db.query_one_raw(Statement::from_sql_and_values(
+        DbBackend::Postgres,
+        "SELECT extract(epoch FROM lease_until-clock_timestamp())::bigint AS left
+         FROM central_identity.ranked_matches WHERE id=$1",
+        [Uuid::from_bytes(matched).into()],
+    ))
+    .await
+    .unwrap()
+    .unwrap()
+    .try_get("", "left")
+    .unwrap()
+}
+
+/// What the match's one host told the relay about a player's seat.
+async fn answered(store: &AccountStore, seat: &Token, matched: api::Id, seated: bool) {
+    store
+        .ranked_seat_answered(seat, matched, seated)
+        .await
+        .unwrap();
+}
+
 /// A game under way at its one host, each seat with a proof of its own.
 async fn seated(store: &AccountStore, credential: &Token, seats: [&Token; 2]) -> api::Id {
     let matched = play(store, seats, 45).await.match_id;
@@ -602,35 +627,30 @@ async fn missing_seat(
             [Uuid::from_bytes(matched).into()],
         )
     };
-    let left = async |matched| {
-        db.query_one_raw(sql(
-            "SELECT extract(epoch FROM lease_until-clock_timestamp())::bigint AS left
-             FROM central_identity.ranked_matches WHERE id=$1",
-            matched,
-        ))
-        .await
-        .unwrap()
-        .unwrap()
-        .try_get::<i64>("", "left")
-        .unwrap()
-    };
     let matched = seated(store, credential, seats).await;
     // Neither a stranger nor a seat whose proof has run out shortens a match.
     let proof = |ends: &'static str| async move {
         db.execute_raw(sql(ends, matched)).await.unwrap();
     };
-    store
-        .ranked_seat_missing(&Token::generate().unwrap(), matched)
-        .await
-        .unwrap();
+    let stranger = Token::generate().unwrap();
+    answered(store, &stranger, matched, false).await;
     proof("UPDATE central_identity.gateway_sids SET ranked_proof_until=clock_timestamp()-interval '1 second' WHERE ranked_match=$1").await;
-    store.ranked_seat_missing(seats[0], matched).await.unwrap();
-    assert!(left(matched).await > 11 * 3600);
+    answered(store, seats[0], matched, false).await;
+    assert!(left(db, matched).await > 11 * 3600);
     proof("UPDATE central_identity.gateway_sids SET ranked_proof_until=clock_timestamp()+interval '1 minute' WHERE ranked_match=$1").await;
 
+    // The other player's seat takes it back, and says nothing of a game that runs.
+    answered(store, seats[0], matched, false).await;
+    assert!(left(db, matched).await <= 300);
+    answered(store, seats[1], matched, true).await;
+    let whole = left(db, matched).await;
+    assert!(whole > 11 * 3600);
+    answered(store, seats[1], matched, true).await;
+    assert!(left(db, matched).await <= whole);
+
     // One player is enough, and neither can put the end off by asking again.
-    store.ranked_seat_missing(seats[0], matched).await.unwrap();
-    assert!((240..=300).contains(&left(matched).await));
+    answered(store, seats[0], matched, false).await;
+    assert!((240..=300).contains(&left(db, matched).await));
     for seat in seats {
         assert!(matches!(
             queue(store, seat, Request::Status).await.unwrap(),
@@ -638,8 +658,8 @@ async fn missing_seat(
         ));
     }
     db.execute_raw(sql("UPDATE central_identity.ranked_matches SET lease_until=clock_timestamp()+interval '1 minute' WHERE id=$1", matched)).await.unwrap();
-    store.ranked_seat_missing(seats[1], matched).await.unwrap();
-    assert!(left(matched).await <= 60);
+    answered(store, seats[1], matched, false).await;
+    assert!(left(db, matched).await <= 60);
 
     db.execute_raw(sql("UPDATE central_identity.ranked_matches SET lease_until=clock_timestamp()-interval '1 second' WHERE id=$1", matched)).await.unwrap();
     for seat in seats {

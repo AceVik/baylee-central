@@ -202,7 +202,10 @@ fn without_the_game(
     assert_eq!((reclaim(), ending()), (200, false));
     gateway.lose(true);
     assert_eq!((reclaim(), ending()), (403, true));
+    // An answer like that can come from something before the host. A seat takes
+    // it back.
     gateway.lose(false);
+    assert_eq!((reclaim(), ending()), (200, false));
 }
 
 pub(super) fn run(

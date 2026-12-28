@@ -194,7 +194,7 @@ async fn within_the_lease(table: &Table<'_>) {
     let ends = until(table, matched).await;
     let refused = table
         .store
-        .ranked_seat_missing(live.seats[0], matched)
+        .ranked_seat_answered(live.seats[0], matched, false)
         .await;
     assert_eq!((refused, until(table, matched).await), (Ok(()), ends));
     let head = input(table, &live, 177).await;
@@ -310,7 +310,7 @@ async fn without_the_engine(table: &Table<'_>) {
 
 /// The old leader is back by its vote, and its terms change. It pulses while it
 /// waits for the players' approval, as a host does before it has an engine, and
-/// that holds no lease: not in the place it was given, and not in the lead.
+/// that does not hold the place against a host that offers the build.
 async fn without_approval(table: &Table<'_>) {
     let live = open(table, 210).await;
     let matched = live.fence.match_id;
@@ -328,7 +328,13 @@ async fn without_approval(table: &Table<'_>) {
     // The players have the lease's time to approve it.
     approve(table, matched).await;
     work(pulse(table, live.leader, fence).await.unwrap());
-    assert_ne!(leases(table, matched).await.1, given);
+    let held = leases(table, matched).await.1;
+    assert_ne!(held, given);
+    // Nor does it lose the place because the other host waits for approval.
+    super::privacy::terms(table.store, live.witness, "after-update").await;
+    awaiting(table, live.leader, fence, r::Role::Standby).await;
+    assert_ne!(leases(table, matched).await.1, held);
+    approve(table, matched).await;
 
     // They do not a second time. A host that offers the build is asked next.
     super::privacy::terms(table.store, live.leader, "once-more").await;
@@ -350,17 +356,12 @@ async fn without_approval(table: &Table<'_>) {
     let given = leases(table, matched).await;
     awaiting(table, &table.outsider, fence, r::Role::Standby).await;
     assert_ne!(leases(table, matched).await.1, given.1);
-    // The leader is approved. It keeps the lead on its new build meanwhile,
-    // until its own terms change.
+    // A leader on another build whose terms change as well keeps the lead: the
+    // pause is the players' time to approve it, and ends the match without.
     live.witness.ready(table.store, 2, NEXT).await;
+    super::privacy::terms(table.store, live.witness, "once-more").await;
     awaiting(table, live.witness, fence, r::Role::Primary).await;
-    let led = leases(table, matched).await.0;
-    assert_ne!(led, given.0);
-    super::privacy::terms(table.store, live.witness, "after-update").await;
-    awaiting(table, live.witness, fence, r::Role::Primary).await;
-    assert_eq!(leases(table, matched).await.0, led);
-
-    expire(table, matched, Deadline::Leader).await;
+    assert_ne!(leases(table, matched).await.0, given.0);
     assert_eq!(table.status(matched).await.phase, r::Phase::Paused);
     expire(table, matched, Deadline::Recovery).await;
     assert_eq!(table.status(matched).await.phase, r::Phase::Void);

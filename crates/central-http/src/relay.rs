@@ -137,6 +137,22 @@ async fn worker_call(
     }
 }
 
+/// Keep what the host says about a returning player's seat. A gateway passes on
+/// Central's own refusal of a claim as 401, and says 403 when it has no such seat.
+async fn seat_answered(
+    identity: &IdentityService,
+    owner: &Token,
+    match_id: Id,
+    answer: &upstream::ResultBody,
+) -> Result<(), Error> {
+    let seated = match answer {
+        upstream::ResultBody::Seat { .. } => true,
+        upstream::ResultBody::Status(403) => false,
+        _ => return Ok(()),
+    };
+    identity.ranked_seat_answered(owner, match_id, seated).await
+}
+
 impl Relay {
     /// Identify an ordinary relay for shared capacity. A delegated relay must
     /// still have the same model runner it proved before the upstream request.
@@ -224,8 +240,8 @@ impl Relay {
         {
             return Err(Error::Conflict);
         }
-        if reclaims && matches!(result, upstream::ResultBody::Status(403)) {
-            identity.ranked_seat_missing(owner, fence.match_id).await?;
+        if reclaims {
+            seat_answered(identity, owner, fence.match_id, &result).await?;
         }
         let reply = match result {
             upstream::ResultBody::Status(status) => Reply::Http { status, body: None },
