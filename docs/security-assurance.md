@@ -10004,3 +10004,38 @@ A session's thief reads and stops, and is noted in the audit for each change.
 Reads leave no trace, here as on the website.
 
 These passes are by the implementing agent and are not an independent audit.
+
+## The dependency upgrade of 28 December 2026
+
+The sixth run of the weekly dependency task the owner approved on
+26.11.2026 ([the inventory](dependency-proposal/upgrade-2026-12-28.md)).
+
+Design pass. What the upgrade touches: the JPEG decoder of
+`central-picture-codec` (`zune-jpeg` 0.5.19 with checked, fallible
+allocations and a bound on ICC and XMP data; its scaled decoding moves
+behind a feature that stays off; `zune-core` 0.5.6) and seven compatible
+lock updates, one of them (`cipher` 0.5.3, under ChaCha20-Poly1305) in the
+browser module's graph. What must not move stays where it was: OPAQUE's
+generation, the reviewed `central-crypto` manifest (so `rand_chacha` 0.10.1
+and `thiserror` 2.0.26 wait), both `curve25519-dalek` generations that
+`crypto-scope` binds (so 4.1.4 and 5.1.1 wait, although 4.1.4 carries the
+fix of RUSTSEC-2026-0620, in code no stable build compiles), `chrono`
+0.4.45, the Web Push stack at `openssl` 0.10.82 with `aws-lc-sys` 0.41.0,
+and `tokio` 1.54.2, since 1.55.1 is one day old. Invariant for the graph: no
+package, feature or build script that is not already approved enters it.
+
+Implementation pass: the two exact pins by `sed`, then `cargo update
+--precise` for each moved package and nothing else; `approved-packages.json`
+replaces the nine versions and records the approval; `cargo xtask wasm`
+rebuilds the browser module (`0595947f…`), whose glue is unchanged.
+
+Adversarial pass, what was run on the final tree: a diff of every moved
+package's sources between both versions, the policy check, `crypto-scope`,
+`chrono-scope`, `cargo xtask wasm --check`, `cargo audit --deny warnings`
+and `cargo deny check`, and clippy `-D warnings` and the tests of
+`central-picture-codec` (its hostile files among them), `central-crypto`,
+`central-web-crypto` and `central-client`, all with all targets. The full
+gate, `postgres`, `smoke`, the website's build and the browser end-to-end
+suites run in CI on the pull request. What was not done: no source audit of
+the moved packages. These passes are by the implementing agent and are not
+an independent audit.
