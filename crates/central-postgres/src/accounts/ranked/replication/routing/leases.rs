@@ -157,6 +157,9 @@ pub(super) async fn maintain(db: &DatabaseTransaction, row: &QueryResult) -> Res
         let next = offers::replacement(db, id, leader, Some(primary), &build).await?;
         return rotate(db, id, next.as_ref()).await;
     }
+    if let Some(standby) = backup {
+        offers::spend(db, id, standby).await?;
+    }
     let next = offers::replacement(db, id, primary, backup, &build).await?;
     if next.is_some() || backup.is_some() {
         rotate(db, id, next.as_ref()).await

@@ -540,6 +540,120 @@ async fn available(store: &AccountStore, credential: &Token, alice: &Token, bob:
     );
 }
 
+/// The host no longer has the game: it tells a player who comes back that there
+/// is no such seat. Its result has five minutes to arrive, and no more.
+async fn missing_seat(
+    store: &AccountStore,
+    db: &DatabaseConnection,
+    credential: &Token,
+    seats: [&Token; 2],
+) {
+    let sql = |text: &'static str, matched: api::Id| {
+        Statement::from_sql_and_values(
+            DbBackend::Postgres,
+            text,
+            [Uuid::from_bytes(matched).into()],
+        )
+    };
+    let left = async |matched| {
+        db.query_one_raw(sql(
+            "SELECT extract(epoch FROM lease_until-clock_timestamp())::bigint AS left
+             FROM central_identity.ranked_matches WHERE id=$1",
+            matched,
+        ))
+        .await
+        .unwrap()
+        .unwrap()
+        .try_get::<i64>("", "left")
+        .unwrap()
+    };
+    let matched = play(store, seats, 45).await.match_id;
+    for (seat, n) in seats.into_iter().zip(0_u8..) {
+        let grant = store
+            .gateway_grant_scoped(
+                seat,
+                &[ORIGIN],
+                true,
+                central_api::wire::GatewayPurpose::Ranked,
+                id(91 + n),
+                Some(api::replica::Fence {
+                    match_id: matched,
+                    generation: 0,
+                }),
+            )
+            .await
+            .unwrap();
+        let claim = HostRequest::Claim {
+            match_id: matched,
+            account: grant.account,
+            proof: api::SeatProof::from_bytes(grant.sid),
+            deck: [n + 1; 32],
+        };
+        store
+            .ranked_host(Registered(credential), claim)
+            .await
+            .unwrap();
+    }
+    let pool = |card| {
+        vec![api::PoolEntry {
+            card: [card; 32],
+            copies: 60,
+        }]
+    };
+    let start = HostRequest::Start {
+        match_id: matched,
+        game: id(47),
+        pools: [pool(1), pool(2)],
+    };
+    store
+        .ranked_host(Registered(credential), start)
+        .await
+        .unwrap();
+
+    // Neither a stranger nor a seat whose proof has run out shortens a match.
+    let proof = |ends: &'static str| async move {
+        db.execute_raw(sql(ends, matched)).await.unwrap();
+    };
+    store
+        .ranked_seat_missing(&Token::generate().unwrap(), matched)
+        .await
+        .unwrap();
+    proof("UPDATE central_identity.gateway_sids SET ranked_proof_until=clock_timestamp()-interval '1 second' WHERE ranked_match=$1").await;
+    store.ranked_seat_missing(seats[0], matched).await.unwrap();
+    assert!(left(matched).await > 11 * 3600);
+    proof("UPDATE central_identity.gateway_sids SET ranked_proof_until=clock_timestamp()+interval '1 minute' WHERE ranked_match=$1").await;
+
+    // One player is enough, and neither can put the end off by asking again.
+    store.ranked_seat_missing(seats[0], matched).await.unwrap();
+    assert!((240..=300).contains(&left(matched).await));
+    for seat in seats {
+        assert!(matches!(
+            queue(store, seat, Request::Status).await.unwrap(),
+            QueueState::Assigned { .. }
+        ));
+    }
+    db.execute_raw(sql("UPDATE central_identity.ranked_matches SET lease_until=clock_timestamp()+interval '1 minute' WHERE id=$1", matched)).await.unwrap();
+    store.ranked_seat_missing(seats[1], matched).await.unwrap();
+    assert!(left(matched).await <= 60);
+
+    db.execute_raw(sql("UPDATE central_identity.ranked_matches SET lease_until=clock_timestamp()-interval '1 second' WHERE id=$1", matched)).await.unwrap();
+    for seat in seats {
+        assert_eq!(
+            queue(store, seat, Request::Status).await.unwrap(),
+            QueueState::Idle
+        );
+    }
+    let ended = db
+        .query_one_raw(sql(
+            "SELECT state FROM central_identity.ranked_matches WHERE id=$1",
+            matched,
+        ))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(ended.try_get::<String>("", "state").unwrap(), "void");
+}
+
 async fn expiry(
     store: &AccountStore,
     db: &DatabaseConnection,
@@ -597,6 +711,7 @@ async fn expiry(
         queue(store, alice, Request::Status).await.unwrap(),
         QueueState::Idle
     );
+    missing_seat(store, db, credential, [alice, bob]).await;
     let timed = play(store, [alice, bob], 41).await;
     db.execute_raw(Statement::from_sql_and_values(DbBackend::Postgres,
         "UPDATE central_identity.ranked_matches SET lease_until=now()-interval '1 second' WHERE id=$1",

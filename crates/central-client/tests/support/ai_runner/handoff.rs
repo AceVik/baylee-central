@@ -154,6 +154,58 @@ fn accept_terms(http: &Http, participants: [&Session; 3]) {
     }
 }
 
+/// The host answers that it has no seat in the game. The player learns just
+/// that, and the match has five minutes left for a result.
+fn without_the_game(
+    http: &Http,
+    player: &Session,
+    (fence, game): (Fence, api::Id),
+    admitted: &Secret,
+    gateway: &gateway::Gateway,
+    runtime: &Runtime,
+    db: &DatabaseConnection,
+) {
+    let matched = || vec![Uuid::from_bytes(fence.match_id).into()];
+    operated(
+        runtime,
+        db,
+        "UPDATE central_identity.ranked_matches SET lease_until=clock_timestamp()+interval '12 hours' WHERE id=$1",
+        matched(),
+    );
+    let ending = || {
+        runtime
+            .block_on(db.query_one_raw(Statement::from_sql_and_values(
+                DbBackend::Postgres,
+                "SELECT lease_until<=clock_timestamp()+interval '5 minutes' AS ending
+                 FROM central_identity.ranked_matches WHERE id=$1",
+                matched(),
+            )))
+            .unwrap()
+            .unwrap()
+            .try_get::<bool>("", "ending")
+            .unwrap()
+    };
+    let reclaim = || {
+        let call = Call::Reclaim {
+            game,
+            bearer: admitted.clone(),
+        };
+        let SeatResponse::Relayed {
+            reply: Reply::Http { status, .. },
+        } = player
+            .replica(http, SeatRequest::Relay { fence, call })
+            .unwrap()
+        else {
+            panic!("the host's own answer")
+        };
+        status
+    };
+    assert_eq!((reclaim(), ending()), (200, false));
+    gateway.lose(true);
+    assert_eq!((reclaim(), ending()), (403, true));
+    gateway.lose(false);
+}
+
 pub(super) fn run(
     http: &Http,
     desk: &Desk<'_>,
@@ -205,6 +257,15 @@ pub(super) fn run(
             "seat_token",
         )
     };
+    without_the_game(
+        http,
+        &model,
+        (fence, game),
+        &admitted,
+        &gateway,
+        runtime,
+        db,
+    );
     let scoped = seat();
     let wrong = Fence {
         generation: 1,

@@ -1,7 +1,7 @@
 //! Public ladders, session-owned matchmaking and verified host operations.
 use super::{Error, IdentityService, Response, Surface, Token};
 use central_api::{
-    ranked::{HostRequest, Request, replica::SeatRequest},
+    ranked::{HostRequest, Id, Request, replica::SeatRequest},
     wire,
 };
 
@@ -36,6 +36,15 @@ impl IdentityService {
         Ok(Response::Ranked {
             response: self.store.ranked(session, request).await?,
         })
+    }
+
+    /// The host answered Central's relay that it has no seat for this session's
+    /// player in the game of `match_id` (`AccountStore::ranked_seat_missing`).
+    ///
+    /// # Errors
+    /// Storage failure.
+    pub async fn ranked_seat_missing(&self, session: &Token, match_id: Id) -> Result<(), Error> {
+        self.store.ranked_seat_missing(session, match_id).await
     }
 
     pub(super) async fn ranked_host(

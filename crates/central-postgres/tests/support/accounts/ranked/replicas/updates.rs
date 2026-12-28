@@ -68,6 +68,38 @@ async fn place(table: &Table<'_>, matched: api::Id) -> (Option<Uuid>, Option<Str
     )
 }
 
+/// When the leader's lease ends, and the other host's.
+async fn leases(table: &Table<'_>, matched: api::Id) -> (String, Option<String>) {
+    let row = table
+        .db
+        .query_one_raw(Statement::from_sql_and_values(
+            DbBackend::Postgres,
+            "SELECT primary_until::text,standby_until::text FROM central_identity.ranked_replicas WHERE match_id=$1",
+            [Uuid::from_bytes(matched).into()],
+        ))
+        .await
+        .unwrap()
+        .unwrap();
+    (
+        row.try_get("", "primary_until").unwrap(),
+        row.try_get("", "standby_until").unwrap(),
+    )
+}
+
+/// The host is told that it waits for the players, and nothing of the match.
+async fn awaiting(table: &Table<'_>, node: &Node, fence: r::Fence, role: r::Role) {
+    assert_eq!(
+        pulse(table, node, fence).await.unwrap(),
+        r::HostResponse::AwaitingConsent { fence, role }
+    );
+}
+
+async fn approve(table: &Table<'_>, matched: api::Id) {
+    for (_, player) in table.seats {
+        super::privacy::approve_all(table.store, player, matched).await;
+    }
+}
+
 /// A pair on the old build, led by `second`. No other host has room.
 async fn pair(table: &Table<'_>) {
     table.sibling.ready(table.store, 0, BUILD).await;
@@ -201,7 +233,8 @@ async fn after_the_lease(table: &Table<'_>) {
 }
 
 /// The leader returns without the match's engine. It never pulses, so its
-/// place falls empty again, and the first deadline of the pause stands.
+/// place falls empty again and stays so: its vote is used up. The first
+/// deadline of the pause stands.
 async fn without_the_engine(table: &Table<'_>) {
     let live = open(table, 190).await;
     let matched = live.fence.match_id;
@@ -222,9 +255,12 @@ async fn without_the_engine(table: &Table<'_>) {
         pulse(table, live.leader, alone.fence).await.is_err(),
         "a host that is out does not pulse itself back in"
     );
+    // It still offers. Another try would cost the leader its term each time.
+    let undisturbed = work(pulse(table, live.witness, alone.fence).await.unwrap());
+    assert_eq!(undisturbed.fence, alone.fence);
+    assert_eq!(place(table, matched).await, (None, deadline.clone()));
 
-    // A host that offers the build goes before one that only played here, even
-    // before one that offers none.
+    // A host that offers the build is asked at any time.
     bare(table, live.leader, 2).await;
     table.outsider.ready(table.store, 2, BUILD).await;
     let r::HostResponse::AwaitingConsent { fence, .. } =
@@ -241,12 +277,114 @@ async fn without_the_engine(table: &Table<'_>) {
     table.outsider.ready(table.store, 2, NEXT).await;
     assert!(pulse(table, &table.outsider, fence).await.is_err());
     pulse(table, live.witness, fence).await.unwrap();
-    assert_eq!(place(table, matched).await, (returned, deadline));
+    assert_eq!(place(table, matched).await, (None, deadline));
 
     expire(table, matched, Deadline::Recovery).await;
     assert_eq!(table.status(matched).await.phase, r::Phase::Void);
     assert_eq!(table.receipt_count(matched).await, 0);
     table.outsider.ready(table.store, 0, BUILD).await;
+}
+
+/// The old leader is back by its vote, and its terms change. It pulses while it
+/// waits for the players' approval, as a host does before it has an engine, and
+/// that holds no lease: not in the place it was given, and not in the lead.
+async fn without_approval(table: &Table<'_>) {
+    let live = open(table, 210).await;
+    let matched = live.fence.match_id;
+    live.leader.ready(table.store, 2, NEXT).await;
+    expire(table, matched, Deadline::Leader).await;
+    let status = table.status(matched).await;
+    let fence = work(pulse(table, live.witness, status.fence).await.unwrap()).fence;
+    let returned = Some(Uuid::from_bytes(live.leader.id));
+    assert_eq!(place(table, matched).await.0, returned);
+
+    super::privacy::terms(table.store, live.leader, "with the update").await;
+    let given = leases(table, matched).await.1;
+    awaiting(table, live.leader, fence, r::Role::Standby).await;
+    assert_eq!(leases(table, matched).await.1, given);
+    // The players have the lease's time to approve it.
+    approve(table, matched).await;
+    work(pulse(table, live.leader, fence).await.unwrap());
+    assert_ne!(leases(table, matched).await.1, given);
+
+    // They do not a second time. A host that offers the build is asked next.
+    super::privacy::terms(table.store, live.leader, "once more").await;
+    awaiting(table, live.leader, fence, r::Role::Standby).await;
+    expire(table, matched, Deadline::Standby).await;
+    table.outsider.ready(table.store, 2, BUILD).await;
+    let r::HostResponse::AwaitingConsent { fence, role } =
+        pulse(table, live.witness, fence).await.unwrap()
+    else {
+        panic!("a new operator needs both players' approval")
+    };
+    assert_eq!(role, r::Role::Primary);
+    assert_eq!(
+        place(table, matched).await.0,
+        Some(Uuid::from_bytes(table.outsider.id))
+    );
+
+    // The new host waits for its approval and offers the build: it keeps its place.
+    let given = leases(table, matched).await;
+    awaiting(table, &table.outsider, fence, r::Role::Standby).await;
+    assert_ne!(leases(table, matched).await.1, given.1);
+    // The leader is approved. It keeps the lead on its new build meanwhile,
+    // until its own terms change.
+    live.witness.ready(table.store, 2, NEXT).await;
+    awaiting(table, live.witness, fence, r::Role::Primary).await;
+    let led = leases(table, matched).await.0;
+    assert_ne!(led, given.0);
+    super::privacy::terms(table.store, live.witness, "with the update").await;
+    awaiting(table, live.witness, fence, r::Role::Primary).await;
+    assert_eq!(leases(table, matched).await.0, led);
+
+    expire(table, matched, Deadline::Leader).await;
+    assert_eq!(table.status(matched).await.phase, r::Phase::Paused);
+    expire(table, matched, Deadline::Recovery).await;
+    assert_eq!(table.status(matched).await.phase, r::Phase::Void);
+    assert_eq!(table.receipt_count(matched).await, 0);
+    table.outsider.ready(table.store, 0, BUILD).await;
+}
+
+/// The old leader loses its grant, gets a new one and returns on another build.
+/// Its vote has it asked, and the players decide about it as about a new host.
+async fn granted_again(table: &Table<'_>) {
+    let live = open(table, 220).await;
+    let matched = live.fence.match_id;
+    let head = input(table, &live, 223).await;
+    live.leader.ready(table.store, 0, BUILD).await;
+    expire(table, matched, Deadline::Leader).await;
+    let status = table.status(matched).await;
+    assert_eq!(status.host_id, live.witness.id);
+
+    for granted in [false, true] {
+        super::super::verify(table.db, live.leader.id, granted).await;
+    }
+    live.leader.ready(table.store, 2, NEXT).await;
+    assert!(pulse(table, live.leader, live.fence).await.is_err());
+    let r::HostResponse::AwaitingConsent { fence, .. } =
+        pulse(table, live.witness, status.fence).await.unwrap()
+    else {
+        panic!("a new grant needs both players' approval")
+    };
+    assert_eq!(
+        place(table, matched).await.0,
+        Some(Uuid::from_bytes(live.leader.id))
+    );
+    super::privacy::private(table, live.leader, fence, r::Role::Standby).await;
+    let given = leases(table, matched).await.1;
+    awaiting(table, live.leader, fence, r::Role::Standby).await;
+    assert_eq!(leases(table, matched).await.1, given);
+
+    approve(table, matched).await;
+    let back = work(pulse(table, live.leader, fence).await.unwrap());
+    assert_eq!((back.role, back.compatibility), (r::Role::Standby, BUILD));
+    let agree = attestation(fence, live.opening, 5, None);
+    live.leader.host(table.store, agree.clone()).await.unwrap();
+    assert_eq!(table.status(matched).await.phase, r::Phase::Paused);
+    live.witness.host(table.store, agree).await.unwrap();
+    assert_eq!(table.status(matched).await.phase, r::Phase::Playing);
+    admitted(table, &live, fence, live.witness, 225).await;
+    settle(table, &live, [live.witness, live.leader], fence, head).await;
 }
 
 /// New matches pair on the new build at once. One that has no game yet has
@@ -276,7 +414,9 @@ async fn before_the_game(table: &Table<'_>) {
 pub(super) async fn run(table: &Table<'_>) {
     before_the_game(table).await;
     without_the_engine(table).await;
+    without_approval(table).await;
     within_the_lease(table).await;
     after_the_lease(table).await;
+    granted_again(table).await;
     pair(table).await;
 }

@@ -205,6 +205,8 @@ impl Relay {
         } else {
             None
         };
+        // The vault let it through only for the game Central holds for the match.
+        let reclaims = matches!(call, Call::Reclaim { .. });
         let request = upstream::prepare(call, fence, before.game, admission.as_ref())?;
         let development = self.development;
         let origin = before.origin.clone();
@@ -221,6 +223,9 @@ impl Relay {
             || before.game.is_some() && before.game != after.game
         {
             return Err(Error::Conflict);
+        }
+        if reclaims && matches!(result, upstream::ResultBody::Status(403)) {
+            identity.ranked_seat_missing(owner, fence.match_id).await?;
         }
         let reply = match result {
             upstream::ResultBody::Status(status) => Reply::Http { status, body: None },

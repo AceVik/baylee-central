@@ -143,6 +143,21 @@ pub(in crate::accounts) async fn consented(
     Ok(selection.active() && selection.approved_operator(host))
 }
 
+/// Whether both players' approval of this one host stands, whatever the host
+/// of the other place still waits for.
+pub(super) async fn approves(
+    db: &DatabaseTransaction,
+    id: Uuid,
+    host: Uuid,
+) -> Result<bool, Error> {
+    let selection = review(db, id).await?;
+    Ok(selection.active()
+        && selection
+            .recipients
+            .iter()
+            .any(|r| r.host.host_id == host.into_bytes() && r.ready()))
+}
+
 pub(super) async fn consented_for_replay(
     db: &DatabaseTransaction,
     id: Uuid,

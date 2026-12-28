@@ -19,6 +19,7 @@ pub(super) struct Gateway {
     pub origin: String,
     stop: Arc<AtomicBool>,
     sockets: Arc<AtomicUsize>,
+    lost: Arc<AtomicBool>,
     job: Option<thread::JoinHandle<()>>,
 }
 
@@ -31,6 +32,8 @@ impl Gateway {
         let sockets = Arc::new(AtomicUsize::new(0));
         let running = Arc::clone(&stop);
         let opened = Arc::clone(&sockets);
+        let lost = Arc::new(AtomicBool::new(false));
+        let gone = Arc::clone(&lost);
         let job = thread::spawn(move || {
             let bearer = Token::generate().unwrap().hex();
             let seat = Token::generate().unwrap().hex();
@@ -40,7 +43,8 @@ impl Gateway {
                 match listener.accept() {
                     Ok((socket, peer)) => {
                         assert!(peer.ip().is_loopback());
-                        if let Some(client) = answer(socket, &bearer, &seat, &ticket, &opened) {
+                        let seat = (!gone.load(Ordering::Acquire)).then_some(seat.as_str());
+                        if let Some(client) = answer(socket, &bearer, seat, &ticket, &opened) {
                             assert!(parked.replace(client).is_none());
                         }
                     }
@@ -55,8 +59,13 @@ impl Gateway {
             origin,
             stop,
             sockets,
+            lost,
             job: Some(job),
         }
+    }
+    /// Whether the host has lost the game, so that it has no seat in it.
+    pub fn lose(&self, lost: bool) {
+        self.lost.store(lost, Ordering::Release);
     }
     pub fn sockets(&self) -> usize {
         self.sockets.load(Ordering::Acquire)
@@ -78,7 +87,7 @@ impl Drop for Gateway {
 fn answer(
     mut socket: TcpStream,
     bearer: &str,
-    seat: &str,
+    seat: Option<&str>,
     ticket: &str,
     sockets: &AtomicUsize,
 ) -> Option<TcpStream> {
@@ -119,10 +128,18 @@ fn answer(
         serde_json::json!({"token":bearer,"renew_in":60})
     } else if line.starts_with("POST /ranked/") {
         assert!(authorized(bearer));
+        let Some(seat) = seat else {
+            write!(
+                socket,
+                "HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+            )
+            .unwrap();
+            return None;
+        };
         let received: serde_json::Value = serde_json::from_slice(&body).unwrap();
         serde_json::json!({"game_id":received["game"],"seat":0,"seat_token":seat})
     } else if line.starts_with("POST /ws-ticket ") {
-        assert!(authorized(seat));
+        assert!(seat.is_some_and(authorized));
         serde_json::json!({"ticket":ticket,"expires_in":15})
     } else {
         assert!(

@@ -190,6 +190,36 @@ pub(in crate::accounts::ranked) async fn allocate_single(
     .transpose()
 }
 
+/// Whether the host offers this match's build now.
+pub(super) async fn offered(db: &DatabaseTransaction, id: Uuid, host: Uuid) -> Result<bool, Error> {
+    Ok(db
+        .query_one_raw(statement(
+            "SELECT 1 FROM central_identity.ranked_replicas r JOIN central_identity.ranked_hosts h
+              ON h.compatibility=r.compatibility WHERE r.match_id=$1 AND h.host_id=$2",
+            vec![id.into(), host.into()],
+        ))
+        .await
+        .map_err(unavailable)?
+        .is_some())
+}
+
+/// Takes the votes of a standby that lost its place without one in this term.
+/// A vote seats an updated host once: it votes again when it has the engine,
+/// and one that has not is not tried a second time, for each try costs the
+/// leader a new term. Older terms' votes are read for nothing else.
+pub(super) async fn spend(db: &DatabaseTransaction, id: Uuid, host: Uuid) -> Result<(), Error> {
+    db.execute_raw(statement(
+        "DELETE FROM central_identity.ranked_witnesses w WHERE w.match_id=$1 AND w.host_id=$2
+          AND NOT EXISTS (SELECT 1 FROM central_identity.ranked_replicas r
+            JOIN central_identity.ranked_witnesses now ON now.match_id=r.match_id
+             AND now.generation=r.generation AND now.host_id=$2 WHERE r.match_id=$1)",
+        vec![id.into(), host.into()],
+    ))
+    .await
+    .map_err(unavailable)?;
+    Ok(())
+}
+
 /// Whether the host has voted in this match, so that it has run its build.
 async fn voted(db: &DatabaseTransaction, id: Uuid, host: Uuid) -> Result<bool, Error> {
     Ok(db
@@ -204,9 +234,9 @@ async fn voted(db: &DatabaseTransaction, id: Uuid, host: Uuid) -> Result<bool, E
 
 /// The host for the empty place beside `primary`: one that offers the match's
 /// build, else one that has voted in this very match and may have been updated
-/// since. Either has another owner than the primary and needs both players'
-/// consent. One that cannot run the build after all does not pulse, and its
-/// place is empty again when its lease ends.
+/// since, tried once for its vote ([`spend`]). Either has another owner than
+/// the primary and needs both players' consent. One that cannot run the build
+/// after all does not pulse, and its place is empty again when its lease ends.
 pub(super) async fn replacement(
     db: &DatabaseTransaction,
     id: Uuid,

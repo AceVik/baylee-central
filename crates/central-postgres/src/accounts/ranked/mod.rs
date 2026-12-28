@@ -1,7 +1,7 @@
 //! Central's 1v1 reservation ledger. Queue admission and routing never accept a player identity
 //! or a host location from a player. The verified host alone freezes the engine game and result.
 
-use super::{AccountStore, Error, Session, statement, uuid};
+use super::{AccountStore, Error, Session, Token, statement, uuid};
 use central_api::ranked as api;
 use sea_orm::{ConnectionTrait, DatabaseTransaction, QueryResult, TransactionTrait, prelude::Uuid};
 
@@ -145,6 +145,46 @@ impl AccountStore {
         };
         db.commit().await.map_err(unavailable)?;
         Ok(response)
+    }
+
+    /// The host of a game without a second host told Central's relay that it has
+    /// no seat for this player in the game Central holds for the match. A host
+    /// that plays the game seats the player, and one that restarts answers only
+    /// once it has its games back, so the game is gone or over. Its result has
+    /// five minutes left to arrive; then the match ends unrated and both players
+    /// are free (`docs/ranked.md`).
+    ///
+    /// Only the host's own word counts: a seat whose proof had run out would
+    /// have been refused for that. Nothing happens to it, or to a match with
+    /// two hosts, whose leases decide.
+    ///
+    /// # Errors
+    /// Database failures.
+    pub async fn ranked_seat_missing(
+        &self,
+        session: &Token,
+        match_id: api::Id,
+    ) -> Result<(), Error> {
+        self.db
+            .execute_raw(statement(
+                "UPDATE central_identity.ranked_matches m
+                  SET lease_until=LEAST(m.lease_until,clock_timestamp()+interval '5 minutes')
+                  FROM central_identity.gateway_sids k
+                  JOIN central_identity.sessions s ON s.digest=k.session_digest
+                  JOIN central_identity.gateways g ON g.origin=k.stream
+                  WHERE m.id=$1 AND m.state='playing' AND m.host_id=g.id
+                   AND k.session_digest=$2 AND k.purpose='ranked' AND k.ranked_match=m.id
+                   AND k.ranked_proof_until>clock_timestamp() AND s.expires_at>clock_timestamp()
+                   AND s.account_id IN (m.account_a,m.account_b) AND NOT EXISTS
+                    (SELECT 1 FROM central_identity.ranked_replicas r WHERE r.match_id=m.id)",
+                vec![
+                    Uuid::from_bytes(match_id).into(),
+                    session.digest().to_vec().into(),
+                ],
+            ))
+            .await
+            .map_err(unavailable)?;
+        Ok(())
     }
 
     /// Operate an assigned game as the configured official bridge or a registered host.
