@@ -11,6 +11,7 @@ A ranked duel has two independently authenticated players. Each stays connected 
 | Accepted decision | The match's durable head advances once, for the expected position and a stable command ID. An exact retransmission identifies the original acceptance. |
 | Handover | Promotion requires a caught-up assigned standby. The old generation cannot append, report a result or void the promoted match. Revoking and regranting host verification cannot revive a stale assignment. |
 | Terminal position | A replicated result uses the committed position and independently reported terminal evidence. Disagreement or a missing required report leaves Elo unchanged. |
+| Updated host | The offered build pairs new matches. In a running one a host keeps or regains its place by the build it offers or by its own vote in this match, never by the game alone. |
 | Privacy | Private setup and decisions stay out of the public board, player profile, queue status and diagnostics. The host journal is accessible only to eligible assigned hosts. |
 
 Central presents the primary and any standby by canonical origin. Each participant
@@ -61,3 +62,20 @@ The PostgreSQL fixture uses migrated synthetic accounts under the deployed runti
 On Linux, `cargo xtask postgres` passed against a newly migrated PostgreSQL 18.6 instance using separate migrator and restricted runtime roles. The native HTTP suite took 133.73 seconds, the full store suite 69.79 seconds and the two additional native suites 2.13 and 2.18 seconds. The fixture removed its container and listener. A separate macOS run of `cargo xtask postgres --store-only` passed in 87.03 seconds.
 
 The store suite checked selection across incompatible builds and shared owners, participant-only handles, two-seat operator consent, stale and foreign proofs, an independently ordered clock outcome, exact retries and atomic rollback. Recovery cases included an uncertified standby, promotion with a pending decision, a new operator's changed terms, consent refusal, old verification epochs, divergent evidence, and terminal private-data erasure. After erasure, both seat receipts and the certified terminal position remained readable. The HTTP tests checked the actual issuer and signature, pseudonyms across operators and successive matches, claim retries, and refusal of public credential export.
+
+## A host that comes back updated (27 December 2026)
+
+Design pass. A host's advertised build is its own word, and so is its pulse; Central sees no engine. The advertised build therefore guards against a mistake, never against a dishonest host, which could go on offering the old one. It stays the only thing that pairs new matches. For a match under way it gives way to what the host did in it. What must hold ([ranked](ranked.md#a-host-that-comes-back-updated)):
+
+- no host votes in a match unless it offered the match's build when it cast its first vote there;
+- both places always belong to two owners, a returning host's too;
+- a returning host brings no authority with it: the generation it led is over, so its reads, pulses, votes, results and voids of that term are refused, and it comes back as the standby, with both players' consent for its present terms;
+- a replicated match whose host lost the engine goes as after a crash: without pulses in 45 seconds the place is empty, and no return, refusal or replacement moves the pause's five-minute deadline. Only an agreed position clears it;
+- a single-host match rests on its one host's word, as it always did: the host voids what it cannot carry on;
+- a new verification epoch and five minutes of silence still end every role and every single-host match.
+
+Implementation pass. `KEEPS_PLACE` is the one condition: the build offered now equals the match's, or a row in `ranked_witnesses` names this host for this match. The role check, the lease health, the work list and a seat's admission use it. That a match has its game is not enough: a host that awaits consent pulses to hold its reservation before it has an engine, and could keep a place that it cannot fill. A vote needs consent, the opening and the build, so it is the stronger sign and costs no more to read. The rows live as long as the match does. `replacement` keeps its owner, exclusion, capacity, verification and freshness conditions for both kinds of candidate, orders those that offer the build first, and asks again under the host's lock. `Ready` resets a host's continuity for a new epoch or silence alone. No message, column, grant or migration changes.
+
+Adversarial pass. The store suite runs against PostgreSQL 18 under the runtime role. Both hosts of a running match offer no engine and then another build, keep their roles, admit both seats and settle with two receipts. A leader that lost its lease is refused everything in its old term, is let in again as the standby on another build, and has to agree on the opening afresh. A host of the leader's owner is not let in even with a vote on record, nor is one that offers another build and never voted. A host without the engine loses the place, cannot pulse itself back and leaves the deadline where it was; one that offers the build goes before it, and loses the place at once when it changes its build before its first vote. A match without a game loses a host that changes its build. A single-host match survives both offers and takes its result, and ends after five minutes of silence.
+
+These passes are by the implementing agent and are not an independent audit.

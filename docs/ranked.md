@@ -298,6 +298,17 @@ Central prefers a pair of recently available verified gateways with the same rul
 
 Each participant reviews the selected operators and their current terms before releasing private game information to them. Central issues a separate player alias for each match and each operator. Admission tokens for a ranked game contain that alias, their intended audience and match binding. The two assigned players can view each other's published handles through their authenticated Central sessions. The gateway's replay material contains both decks, the random opening and private decisions. This requires trusting every operator the participants approve with that material.
 
+### A host that comes back updated
+
+The build a host offers decides which **new** matches it gets. It says nothing about those it runs:
+
+- A match with a game goes on when its host returns within its lease (45 seconds, replicated) or within five minutes (single host), whatever build it offers by then. It takes a gateway that still runs the match's own engine beside the new one. New matches are paired on the new build at once.
+- In a replicated match this holds for a host that has voted in the match, and so has run its build. One that has not voted yet has to offer the build.
+- After a lost lease the other host leads. The empty place goes to a verified host that offers the match's build, or else to one that has voted in this very match. The owner rule, both players' consent and the fresh vote of a new generation apply to either.
+- A host without the engine does not pulse for the game. Its place is empty again when the lease ends, and the five minutes of the pause run on from their first beginning.
+- A replicated match without a game keeps to the build it was given for.
+- A new verification, or five minutes of silence, ends what the host ran, as before. A host voids a single-host match that it cannot carry on.
+
 ### A deck at the table
 
 **Off by default.** Central serves this only where the operator set

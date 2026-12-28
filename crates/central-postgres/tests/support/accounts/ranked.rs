@@ -176,6 +176,18 @@ async fn game(
     assert_eq!(operated(bad).await.unwrap_err(), Error::Rejected);
     assert_eq!(operated(start.clone()).await.unwrap(), HostResponse::Done);
     assert_eq!(operated(start.clone()).await.unwrap(), HostResponse::Done);
+    // The host restarts on another build: first without an engine, then with its new one.
+    for offer in [HostRequest::Ready { capacity: 1 }, offering(1, [10; 32])] {
+        operated(offer).await.unwrap();
+        assert!(matches!(
+            queue(store, tokens[0], Request::Status).await.unwrap(),
+            QueueState::Assigned { .. }
+        ));
+        assert_eq!(
+            operated(HostRequest::AiSeats { match_id: matched }).await,
+            Ok(HostResponse::AiSeats { seats: 0 })
+        );
+    }
     let finish = HostRequest::Finish {
         match_id: matched,
         game: id(21),
@@ -447,10 +459,14 @@ async fn admission(store: &AccountStore, alice: &Token, bob: &Token) {
 }
 
 fn ready(capacity: u8) -> HostRequest {
+    offering(capacity, [9; 32])
+}
+
+fn offering(capacity: u8, compatibility: api::replica::Digest) -> HostRequest {
     HostRequest::Replicate {
         request: api::replica::HostRequest::Ready {
             capacity,
-            compatibility: [9; 32],
+            compatibility,
         },
     }
 }
@@ -551,6 +567,31 @@ async fn expiry(
             .await
             .unwrap_err(),
         Error::Rejected
+    );
+    assert_eq!(
+        queue(store, alice, Request::Status).await.unwrap(),
+        QueueState::Idle
+    );
+    // Five minutes of silence end what a host ran, whatever build it returns with.
+    let silent = play(store, [alice, bob], 43).await;
+    db.execute_raw(Statement::from_sql_and_values(DbBackend::Postgres,
+        "UPDATE central_identity.ranked_hosts SET seen_at=clock_timestamp()-interval '5 minutes' WHERE host_id=$1",
+        vec![Uuid::from_bytes(host).into()])).await.unwrap();
+    store
+        .ranked_host(Registered(credential), ready(1))
+        .await
+        .unwrap();
+    assert_eq!(
+        store
+            .ranked_host(
+                Registered(credential),
+                HostRequest::AiSeats {
+                    match_id: silent.match_id
+                }
+            )
+            .await
+            .unwrap_err(),
+        Error::Conflict
     );
     assert_eq!(
         queue(store, alice, Request::Status).await.unwrap(),

@@ -41,6 +41,11 @@ pub(super) async fn expire(db: &DatabaseTransaction, account: Uuid) -> Result<()
     Ok(())
 }
 
+/// A host's offer. `compatibility` decides what new matches it gets and says
+/// nothing about those it runs: a host that comes back updated carries its
+/// matches on and takes new ones on its new build at once. A new grant, or
+/// five minutes of silence, ends its single-host matches and its roles.
+/// What a host cannot carry on it has to void itself.
 pub(super) async fn ready(
     db: &DatabaseTransaction,
     host: &Host,
@@ -53,7 +58,7 @@ pub(super) async fn ready(
     db.execute_raw(statement(
         "INSERT INTO central_identity.ranked_hosts AS h(host_id,ranked_epoch,capacity,compatibility) VALUES ($1,$2,$3,$4)
          ON CONFLICT(host_id) DO UPDATE SET capacity=EXCLUDED.capacity,ranked_epoch=EXCLUDED.ranked_epoch,compatibility=EXCLUDED.compatibility,
-          continuity_since=CASE WHEN h.ranked_epoch<>EXCLUDED.ranked_epoch OR h.compatibility IS DISTINCT FROM EXCLUDED.compatibility OR
+          continuity_since=CASE WHEN h.ranked_epoch<>EXCLUDED.ranked_epoch OR
             h.seen_at<=pg_catalog.clock_timestamp()-interval '5 minutes' THEN EXCLUDED.seen_at ELSE h.continuity_since END,
           seen_at=EXCLUDED.seen_at",
         vec![host.id.into(),host.epoch.into(),i16::from(capacity).into(),compatibility.map(|c|c.to_vec()).into()]

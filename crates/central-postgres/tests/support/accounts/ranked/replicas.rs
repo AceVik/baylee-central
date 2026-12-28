@@ -13,6 +13,7 @@ mod game;
 mod participants;
 pub(super) mod privacy;
 mod recovery;
+mod updates;
 const BUILD: r::Digest = [0xa1; 32];
 
 struct Node {
@@ -194,6 +195,7 @@ async fn exercise(table: &Table<'_>) {
     agreement::run(table).await;
     clocks::run(table).await;
     recovery::run(table).await;
+    updates::run(table).await;
 }
 
 pub(super) async fn run(

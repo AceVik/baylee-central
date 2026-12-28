@@ -28,6 +28,16 @@ const MATCH: &str = "SELECT m.id,m.account_a,m.account_b,m.commitment_a,m.commit
  FROM central_identity.ranked_matches m JOIN central_identity.ranked_replicas r ON r.match_id=m.id
  WHERE m.id=$1 FOR UPDATE OF r";
 
+/// Whether host `h` may act for replica `r` with the build it offers now.
+/// One that has voted in this match had the match's build when it did, so an
+/// update since then costs it nothing: with a game its pulses come from the
+/// attached engine of exactly that build, and without them its lease ends.
+/// One that has not voted must offer the build. The game alone is no such
+/// sign: a host that awaits consent pulses before it has an engine, and could
+/// hold a place that it cannot fill.
+pub(in crate::accounts) const KEEPS_PLACE: &str = "(h.compatibility=r.compatibility OR EXISTS
+ (SELECT 1 FROM central_identity.ranked_witnesses w WHERE w.match_id=r.match_id AND w.host_id=h.host_id))";
+
 async fn exists(db: &DatabaseTransaction, sql: &str, id: Uuid) -> Result<bool, Error> {
     Ok(db
         .query_one_raw(statement(sql, vec![id.into()]))
@@ -108,7 +118,8 @@ fn fenced(row: &QueryResult, fence: rpc::Fence) -> Result<(), Error> {
 }
 
 /// The caller's credential and grant are locked by the outer transaction.
-/// A role is bound to a specific grant epoch and compatible offer.
+/// A role is bound to a specific grant epoch and to a host that offers the
+/// match's build or has voted in the match ([`KEEPS_PLACE`]).
 async fn role(
     db: &DatabaseTransaction,
     row: &QueryResult,
@@ -125,10 +136,10 @@ async fn role(
     } else {
         return Err(Error::Rejected);
     };
-    if db.query_one_raw(statement("SELECT host_id FROM central_identity.ranked_hosts h JOIN central_identity.ranked_replicas r ON r.match_id=$4
-        WHERE h.host_id=$1 AND h.ranked_epoch=$2 AND h.compatibility=$3 AND h.seen_at>clock_timestamp()-interval '90 seconds'
-         AND h.continuity_since<=(CASE WHEN $5 THEN r.primary_until ELSE r.standby_until END)-interval '45 seconds'",
-        vec![host.id.into(),host.epoch.into(),digest(row,"compatibility")?.to_vec().into(),column::<Uuid>(row,"id")?.into(),(role==rpc::Role::Primary).into()]))
+    if db.query_one_raw(statement(&format!("SELECT h.host_id FROM central_identity.ranked_hosts h JOIN central_identity.ranked_replicas r ON r.match_id=$3
+        WHERE h.host_id=$1 AND h.ranked_epoch=$2 AND {KEEPS_PLACE} AND h.seen_at>clock_timestamp()-interval '90 seconds'
+         AND h.continuity_since<=(CASE WHEN $4 THEN r.primary_until ELSE r.standby_until END)-interval '45 seconds'"),
+        vec![host.id.into(),host.epoch.into(),column::<Uuid>(row,"id")?.into(),(role==rpc::Role::Primary).into()]))
         .await.map_err(unavailable)?.is_none(){return Err(Error::Rejected)}
     Ok(role)
 }

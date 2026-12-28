@@ -4,6 +4,7 @@ use super::super::{
     host::{self, Host},
     privacy, statement, unavailable,
 };
+use super::KEEPS_PLACE;
 use api::replica::{Digest, Fence, HostResponse, Phase, Role, Work};
 use sea_orm::{ConnectionTrait, DatabaseTransaction, QueryResult, prelude::Uuid};
 
@@ -90,11 +91,11 @@ async fn assignment(
 pub(super) async fn work(db: &DatabaseTransaction, host: &Host) -> Result<HostResponse, Error> {
     // One bounded read locks only idle matches. Gameplay keeps priority, and
     // subsequent polls can discover a skipped slot after its command commits.
-    let rows=db.query_all_raw(statement("SELECT m.id,m.game_id,m.format,m.account_a,m.account_b,
+    let rows=db.query_all_raw(statement(&format!("SELECT m.id,m.game_id,m.format,m.account_a,m.account_b,
        m.commitment_a,m.commitment_b,r.generation,r.compatibility,r.seed,r.phase,r.position,r.head_digest,
        m.host_id=$1 AS leader FROM central_identity.ranked_matches m
        JOIN central_identity.ranked_replicas r ON r.match_id=m.id
-       JOIN central_identity.ranked_hosts h ON h.host_id=$1 AND h.ranked_epoch=$2 AND h.compatibility=r.compatibility
+       JOIN central_identity.ranked_hosts h ON h.host_id=$1 AND h.ranked_epoch=$2 AND {KEEPS_PLACE}
        WHERE ((m.host_id=$1 AND m.ranked_epoch=$2 AND r.primary_until>clock_timestamp()
                 AND h.continuity_since<=r.primary_until-interval '45 seconds')
            OR (r.standby_id=$1 AND r.standby_epoch=$2 AND r.standby_until>clock_timestamp()
@@ -102,7 +103,7 @@ pub(super) async fn work(db: &DatabaseTransaction, host: &Host) -> Result<HostRe
        AND h.seen_at>clock_timestamp()-interval '90 seconds'
        AND r.phase IN ('preparing','playing','paused') AND m.state IN ('reserved','playing')
        AND m.lease_until>clock_timestamp() AND (r.paused_until IS NULL OR r.paused_until>clock_timestamp())
-       ORDER BY m.id LIMIT 64 FOR SHARE OF m,h SKIP LOCKED",vec![host.id.into(),host.epoch.into()])).await.map_err(unavailable)?;
+       ORDER BY m.id LIMIT 64 FOR SHARE OF m,h SKIP LOCKED"),vec![host.id.into(),host.epoch.into()])).await.map_err(unavailable)?;
     let mut items = Vec::with_capacity(rows.len());
     let mut pending = Vec::new();
     for row in rows {

@@ -1,0 +1,282 @@
+//! Hosts that come back updated: the build they offer changes under a running match.
+use super::{
+    BUILD, Node, Table, api,
+    game::{Game, attestation},
+    r,
+    recovery::{Deadline, expire, input, stale},
+};
+use sea_orm::{ConnectionTrait, DbBackend, Statement, prelude::Uuid};
+
+const NEXT: r::Digest = [0xc3; 32];
+
+/// Offers without an engine, as a host does while its own is not back yet.
+async fn bare(table: &Table<'_>, node: &Node, capacity: u8) {
+    table
+        .store
+        .ranked_host(
+            super::Registered(&node.token),
+            api::HostRequest::Ready { capacity },
+        )
+        .await
+        .unwrap();
+}
+
+async fn pulse(
+    table: &Table<'_>,
+    node: &Node,
+    fence: r::Fence,
+) -> Result<r::HostResponse, super::Error> {
+    node.host(table.store, r::HostRequest::Pulse { fence })
+        .await
+}
+
+fn work(response: r::HostResponse) -> r::Work {
+    let r::HostResponse::Assignment { work } = response else {
+        panic!("an approved assignment, not {response:?}")
+    };
+    work
+}
+
+/// The roles the host is told of, match by match.
+async fn listed(table: &Table<'_>, node: &Node, matched: api::Id) -> Option<r::Role> {
+    let r::HostResponse::Work { items, .. } =
+        node.host(table.store, r::HostRequest::Work).await.unwrap()
+    else {
+        panic!("bounded assigned list")
+    };
+    items
+        .iter()
+        .find(|work| work.fence.match_id == matched)
+        .map(|work| work.role)
+}
+
+/// `standby_id` and `paused_until`, which no participant reads.
+async fn place(table: &Table<'_>, matched: api::Id) -> (Option<Uuid>, Option<String>) {
+    let row = table
+        .db
+        .query_one_raw(Statement::from_sql_and_values(
+            DbBackend::Postgres,
+            "SELECT standby_id,paused_until::text FROM central_identity.ranked_replicas WHERE match_id=$1",
+            [Uuid::from_bytes(matched).into()],
+        ))
+        .await
+        .unwrap()
+        .unwrap();
+    (
+        row.try_get("", "standby_id").unwrap(),
+        row.try_get("", "paused_until").unwrap(),
+    )
+}
+
+/// A pair on the old build, led by `second`. No other host has room.
+async fn pair(table: &Table<'_>) {
+    table.sibling.ready(table.store, 0, BUILD).await;
+    table.outsider.ready(table.store, 0, BUILD).await;
+    table.first.ready(table.store, 2, BUILD).await;
+    table.second.ready(table.store, 2, BUILD).await;
+}
+
+async fn open<'a>(table: &'a Table<'_>, key: u8) -> Game<'a> {
+    pair(table).await;
+    let live = Game::open(table, key).await;
+    assert_eq!(live.leader.id, table.second.id);
+    live
+}
+
+async fn admitted(table: &Table<'_>, live: &Game<'_>, fence: r::Fence, host: &Node, sid: u8) {
+    for (seat, offset) in live.seats.iter().zip(0..) {
+        table
+            .store
+            .gateway_grant_scoped(
+                seat,
+                &[host.origin],
+                true,
+                central_api::wire::GatewayPurpose::Ranked,
+                super::super::id(sid + offset),
+                Some(fence),
+            )
+            .await
+            .unwrap();
+        table
+            .seat(seat, r::SeatRequest::RelayRoute { fence })
+            .await
+            .unwrap();
+    }
+}
+
+/// A draw: a win would widen the players' gap until the queue keeps them apart.
+async fn settle(
+    table: &Table<'_>,
+    live: &Game<'_>,
+    [leader, standby]: [&Node; 2],
+    fence: r::Fence,
+    head: r::Head,
+) {
+    let result = attestation(fence, head, 8, Some(api::Outcome::Draw));
+    leader.host(table.store, result.clone()).await.unwrap();
+    assert_eq!(table.receipt_count(live.fence.match_id).await, 0);
+    standby.host(table.store, result).await.unwrap();
+    assert_eq!(
+        table.status(live.fence.match_id).await.phase,
+        r::Phase::Finished
+    );
+    assert_eq!(table.receipt_count(live.fence.match_id).await, 2);
+}
+
+/// Both hosts update within their leases. The match ends with its result.
+async fn within_the_lease(table: &Table<'_>) {
+    let live = open(table, 170).await;
+    let (fence, matched) = (live.fence, live.fence.match_id);
+    for (node, role) in [
+        (live.leader, r::Role::Primary),
+        (live.witness, r::Role::Standby),
+    ] {
+        bare(table, node, 2).await;
+        assert_eq!(listed(table, node, matched).await, Some(role));
+        node.ready(table.store, 2, NEXT).await;
+        assert_eq!(listed(table, node, matched).await, Some(role));
+        let kept = work(pulse(table, node, fence).await.unwrap());
+        assert_eq!(
+            (kept.fence, kept.role, kept.phase, kept.compatibility),
+            (fence, role, r::Phase::Playing, BUILD)
+        );
+    }
+    admitted(table, &live, fence, live.leader, 175).await;
+    let head = input(table, &live, 177).await;
+    settle(table, &live, [live.leader, live.witness], fence, head).await;
+}
+
+/// The leader is away for longer than its lease and returns on another build,
+/// which only this match's own record lets it back in for.
+async fn after_the_lease(table: &Table<'_>) {
+    let live = open(table, 180).await;
+    let matched = live.fence.match_id;
+    let head = input(table, &live, 183).await;
+    live.leader.ready(table.store, 0, BUILD).await;
+    expire(table, matched, Deadline::Leader).await;
+    let status = table.status(matched).await;
+    assert_eq!(
+        (status.host_id, status.phase),
+        (live.witness.id, r::Phase::Paused)
+    );
+    // One owner never fills both places, not even with a host that once voted here.
+    table
+        .db
+        .execute_raw(Statement::from_sql_and_values(
+            DbBackend::Postgres,
+            "INSERT INTO central_identity.ranked_witnesses(match_id,generation,position,host_id,chain,evidence)
+             VALUES ($1,1,0,$2,decode(repeat('00',32),'hex'),'{}')",
+            [
+                Uuid::from_bytes(matched).into(),
+                Uuid::from_bytes(table.sibling.id).into(),
+            ],
+        ))
+        .await
+        .unwrap();
+    table.sibling.ready(table.store, 2, NEXT).await;
+    // Nor does a host that offers another build and never played this match.
+    table.outsider.ready(table.store, 2, NEXT).await;
+    pulse(table, live.witness, status.fence).await.unwrap();
+    assert_eq!(place(table, matched).await.0, None);
+
+    live.leader.ready(table.store, 2, NEXT).await;
+    let led = work(pulse(table, live.witness, status.fence).await.unwrap());
+    assert_eq!(led.role, r::Role::Primary);
+    assert!(led.fence.generation > status.fence.generation);
+    assert_eq!(
+        place(table, matched).await.0,
+        Some(Uuid::from_bytes(live.leader.id))
+    );
+    stale(table, &live, head).await;
+    let back = work(pulse(table, live.leader, led.fence).await.unwrap());
+    assert_eq!((back.role, back.fence), (r::Role::Standby, led.fence));
+    // Neither place carries an old vote over: the new term is agreed on afresh.
+    let agree = attestation(led.fence, live.opening, 5, None);
+    live.leader.host(table.store, agree.clone()).await.unwrap();
+    assert_eq!(table.status(matched).await.phase, r::Phase::Paused);
+    live.witness.host(table.store, agree).await.unwrap();
+    assert_eq!(table.status(matched).await.phase, r::Phase::Playing);
+    admitted(table, &live, led.fence, live.witness, 185).await;
+    settle(table, &live, [live.witness, live.leader], led.fence, head).await;
+}
+
+/// The leader returns without the match's engine. It never pulses, so its
+/// place falls empty again, and the first deadline of the pause stands.
+async fn without_the_engine(table: &Table<'_>) {
+    let live = open(table, 190).await;
+    let matched = live.fence.match_id;
+    let returned = Some(Uuid::from_bytes(live.leader.id));
+    live.leader.ready(table.store, 2, NEXT).await;
+    expire(table, matched, Deadline::Leader).await;
+    let status = table.status(matched).await;
+    assert_eq!(status.host_id, live.witness.id);
+    let deadline = place(table, matched).await.1;
+    assert!(deadline.is_some());
+    let led = work(pulse(table, live.witness, status.fence).await.unwrap());
+    assert_eq!(place(table, matched).await, (returned, deadline.clone()));
+
+    expire(table, matched, Deadline::Standby).await;
+    let alone = work(pulse(table, live.witness, led.fence).await.unwrap());
+    assert_eq!(place(table, matched).await, (None, deadline.clone()));
+    assert!(
+        pulse(table, live.leader, alone.fence).await.is_err(),
+        "a host that is out does not pulse itself back in"
+    );
+
+    // A host that offers the build goes before one that only played here, even
+    // before one that offers none.
+    bare(table, live.leader, 2).await;
+    table.outsider.ready(table.store, 2, BUILD).await;
+    let r::HostResponse::AwaitingConsent { fence, .. } =
+        pulse(table, live.witness, alone.fence).await.unwrap()
+    else {
+        panic!("a new operator needs both players' approval")
+    };
+    assert_eq!(
+        place(table, matched).await.0,
+        Some(Uuid::from_bytes(table.outsider.id))
+    );
+    pulse(table, &table.outsider, fence).await.unwrap();
+    // It has not voted in this match, so an update costs it the place at once.
+    table.outsider.ready(table.store, 2, NEXT).await;
+    assert!(pulse(table, &table.outsider, fence).await.is_err());
+    pulse(table, live.witness, fence).await.unwrap();
+    assert_eq!(place(table, matched).await, (returned, deadline));
+
+    expire(table, matched, Deadline::Recovery).await;
+    assert_eq!(table.status(matched).await.phase, r::Phase::Void);
+    assert_eq!(table.receipt_count(matched).await, 0);
+    table.outsider.ready(table.store, 0, BUILD).await;
+}
+
+/// New matches pair on the new build at once. One that has no game yet has
+/// nothing to carry over and keeps to the build it was given for.
+async fn before_the_game(table: &Table<'_>) {
+    pair(table).await;
+    table.first.ready(table.store, 2, NEXT).await;
+    table.second.ready(table.store, 2, NEXT).await;
+    let matched = table.start_pair(200).await.match_id;
+    let status = table.status(matched).await;
+    assert_eq!(status.phase, r::Phase::Preparing);
+    for (_, player) in table.seats {
+        super::privacy::approve_all(table.store, player, matched).await;
+    }
+    let leader = table.host(status.host_id);
+    let given = work(pulse(table, leader, status.fence).await.unwrap());
+    assert_eq!(given.compatibility, NEXT);
+    leader.ready(table.store, 2, BUILD).await;
+    assert!(pulse(table, leader, status.fence).await.is_err());
+    assert_eq!(listed(table, leader, matched).await, None);
+    assert_eq!(table.status(matched).await.phase, r::Phase::Paused);
+    expire(table, matched, Deadline::Recovery).await;
+    assert_eq!(table.status(matched).await.phase, r::Phase::Void);
+    assert_eq!(table.receipt_count(matched).await, 0);
+}
+
+pub(super) async fn run(table: &Table<'_>) {
+    before_the_game(table).await;
+    without_the_engine(table).await;
+    within_the_lease(table).await;
+    after_the_lease(table).await;
+    pair(table).await;
+}
