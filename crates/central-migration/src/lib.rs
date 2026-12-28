@@ -117,6 +117,25 @@ const MIGRATIONS: [Migration; 79] = migrations![
     "m20261226_000082_administration_sums",
 ];
 
+/// The migrations after which the release before cannot run any more, whatever
+/// is given back to it: one that drops or rewrites what it still reads. The
+/// installer goes back to that release when a new one does not start
+/// (`docs/operations.md` §"Updates from signed packages"), and the release
+/// pipeline tries it on a migrated database. Name a migration here when that
+/// trial cannot see the harm, for example rows only an old release would
+/// misread. A package with a new one of these says "no way back".
+const ONE_WAY: [&str; 0] = [];
+
+/// The name of every migration, in the order they are applied.
+pub fn names() -> impl Iterator<Item = &'static str> {
+    MIGRATIONS.iter().map(|migration| migration.name)
+}
+
+/// The names of those that leave the release before no way to run.
+pub fn one_way() -> impl Iterator<Item = &'static str> {
+    ONE_WAY.into_iter()
+}
+
 /// The history table exactly as `sea-orm-migration` 2.0.4 created it
 /// (`Schema::create_table_from_entity` of its `seaql_migrations` entity, read
 /// 18.11.2026), qualified with the trusted schema.
@@ -256,6 +275,14 @@ mod tests {
                 migration.name
             );
             assert!(!migration.sql.trim().is_empty(), "{}", migration.name);
+        }
+    }
+
+    #[test]
+    fn what_has_no_way_back_is_a_migration() {
+        assert_eq!(names().count(), MIGRATIONS.len());
+        for name in one_way() {
+            assert!(names().any(|known| known == name), "{name}");
         }
     }
 

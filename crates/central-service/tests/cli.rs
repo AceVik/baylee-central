@@ -87,7 +87,7 @@ fn bad_reserved_environment_is_rejected_without_echoing_values() {
 }
 
 /// The usage: every mode, in the order `--modes` names them.
-const USAGE: &str = "usage: central-service --dev | --dev-accounts-stdin | --accounts-stdin | --check-accounts-stdin | --migrate-stdin | --appoint-admin-stdin | --ai-players-stdin | --sweep-stdin | --sweep-and-count-stdin | --rerank-stdin | --lift-decks-stdin | --after-restore-stdin | --erase-accounts-stdin | --legacy-import-stdin | --legacy-deadline-stdin | --import-reports-stdin | --advent-import-stdin | --ranked-cosmetics-import-stdin | --bughunter-2026-check-stdin | --bughunter-2026-import-stdin | --cards-ingest-stdin | --generate-secrets | --generate-token-key | --modes";
+const USAGE: &str = "usage: central-service --dev | --dev-accounts-stdin | --accounts-stdin | --check-accounts-stdin | --migrate-stdin | --appoint-admin-stdin | --ai-players-stdin | --sweep-stdin | --sweep-and-count-stdin | --rerank-stdin | --lift-decks-stdin | --after-restore-stdin | --erase-accounts-stdin | --legacy-import-stdin | --legacy-deadline-stdin | --import-reports-stdin | --advent-import-stdin | --ranked-cosmetics-import-stdin | --bughunter-2026-check-stdin | --bughunter-2026-import-stdin | --cards-ingest-stdin | --generate-secrets | --generate-token-key | --migrations | --modes";
 
 #[test]
 fn an_explicit_mode_is_required_and_extra_arguments_are_rejected() {
@@ -233,6 +233,27 @@ fn the_modes_are_named_and_each_one_runs() {
             "{mode}"
         );
     }
+}
+
+/// `--migrations` names every file of the migrations, in their order, and of
+/// those the ones without a way back; it reads nothing and connects to nothing.
+#[test]
+fn the_migrations_are_named_in_their_order() {
+    let output = run_with_stdin("--migrations", b"PRIVATE_STDIN_CANARY");
+    assert_eq!(output.status.code(), Some(0));
+    assert_eq!(output.stderr, b"");
+    let named: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../central-migration/src");
+    let mut files: Vec<String> = std::fs::read_dir(folder)
+        .unwrap()
+        .filter_map(|entry| {
+            let name = entry.unwrap().file_name().into_string().unwrap();
+            name.strip_suffix(".sql").map(str::to_owned)
+        })
+        .collect();
+    files.sort_unstable();
+    assert_eq!(named["migrations"], serde_json::json!(files));
+    assert!(named["one_way"].is_array());
 }
 
 /// A mode run with empty standard input, which every mode with input refuses.
