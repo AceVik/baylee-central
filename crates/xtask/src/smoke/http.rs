@@ -1,5 +1,5 @@
 //! The development listener's HTTP boundary, spoken by hand over a socket
-//! (no HTTP client is needed for six requests): the status of four routes,
+//! (no HTTP client is needed for seven requests): the status of five routes,
 //! `Cache-Control: no-store` on each, a foreign `Origin` and `Host` refused,
 //! and the header deadline closing a stalled request after two to four and
 //! a half seconds.
@@ -10,8 +10,9 @@ use std::time::{Duration, Instant};
 
 use crate::fail::{Fail, OrFail, Result};
 
-const ROUTES: [(&str, u16); 4] = [
+const ROUTES: [(&str, u16); 5] = [
     ("/health/live", 200),
+    ("/health/release", 200),
     ("/health/ready", 503),
     ("/auth/login", 404),
     ("/v1/training", 404),
