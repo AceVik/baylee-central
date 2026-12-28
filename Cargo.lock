@@ -5553,6 +5553,7 @@ dependencies = [
 name = "xtask"
 version = "0.1.0"
 dependencies = [
+ "central-package",
  "getrandom 0.4.4",
  "regex",
  "serde_json",

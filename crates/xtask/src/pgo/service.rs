@@ -33,7 +33,7 @@ const READY: &str = "central: account listener at ";
 
 /// The load the training puts on the service: players, their rounds, the
 /// pause between two rounds, and visitors without a session.
-pub(super) const TRAINING: Load = Load {
+pub(crate) const TRAINING: Load = Load {
     players: 16,
     rounds: 6,
     pause_ms: 3_000,
@@ -42,16 +42,16 @@ pub(super) const TRAINING: Load = Load {
 
 /// One load's size; the measurement uses one of its own, the same for both builds.
 #[derive(Clone, Copy)]
-pub(super) struct Load {
-    pub(super) players: usize,
-    pub(super) rounds: usize,
-    pub(super) pause_ms: u64,
-    pub(super) visitors: usize,
+pub(crate) struct Load {
+    pub(crate) players: usize,
+    pub(crate) rounds: usize,
+    pub(crate) pause_ms: u64,
+    pub(crate) visitors: usize,
 }
 
 /// `central-load`, built with the release profile beside the workspace's
 /// other binaries; it is never shipped and never instrumented.
-pub(super) fn load_driver(root: &Path) -> Result<PathBuf> {
+pub(crate) fn load_driver(root: &Path) -> Result<PathBuf> {
     println!("PGO: building central-load, the service's synthetic players...");
     process::succeed(
         Command::new(workspace::cargo())
@@ -70,22 +70,23 @@ pub(super) fn load_driver(root: &Path) -> Result<PathBuf> {
 
 /// The database a run of the service uses, migrated and granted, with the
 /// service's secrets.
-pub(super) struct Rig {
+pub(crate) struct Rig {
     database: Database,
     secrets: Value,
 }
 
 impl Rig {
-    /// An owned database, migrated by `binary` and granted, and secrets
-    /// `binary` made; `profile_file` where `binary` is instrumented.
-    pub(super) fn new(root: &Path, binary: &Path, profile_file: Option<&str>) -> Result<Self> {
+    /// An owned database, migrated by `binary` and granted what the file
+    /// `grants` says, and secrets `binary` made; `profile_file` where `binary`
+    /// is instrumented.
+    pub(crate) fn new(grants: &Path, binary: &Path, profile_file: Option<&str>) -> Result<Self> {
         if !binary.is_file() {
             return Err(Fail::new(
                 "The central-service binary to train or measure is missing",
             ));
         }
         let database = Database::start()?;
-        match Self::prepare(root, binary, profile_file, &database) {
+        match Self::prepare(grants, binary, profile_file, &database) {
             Ok(secrets) => Ok(Self { database, secrets }),
             Err(failure) => {
                 let cleanup = database.clean();
@@ -97,12 +98,23 @@ impl Rig {
     }
 
     fn prepare(
-        root: &Path,
+        grants: &Path,
         binary: &Path,
         profile_file: Option<&str>,
         database: &Database,
     ) -> Result<Value> {
         let secrets = generate_secrets(binary, profile_file)?;
+        Self::migrate(grants, binary, profile_file, database)?;
+        Ok(secrets)
+    }
+
+    /// Migrates `database` with `binary` and grants what `grants` says.
+    fn migrate(
+        grants: &Path,
+        binary: &Path,
+        profile_file: Option<&str>,
+        database: &Database,
+    ) -> Result<()> {
         let migration =
             json!({ "database": login(database, "central_migrator", database.migrator())? });
         let migrated = run_with_stdin(
@@ -115,22 +127,33 @@ impl Rig {
         if !migrated.contains("central: migrations applied") {
             return Err(Fail::new("central-service did not apply the migrations"));
         }
-        let grants =
-            std::fs::read(root.join("ops/grants.sql")).or_fail("ops/grants.sql is unreadable")?;
+        let grants = std::fs::read(grants).or_fail("The grants are unreadable")?;
         database.apply_as_migrator(
             &grants,
-            "ops/grants.sql could not be applied (diagnostics withheld)",
-        )?;
-        Ok(secrets)
+            "The grants could not be applied (diagnostics withheld)",
+        )
+    }
+
+    /// Migrates the database on with a newer `binary` and gives its rights.
+    pub(crate) fn adopt(&self, grants: &Path, binary: &Path) -> Result<()> {
+        Self::migrate(grants, binary, None, &self.database)
+    }
+
+    /// Runs the rights in `sql` under the migration login.
+    pub(crate) fn rights(&self, sql: &[u8]) -> Result<()> {
+        self.database.apply_as_migrator(
+            sql,
+            "The rights could not be applied (diagnostics withheld)",
+        )
     }
 
     /// Removes the database and proves it.
-    pub(super) fn clean(self) -> Result<()> {
+    pub(crate) fn clean(self) -> Result<()> {
         self.database.clean()
     }
 
     /// Starts `binary` as the deployed service on two free loopback ports.
-    pub(super) fn start(&self, binary: &Path, profile_file: Option<&str>) -> Result<Service> {
+    pub(crate) fn start(&self, binary: &Path, profile_file: Option<&str>) -> Result<Service> {
         let native = SocketAddr::from(([127, 0, 0, 1], free_loopback_port()?));
         let browser = SocketAddr::from(([127, 0, 0, 1], free_loopback_port()?));
         // Nothing listens there once the probe's socket is closed: the
@@ -191,22 +214,27 @@ impl Rig {
 }
 
 /// A running service: its process and its two listeners.
-pub(super) struct Service {
+pub(crate) struct Service {
     child: Child,
     native: SocketAddr,
     browser: SocketAddr,
 }
 
 impl Service {
+    /// The listener the players' clients use.
+    pub(crate) fn native(&self) -> SocketAddr {
+        self.native
+    }
+
     /// The CPU time the process has used so far (user and system, all its
     /// threads), where the system says it (`/proc`, Linux).
-    pub(super) fn cpu(&self) -> Option<Duration> {
+    pub(crate) fn cpu(&self) -> Option<Duration> {
         let stat = std::fs::read_to_string(format!("/proc/{}/stat", self.child.id())).ok()?;
         cpu_of(&stat)
     }
 
     /// Stops it with `SIGINT`, so an instrumented build writes its counts.
-    pub(super) fn stop(mut self) -> Result<()> {
+    pub(crate) fn stop(mut self) -> Result<()> {
         graceful_stop(&mut self.child, "central-service")
     }
 }
@@ -220,19 +248,19 @@ fn cpu_of(stat: &str) -> Option<Duration> {
 }
 
 /// What one load reported: its requests answered and refused, and its time.
-pub(super) struct Report {
-    pub(super) answered: u64,
-    pub(super) refused: u64,
-    pub(super) busy: u64,
-    pub(super) took: Duration,
+pub(crate) struct Report {
+    pub(crate) answered: u64,
+    pub(crate) refused: u64,
+    pub(crate) busy: u64,
+    pub(crate) took: Duration,
     /// Each request kind's median time, by name.
-    pub(super) medians: Vec<(String, u64)>,
+    pub(crate) medians: Vec<(String, u64)>,
     /// Each refused request kind with its refusals by word (`busy: 3`), most first.
-    pub(super) refusals: Vec<(u64, String)>,
+    pub(crate) refusals: Vec<(u64, String)>,
 }
 
 /// Puts `load` on `service` with `driver`, the run's accounts named `prefix`.
-pub(super) fn put(
+pub(crate) fn put(
     driver: &Path,
     rig: &Rig,
     service: &Service,
@@ -301,10 +329,10 @@ pub(super) fn put(
 
 /// Step 2 for `central-service`: the instrumented service in `bin_dir`
 /// under the load, its counts going to `profile_file`.
-pub(super) fn train(root: &Path, bin_dir: &Path, profile_file: &str) -> Result<()> {
+pub(crate) fn train(root: &Path, bin_dir: &Path, profile_file: &str) -> Result<()> {
     let driver = load_driver(root)?;
     let binary = bin_path(bin_dir, "central-service");
-    let rig = Rig::new(root, &binary, Some(profile_file))?;
+    let rig = Rig::new(&root.join("ops/grants.sql"), &binary, Some(profile_file))?;
     let outcome = (|| -> Result<()> {
         let service = rig.start(&binary, Some(profile_file))?;
         let prefix = format!("pgo-{}", random::hex(3)?);

@@ -38,7 +38,7 @@
 //! be instrumented as well and write counts while the build runs.
 
 mod compare;
-mod service;
+pub(crate) mod service;
 mod train;
 
 use std::env;

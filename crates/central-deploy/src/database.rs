@@ -14,27 +14,8 @@ const SOON: Duration = Duration::from_mins(1);
 const LONG: Duration = Duration::from_mins(30);
 
 /// Everything the services' roles hold, taken away: what a newer release was
-/// given on top would keep the release before from starting, whose check wants
-/// exactly its own rights. Revoking on a table takes the columns' rights along.
-const NOTHING: &str = "\
-DO $before$
-DECLARE
-  one record;
-BEGIN
-  FOR one IN
-    SELECT s.nspname AS place, r.rolname AS role
-      FROM pg_catalog.pg_namespace s, pg_catalog.pg_roles r
-     WHERE s.nspname IN ('central_identity', 'central_legacy')
-       AND r.rolname IN ('central_runtime', 'central_legacy')
-  LOOP
-    EXECUTE pg_catalog.format('REVOKE ALL ON ALL TABLES IN SCHEMA %I FROM %I', one.place, one.role);
-    EXECUTE pg_catalog.format('REVOKE ALL ON ALL SEQUENCES IN SCHEMA %I FROM %I', one.place, one.role);
-    EXECUTE pg_catalog.format('REVOKE ALL ON ALL ROUTINES IN SCHEMA %I FROM %I', one.place, one.role);
-    EXECUTE pg_catalog.format('REVOKE ALL ON SCHEMA %I FROM %I', one.place, one.role);
-  END LOOP;
-END
-$before$;
-";
+/// given on top would keep the release before from starting.
+const NOTHING: &str = include_str!("../../../ops/no-rights.sql");
 
 /// Everything of Central's in the database, taken out before a dump goes in.
 const EMPTIED: &str = "\

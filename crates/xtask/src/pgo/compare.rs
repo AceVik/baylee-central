@@ -140,7 +140,7 @@ fn service(root: &Path, deployed: &Path, profiled: &Path) -> Result<()> {
         bin_path(deployed, "central-service"),
         bin_path(profiled, "central-service"),
     ];
-    let rig = service::Rig::new(root, &binaries[0], None)?;
+    let rig = service::Rig::new(&root.join("ops/grants.sql"), &binaries[0], None)?;
     let run = crate::random::hex(2)?;
     let outcome = (|| -> Result<()> {
         let mut cpu = [Vec::new(), Vec::new()];

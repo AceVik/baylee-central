@@ -22,6 +22,7 @@ mod crypto_scope;
 mod dev_site;
 mod gate;
 mod league_decks;
+mod package;
 mod pgo;
 mod pictures;
 mod postgres;
