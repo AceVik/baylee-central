@@ -158,12 +158,11 @@ fn accept_terms(http: &Http, participants: [&Session; 3]) {
 /// that, and the match has five minutes left for a result.
 fn without_the_game(
     http: &Http,
+    (runtime, db): (&Runtime, &DatabaseConnection),
     player: &Session,
     (fence, game): (Fence, api::Id),
     admitted: &Secret,
     gateway: &gateway::Gateway,
-    runtime: &Runtime,
-    db: &DatabaseConnection,
 ) {
     let matched = || vec![Uuid::from_bytes(fence.match_id).into()];
     operated(
@@ -257,15 +256,8 @@ pub(super) fn run(
             "seat_token",
         )
     };
-    without_the_game(
-        http,
-        &model,
-        (fence, game),
-        &admitted,
-        &gateway,
-        runtime,
-        db,
-    );
+    let store = (runtime, db);
+    without_the_game(http, store, &model, (fence, game), &admitted, &gateway);
     let scoped = seat();
     let wrong = Fence {
         generation: 1,

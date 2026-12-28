@@ -540,33 +540,8 @@ async fn available(store: &AccountStore, credential: &Token, alice: &Token, bob:
     );
 }
 
-/// The host no longer has the game: it tells a player who comes back that there
-/// is no such seat. Its result has five minutes to arrive, and no more.
-async fn missing_seat(
-    store: &AccountStore,
-    db: &DatabaseConnection,
-    credential: &Token,
-    seats: [&Token; 2],
-) {
-    let sql = |text: &'static str, matched: api::Id| {
-        Statement::from_sql_and_values(
-            DbBackend::Postgres,
-            text,
-            [Uuid::from_bytes(matched).into()],
-        )
-    };
-    let left = async |matched| {
-        db.query_one_raw(sql(
-            "SELECT extract(epoch FROM lease_until-clock_timestamp())::bigint AS left
-             FROM central_identity.ranked_matches WHERE id=$1",
-            matched,
-        ))
-        .await
-        .unwrap()
-        .unwrap()
-        .try_get::<i64>("", "left")
-        .unwrap()
-    };
+/// A game under way at its one host, each seat with a proof of its own.
+async fn seated(store: &AccountStore, credential: &Token, seats: [&Token; 2]) -> api::Id {
     let matched = play(store, seats, 45).await.match_id;
     for (seat, n) in seats.into_iter().zip(0_u8..) {
         let grant = store
@@ -609,7 +584,37 @@ async fn missing_seat(
         .ranked_host(Registered(credential), start)
         .await
         .unwrap();
+    matched
+}
 
+/// The host no longer has the game: it tells a player who comes back that there
+/// is no such seat. Its result has five minutes to arrive, and no more.
+async fn missing_seat(
+    store: &AccountStore,
+    db: &DatabaseConnection,
+    credential: &Token,
+    seats: [&Token; 2],
+) {
+    let sql = |text: &'static str, matched: api::Id| {
+        Statement::from_sql_and_values(
+            DbBackend::Postgres,
+            text,
+            [Uuid::from_bytes(matched).into()],
+        )
+    };
+    let left = async |matched| {
+        db.query_one_raw(sql(
+            "SELECT extract(epoch FROM lease_until-clock_timestamp())::bigint AS left
+             FROM central_identity.ranked_matches WHERE id=$1",
+            matched,
+        ))
+        .await
+        .unwrap()
+        .unwrap()
+        .try_get::<i64>("", "left")
+        .unwrap()
+    };
+    let matched = seated(store, credential, seats).await;
     // Neither a stranger nor a seat whose proof has run out shortens a match.
     let proof = |ends: &'static str| async move {
         db.execute_raw(sql(ends, matched)).await.unwrap();

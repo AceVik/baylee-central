@@ -86,6 +86,22 @@ async fn leases(table: &Table<'_>, matched: api::Id) -> (String, Option<String>)
     )
 }
 
+/// When the match ends for want of a result.
+async fn until(table: &Table<'_>, matched: api::Id) -> String {
+    table
+        .db
+        .query_one_raw(Statement::from_sql_and_values(
+            DbBackend::Postgres,
+            "SELECT lease_until::text FROM central_identity.ranked_matches WHERE id=$1",
+            [Uuid::from_bytes(matched).into()],
+        ))
+        .await
+        .unwrap()
+        .unwrap()
+        .try_get("", "lease_until")
+        .unwrap()
+}
+
 /// The host is told that it waits for the players, and nothing of the match.
 async fn awaiting(table: &Table<'_>, node: &Node, fence: r::Fence, role: r::Role) {
     assert_eq!(
@@ -174,6 +190,13 @@ async fn within_the_lease(table: &Table<'_>) {
         );
     }
     admitted(table, &live, fence, live.leader, 175).await;
+    // One host's word that it has no such seat ends nothing here: the leases decide.
+    let ends = until(table, matched).await;
+    let refused = table
+        .store
+        .ranked_seat_missing(live.seats[0], matched)
+        .await;
+    assert_eq!((refused, until(table, matched).await), (Ok(()), ends));
     let head = input(table, &live, 177).await;
     settle(table, &live, [live.leader, live.witness], fence, head).await;
 }
@@ -298,7 +321,7 @@ async fn without_approval(table: &Table<'_>) {
     let returned = Some(Uuid::from_bytes(live.leader.id));
     assert_eq!(place(table, matched).await.0, returned);
 
-    super::privacy::terms(table.store, live.leader, "with the update").await;
+    super::privacy::terms(table.store, live.leader, "after-update").await;
     let given = leases(table, matched).await.1;
     awaiting(table, live.leader, fence, r::Role::Standby).await;
     assert_eq!(leases(table, matched).await.1, given);
@@ -308,7 +331,7 @@ async fn without_approval(table: &Table<'_>) {
     assert_ne!(leases(table, matched).await.1, given);
 
     // They do not a second time. A host that offers the build is asked next.
-    super::privacy::terms(table.store, live.leader, "once more").await;
+    super::privacy::terms(table.store, live.leader, "once-more").await;
     awaiting(table, live.leader, fence, r::Role::Standby).await;
     expire(table, matched, Deadline::Standby).await;
     table.outsider.ready(table.store, 2, BUILD).await;
@@ -333,7 +356,7 @@ async fn without_approval(table: &Table<'_>) {
     awaiting(table, live.witness, fence, r::Role::Primary).await;
     let led = leases(table, matched).await.0;
     assert_ne!(led, given.0);
-    super::privacy::terms(table.store, live.witness, "with the update").await;
+    super::privacy::terms(table.store, live.witness, "after-update").await;
     awaiting(table, live.witness, fence, r::Role::Primary).await;
     assert_eq!(leases(table, matched).await.0, led);
 
