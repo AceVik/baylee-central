@@ -565,3 +565,21 @@ The whole-crate SHA-256, computed by a separate implementation of the same
 algorithm that reproduces `70d3dd20…` on `dcbe43fc`, is
 `64f5d3b11dc99c8d9db9e6aea14fb7e71fcd4908dd98188bd53eb93516243fa0`. This is
 the implementing agent's review, not an independent audit.
+
+## The release package's signature, 28 December 2026
+
+`crates/central-package` is the second caller of `ed25519-dalek` 3.0.0: the
+release pipeline signs a package's manifest with it and the server's installer
+checks that signature (`verify_strict`). It is a crate of its own, not a module
+of `central-crypto`, so that the installer, which runs as root, links neither
+OPAQUE nor any other secret-bearing code. `central-crypto` is unchanged, and so
+is its fingerprint.
+
+The new edge is `ed25519-dalek ← central-package`. `ed25519-dalek` runs on
+`curve25519-dalek` 5.1.0, which depends on neither `elliptic-curve` nor
+`crypto-bigint`, and `central-package` depends on nothing else of this scope,
+so the only path to the affected arithmetic stays `crypto-bigint` 0.5.5 under
+`elliptic-curve` 0.13.8, called by `opaque-ke` and `voprf`. The graph check
+names the new caller beside `central-crypto` and refuses a third; versions and
+features are the same. The exception covers nothing new. This is the
+implementing agent's review, not an independent audit.
