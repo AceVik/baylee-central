@@ -77,7 +77,10 @@ fn postgres() {
     ];
     must("openssl", &[&sign[..], &into].concat());
     must("chown", &["-R", "postgres", TLS]);
-    let more = format!("ssl = on\nssl_cert_file = '{crt}'\nssl_key_file = '{key}'\n");
+    let more = format!(
+        "ssl = on\nssl_cert_file = '{crt}'\nssl_key_file = '{key}'\n\
+         log_disconnections = on\nlog_line_prefix = '%a: '\n"
+    );
     write("/etc/postgresql/18/main/conf.d/stage.conf", &more, 0o644);
     let hba = "local all all trust\nhostssl all all 127.0.0.1/32 scram-sha-256\n";
     fs::write("/etc/postgresql/18/main/pg_hba.conf", hba).unwrap();
@@ -86,6 +89,16 @@ fn postgres() {
         let make = format!("CREATE ROLE {role} LOGIN PASSWORD '{PASSWORD}'");
         must("runuser", &["-u", "postgres", "--", "psql", "-qc", &make]);
     }
+}
+
+/// How many of the migrator's sessions had this name and have ended.
+pub fn sessions(name: &str) -> usize {
+    let log = fs::read_to_string("/var/log/postgresql/postgresql-18-main.log").unwrap();
+    let name = format!("{name}: ");
+    log.lines()
+        .filter(|line| line.starts_with(&name))
+        .filter(|line| line.contains("disconnection: ") && line.contains("user=central_migrator"))
+        .count()
 }
 
 /// Runs a program to its end; its output, or both outputs when it fails.
@@ -527,13 +540,18 @@ pub fn gateway(line: &str) -> String {
 
 /// One phase of the gateway's deploy, as its dispatcher calls the hook.
 pub fn hook(phase: &str, commit: &str) -> i32 {
-    Command::new("/etc/baylee/deploy-hooks.d/10-central")
+    hook_said(phase, commit).0
+}
+
+/// The same with what the hook said.
+pub fn hook_said(phase: &str, commit: &str) -> (i32, String) {
+    let done = Command::new("/etc/baylee/deploy-hooks.d/10-central")
         .args([phase, commit])
-        .stdout(Stdio::null())
-        .status()
-        .unwrap()
-        .code()
-        .unwrap_or(-1)
+        .stderr(Stdio::inherit())
+        .output()
+        .unwrap();
+    let said = String::from_utf8_lossy(&done.stdout).into_owned();
+    (done.status.code().unwrap_or(-1), said)
 }
 
 /// The timer's run, to its end; if it failed, what it said last.
