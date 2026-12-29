@@ -583,3 +583,26 @@ so the only path to the affected arithmetic stays `crypto-bigint` 0.5.5 under
 names the new caller beside `central-crypto` and refuses a third; versions and
 features are the same. The exception covers nothing new. This is the
 implementing agent's review, not an independent audit.
+
+## `curve25519-dalek` 4.1.4 and 5.1.1, 29 December 2026
+
+Both generations move one patch release: 4.1.3 → 4.1.4 under `opaque-ke`
+4.0.1 and `voprf` 0.5.0, 5.1.0 → 5.1.1 under `ed25519-dalek`, `hpke` and
+`x25519-dalek`. The graph check names the two new versions and refuses every
+other one; callers and features are the same, and no crate that uses the
+affected bigint arithmetic has moved.
+
+- 4.1.4 repairs `negate_lazy` of the AVX-512 backend (RUSTSEC-2026-0620): the
+  bias it subtracts from was 16p and is 32p, so no limb underflows. In 4.1 that
+  backend is compiled on nightly only, and Central builds on stable. The rest
+  are two `allow` attributes for lints, comments and tests.
+- 5.1.1 puts one import and one test of the vector backends behind
+  `precomputed-tables`, builds two tests without the table and corrects one
+  comment. No code that runs has changed.
+
+Neither changes an encoding, a scalar or a point, and OPAQUE's compatibility
+vectors pass as before. The files of `crates/central-crypto` are unchanged, and
+so is their fingerprint `64f5d3b1…`. RustSec still names only `>= 5.1.0` as
+fixed (rustsec/advisory-db#3838 is open), so RUSTSEC-2026-0620 stays ignored,
+now for that reason alone. This is the implementing agent's review of the
+sources' differences, not an independent audit.

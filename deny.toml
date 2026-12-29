@@ -11,7 +11,7 @@ all-features = true
 ignore = [
   "RUSTSEC-2026-0387",
   { id = "RUSTSEC-2024-0436", reason = "paste: compile-time proc macro of Leptos (owner 10.11.2026) and of rav1e 0.8.1 and rav1d 1.1.0 (owner 12.11.2026); remove when all drop it" },
-  { id = "RUSTSEC-2026-0620", reason = "curve25519-dalek 5.0.0 upgraded to 5.1.0; remaining 4.1.3 under opaque-ke/voprf only affects nightly Rust builds and Central builds on stable" },
+  { id = "RUSTSEC-2026-0620", reason = "both generations carry the fix (4.1.4 under opaque-ke/voprf, 5.1.1), but RustSec names only >= 5.1.0 as fixed (rustsec/advisory-db#3838); remove when it lists 4.1.4" },
 ]
 unmaintained = "all"
 unsound = "all"
@@ -41,8 +41,8 @@ skip = [
   { name = "cpufeatures", version = "=0.2.17", reason = "OPAQUE/Dalek/SHA2 vs ChaCha20/Poly1305 generation" },
   { name = "getrandom", version = "=0.2.17", reason = "OPAQUE rand 0.8 trait compatibility; application uses 0.4" },
   { name = "syn", version = "=2.0.119", reason = "Dalek/zeroize proc macros still require syn 2" },
-  { name = "curve25519-dalek", version = "=4.1.3", reason = "OPAQUE (opaque-ke 4) vs the pairing's HPKE X25519 (x25519-dalek 3); no shared types" },
-  { name = "fiat-crypto", version = "=0.2.9", reason = "curve25519-dalek 4.1.3's fiat backend; built by neither (cfg never set)" },
+  { name = "curve25519-dalek", version = "=4.1.4", reason = "OPAQUE (opaque-ke 4) vs the pairing's HPKE X25519 (x25519-dalek 3); no shared types" },
+  { name = "fiat-crypto", version = "=0.2.9", reason = "curve25519-dalek 4.1.4's fiat backend; built by neither (cfg never set)" },
   # Leptos (docs/dependency-proposal/leptos.md, owner 10.11.2026).
   { name = "convert_case", version = "=0.6.0", reason = "Leptos' config crate vs leptos_macro's convert_case 0.12" },
   { name = "itertools", version = "=0.14.0", reason = "SeaORM 2 vs Leptos 0.9's leptos_macro (itertools 0.15)" },
