@@ -63,8 +63,8 @@ translations no speaker has read). Both kinds of counts are off
 until the operator turns them on (`"countries"` in `central.json`, the
 sweep run as `--sweep-and-count-stdin`), which happens only once this text
 is deployed; until then nothing it newly describes is
-collected, whatever code is deployed. On 18.12.2026 the owner (Viktor,
-relayed by the PM) approved the draft of pull request #178 as it stands
+collected, whatever code is deployed. On 18.12.2026 the owner (relayed by the PM)
+approved the draft of pull request #178 as it stands
 ("Ja, freigegeben"): its wording, Art. 6(1)(f) GDPR (a legitimate interest
 in knowing how and where Baylee is used) as the legal basis of both kinds
 of counts, and no notice beyond it for the lookup at registration and
@@ -79,7 +79,7 @@ owner on 18.12.2026).** [Bughunter](../docs/bughunter.md) adds two entries
 to § 3 (the badge, and the 2026 starting count), a sentence to § 6 (the
 badge and its count on a public profile) and a point to § 7 (retention);
 the website's privacy page has the section `privacy-bughunter` (eleven
-languages). On 18.12.2026 the owner (Viktor, relayed by the PM) approved
+languages). On 18.12.2026 the owner (relayed by the PM) approved
 the texts, the count's visibility on a public profile and Art. 6(1)(b)
 GDPR as the legal basis for counting attributed submissions, as for the
 task and ranked badges. **By the owner's choice the text names no legal

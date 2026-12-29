@@ -19,7 +19,7 @@ sessions and encrypted chat restoration. This is not full personal-data
 centralization or a production deployment.
 
 The owner chose to continue production provisioning from the MacBook, where the
-SSH identity for `viktor@acevik.de` is configured. This Windows review makes no
+SSH identity for `<user>@<server>` is configured. This Windows review makes no
 SSH connection, deployment or live-account migration. The deployed launcher and
 verified-TLS database connector were added afterwards (2026-10-20, branch
 `codex/production-launcher`); [operations](operations.md) is their runbook. The
@@ -50,7 +50,7 @@ Higher effort is not a substitute for QA or independent security review.
 
 ## Historical planning context
 
-The initial Windows Baylee checkout was `C:/Users/vikto/Projects/baylee`, with
+The initial Windows Baylee checkout was `%USERPROFILE%/Projects/baylee`, with
 planning branch `codex/account-e2e-sync`. Its `docs/account-e2e-sync.md` and
 `docs/password-vault.md` record the local-vault starting point and initial proposal;
 they are not the current integration branch or deployment instructions. Central's
