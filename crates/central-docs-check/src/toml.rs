@@ -120,7 +120,7 @@ pub(crate) fn read(text: &str) -> Outcome<Vec<Table>> {
         // A list may run over several lines.
         let mut value = value.trim().to_owned();
         let parsed = loop {
-            if let Some(parsed) = self::value(&value).map_err(&refused)? {
+            if let Some(parsed) = self::value(&value).map_err(refused)? {
                 break parsed;
             }
             let (_, next) = lines.next().ok_or_else(|| refused("the list has no end"))?;
