@@ -1085,7 +1085,7 @@ central-service --ai-players-stdin < ai-players.json > runner-token.txt
  "settings": {"fill_in": false, "global_seats": 16, "carousel_games": 8, "carousel_daily": 10000},
  "revoke": [],
  "remove": [],
- "token": {"name": "runner-bigace", "accounts": ["KI-Haus-Expert", "KI-Haus-Mittel"], "days": 90}}
+ "token": {"name": "runner-build-pc", "accounts": ["KI-Haus-Expert", "KI-Haus-Mittel"], "days": 90}}
 ```
 
 Every field but `database` may be left out. The plan is applied in one
@@ -1104,7 +1104,7 @@ transaction, whole or not at all:
   is `fill_in` false with high `carousel_games` and `carousel_daily`
   (§7); `global_seats` 0 stops every AI. `global_seats` reaches 32 and
   `carousel_games` 16 (migration 000057); `global_seats`' default stays 8.
-  What the runner machine carries bounds them first: on acenb the Baylee AI
+  What the runner machine carries bounds them first: on the laptop the Baylee AI
   takes about 3.4 GB and 1.2 GB a seat, so the house AIs' `max_games`
   together stay at 12 or less, and seats past that are language models'
   ([AI players](ai-players.md), "More AI seats at once"). Each AI seat that

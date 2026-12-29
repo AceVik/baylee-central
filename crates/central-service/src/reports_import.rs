@@ -342,9 +342,9 @@ mod tests {
             "gateway": "official", "gateway_says": {"name": "Baylee", "url": null, "version": "0.1.1"},
             "channel": "gateway", "reporter": "ab", "kind": "crash", "status": "triaged", "text": "boom",
             "game_id": null, "build": {"version": "0.1.1", "commit": null}, "crash": {"message": "boom", "location": "a.rs:1"},
-            "issue": 311, "priority": "high", "labels": ["ui"], "assignee": "viktor",
+            "issue": 311, "priority": "high", "labels": ["ui"], "assignee": "vesper",
             "client_gzip": "1f8b00", "record": {"complete": true, "origin": "client", "gzip": "1f8b01"},
-            "notes": [{"at": 1, "author": "viktor", "text": "seen"}],
+            "notes": [{"at": 1, "author": "vesper", "text": "seen"}],
             "audit": [{"at": 1, "actor": "token", "action": "status", "detail": null}],
         });
         let line: Line = serde_json::from_value(line).unwrap();

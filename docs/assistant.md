@@ -623,7 +623,7 @@ the port it names (443 without one), no redirect.
 **Local model servers (owner, 4.12.2026).** "Doch http lokal sollen
 zugelassen sein (lm studio z.B.)", also on the live host: LM Studio or a
 llama.cpp server can run on Central's own machine, and a model host such
-as acenb can be reached across a VPN. So a base URL may also be `http://`
+as the laptop can be reached across a VPN. So a base URL may also be `http://`
 to `localhost`, a numeric loopback or private IPv4 address (`127/8`,
 `10/8`, `172.16/12`, `192.168/16`), the shared space VPNs number their
 peers in (`100.64/10`), or in brackets the IPv6 loopback or a unique local
