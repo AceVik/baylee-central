@@ -171,7 +171,7 @@ makes it and proves it:
   module's layout, so a build on macOS differs from CI's in every function
   although no path or flag does (measured 21.10.2026: the crate's
   disambiguator `Csl73WTcpK3im` on Linux, `CsgacuhQaamlp` on macOS). Remapping
-  cannot change that, and cargo's `trim-paths` is not stable in 1.100. The
+  cannot change that, and cargo's `trim-paths` is not stable in 1.101. The
   build is reproducible on that host: two machines' builds there are equal.
 
 From any other machine, the same task runs in the pinned Rust image
@@ -179,7 +179,7 @@ From any other machine, the same task runs in the pinned Rust image
 the host's so neither replaces the other's binaries:
 
 ```bash
-docker run --rm --platform linux/amd64 -v "$PWD":/work -w /work -e CARGO_TARGET_DIR=target/linux-amd64 rust:1.100.0-bookworm@sha256:75d26c23c24cc6ea1cdabf0714a6bff8fd7bf3248716043fd7ae86dac7f41b94 bash -c 'rustup target add wasm32-unknown-unknown && cargo xtask wasm'
+docker run --rm --platform linux/amd64 -v "$PWD":/work -w /work -e CARGO_TARGET_DIR=target/linux-amd64 rust:1.101.0-bookworm@sha256:2c873f08f668851095c2df73442a1a3097ba696d5a3ad46b05b52b69cf6b2e19 bash -c 'rustup target add wasm32-unknown-unknown && cargo xtask wasm'
 ```
 
 (`cargo xtask wasm --check` in its place compares instead of writing.) On a

@@ -14,7 +14,7 @@ use crate::process;
 
 /// The official multi-architecture `PostgreSQL` 18 image, by digest, not tag.
 const IMAGE: &str =
-    "postgres@sha256:77f585114c32fbca283dc835b0596f4e52b51b4c6662d7810b2f4084f60a1873";
+    "postgres@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5";
 pub(super) const LABEL: &str = "baylee.central.test";
 /// `PostgreSQL` refuses a key it does not own; the entrypoint copies it into
 /// tmpfs as `postgres` first.
