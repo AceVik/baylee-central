@@ -81,6 +81,17 @@ async fn the_page_reaches_its_four_routes() {
         assert_eq!(response.status(), StatusCode::OK, "{path}");
         assert_eq!(readable_by(&response), Some(PAGE), "{path}");
     }
+    // A browser adds its cookies to a socket whether the page wants it or not.
+    for path in [SOCKET_PATH, RANKED_SOCKET_PATH] {
+        let response = ask(
+            Method::GET,
+            path,
+            &[("origin", PAGE), ("cookie", "a=b")],
+            "",
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::OK, "{path}");
+    }
 }
 
 /// Byte for byte the configured origin, once: nothing like it, nothing beside
@@ -178,10 +189,10 @@ async fn every_refusal_can_be_read_by_the_page() {
     .await;
     refused(
         StatusCode::FORBIDDEN,
-        Method::GET,
-        SOCKET_PATH,
-        &[page, ("cookie", "a=b")],
-        "",
+        Method::POST,
+        PICTURE_PATH,
+        &[page, VERSION, ("content-length", "2"), ("cookie", "a=b")],
+        "{}",
     )
     .await;
     refused(

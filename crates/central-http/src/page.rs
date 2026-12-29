@@ -10,8 +10,9 @@
 //!
 //! What a browser adds is here: every request and every socket names its
 //! `Origin`, once and exactly the configured one, or is refused before anything
-//! else of it is read; cookies are refused; and every answer to that origin, a
-//! refusal too, carries the permission without which the page could not read it.
+//! else of it is read; cookies are refused, or with a socket dropped unread; and
+//! every answer to that origin, a refusal too, carries the permission without
+//! which the page could not read it.
 //! `Origin` says where a page came from only for browsers, so nothing is granted
 //! for it.
 use super::{
@@ -45,13 +46,31 @@ pub(crate) fn router(identity: Arc<IdentityService>, deployed: bool) -> Router {
         // A browser sends no header of its own with a socket: its ticket is the
         // first message.
         .route(SOCKET_PATH, get(socket))
-        .route(RANKED_SOCKET_PATH, get(native::ranked_socket))
+        .route(RANKED_SOCKET_PATH, get(ranked_socket))
         .with_state(Native::page(identity, deployed))
 }
 
 async fn socket(State(native): State<Native>, request: Request) -> Response {
     let from = native.origin(request.extensions());
-    ws::dial_page(Arc::clone(&native.identity), from, request)
+    ws::dial_page(Arc::clone(&native.identity), from, without_cookies(request))
+}
+
+async fn ranked_socket(native: State<Native>, request: Request) -> Response {
+    native::ranked_socket(native, without_cookies(request)).await
+}
+
+/// A socket's handshake without the cookies the browser put into it. It adds
+/// what it has for the host, a neighbour's of the same site too, and the page
+/// can neither see nor stop that. Nobody reads them: the `Origin` and the ticket
+/// in the first message decide.
+fn without_cookies(mut request: Request) -> Request {
+    request.headers_mut().remove(header::COOKIE);
+    request
+}
+
+/// Whether `path` is one of the two sockets.
+fn is_socket(path: &str) -> bool {
+    matches!(path, SOCKET_PATH | RANKED_SOCKET_PATH)
 }
 
 /// Whether a request comes from the page: its `Origin` once, byte for byte.
@@ -64,7 +83,8 @@ fn asks_from(headers: &HeaderMap, page: &HeaderValue) -> bool {
 /// every browser (`boundary.rs`): the answer that ends it here, or none.
 pub(crate) fn ends_here(request: &Request, page: &HeaderValue) -> Option<Response> {
     let headers = request.headers();
-    if !asks_from(headers, page) || headers.contains_key(header::COOKIE) {
+    let cookie = headers.contains_key(header::COOKIE) && !is_socket(request.uri().path());
+    if !asks_from(headers, page) || cookie {
         return Some((StatusCode::FORBIDDEN, "request not permitted\n").into_response());
     }
     (request.method() == Method::OPTIONS).then(|| preflight(request))

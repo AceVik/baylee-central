@@ -237,7 +237,10 @@ other listeners are not found here, and these are not found there.
 
 - `Origin` must be there once and be the configured origin, on every request and
   socket. Anything else is `403` and gets no permission header.
-- A cookie is refused, not ignored.
+- A cookie is refused, not ignored. The two sockets are the exception: a browser puts
+  the cookies it has for the host into every handshake, a neighbour's of the same site
+  too, and the page can neither see nor stop that. They are dropped there before anything
+  reads them; the `Origin` and the ticket decide.
 - The permission is `Access-Control-Allow-Origin` with that origin, `POST`, and the
   headers `authorization`, `content-type`, `baylee-central-protocol` and
   `baylee-mat-framing`, for two hours (the most a browser keeps). `Date` may be read.

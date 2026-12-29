@@ -264,8 +264,8 @@ fn seated(
         )
     };
     let first = ticket();
-    assert_eq!(dial(&first, "Cookie: a=b\r\n").err().unwrap().status, 403);
-    let mut playing = dial(&first, "").unwrap();
+    // Cookies the browser adds change nothing (`page.rs`, `without_cookies`).
+    let mut playing = dial(&first, "Cookie: a=b\r\n").unwrap();
     playing.model_seat();
     assert_eq!(table.sockets(), 1);
     dial(&first, "").unwrap().ended();

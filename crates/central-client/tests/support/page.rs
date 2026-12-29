@@ -838,11 +838,16 @@ fn sockets(f: &Fixture<'_>, person: &Person) {
     let open = f.page.socket(hex.as_str()).opened_alone();
     f.page.socket(hex.as_str()).turned_away();
 
-    // A socket is dialled by the page or not at all, and never with a cookie.
+    // A socket is dialled by the page or not at all. What cookies the browser has
+    // for the host change nothing: not for the page, and not for anybody else.
     let unused = ticket(PageSocket::Push).ticket.hex();
+    let site = format!(
+        "Cookie: __Host-central={}\r\n",
+        person.cookie.hex().as_str()
+    );
     for (origin, extra, status) in [
         (SITE, "", 403),
-        (PLAY, "Cookie: a=b\r\n", 403),
+        (SITE, site.as_str(), 403),
         (PLAY, "Origin: http://127.0.0.1:28795\r\n", 403),
     ] {
         let refusal =
@@ -850,6 +855,15 @@ fn sockets(f: &Fixture<'_>, person: &Person) {
                 .err()
                 .unwrap();
         assert_eq!(refusal.status, status);
+    }
+    for (first, opens) in [(unused.as_str(), true), (unused.as_str(), false)] {
+        let mut socket =
+            push::page_socket(f.page.address, SOCKET_PATH, PLAY, &site, first).unwrap();
+        if opens {
+            drop(socket.opened_alone());
+        } else {
+            socket.turned_away();
+        }
     }
     // The installed client's socket takes no ticket, and this one no bearer.
     f.page
