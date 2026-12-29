@@ -16,14 +16,14 @@ use crate::{process, workspace};
 
 /// The advisory's package and the one version the exception was given for.
 const PACKAGE: &str = "chrono";
-const VERSION: &str = "0.4.46";
+const VERSION: &str = "0.4.45";
 /// The packages that would bring it into a build: `SeaORM`'s optional Arrow
 /// support, the one way left to it, and the migrator that once took it.
 const CARRIERS: [&str; 2] = ["sea-orm-arrow", "sea-orm-migration"];
 
 const BUILT: &str =
     "chrono is in a build of the workspace; RUSTSEC-2026-0543 may no longer be ignored";
-const MOVED: &str = "chrono 0.4.46 is no longer what Cargo.lock holds; review or remove the RUSTSEC-2026-0543 ignore in .cargo/audit.toml";
+const MOVED: &str = "chrono 0.4.45 is no longer what Cargo.lock holds; review or remove the RUSTSEC-2026-0543 ignore in .cargo/audit.toml";
 const FAILURE: &str = "chrono advisory scope could not be read";
 
 pub(crate) fn check(root: &Path) -> Result<()> {
@@ -62,7 +62,7 @@ pub(crate) fn check(root: &Path) -> Result<()> {
     if names(&tree, PACKAGE) || CARRIERS.iter().any(|carrier| names(&tree, carrier)) {
         return Err(Fail::new(BUILT));
     }
-    println!("chrono advisory scope passed (chrono 0.4.46 in Cargo.lock only, in no build).");
+    println!("chrono advisory scope passed (chrono 0.4.45 in Cargo.lock only, in no build).");
     Ok(())
 }
 
@@ -98,10 +98,10 @@ mod tests {
 
     #[test]
     fn the_lock_file_is_read_by_name_and_version() {
-        let lock = "[[package]]\nname = \"chrono\"\nversion = \"0.4.46\"\nsource = \"x\"\n\n[[package]]\nname = \"chrono-tz\"\nversion = \"1.0.0\"\n";
-        assert_eq!(locked_versions(lock, PACKAGE), ["0.4.46"]);
-        let two = format!("{lock}\n[[package]]\nname = \"chrono\"\nversion = \"0.4.47\"\n");
-        assert_eq!(locked_versions(&two, PACKAGE), ["0.4.46", "0.4.47"]);
+        let lock = "[[package]]\nname = \"chrono\"\nversion = \"0.4.45\"\nsource = \"x\"\n\n[[package]]\nname = \"chrono-tz\"\nversion = \"1.0.0\"\n";
+        assert_eq!(locked_versions(lock, PACKAGE), ["0.4.45"]);
+        let two = format!("{lock}\n[[package]]\nname = \"chrono\"\nversion = \"0.4.46\"\n");
+        assert_eq!(locked_versions(&two, PACKAGE), ["0.4.45", "0.4.46"]);
         assert_eq!(locked_versions("", PACKAGE), Vec::<&str>::new());
     }
 
@@ -112,7 +112,7 @@ mod tests {
         assert!(names(tree, "central-api") && names(tree, "sea-orm"));
         assert!(!names(tree, PACKAGE));
         assert!(CARRIERS.iter().all(|carrier| !names(tree, carrier)));
-        assert!(names("chrono v0.4.46 (*)\n", PACKAGE));
+        assert!(names("chrono v0.4.45 (*)\n", PACKAGE));
         assert!(names("sea-orm-arrow v2.0.0-rc.5\n", CARRIERS[0]));
         assert!(!names("chrono-tz v1.0.0\n", PACKAGE));
     }

@@ -22,18 +22,9 @@ chose a bounded exception over a red dependency job.
 - `cargo xtask chrono-scope`, in the gate and in CI's dependency job before
   `cargo audit`, fails when the full graph above names `chrono`,
   `sea-orm-arrow` or `sea-orm-migration`, or when `Cargo.lock` holds any
-  version of `chrono` other than 0.4.46 (another version, or none, means the
+  version of `chrono` other than 0.4.45 (another version, or none, means the
   exception has to be looked at again or removed).
 - `cargo deny check` needs no ignore.
-
-## 0.4.46, 29 December 2026
-
-The bound moved from 0.4.45 to 0.4.46 with the owner's order to take every
-package to its newest release; it still allows one version and no build.
-0.4.46 repairs two edge cases (an offset of 23:59:59 printed as `+24:00`, an
-overflow at the first and the last year of `i32`) and says in its own
-documentation that `chrono` is no longer maintained. The advisory covers it as
-it covered 0.4.45, and no build here compiles either.
 
 ## Removal
 
