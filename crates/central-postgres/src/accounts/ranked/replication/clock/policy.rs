@@ -38,6 +38,14 @@ pub(super) struct State {
     visible_present: [bool; 2],
     charged_through: Option<i64>,
     awaiting_pulses: Option<(Due, i64)>,
+    /// Central holds an input that is not certified yet: nobody can answer
+    /// anything, so nobody's decision time runs.
+    #[serde(default)]
+    held: bool,
+    /// Until when decision time was charged, which ends before the rest does
+    /// while an input is held.
+    #[serde(default)]
+    thought_through: Option<i64>,
 }
 
 impl State {
@@ -68,21 +76,28 @@ impl State {
         self.seat_until = [0; 2];
         self.awaiting_pulses = None;
         self.charged_through = None;
+        self.thought_through = None;
         self.missing_since = None;
+    }
+
+    /// From this observation on, an input is held or is not any more.
+    pub(super) fn hold(&mut self, held: bool) {
+        self.held = held;
     }
 
     /// Return time observed after the most recent bilateral proof of life.
     /// A disappearing replica cannot spend either player's remaining time.
     pub(super) fn refund_unwitnessed(&mut self, confirmed: i64) {
         self.awaiting_pulses = None;
-        let Some(last) = self.charged_through.take() else {
-            return;
-        };
-        let refund = last.saturating_sub(confirmed).max(0);
+        let since = |last: Option<i64>| last.map_or(0, |at| at.saturating_sub(confirmed).max(0));
+        let thought = since(self.thought_through.take());
+        let refund = since(self.charged_through.take());
+        for counter in &mut self.thinking_ms {
+            *counter = counter.saturating_sub(thought).max(0);
+        }
         for counter in self
-            .thinking_ms
+            .question_away_ms
             .iter_mut()
-            .chain(&mut self.question_away_ms)
             .chain(&mut self.away_ms)
             .chain([&mut self.waiting_ms, &mut self.both_away_ms])
         {
@@ -174,6 +189,9 @@ impl State {
             }
         }
         self.charged_through = Some(now);
+        if !self.held {
+            self.thought_through = Some(now);
+        }
         self.admit(now);
         self.visible_present = [self.present(0, now), self.present(1, now)];
         self.due(now)
@@ -201,7 +219,8 @@ impl State {
         Some(central_api::ranked::replica::clock::ClockView {
             decision_secs,
             reconnect_secs,
-            running: self.sample.is_some(),
+            // An absent player's time runs on while an input is held.
+            running: self.sample.is_some() && !(self.held && self.visible_present == [true; 2]),
         })
     }
 
@@ -215,7 +234,7 @@ impl State {
             if self.present(seat, start) {
                 self.away_ms[seat] = 0;
                 both_away = false;
-                if self.question[seat].is_some() {
+                if self.question[seat].is_some() && !self.held {
                     self.thinking_ms[seat] = self.thinking_ms[seat].saturating_add(elapsed);
                 }
             } else {

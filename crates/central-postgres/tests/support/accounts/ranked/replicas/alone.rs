@@ -371,45 +371,92 @@ async fn before_the_opening(table: &Table<'_>) {
     assert_eq!(table.status(matched).await.phase, r::Phase::Void);
 }
 
+/// The decision time the first seat has spent on its question, in milliseconds.
+async fn thinking(table: &Table<'_>, matched: api::Id) -> i64 {
+    rows(
+        table,
+        "SELECT (convert_from(checkpoint,'UTF8')::jsonb->'thinking_ms'->>0)::bigint AS ms
+         FROM central_identity.ranked_clocks WHERE match_id=$1",
+        matched,
+    )
+    .await[0]
+        .try_get("", "ms")
+        .unwrap()
+}
+
+/// Sets one number of the match's clock, as an expression over its checkpoint.
+async fn clock(table: &Table<'_>, matched: api::Id, path: &str, value: &str) {
+    let sql = format!(
+        "UPDATE central_identity.ranked_clocks SET checkpoint=convert_to(jsonb_set(
+         convert_from(checkpoint,'UTF8')::jsonb,'{path}',({value})::text::jsonb)::text,'UTF8')
+         WHERE match_id=$1"
+    );
+    let id = Uuid::from_bytes(matched).into();
+    let changed = table
+        .db
+        .execute_raw(Statement::from_sql_and_values(
+            DbBackend::Postgres,
+            sql,
+            [id],
+        ))
+        .await
+        .unwrap();
+    assert_eq!(changed.rows_affected(), 1);
+}
+
 /// The players get back the time the lost host no longer witnessed, whichever of
 /// the two it was, and none runs in the pause.
 async fn clocks(table: &Table<'_>) {
-    let thinking = async |matched| -> i64 {
-        rows(
-            table,
-            "SELECT (convert_from(checkpoint,'UTF8')::jsonb->'thinking_ms'->>0)::bigint AS ms
-             FROM central_identity.ranked_clocks WHERE match_id=$1",
-            matched,
-        )
-        .await[0]
-            .try_get("", "ms")
-            .unwrap()
-    };
     for (key, lost) in [(63, Deadline::Leader), (66, Deadline::Standby)] {
         let live = open(table, key).await;
         let matched = live.fence.match_id;
         table.status(matched).await;
-        table
-            .db
-            .execute_raw(Statement::from_sql_and_values(
-                DbBackend::Postgres,
-                "UPDATE central_identity.ranked_clocks SET checkpoint=convert_to(
-                 jsonb_set(convert_from(checkpoint,'UTF8')::jsonb,'{thinking_ms,0}','100000'::jsonb)::text,'UTF8')
-                 WHERE match_id=$1",
-                [Uuid::from_bytes(matched).into()],
-            ))
-            .await
-            .unwrap();
+        clock(table, matched, "{thinking_ms,0}", "100000").await;
         // Its last sign of life was 46 seconds ago: the lease and one more.
         expire(table, matched, lost).await;
         assert_eq!(table.status(matched).await.phase, r::Phase::Paused);
-        let left = thinking(matched).await;
+        let left = thinking(table, matched).await;
         assert!((40_000..=56_000).contains(&left), "{left}");
         table.status(matched).await;
-        assert_eq!(thinking(matched).await, left);
+        assert_eq!(thinking(table, matched).await, left);
         expire(table, matched, Deadline::Recovery).await;
         assert_eq!(table.status(matched).await.phase, r::Phase::Void);
     }
+}
+
+/// A player's time ends with Central's receipt, however long the hosts take to
+/// certify the input, whether they are two or one.
+async fn receipts(table: &Table<'_>) {
+    let two = open(table, 33).await;
+    held(table, &two, two.fence, &[two.leader, two.witness]).await;
+    let (one, fence) = left_alone(table, 36).await;
+    held(table, &one, fence, &[one.leader]).await;
+}
+
+async fn held(table: &Table<'_>, live: &Game<'_>, fence: r::Fence, hosts: &[&Node]) {
+    const EARLIER: &str = "(convert_from(checkpoint,'UTF8')::jsonb->>'sample')::bigint-10000";
+    let matched = fence.match_id;
+    let head = input(table, live, fence, hosts[0], live.opening).await;
+    let spent = thinking(table, matched).await;
+    clock(table, matched, "{sample}", EARLIER).await;
+    let view = table.status(matched).await.clock.unwrap();
+    assert!(!view.running);
+    assert_eq!(thinking(table, matched).await, spent);
+    for host in hosts {
+        vote(table, host, fence, head).await.unwrap();
+    }
+    assert_eq!(table.status(matched).await.head, head);
+    // Both engines say that the question is the same: its time goes on.
+    clock(table, matched, "{sample}", EARLIER).await;
+    let view = table.status(matched).await.clock.unwrap();
+    assert!(view.running);
+    assert!(thinking(table, matched).await >= spent + 10_000);
+    let last = input(table, live, fence, hosts[0], head).await;
+    for host in hosts {
+        let result = attestation(fence, last, 8, Some(api::Outcome::Draw));
+        host.host(table.store, result).await.unwrap();
+    }
+    assert_eq!(table.receipt_count(matched).await, 2);
 }
 
 pub(super) async fn run(table: &Table<'_>) {
@@ -422,6 +469,7 @@ pub(super) async fn run(table: &Table<'_>) {
     both_gone(table).await;
     before_the_opening(table).await;
     clocks(table).await;
+    receipts(table).await;
     table.db.execute_unprepared(hour).await.unwrap();
     abuse::run(table).await;
     homes::run(table).await;

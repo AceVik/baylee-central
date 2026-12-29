@@ -217,3 +217,38 @@ fn a_question_gets_five_minutes_as_baylees_ranked_preset_says() {
     assert_eq!(game.pass(299_999), None);
     assert_eq!(game.pass(1), Some(loss(0, 12, Reason::Decision)));
 }
+
+#[test]
+fn decision_time_ends_with_the_receipt_and_goes_on_with_the_certificate() {
+    let mut game = Game::new([Some(41), Some(42)]);
+    assert_eq!(game.pass(20_000), None);
+    game.clock.hold(true);
+    // Whatever certification takes: neither player could answer meanwhile.
+    assert_eq!(game.pass(400_000), None);
+    let held = game.clock.view().unwrap();
+    assert_eq!(held.decision_secs, [Some(280), Some(280)]);
+    assert!(!held.running);
+    game.clock.certify([Some(43), Some(42)]);
+    game.clock.hold(false);
+    assert_eq!(game.pass(5_000), None);
+    let next = game.clock.view().unwrap();
+    assert_eq!(next.decision_secs, [Some(295), Some(275)]);
+    assert!(next.running);
+}
+
+#[test]
+fn a_held_input_stops_no_absence_and_leaves_no_time_to_refund() {
+    let mut game = Game::new([Some(51), None]);
+    assert_eq!(game.pass(10_000), None);
+    let last_both = game.now;
+    assert_eq!(game.pass(20_000), None);
+    game.clock.hold(true);
+    game.presence(1, 1);
+    assert_eq!(game.pass(25_000), None);
+    let held = game.clock.view().unwrap();
+    assert!(held.running);
+    assert_eq!(held.reconnect_secs, [None, Some(35)]);
+    // The twenty seconds after the last pulse of both, and not the hold's too.
+    game.clock.refund_unwitnessed(last_both);
+    assert_eq!(game.clock.view().unwrap().decision_secs, [Some(290), None]);
+}

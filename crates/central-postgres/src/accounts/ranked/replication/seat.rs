@@ -134,6 +134,7 @@ async fn submit(
         });
     }
     let next = journal::append(db, &row, source, command, body).await?;
+    clock::taken(db, id).await?;
     Ok(rpc::SeatResponse::Receipt {
         command_id: command.into_bytes(),
         position: next.position,
