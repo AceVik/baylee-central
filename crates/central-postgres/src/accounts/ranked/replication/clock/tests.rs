@@ -252,3 +252,17 @@ fn a_held_input_stops_no_absence_and_leaves_no_time_to_refund() {
     game.clock.refund_unwitnessed(last_both);
     assert_eq!(game.clock.view().unwrap().decision_secs, [Some(290), None]);
 }
+
+#[test]
+fn a_clock_stored_by_the_release_before_goes_on() {
+    let mut game = Game::new([Some(61), Some(62)]);
+    assert_eq!(game.pass(20_000), None);
+    let stored = String::from_utf8(central_api::encode(&game.clock).unwrap()).unwrap();
+    let added = format!(r#","held":false,"thought_through":{}"#, game.now);
+    let before = stored.replace(&added, "");
+    assert_ne!(before, stored);
+    game.clock = central_api::decode(before.as_bytes()).unwrap();
+    assert_eq!(game.pass(5_000), None);
+    let view = game.clock.view().unwrap();
+    assert_eq!(view.decision_secs, [Some(275), Some(275)]);
+}
