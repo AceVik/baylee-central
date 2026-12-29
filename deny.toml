@@ -48,7 +48,7 @@ skip = [
   { name = "itertools", version = "=0.14.0", reason = "SeaORM 2 vs Leptos 0.9's leptos_macro (itertools 0.15)" },
   # The picture worker's codecs (docs/dependency-proposal/profile-picture.md,
   # owner 12.11.2026), all in central-picture-codec only.
-  { name = "miniz_oxide", version = "=0.8.9", reason = "png 0.18.1 declares it and calls nothing of it; flate2 1.1.11 uses 0.9" },
+  { name = "miniz_oxide", version = "=0.8.9", reason = "png 0.18.1 declares it and calls nothing of it; flate2 1.2.0 uses 0.9" },
   { name = "nom", version = "=7.1.3", reason = "bindgen's cexpr (push) vs av1-grain's nom 8 (rav1e)" },
   { name = "rand", version = "=0.9.5", reason = "rav1e's cfg(fuzzing) dependency; in the lock, built by no target" },
   { name = "rand_core", version = "=0.9.5", reason = "rav1e's cfg(fuzzing) dependency; in the lock, built by no target" },
