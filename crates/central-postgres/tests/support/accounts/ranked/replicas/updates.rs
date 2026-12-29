@@ -32,6 +32,7 @@ async fn pulse(
         .await
 }
 
+#[track_caller]
 fn work(response: r::HostResponse) -> r::Work {
     let r::HostResponse::Assignment { work } = response else {
         panic!("an approved assignment, not {response:?}")
@@ -141,6 +142,14 @@ async fn pair(table: &Table<'_>) {
     table.outsider.ready(table.store, 0, BUILD).await;
     table.first.ready(table.store, 2, BUILD).await;
     table.second.ready(table.store, 2, BUILD).await;
+    // All have been up for longer than a lease, so that one can end here at once.
+    table
+        .db
+        .execute_unprepared(
+            "UPDATE central_identity.ranked_hosts SET continuity_since=continuity_since-interval '5 minutes'",
+        )
+        .await
+        .unwrap();
 }
 
 async fn open<'a>(table: &'a Table<'_>, key: u8) -> Game<'a> {

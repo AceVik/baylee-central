@@ -35,8 +35,15 @@ pub(super) async fn undisturbed(
     for _ in 0..4 {
         expire(table, matched, Deadline::Standby).await;
         for _ in 0..2 {
-            let led = work(pulse(table, leader, fence).await.unwrap());
-            assert_eq!((led.fence, led.phase), (fence, r::Phase::Paused));
+            let (r::HostResponse::Assignment {
+                work: r::Work { fence: led, .. },
+            }
+            | r::HostResponse::AwaitingConsent { fence: led, .. }) =
+                pulse(table, leader, fence).await.unwrap()
+            else {
+                panic!("the leader keeps the lead")
+            };
+            assert_eq!(led, fence);
             assert_eq!(place(table, matched).await, held);
         }
     }
