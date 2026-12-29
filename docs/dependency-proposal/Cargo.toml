@@ -12,9 +12,9 @@ path = "placeholder.rs"
 
 [dependencies]
 axum = { version = "=0.8.9", default-features = false, features = ["http1", "tokio"] }
-tokio = { version = "=1.53.3", default-features = false, features = ["macros", "rt-multi-thread", "net", "signal", "time", "sync"] }
+tokio = { version = "=1.55.1", default-features = false, features = ["macros", "rt-multi-thread", "net", "signal", "time", "sync"] }
 tower = { version = "=0.5.3", default-features = false, features = ["limit", "load-shed", "timeout", "util"] }
-tower-http = { version = "=0.6.8", default-features = false, features = ["limit", "set-header", "timeout"] }
+tower-http = { version = "=0.7.1", default-features = false, features = ["limit", "set-header", "timeout"] }
 
 [dev-dependencies]
 http-body-util = "=0.1.5"
