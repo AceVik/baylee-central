@@ -6,7 +6,7 @@
 use crate::prompt::{self, Prompt};
 use crate::{Catalog, drafts, read};
 use central_api::admin::ai::draft::Drafts;
-use central_api::assistant::{Answer, Ask, Cause, Language, Task};
+use central_api::assistant::{Answer, Ask, Cause, Declined, Language, Task};
 use central_identity::AssistantDraftAsk as DraftAsk;
 
 /// A job's work.
@@ -57,11 +57,11 @@ impl Work {
         }
     }
 
-    /// What the model is told; none where it cannot be asked.
-    pub(crate) fn prompt(&self, catalog: Option<&dyn Catalog>) -> Option<Prompt> {
+    /// What the model is told, or why it cannot be asked.
+    pub(crate) fn prompt(&self, catalog: Option<&dyn Catalog>) -> Result<Prompt, Declined> {
         match self {
             Self::Player(ask, language) => prompt::prepare(ask, *language, catalog),
-            Self::Drafts(ask) => drafts::prepare(ask),
+            Self::Drafts(ask) => drafts::prepare(ask).ok_or(Declined::NotOffered),
         }
     }
 

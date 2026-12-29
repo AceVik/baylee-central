@@ -373,9 +373,7 @@ impl<M: Model> Desk<M> {
     ) -> Result<([u8; 16], u16), Declined> {
         // Drawn before the lock; failing here costs the account nothing.
         let job = id().ok_or(Declined::Busy)?;
-        let prompt = work
-            .prompt(self.shared.catalog.as_deref())
-            .ok_or(Declined::NotOffered)?;
+        let prompt = work.prompt(self.shared.catalog.as_deref())?;
         let (mut state, now) = self.shared.current();
         let configured = state.offered(now).ok_or(Declined::NotOffered)?;
         let settings = &configured.settings;

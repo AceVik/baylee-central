@@ -3,6 +3,9 @@ use central_api::assistant::{Answer, Ask, ExplanationAsk, LogCard};
 use serde_json::json;
 use std::collections::BTreeSet;
 
+/// The most bytes of one log explanation's evidence.
+const MAX_BYTES: usize = 128 * 1024;
+
 /// A verified English Scryfall entry for one exact printing and finish.
 pub struct Printing<'a> {
     /// English card name.
@@ -30,8 +33,14 @@ pub(crate) fn evidence(ask: &ExplanationAsk, catalog: &dyn Catalog) -> Option<St
         .into_iter()
         .collect();
     let mut cards = Vec::new();
+    let mut texts = 0;
     for (index, link) in links.iter().enumerate() {
         let card = catalog.resolve(link)?;
+        // Before the whole is built: this runs before anything is counted.
+        texts += card.oracle_text.len();
+        if texts > MAX_BYTES {
+            return None;
+        }
         cards.push(
             json!({"index":index+1,"ref":link,"name":card.name,"oracle_text":card.oracle_text}),
         );
@@ -58,7 +67,7 @@ pub(crate) fn evidence(ask: &ExplanationAsk, catalog: &dyn Catalog) -> Option<St
         "catalog": cards
     })
     .to_string();
-    (evidence.len() <= 128 * 1024).then_some(evidence)
+    (evidence.len() <= MAX_BYTES).then_some(evidence)
 }
 
 pub(crate) fn authorize(

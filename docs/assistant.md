@@ -415,8 +415,8 @@ An entry of `cards` that nothing else names is refused, so an `explain` reaches
 no further than nine cards. Under `advise` a mark must be on a row that is
 offered and legal; under `explain` on the source or a card in focus. A mark or
 `say` has to be there. Nothing in an answer is shaped like a link, and no angle
-bracket, control or direction sign is in it. One thing out of bounds refuses the
-whole answer: it is `unreadable`, and it counts. Central takes away only the
+bracket, control or format sign is in it ("What a model may write", below). One
+thing out of bounds refuses the whole answer: it is `unreadable`, and it counts. Central takes away only the
 space around a sentence and empty lines, and the one code fence that every
 task's answer may stand in (§2).
 
@@ -425,9 +425,24 @@ a [structured log explanation](#structured-log-explanations-18-december-2026),
 and Central finds them all before it counts the ask. Where one is missing the
 answer is `unlisted` with the places of the missing cards, at no charge, so the
 client can ask again without them; nothing else is answered so. A request whose
-texts pass the 128 KiB is declined as not offered, at no charge too. The task
-is offered only while the catalogue is there
-([operations](operations.md#assistant-card-catalog)).
+texts pass the 128 KiB is declined with a word of its own, `too_large`, at no
+charge too: fewer cards may fit. The texts are added up before anything is built
+from them, since an account with nothing left may ask as well. A log explanation
+that is too long goes on hearing `not_offered`: released clients ask again
+without its cards on that word alone. The task is offered only while the
+catalogue is there ([operations](operations.md#assistant-card-catalog)).
+
+**What a model may write.** This holds for every text of an answer that a player
+reads, whatever the task (`central_api::assistant`, `unlinked` and
+`link_shaped`). A scheme, `www.`, `@`, Markdown's `](` and a domain with a path
+(`name.top/`) are links, also where invisible signs part their letters. A domain
+alone is none, because real cards name some. In 433,063 lines of card names,
+rules and flavour text the two shapes new on 29 December 2026, `](` and the
+domain with a path, find nothing that the older ones did not. Unicode's format
+characters are refused: direction signs, zero-width spaces, soft hyphens, tags.
+The zero-width joiner and non-joiner stay, for emoji and scripts that need them.
+A player's own words may hold any of these, as pasted text does, and a card's
+name copied out of a pasted list loses them.
 
 **Implementation.** `central-api` (`assistant/zone.rs`) has the types and both
 checks, `central-assistant` (`zone.rs`) the two prompts, the binding and the
@@ -463,7 +478,7 @@ client of today reads anything new.
 | Request | Answer |
 | --- | --- |
 | `Offer {}` | `Offer { tasks, tiers, provider, left, daily }`: what is offered to this account now. `tasks` empty when nothing is |
-| `Ask { tier, language, ask }` | `Asked { job, within_secs }`, or `Declined { reason }`. `language` (`en`, `de`) is the client's, for the note. Help with a zone may also hear `Unlisted { cards }` ([above](#help-with-a-zones-cards)) |
+| `Ask { tier, language, ask }` | `Asked { job, within_secs }`, or `Declined { reason }`. `language` (`en`, `de`) is the client's, for the note. Help with a zone may also hear `Unlisted { cards }` or the reason `too_large` ([above](#help-with-a-zones-cards)) |
 | `Poll { job }` | `Pending`, `Done { answer, left }`, `Failed { cause }` or `Gone` |
 | `Cancel { job }` | `Cancelled` |
 
@@ -710,7 +725,7 @@ and one page of the administration, `/account/admin/assistant`.
 | Kind of API | DeepSeek, Gemini, OpenAI, Anthropic (4.12.2026), OpenAI-compatible |
 | Base URL | `https://` and a lowercase DNS name with a dot, or `http://` and a local host (`localhost`, a loopback, private or VPN address, below); then an optional port, a path, no user, query or fragment, at most 200 characters, no trailing `/` |
 | Model | 1 to 100 of `A-Z a-z 0-9 . _ : / -` |
-| Display name | one line of at most 40 characters, not link-shaped; players read it |
+| Display name | one line of at most 40 characters, not link-shaped (a domain with a path is allowed, as "z.example/model"); players read it |
 | Key | optional (4.12.2026); 20 to 255 visible ASCII characters; write-only |
 | Per tier | offered, effort (none, low, medium, high), token cap, time (§5) |
 | Budgets | §5 |
@@ -826,8 +841,9 @@ on the developer's machine (`http://127.0.0.1:1234/v1`) included.
   ask it answers: same kind, a filter on one line, a table that picks only
   from the ask's lists and leaves a seat for the asker, deck rows within
   250 of 250 with a printing of the plain shape, and notes, table and deck
-  names and card names that are never link-shaped (`://`, `www.`, `@`;
-  none of the 34,480 card names Baylee indexes is). `link_shape` takes
+  names and card names that are never link-shaped (`://`, `www.`, `@`,
+  since 29.12.2026 also `](` and a domain with a path; none of the 34,480 card
+  names Baylee indexes is). `link_shape` takes
   `https://`, a lowercase DNS name with a dot and a letter in its last
   label, no user, port or fragment, printable ASCII only; an address
   literal, `localhost` and every other scheme are refused before anything

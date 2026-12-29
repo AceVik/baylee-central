@@ -95,6 +95,41 @@ fn a_card_that_is_not_in_the_catalogue_costs_nothing() {
 }
 
 #[test]
+fn a_missing_card_is_named_while_a_job_runs_and_with_nothing_left() {
+    let mut few = settings();
+    few.daily_per_account = 1;
+    let mut bench = Bench::configured(few);
+    let shared = Arc::get_mut(&mut bench.desk.shared).unwrap();
+    shared.catalog = Some(Arc::new(shelf()));
+    let mut lacking = advise();
+    lacking.cards[0] = card(77, 77);
+    let job = asked(&bench, advise());
+    // the running job goes on, and its own answer comes
+    assert_eq!(unlisted(&ask(&bench, lacking.clone())), Some(&[0][..]));
+    assert!(matches!(
+        ask(&bench, advise()),
+        api::Response::Declined {
+            reason: Declined::Running
+        }
+    ));
+    reply(&bench, &json!({"marks": [[0, "It fits."]], "say": ""}));
+    assert!(matches!(
+        bench.settle(ME, job),
+        api::Response::Done { left: 0, .. }
+    ));
+    assert_eq!(unlisted(&ask(&bench, lacking)), Some(&[0][..]));
+    // the ask without the card hears that the day is spent
+    assert!(matches!(
+        ask(&bench, advise()),
+        api::Response::Declined {
+            reason: Declined::Exhausted
+        }
+    ));
+    assert_eq!(bench.desk.usage().unwrap().today, 1);
+    assert_eq!(bench.bodies.lock().unwrap().len(), 1);
+}
+
+#[test]
 fn more_text_than_a_model_is_given_costs_nothing() {
     let mut long = shelf();
     long.0[1].1 = "x".repeat(MAX_EVIDENCE_BYTES);
@@ -102,7 +137,7 @@ fn more_text_than_a_model_is_given_costs_nothing() {
     assert!(matches!(
         ask(&bench, explain()),
         api::Response::Declined {
-            reason: Declined::NotOffered
+            reason: Declined::TooLarge
         }
     ));
     assert_eq!(bench.desk.offer(ME).left, 30);

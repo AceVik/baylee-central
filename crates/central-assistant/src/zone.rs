@@ -8,11 +8,11 @@
 
 use crate::prompt::{Fence, Prompt, language};
 use crate::{Catalog, Printing};
-use central_api::assistant::Language;
 use central_api::assistant::zone::{
     Board, MAX_EVIDENCE_BYTES, MAX_MARKS, MAX_SAY_CHARS, MAX_SAY_LINES, MAX_UNLISTED,
     MAX_WHY_CHARS, Mark, Offered, Permanent, Sum, Want, ZoneAnswer, ZoneAsk,
 };
+use central_api::assistant::{Declined, Language};
 use serde_json::{Map, Value, json};
 use std::collections::BTreeSet;
 
@@ -40,6 +40,10 @@ fn bound<'a>(ask: &ZoneAsk, catalog: &'a dyn Catalog) -> Option<Vec<Printing<'a>
     ask.cards.iter().map(|card| catalog.resolve(card)).collect()
 }
 
+/// Names with their rules texts. Two printings of a card are one; a few cards
+/// share a name and not their text, so a name may be in it twice.
+type Texts<'a> = BTreeSet<(&'a str, &'a str)>;
+
 /// The places of the ask's cards the catalogue does not have.
 pub(crate) fn unlisted(ask: &ZoneAsk, catalog: &dyn Catalog) -> Vec<u8> {
     (0..=u8::MAX)
@@ -50,8 +54,8 @@ pub(crate) fn unlisted(ask: &ZoneAsk, catalog: &dyn Catalog) -> Vec<u8> {
 }
 
 /// The ask as the model reads it: names for the cards, a number on each it may
-/// mark, and every rules text once.
-fn picture(ask: &ZoneAsk, cards: &[Printing<'_>]) -> Option<Value> {
+/// mark, and `texts`, every rules text once.
+fn picture(ask: &ZoneAsk, cards: &[Printing<'_>], texts: Texts<'_>) -> Option<Value> {
     let name = |at: u8| cards.get(usize::from(at)).map(|card| card.name);
     // Only an explanation marks cards; advice marks offers, by their number.
     let pointed = |at: u8| {
@@ -82,12 +86,6 @@ fn picture(ask: &ZoneAsk, cards: &[Printing<'_>]) -> Option<Value> {
         let focus: Option<Vec<_>> = ask.focus.iter().map(|at| pointed(*at)).collect();
         told.insert("focus".into(), json!(focus?));
     }
-    // Two printings of a card are one text. A few cards share a name and not
-    // their text, so a name may stand here twice.
-    let texts: BTreeSet<_> = cards
-        .iter()
-        .map(|card| (card.name, card.oracle_text))
-        .collect();
     let texts: Vec<_> = texts
         .into_iter()
         .map(|(name, text)| json!({"name": name, "text": text}))
@@ -170,14 +168,37 @@ fn rules(lang: Language) -> String {
     )
 }
 
-/// The two messages for `ask`, every card bound to the catalogue; none where a
-/// card is not in it or the whole passes [`MAX_EVIDENCE_BYTES`].
-pub(crate) fn prepare(ask: &ZoneAsk, lang: Language, catalog: &dyn Catalog) -> Option<Prompt> {
-    let picture = picture(ask, &bound(ask, catalog)?)?.to_string();
-    if picture.len() + ask.prompt.len() > MAX_EVIDENCE_BYTES {
-        return None;
+/// The two messages for `ask`, every card bound to the catalogue.
+///
+/// # Errors
+/// [`Declined::NotOffered`] where a card is not in it, [`Declined::TooLarge`]
+/// where the whole passes [`MAX_EVIDENCE_BYTES`].
+pub(crate) fn prepare(
+    ask: &ZoneAsk,
+    lang: Language,
+    catalog: &dyn Catalog,
+) -> Result<Prompt, Declined> {
+    let cards = bound(ask, catalog).ok_or(Declined::NotOffered)?;
+    let texts: Texts<'_> = cards
+        .iter()
+        .map(|card| (card.name, card.oracle_text))
+        .collect();
+    // Before the whole is built: an account with nothing left asks as often as
+    // it likes, and this runs before anything is counted.
+    let bytes: usize = texts
+        .iter()
+        .map(|(name, text)| name.len() + text.len())
+        .sum();
+    if bytes > MAX_EVIDENCE_BYTES {
+        return Err(Declined::TooLarge);
     }
-    let fence = Fence::fresh(&[&picture, &ask.prompt]).ok()?;
+    let picture = picture(ask, &cards, texts)
+        .ok_or(Declined::NotOffered)?
+        .to_string();
+    if picture.len() + ask.prompt.len() > MAX_EVIDENCE_BYTES {
+        return Err(Declined::TooLarge);
+    }
+    let fence = Fence::fresh(&[&picture, &ask.prompt]).map_err(|()| Declined::NotOffered)?;
     let (task, board) = match ask.want {
         Want::Explain => (EXPLAIN, ""),
         Want::Advise(_) => (ADVISE, BOARD),
@@ -192,7 +213,7 @@ pub(crate) fn prepare(ask: &ZoneAsk, lang: Language, catalog: &dyn Catalog) -> O
         fence.around(&picture),
         fence.around(&ask.prompt)
     );
-    Some(Prompt { system, user })
+    Ok(Prompt { system, user })
 }
 
 /// The model's object, its texts without the space around them and without

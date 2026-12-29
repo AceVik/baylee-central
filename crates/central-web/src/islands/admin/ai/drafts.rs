@@ -77,7 +77,8 @@ fn declined(lang: Lang, reason: Declined) -> &'static str {
     match reason {
         Declined::Exhausted => words::ai_drafts_spent(lang),
         Declined::Running | Declined::Busy => words::ai_drafts_busy(lang),
-        Declined::NotOffered | Declined::Other => words::ai_drafts_away(lang),
+        // Too large is only ever said of a player's ask about a zone.
+        Declined::NotOffered | Declined::TooLarge | Declined::Other => words::ai_drafts_away(lang),
     }
 }
 

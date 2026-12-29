@@ -10,7 +10,7 @@
 //! operating system's generator, named in the system prompt, and drawn again
 //! should the data hold it, so text that tries to close a fence cannot.
 
-use central_api::assistant::{Ask, DeckAsk, DeckSource, Language, SearchAsk, TableAsk};
+use central_api::assistant::{Ask, DeckAsk, DeckSource, Declined, Language, SearchAsk, TableAsk};
 use std::fmt::Write as _;
 
 /// A fence's token: 16 random bytes as 32 lower-case hex digits.
@@ -179,12 +179,23 @@ fn log_system(review: bool, lang: Language, fence: &Fence) -> String {
     )
 }
 
-/// Fence the final serialized evidence, including every catalog field.
+/// The prompt for `ask`, or the word that says why there is none. Only help
+/// with a zone tells too much text apart: a released client asks a refused log
+/// question again without its cards on [`Declined::NotOffered`] alone.
 pub(crate) fn prepare(
     ask: &Ask,
     lang: Language,
     catalog: Option<&dyn crate::Catalog>,
-) -> Option<Prompt> {
+) -> Result<Prompt, Declined> {
+    if let Ask::ZoneHelp(input) = ask {
+        let catalog = catalog.filter(|catalog| catalog.ready() && ask.check().is_ok());
+        return crate::zone::prepare(input, lang, catalog.ok_or(Declined::NotOffered)?);
+    }
+    fenced(ask, lang, catalog).ok_or(Declined::NotOffered)
+}
+
+/// Fence the final serialized evidence, including every catalog field.
+fn fenced(ask: &Ask, lang: Language, catalog: Option<&dyn crate::Catalog>) -> Option<Prompt> {
     if let Ask::LogExplanation(input) = ask {
         ask.check().ok()?;
         if !catalog?.ready() {
@@ -208,10 +219,6 @@ Only if earlier events are essential, ask for up to {} additional turns in more_
             system,
             user: fence.around(&payload),
         });
-    }
-    if let Ask::ZoneHelp(input) = ask {
-        ask.check().ok()?;
-        return crate::zone::prepare(input, lang, catalog.filter(|catalog| catalog.ready())?);
     }
     compose(ask, lang, &Fence::fresh(&data(ask)).ok()?)
 }

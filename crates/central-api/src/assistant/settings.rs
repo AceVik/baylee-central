@@ -5,7 +5,7 @@
 //! The provider's key travels in one request only, as a [`ProviderKey`]:
 //! checked for its shape when it is read, zeroed when dropped, redacted in
 //! `Debug`. No answer carries it or any part of it.
-use super::{Fault, MAX_PROVIDER_CHARS, MAX_WITHIN_SECS, Tier, dns_name, link_shaped, one_line};
+use super::{Fault, MAX_PROVIDER_CHARS, MAX_WITHIN_SECS, Tier, dns_name, link_marked, one_line};
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de};
 use std::fmt;
 use std::net::{Ipv4Addr, Ipv6Addr};
@@ -282,7 +282,10 @@ impl Settings {
         if !one_line(&self.provider, MAX_PROVIDER_CHARS) {
             return Err(Fault::Line("provider"));
         }
-        if link_shaped(&self.provider) {
+        // Stored settings are held to this again when they are read, and an
+        // operator's name may well be "z.example/model": no domain is looked
+        // for, or an update would switch the assistant off.
+        if link_marked(&self.provider) {
             return Err(Fault::Link);
         }
         for tier in &self.tiers {

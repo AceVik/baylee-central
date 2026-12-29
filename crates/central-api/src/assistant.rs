@@ -217,6 +217,11 @@ pub enum Declined {
     /// (Today's requests spent for everyone is no offer at all, until the
     /// next UTC day.)
     Busy,
+    /// An [`Ask::ZoneHelp`] whose card texts are together more than a model is
+    /// given ([`zone::MAX_EVIDENCE_BYTES`]). Nothing counted, and the same ask
+    /// with fewer cards may start. Only that task hears it: a client released
+    /// before asks a refused log question again on `NotOffered` alone.
+    TooLarge,
     /// A reason a later Central adds; read as 'not now'.
     #[serde(other)]
     Other,
@@ -618,7 +623,9 @@ pub enum Fault {
 }
 
 /// Whether `text` is 1 to `max` characters on one line: no control
-/// character, no line or paragraph separator, not only spaces.
+/// character, no line or paragraph separator, not only spaces. A
+/// [`format_sign`] may be in it, since a player's pasted words have them; what
+/// a model writes is held to more.
 #[must_use]
 pub fn one_line(text: &str, max: usize) -> bool {
     !text.trim().is_empty()
@@ -640,33 +647,104 @@ fn optional(text: Option<&str>, max: usize, field: &'static str) -> Result<(), F
     text.map_or(Ok(()), |text| line(text, max, field))
 }
 
+/// Whether `c` is one of Unicode's format characters (Cf, Unicode 17), which
+/// change how the text around them reads and are mostly not seen: direction
+/// signs, zero-width spaces, soft hyphens, tags. The zero-width joiner and
+/// non-joiner are none here: emoji sequences and some scripts need them.
+#[must_use]
+pub const fn format_sign(c: char) -> bool {
+    matches!(
+        c,
+        '\u{ad}'
+            | '\u{600}'..='\u{605}'
+            | '\u{61c}'
+            | '\u{6dd}'
+            | '\u{70f}'
+            | '\u{890}'..='\u{891}'
+            | '\u{8e2}'
+            | '\u{180e}'
+            | '\u{200b}'
+            | '\u{200e}'..='\u{200f}'
+            | '\u{202a}'..='\u{202e}'
+            | '\u{2060}'..='\u{2064}'
+            | '\u{2066}'..='\u{206f}'
+            | '\u{feff}'
+            | '\u{fff9}'..='\u{fffb}'
+            | '\u{110bd}'
+            | '\u{110cd}'
+            | '\u{13430}'..='\u{1343f}'
+            | '\u{1bca0}'..='\u{1bca3}'
+            | '\u{1d173}'..='\u{1d17a}'
+            | '\u{e0001}'
+            | '\u{e0020}'..='\u{e007f}'
+    )
+}
+
+/// `text` as it is seen: without format characters, the joiners among them,
+/// and without variation selectors, any of which would part a link's letters
+/// for a search and not for a reader.
+fn seen(text: &str) -> String {
+    let hidden = |c| {
+        format_sign(c)
+            || matches!(
+                c,
+                '\u{34f}' | '\u{200c}' | '\u{200d}' | '\u{fe00}'..='\u{fe0f}'
+            )
+    };
+    text.chars().filter(|c| !hidden(*c)).collect()
+}
+
+/// Whether `seen` holds a scheme, a `www.` name, an `@` or Markdown's `](`.
+fn link_marked(seen: &str) -> bool {
+    let lower = seen.to_lowercase();
+    ["://", "www.", "@", "]("]
+        .iter()
+        .any(|mark| lower.contains(mark))
+}
+
+/// Whether `word` begins as an address without its scheme does:
+/// `name.top/`. The last label is of two letters or more in one case, so
+/// neither "2.5/3" nor a sentence that lacks the space before the next one
+/// ("tot.Kreatur/Artefakt") is an address.
+fn address_shaped(word: &str) -> bool {
+    word.trim_start_matches(['.', '-', '/'])
+        .split_once('/')
+        .is_some_and(|(host, _)| {
+            let top = host.rsplit('.').next().unwrap_or_default().as_bytes();
+            top.len() >= 2
+                && (top.iter().all(u8::is_ascii_lowercase)
+                    || top.iter().all(u8::is_ascii_uppercase))
+                && dns_name(&host.to_ascii_lowercase())
+        })
+}
+
 /// Whether `text` holds something a player could follow or write to: a
-/// scheme, a `www.` name or an `@`.
+/// scheme, a `www.` name, an `@`, a Markdown link or a domain with a path. A
+/// domain alone is none: real cards name some.
 #[must_use]
 pub fn link_shaped(text: &str) -> bool {
-    let lower = text.to_lowercase();
-    lower.contains("://") || lower.contains("www.") || lower.contains('@')
+    let seen = seen(text);
+    link_marked(&seen)
+        || seen
+            .split(|c: char| !(c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '/')))
+            .any(address_shaped)
 }
 
-/// Whether `text` holds no angle bracket and no direction sign: nothing that
-/// reads as markup or shows its words in another order.
+/// Whether `text` holds no angle bracket and no [`format_sign`]: nothing that
+/// reads as markup, shows its words in another order or hides in them.
 fn inert(text: &str) -> bool {
-    !text.chars().any(|c| {
-        matches!(
-            c,
-            '<' | '>'
-                | '\u{061c}'
-                | '\u{200e}'
-                | '\u{200f}'
-                | '\u{202a}'..='\u{202e}'
-                | '\u{2066}'..='\u{2069}'
-        )
-    })
+    !text
+        .chars()
+        .any(|c| matches!(c, '<' | '>') || format_sign(c))
 }
 
-/// A bounded line that is no link: what the model writes and the player reads.
+/// A bounded line that is no link and hides nothing: what the model writes and
+/// the player reads.
 fn unlinked(text: Option<&str>, max: usize, field: &'static str) -> Result<(), Fault> {
     optional(text, max, field)?;
+    if text.is_some_and(|text| text.contains(format_sign)) {
+        return Err(Fault::Line(field));
+    }
     if text.is_some_and(link_shaped) {
         return Err(Fault::Link);
     }
@@ -820,6 +898,9 @@ impl Answer {
         match (self, ask) {
             (Self::Search(plan), Ask::Search(_)) => {
                 line(&plan.query, MAX_QUERY_CHARS, "query")?;
+                if plan.query.contains(format_sign) {
+                    return Err(Fault::Line("query"));
+                }
                 if !search::keys_known(&plan.query) {
                     return Err(Fault::SearchKey);
                 }
