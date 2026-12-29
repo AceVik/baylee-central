@@ -10302,6 +10302,7 @@ What was not done: no sign-in through a browser at a real Central
 Central runs, is covered by CI on the pull request. Windows is covered by
 neither: `tokio`'s new bindings there reach the crates Baylee builds, and
 Baylee's own checks have to show them.
+These passes are by the implementing agent and are not an independent audit.
 
 ## The larger administration's orders, 29 December 2026
 
@@ -10384,4 +10385,5 @@ rounds, after which nobody who is kept out searches. A bar leaves a reserved mat
 as it is, is told to its player and not to another, holds nobody once it is over, and
 is gone after the sweep and with the account. A code approved before a sign-out opens
 nothing after it. The words that the website alone has are refused as before.
+
 These passes are by the implementing agent and are not an independent audit.
