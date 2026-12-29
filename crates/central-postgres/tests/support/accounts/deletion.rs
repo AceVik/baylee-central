@@ -458,6 +458,12 @@ pub(super) async fn rows(operator: &DatabaseConnection, account: &Value) {
     .await;
 }
 
+/// How many events the audit holds.
+async fn audited(operator: &DatabaseConnection) -> i64 {
+    let all = "SELECT count(*) AS n FROM central_identity.audit_events";
+    count(operator, all, vec![]).await
+}
+
 /// Its export holds what Central stores, and its deletion, under the
 /// runtime's grants, leaves no row naming the account or its gateway, apart
 /// from the audit.
@@ -472,6 +478,7 @@ async fn everything(store: &AccountStore, operator: &DatabaseConnection, keys: &
     let account = id(identity);
     export(store, operator, &native, identity, own, foreign).await;
     let foreign_revision = admin_revision(operator, foreign).await;
+    let events = audited(operator).await;
     // The deletion itself.
     let (credential, gateways) = store
         .deletion_start(Session::Native(&native))
@@ -525,7 +532,7 @@ async fn everything(store: &AccountStore, operator: &DatabaseConnection, keys: &
         .await
         .unwrap();
     // No column of any table names the account or its gateway any more,
-    // apart from the audit, which names ids only.
+    // apart from the audit, which names the gateway's id and whoever acted.
     for (column, n) in naming(operator, &account, own, &digests).await {
         assert_eq!(n, 0, "{column}");
     }
@@ -536,9 +543,10 @@ async fn everything(store: &AccountStore, operator: &DatabaseConnection, keys: &
             vec![account.clone()],
         )
         .await,
-        1,
-        "the audit stays"
+        0,
+        "nor does the audit"
     );
+    assert_eq!(audited(operator).await, events, "whose events all stay");
     // The other owner rereads its list; its gateway and session stay.
     assert_eq!(
         admin_revision(operator, foreign).await,

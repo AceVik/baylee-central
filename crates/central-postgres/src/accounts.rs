@@ -15,10 +15,12 @@ mod advent;
 pub(crate) mod ai;
 mod ai_runner;
 mod assistant;
+mod bars;
 pub mod mcp_oauth;
 pub use ai_runner::RunnerSession;
 pub use assistant::{KeyWrite, SealedKey, StoredAssistant};
 mod bughunter;
+mod calendar;
 mod challenges;
 mod countries;
 mod deletion;
@@ -103,7 +105,7 @@ pub use sessions::{Issued, Kind as SessionOf, RefreshOutcome, Session};
 pub use stats::ACTIVITY_MONTHS;
 pub use streams::{
     GatewayActGrant, GatewayGrant, GatewayPush, GatewayPushResult, MAX_SIDS_PER_SESSION,
-    PUSH_ATTEMPTS, REVOCATION_PAGE, RevocationPage,
+    ORDERS_A_MINUTE, PUSH_ATTEMPTS, REVOCATION_PAGE, RevocationPage,
 };
 pub use terms::{MAX_GATEWAY_VERSIONS, SessionGate};
 pub use tower_awards::provision_tower_award_issuer;

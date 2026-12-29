@@ -2,7 +2,7 @@
 //! it with no password, changes its label, limits and name, and removes it
 //! while it has never played. No path makes a person's account an AI.
 use super::{audit, get, has_played, unavailable};
-use crate::accounts::{AccountStore, Action, Error, Token, deletion, statement};
+use crate::accounts::{AccountStore, Action, AdminSession, Error, Token, deletion, statement};
 use central_api::admin::AiPlayerSettings;
 use central_api::profile::valid_tag;
 use central_api::reports::hex;
@@ -337,6 +337,40 @@ impl AccountStore {
         checked(settings)?;
         let (tx, actor) = self.acting_administrator(browser).await?;
         change(&tx, Some(actor), Uuid::from_bytes(account), settings).await?;
+        tx.commit().await.map_err(unavailable)
+    }
+
+    /// Set how many games an AI player may play in a day, and nothing else about it.
+    /// Audited as any change of it.
+    ///
+    /// # Errors
+    /// `Rejected` without a fresh administrator, for an account that is no AI player and
+    /// for a value out of bounds; storage failure.
+    pub async fn set_ai_daily_games(
+        &self,
+        session: AdminSession<'_>,
+        account: [u8; 16],
+        games: Option<u32>,
+    ) -> Result<(), Error> {
+        let account = Uuid::from_bytes(account);
+        let (tx, actor) = self.acting_administrator_fresh(session, true).await?;
+        lock(&tx, account).await?;
+        let row = tx
+            .query_one_raw(statement(
+                "SELECT p.kind, p.profile, p.label, p.max_games, p.daily_games, a.display_name
+                 FROM central_identity.ai_players p
+                 JOIN central_identity.accounts a ON a.id = p.account_id
+                 WHERE p.account_id = $1",
+                vec![account.into()],
+            ))
+            .await
+            .map_err(unavailable)?
+            .ok_or(Error::Rejected)?;
+        let settings = AiPlayerSettings {
+            daily_games: games,
+            ..super::held(&row)?
+        };
+        change(&tx, Some(actor), account, &settings).await?;
         tx.commit().await.map_err(unavailable)
     }
 

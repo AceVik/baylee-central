@@ -309,37 +309,79 @@ fn order_claims(order: OrderClaim) -> GatewayClaims {
     }
 }
 
-/// Every order there is, and whether it is about a game.
-const ORDERS: [(OrderClaim, bool); 8] = [
-    (OrderClaim::Ban { account: OBJECT }, false),
-    (OrderClaim::LiftBan { account: OBJECT }, false),
-    (OrderClaim::BlockCard { card: 0 }, false),
-    (OrderClaim::LiftBlock { block: OBJECT }, false),
-    (OrderClaim::Announce {}, false),
-    (
+fn name(text: &str) -> OrderName {
+    OrderName::new(text).unwrap()
+}
+
+/// Every order there is.
+fn orders() -> Vec<OrderClaim> {
+    let version = || name("0.5.6-beta.o1");
+    vec![
+        OrderClaim::Ban { account: OBJECT },
+        OrderClaim::LiftBan { account: OBJECT },
+        OrderClaim::BlockCard { card: 0 },
+        OrderClaim::LiftBlock { block: OBJECT },
+        OrderClaim::Announce {},
         OrderClaim::EndAnnouncement {
             announcement: OBJECT,
         },
-        false,
-    ),
-    (OrderClaim::Say { game: GAME }, true),
-    (
+        OrderClaim::Say { game: GAME },
         OrderClaim::Remove {
             game: GAME,
             account: OBJECT,
         },
-        true,
-    ),
-];
+        OrderClaim::BeginMaintenance {
+            starts_in: 0,
+            minutes: MAX_MAINTENANCE_MINUTES,
+            end_games: false,
+        },
+        OrderClaim::EndMaintenance {},
+        OrderClaim::SetLimit {
+            limit: name("tables"),
+            to: 0,
+        },
+        OrderClaim::SetSwitch {
+            switch: name("updates"),
+            to: name("tell"),
+        },
+        OrderClaim::SetThreshold {
+            threshold: name("disk"),
+            to: 85,
+        },
+        OrderClaim::RaiseLog {
+            part: name("central"),
+            minutes: MAX_LOG_MINUTES,
+        },
+        OrderClaim::Upkeep {
+            task: name("vacuum"),
+        },
+        OrderClaim::SetProfile {
+            host: name("seats-1"),
+            profile: name("a.model"),
+            enabled: true,
+        },
+        OrderClaim::LookForUpdate {},
+        OrderClaim::InstallUpdate { version: version() },
+        OrderClaim::AgreeToUpdate { version: version() },
+        OrderClaim::HoldUpdate { version: version() },
+        OrderClaim::GoBack { version: version() },
+        OrderClaim::RestartPart {
+            part: name("agent"),
+        },
+        OrderClaim::StartBackup {},
+    ]
+}
 
 #[test]
 fn a_token_for_one_order_names_the_order_and_its_object() {
     let key = key(1);
-    for (order, about_a_game) in ORDERS {
+    let mut about_a_game = 0;
+    for order in orders() {
+        about_a_game += usize::from(order.game().is_some());
         for ranked_match in [None, Some(MATCH)] {
-            let mut claims = order_claims(order);
+            let mut claims = order_claims(order.clone());
             claims.ranked_match = ranked_match;
-            if ranked_match.is_some() && !about_a_game {
+            if ranked_match.is_some() && order.game().is_none() {
                 assert_eq!(key.sign(&claims).err(), Some(JwtError::Claims));
                 assert_eq!(read_unchecked(&claims), Some(JwtError::Claims));
                 continue;
@@ -347,13 +389,55 @@ fn a_token_for_one_order_names_the_order_and_its_object() {
             let token = key.sign(&claims).unwrap();
             let read: GatewayClaims = verify(&token, &keys(&key), AT_GATEWAY).unwrap();
             assert!(read.purpose == Purpose::AdminOrder);
-            assert!(read.order == Some(order) && read.act.is_none());
+            assert!(read.order.as_ref() == Some(&order) && read.act.is_none());
             assert_eq!(read.ranked_match, ranked_match);
         }
     }
-    let payload = serde_json::to_string(&order_claims(ORDERS[0].0)).unwrap();
+    assert_eq!(about_a_game, 2);
+    let payload = serde_json::to_string(&order_claims(orders().remove(0))).unwrap();
     assert!(payload.contains(r#""purpose":"admin_order""#));
     assert!(payload.contains(r#""order":{"order":"ban","account":[9,9,"#));
+}
+
+/// A gateway compares the whole order: another value, name or word is another order.
+#[test]
+fn an_order_is_equal_to_itself_alone() {
+    let mut all = orders();
+    all.extend([
+        OrderClaim::BeginMaintenance {
+            starts_in: 0,
+            minutes: MAX_MAINTENANCE_MINUTES,
+            end_games: true,
+        },
+        OrderClaim::SetLimit {
+            limit: name("tables"),
+            to: 1,
+        },
+        OrderClaim::SetLimit {
+            limit: name("guests"),
+            to: 0,
+        },
+        OrderClaim::SetSwitch {
+            switch: name("updates"),
+            to: name("off"),
+        },
+        OrderClaim::SetProfile {
+            host: name("seats-1"),
+            profile: name("a.model"),
+            enabled: false,
+        },
+        OrderClaim::GoBack {
+            version: name("0.5.6-beta.o2"),
+        },
+        OrderClaim::RestartPart {
+            part: name("gateway"),
+        },
+    ]);
+    for (at, one) in all.iter().enumerate() {
+        for (other_at, other) in all.iter().enumerate() {
+            assert!((one == other) == (at == other_at), "{at} and {other_at}");
+        }
+    }
 }
 
 #[test]
@@ -364,19 +448,19 @@ fn neither_the_signer_nor_a_verifier_takes_a_malformed_order() {
         change(&mut claims);
         claims
     };
-    let order = Some(OrderClaim::Announce {});
+    let order = || Some(OrderClaim::Announce {});
     for (why, claims) in [
         ("no order", with(|c| c.order = None)),
         ("an act too", with(|c| c.act = act_claims().act)),
         ("an order in an act's token", {
             let mut claims = act_claims();
-            claims.order = order;
+            claims.order = order();
             claims
         }),
         ("only an order in an act's token", {
             let mut claims = act_claims();
             claims.act = None;
-            claims.order = order;
+            claims.order = order();
             claims
         }),
         ("only an act in an order's token", {
@@ -387,7 +471,7 @@ fn neither_the_signer_nor_a_verifier_takes_a_malformed_order() {
         (
             "to play",
             GatewayClaims {
-                order,
+                order: order(),
                 ..gateway_claims()
             },
         ),
@@ -395,7 +479,7 @@ fn neither_the_signer_nor_a_verifier_takes_a_malformed_order() {
             "to administer",
             GatewayClaims {
                 purpose: Purpose::Admin,
-                order,
+                order: order(),
                 ..gateway_claims()
             },
         ),
@@ -450,13 +534,61 @@ fn neither_the_signer_nor_a_verifier_takes_a_malformed_order() {
 }
 
 #[test]
+fn an_orders_numbers_have_their_bounds() {
+    for (why, order) in [
+        (
+            "a maintenance of no length",
+            OrderClaim::BeginMaintenance {
+                starts_in: 5,
+                minutes: 0,
+                end_games: false,
+            },
+        ),
+        (
+            "a maintenance without an end",
+            OrderClaim::BeginMaintenance {
+                starts_in: 5,
+                minutes: MAX_MAINTENANCE_MINUTES + 1,
+                end_games: false,
+            },
+        ),
+        (
+            "a maintenance of another day",
+            OrderClaim::BeginMaintenance {
+                starts_in: MAX_MAINTENANCE_AHEAD + 1,
+                minutes: 60,
+                end_games: false,
+            },
+        ),
+        (
+            "a log raised for good",
+            OrderClaim::RaiseLog {
+                part: name("central"),
+                minutes: MAX_LOG_MINUTES + 1,
+            },
+        ),
+        (
+            "a log raised for no time",
+            OrderClaim::RaiseLog {
+                part: name("central"),
+                minutes: 0,
+            },
+        ),
+    ] {
+        let claims = order_claims(order);
+        assert_eq!(key(1).sign(&claims).err(), Some(JwtError::Claims), "{why}");
+        assert_eq!(read_unchecked(&claims), Some(JwtError::Claims), "{why}");
+    }
+}
+
+#[test]
 fn an_order_is_read_strictly() {
     let key = key(1);
     let header = format!(
         r#"{{"alg":"EdDSA","typ":"baylee-gateway+jwt","kid":"{}"}}"#,
         key.public().kid()
     );
-    let payload = serde_json::to_string(&order_claims(ORDERS[0].0)).unwrap();
+    let payload = serde_json::to_string(&order_claims(orders().remove(0))).unwrap();
     let order = r#""order":{"order":"ban","#;
     assert!(payload.contains(order));
     for changed in [
@@ -472,6 +604,49 @@ fn an_order_is_read_strictly() {
             refusal::<GatewayClaims>(&forged(&key, &header, &changed), &keys(&key), AT_GATEWAY),
             JwtError::Claims,
             "{changed}"
+        );
+    }
+}
+
+#[test]
+fn a_name_in_an_order_is_a_name() {
+    for good in [
+        "agent",
+        "0.5.5-beta.o1",
+        "guests_at_once",
+        &"x".repeat(MAX_ORDER_NAME),
+    ] {
+        assert_eq!(OrderName::new(good).unwrap().as_str(), good);
+    }
+    let key = key(1);
+    let header = format!(
+        r#"{{"alg":"EdDSA","typ":"baylee-gateway+jwt","kid":"{}"}}"#,
+        key.public().kid()
+    );
+    let claims = order_claims(OrderClaim::RestartPart {
+        part: name("agent"),
+    });
+    let payload = serde_json::to_string(&claims).unwrap();
+    for bad in [
+        "",
+        "a b",
+        "-rf",
+        ".x",
+        "../agent",
+        "a/b",
+        "agent;reboot",
+        "$(reboot)",
+        "a\\nb",
+        "ü",
+        &"x".repeat(MAX_ORDER_NAME + 1),
+    ] {
+        assert!(OrderName::new(bad).is_none(), "{bad:?}");
+        let changed = payload.replace(r#""agent""#, &format!("\"{bad}\""));
+        assert_ne!(changed, payload);
+        assert_eq!(
+            refusal::<GatewayClaims>(&forged(&key, &header, &changed), &keys(&key), AT_GATEWAY),
+            JwtError::Claims,
+            "{bad:?}"
         );
     }
 }

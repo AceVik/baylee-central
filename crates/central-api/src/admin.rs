@@ -6,6 +6,7 @@
 //! carry a secret, each answered once to the change that made it and never
 //! again: a reset code, a new report token and a new AI runner token.
 pub mod ai;
+pub mod calendar;
 pub mod client;
 pub mod countries;
 pub mod games;
@@ -431,6 +432,9 @@ pub enum AdminRequest {
 /// Most AI players a listing shows.
 pub const AI_PLAYERS: usize = 64;
 
+/// The most games a day an AI player may be allowed.
+pub const MAX_DAILY_GAMES: u32 = 10_000;
+
 /// What an administrator sets for an AI player.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -502,7 +506,9 @@ impl AiPlayerSettings {
             && crate::ranked::ai::ranked_profile(&self.profile)
             && crate::ranked::ai::valid_label(&self.label)
             && (1..=crate::ranked::ai::MAX_GAMES).contains(&self.max_games)
-            && self.daily_games.is_none_or(|games| games <= 10_000)
+            && self
+                .daily_games
+                .is_none_or(|games| games <= MAX_DAILY_GAMES)
             && crate::profile::ai_name(&self.display_name)
     }
 }

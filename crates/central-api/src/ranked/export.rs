@@ -35,17 +35,20 @@ pub enum Table {
     Tickets,
     /// Division sleeves and playmats unlocked for the whole account.
     Cosmetics,
+    /// Whether an administrator keeps the account out of ranked play: one row or none.
+    Bars,
 }
 
 impl Table {
     /// Every dataset, in the download's order.
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::Seasons,
         Self::Decks,
         Self::Receipts,
         Self::Matches,
         Self::Tickets,
         Self::Cosmetics,
+        Self::Bars,
     ];
 
     /// Stable name in the download.
@@ -58,6 +61,7 @@ impl Table {
             Self::Matches => "matches",
             Self::Tickets => "tickets",
             Self::Cosmetics => "cosmetics",
+            Self::Bars => "bars",
         }
     }
 
@@ -68,7 +72,7 @@ impl Table {
         match self {
             Self::Seasons => 8,
             Self::Decks => 6,
-            Self::Receipts | Self::Matches | Self::Tickets | Self::Cosmetics => 30,
+            Self::Receipts | Self::Matches | Self::Tickets | Self::Cosmetics | Self::Bars => 30,
         }
     }
 }
@@ -77,7 +81,7 @@ impl Table {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum Key {
-    /// A season, match or queue request, each a `UUIDv7`.
+    /// A season, match, queue request or account, each a `UUIDv7`.
     Id(Id),
     /// A deck version's public identifier.
     Deck([u8; 32]),
@@ -405,6 +409,13 @@ pub enum Entry {
         /// The unlock.
         unlock: Unlock,
     },
+    /// [`Table::Bars`].
+    Bar {
+        /// The account.
+        account: Id,
+        /// Until when and why.
+        bar: super::bar::Bar,
+    },
 }
 
 impl Entry {
@@ -417,6 +428,7 @@ impl Entry {
             Self::Receipt { receipt } => (Table::Receipts, Key::Id(receipt.match_id)),
             Self::Match { seat } => (Table::Matches, Key::Id(seat.match_id)),
             Self::Ticket { ticket } => (Table::Tickets, Key::Id(ticket.key)),
+            Self::Bar { account, .. } => (Table::Bars, Key::Id(*account)),
             Self::Cosmetic { unlock } => (
                 Table::Cosmetics,
                 Key::Step {
@@ -447,6 +459,7 @@ impl Entry {
                 unlock.rank.league != super::League::Unranked
                     && unlock.rank.champion_place.is_none()
             }
+            Self::Bar { bar, .. } => super::bar::valid_reason(&bar.reason),
             Self::Receipt { .. } | Self::Ticket { .. } => true,
         }
     }
@@ -460,7 +473,10 @@ const fn v7(id: &Id) -> bool {
 #[must_use]
 pub const fn valid_key(table: Table, key: &Key) -> bool {
     match (table, key) {
-        (Table::Seasons | Table::Receipts | Table::Matches | Table::Tickets, Key::Id(id)) => v7(id),
+        (
+            Table::Seasons | Table::Receipts | Table::Matches | Table::Tickets | Table::Bars,
+            Key::Id(id),
+        ) => v7(id),
         (Table::Decks, Key::Deck(_)) => true,
         (Table::Cosmetics, Key::Step { league, division }) => *league <= 10 && *division <= 4,
         _ => false,

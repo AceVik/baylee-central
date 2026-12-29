@@ -292,6 +292,7 @@ Nothing settles from an ended ticket. A match's consent check reads its tickets 
 | `matches` | match ID, 30 | Season, format, this account's seat, own deck commitment and claim, host ID and origin, state, engine game ID, own result, reservation and end. Also this seat's own decisions about the named operators: host, origin, epoch, approved or declined, and the accepted terms version. |
 | `tickets` | request key, 30 | Every ticket Central still keeps: season, format, own deck commitment, queue Elo, protection choice, state, match ID, admission and end of waiting. |
 | `cosmetics` | league and division, 30 | Each unlocked division set and when it was earned. |
+| `bars` | account ID, 30 | What keeps this account out of ranked matches, while it does: since when, until when and the reason. |
 
 The opponent appears only as its public account ID on a settled receipt. Settlement gives both players a rating row, and with it a public profile under that ID. This also holds for an opponent without a display name. The export never carries the opponent's commitment, deck, ratings or seat, and never its operator decisions. It also leaves out the receipt's `opponent_established` and `elo_gap` columns, which describe the opponent. Host aliases, journals, witnesses, seeds, clocks, start fingerprints, ranked tokens and credentials have no field in it. Neither has a version's inherited placement credit. The private deck version hash is replaced by the deck's public ID. An account that never played gets empty, complete datasets.
 
@@ -364,6 +365,10 @@ While an input waits for its certificate nobody can move and no decision clock r
 - **Who is counted.** The host that was gone, or whose vote or approval was missing. A stop that hits both hosts at once counts for neither once the match has moved on, because it may have been Central that was away. The same holds for a host whose lease ends within three seconds, one pulse, of the one that the other holds at that moment. While the match stands at the same position it does count: after three of them there both hosts are out and the match ends unrated, since neither gets through that input. Beside a match on one host there is nobody to compare with, so there each stop counts. A host that only catches up holds nobody up.
 
 [Who is missing, and what happens](ranked-replication-assurance.md#who-is-missing-and-what-happens) has every case with its time.
+
+### An account that is kept out
+
+An administrator can keep an account out of ranked matches until a day, with a reason that the player reads ([administration](administration.md#kept-out-of-ranked-matches)). A waiting search is closed as it is set, a `Join` is refused (`Rejected`), and a match that is being played goes on and counts. `ranked::Request::Barred` answers the account's own session, on both listeners, with the bar that holds or with none. A client asks it after a refused `Join`, since the refusal itself does not say why; a Central from before migration 000085 refuses the question too, which means "nothing known".
 
 ### While an update waits
 

@@ -541,6 +541,20 @@ impl AccountStore {
     }
 }
 
+/// Delete the codes of `account`, whose row and sessions the caller holds, that would
+/// still open a page session: one that was approved may stand without the website
+/// session that approved it. Returns how many went.
+pub(super) async fn forget_codes(tx: &DatabaseTransaction, account: Uuid) -> Result<u64, Error> {
+    let gone = tx
+        .execute_raw(statement(
+            "DELETE FROM central_identity.page_codes WHERE account_id = $1",
+            vec![account.into()],
+        ))
+        .await
+        .map_err(unavailable)?;
+    Ok(gone.rows_affected())
+}
+
 /// Delete the page sessions that ran out, each with its half, and the codes and
 /// tickets past their end (the operator's daily sweep), in its transaction.
 /// Returns how many sessions went.

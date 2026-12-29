@@ -606,6 +606,50 @@ implementing agent's review. The review of the whole change by another model,
 which the owner asked for before anything is merged, looks at this form of it
 again; `Review: pending`.
 
+### Every order about a gateway itself, 29 December 2026
+
+Compared with `2840d69b`, the last reviewed tree, four files of the crate
+differ: `src/jwt.rs`, `src/jwt/claims.rs`, `src/jwt/tests.rs` and the new
+`src/jwt/order.rs`. `OrderClaim` moved into that file and grew from eight orders
+to the closed list a gateway has now, among them a maintenance, a limit, a switch
+and a release. An order names its object with an id, a number or an `OrderName`,
+which is 1 to 64 of `A-Z a-z 0-9 . - _` begun with a letter or a digit and is
+checked as it is read. `well_formed` holds the minutes of a maintenance and of a
+log to their bounds beside the checks there were. What the other purposes ask of a
+token is unchanged.
+
+The question the advisory asks is whether any of this reaches
+`crypto-bigint`'s arithmetic. It does not. The new code compares enum tags, public
+names and small numbers, and none of it is secret: it is what the token says in
+clear. The token is signed and verified as every other one; neither that code, the
+header, the replay cache, the fixed Ristretto suite, the KDFs nor the vault has
+changed. The manifest, the features and `Cargo.lock` are the same bytes as at
+`2840d69b`, so the only path to the affected arithmetic is still `crypto-bigint`
+0.5.5 under `elliptic-curve` 0.13.8, whose callers remain `opaque-ke` 4.0.1 and
+`voprf` 0.5.0 (`cargo xtask crypto-scope` checks the graph before the sources). The
+exception stands as it was and covers nothing new.
+
+This review came after the change: the commit that brought the orders (`6d04da8c`)
+left the fingerprint as it was, and the gate refused the branch until now. The
+whole-crate SHA-256, computed by a separate implementation of the same algorithm
+that reproduces `5b12c573…` on `2840d69b` and `64f5d3b1…` on `c1c678b8`, is
+`862c72698773fdc8d90871b5173123a449cb6bec153c3f0c05d7497650914e3d`. This is the
+review of the agent that merged the change, not an independent audit.
+
+### An order's name without `Debug`, 29 December 2026
+
+Compared with the tree of the review above, one file of the crate differs:
+`src/jwt/order.rs`. `OrderName` no longer derives `Debug`, as no claim type does, and
+`OrderClaim::well_formed` is public, so that the identity service can refuse an order that
+names nothing or is out of its bounds before it grants anything. The signer and the verifier
+call the same function as before, and its body is unchanged. A derive is gone and a visibility
+is wider: neither computes anything, let alone with `crypto-bigint`, whose callers, features
+and locked version are what they were. The exception stands as it was.
+
+The whole-crate SHA-256, computed by the same separate implementation, is
+`adc88e22ebf7cda7afe4181ecce0282358947520966d450bb1960809841f4e3e`. This is the review of the
+agent that made the change, not an independent audit.
+
 ## The release package's signature, 28 December 2026
 
 `crates/central-package` is the second caller of `ed25519-dalek` 3.0.0: the
@@ -635,7 +679,10 @@ affected bigint arithmetic has moved.
 - 4.1.4 repairs `negate_lazy` of the AVX-512 backend (RUSTSEC-2026-0620): the
   bias it subtracts from was 16p and is 32p, so no limb underflows. In 4.1 that
   backend is compiled on nightly only, and Central builds on stable. The rest
-  are two `allow` attributes for lints, comments and tests.
+  runs nowhere: three lints allowed at five places (`deprecated` once,
+  `unused_unsafe` three times, `stable_features` on nightly), the attributes of
+  the documentation build, the corrected conditions of two test modules, new
+  tests and comments.
 - 5.1.1 puts one import and one test of the vector backends behind
   `precomputed-tables`, builds two tests without the table and corrects one
   comment. No code that runs has changed.
@@ -662,4 +709,18 @@ The graph check is unchanged and passes. The whole-crate SHA-256,
 computed by a separate implementation of the same algorithm that reproduces
 `5b12c573…` before the change, is
 `877a4d0967a3654a1943736a906554ddaa26a646eaa2967316429f8188893067`. This is the
+implementing agent's review, not an independent audit.
+
+## The orders and the two pins together, 29 December 2026
+
+Two branches changed the crate beside each other: one its orders
+([every order](#every-order-about-a-gateway-itself-29-december-2026),
+[the name without `Debug`](#an-orders-name-without-debug-29-december-2026)), the other the two
+pins above. They meet in no file: `Cargo.toml` is the one reviewed with the pins, everything
+under `src` the one reviewed with the orders. Nothing else is in the merged crate, so
+neither review has anything new to look at, and the graph check passes with the pins' versions.
+
+The whole-crate SHA-256 of both together, computed by the separate implementation that
+reproduces `877a4d09…` and `adc88e22…` on the two sides, is
+`356be03598032f8cd4f0c936ab1d896e37d32e8744d05898320f6c4e441d33d3`. This is the
 implementing agent's review, not an independent audit.

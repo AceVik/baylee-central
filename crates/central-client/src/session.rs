@@ -307,7 +307,9 @@ impl Session {
     }
 
     /// Ask for a token for one order at a gateway this session administers, on the terms of
-    /// [`Self::gateway_act_token`]. A Central from before orders answers `Rejected`.
+    /// [`Self::gateway_act_token`]. None where Central wants a new password sign-in first
+    /// (`GatewayOrder::fresh`), and then nothing was signed. A Central from before orders,
+    /// or from before this one, answers `Rejected`.
     ///
     /// # Errors
     /// As [`Self::gateway_act_token`]; `Conflict` for an order about a game of the asker's
@@ -317,7 +319,7 @@ impl Session {
         transport: &impl Transport,
         gateway: String,
         order: central_api::wire::GatewayOrder,
-    ) -> Result<(SignedToken, i64), Error> {
+    ) -> Result<Option<(SignedToken, i64)>, Error> {
         self.same_endpoint(transport)?;
         if !self.confirmed {
             return Err(Error::Rejected);
@@ -326,7 +328,8 @@ impl Session {
             &Request::GatewayOrderToken { gateway, order },
             Some((&self.token).into()),
         )? {
-            Response::GatewayToken { token, expires_at } => Ok((token, expires_at)),
+            Response::GatewayToken { token, expires_at } => Ok(Some((token, expires_at))),
+            Response::ProveAgain {} => Ok(None),
             _ => Err(Error::Rejected),
         }
     }

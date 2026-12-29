@@ -119,6 +119,12 @@ async fn join(
             Err(Error::Conflict)
         };
     }
+    // What an administrator set holds from the next search on. The caller shares the
+    // account's row, which setting it locks: this reads what was set before, and what is
+    // set after ends the search again.
+    if crate::accounts::bars::of(db, me).await?.is_some() {
+        return Err(Error::Rejected);
+    }
     let admitted = db.execute_raw(statement(
         "INSERT INTO central_identity.ranked_tickets(account_id,request_id,season_id,format,commitment,queue_elo,replicable)
          SELECT $1,$2,s.id,$3,$4,COALESCE((SELECT r.queue_elo FROM central_identity.ranked_ratings r

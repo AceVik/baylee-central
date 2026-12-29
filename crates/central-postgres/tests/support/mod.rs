@@ -8,6 +8,7 @@ pub(super) mod advent_provisioning;
 mod migration;
 mod tls;
 mod upgrade;
+pub(super) use accounts::administration_only as administration;
 pub(super) use accounts::advent_only as advent;
 pub(super) use accounts::ai_only as ai_players;
 pub(super) use accounts::awards_only as tower_awards;

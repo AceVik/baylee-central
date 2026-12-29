@@ -14,17 +14,21 @@
 
 mod claims;
 mod keys;
+mod order;
 mod replay;
 #[cfg(test)]
 mod tests;
 
 pub use claims::{
-    Act, ActClaim, CentralClaims, Claims, GatewayClaims, OrderClaim, Purpose, RevocationClaims,
-    TermsClaim,
+    Act, ActClaim, CentralClaims, Claims, GatewayClaims, Purpose, RevocationClaims, TermsClaim,
 };
 #[cfg(feature = "server")]
 pub use keys::SigningKey;
 pub use keys::{KeySet, MAX_JWKS_BYTES, MAX_KEYS, PublicKey};
+pub use order::{
+    MAX_LOG_MINUTES, MAX_MAINTENANCE_AHEAD, MAX_MAINTENANCE_MINUTES, MAX_ORDER_NAME, OrderClaim,
+    OrderName,
+};
 pub use replay::ReplayCache;
 
 use base64ct::{Base64UrlUnpadded, Encoding as _};

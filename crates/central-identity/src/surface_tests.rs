@@ -71,6 +71,7 @@ fn own_ladder() -> Vec<Request> {
         }),
         ranked(ranked::Request::Cancel { key: ID }),
         ranked(ranked::Request::Status),
+        ranked(ranked::Request::Barred),
         seat(replica::SeatRequest::Status { match_id: ID }),
         seat(replica::SeatRequest::Hosts { match_id: ID }),
         seat(replica::SeatRequest::Participants { match_id: ID }),

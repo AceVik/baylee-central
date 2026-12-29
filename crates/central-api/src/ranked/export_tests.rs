@@ -285,6 +285,18 @@ fn an_unlock_s_key_is_its_stored_step_in_the_database_s_order() {
     assert!(validate_page(Table::Cosmetics, None, &page, None).is_ok());
 }
 
+/// As many letters of four bytes as a reason may have.
+fn bar(i: u8) -> Entry {
+    Entry::Bar {
+        account: id(i),
+        bar: crate::ranked::bar::Bar {
+            since: 1_798_000_000,
+            until: 1_799_000_000,
+            reason: "\u{1f3b4}".repeat(crate::ranked::bar::MAX_BAR_REASON),
+        },
+    }
+}
+
 #[test]
 fn the_largest_page_of_every_dataset_fits_the_wire() {
     for table in Table::ALL {
@@ -297,6 +309,7 @@ fn the_largest_page_of_every_dataset_fits_the_wire() {
                 Table::Matches => seat(i),
                 Table::Tickets => ticket(i),
                 Table::Cosmetics => unlock(League::Wood, Some(i)),
+                Table::Bars => bar(i),
             })
             .collect();
         let after = entries.last().map(|entry| entry.key().1);
@@ -331,7 +344,8 @@ fn every_dataset_names_itself_and_takes_its_own_key_kind() {
             "receipts",
             "matches",
             "tickets",
-            "cosmetics"
+            "cosmetics",
+            "bars"
         ]
     );
     for table in Table::ALL {

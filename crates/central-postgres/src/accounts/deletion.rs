@@ -4,7 +4,7 @@
 //! with it: sessions with their `sid`s, each revoked, objects, archives, the
 //! gateways it owns, its places on other gateways' lists, its terms and
 //! roles. No grant beyond `DELETE` on accounts is needed for that. The
-//! audit stays: it names ids only.
+//! audit's events about it stay, without its id (`leave_audit`, migration 000085).
 use super::{AccountStore, Credential, Error, Session, admin, number, statement, uuid};
 use central_api::admin::OwnedGateway;
 use sea_orm::{ConnectionTrait, DatabaseTransaction, TransactionTrait, prelude::Uuid};

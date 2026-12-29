@@ -16,6 +16,7 @@
 //! The client reads the answers leniently, as plain JSON ([`crate::wire::Response::AdminClient`]),
 //! so a field added here breaks no client that is out. A question that is new is a new
 //! variant; a Central from before it answers `Rejected`.
+use super::calendar::Calendar;
 use super::countries::CountryCount;
 use super::games::{AdminGame, GameFilter, MAX_SEATED, SeatedGame};
 use super::stats::Statistics;
@@ -25,6 +26,7 @@ use crate::Token;
 use crate::gateway::GatewayState;
 use crate::ranked::Format;
 use crate::ranked::ai::AiKind;
+use crate::ranked::bar::{Bar, MAX_BAR_DAYS, valid_reason};
 use crate::reports::{
     Channel, MAX_NOTE, MAX_PAGE, Priority, ReportFilter, ReportKind, ReportSort, ReportStatus,
 };
@@ -104,6 +106,9 @@ pub enum Ask {
         /// As for [`Self::Ladder`].
         days: u16,
     },
+    /// The ladder's seasons, the tasks' calendar and how far ahead it is filled.
+    /// Answered with [`Answer::Seasons`].
+    Seasons {},
     /// Finished ranked games, newest first. Answered with [`Answer::Games`].
     Games {
         /// Which games.
@@ -228,18 +233,71 @@ pub enum Change {
         /// Approved.
         enabled: bool,
     },
+    /// End every session of an account, at Central, on the website and at gateways.
+    SignOut {
+        /// The account.
+        account: [u8; 16],
+    },
+    /// Keep a person's account out of new ranked matches, in place of what stood. The
+    /// account is told until when and why.
+    BarRanked {
+        /// The account.
+        account: [u8; 16],
+        /// For how many days from now, 1 to [`MAX_BAR_DAYS`].
+        days: u16,
+        /// Why: a line the player reads.
+        reason: String,
+    },
+    /// Let it into ranked matches again.
+    LiftRankedBar {
+        /// The account.
+        account: [u8; 16],
+    },
+    /// Set how many games an AI player may play in a day.
+    SetAiDailyGames {
+        /// Its account.
+        account: [u8; 16],
+        /// None for no bound.
+        games: Option<u32>,
+    },
+    /// Take ranked hosting from a gateway. Giving it stays on the website.
+    StopRankedHosting {
+        /// The gateway.
+        gateway: [u8; 16],
+    },
+}
+
+/// How old the password sign-in of whoever makes a [`Change`] may be.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SignIn {
+    /// As old as the session.
+    Any,
+    /// Less than 30 minutes.
+    Young,
+    /// Less than 30 minutes where this account is another administrator's, else [`Self::Any`].
+    YoungAgainstAdministrator([u8; 16]),
 }
 
 impl Change {
-    /// Whether it needs a password sign-in less than 30 minutes old, as the same change
-    /// does on the website ([`super::AdminRequest::fresh`]). What only stops something does
-    /// not.
+    /// The sign-in it needs, as the same change does on the website
+    /// ([`super::AdminRequest::fresh`]). What only stops something asks for nothing, unless
+    /// it is done to another administrator. The permit and the store both ask here.
     #[must_use]
-    pub const fn fresh(&self) -> bool {
+    pub const fn sign_in(&self) -> SignIn {
         match self {
-            Self::SetAiEnabled { enabled, .. } => *enabled,
-            Self::SetAiSettings { .. } | Self::SetGatewayApproval { .. } => true,
-            Self::StopAllAi {} | Self::SetReportStatus { .. } | Self::AddReportNote { .. } => false,
+            Self::SetAiEnabled { enabled: true, .. }
+            | Self::SetAiSettings { .. }
+            | Self::SetGatewayApproval { .. }
+            | Self::SetAiDailyGames { .. }
+            | Self::LiftRankedBar { .. }
+            | Self::StopRankedHosting { .. } => SignIn::Young,
+            Self::SignOut { account } | Self::BarRanked { account, .. } => {
+                SignIn::YoungAgainstAdministrator(*account)
+            }
+            Self::SetAiEnabled { enabled: false, .. }
+            | Self::StopAllAi {}
+            | Self::SetReportStatus { .. }
+            | Self::AddReportNote { .. } => SignIn::Any,
         }
     }
 
@@ -251,10 +309,19 @@ impl Change {
             Self::AddReportNote { text, .. } => {
                 !text.trim().is_empty() && crate::reports::shown(text, MAX_NOTE, true)
             }
+            Self::BarRanked { days, reason, .. } => {
+                (1..=MAX_BAR_DAYS).contains(days) && valid_reason(reason)
+            }
+            Self::SetAiDailyGames { games, .. } => {
+                games.is_none_or(|games| games <= super::MAX_DAILY_GAMES)
+            }
             Self::SetAiEnabled { .. }
             | Self::StopAllAi {}
             | Self::SetReportStatus { .. }
-            | Self::SetGatewayApproval { .. } => true,
+            | Self::SetGatewayApproval { .. }
+            | Self::SignOut { .. }
+            | Self::LiftRankedBar { .. }
+            | Self::StopRankedHosting { .. } => true,
         }
     }
 }
@@ -293,6 +360,7 @@ impl Ask {
             Self::Permit { change } | Self::Carry { change, .. } => change.valid(),
             Self::Overview {}
             | Self::Countries {}
+            | Self::Seasons {}
             | Self::Account { .. }
             | Self::AccountGames { .. }
             | Self::AiPlayers {}
@@ -346,6 +414,11 @@ pub enum Answer {
         /// Its sums; no account and no message is in them.
         chat: ChatHealth,
     },
+    /// The seasons and the calendar.
+    Seasons {
+        /// Both.
+        calendar: Box<Calendar>,
+    },
     /// A page of ranked games.
     Games {
         /// Newest first.
@@ -375,11 +448,15 @@ pub enum Answer {
         account: Account,
         /// The gateways it registered.
         gateways: Vec<OwnedGateway>,
+        /// Until when and why it is kept out of ranked matches; none when it is not.
+        bar: Option<Bar>,
     },
     /// The AI players, oldest first.
     AiPlayers {
         /// The players.
         players: Vec<AiPlayer>,
+        /// The most games a day one may be allowed.
+        most_daily_games: u32,
     },
     /// The settings for all of them.
     AiSettings {
@@ -475,6 +552,8 @@ pub struct Account {
     pub created_at: i64,
     /// Its last sign-in, Unix seconds.
     pub last_sign_in_at: Option<i64>,
+    /// Until when it is kept out of ranked matches, Unix seconds; none when it is not.
+    pub barred_until: Option<i64>,
 }
 
 /// One AI player.
@@ -631,6 +710,11 @@ pub struct Gateway {
     pub state: GatewayState,
     /// Whether it may host ranked matches.
     pub ranked: bool,
+    /// Ranked matches it hosts now.
+    pub matches: u32,
+    /// Those of them that no second host could take over: they end without a result
+    /// where ranked hosting is taken from it.
+    pub matches_alone: u32,
     /// Whether it was heard of in the last 90 seconds.
     pub online: bool,
     /// When it was last heard of, Unix seconds.
@@ -717,6 +801,18 @@ mod tests {
                 gateway: ID,
                 enabled: false,
             },
+            Change::SetAiDailyGames {
+                account: ID,
+                games: Some(12),
+            },
+            Change::StopRankedHosting { gateway: ID },
+            Change::SignOut { account: ID },
+            Change::BarRanked {
+                account: ID,
+                days: 7,
+                reason: "Left four matches on purpose.".into(),
+            },
+            Change::LiftRankedBar { account: ID },
         ]
     }
 
@@ -743,6 +839,18 @@ mod tests {
                 serde_json::from_str::<Ask>(&asked).unwrap(),
                 Ask::Permit { change: read } if read == change
             ));
+            // Three the website has no word for: ending and keeping out asks for a
+            // password against an administrator alone, letting in again always.
+            if let Some(needs) = match &change {
+                Change::SignOut { .. } | Change::BarRanked { .. } => {
+                    Some(SignIn::YoungAgainstAdministrator(ID))
+                }
+                Change::LiftRankedBar { .. } => Some(SignIn::Young),
+                _ => None,
+            } {
+                assert_eq!(change.sign_in(), needs, "{change:?}");
+                continue;
+            }
             let website = match &change {
                 Change::SetAiEnabled { account, enabled } => {
                     super::super::AdminRequest::SetAiEnabled {
@@ -776,9 +884,36 @@ mod tests {
                         enabled: *enabled,
                     }
                 }
+                Change::StopRankedHosting { gateway } => {
+                    super::super::AdminRequest::SetRankedVerification {
+                        gateway: *gateway,
+                        verified: false,
+                    }
+                }
+                Change::SetAiDailyGames { account, games } => {
+                    super::super::AdminRequest::SetAiPlayer {
+                        account: *account,
+                        settings: super::super::AiPlayerSettings {
+                            display_name: "Quill".into(),
+                            label: "Quill".into(),
+                            kind: AiKind::House,
+                            profile: "fair".into(),
+                            max_games: 1,
+                            daily_games: *games,
+                        },
+                    }
+                }
+                Change::SignOut { .. }
+                | Change::BarRanked { .. }
+                | Change::LiftRankedBar { .. } => unreachable!("no word on the website"),
             };
             assert!(website.changes());
-            assert_eq!(change.fresh(), website.fresh(), "{change:?}");
+            let needs = if website.fresh() {
+                SignIn::Young
+            } else {
+                SignIn::Any
+            };
+            assert_eq!(change.sign_in(), needs, "{change:?}");
         }
     }
 
@@ -795,6 +930,22 @@ mod tests {
         let mut settings = settings();
         settings.fill_in_after = 601;
         assert!(!Change::SetAiSettings { settings }.valid());
+        let bar = |days, reason: &str| {
+            Change::BarRanked {
+                account: ID,
+                days,
+                reason: reason.into(),
+            }
+            .valid()
+        };
+        assert!(bar(1, "Why") && bar(MAX_BAR_DAYS, "Why"));
+        assert!(!bar(0, "Why") && !bar(MAX_BAR_DAYS + 1, "Why"));
+        let long = "x".repeat(crate::ranked::bar::MAX_BAR_REASON + 1);
+        for reason in ["", "  ", "two\nlines", "a\u{202e}b", &long] {
+            assert!(!bar(7, reason), "{reason:?}");
+        }
+        let games = |games| Change::SetAiDailyGames { account: ID, games }.valid();
+        assert!(games(None) && games(Some(0)) && games(Some(10_000)) && !games(Some(10_001)));
     }
 
     /// What the website alone does has no word here, however it is written.

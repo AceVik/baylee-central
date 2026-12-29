@@ -84,44 +84,17 @@ pub(super) fn run(
                 Scope::TowerAwards => "tower_awards",
                 Scope::WebPlay => "web_play",
                 Scope::AiPlayers => "ai_players",
+                Scope::Administration => "administration",
                 _ => "replicated_matches",
             }),
         );
     }
-    run_suite(
-        root,
-        port,
-        secrets,
-        tls,
-        "central-client",
-        Some("real_native_login_restore_migration_and_adversarial_paths"),
-    )?;
+    let client = |filter| run_suite(root, port, secrets, tls, "central-client", Some(filter));
+    client("real_native_login_restore_migration_and_adversarial_paths")?;
     store(root, port, secrets, tls)?;
-    run_suite(
-        root,
-        port,
-        secrets,
-        tls,
-        "central-client",
-        Some("tower_access::scoped_identity"),
-    )?;
-    run_suite(
-        root,
-        port,
-        secrets,
-        tls,
-        "central-client",
-        Some("tower_awards::scoped_delivery"),
-    )?;
-    run_suite(
-        root,
-        port,
-        secrets,
-        tls,
-        "central-client",
-        Some("page_sign_in"),
-    )?;
-    Ok(())
+    client("tower_access::scoped_identity")?;
+    client("tower_awards::scoped_delivery")?;
+    client("page_sign_in")
 }
 
 /// The store's own tests, in two suites: the replicated ranked matches take

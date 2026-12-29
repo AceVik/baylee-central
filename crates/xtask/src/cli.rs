@@ -97,7 +97,7 @@ tasks:
   docs <check | fix | known>    every page and section named in documents and code exists;
                                 rewrites them after a move (docs --help)
   policy [--compiler-probe]     the code policy: unsafe, native sources, links, dependencies
-  postgres [--exercise-failure | --store-only | --advent-only | --tower-only | --tower-access-only | --tower-awards-only | --web-play-only | --page-only | --ai-only | --replicas-only] the PostgreSQL integration fixture (needs Docker and OpenSSL)
+  postgres [--exercise-failure | --store-only | --advent-only | --tower-only | --tower-access-only | --tower-awards-only | --web-play-only | --page-only | --ai-only | --replicas-only | --administration-only] the PostgreSQL integration fixture (needs Docker and OpenSSL)
   smoke [--exercise-failure]    the development listener smoke test (build --release first)
   secrets                       the secret scan of the tree and the full history (pinned gitleaks)
   wasm [--check]                the website's WebAssembly crypto and glue (crates/central-web/crypto)
@@ -265,6 +265,28 @@ fn parse_security_audio(flags: &[String]) -> Result<Task> {
     Ok(Task::SecurityAudio(opts))
 }
 
+/// The PostgreSQL fixture and how much of it `flag` names.
+fn parse_postgres(flag: Option<&str>) -> Result<Task> {
+    let scope = match flag {
+        None | Some("--exercise-failure") => postgres::Scope::All,
+        Some("--advent-only") => postgres::Scope::Advent,
+        Some("--tower-only") => postgres::Scope::Tower,
+        Some("--tower-access-only") => postgres::Scope::TowerAccess,
+        Some("--tower-awards-only") => postgres::Scope::TowerAwards,
+        Some("--web-play-only") => postgres::Scope::WebPlay,
+        Some("--page-only") => postgres::Scope::Page,
+        Some("--ai-only") => postgres::Scope::AiPlayers,
+        Some("--replicas-only") => postgres::Scope::Replicas,
+        Some("--administration-only") => postgres::Scope::Administration,
+        Some("--store-only") => postgres::Scope::Store,
+        Some(_) => return Err(Fail::new(USAGE)),
+    };
+    Ok(Task::Postgres {
+        exercise_failure: flag == Some("--exercise-failure"),
+        scope,
+    })
+}
+
 /// The task `args` name.
 ///
 /// # Errors
@@ -310,7 +332,7 @@ pub fn parse(args: &[String]) -> Result<Task> {
         ("policy", Some("--compiler-probe")) => Ok(Task::Policy {
             compiler_probe: true,
         }),
-        ("postgres", part) => parse_postgres(part).ok_or_else(usage),
+        ("postgres", flag) => parse_postgres(flag),
         ("smoke", None) => Ok(Task::Smoke {
             exercise_failure: false,
         }),
@@ -331,28 +353,6 @@ pub fn parse(args: &[String]) -> Result<Task> {
         }),
         _ => Err(usage()),
     }
-}
-
-/// The whole PostgreSQL fixture, or one part of it.
-fn parse_postgres(part: Option<&str>) -> Option<Task> {
-    use postgres::Scope;
-    let scope = match part {
-        None | Some("--exercise-failure") => Scope::All,
-        Some("--store-only") => Scope::Store,
-        Some("--advent-only") => Scope::Advent,
-        Some("--tower-only") => Scope::Tower,
-        Some("--tower-access-only") => Scope::TowerAccess,
-        Some("--tower-awards-only") => Scope::TowerAwards,
-        Some("--web-play-only") => Scope::WebPlay,
-        Some("--page-only") => Scope::Page,
-        Some("--ai-only") => Scope::AiPlayers,
-        Some("--replicas-only") => Scope::Replicas,
-        Some(_) => return None,
-    };
-    Some(Task::Postgres {
-        exercise_failure: part == Some("--exercise-failure"),
-        scope,
-    })
 }
 
 /// Runs the task `args` name, printing what passed.

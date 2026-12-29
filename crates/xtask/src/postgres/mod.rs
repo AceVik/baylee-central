@@ -44,6 +44,8 @@ pub enum Scope {
     AiPlayers,
     /// Replicated ranked matches only: hosts, votes, recovery, one host alone.
     Replicas,
+    /// What an administrator reads and orders only.
+    Administration,
 }
 
 /// What the fixture owns, for its cleanup.

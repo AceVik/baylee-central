@@ -1066,7 +1066,7 @@ like an installed client ([the page's sign-in](page-sign-in.md)). **It is off un
 service document (`central.json`) names its listener and its origin:**
 
 ```json
-"page": { "listen": "127.0.0.1:28796", "origin": "https://play.baylee.app" }
+"page": { "listen": "127.0.0.1:28797", "origin": "https://play.baylee.app" }
 ```
 
 `listen` is a loopback address of its own, any free port. `origin` is there so that the

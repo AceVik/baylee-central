@@ -115,6 +115,7 @@ const REQUIRED_GRANTS: &str = "WITH required(name, privileges, updatable) AS (VA
              ('chat_days', ARRAY['SELECT','INSERT'], ARRAY['messages']),
              ('ranked_waits', ARRAY['SELECT','INSERT'], NULL),
              ('ranked_pause', ARRAY['SELECT'], NULL),
+             ('ranked_bars', ARRAY['SELECT','INSERT','DELETE'], ARRAY['set_at','until','reason']),
              ('ranked_alone', ARRAY['SELECT'], ARRAY['until_position']),
              ('ranked_stops', ARRAY['SELECT'], NULL),
              ('country_counts', ARRAY['SELECT'], ARRAY['count']),
