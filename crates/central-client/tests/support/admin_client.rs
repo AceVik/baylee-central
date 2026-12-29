@@ -223,6 +223,7 @@ fn reads(desk: &Desk<'_>) {
         "accounts",
         "account",
         "games",
+        "seated",
         "ai_players",
         "ai_settings",
         "reports",
