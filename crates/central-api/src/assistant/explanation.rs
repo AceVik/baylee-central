@@ -101,7 +101,7 @@ pub struct Explanation {
     pub art: Vec<LogCard>,
 }
 
-fn canonical(s: &str) -> bool {
+pub(super) fn canonical(s: &str) -> bool {
     s.len() == 36
         && s.bytes().enumerate().all(|(i, b)| match i {
             8 | 13 | 18 | 23 => b == b'-',

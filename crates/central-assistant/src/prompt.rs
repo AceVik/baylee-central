@@ -63,7 +63,7 @@ pub(crate) struct Prompt {
     pub(crate) user: String,
 }
 
-const fn language(language: Language) -> &'static str {
+pub(crate) const fn language(language: Language) -> &'static str {
     match language {
         Language::En => "English",
         Language::De => "German",
@@ -209,6 +209,10 @@ Only if earlier events are essential, ask for up to {} additional turns in more_
             user: fence.around(&payload),
         });
     }
+    if let Ask::ZoneHelp(input) = ask {
+        ask.check().ok()?;
+        return crate::zone::prepare(input, lang, catalog.filter(|catalog| catalog.ready())?);
+    }
     compose(ask, lang, &Fence::fresh(&data(ask)).ok()?)
 }
 
@@ -279,6 +283,7 @@ pub(crate) fn compose(ask: &Ask, lang: Language, fence: &Fence) -> Option<Prompt
             return Some(Prompt { system, user });
         }
         Ask::LogExplanation(_)
+        | Ask::ZoneHelp(_)
         | Ask::Deck(DeckAsk {
             source: DeckSource::Link { .. },
             ..
@@ -330,7 +335,7 @@ fn table_words(prompt: &str, clocks: &[String], levels: &[String], fence: &Fence
 /// Every text of `ask` that goes into a prompt, for [`Fence::fresh`].
 pub(crate) fn data(ask: &Ask) -> Vec<&str> {
     match ask {
-        Ask::LogExplanation(_) => Vec::new(),
+        Ask::LogExplanation(_) | Ask::ZoneHelp(_) => Vec::new(),
         Ask::Search(ask) => vec![&ask.prompt, &ask.current],
         Ask::Room(ask) => vec![&ask.prompt],
         Ask::RoomSteps(ask) => crate::room::data(ask),

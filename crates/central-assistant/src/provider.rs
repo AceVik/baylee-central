@@ -19,7 +19,8 @@ pub(crate) const BODY_LIMIT: u64 = 1 << 20;
 /// floor: up to 1200 characters, eight printings of two UUIDs each and
 /// eight marks, read from an excerpt of up to 128 KiB, which a quick tier's
 /// cap and time would cut off and still charge. So do a waiting room's
-/// changes: 24 steps of eight seats each.
+/// changes, 24 steps of eight seats each, and help with a zone's cards, which
+/// is read from as much as an excerpt.
 const DECK_TOKENS: u32 = 4_096;
 /// And it may take at least this many seconds.
 const DECK_SECS: u16 = 60;
@@ -27,8 +28,8 @@ const DECK_SECS: u16 = 60;
 const _: () = assert!(DECK_TOKENS <= MAX_TOKENS && DECK_SECS <= MAX_TIER_SECS);
 
 /// What one job may spend: its tier's settings, raised for a deck, a
-/// structured log explanation or a waiting room's changes to [`DECK_TOKENS`] and [`DECK_SECS`] within
-/// the settings' own bounds.
+/// structured log explanation, a waiting room's changes or help with a zone's
+/// cards to [`DECK_TOKENS`] and [`DECK_SECS`] within the settings' own bounds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Limits {
     /// The most tokens the model may write.
@@ -44,7 +45,10 @@ impl Limits {
             tokens: tier.max_tokens,
             within_secs: tier.within_secs,
         };
-        if matches!(task, Task::Deck | Task::LogExplanation | Task::RoomSteps) {
+        if matches!(
+            task,
+            Task::Deck | Task::LogExplanation | Task::RoomSteps | Task::ZoneHelp
+        ) {
             limits.tokens = limits.tokens.clamp(DECK_TOKENS, MAX_TOKENS);
             limits.within_secs = limits.within_secs.clamp(DECK_SECS, MAX_TIER_SECS);
         }
@@ -275,10 +279,11 @@ mod tests {
         assert_eq!((low.tokens, low.within_secs), (2048, 20));
         let deck = Limits::of(&settings, Tier::Low, Task::Deck);
         assert_eq!((deck.tokens, deck.within_secs), (DECK_TOKENS, DECK_SECS));
-        // a structured explanation shares the floor; the plain log tasks keep
-        // their tier's
-        let explained = Limits::of(&settings, Tier::Low, Task::LogExplanation);
-        assert_eq!(explained, deck);
+        // a structured explanation, a room's changes and help with a zone share
+        // the floor; the plain log tasks keep their tier's
+        for long in [Task::LogExplanation, Task::RoomSteps, Task::ZoneHelp] {
+            assert_eq!(Limits::of(&settings, Tier::Low, long), deck);
+        }
         for plain in [Task::GameLog, Task::BugReview] {
             assert_eq!(Limits::of(&settings, Tier::Low, plain), low);
         }

@@ -9,7 +9,7 @@ use central_api::assistant::{
 };
 
 /// What [`Session::assistant_ask`] got.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Started {
     /// A job runs; poll it, at most once a second.
     Job {
@@ -20,6 +20,9 @@ pub enum Started {
     },
     /// None started.
     Declined(Declined),
+    /// None started and nothing counted: Central's catalogue does not have the
+    /// cards at these places of a zone's ask. The same ask without them may.
+    Unlisted(Vec<u8>),
 }
 
 /// What [`Session::assistant_poll`] got.
@@ -104,6 +107,10 @@ impl Session {
         ask: Ask,
     ) -> Result<Started, Error> {
         ask.check().map_err(|_| Error::Rejected)?;
+        let zone = match &ask {
+            Ask::ZoneHelp(zone) => Some(zone.clone()),
+            _ => None,
+        };
         match self.assistant(
             transport,
             api::Request::Ask {
@@ -118,6 +125,9 @@ impl Session {
                 Ok(Started::Job { job, within_secs })
             }
             api::Response::Declined { reason } => Ok(Started::Declined(reason)),
+            api::Response::Unlisted { cards } if zone.is_some_and(|ask| ask.may_lack(&cards)) => {
+                Ok(Started::Unlisted(cards))
+            }
             _ => Err(Error::Rejected),
         }
     }

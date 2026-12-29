@@ -157,7 +157,7 @@ pub(crate) fn configured() -> Option<Arc<dyn Catalog>> {
                 eprintln!("central: assistant card catalog ready");
             } else {
                 eprintln!(
-                    "central: assistant card catalog unavailable; structured explanations disabled"
+                    "central: assistant card catalog unavailable; structured explanations and help with a zone's cards disabled"
                 );
             }
         })

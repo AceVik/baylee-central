@@ -21,6 +21,7 @@ mod provider;
 mod read;
 mod room;
 mod work;
+mod zone;
 
 pub use desk::Desk;
 pub use fake::Fake;

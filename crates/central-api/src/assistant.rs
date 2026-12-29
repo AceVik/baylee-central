@@ -22,6 +22,7 @@ pub mod room;
 pub mod search;
 pub mod settings;
 pub mod steps;
+pub mod zone;
 
 /// The longest sentence a player may send, in characters.
 pub const MAX_PROMPT_CHARS: usize = 400;
@@ -114,6 +115,8 @@ pub enum Task {
     LogExplanation,
     /// Changes in a waiting room as a closed list of steps.
     RoomSteps,
+    /// Words about the cards of an open zone, answered with marks on them.
+    ZoneHelp,
     /// A task a later Central offers that this build does not know; never
     /// asked for, and ignored where it is offered.
     #[serde(other)]
@@ -268,6 +271,13 @@ pub enum Response {
         /// Why.
         reason: Declined,
     },
+    /// No job started, and nothing counted: the catalogue does not have these
+    /// cards of an [`Ask::ZoneHelp`], by their place in it. Nothing else is
+    /// answered so.
+    Unlisted {
+        /// Which, in order.
+        cards: Vec<u8>,
+    },
     /// The job runs.
     Pending {
         /// Seconds since it started.
@@ -312,6 +322,8 @@ pub enum Ask {
     LogExplanation(ExplanationAsk),
     /// The host's words and a numbered picture of the waiting room.
     RoomSteps(steps::StepsAsk),
+    /// The player's words and the cards of an open zone.
+    ZoneHelp(zone::ZoneAsk),
 }
 
 /// Private text only. No account data, replay, attachments or chat.
@@ -430,6 +442,8 @@ pub enum Answer {
     LogExplanation(Explanation),
     /// Proposed changes in a waiting room, never a gateway request.
     RoomSteps(steps::Steps),
+    /// Marks on cards of the ask and plain text. Chooses nothing.
+    ZoneHelp(zone::ZoneAnswer),
 }
 
 /// Plain text, with no executable action or link.
@@ -445,17 +459,11 @@ pub struct LogAnswer {
 impl LogAnswer {
     fn check(&self) -> Result<(), Fault> {
         unlinked(Some(&self.explanation), 1200, "explanation")?;
-        if self
-            .explanation
-            .contains(['<', '>', '\u{061c}', '\u{200e}', '\u{200f}'])
-            || self
-                .explanation
-                .chars()
-                .any(|c| matches!(c, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}'))
-        {
-            return Err(Fault::Line("explanation"));
+        if inert(&self.explanation) {
+            Ok(())
+        } else {
+            Err(Fault::Line("explanation"))
         }
-        Ok(())
     }
 }
 
@@ -640,6 +648,22 @@ pub fn link_shaped(text: &str) -> bool {
     lower.contains("://") || lower.contains("www.") || lower.contains('@')
 }
 
+/// Whether `text` holds no angle bracket and no direction sign: nothing that
+/// reads as markup or shows its words in another order.
+fn inert(text: &str) -> bool {
+    !text.chars().any(|c| {
+        matches!(
+            c,
+            '<' | '>'
+                | '\u{061c}'
+                | '\u{200e}'
+                | '\u{200f}'
+                | '\u{202a}'..='\u{202e}'
+                | '\u{2066}'..='\u{2069}'
+        )
+    })
+}
+
 /// A bounded line that is no link: what the model writes and the player reads.
 fn unlinked(text: Option<&str>, max: usize, field: &'static str) -> Result<(), Fault> {
     optional(text, max, field)?;
@@ -717,6 +741,7 @@ impl Ask {
             Self::BugReview(_) => Task::BugReview,
             Self::LogExplanation(_) => Task::LogExplanation,
             Self::RoomSteps(_) => Task::RoomSteps,
+            Self::ZoneHelp(_) => Task::ZoneHelp,
             Self::Deck(DeckAsk {
                 source: DeckSource::Text { .. },
                 ..
@@ -746,6 +771,7 @@ impl Ask {
             Self::BugReview(ask) => ask.check(true),
             Self::LogExplanation(ask) => ask.check(),
             Self::RoomSteps(ask) => ask.check(),
+            Self::ZoneHelp(ask) => ask.check(),
             Self::Table(ask) => {
                 line(&ask.prompt, MAX_PROMPT_CHARS, "prompt")?;
                 for list in [&ask.clocks, &ask.levels] {
@@ -804,6 +830,7 @@ impl Answer {
             (Self::BugReview(plan), Ask::BugReview(_)) => plan.check(),
             (Self::LogExplanation(plan), Ask::LogExplanation(ask)) => plan.check(ask),
             (Self::RoomSteps(plan), Ask::RoomSteps(ask)) => plan.check(ask),
+            (Self::ZoneHelp(plan), Ask::ZoneHelp(ask)) => plan.check(ask),
             (Self::Table(plan), Ask::Table(ask)) => {
                 if plan.players.is_some_and(|p| !(2..=8).contains(&p)) {
                     return Err(Fault::Range("players"));

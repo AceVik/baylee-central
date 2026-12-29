@@ -29,6 +29,7 @@ const fn task_word(task: Task) -> &'static str {
         Task::Table | Task::TableLoops => "table",
         Task::Room => "room",
         Task::RoomSteps => "room_steps",
+        Task::ZoneHelp => "zone_help",
         Task::GameLog => "game_log",
         Task::LogExplanation => "log_explanation",
         Task::BugReview => "bug_review",
