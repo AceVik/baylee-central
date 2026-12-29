@@ -786,7 +786,7 @@ page sessions, codes and tickets that ran out.
 ## A match on one host (migration 000086)
 
 `m20261229_000086_ranked_alone` ([ranked play](ranked.md#when-one-host-stays-away))
-adds `ranked_alone (match_id, generation, host_id, from_position, until_position,
+adds `ranked_alone (match_id, id, generation, host_id, from_position, until_position,
 began_at)`: one row for each stretch in which one host certified a replicated match
 by itself. At most one row of a match has no `until_position`; while its generation
 is the match's own, it is that host's right to do so. The row goes with the match.
@@ -794,12 +794,21 @@ The runtime holds `SELECT`, `INSERT (match_id, generation, host_id, from_positio
 and `UPDATE (until_position)` (`ops/grants.sql`, checked at startup): it can neither
 rename a stretch nor delete one.
 
-- **On live data:** a brief lock on `ranked_matches` for the foreign key.
-- **Earlier binaries** never name the table and run unchanged over it, with the old
-  grants or the new ones. One that is put back while a match is on one host asks for
-  two again: the match pauses, and ends unrated after five minutes unless a second
-  host is there. No result is lost that had settled.
+It also adds `ranked_stops (match_id, id, host_id, generation, position, shared, stopped_at)`,
+one row for each time a match that was being played had to stop for a host
+([ranked play](ranked.md#a-host-that-keeps-the-match-waiting)). The runtime holds
+`SELECT` and `INSERT (match_id, host_id, generation, position, shared)`. The rows go
+with the match. And `ranked_witnesses` gets `voted_at`, filled by the database.
+
+- **On live data:** a brief lock on `ranked_matches` for the foreign keys and on
+  `ranked_witnesses` for the column. Its default is one value for the rows that are
+  there, so the table is not rewritten.
+- **Earlier binaries** never name the tables or the column and run unchanged over
+  them, with the old grants or the new ones. One that is put back while a match is
+  on one host asks for two again: the match pauses, and ends unrated after five
+  minutes unless a second host is there. No result is lost that had settled.
 - **The way back, entirely,** with the previous binary in place:
-  `DROP TABLE central_identity.ranked_alone;` and
+  `DROP TABLE central_identity.ranked_alone, central_identity.ranked_stops;`,
+  `ALTER TABLE central_identity.ranked_witnesses DROP COLUMN voted_at;` and
   `DELETE FROM public.seaql_migrations WHERE version =
-  'm20261229_000086_ranked_alone';`. The record of the stretches goes with it.
+  'm20261229_000086_ranked_alone';`. The record of the stretches and of the stops goes with it.
