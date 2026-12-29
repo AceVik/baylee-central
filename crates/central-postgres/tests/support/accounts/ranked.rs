@@ -1,5 +1,7 @@
 //! Two real sessions and a registered game host traverse the same store calls as native ranked.
-use super::{AccountStore, DatabaseConnection, Error, Identity, ServerKeys, Token, enroll, login};
+use super::{
+    AccountStore, DatabaseConnection, Error, Identity, ServerKeys, Token, apart, enroll, login,
+};
 use central_api::{
     gateway::GatewayMetadata,
     ranked::{self as api, Format, HostRequest, HostResponse, Outcome, QueueState, Request},
@@ -352,41 +354,45 @@ pub(super) async fn run(store: &AccountStore, db: &DatabaseConnection, keys: &Se
     );
     store.close_legacy("ranked-fixture-one", a).await.unwrap();
     store.close_legacy("ranked-fixture-two", b).await.unwrap();
-    boards::own_placements(store, &alice, a.account).await;
+    apart(|| boards::own_placements(store, &alice, a.account)).await;
     let (host, credential, denied) = setup_gateway(store, db, &alice).await;
-    admission(store, &alice, &bob).await;
-    available(store, db, &credential, &alice, &bob).await;
-    administers::run(store, db, keys, &credential).await;
-    game(
-        store,
-        db,
-        &credential,
-        &denied,
-        [a.account, b.account],
-        [&alice, &bob],
-    )
+    apart(|| admission(store, &alice, &bob)).await;
+    apart(|| available(store, db, &credential, &alice, &bob)).await;
+    apart(|| administers::run(store, db, keys, &credential)).await;
+    apart(|| {
+        game(
+            store,
+            db,
+            &credential,
+            &denied,
+            [a.account, b.account],
+            [&alice, &bob],
+        )
+    })
     .await;
-    elsewhere::run(store, db, keys, &credential).await;
-    expiry(store, db, host, &credential, &alice, &bob).await;
-    scoring::run(
-        store,
-        db,
-        [(a.account, &alice), (b.account, &bob)],
-        host,
-        &credential,
-        ORIGIN,
-    )
+    apart(|| elsewhere::run(store, db, keys, &credential)).await;
+    apart(|| expiry(store, db, host, &credential, &alice, &bob)).await;
+    apart(|| {
+        scoring::run(
+            store,
+            db,
+            [(a.account, &alice), (b.account, &bob)],
+            host,
+            &credential,
+            ORIGIN,
+        )
+    })
     .await;
     store
         .ranked_host(Registered(&credential), HostRequest::Ready { capacity: 0 })
         .await
         .unwrap();
-    replicas::run(store, db, keys, [(a.account, &alice), (b.account, &bob)]).await;
-    boards::run(store, db).await;
-    export::run(store, db, keys).await;
-    played::run(store, db, keys, host, &credential).await;
-    history::run(store, db, keys).await;
-    super::admin_sums::waits_are_kept(db, "people", 2).await;
+    apart(|| replicas::run(store, db, keys, [(a.account, &alice), (b.account, &bob)])).await;
+    apart(|| boards::run(store, db)).await;
+    apart(|| export::run(store, db, keys)).await;
+    apart(|| played::run(store, db, keys, host, &credential)).await;
+    apart(|| history::run(store, db, keys)).await;
+    apart(|| super::admin_sums::waits_are_kept(db, "people", 2)).await;
     // Removing our two fixture accounts also removes the gateway owned by the first,
     // its approval and every account-scoped ticket. Other suites share this instance.
     db.execute_raw(Statement::from_sql_and_values(
@@ -779,8 +785,8 @@ async fn expiry(
     );
 }
 
-/// The AI players alone (`cargo xtask postgres --ai-only`).
-/// Replicated matches alone, between two accounts of their own.
+/// Replicated matches alone, between two accounts of their own
+/// (`cargo xtask postgres --replicas-only`).
 pub(super) async fn replicated(store: &AccountStore, db: &DatabaseConnection, keys: &ServerKeys) {
     let mut seats = Vec::new();
     for (login_name, handle) in [
@@ -803,6 +809,7 @@ pub(super) async fn replicated(store: &AccountStore, db: &DatabaseConnection, ke
     replicas::run(store, db, keys, seats).await;
 }
 
+/// The AI players alone (`cargo xtask postgres --ai-only`).
 pub(super) async fn ai_players(store: &AccountStore, db: &DatabaseConnection, keys: &ServerKeys) {
     ai::run(store, db, keys).await;
     ai_runner::run(store, db, keys).await;

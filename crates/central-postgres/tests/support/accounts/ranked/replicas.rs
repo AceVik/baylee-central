@@ -1,7 +1,7 @@
 //! Synthetic verified operators and native account sessions, against the migrated runtime role.
 use super::{
-    AccountStore, DatabaseConnection, Error, Registered, ServerKeys, Token, api, enroll, login,
-    verify,
+    AccountStore, DatabaseConnection, Error, Registered, ServerKeys, Token, apart, api, enroll,
+    login, verify,
 };
 use api::replica as r;
 use central_api::gateway::GatewayMetadata;
@@ -185,10 +185,10 @@ async fn exercise(table: &Table<'_>) {
     table.sibling.ready(table.store, 2, BUILD).await;
     table.second.ready(table.store, 2, [0xb2; 32]).await;
     // One operator alone offers this build, so these are single-host tables.
-    participants::scouted(table).await;
+    apart(|| participants::scouted(table)).await;
     let fallback = table.start_pair(100).await;
-    participants::stored(table, fallback.match_id).await;
-    participants::titles(table, fallback.match_id, fallback.seat).await;
+    apart(|| participants::stored(table, fallback.match_id)).await;
+    apart(|| participants::titles(table, fallback.match_id, fallback.seat)).await;
     assert_eq!(
         table.status(fallback.match_id).await.phase,
         r::Phase::Single
@@ -210,13 +210,13 @@ async fn exercise(table: &Table<'_>) {
         )
         .await
         .unwrap();
-    participants::closed(table, fallback.match_id).await;
+    apart(|| participants::closed(table, fallback.match_id)).await;
     table.sibling.ready(table.store, 0, BUILD).await;
-    agreement::run(table).await;
-    clocks::run(table).await;
-    recovery::run(table).await;
-    updates::run(table).await;
-    alone::run(table).await;
+    apart(|| agreement::run(table)).await;
+    apart(|| clocks::run(table)).await;
+    apart(|| recovery::run(table)).await;
+    apart(|| updates::run(table)).await;
+    apart(|| alone::run(table)).await;
 }
 
 pub(super) async fn run(

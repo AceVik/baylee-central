@@ -116,6 +116,8 @@ Two older rules changed with it. A takeover asks for the players' approval of th
 
 The decision clocks also stand still from the receipt of an input to its certificate, with one host or two. Before, a player who had moved saw their time run on while a host was slow or lost. Nothing could be ruled in that time, but a question that both engines kept open had been charged for it. A player gains nothing from it: the wait begins with an input of theirs or their opponent's and ends when the hosts have executed it. Time away is counted as before. The refund after an outage takes back only what had been charged.
 
+A client may send a choice again that was refused only because the generation had changed. It cannot be carried out twice: before anything else but the fence, Central looks for the command ID among the match's inputs of every generation. The same player, parent and body get the receipt of the first attempt, whether it is certified by then or not; anything else under that ID is a conflict. It cannot answer another question either, because its parent is a position and the chain up to it, which is the match's whole history. A new command is taken at the match's present head only, and at that head the engine asks what the player saw, whichever host runs it.
+
 Adversarial pass. The store suite (`cargo xtask postgres --replicas-only`) runs these cases under the runtime role:
 
 - a second host is lost: no certificate before the leader's vote however long the pause lasts, none at 25 seconds, then the same generation goes on, in the hands of a host that belongs to a player; votes of the lost host in the old and the current generation and a single-host result are refused, and the result settles with two receipts;
@@ -130,7 +132,8 @@ Adversarial pass. The store suite (`cargo xtask postgres --replicas-only`) runs 
 - the leader's verification is withdrawn: the second host takes over and goes on; the old leader under a new grant is not seated without a new approval;
 - the leader's terms change while the match is on it: it pauses, asks, and ends unrated without an answer;
 - a match without an agreed opening waits out its pause;
-- the clocks give back the time since the last pulse of either host and stand still in the pause; they also stand still from a receipt to its certificate, with one host and with two.
+- the clocks give back the time since the last pulse of either host and stand still in the pause; they also stand still from a receipt to its certificate, with one host and with two;
+- a choice is taken, its receipt is lost and so is the leader: refused for the old generation, the same command gets the first receipt before its certificate and after it, and the journal has it once. Under the same ID another parent or the other player is refused, as is a new command for a head that has passed.
 
 Residual. A match on one host has the trust of a single-host match, and the players learn of it from the number of operators `Hosts` names. Two hosts that work together could always settle a match; one of them can now do so after the other has stepped back, which needs the same two. A host that is alone can end the match unrated by staying away for five minutes, as any single host can.
 
