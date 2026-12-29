@@ -18,7 +18,7 @@ const SOON: Duration = Duration::from_mins(2);
 /// How long one migration or check of a configuration may take.
 const ONCE: Duration = Duration::from_mins(20);
 /// How long a program may take until it answers.
-const START: Duration = Duration::from_mins(1);
+const START: Duration = Duration::from_secs(30);
 /// How long it has to go on answering.
 const STAYS: Duration = Duration::from_secs(3);
 /// How long a lock somebody else has is asked for.
@@ -30,6 +30,8 @@ const HOST: &str = "central.baylee.app";
 const WEB_HOST: &str = "baylee.app";
 /// How long a dump is kept.
 const DUMPS: Duration = Duration::from_hours(7 * 24);
+/// A dump's SQL while it is put back.
+const RESTORE: &str = "restore.sql";
 /// Which commit the kept programs are.
 const COMMIT: &str = "commit";
 
@@ -383,11 +385,6 @@ impl Machine for Server<'_> {
                 emptied(&path)?;
             }
         }
-        for (path, taken) in dumps(self.settings)?.into_iter().skip(1) {
-            if taken.elapsed().is_ok_and(|age| age > DUMPS) {
-                fs::remove_file(&path).during("an old dump")?;
-            }
-        }
         Ok(())
     }
 }
@@ -428,7 +425,7 @@ impl Server<'_> {
         self.stop()?;
         let now = format!("instead-{}.dump", now());
         self.dump_to(&self.settings.dumps().join(now))?;
-        let sql = self.settings.own.join("restore.sql");
+        let sql = self.settings.own.join(RESTORE);
         let _ = fs::remove_file(&sql);
         let into = {
             use std::os::unix::fs::OpenOptionsExt as _;
@@ -475,6 +472,29 @@ pub fn dumps(settings: &Settings) -> Result<Vec<(PathBuf, SystemTime)>> {
     }
     found.sort_by_key(|(_, taken)| std::cmp::Reverse(*taken));
     Ok(found)
+}
+
+/// Removes the copies of the database that nobody would go back to any more: a
+/// dump holds what people have deleted since. A run that was cut off may have
+/// left half a dump or the SQL of one.
+///
+/// # Errors
+/// When one cannot be removed.
+pub fn forget(settings: &Settings) -> Result<()> {
+    let _ = fs::remove_file(settings.own.join(RESTORE));
+    let folder = settings.dumps();
+    if !folder.is_dir() {
+        return Ok(());
+    }
+    for entry in fs::read_dir(folder).during("the dumps")? {
+        let entry = entry.during("the dumps")?;
+        let taken = entry.metadata().and_then(|about| about.modified());
+        let age = taken.during("the dumps")?.elapsed();
+        if age.is_ok_and(|age| age > DUMPS) {
+            fs::remove_file(entry.path()).during("an old dump")?;
+        }
+    }
+    Ok(())
 }
 
 /// Seconds of the Unix clock.

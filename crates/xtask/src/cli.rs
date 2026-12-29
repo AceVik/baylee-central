@@ -3,8 +3,8 @@
 use crate::fail::{Fail, Result};
 pub use crate::postgres::Scope as PostgresScope;
 use crate::{
-    cards_ingest, chrono_scope, crypto_scope, dev_site, gate, league_decks, package, pgo, pictures,
-    policy, postgres, secrets, security_audio, site, smoke, wasm, workspace,
+    cards_ingest, chrono_scope, crypto_scope, deploy_test, dev_site, gate, league_decks, package,
+    pgo, pictures, policy, postgres, secrets, security_audio, site, smoke, wasm, workspace,
 };
 
 /// What to run.
@@ -75,6 +75,8 @@ pub enum Task {
     Pgo(pgo::Options),
     /// The package a server installs a release from, tried and unsigned.
     Package(package::Options),
+    /// The installer of releases on a throwaway server with systemd.
+    DeployTest,
 }
 
 /// How to call it.
@@ -106,7 +108,9 @@ tasks:
   package --tag <tag> --programs <dir> --site <dir> --out <new dir> [--before <dir>] [--run <text>]
                                 the package a server installs a release from, unsigned: tried on a
                                 throwaway PostgreSQL (needs Docker and OpenSSL), and back on the
-                                release before";
+                                release before
+  deploy-test                   the installer of releases (central-deploy) through updates, refusals and
+                                accidents, on a throwaway server with systemd (needs Docker)";
 
 fn parse_package(flags: &[String]) -> Result<Task> {
     let usage = || Fail::new(USAGE);
@@ -282,6 +286,7 @@ pub fn parse(args: &[String]) -> Result<Task> {
         ("gate", None) => Ok(Task::Gate { client: false }),
         ("gate", Some("--client")) => Ok(Task::Gate { client: true }),
         ("crypto-scope", None) => Ok(Task::CryptoScope),
+        ("deploy-test", None) => Ok(Task::DeployTest),
         ("chrono-scope", None) => Ok(Task::ChronoScope),
         ("policy", None) => Ok(Task::Policy {
             compiler_probe: false,
@@ -378,6 +383,7 @@ pub fn run(args: &[String]) -> Result<()> {
         Task::SecurityAudio(options) => security_audio::run(&root, &options),
         Task::Pgo(options) => pgo::run(&root, &options),
         Task::Package(options) => package::run(&root, &options),
+        Task::DeployTest => deploy_test::run(&root),
     }
 }
 

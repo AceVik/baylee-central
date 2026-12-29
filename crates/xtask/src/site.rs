@@ -14,7 +14,7 @@
 //!   `url("/assets/<name>")` is rewritten to the hashed name;
 //! - Brotli and gzip copies of text files where `brotli` and `gzip` exist;
 //! - `notices.txt`: the licences of everything the browser receives;
-//! - with `BAYLEE_SRC` (a Baylee checkout, as the deploy hook has), the
+//! - with `BAYLEE_SRC` (a Baylee checkout), the
 //!   client's screenshots and a fallback card status, which carry Wizards'
 //!   material and so never enter this repository.
 

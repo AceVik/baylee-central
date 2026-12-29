@@ -1046,6 +1046,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "central-stage"
+version = "0.1.0"
+dependencies = [
+ "central-package",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "central-web"
 version = "0.1.0"
 dependencies = [

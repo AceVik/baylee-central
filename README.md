@@ -59,7 +59,8 @@ account themselves ([account deletion](docs/account-deletion.md)).
 | `crates/central-api`, `central-client`, `central-crypto` | the protocol and the libraries that Baylee's client links (`MIT OR Apache-2.0`) |
 | `crates/central-web`, `central-web-server`, `central-web-islands`, `central-web-crypto` | the website: pages, server, and the parts that run in the browser as WebAssembly |
 | `crates/central-mail`, `central-push`, `central-picture`, `central-picture-codec`, `central-assistant`, `central-funding`, `central-outbound` | mail, Web Push, profile pictures, the assistant, donations, bounded outbound HTTP |
-| `crates/central-load`, `crates/xtask` | synthetic load for measurements, and the checks and build tasks |
+| `crates/central-package`, `central-deploy` | the signed package of a release, and the program that installs it on the server |
+| `crates/central-load`, `central-stage`, `crates/xtask` | synthetic load for measurements, the throwaway server the installer is tested on, and the checks and build tasks |
 
 The priorities, in this order: security, quality assurance, performance, clean
 code. Our own crates contain no `unsafe` Rust and no assembly, and there is no

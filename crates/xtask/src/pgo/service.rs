@@ -6,7 +6,7 @@
 //!
 //! Before the service starts, its secrets are made as an operator makes
 //! them (`--generate-secrets`), the migrations applied under the migration
-//! login (`--migrate-stdin`) and `ops/grants.sql` as the deploy hook applies
+//! login (`--migrate-stdin`) and `ops/grants.sql` as the installer applies
 //! it. The configuration turns off what would leave the machine: Liberapay
 //! is not asked (`funding`), the official gateway's revocations go to a
 //! closed loopback port (`official_address`), and no mailer, picture worker

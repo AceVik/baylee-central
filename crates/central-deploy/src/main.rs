@@ -23,7 +23,7 @@ mod state;
 mod update;
 
 use crate::fail::{During as _, Fail, Result};
-use crate::server::{Server, dumps, now};
+use crate::server::{Server, dumps, forget, now};
 use crate::settings::{Auto, Settings, roots_alone};
 use crate::source::{MANIFEST, Source, directory};
 use crate::state::{Refusal, State};
@@ -128,6 +128,11 @@ fn run_by_itself() -> Result<ExitCode> {
     };
     if state.under.is_some() {
         return end_cut_off(&settings, &mut state);
+    }
+    // With the updates off too. While Central stands still, the dump may be the
+    // way back.
+    if !state.failed.as_ref().is_some_and(|failed| failed.down) {
+        forget(&settings)?;
     }
     match &settings.auto {
         Auto::On => {}

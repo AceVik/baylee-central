@@ -20,7 +20,9 @@ the gate starts never replace the running executable, which Windows refuses.
 | `cargo xtask league-decks <directory>` | The upper leagues' decks as plans for `central-service --ai-players-stdin`, one a league in `target/league-decks/` | (new, 2026-12-23) |
 | `cargo xtask pictures [name…]` | the site's pictures as AVIF in several widths and one WebP, from the originals `crates/central-web/pictures.json` names ([below](#the-sites-pictures-pictures)) | (new, 2026-12-24) |
 | `cargo xtask site` | the server-rendered site's assets into `target/site/` ([below](#the-sites-assets-site)) | (new, 2026-11-10) |
-| `cargo xtask pgo [--compare] [--profile-only \| --profile-use <file>]` | the website, the picture worker and `central-service` trained, built from their profile and checked that it took; `--compare` measures them against the deploy hook's build ([below](#profile-guided-builds-pgo)); needs Docker and OpenSSL for the service's database | (new, 2026-11-25; rebuilt 2026-11-28; `central-service` 2026-12-04) |
+| `cargo xtask pgo [--compare] [--profile-only \| --profile-use <file>]` | the website, the picture worker and `central-service` trained, built from their profile and checked that it took; `--compare` measures them against a plain release build ([below](#profile-guided-builds-pgo)); needs Docker and OpenSSL for the service's database | (new, 2026-11-25; rebuilt 2026-11-28; `central-service` 2026-12-04) |
+| `cargo xtask package --tag <tag> --programs <dir> --site <dir> --out <new dir> [--before <dir>]` | the package a server installs a release from, tried and unsigned ([below](#the-package-package)); needs Docker and OpenSSL | (new, 2026-12-28) |
+| `cargo xtask deploy-test` | the installer of releases on a throwaway server ([below](#the-installer-on-a-throwaway-server-deploy-test)); needs Docker on Linux x86-64 | (new, 2026-12-28) |
 
 `cargo xtask` is an alias (`.cargo/config.toml`) for
 `cargo run --locked --quiet -p xtask --`. The policy's regressions are
@@ -91,7 +93,8 @@ The set is read from `cargo metadata`, not listed by hand: `central-api` and
 `central-client`, the two crates Baylee pins in its root `Cargo.toml`, and
 every workspace member they reach through normal or build dependencies.
 Development dependencies serve only their own tests, so they do not count.
-Today that is `central-api`, `central-client` and `central-crypto`. The task
+Today that is `central-api`, `central-client` and `central-crypto`. `xtask`
+brings `central-package` along, which it packs releases with. The task
 prints its set first, and a unit test (`crates/xtask/src/client/tests.rs`)
 pins it, so a new dependency changes this page as well. `xtask` joins the set
 because its policy regressions (links, junctions, case-insensitive paths)
@@ -299,7 +302,7 @@ is served by `central-web` from `target/site/`, which this task writes:
   site, run `cargo fetch --locked` first, as CI's `site` job does);
 - Brotli and gzip copies of every text file where `brotli` and `gzip` are
   on the `PATH` (without them, Caddy compresses);
-- with `BAYLEE_SRC` set to a Baylee checkout (the deploy hook has one), the
+- with `BAYLEE_SRC` set to a Baylee checkout, the
   client's recordings (`web/site/img/shot-<name>.*` at 1200 × 703 and
   `shot-<name>-640.*` at 640 × 375, each as a WebP still and an AVIF that
   may be a loop; an AVIF without its WebP poster is skipped,
@@ -352,7 +355,7 @@ built from a profile of their own work:
   reached over verified TLS as production reaches its own. Its secrets are
   made as an operator makes them (`--generate-secrets`, into a pipe), the
   migrations applied by `--migrate-stdin` and `ops/grants.sql` as the
-  migration login, as the deploy hook does. `central-load`, a workspace
+  migration login, as the installer does. `central-load`, a workspace
   crate that never ships, then plays an evening on both listeners: 16
   synthetic players, each from an address of its own in `198.18.0.0/15`
   (RFC 2544's benchmarking range) given as a proxy's `X-Forwarded-For`,
@@ -425,8 +428,8 @@ instrumented too and write counts while the build runs.
 - `--profile-use <file>` skips steps 1 to 3 and builds from a profile made
   elsewhere, which must have its `.rustc` file beside it naming this exact
   toolchain.
-- `--compare` builds what the deploy hook builds today (`cargo build
-  --release` with the same `-C target-cpu`, `target/pgo-baseline`) and times
+- `--compare` builds without a profile (`cargo build --release` with the
+  same `-C target-cpu`, `target/pgo-baseline`) and times
   both builds' `central-web` on a pass over the pages and both workers on
   four pictures: nine rounds each after a warm-up, the builds taking turns
   to go first, medians compared. Both builds' `central-service` carry a
@@ -442,14 +445,16 @@ instrumented too and write counts while the build runs.
   server's own gain is larger than the figure shown.
 
 `release.yml` runs for every tag `v*` and by hand (`workflow_dispatch`). It
-first calls `profile.yml` (below), which trains and publishes the commit's
-profile, then builds from that profile with `cargo xtask pgo --profile-use
+first calls `profile.yml` (below), which trains the commit's profile, then builds from that profile with `cargo xtask pgo --profile-use
 <it> --compare`, so a release is trained once. Before the build, a one-line
 program is built from a profile of one function it does not have, and the
 compiler's report must word a function without counts as step 5 reads it
 (`no profile data available for function`). By hand, `portability-check`
 builds from the profile again in a checkout and a Cargo home at other
-paths, as a server that builds from CI's profile does.
+paths.
+
+Then it packs the release ([below](#the-package-package)), signs it in a job of its
+own and publishes it ([operations](operations.md#making-a-release)).
 
 Measured on 28.11.2026 on ubuntu-26.04 runners with four vCPUs (release
 runs 46102057709 and 46113854970, the same commit's code): 49 count files
@@ -494,16 +499,13 @@ commit and the toolchain that made it, and a caller with a deadline has to
 bound the build.
 
 `profile.yml` trains the profile of a release (`--profile-only`), called by
-`release.yml` for every tag `v*`, or by hand for main or a tag, and puts it
-in the public pre-release `central-profiles` as `central-<commit>.profdata.xz`;
-a run by hand on another branch trains and publishes nothing. Until
-04.12.2026 it ran for every commit on main; since then commits on main run
+`release.yml` for every tag `v*`, which builds the package's programs from it
+in the same run, or by hand for main or a tag. The profile is that run's artifact.
+Until 04.12.2026 it ran for every commit on main; since then commits on main run
 the tests alone, and builds with their training belong to releases (the
-owner, 04.12.2026). The deploy hook builds a commit from its profile on the
-server with `--profile-use`, bounded in time; a deploy by hand of a commit
-a `v*` tag names waits for its profile while CI still trains it, and any
-other commit is built without one as before
-([operations](operations.md#deploying-with-the-gateway)).
+owner, 04.12.2026). Until 28.12.2026 it was published in the pre-release
+`central-profiles`, for the server that built from it
+([operations](operations.md#updates-from-signed-packages)).
 
 No profile reaches the website's WebAssembly: the stable toolchain has no
 profiling runtime for `wasm32-unknown-unknown` (`-C profile-generate` there
@@ -511,6 +513,50 @@ fails for want of `profiler_builtins`, tried with 1.100.0 on 28.11.2026). A
 native build's profile is not expected to stand in (not tried): the
 functions' names carry crate hashes that cargo derives with the target, so
 they would not match.
+
+## The package (`package`)
+
+Packs programs that are built already, `ops/grants.sql` and the site's files into
+one payload and writes the manifest beside it (`crates/central-package`). What a
+server does with it is in [operations](operations.md#updates-from-signed-packages).
+
+1. It asks the new `central-service` for its migrations (`--migrations`).
+2. It tries the release on a throwaway PostgreSQL. With `--before`, the package
+   of the release before, that one makes the database and `central-load` plays an
+   evening on it; the new one migrates it, gets its rights and has to answer
+   as this commit. Then the release before has to start on the result with its own
+   rights and carry another evening. If it does, and no new migration is in
+   `central_migration::ONE_WAY`, the manifest names it as the one to go back to.
+3. It names every commit the release contains, from a checkout with its full
+   history.
+
+`<out>/summary.md` says in its first line whether there is a way back. The
+release job shows it before the owner approves the signature. Nothing is signed
+here: `central-package sign <folder>` does that, with the secret on standard
+input, and `central-package check <folder>` checks a package as a server does.
+
+`central-service` names its commit at `/health/release` when it is built with
+`CENTRAL_COMMIT=<40 hex digits>`; the task refuses one that does not name this
+checkout's.
+
+## The installer on a throwaway server (`deploy-test`)
+
+`central-deploy`, as it is shipped and with the shipped units, on a container with
+systemd, PostgreSQL 18 and git (`crates/central-stage/Containerfile`). Around it
+`crates/central-stage` plays the releases' page, the mailer, a gateway deploy, a
+backup, ranked matches and made-up releases, each of which does one thing wrong
+or none. Every scene starts on an empty server; a refusal has to name its
+reason. About ten minutes. CI runs it for every change.
+
+- The container has no network and publishes no port. It is not privileged:
+  systemd needs `CAP_SYS_ADMIN` and no AppArmor profile, to give each unit the
+  file system its unit file asks for.
+- PostgreSQL runs beside systemd and not in a container of its own; a stand-in
+  for `docker exec` runs its programs there. Not tried here: Docker itself, the
+  real service (`cargo xtask package` tries that one), and the server's own
+  configuration.
+- The image `baylee-central-stage` stays for the next run;
+  `docker image rm baylee-central-stage` removes it.
 
 ## What the tasks guarantee
 
