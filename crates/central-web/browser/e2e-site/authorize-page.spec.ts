@@ -475,6 +475,8 @@ test("an origin of Central's that is not secure is shown to nobody", async ({ pa
 });
 
 test("the question passes axe-core in both schemes and gives every target its size, in every language", async ({ page }) => {
+  // eleven languages, and each comes by the game's page
+  test.slow();
   await central(page);
   for (const lang of LANGS) {
     await fromGame(page, `/${lang}/authorize-page?request=${MARK}${FRAGMENT}`);
