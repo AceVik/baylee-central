@@ -197,11 +197,14 @@ pub async fn connect_server(config: ServerConfig) -> Result<DatabaseConnection, 
         password, ca_pem, ..
     } = config;
     options.map_sqlx_postgres_opts(move |options| {
+        // `PGAPPNAME`, by which the installer knows the sessions it started.
+        let name = options.get_application_name().unwrap_or("baylee-central");
+        let name = name.to_owned();
         options
             .ssl_mode(PgSslMode::VerifyFull)
             .ssl_root_cert_from_pem(ca_pem.clone())
             .password(password.expose_secret())
-            .application_name("baylee-central")
+            .application_name(&name)
     });
     open(options, true).await
 }

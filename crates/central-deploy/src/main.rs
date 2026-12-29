@@ -466,6 +466,8 @@ fn hook(baylee: &str) -> Result<ExitCode> {
     }
     if settings.auto != Auto::On {
         say("updates are switched off: `central-deploy install <tag>`");
+    } else if settings.mail.is_none() {
+        say(&format!("{}: `central-deploy install <tag>`", mail::NOBODY));
     } else if now().saturating_sub(state.asked) >= ASKS {
         // In a unit of its own: this program is ended with the hook.
         let start = ["start", "--no-block", UNIT];

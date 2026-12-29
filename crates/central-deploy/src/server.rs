@@ -1,7 +1,7 @@
 //! The real server: systemd, the files, the database and the two locks.
 
 use crate::command::{Input, run};
-use crate::database::{Database, NO_RIGHTS as REVOKES, plain_sql};
+use crate::database::{Database, NO_RIGHTS as REVOKES, SESSION, plain_sql};
 use crate::fail::{During as _, Fail, Result};
 use crate::http;
 use crate::settings::{Settings, is_roots};
@@ -132,11 +132,13 @@ impl Server<'_> {
         let user = format!("User={USER}");
         let group = format!("Group={USER}");
         let unit = format!("--unit={STEP}");
+        let session = format!("--setenv=PGAPPNAME={SESSION}");
         let args = [
             "--wait",
             "--collect",
             "--quiet",
             &unit,
+            &session,
             "-p",
             &user,
             "-p",

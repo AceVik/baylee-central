@@ -681,6 +681,9 @@ GRANT CONNECT ON DATABASE baylee_central TO central_migrator, central_runtime, c
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 ```
 
+The database is Central's alone. Putting a dump back takes out everything
+`central_migrator` owns in it first, whoever made it.
+
 Then run `--migrate-stdin` with the migrator login, and grant the runtime role
 exactly the privileges its startup checks require: `ops/grants.sql`, as
 `central_migrator`, which owns the tables. It needs no superuser, and the
@@ -2592,9 +2595,10 @@ half a minute is over, or when it names another commit by then. One that lives a
 does not answer yet has fifteen minutes.
 
 A run that is cut off, by a reboot too, is ended by the next one. That one first
-ends a migration that may still run in its own unit (`baylee-central-step`). When
-Central came up again in between, it is stopped only where it has to be, and never
-while a ranked match is played.
+ends a migration that may still run in its own unit (`baylee-central-step`), and
+that migration's sessions in the database, which are called `central-deploy`; every
+other session of the login goes on. When Central came up again in between, it is
+stopped only where it has to be, and never while a ranked match is played.
 
 **Who hears of it.** Every failed update sends a mail. A run that gets nowhere
 before that (a setting it does not understand, a folder that is not root's, a
@@ -2608,8 +2612,9 @@ nobody would hear that Central stands still; `install` by hand goes on.
 it links (`https://central.baylee.app/health/release`), so Central is updated
 first. The deploy hook on the server (`ops/10-central`) checks the same in every
 gateway deploy: when Central does not have the revision yet, it starts the
-update and answers "not ready" (75), and the gateway's next run asks again. The
-hook installs nothing.
+update and answers "not ready" (75), and the gateway's next run asks again. Where
+it starts none, because the updates are off or `MAIL_TO` is missing, it says so and
+names the command for it. The hook installs nothing.
 
 **The switch.** `AUTO_UPDATE=off` in `/etc/baylee-central/deploy-hook.env` turns
 it off, from the next run on; `on` or no such line is on. Anything else counts
