@@ -224,7 +224,9 @@ session.ranked_elsewhere(&transport)                            // who holds the
 tower_socket(&transport, &ticket, own_origin)                   // for the Tower service
 ```
 
-`Endpoint` names the addresses (`page_url`, `page_socket_url`,
-`page_ranked_socket_url`, `site`). In development they are set with
+`Endpoint` names the addresses (`page_url`, `page_picture_url`, `page_socket_url`,
+`page_ranked_socket_url`, `site`). The transport chooses among them: in a page a request
+goes to `page_url`, where an installed client's goes to `native_url`, and a picture by
+`POST` to `page_picture_url`. In development they are set with
 `Endpoint::with_page(listener, site)`, since the listeners and the website have ports
 of their own there.
