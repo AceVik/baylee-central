@@ -1,5 +1,7 @@
 SELECT m.account_a,m.account_b,m.state,coalesce(r.generation,0) AS generation,
        coalesce(r.phase='finished' AND r.retire_at>clock_timestamp(),false) AS replay,
+       EXISTS (SELECT 1 FROM central_identity.ranked_alone a WHERE a.match_id=m.id
+          AND a.generation=r.generation AND a.until_position IS NULL) AS alone,
        recipient.host,recipient.epoch,recipient.primary_role,g.origin,terms.version,terms.digest,
        coalesce(v.enabled AND v.ranked_verified AND v.ranked_epoch=recipient.epoch,false) AS verified,
        who.seat,coalesce(p.allowed,false) AS approved,coalesce(NOT p.allowed,false) AS declined,

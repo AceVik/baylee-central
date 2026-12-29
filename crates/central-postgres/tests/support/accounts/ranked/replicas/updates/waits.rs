@@ -11,7 +11,7 @@ use super::{
 use sea_orm::{ConnectionTrait, DbBackend, Statement, prelude::Uuid};
 
 /// Down for longer than any lease and shorter than the pause.
-pub(super) async fn down(table: &Table<'_>, node: &Node) {
+pub(in super::super) async fn down(table: &Table<'_>, node: &Node) {
     table
         .db
         .execute_raw(Statement::from_sql_and_values(

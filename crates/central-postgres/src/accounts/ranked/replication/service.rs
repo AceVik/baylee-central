@@ -15,14 +15,17 @@ fn live(row: &QueryResult, role: rpc::Role) -> Result<bool, Error> {
     )
 }
 
-/// A second host reads the match while the pause waits for it, for its engine
-/// has to be there before its first pulse. Reading is all it may do without a
-/// lease: a vote would count for nothing, and nobody would cast it again.
+/// A host reads the match while the pause waits for it, for its engine has to
+/// be there before its first pulse. Reading is all it may do without a lease: a
+/// vote would count for nothing, and nobody would cast it again.
 fn reads(row: &QueryResult, role: rpc::Role) -> Result<bool, Error> {
-    match role {
-        rpc::Role::Primary => live(row, role),
-        rpc::Role::Standby => column(row, "standby_waits"),
-    }
+    column(
+        row,
+        match role {
+            rpc::Role::Primary => "primary_waits",
+            rpc::Role::Standby => "standby_waits",
+        },
+    )
 }
 
 async fn authorized(

@@ -140,6 +140,17 @@ pub(crate) async fn ai_only(operator: &DatabaseConnection) {
     store.close().await.unwrap();
 }
 
+/// Replicated ranked matches alone, over the deployed grants.
+pub(crate) async fn replicas_only(operator: &DatabaseConnection) {
+    grant(operator).await;
+    let store =
+        AccountStore::connect_dev(config("central_runtime", "CENTRAL_TEST_RUNTIME_PASSWORD"))
+            .await
+            .unwrap();
+    ranked::replicated(&store, operator, &ServerKeys::generate()).await;
+    store.close().await.unwrap();
+}
+
 /// The browser's sign-in at a gateway alone, over the deployed grants.
 pub(crate) async fn web_play_only(operator: &DatabaseConnection) {
     grant(operator).await;

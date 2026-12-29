@@ -36,6 +36,10 @@ struct Review {
     replay: bool,
     accounts: [Uuid; 2],
     recipients: Vec<Recipient>,
+    /// A host that catches up beside a match on one host. Both players approved
+    /// it before, so they are not asked again, and losing that approval costs
+    /// the host its place and not them their game.
+    joining: Option<Recipient>,
 }
 impl Review {
     fn seat(&self, me: Uuid) -> Result<usize, Error> {
@@ -50,6 +54,7 @@ impl Review {
     fn approved_operator(&self, host: Uuid) -> bool {
         self.recipients
             .iter()
+            .chain(self.joining.iter().filter(|r| r.ready()))
             .any(|r| r.host.host_id == host.into_bytes())
             && self.recipients.iter().all(Recipient::ready)
     }
@@ -118,6 +123,18 @@ async fn review(db: &DatabaseTransaction, id: Uuid) -> Result<Review, Error> {
     if !matches!(rows.len(), 2 | 4) {
         return Err(Error::Unavailable);
     }
+    let mut recipients = rows
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|p| recipient(&p[0], &p[1]))
+        .collect::<Result<Vec<_>, _>>()?;
+    // The leader comes first.
+    let joining = if column(first, "alone")? && recipients.len() == 2 {
+        recipients.pop()
+    } else {
+        None
+    };
     Ok(Review {
         fence: rpc::Fence {
             match_id: id.into_bytes(),
@@ -126,12 +143,8 @@ async fn review(db: &DatabaseTransaction, id: Uuid) -> Result<Review, Error> {
         accounts: [column(first, "account_a")?, column(first, "account_b")?],
         state: column(first, "state")?,
         replay: column(first, "replay")?,
-        recipients: rows
-            .as_chunks::<2>()
-            .0
-            .iter()
-            .map(|p| recipient(&p[0], &p[1]))
-            .collect::<Result<_, _>>()?,
+        recipients,
+        joining,
     })
 }
 
@@ -156,6 +169,7 @@ pub(super) async fn approves(
         && selection
             .recipients
             .iter()
+            .chain(&selection.joining)
             .any(|r| r.host.host_id == host.into_bytes() && r.ready()))
 }
 

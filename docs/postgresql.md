@@ -782,3 +782,24 @@ page sessions, codes and tickets that ran out.
   before going back ([operations](operations.md#baylees-own-page)). Their own migration
   run refuses a history that names 000084.
 - **A backup** must leave the rows of the three tables out, as it leaves out `sessions`.
+
+## A match on one host (migration 000086)
+
+`m20261229_000086_ranked_alone` ([ranked play](ranked.md#when-one-host-stays-away))
+adds `ranked_alone (match_id, generation, host_id, from_position, until_position,
+began_at)`: one row for each stretch in which one host certified a replicated match
+by itself. At most one row of a match has no `until_position`; while its generation
+is the match's own, it is that host's right to do so. The row goes with the match.
+The runtime holds `SELECT`, `INSERT (match_id, generation, host_id, from_position)`
+and `UPDATE (until_position)` (`ops/grants.sql`, checked at startup): it can neither
+rename a stretch nor delete one.
+
+- **On live data:** a brief lock on `ranked_matches` for the foreign key.
+- **Earlier binaries** never name the table and run unchanged over it, with the old
+  grants or the new ones. One that is put back while a match is on one host asks for
+  two again: the match pauses, and ends unrated after five minutes unless a second
+  host is there. No result is lost that had settled.
+- **The way back, entirely,** with the previous binary in place:
+  `DROP TABLE central_identity.ranked_alone;` and
+  `DELETE FROM public.seaql_migrations WHERE version =
+  'm20261229_000086_ranked_alone';`. The record of the stretches goes with it.

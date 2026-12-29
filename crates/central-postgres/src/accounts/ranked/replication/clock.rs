@@ -1,7 +1,7 @@
 //! Clock updates share the match transaction with authenticated inputs,
 //! role changes and both executors' certificates. Only database time is used.
 use super::{
-    DatabaseTransaction, Error, Uuid, clock_availability, column, journal, rpc, statement,
+    ALONE, DatabaseTransaction, Error, Uuid, clock_availability, column, journal, rpc, statement,
     unavailable,
 };
 use sea_orm::ConnectionTrait;
@@ -96,10 +96,11 @@ async fn update(db: &DatabaseTransaction, id: Uuid, observation: Observation) ->
     let (generation, healthy, pending) = clock_availability(db, id).await?;
     let Some(row) = db
         .query_one_raw(statement(
-            "SELECT floor(extract(epoch FROM clock_timestamp())*1000)::bigint AS now_ms,
-            floor(extract(epoch FROM (LEAST(r.primary_until,r.standby_until)-interval '45 seconds'))*1000)::bigint AS paired_ms,
+            &format!("SELECT floor(extract(epoch FROM clock_timestamp())*1000)::bigint AS now_ms,
+            floor(extract(epoch FROM (CASE WHEN {ALONE} THEN r.primary_until ELSE LEAST(r.primary_until,r.standby_until) END
+             -interval '45 seconds'))*1000)::bigint AS paired_ms,
             c.checkpoint FROM central_identity.ranked_replicas r LEFT JOIN central_identity.ranked_clocks c USING(match_id)
-            WHERE r.match_id=$1 AND r.phase NOT IN ('finished','void')",
+            WHERE r.match_id=$1 AND r.phase NOT IN ('finished','void')"),
             vec![id.into()],
         ))
         .await
