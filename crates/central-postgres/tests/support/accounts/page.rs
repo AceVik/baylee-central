@@ -1,21 +1,23 @@
 //! Signing in from Baylee's own page (migration 000084, `docs/page-sign-in.md`):
 //! who may start, approve and end a code, that a code is spent by the first
-//! redeem that names it, what the page session it gives is and is not, and the
-//! one-use tickets of its sockets. Which of an account's two clients has its
+//! redeem that names it, what the page session it gives is and is not, that the
+//! half kept with it ends with it, and the one-use tickets of its sockets. Which of an account's two clients has its
 //! ranked place is `ranked/elsewhere.rs`'s.
 use super::{
     AccountStore, Error, Identity, ServerKeys, Token,
     deletion::{count, id, sql},
     login,
+    password::upload,
     profiles::{browser, registration},
 };
 use central_api::{
     page::{IDLE_MINUTES, PageSocket, TOTAL_HOURS},
-    wire::GatewayPurpose,
+    reset_code::ResetCode,
+    wire::{GatewayPurpose, ResetVault},
 };
 use central_postgres::{
     PAGE_CODES_PER_ACCOUNT, PageRedeemed, SOCKET_TICKETS_PER_SESSION, Session, SessionOf,
-    appoint_admin, page_gateways,
+    appoint_admin, page_gateways, sweep,
 };
 use sea_orm::DatabaseConnection;
 
@@ -26,6 +28,8 @@ const THERE: &str = "https://another-page.invalid";
 const KEY: [u8; 32] = [0x41; 32];
 const CHALLENGE: [u8; 32] = [0x42; 32];
 const SEALED: [u8; 80] = [0x43; 80];
+/// What the service keeps with the page session, sealed by it.
+const HALF: [u8; 73] = [0x44; 73];
 /// The origins two kinds of socket open.
 const PUSH: &str = "https://push.invalid";
 const TOWER: &str = "https://tower.invalid";
@@ -43,11 +47,11 @@ pub(super) async fn page_session(store: &AccountStore, identity: Identity) -> To
         .await
         .unwrap();
     store
-        .approve_page_code(&cookie, HERE, &code, &SEALED)
+        .approve_page_code(&cookie, HERE, &code, &SEALED, false)
         .await
         .unwrap();
     store
-        .redeem_page_code(&code, HERE, Some(&CHALLENGE), &page)
+        .redeem_page_code(&code, HERE, Some(&CHALLENGE), &page, &HALF)
         .await
         .unwrap();
     page
@@ -83,16 +87,31 @@ impl Page<'_> {
     async fn approved(&self, cookie: &Token) -> Token {
         let code = self.start(cookie).await.unwrap();
         self.store
-            .approve_page_code(cookie, HERE, &code, &SEALED)
+            .approve_page_code(cookie, HERE, &code, &SEALED, false)
             .await
             .unwrap();
         code
     }
 
+    /// Not to be had with `bearer` any more, and in no row of the account.
+    async fn half_is_gone(&self, identity: Identity, bearer: &Token) {
+        assert_eq!(
+            self.store.page_half(bearer).await.err(),
+            Some(Error::Rejected)
+        );
+        let kept = count(
+            self.operator,
+            "SELECT count(*) AS n FROM central_identity.sessions
+             WHERE account_id = $1 AND page_half IS NOT NULL",
+            vec![id(identity)],
+        );
+        assert_eq!(kept.await, 0, "deleted, not only refused");
+    }
+
     async fn redeem(&self, code: &Token) -> Result<(Token, PageRedeemed), Error> {
         let page = Token::generate().unwrap();
         self.store
-            .redeem_page_code(code, HERE, Some(&CHALLENGE), &page)
+            .redeem_page_code(code, HERE, Some(&CHALLENGE), &page, &HALF)
             .await
             .map(|redeemed| (page, redeemed))
     }
@@ -163,11 +182,14 @@ pub(super) async fn run(store: &AccountStore, operator: &DatabaseConnection, key
     a_code_gives_one_page_session(&page).await;
     every_redeem_spends_the_code(&page).await;
     what_ends_a_code(&page).await;
+    an_approval_may_end_the_website_s_session(&page).await;
     one_code_at_once_gives_one_session(&page).await;
     a_page_session_is_no_other_kind(&page).await;
     its_time_counts_from_the_password(&page).await;
     it_never_administers(&page).await;
     what_ends_a_page_session(&page).await;
+    a_new_password_a_reset_and_a_deletion_end_it(&page).await;
+    what_ran_out_is_deleted(&page).await;
     a_ticket_opens_one_socket_once(&page).await;
     which_gateways_it_may_reach(&page).await;
 }
@@ -261,7 +283,10 @@ async fn only_its_own_website_session_approves(page: &Page<'_>) {
         (approval.key_check, approval.public_key, approval.challenge),
         ([7; 32], KEY, CHALLENGE)
     );
-    let approve = |cookie, origin| page.store.approve_page_code(cookie, origin, &code, &SEALED);
+    let approve = |cookie, origin| {
+        page.store
+            .approve_page_code(cookie, origin, &code, &SEALED, false)
+    };
     assert_eq!(approve(&other, HERE).await, Err(Error::Rejected));
     assert_eq!(approve(&cookie, THERE).await, Err(Error::Rejected));
     page.store.cancel_page_code(&other, &code).await.unwrap();
@@ -309,6 +334,16 @@ async fn a_code_gives_one_page_session(page: &Page<'_>) {
     assert_eq!(page.codes(identity).await, 0);
     assert_eq!(page.redeem(&code).await.err(), Some(Error::Rejected));
     assert!(page.stands(Session::Page(&first)).await);
+    // The half is the page's alone, and the same as often as it asks.
+    for _ in 0..2 {
+        assert_eq!(page.store.page_half(&first).await.unwrap(), HALF);
+    }
+    for other in [&native, &cookie, &Token::generate().unwrap()] {
+        assert_eq!(
+            page.store.page_half(other).await.err(),
+            Some(Error::Rejected)
+        );
+    }
     // Beside the installed client's and the website's, and one at a time.
     let second = page.signed_in(&cookie).await;
     assert!(!page.stands(Session::Page(&first)).await);
@@ -329,7 +364,7 @@ async fn every_redeem_spends_the_code(page: &Page<'_>) {
     assert_eq!(page.redeem(&waiting).await.err(), Some(Error::Rejected));
     assert_eq!(
         page.store
-            .approve_page_code(&cookie, HERE, &waiting, &SEALED)
+            .approve_page_code(&cookie, HERE, &waiting, &SEALED, false)
             .await,
         Err(Error::Rejected),
         "asked for before it was approved, it is never approved"
@@ -342,7 +377,7 @@ async fn every_redeem_spends_the_code(page: &Page<'_>) {
         let code = page.approved(&cookie).await;
         assert_eq!(
             page.store
-                .redeem_page_code(&code, origin, challenge.as_ref(), &fresh)
+                .redeem_page_code(&code, origin, challenge.as_ref(), &fresh, &HALF)
                 .await
                 .err(),
             Some(Error::Rejected)
@@ -381,6 +416,62 @@ async fn what_ends_a_code(page: &Page<'_>) {
         assert_eq!(page.redeem(&code).await.err(), Some(Error::Rejected));
         sql(page.operator, &moved("- 1"), vec![id(identity)]).await;
     }
+    assert_eq!(page.sessions(identity, "page").await, 0);
+}
+
+/// The consent page signed the person in only to ask: the website's session ends
+/// with the approval, and this one code outlives it.
+async fn an_approval_may_end_the_website_s_session(page: &Page<'_>) {
+    let approve = |cookie, origin, code| {
+        page.store
+            .approve_page_code(cookie, origin, code, &SEALED, true)
+    };
+    let (identity, cookie) = page.player("page-only-asked").await;
+    let native = login(page.store, page.keys, identity).await;
+    let (code, waiting) = (
+        page.start(&cookie).await.unwrap(),
+        page.start(&cookie).await.unwrap(),
+    );
+    assert_eq!(
+        approve(&cookie, THERE, &code).await,
+        Err(Error::Rejected),
+        "refused, it ends nothing"
+    );
+    assert!(page.stands(Session::Browser(&cookie)).await);
+    assert_eq!(approve(&cookie, HERE, &code).await, Ok(()));
+    assert!(!page.stands(Session::Browser(&cookie)).await);
+    assert_eq!(page.sessions(identity, "browser").await, 0);
+    assert!(page.stands(Session::Native(&native)).await);
+    assert_eq!(
+        page.codes(identity).await,
+        1,
+        "what was not approved went with the session"
+    );
+    assert_eq!(page.redeem(&waiting).await.err(), Some(Error::Rejected));
+    let (bearer, _) = page.redeem(&code).await.unwrap();
+    assert!(page.stands(Session::Page(&bearer)).await);
+
+    // Nor does it outlive what ends every code: a new password.
+    let cookie = browser(page.store, identity).await;
+    let code = page.start(&cookie).await.unwrap();
+    approve(&cookie, HERE, &code).await.unwrap();
+    let credential = page
+        .store
+        .password_credential(Session::Native(&native))
+        .await
+        .unwrap();
+    let ((record, wrapped), next) = (upload(page.keys, identity), Token::generate().unwrap());
+    page.store
+        .change_password(
+            Session::Native(&native),
+            &credential,
+            &record,
+            &wrapped,
+            Session::Native(&next),
+        )
+        .await
+        .unwrap();
+    assert_eq!(page.redeem(&code).await.err(), Some(Error::Rejected));
     assert_eq!(page.sessions(identity, "page").await, 0);
 }
 
@@ -560,6 +651,7 @@ async fn what_ends_a_page_session(page: &Page<'_>) {
     let bearer = page.signed_in(&cookie).await;
     page.store.logout(Session::Page(&bearer)).await.unwrap();
     assert!(!page.stands(Session::Page(&bearer)).await);
+    page.half_is_gone(identity, &bearer).await;
     assert!(page.stands(Session::Native(&native)).await);
 
     for asked_by in [Session::Browser(&cookie), Session::Native(&native)] {
@@ -587,6 +679,7 @@ async fn what_ends_a_page_session(page: &Page<'_>) {
             .await
             .unwrap();
         assert!(!page.stands(Session::Page(&bearer)).await);
+        page.half_is_gone(identity, &bearer).await;
         assert!(
             page.store
                 .owner_page_session(asked_by)
@@ -618,8 +711,112 @@ async fn what_ends_a_page_session(page: &Page<'_>) {
     .await;
     assert!(
         !page.stands(Session::Page(&bearer)).await,
-        "a new password ends it"
+        "it is worth nothing under another password"
     );
+    assert_eq!(
+        page.store.page_half(&bearer).await.err(),
+        Some(Error::Rejected)
+    );
+}
+
+/// The three that end every session of an account, each as the service does it:
+/// the page session goes, and the half with it.
+async fn a_new_password_a_reset_and_a_deletion_end_it(page: &Page<'_>) {
+    let store = page.store;
+    // A new password, set on the website.
+    let (identity, cookie) = page.player("page-every-end").await;
+    let bearer = page.signed_in(&cookie).await;
+    let credential = store
+        .password_credential(Session::Browser(&cookie))
+        .await
+        .unwrap();
+    let ((record, wrapped), next) = (upload(page.keys, identity), Token::generate().unwrap());
+    store
+        .change_password(
+            Session::Browser(&cookie),
+            &credential,
+            &record,
+            &wrapped,
+            Session::Browser(&next),
+        )
+        .await
+        .unwrap();
+    assert!(page.stands(Session::Browser(&next)).await);
+    assert!(!page.stands(Session::Page(&bearer)).await);
+    page.half_is_gone(identity, &bearer).await;
+
+    // A reset with an administrator's code.
+    let bearer = page.signed_in(&next).await;
+    let (admin, admin_cookie) = page.player("page-resets").await;
+    appoint_admin(page.operator, "page-resets").await.unwrap();
+    let code = ResetCode::generate().unwrap().digest();
+    store
+        .issue_reset(&admin_cookie, identity.account, &code)
+        .await
+        .unwrap();
+    assert!(
+        page.stands(Session::Page(&bearer)).await,
+        "a code alone ends nothing"
+    );
+    let (credential, _) = store
+        .reset_credential("page-every-end", &code)
+        .await
+        .unwrap();
+    let (record, wrapped) = upload(page.keys, identity);
+    store
+        .finish_reset(&credential, &code, &record, &wrapped, &ResetVault::Keep)
+        .await
+        .unwrap();
+    assert!(!page.stands(Session::Page(&bearer)).await);
+    page.half_is_gone(identity, &bearer).await;
+    // the administration's own fixture counts its administrators: this one goes
+    sql(
+        page.operator,
+        "DELETE FROM central_identity.account_roles WHERE account_id = $1",
+        vec![id(admin)],
+    )
+    .await;
+
+    // The account's deletion.
+    let cookie = browser(store, identity).await;
+    let bearer = page.signed_in(&cookie).await;
+    let (credential, _) = store
+        .deletion_start(Session::Browser(&cookie))
+        .await
+        .unwrap();
+    store
+        .delete_account(Session::Browser(&cookie), &credential)
+        .await
+        .unwrap();
+    assert!(!page.stands(Session::Page(&bearer)).await);
+    page.half_is_gone(identity, &bearer).await;
+}
+
+/// A session that ran out gives its half to nobody from that moment, and the
+/// daily sweep deletes both; a live one stays.
+async fn what_ran_out_is_deleted(page: &Page<'_>) {
+    let (over, cookie) = page.player("page-ran-out").await;
+    let ended = page.signed_in(&cookie).await;
+    let (_, cookie) = page.player("page-runs").await;
+    let live = page.signed_in(&cookie).await;
+    sql(
+        page.operator,
+        "UPDATE central_identity.sessions SET created_at = created_at - interval '31 minutes',
+             proven_at = proven_at - interval '31 minutes',
+             expires_at = expires_at - interval '31 minutes'
+         WHERE account_id = $1 AND kind = 'page'",
+        vec![id(over)],
+    )
+    .await;
+    assert_eq!(
+        page.store.page_half(&ended).await.err(),
+        Some(Error::Rejected)
+    );
+    assert_eq!(page.sessions(over, "page").await, 1);
+    assert!(sweep(page.operator).await.unwrap().pages >= 1);
+    assert_eq!(page.sessions(over, "page").await, 0);
+    page.half_is_gone(over, &ended).await;
+    assert_eq!(page.store.page_half(&live).await.unwrap(), HALF);
 }
 
 /// One socket, one kind, one origin, thirty seconds, and never past its session.

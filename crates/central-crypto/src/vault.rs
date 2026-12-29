@@ -1,12 +1,14 @@
-//! Versioned master-key wrappers (password and recovery code), bounded
-//! encrypted personal objects, and what is derived one way from the master
-//! key (its key check, a local vault's key).
+//! Versioned master-key wrappers (password, recovery code, and Baylee's own
+//! page), bounded encrypted personal objects, and what is derived one way from
+//! the master key (its key check, a local vault's key).
 
 mod derived;
 mod object;
+mod page;
 mod recovery;
 pub use derived::{KeyCheck, LocalVaultKey};
 pub use object::{MAX_OBJECT_BYTES, ObjectContext};
+pub use page::PageHalf;
 pub use recovery::RecoveryCode;
 
 use crate::{Context, CryptoError};
@@ -81,25 +83,6 @@ impl MasterKey {
         }
         key.copy_from_slice(bytes);
         Ok(Self(key))
-    }
-
-    /// The key's bytes for the one signed-in client that keeps them across its
-    /// own end: Baylee's own page, whose reload is one (`docs/page-sign-in.md`,
-    /// the owner's decision of 29.12.2026). The browser seals them under a key
-    /// scripts cannot read, and they are wiped with this buffer. No other caller
-    /// has a use for them; what the installed client keeps is derived one way
-    /// ([`Self::local_vault_key`]).
-    #[must_use]
-    pub fn put_away(&self) -> Zeroizing<[u8; 32]> {
-        self.0.clone()
-    }
-
-    /// The key [`Self::put_away`] gave the bytes of.
-    ///
-    /// # Errors
-    /// Another length than 32 bytes.
-    pub fn take_up(bytes: &[u8]) -> Result<Self, CryptoError> {
-        Self::from_slice(bytes)
     }
 
     /// The key's bytes, for this crate's own seals only (a pairing); never

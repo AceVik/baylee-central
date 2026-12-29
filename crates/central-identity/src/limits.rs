@@ -310,6 +310,7 @@ fn class(request: &Request) -> Class {
         Request::SessionStatus
             | Request::TowerToken {}
             | Request::TowerIdentity {}
+            | Request::PageHalf {}
             | Request::SocketTicket { .. }
             | Request::TowerSocket {}
             | Request::RenewSession
@@ -403,14 +404,16 @@ fn tells(request: &Request) -> Tells {
         | Request::GatewayStatus
         | Request::GatewayAdministrator { .. }
         | Request::WebPlayTarget { .. }
+        | Request::PageHalf {}
         | Request::SocketTicket { .. } => Tells::Proves,
         // The first three are answered alike whoever asks; after the next
-        // two the session that asked is gone, and after the last its ticket.
+        // three the session that asked is gone, and after the last its ticket.
         Request::Logout
         | Request::PairCancel { .. }
         | Request::PageCancel { .. }
         | Request::ChangePasswordFinish { .. }
         | Request::DeleteAccountFinish { .. }
+        | Request::PageApprove { sign_out: true, .. }
         | Request::TowerSocket {} => Tells::Ends,
         _ => Tells::Nothing,
     }

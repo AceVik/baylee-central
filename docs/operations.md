@@ -1077,8 +1077,8 @@ with another, so that no file can hand accounts to another site. The start says 
 
 **Turning it on**, in this order:
 
-1. Publish the privacy notice that says what the page keeps in the browser; the owner
-   approves that text first.
+1. Publish the privacy notice that says what the page keeps in the browser
+   ([what it gains](web-accounts.md)); the owner approves that text first.
 2. Deploy as usual: migration 000084, `ops/grants.sql`, the service and the website.
    The setting is not in the document yet, and the website's `/authorize-page` says that
    the sign-in is not available yet.

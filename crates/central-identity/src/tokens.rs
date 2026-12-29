@@ -202,6 +202,7 @@ pub const fn credential_operation(request: &Request) -> bool {
         | Request::PageApprove { .. }
         | Request::PageCancel { .. }
         | Request::PageRedeem { .. }
+        | Request::PageHalf {}
         | Request::SocketTicket { .. } => false,
     }
 }

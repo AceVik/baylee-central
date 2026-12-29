@@ -865,6 +865,9 @@ pub enum Request {
         sealed: Vec<u8>,
         /// HMAC-SHA-256 under the key check over the approval, 32 bytes.
         proof: Vec<u8>,
+        /// End this website session with the approval: nobody was signed in here
+        /// before the consent page asked for the password. The code outlives it.
+        sign_out: bool,
     },
     /// End a sign-in of the page at once (browser listener only). `Done`.
     PageCancel {
@@ -880,6 +883,10 @@ pub enum Request {
         /// The verifier whose SHA-256 [`Request::PageStart`] sent, 32 bytes.
         verifier: Vec<u8>,
     },
+    /// Central's half of what opens the master key the page keeps in the browser,
+    /// again after a reload (the page's listener only). Answered with
+    /// [`Response::PageHalf`], for as long as the page session lives.
+    PageHalf {},
     /// A one-use ticket for one socket of the page session, which cannot send
     /// a header with a socket (the page's listener only). Answered with
     /// [`Response::SocketTicket`].
@@ -1623,6 +1630,14 @@ pub enum Response {
         expires_at: i64,
         /// The end no renewal moves, Unix seconds.
         ends_at: i64,
+        /// Central's half for what the page keeps of the master key across a
+        /// reload, 32 random bytes that stay the same until the session ends.
+        half: Vec<u8>,
+    },
+    /// Central's half once more ([`Request::PageHalf`]). Never log it.
+    PageHalf {
+        /// The 32 bytes of [`Response::PageSession`].
+        half: Vec<u8>,
     },
     /// A ticket for one socket ([`Request::SocketTicket`]), shown as the
     /// socket's first message and never in an address.
@@ -1823,6 +1838,7 @@ impl Response {
             | Self::PageStarted { .. }
             | Self::PageApproved { .. }
             | Self::PageSession { .. }
+            | Self::PageHalf { .. }
             | Self::SocketTicket { .. }
             | Self::TowerSocket { .. }
             | Self::WebPlayTarget { .. }
@@ -2407,9 +2423,10 @@ mod tests {
                     code: code(),
                     sealed: vec![1; 32],
                     proof: vec![2; 32],
+                    sign_out: true,
                 },
                 format!(
-                    r#"{{"operation":"page_approve","code":{ones},"sealed":{ones},"proof":{twos}}}"#
+                    r#"{{"operation":"page_approve","code":{ones},"sealed":{ones},"proof":{twos},"sign_out":true}}"#
                 ),
             ),
             (
@@ -2422,6 +2439,10 @@ mod tests {
                     verifier: vec![2; 32],
                 },
                 format!(r#"{{"operation":"page_redeem","code":{ones},"verifier":{twos}}}"#),
+            ),
+            (
+                Request::PageHalf {},
+                r#"{"operation":"page_half"}"#.to_owned(),
             ),
             (
                 Request::SocketTicket {
@@ -2493,11 +2514,16 @@ mod tests {
                     seal_until: 8,
                     expires_at: 9,
                     ends_at: 10,
+                    half: vec![1; 32],
                 },
                 format!(
-                    r#"{{"result":"page_session","token":"a.b.c","identity":{{"account":[{}],"epoch":1}},"username":"person","display_name":null,"tag":7,"sealed":{ones},"seal_until":8,"expires_at":9,"ends_at":10}}"#,
+                    r#"{{"result":"page_session","token":"a.b.c","identity":{{"account":[{}],"epoch":1}},"username":"person","display_name":null,"tag":7,"sealed":{ones},"seal_until":8,"expires_at":9,"ends_at":10,"half":{ones}}}"#,
                     vec!["3"; 16].join(",")
                 ),
+            ),
+            (
+                Response::PageHalf { half: vec![1; 32] },
+                format!(r#"{{"result":"page_half","half":{ones}}}"#),
             ),
             (
                 Response::SocketTicket {

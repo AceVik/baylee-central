@@ -11,7 +11,7 @@ use crate::{browser_policy_config, central_policy_config, prepare};
 use central_api::{
     Bearer, Endpoint, Error, PROTOCOL_HEADER, PROTOCOL_VERSION, Token,
     owner::{OwnerAnswer, OwnerRequest},
-    page::{PATH, PICTURE_PATH, PageSocket, SOCKET_PATH},
+    page::{PATH, PICTURE_PATH, PageSocket, SOCKET_PATH, request_digest},
     wire::{GatewayPurpose, Request, Response},
 };
 use central_client::{
@@ -182,6 +182,11 @@ impl Consent {
 
     /// The approval of `person`, as the Worker makes it.
     fn approval(&self, person: &Person) -> Request {
+        self.approval_and(person, false)
+    }
+
+    /// The same, and with `sign_out` the end of the website's session.
+    fn approval_and(&self, person: &Person, sign_out: bool) -> Request {
         let sealed = self.seal(person);
         let check = person
             .account
@@ -199,6 +204,7 @@ impl Consent {
             )
             .to_vec(),
             sealed: sealed.to_vec(),
+            sign_out,
         }
     }
 
@@ -243,9 +249,10 @@ impl Fixture<'_> {
     /// The website at the `address` the page sent the browser to, after the
     /// password: the code is started and nothing is approved.
     fn started(&self, person: &Person, address: &str) -> Consent {
-        let fields = address
+        let (digest, fields) = address
             .strip_prefix(SITE)
-            .and_then(|rest| rest.strip_prefix("/authorize-page#"))
+            .and_then(|rest| rest.strip_prefix("/authorize-page?request="))
+            .and_then(|rest| rest.split_once('#'))
             .expect("the website's consent page");
         let field = |name: &str| {
             fields
@@ -255,6 +262,7 @@ impl Fixture<'_> {
         };
         let bytes = |name: &str| *Token::from_hex(field(name)).unwrap().to_secret_bytes();
         let (key, challenge) = (bytes("key"), bytes("challenge"));
+        assert_eq!(digest, request_digest(&key, &challenge, &bytes("state")));
         let Ok(Response::PageStarted { code, expires_at }) = self.asked(
             person,
             &Request::PageStart {
@@ -477,10 +485,12 @@ fn scenarios(fixture: &Fixture<'_>) {
     let second = fixture.person("page-second", "198.51.100.92");
     listener(fixture);
     sign_in_and_reload(fixture, &mut first);
-    each_listener_its_own(fixture, &first);
+    each_listener_its_own(fixture);
     ends(fixture, &mut first);
+    ends_with_the_password_and_the_account(fixture);
     codes::good_once(fixture, &first, &second);
     codes::not_the_accounts(fixture, &first, &second);
+    codes::outlives_a_website_that_only_asked(fixture);
     codes::begun_by_somebody_else(fixture, &first, &second);
     sockets(fixture, &first);
     ranked::run(fixture, &first, &second);
@@ -606,15 +616,16 @@ fn sign_in_and_reload(f: &Fixture<'_>, person: &mut Person) {
 
 /// A bearer is worth something at its own kind's listener alone, and the page's
 /// never for administration, a password or the account's end.
-fn each_listener_its_own(f: &Fixture<'_>, person: &Person) {
+fn each_listener_its_own(f: &Fixture<'_>) {
+    let person = &f.person("page-bearers", "198.51.100.95");
     let session = f.signed_in(person);
     let status = Request::SessionStatus;
-    let bearer = |session: &Session| {
-        let bytes = session.put_away().unwrap();
-        let text = String::from_utf8(bytes[89..].to_vec()).unwrap();
-        central_api::SignedToken::new(zeroize::Zeroizing::new(text)).unwrap()
-    };
-    let (ours, native) = (bearer(&session), bearer(&person.native));
+    // What the page puts away ends with its bearer; no other session gives one.
+    let text = session.put_away().unwrap()[130..].to_vec();
+    let text = zeroize::Zeroizing::new(String::from_utf8(text).unwrap());
+    let ours = central_api::SignedToken::new(text).unwrap();
+    assert_eq!(refused(person.native.put_away()), Error::Rejected);
+    let (native, _) = password::sign_in(f.http, person.account.identity, password::OLD);
     assert!(f.page.exchange(&status, Some((&ours).into())).is_ok());
     assert!(f.http.exchange(&status, Some((&native).into())).is_ok());
     assert_eq!(
@@ -641,7 +652,7 @@ fn each_listener_its_own(f: &Fixture<'_>, person: &Person) {
         },
         Request::DeleteAccountStart { login: vec![1; 32] },
         Request::Discover {
-            username: "page-first".into(),
+            username: "page-bearers".into(),
         },
         Request::Owner {
             request: OwnerRequest::EndClientSession,
@@ -661,14 +672,25 @@ fn each_listener_its_own(f: &Fixture<'_>, person: &Person) {
             String::from_utf8(central_api::encode(&request).unwrap()).unwrap()
         );
     }
-    // The page's own two are the page listener's.
+    // The page's own are the page listener's, and the half its session's alone.
     let ticket = Request::SocketTicket {
         socket: PageSocket::Push,
     };
-    assert_eq!(
-        refused(f.http.exchange(&ticket, Some((&native).into()))),
-        Error::Rejected
-    );
+    for request in [ticket, Request::PageHalf {}] {
+        for bearer in [&native, &ours] {
+            assert_eq!(
+                refused(f.http.exchange(&request, Some(bearer.into()))),
+                Error::Rejected
+            );
+        }
+        assert_eq!(
+            refused(f.page.exchange(&request, Some((&native).into()))),
+            Error::Rejected
+        );
+        assert_eq!(refused(f.page.exchange(&request, None)), Error::Rejected);
+        assert!(f.browser.refused(&request, Some(&person.cookie)));
+        assert!(f.page.exchange(&request, Some((&ours).into())).is_ok());
+    }
     // Its picture goes up as a `POST`. This fixture has no worker, so an upload
     // that passed every check of its bearer ends there, as the installed
     // client's does (`push.rs`).
@@ -685,8 +707,9 @@ fn each_listener_its_own(f: &Fixture<'_>, person: &Person) {
     session.logout(f.page).unwrap();
 }
 
-/// Every end: the page's own, the account page's, a newer page session, and the
-/// password's change, which ends all.
+/// Every end: the page's own, the account page's, the installed client's, a newer
+/// page session, and its time. After each, what the page put away opens nothing:
+/// Central gives its half to nobody.
 fn ends(f: &Fixture<'_>, person: &mut Person) {
     let over = |bytes: &[u8]| assert_eq!(refused(Session::take_up(f.page, bytes)), Error::Rejected);
     let session = f.signed_in(person);
@@ -754,6 +777,47 @@ fn ends(f: &Fixture<'_>, person: &mut Person) {
     assert_eq!(renewed, f.listed(person).unwrap().ends_at);
     assert!(renewed - super::now() <= 10 * 60);
     session.logout(f.page).unwrap();
+}
+
+/// A new password and the account's deletion end the page as they end the rest.
+fn ends_with_the_password_and_the_account(f: &Fixture<'_>) {
+    let mut person = f.person("page-leaving", "198.51.100.93");
+    let bytes = f.signed_in(&person).put_away().unwrap();
+    drop(Session::take_up(f.page, &bytes).unwrap());
+    person
+        .native
+        .change_password(f.http, password::OLD.into(), password::NEW.into())
+        .unwrap();
+    assert_eq!(
+        refused(Session::take_up(f.page, &bytes)),
+        Error::Rejected,
+        "a new password"
+    );
+    assert_eq!(f.page_sessions(&person), 0);
+
+    let browser = Browser {
+        address: f.browser.address,
+        client: "198.51.100.93",
+    };
+    person.cookie = password::browser_sign_in(
+        &browser,
+        person.account.identity,
+        person.account.context,
+        password::NEW,
+    );
+    let bytes = f.signed_in(&person).put_away().unwrap();
+    drop(Session::take_up(f.page, &bytes).unwrap());
+    let deletion = person
+        .native
+        .start_deletion(f.http, password::NEW.into())
+        .unwrap();
+    person.native.delete_account(f.http, deletion).unwrap();
+    assert_eq!(
+        refused(Session::take_up(f.page, &bytes)),
+        Error::Rejected,
+        "a deleted account"
+    );
+    assert_eq!(f.page_sessions(&person), 0);
 }
 
 /// A ticket opens one socket of its kind once, and what it opened ends with the

@@ -53,7 +53,7 @@ const REQUIRED_GRANTS: &str = "WITH required(name, privileges, updatable) AS (VA
              ('account_email_pending', ARRAY['SELECT','INSERT','UPDATE','DELETE'], NULL),
              ('audit_events', ARRAY['SELECT','INSERT'], NULL),
              ('pairings', ARRAY['SELECT','INSERT','UPDATE','DELETE'], NULL),
-             ('page_codes', ARRAY['SELECT','INSERT','DELETE'], ARRAY['sealed']),
+             ('page_codes', ARRAY['SELECT','INSERT','DELETE'], ARRAY['sealed','session_digest']),
              ('socket_tickets', ARRAY['SELECT','INSERT','DELETE'], NULL),
              ('ranked_page_tickets', ARRAY['SELECT','INSERT','DELETE'], NULL),
              ('play_codes', ARRAY['SELECT','INSERT','DELETE'], NULL),

@@ -585,17 +585,8 @@ fn a_half_put_away_is_the_same_half() {
     );
     let sealed = master.seal_for_pairing(&secret, &public, &binding).unwrap();
     let opened = back.open(&secret, &sealed, &binding).unwrap();
-    assert_eq!(*opened.put_away(), *master.put_away());
-    assert_eq!(
-        *MasterKey::take_up(opened.put_away().as_ref())
-            .unwrap()
-            .put_away(),
-        *master.put_away()
-    );
+    assert_eq!(opened.expose(), master.expose());
     for wrong in [0, 32, 63, 65] {
         assert!(ClientPairing::take_up(&vec![1; wrong]).is_err());
-    }
-    for wrong in [0, 31, 33] {
-        assert!(MasterKey::take_up(&vec![1; wrong]).is_err());
     }
 }

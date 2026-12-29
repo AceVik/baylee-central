@@ -329,6 +329,7 @@ pub fn browser_operation(request: &Request) -> bool {
         | Request::WebPlayEnd { .. }
         // the page's, on its own listener, and the Tower service's
         | Request::PageRedeem { .. }
+        | Request::PageHalf {}
         | Request::SocketTicket { .. }
         | Request::TowerSocket {}
         // what a native client is doing, heard only with its push socket

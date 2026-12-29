@@ -568,25 +568,29 @@ the implementing agent's review, not an independent audit.
 
 ### The page puts its key and its question away, 29 December 2026
 
-Compared with `c1c678b8`, the last reviewed tree, three files of the crate
-differ: `src/pairing.rs`, `src/vault.rs` and `src/pairing/tests.rs`. Four
-methods are new, for Baylee's own page alone
+Compared with `c1c678b8`, the last reviewed tree, four files of the crate
+differ: `src/pairing.rs`, `src/vault.rs`, `src/vault/page.rs` and
+`src/pairing/tests.rs`. All of it is for Baylee's own page alone
 ([signing in from Baylee's own page](../page-sign-in.md)), which the browser
-closes and opens again: `MasterKey::put_away` and `take_up` give the 32 bytes
-of the master key and make the key of them, and `ClientPairing::put_away` and
-`take_up` do the same for the private key and the verifier of a pairing's
-client half. What leaves is in a buffer that is wiped when it is dropped. No
-line that was there has changed: not the seal, the claim, the approval, the
-OPAQUE flow, the KDFs or the tokens.
+closes and opens again. `ClientPairing::put_away` and `take_up` give the
+private key and the verifier of a pairing's client half as bytes, in a buffer
+that is wiped when it is dropped, and make the half of them. `PageHalf` is 32
+random bytes that Central keeps with a page session; it wraps the master key
+for what the page keeps, in the format of the password wrapper (the same
+`seal` and `open`, XChaCha20-Poly1305 with the context as associated data),
+under a key HKDF-SHA-512 makes of it with a salt of its own. No line that was
+there has changed: not the seals, the claim, the approval, the OPAQUE flow, the
+KDFs or the tokens.
 
-This does widen what the crate's callers can do: before, no caller could read
-the master key's bytes, and now one can. The owner decided that on 29.12.2026,
-for a page of Baylee's own origin. Who may call it is held by the documentation
-of both methods and by review, not by the compiler.
+The first form of this change gave the 32 bytes of the master key to its
+callers (`MasterKey::put_away`). The review of the whole change found that what
+the page keeps would then open after its session had ended, and that way out of
+the crate is gone again: no caller can read the master key's bytes.
 
 The question the advisory asks is whether any of this reaches
-`crypto-bigint`'s arithmetic. It does not. Bytes are copied, their length is
-checked, and `ClientPairing::take_up` makes the public key of its private one
+`crypto-bigint`'s arithmetic. It does not. Bytes are drawn, copied and hashed,
+their length is checked, one more wrapper is made by the cipher that makes the
+others, and `ClientPairing::take_up` makes the public key of its private one
 with `hpke`'s `sk_to_pk`, one X25519 multiplication on `curve25519-dalek`, as
 the key's generation makes it. The manifest, the features and `Cargo.lock` are
 the same bytes as at `c1c678b8`, so the only path to the affected arithmetic is
@@ -597,10 +601,10 @@ new.
 
 The whole-crate SHA-256, computed by a separate implementation of the same
 algorithm that reproduces `64f5d3b1…` on `c1c678b8`, is
-`a5c008c0831a3f0010df19c848c824c2b05940ac098b4b1cf1ade9921a1e6e06`. This is the
+`5b12c573095f91726f748dcdfca0ce4f4a6cf561f865695238b37b9c9609eac2`. This is the
 implementing agent's review. The review of the whole change by another model,
-which the owner asked for before anything is merged, covers it too;
-`Review: pending`.
+which the owner asked for before anything is merged, looks at this form of it
+again; `Review: pending`.
 
 ## The release package's signature, 28 December 2026
 

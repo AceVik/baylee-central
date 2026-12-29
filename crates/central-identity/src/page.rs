@@ -10,6 +10,11 @@
 //! address: where the browser goes and which page may ask is the
 //! configuration's alone.
 //!
+//! With each page session goes a random half of what opens the master key the
+//! page keeps in the browser. It is given at the redeem and to the live session
+//! after a reload, and it ends with the session, so that nothing kept in a
+//! browser opens after that.
+//!
 //! Until the operator names the origin, each of these requests is refused
 //! before any budget, as by a Central that does not know it.
 use super::{
@@ -17,9 +22,15 @@ use super::{
 };
 use central_api::{Endpoint, page::PageSocket, ranked, wire::GatewayPurpose};
 use central_crypto::pairing::{self, SEALED_LEN};
-use central_crypto::vault::KeyCheck;
+use central_crypto::sealed::SealKey;
+use central_crypto::vault::{KeyCheck, PageHalf};
+use central_postgres::Session;
 use std::time::Instant;
 use zeroize::Zeroizing;
+
+/// What a page session's half is sealed under in the database, bound to the
+/// session's digest: a copy of the database alone gives nobody a half.
+const HALF_PURPOSE: &[u8] = b"baylee-central/page-half/v1";
 
 // A page's bearer is signed once, at the redeem. Longer page sessions than a
 // Central token lives would need a new bearer with each renewal.
@@ -38,6 +49,7 @@ pub(super) const fn page(request: &Request) -> bool {
             | Request::PageApprove { .. }
             | Request::PageCancel { .. }
             | Request::PageRedeem { .. }
+            | Request::PageHalf {}
             | Request::SocketTicket { .. }
             | Request::TowerSocket {}
     )
@@ -47,7 +59,7 @@ pub(super) const fn page(request: &Request) -> bool {
 pub(super) const fn page_only(request: &Request) -> bool {
     matches!(
         request,
-        Request::PageRedeem { .. } | Request::SocketTicket { .. }
+        Request::PageRedeem { .. } | Request::PageHalf {} | Request::SocketTicket { .. }
     )
 }
 
@@ -72,8 +84,9 @@ pub fn page_operation(request: &Request) -> bool {
         Request::Picture { request } => {
             !matches!(request, central_api::picture::PictureRequest::Reports)
         }
-        // The page's own two.
+        // The page's own three.
         Request::PageRedeem { .. }
+        | Request::PageHalf {}
         | Request::SocketTicket { .. }
         // The session, the terms.
         | Request::SessionStatus
@@ -320,15 +333,14 @@ impl IdentityService {
                 code,
                 sealed,
                 proof,
+                sign_out,
             } => {
-                self.approve_page(
-                    bearer.ok_or(Error::Rejected)?,
-                    origin,
-                    &code,
-                    &sealed,
-                    &proof,
-                )
-                .await?;
+                let browser = bearer.ok_or(Error::Rejected)?;
+                self.approve_page(browser, origin, &code, &sealed, &proof, sign_out)
+                    .await?;
+                if sign_out {
+                    self.live.ended(&Session::Browser(browser).digest());
+                }
                 Ok(Response::PageApproved {
                     return_to: format!("{origin}/"),
                 })
@@ -342,6 +354,17 @@ impl IdentityService {
             Request::PageRedeem { code, verifier } => {
                 self.redeem_page(origin, &code, &Zeroizing::new(verifier))
                     .await
+            }
+            Request::PageHalf {} => {
+                let page = bearer.ok_or(Error::Rejected)?;
+                let sealed = self.store.page_half(page).await?;
+                let half = self
+                    .half_key()?
+                    .open(&sealed, &Session::Page(page).digest())
+                    .map_err(|_| Error::Unavailable)?;
+                Ok(Response::PageHalf {
+                    half: half.to_vec(),
+                })
             }
             Request::SocketTicket { socket } => {
                 let opens = match socket {
@@ -375,6 +398,7 @@ impl IdentityService {
         code: &Token,
         sealed: &[u8],
         proof: &[u8],
+        sign_out: bool,
     ) -> Result<(), Error> {
         let sealed: [u8; SEALED_LEN] = sealed.try_into().map_err(|_| Error::Rejected)?;
         let approval = self
@@ -393,7 +417,7 @@ impl IdentityService {
             return Err(Error::Rejected);
         }
         self.store
-            .approve_page_code(browser, origin, code, &sealed)
+            .approve_page_code(browser, origin, code, &sealed, sign_out)
             .await
     }
 
@@ -408,9 +432,14 @@ impl IdentityService {
             .ok()
             .map(pairing::challenge_of);
         let token = Token::generate()?;
+        let half = PageHalf::generate().map_err(|_| Error::Unavailable)?;
+        let kept = self
+            .half_key()?
+            .seal(half.as_bytes(), &Session::Page(&token).digest())
+            .map_err(|_| Error::Unavailable)?;
         let redeemed = self
             .store
-            .redeem_page_code(code, origin, challenge.as_ref(), &token)
+            .redeem_page_code(code, origin, challenge.as_ref(), &token, &kept)
             .await?;
         // Vouched for here, where its capability is at hand (`limits.rs`).
         self.issued(&token);
@@ -426,7 +455,12 @@ impl IdentityService {
             seal_until: redeemed.seal_until,
             expires_at: redeemed.expires_at,
             ends_at: redeemed.ends_at,
+            half: half.as_bytes().to_vec(),
         })
+    }
+
+    fn half_key(&self) -> Result<SealKey, Error> {
+        SealKey::derive(&self.keys, HALF_PURPOSE).map_err(|_| Error::Unavailable)
     }
 
     /// The Tower service's exchange of a page's ticket for a Tower token of the

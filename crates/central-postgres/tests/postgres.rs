@@ -370,13 +370,15 @@ async fn history_as_sea_orm_left_it(operator: &sea_orm::DatabaseConnection) {
     assert_reapplied_suffix(operator).await;
 }
 
-/// 000084's three tables. Its two checks on `sessions` replace the ones it finds,
-/// so they are put on again over themselves.
+/// 000084's three tables and its column, with the column's own checks. Its two
+/// other checks on `sessions` replace the ones it finds, so they are put on again
+/// over themselves.
 async fn undo_page_sign_in(operator: &sea_orm::DatabaseConnection) {
     operator
         .execute_unprepared(
             "DROP TABLE central_identity.page_codes, central_identity.socket_tickets,
-                        central_identity.ranked_page_tickets",
+                        central_identity.ranked_page_tickets;
+             ALTER TABLE central_identity.sessions DROP COLUMN page_half",
         )
         .await
         .unwrap();

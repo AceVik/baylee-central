@@ -117,11 +117,13 @@ impl IdentityService {
             self.require_terms(bearer, surface, for_ai != ForAi::Allowed)
                 .await?;
         }
+        // The approval ended the website's session with it.
+        let signs_out = matches!(request, Request::PageApprove { sign_out: true, .. });
         Ok(BrowserReply {
             response: self.respond(request, bearer, surface, seen, place).await?,
             session: None,
             refresh: None,
-            clear_cookies: false,
+            clear_cookies: signs_out,
         })
     }
 

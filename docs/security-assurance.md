@@ -10162,28 +10162,60 @@ its origin); the page's bearer in a socket's address (addresses are logged).
 
 **Implementation pass.** Safe Rust only, no new dependency, no new
 cryptography: the seal, the proof, the verifier and the digests are the
-pairing's. `central-crypto` gained the two calls that put a half of a pairing
-and the master key into bytes and take them up again; its reviewed fingerprint
+pairing's. `central-crypto` gained the calls that put a half of a pairing into
+bytes and take it up again, and one more wrapper of the master key; its reviewed fingerprint
 is pinned anew ([the record](crypto-proposal/bigint-advisory.md)). SQL is
 parameterised. Locks come in the one order (account, its sessions, then codes and
 tickets). Codes, tickets, verifiers and bearers are types that print no content,
 and what is put away as bytes is wiped when dropped. The browser's crypto module
 was built anew on x86-64 Linux, because the request types it holds grew.
 
+**The review by another model, and what was changed for it (29 December 2026).** The
+listener, the store, the kind of session, the codes and the tickets were found fit. Three
+findings of medium severity held the change back, and each was closed with a test that
+fails without it:
+
+- *A request exchanged in an open tab.* Whoever may set a tab's address could put a
+  request of their own in the place of the page's while the question stood, have it
+  approved unseen and read the answer in the address. The consent now takes a request only
+  from a document that came straight from the page's origin, never by a move within the
+  page and never over another. That alone was not enough: in Chromium a fragment exchanged
+  between the document's arrival and its first script leaves the referrer as it is and
+  raises no event the page could see. So the fragment's digest stands in the query, which
+  cannot change without a new navigation. The site's redirect to the visitor's language
+  carried `no-referrer`, which would have taken the origin away from every honest request
+  as well; that one answer now says `origin`. The page spends a code that comes with a
+  state it does not know.
+- *The master key could be opened in the profile after the session had ended.* It was
+  sealed only under a key of the browser. It is now wrapped under a random half that
+  Central keeps in the session's row and gives to the live session alone, and no caller of
+  the crypto crate can read the key's bytes any more.
+- *The website stayed signed in after the consent.* A session that the consent page made
+  only to ask now ends in the approval's own transaction, or by a sign-out when nothing
+  comes of the request.
+
+The review also asked for the plain sentence on code in the page's origin, which the
+contract now has, and for a test each of what a password change, a reset and the deletion
+do to a page session. There had been one with a password set past the service; now all
+three go the service's own way (`a_new_password_a_reset_and_a_deletion_end_it`), and the
+first and the last over the listeners as well (`ends_with_the_password_and_the_account`).
+
 **Adversarial pass.** The finished tree read and tried as an attacker, and what
 came of it:
 
 - *The person who approves what somebody else began.* The code and the seal's
   secret go to the page in the person's own browser, which never asked that
-  question and drops them. The one who began it holds a verifier and a key, and
-  neither code nor secret. Tried over the real listeners and in two browsers.
+  question, drops them and spends the code. The one who began it holds a verifier
+  and a key, and neither code nor secret. Tried over the real listeners, and in Chromium with
+  two separate browser profiles.
 - *A new kind that an old check lets through.* Every place that asks for a kind
   of session was read; the kinds are an enumeration, so each `match` had to be
   decided. A page bearer at the other two listeners, and theirs at this one, are
   refused in a test each.
 - *A list for a header.* A host may hold `*` and `;` by the rules of addresses,
   and both mean something in a content policy. The list for the page's
-  `connect-src` now takes letters, digits, dots and hyphens only.
+  `connect-src` now takes only what an address is written with: letters, digits,
+  `.`, `-`, `_`, `:` and the brackets of an IPv6 address.
 - *Two clients of one account in a queue.* Without a rule either could cancel or
   claim the other's match. The place belongs to the kind that queued first.
 - *A press that the person did not mean.* The card takes no press in its first
@@ -10196,9 +10228,11 @@ limits, revocation), the client library over the three real listeners
 website's page in Chromium at two widths and eleven languages, and Baylee's own
 account worker in Chromium against a real Central and the real website.
 
-What stays, and was accepted: code that runs in the page while it is open can use
-the session and the key; `Origin` proves nothing for a program; a browser that is
-left open is signed in for up to 30 minutes more.
+What stays, and was accepted: a script in the page's origin, and whoever controls its
+static files, can get the master key of whoever plays there; `Origin` proves nothing for
+a program; a browser that is left open is signed in for up to 30 minutes more; whoever
+reads the page's request in the address can answer it with an account of their own, which
+the page then shows.
 
-These passes are by the implementing agent and are not an independent audit. A
-review by another model is to follow before this is merged.
+These passes are by the implementing agent and are not an independent audit. The other
+model looks at the changed form again before this is merged.

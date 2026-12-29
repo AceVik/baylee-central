@@ -4,7 +4,9 @@
 //!
 //! Central keeps a code's digest, the page's public key and challenge, and the
 //! sealed master key until the redeem. It never sees the seal's one-time
-//! secret, the page's private key or the master key.
+//! secret, the page's private key or the master key. With the page session it
+//! keeps a random half of what opens the master key the page put away, sealed by
+//! the service before it comes here.
 use super::{AccountStore, Error, Identity, Session, Token, identity, statement, uuid};
 use central_api::page::{IDLE_MINUTES, PageSocket, TOTAL_HOURS};
 use sea_orm::{
@@ -229,7 +231,9 @@ impl AccountStore {
 
     /// Store the sealed master key of a code whose approval was checked, under
     /// the same conditions as [`Self::page_code_for_approval`]; a second
-    /// approval finds nothing to approve.
+    /// approval finds nothing to approve. With `sign_out` the website session
+    /// ends with it, as [`Self::logout`] ends one, and this code alone outlives
+    /// it: all of it or nothing.
     ///
     /// # Errors
     /// `Rejected` when the code is no longer approvable; storage failure.
@@ -239,11 +243,25 @@ impl AccountStore {
         origin: &str,
         code: &Token,
         sealed: &[u8],
+        sign_out: bool,
     ) -> Result<(), Error> {
         let session = Session::Browser(browser);
-        self.db
-            .query_one_raw(statement(
-                "UPDATE central_identity.page_codes c SET sealed = $4
+        let digest = session.digest().to_vec();
+        let tx = self.db.begin().await.map_err(unavailable)?;
+        // The account and its session before the code, as everything that ends
+        // one takes them.
+        for parent in [
+            "SELECT 1 FROM central_identity.accounts WHERE id = (SELECT account_id
+                 FROM central_identity.sessions WHERE digest = $1) FOR UPDATE",
+            "SELECT 1 FROM central_identity.sessions WHERE digest = $1 FOR UPDATE",
+        ] {
+            tx.execute_raw(statement(parent, vec![digest.clone().into()]))
+                .await
+                .map_err(unavailable)?;
+        }
+        tx.query_one_raw(statement(
+            "UPDATE central_identity.page_codes c SET sealed = $4,
+                     session_digest = CASE WHEN $5 THEN NULL ELSE c.session_digest END
                  FROM central_identity.sessions s, central_identity.accounts a
                  WHERE c.digest = $1 AND s.digest = $2 AND s.kind = 'browser' AND c.origin = $3
                  AND c.session_digest = s.digest AND s.expires_at > pg_catalog.clock_timestamp()
@@ -252,17 +270,22 @@ impl AccountStore {
                  AND a.credential_revision = s.credential_revision AND a.credential IS NOT NULL
                  AND c.sealed IS NULL AND c.expires_at > pg_catalog.clock_timestamp()
                  RETURNING c.digest",
-                vec![
-                    code.digest().to_vec().into(),
-                    session.digest().to_vec().into(),
-                    origin.into(),
-                    sealed.to_vec().into(),
-                ],
-            ))
-            .await
-            .map_err(unavailable)?
-            .ok_or(Error::Rejected)?;
-        Ok(())
+            vec![
+                code.digest().to_vec().into(),
+                digest.clone().into(),
+                origin.into(),
+                sealed.to_vec().into(),
+                sign_out.into(),
+            ],
+        ))
+        .await
+        .map_err(unavailable)?
+        .ok_or(Error::Rejected)?;
+        if sign_out {
+            super::web_play::signed_out(&tx, &digest).await?;
+            super::sessions::delete_session_tx(&tx, &digest).await?;
+        }
+        tx.commit().await.map_err(unavailable)
     }
 
     /// End a code at once; idempotent, and only the website session that
@@ -291,6 +314,7 @@ impl AccountStore {
     /// credential, a website session no longer alive), and with everything right
     /// the page session is made, replacing the account's page session and no
     /// other. Its end counts from the password on the website, never from now.
+    /// `half` is kept with it for as long as it lives ([`Self::page_half`]).
     /// Only a storage failure leaves the code as it was.
     ///
     /// # Errors
@@ -301,6 +325,7 @@ impl AccountStore {
         origin: &str,
         challenge: Option<&[u8; 32]>,
         page: &Token,
+        half: &[u8],
     ) -> Result<PageRedeemed, Error> {
         let tx = self.db.begin().await.map_err(unavailable)?;
         // Whose it is, read without a lock: it never changes, and the account and
@@ -335,10 +360,11 @@ impl AccountStore {
                      c.sealed, c.proven_at,
                      floor(extract(epoch FROM c.expires_at))::bigint AS seal_until,
                      c.expires_at > pg_catalog.clock_timestamp() AS live,
-                     EXISTS (SELECT 1 FROM central_identity.sessions s
+                     (c.session_digest IS NULL OR EXISTS (
+                         SELECT 1 FROM central_identity.sessions s
                          WHERE s.digest = c.session_digest AND s.kind = 'browser'
                          AND COALESCE(s.refresh_expires_at, s.expires_at)
-                             > pg_catalog.clock_timestamp()) AS approved_by_live",
+                             > pg_catalog.clock_timestamp())) AS approved_by_live",
                 vec![code.digest().to_vec().into()],
             ))
             .await
@@ -355,7 +381,7 @@ impl AccountStore {
                 // In a savepoint: a refusal undoes the session's issue, never
                 // the code's deletion.
                 let issue = tx.begin().await.map_err(unavailable)?;
-                match page_session(&issue, &spent, sealed, page).await {
+                match page_session(&issue, &spent, sealed, page, half).await {
                     Ok(redeemed) => {
                         issue.commit().await.map_err(unavailable)?;
                         Ok(redeemed)
@@ -371,6 +397,28 @@ impl AccountStore {
         };
         tx.commit().await.map_err(unavailable)?;
         redeemed
+    }
+
+    /// The half kept with the live page session `page`, as it was given to
+    /// [`Self::redeem_page_code`].
+    ///
+    /// # Errors
+    /// `Rejected` without a live page session; storage failure.
+    pub async fn page_half(&self, page: &Token) -> Result<Vec<u8>, Error> {
+        let row = self
+            .db
+            .query_one_raw(statement(
+                "SELECT s.page_half FROM central_identity.sessions s
+                 JOIN central_identity.accounts a
+                     ON a.id = s.account_id AND a.credential_revision = s.credential_revision
+                 WHERE s.digest = $1 AND s.kind = 'page' AND a.credential IS NOT NULL
+                 AND s.expires_at > pg_catalog.clock_timestamp()",
+                vec![Session::Page(page).digest().to_vec().into()],
+            ))
+            .await
+            .map_err(unavailable)?
+            .ok_or(Error::Rejected)?;
+        get(&row, "page_half")
     }
 
     /// Give the live page session `page` a ticket for one `socket` at
@@ -493,6 +541,29 @@ impl AccountStore {
     }
 }
 
+/// Delete the page sessions that ran out, each with its half, and the codes and
+/// tickets past their end (the operator's daily sweep), in its transaction.
+/// Returns how many sessions went.
+pub(super) async fn sweep(tx: &DatabaseTransaction) -> Result<u64, Error> {
+    for ended in ["page_codes", "socket_tickets"] {
+        tx.execute_raw(statement(
+            &format!("DELETE FROM central_identity.{ended} WHERE expires_at <= pg_catalog.now()"),
+            vec![],
+        ))
+        .await
+        .map_err(unavailable)?;
+    }
+    Ok(tx
+        .execute_raw(statement(
+            "DELETE FROM central_identity.sessions
+             WHERE kind = 'page' AND expires_at <= pg_catalog.now()",
+            vec![],
+        ))
+        .await
+        .map_err(unavailable)?
+        .rows_affected())
+}
+
 /// The page session a redeemed code gives, with at least a minute of its hours
 /// left.
 async fn page_session(
@@ -500,6 +571,7 @@ async fn page_session(
     code: &QueryResult,
     sealed: Vec<u8>,
     page: &Token,
+    half: &[u8],
 ) -> Result<PageRedeemed, Error> {
     let row = tx
         .query_one_raw(statement(
@@ -527,9 +599,9 @@ async fn page_session(
         .query_one_raw(statement(
             "INSERT INTO central_identity.sessions
              (digest, account_id, credential_revision, kind, created_at, proven_at,
-              expires_at, absolute_expires_at)
+              expires_at, absolute_expires_at, page_half)
              SELECT $1, $2, $3, 'page', t, p,
-                    LEAST(t + pg_catalog.make_interval(mins => $5), e), e
+                    LEAST(t + pg_catalog.make_interval(mins => $5), e), e, $7
              FROM (SELECT pg_catalog.clock_timestamp() AS t, $4::timestamptz AS p,
                        $4::timestamptz + pg_catalog.make_interval(hours => $6) AS e) clock
              WHERE e > t + interval '1 minute'
@@ -542,6 +614,7 @@ async fn page_session(
                 get::<TimeDateTimeWithTimeZone>(code, "proven_at")?.into(),
                 IDLE_MINUTES.into(),
                 TOTAL_HOURS.into(),
+                half.to_vec().into(),
             ],
         ))
         .await

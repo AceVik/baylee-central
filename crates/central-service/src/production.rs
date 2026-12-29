@@ -770,6 +770,10 @@ pub(super) async fn run_sweep(activity: bool) -> ExitCode {
             swept.plays
         );
         eprintln!(
+            "central: {} ended sessions of Baylee's own page deleted",
+            swept.pages
+        );
+        eprintln!(
             "central: {} moved and {} expired legacy accounts and {} unused legacy reservations deleted",
             legacy.moved, legacy.expired, legacy.reservations
         );

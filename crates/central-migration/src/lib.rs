@@ -600,9 +600,10 @@ mod tests {
         }
     }
 
-    /// The page's sign-in: three tables of its own, closed to PUBLIC, and two
-    /// checks and a function widened by one kind. No older right changes, and
-    /// what the older kinds of session were held to stays word for word.
+    /// The page's sign-in: three tables of its own, closed to PUBLIC, one column
+    /// that only its kind of session may fill, and two checks and a function
+    /// widened by that kind. No older right changes, and what the older kinds of
+    /// session were held to stays word for word.
     #[test]
     fn page_sign_in_migration_adds_a_kind_and_keeps_the_others_bounds() {
         let sql = |name: &str| {
@@ -620,7 +621,10 @@ mod tests {
         for said in [
             "CHECK (kind IN ('native', 'browser', 'page'))",
             "absolute_expires_at <= proven_at + interval '24 hours'",
+            "ADD COLUMN page_half bytea CHECK (octet_length(page_half) = 73)",
+            "CHECK ((kind = 'page') = (page_half IS NOT NULL))",
             "CREATE TABLE central_identity.page_codes",
+            "CHECK (session_digest IS NOT NULL OR sealed IS NOT NULL)",
             "expires_at <= created_at + interval '60 seconds'",
             "CREATE TABLE central_identity.socket_tickets",
             "expires_at <= created_at + interval '30 seconds'",
@@ -631,7 +635,8 @@ mod tests {
             assert!(page.contains(said), "{said}");
         }
         assert_eq!(page.matches("CREATE TABLE").count(), 3);
-        for absent in ["GRANT", "DELETE FROM", "UPDATE central", "ADD COLUMN"] {
+        assert_eq!(page.matches("ADD COLUMN").count(), 1);
+        for absent in ["GRANT", "DELETE FROM", "UPDATE central"] {
             assert!(!page.contains(absent), "{absent}");
         }
         // The native and browser arms of the lifetime check are migration 000048's.

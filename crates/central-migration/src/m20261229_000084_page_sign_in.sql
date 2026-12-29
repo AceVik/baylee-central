@@ -64,12 +64,23 @@ ALTER TABLE central_identity.sessions ADD CONSTRAINT session_lifetime CHECK (
     )
 );
 
+-- Central's half of what opens the master key the page keeps in the browser: 32
+-- random bytes, sealed under a key of the service's (version, nonce, bytes,
+-- tag). It is in the session's own row, so it ends with it whatever ends it,
+-- and only a page session has one.
+ALTER TABLE central_identity.sessions
+    ADD COLUMN page_half bytea CHECK (octet_length(page_half) = 73);
+ALTER TABLE central_identity.sessions ADD CONSTRAINT session_page_half
+    CHECK ((kind = 'page') = (page_half IS NOT NULL));
+
 -- 2. One code: 60 seconds, deleted by the first redeem that names it. Only its
---    digest is kept. It goes with the website session that approved it.
+--    digest is kept. It goes with the website session that approved it, unless
+--    that session was there for the approval alone and ended with it.
 CREATE TABLE central_identity.page_codes (
     digest bytea PRIMARY KEY CHECK (octet_length(digest) = 32),
     account_id uuid NOT NULL REFERENCES central_identity.accounts(id) ON DELETE CASCADE,
-    session_digest bytea NOT NULL REFERENCES central_identity.sessions(digest)
+    -- NULL once the website session ended with its approval.
+    session_digest bytea REFERENCES central_identity.sessions(digest)
         ON UPDATE CASCADE ON DELETE CASCADE,
     credential_revision bigint NOT NULL CHECK (credential_revision > 0),
     epoch bigint NOT NULL CHECK (epoch > 0),
@@ -86,7 +97,8 @@ CREATE TABLE central_identity.page_codes (
     expires_at timestamptz NOT NULL,
     CONSTRAINT page_code_lifetime
         CHECK (expires_at > created_at AND expires_at <= created_at + interval '60 seconds'),
-    CONSTRAINT page_code_proof CHECK (proven_at <= created_at)
+    CONSTRAINT page_code_proof CHECK (proven_at <= created_at),
+    CONSTRAINT page_code_session CHECK (session_digest IS NOT NULL OR sealed IS NOT NULL)
 );
 CREATE INDEX page_codes_account ON central_identity.page_codes(account_id);
 CREATE INDEX page_codes_session ON central_identity.page_codes(session_digest);

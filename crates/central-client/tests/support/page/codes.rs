@@ -5,9 +5,13 @@
 use super::{Consent, Fixture, PLAY, Person, SITE, copy, refused, service};
 use central_api::{
     Error, Token,
+    page::request_digest,
     wire::{Request, Response},
 };
-use central_client::{Transport, page::PageSignIn};
+use central_client::{
+    Transport,
+    page::{PageSignIn, spend},
+};
 use central_crypto::pairing::ClientPairing;
 
 /// A page's half that keeps what the SDK's consumes, to ask twice with it.
@@ -32,7 +36,12 @@ impl Raw {
                 .to_owned()
         };
         format!(
-            "{SITE}/authorize-page#key={}&challenge={}&state={}",
+            "{SITE}/authorize-page?request={}#key={}&challenge={}&state={}",
+            request_digest(
+                self.client.public_key(),
+                &self.client.challenge(),
+                &self.state.to_secret_bytes()
+            ),
             hex(self.client.public_key()),
             hex(&self.client.challenge()),
             self.state.hex().as_str()
@@ -176,6 +185,7 @@ pub(super) fn not_the_accounts(f: &Fixture<'_>, person: &Person, other: &Person)
         code: copy(&consent.code),
         sealed,
         proof,
+        sign_out: false,
     };
     let Request::PageApprove {
         sealed: another,
@@ -216,6 +226,39 @@ pub(super) fn not_the_accounts(f: &Fixture<'_>, person: &Person, other: &Person)
     assert_eq!(f.page_sessions(person), 0, "and its session is ended");
 }
 
+/// Nobody was signed in on the website before the consent page asked for the
+/// password: its session ends with the approval, the cookies go with that one
+/// answer, and the page is signed in all the same.
+pub(super) fn outlives_a_website_that_only_asked(f: &Fixture<'_>) {
+    let person = f.person("page-only-asked", "198.51.100.94");
+    let sign_in = PageSignIn::begin(f.page.endpoint()).unwrap();
+    let consent = f.started(&person, &sign_in.address());
+    // A refused approval ends nothing.
+    let Request::PageApprove { code, sealed, .. } = consent.approval_and(&person, true) else {
+        unreachable!()
+    };
+    let unproven = Request::PageApprove {
+        code,
+        sealed,
+        proof: vec![0; 32],
+        sign_out: true,
+    };
+    assert_eq!(refused(f.asked(&person, &unproven)), Error::Rejected);
+    assert!(f.asked(&person, &Request::SessionStatus).is_ok());
+
+    f.asked(&person, &consent.approval_and(&person, true))
+        .unwrap();
+    assert_eq!(
+        refused(f.asked(&person, &Request::SessionStatus)),
+        Error::Rejected,
+        "signed out here"
+    );
+    let (session, _) = sign_in.redeem(f.page, &consent.fragment()).unwrap();
+    assert!(session.page_session(f.page).unwrap().is_some());
+    session.logout(f.page).unwrap();
+    person.native.check_active(f.http).unwrap();
+}
+
 /// Somebody sends a person a link to the consent page with values of their own,
 /// and the person types the password and approves. The one who began it has the
 /// private key, the verifier and the state, and gets nothing: the code and the
@@ -234,10 +277,24 @@ pub(super) fn begun_by_somebody_else(f: &Fixture<'_>, person: &Person, stranger:
     let fragment = consent.fragment();
 
     // The person's page: it has a question of its own, or takes up an older
-    // one. Either way this answers another, and nothing is sent for it.
+    // one. Either way this answers another: nobody is signed in, and the code is
+    // spent at once, so that whoever reads it in an address comes too late.
     let theirs = PageSignIn::begin(f.page.endpoint()).unwrap();
     assert_eq!(refused(theirs.redeem(f.page, &fragment)), Error::Rejected);
     assert_eq!(f.page_sessions(person), 0);
+    assert_eq!(
+        refused(f.page.exchange(&begun.redeem(&consent.code), None)),
+        Error::Rejected,
+        "with the right verifier, and spent"
+    );
+    // A page that asked nothing spends it as well.
+    let another = f.started(person, &begun.address());
+    f.asked(person, &another.approval(person)).unwrap();
+    spend(f.page, &another.fragment()).unwrap();
+    assert_eq!(
+        refused(f.page.exchange(&begun.redeem(&another.code), None)),
+        Error::Rejected
+    );
 
     // The one who began it asks with all they have, as a stranger and signed
     // in to an account of their own, at each listener.
@@ -268,20 +325,7 @@ pub(super) fn begun_by_somebody_else(f: &Fixture<'_>, person: &Person, stranger:
     assert_eq!(identity.account, stranger.account.identity.account);
     drop(own);
 
-    // Nothing came of it for the person, who can still end the code, and after
-    // a minute it is gone by itself.
+    // Nothing came of it for the person.
     assert_eq!((f.page_sessions(person), f.listed(person)), (0, None));
-    f.asked(
-        person,
-        &Request::PageCancel {
-            code: copy(&consent.code),
-        },
-    )
-    .unwrap();
-    assert_eq!(
-        refused(f.page.exchange(&begun.redeem(&consent.code), None)),
-        Error::Rejected,
-        "even the code itself, once ended"
-    );
     stranger.native.end_page_session(f.http).unwrap();
 }

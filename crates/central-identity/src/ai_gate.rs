@@ -109,6 +109,7 @@ impl ForAi {
             | Request::PageStart { .. }
             | Request::PageApprove { .. }
             | Request::PageCancel { .. }
+            | Request::PageHalf {}
             | Request::SocketTicket { .. }
             | Request::Picture { .. }
             | Request::ProfileDetails
