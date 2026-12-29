@@ -17,7 +17,7 @@
 //! so a field added here breaks no client that is out. A question that is new is a new
 //! variant; a Central from before it answers `Rejected`.
 use super::countries::CountryCount;
-use super::games::{AdminGame, GameFilter};
+use super::games::{AdminGame, GameFilter, MAX_SEATED, SeatedGame};
 use super::stats::Statistics;
 use super::sums::{AiResult, Challenges, ChatHealth, Ladder};
 use super::{AccountQuery, AccountState, AiSettings, OwnedGateway};
@@ -110,6 +110,12 @@ pub enum Ask {
         filter: GameFilter,
         /// The `next` of the page before.
         before: Option<[u8; 16]>,
+    },
+    /// Who sits in these ranked games, running or over: their host has no name for its
+    /// players. Answered with [`Answer::Seated`].
+    Seated {
+        /// The games by the ids their host gave them, 1 to [`MAX_SEATED`].
+        games: Vec<[u8; 16]>,
     },
     /// Accounts, newest first. Answered with [`Answer::Accounts`].
     Accounts {
@@ -264,6 +270,7 @@ impl Ask {
             | Self::Challenges { days }
             | Self::ChatHealth { days } => PERIODS.contains(days),
             Self::Games { filter, .. } => filter.valid(),
+            Self::Seated { games } => (1..=MAX_SEATED).contains(&games.len()),
             Self::Accounts { query, .. } => query
                 .as_deref()
                 .is_none_or(|query| AccountQuery::parse_shown(query).is_ok()),
@@ -345,6 +352,15 @@ pub enum Answer {
         games: Vec<AdminGame>,
         /// Where the next page begins, none at the end.
         next: Option<[u8; 16]>,
+    },
+    /// Who sits in the games that were asked about.
+    Seated {
+        /// The latest first; one Central knows nothing of is not among them.
+        games: Vec<SeatedGame>,
+        /// Whether Central's operator lets no administrator see this: then there is
+        /// none.
+        #[serde(skip_serializing_if = "std::ops::Not::not")]
+        switched_off: bool,
     },
     /// A page of accounts.
     Accounts {
@@ -702,6 +718,16 @@ mod tests {
                 enabled: false,
             },
         ]
+    }
+
+    #[test]
+    fn one_question_names_a_page_of_games_and_no_more() {
+        for (games, valid) in [(0, false), (1, true), (MAX_SEATED, true)] {
+            let games = vec![ID; games];
+            assert_eq!(Ask::Seated { games }.valid(), valid);
+        }
+        let games = vec![ID; MAX_SEATED + 1];
+        assert!(!Ask::Seated { games }.valid());
     }
 
     #[test]

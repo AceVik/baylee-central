@@ -130,6 +130,12 @@ struct Service {
     /// it does, and keeps no title, until the privacy notice names this.
     #[serde(default)]
     ranked_table_decks: bool,
+    /// Whether an administrator is told who sits in a ranked game, with rating and
+    /// deck, and sees the running match as its players do (`docs/operations.md`
+    /// §"The players of a ranked game in the administration"). Absent means no,
+    /// until the privacy notice names this.
+    #[serde(default)]
+    admin_ranked_players: bool,
     /// The browser's sign-in at a gateway (`docs/operations.md` §"The
     /// browser's sign-in at a gateway"); absent or false means off, and
     /// Central then refuses its requests as one that does not know them.
@@ -423,8 +429,9 @@ fn composed(
 }
 
 /// The identity service with the Tower authority it serves, and with the decks at
-/// a ranked table, the browser's sign-in at a gateway and Baylee's own page each on
-/// or off, which the start says either way.
+/// a ranked table, the players of a ranked game in the administration, the browser's
+/// sign-in at a gateway and Baylee's own page each on or off, which the start says
+/// either way.
 fn scoped(
     identity: IdentityService,
     settings: &Service,
@@ -433,8 +440,13 @@ fn scoped(
     println!("{}", table_decks_announced(on));
     println!("{}", web_play_announced(settings.web_play));
     println!("{}", page_announced(settings.page.is_some()));
+    println!(
+        "{}",
+        ranked_players_announced(settings.admin_ranked_players)
+    );
     identity
         .with_table_decks(on)
+        .with_ranked_players_shown(settings.admin_ranked_players)
         .with_web_play(settings.web_play)
         .with_page(settings.page.as_ref().map(|page| page.origin.as_str()))?
         .with_tower(settings.tower_origin.as_deref())
@@ -457,6 +469,16 @@ const fn table_decks_announced(on: bool) -> &'static str {
         "central: ranked players see each other's deck title and record"
     } else {
         "central: ranked deck titles and records are off; none is kept or shown"
+    }
+}
+
+/// The start's line on `admin_ranked_players`, which must not be on before the
+/// privacy notice says so.
+const fn ranked_players_announced(on: bool) -> &'static str {
+    if on {
+        "central: administrators see who plays a ranked game, with rating and deck"
+    } else {
+        "central: administrators are not told who plays a ranked game"
     }
 }
 
@@ -1289,6 +1311,25 @@ mod tests {
         }
         assert!(configured(service(r#","ranked_table_decks":true"#).as_bytes()).is_ok());
         assert_ne!(table_decks_announced(true), table_decks_announced(false));
+    }
+
+    /// As above, for what an administrator is told of a ranked game.
+    #[test]
+    fn who_sits_in_a_ranked_game_is_off_until_the_operator_says_so() {
+        let read = |extra: &str| {
+            parse::<Service>(service(extra).as_bytes()).map(|read| read.admin_ranked_players)
+        };
+        assert_eq!(read("").ok(), Some(false));
+        assert_eq!(read(r#","admin_ranked_players":false"#).ok(), Some(false));
+        assert_eq!(read(r#","admin_ranked_players":true"#).ok(), Some(true));
+        for odd in [r#""true""#, "null", "1"] {
+            let odd = format!(r#","admin_ranked_players":{odd}"#);
+            assert!(read(&odd).is_err(), "{odd}");
+        }
+        assert_ne!(
+            ranked_players_announced(true),
+            ranked_players_announced(false)
+        );
     }
 
     #[test]

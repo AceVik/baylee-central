@@ -13,6 +13,10 @@ use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
 
 #[derive(Deserialize, Zeroize, ZeroizeOnDrop)]
 #[serde(deny_unknown_fields)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is a switch of the document, read by its name"
+)]
 struct Settings {
     #[serde(default)]
     mcp: central_http::McpConfig,
@@ -70,6 +74,11 @@ struct Settings {
     /// absent means off here too.
     #[serde(default)]
     ranked_table_decks: bool,
+    /// Who sits in a ranked game, told to an administrator, as the production
+    /// document's field of the same name (`docs/operations.md` §"The players of a
+    /// ranked game in the administration"); absent means off here too.
+    #[serde(default)]
+    admin_ranked_players: bool,
     /// The browser's sign-in at a gateway, as the deployed service's field
     /// (`docs/operations.md` §"The browser's sign-in at a gateway"); absent
     /// means off.
@@ -98,6 +107,7 @@ impl Settings {
     ) -> Result<IdentityService, central_api::Error> {
         identity
             .with_table_decks(self.ranked_table_decks)
+            .with_ranked_players_shown(self.admin_ranked_players)
             .with_aliases(self.gateway_aliases.clone())?
             .with_page(self.page.as_ref().map(|page| page.origin.as_str()))?
             .with_tower(self.tower_origin.as_deref())
@@ -396,6 +406,16 @@ mod tests {
                 .assistant_fake
         );
         assert!(parse(&settings(r#","assistant_fake":"yes""#)).is_err());
+    }
+
+    #[test]
+    fn who_sits_in_a_ranked_game_is_asked_for_and_off_by_default() {
+        assert!(!parse(&settings("")).unwrap().admin_ranked_players);
+        assert!(
+            parse(&settings(r#","admin_ranked_players":true"#))
+                .unwrap()
+                .admin_ranked_players
+        );
     }
 
     #[test]

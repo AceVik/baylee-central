@@ -352,6 +352,7 @@ has no word in it, so it is refused where the request is read.
 | `statistics { days }` | the website's [statistics](#statistics-18-december-2026) |
 | `countries` | the website's [countries](#countries-18-december-2026), counts below five without a number |
 | `games { filter, before }`, `account_games { account, before }` | finished ranked games, as on the [website](#ranked-games-18-december-2026) |
+| `seated { games }` | [who sits](#who-sits-in-a-ranked-game-29-december-2026) in up to 50 ranked games, by the ids their hosts gave them |
 | `accounts { query, before }`, `account { account }` | accounts, by display name or tag; one with the gateways it registered |
 | `ai_players`, `ai_settings` | the AI players with rating, games and what is known of their runner; the settings for all |
 | `ladder { days }` | how the ratings of people and of AI players are spread in each format, how they moved on each day, promotions and demotions, and how long people waited for a match and how often an AI filled their search |
@@ -419,6 +420,42 @@ knows; a new field breaks none that is out. A new question is a new variant. A
 Central from before this request answers `Rejected`, as one does whose
 administrator the account is not: to a client both mean "nothing to show", and
 neither that its session ended.
+
+### Who sits in a ranked game (29 December 2026)
+
+A gateway knows a pseudonym for each player of a ranked game and no name, so
+its own pages can show none. An administrator of Central who reads such a page
+in the game client asks Central for the names of the games on it:
+`Ask::Seated { games }`, 1 to 50 of the ids the hosts gave them
+(`ranked_matches.game_id`), answered with `Seated { games }`, the latest
+first. A game Central does not know, or one that is reserved or void, is
+answered with nothing or with what is left of it: neither is an error.
+
+A game (`admin::games::SeatedGame`) carries its id at its host, its match's
+id, its format and its two players in their seats' order. A player carries the
+account's id, its display name and tag as they are today, an AI player's badge,
+and its rating in the format with its rank as the game began: the latest
+standing while the game runs, what its receipt says afterwards. While the game
+runs a player also carries its deck's title and the deck's own rating. That is
+what the two players see of each other at the table
+([ranked replication](ranked-replication-assurance.md)); the deck's cards are
+read for its version, as they are for the players, and never answered. No
+administrator of a registered gateway may ask: that a host learns no name is
+the promise made to its players, and it stands.
+
+An administrator who follows such a game in the client also sees it dressed as
+its players do: the sleeve and the playmat each of them presented for the match
+(`advent::Request::TableLooks`, and the pictures by `AssetScope::Equipped`,
+[Advent](advent.md)), for as long as the match is played.
+
+**Off until the operator says so** (`admin_ranked_players`,
+[operations](operations.md#the-players-of-a-ranked-game-in-the-administration)).
+Until then an administrator is answered `{ "games": [], "switched_off": true }`,
+which the page repeats, and sees no look of a match that is not their own. Where
+it is on, the looks are bound to the session rule of every question here
+(`ADMIN_SESSION`: live, the client's, the role read in the same statement).
+
+The reads are not audited, like every other read of games.
 
 ## AI players (26 November 2026)
 

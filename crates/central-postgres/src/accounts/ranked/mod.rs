@@ -30,6 +30,7 @@ pub use lift::{DeckLift, DeckLifts, lift_decks, unlift_decks};
 pub use rerank::{Rerank, rerank};
 mod rules;
 mod scoring;
+mod seated;
 
 /// Host identity evidence supplied by the authenticated service.
 #[derive(Clone, Copy)]

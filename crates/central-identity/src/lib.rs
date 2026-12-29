@@ -647,6 +647,16 @@ impl IdentityService {
         self
     }
 
+    /// Tell an administrator who sits in a ranked game, with rating and deck, and
+    /// show them the running match as its players see it
+    /// (`docs/administration.md` §"Who sits in a ranked game"). Off unless the
+    /// operator says so, until the privacy notice names this.
+    #[must_use]
+    pub fn with_ranked_players_shown(mut self, on: bool) -> Self {
+        self.store = self.store.with_ranked_players_shown(on);
+        self
+    }
+
     /// Serve the legacy sign-in from `store` (`docs/native-login.md`
     /// §"Legacy login"): discovery answers `Legacy` for every name it does
     /// not find enrolled, in development too, and the bridge's own legacy

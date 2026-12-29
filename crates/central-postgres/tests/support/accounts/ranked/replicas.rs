@@ -13,6 +13,7 @@ mod game;
 mod participants;
 pub(super) mod privacy;
 mod recovery;
+mod seated;
 mod updates;
 const BUILD: r::Digest = [0xa1; 32];
 
@@ -79,6 +80,7 @@ struct Table<'a> {
     db: &'a DatabaseConnection,
     seats: [(api::Id, &'a Token); 2],
     observer: &'a Token,
+    office: seated::Office,
     first: Node,
     sibling: Node,
     second: Node,
@@ -143,6 +145,23 @@ impl Table<'_> {
             panic!("seat status")
         };
         status
+    }
+
+    /// Whether a match of this suite has been settled.
+    async fn rated(&self) -> bool {
+        self.db
+            .query_one_raw(Statement::from_sql_and_values(
+                DbBackend::Postgres,
+                "SELECT count(*) AS n FROM central_identity.ranked_receipts
+                 WHERE account_id=$1 AND format='highlander'",
+                [Uuid::from_bytes(self.seats[0].0).into()],
+            ))
+            .await
+            .unwrap()
+            .unwrap()
+            .try_get::<i64>("", "n")
+            .unwrap()
+            > 0
     }
 
     async fn receipt_count(&self, matched: api::Id) -> i64 {
@@ -216,6 +235,7 @@ pub(super) async fn run(
         db,
         seats,
         observer: &observer,
+        office: seated::Office::open(store, db, keys).await,
         first: Node::register(store, db, seats[0].1, "https://ranked-primary.example").await,
         sibling: Node::register(store, db, seats[0].1, "https://ranked-same-owner.example").await,
         second: Node::register(store, db, seats[1].1, "https://ranked-standby.example").await,
@@ -224,8 +244,11 @@ pub(super) async fn run(
     exercise(&table).await;
     db.execute_raw(Statement::from_sql_and_values(
         DbBackend::Postgres,
-        "DELETE FROM central_identity.accounts WHERE id=$1",
-        vec![Uuid::from_bytes(identity.account).into()],
+        "DELETE FROM central_identity.accounts WHERE id IN ($1,$2)",
+        vec![
+            Uuid::from_bytes(identity.account).into(),
+            Uuid::from_bytes(table.office.account()).into(),
+        ],
     ))
     .await
     .unwrap();

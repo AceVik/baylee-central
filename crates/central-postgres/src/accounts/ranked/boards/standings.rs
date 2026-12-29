@@ -340,6 +340,32 @@ pub(in super::super) async fn table_deck(
     row.map(|r| standing(&r, Track::Deck)).transpose()
 }
 
+/// The same for the player: its latest standing in the format up to the season,
+/// and that of nobody's first game where there is none.
+pub(in super::super) async fn table_player(
+    db: &DatabaseTransaction,
+    season: Uuid,
+    account: Uuid,
+    format: Format,
+) -> Result<Standing, Error> {
+    let src = Source::new(Track::Player);
+    let page = src.rows(
+        Track::Player,
+        "r.account_id=$2 AND r.format=$3
+         AND EXISTS (SELECT 1 FROM central_identity.ranked_seasons past
+                     WHERE past.id=r.season_id AND past.starts_at<=s.starts_at)
+         ORDER BY r.last_at DESC,r.season_id DESC LIMIT 1",
+    );
+    let row = db
+        .query_one_raw(statement(
+            &src.finish(&page, "b.format"),
+            vec![season.into(), account.into(), format.as_str().into()],
+        ))
+        .await
+        .map_err(unavailable)?;
+    row.map_or_else(|| Ok(initial(format)), |row| standing(&row, Track::Player))
+}
+
 fn initial(format: Format) -> Standing {
     Standing {
         format,

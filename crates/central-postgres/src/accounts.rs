@@ -124,6 +124,8 @@ pub struct Credential {
 pub struct AccountStore {
     db: DatabaseConnection,
     tags: profiles::Tags,
+    /// [`Self::with_ranked_players_shown`].
+    ranked_players_shown: bool,
 }
 
 fn statement(sql: &str, values: Vec<Value>) -> Statement {
@@ -205,6 +207,16 @@ impl AccountStore {
         Self::checked(PendingAccountStore::connect(config).await).await
     }
 
+    /// Whether an administrator is told who sits in a ranked game, with rating and
+    /// deck ([`Self::admin_seated`]), and sees the running match dressed as its two
+    /// players do (`docs/operations.md` §"The players of a ranked game in the
+    /// administration"). Off unless the operator says so.
+    #[must_use]
+    pub const fn with_ranked_players_shown(mut self, on: bool) -> Self {
+        self.ranked_players_shown = on;
+        self
+    }
+
     async fn checked(
         pending: Result<PendingAccountStore, crate::StoreError>,
     ) -> Result<Self, Error> {
@@ -212,6 +224,7 @@ impl AccountStore {
         let store = Self {
             db,
             tags: profiles::Tags::default(),
+            ranked_players_shown: false,
         };
         if !store.valid_grants().await || !store.legacy_store_closed().await {
             let _ = store.db.close().await;

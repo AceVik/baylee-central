@@ -146,6 +146,8 @@ pub(super) async fn started(table: &Table<'_>, id: api::Id, second_seat: u8) {
             assert_eq!(shown.map(|deck| deck.title), expected);
         }
     }
+    let rated = table.rated().await;
+    super::seated::playing(table, id, TITLES, rated).await;
     assert_eq!(
         table.seat(table.observer, decks(id, None)).await,
         Err(Error::Rejected)
