@@ -114,7 +114,11 @@ check before it acts is in the
 [gateway registry](gateway-registry.md#session-tokens). Since 25.12.2026 an
 order that is not about following or ending a game (a ban, a card block, an
 announcement, a line to a table, taking somebody out of a waiting one) has a
-token of its own on the same terms (`GatewayOrderToken`).
+token of its own on the same terms (`GatewayOrderToken`). Since 29.12.2026 the
+list also has a gateway's maintenance, its limits and switches, its updates,
+restarts and backups; an order that changes which programs run there needs a
+password sign-in less than 30 minutes old, as such a change does here
+([the orders](gateway-registry.md#the-orders)).
 
 **The first administrator** is appointed by the operator:
 `central-service --appoint-admin-stdin` with `{"database": {…the migrator

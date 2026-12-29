@@ -1,0 +1,277 @@
+//! What an administrator orders at a gateway from the game client: a closed list, each word
+//! with the one thing it is about and the value it gives it (`docs/gateway-registry.md`
+//! §"The orders").
+use serde::{Deserialize, Serialize};
+
+/// The longest [`OrderName`].
+pub const MAX_ORDER_NAME: usize = 64;
+
+/// What a gateway calls one of its settings, parts, programs or releases: 1 to
+/// [`MAX_ORDER_NAME`] of `A-Z a-z 0-9 . - _`, begun with a letter or a digit. It is
+/// compared and never run, and the gateway alone knows which names there are.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
+pub struct OrderName(String);
+
+impl OrderName {
+    /// The name `text` is, if it is one.
+    #[must_use]
+    pub fn new(text: &str) -> Option<Self> {
+        let named = text.len() <= MAX_ORDER_NAME
+            && text.starts_with(|first: char| first.is_ascii_alphanumeric())
+            && text
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_'));
+        named.then(|| Self(text.to_owned()))
+    }
+
+    /// Its text.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl TryFrom<String> for OrderName {
+    type Error = &'static str;
+    fn try_from(text: String) -> Result<Self, Self::Error> {
+        Self::new(&text).ok_or("no name")
+    }
+}
+
+impl From<OrderName> for String {
+    fn from(name: OrderName) -> Self {
+        name.0
+    }
+}
+
+/// What an administrator orders at a gateway, with the one thing it is about
+/// ([`crate::wire::Request::GatewayOrderToken`]). The ids and names are the gateway's own,
+/// and Central knows nothing about them but what a game is. It is written as the token's
+/// claim is (`central_crypto::jwt::OrderClaim`), which also holds the bounds of its numbers.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "order", rename_all = "snake_case", deny_unknown_fields)]
+pub enum GatewayOrder {
+    /// Ban this account at the gateway.
+    Ban {
+        /// The account's id at the gateway.
+        account: [u8; 16],
+    },
+    /// Lift this account's ban.
+    LiftBan {
+        /// The account's id at the gateway.
+        account: [u8; 16],
+    },
+    /// Take this card out of play.
+    BlockCard {
+        /// The card's index.
+        card: u32,
+    },
+    /// Lift this card block.
+    LiftBlock {
+        /// The block's id.
+        block: [u8; 16],
+    },
+    /// Make one announcement to everybody at the gateway.
+    Announce {},
+    /// End this announcement.
+    EndAnnouncement {
+        /// The announcement's id.
+        announcement: [u8; 16],
+    },
+    /// Say one line to this table.
+    Say {
+        /// The game's id.
+        game: [u8; 16],
+    },
+    /// Take this person out of this waiting table.
+    Remove {
+        /// The table's id.
+        game: [u8; 16],
+        /// The account's id at the gateway.
+        account: [u8; 16],
+    },
+    /// Begin a maintenance: no new game starts until it ends.
+    BeginMaintenance {
+        /// In how many minutes, at most a day's.
+        starts_in: u16,
+        /// After how many minutes from then it ends by itself, 1 to
+        /// 240.
+        minutes: u16,
+        /// Whether the games that run when it begins are ended.
+        end_games: bool,
+    },
+    /// End the maintenance, or call off the one announced.
+    EndMaintenance {},
+    /// Set this limit to this number.
+    SetLimit {
+        /// Which.
+        limit: OrderName,
+        /// The number.
+        to: u32,
+    },
+    /// Turn this switch.
+    SetSwitch {
+        /// Which.
+        switch: OrderName,
+        /// How it stands then.
+        to: OrderName,
+    },
+    /// Give this notice from this number on.
+    SetThreshold {
+        /// Which.
+        threshold: OrderName,
+        /// The number.
+        to: u32,
+    },
+    /// Let this part log more for a while.
+    RaiseLog {
+        /// Which.
+        part: OrderName,
+        /// For how many minutes, 1 to 60.
+        minutes: u16,
+    },
+    /// Tidy up the gateway's database.
+    Upkeep {
+        /// Which task of it.
+        task: OrderName,
+    },
+    /// Offer this model at this seat agent, or no longer.
+    SetProfile {
+        /// The seat agent.
+        host: OrderName,
+        /// Its profile.
+        profile: OrderName,
+        /// Offered.
+        enabled: bool,
+    },
+    /// Look for a newer release now.
+    LookForUpdate {},
+    /// Install this release as soon as no running game would be lost.
+    InstallUpdate {
+        /// The release.
+        version: OrderName,
+    },
+    /// This release may be installed although no way leads back from it.
+    AgreeToUpdate {
+        /// The release.
+        version: OrderName,
+    },
+    /// This release is not installed.
+    HoldUpdate {
+        /// The release.
+        version: OrderName,
+    },
+    /// Go back to this release, the one before.
+    GoBack {
+        /// The release.
+        version: OrderName,
+    },
+    /// Start this part of the gateway anew.
+    RestartPart {
+        /// Which.
+        part: OrderName,
+    },
+    /// Make a backup now.
+    StartBackup {},
+}
+
+impl GatewayOrder {
+    /// The game it is about, where it is about one.
+    #[must_use]
+    pub const fn game(&self) -> Option<[u8; 16]> {
+        match self {
+            Self::Say { game } | Self::Remove { game, .. } => Some(*game),
+            _ => None,
+        }
+    }
+
+    /// Whether it needs a password sign-in less than 30 minutes old, as
+    /// [`crate::admin::client::Change::fresh`] does at Central: what changes which programs
+    /// run on the gateway's machine, starts them anew or makes a backup.
+    #[must_use]
+    pub const fn fresh(&self) -> bool {
+        match self {
+            Self::LookForUpdate {}
+            | Self::InstallUpdate { .. }
+            | Self::AgreeToUpdate { .. }
+            | Self::HoldUpdate { .. }
+            | Self::GoBack { .. }
+            | Self::RestartPart { .. }
+            | Self::StartBackup {} => true,
+            Self::Ban { .. }
+            | Self::LiftBan { .. }
+            | Self::BlockCard { .. }
+            | Self::LiftBlock { .. }
+            | Self::Announce {}
+            | Self::EndAnnouncement { .. }
+            | Self::Say { .. }
+            | Self::Remove { .. }
+            | Self::BeginMaintenance { .. }
+            | Self::EndMaintenance {}
+            | Self::SetLimit { .. }
+            | Self::SetSwitch { .. }
+            | Self::SetThreshold { .. }
+            | Self::RaiseLog { .. }
+            | Self::Upkeep { .. }
+            | Self::SetProfile { .. } => false,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_name_is_a_name_and_never_words() {
+        for good in [
+            "updates",
+            "0.5.5-beta.o1",
+            "guests_at_once",
+            "A",
+            &"x".repeat(64),
+        ] {
+            assert_eq!(
+                OrderName::new(good).map(String::from).as_deref(),
+                Some(good)
+            );
+            assert!(serde_json::from_value::<OrderName>(good.into()).is_ok());
+        }
+        for bad in [
+            "",
+            " ",
+            "a b",
+            "a;b",
+            "../x",
+            "-rf",
+            ".hidden",
+            "a/b",
+            "a\nb",
+            "$HOME",
+            "ü",
+            &"x".repeat(65),
+        ] {
+            assert_eq!(OrderName::new(bad), None, "{bad:?}");
+            assert!(serde_json::from_value::<OrderName>(bad.into()).is_err());
+        }
+    }
+
+    #[test]
+    fn an_order_is_read_strictly() {
+        for bad in [
+            r#"{"order":"run","command":"ls"}"#,
+            r#"{"order":"restart_part"}"#,
+            r#"{"order":"restart_part","part":"a b"}"#,
+            r#"{"order":"restart_part","part":"agent","argument":"x"}"#,
+            r#"{"order":"set_limit","limit":"tables","to":-1}"#,
+            r#"{"order":"set_limit","limit":"tables","to":"9"}"#,
+            r#"{"order":"start_backup","to":"elsewhere"}"#,
+        ] {
+            assert!(serde_json::from_str::<GatewayOrder>(bad).is_err(), "{bad}");
+        }
+        let read: GatewayOrder =
+            serde_json::from_str(r#"{"order":"set_limit","limit":"tables","to":9}"#).unwrap();
+        assert!(!read.fresh() && read.game().is_none());
+    }
+}

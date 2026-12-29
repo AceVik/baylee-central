@@ -10039,3 +10039,33 @@ gate, `postgres`, `smoke`, the website's build and the browser end-to-end
 suites run in CI on the pull request. What was not done: no source audit of
 the moved packages. These passes are by the implementing agent and are not
 an independent audit.
+
+## The larger administration's orders, 29 December 2026
+
+Design pass. An administrator orders more at a gateway than people, cards and
+announcements: a maintenance, limits, switches, thresholds, a part's log
+level, upkeep, a model profile, updates, restarts and a backup
+([the orders](gateway-registry.md#the-orders)). The words are a closed list in
+`central-api` and in the claims; what an order is about is typed and signed
+with it, numbers and states included. A name is 1 to 64 of a fixed alphabet
+and is compared, never run, by the gateway that knows it. Invariants: no order
+is signed without the right to administer that gateway, read in the same
+transaction; one that changes which programs run there is not signed without a
+password sign-in less than 30 minutes old; a token names one order, whole;
+no other token's bytes change. No migration, no package, no grant.
+
+Implementation pass. The claim moved to a module of its own and is checked by
+the signer and by the verifier with one function. The words of the API and of
+the claims are two enums, joined by one exhaustive match. The sign-in's age is
+read as the administration reads it (`proven_at`, else the session's
+beginning), and answered `ProveAgain` only to who holds the right.
+
+Adversarial pass. Every word is signed, read back and compared with every
+other; a maintenance over four hours or a day ahead, a log level over an hour,
+an empty, long, dotted, spaced, accented and escaped name and an unknown field
+are refused by the signer and by the verifier. An order that needs a young
+sign-in is asked for 31 and 29 minutes after one. A person without the right
+hears a refusal, not that they should prove themselves. The other tokens keep
+their fixed vectors.
+
+These passes are by the implementing agent and are not an independent audit.

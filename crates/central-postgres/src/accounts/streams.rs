@@ -49,6 +49,8 @@ pub struct GatewayActGrant {
     pub cap: i64,
     /// Central's match, when the game is a ranked match's at this gateway.
     pub ranked_match: Option<[u8; 16]>,
+    /// The session's password sign-in is less than 30 minutes old.
+    pub fresh: bool,
 }
 
 /// One gateway's position, and the next numbers after the one asked for.
@@ -355,7 +357,8 @@ async fn issuing_session(
 ) -> Result<sea_orm::QueryResult, Error> {
     tx.query_one_raw(statement(
         "SELECT a.id,a.display_name,a.tag,a.legacy_id,a.legacy_closed,a.legacy_deck_source,
-            floor(extract(epoch FROM COALESCE(s.proven_at,s.created_at)+interval '12 hours'))::bigint AS cap
+            floor(extract(epoch FROM COALESCE(s.proven_at,s.created_at)+interval '12 hours'))::bigint AS cap,
+            COALESCE(s.proven_at,s.created_at)>pg_catalog.clock_timestamp()-interval '30 minutes' AS fresh
          FROM central_identity.sessions s JOIN central_identity.accounts a
            ON a.id=s.account_id AND a.credential_revision=s.credential_revision
          WHERE s.digest=$1 AND s.kind='native' AND s.expires_at>pg_catalog.clock_timestamp() AND a.restored
@@ -883,12 +886,17 @@ impl AccountStore {
             .row
             .try_get("", "cap")
             .map_err(|_| Error::Unavailable)?;
+        let fresh = asker
+            .row
+            .try_get("", "fresh")
+            .map_err(|_| Error::Unavailable)?;
         tx.commit().await.map_err(|_| Error::Unavailable)?;
         Ok(GatewayActGrant {
             sid,
             account: asker.subject,
             cap,
             ranked_match: ranked_match.map(Uuid::into_bytes),
+            fresh,
         })
     }
 

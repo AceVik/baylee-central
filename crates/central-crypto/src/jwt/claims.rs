@@ -1,5 +1,6 @@
 //! What each token says. Every type refuses unknown and duplicate fields, and none
 //! implements `Debug`, so that no claim set reaches a log by accident.
+use super::order::OrderClaim;
 use super::{GATEWAY_ACT_SECONDS, Kind, MAX_SIDS};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use zeroize::{Zeroize, ZeroizeOnDrop};
@@ -93,77 +94,6 @@ pub struct ActClaim {
     pub act: Act,
     /// The `UUIDv7` of the one game at this gateway it is done to.
     pub game: [u8; 16],
-}
-
-/// The one order a token of [`Purpose::AdminOrder`] is for: what is done, and to what. The
-/// ids are the gateway's own.
-#[derive(Clone, Copy, Eq, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "order", rename_all = "snake_case", deny_unknown_fields)]
-pub enum OrderClaim {
-    /// Ban this account at the gateway.
-    Ban {
-        /// The account's id at the gateway.
-        account: [u8; 16],
-    },
-    /// Lift this account's ban.
-    LiftBan {
-        /// The account's id at the gateway.
-        account: [u8; 16],
-    },
-    /// Take this card out of play.
-    BlockCard {
-        /// The card's index.
-        card: u32,
-    },
-    /// Lift this card block.
-    LiftBlock {
-        /// The block's id.
-        block: [u8; 16],
-    },
-    /// Make one announcement to everybody at the gateway.
-    Announce {},
-    /// End this announcement.
-    EndAnnouncement {
-        /// The announcement's id.
-        announcement: [u8; 16],
-    },
-    /// Say one line to this table.
-    Say {
-        /// The game's id.
-        game: [u8; 16],
-    },
-    /// Take this person out of this waiting table.
-    Remove {
-        /// The table's id.
-        game: [u8; 16],
-        /// The account's id at the gateway.
-        account: [u8; 16],
-    },
-}
-
-impl OrderClaim {
-    /// The game it is about, where it is about one. Only such an order may name a ranked
-    /// match.
-    #[must_use]
-    pub const fn game(&self) -> Option<[u8; 16]> {
-        match self {
-            Self::Say { game } | Self::Remove { game, .. } => Some(*game),
-            _ => None,
-        }
-    }
-
-    /// What it is about is named, not left empty.
-    fn names_its_object(&self) -> bool {
-        let named = |id: &[u8; 16]| id.iter().any(|byte| *byte != 0);
-        match self {
-            Self::Ban { account } | Self::LiftBan { account } => named(account),
-            Self::LiftBlock { block } => named(block),
-            Self::EndAnnouncement { announcement } => named(announcement),
-            Self::Say { game } => uuid_v7(*game),
-            Self::Remove { game, account } => uuid_v7(*game) && named(account),
-            Self::BlockCard { .. } | Self::Announce {} => true,
-        }
-    }
 }
 
 /// The gateway's terms an account accepted last.
@@ -274,7 +204,7 @@ pub struct GatewayClaims {
 }
 
 /// The version and variant bits of a `UUIDv7`.
-const fn uuid_v7(id: [u8; 16]) -> bool {
+pub(super) const fn uuid_v7(id: [u8; 16]) -> bool {
     id[6] >> 4 == 7 && id[8] >> 6 == 2
 }
 
@@ -330,7 +260,7 @@ impl Claims for GatewayClaims {
                 .ranked_generation
                 .is_none_or(|term| self.purpose == Purpose::Ranked && term > 0)
             && (self.legacy_deck_source.is_none() || self.legacy_id.is_some())
-            && match (self.purpose, self.ranked_match, self.act, self.order) {
+            && match (self.purpose, self.ranked_match, self.act, &self.order) {
                 (Purpose::Ranked, Some(id), None, None) => {
                     uuid_v7(id)
                         && self.sub.as_bytes()[14] == b'7'
@@ -344,7 +274,7 @@ impl Claims for GatewayClaims {
                         && self.lives_for_one_act()
                 }
                 (Purpose::AdminOrder, matched, None, Some(order)) => {
-                    order.names_its_object()
+                    order.well_formed()
                         && matched.is_none_or(|id| uuid_v7(id) && order.game().is_some())
                         && self.names_nobody()
                         && self.lives_for_one_act()

@@ -387,17 +387,15 @@ must:
 
 **A token for one order** (25.12.2026). Everything an administrator orders at a gateway that
 is not one of those two acts has a token of its own: `GatewayOrderToken { gateway, order }`,
-with `order` one of `ban` and `lift_ban` (`account`), `block_card` (`card`, its index),
-`lift_block` (`block`), `announce`, `end_announcement` (`announcement`), `say` (`game`) and
-`remove` (`game`, `account`). It is asked for, granted and lives as a token for one act, from
-the same `admin` `sid`. The claims are `purpose` `admin_order` and `order`
-(`{ "order": …, … }`), each only with the other and never beside `act`. The ids are the
-gateway's own and Central knows none of them but a game's: an order about a game is refused to
-a player of that ranked match, and names the match, as an act does; an order about anything
-else names none. What an order says besides, a reason or a text, is between the client and the
-gateway and in no token. A gateway that takes orders does all four of the above, comparing
-`order` whole; one from before them refuses the purpose. The two are apart so that a gateway
-that takes acts reads every token as it did.
+with `order` one word of the [closed list below](#the-orders). It is asked for, granted and
+lives as a token for one act, from the same `admin` `sid`. The claims are `purpose`
+`admin_order` and `order` (`{ "order": …, … }`), each only with the other and never beside
+`act`. The ids are the gateway's own and Central knows none of them but a game's: an order
+about a game is refused to a player of that ranked match, and names the match, as an act does;
+an order about anything else names none. What an order says besides, a reason or a text, is
+between the client and the gateway and in no token. A gateway that takes orders does all four
+of the above, comparing `order` whole; one from before them refuses the purpose. The two are
+apart so that a gateway that takes acts reads every token as it did.
 
 `ranked_match` in it is Central's match when the game is a ranked match's, in whatever state,
 and absent otherwise. A player of that match is refused with `Conflict`, in every state and
@@ -428,6 +426,43 @@ renewed and ended by that gateway's credential, and revoked through the same str
 then `429`. A gateway refreshes every five minutes and on an unknown `kid`, at most once a
 minute, only from its configured Central URL over verified TLS, and keeps what it holds when a
 read fails. Rotation is an operator's ([operations](operations.md#rotating-the-signing-key)).
+
+#### The orders
+
+A closed list (`central_api::gateway_order`), each word with everything it is about
+(29.12.2026: those from `begin_maintenance` on).
+
+| `order` | names | needs a young sign-in |
+| --- | --- | --- |
+| `ban`, `lift_ban` | `account` | |
+| `block_card`, `lift_block` | `card` (its index), `block` | |
+| `announce`, `end_announcement` | nothing, `announcement` | |
+| `say`, `remove` | `game`; `game` and `account` | |
+| `begin_maintenance` | `starts_in` (minutes, a day at most), `minutes` (1 to 240), `end_games` | |
+| `end_maintenance` | nothing | |
+| `set_limit`, `set_threshold` | `limit` or `threshold`, and the number `to` | |
+| `set_switch` | `switch`, and the state `to` | |
+| `raise_log` | `part`, `minutes` (1 to 60) | |
+| `upkeep` | `task` | |
+| `set_profile` | `host`, `profile`, `enabled` | |
+| `look_for_update` | nothing | yes |
+| `install_update`, `agree_to_update`, `hold_update`, `go_back` | `version` | yes |
+| `restart_part` | `part` | yes |
+| `start_backup` | nothing | yes |
+
+**A name** (a limit, a switch and its state, a threshold, a part, a task, a host, a profile, a
+version) is 1 to 64 of `A-Z a-z 0-9 . - _` and begins with a letter or a digit
+(`OrderName`). The names are the gateway's own, as its ids are: Central signs which one was
+asked for and does not know which there are. The gateway knows them as a closed list of its
+own, compares them and runs none of them. A number and a state are in the token, so one for
+40 tables sets no other number. A new word waits for a release of Central; a new limit,
+switch, part or task does not.
+
+**A young sign-in** is a password sign-in less than 30 minutes old, as for the changes at
+Central ([administration](administration.md#from-the-game-client-25-december-2026)). It is
+read in the transaction that grants the token, after the right. An order that needs one and
+has none is answered `ProveAgain {}`, and nothing is signed. A Central from before an order
+answers `Rejected`.
 
 ## Revocations
 

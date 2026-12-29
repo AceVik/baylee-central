@@ -1,4 +1,5 @@
 //! Closed version-one request/response vocabulary. No secret-bearing type implements Debug.
+pub use crate::gateway_order::{GatewayOrder, OrderName};
 use crate::terms::{TermsDocument, TermsSubject, TermsText, TermsVersion};
 use crate::{SignedToken, Token};
 use serde::{Deserialize, Serialize};
@@ -36,64 +37,6 @@ pub enum GatewayAct {
     Close,
     /// Follow the game unseen.
     Watch,
-}
-
-/// What an administrator orders at a gateway, with the one thing it is about
-/// ([`Request::GatewayOrderToken`]). The ids are the gateway's own, and Central knows
-/// nothing about them but what a game is.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "order", rename_all = "snake_case", deny_unknown_fields)]
-pub enum GatewayOrder {
-    /// Ban an account at the gateway.
-    Ban {
-        /// The account's id at the gateway.
-        account: [u8; 16],
-    },
-    /// Lift an account's ban.
-    LiftBan {
-        /// The account's id at the gateway.
-        account: [u8; 16],
-    },
-    /// Take a card out of play.
-    BlockCard {
-        /// The card's index.
-        card: u32,
-    },
-    /// Lift a card block.
-    LiftBlock {
-        /// The block's id.
-        block: [u8; 16],
-    },
-    /// Make one announcement to everybody at the gateway.
-    Announce {},
-    /// End an announcement.
-    EndAnnouncement {
-        /// The announcement's id.
-        announcement: [u8; 16],
-    },
-    /// Say one line to a table.
-    Say {
-        /// The game's `UUIDv7`.
-        game: [u8; 16],
-    },
-    /// Take a person out of a waiting table.
-    Remove {
-        /// The table's `UUIDv7`.
-        game: [u8; 16],
-        /// The account's id at the gateway.
-        account: [u8; 16],
-    },
-}
-
-impl GatewayOrder {
-    /// The game it is about, where it is about one.
-    #[must_use]
-    pub const fn game(&self) -> Option<[u8; 16]> {
-        match self {
-            Self::Say { game } | Self::Remove { game, .. } => Some(*game),
-            _ => None,
-        }
-    }
 }
 
 /// Immutable identity metadata authenticated by the configured central HTTPS endpoint.
@@ -514,8 +457,9 @@ pub enum Request {
     },
     /// Issue a token for one order of an administrator at one gateway, on the terms of
     /// [`Request::GatewayActToken`]: under the session that administers there already, for a
-    /// minute at most, for the one thing it names. A Central from before it answers
-    /// `Rejected`. Answered with [`Response::GatewayToken`].
+    /// minute at most, for the one thing it names. A Central from before it, or from before
+    /// this order, answers `Rejected`. Answered with [`Response::GatewayToken`], or with
+    /// [`Response::ProveAgain`] where [`GatewayOrder::fresh`] asks for more.
     GatewayOrderToken {
         /// Exact canonical gateway origin; it becomes the token's `aud`.
         gateway: String,
@@ -1382,6 +1326,9 @@ pub enum Response {
         /// Absolute Unix-seconds expiry.
         expires_at: i64,
     },
+    /// The order needs a password sign-in less than 30 minutes old, and this session's is
+    /// older ([`Request::GatewayOrderToken`]). Nothing was signed.
+    ProveAgain {},
     /// A heartbeat was taken; the answer names the revocations to catch up to.
     GatewayHeartbeat {
         /// The gateway's last revocation number; 0 when it has none.
@@ -1717,7 +1664,8 @@ impl Response {
             // an AI opponent whole, and one is never shown without its label.
             | Self::OwnGames { .. }
             | Self::PlayerGames { .. }
-            | Self::FriendInviteInfo { .. } => {}
+            | Self::FriendInviteInfo { .. }
+            | Self::ProveAgain {} => {}
         }
     }
 }
@@ -2234,6 +2182,7 @@ mod tests {
                 },
                 r#"{"result":"gateway_token","token":"a.b.c","expires_at":9}"#,
             ),
+            (Response::ProveAgain {}, r#"{"result":"prove_again"}"#),
             (
                 Response::GatewayHeartbeat { last_revocation: 4 },
                 r#"{"result":"gateway_heartbeat","last_revocation":4}"#,
