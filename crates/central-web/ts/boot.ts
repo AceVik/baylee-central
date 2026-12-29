@@ -30,29 +30,57 @@ interface StoredOwnNote {
   "use strict";
   // A gateway's page sends the browser to `/authorize#gateway=…&challenge=…&state=…`
   // to sign in (docs/web-accounts.md, "Signing in at a gateway from the browser"), and
-  // Baylee's own page to `/authorize-page#key=…&challenge=…&state=…` (docs/page-sign-in.md).
+  // Baylee's own page to `/authorize-page?request=…#key=…&challenge=…&state=…`
+  // (docs/page-sign-in.md).
   // The fragment leaves the address here, in the first script the page runs: before
   // anything else of the page is there that could read, log or pass on an address.
   // It is kept for this tab alone, unread, until the page's island (`authorize.rs`, `authorize_page.rs`)
   // checks it; signing in first leads to other pages and back. One that is too long
   // to be a request is kept as none, so an older one never stands in for it.
-  const takeRequest = (): boolean => {
+  //
+  // Whoever may set a tab's address could put a request of their own in the place of the
+  // game's. So the game's counts only as the page was opened with it: beside it stands
+  // which site the browser came from and the request's mark out of the query, which no
+  // move within the page can change, and the island compares both. One that comes by such
+  // a move, or while this tab still holds another, is kept as nothing but the note that
+  // it came: the page then says so and passes nothing on.
+  const PAGE = "authorize-page";
+  const cameFrom = (): string => {
+    try {
+      return new URL(document.referrer).origin;
+    } catch {
+      return "";
+    }
+  };
+  const holdsAnother = (key: string): boolean => {
+    try {
+      const kept = JSON.parse(sessionStorage.getItem(key) ?? "null") as { at?: unknown; asked?: unknown } | null;
+      return typeof kept?.asked === "string" && typeof kept.at === "number" && Math.abs(Date.now() - kept.at) < 600_000;
+    } catch {
+      return false;
+    }
+  };
+  const takeRequest = (moved: boolean): boolean => {
     const page = /^\/[A-Za-z-]+\/(authorize|authorize-page)\/?$/.exec(location.pathname)?.[1];
     if (page === undefined || location.href.indexOf("#") < 0) return false;
-    const asked = location.hash;
-    history.replaceState(history.state, "", location.pathname + location.search);
+    const key = `baylee-${page}`;
+    const at = Date.now();
+    const asked = location.hash.length <= 1024 ? location.hash : "#";
+    const mark = new URLSearchParams(location.search).get("request") ?? "";
+    history.replaceState(history.state, "", page === PAGE ? location.pathname : location.pathname + location.search);
     try {
-      sessionStorage.setItem(`baylee-${page}`, JSON.stringify({ at: Date.now(), asked: asked.length <= 1024 ? asked : "#" }));
+      const kept = page !== PAGE ? { at, asked } : moved || holdsAnother(key) ? { at, changed: true } : { at, asked, from: cameFrom(), mark: mark.slice(0, 64) };
+      sessionStorage.setItem(key, JSON.stringify(kept));
     } catch {
       // No storage for this site: the page says that the link does not work.
     }
     return true;
   };
-  takeRequest();
+  takeRequest(false);
   // The same page opened again by a link, in the tab that shows it: a browser takes
-  // that as a move within the page, so the page begins again with the new request.
+  // that as a move within the page, so the page begins again with what came.
   window.addEventListener("hashchange", () => {
-    if (takeRequest()) location.reload();
+    if (takeRequest(true)) location.reload();
   });
 
   const root = document.documentElement;

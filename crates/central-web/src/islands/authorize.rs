@@ -165,11 +165,26 @@ fn storage() -> Option<leptos::web_sys::Storage> {
     leptos::web_sys::window()?.session_storage().ok().flatten()
 }
 
-/// The request this tab holds under `key`.
+/// What this tab holds under `key`.
 #[cfg(target_arch = "wasm32")]
-pub(super) fn held_under<T>(key: &str, read: impl FnOnce(&str) -> Option<T>) -> Held<T> {
-    let kept = storage().and_then(|storage| storage.get_item(key).ok().flatten());
-    held_in(kept.as_deref(), js_sys::Date::now(), read)
+pub(super) fn noted_under(key: &str) -> Option<String> {
+    storage()?.get_item(key).ok()?
+}
+
+/// On the server nothing is held.
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) const fn noted_under(_key: &str) -> Option<String> {
+    None
+}
+
+/// Keeps `value` for this tab under `key`, where the browser keeps anything.
+pub(super) fn note_under(key: &str, value: &str) {
+    #[cfg(target_arch = "wasm32")]
+    if let Some(storage) = storage() {
+        let _ = storage.set_item(key, value);
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    let _ = (key, value);
 }
 
 /// Forgets what this tab holds under `key`.
@@ -184,7 +199,7 @@ pub(super) fn forget_under(key: &str) {
 
 #[cfg(target_arch = "wasm32")]
 fn held() -> Held<Asked> {
-    held_under(REQUEST, read)
+    held_in(noted_under(REQUEST).as_deref(), js_sys::Date::now(), read)
 }
 
 /// On the server there is no request.

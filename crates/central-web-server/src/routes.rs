@@ -204,9 +204,23 @@ fn policy(https: bool, images: &str) -> String {
 pub const PERMISSIONS: &str = "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), \
      bluetooth=(), hid=(), midi=(), display-capture=()";
 
+/// The site tells nobody where a visitor comes from. One answer is another's to follow:
+/// Baylee's own page sends the browser to `/authorize-page`, which leads on to the
+/// visitor's language, and there the consent takes a request from that page's origin alone
+/// (`docs/page-sign-in.md`). A redirect's policy counts for the way on, so this one lets
+/// the origin the browser came with, and no more of the address, pass.
+fn referrer_policy(path: &str) -> &'static str {
+    if path == "/authorize-page" {
+        "origin"
+    } else {
+        "no-referrer"
+    }
+}
+
 async fn security(State(app): State<Arc<App>>, request: Request, next: Next) -> Response {
     let https = app.config.origin.starts_with("https://");
     let profile = account_page(request.uri().path());
+    let referrer = referrer_policy(request.uri().path());
     let mut response = next.run(request).await;
     let headers = response.headers_mut();
     let mut set = |name: &'static str, value: &str| {
@@ -225,7 +239,7 @@ async fn security(State(app): State<Arc<App>>, request: Request, next: Next) -> 
     set("permissions-policy", PERMISSIONS);
     set("cross-origin-opener-policy", "same-origin");
     set("cross-origin-resource-policy", "same-origin");
-    set("referrer-policy", "no-referrer");
+    set("referrer-policy", referrer);
     set("x-content-type-options", "nosniff");
     set("x-frame-options", "DENY");
     if https {

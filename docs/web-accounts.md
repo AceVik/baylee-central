@@ -895,8 +895,15 @@ referrer.
 key, so the page asks for the password every time, also of somebody signed in already.
 
 - `ts/boot.ts` takes the request out of the address before anything else runs and keeps it
-  for this tab, under a name of its own beside a gateway's request. A request is exactly
-  `key`, `challenge` and `state`; it lasts ten minutes.
+  for this tab, under a name of its own beside a gateway's request, with the origin the
+  browser came from and the mark in the query. A request is exactly `key`, `challenge` and
+  `state`; it lasts ten minutes. One that arrives by a move within the page, or while the
+  tab holds another, is kept only as the note that it came.
+- The island asks nothing for a request that did not come straight from the page, or whose
+  mark is not its own: it says that the request was changed and leads back to the page
+  ([why](page-sign-in.md#a-request-put-in-anothers-place)). The redirect from
+  `/authorize-page` to the visitor's language is the site's one answer with
+  `Referrer-Policy: origin`, since a redirect's policy counts for the way on.
 - The island `authorize_page.rs` asks Central which page it serves (`PageServed`) and
   shows that origin, never a word of the link. One card says what the page gets, what it
   never gets, when the sign-in ends and how to end it sooner, and holds the form.
@@ -904,6 +911,9 @@ key, so the page asks for the password every time, also of somebody signed in al
   (`pair::unlock`), and gives a session on this website too. The Worker seals the key to
   the page's; the seal's secret goes into the address the browser goes back to and never
   into a request.
+- Who was signed in on the website stays so. A session this page made only to ask ends
+  with the approval (`sign_out`), or by `Logout` when nothing comes of the request; that
+  it made one is noted for this tab, so that Central's terms may come between.
 - An approval that fails is taken back at once (`PageCancel`).
 - The account's security page shows the page session while there is one, with a button
   that ends it (`OwnerRequest::PageSession`, `EndPageSession`).
@@ -1012,6 +1022,12 @@ The privacy notice gains:
   document, recovery wrapper, sessions)
 - the per-address counters (memory only)
 - the third parties: none
+- since migration 000084, before Baylee's own page is turned on: what that page keeps in
+  the browser (the session, and the account's master key under two halves) and for how
+  long it opens anything (30 minutes without use, 12 hours in all); and with the page
+  session, at Central, 32 random bytes that belong to it and go with it. They are drawn at
+  random, say nothing of the key or the person, and are sealed under the service's secret
+  ([the page's sign-in](page-sign-in.md#what-the-browser-keeps))
 
 The CSP gains `'wasm-unsafe-eval'` in `script-src`.
 

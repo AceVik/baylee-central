@@ -1,15 +1,22 @@
 //! The consent to signing in Baylee's own page (`docs/page-sign-in.md`). The page sent
 //! this browser here with a public key, a challenge and a state in the address's
-//! fragment, which `boot.js` took out of the address before anything else ran. The
-//! person reads which page Central signs in, what it gets and for how long, and types
+//! fragment, which `boot.js` took out of the address before anything else ran. It is the
+//! page's request only if the browser came straight from the page Central names and the
+//! request is the one it left with: anybody who can set a tab's address could otherwise
+//! have their own approved in its place. The person reads which page Central signs in, what it gets and for how long, and types
 //! the password: here, where it belongs, and every time, since it opens the master key.
 //! The crypto Worker seals that key to the page's, and the browser goes back with a code
 //! and the seal's secret, which this website never sends to Central.
+//!
+//! Who was signed in on this website stays so. Whom this page signed in only to ask is
+//! signed out again, whatever comes of it.
 //!
 //! Where it goes is Central's word alone. The request names no page, because it cannot,
 //! and nothing of it is ever shown.
 
 use central_api::Token;
+#[cfg(any(target_arch = "wasm32", test))]
+use central_api::page::request_digest;
 use central_api::page::{IDLE_MINUTES, TOTAL_HOURS};
 use central_api::picture::hex;
 use central_api::terms::{TermsDocument, TermsSubject};
@@ -18,12 +25,13 @@ use leptos::prelude::*;
 use serde_json::json;
 
 use super::auth::{Problem, problem_text, terms_due};
-use super::authorize::{
-    Held, ending, failed, forget_under, leave, secure, settled, terms_card, working,
-};
 #[cfg(any(target_arch = "wasm32", test))]
-use super::authorize::{fields, hex64};
-use super::central::{Failure, call, valid_username};
+use super::authorize::{Held, fields, held_in, hex64};
+use super::authorize::{
+    ending, failed, forget_under, leave, note_under, noted_under, secure, settled, terms_card,
+    working,
+};
+use super::central::{Failure, call, sign_out, valid_username};
 use super::crypto::{Crypto, field_bytes};
 use super::{focus, session};
 use crate::words::{self, Lang};
@@ -57,6 +65,20 @@ fn read(fragment: &str) -> Option<Asked> {
     })
 }
 
+#[cfg(any(target_arch = "wasm32", test))]
+impl Asked {
+    /// The request's mark, as the page put it into the query.
+    fn mark(&self) -> Option<String> {
+        let bytes = |field: &[u8]| <[u8; 32]>::try_from(field).ok();
+        let state = Token::from_hex(&self.state).ok()?.to_secret_bytes();
+        Some(request_digest(
+            &bytes(&self.public_key)?,
+            &bytes(&self.challenge)?,
+            &state,
+        ))
+    }
+}
+
 /// Where the browser goes back to: Central's address, which must be the page it named, with
 /// the code, the seal's secret and the state in the fragment.
 fn back(
@@ -75,21 +97,94 @@ fn back(
     })
 }
 
+/// What this tab holds of a request.
+#[cfg_attr(
+    not(any(target_arch = "wasm32", test)),
+    expect(dead_code, reason = "read in the browser")
+)]
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Kept {
+    Nothing,
+    Broken,
+    /// Not the one the page left with: it came by a move within this page or over another
+    /// one, or its mark is not its own.
+    Changed,
+    /// The request, and the origin the browser came from with it.
+    Asked(Asked, String),
+}
+
+/// What `boot.js` kept, as it stands at `now` (milliseconds): the request as
+/// `{"at":…,"asked":"#…","from":"https://…","mark":"…"}`, or `{"at":…,"changed":true}`.
+#[cfg(any(target_arch = "wasm32", test))]
+fn kept_in(kept: Option<&str>, now: f64) -> Kept {
+    let note = kept.and_then(|kept| serde_json::from_str::<serde_json::Value>(kept).ok());
+    let said = |name| note.as_ref().and_then(|note| note.get(name));
+    if said("changed").is_some() {
+        return Kept::Changed;
+    }
+    let text = |name| {
+        said(name)
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or_default()
+    };
+    let asked = match held_in(kept, now, read) {
+        Held::Asked(asked) => asked,
+        Held::Nothing => return Kept::Nothing,
+        Held::Broken => return Kept::Broken,
+    };
+    if asked.mark().as_deref() != Some(text("mark")) {
+        return Kept::Changed;
+    }
+    Kept::Asked(asked, text("from").to_owned())
+}
+
 /// The request this tab holds.
 #[cfg(target_arch = "wasm32")]
-fn held() -> Held<Asked> {
-    super::authorize::held_under(REQUEST, read)
+fn kept() -> Kept {
+    kept_in(noted_under(REQUEST).as_deref(), js_sys::Date::now())
 }
 
 /// On the server there is no request.
 #[cfg(not(target_arch = "wasm32"))]
-const fn held() -> Held<Asked> {
-    Held::Nothing
+const fn kept() -> Kept {
+    Kept::Nothing
 }
 
 /// The request is answered, one way or the other.
 fn forget() {
     forget_under(REQUEST);
+}
+
+/// The key of the note that this page made the website's session itself, only to ask: the
+/// session's own mark (`session::login_stamp`), so that it says nothing of any other. It
+/// stands for this tab, since Central's terms may come between the sign-in and the answer.
+const MADE: &str = "baylee-authorize-page-made";
+
+/// Whether the website's session is one this page made.
+fn made_here() -> bool {
+    session::login_stamp().is_some_and(|stamp| noted_under(MADE) == Some(stamp))
+}
+
+/// Notes that this page made the website's session. Without storage for it, that session
+/// would stay: then the page does not go on.
+fn note_made() -> bool {
+    if let Some(stamp) = session::login_stamp() {
+        note_under(MADE, &stamp);
+    }
+    made_here()
+}
+
+/// The website's session is over: nothing of it stays in this browser.
+fn gone() {
+    session::forget();
+    forget_under(MADE);
+}
+
+/// Signs the website out, if this page signed it in.
+async fn sign_out_again() {
+    if made_here() && sign_out().await.is_ok() {
+        gone();
+    }
 }
 
 /// The question, with what Central says.
@@ -118,6 +213,9 @@ enum Step {
     /// The page was opened without a request.
     Nothing,
     Broken,
+    /// Not the request the page left with, or not from the page: nothing is asked for it.
+    /// The page to begin again from.
+    Changed(String),
     /// Central's own terms, before anything else, and the page to go back to.
     Terms(String, TermsDocument),
     Ask(Question),
@@ -129,14 +227,11 @@ enum Step {
 
 /// Where this tab's request stands.
 async fn stand() -> Step {
-    let asked = match held() {
-        Held::Asked(asked) => Some(asked),
-        Held::Nothing => None,
-        Held::Broken => {
-            forget();
-            return Step::Broken;
-        }
-    };
+    let kept = kept();
+    if kept == Kept::Broken {
+        forget();
+        return Step::Broken;
+    }
     let origin = match call(&Request::PageServed {}).await {
         Ok(Response::PageServed { origin }) if secure(&origin) => origin,
         Ok(Response::PageServed { .. }) => return Step::Failed(Problem::Failed),
@@ -146,8 +241,13 @@ async fn stand() -> Step {
         }
         Err(failure) => return Step::Failed(Problem::outside_sign_in(failure)),
     };
-    let Some(asked) = asked else {
-        return Step::Nothing;
+    let asked = match kept {
+        Kept::Asked(asked, from) if from == origin => asked,
+        Kept::Asked(..) | Kept::Changed => {
+            forget();
+            return Step::Changed(origin);
+        }
+        Kept::Nothing | Kept::Broken => return Step::Nothing,
     };
     // Signed in or not, the password is asked for: only it opens the master key.
     let mut username = String::new();
@@ -174,13 +274,15 @@ async fn stand() -> Step {
 }
 
 /// Seals the master key open in `crypto` to the page's key, under the code Central gave,
-/// and lets the page redeem it. Answers where the browser goes.
+/// and lets the page redeem it. With `sign_out` the website's session ends in the same
+/// step. Answers where the browser goes.
 async fn seal(
     crypto: &Crypto,
     question: &Question,
     secret: [u8; 32],
     code: &Token,
     expires_at: i64,
+    sign_out: bool,
 ) -> Result<String, Problem> {
     let sealed = crypto
         .ask(
@@ -199,12 +301,16 @@ async fn seal(
         code: super::pair::dup_token(code),
         sealed: part("sealed", 80)?,
         proof: part("proof", 32)?,
+        sign_out,
     })
     .await
     .map_err(Problem::outside_sign_in)?;
     let Response::PageApproved { return_to } = answer else {
         return Err(Problem::Failed);
     };
+    if sign_out {
+        gone();
+    }
     back(
         &question.origin,
         &return_to,
@@ -228,16 +334,25 @@ async fn approve(
     }
     // The question may have stood here for longer than its request is good for, or a link
     // may have brought another one into this tab.
-    match held() {
-        Held::Asked(asked) if asked == question.asked => {}
-        Held::Asked(_) => return Ok(stand().await),
-        Held::Nothing | Held::Broken => {
+    match kept() {
+        Kept::Asked(asked, from) if asked == question.asked && from == question.origin => {}
+        Kept::Asked(..) | Kept::Changed => return Ok(stand().await),
+        Kept::Nothing | Kept::Broken => {
             forget();
             return Ok(Step::Broken);
         }
     }
     let crypto = Crypto::start(worker).ok_or(Problem::Failed)?;
-    let secret = super::pair::unlock(&crypto, &name, password).await?;
+    // Only the person who was signed in here already stays so.
+    let before = session::login_stamp();
+    let stays = before.is_some() && name == question.username && !made_here();
+    let secret = super::pair::unlock(&crypto, &name, password).await;
+    if !stays && session::login_stamp() != before && !note_made() {
+        let _ = sign_out().await;
+        gone();
+        return Err(Problem::Failed);
+    }
+    let secret = secret?;
     let (code, expires_at) = match call(&Request::PageStart {
         public_key: question.asked.public_key.clone(),
         challenge: question.asked.challenge.clone(),
@@ -250,7 +365,7 @@ async fn approve(
         Err(Failure::Forbidden | Failure::Rejected) => return Ok(stand().await),
         Err(failure) => return Err(Problem::outside_sign_in(failure)),
     };
-    match seal(&crypto, question, secret, &code, expires_at).await {
+    match seal(&crypto, question, secret, &code, expires_at, !stays).await {
         Ok(address) => {
             forget();
             leave(&address);
@@ -289,6 +404,9 @@ fn question_card(
         busy.set(true);
         leptos::task::spawn_local(async move {
             let done = approve(&worker, &asked, &typed, secret).await;
+            if done.is_err() {
+                sign_out_again().await;
+            }
             busy.set(false);
             match done {
                 Ok(next) => step.set(next),
@@ -370,6 +488,7 @@ fn over(lang: Lang, step: &Step) -> AnyView {
     let (title, said) = match step {
         Step::Off => (words::authorize_off_title(lang), words::page_off(lang)),
         Step::Nothing => (words::authorize_none_title(lang), words::page_none(lang)),
+        Step::Changed(_) => (words::page_changed_title(lang), words::page_changed(lang)),
         Step::Cancelled(_) => (
             words::authorize_cancelled_title(lang),
             words::authorize_cancelled(lang),
@@ -377,7 +496,7 @@ fn over(lang: Lang, step: &Step) -> AnyView {
         _ => (words::authorize_bad_title(lang), words::authorize_bad(lang)),
     };
     let more = match step {
-        Step::Cancelled(origin) => Some(
+        Step::Cancelled(origin) | Step::Changed(origin) => Some(
             view! {
                 <div class="step-actions">
                     <a class="button quiet" rel="noreferrer" href=format!("{origin}/")>{words::page_back(lang)}</a>
@@ -403,7 +522,10 @@ pub fn AuthorizePage(lang: Lang, worker: String) -> impl IntoView {
         // Another tab signed in or out: the form starts with whoever is signed in now.
         session::on_change(move || {
             if !busy.get_untracked()
-                && !matches!(step.get_untracked(), Step::Going | Step::Cancelled(_))
+                && !matches!(
+                    step.get_untracked(),
+                    Step::Going | Step::Cancelled(_) | Step::Changed(_)
+                )
             {
                 step.set(Step::Loading);
                 load();
@@ -411,7 +533,21 @@ pub fn AuthorizePage(lang: Lang, worker: String) -> impl IntoView {
         });
     });
     Effect::new(move |shown: Option<()>| {
-        step.track();
+        // Whatever ends here without the game being signed in ends the website's session
+        // too, if it was made for this alone.
+        if step.with(|step| {
+            matches!(
+                step,
+                Step::Off
+                    | Step::Nothing
+                    | Step::Broken
+                    | Step::Changed(_)
+                    | Step::Cancelled(_)
+                    | Step::Failed(_)
+            )
+        }) {
+            leptos::task::spawn_local(sign_out_again());
+        }
         if shown.is_some() {
             focus::after_render("#authorize-steps [data-step-focus]");
         }
@@ -454,7 +590,9 @@ pub fn AuthorizePage(lang: Lang, worker: String) -> impl IntoView {
             ),
             Step::Ask(question) => question_card(lang, step, busy, worker.clone(), question),
             Step::Failed(problem) => failed(lang, *problem, again),
-            Step::Off | Step::Nothing | Step::Broken | Step::Cancelled(_) => over(lang, &now),
+            Step::Off | Step::Nothing | Step::Broken | Step::Changed(_) | Step::Cancelled(_) => {
+                over(lang, &now)
+            }
         }
     };
     view! { <div id="authorize-steps" class="steps">{steps}</div> }
@@ -462,7 +600,6 @@ pub fn AuthorizePage(lang: Lang, worker: String) -> impl IntoView {
 
 #[cfg(test)]
 mod tests {
-    use super::super::authorize::held_in;
     use super::*;
 
     const PAGE: &str = "https://play.baylee.app";
@@ -540,23 +677,68 @@ mod tests {
         assert!(to("http://127.0.0.1:4173", "http://127.0.0.1:4173/").is_some());
     }
 
+    /// The mark of [`fragment`], as `central_api::page::request_digest` makes it.
+    fn mark() -> String {
+        request_digest(&[0x11; 32], &[0x22; 32], &[0x33; 32])
+    }
+
     #[test]
     fn a_request_is_kept_for_ten_minutes() {
-        let kept = json!({ "at": 1_000.0, "asked": fragment() }).to_string();
+        let kept =
+            json!({ "at": 1_000.0, "asked": fragment(), "from": PAGE, "mark": mark() }).to_string();
         let asked = read(&fragment()).unwrap();
-        assert_eq!(held_in(None, 0.0, read), Held::Nothing);
+        assert_eq!(kept_in(None, 0.0), Kept::Nothing);
         assert_eq!(
-            held_in(Some(&kept), 600_000.0, read),
-            Held::Asked(asked.clone())
+            kept_in(Some(&kept), 600_000.0),
+            Kept::Asked(asked, PAGE.to_owned())
         );
-        assert_eq!(held_in(Some(&kept), 601_001.0, read), Held::Broken);
+        assert_eq!(kept_in(Some(&kept), 601_001.0), Kept::Broken);
+        assert_eq!(kept_in(Some("{"), 1_000.0), Kept::Broken);
         // One kept for a gateway's sign-in is none for this page.
         let other = format!(
             "#gateway=https://gateway.example&challenge={}&state={}",
             digits('1'),
             digits('2')
         );
-        let kept = json!({ "at": 1_000.0, "asked": other }).to_string();
-        assert_eq!(held_in(Some(&kept), 1_000.0, read), Held::Broken);
+        let kept =
+            json!({ "at": 1_000.0, "asked": other, "from": PAGE, "mark": mark() }).to_string();
+        assert_eq!(kept_in(Some(&kept), 1_000.0), Kept::Broken);
+    }
+
+    /// The fragment can be changed in an open page without a word to it; the query, where
+    /// the mark stands, cannot.
+    #[test]
+    fn a_request_without_its_own_mark_was_changed() {
+        let at = |asked: &str, mark: serde_json::Value| {
+            let kept = json!({ "at": 1_000.0, "asked": asked, "from": PAGE, "mark": mark });
+            kept_in(Some(&kept.to_string()), 1_000.0)
+        };
+        assert!(matches!(at(&fragment(), json!(mark())), Kept::Asked(..)));
+        for field in ['1', '2', '3'] {
+            let other = fragment().replace(&digits(field), &digits('4'));
+            assert!(read(&other).is_some());
+            assert_eq!(at(&other, json!(mark())), Kept::Changed, "{field}");
+        }
+        for mark in [
+            json!(""),
+            json!(mark().to_uppercase()),
+            json!(&mark()[1..]),
+            json!(null),
+            json!(7),
+        ] {
+            assert_eq!(at(&fragment(), mark.clone()), Kept::Changed, "{mark}");
+        }
+        let kept = json!({ "at": 1_000.0, "asked": fragment(), "from": PAGE }).to_string();
+        assert_eq!(kept_in(Some(&kept), 1_000.0), Kept::Changed);
+        // What `boot.js` keeps of one that came by a move within the page.
+        let kept = json!({ "at": 1_000.0, "changed": true }).to_string();
+        assert_eq!(kept_in(Some(&kept), 1_000.0), Kept::Changed);
+        // From where it came is compared with Central's word, and kept as it was said.
+        let kept = json!({ "at": 1_000.0, "asked": fragment(), "mark": mark() }).to_string();
+        let asked = read(&fragment()).unwrap();
+        assert_eq!(
+            kept_in(Some(&kept), 1_000.0),
+            Kept::Asked(asked, String::new())
+        );
     }
 }

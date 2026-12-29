@@ -1578,6 +1578,17 @@ async fn the_consent_to_signing_in_baylee_s_page_is_a_page_listed_nowhere() {
     assert_eq!(status, StatusCode::FOUND);
     // without a fragment of its own, so the browser keeps the request's
     assert_eq!(headers["location"], "/de/authorize-page");
+    // the request's mark goes along, and where the browser came from
+    let mark = "0f".repeat(32);
+    let marked = format!("/authorize-page?request={mark}");
+    let (_, headers, _) = get(&app, &marked, &[("accept-language", "de")]).await;
+    assert_eq!(
+        headers["location"],
+        format!("/de/authorize-page?request={mark}")
+    );
+    assert_eq!(headers["referrer-policy"], "origin");
+    let (_, headers, _) = get(&app, "/authorize", &[]).await;
+    assert_eq!(headers["referrer-policy"], "no-referrer");
     for lang in Lang::ALL {
         let (status, headers, html) =
             get(&app, &format!("/{}/authorize-page", lang.code()), &[]).await;
