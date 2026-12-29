@@ -10231,11 +10231,13 @@ came of it:
   website's service worker leaves `/authorize-page` to the network.
 - *Cookies in a socket's handshake.* The page listener refused them as it does with a
   request. A browser adds them unasked, a neighbour's of the same site too, so any such
-  cookie would have taken push and ranked away. They are dropped unread there.
+  cookie would have taken push and ranked away. They are dropped unread there. Tried with
+  handshakes of the tests' own over the real listener, not yet with a browser's.
 
 Each check was taken out once to see its test fail: the referrer's origin, the digest,
-the start script's rule, the sign-out with the approval, the end of a session's half, and
-the spending of a foreign code.
+the start script's rule, the website's sign-out (asked for with the approval, done by the
+store, and after every other ending), that whoever was signed in stays so, the end of a
+session's half, and the spending of a foreign code.
 
 Tests: the store against PostgreSQL 18 (every refusal, races of two redeems, the
 limits, revocation), the client library over the three real listeners
