@@ -641,8 +641,25 @@ affected bigint arithmetic has moved.
   comment. No code that runs has changed.
 
 Neither changes an encoding, a scalar or a point, and OPAQUE's compatibility
-vectors pass as before. The files of `crates/central-crypto` are unchanged, and
-so is their fingerprint `64f5d3b1…`. RustSec still names only `>= 5.1.0` as
+vectors pass as before. This step leaves the files of `crates/central-crypto`
+and their fingerprint as they are. RustSec still names only `>= 5.1.0` as
 fixed (rustsec/advisory-db#3838 is open), so RUSTSEC-2026-0620 stays ignored,
 now for that reason alone. This is the implementing agent's review of the
 sources' differences, not an independent audit.
+
+## Two pins of the reviewed crate, 29 December 2026
+
+`crates/central-crypto/Cargo.toml` moves two exact pins and nothing else in the
+crate changes: no source file, no feature, no test. So the fingerprint changes
+and the reviewed code does not.
+
+| Package | What its difference does | Why it is harmless |
+| --- | --- | --- |
+| `thiserror` 2.0.21 → 2.0.27 | The macro reads the text of an `#[error("…")]` more exactly: ranges and `:` inside it, names that are not ASCII, `}` as a fill character. `thiserror-impl` takes `unicode-ident`, already in the graph. | It runs at compile time and writes the text of error messages. It sees no key and has no path to `elliptic-curve` or `crypto-bigint`. |
+| `rand_chacha` 0.10.0 → 0.10.1 | `get_word_pos` wraps at the end of the counter. | A dev-dependency: the tests' seeded generator. No build that ships takes it, and nothing here asks for the position. |
+
+The graph check is unchanged and passes. The whole-crate SHA-256,
+computed by a separate implementation of the same algorithm that reproduces
+`5b12c573…` before the change, is
+`877a4d0967a3654a1943736a906554ddaa26a646eaa2967316429f8188893067`. This is the
+implementing agent's review, not an independent audit.

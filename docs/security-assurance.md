@@ -10270,7 +10270,8 @@ newest stable release, the second `ureq` at 3.5.2.
 Implementation pass: `cargo update --precise` for each package and nothing
 else, one group a commit, each building; `AWS_LC_SYS_USE_SYSTEM=0`, forced, in
 `.cargo/config.toml`; the two curve versions in `crypto-scope`'s graph, which
-refuses every other one as before; three exceptions for duplicates removed, one
+refuses every other one as before; two pins in the reviewed crate's manifest
+(`thiserror`, `rand_chacha`) with its fingerprint computed again; three exceptions for duplicates removed, one
 added for an exact version. Cargo's own choice of an older `windows-sys` for
 two packages was put back by hand. No server code had to change.
 

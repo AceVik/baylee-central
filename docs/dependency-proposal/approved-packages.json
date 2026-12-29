@@ -390,7 +390,7 @@
     "rand@0.10.5",
     "rand@0.8.8",
     "rand@0.9.5",
-    "rand_chacha@0.10.0",
+    "rand_chacha@0.10.1",
     "rand_chacha@0.3.1",
     "rand_chacha@0.9.0",
     "rand_core@0.10.1",
@@ -502,9 +502,9 @@
     "synstructure@0.14.0",
     "tachys@0.3.0-rc2",
     "thiserror-impl@1.0.69",
-    "thiserror-impl@2.0.21",
+    "thiserror-impl@2.0.27",
     "thiserror@1.0.69",
-    "thiserror@2.0.21",
+    "thiserror@2.0.27",
     "thread_local@1.1.10",
     "throw_error@0.4.0-rc2",
     "time-core@0.1.9",
@@ -1808,11 +1808,11 @@
       "default",
       "proc-macro"
     ],
-    "thiserror@2.0.21": [
+    "thiserror@2.0.27": [
       "std",
       "default"
     ],
-    "thiserror-impl@2.0.21": [],
+    "thiserror-impl@2.0.27": [],
     "thread_local@1.1.10": [],
     "time@0.3.55": [
       "alloc",
@@ -2123,7 +2123,7 @@
       "alloc",
       "std"
     ],
-    "rand_chacha@0.10.0": [
+    "rand_chacha@0.10.1": [
       "std"
     ],
     "smallvec@1.16.4": [
@@ -3614,8 +3614,11 @@
         "prettyplease@0.3.2 in place of prettyplease@0.2.37 and prettyplease@0.3.0",
         "proc-macro2@1.0.113 in place of proc-macro2@1.0.107",
         "pxfm@0.2.5 in place of pxfm@0.2.2",
+        "rand_chacha@0.10.1 in place of rand_chacha@0.10.0",
         "sirocco@0.4.3, lock file only",
         "syn@3.0.12 in place of syn@3.0.10",
+        "thiserror@2.0.27 in place of thiserror@2.0.21",
+        "thiserror-impl@2.0.27 in place of thiserror-impl@2.0.21",
         "tokio@1.55.1 in place of tokio@1.54.2",
         "wasm-bindgen@0.2.131 in place of wasm-bindgen@0.2.130",
         "wasm-bindgen-futures@0.4.81 in place of wasm-bindgen-futures@0.4.80",
