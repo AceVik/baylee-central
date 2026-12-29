@@ -164,7 +164,7 @@ pub(super) async fn pair(db: &DatabaseTransaction, ticket: &QueryResult) -> Resu
         return Ok(());
     };
     let administration = HeldAdministration::hold(db, [mine.id, other]).await?;
-    let Some(allocation) = super::host::allocate(db, replicated).await? else {
+    let Some(allocation) = super::host::allocate(db, replicated, [mine.id, other]).await? else {
         return Ok(());
     };
     let (mine_locked, other_locked) = if mine.id < other {

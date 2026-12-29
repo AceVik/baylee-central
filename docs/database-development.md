@@ -56,9 +56,10 @@ cargo xtask gate
 cargo xtask postgres
 ```
 
-The native HTTP and store suites run separately against the same owned fixture,
-each with a five-minute deadline and an explicit check that its expected test ran.
-Both must pass; a completed first suite cannot consume the second suite's deadline.
+The native HTTP suite, the store's and the two of the replicated ranked matches run
+separately against the same owned fixture, each with a five-minute deadline and an
+explicit check that its expected test ran. All must pass; a completed suite cannot
+consume the deadline of the next.
 
 ([xtask](xtask.md)). The latter creates a fresh pinned official PostgreSQL image with ephemeral data,
 a loopback-only random published port, memory/CPU/process limits and random

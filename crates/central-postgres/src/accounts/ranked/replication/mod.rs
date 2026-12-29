@@ -1,11 +1,14 @@
 //! Every player intent is independently authenticated at Central. Both verified executors
-//! certify exactly the same immutable prefix before another input or a score may commit.
+//! certify exactly the same immutable prefix before another input or a score may commit,
+//! except while Central has a match on the one host that is left (`alone`).
 use super::{
     Error, api, column, elsewhere, host, host::Host, privacy, queue, statement, unavailable,
 };
+use alone::{ALONE, FIRST_WAITS, STRETCH};
 use api::replica as rpc;
 use sea_orm::{ConnectionTrait, DatabaseTransaction, QueryResult, prelude::Uuid};
 
+mod alone;
 mod clock;
 mod evidence;
 mod journal;
@@ -14,6 +17,7 @@ mod relay;
 pub(super) mod routing;
 mod seat;
 mod service;
+mod stops;
 
 pub(super) use seat::{seat, seat_status};
 pub(super) use service::{handle, legacy};
@@ -24,6 +28,7 @@ const MATCH: &str = "m.id,m.account_a,m.account_b,m.commitment_a,m.commitment_b,
  r.state_digest,r.evidence,r.initial_evidence,r.opening_chain,r.journal_bytes,
  r.primary_until>clock_timestamp() AS primary_live,
  COALESCE(r.standby_until>clock_timestamp(),false) AS standby_live,
+ COALESCE(abs(extract(epoch FROM r.primary_until-r.standby_until))<=3,false) AS together,
  COALESCE(r.retire_at>clock_timestamp(),false) AS readable,
  COALESCE(r.paused_until<=clock_timestamp(),false) AS recovery_expired,
  m.lease_until<=clock_timestamp() AS match_expired
@@ -43,9 +48,15 @@ const SECOND_WAITS: &str = "(r.standby_until>clock_timestamp() OR (r.phase='paus
 /// attached engine of exactly that build, and without them its lease ends.
 /// One that has not voted must offer the build. The game alone is no such
 /// sign: a host that awaits consent pulses before it has an engine, and could
-/// hold a place that it cannot fill.
-pub(in crate::accounts) const KEEPS_PLACE: &str = "(h.compatibility=r.compatibility OR EXISTS
- (SELECT 1 FROM central_identity.ranked_witnesses w WHERE w.match_id=r.match_id AND w.host_id=h.host_id))";
+/// hold a place that it cannot fill. A host that has stopped the match too often
+/// may not act for it at all, whatever it offers (`stops`).
+pub(in crate::accounts) const KEEPS_PLACE: &str = concat!(
+    "((h.compatibility=r.compatibility OR EXISTS
+ (SELECT 1 FROM central_identity.ranked_witnesses w WHERE w.match_id=r.match_id AND w.host_id=h.host_id))
+ AND ",
+    stops::welcome!(),
+    ")"
+);
 
 async fn exists(db: &DatabaseTransaction, sql: &str, id: Uuid) -> Result<bool, Error> {
     Ok(db
@@ -74,7 +85,10 @@ pub(super) async fn lock_match(db: &DatabaseTransaction, id: Uuid) -> Result<Que
     {
         return Err(Error::Rejected);
     }
-    let row = format!("SELECT COALESCE({SECOND_WAITS},false) AS standby_waits,{MATCH}");
+    let row = format!(
+        "SELECT COALESCE({SECOND_WAITS},false) AS standby_waits,{FIRST_WAITS} AS primary_waits,
+         {ALONE} AS alone,{STRETCH} AS stretch,{MATCH}"
+    );
     db.query_one_raw(statement(&row, vec![id.into()]))
         .await
         .map_err(unavailable)?

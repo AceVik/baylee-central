@@ -10,6 +10,7 @@ use central_crypto::{
 };
 use central_postgres::{AccountStore, Credential};
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement};
+use std::pin::Pin;
 
 mod admin;
 mod admin_countries;
@@ -52,6 +53,13 @@ mod social;
 mod terms;
 mod tower_awards;
 mod web_play;
+
+/// Makes one part of the suite on the heap. Unoptimised, a caller keeps room in
+/// its own frame for every future it awaits, and the whole suite is one future
+/// on a test thread of two megabytes. Here only a pointer is left to it.
+fn apart<F: Future<Output = ()>>(part: impl FnOnce() -> F) -> Pin<Box<F>> {
+    Box::pin(part())
+}
 
 fn context(identity: Identity) -> Context {
     Context::new(
@@ -141,6 +149,26 @@ pub(crate) async fn ai_only(operator: &DatabaseConnection) {
     store.close().await.unwrap();
 }
 
+/// Replicated ranked matches alone, over the deployed grants.
+pub(crate) async fn replicated_matches(operator: &DatabaseConnection) {
+    replicas_only(operator, ranked::replicas::Part::TwoHosts).await;
+}
+
+/// Those that go on with one of their two hosts.
+pub(crate) async fn one_host_left(operator: &DatabaseConnection) {
+    replicas_only(operator, ranked::replicas::Part::OneHostLeft).await;
+}
+
+async fn replicas_only(operator: &DatabaseConnection, part: ranked::replicas::Part) {
+    grant(operator).await;
+    let store =
+        AccountStore::connect_dev(config("central_runtime", "CENTRAL_TEST_RUNTIME_PASSWORD"))
+            .await
+            .unwrap();
+    ranked::replicated(&store, operator, &ServerKeys::generate(), part).await;
+    store.close().await.unwrap();
+}
+
 /// What an administrator reads and orders alone, over the deployed grants.
 pub(crate) async fn administration_only(operator: &DatabaseConnection) {
     grant(operator).await;
@@ -165,8 +193,8 @@ pub(crate) async fn web_play_only(operator: &DatabaseConnection) {
 
 /// The two ways to play in a browser: at a gateway, and in Baylee's own page.
 async fn browsers(store: &AccountStore, operator: &DatabaseConnection, keys: &ServerKeys) {
-    web_play::run(store, operator, keys).await;
-    page::run(store, operator, keys).await;
+    apart(|| web_play::run(store, operator, keys)).await;
+    apart(|| page::run(store, operator, keys)).await;
 }
 
 /// Signing in from Baylee's own page alone, over the deployed grants.
@@ -268,46 +296,46 @@ pub(crate) async fn run(operator: &DatabaseConnection) {
         first.account
     );
     assert!(store.discover("nobody").await.unwrap().is_none());
-    mcp_account::run(&store, operator, first, second, &alice).await;
+    apart(|| mcp_account::run(&store, operator, first, second, &alice)).await;
     sessions(&store, &alice, &bob).await;
     expiry_and_revision(&store, operator, &keys, first).await;
-    ranked::run(&store, operator, &keys).await;
-    advent::run(&store, operator, &keys).await;
-    gateways::run(&store, operator, &keys).await;
-    single_session::run(&store, &keys).await;
-    revocation_race::run(&store, operator, &keys).await;
-    objects::run(&store, operator, &keys).await;
-    migration::run(&store, operator, &keys).await;
-    terms::run(&store, operator, &keys).await;
-    kinds::run(&store, operator, &keys).await;
-    registration::run(&store, operator, &keys).await;
-    register::run(&store, operator, &keys).await;
-    renewal::run(&store, operator, &keys).await;
-    recovery::run(&store, operator, &keys).await;
-    profiles::run(&store, operator, &keys).await;
-    password::run(&store, operator, &keys).await;
-    assistant::run(&store, operator, &keys).await;
-    administration(&store, operator, &keys).await;
-    reset::run(&store, operator, &keys).await;
-    deletion::run(&store, operator, &keys).await;
-    erasure::run(&store, operator, &keys).await;
-    pairing::run(&store, operator, &keys).await;
-    browsers(&store, operator, &keys).await;
-    reports::run(&store, operator, &keys).await;
-    chat::run(&store, operator, &keys).await;
-    social::run(&store, operator, &keys).await;
-    live::run(&store, operator, &keys).await;
-    notifications::run(&store, operator, &keys).await;
-    email::run(&store, operator, &keys).await;
-    pictures::run(&store, operator, &keys).await;
-    challenges::run(&store, operator, &keys).await;
-    tower_awards::run(&store, operator, &keys).await;
-    races::run(&store, operator, &keys).await;
-    donations::run(&store, operator).await;
+    apart(|| ranked::run(&store, operator, &keys)).await;
+    apart(|| advent::run(&store, operator, &keys)).await;
+    apart(|| gateways::run(&store, operator, &keys)).await;
+    apart(|| single_session::run(&store, &keys)).await;
+    apart(|| revocation_race::run(&store, operator, &keys)).await;
+    apart(|| objects::run(&store, operator, &keys)).await;
+    apart(|| migration::run(&store, operator, &keys)).await;
+    apart(|| terms::run(&store, operator, &keys)).await;
+    apart(|| kinds::run(&store, operator, &keys)).await;
+    apart(|| registration::run(&store, operator, &keys)).await;
+    apart(|| register::run(&store, operator, &keys)).await;
+    apart(|| renewal::run(&store, operator, &keys)).await;
+    apart(|| recovery::run(&store, operator, &keys)).await;
+    apart(|| profiles::run(&store, operator, &keys)).await;
+    apart(|| password::run(&store, operator, &keys)).await;
+    apart(|| assistant::run(&store, operator, &keys)).await;
+    apart(|| administration(&store, operator, &keys)).await;
+    apart(|| reset::run(&store, operator, &keys)).await;
+    apart(|| deletion::run(&store, operator, &keys)).await;
+    apart(|| erasure::run(&store, operator, &keys)).await;
+    apart(|| pairing::run(&store, operator, &keys)).await;
+    apart(|| browsers(&store, operator, &keys)).await;
+    apart(|| reports::run(&store, operator, &keys)).await;
+    apart(|| chat::run(&store, operator, &keys)).await;
+    apart(|| social::run(&store, operator, &keys)).await;
+    apart(|| live::run(&store, operator, &keys)).await;
+    apart(|| notifications::run(&store, operator, &keys)).await;
+    apart(|| email::run(&store, operator, &keys)).await;
+    apart(|| pictures::run(&store, operator, &keys)).await;
+    apart(|| challenges::run(&store, operator, &keys)).await;
+    apart(|| tower_awards::run(&store, operator, &keys)).await;
+    apart(|| races::run(&store, operator, &keys)).await;
+    apart(|| donations::run(&store, operator)).await;
     // Last: its sweep deletes every unenrolled legacy reservation.
-    legacy_store::run(&store, operator, &keys).await;
+    apart(|| legacy_store::run(&store, operator, &keys)).await;
     // After all: it moves every gateway's revocation stream.
-    erasure::step(&store, operator, &keys).await;
+    apart(|| erasure::step(&store, operator, &keys)).await;
     store.close().await.unwrap();
 }
 

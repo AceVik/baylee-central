@@ -45,8 +45,8 @@ async fn inspect(table: &Table<'_>, node: &Node, matched: api::Id, role: r::Role
     work
 }
 
-async fn claim(table: &Table<'_>, work: &r::Work, leader: &Node, seats: [&Token; 2], key: u8) {
-    let sid = |index| super::super::id(key + index);
+async fn claim(table: &Table<'_>, work: &r::Work, leader: &Node, seats: [&Token; 2], key: u16) {
+    let sid = |index| super::id(key + index);
     let mut proofs = Vec::new();
     for (i, seat) in seats.iter().enumerate() {
         let capability = table
@@ -56,7 +56,7 @@ async fn claim(table: &Table<'_>, work: &r::Work, leader: &Node, seats: [&Token;
                 &[leader.origin],
                 true,
                 central_api::wire::GatewayPurpose::Ranked,
-                sid(u8::try_from(i + 3).unwrap()),
+                sid(u16::try_from(i + 3).unwrap()),
                 Some(work.fence),
             )
             .await
@@ -172,7 +172,7 @@ async fn setup(
 }
 
 impl<'a> Game<'a> {
-    pub(super) async fn open(table: &'a Table<'_>, key: u8) -> Self {
+    pub(super) async fn open(table: &'a Table<'_>, key: u16) -> Self {
         let assigned = table.start_pair(key).await;
         let matched = assigned.match_id;
         let leader = table.host(assigned.host_id);
@@ -216,7 +216,7 @@ impl<'a> Game<'a> {
             [first, second]
         };
         claim(table, &work, leader, seats, key).await;
-        let engine = super::super::id(key + 2);
+        let engine = super::id(key + 2);
         let opening = setup(table, leader, witness, &work, engine, assigned.seat).await;
         super::participants::started(table, matched, assigned.seat).await;
         let live = Self {
@@ -231,7 +231,7 @@ impl<'a> Game<'a> {
         live
     }
 
-    async fn certify_opening(&self, table: &Table<'_>, key: u8) {
+    async fn certify_opening(&self, table: &Table<'_>, key: u16) {
         let fence = self.fence;
         let report = attestation(fence, self.opening, 5, None);
         self.leader.host(table.store, report.clone()).await.unwrap();
@@ -242,7 +242,7 @@ impl<'a> Game<'a> {
             (status.phase, status.head),
             (r::Phase::Playing, self.opening)
         );
-        let early = self.submit(super::super::id(key + 2), &[0x13]);
+        let early = self.submit(super::id(key + 2), &[0x13]);
         let r::SeatResponse::Status { status } = table.seat(self.seats[0], early).await.unwrap()
         else {
             panic!("admission is still pending")

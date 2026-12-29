@@ -37,9 +37,10 @@ and restricted importers. It includes migration rollback, calendar and
 Bughunter grants, ranked participation and casual presentation. The
 full PostgreSQL gate continues to run these checks and the SDK suites.
 
-`cargo xtask postgres --store-only` reruns the store/migration suite without
-repeating an already successful SDK transport suite. The default still requires
-both. `cargo xtask postgres --tower-only` runs the expedition authority regression
+`cargo xtask postgres --store-only` reruns the store's three suites, two for the
+replicated ranked matches (`--replicas-only`) and one for everything else, without
+repeating an already successful SDK transport suite. The default still requires all of them.
+`cargo xtask postgres --tower-only` runs the expedition authority regression
 against the same owned PostgreSQL 18 fixture and cleanup checks, omitting the
 unrelated account/HTTP suites. It is a focused development check, not a replacement
 for the full `postgres` release gate, which also includes the expedition tests.
@@ -68,6 +69,11 @@ listeners.
 ([ai-players.md](ai-players.md)): their life, runner tokens, the operator's
 plans, decks and the draw, ratings set by hand and the carousel. The full
 command and `--store-only` include them.
+
+`cargo xtask postgres --replicas-only` runs the replicated ranked matches alone
+([ranked.md](ranked.md#replicated-games)): the choice of hosts, votes, recovery,
+hosts that come back and, as a suite of its own, matches that go on with one. The
+full command and `--store-only` include them.
 
 `cargo xtask postgres --administration-only` runs what an administrator reads and
 orders alone ([administration.md](administration.md)): roles and accounts, games,

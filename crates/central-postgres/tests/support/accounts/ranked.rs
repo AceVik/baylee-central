@@ -1,5 +1,7 @@
 //! Two real sessions and a registered game host traverse the same store calls as native ranked.
-use super::{AccountStore, DatabaseConnection, Error, Identity, ServerKeys, Token, enroll, login};
+use super::{
+    AccountStore, DatabaseConnection, Error, Identity, ServerKeys, Token, apart, enroll, login,
+};
 use central_api::{
     gateway::GatewayMetadata,
     ranked::{self as api, Format, HostRequest, HostResponse, Outcome, QueueState, Request},
@@ -22,7 +24,7 @@ mod grants;
 mod history;
 mod lift;
 mod played;
-mod replicas;
+pub(super) mod replicas;
 mod rerank;
 mod scoring;
 
@@ -352,41 +354,44 @@ pub(super) async fn run(store: &AccountStore, db: &DatabaseConnection, keys: &Se
     );
     store.close_legacy("ranked-fixture-one", a).await.unwrap();
     store.close_legacy("ranked-fixture-two", b).await.unwrap();
-    boards::own_placements(store, &alice, a.account).await;
+    apart(|| boards::own_placements(store, &alice, a.account)).await;
     let (host, credential, denied) = setup_gateway(store, db, &alice).await;
-    admission(store, &alice, &bob).await;
-    available(store, db, &credential, &alice, &bob).await;
-    administers::run(store, db, keys, &credential).await;
-    game(
-        store,
-        db,
-        &credential,
-        &denied,
-        [a.account, b.account],
-        [&alice, &bob],
-    )
+    apart(|| admission(store, &alice, &bob)).await;
+    apart(|| available(store, db, &credential, &alice, &bob)).await;
+    apart(|| administers::run(store, db, keys, &credential)).await;
+    apart(|| {
+        game(
+            store,
+            db,
+            &credential,
+            &denied,
+            [a.account, b.account],
+            [&alice, &bob],
+        )
+    })
     .await;
-    elsewhere::run(store, db, keys, &credential).await;
-    expiry(store, db, host, &credential, &alice, &bob).await;
-    scoring::run(
-        store,
-        db,
-        [(a.account, &alice), (b.account, &bob)],
-        host,
-        &credential,
-        ORIGIN,
-    )
+    apart(|| elsewhere::run(store, db, keys, &credential)).await;
+    apart(|| expiry(store, db, host, &credential, &alice, &bob)).await;
+    apart(|| {
+        scoring::run(
+            store,
+            db,
+            [(a.account, &alice), (b.account, &bob)],
+            host,
+            &credential,
+            ORIGIN,
+        )
+    })
     .await;
     store
         .ranked_host(Registered(&credential), HostRequest::Ready { capacity: 0 })
         .await
         .unwrap();
-    replicas::run(store, db, keys, [(a.account, &alice), (b.account, &bob)]).await;
-    boards::run(store, db).await;
-    export::run(store, db, keys).await;
-    played::run(store, db, keys, host, &credential).await;
-    history::run(store, db, keys).await;
-    super::admin_sums::waits_are_kept(db, "people", 2).await;
+    apart(|| boards::run(store, db)).await;
+    apart(|| export::run(store, db, keys)).await;
+    apart(|| played::run(store, db, keys, host, &credential)).await;
+    apart(|| history::run(store, db, keys)).await;
+    apart(|| super::admin_sums::waits_are_kept(db, "people", 2)).await;
     // Removing our two fixture accounts also removes the gateway owned by the first,
     // its approval and every account-scoped ticket. Other suites share this instance.
     db.execute_raw(Statement::from_sql_and_values(
@@ -777,6 +782,43 @@ async fn expiry(
         queue(store, alice, Request::Status).await.unwrap(),
         QueueState::Idle
     );
+}
+
+/// Replicated matches, between two accounts of their own
+/// (`cargo xtask postgres --replicas-only`).
+pub(super) async fn replicated(
+    store: &AccountStore,
+    db: &DatabaseConnection,
+    keys: &ServerKeys,
+    part: replicas::Part,
+) {
+    let mut seats = Vec::new();
+    for (login_name, handle) in [
+        ("ranked-fixture-one", "rankedone"),
+        ("ranked-fixture-two", "rankedtwo"),
+    ] {
+        let account = enroll(store, keys, login_name, handle).await;
+        let token = login(store, keys, account).await;
+        store.confirm_restore(&token, 1).await.unwrap();
+        store.close_legacy(login_name, account).await.unwrap();
+        seats.push((account.account, token));
+    }
+    let (_, credential, _) = setup_gateway(store, db, &seats[0].1).await;
+    admission(store, &seats[0].1, &seats[1].1).await;
+    store
+        .ranked_host(Registered(&credential), HostRequest::Ready { capacity: 0 })
+        .await
+        .unwrap();
+    let seats = [(seats[0].0, &seats[0].1), (seats[1].0, &seats[1].1)];
+    replicas::run(store, db, keys, seats, part).await;
+    // The next suite over this database has the same names and origins.
+    db.execute_raw(Statement::from_sql_and_values(
+        DbBackend::Postgres,
+        "DELETE FROM central_identity.accounts WHERE id IN ($1,$2)",
+        seats.map(|(account, _)| Uuid::from_bytes(account).into()),
+    ))
+    .await
+    .unwrap();
 }
 
 /// The AI players alone (`cargo xtask postgres --ai-only`).

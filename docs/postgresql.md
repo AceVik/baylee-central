@@ -813,3 +813,35 @@ event.
   `DROP TABLE central_identity.ranked_bars;` and
   `DELETE FROM public.seaql_migrations WHERE version =
   'm20261229_000085_ranked_bars';`.
+
+## A match on one host (migration 000086)
+
+`m20261229_000086_ranked_alone` ([ranked play](ranked.md#when-one-host-stays-away))
+adds `ranked_alone (match_id, id, generation, host_id, from_position, until_position,
+began_at)`: one row for each stretch in which one host certified a replicated match
+by itself. At most one row of a match has no `until_position`; while its generation
+is the match's own, it is that host's right to do so. The row goes with the match.
+The runtime holds `SELECT`, `INSERT (match_id, generation, host_id, from_position)`
+and `UPDATE (until_position)` (`ops/grants.sql`, checked at startup): it can neither
+rename a stretch nor delete one.
+
+It also adds `ranked_stops (match_id, id, host_id, generation, position, shared,
+cause, against_id, stopped_at)`, one row for each time a match that was being played
+had to stop for a host ([ranked play](ranked.md#a-host-that-keeps-the-match-waiting)),
+or went on without one that [disagreed](ranked.md#when-the-two-hosts-disagree). The
+runtime holds `SELECT`, and `INSERT` on all columns but `id` and `stopped_at`. The
+rows go with the match. And `ranked_witnesses` gets `voted_at`, filled by the
+database.
+
+- **On live data:** a brief lock on `ranked_matches` for the foreign keys and on
+  `ranked_witnesses` for the column. Its default is one value for the rows that are
+  there, so the table is not rewritten.
+- **Earlier binaries** never name the tables or the column and run unchanged over
+  them, with the old grants or the new ones. One that is put back while a match is
+  on one host asks for two again: the match pauses, and ends unrated after five
+  minutes unless a second host is there. No result is lost that had settled.
+- **The way back, entirely,** with the previous binary in place:
+  `DROP TABLE central_identity.ranked_alone, central_identity.ranked_stops;`,
+  `ALTER TABLE central_identity.ranked_witnesses DROP COLUMN voted_at;` and
+  `DELETE FROM public.seaql_migrations WHERE version =
+  'm20261229_000086_ranked_alone';`. The record of the stretches and of the stops goes with it.

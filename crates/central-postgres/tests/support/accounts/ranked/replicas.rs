@@ -1,13 +1,14 @@
 //! Synthetic verified operators and native account sessions, against the migrated runtime role.
 use super::{
-    AccountStore, DatabaseConnection, Error, Registered, ServerKeys, Token, api, enroll, login,
-    verify,
+    AccountStore, DatabaseConnection, Error, Official, Registered, ServerKeys, Token, apart, api,
+    enroll, login, verify,
 };
 use api::replica as r;
 use central_api::gateway::GatewayMetadata;
 use sea_orm::{ConnectionTrait, DbBackend, Statement, prelude::Uuid};
 
 mod agreement;
+mod alone;
 mod clocks;
 mod game;
 mod participants;
@@ -17,10 +18,20 @@ mod seated;
 mod updates;
 const BUILD: r::Digest = [0xa1; 32];
 
+/// The suite's identifiers, for more matches than a byte counts.
+fn id(number: u16) -> api::Id {
+    let [high, low] = number.to_be_bytes();
+    let mut id = super::id(low);
+    id[14] = high;
+    id
+}
+
 struct Node {
     id: api::Id,
     origin: &'static str,
     token: Token,
+    /// Central's own gateway, which has no credential of its own.
+    official: bool,
 }
 
 impl Node {
@@ -29,11 +40,13 @@ impl Node {
         store: &AccountStore,
         request: r::HostRequest,
     ) -> Result<r::HostResponse, Error> {
+        let credential = if self.official {
+            Official(self.origin)
+        } else {
+            Registered(&self.token)
+        };
         let response = store
-            .ranked_host(
-                Registered(&self.token),
-                api::HostRequest::Replicate { request },
-            )
+            .ranked_host(credential, api::HostRequest::Replicate { request })
             .await?;
         let api::HostResponse::Replica { response } = response else {
             panic!("expected host replica response")
@@ -71,7 +84,12 @@ impl Node {
             .await
             .unwrap();
         verify(db, id, true).await;
-        Self { id, origin, token }
+        Self {
+            id,
+            origin,
+            token,
+            official: false,
+        }
     }
 }
 
@@ -80,6 +98,8 @@ struct Table<'a> {
     db: &'a DatabaseConnection,
     seats: [(api::Id, &'a Token); 2],
     observer: &'a Token,
+    /// Two accounts that play no match here, to own a gateway each.
+    operators: [api::Id; 2],
     office: seated::Office,
     first: Node,
     sibling: Node,
@@ -106,14 +126,14 @@ impl Table<'_> {
             .expect("a known fixture gateway")
     }
 
-    async fn start_pair(&self, key: u8) -> api::Assignment {
+    async fn start_pair(&self, key: u16) -> api::Assignment {
         for (offset, (_, token)) in self.seats.iter().enumerate() {
             let offset = u8::try_from(offset).unwrap();
             let response = self
                 .seat(
                     token,
                     r::SeatRequest::Join {
-                        key: super::id(key + offset),
+                        key: id(key + u16::from(offset)),
                         format: api::Format::Highlander,
                         deck: [offset + 1; 32],
                         ai: api::ai::AiOpponents::None,
@@ -179,15 +199,30 @@ impl Table<'_> {
     }
 }
 
-async fn exercise(table: &Table<'_>) {
+/// The cases are two suites, each with a time limit of its own.
+#[derive(Clone, Copy)]
+pub(crate) enum Part {
+    /// Matches with a host, or with two: votes, clocks, recovery, updates.
+    TwoHosts,
+    /// Matches that go on with one of their two hosts.
+    OneHostLeft,
+}
+
+async fn one_host_left(table: &Table<'_>) {
+    apart(|| updates::pair(table)).await;
+    apart(|| agreement::run(table)).await;
+    apart(|| alone::run(table)).await;
+}
+
+async fn two_hosts(table: &Table<'_>) {
     table.first.ready(table.store, 2, BUILD).await;
     table.sibling.ready(table.store, 2, BUILD).await;
     table.second.ready(table.store, 2, [0xb2; 32]).await;
     // One operator alone offers this build, so these are single-host tables.
-    participants::scouted(table).await;
+    apart(|| participants::scouted(table)).await;
     let fallback = table.start_pair(100).await;
-    participants::stored(table, fallback.match_id).await;
-    participants::titles(table, fallback.match_id, fallback.seat).await;
+    apart(|| participants::stored(table, fallback.match_id)).await;
+    apart(|| participants::titles(table, fallback.match_id, fallback.seat)).await;
     assert_eq!(
         table.status(fallback.match_id).await.phase,
         r::Phase::Single
@@ -209,12 +244,12 @@ async fn exercise(table: &Table<'_>) {
         )
         .await
         .unwrap();
-    participants::closed(table, fallback.match_id).await;
+    apart(|| participants::closed(table, fallback.match_id)).await;
     table.sibling.ready(table.store, 0, BUILD).await;
-    agreement::run(table).await;
-    clocks::run(table).await;
-    recovery::run(table).await;
-    updates::run(table).await;
+    apart(|| agreement::run(table)).await;
+    apart(|| clocks::run(table)).await;
+    apart(|| recovery::run(table)).await;
+    apart(|| updates::run(table)).await;
 }
 
 pub(super) async fn run(
@@ -222,6 +257,7 @@ pub(super) async fn run(
     db: &DatabaseConnection,
     keys: &ServerKeys,
     seats: [(api::Id, &Token); 2],
+    part: Part,
 ) {
     let identity = enroll(store, keys, "ranked-replica-observer", "rankedobserver").await;
     let observer = login(store, keys, identity).await;
@@ -230,22 +266,35 @@ pub(super) async fn run(
         .close_legacy("ranked-replica-observer", identity)
         .await
         .unwrap();
+    let mut operators = [[0; 16]; 2];
+    for (account, name) in operators
+        .iter_mut()
+        .zip(["firstoperator", "secondoperator"])
+    {
+        *account = enroll(store, keys, name, name).await.account;
+    }
     let table = Table {
         store,
         db,
         seats,
         observer: &observer,
+        operators,
         office: seated::Office::open(store, db, keys).await,
         first: Node::register(store, db, seats[0].1, "https://ranked-primary.example").await,
         sibling: Node::register(store, db, seats[0].1, "https://ranked-same-owner.example").await,
         second: Node::register(store, db, seats[1].1, "https://ranked-standby.example").await,
         outsider: Node::register(store, db, &observer, "https://ranked-observer.example").await,
     };
-    exercise(&table).await;
+    match part {
+        Part::TwoHosts => two_hosts(&table).await,
+        Part::OneHostLeft => one_host_left(&table).await,
+    }
     db.execute_raw(Statement::from_sql_and_values(
         DbBackend::Postgres,
-        "DELETE FROM central_identity.accounts WHERE id IN ($1,$2)",
+        "DELETE FROM central_identity.accounts WHERE id IN ($1,$2,$3,$4)",
         vec![
+            Uuid::from_bytes(operators[0]).into(),
+            Uuid::from_bytes(operators[1]).into(),
             Uuid::from_bytes(identity.account).into(),
             Uuid::from_bytes(table.office.account()).into(),
         ],

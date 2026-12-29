@@ -16,6 +16,7 @@ pub(super) use accounts::page_only as page;
 pub(super) use accounts::run as accounts;
 pub(super) use accounts::tower_only as tower;
 pub(super) use accounts::web_play_only as web_play;
+pub(super) use accounts::{one_host_left, replicated_matches};
 pub(super) use migration::search_path as migration_search_path;
 pub(super) use tls::run as tls;
 pub(super) use upgrade::run as upgrade;

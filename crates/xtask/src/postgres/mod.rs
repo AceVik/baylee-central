@@ -42,6 +42,8 @@ pub enum Scope {
     Page,
     /// AI players only: their life, runners, setup, ratings by hand, carousel.
     AiPlayers,
+    /// Replicated ranked matches only: hosts, votes, recovery, one host alone.
+    Replicas,
     /// What an administrator reads and orders only.
     Administration,
 }

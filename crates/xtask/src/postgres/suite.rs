@@ -1,6 +1,6 @@
 //! The ignored database tests of `central-postgres` and `central-client`
 //! against the fixture, with no ambient database credential, for at most
-//! five minutes per suite, and both suites required to have run. Each suite's
+//! five minutes per suite, and each suite required to have run. Each suite's
 //! program is built before its time starts: with a new compiler nothing is
 //! cached, and the build alone can take minutes.
 
@@ -14,6 +14,15 @@ use crate::process::Watched;
 use crate::workspace;
 
 const PASSED: &str = "test result: ok. 1 passed; 0 failed";
+
+/// The store's own suites. The last two are the replicated ranked matches, whose
+/// many hosts and players ask the database so often that each part needs the
+/// time of a suite on a busy machine.
+const STORE: [&str; 3] = [
+    "migrations_ids_roles_rollback_and_locking",
+    "replicated_matches",
+    "one_host_left",
+];
 
 pub(super) fn run(
     root: &Path,
@@ -68,6 +77,17 @@ pub(super) fn run(
             Some("page_sign_in"),
         );
     }
+    let store = |filters: &[&str]| {
+        filters.iter().try_for_each(|filter| {
+            run_suite(root, port, secrets, tls, "central-postgres", Some(filter))
+        })
+    };
+    if scope == Scope::Store {
+        return store(&STORE);
+    }
+    if scope == Scope::Replicas {
+        return store(&STORE[1..]);
+    }
     if scope != Scope::All {
         return run_suite(
             root,
@@ -81,44 +101,16 @@ pub(super) fn run(
                 Scope::TowerAwards => "tower_awards",
                 Scope::WebPlay => "web_play",
                 Scope::AiPlayers => "ai_players",
-                Scope::Administration => "administration",
-                _ => "migrations_ids_roles_rollback_and_locking",
+                _ => "administration",
             }),
         );
     }
-    for package in ["central-client", "central-postgres"] {
-        let filter = if package == "central-postgres" {
-            "migrations_ids_roles_rollback_and_locking"
-        } else {
-            "real_native_login_restore_migration_and_adversarial_paths"
-        };
-        run_suite(root, port, secrets, tls, package, Some(filter))?;
-    }
-    run_suite(
-        root,
-        port,
-        secrets,
-        tls,
-        "central-client",
-        Some("tower_access::scoped_identity"),
-    )?;
-    run_suite(
-        root,
-        port,
-        secrets,
-        tls,
-        "central-client",
-        Some("tower_awards::scoped_delivery"),
-    )?;
-    run_suite(
-        root,
-        port,
-        secrets,
-        tls,
-        "central-client",
-        Some("page_sign_in"),
-    )?;
-    Ok(())
+    let client = |filter| run_suite(root, port, secrets, tls, "central-client", Some(filter));
+    client("real_native_login_restore_migration_and_adversarial_paths")?;
+    store(&STORE)?;
+    client("tower_access::scoped_identity")?;
+    client("tower_awards::scoped_delivery")?;
+    client("page_sign_in")
 }
 
 fn run_suite(

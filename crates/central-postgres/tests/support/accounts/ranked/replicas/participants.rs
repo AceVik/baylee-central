@@ -207,7 +207,7 @@ pub(super) async fn scouted(table: &Table<'_>) {
         table.store,
         first,
         api::Request::Cancel {
-            key: super::super::id(key + 2),
+            key: super::id(key + 2),
         },
     )
     .await

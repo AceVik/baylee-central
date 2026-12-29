@@ -7,9 +7,9 @@ use super::{
 };
 use sea_orm::{ConnectionTrait, DbBackend, Statement, prelude::Uuid};
 
-mod waits;
+pub(super) mod waits;
 
-const NEXT: r::Digest = [0xc3; 32];
+pub(super) const NEXT: r::Digest = [0xc3; 32];
 
 /// Offers without an engine, as a host does while its own is not back yet.
 async fn bare(table: &Table<'_>, node: &Node, capacity: u8) {
@@ -23,7 +23,7 @@ async fn bare(table: &Table<'_>, node: &Node, capacity: u8) {
         .unwrap();
 }
 
-async fn pulse(
+pub(super) async fn pulse(
     table: &Table<'_>,
     node: &Node,
     fence: r::Fence,
@@ -33,7 +33,7 @@ async fn pulse(
 }
 
 #[track_caller]
-fn work(response: r::HostResponse) -> r::Work {
+pub(super) fn work(response: r::HostResponse) -> r::Work {
     let r::HostResponse::Assignment { work } = response else {
         panic!("an approved assignment, not {response:?}")
     };
@@ -41,7 +41,7 @@ fn work(response: r::HostResponse) -> r::Work {
 }
 
 /// The roles the host is told of, match by match.
-async fn listed(table: &Table<'_>, node: &Node, matched: api::Id) -> Option<r::Role> {
+pub(super) async fn listed(table: &Table<'_>, node: &Node, matched: api::Id) -> Option<r::Role> {
     let r::HostResponse::Work { items, .. } =
         node.host(table.store, r::HostRequest::Work).await.unwrap()
     else {
@@ -54,7 +54,7 @@ async fn listed(table: &Table<'_>, node: &Node, matched: api::Id) -> Option<r::R
 }
 
 /// `standby_id` and `paused_until`, which no participant reads.
-async fn place(table: &Table<'_>, matched: api::Id) -> (Option<Uuid>, Option<String>) {
+pub(super) async fn place(table: &Table<'_>, matched: api::Id) -> (Option<Uuid>, Option<String>) {
     let row = table
         .db
         .query_one_raw(Statement::from_sql_and_values(
@@ -113,7 +113,7 @@ async fn awaiting(table: &Table<'_>, node: &Node, fence: r::Fence, role: r::Role
     );
 }
 
-async fn approve(table: &Table<'_>, matched: api::Id) {
+pub(super) async fn approve(table: &Table<'_>, matched: api::Id) {
     for (_, player) in table.seats {
         super::privacy::approve_all(table.store, player, matched).await;
     }
@@ -137,7 +137,7 @@ async fn remembered(table: &Table<'_>, matched: api::Id, node: &Node) {
 }
 
 /// A pair on the old build, led by `second`. No other host has room.
-async fn pair(table: &Table<'_>) {
+pub(super) async fn pair(table: &Table<'_>) {
     table.sibling.ready(table.store, 0, BUILD).await;
     table.outsider.ready(table.store, 0, BUILD).await;
     table.first.ready(table.store, 2, BUILD).await;
@@ -152,7 +152,7 @@ async fn pair(table: &Table<'_>) {
         .unwrap();
 }
 
-async fn open<'a>(table: &'a Table<'_>, key: u8) -> Game<'a> {
+pub(super) async fn open<'a>(table: &'a Table<'_>, key: u16) -> Game<'a> {
     pair(table).await;
     let live = Game::open(table, key).await;
     assert_eq!(live.leader.id, table.second.id);
