@@ -33,6 +33,10 @@ const TASKS: &str = "  check                 every page and section named in doc
                         exists; stops at what docs/check-known.txt does not know
       --all             every finding, known ones and advice too
       --kind <kind>     every finding of one kind
+      --strict          for the gate: no list, or no way to see that it did not
+                        grow, is a failure
+      --since <commit>  compare the list with that commit's, not with where the
+                        branch left origin/main
   fix                   rewrite what names an old place of docs/moved.toml
       --exact           and give sections named by a part their whole title
       --mark            and mark the other repository's pages as such
@@ -50,11 +54,12 @@ kinds that stop: ";
 struct Options {
     all: bool,
     kind: Option<Kind>,
+    strict: bool,
+    since: Option<String>,
     under: String,
     other: Option<PathBuf>,
     passes: Vec<Pass>,
     dry_run: bool,
-    first: bool,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -63,6 +68,8 @@ enum Task {
     Check(Options),
     Fix(Options),
     Known(Options),
+    /// `known --first`.
+    First(Options),
 }
 
 fn usage(command: &str) -> String {
@@ -90,6 +97,7 @@ fn parse(args: &[String]) -> Option<Task> {
         passes: vec![Pass::Moved],
         ..Options::default()
     };
+    let mut first = false;
     let mut flags = flags.iter().map(String::as_str);
     while let Some(flag) = flags.next() {
         match (task.as_str(), flag) {
@@ -100,17 +108,20 @@ fn parse(args: &[String]) -> Option<Task> {
                 let name = flags.next()?;
                 options.kind = Some(*Kind::ALL.iter().find(|kind| kind.name() == name)?);
             }
+            ("check", "--strict") => options.strict = true,
+            ("check", "--since") => options.since = Some(flags.next()?.to_owned()),
             ("fix", "--exact") => options.passes.push(Pass::Exact),
             ("fix", "--mark") => options.passes.push(Pass::Mark),
             ("fix", "--lines") => options.passes.push(Pass::Lines),
             ("fix", "--dry-run") => options.dry_run = true,
-            ("known", "--first") => options.first = true,
+            ("known", "--first") => first = true,
             _ => return None,
         }
     }
     Some(match task.as_str() {
         "check" => Task::Check(options),
         "fix" => Task::Fix(options),
+        "known" if first => Task::First(options),
         "known" => Task::Known(options),
         _ => return None,
     })
@@ -129,7 +140,8 @@ pub fn run(call: &Call) -> Result<(), Fault> {
         }
         Some(Task::Check(options)) => check(call, &options),
         Some(Task::Fix(options)) => fix(call, &options),
-        Some(Task::Known(options)) => strike(call, &options),
+        Some(Task::Known(options)) => strike(call, &options, false),
+        Some(Task::First(options)) => strike(call, &options, true),
     }
 }
 
@@ -267,6 +279,11 @@ fn check(call: &Call, options: &Options) -> Outcome<()> {
         return Ok(());
     }
     let Some(known) = Known::read(call.root)? else {
+        if options.strict {
+            return Err(Fault::new(format!(
+                "{KNOWN} is missing, and without it nothing would stop"
+            )));
+        }
         report.counts(true, asked);
         println!("advice:");
         report.counts(false, asked);
@@ -293,21 +310,27 @@ fn check(call: &Call, options: &Options) -> Outcome<()> {
             ),
         }
     );
-    match known::on_main(call.root) {
+    match known::before(call.root, options.since.as_deref()) {
         Ok(None) => {}
         Ok(Some(earlier)) => {
             let added = known.added(&earlier);
             if let Some(first) = added.first() {
                 return Err(Fault::new(format!(
-                    "{KNOWN} has more in it than on main: {} new, the first {}, {}. It only \
-                     gets shorter: put the fault right instead",
+                    "{KNOWN} has more in it than before: {} new, the first {}, {}. It only gets \
+                     shorter: put the fault right instead",
                     added.len(),
                     first.file,
                     first.what
                 )));
             }
         }
-        Err(why) => println!("{KNOWN} was not compared with main's: {why}"),
+        Err(why) if options.strict => {
+            return Err(Fault::new(format!(
+                "nobody can say whether {KNOWN} grew ({why}): fetch origin/main, or name a commit \
+                 with --since"
+            )));
+        }
+        Err(why) => println!("{KNOWN} was not compared with an earlier one: {why}"),
     }
     if new.is_empty() {
         return Ok(());
@@ -327,10 +350,10 @@ fn check(call: &Call, options: &Options) -> Outcome<()> {
     )))
 }
 
-fn strike(call: &Call, options: &Options) -> Outcome<()> {
+fn strike(call: &Call, options: &Options, first: bool) -> Outcome<()> {
     let report = Report::of(call, options)?;
     let known = Known::read(call.root)?;
-    let list = match (&known, options.first) {
+    let list = match (&known, first) {
         (None, true) => Known::from(&report.findings),
         (None, false) => {
             return Err(Fault::new(format!(
@@ -462,6 +485,15 @@ mod tests {
             }))
         );
         assert_eq!(parse(&args("--help")), Some(Task::Help));
+        assert_eq!(
+            parse(&args("check --strict --since HEAD^1")),
+            Some(Task::Check(Options {
+                passes: vec![Pass::Moved],
+                strict: true,
+                since: Some("HEAD^1".to_owned()),
+                ..Options::default()
+            }))
+        );
         for wrong in [
             "",
             "look",

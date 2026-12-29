@@ -5,6 +5,8 @@ url = "https://github.com/AceVik/baylee-central"
 # Not read, because they stay as they were written or reviewed. Links into
 # them are checked all the same.
 skip = ["docs/history/", "legal/"]
+# Checked, and never rewritten: files with a line that starts like this.
+generated_lines = ["// GENERATED", "# GENERATED"]
 # Where the style guide's rules about a page hold, and where not.
 described = ["docs/"]
 undescribed = ["docs/proposals/"]

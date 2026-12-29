@@ -273,6 +273,9 @@ pub(crate) fn files(repository: &Repository) -> Vec<Finding> {
         };
         if !repository.files.contains(&read.page) {
             gone(format!("{} reads this file, and it is gone", read.by));
+        } else if repository.is_moved(&read.page) {
+            // What stays behind is a pointer, not what the program reads.
+            gone(format!("{} reads this page, and {MOVED} moves it", read.by));
         } else if let Some(title) = &read.section
             && !repository
                 .pages
@@ -325,7 +328,8 @@ mod tests {
     #[test]
     fn rules_that_are_not_so_are_named() {
         let read = "[[read]]\npage = \"docs/a.md\"\nsection = \"Kept\"\nby = \"a.rs\"\n\
-                    [[read]]\npage = \"docs/gone.json\"\nby = \"a.rs\"\n";
+                    [[read]]\npage = \"docs/gone.json\"\nby = \"a.rs\"\n\
+                    [[read]]\npage = \"docs/c.md\"\nby = \"b.rs\"\n";
         let moved = "[[moved]]\nfrom = \"docs/a.md\"\nsection = \"Kept\"\nto = \"docs/b.md\"\n\
                      [[moved]]\nfrom = \"docs/c.md\"\nto = \"docs/none.md\"\n\
                      [[moved]]\nfrom = \"docs/c.md\"\nsection = \"X\"\nto = \"docs/b.md\"\n\
@@ -334,7 +338,9 @@ mod tests {
             said(&[
                 ("a.rs", "split(\"Kept\")"),
                 ("docs/a.md", "# A\n## Kept\n"),
+                ("b.rs", "read(\"docs/c.md\")"),
                 ("docs/b.md", "# B\n"),
+                ("docs/c.md", "# C\n\nIt moved.\n"),
                 ("docs/check.toml", read),
                 ("docs/moved.toml", moved),
             ]),
@@ -344,6 +350,7 @@ mod tests {
                 "docs/moved.toml:8 rule docs/b.md has no section \"Y\"",
                 "docs/check.toml:5 read a.rs reads this file, and it is gone",
                 "docs/check.toml:5 read a.rs does not name it any more",
+                "docs/check.toml:8 read b.rs reads this page, and docs/moved.toml moves it",
             ]
         );
     }

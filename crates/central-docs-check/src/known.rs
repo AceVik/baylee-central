@@ -154,8 +154,9 @@ pub(crate) struct Split<'f> {
     pub(crate) gone: usize,
 }
 
-/// The list where this branch left `main`; `None` where `main` has none.
-pub(crate) fn on_main(root: &Path) -> Outcome<Option<Known>> {
+/// The list as it was at `since`, or else where this branch left `main`;
+/// `None` where there was none yet.
+pub(crate) fn before(root: &Path, since: Option<&str>) -> Outcome<Option<Known>> {
     let git = |args: &[&str]| -> Outcome<String> {
         let out = Command::new("git")
             .arg("-C")
@@ -172,7 +173,10 @@ pub(crate) fn on_main(root: &Path) -> Outcome<Option<Known>> {
         }
         Ok(String::from_utf8_lossy(&out.stdout).into_owned())
     };
-    let base = git(&["merge-base", "HEAD", "origin/main"])?;
+    let base = match since {
+        Some(commit) => git(&["rev-parse", "--verify", "--end-of-options", commit])?,
+        None => git(&["merge-base", "HEAD", "origin/main"])?,
+    };
     let base = base.trim();
     if git(&["ls-tree", "--name-only", base, "--", KNOWN])?.is_empty() {
         return Ok(None);

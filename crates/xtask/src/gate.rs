@@ -57,7 +57,7 @@ pub(crate) fn run(root: &Path, client: bool) -> Result<()> {
     crypto_scope::check(root)?;
     chrono_scope::check(root)?;
     if !client {
-        docs::run(root, &["check".to_owned()])?;
+        docs::run(root, &["check".to_owned(), "--strict".to_owned()])?;
     }
     scoped(
         root,

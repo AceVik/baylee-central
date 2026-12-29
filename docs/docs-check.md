@@ -103,8 +103,11 @@ It can do more when asked:
 
 `docs/check-known.txt` lists what was wrong when the check came, one fault a
 line, without line numbers. Put one right, run `docs known`, and it is struck.
-The check compares the file with the one on `main` and refuses one that has
-more in it. Text that moves takes its faults along.
+The check compares the file with the one where the branch left `main` and
+refuses one that has more in it. In the gate and in CI it runs with
+`--strict`: there a list that is missing, or cannot be compared, is a failure.
+CI has no history to look in and compares with the commit before (`--since
+HEAD^1`), which for a pull request is `main`. Text that moves takes its faults along.
 
 ## Made-up names
 
@@ -124,8 +127,9 @@ has no Baylee checkout; `--other <path>` checks them.
 `docs/check.toml` is read by the check and by nothing else:
 
 - `skip`: not read. Links into it are checked.
-- `generated`: checked, and never rewritten. A file whose first lines
-  say that it is generated need not be named.
+- `generated`: files that are checked and never rewritten, because a generator
+  writes them or they are kept word for word. `generated_lines` knows such a
+  file by how one of its lines starts.
 - `described`, `undescribed`: where the style guide's rules hold, and where not.
 - `[[other]]`: the other repository's name and address.
 - `[[home]]`: which pages a section without a page means, in which folders.
