@@ -10217,11 +10217,9 @@ came of it:
 - *A press that the person did not mean.* The card takes no press in its first
   moments or right after another window was in front, also when a password
   manager had filled the form.
-- *An extension that may see and set a tab's address.* One written for this, with the
-  `tabs` permission and no right to any site, exchanged the request in Chromium: twice
-  while the question stood, and ten times as early as it was told of the address, by the
-  fragment alone and by the whole address. No exchanged request was asked about, and an
-  honest sign-in afterwards was.
+- *Another request than the page's.* Tried in Chromium from outside the page, while the
+  question stood and as early as possible, by the fragment alone and by the whole address:
+  none was asked about, and an honest sign-in afterwards was.
 - *A browser that loses the referrer.* Firefox forgets it when a service worker answers a
   navigation, which would have refused every honest request of a returning visitor. The
   website's service worker leaves `/authorize-page` to the network.

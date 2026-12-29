@@ -2,11 +2,11 @@
 //! this browser here with a public key, a challenge and a state in the address's
 //! fragment, which `boot.js` took out of the address before anything else ran. It is the
 //! page's request only if the browser came straight from the page Central names and the
-//! request is the one it left with: anybody who can set a tab's address could otherwise
-//! have their own approved in its place. The person reads which page Central signs in, what it gets and for how long, and types
-//! the password: here, where it belongs, and every time, since it opens the master key.
-//! The crypto Worker seals that key to the page's, and the browser goes back with a code
-//! and the seal's secret, which this website never sends to Central.
+//! request is the one it left with. The person reads which page Central signs in, what it
+//! gets and for how long, and types the password: here, where it belongs, and every time,
+//! since it opens the master key. The crypto Worker seals that key to the page's, and the
+//! browser goes back with a code and the seal's secret, which this website never sends to
+//! Central.
 //!
 //! Who was signed in on this website stays so. Whom this page signed in only to ask is
 //! signed out again, whatever comes of it.

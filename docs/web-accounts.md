@@ -901,7 +901,7 @@ key, so the page asks for the password every time, also of somebody signed in al
   tab holds another, is kept only as the note that it came.
 - The island asks nothing for a request that did not come straight from the page, or whose
   mark is not its own: it says that the request was changed and leads back to the page
-  ([why](page-sign-in.md#a-request-put-in-anothers-place)). The redirect from
+  ([why](page-sign-in.md#the-request-is-the-pages)). The redirect from
   `/authorize-page` to the visitor's language is the site's one answer with
   `Referrer-Policy: origin`, since a redirect's policy counts for the way on.
 - The island `authorize_page.rs` asks Central which page it serves (`PageServed`) and

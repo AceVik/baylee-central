@@ -2,10 +2,10 @@
 // docs/page-sign-in.md), against a stand-in for Central's browser surface and for
 // the page. What is checked here is what no Rust test can see: that the request
 // leaves the address at once and is never shown, that nothing happens without the
-// password, that a request which is not the game's, or was put in the place of the
-// game's, is never asked about, that the seal's secret goes to the page and never to
-// Central, that nobody stays signed in here who was not before, and that the browser
-// goes only where Central says. The seal itself is the crypto Worker's
+// password, that a request which is not the game's own is never asked about, that the
+// seal's secret goes to the page and never to Central, that nobody stays signed in here
+// who was not before, and that the browser goes only where Central says. The seal itself
+// is the crypto Worker's
 // (crates/central-web-crypto), canned here.
 import { createHash } from "node:crypto";
 
@@ -25,7 +25,7 @@ const FRAGMENT = `#key=${KEY}&challenge=${CHALLENGE}&state=${STATE}`;
 const markOf = (fragment: string) =>
   createHash("sha256").update("baylee-central/page-request/v1\0").update(Buffer.from((fragment.match(/[0-9a-f]{64}/g) ?? []).join(""), "hex")).digest("hex");
 const MARK = markOf(FRAGMENT);
-/** What somebody else would have approved in the place of the game's. */
+/** A well-formed request that is not the game's. */
 const THEIRS = `#key=${"6a".repeat(32)}&challenge=${"79".repeat(32)}&state=${"88".repeat(32)}`;
 const LANGS = ["en", "de", "fr", "it", "es", "pt-br", "ru", "ja", "ko", "zh-hans", "zh-hant"];
 const PASSWORD = "correct horse battery staple";
@@ -135,8 +135,7 @@ async function fromGame(page: Page, path = `/en/authorize-page?request=${MARK}${
   return response;
 }
 
-/** Whoever may set a tab's address, and nothing else of it: an extension's `tabs.update`,
- * a debugger. The page cannot tell it from the person's own typing. */
+/** Sets the tab's address from outside the page, as the person's own typing does. */
 async function setAddress(page: Page, address: string): Promise<void> {
   const protocol = await page.context().newCDPSession(page);
   await protocol.send("Page.navigate", { url: new URL(address, test.info().project.use.baseURL).href });
