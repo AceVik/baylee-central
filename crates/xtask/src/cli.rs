@@ -3,8 +3,8 @@
 use crate::fail::{Fail, Result};
 pub use crate::postgres::Scope as PostgresScope;
 use crate::{
-    cards_ingest, chrono_scope, crypto_scope, dev_site, gate, league_decks, pgo, pictures, policy,
-    postgres, secrets, security_audio, site, smoke, wasm, workspace,
+    cards_ingest, chrono_scope, crypto_scope, dev_site, docs, gate, league_decks, pgo, pictures,
+    policy, postgres, secrets, security_audio, site, smoke, wasm, workspace,
 };
 
 /// What to run.
@@ -22,6 +22,11 @@ pub enum Task {
     /// The bound of the `chrono` advisory's exception: in the lock file
     /// only, in no build.
     ChronoScope,
+    /// Whether every page and section that is named exists.
+    Docs {
+        /// The check's own command line.
+        args: Vec<String>,
+    },
     /// The code policy.
     Policy {
         /// Also check that rustc rejects unsafe code under the forbid lint.
@@ -83,6 +88,8 @@ tasks:
   chrono-scope                 verify chrono is in Cargo.lock only, in no build
   gate [--client]               fmt, policy, clippy, tests, doc tests, release build;
                                 --client: only the client's crates, no release build
+  docs <check | fix | known>    every page and section named in documents and code exists;
+                                rewrites them after a move (docs --help)
   policy [--compiler-probe]     the code policy: unsafe, native sources, links, dependencies
   postgres [--exercise-failure | --store-only | --advent-only | --tower-only | --tower-access-only | --tower-awards-only | --web-play-only | --ai-only] the PostgreSQL integration fixture (needs Docker and OpenSSL)
   smoke [--exercise-failure]    the development listener smoke test (build --release first)
@@ -234,6 +241,11 @@ pub fn parse(args: &[String]) -> Result<Task> {
     if task == "pgo" {
         return parse_pgo(flags);
     }
+    if task == "docs" {
+        return Ok(Task::Docs {
+            args: flags.to_vec(),
+        });
+    }
     if task == "pictures" && !flags.iter().any(|flag| flag.starts_with('-')) {
         return Ok(Task::Pictures {
             names: flags.to_vec(),
@@ -324,6 +336,7 @@ pub fn run(args: &[String]) -> Result<()> {
         Task::Gate { client } => gate::run(&root, client),
         Task::CryptoScope => crypto_scope::check(&root),
         Task::ChronoScope => chrono_scope::check(&root),
+        Task::Docs { args } => docs::run(&root, &args),
         Task::Policy { compiler_probe } => {
             policy::check(&root, compiler_probe)?;
             println!("{}", policy::PASSED);

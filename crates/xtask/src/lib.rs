@@ -20,6 +20,7 @@ mod chrono_scope;
 mod client;
 mod crypto_scope;
 mod dev_site;
+mod docs;
 mod gate;
 mod league_decks;
 mod pgo;

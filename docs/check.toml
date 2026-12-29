@@ -1,0 +1,36 @@
+# What the documentation check needs to know about this repository. The check
+# and every word used here: docs/docs-check.md.
+name = "central"
+url = "https://github.com/AceVik/baylee-central"
+# Not read, because they stay as they were written or reviewed. Links into
+# them are checked all the same.
+skip = ["docs/history/", "legal/"]
+# Where the style guide's rules about a page hold, and where not.
+described = ["docs/"]
+undescribed = ["docs/proposals/"]
+
+[[other]]
+name = "baylee"
+url = "https://github.com/AceVik/baylee"
+
+# Files a program reads or links to: what it does changes when they move. The
+# security page of the website links the first four.
+[[read]]
+page = "docs/crypto-protocol.md"
+by = "crates/central-web/src/site/pages/security.rs"
+
+[[read]]
+page = "docs/central-chat.md"
+by = "crates/central-web/src/site/pages/security.rs"
+
+[[read]]
+page = "docs/web-accounts.md"
+by = "crates/central-web/src/site/pages/security.rs"
+
+[[read]]
+page = "docs/threat-model.md"
+by = "crates/central-web/src/site/pages/security.rs"
+
+[[read]]
+page = "docs/dependency-proposal/approved-packages.json"
+by = "crates/xtask/src/policy/mod.rs"

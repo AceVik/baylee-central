@@ -12,6 +12,7 @@ the gate starts never replace the running executable, which Windows refuses.
 | `cargo xtask gate [--client]` | `cargo fmt --check`, the policy with its compiler probe, clippy `-D warnings`, every test, the doc tests, the release build; `--client` limits clippy and the tests to the client's crates and drops the release build ([below](#which-runner-runs-what)) | `scripts/test.ps1` |
 | `cargo xtask crypto-scope` | exact graph and source bounds of the unreachable bigint advisory; also mandatory in `gate` | (new, 2026-10-28) |
 | `cargo xtask chrono-scope` | `chrono` (RUSTSEC-2026-0543) is in `Cargo.lock` at 0.4.45 only and in no build; also mandatory in `gate` | (new, 2026-11-18; `sqlite-scope` before it, 2026-11-12 to 2026-11-18) |
+| `cargo xtask docs <check\|fix\|known>` | every page and section the documentation and the code name exists, and is rewritten after a move ([the documentation check](docs-check.md)) | (new) |
 | `cargo xtask policy [--compiler-probe]` | the code policy (below) | `scripts/check-policy.ps1` |
 | `cargo xtask postgres [--exercise-failure]` | the `PostgreSQL` integration fixture ([database development](database-development.md)) | `scripts/test-postgres.ps1` |
 | `cargo xtask smoke [--exercise-failure]` | the development listener's HTTP boundary ([dev mode](dev-mode.md)); build `--release` first | `scripts/smoke-dev.ps1` |
@@ -95,7 +96,7 @@ Today that is `central-api`, `central-client` and `central-crypto`. The task
 prints its set first, and a unit test (`crates/xtask/src/client/tests.rs`)
 pins it, so a new dependency changes this page as well. `xtask` joins the set
 because its policy regressions (links, junctions, case-insensitive paths)
-depend on the platform the gate runs on.
+depend on the platform the gate runs on, and brings `central-docs-check` along.
 
 Two limits remain:
 
