@@ -1,6 +1,7 @@
 //! Pages named by their path, in a text or in code.
 
-use super::{File, Meant, Place, keeps_number, lost, moved, retitled, written};
+use super::titles::quotes;
+use super::{Edit, File, Meant, Place, keeps_number, lost, moved, retitled, written};
 use crate::finding::{Kind, Lines, Pass, Repair};
 use crate::flat::Syntax;
 use crate::page;
@@ -189,17 +190,7 @@ impl<'a> File<'a> {
             Went::Lost {
                 pages: went,
                 several,
-                later,
-            } => {
-                self.say(
-                    at,
-                    moved(later),
-                    what,
-                    lost(&pages[0], &went, several),
-                    None,
-                );
-                None
-            }
+            } => self.lost_section(at, named, repository, &pages[0], &went, several, what),
             Went::Nowhere => {
                 if let Some(section) = section {
                     self.section(at, repository, &pages, section, what);
@@ -245,6 +236,42 @@ impl<'a> File<'a> {
         }
     }
 
+    /// The page moved and nothing there is called like the section: it is a
+    /// sentence of the page, or somebody has to say where it went.
+    #[expect(clippy::too_many_arguments, reason = "all of one reference")]
+    fn lost_section(
+        &mut self,
+        at: &Reference,
+        named: &Named,
+        repository: &'a Repository,
+        old: &str,
+        went: &[String],
+        several: bool,
+        what: &str,
+    ) -> Option<String> {
+        let Some(section) = &at.section else {
+            self.say_lost(at, Kind::Anchor, what, lost(old, went, several));
+            return None;
+        };
+        if section.how == How::Said
+            && let Some(page) = went
+                .iter()
+                .find(|page| quotes(repository, page, &section.text))
+        {
+            let to = format!("{page} \"{}\"", page::blanks(&section.text));
+            let repair = (!named.string).then(|| Repair {
+                pass: Pass::Moved,
+                edits: vec![(at.span.clone(), self.styled(&named.path, page))],
+            });
+            self.say(at, Kind::Moved, what, format!("is now {to}"), repair);
+            return Some(page.clone());
+        }
+        let near = self.near_title(repository, went, section);
+        let says = format!("{}; {near}", lost(old, went, several));
+        self.say_lost(at, Kind::Section, what, says);
+        None
+    }
+
     /// The new name for a page and section that moved.
     fn renamed(
         &self,
@@ -272,17 +299,28 @@ impl<'a> File<'a> {
             _ => path,
         };
         let mut edits = vec![(at.span.clone(), path)];
-        if let Some(section) = &at.section {
-            match heading {
-                None if keeps_number(repository, page, section) => {}
-                None => edits.push((self.whole_tail(at)?, String::new())),
-                Some(title) => edits.extend(retitled(repository, page, section, title)?),
-            }
-        }
+        edits.extend(self.section_edits(at, repository, page, heading)?);
         Some(Repair {
             pass: Pass::Moved,
             edits,
         })
+    }
+
+    /// The edits that make the section behind a page's name the one called
+    /// `heading` in `page`; without a heading the page itself is the section.
+    pub(super) fn section_edits(
+        &self,
+        at: &Reference,
+        repository: &Repository,
+        page: &str,
+        heading: Option<&str>,
+    ) -> Option<Vec<Edit>> {
+        match (&at.section, heading) {
+            (None, _) => Some(Vec::new()),
+            (Some(section), None) if keeps_number(repository, page, section) => Some(Vec::new()),
+            (Some(_), None) => Some(vec![(self.whole_tail(at)?, String::new())]),
+            (Some(section), Some(title)) => retitled(repository, page, section, title),
+        }
     }
 
     /// The new path in the manner of the old one: a name alone stays one where

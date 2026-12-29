@@ -102,58 +102,48 @@ impl Known {
         self.0.len()
     }
 
-    /// The entry a finding is known by: its own, or the same one of a file
-    /// that is gone, because a page that is moved takes its faults along.
-    fn entry(&self, finding: &Entry, exists: &impl Fn(&str) -> bool) -> Option<&Entry> {
-        self.0.get(finding).or_else(|| {
-            self.0.iter().find(|entry| {
-                entry.kind == finding.kind && entry.what == finding.what && !exists(&entry.file)
-            })
-        })
+    /// The faults of `now` that are known: each by its own entry, or by one
+    /// that its file needs no more. A text that is moved takes its faults
+    /// along, and each entry covers one of them.
+    fn covers(&self, now: &BTreeSet<Entry>) -> BTreeSet<Entry> {
+        let mut free: Vec<&Entry> = self.0.difference(now).collect();
+        let covered = now.iter().filter(|entry| {
+            self.0.contains(entry)
+                || free
+                    .iter()
+                    .position(|free| free.kind == entry.kind && free.what == entry.what)
+                    .map(|at| free.swap_remove(at))
+                    .is_some()
+        });
+        covered.cloned().collect()
     }
 
     /// Splits what stops the gate into new and known, and names the entries
     /// that are not needed any more.
-    pub(crate) fn split<'f>(
-        &self,
-        findings: &'f [Finding],
-        exists: impl Fn(&str) -> bool,
-    ) -> Split<'f> {
-        let mut used = BTreeSet::new();
+    pub(crate) fn split<'f>(&self, findings: &'f [Finding]) -> Split<'f> {
+        let known = self.covers(&Self::from(findings).0);
         let mut split = Split::default();
         for finding in findings.iter().filter(|finding| finding.kind.stops()) {
-            match self.entry(&Entry::of(finding), &exists) {
-                Some(entry) => {
-                    used.insert(entry.clone());
-                    split.known += 1;
-                }
-                None => split.new.push(finding),
+            if known.contains(&Entry::of(finding)) {
+                split.known += 1;
+            } else {
+                split.new.push(finding);
             }
         }
-        split.gone = self.0.difference(&used).cloned().collect();
+        split.gone = self.0.len() - known.len();
         split
     }
 
-    /// The list with what is gone struck, and with a moved page's faults under
-    /// its new name.
-    pub(crate) fn struck(&self, findings: &[Finding], exists: impl Fn(&str) -> bool) -> Self {
-        Self(
-            findings
-                .iter()
-                .filter(|finding| finding.kind.stops())
-                .map(Entry::of)
-                .filter(|entry| self.entry(entry, &exists).is_some())
-                .collect(),
-        )
+    /// The list with what is gone struck, and with a moved text's faults under
+    /// the file they are in now.
+    pub(crate) fn struck(&self, findings: &[Finding]) -> Self {
+        Self(self.covers(&Self::from(findings).0))
     }
 
     /// What this list has more than an earlier one.
-    pub(crate) fn added(&self, earlier: &Self, exists: impl Fn(&str) -> bool) -> Vec<Entry> {
-        self.0
-            .iter()
-            .filter(|entry| earlier.entry(entry, &exists).is_none())
-            .cloned()
-            .collect()
+    pub(crate) fn added(&self, earlier: &Self) -> Vec<Entry> {
+        let known = earlier.covers(&self.0);
+        self.0.difference(&known).cloned().collect()
     }
 }
 
@@ -161,7 +151,7 @@ impl Known {
 pub(crate) struct Split<'f> {
     pub(crate) new: Vec<&'f Finding>,
     pub(crate) known: usize,
-    pub(crate) gone: Vec<Entry>,
+    pub(crate) gone: usize,
 }
 
 /// The list where this branch left `main`; `None` where `main` has none.
@@ -204,6 +194,7 @@ mod tests {
             says: String::new(),
             repair: None,
             lines: None,
+            lost: false,
         }
     }
 
@@ -222,29 +213,33 @@ mod tests {
             finding("docs/a.md", Kind::Section, "§\"X\""),
             finding("docs/a.md", Kind::Section, "§\"Y\""),
         ];
-        let split = known.split(&now, |_| true);
-        assert_eq!(split.known, 1);
+        let split = known.split(&now);
+        assert_eq!((split.known, split.gone), (1, 1));
         assert_eq!(split.new.len(), 1);
         assert_eq!(split.new[0].what, "§\"Y\"");
-        assert_eq!(split.gone.len(), 1);
-        let struck = known.struck(&now, |_| true);
+        let struck = known.struck(&now);
         assert_eq!(struck.len(), 1);
-        assert_eq!(struck.added(&known, |_| true), []);
-        assert_eq!(Known::from(&now).added(&known, |_| true).len(), 1);
+        assert_eq!(struck.added(&known), []);
+        assert_eq!(Known::from(&now).added(&known).len(), 1);
     }
 
     #[test]
-    fn a_moved_page_takes_its_faults_along() {
+    fn a_text_that_moves_takes_its_faults_along_and_does_not_double_them() {
         let known = Known::from(&[finding("docs/a.md", Kind::Link, "gone.md")]);
+        // The old page may stay as a pointer; only its fault has to be gone.
         let now = [finding("docs/b/a.md", Kind::Link, "gone.md")];
-        let exists = |file: &str| file == "docs/b/a.md";
-        let split = known.split(&now, exists);
-        assert_eq!((split.known, split.new.len(), split.gone.len()), (1, 0, 0));
-        let struck = known.struck(&now, exists);
+        let split = known.split(&now);
+        assert_eq!((split.known, split.new.len(), split.gone), (1, 0, 0));
+        let struck = known.struck(&now);
         assert_eq!(struck, Known::from(&now));
-        assert_eq!(struck.added(&known, exists), []);
-        // While the old page is there, the same fault elsewhere is a new one.
-        assert_eq!(known.split(&now, |_| true).new.len(), 1);
+        assert_eq!(struck.added(&known), []);
+
+        let both = [
+            finding("docs/a.md", Kind::Link, "gone.md"),
+            finding("docs/b/a.md", Kind::Link, "gone.md"),
+        ];
+        assert_eq!(known.split(&both).new.len(), 1);
+        assert_eq!(Known::from(&both).added(&known).len(), 1);
     }
 
     #[test]

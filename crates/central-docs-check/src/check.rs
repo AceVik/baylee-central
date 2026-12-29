@@ -18,6 +18,9 @@ pub(crate) struct Check<'a> {
     pub(crate) other: Option<&'a Repository>,
 }
 
+/// Words to write over a part of a file.
+type Edit = (std::ops::Range<usize>, String);
+
 /// What a file's references came to.
 #[derive(Debug, Default)]
 pub(crate) struct Checked {
@@ -132,7 +135,16 @@ impl<'a> File<'a> {
             says: says.into(),
             repair,
             lines: None,
+            lost: false,
         });
+    }
+
+    /// Says that a section did not arrive where its page went.
+    fn say_lost(&mut self, at: &Reference, kind: Kind, what: &str, says: String) {
+        self.say(at, kind, what, says, None);
+        if let Some(finding) = self.out.findings.last_mut() {
+            finding.lost = true;
+        }
     }
 }
 
@@ -200,7 +212,7 @@ fn retitled(
     page: &str,
     section: &Section,
     title: &str,
-) -> Option<Vec<(std::ops::Range<usize>, String)>> {
+) -> Option<Vec<Edit>> {
     if section.how == How::Bare {
         if keeps_number(repository, page, section) || section::begins(&section.rest, title) {
             return Some(Vec::new());

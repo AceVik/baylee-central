@@ -161,11 +161,7 @@ pub(crate) enum Went {
     },
     /// The rule says where the page went, and none of these pages has the
     /// section, or several sections there may be meant.
-    Lost {
-        pages: Vec<String>,
-        several: bool,
-        later: bool,
-    },
+    Lost { pages: Vec<String>, several: bool },
 }
 
 /// Follows the rules from a page, or a section of it, to where it is now.
@@ -276,7 +272,6 @@ fn step(repository: &Repository, page: &str, wanted: Option<Wanted>) -> Went {
     let lost = |several| Went::Lost {
         pages: pages.iter().map(|page| (*page).to_owned()).collect(),
         several,
-        later,
     };
     let unclear = hits.iter().any(|(_, hit)| matches!(hit, Hit::Unclear(_)));
     match (exact.as_slice(), close.as_slice()) {
@@ -380,8 +375,7 @@ mod tests {
             went("docs/a.md", "Gone"),
             Went::Lost {
                 pages: vec!["docs/b.md".to_owned()],
-                several: false,
-                later: true
+                several: false
             }
         );
         assert_eq!(came_from(&repository, "docs/b.md"), ["docs/a.md"]);

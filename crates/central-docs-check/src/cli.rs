@@ -11,7 +11,7 @@ use crate::finding::{Finding, Kind, Pass, Repair};
 use crate::fix;
 use crate::flat::Syntax;
 use crate::known::{self, KNOWN, Known};
-use crate::repository::{Repository, starts_with_any};
+use crate::repository::Repository;
 use crate::rules;
 use crate::{Fault, Outcome};
 
@@ -183,10 +183,6 @@ impl Report {
         }
     }
 
-    fn exists(&self) -> impl Fn(&str) -> bool {
-        |file| self.here.files.contains(file)
-    }
-
     /// One line on what was looked at.
     fn head(&self, started: Instant) {
         println!(
@@ -206,10 +202,10 @@ impl Report {
         }
     }
 
-    /// How many of each kind.
-    fn counts(&self, stops: bool) {
+    /// How many of each kind there are among those asked for.
+    fn counts(&self, stops: bool, asked: impl Fn(&&Finding) -> bool) {
         let mut counts: BTreeMap<Kind, usize> = BTreeMap::new();
-        for finding in &self.findings {
+        for finding in self.findings.iter().filter(asked) {
             *counts.entry(finding.kind).or_default() += 1;
         }
         for (kind, count) in counts {
@@ -266,21 +262,21 @@ fn check(call: &Call, options: &Options) -> Outcome<()> {
         for finding in report.findings.iter().filter(asked) {
             println!("{finding}");
         }
-        report.counts(true);
-        report.counts(false);
+        report.counts(true, asked);
+        report.counts(false, asked);
         return Ok(());
     }
     let Some(known) = Known::read(call.root)? else {
-        report.counts(true);
+        report.counts(true, asked);
         println!("advice:");
-        report.counts(false);
+        report.counts(false, asked);
         println!(
             "This is a report: without {KNOWN} nothing stops. `{} check --all` names every place.",
             call.command
         );
         return Ok(());
     };
-    let split = known.split(&report.findings, report.exists());
+    let split = known.split(&report.findings);
     let new: Vec<_> = split.new.iter().filter(|finding| asked(finding)).collect();
     for finding in &new {
         println!("{finding}");
@@ -289,7 +285,7 @@ fn check(call: &Call, options: &Options) -> Outcome<()> {
         "{} new, {} known{}",
         new.len(),
         split.known,
-        match split.gone.len() {
+        match split.gone {
             0 => String::new(),
             gone => format!(
                 "; {KNOWN} names {gone} that are gone, `{} known` strikes them",
@@ -300,7 +296,7 @@ fn check(call: &Call, options: &Options) -> Outcome<()> {
     match known::on_main(call.root) {
         Ok(None) => {}
         Ok(Some(earlier)) => {
-            let added = known.added(&earlier, report.exists());
+            let added = known.added(&earlier);
             if let Some(first) = added.first() {
                 return Err(Fault::new(format!(
                     "{KNOWN} has more in it than on main: {} new, the first {}, {}. It only \
@@ -345,7 +341,7 @@ fn strike(call: &Call, options: &Options) -> Outcome<()> {
         (Some(_), true) => {
             return Err(Fault::new(format!("{KNOWN} exists: it only gets shorter")));
         }
-        (Some(known), false) => known.struck(&report.findings, report.exists()),
+        (Some(known), false) => known.struck(&report.findings),
     };
     write(&call.root.join(KNOWN), &list.text())?;
     let before = known.map_or(0, |known| known.len());
@@ -400,7 +396,7 @@ fn repairs(report: &Report, options: &Options) -> Vec<(String, fix::Rewritten)> 
         if let Some(repair) = &finding.repair
             && options.passes.contains(&repair.pass)
             && finding.file.starts_with(&options.under)
-            && !starts_with_any(&finding.file, &report.here.config.generated)
+            && !report.here.is_generated(&finding.file)
         {
             by_file.entry(&finding.file).or_default().push(repair);
         }
@@ -421,11 +417,11 @@ fn repairs(report: &Report, options: &Options) -> Vec<(String, fix::Rewritten)> 
 fn left(report: &Report, options: &Options) {
     let mut generated = 0;
     for finding in &report.findings {
-        let moved = matches!(finding.kind, Kind::Moved | Kind::Waiting);
+        let moved = finding.lost || matches!(finding.kind, Kind::Moved | Kind::Waiting);
         if !moved || !finding.file.starts_with(&options.under) {
             continue;
         }
-        if starts_with_any(&finding.file, &report.here.config.generated) {
+        if report.here.is_generated(&finding.file) {
             generated += 1;
         } else if finding.repair.is_none() {
             println!("by hand: {finding}");

@@ -47,7 +47,8 @@ These stop the gate:
   lost when a second title begins like it.
 - **line**: a page named with a line number, which is wrong after the next
   change.
-- **moved**: the old name of something `docs/moved.toml` moved.
+- **moved**: the old name of something `docs/moved.toml` moved. Where no page
+  it became has the section, it is a **section** that does not exist.
 - **rule**, **read**: `docs/moved.toml` or `docs/check.toml` says something that
   is not so.
 
@@ -103,7 +104,7 @@ It can do more when asked:
 `docs/check-known.txt` lists what was wrong when the check came, one fault a
 line, without line numbers. Put one right, run `docs known`, and it is struck.
 The check compares the file with the one on `main` and refuses one that has
-more in it. A page that moves takes its faults along.
+more in it. Text that moves takes its faults along.
 
 ## Made-up names
 
@@ -123,7 +124,8 @@ has no Baylee checkout; `--other <path>` checks them.
 `docs/check.toml` is read by the check and by nothing else:
 
 - `skip`: not read. Links into it are checked.
-- `generated`: checked, and never rewritten.
+- `generated`: checked, and never rewritten. A file whose first lines
+  say that it is generated need not be named.
 - `described`, `undescribed`: where the style guide's rules hold, and where not.
 - `[[other]]`: the other repository's name and address.
 - `[[home]]`: which pages a section without a page means, in which folders.

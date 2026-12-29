@@ -36,6 +36,7 @@ fn finding(file: &str, line: usize, kind: Kind, what: &str, says: String) -> Fin
         says,
         repair: None,
         lines: None,
+        lost: false,
     }
 }
 

@@ -71,7 +71,7 @@ fn is_law(name: &str) -> bool {
 }
 
 /// Whether the page says these words somewhere.
-fn quotes(repository: &Repository, page: &str, words: &str) -> bool {
+pub(super) fn quotes(repository: &Repository, page: &str, words: &str) -> bool {
     let Ok(at) = repository
         .sources
         .binary_search_by(|source| source.path.as_str().cmp(page))
@@ -149,7 +149,12 @@ impl<'a> File<'a> {
 
     /// The nearest title: the same one in another page, one like it in the
     /// pages meant, one like it anywhere.
-    fn near_title(&self, repository: &Repository, pages: &[String], section: &Section) -> String {
+    pub(super) fn near_title(
+        &self,
+        repository: &Repository,
+        pages: &[String],
+        section: &Section,
+    ) -> String {
         let title = page::plain(&section.text);
         let elsewhere = |repository: &Repository| {
             repository

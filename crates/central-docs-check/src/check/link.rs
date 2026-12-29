@@ -99,7 +99,9 @@ impl<'a> File<'a> {
         if let Some((_, there)) = &misplaced {
             link.target.clone_from(there);
         }
-        let wanted = anchor.map(Wanted::Anchor);
+        // `[terms](legal.md) §3` is about the section, too.
+        let section = at.section.as_ref().filter(|_| anchor.is_none());
+        let wanted = anchor.map(Wanted::Anchor).or(section.map(Wanted::Section));
         let went = section::follow(link.repository, &link.target, wanted);
         if went != Went::Nowhere {
             return self.link_moved(at, href, link, went);
@@ -207,18 +209,27 @@ impl<'a> File<'a> {
                 heading,
                 later,
             } => {
-                let to = self.way(&link, &page, heading.as_deref());
-                let says = format!("is now {to}");
-                self.say(at, moved(later), href, says, Some(instead(at, to)));
+                let title = heading.as_deref();
+                let apart = at.section.is_some() && !href.contains('#');
+                let to = self.way(&link, &page, title.filter(|_| !apart));
+                let mut repair = Some(instead(at, to.clone()));
+                let mut says = format!("is now {to}");
+                if apart {
+                    if let Some(title) = title {
+                        says = format!("{says} §\"{title}\"");
+                    }
+                    let more = self.section_edits(at, link.repository, &page, title);
+                    repair = repair.zip(more).map(|(mut repair, more)| {
+                        repair.edits.extend(more);
+                        repair
+                    });
+                }
+                self.say(at, moved(later), href, says, repair);
                 Some(page)
             }
-            Went::Lost {
-                pages,
-                several,
-                later,
-            } => {
+            Went::Lost { pages, several } => {
                 let says = lost(&link.target, &pages, several);
-                self.say(at, moved(later), href, says, None);
+                self.say_lost(at, Kind::Anchor, href, says);
                 None
             }
             Went::Nowhere => Some(link.target.clone()),

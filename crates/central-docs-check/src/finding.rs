@@ -135,6 +135,8 @@ pub(crate) struct Finding {
     pub(crate) repair: Option<Repair>,
     /// The page and the lines of it a `Line` names, to find their sections.
     pub(crate) lines: Option<Lines>,
+    /// A section of a page that moved, which is in none of the pages it became.
+    pub(crate) lost: bool,
 }
 
 /// A page named with line numbers.
