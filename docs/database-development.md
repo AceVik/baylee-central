@@ -2,7 +2,7 @@
 
 The server-side libraries use SeaORM 2.0.4. Migrations ran on sea-orm-migration
 2.0.4 until 18.11.2026; since then `central-migration` runs them itself (below).
-PostgreSQL 18 is the minimum; the pinned local fixture reports 18.6.
+PostgreSQL 18 is the minimum; the pinned local fixture reports 18.7.
 Client, policy and crypto crates remain independent of database implementation.
 
 ## Current API and deliberately limited scope
