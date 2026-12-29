@@ -12,6 +12,9 @@ fn rule(pattern: &str) -> Regex {
 
 static WORKSPACE_FORBIDS: LazyLock<Regex> =
     LazyLock::new(|| rule(r#"(?mi)^unsafe_code\s*=\s*"forbid"\s*$"#));
+static BUNDLED_AWS_LC: LazyLock<Regex> = LazyLock::new(|| {
+    rule(r#"^AWS_LC_SYS_USE_SYSTEM\s*=\s*\{\s*value\s*=\s*"0"\s*,\s*force\s*=\s*true\s*\}$"#)
+});
 static INHERITS_LINTS: LazyLock<Regex> =
     LazyLock::new(|| rule(r"(?msi)\[lints\]\s*workspace\s*=\s*true"));
 static ROOT_FORBIDS: LazyLock<Regex> =
@@ -36,6 +39,21 @@ const NATIVE: [&str; 10] = ["s", "asm", "c", "cpp", "cc", "cxx", "h", "hh", "hpp
 #[must_use]
 pub fn workspace_forbids_unsafe(manifest: &str) -> bool {
     WORKSPACE_FORBIDS.is_match(manifest)
+}
+
+/// Cargo's configuration makes `aws-lc-sys` build the AWS-LC sources it
+/// carries: without this line in `[env]` its build script links an AWS-LC it
+/// finds on the build host, and says so in no output a build shows. `force`
+/// keeps the host's own variable from replacing it.
+#[must_use]
+pub fn builds_bundled_aws_lc(config: &str) -> bool {
+    let mut table = "";
+    config.lines().map(str::trim).any(|line| {
+        if line.starts_with('[') {
+            table = line;
+        }
+        table == "[env]" && BUNDLED_AWS_LC.is_match(line)
+    })
 }
 
 /// A member's manifest says `[lints] workspace = true`.
