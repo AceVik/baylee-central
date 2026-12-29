@@ -6,7 +6,7 @@
 use super::{AccountStore, Error, Identity, ServerKeys, Token, enroll, login};
 use central_api::owner::SessionKind;
 use central_api::profile::{MAX_TAG, REGISTERED_TAG_FLOOR};
-use central_postgres::{Session, TAG_DRAWS, TagDraw};
+use central_postgres::{Session, SessionOf, TAG_DRAWS, TagDraw};
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement};
 use std::{
     collections::VecDeque,
@@ -553,8 +553,8 @@ async fn from_the_client(store: &AccountStore, native: &Token, cookie: &Token) {
             .collect::<Vec<_>>(),
         [(SessionKind::Native, true), (SessionKind::Browser, false)]
     );
-    store.end_other_session(me).await.unwrap();
-    store.end_other_session(me).await.unwrap();
+    store.end_session_of(me, SessionOf::Browser).await.unwrap();
+    store.end_session_of(me, SessionOf::Browser).await.unwrap();
     assert_eq!(store.owner_sessions(me).await.unwrap().len(), 1);
     assert_eq!(
         store.account_summary(Session::Browser(cookie)).await.err(),

@@ -25,11 +25,22 @@ pub fn is_official_origin(origin: &str) -> bool {
     origin == OFFICIAL_ORIGIN || OFFICIAL_ALIASES.contains(&origin)
 }
 
+/// Baylee's own page, the whole game in a browser: the one site a master key may
+/// be sealed to (the owner's decision of 29.12.2026, `docs/page-sign-in.md`).
+/// Compiled: a live Central's configuration turns it on and names no other.
+pub const PLAY_ORIGIN: &str = "https://play.baylee.app";
+/// Baylee's website, the only place where a password is typed for Baylee's own
+/// page (`docs/page-sign-in.md`).
+pub const SITE_ORIGIN: &str = "https://baylee.app";
+
 /// Explicit environment selection; development never falls back to live services.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Endpoint {
     origin: String,
     live: bool,
+    /// The page's listener and the website, where development gave them ports
+    /// of their own.
+    page: Option<(String, String)>,
 }
 
 impl Endpoint {
@@ -39,6 +50,7 @@ impl Endpoint {
         Self {
             origin: LIVE_ORIGIN.into(),
             live: true,
+            page: None,
         }
     }
 
@@ -67,7 +79,71 @@ impl Endpoint {
         Ok(Self {
             origin: url.origin().ascii_serialization(),
             live: false,
+            page: None,
         })
+    }
+
+    /// This development endpoint with the page's listener and the website at
+    /// loopback addresses of their own. Live, both are compiled.
+    ///
+    /// # Errors
+    /// `Rejected` for the live endpoint, and for an address
+    /// [`Self::development`] would refuse.
+    pub fn with_page(self, listener: &str, site: &str) -> Result<Self, Error> {
+        if self.live {
+            return Err(Error::Rejected);
+        }
+        let page = (
+            Self::development(listener)?.origin,
+            Self::development(site)?.origin,
+        );
+        Ok(Self {
+            page: Some(page),
+            ..self
+        })
+    }
+
+    /// The origin of the page's listener: Central's own, behind its proxy.
+    fn page_origin(&self) -> &str {
+        self.page.as_ref().map_or(&self.origin, |(page, _)| page)
+    }
+
+    /// Where Baylee's own page sends its requests.
+    #[must_use]
+    pub fn page_url(&self) -> String {
+        format!("{}{}", self.page_origin(), crate::page::PATH)
+    }
+
+    /// Where that page sends its profile picture's bytes.
+    #[must_use]
+    pub fn page_picture_url(&self) -> String {
+        format!("{}{}", self.page_origin(), crate::page::PICTURE_PATH)
+    }
+
+    /// Where that page opens the push socket, ticket first.
+    #[must_use]
+    pub fn page_socket_url(&self) -> String {
+        self.page_socket(crate::page::SOCKET_PATH)
+    }
+
+    /// Where that page opens the ranked relay's socket, ticket first.
+    #[must_use]
+    pub fn page_ranked_socket_url(&self) -> String {
+        self.page_socket(crate::page::RANKED_SOCKET_PATH)
+    }
+
+    /// `http` becomes `ws` and `https` becomes `wss`.
+    fn page_socket(&self, path: &str) -> String {
+        format!("ws{}{path}", self.page_origin().trim_start_matches("http"))
+    }
+
+    /// Baylee's website, where the page sends the browser to sign in.
+    #[must_use]
+    pub fn site(&self) -> &str {
+        match &self.page {
+            Some((_, site)) => site,
+            None => SITE_ORIGIN,
+        }
     }
 
     /// Canonical service origin, without a trailing slash.
@@ -207,6 +283,50 @@ mod tests {
         assert!(!is_official_origin(""));
         let development = Endpoint::development("http://127.0.0.1:9000").unwrap();
         assert_eq!(development.official_origins(), [""; 0]);
+    }
+
+    #[test]
+    fn the_page_s_addresses_are_compiled_live_and_named_in_development() {
+        let live = Endpoint::live();
+        assert_eq!(live.page_url(), "https://central.baylee.app/v1/page");
+        assert_eq!(
+            live.page_picture_url(),
+            "https://central.baylee.app/v1/page/picture"
+        );
+        assert_eq!(
+            live.page_socket_url(),
+            "wss://central.baylee.app/v1/page/ws"
+        );
+        assert_eq!(
+            live.page_ranked_socket_url(),
+            "wss://central.baylee.app/v1/page/ranked/socket"
+        );
+        assert_eq!(live.site(), "https://baylee.app");
+        assert!(
+            live.with_page("http://127.0.0.1:1", "http://127.0.0.1:2")
+                .is_err()
+        );
+        let central = || Endpoint::development("http://127.0.0.1:9000").unwrap();
+        let page = central()
+            .with_page("http://127.0.0.1:9001", "http://127.0.0.1:9002")
+            .unwrap();
+        assert_eq!(page.origin(), "http://127.0.0.1:9000");
+        assert_eq!(page.issuer(), central().issuer());
+        assert_eq!(page.page_url(), "http://127.0.0.1:9001/v1/page");
+        assert_eq!(page.page_socket_url(), "ws://127.0.0.1:9001/v1/page/ws");
+        assert_eq!(page.site(), "http://127.0.0.1:9002");
+        for elsewhere in ["https://baylee.app", "http://10.0.0.1:9001"] {
+            assert!(
+                central()
+                    .with_page(elsewhere, "http://127.0.0.1:9002")
+                    .is_err()
+            );
+            assert!(
+                central()
+                    .with_page("http://127.0.0.1:9001", elsewhere)
+                    .is_err()
+            );
+        }
     }
 
     #[test]

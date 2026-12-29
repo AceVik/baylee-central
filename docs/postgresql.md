@@ -744,3 +744,41 @@ number of matches it reads afterwards is final.
   `DROP TABLE central_identity.ranked_pause;` and
   `DELETE FROM public.seaql_migrations WHERE version =
   'm20261228_000083_ranked_pause';`.
+
+## Baylee's own page (migration 000084)
+
+`m20261229_000084_page_sign_in` ([the page's sign-in](page-sign-in.md)) adds a kind of
+session, one column and three tables:
+
+- `sessions.kind` may be `page`. Such a row has no refresh token, always the time of the
+  password proof, and an end no renewal moves, at most 24 hours after it by a check; the
+  service's own limits are shorter (`central_api::page`). The checks for the other two
+  kinds are the same as before.
+- `sessions.page_half`: Central's half of what the page keeps in the browser
+  ([the page's sign-in](page-sign-in.md#what-the-browser-keeps)), 73 bytes sealed under
+  the service's own secret and bound to the session's digest. A page session has one and
+  no other session does, by a check. It goes with the row.
+- `page_codes`: the digest of a code, the account and website session that approved it,
+  the page's origin, public key and challenge, the seal once approved, and the password
+  proof. 60 seconds at most, by a check. The rows go with the website session, but for
+  one whose approval ended that session itself: it stands without one, approved, and goes
+  with the account.
+- `socket_tickets`: the digest of a ticket, the page session it goes with, which socket
+  it opens and at which origin. 30 seconds at most, by a check.
+- `ranked_page_tickets`: which tickets in the ranked queue the page holds. No row means
+  the installed client's, as every ticket was before.
+
+`record_bughunter` counts a page session like an installed client's; its owner and rights
+stay. The runtime holds `SELECT`, `INSERT` and `DELETE` on the three tables and
+`UPDATE (sealed, session_digest)` on `page_codes` (`ops/grants.sql`, checked at startup).
+No right on an older table changes. The daily sweep (`--sweep-stdin`) deletes the
+page sessions, codes and tickets that ran out.
+
+- **On live data:** three empty tables and an empty column. The checks of `sessions` are
+  replaced and one is added, which reads that table under a short exclusive lock, under
+  the migration runner's lock timeout.
+- **Earlier binaries** start and serve over it, but do not know the kind: an account with
+  a page session gets an error where its sessions are listed. Delete the page sessions
+  before going back ([operations](operations.md#baylees-own-page)). Their own migration
+  run refuses a history that names 000084.
+- **A backup** must leave the rows of the three tables out, as it leaves out `sessions`.

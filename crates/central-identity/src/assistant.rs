@@ -101,7 +101,7 @@ impl Desk for Absent {
 }
 
 impl IdentityService {
-    /// The assistant's operations: on the native listener only, for the
+    /// The assistant's operations: for a client, not the website, for the
     /// account of a live enrolled session; the dispatch has already
     /// refused an AI account and one that has not accepted the terms.
     pub(super) async fn assistant(
@@ -110,7 +110,7 @@ impl IdentityService {
         bearer: Option<&Token>,
         surface: Surface,
     ) -> Result<Response, Error> {
-        if surface != Surface::Native {
+        if surface == Surface::Browser {
             return Err(Error::Rejected);
         }
         let account = self

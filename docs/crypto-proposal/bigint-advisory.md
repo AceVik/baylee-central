@@ -566,6 +566,46 @@ algorithm that reproduces `70d3dd20…` on `dcbe43fc`, is
 `64f5d3b11dc99c8d9db9e6aea14fb7e71fcd4908dd98188bd53eb93516243fa0`. This is
 the implementing agent's review, not an independent audit.
 
+### The page puts its key and its question away, 29 December 2026
+
+Compared with `c1c678b8`, the last reviewed tree, four files of the crate
+differ: `src/pairing.rs`, `src/vault.rs`, `src/vault/page.rs` and
+`src/pairing/tests.rs`. All of it is for Baylee's own page alone
+([signing in from Baylee's own page](../page-sign-in.md)), which the browser
+closes and opens again. `ClientPairing::put_away` and `take_up` give the
+private key and the verifier of a pairing's client half as bytes, in a buffer
+that is wiped when it is dropped, and make the half of them. `PageHalf` is 32
+random bytes that Central keeps with a page session; it wraps the master key
+for what the page keeps, in the format of the password wrapper (the same
+`seal` and `open`, XChaCha20-Poly1305 with the context as associated data),
+under a key HKDF-SHA-512 makes of it with a salt of its own. No line that was
+there has changed: not the seals, the claim, the approval, the OPAQUE flow, the
+KDFs or the tokens.
+
+The first form of this change gave the 32 bytes of the master key to its
+callers (`MasterKey::put_away`). The review of the whole change found that what
+the page keeps would then open after its session had ended, and that way out of
+the crate is gone again: no caller can read the master key's bytes.
+
+The question the advisory asks is whether any of this reaches
+`crypto-bigint`'s arithmetic. It does not. Bytes are drawn, copied and hashed,
+their length is checked, one more wrapper is made by the cipher that makes the
+others, and `ClientPairing::take_up` makes the public key of its private one
+with `hpke`'s `sk_to_pk`, one X25519 multiplication on `curve25519-dalek`, as
+the key's generation makes it. The manifest, the features and `Cargo.lock` are
+the same bytes as at `c1c678b8`, so the only path to the affected arithmetic is
+still `crypto-bigint` 0.5.5 under `elliptic-curve` 0.13.8, whose callers remain
+`opaque-ke` 4.0.1 and `voprf` 0.5.0 (`cargo xtask crypto-scope` checks the
+graph before the sources). The exception stands as it was and covers nothing
+new.
+
+The whole-crate SHA-256, computed by a separate implementation of the same
+algorithm that reproduces `64f5d3b1…` on `c1c678b8`, is
+`5b12c573095f91726f748dcdfca0ce4f4a6cf561f865695238b37b9c9609eac2`. This is the
+implementing agent's review. The review of the whole change by another model,
+which the owner asked for before anything is merged, looks at this form of it
+again; `Review: pending`.
+
 ## The release package's signature, 28 December 2026
 
 `crates/central-package` is the second caller of `ed25519-dalek` 3.0.0: the

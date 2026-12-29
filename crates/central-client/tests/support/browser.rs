@@ -146,7 +146,11 @@ impl Browser {
         cookie: Option<&Token>,
     ) -> Result<BrowserReply, Error> {
         let logout = matches!(request, Request::Logout);
-        let deletion = matches!(request, Request::DeleteAccountFinish { .. });
+        // Both end the session in the cookie with what they do.
+        let ends = matches!(
+            request,
+            Request::DeleteAccountFinish { .. } | Request::PageApprove { sign_out: true, .. }
+        );
         let answer = self.post(
             "https://baylee.app",
             &central_api::encode(&request)?,
@@ -159,7 +163,7 @@ impl Browser {
                 "signing out clears the cookies"
             );
         }
-        if deletion {
+        if ends {
             let expected = if answer.status == 200 {
                 vec![CLEARED.to_owned(), REFRESH_CLEARED.to_owned()]
             } else {
@@ -167,7 +171,7 @@ impl Browser {
             };
             assert_eq!(
                 answer.cookies, expected,
-                "a deletion clears the cookies once it is done, and only then"
+                "it clears the cookies once it is done, and only then"
             );
         }
         match answer.status {
@@ -182,7 +186,7 @@ impl Browser {
         let parse_cookie = |prefix: &str, suffix: &str| {
             answer
                 .cookie(prefix)
-                .filter(|_| !logout && !deletion)
+                .filter(|_| !logout && !ends)
                 .map(|cookie| {
                     let value = cookie.strip_prefix(prefix).unwrap();
                     let value = value

@@ -1,21 +1,36 @@
-//! The account listener and, when configured, the browser listener, run
-//! together: one signal stops both, and either one stopping stops the other.
+//! The account listener and, when configured, the browser listener and the
+//! page's, run together: one signal stops all, and one stopping stops the
+//! others.
 use std::future::Future;
 use tokio::sync::watch;
 
-/// Build both application surfaces from one registration and one authority.
+/// The bound listeners of one service.
+pub(super) struct Listeners {
+    /// The installed client's and the gateways'.
+    pub(super) account: central_http::DevelopmentServer,
+    /// The website's, at its origin.
+    pub(super) browser: Option<(central_http::DevelopmentServer, central_http::BrowserOrigin)>,
+    /// Baylee's own page's (`docs/page-sign-in.md`).
+    pub(super) page: Option<central_http::DevelopmentServer>,
+}
+
+/// Build the application surfaces from one registration and one authority.
 /// Boxing each network future bounds the supervisor's stack on all platforms.
 pub(super) async fn accounts(
-    server: central_http::DevelopmentServer,
-    browser: Option<(central_http::DevelopmentServer, central_http::BrowserOrigin)>,
+    listeners: Listeners,
     mut mcp: central_http::McpConfig,
     identity: std::sync::Arc<central_identity::IdentityService>,
     endpoint: &central_api::Endpoint,
     stop: &watch::Sender<bool>,
     signal: impl Future<Output = ()>,
 ) -> std::io::Result<()> {
+    let Listeners {
+        account,
+        browser,
+        page,
+    } = listeners;
     let consent = mcp.bind_consent(browser.as_ref().map(|(_, site)| site))?;
-    let native = Box::pin(server.with_mcp(mcp).run_with_identity(
+    let native = Box::pin(account.with_mcp(mcp).run_with_identity(
         endpoint,
         identity.clone(),
         stopped(stop),
@@ -24,10 +39,11 @@ pub(super) async fn accounts(
         Box::pin(
             browser
                 .with_mcp(consent)
-                .run_browser(identity, site, stopped(stop)),
+                .run_browser(identity.clone(), site, stopped(stop)),
         )
     });
-    together(stop, native, browser, signal).await
+    let page = page.map(|page| Box::pin(page.run_page(endpoint, identity, stopped(stop))));
+    together(stop, native, browser, page, signal).await
 }
 
 /// Resolves once `stop` says so.
@@ -38,28 +54,16 @@ pub(super) fn stopped(stop: &watch::Sender<bool>) -> impl Future<Output = ()> + 
     }
 }
 
-/// Run the account listener and, when configured, the browser listener until
-/// `signal` resolves or either listener stops; then stop the other one too.
-/// Both are built to stop on [`stopped`] of the same `stop`.
+/// Run the account listener and, when configured, the browser listener and the
+/// page's until `signal` resolves or one of them stops; then stop the others
+/// too. All are built to stop on [`stopped`] of the same `stop`.
 pub(super) async fn together(
     stop: &watch::Sender<bool>,
     native: impl Future<Output = std::io::Result<()>>,
     browser: Option<impl Future<Output = std::io::Result<()>>>,
+    page: Option<impl Future<Output = std::io::Result<()>>>,
     signal: impl Future<Output = ()>,
 ) -> std::io::Result<()> {
-    let native = async {
-        let result = native.await;
-        stop.send_replace(true);
-        result
-    };
-    let browser = async {
-        let Some(browser) = browser else {
-            return Ok(());
-        };
-        let result = browser.await;
-        stop.send_replace(true);
-        result
-    };
     let either = stopped(stop);
     let signal = async {
         tokio::select! {
@@ -68,8 +72,26 @@ pub(super) async fn together(
         }
         stop.send_replace(true);
     };
-    let ((), native, browser) = tokio::join!(signal, native, browser);
-    native.and(browser)
+    let ((), native, browser, page) = tokio::join!(
+        signal,
+        ending_all(stop, Some(native)),
+        ending_all(stop, browser),
+        ending_all(stop, page)
+    );
+    native.and(browser).and(page)
+}
+
+/// `listener`, whose end stops the others; without one, nothing.
+async fn ending_all(
+    stop: &watch::Sender<bool>,
+    listener: Option<impl Future<Output = std::io::Result<()>>>,
+) -> std::io::Result<()> {
+    let Some(listener) = listener else {
+        return Ok(());
+    };
+    let result = listener.await;
+    stop.send_replace(true);
+    result
 }
 
 #[cfg(test)]
@@ -94,9 +116,10 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_signal_stops_both_listeners() {
+    async fn a_signal_stops_every_listener() {
         let (stop, _) = watch::channel(false);
         let (native, browser) = (AtomicBool::new(false), AtomicBool::new(false));
+        let page = AtomicBool::new(false);
         let signalled = AtomicBool::new(false);
         let signal = async {
             tokio::task::yield_now().await;
@@ -108,6 +131,7 @@ mod tests {
                 &stop,
                 listener(&stop, &native),
                 Some(listener(&stop, &browser)),
+                Some(listener(&stop, &page)),
                 signal,
             ),
         )
@@ -115,40 +139,42 @@ mod tests {
         .unwrap();
         assert!(result.is_ok());
         assert!(signalled.load(Ordering::SeqCst));
-        assert!(native.load(Ordering::SeqCst) && browser.load(Ordering::SeqCst));
+        assert!(
+            [native, browser, page]
+                .iter()
+                .all(|done| done.load(Ordering::SeqCst))
+        );
     }
 
     #[tokio::test]
-    async fn a_listener_that_fails_stops_the_other() {
-        for browser_fails in [false, true] {
+    async fn a_listener_that_fails_stops_the_others() {
+        for fails in 0..3 {
             let (stop, _) = watch::channel(false);
-            let other = AtomicBool::new(false);
-            let failed = async { Err(std::io::Error::other("synthetic listener failure")) };
-            let result = if browser_fails {
-                timeout(
-                    Duration::from_secs(5),
-                    together(
-                        &stop,
-                        listener(&stop, &other),
-                        Some(failed),
-                        std::future::pending(),
-                    ),
-                )
-                .await
-            } else {
-                timeout(
-                    Duration::from_secs(5),
-                    together(
-                        &stop,
-                        failed,
-                        Some(listener(&stop, &other)),
-                        std::future::pending(),
-                    ),
-                )
-                .await
+            let others: [_; 3] = std::array::from_fn(|_| AtomicBool::new(false));
+            let one = |which: usize| {
+                let running = listener(&stop, &others[which]);
+                async move {
+                    if which == fails {
+                        return Err(std::io::Error::other("synthetic listener failure"));
+                    }
+                    running.await
+                }
             };
-            assert!(result.unwrap().is_err(), "{browser_fails}");
-            assert!(other.load(Ordering::SeqCst), "{browser_fails}");
+            let result = timeout(
+                Duration::from_secs(5),
+                together(
+                    &stop,
+                    one(0),
+                    Some(one(1)),
+                    Some(one(2)),
+                    std::future::pending(),
+                ),
+            )
+            .await;
+            assert!(result.unwrap().is_err(), "{fails}");
+            for (which, other) in others.iter().enumerate() {
+                assert_eq!(other.load(Ordering::SeqCst), which != fails, "{fails}");
+            }
         }
     }
 
@@ -163,6 +189,7 @@ mod tests {
         let running = together(
             &stop,
             listener(&stop, &native),
+            None::<std::future::Ready<std::io::Result<()>>>,
             None::<std::future::Ready<std::io::Result<()>>>,
             signal,
         );

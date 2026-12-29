@@ -176,6 +176,25 @@ pub(super) fn ranked_ticket(http: &Http, ticket: &str) -> Socket {
     socket
 }
 
+/// A socket of Baylee's own page: dialled with its `Origin` (and `extra`
+/// lines), and `first` as its first message.
+pub(super) fn page_socket(
+    address: SocketAddr,
+    path: &str,
+    origin: &str,
+    extra: &str,
+    first: &str,
+) -> Result<Socket, Refused> {
+    let mut socket = dial_with(
+        address,
+        &format!("GET {path} HTTP/1.1"),
+        &handshake(None, &format!("Origin: {origin}\r\n{extra}")),
+        b"",
+    )?;
+    socket.send(&masked(0x82, first.as_bytes()));
+    Ok(socket)
+}
+
 /// A client's frame, masked.
 fn masked(first: u8, payload: &[u8]) -> Vec<u8> {
     let mask = [0x5a, 0xa5, 0x3c, 0xc3];
@@ -193,6 +212,21 @@ impl Socket {
         let mut frame = [0; 6];
         self.stream.read_exact(&mut frame).unwrap();
         assert_eq!(&frame, b"\x82\x04seat");
+    }
+
+    /// The push socket's opening, of an account without friends to report.
+    pub(super) fn opened_alone(self) -> Self {
+        self.opened(&[])
+    }
+
+    /// Told that its session is over, and closed for it.
+    pub(super) fn told_it_is_over(self) {
+        self.revoked();
+    }
+
+    /// Closed for its policy without a word.
+    pub(super) fn turned_away(&mut self) {
+        assert_eq!(self.hear(Duration::from_secs(5)), Heard::Close(1008));
     }
 
     pub(super) fn ended(&mut self) {

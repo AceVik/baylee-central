@@ -5,7 +5,7 @@
 //! website. A Central from before answers all of it `Rejected`; the client
 //! then opens the website's page.
 use super::{Error, Session, Transport};
-use central_api::owner::{OwnerAnswer, OwnerRequest, PlaySession, SessionInfo};
+use central_api::owner::{OwnerAnswer, OwnerRequest, PageSessionInfo, PlaySession, SessionInfo};
 use central_api::wire::{Request, Response};
 
 /// What a client's account page shows of the account.
@@ -92,6 +92,31 @@ impl Session {
     /// As [`Self::sessions`].
     pub fn end_browser_session(&self, transport: &impl Transport) -> Result<(), Error> {
         self.done(transport, OwnerRequest::EndBrowserSession)
+    }
+
+    /// The account's session in Baylee's own page, if there is one. A Central
+    /// without that page answers this `Rejected`.
+    ///
+    /// # Errors
+    /// As [`Self::sessions`].
+    pub fn page_session(
+        &self,
+        transport: &impl Transport,
+    ) -> Result<Option<PageSessionInfo>, Error> {
+        match self.owner(transport, OwnerRequest::PageSession)? {
+            Response::Owner {
+                answer: OwnerAnswer::PageSession { session },
+            } => Ok(session),
+            _ => Err(Error::Rejected),
+        }
+    }
+
+    /// End the account's session in Baylee's own page. Also without one.
+    ///
+    /// # Errors
+    /// As [`Self::sessions`].
+    pub fn end_page_session(&self, transport: &impl Transport) -> Result<(), Error> {
+        self.done(transport, OwnerRequest::EndPageSession)
     }
 
     /// The browsers signed in at gateways for this account, newest first.

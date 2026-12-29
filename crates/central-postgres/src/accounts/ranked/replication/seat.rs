@@ -1,9 +1,9 @@
 //! An account can act only for its assigned seat. A caller can never supply the
 //! source of an input, the authority clock, or the identity of another seat.
 use super::{
-    DatabaseTransaction, Error, QueryResult, Uuid, api, clock, column, fenced, generation, head,
-    host, journal, participants, phase, privacy, protected, queue, routing, rpc, statement,
-    unavailable,
+    DatabaseTransaction, Error, QueryResult, Uuid, api, clock, column, elsewhere, fenced,
+    generation, head, host, journal, participants, phase, privacy, protected, queue, routing, rpc,
+    statement, unavailable,
 };
 use sea_orm::ConnectionTrait;
 
@@ -140,11 +140,35 @@ async fn submit(
     })
 }
 
+/// The match a request is about, or none for a place in the queue. Every
+/// request is named, so a new one does not compile until it is decided here.
+const fn about(request: &rpc::SeatRequest) -> Option<api::Id> {
+    match request {
+        rpc::SeatRequest::Join { .. } => None,
+        rpc::SeatRequest::TableDecks { match_id, .. }
+        | rpc::SeatRequest::Status { match_id }
+        | rpc::SeatRequest::Participants { match_id }
+        | rpc::SeatRequest::Hosts { match_id } => Some(*match_id),
+        rpc::SeatRequest::ApproveHosts { fence, .. }
+        | rpc::SeatRequest::DeclineHost { fence, .. }
+        | rpc::SeatRequest::RelayRoute { fence }
+        | rpc::SeatRequest::Relay { fence, .. }
+        | rpc::SeatRequest::Submit { fence, .. }
+        | rpc::SeatRequest::Presence { fence, .. } => Some(fence.match_id),
+    }
+}
+
 pub(in crate::accounts::ranked) async fn seat(
     db: &DatabaseTransaction,
-    me: Uuid,
+    caller: queue::Caller<'_>,
     request: rpc::SeatRequest,
 ) -> Result<rpc::SeatResponse, Error> {
+    let me = caller.me;
+    // A join decides for itself who has the place; everything else is about
+    // one match, which may be the account's other client's.
+    if let Some(about) = about(&request) {
+        elsewhere::admit(db, me, caller.session, Some(host::valid(about)?)).await?;
+    }
     match request {
         rpc::SeatRequest::RelayRoute { fence } => super::relay::route(db, me, fence).await,
         rpc::SeatRequest::Relay { .. } => Err(Error::Rejected),
@@ -168,8 +192,14 @@ pub(in crate::accounts::ranked) async fn seat(
             deck,
             ai,
         } => Ok(rpc::SeatResponse::Queue {
-            state: queue::handle(db, me, &api::Request::Join { key, format, deck }, true, ai)
-                .await?,
+            state: queue::handle(
+                db,
+                caller,
+                &api::Request::Join { key, format, deck },
+                true,
+                ai,
+            )
+            .await?,
         }),
         rpc::SeatRequest::Status { match_id } => Ok(rpc::SeatResponse::Status {
             status: seat_status(db, host::valid(match_id)?, me).await?,

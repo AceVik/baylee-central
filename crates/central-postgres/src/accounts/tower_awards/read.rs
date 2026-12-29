@@ -2,6 +2,7 @@ use super::{
     AccountStore, ConnectionTrait, Error, Progress, Session, TransactionTrait, Uuid, get,
     statement, totals, unavailable,
 };
+use crate::accounts::sessions::PLAY_END;
 
 impl AccountStore {
     /// Read only the live session owner's permanent v2 projection.
@@ -89,11 +90,13 @@ pub(in crate::accounts) async fn caller(
 ) -> Result<Uuid, Error> {
     let row = db
         .query_one_raw(statement(
-            "SELECT a.id FROM central_identity.accounts a JOIN central_identity.sessions s
+            &format!(
+                "SELECT a.id FROM central_identity.accounts a JOIN central_identity.sessions s
          ON s.account_id=a.id AND s.credential_revision=a.credential_revision
          WHERE s.digest=$1 AND s.kind=$2 AND s.expires_at>pg_catalog.clock_timestamp()
          AND a.credential IS NOT NULL
-         AND (s.kind='browser' OR COALESCE(s.proven_at,s.created_at)+interval '12 hours'>pg_catalog.clock_timestamp())",
+         AND (s.kind='browser' OR {PLAY_END}>pg_catalog.clock_timestamp())"
+            ),
             vec![session.digest().to_vec().into(), session.kind().into()],
         ))
         .await

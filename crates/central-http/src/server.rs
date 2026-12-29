@@ -203,6 +203,57 @@ impl DevelopmentServer {
         }
     }
 
+    /// Serve Baylee's own page (`docs/page-sign-in.md`, `page.rs`): `/v1/page`
+    /// and what is under it, for the one origin the service was given
+    /// ([`central_identity::IdentityService::with_page`]), behind the proxy of
+    /// the account listener's public name. `endpoint` is the account listener's:
+    /// a live one makes this the live page's listener, reached under the same
+    /// name; a development one leaves this listener its own loopback address.
+    ///
+    /// # Errors
+    /// Rejects a service without a page, a body capacity other than the account
+    /// listener's, or listener failures.
+    pub async fn run_page(
+        self,
+        endpoint: &central_api::Endpoint,
+        identity: std::sync::Arc<central_identity::IdentityService>,
+        shutdown: impl Future<Output = ()>,
+    ) -> io::Result<()> {
+        let page = identity
+            .page_origin()
+            .and_then(|origin| HeaderValue::from_str(origin).ok())
+            .ok_or_else(|| io::Error::other("no page origin is configured"))?;
+        if self.config.request_bytes().get() != central_api::MAX_WIRE_BYTES {
+            return Err(io::Error::other(
+                "the page's listener requires its fixed body capacity",
+            ));
+        }
+        let deployed = endpoint.legacy_origin().is_some();
+        let authority = if deployed {
+            HeaderValue::from_static("central.baylee.app")
+        } else {
+            HeaderValue::from_str(&self.address.to_string())
+                .map_err(|_| io::Error::other("invalid authority"))?
+        };
+        let sockets = Sockets::new();
+        sockets.check(Arc::clone(&identity));
+        let app = super::boundary::with_page(
+            authority,
+            page,
+            self.config.request_bytes().get(),
+            self.config.concurrent_requests().get(),
+            super::page::router(identity, deployed),
+        );
+        // A picture's upload may take its body's and its conversion's time.
+        Box::pin(self.serve(
+            app,
+            super::pictures::UPLOAD_TIME + CONNECTION,
+            Some(sockets),
+            shutdown,
+        ))
+        .await
+    }
+
     /// Serve the website's browser listener (`docs/web-accounts.md`): one
     /// route, `POST /api/v1`, for the page at `site` behind its proxy on
     /// loopback, which must pass the `Host` unchanged and append the client to

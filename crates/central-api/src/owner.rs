@@ -124,6 +124,21 @@ pub struct SessionInfo {
     pub gateways: Vec<String>,
 }
 
+/// The account's page session (`docs/page-sign-in.md`): the whole game in a
+/// browser, at Baylee's own page. At most one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PageSessionInfo {
+    /// It is the session that asked.
+    pub current: bool,
+    /// The password sign-in on the website it came of, in Unix seconds.
+    pub signed_in_at: i64,
+    /// When it ends unless renewed, in Unix seconds.
+    pub expires_at: i64,
+    /// When it ends in any case, in Unix seconds.
+    pub ends_at: i64,
+}
+
 /// One play session of the account (`docs/web-accounts.md` §"Signing in at a
 /// gateway from the browser"): a browser signed in at one gateway. Never its
 /// `sid`, which stays between Central and that gateway.
@@ -222,6 +237,14 @@ pub enum OwnerRequest {
     /// other way round of [`OwnerRequest::EndClientSession`]. `Done` also
     /// when there is none. The website's own session ends with `Logout`.
     EndBrowserSession,
+    /// The account's page session, if there is one. Answered with
+    /// [`OwnerAnswer::PageSession`]. A request of its own, because a client
+    /// built before there was one could not read its kind in
+    /// [`OwnerAnswer::Sessions`].
+    PageSession,
+    /// End it, asked by the website or the installed client. `Done` also when
+    /// there is none. The page ends its own with `Logout`.
+    EndPageSession,
     /// Whether the account's public page is shown. Answered with
     /// [`OwnerAnswer::PublicPage`]. A client that only has the switch asks
     /// this and never the details beside it, which are private.
@@ -292,6 +315,8 @@ impl OwnerRequest {
             | Self::PlaySessions
             | Self::EndPlaySession { .. }
             | Self::EndBrowserSession
+            | Self::PageSession
+            | Self::EndPageSession
             | Self::PublicPage
             | Self::ShowPublicPage { .. }
             | Self::Gateways
@@ -313,9 +338,35 @@ impl OwnerRequest {
             | Self::PlaySessions
             | Self::EndPlaySession { .. }
             | Self::EndBrowserSession
+            | Self::PageSession
+            | Self::EndPageSession
             | Self::PublicPage
             | Self::ShowPublicPage { .. } => true,
             Self::EndClientSession
+            | Self::Gateways
+            | Self::AddGateway { .. }
+            | Self::UpdateGateway { .. }
+            | Self::DeleteGateway { .. }
+            | Self::CreateToken { .. }
+            | Self::RevokeToken { .. } => false,
+        }
+    }
+
+    /// Whether a page session may ask it: what the installed client may, but
+    /// not the end of its own session, which is `Logout`. Every action is
+    /// named, so a new one does not compile until it is decided here.
+    #[must_use]
+    pub const fn from_the_page(&self) -> bool {
+        match self {
+            Self::Sessions
+            | Self::PlaySessions
+            | Self::EndPlaySession { .. }
+            | Self::EndBrowserSession
+            | Self::PageSession
+            | Self::PublicPage
+            | Self::ShowPublicPage { .. } => true,
+            Self::EndPageSession
+            | Self::EndClientSession
             | Self::Gateways
             | Self::AddGateway { .. }
             | Self::UpdateGateway { .. }
@@ -346,6 +397,11 @@ pub enum OwnerAnswer {
     PlaySessions {
         /// At most one for each gateway.
         sessions: Vec<PlaySession>,
+    },
+    /// The account's page session.
+    PageSession {
+        /// None when nobody is signed in from the page.
+        session: Option<PageSessionInfo>,
     },
     /// Whether the account's public page is shown.
     PublicPage {
@@ -488,6 +544,8 @@ mod tests {
             OwnerRequest::EndClientSession,
             OwnerRequest::PlaySessions,
             OwnerRequest::EndPlaySession { session: [0; 16] },
+            OwnerRequest::PageSession,
+            OwnerRequest::EndPageSession,
             OwnerRequest::Gateways,
             OwnerRequest::AddGateway {
                 origin: "https://gateway.invalid".into(),

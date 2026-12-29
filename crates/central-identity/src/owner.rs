@@ -6,7 +6,7 @@
 //! less than 30 minutes old.
 use super::{Error, IdentityService, Response, Token};
 use central_api::owner::{OwnerAnswer, OwnerRequest};
-use central_postgres::Session;
+use central_postgres::{Session, SessionOf};
 
 impl IdentityService {
     pub(super) async fn owner_request(
@@ -18,12 +18,19 @@ impl IdentityService {
             (OwnerRequest::Sessions, _) => OwnerAnswer::Sessions {
                 sessions: self.store.owner_sessions(session).await?,
             },
-            // Each ends the other's; its own ends with `Logout`.
-            (OwnerRequest::EndClientSession, Session::Browser(_))
-            | (OwnerRequest::EndBrowserSession, Session::Native(_)) => {
-                let account = self.store.end_other_session(session).await?;
-                self.sessions_changed(&account);
-                return Ok(Response::Done);
+            (OwnerRequest::PageSession, _) => OwnerAnswer::PageSession {
+                session: self.store.owner_page_session(session).await?,
+            },
+            // Each ends another's; its own ends with `Logout`. The page ends no
+            // installed client's: its list does not have it (`page.rs`).
+            (OwnerRequest::EndClientSession, Session::Browser(_)) => {
+                return self.end_session(session, SessionOf::Native).await;
+            }
+            (OwnerRequest::EndBrowserSession, Session::Native(_) | Session::Page(_)) => {
+                return self.end_session(session, SessionOf::Browser).await;
+            }
+            (OwnerRequest::EndPageSession, Session::Browser(_) | Session::Native(_)) => {
+                return self.end_session(session, SessionOf::Page).await;
             }
             (OwnerRequest::PlaySessions, _) => OwnerAnswer::PlaySessions {
                 sessions: self.store.owner_play_sessions(session).await?,
@@ -42,9 +49,17 @@ impl IdentityService {
             (request, Session::Browser(cookie)) => {
                 return self.owned_gateways(request, cookie).await;
             }
-            (_, Session::Native(_)) => return Err(Error::Rejected),
+            (_, Session::Native(_) | Session::Page(_) | Session::PageOf(_)) => {
+                return Err(Error::Rejected);
+            }
         };
         Ok(Response::Owner { answer })
+    }
+
+    async fn end_session(&self, asked_by: Session<'_>, of: SessionOf) -> Result<Response, Error> {
+        let account = self.store.end_session_of(asked_by, of).await?;
+        self.sessions_changed(&account);
+        Ok(Response::Done)
     }
 
     /// The gateways an account owns and their tokens, on the website alone.

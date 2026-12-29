@@ -4,6 +4,7 @@
 //! not run itself.
 
 use super::{Error, api, column, host::Host, statement, unavailable, uuid};
+use crate::accounts::sessions::PLAYS;
 use central_api::ranked::ai::AiKind;
 use sea_orm::{ConnectionTrait, DatabaseTransaction, prelude::Uuid};
 
@@ -85,17 +86,19 @@ async fn signed_in(
     proof: &api::SeatProof,
 ) -> Result<Option<Uuid>, Error> {
     db.query_one_raw(statement(
-        "WITH signed AS (
+        &format!(
+            "WITH signed AS (
            SELECT s.account_id,s.credential_revision FROM central_identity.gateway_sids k
            JOIN central_identity.sessions s ON s.digest=k.session_digest
-           WHERE k.sid=$1 AND k.purpose='admit' AND k.stream=$2 AND s.kind='native'
+           WHERE k.sid=$1 AND k.purpose='admit' AND k.stream=$2 AND {PLAYS}
              AND s.expires_at>pg_catalog.clock_timestamp()
            UNION ALL
            SELECT p.account_id,p.credential_revision FROM central_identity.play_sessions p
            WHERE p.sid=$1 AND p.gateway_id=$3 AND p.expires_at>pg_catalog.clock_timestamp())
          SELECT a.id FROM signed JOIN central_identity.accounts a ON a.id=signed.account_id
            AND a.credential_revision=signed.credential_revision
-         WHERE a.restored",
+         WHERE a.restored"
+        ),
         vec![
             proof.as_bytes().to_vec().into(),
             host.origin.as_str().into(),

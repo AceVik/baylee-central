@@ -1,4 +1,4 @@
-use super::{Error, IdentityService, Request, Response, Token};
+use super::{Error, IdentityService, Request, Response, Surface, Token};
 use central_api::gateway::{GatewayActivity, GatewayMetadata, PublicPopulation};
 use std::time::{Duration, Instant};
 
@@ -186,6 +186,7 @@ impl IdentityService {
         &self,
         request: Request,
         bearer: Option<&Token>,
+        surface: Surface,
     ) -> Result<Response, Error> {
         match request {
             Request::RegisterGateway { origin, metadata } => {
@@ -222,7 +223,8 @@ impl IdentityService {
                 if purpose == central_api::wire::GatewayPurpose::Ranked {
                     return Err(Error::UpdateRequired);
                 }
-                self.gateway_token(&gateway, purpose, None, bearer).await
+                self.gateway_token(&gateway, purpose, None, surface.session(bearer)?)
+                    .await
             }
             Request::GatewayActToken { gateway, act, game } => {
                 self.gateway_act_token(&gateway, act, game, bearer).await
@@ -235,7 +237,7 @@ impl IdentityService {
                     &gateway,
                     central_api::wire::GatewayPurpose::Ranked,
                     Some(fence),
-                    bearer,
+                    surface.session(bearer)?,
                 )
                 .await
             }

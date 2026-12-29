@@ -138,6 +138,14 @@ fn real_native_login_restore_migration_and_adversarial_paths() {
     }
 }
 
+/// Signing in from Baylee's own page over the three listeners
+/// (`support/page.rs`).
+#[test]
+#[ignore = "requires the owned PostgreSQL fixture from `cargo xtask postgres`"]
+fn page_sign_in() {
+    support::page::run();
+}
+
 /// The service behind the fixture's two listeners, with the keys as a
 /// restart restores them.
 fn serving(

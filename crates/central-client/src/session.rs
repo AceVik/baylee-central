@@ -2,6 +2,7 @@ use super::{
     Document, Endpoint, Error, Identity, MasterKey, ObjectContext, Request, Response, SignedToken,
     Transport, context,
 };
+use central_crypto::vault::WrappedMasterKey;
 use zeroize::Zeroizing;
 
 /// An authenticated native account. Tokens and keys stay private and cannot be cloned or printed.
@@ -12,6 +13,9 @@ pub struct Session {
     /// None for an AI runner's session, which no password opened
     /// ([`crate::ai_runner_session`]).
     master: Option<MasterKey>,
+    /// The master key as Baylee's own page keeps it across a reload, wrapped
+    /// under Central's half; none for every other session.
+    pub(crate) kept: Option<WrappedMasterKey>,
     revision: u64,
     document: Document,
     confirmed: bool,
@@ -29,6 +33,7 @@ impl Session {
             identity,
             token,
             master: Some(master),
+            kept: None,
             revision: 0,
             document: Zeroizing::new(Vec::new()),
             confirmed: false,
@@ -43,6 +48,7 @@ impl Session {
             identity,
             token,
             master: None,
+            kept: None,
             revision: 0,
             document: Zeroizing::new(Vec::new()),
             confirmed: false,

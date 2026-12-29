@@ -15,11 +15,12 @@ use std::{
     time::Duration,
 };
 
-pub(super) struct Gateway {
+pub(in crate::support) struct Gateway {
     pub origin: String,
     stop: Arc<AtomicBool>,
     sockets: Arc<AtomicUsize>,
     refusal: Arc<Mutex<Option<&'static str>>>,
+    place: Arc<AtomicUsize>,
     job: Option<thread::JoinHandle<()>>,
 }
 
@@ -34,6 +35,8 @@ impl Gateway {
         let opened = Arc::clone(&sockets);
         let refusal = Arc::new(Mutex::new(None));
         let refused = Arc::clone(&refusal);
+        let place = Arc::new(AtomicUsize::new(0));
+        let sits = Arc::clone(&place);
         let job = thread::spawn(move || {
             let bearer = Token::generate().unwrap().hex();
             let seat = Token::generate().unwrap().hex();
@@ -44,6 +47,7 @@ impl Gateway {
                     Ok((socket, peer)) => {
                         assert!(peer.ip().is_loopback());
                         let seat = refused.lock().unwrap().map_or(Ok(seat.as_str()), Err);
+                        let seat = seat.map(|seat| (seat, sits.load(Ordering::Acquire)));
                         if let Some(client) = answer(socket, &bearer, seat, &ticket, &opened) {
                             assert!(parked.replace(client).is_none());
                         }
@@ -60,12 +64,17 @@ impl Gateway {
             stop,
             sockets,
             refusal,
+            place,
             job: Some(job),
         }
     }
     /// What a call for the seat is refused with instead of getting one.
     pub fn refuse(&self, body: Option<&'static str>) {
         *self.refusal.lock().unwrap() = body;
+    }
+    /// Which of the table's two seats the player has; the first unless said.
+    pub fn seats(&self, seat: u8) {
+        self.place.store(usize::from(seat), Ordering::Release);
     }
     pub fn sockets(&self) -> usize {
         self.sockets.load(Ordering::Acquire)
@@ -87,7 +96,7 @@ impl Drop for Gateway {
 fn answer(
     mut socket: TcpStream,
     bearer: &str,
-    seat: Result<&str, &str>,
+    seat: Result<(&str, usize), &str>,
     ticket: &str,
     sockets: &AtomicUsize,
 ) -> Option<TcpStream> {
@@ -128,7 +137,7 @@ fn answer(
         serde_json::json!({"token":bearer,"renew_in":60})
     } else if line.starts_with("POST /ranked/") {
         assert!(authorized(bearer));
-        let seat = match seat {
+        let (seat, place) = match seat {
             Ok(seat) => seat,
             Err(body) => {
                 write!(
@@ -141,9 +150,9 @@ fn answer(
             }
         };
         let received: serde_json::Value = serde_json::from_slice(&body).unwrap();
-        serde_json::json!({"game_id":received["game"],"seat":0,"seat_token":seat})
+        serde_json::json!({"game_id":received["game"],"seat":place,"seat_token":seat})
     } else if line.starts_with("POST /ws-ticket ") {
-        assert!(seat.is_ok_and(authorized));
+        assert!(seat.is_ok_and(|(seat, _)| authorized(seat)));
         serde_json::json!({"ticket":ticket,"expires_in":15})
     } else {
         assert!(

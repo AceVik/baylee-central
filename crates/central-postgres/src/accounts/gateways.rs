@@ -46,7 +46,7 @@ fn counts(activity: Option<GatewayActivity>) -> Result<[Value; 4], Error> {
 }
 
 async fn lock_owner(tx: &DatabaseTransaction, session: &Token) -> Result<Uuid, Error> {
-    let owner = super::objects::locked_owner(tx, session, false).await?;
+    let owner = super::objects::locked_owner(tx, session.into(), false).await?;
     let row = tx
         .query_one_raw(statement(
             "SELECT restored FROM central_identity.accounts WHERE id=$1",

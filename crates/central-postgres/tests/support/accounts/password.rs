@@ -11,7 +11,7 @@ use sea_orm::{
 use std::time::Duration;
 
 /// A new record and a wrapper for it, as a client makes them.
-fn upload(keys: &ServerKeys, identity: Identity) -> (Vec<u8>, Vec<u8>) {
+pub(super) fn upload(keys: &ServerKeys, identity: Identity) -> (Vec<u8>, Vec<u8>) {
     let context = context(identity);
     let (enrollment, request) =
         Enrollment::start("synthetic changed password".into(), context).unwrap();

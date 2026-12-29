@@ -39,6 +39,7 @@ mod notifications;
 mod objects;
 mod overview;
 pub use notifications::{PushJob, PushResult};
+mod page;
 mod pairing;
 mod password;
 mod pictures;
@@ -79,6 +80,10 @@ pub use erasure::{
 };
 pub use legacy::LegacyMove;
 pub use migration::Status;
+pub use page::{
+    PAGE_CODES_IN_ALL, PAGE_CODES_PER_ACCOUNT, PageApproval, PageRedeemed,
+    SOCKET_TICKETS_PER_SESSION, page_gateways,
+};
 pub use pairing::{Approval, Claim, MAX_POLLS, OPEN_IN_ALL, OPEN_PER_ACCOUNT, Redeemed};
 pub use pictures::{
     Admission, DECIDED_REPORT_DAYS, Encoding, OwnPicture, PictureCase, PictureFiles, REPORTS_OPEN,
@@ -94,7 +99,7 @@ pub use reports::{
 pub use reset::{
     ISSUED_RESET_HOURS, MAILED_RESET_HOURS, MailedReset, RESET_MAIL_GAP_MINUTES, RESET_MAILS_A_DAY,
 };
-pub use sessions::{Issued, RefreshOutcome, Session};
+pub use sessions::{Issued, Kind as SessionOf, RefreshOutcome, Session};
 pub use stats::ACTIVITY_MONTHS;
 pub use streams::{
     GatewayActGrant, GatewayGrant, GatewayPush, GatewayPushResult, MAX_SIDS_PER_SESSION,
