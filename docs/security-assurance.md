@@ -10049,8 +10049,9 @@ root-owned file no release can change (`verify_strict`, keys of small order
 refused); no file is used before its hash fits; the installed release is
 contained in every one that follows it; of a package nothing starts as root but
 the installer itself, once every hash fits, and of the system only `systemctl`,
-`systemd-run`, `docker`, `runuser` and `df`; Central is not stopped while a ranked
-match is played; it either runs a whole release or stands still and says so. The format is a list of files and one gzip member, chosen so
+`systemd-run`, `docker`, `runuser`, `df` and `getconf`; Central is not stopped
+while a ranked match is played; it either runs a whole release or stands still
+and says so. The format is a list of files and one gzip member, chosen so
 that no archive's features have to be refused: no links, owners, devices or
 paths of its own. No new cryptography and no new dependency: `ed25519-dalek`,
 `sha2`, `base64ct`, `flate2` and `ureq` were approved before.
