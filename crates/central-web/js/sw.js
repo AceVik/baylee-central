@@ -99,6 +99,10 @@ sw.addEventListener("fetch", (event) => {
     if (url.origin !== sw.location.origin)
         return;
     if (request.mode === "navigate") {
+        // The consent to a gateway's sign-in asks which site sent the browser (`boot.ts`),
+        // and behind a service worker some browsers name this one.
+        if (/^(\/[A-Za-z-]+)?\/authorize\/?$/.test(url.pathname))
+            return;
         const first = url.pathname.split("/")[1] ?? "";
         const offline = `/${LANGS.includes(first) ? first : "en"}/offline`;
         event.respondWith(fetch(request).catch(async () => (await caches.match(offline, { cacheName: CACHE })) ?? Response.error()));

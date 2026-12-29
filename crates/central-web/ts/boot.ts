@@ -28,6 +28,7 @@ interface StoredOwnNote {
 
 (() => {
   "use strict";
+  const root = document.documentElement;
   // A gateway's page sends the browser to `/authorize#gateway=…&challenge=…&state=…`
   // to sign in (docs/web-accounts.md, "Signing in at a gateway from the browser").
   // The fragment leaves the address here, in the first script the page runs: before
@@ -35,26 +36,56 @@ interface StoredOwnNote {
   // It is kept for this tab alone, unread, until the page's island (`authorize.rs`)
   // checks it; signing in first leads to other pages and back. One that is too long
   // to be a request is kept as none, so an older one never stands in for it.
+  //
+  // The request is the one this page was opened with, and the newest opening is the one
+  // that counts. The browser keeps the address of the navigation that opened the page,
+  // and the fragment must be that one's. What comes by a move within the page or by
+  // loading it again is kept as nothing but the note that it came: the page then says so
+  // and passes nothing on. Beside the request stands which site the browser said it came
+  // from, as the server heard it (`central-web-server`, `Server-Timing`).
   const REQUEST = "baylee-authorize";
-  const takeRequest = (): boolean => {
-    if (!/^\/[A-Za-z-]+\/authorize\/?$/.test(location.pathname) || location.href.indexOf("#") < 0) return false;
-    const asked = location.hash;
-    history.replaceState(history.state, "", location.pathname + location.search);
+  const opening = (): PerformanceNavigationTiming | undefined => performance.getEntriesByType?.("navigation")[0] as PerformanceNavigationTiming | undefined;
+  const openedWith = (asked: string): boolean => {
+    const entry = opening();
+    // Every browser that can run the client keeps this note. Another one has no word on it.
+    if (!entry) return true;
     try {
-      sessionStorage.setItem(REQUEST, JSON.stringify({ at: Date.now(), asked: asked.length <= 1024 ? asked : "#" }));
+      return entry.type === "navigate" && new URL(entry.name).hash === asked;
+    } catch {
+      return true;
+    }
+  };
+  const takeRequest = (moved: boolean): boolean => {
+    const page = /^\/(?:([A-Za-z-]+)\/)?authorize\/?$/.exec(location.pathname);
+    if (!page) return false;
+    const asked = location.hash;
+    const brought = location.href.indexOf("#") >= 0;
+    // An anchor of the page's own, as "skip to the content" is, asks for nothing. It leaves
+    // the address too, or the page loaded again would take it for a request.
+    if (moved && (!brought || document.getElementById(asked.slice(1)))) {
+      if (brought) history.replaceState(history.state, "", location.pathname + location.search);
+      return false;
+    }
+    const taken = !moved && openedWith(asked);
+    // `/authorize` answers in the visitor's language: from here on its address says which.
+    const path = page[1] === undefined ? `/${root.lang.toLowerCase()}/authorize` : location.pathname;
+    if (brought || path !== location.pathname) history.replaceState(history.state, "", path + location.search);
+    if (!brought) return false;
+    const at = Date.now();
+    const came = opening()?.serverTiming?.find((said) => said.name === "came")?.description ?? "";
+    try {
+      sessionStorage.setItem(REQUEST, JSON.stringify(taken ? { at, asked: asked.length <= 1024 ? asked : "#", came } : { at, changed: true }));
     } catch {
       // No storage for this site: the page says that the link does not work.
     }
     return true;
   };
-  takeRequest();
-  // The same page opened again by a link, in the tab that shows it: a browser takes
-  // that as a move within the page, so the page begins again with the new request.
+  takeRequest(false);
+  // Whatever comes into the address of the page already open: it begins again and says so.
   window.addEventListener("hashchange", () => {
-    if (takeRequest()) location.reload();
+    if (takeRequest(true)) location.reload();
   });
 
-  const root = document.documentElement;
   const KEY = "baylee-site-theme";
   const read = (key: string): string | null => {
     try {

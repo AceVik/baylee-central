@@ -30,6 +30,10 @@ const SETTLE_MS: u32 = 600;
 const REQUEST_MS: f64 = 600_000.0;
 /// A play session ends this long after the password was typed here.
 const PROOF_SECS: i64 = 12 * 3_600;
+/// Until 31 January 2027, 00:00 UTC, a service worker of the website as it was before
+/// this page was left to the network may still answer it, once for each browser. Some
+/// browsers then say `same-origin`, whatever page led here.
+const OLD_WORKER_UNTIL: i64 = 1_801_353_600;
 /// Less than this left of it, and the page asks for the password first: a game should
 /// not end in its middle.
 const SHORT_SECS: i64 = 3_600;
@@ -42,6 +46,31 @@ struct Asked {
     challenge: Vec<u8>,
     /// The page's own, which comes back to it unread.
     state: String,
+    /// Which site sent the browser here, in the browser's own word (`Sec-Fetch-Site`), or
+    /// nothing if it said nothing.
+    came: String,
+}
+
+impl Asked {
+    /// Whether the browser came from the gateway at `origin`, as Central has it, as far as
+    /// can be told at `now`. A gateway under this site's own domain (`site`, its origin) has
+    /// its page there too, so a browser that says anything says that one site led to the
+    /// other. Of a gateway elsewhere its word tells nothing.
+    fn came_from(&self, origin: &str, site: &str, now: i64) -> bool {
+        let under = || {
+            let ((scheme, host), (own, domain)) =
+                (origin.split_once("://")?, site.split_once("://")?);
+            let name = |host: &str| host.split(':').next().unwrap_or(host).to_owned();
+            let (host, domain) = (name(host), name(domain));
+            Some(scheme == own && (host == domain || host.ends_with(&format!(".{domain}"))))
+        };
+        !under().unwrap_or(false)
+            || match self.came.as_str() {
+                "" | "same-site" => true,
+                "same-origin" => now < OLD_WORKER_UNTIL,
+                _ => false,
+            }
+    }
 }
 
 /// 64 lowercase hex digits.
@@ -74,9 +103,10 @@ fn decoded(text: &str) -> Option<String> {
 }
 
 /// The request in a fragment, `#gateway=…&challenge=…&state=…`: exactly these three, each
-/// once, in any order. Any other field, a missing or a repeated one is no request.
+/// once, in any order. Any other field, a missing or a repeated one is no request. `came`
+/// is what the browser said beside it.
 #[cfg(any(target_arch = "wasm32", test))]
-fn read(fragment: &str) -> Option<Asked> {
+fn read(fragment: &str, came: &str) -> Option<Asked> {
     let (mut gateway, mut challenge, mut state) = (None, None, None);
     for field in fragment.strip_prefix('#')?.split('&') {
         let (name, value) = field.split_once('=')?;
@@ -98,6 +128,7 @@ fn read(fragment: &str) -> Option<Asked> {
         gateway,
         challenge: Token::from_hex(challenge).ok()?.to_secret_bytes().to_vec(),
         state: state.to_owned(),
+        came: came.to_owned(),
     })
 }
 
@@ -119,12 +150,14 @@ fn onward(origin: &str, return_to: &str, code: &Token, state: &str) -> Option<St
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Held {
     Nothing,
-    /// Something in its place: not a request, or one too old.
+    /// Something in its place: not a request, one too old, or the note that something came
+    /// this page was not opened with (`boot.ts`).
     Broken,
     Asked(Asked),
 }
 
-/// What `boot.js` kept, `{"at":…,"asked":"#…"}`, as it stands at `now` (milliseconds).
+/// What `boot.js` kept, `{"at":…,"asked":"#…","came":"…"}` or `{"at":…,"changed":true}`,
+/// as it stands at `now` (milliseconds).
 #[cfg(any(target_arch = "wasm32", test))]
 fn held_in(kept: Option<&str>, now: f64) -> Held {
     let Some(kept) = kept else {
@@ -134,8 +167,9 @@ fn held_in(kept: Option<&str>, now: f64) -> Held {
         return Held::Broken;
     };
     let at = kept.get("at").and_then(serde_json::Value::as_f64);
-    let asked = kept.get("asked").and_then(serde_json::Value::as_str);
-    match (at, asked.and_then(read)) {
+    let text = |name| kept.get(name).and_then(serde_json::Value::as_str);
+    let came = text("came").unwrap_or_default();
+    match (at, text("asked").and_then(|asked| read(asked, came))) {
         (Some(at), Some(asked)) if (0.0..REQUEST_MS).contains(&(now - at)) => Held::Asked(asked),
         _ => Held::Broken,
     }
@@ -160,6 +194,18 @@ fn held() -> Held {
 #[cfg(not(target_arch = "wasm32"))]
 const fn held() -> Held {
     Held::Nothing
+}
+
+/// This site's origin, as the browser has it.
+#[cfg(target_arch = "wasm32")]
+fn site() -> String {
+    leptos::web_sys::window()
+        .and_then(|window| window.location().origin().ok())
+        .unwrap_or_default()
+}
+#[cfg(not(target_arch = "wasm32"))]
+const fn site() -> String {
+    String::new()
 }
 
 /// The request is answered, one way or the other.
@@ -316,6 +362,10 @@ async fn stand() -> Step {
             official,
             terms,
         }) => {
+            if !asked.came_from(&origin, &site(), now_secs()) {
+                forget();
+                return Step::Broken;
+            }
             let consent = Consent {
                 asked,
                 origin,
@@ -342,14 +392,13 @@ async fn stand() -> Step {
     }
 }
 
-/// The code, and the way back with it.
+/// The code, and the way back with it: for the request the question named, and only while
+/// this tab still holds that one.
 async fn approve(consent: &Consent) -> Step {
-    // The question may have stood here for longer than its request is good for, or a link
-    // may have brought another one into this tab.
+    // The question may have stood here for longer than its request is good for.
     match held() {
         Held::Asked(asked) if asked == consent.asked => {}
-        Held::Asked(_) => return stand().await,
-        Held::Nothing | Held::Broken => {
+        Held::Asked(_) | Held::Nothing | Held::Broken => {
             forget();
             return Step::Broken;
         }
@@ -707,7 +756,8 @@ mod tests {
 
     #[test]
     fn a_request_is_exactly_its_three_fields() {
-        let asked = read(&fragment()).expect("what a gateway's page sends");
+        let asked = read(&fragment(), "same-site").expect("what a gateway's page sends");
+        assert_eq!(asked.came, "same-site");
         assert_eq!(asked.gateway, "https://gateway.example");
         assert_eq!(asked.challenge, [0x11; 32]);
         assert_eq!(asked.state, digits('2'));
@@ -717,7 +767,7 @@ mod tests {
             digits('2'),
             digits('1')
         );
-        assert_eq!(read(&encoded), Some(asked));
+        assert_eq!(read(&encoded, "same-site"), Some(asked));
         let good = fragment();
         for bad in [
             String::new(),
@@ -738,7 +788,7 @@ mod tests {
             good.replace("gateway.example", "g\u{e4}teway.example"),
             good.replace("gateway.example", &"a".repeat(300)),
         ] {
-            assert_eq!(read(&bad), None, "{bad}");
+            assert_eq!(read(&bad, ""), None, "{bad}");
         }
     }
 
@@ -761,9 +811,52 @@ mod tests {
             ("{}".to_owned(), 0.0),
             ("not json".to_owned(), 0.0),
             (serde_json::json!({ "asked": fragment() }).to_string(), 0.0),
+            // what came was not what the page was opened with
+            (
+                serde_json::json!({ "at": 1_000.0, "changed": true }).to_string(),
+                1_000.0,
+            ),
         ] {
             assert_eq!(held_in(Some(&text), now), Held::Broken, "{text} {now}");
         }
+    }
+
+    /// A gateway under this site's domain has its page there, and the browser says so. Of
+    /// one elsewhere, and from a browser that says nothing, there is nothing to learn.
+    #[test]
+    fn a_gateway_of_this_site_is_asked_for_by_a_page_of_this_site() {
+        let at = |came: &str, origin, site, now| {
+            let asked = read(&fragment(), came).unwrap();
+            asked.came_from(origin, site, now)
+        };
+        let came_from = |came: &str, origin, site| at(came, origin, site, OLD_WORKER_UNTIL);
+        let site = "https://site.example";
+        for own in ["https://gateway.site.example", "https://site.example"] {
+            for came in ["same-site", ""] {
+                assert!(came_from(came, own, site), "{own} {came}");
+            }
+            for came in ["same-origin", "cross-site", "none", "same-site "] {
+                assert!(!came_from(came, own, site), "{own} {came}");
+            }
+            // an old worker may still have answered
+            assert!(at("same-origin", own, site, OLD_WORKER_UNTIL - 1));
+            assert!(!at("none", own, site, OLD_WORKER_UNTIL - 1));
+        }
+        for elsewhere in [
+            "https://gateway.example",
+            "https://notsite.example",
+            "https://site.example.gateway.example",
+            // another scheme is another site
+            "http://gateway.site.example",
+        ] {
+            for came in ["same-origin", "cross-site", "none", ""] {
+                assert!(came_from(came, elsewhere, site), "{elsewhere} {came}");
+            }
+        }
+        // A development run: another port of this machine is the same site.
+        let (gateway, local) = ("http://127.0.0.1:28766", "http://127.0.0.1:28794");
+        assert!(came_from("same-site", gateway, local));
+        assert!(!came_from("cross-site", gateway, local));
     }
 
     /// The browser only ever goes to the page of the gateway Central named.
@@ -813,7 +906,7 @@ mod tests {
     #[test]
     fn the_title_names_the_address_and_never_the_name_a_gateway_gave_itself() {
         let consent = Consent {
-            asked: read(&fragment()).unwrap(),
+            asked: read(&fragment(), "").unwrap(),
             origin: "https://gateway.example:8443".into(),
             name: "gateway.baylee.app".into(),
             official: false,
