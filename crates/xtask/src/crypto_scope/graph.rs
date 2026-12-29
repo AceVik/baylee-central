@@ -41,7 +41,12 @@ pub(super) fn verify(metadata: &Value) -> Result<&str> {
     let signature = package(packages, "signature", "3.0.0", Some(REGISTRY))?;
     let jwt = package(packages, "jsonwebtoken", "12.0.0", Some(REGISTRY))?;
     features(nodes, jwt, &[])?;
-    callers(nodes, ed_dalek, &[central])?;
+    // The release package signs and checks its manifest with Ed25519 alone; its
+    // crate has no path to elliptic-curve or crypto-bigint
+    // (docs/crypto-proposal/bigint-advisory.md, 28 December 2026).
+    let release = package(packages, "central-package", "0.1.0", None)?;
+    node(nodes, release)?;
+    callers(nodes, ed_dalek, &[central, release])?;
     callers(nodes, ed, &[ed_dalek])?;
     callers(nodes, signature, &[ed, jwt])?;
     features(nodes, ed_dalek, &["zeroize"])?;

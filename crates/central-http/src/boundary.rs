@@ -187,6 +187,7 @@ fn guarded(boundary: Arc<Boundary>, routes: Router) -> Router {
     Router::new()
         .merge(routes)
         .route("/health/live", get(|| async { "alive\n" }))
+        .route("/health/release", get(super::release::release))
         .route(
             "/health/ready",
             get(|| async { (StatusCode::SERVICE_UNAVAILABLE, "not ready\n") }),
@@ -1099,6 +1100,7 @@ mod tests {
     async fn liveness_is_not_readiness_or_authentication() {
         for (path, status) in [
             ("/health/live", StatusCode::OK),
+            ("/health/release", StatusCode::OK),
             ("/health/ready", StatusCode::SERVICE_UNAVAILABLE),
             ("/auth/login", StatusCode::NOT_FOUND),
             ("/v1/training", StatusCode::NOT_FOUND),
@@ -1112,6 +1114,17 @@ mod tests {
             assert_eq!(response.headers()["x-content-type-options"], "nosniff");
             assert!(response.headers().get(header::SET_COOKIE).is_none());
         }
+    }
+
+    #[tokio::test]
+    async fn the_release_route_names_the_commit_of_the_build() {
+        let response = app()
+            .oneshot(request("/health/release").body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        let body = to_bytes(response.into_body(), 64).await.unwrap();
+        let expected = option_env!("CENTRAL_COMMIT").unwrap_or("unreleased");
+        assert_eq!(&body[..], format!("{expected}\n").as_bytes());
     }
 
     #[tokio::test]

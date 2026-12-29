@@ -3,8 +3,8 @@
 use crate::fail::{Fail, Result};
 pub use crate::postgres::Scope as PostgresScope;
 use crate::{
-    cards_ingest, chrono_scope, crypto_scope, dev_site, gate, league_decks, pgo, pictures, policy,
-    postgres, secrets, security_audio, site, smoke, wasm, workspace,
+    cards_ingest, chrono_scope, crypto_scope, deploy_test, dev_site, gate, league_decks, package,
+    pgo, pictures, policy, postgres, secrets, security_audio, site, smoke, wasm, workspace,
 };
 
 /// What to run.
@@ -73,6 +73,11 @@ pub enum Task {
     /// The profile-guided `FatLTO` (`x86-64-v3`) build of the production
     /// servers: training, the check that the profile took, and a measurement.
     Pgo(pgo::Options),
+    /// The package a server installs a release from, tried and unsigned.
+    Package(package::Options),
+    /// The installer of releases on a throwaway server with systemd: every
+    /// scene, or those whose name holds this.
+    DeployTest(String),
 }
 
 /// How to call it.
@@ -100,7 +105,38 @@ tasks:
                                 train the website, the picture worker and central-service (needs Docker
                                 and OpenSSL), build all three from the profile (FatLTO), check that
                                 the profile took;
-                                --compare: measure against the deploy hook's build";
+                                --compare: measure against a build without a profile
+  package --tag <tag> --programs <dir> --site <dir> --out <new dir> [--before <dir>] [--run <text>]
+                                the package a server installs a release from, unsigned: tried on a
+                                throwaway PostgreSQL (needs Docker and OpenSSL), and back on the
+                                release before
+  deploy-test [part of a name]  the installer of releases (central-deploy) through updates, refusals and
+                                accidents, on a throwaway server with systemd (needs Docker)";
+
+fn parse_package(flags: &[String]) -> Result<Task> {
+    let usage = || Fail::new(USAGE);
+    let mut options = package::Options::default();
+    for pair in flags.chunks(2) {
+        let [flag, value] = pair else {
+            return Err(usage());
+        };
+        let value = value.clone();
+        match flag.as_str() {
+            "--tag" => options.tag = value,
+            "--programs" => options.programs = value,
+            "--site" => options.site = value,
+            "--out" => options.out = value,
+            "--before" => options.before = Some(value),
+            "--run" => options.run = value,
+            _ => return Err(usage()),
+        }
+    }
+    let needed = [&options.tag, &options.programs, &options.site, &options.out];
+    if needed.iter().any(|value| value.is_empty()) {
+        return Err(usage());
+    }
+    Ok(Task::Package(options))
+}
 
 fn parse_pgo(flags: &[String]) -> Result<Task> {
     let usage = || Fail::new(USAGE);
@@ -234,6 +270,9 @@ pub fn parse(args: &[String]) -> Result<Task> {
     if task == "pgo" {
         return parse_pgo(flags);
     }
+    if task == "package" {
+        return parse_package(flags);
+    }
     if task == "pictures" && !flags.iter().any(|flag| flag.starts_with('-')) {
         return Ok(Task::Pictures {
             names: flags.to_vec(),
@@ -248,6 +287,9 @@ pub fn parse(args: &[String]) -> Result<Task> {
         ("gate", None) => Ok(Task::Gate { client: false }),
         ("gate", Some("--client")) => Ok(Task::Gate { client: true }),
         ("crypto-scope", None) => Ok(Task::CryptoScope),
+        ("deploy-test", part) if !part.is_some_and(|part| part.starts_with('-')) => {
+            Ok(Task::DeployTest(part.unwrap_or_default().to_owned()))
+        }
         ("chrono-scope", None) => Ok(Task::ChronoScope),
         ("policy", None) => Ok(Task::Policy {
             compiler_probe: false,
@@ -343,6 +385,8 @@ pub fn run(args: &[String]) -> Result<()> {
         Task::CardsIngest { bulk_path } => cards_ingest::run(&root, bulk_path.as_deref()),
         Task::SecurityAudio(options) => security_audio::run(&root, &options),
         Task::Pgo(options) => pgo::run(&root, &options),
+        Task::Package(options) => package::run(&root, &options),
+        Task::DeployTest(part) => deploy_test::run(&root, &part),
     }
 }
 

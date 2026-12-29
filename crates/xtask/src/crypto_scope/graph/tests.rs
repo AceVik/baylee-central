@@ -69,12 +69,13 @@ fn graph() -> Value {
         ("ed25519", "3.0.0", vec!["signature"], vec![]),
         ("signature", "3.0.0", vec![], vec!["alloc", "rand_core"]),
         ("jsonwebtoken", "12.0.0", vec!["signature"], vec![]),
+        ("central-package", "0.1.0", vec!["ed25519-dalek"], vec![]),
     ];
     json!({
-        "workspace_members": ["central-crypto"],
+        "workspace_members": ["central-crypto", "central-package"],
         "packages": rows.iter().map(|(id, version, _, _)| json!({
             "id": id, "name": id.split('@').next().unwrap(), "version": version,
-            "source": if *id == "central-crypto" { None } else { Some(REGISTRY) },
+            "source": if id.starts_with("central-") { None } else { Some(REGISTRY) },
             "manifest_path": "/fixture/crates/central-crypto/Cargo.toml"
         })).collect::<Vec<_>>(),
         "resolve": { "nodes": rows.iter().map(|(id, _, deps, features)| json!({
@@ -116,7 +117,7 @@ fn rejects_new_consumers_at_every_affected_boundary() {
 
 #[test]
 fn rejects_changed_missing_and_duplicate_packages_and_nodes() {
-    for index in 0..13 {
+    for index in 0..14 {
         for key in ["source", "version"] {
             let mut changed = graph();
             changed["packages"][index][key] = json!("unreviewed");
@@ -154,8 +155,8 @@ fn rejects_feature_expansion_removed_edges_and_nonworkspace_crypto() {
         assert!(verify(&changed).is_err());
     }
     // Every row with dependencies: central-crypto, opaque-ke, voprf,
-    // elliptic-curve, hpke, x25519-dalek, ed25519-dalek, ed25519 and jsonwebtoken.
-    for index in [0, 1, 2, 3, 7, 8, 9, 10, 12] {
+    // elliptic-curve, hpke, x25519-dalek, ed25519-dalek, ed25519, jsonwebtoken and central-package.
+    for index in [0, 1, 2, 3, 7, 8, 9, 10, 12, 13] {
         let mut changed = graph();
         changed["resolve"]["nodes"][index]["dependencies"] = json!([]);
         assert!(verify(&changed).is_err());

@@ -1,5 +1,17 @@
 name: release
 
+# A release for the server (docs/operations.md §"Updates from signed
+# packages"). A `v*` tag trains the profile, builds the programs and the
+# website from it, tries the release on the database of the one before, packs
+# it, signs the package and publishes it. The server fetches it by itself:
+# publishing is what installs it.
+#
+# The key is the secret CENTRAL_SIGNING_KEY of the environment
+# `central-release`, which only a `v*` tag may enter and the owner approves;
+# `sign` is the one job that enters it. Before approving, read the first line of
+# the build job's summary: it says whether this release has a way back. A run by
+# hand (workflow_dispatch) packs without signing and publishes nothing.
+
 on:
   push:
     tags: ['v*']
@@ -22,24 +34,53 @@ env:
   CARGO_INCREMENTAL: 0
 
 jobs:
-  # The profile first (profile.yml): published into `central-profiles` as
-  # soon as it is trained, so a deploy of this tag by hand need not wait for
-  # the whole release; the build below uses the same profile.
+  # The profile first (profile.yml); the build below uses it.
   profile:
     uses: ./.github/workflows/profile.yml
     permissions:
-      contents: write
+      contents: read
+
+  # The program that signs, built alone from this commit: the job that has the
+  # key compiles nothing, and no build script of the service's dependencies
+  # runs where this program is made. Artifacts of one run share their names, and
+  # a job that compiles could put another file under this one's; a job's outputs
+  # are its own, so the program's hash goes that way.
+  signer:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    outputs:
+      sha256: ${{ steps.hash.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.100.0 --profile minimal
+      - run: cargo build --release --locked -p central-package
+      - id: hash
+        shell: bash
+        run: |
+          set -o pipefail
+          sha256sum target/release/central-package | sed 's/ .*//; s/^/sha256=/' >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: central-signer
+          path: target/release/central-package
+          retention-days: 3
+          if-no-files-found: error
 
   # Stage website static assets once so the PGO trainer reuses them directly.
   site:
     runs-on: ubuntu-26.04
-    timeout-minutes: 25
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - run: rustup toolchain install 1.100.0 --profile minimal --target wasm32-unknown-unknown
+      # What a tag builds comes from its sources alone: runs on main may write
+      # the caches, and what they left would go into a signed package.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        if: github.ref_type != 'tag'
         with:
           shared-key: central-site
           save-if: false
@@ -58,17 +99,21 @@ jobs:
 
   # `cargo xtask pgo` (docs/xtask.md §"Profile-guided builds") from the
   # profile the profile job trained: the build from it, the check that it
-  # took, and the measurement against what the deploy hook builds without one
-  # (`--compare`, a report, with a throwaway PostgreSQL in Docker).
+  # took, and the measurement against a plain release build (`--compare`, a
+  # report, with a throwaway PostgreSQL in Docker). Then the package, tried on
+  # another throwaway PostgreSQL.
   build-pgo:
     needs: [site, profile]
     runs-on: ubuntu-26.04
-    # the build and the measurement take about an hour; each check by hand adds a build
-    timeout-minutes: 150
+    # the build and the measurement take about an hour with a cache, and a tag
+    # has none; each check by hand adds a build
+    timeout-minutes: 200
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # The package names every commit it holds.
+          fetch-depth: 0
       - name: Assert runner supports x86-64-v3 (AVX2, BMI2, FMA)
         shell: bash
         run: |
@@ -78,10 +123,11 @@ jobs:
       - name: Install pinned toolchain with llvm-tools for PGO
         run: rustup toolchain install 1.100.0 --profile minimal --component llvm-tools --target wasm32-unknown-unknown
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        if: github.ref_type != 'tag'
         with:
           shared-key: central-pgo
           cache-on-failure: true
-          save-if: ${{ startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main' }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo fetch --locked
       - name: Native Web Push crypto and picture codec build tools
         run: sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 update && sudo apt-get install -y --no-install-recommends clang libclang-dev cmake nasm ffmpeg
@@ -113,46 +159,68 @@ jobs:
           xz -dc "target/profile-in/central-${rev}.profdata.xz" > target/pgo-release/central.profdata
           cp "target/profile-in/central-${rev}.profdata.rustc" target/pgo-release/central.profdata.rustc
       - name: Build from the profile (FatLTO, x86-64-v3), check it took, measure
-        run: cargo xtask pgo --out target/pgo-release --target-cpu x86-64-v3 --profile-use target/pgo-release/central.profdata --compare
+        shell: bash
+        run: |
+          CENTRAL_COMMIT="$(git rev-parse HEAD)"
+          export CENTRAL_COMMIT
+          cargo xtask pgo --out target/pgo-release --target-cpu x86-64-v3 --profile-use target/pgo-release/central.profdata --compare
       - name: Verify PGO central-service passes HTTP boundary and signal smoke test
         shell: bash
         run: |
           mkdir -p target/release
           cp target/pgo-release/dist/central-service target/release/central-service
           cargo xtask smoke
-      - name: Package release bundle
-        id: pkg
-        shell: bash
+      # For an x86-64 of any age: on a machine without what the other programs
+      # need it has to run, to say so (`central-deploy check-cpu`).
+      - name: The installer
         run: |
-          version="${GITHUB_REF_NAME#v}"
+          cargo build --release --locked -p central-deploy
+          cp target/release/central-deploy target/pgo-release/dist/
+      - name: The package of the release before
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          # A server passes over pre-releases, so none is the one before.
+          before=$(gh release list --exclude-drafts --exclude-pre-releases --limit 100 --json tagName \
+            --jq ".[].tagName | select(startswith(\"v\") and . != \"$TAG\")")
+          for tag in $before; do
+            signed=$(gh release view "$tag" --json assets \
+              --jq '[.assets[].name | select(endswith(".manifest.json.sig"))] | length')
+            if [ "$signed" = 1 ]; then
+              echo "The release before: $tag"
+              gh release download "$tag" --dir target/before --pattern '*-x86_64-unknown-linux-gnu.*'
+              exit 0
+            fi
+          done
+          echo "No release before this one has a package"
+      - name: Pack it, tried on the database of the release before
+        shell: bash
+        env:
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          tag="$GITHUB_REF_NAME"
           if [ "$GITHUB_REF_TYPE" != "tag" ]; then
-            version="0.1.0-dev.${GITHUB_SHA::10}"
+            tag="v0.0.0-dev.${GITHUB_RUN_NUMBER}"
           fi
-          archive="baylee-central-${version}-linux-x86_64-v3.tar.gz"
-          stage="target/pgo-release/bundle"
-          rm -rf "$stage"
-          mkdir -p "$stage/bin" "$stage/ops"
-          cp target/pgo-release/dist/central-service "$stage/bin/"
-          cp target/pgo-release/dist/central-web "$stage/bin/"
-          cp target/pgo-release/dist/central-picture-worker "$stage/bin/"
-          cp target/pgo-release/dist/SHA256SUMS.txt "$stage/"
-          cp -R target/site "$stage/site"
-          cp ops/grants.sql "$stage/ops/grants.sql"
-          tar -C "$stage" -czf "target/pgo-release/${archive}" .
-          (cd target/pgo-release && sha256sum "$archive" > "${archive}.sha256")
-          echo "archive=$archive" >> "$GITHUB_OUTPUT"
+          before=()
+          if [ -d target/before ]; then
+            before=(--before target/before)
+          fi
+          cargo xtask package --tag "$tag" --programs target/pgo-release/dist --site target/site \
+            --out target/package --run "$RUN" "${before[@]}"
+          cat target/package/summary.md >> "$GITHUB_STEP_SUMMARY"
+          cp target/pgo-release/dist/central-deploy target/package/
+          rm target/package/summary.md
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: baylee-central-linux-x86_64-v3
-          path: |
-            target/pgo-release/${{ steps.pkg.outputs.archive }}
-            target/pgo-release/${{ steps.pkg.outputs.archive }}.sha256
-            target/pgo-release/dist/SHA256SUMS.txt
-            target/pgo-release/central.profdata
-            target/pgo-release/central.profdata.rustc
+          name: central-package
+          path: target/package/
           retention-days: 14
           if-no-files-found: error
-      # The server builds from a profile CI made, in a checkout and a Cargo
+      # Someone who builds from this profile does it in a checkout and a Cargo
       # home at other paths; the check must still find it taken there.
       - name: Portability, the profile built from at other paths
         if: github.event_name == 'workflow_dispatch' && inputs.portability-check
@@ -166,8 +234,52 @@ jobs:
           cargo fetch --locked
           timeout 50m cargo xtask pgo --out target/pgo-elsewhere --target-cpu x86-64-v3 --profile-use "$RUNNER_TEMP/central.profdata"
 
+  # Nothing is checked out or compiled here: the signer and the package come
+  # from the jobs before. The key is read only once the signer is the file its
+  # own job built. It signs only this tag at this commit, when the secret's
+  # public half is among the keys the repository records
+  # (ops/central-release-keys) and the payload is the one the manifest names.
+  sign:
+    needs: [signer, build-pgo]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    environment: central-release
+    permissions: {}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: central-signer
+          path: signer
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: central-package
+          path: package
+      - name: The signer is the one its job built
+        shell: bash
+        env:
+          SHA256: ${{ needs.signer.outputs.sha256 }}
+        run: |
+          [[ $SHA256 =~ ^[0-9a-f]{64}$ ]] || { echo "::error::the signer's job named no hash"; exit 1; }
+          echo "$SHA256  signer/central-package" | sha256sum --check --strict
+          chmod +x signer/central-package
+      - name: Sign
+        shell: bash
+        env:
+          CENTRAL_SIGNING_KEY: ${{ secrets.CENTRAL_SIGNING_KEY }}
+        run: printf '%s' "$CENTRAL_SIGNING_KEY" | signer/central-package sign package "$GITHUB_REF_NAME" "$GITHUB_SHA"
+      - name: Check the whole package as a server does
+        run: signer/central-package check package
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: central-package-signed
+          path: package/
+          retention-days: 14
+          if-no-files-found: error
+
+  # All files at once: a release is seen with its signature or not at all.
   publish:
-    needs: [build-pgo]
+    needs: [sign]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-26.04
     timeout-minutes: 10
@@ -176,8 +288,8 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: baylee-central-linux-x86_64-v3
-          path: release-out
+          name: central-package-signed
+          path: package
       - name: Create GitHub Release
         shell: bash
         env:
@@ -185,11 +297,11 @@ jobs:
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
         # The notes start at the previous release's tag, never at
-        # `central-profiles` (the build profiles' pre-release, profile.yml).
+        # `central-profiles` (the build profiles' pre-release until 0.5.4).
         run: |
           previous=$(gh release list --exclude-drafts --limit 100 --json tagName \
             --jq "[.[].tagName | select(startswith(\"v\") and . != \"$TAG\")][0] // empty")
           gh release create "$TAG" \
             --title "Baylee Central $TAG" \
             --generate-notes ${previous:+--notes-start-tag "$previous"} \
-            release-out/*.tar.gz release-out/*.sha256 release-out/dist/SHA256SUMS.txt
+            package/*

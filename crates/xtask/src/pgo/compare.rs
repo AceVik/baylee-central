@@ -1,5 +1,5 @@
 //! The measurement of `cargo xtask pgo --compare`: the profiled binaries
-//! against the build the deploy hook makes today (`cargo build --release`
+//! against a plain release build (`cargo build --release`
 //! with the same `-C target-cpu`), on the training's pages and pictures and
 //! under `central-load` ([`service`]).
 //!
@@ -17,8 +17,8 @@ use super::train::{self, Picture, Web};
 use super::{Builds, FlagMode, PROFILED, bin_path, http_agent};
 use crate::fail::{Fail, Result, after_cleanup};
 
-/// The deploy hook's cargo profile (`ops/deploy-hook`).
-const DEPLOYED: &str = "release";
+/// The cargo profile of the build measured against.
+const PLAIN: &str = "release";
 
 /// Timed rounds of each build, after one round each to warm up.
 const ROUNDS: usize = 9;
@@ -28,19 +28,19 @@ const TIMED_PICTURES: [&str; 4] = ["photo.jpg", "screen.png", "lossy.webp", "mov
 
 pub(super) fn run(builds: &Builds<'_>, profiled: &Path) -> Result<()> {
     println!(
-        "PGO compare: building what the deploy hook builds (--release, target-cpu={})...",
+        "PGO compare: building without a profile (--release, target-cpu={})...",
         builds.target_cpu
     );
     let target = builds.root.join("target/pgo-baseline");
-    builds.build(&target, DEPLOYED, &PROFILED, FlagMode::Plain)?;
-    let deployed = builds.bin_dir(&target, DEPLOYED);
-    web(builds.root, &deployed, profiled)?;
-    pictures(builds.root, &deployed, profiled)?;
-    service(builds.root, &deployed, profiled)
+    builds.build(&target, PLAIN, &PROFILED, FlagMode::Plain)?;
+    let plain = builds.bin_dir(&target, PLAIN);
+    web(builds.root, &plain, profiled)?;
+    pictures(builds.root, &plain, profiled)?;
+    service(builds.root, &plain, profiled)
 }
 
-fn web(root: &Path, deployed: &Path, profiled: &Path) -> Result<()> {
-    let today = Web::start(root, &bin_path(deployed, "central-web"), None)?;
+fn web(root: &Path, plain: &Path, profiled: &Path) -> Result<()> {
+    let today = Web::start(root, &bin_path(plain, "central-web"), None)?;
     let trained = match Web::start(root, &bin_path(profiled, "central-web"), None) {
         Ok(server) => server,
         Err(failure) => return after_cleanup(Err(failure), today.stop()),
@@ -79,9 +79,9 @@ fn web(root: &Path, deployed: &Path, profiled: &Path) -> Result<()> {
     after_cleanup(outcome, stopped)
 }
 
-fn pictures(root: &Path, deployed: &Path, profiled: &Path) -> Result<()> {
+fn pictures(root: &Path, plain: &Path, profiled: &Path) -> Result<()> {
     let workers = [
-        bin_path(deployed, "central-picture-worker"),
+        bin_path(plain, "central-picture-worker"),
         bin_path(profiled, "central-picture-worker"),
     ];
     let corpus = train::corpus(root)?;
@@ -134,13 +134,13 @@ const SERVICE_REQUESTS: [&str; 6] = [
 /// for the load (`/proc`, so the client's and PostgreSQL's time are not in
 /// it) and some requests' median time. The load's wall time is its
 /// pauses and the players' proofs of work, and says nothing of the service.
-fn service(root: &Path, deployed: &Path, profiled: &Path) -> Result<()> {
+fn service(root: &Path, plain: &Path, profiled: &Path) -> Result<()> {
     let driver = service::load_driver(root)?;
     let binaries = [
-        bin_path(deployed, "central-service"),
+        bin_path(plain, "central-service"),
         bin_path(profiled, "central-service"),
     ];
-    let rig = service::Rig::new(root, &binaries[0], None)?;
+    let rig = service::Rig::new(&root.join("ops/grants.sql"), &binaries[0], None)?;
     let run = crate::random::hex(2)?;
     let outcome = (|| -> Result<()> {
         let mut cpu = [Vec::new(), Vec::new()];

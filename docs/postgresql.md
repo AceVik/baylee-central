@@ -403,7 +403,7 @@ How an account chose to be shown to its friends ([push socket](push-socket.md#st
 - **Additive.** A default and no rewrite of the table's rows (PostgreSQL 11
   and later store a constant default in the catalogue), so the previous
   binary, which never names the column, starts and serves on the migrated
-  schema; the deploy hook's way back starts it without migrating. Its own
+  schema; the installer's way back starts it without migrating. Its own
   migration run, though, refuses a history that names 000033 (the runner
   accepts only its list's beginning).
 - **The way back, entirely,** by hand with the previous binary in place, both
@@ -468,7 +468,7 @@ is bound to and when it was set.
   runtime role (`ops/grants.sql`); no `INSERT`, `DELETE` or `TRUNCATE`.
   PUBLIC holds nothing. The startup check's list holds it.
 - **Earlier binaries** do not name the table and start on the migrated
-  schema; the deploy hook's way back starts one without migrating. Its own
+  schema; the installer's way back starts one without migrating. Its own
   migration run refuses a history that names 000059.
 - **The way back, entirely,** by hand with the previous binary in place,
   both statements together (the store test's replay runs the first and
@@ -622,7 +622,7 @@ rows.
 
 ### The previous release's role check
 
-A failed start makes the deploy hook put the previous binary back, over the
+A failed start makes the installer put the previous binary back, over the
 migrations and grants the new one brought. That binary checks at its start
 that the runtime role holds exactly the rights it knows on the tables it knows
 (`REQUIRED_GRANTS`). A new table passes it by; one new column grant on an
@@ -725,3 +725,22 @@ previous release](#the-previous-releases-role-check).
   `DROP TABLE central_identity.ranked_waits, central_identity.chat_days;` and
   `DELETE FROM public.seaql_migrations WHERE version =
   'm20261226_000082_administration_sums';`.
+
+## The pause while an update waits (migration 000083)
+
+`m20261228_000083_ranked_pause` ([ranked play](ranked.md#while-an-update-waits),
+[operations](operations.md#updates-from-signed-packages)) adds
+`ranked_pause (one, paused_until)`, one row or none: until then no ranked match is
+made. The installer writes it under the migration login; the runtime holds `SELECT`
+(`ops/grants.sql`, checked at startup). It is read where a host is chosen for a new
+match, and again once that host is locked. The installer takes `ranked_hosts` in
+`EXCLUSIVE` mode for its write, which waits for every match being made, so the
+number of matches it reads afterwards is final.
+
+- **On live data:** no lock on a table that was there.
+- **Earlier binaries** never name the table and run unchanged over it, with the old
+  grants or the new ones; they make matches while it stands.
+- **The way back, entirely,** with the previous binary in place:
+  `DROP TABLE central_identity.ranked_pause;` and
+  `DELETE FROM public.seaql_migrations WHERE version =
+  'm20261228_000083_ranked_pause';`.

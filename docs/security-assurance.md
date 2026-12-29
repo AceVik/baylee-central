@@ -10039,3 +10039,86 @@ gate, `postgres`, `smoke`, the website's build and the browser end-to-end
 suites run in CI on the pull request. What was not done: no source audit of
 the moved packages. These passes are by the implementing agent and are not
 an independent audit.
+
+## Signed packages and the installer, 28 December 2026
+
+Design pass. Until now the server compiled Central itself. Now CI builds, one
+job signs, and the server installs only what is signed. Invariants: nothing of a
+package is read before its manifest's signature verifies against a key in a
+root-owned file no release can change (`verify_strict`, keys of small order
+refused); no file is used before its hash fits; the installed release is
+contained in every one that follows it; of a package nothing starts as root but
+the installer itself, once every hash fits, and of the system only `systemctl`,
+`systemd-run`, `docker`, `runuser`, `df` and `getconf`; Central is not stopped
+while a ranked match is played; it either runs a whole release or stands still
+and says so. The format is a list of files and one gzip member, chosen so
+that no archive's features have to be refused: no links, owners, devices or
+paths of its own. No new cryptography and no new dependency: `ed25519-dalek`,
+`sha2`, `base64ct`, `flate2` and `ureq` were approved before.
+
+Implementation pass: `crates/central-package` (the format, the keys, the
+signer), `crates/central-deploy` (the installer: `source`, `update`, `server`,
+`database`), `ops/baylee-central-update.*`, `ops/10-central`,
+`ops/no-rights.sql`, `/health/release` in `central-http` (the public commit,
+nothing else), `cargo xtask package` and `deploy-test`,
+`.github/workflows/release.yml`. Migration 000083 adds `ranked_pause`; the
+runtime may only read it, so Central cannot hold its own update up with it. The
+signing key is read by one job, from standard input, in a program built in a job
+of its own.
+
+Adversarial pass. On the format: a missing, malformed, foreign and altered
+signature, an altered manifest and payload, one byte more or less, data after
+the last file, a second gzip member, absolute paths, `..`, duplicates and paths
+below a file. On the installer, as shipped, in a container with systemd and
+PostgreSQL 18: the same signatures from a stand-in for GitHub, an older release
+with a higher number and a later date, a newer glibc, a configuration the
+release refuses, a migration that fails, a service and a website that do not
+start, with and without a way back, the dump put back, a gateway deploy between
+two of its runs, a backup, matches for longer than half an hour and than three
+hours, a misspelt switch, a folder that is somebody else's, and a run killed
+while it migrates. On its steps with a stand-in machine: a pause that cannot be
+written, and a power cut at every step of every path. Ten mistakes were put into
+the steps on purpose and each made a test fail. On the pause: two seats and an
+AI's seat stay waiting while it stands, and a row that says more than an hour is
+ignored.
+
+What stays: the owner's approval and GitHub's build machines are trusted; builds
+are not reproducible, so nobody can yet compare a package with its source; the
+installer trusts the names Docker and systemd give it; a release without a way
+back that does not start leaves Central down until a person acts. Not run: a
+release through the new workflow, and an installation on the production server.
+
+These passes are by the implementing agent and are not an independent audit.
+
+### Second pass, 29 December 2026
+
+A review by another agent of the first one. What it changed:
+
+- **The signer.** Its hash is an output of the job that built it, which no other
+  job can write, and is checked before the key is read. It signs a manifest of the
+  tag and commit it is told and no other. Builds of a tag restore no cache.
+- **Folders.** The installer asks every folder it reads a program from or writes
+  to, with all folders above it, whether root alone may write there, and refuses
+  links. What it copies is the file it looked at, and a new one at the other end.
+- **Rights.** A release is taken back with its own `no-rights.sql`, the one CI
+  tried, and no longer with the older installer's.
+- **What was cut off.** A migration that outlived its updater is ended, in systemd
+  and in PostgreSQL, before anything goes on. A Central that is up again is not
+  stopped while a match is played, and not at all when nothing was changed.
+- **Dumps** are named after the release whose tables they have, and `restore` takes
+  no other.
+- **Silence.** The new installer has to run here before it replaces the old one,
+  which is kept. Whatever stops the updates is told to a person once, and nothing
+  is installed by itself where no person would hear of it.
+- **Time.** A start is given up when the program is gone, not after a fixed time.
+
+Tried in the container besides the first pass: the real service on its real tables
+through installation, failure with and without a way back, `restore` and the next
+release; a migration that runs on after its updater was killed; matches after a
+reboot at each place an installation breaks off; a start of forty seconds; two
+failures in a row; a new installer that does not run; settings nobody understands;
+eight folders and a file that are somebody else's, and a link. Not run: the real
+website in the container, a release through the workflow, an installation on the
+production server.
+
+This pass is by the implementing agent and is not an independent audit.

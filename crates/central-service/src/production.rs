@@ -584,7 +584,7 @@ fn configured(bytes: &[u8]) -> Result<(), ()> {
     Ok(())
 }
 
-/// Whether this build can start under the document on standard input. The deploy hook asks
+/// Whether this build can start under the document on standard input. The installer asks
 /// before it stops anything: found out after a migration, no earlier binary would start either.
 pub(super) fn run_check() -> ExitCode {
     if read_settings().and_then(|bytes| configured(&bytes)).is_ok() {
