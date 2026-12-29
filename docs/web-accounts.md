@@ -875,10 +875,37 @@ of the code, the verifier or the `sid` that came with it does not: anyone can po
 made-up code at a gateway's page.
 
 **The page** (`/{lang}/authorize`, `crates/central-web/src/islands/authorize.rs`).
-`boot.js`, the first script of the page, takes the fragment out of the address
-before anything else runs and keeps it for this tab, ten minutes at most. Exactly
-the three fields, each once and well-formed, are a request; anything else is an
-error page without a way on. What the page shows and where it leads come from
+`https://baylee.app/authorize` is the page itself, in the visitor's language, which
+`boot.js` then writes into the address. `boot.js`, the first script of the page, takes
+the fragment out of the address before anything else runs and keeps it for this tab,
+ten minutes at most. Exactly the three fields, each once and well-formed, are a request;
+anything else is an error page without a way on.
+
+*Which request it takes: the one the page was opened with.* What the person reads and
+what Continue approves are one and the same request:
+
+- The fragment is the one of the navigation that opened the page, as the browser itself
+  noted it (`PerformanceNavigationTiming`).
+- The newest opening is the one that counts.
+- Continue approves only the request the question named, while the tab still holds it.
+- The page of a gateway under this site's own domain is of the same site, and so says the
+  browser's word for where it came from (`Sec-Fetch-Site`). The server hands that word to
+  the page in `Server-Timing`, and the service worker leaves the page to the network.
+  `central-deploy` checks that what stands before the website passes both on. Of a
+  gateway elsewhere the word tells nothing and is not asked.
+- A gateway's page from 0.5.5 on names its origin as it sends the browser here (`Referer`),
+  by a link with `referrerpolicy="origin"`. `referrer` in Central's answer says that this
+  gateway's page does, and the browser must then have come from that origin: for the
+  official gateway by the setting `web_play_referrer`
+  ([operations](operations.md#the-browsers-sign-in-at-a-gateway)), for a registered one by
+  the version in its last heartbeat.
+
+Only a gateway's page opens this address. The installed client pairs instead
+([above](#pairing)), and a copied link leads to no sign-in, because the answer is good only
+in the tab that asked. Where the browser did not come from the gateway's page, the page says
+so and names the usual reason, an extension that hides where one comes from.
+
+What the page shows and where it leads come from
 Central's answers: the title names the address, never the name a gateway gave
 itself, and the browser leaves only for the origin `WebPlayTarget` named with
 `/play/` behind it, with `location.replace`. A gateway's terms are drawn without

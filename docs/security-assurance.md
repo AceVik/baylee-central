@@ -164,7 +164,6 @@ model](threat-model.md)).
 
 These passes are by the implementing agent, and another model read the change
 afterwards; neither is an independent audit.
-||||||| 8c3c6037
 
 ## Deck titles and records at a ranked table, 19 December 2026
 
@@ -10400,3 +10399,44 @@ is gone after the sweep and with the account. A code approved before a sign-out 
 nothing after it. The words that the website alone has are refused as before.
 
 These passes are by the implementing agent and are not an independent audit.
+
+## The request a gateway's consent takes, 29 December 2026
+
+The page `/authorize` ([web accounts](web-accounts.md#signing-in-at-a-gateway-from-the-browser))
+binds the request to the navigation that opened it and to the page that sent the browser.
+No table changed. `WebPlayTarget`'s answer has one field more, `referrer`, which is sent
+only where it is true.
+
+**Design pass.** Trust boundaries: the gateway's page, which chooses everything in the
+address; the website's page; the browser's own notes, which no page can write; what stands
+before the website. Invariants:
+
+1. One request for one opening of the page: the fragment of that navigation, taken once.
+2. What the person reads is what Continue approves.
+3. For a gateway under this site's domain, a page of this site sent the browser.
+4. For a gateway whose page names itself, that very page sent the browser. Whether it does
+   is Central's to say: by the operator's setting for the official gateway, by the version
+   of its last heartbeat for a registered one.
+5. Of a gateway's page nothing is asked that its release does not do.
+
+**What it rests on in browsers** was tried in Chromium 161, Firefox 162 and WebKit 27.2:
+
+- `PerformanceNavigationTiming` keeps the fragment of the navigation that opened the page.
+- `Sec-Fetch-Site` is right on the first answer of a navigation. So `/authorize` answers
+  with the page and no redirect, and the service worker leaves it alone.
+- A link with `referrerpolicy="origin"` names its page's origin on that navigation.
+
+**Implementation pass.** No new dependency and no new right. The server hands on one of
+four fixed words and nothing of the header's own text. The page is `no-store`, since that
+word is good for one visit. The setting is off when absent, and a value that is neither
+`true` nor `false` stops the service. `central-deploy front` asks the live website with two
+of the words and fails unless each comes back; `central-deploy check` asks the same before
+an installation, once people sign in at gateways from the browser and the website that runs
+hands the word on. Whether they do it asks the service over loopback: the installer still
+reads no configuration of Central's.
+
+**Adversarial pass.** Each check was taken out once, alone, and its own test failed. The
+tests run in Chromium in CI; once by hand they ran in Firefox 162 and WebKit 27.2.
+
+These passes are by the implementing agent and are not an independent audit. Another
+model looks at the change before it is merged.
