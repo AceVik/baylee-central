@@ -16,7 +16,7 @@ the [existing feedback workflow](reports.md) and do not earn credit.
 
 ## Owner decisions (18.12.2026)
 
-The owner (Viktor, relayed by the PM) decided on 18.12.2026:
+The owner (relayed by the PM) decided on 18.12.2026:
 
 - **Privacy texts approved.** The privacy policy at version 2026-12-18
   and the website's `privacy-bughunter` section describe this page,

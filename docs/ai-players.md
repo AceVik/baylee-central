@@ -865,7 +865,7 @@ and fourth meeting in six hours at half, later ones at a quarter;
 `carousel_daily` 10,000 (its maximum), `carousel_games` and `global_seats`
 (two seats for each carousel match; at most 16 and 32 since migration
 000057, 8 and 16 before) as high as the runner's machine carries: the house
-AIs' `max_games` together at most 12 on acenb (record "More AI seats at
+AIs' `max_games` together at most 12 on the laptop (record "More AI seats at
 once"), `host_reserve` as for people, and hosts with room for those matches
 above their reserve.
 
@@ -1508,7 +1508,7 @@ branch's migration crate, `ops/grants.sql` and the migration test's history
 harness (the counts and the undoing of the new migrations before the
 runner's history test; no store code and no other test changed): its whole
 store suite green over 000053 and 000054, at `f1a19319`, on the owner's
-Mac (263 s); and over 000053, 000054 and 000055, at `8d6ac023`, on bigace
+Mac (263 s); and over 000053, 000054 and 000055, at `8d6ac023`, on the build PC
 (100 s, in a build directory of its own: a shared one let one tree's
 artifacts stand for the other's, which a later run showed and which this
 run excludes). Its startup check names none of the new tables, so the new tables
@@ -1811,7 +1811,7 @@ Built on branch `claude/ai-players-carousel`, as §7 says:
 - The SDK suite (`central-client/tests/support/ai_runner.rs`), over the real
   listeners: the carousel waits for the terms as an offer does, and after
   them answers `off` as installed.
-- Fault injection, each on bigace and undone after the run. Ignoring the
+- Fault injection, each on the build PC and undone after the run. Ignoring the
   waiting person: the suite stops where a match was made while she waited.
   No count after the locks: the race makes two matches for the last slot.
   The account keys left out of the row lock: the request for the held
@@ -1827,7 +1827,7 @@ Built on branch `claude/ai-players-carousel`, as §7 says:
 before the match's foreign key, and is left as it was; the same skipped key
 share would close it. Fill-in cannot be switched off on its own (§7).
 
-**Evidence (27.11.2026),** on bigace (Linux, 24 cores): `cargo test` of
+**Evidence (27.11.2026),** on the build PC (Linux, 24 cores): `cargo test` of
 `central-api` (200), `central-client` (28 and 5), `central-identity` (161)
 and `central-postgres` (54), green; `cargo clippy --all-targets -D warnings`
 over the same four crates and `cargo fmt --all --check`, clean;
@@ -1910,7 +1910,7 @@ no secret. The carousel suite: after five carousel matches each runner's
 `Work` lists the five with their results and the same deltas as the
 receipts. Fill-in's switch reads again under the settings' lock.
 
-**Evidence (27.11.2026),** on bigace (Ubuntu, x86-64), never this Mac:
+**Evidence (27.11.2026),** on the build PC (Ubuntu, x86-64), never this Mac:
 `cargo test` of `central-api` (200), `central-client` (28 and 5),
 `central-identity` (161), `central-web` (172), `central-migration` (8),
 `central-postgres` (lib 56), `central-service` (lib 51, CLI 8);
@@ -1977,7 +1977,7 @@ migrations' partial indexes and CHECKs.
 This review and the passes above are the implementing agents' engineering
 passes, not an independent audit; the owner's release gates still apply.
 
-**Evidence after the fixes (27.11.2026),** on bigace at the tree of
+**Evidence after the fixes (27.11.2026),** on the build PC at the tree of
 `832fe749`: `cargo xtask postgres` green (the SDK suite 162 s, the store
 suite 97 s, both Tower suites 2 s), `cargo test` of `central-api` (201),
 `central-identity` (161) and `central-service` (51 and the CLI's 8), clippy
@@ -1992,12 +1992,12 @@ whose offer's session would end, by its token's expiry, within
 `drain_minutes`, as it already did for the session's 12 hours; the store
 suite mints a session under a token with ten minutes left (it gets ten, and
 a renewal stays within them), renews none and mints none once the token has
-passed, and the social check's control asks a person for contact. On bigace
+passed, and the social check's control asks a person for contact. On the build PC
 at that tree, in a fresh build directory: `cargo xtask postgres` green (SDK
 155 s, store 110 s, Tower 2 s each).
 
 **The operator command's faults (27.11.2026),** after the dress rehearsal on
-acenb, where a display name of 17 characters refused a plan with no more
+the laptop, where a display name of 17 characters refused a plan with no more
 than "rejected". The command now says every fault of a plan at once, each in
 its place (`players[3].display_name "KI-DeepSeek-Flash": 17 characters, at
 most 16`), before the database is asked, by the same rules the
@@ -2008,7 +2008,7 @@ tag, another mind, an unknown token account or id, a live token's name)
 names its place too (`PlanFault`). A login that is no login is said so and
 never quoted: the input is read a second time with the login read past
 unseen. The network-facing requests keep their one `Rejected`. Evidence on
-bigace: `central-postgres` (lib 58), `central-service` (51, the CLI's 9: a
+the build PC: `central-postgres` (lib 58), `central-service` (51, the CLI's 9: a
 new test sends six faulty plans, a bad login and an empty input, and finds
 every fault once, the refusal last and no canary of the login), clippy and
 fmt clean, the store suite green (95 s; each refusal of the operator's
@@ -2133,10 +2133,10 @@ servers); what follows is arithmetic over the numbers given.
   seats at most 32 matches hold an AI (every one filled in) and 16 when
   each is between two AIs. A harness probe measured big AI games at about
   6 MB each; real games are heavier, so take ten times that: 32 × 60 MB ≈
-  1.9 GB, a sixteenth of the memory. The moves are decided on acenb, the
+  1.9 GB, a sixteenth of the memory. The moves are decided on the laptop, the
   engine only applies them. The host's own advertised capacity (at most 64
   a host) and `host_reserve` bound its matches whatever `global_seats` says.
-- **acenb** (16 threads, 27 GB, about 21 GB available). The Baylee AI
+- **The laptop** (16 threads, 27 GB, about 21 GB available). The Baylee AI
   runner takes about 3.4 GB idle and 1.2 GB a game, counted a seat:
   (21 − 3.4) / 1.2 ≈ 14.7, so at most 14 house-AI seats, 12 with 3 GB to
   spare (3.4 + 12 × 1.2 = 17.8 GB). Language-model CLIs are light (not
@@ -2145,7 +2145,7 @@ servers); what follows is arithmetic over the numbers given.
 **The maximum is 32** (`MAX_GLOBAL_SEATS`): Central's own bound, the
 runners' half of the relay slots, and well inside netcup's memory as
 written down. **The default stays 8**, the column's and the row every
-install has (3.4 + 8 × 1.2 = 13 GB on acenb, whatever the mix). Any mix of
+install has (3.4 + 8 × 1.2 = 13 GB on the laptop, whatever the mix). Any mix of
 kinds is safe up to 12. Above 12, only with the house AIs' `max_games`
 summed to 12 or less and the rest language models. The migration changes no
 row: `global_seats` rises only when an administrator or the operator's plan
@@ -2261,7 +2261,7 @@ and the relay slots unchanged; the constraint names and the store suite's
 writes on both sides of each bound; the bounds alike in the API, the
 operator's faults, the website, its eleven languages and the migration.
 
-**Evidence (28.11.2026),** on bigace (Ubuntu, x86-64), never this Mac, at
+**Evidence (28.11.2026),** on the build PC (Ubuntu, x86-64), never this Mac, at
 the tree of `46f54e88` (the fixes of the adversarial pass, `47038c59` after
 the rebase onto `main`'s `8a1c02b8`, which changed no Rust code; what
 followed changed docs alone): `cargo test` of `central-api` (202), `central-http`
@@ -2490,6 +2490,6 @@ by name and tag (its runner session ends with it) and one by id, each
 audited as the operator's, refuses a plan with a target no AI is, one named
 twice and an unknown id, all at once and with nothing removed, says a second
 removal of a gone AI, and refuses to remove a carousel AI that has played,
-naming its matches. Evidence on bigace: `central-postgres` lib 59,
+naming its matches. Evidence on the build PC: `central-postgres` lib 59,
 `central-service` 52 and the CLI's 9, clippy and fmt clean, and the store
 suite green (113 s).

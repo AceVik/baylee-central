@@ -1,7 +1,8 @@
 //! The ignored database tests of `central-postgres` and `central-client`
 //! against the fixture, with no ambient database credential, for at most
-//! five minutes per suite, and both suites required to have run. Compilation
-//! and a slower native suite must not consume the store suite's entire deadline.
+//! five minutes per suite, and both suites required to have run. Each suite's
+//! program is built before its time starts: with a new compiler nothing is
+//! cached, and the build alone can take minutes.
 
 use std::path::Path;
 use std::process::Command;
@@ -127,6 +128,7 @@ fn run_suite(
     package: &str,
     filter: Option<&str>,
 ) -> Result<()> {
+    build(root, package)?;
     println!("Running {package}'s PostgreSQL integration suite.");
     let mut command = Command::new(workspace::cargo());
     command
@@ -169,6 +171,29 @@ fn run_suite(
         return Err(Fail::new(
             "Expected PostgreSQL integration suite did not run",
         ));
+    }
+    Ok(())
+}
+
+/// Builds the suite's program with a limit of its own. It gets no fixture and
+/// no password: a build script has no use for them.
+fn build(root: &Path, package: &str) -> Result<()> {
+    let mut command = Command::new(workspace::cargo());
+    command
+        .args(["test", "--locked", "-p", package, "--test", "postgres"])
+        .arg("--no-run")
+        .current_dir(root)
+        .env_remove("POSTGRES_PASSWORD")
+        .env_remove("PGPASSWORD")
+        .env_remove("DATABASE_URL");
+    let (status, _, stderr) =
+        Watched::start(&mut command, "PostgreSQL integration tests did not build")?.finish(
+            Duration::from_mins(15),
+            "Building the PostgreSQL integration tests timed out",
+        )?;
+    if !status.success() {
+        println!("{}", String::from_utf8_lossy(&stderr));
+        return Err(Fail::new("PostgreSQL integration tests did not build"));
     }
     Ok(())
 }
