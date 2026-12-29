@@ -44,6 +44,8 @@ pub(super) async fn present(
     Ok(api::Response::Presented)
 }
 
+/// What the two players of the running match `id` wear, for one of them and for
+/// an administrator who watches it (`docs/administration.md`).
 async fn chosen(
     db: &DatabaseTransaction,
     me: Uuid,
@@ -52,7 +54,8 @@ async fn chosen(
     let rows=db.query_all_raw(statement("SELECT l.sleeve,l.playmat FROM central_identity.ranked_matches m
         CROSS JOIN LATERAL (VALUES(0,m.account_a),(1,m.account_b)) s(seat,account_id)
         LEFT JOIN central_identity.advent_ranked_looks l ON l.match_id=m.id AND l.account_id=s.account_id
-        WHERE m.id=$1 AND $2 IN(m.account_a,m.account_b) AND m.state='playing' AND m.lease_until>statement_timestamp()
+        WHERE m.id=$1 AND ($2 IN(m.account_a,m.account_b) OR EXISTS(SELECT 1 FROM central_identity.account_roles r
+            WHERE r.account_id=$2 AND r.role='admin')) AND m.state='playing' AND m.lease_until>statement_timestamp()
         ORDER BY s.seat",vec![id.into(),me.into()])).await.map_err(unavailable)?;
     let [a, b] = rows.as_slice() else {
         return Err(Error::Rejected);

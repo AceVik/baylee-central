@@ -443,7 +443,12 @@ read for its version, as they are for the players, and never answered. No
 administrator of a registered gateway may ask: that a host learns no name is
 the promise made to its players, and it stands.
 
-The read is not audited, like every other read of games.
+An administrator who follows such a game in the client also sees it dressed as
+its players do: the sleeve and the playmat each of them presented for the match
+(`advent::Request::TableLooks`, and the pictures by `AssetScope::Equipped`,
+[Advent](advent.md)), for as long as the match is played.
+
+The reads are not audited, like every other read of games.
 
 ## AI players (26 November 2026)
 
