@@ -245,7 +245,7 @@ pub(super) async fn seat(
         let [low, high] = offered.as_slice() else {
             continue;
         };
-        let Some(host) = allocate_single(db, COMPATIBLE, reserve).await? else {
+        let Some(host) = allocate_single(db, COMPATIBLE, reserve, pair).await? else {
             return Ok(Err(Unseated::Later));
         };
         let seats = if fill_in::coin(db).await? {

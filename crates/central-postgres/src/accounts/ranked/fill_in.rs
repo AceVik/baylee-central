@@ -317,7 +317,8 @@ async fn place(
     let format: String = column(ticket, "format")?;
     let replicable: bool = column(ticket, "replicable")?;
     let Some(host) =
-        super::replication::routing::allocate_single(db, replicable, i16::from(reserve)).await?
+        super::replication::routing::allocate_single(db, replicable, i16::from(reserve), [me, id])
+            .await?
     else {
         return Ok(());
     };

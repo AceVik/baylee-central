@@ -4,7 +4,7 @@ use super::super::{
     host::{self, Host},
     privacy, statement, unavailable,
 };
-use super::{KEEPS_PLACE, SECOND_WAITS};
+use super::{FIRST_WAITS, KEEPS_PLACE, SECOND_WAITS};
 use api::replica::{Digest, Fence, HostResponse, Phase, Role, Work};
 use sea_orm::{ConnectionTrait, DatabaseTransaction, QueryResult, prelude::Uuid};
 
@@ -41,12 +41,26 @@ pub(in crate::accounts::ranked) async fn maintain(
     leases::maintain(db, &row).await
 }
 
+/// Whether the match may go on: both hosts may act, or the one it is on.
 pub(super) async fn healthy(db: &DatabaseTransaction, row: &QueryResult) -> Result<bool, Error> {
     let live = leases::health(db, column(row, "id")?).await?;
-    if live.expired || !live.primary || !live.standby {
+    if live.expired || !live.primary() || !(live.standby || column(row, "alone")?) {
         return Ok(false);
     }
     privacy::consented(db, column(row, "id")?, column(row, "host_id")?).await
+}
+
+/// Whether both places are filled by hosts that may act, whatever the match
+/// has made do with so far.
+pub(super) async fn paired(db: &DatabaseTransaction, row: &QueryResult) -> Result<bool, Error> {
+    let Some(second) = column::<Option<Uuid>>(row, "standby_id")? else {
+        return Ok(false);
+    };
+    let live = leases::health(db, column(row, "id")?).await?;
+    if live.expired || !live.primary() || !live.standby {
+        return Ok(false);
+    }
+    privacy::consented(db, column(row, "id")?, second).await
 }
 
 fn fence(row: &QueryResult) -> Result<Fence, Error> {
@@ -96,7 +110,7 @@ pub(super) async fn work(db: &DatabaseTransaction, host: &Host) -> Result<HostRe
        m.host_id=$1 AS leader FROM central_identity.ranked_matches m
        JOIN central_identity.ranked_replicas r ON r.match_id=m.id
        JOIN central_identity.ranked_hosts h ON h.host_id=$1 AND h.ranked_epoch=$2 AND {KEEPS_PLACE}
-       WHERE ((m.host_id=$1 AND m.ranked_epoch=$2 AND r.primary_until>clock_timestamp()
+       WHERE ((m.host_id=$1 AND m.ranked_epoch=$2 AND {FIRST_WAITS}
                 AND h.continuity_since<=r.primary_until-interval '45 seconds')
            OR (r.standby_id=$1 AND r.standby_epoch=$2 AND {SECOND_WAITS}
                 AND h.continuity_since<=r.standby_until-interval '45 seconds'))
@@ -154,7 +168,7 @@ async fn role_live(
     let state = super::phase(row)?;
     let live = leases::health(db, column(row, "id")?).await?;
     let current = match role {
-        Role::Primary => live.primary,
+        Role::Primary => live.primary() || (live.lead_waits() && state == Phase::Paused),
         Role::Standby => live.standby || (live.waits() && state == Phase::Paused),
     };
     if current
@@ -183,14 +197,18 @@ pub(super) async fn pulse(
     // A host that awaits the players' approval pulses before it has an engine.
     // That is a lease for one that offers the build. One that is here by its
     // vote waits without: a host that offers the build may still take the
-    // place. Nobody waits for the lead, and the pause bounds it.
+    // place. The lead is waited for only where nobody could have taken it
+    // over (`FIRST_WAITS`). The pause bounds both.
     if role == Role::Primary
         || offers::offered(db, id, host.id).await?
         || privacy::approves(db, id, host.id).await?
     {
         leases::pulse(db, id, role).await?;
     }
-    if role == Role::Primary && !live.standby {
+    if role == Role::Primary
+        && (!live.standby || super::phase(&row)? == Phase::Paused || column(&row, "alone")?)
+    {
+        // The match may go on with this host alone, or another catch up beside it.
         // A replacement may register after promotion, while both seats wait for a quorum.
         // Commit the new fence, then return only what its current operators may see.
         leases::maintain(db, &row).await?;

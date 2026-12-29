@@ -54,6 +54,17 @@ async fn ai_players() {
 }
 
 #[tokio::test]
+#[ignore = "requires the owned PostgreSQL container from `cargo xtask postgres --replicas-only`"]
+async fn replicated_matches() {
+    let operator = connect_dev(config("central_migrator", "CENTRAL_TEST_MIGRATOR_PASSWORD"))
+        .await
+        .unwrap();
+    central_migration::apply(&operator).await.unwrap();
+    support::replicated_matches(&operator).await;
+    operator.close().await.unwrap();
+}
+
+#[tokio::test]
 #[ignore = "requires the owned PostgreSQL container from `cargo xtask postgres --web-play-only`"]
 async fn web_play() {
     let operator = connect_dev(config("central_migrator", "CENTRAL_TEST_MIGRATOR_PASSWORD"))
@@ -217,7 +228,7 @@ async fn verify_migrations(operator: &sea_orm::DatabaseConnection) {
             "SELECT count(*)::bigint AS value FROM seaql_migrations"
         )
         .await,
-        80
+        81
     );
 
     history_as_sea_orm_left_it(operator).await;
@@ -363,7 +374,7 @@ async fn revert_to_pre_presence(operator: &sea_orm::DatabaseConnection) {
     // 000056, 000057 and 000081 change only tables dropped here (`ranked_seasons`,
     // `ai_settings`), so none needs an undo of its own; 000058's table and its two indexes on
     // `ranked_matches` go with the tables they belong to, and 000059's table is
-    // its own, as are 000069's two, 000070's one, 000082's two and 000083's one. 000071 and 000072 undo their
+    // its own, as are 000069's two, 000070's one, 000082's two, 000083's one and 000086's one. 000071 and 000072 undo their
     // triggers on older tables as well.
     undo_runner_tokens(operator).await;
     operator
@@ -433,7 +444,7 @@ async fn revert_to_pre_presence(operator: &sea_orm::DatabaseConnection) {
                         central_identity.ranked_cosmetic_steps,central_identity.ranked_cosmetic_unlocks,central_identity.ranked_cosmetic_catalog,central_identity.cosmetic_equip_rights,
                         central_identity.advent_table_outfits, central_identity.advent_table_looks, central_identity.advent_ranked_looks, central_identity.advent_entitlements,
                         central_identity.advent_solutions, central_identity.advent_doors, central_identity.advent_campaigns, central_identity.playmat_framing, central_identity.advent_art;
-             DROP TABLE central_identity.ranked_clocks, central_identity.ranked_commands,
+             DROP TABLE central_identity.ranked_alone, central_identity.ranked_clocks, central_identity.ranked_commands,
                         central_identity.ranked_host_permissions, central_identity.ranked_host_aliases,
                         central_identity.ranked_witnesses, central_identity.ranked_replicas;
              DROP FUNCTION central_identity.ranked_seed_erasure();
@@ -472,7 +483,7 @@ async fn assert_reapplied_suffix(operator: &sea_orm::DatabaseConnection) {
             "SELECT count(*)::bigint AS value FROM public.seaql_migrations"
         )
         .await,
-        80
+        81
     );
     assert_eq!(
         scalar(

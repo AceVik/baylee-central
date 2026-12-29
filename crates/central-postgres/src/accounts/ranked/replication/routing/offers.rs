@@ -26,7 +26,39 @@ const OFFERS: &str = "SELECT h.host_id,g.origin,g.owner_id,h.ranked_epoch,h.comp
 const OPEN: &str = "NOT EXISTS (SELECT 1 FROM central_identity.ranked_pause u
    WHERE u.paused_until>clock_timestamp() AND u.paused_until<clock_timestamp()+interval '1 hour')";
 
+/// Both players approved host `h` for match `$4`, under the grant and the terms
+/// it has now. The checks of every disclosure and vote stay as they are
+/// (`privacy`); this only keeps a host that would fail them from being chosen.
+const APPROVED: &str = "(SELECT count(*) FROM central_identity.ranked_host_permissions q
+   LEFT JOIN LATERAL (SELECT version,digest FROM central_identity.gateway_terms WHERE audience=g.origin
+     ORDER BY published_at DESC,version DESC LIMIT 1) t ON true
+   WHERE q.match_id=$4 AND q.host_id=h.host_id AND q.allowed AND q.epoch=h.ranked_epoch AND q.origin=g.origin
+     AND q.version IS NOT DISTINCT FROM t.version AND q.digest IS NOT DISTINCT FROM t.digest)=2";
+
 const ORDER: &str = "pressure,games,seen_at DESC,host_id";
+
+/// The one host of a match between the accounts `$a` and `$b`, out of `offers`.
+/// First one that belongs to neither of them. Then one with the build that the
+/// home gateways of both offer, so that a match does not go to an older host
+/// than its players use: of both, for the home of one alone would let that
+/// player choose the host. Then as everywhere else. These are preferences:
+/// where none is better, any host in `offers` will do.
+fn single(offers: &str, [a, b]: [u8; 2]) -> String {
+    format!(
+        "WITH offers AS ({offers}),
+          home AS (SELECT DISTINCT ON (s.account_id) s.account_id,h.compatibility
+            FROM central_identity.sessions s
+            JOIN central_identity.gateway_sids k ON k.session_digest=s.digest AND k.purpose='admit'
+            LEFT JOIN central_identity.gateways g ON g.origin=k.stream AND g.deleted_at IS NULL
+            LEFT JOIN central_identity.ranked_hosts h ON h.host_id=g.id
+            WHERE s.account_id IN (${a},${b}) AND s.kind='native' AND s.expires_at>clock_timestamp()
+            ORDER BY s.account_id,k.created_at DESC,k.sid)
+         SELECT host_id FROM offers ORDER BY COALESCE(owner_id IN (${a},${b}),false),
+          COALESCE(compatibility=(SELECT x.compatibility FROM home x JOIN home y
+            ON x.account_id<y.account_id AND x.compatibility=y.compatibility),false) DESC,
+          {ORDER} LIMIT 1"
+    )
+}
 
 pub(in crate::accounts::ranked) struct Allocation {
     pub(in crate::accounts::ranked) primary: Host,
@@ -74,25 +106,29 @@ async fn lock(
     .map_err(unavailable)
 }
 
+/// Two hosts of one build and two owners for a match between `players`, else one
+/// ([`single`]).
 pub(in crate::accounts::ranked) async fn allocate(
     db: &DatabaseTransaction,
     replicated: bool,
+    players: [Uuid; 2],
 ) -> Result<Option<Allocation>, Error> {
     let pick = if replicated {
-        format!("WITH offers AS ({OFFERS} AND {OPEN} AND h.compatibility IS NOT NULL),
+        let offers = format!("{OFFERS} AND {OPEN} AND h.compatibility IS NOT NULL");
+        let single = single(&offers, [1, 2]);
+        format!("WITH offers AS ({offers}),
           owners AS (SELECT DISTINCT ON (compatibility,owner_id) * FROM offers
               ORDER BY compatibility,owner_id,{ORDER}),
           ranked AS (SELECT *,row_number() OVER(PARTITION BY compatibility ORDER BY {ORDER}) AS r FROM owners),
           build AS (SELECT compatibility FROM ranked WHERE r=2 ORDER BY {ORDER} LIMIT 1)
           SELECT host_id FROM (
              SELECT host_id,r FROM ranked JOIN build USING(compatibility) WHERE r<=2
-             UNION ALL (SELECT host_id,1 FROM offers WHERE NOT EXISTS(SELECT 1 FROM build)
-                         ORDER BY {ORDER} LIMIT 1)) chosen ORDER BY r")
+             UNION ALL SELECT host_id,1 FROM ({single}) one WHERE NOT EXISTS(SELECT 1 FROM build)) chosen ORDER BY r")
     } else {
-        format!("{OFFERS} AND {OPEN} ORDER BY {ORDER} LIMIT 1")
+        single(&format!("{OFFERS} AND {OPEN}"), [1, 2])
     };
     let selected = db
-        .query_all_raw(statement(&pick, vec![]))
+        .query_all_raw(statement(&pick, players.map(Into::into).to_vec()))
         .await
         .map_err(unavailable)?;
     let Some(first) = selected.first() else {
@@ -185,12 +221,13 @@ pub(in crate::accounts::ranked) async fn allocate_single(
     db: &DatabaseTransaction,
     compatible: bool,
     reserve: i16,
+    [a, b]: [Uuid; 2],
 ) -> Result<Option<Host>, Error> {
     let room = room(compatible);
     let Some(first) = db
         .query_one_raw(statement(
-            &format!("{room} ORDER BY {ORDER} LIMIT 1"),
-            vec![reserve.into()],
+            &single(&room, [2, 3]),
+            vec![reserve.into(), a.into(), b.into()],
         ))
         .await
         .map_err(unavailable)?
@@ -236,24 +273,33 @@ async fn voted(db: &DatabaseTransaction, id: Uuid, host: Uuid) -> Result<bool, E
         .is_some())
 }
 
-/// The host for the empty place beside `primary`: one that offers the match's
-/// build, else, where `voters` may, one that has voted in this very match and
-/// may have been updated since. Either has another owner than the primary and
-/// needs both players' consent. One that cannot run the build after all does
-/// not pulse, and leaves the place to the next that offers it.
+/// Which host may take an empty second place.
+pub(super) struct Wanted<'a> {
+    /// It offers this build, the match's own.
+    pub(super) build: &'a [u8],
+    /// Or it has voted in this very match, and may have been updated since.
+    pub(super) voters: bool,
+    /// Only one that both players have approved in this match, by the terms it
+    /// has now.
+    pub(super) approved: bool,
+}
+
+/// The host for the empty place beside `primary`. It has another owner than the
+/// primary and needs both players' consent. One that cannot run the build after
+/// all does not pulse, and leaves the place to the next that offers it.
 pub(super) async fn replacement(
     db: &DatabaseTransaction,
     id: Uuid,
     primary: Uuid,
     exclude: Option<Uuid>,
-    build: &[u8],
-    voters: bool,
+    wanted: &Wanted<'_>,
 ) -> Result<Option<Host>, Error> {
+    let (build, voters) = (wanted.build, wanted.voters);
     let pick = format!(
         "{OFFERS} AND (h.compatibility=$1 OR $5 AND EXISTS (SELECT 1 FROM central_identity.ranked_witnesses w
          WHERE w.match_id=$4 AND w.host_id=h.host_id)) AND h.host_id<>$2 AND h.host_id IS DISTINCT FROM $3
        AND h.seen_at>clock_timestamp()-interval '45 seconds' AND g.owner_id IS DISTINCT FROM
-        (SELECT owner_id FROM central_identity.gateways WHERE id=$2)
+        (SELECT owner_id FROM central_identity.gateways WHERE id=$2) AND (NOT $6 OR {APPROVED})
        ORDER BY (h.compatibility IS NOT DISTINCT FROM $1) DESC,{ORDER} LIMIT 1"
     );
     let row = db
@@ -265,6 +311,7 @@ pub(super) async fn replacement(
                 exclude.into(),
                 id.into(),
                 voters.into(),
+                wanted.approved.into(),
             ],
         ))
         .await

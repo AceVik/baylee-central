@@ -778,6 +778,29 @@ async fn expiry(
 }
 
 /// The AI players alone (`cargo xtask postgres --ai-only`).
+/// Replicated matches alone, between two accounts of their own.
+pub(super) async fn replicated(store: &AccountStore, db: &DatabaseConnection, keys: &ServerKeys) {
+    let mut seats = Vec::new();
+    for (login_name, handle) in [
+        ("ranked-fixture-one", "rankedone"),
+        ("ranked-fixture-two", "rankedtwo"),
+    ] {
+        let account = enroll(store, keys, login_name, handle).await;
+        let token = login(store, keys, account).await;
+        store.confirm_restore(&token, 1).await.unwrap();
+        store.close_legacy(login_name, account).await.unwrap();
+        seats.push((account.account, token));
+    }
+    let (_, credential, _) = setup_gateway(store, db, &seats[0].1).await;
+    admission(store, &seats[0].1, &seats[1].1).await;
+    store
+        .ranked_host(Registered(&credential), HostRequest::Ready { capacity: 0 })
+        .await
+        .unwrap();
+    let seats = [(seats[0].0, &seats[0].1), (seats[1].0, &seats[1].1)];
+    replicas::run(store, db, keys, seats).await;
+}
+
 pub(super) async fn ai_players(store: &AccountStore, db: &DatabaseConnection, keys: &ServerKeys) {
     ai::run(store, db, keys).await;
     ai_runner::run(store, db, keys).await;

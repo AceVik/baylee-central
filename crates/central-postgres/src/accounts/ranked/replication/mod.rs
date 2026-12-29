@@ -1,9 +1,12 @@
 //! Every player intent is independently authenticated at Central. Both verified executors
-//! certify exactly the same immutable prefix before another input or a score may commit.
+//! certify exactly the same immutable prefix before another input or a score may commit,
+//! except while Central has a match on the one host that is left (`alone`).
 use super::{Error, api, column, host, host::Host, privacy, queue, statement, unavailable};
+use alone::{ALONE, FIRST_WAITS, STRETCH};
 use api::replica as rpc;
 use sea_orm::{ConnectionTrait, DatabaseTransaction, QueryResult, prelude::Uuid};
 
+mod alone;
 mod clock;
 mod evidence;
 mod journal;
@@ -72,7 +75,10 @@ pub(super) async fn lock_match(db: &DatabaseTransaction, id: Uuid) -> Result<Que
     {
         return Err(Error::Rejected);
     }
-    let row = format!("SELECT COALESCE({SECOND_WAITS},false) AS standby_waits,{MATCH}");
+    let row = format!(
+        "SELECT COALESCE({SECOND_WAITS},false) AS standby_waits,{FIRST_WAITS} AS primary_waits,
+         {ALONE} AS alone,{STRETCH} AS stretch,{MATCH}"
+    );
     db.query_one_raw(statement(&row, vec![id.into()]))
         .await
         .map_err(unavailable)?

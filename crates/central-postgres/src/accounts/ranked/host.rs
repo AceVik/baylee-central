@@ -13,8 +13,9 @@ pub(super) struct Host {
 pub(super) async fn allocate(
     db: &DatabaseTransaction,
     replicated: bool,
+    players: [Uuid; 2],
 ) -> Result<Option<super::replication::routing::Allocation>, Error> {
-    super::replication::routing::allocate(db, replicated).await
+    super::replication::routing::allocate(db, replicated, players).await
 }
 
 /// Check only the polling account's assigned match, including host revocation and liveness.

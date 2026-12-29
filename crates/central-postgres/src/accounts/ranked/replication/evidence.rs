@@ -1,7 +1,7 @@
 //! Immutable votes for exact inputs. A disagreement commits a suspension, so
 //! its transaction must return success rather than rolling the suspension back.
 use super::{
-    DatabaseTransaction, Error, Host, QueryResult, Uuid, clock, column, digest, head, host,
+    DatabaseTransaction, Error, Host, QueryResult, Uuid, alone, clock, column, digest, head, host,
     journal, routing, rpc, statement, unavailable,
 };
 use sea_orm::ConnectionTrait;
@@ -220,13 +220,31 @@ pub(super) async fn attest(
     if !vote(db, row, host, cursor, &encoded).await? {
         return dispute(db, id).await;
     }
-    let Some(other) = peer(db, row, host, cursor).await? else {
-        return Ok(());
-    };
-    if other != proof {
+    let other = peer(db, row, host, cursor).await?;
+    if other.is_some_and(|other| other != proof) {
         return dispute(db, id).await;
     }
-    if !routing::healthy(db, row).await? {
+    if other.is_some() && routing::paired(db, row).await? {
+        // Two hosts agree on this. A stretch on one of them ends here.
+        if column::<bool>(row, "stretch")? {
+            let position = i64::try_from(cursor.position).map_err(unavailable)?;
+            alone::end(db, id, position).await?;
+        }
+    } else if column::<bool>(row, "alone")? {
+        // The match is on its leader. A host that catches up beside it leaves
+        // its vote for the leader's to meet.
+        if column::<Uuid>(row, "host_id")? != host.id {
+            return Ok(());
+        }
+        if entry.certified.is_none() && alone::contradicted(db, id, cursor, &encoded).await? {
+            return dispute(db, id).await;
+        }
+        // Refused, the leader votes again. A vote kept without a certificate
+        // would leave it waiting for one that nobody else can give.
+        if !routing::healthy(db, row).await? {
+            return Err(Error::Conflict);
+        }
+    } else {
         return Ok(());
     }
     if entry.certified.is_some() && phase == rpc::Phase::Playing {

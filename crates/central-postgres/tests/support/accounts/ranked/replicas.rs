@@ -8,6 +8,7 @@ use central_api::gateway::GatewayMetadata;
 use sea_orm::{ConnectionTrait, DbBackend, Statement, prelude::Uuid};
 
 mod agreement;
+mod alone;
 mod clocks;
 mod game;
 mod participants;
@@ -215,6 +216,7 @@ async fn exercise(table: &Table<'_>) {
     clocks::run(table).await;
     recovery::run(table).await;
     updates::run(table).await;
+    alone::run(table).await;
 }
 
 pub(super) async fn run(
