@@ -270,7 +270,7 @@
     "itoa@1.0.19",
     "jobserver@0.1.36",
     "js-sys@0.3.106",
-    "js-sys@0.3.107",
+    "js-sys@0.3.108",
     "jsonwebtoken-openssl@2.0.0",
     "jsonwebtoken-openssl@3.0.0",
     "jsonwebtoken@11.1.0",
@@ -571,19 +571,19 @@
     "walkdir@2.5.1",
     "wasi@0.11.1+wasi-snapshot-preview1",
     "wasip2@1.0.4+wasi-0.2.12",
-    "wasm-bindgen-futures@0.4.80",
+    "wasm-bindgen-futures@0.4.81",
     "wasm-bindgen-macro-support@0.2.129",
-    "wasm-bindgen-macro-support@0.2.130",
+    "wasm-bindgen-macro-support@0.2.131",
     "wasm-bindgen-macro@0.2.129",
-    "wasm-bindgen-macro@0.2.130",
+    "wasm-bindgen-macro@0.2.131",
     "wasm-bindgen-shared@0.2.129",
-    "wasm-bindgen-shared@0.2.130",
+    "wasm-bindgen-shared@0.2.131",
     "wasm-bindgen@0.2.129",
-    "wasm-bindgen@0.2.130",
+    "wasm-bindgen@0.2.131",
     "wasm-streams@0.7.1",
     "wasm_split_helpers@0.2.3",
     "wasm_split_macros@0.2.2",
-    "web-sys@0.3.107",
+    "web-sys@0.3.108",
     "web-time@1.1.0",
     "webpki-roots@1.0.10",
     "webpki-roots@1.0.11",
@@ -2114,7 +2114,7 @@
       "baked"
     ],
     "inout@0.2.5": [],
-    "js-sys@0.3.107": [
+    "js-sys@0.3.108": [
       "default",
       "std",
       "unsafe-eval"
@@ -2181,10 +2181,10 @@
       "std",
       "v4"
     ],
-    "wasm-bindgen-macro-support@0.2.130": [],
-    "wasm-bindgen-macro@0.2.130": [],
-    "wasm-bindgen-shared@0.2.130": [],
-    "wasm-bindgen@0.2.130": [
+    "wasm-bindgen-macro-support@0.2.131": [],
+    "wasm-bindgen-macro@0.2.131": [],
+    "wasm-bindgen-shared@0.2.131": [],
+    "wasm-bindgen@0.2.131": [
       "default",
       "serde",
       "std"
@@ -2341,13 +2341,13 @@
     "typed-builder-macro@0.23.2": [],
     "unicode-segmentation@1.14.0": [],
     "walkdir@2.5.1": [],
-    "wasm-bindgen-futures@0.4.80": [
+    "wasm-bindgen-futures@0.4.81": [
       "default",
       "std"
     ],
     "wasm_split_helpers@0.2.3": [],
     "wasm_split_macros@0.2.2": [],
-    "web-sys@0.3.107": [
+    "web-sys@0.3.108": [
       "AbortController",
       "AbortSignal",
       "AddEventListenerOptions",

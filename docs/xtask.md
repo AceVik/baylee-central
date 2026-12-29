@@ -155,9 +155,9 @@ makes it and proves it:
   with `--remap-path-prefix` for the repository (`/central`) and Cargo's home
   (`/cargo`), so the module holds no local path; a module that still names
   either fails the task.
-- The wasm-bindgen CLI at 0.2.130, the version of the crate's
+- The wasm-bindgen CLI at 0.2.131, the version of the crate's
   `wasm-bindgen` dependency, installed with `cargo install --locked` into
-  the target directory's `wasm-bindgen-cli/0.2.130` on first use and checked
+  the target directory's `wasm-bindgen-cli/0.2.131` on first use and checked
   by its `--version` on every run; `--target web`, with the name and
   producers sections removed.
 - The four files and `SHA256SUMS` (the SHA-256 of each) go to
@@ -261,7 +261,7 @@ is served by `central-web` from `target/site/`, which this task writes:
   (size-optimised, one codegen unit, LTO, `panic = "abort"`), paths
   remapped as `wasm` remaps them (a module that still names the repository
   or Cargo's home fails), then the pinned wasm-bindgen CLI (the same
-  0.2.130 install as `wasm`); once without features, the public module
+  0.2.131 install as `wasm`); once without features, the public module
   (`islands.wasm`, `islands-glue.js`), and once in a cargo run of its own
   with `--features admin`, the administration's (`admin-islands.wasm`,
   `admin-islands-glue.js`), which only `/{lang}/account/admin…` loads
