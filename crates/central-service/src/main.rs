@@ -23,7 +23,7 @@ mod reports_import;
 mod restore;
 
 /// Every mode, in the order the usage names them; `--modes` prints them.
-const MODES: [&str; 24] = [
+const MODES: [&str; 25] = [
     "--dev",
     "--dev-accounts-stdin",
     "--accounts-stdin",
@@ -47,6 +47,7 @@ const MODES: [&str; 24] = [
     "--cards-ingest-stdin",
     "--generate-secrets",
     "--generate-token-key",
+    "--migrations",
     "--modes",
 ];
 
@@ -89,6 +90,7 @@ async fn main() -> ExitCode {
         Some("--check-accounts-stdin") => return production::run_check(),
         Some("--generate-secrets") => return production::generate_secrets(),
         Some("--generate-token-key") => return production::generate_token_key(),
+        Some("--migrations") => return migrations(),
         Some("--modes") => return modes(),
         _ => {
             eprintln!("usage: central-service {}", MODES.join(" | "));
@@ -131,6 +133,19 @@ async fn main() -> ExitCode {
         eprintln!("central: listener stopped after an internal failure");
         return ExitCode::FAILURE;
     }
+    ExitCode::SUCCESS
+}
+
+/// The migrations this build brings, in their order, and those of them after
+/// which the release before cannot run, as one JSON line: the release pipeline
+/// writes them into the package's manifest.
+fn migrations() -> ExitCode {
+    let all: Vec<&str> = central_migration::names().collect();
+    let one_way: Vec<&str> = central_migration::one_way().collect();
+    println!(
+        "{}",
+        serde_json::json!({ "migrations": all, "one_way": one_way })
+    );
     ExitCode::SUCCESS
 }
 

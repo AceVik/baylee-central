@@ -1,0 +1,50 @@
+# /etc/systemd/system/baylee-central-update.service
+#
+# Installs a newer Central by itself from the signed package of its release
+# (docs/operations.md §"Updates from signed packages"). The timer beside it
+# starts it every ten minutes, and the gateway's deploy hook when the gateway
+# links a revision Central does not have yet. A run looks, installs or waits,
+# and ends; AUTO_UPDATE=off in /etc/baylee-central/deploy-hook.env turns it off.
+#
+# It runs as root: it stops and starts Central and the website, puts their
+# programs in place and reaches PostgreSQL through Docker. What it may write is
+# named below; a program it starts for Central runs as Central's user in a unit
+# of its own.
+[Unit]
+Description=Update of Baylee Central from its signed release
+Wants=network-online.target
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/baylee-central/bin/central-deploy run
+# Not now: a match, a gateway deploy or a backup is in the way, or GitHub did
+# not answer. The next run asks again.
+SuccessExitStatus=75
+# A dump and a migration may take their time. A run that is cut off here ends
+# what it began the next time it is started.
+TimeoutStartSec=2h
+KillMode=mixed
+UMask=0022
+
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/opt/baylee-central /opt/baylee-app
+StateDirectory=baylee-central-deploy
+StateDirectoryMode=0700
+ProtectHome=read-only
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectHostname=yes
+ProtectClock=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native

@@ -62,12 +62,12 @@ fn context(identity: Identity) -> Context {
     .unwrap()
 }
 
-/// The runtime role's grants as the deploy hook applies them.
+/// The runtime role's grants as the installer applies them.
 const GRANTS: &str = include_str!("../../../../ops/grants.sql");
 
-/// Applies the grants as the deploy hook does: as the login that owns the
+/// Applies the grants as the installer does: as the login that owns the
 /// tables, which is no superuser, and from a file without a backslash (`psql`
-/// takes one for a command of its own, and the hook refuses such a file).
+/// takes one for a command of its own, and the installer refuses such a file).
 async fn grant(operator: &DatabaseConnection) {
     assert!(!GRANTS.contains('\\'), "ops/grants.sql is SQL only");
     let login = operator
@@ -82,7 +82,7 @@ async fn grant(operator: &DatabaseConnection) {
     operator.execute_unprepared(GRANTS).await.unwrap();
 }
 
-/// The deploy hook starts the previous release again when the new one does
+/// The installer starts the previous release again when the new one does
 /// not come up, over the migrations and the grants already applied. Its
 /// startup check must therefore pass on both; with one right more on a table
 /// it knows it does not, so the check would notice.

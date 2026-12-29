@@ -19,6 +19,13 @@ const OFFERS: &str = "SELECT h.host_id,g.origin,g.owner_id,h.ranked_epoch,h.comp
  WHERE h.capacity>load.games AND p.enabled AND p.ranked_verified AND p.ranked_epoch=h.ranked_epoch
    AND h.seen_at>clock_timestamp()-interval '90 seconds'";
 
+/// True unless an update of Central waits for the matches to end (migration
+/// 000083, `docs/ranked.md` §"While an update waits"). Asked for a new match only:
+/// a running one gets its standby all the same. The installer asks for minutes
+/// at a time, so a row that says more is none of its own and holds nothing up.
+const OPEN: &str = "NOT EXISTS (SELECT 1 FROM central_identity.ranked_pause u
+   WHERE u.paused_until>clock_timestamp() AND u.paused_until<clock_timestamp()+interval '1 hour')";
+
 const ORDER: &str = "pressure,games,seen_at DESC,host_id";
 
 pub(in crate::accounts::ranked) struct Allocation {
@@ -72,7 +79,7 @@ pub(in crate::accounts::ranked) async fn allocate(
     replicated: bool,
 ) -> Result<Option<Allocation>, Error> {
     let pick = if replicated {
-        format!("WITH offers AS ({OFFERS} AND h.compatibility IS NOT NULL),
+        format!("WITH offers AS ({OFFERS} AND {OPEN} AND h.compatibility IS NOT NULL),
           owners AS (SELECT DISTINCT ON (compatibility,owner_id) * FROM offers
               ORDER BY compatibility,owner_id,{ORDER}),
           ranked AS (SELECT *,row_number() OVER(PARTITION BY compatibility ORDER BY {ORDER}) AS r FROM owners),
@@ -82,7 +89,7 @@ pub(in crate::accounts::ranked) async fn allocate(
              UNION ALL (SELECT host_id,1 FROM offers WHERE NOT EXISTS(SELECT 1 FROM build)
                          ORDER BY {ORDER} LIMIT 1)) chosen ORDER BY r")
     } else {
-        format!("{OFFERS} ORDER BY {ORDER} LIMIT 1")
+        format!("{OFFERS} AND {OPEN} ORDER BY {ORDER} LIMIT 1")
     };
     let selected = db
         .query_all_raw(statement(&pick, vec![]))
@@ -96,6 +103,9 @@ pub(in crate::accounts::ranked) async fn allocate(
         .map(|r| column::<Uuid>(r, "host_id"))
         .transpose()?;
     let rows = lock(db, column(first, "host_id")?, second).await?;
+    if !open(db).await? {
+        return Ok(None);
+    }
     match rows.as_slice() {
         [primary]
             if second.is_none()
@@ -125,11 +135,22 @@ pub(in crate::accounts::ranked) async fn allocate(
     }
 }
 
+/// Whether a new match may be made, read again once the host is locked: the
+/// installer writes its pause under a lock that waits for whoever holds a host,
+/// so a match it does not count afterwards is not made.
+async fn open(db: &DatabaseTransaction) -> Result<bool, Error> {
+    Ok(db
+        .query_one_raw(statement(&format!("SELECT 1 WHERE {OPEN}"), vec![]))
+        .await
+        .map_err(unavailable)?
+        .is_some())
+}
+
 /// The hosts that could take one more match with an AI seat and still keep
 /// `$1` slots, offering a compatibility digest when `compatible`.
 fn room(compatible: bool) -> String {
     format!(
-        "{OFFERS} AND h.capacity - load.games > $1{}",
+        "{OFFERS} AND {OPEN} AND h.capacity - load.games > $1{}",
         if compatible {
             " AND h.compatibility IS NOT NULL"
         } else {

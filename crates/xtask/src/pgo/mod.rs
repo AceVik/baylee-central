@@ -28,8 +28,8 @@
 //!    without a profile under another name.
 //!
 //! Then `<out>/dist/` gets the three binaries and `SHA256SUMS.txt`. With
-//! `--compare` the profiled binaries are measured against the build the
-//! deploy hook makes today ([`compare`]), a report and not a gate. With
+//! `--compare` the profiled binaries are measured against a
+//! plain release build ([`compare`]), a report and not a gate. With
 //! `--profile-use <file>` steps 1 to 3 are skipped for a profile made
 //! elsewhere, which must name this toolchain.
 //!
@@ -38,7 +38,7 @@
 //! be instrumented as well and write counts while the build runs.
 
 mod compare;
-mod service;
+pub(crate) mod service;
 mod train;
 
 use std::env;
@@ -97,7 +97,7 @@ pub struct Options {
     pub profile_only: bool,
     /// Build from this profile instead of training one (steps 4 and 5 only).
     pub profile_use: Option<String>,
-    /// Measure the profiled binaries against the deploy hook's build.
+    /// Measure the profiled binaries against a plain release build.
     pub compare: bool,
 }
 

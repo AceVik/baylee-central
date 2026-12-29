@@ -1,0 +1,6 @@
+# The public keys Central's release packages are signed with, one a line in
+# base64 (docs/operations.md §"The release key"). The pipeline's signer holds
+# its secret to this list. The server does not read it: it trusts the copy its
+# operator installed as /etc/baylee-central/release-keys.
+#
+# No key yet: until the owner's is here, nothing can be signed.

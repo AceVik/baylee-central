@@ -163,7 +163,7 @@ impl Database {
     }
 
     /// Runs `sql` as `central_migrator` on [`Self::NAME`] through `psql` in
-    /// the container, as the deploy hook applies the grants; what `psql`
+    /// the container, as the installer applies the grants; what `psql`
     /// says is withheld.
     pub(crate) fn apply_as_migrator(&self, sql: &[u8], failure: &str) -> Result<()> {
         let id = self
