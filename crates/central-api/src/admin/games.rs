@@ -11,8 +11,8 @@
 //! or pools, a command, a login name, an address, a real name, a birth date,
 //! a key or pseudonym, a seat token, a delegation, a runner token or an AI's
 //! profile; and only finished games are listed.
-use crate::ranked::Format;
 use crate::ranked::ai::AiBadge;
+use crate::ranked::{Format, Rank};
 use serde::{Deserialize, Serialize};
 
 /// Seconds in a day.
@@ -148,6 +148,59 @@ pub struct AdminGame {
     pub arranged: Option<GameArranged>,
     /// The two players, in their seats' order.
     pub players: [GamePlayer; 2],
+}
+
+/// The most games one [`super::client::Ask::Seated`] names.
+pub const MAX_SEATED: usize = 50;
+
+/// A rating and the rank it has.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub struct Rated {
+    /// In Elo points.
+    pub elo: i32,
+    /// The published rank.
+    pub rank: Rank,
+}
+
+/// The deck a player sat down with, as the other player is shown it.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+pub struct SeatedDeck {
+    /// What its player calls it, while the game runs.
+    pub title: Option<String>,
+    /// Its own rating on the deck ladder; none before its first game.
+    pub rating: Option<Rated>,
+}
+
+/// Who sits in one chair of a ranked game.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct SeatedPlayer {
+    /// The account's id, for its page in the administration.
+    pub account: [u8; 16],
+    /// Its display name today, if it has one.
+    pub display_name: Option<String>,
+    /// Its tag today, if it has one.
+    pub tag: Option<u32>,
+    /// The badge of an AI player; none for a person.
+    pub ai: Option<AiBadge>,
+    /// Its rating in the game's format as the game began; none for a game that
+    /// ended without a result.
+    pub rating: Option<Rated>,
+    /// Its deck; none once the game is over.
+    pub deck: Option<SeatedDeck>,
+}
+
+/// A ranked game that runs or is over, by the id its host knows it by. The host
+/// has a pseudonym for each player and no name.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct SeatedGame {
+    /// Its id at its host.
+    pub game: [u8; 16],
+    /// The match's id here.
+    pub id: [u8; 16],
+    /// Its format.
+    pub format: Format,
+    /// The two players, in their seats' order.
+    pub players: [SeatedPlayer; 2],
 }
 
 #[cfg(test)]

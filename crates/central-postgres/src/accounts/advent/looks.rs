@@ -1,7 +1,9 @@
 //! Per-game choices are frozen from the authenticated account's own deck.
 //! Other accounts receive only the metadata/bytes displayed at their live table.
+use super::super::admin::ADMIN_SESSION;
 use super::{
-    DatabaseTransaction, Error, Uuid, api, art, col, inventory, statement, unavailable, uuid,
+    DatabaseTransaction, Error, Session, Uuid, api, art, col, inventory, statement, unavailable,
+    uuid,
 };
 use sea_orm::ConnectionTrait;
 
@@ -44,16 +46,48 @@ pub(super) async fn present(
     Ok(api::Response::Presented)
 }
 
+/// Who asks what is worn.
+#[derive(Clone, Copy)]
+pub(super) struct Viewer<'a> {
+    pub(super) account: Uuid,
+    pub(super) session: Session<'a>,
+    /// Whether an administrator's session sees a match that is not their own
+    /// ([`super::AccountStore::with_ranked_players_shown`]).
+    pub(super) administers: bool,
+}
+
+/// What the two players of the running match `id` wear, for one of them and,
+/// where that is switched on, for an administrator who watches it: by the session
+/// every question of the administration needs, not by the account alone
+/// (`docs/administration.md`).
 async fn chosen(
     db: &DatabaseTransaction,
-    me: Uuid,
+    who: Viewer<'_>,
     id: Uuid,
 ) -> Result<[api::Equipment; 2], Error> {
-    let rows=db.query_all_raw(statement("SELECT l.sleeve,l.playmat FROM central_identity.ranked_matches m
-        CROSS JOIN LATERAL (VALUES(0,m.account_a),(1,m.account_b)) s(seat,account_id)
-        LEFT JOIN central_identity.advent_ranked_looks l ON l.match_id=m.id AND l.account_id=s.account_id
-        WHERE m.id=$1 AND $2 IN(m.account_a,m.account_b) AND m.state='playing' AND m.lease_until>statement_timestamp()
-        ORDER BY s.seat",vec![id.into(),me.into()])).await.map_err(unavailable)?;
+    let rows = db
+        .query_all_raw(statement(
+            &format!(
+                "SELECT l.sleeve,l.playmat FROM central_identity.ranked_matches m
+        CROSS JOIN LATERAL (VALUES(0,m.account_a),(1,m.account_b)) p(seat,account_id)
+        LEFT JOIN central_identity.advent_ranked_looks l ON l.match_id=m.id AND l.account_id=p.account_id
+        WHERE m.id=$3 AND ($4 IN(m.account_a,m.account_b) OR $5 AND EXISTS(
+            SELECT 1 FROM central_identity.accounts a JOIN central_identity.sessions s
+                ON s.account_id=a.id AND s.credential_revision=a.credential_revision
+            WHERE a.id=$4 AND {ADMIN_SESSION}))
+        AND m.state='playing' AND m.lease_until>statement_timestamp()
+        ORDER BY p.seat"
+            ),
+            vec![
+                who.session.digest().to_vec().into(),
+                who.session.kind().into(),
+                id.into(),
+                who.account.into(),
+                who.administers.into(),
+            ],
+        ))
+        .await
+        .map_err(unavailable)?;
     let [a, b] = rows.as_slice() else {
         return Err(Error::Rejected);
     };
@@ -67,12 +101,12 @@ async fn chosen(
 }
 pub(super) async fn item(
     db: &DatabaseTransaction,
-    me: Uuid,
+    who: Viewer<'_>,
     id: Uuid,
     seat: u8,
     kind: api::Kind,
 ) -> Result<Uuid, Error> {
-    let selected = chosen(db, me, id).await?;
+    let selected = chosen(db, who, id).await?;
     let selection = selected.get(usize::from(seat)).ok_or(Error::Rejected)?;
     match kind {
         api::Kind::Sleeve => selection.sleeve,
@@ -83,11 +117,11 @@ pub(super) async fn item(
 }
 pub(super) async fn visible(
     db: &DatabaseTransaction,
-    me: Uuid,
+    who: Viewer<'_>,
     id: Uuid,
 ) -> Result<api::Response, Error> {
     let mut seats = [api::SeatLooks::default(); 2];
-    for (target, selected) in seats.iter_mut().zip(chosen(db, me, id).await?) {
+    for (target, selected) in seats.iter_mut().zip(chosen(db, who, id).await?) {
         if let Some(s) = selected.sleeve {
             target.sleeve = Some(art::metadata(db, uuid(s)).await?);
         }

@@ -60,10 +60,13 @@ pub(super) fn earliest_id(seconds: i64) -> Uuid {
     Uuid::from_bytes(bytes)
 }
 
-/// One player of the row, `seat` being `a` or `b`, and `mine` the outcome
-/// that names this seat as the winner (the match's outcome is 1 when the
-/// first seat won, 2 when the second did, 0 for a draw).
-fn player(row: &QueryResult, seat: &str, outcome: i16, mine: i16) -> Result<GamePlayer, Error> {
+/// Who has the seat `a` or `b` of the row: the account, its display name and
+/// its tag, and the badge of an AI player.
+pub(super) type Sits = ([u8; 16], Option<String>, Option<u32>, Option<AiBadge>);
+
+/// See [`Sits`], from the columns `account_a`, `a_name`, `a_tag`, `a_kind` and
+/// `a_label`.
+pub(super) fn sits(row: &QueryResult, seat: &str) -> Result<Sits, Error> {
     let account: Uuid = get(row, &format!("account_{seat}"))?;
     let tag: Option<i32> = get(row, &format!("{seat}_tag"))?;
     let ai = match get::<Option<String>>(row, &format!("{seat}_kind"))? {
@@ -73,13 +76,25 @@ fn player(row: &QueryResult, seat: &str, outcome: i16, mine: i16) -> Result<Game
         }),
         None => None,
     };
-    Ok(GamePlayer {
-        account: *account.as_bytes(),
-        display_name: get(row, &format!("{seat}_name"))?,
-        tag: tag
-            .map(u32::try_from)
+    Ok((
+        *account.as_bytes(),
+        get(row, &format!("{seat}_name"))?,
+        tag.map(u32::try_from)
             .transpose()
             .map_err(|_| Error::Unavailable)?,
+        ai,
+    ))
+}
+
+/// One player of the row, `seat` being `a` or `b`, and `mine` the outcome
+/// that names this seat as the winner (the match's outcome is 1 when the
+/// first seat won, 2 when the second did, 0 for a draw).
+fn player(row: &QueryResult, seat: &str, outcome: i16, mine: i16) -> Result<GamePlayer, Error> {
+    let (account, display_name, tag, ai) = sits(row, seat)?;
+    Ok(GamePlayer {
+        account,
+        display_name,
+        tag,
         ai,
         result: match outcome {
             0 => GameResult::Draw,

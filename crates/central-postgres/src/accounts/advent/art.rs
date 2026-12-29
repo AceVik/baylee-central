@@ -146,7 +146,7 @@ pub(super) async fn read(
 }
 pub(super) async fn get(
     db: &DatabaseTransaction,
-    me: Uuid,
+    who: looks::Viewer<'_>,
     scope: api::AssetScope,
     request: Read,
 ) -> Result<api::Response, Error> {
@@ -159,14 +159,14 @@ pub(super) async fn get(
         }
         api::AssetScope::Owned { item } => {
             let id = uuid(item);
-            inventory::owned(db, me, id).await?;
+            inventory::owned(db, who.account, id).await?;
             id
         }
         api::AssetScope::Equipped {
             match_id,
             seat,
             kind,
-        } => looks::item(db, me, uuid(match_id), seat, kind).await?,
+        } => looks::item(db, who, uuid(match_id), seat, kind).await?,
     };
     read(db, id, request).await
 }
