@@ -557,3 +557,36 @@ fn no_secret_prints() {
         "ClientPairing([REDACTED])"
     );
 }
+
+/// The page's half goes away and comes back as the same half: its public key and
+/// challenge are the ones it sent, and it opens what was sealed to them meanwhile.
+#[test]
+fn a_half_put_away_is_the_same_half() {
+    let client = ClientPairing::generate().unwrap();
+    let (public, challenge) = (*client.public_key(), client.challenge());
+    let away = client.put_away();
+    drop(client);
+    let back = ClientPairing::take_up(away.as_ref()).unwrap();
+    assert_eq!((*back.public_key(), back.challenge()), (public, challenge));
+    assert_eq!(*back.put_away(), *away);
+    let binding = SealBinding {
+        context: Context::new(
+            [1; 32],
+            [2, 2, 2, 2, 2, 2, 0x72, 2, 0x82, 2, 2, 2, 2, 2, 2, 2],
+            3,
+        )
+        .unwrap(),
+        handle: [4; 32],
+        expires_at: 5,
+    };
+    let (master, secret) = (
+        MasterKey::generate().unwrap(),
+        PairingSecret::generate().unwrap(),
+    );
+    let sealed = master.seal_for_pairing(&secret, &public, &binding).unwrap();
+    let opened = back.open(&secret, &sealed, &binding).unwrap();
+    assert_eq!(opened.expose(), master.expose());
+    for wrong in [0, 32, 63, 65] {
+        assert!(ClientPairing::take_up(&vec![1; wrong]).is_err());
+    }
+}

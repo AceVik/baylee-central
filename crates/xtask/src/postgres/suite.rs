@@ -50,6 +50,24 @@ pub(super) fn run(
             Some("tower_access::scoped_identity"),
         );
     }
+    if scope == Scope::Page {
+        run_suite(
+            root,
+            port,
+            secrets,
+            tls,
+            "central-postgres",
+            Some("page_sign_in"),
+        )?;
+        return run_suite(
+            root,
+            port,
+            secrets,
+            tls,
+            "central-client",
+            Some("page_sign_in"),
+        );
+    }
     if scope != Scope::All {
         return run_suite(
             root,
@@ -90,6 +108,14 @@ pub(super) fn run(
         tls,
         "central-client",
         Some("tower_awards::scoped_delivery"),
+    )?;
+    run_suite(
+        root,
+        port,
+        secrets,
+        tls,
+        "central-client",
+        Some("page_sign_in"),
     )?;
     Ok(())
 }

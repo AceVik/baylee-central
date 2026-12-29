@@ -21,6 +21,10 @@ session and an RFC 6455 opening handshake (version 13). No protocol header: the
 socket's events are its own vocabulary, so the route stands below the
 protocol's layer, as the key set does.
 
+Baylee's own page has the same socket at `GET /v1/page/ws` on the page's listener. A page
+cannot send a header with a socket, so its first message is a one-use ticket
+([the page's sign-in](page-sign-in.md#tickets-for-sockets)); the events are the same.
+
 The server sends JSON text frames, each at most 4,096 bytes (the client reads
 no more):
 

@@ -120,9 +120,20 @@ brings a signed-in website's key to Baylee's client (Baylee
 of 30.10.2026). Both are HKDF-SHA-512 with the master key as input, as the
 object keys are; each has a salt of its own, and its info is its domain
 followed by the 32-byte issuer, the 16-byte account and the epoch as eight
-big-endian bytes, the same fields the wrappers bind. The master key keeps
-no export; each value comes from a method that answers it alone
-(`vault/derived.rs`).
+big-endian bytes, the same fields the wrappers bind. Each value comes from a
+method that answers it alone (`vault/derived.rs`).
+
+A third wrapper of the master key, since 29.12.2026, is Baylee's own page's, for
+its reload ([signing in from Baylee's own page](page-sign-in.md#what-the-browser-keeps),
+the owner's decision of that day). It has the format and the cipher of the
+password wrapper; its key is HKDF-SHA-512 over 32 random bytes (`PageHalf`) with
+the salt `baylee-central/page-half/v1` and the wrappers' common context as info.
+Central draws those bytes for one page session, keeps them in the session's row
+sealed as below, and gives them to that session while it lives. The browser
+holds the wrapper, sealed once more under a key that scripts can use and not
+read. No call gives out the master key's own bytes. `ClientPairing` can be put
+into bytes and taken up again, for the time the browser is at the website: its
+private key and its verifier.
 
 - **Key check**: salt `baylee-central/key-check/v1`, domain
   `baylee-central/key-check/v1\0`, 32 bytes. Central stores it; a proof

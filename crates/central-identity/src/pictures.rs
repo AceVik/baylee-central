@@ -12,7 +12,7 @@
 //! converts it in a fresh process ([`central_picture::Worker`]), the
 //! service checks the answer and computes the digest, and one transaction
 //! stores it under a new random key.
-use super::{Error, IdentityService, Place, Presented, Request, Response, Surface, Token};
+use super::{Client, Error, IdentityService, Place, Presented, Request, Response, Surface, Token};
 use central_api::admin::AdminAnswer;
 use central_api::picture::{
     PictureAdmin, PictureDigest, PictureKey, PictureRefusal, PictureRequest, PictureUpload,
@@ -167,7 +167,10 @@ impl IdentityService {
             (PictureRequest::Reports, Session::Browser(cookie)) => Ok(Response::MyPictureReports {
                 reports: self.store.my_picture_reports(cookie).await?,
             }),
-            (PictureRequest::Reports, Session::Native(_)) => Err(Error::Rejected),
+            (
+                PictureRequest::Reports,
+                Session::Native(_) | Session::Page(_) | Session::PageOf(_),
+            ) => Err(Error::Rejected),
         }
     }
 
@@ -230,7 +233,7 @@ impl IdentityService {
         self.admitted(Session::Browser(cookie)).await
     }
 
-    /// Admit an upload by a native session, before its body is read. It asks
+    /// Admit an upload by a `client`'s session, before its body is read. It asks
     /// for the account's picture first, so the bearer's kind, its budgets at
     /// `place` and the refusal of an AI player's session are those of every
     /// other request.
@@ -238,19 +241,21 @@ impl IdentityService {
     /// # Errors
     /// As [`Self::admit_picture`]; a credential that is no session is
     /// `Account(Rejected)`.
-    pub async fn admit_native_picture(
+    pub async fn admit_client_picture(
         &self,
+        client: Client,
         presented: Option<&Presented>,
         place: Option<Place>,
     ) -> Result<Admitted, UploadRefusal> {
         let mine = Request::Picture {
             request: PictureRequest::Mine,
         };
-        self.handle_from(mine, presented, place).await?;
+        self.handle_client(client, mine, presented, place).await?;
         self.require_worker()?;
         let bearer = presented.map(Presented::token);
-        self.require_terms(bearer, Surface::Native, true).await?;
-        self.admitted(Surface::Native.session(bearer)?).await
+        let surface = client.surface();
+        self.require_terms(bearer, surface, true).await?;
+        self.admitted(surface.session(bearer)?).await
     }
 
     /// Without a worker no upload is admitted.
@@ -356,19 +361,20 @@ impl IdentityService {
             .map(answer)
     }
 
-    /// [`Self::store_picture`] for the native session `presented`, admitted
-    /// with [`Self::admit_native_picture`].
+    /// [`Self::store_picture`] for the `client`'s session `presented`, admitted
+    /// with [`Self::admit_client_picture`].
     ///
     /// # Errors
     /// As [`Self::store_picture`].
-    pub async fn store_native_picture(
+    pub async fn store_client_picture(
         &self,
+        client: Client,
         admitted: Admitted,
         presented: &Presented,
         format: Format,
         bytes: Vec<u8>,
     ) -> Result<PictureUpload, UploadRefusal> {
-        self.stored(admitted, Session::Native(presented.token()), format, bytes)
+        self.stored(admitted, client.session(presented.token()), format, bytes)
             .await?
             .picture
             .map(|picture| PictureUpload::Stored { picture })

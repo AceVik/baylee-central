@@ -43,3 +43,35 @@ plays-since = Desde
 plays-ends = Termina como muy tarde
 plays-end = Cerrar sesión allí
 plays-ended = La sesión del navegador allí está cerrada.
+
+# /{lang}/authorize-page: Baylee's own page sent the browser here to be signed in
+# (docs/page-sign-in.md), and the account page's word on the one page session.
+
+page-title = Jugar en el navegador
+page-desc = Inicia la sesión de la página de Baylee en tu cuenta.
+page-off = Iniciar sesión en la página de Baylee en el navegador aún no está disponible. Puedes jugar con la aplicación de Baylee.
+page-none = Esta página confirma un inicio de sesión que empezó la página de Baylee en el navegador. Empiézalo allí.
+page-changed-title = La solicitud se ha modificado
+page-changed = No venía directamente del juego o se modificó por el camino. No se ha transmitido nada. Vuelve al juego e inicia sesión de nuevo desde allí. Si ocurre siempre, puede que una extensión del navegador oculte la página de la que vienes.
+page-consent-title = ¿Iniciar sesión en { $host }?
+page-consent-lead = La página de Baylee en este navegador pide iniciar sesión en tu cuenta.
+page-gets = Recibe
+page-gets-what = Tu sesión y la clave que abre tus mazos, chats y ajustes. Lo que guarda en este navegador está sellado y no abre nada cuando la sesión ha terminado.
+page-never = Nunca recibe
+page-never-what = Tu contraseña. Tampoco puede cambiar tu contraseña ni tu correo, eliminar tu cuenta ni entrar en la administración.
+page-ends = La sesión termina
+page-ends-when = Tras { $minutes } minutos sin uso y, como muy tarde, { $hours } horas a partir de ahora.
+page-sooner = Para terminarla antes
+page-sooner-how = Cierra la sesión en el juego o en la página de tu cuenta de este sitio. Cerrar solo la sesión del sitio no la termina.
+page-warning = Continúa solo si acabas de abrir el juego tú, en un ordenador de confianza. Si alguien te ha enviado un enlace a esta página, cancela.
+page-password-hint = Tu contraseña va solo en baylee.app. La página de Baylee nunca la pide. Si antes no tenías la sesión iniciada en este sitio, después se volverá a cerrar aquí.
+page-go = Iniciar sesión y jugar
+page-going = Volviendo al juego …
+page-back = Volver al juego
+
+page-session-title = Baylee en el navegador
+page-session-lead = La página de Baylee tiene la sesión iniciada en tu cuenta. Puede leer y cambiar tus mazos, chats y ajustes.
+page-session-none = La página de Baylee no tiene la sesión iniciada.
+page-session-idle = Termina sin uso
+page-session-end = Cerrar la sesión de la página
+page-session-ended = La sesión de la página está cerrada.

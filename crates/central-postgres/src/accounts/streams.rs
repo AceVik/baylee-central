@@ -4,7 +4,10 @@
 //! revocation, so no path that ends a session can forget. Nothing here signs: the identity
 //! service does, and the sender takes the page it is given.
 use super::ranked::replication::KEEPS_PLACE;
-use super::{AccountStore, Error, NOT_DISABLED, Token, any_origin, number, origins, statement};
+use super::{
+    AccountStore, Error, NOT_DISABLED, Session, Token, any_origin, number, origins,
+    ranked::elsewhere, sessions::PLAY_END, statement,
+};
 use central_api::{gateway::valid_invalidate_path, terms::TermsVersion, wire::GatewayPurpose};
 use sea_orm::{ConnectionTrait, DatabaseTransaction, TransactionTrait, prelude::Uuid};
 
@@ -25,7 +28,7 @@ pub struct GatewayGrant {
     pub sid: [u8; 16],
     /// The match/host seat alias for ranked. Otherwise the account UUID.
     pub account: [u8; 16],
-    /// The session's 12-hour cap, in Unix seconds. No token outlives it.
+    /// The session's end that no renewal moves, in Unix seconds. No token outlives it.
     pub cap: i64,
     /// The account's display name, while it has one.
     pub display_name: Option<String>,
@@ -45,7 +48,7 @@ pub struct GatewayActGrant {
     pub sid: [u8; 16],
     /// The administrator's account UUID.
     pub account: [u8; 16],
-    /// The session's 12-hour cap, in Unix seconds. No token outlives it.
+    /// The session's end that no renewal moves, in Unix seconds. No token outlives it.
     pub cap: i64,
     /// Central's match, when the game is a ranked match's at this gateway.
     pub ranked_match: Option<[u8; 16]>,
@@ -349,17 +352,29 @@ pub(super) async fn accepted_terms<S: AsRef<str> + Sync>(
 
 /// Lock a live session before its children, as ending the session does, so
 /// nothing can record a token for a session concurrently being ended.
+///
+/// A player's sessions alone ask for one, and only the installed client's for
+/// an administrator's: a page session is refused here too, whatever its list of
+/// operations says (`docs/page-sign-in.md`).
 async fn issuing_session(
     tx: &DatabaseTransaction,
-    digest: &[u8],
+    session: Session<'_>,
+    purpose: GatewayPurpose,
 ) -> Result<sea_orm::QueryResult, Error> {
+    match session {
+        Session::Native(_) => {}
+        Session::Page(_) if purpose != GatewayPurpose::Admin => {}
+        Session::Page(_) | Session::PageOf(_) | Session::Browser(_) => {
+            return Err(Error::Rejected);
+        }
+    }
     tx.query_one_raw(statement(
-        "SELECT a.id,a.display_name,a.tag,a.legacy_id,a.legacy_closed,a.legacy_deck_source,
-            floor(extract(epoch FROM COALESCE(s.proven_at,s.created_at)+interval '12 hours'))::bigint AS cap
+        &format!("SELECT a.id,a.display_name,a.tag,a.legacy_id,a.legacy_closed,a.legacy_deck_source,
+            floor(extract(epoch FROM {PLAY_END}))::bigint AS cap
          FROM central_identity.sessions s JOIN central_identity.accounts a
            ON a.id=s.account_id AND a.credential_revision=s.credential_revision
-         WHERE s.digest=$1 AND s.kind='native' AND s.expires_at>pg_catalog.clock_timestamp() AND a.restored
-         FOR UPDATE OF s",vec![digest.to_vec().into()]
+         WHERE s.digest=$1 AND s.kind=$2 AND s.expires_at>pg_catalog.clock_timestamp() AND a.restored
+         FOR UPDATE OF s"),vec![session.digest().to_vec().into(),session.kind().into()]
     )).await.map_err(|_|Error::Unavailable)?.ok_or(Error::Rejected)
 }
 
@@ -454,14 +469,17 @@ struct Asker {
 
 async fn asker(
     tx: &DatabaseTransaction,
-    digest: &[u8],
+    session: Session<'_>,
     stream: &str,
     registered: bool,
     purpose: GatewayPurpose,
     fence: Option<central_api::ranked::replica::Fence>,
 ) -> Result<Asker, Error> {
-    let row = issuing_session(tx, digest).await?;
+    let row = issuing_session(tx, session, purpose).await?;
     let account: Uuid = row.try_get("", "id").map_err(|_| Error::Unavailable)?;
+    if purpose == GatewayPurpose::Ranked && elsewhere::held(tx, account, session).await? {
+        return Err(Error::Conflict);
+    }
     let legacy_id: Option<String> = row
         .try_get("", "legacy_id")
         .map_err(|_| Error::Unavailable)?;
@@ -745,14 +763,15 @@ impl AccountStore {
     /// # Errors
     /// Rejects a session not live, an unfinished move, a disabled or unknown gateway and an
     /// `admin` purpose without membership; `Busy` past the session's `sid`s.
-    pub async fn gateway_grant<S: AsRef<str> + Sync>(
+    pub async fn gateway_grant<'a, S: AsRef<str> + Sync>(
         &self,
-        session: &Token,
+        session: impl Into<Session<'a>>,
         set: &[S],
         registered: bool,
         purpose: GatewayPurpose,
         fresh: [u8; 16],
     ) -> Result<GatewayGrant, Error> {
+        let session = session.into();
         self.gateway_grant_scoped(session, set, registered, purpose, fresh, None)
             .await
     }
@@ -763,15 +782,16 @@ impl AccountStore {
     ///
     /// # Errors
     /// The same refusals as `gateway_grant`, plus a stale or missing ranked scope.
-    pub async fn gateway_grant_scoped<S: AsRef<str> + Sync>(
+    pub async fn gateway_grant_scoped<'a, S: AsRef<str> + Sync>(
         &self,
-        session: &Token,
+        session: impl Into<Session<'a>>,
         set: &[S],
         registered: bool,
         purpose: GatewayPurpose,
         fresh: [u8; 16],
         fence: Option<central_api::ranked::replica::Fence>,
     ) -> Result<GatewayGrant, Error> {
+        let session = session.into();
         if (purpose == GatewayPurpose::Ranked) != fence.is_some() {
             return Err(Error::Rejected);
         }
@@ -784,7 +804,7 @@ impl AccountStore {
             legacy_id,
             ranked,
             subject,
-        } = asker(&tx, &digest, stream, registered, purpose, fence).await?;
+        } = asker(&tx, session, stream, registered, purpose, fence).await?;
         let ranked_match = ranked.matched;
         let sid = held_sid(&tx, &digest, stream, purpose, ranked, fresh).await?;
         let (display_name, tag, terms) = if ranked_match.is_some() {
@@ -868,7 +888,7 @@ impl AccountStore {
         let digest = session.digest().to_vec();
         let purpose = GatewayPurpose::Admin;
         let tx = self.db.begin().await.map_err(|_| Error::Unavailable)?;
-        let asker = asker(&tx, &digest, stream, registered, purpose, None).await?;
+        let asker = asker(&tx, session.into(), stream, registered, purpose, None).await?;
         let sid = known_sid(&tx, &digest, stream, purpose, asker.ranked)
             .await?
             .ok_or(Error::Rejected)?;

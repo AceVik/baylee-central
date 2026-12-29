@@ -78,11 +78,12 @@ impl IdentityService {
     }
 
     /// Whether this Central knows `request` at all: every one but this module's
-    /// while its operator has not turned it on. A listener asks before it spends any
+    /// and the page's (`page.rs`) while its operator has not turned them on. A listener asks before it spends any
     /// budget, and answers as it answers an operation it cannot read.
     #[must_use]
     pub const fn serves(&self, request: &Request) -> bool {
-        self.switches.web_play || !web_play(request)
+        (self.switches.web_play || !web_play(request))
+            && (self.page.is_some() || !super::page::page(request))
     }
 
     /// The origins the gateway `named` answers for, canonical first; whether it is the

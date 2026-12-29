@@ -1,4 +1,4 @@
-//! Advent operations distinguish native account sessions from table hosts.
+//! Advent operations distinguish players' sessions from table hosts.
 use super::{Error, IdentityService, Response, Surface, Token};
 use central_api::advent as api;
 
@@ -9,7 +9,7 @@ impl IdentityService {
         bearer: Option<&Token>,
         surface: Surface,
     ) -> Result<Response, Error> {
-        if surface != Surface::Native {
+        if surface == Surface::Browser {
             return Err(Error::Rejected);
         }
         let session = surface.session(bearer)?;

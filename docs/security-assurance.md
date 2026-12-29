@@ -10123,6 +10123,133 @@ production server.
 
 This pass is by the implementing agent and is not an independent audit.
 
+## Signing in Baylee's own page, 29 December 2026
+
+Migration 000084, `page` in the service's configuration, the website's
+`/authorize-page` and a listener of its own ([the contract](page-sign-in.md),
+which says for each step who can reach it and what each check stops). Off until
+the operator names the page. The owner decided on 29.12.2026 that the account's
+master key may be in a page of `https://play.baylee.app` alone, sealed across a
+reload.
+
+**Design pass.** Trust boundaries: the page (Baylee's own, and yet a page: what
+runs in it has what it has), the website's page and its cookie, Central's three
+listeners, and the Tower service. Attacker capabilities considered: a link to
+`/authorize-page` with values of somebody's own; a person who approves it; a
+person who reads an address bar, a history or a log; a stolen website cookie; a
+copied page bearer; a program that sends any `Origin`; Central itself.
+Invariants:
+
+1. The page's origin is configuration, compiled into the live service. No
+   request names it, so none can name another.
+2. The password is typed on the website every time, and no request with a
+   password is served to the page.
+3. What approves is the master key, not the cookie: the approval's proof is
+   under the account's key check, over the code, the page's key, the challenge
+   and the seal.
+4. Central never holds what opens the seal, and the website never sends it.
+5. A code opens one session, once, for who holds the verifier, within 60 seconds.
+6. A page session is a third kind beside the other two. Each listener takes one
+   kind, the lists of operations name every operation there is, and the store
+   refuses administration to the kind besides.
+7. What ends an account's access ends its page session, with its tickets, its
+   sockets and its tokens at gateways.
+
+Alternatives not taken: the installed client's pairing as it stands (a page has
+no second device to compare a code with, and polling would let a link's sender
+wait for an approval); a cookie at the play origin (Central's cookie would leave
+its origin); the page's bearer in a socket's address (addresses are logged).
+
+**Implementation pass.** Safe Rust only, no new dependency, no new
+cryptography: the seal, the proof, the verifier and the digests are the
+pairing's. `central-crypto` gained the calls that put a half of a pairing into
+bytes and take it up again, and one more wrapper of the master key; its reviewed fingerprint
+is pinned anew ([the record](crypto-proposal/bigint-advisory.md)). SQL is
+parameterised. Locks come in the one order (account, its sessions, then codes and
+tickets). Codes, tickets, verifiers and bearers are types that print no content,
+and what is put away as bytes is wiped when dropped. The browser's crypto module
+was built anew on x86-64 Linux, because the request types it holds grew.
+
+**The review by another model, and what was changed for it (29 December 2026).** The
+listener, the store, the kind of session, the codes and the tickets were found fit. Three
+findings of medium severity held the change back, and each was closed with a test that
+fails without it:
+
+- *What is approved is what the page asked for.* The consent takes a request only from a
+  document that came straight from the page's origin, never by a move within the page and
+  never over another. The fragment's digest stands in the query, which cannot change
+  without a new navigation. The site's redirect to the visitor's language
+  carried `no-referrer`, which would have taken the origin away from every honest request
+  as well; that one answer now says `origin`. The page spends a code that comes with a
+  state it does not know.
+- *The master key could be opened in the profile after the session had ended.* It was
+  sealed only under a key of the browser. It is now wrapped under a random half that
+  Central keeps in the session's row and gives to the live session alone, and no caller of
+  the crypto crate can read the key's bytes any more.
+- *The website stayed signed in after the consent.* A session that the consent page made
+  only to ask now ends in the approval's own transaction, or by a sign-out when nothing
+  comes of the request.
+
+The review also asked for the plain sentence on code in the page's origin, which the
+contract now has, and for a test each of what a password change, a reset and the deletion
+do to a page session. There had been one with a password set past the service; now all
+three go the service's own way (`a_new_password_a_reset_and_a_deletion_end_it`), and the
+first and the last over the listeners as well (`ends_with_the_password_and_the_account`).
+
+**Adversarial pass.** The finished tree read and tried as an attacker, and what
+came of it:
+
+- *The person who approves what somebody else began.* The code and the seal's
+  secret go to the page in the person's own browser, which never asked that
+  question, drops them and spends the code. The one who began it holds a verifier
+  and a key, and neither code nor secret. Tried over the real listeners, and in Chromium with
+  two separate browser profiles.
+- *A new kind that an old check lets through.* Every place that asks for a kind
+  of session was read; the kinds are an enumeration, so each `match` had to be
+  decided. A page bearer at the other two listeners, and theirs at this one, are
+  refused in a test each.
+- *A list for a header.* A host may hold `*` and `;` by the rules of addresses,
+  and both mean something in a content policy. The list for the page's
+  `connect-src` now takes only what an address is written with: letters, digits,
+  `.`, `-`, `_`, `:` and the brackets of an IPv6 address.
+- *Two clients of one account in a queue.* Without a rule either could cancel or
+  claim the other's match. The place belongs to the kind that queued first.
+- *A press that the person did not mean.* The card takes no press in its first
+  moments or right after another window was in front, also when a password
+  manager had filled the form.
+- *Another request than the page's.* Tried in Chromium from outside the page, while the
+  question stood and as early as possible, by the fragment alone and by the whole address:
+  none was asked about, and an honest sign-in afterwards was.
+- *A browser that loses the referrer.* Firefox forgets it when a service worker answers a
+  navigation, which would have refused every honest request of a returning visitor. The
+  website's service worker leaves `/authorize-page` to the network.
+- *Cookies in a socket's handshake.* The page listener refused them as it does with a
+  request. A browser adds them unasked, a neighbour's of the same site too, so any such
+  cookie would have taken push and ranked away. They are dropped unread there. Tried with
+  handshakes of the tests' own over the real listener, not yet with a browser's.
+
+Each check was taken out once to see its test fail: the referrer's origin, the digest,
+the start script's rule, the website's sign-out (asked for with the approval, done by the
+store, and after every other ending), that whoever was signed in stays so, the end of a
+session's half, and the spending of a foreign code.
+
+Tests: the store against PostgreSQL 18 (every refusal, races of two redeems, the
+limits, revocation), the client library over the three real listeners
+(`cargo xtask postgres --page-only`), the page listener's permissions, the
+website's page in Chromium at two widths and eleven languages, and Baylee's own
+account worker in Chromium against a real Central and the real website. That last run
+used throwaway tests, which are not in the repository: the worker is Baylee's. In Firefox
+and WebKit only the referrer was tried, not a whole sign-in.
+
+What stays, and was accepted: a script in the page's origin, and whoever controls its
+static files, can get the master key of whoever plays there; `Origin` proves nothing for
+a program; a browser that is left open is signed in for up to 30 minutes more; whoever
+reads the page's request in the address can answer it with an account of their own, which
+the page then shows.
+
+These passes are by the implementing agent and are not an independent audit. The other
+model looks at the changed form again before this is merged.
+
 ## The dependency upgrade of 29 December 2026
 
 The owner's order of 29.12.2026: every package to its newest release, majors

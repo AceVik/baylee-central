@@ -126,6 +126,8 @@ pub(super) fn needs_acceptance(request: &Request) -> bool {
             | Request::SetProfileDetails { .. }
             | Request::ChangePasswordStart { .. }
             | Request::WebPlayApprove { .. }
+            // The page gets everything the account has: the terms come first.
+            | Request::PageStart { .. }
             | Request::Admin { .. }
             | Request::AdminClient { .. }
             // A move's export and close wait for the terms, as gateway tokens (`docs/native-login.md` §"Legacy login").
@@ -173,14 +175,20 @@ impl IdentityService {
         surface: Surface,
         refuse_ai: bool,
     ) -> Result<(), Error> {
-        let current = self.current();
-        if current.is_none() && !refuse_ai {
+        if self.current().is_none() && !refuse_ai {
             return Ok(());
         }
-        let gate = self
-            .store
-            .session_gate(surface.session(bearer)?, current)
-            .await?;
+        self.require_terms_of(surface.session(bearer)?, refuse_ai)
+            .await
+    }
+
+    /// [`Self::require_terms`] for a session at hand.
+    pub(super) async fn require_terms_of(
+        &self,
+        session: Session<'_>,
+        refuse_ai: bool,
+    ) -> Result<(), Error> {
+        let gate = self.store.session_gate(session, self.current()).await?;
         if refuse_ai && gate.ai {
             Err(Error::Rejected)
         } else if gate.accepted {

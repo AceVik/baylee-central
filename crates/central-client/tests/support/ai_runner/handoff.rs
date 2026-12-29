@@ -20,7 +20,7 @@ use central_api::{
 use central_client::Session;
 use sea_orm::ConnectionTrait;
 
-mod gateway;
+pub(in crate::support) mod gateway;
 
 fn create_model(desk: &Desk<'_>, http: &Http) -> (Session, api::Id) {
     let identity = bot_account(desk, "KI-Model-Handoff", AiKind::Model);

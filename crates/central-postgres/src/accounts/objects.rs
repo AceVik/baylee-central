@@ -1,5 +1,5 @@
 //! Bounded opaque object storage. Ownership always comes from a live session, never a supplied ID.
-use super::{AccountStore, Error, Token, number, statement, uuid, validate_document};
+use super::{AccountStore, Error, Session, number, statement, uuid, validate_document};
 use central_api::object::{MAX_ACCOUNT_BYTES, MAX_ACCOUNT_OBJECTS, ObjectState};
 use sea_orm::{ConnectionTrait, QueryResult, TransactionTrait, prelude::Uuid};
 
@@ -29,7 +29,7 @@ const OBJECT_ACCESS: &str = "a.restored AND (a.legacy_closed OR a.source='regist
 
 pub(super) async fn locked_owner(
     db: &impl ConnectionTrait,
-    session: &Token,
+    session: Session<'_>,
     require_object_access: bool,
 ) -> Result<Uuid, Error> {
     let row = db
@@ -70,7 +70,11 @@ impl AccountStore {
     ///
     /// # Errors
     /// Rejects invalid sessions, unfinished migration, account quota or database failure.
-    pub async fn create_object(&self, session: &Token) -> Result<ObjectState, Error> {
+    pub async fn create_object<'a>(
+        &self,
+        session: impl Into<Session<'a>>,
+    ) -> Result<ObjectState, Error> {
+        let session = session.into();
         let transaction = self.db.begin().await.map_err(|_| Error::Unavailable)?;
         let account = locked_owner(&transaction, session, true).await?;
         let maximum = i64::try_from(MAX_ACCOUNT_OBJECTS).map_err(|_| Error::Unavailable)?;
@@ -98,11 +102,12 @@ impl AccountStore {
     ///
     /// # Errors
     /// Rejects invalid sessions, unknown/foreign objects and database failure.
-    pub async fn read_object(
+    pub async fn read_object<'a>(
         &self,
-        session: &Token,
+        session: impl Into<Session<'a>>,
         id: [u8; 16],
     ) -> Result<(ObjectState, Option<Vec<u8>>), Error> {
+        let session = session.into();
         let row = self.db.query_one_raw(statement(
             &format!("SELECT o.id, o.revision, o.deleted, o.document FROM central_identity.private_objects o
              JOIN central_identity.accounts a ON a.id = o.account_id
@@ -122,11 +127,12 @@ impl AccountStore {
     ///
     /// # Errors
     /// Rejects invalid sessions and database failure.
-    pub async fn list_objects(
+    pub async fn list_objects<'a>(
         &self,
-        session: &Token,
+        session: impl Into<Session<'a>>,
         after: Option<[u8; 16]>,
     ) -> Result<Vec<ObjectState>, Error> {
+        let session = session.into();
         let transaction = self.db.begin().await.map_err(|_| Error::Unavailable)?;
         let account = locked_owner(&transaction, session, true).await?;
         let rows = transaction
@@ -146,13 +152,14 @@ impl AccountStore {
     ///
     /// # Errors
     /// Rejects invalid ownership, stale revisions, malformed data, quota or storage failure.
-    pub async fn write_object(
+    pub async fn write_object<'a>(
         &self,
-        session: &Token,
+        session: impl Into<Session<'a>>,
         id: [u8; 16],
         expected: u64,
         document: &[u8],
     ) -> Result<u64, Error> {
+        let session = session.into();
         validate_document(document)?;
         self.mutate_object(session, id, expected, Some(document))
             .await
@@ -162,22 +169,24 @@ impl AccountStore {
     ///
     /// # Errors
     /// Rejects invalid ownership, stale revisions, repeated deletion or storage failure.
-    pub async fn delete_object(
+    pub async fn delete_object<'a>(
         &self,
-        session: &Token,
+        session: impl Into<Session<'a>>,
         id: [u8; 16],
         expected: u64,
     ) -> Result<u64, Error> {
+        let session = session.into();
         self.mutate_object(session, id, expected, None).await
     }
 
-    async fn mutate_object(
+    async fn mutate_object<'a>(
         &self,
-        session: &Token,
+        session: impl Into<Session<'a>>,
         id: [u8; 16],
         expected: u64,
         document: Option<&[u8]>,
     ) -> Result<u64, Error> {
+        let session = session.into();
         let expected = number(expected)?;
         let next = expected.checked_add(1).ok_or(Error::Rejected)?;
         let transaction = self.db.begin().await.map_err(|_| Error::Unavailable)?;

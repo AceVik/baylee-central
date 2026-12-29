@@ -106,6 +106,11 @@ impl ForAi {
             | Request::PairCancel { .. }
             | Request::WebPlayTarget { .. }
             | Request::WebPlayApprove { .. }
+            | Request::PageStart { .. }
+            | Request::PageApprove { .. }
+            | Request::PageCancel { .. }
+            | Request::PageHalf {}
+            | Request::SocketTicket { .. }
             | Request::Picture { .. }
             | Request::ProfileDetails
             | Request::SetProfileDetails { .. }
@@ -143,6 +148,7 @@ impl ForAi {
             | Request::WebPlayRedeem { .. }
             | Request::WebPlayRefresh { .. }
             | Request::WebPlayEnd { .. }
+            | Request::TowerSocket {}
             // No session yet, or one bound to a code or handle: the store
             // answers an AI's name as an unknown one, refuses every reset of
             // one, and a pairing begins with a browser session.
@@ -163,8 +169,10 @@ impl ForAi {
             | Request::PairClaim { .. }
             | Request::PairPoll { .. }
             | Request::PairRedeem { .. }
+            | Request::PageRedeem { .. }
             // Public reads.
             | Request::WebPlayServed {}
+            | Request::PageServed {}
             | Request::GatewayDirectory { .. }
             | Request::PublicFigures { .. }
             | Request::PublicPopulation {}
@@ -221,6 +229,7 @@ impl ForAi {
                 SeatRequest::Join { .. } | SeatRequest::Submit { .. } => Self::Refused,
             },
             ranked::Request::Status
+            | ranked::Request::Elsewhere
             | ranked::Request::OwnProfile { .. }
             | ranked::Request::Board { .. }
             | ranked::Request::Profile { .. }

@@ -16,6 +16,7 @@ mod ai_setup;
 mod boards;
 mod carousel;
 mod credentials;
+mod elsewhere;
 mod export;
 mod grants;
 mod history;
@@ -365,6 +366,7 @@ pub(super) async fn run(store: &AccountStore, db: &DatabaseConnection, keys: &Se
         [&alice, &bob],
     )
     .await;
+    elsewhere::run(store, db, keys, &credential).await;
     expiry(store, db, host, &credential, &alice, &bob).await;
     scoring::run(
         store,
@@ -590,7 +592,7 @@ async fn left(db: &DatabaseConnection, matched: api::Id) -> i64 {
 /// What the match's one host told the relay about a player's seat.
 async fn answered(store: &AccountStore, seat: &Token, matched: api::Id, seated: bool) {
     store
-        .ranked_seat_answered(seat, matched, seated)
+        .ranked_seat_answered(seat.into(), matched, seated)
         .await
         .unwrap();
 }

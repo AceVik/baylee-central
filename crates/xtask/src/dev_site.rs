@@ -32,6 +32,9 @@ const BROWSER_PORT: u16 = 28791;
 const SITE_PORT: u16 = 28792;
 const FRONT_PORT: u16 = 28794;
 const MAIL_PORT: u16 = 28795;
+/// The listener of Baylee's own page (`docs/page-sign-in.md`), there when
+/// `CENTRAL_DEV_PAGE` names the page's origin, `http://127.0.0.1:<port>`.
+const PAGE_PORT: u16 = 28796;
 const MAX_MAIL_HEADER_BYTES: usize = 16 * 1024;
 const MAX_MAIL_BODY_BYTES: usize = 2 * 1024 * 1024;
 const GATEWAY_URL: &str = "http://127.0.0.1:28766";
@@ -667,6 +670,10 @@ fn spawn_stack(
     });
     if let Some(ffmpeg) = find_ffmpeg() {
         service_cfg["picture_ffmpeg"] = json!(ffmpeg);
+    }
+    if let Ok(origin) = env::var("CENTRAL_DEV_PAGE") {
+        service_cfg["page"] =
+            json!({ "listen": format!("127.0.0.1:{PAGE_PORT}"), "origin": origin });
     }
     let service_json =
         serde_json::to_vec(&service_cfg).or_fail("Serializing central-service settings failed")?;

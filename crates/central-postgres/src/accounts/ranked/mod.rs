@@ -1,7 +1,7 @@
 //! Central's 1v1 reservation ledger. Queue admission and routing never accept a player identity
 //! or a host location from a player. The verified host alone freezes the engine game and result.
 
-use super::{AccountStore, Error, Session, Token, statement, uuid};
+use super::{AccountStore, Error, Session, statement, uuid};
 use central_api::ranked as api;
 use sea_orm::{ConnectionTrait, DatabaseTransaction, QueryResult, TransactionTrait, prelude::Uuid};
 
@@ -10,6 +10,7 @@ pub(super) mod boards;
 pub(super) mod by_hand;
 mod carousel;
 mod credentials;
+pub(super) mod elsewhere;
 mod export;
 mod fill_in;
 pub(super) mod history;
@@ -111,10 +112,19 @@ impl AccountStore {
         let db = self.db.begin().await.map_err(unavailable)?;
         let response = match request {
             api::Request::Join { .. } | api::Request::Status | api::Request::Cancel { .. } => {
-                let me = actor(&db, session.ok_or(Error::Rejected)?, true).await?;
+                let session = session.ok_or(Error::Rejected)?;
+                let me = actor(&db, session, true).await?;
+                let caller = queue::Caller { me, session };
                 api::Response::Queue {
-                    state: queue::handle(&db, me, &request, false, api::ai::AiOpponents::None)
+                    state: queue::handle(&db, caller, &request, false, api::ai::AiOpponents::None)
                         .await?,
+                }
+            }
+            api::Request::Elsewhere => {
+                let session = session.ok_or(Error::Rejected)?;
+                let me = actor(&db, session, false).await?;
+                api::Response::Elsewhere {
+                    held: elsewhere::told(&db, me, session).await?,
                 }
             }
             api::Request::Ai { request } => {
@@ -130,12 +140,13 @@ impl AccountStore {
                 }
             }
             api::Request::Replicate { request } => {
-                let Some(session @ Session::Native(_)) = session else {
+                let Some(session @ (Session::Native(_) | Session::Page(_))) = session else {
                     return Err(Error::Rejected);
                 };
                 let me = actor(&db, session, true).await?;
                 api::Response::Replica {
-                    response: replication::seat(&db, me, request).await?,
+                    response: replication::seat(&db, queue::Caller { me, session }, request)
+                        .await?,
                 }
             }
             api::Request::OwnProfile { .. } => {
@@ -164,7 +175,7 @@ impl AccountStore {
     /// Database failures.
     pub async fn ranked_seat_answered(
         &self,
-        session: &Token,
+        session: Session<'_>,
         match_id: api::Id,
         seated: bool,
     ) -> Result<(), Error> {

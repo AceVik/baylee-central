@@ -1,5 +1,6 @@
 //! Central's seat-bound native game relay. The client's first binary message
 //! redeems a single-use ticket before Central opens a connection to the host.
+//! The page's relay is the same on its own listener (`page.rs`).
 mod frames;
 mod tls;
 mod upstream;
@@ -36,7 +37,7 @@ static SLOTS: Semaphore = Semaphore::const_new(RELAY_SLOTS);
 // The runners hold at most half of the slots, so the other half stays with
 // people (`docs/ai-players.md`, "More AI seats at once").
 const _: () = assert!(2 * ws::RUNNER_RELAYS <= RELAY_SLOTS);
-const AUTH_TIME: Duration = Duration::from_secs(3);
+pub(super) const AUTH_TIME: Duration = Duration::from_secs(3);
 const DIAL_TIME: Duration = Duration::from_secs(6);
 const RECHECK: Duration = Duration::from_secs(3);
 const RECHECK_TIME: Duration = Duration::from_secs(2);
@@ -49,7 +50,6 @@ pub(super) fn dial(
 ) -> Response {
     if request.uri().query().is_some()
         || request.headers().contains_key(axum::http::header::COOKIE)
-        || request.headers().contains_key(axum::http::header::ORIGIN)
         || request
             .headers()
             .contains_key(axum::http::header::AUTHORIZATION)
@@ -159,7 +159,9 @@ async fn revoked(grant: &Grant, identity: &IdentityService) {
     }
 }
 
-async fn first_ticket(
+/// A socket's first message: the 64 hex digits of its ticket, in one binary
+/// message.
+pub(super) async fn first_ticket(
     reader: &mut (impl tokio::io::AsyncRead + Unpin),
 ) -> std::io::Result<Zeroizing<[u8; 64]>> {
     let header = frames::Header::read(reader, frames::From::Native).await?;

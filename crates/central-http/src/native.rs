@@ -19,7 +19,9 @@ use central_api::{
     Error, PROTOCOL_HEADER, PROTOCOL_VERSION, PROTOCOL_VERSIONS, UPDATE_REQUIRED_BODY,
     UPDATE_REQUIRED_STATUS, ranked, wire,
 };
-use central_identity::{IdentityService, KofiAnswer, Place, Presented, Seen};
+use central_identity::{
+    Client as Asks, IdentityService, KofiAnswer, Place, Presented, Seen, page_operation,
+};
 use std::{
     sync::{Arc, Mutex},
     time::Instant,
@@ -27,6 +29,9 @@ use std::{
 
 #[derive(Clone)]
 pub(crate) struct Native {
+    /// Whose requests these are: the installed client's, or the page's on its
+    /// own listener (`page.rs`).
+    pub(crate) client: Asks,
     relay: crate::relay::Relay,
     pub(crate) identity: Arc<IdentityService>,
     /// What each client address may ask in its window (`addresses.rs`).
@@ -90,7 +95,8 @@ pub(crate) fn router(
         // protocol of ours, so it stands below the protocol's layer too.
         .route(KOFI_PATH, post(kofi))
         .with_state(Native {
-            relay: crate::relay::Relay::new(!deployed, stats),
+            client: Asks::Installed,
+            relay: crate::relay::Relay::new(!deployed, stats, Asks::Installed),
             identity,
             budgets,
             unplaced,
@@ -113,6 +119,23 @@ pub(crate) fn origin(extensions: &Extensions, unplaced: Option<&Unplaced>) -> Op
 }
 
 impl Native {
+    /// The page listener's, with budgets of its own, as each listener has.
+    pub(crate) fn page(identity: Arc<IdentityService>, deployed: bool) -> Self {
+        Self {
+            client: Asks::Page,
+            relay: crate::relay::Relay::new(
+                !deployed,
+                super::mcp::Telemetry::default(),
+                Asks::Page,
+            ),
+            identity,
+            budgets: Arc::default(),
+            unplaced: deployed.then(Arc::default),
+            // No password sign-in and no registration is counted here.
+            countries: None,
+        }
+    }
+
     pub(crate) fn origin(&self, extensions: &Extensions) -> Option<Client> {
         origin(extensions, self.unplaced.as_deref())
     }
@@ -198,7 +221,7 @@ async fn socket(State(native): State<Native>, request: Request) -> Response {
     super::ws::dial(&native.identity, from, request).await
 }
 
-async fn ranked_socket(State(native): State<Native>, request: Request) -> Response {
+pub(crate) async fn ranked_socket(State(native): State<Native>, request: Request) -> Response {
     let from = native.origin(request.extensions());
     super::ranked_socket::dial(native.relay, native.identity, from, request)
 }
@@ -260,7 +283,7 @@ pub(crate) fn failure(error: Error) -> Response {
 /// request the rules refuse (`reports.rs`): a fixed text like the other.
 pub(crate) const REPORT_ROUTE_REJECTED: &str = "report request rejected\n";
 
-async fn call(
+pub(crate) async fn call(
     State(native): State<Native>,
     extensions: Extensions,
     headers: HeaderMap,
@@ -364,8 +387,11 @@ async fn process(
 ) -> Result<Vec<u8>, Error> {
     let presented = presented(&native.identity, headers, from.map(Place::from))?;
     let request = central_api::decode(body)?;
-    // Nothing is spent for what the operator has not turned on (`web_play`).
-    if !native.identity.serves(&request) {
+    // Nothing is spent for what the operator has not turned on (`web_play`),
+    // nor for what the page's listener never serves.
+    if !native.identity.serves(&request)
+        || (native.client == Asks::Page && !page_operation(&request))
+    {
         return Err(Error::Rejected);
     }
     super::addresses::charge(&native.budgets, &request, from)?;
@@ -402,6 +428,12 @@ async fn process(
         } => return Err(Error::Rejected),
         request @ wire::Request::AiRunnerSession { .. } => {
             exchange(native, request, presented.as_ref(), from).await?
+        }
+        request if native.client == Asks::Page => {
+            native
+                .identity
+                .handle_page(request, presented.as_ref(), place)
+                .await?
         }
         request => {
             let seen = Seen {

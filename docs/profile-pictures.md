@@ -293,6 +293,10 @@ the slots, the worker and the store are the website's
 3. One of the address's four places for a large body; the body within 20
    seconds, at the website's pace, to its announced length.
 
+[Baylee's own page](page-sign-in.md) sends it with **`POST /v1/page/picture`** on the
+page's listener, since everything there is a `POST`: the same steps, bounds and answers,
+with the page's one `Origin` in the place of none.
+
 What became of the picture is the answer, `200` with `PictureUpload`:
 `stored` with its facts, `refused` with the reason, or `blocked`. Every other
 end keeps the native route's statuses. `central_client::Session` has

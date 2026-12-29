@@ -1,12 +1,14 @@
-//! Versioned master-key wrappers (password and recovery code), bounded
-//! encrypted personal objects, and what is derived one way from the master
-//! key (its key check, a local vault's key).
+//! Versioned master-key wrappers (password, recovery code, and Baylee's own
+//! page), bounded encrypted personal objects, and what is derived one way from
+//! the master key (its key check, a local vault's key).
 
 mod derived;
 mod object;
+mod page;
 mod recovery;
 pub use derived::{KeyCheck, LocalVaultKey};
 pub use object::{MAX_OBJECT_BYTES, ObjectContext};
+pub use page::PageHalf;
 pub use recovery::RecoveryCode;
 
 use crate::{Context, CryptoError};
