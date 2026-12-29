@@ -56,28 +56,26 @@ pub(super) async fn read(table: &Table<'_>, id: api::Id) -> SeatedGame {
     let game = text(table, "game_id", id).await.unwrap().into_bytes();
     let asked = [super::super::id(251), game, game];
     let office = &table.office;
-    let mut seated = table
-        .store
-        .admin_seated(&office.website, &asked)
-        .await
-        .unwrap();
     let client = AdminSession::Client(&office.client);
-    assert_eq!(
-        table.store.admin_seated(client, &asked).await.unwrap(),
-        seated
-    );
+    // Nobody is named until the operator says so.
+    let told = table.store.admin_seated(client, &asked).await;
+    assert_eq!(told, Ok(None));
+    let on = table.store.clone().with_ranked_players_shown(true);
+    let told = on.admin_seated(&office.website, &asked).await.unwrap();
+    assert_eq!(on.admin_seated(client, &asked).await.unwrap(), told);
+    let mut seated = told.expect("it is switched on");
     // Neither player, though they see the same of each other, nor a stranger.
     for (_, token) in table.seats.into_iter().chain([([0; 16], table.observer)]) {
         for session in [AdminSession::Client(token), AdminSession::Website(token)] {
-            assert_eq!(
-                table.store.admin_seated(session, &asked).await,
-                Err(Error::Rejected)
-            );
+            for store in [table.store, &on] {
+                let told = store.admin_seated(session, &asked).await;
+                assert_eq!(told, Err(Error::Rejected));
+            }
         }
     }
     for games in [vec![], vec![game; MAX_SEATED + 1]] {
         assert_eq!(
-            table.store.admin_seated(&office.website, &games).await,
+            on.admin_seated(&office.website, &games).await,
             Err(Error::Rejected)
         );
     }

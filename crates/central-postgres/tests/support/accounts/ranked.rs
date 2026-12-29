@@ -354,7 +354,7 @@ pub(super) async fn run(store: &AccountStore, db: &DatabaseConnection, keys: &Se
     boards::own_placements(store, &alice, a.account).await;
     let (host, credential, denied) = setup_gateway(store, db, &alice).await;
     admission(store, &alice, &bob).await;
-    available(store, &credential, &alice, &bob).await;
+    available(store, db, &credential, &alice, &bob).await;
     administers::run(store, db, keys, &credential).await;
     game(
         store,
@@ -473,7 +473,26 @@ fn offering(capacity: u8, compatibility: api::replica::Digest) -> HostRequest {
     }
 }
 
-async fn available(store: &AccountStore, credential: &Token, alice: &Token, bob: &Token) {
+/// The installer's pause for so many seconds, or none.
+pub(super) async fn paused(db: &DatabaseConnection, seconds: Option<i32>) {
+    let row = seconds.map_or_else(String::new, |seconds| {
+        format!(
+            "INSERT INTO central_identity.ranked_pause (paused_until)
+             VALUES (now() + interval '{seconds} seconds');"
+        )
+    });
+    db.execute_unprepared(&format!("DELETE FROM central_identity.ranked_pause;{row}"))
+        .await
+        .unwrap();
+}
+
+async fn available(
+    store: &AccountStore,
+    db: &DatabaseConnection,
+    credential: &Token,
+    alice: &Token,
+    bob: &Token,
+) {
     store
         .ranked_host(Registered(credential), ready(0))
         .await
@@ -488,6 +507,16 @@ async fn available(store: &AccountStore, credential: &Token, alice: &Token, bob:
         .ranked_host(Registered(credential), ready(1))
         .await
         .unwrap();
+    // While an update waits nobody is paired, though a host has room.
+    paused(db, Some(60)).await;
+    for token in [alice, bob, alice] {
+        assert!(matches!(
+            queue(store, token, Request::Status).await.unwrap(),
+            QueueState::Waiting { .. }
+        ));
+    }
+    // One that is over holds nothing up, nor does one no installer asks for.
+    paused(db, Some(3 * 3600)).await;
     let (left, right) = tokio::join!(
         queue(store, alice, Request::Status),
         queue(store, bob, Request::Status)
@@ -505,6 +534,7 @@ async fn available(store: &AccountStore, credential: &Token, alice: &Token, bob:
     else {
         panic!("the newly available host must receive both queued seats")
     };
+    paused(db, Some(-1)).await;
     let release = HostRequest::Void {
         match_id: assignment.match_id,
     };

@@ -1,0 +1,11 @@
+[package]
+name = "central-docs-check"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+description = "Development only: checks that every page and section the documentation and the code name exists, and rewrites the references after a move"
+
+[lints]
+workspace = true

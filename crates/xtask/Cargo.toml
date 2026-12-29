@@ -8,6 +8,8 @@ license.workspace = true
 description = "Development tasks for Baylee Central: the gate, the policy check, the PostgreSQL and development smoke fixtures, the secret scan and the website's WebAssembly build"
 
 [dependencies]
+central-docs-check = { path = "../central-docs-check", version = "=0.1.0" }
+central-package = { path = "../central-package", version = "=0.1.0" }
 getrandom = "=0.4.4"
 regex = "=1.13.2"
 serde_json = "=1.0.157"

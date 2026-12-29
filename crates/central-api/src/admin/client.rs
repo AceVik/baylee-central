@@ -357,6 +357,10 @@ pub enum Answer {
     Seated {
         /// The latest first; one Central knows nothing of is not among them.
         games: Vec<SeatedGame>,
+        /// Whether Central's operator lets no administrator see this: then there is
+        /// none.
+        #[serde(skip_serializing_if = "std::ops::Not::not")]
+        switched_off: bool,
     },
     /// A page of accounts.
     Accounts {

@@ -102,7 +102,9 @@ account ownership or PostgreSQL 19 compatibility.
 
 ## Migration rules
 
-Append a new named migration; never edit an applied one. Keep database-specific
+Append a new named migration; never edit an applied one. One that takes away
+what the release before it needs, and that its trial would not notice, goes into
+`central_migration::ONE_WAY` as well ([the way back](operations.md#the-way-back)). Keep database-specific
 static SQL next to its SeaORM MigrationTrait implementation when it makes security
 constraints clearer. User values go through bound parameters; user input never
 becomes DDL. Production upgrades must have backup/restore evidence and explicit

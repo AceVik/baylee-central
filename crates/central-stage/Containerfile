@@ -1,0 +1,14 @@
+# The throwaway server of `cargo xtask deploy-test`: systemd, PostgreSQL 18
+# and git, as on Central's own server. PostgreSQL runs beside systemd here and
+# not in a container of its own; `docker exec` is a stand-in
+# (crates/central-stage/src/docker.rs). Nothing in it is shipped.
+FROM ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
+RUN apt-get -o Acquire::Retries=3 update \
+ && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+      systemd systemd-sysv dbus postgresql-18 git ca-certificates openssl \
+ && rm -rf /var/lib/apt/lists/* \
+ && systemctl mask systemd-udevd.service systemd-udev-trigger.service \
+      systemd-resolved.service systemd-timesyncd.service systemd-logind.service \
+      getty.target console-getty.service apt-daily.timer apt-daily-upgrade.timer \
+      postgresql.service
+STOPSIGNAL SIGRTMIN+3

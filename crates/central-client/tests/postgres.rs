@@ -204,7 +204,7 @@ async fn prepare() -> DatabaseConnection {
         .await
         .unwrap();
     central_migration::apply(&db).await.unwrap();
-    // The runtime role's grants exactly as the deploy hook applies them.
+    // The runtime role's grants exactly as the installer applies them.
     db.execute_unprepared(include_str!("../../../ops/grants.sql"))
         .await
         .unwrap();

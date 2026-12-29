@@ -835,6 +835,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "central-deploy"
+version = "0.1.0"
+dependencies = [
+ "central-package",
+ "serde",
+ "serde_json",
+ "ureq",
+]
+
+[[package]]
+name = "central-docs-check"
+version = "0.1.0"
+
+[[package]]
 name = "central-funding"
 version = "0.1.0"
 dependencies = [
@@ -936,6 +950,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "central-package"
+version = "0.1.0"
+dependencies = [
+ "base64ct",
+ "ed25519-dalek",
+ "flate2",
+ "getrandom 0.4.4",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "thiserror",
+ "zeroize",
+]
+
+[[package]]
 name = "central-picture"
 version = "0.1.0"
 dependencies = [
@@ -1018,6 +1047,15 @@ dependencies = [
  "serde_json",
  "tokio",
  "zeroize",
+]
+
+[[package]]
+name = "central-stage"
+version = "0.1.0"
+dependencies = [
+ "central-package",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -5528,6 +5566,8 @@ dependencies = [
 name = "xtask"
 version = "0.1.0"
 dependencies = [
+ "central-docs-check",
+ "central-package",
  "getrandom 0.4.4",
  "regex",
  "serde_json",

@@ -18,6 +18,7 @@ mod native;
 mod pictures;
 mod ranked_socket;
 mod relay;
+mod release;
 mod reports;
 mod seen;
 mod server;

@@ -140,6 +140,8 @@ fn this_workspace() {
             "central-api",
             "central-client",
             "central-crypto",
+            "central-docs-check",
+            "central-package",
             "xtask"
         ]))
     );

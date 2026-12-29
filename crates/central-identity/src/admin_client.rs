@@ -203,9 +203,13 @@ impl IdentityService {
                 let (games, next) = self.store.admin_account_games(by, account, before).await?;
                 Answer::Games { games, next }
             }
-            Ask::Seated { games } => Answer::Seated {
-                games: self.store.admin_seated(by, &games).await?,
-            },
+            Ask::Seated { games } => {
+                let games = self.store.admin_seated(by, &games).await?;
+                Answer::Seated {
+                    switched_off: games.is_none(),
+                    games: games.unwrap_or_default(),
+                }
+            }
             Ask::Accounts { query, before } => {
                 let query = query
                     .as_deref()

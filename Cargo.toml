@@ -77,6 +77,11 @@ opt-level = 3
 [profile.dev.package.central-picture-codec]
 opt-level = 3
 
+# `cargo xtask docs` reads every file of two repositories; unoptimised that
+# takes ten times as long.
+[profile.dev.package.central-docs-check]
+opt-level = 3
+
 # `cargo xtask` (.cargo/config.toml): its own directory under target.
 [profile.xtask]
 inherits = "dev"

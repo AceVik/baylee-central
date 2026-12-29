@@ -293,7 +293,7 @@ event outlives what it names), indexed by account and by time;
 `accounts.last_sign_in_at`, set at every password sign-in of either kind
 (and by a password change), never by renewal. Only the time, no address.
 `detail`, `beta_key_id` and `report_id` are for the design's later steps;
-nothing writes them yet. The previous binary, which the deploy hook
+nothing writes them yet. The previous binary, which the installer
 restarts when a new one fails, runs unchanged over it.
 
 ## The sweep
@@ -356,7 +356,7 @@ has no word in it, so it is refused where the request is read.
 | `statistics { days }` | the website's [statistics](#statistics-18-december-2026) |
 | `countries` | the website's [countries](#countries-18-december-2026), counts below five without a number |
 | `games { filter, before }`, `account_games { account, before }` | finished ranked games, as on the [website](#ranked-games-18-december-2026) |
-| `seated { games }` | [who sits](#who-sits-in-a-ranked-game-29-december-2026) in up to 50 ranked games, by the ids their hosts gave them |
+| `seated { games }` | [who sits](#who-sits-in-a-ranked-game) in up to 50 ranked games, by the ids their hosts gave them |
 | `accounts { query, before }`, `account { account }` | accounts, by display name or tag; one with the gateways it registered |
 | `ai_players`, `ai_settings` | the AI players with rating, games and what is known of their runner; the settings for all |
 | `ladder { days }` | how the ratings of people and of AI players are spread in each format, how they moved on each day, promotions and demotions, and how long people waited for a match and how often an AI filled their search |
@@ -425,7 +425,7 @@ Central from before this request answers `Rejected`, as one does whose
 administrator the account is not: to a client both mean "nothing to show", and
 neither that its session ended.
 
-### Who sits in a ranked game (29 December 2026)
+### Who sits in a ranked game
 
 A gateway knows a pseudonym for each player of a ranked game and no name, so
 its own pages can show none. An administrator of Central who reads such a page
@@ -451,6 +451,13 @@ An administrator who follows such a game in the client also sees it dressed as
 its players do: the sleeve and the playmat each of them presented for the match
 (`advent::Request::TableLooks`, and the pictures by `AssetScope::Equipped`,
 [Advent](advent.md)), for as long as the match is played.
+
+**Off until the operator says so** (`admin_ranked_players`,
+[operations](operations.md#the-players-of-a-ranked-game-in-the-administration)).
+Until then an administrator is answered `{ "games": [], "switched_off": true }`,
+which the page repeats, and sees no look of a match that is not their own. Where
+it is on, the looks are bound to the session rule of every question here
+(`ADMIN_SESSION`: live, the client's, the role read in the same statement).
 
 The reads are not audited, like every other read of games.
 

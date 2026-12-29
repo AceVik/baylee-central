@@ -58,7 +58,7 @@ then the grants (the runtime writes one more table and reads another), then swit
 service. The service before it still starts on the new schema and grants, so the
 way back stays open. It settles by the earlier rule and leaves the deductions
 that decks still owe as they stand. Between migration 000079 and the start of
-the new service no match is settled (the deploy hook stops the old one first),
+the new service no match is settled (the installer stops the old one first),
 and after a rollback the lift below is not run: it replays every match since
 that migration by the new rule.
 
@@ -150,10 +150,13 @@ build older than it ends `--modes` with its usage and status 1.
   [donations](#donations)).
 - `--check-accounts-stdin` reads a service document as `--accounts-stdin` would, connects to
   nothing and exits, so that a build can be asked whether it would start; a `mail` block or a
-  picture socket the service would refuse is refused here too. The deploy hook asks it before
+  picture socket the service would refuse is refused here too. The installer asks it before
   it stops anything.
 - `--migrate-stdin` applies pending migrations once under the migration login
   and exits. Input: `database` only. The service never migrates by itself.
+- `--migrations` prints the migrations this build knows, and those without a way back, as one
+  JSON line, `{"migrations": […], "one_way": […]}`. It reads nothing and connects to nothing; the
+  package's manifest is made from it.
 - `--after-restore-stdin` and `--erase-accounts-stdin`, under the migration
   login, are the operator's two steps after a restore of an older backup
   ([below](#after-a-restore)).
@@ -678,14 +681,15 @@ GRANT CONNECT ON DATABASE baylee_central TO central_migrator, central_runtime, c
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 ```
 
+The database is Central's alone. Putting a dump back takes out everything
+`central_migrator` owns in it first, whoever made it.
+
 Then run `--migrate-stdin` with the migrator login, and grant the runtime role
 exactly the privileges its startup checks require: `ops/grants.sql`, as
 `central_migrator`, which owns the tables. It needs no superuser, and the
-deploy hook, which runs it after every migration, refuses one (since
-12.11.2026; before, it ran the file as the database's superuser, whose grant
-PostgreSQL records as the owner's). It is idempotent, and it is SQL only:
-the hook refuses a file with a backslash in it, a comment's too
-([below](#the-grants-file-and-login-12112026)).
+installer, which runs it after every migration, refuses one. It is idempotent,
+and it is SQL only: the installer refuses a file with a backslash in it, a
+comment's too ([below](#the-grants-file-and-login)).
 
 A later migration that adds a table also adds its grant to `ops/grants.sql`; the runtime
 store's startup check names every table and privilege it needs. Upgrading a
@@ -724,7 +728,7 @@ from before cannot register until it is replaced, and **a tab of it left
 open cannot register until it is reloaded** (nothing else on that page is
 affected; the message it shows is `register-closed`). Three things to know:
 
-- `ops/deploy-hook` switches Central, then installs the server-rendered
+- `ops/deploy-hook` (until 28.12.2026) switches Central, then installs the server-rendered
   site (since 12.11.2026; it no longer touches the static build of `web/`,
   which is gone from the repository). What `baylee.app` serves is still
   Caddy's to say: until Caddy passes the site to `central-web`
@@ -782,7 +786,7 @@ ranked queue tickets closed for a day ([ranked](ranked.md#publication-and-storag
 and clears who changed an AI player's setup that long ago,
 with the migration document
 (`/etc/baylee-central/migrate.json`), under the same `systemd-run` user as
-the deploy hook's migration:
+the installer's migration:
 
 ```ini
 # /etc/systemd/system/baylee-central-sweep.service
@@ -826,7 +830,7 @@ without counting)`. It deletes old counts either way. The switch is no
 field of `migrate.json`: the restore's steps and the imports read that
 document too and refuse any field but `database`. The
 counts begin with the first sweep that counts: there is no history before
-it, and a day the timer did not run has no row. The deploy hook applies the
+it, and a day the timer did not run has no row. The installer applies the
 migration and `ops/grants.sql` (the runtime reads the counts and writes
 none).
 It also deletes the country counts of months before the last 25 ([countries](#countries))
@@ -952,8 +956,38 @@ matches stay unread and go with their matches.
 
 **Before an older binary runs,** take the setting out of the document: a release
 from before it refuses a document with a field it does not know, as it refuses
-any other. The deploy hook's way back starts such a binary if the release that
+any other. The installer's way back starts such a binary if the release that
 brings the setting does not come up, so set it after that deploy, not before.
+
+## The players of a ranked game in the administration
+
+An administrator of Central can read in the game client who sits in a ranked
+game, with both ratings, ranks and the decks' titles and ratings, and sees the
+sleeves and playmats of a running match they follow
+([administration](administration.md#who-sits-in-a-ranked-game)).
+
+**Off by default; on only after the privacy notice.** The notices up to
+2026-12-24 name an account's finished ranked games as what administrators see, and
+"never your decks". Switch this on only once a version that names the players of
+a running game and their decks' titles and ratings is deployed on the website.
+
+**The setting.** In the service document (`central.json`), a boolean:
+
+```json
+"admin_ranked_players": true
+```
+
+It is read at the start, so restart the service (`systemctl restart
+baylee-central`); there is no migration to run and no client to update. The start
+says which it is: `central: administrators see who plays a ranked game, with
+rating and deck`, or `central: administrators are not told who plays a ranked
+game`.
+
+**Off again:** set it to `false` or take it out, and restart. **Before an older
+binary runs,** take it out: a release from before it refuses a document with a
+field it does not know. The installer's way back starts such a binary if the
+release that brings the setting does not come up, so set it after that deploy,
+not before.
 
 ## The browser's sign-in at a gateway
 
@@ -1017,7 +1051,7 @@ new password, a deleted account and a disabled gateway still do.
 
 **Before an older binary runs,** the service's or the website's, take its setting out of
 its document: a release from before it refuses a document with a field it does not know.
-The deploy hook's way back starts such a binary if the release that brings the setting
+The installer's way back starts such a binary if the release that brings the setting
 does not come up, so set it after that deploy, not before. An older service refuses the
 renewals as well, so what is said above about turning `web_play` off holds for it. The
 migration can stay ([PostgreSQL](postgresql.md#a-browsers-sign-in-at-a-gateway-migration-000072)).
@@ -1161,7 +1195,7 @@ text.
 - **An older binary.** A binary from before AI players knows no runner
   session and refuses nothing to one: it would serve a live runner session
   as an ordinary native session, through which a holder could set an
-  address and a password for the AI. The deploy hook's fallback goes to the
+  address and a password for the AI. The installer's fallback goes to the
   binary just before, which knows them once this is deployed. Before running
   any older binary by hand, end every runner session as the migrator:
   `DELETE FROM central_identity.sessions WHERE runner_token IS NOT NULL;`
@@ -1177,7 +1211,7 @@ text.
   `ai_searches` and two indexes on `ranked_matches`; `ops/grants.sql` grants
   the runtime `SELECT, INSERT` and `UPDATE (since, asked_at)` on the table,
   which the startup check requires, so grant before the new binary starts,
-  as the deploy hook does. Nothing needs a setting. A binary from before it
+  as the installer does. Nothing needs a setting. A binary from before it
   ignores the table and pairs AIs by the nearest free partner again, at any
   gap; falling back to one needs no step. While the field is small, a
   runner asks for some minutes before a far partner is taken: the house
@@ -1195,7 +1229,7 @@ It is off until then. What stays the operator's:
 - **Deploying** (migration 000059). The migration adds the one row of
   `assistant_settings`, off; `ops/grants.sql` grants the runtime `SELECT`
   and `UPDATE` on its columns but `singleton`, which the startup check
-  requires, so grant before the new binary starts, as the deploy hook does.
+  requires, so grant before the new binary starts, as the installer does.
   A binary from before it ignores the table; falling back to one needs no
   step.
 - **Local model servers** (migration 000060, 4.12.2026). The base URL may
@@ -1284,7 +1318,7 @@ two things in it are wrong for the present: the accounts deleted since the
 backup are back, and every gateway's revocation stream stands at the backup's
 number, behind what the gateways have read. `baylee-backup` runs both steps
 after `pg_restore` and before it starts Central again, in this order, under
-the migration document as the deploy hook's migration does:
+the migration document as the installer's migration does:
 
 ```sh
 systemd-run --wait --collect --quiet --pipe -p User=central -p Group=central \
@@ -1349,7 +1383,7 @@ Since 30.10.2026 Central's administrators approve, disable and enable
 gateways on the website (`/{lang}/account/admin/gateways` since 12.11.2026; the
 old build's `/admin/gateways` before), and owners mint and revoke their
 gateways' tokens there ([gateway registry](gateway-registry.md) §"Gateway
-tokens"). The deploy hook applies `ops/grants.sql` after the migration,
+tokens"). The installer applies `ops/grants.sql` after the migration,
 which gives the runtime `INSERT (gateway_id, enabled)` and
 `UPDATE (enabled, ranked_verified)` on
 `gateway_approvals` and its rights on `gateway_tokens`; a binary from before
@@ -1681,7 +1715,7 @@ reasons. The numbers are constants in the code; changing one is a build.
 **Before the first deploy with these bounds**, and whenever reports are
 refused, look at the levels. As `central_migrator` (or any login that may
 read the two tables), with the file from a checkout of the deployed
-revision; the names are the deploy hook's defaults:
+revision; the names are the installer's defaults:
 
 ```sh
 docker exec -i baylee-postgres-1 psql -X -q -v ON_ERROR_STOP=1 \
@@ -1958,7 +1992,7 @@ the same block, with a numeric loopback HTTP origin as `site`.
 
 **Database.** Migration 000026 adds two tables, and `ops/grants.sql` their
 grants ([PostgreSQL](postgresql.md#an-accounts-e-mail-address-migration-000026)).
-The deploy hook applies both. The daily sweep (`--sweep-stdin`,
+The installer applies both. The daily sweep (`--sweep-stdin`,
 [administration](#administration)) deletes addresses that waited for a code
 which has ended, and prints how many.
 
@@ -2258,8 +2292,8 @@ syslog and fail2ban. Until that is changed, "14 days" is not true of
 Until the owner switches Caddy over, `baylee.app` keeps serving the static
 build of `web/` already on the server; nothing here changes production by
 being merged. Since 12.11.2026 that React build is gone from this
-repository, and the deploy hook builds and installs this site instead
-([below](#deploying-with-the-gateway)).
+repository, and Central's package brings this site
+([below](#updates-from-signed-packages)).
 
 - **Once, by the owner** (in this order): write `/etc/baylee-app/web.json`
   (below; root's, `0600`), install `ops/baylee-app-web.service` as
@@ -2448,8 +2482,8 @@ sections. The owner's order, as in Baylee
 2. **The client release.** Publish it first, so that the updater finds it. Installed clients go on
    working until step 3. A client already updated cannot sign in until then: the old Central answers
    a bearer it cannot read. Keep this gap short.
-3. **Central and the gateway, together.** A gateway deploy installs the Central revision it links
-   ([below](#deploying-with-the-gateway)), so one deploy does both. The hook first asks whether the
+3. **Central and the gateway, together.** A gateway deploy then installed the Central revision it
+   links (`ops/deploy-hook`, until 28.12.2026), so one deploy did both. The hook first asks whether the
    grants' login reaches the database and whether the new build accepts the configuration
    (`--check-accounts-stdin`), and refuses the deploy while Central still runs. It then stops the
    service, runs `--migrate-stdin` and `ops/grants.sql`, and starts it; started before the grants,
@@ -2502,9 +2536,8 @@ own sandboxed unit; for an animation it starts ffmpeg inside that unit.
 
 **Once, before the first deploy with pictures** (the owner's steps; read
 on the server on 12.11.2026, where neither package was installed):
-1. **nasm** for the build: `apt-get install nasm` (3.01-1 on Ubuntu
-   26.04). The deploy hook builds the worker, whose `rav1e` and `rav1d`
-   assembly needs it on x86-64; without it the build fails.
+1. **nasm** was for compiling the worker on the server. Since 28.12.2026 CI
+   compiles it, and the server needs none.
 2. **ffmpeg** for animations: `apt-get install --no-install-recommends
    ffmpeg` (`7:8.0.1-3ubuntu2`, component universe; `apt-get -s` listed 90
    new packages). It links `libaom-av1` (`libaom3` 3.13.1, installed
@@ -2549,7 +2582,258 @@ on the server on 12.11.2026, where neither package was installed):
   system-call filter (`SIGSYS`) or by the memory limit. Pictures still
   work then, as stills; change the unit only with a review.
 
-## Deploying with the gateway
+## Updates from signed packages
+
+*Since 28.12.2026. Before, `ops/deploy-hook` compiled Central on the server.*
+
+The server compiles nothing. A release tag of this repository makes one signed
+package in CI (`.github/workflows/release.yml`): `central-service`,
+`central-web`, `central-picture-worker`, `central-deploy`, `ops/grants.sql`,
+`ops/no-rights.sql` and the website's files. `central-deploy`
+(`crates/central-deploy`) installs it. systemd starts it every ten minutes
+(`ops/baylee-central-update.timer`), and nobody has to do anything.
+
+**One run**, each step only when the one before went well:
+
+1. It asks GitHub for the newest release that has a package; a pre-release is
+   passed over. A release is newer when it contains the installed commit; its
+   number and date decide nothing. **Central never goes back**: a release that
+   does not contain what is installed is refused, by hand too.
+2. It fetches the manifest and its signature and checks the signature against
+   `/etc/baylee-central/release-keys`, before it reads a word of the manifest.
+   Then the payload: its hash before it is unpacked, and every file's path,
+   size and hash while it is. It refuses a package for another processor or a
+   newer glibc.
+3. It asks everything that can be asked while Central runs: whether the new
+   installer gets here as far as its own next run has to (`central-deploy check`:
+   settings, folders, keys, database, GitHub), whether the new service takes
+   `/etc/baylee-central/central.json` (`--check-accounts-stdin`),
+   whether the grants are plain SQL and their login reaches the database, whether
+   a dump has room, and whether the mailer listens. A no changes nothing.
+4. It waits while a ranked match is played, a gateway deploy is under way or a
+   backup runs. After half an hour of matches Central makes no new ones
+   ([ranked](ranked.md#while-an-update-waits)); after three hours people are
+   paired again for the rest of the day and the operator gets a mail. It waits on
+   and never cuts a match off.
+5. It copies what is installed to `/opt/baylee-central/before`, stops Central,
+   dumps the database, puts the programs in place, migrates, gives the runtime
+   its rights, starts Central and waits until `/health/release` names the new
+   commit. Then the same for the website.
+
+A start is given up when systemd starts the program no more, when it has died and
+half a minute is over, or when it names another commit by then. One that lives and
+does not answer yet has fifteen minutes.
+
+A run that is cut off, by a reboot too, is ended by the next one. That one first
+ends a migration that may still run in its own unit (`baylee-central-step`), and
+that migration's sessions in the database, which are called `central-deploy`; every
+other session of the login goes on. When Central came up again in between, it is
+stopped only where it has to be, and never while a ranked match is played.
+
+**Who hears of it.** Every failed update sends a mail. A run that gets nowhere
+before that (a setting it does not understand, a folder that is not root's, a
+signature that does not fit) changes nothing and is tried again ten minutes later;
+at the third in a row one mail says "Central's updates are stuck", and when GitHub
+is out of reach, after a day. An installation that was cut off and cannot be ended
+is told at once. **Without `MAIL_TO` nothing is installed by itself**, since
+nobody would hear that Central stands still; `install` by hand goes on.
+
+**The gateway.** Baylee's release waits until the live Central has the revision
+it links (`https://central.baylee.app/health/release`), so Central is updated
+first. The deploy hook on the server (`ops/10-central`) checks the same in every
+gateway deploy: when Central does not have the revision yet, it starts the
+update and answers "not ready" (75), and the gateway's next run asks again. Where
+it starts none, because the updates are off or `MAIL_TO` is missing, it says so and
+names the command for it. The hook installs nothing.
+
+**The switch.** `AUTO_UPDATE=off` in `/etc/baylee-central/deploy-hook.env` turns
+it off, from the next run on; `on` or no such line is on. Anything else counts
+as off, with an error in the log.
+
+**By hand**, as root, with `/opt/baylee-central/bin/central-deploy`:
+
+| Command | Does |
+| --- | --- |
+| `status` | what is installed, what it waits for, what failed, which dumps there are |
+| `list <tag>` | checks a release's package and lists every file in it |
+| `install <tag>` | installs this release now, with the same checks and the same waiting; also with the switch off |
+| `install --from <folder>` | the same with a package's three files from a folder, when GitHub cannot be reached |
+| `retry` | lets the next run try a release again that failed |
+| `restore <dump>` | puts a dump and the release that made it back |
+| `check`, `check github` | whether a run of this program would get as far as looking at a release; changes nothing |
+| `check-cpu` | whether this processor runs the programs |
+
+The log is `journalctl -u baylee-central-update`. Should a new installer not run
+after all, the one before it is `/opt/baylee-central/before/central-deploy`: copy it
+to `/opt/baylee-central/bin` and call it by hand.
+
+### The way back
+
+A release is tried in CI before it is signed: it migrates the database of the
+release before it, and then that release has to run on the result, with the rights
+it gets on the server, and refuse its players nothing it did not refuse them
+before. The first line of the build job's summary says how that went.
+
+- **Way back: yes.** When the new Central does not start, the old one is put back
+  with its own rights, and the operator gets a mail. The database keeps the new
+  migrations.
+- **No way back.** A migration took something away that the old release needs,
+  or is named in `central_migration::ONE_WAY`, or the package of the release
+  before could not be tried (none there, or signed with a key that is recorded
+  no more). When such a release does not start after its migrations, **Central
+  stands still**, the operator gets a mail, and a person decides
+  ([below](#when-central-stands-still)). It is installed by itself all the same
+  (decided 28.12.2026): whoever approves the signature has read the line.
+
+A migration that fails changes nothing, so the old release is always put back
+then. A website that does not start is put back alone; Central stays on the new
+release. A release that failed is not tried again before `retry` or a newer one.
+When it had migrated and was taken back, the next one has to contain its
+migrations: Central migrates no database that has one it does not know, and the
+old release runs on.
+
+### When Central stands still
+
+The mail says "Central stands still". Nobody can sign in, and no ranked match is
+made. Gateways and running games go on. `central-deploy status` says why, and
+`journalctl -u baylee-central` what the service said.
+
+- **A corrected release.** Usually best: nothing is lost. It has to bring the
+  migrations of the one that failed along, or the database refuses it. Tag it,
+  approve it; the next run installs it, or `central-deploy install <tag>` at
+  once.
+- **The dump.** `central-deploy status` names it and says "for `restore`"; it
+  was taken after Central was stopped, so nothing is missing from it.
+  `central-deploy restore <dump>` puts it back with the release that made it,
+  and does the step after a restore ([below](#after-a-restore)). What is in the
+  database at that moment is dumped first (`instead-….dump`).
+
+### The dumps
+
+One is taken for each update, in `/var/lib/baylee-central-deploy/dumps`, for root
+alone, and removed after seven days; while Central stands still none is removed.
+Each is named after the release whose tables it has. When a second release fails
+while Central stands still, its dump has the tables of the first one that failed:
+`restore` refuses it, because the release that is kept cannot run on them, and takes
+the one before.
+They hold the credential table; together with the OPAQUE setup that is credential
+material ([secrets](#secrets)). They are no backup.
+
+### Settings
+
+All are optional, in `/etc/baylee-central/deploy-hook.env` (root's, not writable
+by others). A line that is not understood stops the updates.
+
+| Setting | Default |
+| --- | --- |
+| `AUTO_UPDATE` | `on` |
+| `MAIL_TO`, `MAILER`, `MAILER_TOKEN` | no mail, and then nothing is installed by itself; with `MAIL_TO` the mailer's address on this machine is needed, and its token is read from `/etc/baylee-central/deploy-mailer.token` |
+| `RELEASE_KEYS` | `/etc/baylee-central/release-keys` |
+| `CENTRAL_ROOT`, `UNIT`, `LISTEN` | `/opt/baylee-central`, `baylee-central`, `127.0.0.1:28790` |
+| `WEB_BIN`, `SITE_ROOT`, `WEB_UNIT`, `WEB_LISTEN` | `/opt/baylee-app/bin`, `/opt/baylee-app/site`, `baylee-app-web`, `127.0.0.1:28794` |
+| `CONFIG`, `MIGRATE_CONFIG` | `/etc/baylee-central/central.json`, `migrate.json` beside it |
+| `DB_CONTAINER`, `DB_GRANTOR`, `DB_NAME` | `baylee-postgres-1`, `central_migrator`, `baylee_central` |
+| `BAYLEE_SRC`, `BUILD_USER` | `/opt/baylee/src`, `deploy`: the gateway's sources, which name the revision it links, and whose they are |
+| `GATEWAY_LOCK`, `GATEWAY_RECORD`, `BACKUP_LOCK` | what a gateway deploy and a backup hold |
+| `UPDATE_STATE` | `/var/lib/baylee-central-deploy` |
+| `RELEASES`, `DOWNLOADS` | this repository's releases on GitHub |
+
+`TARGET_CPU`, `PGO`, `PGO_MINUTES`, `PROFILE_WAIT_MINUTES` and `PROFILES` were
+about compiling and are passed over.
+
+### The first installation
+
+Once, as root. Until the timer is enabled nothing happens by itself.
+
+1. `/opt/baylee-central` and `/opt/baylee-app`, both whole, and every folder above
+   them have to be root's and writable by nobody else (`chown -R root:root`,
+   `chmod -R go-w`), and none of them a link: what lies there runs as root or as
+   Central, and the installer renames folders there. It refuses to run otherwise
+   and names the first one. The build user's `/opt/baylee-central/src` can go.
+   Put `MAIL_TO` and `MAILER` into `/etc/baylee-central/deploy-hook.env`
+   ([settings](#settings)), without which nothing is installed by itself.
+2. Write the public key into `/etc/baylee-central/release-keys` (root's,
+   `0644`), from the owner and not from the release.
+3. Download the release's manifest, signature and payload and the single file
+   `central-deploy` into an empty folder. That program is not trusted yet; check
+   it with OpenSSL, where `KEY` is the line from step 2 and `NAME` the
+   package's name:
+
+   ```sh
+   printf -- '-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA%s\n-----END PUBLIC KEY-----\n' "$KEY" > key.pem
+   base64 -d "$NAME.manifest.json.sig" > sig.bin
+   openssl pkeyutl -verify -pubin -inkey key.pem -rawin -in "$NAME.manifest.json" -sigfile sig.bin
+   grep -A3 '"central-deploy"' "$NAME.manifest.json"; sha256sum central-deploy
+   ```
+
+   It must say `Signature Verified Successfully`, and both hashes must be the
+   same.
+4. `install -D -o root -g root -m 0755 central-deploy /opt/baylee-central/bin/central-deploy`.
+   Where Central runs already, `/opt/baylee-central/state/deployed` has to name
+   its commit (the old hook wrote it).
+5. `central-deploy check-cpu`, `central-deploy check`, `central-deploy list
+   --from <folder>`, then `central-deploy install --from <folder>`. The first
+   package was tried on no release before it, so it goes back by itself only
+   when it brings no migration the database does not have.
+6. Install `ops/baylee-central-update.service` and `.timer` in
+   `/etc/systemd/system`, and `ops/10-central` as
+   `/etc/baylee/deploy-hooks.d/10-central` (`0755`) over the old hook. Then
+   `systemctl daemon-reload` and
+   `systemctl enable --now baylee-central-update.timer`.
+
+### Making a release
+
+Tag the commit on main (`git tag -a v0.N.M <commit>`, pushed; releases go by tags,
+the owner, 04.12.2026). `release.yml` trains the profile, builds, tries the
+release, packs it and stops before `sign`. Read the first line of the build job's
+summary, then approve the environment `central-release`. Publishing is what
+installs it: the server has it at most ten minutes later, or when the last ranked
+match has ended.
+
+### The release key
+
+An Ed25519 key of Central's own, apart from Baylee's keys. The secret is
+`CENTRAL_SIGNING_KEY` in the GitHub environment `central-release`, which only
+`v*` tags may enter and the owner approves. The job that reads it checks out
+nothing and compiles nothing.
+
+- **Making one:** `cargo run --release -p central-package -- new-key <file>`
+  writes the secret into a new file only its owner may read and prints the public
+  half. The secret goes into the environment and to a place outside GitHub; then
+  the file goes.
+- **The public half** goes into `ops/central-release-keys`, which the signer is
+  held to, and into `/etc/baylee-central/release-keys` on the server. The server
+  trusts its own file alone: no release can change it.
+- **A new key:** add it to both files, sign with it from the next release on, then
+  remove the old line from the server. When the old line goes from
+  `ops/central-release-keys` before a release was signed with the new key, the next
+  release has no way back, since the one before it is not trusted any more.
+- **A key that got out:** remove its line from the server's file first. Without a
+  key left there, nothing is installed.
+- **GitHub is gone:** the owner's secret signs a package that was built elsewhere
+  (`cargo xtask package`, `central-package sign`), and
+  `central-deploy install --from <folder>` takes it with the same checks.
+
+What it does not protect from: whoever controls the build in GitHub and gets the
+owner's approval gets a package signed.
+
+### The grants' file and login
+
+- **SQL only.** `ops/grants.sql` may hold no backslash, comments included: to
+  `psql` a line that begins with one is a command, which can start a program. The
+  installer refuses it, and so does the store's fixture.
+- **The migrator's login, never a superuser.** `psql` runs as `DB_GRANTOR` with
+  `-X` and `-w` over the database container's socket. The installer refuses a
+  superuser before Central is stopped. The file can do what the migrations before
+  it can do, and no more. The socket needs the line `local all all trust` of the
+  image's `pg_hba.conf`, or one for `central_migrator` with the same method.
+- **Going back** it first takes every right from the runtime, with the
+  `no-rights.sql` of the package it goes back from (CI tried that very file; the
+  old release cannot know what a newer one gave), and then gives the old
+  release's: a release checks at its start that it has what it needs, and
+  nothing from a newer one stays behind.
+
+### Releases before the packages
 
 The open beta's release of 27 November 2026 versions the service and website
 `0.2.2-beta.o1`, the same as Baylee's release they were deployed with
@@ -2577,229 +2861,6 @@ commit on `codex/release-0.1.1-beta.9b`, deployed by hand (`10-central manual`);
 #51 (the official gateway's new origin) waits for the gateway that accepts it.
 The 28 October release (`0.1.1-beta.9a`) was the sunlit Baylee memorial,
 parchment story and photo viewer.
-
-
-`ops/deploy-hook` keeps Central and the website (the server-rendered
-`central-web`; the React build of `web/` was removed on 12.11.2026) in
-lockstep with the official gateway on the same machine. It is a Baylee deploy hook (Baylee's
-`docs/deploy-hooks.md`): installed root-owned, `0755`, as
-`/etc/baylee/deploy-hooks.d/10-central`, it runs in every gateway deploy,
-including the one the gateway's timer starts for a new release tag.
-
-- **Which revision.** The one the gateway being deployed links
-  (`central-api`'s `rev` in its `Cargo.toml`), so the service speaks that
-  gateway's protocol. Central never goes back: when the installed revision
-  (`/opt/baylee-central/state/deployed`) already contains it, the hook does
-  nothing, so a newer Central deployed by hand stays.
-- **`prepare`.** As the build user it fetches and checks the revision out in
-  `/opt/baylee-central/src`. It then takes `ops/grants.sql` out of the
-  revision's commit, before anything is built, and only then builds
-  `central-service`, `central-web-server` and `central-picture-codec`, each
-  binary named (`--bin central-service --bin central-web
-  --bin central-picture-worker`; on x86-64 the codecs need `nasm`,
-  [profile pictures](#profile-pictures)), for `TARGET_CPU` (`x86-64-v3`,
-  refused at once on a CPU without AVX, AVX2, BMI1, BMI2, F16C, FMA, LZCNT,
-  MOVBE and XSAVE). In a deploy by hand (and in a gateway's too with
-  `PGO=always`), where CI has made the revision's profile
-  (`.github/workflows/profile.yml`, for each release tag `v*`:
-  `central-<commit>.profdata.xz` and its toolchain file in the public
-  pre-release `central-profiles`, fetched with `curl` over HTTPS, no
-  token), it builds from it with `cargo xtask pgo --profile-use`
-  ([xtask](xtask.md#profile-guided-builds-pgo)): the service, the website
-  and the worker, all from the profile with fat link-time optimisation; the task refuses a profile of another
-  toolchain or one that did not take. That build may take `PGO_MINUTES`
-  (40): one from a profile that matches nothing did not end within 50
-  minutes in CI. Without a profile, or when that build fails or runs out of
-  time, it builds as before (`cargo build --release`) and says so: a
-  missing profile never holds a deploy back. A gateway's deploy builds
-  without a profile by default, since its hooks have 15 minutes for
-  `prepare`, and a cold build from a profile with fat link-time
-  optimisation took 14 to 21 minutes on CI's four vCPUs. The toolchain
-  needs `llvm-tools`, which the hook adds with `rustup` (network once).
-  Then the site
-  (`cargo xtask site` with `BAYLEE_SRC`, for the gateway's screenshots and
-  fallback card status). It stages the three binaries, the grants and the
-  site in `/opt/baylee-central/staged`. The build user needs Rust's
-  `wasm32-unknown-unknown` target and the pinned wasm-bindgen CLI
-  ([xtask](xtask.md#the-sites-assets-site)); `brotli` and `gzip` on the
-  `PATH` make the compressed copies, and `wasm-opt` (Ubuntu's `binaryen`)
-  shrinks the islands, about 15 % (the hook says when it is missing). A
-  failed fetch answers "not ready" (75), so the next timer run tries again.
-- **`before-switch`** (no game is running, admission is held): asks first
-  whether the grants' login reaches the database and is no superuser, and
-  whether the staged service accepts `/etc/baylee-central/central.json`
-  (`--check-accounts-stdin`, as `central`), and stops with nothing changed
-  when not. Then it stops the unit, installs the
-  binary (the old one kept as `central-service.previous`) and the picture
-  worker (systemd starts a fresh one for each picture), migrates
-  (`--migrate-stdin` from `/etc/baylee-central/migrate.json` under
-  `systemd-run` as `central`), grants as `central_migrator`, starts it and
-  waits up to 30 s for `/health/live`. Then the website: the site goes to
-  `SITE_ROOT` (`/opt/baylee-app/site`) beside the old one and the binary to
-  `WEB_BIN` (`/opt/baylee-app/bin/central-web`, the old one kept as
-  `central-web.previous`); where `WEB_UNIT` (`baylee-app-web`) is installed
-  it is restarted and has 30 s to answer `robots.txt` on `WEB_LISTEN`, else
-  the previous site and binary are put back and the hook fails (Central
-  stays deployed). Where the unit is not installed yet, the files are put in
-  place and nothing is started. A failed migration, grant or start of
-  Central puts the previous binary back, starts it and fails the hook, which
-  stops the deploy (migrations are transactional).
-- **By hand,** for a Central or website change between gateway releases:
-  `sudo /etc/baylee/deploy-hooks.d/10-central manual <central revision>`
-  stages and switches that revision at once; nothing holds games for it.
-  Releases go by tags (the owner, 04.12.2026): tag the commit on main
-  (`git tag -a v0.N.M <commit>`, pushed), which starts `release.yml` and
-  with it `profile.yml`, then deploy that commit. When a `v*` tag names the
-  revision, the hook waits for its profile up to `PROFILE_WAIT_MINUTES`
-  (50), asking every two minutes (CI publishes it about 40 minutes after
-  the tag's push), and builds without one after that. A commit no tag names
-  gets no profile unless `profile.yml` is run by hand on main while it is
-  main's newest commit, and is built without one at once.
-- **Before the hook is installed** on a new machine, or with another
-  `TARGET_CPU`: `10-central check-cpu` (no root, changes nothing) says
-  whether the machine runs that CPU's code; `prepare` refuses otherwise.
-
-Settings, all optional, in `/etc/baylee-central/deploy-hook.env` (root's,
-not writable by others): `BUILD_USER`, `BAYLEE_SRC`, `CENTRAL_ROOT`,
-`WEB_BIN`, `SITE_ROOT`, `WEB_UNIT`, `WEB_LISTEN`, `UNIT`, `LISTEN`,
-`DB_CONTAINER`, `DB_GRANTOR`, `DB_NAME`, `TARGET_CPU`, `PGO` (`manual`,
-`always` or `never`), `PGO_MINUTES`, `PROFILE_WAIT_MINUTES` and
-`PROFILES` (where the profiles are); the defaults are this deployment's. (`CENTRAL_RUSTFLAGS` is gone: it never reached the
-build, which clears its environment.) The website's Caddy block is the one in §"The server-rendered
-website". The old static `WEB_ROOT` (`/opt/baylee-app/web`) is no longer
-written; remove it once Caddy no longer serves it.
-
-### The grants' file and login (12.11.2026)
-
-Until this date root copied `ops/grants.sql` out of the tree a build had
-just run in, and gave it to `psql` as the database's superuser (`baylee`,
-the setting `DB_SUPERUSER`). A dependency's build script or an install
-script of `npm ci` runs as the build user and can write that tree. A
-rewritten file would have run with every right the database has, and a line
-beginning with a backslash is a command to `psql` itself, which can start a
-program.
-
-Since then:
-
-- **The file comes from the commit.** After the checkout and before the
-  build, `git cat-file blob <revision>:ops/grants.sql` prints the file as
-  the commit stores it (run as the build user, with
-  `--no-replace-objects`; no filter and no conversion applies to it). The
-  copy is root's from then on. The tree, the index, a filter and a
-  replacement object do not change what is printed.
-- **SQL only.** A file that is empty or holds a backslash is refused at
-  `prepare` and again before the switch. `ops/grants.sql` needs none; keep
-  it so, in comments too. The store's fixture refuses a backslash as well
-  (`central-postgres`, `tests/support/accounts.rs`), so it shows before a
-  deploy does.
-- **The migrator's login, never a superuser.** `psql` runs as `DB_GRANTOR`
-  (default `central_migrator`, the owner of the tables) with `-X` (no
-  start-up file) and `-w` (never asks for a password). Before the unit is
-  stopped the hook asks the database whether that login is a superuser. If
-  it is, or the login does not reach the database, the hook ends there and
-  the running service stays as it was. The file can then do what the
-  migrations before it can do, and no more: it cannot make a role or a
-  superuser, read or write the server's files, start a program, or change
-  the server's settings.
-
-**Before the first deploy with this hook** (once, on the server):
-
-1. Install the new hook as `/etc/baylee/deploy-hooks.d/10-central`
-   (root's, `0755`), as before.
-2. If `/etc/baylee-central/deploy-hook.env` sets `DB_SUPERUSER`, remove the
-   line. Nothing reads it any more. Do not set `DB_GRANTOR` to a superuser:
-   the hook refuses it.
-3. Remove what the old hook may have staged, so that its copy of the
-   grants is not the one switched: `rm -f /opt/baylee-central/state/staged`.
-   The next `prepare` stages the revision again.
-4. Check that the migrator reaches the database over the container's
-   socket without a password:
-
-   ```sh
-   docker exec -i baylee-postgres-1 psql -X -w -At -U central_migrator -d baylee_central \
-     -c 'SELECT current_user, rolsuper FROM pg_catalog.pg_roles WHERE rolname = current_user' < /dev/null
-   ```
-
-   It must print `central_migrator|f`. The old hook reached the database
-   the same way as `baylee`, so a `pg_hba.conf` that still has the image's
-   `local all all trust` line answers this. If it asks for a password
-   instead (the command fails, `-w`), the `local` lines of `pg_hba.conf`
-   name who may use the socket: add `central_migrator` for
-   `baylee_central` there with the method the superuser's line has, and
-   reload. Whoever may run `docker exec` on that container is root on the
-   host already.
-5. Apply the grants of the revision that is deployed now, by hand, as the
-   migrator. Step 4 shows that the login reaches the database. It does not
-   show that the migrator may grant on everything the file names: until
-   now the superuser applied the file, so this was never asked on the
-   server. The hook applies the grants after the unit is stopped, and a
-   failure there puts the old service back after a stop. By hand it shows
-   beforehand, while the service runs. As root, with the build user's name
-   for `BUILD_USER`:
-
-   ```sh
-   rev=$(cat /opt/baylee-central/state/deployed); echo "revision: $rev"
-   f=$(mktemp)
-   runuser -u BUILD_USER -- git --no-replace-objects -C /opt/baylee-central/src \
-     cat-file blob "$rev^{commit}:ops/grants.sql" > "$f"; echo "git: $?"
-   grep -c '' "$f"; grep -c '\\' "$f"
-   docker exec -i baylee-postgres-1 psql -X -w -q -v ON_ERROR_STOP=1 \
-     -U central_migrator -d baylee_central < "$f"; echo "psql: $?"
-   rm -f "$f"
-   ```
-
-   Go on from one line to the next only if it says what follows.
-   - `revision:` names a commit, forty characters. If `state/deployed` is
-     missing (a Central deployed by hand), set `rev` to the revision the
-     running service was built from. With an empty `rev` git ends with an
-     error; without the `^{commit}` it would print the file of the index
-     instead, which a build can write (tried).
-   - `git: 0`, then the file's lines (more than none) and `0` for the
-     lines with a backslash. If the second number is more, do not go on
-     to `psql`, which would take such a line for a command of its own.
-   - `psql` prints nothing at all, and then `psql: 0`. **Any line from
-     `psql` is a failure, a warning too.** A grant on a table that is not
-     the login's ends with an error (`permission denied`, status 3) when
-     the login holds nothing on it. When the login holds the privilege
-     but may not pass it on, `psql` only warns (`no privileges were
-     granted`), grants nothing and still ends with 0 (both tried on
-     PostgreSQL 18.6 with the hook's own call). The messages come in the
-     server's language, so go by whether anything is printed.
-
-   The file only grants (read it first, it is short), and the deployed
-   service has these grants already, so applying it again changes
-   nothing. If `psql` printed anything, a table or the schema on the
-   server is not the migrator's: deploy nothing with this hook until its
-   owner is `central_migrator` (the migrations make them as that login, so
-   this is not expected). This step was not run on the server.
-
-   The hook itself goes by `psql`'s status, so it does not see a grant
-   that only warned. It would start the unit; the store checks at start
-   that the runtime login holds each privilege it needs and refuses to
-   run otherwise (the fixture tests that); the hook's probe would then
-   fail after its thirty seconds and the previous binary would be started
-   again, with the migration already applied.
-
-**What stays possible.** The binary and the website are still what the
-build made, and the binary runs the migrations with the migrator's login:
-a build that was tampered with needs no grants file. The build user's git
-(its settings, its object store, a `git` earlier in its path) is as
-writable by an earlier build as the tree is, so "the file of the commit"
-is as good as that user's git. `npm ci` still runs install scripts, and
-the build user is a person's login with a home and keys. Building as a
-user without either, and `npm ci --ignore-scripts`, are not done.
-
-**Tested here, and not.** `shellcheck` and `bash -n` pass. A local dry run
-used the hook's own three functions against a throwaway PostgreSQL 18.6
-container without a network and a scratch clone: the commit's file came
-out byte for byte with the tree, the index, a filter and a replacement
-object changed; the migrator applied a stand-in grants file to tables it
-had made and was refused seven things a superuser may do; a superuser, a
-missing login, a missing database and a missing container were refused
-before anything else ran. Both PostgreSQL fixtures apply the real
-`ops/grants.sql` as `central_migrator` after the migrations. **Not
-tested:** the hook as a whole (it needs root, systemd, the build user and
-the server's container), the server's `pg_hba.conf`, and a deploy with it.
 
 ## Sessions
 
