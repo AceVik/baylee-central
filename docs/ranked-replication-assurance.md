@@ -114,6 +114,8 @@ Implementation pass. An open row in `ranked_alone` whose generation is the match
 
 Two older rules changed with it. A takeover asks for the players' approval of the host that takes over, no longer of the one that is gone: a leader whose verification or terms had changed would otherwise have held the match back from a sound second host. And the time since the lost leader's last pulse is given back before its lease is replaced by the new leader's; it was counted from the wrong lease until now.
 
+The decision clocks also stand still from the receipt of an input to its certificate, with one host or two. Before, a player who had moved saw their time run on while a host was slow or lost. Nothing could be ruled in that time, but a question that both engines kept open had been charged for it. A player gains nothing from it: the wait begins with an input of theirs or their opponent's and ends when the hosts have executed it. Time away is counted as before. The refund after an outage takes back only what had been charged.
+
 Adversarial pass. The store suite (`cargo xtask postgres --replicas-only`) runs these cases under the runtime role:
 
 - a second host is lost: no certificate before the leader's vote however long the pause lasts, none at 25 seconds, then the same generation goes on, in the hands of a host that belongs to a player; votes of the lost host in the old and the current generation and a single-host result are refused, and the result settles with two receipts;
@@ -128,7 +130,7 @@ Adversarial pass. The store suite (`cargo xtask postgres --replicas-only`) runs 
 - the leader's verification is withdrawn: the second host takes over and goes on; the old leader under a new grant is not seated without a new approval;
 - the leader's terms change while the match is on it: it pauses, asks, and ends unrated without an answer;
 - a match without an agreed opening waits out its pause;
-- the clocks give back the time since the last pulse of either host and stand still in the pause.
+- the clocks give back the time since the last pulse of either host and stand still in the pause; they also stand still from a receipt to its certificate, with one host and with two.
 
 Residual. A match on one host has the trust of a single-host match, and the players learn of it from the number of operators `Hosts` names. Two hosts that work together could always settle a match; one of them can now do so after the other has stepped back, which needs the same two. A host that is alone can end the match unrated by staying away for five minutes, as any single host can.
 

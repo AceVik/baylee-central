@@ -11,8 +11,13 @@ use policy::{Due, State};
 enum Observation {
     Poll,
     Certificate([Option<u64>; 2]),
-    Seat { seat: usize, connected: bool },
+    Seat {
+        seat: usize,
+        connected: bool,
+    },
     Primary(u8),
+    /// An input has its place in the journal.
+    Taken,
     Suspend,
 }
 
@@ -52,6 +57,12 @@ pub(super) async fn host_presence(
         return Err(Error::Rejected);
     }
     update(db, id, Observation::Primary(attached)).await
+}
+
+/// Central has taken an input, with whose receipt the player's time ends. How
+/// long its hosts take to certify it is nobody's decision time.
+pub(super) async fn taken(db: &DatabaseTransaction, id: Uuid) -> Result<(), Error> {
+    update(db, id, Observation::Taken).await
 }
 
 pub(super) async fn suspend(db: &DatabaseTransaction, id: Uuid) -> Result<(), Error> {
@@ -106,7 +117,12 @@ async fn update(db: &DatabaseTransaction, id: Uuid, observation: Observation) ->
         .await
         .map_err(unavailable)? else {return Ok(())};
     let stored: Option<Vec<u8>> = column(&row, "checkpoint")?;
-    if stored.is_none() && matches!(observation, Observation::Poll | Observation::Suspend) {
+    if stored.is_none()
+        && matches!(
+            observation,
+            Observation::Poll | Observation::Taken | Observation::Suspend
+        )
+    {
         return Ok(());
     }
     let mut state: State = stored
@@ -151,7 +167,7 @@ async fn update(db: &DatabaseTransaction, id: Uuid, observation: Observation) ->
             state.host(now, attached);
             before.or_else(|| state.tick(now, healthy))
         }
-        Observation::Poll => before,
+        Observation::Poll | Observation::Taken => before,
     };
     // A player input that was durable first might replace the question. Wait
     // for both executors' verdict on that input before reserving any ruling.
@@ -160,6 +176,8 @@ async fn update(db: &DatabaseTransaction, id: Uuid, observation: Observation) ->
     } else {
         state.witnessed(due, now, paired)
     };
+    // A ruling takes the next place in the journal, as an input does.
+    state.hold(pending || matches!(due, Some(Due::Concede(_))));
     let checkpoint = central_api::encode(&state)?;
     if stored.as_ref() != Some(&checkpoint) {
         db.execute_raw(statement(
