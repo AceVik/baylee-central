@@ -68,13 +68,15 @@ fn same(hosts: [&Node; 4]) -> [(&Node, r::Digest); 4] {
     hosts.map(|host| (host, BUILD))
 }
 
-/// Two hosts of neither player come first, then a pair that one of neither
-/// leads, and only then two of the players' own, whichever was heard last.
+/// Central's own gateway comes first, then two hosts of neither player, then a
+/// pair that one of neither leads, and only then two of the players' own,
+/// whichever was heard last.
 async fn pairs(table: &Table<'_>, neutral: &Node) {
     let (own, other) = (&table.first, &table.second);
     belongs(table, neutral, table.operators[0]).await;
-    let offer = async |hosts: &[(&Node, r::Digest)]| {
-        for host in [own, other, &table.sibling, &table.outsider, neutral] {
+    let everyone = [own, other, &table.sibling, &table.outsider, neutral];
+    let only = async |hosts: &[(&Node, r::Digest)], away: &[&Node]| {
+        for host in away {
             host.ready(table.store, 0, BUILD).await;
         }
         // The last is the one that would be taken if nothing else counted.
@@ -82,6 +84,7 @@ async fn pairs(table: &Table<'_>, neutral: &Node) {
             host.ready(table.store, 2, *build).await;
         }
     };
+    let offer = async |hosts: &[(&Node, r::Digest)]| only(hosts, &everyone).await;
     offer(&same([&table.outsider, neutral, own, other])).await;
     let mut two = pair(table, 393).await;
     two.sort_unstable();
@@ -117,15 +120,26 @@ async fn pairs(table: &Table<'_>, neutral: &Node) {
     assert!(two.contains(&neutral.id) && two.contains(&table.sibling.id));
     belongs(table, &table.sibling, table.seats[0].0).await;
 
-    // Central's own gateway belongs to nobody.
+    // Central's own gateway leads wherever there is a second host for it: one of
+    // neither player if there is one, else a player's, and before two of neither.
     offer(&[]).await;
     as_central(table, neutral, async |official| {
-        official.ready(table.store, 2, BUILD).await;
-        for host in [own, other] {
-            host.ready(table.store, 2, BUILD).await;
-        }
-        let mixed = pair(table, 408).await;
-        assert_eq!(mixed[0], official.id);
+        let central = async |others: &[(&Node, r::Digest)]| {
+            official.ready(table.store, 2, BUILD).await;
+            only(others, &everyone[..4]).await;
+        };
+        central(&[(&table.outsider, BUILD), (own, BUILD), (other, BUILD)]).await;
+        let first = pair(table, 408).await;
+        assert_eq!(first, [official.id, table.outsider.id]);
+        belongs(table, &table.sibling, table.operators[1]).await;
+        central(&[
+            (own, BUILD),
+            (&table.outsider, NEXT),
+            (&table.sibling, NEXT),
+        ])
+        .await;
+        assert_eq!(pair(table, 492).await, [official.id, own.id]);
+        belongs(table, &table.sibling, table.seats[0].0).await;
         official.ready(table.store, 0, BUILD).await;
     })
     .await;

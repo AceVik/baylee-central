@@ -43,7 +43,8 @@ pub(super) async fn run(table: &Table<'_>) {
     game.leader.host(table.store, mask).await.unwrap();
     let view = table.status(fence.match_id).await.clock.unwrap();
     assert!(view.running);
-    assert_eq!(view.decision_secs, [Some(300), None]);
+    // All of it, but for a second that may have passed on a busy machine.
+    assert!(matches!(view.decision_secs, [Some(299 | 300), None]));
 
     let changed=table.db.execute_raw(Statement::from_sql_and_values(DbBackend::Postgres,
         "UPDATE central_identity.ranked_clocks SET checkpoint=convert_to(

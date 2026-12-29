@@ -310,7 +310,7 @@ A match goes with either player's account, so it leaves the other player's list 
 
 ## Replicated games
 
-Central prefers a pair of recently available verified gateways with the same rules and engine compatibility commitment, capacity for a duel and different registered owners. Among such pairs it takes one whose hosts belong to neither player, then one that such a host leads, and only then two hosts of the players' own (owner, 29.12.2026). Nobody waits for a better pair. The primary serves the table. The standby replays the same opening and the ordered decisions independently. Both players stay signed in to their home gateway. If Central can allocate only one compatible operator at the initial assignment, the participants see single-host protection. A replicated match needs both hosts' evidence for each position and for its result; [when one host stays away](#when-one-host-stays-away) for good, it goes on with the other.
+Central prefers a pair of recently available verified gateways with the same rules and engine compatibility commitment, capacity for a duel and different registered owners. Among such pairs it takes first the one that Central's own gateway leads, then one whose hosts belong to neither player, then one that such a host leads, and only then two hosts of the players' own (owner, 29.12.2026). Nobody waits for a better pair. The primary serves the table. The standby replays the same opening and the ordered decisions independently. Both players stay signed in to their home gateway. If Central can allocate only one compatible operator at the initial assignment, the participants see single-host protection. A replicated match needs both hosts' evidence for each position and for its result; [when one host stays away](#when-one-host-stays-away) for good, it goes on with the other.
 
 The one host of a single-host match is chosen in this order: one that belongs to neither player; one with the build that both players' home gateways offer; the one with the most room. These are preferences. If no host is better by them, the match gets the one there is.
 
@@ -350,11 +350,11 @@ A replicated match goes on with one host when the other is gone and nobody takes
 
 Both hosts work out the same game, so two different votes for one input mean that one of them is wrong.
 
-- **One of them belongs to a player.** The match goes on with the other, which would also decide alone if this one were gone. The player's host has no place in the match any more. If the other led, it is on its own after half a minute, as when the second host is lost; if it was the second host, it takes over at once. It votes afresh for the last agreed position and for the input that was open. Beside a match that is on one host already nothing stops.
-- **Neither belongs to a player, or both do.** Nobody is believed. The match is disputed and ends unrated after five minutes.
-- **A host contradicts what is settled:** a certified position, a ruling of the clock or its own vote. Then only that host can be wrong. If it is a player's own beside one that is not, it is out in the same way. If not, the match is disputed.
+- **Central's own gateway and one that belongs to a player.** The match goes on with Central's, and the player's host has no place in it any more. If Central's led, it is on its own after half a minute, as when the second host is lost; if it was the second host, it takes over at once. It votes afresh for the last agreed position and for the input that was open. Beside a match that is on Central's gateway alone already nothing stops.
+- **Any other two.** Nobody is believed. The match is disputed and ends unrated after five minutes. That a host belongs to neither player lets it go on alone when the other is gone; it does not make its word the better one.
+- **A host contradicts what is settled:** a certified position, a ruling of the clock or its own vote. A player's own host beside Central's is out in the same way. In every other case, also when Central's own is the one that does it, the match is disputed.
 
-`ranked_stops` names the host that was dropped and the one it contradicted (`against_id`). A host that turns up there in many matches with different players is the one to look at.
+`ranked_stops` names the host that was dropped and the one it contradicted (`against_id`), so that it can be seen how often, and with how many different players, Central's own gateway was contradicted.
 
 ### A host that keeps the match waiting
 

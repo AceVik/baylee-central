@@ -42,6 +42,20 @@ pub(super) async fn may(db: &DatabaseTransaction, id: Uuid, host: Uuid) -> Resul
         .is_some())
 }
 
+/// Whether this host is Central's own gateway, whose word settles a disagreement
+/// with a player's own host. That of a third party's host does not: it may go on
+/// alone when nobody contradicts it, and no more.
+pub(super) async fn central(db: &DatabaseTransaction, host: Uuid) -> Result<bool, Error> {
+    Ok(db
+        .query_one_raw(statement(
+            "SELECT 1 FROM central_identity.gateways WHERE id=$1 AND official",
+            vec![host.into()],
+        ))
+        .await
+        .map_err(unavailable)?
+        .is_some())
+}
+
 /// The leader goes on by itself from the agreed position, if it has voted for
 /// exactly that position in the current generation. The second place is left to
 /// a host that is still catching up (`keep`) or is emptied. Ends the pause.

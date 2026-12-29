@@ -110,8 +110,10 @@ async fn lock(
 }
 
 /// Two hosts of one build and two owners for a match between `players`, else one
-/// ([`single`]). At best neither belongs to a player (`own`). Of a mixed pair the
-/// other one leads. Two of the players' own are taken where there are no others.
+/// ([`single`]). Of the hosts of a build Central's own comes first, then those
+/// that belong to neither player, then the players' own (`whose`: 0, 1, 2). The
+/// first two of them are its pair, and the first leads. Between builds the better
+/// leader decides, then the better second host.
 pub(in crate::accounts::ranked) async fn allocate(
     db: &DatabaseTransaction,
     replicated: bool,
@@ -121,11 +123,12 @@ pub(in crate::accounts::ranked) async fn allocate(
         let offers = format!("{OFFERS} AND {OPEN} AND h.compatibility IS NOT NULL");
         let single = single(&offers, [1, 2]);
         format!("WITH offers AS ({offers}),
-          owners AS (SELECT DISTINCT ON (compatibility,owner_id) *,COALESCE(owner_id IN ($1,$2),false) AS own
+          owners AS (SELECT DISTINCT ON (compatibility,owner_id) *,
+              CASE WHEN owner_id IS NULL THEN 0 WHEN owner_id IN ($1,$2) THEN 2 ELSE 1 END AS whose
               FROM offers ORDER BY compatibility,owner_id,{ORDER}),
-          ranked AS (SELECT *,row_number() OVER w AS r,first_value(own) OVER w AS leads_own FROM owners
-              WINDOW w AS (PARTITION BY compatibility ORDER BY own,{ORDER})),
-          build AS (SELECT compatibility FROM ranked WHERE r=2 ORDER BY own,leads_own,{ORDER} LIMIT 1)
+          ranked AS (SELECT *,row_number() OVER w AS r,first_value(whose) OVER w AS leader FROM owners
+              WINDOW w AS (PARTITION BY compatibility ORDER BY whose,{ORDER})),
+          build AS (SELECT compatibility FROM ranked WHERE r=2 ORDER BY leader,whose,{ORDER} LIMIT 1)
           SELECT host_id FROM (
              SELECT host_id,r FROM ranked JOIN build USING(compatibility) WHERE r<=2
              UNION ALL SELECT host_id,1 FROM ({single}) one WHERE NOT EXISTS(SELECT 1 FROM build)) chosen ORDER BY r")

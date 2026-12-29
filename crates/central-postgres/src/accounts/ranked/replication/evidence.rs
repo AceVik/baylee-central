@@ -27,11 +27,11 @@ enum Doubt {
     Either,
 }
 
-/// The two hosts disagree. If one of them may go on alone and the other may not,
-/// because it belongs to a player ([`alone::may`]), the match goes on without the
-/// latter, unless it is the other one that contradicts what is settled. Else
-/// nobody is believed, and the match ends in a dispute. The answer is whether a
-/// host was dropped.
+/// The two hosts disagree. If one is Central's own and the other belongs to a
+/// player, so that it could not go on alone ([`alone::may`]), the match goes on
+/// without the latter, unless it is Central's own that contradicts what is
+/// settled. Else nobody is believed, and the match ends in a dispute. The answer
+/// is whether a host was dropped.
 async fn disagree(
     db: &DatabaseTransaction,
     row: &QueryResult,
@@ -46,6 +46,7 @@ async fn disagree(
             if (doubt == Doubt::Either || dropped == voter)
                 && !alone::may(db, id, dropped).await?
                 && alone::may(db, id, kept).await?
+                && alone::central(db, kept).await?
             {
                 stops::contradicts(db, id, dropped, kept).await?;
                 routing::without(db, id).await?;
@@ -286,7 +287,7 @@ pub(super) async fn attest(
         }
         if entry.certified.is_none() {
             for other in alone::contradicted(db, id, cursor, &encoded).await? {
-                if alone::may(db, id, other).await? {
+                if alone::may(db, id, other).await? || !alone::central(db, host.id).await? {
                     return dispute(db, id).await;
                 }
                 stops::contradicts(db, id, other, host.id).await?;

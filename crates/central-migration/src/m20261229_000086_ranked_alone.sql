@@ -29,8 +29,8 @@ REVOKE ALL ON central_identity.ranked_alone FROM PUBLIC;
 -- A host that has done so three times has no place in that match any more
 -- (docs/ranked.md §"A host that keeps the match waiting"). `shared` is a stop
 -- for both at once, which counts only until the match has moved on. A player's
--- host that contradicted `against_id`, which belongs to neither player, is out
--- the first time. The rows go with the match and say nothing about the players.
+-- host that contradicted `against_id`, Central's own gateway, is out the first
+-- time. The rows go with the match and say nothing about the players.
 CREATE TABLE central_identity.ranked_stops (
     match_id uuid NOT NULL REFERENCES central_identity.ranked_matches(id) ON DELETE CASCADE,
     id uuid NOT NULL DEFAULT pg_catalog.uuidv7(),

@@ -556,13 +556,17 @@ async fn neutral(table: &Table<'_>, node: &Node) {
     belongs(table, node, table.operators[operator]).await;
 }
 
+/// The earlier cases have used most of an hour's searches.
+async fn an_hour_later(table: &Table<'_>) {
+    let hour = "UPDATE central_identity.ranked_tickets SET created_at=created_at-interval '1 hour'";
+    table.db.execute_unprepared(hour).await.unwrap();
+}
+
 pub(super) async fn run(table: &Table<'_>) {
     // Neither host is a player's, unless a case says so.
     belongs(table, &table.first, table.operators[0]).await;
     belongs(table, &table.second, table.operators[1]).await;
-    // The earlier cases have used most of an hour's searches.
-    let hour = "UPDATE central_identity.ranked_tickets SET created_at=created_at-interval '1 hour'";
-    table.db.execute_unprepared(hour).await.unwrap();
+    an_hour_later(table).await;
     apart(|| second_gone_neutral_leader(table)).await;
     apart(|| host_returns_beside_a_lone_leader(table)).await;
     apart(|| leader_gone_and_two_takeovers(table)).await;
@@ -570,19 +574,18 @@ pub(super) async fn run(table: &Table<'_>) {
     apart(|| no_agreed_opening(table)).await;
     apart(|| clocks(table)).await;
     apart(|| receipts(table)).await;
-    table.db.execute_unprepared(hour).await.unwrap();
+    an_hour_later(table).await;
     apart(|| again::run(table)).await;
     apart(|| abuse::run(table)).await;
-    table.db.execute_unprepared(hour).await.unwrap();
+    an_hour_later(table).await;
     apart(|| owners::run(table)).await;
     apart(|| late::run(table)).await;
-    table.db.execute_unprepared(hour).await.unwrap();
     apart(|| disagree::run(table)).await;
-    table.db.execute_unprepared(hour).await.unwrap();
+    an_hour_later(table).await;
     apart(|| races::run(table)).await;
     belongs(table, &table.first, table.seats[0].0).await;
     belongs(table, &table.second, table.seats[1].0).await;
-    table.db.execute_unprepared(hour).await.unwrap();
+    an_hour_later(table).await;
     apart(|| homes::run(table)).await;
     apart(|| super::updates::pair(table)).await;
 }

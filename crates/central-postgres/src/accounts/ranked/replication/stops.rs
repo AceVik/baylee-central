@@ -9,8 +9,8 @@
 //! While it stands at that position it does, or an input that neither of them
 //! gets through would hold the players for ever.
 //!
-//! A player's host that contradicts one that belongs to neither player is out at
-//! once (`evidence::disagree`).
+//! A player's host that contradicts Central's own is out at once
+//! (`evidence::disagree`).
 use super::{DatabaseTransaction, Error, Uuid, statement, unavailable};
 use sea_orm::ConnectionTrait;
 
@@ -74,8 +74,8 @@ pub(super) async fn record(
 }
 
 /// This host has no place in the match any more, because it contradicts `kept`,
-/// with which the match goes on. Both are kept on record: a host that is itself
-/// wrong shows as the `against_id` of many matches.
+/// with which the match goes on. Both are kept on record: if Central's own is the
+/// one that is wrong, many matches of different players name it.
 pub(super) async fn contradicts(
     db: &DatabaseTransaction,
     id: Uuid,
