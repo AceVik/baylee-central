@@ -21,6 +21,18 @@ event text and separately charged expansions. The loader tests cover
 missing IDs, mismatched Oracle IDs, unsupported finishes, duplicate prints,
 multi-face rules and all three restricted image indicators.
 
+[Help with a zone's cards](assistant.md#help-with-a-zones-cards) stands on the
+same catalogue and grants no image right. A player's words and every rules text
+are untrusted, and one check, run by Central and again by the client, holds an
+answer to the rows that may be chosen or the cards asked about. The API tests
+walk both edges of each bound and try fields that do not belong there. The desk
+tests put orders into a card's text and the player's words and let the model
+obey them; they check that a missing card costs nothing, that a cancelled or
+late job hands nothing out, and that the log line holds no word of either side.
+Two limits stay and are written there: that advice is asked for only where no
+other person plays is the client's rule, and that an explanation recommends
+nothing is a prompt's promise.
+
 [Public tag changes](central-social.md) may race a pending acceptance, a group
 change or a direct message. The store confirms the addressed UUID and tag in
 the rows locked in UUID order, checks the session again, and preserves the
