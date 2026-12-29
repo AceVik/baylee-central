@@ -69,6 +69,11 @@ listeners.
 plans, decks and the draw, ratings set by hand and the carousel. The full
 command and `--store-only` include them.
 
+`cargo xtask postgres --replicas-only` runs the replicated ranked matches alone
+([ranked.md](ranked.md#replicated-games)): the choice of hosts, votes, recovery,
+hosts that come back and matches that go on with one. The full command and
+`--store-only` include them.
+
 ## Which runner runs what
 
 Production runs on one Linux x86-64 host, and only the Baylee client must be
