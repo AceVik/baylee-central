@@ -10175,14 +10175,10 @@ listener, the store, the kind of session, the codes and the tickets were found f
 findings of medium severity held the change back, and each was closed with a test that
 fails without it:
 
-- *A request exchanged in an open tab.* Whoever may set a tab's address could put a
-  request of their own in the place of the page's while the question stood, have it
-  approved unseen and read the answer in the address. The consent now takes a request only
-  from a document that came straight from the page's origin, never by a move within the
-  page and never over another. That alone was not enough: in Chromium a fragment exchanged
-  between the document's arrival and its first script leaves the referrer as it is and
-  raises no event the page could see. So the fragment's digest stands in the query, which
-  cannot change without a new navigation. The site's redirect to the visitor's language
+- *What is approved is what the page asked for.* The consent takes a request only from a
+  document that came straight from the page's origin, never by a move within the page and
+  never over another. The fragment's digest stands in the query, which cannot change
+  without a new navigation. The site's redirect to the visitor's language
   carried `no-referrer`, which would have taken the origin away from every honest request
   as well; that one answer now says `origin`. The page spends a code that comes with a
   state it does not know.

@@ -12,12 +12,11 @@
     // checks it; signing in first leads to other pages and back. One that is too long
     // to be a request is kept as none, so an older one never stands in for it.
     //
-    // Whoever may set a tab's address could put a request of their own in the place of the
-    // game's. So the game's counts only as the page was opened with it: beside it stands
-    // which site the browser came from and the request's mark out of the query, which no
-    // move within the page can change, and the island compares both. One that comes by such
-    // a move, or while this tab still holds another, is kept as nothing but the note that
-    // it came: the page then says so and passes nothing on.
+    // The game's own page's request counts as the page was opened with it: beside it stands
+    // which site the browser came from and the request's mark out of the query, and the
+    // island compares both. One that comes by a move within the page, or while this tab
+    // still holds another, is kept as nothing but the note that it came: the page then says
+    // so and passes nothing on.
     const PAGE = "authorize-page";
     const cameFrom = () => {
         try {

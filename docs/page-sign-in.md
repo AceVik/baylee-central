@@ -125,23 +125,19 @@ A refusal is `401` with one body for every cause.
 There is no polling and no comparison code: the browser itself carries the answer, so
 there is no second device to compare with.
 
-## A request put in another's place
+## The request is the page's
 
-The website asks a question that names no asker but the page's origin, so everything
-rests on the request being the page's. Whoever may set a tab's address, and nothing
-else, could open the consent with a request of their own, or exchange the page's while
-the question stands: the person approves it, the answer goes to the page's origin in an
-address, and there whoever reads the address has a code and a secret made for their own
-key. Two things together stop it:
+The website's question names no asker but the page's origin, so what is approved has to
+be the page's own request, and the one the person read. Two things together make sure
+of it:
 
 - **Where the browser came from.** The first script notes the origin of
   `document.referrer`, and the consent asks its question only if that is exactly the
   origin Central named. No other site can claim it, and an address set from outside a
   page brings none.
-- **The digest in the query.** A fragment can be exchanged in an open document, which
-  keeps its referrer; before the first script ran, not even an event tells of it. A
-  query cannot: exchanging it is a new navigation, without the page's origin. So a
-  fragment that is not the one the query names is no request.
+- **The digest in the query.** The query names the fragment it came with. It is fixed for
+  as long as the document stands, since another one is a new navigation, without the
+  page's origin. So a fragment that is not the one the query names is no request.
 
 Besides, a request that arrives by a move within the page, or while the tab still holds
 one from the last ten minutes, is never taken, the right one included: the website says
