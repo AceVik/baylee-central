@@ -801,17 +801,17 @@ fn copied(id: Uuid) -> ImportedReport {
         issue: Some(42),
         priority: Some(Priority::High),
         labels: vec!["ui".into()],
-        assignee: Some("viktor".into()),
+        assignee: Some("vesper".into()),
         client: Some(gzip(1, 300)),
         record: Some((true, RecordOrigin::Client, gzip(2, 900))),
         notes: vec![ImportedNote {
             at: 1_761_050_000,
-            author: "viktor".into(),
+            author: "vesper".into(),
             text: "Looks like the stack".into(),
         }],
         history: vec![ImportedHistory {
             at: 1_761_060_000,
-            actor: "viktor".into(),
+            actor: "vesper".into(),
             action: "status".into(),
             detail: Some("new → triaged".into()),
         }],
@@ -884,17 +884,17 @@ async fn importing(
     assert_eq!(detail.notes[0].author, admin.account);
     assert_eq!(
         detail.notes[0].text,
-        "viktor (feedback service): Looks like the stack"
+        "vesper (feedback service): Looks like the stack"
     );
     assert!(
         detail
             .audit
             .iter()
-            .any(|a| a.action == "report.status" && a.detail == "viktor: new → triaged")
+            .any(|a| a.action == "report.status" && a.detail == "vesper: new → triaged")
     );
     assert!(
         detail.audit.iter().any(
-            |a| a.action == "report.imported" && a.detail.ends_with("assigned there to viktor")
+            |a| a.action == "report.imported" && a.detail.ends_with("assigned there to vesper")
         )
     );
     assert_eq!(

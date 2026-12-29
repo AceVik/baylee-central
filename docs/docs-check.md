@@ -59,6 +59,15 @@ guide asks of a page: **opening**, **length**, **date**, **alone**.
 `docs check --all` prints everything, `--kind section` one kind, `--under
 docs/ranked` one place.
 
+## Nothing personal
+
+`cargo xtask docs check` also reads every tracked text file and fails on a path
+into a person's home directory (`/home/…`, `/Users/…`, but for CI's runners
+and the invented people of tests) and on an address at a private mail provider
+(`crates/xtask/src/docs/personal.rs`). It names nobody, and says where a finding
+is without repeating it. Write `~/…`, `<user>@<server>` and addresses at
+`example.org` instead.
+
 ## When something moves
 
 1. Move the text.
