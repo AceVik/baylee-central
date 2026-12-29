@@ -81,8 +81,8 @@ pub use erasure::{
 pub use legacy::LegacyMove;
 pub use migration::Status;
 pub use page::{
-    IDLE_MINUTES as PAGE_IDLE_MINUTES, PAGE_CODES_IN_ALL, PAGE_CODES_PER_ACCOUNT, PageApproval,
-    PageRedeemed, SOCKET_TICKETS_PER_SESSION, TOTAL_HOURS as PAGE_TOTAL_HOURS,
+    PAGE_CODES_IN_ALL, PAGE_CODES_PER_ACCOUNT, PageApproval, PageRedeemed,
+    SOCKET_TICKETS_PER_SESSION, page_gateways,
 };
 pub use pairing::{Approval, Claim, MAX_POLLS, OPEN_IN_ALL, OPEN_PER_ACCOUNT, Redeemed};
 pub use pictures::{

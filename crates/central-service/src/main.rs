@@ -17,13 +17,14 @@ mod gateway_push;
 mod legacy;
 mod listeners;
 mod mail;
+mod page_gateways;
 mod production;
 mod push;
 mod reports_import;
 mod restore;
 
 /// Every mode, in the order the usage names them; `--modes` prints them.
-const MODES: [&str; 25] = [
+const MODES: [&str; 26] = [
     "--dev",
     "--dev-accounts-stdin",
     "--accounts-stdin",
@@ -35,6 +36,7 @@ const MODES: [&str; 25] = [
     "--sweep-and-count-stdin",
     "--rerank-stdin",
     "--lift-decks-stdin",
+    "--page-gateways-stdin",
     "--after-restore-stdin",
     "--erase-accounts-stdin",
     "--legacy-import-stdin",
@@ -77,6 +79,7 @@ async fn main() -> ExitCode {
         Some("--sweep-and-count-stdin") => return production::run_sweep(true).await,
         Some("--rerank-stdin") => return production::run_rerank().await,
         Some("--lift-decks-stdin") => return deck_lift::run().await,
+        Some("--page-gateways-stdin") => return page_gateways::run().await,
         Some("--after-restore-stdin") => return restore::run_after_restore().await,
         Some("--erase-accounts-stdin") => return restore::run_erase().await,
         Some("--legacy-import-stdin") => return legacy::run_import().await,

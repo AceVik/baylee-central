@@ -14,6 +14,16 @@ pub const RANKED_SOCKET_PATH: &str = "/v1/page/ranked/socket";
 /// The website's page that asks the person, without the language before it.
 pub const SITE_PATH: &str = "/authorize-page";
 
+/// How long a page session lives without a renewal, in minutes.
+///
+/// This and [`TOTAL_HOURS`] are the one place for both; the store keeps to them
+/// and the website's consent page says them. `docs/page-sign-in.md` §"The page
+/// session" says what longer ones would cost.
+pub const IDLE_MINUTES: i32 = 30;
+/// How long a page session lives at most, in hours from the password on the
+/// website. The store's table refuses more than 24.
+pub const TOTAL_HOURS: i32 = 12;
+
 /// A socket a page session gets a one-use ticket for.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

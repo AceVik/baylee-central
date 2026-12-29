@@ -387,7 +387,7 @@ impl AccountStore {
     /// Renew a live session: it expires 30 minutes from now, never later than
     /// 12 hours after the password sign-in that issued it. An expiry
     /// only moves forward: each renewal is later than the one before, up to the
-    /// cap. A page session has its own idle time ([`super::page::IDLE_MINUTES`])
+    /// cap. A page session has its own idle time ([`central_api::page::IDLE_MINUTES`])
     /// and carries its end. Returns the new absolute Unix-seconds expiry.
     ///
     /// # Errors
@@ -425,7 +425,7 @@ impl AccountStore {
                 vec![
                     digest.into(),
                     session.kind().into(),
-                    super::page::IDLE_MINUTES.into(),
+                    central_api::page::IDLE_MINUTES.into(),
                 ],
             ))
             .await

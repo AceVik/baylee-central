@@ -120,9 +120,18 @@ brings a signed-in website's key to Baylee's client (Baylee
 of 30.10.2026). Both are HKDF-SHA-512 with the master key as input, as the
 object keys are; each has a salt of its own, and its info is its domain
 followed by the 32-byte issuer, the 16-byte account and the epoch as eight
-big-endian bytes, the same fields the wrappers bind. The master key keeps
-no export; each value comes from a method that answers it alone
-(`vault/derived.rs`).
+big-endian bytes, the same fields the wrappers bind. Each value comes from a
+method that answers it alone (`vault/derived.rs`).
+
+The master key itself has one way out of the crate, since 29.12.2026:
+`MasterKey::put_away`, for the client that runs as Baylee's own page and keeps
+the key across a reload ([signing in from Baylee's own page](page-sign-in.md),
+the owner's decision of that day). The browser seals the bytes under a key that
+scripts can use and not read, and `take_up` makes the key of them again. The
+installed client, the website and the servers have no use for either, and a
+call from any of them is a fault to find in review. `ClientPairing` has the same
+pair for the half of a pairing the page keeps while the browser is at the
+website: its private key and its verifier.
 
 - **Key check**: salt `baylee-central/key-check/v1`, domain
   `baylee-central/key-check/v1\0`, 32 bytes. Central stores it; a proof

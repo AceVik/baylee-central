@@ -566,6 +566,42 @@ algorithm that reproduces `70d3dd20…` on `dcbe43fc`, is
 `64f5d3b11dc99c8d9db9e6aea14fb7e71fcd4908dd98188bd53eb93516243fa0`. This is
 the implementing agent's review, not an independent audit.
 
+### The page puts its key and its question away, 29 December 2026
+
+Compared with `c1c678b8`, the last reviewed tree, three files of the crate
+differ: `src/pairing.rs`, `src/vault.rs` and `src/pairing/tests.rs`. Four
+methods are new, for Baylee's own page alone
+([signing in from Baylee's own page](../page-sign-in.md)), which the browser
+closes and opens again: `MasterKey::put_away` and `take_up` give the 32 bytes
+of the master key and make the key of them, and `ClientPairing::put_away` and
+`take_up` do the same for the private key and the verifier of a pairing's
+client half. What leaves is in a buffer that is wiped when it is dropped. No
+line that was there has changed: not the seal, the claim, the approval, the
+OPAQUE flow, the KDFs or the tokens.
+
+This does widen what the crate's callers can do: before, no caller could read
+the master key's bytes, and now one can. The owner decided that on 29.12.2026,
+for a page of Baylee's own origin. Who may call it is held by the documentation
+of both methods and by review, not by the compiler.
+
+The question the advisory asks is whether any of this reaches
+`crypto-bigint`'s arithmetic. It does not. Bytes are copied, their length is
+checked, and `ClientPairing::take_up` makes the public key of its private one
+with `hpke`'s `sk_to_pk`, one X25519 multiplication on `curve25519-dalek`, as
+the key's generation makes it. The manifest, the features and `Cargo.lock` are
+the same bytes as at `c1c678b8`, so the only path to the affected arithmetic is
+still `crypto-bigint` 0.5.5 under `elliptic-curve` 0.13.8, whose callers remain
+`opaque-ke` 4.0.1 and `voprf` 0.5.0 (`cargo xtask crypto-scope` checks the
+graph before the sources). The exception stands as it was and covers nothing
+new.
+
+The whole-crate SHA-256, computed by a separate implementation of the same
+algorithm that reproduces `64f5d3b1…` on `c1c678b8`, is
+`a5c008c0831a3f0010df19c848c824c2b05940ac098b4b1cf1ade9921a1e6e06`. This is the
+implementing agent's review. The review of the whole change by another model,
+which the owner asked for before anything is merged, covers it too;
+`Review: pending`.
+
 ## The release package's signature, 28 December 2026
 
 `crates/central-package` is the second caller of `ed25519-dalek` 3.0.0: the

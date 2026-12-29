@@ -6,21 +6,13 @@
 //! sealed master key until the redeem. It never sees the seal's one-time
 //! secret, the page's private key or the master key.
 use super::{AccountStore, Error, Identity, Session, Token, identity, statement, uuid};
-use central_api::page::PageSocket;
+use central_api::page::{IDLE_MINUTES, PageSocket, TOTAL_HOURS};
 use sea_orm::{
     ConnectionTrait, DatabaseTransaction, QueryResult, TransactionTrait,
     prelude::{TimeDateTimeWithTimeZone, Uuid},
 };
 use subtle::ConstantTimeEq;
 
-/// How long a page session lives without a renewal, in minutes.
-///
-/// This and [`TOTAL_HOURS`] are all there is to change for longer page
-/// sessions; `docs/page-sign-in.md` §"The page session" says what that costs.
-pub const IDLE_MINUTES: i32 = 30;
-/// How long a page session lives at most, in hours from the password on the
-/// website. The table refuses more than 24.
-pub const TOTAL_HOURS: i32 = 12;
 /// How old the website's password proof may be when a code is asked for.
 const PROOF_MINUTES: i32 = 10;
 /// Codes one account may have open at once.
@@ -40,6 +32,26 @@ fn get<T: sea_orm::TryGetable>(row: &QueryResult, column: &str) -> Result<T, Err
 
 fn bytes<const N: usize>(row: &QueryResult, column: &str) -> Result<[u8; N], Error> {
     get::<Vec<u8>>(row, column)?.try_into().map_err(unavailable)
+}
+
+/// The gateways Baylee's own page may reach, by origin: approved and enabled,
+/// official or not, in a fixed order. The page's content policy is written from
+/// them (`docs/page-sign-in.md` §"Which gateways the page may reach").
+///
+/// # Errors
+/// `Unavailable` for the database.
+pub async fn page_gateways(db: &sea_orm::DatabaseConnection) -> Result<Vec<String>, Error> {
+    db.query_all_raw(statement(
+        "SELECT g.origin FROM central_identity.gateways g
+         JOIN central_identity.gateway_approvals p ON p.gateway_id = g.id AND p.enabled
+         WHERE g.deleted_at IS NULL ORDER BY g.origin COLLATE \"C\"",
+        vec![],
+    ))
+    .await
+    .map_err(unavailable)?
+    .iter()
+    .map(|row| get(row, "origin"))
+    .collect()
 }
 
 /// What an approval is checked against.

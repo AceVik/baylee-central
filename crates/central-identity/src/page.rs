@@ -24,7 +24,7 @@ use zeroize::Zeroizing;
 // A page's bearer is signed once, at the redeem. Longer page sessions than a
 // Central token lives would need a new bearer with each renewal.
 const _: () = assert!(
-    central_postgres::PAGE_TOTAL_HOURS as i64 * 3600 <= central_crypto::jwt::CENTRAL_TOKEN_SECONDS,
+    central_api::page::TOTAL_HOURS as i64 * 3600 <= central_crypto::jwt::CENTRAL_TOKEN_SECONDS,
     "a page session may not outlive its signed bearer"
 );
 

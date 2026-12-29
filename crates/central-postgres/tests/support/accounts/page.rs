@@ -9,10 +9,13 @@ use super::{
     login,
     profiles::{browser, registration},
 };
-use central_api::{page::PageSocket, wire::GatewayPurpose};
+use central_api::{
+    page::{IDLE_MINUTES, PageSocket, TOTAL_HOURS},
+    wire::GatewayPurpose,
+};
 use central_postgres::{
-    PAGE_CODES_PER_ACCOUNT, PAGE_IDLE_MINUTES, PAGE_TOTAL_HOURS, PageRedeemed,
-    SOCKET_TICKETS_PER_SESSION, Session, SessionOf, appoint_admin,
+    PAGE_CODES_PER_ACCOUNT, PageRedeemed, SOCKET_TICKETS_PER_SESSION, Session, SessionOf,
+    appoint_admin, page_gateways,
 };
 use sea_orm::DatabaseConnection;
 
@@ -166,6 +169,45 @@ pub(super) async fn run(store: &AccountStore, operator: &DatabaseConnection, key
     it_never_administers(&page).await;
     what_ends_a_page_session(&page).await;
     a_ticket_opens_one_socket_once(&page).await;
+    which_gateways_it_may_reach(&page).await;
+}
+
+/// Approved, enabled and there: every other gateway stays out of the list.
+async fn which_gateways_it_may_reach(page: &Page<'_>) {
+    let (owner, _) = page.player("page-gateways").await;
+    let before = page_gateways(page.operator).await.unwrap();
+    for (name, approved, gone) in [
+        ("b-reached", Some(true), false),
+        ("a-reached", Some(true), false),
+        ("switched-off", Some(false), false),
+        ("waiting", None, false),
+        ("deleted", Some(true), true),
+    ] {
+        let origin = format!("https://{name}.example");
+        sql(
+            page.operator,
+            "INSERT INTO central_identity.gateways (owner_id,origin,name,version,website,deleted_at)
+             VALUES ($1,$2,'Page gateway','1',$2||'/',CASE WHEN $3 THEN clock_timestamp() END)",
+            vec![id(owner), origin.clone().into(), gone.into()],
+        )
+        .await;
+        if let Some(enabled) = approved {
+            sql(
+                page.operator,
+                "INSERT INTO central_identity.gateway_approvals (gateway_id,enabled)
+                 SELECT id,$2 FROM central_identity.gateways WHERE origin=$1",
+                vec![origin.into(), enabled.into()],
+            )
+            .await;
+        }
+    }
+    let mut expected = before;
+    expected.extend([
+        "https://a-reached.example".into(),
+        "https://b-reached.example".into(),
+    ]);
+    expected.sort();
+    assert_eq!(page_gateways(page.operator).await.unwrap(), expected);
 }
 
 /// A fresh password on the website and a key check, few at a time.
@@ -262,7 +304,7 @@ async fn a_code_gives_one_page_session(page: &Page<'_>) {
     assert!(redeemed.tag.is_some());
     assert_eq!(redeemed.sealed, SEALED);
     // Half an hour from now and twelve hours from the password, which was just now.
-    let between = i64::from(PAGE_TOTAL_HOURS * 60 - PAGE_IDLE_MINUTES) * 60;
+    let between = i64::from(TOTAL_HOURS * 60 - IDLE_MINUTES) * 60;
     assert!((between - (redeemed.ends_at - redeemed.expires_at)).abs() < 30);
     assert_eq!(page.codes(identity).await, 0);
     assert_eq!(page.redeem(&code).await.err(), Some(Error::Rejected));
@@ -435,7 +477,7 @@ async fn its_time_counts_from_the_password(page: &Page<'_>) {
     )
     .await;
     assert!(
-        (redeemed.ends_at - proof - i64::from(PAGE_TOTAL_HOURS) * 3600).abs() <= 1,
+        (redeemed.ends_at - proof - i64::from(TOTAL_HOURS) * 3600).abs() <= 1,
         "from the password, not from the redeem"
     );
     // The page has been open for eleven and three quarter hours.

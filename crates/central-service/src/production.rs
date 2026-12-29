@@ -6,7 +6,10 @@
 //! verified TLS ([`ServerConfig`]). A supervisor such as systemd opens the
 //! operator's root-owned configuration file and hands it over as standard input,
 //! so the service identity itself never needs read access to that file.
-use super::{gateway_push::TokenKeyConfig, listeners};
+use super::{
+    gateway_push::TokenKeyConfig,
+    listeners::{self, Listeners},
+};
 use central_api::{Endpoint, MAX_WIRE_BYTES, OFFICIAL_ORIGIN, Token};
 use central_crypto::{jwt::SigningKey, opaque::server::ServerKeys};
 use central_http::{BROWSER_REQUEST_BYTES, BrowserOrigin, DevelopmentServer};
@@ -132,22 +135,26 @@ struct Service {
     /// Central then refuses its requests as one that does not know them.
     #[serde(default)]
     web_play: bool,
+    /// Baylee's own page (`docs/operations.md` §"Baylee's own page"): its
+    /// listener and the one origin it serves; absent means off, and Central
+    /// then refuses the page's requests as one that does not know them.
+    #[serde(default)]
+    page: Option<Page>,
 }
 
 /// Both listeners with the country table at `path` ([`countries`]), or
 /// without one, counting nothing, when no path is set.
-async fn with_countries(
-    server: DevelopmentServer,
-    browser: Option<DevelopmentServer>,
-    path: Option<String>,
-) -> (DevelopmentServer, Option<DevelopmentServer>) {
+async fn with_countries(mut listeners: Listeners, path: Option<String>) -> Listeners {
     let Some(path) = path else {
         eprintln!("central: no country table set; nothing is counted by country");
-        return (server, browser);
+        return listeners;
     };
     let countries = countries(path).await;
-    let browser = browser.map(|browser| browser.with_countries(Arc::clone(&countries)));
-    (server.with_countries(countries), browser)
+    listeners.browser = listeners
+        .browser
+        .map(|(browser, site)| (browser.with_countries(Arc::clone(&countries)), site));
+    listeners.account = listeners.account.with_countries(countries);
+    listeners
 }
 
 /// The country table at `path`, read off the executor; empty, and said so
@@ -245,6 +252,17 @@ struct Browser {
     listen: String,
 }
 
+/// Baylee's own page: a numeric loopback address behind the proxy of
+/// `central.baylee.app`, and the page's origin, which must be the compiled one
+/// ([`central_api::PLAY_ORIGIN`]). It is named here so that the operator says
+/// which site gets a session and a master key, and no file can say another.
+#[derive(Deserialize, Zeroize)]
+#[serde(deny_unknown_fields)]
+struct Page {
+    listen: String,
+    origin: String,
+}
+
 /// An explicit migration run under the separate DDL login; the daily sweep,
 /// the restore's steps and the imports read the same document, so it holds
 /// the database and nothing else.
@@ -292,14 +310,31 @@ pub(super) async fn run_service() -> ExitCode {
     }
 }
 
-fn listener_configs(settings: &Service) -> Result<(Config, Option<Config>), ()> {
+/// One [`Config`] for each listener the document names.
+struct Configs {
+    account: Config,
+    browser: Option<Config>,
+    page: Option<Config>,
+}
+
+fn listener_configs(settings: &Service) -> Result<Configs, ()> {
     let request_bytes = MAX_WIRE_BYTES.to_string();
-    let config = Config::from_pairs([
-        ("BAYLEE_CENTRAL_LISTEN", settings.listen.as_str()),
-        ("BAYLEE_CENTRAL_REQUEST_BYTES", request_bytes.as_str()),
-        ("BAYLEE_CENTRAL_CONCURRENT_REQUESTS", ACCOUNT_CONNECTIONS),
-    ])
-    .map_err(|_| ())?;
+    // The page is the whole client: its listener has the same bounds, and
+    // budgets of its own.
+    let client = |listen: &str| {
+        Config::from_pairs([
+            ("BAYLEE_CENTRAL_LISTEN", listen),
+            ("BAYLEE_CENTRAL_REQUEST_BYTES", request_bytes.as_str()),
+            ("BAYLEE_CENTRAL_CONCURRENT_REQUESTS", ACCOUNT_CONNECTIONS),
+        ])
+        .map_err(|_| ())
+    };
+    let account = client(&settings.listen)?;
+    let page = settings
+        .page
+        .as_ref()
+        .map(|page| client(&page.listen))
+        .transpose()?;
     let browser_bytes = BROWSER_REQUEST_BYTES.to_string();
     let browser = settings
         .browser
@@ -313,7 +348,27 @@ fn listener_configs(settings: &Service) -> Result<(Config, Option<Config>), ()> 
         })
         .transpose()
         .map_err(|_| ())?;
-    Ok((config, browser))
+    Ok(Configs {
+        account,
+        browser,
+        page,
+    })
+}
+
+/// The bound listeners the document names, each with its own configuration.
+async fn bound(configs: Configs) -> Result<Listeners, ()> {
+    let bind = |config| async move { DevelopmentServer::bind(config).await.map_err(|_| ()) };
+    Ok(Listeners {
+        account: bind(configs.account).await?,
+        browser: match configs.browser {
+            Some(config) => Some((bind(config).await?, BrowserOrigin::live())),
+            None => None,
+        },
+        page: match configs.page {
+            Some(config) => Some(bind(config).await?),
+            None => None,
+        },
+    })
 }
 
 /// The services outside this process the configuration names: the mailer
@@ -368,8 +423,8 @@ fn composed(
 }
 
 /// The identity service with the Tower authority it serves, and with the decks at
-/// a ranked table and the browser's sign-in at a gateway each on or off, which the
-/// start says either way.
+/// a ranked table, the browser's sign-in at a gateway and Baylee's own page each on
+/// or off, which the start says either way.
 fn scoped(
     identity: IdentityService,
     settings: &Service,
@@ -377,10 +432,22 @@ fn scoped(
     let on = settings.ranked_table_decks;
     println!("{}", table_decks_announced(on));
     println!("{}", web_play_announced(settings.web_play));
+    println!("{}", page_announced(settings.page.is_some()));
     identity
         .with_table_decks(on)
         .with_web_play(settings.web_play)
+        .with_page(settings.page.as_ref().map(|page| page.origin.as_str()))?
         .with_tower(settings.tower_origin.as_deref())
+}
+
+/// The start's line on `page`, which must not be there before the privacy notice
+/// says what the page keeps.
+const fn page_announced(on: bool) -> &'static str {
+    if on {
+        "central: Baylee's own page at https://play.baylee.app may sign accounts in"
+    } else {
+        "central: Baylee's own page is off; its requests are refused"
+    }
 }
 
 /// The start's line on `ranked_table_decks`, which must not be on before the
@@ -406,22 +473,28 @@ const fn web_play_announced(on: bool) -> &'static str {
 /// What the log says at a start: where each listener is, and what the
 /// configuration turned on. No value of the configuration is in it.
 fn announce(
-    server: &DevelopmentServer,
+    listeners: &Listeners,
     endpoint: &Endpoint,
-    browser: Option<&DevelopmentServer>,
     legacy: bool,
     mailing: bool,
     donations: &central_identity::FundingSources,
 ) {
     println!(
         "central: account listener at http://{} for {}",
-        server.local_addr(),
+        listeners.account.local_addr(),
         endpoint.origin()
     );
-    if let Some(browser) = browser {
+    if let Some((browser, _)) = &listeners.browser {
         println!(
             "central: browser listener at http://{} for https://baylee.app",
             browser.local_addr()
+        );
+    }
+    if let Some(page) = &listeners.page {
+        println!(
+            "central: the page's listener at http://{} for {}",
+            page.local_addr(),
+            central_api::PLAY_ORIGIN
         );
     }
     if legacy {
@@ -443,7 +516,7 @@ async fn serve() -> Result<(), ()> {
     // A signing key that does not restore stops the start here too.
     let tokens = settings.token_keys.keys()?;
     let endpoint = Endpoint::live();
-    let (config, browser) = listener_configs(&settings)?;
+    let configs = listener_configs(&settings)?;
     let mcp = std::mem::take(&mut settings.mcp);
     mcp.validate().map_err(|_| ())?;
     let keys = ServerKeys::from_secret_bytes(&settings.opaque_setup).map_err(|_| ())?;
@@ -455,12 +528,7 @@ async fn serve() -> Result<(), ()> {
         .map(|legacy| legacy.database.server())
         .transpose()?;
     // Bind before connecting: a taken port fails fast without touching the database.
-    let server = DevelopmentServer::bind(config).await.map_err(|_| ())?;
-    let browser = match browser {
-        Some(config) => Some(DevelopmentServer::bind(config).await.map_err(|_| ())?),
-        None => None,
-    };
-    let (server, browser) = with_countries(server, browser, settings.countries.take()).await;
+    let listeners = with_countries(bound(configs).await?, settings.countries.take()).await;
     let store = AccountStore::connect(database).await.map_err(|_| ())?;
     let legacy = match legacy {
         Some(config) => {
@@ -490,14 +558,7 @@ async fn serve() -> Result<(), ()> {
     drop(settings);
     let result = async {
         let identity = Arc::new(identity?);
-        announce(
-            &server,
-            &endpoint,
-            browser.as_ref(),
-            legacy.is_some(),
-            mailing,
-            &donations,
-        );
+        announce(&listeners, &endpoint, legacy.is_some(), mailing, &donations);
         let (stop, _) = watch::channel(false);
         let mail = super::mail::run(identity.clone(), stop.subscribe());
         let funding = super::funding::run(identity.clone(), plan, stop.subscribe());
@@ -511,8 +572,7 @@ async fn serve() -> Result<(), ()> {
         }
         let (result, (), (), (), (), ()) = tokio::join!(
             Box::pin(listeners::accounts(
-                server,
-                browser.map(|b| (b, BrowserOrigin::live())),
+                listeners,
                 mcp,
                 identity,
                 &endpoint,
@@ -546,6 +606,13 @@ fn configured(bytes: &[u8]) -> Result<(), ()> {
         if origin == central_api::LIVE_ORIGIN {
             return Err(());
         }
+    }
+    if settings
+        .page
+        .as_ref()
+        .is_some_and(|page| page.origin != central_api::PLAY_ORIGIN)
+    {
+        return Err(());
     }
     if let Some(push) = &settings.push {
         push.sender()?;
@@ -1033,8 +1100,9 @@ mod tests {
             assert!(config(listen).is_err(), "{listen}");
         }
         // The deployed listeners both take the policy's most connections.
-        let (native, browser) = listener_configs(&settings).unwrap();
-        let browser = browser.unwrap();
+        let configs = listener_configs(&settings).unwrap();
+        let (native, browser) = (configs.account, configs.browser.unwrap());
+        assert!(configs.page.is_none());
         assert_eq!(browser.concurrent_requests().get(), 128);
         assert_eq!(browser.request_bytes().get(), BROWSER_REQUEST_BYTES);
         assert_eq!(native.concurrent_requests().get(), 128);
@@ -1048,6 +1116,37 @@ mod tests {
                 parse::<Service>(service(extra).as_bytes()).is_err(),
                 "{extra}"
             );
+        }
+    }
+
+    #[test]
+    fn baylee_s_own_page_is_off_unless_its_one_origin_is_named() {
+        let settings: Service = parse(service("").as_bytes()).unwrap();
+        assert!(settings.page.is_none(), "absent means off");
+        assert_ne!(page_announced(true), page_announced(false));
+        let page = |listen: &str, origin: &str| {
+            format!(r#","page":{{"listen":"{listen}","origin":"{origin}"}}"#)
+        };
+        let ours = page("127.0.0.1:28796", "https://play.baylee.app");
+        assert!(configured(service(&ours).as_bytes()).is_ok());
+        let settings: Service = parse(service(&ours).as_bytes()).unwrap();
+        let listener = listener_configs(&settings).unwrap().page.unwrap();
+        assert_eq!(listener.listen().port(), 28_796);
+        assert_eq!(listener.request_bytes().get(), MAX_WIRE_BYTES);
+        assert_eq!(listener.concurrent_requests().get(), 128);
+        for wrong in [
+            page("0.0.0.0:28796", "https://play.baylee.app"),
+            page("play.baylee.app:443", "https://play.baylee.app"),
+            page("127.0.0.1:28796", "https://play.baylee.app/"),
+            page("127.0.0.1:28796", "http://play.baylee.app"),
+            page("127.0.0.1:28796", "https://baylee.app"),
+            page("127.0.0.1:28796", "https://play.example"),
+            page("127.0.0.1:28796", "*"),
+            r#","page":{"listen":"127.0.0.1:28796"}"#.into(),
+            r#","page":{"origin":"https://play.baylee.app"}"#.into(),
+            r#","page":true"#.into(),
+        ] {
+            assert!(configured(service(&wrong).as_bytes()).is_err(), "{wrong}");
         }
     }
 
