@@ -154,6 +154,62 @@ fn accept_terms(http: &Http, participants: [&Session; 3]) {
     }
 }
 
+/// The host answers that it has no seat in the game. The player learns just
+/// that, and the match has five minutes left for a result.
+fn without_the_game(
+    http: &Http,
+    (runtime, db): (&Runtime, &DatabaseConnection),
+    player: &Session,
+    (fence, game): (Fence, api::Id),
+    admitted: &Secret,
+    gateway: &gateway::Gateway,
+) {
+    let matched = || vec![Uuid::from_bytes(fence.match_id).into()];
+    operated(
+        runtime,
+        db,
+        "UPDATE central_identity.ranked_matches SET lease_until=clock_timestamp()+interval '12 hours' WHERE id=$1",
+        matched(),
+    );
+    let ending = || {
+        runtime
+            .block_on(db.query_one_raw(Statement::from_sql_and_values(
+                DbBackend::Postgres,
+                "SELECT lease_until<=clock_timestamp()+interval '5 minutes' AS ending
+                 FROM central_identity.ranked_matches WHERE id=$1",
+                matched(),
+            )))
+            .unwrap()
+            .unwrap()
+            .try_get::<bool>("", "ending")
+            .unwrap()
+    };
+    let reclaim = || {
+        let call = Call::Reclaim {
+            game,
+            bearer: admitted.clone(),
+        };
+        let SeatResponse::Relayed {
+            reply: Reply::Http { status, .. },
+        } = player
+            .replica(http, SeatRequest::Relay { fence, call })
+            .unwrap()
+        else {
+            panic!("the host's own answer")
+        };
+        status
+    };
+    assert_eq!((reclaim(), ending()), (200, false));
+    // Something in front of the host may refuse as well. That says nothing of the game.
+    gateway.refuse(Some("<h1>403 Forbidden</h1>"));
+    assert_eq!((reclaim(), ending()), (403, false));
+    gateway.refuse(Some(r#"{"error":"no matching ranked seat"}"#));
+    assert_eq!((reclaim(), ending()), (403, true));
+    // A seat takes it back.
+    gateway.refuse(None);
+    assert_eq!((reclaim(), ending()), (200, false));
+}
+
 pub(super) fn run(
     http: &Http,
     desk: &Desk<'_>,
@@ -205,6 +261,8 @@ pub(super) fn run(
             "seat_token",
         )
     };
+    let store = (runtime, db);
+    without_the_game(http, store, &model, (fence, game), &admitted, &gateway);
     let scoped = seat();
     let wrong = Fence {
         generation: 1,

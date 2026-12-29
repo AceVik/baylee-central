@@ -16,7 +16,7 @@ mod service;
 pub(super) use seat::{seat, seat_status};
 pub(super) use service::{handle, legacy};
 
-const MATCH: &str = "SELECT m.id,m.account_a,m.account_b,m.commitment_a,m.commitment_b,m.state,
+const MATCH: &str = "m.id,m.account_a,m.account_b,m.commitment_a,m.commitment_b,m.state,
  m.claimed_a,m.claimed_b,m.game_id,m.start_fingerprint,m.host_id,m.ranked_epoch,m.origin,m.outcome,m.format,
  r.match_id,r.compatibility,r.seed,r.generation,r.standby_id,r.standby_epoch,r.phase,r.position,r.head_digest,
  r.state_digest,r.evidence,r.initial_evidence,r.opening_chain,r.journal_bytes,
@@ -27,6 +27,13 @@ const MATCH: &str = "SELECT m.id,m.account_a,m.account_b,m.commitment_a,m.commit
  m.lease_until<=clock_timestamp() AS match_expired
  FROM central_identity.ranked_matches m JOIN central_identity.ranked_replicas r ON r.match_id=m.id
  WHERE m.id=$1 FOR UPDATE OF r";
+
+/// Whether the second host of replica `r` may act: its lease runs, or the match
+/// is paused and it has voted in it. Then it has the whole pause to come back,
+/// however long its engine or the players' approval takes. Only the lease lets
+/// it vote.
+const SECOND_WAITS: &str = "(r.standby_until>clock_timestamp() OR (r.phase='paused' AND EXISTS
+ (SELECT 1 FROM central_identity.ranked_witnesses w WHERE w.match_id=r.match_id AND w.host_id=r.standby_id)))";
 
 /// Whether host `h` may act for replica `r` with the build it offers now.
 /// One that has voted in this match had the match's build when it did, so an
@@ -65,7 +72,8 @@ pub(super) async fn lock_match(db: &DatabaseTransaction, id: Uuid) -> Result<Que
     {
         return Err(Error::Rejected);
     }
-    db.query_one_raw(statement(MATCH, vec![id.into()]))
+    let row = format!("SELECT COALESCE({SECOND_WAITS},false) AS standby_waits,{MATCH}");
+    db.query_one_raw(statement(&row, vec![id.into()]))
         .await
         .map_err(unavailable)?
         .ok_or(Error::Rejected)

@@ -211,6 +211,19 @@ pub(in crate::accounts::ranked) async fn allocate_single(
     .transpose()
 }
 
+/// Whether the host offers this match's build now.
+pub(super) async fn offered(db: &DatabaseTransaction, id: Uuid, host: Uuid) -> Result<bool, Error> {
+    Ok(db
+        .query_one_raw(statement(
+            "SELECT 1 FROM central_identity.ranked_replicas r JOIN central_identity.ranked_hosts h
+              ON h.compatibility=r.compatibility WHERE r.match_id=$1 AND h.host_id=$2",
+            vec![id.into(), host.into()],
+        ))
+        .await
+        .map_err(unavailable)?
+        .is_some())
+}
+
 /// Whether the host has voted in this match, so that it has run its build.
 async fn voted(db: &DatabaseTransaction, id: Uuid, host: Uuid) -> Result<bool, Error> {
     Ok(db
@@ -224,19 +237,20 @@ async fn voted(db: &DatabaseTransaction, id: Uuid, host: Uuid) -> Result<bool, E
 }
 
 /// The host for the empty place beside `primary`: one that offers the match's
-/// build, else one that has voted in this very match and may have been updated
-/// since. Either has another owner than the primary and needs both players'
-/// consent. One that cannot run the build after all does not pulse, and its
-/// place is empty again when its lease ends.
+/// build, else, where `voters` may, one that has voted in this very match and
+/// may have been updated since. Either has another owner than the primary and
+/// needs both players' consent. One that cannot run the build after all does
+/// not pulse, and leaves the place to the next that offers it.
 pub(super) async fn replacement(
     db: &DatabaseTransaction,
     id: Uuid,
     primary: Uuid,
     exclude: Option<Uuid>,
     build: &[u8],
+    voters: bool,
 ) -> Result<Option<Host>, Error> {
     let pick = format!(
-        "{OFFERS} AND (h.compatibility=$1 OR EXISTS (SELECT 1 FROM central_identity.ranked_witnesses w
+        "{OFFERS} AND (h.compatibility=$1 OR $5 AND EXISTS (SELECT 1 FROM central_identity.ranked_witnesses w
          WHERE w.match_id=$4 AND w.host_id=h.host_id)) AND h.host_id<>$2 AND h.host_id IS DISTINCT FROM $3
        AND h.seen_at>clock_timestamp()-interval '45 seconds' AND g.owner_id IS DISTINCT FROM
         (SELECT owner_id FROM central_identity.gateways WHERE id=$2)
@@ -250,6 +264,7 @@ pub(super) async fn replacement(
                 primary.into(),
                 exclude.into(),
                 id.into(),
+                voters.into(),
             ],
         ))
         .await
@@ -260,7 +275,7 @@ pub(super) async fn replacement(
         return Ok(None);
     };
     if column::<Option<Vec<u8>>>(row, "compatibility")?.as_deref() != Some(build)
-        && !voted(db, id, column(row, "host_id")?).await?
+        && !(voters && voted(db, id, column(row, "host_id")?).await?)
     {
         return Ok(None);
     }

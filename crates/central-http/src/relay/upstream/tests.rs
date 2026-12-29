@@ -270,6 +270,47 @@ fn only_known_refusals_cross_and_never_with_the_host_s_words() {
     }
 }
 
+/// The host's own sentence is the only refusal that says the game is gone.
+#[test]
+fn only_the_host_s_own_refusal_of_a_seat_says_that_it_has_none() {
+    let game = [3; 16];
+    let deck = play(&deck(&["1 Forest"], &[], &[])).unwrap();
+    let ticket = prepare(
+        Call::SocketTicket {
+            seat_token: secret('a'),
+            game,
+        },
+        fence(),
+        Some(game),
+        None,
+    )
+    .unwrap();
+    let refused =
+        |call: &Post, status: &str, body: &str| match answered(call, &response(status, body)) {
+            Ok(ResultBody::NoSeat) => true,
+            Ok(ResultBody::Status(_)) => false,
+            _ => panic!("a refusal stays one: {status} {body}"),
+        };
+    let own = r#"{"error":"no matching ranked seat"}"#;
+    assert!(refused(&deck, "403 Forbidden", own));
+    // A later gateway may say more with it.
+    let more = r#"{"error":"no matching ranked seat","refusal":{"code":"gone"}}"#;
+    assert!(refused(&deck, "403 Forbidden", more));
+    assert!(!refused(&ticket, "403 Forbidden", own));
+    assert!(!refused(&deck, "404 Not Found", own));
+    let long = format!("{own}{}", " ".repeat(4097 - own.len()));
+    for other in [
+        "",
+        "<h1>403 Forbidden</h1>",
+        "no matching ranked seat",
+        r#"{"error":"ranked seat no longer assigned"}"#,
+        r#"{"message":"no matching ranked seat"}"#,
+        &long,
+    ] {
+        assert!(!refused(&deck, "403 Forbidden", other), "{other}");
+    }
+}
+
 #[test]
 fn a_grant_is_read_to_4096_bytes_and_no_further() {
     let game = [3; 16];

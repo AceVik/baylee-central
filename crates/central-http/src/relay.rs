@@ -137,6 +137,21 @@ async fn worker_call(
     }
 }
 
+/// Keep what the host says about a returning player's seat.
+async fn seat_answered(
+    identity: &IdentityService,
+    owner: &Token,
+    match_id: Id,
+    answer: &upstream::ResultBody,
+) -> Result<(), Error> {
+    let seated = match answer {
+        upstream::ResultBody::Seat { .. } => true,
+        upstream::ResultBody::NoSeat => false,
+        _ => return Ok(()),
+    };
+    identity.ranked_seat_answered(owner, match_id, seated).await
+}
+
 impl Relay {
     /// Identify an ordinary relay for shared capacity. A delegated relay must
     /// still have the same model runner it proved before the upstream request.
@@ -205,9 +220,10 @@ impl Relay {
         } else {
             None
         };
+        // The vault let it through only for the game Central holds for the match.
+        let reclaims = matches!(call, Call::Reclaim { .. });
         let request = upstream::prepare(call, fence, before.game, admission.as_ref())?;
-        let development = self.development;
-        let origin = before.origin.clone();
+        let (development, origin) = (self.development, before.origin.clone());
         let result = tokio::task::spawn_blocking(move || {
             let _slot = slot;
             upstream::send(&origin, development, &request)
@@ -222,8 +238,12 @@ impl Relay {
         {
             return Err(Error::Conflict);
         }
+        if reclaims {
+            seat_answered(identity, owner, fence.match_id, &result).await?;
+        }
         let reply = match result {
-            upstream::ResultBody::Status(status) => Reply::Http { status, body: None },
+            upstream::ResultBody::Status(status) => upstream::refused(status),
+            upstream::ResultBody::NoSeat => upstream::refused(403),
             upstream::ResultBody::Admitted { token, renew_in } => {
                 upstream::admitted(self.vault.admission(&scope, token, renew_in)?, renew_in)?
             }
