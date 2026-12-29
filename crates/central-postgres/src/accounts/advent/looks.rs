@@ -44,19 +44,29 @@ pub(super) async fn present(
     Ok(api::Response::Presented)
 }
 
-/// What the two players of the running match `id` wear, for one of them and for
-/// an administrator who watches it (`docs/administration.md`).
+/// Who asks what is worn.
+#[derive(Clone, Copy)]
+pub(super) struct Viewer {
+    pub(super) account: Uuid,
+    /// Whether an administrator sees a match that is not their own
+    /// ([`super::AccountStore::with_ranked_players_shown`]).
+    pub(super) administers: bool,
+}
+
+/// What the two players of the running match `id` wear, for one of them and,
+/// where that is switched on, for an administrator who watches it
+/// (`docs/administration.md`).
 async fn chosen(
     db: &DatabaseTransaction,
-    me: Uuid,
+    who: Viewer,
     id: Uuid,
 ) -> Result<[api::Equipment; 2], Error> {
     let rows=db.query_all_raw(statement("SELECT l.sleeve,l.playmat FROM central_identity.ranked_matches m
         CROSS JOIN LATERAL (VALUES(0,m.account_a),(1,m.account_b)) s(seat,account_id)
         LEFT JOIN central_identity.advent_ranked_looks l ON l.match_id=m.id AND l.account_id=s.account_id
-        WHERE m.id=$1 AND ($2 IN(m.account_a,m.account_b) OR EXISTS(SELECT 1 FROM central_identity.account_roles r
+        WHERE m.id=$1 AND ($2 IN(m.account_a,m.account_b) OR $3 AND EXISTS(SELECT 1 FROM central_identity.account_roles r
             WHERE r.account_id=$2 AND r.role='admin')) AND m.state='playing' AND m.lease_until>statement_timestamp()
-        ORDER BY s.seat",vec![id.into(),me.into()])).await.map_err(unavailable)?;
+        ORDER BY s.seat",vec![id.into(),who.account.into(),who.administers.into()])).await.map_err(unavailable)?;
     let [a, b] = rows.as_slice() else {
         return Err(Error::Rejected);
     };
@@ -70,12 +80,12 @@ async fn chosen(
 }
 pub(super) async fn item(
     db: &DatabaseTransaction,
-    me: Uuid,
+    who: Viewer,
     id: Uuid,
     seat: u8,
     kind: api::Kind,
 ) -> Result<Uuid, Error> {
-    let selected = chosen(db, me, id).await?;
+    let selected = chosen(db, who, id).await?;
     let selection = selected.get(usize::from(seat)).ok_or(Error::Rejected)?;
     match kind {
         api::Kind::Sleeve => selection.sleeve,
@@ -86,11 +96,11 @@ pub(super) async fn item(
 }
 pub(super) async fn visible(
     db: &DatabaseTransaction,
-    me: Uuid,
+    who: Viewer,
     id: Uuid,
 ) -> Result<api::Response, Error> {
     let mut seats = [api::SeatLooks::default(); 2];
-    for (target, selected) in seats.iter_mut().zip(chosen(db, me, id).await?) {
+    for (target, selected) in seats.iter_mut().zip(chosen(db, who, id).await?) {
         if let Some(s) = selected.sleeve {
             target.sleeve = Some(art::metadata(db, uuid(s)).await?);
         }

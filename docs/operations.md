@@ -955,6 +955,36 @@ from before it refuses a document with a field it does not know, as it refuses
 any other. The deploy hook's way back starts such a binary if the release that
 brings the setting does not come up, so set it after that deploy, not before.
 
+## The players of a ranked game in the administration
+
+An administrator of Central can read in the game client who sits in a ranked
+game, with both ratings, ranks and the decks' titles and ratings, and sees the
+sleeves and playmats of a running match they follow
+([administration](administration.md#who-sits-in-a-ranked-game-29-december-2026)).
+
+**Off by default; on only after the privacy notice.** The notices up to
+2026-12-24 name an account's finished ranked games as what administrators see, and
+"never your decks". Switch this on only once a version that names the players of
+a running game and their decks' titles and ratings is deployed on the website.
+
+**The setting.** In the service document (`central.json`), a boolean:
+
+```json
+"admin_ranked_players": true
+```
+
+It is read at the start, so restart the service (`systemctl restart
+baylee-central`); there is no migration to run and no client to update. The start
+says which it is: `central: administrators see who plays a ranked game, with
+rating and deck`, or `central: administrators are not told who plays a ranked
+game`.
+
+**Off again:** set it to `false` or take it out, and restart. **Before an older
+binary runs,** take it out: a release from before it refuses a document with a
+field it does not know. The deploy hook's way back starts such a binary if the
+release that brings the setting does not come up, so set it after that deploy,
+not before.
+
 ## The browser's sign-in at a gateway
 
 A person can sign in at a gateway from the browser, on `https://baylee.app/authorize`

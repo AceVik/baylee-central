@@ -448,6 +448,11 @@ its players do: the sleeve and the playmat each of them presented for the match
 (`advent::Request::TableLooks`, and the pictures by `AssetScope::Equipped`,
 [Advent](advent.md)), for as long as the match is played.
 
+**Off until the operator says so** (`admin_ranked_players`,
+[operations](operations.md#the-players-of-a-ranked-game-in-the-administration)).
+Until then an administrator is answered `{ "games": [], "switched_off": true }`,
+which the page repeats, and sees no look of a match that is not their own.
+
 The reads are not audited, like every other read of games.
 
 ## AI players (26 November 2026)

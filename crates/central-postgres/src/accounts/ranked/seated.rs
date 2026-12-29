@@ -84,7 +84,9 @@ async fn player(
 
 impl AccountStore {
     /// Who sits in those of `games`, by their ids at their host, that are or were
-    /// ranked, the latest first, for the administrator behind `session`.
+    /// ranked, the latest first, for the administrator behind `session`. `None`
+    /// while the operator has not switched it on
+    /// ([`Self::with_ranked_players_shown`]).
     ///
     /// # Errors
     /// `Rejected` for none or more than [`MAX_SEATED`] and without an
@@ -93,12 +95,15 @@ impl AccountStore {
         &self,
         session: impl Into<AdminSession<'_>>,
         games: &[[u8; 16]],
-    ) -> Result<Vec<SeatedGame>, Error> {
+    ) -> Result<Option<Vec<SeatedGame>>, Error> {
         if games.is_empty() || games.len() > MAX_SEATED {
             return Err(Error::Rejected);
         }
         let tx = self.db.begin().await.map_err(unavailable)?;
         Self::administrator(&tx, session).await?;
+        if !self.ranked_players_shown {
+            return Ok(None);
+        }
         let ids: Vec<Uuid> = games.iter().copied().map(Uuid::from_bytes).collect();
         let rows = tx
             .query_all_raw(statement(SEATED, vec![Value::from(ids)]))
@@ -120,6 +125,6 @@ impl AccountStore {
             });
         }
         tx.commit().await.map_err(unavailable)?;
-        Ok(seated)
+        Ok(Some(seated))
     }
 }

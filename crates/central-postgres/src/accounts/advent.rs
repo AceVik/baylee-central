@@ -50,6 +50,10 @@ impl AccountStore {
         }
         .map_err(unavailable)?;
         let me = caller(&db, session, write).await?;
+        let who = looks::Viewer {
+            account: me,
+            administers: self.ranked_players_shown,
+        };
         let response = match req {
             api::Request::CurrentCalendar {} => doors::current(&db, me).await?,
             api::Request::Calendar { year } => doors::calendar(&db, me, year).await?,
@@ -72,7 +76,7 @@ impl AccountStore {
             } => {
                 art::get(
                     &db,
-                    me,
+                    who,
                     scope,
                     art::Read::Page {
                         offset,
@@ -83,7 +87,7 @@ impl AccountStore {
                 .await?
             }
             api::Request::Variants { scope } => {
-                art::get(&db, me, scope, art::Read::Variants).await?
+                art::get(&db, who, scope, art::Read::Variants).await?
             }
             api::Request::AssetVariant {
                 scope,
@@ -93,7 +97,7 @@ impl AccountStore {
             } => {
                 art::get(
                     &db,
-                    me,
+                    who,
                     scope,
                     art::Read::Page {
                         offset,
@@ -107,7 +111,7 @@ impl AccountStore {
                 looks::present(&db, me, uuid(match_id), look).await?
             }
             api::Request::TableLooks { match_id } => {
-                looks::visible(&db, me, uuid(match_id)).await?
+                looks::visible(&db, who, uuid(match_id)).await?
             }
             api::Request::Table { request } => api::Response::Table {
                 response: table::handle(&db, me, session, request).await?,
