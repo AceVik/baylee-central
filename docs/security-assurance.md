@@ -10284,8 +10284,12 @@ postgres` in every scope against PostgreSQL 18.7; `smoke` and the secret scan;
 tests (before the page sign-in was merged from `main`), in which the committed module runs in the page's Worker and refuses a
 stand-in's challenge (the whole flow against the server's code is tested in
 Rust, by `central-web-crypto`). On a busy machine the store
-suite once ran past its five minutes and eight browser tests past their limits;
-each passed when run again by itself, one of them with a longer limit.
+suite once ran past its five minutes and passed when run again. Nine browser
+tests failed at first: seven on time limits, which passed by themselves; one on
+time by itself too, which passed with a longer limit; and one because the local
+set-up linked a folder that the test copies, which passed with a real folder.
+The picture fuzzer ran 40 seconds each on PNG, JPEG, WebP, GIF and AVIF with the
+new decoders and colour conversion: 12,369 cases, no finding.
 Every advisory exception was taken out and both tools run again, with fresh
 databases, on every lock file: they name the four known ones and nothing else.
 The build script's record shows AWS-LC linked statically from the package's own
