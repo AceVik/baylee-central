@@ -336,6 +336,14 @@ async fn not_a_voter(table: &Table<'_>) {
         fence = work(pulse(table, live.leader, next).await.unwrap()).fence;
         assert_eq!(place(table, matched).await.0, place_of(live.witness));
     }
+    // The pause waits for a verified host alone.
+    waits::undisturbed(table, live.leader, matched, fence).await;
+    let tail = || r::HostRequest::Tail { fence, after: 0 };
+    live.witness.host(table.store, tail()).await.unwrap();
+    super::super::verify(table.db, live.witness.id, false).await;
+    assert!(live.witness.host(table.store, tail()).await.is_err());
+    assert!(pulse(table, live.witness, fence).await.is_err());
+    super::super::verify(table.db, live.witness.id, true).await;
     expire(table, matched, Deadline::Recovery).await;
     assert_eq!(table.status(matched).await.phase, r::Phase::Void);
     assert_eq!(table.receipt_count(matched).await, 0);

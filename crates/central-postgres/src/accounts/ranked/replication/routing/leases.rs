@@ -189,8 +189,8 @@ pub(super) async fn maintain(db: &DatabaseTransaction, row: &QueryResult) -> Res
         let next = offers::replacement(db, id, leader, Some(primary), &build, true).await?;
         return rotate(db, id, next.map(|h| (h.id, h.epoch))).await;
     }
-    // A host that offers the build may take the place at any time, another that
-    // has voted here only when the second host is not around.
+    // The second host has no lease. A host that offers the build takes the
+    // place, another that has voted here only when the second is not around.
     let next = offers::replacement(db, id, primary, backup, &build, !live.waits()).await?;
     let standby = match (next, backup, live.kept) {
         (Some(host), ..) => Some((host.id, host.epoch)),
