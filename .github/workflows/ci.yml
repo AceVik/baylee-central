@@ -50,10 +50,6 @@ jobs:
           cargo xtask policy --compiler-probe
           cargo xtask crypto-scope
           cargo xtask chrono-scope
-      # The deploy hook refuses a machine without what x86-64-v3 needs; its
-      # list of CPU flags, read on this x86-64-v3 runner, must pass.
-      - name: The deploy hook's CPU check passes on an x86-64-v3 runner
-        run: bash ops/deploy-hook check-cpu
 
   lint:
     runs-on: ubuntu-26.04
@@ -238,6 +234,22 @@ jobs:
             echo "Expected fixture failure did not occur"
             exit 1
           fi
+
+  # The installer of releases on a throwaway server with systemd and
+  # PostgreSQL: updates, refusals and accidents (docs/xtask.md).
+  deploy:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.100.0 --profile minimal
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: central-dev
+          save-if: false
+      - run: cargo xtask deploy-test
 
   wasm:
     runs-on: ubuntu-26.04

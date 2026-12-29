@@ -289,7 +289,7 @@ event outlives what it names), indexed by account and by time;
 `accounts.last_sign_in_at`, set at every password sign-in of either kind
 (and by a password change), never by renewal. Only the time, no address.
 `detail`, `beta_key_id` and `report_id` are for the design's later steps;
-nothing writes them yet. The previous binary, which the deploy hook
+nothing writes them yet. The previous binary, which the installer
 restarts when a new one fails, runs unchanged over it.
 
 ## The sweep

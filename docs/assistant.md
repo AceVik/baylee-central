@@ -831,7 +831,7 @@ client needs to build against.
 Nothing is offered to players yet: the default desk offers nothing, and
 the configuration it is handed is dropped. A Central built from this
 needs migration 000059 and the grant before its binary starts, as the
-deploy hook does.
+installer does.
 
 **What ran, and where.** On this Mac, at the tip that adds the tests:
 Clippy and the unit tests of the API, the store, the identity service and

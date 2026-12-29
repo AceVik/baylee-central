@@ -926,7 +926,7 @@ unique indexes of §4. It changes no grant of an existing table. The runtime's
 `INSERT` on `gateway_sids` covers the whole table, and the new column gets no
 `UPDATE`. The previous binary's startup check names the tables it knows and
 their exact grants, and as far as that check shows, it passes over new
-tables. So the deploy hook's fallback to that binary should need no rollback
+tables. So the installer's fallback to that binary should need no rollback
 of grants, which after migration 000014 it did ([operations](operations.md)).
 The implementation pass runs the previous binary over the migrated schema to
 prove it. The migration is forward-only. Like every migration it is tested for a fresh install, an upgrade from

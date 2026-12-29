@@ -1042,7 +1042,8 @@ with a legacy link still has to match it. An e2e test covers both.
 
 ## Operations
 
-1. Central's new release: migrate, grant, start, through `ops/deploy-hook`.
+1. Central's new release: migrate, grant, start, by its installer
+   ([operations](operations.md#updates-from-signed-packages)).
 2. `central.json` gains `browser.listen` (`127.0.0.1:28791`). The `baylee.app`
    site block passes `/api/*` to it instead of answering 404.
 3. Beta keys were issued with the new mode, until the open beta
