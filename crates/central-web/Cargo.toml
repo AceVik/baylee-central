@@ -19,10 +19,10 @@ sha2 = { version = "=0.11.3", default-features = false }
 # §3), so the gate's --all-features builds one half at a time.
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 leptos = { version = "=0.9.0-rc2", default-features = false, features = ["islands", "hydrate"] }
-wasm-bindgen = { version = "=0.2.130", default-features = false, features = ["std"] }
-wasm-bindgen-futures = "=0.4.80"
-js-sys = "=0.3.107"
-web-sys = { version = "=0.3.107", features = [
+wasm-bindgen = { version = "=0.2.131", default-features = false, features = ["std"] }
+wasm-bindgen-futures = "=0.4.81"
+js-sys = "=0.3.108"
+web-sys = { version = "=0.3.108", features = [
     "Blob",
     "CanvasRenderingContext2d",
     "Document",

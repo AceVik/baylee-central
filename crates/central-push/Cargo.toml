@@ -13,7 +13,7 @@ central-api = { path = "../central-api", version = "=0.1.0" }
 ece = { version = "=2.4.2", default-features = false, features = ["backend-openssl"] }
 jsonwebtoken = { version = "=12.0.0", default-features = false }
 jsonwebtoken-openssl = "=3.0.0"
-openssl = { version = "=0.10.82", default-features = false, features = ["aws-lc"] }
+openssl = { version = "=0.10.83", default-features = false, features = ["aws-lc"] }
 central-outbound = { path = "../central-outbound", version = "=0.1.0" }
 base64ct = { version = "=1.8.3", features = ["alloc"] }
 serde = { version = "=1.0.230", features = ["derive"] }

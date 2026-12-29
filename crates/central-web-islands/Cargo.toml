@@ -15,7 +15,7 @@ central-web = { path = "../central-web", version = "=0.1.0" }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 leptos = { version = "=0.9.0-rc2", default-features = false, features = ["islands", "hydrate"] }
-wasm-bindgen = { version = "=0.2.130", default-features = false, features = ["std"] }
+wasm-bindgen = { version = "=0.2.131", default-features = false, features = ["std"] }
 
 [features]
 # The administration's module: the islands of `/{lang}/account/admin…`

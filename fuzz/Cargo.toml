@@ -20,7 +20,7 @@ central-picture = { path = "../crates/central-picture" }
 central-picture-codec = { path = "../crates/central-picture-codec" }
 png = "=0.18.1"
 gif = { version = "=0.14.2", default-features = false, features = ["std"] }
-image-webp = "=0.2.4"
+image-webp = "=0.2.5"
 image = { version = "=0.25.10", default-features = false, features = ["bmp", "ico"] }
 ravif = { version = "=0.13.0", default-features = false, features = ["asm"] }
 

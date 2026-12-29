@@ -4,6 +4,8 @@ Current advisory handling: [bounded Ristretto exception for RUSTSEC-2026-0387](b
 enforced by the gate and dependency CI job since 28 October 2026. The historical
 19 October scanner result below predates that advisory.
 
+The lock file was resolved anew on 29 December 2026 ([the upgrade](../dependency-proposal/upgrade-2026-12-29.md)); the versions and the table below are those of the decision.
+
 Status: owner accepted on 2026-10-19 subject to review and tests. Used only by the isolated central-crypto spike; see ../crypto-protocol.md for evidence and gaps. This acceptance is separate from the HTTP graph.
 
 Owner's decision of 2026-11-11: Argon2id is also registration's proof of work, in SHA-256's place, through the pinned `argon2` 0.6.0 and its one feature that the crate already had (its release since [beta 9c](../dependency-proposal/beta9c.md)). No package, feature or graph edge is new. The question as it was put, the answer, the parameters and the evidence are in [the crypto protocol](../crypto-protocol.md) §"Registration's proof of work"; the source and graph review is in [the advisory record](bigint-advisory.md).
