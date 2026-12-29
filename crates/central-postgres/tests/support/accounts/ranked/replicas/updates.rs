@@ -310,7 +310,7 @@ async fn without_the_engine(table: &Table<'_>) {
 /// it before its first vote: without its lease or the build it is out. The one
 /// that has voted is asked again.
 async fn not_a_voter(table: &Table<'_>) {
-    let live = open(table, 160).await;
+    let live = open(table, 205).await;
     let matched = live.fence.match_id;
     let place_of = |node: &Node| Some(Uuid::from_bytes(node.id));
     expire(table, matched, Deadline::Standby).await;
@@ -482,6 +482,14 @@ async fn before_the_game(table: &Table<'_>) {
 }
 
 pub(super) async fn run(table: &Table<'_>) {
+    // The earlier cases have used most of an hour's searches.
+    table
+        .db
+        .execute_unprepared(
+            "UPDATE central_identity.ranked_tickets SET created_at=created_at-interval '1 hour'",
+        )
+        .await
+        .unwrap();
     before_the_game(table).await;
     without_the_engine(table).await;
     without_approval(table).await;
