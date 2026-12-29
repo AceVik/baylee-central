@@ -145,7 +145,7 @@ pub enum GatewayOrder {
         /// Offered.
         enabled: bool,
     },
-    /// Look for a newer release now.
+    /// Look for a newer release now. It changes nothing by itself.
     LookForUpdate {},
     /// Install this release as soon as no running game would be lost.
     InstallUpdate {
@@ -192,8 +192,7 @@ impl GatewayOrder {
     #[must_use]
     pub const fn fresh(&self) -> bool {
         match self {
-            Self::LookForUpdate {}
-            | Self::InstallUpdate { .. }
+            Self::InstallUpdate { .. }
             | Self::AgreeToUpdate { .. }
             | Self::HoldUpdate { .. }
             | Self::GoBack { .. }
@@ -214,7 +213,8 @@ impl GatewayOrder {
             | Self::SetThreshold { .. }
             | Self::RaiseLog { .. }
             | Self::Upkeep { .. }
-            | Self::SetProfile { .. } => false,
+            | Self::SetProfile { .. }
+            | Self::LookForUpdate {} => false,
         }
     }
 }
@@ -273,5 +273,22 @@ mod tests {
         let read: GatewayOrder =
             serde_json::from_str(r#"{"order":"set_limit","limit":"tables","to":9}"#).unwrap();
         assert!(!read.fresh() && read.game().is_none());
+    }
+
+    /// Looking for a release changes nothing; putting one in does.
+    #[test]
+    fn what_changes_the_programs_needs_a_young_sign_in() {
+        let read = |text: &str| serde_json::from_str::<GatewayOrder>(text).unwrap();
+        assert!(!read(r#"{"order":"look_for_update"}"#).fresh());
+        for order in [
+            r#"{"order":"install_update","version":"0.5.6"}"#,
+            r#"{"order":"agree_to_update","version":"0.5.6"}"#,
+            r#"{"order":"hold_update","version":"0.5.6"}"#,
+            r#"{"order":"go_back","version":"0.5.4"}"#,
+            r#"{"order":"restart_part","part":"agent"}"#,
+            r#"{"order":"start_backup"}"#,
+        ] {
+            assert!(read(order).fresh(), "{order}");
+        }
     }
 }

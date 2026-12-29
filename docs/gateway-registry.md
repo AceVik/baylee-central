@@ -445,7 +445,7 @@ A closed list (`central_api::gateway_order`), each word with everything it is ab
 | `raise_log` | `part`, `minutes` (1 to 60) | |
 | `upkeep` | `task` | |
 | `set_profile` | `host`, `profile`, `enabled` | |
-| `look_for_update` | nothing | yes |
+| `look_for_update` | nothing | |
 | `install_update`, `agree_to_update`, `hold_update`, `go_back` | `version` | yes |
 | `restart_part` | `part` | yes |
 | `start_backup` | nothing | yes |
