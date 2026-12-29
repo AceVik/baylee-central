@@ -27,7 +27,7 @@ use crate::{process, random, workspace};
 
 /// The version of the `wasm-bindgen` dependency and of the CLI that must
 /// match it.
-pub const BINDGEN: &str = "0.2.130";
+pub const BINDGEN: &str = "0.2.131";
 /// The committed files, relative to the repository.
 pub const OUTPUT: &str = "crates/central-web/crypto";
 /// What wasm-bindgen writes for the crate, in the order the sums list them.

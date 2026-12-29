@@ -11,7 +11,7 @@ all-features = true
 ignore = [
   "RUSTSEC-2026-0387",
   { id = "RUSTSEC-2024-0436", reason = "paste: compile-time proc macro of Leptos (owner 10.11.2026) and of rav1e 0.8.1 and rav1d 1.1.0 (owner 12.11.2026); remove when all drop it" },
-  { id = "RUSTSEC-2026-0620", reason = "curve25519-dalek 5.0.0 upgraded to 5.1.0; remaining 4.1.3 under opaque-ke/voprf only affects nightly Rust builds and Central builds on stable" },
+  { id = "RUSTSEC-2026-0620", reason = "both generations carry the fix (4.1.4 under opaque-ke/voprf, 5.1.1), but RustSec names only >= 5.1.0 as fixed (rustsec/advisory-db#3838); remove when it lists 4.1.4" },
 ]
 unmaintained = "all"
 unsound = "all"
@@ -25,8 +25,6 @@ skip = [
   { name = "argon2", version = "=0.5.3", reason = "OPAQUE's previous KSF is a test-only compatibility oracle for Argon2 0.6" },
   { name = "blake2", version = "=0.10.6", reason = "test-only Argon2 0.5 oracle vs runtime Argon2 0.6" },
   { name = "base64", version = "=0.22.1", reason = "ECE/JWT base64 API vs ureq 3.5" },
-  { name = "shlex", version = "=1.3.0", reason = "bindgen 0.72 parser vs cc build adapter" },
-  { name = "itertools", version = "=0.13.0", reason = "bindgen 0.72 adapter vs workspace tools" },
   # OPAQUE and SQLx use incompatible maintained crypto/RNG API generations.
   { name = "digest", version = "=0.10.7", reason = "OPAQUE digest API vs SQLx 0.9" },
   { name = "hkdf", version = "=0.12.4", reason = "OPAQUE HKDF API vs SQLx 0.9" },
@@ -36,21 +34,21 @@ skip = [
   { name = "rand_core", version = "=0.6.4", reason = "OPAQUE RNG traits vs SQLx 0.9" },
   { name = "hashbrown", version = "=0.16.1", reason = "SQLx hashlink vs SeaORM indexmap" },
   { name = "heck", version = "=0.4.1", reason = "SeaQuery derive vs SeaORM macro generation" },
+  { name = "windows-link", version = "=0.101.0", reason = "Tokio 1.55's own Windows bindings vs windows-sys 0.61 (mio)" },
   { name = "windows-sys", version = "=0.52.0", reason = "ring native adapter vs current Tokio" },
   { name = "block-buffer", version = "=0.10.4", reason = "OPAQUE digest 0.10 vs cipher 0.5 API generations" },
   { name = "crypto-common", version = "=0.1.7", reason = "OPAQUE digest 0.10 vs AEAD 0.6 API generations" },
   { name = "cpufeatures", version = "=0.2.17", reason = "OPAQUE/Dalek/SHA2 vs ChaCha20/Poly1305 generation" },
   { name = "getrandom", version = "=0.2.17", reason = "OPAQUE rand 0.8 trait compatibility; application uses 0.4" },
   { name = "syn", version = "=2.0.119", reason = "Dalek/zeroize proc macros still require syn 2" },
-  { name = "curve25519-dalek", version = "=4.1.3", reason = "OPAQUE (opaque-ke 4) vs the pairing's HPKE X25519 (x25519-dalek 3); no shared types" },
-  { name = "fiat-crypto", version = "=0.2.9", reason = "curve25519-dalek 4.1.3's fiat backend; built by neither (cfg never set)" },
+  { name = "curve25519-dalek", version = "=4.1.4", reason = "OPAQUE (opaque-ke 4) vs the pairing's HPKE X25519 (x25519-dalek 3); no shared types" },
+  { name = "fiat-crypto", version = "=0.2.9", reason = "curve25519-dalek 4.1.4's fiat backend; built by neither (cfg never set)" },
   # Leptos (docs/dependency-proposal/leptos.md, owner 10.11.2026).
   { name = "convert_case", version = "=0.6.0", reason = "Leptos' config crate vs leptos_macro's convert_case 0.12" },
   { name = "itertools", version = "=0.14.0", reason = "SeaORM 2 vs Leptos 0.9's leptos_macro (itertools 0.15)" },
-  { name = "prettyplease", version = "=0.3.0", reason = "leptos_macro (syn 3) vs bindgen 0.72's prettyplease 0.2" },
   # The picture worker's codecs (docs/dependency-proposal/profile-picture.md,
   # owner 12.11.2026), all in central-picture-codec only.
-  { name = "miniz_oxide", version = "=0.8.9", reason = "png 0.18.1 declares it and calls nothing of it; flate2 1.1.11 uses 0.9" },
+  { name = "miniz_oxide", version = "=0.8.9", reason = "png 0.18.1 declares it and calls nothing of it; flate2 1.2.0 uses 0.9" },
   { name = "nom", version = "=7.1.3", reason = "bindgen's cexpr (push) vs av1-grain's nom 8 (rav1e)" },
   { name = "rand", version = "=0.9.5", reason = "rav1e's cfg(fuzzing) dependency; in the lock, built by no target" },
   { name = "rand_core", version = "=0.9.5", reason = "rav1e's cfg(fuzzing) dependency; in the lock, built by no target" },

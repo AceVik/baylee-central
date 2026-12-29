@@ -4,6 +4,8 @@ Status: resolved only; not adopted by the application workspace. Owner acceptanc
 
 The proposed direct dependencies are Axum 0.8.9, Tokio 1.53.3, Tower 0.5.3, Tower HTTP 0.6.8 and HTTP Body Util 0.1.5 (tests). Cargo.lock fixes 49 external packages, including target-specific packages. All application-facing APIs will remain safe Rust. The Rust standard library, compiler/runtime and OS are also part of the trusted computing base.
 
+The lock file was resolved anew on 29.12.2026 ([the upgrade](upgrade-2026-12-29.md)); the table and the versions above are those of the decision, 19.10.2026.
+
 Marker counts below are a conservative textual inventory across package Rust sources, including tests/comments/cfg-inactive code. They are NOT a soundness audit or proof that a package without markers has no unsafe dependencies or macro expansions. Features and sources are reproducible from Cargo.toml/Cargo.lock; advisory verification and HTTP boundary tests are required before adoption/release.
 
 | Package | License expression | Files with unsafe/asm markers | Build script |

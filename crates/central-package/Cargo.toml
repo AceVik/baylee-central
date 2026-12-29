@@ -13,10 +13,10 @@ workspace = true
 [dependencies]
 base64ct = { version = "=1.8.3", features = ["alloc"] }
 ed25519-dalek = { version = "=3.0.0", default-features = false, features = ["zeroize"] }
-flate2 = "=1.1.11"
+flate2 = "=1.2.0"
 getrandom = { version = "=0.4.4", features = ["sys_rng"] }
 serde = { version = "=1.0.230", features = ["derive"] }
 serde_json = "=1.0.157"
 sha2 = { version = "=0.11.3", default-features = false }
-thiserror = { version = "=2.0.21", default-features = false, features = ["std"] }
+thiserror = { version = "=2.0.27", default-features = false, features = ["std"] }
 zeroize = { version = "=1.9.2", features = ["alloc", "derive"] }

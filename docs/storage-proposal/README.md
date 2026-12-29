@@ -11,6 +11,10 @@ The migration library transitively enables SeaORM defaults/schema support;
 therefore the resolved graph is larger than the explicitly requested feature set.
 Do not call schema-sync in the service.
 
+The lock file was resolved anew on 29 December 2026
+([the upgrade](../dependency-proposal/upgrade-2026-12-29.md)); the numbers and
+versions below are those of the decision.
+
 Cargo.lock resolves 294 external packages across target/optional metadata.
 That is not a count of code linked into each executable. Cargo tree shows no
 active sea-orm-cli or libsqlite3-sys path on the current Windows target; no MySQL
