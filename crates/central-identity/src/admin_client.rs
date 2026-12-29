@@ -15,6 +15,7 @@ use central_api::admin::client::{
     PERMIT_SECONDS, PERMITS_PER_MINUTE, Report, ReportPage, Runner, Who,
 };
 use central_api::admin::{self, AccountQuery, RankedHosting, ai};
+use central_api::ranked::bar::Bar;
 use central_api::reports::{ReportChange, ReportDetail, ReportSummary};
 use central_postgres::{AdminSession, ReportCaller};
 use std::collections::BTreeMap;
@@ -171,6 +172,23 @@ impl IdentityService {
             Change::SetGatewayApproval { gateway, enabled } => {
                 self.store.set_gateway_approval(by, gateway, enabled).await
             }
+            Change::SignOut { account } => {
+                self.store.sign_out_everywhere(by, account).await?;
+                self.sessions_changed(&account);
+                Ok(())
+            }
+            Change::BarRanked {
+                account,
+                days,
+                reason,
+            } => self.store.bar_ranked(by, account, days, &reason).await,
+            Change::LiftRankedBar { account } => self.store.lift_ranked_bar(by, account).await,
+            Change::SetAiDailyGames { account, games } => {
+                self.store.set_ai_daily_games(by, account, games).await
+            }
+            Change::StopRankedHosting { gateway } => {
+                self.store.set_ranked_verification(by, gateway, false).await
+            }
         }
     }
 
@@ -210,31 +228,21 @@ impl IdentityService {
                     games: games.unwrap_or_default(),
                 }
             }
-            Ask::Accounts { query, before } => {
-                let query = query
-                    .as_deref()
-                    .map(AccountQuery::parse_shown)
-                    .transpose()?;
-                let (accounts, more) = self
-                    .store
-                    .admin_accounts(by, query.as_ref(), before)
-                    .await?;
-                Answer::Accounts {
-                    accounts: accounts.into_iter().map(account).collect(),
-                    more,
-                }
-            }
-            Ask::Account { account: id } => {
-                let (seen, _, gateways, _) = self.store.admin_account(by, id).await?;
-                Answer::Account {
-                    account: account(seen),
-                    gateways,
-                }
+            request @ (Ask::Accounts { .. } | Ask::Account { .. }) => {
+                self.client_accounts(request, by).await?
             }
             Ask::Gateways { state, before } => {
                 let (gateways, more) = self.store.admin_gateways(by, state, before).await?;
+                let ids: Vec<_> = gateways.iter().map(|gateway| gateway.id).collect();
+                let load = self.store.admin_ranked_load(by, &ids).await?;
                 Answer::Gateways {
-                    gateways: gateways.into_iter().map(gateway).collect(),
+                    gateways: gateways
+                        .into_iter()
+                        .map(|seen| {
+                            let load = load.get(&seen.id).copied().unwrap_or_default();
+                            gateway(seen, load)
+                        })
+                        .collect(),
                     more,
                 }
             }
@@ -274,6 +282,45 @@ impl IdentityService {
         })
     }
 
+    /// Accounts, each with until when it is kept out of ranked matches, and one of them
+    /// with the reason.
+    async fn client_accounts(&self, request: Ask, by: AdminSession<'_>) -> Result<Answer, Error> {
+        Ok(match request {
+            Ask::Accounts { query, before } => {
+                let query = query
+                    .as_deref()
+                    .map(AccountQuery::parse_shown)
+                    .transpose()?;
+                let (accounts, more) = self
+                    .store
+                    .admin_accounts(by, query.as_ref(), before)
+                    .await?;
+                let ids: Vec<_> = accounts.iter().map(|account| account.id).collect();
+                let bars = self.store.admin_bars(by, &ids).await?;
+                Answer::Accounts {
+                    accounts: accounts
+                        .into_iter()
+                        .map(|seen| {
+                            let bar = bars.get(&seen.id);
+                            account(seen, bar)
+                        })
+                        .collect(),
+                    more,
+                }
+            }
+            Ask::Account { account: id } => {
+                let (seen, _, gateways, _) = self.store.admin_account(by, id).await?;
+                let bar = self.store.admin_bars(by, &[id]).await?.remove(&id);
+                Answer::Account {
+                    account: account(seen, bar.as_ref()),
+                    gateways,
+                    bar,
+                }
+            }
+            _ => return Err(Error::Rejected),
+        })
+    }
+
     /// The AI players and the bug reports.
     async fn client_work(&self, request: Ask, client: &Token) -> Result<Answer, Error> {
         let by = AdminSession::Client(client);
@@ -289,6 +336,7 @@ impl IdentityService {
                             ai_player(player, setup)
                         })
                         .collect(),
+                    most_daily_games: admin::MAX_DAILY_GAMES,
                 }
             }
             Ask::AiSettings {} => {
@@ -336,7 +384,7 @@ impl IdentityService {
     }
 }
 
-fn account(seen: admin::AdminAccount) -> Account {
+fn account(seen: admin::AdminAccount, bar: Option<&Bar>) -> Account {
     Account {
         id: seen.id,
         display_name: seen.display_name,
@@ -345,10 +393,11 @@ fn account(seen: admin::AdminAccount) -> Account {
         state: seen.state,
         created_at: seen.created_at,
         last_sign_in_at: seen.last_sign_in_at,
+        barred_until: bar.map(|bar| bar.until),
     }
 }
 
-fn gateway(seen: admin::AdminGateway) -> Gateway {
+fn gateway(seen: admin::AdminGateway, (matches, matches_alone): (u32, u32)) -> Gateway {
     Gateway {
         id: seen.id,
         origin: seen.origin,
@@ -359,6 +408,8 @@ fn gateway(seen: admin::AdminGateway) -> Gateway {
         owner_tag: seen.owner_tag,
         state: seen.state,
         ranked: seen.ranked_hosting == RankedHosting::Verified,
+        matches,
+        matches_alone,
         online: seen.online,
         last_seen: seen.last_seen,
         created_at: seen.created_at,

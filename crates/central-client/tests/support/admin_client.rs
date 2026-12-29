@@ -15,7 +15,7 @@ use central_api::{
         games::{GameFilter, GameSeats},
     },
     gateway::GatewayMetadata,
-    ranked::ai::AiKind,
+    ranked::{self, ai::AiKind},
     reports::{Announced, ReportFilter, ReportSort, ReportStatus},
     wire::{Identity, Request, Response},
 };
@@ -118,8 +118,9 @@ pub(crate) fn run(
         Some(&desk.cookie)
     ));
     reads(&desk);
-    let gateway = approves(&desk);
+    let (registered, gateway) = approves(&desk);
     triages(&desk, &gateway);
+    orders(&desk, bridge, registered);
     switches(&desk);
     permits(&desk);
     loses_the_right(&desk);
@@ -134,6 +135,7 @@ fn questions(identity: Identity) -> Vec<Ask> {
         Ask::AiResults { days: 7 },
         Ask::Challenges { days: 7 },
         Ask::ChatHealth { days: 7 },
+        Ask::Seasons {},
         Ask::Games {
             filter: every_game(),
             before: None,
@@ -219,6 +221,7 @@ fn reads(desk: &Desk<'_>) {
         "ai_results",
         "challenges",
         "chat_health",
+        "seasons",
         "games",
         "accounts",
         "account",
@@ -269,7 +272,7 @@ fn reads(desk: &Desk<'_>) {
 }
 
 /// Its own gateway, approved and disabled again from the client.
-fn approves(desk: &Desk<'_>) -> Token {
+fn approves(desk: &Desk<'_>) -> ([u8; 16], Token) {
     let registered = desk
         .session
         .register_gateway(
@@ -315,7 +318,7 @@ fn approves(desk: &Desk<'_>) -> Token {
         .err(),
         Some(Error::Rejected)
     );
-    registered.credential
+    (registered.gateway, registered.credential)
 }
 
 fn triages(desk: &Desk<'_>, gateway: &Token) {
@@ -368,6 +371,72 @@ fn triages(desk: &Desk<'_>, gateway: &Token) {
     );
 }
 
+/// A player signed out everywhere, kept out of ranked matches and let in again, and a
+/// gateway's ranked hosting.
+fn orders(desk: &Desk<'_>, bridge: &Token, gateway: [u8; 16]) {
+    let (player, session) = moved(desk.http, bridge, "deskless-two");
+    close(desk.http, bridge, "deskless-two", player);
+    let account = player.account;
+    let bar = |days, reason: &str| Change::BarRanked {
+        account,
+        days,
+        reason: reason.into(),
+    };
+    let page = || desk.read(Ask::Account { account });
+    let asked = |session: &Session| session.ranked(desk.http, ranked::Request::Barred);
+    assert!(page()["bar"].is_null() && page()["account"]["barred_until"].is_null());
+    assert!(matches!(
+        asked(&session),
+        Ok(ranked::Response::Barred { bar: None })
+    ));
+    assert_eq!(desk.change(bar(0, "Why")).err(), Some(Error::Rejected));
+    assert_eq!(desk.change(bar(7, "Left on purpose.")), Ok(true));
+    let read = page();
+    assert_eq!(read["bar"]["reason"], "Left on purpose.");
+    assert_eq!(read["account"]["barred_until"], read["bar"]["until"]);
+    let Ok(ranked::Response::Barred { bar: Some(told) }) = asked(&session) else {
+        panic!("the player is told");
+    };
+    assert_eq!(told.reason, "Left on purpose.");
+    assert_eq!(read["bar"]["until"], told.until);
+    assert_eq!(desk.change(Change::LiftRankedBar { account }), Ok(true));
+    assert!(page()["bar"].is_null());
+
+    session.check_active(desk.http).unwrap();
+    assert_eq!(desk.change(Change::SignOut { account }), Ok(true));
+    assert!(session.check_active(desk.http).is_err());
+    assert_eq!(
+        desk.change(Change::SignOut { account: [9; 16] }).err(),
+        Some(Error::Rejected)
+    );
+    desk.session.check_active(desk.http).unwrap();
+
+    let hosts = || {
+        let page = desk.read(Ask::Gateways {
+            state: None,
+            before: None,
+        });
+        let gateways = page["gateways"].as_array().unwrap();
+        let of = gateways.iter().find(|gateway| gateway["origin"] == GATEWAY);
+        of.unwrap().clone()
+    };
+    desk.runtime
+        .block_on(desk.operator.execute_unprepared(&format!(
+            "UPDATE central_identity.gateway_approvals SET ranked_verified = true
+             WHERE gateway_id = '{}'",
+            Uuid::from_bytes(gateway)
+        )))
+        .unwrap();
+    assert_eq!(hosts()["ranked"], true);
+    assert_eq!(
+        (&hosts()["matches"], &hosts()["matches_alone"]),
+        (&0.into(), &0.into())
+    );
+    let stop = || Change::StopRankedHosting { gateway };
+    assert_eq!(desk.change(stop()), Ok(true));
+    assert_eq!(hosts()["ranked"], false);
+}
+
 /// One AI, made at the website: on and off, the settings, everything stopped.
 fn switches(desk: &Desk<'_>) {
     let Response::Admin {
@@ -412,7 +481,18 @@ fn switches(desk: &Desk<'_>) {
         );
         assert_eq!(player()["enabled"], enabled);
     }
+    let games = |account| Change::SetAiDailyGames {
+        account,
+        games: Some(12),
+    };
+    assert!(player()["daily_games"].is_null());
+    assert_eq!(desk.change(games(account)), Ok(true));
+    assert_eq!(player()["daily_games"], 12);
     // A person is no AI player.
+    assert_eq!(
+        desk.change(games(desk.identity.account)).err(),
+        Some(Error::Rejected)
+    );
     assert_eq!(
         desk.change(Change::SetAiEnabled {
             account: desk.identity.account,

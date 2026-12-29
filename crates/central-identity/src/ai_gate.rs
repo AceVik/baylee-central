@@ -228,6 +228,7 @@ impl ForAi {
             | ranked::Request::BoardPictures { .. } => Self::Allowed,
             ranked::Request::Join { .. }
             | ranked::Request::Cancel { .. }
+            | ranked::Request::Barred
             | ranked::Request::PreviewDeck { .. }
             | ranked::Request::Export { .. } => Self::Refused,
         }

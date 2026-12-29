@@ -68,6 +68,7 @@ fn which(ask: &Ask) -> Option<Which> {
         Ask::AiResults { days } => ("ai_results", days),
         Ask::Challenges { days } => ("challenges", days),
         Ask::ChatHealth { days } => ("chat_health", days),
+        Ask::Seasons {} => ("seasons", 0),
         _ => return None,
     })
 }
@@ -120,6 +121,9 @@ impl IdentityService {
             },
             Ask::Challenges { days } => Answer::Challenges {
                 challenges: Box::new(self.store.admin_challenges(by, days).await?),
+            },
+            Ask::Seasons {} => Answer::Seasons {
+                calendar: Box::new(self.store.admin_calendar(by).await?),
             },
             Ask::ChatHealth { days } => {
                 self.write_chat_counts().await;

@@ -10152,3 +10152,35 @@ hears a refusal, not that they should prove themselves. The other tokens keep
 their fixed vectors.
 
 These passes are by the implementing agent and are not an independent audit.
+
+## What an administrator does to an account, 29 December 2026
+
+Design pass. From the game client an administrator signs an account out
+everywhere, keeps it out of ranked matches for a while and lets it in again, sets
+an AI player's games a day, takes ranked hosting from a gateway, and reads the
+seasons and the tasks' calendar ([administration](administration.md#what-an-administrator-orders-29-december-2026)).
+Assets: a person's sessions, their place in the ladder, and what was written about
+them. Invariants: the right is read in the transaction that changes; what ends or
+keeps out needs that right alone, what lets in, starts or moves matches needs a
+password sign-in less than 30 minutes old; each is one variant of a closed list and
+goes through the permit; the reason is shown to the player and to administrators and
+is in no audit event and no log; a deleted account leaves nothing.
+
+Implementation pass. Migration 000085 adds one table that goes with the account; the
+runtime's grants are exact and checked at startup. A bar and a search order
+themselves by the account's row: the bar takes `FOR NO KEY UPDATE`, a search holds
+`FOR SHARE` before it reads the bar. Signing out locks the same row, ends the
+browsers' sessions at gateways and then all others by the functions that end one.
+The reason is bounded, of one line and without control or direction characters where
+it is read and again in the store. The calendar's query names no column of a task's
+content.
+
+Adversarial pass. Each change is refused for a stranger's session and an unknown
+one; for values out of bounds; for an account that is none, cannot sign in or is an
+AI player. Those that need it are refused 31 minutes after the sign-in, and signing
+out and keeping out are not. Bars and searches are made at the same time in ten
+rounds, after which nobody who is kept out searches. A bar leaves a reserved match
+as it is, is told to its player and not to another, holds nobody once it is over, and
+is gone after the sweep and with the account. The words that the website alone has are refused as before.
+
+These passes are by the implementing agent and are not an independent audit.

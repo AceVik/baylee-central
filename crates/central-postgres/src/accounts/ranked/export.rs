@@ -50,6 +50,7 @@ pub(super) async fn page(
         Table::Matches => matches(db, me, after).await?,
         Table::Tickets => tickets(db, me, after).await?,
         Table::Cosmetics => cosmetics(db, me, after).await?,
+        Table::Bars => bars(db, me, after).await?,
     };
     let more = entries.len() > table.page_size();
     let entries: Vec<Entry> = entries.into_iter().take(table.page_size()).collect();
@@ -612,6 +613,19 @@ async fn tickets(
             })
         })
         .collect()
+}
+
+/// The one that holds, if there is one, by the account's own id.
+async fn bars(db: &DatabaseTransaction, me: Uuid, after: Option<Key>) -> Result<Vec<Entry>, Error> {
+    if after.is_some() {
+        return Ok(Vec::new());
+    }
+    let bar = crate::accounts::bars::of(db, me).await?;
+    let account = me.into_bytes();
+    Ok(bar
+        .map(|bar| Entry::Bar { account, bar })
+        .into_iter()
+        .collect())
 }
 
 async fn cosmetics(

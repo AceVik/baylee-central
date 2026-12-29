@@ -744,3 +744,22 @@ number of matches it reads afterwards is final.
   `DROP TABLE central_identity.ranked_pause;` and
   `DELETE FROM public.seaql_migrations WHERE version =
   'm20261228_000083_ranked_pause';`.
+
+## Accounts kept out of ranked matches (migration 000085)
+
+`m20261229_000085_ranked_bars`
+([administration](administration.md#kept-out-of-ranked-matches)) adds
+`ranked_bars (account_id, set_at, until, reason)`, at most one row for an account,
+which goes with the account. The runtime holds `SELECT`, `INSERT`, `DELETE` and
+`UPDATE` of all but the account (`ops/grants.sql`, checked at startup). A search
+reads it by its key, as it joins.
+
+- **On live data:** creating it takes `SHARE ROW EXCLUSIVE` on `accounts` for its
+  foreign key, for as long as the migration's transaction lasts: sign-ins that write
+  wait for that moment, readers do not.
+- **Earlier binaries** never name the table and run unchanged over it; they let an
+  account search that is kept out.
+- **The way back, entirely,** with the previous binary in place:
+  `DROP TABLE central_identity.ranked_bars;` and
+  `DELETE FROM public.seaql_migrations WHERE version =
+  'm20261229_000085_ranked_bars';`.

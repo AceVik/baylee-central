@@ -117,6 +117,12 @@ impl AccountStore {
                         .await?,
                 }
             }
+            api::Request::Barred => {
+                let me = actor(&db, session.ok_or(Error::Rejected)?, false).await?;
+                api::Response::Barred {
+                    bar: super::bars::of(&db, me).await?,
+                }
+            }
             api::Request::Ai { request } => {
                 let Some(session @ Session::Native(_)) = session else {
                     return Err(Error::Rejected);

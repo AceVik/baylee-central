@@ -43,6 +43,12 @@ pub enum Action {
     RankedRevoked,
     /// A gateway token was revoked by an administrator.
     GatewayTokenRevoked,
+    /// Every session of an account was ended.
+    SignedOut,
+    /// An account is kept out of ranked matches for a while.
+    RankedBarred,
+    /// An account may play ranked matches again.
+    RankedBarLifted,
     /// An administrator made a report token.
     ReportTokenCreated,
     /// An administrator revoked a report token.
@@ -112,6 +118,9 @@ impl Action {
             Self::RankedVerified => "gateway.ranked_verified",
             Self::RankedRevoked => "gateway.ranked_revoked",
             Self::GatewayTokenRevoked => "gateway.token_revoked",
+            Self::SignedOut => "account.signed_out",
+            Self::RankedBarred => "account.ranked_barred",
+            Self::RankedBarLifted => "account.ranked_bar_lifted",
             Self::ReportTokenCreated => "report_token.created",
             Self::ReportTokenRevoked => "report_token.revoked",
             Self::RegistrationClosed => "registration.closed",
@@ -839,14 +848,14 @@ impl AccountStore {
     ///
     /// # Errors
     /// `Rejected` for an unknown gateway or without a fresh administrator's
-    /// browser session, `Conflict` when a grant requires directory approval.
+    /// session, `Conflict` when a grant requires directory approval.
     pub async fn set_ranked_verification(
         &self,
-        browser: &Token,
+        session: impl Into<AdminSession<'_>>,
         gateway: [u8; 16],
         verified: bool,
     ) -> Result<(), Error> {
-        let (tx, actor) = self.acting_administrator(browser).await?;
+        let (tx, actor) = self.acting_administrator_fresh(session, true).await?;
         let gateway = Uuid::from_bytes(gateway);
         tx.query_one_raw(statement(
             "SELECT id FROM central_identity.gateways WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
@@ -888,6 +897,83 @@ impl AccountStore {
                 Action::RankedRevoked
             };
             audit_gateway(&tx, actor, action, gateway).await?;
+        }
+        tx.commit().await.map_err(|_| Error::Unavailable)
+    }
+
+    /// How many ranked matches run on each of `gateways`, and how many of them no second
+    /// host could take over, for an administrator. A host that is away has five minutes to
+    /// come back to a match, so it still counts for that long.
+    ///
+    /// # Errors
+    /// `Rejected` without an administrator's live session; storage failure.
+    pub async fn admin_ranked_load(
+        &self,
+        session: AdminSession<'_>,
+        gateways: &[[u8; 16]],
+    ) -> Result<BTreeMap<[u8; 16], (u32, u32)>, Error> {
+        let tx = self.db.begin().await.map_err(|_| Error::Unavailable)?;
+        Self::administrator(&tx, session).await?;
+        let ids: Vec<Uuid> = gateways.iter().copied().map(Uuid::from_bytes).collect();
+        let rows = tx
+            .query_all_raw(statement(
+                "SELECT m.host_id, count(*)::bigint AS matches,
+                     (count(*) FILTER (WHERE NOT EXISTS (
+                         SELECT 1 FROM central_identity.ranked_replicas r
+                         WHERE r.match_id = m.id AND r.standby_id IS NOT NULL)))::bigint AS alone
+                 FROM central_identity.ranked_matches m
+                 WHERE m.host_id = ANY($1) AND m.state IN ('reserved', 'playing')
+                   AND m.lease_until > pg_catalog.clock_timestamp() - interval '5 minutes'
+                 GROUP BY m.host_id",
+                vec![ids.into()],
+            ))
+            .await
+            .map_err(|_| Error::Unavailable)?;
+        tx.commit().await.map_err(|_| Error::Unavailable)?;
+        rows.iter()
+            .map(|row| {
+                let count = |name| {
+                    let count: i64 = row.try_get("", name).map_err(|_| Error::Unavailable)?;
+                    u32::try_from(count).map_err(|_| Error::Unavailable)
+                };
+                Ok((id(row, "host_id")?, (count("matches")?, count("alone")?)))
+            })
+            .collect()
+    }
+
+    /// End every session of `account`: the client's with its tokens at gateways, the
+    /// website's, and those at gateways that a browser plays at. Its password stays.
+    ///
+    /// # Errors
+    /// `Rejected` without an administrator or for an account that cannot sign in; storage
+    /// failure.
+    pub async fn sign_out_everywhere(
+        &self,
+        session: AdminSession<'_>,
+        account: [u8; 16],
+    ) -> Result<(), Error> {
+        let account = Uuid::from_bytes(account);
+        let (tx, actor) = self.acting_administrator_fresh(session, false).await?;
+        // A sign-in waits for this row, so none is made beside what ends here.
+        tx.query_one_raw(statement(
+            "SELECT id FROM central_identity.accounts
+             WHERE id = $1 AND credential IS NOT NULL FOR NO KEY UPDATE",
+            vec![account.into()],
+        ))
+        .await
+        .map_err(|_| Error::Unavailable)?
+        .ok_or(Error::Rejected)?;
+        let plays = super::web_play::end_all(&tx, account).await?;
+        let sessions = tx
+            .execute_raw(statement(
+                "DELETE FROM central_identity.sessions WHERE account_id = $1",
+                vec![account.into()],
+            ))
+            .await
+            .map_err(|_| Error::Unavailable)?
+            .rows_affected();
+        if plays + sessions > 0 {
+            audit(&tx, Some(actor), Action::SignedOut, account).await?;
         }
         tx.commit().await.map_err(|_| Error::Unavailable)
     }
@@ -1366,6 +1452,7 @@ pub async fn sweep_with(db: &DatabaseConnection, counting: Counting) -> Result<S
     let picture_reports = super::pictures::sweep(&tx).await?;
     let donations = super::donations::sweep(&tx).await?;
     let tickets = super::ranked::sweep_tickets(&tx).await?;
+    super::bars::sweep(&tx).await?;
     let activity = super::stats::sweep(&tx, counting.activity).await?;
     let countries = super::countries::sweep(&tx).await?;
     // Last: it holds the gateways' revocation streams until the commit.

@@ -171,6 +171,11 @@ pub(super) async fn signed_out(tx: &impl ConnectionTrait, digest: &[u8]) -> Resu
         .map(|_| ())
 }
 
+/// End every play session of `account`, whose row the caller holds.
+pub(super) async fn end_all(tx: &impl ConnectionTrait, account: Uuid) -> Result<u64, Error> {
+    end(tx, "p.account_id = $1", &[account.into()]).await
+}
+
 /// The play sessions started from the website session `previous` of `account`,
 /// before a sign-in in the same browser replaces it; [`carry`] hands them on.
 pub(super) async fn started_from(

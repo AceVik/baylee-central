@@ -277,6 +277,7 @@ Nothing settles from an ended ticket. A match's consent check reads its tickets 
 | `matches` | match ID, 30 | Season, format, this account's seat, own deck commitment and claim, host ID and origin, state, engine game ID, own result, reservation and end. Also this seat's own decisions about the named operators: host, origin, epoch, approved or declined, and the accepted terms version. |
 | `tickets` | request key, 30 | Every ticket Central still keeps: season, format, own deck commitment, queue Elo, protection choice, state, match ID, admission and end of waiting. |
 | `cosmetics` | league and division, 30 | Each unlocked division set and when it was earned. |
+| `bars` | account ID, 30 | What keeps this account out of ranked matches, while it does: since when, until when and the reason. |
 
 The opponent appears only as its public account ID on a settled receipt. Settlement gives both players a rating row, and with it a public profile under that ID. This also holds for an opponent without a display name. The export never carries the opponent's commitment, deck, ratings or seat, and never its operator decisions. It also leaves out the receipt's `opponent_established` and `elo_gap` columns, which describe the opponent. Host aliases, journals, witnesses, seeds, clocks, start fingerprints, ranked tokens and credentials have no field in it. Neither has a version's inherited placement credit. The private deck version hash is replaced by the deck's public ID. An account that never played gets empty, complete datasets.
 
@@ -313,6 +314,10 @@ The build a host offers decides which **new** matches it gets. It says nothing a
 - A replicated match without a game keeps to the build it was given for.
 - A new verification, or five minutes of silence, ends what the host ran, as before. A host voids a single-host match that it cannot carry on.
 - A single host that no longer knows the game cannot void the match either. When it answers a player who comes back, through Central's relay, that it has no seat for them in the game (403 with the error `no matching ranked seat`), a result has five minutes left to arrive. After that a player's poll ends the match unrated, and both players can search again. A seat for either player takes that back. Any other 403, such as one from a proxy in front of the host, says nothing about the game. A host that restarts gives no such answer: it is not reached until it has its games back.
+
+### An account that is kept out
+
+An administrator can keep an account out of ranked matches until a day, with a reason that the player reads ([administration](administration.md#kept-out-of-ranked-matches)). A waiting search is closed as it is set, a `Join` is refused (`Rejected`), and a match that is being played goes on and counts. `ranked::Request::Barred` answers the account's own session, on both listeners, with the bar that holds or with none. A client asks it after a refused `Join`, since the refusal itself does not say why; a Central from before migration 000085 refuses the question too, which means "nothing known".
 
 ### While an update waits
 

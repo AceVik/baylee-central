@@ -52,6 +52,7 @@ pages are to go.*
   deletion](account-deletion.md#the-operators-erasure-26112026)),
   `gateway.approved`, `gateway.disabled`, `gateway.token_revoked`,
   `gateway.ranked_verified`, `gateway.ranked_revoked`,
+  `account.signed_out`, `account.ranked_barred`, `account.ranked_bar_lifted`,
   `report_token.created`, `report_token.revoked`, and for AI players
   ([AI players](ai-players.md)) `ai.created`, `ai.removed`, `ai.enabled`,
   `ai.disabled`, `ai.changed`, `ai.settings_changed`,
@@ -303,7 +304,8 @@ events older than three years, as the privacy notice allows, (since
 step 2b) the digests of expired reset codes and (since the pairing) expired
 pairings, (since migration 000072) the play sessions at gateways that ran
 out, and (since 000076) clears who changed an AI player's decks, prompt or
-rating more than three years ago, in one transaction, and prints the counts
+rating more than three years ago, (since 000085) what kept an account [out of
+ranked matches](#kept-out-of-ranked-matches) and is over, in one transaction, and prints the counts
 on standard error. A daily systemd timer runs it ([operations](operations.md)
 §"Administration"). The runtime cannot.
 
@@ -357,14 +359,15 @@ has no word in it, so it is refused where the request is read.
 | `countries` | the website's [countries](#countries-18-december-2026), counts below five without a number |
 | `games { filter, before }`, `account_games { account, before }` | finished ranked games, as on the [website](#ranked-games-18-december-2026) |
 | `seated { games }` | [who sits](#who-sits-in-a-ranked-game) in up to 50 ranked games, by the ids their hosts gave them |
-| `accounts { query, before }`, `account { account }` | accounts, by display name or tag; one with the gateways it registered |
+| `accounts { query, before }`, `account { account }` | accounts, by display name or tag, each with until when it is [kept out of ranked matches](#kept-out-of-ranked-matches); one with the gateways it registered and the reason |
 | `ai_players`, `ai_settings` | the AI players with rating, games and what is known of their runner; the settings for all |
 | `ladder { days }` | how the ratings of people and of AI players are spread in each format, how they moved on each day, promotions and demotions, and how long people waited for a match and how often an AI filled their search |
 | `ai_results { days }` | each AI player's games against people and against AI players: won, drawn, how long |
 | `challenges { days }` | the Daily and the Weekly, each task of the period, the Tower's expeditions and its duels by floor: begun, won, lost, given up |
 | `chat_health { days }` | how many messages Central took and how many it refused, by the answer the sender got; how many accounts have a chat device |
+| `seasons` | the [seasons and the tasks' calendar](#the-seasons-and-the-tasks), read only |
 | `reports { … }`, `report { report }` | bug reports |
-| `gateways { state, before }` | registered gateways |
+| `gateways { state, before }` | registered gateways, each with how many ranked matches it hosts now and how many of them no second host could take over |
 | `audit { account, before }` | the audit, with today's names |
 | `permit { change }`, `carry { permit, change }` | a change, below |
 
@@ -373,7 +376,7 @@ has no word in it, so it is refused where the request is read.
 each can show its change; any other number is refused. `statistics` answers no days
 before, so it takes 14, 60 and 180 as well, which a client splits in two. They name no account but an AI player's. They and
 `statistics` read the most of all questions, and the store has four connections
-for everybody: so there are 23 of them in all, they are counted one at a time, whoever asks (a question that
+for everybody: so there are 24 of them in all, they are counted one at a time, whoever asks (a question that
 waits longer than 20 seconds is answered `Busy`), each statement for five seconds
 at most, and an answer is given again for a minute, for more than 31 days ten
 minutes (`central-identity`, `admin_sums.rs`). The role is read for a kept answer
@@ -391,8 +394,8 @@ placement games.
 
 **What is not in it.** Giving or taking the role, resetting a sign-in, a tag,
 report, runner and gateway tokens, registration, the assistant's key and
-settings, making, changing or removing an AI, trashing and purging reports,
-ranked verification. **What the answers leave out**: the sign-in name (the
+settings, making or removing an AI and changing more of one than its games a day,
+trashing and purging reports, granting ranked verification. **What the answers leave out**: the sign-in name (the
 website shows it), whether an account administers, an outstanding reset,
 whether it has a recovery code, how many tokens a gateway holds, and who sent
 a report. The search finds nobody by a sign-in name, so it cannot be used to
@@ -413,10 +416,12 @@ session that asked, and are good for that change and once. A session is given
 asked for and again by the change.
 
 A change that starts something (an AI switched on, the settings, a gateway's
-approval or its end) needs a password sign-in less than 30 minutes old, as on
-the website; its `permit` is answered `prove_again` where that is missing, and
+approval or its end, the end of its ranked hosting, an AI player's games a day,
+an account let into ranked matches again) needs a password sign-in less than 30
+minutes old, as on the website; its `permit` is answered `prove_again` where that is missing, and
 nothing was done. What only stops something (an AI switched off, all of them
-stopped), a report's state and a note do not. A client's session is not made
+stopped, an account signed out or kept out of ranked matches), a report's state
+and a note do not. A client's session is not made
 young again: the person signs in anew, which ends the session before.
 
 **Versions.** The client gets the answer as plain JSON and reads the fields it
@@ -424,6 +429,51 @@ knows; a new field breaks none that is out. A new question is a new variant. A
 Central from before this request answers `Rejected`, as one does whose
 administrator the account is not: to a client both mean "nothing to show", and
 neither that its session ended.
+
+### What an administrator orders (29 December 2026)
+
+| `Change` | What it does | Written |
+| --- | --- | --- |
+| `sign_out { account }` | ends every session of the account: the game client's with its tokens at gateways and its MCP grants, the website's, and those a browser plays with at gateways. The password stays, and a gateway hears of it as of any ended session. An account that cannot sign in is refused; one without a session is left as it is. | `account.signed_out`, where a session ended |
+| `bar_ranked { account, days, reason }` | keeps it out of ranked matches, below | `account.ranked_barred` |
+| `lift_ranked_bar { account }` | lets it in again | `account.ranked_bar_lifted`, where one stood |
+| `set_ai_daily_games { account, games }` | an AI player's games a day, up to 10,000 or without a bound, and nothing else of its settings | `ai.changed` |
+| `stop_ranked_hosting { gateway }` | takes ranked verification away, as the website does. What the gateway hosts ends there: a match with a second host moves to it, one without ends unrated. The list of gateways says beforehand how many there are of each. | `gateway.ranked_revoked` |
+
+A Central from before them reads none of these words and answers `Rejected`.
+
+### Kept out of ranked matches
+
+An administrator can keep a person's account out of ranked matches for 1 to 366
+days, with a reason of one line and up to 200 characters (`ranked_bars`, migration
+000085; `central-postgres`, `accounts/bars.rs`). Another bar takes the place of the
+one that stands.
+
+- **It keeps out of new matches.** A waiting search ends with it, and a new one is
+  refused. A match that is reserved or being played goes on and counts: its
+  opponent has done nothing. Setting it locks the account's row, which a search
+  shares while it joins, so nobody who is kept out is left searching.
+- **The player reads why.** `ranked::Request::Barred` answers them, and nobody else,
+  since when, until when and the reason; the client asks when a search was refused.
+  The bar is in their [account download](ranked.md#own-data-in-the-account-download).
+  The reason is therefore written for the player.
+- **Kept until** its time is up (the operator's daily sweep deletes it) or it is
+  lifted, or the account is deleted. The audit keeps that it was set and lifted,
+  with ids, and neither the days nor the reason.
+- An AI player is not kept out: it is switched off.
+- It is Central's word on Central's ladder. Who may play at a gateway is the
+  gateway's own list of bans.
+
+### The seasons and the tasks
+
+`seasons` answers with a `Calendar` (`central_api::admin::calendar`): the ladder's
+latest twelve seasons with their begin, their end, how many accounts played and how
+many matches have a result; the Daily and Weekly tasks and the Tower's weeks from 14
+days back to 35 days ahead, each published, withdrawn or prepared; and for how many
+days without a gap there is a Daily and a Weekly. It names no task and nothing of
+what one is about, because whoever administers also plays. Nothing here is changed
+from the client: a season is begun and ended by the operator ([ranked
+play](ranked.md)), a task is published by the official gateway.
 
 ### Who sits in a ranked game
 
