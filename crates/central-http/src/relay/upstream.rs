@@ -15,8 +15,15 @@ use serde::{Deserialize, Serialize};
 use std::time::Duration;
 use zeroize::Zeroizing;
 
+/// A gateway's own words for a game in which it has no seat for this player
+/// (its `ranked` module). A proxy in front of it says 403 in others, and then
+/// nothing is known about the game.
+const NO_SEAT: &str = "no matching ranked seat";
+
 pub(super) enum ResultBody {
     Status(u16),
+    /// The gateway itself has no such seat ([`NO_SEAT`]).
+    NoSeat,
     Admitted {
         token: Secret,
         renew_in: u64,
@@ -188,6 +195,12 @@ pub(super) fn send(origin: &str, development: bool, post: &Post) -> Result<Resul
             (400 | 401 | 403 | 404 | 409 | 413 | 426 | 429 | 503, _) => status,
             _ => return Err(Error::Unavailable),
         };
+        if status == 403 && matches!(post.op, Operation::Play) {
+            let words = response.body_mut().with_config().limit(4096).read_to_vec();
+            if words.is_ok_and(|words| no_seat(&words)) {
+                return Ok(ResultBody::NoSeat);
+            }
+        }
         return Ok(ResultBody::Status(status));
     }
     let bytes = Zeroizing::new(
@@ -199,6 +212,15 @@ pub(super) fn send(origin: &str, development: bool, post: &Post) -> Result<Resul
             .map_err(|_| Error::Unavailable)?,
     );
     parse(post.op, &bytes)
+}
+
+/// Reads a refusal for the one sentence that counts. No word of it goes on.
+fn no_seat(words: &[u8]) -> bool {
+    #[derive(Deserialize)]
+    struct Refusal {
+        error: String,
+    }
+    central_api::decode::<Refusal>(words).is_ok_and(|refusal| refusal.error == NO_SEAT)
 }
 
 #[derive(Deserialize, Serialize)]

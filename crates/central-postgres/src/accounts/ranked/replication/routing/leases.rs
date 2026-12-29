@@ -1,11 +1,18 @@
 //! Lease and verification evidence come from Central's own clock and registry.
-use super::{Error, Host, KEEPS_PLACE, column, offers, statement, unavailable};
+use super::{Error, KEEPS_PLACE, SECOND_WAITS, column, offers, statement, unavailable};
 use central_api::ranked::replica::Role;
 use sea_orm::{ConnectionTrait, DatabaseTransaction, QueryResult, prelude::Uuid};
 
 pub(super) struct Health {
     pub(super) primary: bool,
     pub(super) standby: bool,
+    /// The second host has voted in this match and its grant stands, so the
+    /// place is kept for it while the match is paused.
+    keeps: bool,
+    /// It keeps the place and is around.
+    pub(super) waits: bool,
+    /// It has voted in this term.
+    voted: bool,
     pub(super) expired: bool,
 }
 
@@ -26,26 +33,36 @@ async fn can_maintain(db: &DatabaseTransaction, row: &QueryResult) -> Result<boo
 
 pub(super) async fn health(db: &DatabaseTransaction, id: Uuid) -> Result<Health, Error> {
     let row=db.query_one_raw(statement(&format!("WITH slots AS (
-        SELECT r.match_id,r.compatibility,m.lease_until,r.paused_until,m.host_id,m.ranked_epoch,r.primary_until,
+        SELECT r.match_id,r.generation,r.compatibility,m.lease_until,r.paused_until,m.host_id,m.ranked_epoch,r.primary_until,
             r.standby_id,r.standby_epoch,r.standby_until FROM central_identity.ranked_matches m
             JOIN central_identity.ranked_replicas r ON r.match_id=m.id WHERE m.id=$1),
         alive AS (
-        SELECT assigned.leader FROM slots r
+        SELECT assigned.leader,assigned.until_at>clock_timestamp() AS leased,
+            h.seen_at>clock_timestamp()-interval '90 seconds' AS seen,
+            EXISTS(SELECT 1 FROM central_identity.ranked_witnesses w WHERE w.match_id=r.match_id
+             AND w.host_id=assigned.id) AS known,
+            EXISTS(SELECT 1 FROM central_identity.ranked_witnesses w WHERE w.match_id=r.match_id
+             AND w.host_id=assigned.id AND w.generation=r.generation) AS voted FROM slots r
         CROSS JOIN LATERAL(VALUES (true,r.host_id,r.ranked_epoch,r.primary_until),
                                   (false,r.standby_id,r.standby_epoch,r.standby_until)) assigned(leader,id,epoch,until_at)
         JOIN central_identity.ranked_hosts h ON h.host_id=assigned.id
         JOIN central_identity.gateway_approvals p ON p.gateway_id=h.host_id
         WHERE p.enabled AND p.ranked_verified AND p.ranked_epoch=assigned.epoch AND h.ranked_epoch=assigned.epoch
-         AND {KEEPS_PLACE} AND assigned.until_at>clock_timestamp()
-         AND h.continuity_since<=assigned.until_at-interval '45 seconds'
-         AND h.seen_at>clock_timestamp()-interval '90 seconds' ORDER BY h.host_id FOR SHARE OF h,p)
-        SELECT EXISTS(SELECT 1 FROM alive WHERE leader) AS primary_live,
-         EXISTS(SELECT 1 FROM alive WHERE NOT leader) AS standby_live,
+         AND {KEEPS_PLACE} AND h.continuity_since<=assigned.until_at-interval '45 seconds'
+         ORDER BY h.host_id FOR SHARE OF h,p)
+        SELECT EXISTS(SELECT 1 FROM alive WHERE leader AND leased AND seen) AS primary_live,
+         EXISTS(SELECT 1 FROM alive WHERE NOT leader AND leased AND seen) AS standby_live,
+         EXISTS(SELECT 1 FROM alive WHERE NOT leader AND known) AS standby_keeps,
+         EXISTS(SELECT 1 FROM alive WHERE NOT leader AND known AND seen) AS standby_waits,
+         EXISTS(SELECT 1 FROM alive WHERE NOT leader AND voted) AS standby_voted,
          (lease_until<=clock_timestamp() OR COALESCE(paused_until<=clock_timestamp(),false)) AS expired FROM slots"),
         vec![id.into()])).await.map_err(unavailable)?.ok_or(Error::Rejected)?;
     Ok(Health {
         primary: column(&row, "primary_live")?,
         standby: column(&row, "standby_live")?,
+        keeps: column(&row, "standby_keeps")?,
+        waits: column(&row, "standby_waits")?,
+        voted: column(&row, "standby_voted")?,
         expired: column(&row, "expired")?,
     })
 }
@@ -75,7 +92,7 @@ async fn pause(db: &DatabaseTransaction, id: Uuid) -> Result<(), Error> {
 async fn rotate(
     db: &DatabaseTransaction,
     id: Uuid,
-    replacement: Option<&Host>,
+    standby: Option<(Uuid, i64)>,
 ) -> Result<(), Error> {
     super::super::clock::suspend(db, id).await?;
     db.execute_raw(statement(
@@ -85,8 +102,8 @@ async fn rotate(
       paused_until=COALESCE(paused_until,clock_timestamp()+interval '5 minutes') WHERE match_id=$1",
         vec![
             id.into(),
-            replacement.map(|h| h.id).into(),
-            replacement.map(|h| h.epoch).into(),
+            standby.map(|(host, _)| host).into(),
+            standby.map(|(_, epoch)| epoch).into(),
         ],
     ))
     .await
@@ -154,29 +171,44 @@ pub(super) async fn maintain(db: &DatabaseTransaction, row: &QueryResult) -> Res
         ))
         .await
         .map_err(unavailable)?;
-        let next = offers::replacement(db, id, leader, Some(primary), &build).await?;
-        return rotate(db, id, next.as_ref()).await;
+        let next = offers::replacement(db, id, leader, Some(primary), &build, true).await?;
+        return rotate(db, id, next.map(|h| (h.id, h.epoch))).await;
     }
-    if let Some(standby) = backup {
-        offers::spend(db, id, standby).await?;
-    }
-    let next = offers::replacement(db, id, primary, backup, &build).await?;
-    if next.is_some() || backup.is_some() {
-        rotate(db, id, next.as_ref()).await
-    } else {
-        pause(db, id).await
-    }
+    // A host that offers the build may take the place at any time, another that
+    // has voted here only when the second host is not around.
+    let next = offers::replacement(db, id, primary, backup, &build, !live.waits).await?;
+    let standby = match (next, backup) {
+        (Some(host), _) => Some((host.id, host.epoch)),
+        (None, None) => return pause(db, id).await,
+        // Each new term costs the leader its engine. A term the second host has
+        // not voted in yet waits for it as it is, for as long as the pause
+        // lasts. One it has voted in ends here, because it votes once in a
+        // term and has to vote afresh when it comes back.
+        (None, Some(_)) if live.keeps && !live.voted => return pause(db, id).await,
+        (None, Some(host)) if live.keeps => Some((host, column(row, "standby_epoch")?)),
+        (None, Some(_)) => None,
+    };
+    rotate(db, id, standby).await
 }
 
 pub(super) async fn pulse(db: &DatabaseTransaction, id: Uuid, role: Role) -> Result<(), Error> {
-    // Only the caller's still-live role can extend its lease; the generic offer never can.
-    let field = match role {
-        Role::Primary => "primary_until",
-        Role::Standby => "standby_until",
+    // Only the caller's own role can extend its lease; the generic offer never can.
+    // A lead that has run out stays lost. The second place may be waited for.
+    let (field, stands) = match role {
+        Role::Primary => ("primary_until", "r.primary_until>clock_timestamp()"),
+        Role::Standby => ("standby_until", SECOND_WAITS),
     };
-    let changed=db.execute_raw(statement(&format!("UPDATE central_identity.ranked_replicas SET
-      {field}=clock_timestamp()+interval '45 seconds' WHERE match_id=$1 AND {field}>clock_timestamp()
-      AND phase IN ('preparing','playing','paused')"),vec![id.into()])).await.map_err(unavailable)?;
+    let changed = db
+        .execute_raw(statement(
+            &format!(
+                "UPDATE central_identity.ranked_replicas r SET
+      {field}=clock_timestamp()+interval '45 seconds' WHERE r.match_id=$1 AND {stands}
+      AND r.phase IN ('preparing','playing','paused')"
+            ),
+            vec![id.into()],
+        ))
+        .await
+        .map_err(unavailable)?;
     if changed.rows_affected() == 1 {
         Ok(())
     } else {

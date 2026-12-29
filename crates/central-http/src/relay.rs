@@ -137,8 +137,7 @@ async fn worker_call(
     }
 }
 
-/// Keep what the host says about a returning player's seat. A gateway passes on
-/// Central's own refusal of a claim as 401, and says 403 when it has no such seat.
+/// Keep what the host says about a returning player's seat.
 async fn seat_answered(
     identity: &IdentityService,
     owner: &Token,
@@ -147,7 +146,7 @@ async fn seat_answered(
 ) -> Result<(), Error> {
     let seated = match answer {
         upstream::ResultBody::Seat { .. } => true,
-        upstream::ResultBody::Status(403) => false,
+        upstream::ResultBody::NoSeat => false,
         _ => return Ok(()),
     };
     identity.ranked_seat_answered(owner, match_id, seated).await
@@ -245,6 +244,10 @@ impl Relay {
         }
         let reply = match result {
             upstream::ResultBody::Status(status) => Reply::Http { status, body: None },
+            upstream::ResultBody::NoSeat => Reply::Http {
+                status: 403,
+                body: None,
+            },
             upstream::ResultBody::Admitted { token, renew_in } => {
                 upstream::admitted(self.vault.admission(&scope, token, renew_in)?, renew_in)?
             }
