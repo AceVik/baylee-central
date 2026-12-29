@@ -552,8 +552,8 @@ systemd, PostgreSQL 18 and git (`crates/central-stage/Containerfile`). Around it
 `crates/central-stage` plays the releases' page, the mailer, a gateway deploy, a
 backup, ranked matches and made-up releases, each of which does one thing wrong
 or none. Every scene starts on an empty server; a refusal has to name its
-reason. CI runs it for every change. `cargo xtask deploy-test restored` plays only the
-scenes whose name holds the word.
+reason. CI runs it for every change. `cargo xtask deploy-test restored`
+plays only the scenes whose name holds the word.
 
 One scene has the real `central-service`, built as for tests, on its real tables
 with `ops/grants.sql` and over TLS: it goes in, a release after it fails and it
