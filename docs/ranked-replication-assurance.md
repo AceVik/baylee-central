@@ -116,6 +116,8 @@ A host of an earlier release takes all of this without knowing it. A leader sees
 
 The seconds count from the last sign of life of a host that is gone, from the receipt of an input that waits, or from the beginning of the pause, as the row says. "Void" is the end without a score, five minutes after the pause began. The tests of the store suite carry the names in the last column.
 
+Measured 29 December 2026 in joint runs of Central and its hosts, from the loss: with the second host gone, paused at 45 s and alone at 81 to 87 s; with the leader gone, alone at 75 to 77 s.
+
 | Missing | Left | What happens | After | Test |
 | --- | --- | --- | --- | --- |
 | The second host is gone | The leader, neither player's | It goes on alone | 75 s | `second_gone_neutral_leader` |
