@@ -15,6 +15,7 @@ mod account;
 mod admin;
 mod auth;
 mod authorize;
+mod authorize_page;
 mod b64;
 mod central;
 mod chat;
@@ -65,6 +66,7 @@ pub(crate) use admin::Administration;
 pub(crate) use auth::{Register, SignIn};
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use authorize::Authorize;
+pub(crate) use authorize_page::AuthorizePage;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use chat::Messenger;
 #[cfg(not(target_arch = "wasm32"))]

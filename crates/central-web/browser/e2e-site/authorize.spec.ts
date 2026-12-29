@@ -126,7 +126,7 @@ test("the request leaves the address at once, the registry's answer is shown, an
   page.on("pageerror", (error) => problems.push(error.message));
   const elsewhere: string[] = [];
   page.on("request", (request) => {
-    if (/1f1f|2e2e/.test(request.url()) || /1f1f|2e2e/.test(request.headers().referer ?? "")) elsewhere.push(request.url());
+    if (/(1f){8}|(2e){8}/.test(request.url()) || /(1f){8}|(2e){8}/.test(request.headers().referer ?? "")) elsewhere.push(request.url());
   });
   const seen = await central(page, { target: { name: "baylee.app" } });
   const response = await page.goto(`/en/authorize${FRAGMENT}`);

@@ -1026,6 +1026,67 @@ migration can stay ([PostgreSQL](postgresql.md#a-browsers-sign-in-at-a-gateway-m
 The daily sweep deletes the play sessions that ran out and prints how many. Nothing of
 this sign-in is logged: no code, no `sid`, no origin a page was asked for.
 
+## Baylee's own page
+
+The whole client also runs as a web page at `https://play.baylee.app`, which can sign in
+like an installed client ([the page's sign-in](page-sign-in.md)). **It is off until the
+service document (`central.json`) names its listener and its origin:**
+
+```json
+"page": { "listen": "127.0.0.1:28796", "origin": "https://play.baylee.app" }
+```
+
+`listen` is a loopback address of its own, any free port. `origin` is there so that the
+document says what it turns on: the live service knows one origin and refuses to start
+with another, so that no file can hand accounts to another site. The start says either
+`central: Baylee's own page at https://play.baylee.app may sign accounts in` or
+`central: Baylee's own page is off; its requests are refused`.
+
+**Turning it on**, in this order:
+
+1. Publish the privacy notice that says what the page keeps in the browser; the owner
+   approves that text first.
+2. Deploy as usual: migration 000084, `ops/grants.sql`, the service and the website.
+   The setting is not in the document yet, and the website's `/authorize-page` says that
+   the sign-in is not available yet.
+3. Add `central_identity.page_codes`, `central_identity.socket_tickets` and
+   `central_identity.ranked_page_tickets` to the tables whose rows `baylee-backup` leaves
+   out (`skip_data` of its configuration), beside `sessions`. The first two point at
+   sessions, which no backup holds; without the third the ranked place of a page would be
+   restored without the page.
+4. In the site block of `central.baylee.app`, send `/v1/page` and `/v1/page/*` to the
+   page's listener, before the rule for the account listener. Host and Upgrade are passed
+   on as they are. Neither the access log nor a body log may see these paths. Nothing but
+   these two may reach the listener, and it is never published by itself.
+5. Raise the unit's `LimitNOFILE` if it is counted closely: the page's listener has its
+   own places for connections, and its push sockets and ranked relays are as many again as
+   the account listener's.
+6. Set `"page"` and restart the service (`systemctl restart baylee-central`).
+7. Write the page's `connect-src` (below), then publish the page.
+8. Sign in once from the page, reload it, and end it from the account page.
+
+**Which gateways the page may reach.** With the same document `--migrate-stdin` takes,
+
+```sh
+central-service --page-gateways-stdin < migrate.json
+```
+
+prints one line for `connect-src`: every approved and enabled gateway as its `https` and
+`wss` origin, the official one first; how many there are goes to standard error. It reads
+only. When it fails it prints nothing and exits with 1, and the list there is stays. Run
+it whenever a gateway was approved, disabled or deleted.
+
+**Turning it off:** take `"page"` out and restart. The page's sessions then open nothing,
+since no listener takes them, and they end by themselves within twelve hours. To end them
+at once (as the migrator):
+
+```sql
+DELETE FROM central_identity.sessions WHERE kind = 'page';
+```
+
+**Before going back to a release without migration 000084's kind, do the same:** an
+older service reads the table of sessions and does not know the kind `page`.
+
 ## AI players
 
 AI players ([AI players](ai-players.md)) are accounts with no password that

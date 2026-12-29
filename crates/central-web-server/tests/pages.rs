@@ -1569,6 +1569,39 @@ async fn the_consent_to_a_gateway_s_sign_in_is_a_page_listed_nowhere() {
     }
 }
 
+/// The consent to signing in Baylee's own page: a page of its own with its island, framed
+/// by nobody, listed nowhere, and without script it says that nothing was passed on.
+#[tokio::test]
+async fn the_consent_to_signing_in_baylee_s_page_is_a_page_listed_nowhere() {
+    let app = app(true);
+    let (status, headers, _) = get(&app, "/authorize-page", &[("accept-language", "de")]).await;
+    assert_eq!(status, StatusCode::FOUND);
+    // without a fragment of its own, so the browser keeps the request's
+    assert_eq!(headers["location"], "/de/authorize-page");
+    for lang in Lang::ALL {
+        let (status, headers, html) =
+            get(&app, &format!("/{}/authorize-page", lang.code()), &[]).await;
+        assert_eq!(status, StatusCode::OK, "{lang:?}");
+        secured(&headers);
+        assert_eq!(headers["x-frame-options"], "DENY");
+        assert_eq!(headers["referrer-policy"], "no-referrer");
+        assert!(html.contains("<meta name=\"robots\" content=\"noindex"));
+        assert!(!html.contains("rel=\"canonical\""));
+        assert_eq!(count(&html, " id=\"authorize-steps\""), 1, "{lang:?}");
+        assert!(html.contains(words::authorize_noscript(lang)), "{lang:?}");
+        // the question, the page's name and the password box come from Central's answer
+        assert_eq!(count(&html, " id=\"authorize-go\""), 0, "{lang:?}");
+        assert_eq!(count(&html, " id=\"authorize-secret\""), 0, "{lang:?}");
+        let boot = html.find("/assets/boot.").expect("the first script");
+        let islands = html.find("/assets/islands.").expect("the islands");
+        assert!(boot < islands, "{lang:?}");
+    }
+    for listing in ["/sitemap.xml", "/en/", "/en/gateways"] {
+        let (_, _, body) = get(&app, listing, &[]).await;
+        assert!(!body.contains("/authorize-page"), "{listing}");
+    }
+}
+
 /// The privacy notice tells of the optional e-mail address in a part of
 /// its own, after the account's, in the contents too; the account's part
 /// still says that no account needs one.

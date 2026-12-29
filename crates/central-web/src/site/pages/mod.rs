@@ -8,6 +8,7 @@ use super::{Context, Page};
 
 mod account;
 mod authorize;
+mod authorize_page;
 mod changelog;
 mod donate;
 mod download;
@@ -57,6 +58,7 @@ pub fn document(page: Page, cx: &Context<'_>) -> impl IntoView + use<> {
         Page::Player => player::page(cx),
         Page::Invite => invite::page(cx),
         Page::Authorize => authorize::page(cx),
+        Page::AuthorizePage => authorize_page::page(cx),
         Page::NotFound => errors::not_found(cx),
         Page::Gone => errors::gone(cx),
         Page::Offline => errors::offline(cx),

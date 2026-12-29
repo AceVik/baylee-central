@@ -44,3 +44,33 @@ plays-since = Since
 plays-ends = Ends at the latest
 plays-end = Sign out there
 plays-ended = The browser is signed out there.
+
+# /{lang}/authorize-page: Baylee's own page sent the browser here to be signed in
+# (docs/page-sign-in.md), and the account page's word on the one page session.
+
+page-title = Play in your browser
+page-desc = Sign Baylee's own page in to your account.
+page-off = Signing in to Baylee's page in the browser is not available yet. You can play with the Baylee app.
+page-none = This page confirms a sign-in that Baylee's page in the browser began. Start it there.
+page-consent-title = Sign in to { $host }?
+page-consent-lead = Baylee's page in this browser asks to be signed in to your account.
+page-gets = It gets
+page-gets-what = Your sign-in, and the key that opens your decks, chats and settings. It keeps both sealed in this browser until the sign-in ends.
+page-never = It never gets
+page-never-what = Your password. Nor can it change your password or email address, delete your account or reach the administration.
+page-ends = The sign-in ends
+page-ends-when = After { $minutes } minutes without use, and { $hours } hours from now at the latest.
+page-sooner = To end it sooner
+page-sooner-how = Sign out in the game, or on the account page of this website. Signing out of the website alone does not end it.
+page-warning = Continue only if you have just opened the game yourself, on a computer you trust. If somebody sent you a link to this page, cancel.
+page-password-hint = Your password belongs on baylee.app only. Baylee's page never asks for it. You are then signed in on this website too.
+page-go = Sign in and play
+page-going = Taking you back to the game …
+page-back = Back to the game
+
+page-session-title = Baylee in the browser
+page-session-lead = Baylee's own page is signed in to your account. It can read and change your decks, chats and settings.
+page-session-none = Baylee's page is not signed in.
+page-session-idle = Ends without use
+page-session-end = Sign the page out
+page-session-ended = The page is signed out.

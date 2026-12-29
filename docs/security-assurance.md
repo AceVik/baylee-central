@@ -10122,3 +10122,83 @@ website in the container, a release through the workflow, an installation on the
 production server.
 
 This pass is by the implementing agent and is not an independent audit.
+
+## Signing in Baylee's own page, 29 December 2026
+
+Migration 000084, `page` in the service's configuration, the website's
+`/authorize-page` and a listener of its own ([the contract](page-sign-in.md),
+which says for each step who can reach it and what each check stops). Off until
+the operator names the page. The owner decided on 29.12.2026 that the account's
+master key may be in a page of `https://play.baylee.app` alone, sealed across a
+reload.
+
+**Design pass.** Trust boundaries: the page (Baylee's own, and yet a page: what
+runs in it has what it has), the website's page and its cookie, Central's three
+listeners, and the Tower service. Attacker capabilities considered: a link to
+`/authorize-page` with values of somebody's own; a person who approves it; a
+person who reads an address bar, a history or a log; a stolen website cookie; a
+copied page bearer; a program that sends any `Origin`; Central itself.
+Invariants:
+
+1. The page's origin is configuration, compiled into the live service. No
+   request names it, so none can name another.
+2. The password is typed on the website every time, and no request with a
+   password is served to the page.
+3. What approves is the master key, not the cookie: the approval's proof is
+   under the account's key check, over the code, the page's key, the challenge
+   and the seal.
+4. Central never holds what opens the seal, and the website never sends it.
+5. A code opens one session, once, for who holds the verifier, within 60 seconds.
+6. A page session is a third kind beside the other two. Each listener takes one
+   kind, the lists of operations name every operation there is, and the store
+   refuses administration to the kind besides.
+7. What ends an account's access ends its page session, with its tickets, its
+   sockets and its tokens at gateways.
+
+Alternatives not taken: the installed client's pairing as it stands (a page has
+no second device to compare a code with, and polling would let a link's sender
+wait for an approval); a cookie at the play origin (Central's cookie would leave
+its origin); the page's bearer in a socket's address (addresses are logged).
+
+**Implementation pass.** Safe Rust only, no new dependency, no new
+cryptography: the seal, the proof, the verifier and the digests are the
+pairing's. `central-crypto` gained the two calls that put a half of a pairing
+and the master key into bytes and take them up again; its reviewed fingerprint
+is pinned anew ([the record](crypto-proposal/bigint-advisory.md)). SQL is
+parameterised. Locks come in the one order (account, its sessions, then codes and
+tickets). Codes, tickets, verifiers and bearers are types that print no content,
+and what is put away as bytes is wiped when dropped. The browser's crypto module
+was built anew on x86-64 Linux, because the request types it holds grew.
+
+**Adversarial pass.** The finished tree read and tried as an attacker, and what
+came of it:
+
+- *The person who approves what somebody else began.* The code and the seal's
+  secret go to the page in the person's own browser, which never asked that
+  question and drops them. The one who began it holds a verifier and a key, and
+  neither code nor secret. Tried over the real listeners and in two browsers.
+- *A new kind that an old check lets through.* Every place that asks for a kind
+  of session was read; the kinds are an enumeration, so each `match` had to be
+  decided. A page bearer at the other two listeners, and theirs at this one, are
+  refused in a test each.
+- *A list for a header.* A host may hold `*` and `;` by the rules of addresses,
+  and both mean something in a content policy. The list for the page's
+  `connect-src` now takes letters, digits, dots and hyphens only.
+- *Two clients of one account in a queue.* Without a rule either could cancel or
+  claim the other's match. The place belongs to the kind that queued first.
+- *A press that the person did not mean.* The card takes no press in its first
+  moments or right after another window was in front, also when a password
+  manager had filled the form.
+
+Tests: the store against PostgreSQL 18 (every refusal, races of two redeems, the
+limits, revocation), the client library over the three real listeners
+(`cargo xtask postgres --page-only`), the page listener's permissions, the
+website's page in Chromium at two widths and eleven languages, and Baylee's own
+account worker in Chromium against a real Central and the real website.
+
+What stays, and was accepted: code that runs in the page while it is open can use
+the session and the key; `Origin` proves nothing for a program; a browser that is
+left open is signed in for up to 30 minutes more.
+
+These passes are by the implementing agent and are not an independent audit. A
+review by another model is to follow before this is merged.

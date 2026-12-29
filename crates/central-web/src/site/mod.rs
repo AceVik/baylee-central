@@ -89,6 +89,9 @@ pub enum Page {
     /// (`docs/web-accounts.md`). `https://baylee.app/authorize` is the address
     /// gateways link, for good.
     Authorize,
+    /// `/{lang}/authorize-page`: the consent to signing in Baylee's own page
+    /// (`docs/page-sign-in.md`), which sends the browser to `/authorize-page`.
+    AuthorizePage,
     /// Any path the site does not have (404).
     NotFound,
     /// A path the site had and removed for good (410).
@@ -145,7 +148,11 @@ impl Page {
             | Page::Technology
             | Page::Faq
             | Page::Contact => "parts.css",
-            Page::Account(_) | Page::Player | Page::Invite | Page::Authorize => "account.css",
+            Page::Account(_)
+            | Page::Player
+            | Page::Invite
+            | Page::Authorize
+            | Page::AuthorizePage => "account.css",
             _ => return None,
         })
     }
@@ -193,6 +200,7 @@ impl Page {
             Page::Player => "player",
             Page::Invite => "invite",
             Page::Authorize => "authorize",
+            Page::AuthorizePage => "authorize-page",
         }
     }
 
@@ -255,6 +263,7 @@ impl Page {
                 Page::Offline,
                 Page::Changelog,
                 Page::Authorize,
+                Page::AuthorizePage,
             ])
             .chain(Section::ROUTED.map(Page::Account))
             .find(|page| page.slug() == slug)
@@ -278,6 +287,7 @@ impl Page {
                 | Page::Player
                 | Page::Invite
                 | Page::Authorize
+                | Page::AuthorizePage
         )
     }
 

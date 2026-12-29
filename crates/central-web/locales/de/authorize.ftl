@@ -43,3 +43,33 @@ plays-since = Seit
 plays-ends = Endet spätestens
 plays-end = Dort abmelden
 plays-ended = Der Browser ist dort abgemeldet.
+
+# /{lang}/authorize-page: Baylee's own page sent the browser here to be signed in
+# (docs/page-sign-in.md), and the account page's word on the one page session.
+
+page-title = Im Browser spielen
+page-desc = Melde Baylees eigene Seite an deinem Konto an.
+page-off = Die Anmeldung auf Baylees Seite im Browser ist noch nicht verfügbar. Mit der Baylee-App kannst du spielen.
+page-none = Diese Seite bestätigt eine Anmeldung, die Baylees Seite im Browser begonnen hat. Starte sie dort.
+page-consent-title = Bei { $host } anmelden?
+page-consent-lead = Baylees Seite in diesem Browser möchte an deinem Konto angemeldet werden.
+page-gets = Sie bekommt
+page-gets-what = Deine Anmeldung und den Schlüssel, der deine Decks, Chats und Einstellungen öffnet. Beides bewahrt sie versiegelt in diesem Browser auf, bis die Anmeldung endet.
+page-never = Sie bekommt nie
+page-never-what = Dein Passwort. Sie kann auch weder Passwort noch E-Mail-Adresse ändern, dein Konto nicht löschen und nicht in die Verwaltung.
+page-ends = Die Anmeldung endet
+page-ends-when = Nach { $minutes } Minuten ohne Nutzung und spätestens { $hours } Stunden von jetzt an.
+page-sooner = Früher beenden
+page-sooner-how = Melde dich im Spiel ab oder auf der Kontoseite dieser Website. Dich nur von der Website abzumelden beendet sie nicht.
+page-warning = Mach nur weiter, wenn du das Spiel gerade selbst geöffnet hast, an einem Computer, dem du vertraust. Hat dir jemand einen Link zu dieser Seite geschickt, brich ab.
+page-password-hint = Dein Passwort gehört nur auf baylee.app. Baylees Seite fragt nie danach. Danach bist du auch auf dieser Website angemeldet.
+page-go = Anmelden und spielen
+page-going = Zurück zum Spiel …
+page-back = Zurück zum Spiel
+
+page-session-title = Baylee im Browser
+page-session-lead = Baylees eigene Seite ist an deinem Konto angemeldet. Sie kann deine Decks, Chats und Einstellungen lesen und ändern.
+page-session-none = Baylees Seite ist nicht angemeldet.
+page-session-idle = Endet ohne Nutzung
+page-session-end = Seite abmelden
+page-session-ended = Die Seite ist abgemeldet.

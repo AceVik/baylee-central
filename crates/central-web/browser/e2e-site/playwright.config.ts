@@ -44,7 +44,7 @@ const command =
       ? "target/debug/central-web --dev target/site crates/central-web-server/tests/data"
       : `printf '%s' '${settings}' | target/debug/central-web --config-stdin`;
 
-const PHONE_SPECS = /\/(site|strip|dialogs|theme|chat|recovery|pwa|security|ranked|authorize|awards|games)\.spec\.ts$/;
+const PHONE_SPECS = /\/(site|strip|dialogs|theme|chat|recovery|pwa|security|ranked|authorize|authorize-page|awards|games)\.spec\.ts$/;
 
 export default defineConfig({
   testDir: ".",

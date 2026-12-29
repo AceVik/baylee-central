@@ -46,7 +46,7 @@ struct Asked {
 
 /// 64 lowercase hex digits.
 #[cfg(any(target_arch = "wasm32", test))]
-fn hex64(text: &str) -> bool {
+pub(super) fn hex64(text: &str) -> bool {
     text.len() == 64
         && text
             .bytes()
@@ -73,24 +73,30 @@ fn decoded(text: &str) -> Option<String> {
     Some(out)
 }
 
+/// The fields `names` of a fragment, `#name=value&…`: exactly these, each once, in any
+/// order.
+#[cfg(any(target_arch = "wasm32", test))]
+pub(super) fn fields<'a>(fragment: &'a str, names: [&str; 3]) -> Option<[&'a str; 3]> {
+    let mut found = [None; 3];
+    for field in fragment.strip_prefix('#')?.split('&') {
+        let (name, value) = field.split_once('=')?;
+        let at = names.iter().position(|known| *known == name)?;
+        if found[at].replace(value).is_some() {
+            return None;
+        }
+    }
+    let [Some(first), Some(second), Some(third)] = found else {
+        return None;
+    };
+    Some([first, second, third])
+}
+
 /// The request in a fragment, `#gateway=…&challenge=…&state=…`: exactly these three, each
 /// once, in any order. Any other field, a missing or a repeated one is no request.
 #[cfg(any(target_arch = "wasm32", test))]
 fn read(fragment: &str) -> Option<Asked> {
-    let (mut gateway, mut challenge, mut state) = (None, None, None);
-    for field in fragment.strip_prefix('#')?.split('&') {
-        let (name, value) = field.split_once('=')?;
-        let slot = match name {
-            "gateway" => &mut gateway,
-            "challenge" => &mut challenge,
-            "state" => &mut state,
-            _ => return None,
-        };
-        if slot.replace(value).is_some() {
-            return None;
-        }
-    }
-    let (gateway, challenge, state) = (decoded(gateway?)?, challenge?, state?);
+    let [gateway, challenge, state] = fields(fragment, ["gateway", "challenge", "state"])?;
+    let gateway = decoded(gateway)?;
     if gateway.is_empty() || gateway.len() > 256 || !hex64(challenge) || !hex64(state) {
         return None;
     }
@@ -101,13 +107,18 @@ fn read(fragment: &str) -> Option<Asked> {
     })
 }
 
+/// Whether an origin of Central's is one a browser may be sent to with a code: `https`, or
+/// this machine in a development run.
+pub(super) fn secure(origin: &str) -> bool {
+    ["https://", "http://127.0.0.1:", "http://[::1]:"]
+        .iter()
+        .any(|start| origin.starts_with(start))
+}
+
 /// Where the browser goes: Central's address, which must be the gateway it named and its
 /// page, with the code and the state in the fragment.
 fn onward(origin: &str, return_to: &str, code: &Token, state: &str) -> Option<String> {
-    let secure = origin.starts_with("https://")
-        || origin.starts_with("http://127.0.0.1:")
-        || origin.starts_with("http://[::1]:");
-    (secure && return_to.strip_prefix(origin) == Some("/play/"))
+    (secure(origin) && return_to.strip_prefix(origin) == Some("/play/"))
         .then(|| format!("{return_to}#code={}&state={state}", code.hex().as_str()))
 }
 
@@ -117,16 +128,21 @@ fn onward(origin: &str, return_to: &str, code: &Token, state: &str) -> Option<St
     expect(dead_code, reason = "read in the browser")
 )]
 #[derive(Clone, Debug, PartialEq, Eq)]
-enum Held {
+pub(super) enum Held<T> {
     Nothing,
     /// Something in its place: not a request, or one too old.
     Broken,
-    Asked(Asked),
+    Asked(T),
 }
 
-/// What `boot.js` kept, `{"at":…,"asked":"#…"}`, as it stands at `now` (milliseconds).
+/// What `boot.js` kept, `{"at":…,"asked":"#…"}`, as it stands at `now` (milliseconds), its
+/// fragment read by `read`.
 #[cfg(any(target_arch = "wasm32", test))]
-fn held_in(kept: Option<&str>, now: f64) -> Held {
+pub(super) fn held_in<T>(
+    kept: Option<&str>,
+    now: f64,
+    read: impl FnOnce(&str) -> Option<T>,
+) -> Held<T> {
     let Some(kept) = kept else {
         return Held::Nothing;
     };
@@ -142,7 +158,6 @@ fn held_in(kept: Option<&str>, now: f64) -> Held {
 }
 
 /// The key `boot.js` keeps a request under, for this tab.
-#[cfg(target_arch = "wasm32")]
 const REQUEST: &str = "baylee-authorize";
 
 #[cfg(target_arch = "wasm32")]
@@ -150,29 +165,42 @@ fn storage() -> Option<leptos::web_sys::Storage> {
     leptos::web_sys::window()?.session_storage().ok().flatten()
 }
 
+/// The request this tab holds under `key`.
 #[cfg(target_arch = "wasm32")]
-fn held() -> Held {
-    let kept = storage().and_then(|storage| storage.get_item(REQUEST).ok().flatten());
-    held_in(kept.as_deref(), js_sys::Date::now())
+pub(super) fn held_under<T>(key: &str, read: impl FnOnce(&str) -> Option<T>) -> Held<T> {
+    let kept = storage().and_then(|storage| storage.get_item(key).ok().flatten());
+    held_in(kept.as_deref(), js_sys::Date::now(), read)
+}
+
+/// Forgets what this tab holds under `key`.
+pub(super) fn forget_under(key: &str) {
+    #[cfg(target_arch = "wasm32")]
+    if let Some(storage) = storage() {
+        let _ = storage.remove_item(key);
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    let _ = key;
+}
+
+#[cfg(target_arch = "wasm32")]
+fn held() -> Held<Asked> {
+    held_under(REQUEST, read)
 }
 
 /// On the server there is no request.
 #[cfg(not(target_arch = "wasm32"))]
-const fn held() -> Held {
+const fn held() -> Held<Asked> {
     Held::Nothing
 }
 
 /// The request is answered, one way or the other.
 fn forget() {
-    #[cfg(target_arch = "wasm32")]
-    if let Some(storage) = storage() {
-        let _ = storage.remove_item(REQUEST);
-    }
+    forget_under(REQUEST);
 }
 
 /// Leaves for `address`, which takes this page's place in the history: Back from the
 /// game never leads to a consent that was given.
-fn leave(address: &str) {
+pub(super) fn leave(address: &str) {
     #[cfg(target_arch = "wasm32")]
     if let Some(window) = leptos::web_sys::window() {
         let _ = window.location().replace(address);
@@ -381,7 +409,7 @@ async fn approve(consent: &Consent) -> Step {
 }
 
 /// A plain ending: a title, a sentence, and nothing that leads on.
-fn ending(title: &'static str, said: &'static str, more: Option<AnyView>) -> AnyView {
+pub(super) fn ending(title: &'static str, said: &'static str, more: Option<AnyView>) -> AnyView {
     view! {
         <section class="card step" aria-labelledby="authorize-step-title">
             <div class="step-head">
@@ -395,13 +423,15 @@ fn ending(title: &'static str, said: &'static str, more: Option<AnyView>) -> Any
 }
 
 /// Terms to read to their end and accept: Central's own, or the gateway's, which
-/// Central serves and somebody else wrote.
-fn terms_card(
+/// Central serves and somebody else wrote. `decline` is the way out; `accept` gets what the
+/// person accepted, once they had read it to its end.
+pub(super) fn terms_card(
     lang: Lang,
-    step: RwSignal<Step>,
     heading: (String, &'static str),
     document: &TermsDocument,
     subject: TermsSubject,
+    decline: Callback<()>,
+    accept: Callback<Request>,
 ) -> AnyView {
     let own = subject == TermsSubject::Central;
     let (text, named, TermsVersion { version, digest }) = terms_details(lang, document, own);
@@ -428,18 +458,10 @@ fn terms_card(
             pressed.set(true);
             return;
         }
-        let request = Request::AcceptTerms {
+        accept.run(Request::AcceptTerms {
             subject: subject.clone(),
             version: version.clone(),
             digest,
-        };
-        step.set(Step::Loading);
-        leptos::task::spawn_local(async move {
-            step.set(match call(&request).await {
-                // Another version since it was read: it is shown anew.
-                Ok(_) | Err(Failure::Conflict | Failure::Rejected) => stand().await,
-                Err(failure) => Step::Failed(Problem::outside_sign_in(failure)),
-            });
         });
     };
     let (title, lead) = heading;
@@ -459,7 +481,7 @@ fn terms_card(
                 {move || if read.get() { words::terms_read_done(lang) } else { words::terms_read_hint(lang) }}
             </p>
             <div class="step-actions two">
-                <button type="button" class="button quiet" on:click=move |_| cancel(step)>{words::authorize_terms_decline(lang)}</button>
+                <button type="button" class="button quiet" on:click=move |_| decline.run(())>{words::authorize_terms_decline(lang)}</button>
                 <button type="button" class="button primary step-go" aria-describedby="authorize-read-hint"
                     aria-disabled=move || if read.get() { "false" } else { "true" } on:click=accept>
                     {glyph::glyph(glyph::SHIELD_CHECK)}
@@ -478,7 +500,7 @@ fn cancel(step: RwSignal<Step>) {
 
 /// Whether presses count: false until the page has settled ([`SETTLE_MS`]), and false
 /// again whenever it comes back into view or gets the focus.
-fn settled() -> RwSignal<bool> {
+pub(super) fn settled() -> RwSignal<bool> {
     let armed = RwSignal::new(false);
     let round = StoredValue::new(0_u32);
     let settle = move || {
@@ -593,7 +615,7 @@ fn to_sign_in(lang: Lang) -> AnyView {
     )
 }
 
-fn failed(lang: Lang, problem: Problem, again: Callback<()>) -> AnyView {
+pub(super) fn failed(lang: Lang, problem: Problem, again: Callback<()>) -> AnyView {
     let more = view! {
         <div class="step-actions">
             <button type="button" class="button primary step-go" on:click=move |_| again.run(())>
@@ -609,7 +631,7 @@ fn failed(lang: Lang, problem: Problem, again: Callback<()>) -> AnyView {
     )
 }
 
-fn working(said: &'static str) -> AnyView {
+pub(super) fn working(said: &'static str) -> AnyView {
     view! {
         <div class="working-step">
             <p class="working" role="status" tabindex="-1" data-step-focus>{said}</p>
@@ -645,6 +667,17 @@ pub fn Authorize(lang: Lang, worker: String) -> impl IntoView {
         step.set(Step::Loading);
         load();
     });
+    let decline = Callback::new(move |()| cancel(step));
+    let accept = Callback::new(move |request: Request| {
+        step.set(Step::Loading);
+        leptos::task::spawn_local(async move {
+            step.set(match call(&request).await {
+                // Another version since it was read: it is shown anew.
+                Ok(_) | Err(Failure::Conflict | Failure::Rejected) => stand().await,
+                Err(failure) => Step::Failed(Problem::outside_sign_in(failure)),
+            });
+        });
+    });
     let steps = move || {
         let now = step.get();
         match &now {
@@ -659,17 +692,17 @@ pub fn Authorize(lang: Lang, worker: String) -> impl IntoView {
             .into_any(),
             Step::Central(document) => terms_card(
                 lang,
-                step,
                 (
                     words::terms_step_title(lang).to_owned(),
                     words::terms_step_lead(lang),
                 ),
                 document,
                 TermsSubject::Central,
+                decline,
+                accept,
             ),
             Step::Gateway(consent, document) => terms_card(
                 lang,
-                step,
                 (
                     words::authorize_terms_title(lang, &consent.host()),
                     words::authorize_terms_lead(lang),
@@ -678,6 +711,8 @@ pub fn Authorize(lang: Lang, worker: String) -> impl IntoView {
                 TermsSubject::Gateway {
                     origin: consent.origin.clone(),
                 },
+                decline,
+                accept,
             ),
             Step::Consent(consent) => consent_card(lang, step, consent),
             Step::Failed(problem) => failed(lang, *problem, again),
@@ -746,11 +781,14 @@ mod tests {
     fn the_tab_holds_a_request_for_ten_minutes() {
         let kept =
             |at: f64, asked: &str| serde_json::json!({ "at": at, "asked": asked }).to_string();
-        assert_eq!(held_in(None, 0.0), Held::Nothing);
+        assert_eq!(held_in(None, 0.0, read), Held::Nothing);
         let good = kept(1_000.0, &fragment());
-        assert!(matches!(held_in(Some(&good), 1_000.0), Held::Asked(_)));
         assert!(matches!(
-            held_in(Some(&good), 1_000.0 + REQUEST_MS - 1.0),
+            held_in(Some(&good), 1_000.0, read),
+            Held::Asked(_)
+        ));
+        assert!(matches!(
+            held_in(Some(&good), 1_000.0 + REQUEST_MS - 1.0, read),
             Held::Asked(_)
         ));
         for (text, now) in [
@@ -762,7 +800,11 @@ mod tests {
             ("not json".to_owned(), 0.0),
             (serde_json::json!({ "asked": fragment() }).to_string(), 0.0),
         ] {
-            assert_eq!(held_in(Some(&text), now), Held::Broken, "{text} {now}");
+            assert_eq!(
+                held_in(Some(&text), now, read),
+                Held::Broken,
+                "{text} {now}"
+            );
         }
     }
 

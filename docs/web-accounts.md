@@ -636,6 +636,11 @@ so a cookie is no bearer and a bearer no cookie.
   sign-in, its end, and for each the gateways it holds a token for (the
   streams of its `sid`s, their origins). Central keeps no device; the page
   says so.
+- `PageSession` → the session of [Baylee's own page](page-sign-in.md), if there is one:
+  whether it is the asking one, its password sign-in, when it ends unused and when at the
+  latest. It is a question of its own, because a client from before could not read a third
+  kind in `Sessions`. `EndPageSession` → `Done` ends it, asked by the website or the
+  installed client; the page ends its own with `Logout`.
 - `EndClientSession` → `Done`: deletes the account's native session, and with
   it its `sid`s, each a revocation the gateway that held it learns
   ([gateway registry](gateway-registry.md#revocations)). The website's own
@@ -669,7 +674,7 @@ client).* A person's native session may ask a part of the account page:
 | `AccountSummary` | the account's name, tag and whether it has a recovery code. `admin` is always `false` there: administration is the website's, and a client's bearer is not told whose it is. |
 | `Picture { Mine }`, `Picture { Remove }`, `PUT /v1/picture` | its picture ([profile pictures](profile-pictures.md#from-the-game-client)) |
 | `SetDisplayName` | a name for an account without one, as on the website; no renaming |
-| `Owner { Sessions, PlaySessions, EndPlaySession }` | where it is signed in |
+| `Owner { Sessions, PlaySessions, EndPlaySession, PageSession, EndPageSession }` | where it is signed in |
 | `Owner { EndBrowserSession }` | ends the website's session, as `EndClientSession` ends the client's |
 | `Owner { PublicPage, ShowPublicPage }` | the switch of the public page. A request of its own: the details beside it (`ProfileDetails`) are private, and a client that does not show them is never sent them. |
 
@@ -880,6 +885,28 @@ itself, and the browser leaves only for the origin `WebPlayTarget` named with
 links. Continue ignores presses for the first 600 ms after the page appears,
 becomes visible or gets the focus. The site's headers forbid framing and send no
 referrer.
+
+## Signing in Baylee's own page
+
+*29.12.2026, migration 000084; off until the operator names the page
+([operations](operations.md#baylees-own-page)).* The whole client in a browser, at
+`https://play.baylee.app`, sends the person to `/{lang}/authorize-page`
+([the contract](page-sign-in.md)). Unlike a gateway's page it gets the account's master
+key, so the page asks for the password every time, also of somebody signed in already.
+
+- `ts/boot.ts` takes the request out of the address before anything else runs and keeps it
+  for this tab, under a name of its own beside a gateway's request. A request is exactly
+  `key`, `challenge` and `state`; it lasts ten minutes.
+- The island `authorize_page.rs` asks Central which page it serves (`PageServed`) and
+  shows that origin, never a word of the link. One card says what the page gets, what it
+  never gets, when the sign-in ends and how to end it sooner, and holds the form.
+- The password opens the master key in the crypto Worker, as for a pairing
+  (`pair::unlock`), and gives a session on this website too. The Worker seals the key to
+  the page's; the seal's secret goes into the address the browser goes back to and never
+  into a request.
+- An approval that fails is taken back at once (`PageCancel`).
+- The account's security page shows the page session while there is one, with a button
+  that ends it (`OwnerRequest::PageSession`, `EndPageSession`).
 
 ## Browser crypto (`central-web-crypto`)
 

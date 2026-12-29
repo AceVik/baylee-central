@@ -43,3 +43,33 @@ plays-since = 開始
 plays-ends = 遅くとも終了する時刻
 plays-end = そこからログアウト
 plays-ended = そのブラウザはログアウトしました。
+
+# /{lang}/authorize-page: Baylee's own page sent the browser here to be signed in
+# (docs/page-sign-in.md), and the account page's word on the one page session.
+
+page-title = ブラウザで遊ぶ
+page-desc = Baylee のページをあなたのアカウントにログインさせます。
+page-off = ブラウザの Baylee のページへのログインは、まだ利用できません。Baylee アプリで遊べます。
+page-none = このページは、ブラウザの Baylee のページが始めたログインを確認します。そちらから始めてください。
+page-consent-title = { $host } にログインしますか？
+page-consent-lead = このブラウザの Baylee のページが、あなたのアカウントへのログインを求めています。
+page-gets = ページが受け取るもの
+page-gets-what = ログインと、デッキ・チャット・設定を開く鍵。ログインが終わるまで、封印してこのブラウザに保管します。
+page-never = ページが決して受け取らないもの
+page-never-what = パスワード。パスワードやメールアドレスの変更、アカウントの削除、管理画面の利用もできません。
+page-ends = ログインの終了
+page-ends-when = 使わないまま { $minutes } 分たつと終了します。使っていても、今から { $hours } 時間後には終了します。
+page-sooner = 早く終わらせるには
+page-sooner-how = ゲーム内か、このウェブサイトのアカウントページでログアウトしてください。ウェブサイトからログアウトするだけでは終了しません。
+page-warning = 信頼できるコンピューターで、たった今自分でゲームを開いた場合だけ続けてください。誰かからこのページへのリンクが送られてきた場合は、キャンセルしてください。
+page-password-hint = パスワードは baylee.app でのみ入力してください。Baylee のページが尋ねることはありません。このあと、このウェブサイトにもログインした状態になります。
+page-go = ログインして遊ぶ
+page-going = ゲームに戻ります…
+page-back = ゲームに戻る
+
+page-session-title = ブラウザの Baylee
+page-session-lead = Baylee のページがあなたのアカウントにログインしています。デッキ・チャット・設定を読み、変更できます。
+page-session-none = Baylee のページはログインしていません。
+page-session-idle = 使わない場合の終了時刻
+page-session-end = ページをログアウト
+page-session-ended = ページはログアウトしました。

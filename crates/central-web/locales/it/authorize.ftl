@@ -43,3 +43,33 @@ plays-since = Da
 plays-ends = Termina al più tardi
 plays-end = Esci da lì
 plays-ended = Il browser è uscito da lì.
+
+# /{lang}/authorize-page: Baylee's own page sent the browser here to be signed in
+# (docs/page-sign-in.md), and the account page's word on the one page session.
+
+page-title = Gioca nel browser
+page-desc = Fai accedere la pagina di Baylee al tuo account.
+page-off = L'accesso alla pagina di Baylee nel browser non è ancora disponibile. Puoi giocare con l'app Baylee.
+page-none = Questa pagina conferma un accesso iniziato dalla pagina di Baylee nel browser. Inizialo da lì.
+page-consent-title = Accedere a { $host }?
+page-consent-lead = La pagina di Baylee in questo browser chiede di accedere al tuo account.
+page-gets = Riceve
+page-gets-what = Il tuo accesso e la chiave che apre i tuoi mazzi, le chat e le impostazioni. Li conserva sigillati in questo browser finché l'accesso non termina.
+page-never = Non riceve mai
+page-never-what = La tua password. Non può nemmeno cambiare la password o l'indirizzo e-mail, eliminare l'account o entrare nell'amministrazione.
+page-ends = L'accesso termina
+page-ends-when = Dopo { $minutes } minuti senza utilizzo, e al più tardi { $hours } ore da adesso.
+page-sooner = Per terminarlo prima
+page-sooner-how = Esci nel gioco o dalla pagina dell'account di questo sito. Uscire solo dal sito non lo termina.
+page-warning = Continua solo se hai appena aperto il gioco tu, su un computer di cui ti fidi. Se qualcuno ti ha mandato un link a questa pagina, annulla.
+page-password-hint = La password va inserita solo su baylee.app. La pagina di Baylee non la chiede mai. Dopo avrai effettuato l'accesso anche su questo sito.
+page-go = Accedi e gioca
+page-going = Ritorno al gioco …
+page-back = Torna al gioco
+
+page-session-title = Baylee nel browser
+page-session-lead = La pagina di Baylee ha accesso al tuo account. Può leggere e modificare i tuoi mazzi, le chat e le impostazioni.
+page-session-none = La pagina di Baylee non ha accesso.
+page-session-idle = Termina senza utilizzo
+page-session-end = Fai uscire la pagina
+page-session-ended = La pagina è uscita.

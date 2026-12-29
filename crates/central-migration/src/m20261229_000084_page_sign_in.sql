@@ -11,7 +11,7 @@
 
 -- 1. The kind. A page session has no refresh token, always a proof and always
 --    an end no renewal moves. How long it may be idle and how long it lives in
---    all are the service's two named values (`accounts/page.rs`); the table
+--    all are the service's two named values (`central_api::page`); the table
 --    holds them to a day.
 DO $$
 DECLARE

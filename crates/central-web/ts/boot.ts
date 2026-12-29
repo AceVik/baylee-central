@@ -29,19 +29,20 @@ interface StoredOwnNote {
 (() => {
   "use strict";
   // A gateway's page sends the browser to `/authorize#gateway=…&challenge=…&state=…`
-  // to sign in (docs/web-accounts.md, "Signing in at a gateway from the browser").
+  // to sign in (docs/web-accounts.md, "Signing in at a gateway from the browser"), and
+  // Baylee's own page to `/authorize-page#key=…&challenge=…&state=…` (docs/page-sign-in.md).
   // The fragment leaves the address here, in the first script the page runs: before
   // anything else of the page is there that could read, log or pass on an address.
-  // It is kept for this tab alone, unread, until the page's island (`authorize.rs`)
+  // It is kept for this tab alone, unread, until the page's island (`authorize.rs`, `authorize_page.rs`)
   // checks it; signing in first leads to other pages and back. One that is too long
   // to be a request is kept as none, so an older one never stands in for it.
-  const REQUEST = "baylee-authorize";
   const takeRequest = (): boolean => {
-    if (!/^\/[A-Za-z-]+\/authorize\/?$/.test(location.pathname) || location.href.indexOf("#") < 0) return false;
+    const page = /^\/[A-Za-z-]+\/(authorize|authorize-page)\/?$/.exec(location.pathname)?.[1];
+    if (page === undefined || location.href.indexOf("#") < 0) return false;
     const asked = location.hash;
     history.replaceState(history.state, "", location.pathname + location.search);
     try {
-      sessionStorage.setItem(REQUEST, JSON.stringify({ at: Date.now(), asked: asked.length <= 1024 ? asked : "#" }));
+      sessionStorage.setItem(`baylee-${page}`, JSON.stringify({ at: Date.now(), asked: asked.length <= 1024 ? asked : "#" }));
     } catch {
       // No storage for this site: the page says that the link does not work.
     }

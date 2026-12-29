@@ -10,7 +10,8 @@ use std::fmt::Write as _;
 use central_api::awards::Awards;
 use central_api::email::MailCode;
 use central_api::owner::{
-    GatewayScopes, OwnerAnswer, OwnerRequest, PlaySession, SessionInfo, SessionKind,
+    GatewayScopes, OwnerAnswer, OwnerRequest, PageSessionInfo, PlaySession, SessionInfo,
+    SessionKind,
 };
 use central_api::picture::PictureKey;
 use central_api::profile::{
@@ -882,6 +883,80 @@ fn plays(lang: Lang) -> AnyView {
     .into_any()
 }
 
+/// Baylee's own page, signed in to this account (`docs/page-sign-in.md`), with the way to
+/// end it. The section is there while one is, and stays after it was ended here, to say
+/// so; where the feature is off, or Central does not know it yet, nobody sees it.
+fn page_session(lang: Lang) -> AnyView {
+    let found = RwSignal::new(None::<PageSessionInfo>);
+    let notice = RwSignal::new(None::<&'static str>);
+    let load = move || {
+        leptos::task::spawn_local(async move {
+            if let Ok(Response::Owner {
+                answer: OwnerAnswer::PageSession { session },
+            }) = call(&Request::Owner {
+                request: OwnerRequest::PageSession,
+            })
+            .await
+            {
+                found.set(session);
+            }
+        });
+    };
+    Effect::new(move |_| load());
+    let end = move |_| {
+        leptos::task::spawn_local(async move {
+            let ended = call(&Request::Owner {
+                request: OwnerRequest::EndPageSession,
+            })
+            .await;
+            notice.set(Some(match ended {
+                Ok(_) => words::page_session_ended(lang),
+                Err(failure) => problem_text(lang, Problem::outside_sign_in(failure)),
+            }));
+            // The button that held the focus goes with the session.
+            super::focus::after_render("#page-session-title");
+            load();
+        });
+    };
+    (move || {
+        let session = found.get();
+        (session.is_some() || notice.with(Option::is_some)).then(|| {
+            let body = session.map_or_else(
+                || view! { <p class="meta">{words::page_session_none(lang)}</p> }.into_any(),
+                |info| {
+                    let when = |seconds| super::time::format_datetime_local(lang, seconds);
+                    view! {
+                        <p>{words::page_session_lead(lang)}</p>
+                        <dl class="facts">
+                            <dt>{words::plays_since(lang)}</dt>
+                            <dd>{when(info.signed_in_at)}</dd>
+                            <dt>{words::page_session_idle(lang)}</dt>
+                            <dd>{when(info.expires_at)}</dd>
+                            <dt>{words::plays_ends(lang)}</dt>
+                            <dd>{when(info.ends_at)}</dd>
+                        </dl>
+                        <p class="actions">
+                            <button type="button" class="button danger" id="page-session-end" on:click=end>
+                                {glyph::glyph(glyph::LOG_OUT)}
+                                <span>{words::page_session_end(lang)}</span>
+                            </button>
+                        </p>
+                    }
+                    .into_any()
+                },
+            );
+            view! {
+                <section class="card" aria-labelledby="page-session-title">
+                    <h2 id="page-session-title" tabindex="-1">{words::page_session_title(lang)}</h2>
+                    {body}
+                    <p class="meta" role="status">{move || notice.get()}</p>
+                </section>
+            }
+        })
+    })
+    .into_any()
+}
+
 /// Active browser and client sessions for this account.
 fn security(lang: Lang, worker: String) -> AnyView {
     let sessions = RwSignal::new(None::<Result<Vec<SessionInfo>, Problem>>);
@@ -948,6 +1023,7 @@ fn security(lang: Lang, worker: String) -> AnyView {
             </p>
             <p class="error" role="alert">{move || failed.get()}</p>
         </section>
+        {page_session(lang)}
         {plays(lang)}
     }
     .into_any()
