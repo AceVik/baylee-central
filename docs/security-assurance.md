@@ -10297,7 +10297,9 @@ Implementation pass. Migration 000085 adds one table that goes with the account;
 runtime's grants are exact and checked at startup. A bar and a search order
 themselves by the account's row: the bar takes `FOR NO KEY UPDATE`, a search holds
 `FOR SHARE` before it reads the bar. Signing out locks the same row, ends the
-browsers' sessions at gateways and then all others by the functions that end one.
+browsers' sessions at gateways and then all others by the functions that end one. It
+also forgets the codes of Baylee's own page that wait or are approved: an approved one
+stands on its own for up to a minute and would have opened a session after the sign-out.
 The reason is bounded, of one line and without control or direction characters where
 it is read and again in the store. The calendar's query names no column of a task's
 content.
@@ -10308,6 +10310,7 @@ AI player. Those that need it are refused 31 minutes after the sign-in, and sign
 out and keeping out are not. Bars and searches are made at the same time in ten
 rounds, after which nobody who is kept out searches. A bar leaves a reserved match
 as it is, is told to its player and not to another, holds nobody once it is over, and
-is gone after the sweep and with the account. The words that the website alone has are refused as before.
+is gone after the sweep and with the account. A code approved before a sign-out opens
+nothing after it. The words that the website alone has are refused as before.
 
 These passes are by the implementing agent and are not an independent audit.
