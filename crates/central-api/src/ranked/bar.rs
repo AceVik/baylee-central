@@ -1,5 +1,5 @@
 //! What an account that an administrator keeps out of ranked play is told
-//! (`docs/administration.md` §"From the game client").
+//! (`docs/administration.md` §"From the game client (25 December 2026)").
 use serde::{Deserialize, Serialize};
 
 /// The most characters of its reason.

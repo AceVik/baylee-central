@@ -606,6 +606,36 @@ implementing agent's review. The review of the whole change by another model,
 which the owner asked for before anything is merged, looks at this form of it
 again; `Review: pending`.
 
+### Every order about a gateway itself, 29 December 2026
+
+Compared with `2840d69b`, the last reviewed tree, four files of the crate
+differ: `src/jwt.rs`, `src/jwt/claims.rs`, `src/jwt/tests.rs` and the new
+`src/jwt/order.rs`. `OrderClaim` moved into that file and grew from eight orders
+to the closed list a gateway has now, among them a maintenance, a limit, a switch
+and a release. An order names its object with an id, a number or an `OrderName`,
+which is 1 to 64 of `A-Z a-z 0-9 . - _` begun with a letter or a digit and is
+checked as it is read. `well_formed` holds the minutes of a maintenance and of a
+log to their bounds beside the checks there were. What the other purposes ask of a
+token is unchanged.
+
+The question the advisory asks is whether any of this reaches
+`crypto-bigint`'s arithmetic. It does not. The new code compares enum tags, public
+names and small numbers, and none of it is secret: it is what the token says in
+clear. The token is signed and verified as every other one; neither that code, the
+header, the replay cache, the fixed Ristretto suite, the KDFs nor the vault has
+changed. The manifest, the features and `Cargo.lock` are the same bytes as at
+`2840d69b`, so the only path to the affected arithmetic is still `crypto-bigint`
+0.5.5 under `elliptic-curve` 0.13.8, whose callers remain `opaque-ke` 4.0.1 and
+`voprf` 0.5.0 (`cargo xtask crypto-scope` checks the graph before the sources). The
+exception stands as it was and covers nothing new.
+
+This review came after the change: the commit that brought the orders (`6d04da8c`)
+left the fingerprint as it was, and the gate refused the branch until now. The
+whole-crate SHA-256, computed by a separate implementation of the same algorithm
+that reproduces `5b12c573…` on `2840d69b` and `64f5d3b1…` on `c1c678b8`, is
+`862c72698773fdc8d90871b5173123a449cb6bec153c3f0c05d7497650914e3d`. This is the
+review of the agent that merged the change, not an independent audit.
+
 ## The release package's signature, 28 December 2026
 
 `crates/central-package` is the second caller of `ed25519-dalek` 3.0.0: the

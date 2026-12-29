@@ -1,6 +1,7 @@
 //! What an administrator does to an account, an AI player and a gateway from the game
-//! client (migration 000085, `docs/administration.md` §"From the game client"), and what
-//! they read of the seasons and the tasks' calendar.
+//! client (migration 000085, `docs/administration.md`
+//! §"From the game client (25 December 2026)"), and what they read of the seasons and the
+//! tasks' calendar.
 use super::admin::{age, browser};
 use super::admin_stats::{number, sql, uuid};
 use super::page::{approved_code, opened, page_session};

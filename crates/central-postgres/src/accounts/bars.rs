@@ -1,6 +1,7 @@
 //! Accounts an administrator keeps out of ranked play until a day (migration 000085,
-//! `docs/administration.md` §"From the game client"). A bar keeps an account from new
-//! matches: its waiting search ends with it, a match that runs goes on and counts.
+//! `docs/administration.md` §"From the game client (25 December 2026)"). A bar keeps an
+//! account from new matches: its waiting search ends with it, a match that runs goes on
+//! and counts.
 use super::admin::audit;
 use super::{AccountStore, Action, AdminSession, Error, statement};
 use central_api::ranked::bar::{Bar, MAX_BAR_DAYS, valid_reason};

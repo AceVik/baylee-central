@@ -1,5 +1,6 @@
 //! The ladder's seasons and the tasks' calendar for an administrator
-//! (`docs/administration.md` §"From the game client"): read, never written.
+//! (`docs/administration.md` §"From the game client (25 December 2026)"): read, never
+//! written.
 use super::{AccountStore, AdminSession, Error, statement};
 use central_api::admin::calendar::{
     CALENDAR_AHEAD, CALENDAR_BACK, Calendar, Entry, LadderSeason, MAX_ENTRIES, MAX_SEASONS,
