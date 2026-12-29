@@ -2702,8 +2702,9 @@ Once, as root. Until the timer is enabled nothing happens by itself.
    Where Central runs already, `/opt/baylee-central/state/deployed` has to name
    its commit (the old hook wrote it).
 5. `central-deploy check-cpu`, `central-deploy list --from <folder>`, then
-   `central-deploy install --from <folder>`. Going back works from the first
-   package on when its summary says so.
+   `central-deploy install --from <folder>`. The first package was tried on no
+   release before it, so it goes back by itself only when it brings no migration
+   the database does not have.
 6. Install `ops/baylee-central-update.service` and `.timer` in
    `/etc/systemd/system`, and `ops/10-central` as
    `/etc/baylee/deploy-hooks.d/10-central` (`0755`) over the old hook. Then

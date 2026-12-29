@@ -337,9 +337,13 @@ fn list(source: &Source) -> Result<ExitCode> {
 fn status() -> Result<ExitCode> {
     let settings = Settings::load()?;
     let state = State::load(&settings.own)?;
-    let installed = installed(&settings)?.unwrap_or("nothing".into());
-    let tag = Server::installed(&settings).map_or("compiled here".into(), |m| m.tag);
-    println!("installed: {installed} ({tag})");
+    match installed(&settings)? {
+        Some(commit) => {
+            let tag = Server::installed(&settings).map_or("compiled here".into(), |m| m.tag);
+            println!("installed: {commit} ({tag})");
+        }
+        None => println!("installed: nothing"),
+    }
     println!(
         "updates: {}",
         match &settings.auto {
