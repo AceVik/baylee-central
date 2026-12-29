@@ -2555,36 +2555,54 @@ on the server on 12.11.2026, where neither package was installed):
 
 The server compiles nothing. A release tag of this repository makes one signed
 package in CI (`.github/workflows/release.yml`): `central-service`,
-`central-web`, `central-picture-worker`, `central-deploy`, `ops/grants.sql` and
-the website's files. `central-deploy` (`crates/central-deploy`) installs it.
-systemd starts it every ten minutes (`ops/baylee-central-update.timer`), and
-nobody has to do anything.
+`central-web`, `central-picture-worker`, `central-deploy`, `ops/grants.sql`,
+`ops/no-rights.sql` and the website's files. `central-deploy`
+(`crates/central-deploy`) installs it. systemd starts it every ten minutes
+(`ops/baylee-central-update.timer`), and nobody has to do anything.
 
 **One run**, each step only when the one before went well:
 
-1. It asks GitHub for the newest release that has a package. A release is
-   newer when it contains the installed commit; its number and date decide
-   nothing. **Central never goes back**: a release that does not contain what is
-   installed is refused, by hand too.
+1. It asks GitHub for the newest release that has a package; a pre-release is
+   passed over. A release is newer when it contains the installed commit; its
+   number and date decide nothing. **Central never goes back**: a release that
+   does not contain what is installed is refused, by hand too.
 2. It fetches the manifest and its signature and checks the signature against
    `/etc/baylee-central/release-keys`, before it reads a word of the manifest.
    Then the payload: its hash before it is unpacked, and every file's path,
    size and hash while it is. It refuses a package for another processor or a
    newer glibc.
 3. It asks everything that can be asked while Central runs: whether the new
-   service takes `/etc/baylee-central/central.json` (`--check-accounts-stdin`),
-   whether the grants are plain SQL and their login reaches the database, and
-   whether a dump has room. A no changes nothing.
+   installer gets here as far as its own next run has to (`central-deploy check`:
+   settings, folders, keys, database, GitHub), whether the new service takes
+   `/etc/baylee-central/central.json` (`--check-accounts-stdin`),
+   whether the grants are plain SQL and their login reaches the database, whether
+   a dump has room, and whether the mailer listens. A no changes nothing.
 4. It waits while a ranked match is played, a gateway deploy is under way or a
    backup runs. After half an hour of matches Central makes no new ones
    ([ranked](ranked.md#while-an-update-waits)); after three hours people are
    paired again for the rest of the day and the operator gets a mail. It waits on
    and never cuts a match off.
-5. It stops Central, dumps the database, puts the programs in place, migrates,
-   gives the runtime its rights, starts Central and waits until
-   `/health/release` names the new commit. Then the same for the website.
+5. It copies what is installed to `/opt/baylee-central/before`, stops Central,
+   dumps the database, puts the programs in place, migrates, gives the runtime
+   its rights, starts Central and waits until `/health/release` names the new
+   commit. Then the same for the website.
 
-A run that is cut off, by a reboot too, is ended by the next one.
+A start is given up when systemd starts the program no more, when it has died and
+half a minute is over, or when it names another commit by then. One that lives and
+does not answer yet has fifteen minutes.
+
+A run that is cut off, by a reboot too, is ended by the next one. That one first
+ends a migration that may still run in its own unit (`baylee-central-step`). When
+Central came up again in between, it is stopped only where it has to be, and never
+while a ranked match is played.
+
+**Who hears of it.** Every failed update sends a mail. A run that gets nowhere
+before that (a setting it does not understand, a folder that is not root's, a
+signature that does not fit) changes nothing and is tried again ten minutes later;
+at the third in a row one mail says "Central's updates are stuck", and when GitHub
+is out of reach, after a day. An installation that was cut off and cannot be ended
+is told at once. **Without `MAIL_TO` nothing is installed by itself**, since
+nobody would hear that Central stands still; `install` by hand goes on.
 
 **The gateway.** Baylee's release waits until the live Central has the revision
 it links (`https://central.baylee.app/health/release`), so Central is updated
@@ -2607,29 +2625,37 @@ as off, with an error in the log.
 | `install --from <folder>` | the same with a package's three files from a folder, when GitHub cannot be reached |
 | `retry` | lets the next run try a release again that failed |
 | `restore <dump>` | puts a dump and the release that made it back |
+| `check`, `check github` | whether a run of this program would get as far as looking at a release; changes nothing |
 | `check-cpu` | whether this processor runs the programs |
 
-The log is `journalctl -u baylee-central-update`.
+The log is `journalctl -u baylee-central-update`. Should a new installer not run
+after all, the one before it is `/opt/baylee-central/before/central-deploy`: copy it
+to `/opt/baylee-central/bin` and call it by hand.
 
 ### The way back
 
 A release is tried in CI before it is signed: it migrates the database of the
-release before it, and then that release has to run on the result. The first line
-of the build job's summary says how that went.
+release before it, and then that release has to run on the result, with the rights
+it gets on the server, and refuse its players nothing it did not refuse them
+before. The first line of the build job's summary says how that went.
 
 - **Way back: yes.** When the new Central does not start, the old one is put back
   with its own rights, and the operator gets a mail. The database keeps the new
   migrations.
-- **No way back.** A migration took something away that the old release needs, or
-  is named in `central_migration::ONE_WAY`. When such a release does not start
-  after its migrations, **Central stands still**, the operator gets a mail, and a
-  person decides ([below](#when-central-stands-still)). It is installed by itself
-  all the same (decided 28.12.2026): whoever approves the signature has read the
-  line.
+- **No way back.** A migration took something away that the old release needs,
+  or is named in `central_migration::ONE_WAY`, or the package of the release
+  before could not be tried (none there, or signed with a key that is recorded
+  no more). When such a release does not start after its migrations, **Central
+  stands still**, the operator gets a mail, and a person decides
+  ([below](#when-central-stands-still)). It is installed by itself all the same
+  (decided 28.12.2026): whoever approves the signature has read the line.
 
 A migration that fails changes nothing, so the old release is always put back
 then. A website that does not start is put back alone; Central stays on the new
 release. A release that failed is not tried again before `retry` or a newer one.
+When it had migrated and was taken back, the next one has to contain its
+migrations: Central migrates no database that has one it does not know, and the
+old release runs on.
 
 ### When Central stands still
 
@@ -2637,18 +2663,24 @@ The mail says "Central stands still". Nobody can sign in, and no ranked match is
 made. Gateways and running games go on. `central-deploy status` says why, and
 `journalctl -u baylee-central` what the service said.
 
-- **A corrected release.** Usually best: nothing is lost. Tag it, approve it; the
-  next run installs it, or `central-deploy install <tag>` at once.
-- **The dump.** `central-deploy status` names it; it was taken after Central was
-  stopped, so nothing is missing from it. `central-deploy restore <dump>` puts it
-  back with the release that made it, and does the step after a restore
-  ([below](#after-a-restore)). What is in the database at that moment is dumped
-  first (`instead-….dump`).
+- **A corrected release.** Usually best: nothing is lost. It has to bring the
+  migrations of the one that failed along, or the database refuses it. Tag it,
+  approve it; the next run installs it, or `central-deploy install <tag>` at
+  once.
+- **The dump.** `central-deploy status` names it and says "for `restore`"; it
+  was taken after Central was stopped, so nothing is missing from it.
+  `central-deploy restore <dump>` puts it back with the release that made it,
+  and does the step after a restore ([below](#after-a-restore)). What is in the
+  database at that moment is dumped first (`instead-….dump`).
 
 ### The dumps
 
 One is taken for each update, in `/var/lib/baylee-central-deploy/dumps`, for root
 alone, and removed after seven days; while Central stands still none is removed.
+Each is named after the release whose tables it has. When a second release fails
+while Central stands still, its dump has the tables of the first one that failed:
+`restore` refuses it, because the release that is kept cannot run on them, and takes
+the one before.
 They hold the credential table; together with the OPAQUE setup that is credential
 material ([secrets](#secrets)). They are no backup.
 
@@ -2660,7 +2692,7 @@ by others). A line that is not understood stops the updates.
 | Setting | Default |
 | --- | --- |
 | `AUTO_UPDATE` | `on` |
-| `MAIL_TO`, `MAILER`, `MAILER_TOKEN` | no mail; with `MAIL_TO` the mailer's address on this machine is needed, and its token is read from `/etc/baylee-central/deploy-mailer.token` |
+| `MAIL_TO`, `MAILER`, `MAILER_TOKEN` | no mail, and then nothing is installed by itself; with `MAIL_TO` the mailer's address on this machine is needed, and its token is read from `/etc/baylee-central/deploy-mailer.token` |
 | `RELEASE_KEYS` | `/etc/baylee-central/release-keys` |
 | `CENTRAL_ROOT`, `UNIT`, `LISTEN` | `/opt/baylee-central`, `baylee-central`, `127.0.0.1:28790` |
 | `WEB_BIN`, `SITE_ROOT`, `WEB_UNIT`, `WEB_LISTEN` | `/opt/baylee-app/bin`, `/opt/baylee-app/site`, `baylee-app-web`, `127.0.0.1:28794` |
@@ -2678,10 +2710,13 @@ about compiling and are passed over.
 
 Once, as root. Until the timer is enabled nothing happens by itself.
 
-1. Everything in `/opt/baylee-central`, `/opt/baylee-app/bin` and
-   `/opt/baylee-app/site` has to be root's and writable by nobody else
-   (`chown -R root:root`, `chmod -R go-w`): what lies there runs as root or as
-   Central. The build user's `/opt/baylee-central/src` can go.
+1. `/opt/baylee-central` and `/opt/baylee-app`, both whole, and every folder above
+   them have to be root's and writable by nobody else (`chown -R root:root`,
+   `chmod -R go-w`), and none of them a link: what lies there runs as root or as
+   Central, and the installer renames folders there. It refuses to run otherwise
+   and names the first one. The build user's `/opt/baylee-central/src` can go.
+   Put `MAIL_TO` and `MAILER` into `/etc/baylee-central/deploy-hook.env`
+   ([settings](#settings)), without which nothing is installed by itself.
 2. Write the public key into `/etc/baylee-central/release-keys` (root's,
    `0644`), from the owner and not from the release.
 3. Download the release's manifest, signature and payload and the single file
@@ -2701,10 +2736,10 @@ Once, as root. Until the timer is enabled nothing happens by itself.
 4. `install -D -o root -g root -m 0755 central-deploy /opt/baylee-central/bin/central-deploy`.
    Where Central runs already, `/opt/baylee-central/state/deployed` has to name
    its commit (the old hook wrote it).
-5. `central-deploy check-cpu`, `central-deploy list --from <folder>`, then
-   `central-deploy install --from <folder>`. The first package was tried on no
-   release before it, so it goes back by itself only when it brings no migration
-   the database does not have.
+5. `central-deploy check-cpu`, `central-deploy check`, `central-deploy list
+   --from <folder>`, then `central-deploy install --from <folder>`. The first
+   package was tried on no release before it, so it goes back by itself only
+   when it brings no migration the database does not have.
 6. Install `ops/baylee-central-update.service` and `.timer` in
    `/etc/systemd/system`, and `ops/10-central` as
    `/etc/baylee/deploy-hooks.d/10-central` (`0755`) over the old hook. Then
@@ -2735,7 +2770,9 @@ nothing and compiles nothing.
   held to, and into `/etc/baylee-central/release-keys` on the server. The server
   trusts its own file alone: no release can change it.
 - **A new key:** add it to both files, sign with it from the next release on, then
-  remove the old line from the server.
+  remove the old line from the server. When the old line goes from
+  `ops/central-release-keys` before a release was signed with the new key, the next
+  release has no way back, since the one before it is not trusted any more.
 - **A key that got out:** remove its line from the server's file first. Without a
   key left there, nothing is installed.
 - **GitHub is gone:** the owner's secret signs a package that was built elsewhere
@@ -2755,9 +2792,11 @@ owner's approval gets a package signed.
   superuser before Central is stopped. The file can do what the migrations before
   it can do, and no more. The socket needs the line `local all all trust` of the
   image's `pg_hba.conf`, or one for `central_migrator` with the same method.
-- **Going back** it first takes every right from the runtime
-  (`ops/no-rights.sql`) and then gives the old release's: a release checks at its
-  start that it has what it needs, and nothing from a newer one stays behind.
+- **Going back** it first takes every right from the runtime, with the
+  `no-rights.sql` of the package it goes back from (CI tried that very file; the
+  old release cannot know what a newer one gave), and then gives the old
+  release's: a release checks at its start that it has what it needs, and
+  nothing from a newer one stays behind.
 
 ### Releases before the packages
 

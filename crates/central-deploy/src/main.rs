@@ -20,23 +20,24 @@ mod server;
 mod settings;
 mod source;
 mod state;
+mod trouble;
 mod update;
 
 use crate::fail::{During as _, Fail, Result};
 use crate::server::{Server, dumps, forget, now};
 use crate::settings::{Auto, Settings, roots_alone};
 use crate::source::{MANIFEST, Source, directory};
-use crate::state::{Refusal, State};
+use crate::state::State;
 use crate::update::{Ended, Machine as _, Next, install, resume};
 use central_package::manifest::{glibc, lacks};
-use central_package::{Manifest, Signed, Step};
+use central_package::{Keys, Manifest, Signed, Step};
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::Duration;
 
 const USAGE: &str = "usage: central-deploy run | status | install <tag> | install --from <folder> \
-| list <tag> | list --from <folder> | retry | restore <dump> | check-cpu | hook <file> <phase> <baylee commit>";
+| list <tag> | list --from <folder> | retry | restore <dump> | check-cpu | check [github] | hook <file> <phase> <baylee commit>";
 
 /// The unit the timer and the hook start.
 const UNIT: &str = "baylee-central-update.service";
@@ -59,7 +60,12 @@ fn main() -> ExitCode {
         ["status"] => status(),
         ["retry"] => retry(),
         ["restore", dump] => restore(dump),
-        ["check-cpu"] => check_cpu(),
+        ["check-cpu"] => check_cpu().map(|()| {
+            say("this machine runs code built for x86-64-v3");
+            ExitCode::SUCCESS
+        }),
+        ["check"] => check(false),
+        ["check", "github"] => check(true),
         ["hook", _, "prepare", commit] => hook(commit),
         // Nothing of Central's happens while the gateway is switched.
         ["hook", _, "before-switch" | "after-switch", _] => Ok(ExitCode::SUCCESS),
@@ -70,7 +76,11 @@ fn main() -> ExitCode {
     };
     done.unwrap_or_else(|why| {
         eprintln!("central-deploy: {why}");
-        ExitCode::FAILURE
+        if why.passing {
+            ExitCode::from(LATER)
+        } else {
+            ExitCode::FAILURE
+        }
     })
 }
 
@@ -82,24 +92,23 @@ fn say(line: &str) {
 /// when another one is under way.
 fn begin() -> Result<Option<(Settings, State, fs::File)>> {
     let settings = Settings::load()?;
-    // Everything below runs as root, so nobody else may put a program there.
-    for folder in [
-        settings.central.clone(),
-        settings.bin(),
-        settings.packages(),
-    ] {
-        if folder.exists() {
-            roots_alone(&folder)?;
-        }
-    }
+    ours(&settings)?;
     directory(&settings.own, 0o700)?;
-    roots_alone(&settings.own)?;
     let turn = fs::File::create(settings.own.join("lock")).during("this program's lock")?;
     if turn.try_lock().is_err() {
         return Ok(None);
     }
     let state = State::load(&settings.own)?;
     Ok(Some((settings, state, turn)))
+}
+
+/// Everything here runs as root, so nobody else may put a program or a link into
+/// a folder it takes from or writes to.
+fn ours(settings: &Settings) -> Result<()> {
+    settings
+        .folders()
+        .iter()
+        .try_for_each(|folder| roots_alone(folder))
 }
 
 /// The installed commit, or nothing on a server without Central.
@@ -120,8 +129,23 @@ fn installed(settings: &Settings) -> Result<Option<String>> {
     }
 }
 
-/// The timer's run: end what was cut off, else look for a release.
+/// The timer's run. One that gets nowhere is counted, and a person is told when
+/// it stays so.
 fn run_by_itself() -> Result<ExitCode> {
+    let done = look();
+    match &done {
+        Ok(_) => trouble::over(),
+        Err(why) => {
+            if let Err(also) = trouble::again(why, now()) {
+                say(&format!("nobody was told: {also}"));
+            }
+        }
+    }
+    done
+}
+
+/// Ends what was cut off, else looks for a release.
+fn look() -> Result<ExitCode> {
     let Some((settings, mut state, _turn)) = begin()? else {
         say("another run is under way");
         return Ok(ExitCode::SUCCESS);
@@ -150,6 +174,9 @@ fn run_by_itself() -> Result<ExitCode> {
         say("Central is not installed here; the first installation is by hand");
         return Ok(ExitCode::SUCCESS);
     };
+    if settings.mail.is_none() {
+        return Err(Fail::new(mail::NOBODY));
+    }
     state.asked = now();
     state.save(&settings.own)?;
     let tag = match source::newest(&settings) {
@@ -159,53 +186,20 @@ fn run_by_itself() -> Result<ExitCode> {
             return Ok(ExitCode::SUCCESS);
         }
         // It is asked again in ten minutes, and nothing here is broken.
-        Err(why) => {
-            say(&format!("GitHub was not reached: {why}"));
-            return Ok(ExitCode::from(LATER));
-        }
+        Err(why) => return Err(Fail::passing(format!("GitHub was not reached: {why}"))),
     };
     if Server::installed(&settings).is_some_and(|m| m.tag == tag && m.commit == installed) {
         say(&format!("{tag} is installed and the newest"));
         return Ok(ExitCode::SUCCESS);
     }
-    let looked = look_at(&settings, &mut state, &tag, &installed);
-    match &looked {
-        Err(why) => refused(&settings, &mut state, &tag, why)?,
-        Ok(_) if state.refused.is_some() => {
-            state.refused = None;
-            state.save(&settings.own)?;
+    look_at(&settings, &mut state, &tag, &installed).map_err(|why| {
+        let said = format!("{tag}: {why}");
+        if why.passing {
+            Fail::passing(said)
+        } else {
+            Fail::new(said)
         }
-        Ok(_) => {}
-    }
-    looked
-}
-
-/// A release that is refused changes nothing, so it is looked at again: most of
-/// what refuses one passes. After the third time in a row a person is told once.
-fn refused(settings: &Settings, state: &mut State, tag: &str, why: &Fail) -> Result<()> {
-    let times = match &state.refused {
-        Some(before) if before.tag == tag => before.times.saturating_add(1),
-        _ => 1,
-    };
-    state.refused = Some(Refusal {
-        tag: tag.to_owned(),
-        times,
-    });
-    state.save(&settings.own)?;
-    if times == 3 {
-        let mut server = Server {
-            settings,
-            package: PathBuf::new(),
-        };
-        server.mail(
-            &format!("Central {tag} is refused"),
-            &format!(
-                "Nothing was changed and Central runs as before.\nWhy: {why}.\n\
-                 It is looked at again every ten minutes; this is the only mail about it.\n"
-            ),
-        );
-    }
-    Ok(())
+    })
 }
 
 /// Looks at the newest release and installs it if it may be.
@@ -236,6 +230,7 @@ fn look_at(settings: &Settings, state: &mut State, tag: &str, installed: &str) -
         ));
         return Ok(ExitCode::SUCCESS);
     }
+    mail::ready(settings)?;
     go(settings, state, &source, &signed, installed)
 }
 
@@ -287,7 +282,7 @@ fn go(
         .during("the package does not run here")?;
     let package = source::unpack(settings, source, signed)?;
     let mut server = Server { settings, package };
-    server.check()?;
+    server.check(matches!(source, Source::Tag(_)))?;
     let ended = install(&mut server, state, &next(manifest, installed))?;
     Ok(told(&ended))
 }
@@ -355,7 +350,14 @@ fn status() -> Result<ExitCode> {
     if let Some(under) = &state.under {
         println!("under way: {} ({:?})", under.tag, under.phase);
     }
-    if let Some(waiting) = &state.waiting {
+    if settings.mail.is_none() {
+        println!("mail: nobody; {}", mail::NOBODY);
+    }
+    if let Some(waiting) = state
+        .waiting
+        .as_ref()
+        .filter(|waiting| waiting.goes_on(now()))
+    {
         let minutes = now().saturating_sub(waiting.since) / 60;
         println!("waiting for {minutes} min: {}", waiting.why);
     }
@@ -368,9 +370,22 @@ fn status() -> Result<ExitCode> {
         println!("failed: {}{then}: {}", failed.tag, failed.why);
     }
     for (dump, _) in dumps(&settings)? {
-        println!("dump: {}", dump.display());
+        let fits = if is_of(&dump, state.before.as_deref()) {
+            ", for `restore`"
+        } else {
+            ""
+        };
+        println!("dump: {}{fits}", dump.display());
     }
     Ok(ExitCode::SUCCESS)
+}
+
+/// Whether a dump has the tables of the release that is kept to go back to: it
+/// is named after the one whose tables it has.
+fn is_of(dump: &Path, kept: Option<&str>) -> bool {
+    let name = dump.file_name().map(|name| name.to_string_lossy());
+    name.zip(kept.filter(|kept| !kept.is_empty()))
+        .is_some_and(|(name, kept)| name.starts_with(&format!("{kept}-")))
 }
 
 /// `retry`: a release that failed may be tried again.
@@ -395,11 +410,9 @@ fn restore(dump: &str) -> Result<ExitCode> {
     };
     let dump = PathBuf::from(dump);
     let known = dumps(&settings)?.into_iter().any(|(path, _)| path == dump);
-    let before = state.before.clone().during("no release is kept")?;
-    let its = dump
-        .file_name()
-        .is_some_and(|name| name.to_string_lossy().starts_with(&before));
-    if !known || !its {
+    let before = state.before.clone().filter(|before| !before.is_empty());
+    let before = before.during("no release is kept")?;
+    if !known || !is_of(&dump, Some(&before)) {
         return Err(Fail::new(format!(
             "not a dump of the release that is kept ({before}); `central-deploy status` names them"
         )));
@@ -429,10 +442,7 @@ fn restore(dump: &str) -> Result<ExitCode> {
 /// links. If not, the update is started and the deploy asks again later.
 fn hook(baylee: &str) -> Result<ExitCode> {
     let settings = Settings::load()?;
-    let Some(linked) = linked::linked(&settings, baylee)? else {
-        say("the gateway links no Central revision");
-        return Ok(ExitCode::SUCCESS);
-    };
+    let linked = linked::linked(&settings, baylee)?;
     let installed = installed(&settings)?;
     let holds = Server::installed(&settings).is_some_and(|m| m.holds(&linked));
     if holds || installed.as_ref() == Some(&linked) {
@@ -441,7 +451,11 @@ fn hook(baylee: &str) -> Result<ExitCode> {
     }
     say(&format!("the installed Central does not have {linked} yet"));
     let state = State::load(&settings.own)?;
-    if let Some(waiting) = &state.waiting {
+    if let Some(waiting) = state
+        .waiting
+        .as_ref()
+        .filter(|waiting| waiting.goes_on(now()))
+    {
         say(&format!("its update waits: {}", waiting.why));
     }
     if let Some(failed) = &state.failed {
@@ -455,22 +469,40 @@ fn hook(baylee: &str) -> Result<ExitCode> {
     } else if now().saturating_sub(state.asked) >= ASKS {
         // In a unit of its own: this program is ended with the hook.
         let start = ["start", "--no-block", UNIT];
-        command::run(
-            "systemctl",
-            &start,
-            command::Input::Nothing,
-            Duration::from_mins(1),
-        )?;
+        let minute = Duration::from_mins(1);
+        if let Err(why) = command::run("systemctl", &start, command::Input::Nothing, minute) {
+            say(&format!(
+                "the update was not started, the timer does it: {why}"
+            ));
+        }
     }
     Ok(ExitCode::from(LATER))
 }
 
-fn check_cpu() -> Result<ExitCode> {
+/// `check`: everything a run asks before it looks at a release. The installer of
+/// a new release is asked this by the one before it, while that one could still
+/// do something about a no.
+fn check(github: bool) -> Result<ExitCode> {
+    check_cpu()?;
+    this_glibc()?;
+    let settings = Settings::load()?;
+    ours(&settings)?;
+    State::load(&settings.own)?;
+    installed(&settings)?;
+    roots_alone(&settings.keys)?;
+    let keys = fs::read_to_string(&settings.keys).during("the trusted keys")?;
+    Keys::parse(&keys).during("the trusted keys")?;
+    database::Database(&settings).ready()?;
+    if github {
+        source::newest(&settings).during("GitHub was not reached")?;
+    }
+    say("this installer runs here");
+    Ok(ExitCode::SUCCESS)
+}
+
+fn check_cpu() -> Result<()> {
     match lacks(&cpu_flags()?) {
-        None => {
-            say("this machine runs code built for x86-64-v3");
-            Ok(ExitCode::SUCCESS)
-        }
+        None => Ok(()),
         Some(flag) => Err(Fail::new(format!("this processor lacks {flag}"))),
     }
 }

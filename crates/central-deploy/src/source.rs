@@ -4,6 +4,7 @@
 use crate::fail::{During as _, Fail, Result};
 use crate::http::Web;
 use crate::settings::{Settings, roots_alone};
+use crate::state::{replace, synced};
 use central_package::manifest::{MOST_MANIFEST, MOST_SIGNATURE};
 use central_package::{Keys, Names, Signed};
 use serde::Deserialize;
@@ -27,6 +28,8 @@ struct Release {
     #[serde(default)]
     draft: bool,
     #[serde(default)]
+    prerelease: bool,
+    #[serde(default)]
     published_at: Option<String>,
     #[serde(default)]
     assets: Vec<Asset>,
@@ -37,9 +40,9 @@ struct Asset {
     name: String,
 }
 
-/// The tag of the newest published release that has a package. A release still
-/// without one (its files are going up, or it is older than the packages) is
-/// passed over. Which is newest decides only what is looked at: whether it
+/// The tag of the newest published release that has a package. A pre-release and
+/// a release still without one (its files are going up, or it is older than the
+/// packages) are passed over. Which is newest decides only what is looked at: whether it
 /// follows what is installed is the signed manifest's to say.
 ///
 /// # Errors
@@ -54,7 +57,7 @@ fn newest_of(list: &[u8]) -> Result<Option<String>> {
     let releases: Vec<Release> = serde_json::from_slice(list).during("the list of releases")?;
     Ok(releases
         .into_iter()
-        .filter(|release| !release.draft && release.published_at.is_some())
+        .filter(|release| !release.draft && !release.prerelease && release.published_at.is_some())
         .filter(|release| {
             Names::of(&release.tag_name).is_ok_and(|names| {
                 [&names.manifest, &names.signature, &names.payload]
@@ -142,13 +145,16 @@ pub fn unpack(settings: &Settings, source: &Source, signed: &Signed) -> Result<P
         .during("the package is refused");
     let _ = fs::remove_file(&download);
     unpacked?;
-    // The manifest goes in last: a package without it is not whole.
-    fs::write(unfinished.join(SIGNATURE), &signed.signature).during("keeping the signature")?;
-    fs::write(unfinished.join(MANIFEST), &signed.bytes).during("keeping the manifest")?;
+    // The manifest goes in last: a package without it is not whole. Everything
+    // is on the disk before the package gets its name, and then the name is.
+    replace(&unfinished.join(SIGNATURE), &signed.signature, 0o644)?;
+    replace(&unfinished.join(MANIFEST), &signed.bytes, 0o644)?;
     if there.exists() {
         fs::remove_dir_all(&there).during("an unfinished package")?;
     }
-    fs::rename(&unfinished, &there).during("putting the package in place")?;
+    fs::rename(&unfinished, &there)
+        .and_then(|()| synced(&there))
+        .during("putting the package in place")?;
     Ok(there)
 }
 
@@ -225,6 +231,8 @@ mod tests {
             newest_of(&serde_json::to_vec(releases).unwrap()).unwrap()
         };
         assert_eq!(list(&[]), None);
+        let mut trial = release("v0.6.0", "2027-01-07T00:00:00Z", true, false);
+        trial["prerelease"] = true.into();
         assert_eq!(
             list(&[
                 release("v0.5.5", "2027-01-02T00:00:00Z", true, false),
@@ -233,6 +241,7 @@ mod tests {
                 release("v0.5.7", "2027-01-04T00:00:00Z", false, false),
                 release("v0.5.8", "2027-01-05T00:00:00Z", true, true),
                 release("central-profiles", "2027-01-06T00:00:00Z", true, false),
+                trial,
             ]),
             Some("v0.5.6".into())
         );

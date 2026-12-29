@@ -6,17 +6,32 @@ use std::fmt;
 
 /// A step that did not succeed.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Fail(String);
+pub struct Fail {
+    message: String,
+    /// It may well pass by itself: something took too long, or was not reached.
+    pub passing: bool,
+}
 
 impl Fail {
     pub fn new(message: impl Into<String>) -> Self {
-        Self(message.into())
+        Self {
+            message: message.into(),
+            passing: false,
+        }
+    }
+
+    /// One that asking again later may be all it needs.
+    pub fn passing(message: impl Into<String>) -> Self {
+        Self {
+            passing: true,
+            ..Self::new(message)
+        }
     }
 }
 
 impl fmt::Display for Fail {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.0)
+        f.write_str(&self.message)
     }
 }
 
@@ -32,12 +47,12 @@ pub trait During<T> {
 
 impl<T, E: fmt::Display> During<T> for std::result::Result<T, E> {
     fn during(self, what: &str) -> Result<T> {
-        self.map_err(|error| Fail(format!("{what}: {error}")))
+        self.map_err(|error| Fail::new(format!("{what}: {error}")))
     }
 }
 
 impl<T> During<T> for Option<T> {
     fn during(self, what: &str) -> Result<T> {
-        self.ok_or_else(|| Fail(what.to_owned()))
+        self.ok_or_else(|| Fail::new(what))
     }
 }

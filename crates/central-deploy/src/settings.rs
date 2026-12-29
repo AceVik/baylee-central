@@ -95,6 +95,21 @@ impl Settings {
         Self::parse(&std::fs::read_to_string(path).during(FILE)?)
     }
 
+    /// As much of the settings as it takes to send a mail when the rest is not
+    /// understood.
+    #[must_use]
+    pub fn for_a_mail() -> Option<Self> {
+        const NEEDED: [&str; 4] = ["MAIL_TO=", "MAILER=", "MAILER_TOKEN=", "UPDATE_STATE="];
+        let path = Path::new(FILE);
+        roots_alone(path).ok()?;
+        let text = std::fs::read_to_string(path).ok()?;
+        let lines: Vec<&str> = text
+            .lines()
+            .filter(|line| NEEDED.iter().any(|key| line.trim().starts_with(key)))
+            .collect();
+        Self::parse(&lines.join("\n")).ok()
+    }
+
     /// The settings of a file's text.
     ///
     /// # Errors
@@ -226,6 +241,27 @@ impl Settings {
         self.central.join("staged/grants.sql")
     }
 
+    /// Every folder this program writes to or takes a program from.
+    #[must_use]
+    pub fn folders(&self) -> Vec<PathBuf> {
+        let above = |path: PathBuf| path.parent().map(Path::to_owned);
+        let mut all = vec![
+            self.own.clone(),
+            self.central.clone(),
+            self.bin(),
+            self.packages(),
+            self.before(),
+            self.web_bin.clone(),
+            self.site.clone(),
+        ];
+        all.extend(
+            [self.deployed(), self.grants()]
+                .into_iter()
+                .filter_map(above),
+        );
+        all
+    }
+
     /// The copy of what was installed before.
     #[must_use]
     pub fn before(&self) -> PathBuf {
@@ -264,17 +300,34 @@ fn lines(text: &str) -> Result<BTreeMap<String, String>> {
     Ok(said)
 }
 
-/// Refuses a file that somebody but root owns or may write.
+/// Refuses a file or folder that somebody but root may write, or put another one
+/// in the place of: every folder above it counts as well. Nor may a link be on
+/// the way, whose end nobody looked at. What is not there yet is no fault.
 ///
 /// # Errors
-/// Then, and when the file cannot be read.
+/// Then, naming the first that is not root's.
 pub fn roots_alone(path: &Path) -> Result<()> {
-    let name = path.display().to_string();
-    let about = std::fs::metadata(path).during(&name)?;
-    if about.uid() == 0 && about.mode() & 0o022 == 0 {
-        return Ok(());
+    for part in path.ancestors() {
+        match std::fs::symlink_metadata(part) {
+            Ok(about) if is_roots(&about) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Ok(about) if about.is_symlink() => {
+                return Err(Fail::new(format!("{} is a link", part.display())));
+            }
+            Ok(_) => {
+                let part = part.display();
+                return Err(Fail::new(format!("{part} is not root's alone")));
+            }
+            Err(error) => return Err(error).during(&part.display().to_string()),
+        }
     }
-    Err(Fail::new(format!("{name} is not root's alone")))
+    Ok(())
+}
+
+/// Whether it is no link, and nobody but root may write it.
+#[must_use]
+pub fn is_roots(about: &std::fs::Metadata) -> bool {
+    !about.is_symlink() && about.uid() == 0 && about.mode() & 0o022 == 0
 }
 
 #[cfg(test)]

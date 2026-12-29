@@ -49,21 +49,24 @@ pub struct Failed {
 /// Waiting for the moment to install.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Waiting {
-    /// Since when, in seconds of the Unix clock.
+    /// Since when, in seconds of the Unix clock, and when a run last found that
+    /// it has to.
     pub since: u64,
+    #[serde(default)]
+    pub last: u64,
     pub why: String,
     /// How many mails said so.
     #[serde(default)]
     pub told: u64,
 }
 
-/// A release that was refused before anything changed: a signature that does
-/// not fit, a machine it does not run on, a download that breaks off.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Refusal {
-    pub tag: String,
-    /// How many runs in a row.
-    pub times: u32,
+impl Waiting {
+    /// Runs come every ten minutes. A wait that none renewed for an hour is over
+    /// (the switch was off, the release is gone), and the next one is a new one.
+    #[must_use]
+    pub fn goes_on(&self, now: u64) -> bool {
+        now.saturating_sub(self.last) < 60 * 60
+    }
 }
 
 /// Everything remembered.
@@ -82,8 +85,6 @@ pub struct State {
     pub failed: Option<Failed>,
     #[serde(default)]
     pub waiting: Option<Waiting>,
-    #[serde(default)]
-    pub refused: Option<Refusal>,
     /// When GitHub was last asked, in seconds of the Unix clock.
     #[serde(default)]
     pub asked: u64,

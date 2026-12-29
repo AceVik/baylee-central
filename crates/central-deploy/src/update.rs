@@ -38,8 +38,13 @@ pub trait Machine {
     /// Tells the operator. A mail that cannot be sent is a line in the log.
     fn mail(&mut self, subject: &str, text: &str);
 
-    /// Whether the service runs.
-    fn up(&mut self) -> bool;
+    /// What the service says it is, or nothing when it stands still. A release
+    /// from before `/health/release` says an empty line.
+    ///
+    /// # Errors
+    /// When systemd does not say. That is no "stands still": a Central that may
+    /// be running is not stopped on it.
+    fn serves(&mut self) -> Result<Option<String>>;
     /// How many ranked matches are being played or about to be.
     fn matches(&mut self) -> Result<u64>;
     /// How many migrations the database has.
@@ -49,12 +54,16 @@ pub trait Machine {
     /// Asks Central to pair nobody for so many seconds, or to go on at once.
     fn pairing(&mut self, seconds: u64) -> Result<()>;
 
+    /// Ends what a run that was killed left behind: a migration goes on in its
+    /// own unit, and could still change the database under the old programs.
+    fn settle(&mut self) -> Result<()>;
     /// Copies what is installed, programs, rights and website, to go back to.
     fn keep(&mut self, installed: &str) -> Result<()>;
     fn stop(&mut self) -> Result<()>;
     fn start(&mut self) -> Result<()>;
-    /// Dumps the database, which nobody writes to now.
-    fn dump(&mut self) -> Result<()>;
+    /// Dumps the database, which nobody writes to now. `of` is the release
+    /// whose tables it has: only that one can use the dump again.
+    fn dump(&mut self, of: &str) -> Result<()>;
     /// Puts the service's programs in place.
     fn place(&mut self, which: Which) -> Result<()>;
     fn migrate(&mut self) -> Result<()>;
@@ -111,7 +120,7 @@ const LAST_HOLD: u64 = 5 * 60;
 pub fn install<M: Machine>(m: &mut M, state: &mut State, next: &Next) -> Result<Ended> {
     // A Central that stands still plays no match: whatever is in the database
     // is left over, and waiting for it would keep it down for good.
-    let up = m.up();
+    let up = m.serves()?.is_some();
     if up && let Some(why) = playing(m)? {
         return wait(m, state, next, why, true);
     }
@@ -119,24 +128,19 @@ pub fn install<M: Machine>(m: &mut M, state: &mut State, next: &Next) -> Result<
         Ok(held) => held,
         Err(who) => return wait(m, state, next, format!("{who} is under way"), false),
     };
-    // Nobody is paired from here on, so the answer now holds until the stop.
-    // Without the pause a match could begin after it was counted.
-    if up {
-        if let Err(why) = m.pairing(LAST_HOLD) {
-            drop(held);
-            let why = format!("Central could not be asked to pair nobody ({why})");
-            return wait(m, state, next, why, false);
-        }
-        if let Some(why) = playing(m)? {
-            drop(held);
-            return wait(m, state, next, why, true);
-        }
+    if up && let Some((why, matches)) = last_look(m)? {
+        drop(held);
+        return wait(m, state, next, why, matches);
     }
 
     // What a failed release left of the way back stays: its programs are not
-    // what one would go back to.
-    let down = state.failed.as_ref().is_some_and(|failed| failed.down);
-    if !down {
+    // what one would go back to. The tables are its own, though, and the
+    // release before cannot use a dump of them.
+    let down = state.failed.as_ref().filter(|failed| failed.down);
+    let tables = down
+        .map_or(&next.installed, |failed| &failed.commit)
+        .clone();
+    if down.is_none() {
         m.keep(&next.installed)?;
         state.before = Some(next.installed.clone());
         state.history = Some(m.history()?);
@@ -146,10 +150,10 @@ pub fn install<M: Machine>(m: &mut M, state: &mut State, next: &Next) -> Result<
     phase(m, state, next, Phase::Dumping, "")?;
     let dumped = m
         .stop()
-        .and_then(|()| m.dump())
+        .and_then(|()| m.dump(&tables))
         .and_then(|()| phase(m, state, next, Phase::Changing, ""));
     if let Err(why) = dumped {
-        return Ok(back(m, state, next, Phase::Dumping, &why.to_string()));
+        return Ok(as_it_was(m, state, next, &why.to_string()));
     }
     let ended = change(m, state, next);
     drop(held);
@@ -157,9 +161,12 @@ pub fn install<M: Machine>(m: &mut M, state: &mut State, next: &Next) -> Result<
 }
 
 /// Ends an installation that was cut off, before anything else is looked at.
+/// After a reboot Central may be up again and matches may be played: it is
+/// stopped only where it has to be, and not while one is.
 ///
 /// # Errors
-/// When the state cannot be written.
+/// When what was left behind cannot be ended, or the state cannot be written;
+/// the next run tries again.
 pub fn resume<M: Machine>(m: &mut M, state: &mut State, next: &Next) -> Result<Ended> {
     let Some(under) = state.under.clone() else {
         return Err(Fail::new("nothing was cut off"));
@@ -172,17 +179,41 @@ pub fn resume<M: Machine>(m: &mut M, state: &mut State, next: &Next) -> Result<E
         "the installation of {} was cut off; ending it",
         under.tag
     ));
+    m.settle()?;
+    let stops = matches!(under.phase, Phase::Changing | Phase::Back);
+    let serves = if stops { m.serves()? } else { None };
+    // It starts only on its own tables and rights, so it is all there.
+    let through = under.phase == Phase::Changing && serves.as_ref() == Some(&next.commit);
+    if serves.is_some()
+        && !through
+        && let Some((why, matches)) = last_look(m)?
+    {
+        drop(held);
+        return wait(m, state, next, why, matches);
+    }
     let ended = match under.phase {
         Phase::Dumping => {
             let why = "it was cut off before anything changed";
-            Ok(back(m, state, next, Phase::Dumping, why))
+            Ok(as_it_was(m, state, next, why))
         }
+        Phase::Changing if through => runs(m, state, next),
         Phase::Changing => change(m, state, next),
         Phase::Back => Ok(back(m, state, next, Phase::Back, &under.why)),
         Phase::Website => website(m, state, next),
     };
     drop(held);
     ended
+}
+
+/// The last look before a Central that serves is stopped, and whether matches
+/// are what is in the way. Nobody is paired from here on, so the answer holds
+/// until the stop; without the pause a match could begin after it was counted.
+fn last_look<M: Machine>(m: &mut M) -> Result<Option<(String, bool)>> {
+    if let Err(why) = m.pairing(LAST_HOLD) {
+        let why = format!("Central could not be asked to pair nobody ({why})");
+        return Ok(Some((why, false)));
+    }
+    Ok(playing(m)?.map(|why| (why, true)))
 }
 
 /// The matches being played, as a reason to wait.
@@ -229,11 +260,14 @@ fn wait<M: Machine>(
     matches: bool,
 ) -> Result<Ended> {
     let now = m.now();
+    state.waiting = state.waiting.take().filter(|waiting| waiting.goes_on(now));
     let waiting = state.waiting.get_or_insert_with(|| Waiting {
         since: now,
+        last: now,
         why: String::new(),
         told: 0,
     });
+    waiting.last = now;
     waiting.why.clone_from(&why);
     let waited = now.saturating_sub(waiting.since);
     let days = (waited + DAY - HOLD_UNTIL) / DAY;
@@ -269,9 +303,16 @@ fn change<M: Machine>(m: &mut M, state: &mut State, next: &Next) -> Result<Ended
         .and_then(|()| m.migrate())
         .and_then(|()| m.rights(Which::New))
         .and_then(|()| m.start())
-        .and_then(|()| m.healthy(Some(&next.commit)))
-        .and_then(|()| m.record(Which::New));
-    if let Err(why) = done {
+        .and_then(|()| m.healthy(Some(&next.commit)));
+    match done {
+        Ok(()) => runs(m, state, next),
+        Err(why) => Ok(back(m, state, next, Phase::Changing, &why.to_string())),
+    }
+}
+
+/// The new Central answers: it is the installed one, and its website follows.
+fn runs<M: Machine>(m: &mut M, state: &mut State, next: &Next) -> Result<Ended> {
+    if let Err(why) = m.record(Which::New) {
         return Ok(back(m, state, next, Phase::Changing, &why.to_string()));
     }
     ask_pairing(m, 0);
@@ -308,6 +349,18 @@ fn website<M: Machine>(m: &mut M, state: &mut State, next: &Next) -> Result<Ende
     Ok(Ended::Failed(why))
 }
 
+/// Nothing was changed yet, so Central goes on as it is, and one that serves is
+/// not stopped once more for it.
+fn as_it_was<M: Machine>(m: &mut M, state: &mut State, next: &Next, why: &str) -> Ended {
+    let serves =
+        matches!(m.serves(), Ok(Some(_))) || m.start().and_then(|()| m.healthy(None)).is_ok();
+    if !serves {
+        return back(m, state, next, Phase::Dumping, why);
+    }
+    m.say(&format!("{} failed: {why}", next.tag));
+    as_before(m, state, next, why)
+}
+
 /// Back to what ran before, unless a migration made that impossible. Nothing
 /// here gives up early: Central is down until the last line, and a state that
 /// cannot be written (a full disk) is no reason to leave it so.
@@ -337,6 +390,11 @@ fn back<M: Machine>(m: &mut M, state: &mut State, next: &Next, from: Phase, why:
         let why = format!("{why}; and the release before does not start either: {also}");
         return stand_still(m, state, next, &why);
     }
+    as_before(m, state, next, why)
+}
+
+/// The release before runs, and a person hears why the new one does not.
+fn as_before<M: Machine>(m: &mut M, state: &mut State, next: &Next, why: &str) -> Ended {
     ask_pairing(m, 0);
     failed(m, state, next, why, false);
     m.mail(

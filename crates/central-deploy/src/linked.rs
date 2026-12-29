@@ -6,13 +6,14 @@ use crate::settings::Settings;
 use central_package::is_commit;
 use std::time::Duration;
 
-/// The revision in the gateway's `Cargo.toml` at `baylee`, or nothing when it
-/// links none. git runs as the user the sources belong to, never as root on
-/// somebody else's configuration, and prints the blob as it is stored.
+/// The revision in the gateway's `Cargo.toml` at `baylee`. git runs as the user
+/// the sources belong to, never as root on somebody else's configuration, and
+/// prints the blob as it is stored.
 ///
 /// # Errors
-/// When the commit is not there.
-pub fn linked(settings: &Settings, baylee: &str) -> Result<Option<String>> {
+/// When the commit is not there, or its `Cargo.toml` names no revision where
+/// this looks for it: whether Central has it cannot be said then.
+pub fn linked(settings: &Settings, baylee: &str) -> Result<String> {
     if !is_commit(baylee) {
         return Err(Fail::new("not a commit of the gateway"));
     }
@@ -31,7 +32,10 @@ pub fn linked(settings: &Settings, baylee: &str) -> Result<Option<String>> {
         &blob,
     ];
     let text = run("runuser", &args, Input::Nothing, Duration::from_mins(1))?;
-    Ok(revision(&text))
+    revision(&text).ok_or_else(|| {
+        let line = "a line \"central-api = {\" with a full \"rev\"";
+        Fail::new(format!("the gateway's Cargo.toml has not {line}"))
+    })
 }
 
 /// `rev` of the line that begins with `central-api = {`.

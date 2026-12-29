@@ -22,6 +22,9 @@ struct Fake {
     brings: u64,
     old_runs_on_new: bool,
     matches: Vec<u64>,
+    /// Whether a match is played, as on every Central a reboot brings up again:
+    /// stopping it would cut that match off.
+    playing: bool,
     busy: Option<&'static str>,
     paused: u64,
     kept: bool,
@@ -50,6 +53,7 @@ impl Fake {
             brings: 2,
             old_runs_on_new: true,
             matches: vec![],
+            playing: false,
             busy: None,
             paused: 0,
             kept: false,
@@ -102,12 +106,19 @@ impl Machine for Fake {
         self.mails.push(subject.into());
     }
 
-    fn up(&mut self) -> bool {
-        self.running.is_some()
+    fn serves(&mut self) -> Result<Option<String>> {
+        if self.breaks == Some("serves") {
+            return Err(Fail::new("systemd does not say"));
+        }
+        let commit = self.running.map(|which| match which {
+            Which::New => NEW,
+            Which::Before => OLD,
+        });
+        Ok(commit.map(str::to_owned))
     }
 
     fn matches(&mut self) -> Result<u64> {
-        Ok(self.matches.pop().unwrap_or(0))
+        Ok(self.matches.pop().unwrap_or(u64::from(self.playing)))
     }
 
     fn history(&mut self) -> Result<u64> {
@@ -129,6 +140,10 @@ impl Machine for Fake {
         Ok(())
     }
 
+    fn settle(&mut self) -> Result<()> {
+        self.step("settle")
+    }
+
     fn keep(&mut self, installed: &str) -> Result<()> {
         assert_eq!(installed, OLD);
         self.step("keep")?;
@@ -139,6 +154,7 @@ impl Machine for Fake {
 
     fn stop(&mut self) -> Result<()> {
         self.step("stop")?;
+        assert!(!self.playing || self.running.is_none(), "cut a match off");
         self.running = None;
         Ok(())
     }
@@ -149,8 +165,10 @@ impl Machine for Fake {
         Ok(())
     }
 
-    fn dump(&mut self) -> Result<()> {
+    fn dump(&mut self, of: &str) -> Result<()> {
         assert_eq!(self.running, None, "dumped a database in use");
+        let its = of == NEW || self.history == 79 || self.old_runs_on_new;
+        assert!(its, "a dump {of} cannot use has its name");
         self.step("dump")?;
         self.dumps += 1;
         Ok(())
@@ -240,6 +258,11 @@ fn run(m: &mut Fake, next: &Next) -> Result<Ended> {
             }
         }));
         match ended {
+            // The match ends, and the next run comes.
+            Ok(Ok(Ended::Waits(_))) if m.playing => {
+                m.playing = false;
+                continue;
+            }
             Ok(ended) => return ended,
             Err(cut) => assert!(cut.is::<Cut>(), "a check of the server failed"),
         }
@@ -247,6 +270,7 @@ fn run(m: &mut Fake, next: &Next) -> Result<Ended> {
         // The boot starts whatever is in place, which may refuse. A release
         // that is through is not installed a second time.
         m.boot();
+        m.playing = m.running.is_some();
         if m.saved.under.is_none() && m.deployed == NEW {
             return Ok(Ended::Installed);
         }
@@ -381,6 +405,74 @@ fn the_power_may_go_at_every_step_and_central_ends_whole() {
     }
 }
 
+/// The state a run that was cut off in `phase` left, and what the next one did.
+fn after_a_cut(m: &mut Fake, phase: Phase) -> (State, Result<Ended>) {
+    let mut state = State {
+        history: Some(79),
+        before: Some(OLD.into()),
+        under: Some(Under {
+            tag: "v1".into(),
+            commit: NEW.into(),
+            phase,
+            why: "it did not start".into(),
+        }),
+        ..State::default()
+    };
+    m.kept = true;
+    m.dumps = 1;
+    m.log.clear();
+    let ended = resume(m, &mut state, &next(Some(OLD)));
+    (state, ended)
+}
+
+#[test]
+fn a_central_that_came_up_again_is_not_stopped_for_nothing() {
+    // Cut off before anything changed: it runs on, whoever plays.
+    let mut m = Fake::new();
+    m.playing = true;
+    let (state, ended) = after_a_cut(&mut m, Phase::Dumping);
+    assert!(matches!(ended, Ok(Ended::Failed(_))), "{ended:?}");
+    assert!(state.under.is_none() && !state.failed.unwrap().down);
+    assert_eq!(m.running, Some(Which::Before));
+    assert_eq!(m.log, ["settle", "save"]);
+
+    // The new one is up and healthy: it is the installed one.
+    let mut m = Fake::new();
+    (m.running, m.placed, m.rights) = (Some(Which::New), Which::New, Which::New);
+    (m.history, m.playing) = (81, true);
+    let (_, ended) = after_a_cut(&mut m, Phase::Changing);
+    assert_eq!(ended, Ok(Ended::Installed));
+    assert_eq!((m.running, m.deployed), (Some(Which::New), NEW));
+    assert!(!m.log.contains(&"stop".to_owned()));
+
+    // Where it has to stop, it waits for the match first.
+    for phase in [Phase::Changing, Phase::Back] {
+        let mut m = Fake::new();
+        m.playing = true;
+        let (state, ended) = after_a_cut(&mut m, phase);
+        assert!(matches!(ended, Ok(Ended::Waits(_))), "{phase:?}: {ended:?}");
+        assert_eq!(state.under.unwrap().phase, phase);
+        assert_eq!(m.log, ["settle", "save"], "{phase:?}");
+        assert_eq!(m.running, Some(Which::Before), "{phase:?}");
+    }
+}
+
+#[test]
+fn what_is_not_known_changes_nothing() {
+    // Whether Central runs: it is not stopped on a guess.
+    let mut m = Fake::new();
+    m.breaks = Some("serves");
+    let ended = run(&mut m, &next(None));
+    assert!(ended.is_err() && m.log.is_empty());
+    // Whether a killed migration still works: nothing goes on before it ended.
+    let mut m = Fake::new();
+    m.breaks = Some("settle");
+    let (state, ended) = after_a_cut(&mut m, Phase::Changing);
+    assert!(ended.is_err());
+    assert_eq!(state.under.unwrap().phase, Phase::Changing);
+    assert_eq!(m.log, ["settle"]);
+}
+
 #[test]
 fn a_release_the_old_one_was_not_tried_with_stops_and_the_next_one_goes_in() {
     let mut m = Fake::new();
@@ -435,7 +527,7 @@ fn a_full_disk_leaves_central_running() {
     };
     m.kept = true;
     m.running = None;
-    let ended = back(&mut m, &mut state, &next(None), Phase::Dumping, "full");
+    let ended = as_it_was(&mut m, &mut state, &next(None), "full");
     assert_eq!(ended, Ended::Failed("full".into()));
     assert_eq!(m.running, Some(Which::Before));
 }
@@ -484,6 +576,25 @@ fn a_central_that_cannot_be_asked_to_pair_nobody_is_not_stopped() {
     m.breaks = None;
     let ended = install(&mut m, &mut state, &next(None)).unwrap();
     assert!(matches!(ended, Ended::Installed), "{ended:?}");
+}
+
+/// The switch was off for a month: the next wait is a new one.
+#[test]
+fn a_wait_that_nobody_renewed_is_over() {
+    let mut m = Fake::new();
+    let mut state = State::default();
+    let since = |state: &State| state.waiting.as_ref().map(|waiting| waiting.since);
+    for (now, begun) in [
+        (1_000_000, 1_000_000),
+        (1_000_600, 1_000_000),
+        (4_000_000, 4_000_000),
+    ] {
+        (m.now, m.matches) = (now, vec![1]);
+        let ended = install(&mut m, &mut state, &next(None)).unwrap();
+        assert!(matches!(ended, Ended::Waits(_)));
+        assert_eq!(since(&state), Some(begun), "at {now}");
+    }
+    assert_eq!((m.paused, m.mails.len()), (0, 0));
 }
 
 #[test]

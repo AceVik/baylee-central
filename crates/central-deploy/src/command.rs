@@ -23,7 +23,8 @@ pub enum Input {
 /// Runs a program to its end; what it printed, at most a mebibyte of it.
 ///
 /// # Errors
-/// When it does not start, ends badly or takes longer than `limit`.
+/// When it does not start or ends badly; when it takes longer than `limit`, a
+/// [`Fail::passing`].
 pub fn run(program: &str, args: &[&str], input: Input, limit: Duration) -> Result<String> {
     let (stdin, text) = match input {
         Input::Nothing => (Stdio::null(), None),
@@ -97,7 +98,9 @@ fn wait(program: &str, child: &mut Child, limit: Duration) -> Result<()> {
                 let _ = child.kill();
                 let _ = child.wait();
                 let took = limit.as_secs();
-                return Err(Fail::new(format!("{program} took longer than {took} s")));
+                return Err(Fail::passing(format!(
+                    "{program} took longer than {took} s"
+                )));
             }
             None => std::thread::sleep(Duration::from_millis(20)),
         }

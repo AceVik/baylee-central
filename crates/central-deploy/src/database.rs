@@ -13,16 +13,13 @@ use std::time::Duration;
 const SOON: Duration = Duration::from_mins(1);
 const LONG: Duration = Duration::from_mins(30);
 
-/// Everything the services' roles hold, taken away: what a newer release was
-/// given on top would keep the release before from starting.
-const NOTHING: &str = include_str!("../../../ops/no-rights.sql");
+/// Everything the services' roles hold, taken away, for a database a dump was
+/// just put into. To go back from a release its own copy is used
+/// ([`central_package::manifest::NO_RIGHTS`]).
+pub const NO_RIGHTS: &str = include_str!("../../../ops/no-rights.sql");
 
 /// Everything of Central's in the database, taken out before a dump goes in.
-const EMPTIED: &str = "\
-DROP SCHEMA IF EXISTS central_identity CASCADE;
-DROP SCHEMA IF EXISTS central_legacy CASCADE;
-DROP TABLE IF EXISTS public.seaql_migrations;
-";
+const NO_CENTRAL: &str = include_str!("../../../ops/no-central.sql");
 
 pub struct Database<'a>(pub &'a Settings);
 
@@ -150,19 +147,36 @@ impl Database<'_> {
         self.change(Input::Text(sql.into_bytes()), SOON)
     }
 
-    /// Gives the rights in `grants`; with `alone`, instead of all there are.
+    /// Gives the rights in `grants`, after `first`, which may take some away.
     ///
     /// # Errors
     /// When the file is no plain SQL or the database refuses; then no right
     /// has changed.
-    pub fn rights(&self, grants: &Path, alone: bool) -> Result<()> {
-        let mut sql = if alone {
-            NOTHING.as_bytes().to_vec()
-        } else {
-            vec![]
-        };
-        sql.extend(plain_sql(grants)?);
-        self.change(Input::Text(sql), SOON)
+    pub fn rights(&self, mut first: Vec<u8>, grants: &Path) -> Result<()> {
+        first.extend(plain_sql(grants)?);
+        self.change(Input::Text(first), SOON)
+    }
+
+    /// Ends what a program of Central's that was killed still does here under
+    /// this login. PostgreSQL finishes a statement before it notices that nobody
+    /// listens, and until then its locks keep everybody else out.
+    ///
+    /// # Errors
+    /// When one does not end.
+    pub fn settle(&self) -> Result<()> {
+        // CASE, because the conditions of a WHERE have no order: nobody else's
+        // session may be ended before it is looked at.
+        let left = self.count(
+            "SELECT count(*) FILTER (WHERE NOT ended) FROM (
+               SELECT CASE WHEN usename = current_user AND application_name = 'baylee-central'
+                             AND datname = pg_catalog.current_database()
+                      THEN pg_catalog.pg_terminate_backend(pid, 30000) ELSE true END AS ended
+                 FROM pg_catalog.pg_stat_activity)",
+        )?;
+        if left == 0 {
+            return Ok(());
+        }
+        Err(Fail::passing("a killed migration does not end"))
     }
 
     /// Writes a dump into `file`.
@@ -182,7 +196,7 @@ impl Database<'_> {
     /// was.
     pub fn restore(&self, dump: File, mut sql: File) -> Result<()> {
         let write = "writing the dump's SQL";
-        sql.write_all(EMPTIED.as_bytes()).during(write)?;
+        sql.write_all(NO_CENTRAL.as_bytes()).during(write)?;
         let container = self.0.container.as_str();
         let args = ["exec", "-i", container, "pg_restore", "-f", "-"];
         let into = sql.try_clone().during(write)?;
