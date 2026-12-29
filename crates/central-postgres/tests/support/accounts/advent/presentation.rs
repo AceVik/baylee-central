@@ -68,6 +68,26 @@ async fn ranked_variants(
     [variants, selected]
 }
 
+/// The list of a deck of one card, as a match keeps it.
+fn one_card() -> String {
+    let pool = central_api::ranked::PoolEntry {
+        card: [7; 32],
+        copies: 60,
+    };
+    String::from_utf8(central_api::encode(&[pool]).unwrap()).unwrap()
+}
+
+/// Gives or takes the observer's role, by `sql` about `$1`.
+async fn observer_role(f: &Fixture<'_>, sql: &str) {
+    f.db.execute_raw(Statement::from_sql_and_values(
+        DbBackend::Postgres,
+        sql,
+        [f.observer.account.into()],
+    ))
+    .await
+    .unwrap();
+}
+
 async fn ranked(
     f: &Fixture<'_>,
     home: &Gateway,
@@ -107,18 +127,10 @@ async fn ranked(
             .is_err()
     );
     assert!(f.call(&f.bob, show.clone()).await.is_err());
-    let pool = String::from_utf8(
-        central_api::encode(&[central_api::ranked::PoolEntry {
-            card: [7; 32],
-            copies: 60,
-        }])
-        .unwrap(),
-    )
-    .unwrap();
     f.db.execute_raw(Statement::from_sql_and_values(DbBackend::Postgres,
         "UPDATE central_identity.ranked_matches SET state='playing',game_id=uuidv7(),claimed_a=true,claimed_b=true,
          start_fingerprint=sha256('synthetic start'::bytea),deck_a=$2::jsonb,deck_b=$2::jsonb WHERE id=$1",
-        [id.into(),pool.into()])).await.unwrap();
+        [id.into(),one_card().into()])).await.unwrap();
     assert!(
         matches!(f.call(&f.bob,show.clone()).await.unwrap(),A::TableLooks{seats} if seats[0].sleeve==Some(sleeve.asset)
         && seats[0].playmat==Some(mat.asset) && seats[1]==api::SeatLooks::default())
@@ -139,17 +151,11 @@ async fn ranked(
     }
     assert!(f.call(&f.observer, asset(0)).await.is_err());
     // An administrator sees what the two see, and presents nothing for them.
-    let role = |sql| {
-        let account = [f.observer.account.into()];
-        f.db.execute_raw(Statement::from_sql_and_values(
-            DbBackend::Postgres,
-            sql,
-            account,
-        ))
-    };
-    role("INSERT INTO central_identity.account_roles(account_id,role) VALUES($1,'admin')")
-        .await
-        .unwrap();
+    observer_role(
+        f,
+        "INSERT INTO central_identity.account_roles(account_id,role) VALUES($1,'admin')",
+    )
+    .await;
     assert!(
         matches!(f.call(&f.observer,show.clone()).await.unwrap(),A::TableLooks{seats} if seats[0].sleeve==Some(sleeve.asset))
     );
@@ -165,9 +171,11 @@ async fn ranked(
         f.call(&f.observer, asset(0)).await.is_err(),
         "no longer than they do"
     );
-    role("DELETE FROM central_identity.account_roles WHERE account_id=$1")
-        .await
-        .unwrap();
+    observer_role(
+        f,
+        "DELETE FROM central_identity.account_roles WHERE account_id=$1",
+    )
+    .await;
     assert!(f.call(&f.bob, variants).await.is_err());
     assert!(f.call(&f.bob, selected).await.is_err());
     assert!(f.call(&f.alice, show).await.is_err());
