@@ -1,6 +1,6 @@
 //! The server as it stands before a scene, and what can be seen of it after.
 
-use crate::release::{Release, sql};
+use crate::release::{Fault, REAL, Release, sql};
 use crate::site::{MAILER, Mails, RELEASES, TOKEN};
 use central_package::pack::{About, pack};
 use central_package::{Names, keys};
@@ -19,12 +19,73 @@ const SITE: &str = "/stage/github";
 pub const TRUSTED: &str = "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=";
 pub const STRANGER: &str = "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=";
 
+/// The database's TLS, and the password of its logins, made up for the play.
+const TLS: &str = "/etc/postgresql/stage-tls";
+const PASSWORD: &str = "play-password-play-password-play-password";
+const ROLES: [&str; 6] = [
+    "central_migrator",
+    "central_runtime",
+    "central_inherited",
+    "central_legacy",
+    "central_advent_importer",
+    "central_bughunter_importer",
+];
+
 pub struct World {
     /// The shipped installer, and the repository's `ops/`.
     pub installer: PathBuf,
     pub ops: PathBuf,
     pub mails: Mails,
     program: Vec<u8>,
+}
+
+/// The database's server answers over TLS, as Central's own does and the real
+/// service demands. The installer comes in over the socket.
+fn postgres() {
+    fs::create_dir_all(TLS).unwrap();
+    let at = |name: &str| format!("{TLS}/{name}");
+    let extensions = "subjectAltName=IP:127.0.0.1\nbasicConstraints=critical,CA:FALSE\n\
+                      keyUsage=critical,digitalSignature\nextendedKeyUsage=serverAuth\n";
+    write(&at("server.ext"), extensions, 0o644);
+    let (key, csr, crt) = (at("server.key"), at("server.csr"), at("server.crt"));
+    let (ca_key, ca, ext) = (at("ca.key"), at("ca.pem"), at("server.ext"));
+    let ec = [
+        "-newkey",
+        "ec",
+        "-pkeyopt",
+        "ec_paramgen_curve:P-256",
+        "-nodes",
+    ];
+    let authority = [
+        "-days", "2", "-subj", "/CN=play", "-keyout", &ca_key, "-out", &ca,
+    ];
+    let request = ["-subj", "/CN=127.0.0.1", "-keyout", &key, "-out", &csr];
+    must(
+        "openssl",
+        &[&["req", "-x509"][..], &ec, &authority].concat(),
+    );
+    must("openssl", &[&["req"][..], &ec, &request].concat());
+    let sign = ["x509", "-req", "-in", &csr, "-CA", &ca, "-CAkey", &ca_key];
+    let into = [
+        "-CAcreateserial",
+        "-days",
+        "2",
+        "-extfile",
+        &ext,
+        "-out",
+        &crt,
+    ];
+    must("openssl", &[&sign[..], &into].concat());
+    must("chown", &["-R", "postgres", TLS]);
+    let more = format!("ssl = on\nssl_cert_file = '{crt}'\nssl_key_file = '{key}'\n");
+    write("/etc/postgresql/18/main/conf.d/stage.conf", &more, 0o644);
+    let hba = "local all all trust\nhostssl all all 127.0.0.1/32 scram-sha-256\n";
+    fs::write("/etc/postgresql/18/main/pg_hba.conf", hba).unwrap();
+    must("pg_ctlcluster", &["18", "main", "start"]);
+    for role in ROLES {
+        let make = format!("CREATE ROLE {role} LOGIN PASSWORD '{PASSWORD}'");
+        must("runuser", &["-u", "postgres", "--", "psql", "-qc", &make]);
+    }
 }
 
 /// Runs a program to its end; its output, or both outputs when it fails.
@@ -65,13 +126,9 @@ impl World {
         }
         let own = std::env::current_exe().unwrap();
         fs::copy(&own, "/usr/local/bin/docker").unwrap();
-        let hba = "/etc/postgresql/18/main/pg_hba.conf";
-        fs::write(hba, "local all all trust\n").unwrap();
-        must("pg_ctlcluster", &["18", "main", "start"]);
-        for role in ["central_migrator LOGIN", "central_runtime LOGIN"] {
-            let make = format!("CREATE ROLE {role}");
-            must("runuser", &["-u", "postgres", "--", "psql", "-qc", &make]);
-        }
+        fs::copy("/stage/bin/central-service", REAL).unwrap();
+        fs::set_permissions(REAL, fs::Permissions::from_mode(0o755)).unwrap();
+        postgres();
         let world = Self {
             installer: installer.into(),
             ops: ops.into(),
@@ -96,8 +153,6 @@ impl World {
         let web = fs::read_to_string(world.ops.join("baylee-app-web.service")).unwrap();
         write("/etc/systemd/system/baylee-app-web.service", &web, 0o644);
         write("/etc/baylee-app/web.json", "{}", 0o600);
-        write("/etc/baylee-central/central.json", "{}", 0o600);
-        write("/etc/baylee-central/migrate.json", "{}", 0o600);
         write("/etc/baylee-central/deploy-mailer.token", TOKEN, 0o600);
         let hook = "/etc/baylee/deploy-hooks.d/10-central";
         fs::create_dir_all("/etc/baylee/deploy-hooks.d").unwrap();
@@ -108,7 +163,12 @@ impl World {
 
     /// An empty server with an empty database and no release.
     pub fn clear(&self) {
-        for unit in ["baylee-central-update", "baylee-central", "baylee-app-web"] {
+        for unit in [
+            "baylee-central-update",
+            "baylee-central-step",
+            "baylee-central",
+            "baylee-app-web",
+        ] {
             let _ = run("systemctl", &["stop", unit]);
             let _ = run("systemctl", &["reset-failed", unit]);
         }
@@ -125,17 +185,84 @@ impl World {
         for change in [
             "DROP DATABASE IF EXISTS baylee_central WITH (FORCE)",
             "CREATE DATABASE baylee_central OWNER central_migrator",
+            "REVOKE CREATE, TEMP ON DATABASE baylee_central FROM PUBLIC",
         ] {
             must("runuser", &["-u", "postgres", "--", "psql", "-qc", change]);
         }
         for folder in ["/opt/baylee-central/bin", "/opt/baylee-app/bin", SITE] {
             fs::create_dir_all(folder).unwrap();
         }
-        fs::copy(&self.installer, "/opt/baylee-central/bin/central-deploy").unwrap();
+        // As the runbook puts it there: root's, and nobody else may write it.
+        let installer = "/opt/baylee-central/bin/central-deploy";
+        fs::copy(&self.installer, installer).unwrap();
+        fs::set_permissions(installer, fs::Permissions::from_mode(0o755)).unwrap();
+        write("/etc/baylee-central/central.json", "{}", 0o600);
+        write("/etc/baylee-central/migrate.json", "{}", 0o600);
         trust(TRUSTED);
         settings("");
         self.mails.lock().unwrap().clear();
         offer(&[]);
+    }
+
+    /// The configurations the real service takes, with secrets it makes itself.
+    pub fn configure() {
+        let login = |user: &str| {
+            serde_json::json!({
+                "host": "127.0.0.1",
+                "port": 5432,
+                "name": "baylee_central",
+                "user": user,
+                "password": PASSWORD,
+                "ca_certificate": fs::read_to_string(format!("{TLS}/ca.pem")).unwrap(),
+            })
+        };
+        let secrets: serde_json::Value =
+            serde_json::from_str(&must(REAL, &["--generate-secrets"])).unwrap();
+        let mut config = serde_json::json!({
+            "listen": "127.0.0.1:28790",
+            "browser": { "listen": "127.0.0.1:28791" },
+            "database": login("central_runtime"),
+            // Nothing listens there, and nothing outside is asked.
+            "official_address": "127.0.0.1:28799",
+            "funding": { "liberapay": false },
+        });
+        for key in ["opaque_setup", "bridge", "token_keys", "push"] {
+            config[key] = secrets[key].clone();
+        }
+        let migrate = serde_json::json!({ "database": login("central_migrator") });
+        write(
+            "/etc/baylee-central/central.json",
+            &config.to_string(),
+            0o600,
+        );
+        write(
+            "/etc/baylee-central/migrate.json",
+            &migrate.to_string(),
+            0o600,
+        );
+    }
+
+    /// `release`'s service. The real one names the commit it was built as,
+    /// which is as long as any other.
+    fn service(&self, release: &Release) -> Vec<u8> {
+        if !release.real || release.fault != Fault::None {
+            return release.stamp(&self.program);
+        }
+        let mut program = fs::read(REAL).unwrap();
+        let built = [b'1'; 40];
+        let mut found = 0;
+        let mut at = 0;
+        while at + built.len() <= program.len() {
+            if program[at..at + built.len()] == built {
+                program[at..at + built.len()].copy_from_slice(release.commit.as_bytes());
+                found += 1;
+                at += built.len();
+            } else {
+                at += 1;
+            }
+        }
+        assert!(found > 0, "the real service was not built as 111…");
+        program
     }
 
     /// Packs and signs a release into the folder GitHub serves its files from,
@@ -153,11 +280,23 @@ impl World {
         let _ = fs::remove_dir_all(&folder);
         fs::create_dir_all(files.join("site")).unwrap();
         fs::create_dir_all(&folder).unwrap();
-        for program in ["central-service", "central-web", "central-picture-worker"] {
+        fs::write(files.join("central-service"), self.service(release)).unwrap();
+        for program in ["central-web", "central-picture-worker"] {
             fs::write(files.join(program), release.stamp(&self.program)).unwrap();
         }
-        fs::copy(&self.installer, files.join("central-deploy")).unwrap();
-        fs::write(files.join("grants.sql"), release.grants()).unwrap();
+        if release.fault == Fault::Installer {
+            fs::write(files.join("central-deploy"), &self.program).unwrap();
+        } else {
+            fs::copy(&self.installer, files.join("central-deploy")).unwrap();
+        }
+        fs::write(files.join("grants.sql"), release.grants(&self.ops)).unwrap();
+        // It leaves its name in the database, so that it shows whose was used.
+        let revokes = fs::read_to_string(self.ops.join("no-rights.sql")).unwrap();
+        let signed = format!(
+            "{revokes}\nCOMMENT ON SCHEMA central_identity IS '{}';\n",
+            release.commit
+        );
+        fs::write(files.join("no-rights.sql"), signed).unwrap();
         fs::write(files.join("site/manifest.json"), "{}").unwrap();
         fs::write(files.join("site/commit.txt"), &release.commit).unwrap();
         let about = About {
@@ -196,7 +335,7 @@ impl World {
         write("/opt/baylee-app/site/commit.txt", &release.commit, 0o644);
         write(
             "/opt/baylee-central/staged/grants.sql",
-            &release.grants(),
+            &release.grants(&self.ops),
             0o644,
         );
         let commit = format!("{}\n", release.commit);
@@ -213,7 +352,7 @@ impl World {
             "--migrate-stdin",
         ];
         must("systemd-run", &migrate);
-        sql(&release.grants()).unwrap();
+        sql(&release.grants(&self.ops)).unwrap();
         sql("INSERT INTO central_identity.played VALUES ('before')").unwrap();
         must("systemctl", &["start", "baylee-central", "baylee-app-web"]);
         serves(release);
@@ -227,19 +366,20 @@ impl World {
 
 /// The commit of the service that answers, or nothing.
 pub fn running() -> String {
-    answers(28790, "/health/release")
+    answers(28790, "central.baylee.app", "/health/release")
 }
 
 /// The website's.
 pub fn website() -> String {
-    answers(28794, "/robots.txt")
+    answers(28794, "baylee.app", "/robots.txt")
 }
 
-fn answers(port: u16, path: &str) -> String {
+fn answers(port: u16, host: &str, path: &str) -> String {
     use std::io::{Read as _, Write as _};
     let ask = || -> std::io::Result<String> {
         let mut stream = std::net::TcpStream::connect(("127.0.0.1", port))?;
-        stream.write_all(format!("GET {path} HTTP/1.1\r\n\r\n").as_bytes())?;
+        let head = format!("GET {path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n");
+        stream.write_all(head.as_bytes())?;
         let mut answer = String::new();
         stream.read_to_string(&mut answer)?;
         Ok(answer)
@@ -284,10 +424,16 @@ pub fn trust(secret: &str) {
 
 /// The server's settings: this container's addresses and `more`.
 pub fn settings(more: &str) {
+    unheard(&format!(
+        "MAIL_TO=operator@example.invalid\nMAILER=127.0.0.1:{MAILER}\n{more}"
+    ));
+}
+
+/// The same with nobody who would get a mail.
+pub fn unheard(more: &str) {
     let text = format!(
         "RELEASES=http://127.0.0.1:{RELEASES}/releases\n\
-         DOWNLOADS=http://127.0.0.1:{RELEASES}/download\n\
-         MAIL_TO=operator@example.invalid\nMAILER=127.0.0.1:{MAILER}\n{more}\n"
+         DOWNLOADS=http://127.0.0.1:{RELEASES}/download\n{more}\n"
     );
     write(ENV, &text, 0o644);
 }
@@ -344,15 +490,20 @@ pub fn serves(release: &Release) {
 
 /// The gateway's sources with one commit that links `release`; that commit.
 pub fn gateway_links(release: &Release) -> String {
+    gateway(&format!(
+        "central-api = {{ git = \"https://example.invalid/c\", rev = \"{}\" }}",
+        release.commit
+    ))
+}
+
+/// The same with this line among its dependencies.
+pub fn gateway(line: &str) -> String {
     let source = format!("{BAYLEE}/src");
     let _ = fs::remove_dir_all(&source);
     fs::create_dir_all(&source).unwrap();
     fs::write(
         format!("{source}/Cargo.toml"),
-        format!(
-            "[workspace.dependencies]\ncentral-api = {{ git = \"https://example.invalid/c\", rev = \"{}\" }}\n",
-            release.commit
-        ),
+        format!("[workspace.dependencies]\n{line}\n"),
     )
     .unwrap();
     must("chown", &["-R", "deploy", BAYLEE]);
@@ -437,8 +588,8 @@ pub fn remembered(change: impl FnOnce(&mut serde_json::Value)) {
     write(&path, &state.to_string(), 0o600);
 }
 
-/// Gives a folder to the gateway's deploy user, as it was before.
-pub fn give_away(path: &str) {
-    let user = must("id", &["-u", "deploy"]).parse().unwrap();
+/// Gives a file or folder to a user of this server.
+pub fn give(path: &str, user: &str) {
+    let user = must("id", &["-u", user]).parse().unwrap();
     chown(path, Some(user), None).unwrap();
 }

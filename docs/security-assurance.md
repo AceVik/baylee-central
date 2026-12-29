@@ -10089,3 +10089,36 @@ back that does not start leaves Central down until a person acts. Not run: a
 release through the new workflow, and an installation on the production server.
 
 These passes are by the implementing agent and are not an independent audit.
+
+### Second pass, 29 December 2026
+
+A review by another agent of the first one. What it changed:
+
+- **The signer.** Its hash is an output of the job that built it, which no other
+  job can write, and is checked before the key is read. It signs a manifest of the
+  tag and commit it is told and no other. Builds of a tag restore no cache.
+- **Folders.** The installer asks every folder it reads a program from or writes
+  to, with all folders above it, whether root alone may write there, and refuses
+  links. What it copies is the file it looked at, and a new one at the other end.
+- **Rights.** A release is taken back with its own `no-rights.sql`, the one CI
+  tried, and no longer with the older installer's.
+- **What was cut off.** A migration that outlived its updater is ended, in systemd
+  and in PostgreSQL, before anything goes on. A Central that is up again is not
+  stopped while a match is played, and not at all when nothing was changed.
+- **Dumps** are named after the release whose tables they have, and `restore` takes
+  no other.
+- **Silence.** The new installer has to run here before it replaces the old one,
+  which is kept. Whatever stops the updates is told to a person once, and nothing
+  is installed by itself where no person would hear of it.
+- **Time.** A start is given up when the program is gone, not after a fixed time.
+
+Tried in the container besides the first pass: the real service on its real tables
+through installation, failure with and without a way back, `restore` and the next
+release; a migration that runs on after its updater was killed; matches after a
+reboot at each place an installation breaks off; a start of forty seconds; two
+failures in a row; a new installer that does not run; settings nobody understands;
+eight folders and a file that are somebody else's, and a link. Not run: the real
+website in the container, a release through the workflow, an installation on the
+production server.
+
+This pass is by the implementing agent and is not an independent audit.

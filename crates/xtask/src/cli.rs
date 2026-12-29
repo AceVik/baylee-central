@@ -75,8 +75,9 @@ pub enum Task {
     Pgo(pgo::Options),
     /// The package a server installs a release from, tried and unsigned.
     Package(package::Options),
-    /// The installer of releases on a throwaway server with systemd.
-    DeployTest,
+    /// The installer of releases on a throwaway server with systemd: every
+    /// scene, or those whose name holds this.
+    DeployTest(String),
 }
 
 /// How to call it.
@@ -109,7 +110,7 @@ tasks:
                                 the package a server installs a release from, unsigned: tried on a
                                 throwaway PostgreSQL (needs Docker and OpenSSL), and back on the
                                 release before
-  deploy-test                   the installer of releases (central-deploy) through updates, refusals and
+  deploy-test [part of a name]  the installer of releases (central-deploy) through updates, refusals and
                                 accidents, on a throwaway server with systemd (needs Docker)";
 
 fn parse_package(flags: &[String]) -> Result<Task> {
@@ -286,7 +287,9 @@ pub fn parse(args: &[String]) -> Result<Task> {
         ("gate", None) => Ok(Task::Gate { client: false }),
         ("gate", Some("--client")) => Ok(Task::Gate { client: true }),
         ("crypto-scope", None) => Ok(Task::CryptoScope),
-        ("deploy-test", None) => Ok(Task::DeployTest),
+        ("deploy-test", part) if !part.is_some_and(|part| part.starts_with('-')) => {
+            Ok(Task::DeployTest(part.unwrap_or_default().to_owned()))
+        }
         ("chrono-scope", None) => Ok(Task::ChronoScope),
         ("policy", None) => Ok(Task::Policy {
             compiler_probe: false,
@@ -383,7 +386,7 @@ pub fn run(args: &[String]) -> Result<()> {
         Task::SecurityAudio(options) => security_audio::run(&root, &options),
         Task::Pgo(options) => pgo::run(&root, &options),
         Task::Package(options) => package::run(&root, &options),
-        Task::DeployTest => deploy_test::run(&root),
+        Task::DeployTest(part) => deploy_test::run(&root, &part),
     }
 }
 

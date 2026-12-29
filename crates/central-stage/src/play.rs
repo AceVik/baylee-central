@@ -1,9 +1,12 @@
 //! The scenes: one accident each, on a server that is made anew before it.
 
+mod broken;
+mod real;
+
 use crate::release::{Fault, Release, sql};
 use crate::site;
 use crate::world::{
-    STRANGER, TRUSTED, World, by_hand, deployed, dumps, gateway_links, give_away, hook as phase_of,
+    STRANGER, TRUSTED, World, by_hand, deployed, dumps, gateway, gateway_links, hook as phase_of,
     lock, offer, process, remembered, run as call, running, settings, sign, site as pages, update,
     website, write,
 };
@@ -20,12 +23,18 @@ fn release(digit: char, migrations: u32) -> Release {
         migrations,
         fault: Fault::None,
         slow: 0,
+        late: 0,
+        real: false,
     }
 }
 
 type Scene = (&'static str, fn(&World));
 
-const SCENES: [Scene; 18] = [
+const SCENES: [Scene; 24] = [
+    (
+        "the real service goes in, back, stands still and is restored",
+        real::real,
+    ),
     (
         "the first package goes over a Central compiled here",
         first_by_hand,
@@ -63,15 +72,37 @@ const SCENES: [Scene; 18] = [
     ),
     ("the switch turns it off", switch),
     ("the gateway's hook asks and never installs", hook),
-    ("a run that is killed is ended by the next one", killed),
-    ("somebody else's folder is refused", ownership),
+    (
+        "a run that is killed is ended by the next one",
+        broken::killed,
+    ),
+    (
+        "a match that began after a reboot is not cut off",
+        broken::reboot,
+    ),
+    ("a slow start is waited for", broken::late),
+    (
+        "a dump belongs to the release whose tables it has",
+        broken::twice,
+    ),
+    (
+        "a release whose installer does not run here is refused",
+        broken::installer,
+    ),
+    ("what stays broken is told once", broken::told),
+    (
+        "somebody else's folders and links are refused",
+        broken::ownership,
+    ),
 ];
 
-pub fn run(installer: &str, ops: &str) -> ExitCode {
+/// Plays the scenes whose name holds `part`.
+pub fn run(installer: &str, ops: &str, part: &str) -> ExitCode {
     site::releases("/stage/github".into());
     let world = World::build(installer, ops, site::mailer());
-    let mut failed = 0;
-    for (name, scene) in SCENES {
+    let (mut played, mut failed) = (0, 0);
+    for (name, scene) in SCENES.into_iter().filter(|(name, _)| name.contains(part)) {
+        played += 1;
         let began = Instant::now();
         world.clear();
         let went = catch_unwind(AssertUnwindSafe(|| scene(&world)));
@@ -87,8 +118,8 @@ pub fn run(installer: &str, ops: &str) -> ExitCode {
             }
         }
     }
-    println!("{} scenes, {failed} failed", SCENES.len());
-    if failed == 0 {
+    println!("{played} scenes, {failed} failed");
+    if failed == 0 && played > 0 {
         ExitCode::SUCCESS
     } else {
         ExitCode::FAILURE
@@ -173,6 +204,8 @@ fn by_itself(world: &World) {
     let kept = dumps();
     let last = kept.last().unwrap();
     assert!(last.contains(&old.commit), "{last}");
+    let installer = std::fs::read("/opt/baylee-central/before/central-deploy").unwrap();
+    assert!(installer == std::fs::read(&world.installer).unwrap());
     let mode = call("stat", &["-c", "%U %a", last]).unwrap();
     assert_eq!(mode, "root 600");
     // A week later nobody goes back to it.
@@ -330,6 +363,11 @@ fn back(world: &World) {
         sql("SELECT count(*) FROM public.seaql_migrations").unwrap(),
         "3"
     );
+    // The rights were taken by the release that had given them.
+    assert_eq!(
+        sql("SELECT obj_description('central_identity'::regnamespace)").unwrap(),
+        new.commit
+    );
     assert_eq!(played(), 2);
     assert_eq!(world.told(), ["Central v0.0.2 was not installed"]);
     // Not again, until a person says so.
@@ -392,8 +430,13 @@ fn restore(world: &World) {
     );
     // What the players had, and the step after a restore.
     assert_eq!(played(), 3);
-    let gone = sql("SELECT to_regclass('central_identity.kept_3') IS NULL");
-    assert_eq!(gone.unwrap(), "t");
+    for gone in [
+        "class('central_identity.kept_3",
+        "namespace('central_more_3",
+    ] {
+        let gone = sql(&format!("SELECT to_reg{gone}') IS NULL"));
+        assert_eq!(gone.unwrap(), "t");
+    }
     // The release that failed is not tried again.
     let was = process();
     done(update());
@@ -577,63 +620,7 @@ fn hook(world: &World) {
     let baylee = gateway_links(&old);
     assert_eq!(phase_of("prepare", &baylee), 0);
     assert_eq!(phase_of("prepare", &"f".repeat(40)), 1);
-}
-
-fn killed(world: &World) {
-    let old = release('1', 1);
-    installed(world, &old);
-    let kill = |when: &dyn Fn() -> bool| {
-        let start = ["start", "--no-block", "baylee-central-update.service"];
-        call("systemctl", &start).unwrap();
-        for _ in 0..1200 {
-            if when() {
-                break;
-            }
-            std::thread::sleep(Duration::from_millis(25));
-        }
-        assert!(when(), "never got there");
-        let kill = ["kill", "-s", "KILL", "baylee-central-update.service"];
-        call("systemctl", &kill).unwrap();
-        std::thread::sleep(Duration::from_millis(500));
-        // What a reboot would leave of the migration's own unit: nothing.
-        for unit in call(
-            "systemctl",
-            &["list-units", "--plain", "--no-legend", "run-*"],
-        )
-        .unwrap()
-        .lines()
-        .filter_map(|line| line.split(' ').next())
-        {
-            let _ = call("systemctl", &["stop", unit]);
-        }
-    };
-    let phase = |wanted: &str| {
-        let state = std::fs::read_to_string("/var/lib/baylee-central-deploy/state.json");
-        state.is_ok_and(|state| state.contains(wanted))
-    };
-    // In the middle of the migration.
-    let new = Release {
-        slow: 4,
-        ..release('2', 3)
-    };
-    world.publish(&new, &[&old], Some(&old), TRUSTED);
-    offer(&[&new]);
-    kill(&|| phase("\"changing\""));
-    assert_eq!(running(), "");
-    done(update());
-    whole(&new);
-    assert_eq!(played(), 2);
-    assert_eq!(world.told(), Vec::<String>::new());
-}
-
-fn ownership(world: &World) {
-    let (old, new) = (release('1', 1), release('2', 2));
-    installed(world, &old);
-    let was = process();
-    world.publish(&new, &[&old], None, TRUSTED);
-    offer(&[&new]);
-    give_away("/opt/baylee-central/bin");
-    refused(update(), "not root's alone");
-    assert_eq!(process(), was);
-    assert_eq!(running(), old.commit);
+    // And where it cannot be told what the gateway links, that is no yes.
+    let baylee = gateway("central_api = { path = \"../central\" }");
+    assert_eq!(phase_of("prepare", &baylee), 1);
 }

@@ -2,8 +2,11 @@
 //! on a server of its own, a container with systemd and `PostgreSQL` 18. What is
 //! played there is `crates/central-stage`; this starts it and clears up.
 //!
+//! One scene is played with the real `central-service`, whose build for tests
+//! is enough: what counts there is what it does, not how fast.
+//!
 //! The container has no network, publishes nothing and gets this repository's
-//! `ops/` and the two programs read-only. It is not privileged: systemd needs
+//! `ops/` and the programs read-only. It is not privileged: systemd needs
 //! `CAP_SYS_ADMIN` and the mounts Docker's `AppArmor` profile forbids, to give
 //! each unit the view of the file system its unit file asks for.
 
@@ -20,6 +23,10 @@ use crate::{process, random, workspace};
 const IMAGE: &str = "baylee-central-stage";
 const CONTAINERFILE: &str = include_str!("../../central-stage/Containerfile");
 const PROGRAMS: [&str; 2] = ["central-deploy", "central-stage"];
+const SERVICE: &str = "central-service";
+/// The commit the real service says it is. The play makes other releases of it
+/// by writing another one over it.
+const COMMIT: &str = "1111111111111111111111111111111111111111";
 
 /// The running server; gone when this is.
 struct Server(String);
@@ -81,25 +88,39 @@ impl Server {
     }
 }
 
-pub(crate) fn run(root: &Path) -> Result<()> {
+/// Builds `programs` and puts them into `to`.
+fn build(root: &Path, programs: &[&str], how: &[&str], to: &Path) -> Result<()> {
     let mut build = Command::new(workspace::cargo());
     build
-        .args(["build", "--release", "--locked", "--message-format=json"])
+        .args(["build", "--locked", "--message-format=json"])
+        .args(how)
+        .env("CENTRAL_COMMIT", COMMIT)
         .stderr(Stdio::inherit())
         .current_dir(root);
-    for program in PROGRAMS {
+    for program in programs {
         build.args(["-p", program]);
     }
-    let failure = "The installer could not be built";
+    let failure = "The programs of the play could not be built";
     let made = process::capture(&mut build, failure)?;
     if !made.status.success() {
         return Err(Fail::new(failure));
     }
-    let programs = OwnedDir::new("central-stage-")?;
-    for program in PROGRAMS {
+    for program in programs {
         let from = executable(&made.stdout, program).or_fail(failure)?;
-        std::fs::copy(from, programs.path().join(program)).or_fail(failure)?;
+        std::fs::copy(from, to.join(program)).or_fail(failure)?;
     }
+    Ok(())
+}
+
+pub(crate) fn run(root: &Path, part: &str) -> Result<()> {
+    let programs = OwnedDir::new("central-stage-")?;
+    build(root, &PROGRAMS, &["--release"], programs.path())?;
+    build(root, &[SERVICE], &[], programs.path())?;
+    // Each release of the play has a copy; without its symbols it is a tenth.
+    process::succeed(
+        Command::new("strip").arg(programs.path().join(SERVICE)),
+        "The service's symbols could not be taken off",
+    )?;
 
     let image = process::feed(
         Command::new("docker").args(["build", "--quiet", "--tag", IMAGE, "-"]),
@@ -118,6 +139,7 @@ pub(crate) fn run(root: &Path) -> Result<()> {
         "play",
         "/stage/bin/central-deploy",
         "/stage/ops",
+        part,
     ];
     process::succeed(
         &mut server.exec(&play),

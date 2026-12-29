@@ -50,9 +50,9 @@ fn main() -> ExitCode {
             release::run(&name, rest)
         }
         (_, ["init"]) => init(),
-        (_, ["play", installer, ops]) => play::run(installer, ops),
+        (_, ["play", installer, ops, part]) => play::run(installer, ops, part),
         _ => {
-            eprintln!("usage: central-stage play <central-deploy> <ops folder>");
+            eprintln!("usage: central-stage play <central-deploy> <ops folder> <part of a name>");
             ExitCode::from(2)
         }
     }

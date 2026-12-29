@@ -516,24 +516,30 @@ they would not match.
 
 ## The package (`package`)
 
-Packs programs that are built already, `ops/grants.sql` and the site's files into
-one payload and writes the manifest beside it (`crates/central-package`). What a
-server does with it is in [operations](operations.md#updates-from-signed-packages).
+Packs programs that are built already, `ops/grants.sql`, `ops/no-rights.sql` and
+the site's files into one payload and writes the manifest beside it
+(`crates/central-package`). What a server does with it is in
+[operations](operations.md#updates-from-signed-packages).
 
 1. It asks the new `central-service` for its migrations (`--migrations`).
 2. It tries the release on a throwaway PostgreSQL. With `--before`, the package
    of the release before, that one makes the database and `central-load` plays an
    evening on it; the new one migrates it, gets its rights and has to answer
    as this commit. Then the release before has to start on the result with its own
-   rights and carry another evening. If it does, and no new migration is in
+   rights, which it gets as the server gives them, and carry another evening
+   without a kind of refusal its first one did not have (`busy` apart, which hangs
+   on the machine's speed). If it does, and no new migration is in
    `central_migration::ONE_WAY`, the manifest names it as the one to go back to.
+   A package of the release before that is refused, say because its key is recorded
+   no more, is no way back and no failure.
 3. It names every commit the release contains, from a checkout with its full
    history.
 
 `<out>/summary.md` says in its first line whether there is a way back. The
 release job shows it before the owner approves the signature. Nothing is signed
-here: `central-package sign <folder> <tag> <commit>` does that, with the secret on standard
-input, and `central-package check <folder>` checks a package as a server does.
+here: `central-package sign <folder> <tag> <commit>` does that, with the secret on
+standard input, and only for a manifest of that tag and commit;
+`central-package check <folder>` checks a package as a server does.
 
 `central-service` names its commit at `/health/release` when it is built with
 `CENTRAL_COMMIT=<40 hex digits>`; the task refuses one that does not name this
@@ -546,15 +552,21 @@ systemd, PostgreSQL 18 and git (`crates/central-stage/Containerfile`). Around it
 `crates/central-stage` plays the releases' page, the mailer, a gateway deploy, a
 backup, ranked matches and made-up releases, each of which does one thing wrong
 or none. Every scene starts on an empty server; a refusal has to name its
-reason. About ten minutes. CI runs it for every change.
+reason. CI runs it for every change. `cargo xtask deploy-test restored` plays only the
+scenes whose name holds the word.
+
+One scene has the real `central-service`, built as for tests, on its real tables
+with `ops/grants.sql` and over TLS: it goes in, a release after it fails and it
+comes back, the next one fails without a way back, its dump is restored, and a
+corrected one goes in. The releases that fail are the real one with a table, a
+schema and a right more that does not start. The website is made up there too.
 
 - The container has no network and publishes no port. It is not privileged:
   systemd needs `CAP_SYS_ADMIN` and no AppArmor profile, to give each unit the
   file system its unit file asks for.
 - PostgreSQL runs beside systemd and not in a container of its own; a stand-in
   for `docker exec` runs its programs there. Not tried here: Docker itself, the
-  real service (`cargo xtask package` tries that one), and the server's own
-  configuration.
+  real website, and the server's own configuration.
 - The image `baylee-central-stage` stays for the next run;
   `docker image rm baylee-central-stage` removes it.
 

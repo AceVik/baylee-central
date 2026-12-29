@@ -3,13 +3,15 @@
 //!
 //! It is as strict as the real service where the installer could go wrong: it
 //! runs as `central`, starts only on a database that has its migrations, and
-//! only with exactly its own rights.
+//! only with exactly its own rights. One of the real service's ([`Release::real`])
+//! hands everything but its start on to that one.
 
 use serde::{Deserialize, Serialize};
 use std::fmt::Write as _;
 use std::fs;
 use std::io::{Read as _, Write as _};
 use std::net::{TcpListener, TcpStream};
+use std::path::Path;
 use std::process::{Command, ExitCode, Stdio};
 use std::time::Duration;
 
@@ -28,7 +30,12 @@ pub enum Fault {
     Start,
     /// Its website does not.
     Website,
+    /// Its installer does not run here.
+    Installer,
 }
+
+/// The real service, as every user here may run it.
+pub const REAL: &str = "/usr/local/lib/central-service";
 
 /// How a release behaves.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -38,14 +45,27 @@ pub struct Release {
     /// How many migrations it knows; each makes a table `kept_<n>`.
     pub migrations: u32,
     pub fault: Fault,
-    /// How long its migration takes.
+    /// How many seconds its migration takes.
     pub slow: u64,
+    /// How many its service takes until it answers.
+    pub late: u64,
+    /// It is the real service on the real tables. With a fault, a stand-in that
+    /// adds a table, a schema and a right to them and does not start.
+    pub real: bool,
 }
 
 impl Release {
     /// Its rights, as `ops/grants.sql` would give them: one table each
-    /// migration, all to read, so another release's are never its own.
-    pub fn grants(&self) -> String {
+    /// migration, all to read, so another release's are never its own. A real
+    /// one's are what is in `ops`, and one more for the table it adds.
+    pub fn grants(&self, ops: &Path) -> String {
+        if self.real {
+            let mut sql = fs::read_to_string(ops.join("grants.sql")).expect("the real grants");
+            if self.fault != Fault::None {
+                let _ = writeln!(sql, "GRANT SELECT ON {} TO central_runtime;", self.added());
+            }
+            return sql;
+        }
         let mut sql = String::from("GRANT USAGE ON SCHEMA central_identity TO central_runtime;\n");
         for at in 1..=self.migrations {
             let _ = writeln!(
@@ -54,6 +74,12 @@ impl Release {
             );
         }
         sql
+    }
+
+    /// The table a stand-in for the real service adds.
+    fn added(&self) -> String {
+        let digit = &self.commit[..1];
+        format!("central_identity.added_{digit}")
     }
 
     /// `program` as this release's.
@@ -83,6 +109,10 @@ pub fn run(name: &str, args: &[&str]) -> ExitCode {
         eprintln!("{name}: not as its user");
         return ExitCode::FAILURE;
     }
+    // The real one reads the configuration itself.
+    if release.real && name == "central-service" && args != ["--accounts-stdin"] {
+        return real(&release, args);
+    }
     let mut config = String::new();
     let _ = std::io::stdin().take(4096).read_to_string(&mut config);
     let done = match (name, args) {
@@ -101,7 +131,11 @@ pub fn run(name: &str, args: &[&str]) -> ExitCode {
             if !fits {
                 eprintln!("{name}: not its migrations or not its rights");
             }
-            fits && release.fault != Fault::Start && serve(28790, &release)
+            let starts = fits && release.fault != Fault::Start;
+            if starts {
+                std::thread::sleep(Duration::from_secs(release.late));
+            }
+            starts && serve(28790, &release)
         }
         _ => false,
     };
@@ -112,9 +146,34 @@ pub fn run(name: &str, args: &[&str]) -> ExitCode {
     }
 }
 
+/// The real service does what is asked; after its migrations comes one more.
+fn real(release: &Release, args: &[&str]) -> ExitCode {
+    let went = Command::new(REAL).args(args).status();
+    let mut went = went.is_ok_and(|status| status.success());
+    if went && args == ["--migrate-stdin"] {
+        let digit = &release.commit[..1];
+        went = sql(&format!(
+            "CREATE TABLE IF NOT EXISTS {} (what text);
+             CREATE SCHEMA IF NOT EXISTS central_more_{digit};
+             CREATE TABLE IF NOT EXISTS central_more_{digit}.things (what text);
+             INSERT INTO public.seaql_migrations VALUES ('m999999_added_{digit}', 0)
+               ON CONFLICT DO NOTHING;",
+            release.added()
+        ))
+        .is_ok();
+    }
+    if went {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    }
+}
+
 /// Runs SQL as the migration's login; what it answers.
 pub fn sql(sql: &str) -> Result<String, String> {
     let mut child = Command::new("psql")
+        // As the real service calls itself.
+        .env("PGAPPNAME", "baylee-central")
         .args(["-X", "-q", "-A", "-t", "-w", "-v", "ON_ERROR_STOP=1"])
         .args(["--single-transaction", "-U", "central_migrator"])
         .args(["-d", "baylee_central", "-f", "-"])
@@ -145,18 +204,23 @@ fn migrate(release: &Release) -> bool {
          CREATE TABLE IF NOT EXISTS central_identity.ranked_hosts (host int);
          CREATE TABLE IF NOT EXISTS central_identity.ranked_pause
            (one boolean PRIMARY KEY DEFAULT true CHECK (one), paused_until timestamptz NOT NULL);
+         CREATE TABLE IF NOT EXISTS central_identity.migrated (what text NOT NULL);
          CREATE TABLE IF NOT EXISTS central_identity.played (what text NOT NULL);\n",
     );
     for at in 1..=release.migrations {
         let _ = writeln!(
             change,
             "CREATE TABLE IF NOT EXISTS central_identity.kept_{at} (what text);
+             CREATE SCHEMA IF NOT EXISTS central_more_{at};
              INSERT INTO public.seaql_migrations VALUES ('m{at:06}', 0) ON CONFLICT DO NOTHING;"
         );
     }
-    if release.slow > 0 {
-        std::thread::sleep(Duration::from_secs(release.slow));
-    }
+    let (slow, commit) = (release.slow, &release.commit);
+    let _ = writeln!(
+        change,
+        "SELECT pg_sleep({slow});
+         INSERT INTO central_identity.migrated VALUES ('{commit}');"
+    );
     if release.fault == Fault::Migration {
         change.push_str("SELECT 1 / 0;\n");
     }

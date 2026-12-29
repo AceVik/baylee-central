@@ -1,0 +1,220 @@
+//! What breaks off, takes long or stays broken.
+
+use super::{done, down, installed, played, refused, release, whole};
+use crate::release::{Fault, Release, sql};
+use crate::world::{
+    TRUSTED, World, by_hand, dumps, give, offer, process, remembered, run as call, running,
+    settings, unheard, update,
+};
+use std::os::unix::fs::symlink;
+use std::time::Duration;
+
+/// Until it is so, for half a minute.
+fn wait_for(what: &str, is: impl Fn() -> bool) {
+    for _ in 0..1200 {
+        if is() {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(25));
+    }
+    panic!("never: {what}");
+}
+
+/// The updater dies in the middle of the migration, which runs on in a unit of
+/// its own.
+pub fn killed(world: &World) {
+    const STEP: &str = "baylee-central-step.service";
+    let old = release('1', 1);
+    installed(world, &old);
+    let new = Release {
+        slow: 8,
+        ..release('2', 3)
+    };
+    world.publish(&new, &[&old], Some(&old), TRUSTED);
+    offer(&[&new]);
+    let start = ["start", "--no-block", "baylee-central-update.service"];
+    call("systemctl", &start).unwrap();
+    let sleeps = || {
+        sql("SELECT count(*) FROM pg_stat_activity WHERE wait_event = 'PgSleep'")
+            .is_ok_and(|sleeping| sleeping == "1")
+    };
+    wait_for("the migration", sleeps);
+    let kill = ["kill", "-s", "KILL", "baylee-central-update.service"];
+    call("systemctl", &kill).unwrap();
+    wait_for("the end of the updater", || {
+        call("systemctl", &["is-active", "baylee-central-update"]).is_err()
+    });
+    assert_eq!(call("systemctl", &["is-active", STEP]).unwrap(), "active");
+    assert_eq!(running(), "");
+    done(update());
+    whole(&new);
+    // The migration that was left behind did not go through beside the other.
+    let through = format!(
+        "SELECT count(*) FROM central_identity.migrated WHERE what = '{}'",
+        new.commit
+    );
+    assert_eq!(sql(&through).unwrap(), "1");
+    assert_eq!(played(), 2);
+    assert_eq!(world.told(), Vec::<String>::new());
+}
+
+/// The machine went down in the middle and brought the old Central up again,
+/// and people play on it.
+pub fn reboot(world: &World) {
+    let (old, new) = (release('1', 1), release('2', 2));
+    installed(world, &old);
+    let was = process();
+    world.publish(&new, &[&old], Some(&old), TRUSTED);
+    offer(&[&new]);
+    sql("INSERT INTO central_identity.ranked_matches VALUES ('playing')").unwrap();
+    // Its package is unpacked while it waits.
+    done(update());
+    let cut_off = |phase: &str| {
+        remembered(|state| {
+            state["under"] = serde_json::json!({
+                "tag": new.tag, "commit": new.commit, "phase": phase, "why": "a play",
+            });
+        });
+    };
+    let still = |phase: &str| {
+        whole(&old);
+        assert_eq!(process(), was, "{phase}: Central was stopped");
+    };
+    for phase in ["changing", "back"] {
+        cut_off(phase);
+        done(update());
+        still(phase);
+    }
+    // Here nothing was changed yet, so nothing has to be stopped at all.
+    cut_off("dumping");
+    refused(update(), "cut off before anything changed");
+    still("dumping");
+    assert_eq!(world.told(), ["Central v0.0.2 was not installed"]);
+    cut_off("changing");
+    sql("UPDATE central_identity.ranked_matches SET state = 'finished'").unwrap();
+    done(update());
+    whole(&new);
+    assert_eq!(played(), 2);
+}
+
+/// Longer than the half minute after which one that died is given up.
+pub fn late(world: &World) {
+    let old = release('1', 1);
+    let new = Release {
+        late: 40,
+        ..release('2', 2)
+    };
+    installed(world, &old);
+    world.publish(&new, &[&old], None, TRUSTED);
+    offer(&[&new]);
+    done(update());
+    whole(&new);
+    assert_eq!(world.told(), Vec::<String>::new());
+}
+
+/// Two releases fail one after the other. What is dumped before the second has
+/// the tables of the first.
+pub fn twice(world: &World) {
+    let (old, new) = down(world);
+    let good = dumps().pop().unwrap();
+    let third = Release {
+        fault: Fault::Start,
+        ..release('3', 4)
+    };
+    world.publish(&third, &[&new, &old], None, TRUSTED);
+    offer(&[&new, &third]);
+    refused(update(), "Central: connecting");
+    let bad = dumps().pop().unwrap();
+    assert_ne!(good, bad);
+    assert!(good.contains(&old.commit), "{good}");
+    assert!(bad.contains(&new.commit), "{bad}");
+    refused(by_hand(&["restore", &bad]), "not a dump of the release");
+    assert_eq!(running(), "");
+    done(by_hand(&["restore", &good]));
+    whole(&old);
+}
+
+pub fn installer(world: &World) {
+    let old = release('1', 1);
+    let new = Release {
+        fault: Fault::Installer,
+        ..release('2', 2)
+    };
+    installed(world, &old);
+    let was = process();
+    world.publish(&new, &[&old], Some(&old), TRUSTED);
+    offer(&[&new]);
+    refused(update(), "the new installer");
+    whole(&old);
+    assert_eq!(process(), was);
+}
+
+pub fn told(world: &World) {
+    let (old, new) = (release('1', 1), release('2', 2));
+    installed(world, &old);
+    let was = process();
+    world.publish(&new, &[&old], None, TRUSTED);
+    offer(&[&new]);
+    // Not even the settings are understood, and still somebody hears of it.
+    settings("AUTO_UPDATES=on");
+    for run in 1..=5 {
+        refused(update(), "is no setting");
+        let mails = world.told();
+        assert_eq!(mails.len(), usize::from(run == 3), "run {run}: {mails:?}");
+        assert!(mails.iter().all(|mail| mail.contains("stuck")), "{mails:?}");
+    }
+    // Where nobody would hear of a failure, only a person installs.
+    unheard("");
+    refused(update(), "MAIL_TO is not set");
+    whole(&old);
+    assert_eq!(process(), was);
+    done(by_hand(&["install", &new.tag]));
+    whole(&new);
+    // It works again: the next trouble is a new one.
+    settings("");
+    done(update());
+    assert!(!std::path::Path::new("/var/lib/baylee-central-deploy/trouble.json").exists());
+}
+
+pub fn ownership(world: &World) {
+    let (old, new) = (release('1', 1), release('2', 2));
+    installed(world, &old);
+    let was = process();
+    world.publish(&new, &[&old], None, TRUSTED);
+    offer(&[&new]);
+    let still = |case: &str| {
+        whole(&old);
+        assert_eq!(process(), was, "{case}: Central was stopped");
+    };
+    for folder in [
+        "/opt/baylee-central",
+        "/opt/baylee-central/bin",
+        "/opt/baylee-central/state",
+        "/opt/baylee-central/staged",
+        "/opt/baylee-central/packages",
+        "/opt/baylee-app",
+        "/opt/baylee-app/bin",
+        "/opt/baylee-app/site",
+    ] {
+        give(folder, "deploy");
+        refused(update(), &format!("{folder} is not root's alone"));
+        give(folder, "root");
+        still(folder);
+    }
+    // Root would follow a link, wherever it leads.
+    let (bin, aside) = ("/opt/baylee-app/bin", "/opt/baylee-app/aside");
+    std::fs::rename(bin, aside).unwrap();
+    symlink(aside, bin).unwrap();
+    refused(update(), &format!("{bin} is a link"));
+    std::fs::remove_file(bin).unwrap();
+    std::fs::rename(aside, bin).unwrap();
+    still("a link");
+    // One file among root's.
+    let page = "/opt/baylee-app/site/commit.txt";
+    give(page, "deploy");
+    refused(update(), "is no plain file of root's alone");
+    give(page, "root");
+    still("a page");
+    done(update());
+    whole(&new);
+}
