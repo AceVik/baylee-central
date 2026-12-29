@@ -124,9 +124,11 @@ impl Database<'_> {
         )
     }
 
-    /// Asks the running Central to pair nobody for `seconds`, or to go on with
-    /// 0. A database from before the migration that brought it has no such
-    /// table, and then nothing is asked.
+    /// Asks the running Central to make no new match for `seconds`, or to go on
+    /// with 0. The lock waits for every match that is being made, whose
+    /// transaction holds a host, so that one is counted by [`Self::matches`]
+    /// afterwards and none comes later. A database from before migration 000083
+    /// has no such table, and then nothing is asked.
     ///
     /// # Errors
     /// When it cannot be written.
@@ -139,7 +141,9 @@ impl Database<'_> {
             format!("DELETE FROM {TABLE}")
         } else {
             format!(
-                "INSERT INTO {TABLE} (paused_until) VALUES (pg_catalog.now() + interval '{seconds} seconds')
+                "SET LOCAL lock_timeout = '10s';
+                 LOCK TABLE central_identity.ranked_hosts IN EXCLUSIVE MODE;
+                 INSERT INTO {TABLE} (paused_until) VALUES (pg_catalog.now() + interval '{seconds} seconds')
                  ON CONFLICT (one) DO UPDATE SET paused_until = excluded.paused_until"
             )
         };

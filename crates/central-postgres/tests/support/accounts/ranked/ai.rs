@@ -6,7 +6,7 @@
 use super::super::revocation_race::waits_for;
 use super::{
     AccountStore, DatabaseConnection, Error, ORIGIN, ServerKeys, Token, administers, api, enroll,
-    id, login, queue, ready, replicas, setup_gateway,
+    id, login, paused, queue, ready, replicas, setup_gateway,
 };
 use central_api::admin::{AiPlayerSettings, AiSettings};
 use central_api::ranked::ai::{
@@ -715,6 +715,13 @@ async fn seating(
         QueueState::Waiting { .. }
     ));
     waited(db, pia_id).await;
+    // While an update waits no AI comes either.
+    paused(db, Some(60)).await;
+    assert!(matches!(
+        queue(store, pia, Request::Status).await.unwrap(),
+        QueueState::Waiting { .. }
+    ));
+    paused(db, None).await;
     let QueueState::Assigned {
         assignment: first, ..
     } = queue(store, pia, Request::Status).await.unwrap()

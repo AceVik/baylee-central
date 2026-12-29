@@ -35,7 +35,7 @@ macro_rules! migrations {
 
 /// Every migration, in the order they are applied. Append only: a database records
 /// the names it ran, and one it ran is never run again or removed.
-const MIGRATIONS: [Migration; 79] = migrations![
+const MIGRATIONS: [Migration; 80] = migrations![
     "m20261019_000001_pending_accounts",
     "m20261019_000002_native_accounts",
     "m20261019_000003_ticket_purpose",
@@ -115,6 +115,7 @@ const MIGRATIONS: [Migration; 79] = migrations![
     "m20261223_000080_league_ai",
     "m20261225_000081_fill_in_at_once",
     "m20261226_000082_administration_sums",
+    "m20261228_000083_ranked_pause",
 ];
 
 /// The migrations after which the release before cannot run any more, whatever
@@ -257,7 +258,7 @@ mod tests {
 
     #[test]
     fn the_list_is_ordered_unique_and_shaped() {
-        assert_eq!(MIGRATIONS.len(), 79);
+        assert_eq!(MIGRATIONS.len(), 80);
         for pair in MIGRATIONS.windows(2) {
             // the history is read in this order, so the list must be in it too
             assert!(pair[0].name < pair[1].name, "{}", pair[1].name);
@@ -442,7 +443,7 @@ mod tests {
 
     /// The titles at a ranked table are a table of their own: the service
     /// before them refuses to start beside a right it does not know on a
-    /// column of `ranked_matches`, and the deploy hook's way back starts
+    /// column of `ranked_matches`, and the installer's way back starts
     /// exactly that service (`docs/postgresql.md`). The match's end clears
     /// them whoever makes it, so also with that service's rights alone.
     #[test]

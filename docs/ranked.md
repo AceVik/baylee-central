@@ -309,6 +309,14 @@ The build a host offers decides which **new** matches it gets. It says nothing a
 - A replicated match without a game keeps to the build it was given for.
 - A new verification, or five minutes of silence, ends what the host ran, as before. A host voids a single-host match that it cannot carry on.
 
+### While an update waits
+
+A new Central is installed when no ranked match is being played ([operations](operations.md#updates-from-signed-packages)). When that has not happened for half an hour, the installer asks Central to make no new match (`ranked_pause`, migration 000083), so that the ones being played come to their end. For the moment before it stops Central it asks the same.
+
+- Nobody is paired and no AI player comes. A search stays as it is and counts on; the player sees that it is still searching, as when no gateway has room.
+- Matches that are being played go on, and an empty standby place is filled as always.
+- The pause ends by itself. The installer asks for a quarter of an hour and asks again with its next run; what says more than an hour is ignored. After two and a half hours it stops asking for the rest of the day, and the operator gets a mail.
+
 ### A deck at the table
 
 **Off by default.** Central serves this only where the operator set
