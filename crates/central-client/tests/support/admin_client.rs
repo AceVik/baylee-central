@@ -149,6 +149,9 @@ fn questions(identity: Identity) -> Vec<Ask> {
             account: identity.account,
             before: None,
         },
+        Ask::Seated {
+            games: vec![identity.account],
+        },
         Ask::AiPlayers {},
         Ask::AiSettings {},
         reports(ReportFilter::default()),
