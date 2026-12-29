@@ -10221,12 +10221,29 @@ came of it:
 - *A press that the person did not mean.* The card takes no press in its first
   moments or right after another window was in front, also when a password
   manager had filled the form.
+- *An extension that may see and set a tab's address.* One written for this, with the
+  `tabs` permission and no right to any site, exchanged the request in Chromium: twice
+  while the question stood, and ten times as early as it was told of the address, by the
+  fragment alone and by the whole address. No exchanged request was asked about, and an
+  honest sign-in afterwards was.
+- *A browser that loses the referrer.* Firefox forgets it when a service worker answers a
+  navigation, which would have refused every honest request of a returning visitor. The
+  website's service worker leaves `/authorize-page` to the network.
+- *Cookies in a socket's handshake.* The page listener refused them as it does with a
+  request. A browser adds them unasked, a neighbour's of the same site too, so any such
+  cookie would have taken push and ranked away. They are dropped unread there.
+
+Each check was taken out once to see its test fail: the referrer's origin, the digest,
+the start script's rule, the sign-out with the approval, the end of a session's half, and
+the spending of a foreign code.
 
 Tests: the store against PostgreSQL 18 (every refusal, races of two redeems, the
 limits, revocation), the client library over the three real listeners
 (`cargo xtask postgres --page-only`), the page listener's permissions, the
 website's page in Chromium at two widths and eleven languages, and Baylee's own
-account worker in Chromium against a real Central and the real website.
+account worker in Chromium against a real Central and the real website. That last run
+used throwaway tests, which are not in the repository: the worker is Baylee's. In Firefox
+and WebKit only the referrer was tried, not a whole sign-in.
 
 What stays, and was accepted: a script in the page's origin, and whoever controls its
 static files, can get the master key of whoever plays there; `Origin` proves nothing for
