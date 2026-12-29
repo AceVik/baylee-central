@@ -151,7 +151,7 @@ jobs:
           fi
 
   verify:
-    needs: [fast-checks, lint, test, build-release]
+    needs: [fast-checks, lint, test, build-release, wasm]
     if: always()
     runs-on: ubuntu-26.04
     timeout-minutes: 5
@@ -163,9 +163,10 @@ jobs:
           LINT: ${{ needs.lint.result }}
           TEST: ${{ needs.test.result }}
           REL: ${{ needs.build-release.result }}
+          WASM: ${{ needs.wasm.result }}
         run: |
-          echo "fast-checks=$FAST lint=$LINT test=$TEST build-release=$REL"
-          if [ "$FAST" != "success" ] || [ "$LINT" != "success" ] || [ "$TEST" != "success" ] || [ "$REL" != "success" ]; then
+          echo "fast-checks=$FAST lint=$LINT test=$TEST build-release=$REL wasm=$WASM"
+          if [ "$FAST" != "success" ] || [ "$LINT" != "success" ] || [ "$TEST" != "success" ] || [ "$REL" != "success" ] || [ "$WASM" != "success" ]; then
             exit 1
           fi
 
@@ -290,7 +291,10 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run check
 
+  # The site ships the committed module, so it waits for the proof that the
+  # module is what its sources build.
   site:
+    needs: [wasm]
     runs-on: ubuntu-26.04
     timeout-minutes: 45
     steps:
