@@ -15,8 +15,9 @@ pub const MAX_LOG_MINUTES: u16 = 60;
 
 /// What a gateway calls one of its settings, parts, programs or releases: 1 to
 /// [`MAX_ORDER_NAME`] of `A-Z a-z 0-9 . - _`, begun with a letter or a digit. It is
-/// compared and never run, and the gateway alone knows which names there are.
-#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+/// compared and never run, and the gateway alone knows which names there are. Like every
+/// claim it has no `Debug`.
+#[derive(Clone, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]
 pub struct OrderName(String);
 
@@ -193,7 +194,9 @@ impl OrderClaim {
     }
 
     /// What it is about is named, not left empty, and its numbers are within their bounds.
-    pub(super) fn well_formed(&self) -> bool {
+    /// The signer and the verifier refuse any other.
+    #[must_use]
+    pub fn well_formed(&self) -> bool {
         let named = |id: &[u8; 16]| id.iter().any(|byte| *byte != 0);
         match self {
             Self::Ban { account } | Self::LiftBan { account } => named(account),

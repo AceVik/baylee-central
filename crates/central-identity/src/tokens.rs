@@ -456,12 +456,12 @@ impl IdentityService {
     fn signed_order(
         &self,
         audience: &str,
-        order: GatewayOrder,
+        order: OrderClaim,
         grant: &GatewayActGrant,
     ) -> Result<(SignedToken, i64), Error> {
         self.signed_claims(&GatewayClaims {
             ranked_match: grant.ranked_match,
-            order: Some(order_claim(order).ok_or(Error::Rejected)?),
+            order: Some(order),
             ..self.gateway_claims(
                 audience,
                 Purpose::AdminOrder,
@@ -520,7 +520,8 @@ impl IdentityService {
     }
 
     /// Issue a token for one order at a gateway its asker administers, on the terms of
-    /// [`Self::gateway_act_token`]. The signer refuses an order that names nothing.
+    /// [`Self::gateway_act_token`]. One that names nothing or is out of its bounds is
+    /// refused before anything is granted.
     pub(super) async fn gateway_order_token(
         &self,
         gateway: &str,
@@ -528,18 +529,21 @@ impl IdentityService {
         bearer: Option<&Token>,
     ) -> Result<Response, Error> {
         let session = bearer.ok_or(Error::Rejected)?;
+        // Before the grant, whose audit line says that it was signed.
+        let claim = order_claim(order.clone())
+            .filter(OrderClaim::well_formed)
+            .ok_or(Error::Rejected)?;
         let official = self.is_official(gateway);
         let own = [gateway.to_owned()];
         let set: &[String] = if official { &self.official } else { &own };
-        let grant = self
+        let Some(grant) = self
             .store
-            .gateway_order_grant(session, set, !official, order.game())
-            .await?;
-        // After the right: who has none learns nothing from it.
-        if order.fresh() && !grant.fresh {
+            .gateway_order_grant(session, set, !official, &order)
+            .await?
+        else {
             return Ok(Response::ProveAgain {});
-        }
-        let (token, expires_at) = self.signed_order(gateway, order, &grant)?;
+        };
+        let (token, expires_at) = self.signed_order(gateway, claim, &grant)?;
         Ok(Response::GatewayToken { token, expires_at })
     }
 

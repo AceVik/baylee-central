@@ -14,6 +14,7 @@ use central_api::ranked::export::{Entry, Table};
 use central_api::ranked::replica::{SeatRequest, SeatResponse};
 use central_api::ranked::{Format, QueueState, Request, Response};
 use central_postgres::{AdminSession, Appointed, Session, appoint_admin, sweep};
+use sea_orm::{ConnectionTrait, DbBackend, Statement, prelude::Uuid};
 
 const WHY: &str = "Left four matches on purpose.";
 
@@ -89,9 +90,10 @@ pub(super) async fn run(store: &AccountStore, db: &DatabaseConnection, keys: &Se
     let (ada, ada_token) = person(store, keys, "orders-ada").await;
     let (ben, ben_token) = person(store, keys, "orders-ben").await;
     let stranger = browser(store, ben).await;
-    let ai = ai(store, &cookie).await;
+    let ai = ai(store, &cookie, "Orders").await;
+    let gateway = host(store, db, &cookie, ben).await;
 
-    nobody_else(store, &stranger, ada.account, ai).await;
+    nobody_else(store, &stranger, [ada.account, ai, gateway]).await;
     kept_out(store, db, &cookie, [(ada, &ada_token), (ben, &ben_token)]).await;
     let_in_again(store, db, &cookie, (ada, &ada_token)).await;
     at_the_same_time(store, db, &cookie, (ada, &ada_token)).await;
@@ -99,21 +101,10 @@ pub(super) async fn run(store: &AccountStore, db: &DatabaseConnection, keys: &Se
     games_a_day(store, db, &cookie, ai).await;
     calendar(store, db, &cookie).await;
     signed_out(store, db, keys, &cookie, ada).await;
-    // What lets somebody in, or lets more be played, needs a young sign-in; what ends or
-    // keeps out does not.
-    age(db, admin, 31).await;
-    let by = AdminSession::Website(&cookie);
-    for refused in [
-        store.lift_ranked_bar(by, ada.account).await,
-        store.set_ai_daily_games(by, ai, Some(1)).await,
-        store
-            .set_ranked_verification(&cookie, ada.account, false)
-            .await,
-    ] {
-        assert_eq!(refused, Err(Error::Rejected));
-    }
-    store.bar_ranked(by, ada.account, 1, WHY).await.unwrap();
-    store.sign_out_everywhere(by, ada.account).await.unwrap();
+    out_of_the_audit(store, db, keys, &cookie, admin).await;
+    behind_a_deletion(store, db, keys, &cookie).await;
+    once_for_those_before(store, db, &cookie, ada).await;
+    an_old_sign_in(store, db, (admin, &cookie), [ada.account, ai, gateway]).await;
 
     let accounts: Vec<_> = [admin.account, ada.account, ben.account, ai]
         .map(uuid)
@@ -128,20 +119,291 @@ pub(super) async fn run(store: &AccountStore, db: &DatabaseConnection, keys: &Se
     assert_eq!(number(db, left, vec![uuid(ada.account).into()]).await, 0);
 }
 
-async fn ai(store: &AccountStore, cookie: &Token) -> [u8; 16] {
+async fn ai(store: &AccountStore, cookie: &Token, name: &str) -> [u8; 16] {
     let settings = AiPlayerSettings {
         kind: AiKind::Model,
-        profile: "model:orders".into(),
-        label: "Orders".into(),
+        profile: format!("model:{}", name.to_lowercase()),
+        label: name.into(),
         max_games: 2,
         daily_games: Some(12),
-        display_name: "OrdersModel".into(),
+        display_name: format!("{name}Model"),
     };
     let made = store.create_ai_player(cookie, &settings, None).await;
     made.unwrap().0
 }
 
-async fn nobody_else(store: &AccountStore, stranger: &Token, account: [u8; 16], ai: [u8; 16]) {
+/// An approved gateway of `owner` that may host ranked matches.
+async fn host(
+    store: &AccountStore,
+    db: &DatabaseConnection,
+    cookie: &Token,
+    owner: Identity,
+) -> [u8; 16] {
+    sql(
+        db,
+        "INSERT INTO central_identity.gateways
+             (owner_id, origin, name, version, website, credential_digest, heartbeat_digest)
+         VALUES ($1, 'https://orders-host.example', 'Orders', '0', 'https://orders-host.example/',
+             decode(repeat('51', 32), 'hex'), decode(repeat('52', 32), 'hex'))",
+        vec![uuid(owner.account).into()],
+    )
+    .await;
+    let (gateways, _) = store.admin_gateways(cookie, None, None).await.unwrap();
+    let gateway = gateways
+        .iter()
+        .find(|gateway| gateway.origin == "https://orders-host.example")
+        .unwrap()
+        .id;
+    store
+        .set_gateway_approval(cookie, gateway, true)
+        .await
+        .unwrap();
+    store
+        .set_ranked_verification(cookie, gateway, true)
+        .await
+        .unwrap();
+    gateway
+}
+
+/// Whether the gateway may host ranked matches.
+async fn hosting(db: &DatabaseConnection, gateway: [u8; 16]) -> bool {
+    let of = "SELECT count(*) AS n FROM central_identity.gateway_approvals
+              WHERE gateway_id = $1 AND ranked_verified";
+    number(db, of, vec![uuid(gateway).into()]).await == 1
+}
+
+/// What lets somebody in, or lets more be played, needs a young sign-in, and so does
+/// whatever is done to another administrator; what ends or keeps out does not.
+async fn an_old_sign_in(
+    store: &AccountStore,
+    db: &DatabaseConnection,
+    (admin, cookie): (Identity, &Token),
+    [ada, ai, gateway]: [[u8; 16]; 3],
+) {
+    let by = AdminSession::Website(cookie);
+    assert!(hosting(db, gateway).await);
+    store.bar_ranked(by, ada, 1, WHY).await.unwrap();
+    age(db, admin, 31).await;
+    for refused in [
+        store.lift_ranked_bar(by, ada).await,
+        store.set_ai_daily_games(by, ai, Some(1)).await,
+        store.set_ranked_verification(by, gateway, false).await,
+    ] {
+        assert_eq!(refused, Err(Error::Rejected));
+    }
+    assert!(hosting(db, gateway).await, "it still hosts");
+    store.bar_ranked(by, ada, 1, WHY).await.unwrap();
+    store.sign_out_everywhere(by, ada).await.unwrap();
+
+    // Once she is an administrator herself, both ask for it.
+    let before = events(db, ada, "account.ranked_barred").await;
+    assert_eq!(
+        appoint_admin(db, "orders-ada").await,
+        Ok(Appointed::Appointed)
+    );
+    for refused in [
+        store.bar_ranked(by, ada, 1, WHY).await,
+        store.sign_out_everywhere(by, ada).await,
+    ] {
+        assert_eq!(refused, Err(Error::Rejected));
+    }
+    assert_eq!(events(db, ada, "account.ranked_barred").await, before);
+    // Not for one's own account: that is no act against another.
+    store.bar_ranked(by, admin.account, 1, WHY).await.unwrap();
+    age(db, admin, -31).await;
+    store.bar_ranked(by, ada, 1, WHY).await.unwrap();
+    store.lift_ranked_bar(by, ada).await.unwrap();
+    store
+        .set_ranked_verification(by, gateway, false)
+        .await
+        .unwrap();
+    assert!(!hosting(db, gateway).await);
+}
+
+/// Every audit event `actor` wrote since `first`: what, about whom, and the detail.
+async fn written(
+    db: &DatabaseConnection,
+    actor: Identity,
+    since: i64,
+) -> Vec<(String, Option<Uuid>, Option<String>)> {
+    db.query_all_raw(Statement::from_sql_and_values(
+        DbBackend::Postgres,
+        "SELECT action, account_id, detail::text AS detail FROM central_identity.audit_events
+         WHERE actor_account = $1 AND at IS NOT NULL ORDER BY id OFFSET $2",
+        vec![uuid(actor.account).into(), since.into()],
+    ))
+    .await
+    .unwrap()
+    .iter()
+    .map(|row| {
+        (
+            row.try_get("", "action").unwrap(),
+            row.try_get("", "account_id").unwrap(),
+            row.try_get("", "detail").unwrap(),
+        )
+    })
+    .collect()
+}
+
+async fn so_far(db: &DatabaseConnection, actor: Identity) -> i64 {
+    let of = "SELECT count(*) AS n FROM central_identity.audit_events WHERE actor_account = $1";
+    number(db, of, vec![uuid(actor.account).into()]).await
+}
+
+/// Whoever deletes their account leaves the audit: what was done to them, when and by whom
+/// stays, their id does not, nor the numbers others knew them by. An AI player's does.
+async fn out_of_the_audit(
+    store: &AccountStore,
+    db: &DatabaseConnection,
+    keys: &ServerKeys,
+    cookie: &Token,
+    admin: Identity,
+) {
+    let by = AdminSession::Website(cookie);
+    let (cleo, _) = person(store, keys, "orders-cleo").await;
+    let (dora, _) = person(store, keys, "orders-dora").await;
+    let robot = ai(store, cookie, "Leaver").await;
+    let since = so_far(db, admin).await;
+    store
+        .set_tag(cookie, cleo.account, 180_150_085)
+        .await
+        .unwrap();
+    store.bar_ranked(by, cleo.account, 7, WHY).await.unwrap();
+    store.lift_ranked_bar(by, cleo.account).await.unwrap();
+    store.sign_out_everywhere(by, cleo.account).await.unwrap();
+    store
+        .issue_reset(cookie, cleo.account, &[0x85; 32])
+        .await
+        .unwrap();
+    store.bar_ranked(by, dora.account, 7, WHY).await.unwrap();
+    store.set_ai_daily_games(by, robot, Some(3)).await.unwrap();
+    let before = written(db, admin, since).await;
+    let (hers, his) = (Some(uuid(cleo.account)), Some(uuid(dora.account)));
+    assert_eq!(before.iter().filter(|event| event.1 == hers).count(), 5);
+    assert!(before[0].2.as_ref().unwrap().contains("180150085"));
+
+    let native = login(store, keys, cleo).await;
+    let session = Session::Native(&native);
+    let (credential, _) = store.deletion_start(session).await.unwrap();
+    store.delete_account(session, &credential).await.unwrap();
+    store.remove_ai_player(cookie, robot).await.unwrap();
+
+    let after = written(db, admin, since).await;
+    let acts = [
+        "account.tag_changed",
+        "account.ranked_barred",
+        "account.ranked_bar_lifted",
+        "account.signed_out",
+        "account.reset_issued",
+    ];
+    for (event, action) in after.iter().zip(acts) {
+        assert_eq!(event, &(action.to_owned(), None, None));
+    }
+    let robot = Some(uuid(robot));
+    let rest: Vec<_> = after[acts.len()..]
+        .iter()
+        .map(|event| (event.0.as_str(), event.1))
+        .collect();
+    assert_eq!(
+        rest,
+        [
+            ("account.ranked_barred", his),
+            ("ai.changed", robot),
+            ("ai.removed", robot)
+        ],
+        "nobody else's"
+    );
+    sql(
+        db,
+        "DELETE FROM central_identity.accounts WHERE id = $1",
+        vec![uuid(dora.account).into()],
+    )
+    .await;
+}
+
+/// An act beside a deletion leaves no id behind it, whichever is first.
+async fn behind_a_deletion(
+    store: &AccountStore,
+    db: &DatabaseConnection,
+    keys: &ServerKeys,
+    cookie: &Token,
+) {
+    let by = AdminSession::Website(cookie);
+    for round in 0..8 {
+        let (leaver, _) = person(store, keys, &format!("orders-leaver-{round}")).await;
+        store.bar_ranked(by, leaver.account, 7, WHY).await.unwrap();
+        let native = login(store, keys, leaver).await;
+        let session = Session::Native(&native);
+        let (credential, _) = store.deletion_start(session).await.unwrap();
+        let (gone, lifted) = tokio::join!(
+            store.delete_account(session, &credential),
+            store.lift_ranked_bar(by, leaver.account)
+        );
+        gone.unwrap();
+        lifted.unwrap();
+        let named = "SELECT count(*) AS n FROM central_identity.audit_events WHERE account_id = $1";
+        let of = vec![uuid(leaver.account).into()];
+        assert_eq!(number(db, named, of).await, 0, "round {round}");
+    }
+}
+
+/// The migration's one statement over what was there: it takes the id of an account that
+/// is no more, and of none that is, and an AI player's stays.
+async fn once_for_those_before(
+    store: &AccountStore,
+    db: &DatabaseConnection,
+    cookie: &Token,
+    ada: Identity,
+) {
+    const BARS: &str =
+        include_str!("../../../../central-migration/src/m20261229_000085_ranked_bars.sql");
+    let once = &BARS[BARS.find("UPDATE central_identity.audit_events e").unwrap()..];
+    let (gone, robot) = (key(0x71), key(0x72));
+    let named = |id: [u8; 16]| async move {
+        let of = "SELECT count(*) AS n FROM central_identity.audit_events WHERE account_id = $1";
+        number(db, of, vec![uuid(id).into()]).await
+    };
+    for (action, account) in [
+        ("account.signed_out", gone),
+        ("account.tag_changed", gone),
+        ("ai.removed", robot),
+    ] {
+        sql(
+            db,
+            "INSERT INTO central_identity.audit_events (at, actor_kind, action, account_id, detail)
+             VALUES (now() - interval '1 year', 'operator', $1, $2, '{\"from\": 1, \"to\": 2}')",
+            vec![action.into(), uuid(account).into()],
+        )
+        .await;
+    }
+    let hers = named(ada.account).await;
+    let all = "SELECT count(*) AS n FROM central_identity.audit_events";
+    let events = number(db, all, vec![]).await;
+    for _ in 0..2 {
+        sql(db, once, vec![]).await;
+        assert_eq!((named(gone).await, named(robot).await), (0, 1));
+        assert_eq!(named(ada.account).await, hers);
+        assert_eq!(number(db, all, vec![]).await, events, "no event goes");
+    }
+    let numbers = "SELECT count(*) AS n FROM central_identity.audit_events
+                   WHERE action = 'account.tag_changed' AND account_id IS NULL
+                   AND detail IS NOT NULL";
+    assert_eq!(number(db, numbers, vec![]).await, 0);
+    assert!(store.admin_audit(cookie, None, None).await.is_ok());
+    sql(
+        db,
+        "DELETE FROM central_identity.audit_events
+         WHERE actor_kind = 'operator' AND at < now() - interval '300 days'",
+        vec![],
+    )
+    .await;
+}
+
+async fn nobody_else(
+    store: &AccountStore,
+    stranger: &Token,
+    [account, ai, gateway]: [[u8; 16]; 3],
+) {
     let unknown = Token::generate().unwrap();
     for session in [stranger, &unknown] {
         let by = AdminSession::Website(session);
@@ -150,7 +412,7 @@ async fn nobody_else(store: &AccountStore, stranger: &Token, account: [u8; 16], 
             store.bar_ranked(by, account, 7, WHY).await,
             store.lift_ranked_bar(by, account).await,
             store.set_ai_daily_games(by, ai, Some(1)).await,
-            store.set_ranked_verification(session, account, false).await,
+            store.set_ranked_verification(session, gateway, false).await,
             store.admin_bars(by, &[account]).await.map(drop),
             store.admin_ranked_load(by, &[account]).await.map(drop),
             store.admin_calendar(by).await.map(drop),

@@ -2,8 +2,9 @@
 //! `docs/administration.md` §"From the game client (25 December 2026)"). A bar keeps an
 //! account from new matches: its waiting search ends with it, a match that runs goes on
 //! and counts.
-use super::admin::audit;
+use super::admin::{audit, hold};
 use super::{AccountStore, Action, AdminSession, Error, statement};
+use central_api::admin::client::Change;
 use central_api::ranked::bar::{Bar, MAX_BAR_DAYS, valid_reason};
 use sea_orm::{ConnectionTrait, DatabaseTransaction, QueryResult, TransactionTrait, prelude::Uuid};
 use std::collections::BTreeMap;
@@ -103,8 +104,9 @@ impl AccountStore {
     /// without the reason.
     ///
     /// # Errors
-    /// `Rejected` without an administrator, for values out of bounds, for an AI player
-    /// and an account that cannot sign in; storage failure.
+    /// `Rejected` without an administrator, for another administrator's account without a
+    /// password sign-in less than 30 minutes old, for values out of bounds, for an AI
+    /// player and an account that cannot sign in; storage failure.
     pub async fn bar_ranked(
         &self,
         session: AdminSession<'_>,
@@ -115,8 +117,15 @@ impl AccountStore {
         if !(1..=MAX_BAR_DAYS).contains(&days) || !valid_reason(reason) {
             return Err(Error::Rejected);
         }
+        let change = Change::BarRanked {
+            account,
+            days,
+            reason: reason.to_owned(),
+        };
         let account = Uuid::from_bytes(account);
-        let (tx, actor) = self.acting_administrator_fresh(session, false).await?;
+        let (tx, actor) = self
+            .acting_administrator_for(session, change.sign_in())
+            .await?;
         lock(&tx, account).await?;
         tx.execute_raw(statement(
             "INSERT INTO central_identity.ranked_bars AS b (account_id, set_at, until, reason)
@@ -152,6 +161,7 @@ impl AccountStore {
     ) -> Result<(), Error> {
         let account = Uuid::from_bytes(account);
         let (tx, actor) = self.acting_administrator_fresh(session, true).await?;
+        hold(&tx, account).await?;
         let lifted = tx
             .execute_raw(statement(
                 "DELETE FROM central_identity.ranked_bars

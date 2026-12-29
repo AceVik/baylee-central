@@ -106,9 +106,12 @@ OPAQUE proof of the password, as a password change does:
    lists), its places
    on other gateways' administrator lists, its terms acceptances and roles,
    and since migration 000026 its e-mail address and one that waits.
-   Audit events stay: they name only ids, which no longer resolve. So do the
-   report tokens a former administrator made or revoked (migration 000052):
-   they hold the account's id, and stopped working with the role. The AI
+   Audit events about the account stay without it: a trigger takes its id out of
+   them, and the tags out of a tag change (migration 000085, [the
+   audit](administration.md#rules)). What a former administrator did
+   keeps their id until it is three years old, and so do the
+   report tokens they made or revoked (migration 000052),
+   which stopped working with the role. The AI
    runner tokens an administrator made or revoked (migration 000054) hold
    the id as well, and keep working: they play AI accounts and open no
    administration. An AI account leaves every token's list, and its runner
@@ -241,8 +244,7 @@ had no way for the operator to delete an account by its id; the gateway has
   (`central-postgres`'s `deletion::remove`). Two things more: the legacy
   store's row of the account's old id (its old password's hash and its
   source), which only the migrator may delete, and an audit event
-  `account.erased` with the operator as its actor and the account's id,
-  which no longer resolves.
+  `account.erased` with the operator as its actor, which names no account.
 - **Nothing is refused for the account's state.** A restored backup can
   show an account as an administrator, or with its move still open, which
   the person had left before deleting it; its own deletion refuses both.

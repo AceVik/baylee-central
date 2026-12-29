@@ -626,8 +626,9 @@ fn an_act_never_outlives_its_session(
     let claims = http.gateway_claims(&token, RUN);
     assert_eq!(claims.exp, expires_at);
     assert!((1..=40).contains(&(claims.exp - claims.iat)));
-    // An order that changes which programs run needs a sign-in of the last 30 minutes, and
-    // no other order does. Whoever has no right hears of no sign-in.
+    // An order that changes which programs run, how the gateway stands or that ends games
+    // needs a sign-in of the last 30 minutes, and no other order does. Whoever has no right
+    // hears of no sign-in.
     let ask = |origin: &str, order| session.gateway_order_token(http, origin.into(), order);
     let restart = || GatewayOrder::RestartPart {
         part: wire_name("agent"),
@@ -637,13 +638,33 @@ fn an_act_never_outlives_its_session(
         "proven_at = pg_catalog.clock_timestamp() - interval '31 minutes', {expires}"
     ));
     assert!(ask(RUN, restart()).unwrap().is_none());
+    let maintenance = |end_games| GatewayOrder::BeginMaintenance {
+        starts_in: 0,
+        minutes: 60,
+        end_games,
+    };
+    let limit = || GatewayOrder::SetLimit {
+        limit: wire_name("tables"),
+        to: 40,
+    };
+    let switch = || GatewayOrder::SetSwitch {
+        switch: wire_name("guests"),
+        to: wire_name("off"),
+    };
     assert!(ask(RUN, GatewayOrder::StartBackup {}).unwrap().is_none());
-    assert!(ask(RUN, GatewayOrder::EndMaintenance {}).unwrap().is_some());
+    for order in [maintenance(true), limit(), switch()] {
+        assert!(ask(RUN, order).unwrap().is_none());
+    }
+    for order in [maintenance(false), GatewayOrder::EndMaintenance {}] {
+        assert!(ask(RUN, order).unwrap().is_some());
+    }
     assert_eq!(ask(ORIGIN, restart()).err(), Some(Error::Rejected));
     change(&format!(
         "proven_at = pg_catalog.clock_timestamp() - interval '29 minutes', {expires}"
     ));
-    assert!(ask(RUN, restart()).unwrap().is_some());
+    for order in [restart(), maintenance(true), limit(), switch()] {
+        assert!(ask(RUN, order).unwrap().is_some());
+    }
     change(&format!("proven_at = NULL, {expires}"));
 }
 

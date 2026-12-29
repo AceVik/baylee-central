@@ -118,8 +118,11 @@ impl IdentityService {
 
     /// The administrator is asked for before a permit is made, and again by the change.
     async fn permit(&self, client: &Token, change: Change) -> Result<Answer, Error> {
-        let (_, fresh) = self.store.client_administrator(client).await?;
-        if change.fresh() && !fresh {
+        if !self
+            .store
+            .client_signed_in(client, change.sign_in())
+            .await?
+        {
             return Ok(Answer::ProveAgain {});
         }
         let permit = self.permits.lock().map_err(|_| Error::Unavailable)?.give(

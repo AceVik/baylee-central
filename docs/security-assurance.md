@@ -10288,10 +10288,12 @@ an AI player's games a day, takes ranked hosting from a gateway, and reads the
 seasons and the tasks' calendar ([administration](administration.md#what-an-administrator-orders-29-december-2026)).
 Assets: a person's sessions, their place in the ladder, and what was written about
 them. Invariants: the right is read in the transaction that changes; what ends or
-keeps out needs that right alone, what lets in, starts or moves matches needs a
-password sign-in less than 30 minutes old; each is one variant of a closed list and
-goes through the permit; the reason is shown to the player and to administrators and
-is in no audit event and no log; a deleted account leaves nothing.
+keeps out needs that right alone, what lets in, starts or moves matches, and whatever is
+done to another administrator, needs a password sign-in less than 30 minutes old; each is
+one variant of a closed list and goes through the permit; the reason is shown to the player
+and to administrators and is in no audit event and no log; a deleted account leaves neither
+its bar nor its id in the audit's events about it, which stay without it; an order signed
+for the official gateway has its line in the audit, or is not signed.
 
 Implementation pass. Migration 000085 adds one table that goes with the account; the
 runtime's grants are exact and checked at startup. A bar and a search order
@@ -10304,10 +10306,27 @@ The reason is bounded, of one line and without control or direction characters w
 it is read and again in the store. The calendar's query names no column of a task's
 content.
 
+Two of these came with a review before the release. The audit kept the id of a deleted
+account; a trigger of 000085 takes it out, as the schema's owner under a fixed
+search path, so that the runtime's rights on the audit stay `SELECT` and `INSERT`. A grant of
+`UPDATE` on that one column would have let the runtime write any other id into any
+event. An act takes the account's row `FOR KEY SHARE` before what it changes, and the audit's
+insert reads the id under the same lock, so an act beside a deletion either is
+seen by the trigger or names nobody. The migration clears once what was left by deletions
+before it. And which sign-in a change needs was a yes or no, which cannot tell one account
+from another: it is now one of three answers, asked by the permit and by the store in
+its transaction. An order's line is written before the token is signed and after the order's
+bounds are checked, in the transaction that reads the right.
+
 Adversarial pass. Each change is refused for a stranger's session and an unknown
 one; for values out of bounds; for an account that is none, cannot sign in or is an
 AI player. Those that need it are refused 31 minutes after the sign-in, and signing
-out and keeping out are not. Bars and searches are made at the same time in ten
+out and keeping out are not, unless the account is another administrator's. An order for the
+official gateway leaves one line with its value; one that is refused, that needs a younger
+sign-in, that changes nothing or is for a registered gateway leaves none, and the 31st in a
+minute is not signed. After a deletion the events of five kinds about the account are all
+there and name nobody, another person's and an AI player's are as they were, and in
+eight rounds of a deletion beside an act no id is left. Bars and searches are made at the same time in ten
 rounds, after which nobody who is kept out searches. A bar leaves a reserved match
 as it is, is told to its player and not to another, holds nobody once it is over, and
 is gone after the sweep and with the account. A code approved before a sign-out opens

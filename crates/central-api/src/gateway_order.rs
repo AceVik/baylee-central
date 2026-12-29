@@ -187,12 +187,20 @@ impl GatewayOrder {
     }
 
     /// Whether it needs a password sign-in less than 30 minutes old, as
-    /// [`crate::admin::client::Change::fresh`] does at Central: what changes which programs
-    /// run on the gateway's machine, starts them anew or makes a backup.
+    /// [`crate::admin::client::Change::sign_in`] says of a change at Central: what changes
+    /// which programs run on the gateway's machine, starts them anew or makes a backup, what
+    /// ends the running games, and what changes how the gateway stands from then on. This is
+    /// the one place that decides it (`docs/administration.md` §"What asks for the password
+    /// again").
     #[must_use]
     pub const fn fresh(&self) -> bool {
         match self {
-            Self::InstallUpdate { .. }
+            Self::BeginMaintenance {
+                end_games: true, ..
+            }
+            | Self::SetLimit { .. }
+            | Self::SetSwitch { .. }
+            | Self::InstallUpdate { .. }
             | Self::AgreeToUpdate { .. }
             | Self::HoldUpdate { .. }
             | Self::GoBack { .. }
@@ -206,16 +214,35 @@ impl GatewayOrder {
             | Self::EndAnnouncement { .. }
             | Self::Say { .. }
             | Self::Remove { .. }
-            | Self::BeginMaintenance { .. }
+            | Self::BeginMaintenance {
+                end_games: false, ..
+            }
             | Self::EndMaintenance {}
-            | Self::SetLimit { .. }
-            | Self::SetSwitch { .. }
             | Self::SetThreshold { .. }
             | Self::RaiseLog { .. }
             | Self::Upkeep { .. }
             | Self::SetProfile { .. }
             | Self::LookForUpdate {} => false,
         }
+    }
+
+    /// What Central's audit keeps of it when it signs it, as JSON: the order as it is
+    /// written, without the account it is about. That id is the gateway's own, so Central
+    /// could not take it away when the account is deleted; the gateway's audit names it.
+    /// None for an order that changes nothing.
+    ///
+    /// # Errors
+    /// `Rejected` for one that cannot be written.
+    pub fn audited(&self) -> Result<Option<String>, crate::Error> {
+        if matches!(self, Self::LookForUpdate {}) {
+            return Ok(None);
+        }
+        let mut written = serde_json::to_value(self).map_err(|_| crate::Error::Rejected)?;
+        written
+            .as_object_mut()
+            .ok_or(crate::Error::Rejected)?
+            .remove("account");
+        Ok(Some(written.to_string()))
     }
 }
 
@@ -272,15 +299,70 @@ mod tests {
         }
         let read: GatewayOrder =
             serde_json::from_str(r#"{"order":"set_limit","limit":"tables","to":9}"#).unwrap();
-        assert!(!read.fresh() && read.game().is_none());
+        assert!(read.fresh() && read.game().is_none());
     }
 
-    /// Looking for a release changes nothing; putting one in does.
+    /// Central keeps which order and which value it signed, and nobody's account.
     #[test]
-    fn what_changes_the_programs_needs_a_young_sign_in() {
-        let read = |text: &str| serde_json::from_str::<GatewayOrder>(text).unwrap();
-        assert!(!read(r#"{"order":"look_for_update"}"#).fresh());
+    fn the_audit_keeps_the_order_and_no_account() {
+        let kept = |text: &str| {
+            let order: GatewayOrder = serde_json::from_str(text).unwrap();
+            order.audited().unwrap()
+        };
+        assert_eq!(kept(r#"{"order":"look_for_update"}"#), None);
         for order in [
+            r#"{"limit":"tables","order":"set_limit","to":9}"#,
+            r#"{"order":"set_switch","switch":"guests","to":"off"}"#,
+            r#"{"end_games":true,"minutes":60,"order":"begin_maintenance","starts_in":0}"#,
+            r#"{"order":"start_backup"}"#,
+        ] {
+            assert_eq!(kept(order).as_deref(), Some(order));
+        }
+        let account = serde_json::to_string(&[7_u8; 16]).unwrap();
+        let game = serde_json::to_string(&[9_u8; 16]).unwrap();
+        for (order, left) in [
+            (
+                format!(r#"{{"order":"ban","account":{account}}}"#),
+                r#"{"order":"ban"}"#.to_owned(),
+            ),
+            (
+                format!(r#"{{"order":"lift_ban","account":{account}}}"#),
+                r#"{"order":"lift_ban"}"#.to_owned(),
+            ),
+            (
+                format!(r#"{{"order":"remove","game":{game},"account":{account}}}"#),
+                format!(r#"{{"game":{game},"order":"remove"}}"#),
+            ),
+        ] {
+            assert_eq!(kept(&order), Some(left));
+        }
+        // The longest fits the audit's 1,024 bytes.
+        let name = OrderName::new(&"x".repeat(MAX_ORDER_NAME)).unwrap();
+        let longest = GatewayOrder::SetProfile {
+            host: name.clone(),
+            profile: name,
+            enabled: false,
+        };
+        assert!(longest.audited().unwrap().unwrap().len() < 512);
+    }
+
+    /// Looking for a release changes nothing; putting one in does. A maintenance that ends
+    /// no game, its end and a glance are nobody's loss; a limit and a switch stay.
+    #[test]
+    fn what_stays_or_ends_games_needs_a_young_sign_in() {
+        let read = |text: &str| serde_json::from_str::<GatewayOrder>(text).unwrap();
+        for order in [
+            r#"{"order":"look_for_update"}"#,
+            r#"{"order":"begin_maintenance","starts_in":0,"minutes":60,"end_games":false}"#,
+            r#"{"order":"end_maintenance"}"#,
+            r#"{"order":"announce"}"#,
+        ] {
+            assert!(!read(order).fresh(), "{order}");
+        }
+        for order in [
+            r#"{"order":"begin_maintenance","starts_in":0,"minutes":60,"end_games":true}"#,
+            r#"{"order":"set_limit","limit":"tables","to":9}"#,
+            r#"{"order":"set_switch","switch":"guests","to":"off"}"#,
             r#"{"order":"install_update","version":"0.5.6"}"#,
             r#"{"order":"agree_to_update","version":"0.5.6"}"#,
             r#"{"order":"hold_update","version":"0.5.6"}"#,

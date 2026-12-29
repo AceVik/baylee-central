@@ -3,7 +3,7 @@
 //! reports, and the administrators' moderation. Every statement names its
 //! columns; no statement reads a picture's bytes but the public read and the
 //! owner's own.
-use super::admin::{Action, id};
+use super::admin::{Action, hold, id};
 use super::{AccountStore, Concerns, Error, Session, Token, statement};
 use central_api::picture::{
     AdminPictureReport, BlockChoice, FiledReport, MAX_BLOCK_DAYS, MAX_NOTICE_NOTE,
@@ -974,6 +974,7 @@ impl AccountStore {
     ) -> Result<(), Error> {
         let (tx, actor) = self.acting_administrator(browser).await?;
         let account = Uuid::from_bytes(account);
+        hold(&tx, account).await?;
         let lifted = tx
             .execute_raw(statement(
                 "UPDATE central_identity.picture_notices SET blocked_until = NULL
@@ -1041,7 +1042,8 @@ async fn audit(
 ) -> Result<(), Error> {
     tx.execute_raw(statement(
         "INSERT INTO central_identity.audit_events (actor_kind, actor_account, action, account_id, detail)
-         VALUES ('admin', $1, $2, $3,
+         VALUES ('admin', $1, $2,
+            (SELECT id FROM central_identity.accounts WHERE id = $3 FOR KEY SHARE),
             CASE WHEN $4::text IS NULL THEN NULL ELSE pg_catalog.jsonb_build_object('reason', $4::text) END)",
         vec![
             actor.into(),

@@ -413,8 +413,8 @@ async fn revert_to_pre_presence(operator: &sea_orm::DatabaseConnection) {
              DROP FUNCTION central_identity.end_gateway_play();
              DROP TRIGGER retire_ranked_titles ON central_identity.ranked_matches;
              DROP FUNCTION central_identity.retire_ranked_titles();
-             DROP TABLE central_identity.ranked_table_titles;
-             DROP TABLE central_identity.ranked_bars, central_identity.ranked_pause, central_identity.ranked_waits, central_identity.chat_days, central_identity.country_counts, central_identity.activity_weeks, central_identity.activity_days;
+             DROP FUNCTION central_identity.leave_audit() CASCADE;
+             DROP TABLE central_identity.ranked_table_titles, central_identity.ranked_bars, central_identity.ranked_pause, central_identity.ranked_waits, central_identity.chat_days, central_identity.country_counts, central_identity.activity_weeks, central_identity.activity_days;
              DROP FUNCTION central_identity.stage_bughunter_legacy(uuid, bigint);
              DROP TRIGGER check_bughunter_equip ON central_identity.cosmetic_equip_rights;
              DROP FUNCTION central_identity.check_bughunter_equip();

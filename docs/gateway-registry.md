@@ -438,10 +438,11 @@ A closed list (`central_api::gateway_order`), each word with everything it is ab
 | `block_card`, `lift_block` | `card` (its index), `block` | |
 | `announce`, `end_announcement` | nothing, `announcement` | |
 | `say`, `remove` | `game`; `game` and `account` | |
-| `begin_maintenance` | `starts_in` (minutes, a day at most), `minutes` (1 to 240), `end_games` | |
+| `begin_maintenance` | `starts_in` (minutes, a day at most), `minutes` (1 to 240), `end_games` | where it ends games |
 | `end_maintenance` | nothing | |
-| `set_limit`, `set_threshold` | `limit` or `threshold`, and the number `to` | |
-| `set_switch` | `switch`, and the state `to` | |
+| `set_limit` | `limit`, and the number `to` | yes |
+| `set_threshold` | `threshold`, and the number `to` | |
+| `set_switch` | `switch`, and the state `to` | yes |
 | `raise_log` | `part`, `minutes` (1 to 60) | |
 | `upkeep` | `task` | |
 | `set_profile` | `host`, `profile`, `enabled` | |
@@ -459,10 +460,14 @@ own, compares them and runs none of them. A number and a state are in the token,
 switch, part or task does not.
 
 **A young sign-in** is a password sign-in less than 30 minutes old, as for the changes at
-Central ([administration](administration.md#from-the-game-client-25-december-2026)). It is
+Central ([administration](administration.md#what-asks-for-the-password-again)). It is
 read in the transaction that grants the token, after the right. An order that needs one and
 has none is answered `ProveAgain {}`, and nothing is signed. A Central from before an order
 answers `Rejected`.
+
+**The line at Central.** An order for the official gateway is written to Central's audit in the
+transaction that grants its token ([administration](administration.md#rules)), so
+none is signed without its line. One for a registered gateway is not: its own audit has it.
 
 ## Revocations
 

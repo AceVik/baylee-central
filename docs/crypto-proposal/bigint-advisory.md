@@ -636,6 +636,20 @@ that reproduces `5b12c573…` on `2840d69b` and `64f5d3b1…` on `c1c678b8`, is
 `862c72698773fdc8d90871b5173123a449cb6bec153c3f0c05d7497650914e3d`. This is the
 review of the agent that merged the change, not an independent audit.
 
+### An order's name without `Debug`, 29 December 2026
+
+Compared with the tree of the review above, one file of the crate differs:
+`src/jwt/order.rs`. `OrderName` no longer derives `Debug`, as no claim type does, and
+`OrderClaim::well_formed` is public, so that the identity service can refuse an order that
+names nothing or is out of its bounds before it grants anything. The signer and the verifier
+call the same function as before, and its body is unchanged. A derive is gone and a visibility
+is wider: neither computes anything, let alone with `crypto-bigint`, whose callers, features
+and locked version are what they were. The exception stands as it was.
+
+The whole-crate SHA-256, computed by the same separate implementation, is
+`adc88e22ebf7cda7afe4181ecce0282358947520966d450bb1960809841f4e3e`. This is the review of the
+agent that made the change, not an independent audit.
+
 ## The release package's signature, 28 December 2026
 
 `crates/central-package` is the second caller of `ed25519-dalek` 3.0.0: the

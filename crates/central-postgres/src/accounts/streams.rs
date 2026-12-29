@@ -8,13 +8,20 @@ use super::{
     AccountStore, Error, NOT_DISABLED, Session, Token, any_origin, number, origins,
     ranked::elsewhere, sessions::PLAY_END, statement,
 };
-use central_api::{gateway::valid_invalidate_path, terms::TermsVersion, wire::GatewayPurpose};
+use central_api::{
+    gateway::valid_invalidate_path,
+    terms::TermsVersion,
+    wire::{GatewayOrder, GatewayPurpose},
+};
 use sea_orm::{ConnectionTrait, DatabaseTransaction, TransactionTrait, prelude::Uuid};
 
 /// Most `sid`s one session holds: each gateway and purpose is one.
 pub const MAX_SIDS_PER_SESSION: i64 = 32;
 /// Most numbers one revocation message covers.
 pub const REVOCATION_PAGE: i64 = 256;
+/// Most orders for the official gateway signed for one administrator in a minute, so that
+/// the audit's lines of them stay bounded. The gateway takes fewer (`POST /manage/orders`).
+pub const ORDERS_A_MINUTE: i64 = 30;
 /// How many times a gateway is called for one page before catch-up is left to carry it.
 pub const PUSH_ATTEMPTS: i16 = 5;
 
@@ -52,8 +59,6 @@ pub struct GatewayActGrant {
     pub cap: i64,
     /// Central's match, when the game is a ranked match's at this gateway.
     pub ranked_match: Option<[u8; 16]>,
-    /// The session's password sign-in is less than 30 minutes old.
-    pub fresh: bool,
 }
 
 /// One gateway's position, and the next numbers after the one asked for.
@@ -387,7 +392,7 @@ async fn issuing_session(
 /// role away locks the same rows first (`administrator_sids_end`), so it
 /// either waits for this grant and ends the `sid` it made, or was before it
 /// and is seen here.
-async fn holds_admin(tx: &DatabaseTransaction, account: Uuid) -> Result<bool, Error> {
+pub(super) async fn holds_admin(tx: &impl ConnectionTrait, account: Uuid) -> Result<bool, Error> {
     Ok(tx
         .query_one_raw(statement(
             "SELECT 1 AS held FROM central_identity.account_roles
@@ -514,6 +519,48 @@ async fn asker(
         },
         subject,
     })
+}
+
+/// Write to the audit that `order` of `actor` for the official gateway is signed. One that
+/// changes nothing has no line.
+async fn order_signed<S: AsRef<str>>(
+    tx: &DatabaseTransaction,
+    actor: Uuid,
+    set: &[S],
+    order: &GatewayOrder,
+) -> Result<(), Error> {
+    let Some(detail) = order.audited().map_err(|_| Error::Rejected)? else {
+        return Ok(());
+    };
+    let own = any_origin(4);
+    // The session's row is locked, so one session's orders are counted one after another.
+    let written = tx
+        .execute_raw(statement(
+            &format!(
+                "INSERT INTO central_identity.audit_events
+                     (actor_kind, actor_account, action, gateway_id, detail)
+                 SELECT 'admin', $1, $2, (SELECT g.id FROM central_identity.gateways g
+                         WHERE g.official AND g.deleted_at IS NULL AND g.origin = {own}), $3::jsonb
+                 WHERE (SELECT count(*) FROM central_identity.audit_events e
+                     WHERE e.at > pg_catalog.clock_timestamp() - interval '1 minute'
+                     AND e.actor_account = $1 AND e.action = $2) < $5"
+            ),
+            vec![
+                actor.into(),
+                super::Action::OrderSigned.as_str().into(),
+                detail.into(),
+                origins(set)?,
+                ORDERS_A_MINUTE.into(),
+            ],
+        ))
+        .await
+        .map_err(|_| Error::Unavailable)?
+        .rows_affected();
+    if written == 1 {
+        Ok(())
+    } else {
+        Err(Error::Busy)
+    }
 }
 
 /// The ranked match `game` is at this gateway, or none when it is no ranked
@@ -867,23 +914,44 @@ impl AccountStore {
         registered: bool,
         game: [u8; 16],
     ) -> Result<GatewayActGrant, Error> {
-        self.gateway_order_grant(session, set, registered, Some(game))
-            .await
+        self.administering_grant(session, set, registered, Some(game), None)
+            .await?
+            .ok_or(Error::Unavailable)
     }
 
     /// What a token for one order of an administrator at one gateway says: as
-    /// [`Self::gateway_act_grant`], where `game` is the game the order is about, if it is
-    /// about one. An order about anything else names no ranked match.
+    /// [`Self::gateway_act_grant`], for the game the order is about, if it is about one. An
+    /// order about anything else names no ranked match. None for an order that needs a
+    /// password sign-in less than 30 minutes old where the session's is older
+    /// ([`GatewayOrder::fresh`]); who has no right hears nothing of that.
+    ///
+    /// The transaction that grants an order for the official gateway also writes it to the
+    /// audit, so no token for one is signed without its line. An order for a registered
+    /// gateway is its owner's or their administrators' and no act of Central's
+    /// administrators, so Central's audit has none of them (`docs/administration.md`
+    /// §"Rules").
     ///
     /// # Errors
-    /// As [`Self::gateway_act_grant`].
+    /// As [`Self::gateway_act_grant`]; `Busy` past [`ORDERS_A_MINUTE`].
     pub async fn gateway_order_grant<S: AsRef<str> + Sync>(
         &self,
         session: &Token,
         set: &[S],
         registered: bool,
+        order: &GatewayOrder,
+    ) -> Result<Option<GatewayActGrant>, Error> {
+        self.administering_grant(session, set, registered, order.game(), Some(order))
+            .await
+    }
+
+    async fn administering_grant<S: AsRef<str> + Sync>(
+        &self,
+        session: &Token,
+        set: &[S],
+        registered: bool,
         game: Option<[u8; 16]>,
-    ) -> Result<GatewayActGrant, Error> {
+        order: Option<&GatewayOrder>,
+    ) -> Result<Option<GatewayActGrant>, Error> {
         if game.is_some_and(|game| !super::gateways::valid_id(game)) {
             return Err(Error::Rejected);
         }
@@ -906,18 +974,25 @@ impl AccountStore {
             .row
             .try_get("", "cap")
             .map_err(|_| Error::Unavailable)?;
-        let fresh = asker
+        let fresh: bool = asker
             .row
             .try_get("", "fresh")
             .map_err(|_| Error::Unavailable)?;
+        if let Some(order) = order {
+            if order.fresh() && !fresh {
+                return Ok(None);
+            }
+            if !registered {
+                order_signed(&tx, asker.account, set, order).await?;
+            }
+        }
         tx.commit().await.map_err(|_| Error::Unavailable)?;
-        Ok(GatewayActGrant {
+        Ok(Some(GatewayActGrant {
             sid,
             account: asker.subject,
             cap,
             ranked_match: ranked_match.map(Uuid::into_bytes),
-            fresh,
-        })
+        }))
     }
 
     /// Name the path this gateway takes pushes on. `stream` comes from its credential.

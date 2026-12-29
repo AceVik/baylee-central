@@ -58,15 +58,36 @@ pages are to go.*
   `ai.disabled`, `ai.changed`, `ai.settings_changed`,
   `ai.runner_token_created`, `ai.runner_token_revoked`, and for the
   assistant ([below](#the-assistant-2-december-2026))
-  `assistant.settings_changed`) and the
+  `assistant.settings_changed`, and `gateway.order_signed`) and the
   ids it touched. No name, reason, note or key; a tag change keeps the two
   tags, which are numbers; the assistant's change keeps its numbers,
-  switches, kind of API, the base URL's host and what became of the key. Reads are not audited. Each change writes its
+  switches, kind of API, the base URL's host and what became of the key; a
+  signed order keeps its word, what the gateway calls the thing it is about and the
+  value. Reads are not audited. Each change writes its
   event in the same transaction. Reading a page of it joins today's names
   (31.10.2026): the answer names each account and gateway the page's events
   touch, as it is called now, beside the events; nothing about a name is
-  stored with them, so a renamed account shows its new name and a deleted
-  one only its id.
+  stored with them, so a renamed account shows its new name.
+- **Whoever is deleted leaves the audit** (29.12.2026). With a person's account its
+  id goes from every event that was about them, and with a tag change the two
+  tags, by which others knew them. The event itself, its time and who acted stay. A
+  trigger on `accounts` does it (`leave_audit`, migration 000085), whichever way the
+  account goes, and runs as the schema's owner, so the runtime still holds no right to
+  change an event. An act on an account holds its row before it writes, so none
+  is written behind a deletion. Two ids stay: an administrator's in
+  what they did, until the event is three years old, also when they delete their account
+  later; and an AI player's, which is no person.
+- **An order Central signs has its line** (29.12.2026). When an administrator orders
+  something at the official gateway ([the orders](gateway-registry.md#the-orders)),
+  the transaction that grants the token writes `gateway.order_signed`: who, which
+  gateway, which order and which value. It says that Central signed, not that the
+  gateway did it; that is in the gateway's audit. Three things are left out. An order
+  that changes nothing (`look_for_update`) has no line. Nor has one for a
+  registered gateway: there its owner and whoever they list administer, and this is the record
+  of what Central's administrators do. And the account an order is about (`ban`,
+  `lift_ban`, `remove`) is not in the line, because that id is the gateway's own: Central
+  could not tell whose it is and take it out when they are deleted. At most 30 orders
+  a minute are signed for one administrator there; the gateway takes fewer.
 - **The runtime decides, and cannot rewrite the record** (decision 4). It
   holds `SELECT, INSERT, DELETE` on `account_roles` and `SELECT, INSERT` on
   `audit_events`, and its startup check refuses any wider or narrower grant
@@ -117,9 +138,8 @@ order that is not about following or ending a game (a ban, a card block, an
 announcement, a line to a table, taking somebody out of a waiting one) has a
 token of its own on the same terms (`GatewayOrderToken`). Since 29.12.2026 the
 list also has a gateway's maintenance, its limits and switches, its updates,
-restarts and backups; an order that changes which programs run there needs a
-password sign-in less than 30 minutes old, as such a change does here
-([the orders](gateway-registry.md#the-orders)).
+restarts and backups ([the orders](gateway-registry.md#the-orders)); which of them need a
+password sign-in less than 30 minutes old is [below](#what-asks-for-the-password-again).
 
 **The first administrator** is appointed by the operator:
 `central-service --appoint-admin-stdin` with `{"database": {…the migrator
@@ -415,13 +435,9 @@ session that asked, and are good for that change and once. A session is given
 20 in a minute, and 256 wait at once. The role is read when the permit is
 asked for and again by the change.
 
-A change that starts something (an AI switched on, the settings, a gateway's
-approval or its end, the end of its ranked hosting, an AI player's games a day,
-an account let into ranked matches again) needs a password sign-in less than 30
-minutes old, as on the website; its `permit` is answered `prove_again` where that is missing, and
-nothing was done. What only stops something (an AI switched off, all of them
-stopped, an account signed out or kept out of ranked matches), a report's state
-and a note do not. A client's session is not made
+Which change needs a password sign-in less than 30 minutes old is
+[below](#what-asks-for-the-password-again); its `permit` is answered `prove_again` where that is
+missing, and nothing was done. A client's session is not made
 young again: the person signs in anew, which ends the session before.
 
 **Versions.** The client gets the answer as plain JSON and reads the fields it
@@ -441,6 +457,23 @@ neither that its session ended.
 | `stop_ranked_hosting { gateway }` | takes ranked verification away, as the website does. What the gateway hosts ends there: a match with a second host moves to it, one without ends unrated. The list of gateways says beforehand how many there are of each. | `gateway.ranked_revoked` |
 
 A Central from before them reads none of these words and answers `Rejected`.
+
+### What asks for the password again
+
+A password sign-in less than 30 minutes old is asked for by what starts something, stays
+until somebody changes it back, ends games, or is done to another administrator. What only
+stops something, or passes by itself, asks for the right alone. One function decides
+for each kind of request, and the table says the same; on the website it is
+`AdminRequest::fresh`.
+
+| What | Decided by | Asks for it | Does not |
+| --- | --- | --- | --- |
+| a change from the game client | `Change::sign_in` | `set_ai_enabled` switched on, `set_ai_settings`, `set_ai_daily_games`, `set_gateway_approval`, `stop_ranked_hosting`, `lift_ranked_bar`; `sign_out` and `bar_ranked` where the account is another administrator's | `set_ai_enabled` switched off, `stop_all_ai`, `set_report_status`, `add_report_note`; `sign_out` and `bar_ranked` for anybody else and for oneself |
+| an order at a gateway | `GatewayOrder::fresh` | `begin_maintenance` that ends games, `set_limit`, `set_switch`, `install_update`, `agree_to_update`, `hold_update`, `go_back`, `restart_part`, `start_backup` | `begin_maintenance` that ends none, `end_maintenance`, `ban`, `lift_ban`, `block_card`, `lift_block`, `announce`, `end_announcement`, `say`, `remove`, `set_threshold`, `raise_log`, `upkeep`, `set_profile`, `look_for_update` |
+
+The right is read first, so whoever has none learns nothing. For a change the store asks
+the same function again in the transaction that acts, with the account's row held, so an
+account made an administrator meanwhile is one there.
 
 ### Kept out of ranked matches
 

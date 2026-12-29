@@ -267,24 +267,37 @@ pub enum Change {
     },
 }
 
+/// How old the password sign-in of whoever makes a [`Change`] may be.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SignIn {
+    /// As old as the session.
+    Any,
+    /// Less than 30 minutes.
+    Young,
+    /// Less than 30 minutes where this account is another administrator's, else [`Self::Any`].
+    YoungAgainstAdministrator([u8; 16]),
+}
+
 impl Change {
-    /// Whether it needs a password sign-in less than 30 minutes old, as the same change
-    /// does on the website ([`super::AdminRequest::fresh`]). What only stops something does
-    /// not.
+    /// The sign-in it needs, as the same change does on the website
+    /// ([`super::AdminRequest::fresh`]). What only stops something asks for nothing, unless
+    /// it is done to another administrator. The permit and the store both ask here.
     #[must_use]
-    pub const fn fresh(&self) -> bool {
+    pub const fn sign_in(&self) -> SignIn {
         match self {
-            Self::SetAiEnabled { enabled, .. } => *enabled,
-            Self::SetAiSettings { .. }
+            Self::SetAiEnabled { enabled: true, .. }
+            | Self::SetAiSettings { .. }
             | Self::SetGatewayApproval { .. }
             | Self::SetAiDailyGames { .. }
             | Self::LiftRankedBar { .. }
-            | Self::StopRankedHosting { .. } => true,
-            Self::StopAllAi {}
+            | Self::StopRankedHosting { .. } => SignIn::Young,
+            Self::SignOut { account } | Self::BarRanked { account, .. } => {
+                SignIn::YoungAgainstAdministrator(*account)
+            }
+            Self::SetAiEnabled { enabled: false, .. }
+            | Self::StopAllAi {}
             | Self::SetReportStatus { .. }
-            | Self::AddReportNote { .. }
-            | Self::SignOut { .. }
-            | Self::BarRanked { .. } => false,
+            | Self::AddReportNote { .. } => SignIn::Any,
         }
     }
 
@@ -826,14 +839,16 @@ mod tests {
                 serde_json::from_str::<Ask>(&asked).unwrap(),
                 Ask::Permit { change: read } if read == change
             ));
-            // Three the website has no word for: ending and keeping out asks for no
-            // password, letting in again does.
-            if let Some(fresh) = match &change {
-                Change::SignOut { .. } | Change::BarRanked { .. } => Some(false),
-                Change::LiftRankedBar { .. } => Some(true),
+            // Three the website has no word for: ending and keeping out asks for a
+            // password against an administrator alone, letting in again always.
+            if let Some(needs) = match &change {
+                Change::SignOut { .. } | Change::BarRanked { .. } => {
+                    Some(SignIn::YoungAgainstAdministrator(ID))
+                }
+                Change::LiftRankedBar { .. } => Some(SignIn::Young),
                 _ => None,
             } {
-                assert_eq!(change.fresh(), fresh, "{change:?}");
+                assert_eq!(change.sign_in(), needs, "{change:?}");
                 continue;
             }
             let website = match &change {
@@ -893,7 +908,12 @@ mod tests {
                 | Change::LiftRankedBar { .. } => unreachable!("no word on the website"),
             };
             assert!(website.changes());
-            assert_eq!(change.fresh(), website.fresh(), "{change:?}");
+            let needs = if website.fresh() {
+                SignIn::Young
+            } else {
+                SignIn::Any
+            };
+            assert_eq!(change.sign_in(), needs, "{change:?}");
         }
     }
 
