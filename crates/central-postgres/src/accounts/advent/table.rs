@@ -4,6 +4,7 @@ use super::{
     unavailable, uuid,
 };
 use crate::RankedHostCredential;
+use crate::accounts::sessions::PLAYS;
 use crate::accounts::{NOT_DISABLED, gateways::valid_id};
 use api::table::{HostRequest, HostResponse, Proof, Request, Response, Worn};
 use sea_orm::{ConnectionTrait, TransactionTrait};
@@ -71,7 +72,7 @@ async fn begin(
         Request::Resume { origin, game, seat } => (origin, game, seat, None),
     };
     let (game, seat) = chair(game, seat)?;
-    if !matches!(session, Session::Native(_)) || origin.len() > 256 {
+    if !matches!(session, Session::Native(_) | Session::Page(_)) || origin.len() > 256 {
         return Err(Error::Rejected);
     }
     let row = db
@@ -147,14 +148,14 @@ async fn selection(
     seat: i16,
     proof: &Proof,
 ) -> Result<Selection, Error> {
-    let row=db.query_one_raw(statement("SELECT l.sleeve,l.playmat,l.confirmed,
+    let row=db.query_one_raw(statement(&format!("SELECT l.sleeve,l.playmat,l.confirmed,
         floor(extract(epoch FROM l.expires_at-statement_timestamp()))::bigint AS seconds
         FROM central_identity.advent_table_looks l JOIN central_identity.gateway_sids i ON i.sid=l.sid
         JOIN central_identity.sessions s ON s.digest=i.session_digest AND s.account_id=l.account_id
         JOIN central_identity.accounts a ON a.id=s.account_id AND a.credential_revision=s.credential_revision
         WHERE l.proof=$1 AND l.gateway_id=$2 AND l.game=$3 AND l.seat=$4
-        AND i.purpose='admit' AND s.kind='native' AND s.expires_at>statement_timestamp()
-        AND l.expires_at>statement_timestamp()",vec![proof.digest().to_vec().into(),host.into(),game.into(),seat.into()]))
+        AND i.purpose='admit' AND {PLAYS} AND s.expires_at>statement_timestamp()
+        AND l.expires_at>statement_timestamp()"),vec![proof.digest().to_vec().into(),host.into(),game.into(),seat.into()]))
         .await.map_err(unavailable)?.ok_or(Error::Rejected)?;
     Ok(Selection {
         sleeve: col(&row, "sleeve")?,

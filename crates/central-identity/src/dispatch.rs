@@ -1,6 +1,9 @@
 use super::{
     BrowserReply, Discovery, Error, IdentityService, Place, Request, Response, Seen, Surface,
-    Token, ai_gate::ForAi, browser_only, browser_operation, challenge,
+    Token,
+    ai_gate::ForAi,
+    browser_only, browser_operation, challenge,
+    page::{page, page_only, page_operation},
 };
 use central_api::admin::countries::{Country, CountryEvent};
 use central_api::{
@@ -27,6 +30,10 @@ impl IdentityService {
         }
         // Before the terms are looked at: the native listener has no such operation.
         if surface == Surface::Native && browser_only(&request) {
+            return Err(Error::Rejected);
+        }
+        let the_page_s = surface == Surface::Page;
+        if (the_page_s && !page_operation(&request)) || (!the_page_s && page_only(&request)) {
             return Err(Error::Rejected);
         }
         // An AI account's session makes its runner's operations alone
@@ -127,7 +134,7 @@ impl IdentityService {
         place: Option<Place>,
     ) -> Result<Response, Error> {
         match request {
-            Request::TowerToken {} => self.tower_token(bearer).await,
+            Request::TowerToken {} => self.tower_token(bearer, surface).await,
             Request::TowerIdentity {} => self.tower_identity(bearer).await,
             Request::TowerAward { delivery } => self.tower_award(&delivery, bearer).await,
             Request::TowerProgress {} => self.tower_progress(bearer, surface).await,
@@ -199,7 +206,7 @@ impl IdentityService {
             | Request::ReadObject { .. }
             | Request::ListObjects { .. }
             | Request::WriteObject { .. }
-            | Request::DeleteObject { .. }) => self.object_request(request, bearer).await,
+            | Request::DeleteObject { .. }) => self.object_request(request, bearer, surface).await,
             request @ (Request::SessionStatus | Request::RenewSession | Request::Logout) => {
                 self.session_request(&request, bearer, surface).await
             }
@@ -251,7 +258,9 @@ impl IdentityService {
             | Request::RegisterInvalidate { .. }
             | Request::GatewayRevocations { .. }
             | Request::GatewayStatus
-            | Request::GatewayAdministrator { .. }) => self.gateway_request(request, bearer).await,
+            | Request::GatewayAdministrator { .. }) => {
+                self.gateway_request(request, bearer, surface).await
+            }
             request @ (Request::AccountExport
             | Request::ExportProfileDetails
             | Request::DeleteAccountStart { .. }
@@ -271,6 +280,7 @@ impl IdentityService {
             request if super::web_play::web_play(&request) => {
                 self.web_play_request(request, bearer).await
             }
+            request if page(&request) => self.page_request(request, bearer).await,
             Request::Discover { username } => self.discover(&username).await,
             request @ (Request::LoginStart { .. }
             | Request::ChangePasswordStart { .. }
@@ -289,7 +299,9 @@ impl IdentityService {
             | Request::EnrollmentFinish { .. }) => self.enrollment(request, surface, seen).await,
             request @ (Request::ReadDocument
             | Request::WriteDocument { .. }
-            | Request::ConfirmRestore { .. }) => self.document_request(request, bearer).await,
+            | Request::ConfirmRestore { .. }) => {
+                self.document_request(request, bearer, surface).await
+            }
             _ => Err(Error::Rejected),
         }
     }
@@ -349,7 +361,7 @@ impl IdentityService {
         bearer: Option<&Token>,
         surface: Surface,
     ) -> Result<Response, Error> {
-        if surface == Surface::Native && native_refuses(&request) {
+        if surface != Surface::Browser && native_refuses(&request) {
             return Err(Error::Rejected);
         }
         if matches!(
@@ -475,14 +487,14 @@ impl IdentityService {
             }),
             Request::Logout => {
                 self.store.logout(session).await?;
-                // Both native and browser push sockets end with their session.
+                // Every push socket ends with its session.
                 self.live.ended(&session.digest());
                 Ok(Response::Done)
             }
             Request::SessionStatus => {
                 let status = self.store.session_status(session).await?;
                 Ok(match surface {
-                    Surface::Native => Response::SessionStatus {
+                    Surface::Native | Surface::Page => Response::SessionStatus {
                         identity: status.identity,
                         expires_at: status.expires_at,
                         migration_closed: status.migration_closed,
@@ -665,8 +677,9 @@ impl IdentityService {
         &self,
         request: Request,
         bearer: Option<&Token>,
+        surface: Surface,
     ) -> Result<Response, Error> {
-        let session = bearer.ok_or(Error::Rejected)?;
+        let session = surface.session(bearer)?;
         match request {
             Request::ReadDocument => {
                 let (revision, document) = self.store.document(session).await?;

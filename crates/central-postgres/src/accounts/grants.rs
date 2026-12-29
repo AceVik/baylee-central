@@ -6,7 +6,9 @@
 //! gateway tokens and may set only when one was revoked or last used. It adds
 //! and ages out each gateway's revocations and never rewrites one. It adds and
 //! deletes the codes of a browser's sign-in at a gateway, and renews and ends
-//! the play sessions that come of them. It
+//! the play sessions that come of them. It adds, seals once and deletes the
+//! codes of the page's sign-in, adds and deletes the tickets of its sockets, and
+//! notes which ranked tickets the page has. It
 //! files reports and their parts once, triages a report by column and
 //! deletes reports; it never changes a report's words, a part or its history.
 //! It stores report tokens with the rights they keep, and may set only when
@@ -51,6 +53,9 @@ const REQUIRED_GRANTS: &str = "WITH required(name, privileges, updatable) AS (VA
              ('account_email_pending', ARRAY['SELECT','INSERT','UPDATE','DELETE'], NULL),
              ('audit_events', ARRAY['SELECT','INSERT'], NULL),
              ('pairings', ARRAY['SELECT','INSERT','UPDATE','DELETE'], NULL),
+             ('page_codes', ARRAY['SELECT','INSERT','DELETE'], ARRAY['sealed']),
+             ('socket_tickets', ARRAY['SELECT','INSERT','DELETE'], NULL),
+             ('ranked_page_tickets', ARRAY['SELECT','INSERT','DELETE'], NULL),
              ('play_codes', ARRAY['SELECT','INSERT','DELETE'], NULL),
              ('play_sessions', ARRAY['SELECT','INSERT','DELETE'], ARRAY['expires_at','website_session']),
              ('social_contacts', ARRAY['SELECT','INSERT','UPDATE','DELETE'], NULL),

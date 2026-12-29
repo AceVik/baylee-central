@@ -245,10 +245,14 @@ fn class(request: &Request) -> Class {
         return Class::Public;
     }
     // A client's claim, polls and redeem carry no session; their own
-    // window keeps a few pairings' polling from spending the sign-ins'.
+    // window keeps a few pairings' polling from spending the sign-ins'. The
+    // page's redeem is the same step of the same kind.
     if matches!(
         request,
-        Request::PairClaim { .. } | Request::PairPoll { .. } | Request::PairRedeem { .. }
+        Request::PairClaim { .. }
+            | Request::PairPoll { .. }
+            | Request::PairRedeem { .. }
+            | Request::PageRedeem { .. }
     ) {
         return Class::Pairing;
     }
@@ -284,6 +288,7 @@ fn class(request: &Request) -> Class {
             | Request::PlayerAwards { .. }
             | Request::PlayerGames { .. }
             | Request::WebPlayServed {}
+            | Request::PageServed {}
             | Request::Challenges {
                 request: central_api::challenges::Request::Catalogue { .. }
                     | central_api::challenges::Request::Detail { .. }
@@ -305,6 +310,8 @@ fn class(request: &Request) -> Class {
         Request::SessionStatus
             | Request::TowerToken {}
             | Request::TowerIdentity {}
+            | Request::SocketTicket { .. }
+            | Request::TowerSocket {}
             | Request::RenewSession
             | Request::RefreshSession
             | Request::GatewayToken { .. }
@@ -395,13 +402,16 @@ fn tells(request: &Request) -> Tells {
         | Request::GatewayPulse { .. }
         | Request::GatewayStatus
         | Request::GatewayAdministrator { .. }
-        | Request::WebPlayTarget { .. } => Tells::Proves,
-        // The first two are answered alike whoever asks; after the other
-        // two the session that asked is gone.
+        | Request::WebPlayTarget { .. }
+        | Request::SocketTicket { .. } => Tells::Proves,
+        // The first three are answered alike whoever asks; after the next
+        // two the session that asked is gone, and after the last its ticket.
         Request::Logout
         | Request::PairCancel { .. }
+        | Request::PageCancel { .. }
         | Request::ChangePasswordFinish { .. }
-        | Request::DeleteAccountFinish { .. } => Tells::Ends,
+        | Request::DeleteAccountFinish { .. }
+        | Request::TowerSocket {} => Tells::Ends,
         _ => Tells::Nothing,
     }
 }
@@ -824,6 +834,12 @@ impl Limits {
                 .charge(now, BEARER_HISTORIES)?;
         }
         self.peers.entry(key).or_default().charge(now, own)
+    }
+
+    /// [`Self::stranger`] for a socket ticket, which is looked up before
+    /// anything is known of it.
+    pub(super) fn unproven(&mut self, place: Option<Place>, now: Instant) -> Result<(), Error> {
+        self.stranger(place, now)
     }
 
     /// Spend one of the requests a second of bearers nobody vouched for

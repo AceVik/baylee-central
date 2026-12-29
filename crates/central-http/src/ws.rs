@@ -55,6 +55,9 @@ use tokio::{
 /// The first line of a connection that may become a push socket, exactly.
 pub(crate) const REQUEST_LINE: &[u8] = b"GET /v1/ws HTTP/1.1\r\n";
 const GAME_LINE: &[u8] = b"GET /v1/ranked/socket HTTP/1.1\r\n";
+/// The page's two (`page.rs`).
+const PAGE_LINE: &[u8] = b"GET /v1/page/ws HTTP/1.1\r\n";
+const PAGE_GAME_LINE: &[u8] = b"GET /v1/page/ranked/socket HTTP/1.1\r\n";
 pub(crate) const BROWSER_LINE: &[u8] = b"GET /api/v1/ws HTTP/1.1\r\n";
 /// How long a new connection has to show its first line before it is taken
 /// for an ordinary one. A client sends its request's head at once.
@@ -339,9 +342,15 @@ impl Upgrades {
 /// without taking it from the connection. Anything else, a line that is
 /// slow to come included, is an ordinary connection.
 pub(crate) async fn asks(stream: &TcpStream) -> bool {
-    const LINES: [&[u8]; 3] = [REQUEST_LINE, GAME_LINE, BROWSER_LINE];
+    const LINES: [&[u8]; 5] = [
+        REQUEST_LINE,
+        GAME_LINE,
+        BROWSER_LINE,
+        PAGE_LINE,
+        PAGE_GAME_LINE,
+    ];
     let deadline = Instant::now() + FIRST_LINE;
-    let mut seen = [0_u8; GAME_LINE.len()];
+    let mut seen = [0_u8; PAGE_GAME_LINE.len()];
     loop {
         let Ok(Ok(read)) = tokio::time::timeout_at(deadline, stream.peek(&mut seen)).await else {
             return false;
@@ -540,6 +549,75 @@ pub(crate) async fn dial(
     })
 }
 
+/// `GET /v1/page/ws` (`page.rs`): the push socket of the page. Its place and its
+/// address's budgets are taken before the upgrade, as every socket's; whose it is
+/// comes with the first message, a one-use ticket, for which it waits as long as
+/// the ranked relay waits for its own. A ticket that opens nothing closes it.
+pub(crate) fn dial_page(
+    identity: Arc<IdentityService>,
+    from: Option<Client>,
+    request: Request,
+) -> Response {
+    if request.uri().query().is_some() || request.headers().contains_key(header::AUTHORIZATION) {
+        return invalid();
+    }
+    let opening = match Opening::admit(&request, from) {
+        Ok(opening) => opening,
+        Err(refusal) => return refusal.into_response(),
+    };
+    opening.start(request, move |place, upgraded, mut stop| async move {
+        let _place = place;
+        let stopped = stop.clone();
+        let opened = tokio::select! {
+            _ = stop.changed() => return,
+            opened = open_page(&identity, from, upgraded) => opened,
+        };
+        let Some((listener, io)) = opened else {
+            return;
+        };
+        served(identity, listener, io, stopped, false).await;
+    })
+}
+
+/// The page's socket once its ticket is spent, or none.
+async fn open_page(
+    identity: &IdentityService,
+    from: Option<Client>,
+    upgraded: hyper::upgrade::OnUpgrade,
+) -> Option<(Listener, TokioIo<hyper::upgrade::Upgraded>)> {
+    let mut io = TokioIo::new(
+        tokio::time::timeout(UPGRADE_TIME, upgraded)
+            .await
+            .ok()?
+            .ok()?,
+    );
+    let digits = tokio::time::timeout(
+        super::ranked_socket::AUTH_TIME,
+        super::ranked_socket::first_ticket(&mut io),
+    )
+    .await
+    .ok()?
+    .ok()?;
+    let ticket = Token::from_hex(std::str::from_utf8(&digits[..]).ok()?).ok()?;
+    match identity.listen_page(&ticket, from.map(Place::from)).await {
+        Ok(listener) => Some((listener, io)),
+        Err(error) => {
+            // Said on the socket, since the upgrade was already answered: a
+            // ticket that opens nothing, or not now.
+            let code = match error {
+                Error::Busy | Error::Unavailable => Code::INTERNAL,
+                _ => Code::POLICY,
+            };
+            let _ = tokio::time::timeout(WRITE_TIME, async {
+                io.write_all(&frame::close(code)).await?;
+                io.shutdown().await
+            })
+            .await;
+            None
+        }
+    }
+}
+
 /// WebSocket routes share the same listener and address budgets.
 pub(super) struct Opening {
     upgrades: Upgrades,
@@ -623,7 +701,18 @@ async fn serve_with<P: PushPeer>(
     let Ok(Ok(upgraded)) = tokio::time::timeout(UPGRADE_TIME, upgraded).await else {
         return;
     };
-    let (reader, writer) = tokio::io::split(TokioIo::new(upgraded));
+    served(peer, listener, TokioIo::new(upgraded), stop, structured).await;
+}
+
+/// An admitted socket's frames, to its end.
+async fn served<P: PushPeer>(
+    peer: Arc<P>,
+    listener: Listener,
+    io: TokioIo<hyper::upgrade::Upgraded>,
+    stop: watch::Receiver<bool>,
+    structured: bool,
+) {
+    let (reader, writer) = tokio::io::split(io);
     let account = Served { peer, listener };
     if structured {
         Socket::new_browser(account, reader, writer, stop, Times::SERVED)

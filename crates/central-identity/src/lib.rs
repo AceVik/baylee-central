@@ -71,6 +71,8 @@ pub use live::{
 };
 mod objects;
 mod owner;
+mod page;
+pub use page::page_operation;
 mod pairing;
 mod password;
 mod pictures;
@@ -130,6 +132,8 @@ enum Surface {
     Native,
     /// The website's `/api/v1`: cookie sessions, [`browser_operation`] only.
     Browser,
+    /// Baylee's own page at `/v1/page`: page sessions, [`page_operation`] only.
+    Page,
 }
 
 impl Surface {
@@ -139,7 +143,36 @@ impl Surface {
         Ok(match self {
             Self::Native => Session::Native(token),
             Self::Browser => Session::Browser(token),
+            Self::Page => Session::Page(token),
         })
+    }
+}
+
+/// A client a person plays with, for what the installed one and Baylee's own
+/// page both do on routes of their own: the ranked relay and a picture's
+/// upload.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Client {
+    /// The installed client.
+    Installed,
+    /// The page (`page.rs`).
+    Page,
+}
+
+impl Client {
+    const fn surface(self) -> Surface {
+        match self {
+            Self::Installed => Surface::Native,
+            Self::Page => Surface::Page,
+        }
+    }
+
+    /// The bearer as this client's session.
+    const fn session(self, bearer: &Token) -> Session<'_> {
+        match self {
+            Self::Installed => Session::Native(bearer),
+            Self::Page => Session::Page(bearer),
+        }
     }
 }
 
@@ -234,6 +267,10 @@ pub fn browser_operation(request: &Request) -> bool {
         | Request::WebPlayServed {}
         | Request::WebPlayTarget { .. }
         | Request::WebPlayApprove { .. }
+        | Request::PageServed {}
+        | Request::PageStart { .. }
+        | Request::PageApprove { .. }
+        | Request::PageCancel { .. }
         // Central's terms, and those of a gateway a browser may be sent to
         // (`terms.rs` asks the registry).
         | Request::AcceptTerms { .. }
@@ -290,6 +327,10 @@ pub fn browser_operation(request: &Request) -> bool {
         | Request::WebPlayRedeem { .. }
         | Request::WebPlayRefresh { .. }
         | Request::WebPlayEnd { .. }
+        // the page's, on its own listener, and the Tower service's
+        | Request::PageRedeem { .. }
+        | Request::SocketTicket { .. }
+        | Request::TowerSocket {}
         // what a native client is doing, heard only with its push socket
         | Request::ReportPresence { .. } => false,
     }
@@ -328,6 +369,10 @@ fn browser_only(request: &Request) -> bool {
             | Request::WebPlayServed {}
             | Request::WebPlayTarget { .. }
             | Request::WebPlayApprove { .. }
+            | Request::PageServed {}
+            | Request::PageStart { .. }
+            | Request::PageApprove { .. }
+            | Request::PageCancel { .. }
             // its own picture is an account's on either listener; the
             // reports it filed are in the website's download
             | Request::Picture {
@@ -380,6 +425,9 @@ fn uses_session(request: &Request) -> bool {
             | Request::PairCancel { .. }
             | Request::WebPlayTarget { .. }
             | Request::WebPlayApprove { .. }
+            | Request::PageStart { .. }
+            | Request::PageApprove { .. }
+            | Request::PageCancel { .. }
             | Request::Email { .. }
             | Request::Picture { .. }
     )
@@ -419,6 +467,8 @@ fn signed_in(
             refresh,
             clear_cookies: false,
         },
+        // No password is proven to the page's listener (`page.rs`).
+        Surface::Page => return Err(Error::Rejected),
     })
 }
 
@@ -469,6 +519,8 @@ pub struct IdentityService {
     funding: funding::Funding,
     /// The push sockets open now and what each is to tell (`live.rs`).
     live: Arc<live::Live>,
+    /// The origin of Baylee's own page (`page.rs`); nothing of it without one.
+    page: Option<String>,
     /// What answers the assistant (`assistant.rs`); nothing without one.
     assistant: Arc<dyn assistant::Desk>,
     switches: Switches,
@@ -538,6 +590,7 @@ impl IdentityService {
             pictures: pictures::Pictures::default(),
             funding: funding::Funding::default(),
             live: Arc::default(),
+            page: None,
             assistant: Arc::new(assistant::Absent),
             switches: Switches::default(),
         })
@@ -794,6 +847,7 @@ impl IdentityService {
                 (issued, Some(refresh))
             }
             Surface::Native => (self.store.issue_session(&credential, &token).await?, None),
+            Surface::Page => return Err(Error::Rejected),
         };
         // Only now is the place the account's own: an attempt begun before
         // a password change proves the old one, and the store refused it.
@@ -835,6 +889,24 @@ impl IdentityService {
             .await
     }
 
+    /// [`Self::handle_from`] for the installed client and
+    /// [`Self::handle_page`] for the page.
+    ///
+    /// # Errors
+    /// Returns generic authorization, capacity, conflict or availability errors only.
+    pub async fn handle_client(
+        &self,
+        client: Client,
+        request: Request,
+        presented: Option<&Presented>,
+        place: Option<Place>,
+    ) -> Result<Response, Error> {
+        match client {
+            Client::Installed => self.handle_from(request, presented, place).await,
+            Client::Page => self.handle_page(request, presented, place).await,
+        }
+    }
+
     /// [`Self::handle_from`] with what the native listener saw of the request
     /// ([`Seen`]): only its country, which a password sign-in counts
     /// (`docs/administration.md` §"Countries").
@@ -847,6 +919,21 @@ impl IdentityService {
         presented: Option<&Presented>,
         place: Option<Place>,
         seen: Seen,
+    ) -> Result<Response, Error> {
+        self.handle_on(request, presented, place, seen, Surface::Native)
+            .await
+    }
+
+    /// A client's request, the installed one's or the page's: everything but
+    /// what each of the two may ask and which sessions its bearer finds is the
+    /// same for both.
+    async fn handle_on(
+        &self,
+        request: Request,
+        presented: Option<&Presented>,
+        place: Option<Place>,
+        seen: Seen,
+        surface: Surface,
     ) -> Result<Response, Error> {
         // Before any budget, session or terms, as a body that does not decode.
         if !self.switches.table_decks && ranked::table_decks(&request) {
@@ -871,9 +958,7 @@ impl IdentityService {
             .lock()
             .map_err(|_| Error::Unavailable)?
             .request(&request, bearer, place, Instant::now())?;
-        let reply = self
-            .dispatch(request, bearer, Surface::Native, seen, place)
-            .await;
+        let reply = self.dispatch(request, bearer, surface, seen, place).await;
         self.answered(told.as_ref(), bearer, &reply).await;
         Ok(reply?.response)
     }

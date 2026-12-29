@@ -65,6 +65,17 @@ async fn web_play() {
 }
 
 #[tokio::test]
+#[ignore = "requires the owned PostgreSQL container from `cargo xtask postgres --page-only`"]
+async fn page_sign_in() {
+    let operator = connect_dev(config("central_migrator", "CENTRAL_TEST_MIGRATOR_PASSWORD"))
+        .await
+        .unwrap();
+    central_migration::apply(&operator).await.unwrap();
+    support::page(&operator).await;
+    operator.close().await.unwrap();
+}
+
+#[tokio::test]
 #[ignore = "requires the owned PostgreSQL container from `cargo xtask postgres --tower-only`"]
 async fn tower_authority() {
     let operator = connect_dev(config("central_migrator", "CENTRAL_TEST_MIGRATOR_PASSWORD"))
@@ -217,7 +228,7 @@ async fn verify_migrations(operator: &sea_orm::DatabaseConnection) {
             "SELECT count(*)::bigint AS value FROM seaql_migrations"
         )
         .await,
-        80
+        81
     );
 
     history_as_sea_orm_left_it(operator).await;
@@ -353,9 +364,22 @@ async fn history_as_sea_orm_left_it(operator: &sea_orm::DatabaseConnection) {
     // The history has the shape sea-orm-migration 2.0.4 gave it, so a database
     // that crate migrated is read by this runner as it was written.
     assert_seaql_table_shape(operator).await;
+    undo_page_sign_in(operator).await;
     revert_to_pre_presence(operator).await;
     central_migration::apply(operator).await.unwrap();
     assert_reapplied_suffix(operator).await;
+}
+
+/// 000084's three tables. Its two checks on `sessions` replace the ones it finds,
+/// so they are put on again over themselves.
+async fn undo_page_sign_in(operator: &sea_orm::DatabaseConnection) {
+    operator
+        .execute_unprepared(
+            "DROP TABLE central_identity.page_codes, central_identity.socket_tickets,
+                        central_identity.ranked_page_tickets",
+        )
+        .await
+        .unwrap();
 }
 
 async fn revert_to_pre_presence(operator: &sea_orm::DatabaseConnection) {
@@ -472,7 +496,7 @@ async fn assert_reapplied_suffix(operator: &sea_orm::DatabaseConnection) {
             "SELECT count(*)::bigint AS value FROM public.seaql_migrations"
         )
         .await,
-        80
+        81
     );
     assert_eq!(
         scalar(

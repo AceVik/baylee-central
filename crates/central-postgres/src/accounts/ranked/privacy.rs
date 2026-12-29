@@ -1,6 +1,7 @@
 //! Consent is private to the account authority. A verified operator sees only
 //! two disposable identifiers for its own match, never a Central account record.
 use super::{Error, api, column, replication, statement, unavailable, uuid};
+use crate::accounts::sessions::PLAYS;
 use api::replica as rpc;
 use central_api::terms::TermsVersion;
 use sea_orm::{ConnectionTrait, DatabaseTransaction, QueryResult, prelude::Uuid};
@@ -203,7 +204,7 @@ pub(super) async fn presented(
     proof: &api::SeatProof,
 ) -> Result<(), Error> {
     db.query_one_raw(statement(
-        "SELECT 1 FROM central_identity.gateway_sids k
+        &format!("SELECT 1 FROM central_identity.gateway_sids k
          JOIN central_identity.gateways g ON g.origin=k.stream
          JOIN central_identity.sessions s ON s.digest=k.session_digest
          JOIN central_identity.accounts a ON a.id=s.account_id AND a.credential_revision=s.credential_revision
@@ -211,7 +212,7 @@ pub(super) async fn presented(
          WHERE k.sid=$1 AND k.purpose='ranked' AND k.ranked_match=$2 AND g.id=$3 AND s.account_id=$4
            AND k.ranked_generation IS NOT DISTINCT FROM r.generation
            AND k.ranked_proof_until>clock_timestamp() AND s.expires_at>clock_timestamp()
-           AND s.kind='native' AND a.restored",
+           AND {PLAYS} AND a.restored"),
         vec![proof.as_bytes().to_vec().into(),id.into(),host.into(),account.into()],
     )).await.map_err(unavailable)?.ok_or(Error::Rejected)?;
     Ok(())

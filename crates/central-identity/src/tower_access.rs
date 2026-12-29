@@ -1,5 +1,5 @@
 //! Narrow identity delegation; the Tower's economy and execution live in Baylee.
-use super::{Error, IdentityService, Response, Token};
+use super::{Error, IdentityService, Response, Surface, Token};
 
 impl IdentityService {
     /// Configure the sole trusted Tower destination, independent of gateway registration.
@@ -17,9 +17,13 @@ impl IdentityService {
         Ok(self)
     }
 
-    pub(super) async fn tower_token(&self, bearer: Option<&Token>) -> Result<Response, Error> {
+    pub(super) async fn tower_token(
+        &self,
+        bearer: Option<&Token>,
+        surface: Surface,
+    ) -> Result<Response, Error> {
         let origin = self.tower_origin.as_deref().ok_or(Error::Unavailable)?;
-        let session = bearer.ok_or(Error::Rejected)?;
+        let session = surface.session(bearer)?;
         let token = Token::generate()?;
         let expires_at = self
             .store

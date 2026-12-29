@@ -2,7 +2,7 @@
 //! ambient headers or Central credential enter the upstream HTTP or socket handshake.
 use crate::mcp::{HandoffEvent, Telemetry};
 use central_api::{
-    Error, Token,
+    Error, SignedToken, Token,
     ranked::{
         self, Id,
         replica::{
@@ -12,7 +12,7 @@ use central_api::{
     },
     wire::{Request, Response},
 };
-use central_identity::{IdentityService, Place, Presented};
+use central_identity::{Client, IdentityService, Place, Presented};
 use std::sync::Arc;
 use tokio::sync::Semaphore;
 use zeroize::Zeroizing;
@@ -31,6 +31,7 @@ struct Route {
 
 async fn route(
     identity: &IdentityService,
+    client: Client,
     session: &Presented,
     place: Option<Place>,
     fence: Fence,
@@ -40,7 +41,10 @@ async fn route(
             request: SeatRequest::RelayRoute { fence },
         },
     };
-    match identity.handle_from(request, Some(session), place).await? {
+    match identity
+        .handle_client(client, request, Some(session), place)
+        .await?
+    {
         Response::Ranked {
             response:
                 ranked::Response::Replica {
@@ -63,6 +67,8 @@ pub(crate) struct Grant {
     /// holds a random handle, and this stays in Central's memory.
     pub(crate) runner: Option<[u8; 16]>,
     pub(crate) model_handoff: bool,
+    /// Whose session it is: the route is asked for again as that client's.
+    client: Client,
     fence: Fence,
     // Revalidate the signed session's expiration, revocation and scoped route on each renewal.
     authorization: Zeroizing<String>,
@@ -86,6 +92,7 @@ impl Grant {
             upstream_ticket: Zeroizing::new("a".repeat(64)),
             runner,
             model_handoff: false,
+            client: Client::Installed,
             fence: Fence {
                 match_id,
                 generation: 0,
@@ -109,7 +116,7 @@ impl Grant {
         {
             return false;
         }
-        matches!(route(identity, &session, None, self.fence).await, Ok(route) if route.origin == self.origin && route.game == Some(self.game) && route.seat == self.seat)
+        matches!(route(identity, self.client, &session, None, self.fence).await, Ok(route) if route.origin == self.origin && route.game == Some(self.game) && route.seat == self.seat)
     }
 }
 
@@ -119,6 +126,29 @@ pub(crate) struct Relay {
     vault: capabilities::Vault,
     requests: Arc<Semaphore>,
     development: bool,
+    client: Client,
+}
+
+/// The player's token for the host its relay is about to be admitted at.
+async fn admission_token(
+    identity: &IdentityService,
+    client: Client,
+    session: &Presented,
+    place: Option<Place>,
+    origin: &str,
+    fence: Fence,
+) -> Result<SignedToken, Error> {
+    let request = Request::RankedToken {
+        gateway: origin.to_owned(),
+        fence,
+    };
+    match identity
+        .handle_client(client, request, Some(session), place)
+        .await?
+    {
+        Response::GatewayToken { token, .. } => Ok(token),
+        _ => Err(Error::Rejected),
+    }
 }
 
 /// Authenticate the delegated worker's audience before consuming any seat
@@ -140,6 +170,7 @@ async fn worker_call(
 /// Keep what the host says about a returning player's seat.
 async fn seat_answered(
     identity: &IdentityService,
+    client: Client,
     owner: &Token,
     match_id: Id,
     answer: &upstream::ResultBody,
@@ -149,7 +180,9 @@ async fn seat_answered(
         upstream::ResultBody::NoSeat => false,
         _ => return Ok(()),
     };
-    identity.ranked_seat_answered(owner, match_id, seated).await
+    identity
+        .ranked_seat_answered(client, owner, match_id, seated)
+        .await
 }
 
 impl Relay {
@@ -169,12 +202,13 @@ impl Relay {
         Ok(identity.relay_runner(owner).await.unwrap_or(None))
     }
 
-    pub(crate) fn new(development: bool, telemetry: Telemetry) -> Self {
+    pub(crate) fn new(development: bool, telemetry: Telemetry, client: Client) -> Self {
         Self {
             telemetry,
             vault: capabilities::Vault::default(),
             requests: Arc::new(Semaphore::new(64)),
             development,
+            client,
         }
     }
 
@@ -202,21 +236,13 @@ impl Relay {
             .clone()
             .try_acquire_owned()
             .map_err(|_| Error::Busy)?;
-        let before = route(identity, session, place, fence).await?;
+        let client = self.client;
+        let before = route(identity, client, session, place, fence).await?;
         let (call, model_runner) = worker_call(identity, owner, call).await?;
         let scope = capabilities::Scope::new(owner, fence, &before);
         let call = self.vault.authorize(&scope, before.game, call)?;
         let admission = if matches!(call, Call::Admit { .. }) {
-            let request = Request::RankedToken {
-                gateway: before.origin.clone(),
-                fence,
-            };
-            let Response::GatewayToken { token, .. } =
-                identity.handle_from(request, Some(session), place).await?
-            else {
-                return Err(Error::Rejected);
-            };
-            Some(token)
+            Some(admission_token(identity, client, session, place, &before.origin, fence).await?)
         } else {
             None
         };
@@ -230,7 +256,7 @@ impl Relay {
         })
         .await
         .map_err(|_| Error::Unavailable)??;
-        let after = route(identity, session, place, fence).await?;
+        let after = route(identity, client, session, place, fence).await?;
         // Registering the second deck may create the game during the request.
         if before.origin != after.origin
             || before.seat != after.seat
@@ -239,7 +265,7 @@ impl Relay {
             return Err(Error::Conflict);
         }
         if reclaims {
-            seat_answered(identity, owner, fence.match_id, &result).await?;
+            seat_answered(identity, client, owner, fence.match_id, &result).await?;
         }
         let reply = match result {
             upstream::ResultBody::Status(status) => upstream::refused(status),
@@ -267,6 +293,7 @@ impl Relay {
                     upstream_ticket: Zeroizing::new(ticket.expose().to_owned()),
                     runner,
                     model_handoff: model_runner.is_some(),
+                    client,
                     fence,
                     authorization: Zeroizing::new(authorization.to_owned()),
                 };

@@ -1,5 +1,5 @@
-//! Private campaign authority. The native session supplies the sole acting account.
-use super::{AccountStore, Error, Session, statement, uuid};
+//! Private campaign authority. The player's session supplies the sole acting account.
+use super::{AccountStore, Error, Session, sessions::PLAYS, statement, uuid};
 use central_api::advent as api;
 use sea_orm::{ConnectionTrait, DatabaseTransaction, QueryResult, TransactionTrait, prelude::Uuid};
 
@@ -28,7 +28,7 @@ impl AccountStore {
         session: Session<'_>,
         req: api::Request,
     ) -> Result<api::Response, Error> {
-        if !matches!(session, Session::Native(_)) {
+        if !matches!(session, Session::Native(_) | Session::Page(_)) {
             return Err(Error::Rejected);
         }
         let write = matches!(
@@ -148,7 +148,7 @@ async fn caller(
     };
     let row=db.query_one_raw(statement(&format!("SELECT a.id FROM central_identity.accounts a
         JOIN central_identity.sessions s ON s.account_id=a.id AND a.credential_revision=s.credential_revision
-        WHERE s.digest=$1 AND s.kind='native' AND s.expires_at>clock_timestamp() AND a.credential IS NOT NULL {locks}"),
+        WHERE s.digest=$1 AND {PLAYS} AND s.expires_at>clock_timestamp() AND a.credential IS NOT NULL {locks}"),
         vec![session.digest().to_vec().into()])).await.map_err(unavailable)?.ok_or(Error::Rejected)?;
     col(&row, "id")
 }

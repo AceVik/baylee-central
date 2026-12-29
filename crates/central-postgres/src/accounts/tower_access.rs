@@ -1,33 +1,51 @@
-//! Separate Tower credentials bound to a live native session, never gateway grants.
-use super::{AccountStore, Error, Token, profiles, statement};
+//! Separate Tower credentials bound to a live session a player plays with,
+//! never gateway grants.
+use super::{
+    AccountStore, Error, Session, Token, profiles,
+    sessions::{PLAY_END, PLAYS},
+    statement,
+};
 use central_api::{terms::TermsVersion, tower_access::Identity};
 use sea_orm::{ConnectionTrait, TransactionTrait, prelude::Uuid};
 
 impl AccountStore {
-    /// Retain at most two independent, short-lived Tower credentials per native session.
+    /// Retain at most two independent, short-lived Tower credentials per session.
     /// The caller supplies an operator-configured canonical origin and fresh random token.
     /// # Errors
     /// Dead/unrestored/wrong-kind session, invalid origin or persistence failure.
-    pub async fn issue_tower_access(
+    pub async fn issue_tower_access<'a>(
         &self,
-        session: &Token,
+        session: impl Into<Session<'a>>,
+        origin: &str,
+        fresh: &Token,
+    ) -> Result<i64, Error> {
+        self.issue_tower_access_to(session.into().digest(), origin, fresh)
+            .await
+    }
+
+    /// [`Self::issue_tower_access`] for a session named by its digest, which is
+    /// all that a redeemed socket ticket knows of it.
+    pub(super) async fn issue_tower_access_to(
+        &self,
+        session: [u8; 32],
         origin: &str,
         fresh: &Token,
     ) -> Result<i64, Error> {
         central_api::gateway::validate_origin(origin, false)
             .or_else(|_| central_api::gateway::validate_origin(origin, true))?;
         let tx = self.db.begin().await.map_err(|_| Error::Unavailable)?;
-        let digest = session.digest().to_vec();
+        let digest = session.to_vec();
         let row = tx
             .query_one_raw(statement(
-                "SELECT floor(extract(epoch FROM LEAST(s.expires_at,
-                 COALESCE(s.proven_at,s.created_at) + interval '12 hours',
+                &format!(
+                    "SELECT floor(extract(epoch FROM LEAST(s.expires_at, {PLAY_END},
                  pg_catalog.clock_timestamp() + interval '5 minutes')))::bigint AS expiry
              FROM central_identity.sessions s JOIN central_identity.accounts a
                  ON a.id=s.account_id AND a.credential_revision=s.credential_revision
-             WHERE s.digest=$1 AND s.kind='native' AND a.restored
+             WHERE s.digest=$1 AND {PLAYS} AND a.restored
                  AND s.expires_at > pg_catalog.clock_timestamp()
-             FOR UPDATE OF s",
+             FOR UPDATE OF s"
+                ),
                 vec![digest.clone().into()],
             ))
             .await
@@ -66,15 +84,15 @@ impl AccountStore {
         terms: Option<&TermsVersion>,
     ) -> Result<Identity, Error> {
         let row = self.db.query_one_raw(statement(
-            "SELECT a.id,a.display_name,a.tag,
+            &format!("SELECT a.id,a.display_name,a.tag,
                  floor(extract(epoch FROM t.expires_at))::bigint AS expiry,
                  ($3::text IS NULL OR EXISTS(SELECT 1 FROM central_identity.terms_acceptances v
                      WHERE v.account_id=a.id AND v.subject='central' AND v.version=$3 AND v.digest=$4)) AS accepted
              FROM central_identity.tower_access t JOIN central_identity.sessions s ON s.digest=t.session_digest
              JOIN central_identity.accounts a ON a.id=s.account_id AND a.credential_revision=s.credential_revision
              WHERE t.digest=$1 AND t.origin=$2 AND t.expires_at > pg_catalog.clock_timestamp()
-                 AND s.expires_at > pg_catalog.clock_timestamp() AND s.kind='native' AND a.restored
-                 AND COALESCE(s.proven_at,s.created_at) + interval '12 hours' > pg_catalog.clock_timestamp()",
+                 AND s.expires_at > pg_catalog.clock_timestamp() AND {PLAYS} AND a.restored
+                 AND {PLAY_END} > pg_catalog.clock_timestamp()"),
             vec![token.digest().to_vec().into(), origin.into(),
                 terms.map(|v| v.version.clone()).into(), terms.map(|v| v.digest.to_vec()).into()],
         )).await.map_err(|_| Error::Unavailable)?.ok_or(Error::Rejected)?;

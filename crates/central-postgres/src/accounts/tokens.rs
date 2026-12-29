@@ -4,13 +4,13 @@
 //! account through a live browser session of the current credential; a
 //! native bearer is no browser session here. Only digests of tokens are
 //! read or written.
-use super::{AccountStore, Error, Session, Token, statement};
+use super::{AccountStore, Error, Session, SessionOf, Token, statement};
 use central_api::{
     gateway::{GatewayActivity, GatewayMetadata, GatewayState, validate_origin},
     is_official_origin,
     owner::{
-        GatewayScopes, MAX_TOKEN_DAYS, MyGateway, SessionInfo, SessionKind, TOKENS_PER_GATEWAY,
-        TokenInfo, token_name,
+        GatewayScopes, MAX_TOKEN_DAYS, MyGateway, PageSessionInfo, SessionInfo, SessionKind,
+        TOKENS_PER_GATEWAY, TokenInfo, token_name,
     },
 };
 use sea_orm::{ConnectionTrait, QueryResult, TransactionTrait, prelude::Uuid};
@@ -114,8 +114,11 @@ pub(super) async fn owner(
 }
 
 impl AccountStore {
-    /// The live sessions of the account behind `session`, the asking one
-    /// first, each with the gateways it is signed in to now.
+    /// The installed client's and the website's live sessions of the account
+    /// behind `session`, the asking one first, each with the gateways it is
+    /// signed in to now. A page session is not in this list: clients built
+    /// before there was one read its kinds, so it has a question of its own
+    /// ([`Self::owner_page_session`]).
     ///
     /// # Errors
     /// `Rejected` without a live session; storage failure.
@@ -132,7 +135,7 @@ impl AccountStore {
                      AS gateways
                  FROM central_identity.sessions s JOIN central_identity.accounts a
                  ON a.id = s.account_id AND a.credential_revision = s.credential_revision
-                 WHERE s.account_id = $1
+                 WHERE s.account_id = $1 AND s.kind IN ('native', 'browser')
                  AND COALESCE(s.refresh_expires_at, s.expires_at) > pg_catalog.clock_timestamp()
                  AND COALESCE(s.absolute_expires_at, pg_catalog.clock_timestamp() + interval '1 second') > pg_catalog.clock_timestamp()
                  ORDER BY current DESC, s.kind LIMIT 4",
@@ -171,20 +174,68 @@ impl AccountStore {
             .collect()
     }
 
-    /// End the account's other session: asked by the website the client's,
-    /// and with it its tokens at gateways, and asked by the client the
-    /// website's, with its refresh token. Nothing when there is none. Returns
+    /// The account's page session, if one is live.
+    ///
+    /// # Errors
+    /// `Rejected` without a live session; storage failure.
+    pub async fn owner_page_session(
+        &self,
+        session: Session<'_>,
+    ) -> Result<Option<PageSessionInfo>, Error> {
+        let tx = self.db.begin().await.map_err(|_| Error::Unavailable)?;
+        let (account, _) = owner(&tx, session, false).await?;
+        let row = tx
+            .query_one_raw(statement(
+                "SELECT s.digest = $2 AS current,
+                     floor(extract(epoch FROM s.proven_at))::bigint AS signed_in_at,
+                     floor(extract(epoch FROM s.expires_at))::bigint AS expires_at,
+                     floor(extract(epoch FROM s.absolute_expires_at))::bigint AS ends_at
+                 FROM central_identity.sessions s JOIN central_identity.accounts a
+                 ON a.id = s.account_id AND a.credential_revision = s.credential_revision
+                 WHERE s.account_id = $1 AND s.kind = 'page'
+                 AND s.expires_at > pg_catalog.clock_timestamp()",
+                vec![account.into(), session.digest().to_vec().into()],
+            ))
+            .await
+            .map_err(|_| Error::Unavailable)?;
+        tx.commit().await.map_err(|_| Error::Unavailable)?;
+        row.map(|row| {
+            let at = |column| {
+                row.try_get::<i64>("", column)
+                    .map_err(|_| Error::Unavailable)
+            };
+            Ok(PageSessionInfo {
+                current: row.try_get("", "current").map_err(|_| Error::Unavailable)?,
+                signed_in_at: at("signed_in_at")?,
+                expires_at: at("expires_at")?,
+                ends_at: at("ends_at")?,
+            })
+        })
+        .transpose()
+    }
+
+    /// End the account's session of another kind than the asking one's: an
+    /// installed client's or a page's with its tokens at gateways, the
+    /// website's with its refresh token. Nothing when there is none. Returns
     /// the account, whose push sockets check their session again
     /// (`docs/push-socket.md`).
     ///
     /// # Errors
-    /// `Rejected` without a live session; storage failure.
-    pub async fn end_other_session(&self, session: Session<'_>) -> Result<[u8; 16], Error> {
+    /// `Rejected` without a live session, and for the asking session's own
+    /// kind, which a sign-out ends; storage failure.
+    pub async fn end_session_of(
+        &self,
+        session: Session<'_>,
+        of: SessionOf,
+    ) -> Result<[u8; 16], Error> {
+        if of == session.of() {
+            return Err(Error::Rejected);
+        }
         let tx = self.db.begin().await.map_err(|_| Error::Unavailable)?;
         let (account, _) = owner(&tx, session, true).await?;
         tx.execute_raw(statement(
-            "DELETE FROM central_identity.sessions WHERE account_id = $1 AND kind <> $2",
-            vec![account.into(), session.kind().into()],
+            "DELETE FROM central_identity.sessions WHERE account_id = $1 AND kind = $2",
+            vec![account.into(), of.as_str().into()],
         ))
         .await
         .map_err(|_| Error::Unavailable)?;

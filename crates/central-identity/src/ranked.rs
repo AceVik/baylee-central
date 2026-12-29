@@ -1,5 +1,5 @@
 //! Public ladders, session-owned matchmaking and verified host operations.
-use super::{Error, IdentityService, Response, Surface, Token};
+use super::{Client, Error, IdentityService, Response, Surface, Token};
 use central_api::{
     ranked::{HostRequest, Id, Request, replica::SeatRequest},
     wire,
@@ -46,12 +46,13 @@ impl IdentityService {
     /// Storage failure.
     pub async fn ranked_seat_answered(
         &self,
+        client: Client,
         session: &Token,
         match_id: Id,
         seated: bool,
     ) -> Result<(), Error> {
         self.store
-            .ranked_seat_answered(session, match_id, seated)
+            .ranked_seat_answered(client.session(session), match_id, seated)
             .await
     }
 

@@ -14,7 +14,7 @@ use central_crypto::jwt::{
     GATEWAY_TOKEN_SECONDS, GatewayClaims, KeySet, Kind, OrderClaim, PublicKey, Purpose,
     REVOCATION_SECONDS, RevocationClaims, SigningKey, TermsClaim,
 };
-use central_postgres::{GatewayActGrant, GatewayGrant};
+use central_postgres::{GatewayActGrant, GatewayGrant, Session};
 use std::{
     fmt::Write as _,
     time::{Instant, SystemTime, UNIX_EPOCH},
@@ -97,6 +97,8 @@ pub const fn credential_operation(request: &Request) -> bool {
         | Request::WebPlayRedeem { .. }
         | Request::WebPlayRefresh { .. }
         | Request::WebPlayEnd { .. }
+        // the Tower service shows the page's ticket, never the page's session
+        | Request::TowerSocket {}
         | Request::LegacyReserve { .. }
         | Request::LegacyInvalidate { .. }
         | Request::LegacyClose { .. }
@@ -194,7 +196,13 @@ pub const fn credential_operation(request: &Request) -> bool {
         | Request::WebPlayApprove { .. }
         | Request::PairClaim { .. }
         | Request::PairPoll { .. }
-        | Request::PairRedeem { .. } => false,
+        | Request::PairRedeem { .. }
+        | Request::PageServed {}
+        | Request::PageStart { .. }
+        | Request::PageApprove { .. }
+        | Request::PageCancel { .. }
+        | Request::PageRedeem { .. }
+        | Request::SocketTicket { .. } => false,
     }
 }
 
@@ -470,9 +478,8 @@ impl IdentityService {
         gateway: &str,
         purpose: GatewayPurpose,
         fence: Option<central_api::ranked::replica::Fence>,
-        bearer: Option<&Token>,
+        session: Session<'_>,
     ) -> Result<Response, Error> {
-        let session = bearer.ok_or(Error::Rejected)?;
         let official = self.is_official(gateway);
         let own = [gateway.to_owned()];
         let set: &[String] = if official { &self.official } else { &own };

@@ -32,6 +32,7 @@ mod mcp_account;
 mod migration;
 mod notifications;
 mod objects;
+mod page;
 mod pairing;
 mod password;
 mod pictures;
@@ -150,6 +151,23 @@ pub(crate) async fn web_play_only(operator: &DatabaseConnection) {
     store.close().await.unwrap();
 }
 
+/// The two ways to play in a browser: at a gateway, and in Baylee's own page.
+async fn browsers(store: &AccountStore, operator: &DatabaseConnection, keys: &ServerKeys) {
+    web_play::run(store, operator, keys).await;
+    page::run(store, operator, keys).await;
+}
+
+/// Signing in from Baylee's own page alone, over the deployed grants.
+pub(crate) async fn page_only(operator: &DatabaseConnection) {
+    grant(operator).await;
+    let store =
+        AccountStore::connect_dev(config("central_runtime", "CENTRAL_TEST_RUNTIME_PASSWORD"))
+            .await
+            .unwrap();
+    page::run(&store, operator, &ServerKeys::generate()).await;
+    store.close().await.unwrap();
+}
+
 pub(crate) async fn tower_only(operator: &DatabaseConnection) {
     grant(operator).await;
     let store =
@@ -257,7 +275,7 @@ pub(crate) async fn run(operator: &DatabaseConnection) {
     deletion::run(&store, operator, &keys).await;
     erasure::run(&store, operator, &keys).await;
     pairing::run(&store, operator, &keys).await;
-    web_play::run(&store, operator, &keys).await;
+    browsers(&store, operator, &keys).await;
     reports::run(&store, operator, &keys).await;
     chat::run(&store, operator, &keys).await;
     social::run(&store, operator, &keys).await;

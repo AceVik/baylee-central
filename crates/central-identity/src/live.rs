@@ -20,6 +20,7 @@ use central_api::{
     presence::{Activity, Choice, Shown, Table},
     social::{ContactAction, MAX_CONTACTS},
 };
+use central_postgres::Session;
 use std::{
     collections::{BTreeMap, BTreeSet, VecDeque},
     sync::{
@@ -1263,9 +1264,34 @@ impl super::IdentityService {
         };
         self.answered(told.as_ref(), Some(token), &answer).await;
         let status = status?;
+        self.listen_as(session, status, structured, (ends, settled))
+            .await
+    }
+
+    /// Admit the push socket of the page session a spent ticket names
+    /// ([`super::IdentityService::listen_page`]).
+    pub(super) async fn listen_ticketed(&self, session: [u8; 32]) -> Result<Listener, Error> {
+        self.live.dial(session, Instant::now())?;
+        let counted = (self.live.ends(), self.live.settled());
+        let session = Session::PageOf(&session);
+        let status = self.store.session_status(session).await?;
+        self.listen_as(session, status, false, counted).await
+    }
+
+    /// The socket of a session that stood just now: its terms, its account's
+    /// limits and its friends. `counted` is what [`Live::ends`] and
+    /// [`Live::settled`] said before `status` was read.
+    async fn listen_as(
+        &self,
+        session: Session<'_>,
+        status: central_postgres::Status,
+        structured: bool,
+        (ends, settled): (u64, u64),
+    ) -> Result<Listener, Error> {
+        let digest = session.digest();
         // No AI account holds a push socket: its runner polls, and an AI has no
         // friends, presence or news to be told (`docs/ai-players.md` §2).
-        self.require_terms(Some(token), surface, true).await?;
+        self.require_terms_of(session, true).await?;
         let account = status.identity.account;
         let (listener, reading) = self
             .live
@@ -1383,12 +1409,12 @@ impl super::IdentityService {
         bearer: Option<&super::Token>,
         surface: super::Surface,
     ) -> Result<central_api::wire::Response, Error> {
-        if surface != super::Surface::Native {
+        if surface == super::Surface::Browser {
             return Err(Error::Rejected);
         }
-        let token = bearer.ok_or(Error::Rejected)?;
+        let session = surface.session(bearer)?;
         self.live
-            .report(token.digest(), activity, idle, table, Instant::now());
+            .report(session.digest(), activity, idle, table, Instant::now());
         Ok(central_api::wire::Response::Done)
     }
 

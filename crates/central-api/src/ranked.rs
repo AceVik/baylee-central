@@ -519,6 +519,33 @@ pub enum Request {
         /// The operation.
         request: ai::Request,
     },
+    /// Whether another client of this account has its one place in the queue
+    /// or the match (`docs/ranked.md` §"One place, two clients"). Asked after a
+    /// `Conflict` on [`Request::Join`]. A question of its own: a client built
+    /// before it sees [`QueueState::Idle`] and the `Conflict` as before.
+    Elsewhere,
+}
+
+/// A client a person plays ranked with.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Client {
+    /// The installed one.
+    Installed,
+    /// Baylee's own page in a browser.
+    Page,
+}
+
+/// The account's place, held by its other client.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Elsewhere {
+    /// The client that queued first.
+    pub client: Client,
+    /// What it queued for.
+    pub format: Format,
+    /// Whether it has a match already.
+    pub assigned: bool,
 }
 
 /// Ranked reply. Public views never contain queue or game credentials.
@@ -593,6 +620,11 @@ pub enum Response {
         /// The answer.
         response: ai::Response,
     },
+    /// Who else has this account's place ([`Request::Elsewhere`]).
+    Elsewhere {
+        /// None when no other client has it: this one may join.
+        held: Option<Elsewhere>,
+    },
 }
 
 impl QueueState {
@@ -624,6 +656,7 @@ impl Response {
             | Self::Seasons { .. }
             | Self::BoardPictures { .. }
             | Self::Export { .. }
+            | Self::Elsewhere { .. }
             | Self::Ai { .. } => {}
         }
     }

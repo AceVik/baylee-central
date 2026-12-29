@@ -52,7 +52,7 @@ async fn claim(table: &Table<'_>, work: &r::Work, leader: &Node, seats: [&Token;
         let capability = table
             .store
             .gateway_grant_scoped(
-                seat,
+                *seat,
                 &[leader.origin],
                 true,
                 central_api::wire::GatewayPurpose::Ranked,
@@ -70,7 +70,7 @@ async fn claim(table: &Table<'_>, work: &r::Work, leader: &Node, seats: [&Token;
             table
                 .store
                 .gateway_grant_scoped(
-                    seat,
+                    *seat,
                     &[leader.origin],
                     true,
                     central_api::wire::GatewayPurpose::Ranked,

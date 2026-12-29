@@ -2,15 +2,44 @@ use super::{AccountStore, Credential, Error, Token, number, statement, uuid, val
 use sea_orm::{ConnectionTrait, TransactionTrait};
 
 /// A session token and the surface it belongs to. An account holds at most one
-/// session of each kind. A browser session is stored under a digest in its own
-/// domain, so a cookie value presented as a native bearer finds no session, and
-/// a native bearer is no browser session. A plain `&Token` is a native session.
+/// session of each kind. A browser session and a page session are each stored
+/// under a digest in a domain of their own, so a cookie value presented as a
+/// native bearer finds no session, a native bearer is no browser session, and a
+/// page's bearer is neither. A plain `&Token` is a native session: a statement
+/// that is not told of a page session finds none.
 #[derive(Clone, Copy)]
 pub enum Session<'a> {
     /// The native client's bearer on `/v1/native`.
     Native(&'a Token),
     /// The website's `__Host-` cookie on the browser listener.
     Browser(&'a Token),
+    /// The bearer of Baylee's own page on its listener (`docs/page-sign-in.md`).
+    Page(&'a Token),
+    /// The page session of this digest, which a spent socket ticket named
+    /// ([`AccountStore::redeem_socket_ticket`]). It opens the push socket and
+    /// asks for nothing.
+    PageOf(&'a [u8; 32]),
+}
+
+/// A kind of session, without a token of it.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Kind {
+    /// The installed client's.
+    Native,
+    /// The website's.
+    Browser,
+    /// The page's.
+    Page,
+}
+
+impl Kind {
+    pub(super) const fn as_str(self) -> &'static str {
+        match self {
+            Self::Native => "native",
+            Self::Browser => "browser",
+            Self::Page => "page",
+        }
+    }
 }
 
 impl<'a> From<&'a Token> for Session<'a> {
@@ -19,34 +48,54 @@ impl<'a> From<&'a Token> for Session<'a> {
     }
 }
 
+/// The kinds of session a player plays with: the installed client's and the
+/// page's. A statement over the session `s` names them where both may do what it
+/// is for; one that says `kind = 'native'` is the installed client's alone.
+pub(super) const PLAYS: &str = "s.kind IN ('native', 'page')";
+
+/// The end of such a session `s` that no renewal moves. A page session carries
+/// its own; the table keeps the column empty for an installed client's.
+pub(super) const PLAY_END: &str = "COALESCE(s.absolute_expires_at,
+     COALESCE(s.proven_at, s.created_at) + interval '12 hours')";
+
 impl Session<'_> {
     /// Prefix of a browser session's digest input. With it the input is longer
     /// than any token, so no bearer hashes to a browser session's digest.
     const BROWSER_DOMAIN: &'static [u8] = b"baylee-central/browser-session/v1\0";
+    /// Prefix of a page session's digest input, for the same reason.
+    const PAGE_DOMAIN: &'static [u8] = b"baylee-central/page-session/v1\0";
     /// Domain separator for rotating browser refresh tokens stored beside the
     /// access session digest.
     const REFRESH_DOMAIN: &'static [u8] = b"baylee-central/browser-refresh/v1\0";
 
-    pub(super) const fn kind(self) -> &'static str {
+    pub(super) const fn of(self) -> Kind {
         match self {
-            Self::Native(_) => "native",
-            Self::Browser(_) => "browser",
+            Self::Native(_) => Kind::Native,
+            Self::Browser(_) => Kind::Browser,
+            Self::Page(_) | Self::PageOf(_) => Kind::Page,
         }
     }
 
+    pub(super) const fn kind(self) -> &'static str {
+        self.of().as_str()
+    }
+
     /// The digest the session is stored under (`token.digest()` for native,
-    /// domain-separated SHA-256 for browser).
+    /// domain-separated SHA-256 for browser and page).
     #[must_use]
     pub fn digest(self) -> [u8; 32] {
         use sha2::{Digest, Sha256};
-        match self {
-            Self::Native(token) => token.digest(),
-            Self::Browser(token) => Sha256::new()
-                .chain_update(Self::BROWSER_DOMAIN)
-                .chain_update(token.to_secret_bytes().as_slice())
-                .finalize()
-                .into(),
-        }
+        let (domain, token) = match self {
+            Self::Native(token) => return token.digest(),
+            Self::Browser(token) => (Self::BROWSER_DOMAIN, token),
+            Self::Page(token) => (Self::PAGE_DOMAIN, token),
+            Self::PageOf(digest) => return *digest,
+        };
+        Sha256::new()
+            .chain_update(domain)
+            .chain_update(token.to_secret_bytes().as_slice())
+            .finalize()
+            .into()
     }
 
     /// The digest of a sliding browser refresh token.
@@ -102,7 +151,9 @@ impl AccountStore {
     /// without one and the next one tries again.
     ///
     /// # Errors
-    /// Rejects stale credentials or database failure without revoking the current session.
+    /// Rejects stale credentials or database failure without revoking the current
+    /// session, and a page session, which only a redeemed code gives
+    /// ([`Self::redeem_page_code`]).
     pub async fn issue_session<'a>(
         &self,
         credential: &Credential,
@@ -152,6 +203,9 @@ impl AccountStore {
         previous_browser: Option<&Token>,
         refresh: Option<&Token>,
     ) -> Result<Issued, Error> {
+        if session.of() == Kind::Page {
+            return Err(Error::Rejected);
+        }
         let transaction = self.db.begin().await.map_err(|_| Error::Unavailable)?;
         let row = transaction.query_one_raw(statement(
             &format!("SELECT wrapped_master, username_key, source = 'registered' AND tag IS NULL AS untagged
@@ -255,7 +309,11 @@ impl AccountStore {
     ///
     /// # Errors
     /// Expired/revoked sessions are rejected, never treated as empty accounts.
-    pub async fn document(&self, session: &Token) -> Result<(u64, Vec<u8>), Error> {
+    pub async fn document<'a>(
+        &self,
+        session: impl Into<Session<'a>>,
+    ) -> Result<(u64, Vec<u8>), Error> {
+        let session = session.into();
         let row = self.db.query_one_raw(statement(
             "SELECT a.document_revision, a.document FROM central_identity.accounts a
              JOIN central_identity.sessions s ON s.account_id = a.id AND s.credential_revision = a.credential_revision
@@ -276,12 +334,13 @@ impl AccountStore {
     ///
     /// # Errors
     /// Rejects invalid sessions, malformed size, stale revision or unavailable storage.
-    pub async fn write_document(
+    pub async fn write_document<'a>(
         &self,
-        session: &Token,
+        session: impl Into<Session<'a>>,
         expected: u64,
         document: &[u8],
     ) -> Result<(), Error> {
+        let session = session.into();
         validate_document(document)?;
         let expected = number(expected)?;
         if expected < 1 || expected == i64::MAX {
@@ -305,7 +364,12 @@ impl AccountStore {
     ///
     /// # Errors
     /// Rejects invalid sessions, a changed revision or database failure.
-    pub async fn confirm_restore(&self, session: &Token, revision: u64) -> Result<(), Error> {
+    pub async fn confirm_restore<'a>(
+        &self,
+        session: impl Into<Session<'a>>,
+        revision: u64,
+    ) -> Result<(), Error> {
+        let session = session.into();
         let tx = self.db.begin().await.map_err(|_| Error::Unavailable)?;
         super::objects::locked_owner(&tx, session, false).await?;
         let result = tx.execute_raw(statement(
@@ -323,7 +387,8 @@ impl AccountStore {
     /// Renew a live session: it expires 30 minutes from now, never later than
     /// 12 hours after the password sign-in that issued it. An expiry
     /// only moves forward: each renewal is later than the one before, up to the
-    /// cap. Returns the new absolute Unix-seconds expiry.
+    /// cap. A page session has its own idle time ([`super::page::IDLE_MINUTES`])
+    /// and carries its end. Returns the new absolute Unix-seconds expiry.
     ///
     /// # Errors
     /// Rejects an expired, replaced or revoked session (also after a credential
@@ -339,6 +404,9 @@ impl AccountStore {
                      pg_catalog.clock_timestamp()
                          + CASE WHEN s.refresh_digest IS NOT NULL THEN interval '15 minutes' ELSE interval '30 minutes' END,
                      COALESCE(s.absolute_expires_at, s.created_at + interval '30 days'))
+                 WHEN s.kind = 'page' THEN LEAST(
+                     pg_catalog.clock_timestamp() + pg_catalog.make_interval(mins => $3),
+                     s.absolute_expires_at)
                  ELSE LEAST(
                      pg_catalog.clock_timestamp() + interval '30 minutes',
                      COALESCE(s.proven_at, s.created_at) + interval '12 hours',
@@ -354,7 +422,11 @@ impl AccountStore {
                  WHERE r.id = s.runner_token AND r.revoked_at IS NULL
                  AND r.expires_at > pg_catalog.clock_timestamp()))
              RETURNING floor(extract(epoch FROM s.expires_at))::bigint AS expires_at",
-                vec![digest.into(), session.kind().into()],
+                vec![
+                    digest.into(),
+                    session.kind().into(),
+                    super::page::IDLE_MINUTES.into(),
+                ],
             ))
             .await
             .map_err(|_| Error::Unavailable)?
