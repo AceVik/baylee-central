@@ -66,6 +66,7 @@ pub(crate) use admin::Administration;
 pub(crate) use auth::{Register, SignIn};
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use authorize::Authorize;
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) use authorize_page::AuthorizePage;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use chat::Messenger;
