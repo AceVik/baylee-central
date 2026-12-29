@@ -10122,3 +10122,50 @@ website in the container, a release through the workflow, an installation on the
 production server.
 
 This pass is by the implementing agent and is not an independent audit.
+
+## The dependency upgrade of 29 December 2026
+
+The owner's order of 29.12.2026: every package to its newest release, majors
+included ([the inventory](dependency-proposal/upgrade-2026-12-29.md)).
+
+Design pass. What the upgrade touches: the runtime every server runs on
+(`tokio` 1.55.1), the library behind Web Push (`openssl` 0.10.83 on AWS-LC
+5.12.0), the browser module's glue (`wasm-bindgen` 0.2.131), the curve
+arithmetic under OPAQUE and the pairing (`curve25519-dalek` 4.1.4 and 5.1.1),
+the archive decoder (`flate2` 1.2.0) and the colour conversion of the picture
+worker (`pxfm` 0.2.5). Invariants: nothing stored, sealed, signed or sent
+changes its form; no cryptographic library is exchanged for another; no
+exception for an advisory or a duplicate becomes wider; what is linked is what
+the lock file names. The last would have broken unseen: the new `aws-lc-sys`
+links an AWS-LC it finds on the build host. The first kept `opaque-ke` at its
+newest stable release, the second `ureq` at 3.5.2.
+
+Implementation pass: `cargo update --precise` for each package and nothing
+else, one group a commit, each building; `AWS_LC_SYS_USE_SYSTEM=0`, forced, in
+`.cargo/config.toml`; the two curve versions in `crypto-scope`'s graph, which
+refuses every other one as before; three exceptions for duplicates removed, one
+added for an exact version. Cargo's own choice of an older `windows-sys` for
+two packages was put back by hand. No server code had to change.
+
+Adversarial pass, on the tree with these versions: `cargo xtask gate` (format,
+policy with its compiler probe, documentation, clippy, 2,078 tests, doc tests,
+release build), OPAQUE's and the pairing's fixed vectors and the RFC 8291
+vector of Web Push among them; `cargo xtask
+postgres` in every scope against PostgreSQL 18.7; `smoke` and the secret scan;
+`cargo xtask wasm --check` in the pinned image; and the website's 641 browser
+tests, in which the committed module runs in the page's Worker and refuses a
+stand-in's challenge (the whole flow against the server's code is tested in
+Rust, by `central-web-crypto`). On a busy machine the store
+suite once ran past its five minutes and eight browser tests past their limits;
+each passed when run again by itself, one of them with a longer limit.
+Every advisory exception was taken out and both tools run again, with fresh
+databases, on every lock file: they name the four known ones and nothing else.
+The build script's record shows AWS-LC linked statically from the package's own
+sources, on a machine whose pkg-config offers another OpenSSL. The sources of
+every moved package were compared between both versions, `pxfm`, `arrow` and
+AWS-LC itself by their notes, their size and their `unsafe` lines only.
+
+What was not done: no sign-in through a browser at a real Central
+(`e2e-real`, set up by hand), no source audit of the packages, no run on Windows or on
+Linux outside the module's container; CI covers both on the pull request.
+These passes are by the implementing agent and are not an independent audit.
