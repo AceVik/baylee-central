@@ -421,7 +421,7 @@ Central from before this request answers `Rejected`, as one does whose
 administrator the account is not: to a client both mean "nothing to show", and
 neither that its session ended.
 
-### Who sits in a ranked game (29 December 2026)
+### Who sits in a ranked game
 
 A gateway knows a pseudonym for each player of a ranked game and no name, so
 its own pages can show none. An administrator of Central who reads such a page

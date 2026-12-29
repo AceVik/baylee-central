@@ -81,6 +81,12 @@ fn every_task_and_flag_parses() {
             exercise_failure: false
         })
     );
+    assert_eq!(
+        parse(&args("docs check --kind link")),
+        Ok(Task::Docs {
+            args: args("check --kind link")
+        })
+    );
     assert_eq!(parse(&args("secrets")), Ok(Task::Secrets));
     assert_eq!(parse(&args("wasm")), Ok(Task::Wasm { check: false }));
     assert_eq!(parse(&args("wasm --check")), Ok(Task::Wasm { check: true }));
