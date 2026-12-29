@@ -20,7 +20,7 @@ gets neither. Three words are used for one thing each:
 | Step | Who can reach it | What is checked | What that stops |
 | --- | --- | --- | --- |
 | 1. The page makes its key pair, verifier and state, and sends the browser to the website with the public halves in the address's fragment and their digest in its query | Anyone can send a browser there with values of their own | Nothing yet; nothing secret is in the address, and a fragment reaches no server | An address in a log or a `Referer` gives nothing |
-| 2. The website takes the request | Anyone can open the website's address | The document came straight from the page's origin (`document.referrer`), the fragment is the one the digest in the query names, it did not come by a move within the page, and the tab holds no other request ([below](#the-request-is-the-pages)) | A request that is not the page's, or not the one the person read |
+| 2. The website takes the request | Anyone can open the website's address | The document came straight from the page's origin (`document.referrer`), the fragment is the one the digest in the query names, and it did not come by a move within the page ([below](#the-request-is-the-pages)) | A request that is not the page's, or not the one the person read |
 | 2a. The website shows who asks and what is given | The person | The origin shown and gone to is Central's configured one, never a word of the link. The page names no other origin, because it cannot | A link that claims to be another site, and an answer sent to another site |
 | 3. The person types the password on the website | Whoever knows it | OPAQUE, on `baylee.app` alone, every time, also for somebody already signed in there; the page has no request that takes a password | A page that asks for a password gets nothing Central would take, and a press on a link gives nothing by itself |
 | 4. `PageStart` | A website session (cookie) whose password was typed in the last ten minutes | Same-origin and cookie checks of the browser listener; the age of the password proof; three open codes for an account | An old or stolen website cookie starts nothing |
@@ -139,17 +139,17 @@ of it:
   as long as the document stands, since another one is a new navigation, without the
   page's origin. So a fragment that is not the one the query names is no request.
 
-Besides, a request that arrives by a move within the page, or while the tab still holds
-one from the last ten minutes, is never taken, the right one included: the website says
-that the request was changed, forgets both and offers to begin again from the page.
+Besides, a request that arrives by a move within the page is never taken, the right one
+included: the website says that the request was changed, forgets it and offers to begin
+again from the page. Going back to the page and asking again counts as the newest request,
+in the place of the one before.
 
 With that, the answer in the address of step 5 is of use to the page alone: the code
 needs the verifier and the seal the private key, and both were made in the page's Worker
 and stay there. So it stays in the address, and is taken out of it first thing.
 
 What it costs: a browser or an extension that hides where one comes from cannot sign in
-this way, and the website says so. Going back to the page without answering and asking
-again shows that message once.
+this way, and the website says so.
 
 ## What the browser keeps
 

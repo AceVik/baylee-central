@@ -13,6 +13,7 @@
 mod command;
 mod database;
 mod fail;
+mod front;
 mod http;
 mod linked;
 mod mail;
@@ -37,7 +38,7 @@ use std::process::ExitCode;
 use std::time::Duration;
 
 const USAGE: &str = "usage: central-deploy run | status | install <tag> | install --from <folder> \
-| list <tag> | list --from <folder> | retry | restore <dump> | check-cpu | check [github] | hook <file> <phase> <baylee commit>";
+| list <tag> | list --from <folder> | retry | restore <dump> | check-cpu | check [github] | front | hook <file> <phase> <baylee commit>";
 
 /// The unit the timer and the hook start.
 const UNIT: &str = "baylee-central-update.service";
@@ -66,6 +67,10 @@ fn main() -> ExitCode {
         }),
         ["check"] => check(false),
         ["check", "github"] => check(true),
+        ["front"] => front::ask().map(|()| {
+            say("what stands before the website passes on what /authorize needs");
+            ExitCode::SUCCESS
+        }),
         ["hook", _, "prepare", commit] => hook(commit),
         // Nothing of Central's happens while the gateway is switched.
         ["hook", _, "before-switch" | "after-switch", _] => Ok(ExitCode::SUCCESS),
@@ -497,6 +502,9 @@ fn check(github: bool) -> Result<ExitCode> {
     database::Database(&settings).ready()?;
     if github {
         source::newest(&settings).during("GitHub was not reached")?;
+    }
+    if let Some(told) = front::check(&settings)? {
+        eprintln!("central-deploy: {told}");
     }
     say("this installer runs here");
     Ok(ExitCode::SUCCESS)

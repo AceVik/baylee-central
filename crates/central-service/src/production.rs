@@ -75,6 +75,10 @@ impl Database {
 /// The live account service. There is no endpoint field: production is the
 /// compiled live endpoint, and its official gateway (`OFFICIAL_ORIGIN` and
 /// its aliases) is compiled in too.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is one switch of the operator's file"
+)]
 #[derive(Deserialize, Zeroize, ZeroizeOnDrop)]
 #[serde(deny_unknown_fields)]
 struct Service {
@@ -141,6 +145,11 @@ struct Service {
     /// Central then refuses its requests as one that does not know them.
     #[serde(default)]
     web_play: bool,
+    /// The official gateway's page names itself to the website, which then
+    /// asks for no other (`docs/operations.md` §"The browser's sign-in at a
+    /// gateway"); absent or false means that it need not.
+    #[serde(default)]
+    web_play_referrer: bool,
     /// Baylee's own page (`docs/operations.md` §"Baylee's own page"): its
     /// listener and the one origin it serves; absent means off, and Central
     /// then refuses the page's requests as one that does not know them.
@@ -439,6 +448,9 @@ fn scoped(
     let on = settings.ranked_table_decks;
     println!("{}", table_decks_announced(on));
     println!("{}", web_play_announced(settings.web_play));
+    if settings.web_play {
+        println!("{}", referrer_announced(settings.web_play_referrer));
+    }
     println!("{}", page_announced(settings.page.is_some()));
     println!(
         "{}",
@@ -448,6 +460,7 @@ fn scoped(
         .with_table_decks(on)
         .with_ranked_players_shown(settings.admin_ranked_players)
         .with_web_play(settings.web_play)
+        .with_web_play_referrer(settings.web_play_referrer)
         .with_page(settings.page.as_ref().map(|page| page.origin.as_str()))?
         .with_tower(settings.tower_origin.as_deref())
 }
@@ -489,6 +502,16 @@ const fn web_play_announced(on: bool) -> &'static str {
         "central: browsers may sign in at approved gateways"
     } else {
         "central: the browser's sign-in at a gateway is off; its requests are refused"
+    }
+}
+
+/// The start's line on `web_play_referrer`, which must not be on before the official
+/// gateway serves a page that names itself.
+const fn referrer_announced(on: bool) -> &'static str {
+    if on {
+        "central: the official gateway's page names itself to the website"
+    } else {
+        "central: the official gateway's page need not name itself to the website"
     }
 }
 
@@ -1315,6 +1338,22 @@ mod tests {
         }
         assert!(configured(service(r#","ranked_table_decks":true"#).as_bytes()).is_ok());
         assert_ne!(table_decks_announced(true), table_decks_announced(false));
+    }
+
+    /// As above, for the page of the official gateway.
+    #[test]
+    fn a_page_need_not_name_itself_until_the_operator_says_so() {
+        let read = |extra: &str| {
+            parse::<Service>(service(extra).as_bytes()).map(|read| read.web_play_referrer)
+        };
+        assert_eq!(read("").ok(), Some(false));
+        assert_eq!(read(r#","web_play_referrer":false"#).ok(), Some(false));
+        assert_eq!(read(r#","web_play_referrer":true"#).ok(), Some(true));
+        for odd in [r#""true""#, "null", "1"] {
+            let odd = format!(r#","web_play_referrer":{odd}"#);
+            assert!(read(&odd).is_err(), "{odd}");
+        }
+        assert_ne!(referrer_announced(true), referrer_announced(false));
     }
 
     /// As above, for what an administrator is told of a ranked game.

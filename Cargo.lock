@@ -851,6 +851,7 @@ dependencies = [
 name = "central-deploy"
 version = "0.1.0"
 dependencies = [
+ "central-api",
  "central-package",
  "serde",
  "serde_json",

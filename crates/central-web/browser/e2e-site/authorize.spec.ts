@@ -97,7 +97,7 @@ async function central(page: Page, says: Central = {}): Promise<Body[]> {
     }
   });
   // The gateway's page, and nothing else of the world.
-  await page.route(`${GATEWAY}/**`, (route) => route.fulfill({ status: 200, contentType: "text/html", body: "<!doctype html><title>Gateway</title><h1>Gateway</h1>" }));
+  await page.route(`${GATEWAY}/**`, (route) => route.fulfill({ status: 200, contentType: "text/html", headers: { "referrer-policy": "no-referrer" }, body: "<!doctype html><title>Gateway</title><h1>Gateway</h1>" }));
   return seen;
 }
 
@@ -157,10 +157,12 @@ test("the first script takes the fragment, before anything else of the page runs
   expect(await page.evaluate(() => Object.keys(localStorage).filter((key) => (localStorage.getItem(key) ?? "").includes("1f1f")))).toEqual([]);
 });
 
-test("the unprefixed address keeps the request on its way to the visitor's language", async ({ page }) => {
+test("the address gateways link answers in the visitor's language, which its address then says", async ({ page }) => {
   await central(page);
   await page.goto(`/authorize${FRAGMENT}`);
   await expect(go(page)).toBeVisible();
+  expect(page.url()).toMatch(/\/en\/authorize$/);
+  await page.goto("/authorize");
   expect(page.url()).toMatch(/\/en\/authorize$/);
 });
 
@@ -206,8 +208,7 @@ test("a press in the first 600 ms does nothing, and neither does one right after
 test("by keyboard alone, with the question read first", async ({ page }) => {
   await central(page);
   await page.goto(`/en/authorize${FRAGMENT}`);
-  const title = steps(page).getByRole("heading", { level: 2 });
-  await expect(title).toBeFocused();
+  await expect(title(page)).toBeFocused();
   await expect(go(page)).toHaveAttribute("aria-disabled", "false");
   await expect(go(page)).toHaveAccessibleDescription("The gateway never needs your password. If one of its pages asks for it, close that page.");
   await page.keyboard.press("Tab");
@@ -222,9 +223,8 @@ test("cancelling passes nothing on and forgets the request", async ({ page }) =>
   const seen = await central(page);
   await page.goto(`/en/authorize${FRAGMENT}`);
   await page.getByRole("button", { name: "Cancel" }).click();
-  const title = steps(page).getByRole("heading", { level: 2 });
-  await expect(title).toHaveText("Cancelled");
-  await expect(title).toBeFocused();
+  await expect(title(page)).toHaveText("Cancelled");
+  await expect(title(page)).toBeFocused();
   await expect(steps(page).locator("a, button")).toHaveCount(0);
   expect(await page.evaluate(() => sessionStorage.getItem("baylee-authorize"))).toBeNull();
   await page.reload();
@@ -366,6 +366,23 @@ test.describe("signing in on the way", () => {
     expect(asked(seen, "web_play_approve")).toHaveLength(1);
   });
 
+  test("the sign-in leads on to a page of this site, and brings no request to it", async ({ page }, info) => {
+    onlyDesktop(info, "no width changes it");
+    const seen = await central(page, { signedIn: false });
+    await page.route("**/assets/crypto-worker.*.js", (route) => route.fulfill({ contentType: "text/javascript", body: WORKER }));
+    await page.goto(`/en/signin?next=${encodeURIComponent(`/en/authorize${FRAGMENT}`)}`);
+    const signin = page.locator("#auth-signin");
+    await expect(page.locator("html")).toHaveAttribute("data-islands", "ready");
+    await expect(signin.getByRole("link", { name: "Create one" })).toHaveAttribute("href", "/en/register?next=%2Fen%2Fauthorize");
+    await signin.getByLabel("Sign-in name").fill("erika");
+    await signin.getByLabel("Password", { exact: true }).fill("violet lantern harbour");
+    await signin.getByRole("button", { name: "Sign in", exact: true }).click();
+    await page.waitForURL(/\/en\/authorize$/);
+    await expect(title(page)).toHaveText("Nothing to confirm");
+    expect(await page.evaluate(() => sessionStorage.getItem("baylee-authorize"))).toBeNull();
+    expect(asked(seen, "web_play_target")).toEqual([]);
+  });
+
   test("from a new account back to the question", async ({ page }) => {
     test.slow();
     await central(page, { signedIn: false });
@@ -402,22 +419,219 @@ test("a password typed eleven hours ago is asked for again", async ({ page }) =>
   expect(asked(seen, "web_play_target")).toEqual([]);
 });
 
-test("another link in the same tab begins again with its own request", async ({ page }) => {
-  const seen = await central(page);
-  await page.goto(`/en/authorize${FRAGMENT}`);
-  await expect(go(page)).toBeVisible();
-  const other = FRAGMENT.replace("gateway.example", "other.example");
-  await Promise.all([page.waitForEvent("load"), page.evaluate((hash) => { location.hash = hash; }, other)]);
-  await expect(go(page)).toBeVisible();
+const title = (page: Page) => steps(page).getByRole("heading", { level: 2 });
+const BROKEN = "This link does not work";
+/** What the page says when the browser did not come from the gateway's page. */
+const CHANGED = "The request was changed";
+/** The game's own page at a gateway, as the clients up to 0.5.4 leave it: by script, and without its name. */
+async function fromGame(page: Page, fragment = FRAGMENT, game = GATEWAY): Promise<void> {
+  await page.route(`${game}/play/`, (route) =>
+    route.fulfill({ status: 200, contentType: "text/html", headers: { "referrer-policy": "no-referrer" }, body: "<!doctype html><title>Game</title><h1>Game</h1>" }),
+  );
+  await page.goto(`${game}/play/`);
+  await leaveGame(page, fragment);
+}
+/** The same page as the clients from 0.5.5 on leave it: by a link of its own, which names it. */
+async function fromNamedGame(page: Page, fragment = FRAGMENT, game = GATEWAY): Promise<void> {
+  await page.goto(`${game}/play/`);
+  const site = test.info().project.use.baseURL ?? "";
+  await page.evaluate((address) => {
+    const link = document.createElement("a");
+    link.href = address;
+    link.referrerPolicy = "origin";
+    setTimeout(() => { link.click(); }, 0);
+  }, `${site}/authorize${fragment}`);
+  await page.waitForURL(/\/authorize/, { waitUntil: "commit" });
+}
+async function leaveGame(page: Page, fragment: string): Promise<void> {
+  const site = test.info().project.use.baseURL ?? "";
+  await page.evaluate((address) => { setTimeout(() => { location.assign(address); }, 0); }, `${site}/authorize${fragment}`);
+  await page.waitForURL(/\/authorize/, { waitUntil: "commit" });
+}
+const OTHER = FRAGMENT.replace(CHALLENGE, "5a".repeat(32)).replace(STATE, "6b".repeat(32));
+/** Nothing was approved, nothing is held, and there is no way on from here. */
+async function nothingPassed(page: Page, seen: Body[], said = BROKEN): Promise<void> {
+  await expect(title(page)).toHaveText(said);
+  await expect(steps(page)).toContainText("Nothing has been passed on.");
+  await expect(steps(page).locator("a, button")).toHaveCount(0);
   expect(page.url()).toMatch(/\/en\/authorize$/);
-  expect(asked(seen, "web_play_target").map((body) => body.gateway)).toEqual([GATEWAY, "https://other.example"]);
-  // what goes back to the page that asked is its own state, never the one before
-  const newer = "4c".repeat(32);
-  await Promise.all([page.waitForEvent("load"), page.evaluate((hash) => { location.hash = hash; }, FRAGMENT.replace(STATE, newer))]);
+  expect(asked(seen, "web_play_approve")).toEqual([]);
+  expect(await page.evaluate(() => sessionStorage.getItem("baylee-authorize"))).toBeNull();
+}
+
+test("the game's request is asked about and approved", async ({ page }) => {
+  const seen = await central(page);
+  await fromGame(page);
+  await expect(title(page)).toHaveText("Play at gateway.example?");
+  expect(page.url()).toMatch(/\/en\/authorize$/);
   await expect(go(page)).toHaveAttribute("aria-disabled", "false");
   await go(page).click();
   await page.waitForURL(`${GATEWAY}/**`);
-  expect(page.url()).toBe(`${GATEWAY}/play/#code=${CODE}&state=${newer}`);
+  expect(page.url()).toBe(`${GATEWAY}/play/#code=${CODE}&state=${STATE}`);
+  expect(asked(seen, "web_play_approve")).toEqual([{ operation: "web_play_approve", gateway: GATEWAY, challenge: Array(32).fill(0x1f) }]);
+});
+
+test("one opening of the page brings one request", async ({ page }, info) => {
+  onlyDesktop(info, "no width changes it");
+  const seen = await central(page);
+  await fromGame(page);
+  await expect(go(page)).toHaveAttribute("aria-disabled", "false");
+  await Promise.all([page.waitForEvent("load"), page.evaluate((hash) => { location.hash = hash; }, OTHER)]);
+  await nothingPassed(page, seen);
+  expect(asked(seen, "web_play_target")).toHaveLength(1);
+});
+
+/** Leaves the game, and lets the site's first script run once `before` is through. */
+async function beforeTheFirstScript(page: Page, before: () => Promise<unknown>): Promise<void> {
+  const { promise: held, resolve: release } = Promise.withResolvers<void>();
+  await page.route("**/assets/boot.*.js", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await fromGame(page);
+  await before();
+  release();
+}
+
+test("a page asks for the request it was opened with", async ({ page }, info) => {
+  onlyDesktop(info, "no width changes it");
+  const seen = await central(page);
+  await beforeTheFirstScript(page, () => page.evaluate((hash) => { location.hash = hash; }, OTHER));
+  await nothingPassed(page, seen);
+});
+
+test("a page loaded again brings no request of its own", async ({ page }, info) => {
+  onlyDesktop(info, "no width changes it");
+  const seen = await central(page);
+  await beforeTheFirstScript(page, async () => {
+    await page.evaluate((hash) => { location.hash = hash; }, OTHER);
+    await page.reload({ waitUntil: "commit" });
+  });
+  await nothingPassed(page, seen);
+});
+
+test("back in the game and off again, the newest request is the one that counts", async ({ page }, info) => {
+  onlyDesktop(info, "no width changes it");
+  const seen = await central(page);
+  await fromGame(page);
+  await expect(go(page)).toBeVisible();
+  await page.goBack();
+  await page.waitForURL(`${GATEWAY}/play/`);
+  await fromGame(page, OTHER);
+  await expect(go(page)).toHaveAttribute("aria-disabled", "false");
+  await go(page).click();
+  await page.waitForURL(`${GATEWAY}/**`);
+  expect(page.url()).toBe(`${GATEWAY}/play/#code=${CODE}&state=${"6b".repeat(32)}`);
+  expect(asked(seen, "web_play_approve").map((body) => body.challenge)).toEqual([Array(32).fill(0x5a)]);
+});
+
+test("only what the question named is approved", async ({ page }, info) => {
+  onlyDesktop(info, "no width changes it");
+  const seen = await central(page);
+  await fromGame(page);
+  await expect(go(page)).toHaveAttribute("aria-disabled", "false");
+  await page.evaluate((other) => {
+    const kept = JSON.parse(sessionStorage.getItem("baylee-authorize") ?? "{}") as object;
+    sessionStorage.setItem("baylee-authorize", JSON.stringify({ ...kept, asked: other }));
+  }, OTHER);
+  await go(page).click();
+  await nothingPassed(page, seen);
+  expect(asked(seen, "web_play_target")).toHaveLength(1);
+});
+
+test("a gateway of this site is asked for by a page of this site", async ({ page }, info) => {
+  onlyDesktop(info, "no width changes it");
+  // The site is 127.0.0.1 here, whatever the port; `localhost` is another one.
+  const own = "http://127.0.0.1:28999";
+  const wanted = FRAGMENT.replace(encodeURIComponent(GATEWAY), encodeURIComponent(own));
+  const says = { target: { origin: own }, approved: { return_to: `${own}/play/` } };
+  const seen = await central(page, says);
+  for (const elsewhere of ["http://localhost:28999", GATEWAY]) {
+    await fromGame(page, wanted, elsewhere);
+    await nothingPassed(page, seen, CHANGED);
+  }
+  // nobody's page: typed, or out of another program
+  await page.goto("about:blank");
+  await page.goto(`/authorize${wanted}`);
+  await nothingPassed(page, seen, CHANGED);
+
+  await fromGame(page, wanted, own);
+  await expect(go(page)).toHaveAttribute("aria-disabled", "false");
+  await go(page).click();
+  await page.waitForURL(`${own}/play/**`);
+  expect(page.url()).toBe(`${own}/play/#code=${CODE}&state=${STATE}`);
+});
+
+test("a gateway whose page names itself is asked for by that page alone", async ({ page }, info) => {
+  onlyDesktop(info, "no width changes it");
+  const says = { target: { referrer: true } };
+  const seen = await central(page, says);
+  // a page that names itself, and is not the gateway's
+  await page.route("https://other.example/**", (route) => route.fulfill({ status: 200, contentType: "text/html", headers: { "referrer-policy": "no-referrer" }, body: "<!doctype html><title>Other</title>" }));
+  await fromNamedGame(page, FRAGMENT, "https://other.example");
+  await nothingPassed(page, seen, CHANGED);
+  // the gateway's own, which does not
+  await fromGame(page);
+  await nothingPassed(page, seen, CHANGED);
+  await expect(steps(page)).toContainText("reload the page there and sign in again. If this happens every time, a browser extension may be hiding which page you come from");
+  // nobody's page
+  await page.goto("about:blank");
+  await page.goto(`/authorize${FRAGMENT}`);
+  await nothingPassed(page, seen, CHANGED);
+
+  await fromNamedGame(page);
+  await expect(go(page)).toHaveAttribute("aria-disabled", "false");
+  await go(page).click();
+  await page.waitForURL(`${GATEWAY}/**`);
+  expect(page.url()).toBe(`${GATEWAY}/play/#code=${CODE}&state=${STATE}`);
+
+  // as long as Central does not say so, each of them is asked for
+  says.target.referrer = false;
+  for (const from of [fromGame, fromNamedGame]) {
+    await from(page);
+    await expect(title(page)).toHaveText("Play at gateway.example?");
+  }
+});
+
+test("a browser that keeps no note of how the page was opened, or says nothing of where it came from, signs in too", async ({ page }, info) => {
+  onlyDesktop(info, "no width changes it");
+  const seen = await central(page);
+  await page.addInitScript(() => { performance.getEntriesByType = () => []; });
+  await fromGame(page);
+  await expect(title(page)).toHaveText("Play at gateway.example?");
+  expect(await page.evaluate(() => (JSON.parse(sessionStorage.getItem("baylee-authorize") ?? "{}") as { came?: string }).came)).toBe("");
+  // what comes into the address later is no request there either, with none held any more
+  await steps(page).getByRole("button", { name: "Cancel" }).click();
+  await expect(title(page)).toHaveText("Cancelled");
+  await Promise.all([page.waitForEvent("load"), page.evaluate((hash) => { location.hash = hash; }, OTHER)]);
+  await nothingPassed(page, seen);
+});
+
+test("an anchor of the page's own leaves the request alone, also when the page is loaded again", async ({ page }, info) => {
+  onlyDesktop(info, "no width changes it");
+  await central(page);
+  await fromGame(page);
+  await expect(go(page)).toBeVisible();
+  await page.locator("a.skip").focus();
+  await page.keyboard.press("Enter");
+  await expect.poll(() => page.url()).toMatch(/\/en\/authorize$/);
+  await expect(go(page)).toBeVisible();
+  await page.reload();
+  await expect(title(page)).toHaveText("Play at gateway.example?");
+});
+
+test("the service worker leaves the consent to the network", async ({ page }, info) => {
+  onlyDesktop(info, "no width changes it");
+  await central(page);
+  await page.goto("/en/");
+  await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+  await page.reload();
+  expect(await page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true);
+  expect((await page.goto("/en/security"))?.fromServiceWorker()).toBe(true);
+  for (const address of ["/authorize", "/en/authorize"]) {
+    expect((await page.goto(address))?.fromServiceWorker(), address).toBe(false);
+    await expect(title(page)).toHaveText("Nothing to confirm");
+  }
 });
 
 test("a gateway's own terms are read to their end, lead nowhere, and are accepted for that gateway", async ({ page }) => {
@@ -539,11 +753,10 @@ for (const lang of LANGS) {
     await central(page, { target: { origin: `https://${"a-long-name.".repeat(6)}example` } });
     await page.goto(`/${lang}/authorize${FRAGMENT}`);
     await expect(go(page)).toHaveAttribute("aria-disabled", "false");
-    const title = steps(page).getByRole("heading", { level: 2 });
-    if (lang === "en") await expect(title).toContainText(ENGLISH);
-    else await expect(title).not.toContainText(ENGLISH);
+      if (lang === "en") await expect(title(page)).toContainText(ENGLISH);
+    else await expect(title(page)).not.toContainText(ENGLISH);
     // an address that breaks gains no hyphen: it would read as another one
-    await expect(title).toHaveCSS("hyphens", "none");
+    await expect(title(page)).toHaveCSS("hyphens", "none");
     expect(await targets(page)).toEqual([]);
     const width = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
     expect(width[0], "nothing runs out of the window").toBeLessThanOrEqual(width[1] ?? 0);

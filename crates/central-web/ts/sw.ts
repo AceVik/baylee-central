@@ -125,9 +125,9 @@ sw.addEventListener("fetch", (event: FetchEvent) => {
   const url = new URL(request.url);
   if (url.origin !== sw.location.origin) return;
   if (request.mode === "navigate") {
-    // The consent to signing in Baylee's own page asks where the browser came from
-    // (`boot.ts`), and Firefox forgets that once a service worker has answered.
-    if (/^(\/[A-Za-z-]+)?\/authorize-page\/?$/.test(url.pathname)) return;
+    // The consents to a sign-in ask where the browser came from (`boot.ts`), and some
+    // browsers forget that, or name this site, once a service worker has answered.
+    if (/^(\/[A-Za-z-]+)?\/authorize(-page)?\/?$/.test(url.pathname)) return;
     const first = url.pathname.split("/")[1] ?? "";
     const offline = `/${LANGS.includes(first) ? first : "en"}/offline`;
     event.respondWith(fetch(request).catch(async () => (await caches.match(offline, { cacheName: CACHE })) ?? Response.error()));

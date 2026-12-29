@@ -370,7 +370,28 @@ fn page(app: &App, headers: &HeaderMap, page: Page, lang: Lang) -> Response {
     if !page.indexed() {
         extra.push(("x-robots-tag", "noindex, noarchive, nosnippet"));
     }
+    if page == Page::Authorize {
+        // What it says of this visit is good for no other.
+        extra.push(("cache-control", "no-store"));
+        extra.extend(came(headers).map(|said| ("server-timing", said)));
+    }
     html(status, &rendered, &extra)
+}
+
+/// Which site sent the browser here, in its own word (`Sec-Fetch-Site`), handed on to
+/// the page as `Server-Timing`, where its first script reads it (`boot.ts`). A page cannot
+/// see that header itself. Nothing for a browser that says nothing, or not one of the
+/// four words there are.
+fn came(headers: &HeaderMap) -> Option<&'static str> {
+    let mut said = headers.get_all("sec-fetch-site").iter();
+    let word = said.next().filter(|_| said.next().is_none())?;
+    match word.as_bytes() {
+        b"none" => Some("came;desc=\"none\""),
+        b"same-origin" => Some("came;desc=\"same-origin\""),
+        b"same-site" => Some("came;desc=\"same-site\""),
+        b"cross-site" => Some("came;desc=\"cross-site\""),
+        _ => None,
+    }
 }
 
 /// Old and unprefixed paths that live on under a language.
@@ -925,6 +946,17 @@ fn answer(app: &App, headers: &HeaderMap, uri: &Uri) -> Response {
             Some(found) => page(app, headers, found, lang),
             None => page(app, headers, Page::NotFound, lang),
         };
+    }
+    if path == "/authorize" {
+        // Gateways link it for good. It is the page itself, in the visitor's
+        // language, and no redirect: some browsers forget over one which site
+        // sent them, and the page asks ([`came`]). `boot.js` then writes the
+        // language into the address.
+        let mut response = page(app, headers, Page::Authorize, negotiated(headers, uri));
+        response
+            .headers_mut()
+            .insert(header::VARY, HeaderValue::from_static("Accept-Language"));
+        return response;
     }
     if MOVED.contains(&first) {
         let lang = negotiated(headers, uri);
