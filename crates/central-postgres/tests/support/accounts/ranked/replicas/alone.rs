@@ -1,7 +1,7 @@
 //! A match that goes on with one host. Only the fixture moves its leases and the
 //! beginning of its pause; whatever follows from them traverses the runtime role.
 use super::{
-    BUILD, Error, Node, Table, api,
+    BUILD, Error, Node, Table, apart, api,
     game::{Game, attestation},
     privacy, r,
     recovery::{Deadline, expire, stale},
@@ -10,6 +10,7 @@ use super::{
 use sea_orm::{ConnectionTrait, DbBackend, Statement, Value, prelude::Uuid};
 
 mod abuse;
+mod again;
 mod homes;
 
 /// One stretch on one host: its generation, the host, from and until where.
@@ -463,15 +464,16 @@ pub(super) async fn run(table: &Table<'_>) {
     // The earlier cases have used most of an hour's searches.
     let hour = "UPDATE central_identity.ranked_tickets SET created_at=created_at-interval '1 hour'";
     table.db.execute_unprepared(hour).await.unwrap();
-    goes_on(table).await;
-    comes_back(table).await;
-    two_takeovers(table).await;
-    both_gone(table).await;
-    before_the_opening(table).await;
-    clocks(table).await;
-    receipts(table).await;
+    apart(|| goes_on(table)).await;
+    apart(|| comes_back(table)).await;
+    apart(|| two_takeovers(table)).await;
+    apart(|| both_gone(table)).await;
+    apart(|| before_the_opening(table)).await;
+    apart(|| clocks(table)).await;
+    apart(|| receipts(table)).await;
     table.db.execute_unprepared(hour).await.unwrap();
-    abuse::run(table).await;
-    homes::run(table).await;
-    super::updates::pair(table).await;
+    apart(|| again::run(table)).await;
+    apart(|| abuse::run(table)).await;
+    apart(|| homes::run(table)).await;
+    apart(|| super::updates::pair(table)).await;
 }
