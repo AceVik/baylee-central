@@ -38,6 +38,8 @@ pub enum Scope {
     TowerAwards,
     /// Codes and play sessions of a browser's sign-in at a gateway only.
     WebPlay,
+    /// Signing in from Baylee's own page only.
+    Page,
     /// AI players only: their life, runners, setup, ratings by hand, carousel.
     AiPlayers,
     /// What an administrator reads and orders only.

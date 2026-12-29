@@ -33,6 +33,7 @@ pub(super) mod legacy;
 pub(super) mod mcp;
 pub(super) mod mcp_account;
 pub(super) mod notifications;
+pub(super) mod page;
 pub(super) mod pairing;
 pub(super) mod password;
 pub(super) mod push;
@@ -120,7 +121,7 @@ impl Transport for Http {
 }
 
 /// What a status is to a client, as its transport tells it.
-fn answered(status: &str) -> Result<(), Error> {
+pub(super) fn answered(status: &str) -> Result<(), Error> {
     match status {
         "200" => Ok(()),
         "403" => Err(Error::TermsRequired),

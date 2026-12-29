@@ -1,6 +1,8 @@
 //! Every player intent is independently authenticated at Central. Both verified executors
 //! certify exactly the same immutable prefix before another input or a score may commit.
-use super::{Error, api, column, host, host::Host, privacy, queue, statement, unavailable};
+use super::{
+    Error, api, column, elsewhere, host, host::Host, privacy, queue, statement, unavailable,
+};
 use api::replica as rpc;
 use sea_orm::{ConnectionTrait, DatabaseTransaction, QueryResult, prelude::Uuid};
 

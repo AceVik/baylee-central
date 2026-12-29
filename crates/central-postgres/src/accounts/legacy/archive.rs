@@ -51,7 +51,7 @@ impl AccountStore {
         inventory: [u8; 32],
     ) -> Result<(), Error> {
         let tx = self.db.begin().await.map_err(|_| Error::Unavailable)?;
-        let owner = objects::locked_owner(&tx, token, true).await?;
+        let owner = objects::locked_owner(&tx, token.into(), true).await?;
         // Object mutations and account revisions take this same owner lock.
         let held = tx
             .query_one_raw(statement(

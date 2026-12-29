@@ -35,7 +35,7 @@ macro_rules! migrations {
 
 /// Every migration, in the order they are applied. Append only: a database records
 /// the names it ran, and one it ran is never run again or removed.
-const MIGRATIONS: [Migration; 81] = migrations![
+const MIGRATIONS: [Migration; 82] = migrations![
     "m20261019_000001_pending_accounts",
     "m20261019_000002_native_accounts",
     "m20261019_000003_ticket_purpose",
@@ -116,6 +116,7 @@ const MIGRATIONS: [Migration; 81] = migrations![
     "m20261225_000081_fill_in_at_once",
     "m20261226_000082_administration_sums",
     "m20261228_000083_ranked_pause",
+    "m20261229_000084_page_sign_in",
     "m20261229_000085_ranked_bars",
 ];
 
@@ -259,7 +260,7 @@ mod tests {
 
     #[test]
     fn the_list_is_ordered_unique_and_shaped() {
-        assert_eq!(MIGRATIONS.len(), 81);
+        assert_eq!(MIGRATIONS.len(), 82);
         for pair in MIGRATIONS.windows(2) {
             // the history is read in this order, so the list must be in it too
             assert!(pair[0].name < pair[1].name, "{}", pair[1].name);
@@ -598,6 +599,73 @@ mod tests {
         for absent in ["ALTER", "UPDATE", "INSERT", "DROP", "GRANT", "account"] {
             assert!(!statements.contains(absent), "{absent}");
         }
+    }
+
+    /// The page's sign-in: three tables of its own, closed to PUBLIC, one column
+    /// that only its kind of session may fill, and two checks and a function
+    /// widened by that kind. No older right changes, and what the older kinds of
+    /// session were held to stays word for word.
+    #[test]
+    fn page_sign_in_migration_adds_a_kind_and_keeps_the_others_bounds() {
+        let sql = |name: &str| {
+            let m = MIGRATIONS
+                .iter()
+                .find(|m| m.name == name)
+                .expect("the migration is present");
+            m.sql
+                .lines()
+                .filter(|line| !line.trim_start().starts_with("--"))
+                .collect::<Vec<_>>()
+                .join("\n")
+        };
+        let page = sql("m20261229_000084_page_sign_in");
+        for said in [
+            "CHECK (kind IN ('native', 'browser', 'page'))",
+            "absolute_expires_at <= proven_at + interval '24 hours'",
+            "ADD COLUMN page_half bytea CHECK (octet_length(page_half) = 73)",
+            "CHECK ((kind = 'page') = (page_half IS NOT NULL))",
+            "CREATE TABLE central_identity.page_codes",
+            "CHECK (session_digest IS NOT NULL OR sealed IS NOT NULL)",
+            "expires_at <= created_at + interval '60 seconds'",
+            "CREATE TABLE central_identity.socket_tickets",
+            "expires_at <= created_at + interval '30 seconds'",
+            "CREATE TABLE central_identity.ranked_page_tickets",
+            "REVOKE ALL ON central_identity.page_codes, central_identity.socket_tickets,
+    central_identity.ranked_page_tickets FROM PUBLIC;",
+        ] {
+            assert!(page.contains(said), "{said}");
+        }
+        assert_eq!(page.matches("CREATE TABLE").count(), 3);
+        assert_eq!(page.matches("ADD COLUMN").count(), 1);
+        for absent in ["GRANT", "DELETE FROM", "UPDATE central"] {
+            assert!(!page.contains(absent), "{absent}");
+        }
+        // The native and browser arms of the lifetime check are migration 000048's.
+        let arms = |text: &str| {
+            let from = text.find("(kind = 'native'").expect("the native arm");
+            let to = text[from..]
+                .find("         )))")
+                .expect("the browser arm's end");
+            text[from..from + to].to_owned()
+        };
+        let before = MIGRATIONS
+            .iter()
+            .find(|m| m.name.contains("_000048_"))
+            .expect("migration 000048")
+            .name;
+        assert_eq!(arms(&page), arms(&sql(before)));
+        // The credited function differs by the kinds alone.
+        let body = |text: &str| {
+            let from = text
+                .find("FUNCTION central_identity.record_bughunter(p_report")
+                .expect("the function");
+            let to = text[from..].find("$$;").expect("its end");
+            text[from..from + to].to_owned()
+        };
+        assert_eq!(
+            body(&page).replace("s.kind IN ('native','page')", "s.kind='native'"),
+            body(&sql("m20261217_000066_bughunter_receipts"))
+        );
     }
 
     /// The carousel's search window: one table of the AIs' own searches,

@@ -204,6 +204,38 @@ impl ClientPairing {
         })
     }
 
+    /// This half as 64 bytes, private key then verifier, for the one client that
+    /// is gone between its question and the answer: Baylee's own page, which the
+    /// browser leaves for the website (`docs/page-sign-in.md`). The caller seals
+    /// them at once and wipes them.
+    #[must_use]
+    pub fn put_away(&self) -> Zeroizing<[u8; 2 * LEN]> {
+        let mut bytes = Zeroizing::new([0; 2 * LEN]);
+        self.private.write_exact(&mut bytes[..LEN]);
+        bytes[LEN..].copy_from_slice(self.verifier.as_ref());
+        bytes
+    }
+
+    /// The half [`Self::put_away`] gave the bytes of; its public key is made
+    /// from the private one again.
+    ///
+    /// # Errors
+    /// Another length, or bytes that are no key.
+    pub fn take_up(bytes: &[u8]) -> Result<Self, CryptoError> {
+        if bytes.len() != 2 * LEN {
+            return Err(CryptoError::Invalid);
+        }
+        let private = PrivateKey::from_bytes(&bytes[..LEN]).map_err(|_| CryptoError::Invalid)?;
+        let mut verifier = Zeroizing::new([0; LEN]);
+        verifier.copy_from_slice(&bytes[LEN..]);
+        let public = X25519HkdfSha256::sk_to_pk(&private).to_bytes().into();
+        Ok(Self {
+            private,
+            public,
+            verifier,
+        })
+    }
+
     /// The public key the claim sends.
     #[must_use]
     pub const fn public_key(&self) -> &[u8; LEN] {

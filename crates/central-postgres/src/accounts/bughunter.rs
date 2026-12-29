@@ -1,6 +1,6 @@
 //! An authenticated gateway bug may add one private receipt. No reporter
 //! pseudonym, report text, session ID or time is kept with the account.
-use super::statement;
+use super::{sessions::PLAYS, statement};
 use central_api::{
     Error,
     reports::BugHunterAttribution,
@@ -17,20 +17,20 @@ pub(super) async fn submission(
     credit: BugHunterAttribution,
 ) -> Result<Vec<u8>, Error> {
     tx.query_one_raw(statement(
-        "SELECT pg_catalog.sha256('bughunter-submission-v1'::bytea ||
+        &format!("SELECT pg_catalog.sha256('bughunter-submission-v1'::bytea ||
              pg_catalog.uuid_send(a.id) || $3::bytea) AS submission
          FROM central_identity.sessions s
          JOIN central_identity.accounts a ON a.id=s.account_id AND a.credential_revision=s.credential_revision
          JOIN central_identity.gateway_sids k ON k.session_digest=s.digest AND k.sid=$2
          JOIN central_identity.gateways g ON g.id=$1 AND g.official AND g.origin=k.stream AND g.deleted_at IS NULL
          LEFT JOIN central_identity.ranked_replicas replica ON replica.match_id=k.ranked_match
-         WHERE s.kind='native' AND s.expires_at>pg_catalog.clock_timestamp()
+         WHERE {PLAYS} AND s.expires_at>pg_catalog.clock_timestamp()
            AND a.restored AND a.credential IS NOT NULL AND NOT k.ai_seat
            AND (k.purpose='admit' OR (k.purpose='ranked'
                AND k.ranked_generation IS NOT DISTINCT FROM replica.generation
                AND k.ranked_proof_until>pg_catalog.clock_timestamp()))
            AND NOT EXISTS (SELECT 1 FROM central_identity.ai_players p WHERE p.account_id=a.id)
-         FOR UPDATE OF s",
+         FOR UPDATE OF s"),
         vec![gateway.into(), credit.sid.to_vec().into(), credit.request_id.to_vec().into()],
     ))
     .await

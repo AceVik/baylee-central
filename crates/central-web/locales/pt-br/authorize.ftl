@@ -43,3 +43,35 @@ plays-since = Desde
 plays-ends = Termina no máximo
 plays-end = Sair de lá
 plays-ended = O navegador saiu de lá.
+
+# /{lang}/authorize-page: Baylee's own page sent the browser here to be signed in
+# (docs/page-sign-in.md), and the account page's word on the one page session.
+
+page-title = Jogar no navegador
+page-desc = Conecte a página do Baylee à sua conta.
+page-off = Entrar na página do Baylee pelo navegador ainda não está disponível. Você pode jogar com o aplicativo do Baylee.
+page-none = Esta página confirma uma entrada que a página do Baylee no navegador começou. Comece por lá.
+page-changed-title = O pedido foi alterado
+page-changed = Ele não veio direto do jogo ou foi alterado no caminho. Nada foi transmitido. Volte ao jogo e entre de novo por lá. Se isso acontecer sempre, talvez uma extensão do navegador esconda de qual página você vem.
+page-consent-title = Entrar em { $host }?
+page-consent-lead = A página do Baylee neste navegador pede para entrar na sua conta.
+page-gets = Ela recebe
+page-gets-what = A sua entrada e a chave que abre seus decks, conversas e configurações. O que ela guarda neste navegador fica lacrado e não abre mais nada depois que a entrada termina.
+page-never = Ela nunca recebe
+page-never-what = A sua senha. Ela também não pode mudar sua senha ou seu e-mail, excluir sua conta nem acessar a administração.
+page-ends = A entrada termina
+page-ends-when = Depois de { $minutes } minutos sem uso e, no máximo, { $hours } horas a partir de agora.
+page-sooner = Para terminar antes
+page-sooner-how = Saia no jogo ou na página da conta deste site. Sair só do site não termina a entrada.
+page-warning = Continue somente se você acabou de abrir o jogo, em um computador em que confia. Se alguém enviou a você um link para esta página, cancele.
+page-password-hint = Sua senha é só para baylee.app. A página do Baylee nunca pede a senha. Se você não estava conectado neste site antes, será desconectado daqui de novo depois.
+page-go = Entrar e jogar
+page-going = Voltando ao jogo …
+page-back = Voltar ao jogo
+
+page-session-title = Baylee no navegador
+page-session-lead = A página do Baylee está conectada à sua conta. Ela pode ler e mudar seus decks, conversas e configurações.
+page-session-none = A página do Baylee não está conectada.
+page-session-idle = Termina sem uso
+page-session-end = Desconectar a página
+page-session-ended = A página foi desconectada.

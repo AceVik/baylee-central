@@ -1,5 +1,6 @@
 //! Closed version-one request/response vocabulary. No secret-bearing type implements Debug.
 pub use crate::gateway_order::{GatewayOrder, OrderName};
+use crate::page::PageSocket;
 use crate::terms::{TermsDocument, TermsSubject, TermsText, TermsVersion};
 use crate::{SignedToken, Token};
 use serde::{Deserialize, Serialize};
@@ -783,6 +784,64 @@ pub enum Request {
         /// The verifier whose SHA-256 the claim sent, 32 bytes.
         verifier: Vec<u8>,
     },
+    /// The page Central signs in as a client, which its operator names
+    /// (`docs/page-sign-in.md`; browser listener only, no session). Answered
+    /// with [`Response::PageServed`], and `Rejected` where none is configured.
+    PageServed {},
+    /// Begin to sign the page in for the website session's account (browser
+    /// listener only), whose password was typed in the last ten minutes.
+    /// Answered with [`Response::PageStarted`]. `Conflict` for an older
+    /// password, `TermsRequired` while Central's terms are open, `Busy` past
+    /// the open codes.
+    PageStart {
+        /// The page's X25519 public key, 32 bytes.
+        public_key: Vec<u8>,
+        /// SHA-256 of the page's verifier, 32 bytes.
+        challenge: Vec<u8>,
+    },
+    /// Give the page the sealed master key, with the proof under the key check
+    /// (browser listener only, the session that began). Answered with
+    /// [`Response::PageApproved`].
+    PageApprove {
+        /// The code of [`Response::PageStarted`].
+        code: Token,
+        /// The master key sealed to the page's key, 80 bytes.
+        sealed: Vec<u8>,
+        /// HMAC-SHA-256 under the key check over the approval, 32 bytes.
+        proof: Vec<u8>,
+        /// End this website session with the approval: nobody was signed in here
+        /// before the consent page asked for the password. The code outlives it.
+        sign_out: bool,
+    },
+    /// End a sign-in of the page at once (browser listener only). `Done`.
+    PageCancel {
+        /// The code of [`Response::PageStarted`].
+        code: Token,
+    },
+    /// The page redeems its code with the verifier, once (the page's listener
+    /// only, no session). Answered with [`Response::PageSession`]; the code is
+    /// gone afterwards, also after a refusal.
+    PageRedeem {
+        /// The code the browser came back with.
+        code: Token,
+        /// The verifier whose SHA-256 [`Request::PageStart`] sent, 32 bytes.
+        verifier: Vec<u8>,
+    },
+    /// Central's half of what opens the master key the page keeps in the browser,
+    /// again after a reload (the page's listener only). Answered with
+    /// [`Response::PageHalf`], for as long as the page session lives.
+    PageHalf {},
+    /// A one-use ticket for one socket of the page session, which cannot send
+    /// a header with a socket (the page's listener only). Answered with
+    /// [`Response::SocketTicket`].
+    SocketTicket {
+        /// What it opens.
+        socket: PageSocket,
+    },
+    /// The Tower service redeems a page's ticket for its player socket, the
+    /// ticket as the bearer (native listener). Answered with
+    /// [`Response::TowerSocket`]; the ticket is gone afterwards.
+    TowerSocket {},
     /// Whether this Central serves the browser's sign-in at a gateway, which
     /// its operator turns on (browser listener only, no session): `Done`, or
     /// `Rejected` as by one that does not know the request. The consent page
@@ -1479,6 +1538,74 @@ pub enum Response {
         /// Absolute Unix-seconds expiry of the session.
         expires_at: i64,
     },
+    /// The page Central signs in as a client ([`Request::PageServed`]).
+    PageServed {
+        /// Its origin, as the operator configured it.
+        origin: String,
+    },
+    /// A sign-in of the page has begun ([`Request::PageStart`]).
+    PageStarted {
+        /// The code, for the seal and then for the fragment of
+        /// [`Response::PageApproved`]'s address alone. Never log it.
+        code: Token,
+        /// Absolute Unix-seconds end of the code, bound into the seal.
+        expires_at: i64,
+    },
+    /// The page may redeem its code ([`Request::PageApprove`]).
+    PageApproved {
+        /// Where the website goes: the configured origin and `/`.
+        return_to: String,
+    },
+    /// The page's session and the master key sealed to it, together and once
+    /// ([`Request::PageRedeem`]).
+    PageSession {
+        /// The page session's bearer, for the page's listener alone.
+        token: SignedToken,
+        /// The account and epoch the seal is bound to.
+        identity: Identity,
+        /// The account's canonical username.
+        username: String,
+        /// Its display name; none until the account chose one.
+        display_name: Option<String>,
+        /// Its tag beside the display name; none until drawn or carried.
+        tag: Option<u32>,
+        /// The master key sealed to the page's key, 80 bytes.
+        sealed: Vec<u8>,
+        /// The code's end, which the seal is bound to, Unix seconds.
+        seal_until: i64,
+        /// The session's end unless it is renewed, Unix seconds.
+        expires_at: i64,
+        /// The end no renewal moves, Unix seconds.
+        ends_at: i64,
+        /// Central's half for what the page keeps of the master key across a
+        /// reload, 32 random bytes that stay the same until the session ends.
+        half: Vec<u8>,
+    },
+    /// Central's half once more ([`Request::PageHalf`]). Never log it.
+    PageHalf {
+        /// The 32 bytes of [`Response::PageSession`].
+        half: Vec<u8>,
+    },
+    /// A ticket for one socket ([`Request::SocketTicket`]), shown as the
+    /// socket's first message and never in an address.
+    SocketTicket {
+        /// What it opens.
+        socket: PageSocket,
+        /// Where: Central's origin, or the Tower service's.
+        origin: String,
+        /// The ticket. Never log it.
+        ticket: Token,
+        /// Absolute Unix-seconds end of the ticket.
+        expires_at: i64,
+    },
+    /// What a page's ticket gave the Tower service ([`Request::TowerSocket`]).
+    TowerSocket {
+        /// An ordinary Tower token of that session, for
+        /// [`Request::TowerIdentity`].
+        token: Token,
+        /// The account, as [`Response::TowerIdentity`] says it.
+        identity: crate::tower_access::Identity,
+    },
     /// The gateway to consent to ([`Request::WebPlayTarget`]), from Central's
     /// registry and never from the request.
     WebPlayTarget {
@@ -1652,6 +1779,15 @@ impl Response {
             | Self::Pending
             | Self::Approved
             | Self::PairSession { .. }
+            // The page is younger than protocol 3, and none of these holds a
+            // field protocol 3 added.
+            | Self::PageServed { .. }
+            | Self::PageStarted { .. }
+            | Self::PageApproved { .. }
+            | Self::PageSession { .. }
+            | Self::PageHalf { .. }
+            | Self::SocketTicket { .. }
+            | Self::TowerSocket { .. }
             | Self::WebPlayTarget { .. }
             | Self::WebPlayApproved { .. }
             | Self::WebPlaySession { .. }
@@ -2202,6 +2338,152 @@ mod tests {
                     floor: 4,
                 },
                 r#"{"result":"gateway_revocations","token":null,"last":3,"floor":4}"#,
+            ),
+        ] {
+            assert_eq!(
+                String::from_utf8(crate::encode(&answer).unwrap()).unwrap(),
+                text
+            );
+            assert!(crate::decode::<Response>(text.as_bytes()).is_ok());
+        }
+    }
+
+    /// The page's sign-in (`docs/page-sign-in.md`): the exact JSON both
+    /// repositories build against.
+    #[test]
+    fn the_page_s_requests_have_the_agreed_shapes() {
+        let code = || Token::from_secret_bytes(zeroize::Zeroizing::new([1; 32]));
+        let ones = format!("[{}]", vec!["1"; 32].join(","));
+        let twos = format!("[{}]", vec!["2"; 32].join(","));
+        for (request, text) in [
+            (
+                Request::PageServed {},
+                r#"{"operation":"page_served"}"#.to_owned(),
+            ),
+            (
+                Request::PageStart {
+                    public_key: vec![1; 32],
+                    challenge: vec![2; 32],
+                },
+                format!(r#"{{"operation":"page_start","public_key":{ones},"challenge":{twos}}}"#),
+            ),
+            (
+                Request::PageApprove {
+                    code: code(),
+                    sealed: vec![1; 32],
+                    proof: vec![2; 32],
+                    sign_out: true,
+                },
+                format!(
+                    r#"{{"operation":"page_approve","code":{ones},"sealed":{ones},"proof":{twos},"sign_out":true}}"#
+                ),
+            ),
+            (
+                Request::PageCancel { code: code() },
+                format!(r#"{{"operation":"page_cancel","code":{ones}}}"#),
+            ),
+            (
+                Request::PageRedeem {
+                    code: code(),
+                    verifier: vec![2; 32],
+                },
+                format!(r#"{{"operation":"page_redeem","code":{ones},"verifier":{twos}}}"#),
+            ),
+            (
+                Request::PageHalf {},
+                r#"{"operation":"page_half"}"#.to_owned(),
+            ),
+            (
+                Request::SocketTicket {
+                    socket: PageSocket::Push,
+                },
+                r#"{"operation":"socket_ticket","socket":"push"}"#.to_owned(),
+            ),
+            (
+                Request::SocketTicket {
+                    socket: PageSocket::Tower,
+                },
+                r#"{"operation":"socket_ticket","socket":"tower"}"#.to_owned(),
+            ),
+            (
+                Request::TowerSocket {},
+                r#"{"operation":"tower_socket"}"#.to_owned(),
+            ),
+        ] {
+            assert_eq!(
+                String::from_utf8(crate::encode(&request).unwrap()).unwrap(),
+                text
+            );
+            assert!(crate::decode::<Request>(text.as_bytes()).is_ok());
+            // Nothing beside the named fields: no address, no origin, no account.
+            for more in ["return_to", "origin", "account"] {
+                let more = format!("{},\"{more}\":\"x\"}}", &text[..text.len() - 1]);
+                assert!(crate::decode::<Request>(more.as_bytes()).is_err());
+            }
+        }
+    }
+
+    /// And what is answered to them.
+    #[test]
+    fn the_page_s_answers_have_the_agreed_shapes() {
+        let code = || Token::from_secret_bytes(zeroize::Zeroizing::new([1; 32]));
+        let ones = format!("[{}]", vec!["1"; 32].join(","));
+        let token = SignedToken::new(zeroize::Zeroizing::new("a.b.c".to_owned())).unwrap();
+        for (answer, text) in [
+            (
+                Response::PageServed {
+                    origin: "https://play.example".into(),
+                },
+                r#"{"result":"page_served","origin":"https://play.example"}"#.to_owned(),
+            ),
+            (
+                Response::PageStarted {
+                    code: code(),
+                    expires_at: 9,
+                },
+                format!(r#"{{"result":"page_started","code":{ones},"expires_at":9}}"#),
+            ),
+            (
+                Response::PageApproved {
+                    return_to: "https://play.example/".into(),
+                },
+                r#"{"result":"page_approved","return_to":"https://play.example/"}"#.to_owned(),
+            ),
+            (
+                Response::PageSession {
+                    token,
+                    identity: Identity {
+                        account: [3; 16],
+                        epoch: 1,
+                    },
+                    username: "person".into(),
+                    display_name: None,
+                    tag: Some(7),
+                    sealed: vec![1; 32],
+                    seal_until: 8,
+                    expires_at: 9,
+                    ends_at: 10,
+                    half: vec![1; 32],
+                },
+                format!(
+                    r#"{{"result":"page_session","token":"a.b.c","identity":{{"account":[{}],"epoch":1}},"username":"person","display_name":null,"tag":7,"sealed":{ones},"seal_until":8,"expires_at":9,"ends_at":10,"half":{ones}}}"#,
+                    vec!["3"; 16].join(",")
+                ),
+            ),
+            (
+                Response::PageHalf { half: vec![1; 32] },
+                format!(r#"{{"result":"page_half","half":{ones}}}"#),
+            ),
+            (
+                Response::SocketTicket {
+                    socket: PageSocket::Push,
+                    origin: "https://central.example".into(),
+                    ticket: code(),
+                    expires_at: 9,
+                },
+                format!(
+                    r#"{{"result":"socket_ticket","socket":"push","origin":"https://central.example","ticket":{ones},"expires_at":9}}"#
+                ),
             ),
         ] {
             assert_eq!(

@@ -3,6 +3,7 @@
 //! they read of the seasons and the tasks' calendar.
 use super::admin::{age, browser};
 use super::admin_stats::{number, sql, uuid};
+use super::page::{approved_code, opened, page_session};
 use super::{AccountStore, DatabaseConnection, Error, Identity, ServerKeys, Token, enroll, login};
 use central_api::admin::AiPlayerSettings;
 use central_api::admin::calendar::{Calendar, Standing};
@@ -423,16 +424,25 @@ async fn signed_out(
 ) {
     let by = AdminSession::Website(cookie);
     let client = login(store, keys, ada).await;
+    let page = page_session(store, ada).await;
+    // Approved, and not yet spent by the page.
+    let code = approved_code(store, ada).await;
     let website = browser(store, ada).await;
     let sessions = "SELECT count(*) AS n FROM central_identity.sessions WHERE account_id = $1";
     let of = || vec![uuid(ada.account).into()];
-    assert_eq!(number(db, sessions, of()).await, 2);
+    assert_eq!(number(db, sessions, of()).await, 3);
     store.sign_out_everywhere(by, ada.account).await.unwrap();
     assert_eq!(number(db, sessions, of()).await, 0);
-    for ended in [Session::Native(&client), Session::Browser(&website)] {
+    for ended in [
+        Session::Native(&client),
+        Session::Browser(&website),
+        Session::Page(&page),
+    ] {
         let refused = store.renew_session(ended).await;
         assert_eq!(refused.err(), Some(Error::Rejected));
     }
+    let opened = opened(store, &code).await;
+    assert_eq!(opened.err(), Some(Error::Rejected), "nor by a code");
     assert!(
         store.admin_calendar(by).await.is_ok(),
         "the administrator's"

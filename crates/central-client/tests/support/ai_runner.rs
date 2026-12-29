@@ -36,7 +36,7 @@ use central_postgres::appoint_admin;
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement, Value, prelude::Uuid};
 use tokio::runtime::Runtime;
 
-mod handoff;
+pub(super) mod handoff;
 mod setup;
 
 /// The administrator's website session.

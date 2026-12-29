@@ -26,6 +26,7 @@ mod games;
 mod gateways;
 mod legacy;
 mod objects;
+pub mod page;
 mod pairing;
 mod password;
 mod pictures;
@@ -63,6 +64,8 @@ pub use tower_awards::deliver_tower_award;
 /// Transport contract: verified HTTPS in live mode, no redirects, bounded bodies/timeouts,
 /// no ambient proxy credentials and no logging of headers, bodies or remote diagnostics.
 /// A transport is constructed for exactly one [`Endpoint`], never supplied by a gateway.
+/// The installed client's sends to [`Endpoint::native_url`]; the one of Baylee's own page
+/// to [`Endpoint::page_url`], without credentials of the browser's.
 pub trait Transport {
     /// Endpoint selected by the client/operator configuration.
     fn endpoint(&self) -> &Endpoint;
@@ -80,6 +83,9 @@ pub trait Transport {
     /// `200`'s JSON body, at most 64 KiB. Every other status is the error it is
     /// for [`Self::exchange`]. Central reads the file within 20 seconds and
     /// converts it before it answers, which can take 50 in all.
+    ///
+    /// The transport of Baylee's own page sends the same file as a `POST` to
+    /// [`Endpoint::page_picture_url`] instead, the one upload it has.
     ///
     /// A transport that sends no files keeps this answer.
     ///

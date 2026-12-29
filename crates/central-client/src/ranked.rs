@@ -55,7 +55,7 @@ fn responds(request: &api::Request, reply: &api::Response, owner: Option<api::Id
         (Q::PreviewDeck { format, .. }, A::DeckPreview { preview }) => preview.format == *format,
         (Q::Join { .. } | Q::Cancel { .. } | Q::Status, A::Queue { .. })
         | (Q::Seasons { .. }, A::Seasons { .. }) => true,
-        (Q::Barred, A::Barred { .. }) => owner.is_some(),
+        (Q::Barred, A::Barred { .. }) | (Q::Elsewhere, A::Elsewhere { .. }) => owner.is_some(),
         (Q::BoardPictures { accounts }, A::BoardPictures { pictures }) => {
             pictures.len() <= accounts.len()
                 && pictures.iter().all(|p| accounts.contains(&p.account))
@@ -293,6 +293,22 @@ impl Session {
         };
         Ok(preview)
     }
+    /// Who has this account's place in the ranked queue, if it is its other
+    /// client: the installed one or Baylee's own page, whichever queued first.
+    /// While it has the place this session's ranked requests are refused.
+    ///
+    /// # Errors
+    /// As [`Self::ranked`]; `Rejected` by a Central that knows one client only.
+    pub fn ranked_elsewhere(
+        &self,
+        transport: &impl Transport,
+    ) -> Result<Option<api::Elsewhere>, Error> {
+        match self.ranked(transport, api::Request::Elsewhere)? {
+            api::Response::Elsewhere { held } => Ok(held),
+            _ => Err(Error::Rejected),
+        }
+    }
+
     /// Manage this account's private queue entry or read the ladder.
     ///
     /// # Errors

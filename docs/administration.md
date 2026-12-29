@@ -434,7 +434,7 @@ neither that its session ended.
 
 | `Change` | What it does | Written |
 | --- | --- | --- |
-| `sign_out { account }` | ends every session of the account: the game client's with its tokens at gateways and its MCP grants, the website's, and those a browser plays with at gateways. The password stays, and a gateway hears of it as of any ended session. An account that cannot sign in is refused; one without a session is left as it is. | `account.signed_out`, where a session ended |
+| `sign_out { account }` | ends every session of the account: the game client's with its tokens at gateways and its MCP grants, the website's, that of [Baylee's own page](page-sign-in.md) with every code that would open one, and those a browser plays with at gateways. The password stays, and a gateway hears of it as of any ended session. An account that cannot sign in is refused; one without a session is left as it is. | `account.signed_out`, where a session ended |
 | `bar_ranked { account, days, reason }` | keeps it out of ranked matches, below | `account.ranked_barred` |
 | `lift_ranked_bar { account }` | lets it in again | `account.ranked_bar_lifted`, where one stood |
 | `set_ai_daily_games { account, games }` | an AI player's games a day, up to 10,000 or without a bound, and nothing else of its settings | `ai.changed` |

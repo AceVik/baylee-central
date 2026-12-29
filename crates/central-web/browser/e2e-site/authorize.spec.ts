@@ -5,11 +5,9 @@
 // address at once and is never shown, that the browser goes only where Central
 // says, that an early press does nothing, and the page by keyboard, for a
 // screen reader, on a phone and in every language.
-import { createHash } from "node:crypto";
-
 import { expect, type Page, type Route, test } from "@playwright/test";
 
-import { axe, onlyDesktop, schemes, targets } from "./check.ts";
+import { axe, onlyDesktop, schemes, targets, termsDigest } from "./check.ts";
 
 const ACCOUNT = [1, 2, 3, 4, 5, 6, 0x70, 8, 0x80, 10, 11, 12, 13, 14, 15, 16];
 const GATEWAY = "https://gateway.example";
@@ -103,20 +101,6 @@ async function central(page: Page, says: Central = {}): Promise<Body[]> {
   return seen;
 }
 
-/** A terms document's digest, as `central_api::terms::digest` takes it. */
-function digestOf(texts: { lang: string; updated: string; markdown: string }[]): number[] {
-  const hash = createHash("sha256").update("baylee-terms-v1\0");
-  for (const text of texts) {
-    for (const part of [text.lang, text.updated, text.markdown]) {
-      const bytes = Buffer.from(part);
-      const length = Buffer.alloc(8);
-      length.writeBigUInt64BE(BigInt(bytes.length));
-      hash.update(length).update(bytes);
-    }
-  }
-  return [...hash.digest()];
-}
-
 const asked = (seen: Body[], operation: string) => seen.filter((body) => body.operation === operation);
 const steps = (page: Page) => page.locator("#authorize-steps");
 const go = (page: Page) => page.locator("#authorize-go");
@@ -126,7 +110,7 @@ test("the request leaves the address at once, the registry's answer is shown, an
   page.on("pageerror", (error) => problems.push(error.message));
   const elsewhere: string[] = [];
   page.on("request", (request) => {
-    if (/1f1f|2e2e/.test(request.url()) || /1f1f|2e2e/.test(request.headers().referer ?? "")) elsewhere.push(request.url());
+    if (/(1f){8}|(2e){8}/.test(request.url()) || /(1f){8}|(2e){8}/.test(request.headers().referer ?? "")) elsewhere.push(request.url());
   });
   const seen = await central(page, { target: { name: "baylee.app" } });
   const response = await page.goto(`/en/authorize${FRAGMENT}`);
@@ -439,7 +423,7 @@ test("another link in the same tab begins again with its own request", async ({ 
 test("a gateway's own terms are read to their end, lead nowhere, and are accepted for that gateway", async ({ page }) => {
   const markdown = `# Terms\n\n${"A line of the gateway's terms.\n\n".repeat(60)}[Press here](https://evil.example/phish) and <https://evil.example/auto>.`;
   const texts = [{ lang: "de", updated: "2026-12-01", markdown: "# B\n\nText." }, { lang: "en", updated: "2026-12-01", markdown }];
-  const open = { version: { version: "g-1", digest: digestOf(texts) }, texts };
+  const open = { version: { version: "g-1", digest: termsDigest(texts) }, texts };
   const says: Central = { target: { terms: open } };
   const seen = await central(page, says);
   await page.goto(`/en/authorize${FRAGMENT}`);

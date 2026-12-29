@@ -1,4 +1,6 @@
 // The checks every page of the site passes, shared by the suites.
+import { createHash } from "node:crypto";
+
 import { AxeBuilder } from "@axe-core/playwright";
 import { test, type Page, type TestInfo } from "@playwright/test";
 
@@ -137,4 +139,18 @@ export function rings(page: Page): Promise<string[]> {
       return sits ? [] : [`${host?.className}: ring ${JSON.stringify(drawn)}, box ${JSON.stringify(around)}, picture ${JSON.stringify(pictured)}`];
     }),
   );
+}
+
+/** A terms document's digest, as `central_api::terms::digest` takes it. */
+export function termsDigest(texts: { lang: string; updated: string; markdown: string }[]): number[] {
+  const hash = createHash("sha256").update("baylee-terms-v1\0");
+  for (const text of texts) {
+    for (const part of [text.lang, text.updated, text.markdown]) {
+      const bytes = Buffer.from(part);
+      const length = Buffer.alloc(8);
+      length.writeBigUInt64BE(BigInt(bytes.length));
+      hash.update(length).update(bytes);
+    }
+  }
+  return [...hash.digest()];
 }

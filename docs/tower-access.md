@@ -11,6 +11,13 @@ as a Central session, bridge credential or gateway admission. This deliberately
 avoids adding another JWT/revocation protocol. Logout, password changes, session
 expiry and deletion are checked through the existing live session relation.
 
+*29.12.2026.* [Baylee's own page](page-sign-in.md#tickets-for-sockets) never holds this
+credential. It cannot send a header with the Tower's player socket, so it asks for a
+one-use ticket of 30 seconds and shows it as the socket's first message. The Tower
+service redeems it at Central (`{"operation":"tower_socket"}` with the ticket as the
+bearer; `central_client::tower_socket`) and gets a credential like the one above for that
+page session, bound to the same configured origin, which it introspects as before.
+
 The operator configures one Tower origin. Issuance accepts no destination from
 the client. The credential and introspection result bind that origin; the Tower
 service compares it with its own configured origin before admitting an account.

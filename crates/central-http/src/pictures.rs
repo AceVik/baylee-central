@@ -1,5 +1,6 @@
-//! `PUT /v1/picture` on the native listener: a signed-in client's own profile
-//! picture (`docs/profile-pictures.md` §"From the game client"), beside the
+//! `PUT /v1/picture` on the native listener and `POST /v1/page/picture` on the
+//! page's: a signed-in client's own profile picture
+//! (`docs/profile-pictures.md` §"From the game client"), beside the
 //! website's `PUT /api/v1/picture` and with the same bounds, budget, block and
 //! conversion.
 //!
@@ -71,7 +72,7 @@ pub(crate) async fn upload(State(native): State<Native>, request: Request) -> Re
     };
     let admitted = match native
         .identity
-        .admit_native_picture(Some(&presented), place)
+        .admit_client_picture(native.client, Some(&presented), place)
         .await
     {
         Ok(admitted) => admitted,
@@ -92,7 +93,7 @@ pub(crate) async fn upload(State(native): State<Native>, request: Request) -> Re
     said(
         native
             .identity
-            .store_native_picture(admitted, &presented, format, bytes)
+            .store_client_picture(native.client, admitted, &presented, format, bytes)
             .await,
     )
 }

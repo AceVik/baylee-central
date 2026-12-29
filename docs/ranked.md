@@ -46,6 +46,21 @@ The queue holds at most one active ticket per account across all formats. A clie
 
 For native admission the Central listener authenticates the participant, resolves the current verified primary and presents a match-bound ranked token on the relayed connection. Its host-scoped subject and revocable session are distinct from ordinary lobby admission. The primary verifies the frozen deck commitment against the submitted legal deck and binds both seats to one engine game. A single-host table can settle its own engine result. A protected table settles on matching evidence from both executors. Removing verification fences outstanding assignments.
 
+### One place, two clients
+
+An account may be signed in twice since [Baylee's own page](page-sign-in.md): in the
+installed client and in the page. It still has one place in the queue and one match.
+
+- Whoever queues first has the place, until the ticket or the match ends. A join from
+  the other client is a `Conflict`; it can neither cancel, claim nor play that match.
+- `Elsewhere` (native and page listener) says who has it: `held` names the client
+  (`installed` or `page`), the format, and whether a match was found already. It is
+  `null` when the place is free or the one who asks has it.
+- The place belongs to the kind of client, not to one session. A person who signs in
+  again on the same kind goes on with their match.
+- When the client that has the place is signed in no more, the other takes it over, so a
+  lost computer or a closed browser costs no match once its session has ended.
+
 ## AI opponents
 
 Some accounts are AI players ([AI players](ai-players.md)): accounts with

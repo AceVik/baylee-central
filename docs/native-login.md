@@ -14,6 +14,8 @@ objects use central-crypto. The protocol/endpoint rules are reusable in
 central-api. Central sessions never go to a game gateway. A native session's bearer is a signed
 Central token, which only Central reads; admission uses a separate token for one gateway, an
 hour long, which that gateway checks by itself ([gateway registry](gateway-registry.md#session-tokens)).
+[Baylee's own page](page-sign-in.md) signs in without any of this: the password stays on the
+website, and the page gets a session of a kind of its own.
 Every native request names its protocol, and a build too old to be served is told so at its first
 request ([below](gateway-registry.md#a-client-too-old)).
 Neither a central transport error nor a failed OPAQUE proof is permission to
@@ -256,7 +258,7 @@ current password (ASVS 6.2.3, in OPAQUE's form), inside the exchange itself:
    at the credential revision the start read, checks again after the lock
    that the session is live (a sign-in may have replaced it while the lock
    was awaited), stores the record and wrapper, raises `credential_revision`,
-   deletes every session of the account (both kinds, each revoked at the gateways that
+   deletes every session of the account (every kind, each revoked at the gateways that
    held it) and inserts one new session of the caller's kind. The answer is
    the sign-in's: `Session { token, identity, wrapped_master }` natively,
    `BrowserSession` with the new `__Host-central` cookie on the website. The

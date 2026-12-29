@@ -84,6 +84,10 @@ struct Settings {
     /// means off.
     #[serde(default)]
     web_play: bool,
+    /// Baylee's own page (`docs/page-sign-in.md`): its listener and its own
+    /// numeric loopback `http` origin; absent means off.
+    #[serde(default)]
+    page: Option<Page>,
 }
 
 impl Settings {
@@ -105,6 +109,7 @@ impl Settings {
             .with_table_decks(self.ranked_table_decks)
             .with_ranked_players_shown(self.admin_ranked_players)
             .with_aliases(self.gateway_aliases.clone())?
+            .with_page(self.page.as_ref().map(|page| page.origin.as_str()))?
             .with_tower(self.tower_origin.as_deref())
             .map(|identity| identity.with_web_play(self.web_play))
     }
@@ -154,6 +159,25 @@ struct Legacy {
 struct Browser {
     listen: String,
     origin: String,
+}
+
+/// The development page's listener, a numeric loopback address, and the page's
+/// origin, which replaces `play.baylee.app`.
+#[derive(Deserialize, Zeroize)]
+#[serde(deny_unknown_fields)]
+struct Page {
+    listen: String,
+    origin: String,
+}
+
+impl Page {
+    fn config(&self) -> Result<Config, ()> {
+        Config::from_pairs([
+            ("BAYLEE_CENTRAL_LISTEN", self.listen.as_str()),
+            ("BAYLEE_CENTRAL_REQUEST_BYTES", "1056768"),
+        ])
+        .map_err(|_| ())
+    }
 }
 
 impl Browser {
@@ -232,6 +256,47 @@ fn read_settings() -> Result<Settings, ()> {
     serde_json::from_slice(&bytes).map_err(|_| ())
 }
 
+/// The three listeners, bound, and where each is.
+async fn listening(
+    account: Config,
+    browser: Option<(Config, BrowserOrigin)>,
+    page: Option<Config>,
+    page_origin: Option<&str>,
+) -> Result<listeners::Listeners, ()> {
+    let bind = |config| async move { DevelopmentServer::bind(config).await.map_err(|_| ()) };
+    let account = bind(account).await?;
+    println!(
+        "central: development account listener at http://{}",
+        account.local_addr()
+    );
+    let browser = match browser {
+        Some((config, site)) => Some((bind(config).await?, site)),
+        None => None,
+    };
+    if let Some((browser, site)) = &browser {
+        println!(
+            "central: development browser listener at http://{} for {}",
+            browser.local_addr(),
+            site.origin()
+        );
+    }
+    let page = match page {
+        Some(config) => Some(bind(config).await?),
+        None => None,
+    };
+    if let (Some(page), Some(origin)) = (&page, page_origin) {
+        println!(
+            "central: development page listener at http://{} for {origin}",
+            page.local_addr()
+        );
+    }
+    Ok(listeners::Listeners {
+        account,
+        browser,
+        page,
+    })
+}
+
 async fn serve() -> Result<(), ()> {
     let mut settings = read_settings()?;
     let mcp = std::mem::take(&mut settings.mcp);
@@ -246,6 +311,7 @@ async fn serve() -> Result<(), ()> {
     )
     .map_err(|_| ())?;
     let browser = settings.browser.as_ref().map(Browser::config).transpose()?;
+    let page = settings.page.as_ref().map(Page::config).transpose()?;
     let mailer = settings
         .mail
         .as_mut()
@@ -284,24 +350,7 @@ async fn serve() -> Result<(), ()> {
     drop(settings);
     let result = async {
         let identity = Arc::new(identity.map_err(|_| ())?);
-        let server = DevelopmentServer::bind(config).await.map_err(|_| ())?;
-        let browser = match browser {
-            Some((config, site)) => {
-                Some((DevelopmentServer::bind(config).await.map_err(|_| ())?, site))
-            }
-            None => None,
-        };
-        println!(
-            "central: development account listener at http://{}",
-            server.local_addr()
-        );
-        if let Some((browser, site)) = &browser {
-            println!(
-                "central: development browser listener at http://{} for {}",
-                browser.local_addr(),
-                site.origin()
-            );
-        }
+        let listeners = listening(config, browser, page, identity.page_origin()).await?;
         let (stop, _) = watch::channel(false);
         let mail = super::mail::run(identity.clone(), stop.subscribe());
         let assistant = super::assistant::run(identity.clone(), stop.subscribe());
@@ -310,8 +359,7 @@ async fn serve() -> Result<(), ()> {
         };
         let (result, (), ()) = tokio::join!(
             Box::pin(listeners::accounts(
-                server,
-                browser,
+                listeners,
                 mcp,
                 identity,
                 &endpoint,
@@ -385,6 +433,24 @@ mod tests {
         assert!(!parse(&settings("")).unwrap().web_play);
         assert!(parse(&settings(r#","web_play":true"#)).unwrap().web_play);
         assert!(parse(&settings(r#","web_play":"yes""#)).is_err());
+    }
+
+    #[test]
+    fn the_development_page_is_off_by_default_and_on_loopback_only() {
+        assert!(parse(&settings("")).unwrap().page.is_none());
+        let with = |listen: &str| {
+            let page =
+                format!(r#","page":{{"listen":"{listen}","origin":"http://127.0.0.1:28795"}}"#);
+            parse(&settings(&page))
+                .unwrap()
+                .page
+                .as_ref()
+                .unwrap()
+                .config()
+        };
+        assert_eq!(with("127.0.0.1:28796").unwrap().listen().port(), 28_796);
+        assert!(with("0.0.0.0:28796").is_err());
+        assert!(parse(&settings(r#","page":{"listen":"127.0.0.1:28796"}"#)).is_err());
     }
 
     #[test]

@@ -1,4 +1,4 @@
-use super::{Error, IdentityService, Request, Response, Token};
+use super::{Error, IdentityService, Request, Response, Surface, Token};
 use central_api::object::ObjectState;
 
 impl IdentityService {
@@ -6,8 +6,9 @@ impl IdentityService {
         &self,
         request: Request,
         bearer: Option<&Token>,
+        surface: Surface,
     ) -> Result<Response, Error> {
-        let session = bearer.ok_or(Error::Rejected)?;
+        let session = surface.session(bearer)?;
         match request {
             Request::CreateObject => Ok(Response::ObjectState {
                 state: self.store.create_object(session).await?,

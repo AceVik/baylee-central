@@ -164,7 +164,7 @@ async fn admitted(table: &Table<'_>, live: &Game<'_>, fence: r::Fence, host: &No
         table
             .store
             .gateway_grant_scoped(
-                seat,
+                *seat,
                 &[host.origin],
                 true,
                 central_api::wire::GatewayPurpose::Ranked,
@@ -222,7 +222,7 @@ async fn within_the_lease(table: &Table<'_>) {
     let ends = until(table, matched).await;
     let refused = table
         .store
-        .ranked_seat_answered(live.seats[0], matched, false)
+        .ranked_seat_answered(live.seats[0].into(), matched, false)
         .await;
     assert_eq!((refused, until(table, matched).await), (Ok(()), ends));
     let head = input(table, &live, 177).await;

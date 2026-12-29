@@ -1,6 +1,8 @@
 //! Per-account tickets. Only the immutable request id can cancel a waiting seat.
 
-use super::{Error, api, column, matchmaking, scoring, statement, unavailable, uuid};
+use super::{
+    Error, Session, api, column, elsewhere, matchmaking, scoring, statement, unavailable, uuid,
+};
 use sea_orm::{ConnectionTrait, DatabaseTransaction, QueryResult, prelude::Uuid};
 
 /// Hours a ticket is kept after its waiting ended, or after its match ended,
@@ -88,6 +90,7 @@ async fn retire(db: &DatabaseTransaction, account: Uuid) -> Result<(), Error> {
     Ok(())
 }
 
+/// Whether a new ticket was made: `false` for one a retry finds.
 async fn join(
     db: &DatabaseTransaction,
     me: Uuid,
@@ -96,7 +99,7 @@ async fn join(
     deck: &[u8; 32],
     replicable: bool,
     ai: api::ai::AiOpponents,
-) -> Result<(), Error> {
+) -> Result<bool, Error> {
     // An AI plays only where Central seats it, never in people's queue
     // (docs/ai-players.md section 4), so no person who refused one meets it.
     if crate::accounts::ai::flagged(db, me).await? {
@@ -111,7 +114,7 @@ async fn join(
             && column::<Vec<u8>>(&existing, "commitment")? == deck
             && super::fill_in::consent(db, me, key).await? == wanted
         {
-            Ok(())
+            Ok(false)
         } else {
             Err(Error::Conflict)
         };
@@ -142,7 +145,7 @@ async fn join(
                     && column::<Vec<u8>>(&row, "commitment")? == deck =>
             {
                 if super::fill_in::consent(db, me, key).await? == wanted {
-                    Ok(())
+                    Ok(false)
                 } else {
                     Err(Error::Conflict)
                 }
@@ -160,12 +163,19 @@ async fn join(
         .await
         .map_err(unavailable)?;
     }
-    Ok(())
+    Ok(true)
+}
+
+/// Who asks for a place: the account, and the client it is signed in with.
+#[derive(Clone, Copy)]
+pub(super) struct Caller<'a> {
+    pub(super) me: Uuid,
+    pub(super) session: Session<'a>,
 }
 
 pub(super) async fn handle(
     db: &DatabaseTransaction,
-    me: Uuid,
+    Caller { me, session }: Caller<'_>,
     request: &api::Request,
     replicable: bool,
     ai: api::ai::AiOpponents,
@@ -180,6 +190,14 @@ pub(super) async fn handle(
         api::Request::Status => None,
         _ => return Err(Error::Rejected),
     };
+    match elsewhere::admit(db, me, session, None).await {
+        Ok(()) => {}
+        // A client that only looks sees no seat it could take.
+        Err(Error::Conflict) if matches!(request, api::Request::Status) => {
+            return Ok(api::QueueState::Idle);
+        }
+        Err(error) => return Err(error),
+    }
     if let api::Request::Join { key, format, deck } = request
         && !replicable
     {
@@ -197,7 +215,10 @@ pub(super) async fn handle(
     retire(db, me).await?;
     match request {
         api::Request::Join { key, format, deck } => {
-            join(db, me, uuid(*key), *format, deck, replicable, ai).await?;
+            let key = uuid(*key);
+            if join(db, me, key, *format, deck, replicable, ai).await? {
+                elsewhere::take(db, me, key, session).await?;
+            }
         }
         api::Request::Cancel { key } => {
             db.execute_raw(statement(

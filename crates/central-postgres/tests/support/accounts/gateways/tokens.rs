@@ -11,7 +11,7 @@ use central_api::LEGACY_ORIGIN;
 use central_api::admin::RankedHosting;
 use central_api::gateway::{GatewayMetadata, GatewayState};
 use central_api::owner::{GatewayScopes, SessionKind};
-use central_postgres::{Session, appoint_admin};
+use central_postgres::{Session, SessionOf, appoint_admin};
 use sea_orm::{ConnectionTrait, DbBackend, Statement, prelude::Uuid};
 
 const ORIGIN: &str = "https://tokens.invalid";
@@ -718,7 +718,7 @@ async fn sessions(store: &AccountStore, browser: &Token, native: &Token) {
     assert_eq!(before.len(), 2);
     assert!(before[0].current && before[0].kind == SessionKind::Browser);
     store
-        .end_other_session(Session::Browser(browser))
+        .end_session_of(Session::Browser(browser), SessionOf::Native)
         .await
         .unwrap();
     let after = store

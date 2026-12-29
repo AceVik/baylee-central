@@ -71,7 +71,7 @@ pub(super) fn pair_deeplink(handle: &[u8; 32], secret: &[u8; 32], origin: Option
     }
 }
 
-fn dup_token(token: &Token) -> Token {
+pub(super) fn dup_token(token: &Token) -> Token {
     Token::from_secret_bytes(token.to_secret_bytes())
 }
 
@@ -557,12 +557,18 @@ struct Started {
     pair_url: String,
 }
 
-async fn begin_pairing(
+/// The password on this website once more, which gives a fresh session here and leaves the
+/// master key open in `crypto`, for one seal to one client. Central holds the account's key
+/// check afterwards. Answers the seal's one-time secret, which goes to that client and never
+/// to Central.
+///
+/// # Errors
+/// What went wrong; `WrongLogin` for the name and the password alone.
+pub(super) async fn unlock(
     crypto: &Crypto,
     username: &str,
     password: String,
-    target_origin: &str,
-) -> Result<Started, Problem> {
+) -> Result<[u8; 32], Problem> {
     let Response::Discovery { discovery } = call(&Request::Discover {
         username: username.to_owned(),
     })
@@ -632,6 +638,16 @@ async fn begin_pairing(
         }
     }
 
+    Ok(secret)
+}
+
+async fn begin_pairing(
+    crypto: &Crypto,
+    username: &str,
+    password: String,
+    target_origin: &str,
+) -> Result<Started, Problem> {
+    let secret = unlock(crypto, username, password).await?;
     let Response::PairStarted { handle, expires_at } = call(&Request::PairStart)
         .await
         .map_err(Problem::outside_sign_in)?

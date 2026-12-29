@@ -87,7 +87,7 @@ fn bad_reserved_environment_is_rejected_without_echoing_values() {
 }
 
 /// The usage: every mode, in the order `--modes` names them.
-const USAGE: &str = "usage: central-service --dev | --dev-accounts-stdin | --accounts-stdin | --check-accounts-stdin | --migrate-stdin | --appoint-admin-stdin | --ai-players-stdin | --sweep-stdin | --sweep-and-count-stdin | --rerank-stdin | --lift-decks-stdin | --after-restore-stdin | --erase-accounts-stdin | --legacy-import-stdin | --legacy-deadline-stdin | --import-reports-stdin | --advent-import-stdin | --ranked-cosmetics-import-stdin | --bughunter-2026-check-stdin | --bughunter-2026-import-stdin | --cards-ingest-stdin | --generate-secrets | --generate-token-key | --migrations | --modes";
+const USAGE: &str = "usage: central-service --dev | --dev-accounts-stdin | --accounts-stdin | --check-accounts-stdin | --migrate-stdin | --appoint-admin-stdin | --ai-players-stdin | --sweep-stdin | --sweep-and-count-stdin | --rerank-stdin | --lift-decks-stdin | --page-gateways-stdin | --after-restore-stdin | --erase-accounts-stdin | --legacy-import-stdin | --legacy-deadline-stdin | --import-reports-stdin | --advent-import-stdin | --ranked-cosmetics-import-stdin | --bughunter-2026-check-stdin | --bughunter-2026-import-stdin | --cards-ingest-stdin | --generate-secrets | --generate-token-key | --migrations | --modes";
 
 #[test]
 fn an_explicit_mode_is_required_and_extra_arguments_are_rejected() {
@@ -119,6 +119,7 @@ fn an_explicit_mode_is_required_and_extra_arguments_are_rejected() {
         &["--generate-secrets", "PRIVATE_ARG_CANARY"],
         &["--generate-token-key", "PRIVATE_ARG_CANARY"],
         &["--check-accounts-stdin", "PRIVATE_ARG_CANARY"],
+        &["--page-gateways-stdin", "PRIVATE_ARG_CANARY"],
         &["--after-restore-stdin", "PRIVATE_ARG_CANARY"],
         &["--erase-accounts-stdin", "--dev"],
         &["--modes", "PRIVATE_ARG_CANARY"],
@@ -164,6 +165,10 @@ fn production_modes_reject_missing_or_invalid_input_without_echoing_it() {
         (
             "--lift-decks-stdin",
             "central: the deck lift rejected its configuration; nothing written",
+        ),
+        (
+            "--page-gateways-stdin",
+            "central: the page's gateways were not read; keep the list there is",
         ),
         (
             "--after-restore-stdin",

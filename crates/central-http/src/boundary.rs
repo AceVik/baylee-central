@@ -19,6 +19,7 @@ use axum::{
     response::{IntoResponse, Response},
     routing::get,
 };
+use central_api::page::PICTURE_PATH;
 use central_api::picture::{MAX_UPLOAD_BYTES, UPLOAD_PATH};
 use central_api::reports::MAX_RECORD_GZIP;
 use http_body_util::{BodyExt, LengthLimitError, Limited};
@@ -33,6 +34,9 @@ struct Boundary {
     grace: Duration,
     /// [`REQUEST_TIME`], shorter in a test.
     request_time: Duration,
+    /// The one browser origin of the page's listener (`page.rs`); none on every
+    /// other, which serves no browser.
+    page: Option<HeaderValue>,
 }
 
 impl Boundary {
@@ -46,6 +50,7 @@ impl Boundary {
             heavy: InFlight::new(places, places),
             grace: GRACE,
             request_time: REQUEST_TIME,
+            page: None,
         }
     }
 }
@@ -90,9 +95,12 @@ fn upload(request: &Request) -> bool {
     request.method() == Method::PUT && request.uri().path().starts_with("/v1/reports/")
 }
 
-/// A profile picture's upload (`PUT /v1/picture`, `pictures.rs`).
+/// A profile picture's upload (`PUT /v1/picture`, `pictures.rs`), or the page's,
+/// a `POST` on its own listener.
 fn picture(request: &Request) -> bool {
-    request.method() == Method::PUT && request.uri().path() == UPLOAD_PATH
+    let path = request.uri().path();
+    request.method() == Method::PUT && path == UPLOAD_PATH
+        || request.method() == Method::POST && path == PICTURE_PATH
 }
 
 /// The largest body and the time of an upload, whose handler checks its
@@ -183,6 +191,28 @@ pub(crate) fn with_routes(
     )
 }
 
+/// `routes` behind the boundary of the page's listener, which answers the
+/// browser origin `page` and no other (`page.rs`). It has no health routes: they
+/// name no origin.
+pub(crate) fn with_page(
+    authority: HeaderValue,
+    page: HeaderValue,
+    request_bytes: usize,
+    connections: usize,
+    routes: Router,
+) -> Router {
+    let mut boundary = Boundary::new(authority, request_bytes, connections);
+    boundary.page = Some(page.clone());
+    routes
+        .fallback(|| async { (StatusCode::NOT_FOUND, "not found\n") })
+        .layer(middleware::from_fn_with_state(Arc::new(boundary), inspect))
+        .layer(middleware::from_fn(headers))
+        .layer(middleware::from_fn_with_state(
+            page,
+            super::page::permission,
+        ))
+}
+
 fn guarded(boundary: Arc<Boundary>, routes: Router) -> Router {
     Router::new()
         .merge(routes)
@@ -208,8 +238,13 @@ async fn inspect(State(state): State<Arc<Boundary>>, request: Request, next: Nex
         return (StatusCode::BAD_REQUEST, "invalid request\n").into_response();
     }
     // Native API only; no CORS, cookies, forwarded identity or browser origins.
-    // The website has its own listener and reviewed policy (`browser.rs`).
-    if request.headers().contains_key(header::ORIGIN)
+    // The website and the page have their own listeners and reviewed policies
+    // (`browser.rs`, `page.rs`).
+    if let Some(page) = &state.page {
+        if let Some(answer) = super::page::ends_here(&request, page) {
+            return answer;
+        }
+    } else if request.headers().contains_key(header::ORIGIN)
         || request.headers().contains_key("sec-fetch-site")
     {
         return (StatusCode::FORBIDDEN, "request not permitted\n").into_response();

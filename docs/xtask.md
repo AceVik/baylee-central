@@ -60,6 +60,10 @@ under concurrent redeems, its binding and expiry, what ends a play session,
 and the races between them. The full command includes it, and the same
 sign-in over both real listeners.
 
+`cargo xtask postgres --page-only` runs both halves of the sign-in of Baylee's own page
+([its contract](page-sign-in.md)): the store's, and the client library's over the real
+listeners.
+
 `cargo xtask postgres --ai-only` runs the AI players alone
 ([ai-players.md](ai-players.md)): their life, runner tokens, the operator's
 plans, decks and the draw, ratings set by hand and the carousel. The full
@@ -639,3 +643,16 @@ HTTP client: the smoke test speaks HTTP over a socket, and the download runs
 - gitleaks has pins for macOS and Linux ARM64 besides the CI platforms.
 - The PowerShell scripts set and restored environment variables; the Rust
   tasks never change their own environment, only their children's.
+
+## Baylee's own page in the local run
+
+`cargo xtask dev-site` leaves the page's sign-in off, as the live service does. With the
+page's origin named it is on:
+
+```bash
+CENTRAL_DEV_PAGE=http://127.0.0.1:<port> cargo xtask dev-site
+```
+
+Its listener is then `http://127.0.0.1:28796`, the page's
+`Endpoint::development("http://127.0.0.1:28790")` with
+`.with_page("http://127.0.0.1:28796", "http://127.0.0.1:28794")`.

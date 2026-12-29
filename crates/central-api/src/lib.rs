@@ -22,6 +22,7 @@ pub mod legacy;
 pub mod notifications;
 pub mod object;
 pub mod owner;
+pub mod page;
 pub mod picture;
 pub mod presence;
 mod private_bytes;
@@ -40,7 +41,8 @@ pub mod tower_access;
 pub mod tower_awards;
 pub mod wire;
 pub use endpoint::{
-    Endpoint, LEGACY_ORIGIN, LIVE_ORIGIN, OFFICIAL_ALIASES, OFFICIAL_ORIGIN, is_official_origin,
+    Endpoint, LEGACY_ORIGIN, LIVE_ORIGIN, OFFICIAL_ALIASES, OFFICIAL_ORIGIN, PLAY_ORIGIN,
+    SITE_ORIGIN, is_official_origin,
 };
 pub use token::{Bearer, SignedToken, Token};
 
