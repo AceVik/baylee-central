@@ -10,8 +10,8 @@ use crate::{
 /// What to run.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Task {
-    /// fmt, the policy with its compiler probe, clippy, the tests, the doc
-    /// tests and the release build.
+    /// fmt, the policy with its compiler probe, the documentation check,
+    /// clippy, the tests, the doc tests and the release build.
     Gate {
         /// Only what the Baylee client links (and these tasks): clippy, the
         /// tests and the doc tests, without the release build.
@@ -86,7 +86,7 @@ pub const USAGE: &str = "usage: cargo xtask <task>
 tasks:
   crypto-scope                 verify the reviewed Ristretto advisory scope
   chrono-scope                 verify chrono is in Cargo.lock only, in no build
-  gate [--client]               fmt, policy, clippy, tests, doc tests, release build;
+  gate [--client]               fmt, policy, docs, clippy, tests, doc tests, release build;
                                 --client: only the client's crates, no release build
   docs <check | fix | known>    every page and section named in documents and code exists;
                                 rewrites them after a move (docs --help)

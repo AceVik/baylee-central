@@ -1,7 +1,7 @@
-//! The gate: formatting, the policy with its compiler
-//! probe, clippy, every test (this crate's policy regressions among them),
-//! the doc tests and the release build, in that order, stopping at the
-//! first that fails.
+//! The gate: formatting, the policy with its compiler probe, the
+//! documentation check, clippy, every test (this crate's policy regressions
+//! among them), the doc tests and the release build, in that order, stopping
+//! at the first that fails.
 //!
 //! `--client` keeps formatting, the policy and the crypto scope, and runs
 //! clippy, the tests and the doc tests only for what the Baylee client links
@@ -13,7 +13,7 @@ use std::process::Command;
 
 use crate::fail::Result;
 use crate::process;
-use crate::{chrono_scope, client, crypto_scope, policy, workspace};
+use crate::{chrono_scope, client, crypto_scope, docs, policy, workspace};
 
 fn cargo(root: &Path, args: &[&str], failure: &str) -> Result<()> {
     process::succeed(
@@ -56,6 +56,9 @@ pub(crate) fn run(root: &Path, client: bool) -> Result<()> {
     println!("{}", policy::PASSED);
     crypto_scope::check(root)?;
     chrono_scope::check(root)?;
+    if !client {
+        docs::run(root, &["check".to_owned()])?;
+    }
     scoped(
         root,
         "clippy",
@@ -88,6 +91,8 @@ pub(crate) fn run(root: &Path, client: bool) -> Result<()> {
         &["--all-features", "--release"],
         "Release build failed",
     )?;
-    println!("Gate passed: format, policy, clippy, tests, doc tests and release build.");
+    println!(
+        "Gate passed: format, policy, documentation, clippy, tests, doc tests and release build."
+    );
     Ok(())
 }

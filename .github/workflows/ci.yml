@@ -44,12 +44,13 @@ jobs:
           shared-key: central-dev
           save-if: false
       - run: cargo fetch --locked
-      - name: Format, code policy, compiler unsafe probe and advisory scopes
+      - name: Format, code policy, compiler unsafe probe, advisory scopes and documentation
         run: |
           cargo fmt --all -- --check
           cargo xtask policy --compiler-probe
           cargo xtask crypto-scope
           cargo xtask chrono-scope
+          cargo xtask docs check
       # The deploy hook refuses a machine without what x86-64-v3 needs; its
       # list of CPU flags, read on this x86-64-v3 runner, must pass.
       - name: The deploy hook's CPU check passes on an x86-64-v3 runner
