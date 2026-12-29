@@ -67,6 +67,7 @@ fn packed() -> (Scratch, Names, Manifest) {
         ("central-picture-worker", "worker"),
         ("central-deploy", "installer"),
         ("grants.sql", "GRANT;"),
+        ("no-rights.sql", "REVOKE;"),
         ("site/manifest.json", "{}"),
         ("site/assets/app.css", "body{}"),
         ("site/assets/empty.txt", ""),
@@ -109,6 +110,8 @@ fn a_package_comes_out_as_it_went_in() {
     assert_eq!(signed.manifest, manifest);
     signed.manifest.is_of("v0.5.5").unwrap();
     assert!(signed.manifest.is_of("v0.5.4").is_err());
+    signed.manifest.is_at(NEW).unwrap();
+    assert!(signed.manifest.is_at(OLD).is_err());
 
     let out = scratch.at("out");
     unpack(&scratch.at(&names.payload), &manifest, &out).unwrap();

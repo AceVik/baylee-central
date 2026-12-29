@@ -4,8 +4,8 @@
 //!
 //! The steps, each of which stops the task when it fails:
 //!
-//! 1. The programs, `ops/grants.sql` and the website's assets go into one
-//!    folder.
+//! 1. The programs, `ops/grants.sql`, `ops/no-rights.sql` and the website's
+//!    assets go into one folder.
 //! 2. The release is tried ([`trial`]) on a throwaway PostgreSQL: it has to
 //!    migrate and start on the database of the release before, and to answer
 //!    as this commit. Whether that release then runs on again is what the
@@ -22,9 +22,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use central_package::manifest::{GRANTS, PROGRAMS, SITE};
+use central_package::manifest::{GRANTS, NO_RIGHTS, PROGRAMS, SITE};
 use central_package::pack::{About, pack};
-use central_package::{Keys, Manifest, Names, Signed, is_commit, keys, payload};
+use central_package::{Keys, Manifest, Names, Refused, Signed, is_commit, keys, payload};
 
 use crate::fail::{Fail, OrFail, Result};
 use crate::process;
@@ -54,15 +54,17 @@ pub(super) fn run(root: &Path, options: &Options) -> Result<()> {
     fs::create_dir(&out).or_fail("--out must not exist yet")?;
     let files = out.join("files");
     stage(root, options, &files)?;
-    let before = options
-        .before
-        .as_ref()
-        .map(|folder| before(&root.join(folder), &out.join("before")))
-        .transpose()?;
+    let before = match &options.before {
+        Some(folder) => {
+            let keys = Keys::parse(keys::RECORDED).map_err(|why| told(&why))?;
+            before(&root.join(folder), &out.join("before"), &keys)?
+        }
+        None => Err("there is no release before with a package".to_owned()),
+    };
 
     let contains = commits(root)?;
     let commit = contains.first().or_fail("git names no commit")?.clone();
-    if let Some(before) = &before
+    if let Ok(before) = &before
         && !contains.contains(&before.manifest.commit)
     {
         return Err(Fail::new(format!(
@@ -72,16 +74,10 @@ pub(super) fn run(root: &Path, options: &Options) -> Result<()> {
     }
     let service = files.join("central-service");
     let (migrations, one_way) = migrations(&service)?;
-    let back = trial::run(
-        root,
-        &files,
-        &commit,
-        before.as_ref(),
-        &migrations,
-        &one_way,
-    )?;
+    let back = trial::run(root, &files, &commit, &before, &migrations, &one_way)?;
 
-    let summary = summary(&options.tag, &commit, before.as_ref(), &back);
+    let back = back.and_then(|()| before.as_ref().map_err(Clone::clone));
+    let summary = summary(&options.tag, &commit, &back);
     fs::write(out.join("summary.md"), &summary).or_fail("The summary could not be written")?;
     let (_, manifest) = pack(
         &files,
@@ -93,7 +89,7 @@ pub(super) fn run(root: &Path, options: &Options) -> Result<()> {
                 .trim_start_matches("glibc ")
                 .to_owned(),
             migrations,
-            back_to: back.is_ok().then(|| commit_of(before.as_ref())).flatten(),
+            back_to: back.ok().map(|before| before.manifest.commit.clone()),
             pictures: None,
             contains,
         },
@@ -115,7 +111,7 @@ pub(super) fn run(root: &Path, options: &Options) -> Result<()> {
     Ok(())
 }
 
-fn told(why: &central_package::Refused) -> Fail {
+fn told(why: &Refused) -> Fail {
     Fail::new(why.to_string())
 }
 
@@ -125,12 +121,12 @@ struct Before {
     files: PathBuf,
 }
 
-fn commit_of(before: Option<&Before>) -> Option<String> {
-    before.map(|before| before.manifest.commit.clone())
-}
-
-/// Checks the package in `folder` as a server does and unpacks it to `to`.
-fn before(folder: &Path, to: &Path) -> Result<Before> {
+/// Checks the package in `folder` as a server does and unpacks it to `to`. One
+/// that is refused here, because its key is recorded no more or its format is
+/// not read any more, is not run: then there is no way back, inside, and why.
+/// That must not keep a release from being made: it may be the one that
+/// replaces the key.
+fn before(folder: &Path, to: &Path, keys: &Keys) -> Result<std::result::Result<Before, String>> {
     let named = |end: &str| -> Result<PathBuf> {
         fs::read_dir(folder)
             .or_fail("The release before is not there")?
@@ -139,13 +135,16 @@ fn before(folder: &Path, to: &Path) -> Result<Before> {
             .or_fail("The release before lacks a file of its package")
     };
     let read = |end: &str| fs::read(named(end)?).or_fail("The release before does not read");
-    let keys = Keys::parse(keys::RECORDED).map_err(|why| told(&why))?;
-    let signed = Signed::open(read(".manifest.json")?, read(".manifest.json.sig")?, &keys)
-        .map_err(|why| told(&why))?;
-    payload::unpack(&named(".payload.gz")?, &signed.manifest, to).map_err(|why| told(&why))?;
-    Ok(Before {
-        manifest: signed.manifest,
-        files: to.to_owned(),
+    let (manifest, signature) = (read(".manifest.json")?, read(".manifest.json.sig")?);
+    let packed = named(".payload.gz")?;
+    let opened = Signed::open(manifest, signature, keys)
+        .and_then(|signed| payload::unpack(&packed, &signed.manifest, to).map(|()| signed));
+    Ok(match opened {
+        Ok(signed) => Ok(Before {
+            manifest: signed.manifest,
+            files: to.to_owned(),
+        }),
+        Err(why) => Err(format!("the release before is refused here ({why})")),
     })
 }
 
@@ -160,7 +159,9 @@ fn stage(root: &Path, options: &Options, files: &Path) -> Result<()> {
         }
         fs::copy(from, files.join(program)).or_fail(failure)?;
     }
-    fs::copy(root.join("ops/grants.sql"), files.join(GRANTS)).or_fail(failure)?;
+    for sql in [GRANTS, NO_RIGHTS] {
+        fs::copy(root.join("ops").join(sql), files.join(sql)).or_fail(failure)?;
+    }
     copy_tree(&root.join(&options.site), &files.join(SITE))
 }
 
@@ -232,19 +233,13 @@ fn first_line(command: &mut Command) -> Result<String> {
 
 /// The release job's summary. Its first line is what the owner has to see
 /// before approving the signature.
-fn summary(
-    tag: &str,
-    commit: &str,
-    before: Option<&Before>,
-    back: &std::result::Result<(), String>,
-) -> String {
-    let first = match (back, before) {
-        (Ok(()), Some(before)) => format!(
+fn summary(tag: &str, commit: &str, back: &std::result::Result<&Before, String>) -> String {
+    let first = match back {
+        Ok(before) => format!(
             "**Way back: yes**, to {}. If {tag} does not start, the server goes back to it by itself.",
             before.manifest.tag
         ),
-        (Ok(()), None) => "**No way back**: no release before.".to_owned(),
-        (Err(why), _) => format!(
+        Err(why) => format!(
             "**No way back**: {why}. If {tag} does not start after its migrations, Central stands \
              still until a person restores the dump or publishes a corrected release."
         ),
@@ -255,14 +250,33 @@ fn summary(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::owned::OwnedDir;
 
     #[test]
     fn the_first_line_says_whether_there_is_a_way_back() {
-        let first = |back: &std::result::Result<(), String>| {
-            let said = summary("v1", "c", None, back);
-            said.lines().next().unwrap().to_owned()
-        };
-        assert!(first(&Err("a migration drops a table".into())).starts_with("**No way back**: a"));
-        assert!(first(&Ok(())).starts_with("**No way back**"));
+        let said = summary("v1", "c", &Err("a migration drops a table".into()));
+        assert!(said.starts_with("**No way back**: a migration drops a table."));
+    }
+
+    /// Signed with a key that is recorded no more: no fault of the release that
+    /// is packed, which may be the one that replaces it.
+    #[test]
+    fn a_release_before_that_is_refused_is_no_way_back() {
+        let folder = OwnedDir::new("central-package-before-").unwrap();
+        let write = |name: &str, text: &[u8]| fs::write(folder.path().join(name), text).unwrap();
+        let to = folder.path().join("to");
+        // Two keys made up for this test.
+        let old = keys::signing_key("AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=").unwrap();
+        let new = keys::signing_key("AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=").unwrap();
+        let recorded = Keys::parse(&keys::public_text(&new)).unwrap();
+        write("a.manifest.json", b"{}");
+        assert!(before(folder.path(), &to, &recorded).is_err());
+        write("a.manifest.json.sig", keys::sign(&old, b"{}").as_bytes());
+        write("a.payload.gz", b"");
+        let refused = before(folder.path(), &to, &recorded).unwrap();
+        let why = refused.err().unwrap();
+        assert!(why.contains("no trusted key signed"), "{why}");
+        assert!(!to.exists());
+        folder.remove().unwrap();
     }
 }

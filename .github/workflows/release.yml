@@ -42,16 +42,25 @@ jobs:
 
   # The program that signs, built alone from this commit: the job that has the
   # key compiles nothing, and no build script of the service's dependencies
-  # runs where this program is made.
+  # runs where this program is made. Artifacts of one run share their names, and
+  # a job that compiles could put another file under this one's; a job's outputs
+  # are its own, so the program's hash goes that way.
   signer:
     runs-on: ubuntu-26.04
     timeout-minutes: 15
+    outputs:
+      sha256: ${{ steps.hash.outputs.sha256 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - run: rustup toolchain install 1.100.0 --profile minimal
       - run: cargo build --release --locked -p central-package
+      - id: hash
+        shell: bash
+        run: |
+          set -o pipefail
+          sha256sum target/release/central-package | sed 's/ .*//; s/^/sha256=/' >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: central-signer
@@ -62,13 +71,16 @@ jobs:
   # Stage website static assets once so the PGO trainer reuses them directly.
   site:
     runs-on: ubuntu-26.04
-    timeout-minutes: 25
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - run: rustup toolchain install 1.100.0 --profile minimal --target wasm32-unknown-unknown
+      # What a tag builds comes from its sources alone: runs on main may write
+      # the caches, and what they left would go into a signed package.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        if: github.ref_type != 'tag'
         with:
           shared-key: central-site
           save-if: false
@@ -93,8 +105,9 @@ jobs:
   build-pgo:
     needs: [site, profile]
     runs-on: ubuntu-26.04
-    # the build and the measurement take about an hour; each check by hand adds a build
-    timeout-minutes: 150
+    # the build and the measurement take about an hour with a cache, and a tag
+    # has none; each check by hand adds a build
+    timeout-minutes: 200
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -110,10 +123,11 @@ jobs:
       - name: Install pinned toolchain with llvm-tools for PGO
         run: rustup toolchain install 1.100.0 --profile minimal --component llvm-tools --target wasm32-unknown-unknown
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        if: github.ref_type != 'tag'
         with:
           shared-key: central-pgo
           cache-on-failure: true
-          save-if: ${{ startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main' }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo fetch --locked
       - name: Native Web Push crypto and picture codec build tools
         run: sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 update && sudo apt-get install -y --no-install-recommends clang libclang-dev cmake nasm ffmpeg
@@ -169,7 +183,8 @@ jobs:
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
         run: |
-          before=$(gh release list --exclude-drafts --limit 100 --json tagName \
+          # A server passes over pre-releases, so none is the one before.
+          before=$(gh release list --exclude-drafts --exclude-pre-releases --limit 100 --json tagName \
             --jq ".[].tagName | select(startswith(\"v\") and . != \"$TAG\")")
           for tag in $before; do
             signed=$(gh release view "$tag" --json assets \
@@ -220,9 +235,10 @@ jobs:
           timeout 50m cargo xtask pgo --out target/pgo-elsewhere --target-cpu x86-64-v3 --profile-use "$RUNNER_TEMP/central.profdata"
 
   # Nothing is checked out or compiled here: the signer and the package come
-  # from the jobs before. It signs only when the secret's public half is among
-  # the keys the repository records (ops/central-release-keys) and the payload
-  # is the one the manifest names.
+  # from the jobs before. The key is read only once the signer is the file its
+  # own job built. It signs only this tag at this commit, when the secret's
+  # public half is among the keys the repository records
+  # (ops/central-release-keys) and the payload is the one the manifest names.
   sign:
     needs: [signer, build-pgo]
     if: startsWith(github.ref, 'refs/tags/v')
@@ -239,13 +255,19 @@ jobs:
         with:
           name: central-package
           path: package
+      - name: The signer is the one its job built
+        shell: bash
+        env:
+          SHA256: ${{ needs.signer.outputs.sha256 }}
+        run: |
+          [[ $SHA256 =~ ^[0-9a-f]{64}$ ]] || { echo "::error::the signer's job named no hash"; exit 1; }
+          echo "$SHA256  signer/central-package" | sha256sum --check --strict
+          chmod +x signer/central-package
       - name: Sign
         shell: bash
         env:
           CENTRAL_SIGNING_KEY: ${{ secrets.CENTRAL_SIGNING_KEY }}
-        run: |
-          chmod +x signer/central-package
-          printf '%s' "$CENTRAL_SIGNING_KEY" | signer/central-package sign package
+        run: printf '%s' "$CENTRAL_SIGNING_KEY" | signer/central-package sign package "$GITHUB_REF_NAME" "$GITHUB_SHA"
       - name: Check the whole package as a server does
         run: signer/central-package check package
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

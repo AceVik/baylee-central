@@ -15,6 +15,7 @@
 //! Every name, password, message and deck is `central-load`'s own, and the
 //! database is removed with its container afterwards.
 
+use std::collections::BTreeSet;
 use std::io::Write;
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
@@ -260,6 +261,8 @@ pub(crate) struct Report {
     pub(crate) medians: Vec<(String, u64)>,
     /// Each refused request kind with its refusals by word (`busy: 3`), most first.
     pub(crate) refusals: Vec<(u64, String)>,
+    /// Every kind of refusal there was: the request and the word.
+    pub(crate) kinds: BTreeSet<(String, String)>,
 }
 
 /// Puts `load` on `service` with `driver`, the run's accounts named `prefix`.
@@ -296,6 +299,7 @@ pub(crate) fn put(
         took,
         medians: Vec::new(),
         refusals: Vec::new(),
+        kinds: BTreeSet::new(),
     };
     for line in text.lines() {
         let Ok(value) = serde_json::from_str::<Value>(line) else {
@@ -305,10 +309,14 @@ pub(crate) fn put(
             report.answered = total["answered"].as_u64().unwrap_or(0);
             report.refused = total["refused"].as_u64().unwrap_or(0);
             report.busy = total["busy"].as_u64().unwrap_or(0);
-        } else if let (Some(name), Some(median)) =
-            (value["request"].as_str(), value["median_us"].as_u64())
-        {
-            report.medians.push((name.to_owned(), median));
+        } else if let Some(name) = value["request"].as_str() {
+            if let Some(median) = value["median_us"].as_u64() {
+                report.medians.push((name.to_owned(), median));
+            }
+            let words = value["refused"].as_object().into_iter().flatten();
+            report
+                .kinds
+                .extend(words.map(|(word, _)| (name.to_owned(), word.clone())));
             if let Some(refused) = refusals(name, &value["refused"]) {
                 report.refusals.push(refused);
             }

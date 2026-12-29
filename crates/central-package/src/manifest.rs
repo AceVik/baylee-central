@@ -27,6 +27,9 @@ pub const WORKER: &str = "central-picture-worker";
 pub const INSTALLER: &str = "central-deploy";
 /// The runtime role's rights.
 pub const GRANTS: &str = "grants.sql";
+/// What takes every right from the runtime again before a release goes back to
+/// the one before it. That one cannot know what it has to take.
+pub const NO_RIGHTS: &str = "no-rights.sql";
 /// The website's files.
 pub const SITE: &str = "site";
 /// The one of them that names the others.
@@ -302,7 +305,7 @@ impl Manifest {
                 return Err(Refused::Missing(program));
             }
         }
-        for needed in [GRANTS, SITE_LIST] {
+        for needed in [GRANTS, NO_RIGHTS, SITE_LIST] {
             if !paths.contains(needed) {
                 return Err(Refused::Missing(needed));
             }
@@ -316,6 +319,14 @@ impl Manifest {
     /// [`Refused::Field`] when it names another tag.
     pub fn is_of(&self, tag: &str) -> Result<(), Refused> {
         field("tag", &self.tag, tag)
+    }
+
+    /// Whether it was built from this commit.
+    ///
+    /// # Errors
+    /// [`Refused::Field`] when it names another one.
+    pub fn is_at(&self, commit: &str) -> Result<(), Refused> {
+        field("commit", &self.commit, commit)
     }
 
     /// Whether its programs run here: on a C library `has` and a processor

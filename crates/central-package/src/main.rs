@@ -2,9 +2,10 @@
 //! secret checks out nothing and compiles nothing: it gets this program and the
 //! package from the job before it.
 //!
-//! - `central-package sign <folder>` signs the one manifest in `folder` with
-//!   the secret on standard input, once the payload is the one the manifest
-//!   names and the secret's public half is among the recorded keys.
+//! - `central-package sign <folder> <tag> <commit>` signs the one manifest in
+//!   `folder` with the secret on standard input, once it is this tag's at this
+//!   commit, the payload is the one it names and the secret's public half is
+//!   among the recorded keys.
 //! - `central-package check <folder>` checks signature, payload and every file
 //!   as a server does, with the recorded keys.
 //! - `central-package new-key <file>` makes a key: the secret goes into a new
@@ -19,13 +20,14 @@ use std::path::Path;
 use std::process::ExitCode;
 use zeroize::Zeroizing;
 
-const USAGE: &str = "usage: central-package sign <folder> | check <folder> | new-key <file>";
+const USAGE: &str =
+    "usage: central-package sign <folder> <tag> <commit> | check <folder> | new-key <file>";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     let done = match args[..] {
-        ["sign", folder] => sign(Path::new(folder)),
+        ["sign", folder, tag, commit] => sign(Path::new(folder), tag, commit),
         ["check", folder] => check(Path::new(folder)),
         ["new-key", file] => new_key(Path::new(file)),
         _ => {
@@ -81,7 +83,7 @@ fn read(path: &Path, most: u64) -> Result<Vec<u8>, Refused> {
     Ok(bytes)
 }
 
-fn sign(folder: &Path) -> Result<String, Refused> {
+fn sign(folder: &Path, tag: &str, commit: &str) -> Result<String, Refused> {
     let mut secret = Zeroizing::new(String::new());
     std::io::stdin()
         .take(256)
@@ -94,6 +96,8 @@ fn sign(folder: &Path) -> Result<String, Refused> {
     // As the server will see it, before anything is written: also that this
     // secret is the one whose public half the repository records.
     let whole = Signed::open(bytes, signature, &Keys::parse(keys::RECORDED)?)?;
+    whole.manifest.is_of(tag)?;
+    whole.manifest.is_at(commit)?;
     let meant = &whole.manifest.payload;
     let (sha256, size) = fs::File::open(folder.join(&names.payload))
         .and_then(payload::digest)

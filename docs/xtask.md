@@ -532,7 +532,7 @@ server does with it is in [operations](operations.md#updates-from-signed-package
 
 `<out>/summary.md` says in its first line whether there is a way back. The
 release job shows it before the owner approves the signature. Nothing is signed
-here: `central-package sign <folder>` does that, with the secret on standard
+here: `central-package sign <folder> <tag> <commit>` does that, with the secret on standard
 input, and `central-package check <folder>` checks a package as a server does.
 
 `central-service` names its commit at `/health/release` when it is built with

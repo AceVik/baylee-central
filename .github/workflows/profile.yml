@@ -28,7 +28,7 @@ jobs:
   # throwaway PostgreSQL in Docker, with a TLS authority OpenSSL makes.
   train:
     runs-on: ubuntu-26.04
-    timeout-minutes: 90
+    timeout-minutes: 120
     permissions:
       contents: read
     steps:
@@ -43,11 +43,13 @@ jobs:
           grep -qw fma /proc/cpuinfo
       - name: Install pinned toolchain with llvm-tools
         run: rustup toolchain install 1.100.0 --profile minimal --component llvm-tools --target wasm32-unknown-unknown
+      # A tag's profile comes from its sources alone, as its programs do.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        if: github.ref_type != 'tag'
         with:
           shared-key: central-pgo
           cache-on-failure: true
-          save-if: ${{ startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main' }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo fetch --locked
       - name: Build tools, ffmpeg for the training's pictures
         run: sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 update && sudo apt-get install -y --no-install-recommends clang libclang-dev cmake nasm ffmpeg brotli xz-utils

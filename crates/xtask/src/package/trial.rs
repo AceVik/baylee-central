@@ -9,14 +9,16 @@
 //! ```
 //!
 //! The first two have to pass. When the last does not, the package says that
-//! there is no way back, and why.
+//! there is no way back, and why. It passes when the players are refused nothing
+//! that they were not refused before the new release came.
 
+use std::collections::BTreeSet;
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream};
 use std::path::Path;
 use std::time::Duration;
 
-use super::Before;
+use super::{Before, NO_RIGHTS};
 use crate::fail::{Fail, OrFail, Result, after_cleanup};
 use crate::pgo::service::{Load, Rig, load_driver, put};
 use crate::random;
@@ -35,29 +37,35 @@ pub(super) fn run(
     root: &Path,
     files: &Path,
     commit: &str,
-    before: Option<&Before>,
+    before: &std::result::Result<Before, String>,
     migrations: &[String],
     one_way: &[String],
 ) -> Result<std::result::Result<(), String>> {
     let driver = load_driver(root)?;
     let new = files.join("central-service");
-    let old = before.map(|before| before.files.join("central-service"));
-    let first = before.map_or(files, |before| &before.files);
+    let old = before
+        .as_ref()
+        .ok()
+        .map(|before| before.files.join("central-service"));
+    let first = before.as_ref().map_or(files, |before| &before.files);
     let rig = Rig::new(
         &first.join("grants.sql"),
         &first.join("central-service"),
         None,
     )?;
     let outcome = (|| {
+        let mut usual = BTreeSet::new();
         if let Some(old) = &old {
-            evening(&driver, &rig, old, None)?;
+            usual = evening(&driver, &rig, old, None)?;
             println!("package: the release before ran on its own database");
         }
         rig.adopt(&files.join("grants.sql"), &new)?;
         evening(&driver, &rig, &new, Some(commit))?;
         println!("package: this release ran on it and answers as {commit}");
-        let (Some(before), Some(old)) = (before, &old) else {
-            return Ok(Err("there is no release before with a package".to_owned()));
+        let (before, old) = match (before, &old) {
+            (Ok(before), Some(old)) => (before, old),
+            (Err(why), _) => return Ok(Err(why.clone())),
+            (Ok(_), None) => return Err(Fail::new("The release before has no program")),
         };
         if let Some(name) = one_way
             .iter()
@@ -66,15 +74,17 @@ pub(super) fn run(
             return Ok(Err(format!("migration {name} is marked as having none")));
         }
         let added = migrations.len() - before.manifest.migrations.len().min(migrations.len());
-        let mut rights = std::fs::read(root.join("ops/no-rights.sql"))
-            .or_fail("ops/no-rights.sql is unreadable")?;
+        // As the server does it: the new package's own file.
+        let mut rights = std::fs::read(files.join(NO_RIGHTS))
+            .or_fail("The package's no-rights.sql is unreadable")?;
         rights.extend(
             std::fs::read(before.files.join("grants.sql"))
                 .or_fail("The rights of the release before are unreadable")?,
         );
         let back = rig
             .rights(&rights)
-            .and_then(|()| evening(&driver, &rig, old, None));
+            .and_then(|()| evening(&driver, &rig, old, None))
+            .and_then(|refused| nothing_new(&usual, &refused));
         Ok(match back {
             Ok(()) => {
                 println!("package: the release before runs again after {added} new migrations");
@@ -95,9 +105,30 @@ pub(super) fn run(
     }
 }
 
+/// The kinds of refusals an evening may have: which request, and with which word.
+type Refusals = BTreeSet<(String, String)>;
+
+/// Whether an evening went as the `usual` one. A table or a right the release
+/// before misses shows in one kind of request, which may be few of all. A budget
+/// that is used up (`busy`) hangs on the machine's speed and says nothing.
+fn nothing_new(usual: &Refusals, refused: &Refusals) -> Result<()> {
+    let new: Vec<String> = refused
+        .difference(usual)
+        .filter(|(_, word)| word != "busy")
+        .map(|(request, word)| format!("{request} {word}"))
+        .collect();
+    if new.is_empty() {
+        return Ok(());
+    }
+    Err(Fail::new(format!(
+        "its players were refused what they had before: {}",
+        new.join(", ")
+    )))
+}
+
 /// Starts `binary`, asks which commit it is where one is named, lets the
-/// players play and stops it.
-fn evening(driver: &Path, rig: &Rig, binary: &Path, commit: Option<&str>) -> Result<()> {
+/// players play and stops it; what they were refused.
+fn evening(driver: &Path, rig: &Rig, binary: &Path, commit: Option<&str>) -> Result<Refusals> {
     let service = rig.start(binary, None)?;
     let played = commit
         .map_or(Ok(()), |commit| answers_as(service.native(), commit))
@@ -107,10 +138,15 @@ fn evening(driver: &Path, rig: &Rig, binary: &Path, commit: Option<&str>) -> Res
             if report.refused * 4 > report.answered {
                 return Err(Fail::new("most of the players' requests were refused"));
             }
-            Ok(())
+            Ok(report.kinds)
         });
     let stopped = service.stop();
-    after_cleanup(played, stopped)
+    match played {
+        Ok(refused) => stopped.map(|()| refused),
+        Err(why) => Err(after_cleanup(Err(why), stopped)
+            .err()
+            .unwrap_or_else(|| Fail::new("The evening failed"))),
+    }
 }
 
 /// Whether `GET /health/release` names `commit`.
@@ -136,4 +172,24 @@ fn answers_as(address: SocketAddr, commit: &str) -> Result<()> {
     Err(Fail::new(
         "central-service was not built as this commit (CENTRAL_COMMIT)",
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Refusals, nothing_new};
+
+    #[test]
+    fn one_request_that_was_answered_before_is_enough() {
+        let refused = |kinds: &[(&str, &str)]| -> Refusals {
+            let own = |(request, word): &(&str, &str)| ((*request).into(), (*word).into());
+            kinds.iter().map(own).collect()
+        };
+        let usual = refused(&[("login", "rejected")]);
+        nothing_new(&usual, &refused(&[])).unwrap();
+        nothing_new(&usual, &refused(&[("login", "rejected"), ("chat", "busy")])).unwrap();
+        for new in [("decks", "unavailable"), ("login", "unavailable")] {
+            let why = nothing_new(&usual, &refused(&[new])).unwrap_err();
+            assert!(why.to_string().contains(new.0), "{why}");
+        }
+    }
 }
