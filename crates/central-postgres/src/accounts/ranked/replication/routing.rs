@@ -155,7 +155,7 @@ async fn role_live(
     let live = leases::health(db, column(row, "id")?).await?;
     let current = match role {
         Role::Primary => live.primary,
-        Role::Standby => live.standby || (live.waits && state == Phase::Paused),
+        Role::Standby => live.standby || (live.waits() && state == Phase::Paused),
     };
     if current
         && !live.expired

@@ -243,6 +243,9 @@ struct Ticket {
     expires_in: u64,
 }
 
+pub(super) fn refused(status: u16) -> Reply {
+    Reply::Http { status, body: None }
+}
 pub(super) fn admitted(handle: Secret, renew_in: u64) -> Result<Reply, Error> {
     Ok(Reply::Http {
         status: 200,

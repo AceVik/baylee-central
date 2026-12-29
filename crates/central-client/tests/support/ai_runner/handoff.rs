@@ -200,11 +200,13 @@ fn without_the_game(
         status
     };
     assert_eq!((reclaim(), ending()), (200, false));
-    gateway.lose(true);
+    // Something in front of the host may refuse as well. That says nothing of the game.
+    gateway.refuse(Some("<h1>403 Forbidden</h1>"));
+    assert_eq!((reclaim(), ending()), (403, false));
+    gateway.refuse(Some(r#"{"error":"no matching ranked seat"}"#));
     assert_eq!((reclaim(), ending()), (403, true));
-    // An answer like that can come from something before the host. A seat takes
-    // it back.
-    gateway.lose(false);
+    // A seat takes it back.
+    gateway.refuse(None);
     assert_eq!((reclaim(), ending()), (200, false));
 }
 

@@ -223,8 +223,7 @@ impl Relay {
         // The vault let it through only for the game Central holds for the match.
         let reclaims = matches!(call, Call::Reclaim { .. });
         let request = upstream::prepare(call, fence, before.game, admission.as_ref())?;
-        let development = self.development;
-        let origin = before.origin.clone();
+        let (development, origin) = (self.development, before.origin.clone());
         let result = tokio::task::spawn_blocking(move || {
             let _slot = slot;
             upstream::send(&origin, development, &request)
@@ -243,11 +242,8 @@ impl Relay {
             seat_answered(identity, owner, fence.match_id, &result).await?;
         }
         let reply = match result {
-            upstream::ResultBody::Status(status) => Reply::Http { status, body: None },
-            upstream::ResultBody::NoSeat => Reply::Http {
-                status: 403,
-                body: None,
-            },
+            upstream::ResultBody::Status(status) => upstream::refused(status),
+            upstream::ResultBody::NoSeat => upstream::refused(403),
             upstream::ResultBody::Admitted { token, renew_in } => {
                 upstream::admitted(self.vault.admission(&scope, token, renew_in)?, renew_in)?
             }

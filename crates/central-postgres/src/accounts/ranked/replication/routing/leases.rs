@@ -6,14 +6,24 @@ use sea_orm::{ConnectionTrait, DatabaseTransaction, QueryResult, prelude::Uuid};
 pub(super) struct Health {
     pub(super) primary: bool,
     pub(super) standby: bool,
-    /// The second host has voted in this match and its grant stands, so the
-    /// place is kept for it while the match is paused.
-    keeps: bool,
-    /// It keeps the place and is around.
-    pub(super) waits: bool,
+    pub(super) expired: bool,
+    kept: Option<Kept>,
+}
+
+/// The second host has voted in this match and its grant stands, so that a
+/// pause keeps the place for it.
+struct Kept {
+    /// It is around, though maybe without its engine.
+    seen: bool,
     /// It has voted in this term.
     voted: bool,
-    pub(super) expired: bool,
+}
+
+impl Health {
+    /// Whether the second host may take its place up again in a pause.
+    pub(super) fn waits(&self) -> bool {
+        self.kept.as_ref().is_some_and(|kept| kept.seen)
+    }
 }
 
 // Ready can already own another offer. Defer maintenance when a concurrent
@@ -53,17 +63,22 @@ pub(super) async fn health(db: &DatabaseTransaction, id: Uuid) -> Result<Health,
         SELECT EXISTS(SELECT 1 FROM alive WHERE leader AND leased AND seen) AS primary_live,
          EXISTS(SELECT 1 FROM alive WHERE NOT leader AND leased AND seen) AS standby_live,
          EXISTS(SELECT 1 FROM alive WHERE NOT leader AND known) AS standby_keeps,
-         EXISTS(SELECT 1 FROM alive WHERE NOT leader AND known AND seen) AS standby_waits,
+         EXISTS(SELECT 1 FROM alive WHERE NOT leader AND seen) AS standby_seen,
          EXISTS(SELECT 1 FROM alive WHERE NOT leader AND voted) AS standby_voted,
          (lease_until<=clock_timestamp() OR COALESCE(paused_until<=clock_timestamp(),false)) AS expired FROM slots"),
         vec![id.into()])).await.map_err(unavailable)?.ok_or(Error::Rejected)?;
     Ok(Health {
         primary: column(&row, "primary_live")?,
         standby: column(&row, "standby_live")?,
-        keeps: column(&row, "standby_keeps")?,
-        waits: column(&row, "standby_waits")?,
-        voted: column(&row, "standby_voted")?,
         expired: column(&row, "expired")?,
+        kept: column::<bool>(&row, "standby_keeps")?
+            .then(|| {
+                Ok::<_, Error>(Kept {
+                    seen: column(&row, "standby_seen")?,
+                    voted: column(&row, "standby_voted")?,
+                })
+            })
+            .transpose()?,
     })
 }
 
@@ -176,17 +191,17 @@ pub(super) async fn maintain(db: &DatabaseTransaction, row: &QueryResult) -> Res
     }
     // A host that offers the build may take the place at any time, another that
     // has voted here only when the second host is not around.
-    let next = offers::replacement(db, id, primary, backup, &build, !live.waits).await?;
-    let standby = match (next, backup) {
-        (Some(host), _) => Some((host.id, host.epoch)),
-        (None, None) => return pause(db, id).await,
+    let next = offers::replacement(db, id, primary, backup, &build, !live.waits()).await?;
+    let standby = match (next, backup, live.kept) {
+        (Some(host), ..) => Some((host.id, host.epoch)),
+        (None, None, _) => return pause(db, id).await,
         // Each new term costs the leader its engine. A term the second host has
         // not voted in yet waits for it as it is, for as long as the pause
         // lasts. One it has voted in ends here, because it votes once in a
         // term and has to vote afresh when it comes back.
-        (None, Some(_)) if live.keeps && !live.voted => return pause(db, id).await,
-        (None, Some(host)) if live.keeps => Some((host, column(row, "standby_epoch")?)),
-        (None, Some(_)) => None,
+        (None, Some(_), Some(kept)) if !kept.voted => return pause(db, id).await,
+        (None, Some(host), Some(_)) => Some((host, column(row, "standby_epoch")?)),
+        (None, Some(_), None) => None,
     };
     rotate(db, id, standby).await
 }
