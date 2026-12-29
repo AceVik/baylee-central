@@ -10238,7 +10238,10 @@ came of it:
 - *Cookies in a socket's handshake.* The page listener refused them as it does with a
   request. A browser adds them unasked, a neighbour's of the same site too, so any such
   cookie would have taken push and ranked away. They are dropped unread there. Tried with
-  handshakes of the tests' own over the real listener, not yet with a browser's.
+  handshakes of the tests' own over the real listener, and with a browser's: Chromium 161,
+  Firefox 162 and WebKit 27.2, signed in on the website, each sent all its cookies with
+  the page's sockets. The push socket opened with a ticket and told its events, and closed
+  for the same ticket again; the ranked relay took the handshake, with no game behind it.
 
 Each check was taken out once to see its test fail: the referrer's origin, the digest,
 the start script's rule, the website's sign-out (asked for with the approval, done by the
@@ -10249,9 +10252,13 @@ Tests: the store against PostgreSQL 18 (every refusal, races of two redeems, the
 limits, revocation), the client library over the three real listeners
 (`cargo xtask postgres --page-only`), the page listener's permissions, the
 website's page in Chromium at two widths and eleven languages, and Baylee's own
-account worker in Chromium against a real Central and the real website. That last run
-used throwaway tests, which are not in the repository: the worker is Baylee's. In Firefox
-and WebKit only the referrer was tried, not a whole sign-in.
+account worker against a real Central and the real website, in Chromium 161, Firefox 162
+and WebKit 27.2: the sign-in, a wrong password first, a reload, the end from the account
+page, the kept record put back after that end, and the sign-out. These last runs used
+throwaway tests, which are not in the repository: the worker is Baylee's. Behind plain
+http WebKit keeps no `Secure` cookie, so there a front of the tests' own took that word
+and the `__Host-` prefix off and put the prefix on again. No run went through the
+production's proxy.
 
 What stays, and was accepted: a script in the page's origin, and whoever controls its
 static files, can get the master key of whoever plays there; `Origin` proves nothing for
