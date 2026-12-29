@@ -310,50 +310,7 @@ pub fn parse(args: &[String]) -> Result<Task> {
         ("policy", Some("--compiler-probe")) => Ok(Task::Policy {
             compiler_probe: true,
         }),
-        ("postgres", None) => Ok(Task::Postgres {
-            exercise_failure: false,
-            scope: postgres::Scope::All,
-        }),
-        ("postgres", Some("--exercise-failure")) => Ok(Task::Postgres {
-            exercise_failure: true,
-            scope: postgres::Scope::All,
-        }),
-        ("postgres", Some("--advent-only")) => Ok(Task::Postgres {
-            exercise_failure: false,
-            scope: postgres::Scope::Advent,
-        }),
-        ("postgres", Some("--tower-only")) => Ok(Task::Postgres {
-            exercise_failure: false,
-            scope: postgres::Scope::Tower,
-        }),
-        ("postgres", Some("--tower-access-only")) => Ok(Task::Postgres {
-            exercise_failure: false,
-            scope: postgres::Scope::TowerAccess,
-        }),
-        ("postgres", Some("--tower-awards-only")) => Ok(Task::Postgres {
-            exercise_failure: false,
-            scope: postgres::Scope::TowerAwards,
-        }),
-        ("postgres", Some("--web-play-only")) => Ok(Task::Postgres {
-            exercise_failure: false,
-            scope: postgres::Scope::WebPlay,
-        }),
-        ("postgres", Some("--page-only")) => Ok(Task::Postgres {
-            exercise_failure: false,
-            scope: postgres::Scope::Page,
-        }),
-        ("postgres", Some("--ai-only")) => Ok(Task::Postgres {
-            exercise_failure: false,
-            scope: postgres::Scope::AiPlayers,
-        }),
-        ("postgres", Some("--replicas-only")) => Ok(Task::Postgres {
-            exercise_failure: false,
-            scope: postgres::Scope::Replicas,
-        }),
-        ("postgres", Some("--store-only")) => Ok(Task::Postgres {
-            exercise_failure: false,
-            scope: postgres::Scope::Store,
-        }),
+        ("postgres", part) => parse_postgres(part).ok_or_else(usage),
         ("smoke", None) => Ok(Task::Smoke {
             exercise_failure: false,
         }),
@@ -374,6 +331,28 @@ pub fn parse(args: &[String]) -> Result<Task> {
         }),
         _ => Err(usage()),
     }
+}
+
+/// The whole PostgreSQL fixture, or one part of it.
+fn parse_postgres(part: Option<&str>) -> Option<Task> {
+    use postgres::Scope;
+    let scope = match part {
+        None | Some("--exercise-failure") => Scope::All,
+        Some("--store-only") => Scope::Store,
+        Some("--advent-only") => Scope::Advent,
+        Some("--tower-only") => Scope::Tower,
+        Some("--tower-access-only") => Scope::TowerAccess,
+        Some("--tower-awards-only") => Scope::TowerAwards,
+        Some("--web-play-only") => Scope::WebPlay,
+        Some("--page-only") => Scope::Page,
+        Some("--ai-only") => Scope::AiPlayers,
+        Some("--replicas-only") => Scope::Replicas,
+        Some(_) => return None,
+    };
+    Some(Task::Postgres {
+        exercise_failure: part == Some("--exercise-failure"),
+        scope,
+    })
 }
 
 /// Runs the task `args` name, printing what passed.
