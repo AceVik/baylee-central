@@ -10042,10 +10042,8 @@ an independent audit.
 
 ## Signed packages and the installer, 28 December 2026
 
-Design pass. Until now the server fetched a commit and compiled it, so
-every dependency's build script ran there, and nothing but Git's transport said
-whose commit it was. Now CI builds, one job signs, and the server installs what
-is signed. Invariants: nothing of a package is read before its manifest's
+Design pass. Until now the server compiled Central itself. Now CI builds, one
+job signs, and the server installs only what is signed. Invariants: nothing of a package is read before its manifest's
 signature verifies against a key in a root-owned file no release can change
 (`verify_strict`, keys of small order refused); no file is used before its hash
 fits; the installed release is contained in every one that follows it; nothing
@@ -10075,7 +10073,7 @@ refuses, a migration that fails, a service and a website that do not start, with
 and without a way back, the dump put back, a gateway deploy between two of its
 runs, a backup, matches for longer than half an hour and than three hours, a
 misspelt switch, a folder that is somebody else's, and a run killed while it
-migrates. On its steps with a stand-in machine: a power cut at every step of
+migrates. On its steps with a stand-in machine: a pause that cannot be written, and a power cut at every step of
 every path. Ten mistakes were put into the steps on purpose and each made a test
 fail. On the pause: two seats and an AI's seat stay waiting while it stands, and a
 row that says more than an hour is ignored.

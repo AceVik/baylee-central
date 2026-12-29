@@ -121,8 +121,12 @@ impl Machine for Fake {
         Ok(self.busy.map_or(Ok(()), |who| Err(who.into())))
     }
 
-    fn pairing(&mut self, seconds: u64) {
+    fn pairing(&mut self, seconds: u64) -> Result<()> {
+        if self.breaks == Some("pairing") {
+            return Err(Fail::new("the lock is somebody else's"));
+        }
         self.paused = seconds;
+        Ok(())
     }
 
     fn keep(&mut self, installed: &str) -> Result<()> {
@@ -465,6 +469,21 @@ fn it_waits_for_matches_deploys_and_backups() {
         ended,
         Ok(Ended::Waits("a gateway deploy is under way".into()))
     );
+}
+
+/// A match that begins after the count would be cut off.
+#[test]
+fn a_central_that_cannot_be_asked_to_pair_nobody_is_not_stopped() {
+    let mut m = Fake::new();
+    m.breaks = Some("pairing");
+    let mut state = State::default();
+    let ended = install(&mut m, &mut state, &next(None)).unwrap();
+    assert!(matches!(ended, Ended::Waits(_)), "{ended:?}");
+    assert_eq!((m.running, m.dumps), (Some(Which::Before), 0));
+    assert!(state.waiting.is_some() && m.saved.waiting.is_some());
+    m.breaks = None;
+    let ended = install(&mut m, &mut state, &next(None)).unwrap();
+    assert!(matches!(ended, Ended::Installed), "{ended:?}");
 }
 
 #[test]

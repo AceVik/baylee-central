@@ -223,10 +223,8 @@ impl Machine for Server<'_> {
         }))
     }
 
-    fn pairing(&mut self, seconds: u64) {
-        if let Err(why) = self.database().pairing(seconds) {
-            self.say(&format!("the pairing's pause: {why}"));
-        }
+    fn pairing(&mut self, seconds: u64) -> Result<()> {
+        self.database().pairing(seconds)
     }
 
     fn keep(&mut self, installed: &str) -> Result<()> {

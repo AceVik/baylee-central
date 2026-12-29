@@ -57,6 +57,9 @@ pub(crate) fn load_driver(root: &Path) -> Result<PathBuf> {
         Command::new(workspace::cargo())
             .current_dir(root)
             .args(["build", "--locked", "--release", "-p", "central-load"])
+            // Where it is looked for below, whatever the caller's environment.
+            .arg("--target-dir")
+            .arg(root.join("target"))
             .env("CARGO_TERM_COLOR", "never"),
         "central-load could not be built",
     )?;

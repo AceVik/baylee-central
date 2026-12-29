@@ -47,7 +47,7 @@ pub trait Machine {
     /// The locks, or who has one.
     fn hold(&mut self) -> Result<std::result::Result<Self::Held, String>>;
     /// Asks Central to pair nobody for so many seconds, or to go on at once.
-    fn pairing(&mut self, seconds: u64);
+    fn pairing(&mut self, seconds: u64) -> Result<()>;
 
     /// Copies what is installed, programs, rights and website, to go back to.
     fn keep(&mut self, installed: &str) -> Result<()>;
@@ -120,8 +120,13 @@ pub fn install<M: Machine>(m: &mut M, state: &mut State, next: &Next) -> Result<
         Err(who) => return wait(m, state, next, format!("{who} is under way"), false),
     };
     // Nobody is paired from here on, so the answer now holds until the stop.
+    // Without the pause a match could begin after it was counted.
     if up {
-        m.pairing(LAST_HOLD);
+        if let Err(why) = m.pairing(LAST_HOLD) {
+            drop(held);
+            let why = format!("Central could not be asked to pair nobody ({why})");
+            return wait(m, state, next, why, false);
+        }
         if let Some(why) = playing(m)? {
             drop(held);
             return wait(m, state, next, why, true);
@@ -206,6 +211,13 @@ fn phase<M: Machine>(
     m.save(state)
 }
 
+/// Where nothing hangs on it: the next run asks again, and a pause ends by itself.
+fn ask_pairing<M: Machine>(m: &mut M, seconds: u64) {
+    if let Err(why) = m.pairing(seconds) {
+        m.say(&format!("the pairing's pause: {why}"));
+    }
+}
+
 /// Not now. When only matches are in the way for long, Central is asked to pair
 /// nobody for a while; when that does not help either, a person is told once a
 /// day and people are paired again.
@@ -229,9 +241,9 @@ fn wait<M: Machine>(
     waiting.told = days;
     let today = waited % DAY;
     if matches && (HOLD_AFTER..HOLD_UNTIL).contains(&today) {
-        m.pairing(HOLD);
+        ask_pairing(m, HOLD);
     } else {
-        m.pairing(0);
+        ask_pairing(m, 0);
     }
     m.say(&format!("{} waits: {why}", next.tag));
     if tell {
@@ -262,7 +274,7 @@ fn change<M: Machine>(m: &mut M, state: &mut State, next: &Next) -> Result<Ended
     if let Err(why) = done {
         return Ok(back(m, state, next, Phase::Changing, &why.to_string()));
     }
-    m.pairing(0);
+    ask_pairing(m, 0);
     state.failed = None;
     // Not known is not "as before": the next run asks the database again.
     state.history = m.history().ok();
@@ -325,7 +337,7 @@ fn back<M: Machine>(m: &mut M, state: &mut State, next: &Next, from: Phase, why:
         let why = format!("{why}; and the release before does not start either: {also}");
         return stand_still(m, state, next, &why);
     }
-    m.pairing(0);
+    ask_pairing(m, 0);
     failed(m, state, next, why, false);
     m.mail(
         &format!("Central {} was not installed", next.tag),

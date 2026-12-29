@@ -211,7 +211,10 @@ fn signatures(world: &World) {
     done(update());
     still(world, "none");
     let unsigned = folder.display().to_string();
-    refused(by_hand(&["install", "--from", &unsigned]), "folder has not one file");
+    refused(
+        by_hand(&["install", "--from", &unsigned]),
+        "folder has not one file",
+    );
     still(world, "none, by hand");
 
     // Somebody else's. A person is told the third time and not again.
@@ -266,8 +269,14 @@ fn older(world: &World) {
     offer(&[&new, &old]);
     done(update());
     let folder = folder.display().to_string();
-    refused(by_hand(&["install", "--from", &folder]), "does not hold the installed");
-    refused(by_hand(&["install", &old.tag]), "does not hold the installed");
+    refused(
+        by_hand(&["install", "--from", &folder]),
+        "does not hold the installed",
+    );
+    refused(
+        by_hand(&["install", &old.tag]),
+        "does not hold the installed",
+    );
     whole(&new);
     assert_eq!(process(), was);
 }
