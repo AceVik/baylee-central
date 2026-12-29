@@ -99,7 +99,7 @@ impl<'a> File<'a> {
         if let Some((_, there)) = &misplaced {
             link.target.clone_from(there);
         }
-        // `[terms](legal.md) §3` is about the section, too.
+        // A link with a section behind it is about that section, too.
         let section = at.section.as_ref().filter(|_| anchor.is_none());
         let wanted = anchor.map(Wanted::Anchor).or(section.map(Wanted::Section));
         let went = section::follow(link.repository, &link.target, wanted);
