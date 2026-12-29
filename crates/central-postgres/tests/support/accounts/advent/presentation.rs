@@ -141,20 +141,33 @@ async fn ranked(
     // An administrator sees what the two see, and presents nothing for them.
     let role = |sql| {
         let account = [f.observer.account.into()];
-        f.db.execute_raw(Statement::from_sql_and_values(DbBackend::Postgres, sql, account))
+        f.db.execute_raw(Statement::from_sql_and_values(
+            DbBackend::Postgres,
+            sql,
+            account,
+        ))
     };
-    role("INSERT INTO central_identity.account_roles(account_id,role) VALUES($1,'admin')").await.unwrap();
+    role("INSERT INTO central_identity.account_roles(account_id,role) VALUES($1,'admin')")
+        .await
+        .unwrap();
     assert!(
         matches!(f.call(&f.observer,show.clone()).await.unwrap(),A::TableLooks{seats} if seats[0].sleeve==Some(sleeve.asset))
     );
-    assert!(matches!(f.call(&f.observer,asset(0)).await.unwrap(),A::Cached{asset} if asset==mat.asset));
+    assert!(
+        matches!(f.call(&f.observer,asset(0)).await.unwrap(),A::Cached{asset} if asset==mat.asset)
+    );
     assert!(f.call(&f.observer, asset(1)).await.is_err());
     assert!(f.call(&f.observer, present(equipment)).await.is_err());
     f.db.execute_raw(Statement::from_sql_and_values(DbBackend::Postgres,
         "UPDATE central_identity.ranked_matches SET state='void',finished_at=clock_timestamp(),deck_a=NULL,deck_b=NULL WHERE id=$1",[id.into()])).await.unwrap();
     assert!(f.call(&f.bob, asset(0)).await.is_err());
-    assert!(f.call(&f.observer, asset(0)).await.is_err(), "no longer than they do");
-    role("DELETE FROM central_identity.account_roles WHERE account_id=$1").await.unwrap();
+    assert!(
+        f.call(&f.observer, asset(0)).await.is_err(),
+        "no longer than they do"
+    );
+    role("DELETE FROM central_identity.account_roles WHERE account_id=$1")
+        .await
+        .unwrap();
     assert!(f.call(&f.bob, variants).await.is_err());
     assert!(f.call(&f.bob, selected).await.is_err());
     assert!(f.call(&f.alice, show).await.is_err());
