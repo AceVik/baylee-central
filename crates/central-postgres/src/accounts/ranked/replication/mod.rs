@@ -17,6 +17,7 @@ mod relay;
 pub(super) mod routing;
 mod seat;
 mod service;
+mod stops;
 
 pub(super) use seat::{seat, seat_status};
 pub(super) use service::{handle, legacy};
@@ -46,9 +47,15 @@ const SECOND_WAITS: &str = "(r.standby_until>clock_timestamp() OR (r.phase='paus
 /// attached engine of exactly that build, and without them its lease ends.
 /// One that has not voted must offer the build. The game alone is no such
 /// sign: a host that awaits consent pulses before it has an engine, and could
-/// hold a place that it cannot fill.
-pub(in crate::accounts) const KEEPS_PLACE: &str = "(h.compatibility=r.compatibility OR EXISTS
- (SELECT 1 FROM central_identity.ranked_witnesses w WHERE w.match_id=r.match_id AND w.host_id=h.host_id))";
+/// hold a place that it cannot fill. A host that has stopped the match too often
+/// may not act for it at all, whatever it offers (`stops`).
+pub(in crate::accounts) const KEEPS_PLACE: &str = concat!(
+    "((h.compatibility=r.compatibility OR EXISTS
+ (SELECT 1 FROM central_identity.ranked_witnesses w WHERE w.match_id=r.match_id AND w.host_id=h.host_id))
+ AND ",
+    stops::welcome!(),
+    ")"
+);
 
 async fn exists(db: &DatabaseTransaction, sql: &str, id: Uuid) -> Result<bool, Error> {
     Ok(db

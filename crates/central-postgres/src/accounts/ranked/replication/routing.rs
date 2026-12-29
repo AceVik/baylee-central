@@ -4,7 +4,7 @@ use super::super::{
     host::{self, Host},
     privacy, statement, unavailable,
 };
-use super::{FIRST_WAITS, KEEPS_PLACE, SECOND_WAITS};
+use super::{FIRST_WAITS, KEEPS_PLACE, SECOND_WAITS, clock, stops};
 use api::replica::{Digest, Fence, HostResponse, Phase, Role, Work};
 use sea_orm::{ConnectionTrait, DatabaseTransaction, QueryResult, prelude::Uuid};
 
@@ -194,6 +194,7 @@ pub(super) async fn pulse(
     }
     let role = super::role(db, &row, host).await?;
     let live = role_live(db, &row, role).await?;
+    let late = clock::late(db, id).await?;
     // A host that awaits the players' approval pulses before it has an engine.
     // That is a lease for one that offers the build. One that is here by its
     // vote waits without: a host that offers the build may still take the
@@ -205,10 +206,12 @@ pub(super) async fn pulse(
     {
         leases::pulse(db, id, role).await?;
     }
-    if role == Role::Primary
-        && (!live.standby || super::phase(&row)? == Phase::Paused || column(&row, "alone")?)
+    if late
+        || role == Role::Primary
+            && (!live.standby || super::phase(&row)? == Phase::Paused || column(&row, "alone")?)
     {
-        // The match may go on with this host alone, or another catch up beside it.
+        // An input may have waited too long. The match may go on with this host
+        // alone, or another catch up beside it.
         // A replacement may register after promotion, while both seats wait for a quorum.
         // Commit the new fence, then return only what its current operators may see.
         leases::maintain(db, &row).await?;
@@ -216,7 +219,12 @@ pub(super) async fn pulse(
         if matches!(super::phase(&current)?, Phase::Void | Phase::Finished) {
             return Ok(HostResponse::Done);
         }
-        return assignment(db, &current, host, role).await;
+        // It may have the other place now, or none any more.
+        return match super::role(db, &current, host).await {
+            Ok(role) => assignment(db, &current, host, role).await,
+            Err(Error::Rejected) => Ok(HostResponse::Done),
+            Err(error) => Err(error),
+        };
     }
     assignment(db, &row, host, role).await
 }

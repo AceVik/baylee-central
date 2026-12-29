@@ -1,6 +1,6 @@
 //! Allocate verified capacity under the same locks for ordinary games, mirrored
 //! games and standby replacements. The operator of the official host is NULL.
-use super::{Error, Host, column, statement, unavailable};
+use super::{Error, Host, column, statement, stops, unavailable};
 use sea_orm::{ConnectionTrait, DatabaseTransaction, QueryResult, prelude::Uuid};
 
 const OFFERS: &str = "SELECT h.host_id,g.origin,g.owner_id,h.ranked_epoch,h.compatibility,
@@ -34,6 +34,9 @@ const APPROVED: &str = "(SELECT count(*) FROM central_identity.ranked_host_permi
      ORDER BY published_at DESC,version DESC LIMIT 1) t ON true
    WHERE q.match_id=$4 AND q.host_id=h.host_id AND q.allowed AND q.epoch=h.ranked_epoch AND q.origin=g.origin
      AND q.version IS NOT DISTINCT FROM t.version AND q.digest IS NOT DISTINCT FROM t.digest)=2";
+
+/// Host `h` has not stopped the match of replica `r` too often.
+const WELCOME: &str = stops::welcome!();
 
 const ORDER: &str = "pressure,games,seen_at DESC,host_id";
 
@@ -300,6 +303,7 @@ pub(super) async fn replacement(
          WHERE w.match_id=$4 AND w.host_id=h.host_id)) AND h.host_id<>$2 AND h.host_id IS DISTINCT FROM $3
        AND h.seen_at>clock_timestamp()-interval '45 seconds' AND g.owner_id IS DISTINCT FROM
         (SELECT owner_id FROM central_identity.gateways WHERE id=$2) AND (NOT $6 OR {APPROVED})
+       AND EXISTS (SELECT 1 FROM central_identity.ranked_replicas r WHERE r.match_id=$4 AND {WELCOME})
        ORDER BY (h.compatibility IS NOT DISTINCT FROM $1) DESC,{ORDER} LIMIT 1"
     );
     let row = db

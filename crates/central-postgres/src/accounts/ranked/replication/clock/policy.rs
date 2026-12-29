@@ -10,6 +10,10 @@ pub(super) const AWAY_MS: i64 = 60_000;
 // The native seat and primary publish at least once each five seconds. A gap
 // across three consecutive observations is an outage, never billable catch-up.
 const HEARTBEAT_MS: i64 = 15_000;
+/// How long an input may wait for its certificate while the match is played. A
+/// gateway gives an engine half a minute for one step, so a host that is only
+/// slow is through by then; one that restarts has the time of its lease.
+const HELD_MS: i64 = 45_000;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(super) enum Due {
@@ -46,6 +50,9 @@ pub(super) struct State {
     /// while an input is held.
     #[serde(default)]
     thought_through: Option<i64>,
+    /// Since when the match has been played with an input held, without a pause.
+    #[serde(default)]
+    held_since: Option<i64>,
 }
 
 impl State {
@@ -78,11 +85,21 @@ impl State {
         self.charged_through = None;
         self.thought_through = None;
         self.missing_since = None;
+        self.held_since = None;
     }
 
-    /// From this observation on, an input is held or is not any more.
-    pub(super) fn hold(&mut self, held: bool) {
+    /// From this observation on, an input is held or is not any more. How long
+    /// counts only while the match is played (`playing`): when it goes on after
+    /// a pause with the input still open, the hosts have their whole time again.
+    pub(super) fn hold(&mut self, held: bool, playing: bool, now: i64) {
         self.held = held;
+        self.held_since = (held && playing).then(|| self.held_since.unwrap_or(now));
+    }
+
+    /// Whether an input has been held for longer than the hosts have for it.
+    pub(super) fn late(&self, now: i64) -> bool {
+        self.held_since
+            .is_some_and(|since| now.saturating_sub(since) >= HELD_MS)
     }
 
     /// Return time observed after the most recent bilateral proof of life.

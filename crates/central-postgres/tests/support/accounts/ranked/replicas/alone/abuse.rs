@@ -7,13 +7,13 @@ use super::{
         recovery::{Deadline, expire},
         updates::{listed, open, place, pulse, work},
     },
-    BUILD, agreed, generation, gone, input, left_alone, paused_for, record, vote,
+    BUILD, agreed, generation, gone, input, left_alone, paused_for, record, stops, vote,
 };
 use sea_orm::prelude::Uuid;
 
 /// The host that comes back has another result for what the leader certified by
 /// itself. Neither is believed.
-async fn returns_with_another_result(table: &Table<'_>) {
+async fn votes_differ_after_a_return(table: &Table<'_>) {
     let (live, fence) = left_alone(table, 69).await;
     let (matched, back) = (fence.match_id, live.witness);
     let head = input(table, &live, fence, live.leader, live.opening).await;
@@ -37,7 +37,7 @@ async fn paused_until_nothing(table: &Table<'_>, matched: api::Id) {
 /// The second host had already seen an input otherwise when it was lost. Its
 /// vote is of a term that is over, and still the leader cannot settle that input
 /// by itself: cutting the other off is no way round what it said.
-async fn overrules_nobody(table: &Table<'_>) {
+async fn votes_differ_with_a_lost_host(table: &Table<'_>) {
     let live = open(table, 72).await;
     let matched = live.fence.match_id;
     let head = input(table, &live, live.fence, live.leader, live.opening).await;
@@ -90,9 +90,70 @@ async fn one_leads(table: &Table<'_>) {
     paused_until_nothing(table, matched).await;
 }
 
+/// A vote is weighed by who is there when it comes, though nobody has looked
+/// after the match since. One of a host that is absent by then makes no two.
+async fn weighed_at_once(table: &Table<'_>) {
+    let (live, fence) = left_alone(table, 300).await;
+    let (matched, back) = (fence.match_id, live.witness);
+    back.ready(table.store, 2, BUILD).await;
+    pulse(table, live.leader, fence).await.unwrap();
+    let head = input(table, &live, fence, live.leader, live.opening).await;
+    vote(table, back, fence, head).await.unwrap();
+    expire(table, matched, Deadline::Standby).await;
+    vote(table, live.leader, fence, head).await.unwrap();
+    let alone = (generation(fence), live.leader.id, 0, None);
+    assert_eq!(record(table, matched).await, [alone]);
+    agreed(table, matched, head, &[live.leader]).await;
+
+    let last = input(table, &live, fence, live.leader, head).await;
+    let result = attestation(fence, last, 8, Some(api::Outcome::Draw));
+    live.leader.host(table.store, result).await.unwrap();
+    assert_eq!(table.receipt_count(matched).await, 2);
+    assert_eq!(record(table, matched).await, [alone]);
+}
+
+/// The match is on its leader, and a second host makes two of them again without
+/// a new generation. Then its operator changes its terms, nobody answers, and the
+/// match goes on alone a second time, still in the same generation. The record
+/// has both stretches, and the match is played to its end and rated.
+async fn second_stretch_in_one_generation(table: &Table<'_>) {
+    let (live, fence) = left_alone(table, 303).await;
+    let (matched, back) = (fence.match_id, live.witness);
+    back.ready(table.store, 2, BUILD).await;
+    pulse(table, live.leader, fence).await.unwrap();
+    let head = input(table, &live, fence, live.leader, live.opening).await;
+    vote(table, live.leader, fence, head).await.unwrap();
+    vote(table, back, fence, head).await.unwrap();
+    let ended = (generation(fence), live.leader.id, 0, Some(1));
+    assert_eq!(record(table, matched).await, [ended]);
+    agreed(table, matched, head, &[live.leader, back]).await;
+
+    privacy::terms(table.store, back, "beside").await;
+    let status = table.status(matched).await;
+    assert_eq!((status.phase, status.fence), (r::Phase::Paused, fence));
+    let stopped = [
+        (generation(live.fence), back.id),
+        (generation(fence), back.id),
+    ];
+    assert_eq!(stops(table, matched).await, stopped);
+    for seconds in [55, 60] {
+        assert_eq!(record(table, matched).await, [ended]);
+        paused_for(table, matched, seconds).await;
+        pulse(table, live.leader, fence).await.unwrap();
+    }
+    agreed(table, matched, head, &[live.leader]).await;
+    let again = (generation(fence), live.leader.id, 1, None);
+    assert_eq!(record(table, matched).await, [ended, again]);
+    let last = input(table, &live, fence, live.leader, head).await;
+    let result = attestation(fence, last, 8, Some(api::Outcome::Draw));
+    live.leader.host(table.store, result).await.unwrap();
+    assert_eq!(table.receipt_count(matched).await, 2);
+    assert_eq!(record(table, matched).await, [ended, again]);
+}
+
 /// A player who does not answer about a new host, or would refuse it, ends no
 /// running match: after a minute the question is gone and the match goes on.
-async fn no_answer(table: &Table<'_>) {
+async fn second_not_ready_neutral_leader(table: &Table<'_>) {
     let live = open(table, 12).await;
     let matched = live.fence.match_id;
     gone(table, live.witness, matched, Deadline::Standby).await;
@@ -122,10 +183,15 @@ async fn no_answer(table: &Table<'_>) {
         table.seat(table.seats[0].1, refuse).await,
         Err(Error::Conflict)
     );
+    // It is there and has room all along. Nobody is asked for it again, neither
+    // while the leader still has to vote nor afterwards.
+    table.outsider.ready(table.store, 2, BUILD).await;
+    let led = work(pulse(table, live.leader, fence).await.unwrap());
+    assert_eq!((led.fence, led.phase), (fence, r::Phase::Paused));
+    assert_eq!(place(table, matched).await.0, None);
     vote(table, live.leader, fence, live.opening).await.unwrap();
     pulse(table, live.leader, fence).await.unwrap();
     agreed(table, matched, live.opening, &[live.leader]).await;
-    // It is there and has room all along, and is not asked for again.
     table.outsider.ready(table.store, 2, BUILD).await;
     pulse(table, live.leader, fence).await.unwrap();
     assert_eq!(place(table, matched).await.0, None);
@@ -170,9 +236,11 @@ async fn withdrawn(table: &Table<'_>) {
 }
 
 pub(super) async fn run(table: &Table<'_>) {
-    returns_with_another_result(table).await;
-    overrules_nobody(table).await;
+    votes_differ_after_a_return(table).await;
+    votes_differ_with_a_lost_host(table).await;
     one_leads(table).await;
-    no_answer(table).await;
+    weighed_at_once(table).await;
+    second_not_ready_neutral_leader(table).await;
+    second_stretch_in_one_generation(table).await;
     withdrawn(table).await;
 }

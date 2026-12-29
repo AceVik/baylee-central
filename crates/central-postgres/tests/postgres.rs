@@ -470,7 +470,7 @@ async fn revert_to_pre_presence(operator: &sea_orm::DatabaseConnection) {
                         central_identity.ranked_cosmetic_steps,central_identity.ranked_cosmetic_unlocks,central_identity.ranked_cosmetic_catalog,central_identity.cosmetic_equip_rights,
                         central_identity.advent_table_outfits, central_identity.advent_table_looks, central_identity.advent_ranked_looks, central_identity.advent_entitlements,
                         central_identity.advent_solutions, central_identity.advent_doors, central_identity.advent_campaigns, central_identity.playmat_framing, central_identity.advent_art;
-             DROP TABLE central_identity.ranked_alone, central_identity.ranked_clocks, central_identity.ranked_commands,
+             DROP TABLE central_identity.ranked_alone, central_identity.ranked_stops, central_identity.ranked_clocks, central_identity.ranked_commands,
                         central_identity.ranked_host_permissions, central_identity.ranked_host_aliases,
                         central_identity.ranked_witnesses, central_identity.ranked_replicas;
              DROP FUNCTION central_identity.ranked_seed_erasure();

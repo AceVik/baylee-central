@@ -1,5 +1,7 @@
-//! A match that goes on with one host. Only the fixture moves its leases and the
-//! beginning of its pause; whatever follows from them traverses the runtime role.
+//! A match that goes on with one host. The cases carry the names of the table in
+//! `docs/ranked-replication-assurance.md` §"Who is missing, and what happens".
+//! Only the fixture moves the leases, the beginning of a pause and the wait of an
+//! input; whatever follows from them traverses the runtime role.
 use super::{
     BUILD, Error, Node, Table, apart, api,
     game::{Game, attestation},
@@ -12,6 +14,9 @@ use sea_orm::{ConnectionTrait, DbBackend, Statement, Value, prelude::Uuid};
 mod abuse;
 mod again;
 mod homes;
+mod late;
+mod owners;
+mod races;
 
 /// One stretch on one host: its generation, the host, from and until where.
 type Stretch = (i64, api::Id, i64, Option<i64>);
@@ -33,7 +38,7 @@ async fn record(table: &Table<'_>, matched: api::Id) -> Vec<Stretch> {
     rows(
         table,
         "SELECT generation,host_id,from_position,until_position FROM central_identity.ranked_alone
-         WHERE match_id=$1 ORDER BY generation",
+         WHERE match_id=$1 ORDER BY id",
         matched,
     )
     .await
@@ -47,6 +52,22 @@ async fn record(table: &Table<'_>, matched: api::Id) -> Vec<Stretch> {
         )
     })
     .collect()
+}
+
+/// For which hosts the match has had to stop, and in which generation.
+async fn stops(table: &Table<'_>, matched: api::Id) -> Vec<(i64, api::Id)> {
+    let sql = "SELECT generation,host_id FROM central_identity.ranked_stops
+               WHERE match_id=$1 ORDER BY id";
+    rows(table, sql, matched)
+        .await
+        .iter()
+        .map(|row| {
+            (
+                row.try_get("", "generation").unwrap(),
+                row.try_get::<Uuid>("", "host_id").unwrap().into_bytes(),
+            )
+        })
+        .collect()
 }
 
 /// The pause that the match is in began so many seconds ago.
@@ -72,6 +93,23 @@ async fn paused_for(table: &Table<'_>, matched: api::Id, seconds: i32) {
 async fn gone(table: &Table<'_>, node: &Node, matched: api::Id, role: Deadline) {
     down(table, node).await;
     expire(table, matched, role).await;
+}
+
+/// Every vote of the match is so many seconds older.
+async fn voted_ago(table: &Table<'_>, matched: api::Id, seconds: i32) {
+    table
+        .db
+        .execute_raw(Statement::from_sql_and_values(
+            DbBackend::Postgres,
+            "UPDATE central_identity.ranked_witnesses SET voted_at=voted_at-make_interval(secs=>$2)
+             WHERE match_id=$1",
+            [
+                Uuid::from_bytes(matched).into(),
+                Value::from(f64::from(seconds)),
+            ],
+        ))
+        .await
+        .unwrap();
 }
 
 fn generation(fence: r::Fence) -> i64 {
@@ -148,7 +186,7 @@ async fn agreed(table: &Table<'_>, matched: api::Id, head: r::Head, hosts: &[&No
 
 /// Two hosts have agreed on the opening, the second is gone for good, and the
 /// leader goes on by itself.
-async fn left_alone<'a>(table: &'a Table<'_>, key: u8) -> (Game<'a>, r::Fence) {
+async fn left_alone<'a>(table: &'a Table<'_>, key: u16) -> (Game<'a>, r::Fence) {
     let live = open(table, key).await;
     let matched = live.fence.match_id;
     gone(table, live.witness, matched, Deadline::Standby).await;
@@ -162,9 +200,8 @@ async fn left_alone<'a>(table: &'a Table<'_>, key: u8) -> (Game<'a>, r::Fence) {
 
 /// The second host is gone and no other is there. Thirty seconds into the pause,
 /// and not before, the leader certifies by itself, once it has voted in the new
-/// term. It belongs to one of the players here, which changes nothing. The match
-/// is rated, and its record says from where one host confirmed it.
-async fn goes_on(table: &Table<'_>) {
+/// term. The match is rated, and its record says from where one host confirmed it.
+async fn second_gone_neutral_leader(table: &Table<'_>) {
     let live = open(table, 48).await;
     let matched = live.fence.match_id;
     gone(table, live.witness, matched, Deadline::Standby).await;
@@ -206,11 +243,13 @@ async fn goes_on(table: &Table<'_>) {
     assert_eq!(table.status(matched).await.phase, r::Phase::Finished);
     assert_eq!(table.receipt_count(matched).await, 2);
     assert_eq!(record(table, matched).await, [stretch]);
+    let stopped = (generation(live.fence), live.witness.id);
+    assert_eq!(stops(table, matched).await, [stopped]);
 }
 
 /// The lost host comes back beside the running game. It is one of two again with
 /// its first vote for the agreed position, and not before.
-async fn comes_back(table: &Table<'_>) {
+async fn host_returns_beside_a_lone_leader(table: &Table<'_>) {
     let (live, fence) = left_alone(table, 51).await;
     let (matched, back) = (fence.match_id, live.witness);
     let first = input(table, &live, fence, live.leader, live.opening).await;
@@ -249,7 +288,7 @@ async fn comes_back(table: &Table<'_>) {
 /// is lost as well. It may come back within the pause, which its return does not
 /// lengthen, and only a fresh vote lets it go on. When it is lost again the
 /// first is there: it proves that it knows the match, and leads it.
-async fn two_takeovers(table: &Table<'_>) {
+async fn leader_gone_and_two_takeovers(table: &Table<'_>) {
     let live = open(table, 54).await;
     let matched = live.fence.match_id;
     let (first, second) = (live.leader, live.witness);
@@ -345,8 +384,9 @@ async fn both_gone(table: &Table<'_>) {
     assert_eq!(table.receipt_count(matched).await, 0);
 }
 
-/// A match two hosts never agreed to begin has nothing to go on from.
-async fn before_the_opening(table: &Table<'_>) {
+/// A match two hosts never agreed to begin has nothing to go on from. Another
+/// host may still be asked for, and the question stands as long as the pause.
+async fn no_agreed_opening(table: &Table<'_>) {
     super::updates::pair(table).await;
     let matched = table.start_pair(60).await.match_id;
     approve(table, matched).await;
@@ -368,6 +408,16 @@ async fn before_the_opening(table: &Table<'_>) {
     pulse(table, leader, led.fence).await.unwrap();
     assert_eq!(table.status(matched).await.phase, r::Phase::Paused);
     assert_eq!(record(table, matched).await, []);
+
+    paused_for(table, matched, 40).await;
+    table.outsider.ready(table.store, 2, BUILD).await;
+    let asked = Some(Uuid::from_bytes(table.outsider.id));
+    let fence = table.status(matched).await.fence;
+    assert_eq!(place(table, matched).await.0, asked);
+    paused_for(table, matched, 200).await;
+    pulse(table, leader, fence).await.unwrap();
+    assert_eq!(place(table, matched).await.0, asked);
+    table.outsider.ready(table.store, 0, BUILD).await;
     expire(table, matched, Deadline::Recovery).await;
     assert_eq!(table.status(matched).await.phase, r::Phase::Void);
 }
@@ -460,20 +510,47 @@ async fn held(table: &Table<'_>, live: &Game<'_>, fence: r::Fence, hosts: &[&Nod
     assert_eq!(table.receipt_count(matched).await, 2);
 }
 
+/// Whose gateway a host is from now on.
+async fn belongs(table: &Table<'_>, node: &Node, owner: api::Id) {
+    let changed = table
+        .db
+        .execute_raw(Statement::from_sql_and_values(
+            DbBackend::Postgres,
+            "UPDATE central_identity.gateways SET owner_id=$2 WHERE id=$1",
+            [
+                Uuid::from_bytes(node.id).into(),
+                Uuid::from_bytes(owner).into(),
+            ],
+        ))
+        .await
+        .unwrap();
+    assert_eq!(changed.rows_affected(), 1);
+}
+
 pub(super) async fn run(table: &Table<'_>) {
+    // Neither host is a player's, unless a case says so.
+    belongs(table, &table.first, table.operators[0]).await;
+    belongs(table, &table.second, table.operators[1]).await;
     // The earlier cases have used most of an hour's searches.
     let hour = "UPDATE central_identity.ranked_tickets SET created_at=created_at-interval '1 hour'";
     table.db.execute_unprepared(hour).await.unwrap();
-    apart(|| goes_on(table)).await;
-    apart(|| comes_back(table)).await;
-    apart(|| two_takeovers(table)).await;
+    apart(|| second_gone_neutral_leader(table)).await;
+    apart(|| host_returns_beside_a_lone_leader(table)).await;
+    apart(|| leader_gone_and_two_takeovers(table)).await;
     apart(|| both_gone(table)).await;
-    apart(|| before_the_opening(table)).await;
+    apart(|| no_agreed_opening(table)).await;
     apart(|| clocks(table)).await;
     apart(|| receipts(table)).await;
     table.db.execute_unprepared(hour).await.unwrap();
     apart(|| again::run(table)).await;
     apart(|| abuse::run(table)).await;
+    table.db.execute_unprepared(hour).await.unwrap();
+    apart(|| owners::run(table)).await;
+    apart(|| late::run(table)).await;
+    table.db.execute_unprepared(hour).await.unwrap();
+    apart(|| races::run(table)).await;
+    belongs(table, &table.first, table.seats[0].0).await;
+    belongs(table, &table.second, table.seats[1].0).await;
     apart(|| homes::run(table)).await;
     apart(|| super::updates::pair(table)).await;
 }

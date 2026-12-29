@@ -73,7 +73,9 @@ pub(super) async fn view(
     db: &DatabaseTransaction,
     id: Uuid,
 ) -> Result<Option<rpc::clock::ClockView>, Error> {
-    Ok(checkpoint(db, id).await?.and_then(|state| state.view()))
+    Ok(checkpoint(db, id)
+        .await?
+        .and_then(|(state, _)| state.view()))
 }
 
 /// Provisional expiry reserves the next input until both hosts confirm
@@ -81,15 +83,25 @@ pub(super) async fn view(
 pub(super) async fn actionable(db: &DatabaseTransaction, id: Uuid) -> Result<bool, Error> {
     Ok(checkpoint(db, id)
         .await?
-        .is_some_and(|state| state.actionable()))
+        .is_some_and(|(state, _)| state.actionable()))
 }
 
-async fn checkpoint(db: &DatabaseTransaction, id: Uuid) -> Result<Option<State>, Error> {
+/// Whether the match has been played for longer with an input that is not
+/// certified than its hosts have for one.
+pub(super) async fn late(db: &DatabaseTransaction, id: Uuid) -> Result<bool, Error> {
+    Ok(checkpoint(db, id)
+        .await?
+        .is_some_and(|(state, now)| state.late(now)))
+}
+
+/// The clock as it was last written, and the time now.
+async fn checkpoint(db: &DatabaseTransaction, id: Uuid) -> Result<Option<(State, i64)>, Error> {
     // Seat status advances protected clocks under the same match lock before
     // it reads this already-rounded public projection.
     let Some(row) = db
         .query_one_raw(statement(
-            "SELECT c.checkpoint FROM central_identity.ranked_clocks c
+            "SELECT c.checkpoint,floor(extract(epoch FROM clock_timestamp())*1000)::bigint AS now_ms
+             FROM central_identity.ranked_clocks c
              JOIN central_identity.ranked_replicas r USING(match_id)
              WHERE c.match_id=$1 AND r.phase NOT IN ('finished','void')",
             vec![id.into()],
@@ -100,7 +112,10 @@ async fn checkpoint(db: &DatabaseTransaction, id: Uuid) -> Result<Option<State>,
         return Ok(None);
     };
     let bytes: Vec<u8> = column(&row, "checkpoint")?;
-    Ok(Some(central_api::decode(&bytes).map_err(unavailable)?))
+    Ok(Some((
+        central_api::decode(&bytes).map_err(unavailable)?,
+        column(&row, "now_ms")?,
+    )))
 }
 
 async fn update(db: &DatabaseTransaction, id: Uuid, observation: Observation) -> Result<(), Error> {
@@ -135,7 +150,8 @@ async fn update(db: &DatabaseTransaction, id: Uuid, observation: Observation) ->
     let coalesce = matches!(observation, Observation::Poll)
         && healthy
         && state.recent_observation(generation, now);
-    if !healthy || matches!(observation, Observation::Suspend) {
+    let playing = healthy && !matches!(observation, Observation::Suspend);
+    if !playing {
         state.refund_unwitnessed(paired);
     }
     state.generation(generation);
@@ -177,7 +193,11 @@ async fn update(db: &DatabaseTransaction, id: Uuid, observation: Observation) ->
         state.witnessed(due, now, paired)
     };
     // A ruling takes the next place in the journal, as an input does.
-    state.hold(pending || matches!(due, Some(Due::Concede(_))));
+    state.hold(
+        pending || matches!(due, Some(Due::Concede(_))),
+        playing,
+        now,
+    );
     let checkpoint = central_api::encode(&state)?;
     if stored.as_ref() != Some(&checkpoint) {
         db.execute_raw(statement(

@@ -1,9 +1,8 @@
 //! Lease and verification evidence come from Central's own clock and registry.
-use super::super::{
-    alone::{self, FIRST_WAITS, STRETCH},
-    clock,
+use super::super::alone::{self, FIRST_WAITS, STRETCH};
+use super::{
+    Error, KEEPS_PLACE, SECOND_WAITS, clock, column, offers, privacy, statement, stops, unavailable,
 };
-use super::{Error, KEEPS_PLACE, SECOND_WAITS, column, offers, privacy, statement, unavailable};
 use central_api::ranked::replica::Role;
 use sea_orm::{ConnectionTrait, DatabaseTransaction, QueryResult, prelude::Uuid};
 
@@ -27,9 +26,14 @@ enum Lead {
 /// second is not there. With the 45 of its lease, 75 pass from its last sign of
 /// life, so neither a restart nor an update costs a match its second host.
 const ABSENT_SECS: u8 = 30;
-/// The same when a second host is there but not ready, because its engine still
-/// catches up or the players have not approved it yet.
+/// Seconds of a pause after which a match goes on without a host that is there
+/// but not ready, because its engine still catches up or the players have not
+/// approved it yet: the leader alone, or led by a second host that is ready.
 const UNREADY_SECS: u8 = 60;
+/// Seconds a leader has for its own vote after the second host's in a pause. A
+/// takeover makes both start afresh, so without this the two could take the lead
+/// from each other for as long as the pause lasts.
+const BEHIND_SECS: u8 = 45;
 
 /// How long the match has been paused, as far as that decides anything.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -67,13 +71,25 @@ impl Health {
         self.kept.as_ref().is_some_and(|kept| kept.seen)
     }
 
-    /// Whether the match can go on without a second host by now. Then the
-    /// players are asked for no further one: whoever refuses it would leave a
-    /// running match without a score.
-    fn asks_nobody(&self, row: &QueryResult) -> Result<bool, Error> {
-        Ok(self.paused >= Paused::ForAbsent
-            && column::<Option<Vec<u8>>>(row, "state_digest")?.is_some())
+    /// Whether the match can go on with `leader` alone by now. Then the players
+    /// are asked for no further host: whoever refuses it would leave a running
+    /// match without a score.
+    async fn asks_nobody(
+        &self,
+        db: &DatabaseTransaction,
+        id: Uuid,
+        leader: Uuid,
+    ) -> Result<bool, Error> {
+        Ok(self.paused >= Paused::ForAbsent && alone::may(db, id, leader).await?)
     }
+}
+
+/// Why a match that is being played stops although its hosts are there.
+enum Interrupted {
+    /// An input has waited too long for its certificate.
+    Late,
+    /// The players' approval of a host has lapsed.
+    Unapproved,
 }
 
 // Ready can already own another offer. Defer maintenance when a concurrent
@@ -94,7 +110,7 @@ async fn can_maintain(db: &DatabaseTransaction, row: &QueryResult) -> Result<boo
 pub(super) async fn health(db: &DatabaseTransaction, id: Uuid) -> Result<Health, Error> {
     // A pause always begins with five minutes ahead of it, which nothing extends.
     let row=db.query_one_raw(statement(&format!("WITH slots AS (
-        SELECT r.match_id,r.generation,r.compatibility,m.lease_until,r.paused_until,m.host_id,m.ranked_epoch,r.primary_until,
+        SELECT r.match_id,r.generation,r.position,r.compatibility,m.lease_until,r.paused_until,m.host_id,m.ranked_epoch,r.primary_until,
             r.standby_id,r.standby_epoch,r.standby_until,clock_timestamp()-(r.paused_until-interval '5 minutes') AS paused_for,
             {STRETCH} AS stretch FROM central_identity.ranked_matches m
             JOIN central_identity.ranked_replicas r ON r.match_id=m.id WHERE m.id=$1),
@@ -150,12 +166,15 @@ pub(super) async fn health(db: &DatabaseTransaction, id: Uuid) -> Result<Health,
     })
 }
 
-async fn proven(db: &DatabaseTransaction, id: Uuid) -> Result<bool, Error> {
+/// Whether the second host has voted for the agreed position in this term, so
+/// many seconds ago.
+async fn proven(db: &DatabaseTransaction, id: Uuid, seconds: u8) -> Result<bool, Error> {
     let row=db.query_one_raw(statement("SELECT EXISTS(SELECT 1 FROM central_identity.ranked_replicas r
       JOIN central_identity.ranked_witnesses w ON w.match_id=r.match_id AND w.generation=r.generation
        AND w.host_id=r.standby_id AND w.position=r.position AND w.chain=r.head_digest
-       AND w.evidence=r.evidence WHERE r.match_id=$1 AND r.state_digest IS NOT NULL) AS confirmed",
-      vec![id.into()])).await.map_err(unavailable)?.ok_or(Error::Unavailable)?;
+       AND w.evidence=r.evidence WHERE r.match_id=$1 AND r.state_digest IS NOT NULL
+       AND w.voted_at<=clock_timestamp()-make_interval(secs=>$2)) AS confirmed",
+      vec![id.into(),f64::from(seconds).into()])).await.map_err(unavailable)?.ok_or(Error::Unavailable)?;
     column(&row, "confirmed")
 }
 
@@ -223,20 +242,25 @@ async fn place(
 }
 
 /// One host certifies the match by itself. It keeps the lead while its lease
-/// and the players' approval of it stand. A host they have approved before may
-/// catch up beside it, and is one of two again with its first equal vote
-/// (`evidence::attest`). Nobody else is asked for: the question would stop the
-/// game, and refusing it would end a running match without a score.
-async fn carry_on(db: &DatabaseTransaction, row: &QueryResult, live: &Health) -> Result<(), Error> {
+/// and the players' approval of it stand and it votes in time. A host they have
+/// approved before may catch up beside it, and is one of two again with its
+/// first equal vote (`evidence::attest`). Nobody else is asked for: the question
+/// would stop the game, and refusing it would end a running match without a
+/// score.
+async fn carry_on(
+    db: &DatabaseTransaction,
+    row: &QueryResult,
+    live: &Health,
+    interrupted: bool,
+) -> Result<(), Error> {
     let id: Uuid = column(row, "id")?;
-    let primary: Uuid = column(row, "host_id")?;
     let beside = match column::<Option<Uuid>>(row, "standby_id")? {
         Some(host) if live.standby && privacy::approves(db, id, host).await? => {
             Some((host, column::<i64>(row, "standby_epoch")?))
         }
         _ => None,
     };
-    if !live.primary() || !privacy::approves(db, id, primary).await? {
+    if !live.primary() || interrupted {
         // The right to certify alone ends with this term. Whoever leads the
         // match from here has to vote for its agreed position afresh.
         return rotate(db, id, beside).await;
@@ -264,9 +288,10 @@ async fn returning(db: &DatabaseTransaction, row: &QueryResult) -> Result<(), Er
     place(db, id, next.map(|host| (host.id, host.epoch))).await
 }
 
-/// The leader is gone. A second host that has executed the exact certified
-/// prefix takes the lead, by the players' approval of that host alone: the one
-/// that is gone may have lost its own.
+/// The leader is gone, or is there and has not got ready in a pause. A second
+/// host that has executed the exact certified prefix takes the lead, by the
+/// players' approval of that host alone: the one that is gone may have lost its
+/// own.
 async fn take_over(
     db: &DatabaseTransaction,
     row: &QueryResult,
@@ -277,7 +302,9 @@ async fn take_over(
     let backup: Option<Uuid> = column(row, "standby_id")?;
     let leader = match backup {
         Some(host)
-            if live.standby && proven(db, id).await? && privacy::approves(db, id, host).await? =>
+            if live.standby
+                && proven(db, id, 0).await?
+                && privacy::approves(db, id, host).await? =>
         {
             host
         }
@@ -290,6 +317,8 @@ async fn take_over(
             return pause(db, id).await;
         }
     };
+    // A leader that is only slow stays, in the second place.
+    let slow = live.primary() && privacy::approves(db, id, primary).await?;
     // Time the lost leader no longer witnessed goes back to the players. Its
     // own lease says since when, so this comes before that is overwritten.
     clock::suspend(db, id).await?;
@@ -315,24 +344,26 @@ async fn take_over(
     ))
     .await
     .map_err(unavailable)?;
+    if slow {
+        return rotate(db, id, Some((primary, column(row, "ranked_epoch")?))).await;
+    }
     let build: Vec<u8> = column(row, "compatibility")?;
     let wanted = offers::Wanted {
         build: &build,
         voters: true,
-        approved: live.asks_nobody(row)?,
+        approved: live.asks_nobody(db, id, leader).await?,
     };
     let next = offers::replacement(db, id, leader, Some(primary), &wanted).await?;
     rotate(db, id, next.map(|h| (h.id, h.epoch))).await
 }
 
 /// The pause has been long enough: the match goes on with its leader alone, if
-/// two hosts agreed on its opening and the players' approval of the leader
+/// it may be on that host ([`alone::may`]) and the players' approval of it
 /// stands. The answer is whether that decided what becomes of the second place.
 async fn go_on(db: &DatabaseTransaction, row: &QueryResult, live: bool) -> Result<bool, Error> {
     let id: Uuid = column(row, "id")?;
-    if column::<Option<Vec<u8>>>(row, "state_digest")?.is_none()
-        || !privacy::approves(db, id, column(row, "host_id")?).await?
-    {
+    let leader: Uuid = column(row, "host_id")?;
+    if !alone::may(db, id, leader).await? || !privacy::approves(db, id, leader).await? {
         return Ok(false);
     }
     let approved = match column::<Option<Uuid>>(row, "standby_id")? {
@@ -352,6 +383,34 @@ async fn go_on(db: &DatabaseTransaction, row: &QueryResult, live: bool) -> Resul
     Ok(false)
 }
 
+/// What stops a match that is being played, and a record of the hosts it stops
+/// for. Whoever only catches up beside a match on one host stops nothing.
+async fn stopped(
+    db: &DatabaseTransaction,
+    row: &QueryResult,
+    live: &Health,
+) -> Result<(bool, Option<Interrupted>), Error> {
+    let id: Uuid = column(row, "id")?;
+    let late = clock::late(db, id).await?;
+    let mut why = late.then_some(Interrupted::Late);
+    let mut causes = Vec::new();
+    let mut hosts = vec![(column::<Uuid>(row, "host_id")?, live.primary())];
+    if !column::<bool>(row, "alone")? {
+        hosts.extend(column::<Option<Uuid>>(row, "standby_id")?.map(|host| (host, live.standby)));
+    }
+    for (host, here) in hosts {
+        let approved = privacy::approves(db, id, host).await?;
+        if !approved {
+            why = Some(Interrupted::Unapproved);
+        }
+        if !here || !approved || (late && !stops::voted(db, id, host).await?) {
+            causes.push(host);
+        }
+    }
+    stops::record(db, id, &causes).await?;
+    Ok((!causes.is_empty(), why))
+}
+
 // Caller holds the match and replica locks, in that order. No observation or
 // takeover on the previous generation can race certification in this transaction.
 pub(super) async fn maintain(db: &DatabaseTransaction, row: &QueryResult) -> Result<(), Error> {
@@ -363,15 +422,24 @@ pub(super) async fn maintain(db: &DatabaseTransaction, row: &QueryResult) -> Res
     if !can_maintain(db, row).await? {
         return Ok(());
     }
-    let live = health(db, id).await?;
+    let mut live = health(db, id).await?;
     if live.expired || column::<String>(row, "state")? == "void" {
         return super::super::void(db, id).await;
     }
     if phase == "disputed" {
         return Ok(());
     }
+    let mut interrupted = None;
+    if phase == "playing" {
+        let any;
+        (any, interrupted) = stopped(db, row, &live).await?;
+        if any {
+            // One of them may have lost its right to a place by it.
+            live = health(db, id).await?;
+        }
+    }
     if column::<bool>(row, "alone")? {
-        return carry_on(db, row, &live).await;
+        return carry_on(db, row, &live, interrupted.is_some()).await;
     }
     if !live.primary() {
         return take_over(db, row, &live).await;
@@ -380,14 +448,21 @@ pub(super) async fn maintain(db: &DatabaseTransaction, row: &QueryResult) -> Res
     let backup: Option<Uuid> = column(row, "standby_id")?;
     if live.standby {
         let second = backup.ok_or(Error::Unavailable)?;
-        if phase == "playing"
-            && (!privacy::consented(db, id, primary).await?
-                || !privacy::consented(db, id, second).await?)
-        {
-            return pause(db, id).await;
+        match interrupted {
+            // Their votes stand, so either can lead while the other is asked for.
+            Some(Interrupted::Unapproved) => return pause(db, id).await,
+            // Both vote afresh, for a host votes once in a term.
+            Some(Interrupted::Late) => {
+                return rotate(db, id, Some((second, column(row, "standby_epoch")?))).await;
+            }
+            None => {}
         }
-        if live.paused >= Paused::ForUnready {
-            go_on(db, row, true).await?;
+        // Whoever is ready goes on without the other.
+        if live.paused >= Paused::ForUnready
+            && !go_on(db, row, true).await?
+            && proven(db, id, BEHIND_SECS).await?
+        {
+            return take_over(db, row, &live).await;
         }
         return Ok(());
     }
@@ -400,7 +475,7 @@ pub(super) async fn maintain(db: &DatabaseTransaction, row: &QueryResult) -> Res
     let wanted = offers::Wanted {
         build: &build,
         voters: !live.waits(),
-        approved: live.asks_nobody(row)?,
+        approved: live.asks_nobody(db, id, primary).await?,
     };
     let next = offers::replacement(db, id, primary, backup, &wanted).await?;
     let standby = match (next, backup, live.kept) {

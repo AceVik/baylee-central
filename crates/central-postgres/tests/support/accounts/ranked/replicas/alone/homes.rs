@@ -5,7 +5,7 @@ use central_api::wire::GatewayPurpose;
 const OTHER: r::Digest = [0xd4; 32];
 
 /// The host of the next match, which ends at once.
-async fn chosen(table: &Table<'_>, neutral: &Node, key: u8) -> api::Id {
+async fn chosen(table: &Table<'_>, neutral: &Node, key: u16) -> api::Id {
     let given = table.start_pair(key).await;
     let status = table.status(given.match_id).await;
     assert_eq!(status.phase, r::Phase::Single);

@@ -23,10 +23,30 @@ pub(super) const FIRST_WAITS: &str =
     "(r.primary_until>clock_timestamp() OR (r.phase='paused' AND EXISTS
  (SELECT 1 FROM central_identity.ranked_alone a WHERE a.match_id=r.match_id AND a.until_position IS NULL)))";
 
+/// Whether the match may be on this host alone: two hosts agreed on its opening,
+/// and the host belongs to neither player. Central's own gateway belongs to
+/// nobody, so it always does. The players accepted a host of one of them beside
+/// another, and without that other one the match waits and ends unrated.
+pub(super) async fn may(db: &DatabaseTransaction, id: Uuid, host: Uuid) -> Result<bool, Error> {
+    Ok(db
+        .query_one_raw(statement(
+            "SELECT 1 FROM central_identity.ranked_replicas r
+             JOIN central_identity.ranked_matches m ON m.id=r.match_id
+             JOIN central_identity.gateways g ON g.id=$2
+             WHERE r.match_id=$1 AND r.state_digest IS NOT NULL
+              AND g.owner_id IS DISTINCT FROM m.account_a AND g.owner_id IS DISTINCT FROM m.account_b",
+            vec![id.into(), host.into()],
+        ))
+        .await
+        .map_err(unavailable)?
+        .is_some())
+}
+
 /// The leader goes on by itself from the agreed position, if it has voted for
 /// exactly that position in the current generation. The second place is left to
 /// a host that is still catching up (`keep`) or is emptied. Ends the pause.
-/// Without that vote nothing changes, and the answer is no.
+/// Without that vote nothing changes, and the answer is no. The caller has
+/// established that the leader [`may`] do so.
 pub(super) async fn begin(db: &DatabaseTransaction, id: Uuid, keep: bool) -> Result<bool, Error> {
     let able = db
         .query_one_raw(statement(
@@ -34,7 +54,7 @@ pub(super) async fn begin(db: &DatabaseTransaction, id: Uuid, keep: bool) -> Res
              JOIN central_identity.ranked_matches m ON m.id=r.match_id
              JOIN central_identity.ranked_witnesses w ON w.match_id=r.match_id AND w.generation=r.generation
               AND w.position=r.position AND w.host_id=m.host_id AND w.chain=r.head_digest AND w.evidence=r.evidence
-             WHERE r.match_id=$1 AND r.phase='paused' AND r.state_digest IS NOT NULL",
+             WHERE r.match_id=$1 AND r.phase='paused'",
             vec![id.into()],
         ))
         .await

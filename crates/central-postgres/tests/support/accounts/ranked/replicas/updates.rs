@@ -152,7 +152,7 @@ pub(super) async fn pair(table: &Table<'_>) {
         .unwrap();
 }
 
-pub(super) async fn open<'a>(table: &'a Table<'_>, key: u8) -> Game<'a> {
+pub(super) async fn open<'a>(table: &'a Table<'_>, key: u16) -> Game<'a> {
     pair(table).await;
     let live = Game::open(table, key).await;
     assert_eq!(live.leader.id, table.second.id);

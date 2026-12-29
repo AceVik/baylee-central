@@ -42,6 +42,9 @@ impl Game {
         }
         None
     }
+    fn hold(&mut self, held: bool) {
+        self.clock.hold(held, true, self.now);
+    }
     fn presence(&mut self, native: u8, attached: u8) {
         self.native = native;
         self.attached = attached;
@@ -222,14 +225,14 @@ fn a_question_gets_five_minutes_as_baylees_ranked_preset_says() {
 fn decision_time_ends_with_the_receipt_and_goes_on_with_the_certificate() {
     let mut game = Game::new([Some(41), Some(42)]);
     assert_eq!(game.pass(20_000), None);
-    game.clock.hold(true);
+    game.hold(true);
     // Whatever certification takes: neither player could answer meanwhile.
     assert_eq!(game.pass(400_000), None);
     let held = game.clock.view().unwrap();
     assert_eq!(held.decision_secs, [Some(280), Some(280)]);
     assert!(!held.running);
     game.clock.certify([Some(43), Some(42)]);
-    game.clock.hold(false);
+    game.hold(false);
     assert_eq!(game.pass(5_000), None);
     let next = game.clock.view().unwrap();
     assert_eq!(next.decision_secs, [Some(295), Some(275)]);
@@ -242,7 +245,7 @@ fn a_held_input_stops_no_absence_and_leaves_no_time_to_refund() {
     assert_eq!(game.pass(10_000), None);
     let last_both = game.now;
     assert_eq!(game.pass(20_000), None);
-    game.clock.hold(true);
+    game.hold(true);
     game.presence(1, 1);
     assert_eq!(game.pass(25_000), None);
     let held = game.clock.view().unwrap();
@@ -258,11 +261,46 @@ fn a_clock_stored_by_the_release_before_goes_on() {
     let mut game = Game::new([Some(61), Some(62)]);
     assert_eq!(game.pass(20_000), None);
     let stored = String::from_utf8(central_api::encode(&game.clock).unwrap()).unwrap();
-    let added = format!(r#","held":false,"thought_through":{}"#, game.now);
+    let added = format!(
+        r#","held":false,"thought_through":{},"held_since":null"#,
+        game.now
+    );
     let before = stored.replace(&added, "");
     assert_ne!(before, stored);
     game.clock = central_api::decode(before.as_bytes()).unwrap();
     assert_eq!(game.pass(5_000), None);
     let view = game.clock.view().unwrap();
     assert_eq!(view.decision_secs, [Some(275), Some(275)]);
+}
+
+#[test]
+fn an_input_waits_forty_five_seconds_of_play_and_no_longer() {
+    let mut game = Game::new([Some(71), None]);
+    game.hold(true);
+    assert_eq!(game.pass(44_999), None);
+    game.hold(true);
+    assert!(!game.clock.late(game.now));
+    assert!(game.clock.late(game.now + 1));
+    // The certificate ends the wait, and the next input has its own.
+    game.hold(false);
+    assert!(!game.clock.late(game.now + 100_000));
+    game.hold(true);
+    assert!(!game.clock.late(game.now + 44_999));
+    assert!(game.clock.late(game.now + 45_000));
+
+    // A pause with the input still open does not count, whether the hosts keep
+    // their term or get a new one, and from its end they have the whole time.
+    for generation in [1, 2] {
+        game.hold(true);
+        game.clock.generation(generation);
+        game.clock.suspend();
+        for _ in 0..2 {
+            game.clock.hold(true, false, game.now);
+            game.now += 200_000;
+            assert!(!game.clock.late(game.now));
+        }
+        game.hold(true);
+        assert!(!game.clock.late(game.now + 44_999));
+        assert!(game.clock.late(game.now + 45_000));
+    }
 }

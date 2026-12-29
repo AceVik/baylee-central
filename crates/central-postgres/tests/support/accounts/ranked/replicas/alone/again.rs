@@ -56,11 +56,16 @@ pub(super) async fn run(table: &Table<'_>) {
     assert_eq!(journalled(table, matched).await, 1);
 
     let last = input(table, &live, fence, next, head).await;
+    let elsewhere = r::Head {
+        chain: [9; 32],
+        ..opening
+    };
     // The match has moved on: a choice that Central never had is no answer any
     // more, and one that it had is none to another question, nor the opponent's.
     for (who, late) in [
         (player, choice(fence, opening, 9)),
         (player, choice(fence, head, 1)),
+        (player, choice(fence, elsewhere, 1)),
         (other, choice(fence, opening, 1)),
     ] {
         let refused = table.seat(who, late).await;

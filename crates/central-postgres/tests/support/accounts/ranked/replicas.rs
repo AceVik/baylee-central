@@ -1,7 +1,7 @@
 //! Synthetic verified operators and native account sessions, against the migrated runtime role.
 use super::{
-    AccountStore, DatabaseConnection, Error, Registered, ServerKeys, Token, apart, api, enroll,
-    login, verify,
+    AccountStore, DatabaseConnection, Error, Official, Registered, ServerKeys, Token, apart, api,
+    enroll, login, verify,
 };
 use api::replica as r;
 use central_api::gateway::GatewayMetadata;
@@ -18,10 +18,20 @@ mod seated;
 mod updates;
 const BUILD: r::Digest = [0xa1; 32];
 
+/// The suite's identifiers, for more matches than a byte counts.
+fn id(number: u16) -> api::Id {
+    let [high, low] = number.to_be_bytes();
+    let mut id = super::id(low);
+    id[14] = high;
+    id
+}
+
 struct Node {
     id: api::Id,
     origin: &'static str,
     token: Token,
+    /// Central's own gateway, which has no credential of its own.
+    official: bool,
 }
 
 impl Node {
@@ -30,11 +40,13 @@ impl Node {
         store: &AccountStore,
         request: r::HostRequest,
     ) -> Result<r::HostResponse, Error> {
+        let credential = if self.official {
+            Official(self.origin)
+        } else {
+            Registered(&self.token)
+        };
         let response = store
-            .ranked_host(
-                Registered(&self.token),
-                api::HostRequest::Replicate { request },
-            )
+            .ranked_host(credential, api::HostRequest::Replicate { request })
             .await?;
         let api::HostResponse::Replica { response } = response else {
             panic!("expected host replica response")
@@ -72,7 +84,12 @@ impl Node {
             .await
             .unwrap();
         verify(db, id, true).await;
-        Self { id, origin, token }
+        Self {
+            id,
+            origin,
+            token,
+            official: false,
+        }
     }
 }
 
@@ -81,6 +98,8 @@ struct Table<'a> {
     db: &'a DatabaseConnection,
     seats: [(api::Id, &'a Token); 2],
     observer: &'a Token,
+    /// Two accounts that play no match here, to own a gateway each.
+    operators: [api::Id; 2],
     office: seated::Office,
     first: Node,
     sibling: Node,
@@ -107,14 +126,14 @@ impl Table<'_> {
             .expect("a known fixture gateway")
     }
 
-    async fn start_pair(&self, key: u8) -> api::Assignment {
+    async fn start_pair(&self, key: u16) -> api::Assignment {
         for (offset, (_, token)) in self.seats.iter().enumerate() {
             let offset = u8::try_from(offset).unwrap();
             let response = self
                 .seat(
                     token,
                     r::SeatRequest::Join {
-                        key: super::id(key + offset),
+                        key: id(key + u16::from(offset)),
                         format: api::Format::Highlander,
                         deck: [offset + 1; 32],
                         ai: api::ai::AiOpponents::None,
@@ -232,11 +251,19 @@ pub(super) async fn run(
         .close_legacy("ranked-replica-observer", identity)
         .await
         .unwrap();
+    let mut operators = [[0; 16]; 2];
+    for (account, name) in operators
+        .iter_mut()
+        .zip(["firstoperator", "secondoperator"])
+    {
+        *account = enroll(store, keys, name, name).await.account;
+    }
     let table = Table {
         store,
         db,
         seats,
         observer: &observer,
+        operators,
         office: seated::Office::open(store, db, keys).await,
         first: Node::register(store, db, seats[0].1, "https://ranked-primary.example").await,
         sibling: Node::register(store, db, seats[0].1, "https://ranked-same-owner.example").await,
@@ -246,8 +273,10 @@ pub(super) async fn run(
     exercise(&table).await;
     db.execute_raw(Statement::from_sql_and_values(
         DbBackend::Postgres,
-        "DELETE FROM central_identity.accounts WHERE id IN ($1,$2)",
+        "DELETE FROM central_identity.accounts WHERE id IN ($1,$2,$3,$4)",
         vec![
+            Uuid::from_bytes(operators[0]).into(),
+            Uuid::from_bytes(operators[1]).into(),
             Uuid::from_bytes(identity.account).into(),
             Uuid::from_bytes(table.office.account()).into(),
         ],

@@ -239,8 +239,9 @@ pub(super) async fn attest(
         if entry.certified.is_none() && alone::contradicted(db, id, cursor, &encoded).await? {
             return dispute(db, id).await;
         }
-        // Refused, the leader votes again. A vote kept without a certificate
-        // would leave it waiting for one that nobody else can give.
+        // The lease can end between the look at it above and here. Refused, the
+        // leader votes again. A vote kept without a certificate would leave it
+        // waiting for one that nobody else can give.
         if !routing::healthy(db, row).await? {
             return Err(Error::Conflict);
         }
