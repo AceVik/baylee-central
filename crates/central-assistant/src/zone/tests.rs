@@ -403,6 +403,8 @@ fn an_answer_is_read_whole_or_not_at_all() {
         r#"{"marks":[[0,"Good."]],"say":"a <b>b</b>"}"#,
         r#"{"marks":[[0,"Good."]],"say":"mail me@evil.invalid"}"#,
         r#"{"marks":[[0,"a\u202eb"]],"say":""}"#,
+        r#"{"marks":[[0,"a\u001bb"]],"say":""}"#,
+        r#"{"marks":[[0,"Good."]],"say":"a\u0007b"}"#,
         r#"{"kind":"zone_help","marks":[[0,"Good."]],"say":""}"#,
         &format!(r#"{{"marks":[[0,"{long}"]],"say":""}}"#),
         &format!(r#"{{"marks":[[0,"Good."]],"say":"{much}"}}"#),

@@ -1,13 +1,17 @@
 //! Help with the cards of a zone at the desk: offered with the catalogue,
 //! charged once its cards are found, and never for one that is not.
 use super::*;
-use crate::zone::tests::{HOSTILE, advise, card, explain, shelf};
-use central_api::assistant::zone::ZoneAsk;
+use crate::zone::tests::{HOSTILE, Shelf, advise, card, explain, shelf};
+use central_api::assistant::zone::{MAX_EVIDENCE_BYTES, ZoneAsk};
 
 fn bench() -> Bench {
+    with(shelf())
+}
+
+fn with(shelf: Shelf) -> Bench {
     let mut bench = Bench::configured(settings());
     let shared = Arc::get_mut(&mut bench.desk.shared).unwrap();
-    shared.catalog = Some(Arc::new(shelf()));
+    shared.catalog = Some(Arc::new(shelf));
     bench
 }
 
@@ -88,6 +92,26 @@ fn a_card_that_is_not_in_the_catalogue_costs_nothing() {
             reason: Declined::NotOffered
         }
     ));
+}
+
+#[test]
+fn more_text_than_a_model_is_given_costs_nothing() {
+    let mut long = shelf();
+    long.0[1].1 = "x".repeat(MAX_EVIDENCE_BYTES);
+    let bench = with(long);
+    assert!(matches!(
+        ask(&bench, explain()),
+        api::Response::Declined {
+            reason: Declined::NotOffered
+        }
+    ));
+    assert_eq!(bench.desk.offer(ME).left, 30);
+    assert!(bench.bodies.lock().unwrap().is_empty());
+    // the account is free for the next ask, which leaves that card out
+    let mut short = explain();
+    short.cards.truncate(1);
+    short.focus.clear();
+    asked(&bench, short);
 }
 
 #[test]
@@ -180,4 +204,13 @@ fn its_log_line_holds_no_word_no_card_and_no_answer() {
         lines[0]
     );
     assert!(lines[0].ends_with(" tokens_in=700 tokens_out=30"));
+    for private in [
+        "zanzibarquokka",
+        "Seeker",
+        "Quick Land",
+        "library",
+        "4000-8000",
+    ] {
+        assert!(!lines[0].contains(private), "{private}");
+    }
 }
