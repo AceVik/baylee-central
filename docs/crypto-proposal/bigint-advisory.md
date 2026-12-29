@@ -635,7 +635,10 @@ affected bigint arithmetic has moved.
 - 4.1.4 repairs `negate_lazy` of the AVX-512 backend (RUSTSEC-2026-0620): the
   bias it subtracts from was 16p and is 32p, so no limb underflows. In 4.1 that
   backend is compiled on nightly only, and Central builds on stable. The rest
-  are two `allow` attributes for lints, comments and tests.
+  runs nowhere: three lints allowed at five places (`deprecated` once,
+  `unused_unsafe` three times, `stable_features` on nightly), the attributes of
+  the documentation build, the corrected conditions of two test modules, new
+  tests and comments.
 - 5.1.1 puts one import and one test of the vector backends behind
   `precomputed-tables`, builds two tests without the table and corrects one
   comment. No code that runs has changed.

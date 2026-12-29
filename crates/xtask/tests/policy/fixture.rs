@@ -14,6 +14,9 @@ resolver = \"3\"
 [workspace.lints.rust]
 unsafe_code = \"forbid\"
 ";
+pub const CONFIG: &str = "[env]
+AWS_LC_SYS_USE_SYSTEM = { value = \"0\", force = true }
+";
 pub const MANIFEST: &str = "[package]
 name = \"policy-fixture\"
 version = \"0.1.0\"
@@ -35,6 +38,7 @@ impl Fixture {
         let root = dir.path().join("reviewed");
         let fixture = Self { dir, root };
         fixture.write("Cargo.toml", WORKSPACE);
+        fixture.write(".cargo/config.toml", CONFIG);
         fixture.write("crates/fixture/Cargo.toml", MANIFEST);
         fixture.write("crates/fixture/src/lib.rs", "#![forbid(unsafe_code)]\n");
         fixture.approve(r#"{"packages":[],"features":{}}"#);

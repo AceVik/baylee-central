@@ -171,13 +171,13 @@ fn rejects_feature_expansion_removed_edges_and_nonworkspace_crypto() {
 fn rejects_a_third_curve25519_dalek_generation() {
     let mut changed = graph();
     changed["packages"].as_array_mut().unwrap().push(json!({
-        "id": "curve25519-dalek@4.1.4", "name": DALEK, "version": "4.1.4",
+        "id": "curve25519-dalek@4.1.5", "name": DALEK, "version": "4.1.5",
         "source": REGISTRY, "manifest_path": "/fixture/crates/central-crypto/Cargo.toml"
     }));
     changed["resolve"]["nodes"]
         .as_array_mut()
         .unwrap()
-        .push(json!({"id": "curve25519-dalek@4.1.4", "dependencies": [], "features": []}));
+        .push(json!({"id": "curve25519-dalek@4.1.5", "dependencies": [], "features": []}));
     assert!(verify(&changed).is_err());
 }
 

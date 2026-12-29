@@ -138,6 +138,9 @@ the package may be in the lock file at 0.4.45 and in no build. (Until
   tool output is skipped: `.git`, `target` and `node_modules` at the root, and
   `crates/central-web/browser/node_modules` exactly, as a real directory. No Cargo target may live in
   any of them.
+- `.cargo/config.toml` has `aws-lc-sys` build the AWS-LC sources it carries
+  (`AWS_LC_SYS_USE_SYSTEM`, forced to `0`). Without the line its build script
+  links an AWS-LC of the build host, and nothing in the build says so.
 - Every dependency outside the workspace comes from crates.io at a version
   `docs/dependency-proposal/approved-packages.json` approves, with only the
   features it approves (names compared exactly); a path dependency must be a
