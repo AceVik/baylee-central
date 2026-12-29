@@ -83,6 +83,25 @@ impl MasterKey {
         Ok(Self(key))
     }
 
+    /// The key's bytes for the one signed-in client that keeps them across its
+    /// own end: Baylee's own page, whose reload is one (`docs/page-sign-in.md`,
+    /// the owner's decision of 29.12.2026). The browser seals them under a key
+    /// scripts cannot read, and they are wiped with this buffer. No other caller
+    /// has a use for them; what the installed client keeps is derived one way
+    /// ([`Self::local_vault_key`]).
+    #[must_use]
+    pub fn put_away(&self) -> Zeroizing<[u8; 32]> {
+        self.0.clone()
+    }
+
+    /// The key [`Self::put_away`] gave the bytes of.
+    ///
+    /// # Errors
+    /// Another length than 32 bytes.
+    pub fn take_up(bytes: &[u8]) -> Result<Self, CryptoError> {
+        Self::from_slice(bytes)
+    }
+
     /// The key's bytes, for this crate's own seals only (a pairing); never
     /// public.
     pub(crate) fn expose(&self) -> &[u8; 32] {
