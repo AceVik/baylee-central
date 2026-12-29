@@ -4,7 +4,7 @@ use super::super::{
     host::{self, Host},
     privacy, statement, unavailable,
 };
-use super::KEEPS_PLACE;
+use super::{KEEPS_PLACE, SECOND_WAITS};
 use api::replica::{Digest, Fence, HostResponse, Phase, Role, Work};
 use sea_orm::{ConnectionTrait, DatabaseTransaction, QueryResult, prelude::Uuid};
 
@@ -98,7 +98,7 @@ pub(super) async fn work(db: &DatabaseTransaction, host: &Host) -> Result<HostRe
        JOIN central_identity.ranked_hosts h ON h.host_id=$1 AND h.ranked_epoch=$2 AND {KEEPS_PLACE}
        WHERE ((m.host_id=$1 AND m.ranked_epoch=$2 AND r.primary_until>clock_timestamp()
                 AND h.continuity_since<=r.primary_until-interval '45 seconds')
-           OR (r.standby_id=$1 AND r.standby_epoch=$2 AND r.standby_until>clock_timestamp()
+           OR (r.standby_id=$1 AND r.standby_epoch=$2 AND {SECOND_WAITS}
                 AND h.continuity_since<=r.standby_until-interval '45 seconds'))
        AND h.seen_at>clock_timestamp()-interval '90 seconds'
        AND r.phase IN ('preparing','playing','paused') AND m.state IN ('reserved','playing')
@@ -155,7 +155,7 @@ async fn role_live(
     let live = leases::health(db, column(row, "id")?).await?;
     let current = match role {
         Role::Primary => live.primary,
-        Role::Standby => live.standby,
+        Role::Standby => live.standby || (live.waits() && state == Phase::Paused),
     };
     if current
         && !live.expired
@@ -180,7 +180,16 @@ pub(super) async fn pulse(
     }
     let role = super::role(db, &row, host).await?;
     let live = role_live(db, &row, role).await?;
-    leases::pulse(db, id, role).await?;
+    // A host that awaits the players' approval pulses before it has an engine.
+    // That is a lease for one that offers the build. One that is here by its
+    // vote waits without: a host that offers the build may still take the
+    // place. Nobody waits for the lead, and the pause bounds it.
+    if role == Role::Primary
+        || offers::offered(db, id, host.id).await?
+        || privacy::approves(db, id, host.id).await?
+    {
+        leases::pulse(db, id, role).await?;
+    }
     if role == Role::Primary && !live.standby {
         // A replacement may register after promotion, while both seats wait for a quorum.
         // Commit the new fence, then return only what its current operators may see.
