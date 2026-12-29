@@ -11,7 +11,7 @@ the gate starts never replace the running executable, which Windows refuses.
 | --- | --- | --- |
 | `cargo xtask gate [--client]` | `cargo fmt --check`, the policy with its compiler probe, the documentation check, clippy `-D warnings`, every test, the doc tests, the release build; `--client` limits clippy and the tests to the client's crates and drops the release build ([below](#which-runner-runs-what)) | `scripts/test.ps1` |
 | `cargo xtask crypto-scope` | exact graph and source bounds of the unreachable bigint advisory; also mandatory in `gate` | (new, 2026-10-28) |
-| `cargo xtask chrono-scope` | `chrono` (RUSTSEC-2026-0543) is in `Cargo.lock` at 0.4.45 only and in no build; also mandatory in `gate` | (new, 2026-11-18; `sqlite-scope` before it, 2026-11-12 to 2026-11-18) |
+| `cargo xtask chrono-scope` | `chrono` (RUSTSEC-2026-0543) is in `Cargo.lock` at 0.4.46 only and in no build; also mandatory in `gate` | (new, 2026-11-18; `sqlite-scope` before it, 2026-11-12 to 2026-11-18) |
 | `cargo xtask docs <check\|fix\|known>` | every page and section the documentation and the code name exists, and is rewritten after a move ([the documentation check](docs-check.md)); `check` is also mandatory in `gate` | (new) |
 | `cargo xtask policy [--compiler-probe]` | the code policy (below) | `scripts/check-policy.ps1` |
 | `cargo xtask postgres [--exercise-failure]` | the `PostgreSQL` integration fixture ([database development](database-development.md)) | `scripts/test-postgres.ps1` |
@@ -120,7 +120,7 @@ CI's dependency job runs it before the pinned audit and deny tools. A scanner
 pass alone does not validate the exception's reachability bounds.
 It enforces the `chrono` advisory's exception the same way through
 `chrono-scope` ([the bound and its removal](dependency-proposal/chrono-advisory.md)):
-the package may be in the lock file at 0.4.45 and in no build. (Until
+the package may be in the lock file at 0.4.46 and in no build. (Until
 18.11.2026 `sqlite-scope` held `libsqlite3-sys` the same way;
 [ended](dependency-proposal/sqlite-advisory.md).)
 

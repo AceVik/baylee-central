@@ -6,7 +6,7 @@
 # accepted by the owner on 10.11.2026 (docs/dependency-proposal/leptos.md),
 # and rav1e's and rav1d's in the picture worker, accepted on 12.11.2026
 # (docs/dependency-proposal/profile-picture.md). Remove when all drop it.
-# RUSTSEC-2026-0543: chrono 0.4.45 is unmaintained; it is in Cargo.lock only
+# RUSTSEC-2026-0543: chrono 0.4.46 is unmaintained; it is in Cargo.lock only
 # as an optional dependency of sea-orm-arrow and in no build (owner,
 # 18.11.2026). Bound by cargo xtask chrono-scope in the gate and the
 # dependency job, which fails once it is built or its version changes.
