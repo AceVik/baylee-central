@@ -964,7 +964,7 @@ brings the setting does not come up, so set it after that deploy, not before.
 An administrator of Central can read in the game client who sits in a ranked
 game, with both ratings, ranks and the decks' titles and ratings, and sees the
 sleeves and playmats of a running match they follow
-([administration](administration.md#who-sits-in-a-ranked-game-29-december-2026)).
+([administration](administration.md#who-sits-in-a-ranked-game)).
 
 **Off by default; on only after the privacy notice.** The notices up to
 2026-12-24 name an account's finished ranked games as what administrators see, and

@@ -352,7 +352,7 @@ has no word in it, so it is refused where the request is read.
 | `statistics { days }` | the website's [statistics](#statistics-18-december-2026) |
 | `countries` | the website's [countries](#countries-18-december-2026), counts below five without a number |
 | `games { filter, before }`, `account_games { account, before }` | finished ranked games, as on the [website](#ranked-games-18-december-2026) |
-| `seated { games }` | [who sits](#who-sits-in-a-ranked-game-29-december-2026) in up to 50 ranked games, by the ids their hosts gave them |
+| `seated { games }` | [who sits](#who-sits-in-a-ranked-game) in up to 50 ranked games, by the ids their hosts gave them |
 | `accounts { query, before }`, `account { account }` | accounts, by display name or tag; one with the gateways it registered |
 | `ai_players`, `ai_settings` | the AI players with rating, games and what is known of their runner; the settings for all |
 | `ladder { days }` | how the ratings of people and of AI players are spread in each format, how they moved on each day, promotions and demotions, and how long people waited for a match and how often an AI filled their search |
