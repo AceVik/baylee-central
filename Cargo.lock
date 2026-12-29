@@ -845,6 +845,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "central-docs-check"
+version = "0.1.0"
+
+[[package]]
 name = "central-funding"
 version = "0.1.0"
 dependencies = [
@@ -5562,6 +5566,7 @@ dependencies = [
 name = "xtask"
 version = "0.1.0"
 dependencies = [
+ "central-docs-check",
  "central-package",
  "getrandom 0.4.4",
  "regex",

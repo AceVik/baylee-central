@@ -3,7 +3,7 @@
 
 use super::{done, refused, release, whole};
 use crate::release::{Fault, Release, sql};
-use crate::world::{TRUSTED, World, by_hand, dumps, offer, running, update};
+use crate::world::{TRUSTED, World, by_hand, dumps, offer, running, sessions, update};
 
 /// The real service as another release, or what comes after it and does not
 /// start.
@@ -24,8 +24,12 @@ pub fn real(world: &World) {
     let first = service('1', Fault::None);
     let folder = world.publish(&first, &[], None, TRUSTED);
     let folder = folder.display().to_string();
+    let before = sessions("central-deploy");
     done(by_hand(&["install", "--from", &folder]));
     whole(&first);
+    // One is what comes after its migrations, the others are the service's own:
+    // the installer can find them.
+    assert!(sessions("central-deploy") > before + 1);
     sql("INSERT INTO central_identity.country_counts VALUES ('2027-01-01', 'ZZ', 'sign_in', 7)")
         .unwrap();
     let players = || one("sum(count) FROM central_identity.country_counts");

@@ -1,3 +1,6 @@
+-- `baylee_central` must be Central's database alone: whatever the login owns in
+-- it goes, another program's tables too.
+--
 -- Takes everything of Central's out of the database before a dump goes back in
 -- (`central-deploy restore`), as `central_migrator`. It names nothing: a release
 -- that failed may have made a schema this file has never heard of, and what is

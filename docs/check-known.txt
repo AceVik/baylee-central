@@ -1,0 +1,350 @@
+# What the documentation check found when it came and what is still so: file,
+# kind and what the file names, one a line. These do not stop the gate, new
+# ones do. The list only gets shorter: put one right, then run `docs known`,
+# which strikes what is gone. Nothing is added by hand.
+.github/workflows/profile.yml	inexact	docs/xtask.md §"Profile-guided builds"
+.github/workflows/release.yml	inexact	docs/xtask.md §"Profile-guided builds"
+Cargo.toml	inexact	docs/xtask.md §"Profile-guided builds"
+crates/central-api/src/admin.rs	inexact	docs/administration.md §"Countries"
+crates/central-api/src/admin.rs	inexact	docs/administration.md §"Ranked games"
+crates/central-api/src/admin.rs	inexact	docs/administration.md §"Statistics"
+crates/central-api/src/admin.rs	inexact	docs/reports.md §"Report tokens"
+crates/central-api/src/admin.rs	inexact	docs/reports.md §"Triage"
+crates/central-api/src/admin/ai/draft.rs	inexact	docs/assistant.md §"Drafts for AI players"
+crates/central-api/src/admin/client.rs	inexact	docs/administration.md §"From the game client"
+crates/central-api/src/admin/countries.rs	inexact	docs/administration.md §"Countries"
+crates/central-api/src/admin/games.rs	inexact	docs/administration.md §"Ranked games"
+crates/central-api/src/admin/stats.rs	inexact	docs/administration.md §"Statistics"
+crates/central-api/src/assistant/steps.rs	inexact	docs/assistant.md §"Changes in a waiting room"
+crates/central-api/src/ranked/ai/setup.rs	page	docs/house-ai.md
+crates/central-api/src/report_api.rs	inexact	docs/reports.md §"Report tokens"
+crates/central-api/src/report_tokens.rs	inexact	docs/reports.md §"Report tokens"
+crates/central-api/src/reports.rs	inexact	docs/reports.md §"Triage"
+crates/central-api/src/wire.rs	inexact	docs/administration.md §"From the game client"
+crates/central-api/src/wire.rs	inexact	docs/registration-abuse.md §"A proof that costs memory"
+crates/central-api/src/wire.rs	inexact	docs/registration-abuse.md §"Hardened"
+crates/central-api/src/wire.rs	page	docs/proposals/browser-sign-in.md
+crates/central-api/src/wire.rs	section	docs/email.md §"A reset code by mail"
+crates/central-assistant/src/desk.rs	page	docs/legal.md
+crates/central-assistant/src/drafts.rs	inexact	docs/assistant.md §"Drafts for AI players"
+crates/central-assistant/src/prompt.rs	page	docs/legal.md
+crates/central-assistant/src/room.rs	inexact	docs/assistant.md §"Changes in a waiting room"
+crates/central-assistant/src/work.rs	inexact	docs/assistant.md §"Drafts for AI players"
+crates/central-client/tests/support/admin.rs	inexact	docs/administration.md §"Ranked games"
+crates/central-client/tests/support/admin_client.rs	inexact	docs/administration.md §"From the game client"
+crates/central-client/tests/support/assistant_settings.rs	inexact	docs/assistant.md §"Drafts for AI players"
+crates/central-client/tests/support/countries.rs	inexact	docs/administration.md §"Countries"
+crates/central-client/tests/support/registration.rs	inexact	docs/registration-abuse.md §"Hardened"
+crates/central-client/tests/support/report_tokens.rs	inexact	docs/reports.md §"Report tokens"
+crates/central-client/tests/support/reports.rs	inexact	docs/reports.md §"Intake"
+crates/central-crypto/src/pairing.rs	page	docs/proposals/deep-links.md §"Protocol specification"
+crates/central-crypto/src/proof.rs	inexact	docs/registration-abuse.md §"A proof that costs memory"
+crates/central-http/src/addresses.rs	inexact	docs/reports.md §"Report tokens"
+crates/central-http/src/browser.rs	inexact	docs/administration.md §"Countries"
+crates/central-http/src/countries.rs	inexact	docs/administration.md §"Countries"
+crates/central-http/src/native.rs	inexact	docs/administration.md §"Countries"
+crates/central-http/src/ranked_socket.rs	inexact	docs/ai-players.md "More AI seats at once"
+crates/central-http/src/reports.rs	inexact	docs/reports.md §"Intake"
+crates/central-http/src/reports.rs	inexact	§"Report tokens"
+crates/central-http/src/seen.rs	inexact	docs/registration-abuse.md §"Hardened"
+crates/central-http/src/server.rs	inexact	docs/administration.md §"Countries"
+crates/central-http/src/slots.rs	inexact	docs/reports.md §"Report tokens"
+crates/central-http/src/uploads.rs	inexact	docs/reports.md §"Intake"
+crates/central-http/src/ws/runners.rs	inexact	docs/ai-players.md "More AI seats at once"
+crates/central-identity/src/admin.rs	inexact	docs/administration.md §"Ranked games"
+crates/central-identity/src/admin.rs	inexact	§"Statistics"
+crates/central-identity/src/admin_client.rs	inexact	docs/administration.md §"From the game client"
+crates/central-identity/src/admin_sums.rs	inexact	docs/administration.md §"From the game client"
+crates/central-identity/src/challenge.rs	inexact	docs/administration.md §"Countries"
+crates/central-identity/src/challenge.rs	inexact	docs/registration-abuse.md §"A proof that costs memory"
+crates/central-identity/src/challenge.rs	inexact	docs/registration-abuse.md §"Hardened"
+crates/central-identity/src/dispatch.rs	inexact	docs/administration.md §"Countries"
+crates/central-identity/src/dispatch.rs	inexact	docs/registration-abuse.md §"A proof that costs memory"
+crates/central-identity/src/drafts.rs	inexact	docs/assistant.md §"Drafts for AI players"
+crates/central-identity/src/lib.rs	inexact	docs/administration.md §"Countries"
+crates/central-identity/src/lib.rs	inexact	docs/registration-abuse.md §"Hardened"
+crates/central-identity/src/pairing.rs	page	docs/proposals/deep-links.md §"Protocol specification"
+crates/central-identity/src/web_play.rs	page	docs/proposals/browser-sign-in.md
+crates/central-load/src/main.rs	inexact	docs/xtask.md §"Profile-guided builds"
+crates/central-migration/src/m20261022_000009_official_gateway.sql	inexact	docs/gateway-registry.md §"Discovery"
+crates/central-migration/src/m20261030_000016_pairing.sql	page	docs/proposals/deep-links.md §"Protocol specification"
+crates/central-migration/src/m20261125_000052_report_tokens.sql	inexact	docs/reports.md "Report tokens"
+crates/central-migration/src/m20261128_000057_ai_global_seats.sql	inexact	docs/ai-players.md "More AI seats at once"
+crates/central-migration/src/m20261218_000069_admin_activity.sql	inexact	docs/administration.md "Statistics"
+crates/central-migration/src/m20261218_000070_country_counts.sql	inexact	docs/administration.md "Countries"
+crates/central-migration/src/m20261219_000072_web_play.sql	page	docs/proposals/browser-sign-in.md
+crates/central-migration/src/m20261225_000081_fill_in_at_once.sql	inexact	docs/postgresql.md "An AI at once"
+crates/central-migration/src/m20261226_000082_administration_sums.sql	inexact	docs/administration.md "From the game client"
+crates/central-postgres/src/accounts/admin.rs	inexact	docs/administration.md §"Countries"
+crates/central-postgres/src/accounts/admin.rs	inexact	docs/administration.md §"Statistics"
+crates/central-postgres/src/accounts/ai_runner.rs	inexact	docs/ai-players.md "More AI seats at once"
+crates/central-postgres/src/accounts/assistant.rs	inexact	docs/assistant.md §"Drafts for AI players"
+crates/central-postgres/src/accounts/countries.rs	inexact	docs/administration.md §"Countries"
+crates/central-postgres/src/accounts/erasure.rs	inexact	docs/account-deletion.md §"The operator's erasure"
+crates/central-postgres/src/accounts/games.rs	inexact	docs/administration.md §"Ranked games"
+crates/central-postgres/src/accounts/ranked/scoring/tests.rs	inexact	docs/ranked.md "What a loss costs"
+crates/central-postgres/src/accounts/report_tokens.rs	inexact	docs/reports.md §"Report tokens"
+crates/central-postgres/src/accounts/reports/import.rs	page	docs/feedback.md §"The one-time copy to Central"
+crates/central-postgres/src/accounts/reports/level.rs	inexact	docs/reports.md §"What the reports may take"
+crates/central-postgres/src/accounts/reports/triage.rs	page	docs/feedback.md §"Triage"
+crates/central-postgres/src/accounts/stats.rs	inexact	docs/administration.md §"Statistics"
+crates/central-postgres/src/accounts/sums.rs	inexact	docs/administration.md §"From the game client"
+crates/central-postgres/src/legacy/import.rs	page	docs/central-login.md §"Cutover"
+crates/central-postgres/tests/support/accounts/admin_countries.rs	inexact	docs/administration.md §"Countries"
+crates/central-postgres/tests/support/accounts/admin_games.rs	inexact	docs/administration.md §"Ranked games"
+crates/central-postgres/tests/support/accounts/admin_stats.rs	inexact	docs/administration.md §"Statistics"
+crates/central-postgres/tests/support/accounts/admin_sums.rs	inexact	docs/administration.md §"From the game client"
+crates/central-postgres/tests/support/accounts/erasure.rs	inexact	docs/account-deletion.md §"The operator's erasure"
+crates/central-service/src/reports_import.rs	page	docs/feedback.md §"The one-time copy to Central"
+crates/central-web-crypto/Cargo.toml	inexact	docs/web-accounts.md §"Browser crypto"
+crates/central-web-crypto/src/flow.rs	inexact	docs/registration-abuse.md §"A proof that costs memory"
+crates/central-web-crypto/src/lib.rs	inexact	docs/web-accounts.md §"Browser crypto"
+crates/central-web-server/src/config.rs	inexact	docs/operations.md §"The server-rendered website"
+crates/central-web-server/tests/pages.rs	page	docs/legal.md "Donations"
+crates/central-web/browser/e2e-real/README.md	inexact	docs/operations.md §"Provisioning"
+crates/central-web/browser/e2e-real/README.md	inexact	§"The new site"
+crates/central-web/browser/e2e-real/site-chat.spec.ts	inexact	README.md §"The new site"
+crates/central-web/browser/e2e-real/site.ts	inexact	README.md §"The new site"
+crates/central-web/browser/e2e-site/admin-ai-central.ts	inexact	docs/assistant.md "Drafts for AI players"
+crates/central-web/browser/e2e-site/admin-central.ts	inexact	docs/reports.md "Report tokens"
+crates/central-web/browser/e2e-site/impressum.spec.ts	page	docs/feedback.md "The Impressum"
+crates/central-web/crypto/README.md	inexact	docs/web-accounts.md §"Browser crypto"
+crates/central-web/crypto/README.md	inexact	docs/xtask.md §"The website's WebAssembly"
+crates/central-web/js/crypto-worker.js	inexact	docs/web-accounts.md §"Browser crypto"
+crates/central-web/locales/de/ai-drafts.ftl	inexact	docs/assistant.md "Drafts for AI players"
+crates/central-web/locales/de/games-admin.ftl	inexact	docs/administration.md "Ranked games"
+crates/central-web/locales/de/gateways.ftl	page	docs/protocol.md
+crates/central-web/locales/de/stats-admin.ftl	inexact	docs/administration.md "Statistics"
+crates/central-web/locales/en/ai-drafts.ftl	inexact	docs/assistant.md "Drafts for AI players"
+crates/central-web/locales/en/games-admin.ftl	inexact	docs/administration.md "Ranked games"
+crates/central-web/locales/en/gateways.ftl	page	docs/protocol.md
+crates/central-web/locales/en/stats-admin.ftl	inexact	docs/administration.md "Statistics"
+crates/central-web/locales/es/ai-drafts.ftl	inexact	docs/assistant.md "Drafts for AI players"
+crates/central-web/locales/es/games-admin.ftl	inexact	docs/administration.md "Ranked games"
+crates/central-web/locales/es/gateways.ftl	page	docs/protocol.md
+crates/central-web/locales/fr/ai-drafts.ftl	inexact	docs/assistant.md "Drafts for AI players"
+crates/central-web/locales/fr/games-admin.ftl	inexact	docs/administration.md "Ranked games"
+crates/central-web/locales/fr/gateways.ftl	page	docs/protocol.md
+crates/central-web/locales/it/ai-drafts.ftl	inexact	docs/assistant.md "Drafts for AI players"
+crates/central-web/locales/it/games-admin.ftl	inexact	docs/administration.md "Ranked games"
+crates/central-web/locales/it/gateways.ftl	page	docs/protocol.md
+crates/central-web/locales/ja/ai-drafts.ftl	inexact	docs/assistant.md "Drafts for AI players"
+crates/central-web/locales/ja/games-admin.ftl	inexact	docs/administration.md "Ranked games"
+crates/central-web/locales/ja/gateways.ftl	page	docs/protocol.md
+crates/central-web/locales/ko/ai-drafts.ftl	inexact	docs/assistant.md "Drafts for AI players"
+crates/central-web/locales/ko/games-admin.ftl	inexact	docs/administration.md "Ranked games"
+crates/central-web/locales/ko/gateways.ftl	page	docs/protocol.md
+crates/central-web/locales/ko/stats-admin.ftl	inexact	docs/administration.md "Statistics"
+crates/central-web/locales/pt-br/ai-drafts.ftl	inexact	docs/assistant.md "Drafts for AI players"
+crates/central-web/locales/pt-br/games-admin.ftl	inexact	docs/administration.md "Ranked games"
+crates/central-web/locales/pt-br/gateways.ftl	page	docs/protocol.md
+crates/central-web/locales/ru/ai-drafts.ftl	inexact	docs/assistant.md "Drafts for AI players"
+crates/central-web/locales/ru/games-admin.ftl	inexact	docs/administration.md "Ranked games"
+crates/central-web/locales/ru/gateways.ftl	page	docs/protocol.md
+crates/central-web/locales/zh-hans/ai-drafts.ftl	inexact	docs/assistant.md "Drafts for AI players"
+crates/central-web/locales/zh-hans/games-admin.ftl	inexact	docs/administration.md "Ranked games"
+crates/central-web/locales/zh-hans/gateways.ftl	page	docs/protocol.md
+crates/central-web/locales/zh-hans/stats-admin.ftl	inexact	docs/administration.md "Statistics"
+crates/central-web/locales/zh-hant/ai-drafts.ftl	inexact	docs/assistant.md "Drafts for AI players"
+crates/central-web/locales/zh-hant/games-admin.ftl	inexact	docs/administration.md "Ranked games"
+crates/central-web/locales/zh-hant/gateways.ftl	page	docs/protocol.md
+crates/central-web/src/data.rs	inexact	docs/administration.md §"Ranked games"
+crates/central-web/src/data.rs	inexact	docs/administration.md §"Statistics"
+crates/central-web/src/data.rs	inexact	docs/reports.md §"Report tokens"
+crates/central-web/src/data.rs	page	docs/legal.md "Donations"
+crates/central-web/src/data.rs	page	docs/mobile.md §"The Android package of a release"
+crates/central-web/src/data.rs	page	docs/protocol.md §"Which side checks the protocol"
+crates/central-web/src/data.rs	page	docs/releasing.md §"Installers"
+crates/central-web/src/data.rs	page	docs/releasing.md §"No Intel Mac package"
+crates/central-web/src/data.rs	page	docs/releasing.md §"The fallback build"
+crates/central-web/src/islands/admin/ai/drafts.rs	inexact	docs/assistant.md §"Drafts for AI players"
+crates/central-web/src/islands/admin/games.rs	inexact	docs/administration.md §"Ranked games"
+crates/central-web/src/islands/admin/stats.rs	inexact	docs/administration.md §"Statistics"
+crates/central-web/src/islands/admin/tokens.rs	inexact	docs/reports.md §"Report tokens"
+crates/central-web/src/islands/contact.rs	page	docs/feedback.md
+crates/central-web/src/islands/crypto.rs	inexact	docs/web-accounts.md §"Browser crypto"
+crates/central-web/src/islands/feedback/mod.rs	inexact	docs/reports.md §"Triage"
+crates/central-web/src/islands/gateways.rs	page	docs/client.md "Links from the website"
+crates/central-web/src/islands/impressum.rs	page	docs/feedback.md §"The Impressum"
+crates/central-web/src/islands/invite.rs	page	docs/client.md "Taking up an invite from a link"
+crates/central-web/src/islands/pair.rs	page	docs/proposals/deep-links.md §"Pairing, browser → client"
+crates/central-web/src/site/pages/donate.rs	page	docs/legal.md "Donations"
+crates/central-web/src/site/pages/download.rs	page	docs/releasing.md
+crates/central-web/src/site/pages/home.rs	inexact	docs/website-design.md §"The start page"
+crates/central-web/src/site/pages/home.rs	page	docs/client.md "The links"
+crates/central-web/src/site/pages/home.rs	page	docs/legal.md §3
+crates/central-web/src/site/pages/legal.rs	page	docs/feedback.md "The Impressum"
+crates/central-web/src/site/pages/mod.rs	inexact	docs/assets-sunlight.md "Game art on the website"
+crates/central-web/src/site/pages/shots.rs	page	docs/legal.md §3
+crates/central-web/style/components.css	page	docs/legal.md §3
+crates/central-web/style/hero.css	page	docs/legal.md §3
+crates/central-web/tests/hero.rs	page	docs/legal.md §3
+crates/central-web/tests/search.rs	inexact	docs/website-design.md §"Words for a search"
+crates/central-web/ts/crypto-worker.ts	inexact	docs/web-accounts.md §"Browser crypto"
+crates/xtask/src/pgo/mod.rs	inexact	docs/xtask.md §"Profile-guided builds"
+crates/xtask/src/wasm.rs	inexact	docs/web-accounts.md §"Browser crypto"
+docs/account-reset.md	inexact	security-assurance.md "The new site makes a reset code"
+docs/account-reset.md	inexact	security-assurance.md "The website redeems a reset code and changes a password"
+docs/account-reset.md	section	§"Decisions"
+docs/administration.md	inexact	reports.md §"Report tokens"
+docs/administration.md	inexact	reports.md §"Triage"
+docs/administration.md	page	docs/accounts-admin-proposal.md
+docs/administration.md	page	docs/protocol.md §"Administration from the client"
+docs/ai-players.md	page	docs/proposals/ai-players.md
+docs/ai-players.md	section	native-login.md §"Counted"
+docs/ai-players.md	section	§"Joining a search"
+docs/ai-players.md	section	§"Statistics and features"
+docs/ai-players.md	section	§"Who plays"
+docs/assets-sunlight.md	inexact	docs/xtask.md §"The site's pictures"
+docs/assets-sunlight.md	page	crates/baylee-client/assets/tower/scenes/README.md
+docs/assets-sunlight.md	page	docs/legal.md
+docs/assets-sunlight.md	page	starhaven.md §"Companion landscapes"
+docs/assistant.md	page	docs/backup.md
+docs/assistant.md	page	docs/legal.md
+docs/assistant.md	page	docs/legal.md "The assistant's deck import reads pasted text, not deck sites"
+docs/challenges.md	page	docs/central-login.md
+docs/crypto-proposal/bigint-advisory.md	inexact	../registration-abuse.md §"A proof that costs memory"
+docs/crypto-proposal/bigint-advisory.md	inexact	§"Re-review for the legacy store's check"
+docs/crypto-proposal/bigint-advisory.md	inexact	§"Re-review for the token format"
+docs/crypto-proposal/bigint-advisory.md	page	docs/central-login.md
+docs/crypto-protocol.md	inexact	registration-abuse.md §"A proof that costs memory"
+docs/crypto-protocol.md	page	docs/proposals/deep-links.md §"Protocol specification"
+docs/dependency-proposal/hpke.md	page	docs/proposals/deep-links.md §"Protocol specification"
+docs/dependency-proposal/upgrade-2026-11-30.md	inexact	upgrade-2026-11-25.md §"SHA-2 pin restored"
+docs/email.md	inexact	security-assurance.md "An account's e-mail address and a reset code by mail"
+docs/email.md	inexact	security-assurance.md "Notices of a changed login"
+docs/email.md	inexact	security-assurance.md "The code in the mail button's fragment"
+docs/gateway-registry.md	inexact	administration.md §"Gateways"
+docs/gateway-registry.md	page	docs/central-login.md §"Linking a gateway with a token"
+docs/handoff.md	page	docs/account-e2e-sync.md
+docs/handoff.md	page	docs/central-login.md
+docs/handoff.md	page	docs/central-private-library-plan.md
+docs/handoff.md	page	docs/password-vault.md
+docs/native-login.md	page	docs/central-login.md
+docs/native-login.md	page	docs/central-login.md §"Legacy migration"
+docs/native-login.md	section	web-accounts.md §"Local runs"
+docs/native-login.md	section	§"Display name and tag"
+docs/operations.md	inexact	administration.md §"Report tokens"
+docs/operations.md	inexact	ai-players.md "More AI seats at once"
+docs/operations.md	inexact	registration-abuse.md §"A proof that costs memory"
+docs/operations.md	inexact	reports.md §"Report tokens"
+docs/operations.md	inexact	reports.md §"What the reports may take"
+docs/operations.md	inexact	§"The server-rendered website"
+docs/operations.md	page	docs/central-login.md
+docs/operations.md	page	docs/central-login.md §"Cutover"
+docs/operations.md	page	docs/central-login.md §"Deploying this"
+docs/operations.md	page	docs/dev/media.md
+docs/operations.md	page	docs/feedback.md §"The one-time copy to Central"
+docs/profile-pictures.md	section	docs/web-accounts.md §"The header's note of who is signed in"
+docs/proposals/frontend-rewrite.md	inexact	../dependency-proposal/leptos.md §"0.9.0-rc1"
+docs/proposals/frontend-rewrite.md	inexact	../registration-abuse.md "A proof that costs memory"
+docs/proposals/frontend-rewrite.md	inexact	../registration-abuse.md "Hardened"
+docs/proposals/frontend-rewrite.md	inexact	../reports.md §"Report tokens"
+docs/proposals/frontend-rewrite.md	inexact	../security-assurance.md "The website redeems a reset code and changes a password"
+docs/proposals/frontend-rewrite.md	inexact	../security-assurance.md "Ways to keep a recovery code"
+docs/proposals/frontend-rewrite.md	inexact	../xtask.md "The website's WebAssembly"
+docs/proposals/frontend-rewrite.md	inexact	docs/website-design.md §"Words for a search"
+docs/proposals/frontend-rewrite.md	page	docs/central-chat-sync.md
+docs/proposals/frontend-rewrite.md	page	docs/legal.md
+docs/proposals/frontend-rewrite.md	page	docs/releasing.md
+docs/proposals/frontend-rewrite.md	page	web/README.md §"Serving it"
+docs/push-socket.md	page	docs/central-chat-sync.md
+docs/reports.md	inexact	operations.md §"What reports may take"
+docs/reports.md	inexact	security-assurance.md "The review's other findings"
+docs/reports.md	inexact	§"Triage"
+docs/reports.md	inexact	§"What the reports may take"
+docs/reports.md	page	docs/feedback.md
+docs/reports.md	page	docs/feedback.md §"The one-time copy to Central"
+docs/roadmap-accounts-web.md	page	docs/releasing.md
+docs/security-assurance.md	inexact	docs/operations.md "An origin's host may not end in a dot"
+docs/security-assurance.md	inexact	docs/registration-abuse.md §"Hardened"
+docs/security-assurance.md	inexact	docs/reports.md §"Triage"
+docs/security-assurance.md	inexact	operations.md §"What reports may take, and how to make room"
+docs/security-assurance.md	inexact	registration-abuse.md §"A proof that costs memory"
+docs/security-assurance.md	inexact	reports.md §"Pass 3"
+docs/security-assurance.md	inexact	reports.md §"Report tokens"
+docs/security-assurance.md	inexact	reports.md §"What the reports may take"
+docs/security-assurance.md	inexact	§"Registration hardened"
+docs/security-assurance.md	inexact	§"The review's other findings"
+docs/security-assurance.md	page	docs/accounts-admin-proposal.md
+docs/security-assurance.md	page	docs/legal.md
+docs/security-assurance.md	page	docs/proposals/browser-sign-in.md
+docs/security-assurance.md	page	docs/proposals/deep-links.md
+docs/security-assurance.md	page	docs/proposals/deep-links.md §"Protocol specification"
+docs/security-assurance.md	page	web/README.md §"Accounts"
+docs/security-assurance.md	page	web/README.md §"The words"
+docs/security-page.md	line	docs/central-chat.md:15-17
+docs/security-page.md	line	docs/central-chat.md:15-17, :119-127
+docs/security-page.md	line	docs/central-chat.md:31-33
+docs/security-page.md	line	docs/central-chat.md:31-33, :43
+docs/security-page.md	line	docs/central-chat.md:31-38, :108-109
+docs/security-page.md	line	docs/central-chat.md:34-37
+docs/security-page.md	line	docs/central-chat.md:43-44, :124-125
+docs/security-page.md	line	docs/central-chat.md:45-48
+docs/security-page.md	line	docs/central-chat.md:48-50
+docs/security-page.md	line	docs/central-chat.md:59-73
+docs/security-page.md	line	docs/central-chat.md:75-81
+docs/security-page.md	line	docs/central-chat.md:82, :90-91
+docs/security-page.md	line	docs/crypto-protocol.md:10-11
+docs/security-page.md	line	docs/crypto-protocol.md:12-13
+docs/security-page.md	line	docs/crypto-protocol.md:148-150
+docs/security-page.md	line	docs/crypto-protocol.md:151-153
+docs/security-page.md	line	docs/crypto-protocol.md:154-175
+docs/security-page.md	line	docs/crypto-protocol.md:157-162
+docs/security-page.md	line	docs/crypto-protocol.md:161-162
+docs/security-page.md	line	docs/crypto-protocol.md:201-202
+docs/security-page.md	line	docs/crypto-protocol.md:42-45
+docs/security-page.md	line	docs/crypto-protocol.md:42-47
+docs/security-page.md	line	docs/crypto-protocol.md:9-11
+docs/security-page.md	line	docs/crypto-protocol.md:9-11, :17-18, :154-156
+docs/security-page.md	line	docs/native-login.md:5-6, :19-21
+docs/security-page.md	line	docs/native-login.md:67-74, :151
+docs/security-page.md	line	docs/threat-model.md:10-12
+docs/security-page.md	line	docs/threat-model.md:20
+docs/security-page.md	line	docs/threat-model.md:22
+docs/security-page.md	line	docs/threat-model.md:27
+docs/security-page.md	line	docs/threat-model.md:3
+docs/security-page.md	line	docs/threat-model.md:32
+docs/security-page.md	line	docs/threat-model.md:41-43
+docs/security-page.md	line	docs/web-accounts.md:39-46
+docs/security-page.md	line	docs/web-accounts.md:455-461
+docs/security-page.md	line	docs/web-accounts.md:457-461
+docs/security-page.md	line	docs/web-accounts.md:478-482
+docs/security-page.md	line	docs/web-accounts.md:481-482
+docs/security-page.md	line	docs/web-accounts.md:483-487
+docs/security-page.md	line	docs/web-accounts.md:488-490
+docs/security-page.md	line	docs/web-accounts.md:491-496
+docs/security-page.md	line	docs/web-accounts.md:498-505
+docs/security-page.md	line	docs/web-accounts.md:507-515
+docs/security-page.md	line	docs/web-accounts.md:52-55
+docs/status.md	inexact	administration.md §"Gateways, tokens and tags"
+docs/status.md	inexact	reports.md §"Report tokens"
+docs/status.md	page	docs/central-login.md
+docs/status.md	page	docs/central-private-library-plan.md
+docs/terms.md	page	docs/protocol.md
+docs/threat-model.md	inexact	assistant.md §"Game explanations and voluntary report reviews"
+docs/threat-model.md	inexact	§"A proof that costs memory"
+docs/threat-model.md	inexact	§"Hardened"
+docs/threat-model.md	inexact	§"Structured log explanations"
+docs/tower-echoes.md	page	docs/proposals/tower-echoes.md
+docs/web-accounts.md	inexact	administration.md §"Gateways, tokens and tags"
+docs/web-accounts.md	inexact	docs/registration-abuse.md §"A proof that costs memory"
+docs/web-accounts.md	inexact	docs/registration-abuse.md §"Hardened"
+docs/web-accounts.md	inexact	security-assurance.md "Ways to keep a recovery code"
+docs/web-accounts.md	page	docs/central-login.md
+docs/web-accounts.md	page	docs/proposals/browser-sign-in.md
+docs/web-accounts.md	page	docs/proposals/deep-links.md §"Protocol specification"
+docs/web-accounts.md	page	web/README.md §"Accounts"
+docs/website-design.md	page	docs/client-lobby.md
+docs/website-design.md	page	docs/legal.md "Donations"
+docs/website-design.md	page	docs/legal.md §3
+docs/website-design.md	page	web/README.md §"Settings"
+docs/website-design.md	page	web/README.md §"The words"
+ops/baylee-app-web.service	inexact	docs/operations.md §"The server-rendered website"
+ops/grants.sql	inexact	docs/administration.md "Countries"
+ops/grants.sql	inexact	docs/administration.md "Statistics"
+ops/grants.sql	inexact	docs/administration.md §"From the game client"
+ops/grants.sql	inexact	docs/administration.md §"Gateways"
+ops/grants.sql	inexact	docs/operations.md §"Provisioning"
+ops/grants.sql	inexact	docs/reports.md "Report tokens"
+ops/report-levels.sql	inexact	docs/reports.md "What the reports may take"

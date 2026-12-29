@@ -7,8 +7,8 @@ use crate::release::{Fault, Release, sql};
 use crate::site;
 use crate::world::{
     STRANGER, TRUSTED, World, by_hand, deployed, dumps, gateway, gateway_links, hook as phase_of,
-    lock, offer, process, remembered, run as call, running, settings, sign, site as pages, update,
-    website, write,
+    hook_said, lock, offer, process, remembered, run as call, running, settings, sign,
+    site as pages, unheard, update, website, write,
 };
 use central_package::Names;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -601,6 +601,12 @@ fn hook(world: &World) {
     world.publish(&new, &[&old], None, TRUSTED);
     offer(&[&new]);
     let baylee = gateway_links(&new);
+    // It says why nothing is on its way where nobody would hear of a failure.
+    unheard("");
+    let (answer, said) = hook_said("prepare", &baylee);
+    assert_eq!(answer, 75);
+    assert!(said.contains("MAIL_TO is not set"), "{said}");
+    settings("");
     let held = lock("/opt/baylee/state/lock");
     assert_eq!(phase_of("prepare", &baylee), 75);
     assert_eq!(running(), old.commit);

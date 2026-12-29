@@ -6,7 +6,9 @@ use crate::world::{
     TRUSTED, World, by_hand, dumps, give, offer, process, remembered, run as call, running,
     settings, unheard, update,
 };
+use std::io::Write as _;
 use std::os::unix::fs::symlink;
+use std::process::{Command, Stdio};
 use std::time::Duration;
 
 /// Until it is so, for half a minute.
@@ -46,7 +48,26 @@ pub fn killed(world: &World) {
     });
     assert_eq!(call("systemctl", &["is-active", STEP]).unwrap(), "active");
     assert_eq!(running(), "");
+    // Somebody works with the same login meanwhile, and goes on.
+    let mut person = Command::new("psql")
+        .env("PGAPPNAME", "baylee-central")
+        .args(["-X", "-q", "-A", "-t", "-w", "-U", "central_migrator"])
+        .args(["-d", "baylee_central", "-f", "-"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    wait_for("the person's session", || {
+        sql("SELECT count(*) FROM pg_stat_activity
+              WHERE application_name = 'baylee-central' AND pid <> pg_backend_pid()")
+        .is_ok_and(|there| there == "1")
+    });
     done(update());
+    let mut asks = person.stdin.take().unwrap();
+    asks.write_all(b"SELECT 'still here';\n").unwrap();
+    drop(asks);
+    let said = person.wait_with_output().unwrap().stdout;
+    assert_eq!(String::from_utf8_lossy(&said).trim(), "still here");
     whole(&new);
     // The migration that was left behind did not go through beside the other.
     let through = format!(
