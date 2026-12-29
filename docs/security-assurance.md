@@ -10276,12 +10276,12 @@ added for an exact version. Cargo's own choice of an older `windows-sys` for
 two packages was put back by hand. No server code had to change.
 
 Adversarial pass, on the tree with these versions: `cargo xtask gate` (format,
-policy with its compiler probe, documentation, clippy, 2,078 tests, doc tests,
+policy with its compiler probe, documentation, clippy, 2,108 tests, doc tests,
 release build), OPAQUE's and the pairing's fixed vectors and the RFC 8291
 vector of Web Push among them; `cargo xtask
 postgres` in every scope against PostgreSQL 18.7; `smoke` and the secret scan;
 `cargo xtask wasm --check` in the pinned image; and the website's 641 browser
-tests, in which the committed module runs in the page's Worker and refuses a
+tests (before the page sign-in was merged from `main`), in which the committed module runs in the page's Worker and refuses a
 stand-in's challenge (the whole flow against the server's code is tested in
 Rust, by `central-web-crypto`). On a busy machine the store
 suite once ran past its five minutes and eight browser tests past their limits;
@@ -10294,6 +10294,8 @@ every moved package were compared between both versions, `pxfm`, `arrow` and
 AWS-LC itself by their notes, their size and their `unsafe` lines only.
 
 What was not done: no sign-in through a browser at a real Central
-(`e2e-real`, set up by hand), no source audit of the packages, no run on Windows or on
-Linux outside the module's container; CI covers both on the pull request.
+(`e2e-real`, set up by hand) and no source audit of the packages. Linux, where
+Central runs, is covered by CI on the pull request. Windows is covered by
+neither: `tokio`'s new bindings there reach the crates Baylee builds, and
+Baylee's own checks have to show them.
 These passes are by the implementing agent and are not an independent audit.
