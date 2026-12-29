@@ -171,7 +171,7 @@ const CHALLENGES = {
   attempts: { entries: [], complete: true, after: null },
 };
 const ECHOES = { progress: { duels: 0, victories: 0, clears: 0, flawless: 0 }, receipts: [], complete: true, after: null };
-const RANKED_TABLES = ["seasons", "decks", "receipts", "matches", "tickets", "cosmetics"];
+const RANKED_TABLES = ["seasons", "decks", "receipts", "matches", "tickets", "cosmetics", "bars"];
 const RANKED = { ...Object.fromEntries(RANKED_TABLES.map((table) => [table, { entries: [], complete: true, after: null }])), complete: true };
 
 /** The sign-in once more, canned: the stand-in's OPAQUE answers are none. */
