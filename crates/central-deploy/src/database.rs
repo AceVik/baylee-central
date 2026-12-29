@@ -21,6 +21,9 @@ pub const NO_RIGHTS: &str = include_str!("../../../ops/no-rights.sql");
 /// Everything of Central's in the database, taken out before a dump goes in.
 const NO_CENTRAL: &str = include_str!("../../../ops/no-central.sql");
 
+/// What the sessions of a migration this program starts are called.
+pub const SESSION: &str = "central-deploy";
+
 pub struct Database<'a>(pub &'a Settings);
 
 impl Database<'_> {
@@ -157,22 +160,23 @@ impl Database<'_> {
         self.change(Input::Text(first), SOON)
     }
 
-    /// Ends what a program of Central's that was killed still does here under
-    /// this login. PostgreSQL finishes a statement before it notices that nobody
-    /// listens, and until then its locks keep everybody else out.
+    /// Ends what a migration this program started and that was killed still does
+    /// here, and no other session of the login: one a person started goes on.
+    /// PostgreSQL finishes a statement before it notices that nobody listens,
+    /// and until then its locks keep everybody else out.
     ///
     /// # Errors
     /// When one does not end.
     pub fn settle(&self) -> Result<()> {
         // CASE, because the conditions of a WHERE have no order: nobody else's
         // session may be ended before it is looked at.
-        let left = self.count(
+        let left = self.count(&format!(
             "SELECT count(*) FILTER (WHERE NOT ended) FROM (
-               SELECT CASE WHEN usename = current_user AND application_name = 'baylee-central'
+               SELECT CASE WHEN usename = current_user AND application_name = '{SESSION}'
                              AND datname = pg_catalog.current_database()
                       THEN pg_catalog.pg_terminate_backend(pid, 30000) ELSE true END AS ended
                  FROM pg_catalog.pg_stat_activity)",
-        )?;
+        ))?;
         if left == 0 {
             return Ok(());
         }

@@ -21,6 +21,7 @@ mod client;
 mod crypto_scope;
 mod deploy_test;
 mod dev_site;
+mod docs;
 mod gate;
 mod league_decks;
 mod package;

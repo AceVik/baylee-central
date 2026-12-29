@@ -171,9 +171,10 @@ fn real(release: &Release, args: &[&str]) -> ExitCode {
 
 /// Runs SQL as the migration's login; what it answers.
 pub fn sql(sql: &str) -> Result<String, String> {
+    const NAME: &str = "PGAPPNAME";
     let mut child = Command::new("psql")
         // As the real service calls itself.
-        .env("PGAPPNAME", "baylee-central")
+        .env(NAME, std::env::var(NAME).unwrap_or("baylee-central".into()))
         .args(["-X", "-q", "-A", "-t", "-w", "-v", "ON_ERROR_STOP=1"])
         .args(["--single-transaction", "-U", "central_migrator"])
         .args(["-d", "baylee_central", "-f", "-"])
