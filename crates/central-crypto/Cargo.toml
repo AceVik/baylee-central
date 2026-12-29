@@ -43,7 +43,7 @@ hpke = { version = "=0.15.3", default-features = false, features = ["x25519", "c
 ed25519-dalek = { version = "=3.0.0", default-features = false, features = ["zeroize"] }
 x25519-dalek = { version = "=3.0.0", default-features = false, features = ["static_secrets", "zeroize"] }
 subtle = { version = "=2.6.1", default-features = false }
-thiserror = { version = "=2.0.21", default-features = false, features = ["std"] }
+thiserror = { version = "=2.0.27", default-features = false, features = ["std"] }
 # The token format (`src/jwt.rs`); all three are approved and already in the graph.
 base64ct = { version = "=1.8.3", features = ["alloc"], optional = true }
 serde = { version = "=1.0.230", features = ["derive"], optional = true }
@@ -52,4 +52,4 @@ serde_json = { version = "=1.0.157", optional = true }
 [dev-dependencies]
 # OPAQUE's previous Argon2 integration is an independent compatibility oracle.
 opaque-ke = { version = "=4.0.1", default-features = false, features = ["argon2"] }
-rand_chacha = { version = "=0.10.0", default-features = false, features = ["std"] }
+rand_chacha = { version = "=0.10.1", default-features = false, features = ["std"] }

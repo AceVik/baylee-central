@@ -99,7 +99,7 @@ jobs:
           shared-key: central-dev
           cache-on-failure: true
           save-if: ${{ github.ref == 'refs/heads/main' && github.event_name == 'push' }}
-      - uses: taiki-e/install-action@d042af60014eb018fcd01f57f4f62118b69e3ea6 # nextest
+      - uses: taiki-e/install-action@edd1279e3248d9222de8fec207326dd445618e0b # nextest
       - run: cargo fetch --locked
       - name: Native Web Push crypto and picture codec build tools
         run: sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 update && sudo apt-get install -y --no-install-recommends clang libclang-dev cmake nasm ffmpeg

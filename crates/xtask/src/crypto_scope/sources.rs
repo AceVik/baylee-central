@@ -6,7 +6,7 @@ use sha2::{Digest, Sha256};
 
 use crate::fail::{Fail, OrFail, Result};
 
-const REVIEWED: &str = "adc88e22ebf7cda7afe4181ecce0282358947520966d450bb1960809841f4e3e";
+const REVIEWED: &str = "356be03598032f8cd4f0c936ab1d896e37d32e8744d05898320f6c4e441d33d3";
 const FAILURE: &str = "Crypto sources changed; review RUSTSEC-2026-0387 again";
 
 pub(super) fn verify(root: &Path) -> Result<()> {
