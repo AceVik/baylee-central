@@ -15,6 +15,15 @@ use crate::workspace;
 
 const PASSED: &str = "test result: ok. 1 passed; 0 failed";
 
+/// The store's own suites. The last two are the replicated ranked matches, whose
+/// many hosts and players ask the database so often that each part needs the
+/// time of a suite on a busy machine.
+const STORE: [&str; 3] = [
+    "migrations_ids_roles_rollback_and_locking",
+    "replicated_matches",
+    "one_host_left",
+];
+
 pub(super) fn run(
     root: &Path,
     port: u16,
@@ -68,8 +77,16 @@ pub(super) fn run(
             Some("page_sign_in"),
         );
     }
+    let store = |filters: &[&str]| {
+        filters.iter().try_for_each(|filter| {
+            run_suite(root, port, secrets, tls, "central-postgres", Some(filter))
+        })
+    };
     if scope == Scope::Store {
-        return store(root, port, secrets, tls);
+        return store(&STORE);
+    }
+    if scope == Scope::Replicas {
+        return store(&STORE[1..]);
     }
     if scope != Scope::All {
         return run_suite(
@@ -84,29 +101,16 @@ pub(super) fn run(
                 Scope::TowerAwards => "tower_awards",
                 Scope::WebPlay => "web_play",
                 Scope::AiPlayers => "ai_players",
-                Scope::Administration => "administration",
-                _ => "replicated_matches",
+                _ => "administration",
             }),
         );
     }
     let client = |filter| run_suite(root, port, secrets, tls, "central-client", Some(filter));
     client("real_native_login_restore_migration_and_adversarial_paths")?;
-    store(root, port, secrets, tls)?;
+    store(&STORE)?;
     client("tower_access::scoped_identity")?;
     client("tower_awards::scoped_delivery")?;
     client("page_sign_in")
-}
-
-/// The store's own tests, in two suites: the replicated ranked matches take
-/// about as long as a third of everything else.
-fn store(root: &Path, port: u16, secrets: &Secrets, tls: &Path) -> Result<()> {
-    for filter in [
-        "migrations_ids_roles_rollback_and_locking",
-        "replicated_matches",
-    ] {
-        run_suite(root, port, secrets, tls, "central-postgres", Some(filter))?;
-    }
-    Ok(())
 }
 
 fn run_suite(

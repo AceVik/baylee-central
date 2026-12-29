@@ -199,7 +199,22 @@ impl Table<'_> {
     }
 }
 
-async fn exercise(table: &Table<'_>) {
+/// The cases are two suites, each with a time limit of its own.
+#[derive(Clone, Copy)]
+pub(crate) enum Part {
+    /// Matches with a host, or with two: votes, clocks, recovery, updates.
+    TwoHosts,
+    /// Matches that go on with one of their two hosts.
+    OneHostLeft,
+}
+
+async fn one_host_left(table: &Table<'_>) {
+    apart(|| updates::pair(table)).await;
+    apart(|| agreement::run(table)).await;
+    apart(|| alone::run(table)).await;
+}
+
+async fn two_hosts(table: &Table<'_>) {
     table.first.ready(table.store, 2, BUILD).await;
     table.sibling.ready(table.store, 2, BUILD).await;
     table.second.ready(table.store, 2, [0xb2; 32]).await;
@@ -235,7 +250,6 @@ async fn exercise(table: &Table<'_>) {
     apart(|| clocks::run(table)).await;
     apart(|| recovery::run(table)).await;
     apart(|| updates::run(table)).await;
-    apart(|| alone::run(table)).await;
 }
 
 pub(super) async fn run(
@@ -243,6 +257,7 @@ pub(super) async fn run(
     db: &DatabaseConnection,
     keys: &ServerKeys,
     seats: [(api::Id, &Token); 2],
+    part: Part,
 ) {
     let identity = enroll(store, keys, "ranked-replica-observer", "rankedobserver").await;
     let observer = login(store, keys, identity).await;
@@ -270,7 +285,10 @@ pub(super) async fn run(
         second: Node::register(store, db, seats[1].1, "https://ranked-standby.example").await,
         outsider: Node::register(store, db, &observer, "https://ranked-observer.example").await,
     };
-    exercise(&table).await;
+    match part {
+        Part::TwoHosts => two_hosts(&table).await,
+        Part::OneHostLeft => one_host_left(&table).await,
+    }
     db.execute_raw(Statement::from_sql_and_values(
         DbBackend::Postgres,
         "DELETE FROM central_identity.accounts WHERE id IN ($1,$2,$3,$4)",

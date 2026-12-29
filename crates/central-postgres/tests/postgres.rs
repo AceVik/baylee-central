@@ -65,6 +65,17 @@ async fn replicated_matches() {
 }
 
 #[tokio::test]
+#[ignore = "requires the owned PostgreSQL container from `cargo xtask postgres --replicas-only`"]
+async fn one_host_left() {
+    let operator = connect_dev(config("central_migrator", "CENTRAL_TEST_MIGRATOR_PASSWORD"))
+        .await
+        .unwrap();
+    central_migration::apply(&operator).await.unwrap();
+    support::one_host_left(&operator).await;
+    operator.close().await.unwrap();
+}
+
+#[tokio::test]
 #[ignore = "requires the owned PostgreSQL container from `cargo xtask postgres --administration-only`"]
 async fn administration() {
     let operator = connect_dev(config("central_migrator", "CENTRAL_TEST_MIGRATOR_PASSWORD"))

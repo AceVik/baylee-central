@@ -24,7 +24,7 @@ mod grants;
 mod history;
 mod lift;
 mod played;
-mod replicas;
+pub(super) mod replicas;
 mod rerank;
 mod scoring;
 
@@ -784,9 +784,14 @@ async fn expiry(
     );
 }
 
-/// Replicated matches, between two accounts of their own. A suite of its own,
-/// with its own time (`cargo xtask postgres --replicas-only`).
-pub(super) async fn replicated(store: &AccountStore, db: &DatabaseConnection, keys: &ServerKeys) {
+/// Replicated matches, between two accounts of their own
+/// (`cargo xtask postgres --replicas-only`).
+pub(super) async fn replicated(
+    store: &AccountStore,
+    db: &DatabaseConnection,
+    keys: &ServerKeys,
+    part: replicas::Part,
+) {
     let mut seats = Vec::new();
     for (login_name, handle) in [
         ("ranked-fixture-one", "rankedone"),
@@ -805,7 +810,15 @@ pub(super) async fn replicated(store: &AccountStore, db: &DatabaseConnection, ke
         .await
         .unwrap();
     let seats = [(seats[0].0, &seats[0].1), (seats[1].0, &seats[1].1)];
-    replicas::run(store, db, keys, seats).await;
+    replicas::run(store, db, keys, seats, part).await;
+    // The next suite over this database has the same names and origins.
+    db.execute_raw(Statement::from_sql_and_values(
+        DbBackend::Postgres,
+        "DELETE FROM central_identity.accounts WHERE id IN ($1,$2)",
+        seats.map(|(account, _)| Uuid::from_bytes(account).into()),
+    ))
+    .await
+    .unwrap();
 }
 
 /// The AI players alone (`cargo xtask postgres --ai-only`).

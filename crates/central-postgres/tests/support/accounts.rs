@@ -150,13 +150,22 @@ pub(crate) async fn ai_only(operator: &DatabaseConnection) {
 }
 
 /// Replicated ranked matches alone, over the deployed grants.
-pub(crate) async fn replicas_only(operator: &DatabaseConnection) {
+pub(crate) async fn replicated_matches(operator: &DatabaseConnection) {
+    replicas_only(operator, ranked::replicas::Part::TwoHosts).await;
+}
+
+/// Those that go on with one of their two hosts.
+pub(crate) async fn one_host_left(operator: &DatabaseConnection) {
+    replicas_only(operator, ranked::replicas::Part::OneHostLeft).await;
+}
+
+async fn replicas_only(operator: &DatabaseConnection, part: ranked::replicas::Part) {
     grant(operator).await;
     let store =
         AccountStore::connect_dev(config("central_runtime", "CENTRAL_TEST_RUNTIME_PASSWORD"))
             .await
             .unwrap();
-    ranked::replicated(&store, operator, &ServerKeys::generate()).await;
+    ranked::replicated(&store, operator, &ServerKeys::generate(), part).await;
     store.close().await.unwrap();
 }
 
