@@ -1,6 +1,14 @@
-//! Which host a match gets that has to do with one.
-use super::super::{BUILD, Node, Table, api, participants, r, updates::NEXT};
+//! Which host a match gets that has to do with one, and which two.
+use super::{
+    super::{
+        BUILD, Node, Table, api, participants, r,
+        updates::{NEXT, place},
+    },
+    belongs,
+    owners::as_central,
+};
 use central_api::wire::GatewayPurpose;
+use sea_orm::{ConnectionTrait, prelude::Uuid};
 
 const OTHER: r::Digest = [0xd4; 32];
 
@@ -42,6 +50,92 @@ async fn at_home(table: &Table<'_>, seat: usize, home: &Node, sid: u8) {
         .unwrap();
 }
 
+/// The leader and the second host of the next match, which ends at once.
+async fn pair(table: &Table<'_>, key: u16) -> [api::Id; 2] {
+    let given = table.start_pair(key).await;
+    let second = place(table, given.match_id).await.0.expect("two hosts");
+    let over = format!(
+        "UPDATE central_identity.ranked_matches SET lease_until=clock_timestamp() WHERE id='{}'",
+        Uuid::from_bytes(given.match_id)
+    );
+    table.db.execute_unprepared(&over).await.unwrap();
+    let status = table.status(given.match_id).await;
+    assert_eq!(status.phase, r::Phase::Void);
+    [given.host_id, second.into_bytes()]
+}
+
+fn same(hosts: [&Node; 4]) -> [(&Node, r::Digest); 4] {
+    hosts.map(|host| (host, BUILD))
+}
+
+/// Two hosts of neither player come first, then a pair that one of neither
+/// leads, and only then two of the players' own, whichever was heard last.
+async fn pairs(table: &Table<'_>, neutral: &Node) {
+    let (own, other) = (&table.first, &table.second);
+    belongs(table, neutral, table.operators[0]).await;
+    let offer = async |hosts: &[(&Node, r::Digest)]| {
+        for host in [own, other, &table.sibling, &table.outsider, neutral] {
+            host.ready(table.store, 0, BUILD).await;
+        }
+        // The last is the one that would be taken if nothing else counted.
+        for (host, build) in hosts {
+            host.ready(table.store, 2, *build).await;
+        }
+    };
+    offer(&same([&table.outsider, neutral, own, other])).await;
+    let mut two = pair(table, 393).await;
+    two.sort_unstable();
+    let mut wanted = [table.outsider.id, neutral.id];
+    wanted.sort_unstable();
+    assert_eq!(two, wanted);
+
+    offer(&same([&table.outsider, own, other, own])).await;
+    let mixed = pair(table, 396).await;
+    assert_eq!(mixed[0], table.outsider.id);
+    assert!([own.id, other.id].contains(&mixed[1]));
+
+    // The same between builds: two of the players' own on the one, a mixed pair
+    // on the other, and then two of neither beside a mixed pair.
+    offer(&[
+        (&table.outsider, NEXT),
+        (&table.sibling, NEXT),
+        (own, BUILD),
+        (other, BUILD),
+    ])
+    .await;
+    let mixed = pair(table, 399).await;
+    assert_eq!(mixed, [table.outsider.id, table.sibling.id]);
+    belongs(table, &table.sibling, table.operators[1]).await;
+    offer(&[
+        (neutral, NEXT),
+        (&table.sibling, NEXT),
+        (&table.outsider, BUILD),
+        (own, BUILD),
+    ])
+    .await;
+    let two = pair(table, 402).await;
+    assert!(two.contains(&neutral.id) && two.contains(&table.sibling.id));
+    belongs(table, &table.sibling, table.seats[0].0).await;
+
+    // Central's own gateway belongs to nobody.
+    offer(&[]).await;
+    as_central(table, neutral, async |official| {
+        official.ready(table.store, 2, BUILD).await;
+        for host in [own, other] {
+            host.ready(table.store, 2, BUILD).await;
+        }
+        let mixed = pair(table, 408).await;
+        assert_eq!(mixed[0], official.id);
+        official.ready(table.store, 0, BUILD).await;
+    })
+    .await;
+
+    // Nobody waits for a host of neither.
+    offer(&[(own, BUILD), (other, BUILD)]).await;
+    let two = pair(table, 405).await;
+    assert!(two.contains(&own.id) && two.contains(&other.id));
+}
+
 pub(super) async fn run(table: &Table<'_>) {
     let neutral = Node::register(
         table.store,
@@ -77,4 +171,5 @@ pub(super) async fn run(table: &Table<'_>) {
     assert_eq!(chosen(table, &neutral, 28).await, table.outsider.id);
     neutral.ready(table.store, 0, OTHER).await;
     table.outsider.ready(table.store, 0, BUILD).await;
+    pairs(table, &neutral).await;
 }

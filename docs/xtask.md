@@ -37,9 +37,10 @@ and restricted importers. It includes migration rollback, calendar and
 Bughunter grants, ranked participation and casual presentation. The
 full PostgreSQL gate continues to run these checks and the SDK suites.
 
-`cargo xtask postgres --store-only` reruns the store/migration suite without
-repeating an already successful SDK transport suite. The default still requires
-both. `cargo xtask postgres --tower-only` runs the expedition authority regression
+`cargo xtask postgres --store-only` reruns the store's two suites, the replicated
+ranked matches (`--replicas-only`) and everything else, without repeating an
+already successful SDK transport suite. The default still requires all of them.
+`cargo xtask postgres --tower-only` runs the expedition authority regression
 against the same owned PostgreSQL 18 fixture and cleanup checks, omitting the
 unrelated account/HTTP suites. It is a focused development check, not a replacement
 for the full `postgres` release gate, which also includes the expedition tests.

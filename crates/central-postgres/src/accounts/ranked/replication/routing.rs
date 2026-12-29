@@ -50,6 +50,11 @@ pub(super) async fn healthy(db: &DatabaseTransaction, row: &QueryResult) -> Resu
     privacy::consented(db, column(row, "id")?, column(row, "host_id")?).await
 }
 
+/// One of the two hosts has just lost its place for good.
+pub(super) async fn without(db: &DatabaseTransaction, id: Uuid) -> Result<(), Error> {
+    leases::without(db, id).await
+}
+
 /// Whether both places are filled by hosts that may act, whatever the match
 /// has made do with so far.
 pub(super) async fn paired(db: &DatabaseTransaction, row: &QueryResult) -> Result<bool, Error> {

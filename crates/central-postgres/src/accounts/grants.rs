@@ -193,7 +193,7 @@ const REQUIRED_GRANTS: &str = "WITH required(name, privileges, updatable) AS (VA
                ('ranked_host_permissions', ARRAY['match_id','host_id','seat','epoch','origin','version','digest','allowed']),
                ('ranked_replicas', ARRAY['match_id','standby_id','standby_epoch','compatibility']),
                ('ranked_alone', ARRAY['match_id','generation','host_id','from_position']),
-               ('ranked_stops', ARRAY['match_id','host_id','generation','position','shared']),
+               ('ranked_stops', ARRAY['match_id','host_id','generation','position','shared','cause','against_id']),
                ('advent_solutions',ARRAY['account_id','year','door']),
                ('advent_entitlements',ARRAY['account_id','year','door','art_id']),
                ('cosmetic_equip_rights',ARRAY['account_id','art_id','advent_id','league','division','bughunter_id']),

@@ -2,7 +2,7 @@
 //! its transaction must return success rather than rolling the suspension back.
 use super::{
     DatabaseTransaction, Error, Host, QueryResult, Uuid, alone, clock, column, digest, head, host,
-    journal, routing, rpc, statement, unavailable,
+    journal, routing, rpc, statement, stops, unavailable,
 };
 use sea_orm::ConnectionTrait;
 
@@ -16,6 +16,45 @@ async fn dispute(db: &DatabaseTransaction, id: Uuid) -> Result<(), Error> {
     .await
     .map_err(unavailable)?;
     Ok(())
+}
+
+/// Who can be wrong when a vote does not fit.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Doubt {
+    /// The host that has just voted: against what is settled, or against itself.
+    Voter,
+    /// Either of the two, which see an open input differently.
+    Either,
+}
+
+/// The two hosts disagree. If one of them may go on alone and the other may not,
+/// because it belongs to a player ([`alone::may`]), the match goes on without the
+/// latter, unless it is the other one that contradicts what is settled. Else
+/// nobody is believed, and the match ends in a dispute. The answer is whether a
+/// host was dropped.
+async fn disagree(
+    db: &DatabaseTransaction,
+    row: &QueryResult,
+    voter: Uuid,
+    doubt: Doubt,
+) -> Result<bool, Error> {
+    let id: Uuid = column(row, "id")?;
+    let first: Uuid = column(row, "host_id")?;
+    if let Some(second) = column::<Option<Uuid>>(row, "standby_id")? {
+        let pairs = [(first, second), (second, first)];
+        for (dropped, kept) in pairs {
+            if (doubt == Doubt::Either || dropped == voter)
+                && !alone::may(db, id, dropped).await?
+                && alone::may(db, id, kept).await?
+            {
+                stops::contradicts(db, id, dropped, kept).await?;
+                routing::without(db, id).await?;
+                return Ok(true);
+            }
+        }
+    }
+    dispute(db, id).await?;
+    Ok(false)
 }
 
 fn valid(proof: rpc::Evidence) -> bool {
@@ -208,7 +247,8 @@ pub(super) async fn attest(
     if entry.certified.is_some_and(|accepted| accepted != proof)
         || ((!proof.accepted) && (cursor.position == 0 || entry.authority))
     {
-        return dispute(db, id).await;
+        disagree(db, row, host.id, Doubt::Voter).await?;
+        return Ok(());
     }
     if cursor.position < certified.position {
         return Ok(());
@@ -218,11 +258,19 @@ pub(super) async fn attest(
     }
     let encoded = String::from_utf8(central_api::encode(&proof)?).map_err(unavailable)?;
     if !vote(db, row, host, cursor, &encoded).await? {
-        return dispute(db, id).await;
+        disagree(db, row, host.id, Doubt::Voter).await?;
+        return Ok(());
     }
-    let other = peer(db, row, host, cursor).await?;
+    let alone = column::<bool>(row, "alone")?;
+    let leads = column::<Uuid>(row, "host_id")? == host.id;
+    let mut other = peer(db, row, host, cursor).await?;
     if other.is_some_and(|other| other != proof) {
-        return dispute(db, id).await;
+        let dropped = disagree(db, row, host.id, Doubt::Either).await?;
+        // The match is on its leader, whose vote counts without the other.
+        if !(dropped && alone && leads) {
+            return Ok(());
+        }
+        other = None;
     }
     if other.is_some() && routing::paired(db, row).await? {
         // Two hosts agree on this. A stretch on one of them ends here.
@@ -230,14 +278,19 @@ pub(super) async fn attest(
             let position = i64::try_from(cursor.position).map_err(unavailable)?;
             alone::end(db, id, position).await?;
         }
-    } else if column::<bool>(row, "alone")? {
+    } else if alone {
         // The match is on its leader. A host that catches up beside it leaves
         // its vote for the leader's to meet.
-        if column::<Uuid>(row, "host_id")? != host.id {
+        if !leads {
             return Ok(());
         }
-        if entry.certified.is_none() && alone::contradicted(db, id, cursor, &encoded).await? {
-            return dispute(db, id).await;
+        if entry.certified.is_none() {
+            for other in alone::contradicted(db, id, cursor, &encoded).await? {
+                if alone::may(db, id, other).await? {
+                    return dispute(db, id).await;
+                }
+                stops::contradicts(db, id, other, host.id).await?;
+            }
         }
         // The lease can end between the look at it above and here. Refused, the
         // leader votes again. A vote kept without a certificate would leave it

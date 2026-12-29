@@ -794,11 +794,13 @@ The runtime holds `SELECT`, `INSERT (match_id, generation, host_id, from_positio
 and `UPDATE (until_position)` (`ops/grants.sql`, checked at startup): it can neither
 rename a stretch nor delete one.
 
-It also adds `ranked_stops (match_id, id, host_id, generation, position, shared, stopped_at)`,
-one row for each time a match that was being played had to stop for a host
-([ranked play](ranked.md#a-host-that-keeps-the-match-waiting)). The runtime holds
-`SELECT` and `INSERT (match_id, host_id, generation, position, shared)`. The rows go
-with the match. And `ranked_witnesses` gets `voted_at`, filled by the database.
+It also adds `ranked_stops (match_id, id, host_id, generation, position, shared,
+cause, against_id, stopped_at)`, one row for each time a match that was being played
+had to stop for a host ([ranked play](ranked.md#a-host-that-keeps-the-match-waiting)),
+or went on without one that [disagreed](ranked.md#when-the-two-hosts-disagree). The
+runtime holds `SELECT`, and `INSERT` on all columns but `id` and `stopped_at`. The
+rows go with the match. And `ranked_witnesses` gets `voted_at`, filled by the
+database.
 
 - **On live data:** a brief lock on `ranked_matches` for the foreign keys and on
   `ranked_witnesses` for the column. Its default is one value for the rows that are

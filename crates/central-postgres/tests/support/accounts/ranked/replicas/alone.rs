@@ -13,6 +13,7 @@ use sea_orm::{ConnectionTrait, DbBackend, Statement, Value, prelude::Uuid};
 
 mod abuse;
 mod again;
+mod disagree;
 mod homes;
 mod late;
 mod owners;
@@ -65,6 +66,28 @@ async fn stops(table: &Table<'_>, matched: api::Id) -> Vec<(i64, api::Id)> {
             (
                 row.try_get("", "generation").unwrap(),
                 row.try_get::<Uuid>("", "host_id").unwrap().into_bytes(),
+            )
+        })
+        .collect()
+}
+
+/// Why the match has had to stop for whom, whether that says nothing about the
+/// host, and whom it contradicted.
+type Stop = (api::Id, String, bool, Option<api::Id>);
+
+async fn causes(table: &Table<'_>, matched: api::Id) -> Vec<Stop> {
+    let sql = "SELECT host_id,cause,shared,against_id FROM central_identity.ranked_stops
+               WHERE match_id=$1 ORDER BY id";
+    rows(table, sql, matched)
+        .await
+        .iter()
+        .map(|row| {
+            let host = |name| row.try_get::<Option<Uuid>>("", name).unwrap();
+            (
+                host("host_id").unwrap().into_bytes(),
+                row.try_get("", "cause").unwrap(),
+                row.try_get("", "shared").unwrap(),
+                host("against_id").map(Uuid::into_bytes),
             )
         })
         .collect()
@@ -527,6 +550,12 @@ async fn belongs(table: &Table<'_>, node: &Node, owner: api::Id) {
     assert_eq!(changed.rows_affected(), 1);
 }
 
+/// The host belongs to neither player again.
+async fn neutral(table: &Table<'_>, node: &Node) {
+    let operator = usize::from(node.id == table.second.id);
+    belongs(table, node, table.operators[operator]).await;
+}
+
 pub(super) async fn run(table: &Table<'_>) {
     // Neither host is a player's, unless a case says so.
     belongs(table, &table.first, table.operators[0]).await;
@@ -548,9 +577,12 @@ pub(super) async fn run(table: &Table<'_>) {
     apart(|| owners::run(table)).await;
     apart(|| late::run(table)).await;
     table.db.execute_unprepared(hour).await.unwrap();
+    apart(|| disagree::run(table)).await;
+    table.db.execute_unprepared(hour).await.unwrap();
     apart(|| races::run(table)).await;
     belongs(table, &table.first, table.seats[0].0).await;
     belongs(table, &table.second, table.seats[1].0).await;
+    table.db.execute_unprepared(hour).await.unwrap();
     apart(|| homes::run(table)).await;
     apart(|| super::updates::pair(table)).await;
 }

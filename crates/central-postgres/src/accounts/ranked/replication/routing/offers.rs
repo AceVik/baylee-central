@@ -110,7 +110,8 @@ async fn lock(
 }
 
 /// Two hosts of one build and two owners for a match between `players`, else one
-/// ([`single`]).
+/// ([`single`]). At best neither belongs to a player (`own`). Of a mixed pair the
+/// other one leads. Two of the players' own are taken where there are no others.
 pub(in crate::accounts::ranked) async fn allocate(
     db: &DatabaseTransaction,
     replicated: bool,
@@ -120,10 +121,11 @@ pub(in crate::accounts::ranked) async fn allocate(
         let offers = format!("{OFFERS} AND {OPEN} AND h.compatibility IS NOT NULL");
         let single = single(&offers, [1, 2]);
         format!("WITH offers AS ({offers}),
-          owners AS (SELECT DISTINCT ON (compatibility,owner_id) * FROM offers
-              ORDER BY compatibility,owner_id,{ORDER}),
-          ranked AS (SELECT *,row_number() OVER(PARTITION BY compatibility ORDER BY {ORDER}) AS r FROM owners),
-          build AS (SELECT compatibility FROM ranked WHERE r=2 ORDER BY {ORDER} LIMIT 1)
+          owners AS (SELECT DISTINCT ON (compatibility,owner_id) *,COALESCE(owner_id IN ($1,$2),false) AS own
+              FROM offers ORDER BY compatibility,owner_id,{ORDER}),
+          ranked AS (SELECT *,row_number() OVER w AS r,first_value(own) OVER w AS leads_own FROM owners
+              WINDOW w AS (PARTITION BY compatibility ORDER BY own,{ORDER})),
+          build AS (SELECT compatibility FROM ranked WHERE r=2 ORDER BY own,leads_own,{ORDER} LIMIT 1)
           SELECT host_id FROM (
              SELECT host_id,r FROM ranked JOIN build USING(compatibility) WHERE r<=2
              UNION ALL SELECT host_id,1 FROM ({single}) one WHERE NOT EXISTS(SELECT 1 FROM build)) chosen ORDER BY r")

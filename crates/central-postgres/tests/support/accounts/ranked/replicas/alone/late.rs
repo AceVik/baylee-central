@@ -8,10 +8,10 @@ use super::{
         recovery::{Deadline, expire},
         updates::{listed, open, place, pulse, work},
     },
-    agreed, belongs, clock, generation, gone, input, left_alone, paused_for, record, stops, vote,
-    voted_ago,
+    agreed, belongs, causes, clock, generation, gone, input, left_alone, paused_for, record, stops,
+    vote, voted_ago,
 };
-use sea_orm::prelude::Uuid;
+use sea_orm::{ConnectionTrait, prelude::Uuid};
 
 /// The open input has waited for so many seconds more.
 async fn waited(table: &Table<'_>, matched: api::Id, seconds: i32) {
@@ -339,6 +339,39 @@ async fn stopped_together(table: &Table<'_>) {
     assert_eq!(table.status(matched).await.phase, r::Phase::Void);
 }
 
+/// Central was away for three quarters of a minute. One lease is over and the
+/// other has a second left, for each host pulses in its own time. That counts for
+/// neither host. A host whose lease ends long before the other's was away itself.
+async fn leases_end_together(table: &Table<'_>) {
+    let live = open(table, 390).await;
+    let matched = live.fence.match_id;
+    for (left, shared) in [("1 second", true), ("10 seconds", false)] {
+        table
+            .db
+            .execute_unprepared(&format!(
+                "UPDATE central_identity.ranked_replicas SET
+                  primary_until=clock_timestamp()+interval '{left}',
+                  standby_until=clock_timestamp()-interval '1 second' WHERE match_id='{}'",
+                Uuid::from_bytes(matched)
+            ))
+            .await
+            .unwrap();
+        let status = table.status(matched).await;
+        assert_eq!(status.phase, r::Phase::Paused);
+        let gone = (live.witness.id, "gone".to_owned(), shared, None);
+        assert_eq!(causes(table, matched).await.last(), Some(&gone));
+        live.witness.ready(table.store, 2, BUILD).await;
+        let fence = work(pulse(table, live.leader, status.fence).await.unwrap()).fence;
+        resumes(table, &live, fence).await;
+    }
+    assert_eq!(stops(table, matched).await.len(), 2);
+    expire(table, matched, Deadline::Leader).await;
+    expire(table, matched, Deadline::Standby).await;
+    table.status(matched).await;
+    expire(table, matched, Deadline::Recovery).await;
+    assert_eq!(table.status(matched).await.phase, r::Phase::Void);
+}
+
 pub(super) async fn run(table: &Table<'_>) {
     vote_missing_of_the_second(table).await;
     vote_missing_of_the_leader(table).await;
@@ -347,4 +380,5 @@ pub(super) async fn run(table: &Table<'_>) {
     leader_not_ready(table).await;
     third_stop(table).await;
     stopped_together(table).await;
+    leases_end_together(table).await;
 }

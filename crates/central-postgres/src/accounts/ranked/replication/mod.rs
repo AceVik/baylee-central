@@ -28,6 +28,7 @@ const MATCH: &str = "m.id,m.account_a,m.account_b,m.commitment_a,m.commitment_b,
  r.state_digest,r.evidence,r.initial_evidence,r.opening_chain,r.journal_bytes,
  r.primary_until>clock_timestamp() AS primary_live,
  COALESCE(r.standby_until>clock_timestamp(),false) AS standby_live,
+ COALESCE(abs(extract(epoch FROM r.primary_until-r.standby_until))<=3,false) AS together,
  COALESCE(r.retire_at>clock_timestamp(),false) AS readable,
  COALESCE(r.paused_until<=clock_timestamp(),false) AS recovery_expired,
  m.lease_until<=clock_timestamp() AS match_expired

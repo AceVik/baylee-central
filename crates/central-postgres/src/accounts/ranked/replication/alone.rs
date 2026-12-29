@@ -99,27 +99,28 @@ pub(super) async fn end(db: &DatabaseTransaction, id: Uuid, position: i64) -> Re
     Ok(())
 }
 
-/// Whether any host has ever voted otherwise for this input in this match. A
-/// vote outlives its generation here: one host must not settle by itself what
-/// another had already seen differently.
+/// The hosts that have ever voted otherwise for this input in this match. A vote
+/// outlives its generation here: one host must not settle by itself what another
+/// had already seen differently.
 pub(super) async fn contradicted(
     db: &DatabaseTransaction,
     id: Uuid,
     cursor: rpc::Head,
     proof: &str,
-) -> Result<bool, Error> {
-    Ok(db
-        .query_one_raw(statement(
-            "SELECT 1 FROM central_identity.ranked_witnesses
-             WHERE match_id=$1 AND position=$2 AND chain=$3 AND evidence<>$4 LIMIT 1",
-            vec![
-                id.into(),
-                i64::try_from(cursor.position).map_err(unavailable)?.into(),
-                cursor.chain.to_vec().into(),
-                proof.into(),
-            ],
-        ))
-        .await
-        .map_err(unavailable)?
-        .is_some())
+) -> Result<Vec<Uuid>, Error> {
+    db.query_all_raw(statement(
+        "SELECT DISTINCT host_id FROM central_identity.ranked_witnesses
+             WHERE match_id=$1 AND position=$2 AND chain=$3 AND evidence<>$4",
+        vec![
+            id.into(),
+            i64::try_from(cursor.position).map_err(unavailable)?.into(),
+            cursor.chain.to_vec().into(),
+            proof.into(),
+        ],
+    ))
+    .await
+    .map_err(unavailable)?
+    .iter()
+    .map(|row| super::column(row, "host_id"))
+    .collect()
 }

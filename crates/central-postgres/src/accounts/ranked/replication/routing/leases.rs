@@ -1,7 +1,9 @@
 //! Lease and verification evidence come from Central's own clock and registry.
 use super::super::alone::{self, FIRST_WAITS, STRETCH};
 use super::{
-    Error, KEEPS_PLACE, SECOND_WAITS, clock, column, offers, privacy, statement, stops, unavailable,
+    Error, KEEPS_PLACE, SECOND_WAITS, clock, column, offers, privacy, statement,
+    stops::{self, Cause},
+    unavailable,
 };
 use central_api::ranked::replica::Role;
 use sea_orm::{ConnectionTrait, DatabaseTransaction, QueryResult, prelude::Uuid};
@@ -403,12 +405,32 @@ async fn stopped(
         if !approved {
             why = Some(Interrupted::Unapproved);
         }
-        if !here || !approved || (late && !stops::voted(db, id, host).await?) {
-            causes.push(host);
+        if !here {
+            causes.push((host, Cause::Gone));
+        } else if !approved {
+            causes.push((host, Cause::Unapproved));
+        } else if late && !stops::voted(db, id, host).await? {
+            causes.push((host, Cause::Late));
         }
     }
-    stops::record(db, id, &causes).await?;
+    // Both leases end within a pulse of each other when Central was away, though
+    // only one may be over yet.
+    let shared = causes.len() > 1
+        || matches!(causes[..], [(_, Cause::Gone)]) && column::<bool>(row, "together")?;
+    stops::record(db, id, &causes, shared).await?;
     Ok((!causes.is_empty(), why))
+}
+
+/// One of the two hosts has just lost its place for good. Beside a match on one
+/// host that stops nothing. Otherwise the match pauses, and the other goes on
+/// from the last agreed position as if this one were gone.
+pub(super) async fn without(db: &DatabaseTransaction, id: Uuid) -> Result<(), Error> {
+    let row = super::super::lock_match(db, id).await?;
+    if column::<bool>(&row, "alone")? {
+        return place(db, id, None).await;
+    }
+    pause(db, id).await?;
+    maintain(db, &super::super::lock_match(db, id).await?).await
 }
 
 // Caller holds the match and replica locks, in that order. No observation or

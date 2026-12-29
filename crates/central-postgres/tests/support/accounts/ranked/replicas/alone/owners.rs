@@ -100,10 +100,22 @@ async fn leader_gone_players_second(table: &Table<'_>) {
     belongs(table, second, table.operators[0]).await;
 }
 
-/// The gateway of this host is Central's own while `play` runs.
-async fn as_central(table: &Table<'_>, node: &Node, play: impl AsyncFnOnce(&Node)) {
+/// The gateway of this host is Central's own while `play` runs. There is one of
+/// those, so the one that an earlier suite has left behind steps aside.
+pub(super) async fn as_central(table: &Table<'_>, node: &Node, play: impl AsyncFnOnce(&Node)) {
     let id = Uuid::from_bytes(node.id);
     let sql = |text: &str| Statement::from_sql_and_values(DbBackend::Postgres, text, [id.into()]);
+    let aside = table
+        .db
+        .query_one_raw(Statement::from_sql_and_values(
+            DbBackend::Postgres,
+            "UPDATE central_identity.gateways SET official=false,owner_id=$1,
+              credential_digest=sha256('aside'),heartbeat_digest=sha256('aside too')
+             WHERE official RETURNING id",
+            [Uuid::from_bytes(table.operators[0]).into()],
+        ))
+        .await
+        .unwrap();
     let kept = table
         .db
         .query_one_raw(sql(
@@ -144,6 +156,19 @@ async fn as_central(table: &Table<'_>, node: &Node, play: impl AsyncFnOnce(&Node
         .await
         .unwrap();
     assert_eq!(changed.rows_affected(), 1);
+    if let Some(aside) = aside {
+        let id: Uuid = aside.try_get("", "id").unwrap();
+        table
+            .db
+            .execute_raw(Statement::from_sql_and_values(
+                DbBackend::Postgres,
+                "UPDATE central_identity.gateways SET official=true,owner_id=NULL,credential_digest=NULL,
+                 heartbeat_digest=NULL WHERE id=$1",
+                [id.into()],
+            ))
+            .await
+            .unwrap();
+    }
 }
 
 /// It has voted for the opening in this term, and the match goes on with it alone

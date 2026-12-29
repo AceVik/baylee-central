@@ -200,7 +200,7 @@ GRANT SELECT, INSERT (match_id,standby_id,standby_epoch,compatibility),
 GRANT SELECT, INSERT (match_id,generation,host_id,from_position), UPDATE (until_position)
   ON central_identity.ranked_alone TO central_runtime;
 -- Which host a match had to stop for (migration 000086): added, never changed.
-GRANT SELECT, INSERT (match_id,host_id,generation,position,shared)
+GRANT SELECT, INSERT (match_id,host_id,generation,position,shared,cause,against_id)
   ON central_identity.ranked_stops TO central_runtime;
 GRANT SELECT, INSERT, DELETE, UPDATE (evidence) ON central_identity.ranked_commands TO central_runtime;
 GRANT SELECT, INSERT, DELETE ON central_identity.ranked_witnesses TO central_runtime;

@@ -1,6 +1,6 @@
 //! The ignored database tests of `central-postgres` and `central-client`
 //! against the fixture, with no ambient database credential, for at most
-//! five minutes per suite, and both suites required to have run. Each suite's
+//! five minutes per suite, and each suite required to have run. Each suite's
 //! program is built before its time starts: with a new compiler nothing is
 //! cached, and the build alone can take minutes.
 
@@ -68,6 +68,9 @@ pub(super) fn run(
             Some("page_sign_in"),
         );
     }
+    if scope == Scope::Store {
+        return store(root, port, secrets, tls);
+    }
     if scope != Scope::All {
         return run_suite(
             root,
@@ -81,19 +84,19 @@ pub(super) fn run(
                 Scope::TowerAwards => "tower_awards",
                 Scope::WebPlay => "web_play",
                 Scope::AiPlayers => "ai_players",
-                Scope::Replicas => "replicated_matches",
-                _ => "migrations_ids_roles_rollback_and_locking",
+                _ => "replicated_matches",
             }),
         );
     }
-    for package in ["central-client", "central-postgres"] {
-        let filter = if package == "central-postgres" {
-            "migrations_ids_roles_rollback_and_locking"
-        } else {
-            "real_native_login_restore_migration_and_adversarial_paths"
-        };
-        run_suite(root, port, secrets, tls, package, Some(filter))?;
-    }
+    run_suite(
+        root,
+        port,
+        secrets,
+        tls,
+        "central-client",
+        Some("real_native_login_restore_migration_and_adversarial_paths"),
+    )?;
+    store(root, port, secrets, tls)?;
     run_suite(
         root,
         port,
@@ -118,6 +121,18 @@ pub(super) fn run(
         "central-client",
         Some("page_sign_in"),
     )?;
+    Ok(())
+}
+
+/// The store's own tests, in two suites: the replicated ranked matches take
+/// about as long as a third of everything else.
+fn store(root: &Path, port: u16, secrets: &Secrets, tls: &Path) -> Result<()> {
+    for filter in [
+        "migrations_ids_roles_rollback_and_locking",
+        "replicated_matches",
+    ] {
+        run_suite(root, port, secrets, tls, "central-postgres", Some(filter))?;
+    }
     Ok(())
 }
 

@@ -387,7 +387,6 @@ pub(super) async fn run(store: &AccountStore, db: &DatabaseConnection, keys: &Se
         .ranked_host(Registered(&credential), HostRequest::Ready { capacity: 0 })
         .await
         .unwrap();
-    apart(|| replicas::run(store, db, keys, [(a.account, &alice), (b.account, &bob)])).await;
     apart(|| boards::run(store, db)).await;
     apart(|| export::run(store, db, keys)).await;
     apart(|| played::run(store, db, keys, host, &credential)).await;
@@ -785,8 +784,8 @@ async fn expiry(
     );
 }
 
-/// Replicated matches alone, between two accounts of their own
-/// (`cargo xtask postgres --replicas-only`).
+/// Replicated matches, between two accounts of their own. A suite of its own,
+/// with its own time (`cargo xtask postgres --replicas-only`).
 pub(super) async fn replicated(store: &AccountStore, db: &DatabaseConnection, keys: &ServerKeys) {
     let mut seats = Vec::new();
     for (login_name, handle) in [
