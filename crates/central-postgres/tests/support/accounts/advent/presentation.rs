@@ -1,7 +1,7 @@
 use super::{A, Fixture, Player, Q, Token, api};
 use api::table::{self, HostRequest as H, HostResponse as R};
 use central_api::{gateway::GatewayMetadata, ranked::SeatProof, wire::GatewayPurpose};
-use central_postgres::{AccountStore, RankedHostCredential::Registered};
+use central_postgres::{AccountStore, RankedHostCredential::Registered, Session};
 use sea_orm::{ConnectionTrait, DbBackend, Statement, prelude::Uuid};
 
 mod personal;
@@ -82,7 +82,11 @@ async fn role(f: &Fixture<'_>, sql: &str) {
 /// An administrator sees what the two players see once the operator says so, and
 /// presents nothing for them: `worn` and `looks` are answered, `bare` and
 /// `present` are not. The observer is one afterwards, at the store it returns.
-async fn watched(f: &Fixture<'_>, [worn, bare, looks, present]: [Q; 4]) -> AccountStore {
+async fn watched(
+    f: &Fixture<'_>,
+    match_id: api::Id,
+    [worn, bare, looks, present]: [Q; 4],
+) -> AccountStore {
     let on = f.store.clone().with_ranked_players_shown(true);
     let watch = async |q| on.advent((&f.observer.session).into(), q).await;
     assert!(watch(worn.clone()).await.is_err(), "nobody's administrator");
@@ -98,6 +102,9 @@ async fn watched(f: &Fixture<'_>, [worn, bare, looks, present]: [Q; 4]) -> Accou
     let of_a_player = told(f.call(&f.bob, looks.clone()).await);
     assert_eq!(told(watch(looks).await), of_a_player);
     assert!(matches!(watch(worn).await.unwrap(), A::Cached { .. }));
+    let website = super::super::admin::browser(f.store, f.observer.identity).await;
+    let other = on.advent(Session::Browser(&website), Q::TableLooks { match_id });
+    assert!(other.await.is_err(), "by the game client's session alone");
     assert!(watch(bare).await.is_err());
     assert!(watch(present).await.is_err());
     on
@@ -173,13 +180,22 @@ async fn ranked(
         assert!(f.call(&f.bob, asset(seat)).await.is_err());
     }
     assert!(f.call(&f.observer, asset(0)).await.is_err());
-    let on = watched(f, [asset(0), asset(1), show.clone(), present(equipment)]).await;
+    let on = watched(
+        f,
+        match_id,
+        [asset(0), asset(1), show.clone(), present(equipment)],
+    )
+    .await;
     f.db.execute_raw(Statement::from_sql_and_values(DbBackend::Postgres,
         "UPDATE central_identity.ranked_matches SET state='void',finished_at=clock_timestamp(),deck_a=NULL,deck_b=NULL WHERE id=$1",[id.into()])).await.unwrap();
     assert!(f.call(&f.bob, asset(0)).await.is_err());
     let late = on.advent((&f.observer.session).into(), asset(0)).await;
     assert!(late.is_err(), "no longer than they do");
-    role(f, "DELETE FROM central_identity.account_roles WHERE account_id=$1").await;
+    role(
+        f,
+        "DELETE FROM central_identity.account_roles WHERE account_id=$1",
+    )
+    .await;
     assert!(f.call(&f.bob, variants).await.is_err());
     assert!(f.call(&f.bob, selected).await.is_err());
     assert!(f.call(&f.alice, show).await.is_err());

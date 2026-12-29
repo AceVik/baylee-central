@@ -146,7 +146,7 @@ pub(super) async fn read(
 }
 pub(super) async fn get(
     db: &DatabaseTransaction,
-    who: looks::Viewer,
+    who: looks::Viewer<'_>,
     scope: api::AssetScope,
     request: Read,
 ) -> Result<api::Response, Error> {

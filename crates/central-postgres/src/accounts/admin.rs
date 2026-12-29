@@ -196,7 +196,7 @@ impl<'a> From<AdminSession<'a>> for Session<'a> {
 
 /// The live session `$1` of the kind `$2` of an administrator, as a condition on
 /// `accounts a` joined to `sessions s`.
-const ADMIN_SESSION: &str = "s.digest = $1 AND s.kind = $2
+pub(super) const ADMIN_SESSION: &str = "s.digest = $1 AND s.kind = $2
     AND s.expires_at > pg_catalog.clock_timestamp() AND a.credential IS NOT NULL
     AND EXISTS (SELECT 1 FROM central_identity.account_roles r
         WHERE r.account_id = a.id AND r.role = 'admin')";

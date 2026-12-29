@@ -52,6 +52,7 @@ impl AccountStore {
         let me = caller(&db, session, write).await?;
         let who = looks::Viewer {
             account: me,
+            session,
             administers: self.ranked_players_shown,
         };
         let response = match req {

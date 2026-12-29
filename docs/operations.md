@@ -982,7 +982,7 @@ game`.
 
 **Off again:** set it to `false` or take it out, and restart. **Before an older
 binary runs,** take it out: a release from before it refuses a document with a
-field it does not know. The deploy hook's way back starts such a binary if the
+field it does not know. The installer's way back starts such a binary if the
 release that brings the setting does not come up, so set it after that deploy,
 not before.
 
