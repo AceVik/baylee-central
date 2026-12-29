@@ -36,6 +36,7 @@ skip = [
   { name = "rand_core", version = "=0.6.4", reason = "OPAQUE RNG traits vs SQLx 0.9" },
   { name = "hashbrown", version = "=0.16.1", reason = "SQLx hashlink vs SeaORM indexmap" },
   { name = "heck", version = "=0.4.1", reason = "SeaQuery derive vs SeaORM macro generation" },
+  { name = "windows-link", version = "=0.101.0", reason = "Tokio 1.55's own Windows bindings vs windows-sys 0.61 (mio)" },
   { name = "windows-sys", version = "=0.52.0", reason = "ring native adapter vs current Tokio" },
   { name = "block-buffer", version = "=0.10.4", reason = "OPAQUE digest 0.10 vs cipher 0.5 API generations" },
   { name = "crypto-common", version = "=0.1.7", reason = "OPAQUE digest 0.10 vs AEAD 0.6 API generations" },
