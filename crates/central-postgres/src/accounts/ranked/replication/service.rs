@@ -15,10 +15,21 @@ fn live(row: &QueryResult, role: rpc::Role) -> Result<bool, Error> {
     )
 }
 
+/// A second host reads the match while the pause waits for it, for its engine
+/// has to be there before its first pulse. Reading is all it may do without a
+/// lease: a vote would count for nothing, and nobody would cast it again.
+fn reads(row: &QueryResult, role: rpc::Role) -> Result<bool, Error> {
+    match role {
+        rpc::Role::Primary => live(row, role),
+        rpc::Role::Standby => column(row, "standby_waits"),
+    }
+}
+
 async fn authorized(
     db: &DatabaseTransaction,
     host: &Host,
     fence: rpc::Fence,
+    may: fn(&QueryResult, rpc::Role) -> Result<bool, Error>,
 ) -> Result<(QueryResult, rpc::Role), Error> {
     let id = host::valid(fence.match_id)?;
     let row = super::lock_match(db, id).await?;
@@ -34,7 +45,7 @@ async fn authorized(
         return Err(Error::Rejected);
     }
     if !matches!(state, rpc::Phase::Finished | rpc::Phase::Void)
-        && (!live(&row, role)?
+        && (!may(&row, role)?
             || column::<bool>(&row, "match_expired")?
             || column::<bool>(&row, "recovery_expired")?)
     {
@@ -100,14 +111,14 @@ pub(in crate::accounts::ranked) async fn handle(
             body,
             pools,
         } => {
-            let (row, role) = authorized(db, host, *fence).await?;
+            let (row, role) = authorized(db, host, *fence, live).await?;
             if role != rpc::Role::Primary {
                 return Err(Error::Rejected);
             }
             journal::setup(db, &row, *game, body, pools).await?;
         }
         rpc::HostRequest::Read { fence, after } | rpc::HostRequest::Tail { fence, after } => {
-            let (row, _) = authorized(db, host, *fence).await?;
+            let (row, _) = authorized(db, host, *fence, reads).await?;
             if phase(&row)? == rpc::Phase::Void
                 || (phase(&row)? == rpc::Phase::Finished && !column::<bool>(&row, "readable")?)
             {
@@ -130,7 +141,7 @@ pub(in crate::accounts::ranked) async fn handle(
             decisions,
             terminal,
         } => {
-            let (row, _) = authorized(db, host, *fence).await?;
+            let (row, _) = authorized(db, host, *fence, live).await?;
             evidence::attest(
                 db,
                 &row,
@@ -147,7 +158,7 @@ pub(in crate::accounts::ranked) async fn handle(
             .await?;
         }
         rpc::HostRequest::Presence { fence, attached } => {
-            let (row, role) = authorized(db, host, *fence).await?;
+            let (row, role) = authorized(db, host, *fence, live).await?;
             if role != rpc::Role::Primary || *attached > 3 {
                 return Err(Error::Rejected);
             }
