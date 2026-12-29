@@ -69,6 +69,11 @@ listeners.
 plans, decks and the draw, ratings set by hand and the carousel. The full
 command and `--store-only` include them.
 
+`cargo xtask postgres --administration-only` runs what an administrator reads and
+orders alone ([administration.md](administration.md)): roles and accounts, games,
+statistics, countries, and the orders from the game client. The full command and
+`--store-only` include it.
+
 ## Which runner runs what
 
 Production runs on one Linux x86-64 host, and only the Baylee client must be

@@ -5,12 +5,15 @@ use super::{
     AccountStore, Admin, Admit, DatabaseConnection, Error, ServerKeys, Token, account, approval,
     enroll, login, metadata, sid,
 };
+use central_api::wire::{GatewayOrder, OrderName};
+use central_postgres::ORDERS_A_MINUTE;
 use sea_orm::{ConnectionTrait, DbBackend, Statement, Value, prelude::Uuid};
 
 const OWN: &str = "http://127.0.0.1:29108";
 const OTHER: &str = "http://127.0.0.1:29109";
 const OFFICIAL: &str = "https://official-acts.example";
 const ALIAS: &str = "https://official-acts-before.example";
+const SET: [&str; 2] = [OFFICIAL, ALIAS];
 /// A game that is no ranked match's.
 const CASUAL: [u8; 16] = [
     1, 0x9a, 0, 0, 0, 0, 0x70, 0, 0x80, 0, 0, 0, 0, 0, 0xac, 0x75,
@@ -411,7 +414,6 @@ async fn the_official_gateway_asks_for_centrals_role(
     operator: &DatabaseConnection,
     cast: &Cast,
 ) {
-    const SET: [&str; 2] = [OFFICIAL, ALIAS];
     let row = operator
         .query_one_raw(Statement::from_string(
             DbBackend::Postgres,
@@ -451,6 +453,7 @@ async fn the_official_gateway_asks_for_centrals_role(
         .await
         .unwrap();
     assert_eq!((grant.sid, grant.ranked_match), (sid(0x75), None));
+    orders_leave_a_line(store, operator, cast, official).await;
     let (matched, game) = ranked(
         operator,
         official,
@@ -499,6 +502,115 @@ async fn the_official_gateway_asks_for_centrals_role(
         .execute_unprepared("DELETE FROM central_identity.gateways WHERE official")
         .await
         .unwrap();
+}
+
+/// The audit's lines of orders signed for the official gateway: who, where and what.
+async fn lines(operator: &DatabaseConnection) -> Vec<(Uuid, Option<Uuid>, bool, String)> {
+    operator
+        .query_all_raw(Statement::from_string(
+            DbBackend::Postgres,
+            "SELECT actor_account, gateway_id, account_id IS NULL AS nobody, detail::text AS detail
+             FROM central_identity.audit_events WHERE action = 'gateway.order_signed'
+             ORDER BY id",
+        ))
+        .await
+        .unwrap()
+        .iter()
+        .map(|row| {
+            (
+                row.try_get("", "actor_account").unwrap(),
+                row.try_get("", "gateway_id").unwrap(),
+                row.try_get("", "nobody").unwrap(),
+                row.try_get("", "detail").unwrap(),
+            )
+        })
+        .collect()
+}
+
+/// An order for the official gateway is signed with its line in the audit, or not at all.
+/// Nothing that changes nothing has one, nor an act on a game, nor an order for a
+/// registered gateway.
+async fn orders_leave_a_line(
+    store: &AccountStore,
+    operator: &DatabaseConnection,
+    cast: &Cast,
+    official: [u8; 16],
+) {
+    let limit = GatewayOrder::SetLimit {
+        limit: OrderName::new("tables").unwrap(),
+        to: 40,
+    };
+    let ban = GatewayOrder::Ban {
+        account: cast.guest_id,
+    };
+    let signed = |session, set, registered, order| async move {
+        store
+            .gateway_order_grant(session, set, registered, order)
+            .await
+            .map(|grant| grant.is_some())
+    };
+    assert_eq!(signed(&cast.judge, &SET[..], false, &limit).await, Ok(true));
+    assert_eq!(signed(&cast.judge, &SET[..], false, &ban).await, Ok(true));
+    let (judge, official) = (Uuid::from_bytes(cast.judge_id), Uuid::from_bytes(official));
+    let expected = [
+        r#"{"to": 40, "limit": "tables", "order": "set_limit"}"#,
+        r#"{"order": "ban"}"#,
+    ]
+    .map(|detail| (judge, Some(official), true, detail.to_owned()));
+    assert_eq!(lines(operator).await, expected);
+
+    let look = GatewayOrder::LookForUpdate {};
+    assert_eq!(signed(&cast.judge, &SET[..], false, &look).await, Ok(true));
+    act(store, &cast.judge, &SET, false, CASUAL).await.unwrap();
+    assert_eq!(signed(&cast.judge, &[OWN], true, &limit).await, Ok(true));
+    for (session, set, registered) in [
+        (&cast.guest, &SET[..], false),
+        (&cast.owner, &[OWN][..], true),
+        (&cast.judge, &["https://nobody.example"][..], true),
+    ] {
+        let refused = signed(session, set, registered, &limit).await;
+        assert_eq!(refused, Err(Error::Rejected));
+    }
+    let of = || vec![judge.into()];
+    operated(
+        operator,
+        "UPDATE central_identity.sessions
+         SET proven_at = pg_catalog.clock_timestamp() - interval '31 minutes'
+         WHERE account_id = $1",
+        of(),
+    )
+    .await;
+    assert_eq!(
+        signed(&cast.judge, &SET[..], false, &limit).await,
+        Ok(false)
+    );
+    assert_eq!(
+        signed(&cast.guest, &SET[..], false, &limit).await,
+        Err(Error::Rejected)
+    );
+    assert_eq!(lines(operator).await, expected, "none of these");
+
+    // Past the bound nothing is signed, and nothing more is written.
+    let announce = GatewayOrder::Announce {};
+    let most = usize::try_from(ORDERS_A_MINUTE).unwrap();
+    for _ in expected.len()..most {
+        assert_eq!(
+            signed(&cast.judge, &SET[..], false, &announce).await,
+            Ok(true)
+        );
+    }
+    assert_eq!(
+        signed(&cast.judge, &SET[..], false, &announce).await,
+        Err(Error::Busy)
+    );
+    assert_eq!(lines(operator).await.len(), most);
+    for sql in [
+        "DELETE FROM central_identity.audit_events
+         WHERE action = 'gateway.order_signed' AND actor_account = $1",
+        "UPDATE central_identity.sessions SET proven_at = NULL WHERE account_id = $1",
+    ] {
+        operated(operator, sql, of()).await;
+    }
 }
 
 /// Whoever leaves the list gets no act, and the `sid` their acts named is revoked. Back on

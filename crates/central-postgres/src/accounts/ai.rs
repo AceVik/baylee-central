@@ -182,22 +182,27 @@ async fn has_played(tx: &DatabaseTransaction, account: Uuid) -> Result<bool, Err
         .is_some())
 }
 
+/// What one is set to, from `ai_players p` joined to `accounts a`.
+fn held(row: &QueryResult) -> Result<AiPlayerSettings, Error> {
+    let kind: String = get(row, "kind")?;
+    Ok(AiPlayerSettings {
+        kind: AiKind::from_key(&kind).ok_or(Error::Unavailable)?,
+        profile: get(row, "profile")?,
+        label: get(row, "label")?,
+        max_games: u8::try_from(get::<i16>(row, "max_games")?).map_err(unavailable)?,
+        daily_games: get::<Option<i32>>(row, "daily_games")?
+            .map(u32::try_from)
+            .transpose()
+            .map_err(unavailable)?,
+        display_name: get::<Option<String>>(row, "display_name")?.unwrap_or_default(),
+    })
+}
+
 fn player(row: &QueryResult) -> Result<AdminAiPlayer, Error> {
     let (display_name, tag) = super::profiles::columns(row)?;
-    let kind: String = get(row, "kind")?;
     Ok(AdminAiPlayer {
         account: get::<Uuid>(row, "account_id")?.into_bytes(),
-        settings: AiPlayerSettings {
-            kind: AiKind::from_key(&kind).ok_or(Error::Unavailable)?,
-            profile: get(row, "profile")?,
-            label: get(row, "label")?,
-            max_games: u8::try_from(get::<i16>(row, "max_games")?).map_err(unavailable)?,
-            daily_games: get::<Option<i32>>(row, "daily_games")?
-                .map(u32::try_from)
-                .transpose()
-                .map_err(unavailable)?,
-            display_name: display_name.clone().unwrap_or_default(),
-        },
+        settings: held(row)?,
         display_name,
         tag,
         enabled: get(row, "enabled")?,

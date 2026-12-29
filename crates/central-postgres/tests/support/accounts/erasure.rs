@@ -11,10 +11,7 @@ use central_postgres::{
     Erased, MAX_REVOCATION, RESTORE_STEP, Session, administrators, appoint_admin, erase_account,
     step_revocations,
 };
-use sea_orm::{
-    ConnectionTrait, DatabaseConnection, DbBackend, Statement, TransactionTrait, Value,
-    prelude::Uuid,
-};
+use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement, TransactionTrait, Value};
 use std::time::Duration;
 
 /// The migrator login a second time, to watch the first one wait.
@@ -69,13 +66,14 @@ async fn legacy_rows(operator: &DatabaseConnection, legacy_id: &str) -> i64 {
     .await
 }
 
-async fn erased_events(operator: &DatabaseConnection, account: &Value) -> i64 {
+/// How often the operator erased an account. The events name none.
+async fn erased_events(operator: &DatabaseConnection) -> i64 {
     count(
         operator,
         "SELECT count(*) AS n FROM central_identity.audit_events
-         WHERE account_id = $1 AND action = 'account.erased'
+         WHERE action = 'account.erased' AND account_id IS NULL
          AND actor_kind = 'operator' AND actor_account IS NULL",
-        vec![account.clone()],
+        vec![],
     )
     .await
 }
@@ -156,7 +154,7 @@ async fn digests(operator: &DatabaseConnection, account: &Value) -> Vec<Value> {
 /// An account with a row in every table that can name it is erased with all
 /// of them, as its own deletion would be: its sessions' `sid`s reach their
 /// gateways as revocations, the other owner rereads its list, the audit
-/// stays and gains the operator's event.
+/// stays without it and gains the operator's event.
 async fn everything_once(store: &AccountStore, operator: &DatabaseConnection, keys: &ServerKeys) {
     let Filled {
         identity,
@@ -166,6 +164,7 @@ async fn everything_once(store: &AccountStore, operator: &DatabaseConnection, ke
         foreign,
     } = filled(store, operator, keys).await;
     let account = id(identity);
+    let erasures = erased_events(operator).await;
     let foreign_revision = admin_revision(operator, foreign).await;
     let digests = digests(operator, &account).await;
     let before = naming(operator, &account, own, &digests).await;
@@ -207,8 +206,8 @@ async fn everything_once(store: &AccountStore, operator: &DatabaseConnection, ke
         admin_revision(operator, foreign).await,
         foreign_revision + 1
     );
-    assert_eq!(erased_events(operator, &account).await, 1);
-    // The audit's earlier event about it stays too: ids only.
+    assert_eq!(erased_events(operator).await, erasures + 1);
+    // The audit's earlier event about it stays too, without it.
     assert_eq!(
         count(
             operator,
@@ -216,7 +215,7 @@ async fn everything_once(store: &AccountStore, operator: &DatabaseConnection, ke
             vec![account.clone()],
         )
         .await,
-        2
+        0
     );
     store.session_status(&other_session).await.unwrap();
     assert!(store.discover("erasure-all").await.unwrap().is_none());
@@ -237,23 +236,19 @@ async fn again(
     foreign: [u8; 16],
     revision: i64,
 ) {
-    let account = id(identity);
+    let erasures = erased_events(operator).await;
     let foreign_last = store.last_revocation(FOREIGN).await.unwrap();
     assert_eq!(
         erase_account(operator, identity.account).await,
         Ok(Erased::Absent)
     );
-    assert_eq!(erased_events(operator, &account).await, 1);
     assert_eq!(store.last_revocation(FOREIGN).await.unwrap(), foreign_last);
     assert_eq!(admin_revision(operator, foreign).await, revision);
     let never = [
         0x01, 0x93, 0xa5, 0xb2, 0x7c, 0x41, 0x7d, 0x3e, 0x9f, 0, 0, 0, 0, 0, 0xee, 0xee,
     ];
     assert_eq!(erase_account(operator, never).await, Ok(Erased::Absent));
-    assert_eq!(
-        erased_events(operator, &Uuid::from_bytes(never).into()).await,
-        0
-    );
+    assert_eq!(erased_events(operator).await, erasures);
 }
 
 /// A restored backup can show the account as it was before the person
@@ -338,6 +333,7 @@ async fn a_deletion_that_wins_the_race(
     keys: &ServerKeys,
 ) {
     let observer = observer().await;
+    let erasures = erased_events(operator).await;
     let (identity, _native) = moved(store, keys, "erasure-race").await;
     let tx = operator.begin().await.unwrap();
     sql(
@@ -357,7 +353,7 @@ async fn a_deletion_that_wins_the_race(
             .unwrap(),
         Ok(Erased::Absent)
     );
-    assert_eq!(erased_events(operator, &id(identity)).await, 0);
+    assert_eq!(erased_events(operator).await, erasures);
 
     // One that waits while the account is made an administrator erases it all
     // the same, role and all.
@@ -412,13 +408,14 @@ async fn the_runtime_cannot(
     let identity = enroll(store, keys, "erasure-runtime", "erasure-runtime").await;
     let session = login(store, keys, identity).await;
     legacy_row(operator, "erasure-runtime").await;
+    let erasures = erased_events(operator).await;
     assert_eq!(
         erase_account(&runtime, identity.account).await,
         Err(Error::Unavailable)
     );
     store.session_status(&session).await.unwrap();
     assert_eq!(legacy_rows(operator, "erasure-runtime").await, 1);
-    assert_eq!(erased_events(operator, &id(identity)).await, 0);
+    assert_eq!(erased_events(operator).await, erasures);
     // The migrator's leaves the store empty for the legacy tests after it.
     assert_eq!(
         erase_account(operator, identity.account).await,

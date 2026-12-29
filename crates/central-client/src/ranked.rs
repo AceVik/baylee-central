@@ -55,7 +55,7 @@ fn responds(request: &api::Request, reply: &api::Response, owner: Option<api::Id
         (Q::PreviewDeck { format, .. }, A::DeckPreview { preview }) => preview.format == *format,
         (Q::Join { .. } | Q::Cancel { .. } | Q::Status, A::Queue { .. })
         | (Q::Seasons { .. }, A::Seasons { .. }) => true,
-        (Q::Elsewhere, A::Elsewhere { .. }) => owner.is_some(),
+        (Q::Barred, A::Barred { .. }) | (Q::Elsewhere, A::Elsewhere { .. }) => owner.is_some(),
         (Q::BoardPictures { accounts }, A::BoardPictures { pictures }) => {
             pictures.len() <= accounts.len()
                 && pictures.iter().all(|p| accounts.contains(&p.account))
@@ -372,6 +372,14 @@ mod tests {
             &reply,
             Some(owner)
         ));
+    }
+
+    #[test]
+    fn whoever_is_kept_out_is_told_and_nobody_else() {
+        let told = api::Response::Barred { bar: None };
+        assert!(responds(&api::Request::Barred, &told, Some([1; 16])));
+        assert!(!responds(&api::Request::Barred, &told, None));
+        assert!(!responds(&api::Request::Status, &told, Some([1; 16])));
     }
 
     /// An administrator lowered `max_games` to one under two live matches:

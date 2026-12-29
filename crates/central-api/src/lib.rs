@@ -16,6 +16,7 @@ pub mod export;
 pub mod funding;
 pub mod games;
 pub mod gateway;
+pub mod gateway_order;
 pub mod groups;
 pub mod legacy;
 pub mod notifications;

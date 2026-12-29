@@ -2,6 +2,7 @@
 use serde::{Deserialize, Serialize};
 
 pub mod ai;
+pub mod bar;
 pub mod export;
 mod pictures;
 mod played;
@@ -469,6 +470,10 @@ pub enum Request {
     },
     /// Poll this account's queue and result.
     Status,
+    /// Whether an administrator keeps this account out of ranked play, on its own
+    /// session: what a refused [`Request::Join`] is followed by. A Central from
+    /// before it answers `Rejected`.
+    Barred,
     /// Read one division of the public ladder.
     Board {
         /// Selected season. None selects the current season.
@@ -567,6 +572,11 @@ pub enum Response {
         /// Current status.
         state: QueueState,
     },
+    /// Whether this account is kept out ([`Request::Barred`]).
+    Barred {
+        /// Until when and why; none when it is not.
+        bar: Option<bar::Bar>,
+    },
     /// One bounded page.
     Board {
         /// Resolved season.
@@ -648,11 +658,12 @@ impl Response {
             Self::Queue { state } => state.omit_ai(),
             Self::Board { entries, .. } => entries.iter_mut().for_each(|row| row.ai = None),
             Self::Profile { ai, .. } => *ai = None,
-            // Nothing protocol 3 added is in the first four. The runner's
+            // Nothing protocol 3 added is in the first five. The runner's
             // answers came with protocol 3 (its work and the carousel's seat
             // carry the opponent's badge): only a runner asks for them, and
             // it reads them whole.
             Self::DeckPreview { .. }
+            | Self::Barred { .. }
             | Self::Seasons { .. }
             | Self::BoardPictures { .. }
             | Self::Export { .. }

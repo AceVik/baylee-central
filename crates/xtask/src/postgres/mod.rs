@@ -42,6 +42,8 @@ pub enum Scope {
     Page,
     /// AI players only: their life, runners, setup, ratings by hand, carousel.
     AiPlayers,
+    /// What an administrator reads and orders only.
+    Administration,
 }
 
 /// What the fixture owns, for its cleanup.

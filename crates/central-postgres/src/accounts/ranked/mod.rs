@@ -120,6 +120,12 @@ impl AccountStore {
                         .await?,
                 }
             }
+            api::Request::Barred => {
+                let me = actor(&db, session.ok_or(Error::Rejected)?, false).await?;
+                api::Response::Barred {
+                    bar: super::bars::of(&db, me).await?,
+                }
+            }
             api::Request::Elsewhere => {
                 let session = session.ok_or(Error::Rejected)?;
                 let me = actor(&db, session, false).await?;

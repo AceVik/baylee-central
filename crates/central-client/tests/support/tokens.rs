@@ -12,7 +12,7 @@ use central_api::{
     wire::{
         GatewayAct, GatewayOrder,
         GatewayPurpose::{Admin, Admit},
-        Identity, Request, Response,
+        Identity, OrderName, Request, Response,
     },
 };
 use central_client::{Session, Transport};
@@ -470,8 +470,26 @@ fn orders_name_one_thing_each(http: &Http, session: &Session, identity: Identity
             GatewayOrder::Say { game: GAME },
             OrderClaim::Say { game: GAME },
         ),
+        (
+            GatewayOrder::SetLimit {
+                limit: wire_name("tables"),
+                to: 40,
+            },
+            OrderClaim::SetLimit {
+                limit: jwt::OrderName::new("tables").unwrap(),
+                to: 40,
+            },
+        ),
+        (
+            GatewayOrder::RestartPart {
+                part: wire_name("agent"),
+            },
+            OrderClaim::RestartPart {
+                part: jwt::OrderName::new("agent").unwrap(),
+            },
+        ),
     ] {
-        let (token, expires_at) = ask(RUN, order).unwrap();
+        let (token, expires_at) = ask(RUN, order).unwrap().expect("a young sign-in");
         let claims = http.gateway_claims(&token, RUN);
         assert!(claims.purpose == Purpose::AdminOrder);
         assert!(claims.order == Some(claim) && claims.act.is_none());
@@ -491,12 +509,24 @@ fn orders_name_one_thing_each(http: &Http, session: &Session, identity: Identity
     for (origin, order) in [
         (RUN, GatewayOrder::Ban { account: [0; 16] }),
         (RUN, GatewayOrder::Say { game: THING }),
+        (
+            RUN,
+            GatewayOrder::BeginMaintenance {
+                starts_in: 5,
+                minutes: 241,
+                end_games: false,
+            },
+        ),
         (ORIGIN, GatewayOrder::Announce {}),
         (OFFICIAL, GatewayOrder::Announce {}),
         ("https://attacker.invalid", GatewayOrder::Announce {}),
     ] {
         assert_eq!(ask(origin, order).err(), Some(Error::Rejected), "{origin}");
     }
+}
+
+fn wire_name(text: &str) -> OrderName {
+    OrderName::new(text).unwrap()
 }
 
 /// The player of a ranked match gets no act on its game, long after it ended too. An
@@ -564,7 +594,8 @@ fn an_act_is_not_for_its_own_player(
     }
 }
 
-/// Less than a minute before the session's cap, an act ends with the session.
+/// Less than a minute before the session's cap, an act ends with the session; and an order
+/// that needs a young sign-in is not signed for an old one.
 fn an_act_never_outlives_its_session(
     http: &Http,
     session: &Session,
@@ -595,7 +626,46 @@ fn an_act_never_outlives_its_session(
     let claims = http.gateway_claims(&token, RUN);
     assert_eq!(claims.exp, expires_at);
     assert!((1..=40).contains(&(claims.exp - claims.iat)));
-    change("proven_at = NULL, expires_at = pg_catalog.clock_timestamp() + interval '30 minutes'");
+    // An order that changes which programs run, how the gateway stands or that ends games
+    // needs a sign-in of the last 30 minutes, and no other order does. Whoever has no right
+    // hears of no sign-in.
+    let ask = |origin: &str, order| session.gateway_order_token(http, origin.into(), order);
+    let restart = || GatewayOrder::RestartPart {
+        part: wire_name("agent"),
+    };
+    let expires = "expires_at = pg_catalog.clock_timestamp() + interval '30 minutes'";
+    change(&format!(
+        "proven_at = pg_catalog.clock_timestamp() - interval '31 minutes', {expires}"
+    ));
+    assert!(ask(RUN, restart()).unwrap().is_none());
+    let maintenance = |end_games| GatewayOrder::BeginMaintenance {
+        starts_in: 0,
+        minutes: 60,
+        end_games,
+    };
+    let limit = || GatewayOrder::SetLimit {
+        limit: wire_name("tables"),
+        to: 40,
+    };
+    let switch = || GatewayOrder::SetSwitch {
+        switch: wire_name("guests"),
+        to: wire_name("off"),
+    };
+    assert!(ask(RUN, GatewayOrder::StartBackup {}).unwrap().is_none());
+    for order in [maintenance(true), limit(), switch()] {
+        assert!(ask(RUN, order).unwrap().is_none());
+    }
+    for order in [maintenance(false), GatewayOrder::EndMaintenance {}] {
+        assert!(ask(RUN, order).unwrap().is_some());
+    }
+    assert_eq!(ask(ORIGIN, restart()).err(), Some(Error::Rejected));
+    change(&format!(
+        "proven_at = pg_catalog.clock_timestamp() - interval '29 minutes', {expires}"
+    ));
+    for order in [restart(), maintenance(true), limit(), switch()] {
+        assert!(ask(RUN, order).unwrap().is_some());
+    }
+    change(&format!("proven_at = NULL, {expires}"));
 }
 
 fn a_bearer_keeps_to_its_own_side(http: &Http, central: &str, credential: &Token, beat: &Token) {

@@ -782,3 +782,34 @@ page sessions, codes and tickets that ran out.
   before going back ([operations](operations.md#baylees-own-page)). Their own migration
   run refuses a history that names 000084.
 - **A backup** must leave the rows of the three tables out, as it leaves out `sessions`.
+
+## Accounts kept out of ranked matches (migration 000085)
+
+`m20261229_000085_ranked_bars`
+([administration](administration.md#kept-out-of-ranked-matches)) adds
+`ranked_bars (account_id, set_at, until, reason)`, at most one row for an account,
+which goes with the account. The runtime holds `SELECT`, `INSERT`, `DELETE` and
+`UPDATE` of all but the account (`ops/grants.sql`, checked at startup). A search
+reads it by its key, as it joins.
+
+It also adds the trigger `leave_audit` on `accounts` and its function: a person's
+deletion takes their id out of the audit's events about them
+([administration](administration.md#rules)). The function runs as its owner under a
+fixed search path and nobody else may call it; the runtime gets no right on `audit_events`
+beyond the `SELECT` and `INSERT` it has. One statement does the same once for accounts that
+were deleted before: it reaches only events whose account no longer exists, and no `ai.*`
+event.
+
+- **On live data:** creating it takes `SHARE ROW EXCLUSIVE` on `accounts` for its
+  foreign key, for as long as the migration's transaction lasts: sign-ins that write
+  wait for that moment, readers do not. The ids it takes out of the audit do not
+  come back.
+- **Earlier binaries** never name the table and run unchanged over it; they let an
+  account search that is kept out, and their operator's erasure still writes the
+  account's id into its own `account.erased`.
+- **The way back, entirely,** with the previous binary in place:
+  `DROP TRIGGER leave_audit ON central_identity.accounts;`,
+  `DROP FUNCTION central_identity.leave_audit();`,
+  `DROP TABLE central_identity.ranked_bars;` and
+  `DELETE FROM public.seaql_migrations WHERE version =
+  'm20261229_000085_ranked_bars';`.

@@ -10303,3 +10303,87 @@ Central runs, is covered by CI on the pull request. Windows is covered by
 neither: `tokio`'s new bindings there reach the crates Baylee builds, and
 Baylee's own checks have to show them.
 These passes are by the implementing agent and are not an independent audit.
+
+## The larger administration's orders, 29 December 2026
+
+Design pass. An administrator orders more at a gateway than people, cards and
+announcements: a maintenance, limits, switches, thresholds, a part's log
+level, upkeep, a model profile, updates, restarts and a backup
+([the orders](gateway-registry.md#the-orders)). The words are a closed list in
+`central-api` and in the claims; what an order is about is typed and signed
+with it, numbers and states included. A name is 1 to 64 of a fixed alphabet
+and is compared, never run, by the gateway that knows it. Invariants: no order
+is signed without the right to administer that gateway, read in the same
+transaction; one that changes which programs run there is not signed without a
+password sign-in less than 30 minutes old; a token names one order, whole;
+no other token's bytes change. No migration, no package, no grant.
+
+Implementation pass. The claim moved to a module of its own and is checked by
+the signer and by the verifier with one function. The words of the API and of
+the claims are two enums, joined by one exhaustive match. The sign-in's age is
+read as the administration reads it (`proven_at`, else the session's
+beginning), and answered `ProveAgain` only to who holds the right.
+
+Adversarial pass. Every word is signed, read back and compared with every
+other; a maintenance over four hours or a day ahead, a log level over an hour,
+an empty, long, dotted, spaced, accented and escaped name and an unknown field
+are refused by the signer and by the verifier. An order that needs a young
+sign-in is asked for 31 and 29 minutes after one. A person without the right
+hears a refusal, not that they should prove themselves. The other tokens keep
+their fixed vectors.
+
+These passes are by the implementing agent and are not an independent audit.
+
+## What an administrator does to an account, 29 December 2026
+
+Design pass. From the game client an administrator signs an account out
+everywhere, keeps it out of ranked matches for a while and lets it in again, sets
+an AI player's games a day, takes ranked hosting from a gateway, and reads the
+seasons and the tasks' calendar ([administration](administration.md#what-an-administrator-orders-29-december-2026)).
+Assets: a person's sessions, their place in the ladder, and what was written about
+them. Invariants: the right is read in the transaction that changes; what ends or
+keeps out needs that right alone, what lets in, starts or moves matches, and whatever is
+done to another administrator, needs a password sign-in less than 30 minutes old; each is
+one variant of a closed list and goes through the permit; the reason is shown to the player
+and to administrators and is in no audit event and no log; a deleted account leaves neither
+its bar nor its id in the audit's events about it, which stay without it; an order signed
+for the official gateway has its line in the audit, or is not signed.
+
+Implementation pass. Migration 000085 adds one table that goes with the account; the
+runtime's grants are exact and checked at startup. A bar and a search order
+themselves by the account's row: the bar takes `FOR NO KEY UPDATE`, a search holds
+`FOR SHARE` before it reads the bar. Signing out locks the same row, ends the
+browsers' sessions at gateways and then all others by the functions that end one. It
+also forgets the codes of Baylee's own page that wait or are approved: an approved one
+stands on its own for up to a minute and would have opened a session after the sign-out.
+The reason is bounded, of one line and without control or direction characters where
+it is read and again in the store. The calendar's query names no column of a task's
+content.
+
+Two of these came with a review before the release. The audit kept the id of a deleted
+account; a trigger of 000085 takes it out, as the schema's owner under a fixed
+search path, so that the runtime's rights on the audit stay `SELECT` and `INSERT`. A grant of
+`UPDATE` on that one column would have let the runtime write any other id into any
+event. An act takes the account's row `FOR KEY SHARE` before what it changes, and the audit's
+insert reads the id under the same lock, so an act beside a deletion either is
+seen by the trigger or names nobody. The migration clears once what was left by deletions
+before it. And which sign-in a change needs was a yes or no, which cannot tell one account
+from another: it is now one of three answers, asked by the permit and by the store in
+its transaction. An order's line is written before the token is signed and after the order's
+bounds are checked, in the transaction that reads the right.
+
+Adversarial pass. Each change is refused for a stranger's session and an unknown
+one; for values out of bounds; for an account that is none, cannot sign in or is an
+AI player. Those that need it are refused 31 minutes after the sign-in, and signing
+out and keeping out are not, unless the account is another administrator's. An order for the
+official gateway leaves one line with its value; one that is refused, that needs a younger
+sign-in, that changes nothing or is for a registered gateway leaves none, and the 31st in a
+minute is not signed. After a deletion the events of five kinds about the account are all
+there and name nobody, another person's and an AI player's are as they were, and in
+eight rounds of a deletion beside an act no id is left. Bars and searches are made at the same time in ten
+rounds, after which nobody who is kept out searches. A bar leaves a reserved match
+as it is, is told to its player and not to another, holds nobody once it is over, and
+is gone after the sweep and with the account. A code approved before a sign-out opens
+nothing after it. The words that the website alone has are refused as before.
+
+These passes are by the implementing agent and are not an independent audit.

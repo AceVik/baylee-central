@@ -4,7 +4,8 @@
 //! queries name their columns and never read a credential, a wrapper or a
 //! document.
 use super::tokens::{LIVE_TOKEN, STATE, TOKEN_COLUMNS, metadata, state, token_info};
-use super::{AccountStore, Error, Session, Token, live::Concerns, statement, username};
+use super::{AccountStore, Error, Session, Token, live::Concerns, statement, username, uuid};
+use central_api::admin::client::{Change, SignIn};
 use central_api::admin::{
     ACCOUNT_LIST, AccountQuery, AccountState, AdminAccount, AdminGateway, AuditEvent, NamedAccount,
     NamedGateway, OwnedGateway, PAGE, RankedHosting, TokenEvent,
@@ -29,7 +30,7 @@ pub enum Action {
     /// A reset code was made for an account.
     ResetIssued,
     /// The operator erased an account by its id (`--erase-accounts-stdin`);
-    /// the event names the id, which no longer resolves.
+    /// the event names no account.
     AccountErased,
     /// An account was given another tag; the detail holds both.
     TagChanged,
@@ -43,6 +44,12 @@ pub enum Action {
     RankedRevoked,
     /// A gateway token was revoked by an administrator.
     GatewayTokenRevoked,
+    /// Every session of an account was ended.
+    SignedOut,
+    /// An account is kept out of ranked matches for a while.
+    RankedBarred,
+    /// An account may play ranked matches again.
+    RankedBarLifted,
     /// An administrator made a report token.
     ReportTokenCreated,
     /// An administrator revoked a report token.
@@ -92,6 +99,10 @@ pub enum Action {
     AiRunnerTokenCreated,
     /// An administrator revoked an AI runner token and ended its sessions.
     AiRunnerTokenRevoked,
+    /// Central signed an administrator's order for the official gateway; the detail holds
+    /// the order and its value, never the account it is about. Whether the gateway carried
+    /// it out is in the gateway's own audit.
+    OrderSigned,
     /// The assistant's settings changed; the detail holds the numbers, the
     /// switches, the kind, the host and what became of the key, never the key.
     AssistantSettingsChanged,
@@ -112,6 +123,9 @@ impl Action {
             Self::RankedVerified => "gateway.ranked_verified",
             Self::RankedRevoked => "gateway.ranked_revoked",
             Self::GatewayTokenRevoked => "gateway.token_revoked",
+            Self::SignedOut => "account.signed_out",
+            Self::RankedBarred => "account.ranked_barred",
+            Self::RankedBarLifted => "account.ranked_bar_lifted",
             Self::ReportTokenCreated => "report_token.created",
             Self::ReportTokenRevoked => "report_token.revoked",
             Self::RegistrationClosed => "registration.closed",
@@ -135,6 +149,7 @@ impl Action {
             Self::AiSettingsChanged => "ai.settings_changed",
             Self::AiRunnerTokenCreated => "ai.runner_token_created",
             Self::AiRunnerTokenRevoked => "ai.runner_token_revoked",
+            Self::OrderSigned => "gateway.order_signed",
             Self::AssistantSettingsChanged => "assistant.settings_changed",
         }
     }
@@ -300,7 +315,22 @@ pub(super) fn limit(n: usize) -> Value {
     i64::try_from(n).unwrap_or(i64::MAX).into()
 }
 
-/// Write one audit event in `db`'s transaction.
+/// Keep `account` from being deleted until `db`'s transaction ends. An act on what
+/// belongs to an account holds it before that, as a deletion does, so that neither waits
+/// for the other in turn, and so that its audit event is not written behind a deletion
+/// that takes the account out of the audit.
+pub(super) async fn hold(db: &impl ConnectionTrait, account: Uuid) -> Result<(), Error> {
+    db.query_one_raw(statement(
+        "SELECT id FROM central_identity.accounts WHERE id = $1 FOR KEY SHARE",
+        vec![account.into()],
+    ))
+    .await
+    .map_err(|_| Error::Unavailable)?;
+    Ok(())
+}
+
+/// Write one audit event about `account` in `db`'s transaction. One that is deleted by
+/// then, as an erased one is, is not named (`leave_audit` in migration 000085).
 pub(super) async fn audit(
     db: &impl ConnectionTrait,
     actor: Option<Uuid>,
@@ -309,12 +339,23 @@ pub(super) async fn audit(
 ) -> Result<(), Error> {
     db.execute_raw(statement(
         "INSERT INTO central_identity.audit_events (actor_kind, actor_account, action, account_id)
-         VALUES (CASE WHEN $1::uuid IS NULL THEN 'operator' ELSE 'admin' END, $1, $2, $3)",
+         VALUES (CASE WHEN $1::uuid IS NULL THEN 'operator' ELSE 'admin' END, $1, $2,
+             (SELECT id FROM central_identity.accounts WHERE id = $3 FOR KEY SHARE))",
         vec![actor.into(), action.as_str().into(), account.into()],
     ))
     .await
     .map_err(|_| Error::Unavailable)?;
     Ok(())
+}
+
+/// Whether `needs` asks `actor` for a password sign-in less than 30 minutes old.
+async fn needs_young(db: &impl ConnectionTrait, actor: Uuid, needs: SignIn) -> Result<bool, Error> {
+    let target = match needs {
+        SignIn::Any => return Ok(false),
+        SignIn::Young => return Ok(true),
+        SignIn::YoungAgainstAdministrator(target) => uuid(target),
+    };
+    Ok(actor != target && super::streams::holds_admin(db, target).await?)
 }
 
 /// Write one audit event about a gateway in `db`'s transaction.
@@ -674,6 +715,21 @@ impl AccountStore {
         session: impl Into<AdminSession<'_>>,
         needs_fresh: bool,
     ) -> Result<(sea_orm::DatabaseTransaction, Uuid), Error> {
+        let needs = if needs_fresh {
+            SignIn::Young
+        } else {
+            SignIn::Any
+        };
+        self.acting_administrator_for(session, needs).await
+    }
+
+    /// [`Self::acting_administrator`], for a change that needs the sign-in `needs`
+    /// ([`Change::sign_in`]).
+    pub(super) async fn acting_administrator_for(
+        &self,
+        session: impl Into<AdminSession<'_>>,
+        needs: SignIn,
+    ) -> Result<(sea_orm::DatabaseTransaction, Uuid), Error> {
         let session = session.into();
         Self::administrator(&self.db, session).await?;
         let tx = self.db.begin().await.map_err(|_| Error::Unavailable)?;
@@ -684,11 +740,25 @@ impl AccountStore {
         ))
         .await
         .map_err(|_| Error::Unavailable)?;
+        if let SignIn::YoungAgainstAdministrator(target) = needs {
+            // Whoever makes it an administrator meanwhile waits for this row.
+            hold(&tx, uuid(target)).await?;
+        }
         let (actor, fresh) = Self::administrator(&tx, session).await?;
-        if needs_fresh && !fresh {
+        if !fresh && needs_young(&tx, actor, needs).await? {
             return Err(Error::Rejected);
         }
         Ok((tx, actor))
+    }
+
+    /// Whether the administrator behind the game client's session `client` may make a
+    /// change that needs this sign-in, or has to give the password again first.
+    ///
+    /// # Errors
+    /// `Rejected` without an administrator's live session; storage failure.
+    pub async fn client_signed_in(&self, client: &Token, needs: SignIn) -> Result<bool, Error> {
+        let (actor, fresh) = Self::administrator(&self.db, AdminSession::Client(client)).await?;
+        Ok(fresh || !needs_young(&self.db, actor, needs).await?)
     }
 
     /// A page of registered gateways for the administrator behind
@@ -839,14 +909,14 @@ impl AccountStore {
     ///
     /// # Errors
     /// `Rejected` for an unknown gateway or without a fresh administrator's
-    /// browser session, `Conflict` when a grant requires directory approval.
+    /// session, `Conflict` when a grant requires directory approval.
     pub async fn set_ranked_verification(
         &self,
-        browser: &Token,
+        session: impl Into<AdminSession<'_>>,
         gateway: [u8; 16],
         verified: bool,
     ) -> Result<(), Error> {
-        let (tx, actor) = self.acting_administrator(browser).await?;
+        let (tx, actor) = self.acting_administrator_fresh(session, true).await?;
         let gateway = Uuid::from_bytes(gateway);
         tx.query_one_raw(statement(
             "SELECT id FROM central_identity.gateways WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
@@ -888,6 +958,90 @@ impl AccountStore {
                 Action::RankedRevoked
             };
             audit_gateway(&tx, actor, action, gateway).await?;
+        }
+        tx.commit().await.map_err(|_| Error::Unavailable)
+    }
+
+    /// How many ranked matches run on each of `gateways`, and how many of them no second
+    /// host could take over, for an administrator. A host that is away has five minutes to
+    /// come back to a match, so it still counts for that long.
+    ///
+    /// # Errors
+    /// `Rejected` without an administrator's live session; storage failure.
+    pub async fn admin_ranked_load(
+        &self,
+        session: AdminSession<'_>,
+        gateways: &[[u8; 16]],
+    ) -> Result<BTreeMap<[u8; 16], (u32, u32)>, Error> {
+        let tx = self.db.begin().await.map_err(|_| Error::Unavailable)?;
+        Self::administrator(&tx, session).await?;
+        let ids: Vec<Uuid> = gateways.iter().copied().map(Uuid::from_bytes).collect();
+        let rows = tx
+            .query_all_raw(statement(
+                "SELECT m.host_id, count(*)::bigint AS matches,
+                     (count(*) FILTER (WHERE NOT EXISTS (
+                         SELECT 1 FROM central_identity.ranked_replicas r
+                         WHERE r.match_id = m.id AND r.standby_id IS NOT NULL)))::bigint AS alone
+                 FROM central_identity.ranked_matches m
+                 WHERE m.host_id = ANY($1) AND m.state IN ('reserved', 'playing')
+                   AND m.lease_until > pg_catalog.clock_timestamp() - interval '5 minutes'
+                 GROUP BY m.host_id",
+                vec![ids.into()],
+            ))
+            .await
+            .map_err(|_| Error::Unavailable)?;
+        tx.commit().await.map_err(|_| Error::Unavailable)?;
+        rows.iter()
+            .map(|row| {
+                let count = |name| {
+                    let count: i64 = row.try_get("", name).map_err(|_| Error::Unavailable)?;
+                    u32::try_from(count).map_err(|_| Error::Unavailable)
+                };
+                Ok((id(row, "host_id")?, (count("matches")?, count("alone")?)))
+            })
+            .collect()
+    }
+
+    /// End every session of `account`: the client's with its tokens at gateways, the
+    /// website's, and those at gateways that a browser plays at. Its password stays.
+    ///
+    /// # Errors
+    /// `Rejected` without an administrator, for another administrator's account without a
+    /// password sign-in less than 30 minutes old, and for an account that cannot sign in;
+    /// storage failure.
+    pub async fn sign_out_everywhere(
+        &self,
+        session: AdminSession<'_>,
+        account: [u8; 16],
+    ) -> Result<(), Error> {
+        let account = Uuid::from_bytes(account);
+        let change = Change::SignOut {
+            account: *account.as_bytes(),
+        };
+        let (tx, actor) = self
+            .acting_administrator_for(session, change.sign_in())
+            .await?;
+        // A sign-in waits for this row, so none is made beside what ends here.
+        tx.query_one_raw(statement(
+            "SELECT id FROM central_identity.accounts
+             WHERE id = $1 AND credential IS NOT NULL FOR NO KEY UPDATE",
+            vec![account.into()],
+        ))
+        .await
+        .map_err(|_| Error::Unavailable)?
+        .ok_or(Error::Rejected)?;
+        let plays = super::web_play::end_all(&tx, account).await?;
+        let sessions = tx
+            .execute_raw(statement(
+                "DELETE FROM central_identity.sessions WHERE account_id = $1",
+                vec![account.into()],
+            ))
+            .await
+            .map_err(|_| Error::Unavailable)?
+            .rows_affected();
+        let codes = super::page::forget_codes(&tx, account).await?;
+        if plays + sessions + codes > 0 {
+            audit(&tx, Some(actor), Action::SignedOut, account).await?;
         }
         tx.commit().await.map_err(|_| Error::Unavailable)
     }
@@ -1168,6 +1322,7 @@ impl AccountStore {
             .rows_affected()
                 == 1
         } else {
+            hold(&tx, target).await?;
             super::report_tokens::hold_back(&tx, target).await?;
             let ended = tx
                 .execute_raw(statement(
@@ -1369,6 +1524,7 @@ pub async fn sweep_with(db: &DatabaseConnection, counting: Counting) -> Result<S
     let picture_reports = super::pictures::sweep(&tx).await?;
     let donations = super::donations::sweep(&tx).await?;
     let tickets = super::ranked::sweep_tickets(&tx).await?;
+    super::bars::sweep(&tx).await?;
     let activity = super::stats::sweep(&tx, counting.activity).await?;
     let countries = super::countries::sweep(&tx).await?;
     // These two last: they hold the gateways' revocation streams until the commit.

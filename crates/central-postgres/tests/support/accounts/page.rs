@@ -475,6 +475,34 @@ async fn an_approval_may_end_the_website_s_session(page: &Page<'_>) {
     assert_eq!(page.sessions(identity, "page").await, 0);
 }
 
+/// A code the website approved whose approval ended the website's session: nothing
+/// but time, a new password and an administrator's sign-out ends it.
+pub(super) async fn approved_code(store: &AccountStore, identity: Identity) -> Token {
+    let cookie = browser(store, identity).await;
+    let _ = store
+        .set_key_check(Session::Browser(&cookie), &[7; 32])
+        .await;
+    let code = Token::generate().unwrap();
+    store
+        .start_page_code(&cookie, HERE, &code, &KEY, &CHALLENGE)
+        .await
+        .unwrap();
+    store
+        .approve_page_code(&cookie, HERE, &code, &SEALED, true)
+        .await
+        .unwrap();
+    code
+}
+
+/// What `code` opens.
+pub(super) async fn opened(store: &AccountStore, code: &Token) -> Result<Token, Error> {
+    let page = Token::generate().unwrap();
+    store
+        .redeem_page_code(code, HERE, Some(&CHALLENGE), &page, &HALF)
+        .await
+        .map(|_| page)
+}
+
 /// Four redeems at once: one session, three refusals, nothing hangs.
 async fn one_code_at_once_gives_one_session(page: &Page<'_>) {
     let (identity, cookie) = page.player("page-race").await;

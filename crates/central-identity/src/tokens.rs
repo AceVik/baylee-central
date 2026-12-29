@@ -7,7 +7,7 @@
 use super::{Error, IdentityService, Place, Request, Response, Token, verified};
 use central_api::{
     SignedToken,
-    wire::{GatewayAct, GatewayOrder, GatewayPurpose},
+    wire::{GatewayAct, GatewayOrder, GatewayPurpose, OrderName},
 };
 use central_crypto::jwt::{
     self, Act, ActClaim, CENTRAL_TOKEN_SECONDS, CentralClaims, Expected, GATEWAY_ACT_SECONDS,
@@ -456,12 +456,12 @@ impl IdentityService {
     fn signed_order(
         &self,
         audience: &str,
-        order: GatewayOrder,
+        order: OrderClaim,
         grant: &GatewayActGrant,
     ) -> Result<(SignedToken, i64), Error> {
         self.signed_claims(&GatewayClaims {
             ranked_match: grant.ranked_match,
-            order: Some(order_claim(order)),
+            order: Some(order),
             ..self.gateway_claims(
                 audience,
                 Purpose::AdminOrder,
@@ -520,7 +520,8 @@ impl IdentityService {
     }
 
     /// Issue a token for one order at a gateway its asker administers, on the terms of
-    /// [`Self::gateway_act_token`]. The signer refuses an order that names nothing.
+    /// [`Self::gateway_act_token`]. One that names nothing or is out of its bounds is
+    /// refused before anything is granted.
     pub(super) async fn gateway_order_token(
         &self,
         gateway: &str,
@@ -528,14 +529,21 @@ impl IdentityService {
         bearer: Option<&Token>,
     ) -> Result<Response, Error> {
         let session = bearer.ok_or(Error::Rejected)?;
+        // Before the grant, whose audit line says that it was signed.
+        let claim = order_claim(order.clone())
+            .filter(OrderClaim::well_formed)
+            .ok_or(Error::Rejected)?;
         let official = self.is_official(gateway);
         let own = [gateway.to_owned()];
         let set: &[String] = if official { &self.official } else { &own };
-        let grant = self
+        let Some(grant) = self
             .store
-            .gateway_order_grant(session, set, !official, order.game())
-            .await?;
-        let (token, expires_at) = self.signed_order(gateway, order, &grant)?;
+            .gateway_order_grant(session, set, !official, &order)
+            .await?
+        else {
+            return Ok(Response::ProveAgain {});
+        };
+        let (token, expires_at) = self.signed_order(gateway, claim, &grant)?;
         Ok(Response::GatewayToken { token, expires_at })
     }
 
@@ -588,9 +596,10 @@ impl IdentityService {
 }
 
 /// The claim an order becomes, one for one: the wire and the token are read by different
-/// programs, so neither borrows the other's type.
-const fn order_claim(order: GatewayOrder) -> OrderClaim {
-    match order {
+/// programs, so neither borrows the other's type. None for a name the token would not take.
+fn order_claim(order: GatewayOrder) -> Option<OrderClaim> {
+    let name = |name: OrderName| jwt::OrderName::new(name.as_str());
+    Some(match order {
         GatewayOrder::Ban { account } => OrderClaim::Ban { account },
         GatewayOrder::LiftBan { account } => OrderClaim::LiftBan { account },
         GatewayOrder::BlockCard { card } => OrderClaim::BlockCard { card },
@@ -601,7 +610,58 @@ const fn order_claim(order: GatewayOrder) -> OrderClaim {
         }
         GatewayOrder::Say { game } => OrderClaim::Say { game },
         GatewayOrder::Remove { game, account } => OrderClaim::Remove { game, account },
-    }
+        GatewayOrder::BeginMaintenance {
+            starts_in,
+            minutes,
+            end_games,
+        } => OrderClaim::BeginMaintenance {
+            starts_in,
+            minutes,
+            end_games,
+        },
+        GatewayOrder::EndMaintenance {} => OrderClaim::EndMaintenance {},
+        GatewayOrder::SetLimit { limit, to } => OrderClaim::SetLimit {
+            limit: name(limit)?,
+            to,
+        },
+        GatewayOrder::SetSwitch { switch, to } => OrderClaim::SetSwitch {
+            switch: name(switch)?,
+            to: name(to)?,
+        },
+        GatewayOrder::SetThreshold { threshold, to } => OrderClaim::SetThreshold {
+            threshold: name(threshold)?,
+            to,
+        },
+        GatewayOrder::RaiseLog { part, minutes } => OrderClaim::RaiseLog {
+            part: name(part)?,
+            minutes,
+        },
+        GatewayOrder::Upkeep { task } => OrderClaim::Upkeep { task: name(task)? },
+        GatewayOrder::SetProfile {
+            host,
+            profile,
+            enabled,
+        } => OrderClaim::SetProfile {
+            host: name(host)?,
+            profile: name(profile)?,
+            enabled,
+        },
+        GatewayOrder::LookForUpdate {} => OrderClaim::LookForUpdate {},
+        GatewayOrder::InstallUpdate { version } => OrderClaim::InstallUpdate {
+            version: name(version)?,
+        },
+        GatewayOrder::AgreeToUpdate { version } => OrderClaim::AgreeToUpdate {
+            version: name(version)?,
+        },
+        GatewayOrder::HoldUpdate { version } => OrderClaim::HoldUpdate {
+            version: name(version)?,
+        },
+        GatewayOrder::GoBack { version } => OrderClaim::GoBack {
+            version: name(version)?,
+        },
+        GatewayOrder::RestartPart { part } => OrderClaim::RestartPart { part: name(part)? },
+        GatewayOrder::StartBackup {} => OrderClaim::StartBackup {},
+    })
 }
 
 #[cfg(test)]
@@ -614,6 +674,7 @@ mod tests {
     #[test]
     fn an_order_becomes_the_claim_of_the_same_words() {
         let id = [1; 16];
+        let name = |text| OrderName::new(text).unwrap();
         for order in [
             GatewayOrder::Ban { account: id },
             GatewayOrder::LiftBan { account: id },
@@ -626,12 +687,60 @@ mod tests {
                 game: id,
                 account: id,
             },
+            GatewayOrder::BeginMaintenance {
+                starts_in: 10,
+                minutes: 60,
+                end_games: true,
+            },
+            GatewayOrder::EndMaintenance {},
+            GatewayOrder::SetLimit {
+                limit: name("tables"),
+                to: 40,
+            },
+            GatewayOrder::SetSwitch {
+                switch: name("updates"),
+                to: name("tell"),
+            },
+            GatewayOrder::SetThreshold {
+                threshold: name("disk"),
+                to: 80,
+            },
+            GatewayOrder::RaiseLog {
+                part: name("central"),
+                minutes: 60,
+            },
+            GatewayOrder::Upkeep {
+                task: name("analyse"),
+            },
+            GatewayOrder::SetProfile {
+                host: name("host-1"),
+                profile: name("a.model"),
+                enabled: false,
+            },
+            GatewayOrder::LookForUpdate {},
+            GatewayOrder::InstallUpdate {
+                version: name("0.5.6-beta.o1"),
+            },
+            GatewayOrder::AgreeToUpdate {
+                version: name("0.6.0"),
+            },
+            GatewayOrder::HoldUpdate {
+                version: name("0.5.6"),
+            },
+            GatewayOrder::GoBack {
+                version: name("0.5.5"),
+            },
+            GatewayOrder::RestartPart {
+                part: name("agent"),
+            },
+            GatewayOrder::StartBackup {},
         ] {
+            let claim = order_claim(order.clone()).unwrap();
             assert_eq!(
                 central_api::encode(&order).unwrap(),
-                central_api::encode(&order_claim(order)).unwrap()
+                central_api::encode(&claim).unwrap()
             );
-            assert_eq!(order.game(), order_claim(order).game());
+            assert_eq!(order.game(), claim.game());
         }
     }
 

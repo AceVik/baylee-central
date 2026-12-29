@@ -14,6 +14,7 @@ use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement};
 mod admin;
 mod admin_countries;
 mod admin_games;
+mod admin_orders;
 mod admin_stats;
 mod admin_sums;
 mod advent;
@@ -140,6 +141,17 @@ pub(crate) async fn ai_only(operator: &DatabaseConnection) {
     store.close().await.unwrap();
 }
 
+/// What an administrator reads and orders alone, over the deployed grants.
+pub(crate) async fn administration_only(operator: &DatabaseConnection) {
+    grant(operator).await;
+    let store =
+        AccountStore::connect_dev(config("central_runtime", "CENTRAL_TEST_RUNTIME_PASSWORD"))
+            .await
+            .unwrap();
+    administration(&store, operator, &ServerKeys::generate()).await;
+    store.close().await.unwrap();
+}
+
 /// The browser's sign-in at a gateway alone, over the deployed grants.
 pub(crate) async fn web_play_only(operator: &DatabaseConnection) {
     grant(operator).await;
@@ -187,6 +199,14 @@ pub(crate) async fn awards_only(operator: &DatabaseConnection) {
             .unwrap();
     tower_awards::run(&store, operator, &ServerKeys::generate()).await;
     store.close().await.unwrap();
+}
+
+async fn administration(store: &AccountStore, operator: &DatabaseConnection, keys: &ServerKeys) {
+    admin::run(store, operator, keys).await;
+    admin_games::run(store, operator, keys).await;
+    admin_orders::run(store, operator, keys).await;
+    admin_stats::run(store, operator, keys).await;
+    admin_countries::run(store, operator, keys).await;
 }
 
 pub(crate) async fn run(operator: &DatabaseConnection) {
@@ -267,10 +287,7 @@ pub(crate) async fn run(operator: &DatabaseConnection) {
     profiles::run(&store, operator, &keys).await;
     password::run(&store, operator, &keys).await;
     assistant::run(&store, operator, &keys).await;
-    admin::run(&store, operator, &keys).await;
-    admin_games::run(&store, operator, &keys).await;
-    admin_stats::run(&store, operator, &keys).await;
-    admin_countries::run(&store, operator, &keys).await;
+    administration(&store, operator, &keys).await;
     reset::run(&store, operator, &keys).await;
     deletion::run(&store, operator, &keys).await;
     erasure::run(&store, operator, &keys).await;

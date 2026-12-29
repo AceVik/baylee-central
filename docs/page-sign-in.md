@@ -167,8 +167,9 @@ Central gives its half with the session (`PageSession`) and to the page session 
 as long as it lives: `PageHalf {}` (page listener, the session's bearer) → `PageHalf {
 half }`. It keeps it in the session's row, sealed under the service's own secret and
 bound to that session, so it goes when the row goes: signed out in the page, ended on the
-account page or by a newer page session, by a password change, a reset or the account's
-deletion. A session that ran out is refused from that second on, and the daily sweep
+account page or by a newer page session, by a password change, a reset, the account's
+deletion or an administrator who signs the account out everywhere, which also spends
+every code. A session that ran out is refused from that second on, and the daily sweep
 deletes its row. Renewals leave the half as it is.
 
 The page asks for the half first when it takes a session up. Refused means that the
