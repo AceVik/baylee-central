@@ -97,7 +97,7 @@ tasks:
   docs <check | fix | known>    every page and section named in documents and code exists;
                                 rewrites them after a move (docs --help)
   policy [--compiler-probe]     the code policy: unsafe, native sources, links, dependencies
-  postgres [--exercise-failure | --store-only | --advent-only | --tower-only | --tower-access-only | --tower-awards-only | --web-play-only | --page-only | --ai-only | --replicas-only | --administration-only] the PostgreSQL integration fixture (needs Docker and OpenSSL)
+  postgres [--exercise-failure | --store-only | --advent-only | --tower-only | --tower-access-only | --tower-awards-only | --web-play-only | --page-only | --devices-only | --ai-only | --replicas-only | --administration-only] the PostgreSQL integration fixture (needs Docker and OpenSSL)
   smoke [--exercise-failure]    the development listener smoke test (build --release first)
   secrets                       the secret scan of the tree and the full history (pinned gitleaks)
   wasm [--check]                the website's WebAssembly crypto and glue (crates/central-web/crypto)
@@ -275,6 +275,7 @@ fn parse_postgres(flag: Option<&str>) -> Result<Task> {
         Some("--tower-awards-only") => postgres::Scope::TowerAwards,
         Some("--web-play-only") => postgres::Scope::WebPlay,
         Some("--page-only") => postgres::Scope::Page,
+        Some("--devices-only") => postgres::Scope::Devices,
         Some("--ai-only") => postgres::Scope::AiPlayers,
         Some("--replicas-only") => postgres::Scope::Replicas,
         Some("--administration-only") => postgres::Scope::Administration,

@@ -283,6 +283,9 @@ impl IdentityService {
                 self.web_play_request(request, bearer).await
             }
             request if page(&request) => self.page_request(request, bearer).await,
+            request @ (Request::DeviceEnroll { .. }
+            | Request::DeviceChallenge { .. }
+            | Request::DeviceLogin { .. }) => self.device_request(request, bearer, surface).await,
             Request::Discover { username } => self.discover(&username).await,
             request @ (Request::LoginStart { .. }
             | Request::ChangePasswordStart { .. }

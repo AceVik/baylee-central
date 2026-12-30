@@ -35,7 +35,7 @@ macro_rules! migrations {
 
 /// Every migration, in the order they are applied. Append only: a database records
 /// the names it ran, and one it ran is never run again or removed.
-const MIGRATIONS: [Migration; 83] = migrations![
+const MIGRATIONS: [Migration; 84] = migrations![
     "m20261019_000001_pending_accounts",
     "m20261019_000002_native_accounts",
     "m20261019_000003_ticket_purpose",
@@ -119,6 +119,7 @@ const MIGRATIONS: [Migration; 83] = migrations![
     "m20261229_000084_page_sign_in",
     "m20261229_000085_ranked_bars",
     "m20261229_000086_ranked_alone",
+    "m20261230_000087_device_sign_in",
 ];
 
 /// The migrations after which the release before cannot run any more, whatever
@@ -261,7 +262,7 @@ mod tests {
 
     #[test]
     fn the_list_is_ordered_unique_and_shaped() {
-        assert_eq!(MIGRATIONS.len(), 83);
+        assert_eq!(MIGRATIONS.len(), 84);
         for pair in MIGRATIONS.windows(2) {
             // the history is read in this order, so the list must be in it too
             assert!(pair[0].name < pair[1].name, "{}", pair[1].name);
@@ -666,6 +667,58 @@ mod tests {
         assert_eq!(
             body(&page).replace("s.kind IN ('native','page')", "s.kind='native'"),
             body(&sql("m20261217_000066_bughunter_receipts"))
+        );
+    }
+
+    /// Signing in with a device's key: one table of its own, closed to PUBLIC, one
+    /// column that names a session's device, and the check that such a session
+    /// proves no password. No older right changes, and what every session without a
+    /// device was held to stays word for word.
+    #[test]
+    fn device_sign_in_migration_adds_a_session_that_proves_nothing() {
+        let sql = |name: &str| {
+            let m = MIGRATIONS
+                .iter()
+                .find(|m| m.name == name)
+                .expect("the migration is present");
+            m.sql
+                .lines()
+                .filter(|line| !line.trim_start().starts_with("--"))
+                .collect::<Vec<_>>()
+                .join("\n")
+        };
+        let device = sql("m20261230_000087_device_sign_in");
+        for said in [
+            "CREATE TABLE central_identity.sign_in_devices",
+            "REVOKE ALL ON central_identity.sign_in_devices FROM PUBLIC;",
+            "FOREIGN KEY (account_id, device)
+    REFERENCES central_identity.sign_in_devices(account_id, id) ON DELETE CASCADE",
+            "proven_at IS NOT DISTINCT FROM timestamptz '1970-01-01 00:00:00+00'",
+            "kind = 'native' AND runner_token IS NULL",
+            "REVOKE ALL ON FUNCTION central_identity.end_account_devices() FROM PUBLIC;",
+            "AFTER UPDATE OF credential, credential_revision, vault_epoch ON central_identity.accounts",
+        ] {
+            assert!(device.contains(said), "{said}");
+        }
+        assert_eq!(device.matches("CREATE TABLE").count(), 1);
+        assert_eq!(device.matches("ADD COLUMN").count(), 1);
+        for absent in ["GRANT", "UPDATE central", "DROP TABLE", "DROP COLUMN"] {
+            assert!(!device.contains(absent), "{absent}");
+        }
+        let lifetime = |text: &str| {
+            let from = text
+                .find("ADD CONSTRAINT session_lifetime")
+                .expect("the check");
+            let to = text[from..].find(");\n").expect("its end");
+            text[from..from + to].to_owned()
+        };
+        assert_eq!(
+            lifetime(&device).replace(
+                "CASE WHEN device IS NULL THEN COALESCE(proven_at, created_at)
+                                ELSE created_at END",
+                "COALESCE(proven_at, created_at)"
+            ),
+            lifetime(&sql("m20261229_000084_page_sign_in"))
         );
     }
 

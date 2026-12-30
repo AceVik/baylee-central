@@ -1,4 +1,7 @@
-use super::{AccountStore, Credential, Error, Token, number, statement, uuid, validate_document};
+use super::{
+    AccountStore, Credential, Error, Token, number, proof::BEGAN, statement, uuid,
+    validate_document,
+};
 use sea_orm::{ConnectionTrait, TransactionTrait};
 
 /// A session token and the surface it belongs to. An account holds at most one
@@ -52,11 +55,6 @@ impl<'a> From<&'a Token> for Session<'a> {
 /// page's. A statement over the session `s` names them where both may do what it
 /// is for; one that says `kind = 'native'` is the installed client's alone.
 pub(super) const PLAYS: &str = "s.kind IN ('native', 'page')";
-
-/// The end of such a session `s` that no renewal moves. A page session carries
-/// its own; the table keeps the column empty for an installed client's.
-pub(super) const PLAY_END: &str = "COALESCE(s.absolute_expires_at,
-     COALESCE(s.proven_at, s.created_at) + interval '12 hours')";
 
 impl Session<'_> {
     /// Prefix of a browser session's digest input. With it the input is longer
@@ -385,7 +383,7 @@ impl AccountStore {
     }
 
     /// Renew a live session: it expires 30 minutes from now, never later than
-    /// 12 hours after the password sign-in that issued it. An expiry
+    /// 12 hours after the sign-in that issued it. An expiry
     /// only moves forward: each renewal is later than the one before, up to the
     /// cap. A page session has its own idle time ([`central_api::page::IDLE_MINUTES`])
     /// and carries its end. Returns the new absolute Unix-seconds expiry.
@@ -399,7 +397,7 @@ impl AccountStore {
         let row = self
             .db
             .query_one_raw(statement(
-                "UPDATE central_identity.sessions s SET expires_at = CASE
+                &format!("UPDATE central_identity.sessions s SET expires_at = CASE
                  WHEN s.kind = 'browser' THEN LEAST(
                      pg_catalog.clock_timestamp()
                          + CASE WHEN s.refresh_digest IS NOT NULL THEN interval '15 minutes' ELSE interval '30 minutes' END,
@@ -409,7 +407,7 @@ impl AccountStore {
                      s.absolute_expires_at)
                  ELSE LEAST(
                      pg_catalog.clock_timestamp() + interval '30 minutes',
-                     COALESCE(s.proven_at, s.created_at) + interval '12 hours',
+                     {BEGAN} + interval '12 hours',
                      -- a runner session ends with its token (docs/ai-players.md §2)
                      (SELECT r.expires_at FROM central_identity.ai_runner_tokens r
                       WHERE r.id = s.runner_token))
@@ -421,7 +419,7 @@ impl AccountStore {
              AND (s.runner_token IS NULL OR EXISTS (SELECT 1 FROM central_identity.ai_runner_tokens r
                  WHERE r.id = s.runner_token AND r.revoked_at IS NULL
                  AND r.expires_at > pg_catalog.clock_timestamp()))
-             RETURNING floor(extract(epoch FROM s.expires_at))::bigint AS expires_at",
+             RETURNING floor(extract(epoch FROM s.expires_at))::bigint AS expires_at"),
                 vec![
                     digest.into(),
                     session.kind().into(),

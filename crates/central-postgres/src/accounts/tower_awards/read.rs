@@ -2,7 +2,7 @@ use super::{
     AccountStore, ConnectionTrait, Error, Progress, Session, TransactionTrait, Uuid, get,
     statement, totals, unavailable,
 };
-use crate::accounts::sessions::PLAY_END;
+use crate::accounts::proof::PLAY_END;
 
 impl AccountStore {
     /// Read only the live session owner's permanent v2 projection.

@@ -68,6 +68,11 @@ GRANT UPDATE (expires_at, website_session) ON central_identity.play_sessions TO 
 GRANT SELECT, INSERT, DELETE ON central_identity.page_codes, central_identity.socket_tickets,
   central_identity.ranked_page_tickets TO central_runtime;
 GRANT UPDATE (sealed, session_digest) ON central_identity.page_codes TO central_runtime;
+-- Signing in with a device's own key (docs/device-sign-in.md, migration 000087):
+-- the runtime adds a device, notes when it last signed in and removes it; it never
+-- changes a key, a half or whose the device is. The table is new.
+GRANT SELECT, INSERT, DELETE ON central_identity.sign_in_devices TO central_runtime;
+GRANT UPDATE (last_used_at) ON central_identity.sign_in_devices TO central_runtime;
 -- Reports (docs/reports.md): the runtime files them and their parts once,
 -- triages them by column, and deletes them (the trash's purge and the
 -- sweep); it never changes a report's words, a part or the history.

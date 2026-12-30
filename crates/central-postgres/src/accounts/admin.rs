@@ -4,7 +4,9 @@
 //! queries name their columns and never read a credential, a wrapper or a
 //! document.
 use super::tokens::{LIVE_TOKEN, STATE, TOKEN_COLUMNS, metadata, state, token_info};
-use super::{AccountStore, Error, Session, Token, live::Concerns, statement, username, uuid};
+use super::{
+    AccountStore, Error, Session, Token, live::Concerns, proof::fresh, statement, username, uuid,
+};
 use central_api::admin::client::{Change, SignIn};
 use central_api::admin::{
     ACCOUNT_LIST, AccountQuery, AccountState, AdminAccount, AdminGateway, AuditEvent, NamedAccount,
@@ -456,10 +458,11 @@ impl AccountStore {
         let row = db
             .query_one_raw(statement(
                 &format!(
-                    "SELECT a.id, COALESCE(s.proven_at, s.created_at) > pg_catalog.clock_timestamp() - interval '30 minutes' AS fresh
+                    "SELECT a.id, {} AS fresh
                      FROM central_identity.accounts a JOIN central_identity.sessions s
                      ON s.account_id = a.id AND s.credential_revision = a.credential_revision
-                     WHERE {ADMIN_SESSION}"
+                     WHERE {ADMIN_SESSION}",
+                    fresh(30)
                 ),
                 vec![session.digest().to_vec().into(), session.kind().into()],
             ))
@@ -1003,7 +1006,8 @@ impl AccountStore {
     }
 
     /// End every session of `account`: the client's with its tokens at gateways, the
-    /// website's, and those at gateways that a browser plays at. Its password stays.
+    /// website's, and those at gateways that a browser plays at, and remove the devices
+    /// that sign in with a key of their own. Its password stays, and is what it needs next.
     ///
     /// # Errors
     /// `Rejected` without an administrator, for another administrator's account without a
@@ -1040,7 +1044,8 @@ impl AccountStore {
             .map_err(|_| Error::Unavailable)?
             .rows_affected();
         let codes = super::page::forget_codes(&tx, account).await?;
-        if plays + sessions + codes > 0 {
+        let devices = super::devices::forget(&tx, account).await?;
+        if plays + sessions + codes + devices > 0 {
             audit(&tx, Some(actor), Action::SignedOut, account).await?;
         }
         tx.commit().await.map_err(|_| Error::Unavailable)
@@ -1448,6 +1453,9 @@ pub struct Swept {
     /// Sessions of Baylee's own page that ran out (`docs/page-sign-in.md`), and
     /// with them its codes and tickets past their end.
     pub pages: u64,
+    /// Devices that sign in no more (`docs/device-sign-in.md`): unused for 90 days, or
+    /// older than their account's password.
+    pub devices: u64,
 }
 
 /// Delete audit events older than [`AUDIT_YEARS`], the digests of expired
@@ -1527,9 +1535,10 @@ pub async fn sweep_with(db: &DatabaseConnection, counting: Counting) -> Result<S
     super::bars::sweep(&tx).await?;
     let activity = super::stats::sweep(&tx, counting.activity).await?;
     let countries = super::countries::sweep(&tx).await?;
-    // These two last: they hold the gateways' revocation streams until the commit.
+    // These three last: they hold the gateways' revocation streams until the commit.
     let pages = super::page::sweep(&tx).await?;
     let plays = super::web_play::sweep(&tx).await?;
+    let devices = super::devices::sweep(&tx).await?;
     tx.commit().await.map_err(|_| Error::Unavailable)?;
     Ok(Swept {
         events,
@@ -1544,5 +1553,6 @@ pub async fn sweep_with(db: &DatabaseConnection, counting: Counting) -> Result<S
         countries,
         plays,
         pages,
+        devices,
     })
 }

@@ -38,6 +38,7 @@ pub use accounts::{
     lift_decks, page_gateways, provision_tower_award_issuer, rerank, step_revocations, sweep,
     sweep_with, unlift_decks,
 };
+pub use accounts::{DeviceKey, DeviceSignIn, Enrolment};
 /// The assistant's settings (`docs/assistant.md` §8, migration 000059).
 pub mod assistant {
     pub use super::accounts::{KeyWrite, SealedKey, StoredAssistant};

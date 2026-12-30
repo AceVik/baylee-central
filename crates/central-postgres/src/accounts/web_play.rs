@@ -15,8 +15,8 @@
 //! circle: the account, its sessions, the gateway, its approval, the revocation
 //! streams by origin, then the codes and play sessions.
 use super::{
-    AccountStore, Error, GatewayGrant, Session, Token, any_origin, origins, statement,
-    tokens::LIVE_TOKEN,
+    AccountStore, Error, GatewayGrant, Session, Token, any_origin, origins, proof::PROVEN,
+    statement, tokens::LIVE_TOKEN,
 };
 use central_api::{owner::PlaySession, terms::TermsVersion};
 use sea_orm::{
@@ -380,8 +380,8 @@ impl AccountStore {
             .query_one_raw(statement(
                 &format!(
                     "SELECT g.id AS gateway, g.origin, a.credential_revision,
-                         COALESCE(s.proven_at, s.created_at) AS proven_at,
-                         COALESCE(s.proven_at, s.created_at) + interval '12 hours'
+                         {PROVEN} AS proven_at,
+                         {PROVEN} + interval '12 hours'
                              > pg_catalog.clock_timestamp() + interval '1 minute' AS young,
                          {} AS terms_accepted,
                          (SELECT count(*) FROM central_identity.play_codes c WHERE c.account_id = a.id)

@@ -109,6 +109,17 @@ async fn page_sign_in() {
 }
 
 #[tokio::test]
+#[ignore = "requires the owned PostgreSQL container from `cargo xtask postgres --devices-only`"]
+async fn device_sign_in() {
+    let operator = connect_dev(config("central_migrator", "CENTRAL_TEST_MIGRATOR_PASSWORD"))
+        .await
+        .unwrap();
+    central_migration::apply(&operator).await.unwrap();
+    support::devices(&operator).await;
+    operator.close().await.unwrap();
+}
+
+#[tokio::test]
 #[ignore = "requires the owned PostgreSQL container from `cargo xtask postgres --tower-only`"]
 async fn tower_authority() {
     let operator = connect_dev(config("central_migrator", "CENTRAL_TEST_MIGRATOR_PASSWORD"))
@@ -261,7 +272,7 @@ async fn verify_migrations(operator: &sea_orm::DatabaseConnection) {
             "SELECT count(*)::bigint AS value FROM seaql_migrations"
         )
         .await,
-        83
+        84
     );
 
     history_as_sea_orm_left_it(operator).await;
@@ -397,10 +408,33 @@ async fn history_as_sea_orm_left_it(operator: &sea_orm::DatabaseConnection) {
     // The history has the shape sea-orm-migration 2.0.4 gave it, so a database
     // that crate migrated is read by this runner as it was written.
     assert_seaql_table_shape(operator).await;
+    undo_device_sign_in(operator).await;
     undo_page_sign_in(operator).await;
     revert_to_pre_presence(operator).await;
     central_migration::apply(operator).await.unwrap();
     assert_reapplied_suffix(operator).await;
+}
+
+/// The way back `docs/postgresql.md` gives for 000087: its trigger, function, column and
+/// table, and the check of the lifetime, which goes with the column, as 000084 has it.
+async fn undo_device_sign_in(operator: &sea_orm::DatabaseConnection) {
+    const BEFORE: &str =
+        include_str!("../../central-migration/src/m20261229_000084_page_sign_in.sql");
+    let from = BEFORE
+        .find("ALTER TABLE central_identity.sessions ADD CONSTRAINT session_lifetime")
+        .unwrap();
+    let lifetime = &BEFORE[from..];
+    let lifetime = &lifetime[..=lifetime.find(';').unwrap()];
+    operator
+        .execute_unprepared(
+            "DROP TRIGGER account_credential_ends_sign_in_devices ON central_identity.accounts;
+             DROP FUNCTION central_identity.end_account_devices();
+             ALTER TABLE central_identity.sessions DROP COLUMN device CASCADE;
+             DROP TABLE central_identity.sign_in_devices",
+        )
+        .await
+        .unwrap();
+    operator.execute_unprepared(lifetime).await.unwrap();
 }
 
 /// 000084's three tables and its column, with the column's own checks. Its two
@@ -531,7 +565,7 @@ async fn assert_reapplied_suffix(operator: &sea_orm::DatabaseConnection) {
             "SELECT count(*)::bigint AS value FROM public.seaql_migrations"
         )
         .await,
-        83
+        84
     );
     assert_eq!(
         scalar(

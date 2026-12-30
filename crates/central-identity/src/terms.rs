@@ -126,7 +126,9 @@ pub(super) fn needs_acceptance(request: &Request) -> bool {
             | Request::SetProfileDetails { .. }
             | Request::ChangePasswordStart { .. }
             | Request::WebPlayApprove { .. }
-            // The page gets everything the account has: the terms come first.
+            // A device gets everything the account has, and so does the page: the
+            // terms come first.
+            | Request::DeviceEnroll { .. }
             | Request::PageStart { .. }
             | Request::Admin { .. }
             | Request::AdminClient { .. }

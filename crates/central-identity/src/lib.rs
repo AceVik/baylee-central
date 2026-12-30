@@ -49,6 +49,7 @@ mod challenges;
 mod chat_counts;
 pub use challenge::{Agent, Seen};
 mod deletion;
+mod device;
 mod dispatch;
 mod drafts;
 pub use drafts::DraftAsk as AssistantDraftAsk;
@@ -329,6 +330,10 @@ pub fn browser_operation(request: &Request) -> bool {
         | Request::WebPlayEnd { .. }
         // the page's, on its own listener, and the Tower service's
         | Request::PageRedeem { .. }
+        // and a device's sign-in is the installed client's (`device.rs`)
+        | Request::DeviceEnroll { .. }
+        | Request::DeviceChallenge { .. }
+        | Request::DeviceLogin { .. }
         | Request::PageHalf {}
         | Request::SocketTicket { .. }
         | Request::TowerSocket {}
@@ -498,6 +503,8 @@ pub struct IdentityService {
     resets: Mutex<BTreeMap<[u8; 32], reset::PendingReset>>,
     /// Registration's proofs of work and the last hour's registrations.
     challenges: Mutex<challenge::Challenges>,
+    /// The nonces devices sign and their failed sign-ins (`device.rs`).
+    devices: Mutex<device::Devices>,
     limits: Mutex<limits::Limits>,
     permits: Mutex<admin_client::Permits>,
     sums: admin_sums::Sums,
@@ -578,6 +585,7 @@ impl IdentityService {
             pending: Mutex::default(),
             resets: Mutex::default(),
             challenges: Mutex::default(),
+            devices: Mutex::default(),
             limits: Mutex::new(limits::Limits::keeping(bridge.digest())),
             permits: Mutex::default(),
             sums: admin_sums::Sums::default(),
@@ -1453,9 +1461,9 @@ mod tests {
         ]
     }
 
-    /// The client's half of a pairing and a gateway's of a browser's sign-in,
-    /// which only the native listener serves.
-    fn claimed_by_the_client() -> [Request; 6] {
+    /// The client's half of a pairing, a device's sign-in and a gateway's of a
+    /// browser's, which only the native listener serves.
+    fn claimed_by_the_client() -> [Request; 9] {
         [
             Request::WebPlayRedeem {
                 code: token(),
@@ -1473,6 +1481,17 @@ mod tests {
             Request::PairRedeem {
                 handle: token(),
                 verifier: vec![],
+            },
+            Request::DeviceEnroll {
+                public_key: vec![],
+                label: "Synthetic".into(),
+                platform: central_api::device::DevicePlatform::Other,
+            },
+            Request::DeviceChallenge { device: [0; 16] },
+            Request::DeviceLogin {
+                device: [0; 16],
+                nonce: vec![],
+                signature: vec![],
             },
         ]
     }
@@ -1504,7 +1523,7 @@ mod tests {
                 text[start..].split('"').next().unwrap().to_owned()
             })
             .collect();
-        assert_eq!(named.len(), 94, "every operation is in one of the lists");
+        assert_eq!(named.len(), 97, "every operation is in one of the lists");
     }
 
     /// Every operation is decided for an AI account's session

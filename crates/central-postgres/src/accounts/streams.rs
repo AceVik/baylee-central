@@ -6,7 +6,9 @@
 use super::ranked::replication::KEEPS_PLACE;
 use super::{
     AccountStore, Error, NOT_DISABLED, Session, Token, any_origin, number, origins,
-    ranked::elsewhere, sessions::PLAY_END, statement,
+    proof::{PLAY_END, fresh},
+    ranked::elsewhere,
+    statement,
 };
 use central_api::{
     gateway::valid_invalidate_path,
@@ -378,11 +380,11 @@ async fn issuing_session(
     tx.query_one_raw(statement(
         &format!("SELECT a.id,a.display_name,a.tag,a.legacy_id,a.legacy_closed,a.legacy_deck_source,
             floor(extract(epoch FROM {PLAY_END}))::bigint AS cap,
-            COALESCE(s.proven_at,s.created_at)>pg_catalog.clock_timestamp()-interval '30 minutes' AS fresh
+            {} AS fresh
          FROM central_identity.sessions s JOIN central_identity.accounts a
            ON a.id=s.account_id AND a.credential_revision=s.credential_revision
          WHERE s.digest=$1 AND s.kind=$2 AND s.expires_at>pg_catalog.clock_timestamp() AND a.restored
-         FOR UPDATE OF s"),vec![session.digest().to_vec().into(),session.kind().into()]
+         FOR UPDATE OF s", fresh(30)),vec![session.digest().to_vec().into(),session.kind().into()]
     )).await.map_err(|_|Error::Unavailable)?.ok_or(Error::Rejected)
 }
 

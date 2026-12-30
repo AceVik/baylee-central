@@ -4,7 +4,7 @@
 //! account run one after the other and each reads what the other committed.
 //! Nothing here sends mail: the identity service mails a code, and stores
 //! its digest only after the mailer took the mail.
-use super::{AccountStore, Error, Session, Token, statement, uuid};
+use super::{AccountStore, Error, Session, Token, proof::fresh, statement, uuid};
 use sea_orm::{ConnectionTrait, DatabaseTransaction, TransactionTrait, prelude::Uuid};
 
 /// Minutes a mailed confirmation code lasts: enough to open a mailbox and
@@ -98,18 +98,14 @@ pub(in crate::accounts) async fn holder(
     let row = db
         .query_one_raw(statement(
             &format!(
-                "SELECT a.id, COALESCE(s.proven_at, s.created_at) > pg_catalog.clock_timestamp()
-                     - pg_catalog.make_interval(mins => $3) AS fresh
+                "SELECT a.id, {} AS fresh
                  FROM central_identity.accounts a JOIN central_identity.sessions s
                  ON s.account_id = a.id AND s.credential_revision = a.credential_revision
                  WHERE s.digest = $1 AND s.kind = $2 AND a.credential IS NOT NULL
-                 AND s.expires_at > pg_catalog.clock_timestamp(){lock}"
+                 AND s.expires_at > pg_catalog.clock_timestamp(){lock}",
+                fresh(EMAIL_FRESH_MINUTES)
             ),
-            vec![
-                session.digest().to_vec().into(),
-                session.kind().into(),
-                EMAIL_FRESH_MINUTES.into(),
-            ],
+            vec![session.digest().to_vec().into(), session.kind().into()],
         ))
         .await
         .map_err(|_| Error::Unavailable)?
@@ -454,14 +450,16 @@ impl AccountStore {
         let session = Session::Browser(browser);
         let row = tx
             .query_one_raw(statement(
-                "SELECT a.id, a.username_key, a.display_name, a.tag,
-                     COALESCE(s.proven_at, s.created_at) > pg_catalog.clock_timestamp()
-                         - interval '30 minutes' AS fresh
+                &format!(
+                    "SELECT a.id, a.username_key, a.display_name, a.tag,
+                     {} AS fresh
                  FROM central_identity.accounts a
                  JOIN central_identity.sessions s
                      ON s.account_id = a.id AND s.credential_revision = a.credential_revision
                  WHERE s.digest = $1 AND s.kind = 'browser' AND a.credential IS NOT NULL
                  AND s.expires_at > pg_catalog.clock_timestamp()",
+                    fresh(30)
+                ),
                 vec![session.digest().to_vec().into()],
             ))
             .await
@@ -517,15 +515,16 @@ impl AccountStore {
         let session = Session::Browser(browser);
         let row = tx
             .query_one_raw(statement(
-                "SELECT a.id,
-                     COALESCE(s.proven_at, s.created_at) > pg_catalog.clock_timestamp()
-                         - interval '30 minutes' AS fresh
+                &format!(
+                    "SELECT a.id, {} AS fresh
                  FROM central_identity.accounts a
                  JOIN central_identity.sessions s
                      ON s.account_id = a.id AND s.credential_revision = a.credential_revision
                  WHERE s.digest = $1 AND s.kind = 'browser' AND a.credential IS NOT NULL
                  AND s.expires_at > pg_catalog.clock_timestamp()
                  FOR UPDATE OF a",
+                    fresh(30)
+                ),
                 vec![session.digest().to_vec().into()],
             ))
             .await
