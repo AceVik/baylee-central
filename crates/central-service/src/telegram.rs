@@ -1,11 +1,15 @@
 //! One polling worker and one sender. A provider outage never stops Central.
-//! Both finish a bounded request in hand before leaving on shutdown.
+//! On shutdown the sender finishes its bounded request in hand. The long poll
+//! is left behind, because nothing it holds is lost.
 use central_api::Token;
 use central_postgres::{AccountStore, telegram::Outcome};
 use central_telegram::{Action, Client, Error};
 use serde::Deserialize;
 use std::{net::SocketAddr, sync::Arc, time::Duration};
-use tokio::{sync::watch, task::spawn_blocking};
+use tokio::{
+    sync::{oneshot, watch},
+    task::spawn_blocking,
+};
 use zeroize::{Zeroize, ZeroizeOnDrop};
 
 #[derive(Deserialize, Zeroize, ZeroizeOnDrop)]
@@ -103,13 +107,34 @@ async fn process(store: &AccountStore, bot: &Bot, action: Action) -> Result<(), 
     Ok(())
 }
 
-async fn next(store: &AccountStore, bot: &Bot, offset: i64) -> Result<i64, Error> {
+/// `work` on a thread of its own, until `stop`. The runtime waits for its
+/// blocking pool, so a long poll there would keep Central from stopping.
+async fn until<T: Send + 'static>(
+    stop: &mut Stop,
+    work: impl FnOnce() -> Result<T, Error> + Send + 'static,
+) -> Option<Result<T, Error>> {
+    let (done, answer) = oneshot::channel();
+    let thread = std::thread::Builder::new().spawn(move || {
+        let _ = done.send(work());
+    });
+    if thread.is_err() {
+        return Some(Err(Error::Unavailable));
+    }
+    tokio::select! {
+        _=stop.wait_for(|b|*b)=>None,
+        answer=answer=>Some(answer.unwrap_or(Err(Error::Unavailable))),
+    }
+}
+
+async fn next(store: &AccountStore, bot: &Bot, offset: i64, stop: &mut Stop) -> Result<i64, Error> {
     let api = bot.api.clone();
-    let update = spawn_blocking(move || api.poll(offset))
-        .await
-        .map_err(|_| Error::Unavailable)??;
-    let Some(update) = update else {
+    let Some(update) = until(stop, move || api.poll(offset)).await else {
         return Ok(offset);
+    };
+    let Some(update) = update? else {
+        // All up to here is confirmed. The next number may be any, also a
+        // lower one, so ask for whatever comes first.
+        return Ok(0);
     };
     if let Some(action) = update.action {
         process(store, bot, action).await?;
@@ -123,23 +148,31 @@ async fn poll(store: &AccountStore, bot: &Bot, mut stop: Stop) {
     let mut offset = 0;
     let mut delay = 1;
     let mut refresh = 0_u8;
+    let mut answered = true;
     while !*stop.borrow() {
         if refresh == 0 {
             let api = bot.api.clone();
             match spawn_blocking(move || api.username()).await {
-                Ok(Ok(name)) if store.telegram_username(&name).await.is_ok() => refresh = 100,
+                Ok(Ok(name)) if store.telegram_username(&name).await.is_ok() => {
+                    refresh = 100;
+                    answered = true;
+                }
                 Ok(Err(Error::RetryAfter(s))) => {
                     wait(&mut stop, s.into()).await;
                     continue;
                 }
                 _ => {
+                    if answered {
+                        eprintln!("central: the Telegram bot does not answer; trying on");
+                    }
+                    answered = false;
                     wait(&mut stop, 30).await;
                     continue;
                 }
             }
         }
         refresh -= 1;
-        match next(store, bot, offset).await {
+        match next(store, bot, offset, &mut stop).await {
             Ok(id) => {
                 delay = 1;
                 offset = id;
@@ -230,6 +263,7 @@ fn client_tag(website: SocketAddr) -> Option<String> {
 async fn maintenance(store: &AccountStore, website: Option<SocketAddr>, mut stop: Stop) {
     while !*stop.borrow() {
         let _ = store.telegram_sweep().await;
+        let _ = store.telegram_gateway_release().await;
         if let Some(site) = website
             && let Ok(Some(tag)) = spawn_blocking(move || client_tag(site)).await
         {
@@ -257,6 +291,23 @@ mod tests {
             assert!(cfg.take().is_err());
             assert_eq!(cfg.token.len(), 0);
         }
+    }
+    #[tokio::test]
+    async fn a_long_poll_does_not_hold_the_stop() {
+        let (stop, mut stopped) = watch::channel(false);
+        assert_eq!(until(&mut stopped, || Ok(7)).await, Some(Ok(7)));
+        let (release, held) = std::sync::mpsc::channel::<()>();
+        let polling = tokio::spawn(async move {
+            until(&mut stopped, move || {
+                let _ = held.recv();
+                Ok(())
+            })
+            .await
+        });
+        stop.send(true).unwrap();
+        let left = tokio::time::timeout(Duration::from_secs(5), polling);
+        assert_eq!(left.await.unwrap().unwrap(), None);
+        drop(release);
     }
     #[test]
     fn local_website_tag_is_bounded_and_plain() {

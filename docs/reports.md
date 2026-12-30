@@ -845,5 +845,7 @@ one of the two, only on the official bridge's gateway channel. Resolve the
 human seat from the live session on the gateway, never a field the client
 supplied. Central repeats the existing seat, generation and AI exclusion
 checks. The `human` proof earns no credit, is never stored, and is omitted
-from every read. A valid bug credit already proves a human seat. Without a
-proof, filing works as before and [Telegram](telegram.md) stays silent.
+from every read. A seat that ended meanwhile, or is no person's, is no
+refusal: the report is filed and nobody is notified. A valid bug credit
+already proves a human seat. Without a proof, filing works as before and
+[Telegram](telegram.md) stays silent.

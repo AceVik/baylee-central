@@ -236,9 +236,9 @@ impl Client {
     /// Long poll for one update. Unrelated material is discarded immediately.
     ///
     /// # Errors
-    /// Refuses malformed replies and invalid update ids.
+    /// Refuses malformed replies and an update without a valid id.
     pub fn poll(&self, offset: i64) -> Result<Option<Update>, Error> {
-        let mut batch: Vec<Incoming> = self.call(
+        let mut batch: Vec<Value> = self.call(
             "getUpdates",
             &json!({
                 "timeout":5,"offset":offset,"limit":1,
@@ -251,12 +251,21 @@ impl Client {
         let Some(item) = batch.pop() else {
             return Ok(None);
         };
-        if !(offset..i64::from(i32::MAX)).contains(&item.update_id) {
-            return Err(Error::Unavailable);
-        }
+        // Not compared with the offset: after a week without updates Telegram
+        // goes on from a random number.
+        let id = item
+            .get("update_id")
+            .and_then(Value::as_i64)
+            .filter(|id| (0..i64::from(i32::MAX)).contains(id))
+            .ok_or(Error::Unavailable)?;
+        // One of another shape says nothing to us. It is passed over, or it
+        // would come back forever and hide every one behind it.
+        let action = serde_json::from_value::<Incoming>(item)
+            .ok()
+            .and_then(|incoming| incoming.action());
         Ok(Some(Update {
-            next: item.update_id + 1,
-            action: item.action(),
+            next: id + 1,
+            action,
         }))
     }
 }
@@ -286,7 +295,6 @@ pub enum Action {
 
 #[derive(Deserialize)]
 struct Incoming {
-    update_id: i64,
     message: Option<Post>,
     channel_post: Option<Post>,
     my_chat_member: Option<Membership>,

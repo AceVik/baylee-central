@@ -210,6 +210,8 @@ async fn reject_ai(
     account: [u8; 16],
     sid: [u8; 16],
 ) {
+    super::super::telegram::enable(store, db, account).await;
+    let id = account;
     let account = Uuid::from_bytes(account);
     sql(
         db,
@@ -221,10 +223,8 @@ async fn reject_ai(
     let mut automated = bug(sid, 5);
     automated.human = automated.bughunter.take();
     automated.kind = ReportKind::Feedback;
-    assert_eq!(
-        store.file_report(bridge, &automated).await,
-        Err(Error::Rejected)
-    );
+    silent(store, db, bridge, &automated).await;
+    super::super::telegram::disable(store, db, id).await;
     assert_eq!(
         store.file_report(bridge, &bug(sid, 4)).await,
         Err(Error::Rejected)
@@ -233,6 +233,31 @@ async fn reject_ai(
         db,
         "DELETE FROM central_identity.ai_players WHERE account_id=$1",
         vec![account.into()],
+    )
+    .await;
+}
+
+/// Filed as any report, and nobody is told: the proof is not a person's.
+async fn silent(
+    store: &AccountStore,
+    db: &DatabaseConnection,
+    bridge: &Filer,
+    report: &ReportIntake,
+) {
+    let id = store.file_report(bridge, report).await.unwrap();
+    assert_eq!(
+        count(
+            db,
+            "SELECT count(*) AS n FROM central_identity.telegram_jobs",
+            vec![]
+        )
+        .await,
+        0
+    );
+    sql(
+        db,
+        "DELETE FROM central_identity.reports WHERE id=$1",
+        vec![Uuid::from_bytes(id).into()],
     )
     .await;
 }
@@ -253,6 +278,10 @@ async fn notices(
     anonymous.human = None;
     let id = store.file_report(bridge, &anonymous).await.unwrap();
     assert!(store.claim_telegram().await.unwrap().is_none());
+    // A session that ended, or an invented one: the report counts, unannounced.
+    let mut forged = human.clone();
+    forged.human.as_mut().unwrap().sid = [77; 16];
+    silent(store, db, bridge, &forged).await;
     let attributed = store.file_report(bridge, &human).await.unwrap();
     let batch = store.claim_telegram().await.unwrap().unwrap();
     assert!(batch.text.contains("Feedback") && batch.text.contains("/account/admin/feedback"));

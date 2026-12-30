@@ -119,7 +119,7 @@ const MIGRATIONS: [Migration; 84] = migrations![
     "m20261229_000084_page_sign_in",
     "m20261229_000085_ranked_bars",
     "m20261229_000086_ranked_alone",
-    "m20261230_000087_telegram",
+    "m20261230_000088_telegram",
 ];
 
 /// The migrations after which the release before cannot run any more, whatever

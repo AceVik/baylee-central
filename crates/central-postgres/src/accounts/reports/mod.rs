@@ -299,11 +299,18 @@ impl AccountStore {
         let record = report.record.as_ref();
         let tx = self.db.begin().await.map_err(|_| Error::Unavailable)?;
         filer.again(&tx).await?;
+        let mut human = report.bughunter.is_some();
         if let Some(seat) = report.human {
             if filer.kind != FilerKind::Official {
                 return Err(Error::Rejected);
             }
-            bughunter::submission(&tx, uuid(filer.id), seat).await?;
+            // Only a notice depends on it. A seat that ended meanwhile, or that
+            // is no person's, costs the notice and never the report.
+            human = match bughunter::submission(&tx, uuid(filer.id), seat).await {
+                Ok(_) => true,
+                Err(Error::Rejected) => false,
+                Err(error) => return Err(error),
+            };
         }
         let submission = if let Some(credit) = report.bughunter {
             if filer.kind != FilerKind::Official {
@@ -360,7 +367,7 @@ impl AccountStore {
         if let Some(credit) = report.bughunter {
             bughunter::record(&tx, id, credit).await?;
         }
-        if report.human.is_some() || report.bughunter.is_some() {
+        if human {
             super::telegram::report(&tx, report).await?;
         }
         let by_token = (filer.kind == FilerKind::Token).then(|| Actor {

@@ -5,10 +5,15 @@ use super::{
 };
 use sea_orm::QueryResult;
 
-/// A single plain text message, with at most eight events.
+/// Most lines of one message, and most events told in them.
+const LINES: usize = 8;
+const EVENTS: i64 = 200;
+
+/// A single plain text message. Events that read the same share a line.
 pub struct Batch {
     target: Uuid,
     lease: Uuid,
+    events: usize,
     /// Signed Telegram chat id.
     pub chat: i64,
     /// No report text, message body or login.
@@ -40,34 +45,42 @@ impl AccountStore {
             JOIN central_identity.telegram_state s ON s.pause_until<=clock_timestamp()
             JOIN LATERAL (SELECT j.due FROM central_identity.telegram_jobs j
                 WHERE j.target=t.id AND j.due<=statement_timestamp() AND j.event & e.mask<>0 ORDER BY j.due LIMIT 1) q ON true
-            WHERE t.next_send<=clock_timestamp() ORDER BY q.due,t.id LIMIT 1 FOR UPDATE OF t SKIP LOCKED",vec![]
+            WHERE t.next_send<=clock_timestamp() ORDER BY q.due,t.id LIMIT 1 FOR NO KEY UPDATE OF t SKIP LOCKED",vec![]
         )).await.map_err(unavailable)? else {return Ok(None)};
         let target: Uuid = row.try_get("", "id").map_err(unavailable)?;
         let lease: Uuid = row.try_get("", "lease").map_err(unavailable)?;
         let german: bool = row.try_get("", "german").map_err(unavailable)?;
         let mask: i32 = row.try_get("", "mask").map_err(unavailable)?;
-        let items=tx.query_all_raw(statement("WITH ready AS (
-            SELECT id FROM central_identity.telegram_jobs WHERE target=$1 AND due<=statement_timestamp() AND event & $3<>0
-            ORDER BY due,id LIMIT 8 FOR UPDATE SKIP LOCKED),
-            claimed AS (UPDATE central_identity.telegram_jobs j SET lease=$2,due=clock_timestamp()+interval '90 seconds'
-                FROM ready WHERE j.id=ready.id RETURNING j.*)
-            SELECT c.event,c.label,c.version,c.amount,a.display_name,g.name
-            FROM claimed c LEFT JOIN central_identity.accounts a ON a.id=c.peer
-            LEFT JOIN central_identity.gateways g ON g.id=c.gateway ORDER BY c.created,c.id",
-            vec![target.into(),lease.into(),mask.into()])).await.map_err(unavailable)?;
-        if items.is_empty() {
+        let items=tx.query_all_raw(statement("SELECT j.id,j.event,j.peer,j.label,j.version,j.signature,j.amount,a.display_name,g.name
+            FROM central_identity.telegram_jobs j LEFT JOIN central_identity.accounts a ON a.id=j.peer
+            LEFT JOIN central_identity.gateways g ON g.id=j.gateway
+            WHERE j.target=$1 AND j.due<=statement_timestamp() AND j.event & $2<>0
+            ORDER BY j.due,j.id LIMIT $3 FOR UPDATE OF j SKIP LOCKED",
+            vec![target.into(),mask.into(),EVENTS.into()])).await.map_err(unavailable)?;
+        let mut lines = Vec::new();
+        let mut taken = Vec::new();
+        for item in &items {
+            if fold(&mut lines, Line::read(item, german)?) {
+                taken.push(item.try_get::<Uuid>("", "id").map_err(unavailable)?);
+            }
+        }
+        if taken.is_empty() {
             return Ok(None);
         }
-        let text = items
+        let events = taken.len();
+        tx.execute_raw(statement("UPDATE central_identity.telegram_jobs SET lease=$2,due=clock_timestamp()+interval '90 seconds' WHERE id=ANY($1)",
+            vec![taken.into(),lease.into()])).await.map_err(unavailable)?;
+        let text = lines
             .iter()
-            .map(|r| line(r, german))
-            .collect::<Result<Vec<_>, _>>()?
+            .map(Line::to_string)
+            .collect::<Vec<_>>()
             .join("\n");
         tx.execute_raw(statement("UPDATE central_identity.telegram_targets SET next_send=clock_timestamp()+interval '4 seconds' WHERE id=$1",vec![target.into()])).await.map_err(unavailable)?;
         tx.commit().await.map_err(unavailable)?;
         Ok(Some(Batch {
             target,
             lease,
+            events,
             chat: row.try_get("", "chat").map_err(unavailable)?,
             text,
         }))
@@ -80,11 +93,12 @@ impl AccountStore {
         let rows=self.db.query_all_raw(statement("SELECT j.id FROM central_identity.telegram_jobs j JOIN central_identity.telegram_enabled e ON e.id=j.target
             WHERE j.target=$1 AND j.lease=$2 AND j.due>clock_timestamp() AND j.event & e.mask<>0",
             vec![batch.target.into(),batch.lease.into()])).await.map_err(unavailable)?;
-        Ok(rows.len() == batch.text.lines().count())
+        Ok(rows.len() == batch.events)
     }
 
     /// Complete only this batch. A sent message marker remains until a
-    /// recipient device fetches the conversation's latest delivery.
+    /// recipient device fetches the conversation's latest delivery, that of
+    /// a contact request for a day.
     /// # Errors
     /// Database failure. The lease then expires.
     pub async fn finish_telegram(&self, batch: &Batch, outcome: Outcome) -> Result<(), Error> {
@@ -93,8 +107,8 @@ impl AccountStore {
         match outcome {
             Outcome::Blocked => remove(&tx, batch.chat, Some(batch.target)).await?,
             Outcome::Sent => {
-                tx.execute_raw(statement("DELETE FROM central_identity.telegram_jobs WHERE target=$1 AND lease=$2 AND event<>1",keys())).await.map_err(unavailable)?;
-                tx.execute_raw(statement("UPDATE central_identity.telegram_jobs SET due='infinity',lease=NULL WHERE target=$1 AND lease=$2 AND event=1",keys())).await.map_err(unavailable)?;
+                tx.execute_raw(statement("DELETE FROM central_identity.telegram_jobs WHERE target=$1 AND lease=$2 AND event NOT IN (1,2)",keys())).await.map_err(unavailable)?;
+                tx.execute_raw(statement("UPDATE central_identity.telegram_jobs SET due='infinity',lease=NULL WHERE target=$1 AND lease=$2",keys())).await.map_err(unavailable)?;
             }
             Outcome::Retry(delay) => {
                 if let Some(seconds) = delay {
@@ -120,7 +134,8 @@ impl AccountStore {
             .await
             .map_err(unavailable)?;
         self.db.execute_raw(statement("DELETE FROM central_identity.telegram_jobs WHERE id IN (SELECT id FROM central_identity.telegram_jobs
-            WHERE created<clock_timestamp()-interval '7 days' AND due<>'infinity' ORDER BY created LIMIT 500)",vec![])).await.map_err(unavailable)?;
+            WHERE created<clock_timestamp()-interval '7 days' AND due<>'infinity'
+                OR event=2 AND created<clock_timestamp()-interval '1 day' AND due='infinity' ORDER BY created LIMIT 500)",vec![])).await.map_err(unavailable)?;
         Ok(())
     }
 }
@@ -159,7 +174,55 @@ fn release(value: Option<&str>) -> String {
     output
 }
 
-fn line(row: &QueryResult, de: bool) -> Result<String, Error> {
+/// What one event says, and whose or which it is: two people of one name and
+/// two different crashes never share a line.
+#[derive(PartialEq)]
+struct Said {
+    text: String,
+    peer: Option<Uuid>,
+    signature: Option<String>,
+}
+
+struct Line {
+    said: Said,
+    amount: i64,
+}
+
+/// Add an event to its line, or a line for it. False once the message is full.
+fn fold(lines: &mut Vec<Line>, new: Line) -> bool {
+    if let Some(line) = lines.iter_mut().find(|line| line.said == new.said) {
+        line.amount = line.amount.saturating_add(new.amount);
+    } else if lines.len() < LINES {
+        lines.push(new);
+    } else {
+        return false;
+    }
+    true
+}
+
+impl std::fmt::Display for Line {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        if self.amount > 1 {
+            write!(f, "{} × ", self.amount)?;
+        }
+        f.write_str(&self.said.text)
+    }
+}
+
+impl Line {
+    fn read(row: &QueryResult, german: bool) -> Result<Self, Error> {
+        Ok(Self {
+            said: Said {
+                text: words(row, german)?,
+                peer: row.try_get("", "peer").map_err(unavailable)?,
+                signature: row.try_get("", "signature").map_err(unavailable)?,
+            },
+            amount: row.try_get("", "amount").map_err(unavailable)?,
+        })
+    }
+}
+
+fn words(row: &QueryResult, de: bool) -> Result<String, Error> {
     let event: i32 = row.try_get("", "event").map_err(unavailable)?;
     let value = |key: &str| row.try_get::<Option<String>>("", key).map_err(unavailable);
     let version = release(value("version")?.as_deref());
@@ -180,14 +243,8 @@ fn line(row: &QueryResult, de: bool) -> Result<String, Error> {
                 Some("other") => word("Sonstiges", "Other"),
                 _ => "Feedback",
             };
-            let n: i64 = row.try_get("", "amount").map_err(unavailable)?;
-            let prefix = if event == 8 {
-                format!("{n} × ")
-            } else {
-                String::new()
-            };
             format!(
-                "{prefix}{kind} · {version} https://baylee.app/{}/account/admin/feedback",
+                "{kind} · {version} https://baylee.app/{}/account/admin/feedback",
                 word("de", "en")
             )
         }
@@ -212,7 +269,7 @@ fn line(row: &QueryResult, de: bool) -> Result<String, Error> {
 
 #[cfg(test)]
 mod tests {
-    use super::plain;
+    use super::{Line, Said, fold, plain};
     #[test]
     fn names_stay_one_plain_line() {
         assert_eq!(super::release(Some("v0.6.1-beta.3")), "v0.6.1-beta·3");
@@ -222,5 +279,31 @@ mod tests {
             "A  b   https   x·de "
         );
         assert_eq!(plain(Some(&"x".repeat(90))).len(), 64);
+    }
+
+    #[test]
+    fn what_reads_the_same_shares_a_line_and_a_message_stays_short() {
+        let line = |text: &str, signature: Option<&str>| Line {
+            said: Said {
+                text: text.into(),
+                peer: None,
+                signature: signature.map(Into::into),
+            },
+            amount: 1,
+        };
+        let mut lines = Vec::new();
+        for _ in 0..100 {
+            assert!(fold(&mut lines, line("New registration", None)));
+        }
+        for signature in 0..7 {
+            let signature = signature.to_string();
+            assert!(fold(&mut lines, line("Crash", Some(&signature))));
+        }
+        assert!(!fold(&mut lines, line("Crash", Some("another"))));
+        assert!(fold(&mut lines, line("Crash", Some("6"))));
+        let text: Vec<_> = lines.iter().map(Line::to_string).collect();
+        assert_eq!(text[0], "100 × New registration");
+        assert_eq!((text[1].as_str(), text[7].as_str()), ("Crash", "2 × Crash"));
+        assert_eq!(text.len(), 8);
     }
 }

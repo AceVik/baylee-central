@@ -6,6 +6,7 @@ use super::{
 use central_api::admin::telegram::{Settings, State, Target};
 use sea_orm::DatabaseTransaction;
 mod queue;
+mod release;
 pub use queue::{Batch, Outcome};
 
 impl AccountStore {
@@ -15,8 +16,8 @@ impl AccountStore {
     /// Database failure.
     pub async fn telegram_start(&self, bot: Option<i64>, version: &str) -> Result<(), Error> {
         let tx = self.db.begin().await.map_err(unavailable)?;
-        let changed=tx.execute_raw(statement("UPDATE central_identity.telegram_state SET bot=$1, username=NULL,
-            central_version=NULL,client_version=NULL,pause_until='-infinity' WHERE bot IS DISTINCT FROM $1",vec![bot.into()])).await.map_err(unavailable)?;
+        let changed=tx.execute_raw(statement("UPDATE central_identity.telegram_state SET bot=$1, username=NULL,since=clock_timestamp(),
+            central_version=NULL,gateway_version=NULL,client_version=NULL,pause_until='-infinity' WHERE bot IS DISTINCT FROM $1",vec![bot.into()])).await.map_err(unavailable)?;
         if changed.rows_affected() != 0 {
             for table in ["telegram_targets", "telegram_codes"] {
                 tx.execute_raw(statement(
@@ -28,7 +29,7 @@ impl AccountStore {
             }
         }
         if bot.is_some() {
-            release(&tx, version, false).await?;
+            release::seen(&tx, version, release::Product::Central).await?;
         }
         tx.commit().await.map_err(unavailable)
     }
@@ -45,15 +46,6 @@ impl AccountStore {
             .await
             .map_err(unavailable)?;
         Ok(())
-    }
-
-    /// Remember the client tag that the website actually offers.
-    /// # Errors
-    /// Database failure.
-    pub async fn telegram_client_release(&self, version: &str) -> Result<(), Error> {
-        let tx = self.db.begin().await.map_err(unavailable)?;
-        release(&tx, version, true).await?;
-        tx.commit().await.map_err(unavailable)
     }
 
     /// Read or change only this browser administrator's own settings.
@@ -186,21 +178,6 @@ async fn clear_code(tx: &DatabaseTransaction, actor: Uuid, channel: bool) -> Res
     ))
     .await
     .map_err(unavailable)?;
-    Ok(())
-}
-
-async fn release(tx: &DatabaseTransaction, version: &str, client: bool) -> Result<(), Error> {
-    let (column, event) = if client {
-        ("client_version", 64)
-    } else {
-        ("central_version", 16)
-    };
-    tx.execute_raw(statement(&format!("WITH changed AS (
-        UPDATE central_identity.telegram_state SET {column}=$1 WHERE bot IS NOT NULL AND {column} IS DISTINCT FROM $1
-        RETURNING old.{column} AS previous)
-        INSERT INTO central_identity.telegram_jobs(target,event,version)
-        SELECT id,$2,$1 FROM central_identity.telegram_enabled,changed WHERE previous IS NOT NULL AND mask & $2 <> 0"),
-        vec![version.into(),event.into()])).await.map_err(unavailable)?;
     Ok(())
 }
 

@@ -846,8 +846,11 @@ database.
   `DELETE FROM public.seaql_migrations WHERE version =
   'm20261229_000086_ranked_alone';`. The record of the stretches and of the stops goes with it.
 
-Migration 000087 adds the [Telegram](telegram.md) state, codes, targets,
+Migration 000088 adds the [Telegram](telegram.md) state, codes, targets,
 first-play markers and outbox. The runtime cannot write the first-play
-ledger. Fixed-search-path triggers record enrollment, requests, official
-heartbeats and browser and native play. Reapply the grants before startup.
-A rollback needs the previous configuration without the bot.
+ledger. Fixed-search-path triggers record enrollment, requests and browser
+and native play. Reapply the grants before startup. The release before runs
+on this schema, with a configuration that names no bot. It does not depend on
+migration 000087 nor that one on it, but a database takes them in the order of
+their names: a release with 000088 alone must not reach a database before
+000087 is in the list.

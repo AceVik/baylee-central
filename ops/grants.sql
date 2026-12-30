@@ -304,5 +304,6 @@ GRANT SELECT ON central_identity.card_printings, central_identity.card_search_na
 GRANT SELECT, UPDATE ON central_identity.telegram_state TO central_runtime;
 GRANT SELECT, INSERT, DELETE ON central_identity.telegram_codes TO central_runtime;
 GRANT SELECT, INSERT, DELETE, UPDATE (german, switches, next_send) ON central_identity.telegram_targets TO central_runtime;
-GRANT SELECT, INSERT, UPDATE, DELETE ON central_identity.telegram_jobs TO central_runtime;
+GRANT SELECT, INSERT, DELETE, UPDATE (message_id, amount, due, attempts, lease)
+  ON central_identity.telegram_jobs TO central_runtime;
 GRANT SELECT ON central_identity.telegram_enabled TO central_runtime;

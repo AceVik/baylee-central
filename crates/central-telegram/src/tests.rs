@@ -178,3 +178,25 @@ fn the_bot_being_blocked_is_an_unlink() {
     let update = fake(200, reply, |client| client.poll(8)).unwrap().unwrap();
     assert!(matches!(update.action, Some(Action::Unlink(13))));
 }
+
+#[test]
+fn no_update_can_come_back_forever() {
+    // Another shape than we read, and a number below the one asked for.
+    for update in [
+        json!({"update_id":7,"message":{"chat":"none"}}),
+        json!({"update_id":7,"message":{"chat":{"id":42,"type":"private"},"text":5}}),
+        json!({"update_id":7}),
+    ] {
+        let reply = json!({"ok":true,"result":[update]}).to_string();
+        let update = fake(200, reply, |client| client.poll(900))
+            .unwrap()
+            .unwrap();
+        assert_eq!(update.next, 8);
+        assert!(update.action.is_none());
+    }
+    for id in [json!(-1), json!("7"), json!(1_u64 << 40), Value::Null] {
+        let reply = json!({"ok":true,"result":[{"update_id":id}]}).to_string();
+        let answer = fake(200, reply, |client| client.poll(0).map(|_| ()));
+        assert_eq!(answer, Err(Error::Unavailable));
+    }
+}

@@ -6,7 +6,7 @@ use super::{
     admin_stats::{number, sql, uuid},
     enroll,
 };
-use central_api::admin::telegram::Settings;
+use central_api::{OFFICIAL_ORIGIN, admin::telegram::Settings};
 use central_postgres::{appoint_admin, telegram::Outcome};
 
 async fn issue(store: &AccountStore, cookie: &Token, channel: bool) -> Token {
@@ -84,10 +84,14 @@ async fn ready(db: &DatabaseConnection) {
 }
 
 async fn delivery(store: &AccountStore, db: &DatabaseConnection) {
-    store.telegram_start(Some(1), "v2").await.unwrap();
-    store.telegram_client_release("v1").await.unwrap();
-    store.telegram_client_release("v2").await.unwrap();
-    store.telegram_start(Some(1), "v2").await.unwrap();
+    // A newer version is told once. The same one, a way back and forth again
+    // or the website's older fallback copy are none.
+    for version in ["v2", "v2", "v1", "v2"] {
+        store.telegram_start(Some(1), version).await.unwrap();
+    }
+    for tag in ["v1", "v2", "v0.9", "v1", "v2"] {
+        store.telegram_client_release(tag).await.unwrap();
+    }
     let first = store.claim_telegram().await.unwrap().unwrap();
     assert_eq!(first.chat, -42);
     assert_eq!(first.text.lines().count(), 2);
@@ -169,6 +173,8 @@ pub(super) async fn run(store: &AccountStore, db: &DatabaseConnection, keys: &Se
     sql(db,"INSERT INTO central_identity.social_contacts(low,high,requested_by) VALUES(least($1::uuid,$2::uuid),greatest($1,$2),$2)",vec![uuid(owner.account).into(),uuid(other.account).into()]).await;
     let batch = store.claim_telegram().await.unwrap().unwrap();
     assert!(batch.text.starts_with("Contact request from "));
+    asked_again(store, db, batch, [owner.account, other.account]).await;
+    let batch = store.claim_telegram().await.unwrap().unwrap();
     store
         .telegram_settings(&cookie, Settings::Unlink { channel: false })
         .await
@@ -192,6 +198,37 @@ pub(super) async fn run(store: &AccountStore, db: &DatabaseConnection, keys: &Se
         0
     );
     store.telegram_start(None, "v2").await.unwrap();
+}
+
+/// Taking a request back and asking again tells nothing new for a day.
+async fn asked_again(
+    store: &AccountStore,
+    db: &DatabaseConnection,
+    batch: central_postgres::telegram::Batch,
+    [owner, other]: [[u8; 16]; 2],
+) {
+    let request = || async {
+        store.telegram_sweep().await.unwrap();
+        sql(
+            db,
+            "DELETE FROM central_identity.social_contacts WHERE requested_by=$1",
+            vec![uuid(other).into()],
+        )
+        .await;
+        sql(db,"INSERT INTO central_identity.social_contacts(low,high,requested_by) VALUES(least($1::uuid,$2::uuid),greatest($1,$2),$2)",vec![uuid(owner).into(),uuid(other).into()]).await;
+        ready(db).await;
+    };
+    request().await;
+    store.finish_telegram(&batch, Outcome::Sent).await.unwrap();
+    request().await;
+    assert!(store.claim_telegram().await.unwrap().is_none());
+    sql(
+        db,
+        "UPDATE central_identity.telegram_jobs SET created=created-interval '1 day'",
+        vec![],
+    )
+    .await;
+    request().await;
 }
 
 pub(super) async fn enable(store: &AccountStore, db: &DatabaseConnection, account: [u8; 16]) {
@@ -248,13 +285,26 @@ pub(super) async fn fetched(db: &DatabaseConnection) {
     );
 }
 
+async fn played(store: &AccountStore, keys: &ServerKeys, other: super::Identity, marker: u8) {
+    use central_api::wire::GatewayPurpose::Admit;
+    let session = super::login(store, keys, other).await;
+    store.confirm_restore(&session, 1).await.unwrap();
+    store
+        .gateway_grant(&session, &[OFFICIAL_ORIGIN], false, Admit, [marker; 16])
+        .await
+        .unwrap();
+    store
+        .logout(central_postgres::Session::Native(&session))
+        .await
+        .unwrap();
+}
+
 async fn first_play(
     store: &AccountStore,
     db: &DatabaseConnection,
     keys: &ServerKeys,
     other: super::Identity,
 ) {
-    use central_api::{OFFICIAL_ORIGIN, wire::GatewayPurpose::Admit};
     sql(
         db,
         "INSERT INTO central_identity.gateways(official,origin,name,version,website)
@@ -262,20 +312,28 @@ async fn first_play(
         vec![OFFICIAL_ORIGIN.into()],
     )
     .await;
+    // Whoever was here before the bot is no new player.
+    sql(
+        db,
+        "UPDATE central_identity.telegram_state SET since=clock_timestamp()",
+        vec![],
+    )
+    .await;
+    played(store, keys, other, 90).await;
+    assert!(store.claim_telegram().await.unwrap().is_none());
+    sql(
+        db,
+        "UPDATE central_identity.telegram_state SET since='-infinity'",
+        vec![],
+    )
+    .await;
     for marker in [91, 92] {
-        let session = super::login(store, keys, other).await;
-        store.confirm_restore(&session, 1).await.unwrap();
-        store
-            .gateway_grant(&session, &[OFFICIAL_ORIGIN], false, Admit, [marker; 16])
-            .await
-            .unwrap();
-        store
-            .logout(central_postgres::Session::Native(&session))
-            .await
-            .unwrap();
+        played(store, keys, other, marker).await;
     }
-    for _ in 0..2 {
-        sql(db,"UPDATE central_identity.gateways SET version='2',last_seen=clock_timestamp() WHERE official",vec![]).await;
+    // Two gateways on two versions, and one that went back.
+    for version in ["1", "2", "1", "2"] {
+        sql(db,"UPDATE central_identity.gateways SET version=$1,last_seen=clock_timestamp() WHERE official",vec![version.into()]).await;
+        store.telegram_gateway_release().await.unwrap();
     }
     ready(db).await;
     let batch = store.claim_telegram().await.unwrap().unwrap();

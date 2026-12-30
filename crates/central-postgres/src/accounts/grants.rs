@@ -51,7 +51,7 @@ const REQUIRED_GRANTS: &str = "WITH required(name, privileges, updatable) AS (VA
              ('telegram_state', ARRAY['SELECT','UPDATE'], NULL),
              ('telegram_codes', ARRAY['SELECT','INSERT','DELETE'], NULL),
              ('telegram_targets', ARRAY['SELECT','INSERT','DELETE'], ARRAY['german','switches','next_send']),
-             ('telegram_jobs', ARRAY['SELECT','INSERT','DELETE','UPDATE'], NULL),
+             ('telegram_jobs', ARRAY['SELECT','INSERT','DELETE'], ARRAY['message_id','amount','due','attempts','lease']),
              ('telegram_first', ARRAY[]::text[], NULL),
              ('telegram_enabled', ARRAY['SELECT'], NULL),
              ('account_roles', ARRAY['SELECT','INSERT','DELETE'], NULL),
