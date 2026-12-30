@@ -147,6 +147,7 @@ pub(super) async fn run(store: &AccountStore, operator: &DatabaseConnection, key
     a_new_password_a_reset_and_a_deletion_remove_it(&devices).await;
     signing_out_everywhere_removes_it(&devices).await;
     a_race_leaves_no_session_of_a_removed_device(&devices).await;
+    a_race_with_the_end_of_every_session(&devices).await;
     unused_ones_are_deleted(&devices).await;
 }
 
@@ -1013,6 +1014,85 @@ async fn a_race_leaves_no_session_of_a_removed_device(devices: &Devices<'_>) {
                 .unwrap();
         }
     }
+}
+
+/// A new password or an administrator's sign-out, while the device signs in twice, a
+/// second one is added and a gateway asks for the old session: nothing waits for the
+/// other for ever, and whatever came first, no device and no session of one is left.
+async fn a_race_with_the_end_of_every_session(devices: &Devices<'_>) {
+    let (store, name) = (devices.store, "device-race-end");
+    let (identity, native) = devices.player(name).await;
+    let origin = "https://device-race.example";
+    gateway(store, devices.operator, &native, origin).await;
+    let (admin, _) = devices.player("device-race-admin").await;
+    appoint_admin(devices.operator, "device-race-admin")
+        .await
+        .unwrap();
+    let admin_cookie = browser(store, admin).await;
+    for round in 0..16_u8 {
+        let native = login_again(devices, name).await;
+        let device = devices.added(&native, round + 1).await;
+        let known = store.device_key(device).await.unwrap().unwrap();
+        let grant = |session: Token| async move {
+            store
+                .gateway_grant(&session, &[origin], true, GatewayPurpose::Admit, sid())
+                .await
+        };
+        grant(copy(&native)).await.unwrap();
+        let cookie = browser(store, identity).await;
+        let credential = store
+            .password_credential(Session::Browser(&cookie))
+            .await
+            .unwrap();
+        let (record, wrapped) = upload(devices.keys, identity);
+        let next = Token::generate().unwrap();
+        let tokens = [(); 2].map(|()| Token::generate().unwrap());
+        let (first, ended, second, added, granted) = tokio::join!(
+            store.issue_device_session(device, &known, &tokens[0]),
+            async {
+                if round % 2 == 0 {
+                    store
+                        .change_password(
+                            Session::Browser(&cookie),
+                            &credential,
+                            &record,
+                            &wrapped,
+                            Session::Browser(&next),
+                        )
+                        .await
+                        .map(|_| ())
+                } else {
+                    store
+                        .sign_out_everywhere(AdminSession::Website(&admin_cookie), identity.account)
+                        .await
+                }
+            },
+            store.issue_device_session(device, &known, &tokens[1]),
+            devices.enrol(&native, 100 + round),
+            grant(copy(&native)),
+        );
+        ended.unwrap();
+        for answer in [first.err(), second.err(), added.err(), granted.err()] {
+            assert!(
+                matches!(answer, None | Some(Error::Rejected)),
+                "round {round}: {answer:?}"
+            );
+        }
+        assert_eq!(devices.rows(identity).await, 0, "round {round}");
+        for token in tokens.iter().chain([&native]) {
+            assert!(!devices.stands(token).await, "round {round}");
+        }
+    }
+    sql(
+        devices.operator,
+        "DELETE FROM central_identity.account_roles WHERE account_id = $1",
+        vec![id(admin)],
+    )
+    .await;
+}
+
+fn copy(token: &Token) -> Token {
+    Token::from_secret_bytes(token.to_secret_bytes())
 }
 
 async fn sweep_unused(devices: &Devices<'_>, _: Identity) {
