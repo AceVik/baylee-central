@@ -3002,3 +3002,8 @@ code is made: requests for names that get no mail spend none of it. Past
 the 30 a request is dropped and the journal says so once an hour
 ("the hour's reset mails are spent"). Discovery reveals enrollment state for a supplied
 username (see [native login](native-login.md)), on both listeners.
+
+## Administrator notifications
+
+[Telegram setup, delivery and shutdown](telegram.md) covers the optional
+`telegram` object in the service document and root's separate failure channel.

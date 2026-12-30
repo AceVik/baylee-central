@@ -874,3 +874,10 @@ of the reads and a failed read of the counts beside standing statistics.
 **The privacy notice** of 2026-12-18 (approved by the owner on 18.12.2026)
 says that the country of an address is looked up for these counts and kept
 only as a count (its § 3, § 7).
+
+## Personal Telegram settings
+
+The [optional Telegram panel](telegram.md) is on the administrator overview.
+Only a browser administrator can read their own settings. Changes require
+a recent sign-in. Audit actions are `telegram.changed`, `telegram.linked`
+and `telegram.removed`. No destination or credential goes into the audit.

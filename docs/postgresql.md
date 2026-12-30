@@ -845,3 +845,9 @@ database.
   `ALTER TABLE central_identity.ranked_witnesses DROP COLUMN voted_at;` and
   `DELETE FROM public.seaql_migrations WHERE version =
   'm20261229_000086_ranked_alone';`. The record of the stretches and of the stops goes with it.
+
+Migration 000087 adds the [Telegram](telegram.md) state, codes, targets,
+first-play markers and outbox. The runtime cannot write the first-play
+ledger. Fixed-search-path triggers record enrollment, requests, official
+heartbeats and browser and native play. Reapply the grants before startup.
+A rollback needs the previous configuration without the bot.

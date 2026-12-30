@@ -95,3 +95,13 @@ personal image. Runtime and campaign roles cannot assign a gift. A composite
 foreign key binds a personal equipment right to the image and its owner.
 An opponent may see the equipped art within the usual live table scope.
 Knowing its digest or a prior table ID conveys no inventory access.
+
+## Telegram
+
+[Telegram](telegram.md) is an external processor. The credential is in the
+HTTP path. Only a fixed origin without redirects or proxies receives it.
+Provider errors are opaque. A code is a secret capability scoped to one
+administrator and target type. A private channel can have other readers,
+change membership or become public after a check. Recheck before sending
+and refuse a public channel. An in-flight send cannot be recalled.
+Root's independent failure subscription needs separate withdrawal.

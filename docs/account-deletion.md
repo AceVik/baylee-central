@@ -278,3 +278,9 @@ had no way for the operator to delete an account by its id; the gateway has
   `Session::export_objects`, with the document from `Session::document`)
   and "Delete my account" (`start_deletion`, the warning, `delete_account`),
   then the signed-out state and the local copies' removal.
+
+The administrator's website download reads their [Telegram](telegram.md)
+settings separately, keeping the strict released account response unchanged.
+Role removal cascades to codes, destinations and jobs. Account deletion
+also clears first-play markers and pending notifications naming that sender.
+The existing audit retention applies. Remote copies are outside Central.

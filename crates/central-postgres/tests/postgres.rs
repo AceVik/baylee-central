@@ -261,7 +261,7 @@ async fn verify_migrations(operator: &sea_orm::DatabaseConnection) {
             "SELECT count(*)::bigint AS value FROM seaql_migrations"
         )
         .await,
-        83
+        84
     );
 
     history_as_sea_orm_left_it(operator).await;
@@ -397,6 +397,7 @@ async fn history_as_sea_orm_left_it(operator: &sea_orm::DatabaseConnection) {
     // The history has the shape sea-orm-migration 2.0.4 gave it, so a database
     // that crate migrated is read by this runner as it was written.
     assert_seaql_table_shape(operator).await;
+    undo_telegram(operator).await;
     undo_page_sign_in(operator).await;
     revert_to_pre_presence(operator).await;
     central_migration::apply(operator).await.unwrap();
@@ -415,6 +416,15 @@ async fn undo_page_sign_in(operator: &sea_orm::DatabaseConnection) {
         )
         .await
         .unwrap();
+}
+
+async fn undo_telegram(operator: &sea_orm::DatabaseConnection) {
+    operator.execute_unprepared(
+        "DROP FUNCTION central_identity.telegram_event() CASCADE;
+         DROP VIEW central_identity.telegram_enabled;
+         DROP TABLE central_identity.telegram_jobs, central_identity.telegram_codes,
+            central_identity.telegram_targets, central_identity.telegram_first, central_identity.telegram_state"
+    ).await.unwrap();
 }
 
 async fn revert_to_pre_presence(operator: &sea_orm::DatabaseConnection) {
@@ -531,7 +541,7 @@ async fn assert_reapplied_suffix(operator: &sea_orm::DatabaseConnection) {
             "SELECT count(*)::bigint AS value FROM public.seaql_migrations"
         )
         .await,
-        83
+        84
     );
     assert_eq!(
         scalar(

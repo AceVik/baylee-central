@@ -22,6 +22,7 @@ mod production;
 mod push;
 mod reports_import;
 mod restore;
+mod telegram;
 
 /// Every mode, in the order the usage names them; `--modes` prints them.
 const MODES: [&str; 26] = [

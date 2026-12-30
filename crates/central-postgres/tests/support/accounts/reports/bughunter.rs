@@ -47,6 +47,7 @@ pub(super) async fn run(
     let bridge = store.official_filer().await.unwrap();
     let early = bug(sid, 1);
     check_attribution(store, &native, registered, &bridge, &early).await;
+    notices(store, db, &bridge, owner.account, sid).await;
 
     sql(
         db,
@@ -217,6 +218,13 @@ async fn reject_ai(
         vec![account.into()],
     )
     .await;
+    let mut automated = bug(sid, 5);
+    automated.human = automated.bughunter.take();
+    automated.kind = ReportKind::Feedback;
+    assert_eq!(
+        store.file_report(bridge, &automated).await,
+        Err(Error::Rejected)
+    );
     assert_eq!(
         store.file_report(bridge, &bug(sid, 4)).await,
         Err(Error::Rejected)
@@ -227,4 +235,49 @@ async fn reject_ai(
         vec![account.into()],
     )
     .await;
+}
+
+async fn notices(
+    store: &AccountStore,
+    db: &DatabaseConnection,
+    bridge: &Filer,
+    account: [u8; 16],
+    sid: [u8; 16],
+) {
+    use super::super::telegram;
+    telegram::enable(store, db, account).await;
+    let mut human = bug(sid, 9);
+    human.kind = ReportKind::Feedback;
+    human.human = human.bughunter.take();
+    let mut anonymous = human.clone();
+    anonymous.human = None;
+    let id = store.file_report(bridge, &anonymous).await.unwrap();
+    assert!(store.claim_telegram().await.unwrap().is_none());
+    let attributed = store.file_report(bridge, &human).await.unwrap();
+    let batch = store.claim_telegram().await.unwrap().unwrap();
+    assert!(batch.text.contains("Feedback") && batch.text.contains("/account/admin/feedback"));
+    assert!(!batch.text.contains(&human.text));
+    let mut crash = intake(ReportKind::Crash, "Synthetic crash", &gzip(2, 10), None);
+    crash.human = human.human;
+    let one = store.file_report(bridge, &crash).await.unwrap();
+    let two = store.file_report(bridge, &crash).await.unwrap();
+    assert_eq!(
+        count(
+            db,
+            "SELECT count(*) AS n FROM central_identity.telegram_jobs
+        WHERE event=8 AND amount=2 AND due>clock_timestamp()+interval '59 minutes'",
+            vec![]
+        )
+        .await,
+        1
+    );
+    for report in [id, attributed, one, two] {
+        sql(
+            db,
+            "DELETE FROM central_identity.reports WHERE id=$1",
+            vec![Uuid::from_bytes(report).into()],
+        )
+        .await;
+    }
+    telegram::disable(store, db, account).await;
 }

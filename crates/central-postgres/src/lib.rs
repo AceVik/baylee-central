@@ -14,6 +14,7 @@ pub mod cards_import;
 mod connection;
 mod legacy;
 pub use accounts::mcp_oauth;
+pub use accounts::telegram;
 mod pending;
 pub use accounts::ai::operator::{
     AiApplied, AiPlan, AiPlayerPlan, AiSettingsPlan, LeagueDeckPlan, PlanFault, PlayerApplied,

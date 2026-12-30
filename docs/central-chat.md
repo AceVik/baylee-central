@@ -258,3 +258,8 @@ is performed by these changes.
 PWA installation, opt-in notifications, granular profile switches and administrative
 notification categories are described in [notifications](notifications.md). Chat
 keys and plaintext never enter the PWA cache or push payloads.
+
+The optional [administrator Telegram alert](telegram.md) uses the delivery
+rows actually returned to a recipient device. It ignores the look-ahead
+row and a cursor supplied by the device. Fetching ciphertext is the only
+signal available here. Central learns no read receipt or window focus.

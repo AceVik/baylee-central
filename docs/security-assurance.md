@@ -10400,3 +10400,28 @@ is gone after the sweep and with the account. A code approved before a sign-out 
 nothing after it. The words that the website alone has are refused as before.
 
 These passes are by the implementing agent and are not an independent audit.
+
+## Telegram notifications for administrators
+
+1. Design. The credential is part of every provider URL. Other secrets
+   include a ten-minute capability and the association between administrator
+   and chat. The trust boundaries are the browser session, a private
+   Telegram conversation or channel, verified human seats at the official
+   gateway and the external provider. The [operator guide](telegram.md)
+   records where Central lacks a read receipt, a complete play history
+   or a way to resolve an ambiguous provider acknowledgement.
+2. Implementation. The sender reuses the pinned outbound client and
+   refuses to construct a path with the log facade enabled. It accepts
+   only typed, bounded replies. The service validates destination class
+   and administrator rights. Role references cascade and changes recheck
+   the session under the administrators' locks. Claim and acknowledgement
+   transactions surround the network call. The queue reads names at send
+   time and carries no message body or report text.
+3. Adversarial checks. The loopback Bot API tests cover misleading errors,
+   wrong chat ids, a blocked bot, public and forwarding channels, a 429,
+   overlong replies and diagnostics. The store fixture covers concurrent
+   redemption, stale codes, the wrong kind of chat, role removal, a restart,
+   an expired lease, global delay, the two-minute inbox threshold, repeated
+   sessions and heartbeats, human seat verification, AI refusal and crash
+   grouping. The website source has its own hostile loopback reply test.
+   These are engineering checks. Independent review remains outstanding.

@@ -299,6 +299,12 @@ impl AccountStore {
         let record = report.record.as_ref();
         let tx = self.db.begin().await.map_err(|_| Error::Unavailable)?;
         filer.again(&tx).await?;
+        if let Some(seat) = report.human {
+            if filer.kind != FilerKind::Official {
+                return Err(Error::Rejected);
+            }
+            bughunter::submission(&tx, uuid(filer.id), seat).await?;
+        }
         let submission = if let Some(credit) = report.bughunter {
             if filer.kind != FilerKind::Official {
                 return Err(Error::Rejected);
@@ -353,6 +359,9 @@ impl AccountStore {
         let id: Uuid = row.try_get("", "id").map_err(|_| Error::Unavailable)?;
         if let Some(credit) = report.bughunter {
             bughunter::record(&tx, id, credit).await?;
+        }
+        if report.human.is_some() || report.bughunter.is_some() {
+            super::telegram::report(&tx, report).await?;
         }
         let by_token = (filer.kind == FilerKind::Token).then(|| Actor {
             id: uuid(filer.id),
