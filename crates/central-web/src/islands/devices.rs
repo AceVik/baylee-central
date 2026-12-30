@@ -6,7 +6,7 @@
 //! nobody sees it.
 use super::{
     account::{Problem, problem_text},
-    central::call,
+    central::{Failure, call},
     chat::glyph,
 };
 use crate::words::{self, Lang};
@@ -27,8 +27,8 @@ fn system(lang: Lang, platform: DevicePlatform) -> &'static str {
     }
 }
 
-/// The account's devices, or none where Central does not answer with them.
-async fn read() -> Option<Vec<DeviceInfo>> {
+/// The account's devices, the newest first.
+async fn read() -> Result<Vec<DeviceInfo>, Failure> {
     match call(&Request::Owner {
         request: OwnerRequest::Devices {},
     })
@@ -36,18 +36,21 @@ async fn read() -> Option<Vec<DeviceInfo>> {
     {
         Ok(Response::Owner {
             answer: OwnerAnswer::Devices { devices },
-        }) => Some(devices),
-        _ => None,
+        }) => Ok(devices),
+        Ok(_) => Err(Failure::Malformed),
+        Err(failure) => Err(failure),
     }
 }
 
 /// The export's file with the devices under `sign_in_devices`: Central's own answer
-/// leaves them out for the released clients that decode it strictly. The file as it was
-/// when they cannot be read.
+/// leaves them out for the released clients that decode it strictly. A Central from before
+/// the devices refuses the question and has none to name; any other failure leaves no file,
+/// so that none is saved that lacks them unsaid.
 pub async fn exported(file: String) -> Option<String> {
     match read().await {
-        Some(devices) => merged(&file, &devices),
-        None => Some(file),
+        Ok(devices) => merged(&file, &devices),
+        Err(Failure::Rejected) => Some(file),
+        Err(_) => None,
     }
 }
 
@@ -94,7 +97,7 @@ pub fn section(lang: Lang) -> AnyView {
     let notice = RwSignal::new(None::<&'static str>);
     let load = move || {
         leptos::task::spawn_local(async move {
-            if let Some(devices) = read().await {
+            if let Ok(devices) = read().await {
                 found.set(Some(devices));
             }
         });
