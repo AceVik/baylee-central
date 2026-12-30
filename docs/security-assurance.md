@@ -10426,8 +10426,8 @@ listener for the list, and the database. Invariants:
 7. The one native session stays one.
 
 Safe Rust only and no new cryptography: Ed25519 and the sealing are the ones the service
-already has. `ed25519-dalek`, which it had, signs in the client library's tests, too. SQL is
-parameterised. Locks come in the one order (account, its sessions, its devices). Keys,
+already has. The client library's tests sign with `ring`, an implementation of its own, so two
+have to agree. SQL is parameterised. Locks come in the one order (account, its sessions, its devices). Keys,
 halves and nonces are types or bytes that no message prints; the half is wiped when dropped.
 
 **Pass 2, the attacker's view.** The finished tree read and tried as an attacker:

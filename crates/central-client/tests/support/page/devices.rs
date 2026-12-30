@@ -16,7 +16,7 @@ use central_client::{
     device::{AddedDevice, DeviceRecord, sign_in},
 };
 use central_crypto::device::DeviceHalf;
-use ed25519_dalek::{Signer, SigningKey};
+use ring::signature::{Ed25519KeyPair, KeyPair};
 use zeroize::Zeroizing;
 
 /// A device, with its secret released: the signing key and a record that opens with
@@ -25,7 +25,7 @@ struct Device {
     id: [u8; 16],
     identity: Identity,
     origin: String,
-    key: SigningKey,
+    key: Ed25519KeyPair,
     /// The master key under the half; `baylee-quick` seals it, here it only needs one.
     kept: Zeroizing<[u8; 32]>,
 }
@@ -51,7 +51,7 @@ impl DeviceRecord for Device {
 }
 
 impl Device {
-    /// The message as the paper has it, written out: context, length and origin,
+    /// The message as `docs/device-sign-in.md` has it, written out: context, length and origin,
     /// account, device, nonce.
     fn signs(
         &self,
@@ -66,13 +66,17 @@ impl Device {
         message.extend(account);
         message.extend(device);
         message.extend(nonce);
-        self.key.sign(&message).to_bytes()
+        self.key.sign(&message).as_ref().try_into().unwrap()
     }
 }
 
 /// A key from operating-system randomness, as the device's secret gives one.
-fn key() -> SigningKey {
-    SigningKey::from_bytes(DeviceHalf::generate().unwrap().as_bytes())
+fn key() -> Ed25519KeyPair {
+    Ed25519KeyPair::from_seed_unchecked(DeviceHalf::generate().unwrap().as_bytes()).unwrap()
+}
+
+fn public(key: &Ed25519KeyPair) -> [u8; 32] {
+    key.public_key().as_ref().try_into().unwrap()
 }
 
 /// Add this device to the account of `session`, whose password was just proven.
@@ -83,12 +87,7 @@ fn added(http: &Http, session: &Session, label: &str) -> Device {
         identity,
         half,
     } = session
-        .enrol_device(
-            http,
-            &key.verifying_key().to_bytes(),
-            label,
-            DevicePlatform::Macos,
-        )
+        .enrol_device(http, &public(&key), label, DevicePlatform::Macos)
         .unwrap()
         .expect("the password was just proven");
     Device {
@@ -337,12 +336,7 @@ fn what_the_key_never_opens(f: &Fixture<'_>) {
     );
     assert!(
         session
-            .enrol_device(
-                f.http,
-                &key().verifying_key().to_bytes(),
-                "Another",
-                DevicePlatform::Other,
-            )
+            .enrol_device(f.http, &public(&key()), "Another", DevicePlatform::Other,)
             .unwrap()
             .is_none(),
         "a device adds no device"
@@ -426,13 +420,10 @@ fn one_too_many(f: &Fixture<'_>) {
             .enrol_device(f.http, public_key, "Another", DevicePlatform::Windows)
             .err()
     };
-    assert_eq!(
-        another(&key().verifying_key().to_bytes()),
-        Some(Error::Conflict)
-    );
+    assert_eq!(another(&public(&key())), Some(Error::Conflict));
     // The same key again is the same device, whose answer may have been lost.
     let last = last.unwrap();
-    assert_eq!(another(&last.key.verifying_key().to_bytes()), None);
+    assert_eq!(another(&public(&last.key)), None);
     assert_eq!(person.native.devices(f.http).unwrap().len(), PER_ACCOUNT);
     // A key anybody can sign for is none.
     let mut weak = [0; 32];
@@ -448,7 +439,7 @@ fn each_listener_its_own(f: &Fixture<'_>) {
     let person = f.person("device-listeners", "198.51.100.129");
     let device = added(f.http, &person.native, "One");
     let page = f.signed_in(&person);
-    let (public_key, given) = (key().verifying_key().to_bytes(), nonce(f.http, device.id));
+    let (public_key, given) = (public(&key()), nonce(f.http, device.id));
     for request in [
         Request::DeviceEnroll {
             public_key: public_key.to_vec(),
