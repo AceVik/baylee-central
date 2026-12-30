@@ -3,8 +3,10 @@
 Keep vulnerability reports private. Please leave sensitive details out of
 public issues, discussions and pull requests.
 
-For a private report, describe the affected component, the behaviour you
-expected, what happened and how to reproduce it with synthetic data.
+Report privately on GitHub: [Report a
+vulnerability](https://github.com/AceVik/baylee-central/security/advisories/new).
+Describe the affected component, the behaviour you expected, what happened
+and how to reproduce it with synthetic data.
 Omit credentials, session tokens, recovery codes and private replays.
 
 ## Review and release
