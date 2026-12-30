@@ -8,7 +8,8 @@
 //! deletes the codes of a browser's sign-in at a gateway, and renews and ends
 //! the play sessions that come of them. It adds, seals once and deletes the
 //! codes of the page's sign-in, adds and deletes the tickets of its sockets, and
-//! notes which ranked tickets the page has. It
+//! notes which ranked tickets the page has. It adds and deletes the devices that sign in
+//! with a key of their own and may set only when one last did. It
 //! files reports and their parts once, triages a report by column and
 //! deletes reports; it never changes a report's words, a part or its history.
 //! It stores report tokens with the rights they keep, and may set only when
@@ -62,6 +63,7 @@ const REQUIRED_GRANTS: &str = "WITH required(name, privileges, updatable) AS (VA
              ('page_codes', ARRAY['SELECT','INSERT','DELETE'], ARRAY['sealed','session_digest']),
              ('socket_tickets', ARRAY['SELECT','INSERT','DELETE'], NULL),
              ('ranked_page_tickets', ARRAY['SELECT','INSERT','DELETE'], NULL),
+             ('sign_in_devices', ARRAY['SELECT','INSERT','DELETE'], ARRAY['last_used_at']),
              ('play_codes', ARRAY['SELECT','INSERT','DELETE'], NULL),
              ('play_sessions', ARRAY['SELECT','INSERT','DELETE'], ARRAY['expires_at','website_session']),
              ('social_contacts', ARRAY['SELECT','INSERT','UPDATE','DELETE'], NULL),

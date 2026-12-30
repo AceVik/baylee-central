@@ -131,7 +131,7 @@ the salt `baylee-central/page-half/v1` and the wrappers' common context as info.
 Central draws those bytes for one page session, keeps them in the session's row
 sealed as below, and gives them to that session while it lives. The browser
 holds the wrapper, sealed once more under a key that scripts can use and not
-read. No call gives out the master key's own bytes. `ClientPairing` can be put
+read. `ClientPairing` can be put
 into bytes and taken up again, for the time the browser is at the website: its
 private key and its verifier.
 
@@ -144,11 +144,40 @@ private key and its verifier.
   client wraps one local chat vault's data key under it, so that vault
   opens without the password. Never stored, never sent, wiped on drop.
 
+A fourth wrapper is not this repository's: the client's, for a device that signs in
+[with a key of its own](#a-devices-key). It is the one use for which the master key's own
+bytes leave this crate, lent to the client by `MasterKey::lend_to_device` and taken back by
+`from_device`; no other call gives them out, and in a browser build there is no such call.
+
 Known-answer tests pin both for two vectors computed apart from the crate
 (`tests/derived-vectors.py`: RFC 5869 over Python's standard-library HMAC,
 itself checked against RFC 5869's test case 1). A test also holds that every
 input (key, issuer, account, epoch, scope) moves every output and that no two
 purposes share a value; `Debug` prints neither.
+
+## A device's key
+
+`central_crypto::device`, since 30.12.2026 ([the contract](device-sign-in.md)). The device
+keeps 32 random bytes `S`, released by its system. The client (`baylee-quick`) derives from
+them, by HKDF-SHA-256, an Ed25519 signing key and, with 32 random bytes `H` of Central's as
+the salt, the key under which it wraps the master key with XChaCha20-Poly1305. This crate has
+the server's side of the first and the bytes of the second:
+
+- **The message**: `baylee/quick/login/v1\0`, the length of Central's origin (two bytes, big
+  endian) and the origin, the account, the device and Central's nonce (16, 16 and 32 bytes).
+  Every part but the origin has one length and the origin's is said, so no two sign-ins share
+  a message; the context keeps it apart from anything else a key could sign.
+- **The check**: `verify_strict` of `ed25519-dalek`, so one signature has one form. A public key
+  is taken once, when the device is added: it must be a point in its canonical encoding and
+  not of small order. Without a device the same check runs against a key of RFC 8032's test
+  vectors and the answer is no.
+- **The half** `H`: `DeviceHalf`, from the operating system. The service seals it under
+  `baylee-central/device-half/v1` with the account, the epoch and the public key as
+  associated data. It says nothing of `S` or of the master key.
+
+Tests pin the client's own two vectors (origin, nonce, public key, signature, and the message's
+bytes), and hold that each part of the message, each byte of the signature and each point of
+small order is refused.
 
 ## Sealed settings
 

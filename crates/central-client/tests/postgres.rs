@@ -146,6 +146,14 @@ fn page_sign_in() {
     support::page::run();
 }
 
+/// Signing in with a device's own key over the same three listeners
+/// (`support/page/devices.rs`).
+#[test]
+#[ignore = "requires the owned PostgreSQL fixture from `cargo xtask postgres`"]
+fn device_sign_in() {
+    support::page::devices();
+}
+
 /// The service behind the fixture's two listeners, with the keys as a
 /// restart restores them.
 fn serving(

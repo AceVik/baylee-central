@@ -10,6 +10,7 @@ pub mod assistant;
 pub mod awards;
 pub mod challenges;
 pub mod chat;
+pub mod device;
 pub mod email;
 mod endpoint;
 pub mod export;

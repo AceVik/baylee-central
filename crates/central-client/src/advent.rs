@@ -122,6 +122,19 @@ impl Session {
         transport: &impl Transport,
         request: api::Request,
     ) -> Result<api::Response, Error> {
+        self.try_advent(transport, request)?.ok_or(Error::Rejected)
+    }
+
+    /// As [`Self::advent`], returning `None` if an administrator needs to
+    /// prove the password before watching someone else's match.
+    ///
+    /// # Errors
+    /// As [`Self::advent`].
+    pub fn try_advent(
+        &self,
+        transport: &impl Transport,
+        request: api::Request,
+    ) -> Result<Option<api::Response>, Error> {
         self.same_endpoint(transport)?;
         let wire = Request::Advent { request };
         let reply = transport.exchange(&wire, Some((&self.token).into()))?;
@@ -129,8 +142,9 @@ impl Session {
             (Request::Advent { request }, Response::Advent { response })
                 if answers(&request, &response) =>
             {
-                Ok(response)
+                Ok(Some(response))
             }
+            (_, Response::ProveAgain {}) => Ok(None),
             _ => Err(Error::Rejected),
         }
     }

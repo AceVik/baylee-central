@@ -579,7 +579,7 @@ fn loses_the_right(desk: &Desk<'_>) {
     desk.session.check_active(desk.http).unwrap();
 }
 
-fn every_game() -> GameFilter {
+pub(super) fn every_game() -> GameFilter {
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap()

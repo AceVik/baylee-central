@@ -4,7 +4,9 @@
 //! queries name their columns and never read a credential, a wrapper or a
 //! document.
 use super::tokens::{LIVE_TOKEN, STATE, TOKEN_COLUMNS, metadata, state, token_info};
-use super::{AccountStore, Error, Session, Token, live::Concerns, statement, username, uuid};
+use super::{
+    AccountStore, Error, Session, Token, live::Concerns, proof::fresh, statement, username, uuid,
+};
 use central_api::admin::client::{Change, SignIn};
 use central_api::admin::{
     ACCOUNT_LIST, AccountQuery, AccountState, AdminAccount, AdminGateway, AuditEvent, NamedAccount,
@@ -218,12 +220,20 @@ impl<'a> From<AdminSession<'a>> for Session<'a> {
     }
 }
 
-/// The live session `$1` of the kind `$2` of an administrator, as a condition on
-/// `accounts a` joined to `sessions s`.
-pub(super) const ADMIN_SESSION: &str = "s.digest = $1 AND s.kind = $2
+/// Every administrator read and change, including the spectator view, needs a
+/// password session. The caller can still ask for a more recent proof.
+pub(super) fn admin_session() -> &'static str {
+    static CONDITION: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
+        format!(
+            "s.digest = $1 AND s.kind = $2 AND {}
     AND s.expires_at > pg_catalog.clock_timestamp() AND a.credential IS NOT NULL
     AND EXISTS (SELECT 1 FROM central_identity.account_roles r
-        WHERE r.account_id = a.id AND r.role = 'admin')";
+        WHERE r.account_id = a.id AND r.role = 'admin')",
+            super::proof::BY_PASSWORD
+        )
+    });
+    &CONDITION
+}
 
 pub(super) fn id(row: &QueryResult, column: &str) -> Result<[u8; 16], Error> {
     let id: Uuid = row.try_get("", column).map_err(|_| Error::Unavailable)?;
@@ -445,6 +455,31 @@ fn admin_gateway(row: &QueryResult) -> Result<AdminGateway, Error> {
 }
 
 impl AccountStore {
+    /// Does a device's session have an administrator role to unlock? For a
+    /// spectator read, never ask a player at their own table. A missing game
+    /// answers as any other table would. This grants no access.
+    ///
+    /// # Errors
+    /// Storage failure.
+    pub async fn admin_prompt(
+        &self,
+        session: Session<'_>,
+        watching: Option<[u8; 16]>,
+    ) -> Result<bool, Error> {
+        if watching.is_some() && !self.ranked_players_shown {
+            return Ok(false);
+        }
+        self.db.query_one_raw(statement(
+            "SELECT 1 FROM central_identity.sessions s
+             JOIN central_identity.account_roles r ON r.account_id = s.account_id AND r.role = 'admin'
+             WHERE s.digest = $1 AND s.kind = $2 AND s.expires_at > pg_catalog.clock_timestamp()
+             AND ($3::uuid IS NULL OR NOT EXISTS (
+                 SELECT 1 FROM central_identity.ranked_matches m
+                 WHERE m.id = $3 AND s.account_id IN (m.account_a, m.account_b)))",
+            vec![session.digest().to_vec().into(), session.kind().into(), watching.map(uuid).into()],
+        )).await.map(|row| row.is_some()).map_err(|_| Error::Unavailable)
+    }
+
     /// The administrator behind the game client's session `client`, with whether its
     /// password sign-in is less than 30 minutes old.
     ///
@@ -465,10 +500,12 @@ impl AccountStore {
         let row = db
             .query_one_raw(statement(
                 &format!(
-                    "SELECT a.id, COALESCE(s.proven_at, s.created_at) > pg_catalog.clock_timestamp() - interval '30 minutes' AS fresh
+                    "SELECT a.id, {} AS fresh
                      FROM central_identity.accounts a JOIN central_identity.sessions s
                      ON s.account_id = a.id AND s.credential_revision = a.credential_revision
-                     WHERE {ADMIN_SESSION}"
+                     WHERE {}",
+                    fresh(30),
+                    admin_session()
                 ),
                 vec![session.digest().to_vec().into(), session.kind().into()],
             ))
@@ -1012,7 +1049,8 @@ impl AccountStore {
     }
 
     /// End every session of `account`: the client's with its tokens at gateways, the
-    /// website's, and those at gateways that a browser plays at. Its password stays.
+    /// website's, and those at gateways that a browser plays at, and remove the devices
+    /// that sign in with a key of their own. Its password stays, and is what it needs next.
     ///
     /// # Errors
     /// `Rejected` without an administrator, for another administrator's account without a
@@ -1049,7 +1087,8 @@ impl AccountStore {
             .map_err(|_| Error::Unavailable)?
             .rows_affected();
         let codes = super::page::forget_codes(&tx, account).await?;
-        if plays + sessions + codes > 0 {
+        let devices = super::devices::forget(&tx, account).await?;
+        if plays + sessions + codes + devices > 0 {
             audit(&tx, Some(actor), Action::SignedOut, account).await?;
         }
         tx.commit().await.map_err(|_| Error::Unavailable)
@@ -1457,6 +1496,9 @@ pub struct Swept {
     /// Sessions of Baylee's own page that ran out (`docs/page-sign-in.md`), and
     /// with them its codes and tickets past their end.
     pub pages: u64,
+    /// Devices that sign in no more (`docs/device-sign-in.md`): unused for 90 days, or
+    /// older than their account's password.
+    pub devices: u64,
 }
 
 /// Delete audit events older than [`AUDIT_YEARS`], the digests of expired
@@ -1536,9 +1578,10 @@ pub async fn sweep_with(db: &DatabaseConnection, counting: Counting) -> Result<S
     super::bars::sweep(&tx).await?;
     let activity = super::stats::sweep(&tx, counting.activity).await?;
     let countries = super::countries::sweep(&tx).await?;
-    // These two last: they hold the gateways' revocation streams until the commit.
+    // These three last: they hold the gateways' revocation streams until the commit.
     let pages = super::page::sweep(&tx).await?;
     let plays = super::web_play::sweep(&tx).await?;
+    let devices = super::devices::sweep(&tx).await?;
     tx.commit().await.map_err(|_| Error::Unavailable)?;
     Ok(Swept {
         events,
@@ -1553,5 +1596,6 @@ pub async fn sweep_with(db: &DatabaseConnection, counting: Counting) -> Result<S
         countries,
         plays,
         pages,
+        devices,
     })
 }

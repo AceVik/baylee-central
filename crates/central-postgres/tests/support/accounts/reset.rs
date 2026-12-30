@@ -79,14 +79,14 @@ async fn state(operator: &DatabaseConnection, identity: Identity) -> State {
 /// A new password's record, and a master key's wrapper, document and
 /// recovery wrapper, for `identity` (whose epoch may be the next one).
 /// The password is the one `login` signs in with.
-struct Vault {
+pub(super) struct Vault {
     record: Vec<u8>,
     wrapped: Vec<u8>,
-    document: Vec<u8>,
-    recovery: Vec<u8>,
+    pub(super) document: Vec<u8>,
+    pub(super) recovery: Vec<u8>,
 }
 
-fn vault(keys: &ServerKeys, identity: Identity) -> Vault {
+pub(super) fn vault(keys: &ServerKeys, identity: Identity) -> Vault {
     let context = context(identity);
     let (enrollment, request) =
         Enrollment::start("synthetic strong password".into(), context).unwrap();
@@ -599,6 +599,7 @@ async fn ended(
             countries: 0,
             plays: 0,
             pages: 0,
+            devices: 0,
         })
     );
     assert!(!state(operator, moved).await.code);

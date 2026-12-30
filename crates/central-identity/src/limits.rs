@@ -267,6 +267,10 @@ fn class(request: &Request) -> Class {
         Request::Discover { .. }
             | Request::LoginStart { .. }
             | Request::LoginFinish { .. }
+            // A device's sign-in is one, and the table of its nonces is sized
+            // by this budget (`device::NONCES`).
+            | Request::DeviceChallenge { .. }
+            | Request::DeviceLogin { .. }
             // A runner's exchange comes without a bearer, as a sign-in;
             // its account's own budget is `runner_fits`.
             | Request::AiRunnerSession { .. }
@@ -1287,6 +1291,27 @@ mod tests {
             game: [0; 16],
         };
         assert!(matches!(class(&act), Class::Control));
+        // A device's sign-in spends what a password's does, whatever bearer comes
+        // with it, and adding one spends a session's own.
+        for request in [
+            Request::DeviceChallenge { device: [1; 16] },
+            Request::DeviceLogin {
+                device: [1; 16],
+                nonce: vec![],
+                signature: vec![],
+            },
+        ] {
+            assert!(matches!(class(&request), Class::Public));
+            assert!(matches!(tells(&request), Tells::Nothing));
+        }
+        assert!(matches!(
+            class(&Request::DeviceEnroll {
+                public_key: vec![],
+                label: "A phone".into(),
+                platform: central_api::device::DevicePlatform::Android,
+            }),
+            Class::Data
+        ));
         let now = Instant::now();
         let mut limits = Limits::default();
         let token = Token::generate().unwrap();

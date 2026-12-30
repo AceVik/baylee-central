@@ -1137,6 +1137,42 @@ DELETE FROM central_identity.sessions WHERE kind = 'page';
 **Before going back to a release without migration 000084's kind, do the same:** an
 older service reads the table of sessions and does not know the kind `page`.
 
+## A device's key
+
+A person's device can sign in with a key of its own ([the contract](device-sign-in.md)).
+There is nothing to configure: the requests are served as soon as the release runs, and a
+client that does not know them never sends them.
+
+1. Publish the privacy notice that names it ([what it gains](web-accounts.md)); the owner
+   approves that text first. Until then no client that offers it is released.
+2. Deploy as usual: migration 000087, `ops/grants.sql`, the service and the website.
+3. Add `central_identity.sign_in_devices` to the tables whose rows `baylee-backup` leaves
+   out (`skip_data` of its configuration), beside `sessions`. With them in a backup, a
+   restore would bring back a device its owner had removed since. Without them every device
+   asks for the password once after a restore.
+
+**Going back** to a release without migration 000087 needs no step for what asks for the
+password: it finds the proof of a device's session in 1970, so such a session proves nothing
+there either. That release cannot renew it, and it ends within its thirty minutes. A client keeps its record there and asks for the
+password; the device signs in again with the next release that knows it.
+While that release serves, no page lists the devices, and an administrator's sign-out of an
+account ends its sessions and leaves its devices. A device that must not sign in again with
+the next release is removed by a new password or a reset, or by deleting the account's rows
+as below. In those thirty minutes the older release lets a device's session change the e-mail
+address that waits or is confirmed, as it lets every session. Once it serves, this ends
+those sessions at once, and it makes no new ones:
+
+```sql
+DELETE FROM central_identity.sessions WHERE device IS NOT NULL;
+```
+
+**To end all of them at once** (as the migrator), for instance after the server's secrets
+were replaced, which the sealed halves do not survive:
+
+```sql
+DELETE FROM central_identity.sign_in_devices;
+```
+
 ## AI players
 
 AI players ([AI players](ai-players.md)) are accounts with no password that
@@ -3142,10 +3178,11 @@ parchment story and photo viewer.
 
 A sign-in issues a session for 30 minutes. A live session renews
 (`RenewSession`, on both listeners) to 30 minutes from the renewal, but never
-past 12 hours after the password sign-in that issued it (`created_at`; migration 000008). A
+past 12 hours after the sign-in that issued it, by the password or by a
+[device's key](#a-devices-key) (`created_at`; migration 000008). A
 renewal changes nothing in the bearer, whose `exp` is that cap, and nothing at a gateway. The game
 client renews every ten minutes while it runs, the website while a page is open and in view; after
-the 12 hours the password is needed again. An expired, replaced or revoked
+the 12 hours a new sign-in is needed. An expired, replaced or revoked
 session renews nothing, and a renewal needs no accepted terms. The browser
 cookie lives the 12 hours of the cap: an expired session's cookie finds no
 session, so a renewal never sets the cookie again.

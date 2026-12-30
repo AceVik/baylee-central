@@ -65,6 +65,9 @@ sign-in over both real listeners.
 ([its contract](page-sign-in.md)): the store's, and the client library's over the real
 listeners.
 
+`cargo xtask postgres --devices-only` runs both halves of the sign-in with a device's own
+key ([its contract](device-sign-in.md)), the store's and the client library's.
+
 `cargo xtask postgres --ai-only` runs the AI players alone
 ([ai-players.md](ai-players.md)): their life, runner tokens, the operator's
 plans, decks and the draw, ratings set by hand and the carousel. The full

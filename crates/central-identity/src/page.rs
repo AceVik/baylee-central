@@ -180,6 +180,9 @@ pub fn page_operation(request: &Request) -> bool {
         | Request::PairClaim { .. }
         | Request::PairPoll { .. }
         | Request::PairRedeem { .. }
+        | Request::DeviceEnroll { .. }
+        | Request::DeviceChallenge { .. }
+        | Request::DeviceLogin { .. }
         | Request::RegisterGateway { .. }
         | Request::SetGatewayAdmins { .. }
         // the page asks for a ticket instead: no Tower bearer reaches it

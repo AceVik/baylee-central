@@ -1,6 +1,7 @@
 use super::tokens::LIVE_TOKEN;
 use super::{
-    AccountStore, Error, NOT_DISABLED, Token, any_origin, number, origins, statement, uuid,
+    AccountStore, Error, NOT_DISABLED, Token, any_origin, number, origins, proof::BY_PASSWORD,
+    statement, uuid,
 };
 use central_api::{
     gateway::{
@@ -49,8 +50,12 @@ async fn lock_owner(tx: &DatabaseTransaction, session: &Token) -> Result<Uuid, E
     let owner = super::objects::locked_owner(tx, session.into(), false).await?;
     let row = tx
         .query_one_raw(statement(
-            "SELECT restored FROM central_identity.accounts WHERE id=$1",
-            vec![owner.into()],
+            &format!(
+                "SELECT a.restored FROM central_identity.accounts a
+                JOIN central_identity.sessions s ON s.account_id = a.id
+                WHERE a.id = $1 AND s.digest = $2 AND s.kind = 'native' AND {BY_PASSWORD}"
+            ),
+            vec![owner.into(), session.digest().to_vec().into()],
         ))
         .await
         .map_err(|_| Error::Unavailable)?

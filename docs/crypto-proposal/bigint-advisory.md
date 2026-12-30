@@ -724,3 +724,24 @@ The whole-crate SHA-256 of both together, computed by the separate implementatio
 reproduces `877a4d09…` and `adc88e22…` on the two sides, is
 `356be03598032f8cd4f0c936ab1d896e37d32e8744d05898320f6c4e441d33d3`. This is the
 implementing agent's review, not an independent audit.
+
+## A device's own key, 30 December 2026
+
+`crates/central-crypto` gained one module, `src/device.rs`, one line in `lib.rs` that names it,
+and two changed lines of a comment in `vault.rs`
+([what it does](../crypto-protocol.md#a-devices-key)). `Cargo.toml` and every other file of
+the crate are as they were.
+
+- *What it calls.* `VerifyingKey::from_bytes`, `is_weak` and `verify_strict` of `ed25519-dalek`
+  3.0.0, a direct dependency since the chat, whose arithmetic is `curve25519-dalek` 5.1.1's;
+  `getrandom::fill`; and the crate's own `MasterKey`. Its tests sign with the same crate.
+- *What it does not touch.* `opaque::Suite`, its Ristretto group, the OPRF, the key exchange and
+  the 4.1.4 generation behind them. It names no item of `elliptic-curve` or `crypto-bigint`, and
+  what it calls has no path to them.
+- *The graph.* No package, version, feature or edge is new in it, and the check is unchanged and
+  passes. The client library's tests sign with `ring`, which was in the graph for TLS, so that
+  the callers of `ed25519-dalek` stay the two that are pinned.
+
+The whole-crate SHA-256, computed by a separate implementation that reproduces `356be035…` before
+the change, is `752f155fe1e1f4516a138cab314cd8d81ef00b38dba7c9db1d7aab2fe438551f`. This is
+the implementing agent's review, not an independent audit.

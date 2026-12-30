@@ -4,7 +4,11 @@
 //! account through a live browser session of the current credential; a
 //! native bearer is no browser session here. Only digests of tokens are
 //! read or written.
-use super::{AccountStore, Error, Session, SessionOf, Token, statement};
+use super::{
+    AccountStore, Error, Session, SessionOf, Token,
+    proof::{BEGAN, PROVEN, fresh},
+    statement,
+};
 use central_api::{
     gateway::{GatewayActivity, GatewayMetadata, GatewayState, validate_origin},
     is_official_origin,
@@ -95,11 +99,12 @@ pub(super) async fn owner(
     let row = db
         .query_one_raw(statement(
             &format!(
-                "SELECT a.id, COALESCE(s.proven_at, s.created_at) > pg_catalog.clock_timestamp() - interval '30 minutes' AS fresh
+                "SELECT a.id, {} AS fresh
                  FROM central_identity.accounts a JOIN central_identity.sessions s
                  ON s.account_id = a.id AND s.credential_revision = a.credential_revision
                  WHERE s.digest = $1 AND s.kind = $2 AND a.credential IS NOT NULL
                  AND s.expires_at > pg_catalog.clock_timestamp(){}",
+                fresh(30),
                 if lock { " FOR UPDATE OF a" } else { "" }
             ),
             vec![session.digest().to_vec().into(), session.kind().into()],
@@ -127,8 +132,8 @@ impl AccountStore {
         let (account, _) = owner(&tx, session, false).await?;
         let rows = tx
             .query_all_raw(statement(
-                "SELECT s.kind, s.digest = $2 AS current,
-                     floor(extract(epoch FROM COALESCE(s.proven_at, s.created_at)))::bigint AS signed_in_at,
+                &format!("SELECT s.kind, s.digest = $2 AS current,
+                     floor(extract(epoch FROM {BEGAN}))::bigint AS signed_in_at,
                      floor(extract(epoch FROM COALESCE(s.refresh_expires_at, s.expires_at)))::bigint AS expires_at,
                      (SELECT string_agg(DISTINCT i.stream, ' ' ORDER BY i.stream)
                       FROM central_identity.gateway_sids i WHERE i.session_digest = s.digest)
@@ -138,7 +143,7 @@ impl AccountStore {
                  WHERE s.account_id = $1 AND s.kind IN ('native', 'browser')
                  AND COALESCE(s.refresh_expires_at, s.expires_at) > pg_catalog.clock_timestamp()
                  AND COALESCE(s.absolute_expires_at, pg_catalog.clock_timestamp() + interval '1 second') > pg_catalog.clock_timestamp()
-                 ORDER BY current DESC, s.kind LIMIT 4",
+                 ORDER BY current DESC, s.kind LIMIT 4"),
                 vec![
                     account.into(),
                     session.digest().to_vec().into(),
@@ -186,14 +191,16 @@ impl AccountStore {
         let (account, _) = owner(&tx, session, false).await?;
         let row = tx
             .query_one_raw(statement(
-                "SELECT s.digest = $2 AS current,
-                     floor(extract(epoch FROM s.proven_at))::bigint AS signed_in_at,
+                &format!(
+                    "SELECT s.digest = $2 AS current,
+                     floor(extract(epoch FROM {PROVEN}))::bigint AS signed_in_at,
                      floor(extract(epoch FROM s.expires_at))::bigint AS expires_at,
                      floor(extract(epoch FROM s.absolute_expires_at))::bigint AS ends_at
                  FROM central_identity.sessions s JOIN central_identity.accounts a
                  ON a.id = s.account_id AND a.credential_revision = s.credential_revision
                  WHERE s.account_id = $1 AND s.kind = 'page'
-                 AND s.expires_at > pg_catalog.clock_timestamp()",
+                 AND s.expires_at > pg_catalog.clock_timestamp()"
+                ),
                 vec![account.into(), session.digest().to_vec().into()],
             ))
             .await

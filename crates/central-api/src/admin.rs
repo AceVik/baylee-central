@@ -726,7 +726,8 @@ pub struct AdminAccount {
     pub state: AccountState,
     /// When it was reserved, in Unix seconds.
     pub created_at: i64,
-    /// Its last password sign-in, in Unix seconds, if any since Central kept it.
+    /// Its last sign-in, with the password or a device's own key, in Unix seconds, if any
+    /// since Central kept it.
     pub last_sign_in_at: Option<i64>,
     /// It holds the administrator role.
     pub admin: bool,

@@ -852,6 +852,10 @@ pub(super) async fn run_sweep(activity: bool) -> ExitCode {
             swept.pages
         );
         eprintln!(
+            "central: {} devices that no longer sign in deleted",
+            swept.devices
+        );
+        eprintln!(
             "central: {} moved and {} expired legacy accounts and {} unused legacy reservations deleted",
             legacy.moved, legacy.expired, legacy.reservations
         );

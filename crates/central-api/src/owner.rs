@@ -10,6 +10,7 @@
 //! scoped ([`GatewayScopes`]), named, expiring and revocable. It
 //! authenticates exactly as its gateway, for what its scopes allow, and only
 //! while the gateway is approved.
+pub use crate::device::{DeviceInfo, DevicePlatform};
 use crate::gateway::{GatewayMetadata, GatewayState};
 use crate::{Error, Token};
 use serde::{Deserialize, Serialize};
@@ -107,8 +108,9 @@ pub enum SessionKind {
     Browser,
 }
 
-/// One live session of the account. Central knows no device: an account has
-/// at most one session of each kind, and that is all there is to list.
+/// One live session of the account, which has at most one of each kind. It does not say
+/// which device it is on; the devices that may sign in with a key of their own are a list
+/// of their own ([`OwnerRequest::Devices`]).
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SessionInfo {
@@ -116,7 +118,8 @@ pub struct SessionInfo {
     pub kind: SessionKind,
     /// It is the session that asked.
     pub current: bool,
-    /// Its password sign-in, in Unix seconds; renewal never moves it.
+    /// Its sign-in, in Unix seconds: when the password was proven, or when a device's key
+    /// made it. Renewal never moves it.
     pub signed_in_at: i64,
     /// When it ends unless renewed, in Unix seconds.
     pub expires_at: i64,
@@ -245,6 +248,17 @@ pub enum OwnerRequest {
     /// End it, asked by the website or the installed client. `Done` also when
     /// there is none. The page ends its own with `Logout`.
     EndPageSession,
+    /// The devices that may sign in to the account with a key of their own
+    /// (`docs/device-sign-in.md`). Answered with [`OwnerAnswer::Devices`].
+    Devices {},
+    /// Remove one of them: it signs in no more, and the session it made ends. `Done` also
+    /// when it is not there.
+    RemoveDevice {
+        /// [`DeviceInfo::id`].
+        device: [u8; 16],
+    },
+    /// Remove them all. `Done` also when there is none.
+    RemoveDevices {},
     /// Whether the account's public page is shown. Answered with
     /// [`OwnerAnswer::PublicPage`]. A client that only has the switch asks
     /// this and never the details beside it, which are private.
@@ -317,6 +331,9 @@ impl OwnerRequest {
             | Self::EndBrowserSession
             | Self::PageSession
             | Self::EndPageSession
+            | Self::Devices {}
+            | Self::RemoveDevice { .. }
+            | Self::RemoveDevices {}
             | Self::PublicPage
             | Self::ShowPublicPage { .. }
             | Self::Gateways
@@ -340,6 +357,9 @@ impl OwnerRequest {
             | Self::EndBrowserSession
             | Self::PageSession
             | Self::EndPageSession
+            | Self::Devices {}
+            | Self::RemoveDevice { .. }
+            | Self::RemoveDevices {}
             | Self::PublicPage
             | Self::ShowPublicPage { .. } => true,
             Self::EndClientSession
@@ -365,7 +385,11 @@ impl OwnerRequest {
             | Self::PageSession
             | Self::PublicPage
             | Self::ShowPublicPage { .. } => true,
+            // The devices are the installed client's and the website's.
             Self::EndPageSession
+            | Self::Devices {}
+            | Self::RemoveDevice { .. }
+            | Self::RemoveDevices {}
             | Self::EndClientSession
             | Self::Gateways
             | Self::AddGateway { .. }
@@ -402,6 +426,11 @@ pub enum OwnerAnswer {
     PageSession {
         /// None when nobody is signed in from the page.
         session: Option<PageSessionInfo>,
+    },
+    /// The devices that may sign in with a key of their own, the newest first.
+    Devices {
+        /// At most [`crate::device::PER_ACCOUNT`].
+        devices: Vec<DeviceInfo>,
     },
     /// Whether the account's public page is shown.
     PublicPage {

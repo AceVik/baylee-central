@@ -40,6 +40,8 @@ pub enum Scope {
     WebPlay,
     /// Signing in from Baylee's own page only.
     Page,
+    /// Signing in with a device's own key only.
+    Devices,
     /// AI players only: their life, runners, setup, ratings by hand, carousel.
     AiPlayers,
     /// Replicated ranked matches only: hosts, votes, recovery, one host alone.

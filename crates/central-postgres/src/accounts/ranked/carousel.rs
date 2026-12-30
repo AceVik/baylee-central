@@ -10,7 +10,7 @@
 //! It takes fill-in's locks in fill-in's order: the AI's own search row,
 //! the settings, then the AIs' rows (here both, in account order), then the
 //! host by `allocate_single`'s own locks.
-use super::fill_in::{self, Arranged, OFFERED, TRIES, policy};
+use super::fill_in::{self, Arranged, TRIES, offered, policy};
 use super::replication::routing::{allocate_single, room_single};
 use super::{Error, column, statement, unavailable};
 use crate::accounts::ai::{self, LIVE, TODAY};
@@ -43,7 +43,7 @@ fn counted_sql() -> String {
              AND (s.ends_at IS NULL OR s.ends_at > pg_catalog.clock_timestamp())
            ORDER BY s.starts_at DESC LIMIT 1)
          SELECT p.enabled, p.max_games, p.daily_games,
-           {OFFERED} AS offered,
+           {} AS offered,
            (SELECT count(*) FROM central_identity.ranked_matches m
              WHERE p.account_id IN (m.account_a, m.account_b) AND {LIVE}) AS live,
            (SELECT count(*) FROM central_identity.ai_matches am
@@ -63,7 +63,8 @@ fn counted_sql() -> String {
                AND t.expires_at > pg_catalog.clock_timestamp()
                AND NOT EXISTS (SELECT 1 FROM central_identity.ai_players q
                  WHERE q.account_id = t.account_id)) AS people
-         FROM central_identity.ai_players p WHERE p.account_id = $1"
+         FROM central_identity.ai_players p WHERE p.account_id = $1",
+        offered()
     )
 }
 

@@ -248,6 +248,16 @@ fn content<'a>(mail: &'a Mail, site: &str) -> Content<'a> {
             "password-not-you",
             reset,
         ),
+        Kind::DeviceAdded { label, when } => notice(
+            "device",
+            vec![say("device-body")],
+            vec![
+                lang.text("device-name", &[("name", label)]),
+                lang.text("device-when", &[("when", when)]),
+            ],
+            "device-not-you",
+            security,
+        ),
         // the security page: where the password is changed, which ends
         // the code
         Kind::ResetIssued { hours } => notice(

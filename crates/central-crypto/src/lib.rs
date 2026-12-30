@@ -10,6 +10,7 @@
 
 pub mod chat;
 mod context;
+pub mod device;
 #[cfg(feature = "jwt")]
 pub mod jwt;
 #[cfg(feature = "server")]

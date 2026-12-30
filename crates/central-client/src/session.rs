@@ -265,6 +265,21 @@ impl Session {
         gateway: String,
         purpose: central_api::wire::GatewayPurpose,
     ) -> Result<(SignedToken, i64), Error> {
+        self.try_gateway_token(transport, gateway, purpose)?
+            .ok_or(Error::Rejected)
+    }
+
+    /// As [`Self::gateway_token`], returning `None` if Central asks for the password
+    /// to administer this gateway.
+    ///
+    /// # Errors
+    /// As [`Self::gateway_token`].
+    pub fn try_gateway_token(
+        &self,
+        transport: &impl Transport,
+        gateway: String,
+        purpose: central_api::wire::GatewayPurpose,
+    ) -> Result<Option<(SignedToken, i64)>, Error> {
         self.same_endpoint(transport)?;
         if !self.confirmed {
             return Err(Error::Rejected);
@@ -273,7 +288,10 @@ impl Session {
             &Request::GatewayToken { gateway, purpose },
             Some((&self.token).into()),
         )? {
-            Response::GatewayToken { token, expires_at } => Ok((token, expires_at)),
+            Response::GatewayToken { token, expires_at } => Ok(Some((token, expires_at))),
+            Response::ProveAgain {} if purpose == central_api::wire::GatewayPurpose::Admin => {
+                Ok(None)
+            }
             _ => Err(Error::Rejected),
         }
     }
@@ -293,6 +311,21 @@ impl Session {
         act: central_api::wire::GatewayAct,
         game: [u8; 16],
     ) -> Result<(SignedToken, i64), Error> {
+        self.try_gateway_act_token(transport, gateway, act, game)?
+            .ok_or(Error::Rejected)
+    }
+
+    /// As [`Self::gateway_act_token`], returning `None` if Central asks for the password.
+    ///
+    /// # Errors
+    /// As [`Self::gateway_act_token`].
+    pub fn try_gateway_act_token(
+        &self,
+        transport: &impl Transport,
+        gateway: String,
+        act: central_api::wire::GatewayAct,
+        game: [u8; 16],
+    ) -> Result<Option<(SignedToken, i64)>, Error> {
         self.same_endpoint(transport)?;
         if !self.confirmed {
             return Err(Error::Rejected);
@@ -301,7 +334,8 @@ impl Session {
             &Request::GatewayActToken { gateway, act, game },
             Some((&self.token).into()),
         )? {
-            Response::GatewayToken { token, expires_at } => Ok((token, expires_at)),
+            Response::GatewayToken { token, expires_at } => Ok(Some((token, expires_at))),
+            Response::ProveAgain {} => Ok(None),
             _ => Err(Error::Rejected),
         }
     }
@@ -336,7 +370,8 @@ impl Session {
 
     /// Ask one of an administrator's questions at Central
     /// (`central_api::admin::client`). The answer is plain JSON: the client reads the
-    /// fields it knows, so one that is new breaks nothing.
+    /// fields it knows, so one that is new breaks nothing. Check
+    /// [`central_api::admin::client::prove_again`] even for a read.
     ///
     /// # Errors
     /// `Rejected` where the account does not administer Central, where the question is out
@@ -373,7 +408,7 @@ impl Session {
         transport: &impl Transport,
         change: central_api::admin::client::Change,
     ) -> Result<bool, Error> {
-        use central_api::admin::client::{Ask, permit, prove_again};
+        use central_api::admin::client::{Ask, Json, permit, prove_again};
         let given = self.administration(
             transport,
             Ask::Permit {
@@ -384,8 +419,14 @@ impl Session {
             return Ok(false);
         }
         let permit = permit(&given).ok_or(Error::Rejected)?;
-        self.administration(transport, Ask::Carry { permit, change })
-            .map(|_| true)
+        let answer = self.administration(transport, Ask::Carry { permit, change })?;
+        if prove_again(&answer) {
+            return Ok(false);
+        }
+        if answer.get("answer").and_then(Json::as_str) != Some("done") {
+            return Err(Error::Rejected);
+        }
+        Ok(true)
     }
 
     /// Obtain scoped identity access after restoration. Only the returned trusted

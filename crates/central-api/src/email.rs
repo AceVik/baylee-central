@@ -203,7 +203,9 @@ impl<'de> Deserialize<'de> for MailCode {
 
 /// What a signed-in account asks about its own address
 /// ([`crate::wire::Request::Email`]). Every answer is the
-/// [`EmailState`] after it. No Debug: a request holds an address or a code.
+/// [`EmailState`] after it. A session a device's own key made reads the state and is
+/// `Rejected` for everything else ([`crate::device`]). No Debug: a request holds an
+/// address or a code.
 #[derive(Serialize, Deserialize)]
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
 pub enum EmailRequest {

@@ -1023,6 +1023,7 @@ fn security(lang: Lang, worker: String) -> AnyView {
             </p>
             <p class="error" role="alert">{move || failed.get()}</p>
         </section>
+        {super::devices::section(lang)}
         {page_session(lang)}
         {plays(lang)}
     }
@@ -1148,6 +1149,10 @@ fn export_view(lang: Lang, worker: String) -> impl IntoView {
                     let file = super::email::export_file(&data, email.as_ref()).and_then(|file| {
                         super::picture::merged(&file, held.as_ref(), filed.as_deref())
                     });
+                    let file = match file {
+                        Some(file) => super::devices::exported(file).await,
+                        None => None,
+                    };
                     let file = match file {
                         Some(file) => super::export::merged(&file).await.ok(),
                         None => None,

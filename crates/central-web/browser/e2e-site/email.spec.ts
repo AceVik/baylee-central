@@ -38,6 +38,8 @@ type World = {
   gone: boolean;
   /** Central knows the session and refuses every question about addresses. */
   deaf: boolean;
+  /** It does not say which devices sign in with a key of their own. */
+  lost: boolean;
   /** How the next request of an action ends instead: a status, or no answer after it was carried out. */
   next: Partial<Record<Action, number | "lost">>;
 };
@@ -47,6 +49,7 @@ const world = (held: Partial<Held> = {}): World => ({
   wrong: 0,
   gone: false,
   deaf: false,
+  lost: false,
   next: {},
 });
 const confirmed = (address = OLD): Partial<Held> => ({ address, confirmed_at: THEN });
@@ -116,6 +119,7 @@ function central(seen: Body[], w: World) {
       case "own_awards":
         return json({ result: "own_awards", awards: NO_AWARDS });
       case "owner":
+        if (body.request?.action === "devices") return w.lost ? refused(503) : json({ result: "owner", answer: { answer: "devices", devices: DEVICES } });
         if (body.request?.action !== "sessions") return refused(401);
         return json({
           result: "owner",
@@ -170,6 +174,8 @@ const CHALLENGES = {
   participation: { entries: [], complete: true, after: null },
   attempts: { entries: [], complete: true, after: null },
 };
+/** One device that signs in with a key of its own (devices.spec.ts). */
+const DEVICES = [{ id: ACCOUNT, label: "A phone", platform: "android", added_at: THEN, last_used_at: null }];
 const ECHOES = { progress: { duels: 0, victories: 0, clears: 0, flawless: 0 }, receipts: [], complete: true, after: null };
 const RANKED_TABLES = ["seasons", "decks", "receipts", "matches", "tickets", "cosmetics", "bars"];
 const RANKED = { ...Object.fromEntries(RANKED_TABLES.map((table) => [table, { entries: [], complete: true, after: null }])), complete: true };
@@ -680,6 +686,7 @@ test("the export's file holds the address beside the export, or the page says th
   const after = seen.slice(asked);
   expect(after.filter((body) => body.operation !== "picture" && body.operation !== "export_profile_details")).toEqual([
     { operation: "account_export" }, { operation: "email", request: { action: "status" } },
+    { operation: "owner", request: { action: "devices" } },
     { operation: "challenges", request: { action: "export", table: "participation", after: null } },
     { operation: "challenges", request: { action: "export", table: "attempts", after: null } },
     ...["runs", "actions", "participation"].map((table) => ({ operation: "challenges", request: { action: "tower", request: { action: "export", table, after: null } } })),
@@ -694,7 +701,7 @@ test("the export's file holds the address beside the export, or the page says th
   const tower = { ...Object.fromEntries(["runs", "actions", "participation"].map((table) => [table, { entries: [], complete: true, after: null }])), complete: true };
   // the chosen status, which Central's export leaves out for the released
   // clients, is read on its own
-  expect(whole).toEqual({ ...EXPORT, challenges: CHALLENGES, tower, tower_echoes: ECHOES, ranked: RANKED, presence: "afk", email: { address: OLD, confirmed_at: THEN, pending: NEW, pending_until: THEN + 900 } });
+  expect(whole).toEqual({ ...EXPORT, sign_in_devices: DEVICES, challenges: CHALLENGES, tower, tower_echoes: ECHOES, ranked: RANKED, presence: "afk", email: { address: OLD, confirmed_at: THEN, pending: NEW, pending_until: THEN + 900 } });
   await expect(page.locator("#export-no-email")).toHaveCount(0);
   await sound(page);
 
@@ -706,9 +713,17 @@ test("the export's file holds the address beside the export, or the page says th
   await page.getByRole("button", { name: "Prepare the export" }).click();
   await expect(page.locator("#export-save")).toBeFocused();
   await expect(page.locator("#export-no-email")).toHaveText("The e-mail address could not be read, as it is not in this file.");
-  expect(await file()).toEqual({ ...EXPORT, challenges: CHALLENGES, tower, tower_echoes: ECHOES, ranked: RANKED, presence: "afk" });
+  expect(await file()).toEqual({ ...EXPORT, sign_in_devices: DEVICES, challenges: CHALLENGES, tower, tower_echoes: ECHOES, ranked: RANKED, presence: "afk" });
   expect(await page.evaluate(() => localStorage.getItem("baylee-central-session"))).not.toBeNull();
   await sound(page);
+
+  // the devices not told: no file is given that lacks them
+  w.lost = true;
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-islands", "ready");
+  await page.getByRole("button", { name: "Prepare the export" }).click();
+  await expect(page.locator("#export-error")).toBeFocused();
+  await expect(page.locator("#export-save")).toHaveCount(0);
 });
 
 test("a wrong password is refused in the real Worker, and nothing about the address is sent", async ({ page }) => {

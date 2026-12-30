@@ -86,6 +86,7 @@ async fn watched(
     f: &Fixture<'_>,
     match_id: api::Id,
     [worn, bare, looks, present]: [Q; 4],
+    [variants, selected]: [Q; 2],
 ) -> AccountStore {
     let on = f.store.clone().with_ranked_players_shown(true);
     let watch = async |q| on.advent((&f.observer.session).into(), q).await;
@@ -100,6 +101,8 @@ async fn watched(
     }
     let told = |looks: Result<A, _>| central_api::encode(&looks.unwrap()).unwrap();
     let of_a_player = told(f.call(&f.bob, looks.clone()).await);
+    let reads = [looks.clone(), worn.clone(), variants, selected];
+    watching_with_a_device(f, &on, match_id, reads).await;
     assert_eq!(told(watch(looks).await), of_a_player);
     assert!(matches!(watch(worn).await.unwrap(), A::Cached { .. }));
     let website = super::super::admin::browser(f.store, f.observer.identity).await;
@@ -108,6 +111,23 @@ async fn watched(
     assert!(watch(bare).await.is_err());
     assert!(watch(present).await.is_err());
     on
+}
+
+async fn watching_with_a_device(
+    f: &Fixture<'_>,
+    on: &AccountStore,
+    match_id: api::Id,
+    reads: [Q; 4],
+) {
+    let session = Session::Native(&f.device_admin.session);
+    assert!(!f.store.admin_prompt(session, Some(match_id)).await.unwrap());
+    assert!(on.admin_prompt(session, Some(match_id)).await.unwrap());
+    for read in reads {
+        assert!(matches!(
+            on.advent(session, read).await,
+            Err(super::Error::Rejected)
+        ));
+    }
 }
 
 async fn ranked(
@@ -184,6 +204,7 @@ async fn ranked(
         f,
         match_id,
         [asset(0), asset(1), show.clone(), present(equipment)],
+        [variants.clone(), selected.clone()],
     )
     .await;
     f.db.execute_raw(Statement::from_sql_and_values(DbBackend::Postgres,
@@ -419,6 +440,36 @@ async fn casual_variants(
     access(&home.credential, H::Closed { game }).await.unwrap();
     assert!(access(&home.credential, variants).await.is_err());
     assert!(access(&home.credential, hit).await.is_err());
+}
+
+pub(super) async fn administrator_device(
+    store: &AccountStore,
+    db: &super::DatabaseConnection,
+    keys: &super::ServerKeys,
+) -> Player {
+    let name = "adventdevice";
+    let mut observer = super::player(store, keys, name).await;
+    central_postgres::appoint_admin(db, name).await.unwrap();
+    let central_postgres::Enrolment::Added { device, .. } = store
+        .enrol_device(
+            &observer.session,
+            &[4; 32],
+            "Tablet",
+            central_api::device::DevicePlatform::Other,
+            |_| Ok(vec![5; 73]),
+        )
+        .await
+        .unwrap()
+    else {
+        panic!("fresh proof")
+    };
+    let key = store.device_key(device).await.unwrap().unwrap();
+    observer.session = Token::generate().unwrap();
+    store
+        .issue_device_session(device, &key, &observer.session)
+        .await
+        .unwrap();
+    observer
 }
 
 pub(super) async fn run(

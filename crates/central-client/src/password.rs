@@ -6,6 +6,27 @@ use central_crypto::opaque::{Enrollment, Login};
 pub const MIN_PASSWORD_CHARS: usize = 8;
 
 impl Session {
+    /// Prove the password for this installed client's session. Keep its document,
+    /// revision and restore confirmation. Central rotates the bearer and ends
+    /// grants under the old one, so ask for gateway tokens and permits anew.
+    ///
+    /// # Errors
+    /// As [`crate::login`]. A wrong password leaves this session alone. After
+    /// a lost answer, check whether it still lives before trying again.
+    pub fn prove_password(
+        &mut self,
+        transport: &impl Transport,
+        password: String,
+    ) -> Result<(), Error> {
+        self.same_endpoint(transport)?;
+        if self.is_runner() || self.kept.is_some() {
+            return Err(Error::Rejected);
+        }
+        let proven = super::password_session(transport, self.identity, password, Some(self))?;
+        self.token = proven.token;
+        Ok(())
+    }
+
     /// Change the account's password: prove `current` with a fresh OPAQUE
     /// login, register `new`, and wrap this session's master key under it,
     /// so the documents, objects and recovery code stay as they are. Every

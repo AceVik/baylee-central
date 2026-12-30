@@ -1,6 +1,6 @@
 //! Per-game choices are frozen from the authenticated account's own deck.
 //! Other accounts receive only the metadata/bytes displayed at their live table.
-use super::super::admin::ADMIN_SESSION;
+use super::super::admin::admin_session;
 use super::{
     DatabaseTransaction, Error, Session, Uuid, api, art, col, inventory, statement, unavailable,
     uuid,
@@ -74,9 +74,9 @@ async fn chosen(
         WHERE m.id=$3 AND ($4 IN(m.account_a,m.account_b) OR $5 AND EXISTS(
             SELECT 1 FROM central_identity.accounts a JOIN central_identity.sessions s
                 ON s.account_id=a.id AND s.credential_revision=a.credential_revision
-            WHERE a.id=$4 AND {ADMIN_SESSION}))
+            WHERE a.id=$4 AND {}))
         AND m.state='playing' AND m.lease_until>statement_timestamp()
-        ORDER BY p.seat"
+        ORDER BY p.seat", admin_session()
             ),
             vec![
                 who.session.digest().to_vec().into(),

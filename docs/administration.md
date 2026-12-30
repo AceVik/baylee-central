@@ -312,7 +312,8 @@ gateway_id, beta_key_id, report_id, detail jsonb ≤ 1024 bytes)`, with
 `actor_account` present exactly for an administrator, no foreign keys (an
 event outlives what it names), indexed by account and by time;
 `accounts.last_sign_in_at`, set at every password sign-in of either kind
-(and by a password change), never by renewal. Only the time, no address.
+(and by a password change, and by a [device's own key](device-sign-in.md)), never by
+renewal. Only the time, no address.
 `detail`, `beta_key_id` and `report_id` are for the design's later steps;
 nothing writes them yet. The previous binary, which the installer
 restarts when a new one fails, runs unchanged over it.
@@ -435,10 +436,10 @@ session that asked, and are good for that change and once. A session is given
 20 in a minute, and 256 wait at once. The role is read when the permit is
 asked for and again by the change.
 
-Which change needs a password sign-in less than 30 minutes old is
-[below](#what-asks-for-the-password-again); its `permit` is answered `prove_again` where that is
-missing, and nothing was done. A client's session is not made
-young again: the person signs in anew, which ends the session before.
+Every administrator read, permit and change needs a password proven in this session.
+The [changes below](#what-asks-for-the-password-again) need it within 30 minutes.
+On `prove_again` nothing was done. The [client](device-sign-in.md) can prove the
+password, replace its bearer and ask again.
 
 **Versions.** The client gets the answer as plain JSON and reads the fields it
 knows; a new field breaks none that is out. A new question is a new variant. A
@@ -450,7 +451,7 @@ neither that its session ended.
 
 | `Change` | What it does | Written |
 | --- | --- | --- |
-| `sign_out { account }` | ends every session of the account: the game client's with its tokens at gateways and its MCP grants, the website's, that of [Baylee's own page](page-sign-in.md) with every code that would open one, and those a browser plays with at gateways. The password stays, and a gateway hears of it as of any ended session. An account that cannot sign in is refused; one without a session is left as it is. | `account.signed_out`, where a session ended |
+| `sign_out { account }` | ends every session of the account: the game client's with its tokens at gateways and its MCP grants, the website's, that of [Baylee's own page](page-sign-in.md) with every code that would open one, and those a browser plays with at gateways. The [devices that sign in with a key of their own](device-sign-in.md) are removed. The password stays, and a gateway hears of it as of any ended session. An account that cannot sign in is refused; one without a session is left as it is. | `account.signed_out`, where a session ended |
 | `bar_ranked { account, days, reason }` | keeps it out of ranked matches, below | `account.ranked_barred` |
 | `lift_ranked_bar { account }` | lets it in again | `account.ranked_bar_lifted`, where one stood |
 | `set_ai_daily_games { account, games }` | an AI player's games a day, up to 10,000 or without a bound, and nothing else of its settings | `ai.changed` |
@@ -462,7 +463,7 @@ A Central from before them reads none of these words and answers `Rejected`.
 
 A password sign-in less than 30 minutes old is asked for by what starts something, stays
 until somebody changes it back, ends games, or is done to another administrator. What only
-stops something, or passes by itself, asks for the right alone. One function decides
+stops something, or passes by itself, accepts a password proof of any age. One function decides
 for each kind of request, and the table says the same; on the website it is
 `AdminRequest::fresh`.
 
@@ -759,22 +760,22 @@ formats.
 - **Durations:** per format, the median and the 90th percentile of the
   period's finished games, from the reservation to the result.
 - **Activity:** the sweep's counts (below) for each day of the period: the
-  people with a password sign-in in the 24 hours and in the 7 days before
-  that day's sweep.
+  people who signed in, with the password or a device's own key, in the 24 hours
+  and in the 7 days before that day's sweep.
 - **Retention:** for each of the last 12 weeks' new accounts (by the week
-  they were made, Monday to Sunday, UTC), how many signed in with their
-  password in each week since, and how many such accounts are left today.
+  they were made, Monday to Sunday, UTC), how many signed in
+  in each week since, and how many such accounts are left today.
 
 **The activity counts** (migration `m20261218_000069_admin_activity`).
 **Off until the operator turns them on** (the sweep run as
 `--sweep-and-count-stdin` instead of `--sweep-stdin`), which happens only
 once the privacy notice names them; until then the sweep writes no count and still deletes old
 ones, and the page says the activity is not counted yet. Central keeps only
-an account's last password sign-in (`accounts.last_sign_in_at`, which
-renewal never moves), so it cannot say
+an account's last sign-in (`accounts.last_sign_in_at`, which
+renewal never moves; a sign-in with a device's own key counts like one with the password), so it cannot say
 afterwards how many signed in on a day long past. The operator's daily sweep
 therefore writes counts into two tables of their own: `activity_days` (the
-day of the sweep; the people with a password sign-in in the 24 hours and the
+day of the sweep; the people who signed in in the 24 hours and the
 7 days before it) and `activity_weeks` (for each week accounts were made in
 the last 26, the people among them whose last sign-in falls in the sweep's
 week so far). A week's count only grows: a last sign-in only moves on, and

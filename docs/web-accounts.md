@@ -380,7 +380,7 @@ history, and adds `registration`, the administrators' switch
   `/v1/native` cannot finish on the browser surface, nor the reverse.
 
 - **Refresh, profile details, backup mail, gateways and public showcase (23.11.2026, migration `000048`).**
-  - Browser sessions issue a 15-minute `__Host-central` access cookie alongside a 3-day sliding, single-use `__Host-central-refresh` cookie capped at 30 days (`Request::RefreshSession`, `previous_refresh_digest` reuse detection revokes the session); sensitive operations stay anchored to `COALESCE(proven_at, created_at)`.
+  - Browser sessions issue a 15-minute `__Host-central` access cookie alongside a 3-day sliding, single-use `__Host-central-refresh` cookie capped at 30 days (`Request::RefreshSession`, `previous_refresh_digest` reuse detection revokes the session); sensitive operations stay anchored to the password's proof (`accounts/proof.rs`).
   - Accounts may hold optional private personal details (`first_name`, `last_name`, `birth_date`, age >= 16), managed via `Request::ProfileDetails` / `SetProfileDetails` and exported via `Request::ExportProfileDetails` (keeping wire-frozen `AccountExport` untouched), plus a `public_profile` flag (default `true`) controlling `/{lang}/player/{Name}-{tag}` (`Request::PublicProfile`).
   - Recovery key steps offer client-side WinZip AE-2 AES-256 ZIP creation + `Request::SendRecoveryBackupMail`, and gateway owners can rename (`OwnerRequest::UpdateGateway`) or soft-delete (`OwnerRequest::DeleteGateway`, fresh password proof < 30 min) their non-official gateways.
 
@@ -632,10 +632,16 @@ a live session of the asking listener's kind and of the current credential,
 so a cookie is no bearer and a bearer no cookie.
 
 - `Sessions` → the account's live sessions, the asking one first: kind
-  (`browser` or `native`), whether it is the asking one, its password
+  (`browser` or `native`), whether it is the asking one, its
   sign-in, its end, and for each the gateways it holds a token for (the
-  streams of its `sid`s, their origins). Central keeps no device; the page
-  says so.
+  streams of its `sid`s, their origins). It does not say on which device.
+- `Devices {}` → the devices that may sign in with a key of their own
+  ([a device's key](device-sign-in.md)): id, label, platform, when it was added and
+  when it last signed in, the newest first. `RemoveDevice { device }` and
+  `RemoveDevices {}` → `Done`, also when there is none: the session a device made ends
+  with it. The website and the installed client may ask all three, Baylee's own page none.
+  The page of sign-ins shows the section once there is a device, and the export's file has
+  the list under `sign_in_devices`.
 - `PageSession` → the session of [Baylee's own page](page-sign-in.md), if there is one:
   whether it is the asking one, its password sign-in, when it ends unused and when at the
   latest. It is a question of its own, because a client from before could not read a third
@@ -748,12 +754,15 @@ own. No pairing starts for an account without one.
 
 **The 12 hours.** `sessions.proven_at` is the password proof a session rests
 on when it is not its own creation (NULL: the creation). A paired session
-takes the browser session's, the lifetime check and renewal count from
-`COALESCE(proven_at, created_at)`, and a redeem whose proof leaves less than
+takes the browser session's, the lifetime check and renewal count from it,
+and a redeem whose proof leaves less than
 a minute gives no session. Every check of a password sign-in's age (the
 export's, recovery's, the tokens' and administration's step-ups) and the
 "signed in at" an account sees read the same, so a pairing never counts as a
-fresh password sign-in. NULL rather than a copy of `created_at`: every
+fresh password sign-in. One file says it for all of them,
+`accounts/proof.rs`; a session a device's key made has no proof at all, and its twelve
+hours count from its creation ([a device's key](device-sign-in.md#what-still-asks-for-the-password)).
+NULL rather than a copy of `created_at`: every
 existing insert stays valid, and the meaning is the same.
 
 **Budgets.** `PairStart` 10 an hour and `PairStatus` 120 a minute per
@@ -1055,6 +1064,12 @@ The privacy notice gains:
   session, at Central, 32 random bytes that belong to it and go with it. They are drawn at
   random, say nothing of the key or the person, and are sealed under the service's secret
   ([the page's sign-in](page-sign-in.md#what-the-browser-keeps))
+- since migration 000087, before a client offers it: that a device can sign in with a key of
+  its own, what Central keeps of it (a public key, a sealed random half, its label and
+  platform, when it was added and last used) and for how long (until it is removed, the
+  password changes, or 90 days without use), that a finger or a face never reaches
+  Central, and that the totals of people who signed in count a sign-in with a device as well
+  as one with the password ([a device's key](device-sign-in.md#what-central-keeps))
 
 The CSP gains `'wasm-unsafe-eval'` in `script-src`.
 

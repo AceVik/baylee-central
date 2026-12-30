@@ -13,8 +13,8 @@ impl Session {
     ///
     /// # Errors
     /// `Rejected` for another endpoint, an address or language tag of the
-    /// wrong shape (nothing is asked then), an expired session, a wrong
-    /// code and an unexpected answer; `Conflict` for the address the
+    /// wrong shape (nothing is asked then), an expired session, a session a
+    /// device's own key made for anything but the status, a wrong code and an unexpected answer; `Conflict` for the address the
     /// account has already; `Busy` when no mail could be handed over or
     /// the account asked too often; `TermsRequired` until Central's terms
     /// are accepted.

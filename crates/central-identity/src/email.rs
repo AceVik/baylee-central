@@ -283,7 +283,7 @@ impl Mails {
     /// queue full, it is not sent. The same notice to the same address of
     /// the same account is queued once while it waits, so that an account
     /// that changes its password again and again holds one place, not all.
-    fn notice(
+    pub(super) fn notice(
         &self,
         told: Option<Told>,
         account: [u8; 16],
@@ -445,6 +445,10 @@ impl IdentityService {
         let mailer = self.mails.needed()?;
         central_api::email::language(lang)?;
         let held = self.store.email(session).await?;
+        // Before a mail goes out; the store refuses a device's session too.
+        if !held.password {
+            return Err(Error::Rejected);
+        }
         let Some(address) = held.pending.as_deref() else {
             return Err(Error::Rejected);
         };
@@ -1199,6 +1203,7 @@ mod tests {
         let held = || Email {
             account: [1; 16],
             fresh: true,
+            password: true,
             address: Some(TO.into()),
             confirmed_at: Some(1_794_000_000),
             pending: Some("other@example.org".into()),
