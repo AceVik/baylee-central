@@ -209,7 +209,7 @@ request in this tab for at most ten minutes. It must contain exactly
   the gateway. The gateway link uses `referrerpolicy="origin"`. For the
   official gateway the [operator](../operations.md#the-browsers-sign-in-at-a-gateway)
   sets `web_play_referrer`. For others Central uses the last heartbeat
-  version, from 0.5.5 including prereleases. Central omits a false flag.
+  version, from 0.6.0 including prereleases. Central omits a false flag.
   An extension that hides the required origin can prevent sign-in.
 - [Continue](../../crates/central-web/src/islands/authorize.rs) rechecks
   that the tab still holds the request shown. The title uses Central’s

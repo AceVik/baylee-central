@@ -1693,7 +1693,7 @@ pub enum Response {
         /// them yet; none when nothing is open.
         terms: Option<TermsDocument>,
         /// Whether its page names itself to the website (`Referer`, its origin
-        /// alone), as Baylee's do from 0.5.5 on: the website then asks only
+        /// alone), as Baylee's do from 0.6.0 on: the website then asks only
         /// for a browser that says it comes from `origin`.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         referrer: bool,

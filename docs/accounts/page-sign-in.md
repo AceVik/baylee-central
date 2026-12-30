@@ -49,7 +49,7 @@ gets neither. Three words are used for one thing each:
   connect to, not where it may send the browser, and Central and every gateway on
   [the list](#which-gateways-the-page-may-reach) are places somebody else can read from.
   It is there against mistakes, not against such code.
-- In 0.5.5 the master key stays in the page's account worker and never enters the
+- In 0.6.0 the master key stays in the page's account worker and never enters the
   game's memory. The chat identity and the key of the settings still do.
 - While the session lives, whoever can use the browser's profile has the session, and
   with it Central's half: what is kept is safe from the session's end on, not before.

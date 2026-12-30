@@ -11,7 +11,6 @@ all-features = true
 ignore = [
   "RUSTSEC-2026-0387",
   { id = "RUSTSEC-2024-0436", reason = "paste: compile-time proc macro of Leptos (owner 10.11.2026) and of rav1e 0.8.1 and rav1d 1.1.0 (owner 12.11.2026); remove when all drop it" },
-  { id = "RUSTSEC-2026-0620", reason = "both generations carry the fix (4.1.4 under opaque-ke/voprf, 5.1.1), but RustSec names only >= 5.1.0 as fixed (rustsec/advisory-db#3838); remove when it lists 4.1.4" },
 ]
 unmaintained = "all"
 unsound = "all"

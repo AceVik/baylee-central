@@ -374,9 +374,9 @@ affected bigint arithmetic has moved.
 
 Neither changes an encoding, a scalar or a point, and OPAQUE's compatibility
 vectors pass as before. This step leaves the files of `crates/central-crypto`
-and their fingerprint as they are. RustSec still names only `>= 5.1.0` as
-fixed (rustsec/advisory-db#3838 is open), so RUSTSEC-2026-0620 stays ignored,
-now for that reason alone. This is the implementing agent's review of the
+and their fingerprint as they are. RustSec named only `>= 5.1.0` as fixed at
+first, so RUSTSEC-2026-0620 stayed ignored until it listed 4.1.4 on 29.12.2026
+(rustsec/advisory-db#3838); the exception is gone since. This is the implementing agent's review of the
 sources' differences, not an independent audit.
 
 ## Two pins of the reviewed crate

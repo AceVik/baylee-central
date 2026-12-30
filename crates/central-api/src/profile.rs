@@ -139,8 +139,10 @@ pub fn parse_handle(value: &str) -> Result<(&str, u32), Error> {
 
 /// Maximum length of an optional first or last name in Unicode scalar values.
 pub const MAX_PERSON_NAME: usize = 80;
-/// Minimum required age in years when supplying a birth date.
-pub const MIN_BIRTH_AGE_YEARS: i32 = 16;
+/// Minimum required age in years when supplying a birth date: the age from
+/// which an account may be opened (owner, 25.11.2026), as the terms, the
+/// registration and the database say.
+pub const MIN_BIRTH_AGE_YEARS: i32 = 13;
 
 /// Validate an optional personal name (`first_name` or `last_name`): trimmed,
 /// blank treated as `None`, at most [`MAX_PERSON_NAME`] characters and free of
@@ -414,6 +416,21 @@ mod tests {
         ("abc", true),
         ("a_-b", true),
     ];
+
+    /// The age the terms, the registration and the database name (owner, 25.11.2026).
+    #[test]
+    fn a_birth_date_is_taken_from_the_thirteenth_birthday_on() {
+        let today = (2027, 1, 2);
+        for (birth, taken) in [
+            ("2014-01-02", true),
+            ("2014-01-03", false),
+            ("2013-12-31", true),
+            ("2027-01-02", false),
+        ] {
+            let read = validate_birth_date(Some(birth), today);
+            assert_eq!(read.is_ok(), taken, "{birth}");
+        }
+    }
 
     #[test]
     fn a_display_name_keeps_the_gateways_rule() {
