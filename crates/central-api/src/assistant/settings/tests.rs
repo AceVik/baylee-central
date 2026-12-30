@@ -166,6 +166,12 @@ fn every_setting_is_held_to_its_range() {
         Err(Fault::Line("provider"))
     );
     assert_eq!(
+        with(|s| s.provider = "[see](evil)".into()),
+        Err(Fault::Link)
+    );
+    // a stored name that is a domain with a path stays what it was
+    assert_eq!(with(|s| s.provider = "z.example/model".into()), Ok(()));
+    assert_eq!(
         with(|s| s.provider = "see www.evil.example".into()),
         Err(Fault::Link)
     );

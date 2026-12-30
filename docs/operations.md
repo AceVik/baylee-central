@@ -115,10 +115,12 @@ and restart Central when updating the catalog. No database changes are needed.
 At startup a background reader builds the local lookup without network
 access. Look for `assistant card catalog ready` before testing the task.
 While absent, still loading or invalid the offer omits structured log
-explanations. Existing assistant tasks still work. Duplicate printing IDs,
+explanations and help with a zone's cards. Existing assistant tasks still
+work. A printing that is newer than the snapshot is refused by both, uncharged:
+replace the file after a set comes out. Duplicate printing IDs,
 invalid JSON, an empty English index, a record at or above 1 MiB or over
 two million supported printings invalidate the snapshot. Only the operator
-selects this file. Remove the setting and restart to disable this task.
+selects this file. Remove the setting and restart to disable these tasks.
 
 ## Launcher modes
 

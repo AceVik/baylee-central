@@ -9,7 +9,7 @@ use central_api::assistant::{
 };
 
 /// What [`Session::assistant_ask`] got.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Started {
     /// A job runs; poll it, at most once a second.
     Job {
@@ -20,6 +20,9 @@ pub enum Started {
     },
     /// None started.
     Declined(Declined),
+    /// None started and nothing counted: Central's catalogue does not have the
+    /// cards at these places of a zone's ask. The same ask without them may.
+    Unlisted(Vec<u8>),
 }
 
 /// What [`Session::assistant_poll`] got.
@@ -104,6 +107,10 @@ impl Session {
         ask: Ask,
     ) -> Result<Started, Error> {
         ask.check().map_err(|_| Error::Rejected)?;
+        let zone = match &ask {
+            Ask::ZoneHelp(zone) => Some(zone.clone()),
+            _ => None,
+        };
         match self.assistant(
             transport,
             api::Request::Ask {
@@ -118,6 +125,9 @@ impl Session {
                 Ok(Started::Job { job, within_secs })
             }
             api::Response::Declined { reason } => Ok(Started::Declined(reason)),
+            api::Response::Unlisted { cards } if zone.is_some_and(|ask| ask.may_lack(&cards)) => {
+                Ok(Started::Unlisted(cards))
+            }
             _ => Err(Error::Rejected),
         }
     }
@@ -167,7 +177,89 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use api::TierOffer;
+    use api::zone::{Question, Want, ZoneAsk};
+    use api::{LogCard, LogFinish, TierOffer};
+    use central_api::wire::Identity;
+    use central_api::{Bearer, Endpoint, SignedToken};
+    use central_crypto::vault::MasterKey;
+
+    /// A Central that has one answer to everything.
+    struct Says(Endpoint, Vec<u8>);
+
+    impl Transport for Says {
+        fn endpoint(&self) -> &Endpoint {
+            &self.0
+        }
+
+        fn exchange(&self, _: &Request, _: Option<Bearer<'_>>) -> Result<Response, Error> {
+            central_api::decode(&self.1)
+        }
+    }
+
+    /// What the SDK makes of `response` to `ask`.
+    fn told(ask: Ask, response: api::Response) -> Result<Started, Error> {
+        let session = Session::new(
+            Endpoint::live(),
+            Identity {
+                account: [7; 16],
+                epoch: 1,
+            },
+            SignedToken::new(zeroize::Zeroizing::new("synthetic.signed.token".into())).unwrap(),
+            MasterKey::generate().unwrap(),
+        );
+        let says = central_api::encode(&Response::Assistant { response }).unwrap();
+        session.assistant_ask(&Says(Endpoint::live(), says), Tier::Low, Language::En, ask)
+    }
+
+    #[test]
+    fn cards_the_catalogue_lacks_are_places_of_a_zones_ask_or_no_answer() {
+        let card = |last: u8| LogCard {
+            oracle_id: format!("00000000-0000-4000-8000-00000000000{last}"),
+            printing_id: format!("00000000-0000-4000-9000-00000000000{last}"),
+            finish: LogFinish::Nonfoil,
+        };
+        let zone = Ask::ZoneHelp(ZoneAsk {
+            want: Want::Explain,
+            prompt: "What does this do?".into(),
+            question: Question::Look,
+            min: 0,
+            max: 0,
+            sum: None,
+            cards: vec![card(1), card(2)],
+            source: Some(0),
+            focus: vec![1],
+            unlisted: 0,
+        });
+        let lacks = |cards: &[u8]| api::Response::Unlisted {
+            cards: cards.to_vec(),
+        };
+        for right in [&[0][..], &[1], &[0, 1]] {
+            assert_eq!(
+                told(zone.clone(), lacks(right)).unwrap(),
+                Started::Unlisted(right.to_vec())
+            );
+        }
+        // none, one that is not there, twice the same, and out of order
+        for wrong in [&[][..], &[2], &[0, 2], &[1, 1], &[1, 0]] {
+            assert!(
+                matches!(told(zone.clone(), lacks(wrong)), Err(Error::Rejected)),
+                "{wrong:?}"
+            );
+        }
+        // and no other task has cards to lack
+        let search = Ask::Search(api::SearchAsk {
+            prompt: "red goblins".into(),
+            surface: api::Surface::Pool,
+            current: String::new(),
+        });
+        assert!(matches!(told(search, lacks(&[0])), Err(Error::Rejected)));
+        // too much text is a word of its own
+        let reason = Declined::TooLarge;
+        assert_eq!(
+            told(zone, api::Response::Declined { reason }).unwrap(),
+            Started::Declined(reason)
+        );
+    }
 
     fn offer() -> Offer {
         Offer {

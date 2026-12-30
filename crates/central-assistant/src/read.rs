@@ -7,7 +7,7 @@
 
 use central_api::assistant::{
     Answer, Ask, Cause, DeckPlan, DeckRow, Language, MAX_NAME_CHARS, MAX_NOTE_CHARS, SearchAsk,
-    SearchPlan, Section, TablePlan, link_shaped, one_line, valid_number, valid_set,
+    SearchPlan, Section, TablePlan, format_sign, link_shaped, one_line, valid_number, valid_set,
 };
 use serde::Deserialize;
 
@@ -23,7 +23,7 @@ pub(crate) fn object(text: &str) -> &str {
 
 /// A line the player reads, or nothing: what fails to be one is dropped.
 fn readable(text: Option<String>, max: usize) -> Option<String> {
-    text.filter(|text| one_line(text, max) && !link_shaped(text))
+    text.filter(|text| one_line(text, max) && !text.contains(format_sign) && !link_shaped(text))
 }
 
 /// A deck's row as the model writes it: the copies, the name, and the
@@ -84,7 +84,9 @@ fn deck(reply: Reply) -> DeckPlan {
                 let (set, number) = printing(set, number);
                 DeckRow {
                     count,
-                    name: name.trim().to_owned(),
+                    // A pasted list may bring an invisible sign along, and the
+                    // model copies it: the card is the one without it.
+                    name: name.replace(format_sign, "").trim().to_owned(),
                     set,
                     number,
                     section,
@@ -134,6 +136,7 @@ pub(crate) fn answer(ask: &Ask, text: &str) -> Option<Answer> {
         }
         Ask::Room(_) => Answer::Room(serde_json::from_str(text).ok()?),
         Ask::RoomSteps(ask) => Answer::RoomSteps(crate::room::read(ask, text)?),
+        Ask::ZoneHelp(_) => Answer::ZoneHelp(crate::zone::read(text)?),
         Ask::GameLog(_) => Answer::GameLog(serde_json::from_str(text).ok()?),
         Ask::LogExplanation(_) => Answer::LogExplanation(serde_json::from_str(text).ok()?),
         Ask::BugReview(_) => Answer::BugReview(serde_json::from_str(text).ok()?),
@@ -242,6 +245,26 @@ mod tests {
         );
         assert_eq!(
             query(answer(&search(), r#"{"query": "t:goblin", "note": null}"#)),
+            Some(("t:goblin".to_owned(), None))
+        );
+    }
+
+    #[test]
+    fn a_card_from_a_pasted_list_loses_its_invisible_signs_and_a_note_goes() {
+        let ask = Ask::Deck(central_api::assistant::DeckAsk {
+            prompt: String::new(),
+            source: central_api::assistant::DeckSource::Text {
+                text: "4 Sol\u{200b} Ring".into(),
+            },
+        });
+        let text = "{\"name\": \"My\u{ad}Deck\", \"main\": [[4, \"\u{feff}Sol\u{200b} Ring\"]]}";
+        let Some(Answer::Deck(plan)) = answer(&ask, text) else {
+            panic!("a deck");
+        };
+        assert_eq!((plan.rows[0].name.as_str(), plan.name), ("Sol Ring", None));
+        let hiding = "{\"query\": \"t:goblin\", \"note\": \"Gob\u{200b}lins\"}";
+        assert_eq!(
+            query(answer(&search(), hiding)),
             Some(("t:goblin".to_owned(), None))
         );
     }

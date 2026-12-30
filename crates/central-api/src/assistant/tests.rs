@@ -196,6 +196,17 @@ fn a_note_is_never_a_link() {
         "go to www.evil.example",
         "write to help@evil.example",
         "HTTP://EVIL.EXAMPLE",
+        "[more](evil)",
+        // a domain with a path, without its scheme
+        "evil.example/deck",
+        "see evil.example/, then",
+        "(EVIL.EXAMPLE/deck)",
+        "...a.b-c.example/x",
+        // parted by what nobody sees, and what may stand in a note
+        "ww\u{200d}w.evil.example",
+        "evil.exa\u{200c}mple/deck",
+        "w\u{fe0f}ww.evil.example",
+        "[more]\u{34f}(evil)",
     ] {
         assert_eq!(
             search_plan("c:r", Some(link)).check(&ask),
@@ -203,10 +214,73 @@ fn a_note_is_never_a_link() {
             "{link}"
         );
     }
-    assert_eq!(
-        search_plan("c:r", Some("red cards, mana value 3 or less")).check(&ask),
-        Ok(())
-    );
+    for plain in [
+        "red cards, mana value 3 or less",
+        "1/1 or 2.5/3, e.g. red/green, i.e./or both",
+        "z.B./u.a. Kreaturen und/oder Artefakte usw.",
+        // a missing space is no address, and real cards name a domain
+        "nur tot.Kreatur/Artefakt",
+        "the card says AskUrza.com",
+        "[red] (or green)",
+        "für alle \u{1f468}\u{200d}\u{1f469}\u{200d}\u{1f467} \u{2764}\u{fe0f}",
+    ] {
+        assert_eq!(
+            search_plan("c:r", Some(plain)).check(&ask),
+            Ok(()),
+            "{plain}"
+        );
+    }
+}
+
+#[test]
+fn what_a_model_writes_hides_nothing_and_a_players_words_may() {
+    for sign in [
+        '\u{ad}',
+        '\u{61c}',
+        '\u{180e}',
+        '\u{200b}',
+        '\u{200e}',
+        '\u{202e}',
+        '\u{2060}',
+        '\u{2064}',
+        '\u{2066}',
+        '\u{206f}',
+        '\u{feff}',
+        '\u{fff9}',
+        '\u{e0001}',
+        '\u{e0041}',
+        '\u{e007f}',
+    ] {
+        let hiding = format!("gob{sign}lin");
+        assert_eq!(
+            search_plan("c:r", Some(&hiding)).check(&search("x")),
+            Err(Fault::Line("note")),
+            "{sign:?}"
+        );
+        assert_eq!(
+            search_plan(&hiding, None).check(&search("x")),
+            Err(Fault::Line("query")),
+            "{sign:?}"
+        );
+        let named = Answer::Table(TablePlan {
+            name: Some(hiding.clone()),
+            ..TablePlan::default()
+        });
+        let table = Ask::Table(TableAsk {
+            prompt: "a table".into(),
+            clocks: Vec::new(),
+            levels: Vec::new(),
+            loop_rules: false,
+        });
+        assert_eq!(named.check(&table), Err(Fault::Line("name")), "{sign:?}");
+        // pasted words are read as they are
+        assert_eq!(search(&hiding).check(), Ok(()), "{sign:?}");
+    }
+    for seen in [
+        'a', 'ä', '\u{a0}', '\u{200c}', '\u{200d}', '\u{2065}', '\u{2212}', '\u{fe0f}',
+    ] {
+        assert!(!format_sign(seen), "{seen:?}");
+    }
 }
 
 #[test]

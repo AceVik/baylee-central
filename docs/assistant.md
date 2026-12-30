@@ -353,6 +353,122 @@ its tier, outcome and token counts, and none of the words. Over the real
 listener, an account without the role is refused, and after a finished job the
 AI players read exactly as before.
 
+## Help with a zone's cards
+
+*29 December 2026.* In the client's zone dialog a player looks through a
+library, a graveyard or another zone, or chooses cards out of one. The task
+`zone_help` answers a question about these cards. It is a new question beside
+the others: an older client reads it in an offer as `other` and never asks it,
+and a new client on an older Central is not offered it.
+
+**Design.** The ask (`central_api::assistant::zone::ZoneAsk`) is the player's
+words, what the game asks (one word of ten, how many cards, what they must add
+up to), the card the question comes from and up to eight cards the player points
+at. It wants one of two things:
+
+- `explain`: what the question or a card means. For every table, ranked too.
+- `advise`: what to choose, and why. Only this one has a place for the board:
+  the rows offered, each with whether it may be chosen, the player's own hand,
+  and for every seat its life, its permanents and the size of its piles, with
+  the turn and phase. An `explain` that brings any of it does not decode.
+
+The answer is up to three marks, each a number and one sentence, and up to four
+lines of plain text. A mark is a pointer. It chooses nothing, and the client
+shows it beside the row and never as a tick.
+
+**Two limits that Central cannot hold.**
+
+- *Advice where another person plays.* Central has no authority over a game and
+  cannot tell who sits at a table. That advice is offered only where no other
+  person plays, and never in a ranked game, is the client's rule alone.
+- *An explanation that gives no advice.* The compiled prompt of `explain`
+  forbids to rank cards or to recommend one, whatever the words say. That is a
+  prompt's promise and no check: no code reads whether a sentence recommends.
+
+A changed client, or a sly question, gains by either what any chat window gives.
+
+**What the provider gets.** The words, the question, and names and English rules
+texts from Central's own catalogue; under `advise` the board as above. No
+printing's ID goes there, only names. Seats are numbers. There is no field for a
+name, a chat, a log, a deck, the order of a library or another player's hand,
+and a field that is not on the list refuses the ask. What Central cannot see is
+the client's duty: a face-down card and a card the player has not seen are not
+named, only counted in `unlisted`, as tokens are.
+
+**Bounds.** Each is a constant of `central_api::assistant::zone`.
+
+| Part | Bound |
+| --- | --- |
+| Words | one line, 1 to 400 characters |
+| Cards to choose, least and most | 0 to 250; a sum of mana values, power or counted symbols up to 999 |
+| `cards` | 200 different entries of the catalogue, each named by some other field |
+| `focus` | 8 |
+| `offered` | 120 rows `[card, copies 1 to 99, legal]` |
+| `hand` | 30 |
+| `seats` | 8, exactly one the player's: life -999 to 9,999, 60 permanents, piles to 999 |
+| Turn | 1 to 999 |
+| Data for the model | 128 KiB |
+| Marks | 3, each on another row or card; a sentence of 1 to 160 characters on one line |
+| `say` | 600 characters on 4 lines, none of them empty |
+
+An entry of `cards` that nothing else names is refused, so an `explain` reaches
+no further than nine cards. Under `advise` a mark must be on a row that is
+offered and legal; under `explain` on the source or a card in focus. A mark or
+`say` has to be there. Nothing in an answer is shaped like a link, and no angle
+bracket, control or format sign is in it ("What a model may write", below). One
+thing out of bounds refuses the whole answer: it is `unreadable`, and it counts. Central takes away only the
+space around a sentence and empty lines, and the one code fence that every
+task's answer may stand in (§2).
+
+**The catalogue.** Each card is an Oracle ID, a printing ID and a finish, as in
+a [structured log explanation](#structured-log-explanations-18-december-2026),
+and Central finds them all before it counts the ask. Where one is missing the
+answer is `unlisted` with the places of the missing cards, at no charge, so the
+client can ask again without them; nothing else is answered so. A request whose
+texts pass the 128 KiB is declined with a word of its own, `too_large`, at no
+charge too: fewer cards may fit. The texts are added up before anything is built
+from them, since an account with nothing left may ask as well. A log explanation
+that is too long goes on hearing `not_offered`: released clients ask again
+without its cards on that word alone. The task is offered only while the
+catalogue is there ([operations](operations.md#assistant-card-catalog)).
+
+**What a model may write.** This holds for every text of an answer that a player
+reads, whatever the task (`central_api::assistant`, `unlinked` and
+`link_shaped`). A scheme, `www.`, `@`, Markdown's `](` and a domain with a path
+(`name.top/`) are links, also where invisible signs part their letters. A domain
+alone is none, because real cards name some. In 433,063 lines of card names,
+rules and flavour text the two shapes new on 29 December 2026, `](` and the
+domain with a path, find nothing that the older ones did not. Unicode's format
+characters are refused: direction signs, zero-width spaces, soft hyphens, tags.
+The zero-width joiner and non-joiner stay, for emoji and scripts that need them.
+A player's own words may hold any of these, as pasted text does, and a card's
+name copied out of a pasted list loses them.
+
+**Implementation.** `central-api` (`assistant/zone.rs`) has the types and both
+checks, `central-assistant` (`zone.rs`) the two prompts, the binding and the
+reading. The numbers in the prompts are the constants of the check. The task has
+a deck's floor of tokens and time (§5). The development model marks the first
+rows that may be chosen, so a client can be driven without a provider.
+
+**Adversarial checks.** Asked and answered by tests:
+
+- *Can a card's text or the player's words give orders?* Both stand inside the
+  fence, the rules text of every card too, though it is Central's own copy. A
+  model that obeys a hostile text is refused where it marks a row that may not be
+  chosen, writes an address or adds a field.
+- *What can a turned model do at worst?* Mark three cards that may be chosen
+  with a wrong sentence, on the asker's own screen. It names a number, and the
+  client puts the card's name to it.
+- *Can an ask cost more than a deck?* No: the same tokens, time and budgets, and
+  the data is bounded before the ask is counted.
+- *Does a word, a card or an answer reach a log?* No: the job's line has the word
+  `zone_help`, the tier, the outcome and the token counts.
+- *Does an answer come back after a cancel or the time limit?* No. Both count,
+  since the provider was asked.
+
+What stays: Central cannot tell whether the board is true or whether the player
+may know it. A client that lies gets an answer about its own story.
+
 ## 1. The wire
 
 One new native operation, `Request::Assistant { request }`
@@ -362,7 +478,7 @@ client of today reads anything new.
 | Request | Answer |
 | --- | --- |
 | `Offer {}` | `Offer { tasks, tiers, provider, left, daily }`: what is offered to this account now. `tasks` empty when nothing is |
-| `Ask { tier, language, ask }` | `Asked { job, within_secs }`, or `Declined { reason }`. `language` (`en`, `de`) is the client's, for the note |
+| `Ask { tier, language, ask }` | `Asked { job, within_secs }`, or `Declined { reason }`. `language` (`en`, `de`) is the client's, for the note. Help with a zone may also hear `Unlisted { cards }` or the reason `too_large` ([above](#help-with-a-zones-cards)) |
 | `Poll { job }` | `Pending`, `Done { answer, left }`, `Failed { cause }` or `Gone` |
 | `Cancel { job }` | `Cancelled` |
 
@@ -548,7 +664,7 @@ them, which a deploy causes and nothing else. The limits are settings
 | Requests in all per UTC day | 2,000 | 0 to 1,048,576 |
 | Tokens out per call | 2,048, 4,096, 8,192 by tier | 256 to 131,072 |
 | Time per call | 20, 45, 90 s by tier | 5 to 1,024 s |
-| A deck job, a structured log explanation or a waiting room's changes, at least | 4,096 tokens, 60 s | within the two above |
+| A deck job, a structured log explanation, a waiting room's changes or help with a zone's cards, at least | 4,096 tokens, 60 s | within the two above |
 | Jobs held, running and finished | 256 | fixed |
 
 The ranges were widened on 4 December 2026 (owner: higher limits; migration
@@ -576,9 +692,12 @@ and its running slot is held until then.
 The provider gets the task's text: the player's sentence, the current
 filter or the client's lists, the pasted text or the page's text, a waiting
 room in numbers with the names the host's words have, the sentences and steps
-of an earlier proposal for it, and the client's language. Nothing else.
-Central's privacy text names the provider as a recipient before the operation is switched on in production (an owner
-decision, like the provider itself).
+of an earlier proposal for it, the excerpt of a game's log a player asks
+about, the cards of a zone with their texts and, for advice, the board in
+numbers ([above](#help-with-a-zones-cards)), and the client's language. Nothing
+else. Central's privacy text names the provider as a recipient before the
+operation is switched on in production (an owner decision, like the provider
+itself).
 
 A job logs its task, tier, outcome, duration and the provider's token
 counts. It never logs the sentence, the filter, the page's address or text,
@@ -589,9 +708,9 @@ of them.
 
 No conversation: every request stands alone, and one that goes on from an
 earlier proposal brings it along. No change of its own, for an administrator
-or a host neither. No card knowledge in Central:
-the client resolves names, legality and prints. No pictures. Nothing is
-stored beyond the in-memory job and budgets.
+or a host neither. No card knowledge in Central but the names and texts of its
+catalogue: the client resolves names, legality and prints. No pictures. Nothing
+is stored beyond the in-memory job and budgets.
 
 ## 8. Settings (design pass 2, 2.12.2026)
 
@@ -606,7 +725,7 @@ and one page of the administration, `/account/admin/assistant`.
 | Kind of API | DeepSeek, Gemini, OpenAI, Anthropic (4.12.2026), OpenAI-compatible |
 | Base URL | `https://` and a lowercase DNS name with a dot, or `http://` and a local host (`localhost`, a loopback, private or VPN address, below); then an optional port, a path, no user, query or fragment, at most 200 characters, no trailing `/` |
 | Model | 1 to 100 of `A-Z a-z 0-9 . _ : / -` |
-| Display name | one line of at most 40 characters, not link-shaped; players read it |
+| Display name | one line of at most 40 characters, not link-shaped (a domain with a path is allowed, as "z.example/model"); players read it |
 | Key | optional (4.12.2026); 20 to 255 visible ASCII characters; write-only |
 | Per tier | offered, effort (none, low, medium, high), token cap, time (§5) |
 | Budgets | §5 |
@@ -722,8 +841,9 @@ on the developer's machine (`http://127.0.0.1:1234/v1`) included.
   ask it answers: same kind, a filter on one line, a table that picks only
   from the ask's lists and leaves a seat for the asker, deck rows within
   250 of 250 with a printing of the plain shape, and notes, table and deck
-  names and card names that are never link-shaped (`://`, `www.`, `@`;
-  none of the 34,480 card names Baylee indexes is). `link_shape` takes
+  names and card names that are never link-shaped (`://`, `www.`, `@`,
+  since 29.12.2026 also `](` and a domain with a path; none of the 34,480 card
+  names Baylee indexes is). `link_shape` takes
   `https://`, a lowercase DNS name with a dot and a letter in its last
   label, no user, port or fragment, printable ASCII only; an address
   literal, `localhost` and every other scheme are refused before anything

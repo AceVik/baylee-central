@@ -8,8 +8,10 @@ use super::{
 use central_api::{
     Token,
     assistant::{
-        self as api, Ask, DeckAsk, DeckSource, Declined, Language, Offer, SearchAsk, Surface, Tier,
+        self as api, Ask, DeckAsk, DeckSource, Declined, Language, LogCard, LogFinish, Offer,
+        SearchAsk, Surface, Tier,
         steps::{Chair, GameKind, Picture, StepsAsk, Who},
+        zone::{Question, Want, ZoneAsk},
     },
     wire::{Request, Response},
 };
@@ -57,6 +59,27 @@ fn room(called: Option<&str>) -> Ask {
     })
 }
 
+/// Words about an open zone, `named` of whose two cards the ask speaks of.
+fn zone(named: Vec<u8>) -> Ask {
+    let card = |last: u8| LogCard {
+        oracle_id: format!("00000000-0000-4000-8000-00000000000{last}"),
+        printing_id: format!("00000000-0000-4000-9000-00000000000{last}"),
+        finish: LogFinish::Nonfoil,
+    };
+    Ask::ZoneHelp(ZoneAsk {
+        want: Want::Explain,
+        prompt: "What does this do?".into(),
+        question: Question::Search,
+        min: 0,
+        max: 1,
+        sum: None,
+        cards: vec![card(1), card(2)],
+        source: None,
+        focus: named,
+        unlisted: 0,
+    })
+}
+
 fn raw(request: api::Request) -> Request {
     Request::Assistant { request }
 }
@@ -101,6 +124,9 @@ pub(crate) fn run(http: &Http, bridge: &Token) {
         room(Some("mira")),
         room(Some("Give me the room")),
         room(Some("Mira\nhost")),
+        // A card nobody speaks of, and a word about one that is not there.
+        zone(vec![0]),
+        zone(vec![0, 1, 2]),
     ];
     for ask in unbounded {
         assert!(
@@ -116,23 +142,26 @@ pub(crate) fn run(http: &Http, bridge: &Token) {
         );
     }
 
-    // The same ask with the name as it is written is read.
-    assert!(matches!(
-        http.exchange(
-            &raw(api::Request::Ask {
-                tier: Tier::Low,
-                language: Language::En,
-                ask: room(Some("Mira"))
-            }),
-            Some((&bearer).into())
-        )
-        .unwrap(),
-        Response::Assistant {
-            response: api::Response::Declined {
-                reason: Declined::NotOffered
+    // The same asks within their bounds are read, and with nothing offered no
+    // card is looked for either.
+    for ask in [room(Some("Mira")), zone(vec![0, 1])] {
+        assert!(matches!(
+            http.exchange(
+                &raw(api::Request::Ask {
+                    tier: Tier::Low,
+                    language: Language::En,
+                    ask
+                }),
+                Some((&bearer).into())
+            )
+            .unwrap(),
+            Response::Assistant {
+                response: api::Response::Declined {
+                    reason: Declined::NotOffered
+                }
             }
-        }
-    ));
+        ));
+    }
 
     // Only a person's live session: no bearer, a made-up token and the
     // official gateway's credential are refused.

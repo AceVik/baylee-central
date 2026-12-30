@@ -8,8 +8,9 @@ use serde_json::{Value, json};
 
 /// Answers a search with the colours, types and "cheap" it recognises in
 /// the player's words, a table with a template and a number of chairs it
-/// recognises, and a deck with the rows of an export's shape; its note says
-/// it is the development model.
+/// recognises, a deck with the rows of an export's shape, and help with a zone
+/// with marks on the first cards it may mark; its note says it is the
+/// development model.
 pub struct Fake;
 
 /// A recognised word and the term it becomes.
@@ -226,6 +227,44 @@ fn room(picture: &str, words: &str) -> Value {
     json!({"steps": steps})
 }
 
+/// Marks on the first two offers that may be chosen, or, where nothing is
+/// offered, on the source and the cards in focus; and the note.
+fn zone(picture: &str, german: bool) -> Value {
+    let picture: Value = serde_json::from_str(picture).unwrap_or_default();
+    let list = |name: &str| picture[name].as_array().cloned().unwrap_or_default();
+    let found: Vec<Value> = if picture["offers"].is_array() {
+        let offers = list("offers").into_iter();
+        let legal = offers.filter(|offer| offer["legal"] == true);
+        legal.map(|offer| offer["offer"].clone()).collect()
+    } else {
+        let cards = std::iter::once(picture["source"].clone()).chain(list("focus"));
+        cards.map(|card| card["card"].clone()).collect()
+    };
+    // The source may be in focus too, and is marked once.
+    let mut numbers: Vec<Value> = Vec::new();
+    for number in found {
+        if number.is_number() && numbers.len() < 2 && !numbers.contains(&number) {
+            numbers.push(number);
+        }
+    }
+    let (why, say) = if german {
+        (
+            "Vom Entwicklungsmodell markiert.",
+            "Vom Entwicklungsmodell, nicht von einem Anbieter.",
+        )
+    } else {
+        (
+            "Marked by the development model.",
+            "By the development model, not a provider.",
+        )
+    };
+    let marks: Vec<Value> = numbers
+        .into_iter()
+        .map(|number| json!([number, why]))
+        .collect();
+    json!({"marks": marks, "say": say})
+}
+
 /// A draft that switches the first AI player on or off where `words` say
 /// "on" or "off", and else only words.
 fn drafts(words: &str) -> Value {
@@ -290,7 +329,9 @@ impl Model for Fake {
         let german = system.contains("in German.");
         let blocks = fenced(user);
         let block = |at: usize| blocks.get(at).map_or("", String::as_str);
-        let content = if system.contains("structured Magic game log") {
+        let content = if system.starts_with(crate::zone::HEAD) {
+            zone(block(0), german)
+        } else if system.contains("structured Magic game log") {
             json!({"explanation":if german {"Testauszug."}else{"Test excerpt."},"cards":[],"marks":[{"first":1,"last":1,"kind":"note"}],"more_turns":0})
         } else if system.contains("visible Magic game log") {
             json!({
@@ -325,7 +366,7 @@ impl Model for Fake {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::prompt::{Fence, compose, data};
+    use crate::prompt::{Fence, Prompt, compose, data, prepare};
     use crate::provider::{body, dialect, read, url};
     use central_api::assistant::settings::{ApiKind, ProviderKey, Settings};
     use central_api::assistant::{
@@ -337,7 +378,11 @@ mod tests {
     /// both dialects, which must agree.
     fn run(ask: &Ask, language: Language) -> Answer {
         let fence = Fence::fresh(&data(ask)).unwrap();
-        let prompt = compose(ask, language, &fence).unwrap();
+        through(ask, &compose(ask, language, &fence).unwrap())
+    }
+
+    /// The same for a prompt of `ask` that is made already.
+    fn through(ask: &Ask, prompt: &Prompt) -> Answer {
         let key = ProviderKey::new("fake-key-for-tests-only".into()).unwrap();
         let answers: Vec<Answer> = [ApiKind::DeepSeek, ApiKind::Anthropic]
             .into_iter()
@@ -346,7 +391,7 @@ mod tests {
                     api,
                     ..Settings::default()
                 };
-                let body = body(&settings, Tier::Low, ask.task(), &prompt);
+                let body = body(&settings, Tier::Low, ask.task(), prompt);
                 let reply = Fake
                     .call(&Call {
                         url: &url(&settings),
@@ -528,6 +573,32 @@ mod tests {
                 },
             ] if *seats == [2]
         ));
+    }
+
+    #[test]
+    fn the_fake_marks_what_may_be_marked_in_a_zone() {
+        use crate::zone::tests::{advise, explain, shelf};
+        use central_api::assistant::zone::Mark;
+        let shelf = shelf();
+        let marks = |ask, lang| {
+            let ask = Ask::ZoneHelp(ask);
+            let prompt = prepare(&ask, lang, Some(&shelf)).unwrap();
+            let Answer::ZoneHelp(answer) = through(&ask, &prompt) else {
+                panic!("help with a zone");
+            };
+            let at = |mark: &Mark| mark.at;
+            (
+                answer.marks.iter().map(at).collect::<Vec<_>>(),
+                answer.say.contains("Entwicklungsmodell"),
+            )
+        };
+        // the second row may not be chosen
+        assert_eq!(marks(advise(), Language::De), (vec![0, 2], true));
+        assert_eq!(marks(explain(), Language::En), (vec![0, 1], false));
+        // the source in focus is one card
+        let mut twice = explain();
+        twice.focus = vec![0, 1];
+        assert_eq!(marks(twice, Language::En), (vec![0, 1], false));
     }
 
     #[test]

@@ -84,6 +84,7 @@ fn asked(http: &Http, player: &Session) {
             Task::BugReview,
             Task::RoomSteps,
             Task::LogExplanation,
+            Task::ZoneHelp,
         ]
     );
     assert_eq!(offer.tiers.len(), 3);
@@ -161,6 +162,7 @@ fn asked(http: &Http, player: &Session) {
     game_log_advice(http, player);
     structured_log(http, player);
     room_steps(http, player);
+    zone_help(http, player);
 }
 
 fn structured_log(http: &Http, player: &Session) {
@@ -300,6 +302,83 @@ fn room_steps(http: &Http, player: &Session) {
         plan.steps.as_slice(),
         [Step::SpreadTeams {}, Step::Begin {}]
     ));
+}
+
+/// Words about an open zone, to explain and to advise; and a card the
+/// catalogue lacks, which starts nothing, costs nothing and is named.
+fn zone_help(http: &Http, player: &Session) {
+    use central_api::assistant::{
+        LogCard, LogFinish,
+        zone::{Board, Offered, Phase, Question, Seat, Want, ZoneAsk},
+    };
+    let listed = LogCard {
+        oracle_id: "00000000-0000-0000-0000-000000000001".into(),
+        printing_id: "00000000-0000-0000-0000-000000000002".into(),
+        finish: LogFinish::Etched,
+    };
+    let seat = |me| Seat {
+        me,
+        life: 20,
+        permanents: Vec::new(),
+        graveyard: 0,
+        exile: 0,
+        library: 60,
+        hand: 7,
+    };
+    let row = |legal| Offered {
+        card: 0,
+        copies: 1,
+        legal,
+    };
+    let explain = ZoneAsk {
+        want: Want::Explain,
+        prompt: "What is asked here?".into(),
+        question: Question::Search,
+        min: 0,
+        max: 1,
+        sum: None,
+        cards: vec![listed.clone()],
+        source: Some(0),
+        focus: Vec::new(),
+        unlisted: 0,
+    };
+    let advise = ZoneAsk {
+        want: Want::Advise(Board {
+            offered: vec![row(false), row(true)],
+            hand: Vec::new(),
+            seats: vec![seat(true), seat(false)],
+            turn: 3,
+            phase: Phase::FirstMain,
+            my_turn: true,
+        }),
+        ..explain.clone()
+    };
+    let start = |ask: &ZoneAsk| {
+        let ask = Ask::ZoneHelp(ask.clone());
+        player.assistant_ask(http, Tier::Low, Language::De, ask)
+    };
+    let mut lacking = explain.clone();
+    lacking.cards.push(LogCard {
+        finish: LogFinish::Foil,
+        ..listed
+    });
+    // a card nobody names never leaves the client
+    assert!(start(&lacking).is_err());
+    lacking.focus = vec![1];
+    assert_eq!(start(&lacking).unwrap(), Started::Unlisted(vec![1]));
+    for (ask, at, remaining) in [(explain, 0, 21), (advise, 1, 20)] {
+        let Started::Job { job, within_secs } = start(&ask).unwrap() else {
+            panic!("no job for a zone started");
+        };
+        assert_eq!(within_secs, 60);
+        let (Answer::ZoneHelp(help), left) = settled(http, player, job, &Ask::ZoneHelp(ask)) else {
+            panic!("no help with a zone")
+        };
+        assert_eq!(left, remaining);
+        assert_eq!(help.marks.len(), 1);
+        assert_eq!(help.marks[0].at, at);
+        assert_ne!(help.say, "");
+    }
 }
 
 /// The drafts for AI players over the website's listener: the administrator
@@ -554,7 +633,7 @@ pub(crate) fn run(
             .ok()
             .and_then(|started| match started {
                 Started::Declined(reason) => Some(reason),
-                Started::Job { .. } => None,
+                Started::Job { .. } | Started::Unlisted(_) => None,
             }),
         Some(central_api::assistant::Declined::NotOffered)
     );

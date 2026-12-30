@@ -7,6 +7,8 @@ use serde_json::json;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 
+mod zone;
+
 /// A clock the test moves.
 struct Manual {
     start: Instant,

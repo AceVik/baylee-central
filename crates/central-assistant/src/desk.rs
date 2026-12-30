@@ -33,6 +33,8 @@ const TASKS: [Task; 8] = [
     Task::BugReview,
     Task::RoomSteps,
 ];
+/// The tasks that read the card catalogue, offered while there is one.
+const CATALOG_TASKS: [Task; 2] = [Task::LogExplanation, Task::ZoneHelp];
 /// Jobs held, running and finished, for everyone.
 const JOBS_HELD: usize = 256;
 /// How long a finished job waits for its poll.
@@ -371,9 +373,7 @@ impl<M: Model> Desk<M> {
     ) -> Result<([u8; 16], u16), Declined> {
         // Drawn before the lock; failing here costs the account nothing.
         let job = id().ok_or(Declined::Busy)?;
-        let prompt = work
-            .prompt(self.shared.catalog.as_deref())
-            .ok_or(Declined::NotOffered)?;
+        let prompt = work.prompt(self.shared.catalog.as_deref())?;
         let (mut state, now) = self.shared.current();
         let configured = state.offered(now).ok_or(Declined::NotOffered)?;
         let settings = &configured.settings;
@@ -422,6 +422,23 @@ impl<M: Model> Desk<M> {
             return Err(Declined::Busy);
         }
         Ok((job, said_secs(within_secs)))
+    }
+
+    /// The cards of an ask for help with a zone that the catalogue does not
+    /// have, by their place in it. None while the task is not offered, so that
+    /// an ask hears that first.
+    fn unlisted(&self, ask: &Ask) -> Vec<u8> {
+        let Ask::ZoneHelp(ask) = ask else {
+            return Vec::new();
+        };
+        let (state, now) = self.shared.current();
+        let offered = state.offered(now).is_some();
+        drop(state);
+        self.shared
+            .catalog
+            .as_deref()
+            .filter(|catalog| offered && catalog.ready())
+            .map_or_else(Vec::new, |catalog| crate::zone::unlisted(ask, catalog))
     }
 
     /// How `account`'s `job` stands, of drafts or of a player's asks; a
@@ -479,7 +496,9 @@ impl<M: Model> AssistantDesk for Desk<M> {
                         .catalog
                         .as_ref()
                         .filter(|c| c.ready())
-                        .map(|_| Task::LogExplanation),
+                        .map_or(&[][..], |_| &CATALOG_TASKS)
+                        .iter()
+                        .copied(),
                 )
                 .collect(),
             tiers,
@@ -490,10 +509,14 @@ impl<M: Model> AssistantDesk for Desk<M> {
     }
 
     fn ask(&self, account: [u8; 16], tier: Tier, language: Language, ask: Ask) -> api::Response {
-        if !TASKS.contains(&ask.task()) && ask.task() != Task::LogExplanation {
+        if !TASKS.contains(&ask.task()) && !CATALOG_TASKS.contains(&ask.task()) {
             return api::Response::Declined {
                 reason: Declined::NotOffered,
             };
+        }
+        let cards = self.unlisted(&ask);
+        if !cards.is_empty() {
+            return api::Response::Unlisted { cards };
         }
         match self.start(account, Some(tier), Work::Player(ask, language)) {
             Ok((job, within_secs)) => api::Response::Asked { job, within_secs },
