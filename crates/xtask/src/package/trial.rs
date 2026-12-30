@@ -41,13 +41,34 @@ pub(super) fn run(
     migrations: &[String],
     one_way: &[String],
 ) -> Result<std::result::Result<(), String>> {
+    let source = std::env::var_os("CENTRAL_TRIAL_SOURCE").map(|path| root.join(path));
+    if let Some(source) = &source {
+        let commits = super::commits(source)?;
+        let revision = commits.first().or_fail("missing previous revision")?;
+        if !super::commits(root)?.contains(revision) || revision == commit {
+            return Err(Fail::new("the fixture must come from an earlier commit"));
+        }
+        if let Ok(previous) = before
+            && revision != &previous.manifest.commit
+        {
+            return Err(Fail::new(
+                "the store tests are not from the signed release before",
+            ));
+        }
+    }
     let driver = load_driver(root)?;
     let new = files.join("central-service");
-    let old = before
+    let previous = before
         .as_ref()
         .ok()
-        .map(|before| before.files.join("central-service"));
-    let first = before.as_ref().map_or(files, |before| &before.files);
+        .map(|b| b.files.clone())
+        .or_else(|| source.as_ref().map(|s| s.join("target/debug")));
+    let old = previous
+        .as_ref()
+        .map(|folder| folder.join("central-service"));
+    let first = previous.as_deref().unwrap_or(files);
+    let old_driver = source.as_deref().map(load_driver).transpose()?;
+    let players = old_driver.as_deref().unwrap_or(&driver);
     let rig = Rig::new(
         &first.join("grants.sql"),
         &first.join("central-service"),
@@ -56,7 +77,11 @@ pub(super) fn run(
     let outcome = (|| {
         let mut usual = BTreeSet::new();
         if let Some(old) = &old {
-            usual = evening(&driver, &rig, old, None)?;
+            usual = evening(players, &rig, old, None)?;
+            rig.rights(
+                b"DO $$ BEGIN IF NOT EXISTS (SELECT FROM central_identity.accounts)
+                THEN RAISE EXCEPTION 'empty fixture'; END IF; END $$;",
+            )?;
             println!("package: the release before ran on its own database");
         }
         rig.adopt(&files.join("grants.sql"), &new)?;
@@ -83,7 +108,14 @@ pub(super) fn run(
         );
         let back = rig
             .rights(&rights)
-            .and_then(|()| evening(&driver, &rig, old, None))
+            .and_then(|()| {
+                rig.old_stores(
+                    source
+                        .as_deref()
+                        .or_fail("no previous source for store tests")?,
+                )
+            })
+            .and_then(|()| evening(players, &rig, old, None))
             .and_then(|refused| nothing_new(&usual, &refused));
         Ok(match back {
             Ok(()) => {
@@ -177,6 +209,20 @@ fn answers_as(address: SocketAddr, commit: &str) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::{Refusals, nothing_new};
+
+    #[test]
+    #[ignore = "requires a built central-service and the PostgreSQL 18 fixture"]
+    fn release_store_fixture() {
+        let root = crate::workspace::root().unwrap();
+        let target = std::env::var_os("CARGO_TARGET_DIR")
+            .map_or_else(|| root.join("target"), std::path::PathBuf::from);
+        let service = target.join("debug/central-service");
+        let grants = root.join("ops/grants.sql");
+        let rig = super::Rig::new(&grants, &service, None).unwrap();
+        let result = rig.old_stores(&root);
+        rig.clean().unwrap();
+        result.unwrap();
+    }
 
     #[test]
     fn one_request_that_was_answered_before_is_enough() {

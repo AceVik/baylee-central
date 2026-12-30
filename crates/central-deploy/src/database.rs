@@ -183,12 +183,42 @@ impl Database<'_> {
         Err(Fail::passing("a killed migration does not end"))
     }
 
+    /// One low-priority reader, with a bound on waiting behind DDL.
+    pub fn snapshot(&self, file: File) -> Result<()> {
+        let mut args = self.args("pg_dump", &["-Fc", "--lock-wait-timeout=5s"]);
+        args.splice(3..3, ["nice", "-n", "19", "ionice", "-c", "3"]);
+        run_into("docker", &args, None, file, LONG)
+    }
+
     /// Writes a dump into `file`.
     ///
     /// # Errors
     /// When it cannot be made.
     pub fn dump(&self, file: File) -> Result<()> {
         run_into("docker", &self.args("pg_dump", &["-Fc"]), None, file, LONG)
+    }
+
+    /// Whether a dump reads to its end. Nothing is written.
+    ///
+    /// # Errors
+    /// When it is cut short or damaged.
+    pub fn reads(&self, dump: File) -> Result<()> {
+        let container = self.0.container.as_str();
+        let args = ["exec", "-i", container, "pg_restore", "-f", "/dev/null"];
+        run("docker", &args, Input::File(dump), LONG)
+            .map(|_| ())
+            .during("the dump does not read")
+    }
+
+    /// Central's roles on this server, separated by commas.
+    ///
+    /// # Errors
+    /// When it does not say.
+    pub fn roles(&self) -> Result<String> {
+        self.ask(
+            "SELECT pg_catalog.string_agg(rolname::text, ',') FROM pg_catalog.pg_roles
+              WHERE pg_catalog.starts_with(rolname::text, 'central_')",
+        )
     }
 
     /// Puts a dump in the place of what is there, all of it or nothing. The SQL

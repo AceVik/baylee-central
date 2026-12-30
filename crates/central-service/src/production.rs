@@ -707,6 +707,41 @@ pub(super) fn run_check() -> ExitCode {
     }
 }
 
+/// The two store logins alone. No listener, signing keys, background jobs
+/// or release announcement. Connecting checks the pending store as well.
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CheckDatabase {
+    database: Database,
+    legacy: Database,
+}
+
+pub(super) async fn check_database() -> ExitCode {
+    if checked_database().await.is_ok() {
+        println!("central: database accepted");
+        ExitCode::SUCCESS
+    } else {
+        eprintln!("central: database check failed");
+        ExitCode::FAILURE
+    }
+}
+
+async fn checked_database() -> Result<(), ()> {
+    let mut settings: CheckDatabase = parse(&read_settings()?)?;
+    let accounts = AccountStore::connect(settings.database.server()?)
+        .await
+        .map_err(|_| ())?;
+    let read = accounts.registration_open().await;
+    accounts.close().await.map_err(|_| ())?;
+    read.map_err(|_| ())?;
+    let legacy = LegacyStore::connect(settings.legacy.server()?)
+        .await
+        .map_err(|_| ())?;
+    let read = legacy.candidate("trialabsent").await;
+    legacy.close().await.map_err(|_| ())?;
+    read.map(|_| ()).map_err(|_| ())
+}
+
 /// Apply pending migrations once, under the migration login, then exit.
 pub(super) async fn run_migration() -> ExitCode {
     if migrate().await.is_ok() {

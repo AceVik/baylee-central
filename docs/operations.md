@@ -23,7 +23,7 @@ or Tower economy inside Central.
 
 ## Deck placement after edits
 
-Migration 000074 and its matching service require production approval.
+Migration 000074 ships with its matching service under the [signed update procedure](#updates-from-signed-packages).
 Back up before applying it, stop the old writer and apply the normal
 grants. There is no global rerank. Confirm an existing list resumes its
 record, then preview edits at and beyond 75% on a dedicated test account.
@@ -154,10 +154,15 @@ build older than it ends `--modes` with its usage and status 1.
   nothing and exits, so that a build can be asked whether it would start; a `mail` block or a
   picture socket the service would refuse is refused here too. The installer asks it before
   it stops anything.
+- `--check-database` takes just `database` and `legacy`, each a database login
+  in the same form as `database` below. It opens the pending, account and legacy
+  stores, checks their privileges, reads registration and checks a legacy lookup.
+  It starts no listeners or jobs and emits no rows. The HTTP liveness route has
+  no database query.
 - `--migrate-stdin` applies pending migrations once under the migration login
   and exits. Input: `database` only. The service never migrates by itself.
 - `--migrations` prints the migrations this build knows, and those without a way back, as one
-  JSON line, `{"migrations": […], "one_way": […]}`. It reads nothing and connects to nothing; the
+  JSON line, `{"migrations": […], "one_way": […], "row_changes": {…}}`. It reads nothing and connects to nothing; the
   package's manifest is made from it.
 - `--after-restore-stdin` and `--erase-accounts-stdin`, under the migration
   login, are the operator's two steps after a restore of an older backup
@@ -2728,10 +2733,46 @@ package in CI (`.github/workflows/release.yml`): `central-service`,
    ([ranked](ranked.md#while-an-update-waits)); after three hours people are
    paired again for the rest of the day and the operator gets a mail. It waits on
    and never cuts a match off.
-5. It copies what is installed to `/opt/baylee-central/before`, stops Central,
-   dumps the database, puts the programs in place, migrates, gives the runtime
-   its rights, starts Central and waits until `/health/release` names the new
-   commit. Then the same for the website.
+5. With both locks held, it tries the release on a fresh copy while the old
+   Central serves. It discards the copy, pauses pairing and checks again for
+   matches. A new match means another wait and another fresh copy next time.
+6. It copies what is installed to `/opt/baylee-central/before`, stops Central,
+   dumps the database, reads the dump to its end, puts the programs in place,
+   migrates, gives the runtime its rights, starts Central and waits until
+   `/health/release` names the new commit. Then the same for the website.
+
+**The database rehearsal.** The signing environment `central-release` still
+requires approval. The server applies the signed migrations automatically after
+the checks above. No separate approval is needed for a live migration.
+
+Before the copy starts, the state filesystem must have four times
+`pg_database_size` plus 1 GiB free for the archive, database, WAL and rewrites.
+This is a reserve, not a bound on what arbitrary SQL can write. The updater
+uses one low-priority `pg_dump` with a five-second lock wait, then a separate
+PostgreSQL 18 cluster with a random database name in a private systemd network.
+The copy never connects to the live cluster. It has the roles of Central's
+that the server has (`central_…`) and no other, so that a release giving rights
+to a role the server lacks fails here. The unit runs at nice 19, idle I/O
+priority and at most one CPU, with parallel queries and index builds disabled.
+Reading a snapshot still uses live database I/O. Allow for that in capacity tests.
+
+The service migrates the restored data. The installer applies the package's
+grants, runs `--check-database` with both store roles read-only and compares
+the count of every pre-existing user table with the restored snapshot.
+Only the migration ledger and tables explicitly listed in
+`central_migration::row_changes` for migrations just applied may change counts.
+A missing table also fails this check. When `back_to` names the installed
+commit, it applies the package's revocations and the installed grants and runs
+the installed service's check too.
+
+The archive and cluster stay under the root-only state directory. Only the
+isolated unit gets the dump on stdin and a writable mount of its working
+directory. After failure or success both are removed before any live step.
+After interruption the next run stops the unit and removes both before looking
+for a release, even with updates switched off. To clear an interrupted run
+immediately, run `central-deploy run`. A failed or interrupted rehearsal leaves
+the live database and service alone. It sends one notice and waits for a new
+commit or `central-deploy retry`. A manual install explicitly retries.
 
 A start is given up when systemd starts the program no more, when it has died and
 half a minute is over, or when it names another commit by then. One that lives and
@@ -2743,7 +2784,11 @@ that migration's sessions in the database, which are called `central-deploy`; ev
 other session of the login goes on. When Central came up again in between, it is
 stopped only where it has to be, and never while a ranked match is played.
 
-**Who hears of it.** Every failed update sends a mail. A run that gets nowhere
+**Who hears of it.** Each notice goes to the operator by mail. A linked
+private Telegram channel also gets its subject, even when Central or the mailer
+is down. Root checks that the channel is private and the bot can post before
+each send. A delivery failure is logged and the other route is still tried.
+Use `central-deploy alert test` after changing either target. A run that gets nowhere
 before that (a setting it does not understand, a folder that is not root's, a
 signature that does not fit) changes nothing and is tried again ten minutes later;
 at the third in a row one mail says "Central's updates are stuck", and when GitHub
@@ -2771,6 +2816,8 @@ as off, with an error in the log.
 | `list <tag>` | checks a release's package and lists every file in it |
 | `install <tag>` | installs this release now, with the same checks and the same waiting; also with the switch off |
 | `install --from <folder>` | the same with a package's three files from a folder, when GitHub cannot be reached |
+| `alert test` | sends a test to the operator and the linked private channel |
+| `alert backup`, `alert mailer` | the infrastructure units' fixed failure notices |
 | `retry` | lets the next run try a release again that failed |
 | `restore <dump>` | puts a dump and the release that made it back |
 | `check`, `check github` | whether a run of this program would get as far as looking at a release; changes nothing |
@@ -2785,7 +2832,12 @@ to `/opt/baylee-central/bin` and call it by hand.
 A release is tried in CI before it is signed: it migrates the database of the
 release before it, and then that release has to run on the result, with the rights
 it gets on the server, and refuse its players nothing it did not refuse them
-before. The first line of the build job's summary says how that went.
+before. The database is filled through that release's own service and synthetic
+players. Its store tests run from its verified commit on the migrated database
+under the old grants, without reapplying old migrations. A failed test prevents
+a rollback claim. For the first signed package CI builds the previous tagged
+service from source and makes no rollback claim. The first line of the build
+job's summary says how that went.
 
 - **Way back: yes.** When the new Central does not start, the old one is put back
   with its own rights, and the operator gets a mail. The database keeps the new
@@ -2824,7 +2876,9 @@ made. Gateways and running games go on. `central-deploy status` says why, and
 ### The dumps
 
 One is taken for each update, in `/var/lib/baylee-central-deploy/dumps`, for root
-alone, and removed after seven days; while Central stands still none is removed.
+alone. It counts only once `pg_restore` has read all of it: with one that does not
+read nothing is migrated, and the old Central starts again. It is removed after seven
+days; while Central stands still none is removed.
 Each is named after the release whose tables it has. When a second release fails
 while Central stands still, its dump has the tables of the first one that failed:
 `restore` refuses it, because the release that is kept cannot run on them, and takes
@@ -2840,7 +2894,7 @@ by others). A line that is not understood stops the updates.
 | Setting | Default |
 | --- | --- |
 | `AUTO_UPDATE` | `on` |
-| `MAIL_TO`, `MAILER`, `MAILER_TOKEN` | no mail, and then nothing is installed by itself; with `MAIL_TO` the mailer's address on this machine is needed, and its token is read from `/etc/baylee-central/deploy-mailer.token` |
+| `MAIL_TO`, `MAILER`, `MAILER_TOKEN` | set `MAIL_TO` for automatic updates. The local mailer defaults to `127.0.0.1:28795` and reads its token from `/etc/baylee-central/deploy-mailer.token` |
 | `RELEASE_KEYS` | `/etc/baylee-central/release-keys` |
 | `CENTRAL_ROOT`, `UNIT`, `LISTEN`, `BROWSER_LISTEN` | `/opt/baylee-central`, `baylee-central`, `127.0.0.1:28790`, `127.0.0.1:28791` |
 | `WEB_BIN`, `SITE_ROOT`, `WEB_UNIT`, `WEB_LISTEN` | `/opt/baylee-app/bin`, `/opt/baylee-app/site`, `baylee-app-web`, `127.0.0.1:28794` |
@@ -2856,43 +2910,187 @@ about compiling and are passed over.
 
 ### The first installation
 
-Once, as root. Until the timer is enabled nothing happens by itself.
+Run this checklist once as root in Bash on the server. Stop at a failed
+check. Start in a trusted, reviewed checkout of the chosen release for
+`ops/`, with the public key independently confirmed by the owner. The
+database, unit for Central, service credentials and mail relay come from
+host provisioning. Keep an existing server's secrets and deployed revision.
 
-1. `/opt/baylee-central` and `/opt/baylee-app`, both whole, and every folder above
-   them have to be root's and writable by nobody else (`chown -R root:root`,
-   `chmod -R go-w`), and none of them a link: what lies there runs as root or as
-   Central, and the installer renames folders there. It refuses to run otherwise
-   and names the first one. The build user's `/opt/baylee-central/src` can go.
-   Put `MAIL_TO` and `MAILER` into `/etc/baylee-central/deploy-hook.env`
-   ([settings](#settings)), without which nothing is installed by itself.
-2. Write the public key into `/etc/baylee-central/release-keys` (root's,
-   `0644`), from the owner and not from the release.
-3. Download the release's manifest, signature and payload and the single file
-   `central-deploy` into an empty folder. That program is not trusted yet; check
-   it with OpenSSL, where `KEY` is the line from step 2 and `NAME` the
-   package's name:
+- [ ] **Check the host and reserve the window.** Keep the old deploy hook
+  idle and the updater timer off until the last step. Verify a recent
+  recoverable backup. On a new host follow [provisioning](#provisioning-once-as-a-database-superuser)
+  first, including verified TLS, the three separate logins and the local
+  socket rule for the migrator. Confirm that the two configuration documents
+  name the same database as the updater.
 
-   ```sh
-   printf -- '-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA%s\n-----END PUBLIC KEY-----\n' "$KEY" > key.pem
-   base64 -d "$NAME.manifest.json.sig" > sig.bin
-   openssl pkeyutl -verify -pubin -inkey key.pem -rawin -in "$NAME.manifest.json" -sigfile sig.bin
-   grep -A3 '"central-deploy"' "$NAME.manifest.json"; sha256sum central-deploy
-   ```
+  ```sh
+  set -euo pipefail
+  umask 077
+  OPS=$PWD/ops
+  read -r -p 'Release tag (including v) ' TAG
+  [[ $TAG =~ ^v[0-9][0-9A-Za-z.-]*$ ]]
+  if systemctl is-active --quiet baylee-central-update.timer; then
+    systemctl stop baylee-central-update.timer
+  fi
+  if systemctl is-active --quiet baylee-central-update.service; then
+    echo "Wait for the current update to finish."
+    exit 1
+  fi
+  systemctl is-active docker
+  systemctl is-active baylee-mailer
+  systemctl cat baylee-central.service >/dev/null
+  id central
+  docker exec baylee-postgres-1 nice -n 19 ionice -c 3 pg_dump --version
+  docker exec baylee-postgres-1 psql -X -w -U central_migrator -d baylee_central -Atc \
+    "SELECT current_database(), current_user, current_setting('server_version_num'), pg_database_size(current_database())"
+  ```
 
-   It must say `Signature Verified Successfully`, and both hashes must be the
-   same.
-4. `install -D -o root -g root -m 0755 central-deploy /opt/baylee-central/bin/central-deploy`.
-   Where Central runs already, `/opt/baylee-central/state/deployed` has to name
-   its commit (the old hook wrote it).
-5. `central-deploy check-cpu`, `central-deploy check`, `central-deploy list
-   --from <folder>`, then `central-deploy install --from <folder>`. The first
-   package was tried on no release before it, so it goes back by itself only
-   when it brings no migration the database does not have.
-6. Install `ops/baylee-central-update.service` and `.timer` in
-   `/etc/systemd/system`, and `ops/10-central` as
-   `/etc/baylee/deploy-hooks.d/10-central` (`0755`) over the old hook. Then
-   `systemctl daemon-reload` and
-   `systemctl enable --now baylee-central-update.timer`.
+- [ ] **Prepare the private cluster tools.** Install PostgreSQL 18 tools
+  locally without creating a host cluster. The live server stays in Docker.
+  The rehearsal account must have no other jobs, login or extra groups.
+
+  ```sh
+  apt-get install postgresql-common util-linux openssl jq curl ca-certificates ffmpeg
+  grep -qx 'create_main_cluster = false' /etc/postgresql-common/createcluster.conf ||
+    printf '\ncreate_main_cluster = false\n' >> /etc/postgresql-common/createcluster.conf
+  apt-get install postgresql-18
+  /usr/lib/postgresql/18/bin/pg_ctl --version
+  id central-rehearsal >/dev/null 2>&1 ||
+    useradd --system --no-create-home --shell /usr/sbin/nologin central-rehearsal
+  id central-rehearsal
+  ```
+
+- [ ] **Prepare root's paths.** Inspect existing files first. Move old build
+  trees out of these roots. Refuse links or untrusted binaries. Reconcile
+  ownership with the host playbook. Allow four database sizes plus 1 GiB
+  free on the state filesystem and space for the programs under `/opt`.
+
+  ```sh
+  install -d -m 0755 /opt/baylee-central/{bin,state,staged} /opt/baylee-app/bin
+  install -d -m 0700 /etc/baylee-central /var/lib/baylee-central-deploy
+  chown -R root:root /opt/baylee-central /opt/baylee-app
+  chmod -R go-w /opt/baylee-central /opt/baylee-app
+  df -B1 /var/lib/baylee-central-deploy /opt
+  cd /etc/baylee-central
+  for f in central.json migrate.json /etc/baylee-app/web.json; do
+    test -s "$f"
+    chown root:root "$f"
+    chmod 0600 "$f"
+  done
+  if test -e /opt/baylee-central/bin/central-service; then
+    grep -Eq '^[0-9a-f]{40}$' /opt/baylee-central/state/deployed
+    test -s /opt/baylee-central/staged/grants.sql
+  fi
+  ```
+
+- [ ] **Set the operator address and mail credential.** Register a dedicated sender
+  credential with the local mailer and install its matching file from
+  private provisioning. In the editor set `AUTO_UPDATE=off` and one
+  `MAIL_TO=` line with the operator's address. Set `MAILER=` only for a
+  different loopback endpoint. Set `BUILD_USER=` to the owner of the gateway's
+  sources unless that is `deploy`: with a wrong one the hook of every gateway
+  deploy fails. Keep this file and the credential off git.
+
+  ```sh
+  read -r -p "Path to provisioned sender credential " CREDENTIAL
+  install -m 0600 -o root -g root "$CREDENTIAL" deploy-mailer.token
+  stat -c 'BUILD_USER=%U' /opt/baylee/src
+  touch deploy-hook.env
+  chmod 0600 deploy-hook.env
+  editor deploy-hook.env
+  grep -qx 'AUTO_UPDATE=off' deploy-hook.env
+  grep -q '^MAIL_TO=.' deploy-hook.env
+  ```
+
+  When the owner links a private channel, give the bot permission to post,
+  provision `telegram.token` in `central.json` and copy the linked channel's
+  negative decimal ID from the administrator settings. Run these commands
+  then and on relinking. On unlink run `rm -f /etc/baylee-central/telegram-channel`
+  as well. This independent copy works during database and service outages.
+
+  ```sh
+  read -rs -p 'Linked channel ID ' channel
+  [[ $channel =~ ^-[1-9][0-9]*$ ]]
+  printf '%s\n' "$channel" > telegram-channel.new
+  chmod 0600 telegram-channel.new
+  mv -f telegram-channel.new telegram-channel
+  unset channel
+  ```
+
+- [ ] **Verify the bootstrap installer before executing it.** Compare
+  `KEY` with the public half supplied separately. Expect
+  `Signature Verified Successfully` and `central-deploy: OK`. The signed
+  manifest must name the requested tag and exactly one installer.
+
+  ```sh
+  KEY='MsvENa819FIZQHI5qCLGrIdGyT38dIsoDSVCsB6Lqj4='
+  grep -Fxq "$KEY" "$OPS/central-release-keys"
+  printf '%s\n' "$KEY" > release-keys
+  chmod 0644 release-keys
+  DIR=$(mktemp -d)
+  cd "$DIR"
+  NAME=baylee-central-${TAG#v}-x86_64-unknown-linux-gnu
+  for f in "$NAME.manifest.json" "$NAME.manifest.json.sig" "$NAME.payload.gz" central-deploy; do
+    curl -fsSL --proto '=https' --max-time 600 -o "$f" \
+      "https://github.com/AceVik/baylee-central/releases/download/$TAG/$f"
+  done
+  printf -- '-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA%s\n-----END PUBLIC KEY-----\n' "$KEY" > key.pem
+  base64 -d "$NAME.manifest.json.sig" > sig.bin
+  openssl pkeyutl -verify -pubin -inkey key.pem -rawin -in "$NAME.manifest.json" -sigfile sig.bin
+  hash=$(jq -er --arg tag "$TAG" 'select(.tag == $tag) | [.files[] | select(.path == "central-deploy" and .run)] | select(length == 1) | .[0].sha256 | select(test("^[a-f0-9]{64}$"))' "$NAME.manifest.json")
+  printf '%s  central-deploy\n' "$hash" | sha256sum --check --strict
+  DEPLOY=/opt/baylee-central/bin/central-deploy
+  install -o root -g root -m 0755 central-deploy "$DEPLOY"
+  ```
+
+- [ ] **Install the units and check both alert destinations.** Verify that
+  the mail arrives and, when linked, that the channel gets the subject.
+  The infrastructure playbook installs `baylee-operator-alert@.service` and
+  the backup and mailer failure hooks. Check them after provisioning.
+
+  ```sh
+  install -m 0644 "$OPS"/baylee-central-update.{service,timer} "$OPS"/baylee-app-web.service \
+    "$OPS"/central-picture.socket "$OPS"/central-picture@.service /etc/systemd/system/
+  systemctl daemon-reload
+  systemctl cat baylee-operator-alert@backup.service >/dev/null
+  systemctl show -p OnFailure baylee-backup.service baylee-mailer.service
+  "$DEPLOY" check-cpu
+  "$DEPLOY" check github
+  "$DEPLOY" alert test
+  "$DEPLOY" list --from "$DIR"
+  ```
+
+- [ ] **Install once by hand.** A wait (75) means try again after the
+  match, backup or gateway deploy. Check the commit and both services.
+  The first package has no automatic way back after a committed migration.
+
+  ```sh
+  systemctl enable --now central-picture.socket
+  umask 022
+  "$DEPLOY" install --from "$DIR"
+  "$DEPLOY" status
+  test "$(cat /opt/baylee-central/state/deployed)" = "$(jq -er .commit "$NAME.manifest.json")"
+  systemctl is-active baylee-central.service
+  systemctl is-active baylee-app-web.service
+  systemctl enable baylee-central.service baylee-app-web.service
+  ```
+
+- [ ] **Hand updates to the timer.** Change the single switch to
+  `AUTO_UPDATE=on`. Ask the hook about the gateway that runs: it has to say
+  that the installed Central has its revision. Verify the next run and remove
+  the bootstrap download.
+
+  ```sh
+  install -D -m 0755 "$OPS/10-central" /etc/baylee/deploy-hooks.d/10-central
+  editor /etc/baylee-central/deploy-hook.env
+  grep -qx 'AUTO_UPDATE=on' /etc/baylee-central/deploy-hook.env
+  /etc/baylee/deploy-hooks.d/10-central prepare "$(cat /opt/baylee/state/deployed)"
+  systemctl enable --now baylee-central-update.timer
+  systemctl list-timers baylee-central-update.timer
+  "$DEPLOY" status
+  cd /
+  rm -r -- "$DIR"
+  ```
 
 ### Making a release
 
@@ -2900,8 +3098,8 @@ Tag the commit on main (`git tag -a v0.N.M <commit>`, pushed; releases go by tag
 the owner, 04.12.2026). `release.yml` trains the profile, builds, tries the
 release, packs it and stops before `sign`. Read the first line of the build job's
 summary, then approve the environment `central-release`. Publishing is what
-installs it: the server has it at most ten minutes later, or when the last ranked
-match has ended.
+installs it: the next timer run looks for it within ten minutes. The rehearsal and
+any wait for matches, the gateway deploy or backup come before installation.
 
 ### The release key
 
@@ -2920,7 +3118,8 @@ nothing and compiles nothing.
 - **A new key:** add it to both files, sign with it from the next release on, then
   remove the old line from the server. When the old line goes from
   `ops/central-release-keys` before a release was signed with the new key, the next
-  release has no way back, since the one before it is not trusted any more.
+  build stops because its previous package can no longer be verified. Keep
+  both public keys through the first release with the new one.
 - **A key that got out:** remove its line from the server's file first. Without a
   key left there, nothing is installed.
 - **GitHub is gone:** the owner's secret signs a package that was built elsewhere

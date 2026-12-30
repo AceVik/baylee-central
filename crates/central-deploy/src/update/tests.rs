@@ -21,6 +21,7 @@ struct Fake {
     /// runs on them.
     brings: u64,
     old_runs_on_new: bool,
+    restart_during_trial: Option<fn(&mut Self)>,
     matches: Vec<u64>,
     /// Whether a match is played, as on every Central a reboot brings up again:
     /// stopping it would cut that match off.
@@ -52,6 +53,7 @@ impl Fake {
             deployed: OLD,
             brings: 2,
             old_runs_on_new: true,
+            restart_during_trial: None,
             matches: vec![],
             playing: false,
             busy: None,
@@ -142,6 +144,17 @@ impl Machine for Fake {
 
     fn settle(&mut self) -> Result<()> {
         self.step("settle")
+    }
+
+    fn rehearse(&mut self, _: bool) -> Result<()> {
+        if let Some(restart) = self.restart_during_trial {
+            restart(self);
+        }
+        self.step("rehearse")
+    }
+
+    fn clear_copy(&mut self) -> Result<()> {
+        self.step("clear copy")
     }
 
     fn keep(&mut self, installed: &str) -> Result<()> {
@@ -295,7 +308,12 @@ fn whole(m: &Fake, ended: &Result<Ended>, case: &str) {
                 assert_eq!(m.running, Some(Which::New), "{case}");
                 assert_eq!(m.website, Which::Before, "{case}");
             } else {
-                let failed = m.saved.failed.as_ref().unwrap();
+                let failed = m
+                    .saved
+                    .refused
+                    .as_ref()
+                    .or(m.saved.failed.as_ref())
+                    .unwrap();
                 assert_eq!(failed.commit, NEW, "{case}");
                 let running = (!failed.down).then_some(Which::Before);
                 assert_eq!(m.running, running, "{case}");
@@ -311,6 +329,22 @@ fn whole(m: &Fake, ended: &Result<Ended>, case: &str) {
 }
 
 #[test]
+fn a_match_on_a_service_that_restarted_during_rehearsal_is_safe() {
+    let mut m = Fake::new();
+    m.running = None;
+    m.restart_during_trial = Some(|server| {
+        server.boot();
+        server.playing = true;
+    });
+    let mut state = State::default();
+    let result = install(&mut m, &mut state, &next(None)).unwrap();
+    assert!(matches!(result, Ended::Waits(_)));
+    assert_eq!(m.running, Some(Which::Before));
+    assert_eq!(m.dumps, 0);
+    assert_eq!(state.under, None);
+}
+
+#[test]
 fn a_release_goes_in_in_this_order() {
     let mut m = Fake::new();
     let ended = run(&mut m, &next(None));
@@ -319,6 +353,10 @@ fn a_release_goes_in_in_this_order() {
     assert_eq!(
         m.log,
         [
+            "save",
+            "rehearse",
+            "clear copy",
+            "save",
             "keep",
             "save",
             "stop",
@@ -345,6 +383,7 @@ fn a_release_goes_in_in_this_order() {
 #[test]
 fn every_step_may_fail_and_central_ends_whole() {
     for (step, runs) in [
+        ("rehearse", true),
         ("keep", true),
         ("dump", true),
         ("place new", true),

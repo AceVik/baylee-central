@@ -132,6 +132,30 @@ const MIGRATIONS: [Migration; 85] = migrations![
 /// misread. A package with a new one of these says "no way back".
 const ONE_WAY: [&str; 0] = [];
 
+/// Pre-existing tables whose number of rows a migration deliberately
+/// changes. Only entries for migrations applied in this run count.
+#[must_use]
+pub fn row_changes() -> std::collections::BTreeMap<&'static str, Vec<&'static str>> {
+    std::collections::BTreeMap::from([
+        (
+            "m20261019_000005_private_objects",
+            vec!["central_identity.sessions"],
+        ),
+        (
+            "m20261111_000023_open_registration",
+            vec!["central_identity.beta_keys"],
+        ),
+        (
+            "m20261111_000024_session_tokens",
+            vec![
+                "central_identity.gateway_leases",
+                "central_identity.gateway_tickets",
+                "central_identity.sessions",
+            ],
+        ),
+    ])
+}
+
 /// The name of every migration, in the order they are applied.
 pub fn names() -> impl Iterator<Item = &'static str> {
     MIGRATIONS.iter().map(|migration| migration.name)

@@ -10571,3 +10571,49 @@ leaves the device in place.
    each time. Every existing account counted as a new player after setup. An
    outdated `human` proof refused the report itself. A restored backup brought
    back links that had been given up.
+
+## The private update rehearsal
+
+**Design.** The server must reject a failed candidate without stopping its
+predecessor, changing the live schema or losing a previous recovery point.
+The snapshot contains private data. Only the local updater and its isolated
+unit may use it. A compatibility claim requires the old code to read the
+migrated schema under its own rights. A failed install must be reportable
+without database access. See [the installation order](operations.md#updates-from-signed-packages).
+
+**Implementation.** A durable rehearsal phase precedes the copy. It can be
+ended without the package or the live database. The disposable cluster has
+fresh credentials and a private network. The worker checks the network
+namespace itself because systemd can continue without isolation. The dump
+stays under root's directory, outside the rollback dumps. The service uses
+its normal TLS connector and store checks without listeners or background
+work. The only row-count exceptions come from migrations newly recorded on
+the copy. The old service gets its own grants after the package's revocations.
+The last match check comes after cleanup. A refused candidate has a separate
+record from a failed live install. Mail and the bot are independent. The bot
+gets the event subject only, after verifying the private channel.
+
+**Adversarial checks.** The deployment fixture exercises disappearing rows,
+a failed trial migration, a migration that fails only live, an interrupted
+trial and insufficient space. It checks process identity, the original
+records, the recovery dumps, removal of both private paths, notification
+count and a second run. The store fixture uses only synthetic roles and
+data. Transport tests cover malformed replies and logging, and the installer
+checks rejection of malformed channel settings without exposing them.
+
+Limits remain. A snapshot cannot predict writes between it and the final
+stop. Counts do not detect a value changed in place. The archive still reads
+the live database, and no free-space estimate bounds arbitrary future DDL.
+A machine that loses power needs the next run to remove the copy. Delivery
+may fail after the refusal has been recorded. These checks do not replace
+a backup or a restore drill.
+
+**Independent review (30.12.2026), by another model than the author.** Three
+things are mended, each with a scene of the deployment test. The dump taken
+before the live migration was taken on trust; now it is read to its end
+first, and one that does not read stops the update before anything changed.
+The copy had a fixed list of roles, so a release giving rights to a role the
+server lacks passed the rehearsal and failed live; now it has the server's.
+The gateway's hook names a release that failed its rehearsal, not only one
+that failed live. Left as they are: a passing trouble in the rehearsal (a busy table, a slow
+disk) refuses the release until `retry`, and the copy sorts text by `C.UTF-8`.

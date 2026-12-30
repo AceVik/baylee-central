@@ -10,6 +10,7 @@
 //! the revision the gateway links; it never installs anything itself.
 #![forbid(unsafe_code)]
 
+mod alert;
 mod command;
 mod database;
 mod fail;
@@ -17,6 +18,7 @@ mod front;
 mod http;
 mod linked;
 mod mail;
+mod rehearsal;
 mod server;
 mod settings;
 mod source;
@@ -37,7 +39,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::Duration;
 
-const USAGE: &str = "usage: central-deploy run | status | install <tag> | install --from <folder> \
+const USAGE: &str = "usage: central-deploy run | alert <test|backup|mailer> | status | install <tag> | install --from <folder> \
 | list <tag> | list --from <folder> | retry | restore <dump> | check-cpu | check [github] | front | hook <file> <phase> <baylee commit>";
 
 /// The unit the timer and the hook start.
@@ -54,6 +56,27 @@ fn main() -> ExitCode {
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     let done = match args[..] {
         ["run"] => run_by_itself(),
+        ["alert", "test"] => alert::operator(
+            "Central alert test",
+            "This is a test of the operator's alerts.",
+        ),
+        ["alert", "backup"] => alert::operator(
+            "Baylee backup failed",
+            "Check journalctl -u baylee-backup.service on the server.",
+        ),
+        ["alert", "mailer"] => alert::operator(
+            "Baylee mailer failed",
+            "Check journalctl -u baylee-mailer.service on the server.",
+        ),
+        ["try-copy", package, bin, grants, network, roles] => rehearsal::worker(
+            Path::new(package),
+            Path::new(bin),
+            Path::new(grants),
+            network,
+            roles,
+        )
+        .map(|()| ExitCode::SUCCESS)
+        .inspect_err(|why| println!("central-deploy: rehearsal failed: {why}")),
         ["install", "--from", folder] => by_hand(&Source::Folder(folder.into())),
         ["install", tag] => by_hand(&Source::Tag(tag.into())),
         ["list", "--from", folder] => list(&Source::Folder(folder.into())),
@@ -225,8 +248,11 @@ fn look_at(settings: &Settings, state: &mut State, tag: &str, installed: &str) -
         }
     }
     let commit = &signed.manifest.commit;
-    if let Some(failed) = &state.failed
-        && failed.commit == *commit
+    if let Some(failed) = state
+        .refused
+        .iter()
+        .chain(&state.failed)
+        .find(|f| f.commit == *commit)
         && !failed.again
     {
         say(&format!(
@@ -295,6 +321,19 @@ fn go(
 /// Ends an installation that a power cut or a reboot cut off.
 fn end_cut_off(settings: &Settings, state: &mut State) -> Result<ExitCode> {
     let under = state.under.as_ref().during("nothing was cut off")?;
+    if under.phase == state::Phase::Rehearsing {
+        let next = Next {
+            tag: under.tag.clone(),
+            commit: under.commit.clone(),
+            back_to: None,
+            installed: String::new(),
+        };
+        let mut server = Server {
+            settings,
+            package: PathBuf::new(),
+        };
+        return resume(&mut server, state, &next).map(|end| told(&end));
+    }
     let package = settings.packages().join(&under.commit);
     let text = fs::read(package.join(MANIFEST)).during("the package that was being installed")?;
     let manifest: Manifest = serde_json::from_slice(&text).during("its manifest")?;
@@ -374,6 +413,9 @@ fn status() -> Result<ExitCode> {
         };
         println!("failed: {}{then}: {}", failed.tag, failed.why);
     }
+    if let Some(refused) = &state.refused {
+        println!("rehearsal failed: {}: {}", refused.tag, refused.why);
+    }
     for (dump, _) in dumps(&settings)? {
         let fits = if is_of(&dump, state.before.as_deref()) {
             ", for `restore`"
@@ -398,7 +440,7 @@ fn retry() -> Result<ExitCode> {
     let Some((settings, mut state, _turn)) = begin()? else {
         return Err(Fail::new("another run is under way"));
     };
-    let Some(failed) = &mut state.failed else {
+    let Some(failed) = state.refused.as_mut().or(state.failed.as_mut()) else {
         say("no release failed");
         return Ok(ExitCode::SUCCESS);
     };
@@ -413,6 +455,12 @@ fn restore(dump: &str) -> Result<ExitCode> {
     let Some((settings, mut state, _turn)) = begin()? else {
         return Err(Fail::new("another run is under way"));
     };
+    if matches!(
+        state.under.as_ref().map(|u| u.phase),
+        Some(state::Phase::Rehearsing)
+    ) {
+        return end_cut_off(&settings, &mut state);
+    }
     let dump = PathBuf::from(dump);
     let known = dumps(&settings)?.into_iter().any(|(path, _)| path == dump);
     let before = state.before.clone().filter(|before| !before.is_empty());
@@ -463,7 +511,7 @@ fn hook(baylee: &str) -> Result<ExitCode> {
     {
         say(&format!("its update waits: {}", waiting.why));
     }
-    if let Some(failed) = &state.failed {
+    if let Some(failed) = state.refused.as_ref().or(state.failed.as_ref()) {
         say(&format!(
             "the update to {} failed: {}",
             failed.tag, failed.why

@@ -552,8 +552,16 @@ the site's files into one payload and writes the manifest beside it
    without a kind of refusal its first one did not have (`busy` apart, which hangs
    on the machine's speed). If it does, and no new migration is in
    `central_migration::ONE_WAY`, the manifest names it as the one to go back to.
-   A package of the release before that is refused, say because its key is recorded
-   no more, is no way back and no failure.
+   CI sets `CENTRAL_TRIAL_SOURCE` to a full checkout at the previous tag.
+   The commit must be in this checkout's history and match the verified package
+   when one exists. Its own load driver fills the database through the old
+   service. The trial refuses an empty accounts table. A refused package stops
+   the build. When there is no previous package CI builds the previous tag's
+   service and grants in its `target/debug` and makes no rollback claim.
+   With a signed predecessor, `central-postgres --test release` from the old
+   sources runs under the old grants on the migrated database. The suite skips
+   the old migrator and never resets the fixture. A missing or failed suite
+   rules out a rollback claim.
 3. It names every commit the release contains, from a checkout with its full
    history.
 
@@ -577,6 +585,11 @@ or none. Every scene starts on an empty server; a refusal has to name its
 reason. CI runs it for every change. `cargo xtask deploy-test restored`
 plays only the scenes whose name holds the word.
 
+The rehearsal scenes interrupt the private cluster, deny disk space, fail a
+migration and silently delete a row. Each checks that the original process
+keeps serving, scratch files disappear and a second run sends no second alarm.
+A separate migration fails only after the live stop.
+
 One scene has the real `central-service`, built as for tests, on its real tables
 with `ops/grants.sql` and over TLS: it goes in, a release after it fails and it
 comes back, the next one fails without a way back, its dump is restored, and a
@@ -584,8 +597,8 @@ corrected one goes in. The releases that fail are the real one with a table, a
 schema and a right more that does not start. The website is made up there too.
 
 - The container has no network and publishes no port. It is not privileged:
-  systemd needs `CAP_SYS_ADMIN` and no AppArmor profile, to give each unit the
-  file system its unit file asks for.
+  systemd needs `CAP_SYS_ADMIN` and no AppArmor profile for mounts, and
+  `CAP_NET_ADMIN` to bring up the private loopback for the rehearsal.
 - PostgreSQL runs beside systemd and not in a container of its own; a stand-in
   for `docker exec` runs its programs there. Not tried here: Docker itself, the
   real website, and the server's own configuration.
