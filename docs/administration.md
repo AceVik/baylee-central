@@ -312,7 +312,8 @@ gateway_id, beta_key_id, report_id, detail jsonb ≤ 1024 bytes)`, with
 `actor_account` present exactly for an administrator, no foreign keys (an
 event outlives what it names), indexed by account and by time;
 `accounts.last_sign_in_at`, set at every password sign-in of either kind
-(and by a password change), never by renewal. Only the time, no address.
+(and by a password change, and by a [device's own key](device-sign-in.md)), never by
+renewal. Only the time, no address.
 `detail`, `beta_key_id` and `report_id` are for the design's later steps;
 nothing writes them yet. The previous binary, which the installer
 restarts when a new one fails, runs unchanged over it.
@@ -759,22 +760,22 @@ formats.
 - **Durations:** per format, the median and the 90th percentile of the
   period's finished games, from the reservation to the result.
 - **Activity:** the sweep's counts (below) for each day of the period: the
-  people with a password sign-in in the 24 hours and in the 7 days before
-  that day's sweep.
+  people who signed in, with the password or a device's own key, in the 24 hours
+  and in the 7 days before that day's sweep.
 - **Retention:** for each of the last 12 weeks' new accounts (by the week
-  they were made, Monday to Sunday, UTC), how many signed in with their
-  password in each week since, and how many such accounts are left today.
+  they were made, Monday to Sunday, UTC), how many signed in
+  in each week since, and how many such accounts are left today.
 
 **The activity counts** (migration `m20261218_000069_admin_activity`).
 **Off until the operator turns them on** (the sweep run as
 `--sweep-and-count-stdin` instead of `--sweep-stdin`), which happens only
 once the privacy notice names them; until then the sweep writes no count and still deletes old
 ones, and the page says the activity is not counted yet. Central keeps only
-an account's last password sign-in (`accounts.last_sign_in_at`, which
-renewal never moves), so it cannot say
+an account's last sign-in (`accounts.last_sign_in_at`, which
+renewal never moves; a sign-in with a device's own key counts like one with the password), so it cannot say
 afterwards how many signed in on a day long past. The operator's daily sweep
 therefore writes counts into two tables of their own: `activity_days` (the
-day of the sweep; the people with a password sign-in in the 24 hours and the
+day of the sweep; the people who signed in in the 24 hours and the
 7 days before it) and `activity_weeks` (for each week accounts were made in
 the last 26, the people among them whose last sign-in falls in the sweep's
 week so far). A week's count only grows: a last sign-in only moves on, and

@@ -32,7 +32,7 @@ pub struct AccountExport {
     pub legacy_id: Option<String>,
     /// When the account was created.
     pub created_at: i64,
-    /// Its last password sign-in.
+    /// Its last sign-in, with the password or a device's own key.
     pub last_sign_in_at: Option<i64>,
     /// The vault epoch its data is encrypted under.
     pub vault_epoch: u64,

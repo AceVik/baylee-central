@@ -39,7 +39,9 @@ Central cannot read the encrypted data, so an export has two halves:
   as `presence`. Ranked play (ratings, deck versions, receipts, matches,
   queue tickets, badges, unlocks and Champion places) is read the same way
   with `Ranked::Export` and added as `ranked`
-  ([ranked](ranked.md#own-data-in-the-account-download)).
+  ([ranked](ranked.md#own-data-in-the-account-download)). The devices that
+  sign in with a key of their own are read with `OwnerRequest::Devices` and
+  added as `sign_in_devices` ([device sign-in](device-sign-in.md#what-central-keeps)).
 - **The encrypted half** is read and decrypted by the client: the account
   document and every private object, through the existing `ReadDocument`,
   `ListObjects` and `ReadObject`. `central-client` gains `Session::export`
@@ -105,7 +107,9 @@ OPAQUE proof of the password, as a password change does:
    archives, the gateways it owns (with their approvals and administrator
    lists), its places
    on other gateways' administrator lists, its terms acceptances and roles,
-   and since migration 000026 its e-mail address and one that waits.
+   since migration 000026 its e-mail address and one that waits, and since
+   migration 000087 the devices that sign in with a key of their own, with
+   Central's half of each.
    Audit events about the account stay without it: a trigger takes its id out of
    them, and the tags out of a tag change (migration 000085, [the
    audit](administration.md#rules)). What a former administrator did
