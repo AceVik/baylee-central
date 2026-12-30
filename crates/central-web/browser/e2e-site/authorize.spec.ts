@@ -431,7 +431,7 @@ async function fromGame(page: Page, fragment = FRAGMENT, game = GATEWAY): Promis
   await page.goto(`${game}/play/`);
   await leaveGame(page, fragment);
 }
-/** The same page as the clients from 0.5.5 on leave it: by a link of its own, which names it. */
+/** The same page as the clients from 0.6.0 on leave it: by a link of its own, which names it. */
 async function fromNamedGame(page: Page, fragment = FRAGMENT, game = GATEWAY): Promise<void> {
   await page.goto(`${game}/play/`);
   const site = test.info().project.use.baseURL ?? "";

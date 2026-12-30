@@ -45,7 +45,7 @@ fn key(seed: u8) -> SigningKey {
 
 fn about() -> About {
     About {
-        tag: "v0.5.5".into(),
+        tag: "v0.6.0".into(),
         run: "https://github.invalid/run/1".into(),
         rustc: "rustc 1.100.0".into(),
         glibc: "2.43".into(),
@@ -108,7 +108,7 @@ fn a_package_comes_out_as_it_went_in() {
     let signature = keys::sign(&key(1), &text).into_bytes();
     let signed = Signed::open(text, signature, &Keys::of(&key(1))).unwrap();
     assert_eq!(signed.manifest, manifest);
-    signed.manifest.is_of("v0.5.5").unwrap();
+    signed.manifest.is_of("v0.6.0").unwrap();
     assert!(signed.manifest.is_of("v0.5.4").is_err());
     signed.manifest.is_at(NEW).unwrap();
     assert!(signed.manifest.is_at(OLD).is_err());
@@ -306,8 +306,8 @@ fn a_manifest_that_makes_no_sense_is_refused() {
     assert_eq!(field(&|m| m.repository = "A/b".into()), "repository");
     assert_eq!(field(&|m| m.target = "aarch64".into()), "target");
     assert_eq!(field(&|m| m.cpu = "x86-64-v4".into()), "cpu");
-    assert_eq!(field(&|m| m.tag = "0.5.5".into()), "tag");
-    assert_eq!(field(&|m| m.tag = "v0.5.5/..".into()), "tag");
+    assert_eq!(field(&|m| m.tag = "0.6.0".into()), "tag");
+    assert_eq!(field(&|m| m.tag = "v0.6.0/..".into()), "tag");
     assert_eq!(field(&|m| m.tag = "v0.5.6".into()), "payload");
     assert_eq!(field(&|m| m.payload.name = "../x".into()), "payload");
     assert_eq!(field(&|m| m.payload.sha256 = "x".into()), "payload");

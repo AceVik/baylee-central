@@ -756,9 +756,9 @@ fn a_page_names_itself_once_its_gateway_does(fixture: &Fixture<'_>, cookie: &Tok
     for official_does in [false, true] {
         assert_eq!(named(official_does, OFFICIAL), official_does);
         // typed in when it was registered, and never said by the gateway
-        version("0.5.5-beta.o1", false);
+        version("0.6.0-beta.o1", false);
         assert!(!named(official_does, OTHER));
-        version("0.5.5-beta.o1", true);
+        version("0.6.0-beta.o1", true);
         assert!(named(official_does, OTHER));
         version("0.5.4-beta.o1", true);
         assert!(!named(official_does, OTHER));

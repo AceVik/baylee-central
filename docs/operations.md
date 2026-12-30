@@ -1057,7 +1057,7 @@ the website's alone, its pages would lead people to a sign-in that is not availa
 
 **`"web_play_referrer": true`** requires the official gateway’s origin as
 referrer. Set it beside `web_play` once the gateway serves a compatible
-page (0.5.5 or later). Remove it before reverting the gateway or Central
+page (0.6.0 or later). Remove it before reverting the gateway or Central
 to an earlier build. It defaults to false. Startup reports the setting and
 rejects non-Boolean values. Registered gateways use their heartbeat version.
 
