@@ -254,7 +254,7 @@ mod tests {
     fn a_name_is_a_name_and_never_words() {
         for good in [
             "updates",
-            "0.5.5-beta.o1",
+            "0.6.0-beta.o1",
             "guests_at_once",
             "A",
             &"x".repeat(64),

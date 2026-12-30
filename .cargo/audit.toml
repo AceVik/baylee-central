@@ -12,7 +12,4 @@
 # dependency job, which fails once it is built or its version changes.
 # docs/decisions/chrono-advisory.md. (RUSTSEC-2026-0459 for
 # libsqlite3-sys ended the same day: sqlx 0.9.1 takes the fixed 0.40.0.)
-# RUSTSEC-2026-0620: both generations carry the fix (curve25519-dalek 4.1.4
-# under opaque-ke 4 / voprf 0.5, and 5.1.1), but RustSec names only >= 5.1.0 as
-# fixed (rustsec/advisory-db#3838). Remove when it lists 4.1.4.
-ignore = ["RUSTSEC-2026-0387", "RUSTSEC-2024-0436", "RUSTSEC-2026-0543", "RUSTSEC-2026-0620"]
+ignore = ["RUSTSEC-2026-0387", "RUSTSEC-2024-0436", "RUSTSEC-2026-0543"]

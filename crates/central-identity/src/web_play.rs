@@ -24,11 +24,11 @@ use zeroize::Zeroizing;
 const PLAY_PATH: &str = "/play/";
 
 /// The first release whose page names itself to the website as it leaves for it.
-const NAMES_ITSELF: [u64; 3] = [0, 5, 5];
+const NAMES_ITSELF: [u64; 3] = [0, 6, 0];
 
 /// Whether the page of a gateway of `version` names itself to the website: the release
 /// [`NAMES_ITSELF`] and every later one, the betas that open them included
-/// (`0.5.5-beta.o1`). What is no version does not.
+/// (`0.6.0-beta.o1`). What is no version does not.
 fn names_itself(version: &str) -> bool {
     let core = version.split(['-', '+']).next().unwrap_or_default();
     let mut numbers = core.split('.').map(|number| {
@@ -306,12 +306,12 @@ mod tests {
     #[test]
     fn a_page_names_itself_from_its_release_on() {
         for version in [
-            "0.5.5-beta.o1",
-            "0.5.5",
-            "0.5.5+20270102",
-            "0.5.6-beta.1",
-            "0.5.10",
+            "0.6.0-beta.o1",
             "0.6.0",
+            "0.6.0+20270102",
+            "0.6.1-beta.1",
+            "0.6.10",
+            "0.10.0",
             "1.0.0",
             "10.0.0-rc.1+x-y",
         ] {
@@ -320,13 +320,14 @@ mod tests {
         for version in [
             "0.5.4-beta.o1",
             "0.5.4",
-            "0.5.4-0.5.5",
-            "0.5.4+0.5.5",
+            "0.5.10",
+            "0.5.4-0.6.0",
+            "0.5.4+0.6.0",
             "0.4.9",
             "0.0.99",
             "0.5",
-            "0.5.5.1",
-            "v0.5.5",
+            "0.6.0.1",
+            "v0.6.0",
             "0.5.+5",
             "0.5. 5",
             "0..5",

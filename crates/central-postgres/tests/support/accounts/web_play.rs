@@ -252,8 +252,8 @@ async fn only_approved_gateways_are_targets(play: &Play<'_>, first: [u8; 16], pe
         let target = play.store.play_target(&cookie, play.one.at()).await;
         target.unwrap().version
     };
-    let named = beat("0.5.5-beta.o1", "pg_catalog.clock_timestamp()").await;
-    assert_eq!(named.as_deref(), Some("0.5.5-beta.o1"));
+    let named = beat("0.6.0-beta.o1", "pg_catalog.clock_timestamp()").await;
+    assert_eq!(named.as_deref(), Some("0.6.0-beta.o1"));
     assert_eq!(beat("1", "NULL").await, None);
     let refuse = async |at: &Origins, why: &str| {
         assert_eq!(
