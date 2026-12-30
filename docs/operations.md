@@ -2701,9 +2701,9 @@ package in CI (`.github/workflows/release.yml`): `central-service`,
    Central serves. It discards the copy, pauses pairing and checks again for
    matches. A new match means another wait and another fresh copy next time.
 6. It copies what is installed to `/opt/baylee-central/before`, stops Central,
-   dumps the database, puts the programs in place, migrates, gives the runtime
-   its rights, starts Central and waits until `/health/release` names the new
-   commit. Then the same for the website.
+   dumps the database, reads the dump to its end, puts the programs in place,
+   migrates, gives the runtime its rights, starts Central and waits until
+   `/health/release` names the new commit. Then the same for the website.
 
 **The database rehearsal.** The signing environment `central-release` still
 requires approval. The server applies the signed migrations automatically after
@@ -2714,7 +2714,9 @@ Before the copy starts, the state filesystem must have four times
 This is a reserve, not a bound on what arbitrary SQL can write. The updater
 uses one low-priority `pg_dump` with a five-second lock wait, then a separate
 PostgreSQL 18 cluster with a random database name in a private systemd network.
-The copy never connects to the live cluster. The unit runs at nice 19, idle I/O
+The copy never connects to the live cluster. It has the roles of Central's
+that the server has (`central_…`) and no other, so that a release giving rights
+to a role the server lacks fails here. The unit runs at nice 19, idle I/O
 priority and at most one CPU, with parallel queries and index builds disabled.
 Reading a snapshot still uses live database I/O. Allow for that in capacity tests.
 
@@ -2838,7 +2840,9 @@ made. Gateways and running games go on. `central-deploy status` says why, and
 ### The dumps
 
 One is taken for each update, in `/var/lib/baylee-central-deploy/dumps`, for root
-alone, and removed after seven days; while Central stands still none is removed.
+alone. It counts only once `pg_restore` has read all of it: with one that does not
+read nothing is migrated, and the old Central starts again. It is removed after seven
+days; while Central stands still none is removed.
 Each is named after the release whose tables it has. When a second release fails
 while Central stands still, its dump has the tables of the first one that failed:
 `restore` refuses it, because the release that is kept cannot run on them, and takes
@@ -2947,11 +2951,14 @@ host provisioning. Keep an existing server's secrets and deployed revision.
   credential with the local mailer and install its matching file from
   private provisioning. In the editor set `AUTO_UPDATE=off` and one
   `MAIL_TO=` line with the operator's address. Set `MAILER=` only for a
-  different loopback endpoint. Keep this file and the credential off git.
+  different loopback endpoint. Set `BUILD_USER=` to the owner of the gateway's
+  sources unless that is `deploy`: with a wrong one the hook of every gateway
+  deploy fails. Keep this file and the credential off git.
 
   ```sh
   read -r -p "Path to provisioned sender credential " CREDENTIAL
   install -m 0600 -o root -g root "$CREDENTIAL" deploy-mailer.token
+  stat -c 'BUILD_USER=%U' /opt/baylee/src
   touch deploy-hook.env
   chmod 0600 deploy-hook.env
   editor deploy-hook.env
@@ -3033,12 +3040,15 @@ host provisioning. Keep an existing server's secrets and deployed revision.
   ```
 
 - [ ] **Hand updates to the timer.** Change the single switch to
-  `AUTO_UPDATE=on`. Verify the next run and remove the bootstrap download.
+  `AUTO_UPDATE=on`. Ask the hook about the gateway that runs: it has to say
+  that the installed Central has its revision. Verify the next run and remove
+  the bootstrap download.
 
   ```sh
   install -D -m 0755 "$OPS/10-central" /etc/baylee/deploy-hooks.d/10-central
   editor /etc/baylee-central/deploy-hook.env
   grep -qx 'AUTO_UPDATE=on' /etc/baylee-central/deploy-hook.env
+  /etc/baylee/deploy-hooks.d/10-central prepare "$(cat /opt/baylee/state/deployed)"
   systemctl enable --now baylee-central-update.timer
   systemctl list-timers baylee-central-update.timer
   "$DEPLOY" status

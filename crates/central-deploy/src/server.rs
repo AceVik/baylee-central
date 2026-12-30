@@ -521,6 +521,9 @@ impl Server<'_> {
             .database()
             .dump(file)
             .and_then(|()| keeps.sync_all().during("the dump"))
+            // It may be the only way back: a dump nobody can read is none.
+            .and_then(|()| File::open(&beside).during("the dump"))
+            .and_then(|dump| self.database().reads(dump))
             .and_then(|()| {
                 fs::rename(&beside, to)
                     .and_then(|()| synced(to))

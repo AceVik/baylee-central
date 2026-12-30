@@ -30,7 +30,7 @@ fn release(digit: char, migrations: u32) -> Release {
 
 type Scene = (&'static str, fn(&World));
 
-const SCENES: [Scene; 29] = [
+const SCENES: [Scene; 31] = [
     (
         "the real service goes in, back, stands still and is restored",
         real::real,
@@ -68,6 +68,13 @@ const SCENES: [Scene; 29] = [
     ("a rehearsal loses a row", |world| {
         broken::trial(world, Fault::LostRow);
     }),
+    ("a rehearsal misses a role the server lacks", |world| {
+        broken::trial(world, Fault::Role);
+    }),
+    (
+        "a dump that does not read is no way back",
+        broken::unreadable,
+    ),
     ("a rehearsal runs out of room before the dump", |world| {
         broken::trial(world, Fault::NoRoom);
     }),

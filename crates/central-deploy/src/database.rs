@@ -198,6 +198,29 @@ impl Database<'_> {
         run_into("docker", &self.args("pg_dump", &["-Fc"]), None, file, LONG)
     }
 
+    /// Whether a dump reads to its end. Nothing is written.
+    ///
+    /// # Errors
+    /// When it is cut short or damaged.
+    pub fn reads(&self, dump: File) -> Result<()> {
+        let container = self.0.container.as_str();
+        let args = ["exec", "-i", container, "pg_restore", "-f", "/dev/null"];
+        run("docker", &args, Input::File(dump), LONG)
+            .map(|_| ())
+            .during("the dump does not read")
+    }
+
+    /// Central's roles on this server, separated by commas.
+    ///
+    /// # Errors
+    /// When it does not say.
+    pub fn roles(&self) -> Result<String> {
+        self.ask(
+            "SELECT pg_catalog.string_agg(rolname::text, ',') FROM pg_catalog.pg_roles
+              WHERE pg_catalog.starts_with(rolname::text, 'central_')",
+        )
+    }
+
     /// Puts a dump in the place of what is there, all of it or nothing. The SQL
     /// is written whole to `sql`, a file of root's own, before anything is taken
     /// out.

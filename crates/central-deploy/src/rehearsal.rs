@@ -23,6 +23,7 @@ const MINUTE: Duration = Duration::from_mins(1);
 const LONG: Duration = Duration::from_mins(30);
 const MIGRATOR: &str = "central_migrator";
 const ADMIN: &str = "rehearsal_admin";
+const LOGINS: [&str; 3] = [MIGRATOR, "central_runtime", "central_legacy"];
 
 pub fn clear(settings: &Settings) -> Result<()> {
     // A disconnected systemd-run does not itself stop the unit's children.
@@ -79,6 +80,7 @@ pub fn run(server: &Server<'_>, back: bool) -> Result<()> {
     Database(settings)
         .snapshot(file)
         .during("the rehearsal dump")?;
+    let roles = Database(settings).roles().during("the roles")?;
     let executable = std::env::current_exe().during("the installer")?;
     let bin = settings.bin();
     let grants = settings.grants();
@@ -131,6 +133,7 @@ pub fn run(server: &Server<'_>, back: bool) -> Result<()> {
         },
         grants.to_str().during("the grants' path")?,
         &network()?,
+        &roles,
     ];
     command::run(
         "systemd-run",
@@ -148,12 +151,12 @@ fn tool(program: &str, args: &[&str]) -> Result<()> {
 
 /// The archive is the worker's stdin. The unit kills the entire control group
 /// on exit, even if PostgreSQL cannot shut down normally.
-pub fn worker(package: &Path, bin: &Path, grants: &Path, outside: &str) -> Result<()> {
+pub fn worker(package: &Path, bin: &Path, grants: &Path, outside: &str, roles: &str) -> Result<()> {
     if network()? == outside {
         return Err(Fail::new("systemd did not isolate the rehearsal network"));
     }
     println!("central-deploy: starting the private database");
-    let trial = Trial::start()?;
+    let trial = Trial::start(roles)?;
     let result = trial.check(package, bin, grants);
     let stopped = tool(
         &format!("{PG}/pg_ctl"),
@@ -185,7 +188,7 @@ fn random() -> Result<String> {
 }
 
 impl Trial {
-    fn start() -> Result<Self> {
+    fn start(roles: &str) -> Result<Self> {
         let data = format!("{WORK}/data");
         tool(
             &format!("{PG}/initdb"),
@@ -223,14 +226,10 @@ impl Trial {
             ADMIN,
             "postgres",
             &format!(
-                "CREATE ROLE central_migrator LOGIN PASSWORD '{0}';
-             CREATE ROLE central_runtime LOGIN PASSWORD '{0}';
-             CREATE ROLE central_legacy LOGIN PASSWORD '{0}';
-             CREATE ROLE central_advent_importer;
-             CREATE ROLE central_bughunter_importer;
-             CREATE DATABASE {1} OWNER central_migrator;
+                "{0}CREATE DATABASE {1} OWNER central_migrator;
              REVOKE CREATE, TEMP ON DATABASE {1} FROM PUBLIC;",
-                trial.password, trial.name
+                create_roles(roles, &trial.password)?,
+                trial.name
             ),
         )?;
         Ok(trial)
@@ -440,6 +439,26 @@ impl Trial {
     }
 }
 
+/// The roles of the live database and no other: a release that gives rights to
+/// one the server lacks has to fail here and not there.
+fn create_roles(names: &str, password: &str) -> Result<String> {
+    names
+        .split(',')
+        .map(|name| {
+            let plain =
+                |byte: u8| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_';
+            if !name.starts_with("central_") || !name.bytes().all(plain) {
+                return Err(Fail::new("a role's name is not Central's"));
+            }
+            Ok(if LOGINS.contains(&name) {
+                format!("CREATE ROLE {name} LOGIN PASSWORD '{password}';\n")
+            } else {
+                format!("CREATE ROLE {name};\n")
+            })
+        })
+        .collect()
+}
+
 type Counts = BTreeMap<String, u64>;
 const HISTORY: &str = "public.seaql_migrations";
 
@@ -475,6 +494,24 @@ impl Changes {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_copy_has_the_live_roles_and_no_other_word_gets_into_its_sql() {
+        assert_eq!(
+            create_roles("central_importer_2,central_runtime", "secret").unwrap(),
+            "CREATE ROLE central_importer_2;\nCREATE ROLE central_runtime LOGIN PASSWORD 'secret';\n"
+        );
+        for bad in [
+            "",
+            "postgres",
+            "central_a;",
+            "central_a,",
+            "central_A b",
+            "central_\"x",
+        ] {
+            assert!(create_roles(bad, "secret").is_err(), "{bad}");
+        }
+    }
 
     #[test]
     fn only_a_newly_applied_migration_can_explain_a_changed_or_missing_table() {

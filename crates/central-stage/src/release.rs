@@ -28,6 +28,8 @@ pub enum Fault {
     Migration,
     LiveMigration,
     LostRow,
+    /// It gives a right to a role this server does not have.
+    Role,
     NoRoom,
     Interrupted,
     /// Its service does not stay up.
@@ -76,6 +78,9 @@ impl Release {
                 sql,
                 "GRANT SELECT ON central_identity.kept_{at} TO central_runtime;"
             );
+        }
+        if self.fault == Fault::Role {
+            sql.push_str("GRANT USAGE ON SCHEMA central_identity TO central_bughunter_importer;\n");
         }
         sql
     }

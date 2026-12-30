@@ -10514,4 +10514,14 @@ stop. Counts do not detect a value changed in place. The archive still reads
 the live database, and no free-space estimate bounds arbitrary future DDL.
 A machine that loses power needs the next run to remove the copy. Delivery
 may fail after the refusal has been recorded. These checks do not replace
-independent review, a backup or a restore drill.
+a backup or a restore drill.
+
+**Independent review (30.12.2026), by another model than the author.** Three
+things are mended, each with a scene of the deployment test. The dump taken
+before the live migration was taken on trust; now it is read to its end
+first, and one that does not read stops the update before anything changed.
+The copy had a fixed list of roles, so a release giving rights to a role the
+server lacks passed the rehearsal and failed live; now it has the server's.
+The gateway's hook names a release that failed its rehearsal, not only one
+that failed live. Left as they are: a passing trouble in the rehearsal (a busy table, a slow
+disk) refuses the release until `retry`, and the copy sorts text by `C.UTF-8`.

@@ -50,6 +50,7 @@ fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
         ("docker", rest) => docker::run(rest),
+        ("pg_dump", rest) => docker::cut_dump(rest),
         ("central-service" | "central-web" | "central-picture-worker", rest) => {
             release::run(&name, rest)
         }

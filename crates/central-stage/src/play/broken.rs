@@ -3,8 +3,8 @@
 use super::{done, down, installed, played, refused, release, whole};
 use crate::release::{Fault, Release, sql};
 use crate::world::{
-    TRUSTED, World, by_hand, dumps, give, offer, process, remembered, run as call, running,
-    settings, unheard, update,
+    TRUSTED, World, by_hand, dumps, gateway_links, give, hook_said, offer, process, remembered,
+    run as call, running, settings, unheard, update,
 };
 use std::io::Write as _;
 use std::os::unix::fs::symlink;
@@ -304,4 +304,32 @@ pub fn trial(world: &World, fault: Fault) {
         "0"
     );
     whole(&old);
+    // The gateway that waits for this release hears what became of it.
+    let baylee = gateway_links(&new);
+    unheard("");
+    let (answer, said) = hook_said("prepare", &baylee);
+    assert_eq!(answer, 75);
+    assert!(said.contains("the update to v0.0.2 failed"), "{said}");
+}
+
+/// The dump before the migration is cut short, and the program that made it
+/// does not know. Nothing is migrated on it.
+pub fn unreadable(world: &World) {
+    let (old, new) = (release('1', 1), release('2', 2));
+    installed(world, &old);
+    let (kept, rows) = (dumps(), played());
+    world.publish(&new, &[&old], Some(&old), TRUSTED);
+    offer(&[&new]);
+    let stand_in = "/usr/local/bin/pg_dump";
+    std::fs::copy(std::env::current_exe().unwrap(), stand_in).unwrap();
+    let went = update();
+    std::fs::remove_file(stand_in).unwrap();
+    refused(went, "the dump does not read");
+    whole(&old);
+    assert_eq!(dumps(), kept);
+    assert_eq!(world.told(), ["Central v0.0.2 was not installed"]);
+    done(by_hand(&["retry"]));
+    done(update());
+    whole(&new);
+    assert_eq!(played(), rows);
 }

@@ -68,11 +68,12 @@ fn main() -> ExitCode {
             "Baylee mailer failed",
             "Check journalctl -u baylee-mailer.service on the server.",
         ),
-        ["try-copy", package, bin, grants, network] => rehearsal::worker(
+        ["try-copy", package, bin, grants, network, roles] => rehearsal::worker(
             Path::new(package),
             Path::new(bin),
             Path::new(grants),
             network,
+            roles,
         )
         .map(|()| ExitCode::SUCCESS)
         .inspect_err(|why| println!("central-deploy: rehearsal failed: {why}")),
@@ -510,7 +511,7 @@ fn hook(baylee: &str) -> Result<ExitCode> {
     {
         say(&format!("its update waits: {}", waiting.why));
     }
-    if let Some(failed) = &state.failed {
+    if let Some(failed) = state.refused.as_ref().or(state.failed.as_ref()) {
         say(&format!(
             "the update to {} failed: {}",
             failed.tag, failed.why
