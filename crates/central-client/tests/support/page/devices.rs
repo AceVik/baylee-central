@@ -377,6 +377,8 @@ fn the_address_is_read_and_not_changed(f: &Fixture<'_>) {
     let mails = f.mailer.count();
 
     let (session, _) = sign_in(f.http, device.id, &device).unwrap();
+    // Renewed, it is still a device's.
+    session.renew(f.http).unwrap();
     for request in [
         set("device-other@example.org"),
         EmailRequest::Resend { lang: lang() },
@@ -388,7 +390,6 @@ fn the_address_is_read_and_not_changed(f: &Fixture<'_>) {
         // What the budget of refusals counts against the bearer ends with an answer.
         session.check_active(f.http).unwrap();
     }
-    session.renew(f.http).unwrap();
     let held = session.email(f.http, EmailRequest::Status).unwrap();
     assert_eq!(held.address.as_deref(), Some(own));
     assert_eq!(held.pending.as_deref(), Some(next));

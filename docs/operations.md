@@ -1136,15 +1136,20 @@ client that does not know them never sends them.
    restore would bring back a device its owner had removed since. Without them every device
    asks for the password once after a restore.
 
-**Going back** to a release without migration 000087 needs no step: it finds the proof of a
-device's session in 1970, so such a session proves nothing there either. That release cannot
-renew it, and it ends within its thirty minutes. A client keeps its record there and asks for the
+**Going back** to a release without migration 000087 needs no step for what asks for the
+password: it finds the proof of a device's session in 1970, so such a session proves nothing
+there either. That release cannot renew it, and it ends within its thirty minutes. A client keeps its record there and asks for the
 password; the device signs in again with the next release that knows it.
 While that release serves, no page lists the devices, and an administrator's sign-out of an
 account ends its sessions and leaves its devices. A device that must not sign in again with
 the next release is removed by a new password or a reset, or by deleting the account's rows
-as below. In those thirty minutes the older release lets a device's session withdraw or
-remove the e-mail address, as it lets every session.
+as below. In those thirty minutes the older release lets a device's session change the e-mail
+address that waits or is confirmed, as it lets every session. Once it serves, this ends
+those sessions at once, and it makes no new ones:
+
+```sql
+DELETE FROM central_identity.sessions WHERE device IS NOT NULL;
+```
 
 **To end all of them at once** (as the migrator), for instance after the server's secrets
 were replaced, which the sealed halves do not survive:

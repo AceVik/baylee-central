@@ -107,9 +107,12 @@ those columns elsewhere, and for a use of `proof::fresh` this table does not cou
 | The profile details' export | 30 minutes | `profiles.rs` | refused: the website's alone |
 | The sign-in of Baylee's own page | 10 minutes | `page.rs` | refused: the website's alone |
 
-An administrator's device reads what the client shows an administrator, and makes the
-changes that ask for the right alone, like any session of theirs that is over 30 minutes
-old.
+What asks for a right and for no recent password, a device's session may do like any session
+that is hours old. For an administrator that is reading what the client shows them, the
+changes and the orders at gateways that ask for the right alone, and ending or following a
+running game. For the owner of a gateway it is registering one and naming its
+administrators (`RegisterGateway`, `SetGatewayAdmins`): who was named stays so when the
+device is removed.
 
 A changed password and the account's deletion are not in the table because they are not a
 matter of time: both are made with the password itself. A device's session can never be the
