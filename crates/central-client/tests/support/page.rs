@@ -35,6 +35,7 @@ use std::{
 use tokio::{runtime::Runtime, sync::oneshot};
 
 mod codes;
+mod devices;
 mod ranked;
 
 /// The page's origin: nothing listens there, the browser would.
@@ -351,6 +352,15 @@ impl Fixture<'_> {
 }
 
 pub(crate) fn run() {
+    over_the_listeners(scenarios);
+}
+
+/// Signing in with a device's own key, over the same three (`docs/device-sign-in.md`).
+pub(crate) fn devices() {
+    over_the_listeners(devices::run);
+}
+
+fn over_the_listeners(scenarios: impl FnOnce(&Fixture<'_>)) {
     let runtime = Runtime::new().unwrap();
     let operator = runtime.block_on(prepare());
     let store = runtime

@@ -161,14 +161,22 @@ impl Session {
         self.done(transport, OwnerRequest::ShowPublicPage { shown })
     }
 
-    fn done(&self, transport: &impl Transport, request: OwnerRequest) -> Result<(), Error> {
+    pub(crate) fn done(
+        &self,
+        transport: &impl Transport,
+        request: OwnerRequest,
+    ) -> Result<(), Error> {
         match self.owner(transport, request)? {
             Response::Done => Ok(()),
             _ => Err(Error::Rejected),
         }
     }
 
-    fn owner(&self, transport: &impl Transport, request: OwnerRequest) -> Result<Response, Error> {
+    pub(crate) fn owner(
+        &self,
+        transport: &impl Transport,
+        request: OwnerRequest,
+    ) -> Result<Response, Error> {
         self.same_endpoint(transport)?;
         transport.exchange(&Request::Owner { request }, Some((&self.token).into()))
     }

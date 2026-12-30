@@ -20,6 +20,7 @@ mod awards;
 pub mod challenges;
 pub mod chat;
 mod deletion;
+pub mod device;
 mod email;
 mod export;
 mod games;
