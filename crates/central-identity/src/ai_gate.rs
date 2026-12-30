@@ -58,6 +58,8 @@ impl ForAi {
             | Request::Terms
             | Request::GatewayTerms { .. }
             | Request::TermsStatus
+            | Request::OwnDeckCovers {}
+            | Request::PutDeckCovers { .. }
             | Request::GatewayToken { .. }
             | Request::RankedToken { .. } => Self::Allowed,
             Request::AcceptTerms { subject, .. } => Self::terms(subject),
@@ -143,6 +145,7 @@ impl ForAi {
             | Request::GatewayHeartbeat { .. }
             | Request::GatewayPulse { .. }
             | Request::GatewayStatus
+            | Request::GatewayPlayers { .. }
             | Request::GatewayAdministrator { .. }
             | Request::RegisterInvalidate { .. }
             | Request::GatewayRevocations { .. }
@@ -184,6 +187,8 @@ impl ForAi {
             | Request::PublicProfile { .. }
             | Request::PlayerAwards { .. }
             | Request::PlayerGames { .. }
+            | Request::PlayerSeasons { .. }
+            | Request::PlayerDecks { .. }
             | Request::FriendInviteInfo { .. } => Self::NoSession,
         }
     }

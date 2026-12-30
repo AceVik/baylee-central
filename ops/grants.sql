@@ -310,6 +310,10 @@ GRANT SELECT, DELETE, INSERT (account_id,gateway_id,game,seat,stream,sleeve,play
 -- Public card catalog (operator-ingested, read-only at runtime).
 GRANT SELECT ON central_identity.card_printings, central_identity.card_search_names TO central_runtime;
 
+-- The owner replaces the list. Only withdrawal and account deletion remove data outside that write.
+GRANT SELECT, INSERT, UPDATE (revision) ON central_identity.deck_cover_lists TO central_runtime;
+GRANT SELECT, INSERT, DELETE ON central_identity.deck_covers TO central_runtime;
+
 -- Administrator notifications. Only the trigger records first play.
 GRANT SELECT, UPDATE ON central_identity.telegram_state TO central_runtime;
 GRANT SELECT, INSERT, DELETE ON central_identity.telegram_codes TO central_runtime;

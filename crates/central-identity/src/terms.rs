@@ -123,6 +123,7 @@ pub(super) fn needs_acceptance(request: &Request) -> bool {
             | Request::TowerToken {}
             | Request::SetRecovery { .. }
             | Request::SetDisplayName { .. }
+            | Request::PutDeckCovers { .. }
             | Request::SetProfileDetails { .. }
             | Request::ChangePasswordStart { .. }
             | Request::WebPlayApprove { .. }

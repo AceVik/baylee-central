@@ -139,3 +139,60 @@
     }
   }
 }
+
+/* Played seasons and text-only deck covers on the same player page. */
+.book-history, .book-covers {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.book-history h2, .book-covers h2 {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-lg);
+}
+
+.book-season {
+  border-block-start: var(--hairline) solid var(--edge-soft);
+}
+
+.book-season summary {
+  padding-block: var(--space-3);
+  min-block-size: 44px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.book-formats, .book-grid {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font: 500 var(--text-sm) / 1.5 var(--sans);
+}
+
+.book-formats {
+  padding-block-end: var(--space-4);
+}
+
+.book-records {
+  padding-inline-start: var(--space-4);
+}
+
+.book-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+}
+
+.book-grid li {
+  padding: var(--space-3) var(--space-4);
+  border: var(--hairline) solid var(--edge-soft);
+  border-radius: var(--space-2);
+}
+
+.book-grid strong {
+  font-size: var(--text-md);
+}
+
+.book-grid time, .book-records {
+  color: var(--ink-soft);
+}

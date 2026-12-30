@@ -8,6 +8,7 @@ pub mod advent;
 pub mod ai_runner;
 pub mod assistant;
 pub mod awards;
+pub mod book;
 pub mod challenges;
 pub mod chat;
 pub mod device;

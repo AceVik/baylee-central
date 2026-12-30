@@ -11,6 +11,9 @@ use central_api::{
 };
 use sea_orm::{ConnectionTrait, DatabaseTransaction, QueryResult, Value, prelude::Uuid};
 
+mod book;
+pub(in crate::accounts) use book::played_seasons;
+
 struct Source {
     table: &'static str,
     public_deck: &'static str,

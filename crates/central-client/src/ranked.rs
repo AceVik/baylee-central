@@ -2,7 +2,9 @@
 use super::{Error, Request, Response, Session, Token, Transport};
 use central_api::ranked as api;
 
+mod played;
 mod replica;
+pub use played::{PublicPlayedPage, public_played};
 pub use replica::replica_host;
 
 /// Read a public board, season or profile.

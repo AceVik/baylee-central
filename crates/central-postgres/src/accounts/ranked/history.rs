@@ -21,7 +21,7 @@ pub(in crate::accounts) enum Reader {
     Anyone,
 }
 
-const DAY: i64 = 86_400;
+pub(super) const DAY: i64 = 86_400;
 
 /// One page of `account`'s games after `after`. The caller has checked that
 /// `reader` may see the list, in the same snapshot.
@@ -153,14 +153,19 @@ fn game(row: &QueryResult) -> Result<Game, Error> {
             .parse()
             .map_err(unavailable)?,
         season: column(row, "season")?,
-        result: match column::<i16>(row, "outcome")? {
-            1 => Verdict::Won,
-            0 => Verdict::Drawn,
-            -1 => Verdict::Lost,
-            _ => return Err(Error::Unavailable),
-        },
+        result: verdict(row)?,
         delta: column(row, "delta")?,
         elo: column(row, "elo")?,
         opponent,
     })
+}
+
+/// The result on this player's receipt, independent of seat order.
+pub(super) fn verdict(row: &QueryResult) -> Result<Verdict, Error> {
+    match column::<i16>(row, "outcome")? {
+        1 => Ok(Verdict::Won),
+        0 => Ok(Verdict::Drawn),
+        -1 => Ok(Verdict::Lost),
+        _ => Err(Error::Unavailable),
+    }
 }

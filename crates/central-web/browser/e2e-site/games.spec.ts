@@ -21,6 +21,11 @@ async function open(page: Page, path: string, count: number): Promise<{ asked: u
     if (body.operation === "player_awards") {
       return json({ result: "player_awards", player: { display_name: "Erika", tag: 0x1a2b, picture: null, ai: null, awards: NO_AWARDS } });
     }
+    if (body.operation === "player_seasons" || body.operation === "player_decks") {
+      const [display_name, tag] = body.handle.split("#");
+      const data = body.operation === "player_decks" ? { covers: [] } : { seasons: [] };
+      return json({ result: body.operation, player: { display_name, tag: Number.parseInt(tag, 16), ...data } });
+    }
     if (body.operation !== "player_games" || answer === "refused") return route.fulfill({ status: 503, body: "unavailable\n" });
     expect(Object.keys(body).sort()).toEqual(["after", "handle", "operation"]);
     expect(body.handle).toBe("Erika#1a2b");

@@ -4,6 +4,7 @@
 mod pictures;
 mod publication;
 mod standings;
+pub(in crate::accounts) use standings::played_seasons;
 
 pub(super) use publication::{champion_place, deck_champion_place, publish};
 pub(super) use standings::{table_deck, table_player};

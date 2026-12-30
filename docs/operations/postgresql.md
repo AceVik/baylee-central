@@ -65,6 +65,10 @@ application-side generation for normal central writes.
 PostgreSQL 18 provides UUIDv7 generation without an extension. A version check
 at migration/startup must reject PostgreSQL < 18. Validate stored central IDs
 with `CHECK (pg_catalog.uuid_extract_version(id) IS NOT DISTINCT FROM 7)`.
+A [cover](../accounts/browser.md#seasons-and-deck-covers) uses an offline
+UUIDv7 made by the client. It is unique only in the account's own list and
+never appears in the public view. Central allocates no new identity for it.
+
 A UUID is public metadata, reveals approximate creation time and is neither an
 authorization check, an unpredictable token, nor a global event-order guarantee.
 Source: https://www.postgresql.org/docs/18/functions-uuid.html

@@ -256,6 +256,21 @@ impl IdentityService {
             Request::OwnAwards {} => Ok(Response::OwnAwards {
                 awards: Box::new(self.store.own_awards(surface.session(bearer)?).await?),
             }),
+            Request::PlayerSeasons { handle } => Ok(Response::PlayerSeasons {
+                player: self.store.player_seasons(&handle).await?,
+            }),
+            Request::PlayerDecks { handle } => Ok(Response::PlayerDecks {
+                player: self.store.player_decks(&handle).await?,
+            }),
+            Request::OwnDeckCovers {} => Ok(Response::OwnDeckCovers {
+                decks: self.store.own_deck_covers(surface.session(bearer)?).await?,
+            }),
+            Request::PutDeckCovers { revision, covers } => Ok(Response::PutDeckCovers {
+                revision: self
+                    .store
+                    .put_deck_covers(surface.session(bearer)?, revision, &covers)
+                    .await?,
+            }),
             Request::PlayerGames { handle, after } => Ok(Response::PlayerGames {
                 player: self.store.player_games(&handle, after).await?,
             }),
@@ -349,6 +364,7 @@ impl IdentityService {
             | Request::RegisterInvalidate { .. }
             | Request::GatewayRevocations { .. }
             | Request::GatewayStatus
+            | Request::GatewayPlayers { .. }
             | Request::GatewayAdministrator { .. }) => {
                 self.gateway_request(request, bearer, surface).await
             }

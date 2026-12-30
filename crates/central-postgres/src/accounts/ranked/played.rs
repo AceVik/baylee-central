@@ -1,12 +1,22 @@
-//! A person's own finished matches at the official gateway, for the replay
-//! list there. The host presents the session it was shown and is told that
-//! session's matches; it names no account, and it learns of no match it did
-//! not run itself.
+//! The official gateway asks by home session for a player's own games,
+//! or by public handle for their profile. Both lists stop at its own games.
 
-use super::{Error, api, column, host::Host, statement, unavailable, uuid};
-use crate::accounts::sessions::PLAYS;
-use central_api::ranked::ai::AiKind;
-use sea_orm::{ConnectionTrait, DatabaseTransaction, prelude::Uuid};
+use super::{Error, api, column, history, host::Host, statement, unavailable, uuid};
+use crate::accounts::{profiles, sessions::PLAYS};
+use central_api::{profile, ranked::ai::AiKind};
+use sea_orm::{ConnectionTrait, DatabaseTransaction, QueryResult, prelude::Uuid};
+
+async fn official(db: &DatabaseTransaction, host: &Host) -> Result<(), Error> {
+    db.query_one_raw(statement(
+        "SELECT 1 AS official FROM central_identity.gateways g
+         WHERE g.id=$1 AND g.official AND g.deleted_at IS NULL",
+        vec![host.id.into()],
+    ))
+    .await
+    .map_err(unavailable)?
+    .ok_or(Error::Rejected)?;
+    Ok(())
+}
 
 /// [`api::HostRequest::Played`]: refused for every gateway but the official
 /// one. A session that is not, or no longer, a home session there has no
@@ -17,14 +27,7 @@ pub(super) async fn list(
     proof: &api::SeatProof,
     before: Option<api::Id>,
 ) -> Result<api::HostResponse, Error> {
-    db.query_one_raw(statement(
-        "SELECT 1 AS official FROM central_identity.gateways g
-         WHERE g.id=$1 AND g.official AND g.deleted_at IS NULL",
-        vec![host.id.into()],
-    ))
-    .await
-    .map_err(unavailable)?
-    .ok_or(Error::Rejected)?;
+    official(db, host).await?;
     let Some(me) = signed_in(db, host, proof).await? else {
         return Ok(api::HostResponse::Played {
             matches: Vec::new(),
@@ -58,7 +61,7 @@ pub(super) async fn list(
         .iter()
         .take(api::PLAYED_PAGE)
         .map(|row| {
-            let (name, tag) = super::super::profiles::columns(row)?;
+            let (name, tag) = profiles::columns(row)?;
             Ok(api::PlayedMatch {
                 game: column::<Uuid>(row, "game_id")?.into_bytes(),
                 seat: u8::try_from(column::<i16>(row, "seat")?).map_err(unavailable)?,
@@ -74,6 +77,80 @@ pub(super) async fn list(
     Ok(api::HostResponse::Played {
         matches,
         more: rows.len() > api::PLAYED_PAGE,
+    })
+}
+
+/// Both switches and the page are read in one statement. A hidden player
+/// contributes no rows. A hidden opponent contributes only the AI flag.
+pub(super) async fn public(
+    db: &DatabaseTransaction,
+    host: &Host,
+    handle: &str,
+    before: Option<api::Id>,
+) -> Result<api::HostResponse, Error> {
+    official(db, host).await?;
+    let (name, tag) = profile::parse_canonical_handle(handle)?;
+    let tag = i32::try_from(tag).map_err(|_| Error::Rejected)?;
+    let rows = db
+        .query_all_raw(statement(
+            &format!(
+                "WITH player AS ({}), page AS (
+                   SELECT m.game_id, (m.account_b=player.id)::int AS seat,
+                          r.opponent_id,r.format,r.outcome,r.delta,r.elo,r.settled_at
+                   FROM player JOIN central_identity.ranked_matches m
+                     ON (m.account_a=player.id OR m.account_b=player.id)
+                   JOIN central_identity.ranked_receipts r ON r.match_id=m.id
+                     AND r.account_id=player.id AND r.format=m.format
+                     AND r.opponent_id=CASE WHEN m.account_a=player.id THEN m.account_b ELSE m.account_a END
+                   WHERE m.host_id=$3 AND m.state='finished' AND ($4::uuid IS NULL OR m.game_id<$4)
+                   ORDER BY m.game_id DESC LIMIT $5)
+                 SELECT page.game_id,page.seat,page.format,page.outcome,page.delta,page.elo,
+                   floor(extract(epoch FROM page.settled_at)/{})::bigint AS day,
+                   CASE WHEN n.told THEN a.display_name END AS display_name,
+                   CASE WHEN n.told THEN a.tag END AS tag,
+                   EXISTS (SELECT FROM central_identity.ai_players p WHERE p.account_id=a.id) AS ai
+                 FROM page JOIN central_identity.accounts a ON a.id=page.opponent_id
+                 CROSS JOIN LATERAL (SELECT {} AS told) n
+                 ORDER BY page.game_id DESC",
+                profiles::shown_query(), history::DAY, profiles::PUBLIC
+            ),
+            vec![
+                name.into(),
+                tag.into(),
+                host.id.into(),
+                before.map(uuid).into(),
+                i64::try_from(api::PLAYED_PAGE + 1).map_err(unavailable)?.into(),
+            ],
+        ))
+        .await
+        .map_err(unavailable)?;
+    let matches = rows
+        .iter()
+        .take(api::PLAYED_PAGE)
+        .map(public_match)
+        .collect::<Result<_, _>>()?;
+    Ok(api::HostResponse::PublicPlayed {
+        matches,
+        more: rows.len() > api::PLAYED_PAGE,
+    })
+}
+
+fn public_match(row: &QueryResult) -> Result<api::PublicPlayedMatch, Error> {
+    let (name, tag) = profiles::columns(row)?;
+    Ok(api::PublicPlayedMatch {
+        game: column::<Uuid>(row, "game_id")?.into_bytes(),
+        seat: u8::try_from(column::<i32>(row, "seat")?).map_err(unavailable)?,
+        day: column(row, "day")?,
+        format: column::<String>(row, "format")?
+            .parse()
+            .map_err(unavailable)?,
+        result: history::verdict(row)?,
+        delta: column(row, "delta")?,
+        elo: column(row, "elo")?,
+        opponent: api::PublicPlayedOpponent {
+            handle: name.zip(tag).map(|(name, tag)| profile::handle(&name, tag)),
+            ai: column(row, "ai")?,
+        },
     })
 }
 

@@ -10,9 +10,17 @@ Read [Ranked matches and ratings](gateways/ranked.md) in the [Central documentat
 
 [Go to this section](gateways/ranked.md#a-host-that-comes-back-updated)
 
+## Finished matches for a public profile
+
+[Go to this section](gateways/ranked.md#finished-matches-for-a-public-profile)
+
 ## Own data in the account download
 
 [Go to this section](gateways/ranked.md#own-data-in-the-account-download)
+
+## Own finished matches in the gateway's replay list
+
+[Go to this section](gateways/ranked.md#own-finished-matches-in-the-gateways-replay-list)
 
 ## Publication and storage
 

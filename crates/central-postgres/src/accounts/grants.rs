@@ -49,6 +49,8 @@ const REQUIRED_GRANTS: &str = "WITH required(name, privileges, updatable) AS (VA
              ('gateway_terms_texts', ARRAY['SELECT','INSERT'], NULL),
              ('terms_acceptances', ARRAY['SELECT','INSERT'], NULL),
              ('registration', ARRAY['SELECT'], ARRAY['open','changed_at','changed_by']),
+             ('deck_cover_lists', ARRAY['SELECT','INSERT'], ARRAY['revision']),
+             ('deck_covers', ARRAY['SELECT','INSERT','DELETE'], NULL),
              ('telegram_state', ARRAY['SELECT','UPDATE'], NULL),
              ('telegram_codes', ARRAY['SELECT','INSERT','DELETE'], NULL),
              ('telegram_targets', ARRAY['SELECT','INSERT','DELETE'], ARRAY['german','switches','next_send']),
@@ -214,6 +216,7 @@ const REQUIRED_GRANTS: &str = "WITH required(name, privileges, updatable) AS (VA
                ('ranked_tickets', ARRAY['account_id','request_id','season_id','format','commitment','queue_elo','replicable']),
                ('country_counts', ARRAY['month','country','event','count']))
              SELECT pg_catalog.has_function_privilege('central_identity.record_bughunter(uuid,bytea,bytea)', 'EXECUTE')
+               AND NOT pg_catalog.has_function_privilege('central_identity.withdraw_deck_covers()', 'EXECUTE')
                AND NOT pg_catalog.has_function_privilege('central_identity.stage_bughunter_legacy(uuid,bigint)', 'EXECUTE')
                AND NOT pg_catalog.has_function_privilege('central_identity.record_bughunter(uuid,bytea,bytea)', 'EXECUTE WITH GRANT OPTION')
                AND count(*) = (SELECT count(*) FROM required) AND bool_and(

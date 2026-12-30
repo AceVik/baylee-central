@@ -43,7 +43,11 @@ Central cannot read the encrypted data, so an export has two halves:
   with `OwnerRequest::Devices` and adds `sign_in_devices`. For an administrator
   it separately requests [Telegram settings](../operations/telegram.md) and
   adds available destinations, switches and language under `telegram`.
-  Neither addition changes the strict `AccountExport` response.
+  The website adds the revision and the full owner list from
+  `OwnDeckCovers` as `deck_covers` ([deck covers](browser.md#seasons-and-deck-covers)).
+  The game client can use `Session::own_deck_covers` for the same part.
+  These additions leave the strict `AccountExport` response unchanged.
+  Deleting the account cascades to its revision and covers.
 - **The encrypted half** is read and decrypted by the client: the account
   document and every private object, through the existing `ReadDocument`,
   `ListObjects` and `ReadObject`. `central-client` gains `Session::export`

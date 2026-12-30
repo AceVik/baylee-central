@@ -137,6 +137,18 @@ pub fn parse_handle(value: &str) -> Result<(&str, u32), Error> {
     Ok((name, parsed))
 }
 
+/// Parse a public handle exactly as [`handle`] writes it.
+///
+/// # Errors
+/// Rejects malformed handles and noncanonical tag spelling.
+pub fn parse_canonical_handle(value: &str) -> Result<(&str, u32), Error> {
+    let (name, tag) = parse_handle(value)?;
+    if handle(name, tag) != value {
+        return Err(Error::Rejected);
+    }
+    Ok((name, tag))
+}
+
 /// Maximum length of an optional first or last name in Unicode scalar values.
 pub const MAX_PERSON_NAME: usize = 80;
 /// Minimum required age in years when supplying a birth date: the age from

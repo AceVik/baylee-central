@@ -29,6 +29,12 @@ async function open(page: Page, path: string): Promise<void> {
       case "player_awards":
         expect(body.handle).toBe("Erika#1a2b");
         return json({ result: "player_awards", player: { display_name: "Erika", tag: 0x1a2b, picture: null, ai: null, awards: AWARDS } });
+      case "player_seasons":
+      case "player_decks": {
+        const [display_name, tag] = body.handle.split("#");
+        const data = body.operation === "player_decks" ? { covers: [] } : { seasons: [] };
+        return json({ result: body.operation, player: { display_name, tag: Number.parseInt(tag, 16), ...data } });
+      }
       case "player_games":
         return json({ result: "player_games", player: { display_name: "Erika", tag: 0x1a2b, page: { games: [], next: null } } });
       default:
@@ -171,4 +177,78 @@ test("no award is cut in any language or width", async ({ page }, info) => {
       expect(off, `${lang} at ${width}`).toEqual([]);
     }
   }
+});
+
+const id = (n: number) => [1, 0, 0, 0, 0, 0, 112, 0, 128, 0, 0, 0, 0, 0, 0, n];
+
+test("the book separates the current season, shows records and treats deck names as text", async ({ page }) => {
+  const who = { display_name: "Synthetic", tag: 7 };
+  const season = { name: "Current", starts: 3, ends: null, id: id(3) };
+  const player = AWARDS.standings[0];
+  if (!player) throw new Error("Missing fixture standing");
+  const cover = {
+    name: "<img src=x>" + "x".repeat(115), format: player.format, colours: 17,
+    commanders: [], printing: "00000000-0000-4000-8000-000000000001", last_played: 20810,
+  };
+  const deck = Array(32).fill(5) as number[];
+  const formats = [{
+    player, best: player.rank, place: null, players: null,
+    decks: [{ standing: { ...player, track: "deck", deck }, cover }],
+  }];
+  const seasons = [
+    { season, formats },
+    { season: { name: "Later", starts: 2, ends: 3, id: id(2) }, formats },
+    { season: { name: "Earlier", starts: 1, ends: 2, id: id(1) }, formats },
+  ];
+  await page.route("**/api/v1", (route) => {
+    const body = JSON.parse(route.request().postData() ?? "{}");
+    const result = body.operation;
+    const send = (data: object) => route.fulfill({ json: { result, player: { ...who, ...data } } });
+    if (result === "player_awards") return send({ awards: { ...AWARDS, season }, ai: null, picture: null });
+    if (result === "player_games") return send({ page: { games: [], next: null } });
+    if (result === "player_decks" || result === "player_seasons") {
+      expect(body).toEqual({ operation: result, handle: "Synthetic#0007" });
+      return send(result === "player_decks" ? { covers: [
+        { cover, deck },
+        { cover: { ...cover, name: "Second copy", last_played: null }, deck },
+        { cover: { ...cover, name: "Unrated", format: "future-2", last_played: null }, deck: null },
+      ] } : { seasons });
+    }
+    return route.fulfill({ status: 401 });
+  });
+  await page.goto("/en/player/Synthetic-0007");
+  await expect(page.locator(".award-season")).toContainText("Current");
+  await expect(page.locator(".book-season summary")).toHaveText(["Later", "Earlier"]);
+  await page.locator(".book-season summary").first().click();
+  await expect(page.locator(".book-formats").first()).toContainText("Gold II");
+  await expect(page.locator(".book-records bdi").first()).toHaveText(cover.name);
+  const list = page.locator(".book-covers");
+  await expect(list).toContainText("WG");
+  await expect(list).toContainText("1,712");
+  await expect(list.locator("li")).toHaveCount(3);
+  await expect(list.locator("li").nth(1)).toContainText("1,712");
+  await expect(list.locator("li").last().locator("div")).toHaveText("WG");
+  await expect(list.locator("time")).toHaveAttribute("datetime", "2026-12-23");
+  await expect(list.locator("img, a")).toHaveCount(0);
+  expect(await narrow(page)).toBe(0);
+});
+
+test("an older Central can refuse the book without hiding the profile", async ({ page }) => {
+  const who = { display_name: "Synthetic", tag: 7 };
+  const asked: string[] = [];
+  await page.route("**/api/v1", (route) => {
+    const { operation } = route.request().postDataJSON() as { operation: string };
+    if (operation === "player_awards") {
+      return route.fulfill({ json: { result: operation, player: { ...who, awards: AWARDS, ai: null, picture: null } } });
+    }
+    if (operation === "player_games") {
+      return route.fulfill({ json: { result: operation, player: { ...who, page: { games: [], next: null } } } });
+    }
+    if (operation === "player_seasons" || operation === "player_decks") asked.push(operation);
+    return route.fulfill({ status: 401, body: "rejected\n" });
+  });
+  await page.goto("/en/player/Synthetic-0007");
+  await expect.poll(() => asked.toSorted()).toEqual(["player_decks", "player_seasons"]);
+  await expect(page.locator(".award-season")).toContainText("Winter 2026");
+  await expect(page.locator(".book-history, .book-covers")).toHaveCount(0);
 });

@@ -1,8 +1,7 @@
-//! What the official gateway is told of a person's own finished matches, so
-//! that person finds them in the replay list there
-//! ([`HostRequest::Played`](super::HostRequest::Played)).
+//! The official gateway's finished matches for the player's own replay
+//! list and for a public profile. Only the former takes a session.
 
-use super::{Id, ai::AiKind};
+use super::{Format, Id, ai::AiKind, export::Verdict};
 use serde::{Deserialize, Serialize};
 
 /// Matches in one answer, newest first; an older one is asked for with
@@ -34,9 +33,44 @@ pub struct PlayedOpponent {
     pub ai: Option<AiKind>,
 }
 
+/// One settled game, from the public player's side.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PublicPlayedMatch {
+    /// The host's own engine game.
+    pub game: Id,
+    /// The player's seat, 0 or 1.
+    pub seat: u8,
+    /// UTC settlement day since 1 January 1970, as in [`crate::games::Game`].
+    pub day: i64,
+    /// Ranked format.
+    pub format: Format,
+    /// The player's result.
+    pub result: Verdict,
+    /// Change to the player's rating.
+    pub delta: i32,
+    /// The player's rating after the game.
+    pub elo: i32,
+    /// Who sat opposite.
+    pub opponent: PublicPlayedOpponent,
+}
+
+/// All a public recording may say about the opposing seat.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PublicPlayedOpponent {
+    /// Canonical handle only while that profile is public.
+    pub handle: Option<String>,
+    /// Whether an AI player held the seat.
+    pub ai: bool,
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{PLAYED_PAGE, PlayedMatch, PlayedOpponent};
+    use super::{
+        Format, PLAYED_PAGE, PlayedMatch, PlayedOpponent, PublicPlayedMatch, PublicPlayedOpponent,
+        Verdict,
+    };
     use crate::ranked::{HostRequest, HostResponse, SeatProof, ai::AiKind};
 
     fn game(name: &str) -> PlayedMatch {
@@ -68,6 +102,63 @@ mod tests {
         };
         let bytes = crate::encode(&answer).unwrap();
         assert_eq!(crate::decode::<HostResponse>(&bytes).unwrap(), answer);
+    }
+
+    #[test]
+    fn own_and_public_questions_and_answers_stay_separate() {
+        let ask = br#"{"played":{"proof":[7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7],"before":null}}"#;
+        let reply = br#"{"played":{"matches":[{"game":[1,1,1,1,1,1,112,1,128,1,1,1,1,1,1,1],"seat":0,"opponent":{"name":"Synthetic","tag":7,"ai":null}}],"more":false}}"#;
+        let public = br#"{"public_played":{"handle":"Synthetic#0007","before":null}}"#;
+        let page = br#"{"public_played":{"matches":[{"game":[1,1,1,1,1,1,112,1,128,1,1,1,1,1,1,1],"seat":1,"day":20811,"format":"standard","result":"lost","delta":-12,"elo":1700,"opponent":{"handle":null,"ai":false}}],"more":false}}"#;
+        for bytes in [ask.as_slice(), public] {
+            assert_eq!(
+                crate::encode(&crate::decode::<HostRequest>(bytes).unwrap()).unwrap(),
+                bytes
+            );
+        }
+        for bytes in [reply.as_slice(), page] {
+            assert_eq!(
+                crate::encode(&crate::decode::<HostResponse>(bytes).unwrap()).unwrap(),
+                bytes
+            );
+        }
+        for extra in ["proof", "account", "limit"] {
+            let mut question = serde_json::from_slice::<serde_json::Value>(public).unwrap();
+            question["public_played"][extra] = serde_json::json!([]);
+            assert!(serde_json::from_value::<HostRequest>(question).is_err());
+        }
+        for extra in ["account", "tag", "name", "kind"] {
+            let mut answer = serde_json::from_slice::<serde_json::Value>(page).unwrap();
+            answer["public_played"]["matches"][0]["opponent"][extra] = serde_json::json!(1);
+            assert!(serde_json::from_value::<HostResponse>(answer).is_err());
+        }
+    }
+
+    #[test]
+    fn a_full_public_page_fits_the_wire() {
+        let row = PublicPlayedMatch {
+            game: [255; 16],
+            seat: 1,
+            day: crate::games::GameCursor::LAST_DAY,
+            format: Format::Highlander,
+            result: Verdict::Drawn,
+            delta: i32::MIN,
+            elo: i32::MIN,
+            opponent: PublicPlayedOpponent {
+                handle: Some(crate::profile::handle(
+                    &"x".repeat(16),
+                    crate::profile::MAX_TAG,
+                )),
+                ai: false,
+            },
+        };
+        let page = HostResponse::PublicPlayed {
+            matches: vec![row; PLAYED_PAGE],
+            more: true,
+        };
+        let bytes = crate::encode(&page).unwrap();
+        assert!(bytes.len() <= crate::MAX_WIRE_BYTES / 2);
+        assert_eq!(crate::decode::<HostResponse>(&bytes).unwrap(), page);
     }
 
     /// The session is in the bytes that carry it and in nothing that is

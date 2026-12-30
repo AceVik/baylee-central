@@ -194,6 +194,73 @@ long career cost the same.
 A Central from before 24.12.2026 refuses both questions (`Rejected`), which
 says nothing about the session.
 
+### Seasons and deck covers
+
+`PlayerSeasons { handle }` and `PlayerDecks { handle }` each answer with
+`{ player }`, including the requested display name and tag. Both listeners
+and the game page use the same public budget and the same handle lookup
+as `PublicProfile`. A person must have enabled the profile. AI players
+have public profiles. The lookup and data share one read-only snapshot.
+A read begun before withdrawal can finish with the earlier snapshot.
+A new read after withdrawal is refused like an unknown name.
+
+**Seasons.** `player.seasons` lists the newest twelve played seasons, up
+to three formats per season and ten deck standings per format. The limit
+on the serialized player is 512 KiB. Each format gives the player's board
+standing and best recorded player badge for that season. The board's
+career totals include earlier seasons. Wins, losses and draws outside
+the career record count only that season. No idle format is carried over.
+
+For a running season, `place` and `players` refer to the combined board
+for that format, ordered by league, division, Champion place, Elo and
+account ID. League AI players have no numbered place. Central keeps
+season ratings, published Champions and earned badge peaks. It did
+not freeze the full order and field size at closing. Recounting after
+a deletion would give a different answer, so both numbers are absent
+for past seasons. A peak badge is not a history of Elo or of positions.
+A match can finish after the season boundary. The season record follows
+settlement, as on the boards.
+
+**Covers.** `OwnDeckCovers {}` returns `{ decks: { revision, covers } }`
+for the signed-in owner. `PutDeckCovers { revision, covers }` replaces the
+whole list atomically and returns `{ revision }`. Start with the revision
+read, zero for a new list. A stale revision gives `Conflict`. Read again
+before changing anything. Publishing needs accepted terms and a public
+profile. Omit a cover to withdraw it. Making the profile private removes
+every cover and advances the revision. Reopening does not restore any.
+The account download includes the current owner list. An AI runner
+can read and replace its own account's list through its play session.
+The same bounds and terms apply. Its profile is always public.
+
+| Owner field | Rule | Public answer |
+| --- | --- | --- |
+| `id` | Lowercase hyphenated client UUIDv7, unique within the account | Omitted |
+| `fingerprint` | Optional ranked deck version, 64 lowercase hex digits, nonzero. Only for `standard`, `highlander` or `commander` | Board `deck` identifier on a match |
+| `cover.name` | Same single-line title as at the ranked table, 1 to 128 UTF-8 bytes | Shown |
+| `cover.format` | Client key of 1 to 24 characters from `a-z`, `0-9` and `-`, including for decks without a fixed format | Returned unchanged. The website omits unknown format names |
+| `cover.colours` | Five-bit mask in WUBRG order, white in bit zero | Shown |
+| `cover.commanders`, `cover.printing` | In any format, zero to two distinct commander printings and an optional cover printing, lowercase hyphenated UUIDv4 | Shown |
+| `cover.last_played` | Optional UTC day since 1970, through today | Shown |
+
+Up to 100 covers in the owner's order. The client supplies this metadata.
+Central validates printing identifiers by shape. It does not retrieve art
+or certify deck contents. The website shows covers as text.
+A ranked version could confirm a guess about a deck. It stays between
+Central and the owner. Public reads match account, format and version
+inside PostgreSQL and use only the leaderboard's independent
+`ranked_deck_versions.public_id`, generated without the cards. An
+unmatched cover or one without a fingerprint has no board ID. Several
+covers can match the same version. Each gets the same public ID. A season
+shows the first such cover in the owner's order. No old title or image
+is archived.
+
+**Compatibility.** Older servers refuse these questions. The SDK returns
+`Ok(None)` on refusal, including a private profile. It does not treat the
+answer as an empty list, a successful save or a reason to sign out.
+The website leaves unknown sections out.
+
+### Browser request checks
+
 A request is refused (403, `request not permitted`) unless all of these hold.
 Each header is compared byte for byte and must appear exactly once.
 

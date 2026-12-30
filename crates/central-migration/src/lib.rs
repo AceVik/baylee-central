@@ -35,7 +35,7 @@ macro_rules! migrations {
 
 /// Every migration, in the order they are applied. Append only: a database records
 /// the names it ran, and one it ran is never run again or removed.
-const MIGRATIONS: [Migration; 85] = migrations![
+const MIGRATIONS: [Migration; 86] = migrations![
     "m20261019_000001_pending_accounts",
     "m20261019_000002_native_accounts",
     "m20261019_000003_ticket_purpose",
@@ -121,6 +121,7 @@ const MIGRATIONS: [Migration; 85] = migrations![
     "m20261229_000086_ranked_alone",
     "m20261230_000087_device_sign_in",
     "m20261230_000088_telegram",
+    "m20261230_000089_deck_covers",
 ];
 
 /// The migrations after which the release before cannot run any more, whatever
@@ -287,7 +288,7 @@ mod tests {
 
     #[test]
     fn the_list_is_ordered_unique_and_shaped() {
-        assert_eq!(MIGRATIONS.len(), 85);
+        assert_eq!(MIGRATIONS.len(), 86);
         for pair in MIGRATIONS.windows(2) {
             // the history is read in this order, so the list must be in it too
             assert!(pair[0].name < pair[1].name, "{}", pair[1].name);

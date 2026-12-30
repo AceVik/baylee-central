@@ -3,6 +3,10 @@ import type { Page } from "@playwright/test";
 
 const id = (n: number) => Array.from({ length: 16 }, (_, i) => ({ 6: 0x70, 8: 0x80, 15: n })[i] ?? 0x10 + i);
 const NOW = 1_794_000_000;
+const covers = { revision: 3, covers: [{
+  id: "0195f1d0-0102-7000-8000-0123456789ab", fingerprint: "01".repeat(32),
+  cover: { name: "Synthetic", format: "standard", colours: 5, commanders: [], printing: null, last_played: 12_112 },
+}] };
 const progress = { duels: 129, victories: 129, clears: 0, flawless: 0 };
 const receipt = (n: number) => ({ id: id(n), event: id(n), origin: "https://tower.example", accepted_at: NOW,
   fact: { schema: 2, run: id(n), cohort: id(250), stage: 1, outcome: "victory", wins: 1, defeats: 0 } });
@@ -43,6 +47,7 @@ async function setup(page: Page) {
         return json({ result: "tower_award_export", export: { progress, receipts, next: body.after ? null : id(128) } });
       }
       case "ranked": return json({ result: "ranked", response: { export: { entries: [], after: null } } });
+      case "own_deck_covers": return json({ result: "own_deck_covers", decks: covers });
       case "presence": return json({ result: "presence", choice: "afk" });
       default: return route.fulfill({ status: 401, body: "rejected\n" });
     }
@@ -59,8 +64,10 @@ test("the account download includes both pages of confirmed Echoes receipts and 
   await expect(link).toBeVisible();
   const href = await link.getAttribute("href");
   const file = JSON.parse(decodeURIComponent((href ?? "").split(",").slice(1).join(","))) as {
+    deck_covers: typeof covers;
     tower_echoes: { progress: typeof progress; receipts: unknown[]; complete: boolean; after: null };
   };
+  expect(file.deck_covers).toEqual(covers);
   expect(file.tower_echoes).toEqual({ progress, receipts: Array.from({ length: 129 }, (_, i) => receipt(i + 1)), complete: true, after: null });
   expect(state.pages).toEqual([null, id(128)]);
   const sibling = await page.context().newPage();
@@ -84,7 +91,7 @@ for (const mode of ["repeated", "unavailable"]) {
   });
 }
 
-for (const hold of ["account_export", "tower_award_export"]) {
+for (const hold of ["account_export", "tower_award_export", "own_deck_covers"]) {
   test(`switching accounts during ${hold} invalidates the entire assembled download`, async ({ page }) => {
     const state = await setup(page);
     let release: (() => void) | undefined;

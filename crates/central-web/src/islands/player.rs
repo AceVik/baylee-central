@@ -75,6 +75,11 @@ fn player_card(lang: Lang, profile: PlayerAwards) -> AnyView {
     let wall = awards(lang, &profile.awards);
     let stats = figures(lang, Some(&profile.awards));
     let season = season(lang, &profile.awards);
+    let book = super::ui::book::book(
+        lang,
+        seed.clone(),
+        profile.awards.season.as_ref().map(|s| s.id),
+    );
     let games = games(lang, seed.clone());
     // an AI account is never shown without its label (docs/play/ai-matches.md §6)
     let ai = profile.ai.as_ref().map(|badge| {
@@ -98,6 +103,7 @@ fn player_card(lang: Lang, profile: PlayerAwards) -> AnyView {
                 {stats}
                 {season}
             </section>
+            {book}
             {wall}
             {games}
         </div>

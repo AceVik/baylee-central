@@ -10,6 +10,8 @@ use central_api::{
 };
 use sea_orm::{ConnectionTrait, DbBackend, Statement, Value, prelude::Uuid};
 
+mod public;
+
 const HOST: &str = "https://ranked-played.example";
 /// Another address of the same gateway, as it has since it moved.
 const ALIAS: &str = "https://ranked-played-alias.example";
@@ -186,9 +188,20 @@ pub(super) async fn run(
     assert_eq!(held, 1, "the session's own row");
     assert_eq!(rows_naming(db, me.sid).await, held, "asking writes nothing");
     only_the_official_host_and_a_home_session(store, db, host, foreign, &me).await;
+    public::visibility(
+        store,
+        db,
+        season,
+        [&me, &rival, &third],
+        [first, second],
+        foreign,
+    )
+    .await;
     an_ai_is_named_as_one(store, db, &me, &rival).await;
     pages(store, db, season, host, [&me, &rival], second).await;
     an_ended_session_has_none(store, db, [&me, &rival]).await;
+    public::pages(store, db, season, &me, [first, second]).await;
+    names_after_signout(store, db, &me).await;
 
     for person in [&me, &rival, &third] {
         sql(
@@ -304,6 +317,7 @@ async fn an_ai_is_named_as_one(
     let (matches, _) = ask(store, me.sid, None).await.unwrap();
     assert_eq!(matches.len(), 2);
     assert!(matches.iter().all(|m| m.opponent.ai == Some(AiKind::Model)));
+    public::ai(store).await;
     sql(
         db,
         "DELETE FROM central_identity.ai_players WHERE account_id=$1",
@@ -346,6 +360,44 @@ async fn pages(
     let (rest, more) = ask(store, me.sid, Some(last)).await.unwrap();
     assert_eq!((rest.len(), more), (2, false));
     assert_eq!(rest[0].game, newest_so_far);
+}
+
+// A finished game still establishes this host's connection to a public player.
+async fn names_after_signout(store: &AccountStore, db: &DatabaseConnection, me: &Person) {
+    sql(
+        db,
+        "UPDATE central_identity.accounts SET display_name='SyntheticSeat',display_name_at=now(),
+        tag=654321,public_profile=true WHERE id=$1",
+        vec![me.account.into()],
+    )
+    .await;
+    let ids = [me.account.into_bytes()];
+    let names = store
+        .gateway_players(None, &[HOST.into(), ALIAS.into()], &ids)
+        .await
+        .unwrap();
+    assert_eq!(names.len(), 1);
+    assert_eq!(names[0].account, ids[0]);
+    assert!(
+        store
+            .gateway_players(None, &["https://absent.example".into()], &ids)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    sql(
+        db,
+        "UPDATE central_identity.accounts SET public_profile=false WHERE id=$1",
+        vec![me.account.into()],
+    )
+    .await;
+    assert!(
+        store
+            .gateway_players(None, &[HOST.into()], &ids)
+            .await
+            .unwrap()
+            .is_empty()
+    );
 }
 
 /// The answer ends with the session: signed out, or run out.

@@ -109,6 +109,8 @@ pub fn page_operation(request: &Request) -> bool {
         | Request::SetDisplayName { .. }
         | Request::OwnAwards {}
         | Request::OwnGames { .. }
+        | Request::OwnDeckCovers {}
+        | Request::PutDeckCovers { .. }
         // Friends, chats, presence, the assistant.
         | Request::Social { .. }
         | Request::SetPresence { .. }
@@ -128,6 +130,8 @@ pub fn page_operation(request: &Request) -> bool {
         | Request::PublicProfile { .. }
         | Request::PlayerAwards { .. }
         | Request::PlayerGames { .. }
+        | Request::PlayerSeasons { .. }
+        | Request::PlayerDecks { .. }
         | Request::FriendInviteInfo { .. } => true,
         // Administration.
         Request::Admin { .. }
@@ -211,6 +215,7 @@ pub fn page_operation(request: &Request) -> bool {
         | Request::GatewayRevocations { .. }
         | Request::PublishGatewayTerms { .. }
         | Request::GatewayStatus
+        | Request::GatewayPlayers { .. }
         | Request::GatewayAdministrator { .. }
         | Request::WebPlayRedeem { .. }
         | Request::WebPlayRefresh { .. }

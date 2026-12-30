@@ -284,6 +284,9 @@ pub(super) async fn handle(
         api::HostRequest::Played { proof, before } => {
             return super::played::list(db, host, proof, *before).await;
         }
+        api::HostRequest::PublicPlayed { handle, before } => {
+            return super::played::public(db, host, handle, *before).await;
+        }
         api::HostRequest::Claim { match_id, .. }
         | api::HostRequest::Start { match_id, .. }
         | api::HostRequest::Void { match_id }
@@ -359,6 +362,7 @@ pub(super) async fn handle(
         }
         api::HostRequest::Ready { .. }
         | api::HostRequest::Replicate { .. }
-        | api::HostRequest::Played { .. } => Err(Error::Rejected),
+        | api::HostRequest::Played { .. }
+        | api::HostRequest::PublicPlayed { .. } => Err(Error::Rejected),
     }
 }

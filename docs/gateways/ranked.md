@@ -38,6 +38,7 @@ The native client enters Standard, European Highlander or two-player Commander t
 | --- | --- |
 | Read seasons, division boards or public profiles | Anyone, including a signed-out native client. The native and browser listeners apply the directory rate budget. |
 | Read a player's finished ranked games | The player, with their own session; anyone else only while that player's profile is public, and an opponent is named to them only while the opponent's is too ([the list](../accounts/browser.md#ranked-games-of-a-player)). |
+| Find the games the gateway ran for a [public profile](#finished-matches-for-a-public-profile) | The verified official gateway, by the player's canonical public handle. |
 | Read your own placement progress | An authenticated session. The account comes from that session. Before the first confirmed game, each format shows Unranked at 0/10, including for accounts without a public handle. |
 | Export your own ranked rows for the account download | An authenticated native or browser session, the only non-public ranked operation the browser listener serves. The account comes from that session; no acceptance of the current terms is needed ([below](#own-data-in-the-account-download)). |
 | Join, inspect or cancel a ticket | The live native Central session for its own account. A join requires acceptance of the current terms. |
@@ -313,6 +314,37 @@ A gateway's record of a ranked game names no account, because a host knows a pla
 - The newest 512 come first (`PLAYED_PAGE`); `before` continues with the last game named. A gateway may spend a quarter of its data requests on the question.
 
 A match goes with either player's account, so it leaves the other player's list when an opponent deletes theirs. A Central built before the question refuses it, and the gateway then shows the list without ranked games.
+
+### Finished matches for a public profile
+
+The official gateway calls `central_client::ranked::public_played` with
+its bridge credential, a canonical `Name#tag` (lowercase hexadecimal tag)
+and `before`. This asks `HostRequest::PublicPlayed { handle, before }`.
+Only the verified official gateway may ask. Central refuses a malformed
+handle. A private profile, an unknown name and a player without games
+here all give `{ matches: [], more: false }`.
+
+The same statement looks up the player as `PublicProfile` does, reads
+only finished matches led by this gateway and checks each opponent's
+profile. AI profiles are public. Each entry in `HostResponse::PublicPlayed`
+has the gateway's `game` ID, the player's `seat` (0 or 1) and the fields
+`day`, `format`, `result`, `delta` and `elo` from that player's
+[settlement receipt](../accounts/browser.md#ranked-games-of-a-player).
+The day is the UTC day since 1 January 1970. The opponent has only
+`ai` (a boolean) and `handle` (null unless public). Neither account ID
+nor Central's match ID is in the answer.
+
+As for `Played`, the newest 512 game IDs come first. When `more` is true,
+pass the last game as `before` for the next page. Both questions and
+`GatewayPlayers` share a quarter of the gateway's data requests. An
+older Central refuses the new question, which the SDK returns as
+`Ok(None)`. The gateway then omits these recordings.
+
+The host must void a game stopped for moderation. A running or void match
+and a game without a receipt never qualify. The gateway must also check
+the [recording rules](gateway-registry.md#public-names-for-a-recording)
+each time it serves the public view. Central keeps no recording or
+viewing history for this lookup.
 
 ## Replicated games
 

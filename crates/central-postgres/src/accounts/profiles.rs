@@ -43,7 +43,8 @@ impl Default for Tags {
 /// Whether the profile of the account `a` is public now: the one condition
 /// under which a stranger is told who a player is, on the public page as in
 /// another player's games.
-pub(super) const PUBLIC: &str = "a.credential IS NOT NULL AND a.public_profile";
+pub(super) const PUBLIC: &str = "a.credential IS NOT NULL AND (a.public_profile OR
+    EXISTS (SELECT 1 FROM central_identity.ai_players bot WHERE bot.account_id=a.id))";
 
 /// The display name and tag columns of `row`.
 pub(super) fn columns(row: &QueryResult) -> Result<(Option<String>, Option<u32>), Error> {
@@ -470,7 +471,7 @@ impl AccountStore {
 
     /// A read of one moment: who may see a list, whom it names and its rows
     /// belong together.
-    async fn snapshot(&self) -> Result<DatabaseTransaction, Error> {
+    pub(super) async fn snapshot(&self) -> Result<DatabaseTransaction, Error> {
         self.db
             .begin_with_config(
                 Some(IsolationLevel::RepeatableRead),
@@ -490,22 +491,24 @@ struct Shown {
     ai: Option<AiBadge>,
 }
 
+/// The public profile lookup, also used inside the gateway's match query.
+pub(super) fn shown_query() -> String {
+    format!(
+        "SELECT a.id, a.display_name, a.tag FROM central_identity.accounts a
+         WHERE a.display_name = $1 AND a.tag = $2 AND {PUBLIC}"
+    )
+}
+
 /// The account behind `raw_handle` with its name and tag, only while its
 /// profile is public.
-async fn shown_account(
+pub(super) async fn shown_account(
     tx: &DatabaseTransaction,
     raw_handle: &str,
 ) -> Result<(Uuid, String, u32), Error> {
     let (name, tag) = profile::parse_handle(raw_handle)?;
     let tag_num = wire_tag(tag)?;
     let row = tx
-        .query_one_raw(statement(
-            &format!(
-                "SELECT a.id, a.display_name, a.tag FROM central_identity.accounts a
-                 WHERE a.display_name = $1 AND a.tag = $2 AND {PUBLIC}"
-            ),
-            vec![name.into(), tag_num.into()],
-        ))
+        .query_one_raw(statement(&shown_query(), vec![name.into(), tag_num.into()]))
         .await
         .map_err(|_| Error::Unavailable)?
         .ok_or(Error::Rejected)?;

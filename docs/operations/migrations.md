@@ -486,3 +486,29 @@ the first-play ledger. Reapply the grants before starting the service.
 The previous service can use this schema with the bot configuration
 omitted. The two migrations are independent in SQL. The runner requires
 a continuous history, so always include 000087 before 000088.
+
+## Deck covers (migration 000089)
+
+Two empty tables and a withdrawal trigger on the account. The local
+deck ID is unique within the account. Any format key may have a cover
+and commanders. Only ranked formats may carry a version. The version
+can be absent or shared by several covers. Apply
+`ops/grants.sql` as the migrator. The runtime reads and inserts both
+tables, updates only the list revision and deletes only covers. The
+trigger runs as its owner with a fixed search path so the previous
+service can still turn a profile off. Check the
+[profile rules](../accounts/browser.md#seasons-and-deck-covers) and
+the privacy notice before enabling publication in a release.
+
+An older binary can run over the new schema. Removing it destroys
+published lists and their revisions. If this is required, stop writers,
+back up first and run as migrator in one transaction.
+
+```sql
+BEGIN;
+DROP TRIGGER hide_profile_covers ON central_identity.accounts;
+DROP FUNCTION central_identity.withdraw_deck_covers();
+DROP TABLE central_identity.deck_covers, central_identity.deck_cover_lists;
+DELETE FROM public.seaql_migrations WHERE version='m20261230_000089_deck_covers';
+COMMIT;
+```

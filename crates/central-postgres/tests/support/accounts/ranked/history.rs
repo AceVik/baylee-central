@@ -1,6 +1,7 @@
 //! A player's finished ranked games: whom a stranger is told, whom the
 //! player is, whose list there is at all, and that pages lose and repeat
 //! nothing.
+mod book;
 use super::super::profiles::browser;
 use super::{AccountStore, DatabaseConnection, Error, Identity, ServerKeys, Token, enroll, login};
 use central_api::{
@@ -217,6 +218,7 @@ pub(super) async fn run(store: &AccountStore, db: &DatabaseConnection, keys: &Se
     a_block_changes_nothing(&f, &me, &friend).await;
     pages(&f, &me, &friend, &session).await;
     a_day_past_the_count(&f, &friend).await;
+    book::exercise(&f, &me, &friend, &session).await;
     gone_with_the_opponent(&f, &me, &friend, &session).await;
 
     for person in [&me, &shy, &robot] {
@@ -227,6 +229,7 @@ pub(super) async fn run(store: &AccountStore, db: &DatabaseConnection, keys: &Se
         )
         .await;
     }
+    book::deleted(&f, &me).await;
     for season in f.seasons {
         sql(
             db,
@@ -387,12 +390,11 @@ async fn across(f: &Fixture<'_>, me: &Person, [friend, robot]: [&Person; 2]) {
         (Verdict::Lost, -12, 1488)
     );
     assert_eq!(across[0].opponent, me.named());
-    // An AI player's own list, by its handle, as its page: refused while its
-    // profile is off, though its name stands in everybody's.
-    assert_eq!(
-        f.store.player_games(&robot.handle(), None).await,
-        Err(Error::Rejected)
-    );
+    // An AI has a public page even with the human switch off.
+    assert_eq!(opponents(&f.public(robot).await), [me.named(), me.named()]);
+    assert!(f.store.public_profile(&robot.handle()).await.is_ok());
+    assert!(f.store.player_seasons(&robot.handle()).await.is_ok());
+    assert!(f.store.player_decks(&robot.handle()).await.is_ok());
     f.show(robot, true).await;
     assert_eq!(opponents(&f.public(robot).await), [me.named(), me.named()]);
 }
