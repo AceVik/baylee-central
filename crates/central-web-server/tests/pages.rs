@@ -1535,10 +1535,32 @@ async fn the_reset_page_is_linked_from_signing_in_and_listed_nowhere() {
 #[tokio::test]
 async fn the_consent_to_a_gateway_s_sign_in_is_a_page_listed_nowhere() {
     let app = app(true);
-    let (status, headers, _) = get(&app, "/authorize", &[("accept-language", "de")]).await;
-    assert_eq!(status, StatusCode::FOUND);
-    // without a fragment of its own, so the browser keeps the request's
-    assert_eq!(headers["location"], "/de/authorize");
+    // The page itself and no redirect, in the visitor's language, and for this visit
+    // alone: beside it goes what the browser said of the site it came from.
+    let (_, _, german) = get(&app, "/de/authorize", &[]).await;
+    for word in ["none", "same-origin", "same-site", "cross-site"] {
+        let said = [("accept-language", "de"), ("sec-fetch-site", word)];
+        for address in ["/authorize", "/de/authorize"] {
+            let (status, headers, html) = get(&app, address, &said).await;
+            assert_eq!(status, StatusCode::OK);
+            assert_eq!(html, german, "{address}");
+            assert_eq!(headers["server-timing"], format!("came;desc=\"{word}\""));
+            assert_eq!(headers["cache-control"], "no-store");
+        }
+        let (_, headers, _) = get(&app, "/de/security", &said).await;
+        assert!(!headers.contains_key("server-timing"));
+    }
+    let (_, headers, _) = get(&app, "/authorize", &[]).await;
+    assert_eq!(headers["vary"], "Accept-Language");
+    assert!(!headers.contains_key("server-timing"));
+    for unknown in [
+        &[("sec-fetch-site", "same-site\", x;desc=\"")][..],
+        &[("sec-fetch-site", "Same-Site")],
+        &[("sec-fetch-site", "same-site"), ("sec-fetch-site", "none")],
+    ] {
+        let (_, headers, _) = get(&app, "/authorize", unknown).await;
+        assert!(!headers.contains_key("server-timing"), "{unknown:?}");
+    }
     for lang in Lang::ALL {
         let (status, headers, html) = get(&app, &format!("/{}/authorize", lang.code()), &[]).await;
         assert_eq!(status, StatusCode::OK, "{lang:?}");

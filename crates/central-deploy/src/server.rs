@@ -38,7 +38,7 @@ const LOCK: Duration = Duration::from_mins(1);
 const USER: &str = "central";
 /// The names the listeners answer to.
 const HOST: &str = "central.baylee.app";
-const WEB_HOST: &str = "baylee.app";
+pub const WEB_HOST: &str = "baylee.app";
 /// How long a dump is kept.
 const DUMPS: Duration = Duration::from_hours(7 * 24);
 /// A dump's SQL while it is put back.

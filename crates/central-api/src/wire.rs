@@ -1619,6 +1619,11 @@ pub enum Response {
         /// This gateway's terms in force when the account has not accepted
         /// them yet; none when nothing is open.
         terms: Option<TermsDocument>,
+        /// Whether its page names itself to the website (`Referer`, its origin
+        /// alone), as Baylee's do from 0.5.5 on: the website then asks only
+        /// for a browser that says it comes from `origin`.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        referrer: bool,
     },
     /// A code for one gateway ([`Request::WebPlayApprove`]).
     WebPlayApproved {
@@ -2555,8 +2560,19 @@ mod tests {
                     name: "Example".into(),
                     official: false,
                     terms: None,
+                    referrer: false,
                 },
                 r#"{"result":"web_play_target","origin":"https://gateway.example","name":"Example","official":false,"terms":null}"#.to_owned(),
+            ),
+            (
+                Response::WebPlayTarget {
+                    origin: "https://gateway.example".into(),
+                    name: "Example".into(),
+                    official: true,
+                    terms: None,
+                    referrer: true,
+                },
+                r#"{"result":"web_play_target","origin":"https://gateway.example","name":"Example","official":true,"terms":null,"referrer":true}"#.to_owned(),
             ),
             (
                 Response::WebPlayApproved {

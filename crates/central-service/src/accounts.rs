@@ -84,6 +84,10 @@ struct Settings {
     /// means off.
     #[serde(default)]
     web_play: bool,
+    /// The official gateway's page names itself to the website, as the deployed
+    /// service's field of the same name; absent means that it need not.
+    #[serde(default)]
+    web_play_referrer: bool,
     /// Baylee's own page (`docs/page-sign-in.md`): its listener and its own
     /// numeric loopback `http` origin; absent means off.
     #[serde(default)]
@@ -111,7 +115,11 @@ impl Settings {
             .with_aliases(self.gateway_aliases.clone())?
             .with_page(self.page.as_ref().map(|page| page.origin.as_str()))?
             .with_tower(self.tower_origin.as_deref())
-            .map(|identity| identity.with_web_play(self.web_play))
+            .map(|identity| {
+                identity
+                    .with_web_play(self.web_play)
+                    .with_web_play_referrer(self.web_play_referrer)
+            })
     }
 }
 
