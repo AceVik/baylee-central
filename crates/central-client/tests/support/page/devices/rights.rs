@@ -7,6 +7,7 @@ use central_api::{
     admin::{
         AdminRequest, AiPlayerSettings, AiSettings, ai,
         client::{Ask, Change, prove_again},
+        telegram,
     },
     assistant::settings::{KeyChange, Settings},
     email::{EmailRequest, MailCode},
@@ -87,6 +88,7 @@ fn website(account: [u8; 16]) -> impl Iterator<Item = (&'static str, AdminReques
         SetAssistantSettings {settings: Settings::default(), key: KeyChange::Keep},
         AccountGames {account, before: None}, Games {filter: every_game(), before: None},
         Statistics {days: 7}, Countries {},
+        Telegram {settings: telegram::Settings::Issue {channel: false, german: false}},
     )
 }
 
