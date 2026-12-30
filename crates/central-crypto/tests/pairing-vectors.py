@@ -1,5 +1,5 @@
 # Independent vectors for the pairing's MACs and comparison code
-# (docs/crypto-protocol.md §"Pairing"), with the standard library's HMAC and
+# (docs/security/crypto-protocol.md §"Pairing"), with the standard library's HMAC and
 # SHA-256 only. The unit tests in src/pairing/tests.rs hold the crate to this
 # output. The seal itself is pinned by RFC 9180's Appendix A.2.1 there. To
 # print it again:

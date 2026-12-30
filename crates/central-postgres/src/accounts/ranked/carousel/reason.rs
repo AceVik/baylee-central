@@ -1,5 +1,5 @@
 //! Whether the carousel may make a match for the AI asking, and if not, what
-//! to tell its runner (`docs/ai-players.md` section 7). The caller counts;
+//! to tell its runner (`docs/play/ai-matches.md` section 7). The caller counts;
 //! this only decides, so every rule has its own test.
 use central_api::ranked::ai::Unseated;
 use sea_orm::prelude::Uuid;

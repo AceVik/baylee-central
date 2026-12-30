@@ -1,5 +1,5 @@
 //! The pictures of the players on a page of a board, for anybody who reads
-//! the board (`docs/ranked.md` §"Pictures on the boards").
+//! the board (`docs/gateways/ranked.md` §"Pictures on the boards").
 use super::super::{column, statement, unavailable, uuid};
 use central_api::{
     Error,

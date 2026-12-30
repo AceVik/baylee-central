@@ -45,7 +45,7 @@ plays-end = 在那裡登出
 plays-ended = 該瀏覽器已在那裡登出。
 
 # /{lang}/authorize-page: Baylee's own page sent the browser here to be signed in
-# (docs/page-sign-in.md), and the account page's word on the one page session.
+# (docs/accounts/page-sign-in.md), and the account page's word on the one page session.
 
 page-title = 在瀏覽器中遊戲
 page-desc = 讓 Baylee 的頁面登入你的帳號。

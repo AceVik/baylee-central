@@ -1,6 +1,6 @@
 //! The messenger's data, without the browser: what the Worker opened, the
 //! conversations the page knows of, and how they are named, ordered and
-//! counted. Conversation ids are the protocol's (`docs/central-chat.md`):
+//! counted. Conversation ids are the protocol's (`docs/accounts/central-chat.md`):
 //! `dm:<lo>:<hi>` with each tag as at least four hex digits, `grp:<uuid>`.
 
 use std::collections::{BTreeMap, BTreeSet};

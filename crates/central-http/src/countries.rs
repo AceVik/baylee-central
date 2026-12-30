@@ -1,11 +1,11 @@
 //! Where an address is, by country, for the monthly counts of registrations
-//! and password sign-ins alone (`docs/administration.md` §"Countries"). The
-//! table is DB-IP's "IP to Country Lite" (CC BY 4.0), a CSV file the
-//! operator downloads each month and names in the service's settings
-//! (`docs/operations.md` §"Countries"). It is read once, at the start, into
-//! two sorted lists of ranges, and looked up by binary search; without a
-//! file, or with one that cannot be read, every address is in `ZZ` and the
-//! service starts all the same.
+//! and password sign-ins alone (`docs/administration.md` §"Countries (18
+//! December 2026)"). The table is DB-IP's "IP to Country Lite" (CC BY 4.0),
+//! a CSV file the operator downloads each month and names in the service's
+//! settings (`docs/operations.md` §"Countries"). It is read once, at the
+//! start, into two sorted lists of ranges, and looked up by binary search;
+//! without a file, or with one that cannot be read, every address is in
+//! `ZZ` and the service starts all the same.
 //!
 //! The listener looks the country up and hands the account service its two
 //! letters and nothing else: no address leaves this crate for the counts,

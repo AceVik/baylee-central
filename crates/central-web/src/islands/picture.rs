@@ -1,4 +1,4 @@
-//! Profile pictures on the site (`docs/profile-pictures.md`): the card on
+//! Profile pictures on the site (`docs/accounts/profile-pictures.md`): the card on
 //! the profile page, a picture in its circle, and the report form.
 //!
 //! The page opens the chosen file in the browser (`createImageBitmap` with

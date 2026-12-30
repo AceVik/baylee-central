@@ -1,4 +1,4 @@
-// An account's e-mail address and a reset code by mail (docs/email.md) on
+// An account's e-mail address and a reset code by mail (docs/accounts/email.md) on
 // the new site against a real Central with a mailer stand-in
 // (e2e-real/mailer.ts): the registration names the address typed beside the
 // recovery code with its own fresh sign-in and confirms it on the step

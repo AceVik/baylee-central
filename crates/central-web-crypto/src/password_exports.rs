@@ -1,6 +1,6 @@
 //! Setting a new password: with an administrator's reset code
-//! (`docs/account-reset.md`), and by a signed-in account that proves its
-//! current one (`docs/native-login.md` §"Password change"). A thin shell
+//! (`docs/accounts/account-reset.md`), and by a signed-in account that proves its
+//! current one (`docs/accounts/native-login.md` §"Password change"). A thin shell
 //! over [`crate::flow`], as `exports.rs` is: states are opaque handles a
 //! step consumes, the master key never leaves the module, and errors are
 //! `rejected` or `unavailable`, nothing more.

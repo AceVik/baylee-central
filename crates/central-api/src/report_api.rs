@@ -1,5 +1,5 @@
 //! What a report token's holder sends and is answered on the native
-//! listener's report routes (`docs/reports.md` §"Report tokens"): a contract
+//! listener's report routes (`docs/operations/report-tokens.md` §"Report tokens"): a contract
 //! of its own, apart from the administration's types (`admin`, `reports`),
 //! which change with the website. Ids are 32 lowercase hex digits, a body's
 //! unknown field is refused, and what a body asks for is turned into the

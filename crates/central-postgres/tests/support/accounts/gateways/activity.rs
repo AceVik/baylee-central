@@ -1,4 +1,4 @@
-//! What gateways report (migration 000025, `docs/gateway-registry.md`
+//! What gateways report (migration 000025, `docs/gateways/gateway-registry.md`
 //! §"Activity and the public figures"): a pulse is a heartbeat with four
 //! bounded counts, no more players in a game than connected, by the
 //! heartbeat's credential and under its limit; the

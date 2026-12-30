@@ -1,4 +1,4 @@
-//! Profile pictures (`docs/profile-pictures.md`, migration 000027): an
+//! Profile pictures (`docs/accounts/profile-pictures.md`, migration 000027): an
 //! account's picture, its upload budget, the public read by key, picture
 //! reports, and the administrators' moderation. Every statement names its
 //! columns; no statement reads a picture's bytes but the public read and the

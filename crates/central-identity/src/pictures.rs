@@ -1,4 +1,4 @@
-//! Profile pictures (`docs/profile-pictures.md`): an account's own picture
+//! Profile pictures (`docs/accounts/profile-pictures.md`): an account's own picture
 //! and reports, the upload's admission and conversion, and the public read.
 //!
 //! An upload is admitted on its headers' session alone, before its body is
@@ -142,7 +142,7 @@ fn answer(own: OwnPicture) -> Response {
 }
 
 impl IdentityService {
-    /// Convert pictures with `worker` (`docs/profile-pictures.md`). Without
+    /// Convert pictures with `worker` (`docs/accounts/profile-pictures.md`). Without
     /// one every upload is `Unavailable`; reading, removing and serving
     /// pictures work without it.
     #[must_use]

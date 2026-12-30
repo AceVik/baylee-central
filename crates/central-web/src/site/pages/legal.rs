@@ -81,7 +81,7 @@ pub fn impressum(cx: &Context<'_>) -> Built {
                 // robots.txt forbids: the feedback service answers it with
                 // invented details and gives whatever asked for it invented
                 // ones here too, behind its hardest puzzle, for a day
-                // (Baylee's `docs/feedback.md`, "The Impressum"). Nothing
+                // (Baylee's `baylee:docs/feedback.md`, "The Impressum"). Nothing
                 // on this site may ever follow or preload it.
                 <a class="bait" href="/site/impressum/kontakt" tabindex="-1" aria-hidden="true" rel="nofollow" hidden>"Kontakt"</a>
             </div>

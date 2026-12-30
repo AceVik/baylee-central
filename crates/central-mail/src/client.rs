@@ -1,4 +1,4 @@
-//! The mailer's client (`docs/email.md`, the mailer's `API.md`): one
+//! The mailer's client (`docs/accounts/email.md`, the mailer's `API.md`): one
 //! `POST /v1/send` a mail, over plain HTTP to a numeric loopback address
 //! and nowhere else. No proxy, no redirect, no name is looked up, no
 //! connection is kept. The token is wiped when dropped and never printed.

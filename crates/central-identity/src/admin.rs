@@ -33,7 +33,7 @@ impl IdentityService {
             request @ (AdminRequest::Registration | AdminRequest::SetRegistration { .. }) => {
                 return self.registration_admin(request, cookie).await;
             }
-            // Reports and report tokens (`docs/reports.md`, `reports.rs`): the
+            // Reports and report tokens (`docs/operations/reports.md`, `reports.rs`): the
             // store checks the administrator, the fresh sign-in of a purge and of a
             // token's making or revocation, and writes the history or the audit.
             request @ (AdminRequest::Reports { .. }
@@ -81,9 +81,9 @@ impl IdentityService {
                 self.store.admin_revoke_gateway_token(cookie, token).await?;
                 return Ok(Response::Done);
             }
-            // Profile pictures (`docs/profile-pictures.md`, `pictures.rs`).
+            // Profile pictures (`docs/accounts/profile-pictures.md`, `pictures.rs`).
             AdminRequest::Picture { request } => return self.picture_admin(request, cookie).await,
-            // How AI players play (`docs/ai-players.md` §11, §12): the store checks
+            // How AI players play (`docs/play/ai-setup.md` §11, §12): the store checks
             // the administrator, a change's fresh sign-in, and writes the audit.
             AdminRequest::Ai { request } => {
                 return Ok(match self.store.ai_setup_admin(cookie, &request).await? {
@@ -93,10 +93,10 @@ impl IdentityService {
                     None => Response::Done,
                 });
             }
-            // Drafts of such changes (`docs/assistant.md`, `drafts.rs`): they
+            // Drafts of such changes (`docs/website/assistant.md`, `drafts.rs`): they
             // change nothing, so the store checks the administrator alone.
             AdminRequest::AiDrafts { request } => return self.ai_drafts(request, cookie).await,
-            // AI players (`docs/ai-players.md`): the store checks the
+            // AI players (`docs/play/ai-players.md`): the store checks the
             // administrator, the fresh sign-in where one is needed, and audits.
             request @ (AdminRequest::AiPlayers
             | AdminRequest::CreateAiPlayer { .. }
@@ -106,9 +106,9 @@ impl IdentityService {
             | AdminRequest::AiSettings
             | AdminRequest::SetAiSettings { .. }
             | AdminRequest::StopAllAi) => return self.ai_admin(request, cookie).await,
-            // AI runner tokens (`docs/ai-players.md` §2): making one needs the
+            // AI runner tokens (`docs/play/ai-players.md` §2): making one needs the
             // fresh sign-in, revoking one does not; the store checks both.
-            // The assistant (`docs/assistant.md` §8): a save always needs
+            // The assistant (`docs/website/assistant-settings.md` §8): a save always needs
             // the fresh sign-in, and its key is sealed before the store.
             request @ (AdminRequest::AssistantSettings
             | AdminRequest::SetAssistantSettings { .. }) => {
@@ -159,7 +159,7 @@ impl IdentityService {
         Ok(Response::Done)
     }
 
-    /// The registration switch (`docs/registration-abuse.md`): the store
+    /// The registration switch (`docs/accounts/registration-abuse.md`): the store
     /// checks the administrator, a change's fresh sign-in, and writes the
     /// audit.
     async fn registration_admin(
@@ -182,7 +182,7 @@ impl IdentityService {
         }
     }
 
-    /// AI players (`docs/ai-players.md`): the store checks the administrator,
+    /// AI players (`docs/play/ai-players.md`): the store checks the administrator,
     /// the fresh sign-in where one is needed, and writes the audit.
     async fn ai_admin(&self, request: AdminRequest, cookie: &Token) -> Result<Response, Error> {
         let answer = match request {
@@ -232,7 +232,7 @@ impl IdentityService {
         Ok(Response::Admin { answer })
     }
 
-    /// AI runner tokens (`docs/ai-players.md` §2): the store checks the
+    /// AI runner tokens (`docs/play/ai-players.md` §2): the store checks the
     /// administrator, the fresh sign-in of a making, and writes the audit. A
     /// revocation ends the sessions the token minted, and their push sockets
     /// are told, as a sign-out's are.
@@ -270,9 +270,10 @@ impl IdentityService {
 
     /// The administration's reads: the store checks the administrator in
     /// each read's transaction. Ranked games (`docs/administration.md`
-    /// §"Ranked games") are finished matches, and the statistics
-    /// (§"Statistics") counts; a filter's period, and the statistics' days,
-    /// are checked before the store is asked.
+    /// §"Ranked games (18 December 2026)") are finished matches, and the
+    /// statistics (§"Statistics (18 December 2026)") counts; a filter's
+    /// period, and the statistics' days, are checked before the store is
+    /// asked.
     async fn read_answer(
         &self,
         request: AdminRequest,

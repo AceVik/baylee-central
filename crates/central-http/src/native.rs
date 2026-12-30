@@ -57,7 +57,7 @@ pub(crate) fn router(
 ) -> Router {
     let budgets: Arc<Mutex<Budgets>> = Arc::default();
     let unplaced: Option<Arc<Unplaced>> = deployed.then(Arc::default);
-    // Reports (`docs/reports.md`, `reports.rs`): a gateway's, and what a
+    // Reports (`docs/operations/reports.md`, `reports.rs`): a gateway's, and what a
     // report token files, reads and triages.
     let reports = super::reports::router(
         Arc::clone(&identity),
@@ -297,8 +297,9 @@ pub(crate) async fn call(
 
 /// The country a native request hands the service: a password sign-in's,
 /// which alone goes in, and only while the operator named a table
-/// (`docs/administration.md` §"Countries"); `ZZ` for one without the
-/// proxy's address. Nothing for every other request, or without a table.
+/// (`docs/administration.md` §"Countries (18 December 2026)"); `ZZ` for
+/// one without the proxy's address. Nothing for every other request, or
+/// without a table.
 fn country(
     request: &wire::Request,
     from: Option<Client>,
@@ -340,7 +341,7 @@ fn presented(
         .transpose()
 }
 
-/// An AI runner's exchange from `from` (`docs/ai-players.md` §2). Past
+/// An AI runner's exchange from `from` (`docs/play/ai-players.md` §2). Past
 /// [`crate::addresses::RUNNER_REFUSALS`] refused ones in the hour the store is
 /// not asked again from that address, and each refusal is counted for it; a
 /// `Busy` answer is no refusal.

@@ -1,4 +1,4 @@
-//! The account page's reads and writes (`docs/web-accounts.md`): the browser
+//! The account page's reads and writes (`docs/accounts/web-accounts.md`): the browser
 //! session's account, and a recovery wrapper made after a sign-in for an
 //! account that has none, which is every account moved from the official
 //! gateway (migration 000010).

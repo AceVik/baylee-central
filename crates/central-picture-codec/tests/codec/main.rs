@@ -1,5 +1,5 @@
 //! The picture worker's codecs against valid and hostile files on every
-//! input path (`docs/profile-pictures.md` §"Tests"), and the worker binary
+//! input path (`docs/accounts/profile-pictures.md` §"Tests"), and the worker binary
 //! behind the service's own client. Every file is synthetic.
 #![forbid(unsafe_code)]
 

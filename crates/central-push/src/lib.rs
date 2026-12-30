@@ -1,6 +1,6 @@
 //! Safe adapters to maintained RFC 8291 and VAPID implementations. This crate
 //! never receives chat plaintext or E2E keys. Dependency internals include C/assembly;
-//! see docs/dependency-proposal/push.md. All errors are deliberately opaque.
+//! see docs/decisions/push.md. All errors are deliberately opaque.
 #![forbid(unsafe_code)]
 use base64ct::{Base64UrlUnpadded, Encoding as _};
 use central_api::{

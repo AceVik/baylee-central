@@ -1,4 +1,4 @@
-//! The model's text, read as the task's closed shape (`docs/assistant.md`
+//! The model's text, read as the task's closed shape (`docs/website/assistant-settings.md`
 //! §2, §3). One JSON object, alone or in one code fence a model may wrap it
 //! in; every field the shape does not know refuses it, and so does a second
 //! object or prose around it. A note or a table's name that is too long, on

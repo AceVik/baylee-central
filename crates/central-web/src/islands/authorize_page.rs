@@ -1,4 +1,4 @@
-//! The consent to signing in Baylee's own page (`docs/page-sign-in.md`). The page sent
+//! The consent to signing in Baylee's own page (`docs/accounts/page-sign-in.md`). The page sent
 //! this browser here with a public key, a challenge and a state in the address's
 //! fragment, which `boot.js` took out of the address before anything else ran. It is the
 //! page's request only if the browser came straight from the page Central names and the

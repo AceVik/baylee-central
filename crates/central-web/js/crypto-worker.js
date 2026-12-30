@@ -1,8 +1,8 @@
 // GENERATED from crates/central-web/ts/crypto-worker.ts via TypeScript 7.1 — do not edit directly.
-// The browser crypto in a module Worker (docs/web-accounts.md §"Browser
-// crypto"): central-web-crypto's committed WebAssembly module, unchanged,
-// with its Argon2 (64 MiB, three passes) off the page's thread. A Worker
-// needs a script of its own; this is the whole of it, everything the page
+// The browser crypto in a module Worker (docs/accounts/browser-crypto.md §"Browser
+// crypto (central-web-crypto)"): central-web-crypto's committed WebAssembly
+// module, unchanged, with its Argon2 (64 MiB, three passes) off the page's thread.
+// A Worker needs a script of its own; this is the whole of it, everything the page
 // does is Rust (crates/central-web/src/islands).
 //
 // Protocol: the page posts JSON `{id, op, ...}`; the Worker answers JSON
@@ -42,7 +42,7 @@ const toArrayBufferBytes = (src) => {
     copy.set(src);
     return copy;
 };
-// ---- The chat identity kept in this browser (docs/central-chat.md): sealed
+// ---- The chat identity kept in this browser (docs/accounts/central-chat.md): sealed
 // with AES-256-GCM under a non-extractable key, bound to account, epoch and
 // tag; IndexedDB "baylee-chat"/"kept", one record. Unchanged from before.
 const DB = "baylee-chat";

@@ -1,5 +1,6 @@
 # The administration's ranked games (Central's docs/administration.md,
-# "Ranked games"): every finished game of a period, and one account's.
+# "Ranked games (18 December 2026)"): every finished game of a period,
+# and one account's.
 
 admin-games-title = ランクマッチの対戦
 admin-games-lead = Baylee Central の記録にある終了したランクマッチの対戦を、新しい順に表示します。対戦は、そのテーブルが予約された期間に含まれます。時刻はブラウザーのタイムゾーンで表示します。

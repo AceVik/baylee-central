@@ -503,7 +503,7 @@ fb-json-keys = clés : { $n }
 admin-tag-save = Enregistrer le tag
 admin-registration-invite-note = Même lorsque les inscriptions sont fermées, de nouveaux comptes peuvent toujours rejoindre via une invitation d’ami personnelle.
 
-# Feedback tokens: the report API's credentials (docs/reports.md).
+# Feedback tokens: the report API's credentials (docs/operations/reports.md).
 rt-title = Jetons de feedback
 rt-lead = Avec un jeton, un script, une machine de build ou un agent utilise l’API des rapports sans compte. Donnez à chacun son propre jeton, avec seulement les droits dont il a besoin. L’historique d’un rapport nomme le jeton derrière chaque modification.
 rt-none = Aucun jeton pour l’instant.

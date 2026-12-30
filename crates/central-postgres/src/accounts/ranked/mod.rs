@@ -170,7 +170,7 @@ impl AccountStore {
     /// that plays the game seats the player, and one that restarts answers only
     /// once it has its games back, so without a seat the game is gone or over.
     /// Its result has five minutes left to arrive; then the match ends unrated
-    /// and both players are free (`docs/ranked.md`). A seat after all, for
+    /// and both players are free (`docs/gateways/ranked.md`). A seat after all, for
     /// either player, takes that back.
     ///
     /// Only the host's own word counts: a seat whose proof had run out would

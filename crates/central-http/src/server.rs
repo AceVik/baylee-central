@@ -74,8 +74,9 @@ impl DevelopmentServer {
 
     /// The table of countries the listener looks a registration's and a
     /// password sign-in's address up in, for the monthly counts alone
-    /// (`docs/administration.md` §"Countries"). Without one nothing is
-    /// looked up or counted; an empty table counts every address as `ZZ`.
+    /// (`docs/administration.md` §"Countries (18 December 2026)").
+    /// Without one nothing is looked up or counted; an empty table counts
+    /// every address as `ZZ`.
     #[must_use]
     pub fn with_countries(mut self, countries: Arc<super::Countries>) -> Self {
         self.countries = Some(countries);
@@ -112,7 +113,7 @@ impl DevelopmentServer {
     /// No forwarded headers confer identity or change credential destinations; the
     /// proxy's `X-Forwarded-For` hop shares out the places of late and large
     /// bodies (`boundary.rs`) and is the address the budgets and the guesses at
-    /// passwords are counted by (`addresses.rs`, `docs/native-login.md`).
+    /// passwords are counted by (`addresses.rs`, `docs/accounts/native-login.md`).
     ///
     /// # Errors
     /// Rejects mismatched development endpoints, inadequate body capacity or listener failures.
@@ -203,7 +204,7 @@ impl DevelopmentServer {
         }
     }
 
-    /// Serve Baylee's own page (`docs/page-sign-in.md`, `page.rs`): `/v1/page`
+    /// Serve Baylee's own page (`docs/accounts/page-sign-in.md`, `page.rs`): `/v1/page`
     /// and what is under it, for the one origin the service was given
     /// ([`central_identity::IdentityService::with_page`]), behind the proxy of
     /// the account listener's public name. `endpoint` is the account listener's:
@@ -254,7 +255,7 @@ impl DevelopmentServer {
         .await
     }
 
-    /// Serve the website's browser listener (`docs/web-accounts.md`): one
+    /// Serve the website's browser listener (`docs/accounts/web-accounts.md`): one
     /// route, `POST /api/v1`, for the page at `site` behind its proxy on
     /// loopback, which must pass the `Host` unchanged and append the client to
     /// `X-Forwarded-For`. Only the browser operations are served. The deployed

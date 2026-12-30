@@ -3,7 +3,7 @@
 // in the page's Worker, the committed central-web-crypto module, PostgreSQL.
 // A synthetic account changes its password; the page stays signed in, the
 // client's session ends, the old password is refused and the new one opens
-// the same vault (docs/native-login.md §"Password change"). What became of
+// the same vault (docs/accounts/native-login.md §"Password change"). What became of
 // the vault and of the client's session is read from outside the page, over
 // the native listener (REAL_NATIVE).
 //

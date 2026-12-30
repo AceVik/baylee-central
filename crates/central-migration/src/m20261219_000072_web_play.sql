@@ -1,5 +1,5 @@
--- A browser's sign-in at a gateway (docs/web-accounts.md, "Signing in at a
--- gateway from the browser"; Baylee docs/proposals/browser-sign-in.md). The
+-- A browser's sign-in at a gateway (docs/accounts/pairing.md, "Signing in at a
+-- gateway from the browser"; Baylee baylee:docs/proposals/browser-sign-in.md). The
 -- website gives the gateway's page a code, the gateway redeems it under its own
 -- credential, and what it gets is a play session: a `sid` at that one gateway,
 -- for which Central holds and hands out no bearer.

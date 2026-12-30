@@ -2,7 +2,7 @@
 -- today: `REQUIRED_GRANTS` of crates/central-postgres/src/accounts/grants.rs
 -- at c69deb65 (0.5.0), word for word. The store suite runs it as the runtime
 -- role over this tree's migrations and ops/grants.sql, because the deploy
--- hook's way back starts that release over both (docs/postgresql.md, "The
+-- hook's way back starts that release over both (docs/operations/migrations.md, "The
 -- previous release's role check"). Replace it, with the commit named here,
 -- once a newer release runs in production; do not edit it to make it pass.
 WITH required(name, privileges, updatable) AS (VALUES

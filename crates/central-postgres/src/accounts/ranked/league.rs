@@ -1,4 +1,4 @@
-//! League AIs in Ranked (`docs/ai-players.md` §13): the rank of their rating
+//! League AIs in Ranked (`docs/play/ai-setup.md` §13): the rank of their rating
 //! from the first game on, never a numbered place, what a person may win or
 //! lose against one whose rating is still a guess, the season's start, and
 //! who else finished one of their matches.

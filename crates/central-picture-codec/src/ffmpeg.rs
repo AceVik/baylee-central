@@ -47,7 +47,7 @@ pub enum Encoder {
     Aom,
     /// `libsvtav1`, at preset 8 with one level of parallelism: 100 frames
     /// of noise took 2.6 s at one CPU, 22 threads and 123 MiB with all of
-    /// ffmpeg (19.11.2026, `docs/profile-pictures.md` §"Animations"). It
+    /// ffmpeg (19.11.2026, `docs/accounts/profile-pictures.md` §"Animations"). It
     /// writes 4:2:0 only, so no alpha track.
     Svt,
 }

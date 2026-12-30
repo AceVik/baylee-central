@@ -1,5 +1,5 @@
 //! Every decoder and both encoders of profile pictures
-//! (`docs/profile-pictures.md`). Only the worker binary links this crate:
+//! (`docs/accounts/profile-pictures.md`). Only the worker binary links this crate:
 //! it runs as a fresh, sandboxed process for each picture, holding no
 //! secret, so a bug in a decoder or the encoder reaches nothing of value.
 //!

@@ -1,4 +1,4 @@
-//! The assistant's settings row (`docs/assistant.md` §8, migration 000059):
+//! The assistant's settings row (`docs/website/assistant-settings.md` §8, migration 000059):
 //! read by an administrator and by the service, written by an
 //! administrator with a fresh sign-in, audited. The provider's key arrives
 //! here sealed for one host (central-crypto's `sealed`, done by the
@@ -179,7 +179,7 @@ impl AccountStore {
 
     /// The account of the administrator `browser` signs in: whose requests
     /// of the day an ask for drafts is counted with, and whose jobs it may
-    /// read (`docs/assistant.md` §"Drafts for AI players").
+    /// read (`docs/website/assistant.md` §"Drafts for AI players").
     ///
     /// # Errors
     /// `Rejected` without an administrator; storage failure.

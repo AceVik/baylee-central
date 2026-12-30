@@ -6,7 +6,7 @@ pub(crate) const PLACEMENT_GAMES: i32 = 20;
 pub(crate) const EVIDENCE_GAP: i32 = 250;
 const ALLOWANCE_CAP: f64 = 64.0;
 /// The most a person or their deck wins or loses against a rating that is
-/// still a guess: a league AI's in its first games (`docs/ai-players.md` §13).
+/// still a guess: a league AI's in its first games (`docs/play/ai-setup.md` §13).
 pub(super) const GUESSED: f64 = 10.0;
 
 /// Persistent state for one account in a format. Both seats must come from the

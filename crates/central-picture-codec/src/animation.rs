@@ -1,4 +1,4 @@
-//! Animated pictures (`docs/dependency-proposal/profile-picture.md` §0.4):
+//! Animated pictures (`docs/decisions/profile-picture.md` §0.4):
 //! the frames of an animated GIF, WebP or APNG, decoded one by one within
 //! bounds, composited by each format's own disposal and blending rules on
 //! one canvas, and each reduced to the 256 px square at once, so no more

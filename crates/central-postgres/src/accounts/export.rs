@@ -1,5 +1,5 @@
 //! What Central stores about the session's account, for the person's own
-//! export (`docs/account-deletion.md`, GDPR Art. 15 and 20). The queries
+//! export (`docs/accounts/account-deletion.md`, GDPR Art. 15 and 20). The queries
 //! name their columns and never read a credential, a wrapper, a digest or a
 //! document; every list has a stated bound.
 use super::{AccountStore, Error, Session, admin, recovery, statement};

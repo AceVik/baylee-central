@@ -1,5 +1,5 @@
 //! Terms of use: a document version, its texts and the digest an acceptance
-//! names (`docs/terms.md`). Text is untrusted display data: render only the
+//! names (`docs/accounts/terms.md`). Text is untrusted display data: render only the
 //! Markdown subset of `legal/README.md`, never HTML. Nothing here is secret,
 //! so these types print.
 use crate::Error;

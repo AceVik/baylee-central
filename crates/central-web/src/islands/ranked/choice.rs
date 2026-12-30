@@ -25,7 +25,7 @@ pub const TOP_DOWN: [League; 12] = [
     League::Unranked,
 ];
 
-/// How many divisions a league has (`docs/ranked.md` §"Permanent division
+/// How many divisions a league has (`docs/gateways/ranked.md` §"Permanent division
 /// cosmetics"): Wood to Silver three, Gold to Diamond four, the rest none.
 #[must_use]
 pub const fn divisions(league: League) -> u8 {

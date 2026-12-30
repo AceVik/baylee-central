@@ -240,7 +240,7 @@ jobs:
           fi
 
   # The installer of releases on a throwaway server with systemd and
-  # PostgreSQL: updates, refusals and accidents (docs/xtask.md).
+  # PostgreSQL: updates, refusals and accidents (docs/operations/xtask.md).
   deploy:
     runs-on: ubuntu-26.04
     timeout-minutes: 50

@@ -1,4 +1,4 @@
-//! The assistant (`docs/assistant.md`) as a client calls it: what is
+//! The assistant (`docs/website/assistant.md`) as a client calls it: what is
 //! offered, a job started, polled and dropped. Every answer is checked here
 //! as Central checked it, against the ask it answers, before a caller sees
 //! it; one out of bounds is [`Error::Rejected`], never shown.

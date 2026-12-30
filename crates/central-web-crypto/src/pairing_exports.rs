@@ -1,4 +1,4 @@
-//! Browser→client pairing exports (`docs/web-accounts.md` §"Pairing"): a thin
+//! Browser→client pairing exports (`docs/accounts/pairing.md` §"Pairing"): a thin
 //! shell over [`crate::flow`]. The master key never leaves WebAssembly memory;
 //! the state is consumed on approval (or freed on cancel), wiping every secret.
 

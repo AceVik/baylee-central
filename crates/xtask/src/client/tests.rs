@@ -129,7 +129,7 @@ fn a_reached_member_without_its_node_fails() {
     assert_eq!(reach(&graph, &["central-client"]), Err(Fail::new(FAILURE)));
 }
 
-/// The set docs/xtask.md names. A new workspace dependency of the pinned
+/// The set docs/operations/xtask.md names. A new workspace dependency of the pinned
 /// crates changes it: then the docs, and Windows and macOS CI, change too.
 #[test]
 fn this_workspace() {

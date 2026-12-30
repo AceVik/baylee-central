@@ -1,4 +1,4 @@
-//! Resetting a login over the real listeners (`docs/account-reset.md`): an
+//! Resetting a login over the real listeners (`docs/accounts/account-reset.md`): an
 //! administrator makes a code on the website; the person keeps their data
 //! with the recovery code, starts a new vault, or keeps it from a device
 //! still signed in. Wrong codes spend nothing of the account's; a code is

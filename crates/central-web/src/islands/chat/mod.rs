@@ -1,4 +1,4 @@
-//! The messenger (`docs/proposals/frontend-rewrite.md` §6.3): contacts,
+//! The messenger (`docs/decisions/frontend-rewrite.md` §6.3): contacts,
 //! groups and the end-to-end encrypted chat in one island, so moving
 //! between conversations and the contacts never reloads the page (a reload
 //! starts the Worker again and replays the inbox). The server renders the
@@ -555,7 +555,7 @@ pub fn missing_view(lang: Lang, worker: String, me: Me, ctl: Ctl) -> impl IntoVi
     }
 }
 
-/// Pictures (`docs/profile-pictures.md`): one's own, the contacts' and the
+/// Pictures (`docs/accounts/profile-pictures.md`): one's own, the contacts' and the
 /// group members', in one batch once the contacts are known (not one for
 /// one's own tag first, and never one per row), read again only when the
 /// tags change.

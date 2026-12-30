@@ -1,5 +1,5 @@
-//! `/{lang}/account/admin/ai`: the AI players (`docs/ai-players.md` §1,
-//! §5, §11). The list shows each at a glance (`roster`) and leads to its own
+//! `/{lang}/account/admin/ai`: the AI players (`docs/play/ai-players.md` §1,
+//! `docs/play/ai-matches.md` §5, `docs/play/ai-setup.md` §11). The list shows each at a glance (`roster`) and leads to its own
 //! page (`one`), where its decks, its ratings, its prompt and its limits are
 //! changed. Here an administrator creates one (`create`), sets what holds
 //! for every AI (`AiSettings`, `SetAiSettings`), stops them all at once

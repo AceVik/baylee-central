@@ -2,7 +2,8 @@
 //! `crypto-worker.js` with `central-web-crypto`'s committed module, one per
 //! flow, terminated when the flow drops it. The page sends passwords and
 //! bytes and receives bytes and words; the master key and every OPAQUE state
-//! stay in the Worker (`docs/web-accounts.md` §"Browser crypto").
+//! stay in the Worker (`docs/accounts/browser-crypto.md` §"Browser crypto
+//! (central-web-crypto)").
 
 use serde_json::Value;
 

@@ -1,5 +1,5 @@
 //! An account's e-mail address and a reset code by mail over the real
-//! store (`docs/email.md`), with a mailer of the test's own in the
+//! store (`docs/accounts/email.md`), with a mailer of the test's own in the
 //! mailer's place: no mail leaves the process, and every address is in a
 //! reserved domain.
 //!

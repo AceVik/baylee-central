@@ -1,4 +1,4 @@
--- An account's chosen status as its friends see it (docs/push-socket.md
+-- An account's chosen status as its friends see it (docs/website/push-socket.md
 -- §"Status", the owner's decision of 19.11.2026): online, away, or offline,
 -- which friends never see. Only the choice is stored, never whether or when
 -- the account is online, nor what it is doing: that stays in the service's

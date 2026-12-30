@@ -1,4 +1,4 @@
-//! Help with the cards of a zone (`docs/assistant.md` §"Help with a zone's
+//! Help with the cards of a zone (`docs/website/assistant.md` §"Help with a zone's
 //! cards"): what the model is told of them, and its answer read as the marks
 //! and lines of [`central_api::assistant::zone`].
 //!

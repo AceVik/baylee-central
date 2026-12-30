@@ -1,6 +1,7 @@
-//! Administration from the game client (`docs/administration.md` §"From the game client"):
-//! on the native listener only, with a client's session whose account holds the
-//! administrator role, read again by the store in the statement or transaction that acts.
+//! Administration from the game client (`docs/administration.md` §"From the game client
+//! (25 December 2026)"): on the native listener only, with a client's session whose
+//! account holds the administrator role, read again by the store in the statement or
+//! transaction that acts.
 //!
 //! The questions and the changes are a closed list of their own
 //! ([`central_api::admin::client`]), and what the store reads is copied field by field into

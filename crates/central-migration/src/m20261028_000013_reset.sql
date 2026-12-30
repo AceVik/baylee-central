@@ -1,4 +1,4 @@
--- Reset codes (docs/account-reset.md): an administrator's one-use permission
+-- Reset codes (docs/accounts/account-reset.md): an administrator's one-use permission
 -- to set a new password for an enrolled account. Only the SHA-256 digest of the
 -- code's 160 bits is kept, with its expiry, 24 hours after it was made; a new
 -- code replaces the previous one, and using it or changing the password clears

@@ -1,4 +1,4 @@
-//! Jobs and budgets (`docs/assistant.md` §5): who may start a job now, the
+//! Jobs and budgets (`docs/website/assistant-settings.md` §5): who may start a job now, the
 //! thread that runs it, and what a poll finds.
 //!
 //! Everything is in memory under one lock, held for bookkeeping only: the
@@ -21,7 +21,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 /// The tasks this desk answers. A deck is read out of pasted text only:
-/// Central fetches no page (Baylee's `docs/legal.md`, 2 December 2026), so
+/// Central fetches no page (Baylee's `baylee:docs/legal.md`, 2 December 2026), so
 /// [`Task::DeckLink`] is never offered.
 const TASKS: [Task; 8] = [
     Task::Search,
@@ -207,7 +207,7 @@ const fn cause_word(cause: Cause) -> &'static str {
 
 /// A job's line in the log: its task, tier, outcome, duration and the
 /// provider's token counts, and nothing a player or the model wrote
-/// (`docs/assistant.md` §6).
+/// (`docs/website/assistant-settings.md` §6).
 fn line(task: &str, tier: Tier, outcome: &str, took: Duration, tokens: (u64, u64)) -> String {
     format!(
         "assistant job task={task} tier={} outcome={outcome} ms={} tokens_in={} tokens_out={}",

@@ -1,4 +1,4 @@
-//! Bearers nobody issued (`docs/native-login.md` §"A bearer nobody
+//! Bearers nobody issued (`docs/accounts/sign-in-limits.md` §"A bearer nobody
 //! issued"): a flood of them keeps no session out. The flood is asked of
 //! the service the listeners serve, in one instant and in a set order,
 //! which no client over a socket can do reliably; the sessions it must

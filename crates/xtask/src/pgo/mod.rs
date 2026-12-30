@@ -1,5 +1,5 @@
-//! Profile-guided builds (`cargo xtask pgo`, `docs/xtask.md` §"Profile-guided
-//! builds") of the production Linux servers.
+//! Profile-guided builds (`cargo xtask pgo`, `docs/operations/release.md` §"Profile-guided
+//! builds (pgo)") of the production Linux servers.
 //!
 //! What is built from a profile is what its training stands for:
 //! `central-web`, the server-rendered website ([`train`]: every page in

@@ -76,7 +76,7 @@ pub(in super::super) fn open_modal_dialog(id: &str) {
 }
 
 /// An avatar: the person's picture where `tag` has one
-/// (`docs/profile-pictures.md`), else initials or the group sign, in one of
+/// (`docs/accounts/profile-pictures.md`), else initials or the group sign, in one of
 /// six tints.
 /// Always a mark of the same size: the initials stand again whenever the
 /// picture goes. Its name stands beside it, so it is hidden from screen

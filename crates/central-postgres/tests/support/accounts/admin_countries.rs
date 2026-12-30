@@ -1,10 +1,10 @@
 //! Countries in the administration (migration 000070,
-//! `docs/administration.md` §"Countries"): the runtime adds one to a
-//! month's count of a country and an event and can do nothing else to the
-//! table; an administrator reads the last 25 months with every count below
-//! five without its number, and nobody else reads them; the operator's
-//! sweep deletes the months before. The table holds two letters, an event
-//! and a count, and no address or account.
+//! `docs/administration.md` §"Countries (18 December 2026)"): the runtime
+//! adds one to a month's count of a country and an event and can do
+//! nothing else to the table; an administrator reads the last 25 months
+//! with every count below five without its number, and nobody else reads
+//! them; the operator's sweep deletes the months before. The table holds
+//! two letters, an event and a count, and no address or account.
 use super::admin::browser;
 use super::{AccountStore, DatabaseConnection, Error, ServerKeys, Token, config, enroll};
 use central_api::admin::countries::{Country, CountryEvent, MONTHS};

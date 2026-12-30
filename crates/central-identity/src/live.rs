@@ -1,4 +1,4 @@
-//! The native push socket's registry (`docs/push-socket.md`): which sockets
+//! The native push socket's registry (`docs/website/push-socket.md`): which sockets
 //! are open, for which account and session, and what each must tell its
 //! client. In memory only; nothing of it is stored, presence included.
 //!
@@ -1193,7 +1193,7 @@ impl std::fmt::Debug for Listener {
 
 impl super::IdentityService {
     /// Admit a push socket for the native session `presented`, from `place`
-    /// (`docs/push-socket.md`). Counted like a status request (`limits.rs`)
+    /// (`docs/website/push-socket.md`). Counted like a status request (`limits.rs`)
     /// after its session's own dial budget ([`SESSION_DIALS`]); the session
     /// must stand and its account must have accepted the terms in force,
     /// since a socket is neither a status nor a sign-out. Then the account's
@@ -1290,7 +1290,7 @@ impl super::IdentityService {
     ) -> Result<Listener, Error> {
         let digest = session.digest();
         // No AI account holds a push socket: its runner polls, and an AI has no
-        // friends, presence or news to be told (`docs/ai-players.md` §2).
+        // friends, presence or news to be told (`docs/play/ai-players.md` §2).
         self.require_terms_of(session, true).await?;
         let account = status.identity.account;
         let (listener, reading) = self

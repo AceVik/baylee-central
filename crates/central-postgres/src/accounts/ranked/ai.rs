@@ -1,5 +1,5 @@
 //! An AI runner's operations on its account's native session
-//! (`docs/ai-players.md` sections 4 and 7): standing offers, its live
+//! (`docs/play/ai-players.md` sections 4 and 7): standing offers, its live
 //! matches, and a match against another AI.
 use super::{Error, api, carousel, column, league, statement, unavailable};
 use crate::accounts::ai::{LIVE, badge};

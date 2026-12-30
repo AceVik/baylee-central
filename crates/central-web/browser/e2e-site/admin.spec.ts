@@ -3,7 +3,7 @@ import { expect, type Locator, type Page, type Route, test } from "@playwright/t
 import { narrow, schemes, targets } from "./check.ts";
 
 // An administrator makes a reset code on the new site
-// (crates/central-web/src/islands/admin.rs, docs/account-reset.md) in a real
+// (crates/central-web/src/islands/admin.rs, docs/accounts/account-reset.md) in a real
 // browser, against a stand-in for Central's browser surface that refuses a
 // code as Central's store does (central-postgres `issue_reset`): for an
 // administrator's account, one's own, a pending one, an unfinished move,
@@ -123,7 +123,7 @@ function admin(w: World, asked: Asked, json: (value: unknown) => Promise<void>, 
       return answer({ answer: "reset_code", code: CODE, expires_at: EXPIRES });
     }
     // The pages that list accounts read the AI players to mark them
-    // (docs/ai-players.md section 6); there are none here.
+    // (docs/play/ai-matches.md section 6); there are none here.
     case "ai_players":
       return answer({ answer: "ai_players", players: [] });
     default:

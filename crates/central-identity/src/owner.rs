@@ -1,4 +1,4 @@
-//! An account's own sessions, public page and gateways (`docs/web-accounts.md`
+//! An account's own sessions, public page and gateways (`docs/accounts/browser.md`
 //! §"The account area" and §"From the game client"): the session is checked
 //! again by the store in the transaction that acts. Its sessions and its
 //! public page the game client's session may ask for too; its gateways and

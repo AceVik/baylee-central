@@ -7,7 +7,7 @@ use super::{Motion, Output, Refusal};
 use central_picture::{MAX_AVIF, MAX_PNG};
 
 /// AVIF quality: 80 keeps a face's detail at 256 px in 6–16 KB for photos
-/// (`docs/dependency-proposal/profile-picture.md` §4.2). A picture that
+/// (`docs/decisions/picture-formats.md` §4.2). A picture that
 /// still exceeds [`MAX_AVIF`] is encoded again at the lower ones.
 const QUALITIES: [f32; 3] = [80.0, 60.0, 40.0];
 /// AVIF speed: 8 costs about a quarter second of CPU and gives files

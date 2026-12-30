@@ -30,7 +30,7 @@ const _: () = assert!(
 );
 
 /// The plaintext sealed as a new account's document (object 1), byte for
-/// byte as `docs/web-accounts.md` gives it: Baylee's `AccountData::read`
+/// byte as `docs/accounts/web-accounts.md` gives it: Baylee's `AccountData::read`
 /// accepts it, so the account lists the official gateway.
 pub const DOCUMENT: &[u8] = br#"{"version":1,"gateways":["https://baylee.acevik.de"],"preferences":{},"legacy":null,"chat":{"devices":[],"installations":[]}}"#;
 
@@ -224,7 +224,7 @@ pub fn login_confirm(state: SignedIn, wrapped_master: &[u8]) -> Result<(), Crypt
 /// (one moved from the official gateway): open the master key Central
 /// answered `LoginFinish` with, failing as `login_confirm` does, then make a
 /// new recovery code and wrap the same master key under it with the
-/// account's context (`docs/crypto-protocol.md` §"Recovery code"). The
+/// account's context (`docs/security/crypto-protocol.md` §"Recovery code"). The
 /// master key is wiped when the step ends; only the code and the wrapper
 /// leave it. The state is consumed, also on failure.
 ///
@@ -244,7 +244,7 @@ pub fn recovery_create(state: SignedIn, wrapped_master: &[u8]) -> Result<Recover
     })
 }
 
-/// A reset between its two messages (`docs/account-reset.md` §"Using it"):
+/// A reset between its two messages (`docs/accounts/account-reset.md` §"Using it"):
 /// the registration of the new password, which holds it, under the epoch the
 /// reset leaves the account at, and for a kept vault the recovery code and
 /// the epoch its wrapper is bound to. Dropping it wipes them.
@@ -351,7 +351,7 @@ pub fn reset_new(state: Resetting, response: &[u8]) -> Result<Registered, Crypto
     enrollment_finish(registering, response)
 }
 
-/// A password change between its two messages (`docs/native-login.md`
+/// A password change between its two messages (`docs/accounts/native-login.md`
 /// §"Password change"): the OPAQUE login that proves the current password,
 /// the registration of the new one, and the master key the sign-in in this
 /// Worker opened. Dropping it wipes all three.
@@ -441,7 +441,7 @@ pub fn password_finish(
 
 /// A chat identity opened in the browser, and its secret bytes, which the
 /// Worker seals under the browser's own non-extractable key so that the chat
-/// opens again after a reload without the password (`docs/central-chat.md`).
+/// opens again after a reload without the password (`docs/accounts/central-chat.md`).
 pub struct OpenChat {
     /// The chat bound to its public tag.
     pub chat: central_client::chat::Chat,
@@ -482,7 +482,7 @@ fn open_chat(secrets: DeviceSecrets, tag: u32) -> Result<OpenChat, CryptoError> 
     Ok(OpenChat { chat, kept })
 }
 
-/// A browser→client pairing under way (`docs/web-accounts.md` §"Pairing"):
+/// A browser→client pairing under way (`docs/accounts/pairing.md` §"Pairing"):
 /// holds the unwrapped master key, its account context, its one-way key check,
 /// and the page's one-time secret `S` carried in the `baylee://pair` link.
 /// Consumed on approval or dropped on cancel/close, wiping every secret.
@@ -595,7 +595,7 @@ pub fn pair_approve(
 
 /// Registration's memory-hard proof of work for the challenge `nonce` at
 /// the price `Response::RegisterWork` named
-/// (`docs/registration-abuse.md` §"A proof that costs memory"): the memory
+/// (`docs/accounts/registration-abuse.md` §"A proof that costs memory"): the memory
 /// its evaluations work in, allocated once. The search is
 /// [`Proof::search`], the function Central checks the answer with.
 ///

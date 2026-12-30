@@ -1,4 +1,4 @@
-//! A browser's sign-in at a gateway (migration 000072, `docs/web-accounts.md`
+//! A browser's sign-in at a gateway (migration 000072, `docs/accounts/pairing.md`
 //! §"Signing in at a gateway from the browser"): which gateways take part, what a
 //! code is good for and how it ends, who may renew and end a play session, and that
 //! every end reaches the gateway as a numbered revocation. `ends.rs` holds the ends,

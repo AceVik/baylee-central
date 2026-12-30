@@ -1,5 +1,5 @@
 //! The official gateway's own password hashes, for the legacy store's sign-in
-//! alone (`docs/native-login.md` §"Legacy login"): Argon2id, version 0x13, with
+//! alone (`docs/accounts/native-login.md` §"Legacy login"): Argon2id, version 0x13, with
 //! that gateway's fixed parameters, over a caller-owned work buffer wiped as
 //! the OPAQUE stretch's is. There are no other parameters, so a stored hash
 //! cannot choose what one verification costs. Server side only (`server`).

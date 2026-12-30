@@ -1,5 +1,5 @@
 //! What an account does with its own sessions and gateways on the website
-//! (`docs/web-accounts.md` §"The account area", `docs/gateway-registry.md`
+//! (`docs/accounts/browser.md` §"The account area", `docs/gateways/gateway-registry.md`
 //! §"Gateway tokens"): on the browser listener only, with the cookie's
 //! session and Central's terms accepted. Minting a token is a change that
 //! hands out a credential, so it needs a password sign-in less than 30
@@ -124,7 +124,7 @@ pub struct SessionInfo {
     pub gateways: Vec<String>,
 }
 
-/// The account's page session (`docs/page-sign-in.md`): the whole game in a
+/// The account's page session (`docs/accounts/page-sign-in.md`): the whole game in a
 /// browser, at Baylee's own page. At most one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -139,7 +139,7 @@ pub struct PageSessionInfo {
     pub ends_at: i64,
 }
 
-/// One play session of the account (`docs/web-accounts.md` §"Signing in at a
+/// One play session of the account (`docs/accounts/pairing.md` §"Signing in at a
 /// gateway from the browser"): a browser signed in at one gateway. Never its
 /// `sid`, which stays between Central and that gateway.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

@@ -2,7 +2,7 @@
 //! the money pays for, and the three places to give, each as a link and as
 //! a QR code a phone reads off the screen.
 //!
-//! What binds every word here (Baylee `docs/legal.md`, "Donations"): a
+//! What binds every word here (Baylee `baylee:docs/legal.md`, "Donations"): a
 //! donation buys nothing, no donor is named, Wizards is not put beside a
 //! request for money, and the page says that donations are not
 //! tax-deductible. The codes are files made by Baylee's

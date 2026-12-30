@@ -1,5 +1,5 @@
 //! `central-picture-worker`: one picture per process
-//! (`docs/profile-pictures.md`). It reads one request from standard input,
+//! (`docs/accounts/profile-pictures.md`). It reads one request from standard input,
 //! writes one answer to standard output and exits. It reads no
 //! configuration but its command line, opens no socket and writes nothing
 //! else. For an animation it starts ffmpeg as its own child, fed raw

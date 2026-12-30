@@ -1,8 +1,8 @@
-//! The administration's statistics (`docs/administration.md` §"Statistics"):
-//! counts from what Central keeps already, read by an administrator on the
-//! browser listener. Every figure is a count, a share's parts or a time in
-//! seconds; no type here has a field that could name an account, and the
-//! only words are a host's origin and a format.
+//! The administration's statistics (`docs/administration.md` §"Statistics
+//! (18 December 2026)"): counts from what Central keeps already, read by an
+//! administrator on the browser listener. Every figure is a count, a share's
+//! parts or a time in seconds; no type here has a field that could name an
+//! account, and the only words are a host's origin and a format.
 //!
 //! Days are UTC days, written as days since 1970-01-01; a week is the one
 //! that begins on its Monday.

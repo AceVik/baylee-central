@@ -2,7 +2,7 @@
 //! the Tower's runs, the Echoes receipts, ranked play) into the account's
 //! downloadable file. No page of the site shows them, the game client does; the download
 //! carries what Central keeps of them. So it does the account's chosen
-//! status (`docs/push-socket.md` §"Status"), which Central's export leaves
+//! status (`docs/website/push-socket.md` §"Status"), which Central's export leaves
 //! out for the released clients that decode it strictly.
 use super::{
     central::{Failure, call},

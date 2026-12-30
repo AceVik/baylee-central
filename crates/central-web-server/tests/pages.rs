@@ -1078,7 +1078,7 @@ async fn forms_and_the_account_area_are_islands_and_not_indexed() {
 }
 
 /// The administration's islands are a module of their own
-/// (`docs/proposals/frontend-rewrite.md` §27): every page under
+/// (`docs/decisions/website-moderation.md` §27): every page under
 /// `/{lang}/account/admin` (the feedback's among them) has the
 /// administration's island and loads the administration's module and no
 /// other; every other page with islands (the forms, the account area, the
@@ -1154,7 +1154,7 @@ async fn only_the_administration_s_pages_load_its_module() {
 }
 
 /// The administration's page that makes a reset code
-/// (`docs/account-reset.md`): an address under a language, never Caddy's
+/// (`docs/accounts/account-reset.md`): an address under a language, never Caddy's
 /// `/admin…` of the old build; a page of the account area, not indexed and
 /// in no sitemap. The server cannot know the role, so it renders every
 /// page the same for everyone: no page outside the administration links to
@@ -1417,7 +1417,7 @@ async fn the_feedback_moderation_is_two_pages_of_the_administration() {
     assert_eq!(headers["location"], "/de/account/admin/feedback?status=new");
 }
 
-/// The reset form (`docs/account-reset.md`): a dialog as signing in is, at
+/// The reset form (`docs/accounts/account-reset.md`): a dialog as signing in is, at
 /// an address of its own that shows the start page with it open; complete
 /// in the first response with every field labelled and the warning before a
 /// new vault; reached by a plain link from the sign-in form and from the
@@ -1667,7 +1667,7 @@ async fn the_privacy_notice_describes_browser_play_and_ranked_deck_visibility() 
 }
 
 /// The privacy notice says who sees that an account is online (its friends,
-/// while the Baylee app is connected, `docs/push-socket.md`), what else they
+/// while the Baylee app is connected, `docs/website/push-socket.md`), what else they
 /// see of its status, that it can appear offline, and that Central keeps
 /// only that choice; and, in every language, on what basis the push
 /// providers carry notifications to the USA.
@@ -1766,7 +1766,7 @@ async fn the_privacy_notice_tells_of_replays_and_of_models_outside_the_eea() {
 /// The privacy notice tells of ranked play in a part of its own, after the
 /// Tower's, in the contents too: that its boards are public whether or not
 /// the player profile is, that a game's gateways see an alias and the relay,
-/// and how long a game's private replay material stays (`docs/ranked.md`).
+/// and how long a game's private replay material stays (`docs/gateways/ranked.md`).
 #[tokio::test]
 async fn the_privacy_notice_has_a_part_for_ranked_play() {
     let app = app(true);
@@ -2700,7 +2700,7 @@ fn a_page_is_a_pure_function_of_what_it_is_rendered_from() {
 /// The donation page: the goal with what the platforms said, the three
 /// places as links that tell the other site nothing about where the reader
 /// came from, each with its code as a file of this site, and the sentences
-/// every place a donation is asked for must carry (Baylee `docs/legal.md`,
+/// every place a donation is asked for must carry (Baylee `baylee:docs/legal.md`,
 /// "Donations"): nothing is bought, nobody is named, not tax-deductible,
 /// and Wizards is not put beside the request.
 #[tokio::test]

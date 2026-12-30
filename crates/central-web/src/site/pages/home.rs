@@ -1,7 +1,7 @@
 //! The start page, in the order a visitor asks: what Baylee is with the
 //! download for this machine, what it looks like, what it does, what is new,
 //! the card numbers, the gateways, what to know about it, and Baylee's album
-//! behind the big logo (`docs/website-design.md` §"The start page").
+//! behind the big logo (`docs/website/pages.md` §"The start page").
 
 use std::fmt::Write as _;
 
@@ -24,7 +24,7 @@ use crate::solid;
 use crate::words::{self, Lang};
 
 /// The album's photographs: file number, caption, width, height (fixed
-/// files, family-approved; `docs/assets-sunlight.md`).
+/// files, family-approved; `docs/website/assets-sunlight.md`).
 /// A photograph: its number, its caption, its width and height.
 type Photo = (u8, fn(Lang) -> &'static str, u32, u32);
 
@@ -173,7 +173,7 @@ pub const HERO_SHOT_SIZES: &str =
 /// The game itself, above the fold: one recording of the table as the
 /// client draws it, whole and at one scale, with nothing of ours laid over
 /// it, no tint or fade, and the card images' credit beside it (Baylee's
-/// `docs/legal.md` §3, "Recordings of the game show its card images").
+/// `baylee:docs/legal.md` §3, "Recordings of the game show its card images").
 /// The painting stays the page's largest paint and keeps the one preload:
 /// the recording is asked for at low priority, never preloaded, and holds
 /// its box by width and height. A build without the recordings has none, and
@@ -631,7 +631,7 @@ pub(super) fn ai(lang: Lang) -> impl IntoView + use<> {
 }
 
 /// `baylee://gateway/add?origin=` and the origin, percent-encoded: the link
-/// Baylee's client reads since 0.1.1-beta.9b (Baylee `docs/client.md`, "The
+/// Baylee's client reads since 0.1.1-beta.9b (Baylee `baylee:docs/client.md`, "The
 /// links"; it shows the origin and asks before it adds anything). Only for
 /// an `https` origin without a path, which is all the client takes.
 fn client_link(origin: &str) -> Option<String> {

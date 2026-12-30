@@ -1076,7 +1076,7 @@ impl PreviewCtl {
         let profile_href = player_path(lang, &display_name, &state.tag_hex);
 
         let body = user_overlay_body(lang, &state);
-        // an AI account is never shown without its label (docs/ai-players.md §6)
+        // an AI account is never shown without its label (docs/play/ai-matches.md §6)
         let ai =
             state.profile.as_ref().and_then(|p| p.ai.as_ref()).map(
                 |badge| view! { <span class="preview-user-ai">{ai_badge(lang, badge)}</span> },

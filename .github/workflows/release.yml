@@ -97,8 +97,8 @@ jobs:
           retention-days: 3
           if-no-files-found: error
 
-  # `cargo xtask pgo` (docs/xtask.md §"Profile-guided builds") from the
-  # profile the profile job trained: the build from it, the check that it
+  # `cargo xtask pgo` (docs/operations/release.md §"Profile-guided builds (pgo)")
+  # from the profile the profile job trained: the build from it, the check that it
   # took, and the measurement against a plain release build (`--compare`, a
   # report, with a throwaway PostgreSQL in Docker). Then the package, tried on
   # another throwaway PostgreSQL.

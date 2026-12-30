@@ -525,7 +525,7 @@ pub enum Request {
         request: ai::Request,
     },
     /// Whether another client of this account has its one place in the queue
-    /// or the match (`docs/ranked.md` §"One place, two clients"). Asked after a
+    /// or the match (`docs/gateways/ranked.md` §"One place, two clients"). Asked after a
     /// `Conflict` on [`Request::Join`]. A question of its own: a client built
     /// before it sees [`QueueState::Idle`] and the `Conflict` as before.
     Elsewhere,

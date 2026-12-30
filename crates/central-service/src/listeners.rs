@@ -10,7 +10,7 @@ pub(super) struct Listeners {
     pub(super) account: central_http::DevelopmentServer,
     /// The website's, at its origin.
     pub(super) browser: Option<(central_http::DevelopmentServer, central_http::BrowserOrigin)>,
-    /// Baylee's own page's (`docs/page-sign-in.md`).
+    /// Baylee's own page's (`docs/accounts/page-sign-in.md`).
     pub(super) page: Option<central_http::DevelopmentServer>,
 }
 

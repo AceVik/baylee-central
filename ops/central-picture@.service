@@ -1,16 +1,17 @@
 # /etc/systemd/system/central-picture@.service
 #
-# One picture, one process (docs/profile-pictures.md): the worker reads one
-# request from the socket systemd accepted (central-picture.socket), writes
-# one answer and exits. It holds no secret, reaches no network, owns no
-# file but its private /tmp, has no user of its own and ends when it runs
-# too long or too large. For an animation it starts Ubuntu's ffmpeg
-# (docs/operations.md, "Profile pictures"), which runs in this same unit,
-# reads raw frames from a pipe and writes one file in that /tmp.
-# The limits come from measurement (docs/profile-pictures.md §"Limits"):
-# the largest picture Central takes peaked at 122 MiB on Apple Silicon, and
-# ffmpeg with libaom at 137 MB for 50 frames with alpha (proposal §10); a
-# conversion takes at most 20 s, ffmpeg's part at most 12.
+# One picture, one process (docs/accounts/profile-pictures.md): the worker
+# reads one request from the socket systemd accepted
+# (central-picture.socket), writes one answer and exits. It holds no
+# secret, reaches no network, owns no file but its private /tmp, has no
+# user of its own and ends when it runs too long or too large. For an
+# animation it starts Ubuntu's ffmpeg (docs/operations.md, "Profile
+# pictures"), which runs in this same unit, reads raw frames from a pipe
+# and writes one file in that /tmp. The limits come from measurement
+# (docs/accounts/profile-pictures.md §"Limits"): the largest picture
+# Central takes peaked at 122 MiB on Apple Silicon, and ffmpeg with libaom
+# at 137 MB for 50 frames with alpha (proposal §10); a conversion takes at
+# most 20 s, ffmpeg's part at most 12.
 [Unit]
 Description=Baylee Central picture worker (one picture)
 CollectMode=inactive-or-failed
@@ -55,7 +56,7 @@ SystemCallArchitectures=native
 SystemCallFilter=@system-service
 # Without @resources, ffmpeg's libsvtav1 (the worker's fallback where
 # libaom-av1 is missing) is killed: it sets its threads' scheduling. Here
-# libaom-av1 encodes; docs/profile-pictures.md §"Animations".
+# libaom-av1 encodes; docs/accounts/profile-pictures.md §"Animations".
 SystemCallFilter=~@privileged @resources
 InaccessiblePaths=-/etc/baylee-central
 UMask=0077

@@ -1,5 +1,5 @@
-//! The public leaderboards of ranked play (`/{lang}/ranked`, docs/ranked.md
-//! §"Publication and storage", docs/website-design.md §"The leaderboards").
+//! The public leaderboards of ranked play (`/{lang}/ranked`, docs/gateways/ranked.md
+//! §"Publication and storage", docs/website/pages.md §"The leaderboards").
 //! It asks Central's public `Board` and `Seasons`, the reads the Baylee
 //! client's leaderboards make, through this origin's `/api/v1`: no session
 //! and no new endpoint, under the directory's budget of sixty a minute.

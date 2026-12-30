@@ -49,7 +49,7 @@ pub use token::{Bearer, SignedToken, Token};
 /// The header every native request carries, naming the protocol it speaks.
 pub const PROTOCOL_HEADER: &str = "Baylee-Central-Protocol";
 /// The protocol this build speaks: 3 reads AI players' badges
-/// (`docs/ai-players.md`). Central answers a version outside
+/// (`docs/play/ai-players.md`). Central answers a version outside
 /// [`PROTOCOL_VERSIONS`] with [`UPDATE_REQUIRED_STATUS`] before it reads the request.
 pub const PROTOCOL_VERSION: &str = "3";
 /// Every protocol Central serves. A caller of 2 gets no field protocol 3 added
@@ -78,7 +78,7 @@ pub enum Error {
     /// Bounded resource or rate capacity was reached.
     Busy,
     /// The account has not accepted the terms in force; only reading and
-    /// accepting them, exporting and signing out remain (`docs/terms.md`).
+    /// accepting them, exporting and signing out remain (`docs/accounts/terms.md`).
     TermsRequired,
     /// This build is too old to be served; the update needs no sign-in.
     UpdateRequired,

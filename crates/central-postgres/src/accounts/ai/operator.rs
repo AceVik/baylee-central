@@ -102,7 +102,7 @@ pub struct AiPlan {
     pub league_decks: Vec<LeagueDeckPlan>,
 }
 
-/// A ready deck of a league (`docs/ai-players.md` §13), as text: one that is
+/// A ready deck of a league (`docs/play/ai-setup.md` §13), as text: one that is
 /// there under the name is replaced.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LeagueDeckPlan {

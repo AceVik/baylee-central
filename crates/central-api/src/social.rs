@@ -137,7 +137,7 @@ pub enum SocialRequest {
     },
     /// The current picture keys of up to
     /// [`crate::picture::MAX_PICTURE_TAGS`] public tags
-    /// (`docs/profile-pictures.md`). Every tag outside the caller's
+    /// (`docs/accounts/profile-pictures.md`). Every tag outside the caller's
     /// contacts and groups spends one unit of the lookup budget. Unknown
     /// tags, accounts without a picture and pairs with a block between them
     /// are absent. Answered with [`SocialResponse::Pictures`].

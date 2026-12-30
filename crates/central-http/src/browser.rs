@@ -1,4 +1,4 @@
-//! The website's browser listener (`docs/web-accounts.md`): one route,
+//! The website's browser listener (`docs/accounts/web-accounts.md`): one route,
 //! `POST /api/v1`, behind `baylee.app`'s Caddy, which passes `/api/*` with the
 //! `Host` header unchanged. Default-deny: every refusal here happens before the
 //! identity service is called, and no CORS header is ever sent. The session
@@ -81,10 +81,8 @@ impl BrowserOrigin {
 const COOKIE: &str = "__Host-central";
 /// Name of the long-lived sliding browser refresh cookie.
 const REFRESH_COOKIE: &str = "__Host-central-refresh";
-/// The cookie's lifetime: the session's cap, 12 hours after the sign-in that
-/// set it. The session itself expires sooner unless it is renewed
-/// (`RenewSession`), and an expired session's cookie finds no session, so a
-/// renewal never has to set the cookie again.
+/// The website's access cookie lasts 15 minutes. Refresh rotates both cookies
+/// (docs/accounts/browser.md §"Session cookies").
 const COOKIE_SECONDS: u32 = 900;
 /// Sliding browser idle lifetime in seconds (three days).
 const REFRESH_COOKIE_SECONDS: u32 = 259_200;
@@ -129,7 +127,7 @@ pub(crate) trait Accounts: super::ws::PushPeer + Send + Sync + 'static {
         place: Place,
     ) -> impl Future<Output = Result<BrowserReply, Error>> + Send;
 
-    /// A report's part as stored, for an administrator's session (`docs/reports.md`).
+    /// A report's part as stored, for an administrator's session (`docs/operations/reports.md`).
     fn report_part(
         &self,
         cookie: Option<&Token>,
@@ -141,7 +139,7 @@ pub(crate) trait Accounts: super::ws::PushPeer + Send + Sync + 'static {
     type Admitted: Send + 'static;
 
     /// Admit a picture upload by the session `cookie`, before its body is
-    /// read (`docs/profile-pictures.md`).
+    /// read (`docs/accounts/profile-pictures.md`).
     fn admit_picture(
         &self,
         cookie: &Token,
@@ -457,7 +455,7 @@ async fn call<A: Accounts>(State(state): State<Arc<Browser<A>>>, request: HttpRe
     };
     // A registration and a password sign-in count their country, which
     // alone goes in, while the operator named a table
-    // (`docs/administration.md` §"Countries").
+    // (`docs/administration.md` §"Countries (18 December 2026)").
     if let Some(table) = &state.countries
         && matches!(
             request,
@@ -532,7 +530,7 @@ async fn call<A: Accounts>(State(state): State<Arc<Browser<A>>>, request: HttpRe
     response
 }
 
-/// A report's part for an administrator's page (`docs/reports.md`): the
+/// A report's part for an administrator's page (`docs/operations/reports.md`): the
 /// same proofs as `POST /api/v1` (the local proxy, the site's exact headers,
 /// a client address, its place in flight, its budget), an administrator's
 /// cookie, and the gzip as stored. The page unpacks it; nothing here does.
@@ -772,7 +770,7 @@ const NEAR_STEPS: [u32; 3] = [20, 60, 200];
 impl Budgets {
     fn charge(&mut self, request: &Request, client: Client, now: Instant) -> bool {
         match request {
-            // Open registration (`docs/registration-abuse.md`): five an hour
+            // Open registration (`docs/accounts/registration-abuse.md`): five an hour
             // and ten a day; a refused one spends no daily unit.
             Request::Register { .. } => {
                 self.register.charge(client, now, 5, HOUR)
@@ -809,7 +807,7 @@ impl Budgets {
             } => self.directory.charge(client, now, 60, MINUTE),
             // A reset needs a code; a few tries an hour leave room for typing it.
             Request::ResetStart { .. } => self.reset.charge(client, now, 10, HOUR),
-            // A reset code or recovery backup by mail (`docs/email.md`): the same
+            // A reset code or recovery backup by mail (`docs/accounts/email.md`): the same
             // few an hour as on the account listener, whatever the name.
             Request::ResetMail { .. } | Request::SendRecoveryBackupMail { .. } => self
                 .reset_mail
@@ -2432,7 +2430,7 @@ mod tests {
     /// The country goes in for a registration and a password sign-in alone,
     /// and only while the operator named a table: without one nothing is
     /// looked up, so nothing can be counted (`docs/administration.md`
-    /// §"Countries").
+    /// §"Countries (18 December 2026)").
     #[tokio::test]
     async fn the_country_goes_in_only_with_a_table_and_only_for_registration_and_sign_in() {
         let finish = body(&Request::LoginFinish {

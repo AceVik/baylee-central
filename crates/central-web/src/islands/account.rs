@@ -1,4 +1,4 @@
-//! The signed-in area (`docs/proposals/frontend-rewrite.md` §6.2): one island
+//! The signed-in area (`docs/decisions/frontend-rewrite.md` §6.2): one island
 //! per section page, reading the account from Central in the browser. The
 //! server renders the frame and the headings; it never sees the session.
 //! The administration's pages are drawn by its own island in its own
@@ -817,7 +817,7 @@ fn play_row(lang: Lang, info: &PlaySession, end: Callback<[u8; 16]>) -> impl Int
     }
 }
 
-/// The browsers signed in at gateways for this account (`docs/web-accounts.md`
+/// The browsers signed in at gateways for this account (`docs/accounts/pairing.md`
 /// §"Signing in at a gateway from the browser"), each with a way to end it. The section
 /// is there once one is, and stays after the last was ended here, to say so; where the
 /// feature is off, or Central does not know it yet, nobody sees it.
@@ -883,7 +883,7 @@ fn plays(lang: Lang) -> AnyView {
     .into_any()
 }
 
-/// Baylee's own page, signed in to this account (`docs/page-sign-in.md`), with the way to
+/// Baylee's own page, signed in to this account (`docs/accounts/page-sign-in.md`), with the way to
 /// end it. The section is there while one is, and stays after it was ended here, to say
 /// so; where the feature is off, or Central does not know it yet, nobody sees it.
 fn page_session(lang: Lang) -> AnyView {

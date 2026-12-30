@@ -32,7 +32,7 @@ const BROWSER_PORT: u16 = 28791;
 const SITE_PORT: u16 = 28792;
 const FRONT_PORT: u16 = 28794;
 const MAIL_PORT: u16 = 28795;
-/// The listener of Baylee's own page (`docs/page-sign-in.md`), there when
+/// The listener of Baylee's own page (`docs/accounts/page-sign-in.md`), there when
 /// `CENTRAL_DEV_PAGE` names the page's origin, `http://127.0.0.1:<port>`.
 const PAGE_PORT: u16 = 28796;
 const MAX_MAIL_HEADER_BYTES: usize = 16 * 1024;

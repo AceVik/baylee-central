@@ -1,4 +1,4 @@
-//! How an administrator sets an AI player up (`docs/ai-players.md` §11):
+//! How an administrator sets an AI player up (`docs/play/ai-setup.md` §11):
 //! decks, the prompt for a language model, what such a model may change in
 //! its own decks, and a rating set by hand (`ranked::by_hand`). Every change
 //! holds the AI's row, writes the audit and raises the setup's revision, by

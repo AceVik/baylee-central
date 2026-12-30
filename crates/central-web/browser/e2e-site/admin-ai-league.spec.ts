@@ -4,7 +4,7 @@ import { boardOf, deckOf, desk, main, setupOf, versionOf } from "./admin-ai-cent
 import { ID, OWN, THEN, button, changesAi, hex, open, sound, world } from "./admin-central.ts";
 
 // The AIs of the upper leagues (crates/central-web/src/islands/admin/ai/
-// leagues.rs and seat.rs, docs/ai-players.md §13) against a stand-in Central
+// leagues.rs and seat.rs, docs/play/ai-setup.md §13) against a stand-in Central
 // (admin-ai-central.ts). All of it is synthetic.
 
 test.use({ serviceWorkers: "block" });

@@ -1,4 +1,4 @@
-//! Offers of several decks (`docs/ai-players.md` §11). Central draws one deck
+//! Offers of several decks (`docs/play/ai-setup.md` §11). Central draws one deck
 //! evenly for the next match when the offer is made, before any opponent is
 //! known, and again in the transaction whose match used it. The drawn one is
 //! `ai_offers.commitment`, which fill-in and the carousel read as ever, so

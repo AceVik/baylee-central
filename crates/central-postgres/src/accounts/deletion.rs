@@ -1,4 +1,4 @@
-//! Deleting an account (`docs/account-deletion.md`, GDPR Art. 17): the
+//! Deleting an account (`docs/accounts/account-deletion.md`, GDPR Art. 17): the
 //! identity service proves the password with a fresh OPAQUE login; this
 //! deletes the account row, and the foreign keys take every row naming it
 //! with it: sessions with their `sid`s, each revoked, objects, archives, the
@@ -18,7 +18,7 @@ const DELETABLE: &str =
     AND NOT EXISTS (SELECT 1 FROM central_identity.account_roles r
         WHERE r.account_id = a.id AND r.role = 'admin')";
 
-/// The most gateways one account owns (`docs/gateway-registry.md`).
+/// The most gateways one account owns (`docs/gateways/gateway-registry.md`).
 const OWNED: i64 = 8;
 
 impl AccountStore {

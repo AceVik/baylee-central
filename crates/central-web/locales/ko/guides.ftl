@@ -1,4 +1,4 @@
-# Guides: pages that answer what players search for (docs/proposals/frontend-rewrite.md §29).
+# Guides: pages that answer what players search for (docs/decisions/website-discovery.md §29).
 # The game is named only as what Baylee is a fan game for; Baylee is the subject.
 
 foot-guides = 가이드

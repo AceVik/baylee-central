@@ -1,4 +1,4 @@
-//! AI runner tokens over the real listeners (`docs/ai-players.md` §2): an
+//! AI runner tokens over the real listeners (`docs/play/ai-players.md` §2): an
 //! administrator's website session makes one, a runner trades it for a
 //! session of the AI account it lists on the native listener, without a
 //! bearer, at most twelve times an hour for the account; the website never
@@ -297,7 +297,7 @@ fn address() -> Request {
 }
 
 /// What a runner session is refused over the real listeners, and what it
-/// keeps (`docs/ai-players.md` §2): first the chain a stolen runner token
+/// keeps (`docs/play/ai-players.md` §2): first the chain a stolen runner token
 /// would have used, an address and then a reset code by mail, link by link;
 /// then the terms, which the runner accepts with its own session; then each
 /// family of refusals, which a person's session is served; then the

@@ -20,7 +20,7 @@ const OFFERS: &str = "SELECT h.host_id,g.origin,g.owner_id,h.ranked_epoch,h.comp
    AND h.seen_at>clock_timestamp()-interval '90 seconds'";
 
 /// True unless an update of Central waits for the matches to end (migration
-/// 000083, `docs/ranked.md` §"While an update waits"). Asked for a new match only:
+/// 000083, `docs/gateways/ranked.md` §"While an update waits"). Asked for a new match only:
 /// a running one gets its standby all the same. The installer asks for minutes
 /// at a time, so a row that says more is none of its own and holds nothing up.
 const OPEN: &str = "NOT EXISTS (SELECT 1 FROM central_identity.ranked_pause u
@@ -221,7 +221,7 @@ pub(in crate::accounts::ranked) async fn room_single(
         .is_some())
 }
 
-/// One host for a match with an AI seat, never a pair (`docs/ai-players.md`
+/// One host for a match with an AI seat, never a pair (`docs/play/ai-matches.md`
 /// section 3): it must keep `reserve` slots free for people after this match,
 /// and offer a compatibility digest when the person's ticket is `replicable`.
 /// The reserve is checked again once the host is locked.

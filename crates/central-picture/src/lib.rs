@@ -1,4 +1,4 @@
-//! Profile pictures (`docs/profile-pictures.md`): the formats Central takes,
+//! Profile pictures (`docs/accounts/profile-pictures.md`): the formats Central takes,
 //! the protocol between the service and its picture worker, the worker's
 //! client, and the checks the service makes of every answer before it
 //! stores anything.
@@ -6,7 +6,7 @@
 //! No decoder or encoder is linked here. They live in
 //! `central-picture-codec`, which only the worker binary links, so the
 //! service that holds the database password never parses a stranger's
-//! picture (`docs/dependency-proposal/profile-picture.md` §6.2).
+//! picture (`docs/decisions/picture-packages.md` §6.2).
 #![forbid(unsafe_code)]
 
 mod answer;

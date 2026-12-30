@@ -1,7 +1,7 @@
 name: profile
 
-# The build profile of a release (docs/xtask.md §"Profile-guided builds"):
-# release.yml calls this first for every `v*` tag and builds the programs of
+# The build profile of a release (docs/operations/release.md §"Profile-guided builds
+# (pgo)"): release.yml calls this first for every `v*` tag and builds the programs of
 # the package from it. It can be run by hand for main or a tag, to see that the
 # training still works. The profile is this run's artifact and goes nowhere
 # else. Commits on main get no profile of their own (owner, 04.12.2026):

@@ -1,5 +1,5 @@
 //! Ranked games in the administration (`docs/administration.md`
-//! §"Ranked games"): an administrator reads one
+//! §"Ranked games (18 December 2026)"): an administrator reads one
 //! account's finished games and every finished game of a period, a page of
 //! 50 at a time by the match id, filtered by format and by who sat at the
 //! table; nobody else reads either. Reserved, playing and void matches are

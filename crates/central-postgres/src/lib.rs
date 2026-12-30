@@ -38,7 +38,7 @@ pub use accounts::{
     lift_decks, page_gateways, provision_tower_award_issuer, rerank, step_revocations, sweep,
     sweep_with, unlift_decks,
 };
-/// The assistant's settings (`docs/assistant.md` §8, migration 000059).
+/// The assistant's settings (`docs/website/assistant-settings.md` §8, migration 000059).
 pub mod assistant {
     pub use super::accounts::{KeyWrite, SealedKey, StoredAssistant};
 }
@@ -49,7 +49,7 @@ pub mod donations {
         KOFI_WINDOW_DAYS, MOST_AMOUNT, MOST_EURO_CENTS, Platform, Recorded,
     };
 }
-/// Profile pictures (`docs/profile-pictures.md`).
+/// Profile pictures (`docs/accounts/profile-pictures.md`).
 pub mod pictures {
     pub use super::accounts::{
         Admission, DECIDED_REPORT_DAYS, Encoding, OwnPicture, PictureCase, PictureFiles,

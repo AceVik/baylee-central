@@ -1,10 +1,10 @@
-//! Countries in the administration (`docs/administration.md` §"Countries"):
-//! how many registrations and password sign-ins came from each country in a
-//! month, counted by the country of the address a request came from.
-//! Central's listener looks the country up and lets only its two letters
-//! in; no address reaches the account service or the database, and no
-//! count names an account. A count of one to four is never answered as
-//! such ([`Tally`]), and no count is kept for a day.
+//! Countries in the administration (`docs/administration.md` §"Countries
+//! (18 December 2026)"): how many registrations and password sign-ins came
+//! from each country in a month, counted by the country of the address a
+//! request came from. Central's listener looks the country up and lets only
+//! its two letters in; no address reaches the account service or the
+//! database, and no count names an account. A count of one to four is never
+//! answered as such ([`Tally`]), and no count is kept for a day.
 use serde::{Deserialize, Serialize};
 
 /// A country as ISO 3166-1 alpha-2 writes it, two capital letters; `ZZ`

@@ -1,4 +1,4 @@
-//! An AI account's life (`docs/ai-players.md` §1): an administrator creates
+//! An AI account's life (`docs/play/ai-players.md` §1): an administrator creates
 //! it with no password, changes its label, limits and name, and removes it
 //! while it has never played. No path makes a person's account an AI.
 use super::{audit, get, has_played, unavailable};

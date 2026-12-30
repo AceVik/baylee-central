@@ -1,4 +1,4 @@
-//! Guesses at passwords over the real listeners (`docs/native-login.md`
+//! Guesses at passwords over the real listeners (`docs/accounts/sign-in-limits.md`
 //! §"Guessing a password online"), with a registered account, real OPAQUE
 //! and the addresses a proxy would forward. Only what the first seconds of
 //! a minute show: the hours and days, the tables' bounds and the refusals

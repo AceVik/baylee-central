@@ -1,4 +1,4 @@
-//! A waiting room's changes as a closed list of steps (`docs/assistant.md`
+//! A waiting room's changes as a closed list of steps (`docs/website/assistant.md`
 //! §"Changes in a waiting room").
 //!
 //! The ask is the host's words and a numbered picture of the room. A chair is

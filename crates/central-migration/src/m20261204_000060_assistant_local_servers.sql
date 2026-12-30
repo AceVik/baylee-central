@@ -1,4 +1,4 @@
--- Local model servers for the assistant (owner, 4.12.2026; docs/assistant.md
+-- Local model servers for the assistant (owner, 4.12.2026; docs/website/assistant-settings.md
 -- §8): a base URL is `https://` to a public name, or now `http://` to a
 -- server on Central's own machine or a network it reaches privately (LM
 -- Studio, llama.cpp, a host across a VPN), with a port; and the key is

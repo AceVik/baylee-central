@@ -1,4 +1,4 @@
-//! The assistant's desk in the service (`docs/assistant.md` §8,
+//! The assistant's desk in the service (`docs/website/assistant-settings.md` §8,
 //! "Reloading"): built at the start, given the stored settings then and
 //! every five minutes after, and after every save by the administration
 //! itself.

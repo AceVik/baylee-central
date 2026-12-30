@@ -1,4 +1,4 @@
-//! What only a language model has on its page (`docs/ai-players.md` §11):
+//! What only a language model has on its page (`docs/play/ai-setup.md` §11):
 //! the administrators' prompt, kept by version, and what the model may
 //! change in its own decks. The runner puts the prompt after the seat's own
 //! rules on honesty, hidden information and legality; it replaces none.

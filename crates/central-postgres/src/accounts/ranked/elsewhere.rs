@@ -2,7 +2,7 @@
 //! match, and since Baylee's own page it may be signed in twice: in the
 //! installed client and in the page. Whoever queues first has the place until
 //! the ticket or the match ends; the other is told so and can neither cancel,
-//! claim nor play it (`docs/ranked.md` §"One place, two clients").
+//! claim nor play it (`docs/gateways/ranked.md` §"One place, two clients").
 //!
 //! The place belongs to the kind of client, never to a session's digest: a
 //! person who signs in again on the same kind goes on with their match. When

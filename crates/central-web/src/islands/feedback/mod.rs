@@ -1,4 +1,4 @@
-//! The moderation of bug and crash reports (`docs/reports.md` §"Triage"),
+//! The moderation of bug and crash reports (`docs/operations/reports.md` §"Triage"),
 //! for an administrator, inside the account area's island: the list at
 //! `/{lang}/account/admin/feedback` (views, search, filters with their
 //! counts, saved lists, the chart, crash groups, a selection's actions, the

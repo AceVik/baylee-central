@@ -18,8 +18,9 @@
 # What it is not. It counts connections, not requests. A client that keeps
 # one connection and sends many requests over it (HTTP keep-alive, HTTP/2,
 # HTTP/3) is not slowed by anything here; Central's own budgets count those
-# (docs/native-login.md). So this file does not keep a few addresses from
-# spending the requests a second that all clients without a session share.
+# (docs/accounts/native-login.md). So this file does not keep a few
+# addresses from spending the requests a second that all clients without a
+# session share.
 #
 # Why these numbers.
 #

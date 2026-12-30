@@ -1,4 +1,4 @@
-//! A browser's sign-in at a gateway (`docs/web-accounts.md` §"Signing in at a
+//! A browser's sign-in at a gateway (`docs/accounts/pairing.md` §"Signing in at a
 //! gateway from the browser"; migration 000072): the website's session approves
 //! a code for one gateway, that gateway redeems it once with the page's
 //! verifier, and the play session it gets is a `sid` at that gateway, for which

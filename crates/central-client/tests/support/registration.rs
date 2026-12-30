@@ -1,5 +1,5 @@
 //! Registration as one who reads the source and speaks the listener's
-//! protocol would attack it (`docs/registration-abuse.md` §"Hardened"),
+//! protocol would attack it (`docs/accounts/registration-abuse.md` §"Hardened"),
 //! over the real browser listener, the identity service and PostgreSQL:
 //! a proof used twice, raced, solved for less than was asked or made up;
 //! the older, SHA-256 proof, which leads to no account any more; a way to

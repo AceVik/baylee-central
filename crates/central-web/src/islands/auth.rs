@@ -1,4 +1,4 @@
-//! Signing in and registering (`docs/web-accounts.md` §"Flows"), and the
+//! Signing in and registering (`docs/accounts/web-accounts.md` §"Flows"), and the
 //! two steps that may follow either: a recovery code shown once, and
 //! Central's terms to accept. The password goes only to the crypto Worker;
 //! Central sees OPAQUE messages, never the password.
@@ -887,7 +887,7 @@ pub fn SignIn(lang: Lang, worker: String) -> impl IntoView {
     steps_view(lang, "signin-steps", step, None, next_dest, form)
 }
 
-/// The registration form's checks, as Central would refuse (`docs/web-accounts.md`).
+/// The registration form's checks, as Central would refuse (`docs/accounts/web-accounts.md`).
 fn register_problem(lang: Lang, f: &RegisterFields) -> Option<&'static str> {
     if !valid_username(&f.username.trim().to_ascii_lowercase()) {
         return Some(words::register_error_name(lang));
@@ -1124,7 +1124,7 @@ async fn work(
     Some(counters)
 }
 
-/// Central's proof of work for one registration (`docs/registration-abuse.md`),
+/// Central's proof of work for one registration (`docs/accounts/registration-abuse.md`),
 /// solved off the page's thread: the proof that costs memory in the crypto
 /// Worker `crypto`, the older one of a Central from before in the Worker
 /// at `pow`. It is handed over no sooner than Central takes it, three
@@ -1462,7 +1462,7 @@ fn bind_invite_preview(
 }
 
 /// What the registration asks to be ticked, and the field no person sees
-/// (`docs/registration-abuse.md`).
+/// (`docs/accounts/registration-abuse.md`).
 fn register_checks(
     lang: Lang,
     fields: RwSignal<RegisterFields>,

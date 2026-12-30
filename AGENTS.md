@@ -45,12 +45,12 @@ performance policy. Do not import its permission to write unsafe or assembly.
   private. Verify that Baylee's signed catalog covers every final rendition
   before import. Never put the media signing key on Central.
 - Implementation was authorized on 2026-10-19. Use the three-pass method in
-  docs/security-assurance.md. Higher model effort is not a security approval.
+  docs/assurance/README.md. Higher model effort is not a security approval.
 - Keep reusable libraries separate from the executable and server internals;
   provide isolated dev mode without authorization bypasses.
 - The owner accepted the pinned HTTP and crypto graphs via safe APIs (see
-  docs/dependency-proposal and docs/crypto-proposal). The SeaORM 2 / SQLx /
-  Rustls / ring graph in docs/storage-proposal is also accepted subject to QA.
+  docs/decisions/http.md and docs/decisions/crypto.md). The SeaORM 2 / SQLx /
+  Rustls / ring graph in docs/decisions/storage.md is also accepted subject to QA.
   First-party unsafe/assembly remains forbidden; pin and review future changes.
 - Support native Linux, Windows and macOS, including Apple Silicon and Intel.
   Keep platform integration behind adapters; verify the shared libraries in CI.
@@ -76,14 +76,14 @@ performance policy. Do not import its permission to write unsafe or assembly.
   the user's additional left monitor; do not capture the user's pointer.
 - PostgreSQL 18+ is required. Generate central IDs with DEFAULT uuidv7() and
   INSERT ... RETURNING; reserve account IDs before cryptographic enrollment.
-  Explicit offline-client UUIDv7 exceptions are documented in docs/postgresql.md.
+  Explicit offline-client UUIDv7 exceptions are documented in docs/operations/postgresql.md.
   Security tokens use independent randomness; IDs are not authorization/secrets.
 - Run `cargo xtask gate`, `cargo xtask postgres`, `cargo xtask smoke` and
-  `cargo xtask secrets` (docs/xtask.md), plus cargo audit --deny warnings and
+  `cargo xtask secrets` (docs/operations/xtask.md), plus cargo audit --deny warnings and
   cargo deny check. Pin checker versions as in CI.
   The gate and dependency CI job also require `cargo xtask crypto-scope`:
   the bigint exception is bounded by reviewed sources and graph, never a
-  standalone scanner waiver (`docs/crypto-proposal/bigint-advisory.md`).
+  standalone scanner waiver (`docs/decisions/bigint-advisory.md`).
 - Keep protocol specs, migrations, threat model and operator runbooks in sync.
   Do not assert anonymity, audit completion or legal compliance without evidence.
 - An agent may merge a pull request into `main` itself, without asking the
@@ -97,4 +97,4 @@ performance policy. Do not import its permission to write unsafe or assembly.
   pushes to `main` directly.
   This covers the merge alone, not what the next rule names.
 - External release, production migration and processing human training replays
-  require the explicit gates in the implementation plan. No silent deployment.
+  require the explicit gates in [the implementation plan](docs/history/implementation-plan.md). No silent deployment.

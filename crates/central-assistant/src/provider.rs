@@ -1,4 +1,4 @@
-//! The provider's dialect (`docs/assistant.md` §2): `OpenAI`'s chat
+//! The provider's dialect (`docs/website/assistant-settings.md` §2): `OpenAI`'s chat
 //! completions, which `DeepSeek`, Google's Gemini API and others accept, or
 //! Anthropic's Messages API. One request per job, asking for one JSON
 //! object, with no tools; and the reading of what comes back, which says
@@ -134,7 +134,7 @@ pub(crate) struct Content {
 pub(crate) struct Failure {
     /// What the player is told.
     pub(crate) cause: Cause,
-    /// Whether the provider should rest a minute (`docs/assistant.md` §2): it
+    /// Whether the provider should rest a minute (`docs/website/assistant-settings.md` §2): it
     /// refused the key, limited Central, or failed on its side.
     pub(crate) trip: bool,
     /// What it cost, where the provider said.

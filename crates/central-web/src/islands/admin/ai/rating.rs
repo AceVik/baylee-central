@@ -1,4 +1,4 @@
-//! An AI player's ratings on its page (`docs/ai-players.md` §12): one for
+//! An AI player's ratings on its page (`docs/play/ai-setup.md` §12): one for
 //! each format with its rank and its games, a rating set by hand, only while
 //! the AI is switched off, and the ones set before.
 

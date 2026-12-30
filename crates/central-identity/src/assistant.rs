@@ -1,4 +1,4 @@
-//! The assistant (`docs/assistant.md`): who may ask, the desk that answers,
+//! The assistant (`docs/website/assistant.md`): who may ask, the desk that answers,
 //! and the settings an administrator saves for it (§8). The desk itself (its
 //! jobs, budgets, model and fetches) lives outside this crate, which holds no
 //! transport; without one nothing is offered and no job starts.
@@ -12,7 +12,7 @@ use central_crypto::sealed::SealKey;
 use central_postgres::assistant::{KeyWrite, SealedKey};
 
 /// The HKDF salt of the key that seals the provider's key
-/// (`docs/crypto-protocol.md` §"Sealed settings").
+/// (`docs/security/crypto-protocol.md` §"Sealed settings").
 const SEAL_PURPOSE: &[u8] = b"baylee-central/assistant-key/v1";
 
 /// What the desk is to use from now on: the settings an administrator saved
@@ -141,7 +141,7 @@ impl IdentityService {
 }
 
 impl IdentityService {
-    /// The assistant's settings (`docs/assistant.md` §8): the store checks
+    /// The assistant's settings (`docs/website/assistant-settings.md` §8): the store checks
     /// the administrator, the save's fresh sign-in and the key's host, and
     /// writes the audit. A new key is sealed here for the base URL's host,
     /// so the store never holds it in the clear; the desk takes the saved
@@ -199,7 +199,7 @@ impl IdentityService {
 
     /// Hand the desk the saved settings and the opened key when they are
     /// newer than what it holds: at the start, after a save, and on the
-    /// service's schedule (`docs/assistant.md` §8). A stored key that does not
+    /// service's schedule (`docs/website/assistant-settings.md` §8). A stored key that does not
     /// open, or was entered for another host than the settings', switches the
     /// assistant off for the desk: no key at all is a server that wants none.
     ///

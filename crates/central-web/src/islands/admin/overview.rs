@@ -276,7 +276,7 @@ pub fn page(cx: Cx) -> impl IntoView {
     }
 }
 
-/// Open registration's brake (`docs/registration-abuse.md`), for
+/// Open registration's brake (`docs/accounts/registration-abuse.md`), for
 /// administrators: closed during an attack, opened again by hand; a change
 /// needs a sign-in under 30 minutes old, so a stale one signs in again here.
 fn registration_switch(lang: Lang, worker: String, reread: RwSignal<u32>) -> AnyView {

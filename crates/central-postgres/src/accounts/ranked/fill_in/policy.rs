@@ -1,5 +1,5 @@
 //! Which eligible AI fills a lonely search: one swappable decision
-//! (`docs/ai-players.md` section 3, open question 2). The hard rules (enabled,
+//! (`docs/play/ai-matches.md` section 3, open question 2). The hard rules (enabled,
 //! a live offer, free slots, caps) are the caller's; this only ranks.
 use central_api::admin::ai::league::REACH;
 use central_api::ranked::ai::AiKind;

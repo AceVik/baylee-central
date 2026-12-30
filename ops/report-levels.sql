@@ -1,7 +1,7 @@
 -- What each gateway's and each report token's reports count as (filed_by
 -- says which; a token's id stands where a gateway's does), and all reports
 -- together (the line without an id), by the measure a filing is weighed with
--- (docs/reports.md, "What the reports may take"; the store's
+-- (docs/operations/reports.md, "What the reports may take"; the store's
 -- reports/level.rs). It reads and changes nothing, and reads no part's
 -- bytes. A report counts as 64 KiB, and each part it announced as its
 -- announced length while it is stored or may still come (the report is

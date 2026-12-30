@@ -77,7 +77,7 @@ pub fn section_head(eyebrow: &str, title: &str, id: &str) -> impl IntoView + use
     }
 }
 
-/// A painting of Baylee's own on a page (`docs/assets-sunlight.md`, "Game
+/// A painting of Baylee's own on a page (`docs/website/assets-sunlight.md`, "Game
 /// art on the website") and what it shows. Paintings, never card art: no
 /// credit is owed beside them.
 pub struct Art {

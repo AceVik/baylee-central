@@ -1,5 +1,5 @@
 //! Central tokens this process issued or verified, so that a session's later requests cost
-//! no signature check (`docs/native-login.md` §"A bearer nobody issued").
+//! no signature check (`docs/accounts/sign-in-limits.md` §"A bearer nobody issued").
 //!
 //! A made-up token never enters: only a token Central signed itself, as it signs it for a
 //! session it just issued, or one that verified while its session was vouched for, at most

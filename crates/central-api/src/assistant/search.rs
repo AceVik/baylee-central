@@ -1,5 +1,5 @@
 //! The keys of Baylee's search language, which a search filter the model
-//! writes may use (`docs/assistant.md` §3).
+//! writes may use (`docs/website/assistant-settings.md` §3).
 //!
 //! The client's parser (`baylee-client-core`'s `cardquery`) is the
 //! authority: it never fails, and it keeps a key it does not know as a term

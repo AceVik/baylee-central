@@ -5,7 +5,7 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 
 import { appoint, open, problems, register } from "./site.ts";
 
-// A profile picture's whole path against a real Central (docs/profile-pictures.md):
+// A profile picture's whole path against a real Central (docs/accounts/profile-pictures.md):
 // the browser prepares and sends it through the front (front.ts, which lets
 // a picture's upload through to its own bound as Caddy does), Central hands
 // it to the worker behind its socket (picture-socket.ts, standing in for
@@ -104,7 +104,7 @@ function file(page: Page, key: string, kind: "avif" | "png" | "sequence.avif"): 
 
 const text = (got: Got, from: number, to: number) => Buffer.from(got.head.slice(from, to)).toString("latin1");
 
-/** The headers every served picture carries (docs/profile-pictures.md §"What the service stores and serves"). */
+/** The headers every served picture carries (docs/accounts/profile-pictures.md §"What the service stores and serves"). */
 function served(got: Got, type: string) {
   expect(got.status).toBe(200);
   expect(got.headers["content-type"]).toBe(type);

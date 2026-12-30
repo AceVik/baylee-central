@@ -1,5 +1,5 @@
 //! Everything a player has earned, in the one order the website and the game
-//! client show it in ([`Awards`]; `docs/web-accounts.md` §"Awards").
+//! client show it in ([`Awards`]; `docs/accounts/browser.md` §"Awards").
 //!
 //! These answers belong to two questions of their own
 //! ([`crate::wire::Request::OwnAwards`], [`crate::wire::Request::PlayerAwards`]).
@@ -233,7 +233,7 @@ impl Awards {
                 next: b.next.map(u64::from),
             }),
             // Shown from the first report on, and its tier there says only
-            // "earned" (`docs/bughunter.md`).
+            // "earned" (`docs/play/bughunter.md`).
             SocialBadgeKind::BugHunter => (b.count > 0 && b.tier.is_some()).then(|| Medal {
                 kind: MedalKind::BugHunter,
                 count: u64::from(b.count),

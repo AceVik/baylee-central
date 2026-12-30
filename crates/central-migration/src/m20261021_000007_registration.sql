@@ -1,4 +1,4 @@
--- Registration on baylee.app and browser sessions (docs/web-accounts.md).
+-- Registration on baylee.app and browser sessions (docs/accounts/web-accounts.md).
 -- An account is legacy (reserved by the bridge for a player of the official
 -- gateway) or registered (with a beta key). Legacy rules apply to legacy
 -- accounts only. `source` and `kind` keep their defaults so that the previous

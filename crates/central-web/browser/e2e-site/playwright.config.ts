@@ -1,6 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 
-// The server-rendered site (crates/central-web, docs/proposals/frontend-rewrite.md)
+// The server-rendered site (crates/central-web, docs/decisions/frontend-rewrite.md)
 // in a real browser: central-web in its development mode, serving the assets
 // `cargo xtask site` built and the synthetic data of
 // crates/central-web-server/tests/data. No outside service exists here: a

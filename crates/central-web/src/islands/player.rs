@@ -76,7 +76,7 @@ fn player_card(lang: Lang, profile: PlayerAwards) -> AnyView {
     let stats = figures(lang, Some(&profile.awards));
     let season = season(lang, &profile.awards);
     let games = games(lang, seed.clone());
-    // an AI account is never shown without its label (docs/ai-players.md §6)
+    // an AI account is never shown without its label (docs/play/ai-matches.md §6)
     let ai = profile.ai.as_ref().map(|badge| {
         view! {
             <p class="pills player-ai">{ai_badge(lang, badge)}</p>

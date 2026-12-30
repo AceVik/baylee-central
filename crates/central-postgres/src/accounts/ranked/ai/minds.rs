@@ -1,5 +1,5 @@
 //! What a league AI's runner reads about its model and says about the ways to
-//! it, and the names a language model proposes (`docs/ai-players.md` §13).
+//! it, and the names a language model proposes (`docs/play/ai-setup.md` §13).
 use super::{Error, column, statement, unavailable};
 use crate::accounts::ai::league::{league_of, limits_of, model_of};
 use crate::accounts::ai::setup::json;

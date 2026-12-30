@@ -1,5 +1,5 @@
 //! `/{lang}/account/admin/legacy`: what is left of the legacy store
-//! (`docs/native-login.md` §"Legacy login", `AdminRequest::LegacyAccounts`):
+//! (`docs/accounts/native-login.md` §"Legacy login", `AdminRequest::LegacyAccounts`):
 //! the deadline after which the sweep deletes every row, and each account
 //! of the official gateway that has not moved to Central yet, with how far
 //! its move got and what holds it back (a ban, a password the gateway

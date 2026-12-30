@@ -87,7 +87,7 @@ fn change(lang: Lang, delta: i32) -> String {
 }
 
 /// Who sat opposite. An AI player is never without its label
-/// (docs/ai-players.md §6), and has no tag beside it, as on the boards.
+/// (docs/play/ai-matches.md §6), and has no tag beside it, as on the boards.
 fn opponent(lang: Lang, opponent: &Opponent) -> AnyView {
     let named = |name: &str, tag: u32, mark: AnyView| {
         let tag = tag_text(tag);

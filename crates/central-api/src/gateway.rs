@@ -32,7 +32,7 @@ pub struct GatewayListing {
 /// What a gateway says is happening on it right now: counts, never names.
 /// It is the gateway's own claim, which Central bounds and passes on and
 /// cannot check. Reporting it is the operator's choice
-/// (`docs/gateway-registry.md` §"Activity and the public figures").
+/// (`docs/gateways/gateway-registry.md` §"Activity and the public figures").
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct GatewayActivity {

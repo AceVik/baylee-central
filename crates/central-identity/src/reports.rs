@@ -1,4 +1,4 @@
-//! Reports (`docs/reports.md`): a gateway or a report token files them on the
+//! Reports (`docs/operations/reports.md`): a gateway or a report token files them on the
 //! native listener's raw routes, the metadata first and its gzip parts after;
 //! an administrator reads a part on the browser listener's, and triages with
 //! `Admin` requests, which `admin.rs` routes here. A report token reads and

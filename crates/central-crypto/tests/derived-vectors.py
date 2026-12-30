@@ -1,5 +1,5 @@
 # Independent vectors for what is derived from the master key
-# (docs/crypto-protocol.md §"Derived from the master key"): HKDF-SHA512 as
+# (docs/security/crypto-protocol.md §"Derived from the master key"): HKDF-SHA512 as
 # RFC 5869 defines it, written here with the standard library's HMAC so that
 # nothing of the crate's own stack checks itself. The unit tests in
 # src/vault/derived.rs hold the crate to this output. To print it again:

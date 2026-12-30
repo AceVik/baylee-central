@@ -1,4 +1,4 @@
-//! The mails as plain text and as HTML (`docs/email.md`). Both are written
+//! The mails as plain text and as HTML (`docs/accounts/email.md`). Both are written
 //! from the same content in the same order: the title, what happened, its
 //! facts as a short list, the code, what to do if this was not you, the
 //! button, and the footer with the site's address.
@@ -71,7 +71,7 @@ const TABLE: &str = "table role=\"presentation\" cellpadding=\"0\" cellspacing=\
 /// The mark before each fact of a list: a dot, as text.
 const MARK: &str = "\u{2022}";
 /// The `Content-ID` under which the mailer attaches the logo, when it is
-/// told to (`docs/email.md`, "Configuration").
+/// told to (`docs/accounts/email.md`, "Configuration").
 pub(crate) const LOGO: &str = "baylee-logo";
 /// The logo's side in the band, in CSS pixels.
 const LOGO_SIDE: u32 = 48;
@@ -344,7 +344,7 @@ fn friend_invite_mail<'a>(
 /// as printed, whose characters a URL takes as they are. A browser sends
 /// no fragment to the site and puts none into a `Referer`; the page fills
 /// the code into its field, never sends it by itself, and removes the
-/// fragment from the address bar (`docs/email.md`, "The code in the
+/// fragment from the address bar (`docs/accounts/email.md`, "The code in the
 /// button's link"). Wiped when dropped, as the code is.
 fn with_code(page: &str, code: &str) -> Zeroizing<String> {
     let mut url = Zeroizing::new(String::with_capacity(page.len() + 6 + code.len()));

@@ -1,4 +1,4 @@
--- Terms of use (docs/terms.md). A gateway's published versions and every
+-- Terms of use (docs/accounts/terms.md). A gateway's published versions and every
 -- acceptance are immutable records: the runtime role may only SELECT and
 -- INSERT them, and an account's acceptances go with the account.
 CREATE TABLE central_identity.gateway_terms (

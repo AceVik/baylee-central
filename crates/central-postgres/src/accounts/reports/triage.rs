@@ -1,5 +1,5 @@
 //! What an administrator reads of one report and decides about it, with the
-//! feedback service's rules (Baylee `docs/feedback.md` §"Triage"): one
+//! feedback service's rules (Baylee `baylee:docs/feedback.md` §"Triage"): one
 //! duplicate level, the revision against unseen overwrites, `done_at` with
 //! the done statuses, notes removed by their author only, the trash, and a
 //! history line for every change, never the report's words.

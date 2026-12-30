@@ -1,5 +1,6 @@
 # Die Statistik der Verwaltung (Centrals docs/administration.md,
-# "Statistics"): Zahlen aus dem, was Baylee Central ohnehin speichert.
+# "Statistics (18 December 2026)"): Zahlen aus dem, was Baylee Central
+# ohnehin speichert.
 
 admin-stats-title = Statistik
 admin-stats-lead = Zahlen aus dem, was Baylee Central ohnehin speichert: Konten, Ranked-Partien, Ligen, Hosts und wie viele Menschen sich anmelden. Nichts hier nennt ein Konto.

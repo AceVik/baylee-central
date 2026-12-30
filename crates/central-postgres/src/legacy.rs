@@ -1,4 +1,4 @@
-//! The legacy store (`docs/native-login.md` §"Legacy login"): the official
+//! The legacy store (`docs/accounts/native-login.md` §"Legacy login"): the official
 //! gateway's accounts that had not moved when Central took their sign-in over.
 //! It lives in its own schema, read through its own login role
 //! (`central_legacy`): the runtime role cannot see it (`AccountStore`'s startup

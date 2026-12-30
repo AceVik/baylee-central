@@ -1,5 +1,5 @@
-# 관리 화면의 통계(Central의 docs/administration.md "Statistics"):
-# Baylee Central이 이미 보관하는 것으로 만든 집계.
+# 관리 화면의 통계(Central의 docs/administration.md "Statistics (18
+# December 2026)"): Baylee Central이 이미 보관하는 것으로 만든 집계.
 
 admin-stats-title = 통계
 admin-stats-lead = Baylee Central이 이미 보관하는 것으로 만든 집계예요. 계정, 랭크 게임, 리그, 호스트, 로그인하는 사람 수를 보여 줘요. 여기에는 계정을 가리키는 것이 없어요.

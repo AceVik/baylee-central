@@ -1,5 +1,5 @@
 //! The assistant drafts changes of AI players for an administrator
-//! (`docs/assistant.md` §"Drafts for AI players"). It answers in words and in
+//! (`docs/website/assistant.md` §"Drafts for AI players"). It answers in words and in
 //! at most [`MAX_DRAFTS`] drafts of a closed list; it changes nothing. The
 //! page shows each draft, and only the administrator's own confirmation sends
 //! the request it stands for ([`Draft::request`]), with the sign-in, the

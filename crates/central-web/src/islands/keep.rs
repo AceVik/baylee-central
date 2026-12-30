@@ -1,6 +1,6 @@
 //! Ways to keep a recovery code that is shown once, beside copying it
 //! (`clip.rs`): a text file, a sheet to print, the browser's password
-//! manager, and a mail to oneself (`docs/web-accounts.md`, "Keeping the
+//! manager, and a mail to oneself (`docs/accounts/web-accounts.md`, "Keeping the
 //! recovery code"). Each is made in the page when the person asks for it
 //! and never before: the file and the mail's address exist from the click
 //! on, the sheet is drawn for the print. Nothing of it goes to Central,

@@ -1,5 +1,5 @@
 //! Signing in from Baylee's own page over the real listeners
-//! (`docs/page-sign-in.md`): the installed client's, the website's and the
+//! (`docs/accounts/page-sign-in.md`): the installed client's, the website's and the
 //! page's own, one service and PostgreSQL behind them. The website's half is
 //! made here as its page and its crypto Worker make it; the page's half is the
 //! SDK's. What each step gives, that everything ends where it should, and what

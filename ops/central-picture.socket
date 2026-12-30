@@ -1,9 +1,9 @@
 # /etc/systemd/system/central-picture.socket
 #
-# The picture worker's socket (docs/profile-pictures.md, docs/operations.md
-# "Profile pictures"): systemd accepts each connection itself and starts a
-# fresh central-picture@.service for it, two at most. Only the service's
-# user, central, may connect.
+# The picture worker's socket (docs/accounts/profile-pictures.md,
+# docs/operations.md "Profile pictures"): systemd accepts each connection
+# itself and starts a fresh central-picture@.service for it, two at most.
+# Only the service's user, central, may connect.
 [Unit]
 Description=Baylee Central picture worker socket
 

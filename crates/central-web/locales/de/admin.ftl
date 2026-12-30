@@ -503,7 +503,7 @@ fb-json-keys = Schlüssel: { $n }
 admin-tag-save = Tag speichern
 admin-registration-invite-note = Wenn geschlossen, können neue Accounts weiterhin über eine persönliche Freundeseinladung beitreten.
 
-# Feedback-Tokens: Zugänge zur Report-API (docs/reports.md).
+# Feedback-Tokens: Zugänge zur Report-API (docs/operations/reports.md).
 rt-title = Feedback-Tokens
 rt-lead = Mit einem Token nutzt ein Skript, ein Build-Rechner oder ein Agent die Report-API ohne Account. Gib jedem einen eigenen Token mit nur den Rechten, die er braucht. Der Verlauf einer Meldung nennt bei jeder Änderung den Token.
 rt-none = Noch kein Token.

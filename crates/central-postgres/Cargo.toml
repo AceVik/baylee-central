@@ -5,7 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 license.workspace = true
-description = "PostgreSQL 18 development adapter for Baylee Central"
+description = "PostgreSQL 18 account storage for Baylee Central with separate development and service connections"
 
 [lints]
 workspace = true

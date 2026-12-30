@@ -50,8 +50,9 @@ pub(crate) fn run(
         };
         admin
     };
-    // Ranked games (`docs/administration.md` §"Ranked games"): one
-    // account's, and every game of the last 30 days.
+    // Ranked games (`docs/administration.md` §"Ranked games (18
+    // December 2026)"): one account's, and every game of the last 30
+    // days.
     let games = || {
         [
             admin(AdminRequest::AccountGames {

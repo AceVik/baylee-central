@@ -1,5 +1,5 @@
 # The assistant drafts changes of the AI players for an administrator
-# (docs/assistant.md, "Drafts for AI players").
+# (docs/website/assistant.md, "Drafts for AI players").
 
 ai-drafts = 詢問助理
 ai-drafts-lead = 寫下你想變更或了解的 AI 玩家相關內容。助理只擬草案：在你確認草案之前，什麼都不會改變。

@@ -3,7 +3,7 @@
  * 11.11.2026), both SIL OFL 1.1 and variable in weight, in the subsets of
  * @fontsource-variable 5.3.0 (Latin, Latin Extended, Cyrillic, Cyrillic
  * Extended); `unicode-range` lets a browser fetch only the subsets a page
- * writes, and the files hold the weights from 400 up (docs/website-design.md,
+ * writes, and the files hold the weights from 400 up (docs/website/website-design.md,
  * Typography). East Asian text comes from the device's own fonts, by the page's
  * language.
  *

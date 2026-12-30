@@ -343,7 +343,7 @@ async fn rules(
     assert_eq!(events().await, before + 2);
 }
 
-/// The registration switch (`docs/registration-abuse.md`): read and set by
+/// The registration switch (`docs/accounts/registration-abuse.md`): read and set by
 /// an administrator only, a change needs a fresh sign-in and writes its
 /// audit event, the same state again writes nothing, and a closed
 /// registration refuses before any name is looked at.

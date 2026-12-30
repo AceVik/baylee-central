@@ -4,7 +4,7 @@
 //! the list follows the field once typing pauses (the newest answer
 //! winning), Escape empties the field, and Ctrl+K or ⌘K reaches it from
 //! anywhere on the page. Unlike it, the search stays out of the address
-//! (decided for the reset code's page, `docs/security-assurance.md`). A
+//! (decided for the reset code's page, `docs/assurance/README.md`). A
 //! search Central would refuse is said and never sent.
 
 use std::time::Duration;

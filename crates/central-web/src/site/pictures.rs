@@ -1,7 +1,7 @@
 //! The site's own pictures, as `cargo xtask pictures` makes them from
 //! `pictures.json`: AVIF at a constant quality in several widths, the browser
 //! taking the one it can show, and one WebP for a browser without AVIF
-//! (`docs/website-design.md` §"Pictures"). `tests/pictures.rs` holds these
+//! (`docs/website/pages.md` §"Pictures"). `tests/pictures.rs` holds these
 //! lists against that file and against the files themselves.
 
 use leptos::prelude::*;

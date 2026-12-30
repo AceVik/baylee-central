@@ -1,7 +1,7 @@
-//! The AI runners' own budget for their game relays (`docs/ai-players.md`,
-//! "More AI seats at once"). A runner's relays all come from one address, a
-//! home line it shares with people, so they must not count against that
-//! address once they proved whose they are.
+//! The AI runners' own budget for their game relays (`docs/history/ai-seats.md`,
+//! "More AI seats at once (28 November 2026)"). A runner's relays all come from
+//! one address, a home line it shares with people, so they must not count
+//! against that address once they proved whose they are.
 //!
 //! Before its ticket, a relay is admitted as anyone's socket is: its
 //! address's dial and place, the listener's place, a relay slot

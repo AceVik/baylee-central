@@ -1,5 +1,5 @@
 -- A rating an administrator sets by hand, only ever for an AI player
--- (docs/ai-players.md section 12): what it was, what it became and who.
+-- (docs/play/ai-setup.md section 12): what it was, what it became and who.
 CREATE TABLE central_identity.ai_rating_changes (
     id uuid PRIMARY KEY DEFAULT pg_catalog.uuidv7(),
     account_id uuid NOT NULL REFERENCES central_identity.ai_players(account_id) ON DELETE CASCADE,

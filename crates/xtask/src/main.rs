@@ -1,4 +1,4 @@
-//! `cargo xtask <task>`: Baylee Central's development tasks (`docs/xtask.md`).
+//! `cargo xtask <task>`: Baylee Central's development tasks (`docs/operations/xtask.md`).
 #![forbid(unsafe_code)]
 
 use std::process::ExitCode;

@@ -1,4 +1,4 @@
-// A stand-in for baylee-mailer (docs/email.md, docs/operations.md §"Mail")
+// A stand-in for baylee-mailer (docs/accounts/email.md, docs/operations.md §"Mail")
 // for local runs against a real Central only: it takes `POST /v1/send` as
 // the mailer's API.md describes it, with Central's bearer token, keeps the
 // mails in memory, and hands them to the test that asks for one address's

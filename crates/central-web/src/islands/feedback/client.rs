@@ -1,5 +1,5 @@
 //! The client's details of a report (its `client` part), read in the
-//! browser (`docs/reports.md`: Central keeps the gzip as it came and never
+//! browser (`docs/operations/reports.md`: Central keeps the gzip as it came and never
 //! unpacks it). The part is untrusted: a gzip of at most
 //! `MAX_CLIENT_GZIP` bytes is inflated through the browser's own
 //! `DecompressionStream` and stopped past [`MAX_CLIENT_JSON`] bytes of
@@ -11,7 +11,7 @@
 
 use serde_json::{Map, Value};
 
-/// The most a client part may inflate to: 16 MiB (`docs/reports.md`
+/// The most a client part may inflate to: 16 MiB (`docs/operations/reports.md`
 /// pass 2): the client writes a few hundred KiB of JSON and a screenshot
 /// of a few MiB as base64, and this stops a decompression bomb long before
 /// it costs the tab.

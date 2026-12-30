@@ -138,7 +138,7 @@ fn an_award_says_what_it_is_and_how_it_is_earned() {
     }
 }
 
-/// `docs/bughunter.md`: from the first report on, with the whole count, and
+/// `docs/play/bughunter.md`: from the first report on, with the whole count, and
 /// never a metal or a goal.
 #[test]
 fn a_bug_hunters_medal_has_a_count_and_neither_a_metal_nor_a_goal() {

@@ -1,4 +1,4 @@
-//! "Ask the assistant" on the pages of the AI players (`docs/assistant.md`
+//! "Ask the assistant" on the pages of the AI players (`docs/website/assistant.md`
 //! §"Drafts for AI players"): an administrator says what they want, the
 //! assistant answers in words and with drafts, and each draft stands here as
 //! a card that says all of what it would change. Nothing happens until its

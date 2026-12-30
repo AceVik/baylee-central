@@ -1,4 +1,4 @@
-//! Migration 000016, pairings and the key check (`docs/web-accounts.md`
+//! Migration 000016, pairings and the key check (`docs/accounts/pairing.md`
 //! §"Pairing"): a check is set once and only within two minutes of a password
 //! proof; a pairing is started by a browser session of an account with a
 //! check, claimed once within two minutes, approved once by the session that

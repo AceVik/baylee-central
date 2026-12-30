@@ -1,6 +1,6 @@
 // baylee.app's service worker, at the origin's root so its scope stays "/"
-// and an installed app stays the same app (docs/notifications.md,
-// docs/proposals/frontend-rewrite.md §7).
+// and an installed app stays the same app (docs/website/notifications.md,
+// docs/decisions/frontend-rewrite.md §7).
 //
 // Text is fixed per kind, in German or English as Central says (it knows
 // no other language yet); no name or message ever arrives here.

@@ -1,4 +1,4 @@
-//! Terms of use (`docs/terms.md`): published gateway versions and acceptances,
+//! Terms of use (`docs/accounts/terms.md`): published gateway versions and acceptances,
 //! both immutable records. The caller validates texts and computes digests.
 use super::{AccountStore, Error, Session, statement};
 use central_api::terms::{TermsDocument, TermsText, TermsVersion};
@@ -29,7 +29,7 @@ fn version_values(version: Option<&TermsVersion>) -> [Value; 2] {
 /// What dispatch learns of a session's account before an operation, in the
 /// one statement that reads the terms: whether it accepted the terms in
 /// force, and whether it is an AI player, which may make only its runner's
-/// operations (`docs/ai-players.md` §2).
+/// operations (`docs/play/ai-players.md` §2).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SessionGate {
     /// The account accepted `current`; true when nothing is in force.

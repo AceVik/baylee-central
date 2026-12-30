@@ -236,7 +236,7 @@ impl AccountStore {
     }
 
     /// Find an enrolled account by its canonical private login name. An AI
-    /// player's is none, as an unknown name's (`docs/ai-players.md` §2).
+    /// player's is none, as an unknown name's (`docs/play/ai-players.md` §2).
     ///
     /// # Errors
     /// Returns generic input or database failures.
@@ -415,7 +415,7 @@ impl AccountStore {
             .try_get("", "source")
             .map_err(|_| Error::Unavailable)?;
         // A registered account enrols with its recovery wrapper, a legacy one
-        // without (`docs/web-accounts.md`).
+        // without (`docs/accounts/web-accounts.md`).
         match (source.as_str(), recovery) {
             ("registered", Some(_)) | ("legacy", None) => {}
             _ => return Err(Error::Rejected),
@@ -453,7 +453,7 @@ impl AccountStore {
 
     /// Read a credential for an OPAQUE exchange; the context is checked
     /// independently. An AI player has none to read: a sign-in on one runs
-    /// as one on an unknown account does (`docs/ai-players.md` §2).
+    /// as one on an unknown account does (`docs/play/ai-players.md` §2).
     ///
     /// # Errors
     /// Rejects stale account/epoch mappings and database failure.

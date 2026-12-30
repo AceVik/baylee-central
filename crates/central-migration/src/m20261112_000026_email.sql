@@ -1,4 +1,4 @@
--- An account's optional e-mail address (docs/email.md; the owner's decision
+-- An account's optional e-mail address (docs/accounts/email.md; the owner's decision
 -- of 12.11.2026). No account needs one, and nothing else in the schema
 -- knows an address: both tables hang on the account's row and go with it.
 --

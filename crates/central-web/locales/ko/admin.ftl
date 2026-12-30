@@ -503,7 +503,7 @@ fb-json-keys = 키: { $n }
 admin-tag-save = 태그 저장
 admin-registration-invite-note = 가입이 닫혀 있어도 개인 친구 초대를 통해서는 새 계정을 만들 수 있어요.
 
-# Feedback tokens: the report API's credentials (docs/reports.md).
+# Feedback tokens: the report API's credentials (docs/operations/reports.md).
 rt-title = 피드백 토큰
 rt-lead = 토큰이 있으면 스크립트, 빌드 머신, 에이전트가 계정 없이 신고 API를 쓸 수 있어요. 토큰마다 필요한 권한만 담아 따로 만들어 주세요. 신고의 기록에는 모든 변경 뒤의 토큰이 남아요.
 rt-none = 아직 토큰이 없어요.

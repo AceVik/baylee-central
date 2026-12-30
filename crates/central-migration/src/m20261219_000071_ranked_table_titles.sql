@@ -1,4 +1,4 @@
--- The title a seat gives its deck for the table (docs/ranked.md, "A deck at
+-- The title a seat gives its deck for the table (docs/gateways/ranked.md, "A deck at
 -- the table"): display text between the two seats of one live match. No
 -- rating, search or board reads it. A table of its own and no new column on
 -- `ranked_matches`: the startup check of the service before this migration

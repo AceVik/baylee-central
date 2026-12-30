@@ -1,5 +1,5 @@
 //! What is derived one way from the master key, each value for one purpose
-//! (`docs/crypto-protocol.md` §"Derived from the master key"): HKDF-SHA-512
+//! (`docs/security/crypto-protocol.md` §"Derived from the master key"): HKDF-SHA-512
 //! with the master key as input, a salt of its own per purpose and the
 //! account context as info, as the object keys are derived. The master key
 //! itself still has no export; each purpose is a method that answers its

@@ -1,7 +1,8 @@
 //! The administration's statistics (`AdminRequest::Statistics`,
-//! `docs/administration.md` §"Statistics"): counts from what Central keeps
-//! already, read in one transaction that checks the role first, and the
-//! activity counts the operator's sweep keeps (migration 000069).
+//! `docs/administration.md` §"Statistics (18 December 2026)"): counts from
+//! what Central keeps already, read in one transaction that checks the
+//! role first, and the activity counts the operator's sweep keeps
+//! (migration 000069).
 //!
 //! Every statement here counts; none returns a row that names an account.
 //! A match's day is the UTC day it was made, which its version 7 UUID carries, as

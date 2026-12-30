@@ -1,10 +1,10 @@
 //! The administration's statistics (migration 000069, `docs/administration.md`
-//! §"Statistics"): the runtime reads the activity counts and writes none;
-//! the operator's sweep writes today's, grows a week's retention and never
-//! shrinks it, ignores AI players and deletes counts older than 25 months;
-//! an administrator reads counts of accounts, games, leagues, hosts and
-//! durations, and nobody else does. The suite shares its database with every
-//! other, so each figure is checked by what this suite adds to it.
+//! §"Statistics (18 December 2026)"): the runtime reads the activity counts
+//! and writes none; the operator's sweep writes today's, grows a week's
+//! retention and never shrinks it, ignores AI players and deletes counts older
+//! than 25 months; an administrator reads counts of accounts, games, leagues,
+//! hosts and durations, and nobody else does. The suite shares its database
+//! with every other, so each figure is checked by what this suite adds to it.
 use super::admin::browser;
 use super::{AccountStore, DatabaseConnection, Error, ServerKeys, Token, config, enroll};
 use central_api::admin::AiPlayerSettings;

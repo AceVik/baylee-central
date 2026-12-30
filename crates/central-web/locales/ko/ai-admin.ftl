@@ -1,4 +1,4 @@
-# The administration's page of AI players (docs/ai-players.md §1, §2, §5):
+# The administration's page of AI players (docs/play/ai-players.md §1, §2, §5):
 # the players, a new one, the settings for every AI, the runner tokens.
 
 admin-ai-title = AI 플레이어

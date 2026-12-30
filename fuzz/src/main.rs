@@ -1,5 +1,5 @@
 //! `picture-fuzz FORMAT SECONDS [SEED]`: seeded mutation fuzzing of one
-//! decoder entry point of the picture worker (`docs/profile-pictures.md`),
+//! decoder entry point of the picture worker (`docs/accounts/profile-pictures.md`),
 //! for as long as asked. Not coverage-guided: libFuzzer would need a
 //! foreign-function entry point, which this repository does not write
 //! (AGENTS.md). It keeps every mutation that converts as a further seed, so

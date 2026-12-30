@@ -1,5 +1,5 @@
 //! A fault of the program that an AI noticed in its match, as its runner
-//! hands it on (`docs/ai-players.md` §14). It becomes an ordinary report.
+//! hands it on (`docs/play/ai-setup.md` §14). It becomes an ordinary report.
 //! What the model wrote is data: nothing reads it as an instruction, and it
 //! says "the opponent" where the opponent's name would stand.
 use super::list::valid_card_name;

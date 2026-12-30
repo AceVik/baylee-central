@@ -1,4 +1,4 @@
-# Guide: pagine che rispondono a ciò che i giocatori cercano (docs/proposals/frontend-rewrite.md §29).
+# Guide: pagine che rispondono a ciò che i giocatori cercano (docs/decisions/website-discovery.md §29).
 # Il gioco è nominato solo come ciò di cui Baylee è un gioco amatoriale; Baylee è il soggetto.
 
 foot-guides = Guide

@@ -1,4 +1,4 @@
-//! Changing the signed-in account's password (`docs/native-login.md`
+//! Changing the signed-in account's password (`docs/accounts/native-login.md`
 //! §"Password change"). A browser keeps no master key after a sign-in, so
 //! the form signs in once more with the current password inside one
 //! Worker, which then wraps the same master key under the new one: the

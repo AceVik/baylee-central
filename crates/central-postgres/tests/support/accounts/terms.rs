@@ -1,5 +1,5 @@
 //! Terms records at the store: immutable for the runtime role, removed with
-//! their account, and every check fails closed (`docs/terms.md`).
+//! their account, and every check fails closed (`docs/accounts/terms.md`).
 use super::{AccountStore, DatabaseConnection, ServerKeys, Token, config, enroll, login};
 use central_api::{
     Error,

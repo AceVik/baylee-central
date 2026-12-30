@@ -45,7 +45,7 @@ plays-end = S'y déconnecter
 plays-ended = Le navigateur y est déconnecté.
 
 # /{lang}/authorize-page: Baylee's own page sent the browser here to be signed in
-# (docs/page-sign-in.md), and the account page's word on the one page session.
+# (docs/accounts/page-sign-in.md), and the account page's word on the one page session.
 
 page-title = Jouer dans le navigateur
 page-desc = Connectez la page de Baylee à votre compte.

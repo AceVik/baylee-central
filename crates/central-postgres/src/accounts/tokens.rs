@@ -1,5 +1,5 @@
 //! An account's own sessions and gateways on the website, and the gateway
-//! tokens it mints (`docs/gateway-registry.md` §"Gateway tokens", migration
+//! tokens it mints (`docs/gateways/gateway-registry.md` §"Gateway tokens", migration
 //! 000014). Every function takes the browser session's cookie and finds the
 //! account through a live browser session of the current credential; a
 //! native bearer is no browser session here. Only digests of tokens are
@@ -218,7 +218,7 @@ impl AccountStore {
     /// installed client's or a page's with its tokens at gateways, the
     /// website's with its refresh token. Nothing when there is none. Returns
     /// the account, whose push sockets check their session again
-    /// (`docs/push-socket.md`).
+    /// (`docs/website/push-socket.md`).
     ///
     /// # Errors
     /// `Rejected` without a live session, and for the asking session's own

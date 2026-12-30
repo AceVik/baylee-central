@@ -1,5 +1,5 @@
 //! Password change under a live session, on either listener
-//! (`docs/native-login.md` §"Password change"). A stolen session token alone
+//! (`docs/accounts/native-login.md` §"Password change"). A stolen session token alone
 //! changes nothing: the change carries a fresh OPAQUE proof of the current
 //! password, bound to the session that started it and charged to the
 //! account's login budget.

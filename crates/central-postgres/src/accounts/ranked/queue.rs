@@ -6,7 +6,7 @@ use super::{
 use sea_orm::{ConnectionTrait, DatabaseTransaction, QueryResult, prelude::Uuid};
 
 /// Hours a ticket is kept after its waiting ended, or after its match ended,
-/// before the operator's daily sweep deletes it (`docs/ranked.md`
+/// before the operator's daily sweep deletes it (`docs/gateways/ranked.md`
 /// §"Publication and storage"). The runtime marks a ticket closed only on
 /// its account's next queue request, so the sweep goes by those times, not
 /// by the mark: a ticket left `waiting` past its expiry or `assigned` to an
@@ -101,7 +101,7 @@ async fn join(
     ai: api::ai::AiOpponents,
 ) -> Result<bool, Error> {
     // An AI plays only where Central seats it, never in people's queue
-    // (docs/ai-players.md section 4), so no person who refused one meets it.
+    // (docs/play/ai-matches.md section 4), so no person who refused one meets it.
     if crate::accounts::ai::flagged(db, me).await? {
         return Err(Error::Rejected);
     }

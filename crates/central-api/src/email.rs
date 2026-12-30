@@ -1,4 +1,4 @@
-//! An account's optional e-mail address (`docs/email.md`): naming one,
+//! An account's optional e-mail address (`docs/accounts/email.md`): naming one,
 //! confirming it with a mailed code, removing it, and asking for a reset
 //! code by mail. No account needs one: a sign-in name and a password are
 //! enough, and nothing else in the protocol knows an address.
@@ -93,7 +93,7 @@ pub fn language(tag: &str) -> Result<(), Error> {
 /// The code a confirmation mail carries: 40 random bits, shown as two
 /// groups of four symbols (`XXXX-XXXX`). It is short because it lives a
 /// quarter of an hour and Central takes few wrong ones for an address
-/// (`docs/email.md`); it authorizes nothing but the address it was mailed
+/// (`docs/accounts/email.md`); it authorizes nothing but the address it was mailed
 /// to. Neither Clone nor Display; Debug redacts it.
 #[derive(Zeroize, ZeroizeOnDrop)]
 pub struct MailCode([u8; 5]);

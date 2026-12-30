@@ -1,4 +1,4 @@
-//! An account's optional e-mail address (`docs/email.md`, migration 000026):
+//! An account's optional e-mail address (`docs/accounts/email.md`, migration 000026):
 //! the address a mailed code confirmed, and an address that waits for its
 //! code. Every write locks the account's row first, so two requests of one
 //! account run one after the other and each reads what the other committed.

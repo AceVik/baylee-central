@@ -1,4 +1,4 @@
-//! AI runner tokens (`docs/ai-players.md` §2): the credential an
+//! AI runner tokens (`docs/play/ai-players.md` §2): the credential an
 //! administrator makes for a machine that runs AI players. It is no
 //! gateway's, no person's and no administrator's: it trades itself, on the
 //! native listener and without an `Authorization` header, for an ordinary

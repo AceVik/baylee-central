@@ -1,4 +1,4 @@
-# The words of the mails Baylee Central sends (docs/email.md), in Simplified Chinese.
+# The words of the mails Baylee Central sends (docs/accounts/email.md), in Simplified Chinese.
 #
 # One message a line: `id = text`. `{ $name }` is replaced when a mail is written.
 

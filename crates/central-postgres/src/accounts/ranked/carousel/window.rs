@@ -1,5 +1,5 @@
 //! The carousel's search window (owner, 29.11.2026: "Für die KIs sollten die
-//! gleichen Bedingungen sein wie für die Menschen"; `docs/ai-players.md`
+//! gleichen Bedingungen sein wie für die Menschen"; `docs/play/ai-matches.md`
 //! section 7). An AI that asks waits as a person's ticket waits: its search
 //! begins with its first ask that may wait, and each pair is judged by the
 //! queue's own [`preference`], the window widening with the older search's

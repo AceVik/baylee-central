@@ -503,7 +503,7 @@ fb-json-keys = 鍵：{ $n }
 admin-tag-save = 儲存標籤
 admin-registration-invite-note = 關閉期間，新帳號仍可透過好友的個人邀請加入。
 
-# Feedback tokens: the report API's credentials (docs/reports.md).
+# Feedback tokens: the report API's credentials (docs/operations/reports.md).
 rt-title = 意見回饋權杖
 rt-lead = 有了權杖，指令碼、建置機器或代理程式不需要帳號就能使用報告 API。請為每一個分別發放一個權杖，只授予它所需的權限。報告的歷程會註明每次變更背後的權杖。
 rt-none = 還沒有權杖。

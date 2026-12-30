@@ -1,4 +1,4 @@
-//! The AI players' page's runner tokens (`docs/ai-players.md` §2): the live
+//! The AI players' page's runner tokens (`docs/play/ai-players.md` §2): the live
 //! ones first, then those revoked or expired in the last 30 days
 //! (`AdminRequest::AiRunnerTokens`), each with the AI players it plays,
 //! who made it (an administrator, or the operator's command), when it ends

@@ -23,7 +23,7 @@ const LARGEST: u64 = 8 << 20;
 /// The other of the two repositories.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Other {
-    /// `central`, as in `central:docs/ranked.md`.
+    /// `central`, as in `central:docs/gateways/ranked.md`.
     pub(crate) name: String,
     pub(crate) url: String,
 }

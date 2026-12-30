@@ -1,4 +1,4 @@
-//! The native listener's budgets per client address (`docs/native-login.md`
+//! The native listener's budgets per client address (`docs/accounts/sign-in-limits.md`
 //! §"Guessing a password online"), in memory only: how often one address
 //! may ask what a guesser or a collector of names repeats, and how often
 //! it may read the public directory and figures. The browser listener has
@@ -27,7 +27,7 @@ pub(crate) const LEGACY: u32 = 10;
 /// Reset starts an hour: a reset needs a code, and a few tries leave room
 /// for typing it.
 pub(crate) const RESET: u32 = 10;
-/// Requests for a reset code by mail an hour (`docs/email.md`), on each
+/// Requests for a reset code by mail an hour (`docs/accounts/email.md`), on each
 /// listener: a person asks once or twice, and each request may send a mail
 /// to somebody else's address.
 pub(crate) const RESET_MAIL: u32 = 5;
@@ -43,14 +43,14 @@ pub(crate) const DIRECTORY: u32 = 60;
 /// that guessing it costs a guesser this budget too.
 pub(crate) const KOFI: u32 = 30;
 
-/// Refused report tokens an hour (`docs/reports.md` §"Report tokens"): past
+/// Refused report tokens an hour (`docs/operations/report-tokens.md` §"Report tokens"): past
 /// them the store is not asked about another from the address until the hour
 /// is over. A token is 256 random bits, so this bounds the asking, not the
 /// guessing; a script whose token was revoked meets it as well. A gateway's
 /// credential is neither counted nor refused by it.
 pub(crate) const REPORT_REFUSALS: u32 = 30;
 
-/// AI runner exchanges an hour (`docs/ai-players.md` §2): a runner trades its
+/// AI runner exchanges an hour (`docs/play/ai-players.md` §2): a runner trades its
 /// token for a session per AI account and rolls over every few hours, far
 /// fewer than this.
 pub(crate) const RUNNER_EXCHANGES: u32 = 60;

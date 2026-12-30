@@ -121,7 +121,7 @@ pub fn public_figures(
 /// as it does for a wrong credential: a gateway then sends its plain
 /// heartbeat and tries the pulse again later. Answered as the heartbeat is:
 /// the gateway's last revocation number, so that it can tell whether it
-/// missed one (`docs/gateway-registry.md` §"Session tokens").
+/// missed one (`docs/gateways/gateway-registry.md` §"Session tokens").
 ///
 /// # Errors
 /// Rejects metadata that is unsafe or off `origin`, a count above its bound

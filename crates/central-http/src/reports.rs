@@ -1,6 +1,7 @@
-//! The native listener's report routes (`docs/reports.md` §"Intake" and
-//! §"Report tokens"): a gateway or a report token files reports and their
-//! parts, and a report token reads and triages them under its rights.
+//! The native listener's report routes (`docs/operations/reports.md` §"Intake:
+//! native listener, raw bodies" and `docs/operations/report-tokens.md`): a gateway or a report token
+//! files reports and their parts, and a report token reads and triages them under
+//! its rights.
 //!
 //! **The credential first.** The right a request needs follows from its
 //! route alone, so it is asked for before a byte of the body is read; the

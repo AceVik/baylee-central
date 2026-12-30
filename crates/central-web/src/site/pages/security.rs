@@ -710,10 +710,10 @@ fn good_section(lang: Lang) -> impl IntoView + use<> {
     let documents = rich(words::sec_docs(lang), move |tag| {
         let document = |name: &str| format!("{CENTRAL_REPOSITORY}/blob/main/docs/{name}");
         match tag {
-            "protocol" => Some(document("crypto-protocol.md")),
-            "chat" => Some(document("central-chat.md")),
-            "accounts" => Some(document("web-accounts.md")),
-            "threats" => Some(document("threat-model.md")),
+            "protocol" => Some(document("security/crypto-protocol.md")),
+            "chat" => Some(document("accounts/central-chat.md")),
+            "accounts" => Some(document("accounts/web-accounts.md")),
+            "threats" => Some(document("security/threat-model.md")),
             "privacy" => Some(privacy.clone()),
             _ => None,
         }

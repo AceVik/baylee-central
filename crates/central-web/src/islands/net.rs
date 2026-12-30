@@ -68,7 +68,7 @@ pub async fn request(
     Ok((response.status(), text.as_string().unwrap_or_default()))
 }
 
-/// Sends a picture (`docs/profile-pictures.md`): `PUT` of `blob` with its
+/// Sends a picture (`docs/accounts/profile-pictures.md`): `PUT` of `blob` with its
 /// media type, on this origin, with the session cookie and
 /// `X-Baylee-Central: 1`. `Err` when the browser could not send it or read
 /// the answer.

@@ -1,5 +1,5 @@
 //! A code handed to a page in its address's fragment, as the mails'
-//! buttons link (`docs/email.md`, "The code in the button's link"):
+//! buttons link (`docs/accounts/email.md`, "The code in the button's link"):
 //! `/{lang}/reset#code=RESET-…` and `/{lang}/account/security#code=XXXX-XXXX`.
 //! A browser sends no fragment to the site and puts none into a `Referer`.
 //!

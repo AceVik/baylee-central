@@ -1,5 +1,5 @@
 //! Registration's proof of work with a cost in memory
-//! (`docs/registration-abuse.md` §"A proof that costs memory"): for each
+//! (`docs/accounts/registration-abuse.md` §"A proof that costs memory"): for each
 //! part of a challenge, the smallest counter whose Argon2id output starts
 //! with `difficulty` zero bits.
 //!

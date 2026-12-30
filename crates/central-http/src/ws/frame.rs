@@ -1,4 +1,4 @@
-//! The few RFC 6455 frames the push socket speaks (`docs/push-socket.md`).
+//! The few RFC 6455 frames the push socket speaks (`docs/website/push-socket.md`).
 //!
 //! The server sends small text frames and the control frames; the client
 //! sends only control frames (ping, pong, close), which RFC 6455 § 5.5 bounds

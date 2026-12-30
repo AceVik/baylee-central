@@ -56,8 +56,8 @@ enum Pending {
 }
 
 /// Central's part of the requests a reset, a change and a sign-in make, for
-/// one account, as `central-identity` answers them (`docs/account-reset.md`,
-/// `docs/native-login.md` §"Password change"): no budgets and no clock.
+/// one account, as `central-identity` answers them (`docs/accounts/account-reset.md`,
+/// `docs/accounts/native-login.md` §"Password change"): no budgets and no clock.
 struct Central {
     endpoint: Endpoint,
     keys: ServerKeys,

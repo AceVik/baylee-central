@@ -1,5 +1,5 @@
--- Profile pictures (docs/profile-pictures.md; the owner's decisions of
--- 12.11.2026 in docs/dependency-proposal/profile-picture.md §0). Four
+-- Profile pictures (docs/accounts/profile-pictures.md; the owner's decisions of
+-- 12.11.2026 in docs/decisions/profile-picture.md §0). Four
 -- tables in central_identity, each hanging on the account's row and gone
 -- with it. The previous binary names none of them, so it runs unchanged
 -- over this migration.

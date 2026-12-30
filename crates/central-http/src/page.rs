@@ -1,4 +1,4 @@
-//! The page's listener (`docs/page-sign-in.md` §"The page's listener"):
+//! The page's listener (`docs/accounts/page-sign-in.md` §"The page's listener"):
 //! Baylee's own page, the whole client in a browser, at the one origin the
 //! operator configured.
 //!

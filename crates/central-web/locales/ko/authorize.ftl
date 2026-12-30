@@ -45,7 +45,7 @@ plays-end = 그곳에서 로그아웃
 plays-ended = 그 브라우저는 로그아웃되었어요.
 
 # /{lang}/authorize-page: Baylee's own page sent the browser here to be signed in
-# (docs/page-sign-in.md), and the account page's word on the one page session.
+# (docs/accounts/page-sign-in.md), and the account page's word on the one page session.
 
 page-title = 브라우저에서 플레이
 page-desc = Baylee 페이지를 내 계정에 로그인시켜요.

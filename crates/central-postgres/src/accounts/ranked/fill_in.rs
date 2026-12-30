@@ -1,4 +1,4 @@
-//! An AI fills a lonely person's search (`docs/ai-players.md` section 3).
+//! An AI fills a lonely person's search (`docs/play/ai-matches.md` section 3).
 //! It runs inside the person's own Join or Status, after people were paired:
 //! only a ticket that accepts an AI, has waited `fill_in_after` (0 by default, so
 //! that the Join itself seats one), and that the queue could pair with no other

@@ -45,7 +45,7 @@ plays-end = Выйти там
 plays-ended = Выход там выполнен.
 
 # /{lang}/authorize-page: Baylee's own page sent the browser here to be signed in
-# (docs/page-sign-in.md), and the account page's word on the one page session.
+# (docs/accounts/page-sign-in.md), and the account page's word on the one page session.
 
 page-title = Игра в браузере
 page-desc = Выполните вход страницы Baylee в вашу учётную запись.

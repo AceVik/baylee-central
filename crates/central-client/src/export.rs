@@ -1,4 +1,4 @@
-//! Exporting the account (`docs/account-deletion.md`, GDPR Art. 15 and 20):
+//! Exporting the account (`docs/accounts/account-deletion.md`, GDPR Art. 15 and 20):
 //! what Central stores about it, and the plaintext of its private objects,
 //! which only this device can decrypt.
 use super::{Error, ObjectDocument, Request, Response, Session, Transport};

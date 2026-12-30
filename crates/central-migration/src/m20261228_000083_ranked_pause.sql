@@ -1,4 +1,4 @@
--- While it stands, Central makes no new ranked match (docs/ranked.md §"While an
+-- While it stands, Central makes no new ranked match (docs/gateways/ranked.md §"While an
 -- update waits"). The installer of a new Central asks for it when matches have
 -- kept an update waiting for half an hour, and for the moment before it stops
 -- Central; it writes as the migration's login, and the runtime only reads.

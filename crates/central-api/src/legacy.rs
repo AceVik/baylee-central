@@ -1,4 +1,4 @@
-//! The legacy store's sign-in and move (`docs/native-login.md` §"Legacy
+//! The legacy store's sign-in and move (`docs/accounts/native-login.md` §"Legacy
 //! login"): the accounts of the official gateway that had not moved when
 //! Central took their sign-in over. [`LegacyPassword`] is the one wire type
 //! that carries a password to Central, on the native listener only, and only

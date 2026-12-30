@@ -22,8 +22,9 @@ development build is needed.
    throwaway authority, a server certificate naming only `127.0.0.1`, the
    pinned image (`crates/xtask/src/postgres/container.rs`) started with
    `ssl=on`, published on `127.0.0.1` only, under a label of its own.
-2. **Provisioning** as in `docs/operations.md` §"Provisioning", with fresh
-   `openssl rand -hex 32` passwords fed to `psql` on standard input.
+2. **Provisioning** as in `docs/operations.md` §"Provisioning (once, as a
+   database superuser)", with fresh `openssl rand -hex 32` passwords fed to
+   `psql` on standard input.
 3. **Central**, each document on standard input with `umask 077`:
    `central-service --generate-secrets`, `--migrate-stdin`, then
    `ops/grants.sql` as the database owner, and `--accounts-stdin` with
@@ -32,12 +33,12 @@ development build is needed.
    (`openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes
    -subj /CN=baylee.app -addext subjectAltName=DNS:baylee.app`), then
    `node e2e-real/front.ts --tls <its folder> --site 28792`, with `central-web`
-   started as in §"The new site" below.
+   started as in §"The new site (crates/central-web)" below.
 
 ## The new site (`crates/central-web`)
 
 The same Central serves the server-rendered site
-(`../../../../docs/proposals/frontend-rewrite.md`). Build it with `cargo xtask site`,
+(`../../../../docs/decisions/frontend-rewrite.md`). Build it with `cargo xtask site`,
 start `target/debug/central-web --dev target/site
 crates/central-web-server/tests/data` (it listens on `127.0.0.1:28792`), and
 put the front before it: `node e2e-real/front.ts --tls <its folder> --site
@@ -97,7 +98,7 @@ Central allows five registrations an hour and ten a day per address, and counts
 them in memory: one run of `site-chat.spec.ts` registers four, so start Central
 afresh between runs. Since 11.11.2026 it also counts sign-ins that were not
 completed with the right password (30 an hour from one address, 10 an hour at
-one account from one address; `docs/native-login.md` §"Guessing a password
+one account from one address; `docs/accounts/sign-in-limits.md` §"Guessing a password
 online"), and every local run comes from one address: a Central started afresh
 has counted none.
 

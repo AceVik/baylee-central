@@ -1,4 +1,4 @@
-//! AI players (`docs/ai-players.md`): the accounts an administrator creates
+//! AI players (`docs/play/ai-players.md`): the accounts an administrator creates
 //! as AIs, the settings for every AI, and the badge every reply naming one
 //! carries.
 use super::{AccountStore, Action, AdminSession, Error, statement};
@@ -14,7 +14,7 @@ pub(crate) mod setup;
 /// An `accounts` row, named `accounts` in its statement, that is no AI
 /// player: the condition the sessionless flows put on the account they
 /// name (sign-in, discovery, every reset), so that an AI's login name and
-/// credential answer as an unknown name's (`docs/ai-players.md` §2).
+/// credential answer as an unknown name's (`docs/play/ai-players.md` §2).
 pub(crate) const NO_AI: &str = "NOT EXISTS (SELECT 1 FROM central_identity.ai_players ai
     WHERE ai.account_id = accounts.id)";
 
@@ -59,7 +59,7 @@ pub(crate) async fn badge(
 
 /// Who plays the AI `p`'s seat in the match `m` now, as `ai_kind` and
 /// `ai_label` (each NULL for a person): the house or another model where one
-/// of them finishes the match (`docs/ai-players.md` §13), else the AI itself. A
+/// of them finishes the match (`docs/play/ai-setup.md` §13), else the AI itself. A
 /// model is named only by its label here: one that stands in no list is not.
 /// Beside [`SEAT_JOINS`].
 pub(crate) const SEAT_BADGE: &str =
@@ -167,7 +167,7 @@ async fn audit(
 
 /// Whether the account has ever been seated or holds a ticket that is not
 /// closed: after that an AI stays for the account's life and is switched off
-/// instead of removed (`docs/ai-players.md` section 1).
+/// instead of removed (`docs/play/ai-players.md` section 1).
 async fn has_played(tx: &DatabaseTransaction, account: Uuid) -> Result<bool, Error> {
     Ok(tx
         .query_one_raw(statement(
@@ -345,7 +345,7 @@ async fn named(tx: &DatabaseTransaction, account: Uuid) -> Result<bool, Error> {
 ///
 /// # Errors
 /// `Rejected` for an account that is no AI player; `Conflict` to switch one
-/// on whose decks here are none a host seats (`docs/ai-players.md` §11);
+/// on whose decks here are none a host seats (`docs/play/ai-setup.md` §11);
 /// storage failure.
 pub(crate) async fn switch(
     tx: &DatabaseTransaction,

@@ -1,5 +1,5 @@
 //! `/{lang}/account/admin/feedback-tokens`: the report tokens
-//! (`docs/reports.md` §"Report tokens"), the live ones first
+//! (`docs/operations/report-tokens.md` §"Report tokens"), the live ones first
 //! (`AdminRequest::ReportTokens`): what each may do, who made it and when,
 //! when it ends and when it was last used. An administrator makes one from a
 //! preset or from its rights (`CreateReportToken`), and revokes one after

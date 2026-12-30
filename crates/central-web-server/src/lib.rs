@@ -1,4 +1,4 @@
-//! baylee.app's web server (`docs/proposals/frontend-rewrite.md` §3): it
+//! baylee.app's web server (`docs/decisions/frontend-rewrite.md` §3): it
 //! renders every page (`central-web`), serves the built assets, writes the
 //! sitemap and reads the public data (GitHub; Central's directory, figures
 //! and donation figures). It has no database, no secret and no session:

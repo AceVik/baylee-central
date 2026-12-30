@@ -1,5 +1,5 @@
 //! A match that goes on with one host. The cases carry the names of the table in
-//! `docs/ranked-replication-assurance.md` §"Who is missing, and what happens".
+//! `docs/gateways/ranked-replication-assurance.md` §"Who is missing, and what happens".
 //! Only the fixture moves the leases, the beginning of a pause and the wait of an
 //! input; whatever follows from them traverses the runtime role.
 use super::{

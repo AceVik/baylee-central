@@ -1,4 +1,4 @@
-// baylee.app as an installable app (docs/proposals/frontend-rewrite.md §7):
+// baylee.app as an installable app (docs/decisions/frontend-rewrite.md §7):
 // registers the service worker at /sw.js through a Trusted Types policy of
 // its own that vouches for that one address, offers a new version once it
 // is waiting (never reloading over text not sent yet), and offers to

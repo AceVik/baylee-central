@@ -3,7 +3,7 @@
 // committed central-web-crypto module, PostgreSQL. Two synthetic accounts
 // register, become contacts, write both ways, reload without a password,
 // compare safety numbers, share a group and leave it. Set up as README.md
-// §"The new site" describes; never real accounts.
+// §"The new site (crates/central-web)" describes; never real accounts.
 import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 

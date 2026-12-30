@@ -1,4 +1,4 @@
-//! Experimental cryptographic integration for native clients.
+//! Cryptography shared by native clients, browser workers and Central.
 //!
 //! No HTTP, persistence, sessions or password-reset policy is provided; the
 //! one server-side password check, the legacy store's (`legacy`, behind

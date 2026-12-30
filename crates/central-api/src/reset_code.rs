@@ -1,5 +1,5 @@
 //! Reset codes: an administrator's one-use permission to set a new password
-//! (`docs/account-reset.md`). Central keeps only the digest.
+//! (`docs/accounts/account-reset.md`). Central keeps only the digest.
 use crate::Error;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use sha2::{Digest, Sha256};

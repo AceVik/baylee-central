@@ -1,4 +1,4 @@
-//! How an administrator sets AI players up (`docs/ai-players.md` §11 and
+//! How an administrator sets AI players up (`docs/play/ai-setup.md` §11 and
 //! §12): their decks, a rating set by hand, the prompt for a language model
 //! and what such a model may change in its own decks. One family under
 //! [`super::AdminRequest::Ai`]; the AI itself, its switch and its limits stay

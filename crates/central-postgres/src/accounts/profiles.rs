@@ -1,4 +1,4 @@
-//! Display names and tags (migration 000011, `docs/web-accounts.md`
+//! Display names and tags (migration 000011, `docs/accounts/web-accounts.md`
 //! §"Display name and tag"): the tag a registered account draws, the name it
 //! chooses and the name and tag the bridge carries from the official gateway.
 use super::ranked::history::{self, Reader};

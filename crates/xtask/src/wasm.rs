@@ -1,6 +1,7 @@
 //! `central-web-crypto`'s WebAssembly module and its JavaScript glue, which
 //! are committed under `crates/central-web/crypto/` so the website builds without
-//! Rust (`docs/xtask.md`, `docs/web-accounts.md` §"Browser crypto").
+//! Rust (`docs/operations/xtask.md`, `docs/accounts/browser-crypto.md` §"Browser crypto
+//! (central-web-crypto)").
 //!
 //! The glue comes from the wasm-bindgen CLI at the crate's own version,
 //! installed once with `cargo install --locked` into the target directory's
@@ -9,7 +10,7 @@
 //! Linux (glibc) only, CI's host: cargo folds the build host into every
 //! crate's `-C metadata`, which changes symbol names and with them the
 //! module's layout, so another host builds other bytes (the container recipe
-//! in `docs/xtask.md` serves every other machine). `wasm` writes the files
+//! in `docs/operations/xtask.md` serves every other machine). `wasm` writes the files
 //! and their SHA-256 sums; `wasm --check` builds into a temporary directory
 //! and requires the committed files to equal that build byte for byte.
 
@@ -56,7 +57,7 @@ const PROFILE: &str = "wasm";
 pub(crate) fn run(root: &Path, check: bool) -> Result<()> {
     if !canonical_host() {
         return Err(Fail::new(
-            "The WebAssembly module is built on x86-64 Linux only; elsewhere use the container (docs/xtask.md)",
+            "The WebAssembly module is built on x86-64 Linux only; elsewhere use the container (docs/operations/xtask.md)",
         ));
     }
     let target = target_dir(root);

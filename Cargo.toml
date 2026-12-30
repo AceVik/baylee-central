@@ -20,8 +20,8 @@ pedantic = { level = "deny", priority = -1 }
 overflow-checks = true
 strip = "debuginfo"
 
-# What `cargo xtask pgo` ships (docs/xtask.md §"Profile-guided builds"):
-# fat link-time optimisation and one codegen unit, for the website and the
+# What `cargo xtask pgo` ships (docs/operations/release.md §"Profile-guided builds
+# (pgo)"): fat link-time optimisation and one codegen unit, for the website and the
 # picture worker and central-service, all three built from a profile.
 [profile.release-pgo]
 inherits = "release"
@@ -47,7 +47,7 @@ opt-level = 3
 [profile.dev.package.ed25519-dalek]
 opt-level = 3
 
-# The picture worker's codecs (docs/profile-pictures.md) unoptimised take
+# The picture worker's codecs (docs/accounts/profile-pictures.md) unoptimised take
 # seconds per AVIF and per hostile file in the tests; optimised, the suite
 # and its mutation loops stay short. Checks stay on.
 [profile.dev.package.rav1e]
@@ -86,7 +86,7 @@ opt-level = 3
 [profile.xtask]
 inherits = "dev"
 
-# `cargo xtask wasm` (docs/xtask.md): central-web-crypto's WebAssembly module,
+# `cargo xtask wasm` (docs/operations/xtask.md): central-web-crypto's WebAssembly module,
 # one codegen unit and link-time optimisation, so the build is small and the
 # same on every machine.
 [profile.wasm]
@@ -95,7 +95,7 @@ lto = true
 codegen-units = 1
 panic = "abort"
 
-# `cargo xtask site` (docs/xtask.md): the website's islands, optimised for
+# `cargo xtask site` (docs/operations/xtask.md): the website's islands, optimised for
 # size, since every interactive page downloads them.
 [profile.islands]
 inherits = "release"

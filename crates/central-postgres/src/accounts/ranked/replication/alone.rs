@@ -1,4 +1,4 @@
-//! A match goes on with one host while the other stays away (`docs/ranked.md`
+//! A match goes on with one host while the other stays away (`docs/gateways/ranked.md`
 //! §"When one host stays away"). The open row of `ranked_alone` is the leader's
 //! right to certify by itself, in the one generation it names, and the match's
 //! record of it. Central alone writes it, under the match lock, so there is one

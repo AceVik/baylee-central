@@ -5,7 +5,7 @@ import { expect, type Page, type Route } from "@playwright/test";
 import { narrow, schemes, targets } from "./check.ts";
 
 // A stand-in for Central's report moderation (central-api `AdminRequest`'s
-// report actions, `docs/reports.md`), shared by feedback.spec.ts and
+// report actions, `docs/operations/reports.md`), shared by feedback.spec.ts and
 // feedback-report.spec.ts: answers in Central's exact shapes, refusals by
 // status only, as crates/central-postgres `reports/triage.rs` decides them
 // (a purge outside the trash or with a stale sign-in is the same 401). All

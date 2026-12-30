@@ -503,7 +503,7 @@ fb-json-keys = chiavi: { $n }
 admin-tag-save = Salva tag
 admin-registration-invite-note = Anche quando è chiusa, i nuovi account possono comunque unirsi tramite un invito personale di un amico.
 
-# Feedback tokens: the report API's credentials (docs/reports.md).
+# Feedback tokens: the report API's credentials (docs/operations/reports.md).
 rt-title = Token di feedback
 rt-lead = Con un token, uno script, una macchina di build o un agente usa l'API delle segnalazioni senza un account. Dai a ciascuno il suo token, con solo i permessi che gli servono. La cronologia di una segnalazione indica il token dietro ogni modifica.
 rt-none = Ancora nessun token.

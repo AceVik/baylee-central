@@ -1,5 +1,5 @@
 //! The Impressum's details behind a proof of work, as before (Baylee's
-//! `docs/feedback.md` §"The Impressum"): the operator's details are in no
+//! `baylee:docs/feedback.md` §"The Impressum"): the operator's details are in no
 //! file of this repository; Baylee's feedback service hands out an
 //! obfuscated blob for a solved puzzle. What changed (owner, 10.11.2026):
 //! once solved, the details are drawn as ordinary, accessible text, not

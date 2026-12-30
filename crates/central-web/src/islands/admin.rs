@@ -1,4 +1,4 @@
-//! An administrator makes a reset code (`docs/account-reset.md`, "Issuing a
+//! An administrator makes a reset code (`docs/accounts/account-reset.md`, "Issuing a
 //! reset code"), the one piece of the administration on the new site: find
 //! the account (`AdminRequest::Accounts`), open it (`AdminRequest::Account`,
 //! which alone says whether it has a recovery code), read the warning,
@@ -28,7 +28,7 @@
 //! `/{lang}/account/admin`, the feedback's (`feedback`) among them. It and
 //! everything it reaches are in the browser's build only with the `admin`
 //! feature: the administration's own module, which only these pages load
-//! (`docs/proposals/frontend-rewrite.md` §27).
+//! (`docs/decisions/website-moderation.md` §27).
 
 mod ai;
 mod assistant;

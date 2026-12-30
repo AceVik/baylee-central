@@ -45,7 +45,7 @@ plays-end = Dort abmelden
 plays-ended = Der Browser ist dort abgemeldet.
 
 # /{lang}/authorize-page: Baylee's own page sent the browser here to be signed in
-# (docs/page-sign-in.md), and the account page's word on the one page session.
+# (docs/accounts/page-sign-in.md), and the account page's word on the one page session.
 
 page-title = Im Browser spielen
 page-desc = Melde Baylees eigene Seite an deinem Konto an.

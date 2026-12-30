@@ -1,4 +1,4 @@
-//! How an administrator sets AI players up (`docs/ai-players.md` §11, §12):
+//! How an administrator sets AI players up (`docs/play/ai-setup.md` §11, §12):
 //! decks Central holds and the runner checks, one drawn evenly for each match
 //! and before its opponent is known; a rating set by hand for an AI alone;
 //! the prompt and the deck changes of a language model.
@@ -1290,7 +1290,7 @@ async fn carrying(desk: &Desk<'_>) {
 }
 
 /// A deck an administrator gave an AI starts as anybody's new deck does
-/// (`docs/ranked.md`), although its account has played another before: the
+/// (`docs/gateways/ranked.md`), although its account has played another before: the
 /// Elo the administrator chose is the AI's own and no deck's.
 async fn starting(desk: &Desk<'_>, host: &Token) {
     desk.done(AiAdmin::SetRating {

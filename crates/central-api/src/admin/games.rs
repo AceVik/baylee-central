@@ -1,10 +1,10 @@
 //! Ranked games in the administration (`docs/administration.md` §"Ranked
-//! games"): Central's own record of finished ranked matches, which an
-//! administrator reads on the browser listener, for one account or for every
-//! account in a period. A game names its two players by display name and tag
-//! (and an AI player's public badge), its format, when it ended, about how
-//! long it took, its host's origin, each player's result and Elo change, and
-//! how a match with an AI player was made.
+//! games (18 December 2026)"): Central's own record of finished ranked
+//! matches, which an administrator reads on the browser listener, for one
+//! account or for every account in a period. A game names its two players by
+//! display name and tag (and an AI player's public badge), its format, when
+//! it ended, about how long it took, its host's origin, each player's result
+//! and Elo change, and how a match with an AI player was made.
 //!
 //! No type here has a field that could carry a deck or deck list, a
 //! commitment, a start fingerprint or version hash, a replica's setup, seed
@@ -87,7 +87,7 @@ impl GameFilter {
     }
 }
 
-/// How a match with an AI player was made (`docs/ai-players.md`).
+/// How a match with an AI player was made (`docs/play/ai-players.md`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum GameArranged {

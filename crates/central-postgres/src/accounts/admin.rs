@@ -67,7 +67,7 @@ pub enum Action {
     PictureBlocked,
     /// An administrator lifted an account's upload block.
     PictureUnblocked,
-    /// An administrator created an AI player (`docs/ai-players.md`).
+    /// An administrator created an AI player (`docs/play/ai-players.md`).
     AiCreated,
     /// An administrator removed an AI player before its first match.
     AiRemoved,
@@ -1419,33 +1419,34 @@ pub struct Swept {
     /// Pairings past their five minutes, with what the client and the page
     /// left in them.
     pub pairings: u64,
-    /// Reports the retention says are over (`docs/reports.md`), their
+    /// Reports the retention says are over (`docs/operations/reports.md`), their
     /// history kept.
     pub reports: u64,
     /// E-mail addresses that waited for a code past its end
-    /// (`docs/email.md`).
+    /// (`docs/accounts/email.md`).
     pub addresses: u64,
     /// Picture reports decided more than a year ago
-    /// (`docs/profile-pictures.md`).
+    /// (`docs/accounts/profile-pictures.md`).
     pub picture_reports: u64,
     /// Donations older than [`super::DONATION_DAYS`], what was given once
     /// and what went back first added to their platform's sums
     /// (`docs/operations.md` §"Donations").
     pub donations: u64,
     /// Closed ranked queue tickets older than [`super::CLOSED_TICKET_HOURS`]
-    /// (`docs/ranked.md` §"Publication and storage").
+    /// (`docs/gateways/ranked.md` §"Publication and storage").
     pub tickets: u64,
     /// Activity counts older than [`super::ACTIVITY_MONTHS`] months
-    /// (`docs/administration.md` §"Statistics"), after today's were written.
+    /// (`docs/administration.md` §"Statistics (18 December 2026)"), after
+    /// today's were written.
     pub activity: u64,
     /// Country counts of months before the last
     /// [`central_api::admin::countries::MONTHS`] (`docs/administration.md`
-    /// §"Countries").
+    /// §"Countries (18 December 2026)").
     pub countries: u64,
-    /// Play sessions that ended (`docs/web-accounts.md` §"Signing in at a
+    /// Play sessions that ended (`docs/accounts/pairing.md` §"Signing in at a
     /// gateway from the browser"), and with them the codes past their end.
     pub plays: u64,
-    /// Sessions of Baylee's own page that ran out (`docs/page-sign-in.md`), and
+    /// Sessions of Baylee's own page that ran out (`docs/accounts/page-sign-in.md`), and
     /// with them its codes and tickets past their end.
     pub pages: u64,
 }

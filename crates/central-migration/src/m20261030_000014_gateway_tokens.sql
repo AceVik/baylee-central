@@ -1,4 +1,4 @@
--- Gateway tokens (docs/gateway-registry.md §"Gateway tokens"): the
+-- Gateway tokens (docs/gateways/gateway-registry.md §"Gateway tokens"): the
 -- credential a self-hosted gateway pastes into its admin console, minted by
 -- its owner on the website. Only the SHA-256 digest is stored. A token is
 -- scoped (sso: its players' sign-ins; listing: its directory heartbeat),

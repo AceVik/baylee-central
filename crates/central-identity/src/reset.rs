@@ -1,4 +1,4 @@
-//! Using an administrator's reset code (`docs/account-reset.md`), on either
+//! Using an administrator's reset code (`docs/accounts/account-reset.md`), on either
 //! listener without a session. The code authorizes the registration of a new
 //! password; its start spends one unit of the account's login budget, after
 //! the code is found, so nobody without it spends anything of the account's.

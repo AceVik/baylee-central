@@ -149,7 +149,7 @@ fn arch(platform: Platform) -> &'static str {
 }
 
 /// The x86-64 level a platform's build needs: v2, the one build of every
-/// x86-64 system since Baylee 0.2.6 (Baylee `docs/releasing.md`, owner
+/// x86-64 system since Baylee 0.2.6 (Baylee `baylee:docs/releasing.md`, owner
 /// 30.11.2026; v3 is gone, 02.12.2026). `None` for ARM.
 fn cpu_level(platform: Platform) -> Option<&'static str> {
     match platform {

@@ -42,7 +42,7 @@ pub struct Config {
     /// button, its section on the download page, the question in the FAQ and
     /// the structured data. Off until the operator turns it on, once a
     /// player can sign in there (docs/operations.md §"The server-rendered
-    /// website").
+    /// website (central-web)").
     #[serde(default)]
     pub browser: bool,
 }

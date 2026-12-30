@@ -103,11 +103,11 @@ struct Service {
     legacy: Option<Legacy>,
     #[serde(default)]
     push: Option<Push>,
-    /// The mailer on this host (`docs/email.md`); absent means Central
+    /// The mailer on this host (`docs/accounts/email.md`); absent means Central
     /// sends no mail.
     #[serde(default)]
     mail: Option<super::mail::Mail>,
-    /// The picture worker's socket (`docs/profile-pictures.md`,
+    /// The picture worker's socket (`docs/accounts/profile-pictures.md`,
     /// `ops/central-picture.socket`); absent means uploads are
     /// `Unavailable`, while stored pictures are still served.
     #[serde(default)]
@@ -251,7 +251,7 @@ struct Legacy {
 }
 
 /// The browser listener for `baylee.app`, a numeric loopback address behind
-/// the site's proxy (`docs/web-accounts.md`).
+/// the site's proxy (`docs/accounts/web-accounts.md`).
 #[derive(Deserialize, Zeroize)]
 #[serde(deny_unknown_fields)]
 struct Browser {
@@ -404,7 +404,7 @@ fn outside(settings: &mut Service) -> Result<Outside, ()> {
 /// The identity service with what the configuration turned on: the legacy
 /// sign-in, the notifications' public key, the mailer, the picture worker;
 /// and the assistant's desk, which offers nothing until an administrator
-/// switches it on (`docs/assistant.md` §8).
+/// switches it on (`docs/website/assistant-settings.md` §8).
 fn composed(
     identity: IdentityService,
     legacy: Option<&LegacyStore>,
@@ -818,7 +818,7 @@ struct Reranking {
 }
 
 /// Give every placed ranked record the rank the rule of the day gives it
-/// (`docs/ranked.md` §"Progress and deck edits"; once after the rule changed
+/// (`docs/gateways/ranked.md` §"Progress and deck edits"; once after the rule changed
 /// on 28.11.2026), under the migrator login. Each record the rule places
 /// elsewhere goes to standard output as one tab-separated line: track,
 /// format, season, account, Elo, games, league.division stored and under the

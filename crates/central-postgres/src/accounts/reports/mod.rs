@@ -1,4 +1,4 @@
-//! Bug and crash reports (migration 000018, `docs/reports.md`): a gateway
+//! Bug and crash reports (migration 000018, `docs/operations/reports.md`): a gateway
 //! files a report's metadata, then its gzip parts, which are stored as they
 //! came once their length and SHA-256 equal the announcement and never
 //! unpacked here; an administrator lists, reads and triages them

@@ -1,4 +1,4 @@
-// The security page (docs/security-page.md): four diagrams in steps, drawn
+// The security page (docs/security/security-page.md): four diagrams in steps, drawn
 // by the server and moved by the stylesheet alone. Each has a switch of six
 // radio buttons (play, or one of five steps) and the same steps as a list
 // beside it. What is checked here is what no Rust test can see: the page in

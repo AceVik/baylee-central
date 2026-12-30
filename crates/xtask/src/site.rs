@@ -1,4 +1,4 @@
-//! `cargo xtask site`: the website's assets (`docs/proposals/frontend-rewrite.md`
+//! `cargo xtask site`: the website's assets (`docs/decisions/frontend-rewrite.md`
 //! §3), written to `target/site/` for `central-web` to serve:
 //!
 //! - the islands' two WebAssembly modules (`central-web-islands`,
@@ -722,7 +722,7 @@ fn bootstrap(template: &str, glue_url: &str, wasm_url: &str) -> Result<String> {
 /// names the browser WebAssembly features the islands use (`bulk-memory`,
 /// `mutable-globals`, `nontrapping-fptoint`, `sign-ext`), and `simd128` off:
 /// with it browsers before Safari 16.4 cannot run the islands, for 1 % in
-/// size (docs/xtask.md, the site's assets). Kept separate from
+/// size (docs/operations/xtask.md, the site's assets). Kept separate from
 /// `central-web-crypto` so `cargo xtask wasm --check` stays byte-locked.
 fn islands_rustflags(root: &Path, home: &Path) -> OsString {
     let mut flags = wasm::remap_flags(root, home);

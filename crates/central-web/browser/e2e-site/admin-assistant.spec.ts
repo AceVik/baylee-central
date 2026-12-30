@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { ASSISTANT, PASSWORD, THEN, button, changes, open, sound, world } from "./admin-central.ts";
 
 // The assistant's page (crates/central-web/src/islands/admin/assistant/,
-// docs/assistant.md §8) in a real browser against a stand-in Central
+// docs/website/assistant-settings.md §8) in a real browser against a stand-in Central
 // (admin-central.ts): what stands now as figures, the settings as read, a
 // number typed or chosen from the powers of two, a save checked before it is
 // sent, the password once more, and a key that goes in once and is never

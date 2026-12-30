@@ -9,7 +9,7 @@ skip = ["docs/history/", "legal/"]
 generated_lines = ["// GENERATED", "# GENERATED"]
 # Where the style guide's rules about a page hold, and where not.
 described = ["docs/"]
-undescribed = ["docs/proposals/"]
+undescribed = []
 
 [[other]]
 name = "baylee"
@@ -18,19 +18,19 @@ url = "https://github.com/AceVik/baylee"
 # Files a program reads or links to: what it does changes when they move. The
 # security page of the website links the first four.
 [[read]]
-page = "docs/crypto-protocol.md"
+page = "docs/security/crypto-protocol.md"
 by = "crates/central-web/src/site/pages/security.rs"
 
 [[read]]
-page = "docs/central-chat.md"
+page = "docs/accounts/central-chat.md"
 by = "crates/central-web/src/site/pages/security.rs"
 
 [[read]]
-page = "docs/web-accounts.md"
+page = "docs/accounts/web-accounts.md"
 by = "crates/central-web/src/site/pages/security.rs"
 
 [[read]]
-page = "docs/threat-model.md"
+page = "docs/security/threat-model.md"
 by = "crates/central-web/src/site/pages/security.rs"
 
 [[read]]

@@ -1,4 +1,4 @@
-//! Open registration's proof of work (`docs/registration-abuse.md`): no
+//! Open registration's proof of work (`docs/accounts/registration-abuse.md`): no
 //! service and no tracker, only work. Central issues a random nonce and a
 //! price; for each part of the challenge the registering side finds the
 //! smallest counter whose hash starts with `difficulty` zero bits. Several

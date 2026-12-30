@@ -130,7 +130,7 @@ pub async fn read(request: AdminRequest) -> Result<AdminAnswer, Unread> {
 /// The AI players' badges by account. The administration's account rows
 /// carry none, so the pages that list or show accounts read the AI players
 /// (`AdminRequest::AiPlayers`) and mark each account that is one
-/// (`docs/ai-players.md` §6).
+/// (`docs/play/ai-matches.md` §6).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Roster(HashMap<[u8; 16], AiBadge>);
 

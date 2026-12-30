@@ -1,4 +1,4 @@
-//! Terms of use over real HTTP (`docs/terms.md`): Central's terms in force
+//! Terms of use over real HTTP (`docs/accounts/terms.md`): Central's terms in force
 //! hold a fresh account back until it accepts exactly the current text; a
 //! gateway publishes immutable versions, its players accept them, and the
 //! gateway learns per lease whether they did.

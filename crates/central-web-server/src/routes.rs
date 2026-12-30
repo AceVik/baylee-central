@@ -159,7 +159,7 @@ impl Pages {
     }
 }
 
-/// The content security policy (`docs/proposals/frontend-rewrite.md` §3):
+/// The content security policy (`docs/decisions/frontend-rewrite.md` §3):
 /// nothing from another origin, no inline script or style, WebAssembly
 /// compiled by our own scripts only, Trusted Types for every script URL.
 #[must_use]
@@ -167,7 +167,7 @@ pub fn csp(https: bool) -> String {
     policy(https, "'self'")
 }
 
-/// The signed-in account area's policy (`docs/profile-pictures.md` and
+/// The signed-in account area's policy (`docs/accounts/profile-pictures.md` and
 /// signed-in chat card previews): `blob:` pictures chosen on the person's
 /// device, and Scryfall's image host for opt-out chat card previews (no scripts,
 /// styles, or `connect-src` allowed there). Only `/<lang>/account*` sends it.
@@ -207,7 +207,7 @@ pub const PERMISSIONS: &str = "camera=(), microphone=(), geolocation=(), payment
 /// The site tells nobody where a visitor comes from. One answer is another's to follow:
 /// Baylee's own page sends the browser to `/authorize-page`, which leads on to the
 /// visitor's language, and there the consent takes a request from that page's origin alone
-/// (`docs/page-sign-in.md`). A redirect's policy counts for the way on, so this one lets
+/// (`docs/accounts/page-sign-in.md`). A redirect's policy counts for the way on, so this one lets
 /// the origin the browser came with, and no more of the address, pass.
 fn referrer_policy(path: &str) -> &'static str {
     if path == "/authorize-page" {

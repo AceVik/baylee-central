@@ -1,5 +1,5 @@
 //! The profile pictures beside the names of a public board
-//! (`docs/ranked.md` §"Pictures on the boards"). Everyone may see a
+//! (`docs/gateways/ranked.md` §"Pictures on the boards"). Everyone may see a
 //! picture; what this answers is which key belongs to a player on a board.
 use super::Id;
 use crate::picture::PictureKey;

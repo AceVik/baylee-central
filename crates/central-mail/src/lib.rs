@@ -1,5 +1,5 @@
 //! The mails Central sends and the client that hands them to the mailer
-//! (`docs/email.md`): a code that confirms an address, a reset code, a
+//! (`docs/accounts/email.md`): a code that confirms an address, a reset code, a
 //! notice to an address that was replaced or removed, and the notices to
 //! the account's confirmed address that a reset was finished, that the
 //! password was changed and that an administrator made a reset code.

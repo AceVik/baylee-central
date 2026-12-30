@@ -17,7 +17,7 @@ use sha2::{Digest, Sha256};
 /// The most accounts one import takes: the gateway's export bound.
 pub const MAX_LEGACY_ROWS: usize = 1000;
 
-/// One account of the gateway's export (Baylee `docs/central-login.md`
+/// One account of the gateway's export (Baylee `baylee:docs/central-login.md`
 /// §"Cutover"). No `Debug`: it holds a verifier.
 pub struct LegacyRow {
     /// Its immutable id at the official gateway.
@@ -112,7 +112,7 @@ impl std::fmt::Display for ImportRefusal {
 
 /// SHA-256 over the count as eight big-endian bytes, then each row in the
 /// order given (ascending `legacy_id` bytes), each field length-prefixed:
-/// the gateway's export computes the same (Baylee `docs/central-login.md`
+/// the gateway's export computes the same (Baylee `baylee:docs/central-login.md`
 /// §"Cutover").
 #[must_use]
 pub fn legacy_digest(rows: &[LegacyRow]) -> [u8; 32] {

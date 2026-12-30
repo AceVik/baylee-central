@@ -1,4 +1,4 @@
--- The legacy store (docs/native-login.md §"Legacy login"): the official
+-- The legacy store (docs/accounts/native-login.md §"Legacy login"): the official
 -- gateway's accounts that had not moved when Central took their sign-in over,
 -- each until its move closes or the deadline passes. Central verifies their
 -- old passwords here, the one place it ever sees a password, and hands their

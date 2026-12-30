@@ -1,5 +1,5 @@
 //! The native push socket, `GET /v1/ws`, over real TCP against the fixture's
-//! account listener and PostgreSQL (`docs/push-socket.md`). No approved
+//! account listener and PostgreSQL (`docs/website/push-socket.md`). No approved
 //! WebSocket client exists, so this is a small one of its own: it masks every
 //! frame, as a client must, answers pings, and reads only what RFC 6455
 //! allows a server to send.
@@ -605,7 +605,7 @@ fn refusals(http: &Http, a: &Player) {
 
 /// Four sockets an account; sixty dials a minute an address.
 /// Picture keys over the native listener with a native bearer, as the game
-/// client asks them (M6, `docs/profile-pictures.md`): answered by the
+/// client asks them (M6, `docs/accounts/profile-pictures.md`): answered by the
 /// website's rules, and no report filed here. B's picture is written as the
 /// service would store one that moves; A and B are strangers yet, so A's
 /// asking for B's tag spends one lookup.
@@ -895,7 +895,7 @@ fn status(http: &Http, home: &Browser, cookie: &Token, [a, b, c]: [&mut Player; 
     alice.close();
 }
 
-/// A shared table (`docs/push-socket.md` §"Tables"): a friend hears the table
+/// A shared table (`docs/website/push-socket.md` §"Tables"): a friend hears the table
 /// before the presence that shows the account at it, then each change of it
 /// alone; one out of its bounds is dropped and the activity heard; nothing of
 /// it reaches anybody while the account chose offline, nor a stranger, nor

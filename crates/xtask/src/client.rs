@@ -5,7 +5,7 @@
 //! the client links them and every workspace crate they reach through normal
 //! or build dependencies. Development dependencies serve only their tests.
 //! The server is built for Linux x86-64 alone (owner, 29.10.2026), so these
-//! are what Windows and macOS must keep compiling (docs/xtask.md).
+//! are what Windows and macOS must keep compiling (docs/operations/xtask.md).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;

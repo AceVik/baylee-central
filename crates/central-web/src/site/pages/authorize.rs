@@ -1,5 +1,5 @@
 //! The consent to a browser's sign-in at a gateway (`/{lang}/authorize`,
-//! `docs/web-accounts.md` §"Signing in at a gateway from the browser"): the page
+//! `docs/accounts/pairing.md` §"Signing in at a gateway from the browser"): the page
 //! around the `Authorize` island. Without script it passes nothing on and says so.
 
 use leptos::prelude::*;

@@ -1,4 +1,4 @@
-//! One place, two clients (`docs/ranked.md`): whoever queues first has it, the
+//! One place, two clients (`docs/gateways/ranked.md`): whoever queues first has it, the
 //! other is told and gets nothing of the ticket or the match, and takes it over
 //! only once the first is signed in no more.
 use super::{

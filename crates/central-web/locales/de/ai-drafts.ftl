@@ -1,5 +1,5 @@
 # The assistant drafts changes of the AI players for an administrator
-# (docs/assistant.md, "Drafts for AI players").
+# (docs/website/assistant.md, "Drafts for AI players").
 
 ai-drafts = Den Assistenten fragen
 ai-drafts-lead = Sag, was du an den KI-Spielern ändern oder über sie wissen willst. Der Assistent entwirft nur: Es ändert sich nichts, bis du einen Entwurf bestätigst.

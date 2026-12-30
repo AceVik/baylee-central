@@ -42,7 +42,7 @@ fn gateway_key(id: &[u8; 16]) -> String {
     })
 }
 
-/// The client's link that proposes `origin` (Baylee `docs/client.md`, "Links
+/// The client's link that proposes `origin` (Baylee `baylee:docs/client.md`, "Links
 /// from the website"): `baylee://gateway/add?origin=` and the origin,
 /// percent-encoded. The client drops any other spelling without a word,
 /// `baylee://gateway?origin=` among them.

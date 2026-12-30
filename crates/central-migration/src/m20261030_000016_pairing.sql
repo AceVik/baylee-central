@@ -1,8 +1,8 @@
 -- Pairing a signed-in website's master key to Baylee's client (Baylee
--- docs/proposals/deep-links.md §"Protocol specification", owner's decision of
--- 30.10.2026; docs/web-accounts.md §"Pairing").
+-- baylee:docs/proposals/deep-links.md §"Protocol specification", owner's decision of
+-- 30.10.2026; docs/accounts/pairing.md §"Pairing").
 
--- The key check (docs/crypto-protocol.md §"Derived from the master key"): one
+-- The key check (docs/security/crypto-protocol.md §"Derived from the master key"): one
 -- way from the master key, so a page proves it holds the key without Central
 -- learning it. Set at registration, by a new vault, or once within two
 -- minutes of a password proof while none is set.

@@ -1,4 +1,4 @@
-//! A browser's sign-in at a gateway over the real listeners (`docs/web-accounts.md`
+//! A browser's sign-in at a gateway over the real listeners (`docs/accounts/pairing.md`
 //! §"Signing in at a gateway from the browser"): the website's half with its cookie, the
 //! gateway's with its credential, and the token verified as the gateway verifies it. What
 //! each side may not ask, what an outsider learns from a refusal, and a Central whose

@@ -1,5 +1,5 @@
 //! A player's finished ranked games from the receipts, a bounded page at a
-//! time (`docs/web-accounts.md` §"Ranked games of a player"). A receipt is
+//! time (`docs/accounts/browser.md` §"Ranked games of a player"). A receipt is
 //! written with a confirmed result and for nothing else, so no private or
 //! casual game, no open one and no void one is here. The statement names its
 //! columns and reads none of a deck, a rank, a gateway or a game's id; the

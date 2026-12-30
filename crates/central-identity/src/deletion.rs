@@ -1,5 +1,5 @@
 //! Deleting the session's account, and exporting what Central stores about
-//! it (`docs/account-deletion.md`), on either listener and without Central's
+//! it (`docs/accounts/account-deletion.md`), on either listener and without Central's
 //! terms: a person who will not accept new terms may still leave, and may
 //! still see their data. A stolen session token alone deletes nothing: the
 //! deletion carries a fresh OPAQUE proof of the password, bound to the

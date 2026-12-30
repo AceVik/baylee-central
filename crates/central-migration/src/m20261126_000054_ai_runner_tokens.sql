@@ -1,4 +1,4 @@
--- AI runner tokens (docs/ai-players.md section 2): the credential an
+-- AI runner tokens (docs/play/ai-players.md section 2): the credential an
 -- administrator makes for a machine that runs AI players. Only the SHA-256
 -- digest is stored. A token names the AI accounts it may play, expires within
 -- 366 days and can be revoked; it trades itself for an ordinary native

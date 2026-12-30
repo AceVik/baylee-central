@@ -1,5 +1,5 @@
 //! What a job works on: a player's ask, or an administrator's words about
-//! the AI players (`docs/assistant.md` §"Drafts for AI players"). Both share
+//! the AI players (`docs/website/assistant.md` §"Drafts for AI players"). Both share
 //! the desk's budgets, its call and its log line; neither can be polled as
 //! the other.
 

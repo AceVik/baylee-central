@@ -41,15 +41,15 @@ struct Settings {
     #[serde(default)]
     browser: Option<Browser>,
     /// The legacy store's own login on the same loopback database
-    /// (`docs/native-login.md` §"Legacy login"); absent means no legacy
+    /// (`docs/accounts/native-login.md` §"Legacy login"); absent means no legacy
     /// sign-in.
     #[serde(default)]
     legacy: Option<Legacy>,
-    /// A mailer on this host (`docs/email.md`), its site a numeric loopback
+    /// A mailer on this host (`docs/accounts/email.md`), its site a numeric loopback
     /// origin; absent means no mail.
     #[serde(default)]
     mail: Option<super::mail::Mail>,
-    /// The picture worker's binary (`docs/profile-pictures.md`), an
+    /// The picture worker's binary (`docs/accounts/profile-pictures.md`), an
     /// absolute path, started as a child for each upload; absent means the
     /// `central-picture-worker` beside this program, when there is one.
     #[serde(default)]
@@ -63,7 +63,7 @@ struct Settings {
     #[serde(default)]
     picture_ffmpeg: Option<String>,
     /// The assistant answers from the player's words with a development
-    /// model and calls no provider (`docs/assistant.md` §8,
+    /// model and calls no provider (`docs/website/assistant-settings.md` §8,
     /// "Development"); absent or false calls the provider the stored
     /// settings name, which must be a public HTTPS address. The production
     /// document has no such field.
@@ -84,7 +84,7 @@ struct Settings {
     /// means off.
     #[serde(default)]
     web_play: bool,
-    /// Baylee's own page (`docs/page-sign-in.md`): its listener and its own
+    /// Baylee's own page (`docs/accounts/page-sign-in.md`): its listener and its own
     /// numeric loopback `http` origin; absent means off.
     #[serde(default)]
     page: Option<Page>,

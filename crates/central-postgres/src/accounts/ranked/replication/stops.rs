@@ -1,4 +1,4 @@
-//! For which host a match that was being played had to stop (`docs/ranked.md`
+//! For which host a match that was being played had to stop (`docs/gateways/ranked.md`
 //! §"A host that keeps the match waiting"). Being away, being late with a vote
 //! and an approval that lapsed are the same to the players: nobody can move and
 //! no clock runs. A host is forgiven twice in a match. After the third time it

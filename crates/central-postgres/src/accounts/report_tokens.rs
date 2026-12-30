@@ -1,4 +1,4 @@
-//! Report tokens (migration 000052, `docs/reports.md` §"Report tokens"): an
+//! Report tokens (migration 000052, `docs/operations/report-tokens.md` §"Report tokens"): an
 //! administrator's credential for the report routes. Only its digest is
 //! stored or read, and no token is ever deleted. Whether one is live, whose
 //! it is and which rights it holds is asked by the statement that

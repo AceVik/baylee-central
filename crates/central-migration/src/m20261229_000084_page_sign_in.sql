@@ -1,4 +1,4 @@
--- Signing in from Baylee's own page (docs/page-sign-in.md). A third kind of
+-- Signing in from Baylee's own page (docs/accounts/page-sign-in.md). A third kind of
 -- session beside the installed client's and the website's, the codes the
 -- website approves it with, one-use tickets for the sockets a page cannot
 -- authenticate with a header, and which of an account's two clients has its

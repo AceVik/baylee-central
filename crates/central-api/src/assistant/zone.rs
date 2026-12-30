@@ -1,4 +1,4 @@
-//! Help with the cards of a zone (`docs/assistant.md` §"Help with a zone's
+//! Help with the cards of a zone (`docs/website/assistant.md` §"Help with a zone's
 //! cards").
 //!
 //! A player has a library, a graveyard or another zone open in the game and

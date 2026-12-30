@@ -26,7 +26,7 @@
 //! account, never changes one's kind or profile, keeps a runner's offers and
 //! an AI's carousel search, which it never deletes, and
 //! writes a person's AI consent and how a match with an AI was made once
-//! (`docs/ai-players.md`). It stores AI runner tokens with the accounts they
+//! (`docs/play/ai-players.md`). It stores AI runner tokens with the accounts they
 //! list and never deletes one, may set only when one was revoked, by whom,
 //! and last used, and adds and prunes the record of each exchange.
 use super::{AccountStore, statement};

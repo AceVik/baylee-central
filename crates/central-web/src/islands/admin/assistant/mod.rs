@@ -1,5 +1,5 @@
 //! `/{lang}/account/admin/assistant`: the assistant's settings
-//! (`docs/assistant.md` §8). Central's assistant writes search filters,
+//! (`docs/website/assistant-settings.md` §8). Central's assistant writes search filters,
 //! sets up tables and reads decks for players in the game client; here an
 //! administrator chooses the provider (the kind of API, its address, the
 //! model, the name players see), enters its key, and sets the tiers and the

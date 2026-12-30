@@ -1,5 +1,5 @@
 //! How an administrator sets an AI player up at Central, as its runner
-//! reads it (`docs/ai-players.md` §11): its decks, the prompt for a language
+//! reads it (`docs/play/ai-setup.md` §11): its decks, the prompt for a language
 //! model and what such a model may change in its own decks; and what the
 //! runner reports back. A runner built before this never asks and plays the
 //! decks on its machine, as before.
@@ -27,7 +27,7 @@ pub const MAX_MINDS: usize = 64;
 pub const MAX_TEMPLATES_A_REPORT: usize = 8;
 /// Most ready-made decks Central keeps in one format.
 pub const MAX_TEMPLATES: usize = 256;
-/// The house levels every runner can play (`docs/house-ai.md` of Baylee);
+/// The house levels every runner can play (`baylee:docs/house-ai.md` of Baylee);
 /// the level that sees hidden cards is none of them.
 pub const HOUSE_MINDS: [&str; 5] = [
     "house:novice",

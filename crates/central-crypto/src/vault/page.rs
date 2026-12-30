@@ -1,5 +1,5 @@
 //! The wrapper of the master key that Baylee's own page keeps in the browser
-//! across a reload (`docs/page-sign-in.md` §"What the browser keeps").
+//! across a reload (`docs/accounts/page-sign-in.md` §"What the browser keeps").
 //!
 //! It is one half of two. The page seals the wrapper under a key of the
 //! browser's that scripts can use and not read; the wrapper itself opens only

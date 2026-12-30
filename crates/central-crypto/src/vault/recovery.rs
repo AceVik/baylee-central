@@ -1,5 +1,5 @@
 //! The recovery code handed out once at registration, and the second wrapper
-//! of the master key it opens (`docs/crypto-protocol.md` §"Recovery code").
+//! of the master key it opens (`docs/security/crypto-protocol.md` §"Recovery code").
 //!
 //! 20 random bytes, written as 32 symbols of Crockford's base32 in eight
 //! groups of four. Its wrapping key is HKDF-SHA-512 over those bytes; the code
