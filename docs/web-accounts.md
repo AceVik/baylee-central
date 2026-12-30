@@ -1040,8 +1040,9 @@ The privacy notice gains:
 - since migration 000087, before a client offers it: that a device can sign in with a key of
   its own, what Central keeps of it (a public key, a sealed random half, its label and
   platform, when it was added and last used) and for how long (until it is removed, the
-  password changes, or 90 days without use), and that a finger or a face never reaches
-  Central ([a device's key](device-sign-in.md#what-central-keeps))
+  password changes, or 90 days without use), that a finger or a face never reaches
+  Central, and that the totals of people who signed in count a sign-in with a device as well
+  as one with the password ([a device's key](device-sign-in.md#what-central-keeps))
 
 The CSP gains `'wasm-unsafe-eval'` in `script-src`.
 

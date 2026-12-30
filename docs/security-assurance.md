@@ -10471,3 +10471,21 @@ own words against the vectors of the client's crate. Not tried here: a real fing
 client's screens, and a restore with the table left out.
 
 These passes are by the implementing agent and are not an independent audit.
+
+**Independent review, the same day,** by another agent that had not seen the implementer's
+reasoning. It read the whole change, recomputed the fingerprint of `central-crypto` before and
+after, and asked every action that needs the password. What it changed:
+
+- The e-mail address can reset the login, so a device's session reads it and changes nothing
+  of it: a new code, the code, withdrawing and removing now need a session of the password's,
+  however old, and no mail goes out for a refused one (`proof::BY_PASSWORD`; tested in the
+  store and over the listeners, with an old password's session beside it that passes).
+- A new password and an administrator's sign-out are tried at once with two sign-ins of the
+  device, an addition and a gateway's token: no statement waits for another for ever, and no
+  device or session of one is left.
+- The documents name what a device's sign-in adds to the last sign-in Central keeps, what an
+  administrator's device may do, and what a release from before this one leaves open.
+
+Left as it is, by design: a stolen session of the last ten minutes can add a device, and
+nobody is told by mail. A notice to the confirmed address when a device is added is
+recommended.
