@@ -25,6 +25,12 @@ use std::collections::BTreeMap;
 pub enum Action {
     /// An account was given the administrator role.
     AdminGranted,
+    /// An administrator changed their own Telegram settings.
+    TelegramChanged,
+    /// A one-time code was redeemed.
+    TelegramLinked,
+    /// Telegram ended delivery.
+    TelegramRemoved,
     /// An account's administrator role was removed.
     AdminRemoved,
     /// A reset code was made for an account.
@@ -113,6 +119,9 @@ impl Action {
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
+            Self::TelegramChanged => "telegram.changed",
+            Self::TelegramLinked => "telegram.linked",
+            Self::TelegramRemoved => "telegram.removed",
             Self::AdminGranted => "account.admin_granted",
             Self::AdminRemoved => "account.admin_removed",
             Self::ResetIssued => "account.reset_issued",

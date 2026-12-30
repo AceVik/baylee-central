@@ -587,6 +587,12 @@ async fn refused_at_the_bound(store: &AccountStore, operator: &DatabaseConnectio
 /// The step waits for a session's end that holds the stream, and covers the
 /// number that end took. Returns how many streams it moved.
 async fn raced(operator: &DatabaseConnection, racing: &Token) -> u64 {
+    sql(
+        operator,
+        "UPDATE central_identity.telegram_state SET bot = 1",
+        vec![],
+    )
+    .await;
     let observer = observer().await;
     let tx = operator.begin().await.unwrap();
     sql(
@@ -653,4 +659,14 @@ async fn after_the_step(store: &AccountStore, operator: &DatabaseConnection, mov
         0
     );
     assert!(store.claim_gateway_push().await.unwrap().is_none());
+    assert_eq!(
+        count(
+            operator,
+            "SELECT count(*) AS n FROM central_identity.telegram_state WHERE bot IS NOT NULL",
+            vec![],
+        )
+        .await,
+        0,
+        "the next start forgets every link the backup brought back"
+    );
 }

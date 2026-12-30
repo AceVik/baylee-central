@@ -145,6 +145,7 @@ pub(super) async fn run(
     );
     registration_and_membership(store, [&a, &b, &c], [&ak, &bk]).await;
     invalid_sends(store, &a, &ak, &bk, at).await;
+    super::telegram::enable(store, operator, bi.account).await;
     let original = sealed(&ak, &bk, at, 2);
     let first = central_api::encode(&send(store, &a, original.clone()).await.unwrap()).unwrap();
     assert_eq!(
@@ -157,7 +158,9 @@ pub(super) async fn run(
         send(store, &a, changed).await,
         Err(Error::Conflict)
     ));
+    super::telegram::chat_due(store, operator).await;
     let got = inbox(store, &b, &bk, 0).await;
+    super::telegram::fetched(operator).await;
     assert_eq!(got.len(), 1);
     assert_eq!(got[0].sender.tag, at);
     assert_eq!(got[0].sealed.wraps.len(), 1);
@@ -166,36 +169,25 @@ pub(super) async fn run(
     assert!(!String::from_utf8_lossy(&wire).contains("private test message"));
     assert!(inbox(store, &b, &bk, got[0].seq).await.is_empty());
     assert_eq!(inbox(store, &a, &ak, 0).await.len(), 1);
-    // Two installations can replay the same durable, non-destructive history.
-    let browser = Token::generate().unwrap();
-    store
-        .issue_session(
-            &store.credential(bi).await.unwrap().unwrap(),
-            Session::Browser(&browser),
-        )
-        .await
-        .unwrap();
-    let browser_history = store
-        .social(
-            Session::Browser(&browser),
-            SocialRequest::Chat {
-                request: ChatRequest::Inbox {
-                    device: bk.device_id().into(),
-                    after: 0,
-                },
-            },
-        )
-        .await
-        .unwrap();
-    assert!(
-        matches!(browser_history, SocialResponse::Chat { response: ChatResponse::Inbox { messages, .. } } if messages.len() == 1)
-    );
+    let browser = browser_history(store, bi, &bk).await;
     let (left, right) = tokio::join!(
         send(store, &a, sealed(&ak, &bk, at, 3)),
         send(store, &b, sealed(&bk, &ak, bt, 4))
     );
     left.unwrap();
     right.unwrap();
+    assert_eq!(
+        super::admin_stats::number(
+            operator,
+            "SELECT count(*) AS n FROM central_identity.telegram_jobs WHERE event=1",
+            vec![]
+        )
+        .await,
+        1
+    );
+    assert_eq!(inbox(store, &b, &bk, 0).await.len(), 3);
+    super::telegram::fetched(operator).await;
+    super::telegram::disable(store, operator, bi.account).await;
     let got = inbox(store, &a, &ak, 0).await;
     assert_eq!(got.len(), 3);
     assert!(got.windows(2).all(|pair| pair[0].seq < pair[1].seq));
@@ -231,6 +223,34 @@ pub(super) async fn run(
     inboxes::run(store, operator, [ai, bi, ci], [&a, &b, &c], [&ak, &bk]).await;
     enrolled_tag_is_stable(store, operator, ai).await;
     new_epoch_excludes_old_devices(store, operator, ai, &a, &ak).await;
+}
+
+async fn browser_history(store: &AccountStore, bi: super::Identity, bk: &DeviceSecrets) -> Token {
+    // Two installations can replay the same durable, non-destructive history.
+    let browser = Token::generate().unwrap();
+    store
+        .issue_session(
+            &store.credential(bi).await.unwrap().unwrap(),
+            Session::Browser(&browser),
+        )
+        .await
+        .unwrap();
+    let browser_history = store
+        .social(
+            Session::Browser(&browser),
+            SocialRequest::Chat {
+                request: ChatRequest::Inbox {
+                    device: bk.device_id().into(),
+                    after: 0,
+                },
+            },
+        )
+        .await
+        .unwrap();
+    assert!(
+        matches!(browser_history, SocialResponse::Chat { response: ChatResponse::Inbox { messages, .. } } if messages.len() == 1)
+    );
+    browser
 }
 
 async fn invalid_sends(

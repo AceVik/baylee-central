@@ -864,6 +864,10 @@ fn special_route(app: &App, headers: &HeaderMap, uri: &Uri) -> Option<Response> 
             "application/xml; charset=utf-8",
             generated::sitemap(&app.config.origin, &snapshot(app)),
         )),
+        "/client-release.txt" => Some(snapshot(app).release.as_ref().map_or_else(
+            || StatusCode::NOT_FOUND.into_response(),
+            |release| text("text/plain; charset=utf-8", release.tag.clone()),
+        )),
         "/funding.json" => Some(text(
             "application/json",
             generated::funding(&app.config.origin, &snapshot(app)),

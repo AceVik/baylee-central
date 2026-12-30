@@ -111,6 +111,8 @@ struct Service {
     /// sends no mail.
     #[serde(default)]
     mail: Option<super::mail::Mail>,
+    #[serde(default)]
+    telegram: Option<super::telegram::Config>,
     /// The picture worker's socket (`docs/profile-pictures.md`,
     /// `ops/central-picture.socket`); absent means uploads are
     /// `Unavailable`, while stored pictures are still served.
@@ -556,6 +558,11 @@ async fn serve() -> Result<(), ()> {
     let mut settings: Service = parse(&bytes)?;
     drop(bytes);
     let push = settings.push.as_ref().map(Push::sender).transpose()?;
+    let telegram = settings
+        .telegram
+        .as_mut()
+        .map(super::telegram::Config::take)
+        .transpose()?;
     let outside = outside(&mut settings)?;
     let (donations, plan) = funding(&mut settings)?;
     // A signing key that does not restore stops the start here too.
@@ -615,7 +622,14 @@ async fn serve() -> Result<(), ()> {
                 .await
                 .map_err(|_| ())?;
         }
-        let (result, (), (), (), (), ()) = tokio::join!(
+        store
+            .telegram_start(
+                telegram.as_ref().map(|bot| bot.id),
+                env!("CARGO_PKG_VERSION"),
+            )
+            .await
+            .map_err(|_| ())?;
+        let (result, (), (), (), (), (), ()) = tokio::join!(
             Box::pin(listeners::accounts(
                 listeners,
                 mcp,
@@ -625,6 +639,7 @@ async fn serve() -> Result<(), ()> {
                 shutdown()
             )),
             super::push::run(store.clone(), push, stop.subscribe()),
+            super::telegram::run(store.clone(), telegram, stop.subscribe()),
             revocations,
             mail,
             funding,
@@ -662,6 +677,11 @@ fn configured(bytes: &[u8]) -> Result<(), ()> {
     if let Some(push) = &settings.push {
         push.sender()?;
     }
+    settings
+        .telegram
+        .as_mut()
+        .map(super::telegram::Config::take)
+        .transpose()?;
     outside(&mut settings)?;
     funding(&mut settings)?;
     listener_configs(&settings)?;

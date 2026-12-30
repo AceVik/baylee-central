@@ -1409,7 +1409,9 @@ goes on from there; its players present fresh tokens, which Central gives
 only to live sessions ([gateway registry](gateway-registry.md#revocations)).
 No gateway needs a restart. Streams are made for the official gateway and
 for every registered gateway that had none, since a gateway may have read
-numbers the backup never saw. 2^40 revocations at one gateway in the twelve
+numbers the backup never saw. It also makes the next start forget the
+administrators' [Telegram](telegram.md) links, since one given up after the
+backup would be back. 2^40 revocations at one gateway in the twelve
 months a backup is kept would be 35,000 a second; a stream that would pass
 2^53 - 1 refuses the whole step (8,191 restores from 0). Central's own
 sessions stay: a backup holds none (`baylee-backup` leaves `sessions`, the
@@ -3014,3 +3016,8 @@ code is made: requests for names that get no mail spend none of it. Past
 the 30 a request is dropped and the journal says so once an hour
 ("the hour's reset mails are spent"). Discovery reveals enrollment state for a supplied
 username (see [native login](native-login.md)), on both listeners.
+
+## Administrator notifications
+
+[Telegram setup, delivery and shutdown](telegram.md) covers the optional
+`telegram` object in the service document and root's separate failure channel.

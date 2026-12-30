@@ -10447,3 +10447,35 @@ tests run in Chromium in CI; once by hand they ran in Firefox 162 and WebKit 27.
 
 These passes are by the implementing agent and are not an independent audit. Another
 model looks at the change before it is merged.
+
+## Telegram notifications for administrators
+
+1. Design. The credential is part of every provider URL. Other secrets
+   include a ten-minute capability and the association between administrator
+   and chat. The trust boundaries are the browser session, a private
+   Telegram conversation or channel, verified human seats at the official
+   gateway and the external provider. The [operator guide](telegram.md)
+   records where Central lacks a read receipt, a complete play history
+   or a way to resolve an ambiguous provider acknowledgement.
+2. Implementation. The sender reuses the pinned outbound client and
+   refuses to construct a path with the log facade enabled. It accepts
+   only typed, bounded replies. The service validates destination class
+   and administrator rights. Role references cascade and changes recheck
+   the session under the administrators' locks. Claim and acknowledgement
+   transactions surround the network call. The queue reads names at send
+   time and carries no message body or report text.
+3. Adversarial checks. The loopback Bot API tests cover misleading errors,
+   wrong chat ids, a blocked bot, public and forwarding channels, a 429,
+   overlong replies and diagnostics. The store fixture covers concurrent
+   redemption, stale codes, the wrong kind of chat, role removal, a restart,
+   an expired lease, global delay, the two-minute inbox threshold, repeated
+   sessions and heartbeats, human seat verification, AI refusal and crash
+   grouping. The website source has its own hostile loopback reply test.
+4. Independent review (30.12.2026), by another model than the author. Mended,
+   each with a test: an update of an unknown shape or with a number below the
+   offset stopped the poll for good. The long poll held up Central's stop. Two
+   gateways on two versions, a way back or the website's fallback copy announced
+   versions over and over. A contact request taken back and made again was told
+   each time. Every existing account counted as a new player after setup. An
+   outdated `human` proof refused the report itself. A restored backup brought
+   back links that had been given up.

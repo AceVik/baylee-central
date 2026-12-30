@@ -1056,6 +1056,7 @@ dependencies = [
  "central-policy",
  "central-postgres",
  "central-push",
+ "central-telegram",
  "flate2",
  "serde",
  "serde_json",
@@ -1070,6 +1071,17 @@ dependencies = [
  "central-package",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "central-telegram"
+version = "0.1.0"
+dependencies = [
+ "central-outbound",
+ "log",
+ "serde",
+ "serde_json",
+ "zeroize",
 ]
 
 [[package]]
