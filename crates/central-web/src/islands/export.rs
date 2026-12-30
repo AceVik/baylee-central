@@ -91,6 +91,18 @@ pub(crate) async fn merged(file: &str) -> Result<String, Failure> {
     file.as_object_mut()
         .ok_or(Failure::Malformed)?
         .insert("presence".into(), choice.name().into());
+    match call(&wire::Request::OwnDeckCovers {}).await {
+        Ok(wire::Response::OwnDeckCovers { decks }) if decks.valid() => {
+            file.as_object_mut().ok_or(Failure::Malformed)?.insert(
+                "deck_covers".into(),
+                serde_json::to_value(decks).map_err(|_| Failure::Malformed)?,
+            );
+        }
+        // An older Central has no such dataset.
+        Err(Failure::Rejected) => {}
+        Ok(_) => return Err(Failure::Malformed),
+        Err(err) => return Err(err),
+    }
     match super::central::export_profile_details().await {
         Ok(details) => {
             let details = serde_json::to_value(details).map_err(|_| Failure::Malformed)?;

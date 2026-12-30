@@ -146,8 +146,44 @@ fn awards(http: &Http, session: &central_client::Session) {
     let shown = central_client::player_awards(http, &handle).unwrap();
     assert_eq!(shown.awards, own);
     games(http, session, &handle);
+    let list = session.own_deck_covers(http).unwrap().unwrap();
+    assert!(list.covers.is_empty());
+    let saved = session
+        .put_deck_covers(http, list.revision, &[cover()])
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        session.put_deck_covers(http, list.revision, &[]),
+        Err(Error::Conflict)
+    );
+    let export = session.own_deck_covers(http).unwrap().unwrap();
+    assert!(export.revision == saved && export.covers == [cover()]);
+    let shown = central_client::player_decks(http, &handle)
+        .unwrap()
+        .unwrap();
+    assert!(shown.covers.len() == 1 && shown.covers[0].deck.is_none());
+    assert!(
+        central_client::player_seasons(http, &handle)
+            .unwrap()
+            .unwrap()
+            .seasons
+            .is_empty()
+    );
+    assert!(http.exchange(&Request::OwnDeckCovers {}, None).is_err());
     session.show_public_page(http, false).unwrap();
+    let after = session.own_deck_covers(http).unwrap().unwrap();
+    assert!(after.covers.is_empty() && after.revision > saved);
     for unseen in [handle.as_str(), "NobodyHere#1fff"] {
+        assert!(
+            central_client::player_decks(http, unseen)
+                .unwrap()
+                .is_none()
+        );
+        assert!(
+            central_client::player_seasons(http, unseen)
+                .unwrap()
+                .is_none()
+        );
         assert_eq!(
             central_client::player_awards(http, unseen),
             Err(Error::Rejected)
@@ -253,6 +289,25 @@ fn browser_listener(
             panic!("own awards")
         };
         assert_eq!(awards.earned(), 0, "{awards:?}");
+        let list = Request::OwnDeckCovers {};
+        assert!(
+            matches!(browser.answer(&list,Some(&cookie)),Ok(Response::OwnDeckCovers { decks }) if decks.covers.is_empty())
+        );
+        assert!(browser.answer(&list, None).is_err());
+        let handle = central_api::profile::handle("TowerFixture", 7);
+        assert!(matches!(
+            browser.answer(
+                &Request::PlayerSeasons {
+                    handle: handle.clone()
+                },
+                None
+            ),
+            Ok(Response::PlayerSeasons { .. })
+        ));
+        assert!(matches!(
+            browser.answer(&Request::PlayerDecks { handle }, None),
+            Ok(Response::PlayerDecks { .. })
+        ));
         let own = Request::OwnGames { after: None };
         assert!(matches!(
             browser.answer(&own, Some(&cookie)),
@@ -337,4 +392,19 @@ fn revoke_and_delete(
             .disposition,
         Disposition::AccountGone
     );
+}
+
+fn cover() -> central_api::book::DeckCover {
+    central_api::book::DeckCover {
+        id: "0195f1d0-0102-7000-8000-0123456789ab".into(),
+        fingerprint: "a5".repeat(32),
+        cover: central_api::book::Cover {
+            name: "Test deck".into(),
+            format: central_api::ranked::Format::Standard,
+            colours: 2,
+            commanders: Vec::new(),
+            printing: None,
+            last_played: Some(12000),
+        },
+    }
 }

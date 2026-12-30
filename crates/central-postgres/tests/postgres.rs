@@ -272,7 +272,7 @@ async fn verify_migrations(operator: &sea_orm::DatabaseConnection) {
             "SELECT count(*)::bigint AS value FROM seaql_migrations"
         )
         .await,
-        85
+        86
     );
 
     history_as_sea_orm_left_it(operator).await;
@@ -405,9 +405,38 @@ async fn undo_runner_tokens(operator: &sea_orm::DatabaseConnection) {
 /// The history as sea-orm-migration 2.0.4 left it, and a database one migration
 /// behind: the runner reads the one and finishes the other.
 async fn history_as_sea_orm_left_it(operator: &sea_orm::DatabaseConnection) {
+    const DOWN: &str = "DROP TRIGGER hide_profile_covers ON central_identity.accounts;
+         DROP FUNCTION central_identity.withdraw_deck_covers();
+         DROP TABLE central_identity.deck_covers, central_identity.deck_cover_lists;
+         DELETE FROM public.seaql_migrations WHERE version='m20261230_000089_deck_covers';";
     // The history has the shape sea-orm-migration 2.0.4 gave it, so a database
     // that crate migrated is read by this runner as it was written.
     assert_seaql_table_shape(operator).await;
+    operator.execute_unprepared(DOWN).await.unwrap();
+    operator
+        .execute_unprepared(
+            "INSERT INTO central_identity.accounts(legacy_id,username_key)
+         VALUES ('before-covers','before-covers')",
+        )
+        .await
+        .unwrap();
+    central_migration::apply(operator).await.unwrap();
+    assert_eq!(
+        scalar(
+            operator,
+            "SELECT count(*) AS value FROM central_identity.accounts a
+         LEFT JOIN central_identity.deck_cover_lists l ON l.account_id=a.id
+         WHERE a.legacy_id='before-covers' AND l.revision IS NULL"
+        )
+        .await,
+        1
+    );
+    operator.execute_unprepared(DOWN).await.unwrap();
+    let deleted = operator
+        .execute_unprepared("DELETE FROM central_identity.accounts WHERE legacy_id='before-covers'")
+        .await
+        .unwrap();
+    assert_eq!(deleted.rows_affected(), 1);
     undo_telegram(operator).await;
     undo_device_sign_in(operator).await;
     undo_page_sign_in(operator).await;
@@ -575,7 +604,7 @@ async fn assert_reapplied_suffix(operator: &sea_orm::DatabaseConnection) {
             "SELECT count(*)::bigint AS value FROM public.seaql_migrations"
         )
         .await,
-        85
+        86
     );
     assert_eq!(
         scalar(

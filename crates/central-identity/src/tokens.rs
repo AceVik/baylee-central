@@ -89,6 +89,7 @@ pub const fn credential_operation(request: &Request) -> bool {
         | Request::GatewayHeartbeat { .. }
         | Request::GatewayPulse { .. }
         | Request::GatewayStatus
+        | Request::GatewayPlayers { .. }
         | Request::GatewayAdministrator { .. }
         | Request::RegisterInvalidate { .. }
         | Request::GatewayRevocations { .. }
@@ -174,9 +175,13 @@ pub const fn credential_operation(request: &Request) -> bool {
         | Request::OwnBadges
         | Request::OwnAwards {}
         | Request::OwnGames { .. }
+        | Request::OwnDeckCovers {}
+        | Request::PutDeckCovers { .. }
         | Request::PublicProfile { .. }
         | Request::PlayerAwards { .. }
         | Request::PlayerGames { .. }
+        | Request::PlayerSeasons { .. }
+        | Request::PlayerDecks { .. }
         | Request::FriendInviteInfo { .. }
         | Request::SendRecoveryBackupMail { .. }
         | Request::AccountExport

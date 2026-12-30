@@ -128,7 +128,29 @@ pub(crate) fn run(http: &Http, bridge: &Token, runtime: &Runtime, operator: &Dat
     a_copied_capability_opens_nothing(http, central);
     a_changed_token_opens_nothing(http, central);
     let (credential, heartbeat, other) = gateways(http, &session, runtime, operator);
-    a_gateway_token_is_for_that_gateway_alone(http, &session, identity);
+    http.exchange(
+        &Request::LegacyProfile {
+            legacy_id: "token-tests".into(),
+            display_name: Some("SyntheticHost".into()),
+            tag: 0x0051_2321,
+        },
+        Some(bridge.into()),
+    )
+    .unwrap();
+    session.show_public_page(http, true).unwrap();
+    let names = |key| central_client::gateway_players(http, key, &[identity.account]).unwrap();
+    assert!(names(&credential).unwrap().is_empty());
+    assert!(names(&other).unwrap().is_empty());
+    a_gateway_token_is_for_that_gateway_alone(http, &session, identity, &other);
+    assert_eq!(
+        names(&credential).unwrap()[0].handle,
+        "SyntheticHost#512321"
+    );
+    assert_eq!(names(&other).unwrap().len(), 1);
+    assert!(names(&heartbeat).is_none());
+    session.show_public_page(http, false).unwrap();
+    assert!(names(&credential).unwrap().is_empty());
+    session.show_public_page(http, true).unwrap();
     an_act_is_for_one_game_and_opens_no_session(http, &session, identity);
     an_act_is_not_for_its_own_player(http, &session, identity, runtime, operator);
     an_act_never_outlives_its_session(http, &session, identity, runtime, operator);
@@ -301,7 +323,12 @@ fn gateways(
     (one.credential, one.heartbeat, two.credential)
 }
 
-fn a_gateway_token_is_for_that_gateway_alone(http: &Http, session: &Session, identity: Identity) {
+fn a_gateway_token_is_for_that_gateway_alone(
+    http: &Http,
+    session: &Session,
+    identity: Identity,
+    other: &Token,
+) {
     let (token, expires_at) = session.gateway_token(http, ORIGIN.into(), Admit).unwrap();
     let claims = http.gateway_claims(&token, ORIGIN);
     assert_eq!(claims.iss, http.endpoint().origin());
@@ -341,6 +368,12 @@ fn a_gateway_token_is_for_that_gateway_alone(http: &Http, session: &Session, ide
     let refreshed = http.gateway_claims(&again, ORIGIN);
     assert_eq!(refreshed.sid, claims.sid);
     assert_ne!(refreshed.jti, claims.jti);
+    assert!(
+        central_client::gateway_players(http, other, &[identity.account])
+            .unwrap()
+            .unwrap()
+            .is_empty()
+    );
     let (elsewhere, _) = session.gateway_token(http, OTHER.into(), Admit).unwrap();
     assert_ne!(http.gateway_claims(&elsewhere, OTHER).sid, claims.sid);
     // Administration is asked for apart, and needs membership.
@@ -713,6 +746,14 @@ fn revocations_reach_the_gateway(
     let other_sid = http.gateway_claims(&token, OTHER).sid;
     let (token, _) = session.gateway_token(http, OFFICIAL.into(), Admit).unwrap();
     let official_sid = http.gateway_claims(&token, OFFICIAL).sid;
+    let id = http.gateway_claims(&token, OFFICIAL).account().unwrap();
+    assert_eq!(
+        central_client::gateway_players(http, bridge, &[id])
+            .unwrap()
+            .unwrap()
+            .len(),
+        1
+    );
     let (_, official_before, _) = http.revoked(bridge, OFFICIAL, u64::MAX >> 1);
     assert_eq!(
         http.revoked(credential, ORIGIN, 0).1,
@@ -722,6 +763,12 @@ fn revocations_reach_the_gateway(
 
     session.logout(http).unwrap();
 
+    assert!(
+        central_client::gateway_players(http, bridge, &[id])
+            .unwrap()
+            .unwrap()
+            .is_empty()
+    );
     // Catch-up: each gateway reads its own stream, and learns only its own `sid`.
     assert_eq!(
         http.revoked(credential, ORIGIN, 0),

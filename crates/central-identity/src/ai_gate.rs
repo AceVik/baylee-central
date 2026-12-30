@@ -120,6 +120,8 @@ impl ForAi {
             | Request::OwnBadges
             | Request::OwnAwards {}
             | Request::OwnGames { .. }
+            | Request::OwnDeckCovers {}
+            | Request::PutDeckCovers { .. }
             | Request::SendRecoveryBackupMail { .. } => Self::Refused,
             Request::CreateObject
             | Request::ReadObject { .. }
@@ -143,6 +145,7 @@ impl ForAi {
             | Request::GatewayHeartbeat { .. }
             | Request::GatewayPulse { .. }
             | Request::GatewayStatus
+            | Request::GatewayPlayers { .. }
             | Request::GatewayAdministrator { .. }
             | Request::RegisterInvalidate { .. }
             | Request::GatewayRevocations { .. }
@@ -184,6 +187,8 @@ impl ForAi {
             | Request::PublicProfile { .. }
             | Request::PlayerAwards { .. }
             | Request::PlayerGames { .. }
+            | Request::PlayerSeasons { .. }
+            | Request::PlayerDecks { .. }
             | Request::FriendInviteInfo { .. } => Self::NoSession,
         }
     }

@@ -354,6 +354,20 @@ Ko-fi's webhook (`POST /v1/kofi`) is the one route that takes a platform's word 
 
 *Check.* A private profile, a deleted account, a made-up name and a malformed one refused alike; an opponent named, then hidden, then named again as they turn their switch; an opponent without a name; the own list; a block without effect; every field of the answer searched for what it must not say; pages without a gap or a repetition, also within one day; a cursor from another player's list; impossible cursors
 
+**A private profile, a stale cover upload or a host asking about strangers**
+
+The [book](../accounts/browser.md#seasons-and-deck-covers) checks the
+public handle and reads the requested data in one snapshot. Writes take
+the profile lock. A trigger withdraws covers even when an older service
+closes the profile. A version match includes the account and format.
+Only the leaderboard identifier can leave in a public answer.
+[Recording names](../gateways/gateway-registry.md#public-names-for-a-recording)
+require the host's authority and admission or match evidence per account.
+
+*Check.* Race two writers and a withdrawal during a read. Retry across
+reopening, check deletion and owner download, search public replies for
+local keys, and try a different host, a heartbeat and an ended admission.
+
 **What the donation figures give away**
 
 `PublicFunding` holds totals only: each platform's month and supporters, and the sum of what was given once since a fixed day. No row, id or time of a donation is returned, and nothing that names a giver is ever parsed into anything, stored or logged (`central-funding`). A sum that changes when one donation came alone shows its amount, within the minute the site reads it

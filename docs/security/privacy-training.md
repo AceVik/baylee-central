@@ -13,6 +13,10 @@
 | Client-only secrets | Password, master key, recovery code | Never sent to central; documented legacy migration exception for password |
 | Private ciphertext | Decks, replays, settings, history | Account/device authorization, retention and deletion |
 | Personal metadata | Account, contact edges, devices, IP/security logs | Purpose and legal basis, restricted access and bounded retention |
+| Deck cover metadata | Name, format, colours, printing IDs, last played day, board identifier | Public only with the profile. Removed on withdrawal, making the profile private or deleting the account |
+| Private cover keys | Local UUID, ranked version and revision | Owner read and export. The revision alone survives withdrawal until account deletion |
+| Season records | Format and deck standings, peak badges | Public profile subject to its switch. Ranked boards have separate rules |
+| Recording names | Public handles for the host’s own players | Check at viewing time. Omit every other name. No recording is transferred to Central |
 | Training candidates | Full rule events, decks, decisions, RNG, hidden states | Treat as personal until anonymity is established |
 | Approved training data | Validated minimized copies | Separate storage/workers and dataset lifecycle |
 | Public information | Approved listings and explicit public shares | Separate publication decision and rights review |

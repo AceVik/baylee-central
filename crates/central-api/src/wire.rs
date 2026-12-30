@@ -1012,6 +1012,30 @@ pub enum Request {
         /// The cursor of the page before; none for the newest games.
         after: Option<crate::games::GameCursor>,
     },
+    /// Seasons with rated games, for the same handles as [`Request::PublicProfile`].
+    PlayerSeasons {
+        /// Full display name and tag.
+        handle: String,
+    },
+    /// Published covers, for the same handles as [`Request::PublicProfile`].
+    PlayerDecks {
+        /// Full display name and tag.
+        handle: String,
+    },
+    /// The session's own covers and their revision.
+    OwnDeckCovers {},
+    /// Replace the session's whole list if its revision still matches.
+    PutDeckCovers {
+        /// The revision read with [`Request::OwnDeckCovers`].
+        revision: u64,
+        /// Only covers the player chose to publish.
+        covers: Vec<crate::book::DeckCover>,
+    },
+    /// Public handles at one table, under the host's SSO or bridge credential.
+    GatewayPlayers {
+        /// One to eight distinct accounts.
+        accounts: Vec<crate::ranked::Id>,
+    },
 }
 
 /// What a reset does with the account's encrypted data.
@@ -1777,6 +1801,31 @@ pub enum Response {
         /// Public display identity and the page.
         player: crate::games::PlayerGames,
     },
+    /// Newest seasons first.
+    PlayerSeasons {
+        /// Public standings, without account ids or deck fingerprints.
+        player: crate::book::PlayerSeasons,
+    },
+    /// Published deck covers.
+    PlayerDecks {
+        /// The player's public list.
+        player: crate::book::PlayerDecks,
+    },
+    /// The owner's current list.
+    OwnDeckCovers {
+        /// Includes the revision even for an empty list.
+        decks: crate::book::DeckCovers,
+    },
+    /// A successful replacement.
+    PutDeckCovers {
+        /// The new revision.
+        revision: u64,
+    },
+    /// Only known public players at the asking gateway.
+    GatewayPlayers {
+        /// In request order, with all other accounts omitted.
+        players: Vec<crate::book::GatewayPlayer>,
+    },
 }
 
 impl Response {
@@ -1882,6 +1931,11 @@ impl Response {
             // an AI opponent whole, and one is never shown without its label.
             | Self::OwnGames { .. }
             | Self::PlayerGames { .. }
+            | Self::PlayerSeasons { .. }
+            | Self::PlayerDecks { .. }
+            | Self::OwnDeckCovers { .. }
+            | Self::PutDeckCovers { .. }
+            | Self::GatewayPlayers { .. }
             | Self::FriendInviteInfo { .. }
             | Self::ProveAgain {} => {}
         }

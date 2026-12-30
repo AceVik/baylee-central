@@ -189,6 +189,7 @@ pub(super) async fn run(
     an_ai_is_named_as_one(store, db, &me, &rival).await;
     pages(store, db, season, host, [&me, &rival], second).await;
     an_ended_session_has_none(store, db, [&me, &rival]).await;
+    names_after_signout(store, db, &me).await;
 
     for person in [&me, &rival, &third] {
         sql(
@@ -346,6 +347,44 @@ async fn pages(
     let (rest, more) = ask(store, me.sid, Some(last)).await.unwrap();
     assert_eq!((rest.len(), more), (2, false));
     assert_eq!(rest[0].game, newest_so_far);
+}
+
+// A finished game still establishes this host's connection to a public player.
+async fn names_after_signout(store: &AccountStore, db: &DatabaseConnection, me: &Person) {
+    sql(
+        db,
+        "UPDATE central_identity.accounts SET display_name='SyntheticSeat',display_name_at=now(),
+        tag=654321,public_profile=true WHERE id=$1",
+        vec![me.account.into()],
+    )
+    .await;
+    let ids = [me.account.into_bytes()];
+    let names = store
+        .gateway_players(None, &[HOST.into(), ALIAS.into()], &ids)
+        .await
+        .unwrap();
+    assert_eq!(names.len(), 1);
+    assert_eq!(names[0].account, ids[0]);
+    assert!(
+        store
+            .gateway_players(None, &["https://absent.example".into()], &ids)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    sql(
+        db,
+        "UPDATE central_identity.accounts SET public_profile=false WHERE id=$1",
+        vec![me.account.into()],
+    )
+    .await;
+    assert!(
+        store
+            .gateway_players(None, &[HOST.into()], &ids)
+            .await
+            .unwrap()
+            .is_empty()
+    );
 }
 
 /// The answer ends with the session: signed out, or run out.

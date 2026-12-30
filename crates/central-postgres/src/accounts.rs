@@ -42,6 +42,7 @@ mod notifications;
 mod objects;
 mod overview;
 pub use notifications::{PushJob, PushResult};
+mod book;
 mod page;
 mod pairing;
 mod password;

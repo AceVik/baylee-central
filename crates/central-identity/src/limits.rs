@@ -291,6 +291,8 @@ fn class(request: &Request) -> Class {
             | Request::PublicProfile { .. }
             | Request::PlayerAwards { .. }
             | Request::PlayerGames { .. }
+            | Request::PlayerSeasons { .. }
+            | Request::PlayerDecks { .. }
             | Request::WebPlayServed {}
             | Request::PageServed {}
             | Request::Challenges {
@@ -386,6 +388,8 @@ fn tells(request: &Request) -> Tells {
         | Request::OwnBadges
         | Request::OwnAwards {}
         | Request::OwnGames { .. }
+        | Request::OwnDeckCovers {}
+        | Request::PutDeckCovers { .. }
         | Request::SendRecoveryBackupMail { .. }
         | Request::TermsStatus
         | Request::Social { .. }
@@ -406,6 +410,7 @@ fn tells(request: &Request) -> Tells {
         | Request::GatewayHeartbeat { .. }
         | Request::GatewayPulse { .. }
         | Request::GatewayStatus
+        | Request::GatewayPlayers { .. }
         | Request::GatewayAdministrator { .. }
         | Request::WebPlayTarget { .. }
         | Request::PageHalf {}
@@ -816,7 +821,7 @@ impl Limits {
             request,
             Request::RankedHost {
                 request: central_api::ranked::HostRequest::Played { .. }
-            }
+            } | Request::GatewayPlayers { .. }
         );
         if history
             && self
@@ -1825,13 +1830,18 @@ mod tests {
                 })
                 .count()
         };
+        let names = Request::GatewayPlayers {
+            accounts: vec![[1; 16]],
+        };
         assert_eq!(ask(&list, now), BEARER_HISTORIES as usize);
+        assert_eq!(ask(&names, now), 0);
         assert_eq!(
             ask(&running, now),
             (BEARER_DATA - BEARER_HISTORIES) as usize
         );
         let later = now + Duration::from_secs(1);
-        assert_eq!(ask(&list, later), BEARER_HISTORIES as usize);
+        assert_eq!(ask(&names, later), BEARER_HISTORIES as usize);
+        assert_eq!(ask(&list, later), 0);
     }
 
     /// A household: six signed-in clients behind one address, each asking
@@ -2749,6 +2759,33 @@ mod tests {
             limits
                 .request(&request, None, None, now + Duration::from_secs(1))
                 .unwrap();
+        }
+    }
+
+    #[test]
+    fn both_book_reads_share_the_profile_budget_even_with_a_bearer() {
+        let now = Instant::now();
+        let mut limits = Limits::default();
+        let token = Token::generate().unwrap();
+        limits.issued(&token, now);
+        let handle = "Synthetic#0007".to_owned();
+        let profile = Request::PublicProfile {
+            handle: handle.clone(),
+        };
+        for _ in 0..GLOBAL_PER_SECOND {
+            limits.request(&profile, None, None, now).unwrap();
+        }
+        for request in [
+            Request::PlayerSeasons {
+                handle: handle.clone(),
+            },
+            Request::PlayerDecks { handle },
+        ] {
+            assert_eq!(limits.request(&request, None, None, now), Err(Error::Busy));
+            assert_eq!(
+                limits.request(&request, Some(&token), None, now),
+                Err(Error::Busy)
+            );
         }
     }
 

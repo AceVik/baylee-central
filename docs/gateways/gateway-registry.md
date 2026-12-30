@@ -477,6 +477,27 @@ answers `Rejected`.
 transaction that grants its token ([administration](../administration.md#rules)), so
 none is signed without its line. One for a registered gateway is not: its own audit has it.
 
+## Public names for a recording
+
+`GatewayPlayers { accounts }` on the native listener takes the official
+bridge credential or the registered host’s SSO credential. The scope and
+streams come from that credential. A heartbeat or listing credential
+does not suffice. It shares the finished-match request budget.
+Send one table’s one to eight distinct account UUIDs. The answer
+`GatewayPlayers { players }` lists only `{ account, handle }` pairs from
+that set, in request order. Each must have a public profile and either
+a live admission there (including browser play) or a finished Ranked
+match led by that gateway ID. The bridge can attest a live admission on its configured
+origins even before listing. A registered origin used again inherits
+no matches. Central has no durable register of ordinary open games.
+
+Call `central_client::gateway_players` for each viewing. Use a generic
+seat label for every omission, refusal, older Central or failed read.
+The gateway decides recording eligibility and supplies only the public
+view. It must restrict this use to finished Ranked and open games recorded
+since its cutoff, excluding private tables and games closed for a report.
+A handle confers no right to fetch a recording.
+
 ## Revocations
 
 Every end of a `sid` is a revocation, whichever statement ended it: the trigger on

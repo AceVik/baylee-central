@@ -692,7 +692,7 @@ test("the export's file holds the address beside the export, or the page says th
     ...["runs", "actions", "participation"].map((table) => ({ operation: "challenges", request: { action: "tower", request: { action: "export", table, after: null } } })),
     { operation: "tower_award_export", after: null },
     ...RANKED_TABLES.map((table) => ({ operation: "ranked", request: { export: { table, after: null } } })),
-    { operation: "presence" },
+    { operation: "presence" }, { operation: "own_deck_covers" },
   ]);
   expect(after.filter((body) => body.operation === "picture").map((body) => body.request?.action).sort()).toEqual(["mine", "reports"]);
   const whole = await file();

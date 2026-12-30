@@ -8,6 +8,8 @@
 
 use central_api::admin::AdminRequest;
 use central_api::awards::{Awards, PlayerAwards};
+#[cfg(target_arch = "wasm32")]
+use central_api::book::{PlayerDecks, PlayerSeasons};
 use central_api::chat::ChatRequest;
 use central_api::email;
 use central_api::games::{GameCursor, GamePage};
@@ -166,6 +168,9 @@ const fn may_refresh_after(request: &Request) -> bool {
             | Request::Discover { .. }
             | Request::PlayerAwards { .. }
             | Request::PlayerGames { .. }
+            | Request::OwnDeckCovers {}
+            | Request::PlayerSeasons { .. }
+            | Request::PlayerDecks { .. }
             | Request::FriendInviteInfo { .. }
             | Request::ResetStart { .. }
             | Request::ResetFinish { .. }
@@ -552,6 +557,32 @@ pub fn valid_username(name: &str) -> bool {
         && name.bytes().all(|b| {
             b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'_' | b'.' | b'-')
         })
+}
+
+/// Optional additions to a public page. A refusal says nothing about a session.
+#[cfg(target_arch = "wasm32")]
+pub async fn player_seasons(handle: &str) -> Result<PlayerSeasons, Failure> {
+    match call(&Request::PlayerSeasons {
+        handle: handle.into(),
+    })
+    .await?
+    {
+        Response::PlayerSeasons { player } if player.valid_for(handle) => Ok(player),
+        _ => Err(Failure::Malformed),
+    }
+}
+
+/// Published covers only, never the owner's editing copy.
+#[cfg(target_arch = "wasm32")]
+pub async fn player_decks(handle: &str) -> Result<PlayerDecks, Failure> {
+    match call(&Request::PlayerDecks {
+        handle: handle.into(),
+    })
+    .await?
+    {
+        Response::PlayerDecks { player } if player.valid_for(handle) => Ok(player),
+        _ => Err(Failure::Malformed),
+    }
 }
 
 #[cfg(test)]

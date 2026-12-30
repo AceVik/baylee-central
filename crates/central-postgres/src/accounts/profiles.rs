@@ -43,7 +43,8 @@ impl Default for Tags {
 /// Whether the profile of the account `a` is public now: the one condition
 /// under which a stranger is told who a player is, on the public page as in
 /// another player's games.
-pub(super) const PUBLIC: &str = "a.credential IS NOT NULL AND a.public_profile";
+pub(super) const PUBLIC: &str = "a.credential IS NOT NULL AND (a.public_profile OR
+    EXISTS (SELECT 1 FROM central_identity.ai_players bot WHERE bot.account_id=a.id))";
 
 /// The display name and tag columns of `row`.
 pub(super) fn columns(row: &QueryResult) -> Result<(Option<String>, Option<u32>), Error> {
@@ -470,7 +471,7 @@ impl AccountStore {
 
     /// A read of one moment: who may see a list, whom it names and its rows
     /// belong together.
-    async fn snapshot(&self) -> Result<DatabaseTransaction, Error> {
+    pub(super) async fn snapshot(&self) -> Result<DatabaseTransaction, Error> {
         self.db
             .begin_with_config(
                 Some(IsolationLevel::RepeatableRead),
@@ -492,7 +493,7 @@ struct Shown {
 
 /// The account behind `raw_handle` with its name and tag, only while its
 /// profile is public.
-async fn shown_account(
+pub(super) async fn shown_account(
     tx: &DatabaseTransaction,
     raw_handle: &str,
 ) -> Result<(Uuid, String, u32), Error> {

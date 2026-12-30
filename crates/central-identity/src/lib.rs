@@ -241,9 +241,13 @@ pub fn browser_operation(request: &Request) -> bool {
         | Request::OwnBadges
         | Request::OwnAwards {}
         | Request::OwnGames { .. }
+        | Request::OwnDeckCovers {}
+        | Request::PutDeckCovers { .. }
         | Request::PublicProfile { .. }
         | Request::PlayerAwards { .. }
         | Request::PlayerGames { .. }
+        | Request::PlayerSeasons { .. }
+        | Request::PlayerDecks { .. }
         | Request::FriendInviteInfo { .. }
         | Request::SendRecoveryBackupMail { .. }
         | Request::ChangePasswordStart { .. }
@@ -315,6 +319,7 @@ pub fn browser_operation(request: &Request) -> bool {
         | Request::GatewayTerms { .. }
         | Request::PublishGatewayTerms { .. }
         | Request::GatewayStatus
+        | Request::GatewayPlayers { .. }
         | Request::GatewayAdministrator { .. }
         | Request::LegacyLogin { .. }
         | Request::LegacyExport
@@ -413,6 +418,8 @@ fn uses_session(request: &Request) -> bool {
             | Request::OwnBadges
             | Request::OwnAwards {}
             | Request::OwnGames { .. }
+            | Request::OwnDeckCovers {}
+            | Request::PutDeckCovers { .. }
             | Request::SendRecoveryBackupMail { .. }
             | Request::ChangePasswordStart { .. }
             | Request::ChangePasswordFinish { .. }

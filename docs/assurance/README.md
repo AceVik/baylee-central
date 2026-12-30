@@ -43,7 +43,7 @@ and [replicated matches](../gateways/ranked-replication-assurance.md).
 - [The assistant and Ranked administration](2026-12-01.md)
 - [Deck titles, match records and dependencies](2026-12-02.md)
 - [Signed installers and card help](2026-12-03.md)
-- [Gateway consent, device sign-in, Telegram and the update rehearsal](2026-12-04.md)
+- [Gateway consent, device sign-in, Telegram, the update rehearsal and player profiles](2026-12-04.md)
 
 ## November 2026
 
