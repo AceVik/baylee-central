@@ -4,7 +4,8 @@
 -- One new table and one new column. No right on an older table changes, so the
 -- previous release's role check passes over this schema. That release reads a
 -- device session as one whose password was proven long ago: it is no fresh
--- sign-in there either, and it ends instead of being renewed.
+-- sign-in there either, and it ends within its thirty minutes, since that
+-- release cannot renew it.
 
 -- 1. The devices. The public half of a key the device keeps, and Central's half
 --    of what opens the master key put away on the device: 32 random bytes, sealed

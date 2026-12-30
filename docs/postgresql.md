@@ -875,9 +875,9 @@ the account's password.
   one is added, which reads that table under a short exclusive lock, under the migration
   runner's lock timeout.
 - **Earlier binaries** start and serve over it, with the old grants or the new ones. A device's
-  session is to them one whose password is old: they refuse what asks for it, and do not renew
-  it. Their password changes and resets remove devices, since the trigger is the database's.
-  Their own migration run refuses a history that names 000087.
+  session is to them one whose password is old: they refuse what asks for it, and their
+  renewal of it fails, so it ends within its thirty minutes. Their password changes and resets
+  remove devices, since the trigger is the database's. Their own migration run refuses a history that names 000087.
 - **A backup** must leave the table's rows out, as it leaves out `sessions`: a restore would
   bring back a device that was removed since
   ([operations](operations.md#a-devices-key)).

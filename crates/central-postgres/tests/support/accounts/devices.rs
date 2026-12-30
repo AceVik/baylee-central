@@ -608,6 +608,11 @@ async fn the_table_keeps_what_the_code_promises(devices: &Devices<'_>) {
             "more than twelve hours",
             "created_at = created_at - interval '11 hours 45 minutes'",
         ),
+        (
+            "the renewal of the release before, as it was written",
+            "expires_at = LEAST(clock_timestamp() + interval '30 minutes',
+                 COALESCE(proven_at, created_at) + interval '12 hours')",
+        ),
     ] {
         let refused = devices
             .operator
@@ -619,6 +624,16 @@ async fn the_table_keeps_what_the_code_promises(devices: &Devices<'_>) {
             .await;
         assert!(refused.is_err(), "{why}");
     }
+    // and its reading of a recent password, as that was written
+    let recent = count(
+        devices.operator,
+        "SELECT count(*)::bigint AS n FROM central_identity.sessions
+         WHERE account_id = $1 AND COALESCE(proven_at, created_at)
+             > clock_timestamp() - interval '30 minutes'",
+        vec![id(identity)],
+    )
+    .await;
+    assert_eq!(recent, 0, "no password was proven for it there either");
     // another account's device, for a session a password made
     let refused = devices
         .operator

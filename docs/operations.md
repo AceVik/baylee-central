@@ -1137,8 +1137,8 @@ client that does not know them never sends them.
    asks for the password once after a restore.
 
 **Going back** to a release without migration 000087 needs no step: it finds the proof of a
-device's session in 1970, so such a session proves nothing there either and ends at its next
-renewal at the latest. A client keeps its record there and asks for the
+device's session in 1970, so such a session proves nothing there either. That release cannot
+renew it, and it ends within its thirty minutes. A client keeps its record there and asks for the
 password; the device signs in again with the next release that knows it.
 
 **To end all of them at once** (as the migrator), for instance after the server's secrets
