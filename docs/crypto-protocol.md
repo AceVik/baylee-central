@@ -147,7 +147,7 @@ private key and its verifier.
 A fourth wrapper is not this repository's: the client's, for a device that signs in
 [with a key of its own](#a-devices-key). It is the one use for which the master key's own
 bytes leave this crate, lent to the client by `MasterKey::lend_to_device` and taken back by
-`from_device`; no other call gives them out.
+`from_device`; no other call gives them out, and in a browser build there is no such call.
 
 Known-answer tests pin both for two vectors computed apart from the crate
 (`tests/derived-vectors.py`: RFC 5869 over Python's standard-library HMAC,

@@ -1138,7 +1138,8 @@ client that does not know them never sends them.
 
 **Going back** to a release without migration 000087 needs no step: it finds the proof of a
 device's session in 1970, so such a session proves nothing there either and ends at its next
-renewal at the latest. Its devices are refused, and clients forget their records.
+renewal at the latest. A client keeps its record there and asks for the
+password; the device signs in again with the next release that knows it.
 
 **To end all of them at once** (as the migrator), for instance after the server's secrets
 were replaced, which the sealed halves do not survive:

@@ -743,5 +743,5 @@ the crate are as they were.
   the callers of `ed25519-dalek` stay the two that are pinned.
 
 The whole-crate SHA-256, computed by a separate implementation that reproduces `356be035…` before
-the change, is `1fe32ddd52cf61097b085a29b58431ae5c280c839f4c335a5b9cd435a8e28194`. This is
+the change, is `752f155fe1e1f4516a138cab314cd8d81ef00b38dba7c9db1d7aab2fe438551f`. This is
 the implementing agent's review, not an independent audit.

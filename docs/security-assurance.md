@@ -10425,6 +10425,11 @@ listener for the list, and the database. Invariants:
 6. Central's half opens nothing alone, and is given only with a session.
 7. The one native session stays one.
 
+One earlier promise changed with this. Since the page's sign-in no caller of `central-crypto`
+could read the master key's bytes. The installed client now can, once, to wrap them for the
+device: `MasterKey::lend_to_device` and the library's `Session::lend_master_key`. Neither
+exists in a build for WebAssembly, so for the page and the website the promise holds as it did.
+
 Safe Rust only and no new cryptography: Ed25519 and the sealing are the ones the service
 already has. The client library's tests sign with `ring`, an implementation of its own, so two
 have to agree. SQL is parameterised. Locks come in the one order (account, its sessions, its devices). Keys,

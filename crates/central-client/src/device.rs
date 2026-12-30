@@ -65,7 +65,8 @@ pub trait DeviceRecord {
 /// `Rejected` means that this record signs in no more, whatever the reason: the
 /// caller deletes it and asks for the password. The session it was given, if there
 /// was one, is ended. `Busy` and `Unavailable` say nothing about the record, and the
-/// caller keeps it.
+/// caller keeps it: `Unavailable` is also what a Central from before this feature
+/// comes to.
 pub fn sign_in(
     transport: &impl Transport,
     device: [u8; 16],
@@ -121,9 +122,15 @@ fn login(
     device: [u8; 16],
     record: &impl DeviceRecord,
 ) -> Result<Response, Error> {
-    let Response::DeviceChallenge { nonce } =
-        transport.exchange(&Request::DeviceChallenge { device }, None)?
-    else {
+    // A Central that has this feature gives every id a nonce, so a refusal here is
+    // one of a Central from before it. It says nothing about the device.
+    let challenged = transport
+        .exchange(&Request::DeviceChallenge { device }, None)
+        .map_err(|error| match error {
+            Error::Rejected => Error::Unavailable,
+            error => error,
+        })?;
+    let Response::DeviceChallenge { nonce } = challenged else {
         return Err(Error::Rejected);
     };
     let nonce: [u8; 32] = nonce.try_into().map_err(|_| Error::Rejected)?;
@@ -195,10 +202,11 @@ impl Session {
 
     /// Lend the master key to `keep`, which wraps it for this device under the
     /// device's secret and Central's half. It copies the key nowhere else and never
-    /// logs it.
+    /// logs it. Not there in a browser build, as in `central-crypto`.
     ///
     /// # Errors
     /// `Rejected` for an AI runner's session, which has none.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn lend_master_key<T>(&self, keep: impl FnOnce(&[u8; 32]) -> T) -> Result<T, Error> {
         Ok(self.master()?.lend_to_device(keep))
     }
@@ -363,6 +371,12 @@ mod tests {
                 &["challenge", "login"],
             ),
             (vec![Err(Error::Busy)], Error::Busy, &["challenge"]),
+            // a Central from before: the record stays
+            (
+                vec![Err(Error::Rejected)],
+                Error::Unavailable,
+                &["challenge"],
+            ),
             (
                 vec![Ok(nonce(1)), Err(Error::Rejected), Err(Error::Unavailable)],
                 Error::Unavailable,

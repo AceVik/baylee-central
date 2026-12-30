@@ -163,6 +163,6 @@ owner's.
    it, and it stays.
 3. *The list.* `Session::devices`, `remove_device`, `remove_devices`.
 
-A Central from before this knows none of the requests and refuses them, so after a return
-to such a release a client deletes its record at the next attempt and asks for the
-password.
+A Central from before this refuses `DeviceChallenge`, which one that has it never does. The
+library answers `Unavailable` then: the client asks for the password, keeps its record, and the
+device signs in again once Central knows it.
