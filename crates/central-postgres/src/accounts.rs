@@ -62,6 +62,7 @@ mod sessions;
 mod social;
 mod streams;
 pub use social::CHAT_SENDER_SHARE;
+pub mod telegram;
 mod terms;
 mod tokens;
 mod tower_access;

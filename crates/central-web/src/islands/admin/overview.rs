@@ -272,6 +272,7 @@ pub fn page(cx: Cx) -> impl IntoView {
                 Counts::Ready(overview) => tiles(lang, Some(&overview), reads),
             }}
             {registration_switch(lang, worker, again)}
+            {super::telegram::panel(cx)}
         </div>
     }
 }

@@ -51,6 +51,7 @@ mod reset;
 mod revocation_race;
 mod single_session;
 mod social;
+mod telegram;
 mod terms;
 mod tower_awards;
 mod web_play;
@@ -249,6 +250,7 @@ async fn administration(store: &AccountStore, operator: &DatabaseConnection, key
     admin_orders::run(store, operator, keys).await;
     admin_stats::run(store, operator, keys).await;
     admin_countries::run(store, operator, keys).await;
+    telegram::run(store, operator, keys).await;
 }
 
 pub(crate) async fn run(operator: &DatabaseConnection) {

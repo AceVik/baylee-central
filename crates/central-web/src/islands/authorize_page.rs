@@ -106,8 +106,8 @@ fn back(
 enum Kept {
     Nothing,
     Broken,
-    /// Not the one the page left with: it came by a move within this page or over another
-    /// one, or its mark is not its own.
+    /// Not the one the page left with: it came by a move within this page, or its mark is
+    /// not its own.
     Changed,
     /// The request, and the origin the browser came from with it.
     Asked(Asked, String),
@@ -127,7 +127,7 @@ fn kept_in(kept: Option<&str>, now: f64) -> Kept {
             .and_then(serde_json::Value::as_str)
             .unwrap_or_default()
     };
-    let asked = match held_in(kept, now, read) {
+    let asked = match held_in(kept, now, |asked, _, _| read(asked)) {
         Held::Asked(asked) => asked,
         Held::Nothing => return Kept::Nothing,
         Held::Broken => return Kept::Broken,

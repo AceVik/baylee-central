@@ -146,8 +146,8 @@ test("the overview counts, leads to the work, and says what waits", async ({ pag
     const box = li.getBoundingClientRect();
     return document.elementFromPoint(box.left + box.width / 2, box.top + 12)?.closest("a")?.getAttribute("href") ?? null;
   })).toBe("/en/account/admin/users");
-  // five reads (and the AI players' list), and nothing that changes
-  expect(asked(seen).map((r) => r?.action).sort()).toEqual(["assistant_settings", "legacy_accounts", "overview", "registration", "report_facets"]);
+  // six reads (and the AI players' list), and nothing that changes
+  expect(asked(seen).map((r) => r?.action).sort()).toEqual(["assistant_settings", "legacy_accounts", "overview", "registration", "report_facets", "telegram"]);
   expect(asked(seen).find((r) => r?.action === "report_facets")?.filter).toMatchObject({ statuses: ["new"] });
   await sound(page);
   await tabs(page, button(page, "Refresh"), [...(await go.all())]);

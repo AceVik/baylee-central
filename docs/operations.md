@@ -1026,12 +1026,22 @@ the website's alone, its pages would lead people to a sign-in that is not availa
    owner approves that text first.
 4. Set `"web_play": true` in `/etc/baylee-central/central.json` and restart the service
    (`systemctl restart baylee-central`). Its start says so, and `/authorize` stops saying
-   that the sign-in is not available yet.
+   that the sign-in is not available yet. `central-deploy front` then says whether what
+   stands before the website passes on what that page needs; run it also after a change
+   there. From then on `central-deploy check` asks the same, before every installation: a
+   word that is not passed on refuses it, a site that does not answer is a line in the log.
 5. Deploy the gateway's release that signs browsers in. It asks every five minutes whether
    Central does, and offers it from then on (`"web_sign_in": true` in its `/auth/config`).
    Sign in there once from a browser.
 6. Set `"browser": true` in `/etc/baylee-app/web.json` and restart the website
    (`systemctl restart baylee-app-web`): its pages offer the browser now.
+
+**`"web_play_referrer": true`** beside `web_play`, for an official gateway of 0.5.5 or
+later: its page names itself to the website, which then asks only for a browser that comes
+from there. Absent or `false`, it need not; any other value stops the service. The start
+says which it is. Set it once that gateway serves the release, and take it out before the
+gateway goes back to an earlier one and before an older binary of Central runs. Of a
+registered gateway Central knows it from the version in its heartbeat.
 
 The official gateway is a target only with its registry row, approved and enabled
 ([above](#the-official-gateway)); a registered one once an administrator approved it.
@@ -1435,7 +1445,9 @@ goes on from there; its players present fresh tokens, which Central gives
 only to live sessions ([gateway registry](gateway-registry.md#revocations)).
 No gateway needs a restart. Streams are made for the official gateway and
 for every registered gateway that had none, since a gateway may have read
-numbers the backup never saw. 2^40 revocations at one gateway in the twelve
+numbers the backup never saw. It also makes the next start forget the
+administrators' [Telegram](telegram.md) links, since one given up after the
+backup would be back. 2^40 revocations at one gateway in the twelve
 months a backup is kept would be 35,000 a second; a stream that would pass
 2^53 - 1 refuses the whole step (8,191 restores from 0). Central's own
 sessions stay: a backup holds none (`baylee-backup` leaves `sessions`, the
@@ -2705,7 +2717,9 @@ package in CI (`.github/workflows/release.yml`): `central-service`,
    newer glibc.
 3. It asks everything that can be asked while Central runs: whether the new
    installer gets here as far as its own next run has to (`central-deploy check`:
-   settings, folders, keys, database, GitHub), whether the new service takes
+   settings, folders, keys, database, GitHub and, where browsers sign in at
+   gateways, [what stands before the website](#the-browsers-sign-in-at-a-gateway)),
+   whether the new service takes
    `/etc/baylee-central/central.json` (`--check-accounts-stdin`),
    whether the grants are plain SQL and their login reaches the database, whether
    a dump has room, and whether the mailer listens. A no changes nothing.
@@ -2828,7 +2842,7 @@ by others). A line that is not understood stops the updates.
 | `AUTO_UPDATE` | `on` |
 | `MAIL_TO`, `MAILER`, `MAILER_TOKEN` | no mail, and then nothing is installed by itself; with `MAIL_TO` the mailer's address on this machine is needed, and its token is read from `/etc/baylee-central/deploy-mailer.token` |
 | `RELEASE_KEYS` | `/etc/baylee-central/release-keys` |
-| `CENTRAL_ROOT`, `UNIT`, `LISTEN` | `/opt/baylee-central`, `baylee-central`, `127.0.0.1:28790` |
+| `CENTRAL_ROOT`, `UNIT`, `LISTEN`, `BROWSER_LISTEN` | `/opt/baylee-central`, `baylee-central`, `127.0.0.1:28790`, `127.0.0.1:28791` |
 | `WEB_BIN`, `SITE_ROOT`, `WEB_UNIT`, `WEB_LISTEN` | `/opt/baylee-app/bin`, `/opt/baylee-app/site`, `baylee-app-web`, `127.0.0.1:28794` |
 | `CONFIG`, `MIGRATE_CONFIG` | `/etc/baylee-central/central.json`, `migrate.json` beside it |
 | `DB_CONTAINER`, `DB_GRANTOR`, `DB_NAME` | `baylee-postgres-1`, `central_migrator`, `baylee_central` |
@@ -3039,3 +3053,8 @@ code is made: requests for names that get no mail spend none of it. Past
 the 30 a request is dropped and the journal says so once an hour
 ("the hour's reset mails are spent"). Discovery reveals enrollment state for a supplied
 username (see [native login](native-login.md)), on both listeners.
+
+## Administrator notifications
+
+[Telegram setup, delivery and shutdown](telegram.md) covers the optional
+`telegram` object in the service document and root's separate failure channel.

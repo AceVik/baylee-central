@@ -23,7 +23,7 @@ pub(super) async fn read(
         return Err(Error::Rejected);
     }
     let rows = db.query_all_raw(statement(&format!(
-        "SELECT i.seq, i.key_wrap, m.envelope, a.tag, a.display_name, {DEVICE_COLUMNS},
+        "SELECT i.message_id, i.seq, i.key_wrap, m.envelope, a.tag, a.display_name, {DEVICE_COLUMNS},
          floor(extract(epoch FROM m.created_at) * 1000)::bigint AS at
          FROM central_identity.chat_deliveries i JOIN central_identity.chat_messages m ON m.id = i.message_id
          JOIN central_identity.accounts a ON a.id = m.sender
@@ -54,5 +54,21 @@ pub(super) async fn read(
             })
         })
         .collect::<Result<Vec<_>, Error>>()?;
+    // Only the actual page, never the look-ahead row or a caller's cursor.
+    if !messages.is_empty() {
+        let fetched = rows
+            .iter()
+            .take(PAGE_SIZE)
+            .map(|row| row.try_get::<Uuid>("", "message_id"))
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(unavailable)?;
+        db.execute_raw(statement(
+            "DELETE FROM central_identity.telegram_jobs j USING central_identity.telegram_targets t
+            WHERE j.target=t.id AND t.account_id=$1 AND j.message_id=ANY($2)",
+            vec![me.into(), fetched.into()],
+        ))
+        .await
+        .map_err(unavailable)?;
+    }
     Ok(ChatResponse::Inbox { messages, more })
 }

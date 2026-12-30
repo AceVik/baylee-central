@@ -349,6 +349,15 @@ async fn store(
     for (device, key) in recipients {
         db.query_one_raw(statement("INSERT INTO central_identity.chat_deliveries (message_id, device, key_wrap) VALUES ($1, $2, $3) RETURNING id", vec![id.into(), device.into(), key.to_vec().into()])).await.map_err(unavailable)?.ok_or(Error::Unavailable)?;
     }
+    if !conv.starts_with("grp:") {
+        db.execute_raw(statement("INSERT INTO central_identity.telegram_jobs(target,event,peer,message_id,due)
+            SELECT t.id,1,$1,$2,clock_timestamp()+interval '2 minutes' FROM central_identity.telegram_enabled t
+            WHERE t.account_id<>$1 AND t.mask & 1<>0 AND EXISTS (
+                SELECT FROM central_identity.chat_deliveries i JOIN central_identity.chat_devices d ON d.fingerprint=i.device
+                WHERE i.message_id=$2 AND d.account_id=t.account_id)
+            ON CONFLICT(target,peer) WHERE event=1 DO UPDATE SET message_id=excluded.message_id",
+            vec![me.into(),id.into()])).await.map_err(unavailable)?;
+    }
     Ok(ChatResponse::Sent {
         id: parsed.header.id,
         at: u64::try_from(at).map_err(unavailable)?,

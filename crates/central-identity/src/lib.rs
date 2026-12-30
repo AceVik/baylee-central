@@ -542,6 +542,9 @@ struct Switches {
     table_decks: bool,
     /// The browser's sign-in at a gateway (`web_play.rs`).
     web_play: bool,
+    /// The official gateway's page names itself to the website
+    /// ([`IdentityService::with_web_play_referrer`]).
+    web_play_referrer: bool,
 }
 
 impl IdentityService {

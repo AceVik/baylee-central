@@ -49,6 +49,9 @@ pub struct PlayTarget {
     pub name: String,
     /// The session's account accepted its terms in force, or it has none.
     pub terms_accepted: bool,
+    /// The version its last heartbeat named; none before its first, since what
+    /// stands there until then was typed in when it was registered.
+    pub version: Option<String>,
 }
 
 /// What a redeemed or refreshed play session gives its gateway.
@@ -302,7 +305,8 @@ impl AccountStore {
             .db
             .query_one_raw(statement(
                 &format!(
-                    "SELECT g.origin, g.name, {} AS terms_accepted
+                    "SELECT g.origin, g.name, {} AS terms_accepted,
+                         CASE WHEN g.last_seen IS NOT NULL THEN g.version END AS version
                      FROM central_identity.sessions s JOIN central_identity.accounts a
                          ON a.id = s.account_id AND a.credential_revision = s.credential_revision
                      JOIN central_identity.gateways g ON {}
@@ -325,6 +329,7 @@ impl AccountStore {
             origin: get(&row, "origin")?,
             name: get(&row, "name")?,
             terms_accepted: get(&row, "terms_accepted")?,
+            version: get(&row, "version")?,
         })
     }
 

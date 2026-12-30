@@ -4,6 +4,7 @@
 use super::{done, refused, release, whole};
 use crate::release::{Fault, Release, sql};
 use crate::world::{TRUSTED, World, by_hand, dumps, offer, running, sessions, update};
+use std::process::Command;
 
 /// The real service as another release, or what comes after it and does not
 /// start.
@@ -30,6 +31,15 @@ pub fn real(world: &World) {
     // One is what comes after its migrations, the others are the service's own:
     // the installer can find them.
     assert!(sessions("central-deploy") > before + 1);
+    // Browsers sign in at gateways here. The website of this play has no word to
+    // pass on, so that nobody outside is asked for it.
+    let check = Command::new("/opt/baylee-central/bin/central-deploy")
+        .arg("check")
+        .output()
+        .unwrap();
+    let told = String::from_utf8(check.stderr).unwrap();
+    let here = "the front is not asked: http://127.0.0.1:28794/en/authorize";
+    assert!(check.status.success() && told.contains(here), "{told}");
     sql("INSERT INTO central_identity.country_counts VALUES ('2027-01-01', 'ZZ', 'sign_in', 7)")
         .unwrap();
     let players = || one("sum(count) FROM central_identity.country_counts");
