@@ -124,7 +124,13 @@ mailer refusing the address is answered the same), the section's form asks
 for the password and signs in once more, as in the account area. Leaving
 the field empty skips all of it.
 
-### A recovery code after a sign-in
+### Signing in again
+
+The [account area](browser.md#the-account-area) lists sessions and registered
+[sign-in devices](device-sign-in.md). See [what Central keeps](device-sign-in.md#what-central-keeps)
+for the data, retention and activity counts to cover in the privacy notice.
+
+## A recovery code after a sign-in
 
 *Added 22.10.2026 (the accounts and administration design, step 2).* An
 account moved from the official gateway has no recovery code: Baylee's
@@ -155,9 +161,8 @@ safe. Such an account makes its code on the website:
 
 `SetRecovery { recovery }` stores the 73 bytes when the browser session's
 account is enrolled, has finished moving (`legacy_closed`, or registered),
-has no wrapper, and the session's password sign-in (`sessions.created_at`,
-which renewal never moves) is less than 10 minutes old, so a stolen cookie
-cannot put a wrapper on an account long after its owner signed in. The same
+has no wrapper and the [password proof](browser.md#session-cookies)
+is less than ten minutes old. The same
 bytes again are `Done` at any time; other bytes while a wrapper exists are
 `Conflict`; an unfinished move, a sign-in 10 minutes old or older, a
 malformed wrapper or no live browser session are `Rejected` (the design left

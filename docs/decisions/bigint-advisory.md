@@ -344,3 +344,15 @@ contains no change to executable code, test vectors, features or dependencies.
 The whole-crate fingerprint, including the updated text, is
 `b954576bec15b2a8640ba6b0fd41a1b2c4b97976084a94933ed65ede7ed63841`.
 The same check covers all files. See [earlier reviews](bigint-reviews.md).
+
+## Device sign-in and the documentation moves
+
+The [device review](bigint-reviews.md#a-devices-own-key) covers the code at
+`752f155fe1e1f4516a138cab314cd8d81ef00b38dba7c9db1d7aab2fe438551f`. Relative to that
+tree the changes are the package description and comments in the manifest,
+Rust sources and vector scripts, including the references in `device.rs`.
+The merged tree has the same dependencies, features, code and vectors as
+that review. A separate computation reproduced both parent fingerprints
+and gives the all-file guard in `crypto_scope/sources.rs` this SHA-256 digest:
+
+`d176013300d42300391b0a0cafbfe41a44810f71224ef587a9afcc5ad1d2006b`.

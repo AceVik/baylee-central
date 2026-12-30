@@ -3,6 +3,7 @@
 # One message a line: `id = text`. `{ $name }` is replaced when a mail is written.
 
 brand = Baylee
+
 code-label = Tu código
 code-secret = No compartas este código. Nadie de Baylee te lo pide.
 footer = Baylee nunca te pide la contraseña por correo electrónico. Recibes este correo porque esta dirección se indicó para una cuenta de Baylee.
@@ -57,6 +58,14 @@ issued-title = Un administrador generó un código de restablecimiento
 issued-body = Un administrador de Baylee generó un código de restablecimiento para la cuenta de Baylee de esta dirección. Con él se puede establecer una contraseña nueva para la cuenta.
 issued-valid = El código funciona una sola vez, durante { $hours } horas. Hasta que se use, tu contraseña funciona como antes.
 issued-not-you = Si no lo pediste, inicia sesión y cambia tu contraseña en la página de seguridad: eso anula el código. Después díselo a un administrador.
+
+# A device can sign in without the password.
+device-subject = Un nuevo dispositivo puede acceder a tu cuenta de Baylee
+device-title = Dispositivo añadido
+device-body = Ahora puedes iniciar sesión en este dispositivo sin tu contraseña de Baylee.
+device-name = Nombre del dispositivo: { $name }
+device-when = Fecha de alta: { $when }
+device-not-you = Si no has añadido este dispositivo, abre la página de seguridad de tu cuenta, selecciona «Quitar» junto a su nombre y cambia la contraseña de inmediato.
 
 # The confirmation mail's button, which opens the security page with the code filled in.
 confirm-link = Confirmar la dirección

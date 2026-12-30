@@ -1,17 +1,15 @@
 # Central administration
 
-*28.10.2026, roadmap M1 step 2a.* The server side of the accounts and
-administration design's step 5 (branch `c41/accounts-admin-design`,
-`docs/accounts-admin-proposal.md`, with the owner's answers of 22.10.2026):
-roles, the first administrator, an append-only audit with its sweep, the
-last sign-in time, and the administrator's reads and role changes. The
-pages (`/admin` in the web app) are M4; locks and bans and
-gateway approval on the website and reports are the design's later steps.
-Every piece goes through the three passes of [security
-assurance](security-assurance.md). *Since 12.11.2026 the pages are the new
-site's, under `/{lang}/account/admin/…` ([frontend
-rewrite](proposals/frontend-rewrite.md) §25); the old build's `/admin`
-pages are to go.*
+[Documentation](README.md) › Administration
+
+**What this is.** Permissions, account actions, audit records and service
+figures. **For** administrators and reviewers.
+
+**In short.** Central checks the administrator role and the session’s
+password proof. Some changes need a recent proof. Start at the website’s
+[administration pages](decisions/website-moderation.md) or see the
+[game client](#from-the-game-client-25-december-2026). Review changes with
+the [three-pass method](assurance/README.md).
 
 ## Rules
 
@@ -38,23 +36,22 @@ pages are to go.*
   changes at once as the pool has connections (four) waited for each
   other until the pool's three seconds ran out, and every other request
   of the store with them ([security
-  assurance](security-assurance.md), the section of that day).
-- **A change needs a recent password.** The browser session's password
-  sign-in (`sessions.created_at`, which renewal never moves) must be less
-  than 30 minutes old; reads need not. The page knows the sign-in time
-  from `AccountSummary` and asks for the password again, which signs in
-  anew. TOTP for administrators' changes comes with M1 step 5.
+  assurance](assurance/README.md), the section of that day).
+- **Password proof.** A device login alone grants no administrator access.
+  [Some changes](#what-asks-for-the-password-again) require proof within
+  30 minutes. The website uses `AccountSummary` to decide when to ask
+  for a new sign-in. Central checks the proof again in the store.
 - **The audit records ids, never words.** An event holds the actor (an
   administrator's account id, or the operator), the action from a closed
   list in `central-postgres` (`Action`: `account.admin_granted`,
   `account.admin_removed`, `account.reset_issued`, `account.tag_changed`,
   `account.erased` (the operator's, [account
-  deletion](account-deletion.md#the-operators-erasure-26112026)),
+  deletion](accounts/account-deletion.md#the-operators-erasure)),
   `gateway.approved`, `gateway.disabled`, `gateway.token_revoked`,
   `gateway.ranked_verified`, `gateway.ranked_revoked`,
   `account.signed_out`, `account.ranked_barred`, `account.ranked_bar_lifted`,
   `report_token.created`, `report_token.revoked`, and for AI players
-  ([AI players](ai-players.md)) `ai.created`, `ai.removed`, `ai.enabled`,
+  ([AI players](play/ai-players.md)) `ai.created`, `ai.removed`, `ai.enabled`,
   `ai.disabled`, `ai.changed`, `ai.settings_changed`,
   `ai.runner_token_created`, `ai.runner_token_revoked`, and for the
   assistant ([below](#the-assistant-2-december-2026))
@@ -78,7 +75,7 @@ pages are to go.*
   what they did, until the event is three years old, also when they delete their account
   later; and an AI player's, which is no person.
 - **An order Central signs has its line** (29.12.2026). When an administrator orders
-  something at the official gateway ([the orders](gateway-registry.md#the-orders)),
+  something at the official gateway ([the orders](gateways/gateway-registry.md#the-orders)),
   the transaction that grants the token writes `gateway.order_signed`: who, which
   gateway, which order and which value. It says that Central signed, not that the
   gateway did it; that is in the gateway's audit. Three things are left out. An order
@@ -93,15 +90,15 @@ pages are to go.*
   `audit_events`, and its startup check refuses any wider or narrower grant
   on either. Deleting events after three years is the operator's sweep. Where
   an AI player's setup names the administrator who changed it, that id goes
-  with the account and in the same sweep ([AI players](ai-players.md) §11).
+  with the account and in the same sweep ([AI players](play/ai-setup.md) §11).
 
 ## Roles
 
 An administrator appoints and removes administrators (`SetAdmin { account,
 admin }`). Nobody removes their own role, so the last administrator stays;
 only an enrolled account is appointed (a pending or unknown one is
-`Rejected`), and never an AI player's ([AI players](ai-players.md) §1).
-The same state again is `Done` and writes nothing. Two administrators
+`Rejected`), and never an AI player's ([AI players](play/ai-players.md)
+§1). The same state again is `Done` and writes nothing. Two administrators
 removing each other at once leave one: both lock the
 administrators' account rows in id order, the second sees after the lock
 that it no longer holds the role, and is refused.
@@ -110,7 +107,7 @@ that it no longer holds the role, and is refused.
 in no list `SetGatewayAdmins` writes, so `GatewayToken { purpose: admin }` for
 one of its origins is given to the holders of this role, from a native session
 whose password was proven within twelve hours, as every gateway token. What the
-token opens there is the gateway's to say (Baylee's `docs/protocol.md`
+token opens there is the gateway's to say (Baylee's `baylee:docs/protocol.md`
 §"Administration from the client"). The role reaches no registered gateway:
 those keep the list their owner wrote. Removing the role deletes the account's
 `admin` sids of the official gateway in the same transaction, which revokes
@@ -127,19 +124,21 @@ again, which makes a new `sid`.
 **One token, one act, one game** (23.12.2026). To follow a running game unseen
 or to end it, an administrator of any gateway, registered or official, gets a
 token for that act on that game (`GatewayActToken`,
-[gateway registry](gateway-registry.md#session-tokens)). The right is asked for
-at each act, in the transaction that grants it. Nobody gets one for a game of a
-ranked match they are a player of, in any state of the match, nor for any game
-while theirs has no id yet; for another ranked match of that gateway the token
-names Central's match. The website has no such request. What the gateway must
-check before it acts is in the
-[gateway registry](gateway-registry.md#session-tokens). Since 25.12.2026 an
-order that is not about following or ending a game (a ban, a card block, an
-announcement, a line to a table, taking somebody out of a waiting one) has a
-token of its own on the same terms (`GatewayOrderToken`). Since 29.12.2026 the
-list also has a gateway's maintenance, its limits and switches, its updates,
-restarts and backups ([the orders](gateway-registry.md#the-orders)); which of them need a
-password sign-in less than 30 minutes old is [below](#what-asks-for-the-password-again).
+[gateway registry](gateways/gateway-registry.md#session-tokens)). The right is
+asked for at each act, in the transaction that grants it. Nobody gets one for a
+game of a ranked match they are a player of, in any state of the match, nor for
+any game while theirs has no id yet; for another ranked match of that gateway
+the token names Central's match. The website has no such request. What the
+gateway must check before it acts is in the
+[gateway registry](gateways/gateway-registry.md#session-tokens).
+Since 25.12.2026 an order that is not about following or ending a game (a ban,
+a card block, an announcement, a line to a table, taking somebody out of a
+waiting one) has a token of its own on the same terms (`GatewayOrderToken`).
+Since 29.12.2026 the list also has a gateway's maintenance, its limits and
+switches, its updates, restarts and backups ([the
+orders](gateways/gateway-registry.md#the-orders)); which of them need a
+password sign-in less than 30 minutes old is
+[below](#what-asks-for-the-password-again).
 
 **The first administrator** is appointed by the operator:
 `central-service --appoint-admin-stdin` with `{"database": {…the migrator
@@ -151,11 +150,12 @@ in. The owner's account is the first once it has moved to Central; the
 username arrives at run time, so the repository names nobody.
 
 A second change, `ResetLogin { account }`, makes a reset code
-([account reset](account-reset.md), M1 step 2b), audited as
+([account reset](accounts/account-reset.md), M1 step 2b), audited as
 `account.reset_issued`. It is `Rejected` for an AI player, which has no
-password and is never given one ([AI players](ai-players.md) §2). The
-account's confirmed address, if it has one, is told afterwards that a code exists, not the code and not who made it
-([e-mail](email.md#notices-that-the-login-changed)).
+password and is never given one ([AI players](play/ai-players.md) §2).
+The account's confirmed address, if it has one, is told afterwards that
+a code exists, not the code and not who made it
+([e-mail](accounts/email.md#notices-that-the-login-changed)).
 
 ## Reads
 
@@ -212,12 +212,13 @@ writes its audit event in its transaction; reads do not.
 - `SetGatewayApproval { gateway, enabled }`: approve or enable again
   (`gateway.approved`), or disable (`gateway.disabled`). Approval puts the
   gateway in the public directory; its tokens sign players in without it
-  (owner, 30.10.2026; [gateway registry](gateway-registry.md) §"Gateway
-  tokens"). It stays a person's decision after checking outside Central who
-  runs the origin; the page says so in its dialog. Disabling hides the gateway from the directory
-  at once, stops its credentials and tokens (the joins that authenticate
-  them), and ends its sessions, each revoked. The official gateway's row can be disabled too, which hides it; its
-  bridge is no approval's to stop. The same state again writes nothing.
+  (owner, 30.10.2026; [gateway registry](gateways/gateway-registry.md)
+  §"Gateway tokens"). It stays a person's decision after checking outside
+  Central who runs the origin; the page says so in its dialog. Disabling hides
+  the gateway from the directory at once, stops its credentials and tokens (the
+  joins that authenticate them), and ends its sessions, each revoked. The
+  official gateway's row can be disabled too, which hides it; its bridge is no
+  approval's to stop. The same state again writes nothing.
 - `SetRankedVerification { gateway, verified }` grants or withdraws ranked
   hosting authority. On the Gateways page, select **Approved**, check the
   operator and origin, then use **Authorize ranked hosting**. A verified host
@@ -259,7 +260,7 @@ refuses any other column.
 ## Reports (31.10.2026)
 
 An administrator triages bug and crash reports with `Admin` requests on the
-browser listener ([reports](reports.md) §"Triage"): `Reports`,
+browser listener ([reports](operations/reports.md) §"Triage"): `Reports`,
 `ReportFacets`, `Report`, `ReportNeighbours`, `CrashGroups`, `ReportStats`,
 `ReportAdmins` and `ReportViews` read; `SetReport`, `ReportsBulk`,
 `TrashReport`, `RestoreReport`, `PurgeReport`, `AddReportNote`,
@@ -273,7 +274,7 @@ An assignee is an administrator's account.
 ## Report tokens (25.11.2026)
 
 An administrator makes and revokes the credentials of the report API
-([reports](reports.md) §"Report tokens") on
+([reports](operations/report-tokens.md) §"Report tokens") on
 `/{lang}/account/admin/feedback-tokens`. `ReportTokens` lists them (the live
 ones, and those revoked or expired in the last 30 days; at most 128): name,
 rights, who made it and when, its end, its last use to the minute, who
@@ -312,7 +313,8 @@ gateway_id, beta_key_id, report_id, detail jsonb ≤ 1024 bytes)`, with
 `actor_account` present exactly for an administrator, no foreign keys (an
 event outlives what it names), indexed by account and by time;
 `accounts.last_sign_in_at`, set at every password sign-in of either kind
-(and by a password change), never by renewal. Only the time, no address.
+(and by a password change, and by a [device's own key](accounts/device-sign-in.md)), never by
+renewal. Only the time, no address.
 `detail`, `beta_key_id` and `report_id` are for the design's later steps;
 nothing writes them yet. The previous binary, which the installer
 restarts when a new one fails, runs unchanged over it.
@@ -361,8 +363,8 @@ sign-in under 30 minutes old and writes `registration.closed` or
 `registration.opened` (no account, no gateway). The website shows it to
 administrators on the account overview. The closed beta's keys, which this
 section's earlier plans listed, are gone ([registration
-abuse](registration-abuse.md)); `audit_events.beta_key_id` keeps the ids
-older events name.
+abuse](accounts/registration-abuse.md)); `audit_events.beta_key_id` keeps
+the ids older events name.
 
 ## From the game client (25 December 2026)
 
@@ -435,10 +437,10 @@ session that asked, and are good for that change and once. A session is given
 20 in a minute, and 256 wait at once. The role is read when the permit is
 asked for and again by the change.
 
-Which change needs a password sign-in less than 30 minutes old is
-[below](#what-asks-for-the-password-again); its `permit` is answered `prove_again` where that is
-missing, and nothing was done. A client's session is not made
-young again: the person signs in anew, which ends the session before.
+Every administrator read, permit and change needs a password proven in this session.
+The [changes below](#what-asks-for-the-password-again) need it within 30 minutes.
+On `prove_again` nothing was done. The [client](accounts/device-sign-in.md) can
+prove the password, replace its bearer and ask again.
 
 **Versions.** The client gets the answer as plain JSON and reads the fields it
 knows; a new field breaks none that is out. A new question is a new variant. A
@@ -450,7 +452,7 @@ neither that its session ended.
 
 | `Change` | What it does | Written |
 | --- | --- | --- |
-| `sign_out { account }` | ends every session of the account: the game client's with its tokens at gateways and its MCP grants, the website's, that of [Baylee's own page](page-sign-in.md) with every code that would open one, and those a browser plays with at gateways. The password stays, and a gateway hears of it as of any ended session. An account that cannot sign in is refused; one without a session is left as it is. | `account.signed_out`, where a session ended |
+| `sign_out { account }` | ends every session of the account: the game client's with its tokens at gateways and its MCP grants, the website's, that of [Baylee's own page](accounts/page-sign-in.md) with every code that would open one, and those a browser plays with at gateways. The [devices that sign in with a key of their own](accounts/device-sign-in.md) are removed. The password stays, and a gateway hears of it as of any ended session. Central refuses an account that cannot sign in. | `account.signed_out` when a play session, session, page code or device was removed |
 | `bar_ranked { account, days, reason }` | keeps it out of ranked matches, below | `account.ranked_barred` |
 | `lift_ranked_bar { account }` | lets it in again | `account.ranked_bar_lifted`, where one stood |
 | `set_ai_daily_games { account, games }` | an AI player's games a day, up to 10,000 or without a bound, and nothing else of its settings | `ai.changed` |
@@ -462,7 +464,7 @@ A Central from before them reads none of these words and answers `Rejected`.
 
 A password sign-in less than 30 minutes old is asked for by what starts something, stays
 until somebody changes it back, ends games, or is done to another administrator. What only
-stops something, or passes by itself, asks for the right alone. One function decides
+stops something, or passes by itself, accepts a password proof of any age. One function decides
 for each kind of request, and the table says the same; on the website it is
 `AdminRequest::fresh`.
 
@@ -488,7 +490,7 @@ one that stands.
   shares while it joins, so nobody who is kept out is left searching.
 - **The player reads why.** `ranked::Request::Barred` answers them, and nobody else,
   since when, until when and the reason; the client asks when a search was refused.
-  The bar is in their [account download](ranked.md#own-data-in-the-account-download).
+  The bar is in their [account download](gateways/ranked.md#own-data-in-the-account-download).
   The reason is therefore written for the player.
 - **Kept until** its time is up (the operator's daily sweep deletes it) or it is
   lifted, or the account is deleted. The audit keeps that it was set and lifted,
@@ -506,7 +508,7 @@ days back to 35 days ahead, each published, withdrawn or prepared; and for how m
 days without a gap there is a Daily and a Weekly. It names no task and nothing of
 what one is about, because whoever administers also plays. Nothing here is changed
 from the client: a season is begun and ended by the operator ([ranked
-play](ranked.md)), a task is published by the official gateway.
+play](gateways/ranked.md)), a task is published by the official gateway.
 
 ### Who sits in a ranked game
 
@@ -525,15 +527,15 @@ and its rating in the format with its rank as the game began: the latest
 standing while the game runs, what its receipt says afterwards. While the game
 runs a player also carries its deck's title and the deck's own rating. That is
 what the two players see of each other at the table
-([ranked replication](ranked-replication-assurance.md)); the deck's cards are
-read for its version, as they are for the players, and never answered. No
-administrator of a registered gateway may ask: that a host learns no name is
-the promise made to its players, and it stands.
+([ranked replication](gateways/ranked-replication-assurance.md)); the deck's
+cards are read for its version, as they are for the players, and never
+answered. No administrator of a registered gateway may ask: that a host learns
+no name is the promise made to its players, and it stands.
 
 An administrator who follows such a game in the client also sees it dressed as
 its players do: the sleeve and the playmat each of them presented for the match
 (`advent::Request::TableLooks`, and the pictures by `AssetScope::Equipped`,
-[Advent](advent.md)), for as long as the match is played.
+[Advent](play/advent.md)), for as long as the match is played.
 
 **Off until the operator says so** (`admin_ranked_players`,
 [operations](operations.md#the-players-of-a-ranked-game-in-the-administration)).
@@ -547,27 +549,28 @@ The reads are not audited, like every other read of games.
 ## AI players (26 November 2026)
 
 An administrator creates every AI player on the website ([AI
-players](ai-players.md) §1, §5): `CreateAiPlayer { settings, tag }` makes a
-new account with no password, named as an AI may be (any display name that
-is not reserved; the `KI-` prefix is no longer required, 4 December 2026),
-a fair profile and the caps, switched off, and answers `AiPlayerCreated { account, tag }`;
-a taken tag is `Conflict`. `SetAiPlayer` changes its label, caps and
-display name, never its kind or profile (`Conflict`). `RemoveAiPlayer`
-removes one that has never been seated and holds no ticket that is not
-closed; after its first match it is `Conflict`, and the AI is switched off
-instead (`SetAiEnabled`). All three need the recent password and write
+players](play/ai-players.md) §1, `docs/play/ai-matches.md` §5):
+`CreateAiPlayer { settings, tag }` makes a new account with no password,
+named as an AI may be (any display name that is not reserved; the `KI-`
+prefix is no longer required, 4 December 2026), a fair profile and the
+caps, switched off, and answers `AiPlayerCreated { account, tag }`; a taken
+tag is `Conflict`. `SetAiPlayer` changes its label, caps and display name,
+never its kind or profile (`Conflict`). `RemoveAiPlayer` removes one that
+has never been seated and holds no ticket that is not closed; after its
+first match it is `Conflict`, and the AI is switched off instead
+(`SetAiEnabled`). All three need the recent password and write
 `ai.created`, `ai.changed` or `ai.removed` with ids and numbers only. No
 request makes a person's account an AI. `SetAdmin` and `ResetLogin` refuse
 an AI player; `SetTag` serves one.
 
 How an AI plays is the family `AdminRequest::Ai` (`central_api::admin::ai`,
-22 December 2026; [AI players](ai-players.md) §11, §12): its decks, a rating
+22 December 2026; [AI players](play/ai-setup.md) §11, §12): its decks, a rating
 set by hand, the prompt for a language model and what such a model may change
 in its decks. Every change needs the recent password and writes
 `ai.rating_set`, `ai.deck_added`, `ai.deck_changed`, `ai.deck_removed`,
 `ai.prompt_changed` or `ai.deck_rules_changed`, with ids and numbers only. The
 assistant can draft such changes (`AdminRequest::AiDrafts`,
-[the assistant](assistant.md#drafts-for-ai-players-22-december-2026)); it makes
+[the assistant](website/assistant.md#drafts-for-ai-players)); it makes
 none.
 
 **The pages** are `/{lang}/account/admin/ai` and, for one AI,
@@ -605,7 +608,7 @@ maker as the operator.
 ## The assistant (2 December 2026)
 
 The assistant's provider and limits are one row an administrator edits
-([the assistant](assistant.md) §8, migration 000059).
+([the assistant](website/assistant-settings.md) §8, migration 000059).
 `AssistantSettings` reads it: the settings, when they were last saved, and
 of the key only the host it is bound to, when it was set and whether it
 opens on this server. `SetAssistantSettings { settings, key }` saves them
@@ -759,22 +762,22 @@ formats.
 - **Durations:** per format, the median and the 90th percentile of the
   period's finished games, from the reservation to the result.
 - **Activity:** the sweep's counts (below) for each day of the period: the
-  people with a password sign-in in the 24 hours and in the 7 days before
-  that day's sweep.
+  people who signed in, with the password or a device's own key, in the 24 hours
+  and in the 7 days before that day's sweep.
 - **Retention:** for each of the last 12 weeks' new accounts (by the week
-  they were made, Monday to Sunday, UTC), how many signed in with their
-  password in each week since, and how many such accounts are left today.
+  they were made, Monday to Sunday, UTC), how many signed in
+  in each week since, and how many such accounts are left today.
 
 **The activity counts** (migration `m20261218_000069_admin_activity`).
 **Off until the operator turns them on** (the sweep run as
 `--sweep-and-count-stdin` instead of `--sweep-stdin`), which happens only
 once the privacy notice names them; until then the sweep writes no count and still deletes old
 ones, and the page says the activity is not counted yet. Central keeps only
-an account's last password sign-in (`accounts.last_sign_in_at`, which
-renewal never moves), so it cannot say
+an account's last sign-in (`accounts.last_sign_in_at`, which
+renewal never moves; a sign-in with a device's own key counts like one with the password), so it cannot say
 afterwards how many signed in on a day long past. The operator's daily sweep
 therefore writes counts into two tables of their own: `activity_days` (the
-day of the sweep; the people with a password sign-in in the 24 hours and the
+day of the sweep; the people who signed in in the 24 hours and the
 7 days before it) and `activity_weeks` (for each week accounts were made in
 the last 26, the people among them whose last sign-in falls in the sweep's
 week so far). A week's count only grows: a last sign-in only moves on, and
@@ -809,10 +812,11 @@ Under the island the server renders the client's downloads (owner,
 per system and architecture for the newest release and all of them, and
 every release in a row with its sums, open here. The counts are not
 Central's: `central-web-server` reads them with GitHub's release list
-(`docs/website-design.md`, the download page), so they show whatever the
-period, and an installed client's updates count too (downloads, not
-people). The card is `.admin-only`: like the rubrics, it shows to an
-administrator alone (`html[data-admin]`); the figures are public anyway.
+(`docs/website/website-design.md`, the download page), so they show
+whatever the period, and an installed client's updates count too
+(downloads, not people). The card is `.admin-only`: like the rubrics, it
+shows to an administrator alone (`html[data-admin]`); the figures are
+public anyway.
 
 **The privacy notice** of 2026-12-18 (approved by the owner on 18.12.2026)
 says what these counts are and how long they stay (its § 3, § 7).
@@ -874,3 +878,12 @@ of the reads and a failed read of the counts beside standing statistics.
 **The privacy notice** of 2026-12-18 (approved by the owner on 18.12.2026)
 says that the country of an address is looked up for these counts and kept
 only as a count (its § 3, § 7).
+
+## Personal Telegram settings
+
+The [optional Telegram panel](operations/telegram.md) is on the
+administrator overview. An administrator can read only their own
+settings through the website. Changes require password proof less than
+30 minutes old. The audit records
+`telegram.changed`, `telegram.linked` and `telegram.removed`. No destination
+or credential goes into the audit.

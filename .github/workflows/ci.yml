@@ -294,9 +294,15 @@ jobs:
   # The site ships the committed module, so it waits for the proof that the
   # module is what its sources build.
   site:
+    # Two machines share the browser suite, half the tests each.
+    name: site (${{ matrix.half }}/2)
     needs: [wasm]
     runs-on: ubuntu-26.04
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        half: [1, 2]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -334,5 +340,5 @@ jobs:
       - if: steps.pw-cache.outputs.cache-hit != 'true'
         run: npx playwright install --with-deps chromium
         working-directory: crates/central-web/browser
-      - run: npm run e2e:site
+      - run: npm run e2e:site -- --shard=${{ matrix.half }}/2
         working-directory: crates/central-web/browser

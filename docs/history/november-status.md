@@ -76,7 +76,7 @@ at a table ([push socket](../website/push-socket.md#status)):
 
 The privacy policy and the terms (still version 2026-11-19, unpublished) and
 the website's privacy page say what friends see. Open: the owner's look at the
-changed paragraph; the migration's production run through its own gate; the
+changed paragraph; migration through the [signed updater](../operations.md#updates-from-signed-packages); the
 Baylee client, which has yet to report and choose.
 
 ## Report tokens, 25 November 2026
@@ -106,8 +106,7 @@ The owner settled the questions the first build left open the same day
 policy's version 2026-11-26, which names a hosted AI agent's provider as a
 processor before a read token goes to one, drafted and waiting for the
 owner; the nine languages besides English and German for a speaker to
-read, which does not hold the change back; the migration's production run
-through its own gate.
+read, which does not hold the change back; migration through the [signed updater](../operations.md#updates-from-signed-packages).
 
 ## Erasure by id and the step after a restore, 26 November 2026
 

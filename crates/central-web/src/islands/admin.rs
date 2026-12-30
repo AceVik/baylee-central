@@ -40,6 +40,7 @@ mod legacy;
 mod overview;
 pub(super) mod parts;
 mod stats;
+mod telegram;
 mod tokens;
 mod user;
 mod users;

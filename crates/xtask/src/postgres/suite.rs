@@ -59,23 +59,14 @@ pub(super) fn run(
             Some("tower_access::scoped_identity"),
         );
     }
-    if scope == Scope::Page {
-        run_suite(
-            root,
-            port,
-            secrets,
-            tls,
-            "central-postgres",
-            Some("page_sign_in"),
-        )?;
-        return run_suite(
-            root,
-            port,
-            secrets,
-            tls,
-            "central-client",
-            Some("page_sign_in"),
-        );
+    // Both halves of a sign-in: the store's, and the client library's.
+    if let Some(filter) = match scope {
+        Scope::Page => Some("page_sign_in"),
+        Scope::Devices => Some("device_sign_in"),
+        _ => None,
+    } {
+        run_suite(root, port, secrets, tls, "central-postgres", Some(filter))?;
+        return run_suite(root, port, secrets, tls, "central-client", Some(filter));
     }
     let store = |filters: &[&str]| {
         filters.iter().try_for_each(|filter| {
@@ -110,7 +101,8 @@ pub(super) fn run(
     store(&STORE)?;
     client("tower_access::scoped_identity")?;
     client("tower_awards::scoped_delivery")?;
-    client("page_sign_in")
+    client("page_sign_in")?;
+    client("device_sign_in")
 }
 
 fn run_suite(

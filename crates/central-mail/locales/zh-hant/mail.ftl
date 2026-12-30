@@ -3,6 +3,7 @@
 # One message a line: `id = text`. `{ $name }` is replaced when a mail is written.
 
 brand = Baylee
+
 code-label = 你的碼
 code-secret = 請勿把這組碼告訴別人。Baylee 的任何人都不會向你索取它。
 footer = Baylee 絕不會透過電子郵件向你索取密碼。你收到這封郵件，是因為有人為一個 Baylee 帳號填寫了這個地址。
@@ -57,6 +58,14 @@ issued-title = 管理員產生了重設碼
 issued-body = Baylee 管理員為這個地址的 Baylee 帳號產生了重設碼。有了它，就可以為該帳號設定新密碼。
 issued-valid = 這組碼只能使用一次，有效期限為 { $hours } 小時。在使用之前，你的密碼照常有效。
 issued-not-you = 如果不是你要求的，請登入並在安全頁面變更你的密碼：這會讓這組碼失效。然後告訴管理員。
+
+# A device can sign in without the password.
+device-subject = 新裝置可以登入你的 Baylee 帳號了
+device-title = 已新增裝置
+device-body = 現在可以在這台裝置上登入，無須輸入 Baylee 密碼。
+device-name = 裝置名稱：{ $name }
+device-when = 新增時間：{ $when }
+device-not-you = 如果這台裝置不是你新增的，請開啟帳號安全頁面，選取裝置名稱旁的「移除」，並立即變更密碼。
 
 # The confirmation mail's button, which opens the security page with the code filled in.
 confirm-link = 確認地址

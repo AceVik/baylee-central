@@ -61,14 +61,13 @@ one.
    and only a storage failure leaves it. The session replaces the account's
    native session as a sign-in does.
 
-**The 12 hours.** `sessions.proven_at` is the password proof a session rests
-on when it is not its own creation (NULL: the creation). A paired session
-takes the browser session's, the lifetime check and renewal count from
-`COALESCE(proven_at, created_at)`, and a redeem whose proof leaves less than
-a minute gives no session. Every check of a password sign-in's age (the
-export's, recovery's, the tokens' and administration's step-ups) and the
-"signed in at" an account sees read the same, so approval preserves the age of the original proof. NULL rather than a copy of `created_at`: every
-existing insert stays valid, and the meaning is the same.
+**The 12 hours.** A paired native session inherits the browser’s password
+proof. Approval and renewal preserve its age. Redemption needs at least
+one minute left. A null `proven_at` uses the session’s creation time.
+[The proof rules](../../crates/central-postgres/src/accounts/proof.rs)
+apply the same clock to exports, recovery, tokens, administration and the
+account summary. A [device session](device-sign-in.md#what-still-asks-for-the-password)
+has no password proof. Its twelve hours start at creation.
 
 **Budgets.** `PairStart` 10 an hour and `PairStatus` 120 a minute per
 address on the browser listener; `PairApprove`, `PairCancel` and the key
@@ -188,17 +187,40 @@ minute. What the store says of the **credential** counts for or against it. What
 of the code, the verifier or the `sid` that came with it does not: anyone can post a
 made-up code at a gateway's page.
 
-**The page** (`/{lang}/authorize`, `crates/central-web/src/islands/authorize.rs`).
-`boot.js`, the first script of the page, takes the fragment out of the address
-before anything else runs and keeps it for this tab, ten minutes at most. Exactly
-the three fields, each once and well-formed, are a request; anything else is an
-error page without a way on. What the page shows and where it leads come from
-Central's answers: the title names the address, never the name a gateway gave
-itself, and the browser leaves only for the origin `WebPlayTarget` named with
-`/play/` behind it, with `location.replace`. A gateway's terms are drawn without
-links. Continue ignores presses for the first 600 ms after the page appears,
-becomes visible or gets the focus. The site's headers forbid framing and send no
-referrer.
+### Which request the gateway consent page accepts
+
+Open `/authorize` from the gateway page. The website serves it directly
+in the visitor’s language with `no-store`. [The first script](../../crates/central-web/ts/boot.ts)
+sets the language in the address, removes the fragment and keeps the
+request in this tab for at most ten minutes. It must contain exactly
+`gateway`, `challenge` and `state`, once each.
+
+- A new navigation replaces the old request. When the browser supplies
+  a readable `PerformanceNavigationTiming` entry, the fragment must be
+  the one that opened the page. A changed fragment within the page
+  cannot supply a new request.
+- For a gateway under the website’s domain the page checks the browser’s
+  site indication when present. The server passes a fixed `Sec-Fetch-Site`
+  value in `Server-Timing`. The service worker leaves this page to the
+  network. The expected value is `same-site`. The compatibility window
+  for an older worker uses `OLD_WORKER_UNTIL`. Gateways elsewhere skip
+  this site check.
+- When `WebPlayTarget.referrer` is true, the referring origin must match
+  the gateway. The gateway link uses `referrerpolicy="origin"`. For the
+  official gateway the [operator](../operations.md#the-browsers-sign-in-at-a-gateway)
+  sets `web_play_referrer`. For others Central uses the last heartbeat
+  version, from 0.5.5 including prereleases. Central omits a false flag.
+  An extension that hides the required origin can prevent sign-in.
+- [Continue](../../crates/central-web/src/islands/authorize.rs) rechecks
+  that the tab still holds the request shown. The title uses Central’s
+  origin for the gateway. The page renders terms without links and uses
+  `location.replace` only for that origin followed by `/play/`. The page
+  disallows framing, sends no referrer and ignores presses for 600 ms
+  after display, visibility or focus changes.
+
+A copied link cannot supply the requesting tab’s state and verifier.
+The installed client uses [pairing](#pairing). For the proxy checks see
+[the review](../assurance/2026-12-04.md#gateway-consent).
 
 ## Signing in Baylee's own page
 
@@ -211,8 +233,8 @@ key, so the page asks for the password every time, also of somebody signed in al
 - `ts/boot.ts` takes the request out of the address before anything else runs and keeps it
   for this tab, under a name of its own beside a gateway's request, with the origin the
   browser came from and the mark in the query. A request is exactly `key`, `challenge` and
-  `state`; it lasts ten minutes. One that arrives by a move within the page, or while the
-  tab holds another, is kept only as the note that it came.
+  `state`. It lasts ten minutes. A new navigation replaces the last request.
+  The script marks a request sent within the open page as changed.
 - The island asks nothing for a request that did not come straight from the page, or whose
   mark is not its own: it says that the request was changed and leads back to the page
   ([why](page-sign-in.md#the-request-is-the-pages)). The redirect from

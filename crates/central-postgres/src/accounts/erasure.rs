@@ -119,6 +119,9 @@ pub async fn administrators(db: &DatabaseConnection) -> Result<u64, Error> {
 /// row yet, the official one or a registered one, gets one, since it may have
 /// read numbers the backup never saw.
 ///
+/// The administrators' Telegram links are forgotten: one given up since the
+/// backup must not come back (`docs/operations/telegram.md`).
+///
 /// Central's own sessions stay: a backup holds none, and ending them would
 /// turn a mistaken run into a password for everyone instead of a fresh token.
 ///
@@ -172,6 +175,18 @@ pub async fn step_revocations(db: &DatabaseConnection, official: &str) -> Result
     if Ok(moved) != u64::try_from(streams.len()) {
         return Err(Error::Unavailable);
     }
+    // Links given up since the backup are back too, and so are notices already
+    // sent. Without a bot the next start forgets both (`telegram_start`). A
+    // backup from before them has no such table.
+    tx.execute_unprepared(
+        "DO $$ BEGIN
+             IF pg_catalog.to_regclass('central_identity.telegram_state') IS NOT NULL THEN
+                 UPDATE central_identity.telegram_state SET bot = NULL;
+             END IF;
+         END $$",
+    )
+    .await
+    .map_err(|_| Error::Unavailable)?;
     tx.commit().await.map_err(|_| Error::Unavailable)?;
     Ok(moved)
 }

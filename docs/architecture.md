@@ -47,6 +47,14 @@ commits the changed credential and wrapper together and replaces the session.
   a pass locally and fetch [revocations](gateways/gateway-registry.md#revocations).
   A game host computes the game state.
 
+A [device challenge](../crates/central-identity/src/device.rs) goes to the
+native listener. [The store](../crates/central-postgres/src/accounts/devices.rs)
+checks the registered key under the account lock before creating a session.
+For [Telegram notices](operations/telegram.md), event producers enqueue
+jobs with the change. The [worker](../crates/central-service/src/telegram.rs)
+uses [central-telegram](../crates/central-telegram/src/lib.rs) for outbound
+requests outside the transaction.
+
 ## Where to make a change
 
 [Account flows](accounts/README.md) connect each operation to its stored

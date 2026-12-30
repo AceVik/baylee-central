@@ -151,6 +151,11 @@ impl Rig {
         )
     }
 
+    /// The release before owns the test code, this rig owns the database.
+    pub(crate) fn old_stores(&self, source: &Path) -> Result<()> {
+        self.database.old_stores(source)
+    }
+
     /// Removes the database and proves it.
     pub(crate) fn clean(self) -> Result<()> {
         self.database.clean()

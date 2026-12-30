@@ -128,7 +128,7 @@ the salt `baylee-central/page-half/v1` and the wrappers' common context as info.
 Central draws those bytes for one page session, keeps them in the session's row
 sealed as below, and gives them to that session while it lives. The browser
 holds the wrapper, sealed once more under a key that scripts can use and not
-read. No call gives out the master key's own bytes. `ClientPairing` can be put
+read. `ClientPairing` can be put
 into bytes and taken up again, for the time the browser is at the website: its
 private key and its verifier.
 
@@ -146,6 +146,36 @@ Known-answer tests pin both for two vectors computed apart from the crate
 itself checked against RFC 5869's test case 1). A test also holds that every
 input (key, issuer, account, epoch, scope) moves every output and that no two
 purposes share a value; `Debug` prints neither.
+
+## A device's key
+
+An installed client can keep a fourth wrapper for [device sign-in](../accounts/device-sign-in.md).
+Its contract calls for a 32-byte device secret, released by the operating
+system. The client derives an Ed25519 signing key with HKDF-SHA-256. For
+the XChaCha20-Poly1305 wrapping key it also needs Central’s 32 random
+bytes as salt. The client implements this record outside Central.
+
+The [native API](../../crates/central-crypto/src/device.rs) lends the
+master key bytes to the wrapping callback through `MasterKey::lend_to_device`.
+That method is absent from WebAssembly builds. The client returns the key
+through `from_device` and wipes its own copy.
+
+- **Message.** Concatenate `baylee/quick/login/v1\0`, a two-byte big-endian
+  origin length, that many origin bytes, the account and device IDs (16 bytes
+  each) and a 32-byte nonce. The origin must be 1 to 512 bytes. The domain
+  separates this use of the key and the length fixes the field boundaries.
+- **Verification.** Enrollment requires a canonical public key that passes
+  the small-order check. Central uses `ed25519-dalek`’s `verify_strict`.
+  For a missing device it verifies against an RFC 8032 test key and
+  rejects the login regardless of the result.
+- **Central’s half.** `DeviceHalf` uses operating-system randomness.
+  [The service](../../crates/central-identity/src/device.rs) seals it under
+  `baylee-central/device-half/v1` with the account, epoch and public key
+  as associated data. It cannot open the device record on its own.
+
+Two client vectors pin the encoded messages, public keys and signatures.
+Tests also change each message field and each signature byte and exercise
+small-order points.
 
 ## Sealed settings
 

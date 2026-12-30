@@ -56,7 +56,7 @@ GRANT UPDATE (key, avif, png, sequence, sha256, side, set_at) ON central_identit
 -- Pairings (Baylee's deep links): the runtime starts, claims, approves and
 -- redeems them, and deletes each when it is used or over.
 GRANT SELECT, INSERT, UPDATE, DELETE ON central_identity.pairings TO central_runtime;
--- A browser's sign-in at a gateway (docs/accounts/web-accounts.md, migration 000072):
+-- A browser's sign-in at a gateway (docs/accounts/pairing.md, migration 000072):
 -- the runtime stores a code's digest and deletes it at the first redeem, and
 -- starts, renews and ends play sessions; it changes no other column of either.
 -- Both tables are new, so the previous release's role check does not see them.
@@ -69,9 +69,16 @@ GRANT UPDATE (expires_at, website_session) ON central_identity.play_sessions TO 
 GRANT SELECT, INSERT, DELETE ON central_identity.page_codes, central_identity.socket_tickets,
   central_identity.ranked_page_tickets TO central_runtime;
 GRANT UPDATE (sealed, session_digest) ON central_identity.page_codes TO central_runtime;
--- Reports (docs/operations/reports.md): the runtime files them and their parts once,
--- triages them by column, and deletes them (the trash's purge and the
--- sweep); it never changes a report's words, a part or the history.
+-- Signing in with a device's own key (docs/accounts/device-sign-in.md,
+-- migration 000087): the runtime adds a device, notes when it last signed in and
+-- removes it; it never changes a key, a half or whose the device is. The table is
+-- new.
+GRANT SELECT, INSERT, DELETE ON central_identity.sign_in_devices TO central_runtime;
+GRANT UPDATE (last_used_at) ON central_identity.sign_in_devices TO central_runtime;
+-- Reports (docs/operations/reports.md): the runtime files them and their
+-- parts once, triages them by column, and deletes them (the trash's purge
+-- and the sweep); it never changes a report's words, a part or the
+-- history.
 GRANT SELECT, INSERT, DELETE ON central_identity.reports TO central_runtime;
 GRANT UPDATE (status, issue_number, assignee, priority, labels, duplicate_of, revision,
   done_at, deleted_at, updated_at) ON central_identity.reports TO central_runtime;
@@ -302,3 +309,11 @@ GRANT SELECT, DELETE, INSERT (account_id,gateway_id,game,seat,stream,sleeve,play
   ON central_identity.advent_table_outfits TO central_runtime;
 -- Public card catalog (operator-ingested, read-only at runtime).
 GRANT SELECT ON central_identity.card_printings, central_identity.card_search_names TO central_runtime;
+
+-- Administrator notifications. Only the trigger records first play.
+GRANT SELECT, UPDATE ON central_identity.telegram_state TO central_runtime;
+GRANT SELECT, INSERT, DELETE ON central_identity.telegram_codes TO central_runtime;
+GRANT SELECT, INSERT, DELETE, UPDATE (german, switches, next_send) ON central_identity.telegram_targets TO central_runtime;
+GRANT SELECT, INSERT, DELETE, UPDATE (message_id, amount, due, attempts, lease)
+  ON central_identity.telegram_jobs TO central_runtime;
+GRANT SELECT ON central_identity.telegram_enabled TO central_runtime;

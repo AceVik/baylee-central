@@ -1,9 +1,7 @@
 //! Separate Tower credentials bound to a live session a player plays with,
 //! never gateway grants.
 use super::{
-    AccountStore, Error, Session, Token, profiles,
-    sessions::{PLAY_END, PLAYS},
-    statement,
+    AccountStore, Error, Session, Token, profiles, proof::PLAY_END, sessions::PLAYS, statement,
 };
 use central_api::{terms::TermsVersion, tower_access::Identity};
 use sea_orm::{ConnectionTrait, TransactionTrait, prelude::Uuid};

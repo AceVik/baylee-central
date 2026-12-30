@@ -409,3 +409,20 @@ The whole-crate SHA-256 of both together, computed by the separate implementatio
 reproduces `877a4d09…` and `adc88e22…` on the two sides, is
 `356be03598032f8cd4f0c936ab1d896e37d32e8744d05898320f6c4e441d33d3`. This is the
 implementing agent's review, not an independent audit.
+
+## A device's own key
+
+From `356be035…` the crate adds [device verification](../../crates/central-crypto/src/device.rs),
+its module declaration and a comment change in `vault.rs`. The [protocol](../security/crypto-protocol.md#a-devices-key)
+uses `VerifyingKey::from_bytes`, `is_weak` and `verify_strict` from
+`ed25519-dalek` 3.0.0, with `curve25519-dalek` 5.1.1. The module also
+uses `getrandom::fill` and `MasterKey`. Its tests sign with the same Ed25519
+library. The client library’s transport tests use the existing TLS dependency
+`ring`, leaving the two reviewed callers of `ed25519-dalek` unchanged.
+
+The module adds no dependency, version or feature to the crate. It leaves
+the OPAQUE suite, its Ristretto group, OPRF and key exchange on the 4.1.4
+generation. The device calls add no path to `elliptic-curve` or `crypto-bigint`.
+The whole crate before the documentation moves hashes to
+`752f155fe1e1f4516a138cab314cd8d81ef00b38dba7c9db1d7aab2fe438551f`. This records a source
+review. Independent review is separate.

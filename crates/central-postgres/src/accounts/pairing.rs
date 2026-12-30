@@ -8,7 +8,11 @@
 //! sealed key, and the account's key check, which proves the page's approval.
 //! A pairing lives five minutes and is deleted when redeemed, cancelled, or
 //! when its browser session ends.
-use super::{AccountStore, Error, Identity, Session, Token, identity, statement, uuid};
+use super::{
+    AccountStore, Error, Identity, Session, Token, identity,
+    proof::{PROVEN, fresh},
+    statement, uuid,
+};
 use sea_orm::{ConnectionTrait, DatabaseTransaction, TransactionTrait, prelude::Uuid};
 use subtle::ConstantTimeEq;
 
@@ -110,8 +114,9 @@ impl AccountStore {
             .query_one_raw(statement(
                 &format!(
                     "SELECT a.id, a.key_check IS NOT NULL AS set,
-                     COALESCE(s.proven_at, s.created_at) > pg_catalog.clock_timestamp() - interval '2 minutes' AS fresh
-                     {LIVE} FOR UPDATE OF a"
+                     {} AS fresh
+                     {LIVE} FOR UPDATE OF a",
+                    fresh(2)
                 ),
                 vec![session.digest().to_vec().into(), session.kind().into()],
             ))
@@ -187,14 +192,14 @@ impl AccountStore {
         }
         let inserted = tx
             .query_one_raw(statement(
-                "INSERT INTO central_identity.pairings
+                &format!("INSERT INTO central_identity.pairings
                  (digest, account_id, session_digest, epoch, proven_at, created_at, expires_at)
-                 SELECT $1, s.account_id, s.digest, a.vault_epoch, COALESCE(s.proven_at, s.created_at),
+                 SELECT $1, s.account_id, s.digest, a.vault_epoch, {PROVEN},
                         t, t + interval '5 minutes'
                  FROM central_identity.sessions s JOIN central_identity.accounts a ON a.id = s.account_id,
                       (SELECT pg_catalog.clock_timestamp() AS t) clock
                  WHERE s.digest = $2 AND s.kind = 'browser'
-                 RETURNING floor(extract(epoch FROM expires_at))::bigint AS expires_at",
+                 RETURNING floor(extract(epoch FROM expires_at))::bigint AS expires_at"),
                 vec![handle.to_vec().into(), session.digest().to_vec().into()],
             ))
             .await

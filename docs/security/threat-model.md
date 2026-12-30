@@ -14,6 +14,28 @@ Consider an unauthenticated caller, a signed-in caller acting on another
 account, a gateway outside its assignment and a client sending malformed data.
 Review operator, storage and dependency trust separately.
 
+## Device sign-in
+
+A [registered device](../accounts/device-sign-in.md) can start a player
+session. The operating system controls access to the secret. Anyone who
+can pass that check can use the device. Central checks the signature,
+accepts each nonce once and binds its sealed half to the account, epoch
+and public key. The half alone cannot open a local record.
+
+A native bearer with recent password proof can register a device.
+Enrollment requires accepted terms and a canonical, non-weak key.
+The website lists devices for removal. A confirmed mailbox receives
+a best-effort enrollment notice. Credential changes, revocation and
+inactivity end access. The store checks validity again under lock.
+Keep the [password-only operations](../accounts/device-sign-in.md#what-still-asks-for-the-password)
+separate, including administration and changes to email. Replacing the
+bearer after proof grants the old bearer nothing.
+
+*Check.* Compare known and unknown IDs, failure limits, altered
+signatures, replay, and a login racing removal. Test the sixth device,
+inactive devices, password changes, both resets and the database proof
+constraint. See [the record](../assurance/2026-12-04.md#device-sign-in).
+
 ## Accounts, reports and tokens
 
 **Access to another account’s objects**
@@ -175,11 +197,53 @@ The page (12.11.2026; [account reset](../accounts/account-reset.md) §"The admin
 
 *Check.* Unit tests of the page's decisions; `crates/central-web/browser/e2e-site/admin.spec.ts` with a stand-in that refuses as Central's store does (no tool and no request without the role, nothing sent before the password, the order of the requests, the code in no request, address or storage and gone after its step, every refusal and lost answer); `crates/central-web/browser/e2e-real/site-reset.spec.ts` makes its codes on the page
 
-**An account's e-mail address: a stolen session, a stranger's mailbox, a guessed confirmation code**
+**Email changes and notices**
 
-Optional, and it decrypts nothing and signs in to nothing ([e-mail](../accounts/email.md), 12.11.2026). An address is named only by a session whose password sign-in is under 5 minutes old (the website proves the password once more right before), and becomes the account's only with a code mailed to it: 40 bits, 15 minutes, given up at the fifth wrong code, its digest bound to the account, at most 5 mails an hour and 10 a day for one account. Addresses are not unique and no answer says whether one is in use. The address that is replaced or removed is told, and since 12.11.2026 the confirmed address is told that a reset was finished, that the password was changed or that an administrator made a reset code: read in the change's own transaction under the account's row lock, queued only once the change is committed, tried once off the request, never a reason for the request to fail or wait; no notice carries a code or names the account. Central hands mail to a mailer on loopback only (a resolver that answers one address, no proxy, no redirect) with a token from the private configuration; a mail holds no text a person typed except, in a reset mail, the sign-in name, escaped; no image but the logo the mailer attaches where the operator turned it on (`cid:baylee-logo`), no script, nothing loaded from elsewhere; a code in a link only in the fragment of a code mail's button to the configured site (`#code=`, never in a path or a query, in no other link), which the page takes once, removes from the address bar at once and never sends by itself; no log line and no Debug output holds an address, a name or a code. The account holder must control the confirmed mailbox.
+[Email](../accounts/email.md) is optional. It cannot sign anyone in or
+decrypt account data. A device session can read the address. Changing
+it requires a password session. Naming an address requires proof less
+than five minutes old. The website asks for the password again.
 
-*Check.* Store tests on real PostgreSQL (who may name an address, a stale sign-in, wrong codes and the fifth, a code past its end, another account's code, two accounts with one address, replaced and removed, deleted with the account, the runtime's grants, an administrator's code with the confirmed address read in its transaction and without one); the service on real PostgreSQL with a mailer of the test's own (mail first, a mail not taken leaves nothing, the sixth mail of the hour not handed over, no mailer, naming needs the terms and reading or removing does not, each listener's own session; the three notices of a changed login over both listeners and directly, each to the confirmed address in its language and handed over only by the worker, none for a refused change, an address that only waits or a Central without a mailer, a notice the mailer did not take leaving the reset done); unit tests of the counts with a clock of their own and of the hand-over with a mailer of the test's own (counted whatever the mailer says, no place free, a mailer that cannot send, a bounded queue of notices, a change's notice queued only after the store committed it and never for a refusal, without a mailer or without an address, the mailer never asked on the request, a notice that waits not queued twice); the mailer's client against a stand-in on an ephemeral loopback port (one request as the mailer asks for it, the configured address and no other, no redirect followed, a bounded answer, a silent mailer, the outcomes); rendering tests (no image but the logo when it is on, no script, links to the site only, a code only in the fragment of its button's link, hostile names and sites escaped, every language); browser tests of both pages that take a code from the fragment (filled in, gone from the address bar and the history's entry, nothing sent before the person sends the form, a wrong kind or a malformed code ignored, a signed-out page or one without a waiting address dropping it); redaction tests for `Mail`, `Token`, `Client`, `Email`, `Told`, `MailedReset` and `Delivery`. Not tested: a real mailer and real delivery; that a proxy named in the environment is ignored
+Central confirms control of the mailbox with a 40-bit code valid for
+15 minutes. It binds the digest to the account, cancels after five wrong
+attempts and limits mail to five per hour and ten per day per account.
+Two accounts can share an address. Responses never reveal another
+account’s use of it. The account holder must control the confirmed mailbox.
+
+Central notifies the old address on replacement or removal. It sends
+[login notices](../accounts/email.md#notices-that-the-login-changed)
+for resets, password changes, administrator codes and device enrollment.
+It reads the confirmed address under the account lock in the transaction
+that makes the change. Only after commit can the worker receive the
+notice. Delivery gets one attempt and cannot delay or undo the change.
+These notices contain neither account names nor codes.
+
+The mail client uses a configured loopback address, a private token,
+a single-address resolver, no proxy and no redirects. Templates escape
+the sign-in name in reset mail and the device label in enrollment mail.
+They load no external resources and run no scripts. The only optional
+image is the attached logo (`cid:baylee-logo`). A code can appear in
+the button link to the configured site only in the `#code=` fragment.
+The page removes it immediately and waits for the person to submit.
+Keep names, addresses and codes out of logs and debug output.
+
+*Check.*
+
+- PostgreSQL tests cover grants, session freshness, limits, confirmation,
+  code expiry, wrong attempts across accounts, shared addresses, changes,
+  deletion and the address read when issuing an administrator code.
+- Listener and worker fixtures check terms, session kinds, mail disabled,
+  refusals, language, the original three login notices and queue handling
+  after commit. A failed handover leaves a completed reset intact. See
+  [device enrollment tests](../assurance/2026-12-04.md#device-sign-in).
+- Clock and queue tests cover limits, full queues, no duplicate pending
+  notice and no delivery on the request. A loopback substitute checks
+  request shape, destination, redirects, response bounds and timeouts.
+- Rendering and browser tests cover every language, hostile inputs, the
+  optional logo, links and both code forms. Check history removal, wrong
+  codes, missing sessions and pending addresses. Redaction tests cover
+  `Mail`, `Token`, `Client`, `Email`, `Told`, `MailedReset` and `Delivery`.
+  Live delivery and an environment proxy are outside these tests.
 
 **A reset code by mail: probing for names and addresses, filling a mailbox, taking a login through a mailbox**
 
@@ -392,7 +456,9 @@ The question takes the random account IDs a board's rows already publish, never 
 
 **The account page and pictures in the game client ([web accounts](../accounts/browser.md#from-the-game-client), 22.12.2026): which of the website's changes a client's session may ask for, and what is decided before a picture's bytes are read**
 
-The requests are named one by one and the rest stay the website's: no password, recovery code, address, download, deletion, gateway or token. `PUT /v1/picture` is decided by its headers and its bearer (no page's origin, one type, its length, the session's budgets, no AI player, terms, block) before the body is read, then takes one of the address's four places and 20 seconds, and goes to the same worker as the website's. The person sees each of these changes on the website and takes it back there; a name is given once, as on the website
+The owner interface permits only the [listed operations](../accounts/browser.md#from-the-game-client),
+including device management. The service checks separate requests for
+passwords, addresses, export and account deletion. `PUT /v1/picture` is decided by its headers and its bearer (no page's origin, one type, its length, the session's budgets, no AI player, terms, block) before the body is read, then takes one of the address's four places and 20 seconds, and goes to the same worker as the website's. The person sees each of these changes on the website and takes it back there; a name is given once, as on the website
 
 *Check.* The native listener's tests over HTTP (each refusal by its status), the store's per kind of session, the closed table of what a client may ask
 
@@ -402,23 +468,123 @@ CSP/CSRF/output encoding, isolated credentials
 
 *Check.* XSS/CSRF/session fixation and origin tests
 
-**A browser's sign-in at a gateway ([web accounts](../accounts/pairing.md#signing-in-at-a-gateway-from-the-browser), 19.12.2026): a page that sends people to a false gateway, a stolen or replayed code, a gateway acting on another's sessions, a person signed in at an attacker's account or led on by the page, one account or one gateway holding up everybody's sign-in**
+**Browser sign-in at a gateway**
 
-Off until the operator turns it on. Only gateways an administrator approved are targets, and every other origin is refused with one answer. The password is asked for on `baylee.app` alone. The way back is the registry's origin with a fixed path, checked again in the page; nothing of a request is an address or is shown. A code is 32 random bytes kept as a digest, good for 60 seconds, deleted by the first redeem that names it whatever it finds, and bound to the gateway whose credential presents it and to the page's verifier, compared in constant time; the state in the tab that began it keeps a foreign code from signing a person in elsewhere. A play session gives its gateway the token it would get for the desktop client and no bearer at Central; renewing and ending need that gateway's own credential. Only such a credential draws on the budgets of these requests; a player's own capability sent bare is refused before anything is counted, each address has a share, and the official gateway a budget no other reaches. A new password, a deletion, a disabled gateway and the website's sign-out, by either cookie, end it through the revocation stream. The page cannot be framed, takes the request out of the address before anything else runs, and ignores presses for its first 600 ms. The person approves access for one chosen gateway.
+[Browser play](../accounts/pairing.md#signing-in-at-a-gateway-from-the-browser)
+requires operator approval and an approved gateway. Central gives one
+refusal for unknown origins and a disabled feature. The person enters
+the password only on the website and approves one gateway.
 
-*Check.* Concurrent redeems over PostgreSQL; every wrong gateway, verifier, time and reuse spends the code; the same bytes for every refused origin and for a Central without the feature; a player's credential and another gateway's on each request; four sessions of one account asking as fast as one address can while the official gateway goes on; password change, reset, deletion, disabling and sign-out read back from the gateway's revocations; the previous release's role check over the migrated schema; the page's framing headers, fragment, keyboard, screen reader, phone and early presses in a browser
+The [consent page](../accounts/pairing.md#which-request-the-gateway-consent-page-accepts)
+takes the opening navigation, checks the browser’s site indication for
+local gateways and requires the exact referring origin when Central
+sets the flag. Continue rechecks the displayed request. The page removes
+the fragment before other scripts run, refuses framing and ignores
+presses for 600 ms. The return address uses only the registered origin
+and a fixed path. The page verifies it again. It displays no request data.
 
-**Signing in Baylee's own page ([the page's sign-in](../accounts/page-sign-in.md), 29.12.2026): a link that leads to a false page or signs a person in to somebody else's account; a request that is not the page's; a stolen, replayed or guessed code or ticket; a stolen website cookie used to approve; Central itself reading the master key; a copied page bearer; the page used for administration or to take the account over; code that runs in the page**
+The code contains 32 random bytes. Central stores its digest for up to
+60 seconds. The first redemption with a gateway
+credential spends it, even with the wrong gateway or verifier. Central
+compares the verifier in constant time. The requesting tab checks state to prevent account swaps.
+The gateway receives the same play token as for a desktop player.
+It needs its own credential to renew or end play. Approved gateways have their
+own request budgets. Unknown bearers use a separate budget. Each address has a share
+and the official gateway has a separate budget.
 
-One origin, compiled into the service, which no request and no link can name; the website shows and goes to that origin alone. A request counts only if the browser came straight from that origin (`document.referrer`) and the fragment is the one whose digest stands in the query; one that comes by a move within the page or over another is refused, the right one included. So the answer in the address is made for the page's own key and verifier and is of no use to its reader. The password is typed on the website every time. A code is 32 random bytes kept as a digest, lasts 60 seconds, is spent by the first redeem that names it, and is bound to origin, page key, challenge, account, epoch and website session. The approval carries a proof only the master key's holder can make. The seal needs a secret Central never sees. The page compares the state with its own, so another's code does not sign it in, and spends such a code at once. What the page keeps over a reload holds the master key only under two halves, the browser's and a random one that Central keeps in the session's row, sealed, and gives to the live page session alone: after a sign-out, the account page's button, the session's time, a password change, a reset or the deletion, what is left in the profile opens nothing. The website signs itself out with the approval, or when nothing comes of it, if the consent page signed it in. The bearer works only at the page's listener, which takes the exact `Origin`, reads no cookie (a request with one is refused, a socket's are dropped) and a closed list of operations without administration, password, email, export or deletion; the other listeners refuse the kind, and the store refuses it again. Tickets are single-use, 30 seconds, for one socket. 30 minutes idle, 12 hours in all; ended from the account page, by a password change, a reset and the deletion. **Accepted by the owner:** a script running in that origin, and whoever controls the static files of `play.baylee.app`, can get the master key of whoever plays there; the content policy does not bound that. The browser profile is part of this trust boundary.
+A password change or reset, account deletion, gateway disablement or
+website sign-out with either cookie ends play through the revocation
+stream. Trust the website to show the question and the approved gateway
+to act within the granted scope.
 
-*Check.* Every refusal over real listeners and PostgreSQL (`central-client/tests/support/page/`, `central-postgres/tests/support/accounts/page.rs`): a second redeem, an expired code, another origin's, another account's, another verifier, a wrong proof, a request somebody else began and a person approved, revocation from the account page, each kind's bearer at each listener, tickets for the wrong socket. The half gone, and the put-away session refused, after each of those ends (`what_ends_a_page_session`, `a_new_password_a_reset_and_a_deletion_end_it`, `what_ran_out_is_deleted`; over the listeners `ends`, `ends_with_the_password_and_the_account`); nothing kept opens without it (`central-client/src/page/tests.rs`). In the browser (`e2e-site/authorize-page.spec.ts`): the fragment, the shown origin, a false `return_to`, the secret in no request; a request typed, linked from elsewhere, without a referrer, exchanged in the open page, exchanged before the first script, or sent over another; the website's session after an answer, a failure and a refusal
+*Check.* PostgreSQL tests cover concurrent redemption, wrong gateways
+and verifiers, expiry, reuse, refusals, credentials, competing sessions,
+revocations and the previous release’s role check. Browser tests cover
+framing, fragments, keyboard and screen reader access, phone layouts
+and early presses. See [navigation and proxy tests](../assurance/2026-12-04.md#gateway-consent).
+
+**Signing in to Baylee’s own game page**
+
+The [game page](../accounts/page-sign-in.md) has one origin compiled
+into the service. The website checks the direct referrer and the digest
+of the opening fragment against the query. A fresh navigation replaces
+an earlier request. A fragment change in the open page is refused.
+
+The person enters the password on the website each time. The approval
+requires proof of the master key. The 32-byte code lasts 60 seconds.
+Central stores the digest and binds the exchange to the origin, page
+key, challenge, account, epoch and approving website session. The first
+redemption attempt spends the code. The page checks state and spends
+even a code with the wrong state. Redemption requires the verifier.
+Opening the seal requires the page’s key and a secret Central never
+receives. If consent started a website session, the website signs it
+out on approval or abandonment.
+
+A reload needs a browser key and Central’s sealed random half. Only a
+live page session can retrieve its half. The page listener checks the
+exact origin, rejects cookies on requests and discards them on sockets.
+It accepts a closed set of operations without administration, password
+or email changes, export or deletion. Other listeners and the store
+enforce the session kind too. A socket ticket lasts 30 seconds and works
+once for one socket. Sessions expire after 30 minutes idle or 12 hours
+in total. Sign-out, account-page revocation, password change, reset
+and account deletion also end access to the saved record.
+
+**Accepted trust boundary.** The browser profile, scripts running in the
+game origin and the operator serving those files are trusted with the
+unlocked master key. The content policy cannot isolate that key from
+scripts running in the same origin.
+
+*Check.* Listener and PostgreSQL fixtures in `central-client/tests/support/page/`
+and `central-postgres/tests/support/accounts/page.rs` cover origin, account,
+proof, verifier, state, expiry, replay, session kinds and socket tickets.
+Check loss of the half in `what_ends_a_page_session`,
+`a_new_password_a_reset_and_a_deletion_end_it`, `what_ran_out_is_deleted`,
+`ends` and `ends_with_the_password_and_the_account`. Client tests in
+`central-client/src/page/tests.rs` require both halves. Browser tests in
+`e2e-site/authorize-page.spec.ts` check the displayed origin, a false
+`return_to`, secret handling, typed or foreign links, missing referrers,
+fragment changes before and after the first script, fresh navigation
+and website session cleanup on approval, failure or refusal.
 
 **The website's count of page views**
 
 Off unless a deployment names a file (`views`); then the website's server keeps one number for all pages and all visitors and the day it began, nothing about a request (no address, cookie, identifier or page), in the one file it may write, replaced whole by a rename and refused at start if it is not this server's own. The number is a claim about requests, not people: whoever sends requests that look like a browser's navigation raises it, up to the rate the server answers at, and it stops at its type's end instead of wrapping. It reaches the pages once a minute, so no visitor sees their own visit move it and a page's entity tag does not change per request. The file's directory must be the service's own: a directory others can write lets them point the file elsewhere ([operations](../operations.md))
 
 *Check.* `views.rs` unit tests (what counts, malformed and oversized files, the write), `pages.rs` (a visit counts once and never changes its own answer; a bad file stops the start; the privacy notice names the count only where it is kept)
+
+## Telegram and failure notices
+
+[Telegram](../operations/telegram.md) is an external processor. A linking
+code authorizes one administrator’s destination type. Only the fixed
+provider origin receives the bot credential in the request path. The
+client refuses logging, proxies and redirects and hides provider errors.
+The sender checks the private channel ID, visibility, discussion link
+and posting rights before sending. Membership can change. A send in
+progress cannot be recalled.
+
+Root controls the installer’s mail address, local mailer credential and
+separate channel file. The installer sends only the failure subject over
+Telegram. Database rows and journal entries stay out of the channel.
+Withdraw this subscription separately when unlinking an administrator.
+
+*Check.* Test expired or replayed codes, role removal, public channels,
+wrong IDs and hostile replies. Fail either route and verify that the
+other still runs. See [delivery tests](../assurance/2026-12-04.md#telegram-for-administrators).
+
+## Private update data
+
+The [rehearsal](../operations.md#updates-from-signed-packages) keeps a
+single local snapshot under root’s state directory. A separate service
+user gets the archive and a scratch mount. The worker verifies network
+isolation, uses fresh logins and bounded operations, and avoids live
+configuration and SQL diagnostics. The installer records the phase so
+the next run can remove an interrupted copy. Budget space and I/O even
+with low scheduling priority.
+
+*Check.* Interrupt the copy, withhold space, alter a row count and fail
+a migration. Verify recovery dumps, the original process, cleanup and
+the alarm count on the next run. See [rehearsal evidence](../assurance/2026-12-04.md#private-update-rehearsal).
 
 ## Other services and distribution
 

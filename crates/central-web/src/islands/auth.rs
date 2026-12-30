@@ -326,10 +326,18 @@ enum Step {
     Failed(Problem),
 }
 
+/// The page of this site that `next` names. A fragment stays behind: none of this site's
+/// own links on brings one, and what stands in one is for the page a browser was sent to.
+#[cfg(any(target_arch = "wasm32", test))]
+fn next_page(next: &str) -> Option<String> {
+    let page = next.split_once('#').map_or(next, |(page, _)| page);
+    (session::local(page) && !session::form_address(page)).then(|| page.to_owned())
+}
+
 fn safe_next_target() -> Option<String> {
     #[cfg(target_arch = "wasm32")]
     {
-        query_param("next").filter(|dest| session::local(dest) && !session::form_address(dest))
+        query_param("next").and_then(|next| next_page(&next))
     }
     #[cfg(not(target_arch = "wasm32"))]
     {
@@ -1751,6 +1759,23 @@ mod tests {
 
     /// A change to a good form, and the words it must bring.
     type Case = (fn(&mut RegisterFields), fn(Lang) -> &'static str);
+
+    #[test]
+    fn a_form_leads_on_to_a_page_of_this_site_and_to_nothing_in_it() {
+        for (next, page) in [
+            ("/de/authorize", Some("/de/authorize")),
+            ("/de/authorize#gateway=x&state=y", Some("/de/authorize")),
+            ("/de/decks?of=me#top#more", Some("/de/decks?of=me")),
+            ("/de/authorize#", Some("/de/authorize")),
+            ("/de/signin#x", None),
+            ("//gateway.example/#x", None),
+            ("https://gateway.example/", None),
+            ("#x", None),
+            ("", None),
+        ] {
+            assert_eq!(next_page(next).as_deref(), page, "{next}");
+        }
+    }
 
     #[test]
     fn each_form_leads_to_the_other_with_the_page_to_go_on_to() {

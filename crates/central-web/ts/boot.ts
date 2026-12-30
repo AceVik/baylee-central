@@ -28,6 +28,7 @@ interface StoredOwnNote {
 
 (() => {
   "use strict";
+  const root = document.documentElement;
   // A gateway's page sends the browser to `/authorize#gateway=…&challenge=…&state=…`
   // to sign in (docs/accounts/pairing.md, "Signing in at a gateway from the browser"), and
   // Baylee's own page to `/authorize-page?request=…#key=…&challenge=…&state=…`
@@ -38,12 +39,26 @@ interface StoredOwnNote {
   // checks it; signing in first leads to other pages and back. One that is too long
   // to be a request is kept as none, so an older one never stands in for it.
   //
-  // The game's own page's request counts as the page was opened with it: beside it stands
-  // which site the browser came from and the request's mark out of the query, and the
-  // island compares both. One that comes by a move within the page, or while this tab
-  // still holds another, is kept as nothing but the note that it came: the page then says
-  // so and passes nothing on.
+  // The request is the one this page was opened with, and the newest opening is the one
+  // that counts. What comes by a move within the page or by loading it again is kept as
+  // nothing but the note that it came: the page then says so and passes nothing on. The
+  // browser keeps the address of the navigation that opened the page, and a gateway's
+  // fragment must be that one's; the game's page brings a mark of its fragment in the
+  // query, which the island compares. Beside the request stands where the browser came
+  // from: the page that names itself, and for a gateway's also which site it was, as the
+  // server heard it (`central-web-server`, `Server-Timing`).
   const PAGE = "authorize-page";
+  const opening = (): PerformanceNavigationTiming | undefined => performance.getEntriesByType?.("navigation")[0] as PerformanceNavigationTiming | undefined;
+  const openedWith = (asked: string): boolean => {
+    const entry = opening();
+    // Every browser that can run the client keeps this note. Another one has no word on it.
+    if (!entry) return true;
+    try {
+      return entry.type === "navigate" && new URL(entry.name).hash === asked;
+    } catch {
+      return true;
+    }
+  };
   const cameFrom = (): string => {
     try {
       return new URL(document.referrer).origin;
@@ -51,38 +66,34 @@ interface StoredOwnNote {
       return "";
     }
   };
-  const holdsAnother = (key: string): boolean => {
-    try {
-      const kept = JSON.parse(sessionStorage.getItem(key) ?? "null") as { at?: unknown; asked?: unknown } | null;
-      return typeof kept?.asked === "string" && typeof kept.at === "number" && Math.abs(Date.now() - kept.at) < 600_000;
-    } catch {
-      return false;
-    }
-  };
   const takeRequest = (moved: boolean): boolean => {
-    const page = /^\/[A-Za-z-]+\/(authorize|authorize-page)\/?$/.exec(location.pathname)?.[1];
-    if (page === undefined || location.href.indexOf("#") < 0) return false;
+    const [, lang, page] = /^\/(?:([A-Za-z-]+)\/)?(authorize|authorize-page)\/?$/.exec(location.pathname) ?? [];
+    if (page === undefined) return false;
     const key = `baylee-${page}`;
-    const at = Date.now();
-    const asked = location.hash.length <= 1024 ? location.hash : "#";
+    const asked = location.hash;
+    const brought = location.href.indexOf("#") >= 0;
     const mark = new URLSearchParams(location.search).get("request") ?? "";
-    history.replaceState(history.state, "", page === PAGE ? location.pathname : location.pathname + location.search);
+    // `/authorize` answers in the visitor's language: from here on its address says which.
+    const path = lang === undefined ? `/${root.lang.toLowerCase()}/${page}` : location.pathname;
+    if (brought || lang === undefined) history.replaceState(history.state, "", page === PAGE ? path : path + location.search);
+    // An anchor of the page's own, as "skip to the content" is, asks for nothing.
+    if (!brought || (moved && document.getElementById(asked.slice(1)))) return false;
+    const at = Date.now();
+    const taken = !moved && (page === PAGE || openedWith(asked));
+    const beside = page === PAGE ? { mark: mark.slice(0, 64) } : { came: opening()?.serverTiming?.find((said) => said.name === "came")?.description ?? "" };
     try {
-      const kept = page !== PAGE ? { at, asked } : moved || holdsAnother(key) ? { at, changed: true } : { at, asked, from: cameFrom(), mark: mark.slice(0, 64) };
-      sessionStorage.setItem(key, JSON.stringify(kept));
+      sessionStorage.setItem(key, JSON.stringify(taken ? { at, asked: asked.length <= 1024 ? asked : "#", from: cameFrom(), ...beside } : { at, changed: true }));
     } catch {
       // No storage for this site: the page says that the link does not work.
     }
     return true;
   };
   takeRequest(false);
-  // The same page opened again by a link, in the tab that shows it: a browser takes
-  // that as a move within the page, so the page begins again with what came.
+  // Whatever comes into the address of the page already open: it begins again and says so.
   window.addEventListener("hashchange", () => {
     if (takeRequest(true)) location.reload();
   });
 
-  const root = document.documentElement;
   const KEY = "baylee-site-theme";
   const read = (key: string): string | null => {
     try {

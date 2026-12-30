@@ -436,3 +436,53 @@ database.
   `ALTER TABLE central_identity.ranked_witnesses DROP COLUMN voted_at;` and
   `DELETE FROM public.seaql_migrations WHERE version =
   'm20261229_000086_ranked_alone';`. The record of the stretches and of the stops goes with it.
+
+## Device sign-in (migration 000087)
+
+[`m20261230_000087_device_sign_in`](../../crates/central-migration/src/m20261230_000087_device_sign_in.sql)
+creates `sign_in_devices`. It stores the [device record](../accounts/device-sign-in.md#what-central-keeps)
+including the 73-byte sealed half. A public key is unique per account.
+Deleting an account removes its devices.
+
+- The nullable `sessions.device` references the device and account
+  together. Deleting the device ends its session.
+- `session_device_unproven` requires a native session without a runner
+  token and with `proven_at` fixed at the Unix epoch. `session_lifetime`
+  counts its twelve hours from creation. Other sessions keep their limits.
+- `account_credential_ends_sign_in_devices` removes devices when the
+  credential is cleared or the credential revision or vault epoch changes.
+  The lock order is account, sessions, gateway streams by origin, then
+  devices. The sweep removes invalid devices and those unused for 90 days.
+- Reapply [the grants](../../ops/grants.sql). The runtime can select,
+  insert and delete rows and update only `last_used_at`. Startup verifies
+  those rights. Rights on existing tables stay the same.
+
+**Upgrade.** The new table starts empty. Existing sessions have no device.
+Validating the two checks scans sessions under an exclusive lock subject
+to the runner’s lock timeout. Exclude device rows from backups. See
+[restore and service rollback](../operations.md#a-devices-key). The previous
+service can run with either set of grants. Its migrator refuses the newer
+history. The database trigger still covers its password changes and resets.
+
+**Full schema rollback.** Reverse later migrations first. With the earlier
+binary in place and writers stopped, run these steps in one transaction.
+
+1. Drop the trigger with `DROP TRIGGER account_credential_ends_sign_in_devices ON central_identity.accounts;`
+   and its function with `DROP FUNCTION central_identity.end_account_devices();`.
+2. End device sessions with `DELETE FROM central_identity.sessions WHERE device IS NOT NULL;`.
+3. Run `ALTER TABLE central_identity.sessions DROP COLUMN device CASCADE;`
+   and `DROP TABLE central_identity.sign_in_devices;`. Dropping the column
+   also drops the lifetime check.
+4. Restore the complete `ADD CONSTRAINT session_lifetime` statement from
+   [migration 000084](../../crates/central-migration/src/m20261229_000084_page_sign_in.sql).
+5. Remove the history entry with `DELETE FROM public.seaql_migrations WHERE version = 'm20261230_000087_device_sign_in';`.
+
+## Administrator notices (migration 000088)
+
+[Telegram](telegram.md) adds bot state, codes, destinations, first-play
+markers and a delivery queue. Fixed-search-path triggers record enrollment,
+contact requests and browser and native play. The runtime cannot write
+the first-play ledger. Reapply the grants before starting the service.
+The previous service can use this schema with the bot configuration
+omitted. The two migrations are independent in SQL. The runner requires
+a continuous history, so always include 000087 before 000088.

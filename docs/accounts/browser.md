@@ -27,7 +27,8 @@ page credentials.
 
 `RefreshSession` rotates the digests. Reuse of the previous refresh value
 revokes the session. Refresh does not move the password proof used for
-sensitive operations. Signing in to the website and signing in to the
+sensitive operations. See [the proof rules](../../crates/central-postgres/src/accounts/proof.rs).
+Signing in to the website and signing in to the
 installed client create separate sessions. A gateway’s [play session](pairing.md#signing-in-at-a-gateway-from-the-browser)
 and [Baylee’s own page](page-sign-in.md) have their own rules.
 
@@ -286,11 +287,15 @@ refuses the rest before anything else. The store finds the account through
 a live session of the asking listener's kind and of the current credential,
 so a cookie is no bearer and a bearer no cookie.
 
-- `Sessions` → the account's live sessions, the asking one first: kind
-  (`browser` or `native`), whether it is the asking one, its password
-  sign-in, its end, and for each the gateways it holds a token for (the
-  streams of its `sid`s, their origins). Central keeps no device; the page
-  says so.
+- `Sessions` returns the live browser and native sessions, the caller’s
+  first. Each shows its kind, whether it is the caller, when it began,
+  when it ends and the gateway origins of its tokens. It omits device IDs.
+- `Devices {}` lists [sign-in devices](device-sign-in.md) newest first,
+  with ID, label, platform, enrollment time and last use. The sign-ins
+  page shows this section when there are devices. `RemoveDevice { device }`
+  and `RemoveDevices {}` end the corresponding sessions and return `Done`
+  even if nothing remains. The website and native client can make these
+  requests. The game page cannot. See the [download](account-deletion.md).
 - `PageSession` → the session of [Baylee's own page](page-sign-in.md), if there is one:
   whether it is the asking one, its password sign-in, when it ends unused and when at the
   latest. It is a question of its own, because a client from before could not read a third
@@ -302,8 +307,8 @@ so a cookie is no bearer and a bearer no cookie.
   session ends with `Logout`.
 - `Gateways`, `AddGateway { origin, name }`, `CreateToken { gateway, name,
   scopes, days }` and `RevokeToken { token }`: [gateway
-  registry](../gateways/gateway-registry.md) §"Gateway tokens". `CreateToken` alone
-  needs a password sign-in less than 30 minutes old (`OwnerRequest::mints`).
+  registry](../gateways/gateway-registry.md) §"Gateway tokens". `CreateToken` and `DeleteGateway`
+  require a password proof within 30 minutes (`OwnerRequest::requires_fresh_proof`).
 - **Terms.** `AddGateway` and `CreateToken` need Central's terms accepted;
   reading the sessions and gateways, ending the client's session and
   revoking a token do not, so a person who will not accept new terms can
@@ -329,6 +334,7 @@ The installed client can use the following account page requests with a native s
 | `Picture { Mine }`, `Picture { Remove }`, `PUT /v1/picture` | its picture ([profile pictures](profile-pictures.md#from-the-game-client)) |
 | `SetDisplayName` | a name for an account without one, as on the website; no renaming |
 | `Owner { Sessions, PlaySessions, EndPlaySession, PageSession, EndPageSession }` | where it is signed in |
+| `Owner { Devices, RemoveDevice, RemoveDevices }` | lists or removes sign-in devices |
 | `Owner { EndBrowserSession }` | ends the website's session, as `EndClientSession` ends the client's |
 | `Owner { PublicPage, ShowPublicPage }` | the switch of the public page. A request of its own: the details beside it (`ProfileDetails`) are private, and a client that does not show them is never sent them. |
 

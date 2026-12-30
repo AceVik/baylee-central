@@ -3,6 +3,7 @@
 # One message a line: `id = text`. `{ $name }` is replaced when a mail is written.
 
 brand = Baylee
+
 code-label = Votre code
 code-secret = Ne transmettez ce code à personne. Personne chez Baylee ne vous le demande.
 footer = Baylee ne vous demande jamais votre mot de passe par e-mail. Vous recevez cet e-mail parce que cette adresse a été indiquée pour un compte Baylee.
@@ -57,6 +58,14 @@ issued-title = Un administrateur a établi un code de réinitialisation
 issued-body = Un administrateur Baylee a établi un code de réinitialisation pour le compte Baylee de cette adresse. Avec lui, un nouveau mot de passe peut être défini pour le compte.
 issued-valid = Le code ne sert qu’une fois, pendant { $hours } heures. Tant qu’il n’est pas utilisé, votre mot de passe fonctionne comme avant.
 issued-not-you = Si vous ne l’avez pas demandé, connectez-vous et changez votre mot de passe sur la page de sécurité : cela met fin au code. Prévenez ensuite un administrateur.
+
+# A device can sign in without the password.
+device-subject = Un nouvel appareil peut se connecter à votre compte Baylee
+device-title = Appareil ajouté
+device-body = Cet appareil peut désormais se connecter sans votre mot de passe Baylee.
+device-name = Nom de l’appareil : { $name }
+device-when = Ajouté le { $when }
+device-not-you = Si vous n’avez pas ajouté cet appareil, ouvrez la page de sécurité de votre compte, choisissez « Retirer » à côté de son nom et changez immédiatement votre mot de passe.
 
 # The confirmation mail's button, which opens the security page with the code filled in.
 confirm-link = Confirmer l’adresse

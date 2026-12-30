@@ -5,12 +5,10 @@
 [[moved]]
 from = "docs/account-deletion.md"
 to = "docs/accounts/account-deletion.md"
-later = true
 
 [[moved]]
 from = "docs/account-reset.md"
 to = "docs/accounts/account-reset.md"
-later = true
 
 [[moved]]
 from = "docs/advent-assurance.md"
@@ -19,7 +17,6 @@ to = "docs/play/advent-assurance.md"
 [[moved]]
 from = "docs/advent-provisioning.md"
 to = "docs/play/advent-provisioning.md"
-later = true
 
 [[moved]]
 from = "docs/advent-puzzles.md"
@@ -28,12 +25,10 @@ to = "docs/play/advent-puzzles.md"
 [[moved]]
 from = "docs/advent.md"
 to = "docs/play/advent.md"
-later = true
 
 [[moved]]
 from = "docs/ai-players.md"
 to = ["docs/play/ai-players.md", "docs/play/ai-matches.md", "docs/history/ai-design.md", "docs/play/ai-setup.md", "docs/history/ai-settings.md", "docs/history/ai-runner.md", "docs/history/ai-carousel.md", "docs/history/ai-seats.md", "docs/history/ai-search.md"]
-later = true
 
 [[moved]]
 from = "docs/assets-sunlight.md"
@@ -42,17 +37,14 @@ to = "docs/website/assets-sunlight.md"
 [[moved]]
 from = "docs/assistant.md"
 to = ["docs/website/assistant.md", "docs/website/assistant-settings.md", "docs/history/assistant.md"]
-later = true
 
 [[moved]]
 from = "docs/bughunter-provisioning.md"
 to = "docs/play/bughunter-provisioning.md"
-later = true
 
 [[moved]]
 from = "docs/bughunter.md"
 to = "docs/play/bughunter.md"
-later = true
 
 [[moved]]
 from = "docs/central-chat.md"
@@ -81,7 +73,6 @@ to = ["docs/decisions/bigint-advisory.md", "docs/decisions/bigint-reviews.md"]
 [[moved]]
 from = "docs/crypto-protocol.md"
 to = "docs/security/crypto-protocol.md"
-later = true
 
 [[moved]]
 from = "docs/database-development.md"
@@ -94,7 +85,6 @@ to = "docs/decisions/http.md"
 [[moved]]
 from = "docs/dependency-proposal/beta9c.md"
 to = "docs/decisions/beta9c.md"
-later = true
 
 [[moved]]
 from = "docs/dependency-proposal/chat.md"
@@ -115,7 +105,6 @@ to = "docs/decisions/leptos.md"
 [[moved]]
 from = "docs/dependency-proposal/profile-picture.md"
 to = ["docs/decisions/profile-picture.md", "docs/decisions/picture-formats.md", "docs/decisions/picture-packages.md", "docs/decisions/picture-worker.md", "docs/decisions/picture-animation.md"]
-later = true
 
 [[moved]]
 from = "docs/dependency-proposal/push.md"
@@ -168,17 +157,14 @@ to = "docs/history/upgrade-2026-12-29.md"
 [[moved]]
 from = "docs/dev-mode.md"
 to = "docs/operations/dev-mode.md"
-later = true
 
 [[moved]]
 from = "docs/email.md"
 to = ["docs/accounts/email.md", "docs/accounts/mail-delivery.md"]
-later = true
 
 [[moved]]
 from = "docs/gateway-registry.md"
 to = "docs/gateways/gateway-registry.md"
-later = true
 
 [[moved]]
 from = "docs/handoff.md"
@@ -191,27 +177,22 @@ to = "docs/history/implementation-plan.md"
 [[moved]]
 from = "docs/mcp.md"
 to = "docs/website/mcp.md"
-later = true
 
 [[moved]]
 from = "docs/native-login.md"
 to = ["docs/accounts/native-login.md", "docs/accounts/sign-in-limits.md"]
-later = true
 
 [[moved]]
 from = "docs/notifications.md"
 to = "docs/website/notifications.md"
-later = true
 
 [[moved]]
 from = "docs/page-sign-in.md"
 to = "docs/accounts/page-sign-in.md"
-later = true
 
 [[moved]]
 from = "docs/postgresql.md"
 to = ["docs/operations/postgresql.md", "docs/operations/migrations.md"]
-later = true
 
 [[moved]]
 from = "docs/privacy-training.md"
@@ -224,12 +205,10 @@ to = "docs/accounts/private-objects.md"
 [[moved]]
 from = "docs/profile-pictures.md"
 to = "docs/accounts/profile-pictures.md"
-later = true
 
 [[moved]]
 from = "docs/proposals/frontend-rewrite.md"
 to = ["docs/decisions/frontend-rewrite.md", "docs/history/website-inventory.md", "docs/decisions/website-accounts.md", "docs/decisions/website-recovery.md", "docs/decisions/website-moderation.md", "docs/decisions/website-discovery.md"]
-later = true
 
 [[moved]]
 from = "docs/proposals/website-text-review.md"
@@ -238,7 +217,6 @@ to = "docs/history/website-text-review.md"
 [[moved]]
 from = "docs/push-socket.md"
 to = "docs/website/push-socket.md"
-later = true
 
 [[moved]]
 from = "docs/ranked-placement-study.md"
@@ -247,22 +225,18 @@ to = "docs/history/ranked-placement-study.md"
 [[moved]]
 from = "docs/ranked-replication-assurance.md"
 to = "docs/gateways/ranked-replication-assurance.md"
-later = true
 
 [[moved]]
 from = "docs/ranked.md"
 to = "docs/gateways/ranked.md"
-later = true
 
 [[moved]]
 from = "docs/registration-abuse.md"
 to = ["docs/accounts/registration-abuse.md", "docs/history/registration.md"]
-later = true
 
 [[moved]]
 from = "docs/reports.md"
 to = ["docs/operations/reports.md", "docs/history/report-design.md", "docs/history/report-import.md", "docs/operations/report-tokens.md"]
-later = true
 
 [[moved]]
 from = "docs/roadmap-accounts-web.md"
@@ -270,8 +244,7 @@ to = "docs/history/roadmap-accounts-web.md"
 
 [[moved]]
 from = "docs/security-assurance.md"
-to = ["docs/assurance/README.md", "docs/assurance/2026-10-01.md", "docs/assurance/2026-10-02.md", "docs/assurance/2026-10-03.md", "docs/assurance/2026-10-04.md", "docs/assurance/2026-10-05.md", "docs/assurance/2026-11-01.md", "docs/assurance/2026-11-02.md", "docs/assurance/2026-11-03.md", "docs/assurance/2026-11-04.md", "docs/assurance/2026-11-05.md", "docs/assurance/2026-11-06.md", "docs/assurance/2026-11-07.md", "docs/assurance/2026-11-08.md", "docs/assurance/2026-11-09.md", "docs/assurance/2026-11-10.md", "docs/assurance/2026-11-11.md", "docs/assurance/2026-11-12.md", "docs/assurance/2026-11-13.md", "docs/assurance/2026-11-14.md", "docs/assurance/2026-11-15.md", "docs/assurance/2026-11-16.md", "docs/assurance/2026-12-01.md", "docs/assurance/2026-12-02.md", "docs/assurance/2026-12-03.md"]
-later = true
+to = ["docs/assurance/README.md", "docs/assurance/2026-10-01.md", "docs/assurance/2026-10-02.md", "docs/assurance/2026-10-03.md", "docs/assurance/2026-10-04.md", "docs/assurance/2026-10-05.md", "docs/assurance/2026-11-01.md", "docs/assurance/2026-11-02.md", "docs/assurance/2026-11-03.md", "docs/assurance/2026-11-04.md", "docs/assurance/2026-11-05.md", "docs/assurance/2026-11-06.md", "docs/assurance/2026-11-07.md", "docs/assurance/2026-11-08.md", "docs/assurance/2026-11-09.md", "docs/assurance/2026-11-10.md", "docs/assurance/2026-11-11.md", "docs/assurance/2026-11-12.md", "docs/assurance/2026-11-13.md", "docs/assurance/2026-11-14.md", "docs/assurance/2026-11-15.md", "docs/assurance/2026-11-16.md", "docs/assurance/2026-12-01.md", "docs/assurance/2026-12-02.md", "docs/assurance/2026-12-03.md", "docs/assurance/2026-12-04.md"]
 
 [[moved]]
 from = "docs/security-page.md"
@@ -280,7 +253,6 @@ to = ["docs/security/security-page.md", "docs/history/security-page.md"]
 [[moved]]
 from = "docs/status.md"
 to = ["docs/history/status.md", "docs/history/november-status.md"]
-later = true
 
 [[moved]]
 from = "docs/storage-proposal/README.md"
@@ -289,17 +261,14 @@ to = "docs/decisions/storage.md"
 [[moved]]
 from = "docs/terms.md"
 to = "docs/accounts/terms.md"
-later = true
 
 [[moved]]
 from = "docs/threat-model.md"
 to = "docs/security/threat-model.md"
-later = true
 
 [[moved]]
 from = "docs/tower-access.md"
 to = "docs/play/tower-access.md"
-later = true
 
 [[moved]]
 from = "docs/tower-echoes.md"
@@ -312,77 +281,73 @@ to = "docs/play/tower.md"
 [[moved]]
 from = "docs/web-accounts.md"
 to = ["docs/accounts/web-accounts.md", "docs/accounts/browser.md", "docs/accounts/pairing.md", "docs/accounts/browser-crypto.md"]
-later = true
 
 [[moved]]
 from = "docs/website-design.md"
 to = ["docs/website/website-design.md", "docs/website/navigation.md", "docs/website/pages.md"]
-later = true
 
 [[moved]]
 from = "docs/xtask.md"
 to = ["docs/operations/xtask.md", "docs/operations/release.md"]
-later = true
 
 [[moved]]
 from = "docs/account-deletion.md"
 section = "The operator's erasure (26.11.2026)"
 to = "docs/accounts/account-deletion.md"
 heading = "The operator's erasure"
-later = true
 
 [[moved]]
 from = "docs/assistant.md"
 section = "Drafts for AI players (22 December 2026)"
 to = "docs/website/assistant.md"
 heading = "Drafts for AI players"
-later = true
 
 [[moved]]
 from = "docs/reports.md"
 section = "Triage"
 to = "docs/operations/reports.md"
 heading = "Triage"
-later = true
 
 [[moved]]
 from = "docs/ai-players.md"
 section = "1"
 to = "docs/play/ai-players.md"
 heading = "1. Representation"
-later = true
 
 [[moved]]
 from = "docs/ai-players.md"
 section = "2"
 to = "docs/play/ai-players.md"
 heading = "2. How the runner signs in"
-later = true
 
 [[moved]]
 from = "docs/ai-players.md"
 section = "5"
 to = "docs/play/ai-matches.md"
 heading = "5. The administrator's switch"
-later = true
 
 [[moved]]
 from = "docs/ai-players.md"
 section = "7"
 to = "docs/play/ai-matches.md"
 heading = "7. AI against AI"
-later = true
 
 [[moved]]
 from = "docs/assistant.md"
 section = "5"
 to = "docs/website/assistant-settings.md"
 heading = "5. Budgets"
-later = true
 
 [[moved]]
 from = "docs/assistant.md"
 section = "8"
 to = "docs/website/assistant-settings.md"
 heading = "8. Settings"
-later = true
+
+[[moved]]
+from = "docs/device-sign-in.md"
+to = "docs/accounts/device-sign-in.md"
+
+[[moved]]
+from = "docs/telegram.md"
+to = "docs/operations/telegram.md"

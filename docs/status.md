@@ -1,5 +1,4 @@
-# Implementation notes · October and November
+# Implementation status
 
-For current behaviour, start with [the architecture](architecture.md). For release decisions see the [acceptance gates](history/implementation-plan.md).
-
-Read [Implementation notes · October and November](history/status.md) in the [Central documentation](README.md).
+Read [client availability and earlier milestones](history/status.md#client-availability) in
+the [Central documentation](README.md). See the [release gates](history/implementation-plan.md).

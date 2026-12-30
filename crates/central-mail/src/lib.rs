@@ -2,7 +2,7 @@
 //! (`docs/accounts/email.md`): a code that confirms an address, a reset code, a
 //! notice to an address that was replaced or removed, and the notices to
 //! the account's confirmed address that a reset was finished, that the
-//! password was changed and that an administrator made a reset code.
+//! password was changed, an administrator made a reset code or a device was added.
 //! Central speaks no
 //! SMTP. A separate service on the same host, `baylee-mailer`, takes one
 //! mail a request on loopback and delivers it; this crate reaches nothing
@@ -70,6 +70,8 @@ pub enum What {
     },
     /// A single-use friend invitation link mailed to an optional recipient address.
     FriendInvite,
+    /// A device can now sign in without the password.
+    DeviceAdded,
 }
 
 /// What a mail carries besides its words.
@@ -103,11 +105,14 @@ enum Kind {
         note: Option<String>,
         days: u8,
     },
+    DeviceAdded {
+        label: String,
+        when: String,
+    },
 }
 
-/// One mail to one address. Its words come from this crate; of what a
-/// person typed it holds only the address it goes to and, in a reset mail,
-/// the account's sign-in name. Debug says which mail it is and nothing more.
+/// One mail to one address. Names, device labels and greetings are untrusted
+/// text. Debug says which mail it is and nothing more.
 pub struct Mail {
     to: String,
     account: [u8; 16],
@@ -196,6 +201,20 @@ impl Mail {
     #[must_use]
     pub fn password_changed(to: &str, account: [u8; 16], lang: &str) -> Self {
         Self::new(to, account, lang, Kind::PasswordChanged)
+    }
+
+    /// A notice to the account's confirmed address, with the device's
+    /// bounded label and the store's UTC time. Neither goes in the subject.
+    #[must_use]
+    pub fn device_added(
+        to: &str,
+        account: [u8; 16],
+        lang: &str,
+        label: &str,
+        when: String,
+    ) -> Self {
+        let label = central_api::device::label_from(label).unwrap_or_default();
+        Self::new(to, account, lang, Kind::DeviceAdded { label, when })
     }
 
     /// The notice to `to`, the confirmed address of `account`, that an
@@ -288,6 +307,7 @@ impl Mail {
             | Kind::Removed
             | Kind::ResetDone { .. }
             | Kind::PasswordChanged
+            | Kind::DeviceAdded { .. }
             | Kind::ResetIssued { .. }
             | Kind::RecoveryBackup { .. } => None,
         }
@@ -338,6 +358,7 @@ impl Mail {
                 encrypted: *encrypted,
             },
             Kind::FriendInvite { .. } => What::FriendInvite,
+            Kind::DeviceAdded { .. } => What::DeviceAdded,
         }
     }
 
@@ -351,6 +372,7 @@ impl Mail {
             | Kind::Removed
             | Kind::ResetDone { .. }
             | Kind::PasswordChanged
+            | Kind::DeviceAdded { .. }
             | Kind::ResetIssued { .. }
             | Kind::FriendInvite { .. } => None,
         }
@@ -365,6 +387,7 @@ impl Mail {
             | Kind::Removed
             | Kind::ResetDone { .. }
             | Kind::PasswordChanged
+            | Kind::DeviceAdded { .. }
             | Kind::ResetIssued { .. }
             | Kind::RecoveryBackup { .. }
             | Kind::FriendInvite { .. } => None,
@@ -384,6 +407,7 @@ impl Mail {
             | Kind::Removed
             | Kind::ResetDone { .. }
             | Kind::PasswordChanged
+            | Kind::DeviceAdded { .. }
             | Kind::ResetIssued { .. }
             | Kind::RecoveryBackup { .. }
             | Kind::FriendInvite { .. } => None,

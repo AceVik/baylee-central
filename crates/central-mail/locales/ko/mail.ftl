@@ -3,6 +3,7 @@
 # One message a line: `id = text`. `{ $name }` is replaced when a mail is written.
 
 brand = Baylee
+
 code-label = 내 코드
 code-secret = 이 코드를 다른 사람에게 알려 주지 마세요. Baylee에서는 누구도 이 코드를 묻지 않아요.
 footer = Baylee는 이메일로 비밀번호를 묻지 않아요. 이 주소가 Baylee 계정에 입력되어서 이 메일을 받으셨어요.
@@ -57,6 +58,14 @@ issued-title = 관리자가 재설정 코드를 만들었어요
 issued-body = Baylee 관리자가 이 주소의 Baylee 계정에 재설정 코드를 만들었어요. 이 코드로 계정의 새 비밀번호를 설정할 수 있어요.
 issued-valid = 코드는 { $hours }시간 동안 한 번만 쓸 수 있어요. 사용하기 전까지 비밀번호는 그대로 쓸 수 있어요.
 issued-not-you = 요청한 적이 없다면 로그인해서 보안 페이지에서 비밀번호를 변경하세요. 그러면 코드가 무효가 돼요. 그런 다음 관리자에게 알리세요.
+
+# A device can sign in without the password.
+device-subject = 새 기기에서 Baylee 계정에 로그인할 수 있어요
+device-title = 기기가 추가되었어요
+device-body = 이제 이 기기에서는 Baylee 비밀번호 없이 로그인할 수 있어요.
+device-name = 기기 이름: { $name }
+device-when = 추가된 시간: { $when }
+device-not-you = 직접 추가한 기기가 아니라면 계정 보안 페이지에서 기기 이름 옆의 ‘삭제’를 선택하고 즉시 비밀번호를 변경하세요.
 
 # The confirmation mail's button, which opens the security page with the code filled in.
 confirm-link = 주소 확인

@@ -604,7 +604,7 @@ pub enum Request {
         request: crate::email::EmailRequest,
     },
     /// Ask for a reset code by mail, without a session (`docs/accounts/email.md`
-    /// §"ResetMail { username, lang }"). Central answers `Done` whatever the name:
+    /// §"`ResetMail { username, lang }`"). Central answers `Done` whatever the name:
     /// a code goes to the account's confirmed address if the name is an
     /// account that has one and may be reset; nobody else learns which.
     /// `Busy` when the asking address or Central as a whole asked too
@@ -784,6 +784,42 @@ pub enum Request {
         handle: Token,
         /// The verifier whose SHA-256 the claim sent, 32 bytes.
         verifier: Vec<u8>,
+    },
+    /// Let a device sign in to this session's account with a key of its own from
+    /// now on (native listener only; `docs/accounts/device-sign-in.md`). The
+    /// session's password must have been proven in the last
+    /// [`crate::device::PROOF_MINUTES`] minutes: an older one, and every session a
+    /// device made, is answered with [`Response::ProveAgain`] and nothing is
+    /// stored. Answered with [`Response::DeviceEnrolled`]; the same key again
+    /// replaces the device it named. `Conflict` with
+    /// [`crate::device::PER_ACCOUNT`] devices already there.
+    DeviceEnroll {
+        /// The Ed25519 public key made from the device's secret, 32 bytes.
+        public_key: Vec<u8>,
+        /// What its holder calls it ([`crate::device::label`]).
+        label: String,
+        /// Its system.
+        platform: crate::device::DevicePlatform,
+    },
+    /// Ask for something to sign (native listener only, no session). Answered with
+    /// [`Response::DeviceChallenge`] for every id, whether a device has it or not:
+    /// what comes of it is said by [`Request::DeviceLogin`] alone.
+    DeviceChallenge {
+        /// The device's id.
+        device: [u8; 16],
+    },
+    /// Sign in with the device's key (native listener only, no session). Answered
+    /// with [`Response::DeviceSession`], which takes the place of the account's
+    /// native session as a password sign-in's does. `Rejected` for every reason
+    /// there is, in the same words; the nonce is spent by the first attempt that
+    /// names it.
+    DeviceLogin {
+        /// The device's id.
+        device: [u8; 16],
+        /// The nonce of [`Response::DeviceChallenge`], 32 bytes.
+        nonce: Vec<u8>,
+        /// Ed25519 over `central_crypto::device::login_message`, 64 bytes.
+        signature: Vec<u8>,
     },
     /// The page Central signs in as a client, which its operator names
     /// (`docs/accounts/page-sign-in.md`; browser listener only, no session). Answered
@@ -1386,8 +1422,9 @@ pub enum Response {
         /// Absolute Unix-seconds expiry.
         expires_at: i64,
     },
-    /// The order needs a password sign-in less than 30 minutes old, and this session's is
-    /// older ([`Request::GatewayOrderToken`]). Nothing was signed.
+    /// What was asked needs a password sign-in less than 30 minutes old
+    /// ([`Request::GatewayOrderToken`]) or less than ten ([`Request::DeviceEnroll`]), and
+    /// this session's is older or none. Nothing was signed or stored.
     ProveAgain {},
     /// A heartbeat was taken; the answer names the revocations to catch up to.
     GatewayHeartbeat {
@@ -1479,7 +1516,8 @@ pub enum Response {
         /// The account holds Central's administrator role.
         admin: bool,
         /// Absolute Unix seconds of the session's password sign-in; renewal
-        /// never moves it.
+        /// never moves it. 0 for a session a device's key made, which proves
+        /// no password ([`Request::DeviceLogin`]).
         signed_in_at: i64,
         /// Absolute Unix-seconds expiry; this query does not renew it.
         expires_at: i64,
@@ -1536,6 +1574,40 @@ pub enum Response {
         tag: Option<u32>,
         /// The master key sealed to the client's key, 80 bytes.
         sealed: Vec<u8>,
+        /// Absolute Unix-seconds expiry of the session.
+        expires_at: i64,
+    },
+    /// A device may sign in from now on ([`Request::DeviceEnroll`]).
+    DeviceEnrolled {
+        /// Its id, for the record on the device and every later request.
+        device: [u8; 16],
+        /// The account and the epoch the record is bound to.
+        identity: Identity,
+        /// Central's half of what opens the master key put away on the device, 32
+        /// bytes. Never keep it there and never log it.
+        half: Vec<u8>,
+    },
+    /// Something to sign, once and soon ([`Request::DeviceChallenge`]).
+    DeviceChallenge {
+        /// 32 random bytes.
+        nonce: Vec<u8>,
+    },
+    /// The session a device made ([`Request::DeviceLogin`]). It rests on no
+    /// password, so whatever asks for a recent one refuses it.
+    DeviceSession {
+        /// The new native session's bearer.
+        token: SignedToken,
+        /// The account and the epoch: the record on the device is opened for
+        /// exactly these.
+        identity: Identity,
+        /// The account's canonical username.
+        username: String,
+        /// Its display name; none until the account chose one.
+        display_name: Option<String>,
+        /// Its tag beside the display name; none until drawn or carried.
+        tag: Option<u32>,
+        /// Central's half, as [`Response::DeviceEnrolled`] gave it.
+        half: Vec<u8>,
         /// Absolute Unix-seconds expiry of the session.
         expires_at: i64,
     },
@@ -1620,6 +1692,11 @@ pub enum Response {
         /// This gateway's terms in force when the account has not accepted
         /// them yet; none when nothing is open.
         terms: Option<TermsDocument>,
+        /// Whether its page names itself to the website (`Referer`, its origin
+        /// alone), as Baylee's do from 0.5.5 on: the website then asks only
+        /// for a browser that says it comes from `origin`.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        referrer: bool,
     },
     /// A code for one gateway ([`Request::WebPlayApprove`]).
     WebPlayApproved {
@@ -1780,6 +1857,10 @@ impl Response {
             | Self::Pending
             | Self::Approved
             | Self::PairSession { .. }
+            // So is a device's sign-in, and none of these three holds one either.
+            | Self::DeviceEnrolled { .. }
+            | Self::DeviceChallenge { .. }
+            | Self::DeviceSession { .. }
             // The page is younger than protocol 3, and none of these holds a
             // field protocol 3 added.
             | Self::PageServed { .. }
@@ -2556,8 +2637,19 @@ mod tests {
                     name: "Example".into(),
                     official: false,
                     terms: None,
+                    referrer: false,
                 },
                 r#"{"result":"web_play_target","origin":"https://gateway.example","name":"Example","official":false,"terms":null}"#.to_owned(),
+            ),
+            (
+                Response::WebPlayTarget {
+                    origin: "https://gateway.example".into(),
+                    name: "Example".into(),
+                    official: true,
+                    terms: None,
+                    referrer: true,
+                },
+                r#"{"result":"web_play_target","origin":"https://gateway.example","name":"Example","official":true,"terms":null,"referrer":true}"#.to_owned(),
             ),
             (
                 Response::WebPlayApproved {

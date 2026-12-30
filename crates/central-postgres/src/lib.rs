@@ -14,6 +14,7 @@ pub mod cards_import;
 mod connection;
 mod legacy;
 pub use accounts::mcp_oauth;
+pub use accounts::telegram;
 mod pending;
 pub use accounts::ai::operator::{
     AiApplied, AiPlan, AiPlayerPlan, AiSettingsPlan, LeagueDeckPlan, PlanFault, PlayerApplied,
@@ -38,7 +39,9 @@ pub use accounts::{
     lift_decks, page_gateways, provision_tower_award_issuer, rerank, step_revocations, sweep,
     sweep_with, unlift_decks,
 };
-/// The assistant's settings (`docs/website/assistant-settings.md` §8, migration 000059).
+pub use accounts::{DeviceKey, DeviceSignIn, Enrolment};
+/// The assistant's settings (`docs/website/assistant-settings.md` §8,
+/// migration 000059).
 pub mod assistant {
     pub use super::accounts::{KeyWrite, SealedKey, StoredAssistant};
 }

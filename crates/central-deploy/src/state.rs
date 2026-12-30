@@ -11,6 +11,8 @@ use std::path::Path;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Phase {
+    /// Only the private copy may have changed.
+    Rehearsing,
     /// Central stops and is dumped. The database is as it was.
     Dumping,
     /// The new programs go in, migrate, get their rights and start.
@@ -83,6 +85,9 @@ pub struct State {
     pub under: Option<Under>,
     #[serde(default)]
     pub failed: Option<Failed>,
+    /// Separate from a live failure. Its dump may still be needed.
+    #[serde(default)]
+    pub refused: Option<Failed>,
     #[serde(default)]
     pub waiting: Option<Waiting>,
     /// When GitHub was last asked, in seconds of the Unix clock.

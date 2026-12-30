@@ -3,6 +3,7 @@
 # One message a line: `id = text`. `{ $name }` is replaced when a mail is written.
 
 brand = Baylee
+
 code-label = Ваш код
 code-secret = Никому не передавайте этот код. В Baylee его никто не спрашивает.
 footer = Baylee никогда не спрашивает ваш пароль по почте. Вы получили это письмо, потому что этот адрес был указан для аккаунта Baylee.
@@ -57,6 +58,14 @@ issued-title = Администратор создал код сброса
 issued-body = Администратор Baylee создал код сброса для аккаунта Baylee с этим адресом. С ним для аккаунта можно задать новый пароль.
 issued-valid = Код срабатывает один раз и действует { $hours } ч. Пока он не использован, ваш пароль работает как раньше.
 issued-not-you = Если вы его не просили, войдите и смените пароль на странице безопасности: это отменит код. Затем сообщите администратору.
+
+# A device can sign in without the password.
+device-subject = С нового устройства можно войти в ваш аккаунт Baylee
+device-title = Добавлено устройство
+device-body = Теперь с этого устройства можно войти без пароля Baylee.
+device-name = Название устройства: { $name }
+device-when = Дата добавления: { $when }
+device-not-you = Если вы не добавляли это устройство, откройте страницу безопасности аккаунта, нажмите «Удалить» рядом с названием устройства и сразу смените пароль.
 
 # The confirmation mail's button, which opens the security page with the code filled in.
 confirm-link = Подтвердить адрес

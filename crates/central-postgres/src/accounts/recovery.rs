@@ -2,7 +2,11 @@
 //! session's account, and a recovery wrapper made after a sign-in for an
 //! account that has none, which is every account moved from the official
 //! gateway (migration 000010).
-use super::{AccountStore, Error, Identity, Session, Token, identity, statement};
+use super::{
+    AccountStore, Error, Identity, Session, Token, identity,
+    proof::{BY_PASSWORD, PROVEN, fresh},
+    statement,
+};
 use central_api::wire::AccountSource;
 use central_crypto::vault::WrappedMasterKey;
 use sea_orm::{ConnectionTrait, TransactionTrait, prelude::Uuid};
@@ -21,7 +25,7 @@ pub struct Summary {
     pub source: AccountSource,
     /// The account has a recovery wrapper.
     pub recovery: bool,
-    /// The account holds the administrator role.
+    /// The session can exercise the account's administrator role.
     pub admin: bool,
     /// Absolute Unix seconds of the session's password sign-in; renewal never
     /// moves it.
@@ -49,16 +53,18 @@ impl AccountStore {
         let row = self
             .db
             .query_one_raw(statement(
-                "SELECT a.id, a.vault_epoch, a.username_key, a.source, a.display_name, a.tag,
+                &format!(
+                    "SELECT a.id, a.vault_epoch, a.username_key, a.source, a.display_name, a.tag,
              a.recovery_wrapped_master IS NOT NULL AS recovery,
-             EXISTS (SELECT 1 FROM central_identity.account_roles r
+             {BY_PASSWORD} AND EXISTS (SELECT 1 FROM central_identity.account_roles r
                  WHERE r.account_id = a.id AND r.role = 'admin') AS admin,
-             floor(extract(epoch FROM COALESCE(s.proven_at, s.created_at)))::bigint AS signed_in_at,
+             floor(extract(epoch FROM {PROVEN}))::bigint AS signed_in_at,
              floor(extract(epoch FROM s.expires_at))::bigint AS expires_at
              FROM central_identity.accounts a JOIN central_identity.sessions s
              ON s.account_id = a.id AND s.credential_revision = a.credential_revision
              WHERE s.digest = $1 AND s.kind = $2 AND a.credential IS NOT NULL
-             AND s.expires_at > pg_catalog.clock_timestamp()",
+             AND s.expires_at > pg_catalog.clock_timestamp()"
+                ),
                 vec![session.digest().to_vec().into(), session.kind().into()],
             ))
             .await
@@ -108,12 +114,12 @@ impl AccountStore {
         let session = Session::Browser(browser);
         let tx = self.db.begin().await.map_err(|_| Error::Unavailable)?;
         let row = tx.query_one_raw(statement(
-            "SELECT a.id, a.recovery_wrapped_master, a.source = 'registered' OR a.legacy_closed AS moved,
-             COALESCE(s.proven_at, s.created_at) > pg_catalog.clock_timestamp() - interval '10 minutes' AS fresh
+            &format!("SELECT a.id, a.recovery_wrapped_master, a.source = 'registered' OR a.legacy_closed AS moved,
+             {} AS fresh
              FROM central_identity.accounts a JOIN central_identity.sessions s
              ON s.account_id = a.id AND s.credential_revision = a.credential_revision
              WHERE s.digest = $1 AND s.kind = $2 AND a.credential IS NOT NULL
-             AND s.expires_at > pg_catalog.clock_timestamp() FOR UPDATE OF a",
+             AND s.expires_at > pg_catalog.clock_timestamp() FOR UPDATE OF a", fresh(10)),
             vec![session.digest().to_vec().into(), session.kind().into()],
         )).await.map_err(|_| Error::Unavailable)?.ok_or(Error::Rejected)?;
         let account: Uuid = row.try_get("", "id").map_err(|_| Error::Unavailable)?;

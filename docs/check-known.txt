@@ -13,12 +13,3 @@ crates/central-web/locales/pt-br/gateways.ftl	page	docs/protocol.md
 crates/central-web/locales/ru/gateways.ftl	page	docs/protocol.md
 crates/central-web/locales/zh-hans/gateways.ftl	page	docs/protocol.md
 crates/central-web/locales/zh-hant/gateways.ftl	page	docs/protocol.md
-docs/administration.md	page	docs/accounts-admin-proposal.md
-docs/administration.md	page	docs/protocol.md §"Administration from the client"
-docs/operations.md	inexact	administration.md §"Report tokens"
-docs/operations.md	inexact	§"The server-rendered website"
-docs/operations.md	page	docs/central-login.md
-docs/operations.md	page	docs/central-login.md §"Cutover"
-docs/operations.md	page	docs/central-login.md §"Deploying this"
-docs/operations.md	page	docs/dev/media.md
-docs/operations.md	page	docs/feedback.md §"The one-time copy to Central"

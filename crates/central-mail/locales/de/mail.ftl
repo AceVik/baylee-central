@@ -6,6 +6,7 @@
 # maskiert.
 
 brand = Baylee
+
 code-label = Dein Code
 code-secret = Gib diesen Code nicht weiter. Niemand von Baylee fragt danach.
 footer = Baylee fragt nie per E-Mail nach deinem Passwort. Du bekommst diese Mail, weil diese Adresse für einen Baylee-Account angegeben wurde.
@@ -70,6 +71,14 @@ issued-title = Ein Administrator hat einen Reset-Code ausgestellt
 issued-body = Ein Administrator von Baylee hat für den Baylee-Account dieser Adresse einen Reset-Code ausgestellt. Mit ihm lässt sich ein neues Passwort für den Account setzen.
 issued-valid = Der Code gilt einmal, { $hours } Stunden lang. Bis er benutzt wird, gilt dein Passwort wie bisher.
 issued-not-you = Wenn du ihn nicht angefordert hast, melde dich an und ändere dein Passwort auf der Sicherheitsseite: Damit endet der Code. Sag danach einem Administrator Bescheid.
+
+# Ein Gerät kann sich ohne Passwort anmelden.
+device-subject = Ein neues Gerät kann sich bei deinem Baylee-Konto anmelden
+device-title = Gerät hinzugefügt
+device-body = Mit diesem Gerät kannst du dich jetzt ohne dein Baylee-Passwort anmelden.
+device-name = Gerätename: { $name }
+device-when = Hinzugefügt am { $when }
+device-not-you = Du hast das Gerät nicht hinzugefügt? Öffne die Sicherheitsseite deines Kontos, wähle neben dem Gerät „Entfernen“ und ändere sofort dein Passwort.
 
 # Sicherung des Wiederherstellungscodes als ZIP-Anhang. `name` ist das Handle oder der Anmeldename.
 recovery-backup-subject = Deine Sicherung des Baylee-Wiederherstellungscodes

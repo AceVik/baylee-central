@@ -12,6 +12,7 @@ pub mod countries;
 pub mod games;
 pub mod stats;
 pub mod sums;
+pub mod telegram;
 
 use crate::Error;
 use crate::Token;
@@ -428,6 +429,11 @@ pub enum AdminRequest {
     /// by month alone, a count below five never as its number. Answered
     /// with [`AdminAnswer::Countries`].
     Countries,
+    /// The caller's Telegram settings.
+    Telegram {
+        /// One read or change.
+        settings: telegram::Settings,
+    },
 }
 
 /// Most AI players a listing shows.
@@ -551,6 +557,7 @@ impl AdminRequest {
     #[must_use]
     pub const fn changes(&self) -> bool {
         match self {
+            Self::Telegram { settings } => !matches!(settings, telegram::Settings::Read),
             Self::SetAdmin { .. }
             | Self::ResetLogin { .. }
             | Self::SetGatewayApproval { .. }
@@ -720,7 +727,8 @@ pub struct AdminAccount {
     pub state: AccountState,
     /// When it was reserved, in Unix seconds.
     pub created_at: i64,
-    /// Its last password sign-in, in Unix seconds, if any since Central kept it.
+    /// Its last sign-in, with the password or a device's own key, in Unix seconds, if any
+    /// since Central kept it.
     pub last_sign_in_at: Option<i64>,
     /// It holds the administrator role.
     pub admin: bool,
@@ -1110,6 +1118,11 @@ pub enum AdminAnswer {
     Countries {
         /// By month, newest first, then by country and event.
         counts: Vec<countries::CountryCount>,
+    },
+    /// Absent when the operator has configured no bot.
+    Telegram {
+        /// The calling administrator's settings.
+        state: Option<telegram::State>,
     },
 }
 

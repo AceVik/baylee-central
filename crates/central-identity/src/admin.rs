@@ -17,6 +17,9 @@ impl IdentityService {
             return Err(Error::Rejected);
         };
         let answer = match request {
+            AdminRequest::Telegram { settings } => AdminAnswer::Telegram {
+                state: self.store.telegram_settings(cookie, settings).await?,
+            },
             // The reads of accounts, the audit, gateways, the legacy store
             // and ranked games.
             request @ (AdminRequest::Accounts { .. }

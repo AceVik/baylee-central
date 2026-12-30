@@ -2,7 +2,7 @@
 //! for and the verifier it was asked with; what a stolen website cookie can do
 //! with one; and what somebody gets who began a request that a person approves
 //! by mistake.
-use super::{Consent, Fixture, PLAY, Person, SITE, copy, refused, service};
+use super::{Consent, Fixture, PLAY, Person, SITE, copy, refused};
 use central_api::{
     Error, Token,
     page::request_digest,
@@ -125,13 +125,7 @@ pub(super) fn good_once(f: &Fixture<'_>, person: &Person, other: &Person) {
     // For a page the operator has since put elsewhere; it is spent there too.
     let raw = Raw::new();
     let code = approved(&raw);
-    let moved = service(
-        f.store,
-        f.http.endpoint(),
-        f.keys,
-        f.bridge,
-        Some("http://127.0.0.1:28799"),
-    );
+    let moved = f.service(Some("http://127.0.0.1:28799"));
     assert_eq!(
         refused(
             f.runtime
@@ -164,7 +158,7 @@ pub(super) fn good_once(f: &Fixture<'_>, person: &Person, other: &Person) {
     assert_eq!(f.page_sessions(person), 0);
 
     // No page: nothing of it is known.
-    let without = service(f.store, f.http.endpoint(), f.keys, f.bridge, None);
+    let without = f.service(None);
     for request in [Request::PublicPopulation {}, raw.redeem(&code)] {
         assert_eq!(
             refused(f.runtime.block_on(without.handle_page(request, None, None))),

@@ -164,3 +164,9 @@ cancellation/timeouts, account changes, coalescing and stale contact/group reads
 PWA installation, opt-in notifications, granular profile switches and administrative
 notification categories are described in [notifications](../website/notifications.md). Chat
 keys and plaintext never enter the PWA cache or push payloads.
+
+An optional [Telegram notice](../operations/telegram.md#events-and-boundaries)
+for an administrator depends on which encrypted deliveries a recipient
+device actually fetches. The store ignores the cursor and the extra row
+it reads to see if another page exists. Even background sync can cancel
+a notice. A fetch reveals neither an open window nor a read receipt.

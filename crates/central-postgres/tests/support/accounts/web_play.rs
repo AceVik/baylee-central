@@ -240,6 +240,21 @@ async fn only_approved_gateways_are_targets(play: &Play<'_>, first: [u8; 16], pe
         (ONE, "A gateway")
     );
     assert!(target.terms_accepted, "none published");
+    // Its version is the one its heartbeat named, not the one it was registered with.
+    assert_eq!(target.version, None);
+    let beat = async |version: &str, seen: &str| {
+        sql(
+            play.operator,
+            &format!("UPDATE central_identity.gateways SET version = $2, last_seen = {seen} WHERE origin = $1"),
+            vec![ONE.into(), version.into()],
+        )
+        .await;
+        let target = play.store.play_target(&cookie, play.one.at()).await;
+        target.unwrap().version
+    };
+    let named = beat("0.5.5-beta.o1", "pg_catalog.clock_timestamp()").await;
+    assert_eq!(named.as_deref(), Some("0.5.5-beta.o1"));
+    assert_eq!(beat("1", "NULL").await, None);
     let refuse = async |at: &Origins, why: &str| {
         assert_eq!(
             refused(play.store.play_target(&cookie, at.at()).await),

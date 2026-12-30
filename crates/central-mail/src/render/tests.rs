@@ -48,6 +48,13 @@ fn mails(lang: Lang) -> (Vec<Mail>, String, String) {
                 Some("Come play a match!"),
                 7,
             ),
+            Mail::device_added(
+                to,
+                account,
+                lang.code(),
+                "Laptop",
+                "2026-12-30 15:04:05 UTC".into(),
+            ),
         ],
         code.display().to_string(),
         reset.display().to_string(),
@@ -77,6 +84,7 @@ fn expected_links(mail: &Mail, lang: Lang) -> Vec<String> {
         | crate::What::Replaced
         | crate::What::Removed
         | crate::What::ResetIssued
+        | crate::What::DeviceAdded
         | crate::What::RecoveryBackup { .. } => "account/security".to_owned(),
         crate::What::FriendInvite => {
             let code = mail.invite_code().expect("invite mail carries invite code");
@@ -640,7 +648,7 @@ fn a_finished_reset_lists_what_came_of_it() {
             // the warning and the button stay, after the facts
             assert!(content.warning.is_some() && content.link.is_some());
         }
-        // the recovery-backup and invite mails carry 2 facts; the remaining mails say theirs in paragraphs
+        // The backup, invitation and device notice each carry two facts.
         for (at, mail) in mails.iter().enumerate() {
             match at {
                 4 | 5 => {}
@@ -654,6 +662,13 @@ fn a_finished_reset_lists_what_came_of_it() {
                     vec![
                         lang.text("invite-fact-friend", &[]),
                         lang.text("invite-valid", &[("days", "7")]),
+                    ]
+                ),
+                11 => assert_eq!(
+                    content(mail, SITE).facts,
+                    [
+                        lang.text("device-name", &[("name", "Laptop")]),
+                        lang.text("device-when", &[("when", "2026-12-30 15:04:05 UTC")]),
                     ]
                 ),
                 _ => assert_eq!(content(mail, SITE).facts, Vec::<String>::new()),
@@ -769,7 +784,7 @@ fn what_is_written_into_the_html_is_escaped() {
         escape("<a href=\"x\">O'Brien & co</a>"),
         "&lt;a href=&quot;x&quot;&gt;O&#39;Brien &amp; co&lt;/a&gt;"
     );
-    // A name is the only text a person chose. `Mail::reset` leaves it
+    // The sign-in name is the text a person chose here. `Mail::reset` leaves it
     // nothing to escape; the writer escapes it all the same, in the
     // paragraph (in bold) and in the preview beside the subject.
     let reset = ResetCode::generate().unwrap();
@@ -818,6 +833,7 @@ fn every_mail_written_out_for_a_look() {
         "recovery-backup-encrypted",
         "recovery-backup-plain",
         "friend-invite",
+        "device-added",
     ];
     for lang in [Lang::En, Lang::De] {
         let (mails, ..) = mails(lang);
@@ -867,4 +883,33 @@ fn friend_invite_mail_escapes_note_and_formats_singular_and_plural_days() {
     let rendered_de = render(&plural, SITE, false);
     assert!(rendered_de.text.contains("14 Tage lang"));
     assert!(!rendered_de.text.contains("Nachricht:"));
+}
+
+#[test]
+fn the_device_label_is_bounded_text_only_in_the_body() {
+    let when = "2026-12-30 15:04:05 UTC";
+    let label = format!("\n<em>\u{202e}&\"'{}tail", "界".repeat(32));
+    let cleaned = format!("<em>&\"'{}", "界".repeat(19));
+    assert_eq!(cleaned.len(), central_api::device::MAX_LABEL);
+    for lang in Lang::ALL {
+        let mail = Mail::device_added(
+            "device@example.org",
+            [7; 16],
+            lang.code(),
+            &label,
+            when.into(),
+        );
+        assert_eq!(format!("{mail:?}"), "Mail(DeviceAdded, [REDACTED])");
+        assert!(mail.code().is_none() && mail.ttl_secs().is_none() && mail.attachment().is_none());
+        let rendered = render(&mail, SITE, false);
+        assert!(rendered.text.contains(&cleaned));
+        assert!(rendered.html.contains(&escape(&cleaned)));
+        assert!(!rendered.html.contains("<em>"));
+        assert!(!rendered.subject.contains("<em>"));
+        for body in [&rendered.text, &rendered.html] {
+            assert!(body.contains(when));
+            assert!(!body.contains("tail") && !body.contains('\u{202e}'));
+            assert!(body.contains(&format!("{SITE}/{}/account/security", lang.code())));
+        }
+    }
 }

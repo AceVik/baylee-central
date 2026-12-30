@@ -207,19 +207,29 @@ the site's files into one payload and writes the manifest beside it
 (`crates/central-package`). What a server does with it is in
 [operations](../operations.md#updates-from-signed-packages).
 
-1. It asks the new `central-service` for its migrations (`--migrations`).
-2. It tries the release on a throwaway PostgreSQL. With `--before`, the package
-   of the release before, that one makes the database and `central-load` plays an
-   evening on it; the new one migrates it, gets its rights and has to answer
-   as this commit. Then the release before has to start on the result with its own
-   rights, which it gets as the server gives them, and carry another evening
-   without a kind of refusal its first one did not have (`busy` apart, which hangs
-   on the machine's speed). If it does, and no new migration is in
-   `central_migration::ONE_WAY`, the manifest names it as the one to go back to.
-   A package of the release before that is refused, say because its key is recorded
-   no more, is no way back and no failure.
-3. It names every commit the release contains, from a checkout with its full
-   history.
+1. Ask the candidate for its migrations with `--migrations` and record
+   the commits from the full checkout.
+2. CI sets `CENTRAL_TRIAL_SOURCE` to the previous tag’s sources. Its commit
+   must be an ancestor and match the verified `--before` package when
+   supplied. A refused package stops the build. Without a package CI
+   builds the previous service and stages its grants in `target/debug`.
+   This path makes no rollback claim.
+3. Start the predecessor on disposable PostgreSQL. Its own load driver
+   fills the database. An empty accounts table fails the trial. Migrate
+   with the candidate, apply its grants and check that it serves the
+   expected commit.
+4. For rollback to a signed predecessor, check for new migrations in
+   `central_migration::ONE_WAY`. Revoke the candidate’s rights, restore
+   the old grants and try the predecessor again. Its load run must add
+   no new kind of refusal apart from `busy`, which depends on timing.
+   Run `central-postgres --test release` from the old sources on the
+   migrated database without resetting it or running the old migrator.
+   Missing or failing store tests rule out a rollback claim. The manifest
+   names the predecessor only if these checks pass.
+
+The [trial](../../crates/xtask/src/package/trial.rs) uses synthetic data.
+After signing, the installer also [rehearses on a private copy](../operations.md#updates-from-signed-packages)
+before it stops the existing service.
 
 `<out>/summary.md` says in its first line whether there is a way back. The
 release job shows it before the owner approves the signature. Nothing is signed
@@ -233,13 +243,17 @@ checkout's.
 
 ## The installer on a throwaway server (`deploy-test`)
 
-`central-deploy`, as it is shipped and with the shipped units, on a container with
-systemd, PostgreSQL 18 and git (`crates/central-stage/Containerfile`). Around it
-`crates/central-stage` plays the releases' page, the mailer, a gateway deploy, a
-backup, ranked matches and made-up releases, each of which does one thing wrong
-or none. Every scene starts on an empty server; a refusal has to name its
-reason. CI runs it for every change. `cargo xtask deploy-test restored`
-plays only the scenes whose name holds the word.
+CI tests `central-deploy` and its units in a [container](../../crates/central-stage/Containerfile)
+with systemd, PostgreSQL 18 and Git. The `central-stage` fixture simulates
+the releases page, mailer, gateway deployment, backup and ranked matches.
+Each scenario starts with an empty server and a synthetic release. Every
+refusal must give a reason. Use `cargo xtask deploy-test restored` to run
+only scenarios with `restored` in the name.
+
+The rehearsal scenes interrupt the private cluster, deny disk space,
+fail a migration and silently delete a row. They check the original
+process and records, cleanup and absence of a second alarm on retry.
+Another migration fails only after the running service stops.
 
 One scene has the real `central-service`, built as for tests, on its real tables
 with `ops/grants.sql` and over TLS: it goes in, a release after it fails and it
@@ -248,8 +262,8 @@ corrected one goes in. The releases that fail are the real one with a table, a
 schema and a right more that does not start. The website is made up there too.
 
 - The container has no network and publishes no port. It is not privileged:
-  systemd needs `CAP_SYS_ADMIN` and no AppArmor profile, to give each unit the
-  file system its unit file asks for.
+  systemd needs `CAP_SYS_ADMIN` and no AppArmor profile for mounts, plus
+  `CAP_NET_ADMIN` for the private loopback used during rehearsal.
 - PostgreSQL runs beside systemd and not in a container of its own; a stand-in
   for `docker exec` runs its programs there. Not tried here: Docker itself, the
   real website, and the server's own configuration.

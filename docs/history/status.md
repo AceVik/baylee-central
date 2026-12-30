@@ -1,6 +1,17 @@
-# Implementation notes · October and November
+# Implementation status and earlier milestones
 
-[History](README.md) · Historical record. For current behaviour see the [documentation](../README.md).
+[Documentation](../README.md) › [History](README.md)
+
+## Client availability
+
+Central implements [Telegram notices for administrators](../operations/telegram.md)
+and [sign-in with a device key](../accounts/device-sign-in.md). No released
+client offers either feature yet.
+
+## October and November records
+
+These notes describe earlier milestones. For current behaviour see the
+[architecture](../architecture.md) and [release gates](implementation-plan.md).
 
 ## Integration hardening milestone
 

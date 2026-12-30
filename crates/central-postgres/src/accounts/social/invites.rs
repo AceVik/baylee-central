@@ -342,8 +342,8 @@ async fn pending_invite_email(
     let Some(addr) = invited_email.filter(|raw| api_email::address(raw).is_ok()) else {
         return Ok(None);
     };
-    let (holder_id, fresh) = super::super::email::holder(tx, session, false).await?;
-    if holder_id != me || !fresh {
+    let holder = super::super::email::holder(tx, session, false).await?;
+    if holder.account != me || !holder.fresh {
         return Ok(None);
     }
     let has_confirmed = tx
@@ -825,8 +825,9 @@ impl AccountStore {
         api_email::address(address)?;
         api_email::language(lang)?;
         let tx = self.db.begin().await.map_err(unavailable)?;
-        let (account, fresh) = super::super::email::holder(&tx, session, true).await?;
-        if !fresh {
+        let holder = super::super::email::holder(&tx, session, true).await?;
+        let account = holder.account;
+        if !holder.fresh {
             return Ok(false);
         }
         let res = tx

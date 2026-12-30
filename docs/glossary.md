@@ -19,6 +19,8 @@ travel in opposite directions. They use different tokens.
 | **Gateway owner** | The account responsible for a registered gateway. It manages that gateway’s credentials and administrators. |
 | **Gateway administrator** | Someone allowed to manage one gateway. A particular action may need its own signed pass. |
 | **Central administrator** | An account with a service role checked by Central. See [administration](administration.md). |
+| **Sign-in device** | One registered client installation for one account. Its signing key is separate from a chat device’s keys. [Device sign-in](accounts/device-sign-in.md) |
+| **Telegram destination** | A direct chat or private channel linked to one Central administrator. Each destination has its own event switches. [Notices](operations/telegram.md) |
 | **Bridge** | The official gateway’s connection to Central under a dedicated credential. It can submit official results for activities such as [challenges](play/challenges.md). |
 | **Runner** | A program that plays for one or more specified AI accounts. A runner can also take over an assigned model seat under a separate grant. |
 
@@ -62,6 +64,8 @@ See [kinds](../crates/central-crypto/src/jwt.rs),
 | What travels | What it opens |
 | --- | --- |
 | [Access and refresh cookies](accounts/browser.md#session-cookies) | The first authenticates website calls. The second can be exchanged once for a fresh pair. |
+| [Device signature](security/crypto-protocol.md#a-devices-key) | A single challenge response for a native player session. Central’s **half** is a random value the client also needs to open the local account key. |
+| [Telegram linking code](operations/telegram.md#setup) | A one-use code connects one administrator’s chat or channel. The **bot token** authenticates the service to Telegram. |
 | [Page bearer](accounts/page-sign-in.md) | Baylee’s game page calls the page listener with its own session. |
 | [Gateway credentials](gateways/gateway-registry.md) | A registered gateway uses separate sign-in and heartbeat credentials. A named link token (`bgt_`) carries selected sign-in, listing or Ranked scopes. |
 | [Play code](accounts/pairing.md#signing-in-at-a-gateway-from-the-browser) | After browser approval the chosen gateway redeems a code for a play session. |

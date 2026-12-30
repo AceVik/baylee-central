@@ -11,7 +11,7 @@
 - [Implementation sequence and acceptance gates](implementation-plan.md)
 - [Roadmap: accounts, website and administration](roadmap-accounts-web.md)
 - [Early integration handoff](handoff.md)
-- [Implementation notes · October and November](status.md)
+- [Client availability and earlier milestones](status.md)
 - [Milestone notes · November](november-status.md)
 
 ## Play and the assistant

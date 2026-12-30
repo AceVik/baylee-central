@@ -3,6 +3,7 @@
 # One message a line: `id = text`. `{ $name }` is replaced when a mail is written.
 
 brand = Baylee
+
 code-label = Seu código
 code-secret = Não repasse este código. Ninguém do Baylee pede por ele.
 footer = O Baylee nunca pede a sua senha por e-mail. Você recebe este e-mail porque este endereço foi indicado para uma conta do Baylee.
@@ -57,6 +58,14 @@ issued-title = Um administrador gerou um código de redefinição
 issued-body = Um administrador do Baylee gerou um código de redefinição para a conta do Baylee deste endereço. Com ele, é possível definir uma nova senha para a conta.
 issued-valid = O código vale uma única vez, por { $hours } horas. Até ele ser usado, a sua senha continua valendo como antes.
 issued-not-you = Se você não pediu, entre e altere a sua senha na página de segurança: isso encerra o código. Depois avise um administrador.
+
+# A device can sign in without the password.
+device-subject = Um novo dispositivo pode acessar sua conta do Baylee
+device-title = Dispositivo adicionado
+device-body = Agora é possível entrar neste dispositivo sem a senha do Baylee.
+device-name = Nome do dispositivo: { $name }
+device-when = Adicionado em { $when }
+device-not-you = Se não foi você que adicionou este dispositivo, abra a página de segurança da sua conta, selecione “Remover” ao lado do nome e mude sua senha imediatamente.
 
 # The confirmation mail's button, which opens the security page with the code filled in.
 confirm-link = Confirmar endereço

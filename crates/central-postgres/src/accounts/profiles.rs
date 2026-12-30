@@ -2,7 +2,7 @@
 //! §"Display name and tag"): the tag a registered account draws, the name it
 //! chooses and the name and tag the bridge carries from the official gateway.
 use super::ranked::history::{self, Reader};
-use super::{AccountStore, Error, Session, Token, statement};
+use super::{AccountStore, Error, Session, Token, proof::fresh, statement};
 use central_api::{
     awards::{Awards, PlayerAwards},
     games::{GameCursor, GamePage, PlayerGames},
@@ -554,9 +554,9 @@ async fn read_profile_details(
 ) -> Result<ProfileDetails, Error> {
     let session = Session::Browser(browser);
     let fresh_clause = if require_fresh {
-        " AND COALESCE(s.proven_at, s.created_at) > pg_catalog.clock_timestamp() - interval '30 minutes'"
+        format!(" AND {}", fresh(30))
     } else {
-        ""
+        String::new()
     };
     let row = db
         .query_one_raw(statement(

@@ -88,21 +88,37 @@ impl Fixture<'_> {
     fn written(&self) -> bool {
         self.runtime.block_on(async {
             let db = self.db.begin().await.unwrap();
-            db.execute_unprepared("SET LOCAL xmlbinary TO hex")
+            db.execute_unprepared("SET LOCAL bytea_output TO hex")
                 .await
                 .unwrap();
-            let found = db
-                .query_one_raw(Statement::from_sql_and_values(
+            let tables = db
+                .query_all_raw(Statement::from_string(
                     DbBackend::Postgres,
-                    "SELECT strpos(x,lower($1))>0 OR strpos(x,encode(convert_to($1,'UTF8'),'hex'))>0 AS found
-                     FROM (SELECT lower(pg_catalog.schema_to_xml('central_identity',true,false,'')::text) AS x) all_rows",
-                    [TITLE.into()],
+                    "SELECT format('%I.%I',schemaname,tablename) AS name FROM pg_catalog.pg_tables
+                     WHERE schemaname='central_identity' ORDER BY tablename",
                 ))
                 .await
-                .unwrap()
-                .unwrap()
-                .try_get("", "found")
                 .unwrap();
+            assert!(!tables.is_empty());
+            let mut found = false;
+            for table in tables {
+                let name: String = table.try_get("", "name").unwrap();
+                found |= db
+                    .query_one_raw(Statement::from_sql_and_values(
+                        DbBackend::Postgres,
+                        format!(
+                            "SELECT EXISTS (SELECT 1 FROM (SELECT lower(t::text) AS x FROM {name} t) all_rows
+                             WHERE strpos(x,lower($1))>0
+                                OR strpos(x,encode(convert_to($1,'UTF8'),'hex'))>0) AS found"
+                        ),
+                        [TITLE.into()],
+                    ))
+                    .await
+                    .unwrap()
+                    .unwrap()
+                    .try_get::<bool>("", "found")
+                    .unwrap();
+            }
             db.rollback().await.unwrap();
             found
         })

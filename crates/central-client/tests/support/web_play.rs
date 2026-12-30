@@ -171,6 +171,7 @@ pub(crate) fn run(
          SELECT id FROM central_identity.gateways WHERE official",
         vec![],
     );
+    a_page_names_itself_once_its_gateway_does(fixture, &cookie);
     terms_come_first(page, &cookie);
     let sid = the_whole_way(fixture, page, &cookie, account.identity.account, &other);
     nobody_else_reaches_it(fixture, page, &cookie, &sid, &other, &pending);
@@ -194,6 +195,7 @@ fn terms_come_first(page: &Browser, cookie: &Token) {
         name,
         official,
         terms: Some(open),
+        referrer: false,
     } = page.answer(&target(OFFICIAL), Some(cookie)).unwrap()
     else {
         panic!("the official gateway, its terms open");
@@ -720,6 +722,48 @@ fn until_it_is_turned_on(fixture: &Fixture<'_>, page: &Browser, cookie: &Token, 
     if let Err(panic) = tested {
         std::panic::resume_unwind(panic);
     }
+}
+
+/// The website is told that a gateway's page names itself: for the official one as the
+/// operator says, for a registered one from the version its heartbeat brings.
+fn a_page_names_itself_once_its_gateway_does(fixture: &Fixture<'_>, cookie: &Token) {
+    let named = |official_does: bool, gateway: &str| {
+        let service = IdentityService::new(
+            fixture.store.clone(),
+            &Endpoint::development("http://127.0.0.1:1").unwrap(),
+            ServerKeys::from_secret_bytes(&fixture.keys.to_secret_bytes()).unwrap(),
+            fixture.bridge,
+            OFFICIAL,
+            super::token_keys(),
+        )
+        .unwrap()
+        .with_web_play(true)
+        .with_web_play_referrer(official_does);
+        let answer = service.handle_browser(target(gateway), Some(cookie));
+        match fixture.runtime.block_on(answer).map(|reply| reply.response) {
+            Ok(Response::WebPlayTarget { referrer, .. }) => referrer,
+            _ => panic!("{gateway} is a target"),
+        }
+    };
+    let version = |version: &str, beat: bool| {
+        fixture.sql(
+            "UPDATE central_identity.gateways SET version = $2,
+                 last_seen = CASE WHEN $3 THEN pg_catalog.clock_timestamp() END
+             WHERE origin = $1",
+            vec![OTHER.into(), version.into(), beat.into()],
+        );
+    };
+    for official_does in [false, true] {
+        assert_eq!(named(official_does, OFFICIAL), official_does);
+        // typed in when it was registered, and never said by the gateway
+        version("0.5.5-beta.o1", false);
+        assert!(!named(official_does, OTHER));
+        version("0.5.5-beta.o1", true);
+        assert!(named(official_does, OTHER));
+        version("0.5.4-beta.o1", true);
+        assert!(!named(official_does, OTHER));
+    }
+    version("1", false);
 }
 
 /// An operation no Central knows.

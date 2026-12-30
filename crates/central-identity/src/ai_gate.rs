@@ -110,6 +110,8 @@ impl ForAi {
             | Request::PageApprove { .. }
             | Request::PageCancel { .. }
             | Request::PageHalf {}
+            // An AI player has no person's device; the store refuses one as well.
+            | Request::DeviceEnroll { .. }
             | Request::SocketTicket { .. }
             | Request::Picture { .. }
             | Request::ProfileDetails
@@ -170,6 +172,8 @@ impl ForAi {
             | Request::PairPoll { .. }
             | Request::PairRedeem { .. }
             | Request::PageRedeem { .. }
+            | Request::DeviceChallenge { .. }
+            | Request::DeviceLogin { .. }
             // Public reads.
             | Request::WebPlayServed {}
             | Request::PageServed {}

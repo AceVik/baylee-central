@@ -20,7 +20,9 @@
 - [The migration runner and schema changes](migrations.md) — The runner applies named SQL files in order. Each change includes the access its caller needs.
 - [Building and trying a release](release.md) — Use a measured profile to build the package and try the installer on a throwaway server.
 
-## Handle reports
+## Handle reports and notices
+
+- [Telegram for administrators](telegram.md) — Configure a bot, choose events, check who receives them and withdraw consent.
 
 - [Filing and reviewing reports](reports.md) — The service takes reports and their attachments separately and limits who can read each part.
 - [Access to the report API](report-tokens.md) — An administrator gives a tool only the report operations it needs.

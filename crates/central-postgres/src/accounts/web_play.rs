@@ -15,8 +15,8 @@
 //! circle: the account, its sessions, the gateway, its approval, the revocation
 //! streams by origin, then the codes and play sessions.
 use super::{
-    AccountStore, Error, GatewayGrant, Session, Token, any_origin, origins, statement,
-    tokens::LIVE_TOKEN,
+    AccountStore, Error, GatewayGrant, Session, Token, any_origin, origins, proof::PROVEN,
+    statement, tokens::LIVE_TOKEN,
 };
 use central_api::{owner::PlaySession, terms::TermsVersion};
 use sea_orm::{
@@ -49,6 +49,9 @@ pub struct PlayTarget {
     pub name: String,
     /// The session's account accepted its terms in force, or it has none.
     pub terms_accepted: bool,
+    /// The version its last heartbeat named; none before its first, since what
+    /// stands there until then was typed in when it was registered.
+    pub version: Option<String>,
 }
 
 /// What a redeemed or refreshed play session gives its gateway.
@@ -302,7 +305,8 @@ impl AccountStore {
             .db
             .query_one_raw(statement(
                 &format!(
-                    "SELECT g.origin, g.name, {} AS terms_accepted
+                    "SELECT g.origin, g.name, {} AS terms_accepted,
+                         CASE WHEN g.last_seen IS NOT NULL THEN g.version END AS version
                      FROM central_identity.sessions s JOIN central_identity.accounts a
                          ON a.id = s.account_id AND a.credential_revision = s.credential_revision
                      JOIN central_identity.gateways g ON {}
@@ -325,6 +329,7 @@ impl AccountStore {
             origin: get(&row, "origin")?,
             name: get(&row, "name")?,
             terms_accepted: get(&row, "terms_accepted")?,
+            version: get(&row, "version")?,
         })
     }
 
@@ -380,8 +385,8 @@ impl AccountStore {
             .query_one_raw(statement(
                 &format!(
                     "SELECT g.id AS gateway, g.origin, a.credential_revision,
-                         COALESCE(s.proven_at, s.created_at) AS proven_at,
-                         COALESCE(s.proven_at, s.created_at) + interval '12 hours'
+                         {PROVEN} AS proven_at,
+                         {PROVEN} + interval '12 hours'
                              > pg_catalog.clock_timestamp() + interval '1 minute' AS young,
                          {} AS terms_accepted,
                          (SELECT count(*) FROM central_identity.play_codes c WHERE c.account_id = a.id)

@@ -60,7 +60,7 @@ scope confusion, browser refusal and bound SDK acknowledgments. It does not run
 game rules. The full PostgreSQL command includes both scenarios.
 
 `cargo xtask postgres --web-play-only` runs the store's half of a browser's
-sign-in at a gateway ([docs/accounts/web-accounts.md](../accounts/web-accounts.md)): one use of a code
+sign-in at a gateway ([gateway consent](../accounts/pairing.md#which-request-the-gateway-consent-page-accepts)): one use of a code
 under concurrent redeems, its binding and expiry, what ends a play session,
 and the races between them. The full command includes it, and the same
 sign-in over both real listeners.
@@ -68,6 +68,9 @@ sign-in over both real listeners.
 `cargo xtask postgres --page-only` runs both halves of the sign-in of Baylee's own page
 ([its contract](../accounts/page-sign-in.md)): the store's, and the client library's over the real
 listeners.
+
+`cargo xtask postgres --devices-only` checks [device sign-in](../accounts/device-sign-in.md)
+in the store and through the client library over the real listeners.
 
 `cargo xtask postgres --ai-only` runs the AI players alone
 ([docs/play/ai-players.md](../play/ai-players.md)): their life, runner tokens, the operator's

@@ -12,20 +12,23 @@ offline without calling Central.
 ```mermaid
 flowchart TD
     Web(Website in your browser) -->|Account cookie| C(Baylee Central)
-    App(Installed client) -->|Sign in| C
+    App(Installed client) -->|Password proof or device signature| C
     App -->|Pass for the lobby| G(Gateway)
     G -->|Heartbeat and results| C
     C -->|Ranked relay| G
     C -->|Accounts and ratings| DB[(PostgreSQL)]
+    C -->|Optional notices| T(Telegram Bot API)
 ```
 
 Arrows start at the program that opens the connection. The client calls
 Central to sign in and the gateway to enter the lobby. A gateway can also
-call Central itself.
+call Central itself. An administrator can opt in to [Telegram notices](operations/telegram.md).
+Central contacts Telegram to collect linking requests and send selected events.
 
 ## One account, two trips
 
-1. **Enter a lobby.** The client proves it knows your password to Central.
+1. **Enter a lobby.** The client proves your password to Central or
+   signs a challenge with a [registered device key](accounts/device-sign-in.md).
    It asks for a signed pass for the gateway you chose. The gateway checks
    that pass with Central’s public key. Your Central session stays with you.
 2. **Play Ranked.** Central pairs players and assigns hosts. Each host

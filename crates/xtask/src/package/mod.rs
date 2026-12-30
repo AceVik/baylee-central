@@ -57,7 +57,13 @@ pub(super) fn run(root: &Path, options: &Options) -> Result<()> {
     let before = match &options.before {
         Some(folder) => {
             let keys = Keys::parse(keys::RECORDED).map_err(|why| told(&why))?;
-            before(&root.join(folder), &out.join("before"), &keys)?
+            let verified = before(&root.join(folder), &out.join("before"), &keys)?;
+            if let Err(why) = &verified {
+                return Err(Fail::new(format!(
+                    "the previous package cannot supply a fixture: {why}"
+                )));
+            }
+            verified
         }
         None => Err("there is no release before with a package".to_owned()),
     };
@@ -122,10 +128,7 @@ struct Before {
 }
 
 /// Checks the package in `folder` as a server does and unpacks it to `to`. One
-/// that is refused here, because its key is recorded no more or its format is
-/// not read any more, is not run: then there is no way back, inside, and why.
-/// That must not keep a release from being made: it may be the one that
-/// replaces the key.
+/// that fails verification cannot supply a migration fixture.
 fn before(folder: &Path, to: &Path, keys: &Keys) -> Result<std::result::Result<Before, String>> {
     let named = |end: &str| -> Result<PathBuf> {
         fs::read_dir(folder)

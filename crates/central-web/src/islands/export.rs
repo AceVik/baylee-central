@@ -25,6 +25,26 @@ async fn request(request: api::Request) -> Result<api::Response, Failure> {
 pub(crate) async fn merged(file: &str) -> Result<String, Failure> {
     let stamp = session::login_stamp().ok_or(Failure::Rejected)?;
     let mut file: serde_json::Value = serde_json::from_str(file).map_err(|_| Failure::Malformed)?;
+    if file.get("admin").and_then(serde_json::Value::as_bool) == Some(true) {
+        use central_api::admin::{AdminAnswer, AdminRequest, telegram::Settings};
+        let wire::Response::Admin {
+            answer: AdminAnswer::Telegram { state },
+        } = call(&wire::Request::Admin {
+            request: AdminRequest::Telegram {
+                settings: Settings::Read,
+            },
+        })
+        .await?
+        else {
+            return Err(Failure::Malformed);
+        };
+        if let Some(state) = state {
+            file.as_object_mut().ok_or(Failure::Malformed)?.insert(
+                "telegram".into(),
+                serde_json::to_value(state.targets).map_err(|_| Failure::Malformed)?,
+            );
+        }
+    }
     let mut datasets = serde_json::Map::new();
     for (table, name) in [
         (api::ExportTable::Participation, "participation"),

@@ -5,3 +5,7 @@ Read [How sign-in protects the account key](security/crypto-protocol.md) in the 
 ## Sealed settings
 
 [Go to this section](security/crypto-protocol.md#sealed-settings)
+
+## A device's key
+
+[Go to this section](security/crypto-protocol.md#a-devices-key)

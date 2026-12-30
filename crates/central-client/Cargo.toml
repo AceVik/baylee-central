@@ -19,6 +19,8 @@ central-crypto = { path = "../central-crypto", version = "=0.1.0" }
 zeroize = { version = "=1.9.2", features = ["alloc", "derive"] }
 
 [dev-dependencies]
+# The tests sign as a device does, with another Ed25519 than the one that checks it.
+ring = { version = "=0.17.14", default-features = false, features = ["alloc"] }
 # The synthetic Ranked gateway answers the RFC 6455 handshake as the server does.
 base64 = { version = "=0.23.1", default-features = false, features = ["alloc"] }
 sha1 = { version = "=0.11.0", default-features = false }

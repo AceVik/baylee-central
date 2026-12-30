@@ -23,6 +23,29 @@ use zeroize::Zeroizing;
 /// The page of a gateway's browser client, under its origin.
 const PLAY_PATH: &str = "/play/";
 
+/// The first release whose page names itself to the website as it leaves for it.
+const NAMES_ITSELF: [u64; 3] = [0, 5, 5];
+
+/// Whether the page of a gateway of `version` names itself to the website: the release
+/// [`NAMES_ITSELF`] and every later one, the betas that open them included
+/// (`0.5.5-beta.o1`). What is no version does not.
+fn names_itself(version: &str) -> bool {
+    let core = version.split(['-', '+']).next().unwrap_or_default();
+    let mut numbers = core.split('.').map(|number| {
+        let digits = !number.is_empty() && number.bytes().all(|b| b.is_ascii_digit());
+        digits.then(|| number.parse::<u64>().ok()).flatten()
+    });
+    let (Some(Some(major)), Some(Some(minor)), Some(Some(patch)), None) = (
+        numbers.next(),
+        numbers.next(),
+        numbers.next(),
+        numbers.next(),
+    ) else {
+        return false;
+    };
+    [major, minor, patch] >= NAMES_ITSELF
+}
+
 /// A gateway that asks for its browsers: the origins it answers for, canonical first.
 struct PlayGateway {
     origins: Vec<String>,
@@ -74,6 +97,15 @@ impl IdentityService {
     #[must_use]
     pub fn with_web_play(mut self, on: bool) -> Self {
         self.switches.web_play = on;
+        self
+    }
+
+    /// Have the website ask only for a browser that says it comes from the official
+    /// gateway's page (`web_play_referrer` in the service's configuration). Off unless
+    /// this is called with `true`. A registered gateway's own version says it for that one.
+    #[must_use]
+    pub fn with_web_play_referrer(mut self, on: bool) -> Self {
+        self.switches.web_play_referrer = on;
         self
     }
 
@@ -187,6 +219,11 @@ impl IdentityService {
             self.store.gateway_terms(&origins[0]).await?
         };
         Ok(Response::WebPlayTarget {
+            referrer: if spelled.is_some() {
+                self.switches.web_play_referrer
+            } else {
+                target.version.as_deref().is_some_and(names_itself)
+            },
             official: spelled.is_some(),
             origin: spelled.unwrap_or(target.origin),
             name: target.name,
@@ -263,6 +300,41 @@ mod tests {
             "\u{e4}".repeat(16),
         ] {
             assert_eq!(sid(&text), Err(Error::Rejected), "{text}");
+        }
+    }
+
+    #[test]
+    fn a_page_names_itself_from_its_release_on() {
+        for version in [
+            "0.5.5-beta.o1",
+            "0.5.5",
+            "0.5.5+20270102",
+            "0.5.6-beta.1",
+            "0.5.10",
+            "0.6.0",
+            "1.0.0",
+            "10.0.0-rc.1+x-y",
+        ] {
+            assert!(names_itself(version), "{version}");
+        }
+        for version in [
+            "0.5.4-beta.o1",
+            "0.5.4",
+            "0.5.4-0.5.5",
+            "0.5.4+0.5.5",
+            "0.4.9",
+            "0.0.99",
+            "0.5",
+            "0.5.5.1",
+            "v0.5.5",
+            "0.5.+5",
+            "0.5. 5",
+            "0..5",
+            "0.5.99999999999999999999999",
+            "newest",
+            "",
+        ] {
+            assert!(!names_itself(version), "{version}");
         }
     }
 

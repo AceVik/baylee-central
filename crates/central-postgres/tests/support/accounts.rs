@@ -23,6 +23,7 @@ mod assistant;
 mod challenges;
 mod chat;
 mod deletion;
+mod devices;
 mod donations;
 mod email;
 mod erasure;
@@ -50,6 +51,7 @@ mod reset;
 mod revocation_race;
 mod single_session;
 mod social;
+mod telegram;
 mod terms;
 mod tower_awards;
 mod web_play;
@@ -191,10 +193,23 @@ pub(crate) async fn web_play_only(operator: &DatabaseConnection) {
     store.close().await.unwrap();
 }
 
-/// The two ways to play in a browser: at a gateway, and in Baylee's own page.
+/// The two ways to play in a browser, at a gateway and in Baylee's own page, and the
+/// sign-in with a device's own key.
 async fn browsers(store: &AccountStore, operator: &DatabaseConnection, keys: &ServerKeys) {
     apart(|| web_play::run(store, operator, keys)).await;
     apart(|| page::run(store, operator, keys)).await;
+    apart(|| devices::run(store, operator, keys)).await;
+}
+
+/// Signing in with a device's own key alone, over the deployed grants.
+pub(crate) async fn devices_only(operator: &DatabaseConnection) {
+    grant(operator).await;
+    let store =
+        AccountStore::connect_dev(config("central_runtime", "CENTRAL_TEST_RUNTIME_PASSWORD"))
+            .await
+            .unwrap();
+    devices::run(&store, operator, &ServerKeys::generate()).await;
+    store.close().await.unwrap();
 }
 
 /// Signing in from Baylee's own page alone, over the deployed grants.
@@ -235,6 +250,7 @@ async fn administration(store: &AccountStore, operator: &DatabaseConnection, key
     admin_orders::run(store, operator, keys).await;
     admin_stats::run(store, operator, keys).await;
     admin_countries::run(store, operator, keys).await;
+    telegram::run(store, operator, keys).await;
 }
 
 pub(crate) async fn run(operator: &DatabaseConnection) {

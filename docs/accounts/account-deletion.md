@@ -17,8 +17,8 @@ The profile response exposes neither receipt keys nor submission times.
 Central cannot read the encrypted data, so an export has two halves:
 
 - **`AccountExport`** (both listeners, a live session, a password sign-in
-  under 30 minutes, Central's terms not required): everything Central
-  knows *about* the account, in one bounded JSON answer: id, username,
+  under 30 minutes, Central's terms not required) returns a bounded set
+  of metadata in one JSON answer. It includes the ID, username,
   display name, tag, source, created, last sign-in, roles, recovery wrapper
   present, outstanding reset code's expiry, terms acceptances (subject,
   version, time), sessions (kind, created, expiry), gateways owned (id,
@@ -39,6 +39,11 @@ Central cannot read the encrypted data, so an export has two halves:
   queue tickets, badges, unlocks and Champion places) is read the same way
   with `Ranked::Export` and added as `ranked`
   ([ranked](../gateways/ranked.md#own-data-in-the-account-download)).
+  The website reads [registered devices](device-sign-in.md#what-central-keeps)
+  with `OwnerRequest::Devices` and adds `sign_in_devices`. For an administrator
+  it separately requests [Telegram settings](../operations/telegram.md) and
+  adds available destinations, switches and language under `telegram`.
+  Neither addition changes the strict `AccountExport` response.
 - **The encrypted half** is read and decrypted by the client: the account
   document and every private object, through the existing `ReadDocument`,
   `ListObjects` and `ReadObject`. `central-client` gains `Session::export`
@@ -104,7 +109,11 @@ OPAQUE proof of the password, as a password change does:
    archives, the gateways it owns (with their approvals and administrator
    lists), its places
    on other gateways' administrator lists, its terms acceptances and roles,
-   and since migration 000026 its e-mail address and one that waits.
+   its confirmed and pending email addresses, and its registered devices
+   with Central’s sealed half for each. Removing the administrator role
+   deletes Telegram codes, destinations and their jobs. Account deletion
+   also clears its first-play marker and pending notices that name it as
+   sender. Central cannot withdraw a message already sent to Telegram.
    Audit events about the account stay without it: a trigger takes its id out of
    them, and the tags out of a tag change (migration 000085, [the
    audit](../administration.md#rules)). What a former administrator did

@@ -40,8 +40,9 @@ the old key. See [reset choices](account-reset.md#what-a-reset-changes).
 - A new mailed code replaces the previous mailed code. The service
   counts mails handed to the mailer. See [delivery limits](email.md#the-numbers).
 - Adding an address needs a password sign-in within five minutes and a
-  confirmation code. An account can read, withdraw or remove an address
-  before accepting a new version of the terms.
+  confirmation code. Reading, withdrawing and removing an address are
+  possible before accepting new terms. A [device session](device-sign-in.md)
+  can read it. Withdrawal and removal require a password proof of any age.
 - A login notice uses the address held at the time of the change. It
   omits the account name. An administrator who needs a reset must leave
   the role first.

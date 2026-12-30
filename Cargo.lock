@@ -813,6 +813,7 @@ dependencies = [
  "central-policy",
  "central-postgres",
  "getrandom 0.4.4",
+ "ring",
  "sea-orm",
  "serde",
  "serde_json",
@@ -851,10 +852,13 @@ dependencies = [
 name = "central-deploy"
 version = "0.1.0"
 dependencies = [
+ "central-api",
  "central-package",
+ "central-telegram",
  "serde",
  "serde_json",
  "ureq",
+ "zeroize",
 ]
 
 [[package]]
@@ -1055,6 +1059,7 @@ dependencies = [
  "central-policy",
  "central-postgres",
  "central-push",
+ "central-telegram",
  "flate2",
  "serde",
  "serde_json",
@@ -1069,6 +1074,17 @@ dependencies = [
  "central-package",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "central-telegram"
+version = "0.1.0"
+dependencies = [
+ "central-outbound",
+ "log",
+ "serde",
+ "serde_json",
+ "zeroize",
 ]
 
 [[package]]

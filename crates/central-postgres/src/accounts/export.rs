@@ -2,7 +2,7 @@
 //! export (`docs/accounts/account-deletion.md`, GDPR Art. 15 and 20). The queries
 //! name their columns and never read a credential, a wrapper, a digest or a
 //! document; every list has a stated bound.
-use super::{AccountStore, Error, Session, admin, recovery, statement};
+use super::{AccountStore, Error, Session, admin, proof::fresh, recovery, statement};
 use central_api::admin::{AccountState, AuditEvent};
 use central_api::export::{
     AcceptedTerms, AccountExport, AdministeredGateway, EXPORT_LIST, ExportedGateway,
@@ -175,7 +175,8 @@ impl AccountStore {
             .map_err(|_| Error::Unavailable)?;
         let row = tx
             .query_one_raw(statement(
-                "SELECT a.id, a.vault_epoch, a.username_key, a.display_name, a.tag,
+                &format!(
+                    "SELECT a.id, a.vault_epoch, a.username_key, a.display_name, a.tag,
                      floor(extract(epoch FROM a.display_name_at))::bigint AS display_name_at,
                      a.source, a.legacy_id,
                      floor(extract(epoch FROM a.created_at))::bigint AS created_at,
@@ -193,8 +194,9 @@ impl AccountStore {
                  FROM central_identity.accounts a JOIN central_identity.sessions s
                  ON s.account_id = a.id AND s.credential_revision = a.credential_revision
                  WHERE s.digest = $1 AND s.kind = $2 AND s.expires_at > pg_catalog.clock_timestamp()
-                 AND COALESCE(s.proven_at, s.created_at) > pg_catalog.clock_timestamp() - interval '30 minutes'
-                 AND a.credential IS NOT NULL",
+                 AND {} AND a.credential IS NOT NULL",
+                    fresh(30)
+                ),
                 vec![session.digest().to_vec().into(), session.kind().into()],
             ))
             .await

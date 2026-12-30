@@ -7,7 +7,11 @@
 //! secret, the page's private key or the master key. With the page session it
 //! keeps a random half of what opens the master key the page put away, sealed by
 //! the service before it comes here.
-use super::{AccountStore, Error, Identity, Session, Token, identity, statement, uuid};
+use super::{
+    AccountStore, Error, Identity, Session, Token, identity,
+    proof::{PROVEN, fresh},
+    statement, uuid,
+};
 use central_api::page::{IDLE_MINUTES, PageSocket, TOTAL_HOURS};
 use sea_orm::{
     ConnectionTrait, DatabaseTransaction, QueryResult, TransactionTrait,
@@ -120,20 +124,18 @@ impl AccountStore {
         // The account's row serialises two starts of one account.
         let row = tx
             .query_one_raw(statement(
-                "SELECT a.id, a.vault_epoch, a.credential_revision,
-                     COALESCE(s.proven_at, s.created_at) AS proven_at,
-                     COALESCE(s.proven_at, s.created_at)
-                         > pg_catalog.clock_timestamp() - pg_catalog.make_interval(mins => $3) AS fresh
+                &format!(
+                    "SELECT a.id, a.vault_epoch, a.credential_revision,
+                     {PROVEN} AS proven_at,
+                     {} AS fresh
                  FROM central_identity.accounts a JOIN central_identity.sessions s
                      ON s.account_id = a.id AND s.credential_revision = a.credential_revision
                  WHERE s.digest = $1 AND s.kind = $2 AND a.credential IS NOT NULL
                  AND a.key_check IS NOT NULL AND s.expires_at > pg_catalog.clock_timestamp()
                  FOR UPDATE OF a",
-                vec![
-                    session.digest().to_vec().into(),
-                    session.kind().into(),
-                    PROOF_MINUTES.into(),
-                ],
+                    fresh(PROOF_MINUTES)
+                ),
+                vec![session.digest().to_vec().into(), session.kind().into()],
             ))
             .await
             .map_err(unavailable)?

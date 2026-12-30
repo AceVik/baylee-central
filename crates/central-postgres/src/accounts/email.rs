@@ -4,7 +4,11 @@
 //! account run one after the other and each reads what the other committed.
 //! Nothing here sends mail: the identity service mails a code, and stores
 //! its digest only after the mailer took the mail.
-use super::{AccountStore, Error, Session, Token, statement, uuid};
+use super::{
+    AccountStore, Error, Session, Token,
+    proof::{BY_PASSWORD, fresh},
+    statement, uuid,
+};
 use sea_orm::{ConnectionTrait, DatabaseTransaction, TransactionTrait, prelude::Uuid};
 
 /// Minutes a mailed confirmation code lasts: enough to open a mailbox and
@@ -28,6 +32,9 @@ pub struct Email {
     /// The session's password sign-in is less than
     /// [`EMAIL_FRESH_MINUTES`] old.
     pub fresh: bool,
+    /// The session came of the password, however long ago, and not of a device's own
+    /// key: without it the address is read and nothing of it is changed.
+    pub password: bool,
     /// The confirmed address, if the account has one.
     pub address: Option<String>,
     /// When it was confirmed, in Unix seconds.
@@ -43,6 +50,7 @@ impl std::fmt::Debug for Email {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Email")
             .field("fresh", &self.fresh)
+            .field("password", &self.password)
             .field("address", &self.address.as_ref().map(|_| "[REDACTED]"))
             .field("pending", &self.pending.as_ref().map(|_| "[REDACTED]"))
             .finish_non_exhaustive()
@@ -86,42 +94,69 @@ impl std::fmt::Debug for Told {
     }
 }
 
-/// The enrolled account behind the live `session` and whether its password
-/// sign-in is fresh. With `lock` the account's row stays locked until the
-/// transaction ends.
+/// The enrolled account behind a live session, and what the session's password
+/// says of it.
+#[derive(Clone, Copy)]
+pub(in crate::accounts) struct Holder {
+    pub(in crate::accounts) account: Uuid,
+    /// See [`Email::fresh`].
+    pub(in crate::accounts) fresh: bool,
+    /// See [`Email::password`].
+    password: bool,
+}
+
+/// Who holds the live `session`, for a change to the address that waits or is
+/// confirmed: a session that came of the password. The account's row stays
+/// locked until the transaction ends.
+async fn changer(tx: &DatabaseTransaction, session: Session<'_>) -> Result<Holder, Error> {
+    let holder = holder(tx, session, true).await?;
+    if holder.password {
+        Ok(holder)
+    } else {
+        Err(Error::Rejected)
+    }
+}
+
+/// The enrolled account behind the live `session`. With `lock` the account's
+/// row stays locked until the transaction ends.
 pub(in crate::accounts) async fn holder(
     db: &impl ConnectionTrait,
     session: Session<'_>,
     lock: bool,
-) -> Result<(Uuid, bool), Error> {
+) -> Result<Holder, Error> {
     let lock = if lock { " FOR UPDATE OF a" } else { "" };
     let row = db
         .query_one_raw(statement(
             &format!(
-                "SELECT a.id, COALESCE(s.proven_at, s.created_at) > pg_catalog.clock_timestamp()
-                     - pg_catalog.make_interval(mins => $3) AS fresh
+                "SELECT a.id, {} AS fresh, {BY_PASSWORD} AS password
                  FROM central_identity.accounts a JOIN central_identity.sessions s
                  ON s.account_id = a.id AND s.credential_revision = a.credential_revision
                  WHERE s.digest = $1 AND s.kind = $2 AND a.credential IS NOT NULL
-                 AND s.expires_at > pg_catalog.clock_timestamp(){lock}"
+                 AND s.expires_at > pg_catalog.clock_timestamp(){lock}",
+                fresh(EMAIL_FRESH_MINUTES)
             ),
-            vec![
-                session.digest().to_vec().into(),
-                session.kind().into(),
-                EMAIL_FRESH_MINUTES.into(),
-            ],
+            vec![session.digest().to_vec().into(), session.kind().into()],
         ))
         .await
         .map_err(|_| Error::Unavailable)?
         .ok_or(Error::Rejected)?;
-    Ok((
-        row.try_get("", "id").map_err(|_| Error::Unavailable)?,
-        row.try_get("", "fresh").map_err(|_| Error::Unavailable)?,
-    ))
+    Ok(Holder {
+        account: row.try_get("", "id").map_err(|_| Error::Unavailable)?,
+        fresh: row.try_get("", "fresh").map_err(|_| Error::Unavailable)?,
+        password: row
+            .try_get("", "password")
+            .map_err(|_| Error::Unavailable)?,
+    })
 }
 
-/// What is stored for `account`. An address whose code is over is not shown.
-async fn held(db: &impl ConnectionTrait, account: Uuid, fresh: bool) -> Result<Email, Error> {
+/// What is stored for the account of `holder`. An address whose code is over is
+/// not shown.
+async fn held(db: &impl ConnectionTrait, holder: Holder) -> Result<Email, Error> {
+    let Holder {
+        account,
+        fresh,
+        password,
+    } = holder;
     let row = db
         .query_one_raw(statement(
             "SELECT e.address, floor(extract(epoch FROM e.confirmed_at))::bigint AS confirmed_at,
@@ -139,6 +174,7 @@ async fn held(db: &impl ConnectionTrait, account: Uuid, fresh: bool) -> Result<E
     Ok(Email {
         account: *account.as_bytes(),
         fresh,
+        password,
         address: row.try_get("", "address").map_err(|_| Error::Unavailable)?,
         confirmed_at: row
             .try_get("", "confirmed_at")
@@ -197,8 +233,8 @@ impl AccountStore {
     /// `Rejected` without a live session of an enrolled account; storage
     /// failure.
     pub async fn email(&self, session: Session<'_>) -> Result<Email, Error> {
-        let (account, fresh) = holder(&self.db, session, false).await?;
-        held(&self.db, account, fresh).await
+        let holder = holder(&self.db, session, false).await?;
+        held(&self.db, holder).await
     }
 
     /// Make `address` the address that waits for the session's account, with
@@ -221,8 +257,9 @@ impl AccountStore {
         central_api::email::address(address)?;
         central_api::email::language(lang)?;
         let tx = self.db.begin().await.map_err(|_| Error::Unavailable)?;
-        let (account, fresh) = holder(&tx, session, true).await?;
-        if !fresh {
+        let holder = holder(&tx, session, true).await?;
+        let account = holder.account;
+        if !holder.fresh {
             return Err(Error::Rejected);
         }
         if confirmed(&tx, account)
@@ -249,7 +286,7 @@ impl AccountStore {
         ))
         .await
         .map_err(|_| Error::Unavailable)?;
-        let email = held(&tx, account, fresh).await?;
+        let email = held(&tx, holder).await?;
         tx.commit().await.map_err(|_| Error::Unavailable)?;
         Ok(email)
     }
@@ -259,9 +296,9 @@ impl AccountStore {
     /// lasts [`MAIL_CODE_MINUTES`] and its wrong tries start again.
     ///
     /// # Errors
-    /// `Rejected` for a malformed language, without a live session, and
-    /// when `address` does not wait any more (withdrawn, replaced or its
-    /// code over); storage failure.
+    /// `Rejected` for a malformed language, without a live session that came
+    /// of the password, and when `address` does not wait any more
+    /// (withdrawn, replaced or its code over); storage failure.
     pub async fn email_renew(
         &self,
         session: Session<'_>,
@@ -271,7 +308,8 @@ impl AccountStore {
     ) -> Result<Email, Error> {
         central_api::email::language(lang)?;
         let tx = self.db.begin().await.map_err(|_| Error::Unavailable)?;
-        let (account, fresh) = holder(&tx, session, true).await?;
+        let holder = changer(&tx, session).await?;
+        let account = holder.account;
         let renewed = tx
             .execute_raw(statement(
                 "UPDATE central_identity.account_email_pending SET lang = $3, code_digest = $4,
@@ -292,7 +330,7 @@ impl AccountStore {
         if renewed.rows_affected() != 1 {
             return Err(Error::Rejected);
         }
-        let email = held(&tx, account, fresh).await?;
+        let email = held(&tx, holder).await?;
         tx.commit().await.map_err(|_| Error::Unavailable)?;
         Ok(email)
     }
@@ -306,9 +344,9 @@ impl AccountStore {
     /// the address that waited.
     ///
     /// # Errors
-    /// `Rejected` without a live session, for another account's digest,
-    /// when no address waits or its code is over, and for a wrong code;
-    /// storage failure.
+    /// `Rejected` without a live session that came of the password (nothing
+    /// is counted then), for another account's digest, when no address waits
+    /// or its code is over, and for a wrong code; storage failure.
     pub async fn email_confirm(
         &self,
         session: Session<'_>,
@@ -316,7 +354,8 @@ impl AccountStore {
         digest: &[u8; 32],
     ) -> Result<(Email, Option<Told>), Error> {
         let tx = self.db.begin().await.map_err(|_| Error::Unavailable)?;
-        let (held_by, fresh) = holder(&tx, session, true).await?;
+        let holder = changer(&tx, session).await?;
+        let held_by = holder.account;
         if held_by != uuid(account) {
             return Err(Error::Rejected);
         }
@@ -360,7 +399,7 @@ impl AccountStore {
         ))
         .await
         .map_err(|_| Error::Unavailable)?;
-        let email = held(&tx, held_by, fresh).await?;
+        let email = held(&tx, holder).await?;
         tx.commit().await.map_err(|_| Error::Unavailable)?;
         Ok((email, told))
     }
@@ -391,17 +430,19 @@ impl AccountStore {
     /// does; the confirmed address stays.
     ///
     /// # Errors
-    /// `Rejected` without a live session; storage failure.
+    /// `Rejected` without a live session that came of the password; storage
+    /// failure.
     pub async fn email_withdraw(&self, session: Session<'_>) -> Result<Email, Error> {
         let tx = self.db.begin().await.map_err(|_| Error::Unavailable)?;
-        let (account, fresh) = holder(&tx, session, true).await?;
+        let holder = changer(&tx, session).await?;
+        let account = holder.account;
         tx.execute_raw(statement(
             "DELETE FROM central_identity.account_email_pending WHERE account_id = $1",
             vec![account.into()],
         ))
         .await
         .map_err(|_| Error::Unavailable)?;
-        let email = held(&tx, account, fresh).await?;
+        let email = held(&tx, holder).await?;
         tx.commit().await.map_err(|_| Error::Unavailable)?;
         Ok(email)
     }
@@ -411,10 +452,12 @@ impl AccountStore {
     /// mailed to it ends.
     ///
     /// # Errors
-    /// `Rejected` without a live session; storage failure.
+    /// `Rejected` without a live session that came of the password; storage
+    /// failure.
     pub async fn email_remove(&self, session: Session<'_>) -> Result<(Email, Option<Told>), Error> {
         let tx = self.db.begin().await.map_err(|_| Error::Unavailable)?;
-        let (account, fresh) = holder(&tx, session, true).await?;
+        let holder = changer(&tx, session).await?;
+        let account = holder.account;
         let told = confirmed(&tx, account).await?;
         end_mailed_reset(&tx, account).await?;
         for table in ["account_emails", "account_email_pending"] {
@@ -425,7 +468,7 @@ impl AccountStore {
             .await
             .map_err(|_| Error::Unavailable)?;
         }
-        let email = held(&tx, account, fresh).await?;
+        let email = held(&tx, holder).await?;
         tx.commit().await.map_err(|_| Error::Unavailable)?;
         Ok((email, told))
     }
@@ -454,14 +497,16 @@ impl AccountStore {
         let session = Session::Browser(browser);
         let row = tx
             .query_one_raw(statement(
-                "SELECT a.id, a.username_key, a.display_name, a.tag,
-                     COALESCE(s.proven_at, s.created_at) > pg_catalog.clock_timestamp()
-                         - interval '30 minutes' AS fresh
+                &format!(
+                    "SELECT a.id, a.username_key, a.display_name, a.tag,
+                     {} AS fresh
                  FROM central_identity.accounts a
                  JOIN central_identity.sessions s
                      ON s.account_id = a.id AND s.credential_revision = a.credential_revision
                  WHERE s.digest = $1 AND s.kind = 'browser' AND a.credential IS NOT NULL
                  AND s.expires_at > pg_catalog.clock_timestamp()",
+                    fresh(30)
+                ),
                 vec![session.digest().to_vec().into()],
             ))
             .await
@@ -517,15 +562,16 @@ impl AccountStore {
         let session = Session::Browser(browser);
         let row = tx
             .query_one_raw(statement(
-                "SELECT a.id,
-                     COALESCE(s.proven_at, s.created_at) > pg_catalog.clock_timestamp()
-                         - interval '30 minutes' AS fresh
+                &format!(
+                    "SELECT a.id, {} AS fresh
                  FROM central_identity.accounts a
                  JOIN central_identity.sessions s
                      ON s.account_id = a.id AND s.credential_revision = a.credential_revision
                  WHERE s.digest = $1 AND s.kind = 'browser' AND a.credential IS NOT NULL
                  AND s.expires_at > pg_catalog.clock_timestamp()
                  FOR UPDATE OF a",
+                    fresh(30)
+                ),
                 vec![session.digest().to_vec().into()],
             ))
             .await

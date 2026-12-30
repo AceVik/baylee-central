@@ -4,7 +4,8 @@
 
 **What this is.** How the installed client signs in or moves an account from the original gateway. **For** client developers.
 
-**In short.** The installed client proves the password to Central, opens its account document and asks for a separate pass for each gateway.
+**In short.** The installed client signs in to Central, opens its account
+document and asks for a separate pass for each gateway.
 
 ## Boundaries
 
@@ -14,6 +15,8 @@ objects use central-crypto. The protocol/endpoint rules are reusable in
 central-api. Central sessions never go to a game gateway. A native session's bearer is a signed
 Central token, which only Central reads; admission uses a separate token for one gateway, an
 hour long, which that gateway checks by itself ([gateway registry](../gateways/gateway-registry.md#session-tokens)).
+A native session with a password proof less than ten minutes old can
+register a [device key](device-sign-in.md) for subsequent sign-ins.
 [Baylee's own page](page-sign-in.md) signs in without any of this: the password stays on the
 website, and the page gets a session of a kind of its own.
 Every native request names its protocol, and a build too old to be served is told so at its first

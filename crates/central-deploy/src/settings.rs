@@ -46,6 +46,8 @@ pub struct Settings {
     pub site: PathBuf,
     pub web_unit: String,
     pub web_listen: SocketAddr,
+    /// Where Central listens for the website.
+    pub browser_listen: SocketAddr,
     pub container: String,
     pub grantor: String,
     pub database: String,
@@ -95,19 +97,38 @@ impl Settings {
         Self::parse(&std::fs::read_to_string(path).during(FILE)?)
     }
 
-    /// As much of the settings as it takes to send a mail when the rest is not
-    /// understood.
-    #[must_use]
-    pub fn for_a_mail() -> Option<Self> {
-        const NEEDED: [&str; 4] = ["MAIL_TO=", "MAILER=", "MAILER_TOKEN=", "UPDATE_STATE="];
+    /// One bad setting must not silence an independent alert route.
+    pub fn for_alerts() -> Result<Self> {
+        if let Ok(settings) = Self::load() {
+            return Ok(settings);
+        }
         let path = Path::new(FILE);
-        roots_alone(path).ok()?;
-        let text = std::fs::read_to_string(path).ok()?;
-        let lines: Vec<&str> = text
-            .lines()
-            .filter(|line| NEEDED.iter().any(|key| line.trim().starts_with(key)))
-            .collect();
-        Self::parse(&lines.join("\n")).ok()
+        let text = roots_alone(path)
+            .ok()
+            .and_then(|()| std::fs::read_to_string(path).ok())
+            .unwrap_or_default();
+        Self::alert_lines(&text)
+    }
+
+    fn alert_lines(text: &str) -> Result<Self> {
+        let subset = |keys: &[&str]| {
+            let lines: Vec<&str> = text
+                .lines()
+                .filter(|line| keys.iter().any(|key| line.trim().starts_with(key)))
+                .collect();
+            Self::parse(&lines.join("\n"))
+        };
+        let mut settings = Self::parse("")?;
+        if let Ok(central) = subset(&["CONFIG="]) {
+            settings.config = central.config;
+        }
+        if let Ok(mail) = subset(&["MAIL_TO=", "MAILER=", "MAILER_TOKEN="]) {
+            settings.mail = mail.mail;
+        }
+        if let Ok(state) = subset(&["UPDATE_STATE="]) {
+            settings.own = state.own;
+        }
+        Ok(settings)
     }
 
     /// The settings of a file's text.
@@ -154,10 +175,11 @@ impl Settings {
         };
         let listen = address("LISTEN", "127.0.0.1:28790")?;
         let web_listen = address("WEB_LISTEN", "127.0.0.1:28794")?;
+        let browser_listen = address("BROWSER_LISTEN", "127.0.0.1:28791")?;
         let mail = match mail_to {
             Some(to) => Some(Mail {
                 to,
-                mailer: address("MAILER", "unset")?,
+                mailer: address("MAILER", "127.0.0.1:28795")?,
                 token: mailer_token,
             }),
             None => None,
@@ -200,6 +222,7 @@ impl Settings {
             web_bin,
             site,
             web_listen,
+            browser_listen,
             baylee,
             gateway_lock,
             gateway_record,
@@ -335,11 +358,35 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_bad_mailer_does_not_hide_the_bot_configuration() {
+        let settings = Settings::alert_lines(
+            "CONFIG=/etc/private.json\nMAIL_TO=test@example.invalid\nMAILER=bad",
+        )
+        .unwrap();
+        assert!(settings.mail.is_none());
+        assert_eq!(settings.config, Path::new("/etc/private.json"));
+        let settings = Settings::alert_lines("CONFIG=bad\nMAIL_TO=test@example.invalid").unwrap();
+        assert!(settings.mail.is_some());
+    }
+
+    #[test]
+    fn only_the_operator_address_is_needed_with_the_local_mailer() {
+        let settings = Settings::parse("MAIL_TO=operator@example.invalid").unwrap();
+        let mail = settings.mail.unwrap();
+        assert_eq!(mail.mailer.to_string(), "127.0.0.1:28795");
+        assert_eq!(
+            mail.token,
+            Path::new("/etc/baylee-central/deploy-mailer.token")
+        );
+    }
+
+    #[test]
     fn nothing_said_is_the_servers_own_layout() {
         let settings = Settings::parse("\n# nothing\n").unwrap();
         assert_eq!(settings.auto, Auto::On);
         assert_eq!(settings.bin(), Path::new("/opt/baylee-central/bin"));
         assert_eq!(settings.listen.port(), 28790);
+        assert_eq!(settings.browser_listen.port(), 28791);
         assert!(settings.mail.is_none());
     }
 
@@ -379,7 +426,7 @@ mod tests {
             "UNIT=a b",
             "SITE_ROOT=site",
             "LISTEN=0.0.0.0:28790",
-            "MAIL_TO=a@example.invalid",
+            "MAIL_TO=a@example.invalid\nMAILER=invalid",
             "MAIL_TO=a@example.invalid\nMAILER=192.0.2.1:80",
             "LISTEN=localhost:1",
             "DB_NAME=a;b",

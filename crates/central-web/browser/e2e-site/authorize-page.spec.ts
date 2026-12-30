@@ -316,6 +316,19 @@ test("a request that did not come straight from the game is not asked about", as
   await expect(go(page)).toBeVisible();
 });
 
+test("an anchor of the page's own leaves the game's request alone", async ({ page }, info) => {
+  onlyDesktop(info, "no width changes it");
+  await central(page);
+  await fromGame(page);
+  await expect(go(page)).toBeVisible();
+  await page.locator("a.skip").focus();
+  await page.keyboard.press("Enter");
+  await expect.poll(() => page.url()).toMatch(/\/en\/authorize-page$/);
+  await expect(go(page)).toBeVisible();
+  await page.reload();
+  await expect(go(page)).toBeVisible();
+});
+
 test("a request put in the place of the game's while the question stands ends both", async ({ page }, info) => {
   onlyDesktop(info, "no width changes it");
   const seen = await central(page);
@@ -354,17 +367,17 @@ test("a request exchanged before the first script ran is known by its mark", asy
   await refusedAsChanged(page, seen);
 });
 
-test("a second request over one that waits is not taken, and the way back begins again", async ({ page }, info) => {
+test("back in the game and off again, the newest request is the one that counts", async ({ page }, info) => {
   onlyDesktop(info, "no width changes it");
-  const seen = await central(page);
+  await central(page);
   await fromGame(page);
   await expect(go(page)).toBeVisible();
-  await fromGame(page, `/en/authorize-page?request=${markOf(THEIRS)}${THEIRS}`);
-  await refusedAsChanged(page, seen);
-  await steps(page).getByRole("link", { name: "Back to the game" }).click();
+  await page.goBack();
   await page.waitForURL(`${PLAY}/`);
-  await fromGame(page);
+  await fromGame(page, `/en/authorize-page?request=${markOf(THEIRS)}${THEIRS}`);
   await expect(go(page)).toBeVisible();
+  const kept = await page.evaluate(() => sessionStorage.getItem("baylee-authorize-page"));
+  expect((JSON.parse(kept ?? "{}") as { asked?: string }).asked).toBe(THEIRS);
 });
 
 test("a wrong password is said in the form, and nothing was begun", async ({ page }) => {

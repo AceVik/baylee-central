@@ -156,6 +156,20 @@ impl Session {
         origin: String,
         metadata: GatewayMetadata,
     ) -> Result<GatewayRegistration, Error> {
+        self.try_register_gateway(transport, origin, metadata)?
+            .ok_or(Error::Rejected)
+    }
+
+    /// As [`Self::register_gateway`], returning `None` if Central asks for the password.
+    ///
+    /// # Errors
+    /// As [`Self::register_gateway`].
+    pub fn try_register_gateway(
+        &self,
+        transport: &impl Transport,
+        origin: String,
+        metadata: GatewayMetadata,
+    ) -> Result<Option<GatewayRegistration>, Error> {
         self.same_endpoint(transport)?;
         validate_origin(&origin, self.endpoint.origin().starts_with("http://"))?;
         metadata.validate(&origin)?;
@@ -168,12 +182,13 @@ impl Session {
                 credential,
                 heartbeat,
             } if valid_id(gateway) && credential.digest() != heartbeat.digest() => {
-                Ok(GatewayRegistration {
+                Ok(Some(GatewayRegistration {
                     gateway,
                     credential,
                     heartbeat,
-                })
+                }))
             }
+            Response::ProveAgain {} => Ok(None),
             _ => Err(Error::Rejected),
         }
     }
@@ -189,6 +204,21 @@ impl Session {
         expected_revision: u64,
         accounts: Vec<[u8; 16]>,
     ) -> Result<u64, Error> {
+        self.try_set_gateway_admins(transport, gateway, expected_revision, accounts)?
+            .ok_or(Error::Rejected)
+    }
+
+    /// As [`Self::set_gateway_admins`], returning `None` if Central asks for the password.
+    ///
+    /// # Errors
+    /// As [`Self::set_gateway_admins`].
+    pub fn try_set_gateway_admins(
+        &self,
+        transport: &impl Transport,
+        gateway: [u8; 16],
+        expected_revision: u64,
+        accounts: Vec<[u8; 16]>,
+    ) -> Result<Option<u64>, Error> {
         self.same_endpoint(transport)?;
         if !valid_id(gateway)
             || accounts.len() > 32
@@ -206,7 +236,8 @@ impl Session {
             },
             Some((&self.token).into()),
         )? {
-            Response::GatewayAdmins { revision } if revision == next => Ok(revision),
+            Response::GatewayAdmins { revision } if revision == next => Ok(Some(revision)),
+            Response::ProveAgain {} => Ok(None),
             _ => Err(Error::Rejected),
         }
     }

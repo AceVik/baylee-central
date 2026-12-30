@@ -5,7 +5,7 @@
 **What this is.** The trust boundaries of a Central account.
 **For** readers checking a feature or a claim about privacy.
 
-**In short.** A password proof starts a session. Each service accepts a
+**In short.** A sign-in starts a session. Each service accepts a
 credential for its own job. For encrypted content, a device also needs the
 key that opens the content.
 
@@ -32,6 +32,34 @@ In chat, Central supplies the first public key for a contact and records
 group membership. The devices use those keys to prepare deliveries.
 See [chat identities and messages](../accounts/central-chat.md) and
 [the browser worker](../accounts/browser-crypto.md).
+
+## Roles, trust boundaries and assets
+
+**Player and operating system.** The installed client can register a
+[device key](../accounts/device-sign-in.md) after recent password proof.
+The operating system protects the device secret. Central verifies a
+signature and keeps the public key and a sealed random half. Opening
+the local record needs both the secret and that half. A device session
+has player rights even on an administrator’s account. Proving the
+password replaces the bearer before privileged actions.
+
+**Gateway and website.** The gateway requests access. The website binds
+[consent](../accounts/pairing.md#which-request-the-gateway-consent-page-accepts)
+to the navigation and rechecks the displayed request. The gateway needs
+its own credential and the verifier to redeem the code. Keep the website
+cookie and the account key on the user’s side of this boundary.
+
+**Administrator and Telegram.** An administrator uses the website to
+select their own [notices](../operations/telegram.md#events-and-boundaries). Protect
+the bot token, one-use code and link between account and chat. Telegram
+and the chosen readers receive selected metadata, which can include a
+display name. Chat bodies and report text stay out of these notices.
+The operator manages the installer’s failure channel separately.
+
+**Operator and updater.** The [signed updater](../operations.md#updates-from-signed-packages)
+uses a private database copy with fresh logins in a separate network.
+Treat the archive and scratch database as private account data. Discard
+both before the live step. The rollback dump has a separate lifetime.
 
 ## Check the boundary that matters
 

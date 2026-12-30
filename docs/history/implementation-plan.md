@@ -22,6 +22,13 @@ Human training ingestion is a separate disabled feature until legal basis,
 anonymization limits, rights review and preference enforcement are approved. M8
 can be implemented and tested using synthetic data while that gate is unresolved.
 
+## Live migrations
+
+Approval of the signing environment gates the release. The signed updater
+applies migrations automatically after the [populated CI trial](../operations/release.md#the-package-package)
+and the [private rehearsal](../operations.md#updates-from-signed-packages).
+There is no separate database approval.
+
 ## QA strategy
 
 - Unit/property tests cover protocol state transitions and authorization matrices;
@@ -60,8 +67,9 @@ No unsafe/assembly optimizations. Compare measured safe alternatives only.
    neither Rauthy nor a home-grown identity provider is silently assumed.
 4. Identify legal operator, jurisdiction/hosting/processors, minors policy,
    actual retention values and training rights/legal basis before release.
-5. Select measured SLOs and operational scale; configure private reporting,
-   branch protection and reviewer responsibilities before collaborative rollout.
+5. Set service objectives, operating scale and reviewer responsibilities.
+   Maintain branch protection. GitHub [private reporting](../../SECURITY.md)
+   was enabled on 30 December 2026.
 
 Implementation is authorized and underway; resolve the remaining M1/M2 design
 gates in sequence. "Ready for implementation" does not mean release-ready.

@@ -24,6 +24,7 @@ mod choice;
 mod clip;
 mod contact;
 mod crypto;
+mod devices;
 mod early;
 mod email;
 mod export;

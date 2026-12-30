@@ -11,6 +11,7 @@ description = "Thin executable for Baylee Central: local development and deploye
 workspace = true
 
 [dependencies]
+central-telegram = { path = "../central-telegram", version = "=0.1.0" }
 central-push = { path = "../central-push", version = "=0.1.0" }
 central-api = { path = "../central-api", version = "=0.1.0" }
 central-assistant = { path = "../central-assistant", version = "=0.1.0" }

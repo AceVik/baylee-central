@@ -24,6 +24,7 @@ mod calendar;
 mod challenges;
 mod countries;
 mod deletion;
+mod devices;
 mod donations;
 mod email;
 mod erasure;
@@ -46,6 +47,7 @@ mod pairing;
 mod password;
 mod pictures;
 mod profiles;
+mod proof;
 mod ranked;
 pub use ranked::{
     CLOSED_TICKET_HOURS, DeckLift, DeckLifts, RankedHostCredential, Rerank, lift_decks, rerank,
@@ -60,6 +62,7 @@ mod sessions;
 mod social;
 mod streams;
 pub use social::CHAT_SENDER_SHARE;
+pub mod telegram;
 mod terms;
 mod tokens;
 mod tower_access;
@@ -69,6 +72,7 @@ pub use admin::{
     AUDIT_YEARS, Action, AdminSession, Appointed, AuditPage, Counting, Swept, appoint_admin, sweep,
     sweep_with,
 };
+pub use devices::{DeviceKey, DeviceSignIn, Enrolment};
 pub use donations::{
     CONVERT_DAYS, DONATION_DAYS, Donation, DonationKind, DonationSums, GITHUB_WINDOW_DAYS,
     KOFI_WINDOW_DAYS, MOST_AMOUNT, MOST_EURO_CENTS, Platform, Recorded,

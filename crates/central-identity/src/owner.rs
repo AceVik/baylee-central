@@ -1,7 +1,7 @@
 //! An account's own sessions, public page and gateways (`docs/accounts/browser.md`
 //! §"The account area" and §"From the game client"): the session is checked
-//! again by the store in the transaction that acts. Its sessions and its
-//! public page the game client's session may ask for too; its gateways and
+//! again by the store in the transaction that acts. Its sessions, its devices
+//! and its public page the game client's session may ask for too; its gateways and
 //! tokens only the website's cookie, and minting one needs a password sign-in
 //! less than 30 minutes old.
 use super::{Error, IdentityService, Response, Token};
@@ -39,6 +39,19 @@ impl IdentityService {
                 self.store.end_owner_play(session, play).await?;
                 return Ok(Response::Done);
             }
+            // The devices that sign in with a key of their own, for the installed
+            // client and the website; the page's list has none (`page.rs`).
+            (OwnerRequest::Devices {}, Session::Browser(_) | Session::Native(_)) => {
+                OwnerAnswer::Devices {
+                    devices: self.store.owner_devices(session).await?,
+                }
+            }
+            (OwnerRequest::RemoveDevice { device }, Session::Browser(_) | Session::Native(_)) => {
+                return self.remove_devices(session, Some(device)).await;
+            }
+            (OwnerRequest::RemoveDevices {}, Session::Browser(_) | Session::Native(_)) => {
+                return self.remove_devices(session, None).await;
+            }
             (OwnerRequest::PublicPage, _) => OwnerAnswer::PublicPage {
                 shown: self.store.profile_shown(session).await?,
             },
@@ -58,6 +71,17 @@ impl IdentityService {
 
     async fn end_session(&self, asked_by: Session<'_>, of: SessionOf) -> Result<Response, Error> {
         let account = self.store.end_session_of(asked_by, of).await?;
+        self.sessions_changed(&account);
+        Ok(Response::Done)
+    }
+
+    async fn remove_devices(
+        &self,
+        session: Session<'_>,
+        device: Option<[u8; 16]>,
+    ) -> Result<Response, Error> {
+        let account = self.store.remove_devices(session, device).await?;
+        // The session a removed device made is over.
         self.sessions_changed(&account);
         Ok(Response::Done)
     }

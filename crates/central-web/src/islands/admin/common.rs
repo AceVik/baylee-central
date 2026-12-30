@@ -254,6 +254,9 @@ pub struct Names {
 /// does not know, which is shown as Central names it.
 pub fn action_text(lang: Lang, action: &str) -> Option<&'static str> {
     Some(match action {
+        "telegram.linked" => words::tg_linked(lang),
+        "telegram.changed" => words::tg_changed(lang),
+        "telegram.removed" => words::tg_removed(lang),
         "account.admin_granted" => words::admin_audit_admin_granted(lang),
         "account.admin_removed" => words::admin_audit_admin_removed(lang),
         "account.reset_issued" => words::admin_audit_reset_issued(lang),

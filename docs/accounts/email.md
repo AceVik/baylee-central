@@ -6,16 +6,11 @@
 
 **In short.** Email is optional. A confirmed address can receive a reset code and notices of account changes.
 
-An account may have one e-mail address. No account needs one: a sign-in
-name and a password are enough, and nothing else in the protocol knows an
-address. The address has two uses. Central mails a **reset code** to it when
-the person asks for one, and it mails **notices** to it: when it is
-replaced or removed, and since 12.11.2026 when the account's login changed
-(a reset was finished, the password was changed, an administrator made a
-reset code; [below](#notices-that-the-login-changed)). It is not a sign-in
-name, it is not shown to anyone else, and it decrypts nothing: a reset
-restores the login only, as an administrator's does
-([account reset](account-reset.md)).
+An account can have one confirmed address. Central sends reset codes
+on request and notices when the address changes or is removed, or when
+[the login changes](#notices-that-the-login-changed), including device
+enrollment. The address stays private. It serves neither as a sign-in
+name nor as a decryption key. See [what a reset changes](account-reset.md).
 
 See the review of [login notices](../assurance/2026-11-09.md#notices-of-a-changed-login-to-the-accounts-address-12-november-2026).
 
@@ -45,7 +40,9 @@ the action:
 | `address`, `confirmed_at` | The confirmed address and when it was confirmed. |
 | `pending`, `pending_until` | An address that waits for its code, and when that code ends. |
 
-The actions:
+A [device session](device-sign-in.md) can only read `status`. Central
+refuses changes before sending mail or counting a code attempt. Every
+change needs a password proof in this session. Only `set` limits its age.
 
 - **`status`** reads the state.
 - **`set { address, lang }`** names an address. Central mails a code to it
@@ -83,12 +80,11 @@ says whether an address is in use.
 
 ### `ResetMail { username, lang }`
 
-Without a session, on both listeners. Central answers **`Done` whatever the
-name**: for a name that is nobody's, an account without an address, an
-account whose address only waits, an administrator's and an ordinary
-account. `Busy` when the asking address asked too often or the worker's
-queue is full. `Rejected` for a language tag of the wrong shape, and for
-every name where Central sends no mail.
+Both listeners accept this request without a session. With mail enabled,
+Central answers **`Done` regardless of the name**. This includes unknown
+names, administrators and accounts without a confirmed address. A full
+queue or a request over the rate limit returns `Busy`. An invalid language
+tag or a service without a mailer returns `Rejected` for every name.
 
 The request reads nothing of any account. Its handler checks the tag,
 puts the name in a queue and answers. It is not
@@ -182,7 +178,8 @@ Crate `central-mail`. Each mail has a plain text part and an HTML part:
 - a notice to the account's confirmed address that a reset code set a new
   password, saying whether the data was kept or a new vault began;
 - a notice to it that the password was changed;
-- a notice to it that an administrator made a reset code;
+- a notice to it that an administrator made a reset code,
+- a notice that a [device](device-sign-in.md) can sign in with its own key,
 - a recovery-code backup mail sent on user request during sign-up or recovery code creation, carrying a client-generated (and optionally AES-256 encrypted) ZIP attachment (`baylee-recovery-code.zip`).
 
 ### Mailer attachment contract (`baylee-mailer` `/v1/send`)
@@ -208,7 +205,7 @@ sheet, no script and nothing loaded from elsewhere. The links go to the
 configured site and nowhere else: a button to the site's reset page (the
 reset mail, and the notices of a reset and of a changed password) or to the
 account's security page (the confirmation mail, and the notices of a
-replaced or removed address and of an administrator's code), and in every
+replaced or removed address, an administrator's code or a new device), and in every
 mail's footer the site's start page (`{site}/{lang}/`). A code is printed,
 and the two code mails' buttons carry it in their link's fragment, and only
 there: never in a path or a query, never in any other link; no notice
@@ -353,34 +350,27 @@ in Chromium at 360 and 640 px, as drawn and inverted, on 12.11.2026; the
 first round also by the owner in Gmail and mailbox.org, the second round
 and the logo not yet in a real mail program.
 
-The words are `id = text` lines in `crates/central-mail/locales/<lang>/mail.ftl`,
-one file for each of the site's eleven languages, read by a small parser of
-the crate's own. English and German are written by hand; the other nine
-were translated by machine (12.11.2026, by the owner's instruction) and
-have not been read by a speaker. A test holds that every language has its
-own words, by id. The nineteen messages of the three notices that a login
-changed (`reset-done-*`, `password-*`, `issued-*`) and the confirmation
-mail's button (`confirm-link`) are English in those nine until they are
-translated; the test allows exactly those twenty ids to be English there,
-and German has its own for every id. A tag Central has no file for is
-written in English.
+Each language has a file in `crates/central-mail/locales/<lang>/mail.ftl`.
+[The locale tests](../../crates/central-mail/src/locale.rs) check the message
+IDs and which translations may fall back to English. Central uses English
+for an unknown language.
 
 A code mail is in the language the request asked in. A notice is in the
 language the address was confirmed in.
 
 ## Notices that the login changed
 
-Three changes to an account's login are told to its **confirmed** address,
-if it has one and this Central has a mailer:
+With a mailer configured, Central sends these notices to the **confirmed** address.
 
 | Change | When | The notice says |
 | --- | --- | --- |
+| A device was added | `DeviceEnroll` succeeded | The device label, UTC time, how to remove the device and when to change the password |
 | A reset was finished | `ResetFinish` succeeded, for `keep` and for `new` | a reset code set a new password; the data was kept, or the account starts with an empty vault and the data from before cannot be opened; every session was ended. If this was not you: ask an administrator for a reset code; with `keep`, a recovery code the account has still opens the data, with `new`, an earlier recovery code opens nothing |
 | The password was changed | `ChangePasswordFinish` succeeded | every other session was signed out. If this was not you: someone knows the password; set a new one with a reset code from the reset page or from an administrator |
 | An administrator made a reset code | `AdminRequest::ResetLogin` succeeded | a code exists and works once for 24 hours, and the password works until it is used. If you did not ask for it: sign in and change the password on the security page, which ends the code (`account-reset.md`, "As built"), then tell an administrator |
 
 - **The address is read in the change's transaction.** `finish_reset`,
-  `change_password` and `issue_reset` read the confirmed address and its
+  `change_password`, `issue_reset` and `enrol_device` read the confirmed address and its
   language after they hold the account's row, which every write of the
   address locks first, and return it with their answer, as `email_confirm`
   and `email_remove` return the address that lost its place (`Told`). It
@@ -389,7 +379,7 @@ if it has one and this Central has a mailer:
   login are as they were; the read is one more `SELECT` in the same
   transaction.
 - **After the commit only.** The identity service queues the notice once
-  the store answered with a commit (`Mails::committed`), in the code that
+  the store answered with a commit (`Mails::notice`), in the code that
   returns the answer, with nothing to await in between. A refused change
   (a wrong password, a spent or wrong code, a refused administrator) tells
   nobody. Without a mailer nothing is queued.

@@ -81,6 +81,7 @@ fn announce(bytes: &[u8]) -> Announced {
 
 fn intake(kind: ReportKind, text: &str, client: &[u8], record: Option<&[u8]>) -> ReportIntake {
     ReportIntake {
+        human: None,
         bughunter: None,
         gateway: GatewaySays {
             name: Some("Synthetic reports".into()),

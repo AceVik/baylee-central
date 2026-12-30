@@ -14,6 +14,10 @@ Central is the account service and website for Baylee. Start with
 | **Work here as an agent** | Read [the repository rules](../AGENTS.md), then the relevant reference below and [the checks](operations/xtask.md) |
 | **Manage an account** | [Sign in](accounts/web-accounts.md), [reset a login](accounts/account-reset.md) or [export and delete](accounts/account-deletion.md) |
 
+For [client availability](history/status.md#client-availability), see the
+implementation status. The technical guides cover [device sign-in](accounts/device-sign-in.md)
+and [Telegram notices for administrators](operations/telegram.md).
+
 ## Find a subject
 
 | Question | Pages |

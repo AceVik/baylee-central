@@ -227,6 +227,10 @@ impl std::fmt::Debug for BugHunterAttribution {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ReportIntake {
+    /// Optional human seat proof for notifications, verified by Central just
+    /// like a bug credit but never credited or persisted. Official bridge only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub human: Option<BugHunterAttribution>,
     /// Optional attribution of a signed-in player's bug report. Accepted
     /// exclusively from the official gateway over its authenticated bridge.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -298,6 +302,14 @@ impl ReportIntake {
     /// # Errors
     /// `Rejected` for a field out of its bounds or shape.
     pub fn validate(&self) -> Result<(), Error> {
+        if self.human.is_some_and(|seat| {
+            self.channel != Channel::Gateway
+                || self.bughunter.is_some()
+                || seat.sid == [0; 16]
+                || seat.request_id == [0; 16]
+        }) {
+            return Err(Error::Rejected);
+        }
         if self.bughunter.is_some_and(|credit| {
             self.channel != Channel::Gateway
                 || self.kind != ReportKind::Bug
@@ -920,6 +932,7 @@ mod tests {
 
     fn intake() -> ReportIntake {
         ReportIntake {
+            human: None,
             bughunter: None,
             gateway: GatewaySays {
                 name: Some("Synthetic".into()),

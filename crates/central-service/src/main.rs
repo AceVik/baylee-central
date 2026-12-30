@@ -22,13 +22,15 @@ mod production;
 mod push;
 mod reports_import;
 mod restore;
+mod telegram;
 
 /// Every mode, in the order the usage names them; `--modes` prints them.
-const MODES: [&str; 26] = [
+const MODES: [&str; 27] = [
     "--dev",
     "--dev-accounts-stdin",
     "--accounts-stdin",
     "--check-accounts-stdin",
+    "--check-database",
     "--migrate-stdin",
     "--appoint-admin-stdin",
     "--ai-players-stdin",
@@ -72,6 +74,7 @@ async fn main() -> ExitCode {
         Some("--dev") => {}
         Some("--dev-accounts-stdin") => return accounts::run().await,
         Some("--accounts-stdin") => return production::run_service().await,
+        Some("--check-database") => return production::check_database().await,
         Some("--migrate-stdin") => return production::run_migration().await,
         Some("--appoint-admin-stdin") => return production::run_appoint_admin().await,
         Some("--ai-players-stdin") => return ai_players::run().await,
@@ -147,7 +150,7 @@ fn migrations() -> ExitCode {
     let one_way: Vec<&str> = central_migration::one_way().collect();
     println!(
         "{}",
-        serde_json::json!({ "migrations": all, "one_way": one_way })
+        serde_json::json!({ "migrations": all, "one_way": one_way, "row_changes": central_migration::row_changes() })
     );
     ExitCode::SUCCESS
 }

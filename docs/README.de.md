@@ -15,6 +15,11 @@ Die verlinkten technischen Seiten sind auf Englisch.
 | **als Agent mitarbeiten** | [Regeln im Repository](../AGENTS.md), dann die passende Fachseite und [die Prüfungen](operations/xtask.md) |
 | **dein Konto verwalten** | [Anmelden](accounts/web-accounts.md), [Zugang zurücksetzen](accounts/account-reset.md) oder [Daten exportieren und Konto löschen](accounts/account-deletion.md) |
 
+Der [Entwicklungsstand](history/status.md#client-availability) zeigt, welche
+Funktionen der veröffentlichte Client anbietet. Die technischen Anleitungen
+erklären die [Anmeldung mit einem Geräteschlüssel](accounts/device-sign-in.md)
+und [Telegram-Benachrichtigungen für Administratoren](operations/telegram.md).
+
 ## Nach Thema
 
 - [Konten](accounts/README.md), [verschlüsselte Daten](accounts/private-objects.md) und [Chat](accounts/central-chat.md)

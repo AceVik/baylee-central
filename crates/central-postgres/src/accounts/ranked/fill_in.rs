@@ -5,7 +5,7 @@
 //! person now (`matchmaking::anyone`) gets one.
 use super::{Error, column, matchmaking, statement, unavailable};
 use crate::accounts::ai::{self, LIVE, TODAY};
-use crate::accounts::streams::HeldAdministration;
+use crate::accounts::{proof::BEGAN, streams::HeldAdministration};
 use central_api::ranked::ai::AiKind;
 use sea_orm::{ConnectionTrait, DatabaseTransaction, QueryResult, prelude::Uuid};
 
@@ -18,14 +18,16 @@ pub(super) const TRIES: usize = 4;
 /// live and has `$3` minutes left before its cap: its 12 hours, or its
 /// runner token's end when that comes first, so no AI is seated in a match
 /// its session cannot outlast.
-pub(super) const OFFERED: &str = "EXISTS (SELECT 1 FROM central_identity.ai_offers o
+pub(super) fn offered() -> String {
+    format!("EXISTS (SELECT 1 FROM central_identity.ai_offers o
     JOIN central_identity.sessions s ON s.digest = o.session_digest AND s.account_id = o.account_id
     JOIN central_identity.accounts a ON a.id = s.account_id AND a.credential_revision = s.credential_revision
     WHERE o.account_id = p.account_id AND o.format = $2 AND o.expires_at > pg_catalog.clock_timestamp()
       AND s.kind = 'native' AND s.expires_at > pg_catalog.clock_timestamp() AND a.restored
-      AND LEAST(COALESCE(s.proven_at, s.created_at) + interval '12 hours',
+      AND LEAST({BEGAN} + interval '12 hours',
           (SELECT r.expires_at FROM central_identity.ai_runner_tokens r WHERE r.id = s.runner_token))
-          > pg_catalog.clock_timestamp() + pg_catalog.make_interval(mins => $3))";
+          > pg_catalog.clock_timestamp() + pg_catalog.make_interval(mins => $3))")
+}
 
 /// What a ticket accepts: none, or whether a language model may come too.
 pub(super) async fn consent(
@@ -65,9 +67,10 @@ fn eligible_sql() -> String {
              WHERE p.account_id IN (m.account_a, m.account_b) AND am.created_at >= {TODAY}) END AS today
          FROM central_identity.ai_players p
          LEFT JOIN central_identity.ai_league_players lp ON lp.account_id = p.account_id
-         WHERE p.enabled AND p.account_id <> $1 AND ($4 OR p.kind <> 'model') AND {OFFERED}
+         WHERE p.enabled AND p.account_id <> $1 AND ($4 OR p.kind <> 'model') AND {}
            AND ($5::uuid IS NULL OR p.account_id = $5)
-         ORDER BY p.account_id LIMIT 128"
+         ORDER BY p.account_id LIMIT 128",
+        offered()
     )
 }
 

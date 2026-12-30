@@ -3,8 +3,8 @@
 use super::{done, down, installed, played, refused, release, whole};
 use crate::release::{Fault, Release, sql};
 use crate::world::{
-    TRUSTED, World, by_hand, dumps, give, offer, process, remembered, run as call, running,
-    settings, unheard, update,
+    TRUSTED, World, by_hand, dumps, gateway_links, give, hook_said, offer, process, remembered,
+    run as call, running, settings, unheard, update,
 };
 use std::io::Write as _;
 use std::os::unix::fs::symlink;
@@ -238,4 +238,98 @@ pub fn ownership(world: &World) {
     still("a page");
     done(update());
     whole(&new);
+}
+
+/// Each of these failures belongs to the copy alone. Even a reboot must
+/// leave the old process and its recovery point alone.
+pub fn trial(world: &World, fault: Fault) {
+    let old = release('1', 1);
+    installed(world, &old);
+    let was = process();
+    let kept = dumps();
+    let rows = played();
+    let new = Release {
+        fault,
+        ..release('2', 2)
+    };
+    world.publish(&new, &[&old], Some(&old), TRUSTED);
+    offer(&[&new]);
+    let root = std::path::Path::new("/var/lib/baylee-central-deploy");
+    if fault == Fault::Interrupted {
+        call(
+            "systemctl",
+            &["start", "--no-block", "baylee-central-update.service"],
+        )
+        .unwrap();
+        wait_for("the private cluster", || {
+            root.join("rehearsal/name").exists()
+        });
+        assert_eq!(process(), was);
+        call(
+            "systemctl",
+            &["kill", "-s", "KILL", "baylee-central-update.service"],
+        )
+        .unwrap();
+        wait_for("the updater to die", || {
+            call("systemctl", &["is-active", "baylee-central-update"]).is_err()
+        });
+    }
+    let failure = if fault == Fault::NoRoom {
+        let df = "/usr/local/bin/df";
+        std::fs::copy(std::env::current_exe().unwrap(), df).unwrap();
+        let result = update();
+        std::fs::remove_file(df).unwrap();
+        refused(result, "no room for rehearsal");
+        None
+    } else {
+        Some(update())
+    };
+    if let Some(result) = failure {
+        refused(result, "failed its rehearsal");
+    }
+    assert_eq!(world.told(), ["Central v0.0.2 failed its rehearsal"]);
+    assert!(!root.join("rehearsal").exists());
+    assert!(!root.join("rehearsal.dump").exists());
+    done(update());
+    assert_eq!(world.told(), Vec::<String>::new());
+    assert_eq!(process(), was);
+    assert_eq!(dumps(), kept);
+    assert_eq!(
+        sql("SELECT count(*) FROM public.seaql_migrations").unwrap(),
+        "1"
+    );
+    assert_eq!(played(), rows);
+    assert_eq!(
+        sql("SELECT count(*) FROM central_identity.ranked_pause").unwrap(),
+        "0"
+    );
+    whole(&old);
+    // The gateway that waits for this release hears what became of it.
+    let baylee = gateway_links(&new);
+    unheard("");
+    let (answer, said) = hook_said("prepare", &baylee);
+    assert_eq!(answer, 75);
+    assert!(said.contains("the update to v0.0.2 failed"), "{said}");
+}
+
+/// The dump before the migration is cut short, and the program that made it
+/// does not know. Nothing is migrated on it.
+pub fn unreadable(world: &World) {
+    let (old, new) = (release('1', 1), release('2', 2));
+    installed(world, &old);
+    let (kept, rows) = (dumps(), played());
+    world.publish(&new, &[&old], Some(&old), TRUSTED);
+    offer(&[&new]);
+    let stand_in = "/usr/local/bin/pg_dump";
+    std::fs::copy(std::env::current_exe().unwrap(), stand_in).unwrap();
+    let went = update();
+    std::fs::remove_file(stand_in).unwrap();
+    refused(went, "the dump does not read");
+    whole(&old);
+    assert_eq!(dumps(), kept);
+    assert_eq!(world.told(), ["Central v0.0.2 was not installed"]);
+    done(by_hand(&["retry"]));
+    done(update());
+    whole(&new);
+    assert_eq!(played(), rows);
 }

@@ -12,6 +12,7 @@ pub(super) use accounts::administration_only as administration;
 pub(super) use accounts::advent_only as advent;
 pub(super) use accounts::ai_only as ai_players;
 pub(super) use accounts::awards_only as tower_awards;
+pub(super) use accounts::devices_only as devices;
 pub(super) use accounts::page_only as page;
 pub(super) use accounts::run as accounts;
 pub(super) use accounts::tower_only as tower;

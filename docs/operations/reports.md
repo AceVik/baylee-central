@@ -352,3 +352,18 @@ adds no unread mark.
 - [Reports · original design](../history/report-design.md)
 - [Reports · checks and import](../history/report-import.md)
 - [Report tokens](report-tokens.md)
+
+## Human attribution for administrator notifications
+
+For a [Telegram notice](telegram.md#events-and-boundaries) the official
+bridge can supply `human` on a gateway report. It has the same shape as
+`bughunter`. Supply only one. Both the current seat’s `sid` and the
+submission’s `request_id` must be nonzero. Resolve the seat from the
+gateway’s live session. Never rely on a client-supplied identity.
+
+Central checks the seat, generation and AI exclusion in the filing
+transaction. A valid Bughunter attribution already qualifies. A
+well-formed `human` proof that no longer identifies a live human seat
+leaves the report in place without a notice. The proof earns no credit,
+is never stored and appears in no read. Reports without either proof
+remain silent.
