@@ -32,6 +32,11 @@ pub(super) fn fresh(minutes: i32) -> String {
     )
 }
 
+/// Whether a password was ever proven for the session `s`, however long ago: false for
+/// every session of a device's. For what a password's session may do at any age and a
+/// device's never.
+pub(super) const BY_PASSWORD: &str = "(s.device IS NULL)";
+
 /// The end no renewal moves of a session `s` a player plays with. A page's carries
 /// its own; the table keeps the column empty for an installed client's, whose
 /// twelve hours count from [`BEGAN`].

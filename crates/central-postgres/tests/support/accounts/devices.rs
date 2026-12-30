@@ -141,6 +141,7 @@ pub(super) async fn run(store: &AccountStore, operator: &DatabaseConnection, key
     its_session_is_the_client_s_own(&devices).await;
     only_the_account_itself_sees_and_removes(&devices).await;
     it_never_counts_as_a_password_just_proven(&devices).await;
+    it_never_changes_the_address(&devices).await;
     the_table_keeps_what_the_code_promises(&devices).await;
     twelve_hours_and_no_more(&devices).await;
     a_new_password_a_reset_and_a_deletion_remove_it(&devices).await;
@@ -590,6 +591,74 @@ async fn it_never_counts_as_a_password_just_proven(devices: &Devices<'_>) {
         vec![id(identity)],
     )
     .await;
+}
+
+/// The e-mail address opens the account's reset by mail, so a device's session reads it
+/// and changes nothing of it. A session whose password was proven, however long ago,
+/// changes what `docs/email.md` lets it.
+async fn it_never_changes_the_address(devices: &Devices<'_>) {
+    let store = devices.store;
+    let (identity, native) = devices.player("device-address").await;
+    let device = devices.added(&native, 1).await;
+    let session = Session::Native(&native);
+    store
+        .email_pending(session, "own@example.org", "en", &[1; 32])
+        .await
+        .unwrap();
+    store
+        .email_confirm(session, identity.account, &[1; 32])
+        .await
+        .unwrap();
+    store
+        .email_pending(session, "next@example.org", "en", &[2; 32])
+        .await
+        .unwrap();
+
+    let (token, _) = devices.sign_in(device).await.unwrap();
+    let session = Session::Native(&token);
+    for (row, refused) in [
+        (
+            "a new code",
+            store
+                .email_renew(session, "next@example.org", "en", &[3; 32])
+                .await
+                .err(),
+        ),
+        (
+            "the code",
+            store
+                .email_confirm(session, identity.account, &[2; 32])
+                .await
+                .err(),
+        ),
+        ("withdrawing", store.email_withdraw(session).await.err()),
+        ("removing", store.email_remove(session).await.err()),
+    ] {
+        assert_eq!(refused, Some(Error::Rejected), "{row}");
+    }
+    let held = store.email(session).await.unwrap();
+    assert!(!held.fresh && !held.password);
+    assert_eq!(held.address.as_deref(), Some("own@example.org"));
+    assert_eq!(held.pending.as_deref(), Some("next@example.org"));
+
+    // The password's session, too old to name an address.
+    let native = login(store, devices.keys, identity).await;
+    devices.aged(identity, "20 minutes").await;
+    let session = Session::Native(&native);
+    let held = store.email(session).await.unwrap();
+    assert!(!held.fresh && held.password);
+    store
+        .email_renew(session, "next@example.org", "en", &[4; 32])
+        .await
+        .unwrap();
+    let (held, _) = store
+        .email_confirm(session, identity.account, &[4; 32])
+        .await
+        .unwrap();
+    assert_eq!(held.address.as_deref(), Some("next@example.org"));
+    store.email_withdraw(session).await.unwrap();
+    let (held, told) = store.email_remove(session).await.unwrap();
+    assert!(held.address.is_none() && told.is_some());
 }
 
 /// What the constraints refuse even of a statement that is wrong.

@@ -46,7 +46,8 @@ the action:
 | `address`, `confirmed_at` | The confirmed address and when it was confirmed. |
 | `pending`, `pending_until` | An address that waits for its code, and when that code ends. |
 
-The actions:
+The actions; a session a [device's own key](device-sign-in.md) made may only read, and every
+other action is `Rejected` for it before a mail goes out or a code is counted:
 
 - **`status`** reads the state.
 - **`set { address, lang }`** names an address. Central mails a code to it
@@ -564,8 +565,8 @@ mail. Both refuse a malformed address or tag before anything is sent.
   other public one. The queue of 256 fills only while the store does not
   answer.
 - **A session can remove the address.** `remove` and `withdraw` need no
-  fresh sign-in. The removed address is told, if the mailer takes the
-  notice.
+  fresh sign-in, but a session that came of the password, however old. The
+  removed address is told, if the mailer takes the notice.
 - **A stolen session within five minutes of its sign-in can replace the
   address**, confirm it from a mailbox the thief reads, and then take the
   login with a mailed reset code, and with a new vault destroy the data. A

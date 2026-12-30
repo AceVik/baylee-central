@@ -6,7 +6,7 @@
 //! a stolen, late, repeated or foreign piece is worth. Every answer of the
 //! page's listener is checked for the permission without which the page could
 //! not read it, refusals too.
-use super::{Http, answered, browser::Browser, config, password, push};
+use super::{Http, answered, browser::Browser, config, email::Recorder, password, push};
 use crate::{browser_policy_config, central_policy_config, prepare};
 use central_api::{
     Bearer, Endpoint, Error, PROTOCOL_HEADER, PROTOCOL_VERSION, Token,
@@ -133,6 +133,8 @@ struct Fixture<'a> {
     store: &'a AccountStore,
     keys: &'a ServerKeys,
     bridge: &'a Token,
+    /// The mailer's place: no mail leaves the process.
+    mailer: &'a Arc<Recorder>,
     runtime: &'a Runtime,
     operator: &'a DatabaseConnection,
 }
@@ -222,6 +224,18 @@ impl Consent {
 }
 
 impl Fixture<'_> {
+    /// Another service on the same store with the same keys, for `page`.
+    fn service(&self, page: Option<&str>) -> Arc<IdentityService> {
+        service(
+            self.store,
+            self.http.endpoint(),
+            self.keys,
+            self.bridge,
+            self.mailer,
+            page,
+        )
+    }
+
     fn person(&self, name: &str, client: &'static str) -> Person {
         // Its own address: registrations are counted by it.
         let browser = Browser {
@@ -379,7 +393,8 @@ fn over_the_listeners(scenarios: impl FnOnce(&Fixture<'_>)) {
     let endpoint = Endpoint::development(&format!("http://{address}")).unwrap();
     let bridge = Token::generate().unwrap();
     let keys = ServerKeys::generate();
-    let identity = service(&store, &endpoint, &keys, &bridge, Some(PLAY));
+    let mailer = Arc::new(Recorder::default());
+    let identity = service(&store, &endpoint, &keys, &bridge, &mailer, Some(PLAY));
     let (stops, tasks) = serve(&runtime, &endpoint, &identity, native, website, page);
     let http = Http {
         endpoint: endpoint.clone(),
@@ -406,6 +421,7 @@ fn over_the_listeners(scenarios: impl FnOnce(&Fixture<'_>)) {
             store: &store,
             keys: &keys,
             bridge: &bridge,
+            mailer: &mailer,
             runtime: &runtime,
             operator: &operator,
         });
@@ -468,6 +484,7 @@ fn service(
     endpoint: &Endpoint,
     keys: &ServerKeys,
     bridge: &Token,
+    mailer: &Arc<Recorder>,
     page: Option<&str>,
 ) -> Arc<IdentityService> {
     let restored = ServerKeys::from_secret_bytes(&keys.to_secret_bytes()).unwrap();
@@ -486,6 +503,7 @@ fn service(
         .unwrap()
         .with_page(page)
         .unwrap()
+        .with_mailer(mailer.clone())
         .with_registration_challenge(1, 64, Duration::ZERO),
     )
 }

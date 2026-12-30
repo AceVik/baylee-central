@@ -78,7 +78,7 @@ impl Mailer for Recorder {
 }
 
 impl Recorder {
-    fn count(&self) -> usize {
+    pub(crate) fn count(&self) -> usize {
         self.handed.lock().unwrap().len()
     }
 
@@ -87,7 +87,7 @@ impl Recorder {
     }
 
     /// The code of the last mail handed over.
-    fn code(&self) -> String {
+    pub(crate) fn code(&self) -> String {
         self.last().code.expect("a mail with a code")
     }
 

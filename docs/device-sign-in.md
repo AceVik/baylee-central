@@ -97,14 +97,19 @@ those columns elsewhere, and for a use of `proof::fresh` this table does not cou
 | Adding a device | 10 minutes | `devices.rs` | `ProveAgain` |
 | The account's export | 30 minutes | `export.rs` | `401` |
 | The key check of an account that has none | 2 minutes | `pairing.rs` | `401` |
-| The e-mail address: to set, confirm, withdraw or remove it | 5 minutes | `email.rs` | `401` |
+| The e-mail address: to set it | 5 minutes | `email.rs` | `401` |
+| The e-mail address: a new code, the code, to withdraw or remove it | any age, in a session of the password's | `email.rs`, `proof::BY_PASSWORD` | `401`, and it reads the address |
 | An order at a gateway that changes what runs there or ends games | 30 minutes | `streams.rs` | `ProveAgain` |
-| An administrator's change at Central, from the client | 30 minutes | `admin.rs` | told to prove it again |
+| An administrator's change at Central, from the client, of those that [ask for it](administration.md#what-asks-for-the-password-again) | 30 minutes | `admin.rs` | told to prove it again |
 | A gateway token, and the deletion of one's gateway | 30 minutes | `tokens.rs` | refused: the website's alone |
 | The recovery code | 10 minutes | `recovery.rs` | refused: the website's alone |
 | The recovery code by mail: asking and its address | 30 minutes | `email.rs`, twice | refused: the website's alone |
 | The profile details' export | 30 minutes | `profiles.rs` | refused: the website's alone |
 | The sign-in of Baylee's own page | 10 minutes | `page.rs` | refused: the website's alone |
+
+An administrator's device reads what the client shows an administrator, and makes the
+changes that ask for the right alone, like any session of theirs that is over 30 minutes
+old.
 
 A changed password and the account's deletion are not in the table because they are not a
 matter of time: both are made with the password itself. A device's session can never be the

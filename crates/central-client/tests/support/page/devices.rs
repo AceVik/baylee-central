@@ -8,6 +8,7 @@ use crate::support::{Http, answered, password};
 use central_api::{
     Error, PROTOCOL_HEADER, PROTOCOL_VERSION,
     device::{DeviceInfo, DevicePlatform, PER_ACCOUNT},
+    email::{EmailRequest, MailCode},
     owner::{OwnerAnswer, OwnerRequest},
     wire::{GatewayPurpose, Identity, Request, Response},
 };
@@ -140,6 +141,7 @@ pub(super) fn run(f: &Fixture<'_>) {
     every_refusal_is_the_same(f);
     five_failures_an_hour(f);
     what_the_key_never_opens(f);
+    the_address_is_read_and_not_changed(f);
     the_website_sees_and_removes(f);
     a_new_password_removes_it(f);
     one_too_many(f);
@@ -353,6 +355,44 @@ fn what_the_key_never_opens(f: &Fixture<'_>) {
             .err(),
         Some(Error::Busy)
     );
+}
+
+/// Who may change the e-mail address can take the account by a reset code, so a device's
+/// session reads the address, and no mail goes out for what else it asks.
+fn the_address_is_read_and_not_changed(f: &Fixture<'_>) {
+    let person = f.person("device-address", "198.51.100.132");
+    let device = added(f.http, &person.native, "One");
+    let lang = || "en".to_owned();
+    let set = |address: &str| EmailRequest::Set {
+        address: address.into(),
+        lang: lang(),
+    };
+    let code = || MailCode::parse(&f.mailer.code()).unwrap();
+    let own = "device-own@example.org";
+    let next = "device-next@example.org";
+    person.native.email(f.http, set(own)).unwrap();
+    let confirm = EmailRequest::Confirm { code: code() };
+    person.native.email(f.http, confirm).unwrap();
+    person.native.email(f.http, set(next)).unwrap();
+    let mails = f.mailer.count();
+
+    let (session, _) = sign_in(f.http, device.id, &device).unwrap();
+    for request in [
+        set("device-other@example.org"),
+        EmailRequest::Resend { lang: lang() },
+        EmailRequest::Withdraw,
+        EmailRequest::Confirm { code: code() },
+        EmailRequest::Remove,
+    ] {
+        assert_eq!(refused(session.email(f.http, request)), Error::Rejected);
+        // What the budget of refusals counts against the bearer ends with an answer.
+        session.check_active(f.http).unwrap();
+    }
+    session.renew(f.http).unwrap();
+    let held = session.email(f.http, EmailRequest::Status).unwrap();
+    assert_eq!(held.address.as_deref(), Some(own));
+    assert_eq!(held.pending.as_deref(), Some(next));
+    assert_eq!(f.mailer.count(), mails, "no mail for any of it");
 }
 
 /// The website lists the same devices, removes one and all, and learns no key.
