@@ -2,6 +2,7 @@
 //!
 //! ```text
 //! wait: no ranked match, no gateway deploy, no backup
+//! rehearse on a private copy while Central serves, then check matches again
 //! stop Central  →  dump  →  new programs  →  migrate  →  rights  →  start  →  healthy?
 //!                                                                       │ no
 //!        old programs  ←  old rights  ←  is there a way back?  ─────────┘
@@ -57,6 +58,10 @@ pub trait Machine {
     /// Ends what a run that was killed left behind: a migration goes on in its
     /// own unit, and could still change the database under the old programs.
     fn settle(&mut self) -> Result<()>;
+    /// Tries this package on a copy, including the way back when claimed.
+    fn rehearse(&mut self, back: bool) -> Result<()>;
+    /// Ends only the private copy, including after a cut.
+    fn clear_copy(&mut self) -> Result<()>;
     /// Copies what is installed, programs, rights and website, to go back to.
     fn keep(&mut self, installed: &str) -> Result<()>;
     fn stop(&mut self) -> Result<()>;
@@ -128,7 +133,20 @@ pub fn install<M: Machine>(m: &mut M, state: &mut State, next: &Next) -> Result<
         Ok(held) => held,
         Err(who) => return wait(m, state, next, format!("{who} is under way"), false),
     };
-    if up && let Some((why, matches)) = last_look(m)? {
+    phase(m, state, next, Phase::Rehearsing, "")?;
+    let back = next.back_to.as_ref() == Some(&next.installed);
+    let tried = m.rehearse(back);
+    m.clear_copy()?;
+    if let Err(why) = tried {
+        return refused(m, state, next, &why.to_string());
+    }
+    state.under = None;
+    state.refused = None;
+    m.save(state)?;
+    // A service that was down may have restarted during the copy.
+    if (up || m.serves()?.is_some())
+        && let Some((why, matches)) = last_look(m)?
+    {
         drop(held);
         return wait(m, state, next, why, matches);
     }
@@ -171,6 +189,10 @@ pub fn resume<M: Machine>(m: &mut M, state: &mut State, next: &Next) -> Result<E
     let Some(under) = state.under.clone() else {
         return Err(Fail::new("nothing was cut off"));
     };
+    if under.phase == Phase::Rehearsing {
+        m.clear_copy()?;
+        return refused(m, state, next, "the rehearsal was cut off");
+    }
     let held = match m.hold()? {
         Ok(held) => held,
         Err(who) => return Ok(Ended::Waits(format!("{who} is under way"))),
@@ -192,6 +214,7 @@ pub fn resume<M: Machine>(m: &mut M, state: &mut State, next: &Next) -> Result<E
         return wait(m, state, next, why, matches);
     }
     let ended = match under.phase {
+        Phase::Rehearsing => unreachable!("ended before touching the live database"),
         Phase::Dumping => {
             let why = "it was cut off before anything changed";
             Ok(as_it_was(m, state, next, why))
@@ -203,6 +226,25 @@ pub fn resume<M: Machine>(m: &mut M, state: &mut State, next: &Next) -> Result<E
     };
     drop(held);
     ended
+}
+
+/// Do not start, stop, change pairing or overwrite an earlier recovery point.
+fn refused<M: Machine>(m: &mut M, state: &mut State, next: &Next, why: &str) -> Result<Ended> {
+    state.under = None;
+    state.waiting = None;
+    state.refused = Some(Failed {
+        tag: next.tag.clone(),
+        commit: next.commit.clone(),
+        why: why.into(),
+        down: false,
+        again: false,
+    });
+    m.save(state)?;
+    m.mail(
+        &format!("Central {} failed its rehearsal", next.tag),
+        &format!("Nothing changed on the live service or database. {why}.\nThis release waits for a newer one or central-deploy retry.\n"),
+    );
+    Ok(Ended::Failed(why.into()))
 }
 
 /// The last look before a Central that serves is stopped, and whether matches

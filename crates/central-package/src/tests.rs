@@ -218,11 +218,8 @@ fn a_new_secret_signs_and_no_other_text_is_one() {
 }
 
 #[test]
-fn the_recorded_keys_are_none_or_readable() {
-    match Keys::parse(keys::RECORDED) {
-        Ok(_) | Err(Refused::NoKeys) => {}
-        Err(other) => panic!("{other}"),
-    }
+fn the_signer_has_a_readable_release_key() {
+    Keys::parse(keys::RECORDED).expect("the release key list must be populated");
 }
 
 #[test]

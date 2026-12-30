@@ -22,13 +22,13 @@ pub const STRANGER: &str = "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=";
 /// The database's TLS, and the password of its logins, made up for the play.
 const TLS: &str = "/etc/postgresql/stage-tls";
 const PASSWORD: &str = "play-password-play-password-play-password";
-const ROLES: [&str; 6] = [
+/// `central_bughunter_importer` is one a server need not have.
+const ROLES: [&str; 5] = [
     "central_migrator",
     "central_runtime",
     "central_inherited",
     "central_legacy",
     "central_advent_importer",
-    "central_bughunter_importer",
 ];
 
 pub struct World {
@@ -134,7 +134,7 @@ pub fn write(path: &str, text: &str, mode: u32) {
 impl World {
     /// What stays the same for every scene: users, units, the database's server.
     pub fn build(installer: &str, ops: &str, mails: Mails) -> Self {
-        for user in ["central", "deploy"] {
+        for user in ["central", "deploy", "central-rehearsal"] {
             must("useradd", &["--system", "--create-home", user]);
         }
         let own = std::env::current_exe().unwrap();
@@ -565,6 +565,8 @@ pub fn update() -> Result<(), String> {
     }
     let this = must("systemctl", &["show", "-P", "InvocationID", UNIT]);
     let this = format!("_SYSTEMD_INVOCATION_ID={this}");
+    // On a busy machine the journal is behind the unit that ended.
+    must("journalctl", &["--sync"]);
     let said = must("journalctl", &["-o", "cat", "--no-pager", &this]);
     Err(last_word(&said))
 }
@@ -588,7 +590,9 @@ pub fn by_hand(args: &[&str]) -> Result<(), String> {
     if said.status.success() {
         return Ok(());
     }
-    Err(last_word(&String::from_utf8_lossy(&said.stderr)))
+    let errors = String::from_utf8_lossy(&said.stderr);
+    let output = String::from_utf8_lossy(&said.stdout);
+    Err(last_word(&format!("{output}\n{errors}")))
 }
 
 /// Another program's lock and record.

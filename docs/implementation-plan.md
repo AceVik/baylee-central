@@ -20,6 +20,13 @@ Human training ingestion is a separate disabled feature until legal basis,
 anonymization limits, rights review and preference enforcement are approved. M8
 can be implemented and tested using synthetic data while that gate is unresolved.
 
+## Live migrations
+
+A signed release runs its migrations automatically after the filled CI
+fixture and the server's private [rehearsal](operations.md#updates-from-signed-packages).
+Approval of the signing environment remains the release gate. There is no
+additional database approval.
+
 ## QA strategy
 
 - Unit/property tests cover protocol state transitions and authorization matrices;
