@@ -313,7 +313,11 @@ jobs:
         run: |
           previous=$(gh release list --exclude-drafts --limit 100 --json tagName \
             --jq "[.[].tagName | select(startswith(\"v\") and . != \"$TAG\")][0] // empty")
-          gh release create "$TAG" \
+          # A candidate (v0.N.M-rc.1) is installed by hand. The updater of a
+          # server passes over pre-releases, so nothing else takes it.
+          candidate=()
+          if [[ $TAG == *-* ]]; then candidate=(--prerelease); fi
+          gh release create "$TAG" "${candidate[@]}" \
             --title "Baylee Central $TAG" \
             --generate-notes ${previous:+--notes-start-tag "$previous"} \
             package/*
