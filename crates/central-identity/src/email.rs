@@ -1,5 +1,5 @@
 //! An account's optional e-mail address and a reset code by mail
-//! (`docs/email.md`).
+//! (`docs/accounts/email.md`).
 //!
 //! The address is the session's own business: every [`EmailRequest`] acts
 //! on the account of the session that asks. A code that confirms an

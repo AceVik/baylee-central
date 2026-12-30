@@ -1,4 +1,4 @@
-//! AI players (`docs/ai-players.md`): accounts an administrator creates as AIs,
+//! AI players (`docs/play/ai-players.md`): accounts an administrator creates as AIs,
 //! which fill a lonely person's search and play each other in the carousel. A
 //! person consents per search; every reply that names an AI to a client of
 //! protocol 3 carries its badge.
@@ -191,7 +191,7 @@ pub const MAX_GAMES: u8 = 16;
 /// The most AI seats at once, all AIs together
 /// ([`AiSettings::global_seats`](crate::admin::AiSettings::global_seats)); a
 /// match between two AIs takes two. Central's relay keeps as many sockets
-/// for the runners and as many again for people (`docs/ai-players.md`).
+/// for the runners and as many again for people (`docs/play/ai-players.md`).
 pub const MAX_GLOBAL_SEATS: u8 = 32;
 
 /// The most matches between two AIs at once
@@ -251,7 +251,7 @@ pub enum Request {
     /// The account's AI settings and its live matches.
     Work,
     /// A match against another AI in this format, made now if every rule
-    /// allows it (the carousel, `docs/ai-players.md` section 7): Central
+    /// allows it (the carousel, `docs/play/ai-matches.md` section 7): Central
     /// pairs the account's offer for the format with another AI's, only
     /// while no person waits in it and every cap has room.
     Carousel {
@@ -259,7 +259,7 @@ pub enum Request {
         format: Format,
     },
     /// The account's setup at Central: its decks, a language model's prompt
-    /// and what it may change (`docs/ai-players.md` section 11). A Central
+    /// and what it may change (`docs/play/ai-setup.md` section 11). A Central
     /// before it refuses the question, and the runner then plays the decks on
     /// its machine.
     Setup,

@@ -35,7 +35,8 @@ use zeroize::Zeroizing;
 const RELAY_SLOTS: usize = 64;
 static SLOTS: Semaphore = Semaphore::const_new(RELAY_SLOTS);
 // The runners hold at most half of the slots, so the other half stays with
-// people (`docs/ai-players.md`, "More AI seats at once").
+// people (`docs/history/ai-seats.md`, "More AI seats at once (28
+// November 2026)").
 const _: () = assert!(2 * ws::RUNNER_RELAYS <= RELAY_SLOTS);
 pub(super) const AUTH_TIME: Duration = Duration::from_secs(3);
 const DIAL_TIME: Duration = Duration::from_secs(6);

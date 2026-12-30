@@ -1,5 +1,5 @@
 // The Impressum's details behind their puzzle (crates/central-web/src/
-// islands/impressum.rs; Baylee's docs/feedback.md, "The Impressum"). The
+// islands/impressum.rs; Baylee's baylee:docs/feedback.md, "The Impressum"). The
 // service that hands them out is Baylee's and does not run here, so this
 // suite answers for it with made-up details: a puzzle the page must really
 // solve and a blob as Baylee's tool writes one. What is held here is what

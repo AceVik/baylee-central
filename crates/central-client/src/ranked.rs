@@ -231,7 +231,7 @@ fn kept(list: &api::ai::setup::DeckList) -> bool {
 
 impl Session {
     /// An AI runner's operation on this account, which an administrator
-    /// created as an AI player (`docs/ai-players.md` section 4): its standing
+    /// created as an AI player (`docs/play/ai-matches.md` section 4): its standing
     /// offers, or its settings and live matches.
     ///
     /// # Errors
@@ -254,7 +254,7 @@ impl Session {
     }
 
     /// Ask the carousel for a match between this AI account and another AI
-    /// in `format` now (`docs/ai-players.md` section 7): its seat in the
+    /// in `format` now (`docs/play/ai-matches.md` section 7): its seat in the
     /// match made, which [`Self::ai`]'s work lists from now on too, or why
     /// none was made, which says when asking again can help.
     ///

@@ -1,4 +1,4 @@
-//! The legacy sign-in and move (`docs/native-login.md` §"Legacy login"): the
+//! The legacy sign-in and move (`docs/accounts/native-login.md` §"Legacy login"): the
 //! old password goes once, to this Central only, which verifies it against the
 //! official gateway's hash, reserves the account and hands its source over.
 //! Enrollment and the OPAQUE sign-in that follow use the password locally.

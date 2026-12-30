@@ -7,8 +7,9 @@ publish.workspace = true
 license.workspace = true
 description = "Registration and sign-in crypto for baylee.app, built to WebAssembly"
 
-# The cdylib is the WebAssembly module (docs/web-accounts.md §"Browser
-# crypto"); the rlib lets the host's tests drive the same steps.
+# The cdylib is the WebAssembly module (docs/accounts/browser-crypto.md §"Browser
+# crypto (central-web-crypto)"); the rlib lets the host's tests drive the same
+# steps.
 [lib]
 crate-type = ["cdylib", "rlib"]
 

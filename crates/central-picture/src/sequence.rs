@@ -1,5 +1,5 @@
 //! AVIF image sequences (`avis`) as the worker must write them
-//! (`docs/profile-pictures.md`, "Animations"): ffmpeg's `avif` muxer with
+//! (`docs/accounts/profile-pictures.md`, "Animations"): ffmpeg's `avif` muxer with
 //! `libaom-av1` (or, for an opaque picture, `libsvtav1`), one colour track
 //! and, for a picture with transparency, one alpha track. The worker
 //! checks every sequence it made against the

@@ -18,7 +18,7 @@ const _: () = assert!(MAX_DELIVERIES == 5_000);
 
 /// What one other account's messages may take of a device's inbox: half.
 /// Nothing deletes a delivery yet (retention is the owner's pending
-/// decision, `docs/central-chat.md`), so without a share one contact fills
+/// decision, `docs/accounts/central-chat.md`), so without a share one contact fills
 /// an inbox for good and nobody else is heard there. At half, the two
 /// sides of a direct conversation take the same, and it takes two senders
 /// to fill an inbox. The account's own messages on its own devices are not
@@ -252,7 +252,7 @@ async fn recipients(
         // blocker's too: setting or lifting a block does not change the
         // answer to the next send. (A blocker's device takes none of the
         // sender's messages, so over a whole share it can still show:
-        // docs/central-chat.md.)
+        // docs/accounts/central-chat.md.)
         heard |= fits;
         if blocked || !fits {
             wraps.remove(&id);

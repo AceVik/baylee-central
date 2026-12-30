@@ -1,4 +1,4 @@
-# The words of the mails Baylee Central sends (docs/email.md).
+# The words of the mails Baylee Central sends (docs/accounts/email.md).
 #
 # One message a line: `id = text`. `{ $name }` is replaced when a mail is
 # written. A line that starts with `#` is a comment. No markup: the words go

@@ -111,7 +111,7 @@ fn sid_bytes(bytes: &[u8]) -> Result<[u8; 16], Error> {
 /// Only the account's current, live reservation can mint a game-scoped token.
 /// A person's is the match of its one assigned ticket; an AI player, which
 /// holds no ticket and may sit in several matches, names it by the fence
-/// (`docs/ai-players.md` section 4) and must sit in it.
+/// (`docs/play/ai-matches.md` section 4) and must sit in it.
 async fn assigned_match(
     tx: &DatabaseTransaction,
     account: Uuid,
@@ -198,7 +198,7 @@ struct Scope<'a> {
 /// The ranked match, generation and seat alias a grant binds, or none for
 /// another purpose. An AI player is admitted to its ranked seats only, each
 /// named by its fence: no lobby, no gateway administration
-/// (`docs/ai-players.md` section 1).
+/// (`docs/play/ai-players.md` section 1).
 async fn ranked_scope(
     tx: &DatabaseTransaction,
     scope: &Scope<'_>,
@@ -286,7 +286,7 @@ async fn held_sid(
     }
     if ai_seat {
         // An AI session keeps a ranked SID for each live match
-        // (docs/ai-players.md section 4). Only those of matches that ended,
+        // (docs/play/ai-matches.md section 4). Only those of matches that ended,
         // and an older generation of this one, go; each is revoked as usual.
         tx.execute_raw(statement(
             "DELETE FROM central_identity.gateway_sids k WHERE k.session_digest=$1
@@ -364,7 +364,7 @@ pub(super) async fn accepted_terms<S: AsRef<str> + Sync>(
 ///
 /// A player's sessions alone ask for one, and only the installed client's for
 /// an administrator's: a page session is refused here too, whatever its list of
-/// operations says (`docs/page-sign-in.md`).
+/// operations says (`docs/accounts/page-sign-in.md`).
 async fn issuing_session(
     tx: &DatabaseTransaction,
     session: Session<'_>,

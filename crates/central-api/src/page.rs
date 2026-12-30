@@ -1,4 +1,4 @@
-//! Signing in from Baylee's own page (`docs/page-sign-in.md`): where its
+//! Signing in from Baylee's own page (`docs/accounts/page-sign-in.md`): where its
 //! requests go and what a ticket for one of its sockets opens.
 use crate::picture::hex;
 use serde::{Deserialize, Serialize};
@@ -40,7 +40,7 @@ pub fn request_digest(public_key: &[u8; 32], challenge: &[u8; 32], state: &[u8; 
 /// How long a page session lives without a renewal, in minutes.
 ///
 /// This and [`TOTAL_HOURS`] are the one place for both; the store keeps to them
-/// and the website's consent page says them. `docs/page-sign-in.md` §"The page
+/// and the website's consent page says them. `docs/accounts/page-sign-in.md` §"The page
 /// session" says what longer ones would cost.
 pub const IDLE_MINUTES: i32 = 30;
 /// How long a page session lives at most, in hours from the password on the

@@ -1,5 +1,5 @@
 -- Open registration (the owner's decisions of 10 and 11.11.2026,
--- docs/registration-abuse.md): the closed beta's keys go. Central's proof of
+-- docs/accounts/registration-abuse.md): the closed beta's keys go. Central's proof of
 -- work and the per-address budgets protect registration instead, and an
 -- administrator can close it during an attack.
 --

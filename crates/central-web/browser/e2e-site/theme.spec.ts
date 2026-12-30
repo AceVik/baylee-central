@@ -1,7 +1,7 @@
 // The colour switch (boot.js): one press shows the other scheme, from the
 // first visit on, whatever the device asks for and whatever an earlier
 // visit kept, and the scheme stands before the page is drawn
-// (docs/proposals/frontend-rewrite.md §18).
+// (docs/decisions/website-recovery.md §18).
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 const KEY = "baylee-site-theme";

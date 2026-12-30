@@ -1,9 +1,9 @@
 //! The devices that sign in to the account with a key of their own
-//! (`docs/device-sign-in.md`), on the page of its sign-ins: which they are, when each
-//! was added and last used, and the way to remove one or all. They are added from the
-//! game client alone, so the section is there once there is one, and stays after the last
-//! was removed here, to say so. A Central that knows none of this answers nothing, and
-//! nobody sees it.
+//! (`docs/accounts/device-sign-in.md`), on the page of its sign-ins: which they are, when
+//! each was added and last used, and the way to remove one or all. They are added from
+//! the game client alone, so the section is there once there is one, and stays after the
+//! last was removed here, to say so. A Central that knows none of this answers nothing,
+//! and nobody sees it.
 use super::{
     account::{Problem, problem_text},
     central::{Failure, call},

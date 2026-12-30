@@ -1,4 +1,4 @@
--- Bug and crash reports (docs/reports.md, pass 2 of 31.10.2026): what a
+-- Bug and crash reports (docs/operations/reports.md, pass 2 of 31.10.2026): what a
 -- gateway files, its gzip parts as they came (Central never unpacks them),
 -- and an administrator's triage. The reporter is the gateway's pseudonym or a
 -- device's HMAC; no column joins a report to an account.

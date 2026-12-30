@@ -1,4 +1,4 @@
-// The site as an app (docs/proposals/frontend-rewrite.md §7): only someone
+// The site as an app (docs/decisions/frontend-rewrite.md §7): only someone
 // signed in, the installed app or a device with notifications on gets the
 // service worker; it caches the offline page per build, answers a page it cannot fetch
 // with it in the address's language, and a new build waits until the

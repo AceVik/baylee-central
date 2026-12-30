@@ -1,5 +1,6 @@
 # The administration's ranked games (Central's docs/administration.md,
-# "Ranked games"): every finished game of a period, and one account's.
+# "Ranked games (18 December 2026)"): every finished game of a period,
+# and one account's.
 
 admin-games-title = Ranked-Partien
 admin-games-lead = Jede beendete Ranked-Partie in den Aufzeichnungen von Baylee Central, die neueste zuerst. Eine Partie gehört zu dem Zeitraum, in dem ihr Tisch reserviert wurde. Die Zeiten stehen in der Zeitzone deines Browsers.

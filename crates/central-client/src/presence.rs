@@ -1,4 +1,4 @@
-//! The account's status as its friends see it (`docs/push-socket.md`
+//! The account's status as its friends see it (`docs/website/push-socket.md`
 //! §"Status"): what the person chose, what the client is doing, and how to
 //! read a push socket's `presence` frame.
 //!
@@ -6,7 +6,7 @@
 //! game begins and ends (online or against the house AI), and when it has
 //! been idle for ten minutes and when it is back. Watching a game and building
 //! a deck are neither: online. Beside that it may name the table it sits at
-//! (`docs/push-socket.md` §"Tables"), and nothing else can be said.
+//! (`docs/website/push-socket.md` §"Tables"), and nothing else can be said.
 use super::{Session, Transport};
 use central_api::{
     Error,

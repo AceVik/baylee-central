@@ -58,7 +58,7 @@ impl IdentityService {
 
     /// Reserve an origin for the session's account. The bridge's origins are
     /// the official gateway's: no registered credential may redeem their
-    /// tickets (docs/gateway-registry.md), so each is a conflict.
+    /// tickets (docs/gateways/gateway-registry.md), so each is a conflict.
     async fn register_gateway(
         &self,
         origin: &str,
@@ -260,7 +260,7 @@ impl IdentityService {
     }
 
     /// What Central knows about the gateway whose token this is
-    /// (`docs/gateway-registry.md` §"Gateway tokens").
+    /// (`docs/gateways/gateway-registry.md` §"Gateway tokens").
     async fn gateway_status(&self, bearer: Option<&Token>) -> Result<Response, Error> {
         let (gateway, origin, metadata, state, scopes, expires_at) = self
             .store

@@ -1,5 +1,5 @@
 // The consent to signing in Baylee's own page (/{lang}/authorize-page,
-// docs/page-sign-in.md), against a stand-in for Central's browser surface and for
+// docs/accounts/page-sign-in.md), against a stand-in for Central's browser surface and for
 // the page. What is checked here is what no Rust test can see: that the request
 // leaves the address at once and is never shown, that nothing happens without the
 // password, that a request which is not the game's own is never asked about, that the

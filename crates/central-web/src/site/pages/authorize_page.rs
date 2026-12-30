@@ -1,5 +1,5 @@
 //! The consent to signing in Baylee's own page (`/{lang}/authorize-page`,
-//! `docs/page-sign-in.md`): the page around the `AuthorizePage` island. Without script it
+//! `docs/accounts/page-sign-in.md`): the page around the `AuthorizePage` island. Without script it
 //! passes nothing on and says so.
 
 use leptos::prelude::*;

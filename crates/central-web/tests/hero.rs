@@ -3,7 +3,7 @@
 //! for and its rules engine; a recording of the table stands beside the
 //! words where the build has one, drawn whole, at one scale, credited, and
 //! fetched without taking the painting's place as the page's largest paint
-//! (Baylee's `docs/legal.md` §3, "Recordings of the game show its card
+//! (Baylee's `baylee:docs/legal.md` §3, "Recordings of the game show its card
 //! images"). The news of the newest releases follow, two of them with
 //! a picture of ours.
 #![forbid(unsafe_code)]

@@ -45,7 +45,7 @@ plays-end = Esci da lì
 plays-ended = Il browser è uscito da lì.
 
 # /{lang}/authorize-page: Baylee's own page sent the browser here to be signed in
-# (docs/page-sign-in.md), and the account page's word on the one page session.
+# (docs/accounts/page-sign-in.md), and the account page's word on the one page session.
 
 page-title = Gioca nel browser
 page-desc = Fai accedere la pagina di Baylee al tuo account.

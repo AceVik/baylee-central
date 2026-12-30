@@ -87,7 +87,7 @@ impl Web {
 
     /// Whether what stands before the website `host` at `site` hands on a browser's word of
     /// where a visit came from, and the website's answer to it: `/authorize` rests on
-    /// both (`docs/web-accounts.md`).
+    /// both (`docs/accounts/pairing.md`).
     ///
     /// # Errors
     /// When the page answers without that word or with another; when it does not

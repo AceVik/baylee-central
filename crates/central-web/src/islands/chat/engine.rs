@@ -8,7 +8,7 @@
 //! Reads are event-driven: one initial sync on startup, drain pages while
 //! Central reports more deliveries waiting, and incremental syncs pushed by
 //! `/api/v1/ws` (`chat` / reconnect `ready`). The cursor is in memory, so each
-//! page load replays what Central retains (`docs/central-chat.md`). Central's
+//! page load replays what Central retains (`docs/accounts/central-chat.md`). Central's
 //! refusal of the session ends the chat and forgets the identity kept here.
 
 use std::cell::{Cell, RefCell};

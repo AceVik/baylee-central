@@ -95,7 +95,7 @@ const NOUNS: [&str; 64] = [
 /// A reporter's pseudonym as an administrator tells it apart at a glance:
 /// two words from its own first hex digits (`Quiet Heron`) and its first
 /// four digits. The pseudonym is an HMAC only the gateway or the device
-/// can make (`docs/reports.md` §"Privacy invariants"); nothing more can be
+/// can make (`docs/operations/reports.md` §"Privacy invariants"); nothing more can be
 /// read from the alias than from the hex.
 #[must_use]
 pub fn alias(pseudonym: &str) -> (String, String) {

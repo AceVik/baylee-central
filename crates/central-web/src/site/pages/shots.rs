@@ -15,7 +15,7 @@
 //! below the first screen is fetched once it comes near, the
 //! one on it stands still at once and moves later ([`Shot::first`]), and
 //! one that shows card images has their credit beside it, whole, at one scale and with
-//! nothing of ours on it (Baylee's `docs/legal.md` §3).
+//! nothing of ours on it (Baylee's `baylee:docs/legal.md` §3).
 
 use leptos::prelude::*;
 

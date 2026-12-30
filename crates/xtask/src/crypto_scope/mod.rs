@@ -1,5 +1,5 @@
 //! Fail-closed bounds for the unreachable RUSTSEC-2026-0387 arithmetic.
-//! See docs/crypto-proposal/bigint-advisory.md before updating the review.
+//! See docs/decisions/bigint-advisory.md before updating the review.
 
 mod graph;
 mod sources;

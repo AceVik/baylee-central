@@ -17,25 +17,25 @@ handles their data.
 [Website](https://baylee.app/) ·
 [Download the game](https://baylee.app/en/download) ·
 [Discord](https://discord.gg/4pP3uAwgY) ·
-[Security](SECURITY.md)
+[Documentation](docs/README.md)
 
 ## What it does
 
 | | |
 | --- | --- |
-| **Accounts** | Sign-in uses OPAQUE (RFC 9807): the device proves that it knows the password without sending it. An e-mail address is optional. [Crypto protocol](docs/crypto-protocol.md), [native login](docs/native-login.md) |
-| **Encrypted storage** | Settings, the gateway list, deck backups and chat history, encrypted on the device. [Private objects](docs/private-objects.md) |
-| **Friends and chat** | Friends, presence and end-to-end encrypted messages, in the client and on the website. [Chat](docs/central-chat.md) |
-| **The gateway directory** | Which gateways exist, and the short-lived signed tokens a player shows them. [Gateway registry](docs/gateway-registry.md) |
-| **Ranked** | Elo for players and decks, leagues, seasons, leaderboards. The games themselves run on a gateway. [Ranked](docs/ranked.md) |
-| **Challenges, Tower, Advent** | Progress, rankings and rewards. [Challenges](docs/challenges.md), [Tower](docs/tower.md), [Advent](docs/advent.md) |
-| **The website** | Rendered on the server in Rust with Leptos, in eleven languages. No tracker and no advertising. [Website design](docs/website-design.md) |
-| **Administration** | Scoped roles, bug reports and moderation. [Administration](docs/administration.md), [reports](docs/reports.md) |
+| **Accounts** | Sign-in uses OPAQUE (RFC 9807): the device proves that it knows the password without sending it. An e-mail address is optional. [Crypto protocol](docs/security/crypto-protocol.md), [native login](docs/accounts/native-login.md) |
+| **Encrypted storage** | Settings, the gateway list, deck backups and chat history, encrypted on the device. [Private objects](docs/accounts/private-objects.md) |
+| **Friends and chat** | Friends, presence and end-to-end encrypted messages, in the client and on the website. [Chat](docs/accounts/central-chat.md) |
+| **The gateway directory** | Which gateways exist, and the short-lived signed tokens a player shows them. [Gateway registry](docs/gateways/gateway-registry.md) |
+| **Ranked** | Elo for players and decks, leagues, seasons, leaderboards. The assigned hosts run the games. [Ranked](docs/gateways/ranked.md) |
+| **Challenges, Tower, Advent** | Progress, rankings and rewards. [Challenges](docs/play/challenges.md), [Tower](docs/play/tower.md), [Advent](docs/play/advent.md) |
+| **The website** | Rendered on the server in Rust with Leptos, in eleven languages. No tracker and no advertising. [Website design](docs/website/website-design.md) |
+| **Administration** | Scoped roles, bug reports and moderation. [Administration](docs/administration.md), [reports](docs/operations/reports.md) |
 
 ## What it holds
 
-An account needs only a username and a password, and the password never
-arrives here. Central keeps what it takes to run the account: the username, a
+An account needs a username and password. OPAQUE sign-in sends a proof.
+The [legacy login](docs/accounts/native-login.md#legacy-login) has a separate password check. Central keeps what it takes to run the account: the username, a
 display name with its tag, the sign-in record, sessions, friends, and the
 results of Ranked and the challenges. An e-mail address, a profile picture and
 the rest of the profile are up to the person.
@@ -47,7 +47,7 @@ changed.
 The complete list, with purposes and storage times, is the
 [privacy policy](https://baylee.app/en/privacy); its text is in
 [legal/](legal/README.md). People can export their data and delete their
-account themselves ([account deletion](docs/account-deletion.md)).
+account themselves ([account deletion](docs/accounts/account-deletion.md)).
 
 ## The code
 
@@ -83,25 +83,26 @@ cargo xtask secrets    # looks for secrets in the tree and its history
 `http://127.0.0.1:28794`, and `cargo xtask site` builds only the website's assets
 into `target/site/`.
 
-What each task does is in [docs/xtask.md](docs/xtask.md), and how the
+What each task does is in [docs/operations/xtask.md](docs/operations/xtask.md), and how the
 development mode is kept apart from real operation in
-[docs/dev-mode.md](docs/dev-mode.md). To run Central together with a gateway
+[docs/operations/dev-mode.md](docs/operations/dev-mode.md). To run Central together with a gateway
 and the game, use `cargo dev stack up --central <this checkout>` in a sibling
 checkout of [AceVik/baylee](https://github.com/AceVik/baylee).
 
 ## Reading on
 
+Start with the [documentation by reader](docs/README.md) or [Central from outside](docs/overview.md).
+
 | Topic | Document |
 | --- | --- |
 | Working rules, for people and coding agents | [AGENTS.md](AGENTS.md) |
 | Architecture | [docs/architecture.md](docs/architecture.md) |
-| Threat model and security assurance | [docs/threat-model.md](docs/threat-model.md), [docs/security-assurance.md](docs/security-assurance.md) |
-| Database | [docs/postgresql.md](docs/postgresql.md) |
+| Threat model and security assurance | [docs/security/threat-model.md](docs/security/threat-model.md), [docs/assurance/README.md](docs/assurance/README.md) |
+| Database | [docs/operations/postgresql.md](docs/operations/postgresql.md) |
 | Operation | [docs/operations.md](docs/operations.md) |
-| Training data and consent | [docs/privacy-training.md](docs/privacy-training.md) |
+| Training data and consent | [docs/security/privacy-training.md](docs/security/privacy-training.md) |
 
-Report a vulnerability as [SECURITY.md](SECURITY.md) describes, not in a
-public issue.
+Keep security reports private. See the [security policy](SECURITY.md).
 
 ## Licence
 

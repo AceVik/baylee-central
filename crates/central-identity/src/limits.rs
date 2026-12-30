@@ -428,7 +428,7 @@ fn tells(request: &Request) -> Tells {
 ///
 /// Every `Rejected` answer counts against the bearer: no request counted here
 /// carries a second secret that is someone else's. A gateway checks a player's
-/// token by itself (`docs/gateway-registry.md` §"Session tokens") and asks
+/// token by itself (`docs/gateways/gateway-registry.md` §"Session tokens") and asks
 /// Central nothing about one, so a player's made-up token never reaches
 /// the gateway's credential here. A gateway's requests for its browsers do carry
 /// one, a code from a page: for those the service says itself what the store made
@@ -2254,7 +2254,7 @@ mod tests {
     }
 
     /// No request carries a player's secret any more: a gateway checks a
-    /// player's token by itself (`docs/gateway-registry.md` §"Session
+    /// player's token by itself (`docs/gateways/gateway-registry.md` §"Session
     /// tokens"). So each of a gateway's own requests, refused [`REFUSALS`]
     /// times in a row, says its credential ended, and one fewer does not.
     #[test]

@@ -1,5 +1,6 @@
--- Signing in with a device's own key (docs/device-sign-in.md): the devices an
--- account's holder turned it on for, and which session one of them made.
+-- Signing in with a device's own key (docs/accounts/device-sign-in.md): the
+-- devices an account's holder turned it on for, and which session one of them
+-- made.
 --
 -- One new table and one new column. No right on an older table changes, so the
 -- previous release's role check passes over this schema. That release reads a

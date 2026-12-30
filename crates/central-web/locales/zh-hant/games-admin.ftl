@@ -1,5 +1,6 @@
 # The administration's ranked games (Central's docs/administration.md,
-# "Ranked games"): every finished game of a period, and one account's.
+# "Ranked games (18 December 2026)"): every finished game of a period,
+# and one account's.
 
 admin-games-title = 排位對局
 admin-games-lead = Baylee Central 紀錄中每一局已結束的排位對局，最新的在前。對局屬於其牌桌被預訂時所在的時段。時間依你的瀏覽器時區顯示。

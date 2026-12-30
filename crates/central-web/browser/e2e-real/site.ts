@@ -1,11 +1,12 @@
 // Steps the new site's specs share against a real Central (README.md §"The
-// new site"): registering and signing in on the page, asking Central with
-// the page's own session, the operator's appointment of an administrator,
-// and a sign-in over the native listener as Baylee's client makes it, with
-// the committed WebAssembly. Synthetic accounts only. A passing run prints
-// no password, code or token and writes none. A failing one may: its
-// assertion's message and its trace (`../test-results-real`, kept on
-// failure) hold what was typed and sent. Delete that folder after reading.
+// new site (crates/central-web)"): registering and signing in on the page,
+// asking Central with the page's own session, the operator's appointment
+// of an administrator, and a sign-in over the native listener as Baylee's
+// client makes it, with the committed WebAssembly. Synthetic accounts
+// only. A passing run prints no password, code or token and writes none. A
+// failing one may: its assertion's message and its trace
+// (`../test-results-real`, kept on failure) hold what was typed and sent.
+// Delete that folder after reading.
 
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -137,7 +138,7 @@ export function appoint(name: string) {
 
 /**
  * The administrator signed in on `admin` makes a reset code for `username`
- * on the new site's page (`/en/account/admin`, docs/account-reset.md
+ * on the new site's page (`/en/account/admin`, docs/accounts/account-reset.md
  * §"Issuing a reset code"), as a person does: the search, the account, the
  * warning, the password once more (`password`, the administrator's), and
  * the code shown once, copied, and gone when its step is left.

@@ -1,4 +1,4 @@
-//! Signing in from Baylee's own page (`docs/page-sign-in.md`): the page's half,
+//! Signing in from Baylee's own page (`docs/accounts/page-sign-in.md`): the page's half,
 //! and a signed-in session as bytes for the page's reload.
 //!
 //! The page asks with a public key and a challenge and leaves for the website.

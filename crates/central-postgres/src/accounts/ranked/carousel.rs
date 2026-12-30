@@ -1,4 +1,4 @@
-//! AI against AI (`docs/ai-players.md` section 7): a runner asks for a match
+//! AI against AI (`docs/play/ai-matches.md` section 7): a runner asks for a match
 //! between its AI and another AI that offers a deck for the same format.
 //! Central makes one only while no person's ticket waits in that format and
 //! the carousel's caps, both AIs' own caps, `global_seats` and the hosts'

@@ -1,4 +1,4 @@
-//! Reported profile pictures in the administration (`docs/profile-pictures.md`
+//! Reported profile pictures in the administration (`docs/accounts/profile-pictures.md`
 //! §"Reports and moderation"): the open reports with the reported picture,
 //! who reported it and why; keeping or removing it with a reason the person
 //! is told, optionally blocking new pictures; and lifting a block. Every

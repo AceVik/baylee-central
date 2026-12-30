@@ -1,13 +1,18 @@
-# Security policy (pre-implementation)
+# Security policy
 
-There are no released or supported service versions yet. Do not send live
-credentials, private replays or exploit details to public issues.
+Keep vulnerability reports private. Please leave sensitive details out of
+public issues, discussions and pull requests.
 
-Before any external release, configure and test a private vulnerability-reporting
-channel, response ownership, incident escalation and disclosure process. No
-reporting address or response SLA is claimed until actually configured.
+GitHub private vulnerability reporting is enabled.
+[Report a vulnerability](https://github.com/AceVik/baylee-central/security/advisories/new).
+Describe the affected component, the behaviour you expected, what happened
+and how to reproduce it with synthetic data.
+Omit credentials, session tokens, recovery codes and private replays.
 
-Release requires independent review of the integrated authentication, vault,
-authorization and migration design; upstream library audits are insufficient.
-Outstanding severe findings block release. Record review scope, versions,
-remediation and residual risks without exposing exploitable production details.
+## Review and release
+
+The maintainer records the scope, evidence and outcome of each review.
+The [review method](docs/assurance/README.md) covers design, implementation
+and adversarial tests. Release requires independent review of the integrated
+authentication, encrypted storage, authorization and migration paths.
+Unresolved severe findings block release.

@@ -1,7 +1,8 @@
 -- What the administration's sums cannot find again later (owner, 26.12.2026;
--- docs/administration.md section "From the game client"): how long a person
--- waited for a ranked match, whose ticket is deleted a day after it ended, and
--- how many chat messages were taken or refused, which nothing keeps.
+-- docs/administration.md section "From the game client (25 December 2026)"):
+-- how long a person waited for a ranked match, whose ticket is deleted a day
+-- after it ended, and how many chat messages were taken or refused, which
+-- nothing keeps.
 --
 -- A wait is written with its match, goes with it and is never changed. An AI
 -- player waits for nobody (null), and a match from before this has no row. A

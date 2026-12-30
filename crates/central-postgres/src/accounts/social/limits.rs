@@ -36,7 +36,7 @@ pub(super) async fn charge(
 }
 
 /// Spend `units` of the lookup budget at once, or none: a picture request
-/// (`docs/profile-pictures.md`) pays for every tag outside the caller's
+/// (`docs/accounts/profile-pictures.md`) pays for every tag outside the caller's
 /// contacts and groups. Called with the account row locked.
 pub(in crate::accounts) async fn charge_lookups(
     db: &impl ConnectionTrait,

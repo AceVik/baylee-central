@@ -1,8 +1,8 @@
 //! Ranked games in the administration (`AdminRequest::AccountGames` and
-//! `AdminRequest::Games`, `docs/administration.md` §"Ranked games"): an
-//! administrator's reads of Central's own record of finished ranked matches,
-//! each in one transaction that checks the role first, then one statement
-//! per page that names its columns.
+//! `AdminRequest::Games`, `docs/administration.md` §"Ranked games (18
+//! December 2026)"): an administrator's reads of Central's own record of
+//! finished ranked matches, each in one transaction that checks the role
+//! first, then one statement per page that names its columns.
 //!
 //! The statements read a match's format, origin, outcome and times, each
 //! player's display name and tag, an AI player's kind and public label, each

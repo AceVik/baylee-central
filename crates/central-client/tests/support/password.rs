@@ -1,4 +1,4 @@
-//! Password change over the real listeners (`docs/native-login.md`
+//! Password change over the real listeners (`docs/accounts/native-login.md`
 //! §"Password change"). A sign-in's start spends one of the account's eight
 //! OPAQUE evaluations a minute and a change's start two, so each part has an
 //! account of its own and counts what it spends: the SDK on a moved account
@@ -550,7 +550,7 @@ pub(crate) fn browser_sign_in_both(
 /// the old password and gets no session. Its place must not be the
 /// account's own afterwards, or whoever knew the old password would keep a
 /// place where the account's count does not hold them
-/// (`docs/native-login.md` §"Guessing a password online"). Natively, with
+/// (`docs/accounts/sign-in-limits.md` §"Guessing a password online"). Natively, with
 /// the hops a proxy appends.
 pub(crate) fn stale(http: &Http, browser: &Browser) {
     const HOME: &str = "203.0.113.70";

@@ -1,4 +1,4 @@
-//! The legacy store's sign-in and move (`docs/native-login.md` §"Legacy
+//! The legacy store's sign-in and move (`docs/accounts/native-login.md` §"Legacy
 //! login"), served when the service has a legacy store
 //! ([`IdentityService::with_legacy`]): the one path on which Central verifies
 //! a password itself. It holds the password only for one Argon2 derivation on

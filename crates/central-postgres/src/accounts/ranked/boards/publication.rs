@@ -72,7 +72,7 @@ async fn ensure(db: &DatabaseTransaction, season: Uuid, reading: bool) -> Result
 }
 
 /// The hundred places are drawn among people, by their own rating and by
-/// their decks: an AI's rating takes none (docs/ai-players.md section 13).
+/// their decks: an AI's rating takes none (docs/play/ai-setup.md section 13).
 async fn publish_holders(db: &DatabaseTransaction, season: Uuid) -> Result<(), Error> {
     db.execute_raw(statement(
         "DELETE FROM central_identity.ranked_champions WHERE season_id=$1",

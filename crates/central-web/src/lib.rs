@@ -1,4 +1,4 @@
-//! baylee.app's pages and islands (`docs/proposals/frontend-rewrite.md`).
+//! baylee.app's pages and islands (`docs/decisions/frontend-rewrite.md`).
 //!
 //! The same crate is compiled twice: for the server, where Leptos renders
 //! every page to HTML (`site`), and for the browser, where only the islands

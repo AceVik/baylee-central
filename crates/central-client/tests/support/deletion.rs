@@ -1,5 +1,5 @@
 //! Deleting and exporting an account over the real listeners
-//! (`docs/account-deletion.md`). A deletion's start spends one of the
+//! (`docs/accounts/account-deletion.md`). A deletion's start spends one of the
 //! account's eight OPAQUE evaluations a minute, so each part has an account
 //! of its own: the SDK on a moved account that owns a gateway and an object,
 //! an account that has not accepted Central's terms, a lost answer, crossed

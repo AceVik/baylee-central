@@ -1,4 +1,5 @@
-//! Signing in with a device's own key (`docs/device-sign-in.md`; migration
+//! Signing in with a device's own key (`docs/accounts/device-sign-in.md`;
+//! migration
 //! 000087): the devices of an account, and the session one of them makes.
 //!
 //! Central keeps a device's public key, what its holder calls it, and a random

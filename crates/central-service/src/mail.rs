@@ -1,4 +1,4 @@
-//! Central's mail (`docs/email.md`): the optional `mail` block of a
+//! Central's mail (`docs/accounts/email.md`): the optional `mail` block of a
 //! service's configuration, and the one worker that does the mail work the
 //! requests queue. Central speaks no SMTP: the mailer is a separate service
 //! on this host, reached over loopback HTTP and nowhere else.

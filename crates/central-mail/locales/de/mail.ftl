@@ -1,4 +1,4 @@
-# Die Worte der Mails, die Baylee Central verschickt (docs/email.md).
+# Die Worte der Mails, die Baylee Central verschickt (docs/accounts/email.md).
 #
 # Eine Meldung je Zeile: `id = Text`. `{ $name }` wird beim Schreiben einer
 # Mail ersetzt. Eine Zeile, die mit `#` beginnt, ist ein Kommentar. Keine

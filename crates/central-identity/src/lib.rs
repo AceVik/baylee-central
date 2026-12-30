@@ -1,5 +1,5 @@
-//! Identity orchestration for the native API and the website's browser listener;
-//! no transport, logging or plaintext password handling.
+//! Account requests from the native, website and game page listeners.
+//! The dedicated legacy sign-in verifies a password during migration.
 #![forbid(unsafe_code)]
 
 use central_api::{
@@ -190,7 +190,7 @@ pub struct BrowserReply {
     pub clear_cookies: bool,
 }
 
-/// The operations the browser listener serves (`docs/web-accounts.md`); every
+/// The operations the browser listener serves (`docs/accounts/web-accounts.md`); every
 /// other one is refused before anything else happens. The public gateway
 /// directory, the public figures and the donation figures are read there
 /// without a session. A gateway's pulse, like its heartbeat, is the native
@@ -277,14 +277,14 @@ pub fn browser_operation(request: &Request) -> bool {
         | Request::AcceptTerms { .. }
         | Request::Picture { .. } => true,
         Request::Advent { .. } | Request::TowerToken {}
-        // the game client's alone (docs/assistant.md)
+        // the game client's alone (docs/website/assistant.md)
         | Request::Assistant { .. }
         | Request::TowerIdentity {}
         | Request::TowerAward { .. }
         | Request::ChallengeHost { .. }
         | Request::RankedHost { .. } | Request::AdventHost { .. }
         // a runner token is traded for a native session, on the native
-        // listener alone (docs/ai-players.md §2)
+        // listener alone (docs/play/ai-players.md §2)
         | Request::AiRunnerSession { .. }
         | Request::CreateObject
         | Request::ReadObject { .. }
@@ -347,7 +347,7 @@ pub fn browser_operation(request: &Request) -> bool {
 /// download and an account's gateways and tokens are the website's, and so
 /// is administration (`docs/administration.md`). An account's name, picture,
 /// sessions and public page the game client has too (22.12.2026,
-/// `docs/web-accounts.md` §"From the game client"). The native listener
+/// `docs/accounts/browser.md` §"From the game client"). The native listener
 /// refuses the others before anything else is checked.
 fn browser_only(request: &Request) -> bool {
     if let Request::Owner { request } = request {
@@ -515,7 +515,7 @@ pub struct IdentityService {
     workers: Arc<Semaphore>,
     terms: Option<central_api::terms::TermsDocument>,
     /// The legacy store, from the cutover until its deadline
-    /// (`docs/native-login.md` §"Legacy login"); with it the bridge's own
+    /// (`docs/accounts/native-login.md` §"Legacy login"); with it the bridge's own
     /// legacy operations are refused.
     legacy: Option<LegacyStore>,
     push_key: Option<String>,
@@ -554,7 +554,7 @@ impl IdentityService {
     ///
     /// # Errors
     /// Rejects an invalid development gateway or live gateway other than the official bridge,
-    /// and compiled-in terms of use that do not parse (`docs/terms.md`). A live
+    /// and compiled-in terms of use that do not parse (`docs/accounts/terms.md`). A live
     /// service's official gateway is [`central_api::OFFICIAL_ORIGIN`] with its
     /// compiled aliases.
     pub fn new(
@@ -612,7 +612,7 @@ impl IdentityService {
     /// each evaluation, taken `minimum` after it was issued, for tests that
     /// register many accounts. It only lowers: more than the service's own
     /// numbers is cut to them. The service's own launch never calls this
-    /// and keeps `docs/registration-abuse.md`'s price and its three
+    /// and keeps `docs/accounts/registration-abuse.md`'s price and its three
     /// seconds; no configuration and no request reaches it.
     #[must_use]
     pub fn with_registration_challenge(self, base: u8, memory: u32, minimum: Duration) -> Self {
@@ -629,7 +629,7 @@ impl IdentityService {
         self
     }
 
-    /// Send mail through `mailer` (`docs/email.md`): the codes that confirm
+    /// Send mail through `mailer` (`docs/accounts/email.md`): the codes that confirm
     /// an account's address, reset codes and notices. Without one no
     /// address is named or confirmed and no reset code is mailed; an
     /// address already held can still be read, withdrawn and removed.
@@ -640,7 +640,7 @@ impl IdentityService {
         self
     }
 
-    /// Answer the assistant's operations with `desk` (`docs/assistant.md`).
+    /// Answer the assistant's operations with `desk` (`docs/website/assistant.md`).
     /// Without one nothing is offered and no job starts.
     #[must_use]
     pub fn with_assistant(mut self, desk: Arc<dyn AssistantDesk>) -> Self {
@@ -649,7 +649,7 @@ impl IdentityService {
     }
 
     /// Let the two seats of a live ranked match see each other's deck title
-    /// and record (`docs/ranked.md` §"A deck at the table"). Off unless the
+    /// and record (`docs/gateways/ranked.md` §"A deck at the table"). Off unless the
     /// operator says so: until the privacy notice names this, a title a client
     /// sends must reach nothing, and the client must be answered as by a
     /// Central that does not know the operation ([`ranked::table_decks`]).
@@ -669,7 +669,7 @@ impl IdentityService {
         self
     }
 
-    /// Serve the legacy sign-in from `store` (`docs/native-login.md`
+    /// Serve the legacy sign-in from `store` (`docs/accounts/native-login.md`
     /// §"Legacy login"): discovery answers `Legacy` for every name it does
     /// not find enrolled, in development too, and the bridge's own legacy
     /// operations are refused, since Central is the source now.
@@ -713,7 +713,7 @@ impl IdentityService {
 
     /// Put `terms` in force instead of the compiled-in `legal/` texts, for an
     /// integration test or a staging run. A live service keeps the committed
-    /// texts: only a reviewed commit changes what is in force (`docs/terms.md`).
+    /// texts: only a reviewed commit changes what is in force (`docs/accounts/terms.md`).
     #[must_use]
     pub fn with_terms(mut self, terms: Option<central_api::terms::TermsDocument>) -> Self {
         self.terms = terms;
@@ -900,7 +900,7 @@ impl IdentityService {
 
     /// [`Self::handle`] for a request from `place`, the client's address as
     /// the listener counts it. A place confers nothing: it only shares out
-    /// the guesses at passwords (`docs/native-login.md` §"Guessing a
+    /// the guesses at passwords (`docs/accounts/sign-in-limits.md` §"Guessing a
     /// password online"). Without one, each account's own budget alone
     /// bounds them.
     ///
@@ -936,7 +936,7 @@ impl IdentityService {
 
     /// [`Self::handle_from`] with what the native listener saw of the request
     /// ([`Seen`]): only its country, which a password sign-in counts
-    /// (`docs/administration.md` §"Countries").
+    /// (`docs/administration.md` §"Countries (18 December 2026)").
     ///
     /// # Errors
     /// Returns generic authorization, capacity, conflict or availability errors only.
@@ -1093,7 +1093,7 @@ impl IdentityService {
     /// [`Self::handle_browser`] for a request from `place`, as
     /// [`Self::handle_from`] takes one, with what the listener saw of the
     /// request ([`Seen`]). Only a registration challenge reads `seen`, for
-    /// its difficulty (`docs/registration-abuse.md` §"Hardened"): it never
+    /// its difficulty (`docs/accounts/registration-abuse.md` §"Hardened"): it never
     /// refuses a request and grants nothing.
     ///
     /// # Errors
@@ -1644,7 +1644,7 @@ mod tests {
             code: "AAAAAAAAAAAAAAAAAAAAAA".into(),
         }));
         // Its gateways and their tokens are the website's alone, as
-        // administration is; its name and sessions are not (docs/web-accounts.md
+        // administration is; its name and sessions are not (docs/accounts/browser.md
         // §"From the game client").
         for (request, website) in [
             (central_api::owner::OwnerRequest::Gateways, true),

@@ -1,5 +1,5 @@
-//! Browser→client pairing (`docs/web-accounts.md` §"Pairing", Baylee
-//! `docs/proposals/deep-links.md` §"Pairing, browser → client"): when a
+//! Browser→client pairing (`docs/accounts/pairing.md` §"Pairing", Baylee
+//! `baylee:docs/proposals/deep-links.md` §"Pairing, browser → client"): when a
 //! signed-in visitor clicks "Open in Baylee" for a gateway, this dialog
 //! unlocks the master key inside the crypto Worker, starts a one-time pairing
 //! carrying the target gateway origin (`baylee://pair?h=<h>&s=<s>&origin=...`),

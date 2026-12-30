@@ -1,5 +1,5 @@
 //! The assistant's settings over the website's real listener
-//! (`docs/assistant.md` §8): an administrator reads the defaults and saves
+//! (`docs/website/assistant-settings.md` §8): an administrator reads the defaults and saves
 //! a key, which is sealed before the store sees it and never comes back;
 //! the page learns only its host and time, and a seal that does not open
 //! under this installation, or was made for another host, reads as
@@ -383,7 +383,7 @@ fn zone_help(http: &Http, player: &Session) {
 
 /// The drafts for AI players over the website's listener: the administrator
 /// asks, the development model answers from what Central holds, and nothing
-/// has changed when the draft arrives (`docs/assistant.md` §"Drafts for AI
+/// has changed when the draft arrives (`docs/website/assistant.md` §"Drafts for AI
 /// players").
 fn drafted(desk: &Desk<'_>) {
     let step = |request: Step| {

@@ -1,8 +1,8 @@
 //! The administration's sums from the game client (migration 000082,
-//! `docs/administration.md` §"From the game client"): the ladder, the AI
-//! players' results, the tasks and the Tower, and the chat's counts, each beside
-//! the period before. The suite shares its database with every other, so each
-//! figure is checked by what this suite adds to it.
+//! `docs/administration.md` §"From the game client (25 December 2026)"): the
+//! ladder, the AI players' results, the tasks and the Tower, and the chat's
+//! counts, each beside the period before. The suite shares its database with
+//! every other, so each figure is checked by what this suite adds to it.
 use super::admin::browser;
 use super::admin_stats::{made, number, sql, uuid};
 use super::{AccountStore, DatabaseConnection, Error, ServerKeys, Token, enroll};

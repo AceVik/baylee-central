@@ -1,12 +1,13 @@
--- The administration's statistics (docs/administration.md, "Statistics";
--- the owner's decision of 18.12.2026): how many people were active, kept as
--- counts by the operator's daily sweep, since Central keeps only an
--- account's last password sign-in (accounts.last_sign_in_at) and so cannot
--- say afterwards how many signed in on a day long past. Counts only: no
--- account, no id, no name, nothing a count could be traced back by. AI
--- players have no password and are never counted. Both tables are written
--- by the sweep alone, under the migrator login; the runtime reads them and
--- writes nothing. The sweep deletes rows older than 25 months.
+-- The administration's statistics (docs/administration.md, "Statistics (18
+-- December 2026)"; the owner's decision of 18.12.2026): how many people
+-- were active, kept as counts by the operator's daily sweep, since Central
+-- keeps only an account's last password sign-in (accounts.last_sign_in_at)
+-- and so cannot say afterwards how many signed in on a day long past.
+-- Counts only: no account, no id, no name, nothing a count could be traced
+-- back by. AI players have no password and are never counted. Both tables
+-- are written by the sweep alone, under the migrator login; the runtime
+-- reads them and writes nothing. The sweep deletes rows older than 25
+-- months.
 --
 -- One row per UTC day the sweep ran: the people with a password sign-in in
 -- the 24 hours and in the 7 days before it.

@@ -1,4 +1,4 @@
-# AI players (docs/ai-players.md): the label beside an AI account's name,
+# AI players (docs/play/ai-players.md): the label beside an AI account's name,
 # and what the administration says of AI players outside their own page.
 
 ai-kind-house = 하우스 AI

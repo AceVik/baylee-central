@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 
-// The BIMI mark (docs/proposals/frontend-rewrite.md §23): mail providers
+// The BIMI mark (docs/decisions/website-recovery.md §23): mail providers
 // fetch it at its fixed address, so it answers there as it is, and every
 // page shows the same file, since a mark certificate asks that it was
 // public on the domain for a year.

@@ -227,7 +227,7 @@
   color: var(--gold-ink);
 }
 
-/* An AI player's label beside its name (docs/ai-players.md §6): the kind's
+/* An AI player's label beside its name (docs/play/ai-matches.md §6): the kind's
    mark and the administrator's label, cut rather than wrapped where the
    line is narrow, as a name is. */
 .ai-badge {
@@ -768,7 +768,7 @@ h2.count {
 /* ---- a painting of ours under a guide's heading --------------------------- */
 
 /* The Adventure world, the Tower and the ranked arena (the owner's yes of
-   18.12.2026, docs/assets-sunlight.md): the column's width at its own
+   18.12.2026, docs/website/assets-sunlight.md): the column's width at its own
    shape, a quiet frame, fetched once it comes near. */
 .guide-figure {
   margin: 0.4rem 0 1.1rem;
@@ -780,7 +780,7 @@ h2.count {
 }
 
 /* a recording of the game stands whole, at one scale (Baylee's
-   docs/legal.md §3), with the card images' credit below it */
+   baylee:docs/legal.md §3), with the card images' credit below it */
 .guide-shot,
 .guide-shot img {
   display: block;

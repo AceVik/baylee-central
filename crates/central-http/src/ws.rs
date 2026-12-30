@@ -1,4 +1,4 @@
-//! The native push socket, `GET /v1/ws` (`docs/push-socket.md`): one
+//! The native push socket, `GET /v1/ws` (`docs/website/push-socket.md`): one
 //! WebSocket per signed-in Baylee client, on which Central says that
 //! something concerning the client's own account changed. It carries no
 //! content: `ready`, `chat`, `social`, `presence` (the tags of the account's
@@ -116,7 +116,7 @@ const CHECK_FAILURES: u32 = 2;
 
 /// The events, exactly as the client reads them. `ready` announces that this
 /// Central takes a table with a report and passes it on in `table` frames
-/// (`docs/push-socket.md` §"Tables"): a client sends one to no Central that
+/// (`docs/website/push-socket.md` §"Tables"): a client sends one to no Central that
 /// did not say so, since an older one refuses the whole report for it.
 const READY: &str = r#"{"event":"ready","tables":true}"#;
 const CHAT: &str = r#"{"event":"chat"}"#;

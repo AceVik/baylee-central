@@ -31,7 +31,7 @@ use tokio::runtime::Runtime;
 
 const PASSWORD: &str = "synthetic browser password";
 const GATEWAY: &str = "http://127.0.0.1:28766";
-/// The initial account document of `docs/web-accounts.md`, with this fixture's gateway.
+/// The initial account document of `docs/accounts/web-accounts.md`, with this fixture's gateway.
 const DOCUMENT: &[u8] = br#"{"version":1,"gateways":["http://127.0.0.1:28766"],"preferences":{},"legacy":null,"chat":{"devices":[],"installations":[]}}"#;
 const SET: &str = "; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=900";
 const REFRESH_SET: &str = "; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=259200";

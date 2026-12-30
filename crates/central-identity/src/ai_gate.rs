@@ -1,4 +1,4 @@
-//! What a session of an AI account may ask (`docs/ai-players.md` §2): its
+//! What a session of an AI account may ask (`docs/play/ai-players.md` §2): its
 //! runner's operations and nothing else. One match names every operation,
 //! down to the ranked, seat and AI requests and the subject of a terms
 //! acceptance, so a new one does not compile until it is decided here.

@@ -1,4 +1,4 @@
-//! Slots report tokens hold (`docs/reports.md` §"Report tokens"): how many
+//! Slots report tokens hold (`docs/operations/report-tokens.md` §"Report tokens"): how many
 //! of their requests run at once, all tokens together and each alone. A
 //! slot is given back when it is dropped, however what held it ended. In
 //! this process's memory, so a restart frees them all; the table holds

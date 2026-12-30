@@ -1,4 +1,4 @@
-//! AI runner tokens (migration 000054, `docs/ai-players.md` §2): an
+//! AI runner tokens (migration 000054, `docs/play/ai-players.md` §2): an
 //! administrator's credential for a machine that runs AI players, and the
 //! exchange that trades it for a native session of one AI account it lists.
 //! Only its digest is stored or read, and no token is ever deleted. Whether
@@ -170,7 +170,7 @@ async fn mint(
         "INSERT INTO central_identity.sessions
            (digest, account_id, credential_revision, kind, created_at, expires_at, runner_token)
          SELECT $1, $2, $3, 'native', t,
-             -- never past the token's own end (docs/ai-players.md §2)
+             -- never past the token's own end (docs/play/ai-players.md §2)
              LEAST(t + interval '30 minutes', (SELECT r.expires_at
                  FROM central_identity.ai_runner_tokens r WHERE r.id = $4)),
              $4
@@ -226,7 +226,7 @@ async fn record(tx: &DatabaseTransaction, token: Uuid, account: Uuid) -> Result<
 
 impl AccountStore {
     /// Trade the runner token `token` for a native session of `account`,
-    /// stored under `session`'s digest (`docs/ai-players.md` §2), in one
+    /// stored under `session`'s digest (`docs/play/ai-players.md` §2), in one
     /// transaction: the token's row, live and listing the account, held to
     /// the end and its digest compared in constant time; the account's row,
     /// enrolled and an AI player, locked; its expired runner sessions and
@@ -293,8 +293,8 @@ impl AccountStore {
     /// session, a person's among them. Central's relay keeps the answer with
     /// the socket ticket it issues for the session, so that a runner's relay
     /// sockets are counted in a budget of their own and not against its
-    /// address (`docs/ai-players.md`, "More AI seats at once"); nothing a
-    /// client sends decides it.
+    /// address (`docs/history/ai-seats.md`, "More AI seats at once (28
+    /// November 2026)"); nothing a client sends decides it.
     ///
     /// # Errors
     /// Storage failure.

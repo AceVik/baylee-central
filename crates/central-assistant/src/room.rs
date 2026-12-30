@@ -1,4 +1,4 @@
-//! A waiting room's changes (`docs/assistant.md` §"Changes in a waiting
+//! A waiting room's changes (`docs/website/assistant.md` §"Changes in a waiting
 //! room"): what the model is told of the room, and its answer read as the
 //! closed list of steps of [`central_api::assistant::steps`].
 //!

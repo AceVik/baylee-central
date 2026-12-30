@@ -1,4 +1,4 @@
-//! Report tokens over the real listeners (`docs/reports.md` §"Report
+//! Report tokens over the real listeners (`docs/operations/report-tokens.md` §"Report
 //! tokens"): an administrator's website session makes them, scripts file,
 //! read and triage with them on the native listener, each within its rights,
 //! and a revocation ends one at once. A token is nothing on any other route,

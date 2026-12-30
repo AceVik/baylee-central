@@ -1,4 +1,4 @@
-//! The AIs of the upper leagues (`docs/ai-players.md` §13, §14): made for the
+//! The AIs of the upper leagues (`docs/play/ai-setup.md` §13, §14): made for the
 //! places a league has, named by their models and an administrator, found
 //! only near their rating, at most ten points for a person while their
 //! rating is a guess, their deck changed after a loss alone, finished by

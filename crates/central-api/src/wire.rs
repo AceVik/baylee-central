@@ -64,7 +64,7 @@ pub enum Request {
         /// Operation for this native account.
         request: crate::advent::Request,
     },
-    /// The assistant (`docs/assistant.md`), for a native session of a
+    /// The assistant (`docs/website/assistant.md`), for a native session of a
     /// person's account that accepted the terms.
     Assistant {
         /// A closed assistant operation; the account comes only from the session.
@@ -188,7 +188,7 @@ pub enum Request {
     /// limit and answer as [`Request::GatewayHeartbeat`], and the four
     /// counts kept with the time. A plain heartbeat afterwards clears them:
     /// the gateway stopped reporting. Sending this is the operator's choice
-    /// (`docs/gateway-registry.md` §"Activity and the public figures").
+    /// (`docs/gateways/gateway-registry.md` §"Activity and the public figures").
     GatewayPulse {
         /// Metadata must stay on the approved origin.
         metadata: crate::gateway::GatewayMetadata,
@@ -242,7 +242,7 @@ pub enum Request {
         message: Vec<u8>,
     },
     /// An AI runner trades its runner token for a native session of one AI
-    /// account the token lists (`docs/ai-players.md` §2), on the native
+    /// account the token lists (`docs/play/ai-players.md` §2), on the native
     /// listener only and without an `Authorization` header. Answered with
     /// [`Response::AiRunnerSession`]; every refusal is the same `Rejected`.
     AiRunnerSession {
@@ -270,7 +270,7 @@ pub enum Request {
         tag: Option<u32>,
     },
     /// A legacy account's sign-in from Central's legacy store
-    /// (`docs/native-login.md` §"Legacy login"), on the native listener only
+    /// (`docs/accounts/native-login.md` §"Legacy login"), on the native listener only
     /// and only before the store's deadline: the username and the old
     /// password, which Central verifies against the gateway's hash and
     /// forgets. With the password proven and no forced change or ban in
@@ -334,11 +334,11 @@ pub enum Request {
     /// [`Response::RegistrationClosed`] whether registration is open or
     /// not, and the registering side asks with
     /// [`Request::RegisterChallengeFor`]
-    /// (`docs/registration-abuse.md` §"A proof that costs memory").
+    /// (`docs/accounts/registration-abuse.md` §"A proof that costs memory").
     RegisterChallenge,
     /// A proof-of-work challenge for one registration, on the browser
     /// listener only, asked by a page that says what it saw of its own
-    /// browser (`docs/registration-abuse.md` §"Hardened"): the answer is
+    /// browser (`docs/accounts/registration-abuse.md` §"Hardened"): the answer is
     /// [`Response::RegisterWork`], or [`Response::RegistrationClosed`]
     /// while an administrator closed registration, and a browser that
     /// looks driven by a program gets a harder challenge, never a refusal.
@@ -360,7 +360,7 @@ pub enum Request {
         invite_code: String,
     },
     /// Reserve a new registered account, on the browser listener only
-    /// (`docs/web-accounts.md`), while registration is open (or while closed
+    /// (`docs/accounts/web-accounts.md`), while registration is open (or while closed
     /// when a valid active `invite_code` is supplied; otherwise `Rejected`).
     /// The challenge's solution is checked and spent first: a bad one is
     /// `Rejected` before the name or invite is looked at; only then is a
@@ -519,7 +519,7 @@ pub enum Request {
     /// gateway): browser listener only, with accepted terms, within 10
     /// minutes of the browser session's password sign-in. The same bytes
     /// again are `Done` at any time; other bytes while a wrapper exists are
-    /// `Conflict` (`docs/web-accounts.md`).
+    /// `Conflict` (`docs/accounts/web-accounts.md`).
     SetRecovery {
         /// The master key under the recovery code, exactly 73 bytes.
         recovery: Vec<u8>,
@@ -529,7 +529,7 @@ pub enum Request {
     /// terms. The same name again is `Done`; another while one is set is
     /// `Conflict`; a malformed or reserved name, or an account moved from the
     /// official gateway whose name and tag the bridge has not carried yet, is
-    /// `Rejected` (`docs/web-accounts.md`).
+    /// `Rejected` (`docs/accounts/web-accounts.md`).
     SetDisplayName {
         /// The name, kept as typed: [`crate::profile::choosable`].
         display_name: String,
@@ -539,7 +539,7 @@ pub enum Request {
     /// current password and an OPAQUE registration of the new one, for the
     /// session's own account and epoch. The account must have finished
     /// moving. Answered with [`Response::PasswordChallenge`]; it shares the
-    /// per-account login budget (`docs/native-login.md` §"Password change").
+    /// per-account login budget (`docs/accounts/native-login.md` §"Password change").
     ChangePasswordStart {
         /// KE1 under the current password.
         login: Vec<u8>,
@@ -565,7 +565,7 @@ pub enum Request {
         wrapped_master: Vec<u8>,
     },
     /// Begin setting a new password with a reset code an administrator made
-    /// (`docs/account-reset.md`), on either listener without a session: an
+    /// (`docs/accounts/account-reset.md`), on either listener without a session: an
     /// OPAQUE registration request for the new password. A valid, unexpired
     /// code for this username spends one unit of the account's login budget
     /// and is answered with [`Response::ResetChallenge`]; anything else is
@@ -594,7 +594,7 @@ pub enum Request {
         vault: ResetVault,
     },
     /// The session's account and its optional e-mail address
-    /// (`docs/email.md`), on either listener. Naming, mailing and
+    /// (`docs/accounts/email.md`), on either listener. Naming, mailing and
     /// confirming an address need Central's terms accepted; reading,
     /// withdrawing and removing do not. Naming one also needs a password
     /// sign-in less than five minutes old. Answered with
@@ -603,8 +603,8 @@ pub enum Request {
         /// The action.
         request: crate::email::EmailRequest,
     },
-    /// Ask for a reset code by mail, without a session (`docs/email.md`
-    /// §"A reset code by mail"). Central answers `Done` whatever the name:
+    /// Ask for a reset code by mail, without a session (`docs/accounts/email.md`
+    /// §"`ResetMail { username, lang }`"). Central answers `Done` whatever the name:
     /// a code goes to the account's confirmed address if the name is an
     /// account that has one and may be reset; nobody else learns which.
     /// `Busy` when the asking address or Central as a whole asked too
@@ -617,7 +617,7 @@ pub enum Request {
         lang: String,
     },
     /// An account's request about its own sessions and gateways
-    /// (`docs/web-accounts.md` §"The account area"): browser listener only,
+    /// (`docs/accounts/browser.md` §"The account area"): browser listener only,
     /// the cookie's session, Central's terms accepted; minting a token also
     /// needs a password sign-in less than 30 minutes old. Answered with
     /// [`Response::Owner`], or `Done` for a change that creates nothing.
@@ -626,13 +626,13 @@ pub enum Request {
         request: crate::owner::OwnerRequest,
     },
     /// What Central knows about the gateway whose token authenticates this
-    /// request (`docs/gateway-registry.md` §"Gateway tokens"): its origin,
+    /// request (`docs/gateways/gateway-registry.md` §"Gateway tokens"): its origin,
     /// metadata and approval, and the token's scopes and expiry. Answered
     /// for a live token whatever the approval, so a new gateway's console
     /// can say it waits for one; anything else is `Rejected`.
     GatewayStatus,
     /// Whether an account administers the gateway that asks, under its SSO credential
-    /// or the bridge (`docs/gateway-registry.md` §"Discovery, heartbeats and
+    /// or the bridge (`docs/gateways/gateway-registry.md` §"Discovery, heartbeats and
     /// administrators"): a gateway lets no administrator ban another. Answered with
     /// [`Response::GatewayAdministrator`].
     GatewayAdministrator {
@@ -649,15 +649,16 @@ pub enum Request {
         request: crate::admin::AdminRequest,
     },
     /// An administrator's request from the game client (`docs/administration.md` §"From the
-    /// game client"): native listener only, a closed list of its own that is shorter than
-    /// the website's, with Central's terms accepted and the role read again for each. A
-    /// Central from before it answers `Rejected`. Answered with [`Response::AdminClient`].
+    /// game client (25 December 2026)"): native listener only, a closed list of its own
+    /// that is shorter than the website's, with Central's terms accepted and the role read
+    /// again for each. A Central from before it answers `Rejected`. Answered with
+    /// [`Response::AdminClient`].
     AdminClient {
         /// The question or the change.
         request: crate::admin::client::Ask,
     },
     /// Everything Central stores about the session's account apart from its
-    /// secrets and ciphertext (`docs/account-deletion.md`), on either
+    /// secrets and ciphertext (`docs/accounts/account-deletion.md`), on either
     /// listener. Needs a password sign-in less than 30 minutes old, not
     /// Central's terms. Answered with [`Response::AccountExport`].
     AccountExport,
@@ -681,7 +682,7 @@ pub enum Request {
         /// KE3 under the password, not a password.
         proof: Vec<u8>,
     },
-    /// Whether the session's account has a key check (`docs/web-accounts.md`
+    /// Whether the session's account has a key check (`docs/accounts/pairing.md`
     /// §"Pairing"), on either listener. Answered with [`Response::KeyCheck`].
     KeyCheckStatus,
     /// Store the account's key check, on either listener: accepted once,
@@ -692,7 +693,7 @@ pub enum Request {
         check: Vec<u8>,
     },
     /// Choose how the session's account is shown to its friends
-    /// (`docs/push-socket.md` §"Status"), on either listener. Stored with the
+    /// (`docs/website/push-socket.md` §"Status"), on either listener. Stored with the
     /// account; its sockets and its friends' learn it at once. Answered with
     /// [`Response::Presence`].
     SetPresence {
@@ -785,8 +786,8 @@ pub enum Request {
         verifier: Vec<u8>,
     },
     /// Let a device sign in to this session's account with a key of its own from
-    /// now on (native listener only; `docs/device-sign-in.md`). The session's
-    /// password must have been proven in the last
+    /// now on (native listener only; `docs/accounts/device-sign-in.md`). The
+    /// session's password must have been proven in the last
     /// [`crate::device::PROOF_MINUTES`] minutes: an older one, and every session a
     /// device made, is answered with [`Response::ProveAgain`] and nothing is
     /// stored. Answered with [`Response::DeviceEnrolled`]; the same key again
@@ -821,7 +822,7 @@ pub enum Request {
         signature: Vec<u8>,
     },
     /// The page Central signs in as a client, which its operator names
-    /// (`docs/page-sign-in.md`; browser listener only, no session). Answered
+    /// (`docs/accounts/page-sign-in.md`; browser listener only, no session). Answered
     /// with [`Response::PageServed`], and `Rejected` where none is configured.
     PageServed {},
     /// Begin to sign the page in for the website session's account (browser
@@ -885,7 +886,7 @@ pub enum Request {
     WebPlayServed {},
     /// The gateway a browser wants to play at, as Central has it, for the
     /// consent page (browser listener only, the website's session;
-    /// `docs/web-accounts.md` §"Signing in at a gateway from the browser").
+    /// `docs/accounts/pairing.md` §"Signing in at a gateway from the browser").
     /// Answered with [`Response::WebPlayTarget`], and `Rejected` alike for an
     /// origin that is malformed, unknown, not approved or disabled, or whose
     /// gateway cannot sign players in.
@@ -932,7 +933,7 @@ pub enum Request {
         /// The session as its tokens name it: 32 lowercase hex digits.
         sid: String,
     },
-    /// The session's own profile picture (`docs/profile-pictures.md`), on
+    /// The session's own profile picture (`docs/accounts/profile-pictures.md`), on
     /// the browser listener; Central's terms need not be accepted. The
     /// picture itself is uploaded on its own route, `PUT /api/v1/picture`.
     Picture {
@@ -958,7 +959,7 @@ pub enum Request {
     /// [`Request::OwnAwards`] asks it; its answer stays as it is.
     OwnBadges,
     /// Everything the signed-in player has earned, sorted for display, for
-    /// the website and the game client (`docs/web-accounts.md` §"Awards").
+    /// the website and the game client (`docs/accounts/browser.md` §"Awards").
     /// Answered with [`Response::OwnAwards`].
     OwnAwards {},
     /// Another player's name, picture and awards, without authentication
@@ -996,7 +997,7 @@ pub enum Request {
         code: String,
     },
     /// The signed-in player's own finished ranked games, newest first, for
-    /// the website and the game client (`docs/web-accounts.md` §"Ranked games
+    /// the website and the game client (`docs/accounts/browser.md` §"Ranked games
     /// of a player"). Answered with [`Response::OwnGames`].
     OwnGames {
         /// The cursor of the page before; none for the newest games.
@@ -2429,7 +2430,7 @@ mod tests {
         }
     }
 
-    /// The page's sign-in (`docs/page-sign-in.md`): the exact JSON both
+    /// The page's sign-in (`docs/accounts/page-sign-in.md`): the exact JSON both
     /// repositories build against.
     #[test]
     fn the_page_s_requests_have_the_agreed_shapes() {
@@ -2576,7 +2577,7 @@ mod tests {
     }
 
     /// A browser's sign-in at a gateway (Baylee
-    /// `docs/proposals/browser-sign-in.md`): the exact JSON both repositories
+    /// `baylee:docs/proposals/browser-sign-in.md`): the exact JSON both repositories
     /// build against. A peer that knows none of it refuses each by its name.
     #[test]
     fn the_browser_sign_in_has_the_agreed_shapes() {

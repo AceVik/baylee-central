@@ -118,7 +118,7 @@ export const GATEWAYS = () => [
 export const GW = { garden: id(0x41), moon: id(0x42), mill: id(0x43), owls: id(0x44), sun: id(0x45), official: id(0x46), closed: id(0x47) };
 
 export type Right = "file" | "read" | "triage" | "purge";
-/** A report token as the administration lists it (docs/reports.md, "Report tokens"). */
+/** A report token as the administration lists it (docs/operations/report-tokens.md, "Report tokens"). */
 export type ReportToken = {
   id: number[]; name: string; scopes: Right[]; created_by: number[]; created_by_name: string | null; created_by_tag: number | null;
   suspended: boolean; created_at: number; expires_at: number; revoked_at: number | null; revoked_by: number[] | null;
@@ -335,7 +335,7 @@ export type World = {
   ai: Desk;
   /** A read that is refused or unanswered instead, by its action. */
   failing: Record<string, number>;
-  /** The assistant's settings, what Central says of its key and what its running service counts today (docs/assistant.md §8); the key itself the stand-in keeps apart, as Central seals it. */
+  /** The assistant's settings, what Central says of its key and what its running service counts today (docs/website/assistant-settings.md §8); the key itself the stand-in keeps apart, as Central seals it. */
   assistant: { settings: AssistantSettings; key: { host: string | null; set_at: number | null; unreadable: boolean }; changed_at: number | null; usage?: AssistantUsage };
   /** The key the last save set, never answered back. */
   assistantKey: string | null;

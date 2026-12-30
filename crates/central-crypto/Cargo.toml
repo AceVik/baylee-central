@@ -6,7 +6,7 @@ rust-version.workspace = true
 publish.workspace = true
 # MIT OR Apache-2.0, not the workspace licence: the Baylee client links this crate (LICENSE.md § 6).
 license = "MIT OR Apache-2.0"
-description = "Experimental native-client OPAQUE and master-key wrapping, and the legacy store's Argon2id check; not a deployed protocol"
+description = "OPAQUE sign-in, account keys, encrypted chat and signed tokens for Baylee Central"
 
 [features]
 default = []
@@ -35,11 +35,11 @@ getrandom = { version = "=0.4.4", features = ["sys_rng"] }
 # The pairing's HMACs (`pairing.rs`), the same release `hkdf` builds on.
 hmac = { version = "=0.13.0", default-features = false, features = ["zeroize"] }
 # The pairing's seal (`pairing.rs`): RFC 9180 HPKE for one suite only, the
-# owner's choice of 30.10.2026 (docs/dependency-proposal/hpke.md).
+# owner's choice of 30.10.2026 (docs/decisions/hpke.md).
 hpke = { version = "=0.15.3", default-features = false, features = ["x25519", "chacha", "alloc"] }
 
 # Native chat compatibility: owner approved the Ed25519 packages and curve digest
-# feature on 2026-11-02 (docs/dependency-proposal/chat.md).
+# feature on 2026-11-02 (docs/decisions/chat.md).
 ed25519-dalek = { version = "=3.0.0", default-features = false, features = ["zeroize"] }
 x25519-dalek = { version = "=3.0.0", default-features = false, features = ["static_secrets", "zeroize"] }
 subtle = { version = "=2.6.1", default-features = false }

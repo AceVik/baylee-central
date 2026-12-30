@@ -1,4 +1,4 @@
-//! The administration of league AIs (`docs/ai-players.md` §13): the models,
+//! The administration of league AIs (`docs/play/ai-setup.md` §13): the models,
 //! the places in the leagues, what may be spent, and who holds a place.
 use super::MIN_HAND_ELO;
 use crate::ranked::ai::league::{

@@ -1,5 +1,5 @@
 //! What a runner reads of its AI's setup at Central and reports about it
-//! (`docs/ai-players.md` §11). Everything here is the account's own: a deck of
+//! (`docs/play/ai-setup.md` §11). Everything here is the account's own: a deck of
 //! another account is not there for it.
 use super::super::league::exchanges;
 use super::{Error, column, statement, unavailable};

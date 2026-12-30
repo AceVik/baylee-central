@@ -1,5 +1,5 @@
 //! Signing in from a signed-in website: the client's half of a pairing
-//! (`docs/web-accounts.md` §"Pairing"), and the key check a password sign-in
+//! (`docs/accounts/pairing.md` §"Pairing"), and the key check a password sign-in
 //! stores for an account that has none.
 //!
 //! The link gives the client a handle and the page's one-time secret. The

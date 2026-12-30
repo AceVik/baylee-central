@@ -1,4 +1,4 @@
-//! Migration 000026's e-mail addresses (`docs/email.md`): naming one under a
+//! Migration 000026's e-mail addresses (`docs/accounts/email.md`): naming one under a
 //! fresh sign-in, confirming it with the mailed code and what wrong codes
 //! cost, replacing, withdrawing and removing it; a reset code by mail, which
 //! an administrator's code outlasts; the sweep; and that deleting the

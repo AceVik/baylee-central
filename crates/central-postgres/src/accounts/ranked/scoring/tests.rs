@@ -1,7 +1,7 @@
 //! What people and AI players win and lose game after game, counted as
 //! [`settle`] counts it but without a database: the price of the limits on a
-//! person's loss and of what their wins count at least (`docs/ranked.md`,
-//! "What a loss costs" and "What a win counts").
+//! person's loss and of what their wins count at least (`docs/gateways/ranked.md`,
+//! "What a loss costs a person" and "What a win counts").
 
 use super::super::rules::tests::placement_study::draw;
 use super::players::{Prior, evidence, level, row};

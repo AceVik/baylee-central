@@ -1,4 +1,4 @@
-# One AI player's page and the list at a glance (docs/ai-players.md §11, §12):
+# One AI player's page and the list at a glance (docs/play/ai-setup.md §11, §12):
 # its decks, its ratings, its mind, a language model's prompt and own changes.
 
 # The list, and how an AI stands

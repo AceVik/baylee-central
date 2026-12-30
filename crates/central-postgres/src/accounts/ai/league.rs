@@ -1,4 +1,4 @@
-//! The administration of league AIs (`docs/ai-players.md` §13): the models,
+//! The administration of league AIs (`docs/play/ai-setup.md` §13): the models,
 //! the places in the leagues, what a provider may be used for, and who holds
 //! a place. Central keeps no key and no sign-in; it says what the runner may
 //! do and shows what the runner said.

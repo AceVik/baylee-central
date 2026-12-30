@@ -1,9 +1,9 @@
-//! An account's status as its friends see it (`docs/push-socket.md`
+//! An account's status as its friends see it (`docs/website/push-socket.md`
 //! §"Status"): what the person chose, what the client says it is doing, and
 //! how a push socket's `presence` frame writes both.
 //!
 //! The status itself is fixed values only. The one thing a client may name
-//! beside them is the table it sits at ([`Table`], `docs/push-socket.md`
+//! beside them is the table it sits at ([`Table`], `docs/website/push-socket.md`
 //! §"Tables"), while its player shares it and it has no password: Central
 //! checks it and passes it to the friends that are shown the account, in a
 //! `table` frame of its own.
@@ -55,7 +55,7 @@ pub enum Activity {
 }
 
 /// The table a client says its player sits at, which Central passes on to
-/// the friends that are shown the account (`docs/push-socket.md` §"Tables"):
+/// the friends that are shown the account (`docs/website/push-socket.md` §"Tables"):
 /// the game gateway's origin, the game's id there, the table's name, its
 /// seats and how many are taken. A client says it only while its player
 /// shares the table (the gateway's `share_table`) and the table has no
@@ -151,7 +151,7 @@ impl Table {
     }
 }
 
-/// A push socket's `table` frame (`docs/push-socket.md` §"Tables"):
+/// A push socket's `table` frame (`docs/website/push-socket.md` §"Tables"):
 /// `{"event":"table","tag":"002a","table":{…}}` for the friend `tag` (written
 /// as a `presence` frame's `online` writes it) and the table it shares, or
 /// `{"event":"table","tag":"002a"}` once it shares none. Serialized, never

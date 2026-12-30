@@ -1,4 +1,4 @@
-//! Signing in from Baylee's own page (`docs/page-sign-in.md`): a client's
+//! Signing in from Baylee's own page (`docs/accounts/page-sign-in.md`): a client's
 //! session and the sealed master key for the whole game in a browser, at the one
 //! origin the operator configured.
 //!

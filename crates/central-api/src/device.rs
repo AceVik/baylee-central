@@ -1,5 +1,6 @@
-//! Signing in with a device's own key (`docs/device-sign-in.md`): what an
-//! account's holder sees of the devices it is turned on for.
+//! Signing in with a device's own key
+//! (`docs/accounts/device-sign-in.md`): what an account's holder sees of
+//! the devices it is turned on for.
 //!
 //! A device keeps a secret that only its system's check of a finger or a face
 //! releases. Central knows the public half of the key made from it, a label and

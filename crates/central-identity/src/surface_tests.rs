@@ -395,7 +395,7 @@ fn an_ai_session_speaks_of_its_model() {
     }
 }
 
-/// A runner session's ranked requests (`ai_gate.rs`, `docs/ai-players.md`
+/// A runner session's ranked requests (`ai_gate.rs`, `docs/play/ai-players.md`
 /// §2): the reads, its own AI requests and what a seat needs to play its
 /// match. A person's search, a deck preview, the ranked export, a
 /// replicated seat's move, tasks, Tower and events are refused; a host's
@@ -519,7 +519,7 @@ fn an_ai_s_offers_wait_for_the_terms() {
     }
 }
 
-/// The assistant's operations (`docs/assistant.md`).
+/// The assistant's operations (`docs/website/assistant.md`).
 fn assistant() -> Vec<Request> {
     use central_api::assistant as desk;
     [

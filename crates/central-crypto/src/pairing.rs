@@ -1,6 +1,6 @@
 //! The pairing that brings a signed-in page's master key to Baylee's client
-//! (Baylee `docs/proposals/deep-links.md` §"Protocol specification", owner's
-//! decision of 30.10.2026; `docs/crypto-protocol.md` §"Pairing").
+//! (Baylee `baylee:docs/proposals/deep-links.md` §"Protocol specification", owner's
+//! decision of 30.10.2026; `docs/security/crypto-protocol.md` §"Pairing").
 //!
 //! The page makes a one-time secret `S` that only the page and the link
 //! carry. The client makes an X25519 key pair and a verifier, and claims the
@@ -206,7 +206,7 @@ impl ClientPairing {
 
     /// This half as 64 bytes, private key then verifier, for the one client that
     /// is gone between its question and the answer: Baylee's own page, which the
-    /// browser leaves for the website (`docs/page-sign-in.md`). The caller seals
+    /// browser leaves for the website (`docs/accounts/page-sign-in.md`). The caller seals
     /// them at once and wipes them.
     #[must_use]
     pub fn put_away(&self) -> Zeroizing<[u8; 2 * LEN]> {
@@ -362,7 +362,7 @@ impl MasterKey {
     ///
     /// # Panics
     /// If the operating system's randomness fails, as `opaque-ke` already
-    /// does (`docs/crypto-protocol.md` §"Evidence and remaining gates").
+    /// does (`docs/security/crypto-protocol.md` §"Protocol tests").
     pub fn seal_for_pairing(
         &self,
         secret: &PairingSecret,

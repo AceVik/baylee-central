@@ -1,4 +1,4 @@
-//! A form over what others may change too (`docs/ai-players.md` §12): what is
+//! A form over what others may change too (`docs/play/ai-setup.md` §12): what is
 //! typed, what it was typed over, and what holds now where that has moved on.
 //! What is typed is never replaced by a read: the page shows the newer beside
 //! it, and the administrator takes that or keeps their own.

@@ -1,5 +1,5 @@
 -- A recovery code for accounts moved from the official gateway, which kept
--- none (docs/web-accounts.md §"A recovery code after a sign-in"): an enrolled
+-- none (docs/accounts/web-accounts.md §"A recovery code after a sign-in"): an enrolled
 -- legacy account may now hold a recovery wrapper, which `SetRecovery` stores
 -- once its move has finished. A pending account still holds none, and every
 -- enrolled registered account still holds one. The wrapper is bound to the

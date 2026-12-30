@@ -1,4 +1,4 @@
-//! What the model is told (`docs/assistant.md` §3): a system prompt compiled
+//! What the model is told (`docs/website/assistant-settings.md` §3): a system prompt compiled
 //! here, one per task, and a user message that holds the player's words and
 //! the client's lists inside fences of a fresh random token.
 //!
@@ -225,7 +225,7 @@ Only if earlier events are essential, ask for up to {} additional turns in more_
 
 /// The prompt for `ask`, its note in `lang`, fenced by `fence`. A deck from
 /// a link has none (`None`): Central fetches no page (Baylee's
-/// `docs/legal.md`, 2 December 2026).
+/// `baylee:docs/legal.md`, 2 December 2026).
 pub(crate) fn compose(ask: &Ask, lang: Language, fence: &Fence) -> Option<Prompt> {
     let (head, user) = match ask {
         Ask::GameLog(log) | Ask::BugReview(log) => {

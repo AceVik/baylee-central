@@ -16,7 +16,7 @@ pub enum Session<'a> {
     Native(&'a Token),
     /// The website's `__Host-` cookie on the browser listener.
     Browser(&'a Token),
-    /// The bearer of Baylee's own page on its listener (`docs/page-sign-in.md`).
+    /// The bearer of Baylee's own page on its listener (`docs/accounts/page-sign-in.md`).
     Page(&'a Token),
     /// The page session of this digest, which a spent socket ticket named
     /// ([`AccountStore::redeem_socket_ticket`]). It opens the push socket and
@@ -252,7 +252,7 @@ impl AccountStore {
             &format!("SELECT wrapped_master, username_key, source = 'registered' AND tag IS NULL AS untagged
              FROM central_identity.accounts WHERE id = $1
              AND vault_epoch = $2 AND credential_revision = $3 AND credential IS NOT NULL
-             -- an AI player signs in through its runner's token alone (docs/ai-players.md §2)
+             -- an AI player signs in through its runner's token alone (docs/play/ai-players.md §2)
              AND {} FOR UPDATE", super::ai::NO_AI),
             vec![uuid(credential.identity.account).into(), number(credential.identity.epoch)?.into(), credential.revision.into()],
         )).await.map_err(|_| Error::Unavailable)?.ok_or(Error::Rejected)?;
@@ -453,7 +453,7 @@ impl AccountStore {
                  ELSE LEAST(
                      pg_catalog.clock_timestamp() + interval '30 minutes',
                      {BEGAN} + interval '12 hours',
-                     -- a runner session ends with its token (docs/ai-players.md §2)
+                     -- a runner session ends with its token (docs/play/ai-players.md §2)
                      (SELECT r.expires_at FROM central_identity.ai_runner_tokens r
                       WHERE r.id = s.runner_token))
                  END

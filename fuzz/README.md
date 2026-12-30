@@ -1,7 +1,7 @@
 # Fuzzing the picture worker's decoders
 
 `picture-fuzz` mutates seed pictures and hands every mutation to one
-decoder entry point of the picture worker (`docs/profile-pictures.md`):
+decoder entry point of the picture worker (`docs/accounts/profile-pictures.md`):
 `central_picture_codec::convert` for PNG, JPEG, GIF, WebP, SVG, BMP and
 ICO, and the worker binary itself for AVIF, since `rav1d` may abort the
 process on damaged AV1.

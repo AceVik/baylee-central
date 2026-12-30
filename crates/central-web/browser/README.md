@@ -1,7 +1,7 @@
 # The browser test suites (`crates/central-web/browser/`)
 
 The site at https://baylee.app is rendered by the server, in the `central-web`
-crate (`..`, `../../../docs/proposals/frontend-rewrite.md`), with
+crate (`..`, `../../../docs/decisions/frontend-rewrite.md`), with
 its administration. The old React app that lived in `web/` was removed on
 12.11.2026. Nothing here builds or serves the site: this folder holds only the
 Playwright suites that test it in a real browser, and the TypeScript and lint

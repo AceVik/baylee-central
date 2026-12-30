@@ -1,4 +1,4 @@
-/* The signed-in area (docs/proposals/frontend-rewrite.md §6.2): the frame
+/* The signed-in area (docs/decisions/frontend-rewrite.md §6.2): the frame
    with its navigation, the overview, the profile, the steps that show a
    secret once. The forms it shares with the sign-in: `forms.css`. */
 

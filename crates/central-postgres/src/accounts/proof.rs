@@ -9,8 +9,9 @@
 //! and not young.
 //!
 //! Every statement below names the session `s`. No other file reads the columns;
-//! a test here fails for one that does, and the table of `docs/device-sign-in.md`
-//! §"What still asks for the password" has a row for every use of [`fresh`].
+//! a test here fails for one that does, and the table of
+//! `docs/accounts/device-sign-in.md` §"What still asks for the password" has a
+//! row for every use of [`fresh`].
 
 /// When the password behind the session `s` was proven, never null. For a
 /// session of a device's: the first second of 1970, so in Unix seconds 0.
@@ -290,8 +291,8 @@ mod tests {
     }
 
     /// Every use of [`super::fresh`] in this crate, by file: each has its row in
-    /// `docs/device-sign-in.md` §"What still asks for the password" and is asked
-    /// with a device's session in `tests/support/accounts/devices.rs`.
+    /// `docs/accounts/device-sign-in.md` §"What still asks for the password" and
+    /// is asked with a device's session in `tests/support/accounts/devices.rs`.
     #[test]
     fn every_step_up_is_in_the_table() {
         let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");

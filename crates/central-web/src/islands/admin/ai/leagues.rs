@@ -1,4 +1,4 @@
-//! What holds for the AIs of the upper leagues (`docs/ai-players.md` §13), on
+//! What holds for the AIs of the upper leagues (`docs/play/ai-setup.md` §13), on
 //! the AI players' list: how many each league is to have and how hard they
 //! think, the language models they take, and each provider's ways and
 //! limits. Keys and sign-ins are never entered here: they stay beside the

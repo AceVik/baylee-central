@@ -1,5 +1,5 @@
 //! A language model's place in an upper league on its page
-//! (`docs/ai-players.md` §13): its league, its model and the rating it starts
+//! (`docs/play/ai-setup.md` §13): its league, its model and the rating it starts
 //! a season with; how the ways to its model stand; and the names it
 //! proposed, of which an administrator takes one.
 

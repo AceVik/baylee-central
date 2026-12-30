@@ -30,9 +30,9 @@ interface StoredOwnNote {
   "use strict";
   const root = document.documentElement;
   // A gateway's page sends the browser to `/authorize#gateway=…&challenge=…&state=…`
-  // to sign in (docs/web-accounts.md, "Signing in at a gateway from the browser"), and
+  // to sign in (docs/accounts/pairing.md, "Signing in at a gateway from the browser"), and
   // Baylee's own page to `/authorize-page?request=…#key=…&challenge=…&state=…`
-  // (docs/page-sign-in.md).
+  // (docs/accounts/page-sign-in.md).
   // The fragment leaves the address here, in the first script the page runs: before
   // anything else of the page is there that could read, log or pass on an address.
   // It is kept for this tab alone, unread, until the page's island (`authorize.rs`, `authorize_page.rs`)

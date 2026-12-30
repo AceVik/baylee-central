@@ -217,7 +217,7 @@ new-table-alt = The players lined up with their chosen decks before a game at Ba
 new-cosmetics-alt = Example designs: a sleeve and a playmat are chosen for a deck, and the table wears them
 # The line below the recording of sleeves and playmats: its designs are nobody's to earn.
 shot-sleeves-note = Example designs, made for this recording.
-# Paintings of Baylee's own on the start page and the guides (docs/assets-sunlight.md).
+# Paintings of Baylee's own on the start page and the guides (docs/website/assets-sunlight.md).
 art-sonnenhain-alt = Sonnenhain, a canal village with a crystal fountain in golden afternoon light: a painting from Baylee's Adventure world
 art-tower-alt = A dark stone tower under teal storm clouds, a lantern-lit shop at its door: the painting of Baylee's Tower
 # The start page's cards: what Baylee is, what is new, and where to ask (24.12.2026).

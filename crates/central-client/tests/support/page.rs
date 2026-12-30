@@ -1,5 +1,5 @@
 //! Signing in from Baylee's own page over the real listeners
-//! (`docs/page-sign-in.md`): the installed client's, the website's and the
+//! (`docs/accounts/page-sign-in.md`): the installed client's, the website's and the
 //! page's own, one service and PostgreSQL behind them. The website's half is
 //! made here as its page and its crypto Worker make it; the page's half is the
 //! SDK's. What each step gives, that everything ends where it should, and what
@@ -369,7 +369,8 @@ pub(crate) fn run() {
     over_the_listeners(scenarios);
 }
 
-/// Signing in with a device's own key, over the same three (`docs/device-sign-in.md`).
+/// Signing in with a device's own key, over the same three
+/// (`docs/accounts/device-sign-in.md`).
 pub(crate) fn devices() {
     over_the_listeners(devices::run);
 }

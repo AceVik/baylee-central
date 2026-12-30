@@ -1,4 +1,4 @@
-//! Report tokens (`docs/reports.md` §"Report tokens"): the credential an
+//! Report tokens (`docs/operations/report-tokens.md` §"Report tokens"): the credential an
 //! administrator makes for a script, a build machine or an agent that files,
 //! reads or triages bug and crash reports. It is no gateway's, no account's
 //! and no administrator's, and works on the report routes of the native

@@ -1,8 +1,9 @@
 //! Ranked games in the administration (Central's `docs/administration.md`
-//! §"Ranked games"): `/{lang}/account/admin/games` lists every finished
-//! ranked game begun in a period of at most 366 days, newest first, by
-//! format and by who sat at the table (`AdminRequest::Games`); one account's
-//! page lists its games ([`section`], `AdminRequest::AccountGames`).
+//! §"Ranked games (18 December 2026)"): `/{lang}/account/admin/games` lists
+//! every finished ranked game begun in a period of at most 366 days, newest
+//! first, by format and by who sat at the table (`AdminRequest::Games`); one
+//! account's page lists its games ([`section`],
+//! `AdminRequest::AccountGames`).
 //!
 //! A game names its players by their handle, linked to their page here, and
 //! an AI player by its badge; it says how the game ended for each, the Elo

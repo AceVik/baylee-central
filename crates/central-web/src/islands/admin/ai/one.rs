@@ -1,5 +1,5 @@
 //! `/{lang}/account/admin/ai/<id in hex>`: one AI player with everything an
-//! administrator sets of it (`docs/ai-players.md` §1, §11, §12): whether it is
+//! administrator sets of it (`docs/play/ai-players.md` §1, `docs/play/ai-setup.md` §11, §12): whether it is
 //! on, its mind, which stays, and the copy that takes everything else into a
 //! new AI; its ratings, its decks, for a language model the prompt and what it
 //! may change itself; and its label, limits and name. Everything is read

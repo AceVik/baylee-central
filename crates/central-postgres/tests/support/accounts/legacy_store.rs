@@ -1,4 +1,4 @@
-//! The legacy store (`docs/native-login.md` §"Legacy login") under the real
+//! The legacy store (`docs/accounts/native-login.md` §"Legacy login") under the real
 //! restricted roles: its role's contract and the runtime's, both ways; the
 //! import and each of its refusals; the lockout; the deadline and the sweep.
 use super::{AccountStore, Admit, ServerKeys, config, enroll, login};

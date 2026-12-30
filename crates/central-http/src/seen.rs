@@ -1,5 +1,5 @@
 //! What the browser listener sees of a request that asks for a registration
-//! challenge (`docs/registration-abuse.md` §"Hardened"): a few plain facts
+//! challenge (`docs/accounts/registration-abuse.md` §"Hardened"): a few plain facts
 //! for the identity service, which makes the challenge harder for a request
 //! that looks automated. The headers' texts stay here: none is passed on,
 //! kept or logged, and no fact ever refuses a request.

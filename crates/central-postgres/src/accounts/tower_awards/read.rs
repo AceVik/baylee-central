@@ -81,7 +81,7 @@ impl AccountStore {
 /// The session's own account, for reads of its own rows only. A vault the
 /// game client never restored does not stop them: an account that has only
 /// used the website reads its zero totals and empty history, and its
-/// download completes (`docs/tower-echoes.md`). Deliveries still need a
+/// download completes (`docs/play/tower-echoes.md`). Deliveries still need a
 /// restored account (`write.rs`). The awards (`profiles.rs`) are read for
 /// the same callers.
 pub(in crate::accounts) async fn caller(

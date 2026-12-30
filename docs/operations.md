@@ -1,29 +1,36 @@
 # Deployed operation
 
-Optional public MCP reads, browser-approved account reads and local operator telemetry are configured through the service's stdin document. See [Central MCP](mcp.md).
+[Documentation](README.md) › [Operations and development](operations/README.md)
 
-The offline campaign operator procedure is in [private Advent provisioning](advent-provisioning.md).
+**What this is.** The runbook for Central and the website. **For** operators.
+
+**In short.** Follow the [signed update procedure](#updates-from-signed-packages).
+Review each optional service before enabling it.
+
+Optional public MCP reads, browser-approved account reads and local operator telemetry are configured through the service's stdin document. See [Central MCP](website/mcp.md).
+
+The offline campaign operator procedure is in [private Advent provisioning](play/advent-provisioning.md).
 For reviewed 2026 Bughunter totals and their private catalog, follow the
-[Bughunter provisioning procedure](bughunter-provisioning.md).
+[Bughunter provisioning procedure](play/bughunter-provisioning.md).
 
 This runbook covers the deployed launcher and its database connector. It is an
-operator procedure, not a release approval: the gates in [status](status.md)
-still apply. Registration, sign-in, a password change and a reset with an
-administrator's code on `baylee.app` are served by the browser
-listener ([below](#the-browser-listener)) once it is configured. An account's
-e-mail address and a reset code by mail need the `mail` block
-([below](#mail)). Nothing here enables browser SSO for gateways. Sessions
-renew ([below](#sessions)).
+operator procedure, not a release approval: the gates in
+[the implementation plan](history/implementation-plan.md) still apply. Registration, sign-in, a password
+change and a reset with an administrator's code on `baylee.app` are served by
+the browser listener ([below](#the-browser-listener)) once it is configured.
+An account's e-mail address and a reset code by mail need the `mail` block
+([below](#mail)). Configure [browser sign-in at a gateway](#the-browsers-sign-in-at-a-gateway)
+separately. See also [session renewal](#sessions).
 
 The optional `tower_origin` setting enables identity access to the separate
 Baylee Tower authority. It accepts a distinct canonical HTTPS origin and is
-disabled when absent. [Tower access](tower-access.md) describes migration 30,
-runtime grants and the online introspection contract; it enables no game hosting
-or Tower economy inside Central.
+disabled when absent. [Tower access](play/tower-access.md) describes migration
+30, runtime grants and the online introspection contract; it enables no game
+hosting or Tower economy inside Central.
 
 ## Deck placement after edits
 
-Migration 000074 ships with its matching service under the [signed update procedure](#updates-from-signed-packages).
+Apply migration 000074 with its matching service under the [signed update procedure](#updates-from-signed-packages).
 Back up before applying it, stop the old writer and apply the normal
 grants. There is no global rerank. Confirm an existing list resumes its
 record, then preview edits at and beyond 75% on a dedicated test account.
@@ -35,7 +42,7 @@ restore. An older binary would lose track of inherited progress.
 ## The setup of AI players
 
 Migrations 000076 and 000077, the grants and their service bring the setup of
-AI players ([AI players](ai-players.md) §11, §12). They change no row: an AI
+AI players ([AI players](play/ai-setup.md) §11, §12). They change no row: an AI
 without a deck here plays its runner's files, and a runner from before keeps
 working. The runners follow once Baylee's pin names this revision. After a
 rollback of the service, the tables stay unused and every AI plays its runner's
@@ -52,18 +59,19 @@ update them with the service. Older ones, which ask for no setup, play on.
 ## The deck lift
 
 Migration 000075 and its service bring the deck rule of 22.12.2026
-([ranked play](ranked.md#what-a-deck-counts-and-where-it-starts)). It applies
-from the first match that settles under the new service. Apply the migration,
-then the grants (the runtime writes one more table and reads another), then switch the
-service. The service before it still starts on the new schema and grants, so the
-way back stays open. It settles by the earlier rule and leaves the deductions
-that decks still owe as they stand. Between migration 000079 and the start of
-the new service no match is settled (the installer stops the old one first),
-and after a rollback the lift below is not run: it replays every match since
-that migration by the new rule.
+([ranked play](gateways/ranked.md#what-a-deck-counts-and-where-it-starts)). It
+applies from the first match that settles under the new service. Apply the
+migration, then the grants (the runtime writes one more table and reads
+another), then switch the service. The service before it still starts on the new
+schema and grants, so the way back stays open. It settles by the earlier rule
+and leaves the deductions that decks still owe as they stand. Between migration
+000079 and the start of the new service no match is settled (the installer stops
+the old one first), and after a rollback the lift below is not run: it replays
+every match since that migration by the new rule.
 
 The decks that began at 150 are lifted afterwards, by hand and once
-([what it does](ranked.md#the-lift-of-the-decks-that-began-at-150)):
+([what it
+does](gateways/ranked.md#the-lift-of-the-decks-that-began-at-150)):
 
 1. Back up. Run `central-service --lift-decks-stdin` with the migration
    document. Without more it is a dry run. It prints, by format: how many decks
@@ -91,16 +99,17 @@ changes need only a signed catalog update and private provisioning.
 
 1. Review the final files offline. Hash each complete WebP independently,
    including its poster and any embedded animation. For a dual-codec
-   [operator pack](bughunter-provisioning.md#private-catalog), hash the two
-   reconstructed files separately. The combined pack digest cannot authorize
-   either download. Never approve a digest solely because Central reports it.
-2. Follow `docs/dev/media.md` in the current Baylee client checkout
+   [operator pack](play/bughunter-provisioning.md#private-catalog), hash the
+   two reconstructed files separately. The combined pack digest cannot
+   authorize either download. Never approve a digest solely because Central
+   reports it.
+2. Follow `baylee:docs/dev/media.md` in the current Baylee client checkout
    ([initial runbook](https://github.com/AceVik/baylee/blob/60f0c0d3f4b9978c7c7b3bbf2945f15e985c90f6/docs/dev/media.md)).
    Add only the reviewed file digests to `media/approved.sha256`, increase
    `media/revision` and verify the published signed catalog. The media signing
    key stays outside Central.
-3. Use the [Advent and Ranked](advent-provisioning.md) or
-   [Bughunter](bughunter-provisioning.md) procedure. Stop on any digest
+3. Use the [Advent and Ranked](play/advent-provisioning.md) or
+   [Bughunter](play/bughunter-provisioning.md) procedure. Stop on any digest
    mismatch. Confirm access with an entitled client and denial without rights.
 
 ## Assistant card catalog
@@ -177,7 +186,8 @@ build older than it ends `--modes` with its usage and status 1.
 - `--generate-token-key` writes one new signing key, `{"seed": [...], "public": [...]}`, for a
   [rotation](#rotating-the-signing-key), and refuses a terminal the same way.
 - `--dev` and `--dev-accounts-stdin` are the local development modes described
-  in [dev mode](dev-mode.md) and [native login](native-login.md).
+  in [dev mode](operations/dev-mode.md) and [native
+  login](accounts/native-login.md).
 
 `listen` is a numeric loopback socket address. The listener speaks plain HTTP
 on loopback only; a TLS reverse proxy terminates `https://central.baylee.app`
@@ -274,8 +284,8 @@ counts in the runners' own budget instead: 16 an AI account, 32 for all
 runners together (half of the 64, so the other half stays with people), 32
 such dials a minute an AI account and 64 for all runners (past them the
 address pays the dial), and one relay a seat, a newer one closing the older
-([AI players](ai-players.md), "More AI seats at once"). Until its credential
-is read, a runner's relay counts
+([AI players](history/ai-seats.md), "More AI seats at once (28
+November 2026)"). Until its credential is read, a runner's relay counts
 against its address like anyone's: a runner that dials all its seats at once
 can fill its address's 32 places for that moment.
 
@@ -298,13 +308,13 @@ fragmented messages. The relay closes a connection after twelve hours.
 ### The push socket
 
 `GET /v1/ws` on the account listener is a WebSocket for signed-in Baylee
-clients ([push socket](push-socket.md)). Caddy's `reverse_proxy` passes a
-WebSocket upgrade on as it is, with no directive of its own; that the
-deployed Caddy does so for this route has not been tried here, and is the
-operator's check after the first deploy that serves it (a signed-in client
-shows its friends online, or `curl` against the public name with the
-handshake's headers and a bearer is answered `101`). Nothing about it is
-logged.
+clients ([push socket](website/push-socket.md)). Caddy's `reverse_proxy`
+passes a WebSocket upgrade on as it is, with no directive of its own; that
+the deployed Caddy does so for this route has not been tried here, and is
+the operator's check after the first deploy that serves it (a signed-in
+client shows its friends online, or `curl` against the public name with
+the handshake's headers and a bearer is answered `101`). Nothing about it
+is logged.
 
 - **File descriptors.** Each socket is a connection of its own besides the
   listener's 128, up to 512 at once, and a game relay holds one more, to its
@@ -447,10 +457,10 @@ over IPv6 or UDP, and not run beside Docker's and the host's own rules.
 ### Sign-in guesses and address budgets
 
 Since 11.11.2026 Central counts guesses at passwords and gives each client
-address a budget ([native login](native-login.md) §"Guessing a password
-online" has the numbers and the reasons). All of it is in memory: nothing
-is written to the database or a log, and a restart forgets every count and
-every "own place".
+address a budget ([native login](accounts/sign-in-limits.md) §"Guessing a
+password online" has the numbers and the reasons). All of it is in memory:
+nothing is written to the database or a log, and a restart forgets every
+count and every "own place".
 
 **What an operator sees.** Central logs none of this. A refusal is a 429
 with the route's fixed text; the proxy's access log, if one is kept, shows
@@ -491,7 +501,8 @@ or the day ends, counted from the first guess of that window.
   answer vouches for it. Very many clients at once fill that second, and
   so does a flood of made-up bearers from seven addresses or more. The
   client asks again within a second; sessions already answered are not
-  held up ([native login](native-login.md#a-bearer-nobody-issued)).
+  held up ([native
+  login](accounts/sign-in-limits.md#a-bearer-nobody-issued)).
 - *Someone changed or reset a password and is refused elsewhere.* Another
   password ends the account's own places but the one it was set from. If
   the account's count is spent by guessing, the other devices are refused
@@ -585,24 +596,23 @@ deploy; none is in `central.json`.
 
 `browser.listen` in `central.json` (`{"browser": {"listen": "127.0.0.1:28791"}}`)
 starts a second listener in the same process, for the website's registration
-and sign-in ([web accounts](web-accounts.md)). It must be a numeric loopback
-address and differ from `listen`; both are bound before the database is
-reached. One signal stops both, and either one stopping stops the other.
+and sign-in ([web accounts](accounts/web-accounts.md)). It must be a numeric
+loopback address and differ from `listen`; both are bound before the
+database is reached. One signal stops both, and either one stopping stops
+the other.
 
-It serves one route, `POST /api/v1`, with the operations of
+The account route `POST /api/v1` uses the operations of
 `central_identity::browser_operation`, and answers 403 (`request not
 permitted`) to anything that is not the site's own page: a `Host` other than
 exactly `baylee.app`, an `Origin` other than exactly `https://baylee.app`,
 `Sec-Fetch-Site` other than `same-origin`, a content type other than
 `application/json`, no `X-Baylee-Central: 1`, any `Authorization`, a peer that
 is not loopback, or an operation outside the list. No CORS header is ever sent.
-Bodies are at most 64 KiB. Errors keep the native route's statuses and fixed
-text. The browser session is the cookie `__Host-central` (`Secure`, `HttpOnly`,
-`SameSite=Strict`, `Path=/`, `Max-Age=43200`, the session's 12-hour cap),
-never in a body; signing out
-clears it. Sign-in and session status answer there with the account's
-canonical username (`BrowserSession`, `BrowserStatus`). The site is fixed to
-`baylee.app` in this mode; only the development launcher takes another.
+Access and refresh credentials travel in separate [session cookies](accounts/browser.md#session-cookies).
+Signing out clears both. Browser sign-in and status return the account’s
+canonical username. This mode fixes the site to `baylee.app`. The
+development launcher accepts a loopback origin. The [browser router](../crates/central-http/src/browser.rs)
+also handles report parts, pictures and the socket on separate paths.
 
 Per-address budgets read the last `X-Forwarded-For` hop, which Caddy sets to
 the client it saw: 5 registrations an hour, 30 discoveries and 30 sign-in starts
@@ -627,7 +637,7 @@ to it instead of answering 404, with the `Host` unchanged (Caddy's default for
 a plain-HTTP upstream):
 
 ```caddyfile
-	# Profile and group picture uploads (docs/profile-pictures.md): the route's
+	# Profile and group picture uploads (docs/accounts/profile-pictures.md): the route's
 	# own bound, 8 MiB and its frame; the longer path is tried first.
 	@picture_upload path /api/v1/picture /api/v1/groups/*/picture
 	handle @picture_upload {
@@ -636,7 +646,7 @@ a plain-HTTP upstream):
 		}
 		reverse_proxy 127.0.0.1:28791
 	}
-	# Central's browser listener (docs/web-accounts.md).
+	# Central's browser listener (docs/accounts/web-accounts.md).
 	handle /api/* {
 		request_body {
 			max_size 64KiB
@@ -703,15 +713,15 @@ store's startup check names every table and privilege it needs. Upgrading a
 running service across such a migration: stop it, migrate, grant, start it;
 started before the grant, it refuses to run (the check fails closed).
 
-The terms tables (`docs/terms.md`) get `SELECT, INSERT` only: published
-gateway versions and acceptances are immutable records, and an account's
-acceptances go with the account by cascade.
+The terms tables (`docs/accounts/terms.md`) get `SELECT, INSERT` only:
+published gateway versions and acceptances are immutable records, and an
+account's acceptances go with the account by cascade.
 
 ## Registration
 
 Registration on `baylee.app` is open (owner, 10 and 11.11.2026; [registration
-abuse](registration-abuse.md)): no key, but Central's own proof of work,
-harder while registrations flood in, and the per-address budgets of the
+abuse](accounts/registration-abuse.md)): no key, but Central's own proof of
+work, harder while registrations flood in, and the per-address budgets of the
 browser listener (`Register` 5 an hour and 10 a day). The closed beta's keys
 and `--issue-beta-keys-stdin` are gone; migration 000023 drops their table
 and an unfinished registration's link to a key, nothing else.
@@ -739,7 +749,7 @@ affected; the message it shows is `register-closed`). Three things to know:
   site (since 12.11.2026; it no longer touches the static build of `web/`,
   which is gone from the repository). What `baylee.app` serves is still
   Caddy's to say: until Caddy passes the site to `central-web`
-  (§"The server-rendered website"), production keeps the **frozen** static
+  (§"The server-rendered website (`central-web`)"), production keeps the **frozen** static
   build, whose register page sends a key that no Central since migration
   000023 takes. So the first run of the hook (or the manual switch) after
   this release should be followed at once by the Caddy switch, or preceded
@@ -761,9 +771,10 @@ affected; the message it shows is `register-closed`). Three things to know:
 the service's four workers, the ones sign-in uses, and 16 MiB while it
 runs: 64 MiB for all four at the most, a few milliseconds of one core for a
 wrong answer and eight times that for a right one
-([registration abuse](registration-abuse.md) §"A proof that costs memory"
-has the measurements and what one address can make Central compute). With
-no worker free the page is told to wait and sends its solution again.
+([registration abuse](accounts/registration-abuse.md) §"A proof that costs
+memory" has the measurements and what one address can make Central
+compute). With no worker free the page is told to wait and sends its
+solution again.
 
 ## Administration
 
@@ -789,7 +800,7 @@ repository and of shell history: the file holds it.
 The audit keeps administrators' and the operator's actions for three years;
 a daily timer deletes older events, the digests of expired reset codes,
 expired pairings, e-mail addresses whose confirmation code has ended and
-ranked queue tickets closed for a day ([ranked](ranked.md#publication-and-storage)),
+ranked queue tickets closed for a day ([ranked](gateways/ranked.md#publication-and-storage)),
 and clears who changed an AI player's setup that long ago,
 with the migration document
 (`/etc/baylee-central/migrate.json`), under the same `systemd-run` user as
@@ -820,7 +831,7 @@ WantedBy=timers.target
 The runtime role may grant and remove administrator roles and append audit
 events, never rewrite or delete one (`ops/grants.sql`, checked at startup).
 What a taken-over service gains by that is in [administration](administration.md)
-and the [threat model](threat-model.md).
+and the [threat model](security/threat-model.md).
 
 The same sweep counts the people active for the administration's statistics
 (migration 000069, [administration](administration.md#statistics-18-december-2026)):
@@ -936,7 +947,8 @@ deletes months before the last 25 and prints how many counts it deleted.
 ## Ranked deck titles and records
 
 The two players of a ranked match can see each other's deck title and that
-deck's ranked record ([ranked](ranked.md#a-deck-at-the-table), 19.12.2026).
+deck's ranked record
+([ranked](gateways/ranked.md#a-deck-at-the-table), 19.12.2026).
 
 **Off by default; on only after the privacy notice.** The notices up to
 18.12.2026 say that Central never keeps a deck name, and name the display name
@@ -998,8 +1010,10 @@ not before.
 
 ## The browser's sign-in at a gateway
 
+For the request, referrer and browser checks see [gateway consent](accounts/pairing.md#which-request-the-gateway-consent-page-accepts).
+
 A person can sign in at a gateway from the browser, on `https://baylee.app/authorize`
-([web accounts](web-accounts.md#signing-in-at-a-gateway-from-the-browser)). **It is off
+([web accounts](accounts/pairing.md#signing-in-at-a-gateway-from-the-browser)). **It is off
 until the service document (`central.json`) turns it on:**
 
 ```json
@@ -1041,12 +1055,11 @@ the website's alone, its pages would lead people to a sign-in that is not availa
 6. Set `"browser": true` in `/etc/baylee-app/web.json` and restart the website
    (`systemctl restart baylee-app-web`): its pages offer the browser now.
 
-**`"web_play_referrer": true`** beside `web_play`, for an official gateway of 0.5.5 or
-later: its page names itself to the website, which then asks only for a browser that comes
-from there. Absent or `false`, it need not; any other value stops the service. The start
-says which it is. Set it once that gateway serves the release, and take it out before the
-gateway goes back to an earlier one and before an older binary of Central runs. Of a
-registered gateway Central knows it from the version in its heartbeat.
+**`"web_play_referrer": true`** requires the official gateway’s origin as
+referrer. Set it beside `web_play` once the gateway serves a compatible
+page (0.5.5 or later). Remove it before reverting the gateway or Central
+to an earlier build. It defaults to false. Startup reports the setting and
+rejects non-Boolean values. Registered gateways use their heartbeat version.
 
 The official gateway is a target only with its registry row, approved and enabled
 ([above](#the-official-gateway)); a registered one once an administrator approved it.
@@ -1071,7 +1084,7 @@ its document: a release from before it refuses a document with a field it does n
 The installer's way back starts such a binary if the release that brings the setting
 does not come up, so set it after that deploy, not before. An older service refuses the
 renewals as well, so what is said above about turning `web_play` off holds for it. The
-migration can stay ([PostgreSQL](postgresql.md#a-browsers-sign-in-at-a-gateway-migration-000072)).
+migration can stay ([PostgreSQL](operations/migrations.md#a-browsers-sign-in-at-a-gateway-migration-000072)).
 
 The daily sweep deletes the play sessions that ran out and prints how many. Nothing of
 this sign-in is logged: no code, no `sid`, no origin a page was asked for.
@@ -1079,7 +1092,7 @@ this sign-in is logged: no code, no `sid`, no origin a page was asked for.
 ## Baylee's own page
 
 The whole client also runs as a web page at `https://play.baylee.app`, which can sign in
-like an installed client ([the page's sign-in](page-sign-in.md)). **It is off until the
+like an installed client ([the page's sign-in](accounts/page-sign-in.md)). **It is off until the
 service document (`central.json`) names its listener and its origin:**
 
 ```json
@@ -1095,7 +1108,8 @@ with another, so that no file can hand accounts to another site. The start says 
 **Turning it on**, in this order:
 
 1. Publish the privacy notice that says what the page keeps in the browser
-   ([what it gains](web-accounts.md)); the owner approves that text first.
+   ([what it gains](accounts/web-accounts.md)); the owner approves that text
+   first.
 2. Deploy as usual: migration 000084, `ops/grants.sql`, the service and the website.
    The setting is not in the document yet, and the website's `/authorize-page` says that
    the sign-in is not available yet.
@@ -1139,35 +1153,32 @@ older service reads the table of sessions and does not know the kind `page`.
 
 ## A device's key
 
-A person's device can sign in with a key of its own ([the contract](device-sign-in.md)).
-There is nothing to configure: the requests are served as soon as the release runs, and a
-client that does not know them never sends them.
+[Device sign-in](accounts/device-sign-in.md) has no configuration switch.
+The native requests are available whenever a service that supports them runs.
 
-1. Publish the privacy notice that names it ([what it gains](web-accounts.md)); the owner
-   approves that text first. Until then no client that offers it is released.
-2. Deploy as usual: migration 000087, `ops/grants.sql`, the service and the website.
-3. Add `central_identity.sign_in_devices` to the tables whose rows `baylee-backup` leaves
-   out (`skip_data` of its configuration), beside `sessions`. With them in a backup, a
-   restore would bring back a device its owner had removed since. Without them every device
-   asks for the password once after a restore.
+1. Obtain approval for the [privacy wording](accounts/device-sign-in.md#what-central-keeps)
+   and publish it before offering the flow.
+2. Apply [migration 000087](operations/migrations.md#device-sign-in-migration-000087)
+   and `ops/grants.sql` with the service and website.
+3. Put `central_identity.sign_in_devices` beside `sessions` in the backup
+   tool’s `skip_data`. A restore must leave removed devices revoked.
+   Sign in with a password and enroll again after a restore.
 
-**Going back** to a release without migration 000087 needs no step for what asks for the
-password: it finds the proof of a device's session in 1970, so such a session proves nothing
-there either. That release cannot renew it, and it ends within its thirty minutes. A client keeps its record there and asks for the
-password; the device signs in again with the next release that knows it.
-While that release serves, no page lists the devices, and an administrator's sign-out of an
-account ends its sessions and leaves its devices. A device that must not sign in again with
-the next release is removed by a new password or a reset, or by deleting the account's rows
-as below. In those thirty minutes the older release lets a device's session change the e-mail
-address that waits or is confirmed, as it lets every session. Once it serves, this ends
-those sessions at once, and it makes no new ones:
+**Rollback.** A service from before 000087 cannot renew a device session.
+Its password freshness check sees the Unix epoch, but its email controls
+and administrator sign-out predate device permissions. End device
+sessions as the migrator when rolling back, before serving requests.
+Otherwise their remaining lifetime can reach 30 minutes.
 
 ```sql
 DELETE FROM central_identity.sessions WHERE device IS NOT NULL;
 ```
 
-**To end all of them at once** (as the migrator), for instance after the server's secrets
-were replaced, which the sealed halves do not survive:
+The previous website cannot list devices. The client keeps its record
+and asks for the password. When service support returns the record can
+work again unless the password changed, the account was reset or the
+device was removed. To revoke every device, including after replacing
+the service secrets that protect the sealed halves, run as the migrator:
 
 ```sql
 DELETE FROM central_identity.sign_in_devices;
@@ -1175,13 +1186,13 @@ DELETE FROM central_identity.sign_in_devices;
 
 ## AI players
 
-AI players ([AI players](ai-players.md)) are accounts with no password that
-fill a lonely person's ranked search and play each other in the carousel.
-An administrator manages them on the website (`/account/admin/ai`); the
-operator, who signs in to the website as no administrator, uses one command
-under the migrator login instead. Both take the same code, the same checks
-and write the same audit events; the operator's name the operator as their
-actor.
+AI players ([AI players](play/ai-players.md)) are accounts with no password
+that fill a lonely person's ranked search and play each other in the
+carousel. An administrator manages them on the website
+(`/account/admin/ai`); the operator, who signs in to the website as no
+administrator, uses one command under the migrator login instead. Both take
+the same code, the same checks and write the same audit events; the
+operator's name the operator as their actor.
 
 ```sh
 central-service --ai-players-stdin < ai-players.json > runner-token.txt
@@ -1212,7 +1223,7 @@ transaction, whole or not at all:
   `changed` when the label, `max_games` or `daily_games` differ; nothing is
   made twice. Anything else is ambiguous and refuses the whole plan: a tag a
   person or another AI holds, the name under another tag, another kind or
-  profile (a mind is fixed, [AI players](ai-players.md) §1). `daily_games`
+  profile (a mind is fixed, [AI players](play/ai-players.md) §1). `daily_games`
   is optional: left out, Central sets no limit. `house:seer` is refused.
 - **`settings`.** The settings for every AI; those left out stay. Calibration
   is `fill_in` false with high `carousel_games` and `carousel_daily`
@@ -1221,13 +1232,13 @@ transaction, whole or not at all:
   What the runner machine carries bounds them first: on the laptop the Baylee AI
   takes about 3.4 GB and 1.2 GB a seat, so the house AIs' `max_games`
   together stay at 12 or less, and seats past that are language models'
-  ([AI players](ai-players.md), "More AI seats at once"). Each AI seat that
-  fill-in gives a person also holds that person's relay among the people's
-  32: past 16 such seats, people meeting people find fewer relays, so
-  spend seats above 16 in the carousel (`fill_in` false when people play
-  each other a lot).
+  ([AI players](history/ai-seats.md), "More AI seats at once (28
+  November 2026)"). Each AI seat that fill-in gives a person also holds that
+  person's relay among the people's 32: past 16 such seats, people meeting
+  people find fewer relays, so spend seats above 16 in the carousel (`fill_in`
+  false when people play each other a lot).
 - **`league_decks`.** Decks the AIs of an upper league are dealt from
-  ([AI players](ai-players.md) §13), each
+  ([AI players](play/ai-setup.md) §13), each
   `{"league": "platinum", "format": "standard", "name": "…", "cards": "4 …\n…", "reserve": "2 …"}`:
   two pasted lists, the reserve empty for none. One of the same league, format
   and name is replaced; decks an AI was dealt already stay as they are. The
@@ -1301,8 +1312,8 @@ text.
   id in `revoke` (or the website's Revoke). Every session the token minted
   ends in the same transaction and every seat it held is revoked at its
   host. A thief with the token could play the AI players it lists, against
-  people, until then; nothing else ([AI players](ai-players.md) §2, "What a
-  thief gains").
+  people, until then; nothing else ([AI players](play/ai-players.md) §2,
+  "What a thief gains").
 - **Watching.** The listing's last use moves at every exchange; the AI
   page shows each player's last runner sign-in. A runner should alert when
   its token is refused.
@@ -1321,22 +1332,22 @@ text.
   wait until the AIs' live matches are down to that.
 - **The carousel's search window** (migration 000058, 29.11.2026). The
   carousel pairs two AIs only in the queue's Elo window, which widens with
-  the asking AI's wait ([AI players](ai-players.md) §7). The migration adds
-  `ai_searches` and two indexes on `ranked_matches`; `ops/grants.sql` grants
-  the runtime `SELECT, INSERT` and `UPDATE (since, asked_at)` on the table,
-  which the startup check requires, so grant before the new binary starts,
-  as the installer does. Nothing needs a setting. A binary from before it
-  ignores the table and pairs AIs by the nearest free partner again, at any
-  gap; falling back to one needs no step. While the field is small, a
-  runner asks for some minutes before a far partner is taken: the house
-  levels, which never ask, have always just begun, so a gap above 350 waits
-  until the asking AI has searched two minutes.
+  the asking AI's wait ([AI players](play/ai-matches.md) §7). The migration
+  adds `ai_searches` and two indexes on `ranked_matches`; `ops/grants.sql`
+  grants the runtime `SELECT, INSERT` and `UPDATE (since, asked_at)` on the
+  table, which the startup check requires, so grant before the new binary
+  starts, as the installer does. Nothing needs a setting. A binary from
+  before it ignores the table and pairs AIs by the nearest free partner
+  again, at any gap; falling back to one needs no step. While the field is
+  small, a runner asks for some minutes before a far partner is taken: the
+  house levels, which never ask, have always just begun, so a gap above 350
+  waits until the asking AI has searched two minutes.
 
 ## The assistant
 
-*2.12.2026.* The assistant ([the assistant](assistant.md)) is set on the
-website, not in the service's configuration: an administrator chooses the
-provider, enters its key and sets the tiers and budgets on
+*2.12.2026.* The assistant ([the assistant](website/assistant.md)) is set
+on the website, not in the service's configuration: an administrator
+chooses the provider, enters its key and sets the tiers and budgets on
 `/account/admin/assistant` ([administration](administration.md#the-assistant-2-december-2026)).
 It is off until then. What stays the operator's:
 
@@ -1348,22 +1359,22 @@ It is off until then. What stays the operator's:
   step.
 - **Local model servers** (migration 000060, 4.12.2026). The base URL may
   be `http://` to this host or a network it reaches privately, with a port
-  ([the assistant](assistant.md) §8, "Local model servers"): LM Studio or a
-  llama.cpp server here, or a model host across a VPN; and the key is
-  optional, so such a server is asked without one. The migration widens the
-  base URL's CHECK to `http://` and drops the rule that the row is never on
-  without a key; it changes no row and no grant. A binary from before it
-  offers nothing with a local URL or without a key, so fall back only after
-  saving an `https://` provider with its key. Such a server listens where
-  Central can reach it, loopback for one on this host; nothing in the
-  firewall opens for it.
+  ([the assistant](website/assistant-settings.md) §8, "Local model
+  servers"): LM Studio or a llama.cpp server here, or a model host across a
+  VPN; and the key is optional, so such a server is asked without one. The
+  migration widens the base URL's CHECK to `http://` and drops the rule
+  that the row is never on without a key; it changes no row and no grant. A
+  binary from before it offers nothing with a local URL or without a key,
+  so fall back only after saving an `https://` provider with its key. Such
+  a server listens where Central can reach it, loopback for one on this
+  host; nothing in the firewall opens for it.
 - **The key is sealed under the OPAQUE setup** ([the crypto
-  protocol](crypto-protocol.md#sealed-settings)). A dump alone does not
-  hold it; the backup set, which holds the configuration beside the dump,
-  does, as it already holds what permits offline password guessing
-  ([secrets](#secrets)). The provider's key is a bill as well as a secret:
-  its budget at the provider is the limit of money ([the
-  assistant](assistant.md) §5).
+  protocol](security/crypto-protocol.md#sealed-settings)). A dump alone
+  does not hold it; the backup set, which holds the configuration beside
+  the dump, does, as it already holds what permits offline password
+  guessing ([secrets](#secrets)). The provider's key is a bill as well as a
+  secret: its budget at the provider is the limit of money ([the
+  assistant](website/assistant-settings.md) §5).
 - **After a restore onto another installation** (other secrets), the
   stored key does not open: the page says so, the assistant offers nothing,
   and an administrator enters the key again. Nothing else needs a step.
@@ -1396,8 +1407,8 @@ It is off until then. What stays the operator's:
 ## Deleting and exporting accounts
 
 A person deletes and exports their own account ([account
-deletion](account-deletion.md)); nothing is deployed for it, no migration and
-no grant. What stays the operator's:
+deletion](accounts/account-deletion.md)); nothing is deployed for it, no
+migration and no grant. What stays the operator's:
 
 - **An administrator who wants to leave:** another administrator removes the
   role first; the last one is replaced by an appointment (above) first.
@@ -1447,23 +1458,24 @@ that each stream's lowest number is its last plus one. A gateway that had
 read any number then finds, at its next catch-up (within 30 seconds), that it
 missed something it cannot learn, ends every Central session it holds, and
 goes on from there; its players present fresh tokens, which Central gives
-only to live sessions ([gateway registry](gateway-registry.md#revocations)).
-No gateway needs a restart. Streams are made for the official gateway and
-for every registered gateway that had none, since a gateway may have read
-numbers the backup never saw. It also makes the next start forget the
-administrators' [Telegram](telegram.md) links, since one given up after the
-backup would be back. 2^40 revocations at one gateway in the twelve
-months a backup is kept would be 35,000 a second; a stream that would pass
-2^53 - 1 refuses the whole step (8,191 restores from 0). Central's own
-sessions stay: a backup holds none (`baylee-backup` leaves `sessions`, the
-`sid`s and the revocations out), and ending them would make a mistaken run
-cost everyone their password instead of a fresh token. It prints
-`{"streams": N}` on standard output and ends with 0, or a line on standard
-error and 1. Run again, it moves every stream once more, which costs the
-gateways' players a fresh token and nothing else.
+only to live sessions ([gateway
+registry](gateways/gateway-registry.md#revocations)). No gateway needs a
+restart. Streams are made for the official gateway and for every registered
+gateway that had none, since a gateway may have read numbers the backup never
+saw. The restore step also clears the stored bot ID. The next start with a
+bot clears [Telegram](operations/telegram.md) links, codes and queued notices
+so that a restored link cannot resume delivery after unlinking. 2^40 revocations at one gateway in the twelve months a backup
+is kept would be 35,000 a second; a stream that would pass 2^53 - 1 refuses
+the whole step (8,191 restores from 0). Central's own sessions stay: a backup
+holds none (`baylee-backup` leaves `sessions`, the `sid`s and the revocations
+out), and ending them would make a mistaken run cost everyone their password
+instead of a fresh token. It prints `{"streams": N}` on standard output and
+ends with 0, or a line on standard error and 1. Run again, it moves every
+stream once more, which costs the gateways' players a fresh token and nothing
+else.
 
 **`--erase-accounts-stdin`** takes the migration document with the ids to
-erase ([account deletion](account-deletion.md#the-operators-erasure-26112026)):
+erase ([account deletion](accounts/account-deletion.md#the-operators-erasure)):
 
 ```json
 {"database": {"host": "…", "port": 5432, "name": "baylee_central", "user": "central_migrator",
@@ -1498,8 +1510,8 @@ operator does again by hand; `baylee-backup`'s report lists it.
 Since 30.10.2026 Central's administrators approve, disable and enable
 gateways on the website (`/{lang}/account/admin/gateways` since 12.11.2026; the
 old build's `/admin/gateways` before), and owners mint and revoke their
-gateways' tokens there ([gateway registry](gateway-registry.md) §"Gateway
-tokens"). The installer applies `ops/grants.sql` after the migration,
+gateways' tokens there ([gateway registry](gateways/gateway-registry.md)
+§"Gateway tokens"). The installer applies `ops/grants.sql` after the migration,
 which gives the runtime `INSERT (gateway_id, enabled)` and
 `UPDATE (enabled, ranked_verified)` on
 `gateway_approvals` and its rights on `gateway_tokens`; a binary from before
@@ -1531,11 +1543,11 @@ and withdraw ranked hosting before issuing a replacement.
 
 Roll out the Central migrations and runtime grants, then deploy compatible gateway and engine builds under at least two independently registered gateway owners. Both gateways must hold current ranked verification and advertise available capacity with the same compatibility digest. Two installations registered to one owner cannot form an independent pair. The native client displays the assigned operators and asks both players to approve private disclosure. Upgrading only one operator permits single-host play when the initial allocator finds no independent compatible pair.
 
-During an outage, keep the remaining gateway online and advertise capacity on a compatible verified replacement. Each role holds a 45-second lease. An expired primary can be replaced by a standby that has certified the last committed position. A new generation fences prior host messages and revokes the old game admission. A newly assigned operator waits for both players' approval of that origin and the current terms before receiving the journal. During recovery the affected players see the paused table. The five-minute recovery window bounds the wait for an independent verifier. When none is there, the match goes on with the remaining host 75 seconds after the lost one was last heard ([ranked](ranked.md#when-one-host-stays-away)), and takes a host that both players have approved back as the second. A disagreement is quarantined. Its recovery deadline releases the table without Elo. Host verification can be withdrawn through the same administrator control at any time.
+During an outage, keep the remaining gateway online and advertise capacity on a compatible verified replacement. Each role holds a 45-second lease. An expired primary can be replaced by a standby that has certified the last committed position. A new generation fences prior host messages and revokes the old game admission. A newly assigned operator waits for both players' approval of that origin and the current terms before receiving the journal. During recovery the affected players see the paused table. The five-minute recovery window bounds the wait for an independent verifier. When none is there, the match goes on with the remaining host 75 seconds after the lost one was last heard ([ranked](gateways/ranked.md#when-one-host-stays-away)), and takes a host that both players have approved back as the second. A disagreement is quarantined. Its recovery deadline releases the table without Elo. Host verification can be withdrawn through the same administrator control at any time.
 
-To update a host, install the new version and start it again. Running matches with a game are kept when it is back within 45 seconds, and matches on a single host within five minutes, provided that the gateway still runs their engine beside the new one ([ranked](ranked.md#a-host-that-comes-back-updated)). Do not restart both hosts of a pair at the same moment. A match that goes on with one host has only that host: restart it when the match is over, or be back within its five minutes. Deploy Central before gateways that count on this.
+To update a host, install the new version and start it again. Running matches with a game are kept when it is back within 45 seconds, and matches on a single host within five minutes, provided that the gateway still runs their engine beside the new one ([ranked](gateways/ranked.md#a-host-that-comes-back-updated)). Do not restart both hosts of a pair at the same moment. A match that goes on with one host has only that host: restart it when the match is over, or be back within its five minutes. Deploy Central before gateways that count on this.
 
-For triage, read the match identifier, generation, phase, certified position and number of receipts through restricted operational access. A row in `ranked_alone` says that the match was on one host, on which, and from and to which position; without a `until_position` it was so to the end, or still is. A row in `ranked_stops` names a host for which the match had to stop, with its generation and position; three rows of one host end its part in that match, not counting those with `shared`, where both hosts stopped at once, after the match has moved on. `cause` is `gone`, `late`, `unapproved` or `disagreed`; the last ends the part of a player's own host at once and names in `against_id` Central's own gateway, which it contradicted. If that happens often and with different players, or if one host is often in a dispute, that gateway or host may be the one that is wrong. A settled 1v1 match has two seat receipts. A technical void has zero. Use these metadata in incident reports. Private openings, deck pools, journal bodies, credentials and host evidence belong only on the restricted authority or approved executors. Successful games permit a two-minute post-finish replay window. A bounded maintenance pass then erases the authority's private replay bodies and opening. Voids become eligible for cleanup immediately. See [replication assurance](ranked-replication-assurance.md).
+For triage, read the match identifier, generation, phase, certified position and number of receipts through restricted operational access. A row in `ranked_alone` says that the match was on one host, on which, and from and to which position; without a `until_position` it was so to the end, or still is. A row in `ranked_stops` names a host for which the match had to stop, with its generation and position; three rows of one host end its part in that match, not counting those with `shared`, where both hosts stopped at once, after the match has moved on. `cause` is `gone`, `late`, `unapproved` or `disagreed`; the last ends the part of a player's own host at once and names in `against_id` Central's own gateway, which it contradicted. If that happens often and with different players, or if one host is often in a dispute, that gateway or host may be the one that is wrong. A settled 1v1 match has two seat receipts. A technical void has zero. Use these metadata in incident reports. Private openings, deck pools, journal bodies, credentials and host evidence belong only on the restricted authority or approved executors. Successful games permit a two-minute post-finish replay window. A bounded maintenance pass then erases the authority's private replay bodies and opening. Voids become eligible for cleanup immediately. See [replication assurance](gateways/ranked-replication-assurance.md).
 
 ### An origin's host may not end in a dot (12.11.2026)
 
@@ -1557,15 +1569,15 @@ SELECT id, origin FROM central_identity.gateways
 Since 11.11.2026 a gateway may send its heartbeat as a `GatewayPulse` with
 four counts (players, of those the players in a game, tables, games), and
 anyone may read them and the number of accounts with `PublicFigures` ([gateway
-registry](gateway-registry.md#activity-and-the-public-figures)). For the
-operator:
+registry](gateways/gateway-registry.md#activity-and-the-public-figures)). For
+the operator:
 
 - **Deploying it** is the usual order: stop, migrate, start. The migration
   adds five nullable columns to `gateways` and needs no new grant
   (`ops/grants.sql` is unchanged). The fourth count's column
   (`activity_playing`) is part of 000025 itself: a test database that ran
   the migration before that column was written into it is made anew
-  ([PostgreSQL](postgresql.md#gateway-activity-migration-000025)); 000025
+  ([PostgreSQL](operations/postgresql.md#gateway-activity-migration-000025)); 000025
   had run on throwaway databases only. Migrate before the new binary starts:
   the startup check asks about grants, not about columns, so the new
   binary would start over the unmigrated table, and then every heartbeat
@@ -1604,7 +1616,7 @@ The directory lists the official gateway (the bridge's,
 `https://gateway.baylee.app`, `central_api::OFFICIAL_ORIGIN`) from a row of its
 own: no owner, no credential, so the bridge stays the only authority for its
 origins ([gateway
-registry](gateway-registry.md#discovery-heartbeats-and-administrators)).
+registry](gateways/gateway-registry.md#discovery-heartbeats-and-administrators)).
 Migration 000009 makes room for it; listing it is the operator's, under the
 migrator login (`central_migrator`, which owns the tables), once:
 
@@ -1617,7 +1629,7 @@ INSERT INTO central_identity.gateway_approvals (gateway_id)
 
 Until its first heartbeat the entry shows these values and offline. The
 official gateway's `BAYLEE_CENTRAL_CONFIG_FILE` gains `metadata` beside its
-`bridge` (Baylee `docs/central-login.md`), for example `"metadata": {"name":
+`bridge` (Baylee `baylee:docs/central-login.md`), for example `"metadata": {"name":
 "Baylee", "version": "0", "website": "https://gateway.baylee.app/"}`; the website
 must be on one of its origins, and the gateway sends its own binary's version in
 place of `version`. It then sends `GatewayHeartbeat` with the bridge credential every
@@ -1662,9 +1674,9 @@ UPDATE central_identity.gateway_approvals SET enabled = false
 ## Display names and tags
 
 Migration 000011 (the accounts and administration design, step 3; [web
-accounts](web-accounts.md) §"Display name and tag") draws a tag for every
-registered account from `0x1000` up, and moved accounts keep the official
-gateway's tags, which must stay below that floor
+accounts](accounts/web-accounts.md) §"Display name and tag") draws a tag
+for every registered account from `0x1000` up, and moved accounts keep
+the official gateway's tags, which must stay below that floor
 (`profile::REGISTERED_TAG_FLOOR` in `central-api`, and the `4096` of the
 migration's backfill). Before the migration runs in production, read the
 official gateway's highest tag, guests included, on its own database:
@@ -1693,9 +1705,9 @@ website offers the field.
 
 From the cutover until its deadline, Central signs in the official gateway's
 accounts that had not moved, from its legacy store ([native
-login](native-login.md#legacy-login)), and the gateway has no password route.
-The store is schema `central_legacy` (migration 000015) with a login role of
-its own; the runtime role has nothing in it.
+login](accounts/native-login.md#legacy-login)), and the gateway has no
+password route. The store is schema `central_legacy` (migration 000015) with
+a login role of its own; the runtime role has nothing in it.
 
 **Once, before deploying a release with migration 000015** on a database
 provisioned before it, as a superuser (`openssl rand -hex 32` for the
@@ -1711,7 +1723,7 @@ nothing while the role does not exist; a service whose `central.json` has a
 `legacy` block then refuses to start.
 
 **The cutover,** in the official gateway's maintenance window, in this order
-(Baylee `docs/central-login.md` §"Cutover"): stop the gateway and deploy its
+(Baylee `baylee:docs/central-login.md` §"Cutover"): stop the gateway and deploy its
 release without password routes; then, as the migrator, in one pipe and
 without a file in between:
 
@@ -1769,9 +1781,9 @@ for an hour (the listing shows until when).
 
 ## Reports (migration 000018)
 
-Bug and crash reports ([reports](reports.md)) arrive on the native listener
-beside `/v1/native`, from the bridge (the official gateway) or an approved
-gateway's token with the `sso` scope:
+Bug and crash reports ([reports](operations/reports.md)) arrive on the
+native listener beside `/v1/native`, from the bridge (the official gateway)
+or an approved gateway's token with the `sso` scope:
 
 - `POST /v1/reports`, JSON at most 64 KiB: `201 {"report_id": "<32 hex>"}`.
 - `PUT /v1/reports/{id}/client` and `…/record`, `application/gzip` with a
@@ -1789,18 +1801,19 @@ Since 25.11.2026 report tokens use the same routes and more
 of them is asked for before its body is read. Metadata over 64 KiB is `413`
 (it was `401`).
 
-Before enabling [signed-in bug submissions](reports.md#signed-in-bug-submissions),
+Before enabling [signed-in bug submissions](operations/reports.md#signed-in-bug-submissions),
 complete the separate [privacy review](../legal/README.md) and publish
 the approved notice, including the website translations. For the rollout,
 apply migrations 000066 through 000068 and the current runtime grants, then deploy Central
 before enabling the official gateway to send `bughunter`. Older listeners
 reject unknown metadata fields. For a rollback, stop sending the field
 first. Keep request bodies and session identifiers out of logs. The
-[Bughunter](bughunter.md) counter uses the database clock. Its optional
-[reviewed 2026 baseline and rewards](bughunter-provisioning.md) require a
-separate offline role. Reapply `ops/bughunter-importer-grants.sql` as
-schema owner after migration 000068 to enable the optional HEVC import.
-Keep that role away from the service login.
+[Bughunter](play/bughunter.md) counter uses the database clock. Its
+optional [reviewed 2026 baseline and
+rewards](play/bughunter-provisioning.md) require a separate offline role.
+Reapply `ops/bughunter-importer-grants.sql` as schema owner after
+migration 000068 to enable the optional HEVC import. Keep that role away
+from the service login.
 
 The browser listener adds `POST /api/v1/reports/{id}/client|record` for an
 administrator's page, with every check of `POST /api/v1`, 120 a minute per
@@ -1816,8 +1829,9 @@ their retention and says how many. No secret and no setting is new.
 
 ### What reports may take, and how to make room (12.11.2026)
 
-[Reports](reports.md) §"What the reports may take" has the rules and the
-reasons. The numbers are constants in the code; changing one is a build.
+[Reports](operations/reports.md) §"What the reports may take" has the
+rules and the reasons. The numbers are constants in the code; changing
+one is a build.
 
 | what | number | where |
 | --- | --- | --- |
@@ -1872,8 +1886,8 @@ against a local listener.
 
 ### Report tokens (migration 000052)
 
-[Reports](reports.md) §"Report tokens" has the rights, the routes and the
-reasons. An administrator makes a token on
+[Reports](operations/report-tokens.md) §"Report tokens" has the rights,
+the routes and the reasons. An administrator makes a token on
 `/{lang}/account/admin/feedback-tokens`; its holder sends
 
 ```
@@ -1955,7 +1969,7 @@ WHERE id = 'its id' AND revoked_at IS NULL;
 ```
 
 **Removing an administrator** stops every token they made
-([administration](administration.md) §"Report tokens").
+([administration](administration.md#report-tokens-25112026)).
 
 **Deploying.** Migration 000052 adds `report_tokens`, `reports.filed_by`,
 `report_notes.token_name`, `report_audit.token_name` and
@@ -1981,7 +1995,7 @@ the uploads' 768 MiB above.
 
 After the gateways file reports with Central (Baylee `BAYLEE_REPORTS_TO=central`),
 the reports still open at the feedback service are copied once, with their
-notes and history (Baylee `docs/feedback.md` §"The one-time copy to
+notes and history (Baylee `baylee:docs/feedback.md` §"The one-time copy to
 Central"):
 
 ```sh
@@ -2011,8 +2025,8 @@ Run `umask 077; central-service --generate-secrets > secrets.json` once and merg
 the values into the service configuration. Optional `push.vapid_key` enables
 Web Push; preserve an existing OPAQUE setup, bridge and VAPID key. `token_keys` signs every
 token; it may be rotated ([below](#rotating-the-signing-key)) and is required. See
-[notifications](notifications.md) for build tools, migration/grants, network
-boundaries and subscription renewal. The OPAQUE setup must never be
+[notifications](website/notifications.md) for build tools, migration/grants,
+network boundaries and subscription renewal. The OPAQUE setup must never be
 regenerated: replacing it locks every enrolled account out. Keep an offline
 copy. The bridge credential is shared only with the official gateway's
 `BAYLEE_CENTRAL_CONFIG_FILE`, and only when legacy migration is enabled.
@@ -2049,7 +2063,7 @@ session's capability as well; a forged gateway token needs nothing else, so trea
 ## Mail
 
 *Since migration 000026; the protocol and every number are in
-[an account's e-mail address](email.md).*
+[an account's e-mail address](accounts/email.md).*
 
 Central sends the code that confirms an account's address, a reset code,
 a notice to an address that was replaced or removed, and notices to the
@@ -2107,7 +2121,7 @@ and does not start; the line names no value. The development launcher takes
 the same block, with a numeric loopback HTTP origin as `site`.
 
 **Database.** Migration 000026 adds two tables, and `ops/grants.sql` their
-grants ([PostgreSQL](postgresql.md#an-accounts-e-mail-address-migration-000026)).
+grants ([PostgreSQL](operations/postgresql.md#an-accounts-e-mail-address-migration-000026)).
 The installer applies both. The daily sweep (`--sweep-stdin`,
 [administration](#administration)) deletes addresses that waited for a code
 which has ended, and prints how many.
@@ -2118,19 +2132,19 @@ not take: `central: a mail was not handed to the mailer`. No line holds an
 address, a name, a code or which mail it was. A confirmation mail that was
 not taken is answered `Busy` to the person and is not logged.
 
-**Limits.** Central's own are in [the numbers](email.md#the-numbers): for
-one account 5 confirmation mails an hour and 10 a day; for one client
-address 5 requests for a reset code an hour on each listener, and 30 an
-hour for everyone together; for one account one mailed reset code in 10
-minutes and 3 in 24 hours. Only the last is in the database. The others are
-in memory, and a restart forgets them. The mailer has limits of its own for
-each `limit_key` (Central sends `account:` and the account's id), for each
-recipient and for each day. They are the mailer's configuration and are not
-set here. The mailer's queue is in memory: a mail it took is lost when the
-mailer restarts, and the person asks again. A try counts also when the
-mailer did not take the mail. While the mailer is down, an account that
-asked three times gets no mailed reset code for 24 hours; an
-administrator's code is the way then.
+**Limits.** Central's own are in [the
+numbers](accounts/email.md#the-numbers): for one account 5 confirmation
+mails an hour and 10 a day; for one client address 5 requests for a reset
+code an hour on each listener, and 30 an hour for everyone together; for
+one account one mailed reset code in 10 minutes and 3 in 24 hours. Only the
+last is in the database. The others are in memory, and a restart forgets
+them. The mailer has limits of its own for each `limit_key` (Central sends
+`account:` and the account's id), for each recipient and for each day. They
+are the mailer's configuration and are not set here. The mailer's queue is
+in memory: a mail it took is lost when the mailer restarts, and the person
+asks again. A try counts also when the mailer did not take the mail. While
+the mailer is down, an account that asked three times gets no mailed reset
+code for 24 hours; an administrator's code is the way then.
 
 **After a deploy that adds or changes the block**, check:
 
@@ -2144,7 +2158,7 @@ administrator's code is the way then.
 4. With a test account of the operator's own: name an address, confirm it
    with the mailed code, ask for a reset code by mail and see that mail
    arrive. Until the website has its forms, `central-client` asks these
-   requests ([the SDK](email.md#the-sdk)).
+   requests ([the SDK](accounts/email.md#the-sdk)).
 5. The links in the two mails open the site's reset page and the account's
    security page.
 
@@ -2404,7 +2418,7 @@ syslog and fail2ban. Until that is changed, "14 days" is not true of
 
 ## The server-rendered website (`central-web`)
 
-*Added 10.11.2026, not deployed* ([proposal](proposals/frontend-rewrite.md)).
+*Added 10.11.2026, not deployed* ([proposal](decisions/frontend-rewrite.md)).
 Until the owner switches Caddy over, `baylee.app` keeps serving the static
 build of `web/` already on the server; nothing here changes production by
 being merged. Since 12.11.2026 that React build is gone from this
@@ -2425,10 +2439,11 @@ repository, and Central's package brings this site
 - **Build** (as the build user, beside `central-service`):
   `cargo build --release --locked -p central-web-server` and, with
   `BAYLEE_SRC=/opt/baylee/src` for the screenshots and the fallback card
-  status, `cargo xtask site` ([xtask](xtask.md#the-sites-assets-site));
-  it reads the locked graph offline, so on a machine that has not built
-  the whole workspace `cargo fetch --locked` comes first.
-  Stage `target/release/central-web` and `target/site/`.
+  status, `cargo xtask site`
+  ([xtask](operations/xtask.md#the-sites-assets-site)); it reads the
+  locked graph offline, so on a machine that has not built the whole
+  workspace `cargo fetch --locked` comes first. Stage
+  `target/release/central-web` and `target/site/`.
 - **Run** as an unprivileged user of its own (no database, no secret, no
   write access anywhere but the optional file for the count of page views,
   below), `central-web --config-stdin` with
@@ -2574,7 +2589,7 @@ repository, and Central's package brings this site
   account area: `/{lang}/account/admin/overview`, `/users` (and one
   account's `/users/<id in hex>`), `/gateways`, `/audit`, `/legacy` and
   the reset code's `/{lang}/account/admin` ([frontend
-  rewrite](proposals/frontend-rewrite.md) §25). It needs no Caddy handle
+  rewrite](decisions/website-moderation.md) §25). It needs no Caddy handle
   of its own: the catch-all passes it, with `central-web`'s headers. The
   feedback's triage is `/{lang}/account/admin/feedback`, and the old
   build's `/admin…` addresses redirect to these pages (`central-web`,
@@ -2588,7 +2603,7 @@ website release's migrations 000023, 000025 and 000026 ([registration](#registra
 [what gateways report](#what-gateways-report-migration-000025), [mail](#mail)) and the
 profile pictures' 000027 ([below](#profile-pictures)), whose own conditions are in those
 sections. The owner's order, as in Baylee
-`docs/central-login.md` §"Deploying this":
+`baylee:docs/central-login.md` §"Deploying this":
 
 1. **`central.json`, before step 3.** Generate `token_keys` (`--generate-secrets` holds one, or
    `--generate-token-key`'s `seed`) and add it, with `official_address`
@@ -2640,13 +2655,13 @@ the way back is this dump. **The way back:**
 3. Put `central-service.previous` back as `central-service`, and the previous `ops/grants.sql`.
 4. Start it.
 
-Nothing of this was rehearsed outside production; rehearse it on a copy first if there is time.
+Rehearse the conversion and rollback on an isolated copy first.
 
 ## Profile pictures
 
-What is built is in [profile pictures](profile-pictures.md); the owner's
-decisions of 12.11.2026 are in the
-[proposal](dependency-proposal/profile-picture.md) (§0 and §0.8). A fresh
+What is built is in [profile pictures](accounts/profile-pictures.md); the
+owner's decisions of 12.11.2026 are in the
+[proposal](decisions/profile-picture.md) (§0 and §0.8). A fresh
 `central-picture-worker` converts each upload in its
 own sandboxed unit; for an animation it starts ffmpeg inside that unit.
 
@@ -2681,8 +2696,9 @@ on the server on 12.11.2026, where neither package was installed):
   It names the encoder it found: a line that names `libsvtav1` (ffmpeg's
   other AV1 encoder, which the worker falls back to) means `libaom-av1` is
   gone, and in this unit `libsvtav1` is killed by the system-call filter
-  ([profile pictures](profile-pictures.md#animations)), so animations
-  would be kept as stills: restore `libaom-av1` rather than the unit.
+  ([profile pictures](accounts/profile-pictures.md#animations)), so
+  animations would be kept as stills: restore `libaom-av1` rather than the
+  unit.
 - With a test account, upload an animated GIF on the profile page. It
   must play there, and `curl -sI
   https://baylee.app/api/v1/pictures/<its key>.sequence.avif` must answer
@@ -2700,59 +2716,58 @@ on the server on 12.11.2026, where neither package was installed):
 
 ## Updates from signed packages
 
-*Since 28.12.2026. Before, `ops/deploy-hook` compiled Central on the server.*
+[The release workflow](../.github/workflows/release.yml) builds and signs
+one package per release tag. It contains `central-service`, `central-web`,
+`central-picture-worker`, `central-deploy`, `ops/grants.sql`,
+`ops/no-rights.sql` and the website files. The server installs binaries.
+The [systemd timer](../ops/baylee-central-update.timer) schedules a run
+one minute after boot and ten minutes after each run ends, with up to
+30 seconds of random delay. Automatic updates use the settings below.
 
-The server compiles nothing. A release tag of this repository makes one signed
-package in CI (`.github/workflows/release.yml`): `central-service`,
-`central-web`, `central-picture-worker`, `central-deploy`, `ops/grants.sql`,
-`ops/no-rights.sql` and the website's files. `central-deploy`
-(`crates/central-deploy`) installs it. systemd starts it every ten minutes
-(`ops/baylee-central-update.timer`), and nobody has to do anything.
+**Installation order**
 
-**One run**, each step only when the one before went well:
+1. The installer asks GitHub for the newest release with a package. It
+   skips prereleases. Even a manual install requires a commit that
+   contains the installed revision. Version numbers and dates do not
+   establish ancestry.
+2. It verifies the manifest signature against `/etc/baylee-central/release-keys`
+   before parsing the manifest. It checks the payload hash before unpacking,
+   then each path, size and hash. It rejects an incompatible processor
+   or a package that requires a newer glibc.
+3. While Central runs, the candidate installer runs `central-deploy check`
+   on settings, directories, keys, database access, GitHub and, where
+   applicable, [the gateway consent route](#the-browsers-sign-in-at-a-gateway).
+   The candidate service checks `/etc/baylee-central/central.json` with
+   `--check-accounts-stdin`. The installer checks the grants for plain
+   SQL, database login, dump space and mailer availability.
+4. The installer waits for ranked matches, gateway deployments and backups.
+   After half an hour of matches it asks Central to [pause pairing](gateways/ranked.md#while-an-update-waits).
+   After three hours it allows pairing for the rest of the day and
+   alerts the operator. It never interrupts a match.
+5. With both locks held, the installer tries the candidate on a fresh
+   copy while the old service keeps running. It discards the copy,
+   pauses pairing and checks for matches again. If a match has started,
+   the next attempt needs a fresh copy.
+6. It saves the installed files under `/opt/baylee-central/before`, stops
+   Central and creates a separate recovery dump. It reads the entire dump
+   before replacing the programs, migrating and granting access. It starts
+   Central and waits for `/health/release` to name the new commit. Then it
+   updates the website and checks its response.
 
-1. It asks GitHub for the newest release that has a package; a pre-release is
-   passed over. A release is newer when it contains the installed commit; its
-   number and date decide nothing. **Central never goes back**: a release that
-   does not contain what is installed is refused, by hand too.
-2. It fetches the manifest and its signature and checks the signature against
-   `/etc/baylee-central/release-keys`, before it reads a word of the manifest.
-   Then the payload: its hash before it is unpacked, and every file's path,
-   size and hash while it is. It refuses a package for another processor or a
-   newer glibc.
-3. It asks everything that can be asked while Central runs: whether the new
-   installer gets here as far as its own next run has to (`central-deploy check`:
-   settings, folders, keys, database, GitHub and, where browsers sign in at
-   gateways, [what stands before the website](#the-browsers-sign-in-at-a-gateway)),
-   whether the new service takes
-   `/etc/baylee-central/central.json` (`--check-accounts-stdin`),
-   whether the grants are plain SQL and their login reaches the database, whether
-   a dump has room, and whether the mailer listens. A no changes nothing.
-4. It waits while a ranked match is played, a gateway deploy is under way or a
-   backup runs. After half an hour of matches Central makes no new ones
-   ([ranked](ranked.md#while-an-update-waits)); after three hours people are
-   paired again for the rest of the day and the operator gets a mail. It waits on
-   and never cuts a match off.
-5. With both locks held, it tries the release on a fresh copy while the old
-   Central serves. It discards the copy, pauses pairing and checks again for
-   matches. A new match means another wait and another fresh copy next time.
-6. It copies what is installed to `/opt/baylee-central/before`, stops Central,
-   dumps the database, reads the dump to its end, puts the programs in place,
-   migrates, gives the runtime its rights, starts Central and waits until
-   `/health/release` names the new commit. Then the same for the website.
+**The database rehearsal**
 
-**The database rehearsal.** The signing environment `central-release` still
-requires approval. The server applies the signed migrations automatically after
-the checks above. No separate approval is needed for a live migration.
+Approval of the `central-release` signing environment gates the release.
+After the checks above, the server applies the signed migrations
+automatically. See [the release gate](history/implementation-plan.md#live-migrations).
 
 Before the copy starts, the state filesystem must have four times
 `pg_database_size` plus 1 GiB free for the archive, database, WAL and rewrites.
-This is a reserve, not a bound on what arbitrary SQL can write. The updater
+A schema change can still need more space. The updater
 uses one low-priority `pg_dump` with a five-second lock wait, then a separate
 PostgreSQL 18 cluster with a random database name in a private systemd network.
-The copy never connects to the live cluster. It has the roles of Central's
-that the server has (`central_…`) and no other, so that a release giving rights
-to a role the server lacks fails here. The unit runs at nice 19, idle I/O
+The private cluster never connects to the live cluster. It creates only
+the `central_…` roles present on the server, with fresh credentials.
+A grant to a missing role fails here. The unit runs at nice 19, idle I/O
 priority and at most one CPU, with parallel queries and index builds disabled.
 Reading a snapshot still uses live database I/O. Allow for that in capacity tests.
 
@@ -2761,7 +2776,7 @@ grants, runs `--check-database` with both store roles read-only and compares
 the count of every pre-existing user table with the restored snapshot.
 Only the migration ledger and tables explicitly listed in
 `central_migration::row_changes` for migrations just applied may change counts.
-A missing table also fails this check. When `back_to` names the installed
+An undeclared missing table also fails this check. When `back_to` names the installed
 commit, it applies the package's revocations and the installed grants and runs
 the installed service's check too.
 
@@ -2771,30 +2786,33 @@ directory. After failure or success both are removed before any live step.
 After interruption the next run stops the unit and removes both before looking
 for a release, even with updates switched off. To clear an interrupted run
 immediately, run `central-deploy run`. A failed or interrupted rehearsal leaves
-the live database and service alone. It sends one notice and waits for a new
-commit or `central-deploy retry`. A manual install explicitly retries.
+the live database and service alone. The installer attempts one alert
+and waits for a new commit or `central-deploy retry`. A manual install
+explicitly retries.
 
-A start is given up when systemd starts the program no more, when it has died and
-half a minute is over, or when it names another commit by then. One that lives and
-does not answer yet has fifteen minutes.
+A start fails if systemd stops trying. After 30 seconds a dead process
+or a response with the wrong commit also fails the check. A running
+process that has yet to answer gets up to 15 minutes.
 
-A run that is cut off, by a reboot too, is ended by the next one. That one first
-ends a migration that may still run in its own unit (`baylee-central-step`), and
-that migration's sessions in the database, which are called `central-deploy`; every
-other session of the login goes on. When Central came up again in between, it is
-stopped only where it has to be, and never while a ranked match is played.
+After interruption or reboot the next run first stops any remaining
+migration unit (`baylee-central-step`) and its database sessions named
+`central-deploy`. It leaves other sessions of that login alone. If Central
+restarted in the meantime, the installer waits for ranked matches before
+stopping it again.
 
-**Who hears of it.** Each notice goes to the operator by mail. A linked
-private Telegram channel also gets its subject, even when Central or the mailer
-is down. Root checks that the channel is private and the bot can post before
-each send. A delivery failure is logged and the other route is still tried.
-Use `central-deploy alert test` after changing either target. A run that gets nowhere
-before that (a setting it does not understand, a folder that is not root's, a
-signature that does not fit) changes nothing and is tried again ten minutes later;
-at the third in a row one mail says "Central's updates are stuck", and when GitHub
-is out of reach, after a day. An installation that was cut off and cannot be ended
-is told at once. **Without `MAIL_TO` nothing is installed by itself**, since
-nobody would hear that Central stands still; `install` by hand goes on.
+**Failure notices**
+
+The installer tries mail and the [separate private Telegram channel](operations/telegram.md#failure-notices-while-central-is-down)
+independently. Only the subject goes to the channel. The installer checks
+the channel and posting rights before each send and logs delivery failures.
+Run `central-deploy alert test` after changing either destination.
+
+The next scheduled run retries early failures such as invalid settings,
+directory ownership or a bad signature. The third consecutive failure
+triggers one alert, “Central's updates are stuck”. For a transient outage
+such as GitHub being unreachable the threshold is one day. An interrupted
+installation that cannot finish triggers an immediate alert. Without
+`MAIL_TO` automatic installation stops. Manual `install` remains available.
 
 **The gateway.** Baylee's release waits until the live Central has the revision
 it links (`https://central.baylee.app/health/release`), so Central is updated
@@ -2843,9 +2861,8 @@ job's summary says how that went.
   with its own rights, and the operator gets a mail. The database keeps the new
   migrations.
 - **No way back.** A migration took something away that the old release needs,
-  or is named in `central_migration::ONE_WAY`, or the package of the release
-  before could not be tried (none there, or signed with a key that is recorded
-  no more). When such a release does not start after its migrations, **Central
+  or is named in `central_migration::ONE_WAY`, or there is no verified rollback target.
+  A supplied predecessor package that fails verification stops the build. When such a release does not start after its migrations, **Central
   stands still**, the operator gets a mail, and a person decides
   ([below](#when-central-stands-still)). It is installed by itself all the same
   (decided 28.12.2026): whoever approves the signature has read the line.
@@ -3160,7 +3177,7 @@ versions remain `0.1.0`; authentication, chat wire formats and persisted
 credentials remain compatible. This is lower in SemVer than the preceding
 `0.1.1-beta.9b`; native updater downgrade protection is unchanged. Preparation
 and merging do not authorize a production migration or deployment. The
-dependency review is in [beta9c.md](dependency-proposal/beta9c.md).
+dependency review is in [beta9c.md](decisions/beta9c.md).
 
 For the 30 October 2026 release, the service executable and website package
 are versioned `0.1.1-beta.9b`. Reusable library versions and the authentication
@@ -3176,84 +3193,31 @@ parchment story and photo viewer.
 
 ## Sessions
 
-A sign-in issues a session for 30 minutes. A live session renews
-(`RenewSession`, on both listeners) to 30 minutes from the renewal, but never
-past 12 hours after the sign-in that issued it, by the password or by a
-[device's key](#a-devices-key) (`created_at`; migration 000008). A
-renewal changes nothing in the bearer, whose `exp` is that cap, and nothing at a gateway. The game
-client renews every ten minutes while it runs, the website while a page is open and in view; after
-the 12 hours a new sign-in is needed. An expired, replaced or revoked
-session renews nothing, and a renewal needs no accepted terms. The browser
-cookie lives the 12 hours of the cap: an expired session's cookie finds no
-session, so a renewal never sets the cookie again.
+An installed client starts a 30-minute native session. Renewal can extend
+it up to 12 hours from the password proof or [device login](#a-devices-key).
+A paired client inherits the browser’s password proof. An expired,
+replaced or revoked session cannot renew. The [website cookies](accounts/browser.md#session-cookies)
+and [game page session](accounts/page-sign-in.md#what-the-browser-keeps)
+have separate lifetimes.
 
-## Known limits of this deployment
+## Request limits and account recovery
 
-Since 11.11.2026 both listeners count requests and guesses at passwords by
-client address as well as globally and per account or bearer
-([above](#sign-in-guesses-and-address-budgets)). What stays: four addresses
-that each keep up their 600 requests a minute spend the 32 a second all
-clients without a session share (service denial, not account takeover).
-Since 12.11.2026 a place that was served fewer than 30 requests in its
-minute (an IPv6 place is counted by its /48 for this) then draws on 8 a
-second kept beside the 32, so a household still signs in meanwhile. Sixteen
-places that each ask thirty a minute spend those too, and a flood from many
-addresses is the proxy's or the network's to limit: the firewall's file
-([above](#connection-limits-in-front-of-the-proxy)) bounds connections, not
-requests. Requests that carry a bearer nobody issued were counted
-as a session's until 11.11.2026, and one address sending them kept signed-in
-clients and gateways at `Busy`. They now have a second of their own (64 for
-all of them together, 600 a minute for one address) and spend nothing of
-what sessions share (512 control and 256 data requests a second, 128 and 64
-for one bearer, a table of 1,024 bearers a second), nor of the login budget
-([native login](native-login.md#a-bearer-nobody-issued)). A bearer is a
-session's for these counts once an answer has vouched for it; its own
-budget is looked at before the shared windows are drawn on, so what it asks
-beyond that spends nothing of anyone else's. Until 12.11.2026 four such
-bearers at their own budgets spent a shared window, from one address, with
-two accounts' sessions or one account's gateway tokens. Since then all the
-bearers of one address draw half of each shared window between them (256
-control and 128 data requests a second), and every credential and token of
-one account's gateways is counted as one bearer (the store says whose a
-bearer is when an answer first vouches for it: one statement).
-What stays: two addresses with two sessions each still spend a shared
-window, and one account has two sessions; one account's two sessions spend
-their own address's half, and everyone else behind that address (a campus,
-a carrier's shared address) is `Busy` meanwhile; one account's gateways
-share 128 and 64 a second, however many they are; a request the listener
-knows no address of has no address's share to draw on; and
-seven addresses of made-up bearers fill the strangers' second, which a
-session meets with its first request after a restart or after half an hour
-without one. Each restart, so each deploy, forgets which bearers were
-vouched for.
-The table of unfinished sign-ins is larger than the shared budget
-can fill (4096 against 40 a second for 60 seconds), so it is never the cheaper
-target (31.10.2026; before, 128 entries filled at two requests a second).
-Whoever knows an account's identity can still keep its password sign-in at
-`Busy` everywhere but at the account's own places, now with 100 requests a
-day from four addresses, and discovery still says whether a username is
-enrolled; the counts live in memory, so a restart forgets who signed in
-where. The guessing brake's numbers are the owner's to decide (the security
-records of 31.10.2026 and 11.11.2026).
-Central sessions last 30 minutes unless renewed, and at most 12 hours. Password change
-is served on both listeners since 28.10.2026 ([native login](native-login.md)
-§"Password change"; no migration or grant), with a form on the website since
-12.11.2026 (the account area's security section) and none in the client yet.
-A reset with an administrator's code is served on both listeners since
-28.10.2026 ([account reset](account-reset.md)) and has its page on the
-website since 12.11.2026 (`/{lang}/reset`). An administrator makes the
-code on the new site's `/{lang}/account/admin` since 12.11.2026 (an
-account's page in the administration leads there, opened at that
-account). A reset code by mail is served on both
-listeners since migration 000026, where the `mail` block is configured
-([mail](#mail)), and the website's reset page asks for it. Central mails
-30 reset codes an hour for all accounts together, counted in memory when a
-code is made: requests for names that get no mail spend none of it. Past
-the 30 a request is dropped and the journal says so once an hour
-("the hour's reset mails are spent"). Discovery reveals enrollment state for a supplied
-username (see [native login](native-login.md)), on both listeners.
+Use the [sign-in budgets](#sign-in-guesses-and-address-budgets) and
+[proxy connection limits](#connection-limits-in-front-of-the-proxy)
+together. Central counts unauthenticated requests, unrecognized bearers
+and active sessions separately. The in-memory counters restart with the
+process. Include shared addresses, gateway traffic and a restart in
+capacity tests. See [the request limits](accounts/sign-in-limits.md).
+
+Both account listeners support [password changes](accounts/native-login.md#password-change)
+and [resets](accounts/account-reset.md). The website’s account security
+page handles password changes. An administrator can issue a reset code
+from the account administration page. The reset page at `/{lang}/reset`
+also accepts codes by [mail](#mail) when configured. The worker limits
+mailed reset codes to 30 an hour across accounts, counted when made.
 
 ## Administrator notifications
 
-[Telegram setup, delivery and shutdown](telegram.md) covers the optional
-`telegram` object in the service document and root's separate failure channel.
+[Telegram setup, delivery and shutdown](operations/telegram.md) covers the
+optional `telegram` object in the service document and root's separate failure
+channel.

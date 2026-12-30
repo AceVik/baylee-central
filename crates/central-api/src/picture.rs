@@ -1,4 +1,4 @@
-//! Profile pictures (`docs/profile-pictures.md`): what an account learns of
+//! Profile pictures (`docs/accounts/profile-pictures.md`): what an account learns of
 //! its own picture, the reports it filed, a picture report, and an
 //! administrator's moderation. The pictures themselves never cross this
 //! wire: they are uploaded and served on routes of their own, and every

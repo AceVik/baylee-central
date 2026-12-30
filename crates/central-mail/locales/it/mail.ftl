@@ -1,4 +1,4 @@
-# The words of the mails Baylee Central sends (docs/email.md), in Italian.
+# The words of the mails Baylee Central sends (docs/accounts/email.md), in Italian.
 #
 # One message a line: `id = text`. `{ $name }` is replaced when a mail is written.
 

@@ -1,5 +1,5 @@
 //! Setting a new password with an administrator's reset code
-//! (`docs/account-reset.md`). A lost answer to the finish cannot be retried,
+//! (`docs/accounts/account-reset.md`). A lost answer to the finish cannot be retried,
 //! since the code is spent: sign in with the new password to learn whether
 //! it took.
 use super::{

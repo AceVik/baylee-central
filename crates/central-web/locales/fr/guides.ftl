@@ -1,4 +1,4 @@
-# Guides : des pages qui répondent à ce que les joueurs cherchent (docs/proposals/frontend-rewrite.md §29).
+# Guides : des pages qui répondent à ce que les joueurs cherchent (docs/decisions/website-discovery.md §29).
 # Le jeu n’est nommé que comme ce dont Baylee est un jeu de fan ; Baylee est le sujet.
 
 foot-guides = Guides

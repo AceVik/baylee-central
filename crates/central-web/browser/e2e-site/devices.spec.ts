@@ -1,6 +1,6 @@
 // The devices that sign in with a key of their own, on the page of an account's
-// sign-ins (docs/device-sign-in.md): the list, the removal of one and of all, and the
-// section that is not there without one.
+// sign-ins (docs/accounts/device-sign-in.md): the list, the removal of one and of
+// all, and the section that is not there without one.
 import { expect, test, type Page } from "@playwright/test";
 import { axe } from "./check.ts";
 

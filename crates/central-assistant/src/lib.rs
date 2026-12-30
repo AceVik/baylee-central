@@ -1,4 +1,4 @@
-//! The assistant's desk (`docs/assistant.md`): what answers a player's ask
+//! The assistant's desk (`docs/website/assistant.md`): what answers a player's ask
 //! once an administrator has set a provider.
 //!
 //! A job runs on its own thread, beside the request path: the ask is held

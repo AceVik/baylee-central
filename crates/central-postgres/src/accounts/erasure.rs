@@ -1,5 +1,5 @@
 //! The operator's two steps after a restore of an older backup
-//! (`docs/account-deletion.md` §"The operator's erasure",
+//! (`docs/accounts/account-deletion.md` §"The operator's erasure",
 //! `docs/operations.md` §"After a restore"): erasing again, by id, the
 //! accounts deleted since that backup (GDPR Art. 17), and moving every
 //! gateway's revocation stream past each number issued before it. Both run
@@ -112,7 +112,7 @@ pub async fn administrators(db: &DatabaseConnection) -> Result<u64, Error> {
 /// would take them as known and never read them. After the step, every
 /// stream's lowest held number is its last plus one, so each gateway that had
 /// read any number finds it missed something it cannot learn, ends every
-/// Central session it holds and goes on from there (`docs/gateway-registry.md`
+/// Central session it holds and goes on from there (`docs/gateways/gateway-registry.md`
 /// §"Revocations"); clients present fresh tokens, which Central gives only to
 /// live sessions. The numbers still held are dropped for that reason: one
 /// left below the new last would hide the gap. A gateway without a stream
@@ -120,7 +120,7 @@ pub async fn administrators(db: &DatabaseConnection) -> Result<u64, Error> {
 /// read numbers the backup never saw.
 ///
 /// The administrators' Telegram links are forgotten: one given up since the
-/// backup must not come back (`docs/telegram.md`).
+/// backup must not come back (`docs/operations/telegram.md`).
 ///
 /// Central's own sessions stay: a backup holds none, and ending them would
 /// turn a mistaken run into a password for everyone instead of a fresh token.

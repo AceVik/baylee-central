@@ -1,5 +1,5 @@
 //! The Advent award: how many calendars an account opened completely.
-//! Nothing is stored for it (`docs/advent.md` §"The award").
+//! Nothing is stored for it (`docs/play/advent.md` §"The award").
 use super::{DatabaseTransaction, Error, Uuid, api, col, statement, unavailable};
 use sea_orm::ConnectionTrait;
 

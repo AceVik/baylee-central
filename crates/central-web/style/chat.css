@@ -1,4 +1,4 @@
-/* The messenger (docs/proposals/frontend-rewrite.md §6.3): one pane at a
+/* The messenger (docs/decisions/frontend-rewrite.md §6.3): one pane at a
    time when narrow, the list beside the conversation from 48rem of its own
    width, the details as a sheet over the conversation and docked beside it
    from 60rem. It decides by its own width (a container), not the window's.
@@ -3418,7 +3418,7 @@
   margin: var(--space-3) 0 0;
 }
 
-/* ---- Profile pictures (docs/profile-pictures.md) ------------------------- */
+/* ---- Profile pictures (docs/accounts/profile-pictures.md) ------------------------- */
 
 /* A picture fills its circle; the initials' tint stays behind it while it
    loads. Nothing moves or grows on hover (owner, 11.11.2026). */

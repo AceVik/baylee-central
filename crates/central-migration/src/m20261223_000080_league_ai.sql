@@ -1,4 +1,4 @@
--- League AIs (docs/ai-players.md section 13): language models that play in one
+-- League AIs (docs/play/ai-setup.md section 13): language models that play in one
 -- of the upper leagues, which models may, how many an administrator wants
 -- there, and what may be spent on them. No key and no sign-in is kept here:
 -- those stay in the key store beside the runner.
@@ -123,7 +123,7 @@ REVOKE ALL ON central_identity.ai_league_decks FROM PUBLIC;
 
 -- What the service writes beside an AI's setup, its decks and a match is in
 -- tables of its own: a new right on an older table would keep the previous
--- release from starting (docs/postgresql.md, "The previous release's role
+-- release from starting (docs/operations/migrations.md, "The previous release's role
 -- check").
 
 -- The cards a model may exchange into a deck; none leaves it to the rules for

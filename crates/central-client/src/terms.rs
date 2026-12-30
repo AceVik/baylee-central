@@ -1,4 +1,4 @@
-//! Terms of use (`docs/terms.md`): read them, ask whether they are accepted,
+//! Terms of use (`docs/accounts/terms.md`): read them, ask whether they are accepted,
 //! accept exactly the version shown. Every document read is checked here
 //! against its own digest, so a client never shows a text other than the one
 //! it then names in [`Session::accept_terms`].

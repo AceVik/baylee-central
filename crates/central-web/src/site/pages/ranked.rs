@@ -1,6 +1,6 @@
 //! The leaderboards of ranked play (`/{lang}/ranked`): the page's head and
 //! notes around the `RankedLadder` island, which asks Central for the
-//! boards (docs/website-design.md §"The leaderboards").
+//! boards (docs/website/pages.md §"The leaderboards").
 
 use leptos::prelude::*;
 use serde_json::json;

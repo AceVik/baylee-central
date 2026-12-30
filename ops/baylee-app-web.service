@@ -1,7 +1,8 @@
 # baylee.app's server-rendered website (`central-web`, docs/operations.md
-# §"The server-rendered website"). Installed once by the owner as
-# /etc/systemd/system/baylee-app-web.service; the installer then puts the
-# binary and the site in place and restarts it (crates/central-deploy).
+# §"The server-rendered website (central-web)"). Installed once by the
+# owner as /etc/systemd/system/baylee-app-web.service; the installer then
+# puts the binary and the site in place and restarts it
+# (crates/central-deploy).
 #
 # The process needs no database, no secret and no write access but the
 # count of page views (in the state directory below, or the `views` file

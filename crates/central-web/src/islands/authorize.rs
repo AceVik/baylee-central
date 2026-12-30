@@ -1,4 +1,4 @@
-//! The consent to a browser's sign-in at a gateway (`docs/web-accounts.md`
+//! The consent to a browser's sign-in at a gateway (`docs/accounts/pairing.md`
 //! §"Signing in at a gateway from the browser"). A gateway's page sent this browser
 //! here with its origin, a challenge and a state in the address's fragment, which
 //! `boot.js` took out of the address before anything else ran. The person signs in

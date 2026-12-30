@@ -1,4 +1,4 @@
-//! A player's finished ranked games, newest first (`docs/web-accounts.md`
+//! A player's finished ranked games, newest first (`docs/accounts/browser.md`
 //! §"Ranked games of a player"). A Central from before answers both
 //! questions `Rejected`: the caller then shows no games and keeps its session.
 use super::{Error, Session, Transport};

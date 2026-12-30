@@ -1,4 +1,4 @@
-# Ratgeber: Seiten, die beantworten, wonach Spieler suchen (docs/proposals/frontend-rewrite.md §29).
+# Ratgeber: Seiten, die beantworten, wonach Spieler suchen (docs/decisions/website-discovery.md §29).
 # Das Spiel wird nur als das genannt, wofür Baylee ein Fanspiel ist; Baylee ist das Subjekt.
 
 foot-guides = Ratgeber

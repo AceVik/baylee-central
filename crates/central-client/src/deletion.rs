@@ -1,4 +1,4 @@
-//! Deleting the account (`docs/account-deletion.md`, GDPR Art. 17). The
+//! Deleting the account (`docs/accounts/account-deletion.md`, GDPR Art. 17). The
 //! deletion proves the password afresh, so a stolen session token alone
 //! deletes nothing, and it comes in two steps, so the application can show
 //! what goes with the account before anything is sent that cannot be undone.
@@ -6,7 +6,7 @@ use super::{Error, Request, Response, Session, Token, Transport, context};
 use central_api::admin::OwnedGateway;
 use central_crypto::opaque::Login;
 
-/// The most gateways one account owns (`docs/gateway-registry.md`).
+/// The most gateways one account owns (`docs/gateways/gateway-registry.md`).
 const OWNED: usize = 8;
 
 /// A deletion whose password is proven and which waits for the person's

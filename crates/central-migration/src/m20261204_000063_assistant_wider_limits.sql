@@ -1,4 +1,4 @@
--- Wider limits for the assistant (owner, 4.12.2026; docs/assistant.md §5):
+-- Wider limits for the assistant (owner, 4.12.2026; docs/website/assistant-settings.md §5):
 -- a tier may write up to 131072 tokens and take up to 1024 seconds (a large
 -- model's whole answer, a slow local server), an account may ask 16384
 -- times a UTC day, 128 requests may run at once and 1048576 a UTC day for

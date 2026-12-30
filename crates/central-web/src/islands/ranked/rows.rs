@@ -40,7 +40,7 @@ fn board_rank(choice: &Choice, league: League) -> Rank {
 }
 
 /// "2026-11-25 · since 25 November 2026" or with its end. A name that is
-/// a date keeps together (non-breaking hyphens, docs/website-design.md
+/// a date keeps together (non-breaking hyphens, docs/website/website-design.md
 /// §"Typography").
 fn season_line(lang: Lang, season: &Season) -> String {
     let from = time::format_unix_date_local(lang, season.starts);
@@ -176,7 +176,7 @@ fn who(ladder: Ladder, row: &Row) -> AnyView {
             view! { <span class="ladder-unnamed">{words::ranked_unnamed(lang)}</span> }.into_any()
         }
     };
-    // an AI account is never shown without its label (docs/ai-players.md §6)
+    // an AI account is never shown without its label (docs/play/ai-matches.md §6)
     let ai = row.ai.as_ref().map(|badge| ai_badge(lang, badge));
     let own = is_own(ladder, row);
     let you =

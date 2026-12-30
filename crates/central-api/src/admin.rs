@@ -69,7 +69,7 @@ pub enum AdminRequest {
     },
     /// Make a reset code for an enrolled account whose move is finished and
     /// which is neither an administrator's nor one's own
-    /// (`docs/account-reset.md`): a change. A new code replaces the previous
+    /// (`docs/accounts/account-reset.md`): a change. A new code replaces the previous
     /// one; issuing ends nothing. Answered with [`AdminAnswer::ResetCode`].
     ResetLogin {
         /// The account's id.
@@ -98,7 +98,7 @@ pub enum AdminRequest {
     },
     /// Approve (or enable again) a gateway, or disable it: a change. Approval
     /// stays a person's decision after checking outside Central who runs the
-    /// origin (`docs/gateway-registry.md`). Disabling hides it from the
+    /// origin (`docs/gateways/gateway-registry.md`). Disabling hides it from the
     /// directory, stops its credentials and tokens, and ends its players'
     /// sign-ins there. The same state again is `Done` and writes nothing.
     SetGatewayApproval {
@@ -130,7 +130,7 @@ pub enum AdminRequest {
         /// Its tag afterwards, 1 to [`crate::profile::MAX_TAG`].
         tag: u32,
     },
-    /// What is left of the legacy store (`docs/native-login.md` §"Legacy
+    /// What is left of the legacy store (`docs/accounts/native-login.md` §"Legacy
     /// login"): its deadline and every account not moved yet, without hashes
     /// or snapshots. Answered with [`AdminAnswer::LegacyAccounts`]; refused
     /// when this Central has no legacy store.
@@ -139,7 +139,7 @@ pub enum AdminRequest {
     /// there are, by kind and state. Counts only, no row. Answered with
     /// [`AdminAnswer::Overview`].
     Overview,
-    /// A page of reports (`docs/reports.md` §"Triage"), metadata only,
+    /// A page of reports (`docs/operations/reports.md` §"Triage"), metadata only,
     /// after the sweep. Answered with [`AdminAnswer::Reports`].
     Reports {
         /// Which.
@@ -252,7 +252,7 @@ pub enum AdminRequest {
         /// Opened, or not.
         seen: bool,
     },
-    /// The report tokens (`docs/reports.md` §"Report tokens"): the live
+    /// The report tokens (`docs/operations/report-tokens.md` §"Report tokens"): the live
     /// ones, and those revoked or expired in the last 30 days. Answered with
     /// [`AdminAnswer::ReportTokens`].
     ReportTokens,
@@ -275,7 +275,7 @@ pub enum AdminRequest {
         /// The token's id.
         token: [u8; 16],
     },
-    /// Whether registration is open (`docs/registration-abuse.md`).
+    /// Whether registration is open (`docs/accounts/registration-abuse.md`).
     /// Answered with [`AdminAnswer::Registration`].
     Registration,
     /// Close registration during an attack, or open it again: the brake the
@@ -285,19 +285,19 @@ pub enum AdminRequest {
         /// Open, or closed.
         open: bool,
     },
-    /// Profile pictures' moderation (`docs/profile-pictures.md`).
+    /// Profile pictures' moderation (`docs/accounts/profile-pictures.md`).
     Picture {
         /// The action.
         request: crate::picture::PictureAdmin,
     },
-    /// How AI players play (`docs/ai-players.md` §11, §12): decks, ratings set
+    /// How AI players play (`docs/play/ai-setup.md` §11, §12): decks, ratings set
     /// by hand, prompts and a model's own deck changes. Answered with
     /// [`AdminAnswer::Ai`], a change without an answer with `Done`.
     Ai {
         /// The action.
         request: ai::AiAdmin,
     },
-    /// Ask the assistant to draft changes of AI players (`docs/assistant.md`).
+    /// Ask the assistant to draft changes of AI players (`docs/website/assistant.md`).
     /// It changes nothing: a draft is a change only once the administrator
     /// sends the request it stands for. Answered with
     /// [`AdminAnswer::AiDrafts`].
@@ -305,9 +305,9 @@ pub enum AdminRequest {
         /// The step.
         request: ai::draft::Request,
     },
-    /// Every AI player (`docs/ai-players.md`), at most [`AI_PLAYERS`].
+    /// Every AI player (`docs/play/ai-players.md`), at most [`AI_PLAYERS`].
     AiPlayers,
-    /// Create an AI player (`docs/ai-players.md` §1): a new account with no
+    /// Create an AI player (`docs/play/ai-players.md` §1): a new account with no
     /// password, named as an AI may be, switched off. The only way an
     /// account becomes an AI; a person's account never does. Audited.
     /// Answered with [`AdminAnswer::AiPlayerCreated`]; `Conflict` for a
@@ -351,7 +351,7 @@ pub enum AdminRequest {
     },
     /// Stop every AI at once (`global_seats` to 0). Audited.
     StopAllAi,
-    /// The AI runner tokens (`docs/ai-players.md` §2): the live ones, and
+    /// The AI runner tokens (`docs/play/ai-players.md` §2): the live ones, and
     /// those revoked or expired in the last 30 days. Answered with
     /// [`AdminAnswer::AiRunnerTokens`].
     AiRunnerTokens,
@@ -378,7 +378,7 @@ pub enum AdminRequest {
         token: [u8; 16],
     },
     /// The assistant's settings and what is known of its key, never the
-    /// key (`docs/assistant.md` §8). Answered with
+    /// key (`docs/website/assistant-settings.md` §8). Answered with
     /// [`AdminAnswer::AssistantSettings`].
     AssistantSettings,
     /// Change the assistant's settings and do `key` with its key: the one
@@ -393,8 +393,9 @@ pub enum AdminRequest {
         key: KeyChange,
     },
     /// One account's finished ranked games, from either seat, newest first,
-    /// [`PAGE`] at a time (`docs/administration.md` §"Ranked games").
-    /// Answered with [`AdminAnswer::Games`]; an unknown account has none.
+    /// [`PAGE`] at a time (`docs/administration.md` §"Ranked games (18
+    /// December 2026)"). Answered with [`AdminAnswer::Games`]; an unknown
+    /// account has none.
     AccountGames {
         /// The account's id.
         account: [u8; 16],
@@ -415,18 +416,18 @@ pub enum AdminRequest {
         before: Option<[u8; 16]>,
     },
     /// The statistics of the last `days` UTC days, today among them
-    /// (`docs/administration.md` §"Statistics"): counts only. Answered with
-    /// [`AdminAnswer::Statistics`]; `Rejected` for a period that is no real
-    /// one ([`stats::valid_days`]).
+    /// (`docs/administration.md` §"Statistics (18 December 2026)"): counts
+    /// only. Answered with [`AdminAnswer::Statistics`]; `Rejected` for a
+    /// period that is no real one ([`stats::valid_days`]).
     Statistics {
         /// How many days, 1 to [`stats::MAX_DAYS`].
         days: u16,
     },
     /// How many registrations and password sign-ins came from each country
     /// in each of the last [`countries::MONTHS`] months
-    /// (`docs/administration.md` §"Countries"): counts by month alone, a
-    /// count below five never as its number. Answered with
-    /// [`AdminAnswer::Countries`].
+    /// (`docs/administration.md` §"Countries (18 December 2026)"): counts
+    /// by month alone, a count below five never as its number. Answered
+    /// with [`AdminAnswer::Countries`].
     Countries,
     /// The caller's Telegram settings.
     Telegram {
@@ -465,7 +466,7 @@ pub struct AiPlayerSettings {
 #[serde(deny_unknown_fields)]
 pub struct AiSettings {
     /// Whether fill-in runs at all. Off for calibration: the carousel then
-    /// plays alone (`docs/ai-players.md` §7). On unless set off.
+    /// plays alone (`docs/play/ai-matches.md` §7). On unless set off.
     #[serde(default = "fill_in_default")]
     pub fill_in: bool,
     /// Seconds a search waits before an AI may fill it, 0 to 600; 0 seats one at
@@ -540,7 +541,7 @@ pub struct AdminAiPlayer {
     /// Formats it offers a deck for now.
     pub offers: Vec<crate::ranked::Format>,
     /// Its runner's last sign-in, the last exchange of a runner token
-    /// for it (`docs/ai-players.md` §2), Unix seconds.
+    /// for it (`docs/play/ai-players.md` §2), Unix seconds.
     pub last_sign_in: Option<i64>,
     /// When it was created, Unix seconds.
     pub set_at: i64,
@@ -630,11 +631,11 @@ impl AdminRequest {
             | Self::SaveReportView { .. }
             | Self::DeleteReportView { .. }
             | Self::SetReportsSeen { .. }
-            // Stopping an AI only takes exposure away (docs/ai-players.md,
+            // Stopping an AI only takes exposure away (docs/play/ai-players.md,
             // open question 6): it needs no fresh password, and is audited.
             | Self::SetAiEnabled { enabled: false, .. }
             | Self::StopAllAi
-            // So does revoking a runner token (docs/ai-players.md §2).
+            // So does revoking a runner token (docs/play/ai-players.md §2).
             | Self::RevokeAiRunnerToken { .. } => false,
             Self::ReportsBulk { bulk, .. } => matches!(bulk, BulkAction::Purge),
             _ => self.changes(),

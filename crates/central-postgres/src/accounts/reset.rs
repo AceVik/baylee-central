@@ -1,6 +1,6 @@
-//! Resetting a login (`docs/account-reset.md`, migration 000013): an
+//! Resetting a login (`docs/accounts/account-reset.md`, migration 000013): an
 //! administrator's reset code or one mailed to the account's confirmed
-//! address (`docs/email.md`, migration 000026), and its use, which keeps
+//! address (`docs/accounts/email.md`, migration 000026), and its use, which keeps
 //! the vault or makes a new one at the next epoch.
 use super::admin::{Action, audit};
 use super::email::{Told, confirmed};
@@ -14,7 +14,7 @@ use sea_orm::{ConnectionTrait, DatabaseTransaction, TransactionTrait, prelude::U
 
 /// An account whose login may be reset: enrolled, its move finished, and
 /// no AI player, which has no password to reset and is never given one
-/// (`docs/ai-players.md` §2). The statements name the table `accounts`.
+/// (`docs/play/ai-players.md` §2). The statements name the table `accounts`.
 const RESETTABLE: &str = "credential IS NOT NULL AND (source = 'registered' OR legacy_closed)
     AND NOT EXISTS (SELECT 1 FROM central_identity.ai_players ai WHERE ai.account_id = accounts.id)";
 

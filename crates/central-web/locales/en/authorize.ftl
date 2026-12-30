@@ -1,5 +1,5 @@
 # /{lang}/authorize: a gateway's page sent the browser here to sign in
-# (docs/web-accounts.md, "Signing in at a gateway from the browser"), and the
+# (docs/accounts/pairing.md, "Signing in at a gateway from the browser"), and the
 # account page's list of browsers signed in at gateways.
 
 authorize-title = Sign in to play
@@ -46,7 +46,7 @@ plays-end = Sign out there
 plays-ended = The browser is signed out there.
 
 # /{lang}/authorize-page: Baylee's own page sent the browser here to be signed in
-# (docs/page-sign-in.md), and the account page's word on the one page session.
+# (docs/accounts/page-sign-in.md), and the account page's word on the one page session.
 
 page-title = Play in your browser
 page-desc = Sign Baylee's own page in to your account.

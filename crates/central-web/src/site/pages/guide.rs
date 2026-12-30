@@ -2,7 +2,7 @@
 //! computer opponent, formats, the rules, the deck builder), each a head,
 //! parts of plain prose, questions with their answers, the other guides and
 //! the download
-//! (docs/proposals/frontend-rewrite.md §29). One shape for all, so a guide
+//! (docs/decisions/website-discovery.md §29). One shape for all, so a guide
 //! is its words and nothing else.
 
 use leptos::prelude::*;

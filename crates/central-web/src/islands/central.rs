@@ -1,4 +1,4 @@
-//! Central's browser surface (`docs/web-accounts.md`): `POST /api/v1` on this
+//! Central's browser surface (`docs/accounts/web-accounts.md`): `POST /api/v1` on this
 //! origin, the session in the `__Host-central` cookie only (the page never
 //! sees it), `X-Baylee-Central: 1` so a foreign page needs a preflight it
 //! never gets. Requests and answers are `central-api`'s own types, so the

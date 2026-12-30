@@ -1,4 +1,4 @@
-//! What a player has earned, in display order (`docs/web-accounts.md`
+//! What a player has earned, in display order (`docs/accounts/browser.md`
 //! §"Awards"). A Central from before answers both questions `Rejected`: the
 //! caller then shows no awards and keeps its session.
 use super::{Error, Session, Transport};

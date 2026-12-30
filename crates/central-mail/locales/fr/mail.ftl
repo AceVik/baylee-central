@@ -1,4 +1,4 @@
-# The words of the mails Baylee Central sends (docs/email.md), in French.
+# The words of the mails Baylee Central sends (docs/accounts/email.md), in French.
 #
 # One message a line: `id = text`. `{ $name }` is replaced when a mail is written.
 

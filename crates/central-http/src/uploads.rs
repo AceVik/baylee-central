@@ -1,6 +1,6 @@
-//! Report parts being uploaded (`docs/reports.md` §"Intake"): how many at
-//! once, how many of one gateway, and how many a gateway may leave
-//! unfinished in an hour.
+//! Report parts being uploaded (`docs/operations/reports.md` §"Intake: native
+//! listener, raw bodies"): how many at once, how many of one gateway, and how many a
+//! gateway may leave unfinished in an hour.
 //!
 //! An upload holds its part in memory, so only [`UPLOADS`] run at once. A
 //! part that was never stored may be sent again, and two connections that
@@ -50,7 +50,7 @@ pub(crate) const UPLOADS_PER_GATEWAY: usize = 2;
 /// hour, and a gateway that was restarted in the middle of its uploads
 /// leaves two. A record too large for its line to carry in a minute can
 /// be sent five times, so six of those in an hour reach it
-/// (`docs/reports.md` says what that costs). A gateway that keeps the
+/// (`docs/operations/reports.md` says what that costs). A gateway that keeps the
 /// pace and never finishes holds its two slots for a quarter of the hour
 /// with it (thirty uploads of a minute), where it held them all hour.
 pub(crate) const UNFINISHED_PER_HOUR: u32 = 30;

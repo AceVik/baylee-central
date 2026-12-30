@@ -1,4 +1,4 @@
--- AI players (docs/ai-players.md): accounts an administrator marks as an AI,
+-- AI players (docs/play/ai-players.md): accounts an administrator marks as an AI,
 -- which fill a lonely person's ranked search. Everything lives in tables of
 -- its own; of the existing tables only gateway_sids changes, so that one AI
 -- session can hold a ranked sid for each of its live matches.

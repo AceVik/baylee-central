@@ -1,5 +1,5 @@
 // How AI players play, as Central answers it (crates/central-api/src/admin/ai.rs,
-// docs/ai-players.md §11, §12), for the stand-in Central of admin-central.ts:
+// docs/play/ai-setup.md §11, §12), for the stand-in Central of admin-central.ts:
 // decks with their versions and checks, the draw, ratings set by hand, prompts
 // and a language model's own changes. Refusals are the store's: 409 for a
 // change from an old version, a full format, a rating while it plays, and to
@@ -28,7 +28,7 @@ export type Path = {
 export type Model = {
   key: string; provider: string; model: string; label: string; from: string; paths: string[]; plays: boolean; substitute: number | null;
 };
-/** A language model's place in an upper league (docs/ai-players.md §13). */
+/** A language model's place in an upper league (docs/play/ai-setup.md §13). */
 export type Seat = { plan: { league: string; model: string; start_elo: number }; named: boolean; mind_since: number | null; others_today: number; house_today: number; paths: Path[] };
 export type Limits = {
   provider: string; subscription_daily: number | null; subscription_at_once: number; month_cents: number | null; day_cents: number | null;
@@ -42,7 +42,7 @@ export type Template = { source: "house" | "template"; key: string; format: stri
 export type Answered = { said: string | null; drafts: Record<string, unknown>[] } | { cause: string };
 export type Desk = {
   setups: Setup[]; board: Board; minds: { profile: string; seen_at: number | null }[]; templates: Template[];
-  /** The assistant, or none where it is not offered (docs/assistant.md, "Drafts for AI players"). */
+  /** The assistant, or none where it is not offered (docs/website/assistant.md, "Drafts for AI players"). */
   assistant: Assistant | null;
 };
 export type Assistant = { provider: string; left: number; next: Answered; polls: number };

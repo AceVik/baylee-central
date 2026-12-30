@@ -3,7 +3,7 @@
 //! rules engine led to a guide instead). No other page takes that phrase
 //! for its title, its headings or the words of a link to it, and every page
 //! names it where it links home. The same texts keep to the limits on
-//! Wizards' marks (`docs/website-design.md` §"Words for a search").
+//! Wizards' marks (`docs/website/navigation.md` §"Words for a search").
 #![forbid(unsafe_code)]
 
 use std::collections::BTreeMap;

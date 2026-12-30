@@ -25,7 +25,7 @@ pub enum Platform {
 }
 
 /// The last release that runs on a Mac with an Intel processor (Baylee
-/// `docs/releasing.md` §"No Intel Mac package"); its tag.
+/// `baylee:docs/releasing.md` §"No Intel Mac package"); its tag.
 pub const LAST_INTEL_MAC: &str = "v0.4.3-beta.o1";
 
 impl Platform {
@@ -114,10 +114,10 @@ pub enum Kind {
 }
 
 /// Which platform and kind an asset's file name is, by Baylee's release
-/// names (Baylee `docs/releasing.md` §"Installers", `release.rs`); anything
+/// names (Baylee `baylee:docs/releasing.md` §"Installers", `release.rs`); anything
 /// else, checksums and signatures included, is `None`. So is a `-v2`
 /// archive: since Baylee 0.2.6 it is a copy of the plain one, kept under its
-/// old name for updaters from 0.2.5 (Baylee `docs/releasing.md` §"The
+/// old name for updaters from 0.2.5 (Baylee `baylee:docs/releasing.md` §"The
 /// fallback build"), and no build for older processors any more.
 #[must_use]
 pub fn classify(name: &str) -> Option<(Platform, Kind)> {
@@ -128,7 +128,7 @@ pub fn classify(name: &str) -> Option<(Platform, Kind)> {
     };
     let rules: [(&str, &str, Platform, Kind); 14] = [
         // added to a release hours after the others, or not at all
-        // (Baylee `docs/mobile.md` §"The Android package of a release")
+        // (Baylee `baylee:docs/mobile.md` §"The Android package of a release")
         (
             "Baylee-",
             "-android-arm64-test.apk",
@@ -412,7 +412,7 @@ pub struct AndroidBefore {
     pub file: ReleaseFile,
     /// Whether it speaks the protocol of the newest release, and so of a
     /// server that runs it: a server lets no client with another to a table
-    /// (Baylee `docs/protocol.md` §"Which side checks the protocol"). One
+    /// (Baylee `baylee:docs/protocol.md` §"Which side checks the protocol"). One
     /// that does not is not offered any more.
     pub works: bool,
 }
@@ -750,7 +750,7 @@ pub struct Views {
     pub since: String,
 }
 
-/// The places the developer is given to (Baylee `docs/legal.md`,
+/// The places the developer is given to (Baylee `baylee:docs/legal.md`,
 /// "Donations"), each under his developer name and not the project's: the
 /// platform's own name and the address, in the order they are shown.
 pub const GIVING: [(&str, &str); 3] = [
@@ -885,7 +885,7 @@ pub enum Section {
     /// `/account/notifications`: Web Push on this device.
     Notifications,
     /// `/account/admin`: an administrator makes a reset code for an
-    /// account (`docs/account-reset.md`). In no navigation: the overview
+    /// account (`docs/accounts/account-reset.md`). In no navigation: the overview
     /// leads an administrator to it, and it shows nothing to anyone else.
     Admin,
     /// `/account/admin/overview`: the administration's counts, each leading
@@ -899,11 +899,11 @@ pub enum Section {
     AdminUser([u8; 16]),
     /// `/account/admin/games`: every finished ranked game of a period, by
     /// format and by who sat at the table (Central's
-    /// `docs/administration.md` §"Ranked games").
+    /// `docs/administration.md` §"Ranked games (18 December 2026)").
     AdminGames,
     /// `/account/admin/stats`: counts of accounts, ranked games, leagues,
     /// hosts and activity over a period (Central's `docs/administration.md`
-    /// §"Statistics").
+    /// §"Statistics (18 December 2026)").
     AdminStats,
     /// `/account/admin/gateways`: the registered gateways, their approval
     /// and their tokens.
@@ -913,24 +913,24 @@ pub enum Section {
     /// `/account/admin/legacy`: what is left of the legacy store.
     AdminLegacy,
     /// `/account/admin/ai`: the AI players, the settings for every AI and
-    /// the runner tokens (`docs/ai-players.md` §1, §2, §5).
+    /// the runner tokens (`docs/play/ai-players.md` §1, §2, §5).
     AdminAi,
     /// `/account/admin/ai/<its id in hex>`: one AI player with its decks,
-    /// its ratings and its prompt (`docs/ai-players.md` §11). Its address is
+    /// its ratings and its prompt (`docs/play/ai-setup.md` §11). Its address is
     /// read as [`Section::AdminUser`]'s.
     AdminAiPlayer([u8; 16]),
     /// `/account/admin/assistant`: the assistant's provider, key, tiers and
-    /// limits (`docs/assistant.md` §8).
+    /// limits (`docs/website/assistant-settings.md` §8).
     AdminAssistant,
     /// `/account/admin/pictures`: the reported profile pictures, an
-    /// account's case and their moderation (`docs/profile-pictures.md`).
+    /// account's case and their moderation (`docs/accounts/profile-pictures.md`).
     AdminPictures,
     /// `/account/admin/feedback`: bug and crash reports, triaged
-    /// (`docs/reports.md`). As `Admin`: in no navigation, and nothing for
+    /// (`docs/operations/reports.md`). As `Admin`: in no navigation, and nothing for
     /// anyone without the role.
     Feedback,
     /// `/account/admin/feedback-tokens`: the report tokens, their making and
-    /// their revocation (`docs/reports.md` §"Report tokens").
+    /// their revocation (`docs/operations/report-tokens.md` §"Report tokens").
     FeedbackTokens,
     /// `/account/admin/feedback/<id in hex>`: one report. Every report's
     /// address is this one page (`Page::from_slug`); the island reads the
@@ -1037,7 +1037,7 @@ impl Section {
     /// Whether it is under `/{lang}/account/admin`: the administration's
     /// pages and the feedback's. Their island is the administration's
     /// (`Administration`), in a module of its own that no other page loads
-    /// (`docs/proposals/frontend-rewrite.md` §27).
+    /// (`docs/decisions/website-moderation.md` §27).
     #[must_use]
     pub const fn administration(self) -> bool {
         self.admin() || matches!(self, Section::Feedback | Section::Report)

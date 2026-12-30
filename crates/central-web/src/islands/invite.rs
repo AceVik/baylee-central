@@ -370,7 +370,7 @@ fn invite_preview_head(lang: Lang, preview: &FriendInvitePreview) -> AnyView {
     .into_any()
 }
 
-/// The client's link that takes this invite up (Baylee `docs/client.md`,
+/// The client's link that takes this invite up (Baylee `baylee:docs/client.md`,
 /// "Taking up an invite from a link"): `baylee://invite/` and the code, for
 /// a canonical code only, the one spelling the client reads. The client
 /// asks Central who made the invite and asks the person before it accepts;

@@ -1,4 +1,4 @@
-//! Password change under a live session (`docs/native-login.md` §"Password
+//! Password change under a live session (`docs/accounts/native-login.md` §"Password
 //! change"): the identity service proves the current password with a fresh
 //! OPAQUE login; this commits the new record and the same master key wrapped
 //! under it, ends every session of the account and issues the caller's next.

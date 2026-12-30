@@ -1,4 +1,4 @@
-//! Signing in from Baylee's own page (`docs/page-sign-in.md`; migration
+//! Signing in from Baylee's own page (`docs/accounts/page-sign-in.md`; migration
 //! 000084): the codes the website approves a page session with, the page
 //! session a redeemed one gives, and the one-use tickets for sockets.
 //!
@@ -42,7 +42,7 @@ fn bytes<const N: usize>(row: &QueryResult, column: &str) -> Result<[u8; N], Err
 
 /// The gateways Baylee's own page may reach, by origin: approved and enabled,
 /// official or not, in a fixed order. The page's content policy is written from
-/// them (`docs/page-sign-in.md` §"Which gateways the page may reach").
+/// them (`docs/accounts/page-sign-in.md` §"Which gateways the page may reach").
 ///
 /// # Errors
 /// `Unavailable` for the database.

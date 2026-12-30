@@ -1,5 +1,5 @@
 //! The contact form: posts to `/site/contact` on this origin, which Caddy
-//! passes to Baylee's feedback service (Baylee `docs/feedback.md`): the
+//! passes to Baylee's feedback service (Baylee `baylee:docs/feedback.md`): the
 //! message, the name and address only if given, the page's language and
 //! the honeypot. Without script the form cannot be sent at all (the CSP's
 //! `form-action 'none'`), so nothing ever ends up in an address bar.

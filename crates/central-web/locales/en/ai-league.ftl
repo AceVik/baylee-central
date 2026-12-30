@@ -1,5 +1,5 @@
 # The AIs of the upper leagues, their models, places, names and what they
-# noticed (docs/ai-players.md §13, §14).
+# noticed (docs/play/ai-setup.md §13, §14).
 
 # The leagues
 ai-league = League

@@ -3,7 +3,7 @@ import { expect, type Page, type Route, test } from "@playwright/test";
 
 import { axe, narrow, schemes, targets, watch } from "./check.ts";
 
-// The reset page (docs/account-reset.md) in a real browser, against a
+// The reset page (docs/accounts/account-reset.md) in a real browser, against a
 // stand-in for Central's browser surface. The crypto is real: the committed
 // central-web-crypto module in its Worker. A stand-in holds no account's
 // OPAQUE key and no recovery wrapper, so what needs them (a vault kept with
@@ -688,7 +688,7 @@ function requests(page: Page): string[] {
   return sent;
 }
 
-// The reset mail's button links to `/{lang}/reset#code=RESET-…` (docs/email.md,
+// The reset mail's button links to `/{lang}/reset#code=RESET-…` (docs/accounts/email.md,
 // "The code in the button's link"): the island fills the field from the
 // fragment, removes it from the address bar at once and sends nothing until
 // the person sends the form.

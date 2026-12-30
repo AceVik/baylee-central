@@ -1,7 +1,8 @@
-//! Signing in with a device's own key (migration 000087, `docs/device-sign-in.md`):
-//! who may add a device and how many, what its session is and is not, that it never
-//! counts as a password just proven, and everything that removes it. What the device
-//! signs is `central-identity`'s and `central-client`'s to test.
+//! Signing in with a device's own key (migration 000087,
+//! `docs/accounts/device-sign-in.md`): who may add a device and how many, what its
+//! session is and is not, that it never counts as a password just proven, and
+//! everything that removes it. What the device signs is `central-identity`'s and
+//! `central-client`'s to test.
 use super::{
     AccountStore, Error, Identity, ServerKeys, Token,
     deletion::{admin_revision, count, gateway, id, sql},
@@ -526,10 +527,10 @@ async fn administration_needs_the_password(devices: &Devices<'_>) {
     grant(&old).await.unwrap();
 }
 
-/// The table of `docs/device-sign-in.md` §"What still asks for the password", each
-/// row with a session a password just made first, so that the row refuses for the
-/// proof and for nothing else. The rows only the website may ask take no native
-/// session at all, and no device's session can be the website's.
+/// The table of `docs/accounts/device-sign-in.md` §"What still asks for the
+/// password", each row with a session a password just made first, so that the row
+/// refuses for the proof and for nothing else. The rows only the website may ask
+/// take no native session at all, and no device's session can be the website's.
 #[expect(
     clippy::too_many_lines,
     reason = "one table, read from top to bottom, with one line of it left out nowhere"
@@ -721,7 +722,7 @@ async fn it_never_counts_as_a_password_just_proven(devices: &Devices<'_>) {
 
 /// The e-mail address opens the account's reset by mail, so a device's session reads it
 /// and changes nothing of it. A session whose password was proven, however long ago,
-/// changes what `docs/email.md` lets it.
+/// changes what `docs/accounts/email.md` lets it.
 async fn it_never_changes_the_address(devices: &Devices<'_>) {
     let store = devices.store;
     let (identity, native) = devices.player("device-address").await;

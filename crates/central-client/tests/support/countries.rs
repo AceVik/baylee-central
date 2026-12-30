@@ -1,8 +1,9 @@
 //! The country counts over the real listeners (`docs/administration.md`
-//! §"Countries"): the listener looks a registration's and a password
-//! sign-in's address up and lets only its country in, which the month's
-//! count takes. The suite's table puts documentation addresses, each sent
-//! as the proxy's `X-Forwarded-For`, in countries of their own:
+//! §"Countries (18 December 2026)"): the listener looks a registration's
+//! and a password sign-in's address up and lets only its country in,
+//! which the month's count takes. The suite's table puts documentation
+//! addresses, each sent as the proxy's `X-Forwarded-For`, in countries of
+//! their own:
 //! 198.51.100.66 in `BV` (this suite's browser), 198.51.100.67 and the
 //! IPv6 block `2001:db8::/64` in `AQ` (its native sign-ins). Every other
 //! address is in `ZZ`, and so is a native request that came without the

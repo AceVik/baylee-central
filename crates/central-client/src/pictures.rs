@@ -1,4 +1,4 @@
-//! Profile pictures (`docs/profile-pictures.md`) for a client: its own
+//! Profile pictures (`docs/accounts/profile-pictures.md`) for a client: its own
 //! picture, which it reads, sets and removes, the keys of the pictures of
 //! public tags, a report of one, and the path a picture is read at. Both
 //! listeners answer [`Session::picture_keys`] by the same rules (on the
@@ -28,7 +28,7 @@ pub struct OwnPicture {
 /// One of a picture's files, which share its key. Every picture has the
 /// still's two; one that moves ([`TaggedPicture::moving`]) also has its
 /// sequence. All are 256 px, 8 bits, BT.601 coefficients at full range with
-/// BT.709 primaries and the sRGB curve (`docs/profile-pictures.md`).
+/// BT.709 primaries and the sRGB curve (`docs/accounts/profile-pictures.md`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PictureFile {
     /// The still as AVIF, 4:4:4; for a picture that moves, its first frame.

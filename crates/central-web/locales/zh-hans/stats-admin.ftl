@@ -1,5 +1,5 @@
-# 管理后台的统计（Central 的 docs/administration.md “Statistics”）：
-# 基于 Baylee Central 已保存数据的计数。
+# 管理后台的统计（Central 的 docs/administration.md “Statistics (18
+# December 2026)”）： 基于 Baylee Central 已保存数据的计数。
 
 admin-stats-title = 统计
 admin-stats-lead = 基于 Baylee Central 已保存数据的计数：账号、排位对局、段位、主机，以及登录的人数。这里没有任何能指向某个账号的信息。

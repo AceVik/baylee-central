@@ -1,4 +1,4 @@
-//! Signing in from Baylee's own page (migration 000084, `docs/page-sign-in.md`):
+//! Signing in from Baylee's own page (migration 000084, `docs/accounts/page-sign-in.md`):
 //! who may start, approve and end a code, that a code is spent by the first
 //! redeem that names it, what the page session it gives is and is not, that the
 //! half kept with it ends with it, and the one-use tickets of its sockets. Which of an account's two clients has its

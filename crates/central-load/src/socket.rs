@@ -1,4 +1,4 @@
-//! The native push socket (`GET /v1/ws`, `docs/push-socket.md`) as the
+//! The native push socket (`GET /v1/ws`, `docs/website/push-socket.md`) as the
 //! Baylee client holds it: opened with the session's bearer, every server
 //! frame read (`ready`, `presence`, `table`, `social`, `chat`), the server's
 //! pings answered, and closed with 1000 when the player leaves.

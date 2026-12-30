@@ -1,5 +1,5 @@
 //! `--import-reports-stdin`: the one-time copy of the feedback service's open
-//! reports (`docs/reports.md` §"Order", Baylee `docs/feedback.md` §"The
+//! reports (`docs/history/report-design.md` §"Order", Baylee `baylee:docs/feedback.md` §"The
 //! one-time copy to Central"), under the migrator login.
 //!
 //! Standard input holds the migration document first (`{"database": …}`,

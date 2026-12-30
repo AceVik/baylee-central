@@ -102,7 +102,7 @@ impl Session {
 
     /// The key of this device's local chat vault whose 32-byte scope is
     /// `scope` (Baylee's `password.vault`), derived one way from the master
-    /// key (`docs/crypto-protocol.md` §"Derived from the master key"), so the
+    /// key (`docs/security/crypto-protocol.md` §"Derived from the master key"), so the
     /// vault opens without the password. The master key stays inside.
     ///
     /// # Errors

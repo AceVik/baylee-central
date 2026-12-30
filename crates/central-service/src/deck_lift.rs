@@ -1,5 +1,5 @@
 //! `--lift-decks-stdin`: the one-time lift of the decks that began at 150
-//! (`docs/ranked.md` §"The lift of the decks that began at 150"), under the
+//! (`docs/gateways/ranked.md` §"The lift of the decks that began at 150"), under the
 //! migrator login. It takes the migration document; `"apply": true` writes,
 //! without it nothing is (a dry run); `"undo": true` takes the lift back
 //! instead. Standard output has the counts by format and no name or ID.

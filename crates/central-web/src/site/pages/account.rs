@@ -43,7 +43,7 @@ pub fn register(cx: &Context<'_>) -> Built {
 }
 
 /// A new password with an administrator's reset code
-/// (`docs/account-reset.md`): reached by its link from the sign-in form and
+/// (`docs/accounts/account-reset.md`): reached by its link from the sign-in form and
 /// from the reset mail, in no navigation and no sitemap.
 pub fn reset(cx: &Context<'_>) -> Built {
     over_start(cx, words::reset_title(cx.lang), words::reset_lead(cx.lang))

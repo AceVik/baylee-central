@@ -1,4 +1,4 @@
-//! Web Push on this device (`docs/notifications.md`), unchanged from the
+//! Web Push on this device (`docs/website/notifications.md`), unchanged from the
 //! previous site: the categories are the account's (Central), the opt-in is
 //! this browser's. Enabling asks the browser's permission inside the click,
 //! drops any earlier subscription (another account's on a shared device),

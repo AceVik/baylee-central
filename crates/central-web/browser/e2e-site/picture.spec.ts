@@ -9,7 +9,7 @@ import { axe, narrow, schemes } from "./check.ts";
 import { NO_AWARDS } from "./awards.ts";
 
 // Profile pictures on the profile page (crates/central-web/src/islands/picture.rs,
-// docs/profile-pictures.md) in a real browser, against a stand-in for
+// docs/accounts/profile-pictures.md) in a real browser, against a stand-in for
 // Central's browser surface. Every picture is synthetic: drawn here, or the
 // files in pictures/ (README there). The page opens the file itself, places
 // a square and sends a lossless square PNG; Central's own decoding of

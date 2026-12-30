@@ -1,5 +1,5 @@
-//! A browser's sign-in at a gateway (`docs/web-accounts.md` §"Signing in at a
-//! gateway from the browser"; Baylee `docs/proposals/browser-sign-in.md`, whose
+//! A browser's sign-in at a gateway (`docs/accounts/pairing.md` §"Signing in at a
+//! gateway from the browser"; Baylee `baylee:docs/proposals/browser-sign-in.md`, whose
 //! section "The interface between Central and Baylee" is the contract).
 //!
 //! The website asks what gateway the browser came from and, once the person

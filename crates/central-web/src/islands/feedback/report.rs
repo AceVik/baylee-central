@@ -1,5 +1,5 @@
 //! `/{lang}/account/admin/feedback/<id in hex>`: one report, read and
-//! decided (`docs/reports.md` §"The website's section"): what the player
+//! decided (`docs/operations/reports.md` §"The website's section"): what the player
 //! wrote, what the client sent, where it came from, its triage, notes, the
 //! lists it belongs with, its history, and the trash; the way back to the
 //! list it was opened from (its query rides along in the address) and to

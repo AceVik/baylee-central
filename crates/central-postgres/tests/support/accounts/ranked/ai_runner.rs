@@ -1,4 +1,4 @@
-//! AI runner tokens (`docs/ai-players.md` §2): an administrator makes one for
+//! AI runner tokens (`docs/play/ai-players.md` §2): an administrator makes one for
 //! a runner machine; it trades itself for native sessions of the AI accounts
 //! it lists, at most four at once for an account; two of them hold a seat in
 //! two matches at once; a revocation ends every session it minted.

@@ -1,5 +1,5 @@
-//! Signing in with a device's own key (`docs/crypto-protocol.md` §"A device's
-//! key"; `docs/device-sign-in.md`).
+//! Signing in with a device's own key (`docs/security/crypto-protocol.md` §"A
+//! device's key"; `docs/accounts/device-sign-in.md`).
 //!
 //! The device keeps 32 random bytes that only its system's check of a finger or a
 //! face releases. Baylee's client derives an Ed25519 key from them and signs
@@ -135,7 +135,8 @@ impl MasterKey {
     /// Lend the key to `keep`, which wraps it for a device under the device's
     /// secret and Central's half. The one way it leaves this crate unwrapped:
     /// `keep` copies it nowhere else and never logs it. Not there in a browser,
-    /// whose page keeps the key from every caller (`docs/page-sign-in.md`).
+    /// whose page keeps the key from every caller
+    /// (`docs/accounts/page-sign-in.md`).
     #[cfg(not(target_arch = "wasm32"))]
     pub fn lend_to_device<T>(&self, keep: impl FnOnce(&[u8; 32]) -> T) -> T {
         keep(self.expose())

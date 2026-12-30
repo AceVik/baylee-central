@@ -1,4 +1,4 @@
-//! The legacy store's sign-in and move over real HTTP (`docs/native-login.md`
+//! The legacy store's sign-in and move over real HTTP (`docs/accounts/native-login.md`
 //! §"Legacy login"), on a second listener whose service holds the store: the
 //! good path from discovery to the closed move and the gateway's admission;
 //! and the attacks: a wrong password, the per-name budget and the lockout, a

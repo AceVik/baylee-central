@@ -1,5 +1,5 @@
 //! The session's own ranked data, in bounded pages for the account download
-//! (`docs/ranked.md` §"Publication and storage"). Another account appears
+//! (`docs/gateways/ranked.md` §"Publication and storage"). Another account appears
 //! only as the public account ID of a settled receipt's opponent: never its
 //! deck, commitment, rating, seat or consent. No host evidence, journal,
 //! seed, alias, token or credential has a field here.

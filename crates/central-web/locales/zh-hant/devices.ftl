@@ -1,5 +1,5 @@
 # /{lang}/account/security: the devices that sign in with a key of their own
-# (docs/device-sign-in.md).
+# (docs/accounts/device-sign-in.md).
 
 devices-title = 不需密碼登入的裝置
 devices-lead = 登入時，像平常一樣解鎖裝置即可。請移除你不再擁有或不再使用的裝置。

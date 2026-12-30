@@ -4,7 +4,7 @@ import { expect, type Page, type Route, test } from "@playwright/test";
 
 import { narrow, onlyDesktop, rings, schemes, targets } from "./check.ts";
 
-// The leaderboards (crates/central-web/src/islands/ranked/, docs/website-design.md
+// The leaderboards (crates/central-web/src/islands/ranked/, docs/website/pages.md
 // §"The leaderboards") in a real browser, against a stand-in for Central's
 // public ranked reads. Every row is synthetic, built from ranked.json, whose
 // shapes the island's Rust tests read with central-api's own types.
@@ -427,7 +427,7 @@ test("on a phone the choices fold behind one button and the first three are on t
 test("a league of two keeps the board's shape, and a long model name is whole on a wide screen", async ({ page }, info) => {
   const [one, two] = rows("ai", "gold", 2);
   if (!one || !two) throw new Error("two rows");
-  // the longest label an AI player can have (docs/ai-players.md §2)
+  // the longest label an AI player can have (docs/play/ai-players.md §2)
   one.name = "KI-Beispiel-Meister";
   one.ai = { kind: "model", label: "Beispielmodell 5.5 Extra High · Denkend!" };
   expect(one.ai.label).toHaveLength(40);

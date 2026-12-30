@@ -1,4 +1,4 @@
-//! Reports (migration 000018, `docs/reports.md`): filed only by an approved
+//! Reports (migration 000018, `docs/operations/reports.md`): filed only by an approved
 //! gateway's `sso` token or the bridge, parts stored only as announced and
 //! once, an administrator's lists, triage by its rules (revision, one
 //! duplicate level, assignees who are administrators), notes by their

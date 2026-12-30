@@ -1,5 +1,5 @@
 //! The assistant's settings as an administrator sets them on the website
-//! (`docs/assistant.md` §8): the provider, its key, the tiers and the
+//! (`docs/website/assistant-settings.md` §8): the provider, its key, the tiers and the
 //! budgets. Both the page and Central hold them to [`Settings::check`].
 //!
 //! The provider's key travels in one request only, as a [`ProviderKey`]:
@@ -216,7 +216,7 @@ pub struct Settings {
 }
 
 impl Default for Settings {
-    /// Off, `DeepSeek`'s endpoint, and the budgets of `docs/assistant.md` §5.
+    /// Off, `DeepSeek`'s endpoint, and the budgets of `docs/website/assistant-settings.md` §5.
     fn default() -> Self {
         let tier = |effort, max_tokens, within_secs| TierSettings {
             offered: true,
@@ -530,7 +530,7 @@ pub struct KeyState {
 
 /// What the assistant did since the UTC day began, as the running service
 /// counts it in memory: a restart starts the counts again, as it starts the
-/// budgets they are held against (`docs/assistant.md` §5). Counts only: no
+/// budgets they are held against (`docs/website/assistant-settings.md` §5). Counts only: no
 /// account, no ask and no answer is in it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

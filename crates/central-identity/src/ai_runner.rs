@@ -1,4 +1,4 @@
-//! The AI runner's exchange (`docs/ai-players.md` §2): a runner token,
+//! The AI runner's exchange (`docs/play/ai-players.md` §2): a runner token,
 //! presented in the body on the native listener with no `Authorization`
 //! header, for a native session of one AI account it lists, answered with
 //! the same signed bearer a sign-in yields. The administration's side, the

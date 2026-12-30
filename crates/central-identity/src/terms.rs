@@ -1,4 +1,4 @@
-//! Central's own terms of use, compiled in from `legal/` (`docs/terms.md`),
+//! Central's own terms of use, compiled in from `legal/` (`docs/accounts/terms.md`),
 //! and the operations on terms.
 use super::{Error, IdentityService, Request, Response, Session, Surface, Token};
 use central_api::{email::EmailRequest, owner::OwnerRequest};
@@ -132,7 +132,7 @@ pub(super) fn needs_acceptance(request: &Request) -> bool {
             | Request::PageStart { .. }
             | Request::Admin { .. }
             | Request::AdminClient { .. }
-            // A move's export and close wait for the terms, as gateway tokens (`docs/native-login.md` §"Legacy login").
+            // A move's export and close wait for the terms, as gateway tokens (`docs/accounts/native-login.md` §"Legacy login").
             | Request::LegacyExport
             | Request::LegacySourcePage { .. }
             | Request::LegacyFinishArchive { .. }
@@ -148,7 +148,7 @@ pub(super) fn needs_acceptance(request: &Request) -> bool {
                 | OwnerRequest::CreateToken { .. }
         }
     ) || matches!(
-        // An account's address (`docs/email.md`): naming and confirming one
+        // An account's address (`docs/accounts/email.md`): naming and confirming one
         // needs the terms; reading it, withdrawing one that waits and
         // removing it stay open, as deleting the account does.
         request,

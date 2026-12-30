@@ -810,7 +810,7 @@ fn what_is_written_into_the_html_is_escaped() {
 
 /// Writes every mail in English and German, as HTML and as text, into
 /// the folder `BAYLEE_MAIL_SHOTS` names, to be looked at in a browser
-/// (`docs/email.md`, "The mails"); with the logo too, as `…-logo.html`,
+/// (`docs/accounts/email.md`, "The mails"); with the logo too, as `…-logo.html`,
 /// whose `cid:` a browser cannot resolve (point it at a local picture to
 /// look). Its codes are fresh random ones and its address and site are
 /// reserved names.

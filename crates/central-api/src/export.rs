@@ -1,5 +1,5 @@
 //! What Central knows about an account, for the person's own export (GDPR
-//! Art. 15 and 20; `docs/account-deletion.md`). Metadata only: no field
+//! Art. 15 and 20; `docs/accounts/account-deletion.md`). Metadata only: no field
 //! carries a credential, a wrapper, a digest, a token or a ciphertext. The
 //! encrypted half (the account document and the private objects) is read and
 //! decrypted by the client.

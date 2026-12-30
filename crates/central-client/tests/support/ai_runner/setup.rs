@@ -1,5 +1,5 @@
 //! An AI's setup from the website to its runner and back
-//! (`docs/ai-players.md` §11), at the largest sizes the wire takes: an
+//! (`docs/play/ai-setup.md` §11), at the largest sizes the wire takes: an
 //! administrator adds a deck, the runner reads and checks it, and only then
 //! may it offer the deck.
 use super::{AdminAnswer, AdminRequest, AiRequest, AiResponse, Desk, Http, Response};

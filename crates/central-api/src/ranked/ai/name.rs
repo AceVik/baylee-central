@@ -1,5 +1,5 @@
 //! What Central says about a name a language model proposed for itself
-//! (`docs/ai-players.md` §13). No program knows every person and every
+//! (`docs/play/ai-setup.md` §13). No program knows every person and every
 //! insult: what passes here is offered to an administrator, who chooses.
 use super::league::{MAX_NAMES, NAMES_WANTED, NameIdea, NameVerdict};
 use crate::profile::{ai_prefixed, reserved, valid_display_name};

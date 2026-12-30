@@ -1,4 +1,4 @@
-//! Registration's proof of work (`docs/registration-abuse.md`): Central
+//! Registration's proof of work (`docs/accounts/registration-abuse.md`): Central
 //! issues a random nonce, keeps it in memory with the price it asked, and
 //! takes a solution once, no sooner than three seconds after it was issued
 //! and checked against that price alone.
@@ -58,7 +58,7 @@ pub(crate) const PARTS: u8 = 8;
 /// The difficulty when registrations are few: 128 evaluations on average
 /// for all parts together, about a second of a laptop's browser and four
 /// of a browser slowed four times, what the SHA-256 proof of sixteen bits
-/// cost before it (measured, `docs/registration-abuse.md` §"A proof that
+/// cost before it (measured, `docs/accounts/registration-abuse.md` §"A proof that
 /// costs memory").
 pub(crate) const BASE: u8 = 4;
 /// Registrations an hour that cost no more than the base.
@@ -98,7 +98,7 @@ const _: () = assert!(HELD as u64 > PUBLIC_PER_SECOND as u64 * (lifetime(MOST).a
 
 /// How long a challenge of `extra` bits over the base lives: [`LIFETIME`],
 /// doubled for each bit past [`PATIENT`], as the work doubles
-/// (`docs/registration-abuse.md` §"A proof that costs memory" has what a
+/// (`docs/accounts/registration-abuse.md` §"A proof that costs memory" has what a
 /// slowed browser needed of it).
 const fn lifetime(extra: u8) -> Duration {
     Duration::from_secs(LIFETIME.as_secs() << extra.saturating_sub(PATIENT))
@@ -121,8 +121,8 @@ pub enum Agent {
 /// monthly country counts the country the address is in. The default is a
 /// request as a person's browser sends it, with no country. Of this
 /// only the difficulty of the one challenge is kept, and a country only as
-/// one more in its month's count (`docs/administration.md` §"Countries");
-/// nothing is logged.
+/// one more in its month's count (`docs/administration.md` §"Countries (18
+/// December 2026)"); nothing is logged.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Seen {
     /// No `Accept-Language`, which every browser sends.
@@ -142,7 +142,7 @@ pub struct Seen {
 }
 
 /// The bits a request's look adds, [`SUSPICION`] at most, counted as the
-/// Impressum's service counts them (`docs/registration-abuse.md`
+/// Impressum's service counts them (`docs/accounts/registration-abuse.md`
 /// §"Hardened"). A person's browser scores 0. `signals` is what the page
 /// reported of its browser ([`central_api::register::SIGNALS`]); other bits
 /// say nothing. Every sign only ever adds work: none refuses.

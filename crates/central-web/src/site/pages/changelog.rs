@@ -1,7 +1,7 @@
 //! The changelog (`/en/changelog`): the newest releases and what each
 //! changed, as their notes on GitHub list it. The notes are written in
 //! English, so the page is too, and the other languages' addresses lead
-//! here (docs/proposals/frontend-rewrite.md §29). Every title is text; a
+//! here (docs/decisions/website-discovery.md §29). Every title is text; a
 //! link is a release's page or one of Baylee's pull requests, as the server
 //! checked them (`central-web-server`'s `fetch::notes`).
 

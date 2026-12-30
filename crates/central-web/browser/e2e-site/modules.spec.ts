@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { NAV, nav, open, world } from "./admin-central.ts";
 import { open as openFeedback, world as feedbackWorld } from "./feedback-stand-in.ts";
 
-// The islands come as two WebAssembly modules (docs/proposals/frontend-rewrite.md
+// The islands come as two WebAssembly modules (docs/decisions/website-moderation.md
 // §27): the public one, which every page with islands loads, and the
 // administration's, which only /{lang}/account/admin… loads. A page loads
 // one of them and never the other, and its islands work with it: a public

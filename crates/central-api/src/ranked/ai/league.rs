@@ -1,4 +1,4 @@
-//! League AIs (`docs/ai-players.md` §13): language models that hold a place in
+//! League AIs (`docs/play/ai-setup.md` §13): language models that hold a place in
 //! one of the upper leagues. An administrator says which models there are, how
 //! many AIs a league has and what may be spent; the runner reads it with its
 //! setup and says which of the ways to its model work. Keys and sign-ins stay

@@ -7,7 +7,7 @@ pub struct Status {
     pub identity: Identity,
     /// The account's canonical username.
     pub username: String,
-    /// The account's public tag, once it has one (`docs/web-accounts.md`).
+    /// The account's public tag, once it has one (`docs/accounts/web-accounts.md`).
     pub tag: Option<u32>,
     /// How the account chose to be shown to its friends (migration 000033).
     pub presence: central_api::presence::Choice,

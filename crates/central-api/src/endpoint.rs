@@ -26,11 +26,11 @@ pub fn is_official_origin(origin: &str) -> bool {
 }
 
 /// Baylee's own page, the whole game in a browser: the one site a master key may
-/// be sealed to (the owner's decision of 29.12.2026, `docs/page-sign-in.md`).
+/// be sealed to (the owner's decision of 29.12.2026, `docs/accounts/page-sign-in.md`).
 /// Compiled: a live Central's configuration turns it on and names no other.
 pub const PLAY_ORIGIN: &str = "https://play.baylee.app";
 /// Baylee's website, the only place where a password is typed for Baylee's own
-/// page (`docs/page-sign-in.md`).
+/// page (`docs/accounts/page-sign-in.md`).
 pub const SITE_ORIGIN: &str = "https://baylee.app";
 
 /// Explicit environment selection; development never falls back to live services.

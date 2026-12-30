@@ -692,7 +692,7 @@ body:has(dialog[open]) .wave {
 
 /* ---- the game itself: one recording of the table, above the fold ---------- */
 
-/* Card images in it are Wizards' (Baylee's docs/legal.md §3): the picture is
+/* Card images in it are Wizards' (Baylee's baylee:docs/legal.md §3): the picture is
    drawn whole and at one scale, nothing of ours lies on it (it stands above
    the hero's fading foot), no filter, tint or motion touches it, and the
    credit stands under it. Below 1100 px it follows the heading; wider, it is

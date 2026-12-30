@@ -1,8 +1,8 @@
 //! `/{lang}/account/admin/stats`: the administration's statistics
-//! (Central's `docs/administration.md` §"Statistics"), counts from what
-//! Central keeps already over the last 7, 30, 90 or 365 days
-//! (`AdminRequest::Statistics`): accounts, ranked games by format and by
-//! week, how people fared against AI players, the season's leagues, the
+//! (Central's `docs/administration.md` §"Statistics (18 December 2026)"),
+//! counts from what Central keeps already over the last 7, 30, 90 or 365
+//! days (`AdminRequest::Statistics`): accounts, ranked games by format and
+//! by week, how people fared against AI players, the season's leagues, the
 //! hosts, how long games took, the daily sweep's activity counts and the
 //! retention of the last twelve weeks' accounts. Every figure is a count or
 //! made of counts; nothing here names an account. Days and weeks are UTC,

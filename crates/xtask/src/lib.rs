@@ -1,5 +1,5 @@
 //! Development tasks for Baylee Central, one implementation for Linux, macOS
-//! and Windows (`docs/xtask.md`): the gate, the code policy, the `PostgreSQL`
+//! and Windows (`docs/operations/xtask.md`): the gate, the code policy, the `PostgreSQL`
 //! and development smoke fixtures, the secret scan, the website's
 //! WebAssembly crypto build and the website's assets.
 //!

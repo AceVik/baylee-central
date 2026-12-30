@@ -1,5 +1,5 @@
 //! Setting a new password with a reset code, one an administrator made or
-//! one Central mailed (`docs/account-reset.md`): the account's data kept
+//! one Central mailed (`docs/accounts/account-reset.md`): the account's data kept
 //! with the recovery code, or a new, empty vault after the warning. The
 //! password and the recovery code go only to the crypto Worker; Central
 //! sees the reset code and OPAQUE messages. Everything the form asks is in
@@ -622,7 +622,7 @@ pub fn Reset(lang: Lang, worker: String) -> impl IntoView {
     };
     let mail = Mail::early();
     // As a registration's form: one sent faster than a person types is not
-    // sent (`docs/registration-abuse.md`). Here the person is told, and
+    // sent (`docs/accounts/registration-abuse.md`). Here the person is told, and
     // may try again.
     let shown = StoredValue::new(0u64);
     Effect::new(move |_| shown.set_value(super::pow::now_ms()));

@@ -1,4 +1,4 @@
-# The administration's page of the assistant (docs/assistant.md §8): the
+# The administration's page of the assistant (docs/website/assistant-settings.md §8): the
 # provider, its key, the tiers and the limits.
 
 admin-assistant-title = 助理

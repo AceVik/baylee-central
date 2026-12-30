@@ -1,6 +1,7 @@
 //! What an administrator asks from the game client (`docs/administration.md` §"From the
-//! game client"): a closed list of its own on the native listener, under the client's
-//! session. It is less than the website's [`super::AdminRequest`] in both directions.
+//! game client (25 December 2026)"): a closed list of its own on the native listener,
+//! under the client's session. It is less than the website's [`super::AdminRequest`] in
+//! both directions.
 //!
 //! - What it cannot ask: administrator rights, a reset of a sign-in, a tag, a token or key of
 //!   any kind, registration, anything that deletes for good. There is no request for them, so

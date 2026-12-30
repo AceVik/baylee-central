@@ -1,4 +1,4 @@
-//! The assistant over real native HTTP (`docs/assistant.md`), before any
+//! The assistant over real native HTTP (`docs/website/assistant.md`), before any
 //! settings are saved: nothing is offered, no job starts, and only a signed-in
 //! person's session is answered at all.
 use super::{

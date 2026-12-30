@@ -1,4 +1,4 @@
-//! AI players (`docs/ai-players.md`): an administrator creates one with no
+//! AI players (`docs/play/ai-players.md`): an administrator creates one with no
 //! password, its runner offers a deck under a runner session, and a lonely
 //! person's search gets it at once, or after the wait an administrator set;
 //! one AI session holds a seat in two matches at once; no flow gives an AI a

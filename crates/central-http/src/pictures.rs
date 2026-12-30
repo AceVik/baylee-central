@@ -1,6 +1,6 @@
 //! `PUT /v1/picture` on the native listener and `POST /v1/page/picture` on the
 //! page's: a signed-in client's own profile picture
-//! (`docs/profile-pictures.md` §"From the game client"), beside the
+//! (`docs/accounts/profile-pictures.md` §"From the game client"), beside the
 //! website's `PUT /api/v1/picture` and with the same bounds, budget, block and
 //! conversion.
 //!

@@ -1,4 +1,4 @@
-# Independent recovery-code vectors (docs/crypto-protocol.md §"Recovery code"):
+# Independent recovery-code vectors (docs/security/crypto-protocol.md §"Recovery code"):
 # Python's RFC 4648 base32 translated to Crockford's alphabet, pyca/cryptography's
 # HKDF-SHA512 and libsodium's XChaCha20-Poly1305 (PyNaCl). The unit tests in
 # src/vault/recovery.rs hold the crate to this output. To print it again:

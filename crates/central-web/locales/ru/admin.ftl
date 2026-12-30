@@ -503,7 +503,7 @@ fb-json-keys = ключей: { $n }
 admin-tag-save = Сохранить тег
 admin-registration-invite-note = Даже когда регистрация закрыта, новые аккаунты могут присоединяться по личному приглашению друга.
 
-# Feedback tokens: the report API's credentials (docs/reports.md).
+# Feedback tokens: the report API's credentials (docs/operations/reports.md).
 rt-title = Токены обратной связи
 rt-lead = С токеном скрипт, сборочная машина или агент работает с API отчётов без аккаунта. Выдавайте каждому отдельный токен только с нужными ему правами. В истории отчёта у каждого изменения указан токен, с которым оно сделано.
 rt-none = Токенов пока нет.

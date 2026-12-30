@@ -1,7 +1,7 @@
 //! Administration from the game client over the real listeners (`docs/administration.md`
-//! §"From the game client"): who is let in, what the answers leave out, and that a change
-//! needs a permit of its own, a right that still holds and, where it starts something, a
-//! recent password.
+//! §"From the game client (25 December 2026)"): who is let in, what the answers leave
+//! out, and that a change needs a permit of its own, a right that still holds and, where
+//! it starts something, a recent password.
 use super::{
     Http,
     browser::Browser,

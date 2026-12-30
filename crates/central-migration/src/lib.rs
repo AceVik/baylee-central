@@ -473,7 +473,7 @@ mod tests {
     /// The titles at a ranked table are a table of their own: the service
     /// before them refuses to start beside a right it does not know on a
     /// column of `ranked_matches`, and the installer's way back starts
-    /// exactly that service (`docs/postgresql.md`). The match's end clears
+    /// exactly that service (`docs/operations/postgresql.md`). The match's end clears
     /// them whoever makes it, so also with that service's rights alone.
     #[test]
     fn ranked_titles_migration_leaves_the_earlier_service_its_tables() {

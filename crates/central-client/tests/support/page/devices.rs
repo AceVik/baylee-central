@@ -1,8 +1,8 @@
 //! Signing in with a device's own key over the real listeners
-//! (`docs/device-sign-in.md`): the installed client's half is the SDK's, the
-//! device's is made here as `baylee-quick` makes it, and the website's as its page
-//! asks. What a device gets, that every refusal is the same words, what a failed one
-//! costs, and what the key never opens.
+//! (`docs/accounts/device-sign-in.md`): the installed client's half is the SDK's,
+//! the device's is made here as `baylee-quick` makes it, and the website's as its
+//! page asks. What a device gets, that every refusal is the same words, what a
+//! failed one costs, and what the key never opens.
 use super::{Fixture, Page, copy, refused};
 use crate::support::{Http, answered, password};
 use central_api::{
@@ -54,8 +54,8 @@ impl DeviceRecord for Device {
 }
 
 impl Device {
-    /// The message as `docs/device-sign-in.md` has it, written out: context, length and origin,
-    /// account, device, nonce.
+    /// The message as `docs/accounts/device-sign-in.md` has it, written out: context, length
+    /// and origin, account, device, nonce.
     fn signs(
         &self,
         origin: &str,

@@ -4,7 +4,7 @@
 // by the operator's own command, makes reset codes for a synthetic account
 // on the site's administration page (`/en/account/admin`, proving its
 // password again for each), and the account redeems them both ways
-// (docs/account-reset.md): with its recovery code the vault stays, without
+// (docs/accounts/account-reset.md): with its recovery code the vault stays, without
 // it a new one begins. What became of the vault is read from outside the
 // page: a client's sign-in over the native listener tells the master key's
 // fingerprint and the stored document.

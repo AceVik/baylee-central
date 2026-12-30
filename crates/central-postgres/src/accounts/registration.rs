@@ -1,4 +1,4 @@
-//! Open registration (`docs/web-accounts.md`, `docs/registration-abuse.md`):
+//! Open registration (`docs/accounts/web-accounts.md`, `docs/accounts/registration-abuse.md`):
 //! while an administrator has not closed it, anyone may reserve a name; the
 //! identity service checks the proof of work before this is reached. The
 //! reservation draws the account's tag and holds its display name, so an

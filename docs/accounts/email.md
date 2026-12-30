@@ -1,0 +1,504 @@
+# Adding an email address
+
+[Documentation](../README.md) › [Accounts](README.md)
+
+**What this is.** A reference for adding an email address. **For** client and service developers.
+
+**In short.** Email is optional. A confirmed address can receive a reset code and notices of account changes.
+
+An account can have one confirmed address. Central sends reset codes
+on request and notices when the address changes or is removed, or when
+[the login changes](#notices-that-the-login-changed), including device
+enrollment. The address stays private. It serves neither as a sign-in
+name nor as a decryption key. See [what a reset changes](account-reset.md).
+
+See the review of [login notices](../assurance/2026-11-09.md#notices-of-a-changed-login-to-the-accounts-address-12-november-2026).
+
+Central speaks no SMTP. A separate service on the same host,
+`baylee-mailer`, takes one mail a request on loopback and delivers it.
+A Central without a mailer in its configuration sends no mail
+([below](#a-central-without-a-mailer)).
+
+## The requests
+
+`central_api::email` and two requests in `central_api::wire`. Nothing that
+existed before changed: no request, no answer, and the account export is as
+it was.
+
+### `Email { request }`
+
+For a session, on both listeners: the website's cookie or the client's
+bearer. `set`, `resend` and `confirm` need Central's terms in force
+accepted; `status`, `withdraw` and `remove` do not, so a person who will
+not accept new terms can still read the address and take it away, as they
+can export and delete the account. The answer is always `Email { state }`, the address as Central holds it after
+the action:
+
+| Field | Meaning |
+| --- | --- |
+| `mail` | This Central can send mail. |
+| `address`, `confirmed_at` | The confirmed address and when it was confirmed. |
+| `pending`, `pending_until` | An address that waits for its code, and when that code ends. |
+
+A [device session](device-sign-in.md) can only read `status`. Central
+refuses changes before sending mail or counting a code attempt. Every
+change needs a password proof in this session. Only `set` limits its age.
+
+- **`status`** reads the state.
+- **`set { address, lang }`** names an address. Central mails a code to it
+  and keeps it apart: the address **waits**. A confirmed address stays in
+  use until the new one is confirmed. An address that waited before is
+  replaced, and its code ends. This changes who can reset the login, so it
+  needs a password sign-in less than 5 minutes old (`Rejected` otherwise);
+  the website proves the password once more right before it names the
+  address.
+  `Conflict` when the address is the account's confirmed one already.
+- **`resend { lang }`** mails a new code to the address that waits. The
+  earlier code ends, the new one lasts its own 15 minutes, and the wrong
+  tries start again. `Rejected` when no address waits.
+- **`confirm { code }`** confirms the address that waits. It becomes the
+  account's address in one transaction, and the address it replaces is
+  told. A wrong code is `Rejected` and counted. The fifth wrong code gives
+  the address up: it has to be named again.
+- **`withdraw`** gives up the address that waits. The confirmed one stays.
+- **`remove`** removes the confirmed address and one that waits. The
+  removed address is told.
+
+`set` and `resend` answer `Busy` when the mailer did not take the mail or
+the account asked too often. Nothing new waits then, and what waited before
+still waits with the code it had. They answer `Rejected` when the mailer
+refuses the address itself.
+
+An address is checked by the mailer's own rules (`central_api::email::address`):
+ASCII, at most 254 characters, a dot-atom local part of at most 64, a host
+name of at least two labels. No display name, no quoted local part, no
+address literal. A language tag is 2 to 10 lower-case letters and hyphens
+(`en`, `pt-br`, `zh-hant`).
+
+Addresses are not unique. Two accounts may hold the same one, and no answer
+says whether an address is in use.
+
+### `ResetMail { username, lang }`
+
+Both listeners accept this request without a session. With mail enabled,
+Central answers **`Done` regardless of the name**. This includes unknown
+names, administrators and accounts without a confirmed address. A full
+queue or a request over the rate limit returns `Busy`. An invalid language
+tag or a service without a mailer returns `Rejected` for every name.
+
+The request reads nothing of any account. Its handler checks the tag,
+puts the name in a queue and answers. It is not
+asynchronous and asks the store nothing, so neither the answer nor the time
+it takes depends on the name.
+
+Afterwards, off the request, a worker takes the name from the queue. If it
+is the name of an account with a confirmed address that may be reset, the
+worker makes a reset code and mails it. The code is made by the statement
+that makes an administrator's code, with the same refusals: no code for an
+administrator's account, a pending account or an unfinished legacy move.
+Three more rules hold for a mailed code:
+
+- It never replaces an administrator's code that has not expired.
+- None is made within 10 minutes of the last one for the account.
+- At most 3 are made for an account in 24 hours.
+- At most 30 are made in an hour for all accounts together. The worker
+  counts a code when it makes one, not a request when it comes: a request
+  for a name that gets no mail spends nothing of the hour. Past the 30 the
+  worker drops a request without asking the store, and the log says so
+  once an hour.
+
+A mailed code lasts 1 hour. It is redeemed exactly as an administrator's
+code is: `ResetStart` and `ResetFinish`, on the website's reset page or
+through `central-client`. Nothing in those two requests knows where a code
+came from.
+
+If the mailer does not take the mail, the code is taken back at once. The
+try stays counted.
+
+## The numbers
+
+Every number is a named constant.
+
+| What | Number | Constant |
+| --- | --- | --- |
+| A sign-in is fresh enough to name an address | 5 minutes | `central_postgres::EMAIL_FRESH_MINUTES` |
+| A confirmation code lasts | 15 minutes | `central_postgres::MAIL_CODE_MINUTES` |
+| Wrong codes for an address that waits; the last gives it up | 5 | `central_postgres::MAIL_CODE_TRIES` |
+| Mails with a confirmation code for one account | 5 an hour, 10 a day | `CODE_MAILS_PER_HOUR`, `CODE_MAILS_PER_DAY` (`central-identity`, `email.rs`) |
+| Accounts whose mails are counted at once | 16,384 | `CODE_MAIL_ACCOUNTS` |
+| Mails with a confirmation code handed to the mailer at once | 4 | `SENDING` |
+| Requests for a reset code by mail from one client address, on each listener | 5 an hour | `central_http`'s `RESET_MAIL` (`addresses.rs`) |
+| Reset codes mailed for all accounts together | 30 an hour | `RESET_MAILS_PER_HOUR` |
+| Requests that wait for the worker | 256 | `RESET_QUEUE` |
+| Notices that wait for the worker; the same notice to the same address of an account once | 64 | `NOTICE_QUEUE` |
+| A mailed reset code lasts | 1 hour | `central_postgres::MAILED_RESET_HOURS` |
+| No second mailed code for an account within | 10 minutes | `central_postgres::RESET_MAIL_GAP_MINUTES` |
+| Mailed codes for an account in 24 hours | 3 | `central_postgres::RESET_MAILS_A_DAY` |
+| An administrator's code lasts (unchanged), as its notice says | 24 hours | `central_postgres::ISSUED_RESET_HOURS`; `ISSUED_HOURS` (`email.rs`) |
+| The mailer's client connects within | 1 second | `CONNECT` (`central-mail`, `client.rs`) |
+| A request to the mailer takes at most | 3 seconds | `OVERALL` |
+| The mailer's answer: head, and body of a refusal | 8,192 and 4,096 bytes | `HEAD_BYTES`, `ANSWER_BYTES` |
+| The mailer's token | 32 to 256 characters | `TOKEN_MIN`, `TOKEN_MAX` |
+
+The mails say the two lifetimes, and the mailer is given the same numbers
+as `ttl_secs` (900 and 3600): it does not hand a code mail over after its
+code has ended.
+
+The counts of mails and requests live in the service's memory, like its
+other budgets. A restart forgets them. The mailer's own limits stay: it
+counts each account by the `limit_key` Central sends (`account:` and the
+account id's 32 hexadecimal digits), each recipient and each day. The
+per-account rules for a mailed reset code (10 minutes, 3 a day) are in the
+database and survive a restart.
+
+The three seconds for the mailer are less than the five the listeners give
+a request, so a mailer that does not answer is answered as `Busy`.
+
+## The confirmation code
+
+`central_api::email::MailCode`: 40 bits of operating-system randomness,
+written `XXXX-XXXX` in Crockford's base32 and read back as the reset code
+is. Central stores SHA-256 over a label, the account's id and the code, so
+one account's digest says nothing of another's. The code is never in a log
+or a Debug output, and in a link only in the fragment of the mail's button
+([below](#the-code-in-the-buttons-link)).
+
+It is short because little depends on it and few guesses are taken. It
+authorizes one thing: making the address it was mailed to the account's
+address, for a session that is signed in to that account already. A session
+has 5 tries at one code and 10 codes a day, 50 guesses a day at 2^40.
+
+## The mails
+
+Crate `central-mail`. Each mail has a plain text part and an HTML part:
+
+- the code that confirms an address;
+- a reset code, which names the account's sign-in name;
+- a notice to an address that was replaced or removed;
+- a notice to the account's confirmed address that a reset code set a new
+  password, saying whether the data was kept or a new vault began;
+- a notice to it that the password was changed;
+- a notice to it that an administrator made a reset code,
+- a notice that a [device](device-sign-in.md) can sign in with its own key,
+- a recovery-code backup mail sent on user request during sign-up or recovery code creation, carrying a client-generated (and optionally AES-256 encrypted) ZIP attachment (`baylee-recovery-code.zip`).
+
+### Mailer attachment contract (`baylee-mailer` `/v1/send`)
+
+All existing mails omit `attachments` (`#[serde(skip_serializing_if = "Option::is_none")]`) so deployed mailers without attachment support continue to accept every existing email unchanged. Only `Mail::RecoveryBackup` includes:
+
+```json
+"attachments": [
+  {
+    "filename": "baylee-recovery-code.zip",
+    "content_type": "application/zip",
+    "content_base64": "<bounded <= 48 KiB base64>"
+  }
+]
+```
+
+Central does not receive the plaintext ZIP password; the browser generates and encrypts `baylee-recovery-code.zip` locally using WinZip AE-2 (AES-256 + HMAC-SHA1-80) when a password is entered.
+
+The HTML is a table layout with inline styles. It has no image except,
+where the operator turned it on, Baylee's logo, which the mailer attaches
+to the mail itself (`cid:baylee-logo`, [below](#configuration)); no style
+sheet, no script and nothing loaded from elsewhere. The links go to the
+configured site and nowhere else: a button to the site's reset page (the
+reset mail, and the notices of a reset and of a changed password) or to the
+account's security page (the confirmation mail, and the notices of a
+replaced or removed address, an administrator's code or a new device), and in every
+mail's footer the site's start page (`{site}/{lang}/`). A code is printed,
+and the two code mails' buttons carry it in their link's fragment, and only
+there: never in a path or a query, never in any other link; no notice
+carries one ([below](#the-code-in-the-buttons-link)). Every value is
+escaped.
+
+### The code in the button's link
+
+*12.11.2026, by the owner's word: whoever comes to the page through the
+mail's button finds the code filled in, "a good, safe way".*
+
+- **Where.** The reset mail's button links to `{site}/{lang}/reset#code=`
+  and the reset code as printed (`RESET-…`); the confirmation mail's button
+  ("Confirm address") to `{site}/{lang}/account/security#code=` and the
+  confirmation code (`XXXX-XXXX`). The plain text has the same addresses
+  under the button's words. The code is in the fragment and nowhere else in
+  the address: a browser sends no fragment to the site, so it is in no
+  request, no server's or proxy's log, and in no `Referer` (the site sends
+  `Referrer-Policy: no-referrer` besides).
+- **The page.** The island reads `location.hash` once, when it starts
+  (`islands/fragment.rs`). It takes `#code=` and up to 64 letters, digits
+  and hyphens, and keeps them only if they parse as its own kind of code
+  (`ResetCode::parse` on the reset page, `MailCode::parse` on the security
+  page); it fills the field with the code as printed, unless the person
+  typed into it already. Whatever followed `#code=`, it removes the
+  fragment at once with `history.replaceState`, the rest of the address
+  and the entry's state kept: the address bar, the current entry of the
+  history and a reload no longer hold it. Another fragment (a place on the
+  page) stays. The link opened in a tab that shows the same page already
+  is, to the browser, a move within the page, which runs no island: on
+  such a `hashchange` to `#code=` the fragment is removed the same way and
+  fills nothing, and the page is left as it is (a reload would lose a step
+  shown once, such as a new vault's recovery code); the person types the
+  code. Until the island runs (after the page's largest paint), the
+  fragment stands in the address bar; without script it stays there.
+- **Never by itself.** The island sends nothing because of the fragment:
+  the person still presses the form's button. A link scanner that opens
+  the link (some mail providers open every link they deliver) spends no
+  code and learns nothing it did not read in the mail. Nothing logs or
+  stores the code; it lives in the field as a typed one does.
+- **The security page** has the code's field only while an address waits
+  for its code. The account area takes the fragment on every one of its
+  pages and keeps the code only on the security page, until the e-mail
+  section's first read of Central's state: where an address waits, the
+  code goes into its empty field; signed out, with no address that waits,
+  without mail, or when the state could not be read, it is dropped
+  silently. A later read never finds it.
+- **The old way stays.** The code is printed in the mail, and typing it is
+  as before.
+
+See the review of [links in reset mail](../assurance/2026-11-11.md#the-code-in-the-mail-buttons-fragment-and-the-mails-logo-12-november-2026).
+
+### How a mail looks
+
+*Since 12.11.2026, by the owner's word ("Mache bitte die E-Mails
+schöner"). Both bodies say the same in the same order. The second round
+(12.11.2026), after the owner read the first in Gmail and mailbox.org:
+the plain text begins with its title and first sentence, the reset mail
+sets the account's name in bold, a finished reset lists its facts, and
+the footer links to the site.*
+
+- **The card.** A card of at most 560 px on the site's sunlit ground
+  (`#f2efe4`), with a thin edge and round corners; where the reader is
+  narrower, the card is too. Outlook, which knows no maximum width, gets a
+  560 px table in a conditional comment.
+- **The band.** The card's top is a band in the blue hour's colour
+  (`#0f1b2d`) with a gold edge (`#e3c07e`) under it. On it, the wordmark in
+  letters: the name's first letter on a gold tile, as the site's header has
+  its picture there (hidden from screen readers), and "Baylee" in the
+  site's serif (Literata where a device has it, else Georgia). With the
+  `logo` flag ([configuration](#configuration)) the logo stands in the
+  tile's place: the picture the mailer attaches (`src="cid:baylee-logo"`),
+  48 × 48 CSS px with `width` and `height` set, rounded, `alt=""` since
+  the name stands beside it, and the name as high as the picture. Picture
+  and name are two cells of one table row, both set to the middle
+  (`valign` and `vertical-align`): mailbox.org showed a bare picture in the
+  tile's place above the name, and no reader stacks two cells of a row.
+  Without the flag the band is exactly as before.
+- **The title** is the mail's one heading (`h1`), in the serif at 26 px,
+  with a short line in the accent (`#235b66`) under it. Then what happened,
+  in paragraphs of 16 px. The reset mail sets the account's sign-in name
+  in bold, in the title's colour, so the reader sees at once which account
+  it is (only in the HTML: the plain text and the list's preview say it
+  plainly).
+- **The facts.** Where a notice says several things that came of what
+  happened, they stand as a short list under its first paragraph: a line
+  each behind a small dot in the accent (a character, not a picture; a
+  table, as every reader draws one; the dots are not read aloud). The
+  notices of a finished reset do this with their three facts (the data
+  kept or a new vault, the sessions ended, what the recovery code does
+  now). The other mails say one or two things and keep their paragraphs.
+  No words changed.
+- **The code** in a monospace font in a box of its own: a light tint with a
+  dashed frame in the accent, its label above it in small capitals, and
+  under it how long it lasts and that nobody at Baylee asks for it. A click
+  selects the whole code where the reader allows it. The confirmation code
+  (9 characters) at 30 px; the reset code (45 characters) at 15 px with no
+  space added between its characters, about 406 px, so that it fits on one
+  line of the 470 px inside the box (Gmail and mailbox.org broke it in two
+  at 17 px on the old 520 px card). On a narrow screen it breaks at its
+  hyphens.
+- **The warning.** What to do if this was not you stands apart on the
+  site's warning tint with an edge in its colour: in the notices, where it
+  matters. The code mails end with the calmer "if this was not you, ignore
+  this mail" in a quieter hand.
+- **The button.** The link to the page that helps is a button made of a
+  table cell in the accent with the words in the light ink (7.4:1). The
+  cell carries the colour and Outlook's padding (`mso-padding-alt`), the
+  link a padding of its own for every other reader: 48 px high, the whole
+  of it a target. Every mail has one; the confirmation mail's
+  ("Confirm address") came with the code in the link's fragment.
+- **The footer** under a thin rule, at 13 px, and under it a quiet line:
+  the site's host name (`baylee.app`), underlined in the accent, which
+  links to the site's start page in the mail's language.
+- **Dark readers.** Without a style sheet there is no dark variant, so the
+  mail says it is light only (`color-scheme` and `supported-color-schemes`
+  metadata, and on the root element). Readers that darken mails anyway do
+  it in two ways: they invert everything, or they darken light grounds and
+  lighten dark text. Every text stands on a ground the mail sets (band,
+  card, box, warning, button), and the band and the button are dark under
+  light words, which such readers leave alone. A test measures every pair
+  of ink and ground at 4.5:1 or more as drawn and as inverted, and the
+  frames at 3:1.
+- **The list of mails** shows the first paragraph beside the subject: it
+  stands first in the body, hidden. It is never a code.
+
+The plain text is complete on its own: the title, an empty line, then the
+paragraphs with an empty line between them, the facts a line each after
+`- `, the code alone on a line under its label, the link's address alone on
+a line under its words, and the footer and the start page's address under
+the signature's mark (`-- `), which mail readers set apart. A list of mails
+that shows the text's beginning (mailbox.org does) shows the title and the
+first sentence; until the second round a line of `=` under the title stood
+there.
+
+To look at them: `BAYLEE_MAIL_SHOTS=<folder> cargo test -p central-mail --
+--ignored` writes every mail in English and German as HTML and text into
+the folder, with fresh random codes, for a browser, and each again with
+the logo (`…-logo.html`; a browser cannot resolve `cid:`, so to look at it
+the `src` is pointed at a local copy of the picture). They were looked at
+in Chromium at 360 and 640 px, as drawn and inverted, on 12.11.2026; the
+first round also by the owner in Gmail and mailbox.org, the second round
+and the logo not yet in a real mail program.
+
+Each language has a file in `crates/central-mail/locales/<lang>/mail.ftl`.
+[The locale tests](../../crates/central-mail/src/locale.rs) check the message
+IDs and which translations may fall back to English. Central uses English
+for an unknown language.
+
+A code mail is in the language the request asked in. A notice is in the
+language the address was confirmed in.
+
+## Notices that the login changed
+
+With a mailer configured, Central sends these notices to the **confirmed** address.
+
+| Change | When | The notice says |
+| --- | --- | --- |
+| A device was added | `DeviceEnroll` succeeded | The device label, UTC time, how to remove the device and when to change the password |
+| A reset was finished | `ResetFinish` succeeded, for `keep` and for `new` | a reset code set a new password; the data was kept, or the account starts with an empty vault and the data from before cannot be opened; every session was ended. If this was not you: ask an administrator for a reset code; with `keep`, a recovery code the account has still opens the data, with `new`, an earlier recovery code opens nothing |
+| The password was changed | `ChangePasswordFinish` succeeded | every other session was signed out. If this was not you: someone knows the password; set a new one with a reset code from the reset page or from an administrator |
+| An administrator made a reset code | `AdminRequest::ResetLogin` succeeded | a code exists and works once for 24 hours, and the password works until it is used. If you did not ask for it: sign in and change the password on the security page, which ends the code (`account-reset.md`, "As built"), then tell an administrator |
+
+- **The address is read in the change's transaction.** `finish_reset`,
+  `change_password`, `issue_reset` and `enrol_device` read the confirmed address and its
+  language after they hold the account's row, which every write of the
+  address locks first, and return it with their answer, as `email_confirm`
+  and `email_remove` return the address that lost its place (`Told`). It
+  is the address the account had when the change was committed. An address
+  that only waits for its code is none. The statements that change the
+  login are as they were; the read is one more `SELECT` in the same
+  transaction.
+- **After the commit only.** The identity service queues the notice once
+  the store answered with a commit (`Mails::notice`), in the code that
+  returns the answer, with nothing to await in between. A refused change
+  (a wrong password, a spent or wrong code, a refused administrator) tells
+  nobody. Without a mailer nothing is queued.
+- **Never a reason to fail or wait.** The notice joins the queue the other
+  notices wait in and is tried once by the worker, after the reset codes
+  that wait. The answer is the store's whatever becomes of it. A full
+  queue drops it; a mailer that does not take it leaves the change done.
+- **Once while it waits.** The same notice to the same address of the same
+  account is not queued a second time while the first waits, so an account
+  that changes its password again and again holds one place of the 64.
+- **Not for a mailed code.** A code mailed on the account's own request is
+  made by the worker (`issue_mailed_reset`), not by `ResetLogin`: the
+  reset mail itself is what the address learns.
+- **No account named.** The notices say "the Baylee account of this
+  address" and name no account. The sign-in name is half of what a reset
+  by mail needs, and these mails go out without anyone asking for them;
+  the confirmation mail and the two older notices name none either. Only
+  the reset mail names it, and only someone who typed the name asks for
+  that.
+- **No code, no new link.** No notice carries a code; their links are the
+  site's reset and security pages, like the other mails'.
+
+## The mailer
+
+`baylee-mailer`'s `API.md` is the contract. Central sends one
+`POST /v1/send` a mail:
+
+- over plain HTTP to a numeric loopback address and a port, and nowhere
+  else. The client's resolver answers that one address, it takes no proxy,
+  follows no redirect and keeps no connection;
+- with `Authorization: Bearer` and Central's own token;
+- with a random `Idempotency-Key` header for each mail. Central asks once
+  and never again, so the key only keeps one request from becoming two
+  mails on the way;
+- with `to`, `subject`, `text`, `html`, `limit_key`, and `ttl_secs` for a
+  mail with a code. A notice has no `ttl_secs` and waits its turn;
+- with `"inline": ["baylee-logo"]` as well, and only, where the `logo` flag
+  is set ([below](#configuration)): the mailer attaches the picture its own
+  configuration names, as `Content-ID: <baylee-logo>`. A mailer from before
+  that field refuses it, as it refuses every field it does not know.
+
+What the mailer answers becomes one of four outcomes: `202` and `200` are
+sent, `429` and `503` are busy, `400` with `invalid_address` is a refused
+address, and anything else, or no answer, is unavailable. Nothing of the
+mailer's answer reaches a client of Central's.
+
+The mailer's queue is in memory, and a mail it took may still not arrive.
+So every mail can be asked for again: `resend`, and `ResetMail` after ten
+minutes.
+
+## Configuration
+
+An optional `mail` block in the service's document, live
+([operations](../operations.md#mail)) and development:
+
+```json
+"mail": {
+  "endpoint": "http://127.0.0.1:<the mailer's port>",
+  "site": "https://baylee.app",
+  "token": "…",
+  "logo": false
+}
+```
+
+- `endpoint`: `http://`, a numeric loopback address and a port, nothing
+  after it. There is no default.
+- `site`: the origin every link of the mails starts with. A canonical HTTPS
+  origin on the live service, a numeric loopback HTTP origin in
+  development.
+- `token`: Central's bearer token for the mailer, 32 to 256 characters of a
+  bearer token's alphabet. It arrives with the other secrets on standard
+  input, never in an argument or the environment, and is wiped after use.
+- `logo`: optional, `false` when absent. `true` says that the mailer
+  attaches Baylee's logo when asked: every mail then asks for it
+  (`inline`, above) and shows it in the band
+  ([how a mail looks](#how-a-mail-looks)). Set it only once a mailer with
+  the picture runs: an older one refuses the field, and with it every
+  mail. Deploy the mailer first, then the flag
+  ([operations](../operations.md#mail)).
+
+A service whose block names anything else does not start.
+
+## A Central without a mailer
+
+`status`, `withdraw` and `remove` work, and `status` says `mail: false`.
+`set`, `resend` and `confirm` are `Rejected`, and so is `ResetMail` for
+every name. An address removed there is not told, and no change of the
+login is told either.
+
+## What is stored
+
+Migration 000026 ([PostgreSQL](../operations/postgresql.md#an-accounts-e-mail-address-migration-000026)),
+two tables beside the accounts, both deleted with their account:
+
+- `account_emails`: the confirmed address, the language it was confirmed
+  in, when, and what a reset by mail needs (the digest of the code that was
+  mailed, and the times of the last mailed codes, three at most).
+- `account_email_pending`: an address that waits, its language, the digest
+  of its code, when the code ends and how many wrong codes were tried.
+
+A row whose code has ended counts as absent, and the operator's daily sweep
+deletes it. No code is stored, only digests.
+
+**Reading the address.** The account export (`AccountExport`) is unchanged
+and does not hold the address: the released client decodes that answer
+strictly. A person reads the address Central holds with
+`EmailRequest::Status`.
+
+**Deleting an account** deletes both rows with it.
+
+**The audit** has no event for an address. It records what administrators
+do; an account's own password change has none either.
+
+## The SDK
+
+`central-client`: `Session::email(transport, EmailRequest)` returns the
+state, and `reset_mail(transport, username, lang)` asks for a reset code by
+mail. Both refuse a malformed address or tag before anything is sent.
+
+## Related pages
+
+- [Mail delivery and client behaviour](mail-delivery.md)

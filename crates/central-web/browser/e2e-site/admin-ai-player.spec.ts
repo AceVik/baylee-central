@@ -6,7 +6,7 @@ import { type Assistant, type Desk, type Setup, deckOf, desk, main, setupOf, ver
 import { ID, OWN, THEN, button, changesAi, hex, open, sound, world } from "./admin-central.ts";
 
 // One AI player's page and the list at a glance
-// (crates/central-web/src/islands/admin/ai/, docs/ai-players.md §11, §12)
+// (crates/central-web/src/islands/admin/ai/, docs/play/ai-setup.md §11, §12)
 // against a stand-in Central (admin-ai-central.ts). All of it is synthetic.
 
 test.use({ serviceWorkers: "block" });

@@ -1,4 +1,4 @@
-//! An AI player's decks on its page (`docs/ai-players.md` §11): each with
+//! An AI player's decks on its page (`docs/play/ai-setup.md` §11): each with
 //! what the host's check says of it and whether matches may draw it, by
 //! format; new ones from the ready-made decks, a pasted list or another
 //! AI's deck (`add`); and one opened with its cards and its versions

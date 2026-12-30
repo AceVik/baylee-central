@@ -1,4 +1,4 @@
--- How an administrator sets an AI player up (docs/ai-players.md section 11):
+-- How an administrator sets an AI player up (docs/play/ai-setup.md section 11):
 -- its decks, the prompt for a language model, what such a model may change in
 -- its own decks, and what its runner reports. Only new tables: a binary from
 -- before this migration never reads them, and an AI without a row here plays

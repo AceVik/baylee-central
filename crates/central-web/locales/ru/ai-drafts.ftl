@@ -1,5 +1,5 @@
 # The assistant drafts changes of the AI players for an administrator
-# (docs/assistant.md, "Drafts for AI players").
+# (docs/website/assistant.md, "Drafts for AI players").
 
 ai-drafts = Спросить ассистента
 ai-drafts-lead = Напишите, что вы хотите изменить или узнать об ИИ-игроках. Ассистент только предлагает: ничего не изменится, пока вы не подтвердите предложение.

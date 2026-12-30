@@ -45,7 +45,7 @@ plays-end = 在那里退出登录
 plays-ended = 该浏览器已在那里退出登录。
 
 # /{lang}/authorize-page: Baylee's own page sent the browser here to be signed in
-# (docs/page-sign-in.md), and the account page's word on the one page session.
+# (docs/accounts/page-sign-in.md), and the account page's word on the one page session.
 
 page-title = 在浏览器中游戏
 page-desc = 让 Baylee 的页面登录你的账号。

@@ -1,8 +1,9 @@
 //! The sums an administrator's game client asks for (`docs/administration.md`
-//! §"From the game client"). They read more than any other question, and the
-//! store has few connections, which sign-ins and matches need: so one sum is
-//! counted at a time, whoever asks, and is kept for a while. Whether the asker
-//! administers is asked of the store each time, for a kept answer as well.
+//! §"From the game client (25 December 2026)"). They read more than any other
+//! question, and the store has few connections, which sign-ins and matches
+//! need: so one sum is counted at a time, whoever asks, and is kept for a
+//! while. Whether the asker administers is asked of the store each time, for a
+//! kept answer as well.
 use super::{Error, IdentityService, Response, Token};
 use central_api::admin::client::{Answer, Ask};
 use central_postgres::AdminSession;

@@ -1,4 +1,4 @@
-//! The assistant (`docs/assistant.md`): a language model behind Central that
+//! The assistant (`docs/website/assistant.md`): a language model behind Central that
 //! turns a player's words into something the client fills in itself, a
 //! search filter, a table's settings, a deck's rows.
 //!
@@ -408,7 +408,7 @@ pub enum DeckSource {
         /// It.
         text: String,
     },
-    /// One page Central fetches for the player (`docs/assistant.md` §4).
+    /// One page Central fetches for the player (`docs/website/assistant-settings.md` §4).
     Link {
         /// An `https` link of at most [`MAX_LINK_CHARS`] characters.
         url: String,

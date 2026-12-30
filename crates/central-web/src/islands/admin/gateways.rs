@@ -2,7 +2,7 @@
 //! 50 a page, by state (`AdminRequest::Gateways`), with its owner and, on
 //! request, its tokens (`AdminRequest::Gateway`). An administrator approves
 //! a gateway after checking outside Central who runs its address
-//! (`docs/gateway-registry.md`), disables one (it leaves the list, its
+//! (`docs/gateways/gateway-registry.md`), disables one (it leaves the list, its
 //! credentials and tokens stop, its players' sign-ins there end), enables
 //! one again, and revokes a token; each after its confirmation
 //! (`common::Flow`). After a change the list is read again and the keyboard

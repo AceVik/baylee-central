@@ -1,4 +1,4 @@
-//! Signing out on the website (`docs/web-accounts.md`, "Flows"). The access cookie is gone
+//! Signing out on the website (`docs/accounts/web-accounts.md`, "Flows"). The access cookie is gone
 //! after fifteen minutes, the refresh cookie lasts days: a page that slept, or whose
 //! renewal failed, signs out with the second alone. Either names the website session, and
 //! its end takes the play sessions started from it along, each a revocation at its gateway.

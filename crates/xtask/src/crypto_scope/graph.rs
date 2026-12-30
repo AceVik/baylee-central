@@ -27,7 +27,7 @@ pub(super) fn verify(metadata: &Value) -> Result<&str> {
     let bigint = package(packages, "crypto-bigint", "0.5.5", Some(REGISTRY))?;
     // Two generations of curve25519-dalek, each behind its own callers:
     // 4.1.4 for the Ristretto suite, 5.1.1 for pairing and chat
-    // (docs/dependency-proposal/{hpke,chat}.md). Neither new chat curve
+    // (docs/decisions/{hpke,chat}.md). Neither new chat curve
     // path depends on elliptic-curve or crypto-bigint.
     let [dalek, dalek_x25519] = generations(packages, "curve25519-dalek", ["4.1.4", "5.1.1"])?;
     let hpke = package(packages, "hpke", "0.15.3", Some(REGISTRY))?;
@@ -43,7 +43,7 @@ pub(super) fn verify(metadata: &Value) -> Result<&str> {
     features(nodes, jwt, &[])?;
     // The release package signs and checks its manifest with Ed25519 alone; its
     // crate has no path to elliptic-curve or crypto-bigint
-    // (docs/crypto-proposal/bigint-advisory.md, 28 December 2026).
+    // (docs/decisions/bigint-advisory.md, 28 December 2026).
     let release = package(packages, "central-package", "0.1.0", None)?;
     node(nodes, release)?;
     callers(nodes, ed_dalek, &[central, release])?;

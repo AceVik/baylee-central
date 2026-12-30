@@ -1,5 +1,5 @@
 -- A replicated ranked match that goes on with one host while the other stays
--- away (docs/ranked.md §"When one host stays away").
+-- away (docs/gateways/ranked.md §"When one host stays away").
 --
 -- One row is one stretch. An open row of the match's current generation is that
 -- host's right to certify by itself; a new generation ends the right, whatever
@@ -27,7 +27,7 @@ REVOKE ALL ON central_identity.ranked_alone FROM PUBLIC;
 -- Which host a match that was being played had to stop for, once for each time:
 -- it was gone, it left an input without its vote, or its approval had lapsed.
 -- A host that has done so three times has no place in that match any more
--- (docs/ranked.md §"A host that keeps the match waiting"). `shared` is a stop
+-- (docs/gateways/ranked.md §"A host that keeps the match waiting"). `shared` is a stop
 -- for both at once, which counts only until the match has moved on. A player's
 -- host that contradicted `against_id`, Central's own gateway, is out the first
 -- time. The rows go with the match and say nothing about the players.

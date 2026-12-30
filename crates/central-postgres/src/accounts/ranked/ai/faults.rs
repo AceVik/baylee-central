@@ -1,4 +1,4 @@
-//! Faults of the program that AIs notice (`docs/ai-players.md` §14). One
+//! Faults of the program that AIs notice (`docs/play/ai-setup.md` §14). One
 //! fault is one report among the players' own, whoever saw it and how often;
 //! each time it was seen is a line beside it. The texts of the first few are
 //! kept, later ones count.

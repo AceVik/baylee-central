@@ -1,6 +1,6 @@
 //! A player's finished ranked games, newest first, as the game client's
 //! profile book and the website's player page tell them
-//! (`docs/web-accounts.md` §"Ranked games of a player").
+//! (`docs/accounts/browser.md` §"Ranked games of a player").
 //!
 //! The list is public where its player's profile is, so no type here has a
 //! field for a time of day, a match, an account ID, a gateway, a deck, its

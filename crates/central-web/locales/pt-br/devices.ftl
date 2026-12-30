@@ -1,5 +1,5 @@
 # /{lang}/account/security: the devices that sign in with a key of their own
-# (docs/device-sign-in.md).
+# (docs/accounts/device-sign-in.md).
 
 devices-title = Dispositivos que entram sem senha
 devices-lead = Para entrar, desbloqueie o dispositivo como de costume. Remova os dispositivos que você não tem mais ou não usa mais.

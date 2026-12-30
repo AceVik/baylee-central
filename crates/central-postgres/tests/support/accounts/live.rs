@@ -1,4 +1,4 @@
-//! What the push socket asks of the real store (`docs/push-socket.md`): which
+//! What the push socket asks of the real store (`docs/website/push-socket.md`): which
 //! sessions stand, who an account's friends are, and whom each social change
 //! concerns, so that a socket hears exactly its own account's news.
 use super::{AccountStore, Error, ServerKeys, Token, enroll, login};

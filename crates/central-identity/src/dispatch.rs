@@ -606,7 +606,7 @@ impl IdentityService {
         }
     }
 
-    /// The account page's requests (`docs/web-accounts.md`): on either
+    /// The account page's requests (`docs/accounts/web-accounts.md`): on either
     /// listener what the game client's account page has too, the session's
     /// account, its picture, a display name for an account without one, its
     /// sessions and its public page; on the browser listener alone
@@ -620,7 +620,7 @@ impl IdentityService {
     ) -> Result<Response, Error> {
         let session = surface.session(bearer)?;
         let request = match request {
-            // An account's own picture (`docs/profile-pictures.md`).
+            // An account's own picture (`docs/accounts/profile-pictures.md`).
             Request::Picture { request } => return self.picture_request(request, session).await,
             Request::Owner { request } => return self.owner_request(request, session).await,
             Request::AccountSummary => {
@@ -680,7 +680,7 @@ impl IdentityService {
     }
 
     /// A proof-of-work challenge for one registration
-    /// (`docs/registration-abuse.md`), or word that an administrator closed
+    /// (`docs/accounts/registration-abuse.md`), or word that an administrator closed
     /// registration. What the listener saw of the request and what the page
     /// reported of its browser (`signals`) only make it harder: no request
     /// is ever refused for its look.
@@ -723,7 +723,7 @@ impl IdentityService {
     /// so no nonce comes of it and nothing is kept. The answer is the one
     /// a page from before has words for, registration is paused; a page of
     /// this build never asks this of a Central that answers its own
-    /// request (`docs/registration-abuse.md` §"A proof that costs memory").
+    /// request (`docs/accounts/registration-abuse.md` §"A proof that costs memory").
     fn older_challenge(surface: Surface) -> Result<Response, Error> {
         if surface != Surface::Browser {
             return Err(Error::Rejected);
@@ -926,7 +926,7 @@ impl IdentityService {
 /// Social requests the native listener refuses. A picture's report is the
 /// website's: the game client reads keys, not reports. The keys of tags
 /// (`Pictures`) are served on both listeners by the same rules since M6
-/// (19.11.2026, `docs/profile-pictures.md`), so the game client can show
+/// (19.11.2026, `docs/accounts/profile-pictures.md`), so the game client can show
 /// the pictures of the people it lists.
 enum SocialHint {
     ChatSend { conv: String },
@@ -982,10 +982,10 @@ fn native_refuses(request: &SocialRequest) -> bool {
 
 impl IdentityService {
     /// One more `event` from `country` this month (`docs/administration.md`
-    /// §"Countries"): the listener looked the country up, and only its two
-    /// letters came in, and only while the operator named a table. Never a
-    /// refusal: what was done stands, and a count that could not be written
-    /// is lost.
+    /// §"Countries (18 December 2026)"): the listener looked the country
+    /// up, and only its two letters came in, and only while the operator
+    /// named a table. Never a refusal: what was done stands, and a count
+    /// that could not be written is lost.
     async fn counted(&self, country: Country, event: CountryEvent) {
         let _ = self.store.count_country(country, event).await;
     }

@@ -503,7 +503,7 @@ fb-json-keys = キー：{ $n }
 admin-tag-save = タグを保存
 admin-registration-invite-note = 閉鎖中でも、友達からの個人招待リンクを使えば新しいアカウントを作成できます。
 
-# Feedback tokens: the report API's credentials (docs/reports.md).
+# Feedback tokens: the report API's credentials (docs/operations/reports.md).
 rt-title = フィードバックトークン
 rt-lead = トークンがあれば、スクリプト、ビルドマシン、エージェントがアカウントなしで報告 API を使えます。トークンは用途ごとに分け、必要な権限だけを付けてください。報告の履歴には、各変更の裏にあるトークンが記録されます。
 rt-none = トークンはまだありません。

@@ -1,5 +1,5 @@
 # /{lang}/account/security: the devices that sign in with a key of their own
-# (docs/device-sign-in.md).
+# (docs/accounts/device-sign-in.md).
 
 devices-title = Appareils qui se connectent sans mot de passe
 devices-lead = Pour vous connecter, déverrouillez chaque appareil comme d’habitude. Retirez les appareils que vous n’avez plus ou que vous n’utilisez plus.

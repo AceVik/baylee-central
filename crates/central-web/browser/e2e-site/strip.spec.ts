@@ -1,4 +1,4 @@
-// The strip under the bar (docs/proposals/frontend-rewrite.md §18): Baylee
+// The strip under the bar (docs/decisions/website-recovery.md §18): Baylee
 // in numbers (five groups: gateways, players, games, accounts, page views,
 // each a label over its figures), nothing of GitHub's, and its cells in
 // one even, centred line for every count the server can write, at every

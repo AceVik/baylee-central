@@ -1,5 +1,6 @@
 # The administration's statistics (Central's docs/administration.md,
-# "Statistics"): counts from what Baylee Central keeps already.
+# "Statistics (18 December 2026)"): counts from what Baylee Central
+# keeps already.
 
 admin-stats-title = Statistics
 admin-stats-lead = Counts from what Baylee Central keeps already: accounts, ranked games, leagues, hosts and how many people sign in. Nothing here names an account.

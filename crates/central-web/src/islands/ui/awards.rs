@@ -133,7 +133,7 @@ fn medal_entry(lang: Lang, medal: &Medal) -> Entry {
     let (name, how) = told(lang, medal);
     let number = |n| words::number(lang, n);
     let named = |tier| tier_name(lang, Some(tier));
-    // a bug hunter's has no metal and no next step (`docs/bughunter.md`)
+    // a bug hunter's has no metal and no next step (`docs/play/bughunter.md`)
     let plain = medal.kind == MedalKind::BugHunter;
     let figure = match medal.next {
         Some(next) => format!("{} / {}", number(medal.count), number(next)),

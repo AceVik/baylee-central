@@ -1,5 +1,6 @@
-//! Signing in with a device's own key (`docs/device-sign-in.md`): the
-//! enrolment, the nonces, and the check of what the device signed.
+//! Signing in with a device's own key
+//! (`docs/accounts/device-sign-in.md`): the enrolment, the nonces, and
+//! the check of what the device signed.
 //!
 //! Whoever asks without the device's secret learns one thing, that this did not
 //! sign them in. A challenge is answered for every id and reads nothing; a login

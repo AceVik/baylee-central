@@ -45,7 +45,7 @@ plays-end = Cerrar sesión allí
 plays-ended = La sesión del navegador allí está cerrada.
 
 # /{lang}/authorize-page: Baylee's own page sent the browser here to be signed in
-# (docs/page-sign-in.md), and the account page's word on the one page session.
+# (docs/accounts/page-sign-in.md), and the account page's word on the one page session.
 
 page-title = Jugar en el navegador
 page-desc = Inicia la sesión de la página de Baylee en tu cuenta.

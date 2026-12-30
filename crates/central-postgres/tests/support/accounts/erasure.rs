@@ -1,4 +1,4 @@
-//! The operator's steps after a restore (`docs/account-deletion.md`
+//! The operator's steps after a restore (`docs/accounts/account-deletion.md`
 //! §"The operator's erasure", `docs/operations.md` §"After a restore"),
 //! under the migrator login as `central-service` runs them: an erasure takes
 //! what the person's own deletion takes, and what a restored backup can

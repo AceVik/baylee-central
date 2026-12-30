@@ -1,4 +1,4 @@
-//! The assistant's drafts for AI players (`docs/assistant.md` §"Drafts for
+//! The assistant's drafts for AI players (`docs/website/assistant.md` §"Drafts for
 //! AI players"): an administrator's words go to the desk together with what
 //! Central holds of the AI players, and closed drafts come back. Nothing
 //! here changes anything; a draft's change is the administrator's own later

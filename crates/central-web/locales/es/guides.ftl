@@ -1,4 +1,4 @@
-# Guías: páginas que responden a lo que buscan los jugadores (docs/proposals/frontend-rewrite.md §29).
+# Guías: páginas que responden a lo que buscan los jugadores (docs/decisions/website-discovery.md §29).
 # El juego solo se nombra como aquello de lo que Baylee es un juego de fans; Baylee es el sujeto.
 
 foot-guides = Guías

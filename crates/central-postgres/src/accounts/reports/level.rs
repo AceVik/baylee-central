@@ -1,4 +1,4 @@
-//! What reports may take in the store (`docs/reports.md` §"What the
+//! What reports may take in the store (`docs/operations/reports.md` §"What the
 //! reports may take").
 //!
 //! A gateway may file 120 reports an hour, each announcing up to 66 MiB of

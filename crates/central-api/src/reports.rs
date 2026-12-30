@@ -1,4 +1,4 @@
-//! Bug and crash reports (`docs/reports.md`): what a gateway files and what
+//! Bug and crash reports (`docs/operations/reports.md`): what a gateway files and what
 //! an administrator reads and decides. What is heavy (the client's details
 //! with the window's picture, a game's record) travels and rests as gzip
 //! that Central never unpacks; it checks the announced length and SHA-256.
@@ -431,7 +431,7 @@ fn day(text: &str) -> bool {
         && (1..=31).contains(&text[8..10].parse::<u8>().unwrap_or(0))
 }
 
-/// Which reports a list holds (`docs/reports.md` §"Triage"). Every part is
+/// Which reports a list holds (`docs/operations/reports.md` §"Triage"). Every part is
 /// optional; several values of one dimension are alternatives.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields, default)]
@@ -696,7 +696,7 @@ pub(crate) const fn none(times: &u32) -> bool {
     *times == 0
 }
 
-/// One time an AI player noticed the fault (`docs/ai-players.md` §14).
+/// One time an AI player noticed the fault (`docs/play/ai-setup.md` §14).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ReportSighting {

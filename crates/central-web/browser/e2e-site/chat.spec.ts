@@ -1,4 +1,4 @@
-// The messenger's interface (docs/proposals/frontend-rewrite.md §6.3)
+// The messenger's interface (docs/decisions/frontend-rewrite.md §6.3)
 // against a stand-in for Central and a canned crypto Worker: what the page
 // does with what the Worker and Central say, not the cryptography, which
 // crates/central-web/browser/e2e-real/site-chat.spec.ts runs for real. The stand-ins speak
@@ -28,7 +28,7 @@ const b64url = (text: string) => Buffer.from(text, "utf8").toString("base64url")
 const device = (id: string) => ({ id, ik: "a".repeat(43), dk: "b".repeat(43), dsig: "c".repeat(86), label: "Linux", added_at: 1 });
 const person = (tag: number, display_name: string) => ({ tag, display_name });
 const hex = (tag: number) => tag.toString(16).padStart(4, "0");
-// Bea's picture moves; Erika and Cid have none (docs/profile-pictures.md).
+// Bea's picture moves; Erika and Cid have none (docs/accounts/profile-pictures.md).
 const BEA_KEY = Array(16).fill(0x6b);
 const BEA_FILE = `/api/v1/pictures/${"6b".repeat(16)}`;
 const AVIF = readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "pictures", "imageio.avif"));

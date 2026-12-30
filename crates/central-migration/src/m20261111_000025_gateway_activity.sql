@@ -1,4 +1,4 @@
--- What a gateway says is happening on it (docs/gateway-registry.md
+-- What a gateway says is happening on it (docs/gateways/gateway-registry.md
 -- §"Activity and the public figures"; the owner's decision of 11.11.2026:
 -- the gateways tell Central, Central tells the website). Four counts and
 -- when they were reported, on the gateway's own row: players connected, of

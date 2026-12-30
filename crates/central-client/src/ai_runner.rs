@@ -1,4 +1,4 @@
-//! The AI runner's sign-in (`docs/ai-players.md` §2): a runner token traded
+//! The AI runner's sign-in (`docs/play/ai-players.md` §2): a runner token traded
 //! for a native session of one AI account it lists. The session is an
 //! ordinary one for renewal, ranked requests, admission and the relay, but no
 //! password opened it: it holds no master key, so the document, objects, chat

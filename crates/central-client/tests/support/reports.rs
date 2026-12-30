@@ -1,6 +1,7 @@
-//! A gateway's reports over HTTP (`docs/reports.md` §"Intake"): one
-//! gateway holds two uploads at once and no third, another gateway's part
-//! is stored meanwhile, and a slot is free again once its connection went.
+//! A gateway's reports over HTTP (`docs/operations/reports.md` §"Intake:
+//! native listener, raw bodies"): one gateway holds two uploads at once and no
+//! third, another gateway's part is stored meanwhile, and a slot is free again
+//! once its connection went.
 use super::{Http, pace};
 use central_api::{
     PROTOCOL_HEADER, PROTOCOL_VERSION, Token,

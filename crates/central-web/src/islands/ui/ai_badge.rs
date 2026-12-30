@@ -1,4 +1,4 @@
-//! The label beside an AI player's name (`docs/ai-players.md` §6): the
+//! The label beside an AI player's name (`docs/play/ai-matches.md` §6): the
 //! administrator's label, after a small mark of the AI's kind, in the
 //! pill of a state. It says in words what it is: a reader hears "AI
 //! player, house AI:" before the label, and the pointer's tip names the

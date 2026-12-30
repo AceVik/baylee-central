@@ -367,7 +367,7 @@ pub enum SeatRequest {
     },
     /// Ask for both deck summaries within the caller's live match. A Central
     /// where the operator has not turned them on refuses this exactly as one
-    /// from before this operation does (`docs/ranked.md` §"A deck at the table").
+    /// from before this operation does (`docs/gateways/ranked.md` §"A deck at the table").
     TableDecks {
         /// This reader accepts placement progress inherited from earlier lists.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]

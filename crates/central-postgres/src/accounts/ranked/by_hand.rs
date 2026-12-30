@@ -1,5 +1,5 @@
 //! A rating an administrator sets by hand, only ever for an AI player that is
-//! switched off (`docs/ai-players.md` §12). It sets the four numbers the
+//! switched off (`docs/play/ai-setup.md` §12). It sets the four numbers the
 //! ladder and the search read and the rank that follows from them; confirmed
 //! games, results, receipts and deck ratings stay, and so does what every
 //! opponent won or lost.

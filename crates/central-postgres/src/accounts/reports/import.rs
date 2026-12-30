@@ -1,5 +1,5 @@
 //! The one-time copy of the feedback service's open reports (Baylee
-//! `docs/feedback.md` §"The one-time copy to Central", `docs/reports.md`
+//! `baylee:docs/feedback.md` §"The one-time copy to Central", `docs/history/report-design.md`
 //! §"Order"), under the migrator login, in one transaction: each report
 //! checked by the intake's own rules and stored with its parts, its notes
 //! and its history. A report whose id is here already is skipped, so a

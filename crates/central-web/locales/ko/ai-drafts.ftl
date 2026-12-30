@@ -1,5 +1,5 @@
 # The assistant drafts changes of the AI players for an administrator
-# (docs/assistant.md, "Drafts for AI players").
+# (docs/website/assistant.md, "Drafts for AI players").
 
 ai-drafts = 어시스턴트에게 묻기
 ai-drafts-lead = AI 플레이어에 대해 바꾸고 싶거나 알고 싶은 것을 적으세요. 어시스턴트는 초안만 만들고, 초안을 확정하기 전에는 아무것도 바뀌지 않아요.

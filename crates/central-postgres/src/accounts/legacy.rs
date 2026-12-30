@@ -1,4 +1,4 @@
-//! The account side of a legacy move (`docs/native-login.md` §"Legacy
+//! The account side of a legacy move (`docs/accounts/native-login.md` §"Legacy
 //! login"): what a session's account is in its move, how far each move in the
 //! legacy store got, and the runtime role's half of the legacy store's
 //! separation. The store itself is the legacy role's (`crate::legacy`).

@@ -7,7 +7,7 @@ publish.workspace = true
 license.workspace = true
 description = "Profile pictures: every decoder and both encoders, linked only by the sandboxed picture worker"
 
-# The worker (docs/profile-pictures.md): one request on standard input, one
+# The worker (docs/accounts/profile-pictures.md): one request on standard input, one
 # answer on standard output, then it exits. Nothing else in the workspace
 # links this crate: not the service, and nothing central-client reaches.
 [[bin]]
@@ -17,7 +17,7 @@ path = "src/main.rs"
 [lints]
 workspace = true
 
-# The owner's decisions of 12.11.2026 (docs/dependency-proposal/
+# The owner's decisions of 12.11.2026 (docs/decisions/
 # profile-picture.md §0 and §0.3): these decoders at their newest releases,
 # zune-jpeg without SIMD, resvg without text, fonts, svgz or rasters, the
 # encoder without threads, and rav1e's and rav1d's assembly on (nasm on

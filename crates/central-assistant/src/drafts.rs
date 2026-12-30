@@ -1,4 +1,4 @@
-//! Drafts of changes to AI players (`docs/assistant.md` §"Drafts for AI
+//! Drafts of changes to AI players (`docs/website/assistant.md` §"Drafts for AI
 //! players"): what the model is told of them, and its answer read as a
 //! closed list of drafts.
 //!

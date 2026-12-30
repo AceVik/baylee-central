@@ -1,4 +1,4 @@
-//! A deck list as an AI's setup keeps it (`docs/ai-players.md` §11): rows of
+//! A deck list as an AI's setup keeps it (`docs/play/ai-setup.md` §11): rows of
 //! copies, card name and section, read out of pasted text by one small
 //! parser. Central knows no card and no legality; the runner checks the
 //! list with the host's own code and says what is wrong with it.

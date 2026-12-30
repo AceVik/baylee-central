@@ -2,8 +2,8 @@
 //! against a running `central-service` in its deployed mode
 //! (`--accounts-stdin`), on loopback, as Caddy hands their requests on.
 //! `cargo xtask pgo` trains the service's profile with it and measures the
-//! profiled build against a plain release build with it (`docs/xtask.md`
-//! §"Profile-guided builds").
+//! profiled build against a plain release build with it (`docs/operations/release.md`
+//! §"Profile-guided builds (pgo)").
 //!
 //! The plan arrives as one JSON document on standard input, since it holds
 //! the bridge credential:

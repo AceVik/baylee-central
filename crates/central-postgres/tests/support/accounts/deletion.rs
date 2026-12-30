@@ -1,5 +1,5 @@
 //! The store's half of deleting and exporting an account
-//! (`docs/account-deletion.md`): who may delete, what one deletion takes with
+//! (`docs/accounts/account-deletion.md`): who may delete, what one deletion takes with
 //! it under the runtime's own grants, what it leaves, the races it loses on
 //! purpose, and what an export holds.
 use super::{AccountStore, Admit, Error, Identity, ServerKeys, Token, config, enroll, login};

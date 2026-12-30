@@ -1,5 +1,5 @@
 //! Display names and tags: what other players see of an account, drawn as
-//! the Baylee client draws them (`Alice#0007`; `docs/web-accounts.md`
+//! the Baylee client draws them (`Alice#0007`; `docs/accounts/web-accounts.md`
 //! §"Display name and tag"). The name is not unique; the tag is, and it never
 //! changes once an account holds it, because chat on a gateway is keyed by it.
 use crate::Error;
@@ -56,7 +56,7 @@ pub fn reserved(name: &str) -> bool {
 }
 
 /// The prefixes that say a name is an AI player's, read without case
-/// (`docs/ai-players.md` section 6). No person may choose them; an AI may
+/// (`docs/play/ai-matches.md` section 6). No person may choose them; an AI may
 /// carry one and need not ([`ai_name`]).
 pub const AI_PREFIXES: [&str; 2] = ["ki-", "ai-"];
 
@@ -84,7 +84,7 @@ pub fn ai_prefixed(name: &str) -> bool {
 /// A name an administrator may give an AI player: [`valid_display_name`]
 /// and not [`reserved`]. It need not say that it is an AI's (owner,
 /// 04.12.2026): the badge beside the name says so wherever the name stands
-/// (`docs/ai-players.md` section 6). The prefixes of [`AI_PREFIXES`] stay
+/// (`docs/play/ai-matches.md` section 6). The prefixes of [`AI_PREFIXES`] stay
 /// an AI's alone, so a name that carries one is still no person's.
 #[must_use]
 pub fn ai_name(name: &str) -> bool {
@@ -280,7 +280,7 @@ pub fn utc_date_from_unix_secs(secs: i64) -> (i32, u8, u8) {
 }
 
 /// Optional personal profile details and public profile toggle for the account
-/// owner (`docs/web-accounts.md`). Personal fields are private and never public.
+/// owner (`docs/accounts/web-accounts.md`). Personal fields are private and never public.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ProfileDetails {

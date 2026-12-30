@@ -503,7 +503,7 @@ fb-json-keys = 键：{ $n }
 admin-tag-save = 保存标签
 admin-registration-invite-note = 关闭期间，新账号仍可通过好友的个人邀请加入。
 
-# Feedback tokens: the report API's credentials (docs/reports.md).
+# Feedback tokens: the report API's credentials (docs/operations/reports.md).
 rt-title = 反馈令牌
 rt-lead = 有了令牌，脚本、构建机器或智能体无需账号即可使用报告 API。请为每一个单独发放一个令牌，只授予它所需的权限。报告的历史记录会注明每次更改背后的令牌。
 rt-none = 还没有令牌。

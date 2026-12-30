@@ -1,5 +1,5 @@
 //! The bound of the RUSTSEC-2026-0543 exception (`chrono` is unmaintained;
-//! owner, 18.11.2026, `docs/dependency-proposal/chrono-advisory.md`):
+//! owner, 18.11.2026, `docs/decisions/chrono-advisory.md`):
 //! `cargo audit` ignores that advisory only while the package is in
 //! `Cargo.lock` and in no graph a build of this workspace resolves, with every
 //! feature of every member, for every target, with build and dev

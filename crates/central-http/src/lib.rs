@@ -1,9 +1,7 @@
-//! Local HTTP foundation, reusable as a library by integration tests and the CLI.
+//! HTTP and WebSocket listeners for the account service.
 //!
-//! Supports the optional native account protocol with encrypted-document storage,
-//! and the website's browser listener for registration and sign-in.
-//! Human-data intake and readiness stay disabled. The listener and database
-//! provisioning remain development-only; this is not a production launch path.
+//! The native, browser and game page interfaces share the identity service.
+//! The executable configures the listeners for local or deployed operation.
 #![forbid(unsafe_code)]
 
 mod addresses;

@@ -1,4 +1,4 @@
--- Session tokens (docs/gateway-registry.md §"Session tokens"): Central signs a token for
+-- Session tokens (docs/gateways/gateway-registry.md §"Session tokens"): Central signs a token for
 -- one gateway, which that gateway checks by itself. Tickets and leases go.
 
 DROP TABLE central_identity.gateway_leases;

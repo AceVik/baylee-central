@@ -1,5 +1,5 @@
 // The consent to a browser's sign-in at a gateway (/{lang}/authorize,
-// docs/web-accounts.md "Signing in at a gateway from the browser"), against a
+// docs/accounts/pairing.md "Signing in at a gateway from the browser"), against a
 // stand-in for Central's browser surface and for the gateway's page. What is
 // checked here is what no Rust test can see: that the request leaves the
 // address at once and is never shown, that the browser goes only where Central

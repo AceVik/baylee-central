@@ -1,4 +1,4 @@
-//! An AI's decks at Central (`docs/ai-players.md` §11): each with its
+//! An AI's decks at Central (`docs/play/ai-setup.md` §11): each with its
 //! versions, never changed once written. Central holds the lists and the
 //! runner's check of them; it knows no card.
 use super::{CHECK, format_of, json, line, parsed, touch};

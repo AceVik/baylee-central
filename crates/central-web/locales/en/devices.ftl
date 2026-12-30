@@ -1,5 +1,5 @@
 # /{lang}/account/security: the devices that sign in with a key of their own
-# (docs/device-sign-in.md).
+# (docs/accounts/device-sign-in.md).
 
 devices-title = Devices that sign in without a password
 devices-lead = Sign in the same way you unlock each device. Remove any device you no longer have or use.

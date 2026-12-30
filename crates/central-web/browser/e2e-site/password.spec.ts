@@ -3,7 +3,7 @@ import { expect, type Page, type Route, test } from "@playwright/test";
 import { axe, narrow, targets } from "./check.ts";
 import { NO_AWARDS } from "./awards.ts";
 
-// The password's change in the account area (docs/native-login.md §"Password
+// The password's change in the account area (docs/accounts/native-login.md §"Password
 // change") in a real browser, against a stand-in for Central's browser
 // surface. The crypto is real, and the stand-in cannot answer OPAQUE
 // truthfully: the Worker refuses its KE2, which is the wrong current

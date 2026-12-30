@@ -1,4 +1,4 @@
--- The assistant's settings (owner, 2.12.2026; docs/assistant.md §8): one row
+-- The assistant's settings (owner, 2.12.2026; docs/website/assistant-settings.md §8): one row
 -- an administrator edits on the website. Off by default, so nothing is
 -- offered until a key is set and the assistant is switched on. The key is
 -- kept sealed (central-crypto's `sealed`, bound to `key_host`), never in

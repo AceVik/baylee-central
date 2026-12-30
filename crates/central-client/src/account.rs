@@ -1,4 +1,4 @@
-//! A signed-in client's own account page (`docs/web-accounts.md` §"From the
+//! A signed-in client's own account page (`docs/accounts/browser.md` §"From the
 //! game client", 22.12.2026): what the account is called, its sessions and
 //! its public page. Its picture is `pictures.rs`'s. A recovery code, the
 //! private details, the download and the account's gateways stay on the

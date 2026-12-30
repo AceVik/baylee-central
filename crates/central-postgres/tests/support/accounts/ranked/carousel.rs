@@ -1,4 +1,4 @@
-//! The carousel (`docs/ai-players.md` §7): a runner asks for a match between
+//! The carousel (`docs/play/ai-matches.md` §7): a runner asks for a match between
 //! its AI and another AI offering the same format; Central makes one, with
 //! both seats AIs, only while no person waits and every cap has room. Each
 //! refusal is followed by the same request once its one cause is gone, so

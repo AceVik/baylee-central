@@ -1,6 +1,6 @@
 //! What stands before the website, and whether it passes on what `/authorize`
-//! rests on (`docs/web-accounts.md`): the browser's word of where a visit came
-//! from, and the website's answer to it.
+//! rests on (`docs/accounts/pairing.md`): the browser's word of where a
+//! visit came from, and the website's answer to it.
 
 use crate::fail::{Fail, Result};
 use crate::http::{Web, loopback};

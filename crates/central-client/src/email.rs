@@ -1,4 +1,4 @@
-//! An account's optional e-mail address (`docs/email.md`): what a session
+//! An account's optional e-mail address (`docs/accounts/email.md`): what a session
 //! asks about its own address, and the request for a reset code by mail,
 //! which needs no session. A code that came by mail is redeemed as an
 //! administrator's is ([`crate::reset`], [`Session::redeem_reset`]).

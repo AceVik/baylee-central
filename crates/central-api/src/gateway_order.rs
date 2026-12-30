@@ -1,5 +1,5 @@
 //! What an administrator orders at a gateway from the game client: a closed list, each word
-//! with the one thing it is about and the value it gives it (`docs/gateway-registry.md`
+//! with the one thing it is about and the value it gives it (`docs/gateways/gateway-registry.md`
 //! §"The orders").
 use serde::{Deserialize, Serialize};
 

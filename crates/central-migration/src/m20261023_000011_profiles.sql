@@ -1,4 +1,4 @@
--- Display names and tags at Central (docs/web-accounts.md §"Display name and
+-- Display names and tags at Central (docs/accounts/web-accounts.md §"Display name and
 -- tag"): what other players see of an account, `Alice#0007`. The name keeps
 -- the gateway's rule (central-api's `profile::valid_display_name`) and is not
 -- unique; the tag is unique, positive, fits a gateway's signed 32-bit column,

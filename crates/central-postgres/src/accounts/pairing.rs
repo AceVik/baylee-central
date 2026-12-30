@@ -1,4 +1,4 @@
-//! Pairings and the key check (`docs/web-accounts.md` §"Pairing"; migration
+//! Pairings and the key check (`docs/accounts/pairing.md` §"Pairing"; migration
 //! 000016): a signed-in page brings its master key to Baylee's client, sealed
 //! to a key the client made, and Central hands the client a native session
 //! only together with that sealed key, once.

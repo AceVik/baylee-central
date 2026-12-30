@@ -1,4 +1,4 @@
-//! Profile pictures on the browser listener (`docs/profile-pictures.md`).
+//! Profile pictures on the browser listener (`docs/accounts/profile-pictures.md`).
 //!
 //! `PUT /api/v1/picture` takes one picture as the raw body, its format in
 //! `Content-Type`. Everything about the request is checked on its headers

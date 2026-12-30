@@ -1,8 +1,9 @@
-//! Countries in the administration (`docs/administration.md` §"Countries",
-//! migration 000070): one more registration or password sign-in from a
-//! country this month, the administrator's read of the months' counts, and
-//! the sweep's deletion of months past [`MONTHS`]. The store is handed a
-//! country's two letters and never an address; no row names an account.
+//! Countries in the administration (`docs/administration.md` §"Countries
+//! (18 December 2026)", migration 000070): one more registration or
+//! password sign-in from a country this month, the administrator's read of
+//! the months' counts, and the sweep's deletion of months past [`MONTHS`].
+//! The store is handed a country's two letters and never an address; no
+//! row names an account.
 use super::{AccountStore, AdminSession, Error, statement};
 use central_api::admin::countries::{Country, CountryCount, CountryEvent, MONTHS, Tally};
 use sea_orm::{ConnectionTrait, DatabaseTransaction, TransactionTrait};

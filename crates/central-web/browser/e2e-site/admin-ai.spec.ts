@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { ID, THEN, changesAi, open, operations, sound, world } from "./admin-central.ts";
 
 // The AI players' page (crates/central-web/src/islands/admin/ai/,
-// docs/ai-players.md §5) in a real browser against a stand-in Central
+// docs/play/ai-matches.md §5) in a real browser against a stand-in Central
 // (admin-central.ts): what it counts as figures, and its limits as the
 // administration's number fields, typed or chosen from the powers of two.
 // All of it is synthetic: the players are none of Central's.

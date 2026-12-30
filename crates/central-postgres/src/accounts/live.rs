@@ -1,4 +1,4 @@
-//! What the native push socket (`GET /v1/ws`, `docs/push-socket.md`) asks of the
+//! What the native push socket (`GET /v1/ws`, `docs/website/push-socket.md`) asks of the
 //! store: which of the sessions it serves still stand, who an account's
 //! friends are, and how the account chose to be shown. Only that choice is
 //! written; whether an account is online, or what it does, is never stored.

@@ -137,7 +137,7 @@ impl Fields {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(super) struct SettingsFields {
     /// Whether fill-in runs: carried as read, set by the operator's command
-    /// for calibration (`docs/ai-players.md` §7).
+    /// for calibration (`docs/play/ai-matches.md` §7).
     pub(super) fill_in: bool,
     pub(super) fill_in_after: String,
     pub(super) drain_minutes: String,

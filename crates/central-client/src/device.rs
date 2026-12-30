@@ -1,5 +1,5 @@
-//! Signing in with a device's own key (`docs/device-sign-in.md`): the installed
-//! client's half.
+//! Signing in with a device's own key (`docs/accounts/device-sign-in.md`): the
+//! installed client's half.
 //!
 //! The device keeps 32 random bytes that only its system's check of a finger or a
 //! face releases, and a record that opens the master key under those bytes and a
@@ -11,8 +11,8 @@
 //!
 //! The session is the installed client's like any other, and the one it takes the
 //! place of ends. It rests on no password: what asks for a recent one
-//! (`docs/device-sign-in.md` §"What still asks for the password") refuses it, and
-//! the client asks for the password then.
+//! (`docs/accounts/device-sign-in.md` §"What still asks for the password")
+//! refuses it, and the client asks for the password then.
 use super::{Endpoint, Error, PairedAccount, Request, Response, Session, Transport};
 pub use central_api::device::{
     DeviceInfo, DevicePlatform, MAX_LABEL, PER_ACCOUNT, PROOF_MINUTES, UNUSED_DAYS, label,

@@ -86,11 +86,11 @@ pub enum Page {
     /// `/{lang}/invite/{code}`: a personal friend invitation.
     Invite,
     /// `/{lang}/authorize`: the consent to a browser's sign-in at a gateway
-    /// (`docs/web-accounts.md`). `https://baylee.app/authorize` is the address
+    /// (`docs/accounts/web-accounts.md`). `https://baylee.app/authorize` is the address
     /// gateways link, for good.
     Authorize,
     /// `/{lang}/authorize-page`: the consent to signing in Baylee's own page
-    /// (`docs/page-sign-in.md`), which sends the browser to `/authorize-page`.
+    /// (`docs/accounts/page-sign-in.md`), which sends the browser to `/authorize-page`.
     AuthorizePage,
     /// Any path the site does not have (404).
     NotFound,

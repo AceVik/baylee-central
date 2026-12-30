@@ -1,5 +1,5 @@
 # /{lang}/account/security: the devices that sign in with a key of their own
-# (docs/device-sign-in.md).
+# (docs/accounts/device-sign-in.md).
 
 devices-title = パスワードなしでログインする端末
 devices-lead = ログインするときは、いつもと同じ方法で端末のロックを解除してください。手元にない端末や使わなくなった端末は削除してください。

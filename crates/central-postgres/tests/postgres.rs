@@ -416,8 +416,8 @@ async fn history_as_sea_orm_left_it(operator: &sea_orm::DatabaseConnection) {
     assert_reapplied_suffix(operator).await;
 }
 
-/// The way back `docs/postgresql.md` gives for 000087: its trigger, function, column and
-/// table, and the check of the lifetime, which goes with the column, as 000084 has it.
+/// Undo 000087 as in `docs/operations/migrations.md`. Dropping the column also
+/// drops the lifetime check, so restore the one from 000084.
 async fn undo_device_sign_in(operator: &sea_orm::DatabaseConnection) {
     const BEFORE: &str =
         include_str!("../../central-migration/src/m20261229_000084_page_sign_in.sql");

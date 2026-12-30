@@ -1,4 +1,4 @@
-//! A model for development and tests (`docs/assistant.md` §8,
+//! A model for development and tests (`docs/website/assistant-settings.md` §8,
 //! "Development"): it answers from the player's words in the request
 //! itself, calls no one, and needs no network. The development
 //! configuration may switch it on; the production one has no field for it.

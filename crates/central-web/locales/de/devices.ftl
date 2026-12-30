@@ -1,5 +1,5 @@
 # /{lang}/account/security: the devices that sign in with a key of their own
-# (docs/device-sign-in.md).
+# (docs/accounts/device-sign-in.md).
 
 devices-title = Geräte, die sich ohne Passwort anmelden
 devices-lead = Zum Anmelden entsperrst du das jeweilige Gerät wie gewohnt. Entferne Geräte, die du nicht mehr hast oder nutzt.

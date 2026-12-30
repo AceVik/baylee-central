@@ -150,7 +150,7 @@ impl AccountStore {
             .collect()
     }
 
-    /// One bounded page of what gateways report (`docs/gateway-registry.md`
+    /// One bounded page of what gateways report (`docs/gateways/gateway-registry.md`
     /// §"Activity and the public figures"): the id and the four counts of
     /// each gateway that is approved and enabled, online by the directory's
     /// 90 seconds, and whose activity was reported within them. A gateway
@@ -378,7 +378,7 @@ impl AccountStore {
     }
 
     /// [`Self::gateway_heartbeat`] with the gateway's activity
-    /// (`docs/gateway-registry.md` §"Activity and the public figures"): the
+    /// (`docs/gateways/gateway-registry.md` §"Activity and the public figures"): the
     /// same credential, checks and limit, and the four counts kept with the
     /// time. The counts are the gateway's claim; only their bound is checked,
     /// and that no more players are in a game than connected. Returns its origin.

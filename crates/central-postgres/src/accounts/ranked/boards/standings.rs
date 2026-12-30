@@ -157,7 +157,7 @@ fn league_number(league: League) -> i16 {
         .unwrap_or(-1)
 }
 
-/// People, AI players or both (docs/ai-players.md section 6), as a predicate
+/// People, AI players or both (docs/play/ai-matches.md section 6), as a predicate
 /// on the ladder row `r`. A league AI stands only among the AI players: its
 /// rank was given to it, and a list of everyone numbers its rows.
 const fn players_filter(players: BoardPlayers) -> &'static str {

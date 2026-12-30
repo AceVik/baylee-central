@@ -1,5 +1,5 @@
 //! The pictures of the players on the page of a board: one question for all
-//! its rows, asked once the rows stand (docs/ranked.md §"Pictures on the
+//! its rows, asked once the rows stand (docs/gateways/ranked.md §"Pictures on the
 //! boards"). It needs no session, as the board does not, and says nothing of
 //! an account without a picture to show, whatever the reason; its row keeps
 //! the initials. AI players have their mark and are not asked for, and

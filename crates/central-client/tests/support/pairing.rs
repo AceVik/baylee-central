@@ -1,5 +1,5 @@
 //! Pairing a signed-in website with Baylee's client over the real listeners
-//! (`docs/web-accounts.md` §"Pairing"), the page's half as the website's
+//! (`docs/accounts/pairing.md` §"Pairing"), the page's half as the website's
 //! WebAssembly crypto runs it and the client's through the SDK. The SDK
 //! stores the key check after a password sign-in; the page starts a pairing,
 //! checks the client's claim and approves with the master key sealed to the

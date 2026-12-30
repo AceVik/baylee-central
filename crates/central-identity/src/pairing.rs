@@ -1,6 +1,6 @@
 //! Pairing a signed-in website's master key to Baylee's client, and the
-//! account's key check (`docs/web-accounts.md` §"Pairing"; Baylee
-//! `docs/proposals/deep-links.md` §"Protocol specification").
+//! account's key check (`docs/accounts/pairing.md` §"Pairing"; Baylee
+//! `baylee:docs/proposals/deep-links.md` §"Protocol specification").
 //!
 //! The page starts a pairing with its cookie and puts the handle and a
 //! one-time secret into a link; the client claims it on the native listener

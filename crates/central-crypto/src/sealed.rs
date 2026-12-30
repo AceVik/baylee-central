@@ -1,6 +1,6 @@
 //! A small secret Central keeps in its database, sealed under a key derived
 //! from the service's own OPAQUE setup: the assistant's provider key
-//! (`docs/assistant.md` §8, `docs/crypto-protocol.md` §"Sealed settings").
+//! (`docs/website/assistant-settings.md` §8, `docs/security/crypto-protocol.md` §"Sealed settings").
 //!
 //! XChaCha20-Poly1305 with a fresh random 24-byte nonce per seal, under a
 //! key HKDF-SHA512 derives from the setup's secret bytes with a salt that

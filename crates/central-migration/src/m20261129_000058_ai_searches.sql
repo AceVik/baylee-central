@@ -1,5 +1,5 @@
 -- The carousel's search window (owner, 29.11.2026: AIs are paired under the
--- conditions people are; docs/ai-players.md section 7). An AI that asks the
+-- conditions people are; docs/play/ai-matches.md section 7). An AI that asks the
 -- carousel for a match waits as a person's ticket waits, from its first ask
 -- that may wait, and the Elo window widens with that wait as the queue's
 -- does. One row per AI and format: when that search began and when the AI

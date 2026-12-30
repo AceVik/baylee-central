@@ -1,8 +1,8 @@
 //! More of the administration's sums (`docs/administration.md` §"From the game
-//! client"): the ladder, the AI players' results, the tasks and the Tower, and
-//! the chat's health. Each period is read beside the one before it, in one
-//! transaction, from what play has left behind; only a match's waits and the
-//! chat's counts are kept for them (migration 000082).
+//! client (25 December 2026)"): the ladder, the AI players' results, the tasks
+//! and the Tower, and the chat's health. Each period is read beside the one
+//! before it, in one transaction, from what play has left behind; only a
+//! match's waits and the chat's counts are kept for them (migration 000082).
 
 use super::games::earliest_id;
 use super::stats::{count, format, get, rows, today};

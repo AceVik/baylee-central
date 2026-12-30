@@ -1,4 +1,4 @@
-//! Guesses at passwords, counted in memory only (`docs/native-login.md`
+//! Guesses at passwords, counted in memory only (`docs/accounts/sign-in-limits.md`
 //! §"Guessing a password online").
 //!
 //! A sign-in's start hands out KE2, and with KE2 a guessed password is
