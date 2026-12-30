@@ -183,6 +183,13 @@ impl Database<'_> {
         Err(Fail::passing("a killed migration does not end"))
     }
 
+    /// One low-priority reader, with a bound on waiting behind DDL.
+    pub fn snapshot(&self, file: File) -> Result<()> {
+        let mut args = self.args("pg_dump", &["-Fc", "--lock-wait-timeout=5s"]);
+        args.splice(3..3, ["nice", "-n", "19", "ionice", "-c", "3"]);
+        run_into("docker", &args, None, file, LONG)
+    }
+
     /// Writes a dump into `file`.
     ///
     /// # Errors

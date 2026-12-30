@@ -9,6 +9,29 @@ use std::process::{Command, ExitCode};
 pub const CONTAINER: &str = "baylee-postgres-1";
 
 pub fn run(args: &[&str]) -> ExitCode {
+    let args = match args {
+        [
+            "exec",
+            "-i",
+            CONTAINER,
+            "nice",
+            "-n",
+            "19",
+            "ionice",
+            "-c",
+            "3",
+            "pg_dump",
+            ..,
+        ] => {
+            let failed = Command::new("runuser")
+                .args(["-u", "postgres", "--"])
+                .args(&args[3..])
+                .exec();
+            eprintln!("docker: {failed}");
+            return ExitCode::from(126);
+        }
+        other => other,
+    };
     let [
         "exec",
         "-i",

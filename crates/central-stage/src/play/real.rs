@@ -98,7 +98,7 @@ pub fn real(world: &World) {
     let fifth = service('5', Fault::None);
     world.publish(&fifth, &[&fourth, &third, &second, &first], None, TRUSTED);
     offer(&[&fourth, &fifth]);
-    refused(update(), "the migration:");
+    refused(update(), "failed its rehearsal");
     whole(&third);
     assert_eq!(players(), "7");
 }

@@ -204,6 +204,39 @@ impl Database {
         }
     }
 
+    /// Run the old store tests in place. The normal integration suite would
+    /// start from an empty schema and try to run its own migration list.
+    pub(crate) fn old_stores(&self, source: &Path) -> Result<()> {
+        let failure = "the previous release's store tests did not pass";
+        let result = crate::process::capture(
+            std::process::Command::new(crate::workspace::cargo())
+                .current_dir(source)
+                .args([
+                    "test",
+                    "--locked",
+                    "-p",
+                    "central-postgres",
+                    "--test",
+                    "release",
+                    "--",
+                    "--ignored",
+                    "--test-threads=1",
+                ])
+                .env_remove("DATABASE_URL")
+                .env_remove("PGPASSWORD")
+                .env("CENTRAL_TEST_FIXTURE", "release-v1")
+                .env("CENTRAL_TEST_PORT", self.port.to_string())
+                .env("CENTRAL_TEST_RUNTIME_PASSWORD", &self.secrets.runtime)
+                .env("CENTRAL_TEST_LEGACY_PASSWORD", &self.secrets.legacy),
+            failure,
+        )?;
+        let output = String::from_utf8_lossy(&result.stdout);
+        if !result.status.success() || !output.lines().any(|line| line.ends_with(" ... ok")) {
+            return Err(Fail::new(failure));
+        }
+        Ok(())
+    }
+
     /// Removes the container, its port and the TLS material, and proves it.
     pub(crate) fn clean(mut self) -> Result<()> {
         self.fixture.clean()

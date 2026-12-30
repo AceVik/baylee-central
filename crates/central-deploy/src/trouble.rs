@@ -58,8 +58,8 @@ pub fn over() {
 /// # Errors
 /// When it cannot be counted or nobody can be told; the log has it all the same.
 pub fn again(why: &Fail, now: u64) -> Result<()> {
-    let settings = Settings::load().ok().or_else(Settings::for_a_mail);
-    let settings = settings.ok_or_else(|| Fail::new("the settings name nobody to tell"))?;
+    let settings = Settings::for_alerts()?;
+    crate::settings::roots_alone(&settings.own)?;
     directory(&settings.own, 0o700)?;
     let read = fs::read(file(&settings)).ok();
     let mut trouble: Trouble = read
@@ -73,7 +73,7 @@ pub fn again(why: &Fail, now: u64) -> Result<()> {
     if !tell {
         return Ok(());
     }
-    crate::mail::send(
+    crate::alert::send(
         &settings,
         "Central's updates are stuck",
         &format!(

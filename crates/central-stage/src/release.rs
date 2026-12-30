@@ -26,6 +26,10 @@ pub enum Fault {
     Configuration,
     /// Its migration does not go through.
     Migration,
+    LiveMigration,
+    LostRow,
+    NoRoom,
+    Interrupted,
     /// Its service does not stay up.
     Start,
     /// Its website does not.
@@ -105,10 +109,12 @@ pub fn run(name: &str, args: &[&str]) -> ExitCode {
     };
     let user = Command::new("id").arg("-un").output();
     let user = user.map_or_else(|_| Vec::new(), |said| said.stdout);
-    if name == "central-service" && user != b"central\n" {
+    if name == "central-service" && user != b"central\n" && user != b"central-rehearsal\n" {
         eprintln!("{name}: not as its user");
         return ExitCode::FAILURE;
     }
+    // Only the isolated unit has a private socket here.
+    let trial = user == b"central-rehearsal\n";
     // The real one reads the configuration itself.
     if release.real && name == "central-service" && args != ["--accounts-stdin"] {
         return real(&release, args);
@@ -122,7 +128,12 @@ pub fn run(name: &str, args: &[&str]) -> ExitCode {
         (_, ["--check-accounts-stdin"]) => {
             config.trim() == "{}" && release.fault != Fault::Configuration
         }
-        (_, ["--migrate-stdin"]) => migrate(&release),
+        (_, ["--migrations"]) => {
+            println!(r#"{{"row_changes":{{}}}}"#);
+            true
+        }
+        (_, ["--check-database"]) => trial && fits(&release),
+        (_, ["--migrate-stdin"]) => migrate(&release, trial),
         (_, ["--after-restore-stdin"]) => {
             sql("INSERT INTO central_identity.played VALUES ('after restore')").is_ok()
         }
@@ -172,12 +183,20 @@ fn real(release: &Release, args: &[&str]) -> ExitCode {
 /// Runs SQL as the migration's login; what it answers.
 pub fn sql(sql: &str) -> Result<String, String> {
     const NAME: &str = "PGAPPNAME";
-    let mut child = Command::new("psql")
+    let socket = "/run/central-rehearsal";
+    let mut connect = Command::new("psql");
+    let mut database = "baylee_central".to_owned();
+    if Path::new(socket).join("name").exists() {
+        connect.args(["-h", socket]);
+        database =
+            fs::read_to_string(format!("{socket}/name")).map_err(|error| error.to_string())?;
+    }
+    let mut child = connect
         // As the real service calls itself.
         .env(NAME, std::env::var(NAME).unwrap_or("baylee-central".into()))
         .args(["-X", "-q", "-A", "-t", "-w", "-v", "ON_ERROR_STOP=1"])
         .args(["--single-transaction", "-U", "central_migrator"])
-        .args(["-d", "baylee_central", "-f", "-"])
+        .args(["-d", &database, "-f", "-"])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .spawn()
@@ -196,7 +215,7 @@ pub fn sql(sql: &str) -> Result<String, String> {
 }
 
 /// All pending migrations as one transaction, as the real one does it.
-fn migrate(release: &Release) -> bool {
+fn migrate(release: &Release, trial: bool) -> bool {
     let mut change = String::from(
         "CREATE SCHEMA IF NOT EXISTS central_identity;
          CREATE TABLE IF NOT EXISTS public.seaql_migrations
@@ -216,13 +235,21 @@ fn migrate(release: &Release) -> bool {
              INSERT INTO public.seaql_migrations VALUES ('m{at:06}', 0) ON CONFLICT DO NOTHING;"
         );
     }
-    let (slow, commit) = (release.slow, &release.commit);
-    let _ = writeln!(
-        change,
-        "SELECT pg_sleep({slow});
+    if trial && release.fault == Fault::Interrupted {
+        change.push_str("SELECT pg_sleep(60);\n");
+    }
+    if release.fault == Fault::LostRow {
+        change.push_str("DELETE FROM central_identity.played;\n");
+    }
+    if !trial {
+        let (slow, commit) = (release.slow, &release.commit);
+        let _ = writeln!(
+            change,
+            "SELECT pg_sleep({slow});
          INSERT INTO central_identity.migrated VALUES ('{commit}');"
-    );
-    if release.fault == Fault::Migration {
+        );
+    }
+    if release.fault == Fault::Migration || (!trial && release.fault == Fault::LiveMigration) {
         change.push_str("SELECT 1 / 0;\n");
     }
     sql(&change).is_ok()

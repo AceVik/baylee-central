@@ -45,6 +45,10 @@ fn main() -> ExitCode {
     let name = name.rsplit('/').next().unwrap_or_default().to_owned();
     let rest: Vec<&str> = args.iter().skip(1).map(String::as_str).collect();
     match (name.as_str(), &rest[..]) {
+        ("df", _) => {
+            println!("Available\n1");
+            ExitCode::SUCCESS
+        }
         ("docker", rest) => docker::run(rest),
         ("central-service" | "central-web" | "central-picture-worker", rest) => {
             release::run(&name, rest)

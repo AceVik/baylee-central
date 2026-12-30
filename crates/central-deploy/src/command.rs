@@ -71,6 +71,8 @@ pub fn run_into(
     let mut child = command(program, args)
         .stdin(from.map_or_else(Stdio::null, Stdio::from))
         .stdout(file)
+        // Dump and restore errors can include the row that failed.
+        .stderr(Stdio::null())
         .spawn()
         .during(program)?;
     wait(program, &mut child, limit)

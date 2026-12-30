@@ -106,7 +106,16 @@ impl Server<'_> {
         .during("the new release does not take the configuration")?;
         let database = self.database();
         database.ready()?;
-        let needs = database.size()? + (1 << 30);
+        Ok(())
+    }
+
+    fn room(&self) -> Result<()> {
+        // One archive and a private cluster including indexes, WAL and rewrite space.
+        let needs = self
+            .database()
+            .size()?
+            .saturating_mul(4)
+            .saturating_add(1 << 30);
         let own = self.settings.own.to_str().during("the state's path")?;
         let free = run("df", &["--output=avail", "-B1", own], Input::Nothing, SOON)?;
         let free: u64 = free
@@ -116,7 +125,7 @@ impl Server<'_> {
             .during("df's answer")?;
         if free < needs {
             return Err(Fail::new(format!(
-                "a dump needs {needs} free bytes and there are {free}"
+                "no room for rehearsal: need {needs} free bytes and there are {free}"
             )));
         }
         Ok(())
@@ -263,8 +272,8 @@ impl Machine for Server<'_> {
 
     fn mail(&mut self, subject: &str, text: &str) {
         self.say(&format!("{subject}. {}", text.replace('\n', " ")));
-        if let Err(why) = crate::mail::send(self.settings, subject, text) {
-            self.say(&format!("the mail was not sent: {why}"));
+        if let Err(why) = crate::alert::send(self.settings, subject, text) {
+            self.say(&format!("alert delivery: {why}"));
         }
     }
 
@@ -324,6 +333,15 @@ impl Machine for Server<'_> {
     fn settle(&mut self) -> Result<()> {
         Self::end_step()?;
         self.database().settle()
+    }
+
+    fn rehearse(&mut self, back: bool) -> Result<()> {
+        self.room()?;
+        crate::rehearsal::run(self, back)
+    }
+
+    fn clear_copy(&mut self) -> Result<()> {
+        crate::rehearsal::clear(self.settings)
     }
 
     fn keep(&mut self, installed: &str) -> Result<()> {

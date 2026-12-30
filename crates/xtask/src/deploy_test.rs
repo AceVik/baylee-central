@@ -8,7 +8,8 @@
 //! The container has no network, publishes nothing and gets this repository's
 //! `ops/` and the programs read-only. It is not privileged: systemd needs
 //! `CAP_SYS_ADMIN` and the mounts Docker's `AppArmor` profile forbids, to give
-//! each unit the view of the file system its unit file asks for.
+//! each unit the view of the file system its unit file asks for. The isolated
+//! rehearsal loopback also requires `CAP_NET_ADMIN`.
 
 use std::path::Path;
 use std::process::{Command, Stdio};
@@ -52,7 +53,7 @@ impl Server {
             Command::new("docker")
                 .args(["run", "--detach", "--name", &server.0])
                 .args(["--network", "none", "--cgroupns", "private"])
-                .args(["--cap-add", "SYS_ADMIN"])
+                .args(["--cap-add", "SYS_ADMIN", "--cap-add", "NET_ADMIN"])
                 .args(["--security-opt", "apparmor=unconfined"])
                 .args(["--memory", "2g", "--cpus", "4", "--pids-limit", "1024"])
                 .args(["--tmpfs", "/run", "--tmpfs", "/run/lock", "--tmpfs", "/tmp"])

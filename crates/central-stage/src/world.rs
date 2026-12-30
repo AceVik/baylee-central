@@ -134,7 +134,7 @@ pub fn write(path: &str, text: &str, mode: u32) {
 impl World {
     /// What stays the same for every scene: users, units, the database's server.
     pub fn build(installer: &str, ops: &str, mails: Mails) -> Self {
-        for user in ["central", "deploy"] {
+        for user in ["central", "deploy", "central-rehearsal"] {
             must("useradd", &["--system", "--create-home", user]);
         }
         let own = std::env::current_exe().unwrap();
@@ -588,7 +588,9 @@ pub fn by_hand(args: &[&str]) -> Result<(), String> {
     if said.status.success() {
         return Ok(());
     }
-    Err(last_word(&String::from_utf8_lossy(&said.stderr)))
+    let errors = String::from_utf8_lossy(&said.stderr);
+    let output = String::from_utf8_lossy(&said.stdout);
+    Err(last_word(&format!("{output}\n{errors}")))
 }
 
 /// Another program's lock and record.

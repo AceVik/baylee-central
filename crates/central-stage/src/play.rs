@@ -30,7 +30,7 @@ fn release(digit: char, migrations: u32) -> Release {
 
 type Scene = (&'static str, fn(&World));
 
-const SCENES: [Scene; 24] = [
+const SCENES: [Scene; 29] = [
     (
         "the real service goes in, back, stands still and is restored",
         real::real,
@@ -60,7 +60,20 @@ const SCENES: [Scene; 24] = [
         "without a way back Central stops, and a newer release brings it back",
         corrected,
     ),
-    ("a migration that fails changes nothing", migration),
+    ("a migration fails only live", migration),
+    ("operator alerts work while Central is down", alerts),
+    ("a migration fails in the rehearsal", |world| {
+        broken::trial(world, Fault::Migration);
+    }),
+    ("a rehearsal loses a row", |world| {
+        broken::trial(world, Fault::LostRow);
+    }),
+    ("a rehearsal runs out of room before the dump", |world| {
+        broken::trial(world, Fault::NoRoom);
+    }),
+    ("a rehearsal is cut off", |world| {
+        broken::trial(world, Fault::Interrupted);
+    }),
     (
         "a website that does not start is taken back alone",
         web_alone,
@@ -112,7 +125,11 @@ pub fn run(installer: &str, ops: &str, part: &str) -> ExitCode {
         } else {
             failed += 1;
             println!("FAILS {took:>3} s  {name}");
-            for unit in ["baylee-central-update", "baylee-central"] {
+            for unit in [
+                "baylee-central-update",
+                "baylee-central",
+                "baylee-central-rehearsal",
+            ] {
                 let args = ["-u", unit, "-n", "25", "--no-pager", "-o", "cat"];
                 println!("{}", call("journalctl", &args).unwrap_or_default());
             }
@@ -455,10 +472,27 @@ fn corrected(world: &World) {
     assert_eq!(played(), 2);
 }
 
+fn alerts(world: &World) {
+    for (event, subject) in [
+        ("test", "Central alert test"),
+        ("backup", "Baylee backup failed"),
+        ("mailer", "Baylee mailer failed"),
+    ] {
+        done(by_hand(&["alert", event]));
+        assert_eq!(world.told(), [subject]);
+    }
+    let file = "/etc/baylee-central/telegram-channel";
+    write(file, "wrong", 0o600);
+    let result = by_hand(&["alert", "backup"]);
+    std::fs::remove_file(file).unwrap();
+    refused(result, "private Telegram configuration");
+    assert_eq!(world.told(), ["Baylee backup failed"]);
+}
+
 fn migration(world: &World) {
     let old = release('1', 1);
     let new = Release {
-        fault: Fault::Migration,
+        fault: Fault::LiveMigration,
         ..release('2', 3)
     };
     installed(world, &old);

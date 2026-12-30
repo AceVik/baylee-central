@@ -191,14 +191,26 @@ jobs:
               --jq '[.assets[].name | select(endswith(".manifest.json.sig"))] | length')
             if [ "$signed" = 1 ]; then
               echo "The release before: $tag"
+              git worktree add --detach target/previous-source "refs/tags/$tag"
               gh release download "$tag" --dir target/before --pattern '*-x86_64-unknown-linux-gnu.*'
               exit 0
             fi
           done
-          echo "No release before this one has a package"
+          # The first signed package still has to migrate a filled database.
+          # A tagged source can supply it without conveying a rollback claim.
+          tag=$(git describe --tags --match 'v[0-9]*' --abbrev=0 HEAD^)
+          git worktree add --detach target/previous-source "refs/tags/$tag"
+      - name: Build the fixture service when there is no signed predecessor
+        if: hashFiles('target/before/*.manifest.json') == ''
+        run: |
+          git merge-base --is-ancestor "$(git -C target/previous-source rev-parse HEAD)" HEAD
+          cargo build --locked --manifest-path target/previous-source/Cargo.toml \
+            -p central-service --target-dir target/previous-source/target
+          cp target/previous-source/ops/grants.sql target/previous-source/target/debug/
       - name: Pack it, tried on the database of the release before
         shell: bash
         env:
+          CENTRAL_TRIAL_SOURCE: target/previous-source
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           tag="$GITHUB_REF_NAME"
