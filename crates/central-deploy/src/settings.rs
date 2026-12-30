@@ -46,6 +46,8 @@ pub struct Settings {
     pub site: PathBuf,
     pub web_unit: String,
     pub web_listen: SocketAddr,
+    /// Where Central listens for the website.
+    pub browser_listen: SocketAddr,
     pub container: String,
     pub grantor: String,
     pub database: String,
@@ -154,6 +156,7 @@ impl Settings {
         };
         let listen = address("LISTEN", "127.0.0.1:28790")?;
         let web_listen = address("WEB_LISTEN", "127.0.0.1:28794")?;
+        let browser_listen = address("BROWSER_LISTEN", "127.0.0.1:28791")?;
         let mail = match mail_to {
             Some(to) => Some(Mail {
                 to,
@@ -200,6 +203,7 @@ impl Settings {
             web_bin,
             site,
             web_listen,
+            browser_listen,
             baylee,
             gateway_lock,
             gateway_record,
@@ -340,6 +344,7 @@ mod tests {
         assert_eq!(settings.auto, Auto::On);
         assert_eq!(settings.bin(), Path::new("/opt/baylee-central/bin"));
         assert_eq!(settings.listen.port(), 28790);
+        assert_eq!(settings.browser_listen.port(), 28791);
         assert!(settings.mail.is_none());
     }
 

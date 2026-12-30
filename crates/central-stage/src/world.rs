@@ -238,6 +238,7 @@ impl World {
             // Nothing listens there, and nothing outside is asked.
             "official_address": "127.0.0.1:28799",
             "funding": { "liberapay": false },
+            "web_play": true,
         });
         for key in ["opaque_setup", "bridge", "token_keys", "push"] {
             config[key] = secrets[key].clone();
