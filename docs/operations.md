@@ -3118,6 +3118,10 @@ summary, then approve the environment `central-release`. Publishing is what
 installs it: the next timer run looks for it within ten minutes. The rehearsal and
 any wait for matches, the gateway deploy or backup come before installation.
 
+A tag with a hyphen (`v0.N.M-rc.1`) is published as a pre-release. The updater
+passes over it, so it reaches a server only by hand
+([the first installation](#the-first-installation)).
+
 ### The release key
 
 An Ed25519 key of Central's own, apart from Baylee's keys. The secret is
