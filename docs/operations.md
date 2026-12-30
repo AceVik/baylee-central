@@ -835,8 +835,8 @@ and the [threat model](security/threat-model.md).
 
 The same sweep counts the people active for the administration's statistics
 (migration 000069, [administration](administration.md#statistics-18-december-2026)):
-those with a password sign-in in the day and the week before it, and this
-week's retention by the week each account was made. Counts only, no account;
+those who signed in with a password or a device in the day and the week before
+it, and this week's retention by the week each account was made. Counts only, no account;
 it deletes counts older than 25 months and prints how many. **Off by default;
 on only after the privacy notice:** `--sweep-stdin` counts nothing; only the
 sweep unit's `ExecStart` changed to `--sweep-and-count-stdin` (the same
@@ -980,15 +980,17 @@ brings the setting does not come up, so set it after that deploy, not before.
 
 ## The players of a ranked game in the administration
 
-An administrator of Central can read in the game client who sits in a ranked
-game, with both ratings, ranks and the decks' titles and ratings, and sees the
-sleeves and playmats of a running match they follow
+An administrator of Central can see the players, ratings and ranks of running
+and finished games in the client. Deck titles and ratings are available only
+while the game runs. A title also requires `ranked_table_decks` and a client
+that sends it. Administrators see sleeves and playmats when following a live game
 ([administration](administration.md#who-sits-in-a-ranked-game)).
 
-**Off by default; on only after the privacy notice.** The notices up to
-2026-12-24 name an account's finished ranked games as what administrators see, and
-"never your decks". Switch this on only once a version that names the players of
-a running game and their decks' titles and ratings is deployed on the website.
+**Off by default.** Keep this off until the owner has reviewed the German
+wording and the website serves the [new notice](../legal/README.md).
+Check that the published text covers both players of a running game,
+their deck titles and ratings, sleeves and playmats. The notice dated
+2026-12-24 covers finished games alone.
 
 **The setting.** In the service document (`central.json`), a boolean:
 

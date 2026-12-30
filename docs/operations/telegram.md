@@ -11,6 +11,13 @@ Central. Bot chats lack end-to-end encryption. Review the privacy notice,
 external processing and [release gates](../history/implementation-plan.md)
 before enabling delivery.
 
+Check the recipient and transfer wording against Telegram's privacy policy
+before enabling the bot. The policy dated 21 August 2026 (§§ 1.4, 4.1 and
+8.2) places the provider in the British Virgin Islands and
+describes transfers within its group under the European Commission's
+standard contractual clauses. This statement concerns transfers within
+that group. It does not establish where a player's display name is stored.
+
 ## Setup
 
 1. Create a dedicated bot with Telegram's official `@BotFather` using

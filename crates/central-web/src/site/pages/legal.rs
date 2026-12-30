@@ -167,6 +167,15 @@ const PRIVACY_SIMPLE: [Section; 8] = [
     ),
 ];
 
+fn section(id: &'static str, title: &'static str, body: AnyView) -> impl IntoView {
+    view! {
+        <section class="legal-part" aria-labelledby=id>
+            <h2 id=id>{title}</h2>
+            <p>{body}</p>
+        </section>
+    }
+}
+
 pub fn privacy(cx: &Context<'_>) -> Built {
     let lang = cx.lang;
     let mut meta = Meta::new(
@@ -177,14 +186,6 @@ pub fn privacy(cx: &Context<'_>) -> Built {
     meta.trail
         .push((words::privacy_title(lang).to_owned(), Page::Privacy));
     let impressum = Page::Impressum.path(lang);
-    let section = |id: &'static str, title: &'static str, body: AnyView| {
-        view! {
-            <section class="legal-part" aria-labelledby=id>
-                <h2 id=id>{title}</h2>
-                <p>{body}</p>
-            </section>
-        }
-    };
     let counting = cx.data.views.is_some();
     let contents = PRIVACY_PARTS
         .iter()
@@ -192,7 +193,7 @@ pub fn privacy(cx: &Context<'_>) -> Built {
         .map(|(id, title)| view! { <li><a href=format!("#{id}")>{title(lang)}</a></li> })
         .collect_view();
     // said only where the deployment counts
-    let views = cx.data.views.is_some().then(|| {
+    let views = counting.then(|| {
         section(
             "views",
             words::privacy_views_title(lang),
@@ -229,7 +230,11 @@ pub fn privacy(cx: &Context<'_>) -> Built {
             {github}
             {section("links", words::privacy_links_title(lang), words::privacy_links(lang).into_any())}
             {directory}
-            {section("account", words::privacy_account_title(lang), words::privacy_account(lang).into_any())}
+            <section class="legal-part" aria-labelledby="account">
+                <h2 id="account">{words::privacy_account_title(lang)}</h2>
+                <p>{words::privacy_account(lang)}</p>
+                <p>{words::privacy_device_sign_in(lang)}</p>
+            </section>
             {section("challenges", words::privacy_challenges_title(lang), words::privacy_challenges(lang).into_any())}
             {section("tower", words::tower_title(lang), words::tower_privacy(lang).into_any())}
             <section class="legal-part" aria-labelledby="ranked">
@@ -237,11 +242,17 @@ pub fn privacy(cx: &Context<'_>) -> Built {
                 <p>{words::privacy_ranked(lang)}</p>
                 // what a public profile adds to the boards
                 <p>{words::privacy_ranked_profile(lang)}</p>
+                <p>{words::privacy_book(lang)}</p>
+                <p>{words::privacy_spectators(lang)}</p>
                 <p>{words::privacy_profile_advent(lang)}</p>
             </section>
             {section("email", words::privacy_email_title(lang), words::privacy_email(lang).into_any())}
             {section("picture", words::privacy_picture_title(lang), words::privacy_picture(lang).into_any())}
-            {section("cookie", words::privacy_cookie_title(lang), plain(words::privacy_cookie(lang)))}
+            <section class="legal-part" aria-labelledby="cookie">
+                <h2 id="cookie">{words::privacy_cookie_title(lang)}</h2>
+                <p>{plain(words::privacy_cookie(lang))}</p>
+                <p>{words::privacy_page(lang)}</p>
+            </section>
             {section("chat", words::privacy_chat_title(lang), plain(words::privacy_chat(lang)))}
             {cards}
             {push}
@@ -253,7 +264,14 @@ pub fn privacy(cx: &Context<'_>) -> Built {
             {section("donate", words::privacy_donate_title(lang), words::privacy_donate(lang).into_any())}
             {puzzle}
             {section("backups", words::privacy_backups_title(lang), words::privacy_backups(lang).into_any())}
-            {section("recipients", words::privacy_recipients_title(lang), words::privacy_recipients(lang).into_any())}
+            <section class="legal-part" aria-labelledby="recipients">
+                <h2 id="recipients">{words::privacy_recipients_title(lang)}</h2>
+                <p>{words::privacy_recipients(lang)}</p>
+                <p>{words::privacy_admin(lang)}</p>
+                <p>{words::privacy_assistant(lang)}</p>
+                <p>{words::privacy_telegram(lang)}</p>
+                <p>{words::privacy_transfers_end(lang)}</p>
+            </section>
             {section("rights", words::privacy_rights_title(lang), words::privacy_rights(lang).into_any())}
             // Art. 21(4): the right to object stands apart from the rest
             {section("objection", words::privacy_objection_title(lang), words::privacy_objection(lang).into_any())}

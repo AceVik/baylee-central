@@ -1,5 +1,5 @@
-<!-- version: 2026-12-24 -->
-<!-- updated: 2026-12-24 -->
+<!-- version: draft -->
+<!-- updated: 2026-12-31 -->
 
 # Baylee Central privacy policy
 
@@ -40,19 +40,27 @@ data protection officer, as none is required.
 - **Username, account ID, creation time, display name and tag** – running and showing your account. Other players see your display name and tag, never your username; an account moved from the official gateway keeps the name and tag it had there. Your public player profile at `/{lang}/player/{Name}-{tag}` (display name, tag, profile picture, ranked standings and earned badges) is visible by default and can be turned off at any time in your Profile settings. This does not affect your entries on the boards of ranked play (see there). *Art. 6(1)(b) GDPR (contract)*
 - **Optional personal profile details (first name, last name, date of birth)** – stored exclusively for you in your private profile settings and never shown publicly or to other players or gateways. Date of birth is validated for the minimum age of 13. These fields are included in your data export and deleted when your account is deleted. *Art. 6(1)(b) GDPR*
 - **Roles (administrator)** – administering Baylee Central. *Art. 6(1)(b) GDPR*
-- **The time of your last sign-in with your password** (no address) – administering accounts and noticing misuse. *Art. 6(1)(f) GDPR (our interest in secure operation)*
-- **Activity counts** – once a day we count, from the time of the last sign-in (above), how many people signed in with their password in the 24 hours and in the 7 days before, and, for the accounts made in each of the last 26 weeks, how many of them signed in in each week since. Only these totals are stored, without an account, name or identifier; AI players are not counted – seeing how Baylee is used. *Art. 6(1)(f) GDPR (our interest in knowing how Baylee is used)*
+- **Last sign-in.** We store the time you last signed in with your password or a device, without your IP address. This helps us manage accounts and detect misuse. *Art. 6(1)(f) GDPR (our interest in secure operation)*
+- **Activity counts.** Every day we use the last sign-in time to count how many people signed in over the past 24 hours and the past 7 days. Signing in with a password or a device counts equally. For each of the past 26 weeks, we also count how many accounts created that week signed in each week since. AI players are excluded. We store only totals, without accounts, names or identifiers. *Art. 6(1)(f) GDPR (our interest in knowing how Baylee is used)*
 - **Country counts** – when you register or sign in with your password, Baylee Central looks up, on our own server in DB-IP's "IP to Country Lite" database (db-ip.com), which country the IP address of the request belongs to, and adds one to the count of the current month, that country and that event. Only this number is stored: not the address, not your account, not the day. Nobody outside our server is asked, and none of it is logged. Our administrators see a number below five only as "fewer than 5" – seeing where Baylee is used. *Art. 6(1)(f) GDPR (our interest in knowing where Baylee is used)*
 - **OPAQUE sign-in record, encrypted key container, credential state** – sign-in, protecting your encrypted data. *Art. 6(1)(b) GDPR*
 - **A reset code's fingerprint, if an administrator made one for you or one was sent to your e-mail address** (we keep only its SHA-256 digest, never the code) – letting you set a new password when you have forgotten yours. *Art. 6(1)(b) GDPR*
-- **E-mail address (optional)**, the language its mails are written in and when you confirmed it; an address you named that waits for its code, with the code's digest; the times reset codes were mailed to you in the last 24 hours – confirming the address, sending a reset code when you or anyone who knows your sign-in name asks for one (three a day at most), telling the old address when it is replaced or removed, telling the confirmed address when a reset code set a new password, when your password was changed or when an administrator made a reset code for your account. *Art. 6(1)(b) GDPR*
+- **E-mail address (optional)**, the language its mails are written in and when you confirmed it; an address you named that waits for its code, with the code's digest; the times reset codes were mailed to you in the last 24 hours – confirming the address, sending a reset code when you or anyone who knows your sign-in name asks for one (three a day at most), telling the old address when it is replaced or removed, telling the confirmed address when a reset code set a new password, when your password was changed or when an administrator made a reset code for your account. When you add a device, Central sends an email to your confirmed address. *Art. 6(1)(b) GDPR*
 - **Your key container, encrypted under your recovery code** (we never learn the code); a second sign-in factor (optional) will follow – protecting your account and your encrypted data. *Art. 6(1)(b) GDPR*
 - **Sessions, sign-in tickets for gateways, gateway access**; when you pair the Baylee app with the signed-in website, for five minutes at most, the app's public key and your master key encrypted for it – keeping you signed in, pairing devices and signing you in to gateways. *Art. 6(1)(b) GDPR*
+- **Device sign-in.** If you use your fingerprint or face to sign in, your
+  device’s operating system checks it. Baylee and Central never receive this
+  data. For each device you register, Central stores the public key, the
+  device’s name and type and when you added it and last used it. It also stores
+  an encrypted random number that unlocks your data together with the key on
+  your device. Central deletes the device record if you remove the device or
+  change your password. Device sign-in expires after 90 days without use.
+  Central deletes expired entries daily.
 - **Encrypted objects (settings, gateway list, deck backups, chat history) with size, revision and time** – backup across devices. *Art. 6(1)(b) GDPR*
 - **Profile picture (optional):** a square picture of 256 × 256 pixels (AVIF and PNG, and for a moving picture an animation of at most 100 frames) without the photo's details (such as place, camera or time), its fingerprint (SHA-256) and when you set it, under a random key – showing it beside your display name; anyone can see it at its address, signed in or not. *Art. 6(1)(b) GDPR.* Reports about a picture (the reporting account, the picture's fingerprint, the reason, an optional note, the time; the person whose picture it is never learns who reported it) and the count of your uploads (ten an hour, thirty a day) – removing unlawful and abusive pictures. *Art. 6(1)(f) GDPR (our interest in a service free of such content)*
 - **Daily and weekly challenges and Tower expeditions:** attempts, results, hints used, chosen upgrades, remaining lives and badge progress; from the official gateway, a game's result and measured time – offering and scoring the challenges. Your display name, tag and result appear on a leaderboard only if you enable it for that challenge or season. *Art. 6(1)(b) GDPR*
 - **Tower Echoes** (tower.baylee.app, a separate service of the same controller): your runs with the starting deck you chose, purchases, equipment, gold, the cards you chose and the cards you sold, every duel with its result and its game record, and your deck and equipment before each duel, as well as your consent to echo use and your best completed expedition per cohort. If you agreed when you started a run, we assign that state to other players as an opponent (an "echo"); in the duel they play against your deck and equipment. Your display name and tag appear on the Tower leaderboard only if you publish them; Central passes them to the Tower service when you sign in. The Tower service reports verified victories and completed expeditions to Baylee Central for your permanent Tower medals. – offering Tower Echoes, assigning opponents, verifying and scoring duels. *Art. 6(1)(b) GDPR*
-- **Ranked play:** your entries in the queue (format, season, your Elo rating at that moment and a fingerprint of your deck); the games we pair you for (opponent, the gateways they run on, your approval of those gateways and their terms, times, result); your decks as fingerprints of the cards with their counts, never your notes, and a deck name only while a game runs; per format, season and deck your Elo rating, games, wins, losses and draws, placement progress, league and division, and your badges and the sleeves and playmats they unlock – pairing opponents, having the game played and scored on verified gateways, keeping the boards. While a game runs we also hold its opening, both decks, both players' decisions and their decision time, so that a second gateway can replay and check it or take it over after an outage. If your game sends your deck's name along, we hold it for the same time to show it to your opponent. Your connection to the game runs through Baylee Central; the game's gateway sees our IP address there, not yours. The boards of every season are public: anyone, signed in or not, sees there everyone who played a rated ranked game that season, with display name, tag, Elo rating, league, division, games, wins, losses and draws, on the deck board with an identifier of the deck from which its cards cannot be read. This holds even if you turned your player profile off; whoever wants to appear on none of these boards does not play ranked games. *Art. 6(1)(b) GDPR*
+- **Ranked play:** your entries in the queue (format, season, your Elo rating at that moment and a fingerprint of your deck); the games we pair you for (opponent, the gateways they run on, your approval of those gateways and their terms, times, result); your decks as fingerprints of the cards with their counts, never your notes; per format, season and deck your Elo rating, games, wins, losses and draws, placement progress, league and division, and your badges and the sleeves and playmats they unlock – pairing opponents, having the game played and scored on verified gateways, keeping the boards. While a game runs we also hold its opening, both decks, both players' decisions and their decision time, so that a second gateway can replay and check it or take it over after an outage. If your game sends the deck name, we show it to your opponent at the table. Your connection to the game runs through Baylee Central; the game's gateway sees our IP address there, not yours. The boards of every season are public: anyone, signed in or not, sees there everyone who played a rated ranked game that season, with display name, tag, Elo rating, league, division, games, wins, losses and draws, on the deck board with an identifier of the deck from which its cards cannot be read. This holds even if you turned your player profile off; whoever wants to appear on none of these boards does not play ranked games. *Art. 6(1)(b) GDPR*
 - **The versions of our terms and of the terms of the gateways you play on that you accepted, with the time** – proof of acceptance, showing new versions. *Art. 6(1)(b) and (c) GDPR*
 - **Listed gateways, their addresses, description and administrators** – gateway directory and management. *Art. 6(1)(b) GDPR*
 - **Bug reports you send, with the attachments you leave ticked** (directly or through a gateway) – finding and fixing bugs. When we review a forwarded report, the sender appears under a pseudonym only the gateway can generate. The gateway does not add your name, e-mail address or IP address. An attached game record identifies seats by number and names nobody. What you write into the text yourself and a ticked window picture (it can show other players' names) go as you send them. *Art. 6(1)(f) GDPR (our interest in a game without bugs)*
@@ -62,7 +70,7 @@ data protection officer, as none is required.
 - **Messages sent with the website's contact form** (the text; name and e-mail address only if you give them; language; time) – answering you. *Art. 6(1)(f) GDPR*
 - **Anonymous usage count:** during an offline game the client sends, once a minute, a random identifier it makes for that game alone to the feedback service at feedback.baylee.app, which we also run; nothing else, no account or device identifier and nothing about the game. The service keeps the identifier in memory only and forgets it 150 seconds after the last beat; it counts your IP address for one hour, in memory only, to limit abuse, and does not store it – counting how many people play offline. *Art. 6(1)(f) GDPR (our interest in knowing how much is played offline)*; on by default, switched off in the client under Settings → Privacy & Data → "Send anonymous usage count", objection under section 8a.
 - **Reports about content or accounts, moderation decisions** – enforcing the terms, duties as a hosting service. *Art. 6(1)(c) and (f) GDPR*
-- **A record of what our administrators did** (who acted, what, which account or gateway it concerned, when; no names, reasons or notes) – keeping administrative decisions traceable. *Art. 6(1)(c) and (f) GDPR*
+- **Administration log.** To make decisions traceable, we record who did what, when and which account or gateway was affected. The log contains no names, reasons or notes. Central records the orders it signs for the official gateway, except for update checks. It includes the administrator’s account ID and omits the affected player’s ID. *Art. 6(1)(c) and (f) GDPR*
 - **Donations through GitHub Sponsors and Ko-fi:** the amount, the currency, when it reached us, whether it was given once, regularly or refunded, and a fingerprint (SHA-256) of the platform's transaction number so that a payment reported twice counts once; no names, addresses, messages or accounts. Ko-fi notifies us of each payment; everything else in the notice is discarded without being stored or logged. Of GitHub Sponsors we ask only the account's totals and its one-time sponsorships, without the sponsors' names, of Liberapay only its public weekly total; the euro exchange rates come from the European Central Bank – showing how much of the monthly costs is covered and what was given once, as totals only, never as a single donation. *Art. 6(1)(f) GDPR (our interest in showing openly how Baylee is funded)*
 - **Technical access data (IP address, time, requested address) briefly in memory and in logs** – security, defending against abuse and overload. *Art. 6(1)(f) GDPR*
 
@@ -84,8 +92,8 @@ keeps apart from it. So it is pseudonymised, not anonymous. For debugging,
 balancing and training Baylee's AIs it uses only extracts without the
 game's identifier, without times and without account identifiers. What the
 gateway records, why, on what basis and how you object is in its terms
-(sections 9 and 16). What Baylee Central itself keeps of a ranked game is
-deleted after the game ends (section 7).
+(sections 9 and 16). Section 7 explains which data Central deletes after a
+ranked game.
 
 When you open your replays, our game server asks Baylee Central which ranked
 games were yours. It stores that only if you archive one of them. If you play
@@ -111,7 +119,29 @@ These providers learn your IP address, but nothing about your account.
 
 The website sets only strictly necessary session cookies while you are signed in: a short-lived access cookie (`__Host-central`, 15 minutes) and a sliding refresh cookie (`__Host-central-refresh`, 3 days of inactivity, capped at 30 days from sign-in). It protects itself against forged requests without a cookie. This needs no consent (section 25(2) no. 2 TDDDG). Your choice of language and display is stored locally by your browser. There are no tracking cookies and no embedded third-party services that collect data about you.
 
-When you play in the browser, Central links your account to the gateway you chose and your website session. A one-time code is valid for 60 seconds. The gateway sets the necessary cookie __Host-baylee-play to keep you signed in when you reload. The play session ends when you sign out, 30 minutes after the last renewal or at most 12 hours after signing in with your password. A new play session at the same gateway replaces the previous one.
+When you play in the browser on a gateway’s own page, Central links your account to the gateway you chose and your website session. A one-time code is valid for 60 seconds. The gateway sets the necessary cookie __Host-baylee-play to keep you signed in when you reload. The play session ends when you sign out, 30 minutes after the last renewal or at most 12 hours after signing in with your password. A new play session at the same gateway replaces the previous one.
+
+On play.baylee.app Baylee runs in your browser. Central keeps a separate
+session for it. The game page sets no cookies. Central stores a digest of the
+access key, your account ID and the session’s start and end times. It stores
+the page’s address with the sign-in code. The code works once for 60 seconds.
+Single-use tickets for connections in the game last 30 seconds each. Central
+keeps only digests of the code and tickets. The daily cleanup deletes expired
+entries. You can sign out in the game or end the session on the account page.
+It ends 30 minutes after the last renewal or at most 12 hours after you signed
+in with your password. Central deletes the entry when you end the session or by
+the next day if it expires.
+
+On play.baylee.app your browser stores your session and keys in encrypted form
+so you stay signed in after a reload. Your master key reaches the page
+encrypted. Central cannot read it. After a reload, your browser needs a second
+key share to decrypt it. Central releases this share only during the session
+and deletes it with the session entry. Your browser also stores settings,
+encrypted deck drafts and encrypted game journals. It may cache the game and
+card images. Your browser deletes the session record when you sign out or the
+next time you open the page after the session expires. Guest decks also stay in
+the browser. The tab keeps a link you used to open the game until the game
+follows it.
 
 ## 5a. Chat and notifications
 
@@ -177,15 +207,18 @@ only after you choose to enable notifications; OS/browser settings can block del
   our server sends its confirmation code, the reset codes asked for and the
   notices through mailbox.org (Heinlein Hosting GmbH, Berlin, Germany),
   acting as a processor, which receives the address and the mail.
-- **Our administrators** see, for administering accounts, your username,
-  display name and tag, where your account came from, when it was created and
-  last signed in, whether it has a recovery code, and the gateways you own,
-  and your finished ranked games: when they ended, the format, your
-  opponent's display name and tag or an AI player's badge, the result, the
-  change in Elo rating, roughly how long they took and the gateway that
-  hosted them. They never see your decks, your encrypted data, which we
-  cannot read, or the identifiers by which gateways know you in a game. The
-  administration's statistics consist of totals only (section 3).
+- **Our administrators** see your username, display name and tag, where your
+  account came from, when it was created and when you last signed in. To manage
+  accounts they also see whether you have a recovery code and which gateways
+  you own. For running and finished ranked games, they see both players’
+  display names and tags and their Elo ratings and ranks where available.
+  During the game they also see deck names and ratings where available. When
+  they watch, they see sleeves and playmats. Central never shows them your deck
+  lists, your encrypted data or the identifiers by which the gateways know you
+  in that game. For finished games they also see the format, result, change in
+  Elo rating, end time, approximate duration, host gateway and any AI
+  opponent’s badge. The administration’s statistics consist of totals only
+  (section 3).
 - **Gateways:** when you sign in to a gateway, it receives your account ID,
   your display name and tag, and the confirmation that you are signed in, but
   not your password or your encrypted data. The gateways that host a ranked
@@ -213,8 +246,22 @@ only after you choose to enable notifications; OS/browser settings can block del
   day, season, format, result and your Elo rating with its change. It names
   human opponents only if their profile is public too, and AI opponents
   always. In turn, the game also stands in your opponent's public profile,
-  with your name only if your profile is public. It never shows the contents
-  of your decks, replays or games at private tables.
+  with your name only if your profile is public.
+  Anyone can see your medals and badges on your public profile. It also shows
+  your ranks from the last twelve seasons in which you played ranked games.
+  Only some places are known for past seasons. You decide separately for each
+  deck whether to show its cover. It shows the name, format and colours and,
+  where available, the commander, artwork, rating and last day played. The card
+  list stays private. Central deletes the cover when you hide it, make your
+  profile private or delete your account.
+  On your public profile, signed-in players can watch finished games that started
+  on or after [DATE]. This applies to ranked games and open tables that allow
+  spectators. They see the game as a spectator would. Hidden cards stay hidden.
+  Games at private tables and games stopped because of a report or by a
+  moderator never appear. If you make your profile private, your games
+  disappear from it and your name disappears from other players’ game lists
+  within a minute. The game may still be visible on another participant’s
+  public profile.
   If your profile is public, it also shows in how many years you opened all 24
   doors of the Advent calendar.
   In Tower Echoes, other players play against your echo, that is, against
@@ -237,10 +284,27 @@ only after you choose to enable notifications; OS/browser settings can block del
 - **The providers of the language models you play against** (the course of the
   game without your name); they may be based outside the European Economic
   Area.
+- **Assistant.** What you write to the assistant goes to the language model
+  provider named in the game. Central adds neither your name nor your account
+  ID. For help in the zone dialog the provider also receives the cards
+  mentioned. If you ask for advice on which cards to choose, it also gets your
+  hand, the board, life totals and the number of cards in each pile. The
+  provider may process the request outside the European Economic Area. Central
+  keeps the request in memory only, until shortly after the answer. It logs
+  only the task, model tier, success or failure, duration and input and output
+  token counts.
+- **Telegram.** Our administrators can choose to receive alerts through
+  Telegram. If you send them a direct message or contact request, the alert may
+  include your display name. Alerts about registrations, first access to a
+  gateway and bug reports omit your name. Alerts never include chat text or the
+  contents of bug reports. The provider is based in the British Virgin Islands,
+  outside the EU. By its own account, Telegram transfers data within its group
+  under the European Commission’s standard contractual clauses.
 - **Authorities** receive data only where we are legally obliged.
 
-Data is transferred to countries outside the European Economic Area in
-these cases only: if you enable notifications, your browser's push provider
+The assistant’s provider and Telegram may process data outside the European
+Economic Area as described above. Other transfers there are limited to the
+following cases. If you enable notifications, your browser's push provider
 (Google, Mozilla or Apple, USA) carries them, and Google may also keep our
 encrypted backups in data centres outside the European Economic Area, for
 example at Google LLC in the USA. Each rests on the European Commission's
@@ -261,14 +325,17 @@ ranked game to them is your decision.
   gateway keeps its own copy of your old account there, its password removed;
   we delete it on request, and for every account once moving from the
   official gateway ends.
-- Native client sessions end 30 minutes after their last use and at most 12 hours after signing in. Browser sessions automatically refresh within a 3-day sliding inactivity window (capped at 30 days after signing in with your password); sign-in tickets expire after seconds.
+- Native client sessions end 30 minutes after their last use and at most 12 hours after signing in. Website sessions automatically refresh within a 3-day sliding inactivity window (capped at 30 days after signing in with your password); sign-in tickets expire after seconds.
+- Sessions on play.baylee.app end 30 minutes after the last renewal and at most
+  12 hours after you signed in with your password.
 - Whether you are online and what you are doing exists only while the Baylee
   app is connected to Central, and only in memory. Your choice of how your
   friends see you (online, away, offline) is kept until you change it or
   delete your account.
 - The time of your last sign-in is kept while your account exists.
-- The record of what our administrators did is kept for three years, then
-  deleted automatically.
+- We keep the administration log for three years. The acting administrator’s ID
+  stays for that period even if they delete their account. We then delete the
+  entry automatically.
 - The activity counts and the country counts hold totals only; we delete
   them after 25 months.
 - A reset code's fingerprint is deleted when the code is used or you change
@@ -303,9 +370,9 @@ ranked game to them is your decision.
   in the queue are deleted daily once they are a day old, counted from the
   end of their wait or of their game. A game's opening, decks, decisions and
   decision time are deleted after it ends, usually within minutes, at the
-  latest the following day; your deck's name is deleted the moment the game
-  ends. The record the game's gateway keeps under its own
-  terms is not affected (end of section 3).
+  latest the following day. We delete the deck name used at the table when the
+  game ends. Section 6 covers the name on a shared deck cover. The gateway’s
+  own recording is unaffected (end of section 3).
 - What pairing a device leaves is deleted once the pairing is redeemed, at
   the latest after five minutes.
 - Bug and crash reports are deleted once the bug is dealt with, after three

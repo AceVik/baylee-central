@@ -1660,7 +1660,7 @@ async fn the_privacy_notice_has_a_part_for_the_e_mail_address() {
     let (_, _, english) = get(&app, "/en/privacy", &[]).await;
     assert!(english.contains("An e-mail address is optional. An account needs none."));
     assert!(english.contains("you need no e-mail address"));
-    assert!(english.contains("As of 24 December 2026"));
+    assert!(english.contains("As of 31 December 2026"));
     // The minimum age (owner, 25.11.2026), and a consent under 16 (Art. 8).
     assert!(english.contains("You may create an account from the age of 13."));
     assert!(english.contains("If you are under 16, a consent counts only with"));
@@ -1672,20 +1672,38 @@ async fn the_privacy_notice_has_a_part_for_the_e_mail_address() {
 }
 
 #[tokio::test]
-async fn the_privacy_notice_describes_browser_play_and_ranked_deck_visibility() {
+async fn the_privacy_notice_covers_sign_in_and_recipients_in_every_language() {
     let app = app(true);
     for lang in Lang::ALL {
         let (_, _, html) = get(&app, &format!("/{}/privacy", lang.code()), &[]).await;
         assert_eq!(count(&html, "__Host-baylee-play"), 1, "{lang:?}");
+        assert_eq!(count(&html, "play.baylee.app"), 2, "{lang:?}");
+        assert!(
+            words::privacy_telegram(lang).contains("Telegram"),
+            "{lang:?}"
+        );
+        for paragraph in [
+            words::privacy_page(lang),
+            words::privacy_device_sign_in(lang),
+            words::privacy_admin(lang),
+            words::privacy_assistant(lang),
+            words::privacy_telegram(lang),
+            words::privacy_transfers_end(lang),
+        ] {
+            assert_eq!(count(&html, paragraph), 1, "{lang:?}: {paragraph}");
+        }
+        assert!(words::privacy_device_sign_in(lang).contains("90"));
+        for limit in ["60", "30", "12"] {
+            assert!(words::privacy_page(lang).contains(limit), "{lang:?}");
+        }
     }
     let (_, _, english) = get(&app, "/en/privacy", &[]).await;
     assert!(english.contains("A one-time code is valid for 60 seconds."));
-    assert!(english.contains("once the game has started"));
-    assert!(english.contains("its figures from the deck board"));
     let (_, _, german) = get(&app, "/de/privacy", &[]).await;
     assert!(german.contains("30 Minuten nach der letzten Erneuerung"));
-    assert!(german.contains("sobald die Partie begonnen hat, den Namen deines Decks"));
-    assert!(german.contains("löscht ihn mit dem Ende der Partie"));
+    assert!(german.contains("mit ihrem Passwort oder einem Gerät angemeldet"));
+    assert!(german.contains("ein Gerät zur Anmeldung hinzugefügt hast"));
+    assert!(german.contains("Standardvertragsklauseln der EU-Kommission"));
 }
 
 /// The privacy notice says who sees that an account is online (its friends,
@@ -1720,7 +1738,7 @@ async fn the_privacy_notice_says_who_sees_an_account_online() {
             "Deine Wahl (online, abwesend, offline) speichert Central mit deinem Account"
         )
     );
-    assert!(german.contains("Stand: 24. Dezember 2026"));
+    assert!(german.contains("Stand: 31. Dezember 2026"));
 }
 
 #[tokio::test]
@@ -1805,20 +1823,23 @@ async fn the_privacy_notice_has_a_part_for_ranked_play() {
         assert!(html.contains("Elo") || html.contains("Эло"), "{lang:?}");
     }
     let (_, _, english) = get(&app, "/en/privacy", &[]).await;
+    assert!(english.contains("once the game has started"));
+    assert!(english.contains("its figures from the deck board"));
     assert!(english.contains("even with their player profile turned off"));
     assert!(english.contains("so the gateway does not see your IP address"));
     assert!(english.contains("usually within minutes, at the latest the following day"));
     assert!(english.contains("Central deletes queue entries daily once they are a day old"));
     assert!(english.contains("These data are part of your account"));
     let (_, _, german) = get(&app, "/de/privacy", &[]).await;
+    assert!(german.contains("sobald die Partie begonnen hat, den Namen deines Decks"));
+    assert!(german.contains("Den Eintrag für den Tisch löscht Central bei Spielende."));
     assert!(german.contains("auch wenn sein Spielerprofil abgeschaltet ist"));
     assert!(german.contains("das Gateway sieht dabei nicht deine IP-Adresse"));
     assert!(german.contains("meist nach wenigen Minuten, spätestens am folgenden Tag"));
 }
 
-/// What a public profile shows of ranked games and of Advent, in the words the
-/// owner approved on 24.12.2026: paragraphs of their own after the boards', in
-/// every language, and the same in the two files of the record (`legal/`).
+/// Public results, covers, spectator access and Advent each have their own
+/// paragraph. German and English use the wording of the full notice.
 #[tokio::test]
 async fn the_privacy_notice_says_what_a_public_profile_shows() {
     let app = app(true);
@@ -1832,7 +1853,15 @@ async fn the_privacy_notice_says_what_a_public_profile_shows() {
     };
     for lang in Lang::ALL {
         let (_, _, html) = get(&app, &format!("/{}/privacy", lang.code()), &[]).await;
-        assert_eq!(paragraphs(&html).len(), 3, "{lang:?}");
+        let parts = paragraphs(&html);
+        assert_eq!(parts.len(), 5, "{lang:?}");
+        assert_eq!(parts[2], words::privacy_book(lang), "{lang:?}");
+        assert_eq!(parts[3], words::privacy_spectators(lang), "{lang:?}");
+        let cutoff = match lang {
+            Lang::De => "[DATUM]",
+            _ => "[DATE]",
+        };
+        assert_eq!(count(&html, cutoff), 1, "{lang:?}");
         let games = words::privacy_ranked_profile(lang);
         assert!(
             games.contains("AI")
@@ -1850,21 +1879,53 @@ async fn the_privacy_notice_says_what_a_public_profile_shows() {
         "Ist dein Profil öffentlich, zeigt es auch deine beendeten Ranglistenpartien: Tag, Saison, \
          Format, Ergebnis und deine Elo-Zahl mit ihrer Änderung. Menschliche Gegner nennt es nur, \
          wenn auch deren Profil öffentlich ist, KI-Gegner immer. Umgekehrt steht die Partie auch im \
-         öffentlichen Profil deines Gegners, mit deinem Namen nur, wenn dein Profil öffentlich ist. \
-         Den Inhalt deiner Decks, Replays und Partien an privaten Tischen zeigt es nie.",
+         öffentlichen Profil deines Gegners, mit deinem Namen nur, wenn dein Profil öffentlich ist.",
+        "In deinem öffentlichen Profil sieht jeder deine Medaillen und Abzeichen. Es zeigt auch \
+         deine Ränge aus den letzten zwölf Saisons, in denen du Ranglistenpartien gespielt hast. \
+         Für frühere Saisons sind nur einzelne Platzierungen bekannt. Du entscheidest für jedes \
+         Deck einzeln, ob du sein Cover zeigst. Darauf stehen Name, Format und Farben, je nach \
+         Deck auch Commander, Kartenmotiv, Wertung und letzter Spieltag. Die Kartenliste bleibt \
+         verborgen. Central löscht das Cover, wenn du es ausblendest, dein Profil auf privat \
+         stellst oder dein Konto löschst.",
+        "Über dein öffentliches Profil können angemeldete Spieler beendete Partien ansehen, die \
+         ab dem [DATUM] begonnen haben. Das gilt für Ranglistenpartien und für offene Tische, die \
+         Zuschauer zulassen. Sie sehen die Partie aus Zuschauersicht. Verdeckte Karten bleiben \
+         verborgen. Partien an privaten Tischen erscheinen nie. Das gilt auch für Partien, die \
+         wegen einer Meldung oder durch die Moderation abgebrochen wurden. Stellst du dein Profil \
+         auf privat, verschwindet deine Partieliste innerhalb einer Minute. In dieser Zeit \
+         verschwindet auch dein Name aus den Partielisten der anderen Spieler. Über das \
+         öffentliche Profil eines Mitspielers kann die Partie weiter zu sehen sein.",
         "Ist dein Profil öffentlich, zeigt es auch, in wie vielen Jahren du alle 24 Türchen des \
          Adventskalenders geöffnet hast.",
     ];
     let (_, _, html) = get(&app, "/de/privacy", &[]).await;
     assert_eq!(paragraphs(&html)[1..], german);
+    assert!(!html.contains("einen Decknamen nur, solange eine Partie läuft"));
+    assert!(!html.contains("Replays und Partien an privaten Tischen zeigt es nie"));
+}
+
+#[test]
+fn both_full_notices_fit_and_agree_with_the_website() {
     for (lang, record) in [
         (Lang::De, include_str!("../../../legal/privacy.de.md")),
         (Lang::En, include_str!("../../../legal/privacy.en.md")),
     ] {
+        assert!(record.len() <= central_api::terms::MAX_TEXT_BYTES);
+        assert!(record.starts_with("<!-- version: draft -->\n<!-- updated: 2026-12-31 -->\n"));
+        let mail = match lang {
+            Lang::De => "schickt Central eine E-Mail an deine bestätigte Adresse.",
+            _ => "Central sends an email to your confirmed address.",
+        };
+        assert!(record.contains(mail));
         let record = record.split_whitespace().collect::<Vec<_>>().join(" ");
         for text in [
             words::privacy_ranked_profile(lang),
+            words::privacy_book(lang),
+            words::privacy_spectators(lang),
             words::privacy_profile_advent(lang),
+            words::privacy_device_sign_in(lang),
+            words::privacy_assistant(lang),
+            words::privacy_telegram(lang),
         ] {
             assert!(record.contains(text), "{lang:?}: {text}");
         }

@@ -1,5 +1,5 @@
-<!-- version: 2026-12-24 -->
-<!-- updated: 2026-12-24 -->
+<!-- version: draft -->
+<!-- updated: 2026-12-31 -->
 
 # Datenschutzerklärung von Baylee Central
 
@@ -40,19 +40,29 @@ Datenschutzbeauftragten gibt es nicht, weil keine Pflicht dazu besteht.
 - **Benutzername, Konto-ID, Erstellungszeitpunkt, Anzeigename und Tag** – dein Konto führen und anzeigen. Andere Spieler sehen deinen Anzeigenamen und Tag, nie deinen Benutzernamen; ein vom offiziellen Gateway umgezogenes Konto behält den Namen und Tag, die es dort hatte. Über `/{lang}/player/{Name}-{Tag}` ist dein öffentliches Spielerprofil (Anzeigename, Tag, Profilbild, Ranked-Platzierungen und verdiente Abzeichen) standardmäßig sichtbar; im Profil kannst du das jederzeit abschalten. Deine Einträge in den Ranglisten der Ranglistenpartien betrifft das nicht (siehe dort). *Art. 6 Abs. 1 lit. b DSGVO (Vertrag)*
 - **Freiwillige persönliche Angaben im Profil (Vorname, Nachname, Geburtsdatum)** – nur für dich selbst in deinen Profileinstellungen gespeichert und einsehbar (niemals öffentlich, nie für andere Spieler oder Gateways sichtbar). Wir prüfen beim Geburtsdatum lediglich das Mindestalter von 13 Jahren. Die Angaben werden mit deinem Export bereitgestellt und mit deinem Konto gelöscht. *Art. 6 Abs. 1 lit. b DSGVO*
 - **Rollen (Administrator)** – Verwaltung von Baylee Central. *Art. 6 Abs. 1 lit. b DSGVO*
-- **Zeitpunkt deiner letzten Anmeldung mit Passwort** (keine Adresse) – Konten verwalten und Missbrauch bemerken. *Art. 6 Abs. 1 lit. f DSGVO (unser Interesse an einem sicheren Betrieb)*
-- **Zählungen der Aktivität** – einmal am Tag zählen wir aus dem Zeitpunkt der letzten Anmeldung (oben), wie viele Menschen sich in den 24 Stunden und in den 7 Tagen davor mit ihrem Passwort angemeldet haben, und für die Konten, die in jeder der letzten 26 Wochen angelegt wurden, wie viele davon sich in jeder Woche seitdem angemeldet haben. Gespeichert werden nur diese Summen, ohne Konto, Namen oder Kennung; KI-Spieler zählen nicht mit – sehen, wie Baylee genutzt wird. *Art. 6 Abs. 1 lit. f DSGVO (unser Interesse daran, zu wissen, wie Baylee genutzt wird)*
+- **Letzte Anmeldung.** Wir speichern den Zeitpunkt deiner letzten Anmeldung mit Passwort oder Gerät, ohne deine IP-Adresse. So können wir Konten verwalten und Missbrauch erkennen. *Art. 6 Abs. 1 lit. f DSGVO (unser Interesse an einem sicheren Betrieb)*
+- **Zählungen der Aktivität.** Einmal am Tag zählen wir anhand der letzten Anmeldung, wie viele Menschen sich in den vergangenen 24 Stunden und in den vergangenen 7 Tagen angemeldet haben. Anmeldungen mit Passwort und mit einem Gerät zählen gleichermaßen. Für jede der letzten 26 Wochen zählen wir außerdem, wie viele Menschen sich damals registriert und in den einzelnen Wochen seitdem angemeldet haben. KI-Spieler zählen nicht mit. Wir speichern nur die Summen, ohne Konto, Namen oder Kennung. *Art. 6 Abs. 1 lit. f DSGVO (unser Interesse daran, zu wissen, wie Baylee genutzt wird)*
 - **Länderzählungen** – registrierst du dich oder meldest du dich mit deinem Passwort an, schlägt Baylee Central auf unserem eigenen Server in der Datenbank „IP to Country Lite“ von DB-IP (db-ip.com) nach, zu welchem Land die IP-Adresse der Anfrage gehört, und zählt für den laufenden Monat, dieses Land und diesen Vorgang eins weiter. Gespeichert wird nur diese Zahl: nicht die Adresse, nicht dein Konto, nicht der Tag. Niemand außerhalb unseres Servers wird dafür gefragt, und nichts davon wird protokolliert. Unsere Administratoren sehen eine Zahl unter fünf nur als „weniger als 5“ – sehen, wo Baylee genutzt wird. *Art. 6 Abs. 1 lit. f DSGVO (unser Interesse daran, zu wissen, wo Baylee genutzt wird)*
 - **OPAQUE-Anmeldedatensatz, verschlüsselter Schlüsselcontainer, Stand der Zugangsdaten** – Anmeldung, Schutz deiner verschlüsselten Daten. *Art. 6 Abs. 1 lit. b DSGVO*
 - **Fingerabdruck eines Rücksetzcodes, wenn ein Administrator dir einen erstellt hat oder einer an deine E-Mail-Adresse geschickt wurde** (wir speichern nur seinen SHA-256-Hash, nie den Code) – damit du ein neues Passwort setzen kannst, wenn du deines vergessen hast. *Art. 6 Abs. 1 lit. b DSGVO*
-- **E-Mail-Adresse (freiwillig)**, die Sprache ihrer E-Mails und wann du sie bestätigt hast; eine angegebene Adresse, die auf ihren Code wartet, mit dem Hash des Codes; die Zeitpunkte, zu denen dir in den letzten 24 Stunden Rücksetzcodes geschickt wurden – die Adresse bestätigen, einen Rücksetzcode schicken, wenn du oder jemand, der deinen Anmeldenamen kennt, einen anfordert (höchstens drei am Tag), der alten Adresse Bescheid sagen, wenn sie ersetzt oder entfernt wird, der bestätigten Adresse Bescheid sagen, wenn mit einem Rücksetzcode ein neues Passwort gesetzt, dein Passwort geändert oder von einem Administrator ein Rücksetzcode für deinen Account ausgestellt wurde. *Art. 6 Abs. 1 lit. b DSGVO*
+- **E-Mail-Adresse (freiwillig)**, die Sprache ihrer E-Mails und wann du sie bestätigt hast; eine angegebene Adresse, die auf ihren Code wartet, mit dem Hash des Codes; die Zeitpunkte, zu denen dir in den letzten 24 Stunden Rücksetzcodes geschickt wurden – die Adresse bestätigen, einen Rücksetzcode schicken, wenn du oder jemand, der deinen Anmeldenamen kennt, einen anfordert (höchstens drei am Tag), der alten Adresse Bescheid sagen, wenn sie ersetzt oder entfernt wird, der bestätigten Adresse Bescheid sagen, wenn mit einem Rücksetzcode ein neues Passwort gesetzt, dein Passwort geändert oder von einem Administrator ein Rücksetzcode für deinen Account ausgestellt wurde. Wenn du ein Gerät zur Anmeldung hinzufügst, schickt Central eine E-Mail an deine bestätigte Adresse. *Art. 6 Abs. 1 lit. b DSGVO*
 - **dein Schlüsselcontainer, mit deinem Wiederherstellungscode verschlüsselt** (den Code selbst kennen wir nicht); eine zweite Anmeldestufe (freiwillig) folgt – Schutz deines Kontos und deiner verschlüsselten Daten. *Art. 6 Abs. 1 lit. b DSGVO*
 - **Sitzungen, Anmeldetickets für Gateways, Gateway-Zugänge**; beim Koppeln der Baylee-App mit der angemeldeten Website für höchstens fünf Minuten der öffentliche Schlüssel der App und dein für sie verschlüsselter Hauptschlüssel – dich angemeldet halten, Geräte koppeln und dich an Gateways anmelden. *Art. 6 Abs. 1 lit. b DSGVO*
+- **Anmeldung mit einem Gerät.** Deinen Fingerabdruck oder dein Gesicht prüft
+  das Betriebssystem deines Geräts. Baylee und Central bekommen diese Daten
+  nie. Für jedes Gerät, das du dafür einrichtest, speichert Central einen
+  öffentlichen Schlüssel, den Namen und die Art des Geräts. Central merkt sich,
+  wann du es eingerichtet und zuletzt benutzt hast. Central speichert auch
+  einen zufälligen Schlüsselteil in verschlüsselter Form. Nur zusammen mit dem
+  Teil auf deinem Gerät öffnet er deine Daten. Wenn du das Gerät entfernst oder
+  dein Passwort änderst, löscht Central die Angaben zu diesem Gerät. Nach 90
+  Tagen ohne Nutzung läuft die Geräteanmeldung ab. Central löscht abgelaufene
+  Einträge täglich.
 - **verschlüsselte Objekte (Einstellungen, Gateway-Liste, Deck-Sicherungen, Chat-Verlauf) mit Größe, Stand und Zeitpunkt** – geräteübergreifende Sicherung. *Art. 6 Abs. 1 lit. b DSGVO*
 - **Profilbild (freiwillig):** ein quadratisches Bild mit 256 × 256 Pixeln (AVIF und PNG, bei einem bewegten Bild eine Animation aus höchstens 100 Einzelbildern) ohne die Angaben des Fotos (etwa Ort, Kamera oder Zeit), sein Fingerabdruck (SHA-256) und wann du es gesetzt hast, unter einem zufälligen Schlüssel – es neben deinem Anzeigenamen zeigen; jeder kann es unter seiner Adresse sehen, auch ohne Anmeldung. *Art. 6 Abs. 1 lit. b DSGVO.* Meldungen über ein Bild (meldender Account, Fingerabdruck des Bilds, Grund, freiwilliger Hinweis, Zeitpunkt; die Person, deren Bild es ist, erfährt nie, wer gemeldet hat) und die Zahl deiner hochgeladenen Bilder (zehn in der Stunde, dreißig am Tag) – rechtswidrige und missbräuchliche Bilder entfernen. *Art. 6 Abs. 1 lit. f DSGVO (unser Interesse an einem Dienst ohne solche Inhalte)*
 - **Daily- und Weekly-Aufgaben und Tower-Expeditionen:** Versuche, Ergebnisse, genutzte Hinweise, gewählte Verbesserungen, verbleibende Leben und Abzeichen-Fortschritt; vom offiziellen Gateway Ergebnis und gemessene Zeit einer Partie – die Aufgaben anbieten und auswerten. In einer Rangliste erscheinen dein Anzeigename, Tag und Ergebnis nur, wenn du sie für diese Aufgabe oder Saison freigibst. *Art. 6 Abs. 1 lit. b DSGVO*
 - **Tower Echoes** (tower.baylee.app, ein eigener Dienst desselben Verantwortlichen): deine Runs mit dem gewählten Startdeck, Einkäufen, Ausrüstung, Gold, gewählten Karten und verkauften Karten, jedes Duell mit seinem Ergebnis und seiner Spielaufzeichnung und der Stand deines Decks und deiner Ausrüstung vor jedem Duell, dazu deine Zustimmung zur Echo-Nutzung und deine beste abgeschlossene Expedition je Kohorte. Hast du beim Start eines Runs zugestimmt, teilen wir diesen Stand anderen Spielern als Gegner („Echo“) zu; sie spielen im Duell gegen dein Deck und deine Ausrüstung. In der Tower-Rangliste erscheinen dein Anzeigename und Tag nur, wenn du sie freigibst; Central liefert sie dem Tower-Dienst bei deiner Anmeldung. Bestätigte Siege und abgeschlossene Expeditionen meldet der Tower-Dienst an Baylee Central für deine dauerhaften Tower-Medaillen. – Tower Echoes anbieten, Gegner zuteilen, Duelle prüfen und werten. *Art. 6 Abs. 1 lit. b DSGVO*
-- **Ranglistenpartien (Ranked):** deine Anmeldungen zur Warteschlange (Format, Saison, deine Elo-Zahl in diesem Moment und ein Fingerabdruck deines Decks); die Partien, die wir dir zuteilen (Gegner, die Gateways, auf denen sie laufen, deine Zustimmung zu ihnen und ihren Bedingungen, Zeitpunkte, Ergebnis); deine Decks als Fingerabdrücke der Karten mit ihrer Anzahl, nie deine Notizen und einen Decknamen nur, solange eine Partie läuft; je Format, Saison und Deck Elo-Zahl, Partien, Siege, Niederlagen und Unentschieden, Platzierungsfortschritt, Liga und Division, dazu deine Abzeichen und die Hüllen und Spielmatten, die du damit freischaltest – Gegner zuteilen, die Partie auf geprüften Gateways austragen und werten, Ranglisten führen. Solange eine Partie läuft, verwahren wir außerdem ihre Eröffnung, beide Decks, die Spielentscheidungen und die Bedenkzeiten beider Spieler, damit ein zweites Gateway sie nachspielen und prüfen oder nach einem Ausfall übernehmen kann. Schickt dein Spiel den Namen deines Decks mit, verwahren wir ihn für dieselbe Zeit, um ihn deinem Gegner zu zeigen. Deine Verbindung zur Partie läuft über Baylee Central; das Gateway der Partie sieht darüber unsere IP-Adresse, nicht deine. Die Ranglisten jeder Saison sind öffentlich: Jeder, auch ohne Anmeldung, sieht dort jeden, der in dieser Saison eine gewertete Ranglistenpartie gespielt hat, mit Anzeigenamen, Tag, Elo-Zahl, Liga, Division, Partien, Siegen, Niederlagen und Unentschieden, auf der Deck-Rangliste mit einer Kennung des Decks, aus der sich seine Karten nicht ablesen lassen. Das gilt auch, wenn du dein Spielerprofil abgeschaltet hast; wer in keiner dieser Ranglisten erscheinen möchte, spielt keine Ranglistenpartien. *Art. 6 Abs. 1 lit. b DSGVO*
+- **Ranglistenpartien (Ranked):** deine Anmeldungen zur Warteschlange (Format, Saison, deine Elo-Zahl in diesem Moment und ein Fingerabdruck deines Decks); die Partien, die wir dir zuteilen (Gegner, die Gateways, auf denen sie laufen, deine Zustimmung zu ihnen und ihren Bedingungen, Zeitpunkte, Ergebnis); deine Decks als Fingerabdrücke der Karten mit ihrer Anzahl, nie deine Notizen; je Format, Saison und Deck Elo-Zahl, Partien, Siege, Niederlagen und Unentschieden, Platzierungsfortschritt, Liga und Division, dazu deine Abzeichen und die Hüllen und Spielmatten, die du damit freischaltest – Gegner zuteilen, die Partie auf geprüften Gateways austragen und werten, Ranglisten führen. Solange eine Partie läuft, verwahren wir außerdem ihre Eröffnung, beide Decks, die Spielentscheidungen und die Bedenkzeiten beider Spieler, damit ein zweites Gateway sie nachspielen und prüfen oder nach einem Ausfall übernehmen kann. Schickt dein Spiel den Decknamen mit, zeigen wir ihn deinem Gegner am Tisch. Deine Verbindung zur Partie läuft über Baylee Central; das Gateway der Partie sieht darüber unsere IP-Adresse, nicht deine. Die Ranglisten jeder Saison sind öffentlich: Jeder, auch ohne Anmeldung, sieht dort jeden, der in dieser Saison eine gewertete Ranglistenpartie gespielt hat, mit Anzeigenamen, Tag, Elo-Zahl, Liga, Division, Partien, Siegen, Niederlagen und Unentschieden, auf der Deck-Rangliste mit einer Kennung des Decks, aus der sich seine Karten nicht ablesen lassen. Das gilt auch, wenn du dein Spielerprofil abgeschaltet hast; wer in keiner dieser Ranglisten erscheinen möchte, spielt keine Ranglistenpartien. *Art. 6 Abs. 1 lit. b DSGVO*
 - **angenommene Fassungen unserer Bedingungen und der Bedingungen der Gateways, auf denen du spielst, mit Zeitpunkt** – Nachweis der Annahme, Anzeige neuer Fassungen. *Art. 6 Abs. 1 lit. b und c DSGVO*
 - **eingetragene Gateways, ihre Adressen, Beschreibung und Administratoren** – Gateway-Verzeichnis und Verwaltung. *Art. 6 Abs. 1 lit. b DSGVO*
 - **Fehlerberichte, die du sendest, mit den Anhängen, die du angehakt lässt** (direkt oder über ein Gateway) – Fehler finden und beheben. Bei der Bearbeitung eines weitergeleiteten Berichts sehen wir als Absender ein Pseudonym, das nur das Gateway bilden kann. Das Gateway fügt weder deinen Namen noch deine E-Mail-Adresse oder IP-Adresse hinzu. Eine beigefügte Spielaufzeichnung nennt keine Namen, die Sitze sind nummeriert. Was du selbst in den Text schreibst und ein angehaktes Fensterbild (es kann Namen anderer Spieler zeigen) gehen so mit, wie du sie sendest. *Art. 6 Abs. 1 lit. f DSGVO (unser Interesse an einem fehlerfreien Spiel)*
@@ -62,7 +72,7 @@ Datenschutzbeauftragten gibt es nicht, weil keine Pflicht dazu besteht.
 - **Nachrichten über das Kontaktformular der Website** (Text; Name und E-Mail-Adresse nur, wenn du sie angibst; Sprache; Zeitpunkt) – deine Nachricht beantworten. *Art. 6 Abs. 1 lit. f DSGVO*
 - **Anonyme Nutzungszählung:** während einer Offline-Partie sendet der Client einmal pro Minute eine zufällige Kennung, die er nur für diese Partie erzeugt, an den Feedback-Dienst unter feedback.baylee.app, den wir ebenfalls betreiben; sonst nichts, keine Konto- oder Gerätekennung und nichts über die Partie. Der Dienst hält die Kennung nur im Arbeitsspeicher und vergisst sie 150 Sekunden nach dem letzten Signal; deine IP-Adresse zählt er eine Stunde lang nur im Arbeitsspeicher, um Missbrauch zu begrenzen, und speichert sie nicht – zählen, wie viele offline spielen. *Art. 6 Abs. 1 lit. f DSGVO (unser Interesse zu wissen, wie viel offline gespielt wird)*; voreingestellt an, abschaltbar im Client unter Einstellungen → Datenschutz & Daten → „Anonyme Nutzungszahl senden“, Widerspruch nach Abschnitt 8a.
 - **Meldungen über Inhalte oder Konten, Moderationsentscheidungen** – Durchsetzung der Bedingungen, Pflichten als Hostingdienst. *Art. 6 Abs. 1 lit. c und f DSGVO*
-- **Protokoll dessen, was unsere Administratoren getan haben** (wer gehandelt hat, was, welches Konto oder Gateway es betraf, wann; keine Namen, Begründungen oder Notizen) – administrative Entscheidungen nachvollziehbar halten. *Art. 6 Abs. 1 lit. c und f DSGVO*
+- **Protokoll der Verwaltung.** Damit Entscheidungen nachvollziehbar bleiben, halten wir fest, wer wann was getan hat und welches Konto oder Gateway betroffen war. Das Protokoll enthält keine Namen, Begründungen oder Notizen. Central protokolliert die Aufträge, die es für das offizielle Gateway signiert. Nur die Suche nach Updates ist davon ausgenommen. Beim Auftrag steht nur die Kontokennung des Administrators, nicht die des betroffenen Spielers. *Art. 6 Abs. 1 lit. c und f DSGVO*
 - **Spenden über GitHub Sponsors und Ko-fi:** Betrag, Währung, Zeitpunkt des Eingangs bei uns, ob einmalig, regelmäßig oder zurückerstattet, und ein Fingerabdruck (SHA-256) der Transaktionsnummer der Plattform, damit eine doppelt gemeldete Zahlung nur einmal zählt; keine Namen, Adressen, Nachrichten oder Konten. Ko-fi benachrichtigt uns über jede Zahlung; alles andere in der Benachrichtigung verwerfen wir, ohne es zu speichern oder zu protokollieren. Bei GitHub Sponsors fragen wir nur die Summen des Kontos und die einmaligen Sponsorings ab, ohne die Namen der Sponsoren, bei Liberapay nur die öffentliche Wochensumme; die Euro-Wechselkurse holen wir bei der Europäischen Zentralbank – zeigen, wie viel der monatlichen Kosten gedeckt ist und was einmalig gegeben wurde, nur als Summen, nie als einzelne Spende. *Art. 6 Abs. 1 lit. f DSGVO (unser Interesse, offen zu zeigen, wie Baylee finanziert wird)*
 - **technische Zugriffsdaten (IP-Adresse, Zeitpunkt, angefragte Adresse) kurzzeitig im Arbeitsspeicher und in Protokollen** – Sicherheit, Abwehr von Missbrauch und Überlastung. *Art. 6 Abs. 1 lit. f DSGVO*
 
@@ -86,9 +96,8 @@ das Gateway getrennt davon fest. Sie ist also pseudonymisiert, nicht anonym.
 Für Fehlersuche, Balancing und das Training der KIs von Baylee nutzt es nur
 Auszüge ohne Kennung der Partie, ohne Zeitangaben und ohne Kontokennungen.
 Was das Gateway aufzeichnet, wozu, auf welcher Grundlage und wie du
-widersprichst, steht in seinen Bedingungen (Abschnitte 9 und 16). Was
-Baylee Central selbst von einer Ranglistenpartie verwahrt, löschen wir nach
-ihrem Ende (Abschnitt 7).
+widersprichst, steht in seinen Bedingungen (Abschnitte 9 und 16). Welche
+Daten Central nach einer Ranglistenpartie löscht, steht in Abschnitt 7.
 
 Wenn du deine Replays öffnest, fragt unser Spielserver bei Baylee Central
 nach, welche Ranked-Partien deine waren. Er speichert das nur, wenn du eine
@@ -115,7 +124,30 @@ Dabei erfahren diese Anbieter deine IP-Adresse, aber nichts über dein Konto.
 
 Die Website setzt nur zwei technisch notwendige Cookies für deine Sitzung, solange du angemeldet bist: ein kurzlebiges Zugriffscookie (`__Host-central`, 15 Minuten) und ein Erneuerungscookie (`__Host-central-refresh`, verlängert sich bei Nutzung gleitend um bis zu 3 Tage ohne Aktivität, höchstens jedoch 30 Tage ab Anmeldung). Gegen gefälschte Anfragen schützt sich die Seite ohne Cookie. Dafür braucht es keine Einwilligung (§ 25 Abs. 2 Nr. 2 TDDDG). Deine Sprach- und Darstellungswahl speichert der Browser lokal. Es gibt keine Tracking-Cookies und keine eingebundenen Dienste Dritter, die Daten über dich sammeln.
 
-Wenn du im Browser spielst, verknüpft Central dein Konto mit dem gewählten Gateway und deiner Website-Sitzung. Ein Einmalcode gilt 60 Sekunden. Das Gateway setzt das notwendige Cookie __Host-baylee-play, damit du beim Neuladen angemeldet bleibst. Die Spielsitzung endet beim Abmelden, 30 Minuten nach der letzten Erneuerung oder spätestens 12 Stunden nach der Passwortanmeldung. Eine neue Spielsitzung am selben Gateway ersetzt die bisherige.
+Wenn du im Browser direkt auf der Seite eines Gateways spielst, verknüpft Central dein Konto mit dem gewählten Gateway und deiner Website-Sitzung. Ein Einmalcode gilt 60 Sekunden. Das Gateway setzt das notwendige Cookie __Host-baylee-play, damit du beim Neuladen angemeldet bleibst. Die Spielsitzung endet beim Abmelden, 30 Minuten nach der letzten Erneuerung oder spätestens 12 Stunden nach der Passwortanmeldung. Eine neue Spielsitzung am selben Gateway ersetzt die bisherige.
+
+Auf play.baylee.app läuft Baylee im Browser. Dafür führt Central eine eigene
+Sitzung. Die Spielseite setzt keine Cookies. Central speichert einen Prüfwert
+des Zugangsschlüssels, deine Kontokennung sowie Beginn und Ende der Sitzung.
+Zum Anmeldecode speichert Central die Adresse der Seite. Der Code gilt einmal
+für 60 Sekunden. Für Verbindungen im Spiel gibt es Einmaltickets, die jeweils
+30 Sekunden gelten. Central speichert von Code und Tickets nur Prüfwerte. Die
+tägliche Bereinigung löscht abgelaufene Einträge. Du kannst dich im Spiel
+abmelden oder die Sitzung auf der Kontoseite beenden. Sie endet 30 Minuten nach
+der letzten Erneuerung, spätestens 12 Stunden nach der Anmeldung mit Passwort.
+Central löscht den Eintrag beim Beenden, bei Ablauf spätestens am nächsten Tag.
+
+Auf play.baylee.app speichert dein Browser deine Sitzung und deine Schlüssel
+verschlüsselt, damit du nach dem Neuladen angemeldet bleibst. Dein
+Hauptschlüssel kommt verschlüsselt auf die Seite. Central kann ihn nicht lesen.
+Nach dem Neuladen braucht dein Browser zum Entschlüsseln einen zweiten
+Schlüsselteil. Central gibt ihn nur während der Sitzung heraus und löscht ihn
+mit dem Sitzungseintrag. Beim Abmelden löscht der Browser den Sitzungseintrag.
+Ist die Sitzung abgelaufen, löscht er ihn beim nächsten Öffnen. Der Browser
+speichert auch Einstellungen und Gastdecks. Deckentwürfe und Partieprotokolle
+speichert er verschlüsselt. Spieldateien und Kartenbilder können im
+Zwischenspeicher bleiben. Einen Link, über den du das Spiel geöffnet hast,
+merkt sich der Tab, bis das Spiel ihn aufruft.
 
 ## 5a. Chat und Benachrichtigungen
 
@@ -191,16 +223,19 @@ Zustellung verhindern.
   Hosting GmbH, Berlin) als Auftragsverarbeiter, der die Adresse und die
   E-Mail erhält.
 - **Unsere Administratoren** sehen zur Verwaltung der Konten deinen
-  Benutzernamen, Anzeigenamen und Tag, woher dein Konto stammt, wann es
-  erstellt wurde und wann du dich zuletzt angemeldet hast, ob es einen
-  Wiederherstellungscode hat und welche Gateways dir gehören, dazu deine
-  beendeten Ranglistenpartien: wann sie endeten, das Format, Anzeigenamen
-  und Tag deines Gegners oder das Abzeichen eines KI-Spielers, das
-  Ergebnis, die Änderung der Elo-Zahl, ungefähr die Dauer und das Gateway,
-  das sie ausgetragen hat. Sie sehen nie deine Decks, deine verschlüsselten
-  Daten, die wir nicht lesen können, oder die Kennungen, unter denen
-  Gateways dich in einer Partie kennen. Die Statistiken der Verwaltung
-  bestehen nur aus Summen (Abschnitt 3).
+  Benutzernamen, Anzeigenamen und Tag, die Herkunft und das Erstellungsdatum
+  deines Kontos und den Zeitpunkt deiner letzten Anmeldung. Sie sehen auch, ob
+  du einen Wiederherstellungscode hast und welche Gateways dir gehören. Bei
+  laufenden und beendeten Ranglistenpartien sehen sie die Anzeigenamen und Tags
+  beider Spieler sowie ihre Elo-Zahlen und Ränge, soweit sie feststehen.
+  Während der Partie sehen sie auch die Namen und Wertungen der Decks, falls
+  vorhanden. Wenn sie zuschauen, sehen sie die Kartenhüllen und Spielmatten.
+  Central zeigt ihnen weder deine Decklisten noch deine verschlüsselten Daten.
+  Auch die Kennungen, unter denen die Gateways dich in der Partie kennen,
+  bleiben ihnen verborgen. Bei beendeten Partien sehen sie außerdem das Format,
+  das Ergebnis, die Änderung der Elo-Zahl, das Spielende, die ungefähre Dauer,
+  das Gateway und bei einem KI-Gegner sein Abzeichen. Die Statistiken der
+  Verwaltung bestehen nur aus Summen (Abschnitt 3).
 - **Gateways:** Meldest du dich an einem Gateway an, erhält es deine Konto-ID,
   deinen Anzeigenamen und Tag sowie die Bestätigung, dass du angemeldet bist,
   nicht aber dein Passwort oder deine verschlüsselten Daten. Die Gateways,
@@ -231,8 +266,25 @@ Zustellung verhindern.
   Tag, Saison, Format, Ergebnis und deine Elo-Zahl mit ihrer Änderung.
   Menschliche Gegner nennt es nur, wenn auch deren Profil öffentlich ist,
   KI-Gegner immer. Umgekehrt steht die Partie auch im öffentlichen Profil
-  deines Gegners, mit deinem Namen nur, wenn dein Profil öffentlich ist. Den
-  Inhalt deiner Decks, Replays und Partien an privaten Tischen zeigt es nie.
+  deines Gegners, mit deinem Namen nur, wenn dein Profil öffentlich ist.
+  In deinem öffentlichen Profil sieht jeder deine Medaillen und Abzeichen. Es
+  zeigt auch deine Ränge aus den letzten zwölf Saisons, in denen du
+  Ranglistenpartien gespielt hast. Für frühere Saisons sind nur einzelne
+  Platzierungen bekannt. Du entscheidest für jedes Deck einzeln, ob du sein
+  Cover zeigst. Darauf stehen Name, Format und Farben, je nach Deck auch
+  Commander, Kartenmotiv, Wertung und letzter Spieltag. Die Kartenliste bleibt
+  verborgen. Central löscht das Cover, wenn du es ausblendest, dein Profil auf
+  privat stellst oder dein Konto löschst.
+  Über dein öffentliches Profil können angemeldete Spieler beendete Partien
+  ansehen, die ab dem [DATUM] begonnen haben. Das gilt für Ranglistenpartien
+  und für offene Tische, die Zuschauer zulassen. Sie sehen die Partie aus
+  Zuschauersicht. Verdeckte Karten bleiben verborgen. Partien an privaten
+  Tischen erscheinen nie. Das gilt auch für Partien, die wegen einer Meldung
+  oder durch die Moderation abgebrochen wurden. Stellst du dein Profil auf
+  privat, verschwindet deine Partieliste innerhalb einer Minute. In dieser Zeit
+  verschwindet auch dein Name aus den Partielisten der anderen Spieler. Über
+  das öffentliche Profil eines Mitspielers kann die Partie weiter zu sehen
+  sein.
   Ist dein Profil öffentlich, zeigt es auch, in wie vielen Jahren du alle 24
   Türchen des Adventskalenders geöffnet hast.
   In Tower Echoes spielen andere Spieler gegen dein Echo, also gegen dein
@@ -258,10 +310,30 @@ Zustellung verhindern.
 - **Die Anbieter der Sprachmodelle, gegen die du spielst** (Verlauf der Partie
   ohne deinen Namen); sie können ihren Sitz außerhalb des Europäischen
   Wirtschaftsraums haben.
+- **Assistent.** Was du dem Assistenten schreibst, geht an den Anbieter des
+  Sprachmodells, den das Spiel nennt. Central fügt weder deinen Namen noch
+  deine Kontokennung hinzu. Fragst du im Zonendialog um Hilfe, erhält der
+  Anbieter auch die genannten Karten. Bittest du um Rat zur Auswahl, kommen
+  deine Hand, das Spielfeld, die Lebenspunkte und die Anzahl der Karten in
+  jedem Stapel dazu. Der Anbieter kann die Anfrage außerhalb des Europäischen
+  Wirtschaftsraums verarbeiten. Central hält die Anfrage nur im Arbeitsspeicher
+  und verwirft sie kurz nach der Antwort. Im Protokoll stehen nur Aufgabe,
+  Modellstufe, Erfolg oder Fehler, Dauer und Anzahl der ein- und ausgegebenen
+  Tokens.
+- **Telegram.** Unsere Administratoren können sich über Telegram
+  benachrichtigen lassen. Schickst du ihnen eine persönliche Nachricht oder
+  eine Kontaktanfrage, kann der Hinweis deinen Anzeigenamen enthalten. Zu
+  Registrierungen, zum ersten Zugang zu einem Gateway und zu Fehlerberichten
+  gibt es Hinweise ohne deinen Namen. Chattexte und Inhalte von Fehlerberichten
+  gehen nicht mit. Der Anbieter hat seinen Sitz auf den Britischen
+  Jungferninseln, außerhalb der EU. Nach eigenen Angaben überträgt Telegram
+  Daten innerhalb seines Konzerns auf Grundlage der Standardvertragsklauseln
+  der EU-Kommission.
 - **Behörden** erhalten Daten nur, wenn wir gesetzlich dazu verpflichtet sind.
 
-Eine Übermittlung in Länder außerhalb des Europäischen Wirtschaftsraums
-findet nur in diesen Fällen statt: Wenn du Benachrichtigungen aktivierst,
+Außerhalb des Europäischen Wirtschaftsraums können der Anbieter des
+Assistenten und Telegram Daten wie oben beschrieben verarbeiten. Außerdem gelangen
+Daten nur in den folgenden Fällen dorthin. Wenn du Benachrichtigungen aktivierst,
 überbringt sie der Push-Anbieter deines Browsers (Google, Mozilla oder
 Apple, USA), und Google kann unsere verschlüsselten Sicherungen auch in
 Rechenzentren außerhalb des Europäischen Wirtschaftsraums speichern, etwa
@@ -286,14 +358,17 @@ entscheidest du.
   für alle Konten, sobald der Umzug vom offiziellen Gateway endet.
 - Native Client-Sitzungen enden 30 Minuten nach ihrer letzten Nutzung und spätestens
   12 Stunden nach der Anmeldung. Website-Sitzungen erneuern ihr Zugriffstoken automatisch über ein Erneuerungscookie mit einer Ruhezeit von höchstens 3 Tagen (insgesamt höchstens 30 Tage ab der Passwort-Anmeldung); Anmeldetickets verfallen nach Sekunden.
+- Sitzungen auf play.baylee.app enden 30 Minuten nach der letzten Erneuerung,
+  spätestens 12 Stunden nach der Anmeldung mit Passwort.
 - Ob du online bist und was du tust, besteht nur, solange die Baylee-App mit
   Central verbunden ist, und nur im Arbeitsspeicher. Deine Wahl, wie deine
   Freunde dich sehen (online, abwesend, offline), speichern wir, bis du sie
   änderst oder dein Konto löschst.
 - Den Zeitpunkt deiner letzten Anmeldung speichern wir für die Dauer deines
   Kontos.
-- Das Protokoll dessen, was unsere Administratoren getan haben, bewahren wir
-  drei Jahre auf; danach wird es automatisch gelöscht.
+- Wir bewahren das Protokoll der Verwaltung drei Jahre auf. Die Kennung des
+  handelnden Administrators bleibt so lange erhalten, auch wenn er sein Konto
+  löscht. Danach löschen wir den Eintrag automatisch.
 - Die Zählungen der Aktivität und die Länderzählungen enthalten nur Summen;
   wir löschen sie nach 25 Monaten.
 - Den Fingerabdruck eines Rücksetzcodes löschen wir, wenn der Code benutzt
@@ -333,10 +408,9 @@ entscheidest du.
   sobald sie einen Tag alt sind, gerechnet ab dem Ende ihrer Wartezeit oder
   ihrer Partie. Eröffnung, Decks, Spielentscheidungen und Bedenkzeiten einer
   Partie löschen wir nach ihrem Ende, in der Regel nach wenigen Minuten,
-  spätestens am folgenden Tag; den Namen deines Decks löschen wir in dem
-  Moment, in dem die Partie endet. Die Aufzeichnung, die das Gateway der Partie
-  nach seinen eigenen Bedingungen führt, betrifft das nicht (Abschnitt 3 am
-  Ende).
+  spätestens am folgenden Tag. Den Decknamen für den Tisch löschen wir bei
+  Spielende. Für den Namen auf einem freigegebenen Deckcover gilt Abschnitt 6.
+  Die Aufzeichnung des Gateways bleibt davon unberührt (Ende von Abschnitt 3).
 - Was beim Koppeln eines Geräts anfällt, löschen wir, sobald die Kopplung
   eingelöst ist, spätestens nach fünf Minuten.
 - Fehler- und Absturzberichte löschen wir, wenn der Fehler erledigt ist,
