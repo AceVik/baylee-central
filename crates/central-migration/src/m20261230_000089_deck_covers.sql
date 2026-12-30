@@ -9,9 +9,9 @@ CREATE TABLE central_identity.deck_covers (
     account_id uuid NOT NULL REFERENCES central_identity.deck_cover_lists ON DELETE CASCADE,
     position smallint NOT NULL CHECK (position BETWEEN 1 AND 100),
     local_id uuid NOT NULL CHECK (pg_catalog.uuid_extract_version(local_id) IS NOT DISTINCT FROM 7),
-    version bytea NOT NULL CHECK (octet_length(version) = 32),
+    version bytea,
     name text NOT NULL CHECK (octet_length(name) BETWEEN 1 AND 128 AND name = btrim(name) AND name !~ '[[:cntrl:]]'),
-    format text NOT NULL CHECK (format IN ('standard','highlander','commander')),
+    format text NOT NULL CHECK (format COLLATE "C" ~ '^[a-z0-9-]{1,24}$'),
     colours smallint NOT NULL CHECK (colours BETWEEN 0 AND 31),
     commander uuid,
     partner uuid,
@@ -19,8 +19,9 @@ CREATE TABLE central_identity.deck_covers (
     last_played integer CHECK (last_played BETWEEN 0 AND 2932896),
     PRIMARY KEY (account_id,position),
     UNIQUE (account_id,local_id),
-    UNIQUE (account_id,format,version),
-    CHECK (commander IS NULL OR (format='commander' AND pg_catalog.uuid_extract_version(commander) IS NOT DISTINCT FROM 4)),
+    CHECK (version IS NULL OR (format IN ('standard','highlander','commander')
+        AND octet_length(version) = 32 AND version <> decode(repeat('00',32),'hex'))),
+    CHECK (commander IS NULL OR pg_catalog.uuid_extract_version(commander) IS NOT DISTINCT FROM 4),
     CHECK (partner IS NULL OR (commander IS NOT NULL AND commander<>partner AND pg_catalog.uuid_extract_version(partner) IS NOT DISTINCT FROM 4)),
     CHECK (printing IS NULL OR pg_catalog.uuid_extract_version(printing) IS NOT DISTINCT FROM 4)
 );

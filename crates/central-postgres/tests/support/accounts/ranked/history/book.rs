@@ -3,7 +3,6 @@ use super::{Fixture, Person, Token, sql, statement};
 use central_api::{
     Error,
     book::{Cover, DeckCover},
-    ranked::Format,
 };
 use central_postgres::Session;
 use sea_orm::{ConnectionTrait, TransactionTrait};
@@ -11,16 +10,41 @@ use sea_orm::{ConnectionTrait, TransactionTrait};
 fn cover() -> DeckCover {
     DeckCover {
         id: "0195f1d0-0102-7000-8000-0123456789ab".into(),
-        fingerprint: "01".repeat(32),
+        fingerprint: Some("01".repeat(32)),
         cover: Cover {
             name: "Synthetic cover".into(),
-            format: Format::Commander,
+            format: "commander".into(),
             colours: 21,
             commanders: vec!["00000000-0000-4000-8000-000000000001".into()],
             printing: Some("00000000-0000-4000-8000-000000000002".into()),
             last_played: Some(12_112),
         },
     }
+}
+
+fn selection() -> Vec<DeckCover> {
+    let mut entries = vec![cover()];
+    for (n, format) in [
+        "commander",
+        "commander",
+        "legacy",
+        "next-2",
+        "none",
+        "standard",
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let mut copy = cover();
+        copy.id = format!("0195f1d0-0102-7000-8000-0123456789a{n}");
+        copy.cover.name = format!("Copy {n}");
+        copy.cover.format = format.into();
+        if n > 0 && format != "standard" {
+            copy.fingerprint = None;
+        }
+        entries.push(copy);
+    }
+    entries
 }
 
 async fn ratings(f: &Fixture<'_>, me: &Person) {
@@ -44,20 +68,45 @@ async fn ratings(f: &Fixture<'_>, me: &Person) {
         vec![me.account.into(),f.seasons[1].into()]).await;
 }
 
+// Exercise the migration independently of the wire validator. The first
+// cover has a version, the third has none.
+async fn constraints(f: &Fixture<'_>, me: &Person) {
+    for (position, format) in [
+        (1_i16, "modern"),
+        (3, "Legacy"),
+        (3, ""),
+        (3, "0123456789-abcdefghijklmn"),
+        (3, "key\n"),
+    ] {
+        let changed = f.db.execute_raw(statement(
+            "UPDATE central_identity.deck_covers SET format=$3 WHERE account_id=$1 AND position=$2",
+            vec![me.account.into(), position.into(), format.into()],
+        )).await;
+        assert!(changed.is_err());
+    }
+}
+
 pub(super) async fn exercise(f: &Fixture<'_>, me: &Person, other: &Person, token: &Token) {
     let store = f.store;
     let session = Session::Native(token);
     let handle = me.handle();
     let first = store.own_deck_covers(session).await.unwrap();
-    let input = [cover()];
+    let input = selection();
     let put = || store.put_deck_covers(session, first.revision, &input);
     let (a, b) = tokio::join!(put(), put());
     let saved = first.revision + 1;
     assert!(
         (a, b) == (Ok(saved), Err(Error::Conflict)) || (b, a) == (Ok(saved), Err(Error::Conflict))
     );
+    constraints(f, me).await;
+    let mut invalid = selection();
+    invalid[3].fingerprint = cover().fingerprint;
+    assert_eq!(
+        store.put_deck_covers(session, saved, &invalid).await,
+        Err(Error::Rejected)
+    );
     let mine = store.own_deck_covers(session).await.unwrap();
-    assert!(mine.covers == input);
+    assert!(mine.revision == saved && mine.covers == input);
     let mut invalid = cover();
     invalid.cover.last_played = Some(2_932_896);
     assert_eq!(
@@ -150,6 +199,15 @@ async fn public_records(f: &Fixture<'_>, handle: &str) {
     let page = store.player_decks(handle).await.unwrap();
     let deck = page.covers[0].deck.unwrap();
     assert_ne!(deck, [1; 32]);
+    assert_eq!(page.covers.len(), selection().len());
+    assert_eq!(page.covers[1].deck, Some(deck));
+    assert!(page.covers[2..].iter().all(|c| c.deck.is_none()));
+    assert!(
+        page.covers
+            .iter()
+            .zip(selection())
+            .all(|(entry, source)| entry.cover == source.cover)
+    );
     let read = store.player_seasons(handle).await.unwrap();
     for bytes in [
         central_api::encode(&page).unwrap(),
@@ -161,7 +219,7 @@ async fn public_records(f: &Fixture<'_>, handle: &str) {
             "version",
             "cards",
             &cover().id,
-            &cover().fingerprint,
+            cover().fingerprint.as_deref().unwrap(),
         ] {
             assert!(!text.contains(secret));
         }

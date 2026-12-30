@@ -1242,6 +1242,11 @@ mod tests {
             Request::OwnBadges,
             Request::OwnAwards {},
             Request::OwnGames { after: None },
+            Request::OwnDeckCovers {},
+            Request::PutDeckCovers {
+                revision: 0,
+                covers: vec![],
+            },
             Request::PublicProfile {
                 handle: "Synthetic-0001".into(),
             },
@@ -1251,6 +1256,12 @@ mod tests {
             Request::PlayerGames {
                 handle: "Synthetic-0001".into(),
                 after: None,
+            },
+            Request::PlayerSeasons {
+                handle: "Synthetic#0001".into(),
+            },
+            Request::PlayerDecks {
+                handle: "Synthetic#0001".into(),
             },
             Request::FriendInviteInfo {
                 code: "AAAAAAAAAAAAAAAAAAAAAA".into(),
@@ -1424,6 +1435,9 @@ mod tests {
             },
             // a gateway's token is no website's business
             Request::GatewayStatus,
+            Request::GatewayPlayers {
+                accounts: vec![[1; 16]],
+            },
             Request::GatewayAdministrator { account: [1; 16] },
             // what a native client is doing, heard only with its push socket
             Request::ReportPresence {
@@ -1538,14 +1552,14 @@ mod tests {
                 text[start..].split('"').next().unwrap().to_owned()
             })
             .collect();
-        assert_eq!(named.len(), 97, "every operation is in one of the lists");
+        assert_eq!(named.len(), 102, "every operation is in one of the lists");
     }
 
     /// Every operation is decided for an AI account's session
     /// (`ai_gate.rs`): a service's credential acts on no session, what
     /// needs the terms or takes the cookie acts on one, the website's own
     /// operations are never the runner's, and outside ranked play the
-    /// runner keeps exactly its session, the terms and a gateway token, which
+    /// runner keeps its covers, its session, the terms and a gateway token, which
     /// the store gives an AI for a ranked match alone (`RankedToken` and the
     /// ranked requests are `surface_tests.rs`'s).
     #[test]
@@ -1580,6 +1594,8 @@ mod tests {
             "gateway_terms",
             "gateway_token",
             "logout",
+            "own_deck_covers",
+            "put_deck_covers",
             "renew_session",
             "session_status",
             "terms",

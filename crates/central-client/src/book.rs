@@ -11,7 +11,7 @@ use central_api::{
     wire::{Request, Response},
 };
 
-fn known<T>(
+pub(crate) fn known<T>(
     reply: Result<Response, Error>,
     read: impl FnOnce(Response) -> Option<T>,
 ) -> Result<Option<T>, Error> {
@@ -138,10 +138,7 @@ pub fn gateway_players(
             let mut asked = accounts.iter();
             for player in &players {
                 asked.find(|id| **id == player.account)?;
-                let (name, tag) = profile::parse_handle(&player.handle).ok()?;
-                if profile::handle(name, tag) != player.handle {
-                    return None;
-                }
+                profile::parse_canonical_handle(&player.handle).ok()?;
             }
             Some(players)
         },

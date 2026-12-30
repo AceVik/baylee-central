@@ -129,20 +129,21 @@ fn deck_list(
                 let date = format_date_locale(lang, &iso);
                 view! { <time datetime=iso>{words::player_last_played(lang,&date)}</time> }
             });
+            let format = cover.format.parse().ok().map(format_name);
             let standing = current
                 .and_then(|season| {
                     season
                         .formats
                         .iter()
-                        .filter(|f| f.player.format == cover.format)
+                        .filter(|f| f.player.format.as_str() == cover.format)
                         .flat_map(|f| &f.decks)
-                        .find(|d| d.standing.deck == entry.deck && d.cover.as_ref() == Some(cover))
+                        .find(|d| entry.deck.is_some() && d.standing.deck == entry.deck)
                 })
                 .map(|deck| view! { <div>{record(lang,&deck.standing)}</div> });
             view! {
                 <li>
                     <strong><bdi>{cover.name.clone()}</bdi></strong>
-                    <div>{format_name(cover.format)}" · "<bdi>{colours}</bdi></div>
+                    <div>{format.map(|name| view! { {name}" · " })}<bdi>{colours}</bdi></div>
                     {standing}
                     {played}
                 </li>

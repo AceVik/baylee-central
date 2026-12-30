@@ -147,9 +147,10 @@ async fn decks(
             .iter_mut()
             .find(|f| f.player.format == standing.format)
         {
+            // Several local decks may share a version. Use the first in the owner's order.
             let cover = covers
                 .iter()
-                .find(|c| c.deck == standing.deck && c.cover.format == standing.format)
+                .find(|c| c.deck == standing.deck && c.cover.format == standing.format.as_str())
                 .map(|c| c.cover.clone());
             format.decks.push(SeasonDeck { standing, cover });
         }

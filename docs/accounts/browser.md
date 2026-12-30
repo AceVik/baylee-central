@@ -228,15 +228,18 @@ read, zero for a new list. A stale revision gives `Conflict`. Read again
 before changing anything. Publishing needs accepted terms and a public
 profile. Omit a cover to withdraw it. Making the profile private removes
 every cover and advances the revision. Reopening does not restore any.
-The account download includes the current owner list.
+The account download includes the current owner list. An AI runner
+can read and replace its own account's list through its play session.
+The same bounds and terms apply. Its profile is always public.
 
 | Owner field | Rule | Public answer |
 | --- | --- | --- |
 | `id` | Lowercase hyphenated client UUIDv7, unique within the account | Omitted |
-| `fingerprint` | Ranked deck version, 64 lowercase hex digits, nonzero, unique per format in this list | Board `deck` identifier if known |
+| `fingerprint` | Optional ranked deck version, 64 lowercase hex digits, nonzero. Only for `standard`, `highlander` or `commander` | Board `deck` identifier on a match |
 | `cover.name` | Same single-line title as at the ranked table, 1 to 128 UTF-8 bytes | Shown |
-| `cover.format`, `cover.colours` | Ranked format and a five-bit mask in WUBRG order, white in bit zero | Shown |
-| `cover.commanders`, `cover.printing` | Zero to two distinct Commander printings and an optional cover printing, lowercase hyphenated UUIDv4 | Shown |
+| `cover.format` | Client key of 1 to 24 characters from `a-z`, `0-9` and `-`, including for decks without a fixed format | Returned unchanged. The website omits unknown format names |
+| `cover.colours` | Five-bit mask in WUBRG order, white in bit zero | Shown |
+| `cover.commanders`, `cover.printing` | In any format, zero to two distinct commander printings and an optional cover printing, lowercase hyphenated UUIDv4 | Shown |
 | `cover.last_played` | Optional UTC day since 1970, through today | Shown |
 
 Up to 100 covers in the owner's order. The client supplies this metadata.
@@ -246,8 +249,10 @@ A ranked version could confirm a guess about a deck. It stays between
 Central and the owner. Public reads match account, format and version
 inside PostgreSQL and use only the leaderboard's independent
 `ranked_deck_versions.public_id`, generated without the cards. An
-unmatched cover has no board ID. A season shows only a currently
-published cover for that exact version. No old title or image is archived.
+unmatched cover or one without a fingerprint has no board ID. Several
+covers can match the same version. Each gets the same public ID. A season
+shows the first such cover in the owner's order. No old title or image
+is archived.
 
 **Compatibility.** Older servers refuse these questions. The SDK returns
 `Ok(None)` on refusal, including a private profile. It does not treat the

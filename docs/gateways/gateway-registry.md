@@ -479,10 +479,19 @@ none is signed without its line. One for a registered gateway is not: its own au
 
 ## Public names for a recording
 
+The recording questions share one budget on the native listener, at
+most a quarter of the credential's data requests.
+
+| Question | Authority | Answer |
+| --- | --- | --- |
+| [`RankedHost → Played { proof, before }`](ranked.md#own-finished-matches-in-the-gateways-replay-list) | Verified official gateway with a presented home session | That player's own finished games here |
+| [`RankedHost → PublicPlayed { handle, before }`](ranked.md#finished-matches-for-a-public-profile) | Verified official gateway with a canonical public handle | Its finished games for that public profile, the player's results and the opponent's public handle if available |
+| `GatewayPlayers { accounts }` | Official bridge or registered gateway with SSO authority | Public handles of eligible accounts at one table |
+
 `GatewayPlayers { accounts }` on the native listener takes the official
 bridge credential or the registered host’s SSO credential. The scope and
 streams come from that credential. A heartbeat or listing credential
-does not suffice. It shares the finished-match request budget.
+does not suffice.
 Send one table’s one to eight distinct account UUIDs. The answer
 `GatewayPlayers { players }` lists only `{ account, handle }` pairs from
 that set, in request order. Each must have a public profile and either

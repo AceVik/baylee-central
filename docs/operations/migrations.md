@@ -489,7 +489,10 @@ a continuous history, so always include 000087 before 000088.
 
 ## Deck covers (migration 000089)
 
-Two empty tables and a withdrawal trigger on the account. Apply
+Two empty tables and a withdrawal trigger on the account. The local
+deck ID is unique within the account. Any format key may have a cover
+and commanders. Only ranked formats may carry a version. The version
+can be absent or shared by several covers. Apply
 `ops/grants.sql` as the migrator. The runtime reads and inserts both
 tables, updates only the list revision and deletes only covers. The
 trigger runs as its owner with a fixed search path so the previous

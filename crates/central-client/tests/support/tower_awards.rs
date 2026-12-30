@@ -397,10 +397,10 @@ fn revoke_and_delete(
 fn cover() -> central_api::book::DeckCover {
     central_api::book::DeckCover {
         id: "0195f1d0-0102-7000-8000-0123456789ab".into(),
-        fingerprint: "a5".repeat(32),
+        fingerprint: Some("a5".repeat(32)),
         cover: central_api::book::Cover {
             name: "Test deck".into(),
-            format: central_api::ranked::Format::Standard,
+            format: "standard".into(),
             colours: 2,
             commanders: Vec::new(),
             printing: None,

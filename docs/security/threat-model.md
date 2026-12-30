@@ -141,6 +141,23 @@ The question names a session, not an account, and Central looks it up itself; on
 
 *Check.* Against the real roles: both players, a third account, a registered host, an administrator's, a browser's, an unknown and an ended session, running and void matches, another host's match, paging; the budget beside a running match's requests
 
+**A gateway linking a handle to games after a profile closes**
+
+Only the verified official gateway may ask [`PublicPlayed`](../gateways/ranked.md#finished-matches-for-a-public-profile).
+One statement checks the public handle and each opponent's visibility,
+filters by host ID and finished state, and requires the player's receipt
+for those seats. Hidden, absent and unplayed profiles yield the same empty
+page. The only opponent fields are a public handle where permitted and
+an AI flag. The game ID can link a row to the host's recording. The
+gateway must check eligibility again at viewing time, exclude games
+stopped for reports and serve only the public perspective. Central
+cannot infer a recording's visibility from a settlement.
+
+*Check.* Try a registered gateway and an unverified bridge, switch each
+profile off, and give running, void and foreign games receipts. Verify
+both seats, AI profiles, the shared budget, the 512-game boundary and
+the SDK's refusal of repeated games and malformed names.
+
 **[Access to Ranked history](../administration.md#ranked-games-18-december-2026)**
 
 Two reads on the browser listener only, the role checked in their transaction like every read; finished matches only; the answer types and the statements name a closed list of columns (players by display name, tag and an AI's public badge; format, times, origin, result, Elo change, how an AI match was made) and nothing of decks, commitments, fingerprints, replicas, commands, login names, addresses, keys, seat tokens or an AI's profile; one request reads at most 10,000 matches, so it holds one of the store's four connections for milliseconds. The role grants access to the match history.
@@ -359,8 +376,11 @@ Ko-fi's webhook (`POST /v1/kofi`) is the one route that takes a platform's word 
 The [book](../accounts/browser.md#seasons-and-deck-covers) checks the
 public handle and reads the requested data in one snapshot. Writes take
 the profile lock. A trigger withdraws covers even when an older service
-closes the profile. A version match includes the account and format.
-Only the leaderboard identifier can leave in a public answer.
+closes the profile. An AI's own runner session has the same two cover
+operations and limits. It cannot change the profile. A version match
+requires a supplied fingerprint, the same account and the same ranked
+format. Several covers can share the leaderboard identifier. The local
+ID and fingerprint stay private.
 [Recording names](../gateways/gateway-registry.md#public-names-for-a-recording)
 require the host's authority and admission or match evidence per account.
 

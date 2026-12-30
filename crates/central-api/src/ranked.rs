@@ -9,7 +9,9 @@ mod played;
 mod proof;
 pub mod replica;
 pub use pictures::{BOARD_PICTURES, BoardPicture};
-pub use played::{PLAYED_PAGE, PlayedMatch, PlayedOpponent};
+pub use played::{
+    PLAYED_PAGE, PlayedMatch, PlayedOpponent, PublicPlayedMatch, PublicPlayedOpponent,
+};
 pub use proof::SeatProof;
 
 /// Wire representation of a UUID.
@@ -744,6 +746,14 @@ pub enum HostRequest {
         /// Only games older than this one; absent for the newest.
         before: Option<Id>,
     },
+    /// Finished games this official gateway ran for a public profile.
+    /// Private, unknown and unplayed handles all have an empty page.
+    PublicPlayed {
+        /// Canonical public `Name#tag`.
+        handle: String,
+        /// Only games older than this one, absent for the newest.
+        before: Option<Id>,
+    },
 }
 
 /// Private host acknowledgement.
@@ -776,6 +786,13 @@ pub enum HostResponse {
         matches: Vec<PlayedMatch>,
         /// Whether older ones follow; they are asked for with the last
         /// game of this answer.
+        more: bool,
+    },
+    /// A public player's games here ([`HostRequest::PublicPlayed`]).
+    PublicPlayed {
+        /// At most [`PLAYED_PAGE`], newest game first.
+        matches: Vec<PublicPlayedMatch>,
+        /// Ask again with the last game for the older matches.
         more: bool,
     },
 }

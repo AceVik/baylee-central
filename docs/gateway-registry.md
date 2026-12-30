@@ -10,6 +10,10 @@ Read [Linking a gateway to Central](gateways/gateway-registry.md) in the [Centra
 
 [Go to this section](gateways/gateway-registry.md#discovery-heartbeats-and-administrators)
 
+## Public names for a recording
+
+[Go to this section](gateways/gateway-registry.md#public-names-for-a-recording)
+
 ## Revocations
 
 [Go to this section](gateways/gateway-registry.md#revocations)

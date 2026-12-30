@@ -144,8 +144,8 @@ const BEARER_DATA: u32 = 64;
 const PLACE_CONTROL: u32 = SHARED_CONTROL / 2;
 const PLACE_DATA: u32 = SHARED_DATA / 2;
 const _: () = assert!(PLACE_CONTROL >= 2 * BEARER_CONTROL && PLACE_DATA >= 2 * BEARER_DATA);
-/// Of a bearer's data requests, those that read a person's finished matches
-/// (`HostRequest::Played`): people ask by opening a list, so a quarter, and
+/// Of a bearer's data requests, those that read finished matches or names
+/// for a recording: people ask by opening a list, so a quarter, and
 /// the rest stays with the matches being played.
 const BEARER_HISTORIES: u32 = BEARER_DATA / 4;
 const _: () = assert!(PLACE_CONTROL < SHARED_CONTROL && PLACE_DATA < SHARED_DATA);
@@ -821,6 +821,7 @@ impl Limits {
             request,
             Request::RankedHost {
                 request: central_api::ranked::HostRequest::Played { .. }
+                    | central_api::ranked::HostRequest::PublicPlayed { .. }
             } | Request::GatewayPlayers { .. }
         );
         if history
@@ -1820,6 +1821,10 @@ mod tests {
             proof: SeatProof::from_bytes([1; 16]),
             before: None,
         });
+        let public = host(HostRequest::PublicPlayed {
+            handle: "Synthetic#0007".into(),
+            before: None,
+        });
         let running = host(HostRequest::AiSeats { match_id: [1; 16] });
         let mut ask = |request: &Request, now| {
             (0..BEARER_DATA)
@@ -1834,6 +1839,7 @@ mod tests {
             accounts: vec![[1; 16]],
         };
         assert_eq!(ask(&list, now), BEARER_HISTORIES as usize);
+        assert_eq!(ask(&public, now), 0);
         assert_eq!(ask(&names, now), 0);
         assert_eq!(
             ask(&running, now),
@@ -1842,6 +1848,10 @@ mod tests {
         let later = now + Duration::from_secs(1);
         assert_eq!(ask(&names, later), BEARER_HISTORIES as usize);
         assert_eq!(ask(&list, later), 0);
+        let next = later + Duration::from_secs(1);
+        assert_eq!(ask(&public, next), BEARER_HISTORIES as usize);
+        assert_eq!(ask(&list, next), 0);
+        assert_eq!(ask(&names, next), 0);
     }
 
     /// A household: six signed-in clients behind one address, each asking

@@ -142,6 +142,7 @@ pub(crate) fn run(
     };
     assert_eq!(settings.profile, "house:expert");
     setup::run(http, &desk, &runner);
+    covers(http, &runner, runtime, operator);
     handoff::run(http, &desk, (&session, &runner), runtime, operator);
     // Nothing that needs the master key, and nothing that needs a restore.
     assert_eq!(runner.chat_identity().err(), Some(Error::Rejected));
@@ -205,6 +206,63 @@ pub(crate) fn run(
     assert_eq!(listed.accounts.len(), 1);
 
     refusing(http, &desk, runtime, operator, (admin, &person_bearer));
+}
+
+fn covers(
+    http: &Http,
+    runner: &central_client::Session,
+    runtime: &Runtime,
+    db: &DatabaseConnection,
+) {
+    use central_api::book::{Cover, DeckCover};
+    // The human switch has no effect on a runner's right to publish.
+    let row = runtime.block_on(db.query_one_raw(Statement::from_sql_and_values(
+        DbBackend::Postgres,
+        "UPDATE central_identity.accounts SET public_profile=false WHERE id=$1 RETURNING display_name,tag",
+        vec![Uuid::from_bytes(runner.identity().account).into()],
+    ))).unwrap().unwrap();
+    let handle = central_api::profile::handle(
+        &row.try_get::<String>("", "display_name").unwrap(),
+        u32::try_from(row.try_get::<i32>("", "tag").unwrap()).unwrap(),
+    );
+    let before = runner.own_deck_covers(http).unwrap().unwrap();
+    let entry = DeckCover {
+        id: "0195f1d0-0102-7000-8000-0123456789ab".into(),
+        fingerprint: None,
+        cover: Cover {
+            name: "Synthetic AI deck".into(),
+            format: "pauper".into(),
+            commanders: vec!["00000000-0000-4000-8000-000000000001".into()],
+            colours: 1,
+            printing: None,
+            last_played: None,
+        },
+    };
+    let saved = runner
+        .put_deck_covers(http, before.revision, std::slice::from_ref(&entry))
+        .unwrap()
+        .unwrap();
+    let own = runner.own_deck_covers(http).unwrap().unwrap();
+    assert!(own.revision == saved && own.covers == std::slice::from_ref(&entry));
+    let visible = central_client::player_decks(http, &handle)
+        .unwrap()
+        .unwrap();
+    assert!(visible.covers.len() == 1 && visible.covers[0].cover == entry.cover);
+    assert_eq!(
+        runner.put_deck_covers(http, before.revision, &[]),
+        Err(Error::Conflict)
+    );
+    assert_eq!(
+        runner.put_deck_covers(http, saved, &[]),
+        Ok(Some(saved + 1))
+    );
+    assert!(
+        central_client::player_decks(http, &handle)
+            .unwrap()
+            .unwrap()
+            .covers
+            .is_empty()
+    );
 }
 
 /// A request as the wire writes it, for a failure's message.
@@ -436,6 +494,15 @@ fn mailing(runner: &Runner<'_>, desk: &Desk<'_>) {
 /// An offer waits for Central's terms, and the runner accepts them with its
 /// own session; accepted, it still names no address. Answers the version.
 fn accepting(runner: &Runner<'_>) -> TermsVersion {
+    assert_eq!(
+        runner
+            .ask(&Request::PutDeckCovers {
+                revision: 0,
+                covers: vec![]
+            })
+            .err(),
+        Some(Error::TermsRequired)
+    );
     let offer = || Request::Ranked {
         request: ranked::Request::Ai {
             request: AiRequest::Offer {

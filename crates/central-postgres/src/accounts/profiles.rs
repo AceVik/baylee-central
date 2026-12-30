@@ -491,6 +491,14 @@ struct Shown {
     ai: Option<AiBadge>,
 }
 
+/// The public profile lookup, also used inside the gateway's match query.
+pub(super) fn shown_query() -> String {
+    format!(
+        "SELECT a.id, a.display_name, a.tag FROM central_identity.accounts a
+         WHERE a.display_name = $1 AND a.tag = $2 AND {PUBLIC}"
+    )
+}
+
 /// The account behind `raw_handle` with its name and tag, only while its
 /// profile is public.
 pub(super) async fn shown_account(
@@ -500,13 +508,7 @@ pub(super) async fn shown_account(
     let (name, tag) = profile::parse_handle(raw_handle)?;
     let tag_num = wire_tag(tag)?;
     let row = tx
-        .query_one_raw(statement(
-            &format!(
-                "SELECT a.id, a.display_name, a.tag FROM central_identity.accounts a
-                 WHERE a.display_name = $1 AND a.tag = $2 AND {PUBLIC}"
-            ),
-            vec![name.into(), tag_num.into()],
-        ))
+        .query_one_raw(statement(&shown_query(), vec![name.into(), tag_num.into()]))
         .await
         .map_err(|_| Error::Unavailable)?
         .ok_or(Error::Rejected)?;

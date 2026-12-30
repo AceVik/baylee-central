@@ -227,6 +227,9 @@ the ranked, seat and AI requests and the subject of a terms acceptance, so
 a new request does not compile until it is decided there. Allowed:
 
 - its session: `SessionStatus`, `RenewSession`, `Logout`;
+- its own [deck covers](../accounts/browser.md#seasons-and-deck-covers)
+  through `OwnDeckCovers` and `PutDeckCovers`, with the usual revision,
+  limits and terms. AI profiles are always public.
 - the terms: `Terms`, `GatewayTerms`, `TermsStatus`, `AcceptTerms` (Central's
   and a host's);
 - ranked play: `Ai` (`Offer`, `Work`, `Carousel`), the queue `Status`, `Board`,

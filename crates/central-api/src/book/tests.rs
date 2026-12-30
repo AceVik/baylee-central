@@ -4,10 +4,10 @@ use crate::{decode, encode, wire::Request};
 fn example(n: u8) -> DeckCover {
     DeckCover {
         id: format!("018d0100-0000-7000-8000-0000000000{n:02x}"),
-        fingerprint: format!("{n:064x}"),
+        fingerprint: Some(format!("{n:064x}")),
         cover: Cover {
             name: "\"".repeat(128),
-            format: Format::Commander,
+            format: "commander".into(),
             colours: 31,
             commanders: vec![
                 "00000000-0000-4000-8000-000000000001".into(),
@@ -42,14 +42,14 @@ fn the_largest_list_fits_the_browser_and_has_no_extension_fields() {
 fn only_identified_unique_covers_with_a_table_title_and_bounded_prints() {
     let changes: [fn(&mut DeckCover); 13] = [
         |c| c.id.replace_range(14..15, "4"),
-        |c| c.fingerprint.clear(),
-        |c| c.fingerprint = "A".repeat(64),
+        |c| c.fingerprint = Some(String::new()),
+        |c| c.fingerprint = Some("A".repeat(64)),
         |c| c.cover.name.push('x'),
         |c| c.cover.name = " x".into(),
         |c| c.cover.name = "a\u{202e}b".into(),
         |c| c.cover.name = "x\ny".into(),
         |c| c.cover.colours = 32,
-        |c| c.cover.format = Format::Standard,
+        |c| c.fingerprint = Some("0".repeat(64)),
         |c| c.cover.commanders.push(c.cover.printing.clone().unwrap()),
         |c| c.cover.commanders[0] = c.cover.commanders[1].clone(),
         |c| c.cover.printing = Some("http://invalid".into()),
@@ -65,7 +65,53 @@ fn only_identified_unique_covers_with_a_table_title_and_bounded_prints() {
     assert!(!valid_covers(&[example(1), other]));
     let mut other = example(2);
     other.fingerprint = example(1).fingerprint;
-    assert!(!valid_covers(&[example(1), other]));
+    assert!(valid_covers(&[example(1), other]));
+}
+
+#[test]
+fn any_format_can_have_commanders_but_only_ranked_formats_have_versions() {
+    let mut entry = example(1);
+    for key in [
+        "standard",
+        "commander",
+        "highlander",
+        "pioneer",
+        "modern",
+        "legacy",
+        "pauper",
+        "none",
+        "x",
+        "0123456789-abcdefghijklm",
+    ] {
+        entry.cover.format = key.into();
+        entry.fingerprint = None;
+        assert!(valid_covers(std::slice::from_ref(&entry)));
+        entry.fingerprint = example(1).fingerprint;
+        let ranked = key.parse::<Format>().is_ok();
+        assert_eq!(valid_covers(std::slice::from_ref(&entry)), ranked);
+        let published = PublishedCover {
+            deck: Some([1; 32]),
+            cover: entry.cover.clone(),
+        };
+        let player = PlayerDecks {
+            display_name: "Synthetic".into(),
+            tag: 7,
+            covers: vec![published; 2],
+        };
+        assert_eq!(player.valid_for("Synthetic#0007"), ranked);
+    }
+    entry.fingerprint = None;
+    for key in [
+        "",
+        "Standard",
+        "foo_bar",
+        "x\n",
+        "á",
+        "0123456789-abcdefghijklmn",
+    ] {
+        entry.cover.format = key.into();
+        assert!(!valid_covers(std::slice::from_ref(&entry)));
+    }
 }
 
 #[test]
@@ -130,10 +176,7 @@ fn format_record(format: Format) -> SeasonFormat {
     let decks = (1..=10)
         .map(|n| {
             let mut cover = example(n).cover;
-            cover.format = format;
-            if format != Format::Commander {
-                cover.commanders.clear();
-            }
+            cover.format = format.as_str().into();
             SeasonDeck {
                 standing: Standing {
                     track: Track::Deck,

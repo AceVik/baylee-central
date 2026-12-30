@@ -10,6 +10,8 @@ use central_api::{
 };
 use sea_orm::{ConnectionTrait, DbBackend, Statement, Value, prelude::Uuid};
 
+mod public;
+
 const HOST: &str = "https://ranked-played.example";
 /// Another address of the same gateway, as it has since it moved.
 const ALIAS: &str = "https://ranked-played-alias.example";
@@ -186,9 +188,19 @@ pub(super) async fn run(
     assert_eq!(held, 1, "the session's own row");
     assert_eq!(rows_naming(db, me.sid).await, held, "asking writes nothing");
     only_the_official_host_and_a_home_session(store, db, host, foreign, &me).await;
+    public::visibility(
+        store,
+        db,
+        season,
+        [&me, &rival, &third],
+        [first, second],
+        foreign,
+    )
+    .await;
     an_ai_is_named_as_one(store, db, &me, &rival).await;
     pages(store, db, season, host, [&me, &rival], second).await;
     an_ended_session_has_none(store, db, [&me, &rival]).await;
+    public::pages(store, db, season, &me, [first, second]).await;
     names_after_signout(store, db, &me).await;
 
     for person in [&me, &rival, &third] {
@@ -305,6 +317,7 @@ async fn an_ai_is_named_as_one(
     let (matches, _) = ask(store, me.sid, None).await.unwrap();
     assert_eq!(matches.len(), 2);
     assert!(matches.iter().all(|m| m.opponent.ai == Some(AiKind::Model)));
+    public::ai(store).await;
     sql(
         db,
         "DELETE FROM central_identity.ai_players WHERE account_id=$1",

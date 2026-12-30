@@ -22,8 +22,8 @@ pub const SEASON_BYTES: usize = 512 * 1024;
 pub struct Cover {
     /// As shown to a ranked opponent.
     pub name: String,
-    /// The deck's format.
-    pub format: Format,
+    /// The client's format key, including formats without a ladder.
+    pub format: String,
     /// W, U, B, R and G in bits 0 through 4 respectively.
     pub colours: u8,
     /// Up to two different commander printing ids.
@@ -40,8 +40,8 @@ pub struct Cover {
 pub struct DeckCover {
     /// Client-generated `UUIDv7`, scoped to this account.
     pub id: String,
-    /// Lowercase hex of the ranked deck version.
-    pub fingerprint: String,
+    /// Lowercase hex of the ranked deck version, if supplied.
+    pub fingerprint: Option<String>,
     /// Public part.
     pub cover: Cover,
 }
@@ -154,9 +154,13 @@ fn uuid(text: &str, version: u8) -> bool {
 impl Cover {
     fn valid(&self) -> bool {
         valid_table_title(&self.name)
+            && (1..=24).contains(&self.format.len())
+            && self
+                .format
+                .bytes()
+                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
             && self.colours < 32
             && self.commanders.len() <= 2
-            && (self.commanders.is_empty() || self.format == Format::Commander)
             && self.commanders.windows(2).all(|pair| pair[0] != pair[1])
             && self.commanders.iter().all(|id| uuid(id, b'4'))
             && self.printing.as_ref().is_none_or(|id| uuid(id, b'4'))
@@ -168,16 +172,17 @@ impl Cover {
 #[must_use]
 pub fn valid_covers(covers: &[DeckCover]) -> bool {
     let mut ids = BTreeSet::new();
-    let mut versions = BTreeSet::new();
     covers.len() <= MAX_COVERS
         && covers.iter().all(|entry| {
             uuid(&entry.id, b'7')
                 && ids.insert(&entry.id)
-                && entry.fingerprint.len() == 64
-                && entry.fingerprint.bytes().all(lower_hex)
-                && entry.fingerprint.bytes().any(|b| b != b'0')
-                && versions.insert((entry.cover.format, &entry.fingerprint))
                 && entry.cover.valid()
+                && entry.fingerprint.as_ref().is_none_or(|key| {
+                    entry.cover.format.parse::<Format>().is_ok()
+                        && key.len() == 64
+                        && key.bytes().all(lower_hex)
+                        && key.bytes().any(|b| b != b'0')
+                })
         })
 }
 
@@ -195,13 +200,12 @@ impl PlayerDecks {
     /// Accept only a bounded answer about the requested handle.
     #[must_use]
     pub fn valid_for(&self, handle: &str) -> bool {
-        let mut decks = BTreeSet::new();
         profile::parse_handle(handle) == Ok((self.display_name.as_str(), self.tag))
             && self.covers.len() <= MAX_COVERS
-            && self
-                .covers
-                .iter()
-                .all(|entry| entry.cover.valid() && entry.deck.is_none_or(|id| decks.insert(id)))
+            && self.covers.iter().all(|entry| {
+                entry.cover.valid()
+                    && (entry.deck.is_none() || entry.cover.format.parse::<Format>().is_ok())
+            })
     }
 }
 
@@ -251,7 +255,7 @@ impl SeasonFormat {
                     && d.standing.format == self.player.format
                     && d.cover
                         .as_ref()
-                        .is_none_or(|c| c.valid() && c.format == self.player.format)
+                        .is_none_or(|c| c.valid() && c.format == self.player.format.as_str())
             })
     }
 }

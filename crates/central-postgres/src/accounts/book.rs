@@ -94,7 +94,7 @@ impl AccountStore {
     /// Replace the session owner's covers under the profile switch's lock.
     ///
     /// # Errors
-    /// Rejects invalid covers, private profiles, AI sessions and expired
+    /// Rejects invalid covers, private profiles and expired
     /// sessions. A stale revision conflicts. A failed write rolls back.
     pub async fn put_deck_covers(
         &self,
@@ -110,9 +110,11 @@ impl AccountStore {
         let (account, _) = tokens::owner(&tx, session, true).await?;
         let row = tx
             .query_one_raw(statement(
-                "SELECT (clock_timestamp() AT TIME ZONE 'UTC')::date - DATE '1970-01-01' AS today
-             FROM central_identity.accounts a WHERE a.id=$1 AND a.public_profile
-             AND NOT EXISTS (SELECT FROM central_identity.ai_players p WHERE p.account_id=a.id)",
+                &format!(
+                    "SELECT (clock_timestamp() AT TIME ZONE 'UTC')::date - DATE '1970-01-01' AS today
+                     FROM central_identity.accounts a WHERE a.id=$1 AND {}",
+                    profiles::PUBLIC
+                ),
                 vec![account.into()],
             ))
             .await
@@ -174,9 +176,7 @@ const FIELDS: &str =
 fn cover(row: &QueryResult) -> Result<Cover, Error> {
     Ok(Cover {
         name: column(row, "name")?,
-        format: column::<String>(row, "format")?
-            .parse()
-            .map_err(unavailable)?,
+        format: column(row, "format")?,
         colours: u8::try_from(column::<i16>(row, "colours")?).map_err(unavailable)?,
         commanders: [
             column::<Option<String>>(row, "commander")?,

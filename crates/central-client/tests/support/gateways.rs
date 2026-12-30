@@ -331,6 +331,16 @@ pub(crate) fn official(
                 activity: COUNTED,
             })
     );
+    let games = || central_client::ranked::public_played(http, bridge, "Missing#0007", None);
+    assert_eq!(games().unwrap(), None, "ranked verification required");
+    runtime
+        .block_on(operator.execute_unprepared(
+            "UPDATE central_identity.gateway_approvals SET ranked_verified=true
+         WHERE gateway_id IN (SELECT id FROM central_identity.gateways WHERE official)",
+        ))
+        .unwrap();
+    let page = games().unwrap().unwrap();
+    assert!(page.matches.is_empty() && !page.more);
     runtime
         .block_on(
             operator.execute_unprepared("DELETE FROM central_identity.gateways WHERE official"),

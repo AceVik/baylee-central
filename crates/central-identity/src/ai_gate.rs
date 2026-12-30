@@ -58,6 +58,8 @@ impl ForAi {
             | Request::Terms
             | Request::GatewayTerms { .. }
             | Request::TermsStatus
+            | Request::OwnDeckCovers {}
+            | Request::PutDeckCovers { .. }
             | Request::GatewayToken { .. }
             | Request::RankedToken { .. } => Self::Allowed,
             Request::AcceptTerms { subject, .. } => Self::terms(subject),
@@ -120,8 +122,6 @@ impl ForAi {
             | Request::OwnBadges
             | Request::OwnAwards {}
             | Request::OwnGames { .. }
-            | Request::OwnDeckCovers {}
-            | Request::PutDeckCovers { .. }
             | Request::SendRecoveryBackupMail { .. } => Self::Refused,
             Request::CreateObject
             | Request::ReadObject { .. }

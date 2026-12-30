@@ -208,7 +208,11 @@ test("the book separates the current season, shows records and treats deck names
     if (result === "player_games") return send({ page: { games: [], next: null } });
     if (result === "player_decks" || result === "player_seasons") {
       expect(body).toEqual({ operation: result, handle: "Synthetic#0007" });
-      return send(result === "player_decks" ? { covers: [{ cover, deck }] } : { seasons });
+      return send(result === "player_decks" ? { covers: [
+        { cover, deck },
+        { cover: { ...cover, name: "Second copy", last_played: null }, deck },
+        { cover: { ...cover, name: "Unrated", format: "future-2", last_played: null }, deck: null },
+      ] } : { seasons });
     }
     return route.fulfill({ status: 401 });
   });
@@ -221,6 +225,9 @@ test("the book separates the current season, shows records and treats deck names
   const list = page.locator(".book-covers");
   await expect(list).toContainText("WG");
   await expect(list).toContainText("1,712");
+  await expect(list.locator("li")).toHaveCount(3);
+  await expect(list.locator("li").nth(1)).toContainText("1,712");
+  await expect(list.locator("li").last().locator("div")).toHaveText("WG");
   await expect(list.locator("time")).toHaveAttribute("datetime", "2026-12-23");
   await expect(list.locator("img, a")).toHaveCount(0);
   expect(await narrow(page)).toBe(0);
