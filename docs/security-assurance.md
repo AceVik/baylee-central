@@ -10400,3 +10400,69 @@ is gone after the sweep and with the account. A code approved before a sign-out 
 nothing after it. The words that the website alone has are refused as before.
 
 These passes are by the implementing agent and are not an independent audit.
+
+## Signing in with a device's own key, 30 December 2026
+
+Migration 000087, `central_api::device`, three requests of the native listener and three of
+the account's own ([the contract](device-sign-in.md), which says for each step who can reach
+it and what each check stops), the module `device` of the client library and a section on the
+website's page of sign-ins. The owner decided in December 2026 that a finger or a face may
+release a secret of the device's which signs in, and that it never stands for the password
+where the password is asked for.
+
+**Pass 1, what changed.** Trust boundaries: the device (its system decides about the finger,
+and Central believes nothing about it but the signature), the native listener, the website's
+listener for the list, and the database. Invariants:
+
+1. A device's session has proven no password. `accounts/proof.rs` is the one place that says
+   when one was; the row's `proven_at` is 1970 and a constraint keeps it there.
+2. A device is added by the password alone, in the last ten minutes, never by a device.
+3. What ends the password's worth ends the device's: a trigger removes it, and every use
+   compares the credential's revision and the epoch again.
+4. A nonce signs in once. It is spent by the attempt that names it, whatever comes of it.
+5. A stranger learns nothing from a refusal, neither from its words nor from the count of
+   failures.
+6. Central's half opens nothing alone, and is given only with a session.
+7. The one native session stays one.
+
+Safe Rust only and no new cryptography: Ed25519 and the sealing are the ones the service
+already has. `ed25519-dalek`, which it had, signs in the client library's tests, too. SQL is
+parameterised. Locks come in the one order (account, its sessions, its devices). Keys,
+halves and nonces are types or bytes that no message prints; the half is wiped when dropped.
+
+**Pass 2, the attacker's view.** The finished tree read and tried as an attacker:
+
+- *A statement that goes round the one function.* Some twenty lines in twelve files asked
+  `COALESCE(proven_at, created_at)` by themselves. All of them now take the text from
+  `proof.rs`, and a test reads the sources for the columns' names and fails for a new one.
+  The test is tried itself on a statement that would be one. A statement that escaped it
+  would still find 1970, and so would a release from before this one.
+- *A path that makes the session young.* Renewal does not touch the proof. A pairing, a page
+  sign-in and a play session are begun by the website's session alone, and a device's can
+  never be of that kind.
+- *A device removed while it signs in.* The key is read, the signature checked, and the
+  device asked for again under the account's lock, where the session is made. Tried at once,
+  many times: no session is left without its device.
+- *Learning which ids exist.* A challenge is answered for every id and looks at nothing. The
+  fifth failure closes made-up ids like real ones. The words are compared byte for byte.
+- *A key anybody can sign for.* Points of small order and other encodings of a point are
+  refused when a device is added, and the check is strict besides.
+- *A row changed in the database.* The half is sealed with the account, the epoch and the
+  public key, so another account's half, or a half under another key, does not open. The
+  runtime role cannot change a key.
+- *A device that keeps its account's vault after a new one.* The epoch is compared, and the
+  client's record opens for one epoch alone.
+- *Shutting a device out.* Whoever knows its id can spend its failures for an hour. The
+  password still signs in, and the id is shown to the account alone. Taken as it is.
+
+**Pass 3, what was tested.** Against PostgreSQL: a device added, refused and signed in; the
+sixth refused; every step-up by a table, each beside a password's session that passes; the
+constraints against rows written past the code; the twelve hours; every end (removal, all of
+them, a new password, both resets, a new vault, the deletion, an administrator's order); an AI
+player's account; eight sign-ins at once and removals beside them; the sweep. Over the real
+listeners: the refusals' bytes, the replayed nonce, five failures, what the session is refused,
+the website's list, and that an answer decodes for a client from before. The client library's
+own words against the vectors of the client's crate. Not tried here: a real finger, the
+client's screens, and a restore with the table left out.
+
+These passes are by the implementing agent and are not an independent audit.

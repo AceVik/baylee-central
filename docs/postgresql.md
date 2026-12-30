@@ -845,3 +845,48 @@ database.
   `ALTER TABLE central_identity.ranked_witnesses DROP COLUMN voted_at;` and
   `DELETE FROM public.seaql_migrations WHERE version =
   'm20261229_000086_ranked_alone';`. The record of the stretches and of the stops goes with it.
+
+## Devices that sign in with a key of their own (migration 000087)
+
+`m20261230_000087_device_sign_in` ([the contract](device-sign-in.md)) adds one table and one
+column:
+
+- `sign_in_devices`: the account, the credential revision and the epoch the device was added
+  at, its public key, Central's sealed half (73 bytes), the label, the platform, when it was
+  added and when it last signed in. An account has a public key once. The rows go with the
+  account.
+- `sessions.device`: the device that made the session, of the same account by its foreign key,
+  or none. The session goes with the device.
+- `session_device_unproven`: a session with a device is of the kind `native`, no AI runner's,
+  and its `proven_at` is the first second of 1970. A statement that asks for a recent password
+  then finds none, whichever way it asks.
+- `session_lifetime` counts such a session's twelve hours from its creation. For every other
+  session it says what it said before.
+- The trigger `account_credential_ends_sign_in_devices` removes an account's devices when its
+  credential, its credential revision or its epoch changes, in the order every statement
+  takes its locks: the account, its sessions, the devices.
+
+The runtime holds `SELECT`, `INSERT` and `DELETE` on the table and `UPDATE (last_used_at)`
+(`ops/grants.sql`, checked at startup). No right on an older table changes. The daily sweep
+(`--sweep-stdin`) deletes the devices that sign in no more, unused for 90 days or older than
+the account's password.
+
+- **On live data:** an empty table and an empty column. The check of `sessions` is replaced and
+  one is added, which reads that table under a short exclusive lock, under the migration
+  runner's lock timeout.
+- **Earlier binaries** start and serve over it, with the old grants or the new ones. A device's
+  session is to them one whose password is old: they refuse what asks for it, and do not renew
+  it. Their password changes and resets remove devices, since the trigger is the database's.
+  Their own migration run refuses a history that names 000087.
+- **A backup** must leave the table's rows out, as it leaves out `sessions`: a restore would
+  bring back a device that was removed since
+  ([operations](operations.md#a-devices-key)).
+- **The way back, entirely,** with the previous binary in place:
+  `DROP TRIGGER account_credential_ends_sign_in_devices ON central_identity.accounts;`,
+  `DROP FUNCTION central_identity.end_account_devices();`,
+  `DELETE FROM central_identity.sessions WHERE device IS NOT NULL;`,
+  `ALTER TABLE central_identity.sessions DROP COLUMN device CASCADE;`,
+  `DROP TABLE central_identity.sign_in_devices;` and
+  `DELETE FROM public.seaql_migrations WHERE version =
+  'm20261230_000087_device_sign_in';`. Dropping the column drops
+  `session_lifetime` with it: make it again as 000084 has it.

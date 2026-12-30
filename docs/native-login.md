@@ -14,6 +14,8 @@ objects use central-crypto. The protocol/endpoint rules are reusable in
 central-api. Central sessions never go to a game gateway. A native session's bearer is a signed
 Central token, which only Central reads; admission uses a separate token for one gateway, an
 hour long, which that gateway checks by itself ([gateway registry](gateway-registry.md#session-tokens)).
+A device can sign in [with a key of its own](device-sign-in.md) instead of the password, once
+a session of the last ten minutes let it.
 [Baylee's own page](page-sign-in.md) signs in without any of this: the password stays on the
 website, and the page gets a session of a kind of its own.
 Every native request names its protocol, and a build too old to be served is told so at its first
