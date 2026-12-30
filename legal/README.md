@@ -1,8 +1,26 @@
 # Legal texts of Baylee Central
 
-**Status: the terms are at version 2026-12-10, the privacy policy at
-2026-12-24** (what a public profile shows of ranked games and of Advent,
-replays and language models, directly below).
+**Published versions** are 2026-12-10 for the terms and 2026-12-24 for the
+privacy notice.
+
+**Privacy notice for 0.6.0, draft updated 2026-12-31.** The proposed version
+is 2026-12-31. The owner must read the German wording before publication.
+Keep both version headers at `draft` until review. The eleven website texts
+are served independently of that marker. Hold the website build too.
+The nine languages besides German and English still need speaker review.
+The terms stay unchanged. A new notice is shown without asking for acceptance.
+
+The draft covers [ranked administration](../docs/administration.md#who-sits-in-a-ranked-game)
+and signed orders, [browser play](../docs/accounts/page-sign-in.md),
+[device sign-in](../docs/accounts/device-sign-in.md), [zone help](../docs/website/assistant.md#help-with-a-zones-cards),
+[Telegram](../docs/operations/telegram.md), [seasons and covers](../docs/accounts/browser.md#seasons-and-deck-covers)
+and spectator replays. Confirm the per-deck control and spectator playback
+in the release client. Use the gateway's actual recording cutoff for
+`[DATUM]` and `[DATE]` in both texts and all eleven locales. Include the
+time and zone if the cutoff falls during the day. Check the deployment
+settings and retention jobs, then publish the reviewed texts and website
+together. Update the version and cutoff checks in the website tests in
+that commit.
 
 **Version 2026-12-24 of the privacy policy: what a public profile shows of
 ranked games and of Advent, replays and language models (approved by the owner
