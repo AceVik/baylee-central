@@ -85,8 +85,8 @@ impl MasterKey {
         Ok(Self(key))
     }
 
-    /// The key's bytes, for this crate's own seals only (a pairing); never
-    /// public.
+    /// The key's bytes, for this crate's own seals (a pairing) and a device's
+    /// record (`device.rs`) only; never public.
     pub(crate) fn expose(&self) -> &[u8; 32] {
         &self.0
     }
