@@ -436,10 +436,10 @@ session that asked, and are good for that change and once. A session is given
 20 in a minute, and 256 wait at once. The role is read when the permit is
 asked for and again by the change.
 
-Which change needs a password sign-in less than 30 minutes old is
-[below](#what-asks-for-the-password-again); its `permit` is answered `prove_again` where that is
-missing, and nothing was done. A client's session is not made
-young again: the person signs in anew, which ends the session before.
+Every administrator read, permit and change needs a password proven in this session.
+The [changes below](#what-asks-for-the-password-again) need it within 30 minutes.
+On `prove_again` nothing was done. The [client](device-sign-in.md) can prove the
+password, replace its bearer and ask again.
 
 **Versions.** The client gets the answer as plain JSON and reads the fields it
 knows; a new field breaks none that is out. A new question is a new variant. A
@@ -463,7 +463,7 @@ A Central from before them reads none of these words and answers `Rejected`.
 
 A password sign-in less than 30 minutes old is asked for by what starts something, stays
 until somebody changes it back, ends games, or is done to another administrator. What only
-stops something, or passes by itself, asks for the right alone. One function decides
+stops something, or passes by itself, accepts a password proof of any age. One function decides
 for each kind of request, and the table says the same; on the website it is
 `AdminRequest::fresh`.
 

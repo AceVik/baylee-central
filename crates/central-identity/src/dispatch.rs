@@ -7,6 +7,7 @@ use super::{
 };
 use central_api::admin::countries::{Country, CountryEvent};
 use central_api::{
+    advent::{AssetScope::Equipped, Request as Advent},
     chat::{ChatRequest, ChatResponse},
     groups::{Change as GroupChange, GroupRequest, GroupResponse},
     social::{ContactAction, SocialRequest, SocialResponse},
@@ -14,7 +15,86 @@ use central_api::{
 use central_postgres::Session;
 use std::{collections::BTreeSet, time::Instant};
 
+enum Privilege {
+    Administration,
+    Gateway,
+    Watch([u8; 16]),
+}
+
+/// One check before any administrator handler, cached answer or permit, on
+/// both listeners. The store checks again in the transaction that acts.
+fn privilege(request: &Request) -> Option<Privilege> {
+    match request {
+        Request::Admin { .. } | Request::AdminClient { .. } => Some(Privilege::Administration),
+        Request::RegisterGateway { .. }
+        | Request::SetGatewayAdmins { .. }
+        | Request::GatewayToken {
+            purpose: central_api::wire::GatewayPurpose::Admin,
+            ..
+        }
+        | Request::GatewayActToken { .. }
+        | Request::GatewayOrderToken { .. } => Some(Privilege::Gateway),
+        Request::Advent {
+            request:
+                Advent::TableLooks { match_id }
+                | Advent::Asset {
+                    scope: Equipped { match_id, .. },
+                    ..
+                }
+                | Advent::AssetVariant {
+                    scope: Equipped { match_id, .. },
+                    ..
+                }
+                | Advent::Variants {
+                    scope: Equipped { match_id, .. },
+                },
+        } => Some(Privilege::Watch(*match_id)),
+        _ => None,
+    }
+}
+
 impl IdentityService {
+    async fn session_requirements(
+        &self,
+        request: &Request,
+        bearer: Option<&Token>,
+        surface: Surface,
+        needs_terms: bool,
+        refuse_ai: bool,
+    ) -> Result<Option<Response>, Error> {
+        let Some(right) = privilege(request) else {
+            if needs_terms {
+                self.require_terms(bearer, surface, refuse_ai).await?;
+            }
+            return Ok(None);
+        };
+        let session = surface.session(bearer)?;
+        if self.require_terms_of(session, refuse_ai).await?.by_password {
+            return Ok(None);
+        }
+        match right {
+            Privilege::Administration => {
+                // The client probes for the role. Never prompt an ordinary player.
+                if !self.store.admin_prompt(session, None).await? {
+                    return Err(Error::Rejected);
+                }
+                if matches!(request, Request::AdminClient { .. }) {
+                    return central_api::admin::client::Answer::ProveAgain {}
+                        .response()
+                        .map(Some);
+                }
+            }
+            Privilege::Watch(game) => {
+                // The same requests show the seated players their own table.
+                if !self.store.admin_prompt(session, Some(game)).await? {
+                    return Ok(None);
+                }
+            }
+            Privilege::Gateway => {}
+        }
+        Ok(Some(Response::ProveAgain {}))
+    }
+
     /// `place` is where the request came from, for the starts that test a
     /// guessed password (`guesses.rs`); nothing else reads it.
     pub(super) async fn dispatch(
@@ -113,14 +193,23 @@ impl IdentityService {
         }
         // A choice's budget is spent before the terms are read for it.
         self.presence_budget(&request, bearer)?;
-        if needs_terms {
-            self.require_terms(bearer, surface, for_ai != ForAi::Allowed)
-                .await?;
-        }
         // The approval ended the website's session with it.
         let signs_out = matches!(request, Request::PageApprove { sign_out: true, .. });
+        let response = match self
+            .session_requirements(
+                &request,
+                bearer,
+                surface,
+                needs_terms,
+                for_ai != ForAi::Allowed,
+            )
+            .await?
+        {
+            Some(prompt) => prompt,
+            None => self.respond(request, bearer, surface, seen, place).await?,
+        };
         Ok(BrowserReply {
-            response: self.respond(request, bearer, surface, seen, place).await?,
+            response,
             session: None,
             refresh: None,
             clear_cookies: signs_out,
@@ -904,9 +993,26 @@ impl IdentityService {
 
 #[cfg(test)]
 mod tests {
-    use super::native_refuses;
+    use super::{Privilege, Request, native_refuses, privilege};
     use central_api::picture::{MAX_PICTURE_TAGS, PictureReason};
     use central_api::social::SocialRequest;
+
+    #[test]
+    fn both_administration_listeners_use_the_password_check() {
+        for request in [
+            Request::Admin {
+                request: central_api::admin::AdminRequest::Overview,
+            },
+            Request::AdminClient {
+                request: central_api::admin::client::Ask::Overview {},
+            },
+        ] {
+            assert!(matches!(
+                privilege(&request),
+                Some(Privilege::Administration)
+            ));
+        }
+    }
 
     #[test]
     fn the_native_listener_reads_picture_keys_and_files_no_report() {

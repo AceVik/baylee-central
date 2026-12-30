@@ -6,7 +6,7 @@
 use super::ranked::replication::KEEPS_PLACE;
 use super::{
     AccountStore, Error, NOT_DISABLED, Session, Token, any_origin, number, origins,
-    proof::{PLAY_END, fresh},
+    proof::{BY_PASSWORD, PLAY_END, fresh},
     ranked::elsewhere,
     statement,
 };
@@ -384,7 +384,8 @@ async fn issuing_session(
          FROM central_identity.sessions s JOIN central_identity.accounts a
            ON a.id=s.account_id AND a.credential_revision=s.credential_revision
          WHERE s.digest=$1 AND s.kind=$2 AND s.expires_at>pg_catalog.clock_timestamp() AND a.restored
-         FOR UPDATE OF s", fresh(30)),vec![session.digest().to_vec().into(),session.kind().into()]
+         AND (NOT $3 OR {BY_PASSWORD})
+         FOR UPDATE OF s", fresh(30)),vec![session.digest().to_vec().into(),session.kind().into(),(purpose == GatewayPurpose::Admin).into()]
     )).await.map_err(|_|Error::Unavailable)?.ok_or(Error::Rejected)
 }
 

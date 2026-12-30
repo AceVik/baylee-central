@@ -135,6 +135,21 @@ pub fn login(
     identity: Identity,
     password: String,
 ) -> Result<Session, Error> {
+    let mut session = password_session(transport, identity, password, None)?;
+    if let Err(error) = session.refresh(transport) {
+        let _ = session.logout(transport);
+        return Err(error);
+    }
+    Ok(session)
+}
+
+/// A first sign-in or a new proof for the live session presented at the finish.
+fn password_session(
+    transport: &impl Transport,
+    identity: Identity,
+    password: String,
+    previous: Option<&Session>,
+) -> Result<Session, Error> {
     let context = context(transport.endpoint(), identity)?;
     let (login, message) = Login::start(password, context).map_err(|_| Error::Rejected)?;
     let Response::LoginChallenge { attempt, message } =
@@ -152,7 +167,7 @@ pub fn login(
             attempt,
             message: result.finalization,
         },
-        None,
+        previous.map(|session| (&session.token).into()),
     )?
     else {
         return Err(Error::Rejected);
@@ -162,10 +177,17 @@ pub fn login(
             return Err(Error::Rejected);
         }
         let wrapped = WrappedMasterKey::from_bytes(&wrapped_master).map_err(|_| Error::Rejected)?;
-        result
+        let master = result
             .wrapping_key
             .unwrap(&wrapped)
-            .map_err(|_| Error::Rejected)
+            .map_err(|_| Error::Rejected)?;
+        if let Some(session) = previous {
+            let check = |key: &MasterKey| key.key_check(context).map_err(|_| Error::Rejected);
+            if check(&master)?.as_bytes() != check(session.master()?)?.as_bytes() {
+                return Err(Error::Rejected);
+            }
+        }
+        Ok(master)
     })();
     let master = match master {
         Ok(master) => master,
@@ -174,12 +196,12 @@ pub fn login(
             return Err(error);
         }
     };
-    let mut session = Session::new(transport.endpoint().clone(), identity, token, master);
-    if let Err(error) = session.refresh(transport) {
-        let _ = session.logout(transport);
-        return Err(error);
-    }
-    Ok(session)
+    Ok(Session::new(
+        transport.endpoint().clone(),
+        identity,
+        token,
+        master,
+    ))
 }
 
 /// Enroll only with a bridge-authorized capability and a fully prepared initial document.

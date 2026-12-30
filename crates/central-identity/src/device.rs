@@ -191,11 +191,22 @@ impl IdentityService {
             })
             .await?;
         Ok(match added {
-            Enrolment::Added(device, identity) => Response::DeviceEnrolled {
+            Enrolment::Added {
                 device,
                 identity,
-                half: half.as_bytes().to_vec(),
-            },
+                when,
+                told,
+            } => {
+                self.mails
+                    .notice(told, identity.account, |to, account, lang| {
+                        central_mail::Mail::device_added(to, account, lang, label, when)
+                    });
+                Response::DeviceEnrolled {
+                    device,
+                    identity,
+                    half: half.as_bytes().to_vec(),
+                }
+            }
             Enrolment::ProveAgain => Response::ProveAgain {},
         })
     }

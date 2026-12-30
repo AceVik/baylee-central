@@ -20,6 +20,8 @@ use central_crypto::device::DeviceHalf;
 use ring::signature::{Ed25519KeyPair, KeyPair};
 use zeroize::Zeroizing;
 
+mod rights;
+
 /// A device, with its secret released: the signing key and a record that opens with
 /// Central's half alone.
 struct Device {
@@ -140,6 +142,7 @@ pub(super) fn run(f: &Fixture<'_>) {
     a_device_signs_in(f);
     every_refusal_is_the_same(f);
     five_failures_an_hour(f);
+    rights::run(f);
     what_the_key_never_opens(f);
     the_address_is_read_and_not_changed(f);
     the_website_sees_and_removes(f);
@@ -329,7 +332,15 @@ fn what_the_key_never_opens(f: &Fixture<'_>) {
     let device = added(f.http, &person.native, "One");
     person.native.export(f.http).unwrap();
     assert!(person.native.account_summary(f.http).unwrap().signed_in_at > 0);
-    let (session, _) = sign_in(f.http, device.id, &device).unwrap();
+    let (mut session, _) = sign_in(f.http, device.id, &device).unwrap();
+    session.confirm_restored(f.http).unwrap();
+    // The client probes for the role. A player has nothing to prove.
+    assert_eq!(
+        session
+            .administration(f.http, central_api::admin::client::Ask::Overview {})
+            .err(),
+        Some(Error::Rejected)
+    );
     assert_eq!(refused(session.export(f.http)), Error::Rejected);
     assert_eq!(
         session.account_summary(f.http).unwrap().signed_in_at,

@@ -2,7 +2,7 @@
 # (docs/device-sign-in.md).
 
 devices-title = Devices that sign in without a password
-devices-lead = On these devices your fingerprint or your face is enough. It stays on the device. Remove a device you no longer have or use.
+devices-lead = Sign in the same way you unlock each device. Remove any device you no longer have or use.
 devices-none = No device signs in this way.
 devices-system = System
 devices-added = Added

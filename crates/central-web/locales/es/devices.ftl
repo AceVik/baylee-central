@@ -2,7 +2,7 @@
 # (docs/device-sign-in.md).
 
 devices-title = Dispositivos que inician sesión sin contraseña
-devices-lead = En estos dispositivos basta tu huella o tu cara. Ambas se quedan en el dispositivo. Quita un dispositivo que ya no tengas o no uses.
+devices-lead = Para iniciar sesión, desbloquea el dispositivo como lo haces habitualmente. Quita los dispositivos que ya no tengas o no uses.
 devices-none = Ningún dispositivo inicia sesión así.
 devices-system = Sistema
 devices-added = Añadido

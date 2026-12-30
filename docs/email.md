@@ -8,10 +8,9 @@ and a reset code by mail".*
 An account may have one e-mail address. No account needs one: a sign-in
 name and a password are enough, and nothing else in the protocol knows an
 address. The address has two uses. Central mails a **reset code** to it when
-the person asks for one, and it mails **notices** to it: when it is
-replaced or removed, and since 12.11.2026 when the account's login changed
-(a reset was finished, the password was changed, an administrator made a
-reset code; [below](#notices-that-the-login-changed)). It is not a sign-in
+the person asks for one. It sends **notices** when the address is replaced
+or removed and when [the login changes](#notices-that-the-login-changed),
+including when a device is added. The address is not a sign-in
 name, it is not shown to anyone else, and it decrypts nothing: a reset
 restores the login only, as an administrator's does
 ([account reset](account-reset.md)).
@@ -185,6 +184,7 @@ Crate `central-mail`. Each mail has a plain text part and an HTML part:
   password, saying whether the data was kept or a new vault began;
 - a notice to it that the password was changed;
 - a notice to it that an administrator made a reset code;
+- a notice to it that a [device](device-sign-in.md) can sign in without the password
 - a recovery-code backup mail sent on user request during sign-up or recovery code creation, carrying a client-generated (and optionally AES-256 encrypted) ZIP attachment (`baylee-recovery-code.zip`).
 
 ### Mailer attachment contract (`baylee-mailer` `/v1/send`)
@@ -210,7 +210,7 @@ sheet, no script and nothing loaded from elsewhere. The links go to the
 configured site and nowhere else: a button to the site's reset page (the
 reset mail, and the notices of a reset and of a changed password) or to the
 account's security page (the confirmation mail, and the notices of a
-replaced or removed address and of an administrator's code), and in every
+replaced or removed address, an administrator's code and a new device), and in every
 mail's footer the site's start page (`{site}/{lang}/`). A code is printed,
 and the two code mails' buttons carry it in their link's fragment, and only
 there: never in a path or a query, never in any other link; no notice
@@ -374,17 +374,18 @@ language the address was confirmed in.
 
 ## Notices that the login changed
 
-Three changes to an account's login are told to its **confirmed** address,
+Four changes to an account's login are told to its **confirmed** address,
 if it has one and this Central has a mailer:
 
 | Change | When | The notice says |
 | --- | --- | --- |
+| A device was added | `DeviceEnroll` succeeded | the name and UTC time, how to remove the device and when to change the password |
 | A reset was finished | `ResetFinish` succeeded, for `keep` and for `new` | a reset code set a new password; the data was kept, or the account starts with an empty vault and the data from before cannot be opened; every session was ended. If this was not you: ask an administrator for a reset code; with `keep`, a recovery code the account has still opens the data, with `new`, an earlier recovery code opens nothing |
 | The password was changed | `ChangePasswordFinish` succeeded | every other session was signed out. If this was not you: someone knows the password; set a new one with a reset code from the reset page or from an administrator |
 | An administrator made a reset code | `AdminRequest::ResetLogin` succeeded | a code exists and works once for 24 hours, and the password works until it is used. If you did not ask for it: sign in and change the password on the security page, which ends the code (`account-reset.md`, "As built"), then tell an administrator |
 
 - **The address is read in the change's transaction.** `finish_reset`,
-  `change_password` and `issue_reset` read the confirmed address and its
+  `change_password`, `issue_reset` and `enrol_device` read the confirmed address and its
   language after they hold the account's row, which every write of the
   address locks first, and return it with their answer, as `email_confirm`
   and `email_remove` return the address that lost its place (`Told`). It
@@ -393,7 +394,7 @@ if it has one and this Central has a mailer:
   login are as they were; the read is one more `SELECT` in the same
   transaction.
 - **After the commit only.** The identity service queues the notice once
-  the store answered with a commit (`Mails::committed`), in the code that
+  the store answered with a commit (`Mails::notice`), in the code that
   returns the answer, with nothing to await in between. A refused change
   (a wrong password, a spent or wrong code, a refused administrator) tells
   nobody. Without a mailer nothing is queued.

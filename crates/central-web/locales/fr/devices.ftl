@@ -2,7 +2,7 @@
 # (docs/device-sign-in.md).
 
 devices-title = Appareils qui se connectent sans mot de passe
-devices-lead = Sur ces appareils, votre empreinte ou votre visage suffit. Ils restent sur l'appareil. Retirez un appareil que vous n'avez plus ou n'utilisez plus.
+devices-lead = Pour vous connecter, déverrouillez chaque appareil comme d’habitude. Retirez les appareils que vous n’avez plus ou que vous n’utilisez plus.
 devices-none = Aucun appareil ne se connecte ainsi.
 devices-system = Système
 devices-added = Ajouté

@@ -1,9 +1,9 @@
 # Signing in with a device's own key
 
 A person who has signed in to the game client with the password can let that device sign
-in by itself from then on: its system checks a finger or a face, releases a secret that
-never leaves the device, and the client signs Central's question with a key made from it.
-Central learns neither the secret nor anything of the finger or the face.
+in again the way they unlock it. The system releases a secret that never leaves the device,
+and the client signs Central's question with a key made from it. Central learns neither
+the secret nor whether the system checked a finger, a face or a code.
 
 - **a device**: one installation of the client on one machine, for one account. Its *id*
   is Central's (UUIDv7).
@@ -23,19 +23,18 @@ Central learns neither the secret nor anything of the finger or the face.
 | 1. `DeviceEnroll`: public key, label, platform | A `native` session of a person's account | Its password was proven in the last ten minutes, by a password and not by a device; the terms are accepted; at most five devices; a canonical Ed25519 point that is not of small order | A stolen or old session adds nothing. A device adds no other device. A key anybody can sign for is none |
 | 1a. Central answers the device's id and its half | The same session | Nothing more | The half alone opens nothing: it is one of two |
 | 2. `DeviceChallenge` | Anyone who can reach the native listener | Only the budget of requests without a session. Every id gets a nonce; nothing is looked up | Asking says nothing of which ids exist |
-| 3. The system asks for the finger, the client signs | Whoever the device's system lets in | The system's own check and its own rules for too many tries | Somebody else at the device. Central is told nothing of it, and does not claim to know it |
+| 3. The system asks the person to unlock the device, the client signs | Whoever the device's system lets in | The system's own check and its own rules for too many tries | Somebody else at the device. Central is told nothing of it, and does not claim to know it |
 | 4. `DeviceLogin`: id, nonce, signature | Whoever can sign with the device's key | The nonce was given for this id less than 60 seconds ago and is spent by the first attempt that names it; the signature is exact over [the message](#what-the-device-signs); the device is still there, at the account's credential revision and epoch, used in the last 90 days | A recorded, altered, late or second answer; one made for another Central, account or device; a device that was removed or is older than the password |
 | 5. Central answers the session, the account and the half | The same | The device is asked for again under the account's lock | A device removed between 4 and 5 |
 | 6. The client opens its record | Whoever has the secret and the half | The record is bound to origin, account, epoch, name and device; one that does not open ends the session | A record put in another's place |
-| 7. Requests of the session | Whoever has its bearer | What every native session is asked, and [what asks for the password](#what-still-asks-for-the-password) refuses it | A finger that ends an account or opens a new way into it |
+| 7. Requests of the session | Whoever has its bearer | What every native session is asked, and [what asks for the password](#what-still-asks-for-the-password) refuses it | A device key that ends an account or opens a new way into it |
 
 **What is not stopped:**
 
 - Whoever can use the unlocked device *and* pass its system's check is signed in. That is
   what was turned on. They cannot change the password, delete the account, or add a device.
-- Whoever has a live native session of the last ten minutes can add a device, as they
-  could read the master key out of the same client's memory. The list on the website
-  shows it, and a new password removes it.
+- Whoever holds a live native session whose password was proven in the last ten minutes
+  can add a device. The website lists it, and changing the password removes it.
 - Whoever knows a device's id can spend its five failures an hour and keep it out for that
   long; the password still signs in. Only the account's own list and the device itself have
   the id.
@@ -77,7 +76,7 @@ and `DeviceLogin` spend the same budget as a password sign-in's messages.
 It is the account's one native session: it takes the place of the one before, whose `sid`s
 are revoked, exactly as a password sign-in does, and a password sign-in takes its place
 again. It lasts 30 minutes, renewed while it is used, for at most **12 hours from the
-sign-in**. The client then asks for the finger again.
+sign-in**. The client then asks for the device to be unlocked again.
 
 The row names its device. When the device goes, the session goes with it (a foreign key),
 and its `sid`s are revoked by the triggers every session has. A device is no session: one
@@ -99,6 +98,8 @@ those columns elsewhere, and for a use of `proof::fresh` this table does not cou
 | The key check of an account that has none | 2 minutes | `pairing.rs` | `401` |
 | The e-mail address: to set it | 5 minutes | `email.rs` | `401` |
 | The e-mail address: a new code, the code, to withdraw or remove it | any age, in a session of the password's | `email.rs`, `proof::BY_PASSWORD` | `401`, and it reads the address |
+| Every administrator view, permit and change at Central, including watching a game | any age | `dispatch.rs`, `admin.rs` | told to prove it again |
+| Registering a gateway, naming its administrators and asking for administrator, act or order tokens | any age | `dispatch.rs`, `gateways.rs`, `streams.rs` | `ProveAgain` |
 | An order at a gateway that changes what runs there or ends games | 30 minutes | `streams.rs` | `ProveAgain` |
 | An administrator's change at Central, from the client, of those that [ask for it](administration.md#what-asks-for-the-password-again) | 30 minutes | `admin.rs` | told to prove it again |
 | A gateway token, and the deletion of one's gateway | 30 minutes | `tokens.rs` | refused: the website's alone |
@@ -107,12 +108,11 @@ those columns elsewhere, and for a use of `proof::fresh` this table does not cou
 | The profile details' export | 30 minutes | `profiles.rs` | refused: the website's alone |
 | The sign-in of Baylee's own page | 10 minutes | `page.rs` | refused: the website's alone |
 
-What asks for a right and for no recent password, a device's session may do like any session
-that is hours old. For an administrator that is reading what the client shows them, the
-changes and the orders at gateways that ask for the right alone, and ending or following a
-running game. For the owner of a gateway it is registering one and naming its
-administrators (`RegisterGateway`, `SetGatewayAdmins`): who was named stays so when the
-device is removed.
+An administrator signs in with a device as a player. On `ProveAgain` the client calls
+`Session::prove_password` and retries, asking for any permit or gateway token anew.
+The same client session keeps its document and revision. Central checks the old bearer
+at `LoginFinish` and replaces it, so a copy gains no rights. The shorter time limits
+in the table still apply.
 
 A changed password and the account's deletion are not in the table because they are not a
 matter of time: both are made with the password itself. A device's session can never be the
@@ -149,8 +149,14 @@ public key), the label its holder gave, the platform (`android`, `macos`, `windo
 `other`), when it was added and when it last signed in. The runtime role may insert,
 delete and set `last_used_at`; it can change neither a key nor whose the device is.
 
-The label is the holder's text and shown to nobody else. No address is kept with a device
-and no attempt is logged. The account's export file has the list under `sign_in_devices`:
+After a device is added, Central queues a notice to the account's confirmed address, if
+any, in its language. It gives the device's name (up to 64 bytes, escaped in HTML), the
+time in UTC and a link to account security. It explains how to remove the device and
+asks the reader to change the password if somebody else added it. The usual [mail
+limits](email.md) apply. Adding the device never waits for delivery or depends on it.
+
+No address is kept with a device and no attempt is logged. The account's export file
+has the list under `sign_in_devices`:
 the website puts it there, since released clients decode Central's own answer strictly.
 
 **The privacy notice has to name all this before a client offers it**; its words are the

@@ -865,7 +865,12 @@ impl IdentityService {
                     .await?;
                 (issued, Some(refresh))
             }
-            Surface::Native => (self.store.issue_session(&credential, &token).await?, None),
+            Surface::Native => (
+                self.store
+                    .issue_native_session(&credential, &token, previous)
+                    .await?,
+                None,
+            ),
             Surface::Page => return Err(Error::Rejected),
         };
         // Only now is the place the account's own: an attempt begun before

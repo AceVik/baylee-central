@@ -2,7 +2,7 @@
 # (docs/device-sign-in.md).
 
 devices-title = 无需密码登录的设备
-devices-lead = 在这些设备上，只需你的指纹或面容即可登录。它们不会离开设备。请移除你不再拥有或不再使用的设备。
+devices-lead = 登录时，像平常一样解锁设备即可。请移除你不再拥有或不再使用的设备。
 devices-none = 没有设备以这种方式登录。
 devices-system = 系统
 devices-added = 添加于

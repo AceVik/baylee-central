@@ -5,6 +5,7 @@
 # into the plain text as they are and into the HTML escaped.
 
 brand = Baylee
+
 code-label = Your code
 code-secret = Do not pass this code on. Nobody at Baylee asks for it.
 footer = Baylee never asks for your password by e-mail. You get this mail because this address was named for a Baylee account.
@@ -68,6 +69,14 @@ issued-title = An administrator made a reset code
 issued-body = A Baylee administrator made a reset code for the Baylee account of this address. With it, a new password can be set for the account.
 issued-valid = The code works once, for { $hours } hours. Until it is used, your password works as it did.
 issued-not-you = If you did not ask for it, sign in and change your password on the security page: that ends the code. Then tell an administrator.
+
+# A device can sign in without the password.
+device-subject = A new device can sign in to your Baylee account
+device-title = Device added
+device-body = This device can now sign in without your Baylee password.
+device-name = Device name: { $name }
+device-when = Added on { $when }
+device-not-you = If you didn’t add this device, open your account’s security page, select Remove next to its name and change your password right away.
 
 # Recovery code backup ZIP attachment. `name` is the account's public handle or sign-in name.
 recovery-backup-subject = Your Baylee recovery code backup

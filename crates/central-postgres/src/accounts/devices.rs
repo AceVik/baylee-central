@@ -41,8 +41,17 @@ fn get<T: sea_orm::TryGetable>(row: &QueryResult, column: &str) -> Result<T, Err
 
 /// What came of adding a device.
 pub enum Enrolment {
-    /// It may sign in from now on; its id, and whose it is.
-    Added([u8; 16], Identity),
+    /// It may sign in from now on.
+    Added {
+        /// The device's id.
+        device: [u8; 16],
+        /// Whose device it is.
+        identity: Identity,
+        /// When the device was added, in UTC, for the notice.
+        when: String,
+        /// The confirmed address at the time of the addition.
+        told: Option<super::email::Told>,
+    },
     /// The session's password was proven too long ago, or never.
     ProveAgain,
 }
@@ -138,7 +147,8 @@ impl AccountStore {
                  SELECT $1, $2, $3, $4, $5, $6, $7
                  WHERE (SELECT count(*) FROM central_identity.sign_in_devices
                      WHERE account_id = $1) < $8
-                 RETURNING id",
+                 RETURNING id, to_char(created_at AT TIME ZONE 'UTC',
+                     'YYYY-MM-DD HH24:MI:SS \"UTC\"') AS added_at",
                 vec![
                     account.into(),
                     number(identity.epoch)?.into(),
@@ -154,8 +164,15 @@ impl AccountStore {
             .map_err(unavailable)?
             .ok_or(Error::Conflict)?;
         let device = *get::<Uuid>(&added, "id")?.as_bytes();
+        let when = get(&added, "added_at")?;
+        let told = super::email::confirmed(&tx, account).await?;
         tx.commit().await.map_err(unavailable)?;
-        Ok(Enrolment::Added(device, identity))
+        Ok(Enrolment::Added {
+            device,
+            identity,
+            when,
+            told,
+        })
     }
 
     /// The key `device` would sign in with, or none for one that may not.

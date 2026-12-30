@@ -4,7 +4,7 @@
 //! gateway (migration 000010).
 use super::{
     AccountStore, Error, Identity, Session, Token, identity,
-    proof::{PROVEN, fresh},
+    proof::{BY_PASSWORD, PROVEN, fresh},
     statement,
 };
 use central_api::wire::AccountSource;
@@ -25,7 +25,7 @@ pub struct Summary {
     pub source: AccountSource,
     /// The account has a recovery wrapper.
     pub recovery: bool,
-    /// The account holds the administrator role.
+    /// The session can exercise the account's administrator role.
     pub admin: bool,
     /// Absolute Unix seconds of the session's password sign-in; renewal never
     /// moves it.
@@ -56,7 +56,7 @@ impl AccountStore {
                 &format!(
                     "SELECT a.id, a.vault_epoch, a.username_key, a.source, a.display_name, a.tag,
              a.recovery_wrapped_master IS NOT NULL AS recovery,
-             EXISTS (SELECT 1 FROM central_identity.account_roles r
+             {BY_PASSWORD} AND EXISTS (SELECT 1 FROM central_identity.account_roles r
                  WHERE r.account_id = a.id AND r.role = 'admin') AS admin,
              floor(extract(epoch FROM {PROVEN}))::bigint AS signed_in_at,
              floor(extract(epoch FROM s.expires_at))::bigint AS expires_at

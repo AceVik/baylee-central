@@ -2,7 +2,7 @@
 # (docs/device-sign-in.md).
 
 devices-title = 비밀번호 없이 로그인하는 기기
-devices-lead = 이 기기에서는 지문이나 얼굴만으로 로그인할 수 있어요. 지문과 얼굴은 기기 밖으로 나가지 않아요. 더 이상 갖고 있지 않거나 쓰지 않는 기기는 삭제하세요.
+devices-lead = 로그인할 때는 평소처럼 기기의 잠금을 해제하세요. 더 이상 갖고 있지 않거나 쓰지 않는 기기는 삭제하세요.
 devices-none = 이렇게 로그인하는 기기가 없어요.
 devices-system = 시스템
 devices-added = 추가

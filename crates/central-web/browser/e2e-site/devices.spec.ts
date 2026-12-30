@@ -46,6 +46,7 @@ test("the devices are listed, and one is removed", async ({ page }) => {
   const asked = await open(page, [PHONE, LAPTOP]);
   const list = page.getByRole("region", { name: "Devices that sign in without a password" });
   await expect(list.getByRole("listitem")).toHaveCount(2);
+  await expect(list).toContainText("Sign in the same way you unlock each device.");
   await expect(list).toContainText("Kitchen <phone>");
   await expect(list).toContainText("Android");
   await expect(list).toContainText("macOS");

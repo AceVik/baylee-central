@@ -182,6 +182,7 @@ impl IdentityService {
         }
         self.require_terms_of(surface.session(bearer)?, refuse_ai)
             .await
+            .map(drop)
     }
 
     /// [`Self::require_terms`] for a session at hand.
@@ -189,12 +190,12 @@ impl IdentityService {
         &self,
         session: Session<'_>,
         refuse_ai: bool,
-    ) -> Result<(), Error> {
+    ) -> Result<central_postgres::SessionGate, Error> {
         let gate = self.store.session_gate(session, self.current()).await?;
         if refuse_ai && gate.ai {
             Err(Error::Rejected)
         } else if gate.accepted {
-            Ok(())
+            Ok(gate)
         } else {
             Err(Error::TermsRequired)
         }

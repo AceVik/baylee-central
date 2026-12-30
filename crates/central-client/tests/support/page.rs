@@ -503,6 +503,7 @@ fn service(
         .unwrap()
         .with_page(page)
         .unwrap()
+        .with_ranked_players_shown(true)
         .with_mailer(mailer.clone())
         .with_registration_challenge(1, 64, Duration::ZERO),
     )

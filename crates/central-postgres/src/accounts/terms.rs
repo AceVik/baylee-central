@@ -1,6 +1,6 @@
 //! Terms of use (`docs/terms.md`): published gateway versions and acceptances,
 //! both immutable records. The caller validates texts and computes digests.
-use super::{AccountStore, Error, Session, statement};
+use super::{AccountStore, Error, Session, proof::BY_PASSWORD, statement};
 use central_api::terms::{TermsDocument, TermsText, TermsVersion};
 use sea_orm::{ConnectionTrait, QueryResult, TransactionTrait, Value};
 
@@ -11,7 +11,7 @@ pub const MAX_GATEWAY_VERSIONS: i64 = 256;
 const CENTRAL: &str = "central";
 
 /// A live session joined to its account, as every account operation checks it.
-const LIVE_SESSION: &str = "SELECT s.account_id FROM central_identity.sessions s
+const LIVE_SESSION: &str = "FROM central_identity.sessions s
      JOIN central_identity.accounts a ON a.id = s.account_id AND a.credential_revision = s.credential_revision
      WHERE s.digest = $1 AND s.expires_at > pg_catalog.clock_timestamp()";
 
@@ -27,21 +27,20 @@ fn version_values(version: Option<&TermsVersion>) -> [Value; 2] {
 }
 
 /// What dispatch learns of a session's account before an operation, in the
-/// one statement that reads the terms: whether it accepted the terms in
-/// force, and whether it is an AI player, which may make only its runner's
-/// operations (`docs/ai-players.md` §2).
+/// statement that reads the terms. A device signs in as a player. An AI
+/// player may make only its runner's operations (`docs/ai-players.md` §2).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SessionGate {
     /// The account accepted `current`; true when nothing is in force.
     pub accepted: bool,
     /// The account is an AI player.
     pub ai: bool,
+    /// A password was proven for this session, however long ago.
+    pub by_password: bool,
 }
 
 impl AccountStore {
-    /// Whether this live session's account accepted `current` (true when
-    /// nothing is in force) and whether it is an AI player, in one
-    /// statement, so that a person's operation pays nothing for the second.
+    /// Check the current terms, AI status and password proof together.
     ///
     /// # Errors
     /// Rejects a dead session; database failures are `Unavailable`, never "accepted".
@@ -55,10 +54,10 @@ impl AccountStore {
             .db
             .query_one_raw(statement(
                 &format!(
-                    "WITH live AS ({LIVE_SESSION})
+                    "WITH live AS (SELECT s.account_id, {BY_PASSWORD} AS by_password {LIVE_SESSION})
                  SELECT ($2::text IS NULL OR EXISTS (SELECT 1 FROM central_identity.terms_acceptances t
                      WHERE t.account_id = live.account_id AND t.subject = $4 AND t.version = $2 AND t.digest = $3))
-                     AS accepted,
+                     AS accepted, live.by_password,
                    EXISTS (SELECT 1 FROM central_identity.ai_players p WHERE p.account_id = live.account_id)
                      AS ai
                  FROM live"
@@ -78,6 +77,9 @@ impl AccountStore {
                 .try_get("", "accepted")
                 .map_err(|_| Error::Unavailable)?,
             ai: row.try_get("", "ai").map_err(|_| Error::Unavailable)?,
+            by_password: row
+                .try_get("", "by_password")
+                .map_err(|_| Error::Unavailable)?,
         })
     }
 
@@ -96,7 +98,7 @@ impl AccountStore {
             .db
             .query_one_raw(statement(
                 &format!(
-                    "WITH live AS ({LIVE_SESSION})
+                    "WITH live AS (SELECT s.account_id {LIVE_SESSION})
                  SELECT ($2::text IS NULL OR EXISTS (SELECT 1 FROM central_identity.terms_acceptances t
                      WHERE t.account_id = live.account_id AND t.subject = $4 AND t.version = $2 AND t.digest = $3))
                      AS accepted
@@ -130,7 +132,7 @@ impl AccountStore {
             .db
             .query_one_raw(statement(
                 &format!(
-                    "WITH live AS ({LIVE_SESSION}),
+                    "WITH live AS (SELECT s.account_id {LIVE_SESSION}),
                  recorded AS (INSERT INTO central_identity.terms_acceptances (account_id, subject, version, digest)
                      SELECT account_id, $4, $2, $3 FROM live ON CONFLICT DO NOTHING RETURNING 1)
                  SELECT (SELECT count(*) FROM live) AS live"
@@ -166,7 +168,7 @@ impl AccountStore {
             .db
             .query_one_raw(statement(
                 &format!(
-                    "WITH live AS ({LIVE_SESSION}),
+                    "WITH live AS (SELECT s.account_id {LIVE_SESSION}),
                  current AS (SELECT version, digest FROM central_identity.gateway_terms WHERE audience = $4
                      ORDER BY published_at DESC, version DESC LIMIT 1),
                  matching AS (SELECT 1 FROM current WHERE version = $2 AND digest = $3),

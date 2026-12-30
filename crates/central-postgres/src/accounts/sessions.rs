@@ -140,6 +140,34 @@ pub struct Issued {
     pub expires_at: i64,
 }
 
+/// With the account locked, bind a new password proof to the live native
+/// session it replaces. Only the website carries browser consent forward.
+async fn previous_browser<'a>(
+    tx: &impl ConnectionTrait,
+    credential: &Credential,
+    session: Session<'_>,
+    previous: Option<&'a Token>,
+) -> Result<Option<&'a Token>, Error> {
+    let (Session::Native(_), Some(bearer)) = (session, previous) else {
+        return Ok(previous);
+    };
+    tx.query_one_raw(statement(
+        "SELECT 1 FROM central_identity.sessions
+         WHERE digest = $1 AND account_id = $2 AND credential_revision = $3
+         AND kind = 'native' AND runner_token IS NULL
+         AND expires_at > pg_catalog.clock_timestamp() FOR UPDATE",
+        vec![
+            bearer.digest().to_vec().into(),
+            uuid(credential.identity.account).into(),
+            credential.revision.into(),
+        ],
+    ))
+    .await
+    .map_err(|_| Error::Unavailable)?
+    .ok_or(Error::Rejected)?;
+    Ok(None)
+}
+
 impl AccountStore {
     /// Issue after OPAQUE verification, conditional on the unchanged credential revision.
     /// Atomically replace the account's earlier session of the same kind, which revokes
@@ -158,6 +186,21 @@ impl AccountStore {
         session: impl Into<Session<'a>>,
     ) -> Result<Issued, Error> {
         self.issue_session_inner(credential, session.into(), None, None)
+            .await
+    }
+
+    /// A native password sign-in. With a bearer, rotate that live session
+    /// only. A copy of the old bearer must never acquire the new rights.
+    ///
+    /// # Errors
+    /// As [`Self::issue_session`], also for an expired, replaced or foreign bearer.
+    pub async fn issue_native_session(
+        &self,
+        credential: &Credential,
+        token: &Token,
+        previous: Option<&Token>,
+    ) -> Result<Issued, Error> {
+        self.issue_session_inner(credential, Session::Native(token), previous, None)
             .await
     }
 
@@ -198,7 +241,7 @@ impl AccountStore {
         &self,
         credential: &Credential,
         session: Session<'_>,
-        previous_browser: Option<&Token>,
+        previous: Option<&Token>,
         refresh: Option<&Token>,
     ) -> Result<Issued, Error> {
         if session.of() == Kind::Page {
@@ -213,6 +256,8 @@ impl AccountStore {
              AND {} FOR UPDATE", super::ai::NO_AI),
             vec![uuid(credential.identity.account).into(), number(credential.identity.epoch)?.into(), credential.revision.into()],
         )).await.map_err(|_| Error::Unavailable)?.ok_or(Error::Rejected)?;
+        let previous_browser =
+            previous_browser(&transaction, credential, session, previous).await?;
         if row
             .try_get::<bool>("", "untagged")
             .map_err(|_| Error::Unavailable)?

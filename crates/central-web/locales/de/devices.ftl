@@ -2,7 +2,7 @@
 # (docs/device-sign-in.md).
 
 devices-title = Geräte, die sich ohne Passwort anmelden
-devices-lead = Auf diesen Geräten reicht dein Fingerabdruck oder dein Gesicht. Beides bleibt auf dem Gerät. Entferne ein Gerät, das du nicht mehr hast oder benutzt.
+devices-lead = Zum Anmelden entsperrst du das jeweilige Gerät wie gewohnt. Entferne Geräte, die du nicht mehr hast oder nutzt.
 devices-none = Kein Gerät meldet sich so an.
 devices-system = System
 devices-added = Hinzugefügt

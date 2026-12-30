@@ -283,7 +283,7 @@ impl Mails {
     /// queue full, it is not sent. The same notice to the same address of
     /// the same account is queued once while it waits, so that an account
     /// that changes its password again and again holds one place, not all.
-    fn notice(
+    pub(super) fn notice(
         &self,
         told: Option<Told>,
         account: [u8; 16],

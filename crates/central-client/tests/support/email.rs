@@ -92,7 +92,7 @@ impl Recorder {
     }
 
     /// What the mailer says to the next mail.
-    fn next(&self, outcome: Outcome) {
+    pub(super) fn next(&self, outcome: Outcome) {
         self.answers.lock().unwrap().push_back(outcome);
     }
 }
@@ -893,7 +893,7 @@ fn redeemed(
 
 /// The last mail handed over is the notice `what`, to `to` in `lang` for
 /// `account`, without a code and without a time to live.
-fn noticed(mailer: &Recorder, (to, lang, account, what): (&str, &str, [u8; 16], What)) {
+pub(super) fn noticed(mailer: &Recorder, (to, lang, account, what): (&str, &str, [u8; 16], What)) {
     let mail = mailer.last();
     assert_eq!(
         (mail.to.as_str(), mail.lang, mail.account, mail.what),

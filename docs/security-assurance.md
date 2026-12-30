@@ -10486,6 +10486,9 @@ after, and asked every action that needs the password. What it changed:
 - The documents name what a device's sign-in adds to the last sign-in Central keeps, what an
   administrator's device may do, and what a release from before this one leaves open.
 
-Left as it is, by design: a stolen session of the last ten minutes can add a device, and
-nobody is told by mail. A notice to the confirmed address when a device is added is
-recommended.
+A device signs in as a player. The PostgreSQL tests exercise the common password check
+with every website and game client administration request, gateway registration and
+administrator grants. They check a retry after proof, refusal of the old bearer and the
+shorter limits on recent proofs. A session with a password proven in the last ten minutes
+can add a device. The notice goes only to the confirmed address, and failed delivery
+leaves the device in place.

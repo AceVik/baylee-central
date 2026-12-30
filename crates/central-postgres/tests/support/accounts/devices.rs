@@ -4,14 +4,16 @@
 //! signs is `central-identity`'s and `central-client`'s to test.
 use super::{
     AccountStore, Error, Identity, ServerKeys, Token,
-    deletion::{count, gateway, id, sql},
+    deletion::{admin_revision, count, gateway, id, sql},
     enroll, login,
     password::upload,
     profiles::{browser, registration},
     reset::vault,
 };
 use central_api::{
+    admin::client::SignIn,
     device::{DeviceInfo, DevicePlatform, PER_ACCOUNT},
+    gateway::GatewayMetadata,
     gateway_order::GatewayOrder,
     reset_code::ResetCode,
     wire::{GatewayPurpose, ResetVault},
@@ -60,7 +62,7 @@ impl Devices<'_> {
     /// A device added with the fresh session `native`.
     async fn added(&self, native: &Token, key: u8) -> [u8; 16] {
         match self.enrol(native, key).await.unwrap() {
-            Enrolment::Added(device, _) => device,
+            Enrolment::Added { device, .. } => device,
             Enrolment::ProveAgain => panic!("the password was just proven"),
         }
     }
@@ -140,6 +142,7 @@ pub(super) async fn run(store: &AccountStore, operator: &DatabaseConnection, key
     five_and_no_more(&devices).await;
     its_session_is_the_client_s_own(&devices).await;
     only_the_account_itself_sees_and_removes(&devices).await;
+    administration_needs_the_password(&devices).await;
     it_never_counts_as_a_password_just_proven(&devices).await;
     it_never_changes_the_address(&devices).await;
     the_table_keeps_what_the_code_promises(&devices).await;
@@ -215,7 +218,7 @@ async fn five_and_no_more(devices: &Devices<'_>) {
     let at_once: [_; 8] = at_once.into();
     let added = at_once
         .iter()
-        .filter(|answer| matches!(answer, Ok(Enrolment::Added(..))))
+        .filter(|answer| matches!(answer, Ok(Enrolment::Added { .. })))
         .count();
     let full = at_once
         .iter()
@@ -421,6 +424,108 @@ async fn identity_of(devices: &Devices<'_>, name: &str) -> [u8; 16] {
     devices.store.discover(name).await.unwrap().unwrap().account
 }
 
+/// Check the store independently of dispatch, including a retry of a reservation
+/// (which would rotate its credentials) and a grant at a registered gateway.
+async fn administration_needs_the_password(devices: &Devices<'_>) {
+    let store = devices.store;
+    let (identity, native) = devices.player("device-admin").await;
+    appoint_admin(devices.operator, "device-admin")
+        .await
+        .unwrap();
+    let origin = "https://device-admin.example";
+    let own = gateway(store, devices.operator, &native, origin).await;
+    let pending = "https://device-pending.example";
+    let reserve = async |token: &Token| {
+        store
+            .register_gateway(
+                token,
+                pending,
+                &GatewayMetadata {
+                    name: "Test".into(),
+                    version: "1".into(),
+                    website: format!("{pending}/"),
+                },
+                &Token::generate().unwrap(),
+                &Token::generate().unwrap(),
+                false,
+            )
+            .await
+    };
+    let reserved = reserve(&native).await.unwrap();
+    store
+        .set_gateway_admins(&native, own, 1, &[identity.account])
+        .await
+        .unwrap();
+    let name = async |token: &Token| {
+        store
+            .set_gateway_admins(token, own, 2, &[identity.account])
+            .await
+    };
+    let grant = async |token: &Token| {
+        store
+            .gateway_grant(token, &[origin], true, GatewayPurpose::Admin, sid())
+            .await
+    };
+    let device = devices.added(&native, 1).await;
+    let (token, _) = devices.sign_in(device).await.unwrap();
+    let by = AdminSession::Client(&token);
+    let mut allowed = Vec::new();
+    for (what, error) in [
+        ("read", store.admin_overview(by).await.err()),
+        (
+            "permit",
+            store.client_signed_in(&token, SignIn::Any).await.err(),
+        ),
+        ("change", store.set_ai_settings(by, None).await.err()),
+        ("grant", grant(&token).await.err()),
+        ("registration", reserve(&token).await.err()),
+        ("administrators", name(&token).await.err()),
+    ] {
+        if error != Some(Error::Rejected) {
+            allowed.push(what);
+        }
+    }
+    assert!(allowed.is_empty(), "expected refusal for {allowed:?}");
+    assert_eq!(admin_revision(devices.operator, own).await, 2);
+    assert!(devices.stands(&token).await);
+
+    // The password suffices even after the stricter thirty-minute window.
+    let old = Token::generate().unwrap();
+    let credential = store.credential(identity).await.unwrap().unwrap();
+    let (_, foreign) = devices.player("device-foreign").await;
+    for wrong in [&native, &foreign] {
+        assert_eq!(
+            store
+                .issue_native_session(&credential, &old, Some(wrong))
+                .await
+                .err(),
+            Some(Error::Rejected)
+        );
+    }
+    assert!(devices.stands(&token).await && devices.stands(&foreign).await);
+    store
+        .issue_native_session(&credential, &old, Some(&token))
+        .await
+        .unwrap();
+    assert!(!devices.stands(&token).await);
+    sql(
+        devices.operator,
+        "UPDATE central_identity.sessions
+        SET created_at = created_at - interval '1 hour' WHERE account_id = $1",
+        vec![id(identity)],
+    )
+    .await;
+    store
+        .admin_overview(AdminSession::Client(&old))
+        .await
+        .unwrap();
+    assert!(store.client_signed_in(&old, SignIn::Any).await.unwrap());
+    assert!(!store.client_signed_in(&old, SignIn::Young).await.unwrap());
+    assert_eq!(reserve(&old).await.unwrap(), reserved);
+    assert_eq!(name(&old).await.unwrap(), 3);
+    grant(&old).await.unwrap();
+}
+
 /// The table of `docs/device-sign-in.md` §"What still asks for the password", each
 /// row with a session a password just made first, so that the row refuses for the
 /// proof and for nothing else. The rows only the website may ask take no native
@@ -484,10 +589,30 @@ async fn it_never_counts_as_a_password_just_proven(devices: &Devices<'_>) {
         devices.enrol(&token, 2).await,
         Ok(Enrolment::ProveAgain)
     ));
-    assert!(!ordered(&token).await);
     assert_eq!(
-        store.client_administrator(&token).await.unwrap(),
-        (identity.account, false)
+        store
+            .gateway_grant(&token, &[origin], true, GatewayPurpose::Admin, sid())
+            .await
+            .err(),
+        Some(Error::Rejected)
+    );
+    assert_eq!(
+        store
+            .gateway_order_grant(&token, &[origin], true, &order)
+            .await
+            .err(),
+        Some(Error::Rejected)
+    );
+    assert_eq!(
+        store.client_administrator(&token).await,
+        Err(Error::Rejected)
+    );
+    assert!(
+        !store
+            .account_summary(Session::Native(&token))
+            .await
+            .unwrap()
+            .admin
     );
     assert!(!store.email(Session::Native(&token)).await.unwrap().fresh);
     assert_eq!(

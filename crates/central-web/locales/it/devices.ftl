@@ -2,7 +2,7 @@
 # (docs/device-sign-in.md).
 
 devices-title = Dispositivi che accedono senza password
-devices-lead = Su questi dispositivi bastano la tua impronta o il tuo volto. Restano sul dispositivo. Rimuovi un dispositivo che non hai o non usi più.
+devices-lead = Per accedere, sblocca il dispositivo come fai di solito. Rimuovi i dispositivi che non hai o non usi più.
 devices-none = Nessun dispositivo accede in questo modo.
 devices-system = Sistema
 devices-added = Aggiunto

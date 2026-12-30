@@ -211,12 +211,20 @@ impl<'a> From<AdminSession<'a>> for Session<'a> {
     }
 }
 
-/// The live session `$1` of the kind `$2` of an administrator, as a condition on
-/// `accounts a` joined to `sessions s`.
-pub(super) const ADMIN_SESSION: &str = "s.digest = $1 AND s.kind = $2
+/// Every administrator read and change, including the spectator view, needs a
+/// password session. The caller can still ask for a more recent proof.
+pub(super) fn admin_session() -> &'static str {
+    static CONDITION: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
+        format!(
+            "s.digest = $1 AND s.kind = $2 AND {}
     AND s.expires_at > pg_catalog.clock_timestamp() AND a.credential IS NOT NULL
     AND EXISTS (SELECT 1 FROM central_identity.account_roles r
-        WHERE r.account_id = a.id AND r.role = 'admin')";
+        WHERE r.account_id = a.id AND r.role = 'admin')",
+            super::proof::BY_PASSWORD
+        )
+    });
+    &CONDITION
+}
 
 pub(super) fn id(row: &QueryResult, column: &str) -> Result<[u8; 16], Error> {
     let id: Uuid = row.try_get("", column).map_err(|_| Error::Unavailable)?;
@@ -438,6 +446,31 @@ fn admin_gateway(row: &QueryResult) -> Result<AdminGateway, Error> {
 }
 
 impl AccountStore {
+    /// Does a device's session have an administrator role to unlock? For a
+    /// spectator read, never ask a player at their own table. A missing game
+    /// answers as any other table would. This grants no access.
+    ///
+    /// # Errors
+    /// Storage failure.
+    pub async fn admin_prompt(
+        &self,
+        session: Session<'_>,
+        watching: Option<[u8; 16]>,
+    ) -> Result<bool, Error> {
+        if watching.is_some() && !self.ranked_players_shown {
+            return Ok(false);
+        }
+        self.db.query_one_raw(statement(
+            "SELECT 1 FROM central_identity.sessions s
+             JOIN central_identity.account_roles r ON r.account_id = s.account_id AND r.role = 'admin'
+             WHERE s.digest = $1 AND s.kind = $2 AND s.expires_at > pg_catalog.clock_timestamp()
+             AND ($3::uuid IS NULL OR NOT EXISTS (
+                 SELECT 1 FROM central_identity.ranked_matches m
+                 WHERE m.id = $3 AND s.account_id IN (m.account_a, m.account_b)))",
+            vec![session.digest().to_vec().into(), session.kind().into(), watching.map(uuid).into()],
+        )).await.map(|row| row.is_some()).map_err(|_| Error::Unavailable)
+    }
+
     /// The administrator behind the game client's session `client`, with whether its
     /// password sign-in is less than 30 minutes old.
     ///
@@ -461,8 +494,9 @@ impl AccountStore {
                     "SELECT a.id, {} AS fresh
                      FROM central_identity.accounts a JOIN central_identity.sessions s
                      ON s.account_id = a.id AND s.credential_revision = a.credential_revision
-                     WHERE {ADMIN_SESSION}",
-                    fresh(30)
+                     WHERE {}",
+                    fresh(30),
+                    admin_session()
                 ),
                 vec![session.digest().to_vec().into(), session.kind().into()],
             ))

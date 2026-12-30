@@ -25,6 +25,7 @@ struct Fixture<'a> {
     alice: Player,
     bob: Player,
     observer: Player,
+    device_admin: Player,
 }
 
 async fn player(store: &AccountStore, keys: &ServerKeys, name: &str) -> Player {
@@ -100,6 +101,7 @@ pub(super) async fn run(store: &AccountStore, db: &DatabaseConnection, keys: &Se
         alice: player(store, keys, "adventnativeone").await,
         bob: player(store, keys, "adventnativetwo").await,
         observer: player(store, keys, "adventobserver").await,
+        device_admin: presentation::administrator_device(store, db, keys).await,
     };
     assert!(matches!(
         fixture
@@ -112,7 +114,12 @@ pub(super) async fn run(store: &AccountStore, db: &DatabaseConnection, keys: &Se
     let (sleeve, mat) = calendar::run(&fixture).await;
     presentation::run(&fixture, sleeve, mat, keys).await;
     award::run(&fixture, keys).await;
-    for player in [fixture.alice, fixture.bob, fixture.observer] {
+    for player in [
+        fixture.alice,
+        fixture.bob,
+        fixture.observer,
+        fixture.device_admin,
+    ] {
         db.execute_raw(Statement::from_sql_and_values(
             DbBackend::Postgres,
             "DELETE FROM central_identity.accounts WHERE id=$1",

@@ -67,7 +67,10 @@ Existing native account and session permissions remain necessary. The runtime
 also requires the [private object and archive grants](private-objects.md).
 The reusable SDK exposes `gateway_directory`, `public_figures`,
 `gateway_pulse`, `Session::register_gateway` and
-`Session::set_gateway_admins`; it validates returned IDs and public metadata.
+`Session::set_gateway_admins`. Both changes need a password proven in this session,
+however long ago. The `try_register_gateway` and `try_set_gateway_admins` versions
+return `None` when Central asks for [proof](device-sign-in.md). The SDK validates
+returned IDs and public metadata.
 The runtime
 must not own these objects or inherit operator privileges. Startup rejects any
 privilege on the approval table beyond `SELECT`, `INSERT (gateway_id, enabled)`
