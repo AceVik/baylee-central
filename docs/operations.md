@@ -986,11 +986,8 @@ while the game runs. A title also requires `ranked_table_decks` and a client
 that sends it. Administrators see sleeves and playmats when following a live game
 ([administration](administration.md#who-sits-in-a-ranked-game)).
 
-**Off by default.** Keep this off until the owner has reviewed the German
-wording and the website serves the [new notice](../legal/README.md).
-Check that the published text covers both players of a running game,
-their deck titles and ratings, sleeves and playmats. The notice dated
-2026-12-24 covers finished games alone.
+**Off by default.** The website must serve the
+[privacy notice of 2026-12-31](../legal/README.md) before you switch this on.
 
 **The setting.** In the service document (`central.json`), a boolean:
 

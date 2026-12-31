@@ -1,4 +1,4 @@
-<!-- version: draft -->
+<!-- version: 2026-12-31 -->
 <!-- updated: 2026-12-31 -->
 
 # Datenschutzerklärung von Baylee Central
@@ -57,7 +57,7 @@ Datenschutzbeauftragten gibt es nicht, weil keine Pflicht dazu besteht.
   Teil auf deinem Gerät öffnet er deine Daten. Wenn du das Gerät entfernst oder
   dein Passwort änderst, löscht Central die Angaben zu diesem Gerät. Nach 90
   Tagen ohne Nutzung läuft die Geräteanmeldung ab. Central löscht abgelaufene
-  Einträge täglich.
+  Einträge täglich. *Art. 6 Abs. 1 lit. b DSGVO*
 - **verschlüsselte Objekte (Einstellungen, Gateway-Liste, Deck-Sicherungen, Chat-Verlauf) mit Größe, Stand und Zeitpunkt** – geräteübergreifende Sicherung. *Art. 6 Abs. 1 lit. b DSGVO*
 - **Profilbild (freiwillig):** ein quadratisches Bild mit 256 × 256 Pixeln (AVIF und PNG, bei einem bewegten Bild eine Animation aus höchstens 100 Einzelbildern) ohne die Angaben des Fotos (etwa Ort, Kamera oder Zeit), sein Fingerabdruck (SHA-256) und wann du es gesetzt hast, unter einem zufälligen Schlüssel – es neben deinem Anzeigenamen zeigen; jeder kann es unter seiner Adresse sehen, auch ohne Anmeldung. *Art. 6 Abs. 1 lit. b DSGVO.* Meldungen über ein Bild (meldender Account, Fingerabdruck des Bilds, Grund, freiwilliger Hinweis, Zeitpunkt; die Person, deren Bild es ist, erfährt nie, wer gemeldet hat) und die Zahl deiner hochgeladenen Bilder (zehn in der Stunde, dreißig am Tag) – rechtswidrige und missbräuchliche Bilder entfernen. *Art. 6 Abs. 1 lit. f DSGVO (unser Interesse an einem Dienst ohne solche Inhalte)*
 - **Daily- und Weekly-Aufgaben und Tower-Expeditionen:** Versuche, Ergebnisse, genutzte Hinweise, gewählte Verbesserungen, verbleibende Leben und Abzeichen-Fortschritt; vom offiziellen Gateway Ergebnis und gemessene Zeit einer Partie – die Aufgaben anbieten und auswerten. In einer Rangliste erscheinen dein Anzeigename, Tag und Ergebnis nur, wenn du sie für diese Aufgabe oder Saison freigibst. *Art. 6 Abs. 1 lit. b DSGVO*
@@ -127,27 +127,29 @@ Die Website setzt nur zwei technisch notwendige Cookies für deine Sitzung, sola
 Wenn du im Browser direkt auf der Seite eines Gateways spielst, verknüpft Central dein Konto mit dem gewählten Gateway und deiner Website-Sitzung. Ein Einmalcode gilt 60 Sekunden. Das Gateway setzt das notwendige Cookie __Host-baylee-play, damit du beim Neuladen angemeldet bleibst. Die Spielsitzung endet beim Abmelden, 30 Minuten nach der letzten Erneuerung oder spätestens 12 Stunden nach der Passwortanmeldung. Eine neue Spielsitzung am selben Gateway ersetzt die bisherige.
 
 Auf play.baylee.app läuft Baylee im Browser. Dafür führt Central eine eigene
-Sitzung. Die Spielseite setzt keine Cookies. Central speichert einen Prüfwert
-des Zugangsschlüssels, deine Kontokennung sowie Beginn und Ende der Sitzung.
-Zum Anmeldecode speichert Central die Adresse der Seite. Der Code gilt einmal
-für 60 Sekunden. Für Verbindungen im Spiel gibt es Einmaltickets, die jeweils
-30 Sekunden gelten. Central speichert von Code und Tickets nur Prüfwerte. Die
-tägliche Bereinigung löscht abgelaufene Einträge. Du kannst dich im Spiel
-abmelden oder die Sitzung auf der Kontoseite beenden. Sie endet 30 Minuten nach
-der letzten Erneuerung, spätestens 12 Stunden nach der Anmeldung mit Passwort.
-Central löscht den Eintrag beim Beenden, bei Ablauf spätestens am nächsten Tag.
+Sitzung (Art. 6 Abs. 1 lit. b DSGVO). Die Spielseite setzt keine Cookies.
+Central speichert einen Prüfwert des Zugangsschlüssels, deine Kontokennung
+sowie Beginn und Ende der Sitzung. Zum Anmeldecode speichert Central die
+Adresse der Seite. Der Code gilt einmal für 60 Sekunden. Für Verbindungen im
+Spiel gibt es Einmaltickets, die jeweils 30 Sekunden gelten. Central speichert
+von Code und Tickets nur Prüfwerte. Die tägliche Bereinigung löscht abgelaufene
+Einträge. Du kannst dich im Spiel abmelden oder die Sitzung auf der Kontoseite
+beenden. Sie endet 30 Minuten nach der letzten Erneuerung, spätestens 12
+Stunden nach der Anmeldung mit Passwort. Central löscht den Eintrag beim
+Beenden, bei Ablauf spätestens am nächsten Tag.
 
-Auf play.baylee.app speichert dein Browser deine Sitzung und deine Schlüssel
-verschlüsselt, damit du nach dem Neuladen angemeldet bleibst. Dein
-Hauptschlüssel kommt verschlüsselt auf die Seite. Central kann ihn nicht lesen.
-Nach dem Neuladen braucht dein Browser zum Entschlüsseln einen zweiten
-Schlüsselteil. Central gibt ihn nur während der Sitzung heraus und löscht ihn
-mit dem Sitzungseintrag. Beim Abmelden löscht der Browser den Sitzungseintrag.
-Ist die Sitzung abgelaufen, löscht er ihn beim nächsten Öffnen. Der Browser
-speichert auch Einstellungen und Gastdecks. Deckentwürfe und Partieprotokolle
-speichert er verschlüsselt. Spieldateien und Kartenbilder können im
-Zwischenspeicher bleiben. Einen Link, über den du das Spiel geöffnet hast,
-merkt sich der Tab, bis das Spiel ihn aufruft.
+Auf play.baylee.app (§ 25 Abs. 2 Nr. 2 TDDDG, Art. 6 Abs. 1 lit. b DSGVO)
+speichert dein Browser deine Sitzung und deine Schlüssel verschlüsselt, damit
+du nach dem Neuladen angemeldet bleibst. Dein Hauptschlüssel kommt
+verschlüsselt auf die Seite. Central kann ihn nicht lesen. Nach dem Neuladen
+braucht dein Browser zum Entschlüsseln einen zweiten Schlüsselteil. Central
+gibt ihn nur während der Sitzung heraus und löscht ihn mit dem Sitzungseintrag.
+Beim Abmelden löscht der Browser den Sitzungseintrag. Ist die Sitzung
+abgelaufen, löscht er ihn beim nächsten Öffnen. Der Browser speichert auch
+Einstellungen und Gastdecks. Deckentwürfe und Partieprotokolle speichert er
+verschlüsselt. Spieldateien und Kartenbilder können im Zwischenspeicher
+bleiben. Einen Link, über den du das Spiel geöffnet hast, merkt sich der Tab,
+bis das Spiel ihn aufruft.
 
 ## 5a. Chat und Benachrichtigungen
 
@@ -269,22 +271,22 @@ Zustellung verhindern.
   deines Gegners, mit deinem Namen nur, wenn dein Profil öffentlich ist.
   In deinem öffentlichen Profil sieht jeder deine Medaillen und Abzeichen. Es
   zeigt auch deine Ränge aus den letzten zwölf Saisons, in denen du
-  Ranglistenpartien gespielt hast. Für frühere Saisons sind nur einzelne
+  Ranglistenpartien gespielt hast. Für vergangene Saisons sind nur einzelne
   Platzierungen bekannt. Du entscheidest für jedes Deck einzeln, ob du sein
   Cover zeigst. Darauf stehen Name, Format und Farben, je nach Deck auch
   Commander, Kartenmotiv, Wertung und letzter Spieltag. Die Kartenliste bleibt
   verborgen. Central löscht das Cover, wenn du es ausblendest, dein Profil auf
   privat stellst oder dein Konto löschst.
   Über dein öffentliches Profil können angemeldete Spieler beendete Partien
-  ansehen, die ab dem [DATUM] begonnen haben. Das gilt für Ranglistenpartien
-  und für offene Tische, die Zuschauer zulassen. Sie sehen die Partie aus
-  Zuschauersicht. Verdeckte Karten bleiben verborgen. Partien an privaten
-  Tischen erscheinen nie. Das gilt auch für Partien, die wegen einer Meldung
-  oder durch die Moderation abgebrochen wurden. Stellst du dein Profil auf
-  privat, verschwindet deine Partieliste innerhalb einer Minute. In dieser Zeit
-  verschwindet auch dein Name aus den Partielisten der anderen Spieler. Über
-  das öffentliche Profil eines Mitspielers kann die Partie weiter zu sehen
-  sein.
+  ansehen, die ab dem 1. Januar 2027 begonnen haben. Das gilt für
+  Ranglistenpartien und für offene Tische, die Zuschauer zulassen. Sie sehen
+  die Partie aus Zuschauersicht. Verdeckte Karten bleiben verborgen. Partien
+  an privaten Tischen erscheinen nie. Das gilt auch für Partien, die wegen
+  einer Meldung oder durch die Moderation abgebrochen wurden. Stellst du dein
+  Profil auf privat, verschwindet deine Partieliste innerhalb einer Minute. In
+  dieser Zeit verschwindet auch dein Name aus den Partielisten der anderen
+  Spieler. Über das öffentliche Profil eines Mitspielers kann die Partie weiter
+  zu sehen sein.
   Ist dein Profil öffentlich, zeigt es auch, in wie vielen Jahren du alle 24
   Türchen des Adventskalenders geöffnet hast.
   In Tower Echoes spielen andere Spieler gegen dein Echo, also gegen dein
@@ -319,7 +321,7 @@ Zustellung verhindern.
   Wirtschaftsraums verarbeiten. Central hält die Anfrage nur im Arbeitsspeicher
   und verwirft sie kurz nach der Antwort. Im Protokoll stehen nur Aufgabe,
   Modellstufe, Erfolg oder Fehler, Dauer und Anzahl der ein- und ausgegebenen
-  Tokens.
+  Tokens. *Art. 6 Abs. 1 lit. b DSGVO*
 - **Telegram.** Unsere Administratoren können sich über Telegram
   benachrichtigen lassen. Schickst du ihnen eine persönliche Nachricht oder
   eine Kontaktanfrage, kann der Hinweis deinen Anzeigenamen enthalten. Zu
@@ -328,7 +330,8 @@ Zustellung verhindern.
   gehen nicht mit. Der Anbieter hat seinen Sitz auf den Britischen
   Jungferninseln, außerhalb der EU. Nach eigenen Angaben überträgt Telegram
   Daten innerhalb seines Konzerns auf Grundlage der Standardvertragsklauseln
-  der EU-Kommission.
+  der EU-Kommission. *Art. 6 Abs. 1 lit. f DSGVO (unser Interesse, auf
+  Nachrichten und Fehler schnell zu reagieren)*
 - **Behörden** erhalten Daten nur, wenn wir gesetzlich dazu verpflichtet sind.
 
 Außerhalb des Europäischen Wirtschaftsraums können der Anbieter des

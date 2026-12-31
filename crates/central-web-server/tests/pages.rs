@@ -1693,6 +1693,24 @@ async fn the_privacy_notice_covers_sign_in_and_recipients_in_every_language() {
             assert_eq!(count(&html, paragraph), 1, "{lang:?}: {paragraph}");
         }
         assert!(words::privacy_device_sign_in(lang).contains("90"));
+        // the parts beside others with a legal basis name theirs; Spanish,
+        // French and Portuguese call the GDPR "RGPD"
+        for paragraph in [
+            words::privacy_page(lang),
+            words::privacy_device_sign_in(lang),
+        ] {
+            assert!(
+                ["GDPR", "DSGVO", "RGPD"]
+                    .iter()
+                    .any(|law| paragraph.contains(law)),
+                "{lang:?}: {paragraph}"
+            );
+        }
+        // what the site and what play.baylee.app keep in the browser
+        let (_, rest) = html.split_once("<h2 id=\"device\">").expect("a part");
+        let (device, _) = rest.split_once("</section>").expect("its end");
+        let (site, play) = device.split_once("play.baylee.app").expect("the game");
+        assert!(site.contains("TDDDG") && play.contains("TDDDG"), "{lang:?}");
         for limit in ["60", "30", "12"] {
             assert!(words::privacy_page(lang).contains(limit), "{lang:?}");
         }
@@ -1704,6 +1722,50 @@ async fn the_privacy_notice_covers_sign_in_and_recipients_in_every_language() {
     assert!(german.contains("mit ihrem Passwort oder einem Gerät angemeldet"));
     assert!(german.contains("ein Gerät zur Anmeldung hinzugefügt hast"));
     assert!(german.contains("Standardvertragsklauseln der EU-Kommission"));
+}
+
+/// The website's own session is two cookies: access for 15 minutes, and its
+/// renewal, which ends after three days without use and 30 days after the
+/// sign-in (`docs/accounts/browser.md` §"Session cookies"). The 12 hours are
+/// the Baylee app's and a gateway's.
+#[tokio::test]
+async fn the_privacy_notice_names_both_session_cookies_and_their_times() {
+    let app = app(true);
+    let three_and_thirty_days =
+        |text: &str| text.contains("30") && text.replace("30", "").contains('3');
+    for lang in Lang::ALL {
+        let (_, _, html) = get(&app, &format!("/{}/privacy", lang.code()), &[]).await;
+        let html = html.replace(" translate=\"no\"", "");
+        let (_, rest) = html.split_once("<h2 id=\"cookie\">").expect("a part");
+        let (part, _) = rest.split_once("</section>").expect("its end");
+        let (own, _) = part.split_once("TDDDG").expect("the legal basis");
+        assert_eq!(count(own, "<code>__Host-central</code>"), 1, "{lang:?}");
+        assert_eq!(
+            count(own, "<code>__Host-central-refresh</code>"),
+            1,
+            "{lang:?}"
+        );
+        assert!(own.contains("15"), "{lang:?}");
+        assert!(three_and_thirty_days(own), "{lang:?}");
+        assert!(!own.contains("12"), "{lang:?}");
+        // the account's part ends with the app's times, then the website's
+        let (_, website) = words::privacy_account(lang)
+            .rsplit_once("12")
+            .expect("the app's hours");
+        assert!(three_and_thirty_days(website), "{lang:?}");
+    }
+    let (_, _, german) = get(&app, "/de/privacy", &[]).await;
+    let german = german.replace(" translate=\"no\"", "");
+    assert!(german.contains("Die Sitzungscookies</h2>"));
+    assert!(german.contains(
+        "Beim Anmelden setzt die Webseite zwei Cookies: <code>__Host-central</code> kennzeichnet \
+         deine Sitzung und gilt 15 Minuten. <code>__Host-central-refresh</code> verlängert sie, \
+         solange du die Webseite nutzt. Es endet nach 3 Tagen ohne Nutzung, spätestens 30 Tage \
+         nach der Anmeldung. Beide werden nur an baylee.app gesendet und sind für Skripte nicht \
+         lesbar. Sie sind unbedingt erforderlich, damit du angemeldet bleibst, und brauchen \
+         dafür keine Einwilligung. Rechtsgrundlage: § 25 Abs. 2 Nr. 2 TDDDG und Art. 6 Abs. 1 \
+         lit. b DSGVO."
+    ));
 }
 
 /// The privacy notice says who sees that an account is online (its friends,
@@ -1857,11 +1919,23 @@ async fn the_privacy_notice_says_what_a_public_profile_shows() {
         assert_eq!(parts.len(), 5, "{lang:?}");
         assert_eq!(parts[2], words::privacy_book(lang), "{lang:?}");
         assert_eq!(parts[3], words::privacy_spectators(lang), "{lang:?}");
-        let cutoff = match lang {
-            Lang::De => "[DATUM]",
-            _ => "[DATE]",
+        let since = match lang {
+            Lang::En => "on or after 1 January 2027",
+            Lang::De => "ab dem 1. Januar 2027",
+            Lang::Fr => "à partir du 1er janvier 2027",
+            Lang::It => "dal 1º gennaio 2027 in poi",
+            Lang::Es => "a partir del 1 de enero de 2027",
+            Lang::PtBr => "a partir de 1º de janeiro de 2027",
+            Lang::Ru => "с 1 января 2027 года",
+            Lang::Ja => "2027年1月1日以降",
+            Lang::Ko => "2027년 1월 1일부터",
+            Lang::ZhHans | Lang::ZhHant => "2027 年 1 月 1 日起",
         };
-        assert_eq!(count(&html, cutoff), 1, "{lang:?}");
+        assert!(parts[3].contains(since), "{lang:?}");
+        assert!(
+            !html.contains("[DATE]") && !html.contains("[DATUM]"),
+            "{lang:?}"
+        );
         let games = words::privacy_ranked_profile(lang);
         assert!(
             games.contains("AI")
@@ -1882,17 +1956,17 @@ async fn the_privacy_notice_says_what_a_public_profile_shows() {
          öffentlichen Profil deines Gegners, mit deinem Namen nur, wenn dein Profil öffentlich ist.",
         "In deinem öffentlichen Profil sieht jeder deine Medaillen und Abzeichen. Es zeigt auch \
          deine Ränge aus den letzten zwölf Saisons, in denen du Ranglistenpartien gespielt hast. \
-         Für frühere Saisons sind nur einzelne Platzierungen bekannt. Du entscheidest für jedes \
+         Für vergangene Saisons sind nur einzelne Platzierungen bekannt. Du entscheidest für jedes \
          Deck einzeln, ob du sein Cover zeigst. Darauf stehen Name, Format und Farben, je nach \
          Deck auch Commander, Kartenmotiv, Wertung und letzter Spieltag. Die Kartenliste bleibt \
          verborgen. Central löscht das Cover, wenn du es ausblendest, dein Profil auf privat \
          stellst oder dein Konto löschst.",
         "Über dein öffentliches Profil können angemeldete Spieler beendete Partien ansehen, die \
-         ab dem [DATUM] begonnen haben. Das gilt für Ranglistenpartien und für offene Tische, die \
-         Zuschauer zulassen. Sie sehen die Partie aus Zuschauersicht. Verdeckte Karten bleiben \
-         verborgen. Partien an privaten Tischen erscheinen nie. Das gilt auch für Partien, die \
-         wegen einer Meldung oder durch die Moderation abgebrochen wurden. Stellst du dein Profil \
-         auf privat, verschwindet deine Partieliste innerhalb einer Minute. In dieser Zeit \
+         ab dem 1. Januar 2027 begonnen haben. Das gilt für Ranglistenpartien und für offene \
+         Tische, die Zuschauer zulassen. Sie sehen die Partie aus Zuschauersicht. Verdeckte Karten \
+         bleiben verborgen. Partien an privaten Tischen erscheinen nie. Das gilt auch für Partien, \
+         die wegen einer Meldung oder durch die Moderation abgebrochen wurden. Stellst du dein \
+         Profil auf privat, verschwindet deine Partieliste innerhalb einer Minute. In dieser Zeit \
          verschwindet auch dein Name aus den Partielisten der anderen Spieler. Über das \
          öffentliche Profil eines Mitspielers kann die Partie weiter zu sehen sein.",
         "Ist dein Profil öffentlich, zeigt es auch, in wie vielen Jahren du alle 24 Türchen des \
@@ -1911,10 +1985,10 @@ fn both_full_notices_fit_and_agree_with_the_website() {
         (Lang::En, include_str!("../../../legal/privacy.en.md")),
     ] {
         assert!(record.len() <= central_api::terms::MAX_TEXT_BYTES);
-        assert!(record.starts_with("<!-- version: draft -->\n<!-- updated: 2026-12-31 -->\n"));
+        assert!(record.starts_with("<!-- version: 2026-12-31 -->\n<!-- updated: 2026-12-31 -->\n"));
         let mail = match lang {
             Lang::De => "schickt Central eine E-Mail an deine bestätigte Adresse.",
-            _ => "Central sends an email to your confirmed address.",
+            _ => "Central sends an e-mail to your confirmed address.",
         };
         assert!(record.contains(mail));
         let record = record.split_whitespace().collect::<Vec<_>>().join(" ");
@@ -1923,11 +1997,36 @@ fn both_full_notices_fit_and_agree_with_the_website() {
             words::privacy_book(lang),
             words::privacy_spectators(lang),
             words::privacy_profile_advent(lang),
-            words::privacy_device_sign_in(lang),
             words::privacy_assistant(lang),
             words::privacy_telegram(lang),
         ] {
             assert!(record.contains(text), "{lang:?}: {text}");
+        }
+        // the website writes this legal basis as a sentence, the notice in
+        // italics behind the entry
+        let (basis, telegram) = match lang {
+            Lang::De => (
+                " Rechtsgrundlage: ",
+                "Art. 6 Abs. 1 lit. f DSGVO (unser Interesse, auf Nachrichten und Fehler schnell \
+                 zu reagieren)",
+            ),
+            _ => (
+                " Legal basis: ",
+                "Art. 6(1)(f) GDPR (our interest in responding quickly to messages and bugs)",
+            ),
+        };
+        let (said, law) = words::privacy_device_sign_in(lang)
+            .rsplit_once(basis)
+            .expect("a legal basis");
+        let law = law.trim_end_matches('.');
+        // the website's part on recipients names none
+        for (said, law) in [
+            (said, law),
+            (words::privacy_assistant(lang), law),
+            (words::privacy_telegram(lang), telegram),
+        ] {
+            let entry = format!("{said} *{law}*");
+            assert!(record.contains(&entry), "{lang:?}: {entry}");
         }
     }
 }
