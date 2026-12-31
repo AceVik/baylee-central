@@ -448,6 +448,16 @@
             other.close();
         }
     };
+    // Server-rendered controls must not take a press until their own
+    // island has attached the handler. Leave inputs open to early typing.
+    function holdControls(scope, selector) {
+        for (const control of scope.querySelectorAll(selector)) {
+            if (!control.closest("leptos-island:not([data-hydrated])"))
+                continue;
+            control.dataset.awaitHydration = "";
+            control.disabled = true;
+        }
+    }
     let beneath = document.title;
     const show = (dialog) => {
         shutAll();
@@ -457,6 +467,7 @@
         const title = dialog.querySelector("h2")?.textContent;
         if (title)
             document.title = `${title} – Baylee`;
+        holdControls(dialog, "button[type=submit]:enabled");
         dialog.showModal();
     };
     document.addEventListener("close", (event) => {
@@ -467,6 +478,9 @@
             delete closed.dataset.changing;
             return;
         }
+        // close is queued. A new gateway may already own the same dialog.
+        if (closed.open)
+            return;
         if (closed.id === "auth-pair") {
             delete closed.dataset.origin;
             document.title = beneath;
@@ -503,17 +517,16 @@
         }
     };
     window.addEventListener("popstate", match);
-    document.addEventListener("baylee:page", () => {
-        beneath = document.title;
-        match();
-        scrollActiveNav();
-        syncNavToggle();
-    });
     const syncPage = () => {
+        holdControls(document, ".ladder-page button:enabled, .ladder-page select:enabled");
         match();
         scrollActiveNav();
         syncNavToggle();
     };
+    document.addEventListener("baylee:page", () => {
+        beneath = document.title;
+        syncPage();
+    });
     if (document.readyState === "loading")
         document.addEventListener("DOMContentLoaded", syncPage, { once: true });
     else

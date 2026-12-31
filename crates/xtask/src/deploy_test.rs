@@ -113,10 +113,20 @@ fn build(root: &Path, programs: &[&str], how: &[&str], to: &Path) -> Result<()> 
     Ok(())
 }
 
-pub(crate) fn run(root: &Path, part: &str) -> Result<()> {
+pub(crate) fn run(root: &Path, part: Option<&str>) -> Result<()> {
     let programs = OwnedDir::new("central-stage-")?;
-    build(root, &PROGRAMS, &["--release"], programs.path())?;
-    build(root, &[SERVICE], &[], programs.path())?;
+    if part.is_some() {
+        build(root, &PROGRAMS, &["--release"], programs.path())?;
+        build(root, &[SERVICE], &[], programs.path())?;
+    } else {
+        for name in PROGRAMS.into_iter().chain([SERVICE]) {
+            std::fs::copy(
+                root.join("target/release").join(name),
+                programs.path().join(name),
+            )
+            .or_fail("Missing program from the release build")?;
+        }
+    }
     // Each release of the play has a copy; without its symbols it is a tenth.
     process::succeed(
         Command::new("strip").arg(programs.path().join(SERVICE)),
@@ -133,7 +143,28 @@ pub(crate) fn run(root: &Path, part: &str) -> Result<()> {
         return Err(Fail::new("The throwaway server's image could not be built"));
     }
 
-    let server = Server::start(programs.path(), &root.join("ops"))?;
+    if let Some(filter) = part {
+        play(programs.path(), root, filter)?;
+    } else {
+        // Each server owns its systemd, PostgreSQL and network. Wait for
+        // all four, including cleanup, even when one reports a failure.
+        let dir = programs.path();
+        thread::scope(|threads| {
+            let servers = ["--a", "--b", "--c", "--d"]
+                .map(|part| threads.spawn(move || play(dir, root, part)));
+            let results =
+                servers.map(|server| server.join().or_fail("The throwaway server panicked"));
+            for result in results {
+                result??;
+            }
+            Ok::<_, Fail>(())
+        })?;
+    }
+    programs.remove()
+}
+
+fn play(programs: &Path, root: &Path, part: &str) -> Result<()> {
+    let server = Server::start(programs, &root.join("ops"))?;
     server.up()?;
     let play = [
         "/stage/bin/central-stage",
@@ -145,9 +176,7 @@ pub(crate) fn run(root: &Path, part: &str) -> Result<()> {
     process::succeed(
         &mut server.exec(&play),
         "The installer did not do what it should",
-    )?;
-    drop(server);
-    programs.remove()
+    )
 }
 
 /// Where cargo put `program`, from its own messages: the target directory may

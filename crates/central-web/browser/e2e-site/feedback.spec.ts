@@ -19,19 +19,10 @@ test.use({ serviceWorkers: "block" });
 
 const rows = (page: Page) => page.locator(".fb-results .fb-table tbody tr");
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
-/** Waits until Central was asked nothing more for a moment: what the step before started has all been asked. */
-async function settled(seen: unknown[]) {
-  let last = -1;
-  await expect
-    .poll(
-      () => {
-        const same = seen.length === last;
-        last = seen.length;
-        return same;
-      },
-      { intervals: [250] },
-    )
-    .toBe(true);
+/** Refresh reads the view counts even when their values do not change.
+ * The trash total is the last request, after the open reports' facets. */
+async function recount(seen: Parameters<typeof asked>[0], round: number) {
+  await expect.poll(() => asked(seen).filter((r) => r["action"] === "reports" && r["limit"] === 1).length).toBe(round);
 }
 /** The newest page of the list asked for (the trash's count asks for one report). */
 const lastReports = (seen: Parameters<typeof asked>[0]) => asked(seen).findLast((r) => r["action"] === "reports" && r["limit"] !== 1);
@@ -70,10 +61,11 @@ test("the list: its views with their counts, its reports as text, and the checks
   await expect(nav.locator("a[aria-current=page]")).toHaveAttribute("href", "/en/account/admin/feedback");
   await expect(rows(page)).toHaveCount(6);
   expect(lastReports(o.seen)).toEqual({ action: "reports", filter: filter(), sort: "received", descending: true, offset: 0, limit: 50 });
-  // the counts: the open reports' facets and the trash's total
+  // The list and the counts load independently. The trash total is
+  // requested only after the open reports' facets have arrived.
+  await expect(page.locator(".fb-views button")).toHaveText(["Inbox 2", "Open 4", "Mine 1", "Unassigned 2", "Done 2", "All 6", "Trash 2"]);
   expect(asked(o.seen)).toContainEqual({ action: "report_facets", filter: filter({ statuses: ["new", "triaged", "in_progress"] }) });
   expect(asked(o.seen)).toContainEqual({ action: "reports", filter: filter({ trash: true }), sort: "received", descending: true, offset: 0, limit: 1 });
-  await expect(page.locator(".fb-views button")).toHaveText(["Inbox 2", "Open 4", "Mine 1", "Unassigned 2", "Done 2", "All 6", "Trash 2"]);
   await expect(button(page, "All 6")).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".fb-countline [role=status]")).toHaveText("1 to 6 of 6 · 2 not opened");
   // a report's words, its gateway and every field are text
@@ -220,8 +212,8 @@ test("saved lists: read when opened, saved and removed; a name stays text", asyn
   const w = world();
   const o = await open(page, w, `${LIST}?status=new`);
   await expect(rows(page)).toHaveCount(2);
-  // the list's own reads are through: its last one (the trash's count) is not counted as the menu's
-  await settled(o.seen);
+  // Wait for the last view count before counting the menu's requests.
+  await expect(button(page, "Trash 2")).toBeVisible();
   const from = o.seen.length;
   await page.locator(".fb-menu summary").click();
   await expect(page.locator(".fb-view-list a")).toHaveText(`Mine ${HOSTILE}`);
@@ -313,6 +305,7 @@ test("deleting for good is asked first, wants a fresh sign-in, and is sent once"
   const o = await open(page, w, `${LIST}?trash=1`);
   await expect(rows(page)).toHaveCount(2);
   await expect(page.getByText("Reports in the trash are deleted for good after 30 days.")).toBeVisible();
+  await recount(o.seen, 1);
   // restored from the trash, both in one request
   await check(page, 16).check();
   await check(page, 17).check();
@@ -320,12 +313,13 @@ test("deleting for good is asked first, wants a fresh sign-in, and is sent once"
   await bar.getByRole("button", { name: "Restore" }).click();
   await expect(rows(page)).toHaveCount(0);
   expect(asked(o.seen).find((r) => r["action"] === "reports_bulk")).toEqual({ action: "reports_bulk", reports: [id(16), id(17)], bulk: { do: "restore" } });
+  await recount(o.seen, 2);
   for (const n of [16, 17]) named(w, `Report number ${n}`).summary.deleted_at = 1;
   await button(page, "Refresh").click();
   await expect(rows(page)).toHaveCount(2);
   await check(page, 16).check();
   await check(page, 17).check();
-  await settled(o.seen);
+  await recount(o.seen, 3);
   const from = o.seen.length;
   await page.locator("#fb-bulk-purge").click();
   const confirm = page.locator(".fb-confirm");
@@ -382,7 +376,7 @@ test("deleting for good: Central's refusal and an answer that never came are sai
   await expect(page.locator(".fb-confirm [role=alert]")).toHaveText(
     "Baylee Central counts your sign-in as older than 30 minutes. Try again, as you enter your password once more.",
   );
-  expect(actions(o.seen, from)).toEqual(["reports_bulk", "report"]);
+  await expect.poll(() => actions(o.seen, from)).toEqual(["reports_bulk", "report"]);
   await page.locator(".fb-confirm").getByRole("button", { name: "Cancel" }).click();
   w.staleUnseen = false;
   // no answer: perhaps deleted, so the list is read again
@@ -400,6 +394,7 @@ test("crash groups and the chart of the last 30 days", async ({ page }) => {
   const w = world();
   const o = await open(page, w, LIST);
   await expect(rows(page)).toHaveCount(6);
+  await recount(o.seen, 1);
   await button(page, "Crash groups").click();
   const groups = page.getByRole("region", { name: "Crash groups" }).locator("tbody tr");
   await expect(groups).toHaveCount(1);
@@ -413,7 +408,9 @@ test("crash groups and the chart of the last 30 days", async ({ page }) => {
   await expect(page.locator("#fb-mode-list")).toBeFocused();
 
   const chart = page.locator(".fb-chart");
-  await settled(o.seen);
+  await expect.poll(() => asked(o.seen)).toContainEqual({
+    action: "report_facets", filter: filter({ signature: "0123456789abcdef0123456789abcdef" }),
+  });
   const from = o.seen.length;
   await chart.locator("summary").click();
   await expect(chart.locator(".fb-chart-legend")).toHaveText(/Reports: 3\s+Crashes: 2/);
@@ -430,15 +427,17 @@ test("refusals in clear words, and an answer that never came is no refusal", asy
   const w = world();
   const o = await open(page, w, LIST);
   await expect(rows(page)).toHaveCount(6);
+  await recount(o.seen, 1);
   // the role taken away meanwhile
   w.admin = false;
   await button(page, "Refresh").click();
   await expect(page.locator(".fb-results [role=alert]")).toHaveText("Your account no longer holds the administrator role.");
+  await recount(o.seen, 2);
   w.admin = true;
   await button(page, "Try again").click();
   await expect(rows(page)).toHaveCount(6);
   // Central unavailable, and no answer at all (once the read before has asked all it asks: its last request would take the refusal meant for this one)
-  await settled(o.seen);
+  await recount(o.seen, 3);
   w.next["reports"] = 503;
   await button(page, "Refresh").click();
   await expect(page.locator(".fb-results [role=alert]")).toHaveText("Baylee Central is not answering right now. Try again in a moment.");
@@ -464,6 +463,7 @@ test("German, and the longest words, hold at 320 px in every state", async ({ pa
   await open(page, w, "/de/account/admin/feedback?trash=1");
   await expect(page.locator("h1")).toHaveText("Feedback und Absturzberichte");
   await expect(rows(page)).toHaveCount(2);
+  await expect(button(page, "Papierkorb 2")).toBeVisible();
   await sound(page);
   await page.locator("#fb-filters-toggle").click();
   await check(page, 16).check();
@@ -474,6 +474,7 @@ test("German, and the longest words, hold at 320 px in every state", async ({ pa
   await sound(page);
   await page.goto("/de/account/admin/feedback");
   await expect(page.locator("html")).toHaveAttribute("data-islands", "ready");
+  await expect(button(page, "Papierkorb 2")).toBeVisible();
   await check(page, 10).check();
   await check(page, 11).check();
   await page.locator("#fb-filters-toggle").click();

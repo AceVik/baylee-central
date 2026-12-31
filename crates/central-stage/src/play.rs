@@ -28,100 +28,143 @@ fn release(digit: char, migrations: u32) -> Release {
     }
 }
 
-type Scene = (&'static str, fn(&World));
+type Scene = (&'static str, &'static str, fn(&World));
 
+// Balance the four independent servers by measured time. The real upgrade
+// and the gateway and backup locks take more than two minutes each.
 const SCENES: [Scene; 31] = [
     (
+        "--b",
         "the real service goes in, back, stands still and is restored",
         real::real,
     ),
     (
+        "--a",
         "the first package goes over a Central compiled here",
         first_by_hand,
     ),
-    ("the first package goes onto an empty server", onto_nothing),
-    ("a newer release is installed by itself", by_itself),
     (
+        "--d",
+        "the first package goes onto an empty server",
+        onto_nothing,
+    ),
+    ("--a", "a newer release is installed by itself", by_itself),
+    (
+        "--c",
         "a package without the right signature is refused",
         signatures,
     ),
-    ("an older release is refused", older),
-    ("a package for another machine is refused", elsewhere),
+    ("--d", "an older release is refused", older),
+    ("--b", "a package for another machine is refused", elsewhere),
     (
+        "--a",
         "a release that does not take the configuration changes nothing",
         configuration,
     ),
-    ("a release that does not start is taken back", back),
+    ("--d", "a release that does not start is taken back", back),
     (
+        "--b",
         "without a way back Central stops, and the dump brings it back",
         restore,
     ),
     (
+        "--c",
         "without a way back Central stops, and a newer release brings it back",
         corrected,
     ),
-    ("a migration fails only live", migration),
-    ("operator alerts work while Central is down", alerts),
-    ("a migration fails in the rehearsal", |world| {
+    ("--a", "a migration fails only live", migration),
+    ("--a", "operator alerts work while Central is down", alerts),
+    ("--b", "a migration fails in the rehearsal", |world| {
         broken::trial(world, Fault::Migration);
     }),
-    ("a rehearsal loses a row", |world| {
+    ("--c", "a rehearsal loses a row", |world| {
         broken::trial(world, Fault::LostRow);
     }),
-    ("a rehearsal misses a role the server lacks", |world| {
-        broken::trial(world, Fault::Role);
-    }),
     (
+        "--d",
+        "a rehearsal misses a role the server lacks",
+        |world| {
+            broken::trial(world, Fault::Role);
+        },
+    ),
+    (
+        "--d",
         "a dump that does not read is no way back",
         broken::unreadable,
     ),
-    ("a rehearsal runs out of room before the dump", |world| {
-        broken::trial(world, Fault::NoRoom);
-    }),
-    ("a rehearsal is cut off", |world| {
+    (
+        "--c",
+        "a rehearsal runs out of room before the dump",
+        |world| {
+            broken::trial(world, Fault::NoRoom);
+        },
+    ),
+    ("--d", "a rehearsal is cut off", |world| {
         broken::trial(world, Fault::Interrupted);
     }),
     (
+        "--d",
         "a website that does not start is taken back alone",
         web_alone,
     ),
-    ("a gateway deploy and a backup are waited for", others),
     (
+        "--a",
+        "a gateway deploy and a backup are waited for",
+        others,
+    ),
+    (
+        "--b",
         "a ranked match is waited for, and then nobody is paired",
         matches,
     ),
-    ("the switch turns it off", switch),
-    ("the gateway's hook asks and never installs", hook),
+    ("--d", "the switch turns it off", switch),
+    ("--c", "the gateway's hook asks and never installs", hook),
     (
+        "--a",
         "a run that is killed is ended by the next one",
         broken::killed,
     ),
     (
+        "--b",
         "a match that began after a reboot is not cut off",
         broken::reboot,
     ),
-    ("a slow start is waited for", broken::late),
+    ("--c", "a slow start is waited for", broken::late),
     (
+        "--c",
         "a dump belongs to the release whose tables it has",
         broken::twice,
     ),
     (
+        "--b",
         "a release whose installer does not run here is refused",
         broken::installer,
     ),
-    ("what stays broken is told once", broken::told),
+    ("--c", "what stays broken is told once", broken::told),
     (
+        "--d",
         "somebody else's folders and links are refused",
         broken::ownership,
     ),
 ];
 
-/// Plays the scenes whose name holds `part`.
+fn selected(group: &str, name: &str, part: &str) -> bool {
+    if part.starts_with("--") {
+        part == group
+    } else {
+        name.contains(part)
+    }
+}
+
+/// Plays the scenes whose name holds `part`, or one group on a CI server.
 pub fn run(installer: &str, ops: &str, part: &str) -> ExitCode {
     site::releases("/stage/github".into());
     let world = World::build(installer, ops, site::mailer());
     let (mut played, mut failed) = (0, 0);
-    for (name, scene) in SCENES.into_iter().filter(|(name, _)| name.contains(part)) {
+    for (group, name, scene) in SCENES {
+        if !selected(group, name, part) {
+            continue;
+        }
         played += 1;
         let began = Instant::now();
         world.clear();
@@ -670,4 +713,27 @@ fn hook(world: &World) {
     // And where it cannot be told what the gateway links, that is no yes.
     let baylee = gateway("central_api = { path = \"../central\" }");
     assert_eq!(phase_of("prepare", &baylee), 1);
+}
+
+#[test]
+fn the_servers_play_every_scene_once() {
+    let parts = ["--a", "--b", "--c", "--d"];
+    for (group, name, _) in SCENES {
+        assert!(selected(group, name, ""));
+        assert_eq!(
+            parts
+                .iter()
+                .filter(|part| selected(group, name, part))
+                .count(),
+            1,
+            "{name}"
+        );
+    }
+    for part in parts {
+        assert!(
+            SCENES
+                .iter()
+                .any(|(group, name, _)| selected(group, name, part))
+        );
+    }
 }

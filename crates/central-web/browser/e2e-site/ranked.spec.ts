@@ -162,6 +162,7 @@ const listed = (page: Page) => page.locator("ol.ladder-rows > li.ladder-row:not(
 
 /** On a phone the choices are folded behind one button; elsewhere they are there. */
 async function unfold(page: Page): Promise<void> {
+  await expect(board(page)).toHaveAttribute("aria-busy", "false");
   const fold = page.locator(".ladder-fold");
   if (!(await fold.isVisible()) || (await fold.getAttribute("aria-expanded")) === "true") return;
   await fold.click();
@@ -246,7 +247,17 @@ test("the pages turn without moving the bar, and the title takes the focus", asy
 
 test("a choice stands in the address and the bar keeps its size for every choice", async ({ page }) => {
   const stand = await central(page, { master: mixed("master", 12), gold: [...rows("person", "gold", 2), ...rows("ai", "gold", 2, 50)] });
+  const { promise: held, resolve: release } = Promise.withResolvers<void>();
+  await page.route("**/assets/islands.*.wasm", async (route) => {
+    await held;
+    await route.continue();
+  });
   await page.goto("/en/ranked");
+  await expect(page.locator(".ladder-fold")).toBeDisabled();
+  await expect(page.locator("#ladder-season")).toBeDisabled();
+  release();
+  await expect(page.locator(".ladder-fold")).toBeEnabled();
+  await expect(page.locator("#ladder-season")).toBeEnabled();
   await expect(listed(page)).toHaveCount(12);
   await unfold(page);
   const size = await barPlace(page);
@@ -263,11 +274,14 @@ test("a choice stands in the address and the bar keeps its size for every choice
   await expect(page).toHaveURL(/\?format=highlander&who=ai&league=gold-2$/);
   await expect(divisions.getByRole("button", { name: "Gold II", exact: true })).toBeFocused();
   expect(await barPlace(page)).toEqual(size);
+  await expect(board(page)).toHaveAttribute("aria-busy", "false");
   const last = stand.bodies.at(-1)?.request.board;
   expect(last).toMatchObject({ format: "highlander", track: "player", league: "gold", division: 2, players: "ai" });
   // the address brings the same board back
   stand.asked.length = 0;
   await page.reload();
+  // The skeleton also has no rows. Wait for the answer for this division.
+  await expect(page.locator(".ladder-quiet")).toBeVisible();
   await expect(listed(page)).toHaveCount(0);
   await unfold(page);
   await expect(page.getByRole("button", { name: "Highlander", exact: true })).toHaveAttribute("aria-pressed", "true");

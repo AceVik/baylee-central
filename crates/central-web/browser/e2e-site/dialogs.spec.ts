@@ -291,8 +291,23 @@ test("signed in, a gateway's button opens the dialog that hands it to the client
   await page.locator("a[data-gw-open]").first().click();
   await expect(plain).toBeVisible();
   await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
   await second.click();
   await expect(dialog.locator(".gw-pair-origin")).toHaveText(other);
   await expect(plain).toHaveAttribute("href", `baylee://gateway/add?origin=${encodeURIComponent(other)}`);
+  // Close and reopen before the browser delivers the queued close event.
+  const again = await page.evaluate(async () => {
+    const pair = document.querySelector<HTMLDialogElement>("#auth-pair");
+    const link = document.querySelector<HTMLAnchorElement>("a[data-gw-open]");
+    if (!pair || !link) throw new Error("Missing pairing dialog or gateway");
+    const closed = new Promise<void>((done) => pair.addEventListener("close", () => done(), { once: true }));
+    pair.close();
+    link.click();
+    await closed;
+    return link.dataset.gwOpen ?? "";
+  });
+  await expect(dialog).toHaveAttribute("data-origin", again);
+  await expect(dialog.locator(".gw-pair-origin")).toHaveText(again);
+  await expect(plain).toHaveAttribute("href", `baylee://gateway/add?origin=${encodeURIComponent(again)}`);
   expect(problems).toEqual([]);
 });

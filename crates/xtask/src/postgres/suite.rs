@@ -4,12 +4,12 @@
 //! program is built before its time starts: with a new compiler nothing is
 //! cached, and the build alone can take minutes.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
 
 use super::{Scope, roles::Secrets};
-use crate::fail::{Fail, Result};
+use crate::fail::{Fail, OrFail, Result};
 use crate::process::Watched;
 use crate::workspace;
 
@@ -24,6 +24,36 @@ const STORE: [&str; 3] = [
     "one_host_left",
 ];
 
+const ACCESS: &str = "tower_access::scoped_identity";
+const DELIVERY: &str = "tower_awards::scoped_delivery";
+
+const CLIENT: [&str; 5] = [
+    "real_native_login_restore_migration_and_adversarial_paths",
+    ACCESS,
+    DELIVERY,
+    "page_sign_in",
+    "device_sign_in",
+];
+
+type Tests = &'static [&'static str];
+
+fn selected(scope: Scope) -> (Tests, Tests) {
+    match scope {
+        Scope::All | Scope::Prebuilt => (&STORE, &CLIENT),
+        Scope::Store => (&STORE, &[]),
+        Scope::Replicas => (&STORE[1..], &[]),
+        Scope::TowerAwards => (&["tower_awards"], &[DELIVERY]),
+        Scope::TowerAccess => (&[], &[ACCESS]),
+        Scope::Page => (&["page_sign_in"], &["page_sign_in"]),
+        Scope::Devices => (&["device_sign_in"], &["device_sign_in"]),
+        Scope::Advent => (&["advent_staging_login_rolls_back_and_retries"], &[]),
+        Scope::Tower => (&["tower_authority"], &[]),
+        Scope::WebPlay => (&["web_play"], &[]),
+        Scope::AiPlayers => (&["ai_players"], &[]),
+        Scope::Administration => (&["administration"], &[]),
+    }
+}
+
 pub(super) fn run(
     root: &Path,
     port: u16,
@@ -31,95 +61,53 @@ pub(super) fn run(
     tls: &Path,
     scope: Scope,
 ) -> Result<()> {
-    if scope == Scope::TowerAwards {
-        run_suite(
-            root,
-            port,
-            secrets,
-            tls,
-            "central-postgres",
-            Some("tower_awards"),
-        )?;
-        return run_suite(
-            root,
-            port,
-            secrets,
-            tls,
-            "central-client",
-            Some("tower_awards::scoped_delivery"),
-        );
-    }
-    if scope == Scope::TowerAccess {
-        return run_suite(
-            root,
-            port,
-            secrets,
-            tls,
-            "central-client",
-            Some("tower_access::scoped_identity"),
-        );
-    }
-    // Both halves of a sign-in: the store's, and the client library's.
-    if let Some(filter) = match scope {
-        Scope::Page => Some("page_sign_in"),
-        Scope::Devices => Some("device_sign_in"),
-        _ => None,
-    } {
-        run_suite(root, port, secrets, tls, "central-postgres", Some(filter))?;
-        return run_suite(root, port, secrets, tls, "central-client", Some(filter));
-    }
-    let store = |filters: &[&str]| {
-        filters.iter().try_for_each(|filter| {
-            run_suite(root, port, secrets, tls, "central-postgres", Some(filter))
+    let (store, client) = selected(scope);
+    let suite = |package: &str, tests: Tests| {
+        if tests.is_empty() {
+            return Ok(());
+        }
+        let program = if scope == Scope::Prebuilt {
+            root.join("target/fixture").join(package)
+        } else {
+            build(root, package)?
+        };
+        tests.iter().try_for_each(|name| {
+            run_suite(
+                &root.join("crates").join(package),
+                port,
+                secrets,
+                tls,
+                &program,
+                name,
+            )
         })
     };
-    if scope == Scope::Store {
-        return store(&STORE);
-    }
-    if scope == Scope::Replicas {
-        return store(&STORE[1..]);
-    }
-    if scope != Scope::All {
-        return run_suite(
-            root,
-            port,
-            secrets,
-            tls,
-            "central-postgres",
-            Some(match scope {
-                Scope::Advent => "advent_staging_login_rolls_back_and_retries",
-                Scope::Tower => "tower_authority",
-                Scope::TowerAwards => "tower_awards",
-                Scope::WebPlay => "web_play",
-                Scope::AiPlayers => "ai_players",
-                _ => "administration",
-            }),
-        );
-    }
-    let client = |filter| run_suite(root, port, secrets, tls, "central-client", Some(filter));
-    client("real_native_login_restore_migration_and_adversarial_paths")?;
-    store(&STORE)?;
-    client("tower_access::scoped_identity")?;
-    client("tower_awards::scoped_delivery")?;
-    client("page_sign_in")?;
-    client("device_sign_in")
+    // Only the two databases are independent. In each, keep the same
+    // order, roles and rows between tests. Join both before cleanup, even
+    // when the first one fails.
+    std::thread::scope(|threads| {
+        let native = threads.spawn(|| suite("central-client", client));
+        let database = suite("central-postgres", store);
+        native
+            .join()
+            .or_fail("Native integration suite panicked")??;
+        database
+    })
 }
 
 fn run_suite(
-    root: &Path,
+    directory: &Path,
     port: u16,
     secrets: &Secrets,
     tls: &Path,
-    package: &str,
-    filter: Option<&str>,
+    program: &Path,
+    name: &str,
 ) -> Result<()> {
-    build(root, package)?;
-    println!("Running {package}'s PostgreSQL integration suite.");
-    let mut command = Command::new(workspace::cargo());
+    println!("Running PostgreSQL integration test {name}.");
+    let mut command = Command::new(program);
     command
-        .args(["test", "--locked", "-p", package, "--test", "postgres"])
-        .args(["--", "--ignored", "--test-threads=1"])
-        .current_dir(root)
+        .args(["--ignored", "--test-threads=1", "--exact", name])
+        .current_dir(directory)
         .env_remove("POSTGRES_PASSWORD")
         .env_remove("PGPASSWORD")
         .env_remove("DATABASE_URL")
@@ -138,9 +126,6 @@ fn run_suite(
         .env("CENTRAL_TEST_LEGACY_PASSWORD", &secrets.legacy)
         .env("CENTRAL_TEST_CA_PEM", tls.join("ca.pem"))
         .env("CENTRAL_TEST_WRONG_CA_PEM", tls.join("wrong.pem"));
-    if let Some(filter) = filter {
-        command.arg(filter);
-    }
     let tests = Watched::start(&mut command, "PostgreSQL integration tests failed")?;
     let (status, stdout, stderr) = tests.finish(
         Duration::from_mins(5),
@@ -162,16 +147,16 @@ fn run_suite(
 
 /// Builds the suite's program with a limit of its own. It gets no fixture and
 /// no password: a build script has no use for them.
-fn build(root: &Path, package: &str) -> Result<()> {
+fn build(root: &Path, package: &str) -> Result<PathBuf> {
     let mut command = Command::new(workspace::cargo());
     command
         .args(["test", "--locked", "-p", package, "--test", "postgres"])
-        .arg("--no-run")
+        .args(["--no-run", "--message-format=json-render-diagnostics"])
         .current_dir(root)
         .env_remove("POSTGRES_PASSWORD")
         .env_remove("PGPASSWORD")
         .env_remove("DATABASE_URL");
-    let (status, _, stderr) =
+    let (status, stdout, stderr) =
         Watched::start(&mut command, "PostgreSQL integration tests did not build")?.finish(
             Duration::from_mins(15),
             "Building the PostgreSQL integration tests timed out",
@@ -180,5 +165,15 @@ fn build(root: &Path, package: &str) -> Result<()> {
         println!("{}", String::from_utf8_lossy(&stderr));
         return Err(Fail::new("PostgreSQL integration tests did not build"));
     }
-    Ok(())
+    let mut binaries = stdout.split(|byte| *byte == b'\n').filter_map(|line| {
+        let message = serde_json::from_slice::<serde_json::Value>(line).ok()?;
+        (message["target"]["name"] == "postgres" && message["target"]["kind"][0] == "test")
+            .then_some(())?;
+        Some(PathBuf::from(message["executable"].as_str()?))
+    });
+    let binary = binaries.next().or_fail("Missing PostgreSQL test program")?;
+    if binaries.next().is_some() {
+        return Err(Fail::new("Ambiguous PostgreSQL test program"));
+    }
+    Ok(binary)
 }

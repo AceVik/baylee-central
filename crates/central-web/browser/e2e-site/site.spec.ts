@@ -487,6 +487,15 @@ test("what is typed before the islands run stays when they take the forms over",
   await expect(page.locator("#contact-count")).toContainText("29");
 });
 
+test("the next accessibility check sees a newly unlabelled button and its repair", async ({ page }) => {
+  await page.setContent('<html lang="en"><title>Test</title><main><h1>Test</h1><button>Submit</button></main></html>');
+  expect(await axe(page)).toEqual([]);
+  await page.locator("button").evaluate((button) => { button.textContent = ""; });
+  expect(await axe(page)).toContainEqual(expect.stringMatching(/^button-name: /));
+  await page.locator("button").evaluate((button) => { button.textContent = "Submit"; });
+  expect(await axe(page)).toEqual([]);
+});
+
 test("the sign-in and the registration keep what was typed before the islands ran", async ({ page }) => {
   let { promise: held, resolve: release } = Promise.withResolvers<void>();
   await page.route("**/assets/islands.*.wasm", async (route) => {
@@ -497,7 +506,9 @@ test("the sign-in and the registration keep what was typed before the islands ra
   await page.goto("/en/signin");
   const signin = page.locator("#auth-signin");
   await signin.getByLabel("Sign-in name").fill("early_erika");
+  await expect(signin.getByRole("button", { name: "Sign in", exact: true })).toBeDisabled();
   release();
+  await expect(signin.getByRole("button", { name: "Sign in", exact: true })).toBeEnabled();
   await expect(page.locator("html")).toHaveAttribute("data-islands", "ready");
   await expect(signin.getByLabel("Sign-in name")).toHaveValue("early_erika");
   ({ promise: held, resolve: release } = Promise.withResolvers<void>());
@@ -506,7 +517,9 @@ test("the sign-in and the registration keep what was typed before the islands ra
   await register.getByLabel("Sign-in name").fill("early_erika");
   await register.getByLabel("Display name").fill("Erika");
   await register.getByLabel("I am 13 or older.").check();
+  await expect(register.getByRole("button", { name: "Create account", exact: true })).toBeDisabled();
   release();
+  await expect(register.getByRole("button", { name: "Create account", exact: true })).toBeEnabled();
   await expect(page.locator("html")).toHaveAttribute("data-islands", "ready");
   await expect(register.getByLabel("Sign-in name")).toHaveValue("early_erika");
   await expect(register.getByLabel("I am 13 or older.")).toBeChecked();
@@ -560,12 +573,13 @@ test("the first screen says what Baylee is, offers the download and shows the ga
   expect(look).toEqual({ filter: "none", opacity: "1", covered: false });
 });
 
-test("on short screens and in long languages the first screen still holds the heading, the download and the game", async ({ page }, info) => {
-  onlyDesktop(info, "sets its own window sizes, so the project's size is irrelevant");
-  for (const size of [{ width: 1280, height: 720 }, { width: 1366, height: 650 }, { width: 1100, height: 700 }]) {
+for (const size of [{ width: 1280, height: 720 }, { width: 1366, height: 650 }, { width: 1100, height: 700 }]) {
+  test(`at ${size.width}×${size.height} on short screens and in long languages the first screen still holds the heading, the download and the game`, async ({ page }, info) => {
+    onlyDesktop(info, "sets its own window sizes, so the project's size is irrelevant");
     await page.setViewportSize(size);
     for (const lang of ["en", "de", "fr", "ru", "pt-br"]) {
       await page.goto(`/${lang}/`);
+      await page.evaluate(() => document.fonts.ready.then(() => undefined));
       const shots = await page.locator(".hero-shot").count();
       // the short screens' rules apply beside a recording, which production
       // always has; a build without one keeps the heading in the first screen
@@ -576,8 +590,8 @@ test("on short screens and in long languages the first screen still holds the he
         expect(box.y + box.height, `${lang} ${size.width}×${size.height}: ${selector}`).toBeLessThanOrEqual(size.height);
       }
     }
-  }
-});
+  });
+}
 
 test("the painting, not the recording, is the start page's largest paint", async ({ page }, info) => {
   onlyDesktop(info, "the desktop's first screen is the one measured");

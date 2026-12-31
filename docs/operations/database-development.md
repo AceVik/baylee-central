@@ -62,12 +62,14 @@ cargo xtask gate
 cargo xtask postgres
 ```
 
-The native HTTP suite, the store's and the two of the replicated ranked matches run
-separately against the same owned fixture, each with a five-minute deadline and an
-explicit check that its expected test ran. All must pass; a completed suite cannot
-consume the deadline of the next.
+The fixture builds each test program once. In CI, `postgres --prebuilt`
+uses those same programs from the workspace test build in `target/fixture`.
+The native client and store run alongside each other in separate databases.
+In each database tests run in order, one process at a time. Each exact test
+must report one pass within five minutes. Both processes must exit before
+the fixture is removed, including after a failure.
 
-([xtask](xtask.md)). The latter creates a fresh pinned official PostgreSQL image with ephemeral data,
+The [task](xtask.md) uses a pinned official PostgreSQL image with ephemeral data,
 a loopback-only random published port, memory/CPU/process limits and random
 synthetic credentials. DDL and runtime logins are distinct. PUBLIC database TEMP
 is revoked; the test subprocess does not inherit the bootstrap administrator

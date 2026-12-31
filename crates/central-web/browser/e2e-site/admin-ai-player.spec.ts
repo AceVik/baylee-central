@@ -363,6 +363,7 @@ test("rules and limits that another changed are not written over unseen", async 
   const { seen, problems } = await open(page, w, pageOf(MODEL));
   const rules = page.locator("section").filter({ has: page.locator("#ai-changes-title") });
   const cards = rules.locator("#ai-changes-drop");
+  await expect(cards).toHaveValue("3");
   await cards.fill("1");
   w.ai.setups[1].changes = { after_loss: 1, after_drop: 2, colours: "R", sets: [], forbidden: [] };
   await button(rules, "Save the rules").click();
@@ -373,12 +374,14 @@ test("rules and limits that another changed are not written over unseen", async 
   await button(newer, "Take this version").click();
   await expect(cards).toHaveValue("2");
   const limits = page.locator("section").filter({ has: page.locator("#ai-edit-title") });
+  await expect(limits.locator("#ai-edit-label")).toHaveValue("Funkenflug · KI");
   await limits.locator("#ai-edit-label").fill("Funke · KI");
   (w.aiPlayers[1] as { settings: { max_games: number } }).settings.max_games = 5;
   await button(limits, "Save changes").click();
   await expect(page.locator("#ai-wrong-edit")).toHaveText(/someone changed this meanwhile/);
   await expect(newer).toContainText("2 → 5");
   await button(newer, "Keep what I typed").click();
+  await expect(newer).toHaveCount(0);
   await expect(limits.locator("#ai-edit-label")).toHaveValue("Funke · KI");
   expect(changesAi(seen)).toEqual([]);
   expect(problems).toEqual([]);

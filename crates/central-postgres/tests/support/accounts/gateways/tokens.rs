@@ -365,7 +365,18 @@ async fn authentication(
         store.authenticate_gateway(&listing).await.err(),
         Some(Error::Rejected)
     );
-    tokio::time::sleep(std::time::Duration::from_secs(6)).await;
+    // Both calls must be outside the five-second heartbeat limit: the
+    // refusal below must be about the scope, not the previous heartbeat.
+    let aged = operator
+        .execute_raw(Statement::from_sql_and_values(
+            DbBackend::Postgres,
+            "UPDATE central_identity.gateways SET last_seen = last_seen - interval '6 seconds'
+             WHERE id = $1 AND last_seen IS NOT NULL",
+            [Uuid::from_bytes(gateway).into()],
+        ))
+        .await
+        .unwrap();
+    assert_eq!(aged.rows_affected(), 1);
     assert_eq!(
         store.gateway_heartbeat(&sso, &beat()).await.err(),
         Some(Error::Rejected)

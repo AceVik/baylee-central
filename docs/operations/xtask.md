@@ -89,21 +89,26 @@ statistics, countries, and the orders from the game client. The full command and
 
 ## Which runner runs what
 
-CI builds and
-tests Central's server, `central-service` and the crates only it needs, on
-Linux x86-64 alone, and checks on Windows and macOS just what the Baylee
-desktop client links from this repository.
+The [foundation workflow](../../.github/workflows/ci.yml) runs on
+`ubuntu-26.04`. Its jobs share artifacts only within the run. A pull
+request can read the dependency caches but only a push to main saves them.
+The release workflow takes no artifact from these checks.
 
-| runner | runs |
-| --- | --- |
-| ubuntu-24.04 | `gate` (the whole workspace, release build included), then `smoke` and `smoke --exercise-failure`; the separate Linux jobs run `postgres`, `crypto-scope` and `chrono-scope` with the audit and deny tools, `secrets`, `wasm --check` and the web app |
-| windows-2025, macos-15 (ARM64), macos-15-intel (x86-64) | `gate --client` |
-
-The verification job has a 40-minute ceiling. On 14 November 2026 its former
-25-minute ceiling canceled a cold Linux release build after the tests and doc
-tests had passed, while `central-service` was still compiling. The larger bound
-retains the complete gate and the lifecycle smoke checks; it does not change
-their assertions, per-operation deadlines or which checks are required to merge.
+- `tools` builds the task runner and prepares the pinned binding tool.
+  `fast-checks` checks formatting, policy, advisory scopes and documentation.
+  `lint` checks native code and both browser builds. The dependency and
+  secret scans have their own jobs.
+- `native` builds the workspace with all features and runs the doc tests.
+  `test` runs its nextest archive. The same build supplies the site server
+  and both [database test programs](database-development.md#running-real-database-checks).
+- `wasm` compares the crypto module byte for byte while `site-assets` builds
+  both sets of islands. `web` checks the scripts and proves the four
+  [browser shards](../../crates/central-web/browser/README.md) together
+  list every test exactly once.
+- `build-release` builds for x86-64-v3 and checks the development listener
+  and cleanup. `deploy` uses that build for the [installer rehearsal](release.md#the-installer-on-a-throwaway-server-deploy-test).
+- `verify` requires every one of these jobs to succeed, including every
+  browser shard. It also runs when a prerequisite fails or is skipped.
 
 `gate --client` runs the format check (the whole tree), the policy with its
 compiler probe and the crypto scope exactly as `gate` does, then clippy
@@ -137,7 +142,8 @@ Two limits remain:
 
 The gate additionally enforces the reviewed Ristretto advisory scope through
 `crypto-scope` ([review and removal condition](../decisions/bigint-advisory.md)).
-CI's dependency job runs it before the pinned audit and deny tools. A scanner
+CI's dependency job requires it to pass in `fast-checks` before running
+the pinned audit and deny tools. A scanner
 pass alone does not validate the exception's reachability bounds.
 It enforces the `chrono` advisory's exception the same way through
 `chrono-scope` ([the bound and its removal](../decisions/chrono-advisory.md)):

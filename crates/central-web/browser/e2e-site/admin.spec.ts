@@ -668,8 +668,7 @@ test("a browser signed in as another account meanwhile asks for no code, and a s
   await expect(page.locator(".frame-nav").getByRole("link", { name: "Profile", exact: true })).toBeVisible();
 });
 
-test("German, and the longest names, hold at 320 px in every step", async ({ page, context }) => {
-  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+async function germanWarning(page: Page, measure: boolean) {
   const w = world();
   // as long as a display name (16) and a sign-in name (24) get
   w.accounts.unshift(accountOf(20, "a_very-long.sign-in_name", { display_name: "Wolkenkratzer_99", tag: 0x7fffffff }));
@@ -679,14 +678,25 @@ test("German, and the longest names, hold at 320 px in every step", async ({ pag
   await expect(rows(page)).toHaveCount(3);
   await expect(page.locator("label[for=admin-search]")).toHaveText("Accounts suchen");
   await expect(page.getByText("Angezeigte Accounts: 3")).toBeVisible();
-  await sound(page);
+  if (measure) await sound(page);
   await opener(page, long).click();
   await expect(page.locator("#admin-account-title")).toHaveText("Wolkenkratzer_99#7fffffff");
   await expect(steps(page).locator("dl.facts dt").last()).toHaveText("Wiederherstellungscode");
-  await sound(page);
+  if (measure) await sound(page);
   await button(page, "Anmeldung zurücksetzen").click();
   await expect(page.locator("#admin-warning-title")).toHaveText("Bevor du einen Code ausstellst");
-  await sound(page);
+  if (measure) await sound(page);
+  return long;
+}
+
+test("German, and the longest names, hold at 320 px in every step up to the warning", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await germanWarning(page, true);
+});
+
+test("German, and the longest names, hold at 320 px in every step after the warning", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const long = await germanWarning(page, false);
   await button(page, "Ich habe geprüft, wer fragt").click();
   await expect(page.locator("label[for=admin-password]")).toHaveText("Dein Passwort, zur Bestätigung");
   await sound(page);

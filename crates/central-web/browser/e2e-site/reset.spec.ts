@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { expect, type Page, type Route, test } from "@playwright/test";
 
-import { axe, narrow, schemes, targets, watch } from "./check.ts";
+import { afterReading, axe, narrow, schemes, targets, watch } from "./check.ts";
 
 // The reset page (docs/accounts/account-reset.md) in a real browser, against a
 // stand-in for Central's browser surface. The crypto is real: the committed
@@ -499,7 +499,7 @@ test("someone without a code asks for one by mail: only a name is sent, not at a
   }
 
   // what is no sign-in name goes nowhere: Central's refusal would read as "no mail here"
-  await page.waitForTimeout(3_000);
+  await afterReading(page);
   const none = "That is not a sign-in name. Enter the name you sign in with, not your e-mail address.";
   for (const typed of ["", "er", "erika@example.org", "erika mustermann"]) {
     await mailName(page).fill(typed);
@@ -530,7 +530,7 @@ test("a code by mail that Central does not send is said as what it is", async ({
   await open(page);
   const alert = mail(page).getByRole("alert");
   await mailName(page).fill("erika");
-  await page.waitForTimeout(3_000);
+  await afterReading(page);
   const cases: [NonNullable<Answers["mail"]>, string][] = [
     ["busy", "Too many requests for now. Try again later."],
     ["none", "This server sends no mail. Ask an administrator for a reset code."],
@@ -609,7 +609,7 @@ test("the page speaks German by hand", async ({ page }) => {
   const block = mail(page);
   await expect(block.getByRole("heading", { level: 2, name: "Kein Reset-Code?" })).toBeVisible();
   await mailName(page).fill("erika");
-  await page.waitForTimeout(3_000);
+  await afterReading(page);
   await block.getByRole("button", { name: "Code per E-Mail schicken" }).click();
   await expect(block.getByRole("status")).toHaveText(
     "Wenn dieser Account eine bestätigte E-Mail-Adresse hat, ist ein Reset-Code dorthin unterwegs. Er gilt eine Stunde.",
@@ -715,7 +715,7 @@ test.describe("the code from the mail's button", () => {
       length: before + 1,
     });
     // nothing was asked of Central, and no request held the code
-    await page.waitForTimeout(500);
+    await expect(submit(page)).toBeEnabled();
     expect(seen).toEqual([]);
     expect(sent.filter((line) => line.includes(CODE) || line.includes("code="))).toEqual([]);
     // back and forth: the entry is the page without the code
@@ -723,6 +723,7 @@ test.describe("the code from the mail's button", () => {
     await expect(page).toHaveURL(/\/en\/$/);
     await page.goForward();
     await expect(page).toHaveURL(/\/en\/reset$/);
+    await expect(page.locator("html")).toHaveAttribute("data-islands", "ready");
     expect(await page.evaluate(() => location.hash)).toBe("");
     await page.reload();
     await expect(page.locator("html")).toHaveAttribute("data-islands", "ready");
@@ -739,6 +740,7 @@ test.describe("the code from the mail's button", () => {
     await page.getByLabel("New password", { exact: true }).fill(PASSWORD);
     await page.getByLabel("Repeat new password").fill(PASSWORD);
     expect(seen).toEqual([]);
+    expect(sent.filter((line) => line.includes(CODE) || line.includes("code="))).toEqual([]);
     await submit(page).click();
     await expect.poll(() => operations(seen), { timeout: 60_000 }).toContain("reset_start");
     expect(seen[0]).toEqual({ operation: "discover", username: "erika" });

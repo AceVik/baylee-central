@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 
 import { expect, type Page, type Route, test } from "@playwright/test";
 
-import { axe, targets } from "./check.ts";
+import { afterReading, axe, targets } from "./check.ts";
 import { NO_AWARDS } from "./awards.ts";
 
 // The sign-in's browser crypto, for real: the committed central-web-crypto
@@ -143,7 +143,7 @@ async function fillRegistration(page: Page) {
   await register.getByLabel("Repeat password").fill("violet lantern harbour");
   await register.getByLabel("I am 13 or older.").check();
   await page.getByRole("checkbox", { name: /I accept the terms of use/ }).check();
-  await page.waitForTimeout(3_000);
+  await afterReading(page);
 }
 
 const REFUSED = "The registration was not accepted. Try again.";

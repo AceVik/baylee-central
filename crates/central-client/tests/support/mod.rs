@@ -248,16 +248,20 @@ impl Http {
     }
 }
 
-/// Keep this long, mixed HTTP scenario below the global 32 requests/second
-/// public budget, regardless of CPU speed or where a one-second window starts.
-/// Exact budget exhaustion is asserted in dedicated boundary/limiter tests.
+/// Stay below 32 starts in any second. Count the time already spent on the
+/// wire and deriving keys. Leave room for the unpaced probes. The flood tests exercise the real limits.
 pub(super) fn pace() {
-    static LAST: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
-    let mut last = LAST.lock().unwrap();
-    if let Some(previous) = *last {
-        std::thread::sleep(Duration::from_millis(35).saturating_sub(previous.elapsed()));
+    use std::{collections::VecDeque, sync::Mutex, time::Instant};
+
+    static STARTS: Mutex<VecDeque<Instant>> = Mutex::new(VecDeque::new());
+    let mut starts = STARTS.lock().unwrap();
+    if starts.len() == 28 {
+        let oldest = starts.pop_front().unwrap();
+        if let Some(rest) = Duration::from_secs(1).checked_sub(oldest.elapsed()) {
+            std::thread::sleep(rest);
+        }
     }
-    *last = Some(std::time::Instant::now());
+    starts.push_back(Instant::now());
 }
 
 /// The fixture's key ring, as a restart restores it from its configuration: every service

@@ -5,29 +5,34 @@
 // so the pages need no inline script and no nonce.
 
 const root = document.documentElement;
-if (document.readyState !== "complete") {
-  await new Promise<void>((resolve) => window.addEventListener("load", () => resolve(), { once: true }));
-}
-await new Promise<void>((resolve) => {
-  requestAnimationFrame(() => setTimeout(resolve, 0));
-  setTimeout(resolve, 500);
-});
-// ... and once the page's largest paint is on screen, so the half
-// megabyte never holds it back; a browser that does not report it (or a
-// page that never paints one) waits a second at most.
-await new Promise<void>((resolve) => {
-  const types = typeof PerformanceObserver === "function" ? PerformanceObserver.supportedEntryTypes : undefined;
-  if (!types?.includes("largest-contentful-paint")) {
-    resolve();
-    return;
+// A page waiting for its account, consent question or open form needs
+// the handlers straight away. On a reading page leave the first paint to
+// the content as before. Closed dialogs still wait for wanted().
+if (!root.dataset.auth && !document.querySelector(".frame-main, .ladder-page, #authorize-steps, #authorize-page-steps")) {
+  if (document.readyState !== "complete") {
+    await new Promise<void>((resolve) => window.addEventListener("load", () => resolve(), { once: true }));
   }
-  const painted = new PerformanceObserver(() => {
-    painted.disconnect();
+  await new Promise<void>((resolve) => {
     requestAnimationFrame(() => setTimeout(resolve, 0));
+    setTimeout(resolve, 500);
   });
-  painted.observe({ type: "largest-contentful-paint", buffered: true });
-  setTimeout(resolve, 1000);
-});
+  // ... and once the page's largest paint is on screen, so the half
+  // megabyte never holds it back; a browser that does not report it (or a
+  // page that never paints one) waits a second at most.
+  await new Promise<void>((resolve) => {
+    const types = typeof PerformanceObserver === "function" ? PerformanceObserver.supportedEntryTypes : undefined;
+    if (!types?.includes("largest-contentful-paint")) {
+      resolve();
+      return;
+    }
+    const painted = new PerformanceObserver(() => {
+      painted.disconnect();
+      requestAnimationFrame(() => setTimeout(resolve, 0));
+    });
+    painted.observe({ type: "largest-contentful-paint", buffered: true });
+    setTimeout(resolve, 1000);
+  });
+}
 
 // the WebAssembly, fetched once for the document
 interface LoadedIslands {
@@ -52,8 +57,13 @@ async function hydrate(element: HTMLElement): Promise<void> {
   if (done !== null && typeof done === "object" && "then" in done && typeof (done as PromiseLike<unknown>).then === "function") {
     await (done as PromiseLike<unknown>);
   }
-  // `boot.js` holds a form's submit back until its island says this
+  // Release just the controls held by boot.js for this island.
   element.dataset.hydrated = "";
+  for (const control of element.querySelectorAll<HTMLButtonElement | HTMLSelectElement>("[data-await-hydration]")) {
+    if (control.closest("leptos-island") !== element) continue;
+    delete control.dataset.awaitHydration;
+    control.disabled = false;
+  }
 }
 
 // a closed dialog's islands wait for it to open

@@ -248,14 +248,16 @@ with systemd, PostgreSQL 18 and Git. The `central-stage` fixture simulates
 the releases page, mailer, gateway deployment, backup and ranked matches.
 Each scenario starts with an empty server and a synthetic release. Every
 refusal must give a reason. Use `cargo xtask deploy-test restored` to run
-only scenarios with `restored` in the name.
+only scenarios with `restored` in the name. CI runs `deploy-test --prebuilt`
+with the three programs from its x86-64-v3 release build. Four independent
+containers split the scenes by measured duration. All four must pass.
 
 The rehearsal scenes interrupt the private cluster, deny disk space,
 fail a migration and silently delete a row. They check the original
 process and records, cleanup and absence of a second alarm on retry.
 Another migration fails only after the running service stops.
 
-One scene has the real `central-service`, built as for tests, on its real tables
+One scene has the real `central-service` on its real tables
 with `ops/grants.sql` and over TLS: it goes in, a release after it fails and it
 comes back, the next one fails without a way back, its dump is restored, and a
 corrected one goes in. The releases that fail are the real one with a table, a

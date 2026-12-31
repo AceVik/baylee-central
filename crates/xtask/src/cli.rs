@@ -84,6 +84,8 @@ pub enum Task {
     /// The installer of releases on a throwaway server with systemd: every
     /// scene, or those whose name holds this.
     DeployTest(String),
+    /// Every scene with the programs from this run's release build.
+    DeployPrebuilt,
 }
 
 /// How to call it.
@@ -97,7 +99,7 @@ tasks:
   docs <check | fix | known>    every page and section named in documents and code exists;
                                 rewrites them after a move (docs --help)
   policy [--compiler-probe]     the code policy: unsafe, native sources, links, dependencies
-  postgres [--exercise-failure | --store-only | --advent-only | --tower-only | --tower-access-only | --tower-awards-only | --web-play-only | --page-only | --devices-only | --ai-only | --replicas-only | --administration-only] the PostgreSQL integration fixture (needs Docker and OpenSSL)
+  postgres [--prebuilt | --exercise-failure | --store-only | --advent-only | --tower-only | --tower-access-only | --tower-awards-only | --web-play-only | --page-only | --devices-only | --ai-only | --replicas-only | --administration-only] the PostgreSQL integration fixture (needs Docker and OpenSSL)
   smoke [--exercise-failure]    the development listener smoke test (build --release first)
   secrets                       the secret scan of the tree and the full history (pinned gitleaks)
   wasm [--check]                the website's WebAssembly crypto and glue (crates/central-web/crypto)
@@ -118,7 +120,7 @@ tasks:
                                 the package a server installs a release from, unsigned: tried on a
                                 throwaway PostgreSQL (needs Docker and OpenSSL), and back on the
                                 release before
-  deploy-test [part of a name]  the installer of releases (central-deploy) through updates, refusals and
+  deploy-test [--prebuilt | part of a name]  the installer of releases (central-deploy) through updates, refusals and
                                 accidents, on a throwaway server with systemd (needs Docker)";
 
 fn parse_package(flags: &[String]) -> Result<Task> {
@@ -269,6 +271,7 @@ fn parse_security_audio(flags: &[String]) -> Result<Task> {
 fn parse_postgres(flag: Option<&str>) -> Result<Task> {
     let scope = match flag {
         None | Some("--exercise-failure") => postgres::Scope::All,
+        Some("--prebuilt") => postgres::Scope::Prebuilt,
         Some("--advent-only") => postgres::Scope::Advent,
         Some("--tower-only") => postgres::Scope::Tower,
         Some("--tower-access-only") => postgres::Scope::TowerAccess,
@@ -323,6 +326,7 @@ pub fn parse(args: &[String]) -> Result<Task> {
         ("gate", None) => Ok(Task::Gate { client: false }),
         ("gate", Some("--client")) => Ok(Task::Gate { client: true }),
         ("crypto-scope", None) => Ok(Task::CryptoScope),
+        ("deploy-test", Some("--prebuilt")) => Ok(Task::DeployPrebuilt),
         ("deploy-test", part) if !part.is_some_and(|part| part.starts_with('-')) => {
             Ok(Task::DeployTest(part.unwrap_or_default().to_owned()))
         }
@@ -388,7 +392,8 @@ pub fn run(args: &[String]) -> Result<()> {
         Task::SecurityAudio(options) => security_audio::run(&root, &options),
         Task::Pgo(options) => pgo::run(&root, &options),
         Task::Package(options) => package::run(&root, &options),
-        Task::DeployTest(part) => deploy_test::run(&root, &part),
+        Task::DeployTest(part) => deploy_test::run(&root, Some(&part)),
+        Task::DeployPrebuilt => deploy_test::run(&root, None),
     }
 }
 

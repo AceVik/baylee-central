@@ -1,5 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
+import { otherShards } from "./shards.ts";
+
 // The server-rendered site (crates/central-web, docs/decisions/frontend-rewrite.md)
 // in a real browser: central-web in its development mode, serving the assets
 // `cargo xtask site` built and the synthetic data of
@@ -52,7 +54,7 @@ export default defineConfig({
   fullyParallel: true,
   retries: 0,
   reporter: [["list"]],
-  use: { baseURL: `http://127.0.0.1:${PORT}`, trace: "retain-on-failure" },
+  use: { baseURL: `http://127.0.0.1:${PORT}`, screenshot: "only-on-failure" },
   webServer: {
     command,
     cwd: "../../../..",
@@ -62,7 +64,7 @@ export default defineConfig({
     timeout: 30_000,
   },
   projects: [
-    { name: "desktop", use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } } },
-    { name: "phone", use: { ...devices["Pixel 7"] }, testMatch: PHONE_SPECS },
+    { name: "desktop", testIgnore: otherShards("desktop"), use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } } },
+    { name: "phone", testIgnore: otherShards("phone"), use: { ...devices["Pixel 7"] }, testMatch: PHONE_SPECS },
   ],
 });

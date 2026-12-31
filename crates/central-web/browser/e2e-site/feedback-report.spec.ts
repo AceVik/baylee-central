@@ -209,7 +209,7 @@ test("notes: added and removed by their author; a draft whose answer was lost st
   await page.locator("#fb-note").fill("kept");
   await page.locator("#fb-note").press("Control+Enter");
   await expect(page.locator("#fb-report-error")).toHaveText(/^No answer came back/);
-  expect(actions(o.seen, from)).toEqual(["add_report_note", "report"]);
+  await expect.poll(() => actions(o.seen, from)).toEqual(["add_report_note", "report"]);
   await expect(page.locator("#fb-note")).toHaveValue("kept");
   await harmless(page, o);
 });

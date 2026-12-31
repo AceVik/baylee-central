@@ -19,15 +19,59 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: 0
+  CARGO_PROFILE_TEST_DEBUG: 0
 
 jobs:
-  # Central and baylee.app target Linux x86-64-v3 on Ubuntu 26.04 exclusively.
-  # Branch protection note: replace legacy OS-matrix checks (`verify (ubuntu-24.04)`,
-  # `verify (windows-2025)`, `verify (macos-15)`, `verify (macos-15-intel)`) with
-  # `verify` below. All independent jobs fan out at t=0; only main pushes write
-  # shared Swatinem/rust-cache buckets so PRs stay fast without evicting main.
+  # Give each Cargo profile its own main-only writer. Executables shared
+  # between jobs come from this run only, including on fork pull requests.
+  tools:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 12
+    env:
+      BINDGEN_VERSION: "0.2.131"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.101.0 --profile minimal
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: central-tools
+          save-if: ${{ github.ref == 'refs/heads/main' && github.event_name == 'push' }}
+      - run: cargo build --locked --profile xtask -p xtask
+      # This binary depends on its own locked graph. A change to the
+      # workspace lockfile need not rebuild it.
+      - id: binding
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: target/wasm-bindgen-cli
+          key: ${{ runner.os }}-${{ runner.arch }}-wasm-bindgen-cli-${{ env.BINDGEN_VERSION }}
+      - name: Prepare the pinned binding tool for both WebAssembly builds
+        run: |
+          version=$BINDGEN_VERSION
+          grep -Fxq "pub const BINDGEN: &str = \"$version\";" crates/xtask/src/wasm.rs
+          dir=target/wasm-bindgen-cli/$version
+          if [[ ! -x "$dir/bin/wasm-bindgen" ]]; then
+            cargo install --locked wasm-bindgen-cli --bin wasm-bindgen --version "=$version" --root "$dir"
+          fi
+          test "$("$dir/bin/wasm-bindgen" --version)" = "wasm-bindgen $version"
+          tar cf tools.tar target/xtask/xtask "$dir/bin/wasm-bindgen"
+      - if: github.ref == 'refs/heads/main' && github.event_name == 'push' && steps.binding.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: target/wasm-bindgen-cli
+          key: ${{ steps.binding.outputs.cache-primary-key }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tools
+          path: tools.tar
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 1
 
   fast-checks:
+    needs: [tools]
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     defaults:
@@ -41,18 +85,19 @@ jobs:
           fetch-depth: 2
       - name: Install pinned toolchain
         run: rustup toolchain install 1.101.0 --profile minimal --component rustfmt
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          shared-key: central-dev
-          save-if: false
+          name: tools
+          path: .
+      - run: tar xf tools.tar && rm tools.tar
       - run: cargo fetch --locked
       - name: Format, code policy, compiler unsafe probe, advisory scopes and documentation
         run: |
           cargo fmt --all -- --check
-          cargo xtask policy --compiler-probe
-          cargo xtask crypto-scope
-          cargo xtask chrono-scope
-          cargo xtask docs check --strict --since HEAD^1
+          target/xtask/xtask policy --compiler-probe
+          target/xtask/xtask crypto-scope
+          target/xtask/xtask chrono-scope
+          target/xtask/xtask docs check --strict --since HEAD^1
 
   lint:
     runs-on: ubuntu-26.04
@@ -69,8 +114,8 @@ jobs:
       - uses: rui314/setup-mold@339e96b4ff1f3bd865856ba4cbbe8818a7acb038 # v1
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          shared-key: central-dev
-          save-if: false
+          shared-key: central-lint
+          save-if: ${{ github.ref == 'refs/heads/main' && github.event_name == 'push' }}
       - run: cargo fetch --locked
       - name: Native Web Push crypto and picture codec build tools
         run: sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 update && sudo apt-get install -y --no-install-recommends clang libclang-dev cmake nasm
@@ -81,7 +126,7 @@ jobs:
           cargo clippy --locked -p central-web -p central-web-islands --target wasm32-unknown-unknown --lib -- -D warnings
           cargo clippy --locked -p central-web -p central-web-islands --target wasm32-unknown-unknown --lib --all-features -- -D warnings
 
-  test:
+  native:
     runs-on: ubuntu-26.04
     timeout-minutes: 25
     defaults:
@@ -97,20 +142,75 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           shared-key: central-dev
-          cache-on-failure: true
           save-if: ${{ github.ref == 'refs/heads/main' && github.event_name == 'push' }}
       - uses: taiki-e/install-action@edd1279e3248d9222de8fec207326dd445618e0b # nextest
       - run: cargo fetch --locked
       - name: Native Web Push crypto and picture codec build tools
         run: sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 update && sudo apt-get install -y --no-install-recommends clang libclang-dev cmake nasm ffmpeg
-      - name: Run workspace unit, integration and doc tests
+      - name: Compile the workspace tests, site server and database fixtures once
+        run: |
+          cargo nextest archive --locked --workspace --all-targets --all-features --archive-file tests.tar.zst
+          tar --zstd -xOf tests.tar.zst --occurrence=1 target/nextest/binaries-metadata.json > binaries.json
+          mkdir -p target/fixture
+          for package in central-client central-postgres; do
+            binary=$(jq -er --arg key "$package::postgres" '.["rust-binaries"][$key]["binary-path"]' binaries.json)
+            strip -o "target/fixture/$package" "$binary"
+          done
+          strip -o server target/debug/central-web
+          tar cf fixture.tar target/fixture
+      - name: Documentation tests against the same build
         env:
           PICTURE_FFMPEG: /usr/bin/ffmpeg
           PICTURE_REQUIRE_FFMPEG: "1"
           PICTURE_REQUIRE_SVT: "1"
-        run: |
-          cargo nextest run --locked --workspace --all-targets --all-features --no-fail-fast
-          cargo test --locked --workspace --all-features --doc
+        run: cargo test --locked --workspace --all-features --doc
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: server
+          path: server
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fixture
+          path: fixture.tar
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tests
+          path: tests.tar.zst
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
+  test:
+    needs: [native]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.101.0 --profile minimal
+      - uses: taiki-e/install-action@edd1279e3248d9222de8fec207326dd445618e0b # nextest
+      # The policy fixture resolves the locked zeroize offline. The
+      # archive contains the test program, not Cargo's registry.
+      - run: cargo fetch --locked
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: tests
+          path: .
+      - name: Picture codec tools
+        run: sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - name: Run every workspace unit and integration test
+        env:
+          PICTURE_FFMPEG: /usr/bin/ffmpeg
+          PICTURE_REQUIRE_FFMPEG: "1"
+          PICTURE_REQUIRE_SVT: "1"
+        run: cargo nextest run --archive-file tests.tar.zst --extract-to "$GITHUB_WORKSPACE" --no-fail-fast
 
   build-release:
     runs-on: ubuntu-26.04
@@ -129,48 +229,50 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           shared-key: central-release-v3
-          cache-on-failure: true
           save-if: ${{ github.ref == 'refs/heads/main' && github.event_name == 'push' }}
       - run: cargo fetch --locked
       - name: Native Web Push crypto and picture codec build tools
         run: sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 update && sudo apt-get install -y --no-install-recommends clang libclang-dev cmake nasm
       - name: Build x86-64-v3 release binaries
         env:
+          # The rehearsal substitutes a different commit for each synthetic release.
+          CENTRAL_COMMIT: "1111111111111111111111111111111111111111"
           RUSTFLAGS: -C target-cpu=x86-64-v3
         run: cargo build --locked --workspace --all-features --release
       - name: Verify development lifecycle and failure cleanup
         run: |
-          cargo xtask smoke
+          target/release/xtask smoke
           set +e
-          failure=$(cargo xtask smoke --exercise-failure 2>&1 >/dev/null)
+          failure=$(target/release/xtask smoke --exercise-failure 2>&1 >/dev/null)
           status=$?
           set -e
           if [ "$status" -eq 0 ] || [ "$failure" != "Synthetic development failure" ]; then
             echo "Expected development failure did not occur: $failure"
             exit 1
           fi
+      - run: tar cf rehearsal.tar target/release/{xtask,central-deploy,central-stage,central-service}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rehearsal
+          path: rehearsal.tar
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 1
 
   verify:
-    needs: [fast-checks, lint, test, build-release, wasm]
+    needs: [tools, fast-checks, lint, native, test, build-release, wasm, postgres, deploy, web, site-assets, site, dependencies, secrets]
     if: always()
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:
-      - name: Aggregate required Rust gate results
-        shell: bash
+      - name: Require every build and every browser shard
         env:
-          FAST: ${{ needs.fast-checks.result }}
-          LINT: ${{ needs.lint.result }}
-          TEST: ${{ needs.test.result }}
-          REL: ${{ needs.build-release.result }}
-          WASM: ${{ needs.wasm.result }}
-        run: |
-          echo "fast-checks=$FAST lint=$LINT test=$TEST build-release=$REL wasm=$WASM"
-          if [ "$FAST" != "success" ] || [ "$LINT" != "success" ] || [ "$TEST" != "success" ] || [ "$REL" != "success" ] || [ "$WASM" != "success" ]; then
-            exit 1
-          fi
+          RESULTS: ${{ toJSON(needs) }}
+        run: jq -e 'length > 0 and all(.[]; .result == "success")' <<< "$RESULTS"
 
   dependencies:
+    # Check the reach of both advisory exceptions before the scanners.
+    needs: [fast-checks]
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     defaults:
@@ -185,15 +287,21 @@ jobs:
         run: rustup toolchain install 1.101.0 --profile minimal
       - name: Cache cargo-audit binary
         id: audit-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cargo/bin/cargo-audit
-          key: ${{ runner.os }}-cargo-audit-0.23.0
+          key: ${{ runner.os }}-${{ runner.arch }}-cargo-audit-0.23.0
       - if: steps.audit-cache.outputs.cache-hit != 'true'
         run: cargo install cargo-audit --version 0.23.0 --locked
       - run: cargo audit --deny warnings
+      - if: github.ref == 'refs/heads/main' && github.event_name == 'push' && steps.audit-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cargo/bin/cargo-audit
+          key: ${{ steps.audit-cache.outputs.cache-primary-key }}
 
   secrets:
+    needs: [tools]
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
@@ -202,36 +310,49 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - run: rustup toolchain install 1.101.0 --profile minimal
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          shared-key: central-dev
-          save-if: false
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+          name: tools
+          path: .
+      - run: tar xf tools.tar && rm tools.tar
+      - id: leaks-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: target/gitleaks
-          key: ${{ runner.os }}-gitleaks-8.30.1
+          key: ${{ runner.os }}-${{ runner.arch }}-gitleaks-8.30.1
       - name: Scan source and history with pinned Gitleaks, and its self-test
-        run: cargo xtask secrets
+        run: target/xtask/xtask secrets
+      - if: github.ref == 'refs/heads/main' && github.event_name == 'push' && steps.leaks-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: target/gitleaks
+          key: ${{ steps.leaks-cache.outputs.cache-primary-key }}
 
   postgres:
+    needs: [native, tools]
     runs-on: ubuntu-26.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: rustup toolchain install 1.101.0 --profile minimal
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          shared-key: central-dev
-          save-if: false
+          name: tools
+          path: .
+      - run: tar xf tools.tar && rm tools.tar
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: fixture
+          path: .
+      - run: tar xf fixture.tar
       - name: Real PostgreSQL migrations, roles, TLS and UUIDv7
-        run: cargo xtask postgres
+        run: target/xtask/xtask postgres --prebuilt
       - name: Fixture cleanup after failure
         shell: bash
         run: |
           set +e
-          failure=$(cargo xtask postgres --exercise-failure 2>&1 >/dev/null)
+          failure=$(target/xtask/xtask postgres --exercise-failure 2>&1 >/dev/null)
           status=$?
           set -e
           if [ "$status" -eq 0 ] || [ "$failure" != "Synthetic fixture failure" ]; then
@@ -242,22 +363,23 @@ jobs:
   # The installer of releases on a throwaway server with systemd and
   # PostgreSQL: updates, refusals and accidents (docs/operations/xtask.md).
   deploy:
+    needs: [build-release]
     runs-on: ubuntu-26.04
     timeout-minutes: 50
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: rustup toolchain install 1.101.0 --profile minimal
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          shared-key: central-dev
-          save-if: false
-      - name: Native Web Push crypto and picture codec build tools
-        run: sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 update && sudo apt-get install -y --no-install-recommends clang libclang-dev cmake nasm
-      - run: cargo xtask deploy-test
+          name: rehearsal
+          path: .
+      - run: grep -qw avx2 /proc/cpuinfo
+      - run: tar xf rehearsal.tar
+      - run: target/release/xtask deploy-test --prebuilt
 
   wasm:
+    needs: [tools]
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
@@ -268,10 +390,14 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           shared-key: central-wasm
-          cache-on-failure: true
           save-if: ${{ github.ref == 'refs/heads/main' && github.event_name == 'push' }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: tools
+          path: .
+      - run: tar xf tools.tar && rm tools.tar
       - name: Rebuild central-web-crypto and compare with crates/central-web/crypto
-        run: cargo xtask wasm --check
+        run: target/xtask/xtask wasm --check
 
   web:
     runs-on: ubuntu-26.04
@@ -286,59 +412,113 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26.15.1
-          cache: npm
-          cache-dependency-path: crates/central-web/browser/package-lock.json
+          package-manager-cache: false
       - run: npm ci --no-audit --no-fund
       - run: npm run check
+      - name: Require each project and test exactly once across the four shards
+        shell: bash
+        run: |
+          list_tests() {
+            npm run e2e:site -- --list | grep '^  \['
+          }
+          list_tests | sort > "$RUNNER_TEMP/all"
+          for shard in 1 2 3 4; do
+            CENTRAL_WEB_SHARD=$shard list_tests > "$RUNNER_TEMP/$shard"
+          done
+          sort "$RUNNER_TEMP"/{1,2,3,4} | diff -u "$RUNNER_TEMP/all" -
+      - run: tar cf browser.tar node_modules
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser
+          path: crates/central-web/browser/browser.tar
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 1
 
-  # The site ships the committed module, so it waits for the proof that the
-  # module is what its sources build.
-  site:
-    # Two machines share the browser suite, half the tests each.
-    name: site (${{ matrix.half }}/2)
-    needs: [wasm]
+  site-assets:
+    needs: [tools]
     runs-on: ubuntu-26.04
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        half: [1, 2]
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: tools
+          path: .
       - run: rustup toolchain install 1.101.0 --profile minimal --target wasm32-unknown-unknown
       - uses: rui314/setup-mold@339e96b4ff1f3bd865856ba4cbbe8818a7acb038 # v1
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           shared-key: central-site
-          cache-on-failure: true
           save-if: ${{ github.ref == 'refs/heads/main' && github.event_name == 'push' }}
+      - run: tar xf tools.tar && rm tools.tar
       - run: cargo fetch --locked
       - name: Install WASM optimizer and Brotli precompressor
         run: sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 update && sudo apt-get install -y --no-install-recommends binaryen brotli
-      - run: cargo build --locked -p central-web-server
       - env:
           CENTRAL_REQUIRE_WASM_OPT: "1"
-        run: cargo xtask site
+        run: target/xtask/xtask site
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site-assets
+          path: target/site
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 1
+
+  # All shards use the binaries, assets and npm installation tested in this run.
+  site:
+    name: site (${{ matrix.shard }}/4)
+    needs: [native, site-assets, wasm, web]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: server
+          path: .
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site-assets
+          path: target/site
+      - run: install -D -m 755 server target/debug/central-web
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26.15.1
-          cache: npm
-          cache-dependency-path: crates/central-web/browser/package-lock.json
-      - run: npm ci --no-audit --no-fund
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: browser
+          path: crates/central-web/browser
+      - run: tar xf browser.tar
         working-directory: crates/central-web/browser
       - name: Cache Playwright Chromium browser binaries
         id: pw-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-${{ hashFiles('crates/central-web/browser/package-lock.json') }}
+          key: ${{ runner.os }}-${{ runner.arch }}-chromium-${{ hashFiles('crates/central-web/browser/node_modules/playwright-core/browsers.json') }}
       - if: steps.pw-cache.outputs.cache-hit == 'true'
         run: npx playwright install-deps chromium
         working-directory: crates/central-web/browser
       - if: steps.pw-cache.outputs.cache-hit != 'true'
         run: npx playwright install --with-deps chromium
         working-directory: crates/central-web/browser
-      - run: npm run e2e:site -- --shard=${{ matrix.half }}/2
+      - if: github.ref == 'refs/heads/main' && github.event_name == 'push' && matrix.shard == 1 && steps.pw-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ steps.pw-cache.outputs.cache-primary-key }}
+      - run: npm run e2e:site
+        env:
+          CENTRAL_WEB_SHARD: ${{ matrix.shard }}
         working-directory: crates/central-web/browser
