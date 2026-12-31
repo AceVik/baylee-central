@@ -376,7 +376,7 @@ test("deleting for good: Central's refusal and an answer that never came are sai
   await expect(page.locator(".fb-confirm [role=alert]")).toHaveText(
     "Baylee Central counts your sign-in as older than 30 minutes. Try again, as you enter your password once more.",
   );
-  expect(actions(o.seen, from)).toEqual(["reports_bulk", "report"]);
+  await expect.poll(() => actions(o.seen, from)).toEqual(["reports_bulk", "report"]);
   await page.locator(".fb-confirm").getByRole("button", { name: "Cancel" }).click();
   w.staleUnseen = false;
   // no answer: perhaps deleted, so the list is read again

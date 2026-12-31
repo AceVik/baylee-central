@@ -15,6 +15,19 @@ export async function afterReading(page: Page): Promise<void> {
 // in the same document, never a result or a child frame's script.
 const installed = new WeakSet<Page>();
 
+/** What is still coming into place (a list that opens, a warning that
+ * fades in) is measured where it comes to rest, in its own font. */
+async function settled(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    const settling = document
+      .getAnimations()
+      .filter((animation) => animation.playState === "running")
+      .filter((animation) => Number.isFinite(Number(animation.effect?.getComputedTiming().endTime ?? Infinity)));
+    await Promise.all(settling.map((animation) => animation.finished.catch(() => undefined)));
+  });
+}
+
 /**
  * axe-core with every WCAG 2.2 A/AA rule and its best practices. Its
  * `target-size` rule is replaced by `targets` below: axe counts a target as
@@ -24,6 +37,7 @@ const installed = new WeakSet<Page>();
  * and is measured without that overlap.
  */
 export async function axe(page: Page): Promise<string[]> {
+  await settled(page);
   // On a single document axe.run checks the same rules without opening
   // a fresh tab for finishRun (which also takes focus from the form).
   // Keep the frame-aware path for any page with a child browsing context.
@@ -79,13 +93,8 @@ export async function schemes(page: Page): Promise<string[]> {
 
 /** Every visible control smaller than 44 × 44 CSS px, except links inside running text. */
 export async function targets(page: Page): Promise<string[]> {
-  return page.evaluate(async () => {
-    await document.fonts.ready;
-    // what is still coming into place (a list that opens) is measured where it comes to rest
-    const settling = document
-      .getAnimations()
-      .filter((animation) => Number.isFinite(Number(animation.effect?.getComputedTiming().endTime ?? Infinity)));
-    await Promise.all(settling.map((animation) => animation.finished.catch(() => undefined)));
+  await settled(page);
+  return page.evaluate(() => {
     const small: string[] = [];
     for (const element of document.querySelectorAll<HTMLElement>("a[href], button, input, textarea, select, summary")) {
       const rect = element.getBoundingClientRect();
