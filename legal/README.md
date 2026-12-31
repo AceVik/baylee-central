@@ -1,26 +1,34 @@
 # Legal texts of Baylee Central
 
-**Published versions** are 2026-12-10 for the terms and 2026-12-24 for the
+**Published versions** are 2026-12-10 for the terms and 2026-12-31 for the
 privacy notice.
 
-**Privacy notice for 0.6.0, draft updated 2026-12-31.** The proposed version
-is 2026-12-31. The owner must read the German wording before publication.
-Keep both version headers at `draft` until review. The eleven website texts
-are served independently of that marker. Hold the website build too.
-The nine languages besides German and English still need speaker review.
-The terms stay unchanged. A new notice is shown without asking for acceptance.
-
-The draft covers [ranked administration](../docs/administration.md#who-sits-in-a-ranked-game)
-and signed orders, [browser play](../docs/accounts/page-sign-in.md),
-[device sign-in](../docs/accounts/device-sign-in.md), [zone help](../docs/website/assistant.md#help-with-a-zones-cards),
-[Telegram](../docs/operations/telegram.md), [seasons and covers](../docs/accounts/browser.md#seasons-and-deck-covers)
-and spectator replays. Confirm the per-deck control and spectator playback
-in the release client. Use the gateway's actual recording cutoff for
-`[DATUM]` and `[DATE]` in both texts and all eleven locales. Include the
-time and zone if the cutoff falls during the day. Check the deployment
-settings and retention jobs, then publish the reviewed texts and website
-together. Update the version and cutoff checks in the website tests in
-that commit.
+**Version 2026-12-31 of the privacy policy: what release 0.6.0 adds (approved
+by the owner on 31 December 2026).** The owner approved the German wording,
+with three corrections: the website names both session cookies and their times,
+the new parts name their legal basis, and "frühere Saisons" became "vergangene
+Saisons". It covers what administrators see of running and finished ranked
+games ([administration](../docs/administration.md#who-sits-in-a-ranked-game))
+and the log of the orders Central signs for the official gateway, the sessions
+and browser storage of [play.baylee.app](../docs/accounts/page-sign-in.md),
+[device sign-in](../docs/accounts/device-sign-in.md) with the e-mail that
+reports a new device, the assistant and its
+[help with a zone's cards](../docs/website/assistant.md#help-with-a-zones-cards),
+the administrators' [Telegram alerts](../docs/operations/telegram.md), and what
+a public profile shows of
+[seasons and deck covers](../docs/accounts/browser.md#seasons-and-deck-covers).
+Signed-in players can also watch finished games there that began on or after 1
+January 2027. It changes §§ 3, 5, 6 and 7. The website's privacy page gains
+`privacy-device-sign-in`, `privacy-page`, `privacy-admin`, `privacy-assistant`,
+`privacy-telegram`, `privacy-book` and `privacy-spectators`, moves the last
+sentence of `privacy-recipients` to `privacy-transfers-end`, and changes
+`privacy-updated`, `privacy-device`, `privacy-account`, `privacy-email`,
+`privacy-cookie-title`, `privacy-cookie`, `privacy-counts`,
+`privacy-recipients`, `privacy-ranked` and `privacy-ranked-profile`, and
+`sec-signin-s5` on the security page (eleven languages; a model compared the
+nine other than German and English with the German text, no native speaker has
+read them). Nothing is accepted anew: the terms are unchanged, and a new
+privacy policy is shown, not accepted.
 
 **Version 2026-12-24 of the privacy policy: what a public profile shows of
 ranked games and of Advent, replays and language models (approved by the owner
