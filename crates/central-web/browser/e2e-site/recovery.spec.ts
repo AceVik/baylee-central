@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 
 import { expect, type Locator, type Page, type Route, test } from "@playwright/test";
 
-import { narrow, onlyDesktop, schemes, targets } from "./check.ts";
+import { afterReading, narrow, onlyDesktop, schemes, targets } from "./check.ts";
 
 // The registration's recovery-code step (crates/central-web/src/islands/auth.rs
 // `code_view`, keep.rs, and email.rs for the address) in a real browser,
@@ -212,8 +212,7 @@ async function open(page: Page, w: World, options: { manager?: boolean; path?: s
 // a route does not see what a service worker fetches: the canned Worker
 test.use({ serviceWorkers: "block" });
 
-// Each test registers first, which takes six seconds a person and Central
-// ask for, and several measure both schemes: the whole suite at once is
+// Each test registers first and several measure both schemes. The whole suite at once is
 // slower than 30 seconds a test allow.
 test.beforeEach(() => {
   test.slow();
@@ -227,7 +226,7 @@ async function register(page: Page, scope: Locator = page.locator("#auth-registe
   await scope.getByLabel("Repeat password").fill(PASSWORD);
   await scope.getByLabel("I am 13 or older.").check();
   await scope.getByRole("checkbox", { name: /I accept the terms of use/ }).check();
-  await page.waitForTimeout(3_000);
+  await afterReading(page);
   await scope.getByRole("button", { name: "Create account" }).click();
   await expect(scope.getByRole("heading", { name: "Your recovery code" })).toBeVisible({ timeout: 30_000 });
 }
@@ -360,9 +359,24 @@ test("the code step offers every way to keep the code, each made only when it is
 test("an address typed beside the code mails an encrypted ZIP backup cleanly on Continue", async ({ page }) => {
   const { seen, problems } = await open(page, world());
   await register(page);
-  await button(page, "Mail it to myself").click();
+  await expect(page.locator("#code-title")).toBeFocused();
+  const mail = button(page, "Mail it to myself");
+  const password = page.locator("#keep-zip-password");
+  // Enter the password field before the scheduled focus on the address.
+  // Both callbacks run on the first frame with the panel open.
+  await mail.evaluate((toggle: HTMLButtonElement) => new Promise<void>((done) => {
+    requestAnimationFrame(() => document.getElementById("keep-zip-password")?.focus());
+    toggle.click();
+    requestAnimationFrame(() => done());
+  }));
+  await expect(password).toBeFocused();
+  await mail.click();
+  await expect(mail).toHaveAttribute("aria-expanded", "false");
+  await mail.click();
+  await expect(field(page)).toBeFocused();
   await field(page).fill(ADDRESS);
-  await page.locator("#keep-zip-password").fill("zip-harbour-secret");
+  await password.fill("zip-harbour-secret");
+  await expect(field(page)).toHaveValue(ADDRESS);
   await expect(step(page).locator(".keep-zip-warn")).toHaveCount(0);
   // the box first
   await button(page, "Continue").click();
@@ -519,7 +533,7 @@ for (const where of ["page", "dialog"] as const) {
     await card.locator("#register-repeat").fill(PASSWORD);
     await card.locator("#register-age").check();
     await card.locator("#register-consent").check();
-    await page.waitForTimeout(3_000);
+    await afterReading(page);
     await card.getByRole("button", { name: "Account anlegen" }).click();
     await expect(card.locator("#code-title")).toBeVisible({ timeout: 30_000 });
     await expect(card.getByRole("button", { name: "Im Passwortmanager speichern" })).toBeVisible();

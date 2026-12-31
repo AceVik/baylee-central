@@ -6,7 +6,9 @@ use super::groups::{change, contact, create, message, post};
 use super::*;
 use central_api::groups::Change;
 use central_postgres::CHAT_SENDER_SHARE;
-use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement, prelude::Uuid};
+use sea_orm::{
+    ConnectionTrait, DatabaseConnection, DbBackend, Statement, TransactionTrait, prelude::Uuid,
+};
 
 const A: u32 = 0x7fff_ffdb;
 const B: u32 = 0x7fff_ffdc;
@@ -104,12 +106,34 @@ async fn sent_twice(store: &AccountStore, token: &Token, conv: &str, sealed: Sea
 }
 
 async fn emptied(operator: &DatabaseConnection) {
+    // Two full inboxes leave nearly ten thousand cascades. The table
+    // was empty when the planner last saw it. Give it current statistics
+    // for the (device, message_id) index and bound each delete, keeping
+    // the same statement deadline and one atomic cleanup.
     operator
-        .execute_unprepared(
-            "DELETE FROM central_identity.chat_messages WHERE conversation = 'fill'",
-        )
+        .execute_unprepared("ANALYZE central_identity.chat_deliveries")
         .await
         .unwrap();
+    let tx = operator.begin().await.unwrap();
+    let mut total = 0;
+    loop {
+        let deleted = tx
+            .execute_unprepared(
+                "DELETE FROM central_identity.chat_messages WHERE id IN
+                 (SELECT id FROM central_identity.chat_messages
+                  WHERE conversation = 'fill' ORDER BY id LIMIT 500)",
+            )
+            .await
+            .unwrap()
+            .rows_affected();
+        if deleted == 0 {
+            break;
+        }
+        total += deleted;
+        assert!(total <= u64::try_from(2 * MAX_DELIVERIES).unwrap());
+    }
+    assert!(total > 0);
+    tx.commit().await.unwrap();
 }
 
 pub(super) async fn run(

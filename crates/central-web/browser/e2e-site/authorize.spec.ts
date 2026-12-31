@@ -7,7 +7,7 @@
 // screen reader, on a phone and in every language.
 import { expect, type Page, type Route, test } from "@playwright/test";
 
-import { axe, onlyDesktop, schemes, targets, termsDigest } from "./check.ts";
+import { afterReading, axe, onlyDesktop, schemes, targets, termsDigest } from "./check.ts";
 
 const ACCOUNT = [1, 2, 3, 4, 5, 6, 0x70, 8, 0x80, 10, 11, 12, 13, 14, 15, 16];
 const GATEWAY = "https://gateway.example";
@@ -197,9 +197,8 @@ test("a press in the first 600 ms does nothing, and neither does one right after
     document.querySelector<HTMLButtonElement>("#authorize-go")?.click();
   });
   await expect(go(page)).toHaveAttribute("aria-disabled", "true");
-  await page.waitForTimeout(300);
-  expect(asked(seen, "web_play_approve")).toEqual([]);
   await expect(go(page)).toHaveAttribute("aria-disabled", "false");
+  expect(asked(seen, "web_play_approve")).toEqual([]);
   await go(page).click();
   await page.waitForURL(`${GATEWAY}/**`);
   expect(asked(seen, "web_play_approve")).toHaveLength(1);
@@ -353,12 +352,15 @@ test.describe("signing in on the way", () => {
     await page.route("**/assets/crypto-worker.*.js", (route) => route.fulfill({ contentType: "text/javascript", body: WORKER }));
     await page.goto(`/en/authorize${FRAGMENT}`);
     await steps(page).getByRole("link", { name: "Sign in" }).click();
+    await expect(page).toHaveURL(/\/en\/signin\?next=/);
     const signin = page.locator("#auth-signin");
     await expect(page.locator("html")).toHaveAttribute("data-islands", "ready");
+    await expect(signin.locator("leptos-island")).toHaveAttribute("data-hydrated", "");
     await signin.getByLabel("Sign-in name").fill("erika");
     await signin.getByLabel("Password", { exact: true }).fill("violet lantern harbour");
     await signin.getByRole("button", { name: "Sign in", exact: true }).click();
     await page.waitForURL(/\/en\/authorize$/);
+    await expect(page.locator("html")).toHaveAttribute("data-islands", "ready");
     await expect(go(page)).toHaveAttribute("aria-disabled", "false");
     await go(page).click();
     await page.waitForURL(`${GATEWAY}/**`);
@@ -373,11 +375,13 @@ test.describe("signing in on the way", () => {
     await page.goto(`/en/signin?next=${encodeURIComponent(`/en/authorize${FRAGMENT}`)}`);
     const signin = page.locator("#auth-signin");
     await expect(page.locator("html")).toHaveAttribute("data-islands", "ready");
+    await expect(signin.locator("leptos-island")).toHaveAttribute("data-hydrated", "");
     await expect(signin.getByRole("link", { name: "Create one" })).toHaveAttribute("href", "/en/register?next=%2Fen%2Fauthorize");
     await signin.getByLabel("Sign-in name").fill("erika");
     await signin.getByLabel("Password", { exact: true }).fill("violet lantern harbour");
     await signin.getByRole("button", { name: "Sign in", exact: true }).click();
     await page.waitForURL(/\/en\/authorize$/);
+    await expect(page.locator("html")).toHaveAttribute("data-islands", "ready");
     await expect(title(page)).toHaveText("Nothing to confirm");
     expect(await page.evaluate(() => sessionStorage.getItem("baylee-authorize"))).toBeNull();
     expect(asked(seen, "web_play_target")).toEqual([]);
@@ -390,6 +394,7 @@ test.describe("signing in on the way", () => {
     await page.goto(`/en/authorize${FRAGMENT}`);
     // by way of the other form: both lead back here
     await steps(page).getByRole("link", { name: "Sign in" }).click();
+    await expect(page).toHaveURL(/\/en\/signin\?next=/);
     await expect(page.locator("html")).toHaveAttribute("data-islands", "ready");
     await page.locator("#auth-signin").getByRole("link", { name: "Create one" }).click();
     await page.waitForURL(/\/en\/register\?next=/);
@@ -402,11 +407,12 @@ test.describe("signing in on the way", () => {
     await register.getByLabel("Repeat password").fill("violet lantern harbour");
     await register.getByLabel("I am 13 or older.").check();
     await register.getByRole("checkbox", { name: /I accept the terms of use/ }).check();
-    await page.waitForTimeout(3_000);
+    await afterReading(page);
     await register.getByRole("button", { name: "Create account" }).click();
     await page.locator("#code-kept").check({ timeout: 30_000 });
     await page.locator("section[aria-labelledby=code-title]").getByRole("button", { name: "Continue", exact: true }).click();
     await page.waitForURL(/\/en\/authorize$/);
+    await expect(page.locator("html")).toHaveAttribute("data-islands", "ready");
     await expect(go(page)).toBeVisible();
   });
 });

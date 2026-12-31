@@ -357,17 +357,30 @@ test("the invitation's dialog draws the recruiter's medal and the way to the nex
   const { problems } = await open(page, [], { ...world([]), recruiter: { kind: "recruiter", count: 4, tier: "silver", next: 10 } });
   await page.goto("/en/account/chat");
   await page.locator(".msgr-tabs").getByRole("link", { name: /Contacts/ }).click({ timeout: 15_000 });
-  await page.locator("#people-invite-btn").click();
+  await expect(page).toHaveURL(/\/en\/account\/contacts$/);
+  const invite = page.locator("#people-invite-btn");
+  await invite.click();
+  await expect(invite).toHaveAttribute("aria-expanded", "true");
   const banner = page.locator(".invite-medal-banner[data-tier='silver']");
   await expect(banner).toBeVisible();
-  const art = await banner.locator("canvas[data-rank-motif='recruiter']").boundingBox();
-  if (!art) throw new Error("no medal");
-  expect(Math.abs(art.width - art.height)).toBeLessThanOrEqual(1);
-  // as wide as the words over it
-  const bar = await banner.locator("progress").boundingBox();
-  const body = await banner.locator(".invite-medal-body").boundingBox();
-  expect(Math.abs((bar?.width ?? 0) - (body?.width ?? 0))).toBeLessThanOrEqual(1);
-  expect(bar?.height ?? 0).toBeGreaterThanOrEqual(3);
+  // Measure one layout. A dialog scales as it opens and the label's
+  // font can arrive between two boundingBox calls.
+  const boxes = await banner.evaluate(async (element) => {
+    await document.fonts.ready;
+    const dialog = element.closest("dialog");
+    if (!dialog?.open) throw new Error("no open invitation dialog");
+    await Promise.all(dialog.getAnimations().map((animation) => animation.finished));
+    const box = (selector: string) => {
+      const node = element.querySelector(selector);
+      if (!node) throw new Error(`missing ${selector}`);
+      return node.getBoundingClientRect().toJSON();
+    };
+    return { art: box("canvas[data-rank-motif='recruiter']"), bar: box("progress"), body: box(".invite-medal-body") };
+  });
+  expect(boxes.art.width).toBeGreaterThan(0);
+  expect(Math.abs(boxes.art.width - boxes.art.height)).toBeLessThanOrEqual(1);
+  expect(Math.abs(boxes.bar.width - boxes.body.width)).toBeLessThanOrEqual(1);
+  expect(boxes.bar.height).toBeGreaterThanOrEqual(3);
   await expect(banner.locator(".invite-medal-pip[data-earned='true']")).toHaveCount(2);
   expect(problems).toEqual([]);
 });
@@ -784,6 +797,13 @@ test("a line arriving marks its row and leaves the rest of the list, and its foc
   // the same element, still focused: the list was not drawn anew
   await expect(bea).toBeFocused();
   await expect(bea).toHaveAttribute("data-probe", "kept");
+  // The row that changes must keep its own focus as well.
+  await group.focus();
+  await group.evaluate((row) => row.setAttribute("data-probe", "kept"));
+  arrive(held, "Almost here.");
+  await expect(group).toContainText("Bea: Almost here.", { timeout: 15_000 });
+  await expect(group).toBeFocused();
+  await expect(group).toHaveAttribute("data-probe", "kept");
   // the marked row, measured
   expect(await schemes(page)).toEqual([]);
   expect(await targets(page)).toEqual([]);

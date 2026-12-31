@@ -527,32 +527,6 @@ fn chat_search_bar(lang: Lang, query: RwSignal<String>) -> impl IntoView {
     }
 }
 
-fn conv_row_key(
-    c: &Conversation,
-) -> (
-    String,
-    Option<String>,
-    usize,
-    String,
-    bool,
-    Option<PictureKey>,
-    bool,
-) {
-    let (pic, moving) = match &c.kind {
-        Kind::Group(g) => (g.picture_key, g.picture_moving),
-        _ => (None, false),
-    };
-    (
-        c.id.clone(),
-        c.last.as_ref().map(|m| m.id.clone()),
-        c.unread,
-        c.title.clone(),
-        c.open,
-        pic,
-        moving,
-    )
-}
-
 fn conv_list_keys(
     event: &leptos::ev::KeyboardEvent,
     visible: Memo<Vec<Conversation>>,
@@ -577,6 +551,26 @@ fn conv_list_keys(
     event.prevent_default();
     rove.set(Some(ids[next].clone()));
     focus(&row_id(&ids[next]));
+}
+
+/// A keyed move can detach and reinsert the focused link. Restore only
+/// that same link, after reconciliation, if nothing else took focus.
+fn keep_row_focus() {
+    #[cfg(target_arch = "wasm32")]
+    if let Some(active) = document().active_element()
+        && active.matches(".conv-row").unwrap_or(false)
+        && let Ok(link) = active.dyn_into::<web_sys::HtmlElement>()
+    {
+        leptos::task::spawn_local(async move {
+            if link.is_connected()
+                && document()
+                    .active_element()
+                    .is_some_and(|next| next.tag_name() == "BODY")
+            {
+                let _ = link.focus();
+            }
+        });
+    }
 }
 
 /// The Chats half: search, a new group, invitations, the list.
@@ -650,8 +644,18 @@ fn chats_panel(
         None => view! {
             <nav class="conv-nav" aria-label=words::chat_conversations(lang)>
                 <ul class="conv-list" on:keydown=move |ev| conv_list_keys(&ev, paged, anchor, rove)>
-                    <For each=move || paged.get() key=conv_row_key
-                        children=move |c| row(lang, &c, own, ctl, pick) />
+                    <ForEnumerate each=move || {
+                            keep_row_focus();
+                            paged.get()
+                        } key=|c| c.id.clone()
+                        children=move |index, c| {
+                            // A new last line must not replace the link under the keyboard.
+                            let id = c.id.clone();
+                            let current = Memo::new(move |_| paged.with(|items| {
+                                items.get(index.get()).filter(|item| item.id == id).cloned()
+                            }));
+                            row(lang, c.id, current, own, ctl, pick)
+                        } />
                 </ul>
             </nav>
             {move || (total.get() > shown.get()).then(|| view! {
@@ -683,13 +687,59 @@ struct Pick {
     choose: Callback<String>,
 }
 
-fn row(lang: Lang, c: &Conversation, own: u32, ctl: Ctl, pick: Pick) -> AnyView {
+fn row(
+    lang: Lang,
+    id: String,
+    current: Memo<Option<Conversation>>,
+    own: u32,
+    ctl: Ctl,
+    pick: Pick,
+) -> AnyView {
     let Pick {
         selected,
         anchor,
         rove,
         choose,
     } = pick;
+    let is_current = {
+        let id = id.clone();
+        move || selected.get().as_deref() == Some(id.as_str())
+    };
+    let tabindex = {
+        let id = id.clone();
+        move || {
+            if anchor.get().as_deref() == Some(id.as_str()) {
+                "0"
+            } else {
+                "-1"
+            }
+        }
+    };
+    let element = row_id(&id);
+    let link = href(lang, Tab::Chats, Some(&id));
+    let focused = id.clone();
+    view! {
+        <li>
+            <a id=element class="conv-row" href=link
+                aria-current=move || is_current().then_some("true") tabindex=tabindex
+                data-unread=move || current.with(|item| {
+                    item.as_ref().is_some_and(|c| c.unread > 0).then_some("true")
+                })
+                on:focus=move |_| rove.set(Some(focused.clone()))
+                on:click=move |event: leptos::ev::MouseEvent| {
+                    if !(event.ctrl_key() || event.meta_key() || event.shift_key()) {
+                        event.prevent_default();
+                        choose.run(id.clone());
+                    }
+                }>
+                {move || current.with(|item| item.as_ref().map(|c| row_content(lang, c, own, ctl)))}
+            </a>
+        </li>
+    }
+    .into_any()
+}
+
+fn row_content(lang: Lang, c: &Conversation, own: u32, ctl: Ctl) -> AnyView {
     let id = c.id.clone();
     let name = match &c.kind {
         Kind::Former => words::chat_former_group(lang).to_owned(),
@@ -734,53 +784,26 @@ fn row(lang: Lang, c: &Conversation, own: u32, ctl: Ctl, pick: Pick) -> AnyView 
             <span class="badge">{c.unread}<span class="visually-hidden">{format!(" {}", words::chat_unread(lang))}</span></span>
         }
     });
-    let is_current = {
-        let id = id.clone();
-        move || selected.get().as_deref() == Some(id.as_str())
-    };
-    let tabindex = {
-        let id = id.clone();
-        move || {
-            if anchor.get().as_deref() == Some(id.as_str()) {
-                "0"
-            } else {
-                "-1"
-            }
-        }
-    };
-    let (to, focused) = (id.clone(), id.clone());
     view! {
-        <li>
-            <a id=row_id(&id) class="conv-row" href=href(lang, Tab::Chats, Some(&id))
-                aria-current=move || is_current().then_some("true") tabindex=tabindex
-                data-unread=(c.unread > 0).then_some("true")
-                on:focus=move |_| rove.set(Some(focused.clone()))
-                on:click=move |event: leptos::ev::MouseEvent| {
-                    if !(event.ctrl_key() || event.meta_key() || event.shift_key()) {
-                        event.prevent_default();
-                        choose.run(to.clone());
-                    }
-                }>
-                {match &c.kind {
-                    Kind::Direct(p) => avatar(&name, &id, false, Some(p.tag)),
-                    Kind::Group(g) => {
-                        group_avatar(&id, g.picture_key.map(|k| (k, g.picture_moving)))
-                    }
-                    Kind::Former => group_avatar(&id, None),
-                }}
-                <span class="conv-main">
-                    <span class="conv-top">
-                        <bdi class="conv-name" translate="no">{name.clone()}</bdi>{tag}{when}
-                    </span>
-                    <span class="conv-bottom">
-                        <span class="conv-preview">{who}{preview}</span>{unread}
-                    </span>
-                </span>
-            </a>
-        </li>
+        {match &c.kind {
+            Kind::Direct(p) => avatar(&name, &id, false, Some(p.tag)),
+            Kind::Group(g) => {
+                group_avatar(&id, g.picture_key.map(|k| (k, g.picture_moving)))
+            }
+            Kind::Former => group_avatar(&id, None),
+        }}
+        <span class="conv-main">
+            <span class="conv-top">
+                <bdi class="conv-name" translate="no">{name.clone()}</bdi>{tag}{when}
+            </span>
+            <span class="conv-bottom">
+                <span class="conv-preview">{who}{preview}</span>{unread}
+            </span>
+        </span>
     }
     .into_any()
 }
+
 /// A message, whether it starts a run of one sender's lines, and whether it
 /// ends one.
 type Line = (Message, bool, bool);

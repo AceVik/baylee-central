@@ -415,7 +415,9 @@ fn ways_inner(lang: Lang, code: &str, name: &str, way: MailWay) -> impl IntoView
             let next = !backup.chosen.get_untracked();
             backup.chosen.set(next);
             if next {
-                focus::after_render("#code-email");
+                // A password manager or a quick Tab can already be in the
+                // password field when the next frame arrives.
+                focus::after_render("#code-mail-panel:not(:focus-within) #code-email");
             }
         }
     };

@@ -4,6 +4,17 @@ import { createHash } from "node:crypto";
 import { AxeBuilder } from "@axe-core/playwright";
 import { test, type Page, type TestInfo } from "@playwright/test";
 
+/** Registration and reset mail compare Date.now with the time the
+ * form appeared. Advance that clock, leaving timers and the worker alone. */
+export async function afterReading(page: Page): Promise<void> {
+  const now = await page.evaluate(() => Date.now());
+  await page.clock.setSystemTime(new Date(now + 3_000));
+}
+
+// axe.run clears its results after each call. Reuse just the library
+// in the same document, never a result or a child frame's script.
+const installed = new WeakSet<Page>();
+
 /**
  * axe-core with every WCAG 2.2 A/AA rule and its best practices. Its
  * `target-size` rule is replaced by `targets` below: axe counts a target as
@@ -13,10 +24,20 @@ import { test, type Page, type TestInfo } from "@playwright/test";
  * and is measured without that overlap.
  */
 export async function axe(page: Page): Promise<string[]> {
-  const result = await new AxeBuilder({ page })
+  // On a single document axe.run checks the same rules without opening
+  // a fresh tab for finishRun (which also takes focus from the form).
+  // Keep the frame-aware path for any page with a child browsing context.
+  const single = page.frames().length === 1;
+  const reuse = single && installed.has(page);
+  if (single && !reuse) page.once("framenavigated", () => installed.delete(page));
+  const result = await new AxeBuilder({ page, axeSource: reuse ? "void 0;" : undefined })
+    .setLegacyMode(single)
+    .options({ resultTypes: ["violations"] })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
     .disableRules(["target-size"])
     .analyze();
+  if (single && page.frames().length !== 1) throw new Error("A frame appeared during the accessibility check");
+  if (single) installed.add(page);
   return result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`);
 }
 
@@ -32,12 +53,23 @@ export async function axe(page: Page): Promise<string[]> {
 export async function schemes(page: Page): Promise<string[]> {
   const found: string[] = [];
   const inks: string[] = [];
+  // Chromium keeps cancelled scroll-driven reveals in getAnimations()
+  // until the next rendering update. Check that motion stops immediately
+  // and let the browser discard those idle entries before changing colour.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.evaluate(async () => {
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) throw new Error("Motion preference did not change");
+    if (document.getAnimations().some((a) => a.playState !== "idle")) throw new Error("Motion did not stop");
+    await new Promise<void>((done) => requestAnimationFrame(() => done()));
+  });
   for (const scheme of ["dark", "light"] as const) {
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
-    // a colour still fading would be measured in between: with reduced motion nothing fades
-    const fading = await page.evaluate(() => document.getAnimations().length);
+    const { ink, fading } = await page.evaluate((name) => {
+      if (!matchMedia(`(prefers-color-scheme: ${name})`).matches) throw new Error("Colour preference did not change");
+      return { ink: getComputedStyle(document.body).color, fading: document.getAnimations().length };
+    }, scheme);
     if (fading > 0) found.push(`${scheme}: ${fading} animations run with reduced motion asked for`);
-    inks.push(await page.evaluate(() => getComputedStyle(document.body).color));
+    inks.push(ink);
     found.push(...(await axe(page)).map((violation) => `${scheme}: ${violation}`));
   }
   await page.emulateMedia({ colorScheme: "light", reducedMotion: null });
@@ -48,6 +80,7 @@ export async function schemes(page: Page): Promise<string[]> {
 /** Every visible control smaller than 44 × 44 CSS px, except links inside running text. */
 export async function targets(page: Page): Promise<string[]> {
   return page.evaluate(async () => {
+    await document.fonts.ready;
     // what is still coming into place (a list that opens) is measured where it comes to rest
     const settling = document
       .getAnimations()
@@ -91,7 +124,10 @@ export async function targets(page: Page): Promise<string[]> {
 export async function narrow(page: Page): Promise<number> {
   const before = page.viewportSize();
   await page.setViewportSize({ width: 320, height: 812 });
-  const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  const wide = await page.evaluate(async () => {
+    await document.fonts.ready;
+    return document.documentElement.scrollWidth - document.documentElement.clientWidth;
+  });
   if (before) await page.setViewportSize(before);
   return Math.max(0, wide);
 }

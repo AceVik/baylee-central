@@ -20,6 +20,28 @@ fn advent_fixture_is_an_explicit_development_scope() {
 }
 
 #[test]
+fn prebuilt_fixtures_run_the_complete_suite_only() {
+    assert_eq!(
+        parse(&args("postgres --prebuilt")),
+        Ok(Task::Postgres {
+            exercise_failure: false,
+            scope: PostgresScope::Prebuilt,
+        })
+    );
+    assert_eq!(
+        parse(&args("deploy-test --prebuilt")),
+        Ok(Task::DeployPrebuilt)
+    );
+    for command in [
+        "deploy-test --odd",
+        "deploy-test --prebuilt broken",
+        "postgres --prebuilt --store-only",
+    ] {
+        assert!(parse(&args(command)).is_err());
+    }
+}
+
+#[test]
 fn every_task_and_flag_parses() {
     assert_eq!(parse(&args("gate")), Ok(Task::Gate { client: false }));
     assert_eq!(

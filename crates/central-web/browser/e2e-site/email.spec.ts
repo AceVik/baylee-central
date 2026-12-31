@@ -194,6 +194,11 @@ self.addEventListener("message", (event) => {
 
 type Opened = { seen: Body[]; problems: string[] };
 
+// The security page can finish starting before its redirect commits.
+async function profile(page: Page) {
+  await page.waitForURL(/\/en\/account\/profile(?:#.*)?$/);
+}
+
 async function open(page: Page, w: World, options: { path?: string; canned?: boolean } = {}): Promise<Opened> {
   const seen: Body[] = [];
   const problems: string[] = [];
@@ -210,6 +215,7 @@ async function open(page: Page, w: World, options: { path?: string; canned?: boo
     await page.route("**/assets/crypto-worker.*.js", (route) => route.fulfill({ contentType: "text/javascript", body: WORKER }));
   }
   await page.goto(options.path ?? "/en/account/profile");
+  if (options.path?.startsWith("/en/account/security#code=")) await profile(page);
   await expect(page.locator("html")).toHaveAttribute("data-islands", "ready");
   return { seen, problems };
 }
@@ -771,11 +777,10 @@ test.describe("the code from the confirmation mail's button", () => {
     await expect(code(page)).toHaveValue(CODE);
     await gone(page);
     // only the state was read: nothing was confirmed by itself
-    await page.waitForTimeout(500);
+    await sound(page);
     expect(actions(seen)).toEqual(["status"]);
     expect(w.held.address).toBeNull();
     expect(sent.filter((line) => line.includes(CODE) || line.includes("code="))).toEqual([]);
-    await sound(page);
     // a reload reads the state again and finds no code
     await page.reload();
     await expect(page.locator("html")).toHaveAttribute("data-islands", "ready");
@@ -794,6 +799,7 @@ test.describe("the code from the confirmation mail's button", () => {
     // opened as a page of its own, it is filled, and the person confirms it
     await page.goto("/en/account");
     await page.goto(LINKED);
+    await profile(page);
     await expect(page.locator("html")).toHaveAttribute("data-islands", "ready");
     await expect(code(page)).toHaveValue(CODE);
     await gone(page);
@@ -883,6 +889,7 @@ test.describe("the code from the confirmation mail's button", () => {
     const seen: Body[] = [];
     await page.route("**/api/v1", central(seen, world(waiting())));
     await page.goto(LINKED);
+    await profile(page);
     await expect(page.locator("html")).toHaveAttribute("data-islands", "ready");
     await expect(page.getByText("You are not signed in.")).toBeVisible();
     await gone(page);

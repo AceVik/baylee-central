@@ -305,6 +305,15 @@ impl Socket {
         assert_eq!(self.hear(QUIET), Heard::Nothing);
     }
 
+    /// Both listeners must stay quiet for the full interval after the
+    /// same event. Keep reading pings on both while the interval runs.
+    fn quiet_with(&mut self, other: &mut Self) {
+        std::thread::scope(|threads| {
+            threads.spawn(|| other.quiet());
+            self.quiet();
+        });
+    }
+
     /// The socket still stands: a ping of the client's own is answered.
     fn answers_a_ping(&mut self) {
         self.send(&masked(0x89, b"still there"));
@@ -959,8 +968,7 @@ fn tables(http: &Http, [a, b, c]: [&mut Player; 3]) {
     report(c, Some(Activity::Playing), Some(shared.clone()));
     assert_eq!(alice.text(), table_text(c, Some(&shared)));
     // C's own socket and the stranger hear nothing of it
-    carol.quiet();
-    bob.quiet();
+    carol.quiet_with(&mut bob);
     // C chooses offline: A sees C go with its table, and then nothing of
     // what C shares
     choose(c, Choice::Offline);
@@ -990,8 +998,7 @@ fn tables(http: &Http, [a, b, c]: [&mut Player; 3]) {
         BTreeSet::from([SOCIAL.to_owned(), presence_of(&[], "online")])
     );
     report(c, Some(Activity::Table), Some(shared.clone()));
-    alice.quiet();
-    bob.quiet();
+    alice.quiet_with(&mut bob);
     // back to what the other scenarios expect: no contact between them
     c.contact(http, a, ContactAction::Unblock);
     assert_eq!(carol.text(), SOCIAL);

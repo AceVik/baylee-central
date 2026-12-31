@@ -24,8 +24,10 @@ use crate::random;
 /// Which independently bounded integration suite to exercise.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Scope {
-    /// The SDK transport suite followed by the complete store suite.
+    /// The SDK transport suite and the complete store suite.
     All,
+    /// Both suites from this run's workspace test build.
+    Prebuilt,
     /// Schema, migration, account and authority regressions only.
     Store,
     /// Calendar imports, private collection rights, ranked and casual art.

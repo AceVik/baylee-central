@@ -18,7 +18,7 @@ checks for them. It was `web/` until 13.11.2026.
 
 ## Commands
 
-Node 22.18 or newer (CI uses 26.13.1), in this folder:
+Node 22.18 or newer (CI uses 26.15.1), in this folder:
 
 ```bash
 npm ci
@@ -49,6 +49,17 @@ runs every spec in `e2e-site/` in the desktop project and, of them, the thirteen
 with `npx playwright test -c e2e-site/playwright.config.ts e2e-site/site.spec.ts`.
 If the port is in use, wait for the other run to finish; do not kill a process
 you did not start.
+
+CI sets `CENTRAL_WEB_SHARD` to 1, 2, 3 or 4. With it unset the suite
+runs in full. The weights in `e2e-site/shards.ts` are seconds per file and
+project. To refresh them, run the full suite with `--reporter=json`, sum
+the result durations per file and project, and divide by 1000. Long files
+go first to the lightest shard. A new file runs on the first shard until
+measured. CI compares the sorted test lists, including project names and
+duplicates, before running Chromium.
+
+Failures keep a screenshot. For a trace run the same command with
+`--trace retain-on-failure`. The suite never retries a failure.
 
 The screenshots in `site.spec.ts` come from a Baylee checkout (`BAYLEE_SRC` for
 `cargo xtask site`); without one, that test is skipped.

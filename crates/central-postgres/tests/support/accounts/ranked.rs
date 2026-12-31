@@ -769,6 +769,21 @@ async fn expiry(
             .unwrap_err(),
         Error::Conflict
     );
+    // The failed request locked the match. Its rollback can still be on
+    // the wire when Status arrives on another connection. Status skips
+    // locked matches, so first observe the old reservation after rollback.
+    let before = db
+        .query_one_raw(Statement::from_sql_and_values(
+            DbBackend::Postgres,
+            "SELECT m.state FROM central_identity.ranked_matches m
+             JOIN central_identity.ranked_hosts h ON m.host_id=h.host_id
+             WHERE m.id=$1 AND m.created_at<h.continuity_since FOR UPDATE OF m",
+            [Uuid::from_bytes(silent.match_id).into()],
+        ))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(before.try_get::<String>("", "state").unwrap(), "reserved");
     assert_eq!(
         queue(store, alice, Request::Status).await.unwrap(),
         QueueState::Idle
