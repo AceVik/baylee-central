@@ -599,10 +599,10 @@ deploy; none is in `central.json`.
 
 *Added 01.01.2027.* Central has two deployments, live and staging
 (`central_api::Deployment`). Staging is a second installation for trying a
-release before players get it. It runs the same signed packages: what was tried
-there is then installed on live unchanged, so no build and no feature differs
-between the two, and a document on the host says which one it is. Each has
-compiled names and there is no setting for any other:
+release before players get it. It can run the same signed release that then
+goes live unchanged. For testing a commit, use a
+[quick build](operations/staging.md) on staging alone. A document on the host
+says which deployment it is. Each has compiled names.
 
 | | live | staging |
 | --- | --- | --- |
@@ -2913,7 +2913,14 @@ The [systemd timer](../ops/baylee-central-update.timer) schedules a run
 one minute after boot and ten minutes after each run ends, with up to
 30 seconds of random delay. Automatic updates use the settings below.
 
-**Installation order**
+For [staging pushes](operations/staging.md) the operator supplies a signed
+folder. A quick build is accepted only from a folder on staging and may go
+back as far as the applied migrations allow. On a machine with
+`DEPLOYMENT=staging` in the installer's own settings, installations skip
+the ranked wait, database rehearsal and dump. The signature, manifest,
+files and health checks still apply.
+
+**Installation order for a release on live**
 
 1. The installer asks GitHub for the newest release with a package. It
    skips prereleases. Even a manual install requires a commit that
@@ -3019,7 +3026,7 @@ as off, with an error in the log.
 
 | Command | Does |
 | --- | --- |
-| `status` | what is installed, what it waits for, what failed, which dumps there are |
+| `status` | what is installed, what answers, what it waits for, what failed, which dumps there are |
 | `list <tag>` | checks a release's package and lists every file in it |
 | `install <tag>` | installs this release now, with the same checks and the same waiting; also with the switch off |
 | `install --from <folder>` | the same with a package's three files from a folder, when GitHub cannot be reached |
@@ -3116,6 +3123,9 @@ by others). A line that is not understood stops the updates.
 about compiling and are passed over.
 
 ### The first installation
+
+For a first [staging push](operations/staging.md#before-the-first-push),
+prepare the settings and database there. The push installs the units.
 
 Run this checklist once as root in Bash on the server. Stop at a failed
 check. Start in a trusted, reviewed checkout of the chosen release for

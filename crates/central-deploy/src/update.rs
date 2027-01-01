@@ -27,6 +27,9 @@ pub trait Machine {
     /// Holds the gateway's deploy and the backup off while it lives.
     type Held;
 
+    /// Only the operator's settings can select staging.
+    fn staging(&self) -> bool;
+
     /// A line for the log.
     fn say(&mut self, line: &str);
     /// Seconds of the Unix clock.
@@ -125,7 +128,7 @@ const LAST_HOLD: u64 = 5 * 60;
 pub fn install<M: Machine>(m: &mut M, state: &mut State, next: &Next) -> Result<Ended> {
     // A Central that stands still plays no match: whatever is in the database
     // is left over, and waiting for it would keep it down for good.
-    let up = m.serves()?.is_some();
+    let up = !m.staging() && m.serves()?.is_some();
     if up && let Some(why) = playing(m)? {
         return wait(m, state, next, why, true);
     }
@@ -133,22 +136,27 @@ pub fn install<M: Machine>(m: &mut M, state: &mut State, next: &Next) -> Result<
         Ok(held) => held,
         Err(who) => return wait(m, state, next, format!("{who} is under way"), false),
     };
-    phase(m, state, next, Phase::Rehearsing, "")?;
-    let back = next.back_to.as_ref() == Some(&next.installed);
-    let tried = m.rehearse(back);
-    m.clear_copy()?;
-    if let Err(why) = tried {
-        return refused(m, state, next, &why.to_string());
-    }
-    state.under = None;
-    state.refused = None;
-    m.save(state)?;
-    // A service that was down may have restarted during the copy.
-    if (up || m.serves()?.is_some())
-        && let Some((why, matches)) = last_look(m)?
-    {
-        drop(held);
-        return wait(m, state, next, why, matches);
+    if m.staging() {
+        state.refused = None;
+        m.say("staging: no wait for matches, database rehearsal or dump");
+    } else {
+        phase(m, state, next, Phase::Rehearsing, "")?;
+        let back = next.back_to.as_ref() == Some(&next.installed);
+        let tried = m.rehearse(back);
+        m.clear_copy()?;
+        if let Err(why) = tried {
+            return refused(m, state, next, &why.to_string());
+        }
+        state.under = None;
+        state.refused = None;
+        m.save(state)?;
+        // A service that was down may have restarted during the copy.
+        if (up || m.serves()?.is_some())
+            && let Some((why, matches)) = last_look(m)?
+        {
+            drop(held);
+            return wait(m, state, next, why, matches);
+        }
     }
 
     // What a failed release left of the way back stays: its programs are not
@@ -168,7 +176,7 @@ pub fn install<M: Machine>(m: &mut M, state: &mut State, next: &Next) -> Result<
     phase(m, state, next, Phase::Dumping, "")?;
     let dumped = m
         .stop()
-        .and_then(|()| m.dump(&tables))
+        .and_then(|()| if m.staging() { Ok(()) } else { m.dump(&tables) })
         .and_then(|()| phase(m, state, next, Phase::Changing, ""));
     if let Err(why) = dumped {
         return Ok(as_it_was(m, state, next, &why.to_string()));
@@ -207,6 +215,7 @@ pub fn resume<M: Machine>(m: &mut M, state: &mut State, next: &Next) -> Result<E
     // It starts only on its own tables and rights, so it is all there.
     let through = under.phase == Phase::Changing && serves.as_ref() == Some(&next.commit);
     if serves.is_some()
+        && !m.staging()
         && !through
         && let Some((why, matches)) = last_look(m)?
     {
@@ -376,6 +385,9 @@ fn website<M: Machine>(m: &mut M, state: &mut State, next: &Next) -> Result<Ende
         format!("the website of {}: {why}. {again}", next.tag)
     });
     if let Err(why) = m.tidy() {
+        if m.staging() {
+            return Err(why);
+        }
         m.say(&format!("clearing up: {why}"));
     }
     state.under = None;

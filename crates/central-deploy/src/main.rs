@@ -11,6 +11,7 @@
 #![forbid(unsafe_code)]
 
 mod alert;
+mod bootstrap;
 mod command;
 mod database;
 mod fail;
@@ -29,7 +30,7 @@ mod update;
 use crate::fail::{During as _, Fail, Result};
 use crate::server::{Server, dumps, forget, now};
 use crate::settings::{Auto, Settings, roots_alone};
-use crate::source::{MANIFEST, Source, directory};
+use crate::source::{Source, directory};
 use crate::state::State;
 use crate::update::{Ended, Machine as _, Next, install, resume};
 use central_package::manifest::{glibc, lacks};
@@ -136,7 +137,27 @@ fn begin() -> Result<Option<(Settings, State, fs::File)>> {
         return Ok(None);
     }
     let state = State::load(&settings.own)?;
+    if settings.deployment == central_api::Deployment::Live {
+        refuse_quick(&settings.own.join("installed.json"))?;
+        if state.under.is_some() {
+            refuse_quick(&settings.before().join(source::MANIFEST))?;
+        }
+    }
     Ok(Some((settings, state, turn)))
+}
+
+/// Kept programs can also be installed by recovery, without a new download.
+fn refuse_quick(path: &Path) -> Result<()> {
+    if path.try_exists().during("the saved manifest")? {
+        let bytes = fs::read(path).during("the saved manifest")?;
+        let manifest: Manifest = serde_json::from_slice(&bytes).during("the saved manifest")?;
+        if manifest.quick() {
+            return Err(Fail::new(
+                "a live server refuses a quick build, including during recovery",
+            ));
+        }
+    }
+    Ok(())
 }
 
 /// Everything here runs as root, so nobody else may put a program or a link into
@@ -275,7 +296,7 @@ fn look_at(settings: &Settings, state: &mut State, tag: &str, installed: &str) -
 }
 
 /// `install`: this package now, whatever the switch says and whether it failed
-/// before. Older ones are refused as well, and a match is waited for as well.
+/// before. A staging push can move between branches.
 fn by_hand(source: &Source) -> Result<ExitCode> {
     let Some((settings, mut state, _turn)) = begin()? else {
         return Err(Fail::new("another run is under way"));
@@ -287,10 +308,12 @@ fn by_hand(source: &Source) -> Result<ExitCode> {
     let signed = source::open(&settings, source)?;
     if let Some(installed) = &installed {
         match signed.manifest.step_from(installed) {
+            _ if settings.deployment == central_api::Deployment::Staging
+                && signed.manifest.quick() => {}
             Step::Newer => {}
             // Once, a server moves from a Central compiled on it to the
             // package of the very same commit.
-            Step::Same if Server::installed(&settings).is_none() => {}
+            Step::Same if Server::installed(&settings).is_none_or(|m| m.quick()) => {}
             Step::Same => {
                 say("it is installed");
                 return Ok(ExitCode::SUCCESS);
@@ -320,10 +343,26 @@ fn go(
     manifest
         .runs_on(&this_glibc()?, &cpu_flags()?)
         .during("the package does not run here")?;
+    if settings.deployment == central_api::Deployment::Staging && manifest.quick() {
+        database::Database(settings).compatible(&manifest.migrations)?;
+    }
+    let first = installed.is_empty()
+        && manifest.quick()
+        && !settings
+            .bin()
+            .join(central_package::manifest::INSTALLER)
+            .try_exists()
+            .during("the installer")?;
+    let setup = first.then(|| bootstrap::check(settings)).transpose()?;
     let package = source::unpack(settings, source, signed)?;
     let mut server = Server { settings, package };
     server.check(matches!(source, Source::Tag(_)))?;
-    let ended = install(&mut server, state, &next(manifest, installed))?;
+    let mut apply = || install(&mut server, state, &next(manifest, installed));
+    let ended = if let Some(files) = setup {
+        bootstrap::install(&files, apply)?
+    } else {
+        apply()?
+    };
     Ok(told(&ended))
 }
 
@@ -344,8 +383,7 @@ fn end_cut_off(settings: &Settings, state: &mut State) -> Result<ExitCode> {
         return resume(&mut server, state, &next).map(|end| told(&end));
     }
     let package = settings.packages().join(&under.commit);
-    let text = fs::read(package.join(MANIFEST)).during("the package that was being installed")?;
-    let manifest: Manifest = serde_json::from_slice(&text).during("its manifest")?;
+    let manifest = source::retained(settings, &package, &under.tag, &under.commit)?;
     let mut server = Server { settings, package };
     let ended = resume(&mut server, state, &next(&manifest, ""))?;
     Ok(told(&ended))
@@ -392,6 +430,17 @@ fn status() -> Result<ExitCode> {
         }
         None => println!("installed: nothing"),
     }
+    let running = http::get(
+        settings.listen,
+        server::bare(settings.deployment.central()),
+        "/health/release",
+    )
+    .ok()
+    .filter(|s| central_package::is_commit(s.trim()));
+    println!(
+        "running: {}",
+        running.as_deref().map_or("no answer", str::trim)
+    );
     println!(
         "updates: {}",
         match &settings.auto {
@@ -469,6 +518,9 @@ fn restore(dump: &str) -> Result<ExitCode> {
         Some(state::Phase::Rehearsing)
     ) {
         return end_cut_off(&settings, &mut state);
+    }
+    if settings.deployment == central_api::Deployment::Live {
+        refuse_quick(&settings.before().join(source::MANIFEST))?;
     }
     let dump = PathBuf::from(dump);
     let known = dumps(&settings)?.into_iter().any(|(path, _)| path == dump);

@@ -38,7 +38,7 @@ pub struct About {
 /// The first [`Refused`]: a link or a special file, a path no package may hold,
 /// a file every package needs and this one lacks, or a failed read or write.
 pub fn pack(folder: &Path, about: About, out: &Path) -> Result<(Names, Manifest), Refused> {
-    let names = Names::of(&about.tag)?;
+    let names = Names::package(&about.tag)?;
     let mut paths = Vec::new();
     walk(folder, "", &mut paths)?;
     paths.sort_unstable();
@@ -46,7 +46,12 @@ pub fn pack(folder: &Path, about: About, out: &Path) -> Result<(Names, Manifest)
     let target = out.join(&names.payload);
     let packed = fs::File::create_new(&target).map_err(Refused::io("writing the payload"))?;
     // No name and no time in gzip's header: the same files give the same bytes.
-    let mut stream = GzBuilder::new().write(packed, Compression::best());
+    let level = if about.tag.contains("+quick.") {
+        Compression::fast()
+    } else {
+        Compression::best()
+    };
+    let mut stream = GzBuilder::new().write(packed, level);
     let mut files = Vec::with_capacity(paths.len());
     for path in paths {
         let from = fs::File::open(folder.join(&path)).map_err(Refused::io("reading a file"))?;

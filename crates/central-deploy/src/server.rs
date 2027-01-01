@@ -308,6 +308,10 @@ impl Server<'_> {
 impl Machine for Server<'_> {
     type Held = Held;
 
+    fn staging(&self) -> bool {
+        self.settings.deployment == central_api::Deployment::Staging
+    }
+
     fn say(&mut self, line: &str) {
         println!("central-deploy: {line}");
     }
@@ -530,6 +534,9 @@ impl Machine for Server<'_> {
             .during("the site")?;
         emptied(&old)?;
         if !Self::knows(web_unit) {
+            if self.staging() {
+                return Err(Fail::new("the website unit is missing on staging"));
+            }
             self.say("the website's unit is not installed; its files are in place");
             return Ok(());
         }

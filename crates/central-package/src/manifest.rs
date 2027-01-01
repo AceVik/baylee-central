@@ -156,12 +156,32 @@ impl Names {
             found: tag.chars().take(80).collect(),
             why: "not a release tag".into(),
         })?;
+        Ok(Self::named(version))
+    }
+
+    /// The names of a release or a quick build. Only a quick build has a
+    /// plus in its version. The release lookup still uses [`Self::of`].
+    ///
+    /// # Errors
+    /// When the base is no release tag or the suffix is no commit.
+    pub fn package(tag: &str) -> Result<Self, Refused> {
+        let Some((base, commit)) = tag.split_once("+quick.") else {
+            return Self::of(tag);
+        };
+        Self::of(base)?;
+        if !is_commit(commit) {
+            return Err(wrong("tag", tag, "quick needs a full commit"));
+        }
+        Ok(Self::named(&tag[1..]))
+    }
+
+    fn named(version: &str) -> Self {
         let stem = format!("baylee-central-{version}-{TARGET}");
-        Ok(Self {
+        Self {
             payload: format!("{stem}.payload.gz"),
             manifest: format!("{stem}.manifest.json"),
             signature: format!("{stem}.manifest.json.sig"),
-        })
+        }
     }
 }
 
@@ -222,7 +242,17 @@ impl Manifest {
         field("repository", &self.repository, REPOSITORY)?;
         field("target", &self.target, TARGET)?;
         field("cpu", &self.cpu, CPU)?;
-        let names = Names::of(&self.tag)?;
+        let names = Names::package(&self.tag)?;
+        if let Some((_, revision)) = self.tag.split_once("+quick.") {
+            self.is_at(revision)?;
+            if self.back_to.is_some() {
+                return Err(wrong(
+                    "back_to",
+                    "",
+                    "a quick build makes no rollback claim",
+                ));
+            }
+        }
         field("payload", &self.payload.name, &names.payload)?;
         if !is_commit(&self.commit) {
             return Err(wrong("commit", &self.commit, "not a full commit id"));
@@ -311,6 +341,12 @@ impl Manifest {
             }
         }
         Ok(())
+    }
+
+    /// Whether this checked manifest is a staging build.
+    #[must_use]
+    pub fn quick(&self) -> bool {
+        self.tag.contains("+quick.")
     }
 
     /// Whether it is this tag's package.

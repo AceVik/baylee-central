@@ -5,6 +5,7 @@ use crate::fail::{During as _, Fail, Result};
 use crate::http::Web;
 use crate::settings::{Settings, roots_alone};
 use crate::state::{replace, synced};
+use central_api::Deployment;
 use central_package::manifest::{MOST_MANIFEST, MOST_SIGNATURE};
 use central_package::{Keys, Names, Signed};
 use serde::Deserialize;
@@ -74,9 +75,7 @@ fn newest_of(list: &[u8]) -> Result<Option<String>> {
 /// # Errors
 /// When it cannot be had, or a check refuses it.
 pub fn open(settings: &Settings, source: &Source) -> Result<Signed> {
-    roots_alone(&settings.keys)?;
-    let keys = fs::read_to_string(&settings.keys).during("the trusted keys")?;
-    let keys = Keys::parse(&keys).during("the trusted keys")?;
+    let keys = trusted(settings)?;
     let (manifest, signature) = match source {
         Source::Tag(tag) => {
             let names = Names::of(tag).during("the release")?;
@@ -97,6 +96,11 @@ pub fn open(settings: &Settings, source: &Source) -> Result<Signed> {
         }
     };
     let signed = Signed::open(manifest, signature, &keys).during("the package is refused")?;
+    permitted(
+        settings.deployment,
+        signed.manifest.quick(),
+        matches!(source, Source::Folder(_)),
+    )?;
     if let Source::Tag(tag) = source {
         signed
             .manifest
@@ -106,18 +110,61 @@ pub fn open(settings: &Settings, source: &Source) -> Result<Signed> {
     Ok(signed)
 }
 
+fn trusted(settings: &Settings) -> Result<Keys> {
+    roots_alone(&settings.keys)?;
+    let text = fs::read_to_string(&settings.keys).during("the trusted keys")?;
+    Keys::parse(&text).during("the trusted keys")
+}
+
+fn permitted(deployment: Deployment, quick: bool, folder: bool) -> Result<()> {
+    if quick && deployment != Deployment::Staging {
+        return Err(Fail::new(
+            "a live server refuses a quick build: it is for staging only",
+        ));
+    }
+    if quick && !folder {
+        return Err(Fail::new("a quick build cannot be a release"));
+    }
+    Ok(())
+}
+
+/// Recheck a retained package against the machine's current pins and settings
+/// before continuing an interrupted installation.
+pub fn retained(
+    settings: &Settings,
+    folder: &Path,
+    tag: &str,
+    commit: &str,
+) -> Result<central_package::Manifest> {
+    roots_alone(folder)?;
+    let signed = Signed::open(
+        bounded(&folder.join(MANIFEST), MOST_MANIFEST)?,
+        bounded(&folder.join(SIGNATURE), MOST_SIGNATURE)?,
+        &trusted(settings)?,
+    )
+    .during("the retained package is refused")?;
+    signed
+        .manifest
+        .is_of(tag)
+        .during("the interrupted installation")?;
+    signed
+        .manifest
+        .is_at(commit)
+        .during("the interrupted installation")?;
+    permitted(settings.deployment, signed.manifest.quick(), true)?;
+    Ok(signed.manifest)
+}
+
 /// Unpacks a package whose manifest passed below [`Settings::packages`] and
 /// says where. It is there only when it is whole: it is unpacked beside and
-/// then renamed, so a package that is there already is used as it is.
+/// then renamed. A release and a quick build can share a commit, so the
+/// commit alone never stands in for checking the payload.
 ///
 /// # Errors
 /// When the payload cannot be had, or is not what the manifest names.
 pub fn unpack(settings: &Settings, source: &Source, signed: &Signed) -> Result<PathBuf> {
     let packages = settings.packages();
     let there = packages.join(&signed.manifest.commit);
-    if there.join(MANIFEST).is_file() {
-        return Ok(there);
-    }
     directory(&packages, 0o755)?;
     directory(&settings.own, 0o700)?;
     let unfinished = packages.join("unfinished");
@@ -211,6 +258,25 @@ fn bounded(path: &Path, most: u64) -> Result<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_staging_folder_can_offer_a_quick_build() {
+        for deployment in [Deployment::Live, Deployment::Staging] {
+            for folder in [true, false] {
+                assert!(permitted(deployment, false, folder).is_ok());
+                let quick = permitted(deployment, true, folder);
+                assert_eq!(quick.is_ok(), deployment == Deployment::Staging && folder);
+                if deployment == Deployment::Live {
+                    assert!(
+                        quick
+                            .unwrap_err()
+                            .to_string()
+                            .contains("live server refuses a quick build")
+                    );
+                }
+            }
+        }
+    }
 
     fn release(tag: &str, at: &str, files: bool, draft: bool) -> serde_json::Value {
         let names = Names::of("v1.0.0").unwrap();

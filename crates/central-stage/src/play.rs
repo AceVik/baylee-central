@@ -32,7 +32,17 @@ type Scene = (&'static str, &'static str, fn(&World));
 
 // Balance the four independent servers by measured time. The real upgrade
 // and the gateway and backup locks take more than two minutes each.
-const SCENES: [Scene; 31] = [
+const SCENES: [Scene; 34] = [
+    (
+        "--d",
+        "a staging push can move back until a migration intervenes",
+        staging,
+    ),
+    (
+        "--c",
+        "a live machine refuses a staging package signed by its own key",
+        live,
+    ),
     (
         "--b",
         "the real service goes in, back, stands still and is restored",
@@ -146,6 +156,11 @@ const SCENES: [Scene; 31] = [
         "somebody else's folders and links are refused",
         broken::ownership,
     ),
+    (
+        "--c",
+        "a first staging push installs the units together",
+        bootstrap,
+    ),
 ];
 
 fn selected(group: &str, name: &str, part: &str) -> bool {
@@ -255,6 +270,122 @@ fn onto_nothing(world: &World) {
     assert_eq!(running(), "");
     let folder = folder.display().to_string();
     done(by_hand(&["install", "--from", &folder]));
+    whole(&first);
+}
+
+fn quick(digit: char, migrations: u32) -> Release {
+    let mut build = release(digit, migrations);
+    build.tag = format!("{}+quick.{}", build.tag, build.commit);
+    build
+}
+
+fn bootstrap(world: &World) {
+    use std::fs;
+    use std::path::Path;
+    let build = Release {
+        real: true,
+        ..quick('1', 0)
+    };
+    let path = world.publish(&build, &[], None, TRUSTED);
+    settings("DEPLOYMENT=staging");
+    let unit = "/etc/systemd/system/baylee-central.service";
+    let deployer = "/opt/baylee-central/bin/central-deploy";
+    let web = "/etc/baylee-app/web.json";
+    for folder in ["/opt/baylee-central", "/opt/baylee-app"] {
+        fs::remove_dir_all(folder).unwrap();
+    }
+    for file in [unit, web, "/etc/systemd/system/baylee-app-web.service"] {
+        fs::remove_file(file).unwrap();
+    }
+    call("systemctl", &["daemon-reload"]).unwrap();
+    let push = || {
+        call(
+            world.installer.to_str().unwrap(),
+            &["install", "--from", path.to_str().unwrap()],
+        )
+    };
+    assert!(push().unwrap_err().contains(web));
+    assert!(!Path::new(unit).exists() && !Path::new(deployer).exists());
+    write(web, "{}", 0o600);
+    let refused = push().unwrap_err();
+    for file in [
+        "/etc/baylee-central/central.json",
+        "/etc/baylee-central/migrate.json",
+    ] {
+        assert!(refused.contains(file));
+    }
+    for folder in ["/opt/baylee-central", "/opt/baylee-app"] {
+        assert!(!Path::new(folder).exists());
+    }
+    assert!(!Path::new(unit).exists() && !Path::new(deployer).exists());
+    World::configure(true);
+    push().unwrap();
+    assert!(Path::new(deployer).is_file());
+    let status = call(deployer, &["status"]).unwrap();
+    assert!(
+        status.contains(&format!("running: {}", build.commit)),
+        "{status}"
+    );
+    assert_eq!(deployed(), build.commit);
+    assert_eq!(website(), build.commit);
+    assert_eq!(pages(), build.commit);
+    assert!(
+        sql("SELECT count(*) FROM public.seaql_migrations")
+            .unwrap()
+            .parse::<usize>()
+            .unwrap()
+            > 50
+    );
+    for name in [
+        "baylee-central.service",
+        "baylee-app-web.service",
+        "central-picture.socket",
+    ] {
+        call("systemctl", &["is-active", name]).unwrap();
+        call("systemctl", &["is-enabled", name]).unwrap();
+    }
+    assert_eq!(dumps(), Vec::<String>::new());
+}
+
+fn staging(world: &World) {
+    let first = release('1', 2);
+    installed(world, &first);
+    settings("DEPLOYMENT=staging");
+    let before = dumps();
+    sql("INSERT INTO central_identity.ranked_matches VALUES ('playing')").unwrap();
+    let push = |build: &Release, contains: &[&Release]| {
+        let path = world.publish(build, contains, None, TRUSTED);
+        by_hand(&["install", "--from", path.to_str().unwrap()])
+    };
+    let second = quick('2', 2);
+    done(push(&second, &[&first]));
+    whole(&second);
+    // The same commit can be a release and a quick build.
+    let old = quick('1', 2);
+    done(push(&old, &[]));
+    whole(&old);
+    let later = quick('3', 3);
+    done(push(&later, &[&old]));
+    whole(&later);
+    refused(push(&old, &[]), "migration");
+    whole(&later);
+    assert_eq!(before, dumps());
+}
+
+fn live(world: &World) {
+    let first = release('1', 2);
+    installed(world, &first);
+    let candidate = quick('2', 2);
+    let path = world.publish(&candidate, &[&first], None, TRUSTED);
+    let folder = path.to_str().unwrap();
+    let pid = process();
+    for verb in ["list", "install"] {
+        refused(
+            by_hand(&[verb, "--from", folder]),
+            "live server refuses a quick build",
+        );
+    }
+    assert_eq!(process(), pid);
     whole(&first);
 }
 

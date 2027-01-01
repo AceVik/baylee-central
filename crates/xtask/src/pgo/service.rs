@@ -89,7 +89,15 @@ impl Rig {
                 "The central-service binary to train or measure is missing",
             ));
         }
-        let database = Database::start()?;
+        Self::with_database(grants, binary, profile_file, Database::start()?)
+    }
+
+    pub(crate) fn with_database(
+        grants: &Path,
+        binary: &Path,
+        profile_file: Option<&str>,
+        database: Database,
+    ) -> Result<Self> {
         match Self::prepare(grants, binary, profile_file, &database) {
             Ok(secrets) => Ok(Self { database, secrets }),
             Err(failure) => {
@@ -244,7 +252,15 @@ impl Service {
 
     /// Stops it with `SIGINT`, so an instrumented build writes its counts.
     pub(crate) fn stop(mut self) -> Result<()> {
-        graceful_stop(&mut self.child, "central-service")
+        graceful_stop(&mut self.child, "central-service")?;
+        if !crate::socket::refused(self.native.port())
+            || !crate::socket::refused(self.browser.port())
+        {
+            return Err(Fail::new(
+                "could not verify central-service listener closure",
+            ));
+        }
+        Ok(())
     }
 }
 

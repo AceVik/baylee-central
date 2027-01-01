@@ -272,7 +272,7 @@ fn stamp(files: &BTreeMap<String, Value>) -> String {
 /// Whatever git cannot say (a build outside a checkout, a checkout without
 /// tags) is left out; the site is built all the same. Nothing of the clock
 /// goes in, so the same commit gives the same manifest.
-fn build(root: &Path, files: &BTreeMap<String, Value>) -> Value {
+pub(crate) fn build(root: &Path, files: &BTreeMap<String, Value>) -> Value {
     let git = |args: &[&str]| -> Option<String> {
         let output = process::capture(
             Command::new("git").arg("-C").arg(root).args(args),

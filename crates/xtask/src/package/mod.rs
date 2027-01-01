@@ -16,6 +16,7 @@
 //!
 //! Nothing is signed here: the job that has the key compiles nothing.
 
+pub(crate) mod quick;
 mod trial;
 
 use std::fs;
@@ -140,8 +141,10 @@ fn before(folder: &Path, to: &Path, keys: &Keys) -> Result<std::result::Result<B
     let read = |end: &str| fs::read(named(end)?).or_fail("The release before does not read");
     let (manifest, signature) = (read(".manifest.json")?, read(".manifest.json.sig")?);
     let packed = named(".payload.gz")?;
-    let opened = Signed::open(manifest, signature, keys)
-        .and_then(|signed| payload::unpack(&packed, &signed.manifest, to).map(|()| signed));
+    let opened = Signed::open(manifest, signature, keys).and_then(|signed| {
+        Names::of(&signed.manifest.tag)?;
+        payload::unpack(&packed, &signed.manifest, to).map(|()| signed)
+    });
     Ok(match opened {
         Ok(signed) => Ok(Before {
             manifest: signed.manifest,
@@ -269,12 +272,14 @@ mod tests {
         let write = |name: &str, text: &[u8]| fs::write(folder.path().join(name), text).unwrap();
         let to = folder.path().join("to");
         // Two keys made up for this test.
-        let old = keys::signing_key("AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=").unwrap();
         let new = keys::signing_key("AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=").unwrap();
         let recorded = Keys::parse(&keys::public_text(&new)).unwrap();
         write("a.manifest.json", b"{}");
         assert!(before(folder.path(), &to, &recorded).is_err());
-        write("a.manifest.json.sig", keys::sign(&old, b"{}").as_bytes());
+        write(
+            "a.manifest.json.sig",
+            keys::sign_fixture(1, b"{}").as_bytes(),
+        );
         write("a.payload.gz", b"");
         let refused = before(folder.path(), &to, &recorded).unwrap();
         let why = refused.err().unwrap();

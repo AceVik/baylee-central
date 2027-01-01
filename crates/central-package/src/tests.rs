@@ -419,3 +419,47 @@ fn an_unknown_field_is_passed_over() {
     let signature = keys::sign(&key(1), &later).into_bytes();
     Signed::open(later, signature, &Keys::of(&key(1))).unwrap();
 }
+
+#[test]
+#[cfg(unix)]
+fn the_shared_seed_signs_only_quick_builds_of_this_commit() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let (scratch, _, mut manifest) = packed();
+    let path = scratch.at("staging.key");
+    let seed = keys::new_secret().unwrap();
+    fs::write(&path, format!("{}\n", seed.as_str())).unwrap();
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o640)).unwrap();
+    assert!(keys::Staging::read(&path).is_err());
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
+    let staging = keys::Staging::read(&path).unwrap();
+    let raw = keys::signing_key(&seed).unwrap();
+    assert_eq!(staging.public(), keys::public_text(&raw));
+    let bytes = serde_json::to_vec(&manifest).unwrap();
+    assert!(staging.sign(&bytes, NEW).is_err());
+    assert!(keys::sign_release(&raw, &bytes, &manifest.tag, NEW).is_err());
+    manifest.tag = format!("{}+quick.{NEW}", manifest.tag);
+    assert!(Names::of(&manifest.tag).is_err());
+    manifest.payload.name = Names::package(&manifest.tag).unwrap().payload;
+    assert!(manifest.check().is_err(), "rollback claim");
+    manifest.back_to = None;
+    let bytes = serde_json::to_vec(&manifest).unwrap();
+    assert!(keys::sign_release(&raw, &bytes, &manifest.tag, NEW).is_err());
+    assert!(staging.sign(&bytes, OLD).is_err());
+    let sig = staging.sign(&bytes, NEW).unwrap();
+    Signed::open(bytes, sig.into_bytes(), &Keys::of(&raw)).unwrap();
+    manifest.tag = format!("v1+quick.{OLD}");
+    assert!(manifest.check().is_err());
+    for tag in ["v1+quick.", "v1+other", "v1+quick.a", "v1+quick.../"] {
+        assert!(Names::package(tag).is_err());
+    }
+    std::os::unix::fs::symlink(&path, scratch.at("link")).unwrap();
+    assert!(keys::Staging::read(&scratch.at("link")).is_err());
+    fs::write(&path, "withheld").unwrap();
+    assert!(
+        !keys::Staging::read(&path)
+            .err()
+            .unwrap()
+            .to_string()
+            .contains("withheld")
+    );
+}
