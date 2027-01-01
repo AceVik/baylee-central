@@ -85,6 +85,7 @@ pub const fn credential_operation(request: &Request) -> bool {
         | Request::TowerAward { .. }
         | Request::ChallengeHost { .. }
         | Request::RankedHost { .. }
+        | Request::RankedWatch(_)
         | Request::AdventHost { .. }
         | Request::GatewayHeartbeat { .. }
         | Request::GatewayPulse { .. }

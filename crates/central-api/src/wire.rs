@@ -96,6 +96,8 @@ pub enum Request {
         /// The authenticated host identity is resolved by Central.
         request: crate::ranked::HostRequest,
     },
+    /// Ask about one live seat or one friend's visit as the verified host.
+    RankedWatch(crate::ranked::WatchRequest),
     /// Global Daily/Weekly catalogue, rankings and account-owned participation.
     Challenges {
         /// Closed public or account operation; ownership comes from the session.
@@ -1185,6 +1187,8 @@ pub enum Response {
         /// Private assignment or idempotent acknowledgement.
         response: crate::ranked::HostResponse,
     },
+    /// The decision for this offer or visit alone.
+    RankedWatch(crate::ranked::WatchResponse),
     /// Public or account-owned challenge result.
     Challenges {
         /// Closed challenge response.
@@ -1919,6 +1923,7 @@ impl Response {
             | Self::TowerProgress { .. }
             | Self::TowerAwardExport { .. }
             | Self::RankedHost { .. }
+            | Self::RankedWatch(_)
             | Self::Challenges { .. }
             | Self::ChallengeHost { .. }
             | Self::Notifications { .. }

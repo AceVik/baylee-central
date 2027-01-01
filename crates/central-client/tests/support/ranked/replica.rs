@@ -76,6 +76,86 @@ fn register(http: &Http, session: &Session, origin: &str) -> GatewayRegistration
 }
 
 impl Fixture<'_> {
+    /// Ask through the real listener with a registered host's full credential.
+    fn watch(&self, origin: &str) {
+        let [host, foreign] = &self.operators;
+        let [player, other] = self.players;
+        let (token, _) = player
+            .gateway_token(self.http, origin.into(), GatewayPurpose::Admit)
+            .unwrap();
+        let home = self.http.gateway_claims(&token, origin);
+        let row = self.runtime.block_on(self.db.query_one_raw(Statement::from_sql_and_values(
+            DbBackend::Postgres,
+            "INSERT INTO central_identity.ranked_matches(season_id,format,account_a,account_b,
+                commitment_a,commitment_b,claimed_a,claimed_b,deck_a,deck_b,start_fingerprint,
+                host_id,ranked_epoch,origin,state,game_id)
+             SELECT (SELECT id FROM central_identity.ranked_seasons ORDER BY starts_at LIMIT 1),
+                'standard',$1,$2,$3,$3,true,true,'[]','[]',$3,g.id,h.ranked_epoch,g.origin,'playing',uuidv7()
+             FROM central_identity.gateways g JOIN central_identity.ranked_hosts h ON h.host_id=g.id
+             WHERE g.id=$4 RETURNING id,game_id",
+            vec![
+                Uuid::from_bytes(player.identity().account).into(),
+                Uuid::from_bytes(other.identity().account).into(),
+                vec![1u8; 32].into(),
+                Uuid::from_bytes(host.gateway).into(),
+            ],
+        ))).unwrap().unwrap();
+        let matched: Uuid = row.try_get("", "id").unwrap();
+        let mut ask = api::WatchRequest {
+            match_id: matched.into_bytes(),
+            game: row.try_get::<Uuid>("", "game_id").unwrap().into_bytes(),
+            player: api::SeatProof::from_sid(&home.sid).unwrap(),
+            viewer: None,
+        };
+        let post = |ask: &api::WatchRequest, bearer| {
+            let body = central_api::encode(&wire::Request::RankedWatch(ask.clone())).unwrap();
+            self.http.posted(&body, bearer, None, true)
+        };
+        let credential = Some((&host.credential).into());
+        assert_eq!(post(&ask, None), Err(Error::Rejected));
+        assert_eq!(
+            post(&ask, Some((&host.heartbeat).into())),
+            Err(Error::Rejected)
+        );
+        let mut padded = central_api::encode(&wire::Request::RankedWatch(ask.clone())).unwrap();
+        padded.resize(513, b' ');
+        assert_eq!(
+            self.http.posted(&padded, credential, None, true),
+            Err(Error::Rejected)
+        );
+        assert_eq!(
+            self.http
+                .posted(br#"{"operation":"ranked_watch"}"#, credential, None, true),
+            Err(Error::Rejected)
+        );
+        assert_eq!(
+            post(&ask, credential).unwrap(),
+            br#"{"result":"ranked_watch","allowed":true}"#
+        );
+        let no = br#"{"result":"ranked_watch","allowed":false}"#;
+        assert_eq!(post(&ask, Some((&foreign.credential).into())).unwrap(), no);
+        ask.viewer = Some(ask.player.clone());
+        assert_eq!(post(&ask, credential).unwrap(), no);
+        ask.viewer = Some(api::SeatProof::from_bytes([99; 16]));
+        assert_eq!(post(&ask, credential).unwrap(), no);
+        ask.viewer = None;
+        self.runtime.block_on(self.db.execute_raw(Statement::from_sql_and_values(
+            DbBackend::Postgres,
+            "UPDATE central_identity.ranked_matches SET state='finished',deck_a=NULL,deck_b=NULL,
+                outcome=0,finished_at=now() WHERE id=$1",
+            [matched.into()],
+        ))).unwrap();
+        assert_eq!(post(&ask, credential).unwrap(), no);
+        self.runtime
+            .block_on(self.db.execute_raw(Statement::from_sql_and_values(
+                DbBackend::Postgres,
+                "DELETE FROM central_identity.ranked_matches WHERE id=$1",
+                [matched.into()],
+            )))
+            .unwrap();
+        assert_eq!(post(&ask, credential).unwrap(), no);
+    }
+
     fn assign(&self) -> api::Assignment {
         for (i, owner) in self.players.iter().enumerate() {
             let request = r::SeatRequest::Join {
@@ -294,8 +374,9 @@ pub(crate) fn run(
 ) {
     let (identity, second) = password::moved(http, bridge, "replica-seat");
     password::close(http, bridge, "replica-seat", identity);
+    let origin = "http://127.0.0.1:28792";
     let operators = [
-        register(http, first, "http://127.0.0.1:28792"),
+        register(http, first, origin),
         register(http, &second, "http://127.0.0.1:28793"),
     ];
     for node in &operators {
@@ -318,6 +399,7 @@ pub(crate) fn run(
         players: [first, &second],
         operators,
     };
+    fixture.watch(origin);
     decks::run(&fixture, bridge);
     let a = fixture.round_trip();
     let b = fixture.round_trip();

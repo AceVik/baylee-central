@@ -8,11 +8,13 @@ mod pictures;
 mod played;
 mod proof;
 pub mod replica;
+mod watch;
 pub use pictures::{BOARD_PICTURES, BoardPicture};
 pub use played::{
     PLAYED_PAGE, PlayedMatch, PlayedOpponent, PublicPlayedMatch, PublicPlayedOpponent,
 };
 pub use proof::SeatProof;
+pub use watch::{WatchRequest, WatchResponse};
 
 /// Wire representation of a UUID.
 pub type Id = [u8; 16];

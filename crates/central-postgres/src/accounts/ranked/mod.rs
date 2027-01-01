@@ -31,6 +31,7 @@ pub use rerank::{Rerank, rerank};
 mod rules;
 mod scoring;
 mod seated;
+mod watch;
 
 /// Host identity evidence supplied by the authenticated service.
 #[derive(Clone, Copy)]

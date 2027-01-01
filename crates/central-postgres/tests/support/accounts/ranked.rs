@@ -27,6 +27,7 @@ mod played;
 pub(super) mod replicas;
 mod rerank;
 mod scoring;
+mod watch;
 
 const ORIGIN: &str = "https://ranked-test.example";
 
@@ -390,6 +391,7 @@ pub(super) async fn run(store: &AccountStore, db: &DatabaseConnection, keys: &Se
     apart(|| boards::run(store, db)).await;
     apart(|| export::run(store, db, keys)).await;
     apart(|| played::run(store, db, keys, host, &credential)).await;
+    apart(|| watch::run(store, db, keys, host, &credential, &denied)).await;
     apart(|| history::run(store, db, keys)).await;
     apart(|| super::admin_sums::waits_are_kept(db, "people", 2)).await;
     // Removing our two fixture accounts also removes the gateway owned by the first,

@@ -40,7 +40,7 @@ async fn made(db: &DatabaseConnection, text: &str, values: Vec<Value>) -> Uuid {
 }
 
 /// How many rows of any of Central's tables hold a session's id.
-async fn rows_naming(db: &DatabaseConnection, sid: [u8; 16]) -> i64 {
+pub(super) async fn rows_naming(db: &DatabaseConnection, sid: [u8; 16]) -> i64 {
     db.query_one_raw(Statement::from_sql_and_values(
         DbBackend::Postgres,
         "SELECT sum((xpath('/row/n/text()', query_to_xml(format(

@@ -489,8 +489,8 @@ none is signed without its line. One for a registered gateway is not: its own au
 
 ## Public names for a recording
 
-The recording questions share one budget on the native listener, at
-most a quarter of the credential's data requests.
+The recording questions share one budget with [live Ranked visits](ranked.md#friends-at-a-ranked-duel)
+on the native listener, at most a quarter of the credential's data requests.
 
 | Question | Authority | Answer |
 | --- | --- | --- |
