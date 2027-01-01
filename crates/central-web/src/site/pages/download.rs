@@ -19,13 +19,6 @@ use crate::site::{Context, Page};
 use crate::solid;
 use crate::words::{self, Lang, Piece};
 
-/// Where the browser's Baylee lives: on the official gateway, below
-/// `/play/`. Its bare address leads there too, but only once the gateway's
-/// own proxy says so (Baylee's `scripts/server/start.caddy`).
-pub(super) const PLAY: &str = "https://gateway.baylee.app/play/";
-/// The address as people know it.
-const PLAY_NAME: &str = "gateway.baylee.app";
-
 /// A platform's name and its line beneath.
 pub fn platform_name(lang: Lang, platform: Platform) -> (&'static str, &'static str) {
     match platform {
@@ -523,13 +516,13 @@ pub(super) fn reach(cx: &Context<'_>) -> Vec<Vec<Piece>> {
     sentences
 }
 
-/// Where the tags of [`reach`]'s messages lead.
-pub(super) fn reach_link(lang: Lang, tag: &str) -> Option<String> {
+/// Where the tags of [`reach`]'s messages lead; `play` is [`Context::play`].
+pub(super) fn reach_link(lang: Lang, play: &str, tag: &str) -> Option<String> {
     let page = Page::Download.path(lang);
     match tag {
         "android" => Some(format!("{page}#{}", Platform::AndroidArm64.slug())),
         "browser" => Some(format!("{page}#browser")),
-        "play" => Some(PLAY.to_owned()),
+        "play" => Some(play.to_owned()),
         _ => intel_link(tag),
     }
 }
@@ -910,11 +903,11 @@ fn browser(cx: &Context<'_>) -> Option<impl IntoView + use<>> {
                 <h2 id="browser-title">{words::br_title(lang)}</h2>
                 <p class="lead">{words::br_lead(lang)}</p>
                 <p class="br-go">
-                    <a class="button button-big" href=PLAY target="_blank" rel="noopener noreferrer">
+                    <a class="button button-big" href=cx.play() target="_blank" rel="noopener noreferrer">
                         {icon(icons::GLOBE)}
                         <span>{words::br_button(lang)}</span>
                     </a>
-                    <span class="small" translate="no">{PLAY_NAME}</span>
+                    <span class="small" translate="no">{cx.play_name()}</span>
                 </p>
                 <div class="two-col">
                     <div class="card glass install-card reveal">

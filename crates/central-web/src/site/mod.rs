@@ -4,6 +4,7 @@
 
 use std::collections::BTreeMap;
 
+use central_api::Deployment;
 use leptos::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -505,6 +506,27 @@ pub struct Context<'a> {
     /// promises it hangs on this one switch of the deployment (`browser` in
     /// `web.json`), off unless the operator turns it on.
     pub browser: bool,
+}
+
+impl Context<'_> {
+    /// Where the browser's Baylee lives: on the official gateway of the
+    /// deployment this site belongs to, below `/play/`. Its bare address leads
+    /// there too, but only once the gateway's own proxy says so (Baylee's
+    /// `scripts/server/start.caddy`).
+    pub(crate) fn play(&self) -> String {
+        format!("{}/play/", self.deployment().gateway())
+    }
+
+    /// The address of [`Self::play`] as people know it.
+    pub(crate) fn play_name(&self) -> &'static str {
+        self.deployment().gateway().trim_start_matches("https://")
+    }
+
+    /// Whose website this is, by its own configured origin: a site that runs
+    /// nowhere we deploy to points at live's gateway, as it always did.
+    fn deployment(&self) -> Deployment {
+        Deployment::of_site(self.origin).unwrap_or(Deployment::Live)
+    }
 }
 
 /// Renders `page` to a complete HTML document.

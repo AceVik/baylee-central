@@ -788,7 +788,10 @@ pub fn page(cx: &Context<'_>, guide: &Guide) -> Built {
             let systems = (guide.page == Page::Features && part.id == "platform").then(|| {
                 reach(cx)
                     .into_iter()
-                    .map(|pieces| view! { <p>{rich(pieces, move |tag| reach_link(lang, tag))}</p> })
+                    .map(|pieces| {
+                        let play = cx.play();
+                        view! { <p>{rich(pieces, move |tag| reach_link(lang, &play, tag))}</p> }
+                    })
                     .collect_view()
             });
             view! {
