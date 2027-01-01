@@ -13,10 +13,12 @@ use central_api::report_tokens::{
 };
 use sea_orm::{ConnectionTrait, QueryResult, prelude::Uuid};
 
-/// The maker of `report_tokens t` is an administrator now: a token never
-/// outlives its maker's role.
+/// The maker of `report_tokens t` is an administrator now and not suspended: a
+/// token never outlives its maker's role and rests while its maker may not sign in.
 const MAKER: &str = "EXISTS (SELECT 1 FROM central_identity.account_roles m
-    WHERE m.account_id = t.created_by AND m.role = 'admin')";
+    WHERE m.account_id = t.created_by AND m.role = 'admin'
+    AND NOT EXISTS (SELECT 1 FROM central_identity.suspensions h WHERE h.account_id = m.account_id
+        AND (h.until_day IS NULL OR h.until_day > (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::date)))";
 
 /// The columns of a [`ReportTokenInfo`], from `report_tokens t` with its maker
 /// `c` and its revoker `v` left-joined from the accounts.
@@ -142,7 +144,7 @@ pub(super) async fn still(
 }
 
 /// Lock the live report tokens `maker` made, in `db`'s transaction, before
-/// their role ends: what they began is over first, and what begins after
+/// their role ends or they are suspended: what they began is over first, and what begins after
 /// asks for the role again ([`made_by_an_administrator`]).
 ///
 /// # Errors
@@ -263,7 +265,7 @@ impl AccountStore {
     /// failure.
     pub async fn admin_report_tokens(
         &self,
-        browser: &Token,
+        browser: impl Into<crate::accounts::AdminSession<'_>> + Copy,
     ) -> Result<Vec<ReportTokenInfo>, Error> {
         use sea_orm::TransactionTrait as _;
         let tx = self.db.begin().await.map_err(|_| Error::Unavailable)?;
@@ -302,7 +304,7 @@ impl AccountStore {
     /// new ones in a day; storage failure.
     pub async fn create_report_token(
         &self,
-        browser: &Token,
+        browser: impl Into<crate::accounts::AdminSession<'_>> + Copy,
         name: &str,
         scopes: ReportScopes,
         days: u16,
@@ -373,7 +375,11 @@ impl AccountStore {
     /// # Errors
     /// `Rejected` without a fresh administrator's browser session or for an
     /// unknown token; storage failure.
-    pub async fn revoke_report_token(&self, browser: &Token, token: [u8; 16]) -> Result<(), Error> {
+    pub async fn revoke_report_token(
+        &self,
+        browser: impl Into<crate::accounts::AdminSession<'_>> + Copy,
+        token: [u8; 16],
+    ) -> Result<(), Error> {
         let (tx, actor) = self.acting_administrator(browser).await?;
         let token = uuid(token);
         let revoked = tx
@@ -420,6 +426,7 @@ mod tests {
                         "t.revoked_at IS NULL".into(),
                         "t.expires_at > pg_catalog.clock_timestamp()".into(),
                         "m.account_id = t.created_by AND m.role = 'admin'".into(),
+                        "h.account_id = m.account_id".into(),
                     ] {
                         assert!(sql.contains(&asked), "{asked}: {sql}");
                     }

@@ -7,7 +7,7 @@ use super::super::AdminSession;
 use super::lifecycle::{lock, make, rename};
 use super::{LIVE, audit, get, league, unavailable};
 use crate::accounts::ranked::{by_hand, league::exchanges};
-use crate::accounts::{AccountStore, Action, Error, Token, statement};
+use crate::accounts::{AccountStore, Action, Error, statement};
 use central_api::admin::ai::league::LeagueAdmin;
 use central_api::admin::ai::{
     AiAdmin, AiAdminAnswer, AiSetup, CheckState, DeckLine, DeckVersion, GuidanceVersion, HISTORY,
@@ -15,7 +15,7 @@ use central_api::admin::ai::{
 };
 use central_api::ranked::ai::setup::{DeckChanges, HOUSE_MINDS, Problem, Template, TemplateSource};
 use central_api::ranked::{Format, Rank};
-use sea_orm::{ConnectionTrait, DatabaseTransaction, QueryResult, prelude::Uuid};
+use sea_orm::{ConnectionTrait, DatabaseTransaction, QueryResult, TransactionTrait, prelude::Uuid};
 use serde::{Serialize, de::DeserializeOwned};
 
 pub(crate) mod decks;
@@ -103,15 +103,18 @@ impl AccountStore {
     /// AI that is on or plays, a full list or a taken tag; storage failure.
     pub async fn ai_setup_admin(
         &self,
-        browser: &Token,
+        browser: impl Into<crate::accounts::AdminSession<'_>> + Copy,
         request: &AiAdmin,
     ) -> Result<Option<AiAdminAnswer>, Error> {
         if !request.valid() {
             return Err(Error::Rejected);
         }
         if !request.changes() {
-            Self::administrator(&self.db, browser).await?;
-            return read(&self.db, request).await.map(Some);
+            let tx = self.db.begin().await.map_err(unavailable)?;
+            Self::administrator(&tx, browser).await?;
+            let reply = read(&tx, request).await?;
+            tx.commit().await.map_err(unavailable)?;
+            return Ok(Some(reply));
         }
         let (tx, actor) = self.acting_administrator(browser).await?;
         let actor = Some(actor);

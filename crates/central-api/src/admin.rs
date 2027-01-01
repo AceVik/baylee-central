@@ -429,6 +429,21 @@ pub enum AdminRequest {
     /// by month alone, a count below five never as its number. Answered
     /// with [`AdminAnswer::Countries`].
     Countries,
+    /// Optional registration details for one account.
+    About {
+        /// Account identifier.
+        account: [u8; 16],
+    },
+    /// Filtered account list.
+    People {
+        /// Search and ordering.
+        filter: Box<crate::about::Filter>,
+    },
+    /// Suppressed registration groups for a period.
+    Registrations {
+        /// UTC days including today.
+        days: u16,
+    },
     /// The caller's Telegram settings.
     Telegram {
         /// One read or change.
@@ -613,7 +628,10 @@ impl AdminRequest {
             | Self::AccountGames { .. }
             | Self::Games { .. }
             | Self::Statistics { .. }
-            | Self::Countries => false,
+            | Self::Countries
+            | Self::People { .. }
+            | Self::About { .. }
+            | Self::Registrations { .. } => false,
         }
     }
 
@@ -710,7 +728,7 @@ pub enum AccountState {
 }
 
 /// One account as an administrator sees it: names and times, nothing encrypted.
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AdminAccount {
     /// The account's id.
@@ -888,6 +906,23 @@ pub struct TokenEvent {
 #[derive(Serialize, Deserialize)]
 #[serde(tag = "answer", rename_all = "snake_case", deny_unknown_fields)]
 pub enum AdminAnswer {
+    /// One account's details.
+    About {
+        /// The individual view.
+        details: Box<crate::about::Details>,
+    },
+    /// List without dates of birth or free answers.
+    People {
+        /// Matching accounts.
+        people: Vec<crate::about::Person>,
+        /// Another page exists.
+        more: bool,
+    },
+    /// Suppressed counts.
+    Registrations {
+        /// Breakdowns, cohorts and milestones.
+        groups: Vec<crate::about::Group>,
+    },
     /// A page of accounts.
     Accounts {
         /// At most [`PAGE`], newest first.

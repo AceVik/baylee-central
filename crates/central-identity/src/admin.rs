@@ -7,6 +7,30 @@ use central_api::reset_code::ResetCode;
 use central_mail::Mail;
 
 impl IdentityService {
+    async fn change_gateway(
+        &self,
+        cookie: &Token,
+        change: AdminRequest,
+    ) -> Result<Response, Error> {
+        match change {
+            AdminRequest::SetGatewayApproval { gateway, enabled } => {
+                self.store
+                    .set_gateway_approval(cookie, gateway, enabled)
+                    .await?;
+            }
+            AdminRequest::SetRankedVerification { gateway, verified } => {
+                self.store
+                    .set_ranked_verification(cookie, gateway, verified)
+                    .await?;
+            }
+            AdminRequest::RevokeGatewayToken { token } => {
+                self.store.admin_revoke_gateway_token(cookie, token).await?;
+            }
+            _ => return Err(Error::Rejected),
+        }
+        Ok(Response::Done)
+    }
+
     pub(super) async fn admin_request(
         &self,
         request: AdminRequest,
@@ -32,6 +56,9 @@ impl IdentityService {
             | AdminRequest::AccountGames { .. }
             | AdminRequest::Games { .. }
             | AdminRequest::Statistics { .. }
+            | AdminRequest::About { .. }
+            | AdminRequest::People { .. }
+            | AdminRequest::Registrations { .. }
             | AdminRequest::Countries) => self.read_answer(request, cookie).await?,
             request @ (AdminRequest::Registration | AdminRequest::SetRegistration { .. }) => {
                 return self.registration_admin(request, cookie).await;
@@ -68,21 +95,10 @@ impl IdentityService {
                 self.store.set_admin(cookie, account, admin).await?;
                 return Ok(Response::Done);
             }
-            AdminRequest::SetGatewayApproval { gateway, enabled } => {
-                self.store
-                    .set_gateway_approval(cookie, gateway, enabled)
-                    .await?;
-                return Ok(Response::Done);
-            }
-            AdminRequest::SetRankedVerification { gateway, verified } => {
-                self.store
-                    .set_ranked_verification(cookie, gateway, verified)
-                    .await?;
-                return Ok(Response::Done);
-            }
-            AdminRequest::RevokeGatewayToken { token } => {
-                self.store.admin_revoke_gateway_token(cookie, token).await?;
-                return Ok(Response::Done);
+            change @ (AdminRequest::SetGatewayApproval { .. }
+            | AdminRequest::SetRankedVerification { .. }
+            | AdminRequest::RevokeGatewayToken { .. }) => {
+                return self.change_gateway(cookie, change).await;
             }
             // Profile pictures (`docs/accounts/profile-pictures.md`, `pictures.rs`).
             AdminRequest::Picture { request } => return self.picture_admin(request, cookie).await,
@@ -136,6 +152,15 @@ impl IdentityService {
         cookie: &Token,
         account: [u8; 16],
     ) -> Result<AdminAnswer, Error> {
+        let (code, expires_at) = self.issue_code(cookie, account).await?;
+        Ok(AdminAnswer::ResetCode { code, expires_at })
+    }
+
+    pub(super) async fn issue_code(
+        &self,
+        cookie: impl Into<central_postgres::AdminSession<'_>> + Copy,
+        account: [u8; 16],
+    ) -> Result<(ResetCode, i64), Error> {
         let code = ResetCode::generate()?;
         let done = self
             .store
@@ -144,15 +169,15 @@ impl IdentityService {
         let expires_at = self.mails.committed(done, account, |to, account, lang| {
             Mail::reset_issued(to, account, lang, ISSUED_HOURS)
         })?;
-        Ok(AdminAnswer::ResetCode { code, expires_at })
+        Ok((code, expires_at))
     }
 
     /// An account's tag (`docs/administration.md`): the store checks the
     /// administrator and writes the audit; whoever counts the account among
     /// their friends is told, and sees the new tag in their presence.
-    async fn set_tag(
+    pub(super) async fn set_tag(
         &self,
-        cookie: &Token,
+        cookie: impl Into<central_postgres::AdminSession<'_>> + Copy,
         account: [u8; 16],
         tag: u32,
     ) -> Result<Response, Error> {
@@ -321,6 +346,19 @@ impl IdentityService {
             AdminRequest::Statistics { days } if central_api::admin::stats::valid_days(days) => {
                 AdminAnswer::Statistics {
                     statistics: Box::new(self.store.admin_statistics(cookie, days).await?),
+                }
+            }
+            AdminRequest::About { account } => AdminAnswer::About {
+                details: Box::new(self.store.admin_about(cookie, account).await?),
+            },
+            AdminRequest::People { filter } => {
+                let (people, more) = self.store.people(cookie, &filter).await?;
+                AdminAnswer::People { people, more }
+            }
+            AdminRequest::Registrations { days } => {
+                let _turn = self.sum_turn().await?;
+                AdminAnswer::Registrations {
+                    groups: self.store.registrations(cookie, days).await?,
                 }
             }
             AdminRequest::Countries => AdminAnswer::Countries {

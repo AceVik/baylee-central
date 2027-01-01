@@ -54,6 +54,33 @@ fn privilege(request: &Request) -> Option<Privilege> {
 }
 
 impl IdentityService {
+    // At most one extra statement per active session and UTC day in the usual case.
+    // The database still decides which session is live and deduplicates races.
+    async fn note_activity(&self, session: central_postgres::Session<'_>) {
+        let day = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_secs()
+            / 86400;
+        let digest = session.digest();
+        if let Ok(mut active) = self.active.lock() {
+            if active.0 != day || active.1.len() >= 16384 {
+                active.0 = day;
+                active.1.clear();
+            }
+            if active.1.contains(&digest) {
+                return;
+            }
+        }
+        if self.store.active_day(session).await.is_ok()
+            && let Ok(mut active) = self.active.lock()
+            && active.0 == day
+            && active.1.len() < 16384
+        {
+            active.1.insert(digest);
+        }
+    }
+
     async fn session_requirements(
         &self,
         request: &Request,
@@ -126,8 +153,12 @@ impl IdentityService {
             self.refuse_ai(bearer, surface).await?;
         }
         if let Request::LoginFinish { attempt, message } = request {
-            let reply = self.finish(&attempt, message, surface, bearer).await;
-            if let (Ok(_), Some(country)) = (&reply, seen.country) {
+            let reply = self
+                .finish(&attempt, message, surface, bearer, seen.country)
+                .await;
+            if let (Ok(answer), Some(country)) = (&reply, seen.country)
+                && !matches!(answer.response, Response::Suspended { .. })
+            {
                 self.counted(country, CountryEvent::SignIn).await;
             }
             return reply;
@@ -157,44 +188,13 @@ impl IdentityService {
             if surface != Surface::Browser {
                 return Err(Error::Rejected);
             }
-            let refresh = bearer.ok_or(Error::Rejected)?;
-            let next_access = super::Token::generate()?;
-            let next_refresh = super::Token::generate()?;
-            return match self
-                .store
-                .refresh_browser_session(refresh, &next_access, &next_refresh)
-                .await?
-            {
-                central_postgres::RefreshOutcome::Refreshed {
-                    expires_at,
-                    previous_digest,
-                } => {
-                    self.issued(&next_access);
-                    let next_digest = central_postgres::Session::Browser(&next_access).digest();
-                    self.live.rotated(&previous_digest, next_digest);
-                    Ok(BrowserReply {
-                        response: Response::Renewed { expires_at },
-                        session: Some(next_access),
-                        refresh: Some(next_refresh),
-                        clear_cookies: false,
-                    })
-                }
-                central_postgres::RefreshOutcome::Rejected { revoked_digest } => {
-                    if let Some(digest) = revoked_digest {
-                        self.live.ended(&digest);
-                    }
-                    Err(Error::Rejected)
-                }
-                central_postgres::RefreshOutcome::Reused { revoked_digest } => {
-                    self.live.ended(&revoked_digest);
-                    Err(Error::Rejected)
-                }
-            };
+            return self.refresh_access(bearer).await;
         }
         // A choice's budget is spent before the terms are read for it.
         self.presence_budget(&request, bearer)?;
         // The approval ended the website's session with it.
         let signs_out = matches!(request, Request::PageApprove { sign_out: true, .. });
+        let record = self.offers_about() && (needs_terms || super::uses_session(&request));
         let response = match self
             .session_requirements(
                 &request,
@@ -208,12 +208,51 @@ impl IdentityService {
             Some(prompt) => prompt,
             None => self.respond(request, bearer, surface, seen, place).await?,
         };
+        if record && let Ok(session) = surface.session(bearer) {
+            self.note_activity(session).await;
+        }
         Ok(BrowserReply {
             response,
             session: None,
             refresh: None,
             clear_cookies: signs_out,
         })
+    }
+
+    async fn refresh_access(&self, bearer: Option<&Token>) -> Result<BrowserReply, Error> {
+        let refresh = bearer.ok_or(Error::Rejected)?;
+        let next_access = super::Token::generate()?;
+        let next_refresh = super::Token::generate()?;
+        match self
+            .store
+            .refresh_browser_session(refresh, &next_access, &next_refresh)
+            .await?
+        {
+            central_postgres::RefreshOutcome::Refreshed {
+                expires_at,
+                previous_digest,
+            } => {
+                self.issued(&next_access);
+                let next_digest = central_postgres::Session::Browser(&next_access).digest();
+                self.live.rotated(&previous_digest, next_digest);
+                Ok(BrowserReply {
+                    response: Response::Renewed { expires_at },
+                    session: Some(next_access),
+                    refresh: Some(next_refresh),
+                    clear_cookies: false,
+                })
+            }
+            central_postgres::RefreshOutcome::Rejected { revoked_digest } => {
+                if let Some(digest) = revoked_digest {
+                    self.live.ended(&digest);
+                }
+                Err(Error::Rejected)
+            }
+            central_postgres::RefreshOutcome::Reused { revoked_digest } => {
+                self.live.ended(&revoked_digest);
+                Err(Error::Rejected)
+            }
+        }
     }
 
     async fn respond(
@@ -262,6 +301,35 @@ impl IdentityService {
             Request::PlayerDecks { handle } => Ok(Response::PlayerDecks {
                 player: self.store.player_decks(&handle).await?,
             }),
+            Request::Announcements {} => Ok(Response::Announcements {
+                items: self.store.announcements(None).await?,
+            }),
+            Request::AboutOffered {} => Ok(Response::AboutOffered {
+                enabled: self.offers_about(),
+            }),
+            Request::AboutYou {} => Ok(Response::AboutYou {
+                answers: self.store.answers(surface.session(bearer)?).await?,
+            }),
+            Request::SaveAbout { answers } => Ok(
+                match self
+                    .store
+                    .save_answers(surface.session(bearer)?, answers)
+                    .await?
+                {
+                    central_api::about::Age::Valid => Response::Done,
+                    central_api::about::Age::Invalid => Response::InvalidAnswer {},
+                    central_api::about::Age::TooYoung => Response::TooYoung {},
+                },
+            ),
+            Request::DownloadAbout {} => Ok(Response::DownloadAbout {
+                details: Box::new(self.store.download_about(surface.session(bearer)?).await?),
+            }),
+            Request::ClientInfo { client } => {
+                self.store
+                    .client_info(surface.session(bearer)?, client)
+                    .await?;
+                Ok(Response::Done)
+            }
             Request::OwnDeckCovers {} => Ok(Response::OwnDeckCovers {
                 decks: self.store.own_deck_covers(surface.session(bearer)?).await?,
             }),
@@ -405,6 +473,7 @@ impl IdentityService {
             | Request::RegisterChallengeFor { .. }
             | Request::RegisterInviteChallenge { .. }
             | Request::Register { .. }
+            | Request::RegisterAbout { .. }
             | Request::EnrollmentStart { .. }
             | Request::EnrollmentFinish { .. }) => self.enrollment(request, surface, seen).await,
             request @ (Request::ReadDocument
@@ -423,6 +492,26 @@ impl IdentityService {
         surface: Surface,
         seen: Seen,
     ) -> Result<Response, Error> {
+        let (request, visit) = match request {
+            Request::RegisterAbout {
+                username,
+                display_name,
+                nonce,
+                counters,
+                invite_code,
+                visit,
+            } if self.offers_about() => (
+                Request::Register {
+                    username,
+                    display_name,
+                    nonce,
+                    counters,
+                    invite_code,
+                },
+                Some(*visit),
+            ),
+            other => (other, None),
+        };
         match request {
             Request::RegisterChallenge => Self::older_challenge(surface),
             Request::RegisterChallengeFor { signals } => {
@@ -449,10 +538,10 @@ impl IdentityService {
                         display_name.as_deref(),
                         proof,
                         invite_code.as_deref(),
-                        surface,
+                        (surface, seen, visit),
                     )
                     .await;
-                if let (Ok(_), Some(country)) = (&made, seen.country) {
+                if let (Ok(Response::Enrollment { .. }), Some(country)) = (&made, seen.country) {
                     self.counted(country, CountryEvent::Registration).await;
                 }
                 made
@@ -753,7 +842,7 @@ impl IdentityService {
         display_name: Option<&str>,
         (nonce, counters): (&str, &[u64]),
         invite_code: Option<&str>,
-        surface: Surface,
+        (surface, seen, visit): (Surface, Seen, Option<central_api::about::Visit>),
     ) -> Result<Response, Error> {
         // Registration has the browser listener's per-address budget; the
         // native surface has none and does not register yet (M6).
@@ -771,10 +860,27 @@ impl IdentityService {
             Instant::now(),
         )
         .await?;
+        let mut visit = self.offers_about().then(|| visit.unwrap_or_default());
+        if let Some(v) = &mut visit {
+            match self.store.check_answers(&mut v.answers).await? {
+                central_api::about::Age::TooYoung => return Ok(Response::TooYoung {}),
+                central_api::about::Age::Invalid => return Ok(Response::InvalidAnswer {}),
+                central_api::about::Age::Valid => {}
+            }
+        }
+        let browser = std::str::from_utf8(&seen.language)
+            .ok()
+            .map(|s| s.trim_end_matches('\0').to_owned());
         let ticket = Token::generate()?;
         let identity = self
             .store
-            .register_with_invite(username, display_name, &ticket, invite_code)
+            .register_visit(
+                username,
+                display_name,
+                &ticket,
+                invite_code,
+                visit.map(|v| (v, seen.country, browser)),
+            )
             .await?;
         self.challenges
             .lock()

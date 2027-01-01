@@ -22,7 +22,8 @@ impl Session {
         if self.is_runner() || self.kept.is_some() {
             return Err(Error::Rejected);
         }
-        let proven = super::password_session(transport, self.identity, password, Some(self))?;
+        let proven =
+            super::password_session(transport, self.identity, password, Some(self), |_| {})?;
         self.token = proven.token;
         Ok(())
     }

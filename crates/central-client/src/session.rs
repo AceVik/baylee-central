@@ -412,7 +412,45 @@ impl Session {
         transport: &impl Transport,
         change: central_api::admin::client::Change,
     ) -> Result<bool, Error> {
-        use central_api::admin::client::{Ask, Json, permit, prove_again};
+        use central_api::admin::client::Change;
+        // A caller expecting only an acknowledgement must never spend a one-time reply.
+        if matches!(
+            &change,
+            Change::ResetLogin { .. }
+                | Change::CreateReportToken { .. }
+                | Change::CreateAiRunnerToken { .. }
+                | Change::CreateAiPlayer { .. }
+                | Change::Ai { .. }
+                | Change::Telegram { .. }
+                | Change::ReportsBulk { .. }
+                | Change::Announce { .. }
+                | Change::BeginSeason { .. }
+        ) {
+            return Err(Error::Rejected);
+        }
+        let Some(answer) = self.administer_with_reply(transport, change)? else {
+            return Ok(false);
+        };
+        if answer
+            .get("answer")
+            .and_then(central_api::admin::client::Json::as_str)
+            != Some("done")
+        {
+            return Err(Error::Rejected);
+        }
+        Ok(true)
+    }
+
+    /// Return the carry reply once, including a newly issued code or token.
+    /// Never log the reply or repeat the change following a transport failure.
+    /// # Errors
+    /// As [`Self::administration`]. None requests a new password proof.
+    pub fn administer_with_reply(
+        &self,
+        transport: &impl Transport,
+        change: central_api::admin::client::Change,
+    ) -> Result<Option<central_api::admin::client::Json>, Error> {
+        use central_api::admin::client::{Ask, permit, prove_again};
         let given = self.administration(
             transport,
             Ask::Permit {
@@ -420,17 +458,11 @@ impl Session {
             },
         )?;
         if prove_again(&given) {
-            return Ok(false);
+            return Ok(None);
         }
         let permit = permit(&given).ok_or(Error::Rejected)?;
         let answer = self.administration(transport, Ask::Carry { permit, change })?;
-        if prove_again(&answer) {
-            return Ok(false);
-        }
-        if answer.get("answer").and_then(Json::as_str) != Some("done") {
-            return Err(Error::Rejected);
-        }
-        Ok(true)
+        Ok((!prove_again(&answer)).then_some(answer))
     }
 
     /// Obtain scoped identity access after restoration. Only the returned trusted

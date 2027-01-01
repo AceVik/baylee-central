@@ -305,7 +305,9 @@ fn snapshot(app: &App) -> Arc<Snapshot> {
     app.data.read().map_or_default(|data| Arc::clone(&data))
 }
 
-fn page(app: &App, headers: &HeaderMap, page: Page, lang: Lang) -> Response {
+mod visit;
+
+fn page(app: &App, headers: &HeaderMap, uri: &Uri, page: Page, lang: Lang) -> Response {
     // A page that is the same for every machine is rendered for none in
     // particular, and so kept once.
     let machine = if varies(page) {
@@ -374,6 +376,23 @@ fn page(app: &App, headers: &HeaderMap, page: Page, lang: Lang) -> Response {
         // What it says of this visit is good for no other.
         extra.push(("cache-control", "no-store"));
         extra.extend(came(headers).map(|said| ("server-timing", said)));
+    }
+    if data.about_you
+        && !matches!(
+            page,
+            Page::Authorize | Page::AuthorizePage | Page::Account(_)
+        )
+        && let Some(visit) = visit::first(uri, headers, &app.config.origin)
+        && let Ok(source) = std::str::from_utf8(&rendered.body)
+    {
+        // Only the shared, undecorated page enters the cache.
+        let personal = Rendered {
+            body: Bytes::from(visit.links(source)),
+            etag: None,
+        };
+        extra.push(("cache-control", "private, no-store"));
+        extra.push(("referrer-policy", "no-referrer"));
+        return html(status, &personal, &extra);
     }
     html(status, &rendered, &extra)
 }
@@ -881,7 +900,16 @@ fn special_route(app: &App, headers: &HeaderMap, uri: &Uri) -> Option<Response> 
         "/agb" | "/de/agb" => Some(redirect(StatusCode::MOVED_PERMANENTLY, "/de/terms", false)),
         "/" => Some(redirect(
             StatusCode::FOUND,
-            &format!("/{}/", negotiated(headers, uri).code()),
+            &format!(
+                "/{}/{}",
+                negotiated(headers, uri).code(),
+                if snapshot(app).about_you {
+                    visit::first(uri, headers, &app.config.origin)
+                        .map_or_default(|v| format!("?{}", v.query()))
+                } else {
+                    String::new()
+                }
+            ),
             true,
         )),
         _ => None,
@@ -947,8 +975,8 @@ fn answer(app: &App, headers: &HeaderMap, uri: &Uri) -> Response {
                 &found.path(found.only().unwrap_or(lang)),
                 false,
             ),
-            Some(found) => page(app, headers, found, lang),
-            None => page(app, headers, Page::NotFound, lang),
+            Some(found) => page(app, headers, uri, found, lang),
+            None => page(app, headers, uri, Page::NotFound, lang),
         };
     }
     if path == "/authorize" {
@@ -956,7 +984,7 @@ fn answer(app: &App, headers: &HeaderMap, uri: &Uri) -> Response {
         // language, and no redirect: some browsers forget over one which site
         // sent them, and the page asks ([`came`]). `boot.js` then writes the
         // language into the address.
-        let mut response = page(app, headers, Page::Authorize, negotiated(headers, uri));
+        let mut response = page(app, headers, uri, Page::Authorize, negotiated(headers, uri));
         response
             .headers_mut()
             .insert(header::VARY, HeaderValue::from_static("Accept-Language"));
@@ -990,7 +1018,7 @@ fn answer(app: &App, headers: &HeaderMap, uri: &Uri) -> Response {
     // Not found, in the language the browser asks for: the answer depends
     // on that header and says so, as the redirects above do.
     let lang = Lang::negotiate(header_text(headers, "accept-language").unwrap_or(""));
-    let mut response = page(app, headers, Page::NotFound, lang);
+    let mut response = page(app, headers, uri, Page::NotFound, lang);
     response
         .headers_mut()
         .insert(header::VARY, HeaderValue::from_static("Accept-Language"));

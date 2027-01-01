@@ -543,3 +543,33 @@ DROP TABLE central_identity.deployment;
 DELETE FROM public.seaql_migrations WHERE version='m20270101_000090_deployment';
 COMMIT;
 ```
+
+## Optional account details (migration 000091)
+
+`m20270101_000091_about_you` creates `central_identity.account_about` and
+`central_identity.account_days`, both empty. The account foreign keys cascade.
+Apply the runtime grants from `ops/grants.sql` before restarting. No data
+is copied from profiles. Keep [the switch](../operations.md#about-you) off
+until the notice is published. An earlier binary can leave both tables in
+place. To reverse an unused migration, drop the two empty tables and remove
+only that migration’s row from `public.seaql_migrations` in one transaction.
+
+## Native administration (migration 000092)
+
+`m20270101_000092_client_administration` adds suspensions, announcements,
+heartbeat samples and the time of the last completed sweep. An update of a
+gateway’s last contact writes the sample in the same transaction. The
+deletion trigger removes a legacy record only when both the enrolled
+account’s legacy id and its sign-in name match. The runtime cannot call
+either trigger function directly.
+
+The service may execute `change_season(uuid,uuid,text)`. It checks the
+administrator role and can open a season at the present time or close a
+running season. The exclusion constraint still prevents overlaps.
+Direct season access stays read-only. The functions set a fixed search
+path, qualify the tables and grant no execution to the public.
+
+Apply the grants from `ops/grants.sql` before restarting. Keep the migration
+on a binary rollback. Earlier binaries cannot enforce account suspensions.
+Quiesce sign-ins before rollback and keep them closed if any suspension is
+in force until the service enforcing it is running again.

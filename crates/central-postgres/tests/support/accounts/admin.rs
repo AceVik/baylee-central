@@ -79,11 +79,11 @@ async fn crowd(store: &AccountStore, keys: &ServerKeys, first: Identity) {
         let (store, stranger) = (store.clone(), stranger.clone());
         asking.spawn(async move {
             match turn % 5 {
-                0 => store.set_admin(&stranger, first.account, false).await,
-                1 => store.set_registration(&stranger, false).await,
+                0 => store.set_admin(&*stranger, first.account, false).await,
+                1 => store.set_registration(&*stranger, false).await,
                 2 => store.set_tag(&stranger, first.account, 7).await,
                 3 => store.set_gateway_approval(&*stranger, [7; 16], true).await,
-                _ => store.admin_revoke_gateway_token(&stranger, [7; 16]).await,
+                _ => store.admin_revoke_gateway_token(&*stranger, [7; 16]).await,
             }
         });
     }
@@ -110,10 +110,10 @@ async fn crowd(store: &AccountStore, keys: &ServerKeys, first: Identity) {
         let (store, acting) = (store.clone(), acting.clone());
         changing.spawn(async move {
             if turn % 2 == 0 {
-                store.set_registration(&acting, true).await
+                store.set_registration(&*acting, true).await
             } else {
                 // One's own role is never removed.
-                store.set_admin(&acting, first.account, false).await
+                store.set_admin(&*acting, first.account, false).await
             }
         });
     }

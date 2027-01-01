@@ -27,7 +27,7 @@ pub use keys::SigningKey;
 pub use keys::{KeySet, MAX_JWKS_BYTES, MAX_KEYS, PublicKey};
 pub use order::{
     MAX_LOG_MINUTES, MAX_MAINTENANCE_AHEAD, MAX_MAINTENANCE_MINUTES, MAX_ORDER_NAME, OrderClaim,
-    OrderName,
+    OrderName, SignInMode,
 };
 pub use replay::ReplayCache;
 

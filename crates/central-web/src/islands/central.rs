@@ -162,6 +162,8 @@ const fn may_refresh_after(request: &Request) -> bool {
             | Request::LoginStart { .. }
             | Request::LoginFinish { .. }
             | Request::Register { .. }
+            | Request::AboutOffered {}
+            | Request::RegisterAbout { .. }
             | Request::RegisterChallenge
             | Request::RegisterChallengeFor { .. }
             | Request::RegisterInviteChallenge { .. }

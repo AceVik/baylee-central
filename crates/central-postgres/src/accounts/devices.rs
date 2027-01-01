@@ -269,6 +269,8 @@ impl AccountStore {
             .await
             .map_err(unavailable)?
             .ok_or(Error::Unavailable)?;
+        self.signed_in(&tx, account, super::SessionOf::Native, None)
+            .await?;
         for noted in [
             (
                 "UPDATE central_identity.sign_in_devices

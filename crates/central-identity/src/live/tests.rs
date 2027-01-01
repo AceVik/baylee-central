@@ -268,6 +268,10 @@ fn a_deleted_account_leaves_its_friends_and_a_new_tag_reaches_them() {
     assert_eq!(b.take(), news::SOCIAL | news::PRESENCE);
     assert_eq!(c.take(), 0);
     assert_eq!(live.presence(&B).online, vec![0x1234]);
+    live.renamed(&A);
+    assert_eq!(a.take(), news::SOCIAL);
+    assert_eq!(b.take(), news::SOCIAL | news::PRESENCE);
+    assert_eq!(c.take(), 0);
     live.deleted(&A);
     assert_eq!(a.take(), news::CHECK, "its own sockets check their session");
     assert_eq!(b.take(), news::SOCIAL | news::PRESENCE);

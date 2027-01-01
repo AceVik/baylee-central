@@ -9,7 +9,10 @@
 
 use std::time::Duration;
 
-use central_api::admin::{AdminAnswer, AdminRequest};
+use central_api::{
+    about::{Filter, SOURCES, Sort},
+    admin::{AdminAnswer, AdminRequest},
+};
 use leptos::prelude::*;
 
 use super::common::{self, Cx};
@@ -28,6 +31,7 @@ const PAUSE: Duration = Duration::from_millis(300);
 #[derive(Clone, Copy)]
 struct Users {
     cx: Cx,
+    filter: RwSignal<Option<Filter>>,
     rows: RwSignal<Vec<Row>>,
     more: RwSignal<bool>,
     listing: RwSignal<Listing>,
@@ -46,6 +50,17 @@ struct Users {
 }
 
 impl Users {
+    fn filter_by(self, change: impl FnOnce(&mut Filter)) {
+        self.filter.update_untracked(|f| {
+            if let Some(f) = f {
+                change(f);
+            }
+        });
+        if let Ok(q) = self.checked() {
+            self.ask(q);
+        }
+    }
+
     /// Reads a page of accounts: the first of the search `asked`, or the
     /// one after `before`.
     fn read(self, before: Option<[u8; 16]>) {
@@ -61,7 +76,28 @@ impl Users {
         let query = self.asked.get_value();
         let lang = self.cx.lang;
         leptos::task::spawn_local(async move {
-            let answer = common::read(AdminRequest::Accounts { query, before }).await;
+            let answer = if let Some(mut f) = self.filter.try_get_untracked().flatten() {
+                f.query = query;
+                f.offset = if before.is_none() {
+                    0
+                } else {
+                    self.rows
+                        .with_untracked(|r| u32::try_from(r.len()).unwrap_or_default())
+                };
+                common::read(AdminRequest::People {
+                    filter: Box::new(f),
+                })
+                .await
+                .map(|response| match response {
+                    AdminAnswer::People { people, more } => AdminAnswer::Accounts {
+                        accounts: people.into_iter().map(|p| p.account).collect(),
+                        more,
+                    },
+                    other => other,
+                })
+            } else {
+                common::read(AdminRequest::Accounts { query, before }).await
+            };
             // a newer search, or a page that is gone, draws its own
             if self.generation.try_get_value() != Some(generation) {
                 return;
@@ -297,6 +333,7 @@ pub fn page(cx: Cx) -> impl IntoView {
     let lang = cx.lang;
     let u = Users {
         cx,
+        filter: RwSignal::new(None),
         rows: RwSignal::new(Vec::new()),
         more: RwSignal::new(false),
         listing: RwSignal::new(Listing::Loading),
@@ -309,7 +346,14 @@ pub fn page(cx: Cx) -> impl IntoView {
         roster: StoredValue::new(None),
     };
     // Effects run in the browser only: the newest accounts first.
-    Effect::new(move |_| u.read(None));
+    Effect::new(move |_| {
+        leptos::task::spawn_local(async move {
+            if crate::islands::about::offered().await {
+                let _ = u.filter.try_set(Some(Filter::default()));
+            }
+            u.read(None);
+        });
+    });
     // Ctrl+K or ⌘K from anywhere on the page reaches the search
     #[cfg(target_arch = "wasm32")]
     {
@@ -348,11 +392,74 @@ pub fn page(cx: Cx) -> impl IntoView {
                         </button>
                     </div>
                 </div>
+                {move || u.filter.with(Option::is_some).then(||filters(u))}
                 <p class="error" role="alert">{move || u.search_error.get()}</p>
             </form>
         </div>
         <div class="admin-results" aria-busy=move || (u.listing.get() == Listing::Loading || u.adding.get()).then_some("true")>
             {results(u)}
+        </div>
+    }
+}
+
+fn filters(u: Users) -> impl IntoView {
+    let lang = u.cx.lang;
+    let saving = RwSignal::new(false);
+    let save = move |_| {
+        let Some(mut f) = u.filter.get_untracked() else {
+            return;
+        };
+        let Ok(query) = u.checked() else { return };
+        f.query = query;
+        saving.set(true);
+        leptos::task::spawn_local(async move {
+            if !super::people::download(f).await {
+                let _ = u.search_error.try_set(Some(words::error_again(lang)));
+            }
+            let _ = saving.try_set(false);
+        });
+    };
+    let sources = SOURCES
+        .into_iter()
+        .map(|s| view! {<option value=s>{crate::islands::about::label(lang,s)}</option>})
+        .collect_view();
+    view! {
+        <div class="about-filters">
+            <label>{words::admin_stats_country(lang)}
+                <input type="text" maxlength="2" placeholder="DE" on:change=move |e|{let v=event_target_value(&e).trim().to_ascii_uppercase();u.filter_by(|f|f.country=(!v.is_empty()).then_some(v));}/>
+            </label>
+            <label>{words::about_language(lang)}
+                <input type="text" maxlength="16" placeholder="de" on:change=move |e|{let v=event_target_value(&e).trim().to_owned();u.filter_by(|f|f.language=(!v.is_empty()).then_some(v));}/>
+            </label>
+            <label>{words::about_ask(lang)}
+                <select on:change=move |e|{let v=event_target_value(&e);u.filter_by(|f|f.source=(!v.is_empty()).then_some(v));}>
+                    <option value="">{words::fb_any(lang)}</option>{sources}
+                </select>
+            </label>
+            <label>{words::about_registered(lang)}
+                <select on:change=move |e|{let v=event_target_value(&e);u.filter_by(|f|f.registered_by=(!v.is_empty()).then_some(v));}>
+                    <option value="">{words::fb_any(lang)}</option>
+                    <option value="website">{words::security_kind_browser(lang)}</option>
+                    <option value="unknown">{words::admin_stats_unknown(lang)}</option>
+                </select>
+            </label>
+            <label>{words::about_active(lang)}
+                <input type="number" min="1" max="400" on:change=move |e|u.filter_by(|f|f.active=event_target_value(&e).parse().ok())/>
+            </label>
+            <label>{words::fb_sort(lang)}
+                <select on:change=move |e|u.filter_by(|f|f.sort=match event_target_value(&e).as_str(){
+                    "old"=>Sort::Oldest,"name"=>Sort::Name,"recent"=>Sort::Recent,_=>Sort::Newest,
+                })>
+                    <option value="new">{words::about_newest(lang)}</option>
+                    <option value="old">{words::about_oldest(lang)}</option>
+                    <option value="name">{words::register_display(lang)}</option>
+                    <option value="recent">{words::admin_last_sign_in(lang)}</option>
+                </select>
+            </label>
+            <label><input type="checkbox" on:change=move |e|u.filter_by(|f|f.never_returned=event_target_checked(&e)) />{words::about_never(lang)}</label>
+            <label><input type="checkbox" on:change=move |e|u.filter_by(|f|f.admin=event_target_checked(&e)) />{words::about_admin(lang)}</label>
+            <label><input type="checkbox" on:change=move |e|u.filter_by(|f|f.barred=event_target_checked(&e)) />{words::about_barred(lang)}</label>
+            <button type="button" class="button" disabled=move || saving.get() on:click=save>{glyph::glyph(glyph::DOWNLOAD)}{words::about_csv(lang)}</button>
         </div>
     }
 }

@@ -1,14 +1,5 @@
-//! What an administrator asks from the game client (`docs/administration.md` §"From the
-//! game client (25 December 2026)"): a closed list of its own on the native listener,
-//! under the client's session. It is less than the website's [`super::AdminRequest`] in
-//! both directions.
-//!
-//! - What it cannot ask: administrator rights, a reset of a sign-in, a tag, a token or key of
-//!   any kind, registration, anything that deletes for good. There is no request for them, so
-//!   nothing has to be refused.
-//! - What its answers leave out: sign-in names, who else administers, reset codes, tokens and
-//!   the credentials of gateways, the reporter behind a bug report.
-//!
+//! A closed native administration protocol. Requests are independent of browser
+//! administration. Replies name their operation and expose only its own fields.
 //! A change takes two requests. [`Ask::Permit`] names it exactly and is answered with a
 //! permit; [`Ask::Carry`] brings the permit and the same change, once, within
 //! [`PERMIT_SECONDS`]. The administrator's right is read again by the statement or the
@@ -71,7 +62,7 @@ pub const PERIODS: [u16; 4] = [7, 30, 90, 365];
 const TWICE: [u16; 3] = [14, 60, 180];
 
 /// An administrator's request from the game client.
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Serialize, Deserialize)]
 #[serde(tag = "ask", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Ask {
     /// How many accounts and gateways there are. Answered with [`Answer::Overview`].
@@ -191,10 +182,127 @@ pub enum Ask {
         /// The change the permit was asked for.
         change: Change,
     },
+    /// Registration and sign-in context of one account.
+    About {
+        /// Account.
+        account: [u8; 16],
+    },
+    /// Filtered and sorted accounts.
+    People {
+        /// Filter.
+        filter: Box<crate::about::Filter>,
+    },
+    /// Registrations and retention.
+    Registrations {
+        /// Days.
+        days: u16,
+    },
+    /// One gateway and its token metadata.
+    Gateway {
+        /// Gateway.
+        gateway: [u8; 16],
+    },
+    /// Registration policy.
+    Registration {},
+    /// AI runner token metadata.
+    AiRunnerTokens {},
+    /// Report token metadata.
+    ReportTokens {},
+    /// The assistant configuration and use.
+    AssistantSettings {},
+    /// This administrator's notification settings.
+    Telegram {},
+    /// Read an AI setup, decks, history or available choices.
+    Ai {
+        /// Request.
+        request: Box<super::ai::AiAdmin>,
+    },
+    /// Ask for drafts without applying them.
+    AiDrafts {
+        /// Request.
+        request: super::ai::draft::Request,
+    },
+    /// Read picture cases or reported pictures.
+    Picture {
+        /// Request.
+        request: crate::picture::PictureAdmin,
+    },
+    /// A filtered page including trash and marks.
+    ReportList {
+        /// Filter.
+        filter: Box<ReportFilter>,
+        /// Sort.
+        sort: ReportSort,
+        /// Descending.
+        descending: bool,
+        /// Offset.
+        offset: u32,
+        /// Limit.
+        limit: u32,
+    },
+    /// One report with attachment metadata and audit.
+    ReportDetails {
+        /// Report.
+        report: [u8; 16],
+    },
+    /// Facets of a report search.
+    ReportFacets {
+        /// Filter.
+        filter: Box<ReportFilter>,
+    },
+    /// Adjacent reports in a search.
+    ReportNeighbours {
+        /// Report.
+        report: [u8; 16],
+        /// Filter.
+        filter: Box<ReportFilter>,
+        /// Sort.
+        sort: ReportSort,
+        /// Descending.
+        descending: bool,
+    },
+    /// Crash counts.
+    CrashGroups {
+        /// Filter.
+        filter: Box<ReportFilter>,
+    },
+    /// Report counts by day.
+    ReportStats {},
+    /// Possible assignees.
+    ReportAdmins {},
+    /// Saved searches.
+    ReportViews {},
+    /// Access records and sign-in name for one account.
+    AccountAccess {
+        /// Account.
+        account: [u8; 16],
+    },
+    /// One day of gateway heartbeats, newest first.
+    Heartbeats {
+        /// Gateway.
+        gateway: [u8; 16],
+        /// Before.
+        before: Option<i64>,
+    },
+    /// One chunk of a report attachment.
+    Attachment {
+        /// Report.
+        report: [u8; 16],
+        /// Part.
+        part: crate::reports::Part,
+        /// Offset.
+        offset: u32,
+    },
+    /// Current and scheduled notices.
+    Announcements {},
+    /// Operational counters.
+    Service {},
+    /// Legacy transfer progress where a store is configured.
+    LegacyAccounts {},
 }
 
 /// What an administrator may change from the game client.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "change", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Change {
     /// Switch one AI player on or off.
@@ -266,6 +374,229 @@ pub enum Change {
         /// The gateway.
         gateway: [u8; 16],
     },
+    /// Grant or revoke the administrator role.
+    SetAdmin {
+        /// Account.
+        account: [u8; 16],
+        /// Admin.
+        admin: bool,
+    },
+    /// Issue one reset code.
+    ResetLogin {
+        /// Account.
+        account: [u8; 16],
+    },
+    /// Give an account another tag.
+    SetTag {
+        /// Account.
+        account: [u8; 16],
+        /// Tag.
+        tag: u32,
+    },
+    /// Allow or stop ranked hosting.
+    SetRankedVerification {
+        /// Gateway.
+        gateway: [u8; 16],
+        /// Verified.
+        verified: bool,
+    },
+    /// Revoke a gateway token.
+    RevokeGatewayToken {
+        /// Token.
+        token: [u8; 16],
+    },
+    /// Set open registration.
+    SetRegistration {
+        /// Open.
+        open: bool,
+    },
+    /// Create an AI account.
+    CreateAiPlayer {
+        /// Settings.
+        settings: super::AiPlayerSettings,
+        /// Tag.
+        tag: Option<u32>,
+    },
+    /// Update an AI account.
+    SetAiPlayer {
+        /// Account.
+        account: [u8; 16],
+        /// Settings.
+        settings: super::AiPlayerSettings,
+    },
+    /// Remove an AI account.
+    RemoveAiPlayer {
+        /// Account.
+        account: [u8; 16],
+    },
+    /// Apply a validated setup or deck change.
+    Ai {
+        /// Request.
+        request: Box<super::ai::AiAdmin>,
+    },
+    /// Issue a runner token.
+    CreateAiRunnerToken {
+        /// Name.
+        name: String,
+        /// Accounts.
+        accounts: Vec<[u8; 16]>,
+        /// Days.
+        days: u16,
+    },
+    /// Revoke a runner token and its sessions.
+    RevokeAiRunnerToken {
+        /// Token.
+        token: [u8; 16],
+    },
+    /// Update the assistant and optionally replace the key.
+    SetAssistantSettings {
+        /// Settings.
+        settings: Box<super::AssistantSetup>,
+        /// Key.
+        key: super::KeyChange,
+    },
+    /// Change this administrator's notifications.
+    Telegram {
+        /// Settings.
+        settings: super::telegram::Settings,
+    },
+    /// Resolve a case or lift an upload block.
+    Picture {
+        /// Request.
+        request: crate::picture::PictureAdmin,
+    },
+    /// Edit one report.
+    SetReport {
+        /// Report.
+        report: [u8; 16],
+        /// Patch.
+        patch: Box<super::ReportChange>,
+        /// Expected revision.
+        expected_revision: Option<u32>,
+    },
+    /// Change a selection.
+    ReportsBulk {
+        /// Reports.
+        reports: Vec<[u8; 16]>,
+        /// Bulk.
+        bulk: Box<super::BulkAction>,
+    },
+    /// Move a report to the trash.
+    TrashReport {
+        /// Report.
+        report: [u8; 16],
+    },
+    /// Restore a report.
+    RestoreReport {
+        /// Report.
+        report: [u8; 16],
+    },
+    /// Erase a trashed report.
+    PurgeReport {
+        /// Report.
+        report: [u8; 16],
+    },
+    /// Remove a report note.
+    RemoveReportNote {
+        /// Report.
+        report: [u8; 16],
+        /// Note.
+        note: [u8; 16],
+    },
+    /// Save a search.
+    SaveReportView {
+        /// Name.
+        name: String,
+        /// Query.
+        query: String,
+    },
+    /// Remove a search.
+    DeleteReportView {
+        /// View.
+        view: [u8; 16],
+    },
+    /// Mark a selection.
+    SetReportsSeen {
+        /// Reports.
+        reports: Vec<[u8; 16]>,
+        /// Seen.
+        seen: bool,
+    },
+    /// Issue a report token.
+    CreateReportToken {
+        /// Name.
+        name: String,
+        /// Scopes.
+        scopes: super::ReportScopes,
+        /// Days.
+        days: u16,
+    },
+    /// Revoke a report token.
+    RevokeReportToken {
+        /// Token.
+        token: [u8; 16],
+    },
+    /// Replace a player's display name.
+    Rename {
+        /// Account.
+        account: [u8; 16],
+        /// Name.
+        name: String,
+    },
+    /// Suspend a player until the given UTC day or indefinitely.
+    Suspend {
+        /// Account.
+        account: [u8; 16],
+        /// Until.
+        until: Option<String>,
+        /// Reason.
+        reason: String,
+    },
+    /// Lift a suspension.
+    Reinstate {
+        /// Account.
+        account: [u8; 16],
+    },
+    /// Erase after typing the exact sign-in name.
+    Erase {
+        /// Account.
+        account: [u8; 16],
+        /// Confirmation.
+        confirmation: String,
+    },
+    /// Publish a time-limited notice.
+    Announce {
+        /// Begins at.
+        begins_at: i64,
+        /// Ends at.
+        ends_at: i64,
+        /// Languages.
+        languages: Vec<String>,
+        /// Important.
+        important: bool,
+        /// Text.
+        text: String,
+    },
+    /// Withdraw a notice.
+    Recall {
+        /// Announcement.
+        announcement: [u8; 16],
+    },
+    /// Open a ranked season.
+    BeginSeason {
+        /// Name.
+        name: String,
+    },
+    /// Close the named ranked season.
+    EndSeason {
+        /// Season.
+        season: [u8; 16],
+    },
+    /// Withdraw a published challenge.
+    WithdrawTask {
+        /// Task.
+        task: [u8; 16],
+    },
 }
 
 /// How old the password sign-in of whoever makes a [`Change`] may be.
@@ -279,6 +610,10 @@ pub enum SignIn {
     YoungAgainstAdministrator([u8; 16]),
 }
 
+fn line(text: &str, max: usize) -> bool {
+    !text.is_empty() && text.trim() == text && crate::reports::shown(text, max, false)
+}
+
 impl Change {
     /// The sign-in it needs, as the same change does on the website
     /// ([`super::AdminRequest::fresh`]). What only stops something asks for nothing, unless
@@ -286,7 +621,36 @@ impl Change {
     #[must_use]
     pub const fn sign_in(&self) -> SignIn {
         match self {
-            Self::SetAiEnabled { enabled: true, .. }
+            Self::ReportsBulk { bulk, .. } if matches!(**bulk, super::BulkAction::Purge) => {
+                SignIn::Young
+            }
+            Self::Rename { .. }
+            | Self::Suspend { .. }
+            | Self::Reinstate { .. }
+            | Self::Erase { .. }
+            | Self::Announce { .. }
+            | Self::Recall { .. }
+            | Self::BeginSeason { .. }
+            | Self::EndSeason { .. }
+            | Self::WithdrawTask { .. }
+            | Self::SetAdmin { .. }
+            | Self::ResetLogin { .. }
+            | Self::SetTag { .. }
+            | Self::SetRankedVerification { .. }
+            | Self::RevokeGatewayToken { .. }
+            | Self::SetRegistration { .. }
+            | Self::CreateAiPlayer { .. }
+            | Self::SetAiPlayer { .. }
+            | Self::RemoveAiPlayer { .. }
+            | Self::Ai { .. }
+            | Self::CreateAiRunnerToken { .. }
+            | Self::SetAssistantSettings { .. }
+            | Self::Telegram { .. }
+            | Self::Picture { .. }
+            | Self::PurgeReport { .. }
+            | Self::CreateReportToken { .. }
+            | Self::RevokeReportToken { .. }
+            | Self::SetAiEnabled { enabled: true, .. }
             | Self::SetAiSettings { .. }
             | Self::SetGatewayApproval { .. }
             | Self::SetAiDailyGames { .. }
@@ -295,7 +659,16 @@ impl Change {
             Self::SignOut { account } | Self::BarRanked { account, .. } => {
                 SignIn::YoungAgainstAdministrator(*account)
             }
-            Self::SetAiEnabled { enabled: false, .. }
+            Self::RevokeAiRunnerToken { .. }
+            | Self::SetReport { .. }
+            | Self::ReportsBulk { .. }
+            | Self::TrashReport { .. }
+            | Self::RestoreReport { .. }
+            | Self::RemoveReportNote { .. }
+            | Self::SaveReportView { .. }
+            | Self::DeleteReportView { .. }
+            | Self::SetReportsSeen { .. }
+            | Self::SetAiEnabled { enabled: false, .. }
             | Self::StopAllAi {}
             | Self::SetReportStatus { .. }
             | Self::AddReportNote { .. } => SignIn::Any,
@@ -306,6 +679,56 @@ impl Change {
     #[must_use]
     pub fn valid(&self) -> bool {
         match self {
+            Self::Rename { name, .. } => crate::profile::choosable(name),
+            Self::Suspend { until, reason, .. } => {
+                line(reason, 240)
+                    && until.as_deref().is_none_or(|day| {
+                        day == day.trim() && crate::profile::parse_iso_date(day).is_ok()
+                    })
+            }
+            Self::Erase { confirmation, .. } => line(confirmation, 24),
+            Self::Announce {
+                begins_at,
+                ends_at,
+                languages,
+                text,
+                ..
+            } => {
+                *begins_at > 0
+                    && ends_at > begins_at
+                    && *ends_at <= 253_402_300_799
+                    && (1..=11).contains(&languages.len())
+                    && languages.iter().all(|l| crate::about::language(l))
+                    && line(text, 500)
+            }
+            Self::BeginSeason { name } => line(name, 96) && name.len() <= 96,
+            Self::SetTag { tag, .. } => crate::profile::valid_tag(*tag),
+            Self::CreateAiPlayer { settings, tag } => {
+                settings.valid() && tag.is_none_or(crate::profile::valid_tag)
+            }
+            Self::SetAiPlayer { settings, .. } => settings.valid(),
+            Self::Ai { request } => request.changes() && request.valid(),
+            Self::CreateAiRunnerToken {
+                name,
+                accounts,
+                days,
+            } => crate::ai_runner::validate_new(name, accounts, *days).is_ok(),
+            Self::CreateReportToken { name, scopes, days } => {
+                crate::report_tokens::validate_new(name, *scopes, *days).is_ok()
+            }
+            Self::SetAssistantSettings { settings, .. } => settings.check().is_ok(),
+            Self::Telegram { settings } => !matches!(settings, super::telegram::Settings::Read),
+            Self::Picture { request } => request.changes(),
+            Self::SetReport { patch, .. } => patch.validate(false).is_ok(),
+            Self::ReportsBulk { reports, bulk } => {
+                (1..=crate::reports::MAX_BULK).contains(&reports.len())
+                    && !matches!(&**bulk,super::BulkAction::Change{change} if change.validate(true).is_err())
+            }
+            Self::SetReportsSeen { reports, .. } => {
+                (1..=crate::reports::MAX_BULK).contains(&reports.len())
+            }
+            Self::SaveReportView { name, query } => crate::reports::valid_view(name, query),
+
             Self::SetAiSettings { settings } => settings.valid(),
             Self::AddReportNote { text, .. } => {
                 !text.trim().is_empty() && crate::reports::shown(text, MAX_NOTE, true)
@@ -316,7 +739,24 @@ impl Change {
             Self::SetAiDailyGames { games, .. } => {
                 games.is_none_or(|games| games <= super::MAX_DAILY_GAMES)
             }
-            Self::SetAiEnabled { .. }
+            Self::Reinstate { .. }
+            | Self::Recall { .. }
+            | Self::EndSeason { .. }
+            | Self::WithdrawTask { .. }
+            | Self::SetAdmin { .. }
+            | Self::ResetLogin { .. }
+            | Self::SetRankedVerification { .. }
+            | Self::RevokeGatewayToken { .. }
+            | Self::SetRegistration { .. }
+            | Self::RemoveAiPlayer { .. }
+            | Self::RevokeAiRunnerToken { .. }
+            | Self::TrashReport { .. }
+            | Self::RestoreReport { .. }
+            | Self::PurgeReport { .. }
+            | Self::RemoveReportNote { .. }
+            | Self::DeleteReportView { .. }
+            | Self::RevokeReportToken { .. }
+            | Self::SetAiEnabled { .. }
             | Self::StopAllAi {}
             | Self::SetReportStatus { .. }
             | Self::SetGatewayApproval { .. }
@@ -332,8 +772,24 @@ impl Ask {
     #[must_use]
     pub fn valid(&self) -> bool {
         match self {
+            Self::Ai { request } => !request.changes() && request.valid(),
+            Self::AiDrafts { request } => request.valid(),
+            Self::Picture { request } => !request.changes(),
+            Self::ReportList {
+                filter,
+                offset,
+                limit,
+                ..
+            } => {
+                filter.validate().is_ok() && *offset <= MAX_OFFSET && (1..=MAX_PAGE).contains(limit)
+            }
+            Self::ReportFacets { filter }
+            | Self::CrashGroups { filter }
+            | Self::ReportNeighbours { filter, .. } => filter.validate().is_ok(),
+
             Self::Statistics { days } => PERIODS.contains(days) || TWICE.contains(days),
-            Self::Ladder { days }
+            Self::Registrations { days }
+            | Self::Ladder { days }
             | Self::AiResults { days }
             | Self::Challenges { days }
             | Self::ChatHealth { days } => PERIODS.contains(days),
@@ -359,7 +815,25 @@ impl Ask {
                     && *offset <= MAX_OFFSET
             }
             Self::Permit { change } | Self::Carry { change, .. } => change.valid(),
-            Self::Overview {}
+            Self::AccountAccess { .. }
+            | Self::Heartbeats { .. }
+            | Self::Attachment { .. }
+            | Self::Announcements {}
+            | Self::Service {}
+            | Self::LegacyAccounts {}
+            | Self::About { .. }
+            | Self::People { .. }
+            | Self::Gateway { .. }
+            | Self::Registration {}
+            | Self::AiRunnerTokens {}
+            | Self::ReportTokens {}
+            | Self::AssistantSettings {}
+            | Self::Telegram {}
+            | Self::ReportDetails { .. }
+            | Self::ReportStats {}
+            | Self::ReportAdmins {}
+            | Self::ReportViews {}
+            | Self::Overview {}
             | Self::Countries {}
             | Self::Seasons {}
             | Self::Account { .. }
@@ -377,7 +851,7 @@ impl Ask {
 pub const MAX_OFFSET: u32 = 100_000;
 
 /// What Central answers an [`Ask`] with.
-#[derive(Debug, Serialize)]
+#[derive(Serialize)]
 #[serde(tag = "answer", rename_all = "snake_case")]
 pub enum Answer {
     /// Counts.
@@ -503,6 +977,212 @@ pub enum Answer {
     ProveAgain {},
     /// Done.
     Done {},
+    /// Details of one account.
+    About {
+        /// Details.
+        details: Box<crate::about::Details>,
+    },
+    /// Filtered accounts.
+    People {
+        /// People.
+        people: Vec<crate::about::Person>,
+        /// More.
+        more: bool,
+    },
+    /// Counts below five have no number.
+    Registrations {
+        /// Groups.
+        groups: Vec<crate::about::Group>,
+    },
+    /// One gateway.
+    Gateway {
+        /// Gateway.
+        gateway: Box<Gateway>,
+        /// Public site supplied by the gateway.
+        website: String,
+        /// Registered owner, absent on the official gateway.
+        owner: Option<[u8; 16]>,
+        /// Tokens that can still be used.
+        live_tokens: u32,
+        /// Whether the original credential pair is still active.
+        credential_pair: bool,
+        /// Tokens.
+        tokens: Vec<super::TokenInfo>,
+    },
+    /// Open registration.
+    Registration {
+        /// Open.
+        open: bool,
+        /// Changed at.
+        changed_at: Option<i64>,
+    },
+    /// One reset code.
+    ResetCode {
+        /// Code.
+        code: super::ResetCode,
+        /// Expires at.
+        expires_at: i64,
+    },
+    /// Runner credentials without secrets.
+    AiRunnerTokens {
+        /// Tokens.
+        tokens: Vec<super::AiRunnerTokenInfo>,
+    },
+    /// Report credentials without secrets.
+    ReportTokens {
+        /// Tokens.
+        tokens: Vec<super::ReportTokenInfo>,
+    },
+    /// New report or runner credential, returned once.
+    TokenCreated {
+        /// Id.
+        id: [u8; 16],
+        /// Token.
+        token: Token,
+        /// Expires at.
+        expires_at: i64,
+    },
+    /// Assistant configuration.
+    AssistantSettings {
+        /// Settings.
+        settings: Box<super::AssistantSetup>,
+        /// Key set.
+        key_set: bool,
+        /// Changed at.
+        changed_at: Option<i64>,
+        /// Usage.
+        usage: Option<super::AssistantUsage>,
+    },
+    /// Personal notification settings.
+    Telegram {
+        /// State.
+        state: Option<super::telegram::State>,
+    },
+    /// AI account created.
+    AiPlayerCreated {
+        /// Account.
+        account: [u8; 16],
+        /// Tag.
+        tag: u32,
+    },
+    /// AI setup answer.
+    Ai {
+        /// Reply.
+        reply: Box<super::ai::AiAdminAnswer>,
+    },
+    /// Drafts for review.
+    AiDrafts {
+        /// Reply.
+        reply: Box<super::ai::draft::Reply>,
+    },
+    /// Reported profile pictures.
+    PictureReports {
+        /// Reports.
+        reports: Vec<crate::picture::AdminPictureReport>,
+        /// More.
+        more: bool,
+    },
+    /// One picture and decisions.
+    PictureCase {
+        /// Account.
+        account: crate::picture::Named,
+        /// Picture.
+        picture: Option<crate::picture::Picture>,
+        /// Reports.
+        reports: Vec<crate::picture::AdminPictureReport>,
+        /// Notice.
+        notice: Option<crate::picture::PictureNotice>,
+        /// Block.
+        block: Option<crate::picture::UploadBlock>,
+    },
+    /// Full report list.
+    ReportList {
+        /// Reports.
+        reports: Vec<super::ReportSummary>,
+        /// Total.
+        total: u64,
+    },
+    /// Review one report.
+    ReportDetails {
+        /// Report.
+        report: Box<super::ReportDetail>,
+    },
+    /// Facet counts.
+    ReportFacets {
+        /// Facets.
+        facets: Box<super::ReportFacets>,
+    },
+    /// Neighbouring reports.
+    Neighbours {
+        /// Neighbours.
+        neighbours: super::Neighbours,
+    },
+    /// Groups by crash.
+    CrashGroups {
+        /// Groups.
+        groups: Vec<super::CrashGroup>,
+    },
+    /// Daily totals.
+    ReportStats {
+        /// Days.
+        days: Vec<super::DayCount>,
+    },
+    /// Report assignees.
+    ReportAdmins {
+        /// Admins.
+        admins: Vec<super::ReportAdmin>,
+    },
+    /// Personal searches.
+    ReportViews {
+        /// Views.
+        views: Vec<super::SavedView>,
+    },
+    /// How many reports changed.
+    Changed {
+        /// Changed.
+        changed: u32,
+    },
+    /// One account's access history.
+    AccountAccess {
+        /// Access.
+        access: Box<Access>,
+    },
+    /// A page of heartbeat samples.
+    Heartbeats {
+        /// Samples.
+        samples: Vec<Beat>,
+        /// More.
+        more: bool,
+    },
+    /// A bounded slice of the original compressed attachment.
+    Attachment {
+        /// Bytes.
+        bytes: Vec<u8>,
+        /// Total.
+        total: u32,
+    },
+    /// Service announcements.
+    Announcements {
+        /// Items.
+        items: Vec<Notice>,
+    },
+    /// Created notice or season.
+    Created {
+        /// Id.
+        id: [u8; 16],
+    },
+    /// Version and operational counters.
+    Service {
+        /// Status.
+        status: Box<Status>,
+    },
+    /// Transfer progress without snapshots or proofs.
+    LegacyAccounts {
+        /// When the store closes.
+        deadline: Option<i64>,
+        /// The remaining transfers.
+        accounts: Vec<crate::legacy::LegacyAccount>,
+    },
 }
 
 impl Answer {
@@ -560,6 +1240,8 @@ pub struct Account {
 /// One AI player.
 #[derive(Debug, Serialize)]
 pub struct AiPlayer {
+    /// When it was created, in Unix seconds.
+    pub set_at: i64,
     /// Its account.
     pub account: [u8; 16],
     /// Its name.
@@ -752,6 +1434,164 @@ pub struct Who {
     pub tag: Option<u32>,
 }
 
+impl std::fmt::Debug for Ask {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Ask(..)")
+    }
+}
+
+impl std::fmt::Debug for Change {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Change(..)")
+    }
+}
+
+impl std::fmt::Debug for Answer {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Answer(..)")
+    }
+}
+
+/// One account's access records.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Access {
+    /// Username.
+    pub username: String,
+    /// Admin.
+    pub admin: bool,
+    /// Reset until.
+    pub reset_until: Option<i64>,
+    /// Recovery.
+    pub recovery: bool,
+    /// Devices.
+    pub devices: Vec<Device>,
+    /// Sessions.
+    pub sessions: Vec<Login>,
+    /// Chat devices.
+    pub chat_devices: Vec<Device>,
+    /// Terms.
+    pub terms: Vec<Acceptance>,
+    /// Suspension.
+    pub suspension: Option<Suspension>,
+}
+
+/// A sign-in or chat device without key material.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Device {
+    /// Chat device label.
+    pub label: Option<String>,
+    /// Id.
+    pub id: [u8; 16],
+    /// Platform.
+    pub platform: Option<String>,
+    /// Created at.
+    pub created_at: i64,
+    /// Last used at.
+    pub last_used_at: Option<i64>,
+}
+
+/// One session, without a bearer or digest.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Login {
+    /// Kind.
+    pub kind: String,
+    /// Created at.
+    pub created_at: i64,
+    /// Expires at.
+    pub expires_at: i64,
+    /// Proven at.
+    pub proven_at: Option<i64>,
+}
+
+/// One terms version.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Acceptance {
+    /// Subject.
+    pub subject: String,
+    /// Version.
+    pub version: String,
+    /// Accepted at.
+    pub accepted_at: i64,
+}
+
+/// A suspension visible after proving the password.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Suspension {
+    /// Reason.
+    pub reason: String,
+    /// Until.
+    pub until: Option<String>,
+}
+
+/// A time-limited plain text announcement.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Notice {
+    /// Id.
+    pub id: [u8; 16],
+    /// Begins at.
+    pub begins_at: i64,
+    /// Ends at.
+    pub ends_at: i64,
+    /// Languages.
+    pub languages: Vec<String>,
+    /// Important.
+    pub important: bool,
+    /// Text.
+    pub text: String,
+}
+
+/// One gateway heartbeat, time in microseconds for paging.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Beat {
+    /// At.
+    pub at: i64,
+    /// Version.
+    pub version: String,
+    /// Players.
+    pub players: Option<i32>,
+    /// Games.
+    pub games: Option<i32>,
+}
+
+/// Service status with no credentials or paths.
+#[derive(Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Status {
+    /// Last completed sweep, if recorded.
+    pub last_sweep: Option<i64>,
+    /// Backup completion is reported only when known.
+    pub last_backup: Option<i64>,
+    /// Mail handed to the mailer by UTC day and kind, accepted and refused.
+    pub mail: Vec<(String, String, u64, u64)>,
+    /// Daily assistant requests and accounts since service start.
+    pub assistant: Vec<(String, u32, u32)>,
+    /// Currently connected push sockets.
+    pub push_connections: usize,
+    /// Version.
+    pub version: String,
+    /// Started at.
+    pub started_at: i64,
+    /// Database bytes.
+    pub database_bytes: i64,
+    /// Largest.
+    pub largest: Vec<(String, i64)>,
+    /// Pool size.
+    pub pool_size: u32,
+    /// Pool idle.
+    pub pool_idle: usize,
+    /// Settings.
+    pub settings: std::collections::BTreeMap<String, String>,
+    /// Events.
+    pub events: Vec<String>,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -907,6 +1747,7 @@ mod tests {
                 Change::SignOut { .. }
                 | Change::BarRanked { .. }
                 | Change::LiftRankedBar { .. } => unreachable!("no word on the website"),
+                _ => panic!("unexpected fixture"),
             };
             assert!(website.changes());
             let needs = if website.fresh() {
@@ -945,32 +1786,40 @@ mod tests {
         for reason in ["", "  ", "two\nlines", "a\u{202e}b", &long] {
             assert!(!bar(7, reason), "{reason:?}");
         }
+        let suspended = |reason: &str| {
+            Change::Suspend {
+                account: ID,
+                until: None,
+                reason: reason.into(),
+            }
+            .valid()
+        };
+        let announced = |text: &str| {
+            Change::Announce {
+                begins_at: 1,
+                ends_at: 2,
+                languages: vec!["de".into()],
+                important: false,
+                text: text.into(),
+            }
+            .valid()
+        };
+        let named = |name: &str| Change::BeginSeason { name: name.into() }.valid();
+        assert!(suspended("Why") && announced("Why") && named("Why"));
+        for text in ["", " a", "a\nb", "a\u{202e}b", "\u{2066}a", "a\u{2028}b"] {
+            assert!(
+                !suspended(text) && !announced(text) && !named(text),
+                "{text:?}"
+            );
+        }
         let games = |games| Change::SetAiDailyGames { account: ID, games }.valid();
         assert!(games(None) && games(Some(0)) && games(Some(10_000)) && !games(Some(10_001)));
     }
 
-    /// What the website alone does has no word here, however it is written.
+    /// An administrator can request only the explicitly named operations.
     #[test]
-    fn there_is_no_word_for_what_the_website_alone_does() {
-        for word in [
-            "set_admin",
-            "reset_login",
-            "set_tag",
-            "revoke_gateway_token",
-            "set_ranked_verification",
-            "create_report_token",
-            "create_ai_runner_token",
-            "ai_runner_tokens",
-            "report_tokens",
-            "assistant_settings",
-            "set_assistant_settings",
-            "set_registration",
-            "purge_report",
-            "trash_report",
-            "remove_ai_player",
-            "create_ai_player",
-            "legacy_accounts",
-        ] {
+    fn no_arbitrary_dispatch_or_unlisted_fields() {
+        for word in ["admin", "forward", "sql", "secret", "admin_request"] {
             let ask = format!(r#"{{"ask":"{word}"}}"#);
             assert!(
                 serde_json::from_str::<Ask>(&ask)

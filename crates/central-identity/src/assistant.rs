@@ -131,7 +131,9 @@ impl IdentityService {
                 // The client holds an ask to the same bounds before it
                 // sends one, so only a broken or hostile one is refused.
                 ask.check().map_err(|_| Error::Rejected)?;
-                desk.ask(account, tier, language, ask)
+                let reply = desk.ask(account, tier, language, ask);
+                self.diagnostics.assistant(desk.usage());
+                reply
             }
             api::Request::Poll { job } => desk.poll(account, job),
             api::Request::Cancel { job } => desk.cancel(account, job),
@@ -172,29 +174,39 @@ impl IdentityService {
                 })
             }
             AdminRequest::SetAssistantSettings { settings, key } => {
-                settings.check().map_err(|_| Error::Rejected)?;
-                let host = settings.host().ok_or(Error::Rejected)?;
-                let write = match key {
-                    KeyChange::Keep => KeyWrite::Keep,
-                    KeyChange::Set { value } => KeyWrite::Set {
-                        sealed: self
-                            .seal_key()?
-                            .seal(value.expose().as_bytes(), host.as_bytes())
-                            .map_err(|_| Error::Unavailable)?,
-                        host: host.to_owned(),
-                    },
-                    KeyChange::Remove => KeyWrite::Remove,
-                };
-                self.store
-                    .set_assistant_settings(cookie, &settings, write)
-                    .await?;
-                // Saved is saved: a desk that cannot take it now takes it at
-                // its next reload.
-                let _ = self.reload_assistant().await;
+                self.change_assistant(cookie, &settings, key).await?;
                 Ok(Response::Done)
             }
             _ => Err(Error::Rejected),
         }
+    }
+
+    pub(super) async fn change_assistant(
+        &self,
+        cookie: impl Into<central_postgres::AdminSession<'_>> + Copy,
+        settings: &central_api::assistant::settings::Settings,
+        key: KeyChange,
+    ) -> Result<(), Error> {
+        settings.check().map_err(|_| Error::Rejected)?;
+        let host = settings.host().ok_or(Error::Rejected)?;
+        let write = match key {
+            KeyChange::Keep => KeyWrite::Keep,
+            KeyChange::Set { value } => KeyWrite::Set {
+                sealed: self
+                    .seal_key()?
+                    .seal(value.expose().as_bytes(), host.as_bytes())
+                    .map_err(|_| Error::Unavailable)?,
+                host: host.to_owned(),
+            },
+            KeyChange::Remove => KeyWrite::Remove,
+        };
+        self.store
+            .set_assistant_settings(cookie, settings, write)
+            .await?;
+        // Saved is saved: a desk that cannot take it now takes it at
+        // its next reload.
+        let _ = self.reload_assistant().await;
+        Ok(())
     }
 
     /// Hand the desk the saved settings and the opened key when they are

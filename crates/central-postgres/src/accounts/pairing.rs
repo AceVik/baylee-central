@@ -468,6 +468,15 @@ impl AccountStore {
             let issue = tx.begin().await.map_err(|_| Error::Unavailable)?;
             match paired_session(&issue, &pairing, session).await {
                 Ok(redeemed) => {
+                    self.signed_in(
+                        &issue,
+                        pairing
+                            .try_get("", "account_id")
+                            .map_err(|_| Error::Unavailable)?,
+                        super::SessionOf::Native,
+                        None,
+                    )
+                    .await?;
                     issue.commit().await.map_err(|_| Error::Unavailable)?;
                     Ok(redeemed)
                 }

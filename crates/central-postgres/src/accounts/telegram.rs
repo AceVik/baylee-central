@@ -53,7 +53,7 @@ impl AccountStore {
     /// Rejects stale sign-ins for changes, other sessions and invalid choices.
     pub async fn telegram_settings(
         &self,
-        cookie: &Token,
+        cookie: impl Into<crate::accounts::AdminSession<'_>> + Copy,
         settings: Settings,
     ) -> Result<Option<State>, Error> {
         let reading = matches!(settings, Settings::Read);

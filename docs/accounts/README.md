@@ -26,6 +26,7 @@
 
 ## Manage the account
 
+- [About you](about-you.md) — Optional answers, registration details and active days.
 - [Terms and acceptance](terms.md) — Central records acceptance by document and version. A gateway publishes its own terms. The privacy notice is information.
 - [Encrypted account storage](private-objects.md) — The client encrypts each revision before sending it. A restore starts with the account manifest.
 - [Contacts and public tags](central-social.md) — A handle identifies the person you mean. Central checks the tag again when it changes a relationship.

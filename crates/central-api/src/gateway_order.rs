@@ -3,6 +3,18 @@
 //! §"The orders").
 use serde::{Deserialize, Serialize};
 
+/// Which players the gateway accepts.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SignInMode {
+    /// Local guests.
+    Guests,
+    /// Central accounts.
+    Central,
+    /// Both.
+    Mixed,
+}
+
 /// The longest [`OrderName`].
 pub const MAX_ORDER_NAME: usize = 64;
 
@@ -49,7 +61,7 @@ impl From<OrderName> for String {
 /// ([`crate::wire::Request::GatewayOrderToken`]). The ids and names are the gateway's own,
 /// and Central knows nothing about them but what a game is. It is written as the token's
 /// claim is (`central_crypto::jwt::OrderClaim`), which also holds the bounds of its numbers.
-#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "order", rename_all = "snake_case", deny_unknown_fields)]
 pub enum GatewayOrder {
     /// Ban this account at the gateway.
@@ -174,6 +186,55 @@ pub enum GatewayOrder {
     },
     /// Make a backup now.
     StartBackup {},
+    /// Close one player's sessions at the gateway.
+    SignOutPlayer {
+        /// Gateway account id.
+        account: [u8; 16],
+    },
+    /// Deliver one private line.
+    TellPlayer {
+        /// Gateway account id.
+        account: [u8; 16],
+        /// Plain text, up to 240 bytes.
+        text: String,
+    },
+    /// Schedule maintenance.
+    PlanMaintenance {
+        /// Start in Unix seconds.
+        begins_at: i64,
+        /// Duration in minutes.
+        minutes: u16,
+        /// End games still running at the start.
+        ends_games: bool,
+        /// One line for players.
+        text: String,
+    },
+    /// Cancel a scheduled maintenance.
+    DropPlan {
+        /// Gateway plan id.
+        plan: [u8; 16],
+    },
+    /// Change which players can sign in.
+    SetSignIn {
+        /// Permitted sign-in methods.
+        mode: SignInMode,
+    },
+    /// Erase a gateway account.
+    DeletePlayer {
+        /// Gateway account id.
+        account: [u8; 16],
+    },
+    /// Stop one game.
+    StopGame {
+        /// Game id.
+        game: [u8; 16],
+    },
+}
+
+impl std::fmt::Debug for GatewayOrder {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("GatewayOrder(..)")
+    }
 }
 
 impl GatewayOrder {
@@ -181,8 +242,20 @@ impl GatewayOrder {
     #[must_use]
     pub const fn game(&self) -> Option<[u8; 16]> {
         match self {
-            Self::Say { game } | Self::Remove { game, .. } => Some(*game),
+            Self::Say { game } | Self::StopGame { game } | Self::Remove { game, .. } => Some(*game),
             _ => None,
+        }
+    }
+
+    /// Whether its text, where it has one, reads the way it was written: no control
+    /// character and none that turns or hides the text around it.
+    #[must_use]
+    pub fn readable(&self) -> bool {
+        match self {
+            Self::TellPlayer { text, .. } | Self::PlanMaintenance { text, .. } => {
+                crate::reports::shown(text, text.len(), false)
+            }
+            _ => true,
         }
     }
 
@@ -198,6 +271,12 @@ impl GatewayOrder {
             Self::BeginMaintenance {
                 end_games: true, ..
             }
+            | Self::PlanMaintenance {
+                ends_games: true, ..
+            }
+            | Self::SetSignIn { .. }
+            | Self::DeletePlayer { .. }
+            | Self::StopGame { .. }
             | Self::SetLimit { .. }
             | Self::SetSwitch { .. }
             | Self::InstallUpdate { .. }
@@ -206,7 +285,13 @@ impl GatewayOrder {
             | Self::GoBack { .. }
             | Self::RestartPart { .. }
             | Self::StartBackup {} => true,
-            Self::Ban { .. }
+            Self::SignOutPlayer { .. }
+            | Self::TellPlayer { .. }
+            | Self::DropPlan { .. }
+            | Self::PlanMaintenance {
+                ends_games: false, ..
+            }
+            | Self::Ban { .. }
             | Self::LiftBan { .. }
             | Self::BlockCard { .. }
             | Self::LiftBlock { .. }
@@ -238,10 +323,9 @@ impl GatewayOrder {
             return Ok(None);
         }
         let mut written = serde_json::to_value(self).map_err(|_| crate::Error::Rejected)?;
-        written
-            .as_object_mut()
-            .ok_or(crate::Error::Rejected)?
-            .remove("account");
+        let event = written.as_object_mut().ok_or(crate::Error::Rejected)?;
+        event.remove("account");
+        event.remove("text");
         Ok(Some(written.to_string()))
     }
 }
@@ -300,6 +384,37 @@ mod tests {
         let read: GatewayOrder =
             serde_json::from_str(r#"{"order":"set_limit","limit":"tables","to":9}"#).unwrap();
         assert!(read.fresh() && read.game().is_none());
+    }
+
+    #[test]
+    fn a_text_for_players_hides_nothing() {
+        let tell = |text: &str| GatewayOrder::TellPlayer {
+            account: [7; 16],
+            text: text.into(),
+        };
+        let plan = |text: &str| GatewayOrder::PlanMaintenance {
+            begins_at: 1_900_000_000,
+            minutes: 20,
+            ends_games: false,
+            text: text.into(),
+        };
+        for text in [
+            "Back at 8 pm",
+            "Bis gleich \u{1F44B}",
+            "\u{5E9}\u{5DC}\u{5D5}\u{5DD}",
+        ] {
+            assert!(tell(text).readable() && plan(text).readable(), "{text:?}");
+        }
+        for text in [
+            "a\nb",
+            "a\u{2028}b",
+            "a\u{202E}b",
+            "\u{2066}a",
+            "a\u{200B}b",
+        ] {
+            assert!(!tell(text).readable() && !plan(text).readable(), "{text:?}");
+        }
+        assert!(GatewayOrder::StartBackup {}.readable());
     }
 
     /// Central keeps which order and which value it signed, and nobody's account.

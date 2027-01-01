@@ -266,7 +266,7 @@ fn chars(text: &str) -> usize {
 /// The invisible characters that change how text around them reads
 /// (direction marks, embeddings, overrides, isolates, invisible separators
 /// and spaces, the byte order mark); the zero-width joiners stay.
-const fn invisible(c: char) -> bool {
+pub(crate) const fn invisible(c: char) -> bool {
     matches!(
         c,
         '\u{061C}'

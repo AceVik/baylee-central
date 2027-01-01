@@ -155,7 +155,7 @@ pub fn page_operation(request: &Request) -> bool {
         | Request::RegisterChallenge
         | Request::RegisterChallengeFor { .. }
         | Request::RegisterInviteChallenge { .. }
-        | Request::Register { .. }
+        | Request::Register { .. } | Request::RegisterAbout { .. } | Request::AboutOffered {} | Request::Announcements {} | Request::ClientInfo { .. } | Request::AboutYou {} | Request::DownloadAbout {} | Request::SaveAbout { .. }
         | Request::EnrollmentStart { .. }
         | Request::EnrollmentFinish { .. }
         | Request::KeyCheckStatus

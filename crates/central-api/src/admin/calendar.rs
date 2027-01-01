@@ -1,6 +1,5 @@
 //! The ladder's seasons and the tasks' calendar, as an administrator reads them
-//! from the game client. Nothing changes any of it from there: a season is begun
-//! and ended by the operator, a task is published by the official bridge.
+//! from the game client. Entries identify tasks without disclosing their contents.
 use serde::Serialize;
 
 /// The most seasons an answer names, the newest first.

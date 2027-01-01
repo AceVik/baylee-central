@@ -189,8 +189,14 @@ impl IdentityService {
     /// `AdminRequest::LegacyAccounts`: the deadline and what is left, with
     /// each move's progress, for an administrator only.
     pub(super) async fn admin_legacy(&self, cookie: &Token) -> Result<AdminAnswer, Error> {
-        let legacy = self.legacy.as_ref().ok_or(Error::Rejected)?;
         self.store.require_administrator(cookie).await?;
+        let store = self.transfer_listing().await?;
+        self.store.require_administrator(cookie).await?;
+        Ok(AdminAnswer::LegacyAccounts { store })
+    }
+
+    pub(super) async fn transfer_listing(&self) -> Result<Listing, Error> {
+        let legacy = self.legacy.as_ref().ok_or(Error::Rejected)?;
         let (deadline, mut accounts) = legacy.listing().await?;
         let ids: Vec<String> = accounts
             .iter()
@@ -200,9 +206,7 @@ impl IdentityService {
         for (account, progress) in accounts.iter_mut().zip(progress) {
             account.progress = progress;
         }
-        Ok(AdminAnswer::LegacyAccounts {
-            store: Listing { deadline, accounts },
-        })
+        Ok(Listing { deadline, accounts })
     }
 }
 

@@ -671,6 +671,9 @@ fn spawn_stack(
     if let Some(ffmpeg) = find_ffmpeg() {
         service_cfg["picture_ffmpeg"] = json!(ffmpeg);
     }
+    if env::var("CENTRAL_DEV_ABOUT_YOU").as_deref() == Ok("1") {
+        service_cfg["about_you"] = json!(true);
+    }
     if let Ok(origin) = env::var("CENTRAL_DEV_PAGE") {
         service_cfg["page"] =
             json!({ "listen": format!("127.0.0.1:{PAGE_PORT}"), "origin": origin });

@@ -12,6 +12,7 @@ use central_postgres::{AccountStore, Credential};
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement};
 use std::pin::Pin;
 
+mod about;
 mod admin;
 mod admin_countries;
 mod admin_games;
@@ -250,6 +251,7 @@ async fn administration(store: &AccountStore, operator: &DatabaseConnection, key
     admin_orders::run(store, operator, keys).await;
     admin_stats::run(store, operator, keys).await;
     admin_countries::run(store, operator, keys).await;
+    about::run(store, operator, keys).await;
     telegram::run(store, operator, keys).await;
 }
 

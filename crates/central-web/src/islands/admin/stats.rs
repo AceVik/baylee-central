@@ -632,12 +632,24 @@ fn shown(lang: Lang, stats: &Statistics, days: u16) -> AnyView {
     .into_any()
 }
 
-/// The page: the period, and the figures of its answer.
+async fn registrations(days: u16, fine: bool) -> Option<Vec<central_api::about::Group>> {
+    if fine
+        && crate::islands::about::offered().await
+        && let Ok(AdminAnswer::Registrations { groups }) =
+            common::read(AdminRequest::Registrations { days }).await
+    {
+        Some(groups)
+    } else {
+        None
+    }
+}
+
 pub fn page(cx: Cx) -> impl IntoView {
     let lang = cx.lang;
     let days = RwSignal::new(PERIODS[1]);
     let read = RwSignal::new(Read::Loading);
     let counted = RwSignal::new(Countries::Loading);
+    let groups = RwSignal::new(None);
     let reading = RwSignal::new(false);
     // the answers of an older request are not shown over a newer one
     let asked = StoredValue::new(0_u32);
@@ -674,7 +686,9 @@ pub fn page(cx: Cx) -> impl IntoView {
                 };
                 let _ = counted.try_set(found);
             }
+            let registrations = registrations(period, fine).await;
             if asked.try_get_value() == Some(request) {
+                let _ = groups.try_set(registrations);
                 let _ = reading.try_set(false);
             }
         });
@@ -728,6 +742,7 @@ pub fn page(cx: Cx) -> impl IntoView {
                     Read::Ready(stats, period) => shown(lang, &stats, period),
                 }}
                 {countries(lang, counted)}
+                {move ||groups.get().map(|rows|super::people::groups(lang,rows))}
             </div>
         </div>
     }

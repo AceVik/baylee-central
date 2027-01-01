@@ -5,11 +5,13 @@
 //!
 //! The questions and the changes are a closed list of their own
 //! ([`central_api::admin::client`]), and what the store reads is copied field by field into
-//! an answer that has no place for a sign-in name, a token or who sent a report.
+//! an operation-specific answer. Only a successful carry can answer a new secret.
 //!
 //! A change is asked for first and made with the permit that answers. The permit belongs to
 //! the session that asked and to that exact change, is taken once, and is kept in memory
 //! alone, for [`PERMIT_SECONDS`]: a restart forgets it, and nothing was done.
+mod fields;
+mod operations;
 use super::{Error, IdentityService, Response, Token};
 use central_api::admin::client::{
     Account, AiPlayer, AiRating, Answer, Ask, Change, Event, Gateway, Note, Overview,
@@ -105,8 +107,14 @@ impl IdentityService {
                 if !taken {
                     return Err(Error::Rejected);
                 }
-                self.carry(client, change).await?;
-                Answer::Done {}
+                if !self
+                    .store
+                    .client_signed_in(client, change.sign_in())
+                    .await?
+                {
+                    return Answer::ProveAgain {}.response();
+                }
+                self.carry(client, change).await?
             }
             request @ (Ask::AiPlayers {}
             | Ask::AiSettings {}
@@ -139,7 +147,7 @@ impl IdentityService {
 
     /// Make the change: the store checks the role, and the sign-in's age where the change
     /// needs it, in the transaction that acts, and writes the audit or the history.
-    async fn carry(&self, client: &Token, change: Change) -> Result<(), Error> {
+    async fn carry(&self, client: &Token, change: Change) -> Result<Answer, Error> {
         let by = AdminSession::Client(client);
         match change {
             Change::SetAiEnabled { account, enabled } => {
@@ -193,7 +201,9 @@ impl IdentityService {
             Change::StopRankedHosting { gateway } => {
                 self.store.set_ranked_verification(by, gateway, false).await
             }
-        }
+            other => return self.more_changes(client, other).await,
+        }?;
+        Ok(Answer::Done {})
     }
 
     /// Accounts, games, gateways and the audit trail.
@@ -282,7 +292,7 @@ impl IdentityService {
                     more: page.more,
                 }
             }
-            _ => return Err(Error::Rejected),
+            other => return self.more_reads(client, other).await,
         })
     }
 
@@ -422,6 +432,7 @@ fn gateway(seen: admin::AdminGateway, (matches, matches_alone): (u32, u32)) -> G
 
 fn ai_player(seen: admin::AdminAiPlayer, setup: Option<&ai::AiSetup>) -> AiPlayer {
     AiPlayer {
+        set_at: seen.set_at,
         account: seen.account,
         display_name: seen.display_name,
         tag: seen.tag,

@@ -183,6 +183,7 @@ fn serving(
             Arc::new(support::assistant_settings::FixtureCatalog),
         )))
         // many registrations: the proof of work's check, not its cost
+        .with_about_you(true)
         .with_registration_challenge(1, 64, std::time::Duration::ZERO)
         // Ko-fi's webhook with a synthetic token, recording; nothing is polled
         // here, so Liberapay and GitHub stay off (`support/donations.rs`)

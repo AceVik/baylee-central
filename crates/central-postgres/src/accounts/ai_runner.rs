@@ -352,7 +352,7 @@ impl AccountStore {
     /// failure.
     pub async fn admin_ai_runner_tokens(
         &self,
-        browser: &Token,
+        browser: impl Into<crate::accounts::AdminSession<'_>> + Copy,
     ) -> Result<Vec<AiRunnerTokenInfo>, Error> {
         let tx = self.db.begin().await.map_err(unavailable)?;
         Self::administrator(&tx, browser).await?;
@@ -374,7 +374,7 @@ impl AccountStore {
     /// tokens or [`TOKENS_PER_DAY`] new ones in a day; storage failure.
     pub async fn create_ai_runner_token(
         &self,
-        browser: &Token,
+        browser: impl Into<crate::accounts::AdminSession<'_>> + Copy,
         name: &str,
         accounts: &[[u8; 16]],
         days: u16,
@@ -401,7 +401,7 @@ impl AccountStore {
     /// unknown token; storage failure.
     pub async fn revoke_ai_runner_token(
         &self,
-        browser: &Token,
+        browser: impl Into<crate::accounts::AdminSession<'_>> + Copy,
         token: [u8; 16],
     ) -> Result<Vec<[u8; 32]>, Error> {
         let (tx, actor) = self.acting_administrator_fresh(browser, false).await?;

@@ -46,6 +46,9 @@ Central cannot read the encrypted data, so an export has two halves:
   The website adds the revision and the full owner list from
   `OwnDeckCovers` as `deck_covers` ([deck covers](browser.md#seasons-and-deck-covers)).
   The game client can use `Session::own_deck_covers` for the same part.
+  Where [About you](about-you.md) is enabled the website adds
+  `DownloadAbout` under `about_you`, the birth date given there included.
+  The private profile’s date is among its own details. Account deletion removes the optional answers and activity rows.
   These additions leave the strict `AccountExport` response unchanged.
   Deleting the account cascades to its revision and covers.
 - **The encrypted half** is read and decrypted by the client: the account
@@ -245,8 +248,9 @@ had no way for the operator to delete an account by its id; the gateway has
 - **Who:** the operator, under the migrator login from the file the operator
   keeps, as `--appoint-admin-stdin` and `--sweep-stdin` run. That login owns
   every table already, so the mode adds no authority; no listener reaches
-  it, and no token or grant was added. An administrator on the website
-  cannot erase an account.
+  it, and no token or grant was added. An administrator erases one account from
+  the game client only ([administration](../administration.md)), never on the
+  website.
 - **What:** each id in its own transaction, as the person's own deletion:
   the account row locked (`FOR UPDATE`, the lock the Tower award store's
   ingestion takes too), the other owners' gateways it administers move

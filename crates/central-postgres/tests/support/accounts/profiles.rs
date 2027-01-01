@@ -530,8 +530,14 @@ async fn from_the_client(store: &AccountStore, native: &Token, cookie: &Token) {
     );
     let mut details = store.profile_details(cookie).await.unwrap();
     details.first_name = Some("Synthetic".into());
+    details.birth_date = Some("2000-02-29".into());
     details.public_profile = false;
     store.set_profile_details(cookie, &details).await.unwrap();
+    assert_eq!(
+        store.export_profile_details(cookie).await.unwrap(),
+        details,
+        "the own download has every detail"
+    );
     assert_eq!(store.profile_shown(me).await, Ok(false));
     store.show_profile(me, true).await.unwrap();
     assert_eq!(store.profile_shown(me).await, Ok(true));

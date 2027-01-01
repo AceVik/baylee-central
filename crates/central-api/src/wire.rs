@@ -1,5 +1,5 @@
 //! Closed version-one request/response vocabulary. No secret-bearing type implements Debug.
-pub use crate::gateway_order::{GatewayOrder, OrderName};
+pub use crate::gateway_order::{GatewayOrder, OrderName, SignInMode};
 use crate::page::PageSocket;
 use crate::terms::{TermsDocument, TermsSubject, TermsText, TermsVersion};
 use crate::{SignedToken, Token};
@@ -1036,6 +1036,39 @@ pub enum Request {
         /// One to eight distinct accounts.
         accounts: Vec<crate::ranked::Id>,
     },
+    /// Whether this deployment offers optional answers.
+    AboutOffered {},
+    /// Website registration with the same proof and invite rules as Register.
+    RegisterAbout {
+        /// Sign-in name.
+        username: String,
+        /// Proof nonce.
+        nonce: String,
+        /// Proof counters.
+        counters: Vec<u64>,
+        /// Public name.
+        display_name: Option<String>,
+        /// Friend invite.
+        invite_code: Option<String>,
+        /// Voluntary answers and first page.
+        visit: Box<crate::about::Visit>,
+    },
+    /// Read the session owner's answers.
+    AboutYou {},
+    /// Replace or clear the session owner's answers.
+    SaveAbout {
+        /// Blank fields withdraw earlier answers.
+        answers: crate::about::Answers,
+    },
+    /// Report the installed client's language and platform.
+    ClientInfo {
+        /// Only bounded metadata.
+        client: crate::about::ClientInfo,
+    },
+    /// Additional metadata for a fresh account download.
+    DownloadAbout {},
+    /// Active service announcements.
+    Announcements {},
 }
 
 /// What a reset does with the account's encrypted data.
@@ -1826,6 +1859,35 @@ pub enum Response {
         /// In request order, with all other accounts omitted.
         players: Vec<crate::book::GatewayPlayer>,
     },
+    /// Whether the service offers optional answers.
+    AboutOffered {
+        /// False by default.
+        enabled: bool,
+    },
+    /// Only the account holder's answers.
+    AboutYou {
+        /// Current answers.
+        answers: crate::about::Answers,
+    },
+    /// No account or answer was written.
+    TooYoung {},
+    /// An invalid answer, without echoing any field.
+    InvalidAnswer {},
+    /// Active service announcements.
+    Announcements {
+        /// Plain text notices and their intended languages.
+        items: Vec<crate::admin::client::Notice>,
+    },
+    /// Correct password, account suspended.
+    Suspended {
+        /// Reason and optional end.
+        suspension: crate::admin::client::Suspension,
+    },
+    /// Owner metadata, for the account holder's own download.
+    DownloadAbout {
+        /// Account supplement.
+        details: Box<crate::about::Details>,
+    },
 }
 
 impl Response {
@@ -1929,7 +1991,7 @@ impl Response {
             | Self::OwnAwards { .. }
             // Both questions are younger than protocol 3: who asks them reads
             // an AI opponent whole, and one is never shown without its label.
-            | Self::OwnGames { .. }
+            | Self::OwnGames { .. } | Self::AboutYou { .. } | Self::AboutOffered { .. } | Self::DownloadAbout { .. } | Self::Announcements { .. } | Self::Suspended { .. } | Self::TooYoung {} | Self::InvalidAnswer {}
             | Self::PlayerGames { .. }
             | Self::PlayerSeasons { .. }
             | Self::PlayerDecks { .. }

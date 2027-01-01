@@ -46,7 +46,36 @@ impl AccountStore {
         ticket: &Token,
         invite_code: Option<&str>,
     ) -> Result<Identity, Error> {
+        self.register_visit(name, display_name, ticket, invite_code, None)
+            .await
+    }
+
+    /// Reserve a name and record the registration in one transaction.
+    ///
+    /// # Errors
+    /// As for registration, also for invalid answers or a disabled feature.
+    pub async fn register_visit(
+        &self,
+        name: &str,
+        display_name: Option<&str>,
+        ticket: &Token,
+        invite_code: Option<&str>,
+        visit: Option<(
+            central_api::about::Visit,
+            Option<central_api::admin::countries::Country>,
+            Option<String>,
+        )>,
+    ) -> Result<Identity, Error> {
         let name = username(name)?;
+        if visit.is_some() && !self.about_you {
+            return Err(Error::Rejected);
+        }
+        let mut visit = self.about_you.then(|| visit.unwrap_or_default());
+        if let Some((v, _, _)) = &mut visit
+            && self.check_answers(&mut v.answers).await? != central_api::about::Age::Valid
+        {
+            return Err(Error::Rejected);
+        }
         // A separate statement that waits for no lock: it never holds an account
         // row while another registration waits, so it cannot deadlock with one.
         self.db
@@ -113,6 +142,10 @@ impl AccountStore {
             .await?
             .ok_or(Error::Conflict)?;
         let identity = identity(&row)?;
+        if let Some((visit, country, browser)) = visit {
+            super::about::registration(&tx, super::uuid(identity.account), visit, country, browser)
+                .await?;
+        }
         if let Some(invite_id) = invite_id {
             let account_id: sea_orm::prelude::Uuid =
                 row.try_get("", "id").map_err(|_| Error::Unavailable)?;

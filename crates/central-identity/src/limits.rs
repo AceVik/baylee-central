@@ -280,7 +280,7 @@ fn class(request: &Request) -> Class {
             | Request::RegisterChallenge
             | Request::RegisterChallengeFor { .. }
             | Request::RegisterInviteChallenge { .. }
-            | Request::Register { .. }
+            | Request::Register { .. } | Request::RegisterAbout { .. } | Request::AboutOffered {} | Request::Announcements {}
             | Request::FriendInviteInfo { .. }
             | Request::EnrollmentStart { .. }
             | Request::EnrollmentFinish { .. }
@@ -388,6 +388,10 @@ fn tells(request: &Request) -> Tells {
         | Request::OwnBadges
         | Request::OwnAwards {}
         | Request::OwnGames { .. }
+        | Request::AboutYou {}
+        | Request::DownloadAbout {}
+        | Request::SaveAbout { .. }
+        | Request::ClientInfo { .. }
         | Request::OwnDeckCovers {}
         | Request::PutDeckCovers { .. }
         | Request::SendRecoveryBackupMail { .. }

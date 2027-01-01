@@ -98,6 +98,60 @@ pub(crate) fn run(
     around(address, http);
     haste(address, &with);
     block(address, &with);
+    optional(address, http, runtime, operator);
+}
+
+fn optional(address: SocketAddr, http: &Http, runtime: &Runtime, operator: &DatabaseConnection) {
+    use central_api::about::{Answers, Visit};
+    let browser = at(address, "192.0.2.201");
+    let request = |birth: &str| {
+        let (nonce, work) = challenge(&browser, 0, PERSON);
+        Request::RegisterAbout {
+            username: "optional-test".into(),
+            display_name: None,
+            invite_code: None,
+            counters: solve(&nonce, work).unwrap(),
+            nonce,
+            visit: Box::new(Visit {
+                page_language: Some("de".into()),
+                referring_host: Some("example.test".into()),
+                campaign: Some("winter".into()),
+                answers: Answers {
+                    source: Some("forum".into()),
+                    words: Some(" <tag> ".into()),
+                    birth: Some(birth.into()),
+                },
+            }),
+        }
+    };
+    let young = request("2020-03-01");
+    assert!(matches!(
+        browser.answer_as(&young, PERSON, true),
+        Ok(Response::TooYoung {})
+    ));
+    assert!(matches!(
+        browser.answer_as(&young, PERSON, true),
+        Err(Error::Rejected)
+    ));
+    assert_eq!(reserved(runtime, operator, "optional-"), 0);
+    let valid = request("2000-02-29");
+    assert!(matches!(http.exchange(&valid, None), Err(Error::Rejected)));
+    assert!(matches!(
+        browser.answer_as(&valid, PERSON, true),
+        Ok(Response::Enrollment { .. })
+    ));
+    let row=runtime.block_on(operator.query_one_raw(sea_orm::Statement::from_string(
+        sea_orm::DbBackend::Postgres,
+        "SELECT browser_language='de-DE' AND page_language='de' AND referring_host='example.test'
+         AND campaign='winter' AND words='<tag>' AS right_fields
+         FROM central_identity.account_about p JOIN central_identity.accounts a ON a.id=p.account_id
+         WHERE username_key='optional-test'"))).unwrap().unwrap();
+    assert!(row.try_get::<bool>("", "right_fields").unwrap());
+    runtime
+        .block_on(operator.execute_unprepared(
+            "DELETE FROM central_identity.accounts WHERE username_key='optional-test'",
+        ))
+        .unwrap();
 }
 
 /// What a request looks like sets its price, and nothing is refused for

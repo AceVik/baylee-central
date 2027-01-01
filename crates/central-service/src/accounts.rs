@@ -79,6 +79,8 @@ struct Settings {
     /// ranked game in the administration"); absent means off here too.
     #[serde(default)]
     admin_ranked_players: bool,
+    #[serde(default)]
+    about_you: bool,
     /// The browser's sign-in at a gateway, as the deployed service's field
     /// (`docs/operations.md` §"The browser's sign-in at a gateway"); absent
     /// means off.
@@ -110,8 +112,33 @@ impl Settings {
         identity: IdentityService,
     ) -> Result<IdentityService, central_api::Error> {
         identity
+            .with_service_info(
+                env!("CARGO_PKG_VERSION"),
+                None,
+                &[
+                    ("about_you", self.about_you),
+                    ("admin_ranked_players", self.admin_ranked_players),
+                    ("ranked_table_decks", self.ranked_table_decks),
+                    ("web_play", self.web_play),
+                    ("web_play_referrer", self.web_play_referrer),
+                ],
+                &[
+                    ("database", true),
+                    ("bridge", true),
+                    ("opaque_setup", true),
+                    ("token_keys", true),
+                    ("mcp", true),
+                    ("browser", self.browser.is_some()),
+                    ("page", self.page.is_some()),
+                    ("pictures", self.picture_worker.is_some()),
+                    ("mail", self.mail.is_some()),
+                    ("legacy", self.legacy.is_some()),
+                    ("tower_origin", self.tower_origin.is_some()),
+                ],
+            )
             .with_table_decks(self.ranked_table_decks)
             .with_ranked_players_shown(self.admin_ranked_players)
+            .with_about_you(self.about_you)
             .with_aliases(self.gateway_aliases.clone())?
             .with_page(self.page.as_ref().map(|page| page.origin.as_str()))?
             .with_tower(self.tower_origin.as_deref())

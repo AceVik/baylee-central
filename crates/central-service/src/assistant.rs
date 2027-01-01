@@ -91,6 +91,7 @@ impl AssistantDesk for Development {
 pub(super) async fn run(identity: Arc<IdentityService>, mut stop: watch::Receiver<bool>) {
     while !*stop.borrow() {
         if identity.reload_assistant().await.is_err() {
+            identity.warning(central_identity::ServiceEvent::AssistantReload);
             eprintln!(
                 "central: the assistant's settings could not be read; the desk keeps what it holds"
             );

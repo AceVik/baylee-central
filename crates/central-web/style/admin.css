@@ -1668,3 +1668,9 @@
   min-inline-size: 0;
   margin-block-start: var(--space-4);
 }
+
+.about-filters { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,14rem),1fr)); gap: .75rem; align-items: end; }
+.about-filters label, .about-filters select { min-width: 0; max-width: 100%; }
+.about-list { overflow-wrap: anywhere; width: 100%; }
+dl.about-list { display: grid; grid-template-columns: minmax(0,2fr) minmax(0,3fr); gap: .5rem; }
+.about-list dd { margin: 0; }

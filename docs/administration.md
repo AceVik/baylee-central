@@ -19,7 +19,7 @@ the [three-pass method](assurance/README.md).
   `__Host-central` cookie) whose account holds the administrator role, and
   Central's terms accepted. The native listener refuses it before anything
   else (`browser_only`); a native bearer is no browser session in the store
-  either. Since 25.12.2026 the game client has a second, shorter request of
+  either. The game client has a separate request of
   its own on the native listener ([below](#from-the-game-client-25-december-2026)).
 - **The role is checked where it acts.** Each read checks the
   administrator in its own transaction; a change locks the administrators'
@@ -197,6 +197,32 @@ so a removal that commits while a read runs lets that one read finish; the
 removed administrator's next request is refused. Changes check after their
 lock and are not affected.
 
+## Account details
+
+The [About you](accounts/about-you.md) section appears only while the
+[service switch](operations.md#about-you) is on. The administrator role
+is checked inside each read. A missing value means unknown.
+
+| Read | Scope |
+| --- | --- |
+| `About` | One account. Registration and password countries, languages, methods, client report, referral, campaign, answers and active dates. Only this administrator view receives the birth date or own words. |
+| `People` | Up to 50 accounts. Search, registration country, any reported language, source, registration method, active in the preceding 1–400 UTC days including today, never returned, administrator and ranked restriction. Order by newest, oldest, display name or latest sign-in. |
+| `Registrations` | Enrolled accounts observed at registration within the chosen period. Counts by registration country, page language, source, campaign, referring host, reported system and current age band. At most 256 groups per breakdown. |
+
+Never returned means the only observed day was the registration day, before
+today and still in the 400-day window. The browser builds the CSV from
+successive pages of the current filter. Neither birth dates nor own words
+are present in those pages. Rows can move between requests as accounts change.
+
+Weeks start on Monday in UTC. Return counts use activity exactly 1, 7 and
+30 days after registration. Recent weeks can still gain returns. The other
+counts show registrations, an observed sign-in, a known ranked game in play
+or finished at a gateway, and five distinct active days including registration.
+Unobserved games do not count. Age bands are 13–17, 18–24, 25–34, 35–44,
+45–54 and 55+. Every group below five has its number withheld, including
+an empty group. The monthly [country counts](#countries-18-december-2026)
+remain a separate measure.
+
 ## Gateways, tokens and tags (30.10.2026)
 
 The design's step 7 for gateways, and the owner's request of 30.10.2026 that
@@ -331,21 +357,6 @@ ranked matches](#kept-out-of-ranked-matches) and is over, in one transaction, an
 on standard error. A daily systemd timer runs it ([operations](operations.md)
 §"Administration"). The runtime cannot.
 
-## Departures from the design
-
-- The design's `SetAdmin` locked the role rows; `SELECT … FOR UPDATE` needs
-  an `UPDATE` grant there, which the runtime does not hold. It locks the
-  administrators' account rows instead (it may update `accounts`), in id
-  order so two changes cannot deadlock.
-- `Accounts` searches no account id; `Account` takes one.
-- The account row has no restriction yet, and `Account` no restrictions or
-  reports: they come with the design's steps 6 and 8. The answers to
-  `Request::Admin` are the browser's alone and change together with
-  `crates/central-web/`, so adding fields then breaks no gateway or client.
-- The design served administration on the website only. Since 25.12.2026 the
-  game client asks some of it with a request of its own
-  ([below](#from-the-game-client-25-december-2026)).
-
 ## Before it goes live
 
 - The privacy notice's new version (roles, the last sign-in time, the audit
@@ -368,30 +379,37 @@ the ids older events name.
 
 ## From the game client (25 December 2026)
 
-`Request::AdminClient { request: Ask }` (`central_api::admin::client`) is
-served on the native listener only, with a game client's session whose account
-holds the administrator role, and with Central's terms accepted. It is a closed
-list of its own and not a door to `AdminRequest`: what the website alone does
-has no word in it, so it is refused where the request is read.
+The native listener accepts `Request::AdminClient { request: Ask }` from a
+game session with accepted terms, a password proof and the administrator role.
+The client and the website have separate closed request lists. The store
+takes an `AdminSession`, checks its kind and reads the role in the statement
+or transaction that acts. A device sign-in needs a password proof first.
+The client reads the named fields it understands in `Response::AdminClient`.
+An unknown question or a missing role returns `Rejected`. Keep the session.
 
-| Asked | Answered |
-| --- | --- |
-| `overview` | counts of accounts and gateways |
-| `statistics { days }` | the website's [statistics](#statistics-18-december-2026) |
-| `countries` | the website's [countries](#countries-18-december-2026), counts below five without a number |
-| `games { filter, before }`, `account_games { account, before }` | finished ranked games, as on the [website](#ranked-games-18-december-2026) |
-| `seated { games }` | [who sits](#who-sits-in-a-ranked-game) in up to 50 ranked games, by the ids their hosts gave them |
-| `accounts { query, before }`, `account { account }` | accounts, by display name or tag, each with until when it is [kept out of ranked matches](#kept-out-of-ranked-matches); one with the gateways it registered and the reason |
-| `ai_players`, `ai_settings` | the AI players with rating, games and what is known of their runner; the settings for all |
-| `ladder { days }` | how the ratings of people and of AI players are spread in each format, how they moved on each day, promotions and demotions, and how long people waited for a match and how often an AI filled their search |
-| `ai_results { days }` | each AI player's games against people and against AI players: won, drawn, how long |
-| `challenges { days }` | the Daily and the Weekly, each task of the period, the Tower's expeditions and its duels by floor: begun, won, lost, given up |
-| `chat_health { days }` | how many messages Central took and how many it refused, by the answer the sender got; how many accounts have a chat device |
-| `seasons` | the [seasons and the tasks' calendar](#the-seasons-and-the-tasks), read only |
-| `reports { … }`, `report { report }` | bug reports |
-| `gateways { state, before }` | registered gateways, each with how many ranked matches it hosts now and how many of them no second host could take over |
-| `audit { account, before }` | the audit, with today's names |
-| `permit { change }`, `carry { permit, change }` | a change, below |
+| Area | Ask | Answer |
+| --- | --- | --- |
+| Accounts | `overview`, `accounts`, `account`, `legacy_accounts` | Totals, name or tag search, owned gateways, ranked restrictions and transfer progress |
+| Access | `account_access`, `picture`, `audit`, `account_games` | Sign-in name, role, reset expiry, recovery state, suspension, devices, session times by kind, terms, picture and its cases, audit and ranked history |
+| [About you](accounts/about-you.md) | `about`, `people`, `registrations` | Individual details, filtered accounts and grouped figures when enabled. Only the individual view has the birth date and own words |
+| Service | `registration`, `announcements`, `service` | Registration switch, announcement schedule, version, uptime, database and table sizes, pool, push connections, sweep, known backup time, service settings, mail and assistant counts and recent events |
+| Play | `games`, `seated`, `seasons` | Results, [seats](#who-sits-in-a-ranked-game) and [calendar](#the-seasons-and-the-tasks) |
+| Totals | `statistics`, `countries`, `ladder`, `ai_results`, `challenges`, `chat_health` | [Statistics](#statistics-18-december-2026), [countries](#countries-18-december-2026), ratings, participation, queues, results and chat counts |
+| Gateways | `gateways`, `gateway`, `heartbeats` | Approval, verification, live load, token metadata and the last 24 hours of samples with versions. Page backwards by microsecond |
+| AI | `ai_players`, `ai_settings`, `ai`, `ai_drafts`, `ai_runner_tokens` | Players, runner state, setup, drafts, token names, scope and times |
+| Assistant and Telegram | `assistant_settings`, `telegram` | Assistant configuration, whether a key is set, usage and the administrator’s own Telegram settings |
+| Reports | `reports`, `report`, `report_list`, `report_details`, `attachment` | Summaries, filtered pages, details and files including pictures in bounded chunks |
+| Report tools | `report_facets`, `report_neighbours`, `crash_groups`, `report_stats`, `report_admins`, `report_views`, `report_tokens` | Counts, navigation, grouping, assignments, saved views and credential metadata |
+
+Reports have no account foreign key. Use the report filters and the sender
+reference already in a report. Do not infer the sender from their name.
+Treat notices, reasons, free text, filenames and attachments as untrusted.
+Display text literally and never execute attachments.
+
+Service counters for mail and assistant use start with the process. Mail
+records UTC day, kind and outcome only. The bounded event list holds fixed
+diagnostic categories. Configuration shows only explicitly allowed values.
+Other configured values read `set`. An unknown backup time stays empty.
 
 **The sums** (26 December 2026, `central_api::admin::sums`) are of the last 7, 30,
 90 or 365 UTC days, today among them, beside those of as many days before, so that
@@ -414,21 +432,8 @@ reader is in it, and a message a gateway carried itself is not counted. An AI
 player's league is no promotion or demotion, nor is the first league after the
 placement games.
 
-**What is not in it.** Giving or taking the role, resetting a sign-in, a tag,
-report, runner and gateway tokens, registration, the assistant's key and
-settings, making or removing an AI and changing more of one than its games a day,
-trashing and purging reports, granting ranked verification. **What the answers leave out**: the sign-in name (the
-website shows it), whether an account administers, an outstanding reset,
-whether it has a recovery code, how many tokens a gateway holds, and who sent
-a report. The search finds nobody by a sign-in name, so it cannot be used to
-try one. `central-identity` (`admin_client.rs`) copies the store's rows into
-these answers field by field.
-
-**Which session.** The store functions this request may reach take an
-`AdminSession`, the website's or the client's; a bare token is the website's.
-Every other function of the administration takes a bare token and does not
-compile with a client's session. The role is read in the statement or
-transaction that acts, as for the website.
+Expensive native reads, including registration statistics, report searches,
+service measurements and heartbeat history, also take a counted turn.
 
 **A change takes two requests.** `permit` names it whole and is answered with
 32 random bytes, kept by their digest in memory for 30 seconds. `carry` brings
@@ -442,40 +447,40 @@ The [changes below](#what-asks-for-the-password-again) need it within 30 minutes
 On `prove_again` nothing was done. The [client](accounts/device-sign-in.md) can
 prove the password, replace its bearer and ask again.
 
-**Versions.** The client gets the answer as plain JSON and reads the fields it
-knows; a new field breaks none that is out. A new question is a new variant. A
-Central from before this request answers `Rejected`, as one does whose
-administrator the account is not: to a client both mean "nothing to show", and
-neither that its session ended.
+Use `Session::administer_with_reply` for operations that return data. Display a
+new code or token only from the successful carry reply. Never log the JSON,
+retry a carry after losing the reply or put its contents into the audit.
+The store records the action or report history in the same transaction.
 
 ### What an administrator orders (29 December 2026)
 
-| `Change` | What it does | Written |
+| Area | Change | Effect |
 | --- | --- | --- |
-| `sign_out { account }` | ends every session of the account: the game client's with its tokens at gateways and its MCP grants, the website's, that of [Baylee's own page](accounts/page-sign-in.md) with every code that would open one, and those a browser plays with at gateways. The [devices that sign in with a key of their own](accounts/device-sign-in.md) are removed. The password stays, and a gateway hears of it as of any ended session. Central refuses an account that cannot sign in. | `account.signed_out` when a play session, session, page code or device was removed |
-| `bar_ranked { account, days, reason }` | keeps it out of ranked matches, below | `account.ranked_barred` |
-| `lift_ranked_bar { account }` | lets it in again | `account.ranked_bar_lifted`, where one stood |
-| `set_ai_daily_games { account, games }` | an AI player's games a day, up to 10,000 or without a bound, and nothing else of its settings | `ai.changed` |
-| `stop_ranked_hosting { gateway }` | takes ranked verification away, as the website does. What the gateway hosts ends there: a match with a second host moves to it, one without ends unrated. The list of gateways says beforehand how many there are of each. | `gateway.ranked_revoked` |
+| Accounts | `set_admin`, `reset_login`, `set_tag`, `rename`, `picture` | Role, one reset code, tag, display name, decision on an exact picture digest or lifting a block |
+| Access | `sign_out`, `suspend`, `reinstate`, `erase` | End sessions, keep out until the start of a UTC day or indefinitely, lift the suspension or erase after typing the exact sign-in name |
+| Ranked | `bar_ranked`, `lift_ranked_bar`, `begin_season`, `end_season`, `withdraw_task` | Ranked eligibility, current season and published Daily or Weekly task |
+| Service | `set_registration`, `announce`, `recall` | Registration and dated notices with languages and importance. All clients can ask `Announcements` for notices in force |
+| Gateways | `set_gateway_approval`, `set_ranked_verification`, `stop_ranked_hosting`, `revoke_gateway_token` | Approval, ranked hosting and token revocation |
+| AI | `create_ai_player`, `set_ai_player`, `remove_ai_player`, `ai`, `set_ai_enabled`, `set_ai_settings`, `stop_all_ai`, `set_ai_daily_games` | Players, setup, availability and limits |
+| Settings | `set_assistant_settings`, `telegram` | Assistant settings and key, personal Telegram controls |
+| Reports | `set_report_status`, `set_report`, `reports_bulk`, `trash_report`, `restore_report`, `purge_report` | Triage and retention |
+| Work on reports | `add_report_note`, `remove_report_note`, `save_report_view`, `delete_report_view`, `set_reports_seen` | Notes, saved views and seen state |
+| Credentials | `create_report_token`, `revoke_report_token`, `create_ai_runner_token`, `revoke_ai_runner_token` | Issue once or revoke by id |
 
-A Central from before them reads none of these words and answers `Rejected`.
+Suspension ends sessions, play and page codes and removes sign-in devices.
+The report tokens an administrator made rest while they are suspended.
+Only a correct password reveals the reason. A sign-in checks the suspension
+again while holding the account row. An administrator cannot suspend or erase
+their own account. Erasure uses the account deletion transaction and removes
+the matching legacy record for an enrolled account.
 
 ### What asks for the password again
 
-A password sign-in less than 30 minutes old is asked for by what starts something, stays
-until somebody changes it back, ends games, or is done to another administrator. What only
-stops something, or passes by itself, accepts a password proof of any age. One function decides
-for each kind of request, and the table says the same; on the website it is
-`AdminRequest::fresh`.
-
-| What | Decided by | Asks for it | Does not |
-| --- | --- | --- | --- |
-| a change from the game client | `Change::sign_in` | `set_ai_enabled` switched on, `set_ai_settings`, `set_ai_daily_games`, `set_gateway_approval`, `stop_ranked_hosting`, `lift_ranked_bar`; `sign_out` and `bar_ranked` where the account is another administrator's | `set_ai_enabled` switched off, `stop_all_ai`, `set_report_status`, `add_report_note`; `sign_out` and `bar_ranked` for anybody else and for oneself |
-| an order at a gateway | `GatewayOrder::fresh` | `begin_maintenance` that ends games, `set_limit`, `set_switch`, `install_update`, `agree_to_update`, `hold_update`, `go_back`, `restart_part`, `start_backup` | `begin_maintenance` that ends none, `end_maintenance`, `ban`, `lift_ban`, `block_card`, `lift_block`, `announce`, `end_announcement`, `say`, `remove`, `set_threshold`, `raise_log`, `upkeep`, `set_profile`, `look_for_update` |
-
-The right is read first, so whoever has none learns nothing. For a change the store asks
-the same function again in the transaction that acts, with the account's row held, so an
-account made an administrator meanwhile is one there.
+| Decision | Password proof less than 30 minutes old |
+| --- | --- |
+| `Change::sign_in` | All changes above except stopping AI play, revoking a runner token, routine report work and the two conditional actions below. Purge, including bulk purge, and issuing or revoking report tokens always need it |
+| `sign_out`, `bar_ranked` | When acting on another administrator. The store checks the role again after locking the account |
+| [Gateway orders](gateways/gateway-registry.md#the-orders) | `GatewayOrder::fresh` decides for the precise order. Ending games in maintenance, changing sign-in mode, deleting a player and stopping a game require it |
 
 ### Kept out of ranked matches
 
@@ -506,9 +511,9 @@ latest twelve seasons with their begin, their end, how many accounts played and 
 many matches have a result; the Daily and Weekly tasks and the Tower's weeks from 14
 days back to 35 days ahead, each published, withdrawn or prepared; and for how many
 days without a gap there is a Daily and a Weekly. It names no task and nothing of
-what one is about, because whoever administers also plays. Nothing here is changed
-from the client: a season is begun and ended by the operator ([ranked
-play](gateways/ranked.md)), a task is published by the official gateway.
+what one is about, because whoever administers also plays. The client can begin or end a season at the current time and
+withdraw a published Daily or Weekly by id. The official gateway publishes
+tasks. A season cannot overlap another one.
 
 ### Who sits in a ranked game
 

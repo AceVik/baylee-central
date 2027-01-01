@@ -5,8 +5,7 @@
 use super::admin::{Action, audit};
 use super::email::{Told, confirmed};
 use super::{
-    AccountStore, Credential, Error, Token, identity, number, statement, username, uuid,
-    validate_document,
+    AccountStore, Credential, Error, identity, number, statement, username, uuid, validate_document,
 };
 use central_api::wire::ResetVault;
 use central_crypto::{opaque::server::ServerKeys, vault::WrappedMasterKey};
@@ -145,7 +144,7 @@ impl AccountStore {
     /// refused target; storage failure.
     pub async fn issue_reset(
         &self,
-        browser: &Token,
+        browser: impl Into<crate::accounts::AdminSession<'_>> + Copy,
         target: [u8; 16],
         digest: &[u8; 32],
     ) -> Result<(i64, Option<Told>), Error> {

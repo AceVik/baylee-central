@@ -8,6 +8,7 @@ pub(super) async fn run(
     store: AccountStore,
     sender: Option<Arc<Sender>>,
     mut stop: watch::Receiver<bool>,
+    identity: &central_identity::IdentityService,
 ) {
     let Some(sender) = sender else {
         let _ = stop.wait_for(|value| *value).await;
@@ -39,6 +40,7 @@ pub(super) async fn run(
             Ok(Err(_) | Ok(Outcome::Retry)) | Err(_) => PushResult::Retry,
         };
         if store.finish_push(&job, result).await.is_err() {
+            identity.warning(central_identity::ServiceEvent::PushReceipt);
             eprintln!("central: notification delivery acknowledgement unavailable");
         }
     }

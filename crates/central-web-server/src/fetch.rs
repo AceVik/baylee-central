@@ -51,6 +51,7 @@ pub type Shared = Arc<RwLock<Arc<Snapshot>>>;
 /// new one cannot be forgotten here.
 fn same(one: &Snapshot, other: &Snapshot) -> bool {
     let Snapshot {
+        about_you,
         release,
         cards,
         notes,
@@ -62,7 +63,8 @@ fn same(one: &Snapshot, other: &Snapshot) -> bool {
         views,
         funding,
     } = one;
-    *release == other.release
+    *about_you == other.about_you
+        && *release == other.release
         && *cards == other.cards
         && *notes == other.notes
         && *downloads == other.downloads
@@ -721,6 +723,7 @@ fn shown(
 
 /// What one minute's reading of Central found.
 struct Read {
+    about_you: bool,
     /// The gateways, and the number of accounts when Central says it; `None`
     /// when the directory does not come.
     directory: Option<(Vec<Gateway>, Option<u64>)>,
@@ -745,6 +748,10 @@ fn directory(agent: &ureq::Agent, central: std::net::SocketAddr, host: &str, ori
         (shown(central.origin, all, &reported), accounts)
     });
     Read {
+        about_you: matches!(
+            central.ask(&Request::AboutOffered {}),
+            Some(Response::AboutOffered { enabled: true })
+        ),
         directory,
         population: match central.ask(&Request::PublicPopulation {}) {
             Some(Response::PublicPopulation { population })
@@ -770,6 +777,7 @@ pub fn fallback(dir: Option<&Path>) -> Snapshot {
         return Snapshot::default();
     };
     Snapshot {
+        about_you: false,
         release: read(dir, "release.json"),
         cards: read(dir, "cards.json").map(|cards: CardStatus| CardStatus {
             sets: checked(cards.sets),
@@ -789,6 +797,7 @@ pub fn fallback(dir: Option<&Path>) -> Snapshot {
 /// Takes away what was true for a minute only: the number of accounts and
 /// every gateway's own counts.
 fn forget_figures(snapshot: &mut Snapshot) {
+    snapshot.about_you = false;
     snapshot.accounts = None;
     snapshot.population = None;
     for gateway in snapshot.gateways.iter_mut().flatten() {
@@ -1051,6 +1060,7 @@ pub fn spawn(config: &Config, shared: &Shared) {
                         // does not: without Central nobody says it any more.
                         None => forget_figures(snapshot),
                     }
+                    snapshot.about_you = read.about_you;
                     snapshot.population = read.population;
                     // The donation figures are a month's and a sum: a Central
                     // that does not say them leaves the last ones standing.

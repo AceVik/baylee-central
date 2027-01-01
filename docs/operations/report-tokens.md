@@ -166,8 +166,9 @@ in it.
   its own: a statement that waited for the row looks at that row again and
   at no other. The removal of an administrator locks the tokens they made
   first, so it waits for what they are changing, and nothing of theirs is
-  stored after it. A token whose maker is no administrator is shown as
-  paused; with the role its maker's tokens work again. Revoking is final.
+  stored after it. A suspension does the same. A token whose maker is no
+  administrator, or is suspended, is shown as paused; with the role, or once
+  the suspension is over, its maker's tokens work again. Revoking is final.
   (An operator's own SQL on the roles takes no such lock: a change that has
   begun still ends.)
 - **What can be told apart.** Only the credential's own refusal is counted

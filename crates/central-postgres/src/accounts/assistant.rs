@@ -4,9 +4,9 @@
 //! here sealed for one host (central-crypto's `sealed`, done by the
 //! identity service); this store never sees it in the clear and refuses a
 //! save that would let a kept key follow the base URL to another host.
-use super::{AccountStore, Action, Error, Token, statement};
+use super::{AccountStore, Action, Error, statement};
 use central_api::assistant::settings::{ApiKind, Effort, Settings, TierSettings};
-use sea_orm::{ConnectionTrait, QueryResult};
+use sea_orm::{ConnectionTrait, QueryResult, TransactionTrait};
 use std::fmt::Write as _;
 
 /// The row as the store holds it.
@@ -171,10 +171,13 @@ impl AccountStore {
     /// failure.
     pub async fn admin_assistant_settings(
         &self,
-        browser: &Token,
+        browser: impl Into<crate::accounts::AdminSession<'_>> + Copy,
     ) -> Result<StoredAssistant, Error> {
-        Self::administrator(&self.db, browser).await?;
-        read(&self.db, false).await
+        let tx = self.db.begin().await.map_err(|_| Error::Unavailable)?;
+        Self::administrator(&tx, browser).await?;
+        let data = read(&tx, false).await?;
+        tx.commit().await.map_err(|_| Error::Unavailable)?;
+        Ok(data)
     }
 
     /// The account of the administrator `browser` signs in: whose requests
@@ -183,7 +186,10 @@ impl AccountStore {
     ///
     /// # Errors
     /// `Rejected` without an administrator; storage failure.
-    pub async fn administrator_account(&self, browser: &Token) -> Result<[u8; 16], Error> {
+    pub async fn administrator_account(
+        &self,
+        browser: impl Into<crate::accounts::AdminSession<'_>> + Copy,
+    ) -> Result<[u8; 16], Error> {
         let (account, _) = Self::administrator(&self.db, browser).await?;
         Ok(account.into_bytes())
     }
@@ -207,7 +213,7 @@ impl AccountStore {
     /// (owner, 4.12.2026): on without one asks the server without a key.
     pub async fn set_assistant_settings(
         &self,
-        browser: &Token,
+        browser: impl Into<crate::accounts::AdminSession<'_>> + Copy,
         settings: &Settings,
         key: KeyWrite,
     ) -> Result<i64, Error> {

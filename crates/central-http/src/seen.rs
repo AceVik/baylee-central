@@ -70,6 +70,7 @@ pub(crate) fn glance(headers: &HeaderMap, frequent: u8) -> Seen {
         frequent,
         // the call's own, where it counts (`browser.rs`)
         country: None,
+        language: [0; 16],
     }
 }
 

@@ -157,6 +157,23 @@ mod tests {
             "accounts/ranked/replication/routing/offers.rs",
             "ORDER BY s.account_id,k.created_at DESC,k.sid)",
         ),
+        // Access metadata shown after the administrator check. No proof decision.
+        (
+            "accounts/management.rs",
+            "SELECT kind, extract(epoch FROM created_at)::bigint AS made,",
+        ),
+        (
+            "accounts/management.rs",
+            "extract(epoch FROM proven_at)::bigint AS proven",
+        ),
+        (
+            "accounts/management.rs",
+            "SELECT 'play', extract(epoch FROM created_at)::bigint,",
+        ),
+        (
+            "accounts/management.rs",
+            "extract(epoch FROM proven_at)::bigint",
+        ),
         // How a session or a code is written, and a code's own column.
         (
             "accounts/ai_runner.rs",
@@ -317,6 +334,7 @@ mod tests {
             }
         }
         let table = [
+            ("accounts/about.rs", 1),
             ("accounts/admin.rs", 1),
             ("accounts/devices.rs", 1),
             ("accounts/email.rs", 3),

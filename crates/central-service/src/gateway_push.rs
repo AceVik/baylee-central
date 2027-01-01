@@ -108,6 +108,7 @@ async fn sender(
             Ok(true) => {}
             Ok(false) => rest(IDLE, &mut stop).await,
             Err(_) => {
+                identity.warning(central_identity::ServiceEvent::RevocationDelivery);
                 eprintln!("central: revocation delivery unavailable");
                 rest(UNAVAILABLE, &mut stop).await;
             }
@@ -118,6 +119,7 @@ async fn sender(
 async fn sweeper(identity: Arc<IdentityService>, mut stop: watch::Receiver<bool>) {
     while !*stop.borrow() {
         if identity.sweep_revocations().await.is_err() {
+            identity.warning(central_identity::ServiceEvent::RevocationSweep);
             eprintln!("central: revocation sweep unavailable");
         }
         rest(SWEEP, &mut stop).await;
