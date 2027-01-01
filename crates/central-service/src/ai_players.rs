@@ -13,15 +13,16 @@
 //! (`players[3].display_name "KI-DeepSeek-Flash": 17 characters, at most
 //! 16`), found before the database is asked where the plan alone shows it,
 //! and never a word of the login.
+use super::opening::open;
 use super::production::{Database, parse, read_settings};
-use central_api::Token;
 use central_api::admin::AiPlayerSettings;
 use central_api::ai_runner::{AiRunnerTokenInfo, token_text};
 use central_api::ranked::ai::AiKind;
 use central_api::ranked::{Format, League};
+use central_api::{Deployment, Token};
 use central_postgres::{
     AiApplied, AiPlan, AiPlayerPlan, AiSettingsPlan, LeagueDeckPlan, PlanFault, PlayerOutcome,
-    RemoveTarget, RunnerTokenPlan, ai_runner_tokens, apply_ai_plan, connect_server, plan_faults,
+    RemoveTarget, RunnerTokenPlan, ai_runner_tokens, apply_ai_plan, plan_faults,
 };
 use serde::Deserialize;
 use std::process::ExitCode;
@@ -31,8 +32,12 @@ use zeroize::{Zeroize, ZeroizeOnDrop};
 /// listing goes alone.
 #[derive(Deserialize, Zeroize, ZeroizeOnDrop)]
 #[serde(deny_unknown_fields)]
-struct Input {
+pub(super) struct Input {
     database: Database,
+    /// Whose database this is; absent means live.
+    #[serde(default = "Deployment::unsaid", deserialize_with = "Deployment::said")]
+    #[zeroize(skip)]
+    deployment: Deployment,
     #[serde(default)]
     #[zeroize(skip)]
     players: Vec<Player>,
@@ -303,6 +308,13 @@ fn checked(parts: &Parts<'_>) -> Result<AiPlan, Vec<String>> {
 struct Shape {
     #[serde(default)]
     database: Option<serde::de::IgnoredAny>,
+    /// Read for its own fault's sake; [`Input`] has it.
+    #[serde(
+        rename = "deployment",
+        default = "Deployment::unsaid",
+        deserialize_with = "Deployment::said"
+    )]
+    _deployment: Deployment,
     #[serde(default)]
     players: Vec<Player>,
     #[serde(default)]
@@ -462,9 +474,9 @@ async fn apply() -> Result<(), ()> {
         say(&["database: the login is not one this command can use (host, port, name, user, password, ca_certificate)".to_owned()]);
         return Err(());
     };
-    let list = input.list;
+    let (list, deployment) = (input.list, input.deployment);
     drop(input);
-    let Ok(db) = connect_server(database).await else {
+    let Ok(db) = open(database, deployment).await else {
         say(&["database: could not connect with that login".to_owned()]);
         return Err(());
     };

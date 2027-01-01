@@ -8,11 +8,14 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::Duration;
 
-use central_api::social::{FINISH_ETCHED, FINISH_FOIL, FINISH_NONFOIL};
+use super::opening::{open, open_fixture};
+use central_api::{
+    Deployment,
+    social::{FINISH_ETCHED, FINISH_FOIL, FINISH_NONFOIL},
+};
 use central_postgres::{
     DevConfig,
     cards_import::{CardsImport, ImportPrinting, ImportSearchName},
-    connect_dev, connect_server,
 };
 use flate2::read::GzDecoder;
 use serde::Deserialize;
@@ -47,8 +50,11 @@ enum Connection {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Settings {
+pub(super) struct Settings {
     database: Connection,
+    /// Whose database this is; absent means live.
+    #[serde(default = "Deployment::unsaid", deserialize_with = "Deployment::said")]
+    deployment: Deployment,
     #[serde(default)]
     bulk_path: Option<PathBuf>,
 }
@@ -202,12 +208,16 @@ fn localized_name(card: &RawCard) -> Option<String> {
     }
 }
 
-async fn connect(mut database: Connection) -> Result<central_postgres::DatabaseConnection, String> {
+async fn connect(
+    mut database: Connection,
+    deployment: Deployment,
+) -> Result<central_postgres::DatabaseConnection, String> {
     match &mut database {
-        Connection::Tls(config) => connect_server(
+        Connection::Tls(config) => open(
             config
                 .server()
                 .map_err(|()| "invalid TLS config".to_owned())?,
+            deployment,
         )
         .await
         .map_err(|e| e.to_string()),
@@ -219,7 +229,9 @@ async fn connect(mut database: Connection) -> Result<central_postgres::DatabaseC
                 &config.name,
             )
             .map_err(|_| "invalid loopback database config".to_owned())?;
-            connect_dev(dev).await.map_err(|e| e.to_string())
+            open_fixture(dev, deployment)
+                .await
+                .map_err(|e| e.to_string())
         }
     }
 }
@@ -386,10 +398,11 @@ async fn ingest() -> Result<(usize, usize), String> {
         .map_err(|()| "missing stdin configuration".to_owned())?;
     let Settings {
         database,
+        deployment,
         bulk_path,
     } = serde_json::from_slice(&raw).map_err(|e| format!("invalid ingest settings: {e}"))?;
 
-    let db = connect(database).await?;
+    let db = connect(database, deployment).await?;
     let stream = open_bulk_stream(bulk_path.as_deref())?;
     let mut reader = BufReader::with_capacity(256 * 1024, stream);
     let mut importer = CardsImport::begin(&db)

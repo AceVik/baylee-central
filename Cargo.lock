@@ -956,6 +956,7 @@ dependencies = [
 name = "central-migration"
 version = "0.1.0"
 dependencies = [
+ "central-api",
  "sea-orm",
 ]
 

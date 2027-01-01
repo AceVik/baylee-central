@@ -5,11 +5,13 @@ impl IdentityService {
     /// Configure the sole trusted Tower destination, independent of gateway registration.
     /// Absent configuration disables issuance and introspection.
     /// # Errors
-    /// Noncanonical origin or an insecure origin outside explicit local development.
+    /// Noncanonical origin, an insecure origin outside explicit local development, or
+    /// one this deployment's Tower cannot have ([`central_api::Endpoint::takes_tower`]):
+    /// its credentials would go to the other deployment.
     pub fn with_tower(mut self, origin: Option<&str>) -> Result<Self, Error> {
         if let Some(origin) = origin {
             central_api::gateway::validate_origin(origin, self.development)?;
-            if origin == self.origin {
+            if origin == self.origin || !self.endpoint.takes_tower(origin) {
                 return Err(Error::Rejected);
             }
         }

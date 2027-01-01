@@ -116,6 +116,7 @@ fn real_native_login_restore_migration_and_adversarial_paths() {
         support::donations::run(&http, &browser, &runtime);
         support::strangers::run(&service, &store, &keys, &bridge, &http, &browser, &runtime);
         support::mcp::check(&http);
+        support::deployments::run(&store, &keys, &bridge, &runtime, &operator);
     }));
     // Cleanup runs even if an assertion panics; listeners and pools belong to this fixture only.
     let _ = stop.send(());

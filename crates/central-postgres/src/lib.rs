@@ -60,7 +60,10 @@ pub mod pictures {
     };
 }
 
-pub use connection::{DevConfig, ServerConfig, connect_dev, connect_server, supports_version};
+pub use connection::{
+    DevConfig, ServerConfig, belongs_to, connect_dev, connect_server, connect_to_migrate,
+    supports_version,
+};
 pub use legacy::{
     Candidate, ImportRefusal, Imported, LOCKOUT_FAILURES, LOCKOUT_MINUTES, LegacyRow, LegacyStore,
     LegacySwept, MAX_LEGACY_ROWS, import_legacy, legacy_digest, set_legacy_deadline, sweep_legacy,
@@ -74,6 +77,8 @@ pub enum StoreError {
     InvalidConfig,
     /// Connection/query/constraint failure, without values or database diagnostics.
     Unavailable,
+    /// The database is the other deployment's.
+    WrongDeployment,
     /// PostgreSQL older than version 18.
     UnsupportedVersion,
     /// Runtime credentials have excess privileges or the schema is unavailable.
@@ -85,6 +90,7 @@ impl std::fmt::Display for StoreError {
         f.write_str(match self {
             Self::InvalidConfig => "invalid database configuration",
             Self::Unavailable => "database operation unavailable",
+            Self::WrongDeployment => "the database belongs to another deployment",
             Self::UnsupportedVersion => "PostgreSQL 18 or newer is required",
             Self::UnsafeRole => "database runtime role rejected",
         })

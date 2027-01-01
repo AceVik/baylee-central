@@ -222,6 +222,7 @@ async fn migrations_ids_roles_rollback_and_locking() {
     );
 
     support::accounts(&operator).await;
+    support::deployment::store().await;
     verify_friend_invites(&operator).await;
     support::advent_provisioning::run(&operator).await;
     support::tls().await;
@@ -264,6 +265,7 @@ async fn verify_migrations(operator: &sea_orm::DatabaseConnection) {
         .await
         .unwrap();
 
+    support::deployment::fresh(operator).await;
     support::migration_search_path(operator).await;
     central_migration::apply(operator).await.unwrap();
     assert_eq!(
@@ -272,7 +274,7 @@ async fn verify_migrations(operator: &sea_orm::DatabaseConnection) {
             "SELECT count(*)::bigint AS value FROM seaql_migrations"
         )
         .await,
-        86
+        87
     );
 
     history_as_sea_orm_left_it(operator).await;
@@ -402,16 +404,20 @@ async fn undo_runner_tokens(operator: &sea_orm::DatabaseConnection) {
         .unwrap();
 }
 
-/// The history as sea-orm-migration 2.0.4 left it, and a database one migration
+/// The history as sea-orm-migration 2.0.4 left it, and a database two migrations
 /// behind: the runner reads the one and finishes the other.
 async fn history_as_sea_orm_left_it(operator: &sea_orm::DatabaseConnection) {
     const DOWN: &str = "DROP TRIGGER hide_profile_covers ON central_identity.accounts;
          DROP FUNCTION central_identity.withdraw_deck_covers();
-         DROP TABLE central_identity.deck_covers, central_identity.deck_cover_lists;
-         DELETE FROM public.seaql_migrations WHERE version='m20261230_000089_deck_covers';";
+         DROP FUNCTION central_identity.which_deployment();
+         DROP TABLE central_identity.deck_covers, central_identity.deck_cover_lists,
+            central_identity.deployment;
+         DELETE FROM public.seaql_migrations
+            WHERE version IN ('m20261230_000089_deck_covers', 'm20270101_000090_deployment');";
     // The history has the shape sea-orm-migration 2.0.4 gave it, so a database
     // that crate migrated is read by this runner as it was written.
     assert_seaql_table_shape(operator).await;
+    support::deployment::from_before(operator).await;
     operator.execute_unprepared(DOWN).await.unwrap();
     operator
         .execute_unprepared(
@@ -604,7 +610,7 @@ async fn assert_reapplied_suffix(operator: &sea_orm::DatabaseConnection) {
             "SELECT count(*)::bigint AS value FROM public.seaql_migrations"
         )
         .await,
-        86
+        87
     );
     assert_eq!(
         scalar(

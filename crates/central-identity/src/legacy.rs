@@ -99,12 +99,11 @@ impl IdentityService {
             ticket,
             // The origin the move's documents name (`LEGACY_ORIGIN`), which
             // stays the old one after the official gateway moved.
-            gateway: if self.development {
-                self.canonical()
-            } else {
-                central_api::LEGACY_ORIGIN
-            }
-            .to_owned(),
+            gateway: self
+                .endpoint
+                .legacy_move_origin()
+                .unwrap_or_else(|| self.canonical())
+                .to_owned(),
             snapshot,
         })
     }

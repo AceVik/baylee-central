@@ -17,6 +17,7 @@ mod gateway_push;
 mod legacy;
 mod listeners;
 mod mail;
+mod opening;
 mod page_gateways;
 mod production;
 mod push;

@@ -253,6 +253,16 @@ impl Session {
         }
     }
 
+    /// A token may be asked for: the account is restored, and `gateway` is not a
+    /// name of the other deployment, for which this Central has none.
+    fn gateway_here(&self, gateway: &str) -> Result<(), Error> {
+        if self.confirmed && !self.endpoint.is_foreign(gateway) {
+            Ok(())
+        } else {
+            Err(Error::Rejected)
+        }
+    }
+
     /// Ask for a token for one gateway after restoration, without exposing the Central token.
     /// The same call refreshes it. The answer is the token and its absolute expiry in Unix
     /// seconds; hand the token to that gateway and to no one else.
@@ -281,9 +291,7 @@ impl Session {
         purpose: central_api::wire::GatewayPurpose,
     ) -> Result<Option<(SignedToken, i64)>, Error> {
         self.same_endpoint(transport)?;
-        if !self.confirmed {
-            return Err(Error::Rejected);
-        }
+        self.gateway_here(&gateway)?;
         match transport.exchange(
             &Request::GatewayToken { gateway, purpose },
             Some((&self.token).into()),
@@ -327,9 +335,7 @@ impl Session {
         game: [u8; 16],
     ) -> Result<Option<(SignedToken, i64)>, Error> {
         self.same_endpoint(transport)?;
-        if !self.confirmed {
-            return Err(Error::Rejected);
-        }
+        self.gateway_here(&gateway)?;
         match transport.exchange(
             &Request::GatewayActToken { gateway, act, game },
             Some((&self.token).into()),
@@ -355,9 +361,7 @@ impl Session {
         order: central_api::wire::GatewayOrder,
     ) -> Result<Option<(SignedToken, i64)>, Error> {
         self.same_endpoint(transport)?;
-        if !self.confirmed {
-            return Err(Error::Rejected);
-        }
+        self.gateway_here(&gateway)?;
         match transport.exchange(
             &Request::GatewayOrderToken { gateway, order },
             Some((&self.token).into()),
@@ -443,10 +447,7 @@ impl Session {
         }
         match transport.exchange(&Request::TowerToken {}, Some((&self.token).into()))? {
             Response::TowerToken { grant } => {
-                central_api::gateway::validate_origin(
-                    &grant.origin,
-                    self.endpoint.legacy_origin().is_none(),
-                )?;
+                crate::tower_access::destination(&self.endpoint, &grant.origin)?;
                 Ok(grant)
             }
             _ => Err(Error::Rejected),
@@ -465,3 +466,6 @@ impl Session {
         }
     }
 }
+
+#[cfg(test)]
+mod deployments;

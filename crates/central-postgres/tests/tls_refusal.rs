@@ -70,7 +70,7 @@ async fn a_server_declining_tls_receives_no_plaintext_startup() {
         b"-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n".to_vec(),
     )
     .unwrap();
-    let result = connect_server(config).await;
+    let result = connect_server(config, central_api::Deployment::Live).await;
     stop.store(true, Ordering::Release);
     server.join().unwrap();
     assert!(matches!(result, Err(StoreError::Unavailable)));

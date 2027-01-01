@@ -814,7 +814,8 @@ impl IdentityService {
 
     /// Every legacy operation: the legacy store's sign-in and move
     /// (`legacy.rs`), and the bridge's own, which only a Central without the
-    /// store serves.
+    /// store serves. A deployment without the move knows none of them, the
+    /// bridge's included.
     async fn legacy(
         &self,
         request: Request,
@@ -822,6 +823,9 @@ impl IdentityService {
         surface: Surface,
         place: Option<Place>,
     ) -> Result<Response, Error> {
+        if !self.endpoint.has_legacy_move() {
+            return Err(Error::Rejected);
+        }
         match request {
             Request::LegacyLogin { username, password } => {
                 self.legacy_login(&username, password, surface, place).await

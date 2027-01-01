@@ -3,16 +3,22 @@
 //! migrator login. It takes the migration document; `"apply": true` writes,
 //! without it nothing is (a dry run); `"undo": true` takes the lift back
 //! instead. Standard output has the counts by format and no name or ID.
+use super::opening::open;
 use super::production::{Database, parse, read_settings};
-use central_postgres::{DeckLift, DeckLifts, connect_server, lift_decks, unlift_decks};
+use central_api::Deployment;
+use central_postgres::{DeckLift, DeckLifts, lift_decks, unlift_decks};
 use serde::Deserialize;
 use std::{fmt::Write as _, io::Write as _, process::ExitCode};
 use zeroize::{Zeroize, ZeroizeOnDrop};
 
 #[derive(Deserialize, Zeroize, ZeroizeOnDrop)]
 #[serde(deny_unknown_fields)]
-struct Lifting {
+pub(super) struct Lifting {
     database: Database,
+    /// Whose database this is; absent means live.
+    #[serde(default = "Deployment::unsaid", deserialize_with = "Deployment::said")]
+    #[zeroize(skip)]
+    deployment: Deployment,
     #[serde(default)]
     #[zeroize(skip)]
     apply: bool,
@@ -148,10 +154,12 @@ async fn lifted() -> Result<(DeckLifts, bool, bool), Failure> {
     let bytes = read_settings().map_err(rejected)?;
     let mut settings: Lifting = parse(&bytes).map_err(rejected)?;
     drop(bytes);
-    let (apply, undo) = (settings.apply, settings.undo);
+    let (apply, undo, deployment) = (settings.apply, settings.undo, settings.deployment);
     let database = settings.database.server().map_err(rejected)?;
     drop(settings);
-    let db = connect_server(database).await.map_err(|_| Failure::Read)?;
+    let db = open(database, deployment)
+        .await
+        .map_err(|_| Failure::Read)?;
     let lifts = if undo {
         unlift_decks(&db, apply).await
     } else {

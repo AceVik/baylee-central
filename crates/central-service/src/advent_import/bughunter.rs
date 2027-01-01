@@ -3,6 +3,7 @@
 //! account data. Check mode and write mode run the same validation.
 use super::{Art, Connection, Image, Kind, MAX_ART_BYTES, connect, inspect, paths, read, verified};
 use crate::{ai_players::uuid_bytes, production::MAX_SETTINGS};
+use central_api::Deployment;
 use central_postgres::advent_import::bughunter::{MAX_TOTALS, Totals, Variants, publish_variants};
 use serde::{
     Deserialize, Deserializer,
@@ -26,8 +27,11 @@ const REFUSED: &str =
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Operator {
+pub(crate) struct Operator {
     database: Connection,
+    /// Whose database this is; absent means live.
+    #[serde(default = "Deployment::unsaid", deserialize_with = "Deployment::said")]
+    deployment: Deployment,
     pack_root: Option<PathBuf>,
 }
 
@@ -185,7 +189,7 @@ fn catalog(pack_root: &Path) -> Result<(Variants, Variants), ()> {
 async fn provision(apply: bool) -> Result<(usize, u64, bool), ()> {
     let (operator, rows) = documents(std::io::stdin().lock())?;
     let artwork = operator.pack_root.as_deref().map(catalog).transpose()?;
-    let db = connect(operator.database).await?;
+    let db = connect((operator.database, operator.deployment)).await?;
     let outcome = publish_variants(&db, &rows, artwork, apply).await;
     db.close().await.map_err(|_| ())?;
     Ok((

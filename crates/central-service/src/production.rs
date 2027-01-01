@@ -6,18 +6,19 @@
 //! verified TLS ([`ServerConfig`]). A supervisor such as systemd opens the
 //! operator's root-owned configuration file and hands it over as standard input,
 //! so the service identity itself never needs read access to that file.
+use super::opening::{open, open_accounts};
 use super::{
     gateway_push::TokenKeyConfig,
     listeners::{self, Listeners},
 };
-use central_api::{Endpoint, MAX_WIRE_BYTES, OFFICIAL_ORIGIN, Token};
+use central_api::{Deployment, Endpoint, MAX_WIRE_BYTES, Token};
 use central_crypto::{jwt::SigningKey, opaque::server::ServerKeys};
 use central_http::{BROWSER_REQUEST_BYTES, BrowserOrigin, DevelopmentServer};
 use central_identity::IdentityService;
 use central_policy::config::Config;
 use central_postgres::{
-    AccountStore, Appointed, LegacyStore, ServerConfig, appoint_admin, connect_server,
-    sweep_legacy, sweep_with,
+    Appointed, LegacyStore, ServerConfig, appoint_admin, connect_to_migrate, sweep_legacy,
+    sweep_with,
 };
 use serde::Deserialize;
 use std::{
@@ -72,9 +73,9 @@ impl Database {
     }
 }
 
-/// The live account service. There is no endpoint field: production is the
-/// compiled live endpoint, and its official gateway (`OFFICIAL_ORIGIN` and
-/// its aliases) is compiled in too.
+/// The deployed account service. There is no endpoint field: the document names a
+/// deployment at most, and that one's endpoint, official gateway and every other
+/// name are compiled ([`Deployment`]).
 #[expect(
     clippy::struct_excessive_bools,
     reason = "each is one switch of the operator's file"
@@ -82,6 +83,11 @@ impl Database {
 #[derive(Deserialize, Zeroize, ZeroizeOnDrop)]
 #[serde(deny_unknown_fields)]
 struct Service {
+    /// Which deployment this host is; absent means live (`docs/operations.md`
+    /// §"Running staging").
+    #[serde(default = "Deployment::unsaid", deserialize_with = "Deployment::said")]
+    #[zeroize(skip)]
+    deployment: Deployment,
     #[serde(default)]
     mcp: central_http::McpConfig,
     listen: String,
@@ -248,8 +254,8 @@ struct Push {
 }
 
 impl Push {
-    fn sender(&self) -> Result<Arc<central_push::Sender>, ()> {
-        central_push::Sender::new(&self.vapid_key, "https://baylee.app/contact".into())
+    fn sender(&self, deployment: Deployment) -> Result<Arc<central_push::Sender>, ()> {
+        central_push::Sender::new(&self.vapid_key, deployment)
             .map(Arc::new)
             .map_err(|_| ())
     }
@@ -262,7 +268,7 @@ struct Legacy {
     database: Database,
 }
 
-/// The browser listener for `baylee.app`, a numeric loopback address behind
+/// The browser listener for the website, a numeric loopback address behind
 /// the site's proxy (`docs/accounts/web-accounts.md`).
 #[derive(Deserialize, Zeroize)]
 #[serde(deny_unknown_fields)]
@@ -271,8 +277,8 @@ struct Browser {
 }
 
 /// Baylee's own page: a numeric loopback address behind the proxy of
-/// `central.baylee.app`, and the page's origin, which must be the compiled one
-/// ([`central_api::PLAY_ORIGIN`]). It is named here so that the operator says
+/// Central's name, and the page's origin, which must be the deployment's compiled
+/// one ([`Deployment::play`]). It is named here so that the operator says
 /// which site gets a session and a master key, and no file can say another.
 #[derive(Deserialize, Zeroize)]
 #[serde(deny_unknown_fields)]
@@ -288,6 +294,10 @@ struct Page {
 #[serde(deny_unknown_fields)]
 struct Migration {
     database: Database,
+    /// Whose database this is; absent means live.
+    #[serde(default = "Deployment::unsaid", deserialize_with = "Deployment::said")]
+    #[zeroize(skip)]
+    deployment: Deployment,
 }
 
 /// An administrator to appoint under the migrator login
@@ -297,6 +307,10 @@ struct Migration {
 #[serde(deny_unknown_fields)]
 struct Appoint {
     database: Database,
+    /// Whose database this is; absent means live.
+    #[serde(default = "Deployment::unsaid", deserialize_with = "Deployment::said")]
+    #[zeroize(skip)]
+    deployment: Deployment,
     username: String,
 }
 
@@ -374,12 +388,12 @@ fn listener_configs(settings: &Service) -> Result<Configs, ()> {
 }
 
 /// The bound listeners the document names, each with its own configuration.
-async fn bound(configs: Configs) -> Result<Listeners, ()> {
+async fn bound(configs: Configs, deployment: Deployment) -> Result<Listeners, ()> {
     let bind = |config| async move { DevelopmentServer::bind(config).await.map_err(|_| ()) };
     Ok(Listeners {
         account: bind(configs.account).await?,
         browser: match configs.browser {
-            Some(config) => Some((bind(config).await?, BrowserOrigin::live())),
+            Some(config) => Some((bind(config).await?, BrowserOrigin::of(deployment))),
             None => None,
         },
         page: match configs.page {
@@ -422,11 +436,11 @@ fn composed(
     legacy: Option<&LegacyStore>,
     push: Option<&central_push::Sender>,
     outside: Outside,
-) -> IdentityService {
+) -> Result<IdentityService, central_api::Error> {
     let Outside { mailer, pictures } = outside;
     let mut identity = identity.with_assistant(super::assistant::desk(false));
     if let Some(legacy) = legacy {
-        identity = identity.with_legacy(legacy.clone());
+        identity = identity.with_legacy(legacy.clone())?;
     }
     if let Some(push) = push {
         identity = identity.with_push_key(push.public_key().into());
@@ -437,7 +451,7 @@ fn composed(
     if let Some(worker) = pictures {
         identity = identity.with_pictures(worker);
     }
-    identity
+    Ok(identity)
 }
 
 /// The identity service with the Tower authority it serves, and with the decks at
@@ -454,7 +468,10 @@ fn scoped(
     if settings.web_play {
         println!("{}", referrer_announced(settings.web_play_referrer));
     }
-    println!("{}", page_announced(settings.page.is_some()));
+    println!(
+        "{}",
+        page_announced(settings.page.as_ref().map(|page| page.origin.as_str()))
+    );
     println!(
         "{}",
         ranked_players_announced(settings.admin_ranked_players)
@@ -469,13 +486,12 @@ fn scoped(
 }
 
 /// The start's line on `page`, which must not be there before the privacy notice
-/// says what the page keeps.
-const fn page_announced(on: bool) -> &'static str {
-    if on {
-        "central: Baylee's own page at https://play.baylee.app may sign accounts in"
-    } else {
-        "central: Baylee's own page is off; its requests are refused"
-    }
+/// says what the page keeps. `page` is its origin.
+fn page_announced(page: Option<&str>) -> String {
+    page.map_or_else(
+        || "central: Baylee's own page is off; its requests are refused".into(),
+        |origin| format!("central: Baylee's own page at {origin} may sign accounts in"),
+    )
 }
 
 /// The start's line on `ranked_table_decks`, which must not be on before the
@@ -527,6 +543,9 @@ fn announce(
     mailing: bool,
     donations: &central_identity::FundingSources,
 ) {
+    if endpoint.deployment() == Some(Deployment::Staging) {
+        println!("central: this is staging, not what players use");
+    }
     println!(
         "central: account listener at http://{} for {}",
         listeners.account.local_addr(),
@@ -534,15 +553,16 @@ fn announce(
     );
     if let Some((browser, _)) = &listeners.browser {
         println!(
-            "central: browser listener at http://{} for https://baylee.app",
-            browser.local_addr()
+            "central: browser listener at http://{} for {}",
+            browser.local_addr(),
+            endpoint.site()
         );
     }
     if let Some(page) = &listeners.page {
         println!(
             "central: the page's listener at http://{} for {}",
             page.local_addr(),
-            central_api::PLAY_ORIGIN
+            endpoint.deployment().map_or("", Deployment::play)
         );
     }
     if legacy {
@@ -554,11 +574,50 @@ fn announce(
     println!("{}", super::funding::announced(donations));
 }
 
+/// The endpoint of the document's deployment, once every address the operator
+/// names is one that deployment may have, and no old password can be asked for
+/// where there is no legacy move. Anything else stops the start here: before a
+/// port is bound, a key is used or the database is reached.
+fn placed(settings: &Service) -> Result<Endpoint, ()> {
+    let endpoint = Endpoint::from(settings.deployment);
+    if settings.legacy.is_some() && !endpoint.has_legacy_move() {
+        return Err(());
+    }
+    if let Some(origin) = &settings.tower_origin {
+        central_api::gateway::validate_origin(origin, false).map_err(|_| ())?;
+        if origin == endpoint.origin() || !endpoint.takes_tower(origin) {
+            return Err(());
+        }
+    }
+    if let Some(page) = &settings.page
+        && page.origin != settings.deployment.play()
+    {
+        return Err(());
+    }
+    if let Some(mail) = &settings.mail
+        && !endpoint.takes_site(mail.site())
+    {
+        return Err(());
+    }
+    Ok(endpoint)
+}
+
+fn push_sender(settings: &Service) -> Result<Option<Arc<central_push::Sender>>, ()> {
+    let push = settings.push.as_ref();
+    push.map(|push| push.sender(settings.deployment))
+        .transpose()
+}
+
+fn official_pin(settings: &Service) -> Result<Option<central_outbound::Pin>, ()> {
+    super::gateway_push::official_pin(settings.official_address.as_deref(), settings.deployment)
+}
+
 async fn serve() -> Result<(), ()> {
     let bytes = read_settings()?;
     let mut settings: Service = parse(&bytes)?;
     drop(bytes);
-    let push = settings.push.as_ref().map(Push::sender).transpose()?;
+    let endpoint = placed(&settings)?;
+    let push = push_sender(&settings)?;
     let telegram = settings
         .telegram
         .as_mut()
@@ -568,12 +627,11 @@ async fn serve() -> Result<(), ()> {
     let (donations, plan) = funding(&mut settings)?;
     // A signing key that does not restore stops the start here too.
     let tokens = settings.token_keys.keys()?;
-    let endpoint = Endpoint::live();
     let configs = listener_configs(&settings)?;
     let mcp = std::mem::take(&mut settings.mcp);
     mcp.validate().map_err(|_| ())?;
     let keys = ServerKeys::from_secret_bytes(&settings.opaque_setup).map_err(|_| ())?;
-    let official = super::gateway_push::official_pin(settings.official_address.as_deref())?;
+    let official = official_pin(&settings)?;
     let database = settings.database.server()?;
     let legacy = settings
         .legacy
@@ -581,8 +639,12 @@ async fn serve() -> Result<(), ()> {
         .map(|legacy| legacy.database.server())
         .transpose()?;
     // Bind before connecting: a taken port fails fast without touching the database.
-    let listeners = with_countries(bound(configs).await?, settings.countries.take()).await;
-    let store = AccountStore::connect(database).await.map_err(|_| ())?;
+    let listeners = with_countries(
+        bound(configs, settings.deployment).await?,
+        settings.countries.take(),
+    )
+    .await;
+    let store = open_accounts(database, settings.deployment).await?;
     let legacy = match legacy {
         Some(config) => {
             if let Ok(legacy) = LegacyStore::connect(config).await {
@@ -600,14 +662,13 @@ async fn serve() -> Result<(), ()> {
         &endpoint,
         keys,
         &settings.bridge,
-        OFFICIAL_ORIGIN,
+        settings.deployment.gateway(),
         tokens,
     )
     .and_then(|identity| scoped(identity, &settings))
-    .map_err(|_| ())
-    .map(|identity| {
-        composed(identity, legacy.as_ref(), push.as_deref(), outside).with_funding(donations)
-    });
+    .and_then(|identity| composed(identity, legacy.as_ref(), push.as_deref(), outside))
+    .map(|identity| identity.with_funding(donations))
+    .map_err(|_| ());
     drop(settings);
     let result = async {
         let identity = Arc::new(identity?);
@@ -662,22 +723,8 @@ async fn serve() -> Result<(), ()> {
 fn configured(bytes: &[u8]) -> Result<(), ()> {
     let mut settings: Service = parse(bytes)?;
     settings.mcp.validate().map_err(|_| ())?;
-    if let Some(origin) = &settings.tower_origin {
-        central_api::gateway::validate_origin(origin, false).map_err(|_| ())?;
-        if origin == central_api::LIVE_ORIGIN {
-            return Err(());
-        }
-    }
-    if settings
-        .page
-        .as_ref()
-        .is_some_and(|page| page.origin != central_api::PLAY_ORIGIN)
-    {
-        return Err(());
-    }
-    if let Some(push) = &settings.push {
-        push.sender()?;
-    }
+    placed(&settings)?;
+    push_sender(&settings)?;
     settings
         .telegram
         .as_mut()
@@ -687,7 +734,7 @@ fn configured(bytes: &[u8]) -> Result<(), ()> {
     funding(&mut settings)?;
     listener_configs(&settings)?;
     ServerKeys::from_secret_bytes(&settings.opaque_setup).map_err(|_| ())?;
-    super::gateway_push::official_pin(settings.official_address.as_deref())?;
+    official_pin(&settings)?;
     settings.token_keys.keys()?;
     settings.database.server()?;
     if let Some(legacy) = settings.legacy.as_mut() {
@@ -714,6 +761,9 @@ pub(super) fn run_check() -> ExitCode {
 #[serde(deny_unknown_fields)]
 struct CheckDatabase {
     database: Database,
+    /// Whose database this is; absent means live.
+    #[serde(default = "Deployment::unsaid", deserialize_with = "Deployment::said")]
+    deployment: Deployment,
     legacy: Database,
 }
 
@@ -729,9 +779,7 @@ pub(super) async fn check_database() -> ExitCode {
 
 async fn checked_database() -> Result<(), ()> {
     let mut settings: CheckDatabase = parse(&read_settings()?)?;
-    let accounts = AccountStore::connect(settings.database.server()?)
-        .await
-        .map_err(|_| ())?;
+    let accounts = open_accounts(settings.database.server()?, settings.deployment).await?;
     let read = accounts.registration_open().await;
     accounts.close().await.map_err(|_| ())?;
     read.map_err(|_| ())?;
@@ -759,9 +807,12 @@ async fn migrate() -> Result<(), ()> {
     let mut settings: Migration = parse(&bytes)?;
     drop(bytes);
     let database = settings.database.server()?;
+    let deployment = settings.deployment;
     drop(settings);
-    let db = connect_server(database).await.map_err(|_| ())?;
-    let applied = central_migration::apply(&db).await.map_err(|_| ());
+    let db = connect_to_migrate(database).await.map_err(|_| ())?;
+    let applied = central_migration::apply_for(&db, deployment)
+        .await
+        .map_err(|_| ());
     let closed = db.close().await.map_err(|_| ());
     applied.and(closed)
 }
@@ -792,7 +843,7 @@ async fn appoint() -> Result<Appointed, ()> {
     let mut settings: Appoint = parse(&bytes)?;
     drop(bytes);
     let database = settings.database.server()?;
-    let db = connect_server(database).await.map_err(|_| ())?;
+    let db = open(database, settings.deployment).await.map_err(|_| ())?;
     let appointed = appoint_admin(&db, &settings.username).await.map_err(|_| ());
     let closed = db.close().await.map_err(|_| ());
     let appointed = appointed?;
@@ -874,9 +925,10 @@ async fn swept(
     let mut settings: Migration = parse(&bytes)?;
     drop(bytes);
     let database = settings.database.server()?;
+    let deployment = settings.deployment;
     drop(settings);
     let counting = central_postgres::Counting { activity };
-    let db = connect_server(database).await.map_err(|_| ())?;
+    let db = open(database, deployment).await.map_err(|_| ())?;
     let swept = sweep_with(&db, counting).await.map_err(|_| ());
     let legacy = match swept {
         Ok(_) => sweep_legacy(&db).await.map_err(|_| ()),
@@ -895,6 +947,10 @@ async fn swept(
 #[serde(deny_unknown_fields)]
 struct Reranking {
     database: Database,
+    /// Whose database this is; absent means live.
+    #[serde(default = "Deployment::unsaid", deserialize_with = "Deployment::said")]
+    #[zeroize(skip)]
+    deployment: Deployment,
     #[serde(default)]
     #[zeroize(skip)]
     apply: bool,
@@ -958,8 +1014,9 @@ async fn reranked() -> Result<(Vec<central_postgres::Rerank>, bool), ()> {
     drop(bytes);
     let apply = settings.apply;
     let database = settings.database.server()?;
+    let deployment = settings.deployment;
     drop(settings);
-    let db = connect_server(database).await.map_err(|_| ())?;
+    let db = open(database, deployment).await.map_err(|_| ())?;
     let changes = central_postgres::rerank(&db, apply).await.map_err(|_| ());
     let closed = db.close().await.map_err(|_| ());
     let changes = changes?;
@@ -1082,6 +1139,8 @@ async fn shutdown() {
 
 #[cfg(test)]
 mod tests {
+    mod deployments;
+
     use super::*;
 
     const CA: &str = "-----BEGIN CERTIFICATE-----\\nMIIB\\n-----END CERTIFICATE-----\\n";
@@ -1232,7 +1291,12 @@ mod tests {
     fn baylee_s_own_page_is_off_unless_its_one_origin_is_named() {
         let settings: Service = parse(service("").as_bytes()).unwrap();
         assert!(settings.page.is_none(), "absent means off");
-        assert_ne!(page_announced(true), page_announced(false));
+        let on = page_announced(Some("https://play.baylee.app"));
+        assert_eq!(
+            on,
+            "central: Baylee's own page at https://play.baylee.app may sign accounts in"
+        );
+        assert_ne!(on, page_announced(None));
         let page = |listen: &str, origin: &str| {
             format!(r#","page":{{"listen":"{listen}","origin":"{origin}"}}"#)
         };
@@ -1518,10 +1582,7 @@ mod tests {
         );
         assert_ne!(one.jwks(), two.jwks());
         assert_ne!(first.push.vapid_key, second.push.vapid_key);
-        assert!(
-            central_push::Sender::new(&first.push.vapid_key, "https://baylee.app/contact".into())
-                .is_ok()
-        );
+        assert!(central_push::Sender::new(&first.push.vapid_key, Deployment::Live).is_ok());
     }
 
     #[test]

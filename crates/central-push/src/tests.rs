@@ -32,6 +32,21 @@ fn rfc8291_receiver_vector_decrypts_under_the_selected_native_provider() {
         b"When I grow up, I want to be a watermelon"
     );
 }
+/// A push service that has something to say writes to the deployment whose key it is.
+#[test]
+fn the_contact_is_the_deployment_s_own_page() {
+    let key = Sender::generate_key().unwrap();
+    for (deployment, contact) in [
+        (Deployment::Live, "https://baylee.app/contact"),
+        (
+            Deployment::Staging,
+            "https://staging.home.baylee.app/contact",
+        ),
+    ] {
+        assert_eq!(Sender::new(&key, deployment).unwrap().contact, contact);
+    }
+}
+
 #[test]
 fn payload_is_encrypted_and_vapid_is_bound_to_provider_origin() {
     #[derive(Deserialize)]
@@ -41,7 +56,7 @@ fn payload_is_encrypted_and_vapid_is_bound_to_provider_origin() {
         exp: u64,
     }
     let key = Sender::generate_key().unwrap();
-    let sender = Sender::new(&key, "https://baylee.app/contact".into()).unwrap();
+    let sender = Sender::new(&key, Deployment::Live).unwrap();
     let (sub, keys) = recipient();
     let (header, body) = sender.prepare(&sub, Category::Chat).unwrap();
     let plaintext = ece::decrypt(&keys, &[7; 16], &body).unwrap();
@@ -98,7 +113,7 @@ fn payload_is_encrypted_and_vapid_is_bound_to_provider_origin() {
 #[test]
 fn malformed_points_lengths_and_wrong_vapid_curves_fail_before_network() {
     let key = Sender::generate_key().unwrap();
-    let sender = Sender::new(&key, "https://baylee.app/contact".into()).unwrap();
+    let sender = Sender::new(&key, Deployment::Live).unwrap();
     let (mut sub, _) = recipient();
     sub.p256dh = Base64UrlUnpadded::encode_string(&[4; 65]);
     assert!(sender.prepare(&sub, Category::Chat).is_err());
@@ -110,7 +125,7 @@ fn malformed_points_lengths_and_wrong_vapid_curves_fail_before_network() {
         .unwrap()
         .private_key_to_pkcs8()
         .unwrap();
-    assert!(Sender::new(&key, "https://baylee.app/contact".into()).is_err());
+    assert!(Sender::new(&key, Deployment::Live).is_err());
 }
 #[test]
 fn endpoint_policy_refuses_ssrf_redirect_destinations_and_confusing_urls() {

@@ -25,6 +25,7 @@ pub(super) mod browser;
 pub(super) mod challenges;
 pub(super) mod countries;
 pub(super) mod deletion;
+pub(super) mod deployments;
 pub(super) mod donations;
 pub(super) mod email;
 pub(super) mod gateways;

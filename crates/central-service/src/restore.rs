@@ -5,10 +5,10 @@
 //! the backup. Both run under the migrator login, from the document the
 //! operator keeps, and answer with one JSON line on standard output and the
 //! exit status 0, or a line on standard error and 1. Neither prints an id.
+use super::opening::open;
 use super::production::{Database, parse, read_settings};
-use central_postgres::{
-    ERASE_BATCH, Erased, administrators, connect_server, erase_account, step_revocations,
-};
+use central_api::Deployment;
+use central_postgres::{ERASE_BATCH, Erased, administrators, erase_account, step_revocations};
 use serde::Deserialize;
 use std::{collections::BTreeSet, process::ExitCode};
 use zeroize::{Zeroize, ZeroizeOnDrop};
@@ -16,15 +16,23 @@ use zeroize::{Zeroize, ZeroizeOnDrop};
 /// `--after-restore-stdin`: the migration document as it is.
 #[derive(Deserialize, Zeroize, ZeroizeOnDrop)]
 #[serde(deny_unknown_fields)]
-struct AfterRestore {
+pub(super) struct AfterRestore {
     database: Database,
+    /// Whose database this is; absent means live.
+    #[serde(default = "Deployment::unsaid", deserialize_with = "Deployment::said")]
+    #[zeroize(skip)]
+    deployment: Deployment,
 }
 
 /// `--erase-accounts-stdin`: the migration document and the ids to erase.
 #[derive(Deserialize, Zeroize, ZeroizeOnDrop)]
 #[serde(deny_unknown_fields)]
-struct Erase {
+pub(super) struct Erase {
     database: Database,
+    /// Whose database this is; absent means live.
+    #[serde(default = "Deployment::unsaid", deserialize_with = "Deployment::said")]
+    #[zeroize(skip)]
+    deployment: Deployment,
     accounts: Vec<String>,
 }
 
@@ -50,9 +58,10 @@ async fn stepped() -> Result<u64, ()> {
     let mut settings: AfterRestore = parse(&bytes)?;
     drop(bytes);
     let database = settings.database.server()?;
+    let deployment = settings.deployment;
     drop(settings);
-    let db = connect_server(database).await.map_err(|_| ())?;
-    let moved = step_revocations(&db, central_api::OFFICIAL_ORIGIN)
+    let db = open(database, deployment).await.map_err(|_| ())?;
+    let moved = step_revocations(&db, deployment.gateway())
         .await
         .map_err(|_| ());
     let closed = db.close().await.map_err(|_| ());
@@ -101,8 +110,9 @@ async fn erase(done: &mut Erasure) -> Result<u64, ()> {
     // The whole list is checked before anything is erased.
     let accounts = ids(&settings.accounts)?;
     let database = settings.database.server()?;
+    let deployment = settings.deployment;
     drop(settings);
-    let db = connect_server(database).await.map_err(|_| ())?;
+    let db = open(database, deployment).await.map_err(|_| ())?;
     let mut result = Ok(());
     for account in accounts {
         match erase_account(&db, account).await {

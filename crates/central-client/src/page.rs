@@ -401,10 +401,7 @@ pub fn tower_socket(
     ticket: &Token,
     own_origin: &str,
 ) -> Result<(Token, TowerIdentity), Error> {
-    central_api::gateway::validate_origin(
-        own_origin,
-        transport.endpoint().legacy_origin().is_none(),
-    )?;
+    crate::tower_access::destination(transport.endpoint(), own_origin)?;
     match transport.exchange(&Request::TowerSocket {}, Some(Bearer::from(ticket)))? {
         Response::TowerSocket { token, identity } if identity.origin == own_origin => {
             Ok((token, identity))

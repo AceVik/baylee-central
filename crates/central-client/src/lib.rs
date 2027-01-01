@@ -111,7 +111,8 @@ fn context(endpoint: &Endpoint, identity: Identity) -> Result<Context, Error> {
 
 /// Resolve the login mapping. `Legacy` permits [`legacy_login`] at this same
 /// Central, live or the explicit development endpoint; never another
-/// destination for the password.
+/// destination for the password. Staging has no such move, so the answer is a
+/// refusal there.
 ///
 /// # Errors
 /// Rejects malformed mappings and unavailable transports.
@@ -121,8 +122,14 @@ pub fn discover(transport: &impl Transport, username: String) -> Result<Discover
     else {
         return Err(Error::Rejected);
     };
-    if let Discovery::Central { identity } = &discovery {
-        context(transport.endpoint(), *identity)?;
+    match &discovery {
+        Discovery::Central { identity } => {
+            context(transport.endpoint(), *identity)?;
+        }
+        Discovery::Legacy if !transport.endpoint().has_legacy_move() => {
+            return Err(Error::Rejected);
+        }
+        Discovery::Legacy => {}
     }
     Ok(discovery)
 }

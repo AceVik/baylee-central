@@ -1,9 +1,12 @@
 //! Offline import of a private, operator-owned campaign. Diagnostics contain no private material.
-use central_api::advent::{DOORS, Kind, MAX_ART_BYTES, Text, framing::MatFraming, puzzle::Puzzle};
+use super::opening::{open, open_fixture};
+use central_api::{
+    Deployment,
+    advent::{DOORS, Kind, MAX_ART_BYTES, Text, framing::MatFraming, puzzle::Puzzle},
+};
 use central_postgres::{
     DevConfig,
     advent_import::{Art, Import},
-    connect_dev, connect_server,
 };
 use serde::Deserialize;
 use std::{
@@ -37,8 +40,11 @@ enum Connection {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Settings {
+pub(super) struct Settings {
     database: Connection,
+    /// Whose database this is; absent means live.
+    #[serde(default = "Deployment::unsaid", deserialize_with = "Deployment::said")]
+    deployment: Deployment,
     pack_root: PathBuf,
 }
 
@@ -174,14 +180,15 @@ fn artwork(
 }
 
 /// The offline imports use the same confined file reader, decoder and restricted connection.
-fn settings() -> Result<(Connection, PathBuf, PathBuf), ()> {
+fn settings() -> Result<((Connection, Deployment), PathBuf, PathBuf), ()> {
     let input = super::production::read_settings()?;
     let Settings {
         database,
+        deployment,
         pack_root,
     } = serde_json::from_slice(&input).map_err(|_| ())?;
     let (root, worker) = paths(&pack_root)?;
-    Ok((database, root, worker))
+    Ok(((database, deployment), root, worker))
 }
 
 fn paths(pack_root: &Path) -> Result<(PathBuf, PathBuf), ()> {
@@ -215,11 +222,13 @@ fn paths(pack_root: &Path) -> Result<(PathBuf, PathBuf), ()> {
     Ok((root, worker))
 }
 
-async fn connect(mut database: Connection) -> Result<central_postgres::DatabaseConnection, ()> {
+async fn connect(
+    (mut database, deployment): (Connection, Deployment),
+) -> Result<central_postgres::DatabaseConnection, ()> {
     match &mut database {
-        Connection::Tls(config) => connect_server(config.server()?).await,
+        Connection::Tls(config) => open(config.server()?, deployment).await,
         Connection::LoopbackFixture(config) => {
-            connect_dev(
+            open_fixture(
                 DevConfig::new(
                     config.port,
                     &config.user,
@@ -227,6 +236,7 @@ async fn connect(mut database: Connection) -> Result<central_postgres::DatabaseC
                     &config.name,
                 )
                 .map_err(|_| ())?,
+                deployment,
             )
             .await
         }

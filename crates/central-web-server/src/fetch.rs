@@ -19,6 +19,7 @@ use std::time::Duration;
 
 use central_api::gateway::{GatewayListing, validate_origin};
 use central_api::wire::{Request, Response};
+use central_api::{Deployment, Endpoint};
 use central_web::data::{
     Activity, AndroidBefore, CardStats, CardStatus, Change, DownloadCounts, Downloads, Funding,
     Gateway, Monthly, Once, Platform, Release, ReleaseDownloads, ReleaseFile, ReleaseNote, Repo,
@@ -689,12 +690,19 @@ fn donated(funding: central_api::funding::Funding) -> Option<Funding> {
 }
 
 /// The directory as the pages show it, official first, each online gateway
-/// with what it reports.
-fn shown(all: Vec<GatewayListing>, reported: &BTreeMap<[u8; 16], Activity>) -> Vec<Gateway> {
+/// with what it reports. `site` is the website's origin, whose deployment says
+/// which gateway is official; a site of none shows live's.
+fn shown(
+    site: &str,
+    all: Vec<GatewayListing>,
+    reported: &BTreeMap<[u8; 16], Activity>,
+) -> Vec<Gateway> {
+    let deployment = Deployment::of_site(site).unwrap_or(Deployment::Live);
+    let endpoint = Endpoint::from(deployment);
     let mut out: Vec<Gateway> = all
         .into_iter()
         .map(|gateway| Gateway {
-            official: central_api::is_official_origin(&gateway.origin),
+            official: endpoint.is_official(&gateway.origin),
             // only what an online gateway said counts as now
             activity: reported
                 .get(&gateway.id)
@@ -734,7 +742,7 @@ fn directory(agent: &ureq::Agent, central: std::net::SocketAddr, host: &str, ori
             Some((accounts, reported)) => (Some(accounts), reported),
             None => (None, BTreeMap::new()),
         };
-        (shown(all, &reported), accounts)
+        (shown(central.origin, all, &reported), accounts)
     });
     Read {
         directory,
@@ -1165,6 +1173,28 @@ mod tests {
         }
     }
 
+    /// The website knows its own deployment's official gateway and no other's.
+    #[test]
+    fn the_official_gateway_is_the_one_of_the_site_s_deployment() {
+        let official = |site: &str| {
+            let all = vec![
+                listing(1, "https://one.example.org", true),
+                listing(2, "https://gateway.baylee.app", true),
+                listing(3, "https://gateway-staging.home.baylee.app", true),
+            ];
+            let shown = shown(site, all, &BTreeMap::new());
+            let official = shown.into_iter().filter(|gateway| gateway.official);
+            official.map(|gateway| gateway.origin).collect::<Vec<_>>()
+        };
+        let live = ["https://gateway.baylee.app"];
+        assert_eq!(official("https://baylee.app"), live);
+        assert_eq!(official("http://127.0.0.1:5173"), live);
+        assert_eq!(
+            official("https://staging.home.baylee.app"),
+            ["https://gateway-staging.home.baylee.app"]
+        );
+    }
+
     #[test]
     fn only_an_online_gateway_s_own_report_is_shown_and_it_goes_with_central() {
         let counts = |players| Activity {
@@ -1185,7 +1215,7 @@ mod tests {
             .zip([7, 8, 9])
             .map(|(gateway, players)| (gateway.id, counts(players)))
             .collect();
-        let shown = shown(all, &reported);
+        let shown = shown("https://baylee.app", all, &reported);
         assert!(shown[0].official, "the official gateway first");
         let of = |origin: &str| {
             shown

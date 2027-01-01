@@ -1,7 +1,7 @@
 //! Atomic native account persistence. SQL identifiers are fixed; every supplied value is bound.
 use crate::{DevConfig, PendingAccountStore, ServerConfig};
 use central_api::{
-    Error, Token,
+    Deployment, Error, Token,
     wire::{Identity, MigrationState},
 };
 use central_crypto::{opaque::server::ServerKeys, vault::WrappedMasterKey};
@@ -130,6 +130,8 @@ pub struct Credential {
 #[derive(Clone)]
 pub struct AccountStore {
     db: DatabaseConnection,
+    /// Whose database it is, compared when it was opened.
+    deployment: Deployment,
     tags: profiles::Tags,
     /// [`Self::with_ranked_players_shown`].
     ranked_players_shown: bool,
@@ -201,17 +203,34 @@ impl AccountStore {
     /// # Errors
     /// Rejects an unsafe role, wrong schema/version or inaccessible database.
     pub async fn connect_dev(config: DevConfig) -> Result<Self, Error> {
-        Self::checked(PendingAccountStore::connect_dev(config).await).await
+        Self::connect_dev_for(config, Deployment::unsaid()).await
     }
 
-    /// Open a restricted pool to a deployed server over verified TLS, with the same
-    /// role and grant contract as [`Self::connect_dev`].
+    /// [`Self::connect_dev`] to a fixture that was migrated for `deployment`
+    /// (`central_migration::apply_for`).
+    ///
+    /// # Errors
+    /// As [`Self::connect_dev`], and `Conflict` for a database of the other deployment.
+    pub async fn connect_dev_for(config: DevConfig, deployment: Deployment) -> Result<Self, Error> {
+        let pending = PendingAccountStore::connect_dev_for(config, deployment).await;
+        Self::checked(pending, deployment).await
+    }
+
+    /// Open a restricted pool to `deployment`'s server over verified TLS, with the
+    /// same role and grant contract as [`Self::connect_dev`].
     ///
     /// # Errors
     /// Rejects an unsafe role, wrong schema/version, an unverified session or an
-    /// inaccessible database.
-    pub async fn connect(config: ServerConfig) -> Result<Self, Error> {
-        Self::checked(PendingAccountStore::connect(config).await).await
+    /// inaccessible database, and with `Conflict` the other deployment's.
+    pub async fn connect(config: ServerConfig, deployment: Deployment) -> Result<Self, Error> {
+        let pending = PendingAccountStore::connect(config, deployment).await;
+        Self::checked(pending, deployment).await
+    }
+
+    /// Whose database this is.
+    #[must_use]
+    pub const fn deployment(&self) -> Deployment {
+        self.deployment
     }
 
     /// Whether an administrator is told who sits in a ranked game, with rating and
@@ -226,10 +245,16 @@ impl AccountStore {
 
     async fn checked(
         pending: Result<PendingAccountStore, crate::StoreError>,
+        deployment: Deployment,
     ) -> Result<Self, Error> {
-        let db = pending.map_err(|_| Error::Unavailable)?.into_connection();
+        let pending = pending.map_err(|error| match error {
+            crate::StoreError::WrongDeployment => Error::Conflict,
+            _ => Error::Unavailable,
+        });
+        let db = pending?.into_connection();
         let store = Self {
             db,
+            deployment,
             tags: profiles::Tags::default(),
             ranked_players_shown: false,
         };

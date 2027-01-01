@@ -5,6 +5,7 @@ use std::time::Duration;
 
 mod accounts;
 pub(super) mod advent_provisioning;
+pub(super) mod deployment;
 mod migration;
 mod tls;
 mod upgrade;

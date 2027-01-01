@@ -132,8 +132,9 @@ impl DevelopmentServer {
         {
             return Err(io::Error::other("private MCP consent site is missing"));
         }
-        let authority = if endpoint.legacy_origin().is_some() {
-            HeaderValue::from_static("central.baylee.app")
+        let authority = if endpoint.is_deployed() {
+            HeaderValue::from_str(endpoint.host())
+                .map_err(|_| io::Error::other("invalid authority"))?
         } else {
             if endpoint.origin() != format!("http://{}", self.address) {
                 return Err(io::Error::other(
@@ -176,7 +177,7 @@ impl DevelopmentServer {
             self.config.concurrent_requests().get(),
             super::native::router(
                 Arc::clone(&identity),
-                endpoint.legacy_origin().is_some(),
+                endpoint.is_deployed(),
                 self.mcp.public,
                 stats,
                 self.countries.clone(),
@@ -208,7 +209,7 @@ impl DevelopmentServer {
     /// and what is under it, for the one origin the service was given
     /// ([`central_identity::IdentityService::with_page`]), behind the proxy of
     /// the account listener's public name. `endpoint` is the account listener's:
-    /// a live one makes this the live page's listener, reached under the same
+    /// a deployment's makes this its page's listener, reached under the same
     /// name; a development one leaves this listener its own loopback address.
     ///
     /// # Errors
@@ -229,13 +230,13 @@ impl DevelopmentServer {
                 "the page's listener requires its fixed body capacity",
             ));
         }
-        let deployed = endpoint.legacy_origin().is_some();
+        let deployed = endpoint.is_deployed();
         let authority = if deployed {
-            HeaderValue::from_static("central.baylee.app")
+            HeaderValue::from_str(endpoint.host())
         } else {
             HeaderValue::from_str(&self.address.to_string())
-                .map_err(|_| io::Error::other("invalid authority"))?
-        };
+        }
+        .map_err(|_| io::Error::other("invalid authority"))?;
         let sockets = Sockets::new();
         sockets.check(Arc::clone(&identity));
         let app = super::boundary::with_page(
@@ -259,7 +260,7 @@ impl DevelopmentServer {
     /// route, `POST /api/v1`, for the page at `site` behind its proxy on
     /// loopback, which must pass the `Host` unchanged and append the client to
     /// `X-Forwarded-For`. Only the browser operations are served. The deployed
-    /// service passes [`BrowserOrigin::live`]; a numeric loopback
+    /// service passes [`BrowserOrigin::of`] its deployment; a numeric loopback
     /// [`BrowserOrigin::development`] is for local runs only.
     ///
     /// # Errors

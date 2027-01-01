@@ -1,4 +1,5 @@
 use crate::StoreError;
+use central_api::Deployment;
 use sea_orm::sqlx::postgres::PgSslMode;
 use sea_orm::{
     ConnectOptions, ConnectionTrait, Database, DatabaseConnection, DbBackend, Statement,
@@ -179,8 +180,82 @@ pub async fn connect_dev(config: DevConfig) -> Result<DatabaseConnection, StoreE
     open(options, false).await
 }
 
-/// Open a bounded pool to a deployed server over verified TLS, for explicit
-/// migrations or server-side adapters. The server certificate must chain to the
+/// Open a bounded pool to a deployed server over verified TLS, for server-side
+/// adapters, once the database says that it is `deployment`'s ([`belongs_to`]):
+/// staging's document never opens live's database, nor the reverse. The migration
+/// makes that record and opens its database with [`connect_to_migrate`].
+///
+/// # Errors
+///
+/// As [`connect_to_migrate`], and a database of the other deployment or one that
+/// does not say.
+pub async fn connect_server(
+    config: ServerConfig,
+    deployment: Deployment,
+) -> Result<DatabaseConnection, StoreError> {
+    belongs_to(open_server(config).await?, deployment).await
+}
+
+/// `db` once it is known to be `deployment`'s, and closed otherwise. A database
+/// without the table is from before there were two deployments and is live's, as
+/// the migration records it. Everything else that is not an answer, a table
+/// without its row or a login that may not ask, is a refusal and never live.
+///
+/// # Errors
+///
+/// `WrongDeployment` for the other's, and `Unavailable` where it does not say.
+pub async fn belongs_to(
+    db: DatabaseConnection,
+    deployment: Deployment,
+) -> Result<DatabaseConnection, StoreError> {
+    let refusal = match recorded(&db).await {
+        Ok(found) if found == deployment => return Ok(db),
+        Ok(_) => StoreError::WrongDeployment,
+        Err(error) => error,
+    };
+    let _ = db.close().await;
+    Err(refusal)
+}
+
+async fn recorded(db: &DatabaseConnection) -> Result<Deployment, StoreError> {
+    let one = async |sql: &str| {
+        db.query_one_raw(Statement::from_string(DbBackend::Postgres, sql))
+            .await
+            .map_err(|_| StoreError::Unavailable)
+    };
+    let there = one("SELECT EXISTS (SELECT 1 FROM pg_catalog.pg_class c
+             JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+             WHERE n.nspname = 'central_identity' AND c.relname = 'deployment') AS there")
+    .await?
+    .ok_or(StoreError::Unavailable)?
+    .try_get::<bool>("", "there")
+    .map_err(|_| StoreError::Unavailable)?;
+    if !there {
+        return Ok(Deployment::Live);
+    }
+    one("SELECT central_identity.which_deployment() AS name")
+        .await?
+        .ok_or(StoreError::Unavailable)?
+        .try_get::<String>("", "name")
+        .ok()
+        .and_then(|name| Deployment::named(&name))
+        .ok_or(StoreError::Unavailable)
+}
+
+/// [`connect_server`] for the migration, which compares in its own transaction
+/// (`central_migration::apply_for`) and makes the record there. Nothing else opens
+/// a database without asking whose it is.
+///
+/// # Errors
+///
+/// Rejects unsupported PostgreSQL versions, an unverified or plaintext session,
+/// invalid configuration and failed I/O.
+pub async fn connect_to_migrate(config: ServerConfig) -> Result<DatabaseConnection, StoreError> {
+    open_server(config).await
+}
+
+/// Open a bounded pool to a deployed server over verified TLS. Whose it is, the
+/// caller asks ([`belongs_to`]). The server certificate must chain to the
 /// configured authority and name the configured address; a server that declines
 /// TLS fails the connection instead of falling back to plaintext. SQL logging is
 /// disabled and the password never enters the connection URL. This low-level
@@ -191,7 +266,7 @@ pub async fn connect_dev(config: DevConfig) -> Result<DatabaseConnection, StoreE
 ///
 /// Rejects unsupported PostgreSQL versions, an unverified or plaintext session,
 /// invalid configuration and failed I/O.
-pub async fn connect_server(config: ServerConfig) -> Result<DatabaseConnection, StoreError> {
+pub(crate) async fn open_server(config: ServerConfig) -> Result<DatabaseConnection, StoreError> {
     let mut options = pool_options(&config.url()?);
     let ServerConfig {
         password, ca_pem, ..

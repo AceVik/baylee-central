@@ -9,15 +9,15 @@
 //! them its count and SHA-256. One transaction: a line out of the rules, a
 //! count or digest that is not the lines', anything after the last line or a
 //! copy cut short stores nothing. Nothing is printed but counts and refusals
-//! naming report ids.
-use super::production::Database;
+//! naming report ids. The service copied from is live's, so the document has no
+//! `deployment` and no other database is opened.
+use super::{opening::open, production::Database};
+use central_api::Deployment;
 use central_api::reports::{
     Build, Channel, Crash, GatewaySays, MAX_CLIENT_GZIP, MAX_CLIENT_RECORD_GZIP, MAX_RECORD_GZIP,
     Priority, RecordOrigin, ReportKind, ReportStatus,
 };
-use central_postgres::{
-    ImportedHistory, ImportedNote, ImportedReport, ReportImport, connect_server,
-};
+use central_postgres::{ImportedHistory, ImportedNote, ImportedReport, ReportImport};
 use serde::Deserialize;
 use std::{io::BufRead, process::ExitCode};
 use zeroize::{Zeroize, ZeroizeOnDrop};
@@ -33,7 +33,7 @@ const MAX_REPORTS: u64 = 100_000;
 
 #[derive(Deserialize, Zeroize, ZeroizeOnDrop)]
 #[serde(deny_unknown_fields)]
-struct Operator {
+pub(super) struct Operator {
     database: Database,
 }
 
@@ -237,7 +237,7 @@ async fn import(input: &mut impl BufRead) -> Result<(u64, u64), String> {
         .server()
         .map_err(|()| "the database settings are invalid".to_owned())?;
     drop(operator);
-    let db = connect_server(database)
+    let db = open(database, Deployment::Live)
         .await
         .map_err(|_| "the database is unavailable".to_owned())?;
     let copied = match ReportImport::begin(&db, author).await {
