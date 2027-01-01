@@ -1,5 +1,5 @@
-<!-- version: 2026-12-31 -->
-<!-- updated: 2026-12-31 -->
+<!-- version: 2027-01-01 -->
+<!-- updated: 2027-01-01 -->
 
 # Datenschutzerklärung von Baylee Central
 
@@ -17,21 +17,22 @@ Datenschutzbeauftragten gibt es nicht, weil keine Pflicht dazu besteht.
 ## 2. Unsere Grundsätze
 
 - **So wenig wie möglich.** Ein Konto braucht nur einen Benutzernamen und ein
-  Passwort. Alles Weitere ist freiwillig.
+  Passwort. Weitere Angaben musst du bei der Registrierung nicht machen.
 - **Wir kennen dein Passwort nicht.** Die Anmeldung arbeitet mit OPAQUE: Dein
   Passwort verlässt dein Gerät nie; wir speichern nur einen Datensatz, aus
   dem es sich nicht ablesen lässt.
-- **Deine privaten Daten sind für uns unlesbar.** Einstellungen,
+- **Deine verschlüsselte Ablage ist für uns unlesbar.** Einstellungen,
   Deck-Sicherungen und Chat-Verlauf werden auf deinem Gerät verschlüsselt,
   bevor sie uns erreichen. Das gilt für diese Ablage bei Baylee Central.
   Partien, die du auf einem Gateway spielst, sind nicht so verschlüsselt:
   Das Gateway führt und zeichnet sie nach seinen eigenen Bedingungen auf
   (Abschnitt 3 am Ende).
-- **Kein Tracking, keine Werbung, kein Verkauf.** Wir setzen keine
+- **Kein Tracking über andere Websites hinweg, keine Werbung, kein Verkauf.** Wir setzen keine
   Analyse- oder Werbewerkzeuge Dritter ein, verfolgen dich nicht über andere
   Seiten und geben Daten nicht zu Werbezwecken weiter. Wie viele Menschen
   sich registrieren, anmelden und spielen und aus welchen Ländern sie kommen,
-  zählen wir selbst und nur als Summen (Abschnitt 3).
+  zählen wir selbst. Welche Angaben wir außerdem zu deinem Konto speichern,
+  steht in Abschnitt 3.
 - **Nachprüfbar.** Der Quellcode von Baylee Central ist öffentlich lesbar, damit
   jeder prüfen kann, dass diese Erklärung stimmt.
 
@@ -41,8 +42,14 @@ Datenschutzbeauftragten gibt es nicht, weil keine Pflicht dazu besteht.
 - **Freiwillige persönliche Angaben im Profil (Vorname, Nachname, Geburtsdatum)** – nur für dich selbst in deinen Profileinstellungen gespeichert und einsehbar (niemals öffentlich, nie für andere Spieler oder Gateways sichtbar). Wir prüfen beim Geburtsdatum lediglich das Mindestalter von 13 Jahren. Die Angaben werden mit deinem Export bereitgestellt und mit deinem Konto gelöscht. *Art. 6 Abs. 1 lit. b DSGVO*
 - **Rollen (Administrator)** – Verwaltung von Baylee Central. *Art. 6 Abs. 1 lit. b DSGVO*
 - **Letzte Anmeldung.** Wir speichern den Zeitpunkt deiner letzten Anmeldung mit Passwort oder Gerät, ohne deine IP-Adresse. So können wir Konten verwalten und Missbrauch erkennen. *Art. 6 Abs. 1 lit. f DSGVO (unser Interesse an einem sicheren Betrieb)*
-- **Zählungen der Aktivität.** Einmal am Tag zählen wir anhand der letzten Anmeldung, wie viele Menschen sich in den vergangenen 24 Stunden und in den vergangenen 7 Tagen angemeldet haben. Anmeldungen mit Passwort und mit einem Gerät zählen gleichermaßen. Für jede der letzten 26 Wochen zählen wir außerdem, wie viele Menschen sich damals registriert und in den einzelnen Wochen seitdem angemeldet haben. KI-Spieler zählen nicht mit. Wir speichern nur die Summen, ohne Konto, Namen oder Kennung. *Art. 6 Abs. 1 lit. f DSGVO (unser Interesse daran, zu wissen, wie Baylee genutzt wird)*
-- **Länderzählungen** – registrierst du dich oder meldest du dich mit deinem Passwort an, schlägt Baylee Central auf unserem eigenen Server in der Datenbank „IP to Country Lite“ von DB-IP (db-ip.com) nach, zu welchem Land die IP-Adresse der Anfrage gehört, und zählt für den laufenden Monat, dieses Land und diesen Vorgang eins weiter. Gespeichert wird nur diese Zahl: nicht die Adresse, nicht dein Konto, nicht der Tag. Niemand außerhalb unseres Servers wird dafür gefragt, und nichts davon wird protokolliert. Unsere Administratoren sehen eine Zahl unter fünf nur als „weniger als 5“ – sehen, wo Baylee genutzt wird. *Art. 6 Abs. 1 lit. f DSGVO (unser Interesse daran, zu wissen, wo Baylee genutzt wird)*
+- **Zählungen der Aktivität.** Einmal am Tag zählen wir anhand der letzten Anmeldung, wie viele Menschen sich in den vergangenen 24 Stunden und in den vergangenen 7 Tagen angemeldet haben. Anmeldungen mit Passwort und mit einem Gerät zählen gleichermaßen. Für jede der letzten 26 Wochen zählen wir außerdem, wie viele Menschen sich damals registriert und in den einzelnen Wochen seitdem angemeldet haben. KI-Spieler zählen nicht mit. Für diese Zählungen speichern wir nur die Summen, ohne Konto, Namen oder Kennung. *Art. 6 Abs. 1 lit. f DSGVO (unser Interesse daran, zu wissen, wie Baylee genutzt wird)*
+- **Länderzählungen** – registrierst du dich oder meldest du dich mit deinem Passwort an, schlägt Baylee Central auf unserem eigenen Server in der Datenbank „IP to Country Lite“ von DB-IP (db-ip.com) nach, zu welchem Land die IP-Adresse der Anfrage gehört, und zählt für den laufenden Monat, dieses Land und diesen Vorgang eins weiter. Für die Länderzählung speichern wir nur diese Zahl, ohne IP-Adresse, Konto oder Tag. Niemand außerhalb unseres Servers wird dafür gefragt, und nichts davon wird protokolliert. Getrennt davon speichern wir das Land auch zu deinem Konto. Unsere Administratoren sehen eine Zahl unter fünf nur als „weniger als 5“ – sehen, wo Baylee genutzt wird. *Art. 6 Abs. 1 lit. f DSGVO (unser Interesse daran, zu wissen, wo Baylee genutzt wird)*
+- **Was wir über dein Konto festhalten**
+  Beim Anlegen deines Kontos speichern wir das Land, deine Sprache und ob du über die Website, im Browser oder im Spiel gekommen bist. Kamst du über einen Link, merken wir uns den Namen der Website und gegebenenfalls das Kampagnenwort aus dem Link. Beim Anmelden halten wir das Land fest. Das installierte Spiel meldet dazu Betriebssystem, Geräteart, Version und eingestellte Sprache; davon bleibt jeweils nur der letzte Stand. Außerdem speichern wir die Tage, an denen du aktiv warst. Deine IP-Adresse speichern wir dafür nicht, und wir setzen dafür keinen Cookie. So sehen wir, wie Menschen zu Baylee finden und ob sie bleiben; dafür zählen wir auch dein erstes Ranked-Spiel mit (berechtigtes Interesse, Art. 6 Abs. 1 Buchst. f DSGVO).
+
+  Freiwillig kannst du uns dein Geburtsdatum nennen und wie du auf Baylee gekommen bist (Einwilligung, Art. 6 Abs. 1 Buchst. a DSGVO). Beides änderst oder löschst du unter „Über dich“. Es ist getrennt vom Geburtstag in deinem Profil, den nur du siehst. Baylee ist ab 13 Jahren. Ergibt dein Datum ein jüngeres Alter, speichern wir es nicht und legen kein neues Konto an.
+
+  Diese Angaben sehen nur du und die Administratoren von Central: das Freiwillige unter „Über dich“, alles Übrige im Download deiner Daten. Administratoren sehen außerdem Anmeldenamen, Geräte und Zeiten deiner Anmeldungen, angenommene Bedingungen und den Grund einer Sperre. Die Aktivitätstage löschen wir nach 400 Tagen, alles andere spätestens mit deinem Konto.
 - **OPAQUE-Anmeldedatensatz, verschlüsselter Schlüsselcontainer, Stand der Zugangsdaten** – Anmeldung, Schutz deiner verschlüsselten Daten. *Art. 6 Abs. 1 lit. b DSGVO*
 - **Fingerabdruck eines Rücksetzcodes, wenn ein Administrator dir einen erstellt hat oder einer an deine E-Mail-Adresse geschickt wurde** (wir speichern nur seinen SHA-256-Hash, nie den Code) – damit du ein neues Passwort setzen kannst, wenn du deines vergessen hast. *Art. 6 Abs. 1 lit. b DSGVO*
 - **E-Mail-Adresse (freiwillig)**, die Sprache ihrer E-Mails und wann du sie bestätigt hast; eine angegebene Adresse, die auf ihren Code wartet, mit dem Hash des Codes; die Zeitpunkte, zu denen dir in den letzten 24 Stunden Rücksetzcodes geschickt wurden – die Adresse bestätigen, einen Rücksetzcode schicken, wenn du oder jemand, der deinen Anmeldenamen kennt, einen anfordert (höchstens drei am Tag), der alten Adresse Bescheid sagen, wenn sie ersetzt oder entfernt wird, der bestätigten Adresse Bescheid sagen, wenn mit einem Rücksetzcode ein neues Passwort gesetzt, dein Passwort geändert oder von einem Administrator ein Rücksetzcode für deinen Account ausgestellt wurde. Wenn du ein Gerät zur Anmeldung hinzufügst, schickt Central eine E-Mail an deine bestätigte Adresse. *Art. 6 Abs. 1 lit. b DSGVO*
@@ -236,8 +243,9 @@ Zustellung verhindern.
   Auch die Kennungen, unter denen die Gateways dich in der Partie kennen,
   bleiben ihnen verborgen. Bei beendeten Partien sehen sie außerdem das Format,
   das Ergebnis, die Änderung der Elo-Zahl, das Spielende, die ungefähre Dauer,
-  das Gateway und bei einem KI-Gegner sein Abzeichen. Die Statistiken der
-  Verwaltung bestehen nur aus Summen (Abschnitt 3).
+  das Gateway und bei einem KI-Gegner sein Abzeichen. Neben den Summen der
+  Aktivitäts- und Länderzählungen sehen sie die Angaben aus Abschnitt 3
+  unter „Was wir über dein Konto festhalten“.
 - **Gateways:** Meldest du dich an einem Gateway an, erhält es deine Konto-ID,
   deinen Anzeigenamen und Tag sowie die Bestätigung, dass du angemeldet bist,
   nicht aber dein Passwort oder deine verschlüsselten Daten. Die Gateways,
@@ -351,7 +359,7 @@ entscheidest du.
 
 ## 7. Wie lange wir Daten speichern
 
-- Kontodaten speichern wir, bis du dein Konto löschst. Danach entfernen wir
+- Kontodaten speichern wir längstens, bis du dein Konto löschst. Danach entfernen wir
   sie aus dem laufenden System sofort und aus Sicherungen spätestens nach
   12 Monaten, wenn die Sicherungen turnusmäßig überschrieben werden. Ein
   Gateway, das du eingetragen hast, wird mit deinem Konto gelöscht; Spieler
@@ -369,6 +377,8 @@ entscheidest du.
   änderst oder dein Konto löschst.
 - Den Zeitpunkt deiner letzten Anmeldung speichern wir für die Dauer deines
   Kontos.
+- Die Aktivitätstage löschen wir nach 400 Tagen. Löschst du dein Konto
+  früher, löschen wir sie mit dem Konto.
 - Wir bewahren das Protokoll der Verwaltung drei Jahre auf. Die Kennung des
   handelnden Administrators bleibt so lange erhalten, auch wenn er sein Konto
   löscht. Danach löschen wir den Eintrag automatisch.
@@ -440,9 +450,9 @@ entscheidest du.
 
 Du hast das Recht auf Auskunft (Art. 15), Berichtigung (Art. 16), Löschung
 (Art. 17), Einschränkung (Art. 18) und Datenübertragbarkeit (Art. 20 DSGVO).
-Eine Einwilligung (Absturzberichte, Benachrichtigungen) kannst du jederzeit
-für die Zukunft widerrufen; was bis dahin geschah, bleibt rechtmäßig
-(Art. 7 Abs. 3 DSGVO). Bist du jünger als 16, gilt eine Einwilligung nur mit
+Eine Einwilligung (Angaben unter „Über dich“, Absturzberichte,
+Benachrichtigungen) kannst du jederzeit für die Zukunft widerrufen.
+Was bis dahin geschah, bleibt rechtmäßig (Art. 7 Abs. 3 DSGVO). Bist du jünger als 16, gilt eine Einwilligung nur mit
 Zustimmung deiner Eltern oder anderer Sorgeberechtigter (Art. 8 DSGVO). Viele deiner Rechte kannst du selbst ausüben: Konto
 löschen, Daten exportieren und Angaben ändern geht in den Einstellungen; das
 Löschen fragt dein Passwort erneut ab, und ein gelöschtes Konto lässt sich
@@ -455,12 +465,12 @@ der deines Wohnorts oder der für uns zuständigen.
 ## 8a. Dein Widerspruchsrecht
 
 Soweit wir Daten auf Grundlage von Art. 6 Abs. 1 lit. f DSGVO verarbeiten
-(Zeitpunkt der letzten Anmeldung, Zählungen der Aktivität und der Länder,
-Fehlerberichte, Kontaktformular, anonyme
-Nutzungszählung, Meldungen und Moderation, Protokoll der Administration,
-Spendensummen, technische Zugriffsdaten), kannst du dem jederzeit aus
-Gründen widersprechen, die sich aus deiner besonderen Situation ergeben
-(Art. 21 DSGVO). Wir verarbeiten die Daten dann nicht weiter, es sei denn, wir
+(Zeitpunkt der letzten Anmeldung, Auswertung, wie Menschen zu Baylee finden
+und ob sie bleiben, Zählungen der Aktivität und der Länder, Fehlerberichte,
+Kontaktformular, anonyme Nutzungszählung, Meldungen und Moderation,
+Protokoll der Administration, Spendensummen, technische Zugriffsdaten),
+kannst du dem jederzeit aus Gründen widersprechen, die sich aus deiner
+besonderen Situation ergeben (Art. 21 DSGVO). Wir verarbeiten die Daten dann nicht weiter, es sei denn, wir
 können zwingende schutzwürdige Gründe nachweisen, die deine Interessen
 überwiegen, oder die Verarbeitung dient der Geltendmachung, Ausübung oder
 Verteidigung von Rechtsansprüchen. Eine formlose Nachricht an die
@@ -468,8 +478,8 @@ Kontaktdaten im Impressum genügt.
 
 ## 9. Pflicht zur Bereitstellung, automatisierte Entscheidungen
 
-Ohne Benutzername und Passwort kann kein Konto entstehen; alle anderen
-Angaben sind freiwillig. Offline spielst du ganz ohne Konto. Eine
+Ohne Benutzername und Passwort kann kein Konto entstehen. Weitere Angaben
+musst du bei der Registrierung nicht machen. Offline spielst du ganz ohne Konto. Eine
 automatisierte Entscheidungsfindung oder Profilbildung im Sinne von Art. 22
 DSGVO findet nicht statt. Deine Elo-Zahl, Liga und Division und die Wahl
 deiner Gegner in Ranglistenpartien berechnet ein Programm aus deinen

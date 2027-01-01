@@ -1,5 +1,5 @@
-<!-- version: 2026-12-31 -->
-<!-- updated: 2026-12-31 -->
+<!-- version: 2027-01-01 -->
+<!-- updated: 2027-01-01 -->
 
 # Baylee Central privacy policy
 
@@ -19,19 +19,19 @@ data protection officer, as none is required.
 ## 2. Our principles
 
 - **As little as possible.** An account needs only a username and a password.
-  Everything else is optional.
+  You don’t have to provide any other details when you register.
 - **We do not know your password.** Sign-in uses OPAQUE: your password never
   leaves your device; we store only a record it cannot be read from.
-- **Your private data is unreadable to us.** Settings, deck backups and chat
+- **We can’t read your encrypted files.** Settings, deck backups and chat
   history are encrypted on your device before they reach us. That holds for
   this storage at Baylee Central. Games you play on a gateway are not
   encrypted like this: the gateway runs and records them under its own terms
   (end of section 3).
-- **No tracking, no ads, no sale.** We use no analytics or advertising tools
+- **No cross-site tracking, no ads, no sale.** We use no analytics or advertising tools
   of third parties, do not follow you across other sites and pass no data on
-  for advertising. How many people register, sign in and play, and which
-  countries they come from, we count ourselves and as totals only
-  (section 3).
+  for advertising. We count how many people register, sign in and play
+  and which countries they come from. Section 3 explains
+  what we also store with your account.
 - **Verifiable.** The source code of Baylee Central is publicly readable, so
   anyone can check that this policy is true.
 
@@ -41,8 +41,14 @@ data protection officer, as none is required.
 - **Optional personal profile details (first name, last name, date of birth)** – stored exclusively for you in your private profile settings and never shown publicly or to other players or gateways. Date of birth is validated for the minimum age of 13. These fields are included in your data export and deleted when your account is deleted. *Art. 6(1)(b) GDPR*
 - **Roles (administrator)** – administering Baylee Central. *Art. 6(1)(b) GDPR*
 - **Last sign-in.** We store the time you last signed in with your password or a device, without your IP address. This helps us manage accounts and detect misuse. *Art. 6(1)(f) GDPR (our interest in secure operation)*
-- **Activity counts.** Once a day we use the last sign-in time to count how many people signed in over the past 24 hours and the past 7 days. Sign-ins with a password and with a device count equally. For each of the past 26 weeks, we also count how many people registered that week and signed in during each week since. AI players are excluded. We store only totals, without accounts, names or identifiers. *Art. 6(1)(f) GDPR (our interest in knowing how Baylee is used)*
-- **Country counts** – when you register or sign in with your password, Baylee Central looks up, on our own server in DB-IP's "IP to Country Lite" database (db-ip.com), which country the IP address of the request belongs to, and adds one to the count of the current month, that country and that event. Only this number is stored: not the address, not your account, not the day. Nobody outside our server is asked, and none of it is logged. Our administrators see a number below five only as "fewer than 5" – seeing where Baylee is used. *Art. 6(1)(f) GDPR (our interest in knowing where Baylee is used)*
+- **Activity counts.** Once a day we use the last sign-in time to count how many people signed in over the past 24 hours and the past 7 days. Sign-ins with a password and with a device count equally. For each of the past 26 weeks, we also count how many people registered that week and signed in during each week since. AI players are excluded. For these counts we store only totals, without accounts, names or identifiers. *Art. 6(1)(f) GDPR (our interest in knowing how Baylee is used)*
+- **Country counts** – when you register or sign in with your password, Baylee Central looks up, on our own server in DB-IP's "IP to Country Lite" database (db-ip.com), which country the IP address of the request belongs to, and adds one to the count of the current month, that country and that event. For this count we keep only the total. It contains no IP address, account details or day of the month. Nobody outside our server is asked, and none of it is logged. We also store the country separately with your account. Our administrators see a number below five only as "fewer than 5" – seeing where Baylee is used. *Art. 6(1)(f) GDPR (our interest in knowing where Baylee is used)*
+- **What we record about your account**
+  When you create your account, we save your country, your language and whether you came via the website, the browser game or the installed game. If you followed a link, we save the name of the referring website and any campaign keyword in the link. When you sign in, we record your country. The installed game also reports your operating system, device type, game version and language setting. We keep only the latest value for each. We also save the days you were active. We don’t store your IP address or set a cookie for this. This helps us understand how people find Baylee and whether they stay. We also count your first ranked game for this purpose (legitimate interest, Art. 6(1)(f) GDPR).
+
+  You can choose to tell us your date of birth and how you heard about Baylee (consent, Art. 6(1)(a) GDPR). You can change or delete either answer under “About you”. These answers are separate from the birthday in your profile, which only you can see. You must be at least 13 to use Baylee. If the date you enter shows you’re younger, we don’t save it or create a new account.
+
+  Only you and Central’s administrators can see these details. You can find your optional answers under “About you” and everything else in your data download. Administrators can also see your sign-in name, your devices and sign-in times, the terms you accepted and the reason for any suspension. We delete your activity dates after 400 days. We delete the remaining details when you delete your account or sooner.
 - **OPAQUE sign-in record, encrypted key container, credential state** – sign-in, protecting your encrypted data. *Art. 6(1)(b) GDPR*
 - **A reset code's fingerprint, if an administrator made one for you or one was sent to your e-mail address** (we keep only its SHA-256 digest, never the code) – letting you set a new password when you have forgotten yours. *Art. 6(1)(b) GDPR*
 - **E-mail address (optional)**, the language its mails are written in and when you confirmed it; an address you named that waits for its code, with the code's digest; the times reset codes were mailed to you in the last 24 hours – confirming the address, sending a reset code when you or anyone who knows your sign-in name asks for one (three a day at most), telling the old address when it is replaced or removed, telling the confirmed address when a reset code set a new password, when your password was changed or when an administrator made a reset code for your account. When you add a device for signing in, Central sends an e-mail to your confirmed address. *Art. 6(1)(b) GDPR*
@@ -220,8 +226,9 @@ only after you choose to enable notifications; OS/browser settings can block del
   which the gateways know you in the game also stay hidden from them. For
   finished games they also see the format, the result, the change in Elo
   rating, when the game ended, its approximate duration, the gateway and, for
-  an AI opponent, its badge. The administration's statistics consist of totals
-  only (section 3).
+  an AI opponent, its badge. Along with the activity and country totals,
+  they see the details listed under “What we record about your account”
+  in section 3.
 - **Gateways:** when you sign in to a gateway, it receives your account ID,
   your display name and tag, and the confirmation that you are signed in, but
   not your password or your encrypted data. The gateways that host a ranked
@@ -321,7 +328,7 @@ ranked game to them is your decision.
 
 ## 7. How long we keep data
 
-- Account data is kept until you delete your account. We then remove it from
+- We keep account data only as long as your account exists. We then remove it from
   the running system at once and from backups within 12 months at the latest,
   when the backups are overwritten in rotation. A gateway you registered is
   deleted with your account; players can then no longer sign in to it through
@@ -337,6 +344,8 @@ ranked game to them is your decision.
   friends see you (online, away, offline) is kept until you change it or
   delete your account.
 - The time of your last sign-in is kept while your account exists.
+- We delete your activity dates after 400 days or when you delete your
+  account, whichever comes first.
 - We keep the administration log for three years. The acting administrator's ID
   stays for that period even if they delete their account. We then delete the
   entry automatically.
@@ -402,8 +411,9 @@ ranked game to them is your decision.
 
 You have the right of access (Art. 15), rectification (Art. 16), erasure
 (Art. 17), restriction (Art. 18) and data portability (Art. 20 GDPR). You can
-withdraw a consent (crash reports, notifications) at any time for the
-future; what happened until then remains lawful (Art. 7(3) GDPR). If you are
+withdraw your consent (answers under “About you”, crash reports,
+notifications) at any time. This does not affect the lawfulness of earlier
+processing (Art. 7(3) GDPR). If you are
 under 16, a consent counts only with the agreement of your parents or other
 guardians (Art. 8 GDPR). You can
 exercise many of your rights yourself: deleting your account, exporting your
@@ -417,7 +427,8 @@ example the one where you live or the one responsible for us.
 ## 8a. Your right to object
 
 Where we process data on the basis of Art. 6(1)(f) GDPR (the time of your last
-sign-in, the activity and country counts, bug reports, the contact form, the anonymous usage count, reports
+sign-in, analysis of how people find Baylee and whether they stay, the activity and country
+counts, bug reports, the contact form, the anonymous usage count, reports
 and moderation, the record of administration, donation totals, technical
 access data), you may object at any time on grounds relating to your
 particular situation (Art. 21 GDPR). We then stop, unless we can show
@@ -427,8 +438,8 @@ message to the contact details in the legal notice is enough.
 
 ## 9. Required data, automated decisions
 
-Without a username and password no account can exist; everything else is
-optional. Offline you play without any account. There is no automated
+An account requires a username and password. You don’t have to provide
+any other details when you register. Offline you play without any account. There is no automated
 decision-making or profiling within the meaning of Art. 22 GDPR. A program
 computes your Elo rating, league and division and the choice of your
 opponents in ranked play from your results; it rates only how you do in the

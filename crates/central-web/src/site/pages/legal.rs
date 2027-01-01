@@ -104,7 +104,7 @@ type Section = (
 );
 
 /// The privacy notice's contents, in the order its parts stand.
-const PRIVACY_PARTS: [Part; 29] = [
+const PRIVACY_PARTS: [Part; 30] = [
     ("controller", words::privacy_controller_title),
     ("short", words::privacy_short_title),
     ("hosting", words::privacy_hosting_title),
@@ -114,6 +114,7 @@ const PRIVACY_PARTS: [Part; 29] = [
     ("links", words::privacy_links_title),
     ("directory", words::privacy_directory_title),
     ("account", words::privacy_account_title),
+    ("about", words::privacy_about_title),
     ("challenges", words::privacy_challenges_title),
     ("tower", words::tower_title),
     ("ranked", words::privacy_ranked_title),
@@ -172,6 +173,17 @@ fn section(id: &'static str, title: &'static str, body: AnyView) -> impl IntoVie
         <section class="legal-part" aria-labelledby=id>
             <h2 id=id>{title}</h2>
             <p>{body}</p>
+        </section>
+    }
+}
+
+fn privacy_about(lang: Lang) -> impl IntoView {
+    view! {
+        <section class="legal-part" aria-labelledby="about">
+            <h2 id="about">{words::privacy_about_title(lang)}</h2>
+            <p>{words::privacy_about(lang)}</p>
+            <p>{words::privacy_about_answers(lang)}</p>
+            <p>{words::privacy_about_access(lang)}</p>
         </section>
     }
 }
@@ -235,6 +247,7 @@ pub fn privacy(cx: &Context<'_>) -> Built {
                 <p>{words::privacy_account(lang)}</p>
                 <p>{words::privacy_device_sign_in(lang)}</p>
             </section>
+            {privacy_about(lang)}
             {section("challenges", words::privacy_challenges_title(lang), words::privacy_challenges(lang).into_any())}
             {section("tower", words::tower_title(lang), words::tower_privacy(lang).into_any())}
             <section class="legal-part" aria-labelledby="ranked">

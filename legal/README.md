@@ -1,7 +1,16 @@
 # Legal texts of Baylee Central
 
-**Published versions** are 2026-12-10 for the terms and 2026-12-31 for the
+**Published versions** are 2026-12-10 for the terms and 2027-01-01 for the
 privacy notice.
+
+**Privacy notice of 1 January 2027.** The owner approved the German wording
+of “Was wir über dein Konto festhalten” in § 3 on 1 January 2027. It covers
+the [account details](../docs/accounts/about-you.md), voluntary answers,
+administrator access and deletion. The notice distinguishes these details
+from the activity and country totals. In all eleven languages the website
+shows the three paragraphs after the account section. The
+[service switch](../docs/operations.md#about-you) stays off by default.
+The terms are unchanged. Nobody needs to accept them again.
 
 **Version 2026-12-31 of the privacy policy: what release 0.6.0 adds (approved
 by the owner on 31 December 2026).** The owner approved the German wording,
