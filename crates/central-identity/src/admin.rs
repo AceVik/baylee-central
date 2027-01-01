@@ -41,6 +41,15 @@ impl IdentityService {
             return Err(Error::Rejected);
         };
         let answer = match request {
+            AdminRequest::ChatMedia {} => AdminAnswer::ChatMedia {
+                totals: self.media_totals(cookie.into()).await?,
+            },
+            AdminRequest::MediaReport { report } => self.store.media_review(cookie, report).await?,
+            AdminRequest::WithdrawMedia { report } => {
+                let id = self.store.media_withdraw(cookie, report).await?;
+                self.unlink(vec![id]).await?;
+                return Ok(Response::Done);
+            }
             AdminRequest::Telegram { settings } => AdminAnswer::Telegram {
                 state: self.store.telegram_settings(cookie, settings).await?,
             },

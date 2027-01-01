@@ -6,6 +6,10 @@
 
 **In short.** Central checks the sender and recipients. The devices encrypt and read the message.
 
+[Private chat files](chat-media.md) travel separately. A device puts the
+reference, access secret and decryption key inside the encrypted body.
+The delivery format and the size of that body stay the same.
+
 ## Who can use chat
 
 `central-api::{social,chat,groups}` defines one account-owned protocol for the

@@ -73,6 +73,9 @@ async fn levels(db: &impl ConnectionTrait, gateway: [u8; 16]) -> Result<(u64, u6
                 "SELECT COALESCE(sum(w.bytes) FILTER (WHERE w.gateway_id = $1), 0)::bigint AS theirs,
                         COALESCE(sum(w.bytes), 0)::bigint AS everyone
                  FROM (SELECT r.gateway_id, {REPORT_BYTES}::bigint
+                           + CASE WHEN m.evidence IS NOT NULL THEN octet_length(m.evidence)
+                                  WHEN m.submitter IS NOT NULL AND r.created_at > clock_timestamp()-interval '1 hour'
+                                  THEN greatest(m.bytes,327680) ELSE 0 END
                            + CASE WHEN COALESCE(p.client, false) OR r.created_at
                                  > pg_catalog.clock_timestamp() - interval '{PART_SECONDS} seconds'
                              THEN COALESCE(r.client_bytes, 0) ELSE 0 END
@@ -80,6 +83,7 @@ async fn levels(db: &impl ConnectionTrait, gateway: [u8; 16]) -> Result<(u64, u6
                                  > pg_catalog.clock_timestamp() - interval '{PART_SECONDS} seconds'
                              THEN COALESCE(r.record_bytes, 0) ELSE 0 END AS bytes
                        FROM central_identity.reports r
+                       LEFT JOIN central_identity.media_reports m ON m.report_id=r.id
                        LEFT JOIN (SELECT s.report_id, bool_or(s.part = 'client') AS client,
                                          bool_or(s.part = 'record') AS record
                                   FROM central_identity.report_parts s GROUP BY s.report_id) p
@@ -110,6 +114,28 @@ pub(super) async fn admit(
     filer: &Filer,
     report: &ReportIntake,
 ) -> Result<(), Error> {
+    let new = REPORT_BYTES
+        + report
+            .client
+            .as_ref()
+            .map_or(0, |part| u64::from(part.bytes))
+        + report
+            .record
+            .as_ref()
+            .map_or(0, |part| u64::from(part.bytes));
+    let bound = match filer.kind {
+        FilerKind::Official => OFFICIAL_STORED,
+        FilerKind::Gateway | FilerKind::Token => GATEWAY_STORED,
+    };
+    reserve(db, filer.id, new, bound).await
+}
+
+pub(in crate::accounts) async fn reserve(
+    db: &impl ConnectionTrait,
+    source: [u8; 16],
+    new: u64,
+    bound: u64,
+) -> Result<(), Error> {
     let alone = db
         .query_one_raw(statement(
             &format!(
@@ -126,20 +152,7 @@ pub(super) async fn admit(
     if !alone {
         return Err(Error::Busy);
     }
-    let (theirs, everyone) = levels(db, filer.id).await?;
-    let new = REPORT_BYTES
-        + report
-            .client
-            .as_ref()
-            .map_or(0, |part| u64::from(part.bytes))
-        + report
-            .record
-            .as_ref()
-            .map_or(0, |part| u64::from(part.bytes));
-    let bound = match filer.kind {
-        FilerKind::Official => OFFICIAL_STORED,
-        FilerKind::Gateway | FilerKind::Token => GATEWAY_STORED,
-    };
+    let (theirs, everyone) = levels(db, source).await?;
     if theirs.saturating_add(new) > bound || everyone.saturating_add(new) > ALL_STORED {
         return Err(Error::Busy);
     }

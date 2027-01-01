@@ -12,6 +12,7 @@ pub mod awards;
 pub mod book;
 pub mod challenges;
 pub mod chat;
+pub mod chat_media;
 pub mod device;
 pub mod email;
 mod endpoint;

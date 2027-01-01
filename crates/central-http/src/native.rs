@@ -79,6 +79,11 @@ pub(crate) fn router(
     };
     Router::new()
         .route("/v1/native", post(call))
+        .route(central_api::chat_media::UPLOAD, put(super::media::upload))
+        .route(
+            central_api::chat_media::DOWNLOAD,
+            post(super::media::download),
+        )
         // A signed-in client's own picture, its raw file as the body.
         .route(UPLOAD_PATH, put(super::pictures::upload))
         .merge(advent)

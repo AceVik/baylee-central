@@ -396,6 +396,7 @@ fn tells(request: &Request) -> Tells {
         | Request::PutDeckCovers { .. }
         | Request::SendRecoveryBackupMail { .. }
         | Request::TermsStatus
+        | Request::ChatMedia { .. }
         | Request::Social { .. }
         | Request::Notifications { .. }
         | Request::CreateObject

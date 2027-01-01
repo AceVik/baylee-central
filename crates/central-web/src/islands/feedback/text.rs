@@ -265,6 +265,7 @@ pub fn detail_text(
 #[must_use]
 pub fn action_text(lang: Lang, action: &str) -> Option<&'static str> {
     Some(match action {
+        "report.media_withdrawn" => words::media_removed(lang),
         "report.filed" => words::fb_h_filed(lang),
         "report.status" => words::fb_h_status(lang),
         "report.issue" => words::fb_h_issue(lang),

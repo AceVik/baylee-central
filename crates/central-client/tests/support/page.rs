@@ -406,6 +406,7 @@ fn over_the_listeners(scenarios: impl FnOnce(&Fixture<'_>)) {
         lose_delete_reply: AtomicBool::new(false),
     };
     let tested = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        super::media::disabled(&http);
         scenarios(&Fixture {
             http: &http,
             browser: &Browser {

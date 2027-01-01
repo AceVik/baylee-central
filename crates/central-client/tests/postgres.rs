@@ -48,7 +48,8 @@ fn real_native_login_restore_migration_and_adversarial_paths() {
     let keys = ServerKeys::generate();
     // The mailer's place: no mail leaves the process (`support/email.rs`).
     let mailer = Arc::new(support::email::Recorder::default());
-    let identity = serving(&store, &endpoint, &keys, &bridge, mailer.clone());
+    let folder = support::media::Folder::new();
+    let identity = serving(&store, &endpoint, &keys, &bridge, mailer.clone(), &folder);
     let (mcp, consent) = test_registration();
     let (stop_browser, browser_stopped) = oneshot::channel();
     // The country table both listeners look sign-ins up in (`support/countries.rs`).
@@ -117,6 +118,7 @@ fn real_native_login_restore_migration_and_adversarial_paths() {
         support::strangers::run(&service, &store, &keys, &bridge, &http, &browser, &runtime);
         support::mcp::check(&http);
         support::deployments::run(&store, &keys, &bridge, &runtime, &operator);
+        support::media::run(&http, &bridge, &folder, &runtime, &operator);
     }));
     // Cleanup runs even if an assertion panics; listeners and pools belong to this fixture only.
     let _ = stop.send(());
@@ -132,9 +134,14 @@ fn real_native_login_restore_migration_and_adversarial_paths() {
         store.close().await.unwrap();
         operator.close().await.unwrap();
     });
-    assert!(TcpStream::connect_timeout(&address, Duration::from_millis(200)).is_err());
-    assert!(TcpStream::connect_timeout(&browser_address, Duration::from_millis(200)).is_err());
+    check_closed([address, browser_address]);
     tested.unwrap_or_else(|panic| std::panic::resume_unwind(panic));
+}
+
+fn check_closed(addresses: [std::net::SocketAddr; 2]) {
+    for address in addresses {
+        assert!(TcpStream::connect_timeout(&address, Duration::from_millis(200)).is_err());
+    }
 }
 
 /// Signing in from Baylee's own page over the three listeners
@@ -161,6 +168,7 @@ fn serving(
     keys: &ServerKeys,
     bridge: &Token,
     mailer: Arc<support::email::Recorder>,
+    folder: &support::media::Folder,
 ) -> Arc<IdentityService> {
     let restored = ServerKeys::from_secret_bytes(&keys.to_secret_bytes()).unwrap();
     Arc::new(
@@ -184,6 +192,15 @@ fn serving(
         )))
         // many registrations: the proof of work's check, not its cost
         .with_about_you(true)
+        .with_chat_media(Some((
+            folder.0.clone(),
+            central_api::chat_media::Limits {
+                seconds: 2,
+                floor_bytes: 0,
+                ..Default::default()
+            },
+        )))
+        .unwrap()
         .with_registration_challenge(1, 64, std::time::Duration::ZERO)
         // Ko-fi's webhook with a synthetic token, recording; nothing is polled
         // here, so Liberapay and GitHub stay off (`support/donations.rs`)

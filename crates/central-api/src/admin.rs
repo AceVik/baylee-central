@@ -449,6 +449,18 @@ pub enum AdminRequest {
         /// One read or change.
         settings: telegram::Settings,
     },
+    /// Private file store totals.
+    ChatMedia {},
+    /// Whether a report has an opened copy.
+    MediaReport {
+        /// Report ID.
+        report: [u8; 16],
+    },
+    /// Withdraw the sealed original of a reported file.
+    WithdrawMedia {
+        /// Report ID.
+        report: [u8; 16],
+    },
 }
 
 /// Most AI players a listing shows.
@@ -594,6 +606,7 @@ impl AdminRequest {
             | Self::SetRegistration { .. }
             | Self::CreateAiPlayer { .. }
             | Self::SetAiPlayer { .. }
+            | Self::WithdrawMedia { .. }
             | Self::RemoveAiPlayer { .. }
             | Self::SetAiEnabled { .. }
             | Self::SetAiSettings { .. }
@@ -615,6 +628,8 @@ impl AdminRequest {
             | Self::Report { .. }
             | Self::ReportNeighbours { .. }
             | Self::CrashGroups { .. }
+            | Self::ChatMedia {}
+            | Self::MediaReport { .. }
             | Self::ReportStats
             | Self::ReportAdmins
             | Self::ReportViews
@@ -1158,6 +1173,18 @@ pub enum AdminAnswer {
     Telegram {
         /// The calling administrator's settings.
         state: Option<telegram::State>,
+    },
+    /// Private file store counts.
+    ChatMedia {
+        /// Aggregates only.
+        totals: crate::chat_media::Totals,
+    },
+    /// What an administrator may do with a report.
+    MediaReport {
+        /// The opened file, if received.
+        evidence: Option<crate::chat_media::Kind>,
+        /// The original can still be withdrawn.
+        live: bool,
     },
 }
 

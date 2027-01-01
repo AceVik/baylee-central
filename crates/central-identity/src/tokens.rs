@@ -113,6 +113,7 @@ pub const fn credential_operation(request: &Request) -> bool {
         | Request::Assistant { .. }
         | Request::Ranked { .. }
         | Request::Notifications { .. }
+        | Request::ChatMedia { .. }
         | Request::Social { .. }
         | Request::SessionStatus
         | Request::RenewSession

@@ -19,6 +19,9 @@ SELECT w.gateway_id,
        sum(w.bytes)::bigint AS bytes,
        pg_catalog.pg_size_pretty(sum(w.bytes)) AS counted
 FROM (SELECT r.gateway_id, r.gateway_label, r.filed_by, 65536::bigint
+          + CASE WHEN m.evidence IS NOT NULL THEN octet_length(m.evidence)
+                 WHEN m.submitter IS NOT NULL AND r.created_at > clock_timestamp()-interval '1 hour'
+                 THEN greatest(m.bytes,327680) ELSE 0 END
           + CASE WHEN COALESCE(p.client, false)
                    OR r.created_at > pg_catalog.clock_timestamp() - interval '3600 seconds'
                  THEN COALESCE(r.client_bytes, 0) ELSE 0 END
@@ -26,6 +29,7 @@ FROM (SELECT r.gateway_id, r.gateway_label, r.filed_by, 65536::bigint
                    OR r.created_at > pg_catalog.clock_timestamp() - interval '3600 seconds'
                  THEN COALESCE(r.record_bytes, 0) ELSE 0 END AS bytes
       FROM central_identity.reports r
+      LEFT JOIN central_identity.media_reports m ON m.report_id=r.id
       LEFT JOIN (SELECT s.report_id, bool_or(s.part = 'client') AS client,
                         bool_or(s.part = 'record') AS record
                  FROM central_identity.report_parts s GROUP BY s.report_id) p

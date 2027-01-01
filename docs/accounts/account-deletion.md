@@ -12,6 +12,11 @@ keys. The account's badge count is available in `OwnAwards`. Credits and
 baseline have no export of their own ([owner, 18.12.2026](../play/bughunter.md#decisions)).
 The profile response exposes neither receipt keys nor submission times.
 
+[Private chat files](chat-media.md) have a separate owner list. Account
+deletion removes the file records and pending uploads and queues the
+sealed files for removal. A copy a recipient included in a report is
+kept and purged with that report.
+
 ## Export (Art. 15 and 20)
 
 Central cannot read the encrypted data, so an export has two halves:

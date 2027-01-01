@@ -300,9 +300,10 @@ three years at the latest"). The operator's daily sweep does the same.
 
 ### Triage privacy
 
-The reporter stays the gateway's pseudonym or the device's HMAC. Triage
-does not expose the account or the [badge metadata](#signed-in-bug-submissions). A
-reported chat message is not filed here: it is the gateway's moderation.
+The reporter is the gateway's pseudonym, the device's HMAC or a fresh
+reference for a [private chat report](#private-chat-reports). Triage
+does not expose the account or the [badge metadata](#signed-in-bug-submissions).
+Moderation of messages sent through a gateway stays with that gateway.
 The `client` object and the record are read only by an administrator or,
 since 25.11.2026, by the holder of a report token that may read
 ([below](report-tokens.md#report-tokens)), one report at a time, and never logged.
@@ -367,3 +368,29 @@ well-formed `human` proof that no longer identifies a live human seat
 leaves the report in place without a notice. The proof earns no credit,
 is never stored and appears in no read. Reports without either proof
 remain silent.
+
+## Private chat reports
+
+The [native file contract](../accounts/chat-media.md#reporting-a-delivery)
+has its own intake for a signed-in recipient. It uses the feedback desk's
+direct channel, the source Central, a fresh reporter reference per filing
+and the existing triage, trash and purge flow. All such reports share one
+source budget of 120 filings per rolling hour and 2 GiB within the
+combined 16 GiB. Reserve the declared copy size or the maximum 320 KiB
+PNG size, whichever is greater, until the part arrives or the hour ends.
+The report alone costs 64 KiB. Count the stored copy at its actual size.
+
+On the website, open the report and choose to show the picture or save
+the recording or video. Only the website administrator's session can
+read the copy. The binary POST uses the same checks as other report parts
+with the part name `evidence`. Pictures pass through the profile picture
+worker and count towards its conversion budget. Its centred 256-pixel
+square can leave out the edges. Voice and
+video are untrusted binary attachments. The reporter supplied this copy.
+Check the circumstances before deciding on the original. Confirming
+withdrawal requires a recent password sign-in and records the action.
+
+The report and its copy are database data. Purge removes both. The
+ordinary retention sweep removes them after 90 days done, 30 days in
+the trash or 1,095 days from filing, whichever comes first. Withdrawing
+or expiring the original leaves a filed copy under that rule.

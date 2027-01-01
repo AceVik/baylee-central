@@ -18,6 +18,7 @@ mod assistant;
 mod bars;
 mod management;
 pub mod mcp_oauth;
+pub mod media;
 pub use ai_runner::RunnerSession;
 pub use assistant::{KeyWrite, SealedKey, StoredAssistant};
 mod bughunter;

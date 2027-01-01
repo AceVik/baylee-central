@@ -573,3 +573,15 @@ Apply the grants from `ops/grants.sql` before restarting. Keep the migration
 on a binary rollback. Earlier binaries cannot enforce account suspensions.
 Quiesce sign-ins before rollback and keep them closed if any suspension is
 in force until the service enforcing it is running again.
+
+## Private chat files (migration 000093)
+
+`m20270101_000093_chat_media` creates the file, admission, aggregate,
+unlink and report tables and a single source for the report budget.
+Apply `ops/grants.sql` before restarting. The runtime can read the
+source, publish and delete files, and acknowledge unlink work. Only the
+deletion trigger queues that work. It uses a fixed search path and has
+no public execution grant. Account deletion cascades to files and starts.
+Report deletion cascades to evidence. Keep the migration on rollback
+and follow [the shutdown procedure](../operations.md#private-chat-files)
+before retiring the service that reconciles the directory.

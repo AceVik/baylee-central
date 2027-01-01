@@ -299,6 +299,8 @@ pub enum Ask {
     Service {},
     /// Legacy transfer progress where a store is configured.
     LegacyAccounts {},
+    /// Live totals and counts by day and kind.
+    ChatMedia {},
 }
 
 /// What an administrator may change from the game client.
@@ -830,6 +832,7 @@ impl Ask {
             | Self::AssistantSettings {}
             | Self::Telegram {}
             | Self::ReportDetails { .. }
+            | Self::ChatMedia {}
             | Self::ReportStats {}
             | Self::ReportAdmins {}
             | Self::ReportViews {}
@@ -1182,6 +1185,11 @@ pub enum Answer {
         deadline: Option<i64>,
         /// The remaining transfers.
         accounts: Vec<crate::legacy::LegacyAccount>,
+    },
+    /// Private file store counts.
+    ChatMedia {
+        /// No file or owner identifiers.
+        totals: crate::chat_media::Totals,
     },
 }
 

@@ -62,7 +62,9 @@ pub use diagnostics::ServiceEvent;
 mod challenge;
 mod challenges;
 mod chat_counts;
+mod media;
 pub use challenge::{Agent, Seen};
+pub use media::{Evidence, Writing};
 mod deletion;
 mod device;
 mod dispatch;
@@ -324,6 +326,7 @@ pub fn browser_operation(request: &Request) -> bool {
         | Request::LegacyStatus { .. }
         | Request::GatewayToken { .. }
         // an administrator's questions from the game client: the website has its own
+        | Request::ChatMedia { .. }
         | Request::AdminClient { .. } | Request::ClientInfo { .. }
         // an administrator's act at a gateway is the game client's alone
         | Request::GatewayActToken { .. }
@@ -552,6 +555,7 @@ pub struct IdentityService {
     mails: email::Mails,
     /// The picture worker and the upload slots (`pictures.rs`).
     pictures: pictures::Pictures,
+    media: Option<media::Media>,
     /// The donation figures and Ko-fi's deliveries (`funding.rs`).
     funding: funding::Funding,
     /// The push sockets open now and what each is to tell (`live.rs`).
@@ -637,6 +641,7 @@ impl IdentityService {
             push_key: None,
             mails: email::Mails::default(),
             pictures: pictures::Pictures::default(),
+            media: None,
             funding: funding::Funding::default(),
             live: Arc::default(),
             page: None,

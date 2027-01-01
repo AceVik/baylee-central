@@ -135,6 +135,7 @@ pub fn page_operation(request: &Request) -> bool {
         | Request::FriendInviteInfo { .. } => true,
         // Administration.
         Request::Admin { .. }
+        | Request::ChatMedia { .. }
         | Request::AdminClient { .. }
         | Request::GatewayActToken { .. }
         | Request::GatewayOrderToken { .. }

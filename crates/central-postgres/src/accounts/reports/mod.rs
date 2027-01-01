@@ -3,8 +3,8 @@
 //! came once their length and SHA-256 equal the announcement and never
 //! unpacked here; an administrator lists, reads and triages them
 //! (`list.rs`, `triage.rs`). Before a list is read the sweep deletes what
-//! the retention says is over. No column joins a report to an account: the
-//! reporter is the gateway's pseudonym or a device's HMAC. A report token
+//! the retention says is over. Private chat filings use a fresh reporter
+//! reference and a separate, optional copy (`media/reports.rs`). A report token
 //! (`report_tokens.rs`) may file, read and triage as its rights say; who
 //! acts is `actor.rs`'s.
 use super::bughunter;
@@ -21,7 +21,7 @@ use subtle::ConstantTimeEq;
 
 mod actor;
 mod import;
-mod level;
+pub(super) mod level;
 mod list;
 mod triage;
 use actor::Actor;

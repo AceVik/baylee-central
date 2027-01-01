@@ -160,6 +160,16 @@ All three account-owned challenge tables cascade on account deletion. Publicatio
 are immutable: runtime may insert and read, or update `withdrawn` only.
 See [challenges](../play/challenges.md) for scoring and transaction boundaries.
 
+## Chat file storage
+
+PostgreSQL 18 allocates a UUIDv7 for a reservation with the column
+default and returns it on insert. Publication reuses that ID. A transaction
+lock serializes the capacity check and reservation across listeners.
+No connection stays with a streaming body. The database dump includes
+the rows and voluntary report copies. Follow [the restore procedure](../operations.md#after-a-restore)
+with an empty directory for sealed files. Missing originals become
+unavailable immediately and their rows are removed in batches.
+
 ## Account chat identifiers
 
 The social tables added by migrations 000019–000021 use account UUID foreign

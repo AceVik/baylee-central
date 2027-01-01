@@ -30,6 +30,9 @@ The website loads its code from the website operator. The installed client
 uses signed updates. Both rely on the device to protect the unlocked key.
 In chat, Central supplies the first public key for a contact and records
 group membership. The devices use those keys to prepare deliveries.
+For [private chat files](../accounts/chat-media.md), devices also hold the
+file key. Central checks the caller’s relationship to the sender and a
+separate access secret. A reporter may disclose an opened copy.
 See [chat identities and messages](../accounts/central-chat.md) and
 [the browser worker](../accounts/browser-crypto.md).
 

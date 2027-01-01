@@ -255,6 +255,19 @@ async fn inspect(State(state): State<Arc<Boundary>>, request: Request, next: Nex
         request.headers(),
     ));
     request.extensions_mut().insert(from);
+    if matches!(
+        request.uri().path(),
+        central_api::chat_media::UPLOAD | central_api::chat_media::DOWNLOAD
+    ) {
+        // The switch precedes the length check. Neither frame is a wire JSON body.
+        let limit = if request.uri().path() == central_api::chat_media::UPLOAD {
+            UPLOAD_TIME + REQUEST_TIME
+        } else {
+            REQUEST_TIME
+        };
+        request.extensions_mut().insert(Unread(state));
+        return timed(limit, next.run(request)).await;
+    }
     let Some((most, time)) = upload_bounds(&request) else {
         if deferred(&request) {
             let time = state.request_time;

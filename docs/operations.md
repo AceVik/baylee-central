@@ -1547,7 +1547,77 @@ migration and no grant. What stays the operator's:
   operator has verified as the account's holder: `--erase-accounts-stdin`
   ([below](#after-a-restore)).
 
+## Private chat files
+
+Leave `chat_media` out of the service document until the published privacy
+notice covers [private chat files](accounts/chat-media.md). Without it
+Central rejects the operations, starts no file worker and shows no
+controls. An empty object enables the defaults. This example spells
+out all settings, in bytes, counts, seconds and days.
+
+```json
+{
+  "chat_media": {
+    "directory": "/opt/baylee-central/state/chat-media",
+    "limits": {
+      "picture_bytes": 2097152, "voice_bytes": 2097152, "video_bytes": 16777216,
+      "hourly": 60, "account_bytes": 209715200, "store_bytes": 21474836480,
+      "account_uploads": 2, "uploads": 16, "seconds": 60, "days": 30,
+      "floor_bytes": 1073741824
+    }
+  }
+}
+```
+
+Set the three file limits for sealed bytes including overhead. Each is
+positive and at most 64 MiB. The rolling hour counts starts, including
+failed transfers, up to 3,600 per account. Both concurrency limits are
+1–128. Account and store limits are 1 byte to 1 PiB. Central reserves
+the declared bytes before streaming. It checks free space on the file
+system with `df -B1` and leaves the floor plus outstanding reservations
+free. Allow headroom for directories, allocation units and other writers.
+The deadline is 1–60 seconds. Lifetime is 1–365 periods of 24 hours.
+A change applies to new files. Review the notice before changing it.
+
+Use a dedicated private directory under the service state directory.
+The [unit drop-in](../ops/baylee-central-chat-media.conf) and
+`central-deploy` use the default path. For a different absolute directory,
+provision it with the same permissions, set the unit's writable path and
+include that filesystem in disk monitoring. Never serve this directory
+from the web server or include it in backups. Check the owner and mode
+and run `df -B1 /opt/baylee-central/state/chat-media` before restarting.
+The installer creates the default directory if missing and checks its
+owner, mode and available space. Keep all service instances on the same
+state directory and limits.
+
+Pass PUT `/v1/chat-media/upload` and POST `/v1/chat-media/download` to the
+account listener. Preserve Content-Length. Allow the largest configured
+file plus 69 bytes, and up to 4 MiB plus 16 bytes for a report part.
+Disable body logging, caching and request buffering for both routes.
+The website's administrator read uses the browser listener. Configure
+the profile picture worker for picture evidence. A failed conversion
+leaves the note available for review.
+
+Every 30 seconds the native listener checks expiry and pending removals,
+up to 256 rows per queue and 256 directory entries per pass. It resumes
+the walk on the next pass. It reconciles missing files, unreferenced
+files and abandoned temporary files. An active reservation or a writer's
+file lock protects publication. Removing the account or withdrawing a
+file ends new reads at commit. A failed unlink is retried. Queued bytes still count against
+the store limit until removal succeeds. To retire the
+feature, stop new uploads at the proxy, wait for expiry and reconciliation,
+then remove the setting. Removing it immediately stops maintenance too.
+
 ## After a restore
+
+Keep the service stopped and start with an empty private chat file
+directory. Do not reconnect a previous copy. This avoids making a
+withdrawn file readable again. The database dump contains metadata.
+Restored rows without files fail closed and the bounded sweep removes
+them. Until then they count against capacity. A copy submitted with
+a [report](operations/reports.md#private-chat-reports) belongs to that
+report and follows its database restore and purge rules.
+
 
 *26.11.2026.* A restored backup is an earlier state of Central's database, and
 two things in it are wrong for the present: the accounts deleted since the
@@ -2470,6 +2540,7 @@ service identity never reads the file itself:
 ```ini
 [Service]
 User=central
+ReadWritePaths=/opt/baylee-central/state/chat-media
 ExecStart=/opt/baylee-central/bin/central-service --accounts-stdin
 StandardInput=file:/etc/baylee-central/central.json
 Restart=on-failure
@@ -3097,9 +3168,12 @@ host provisioning. Keep an existing server's secrets and deployed revision.
   ```sh
   install -d -m 0755 /opt/baylee-central/{bin,state,staged} /opt/baylee-app/bin
   install -d -m 0700 /etc/baylee-central /var/lib/baylee-central-deploy
-  chown -R root:root /opt/baylee-central /opt/baylee-app
-  chmod -R go-w /opt/baylee-central /opt/baylee-app
-  df -B1 /var/lib/baylee-central-deploy /opt
+  chown root:root /opt/baylee-central /opt/baylee-central/state /opt/baylee-app
+  chown -R root:root /opt/baylee-central/{bin,staged} /opt/baylee-app/bin
+  chmod go-w /opt/baylee-central /opt/baylee-central/state /opt/baylee-app
+  chmod -R go-w /opt/baylee-central/{bin,staged} /opt/baylee-app/bin
+  install -d -m 0700 -o central -g central /opt/baylee-central/state/chat-media
+  df -B1 /var/lib/baylee-central-deploy /opt /opt/baylee-central/state/chat-media
   cd /etc/baylee-central
   for f in central.json migrate.json /etc/baylee-app/web.json; do
     test -s "$f"

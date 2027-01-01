@@ -254,6 +254,16 @@ pub(crate) fn run(
     )
     .unwrap()
     .with_terms(Some(super::terms::central_document()));
+    assert!(!restarted.media_enabled());
+    assert!(!restarted.serves(&Request::ChatMedia {
+        request: central_api::chat_media::Request::List { after: None }
+    }));
+    assert!(!restarted.serves(&Request::AdminClient {
+        request: central_api::admin::client::Ask::ChatMedia {}
+    }));
+    assert!(!restarted.serves(&Request::Admin {
+        request: central_api::admin::AdminRequest::ChatMedia {}
+    }));
     let home = Browser {
         address: browser.address,
         client: "203.0.113.161",

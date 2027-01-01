@@ -109,12 +109,12 @@ impl IdentityService {
         self
     }
 
-    /// Whether this Central knows `request` at all: every one but this module's
-    /// and the page's (`page.rs`) while its operator has not turned them on. A listener asks before it spends any
-    /// budget, and answers as it answers an operation it cannot read.
+    /// A listener checks the optional services before spending any budget.
+    /// A disabled operation gets the same answer as an unknown one.
     #[must_use]
     pub const fn serves(&self, request: &Request) -> bool {
-        (self.switches.web_play || !web_play(request))
+        (self.media_enabled() || !super::media::operation(request))
+            && (self.switches.web_play || !web_play(request))
             && (self.page.is_some() || !super::page::page(request))
     }
 

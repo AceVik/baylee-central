@@ -9,6 +9,7 @@ use central_postgres::Session;
 
 mod groups;
 mod inboxes;
+mod media;
 
 struct Draw(u8);
 impl Entropy for Draw {
@@ -170,6 +171,13 @@ pub(super) async fn run(
     assert!(inbox(store, &b, &bk, got[0].seq).await.is_empty());
     assert_eq!(inbox(store, &a, &ak, 0).await.len(), 1);
     let browser = browser_history(store, bi, &bk).await;
+    Box::pin(media::run(
+        store,
+        operator,
+        [&a, &b, &c, &browser],
+        got[0].seq,
+    ))
+    .await;
     let (left, right) = tokio::join!(
         send(store, &a, sealed(&ak, &bk, at, 3)),
         send(store, &b, sealed(&bk, &ak, bt, 4))

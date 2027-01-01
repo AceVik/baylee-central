@@ -36,7 +36,7 @@ macro_rules! migrations {
 
 /// Every migration, in the order they are applied. Append only: a database records
 /// the names it ran, and one it ran is never run again or removed.
-const MIGRATIONS: [Migration; 89] = migrations![
+const MIGRATIONS: [Migration; 90] = migrations![
     "m20261019_000001_pending_accounts",
     "m20261019_000002_native_accounts",
     "m20261019_000003_ticket_purpose",
@@ -126,6 +126,7 @@ const MIGRATIONS: [Migration; 89] = migrations![
     "m20270101_000090_deployment",
     "m20270101_000091_about_you",
     "m20270101_000092_client_administration",
+    "m20270101_000093_chat_media",
 ];
 
 /// The migration that makes the table of the deployment's one row, which the
@@ -347,7 +348,7 @@ mod tests {
 
     #[test]
     fn the_list_is_ordered_unique_and_shaped() {
-        assert_eq!(MIGRATIONS.len(), 89);
+        assert_eq!(MIGRATIONS.len(), 90);
         for pair in MIGRATIONS.windows(2) {
             // the history is read in this order, so the list must be in it too
             assert!(pair[0].name < pair[1].name, "{}", pair[1].name);

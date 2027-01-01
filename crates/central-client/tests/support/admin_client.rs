@@ -136,6 +136,7 @@ fn questions(identity: Identity) -> Vec<Ask> {
         Ask::AiResults { days: 7 },
         Ask::Challenges { days: 7 },
         Ask::ChatHealth { days: 7 },
+        Ask::ChatMedia {},
         Ask::Seasons {},
         Ask::Games {
             filter: every_game(),
@@ -222,6 +223,7 @@ fn reads(desk: &Desk<'_>) {
         "ai_results",
         "challenges",
         "chat_health",
+        "chat_media",
         "seasons",
         "games",
         "accounts",

@@ -30,6 +30,7 @@
 - [Terms and acceptance](terms.md) — Central records acceptance by document and version. A gateway publishes its own terms. The privacy notice is information.
 - [Encrypted account storage](private-objects.md) — The client encrypts each revision before sending it. A restore starts with the account manifest.
 - [Contacts and public tags](central-social.md) — A handle identifies the person you mean. Central checks the tag again when it changes a relationship.
+- [Private chat files](chat-media.md) — Upload, download, expiry, withdrawal and reporting.
 - [Account chat and groups](central-chat.md) — Central checks the sender and recipients. The devices encrypt and read the message.
 - [Profile pictures](profile-pictures.md) — A separate worker turns uploaded pixels into the images Central serves.
 - [Exporting and deleting an account](account-deletion.md) — Export reads the signed-in person’s records. Deletion requires a fresh password proof.

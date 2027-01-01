@@ -68,6 +68,7 @@ struct Rep {
     busy: RwSignal<bool>,
     error: RwSignal<Option<&'static str>>,
     near: RwSignal<Option<Neighbours>>,
+    media: RwSignal<Option<(Option<central_api::chat_media::Kind>, bool)>>,
     client: RwSignal<Client>,
     known: RwSignal<Option<Vec<String>>>,
     note: RwSignal<String>,
@@ -136,6 +137,15 @@ impl Rep {
                         });
                     }
                     self.show(detail);
+                    let status = match api::ask(AdminRequest::MediaReport { report: self.id }).await
+                    {
+                        Ok(Some(central_api::admin::AdminAnswer::MediaReport {
+                            evidence,
+                            live,
+                        })) => Some((evidence, live)),
+                        _ => None,
+                    };
+                    let _ = self.media.try_set(status);
                 }
                 Err(Failure::Rejected) => {
                     if let Some(why) = self.c.explain().await {
@@ -170,7 +180,7 @@ impl Rep {
         leptos::task::spawn_local(async move {
             let max = usize::try_from(MAX_CLIENT_GZIP).unwrap_or(usize::MAX);
             let read = match api::part(self.id, "client", max).await {
-                Ok(part) => match api::inflate(&part.gzip, MAX_CLIENT_JSON).await {
+                Ok(part) => match api::inflate(&part.bytes, MAX_CLIENT_JSON).await {
                     Ok(bytes) => client::parse(&bytes),
                     Err(true) => Err(Unreadable::Large),
                     Err(false) => Err(Unreadable::Shape),
@@ -315,7 +325,7 @@ impl Rep {
             match api::part(self.id, "record", max).await {
                 Ok(part) => {
                     let name = format!("baylee-report-{}-record.jsonl.gz", short_id(&self.id));
-                    browser::save(&name, &part.gzip, "application/gzip");
+                    browser::save(&name, &part.bytes, "application/gzip");
                 }
                 Err(PartFailure::Shape) => {
                     self.c.notices.fail(words::fb_err_client_shape(self.c.lang));
@@ -466,6 +476,143 @@ fn wrote_view(r: &Rep) -> impl IntoView + use<> {
         })
     };
     section("fb-wrote", words::fb_wrote(lang), body)
+}
+
+fn media_buttons<R, W>(
+    lang: Lang,
+    kind: Option<central_api::chat_media::Kind>,
+    live: bool,
+    busy: RwSignal<bool>,
+    read: R,
+    withdraw: W,
+) -> impl IntoView + use<R, W>
+where
+    R: Fn(central_api::chat_media::Kind) + Send + Sync + 'static,
+    W: Fn() + Send + Sync + 'static,
+{
+    use central_api::chat_media::Kind;
+    let confirm = RwSignal::new(false);
+    let show = kind.map(|kind| {
+        let label = match kind {
+            Kind::Picture => words::media_show(lang),
+            Kind::Voice => words::media_save_voice(lang),
+            Kind::Video => words::media_save_video(lang),
+        };
+        view! {
+            <button type="button" class="button button-ghost" disabled=move || busy.get()
+                on:click=move |_| read(kind)>{label}</button>
+        }
+    });
+    let remove = live.then(|| {
+        let clicked = move |_| {
+            if confirm.get_untracked() {
+                withdraw();
+            } else {
+                confirm.set(true);
+            }
+        };
+        view! {
+            <button type="button" class="button button-ghost" disabled=move || busy.get()
+                on:click=clicked>{move || if confirm.get() {
+                    words::media_confirm(lang)
+                } else {
+                    words::media_remove(lang)
+                }}</button>
+        }
+    });
+    view! { <div class="actions">{show}{remove}</div> }
+}
+
+fn media_view(
+    r: &Rep,
+    kind: Option<central_api::chat_media::Kind>,
+    live: bool,
+) -> impl IntoView + use<> {
+    use central_api::chat_media::Kind;
+    let r = *r;
+    let lang = r.c.lang;
+    let picture = RwSignal::new(None::<Vec<u8>>);
+    let read = move |kind| {
+        r.busy.set(true);
+        leptos::task::spawn_local(async move {
+            let (part, max) = if kind == Kind::Picture {
+                ("picture", 327_680)
+            } else {
+                ("file", 4_194_304)
+            };
+            match api::part(r.id, part, max).await {
+                Ok(data) if kind == Kind::Picture => {
+                    let _ = picture.try_set(Some(data.bytes));
+                }
+                Ok(data) => {
+                    let name = if kind == Kind::Voice {
+                        "voice.bin"
+                    } else {
+                        "video.bin"
+                    };
+                    if !browser::save(name, &data.bytes, "application/octet-stream") {
+                        r.c.notices.fail(words::fb_err_client_shape(lang));
+                    }
+                }
+                Err(PartFailure::Central(failure)) => r.failed(failure).await,
+                Err(PartFailure::Shape) => r.c.notices.fail(words::fb_err_client_shape(lang)),
+            }
+            let _ = r.busy.try_set(false);
+        });
+    };
+    let withdraw = move || {
+        r.busy.set(true);
+        leptos::task::spawn_local(async move {
+            match api::done(AdminRequest::WithdrawMedia { report: r.id }).await {
+                Ok(()) => r.read(false),
+                Err(failure) => r.failed(failure).await,
+            }
+            let _ = r.busy.try_set(false);
+        });
+    };
+    section(
+        "fb-media",
+        words::media_title(lang),
+        view! {
+            <p>{words::media_source(lang)}</p>
+            {media_buttons(lang,kind,live,r.busy,read,withdraw)}
+            {move || picture.get().map(|png| shot_view(&r,client::Screenshot{png,width:256,height:256}))}
+        },
+    )
+}
+
+#[test]
+fn chat_media_report_seed() {
+    use central_api::admin::AdminAnswer;
+    let replies: Vec<AdminAnswer> =
+        central_api::decode(include_bytes!("../../../browser/e2e-site/chat-media.json")).unwrap();
+    let expected = ["Show picture", "Save recording", "Save video", ""];
+    assert_eq!(replies.len(), expected.len() + 1);
+    for (reply, label) in replies.into_iter().skip(1).zip(expected) {
+        let AdminAnswer::MediaReport { evidence, live } = reply else {
+            panic!()
+        };
+        let shown = Owner::new().with(|| {
+            media_buttons(
+                Lang::En,
+                evidence,
+                live,
+                RwSignal::new(false),
+                |_| panic!("premature read"),
+                || panic!("premature withdrawal"),
+            )
+            .to_html()
+        });
+        assert_eq!(shown.contains("Remove original"), live);
+        assert!(shown.contains(label));
+        assert_eq!(
+            shown.matches("<button").count(),
+            usize::from(live) + usize::from(evidence.is_some())
+        );
+        for tag in ["<img", "<audio", "<video", "<source", "<canvas"] {
+            assert!(!shown.contains(tag));
+        }
+    }
 }
 
 /// The window's picture, drawn from its checked bytes into a canvas.
@@ -1548,6 +1695,7 @@ fn article(r: &Rep) -> AnyView {
             <div class="fb-report-grid">
                 <div class="fb-report-col">
                     {wrote_view(&r)}
+                    {move || r.media.get().map(|(kind,live)|media_view(&r,kind,live))}
                     {sightings_view(&r)}
                     {sent_view(&r)}
                     {facts_view(&r)}
@@ -1623,6 +1771,7 @@ pub fn page(c: Ctx) -> AnyView {
         busy: RwSignal::new(false),
         error: RwSignal::new(None),
         near: RwSignal::new(None),
+        media: RwSignal::new(None),
         client: RwSignal::new(Client::None),
         known: RwSignal::new(None),
         note: RwSignal::new(String::new()),

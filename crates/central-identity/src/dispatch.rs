@@ -279,6 +279,11 @@ impl IdentityService {
             Request::RankedHost { request } => self.ranked_host(request, bearer).await,
             Request::ChallengeHost { request } => self.challenge_host(request, bearer).await,
             Request::Notifications { request } => self.notifications(request, bearer).await,
+            Request::ChatMedia { request } if surface == Surface::Native => {
+                self.media_request(bearer.ok_or(Error::Rejected)?, request)
+                    .await
+            }
+            Request::ChatMedia { .. } => Err(Error::Rejected),
             Request::Social { request } => self.social(request, bearer, surface).await,
             request @ (Request::Presence
             | Request::SetPresence { .. }

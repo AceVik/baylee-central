@@ -228,7 +228,20 @@ pub(super) async fn run(store: &AccountStore, tokens: [&Token; 3], keys: [&Devic
     assert!(
         matches!(call(store, c, ChatRequest::Keys { tags: vec![B] }).await.unwrap(), ChatResponse::Keys { keys } if keys.is_empty())
     );
+    let (file, secret) = media::for_group(store, a).await;
+    assert_eq!(
+        store.media_download(c, file, &secret).await,
+        Err(Error::Rejected)
+    );
     change(store, c, &id, Change::Join).await.unwrap();
+    assert_eq!(store.media_download(c, file, &secret).await, Ok(1));
+    contact(store, c, A, ContactAction::Block).await;
+    assert_eq!(
+        store.media_download(c, file, &secret).await,
+        Err(Error::Rejected)
+    );
+    contact(store, c, A, ContactAction::Unblock).await;
+    store.media_delete(a, file).await.unwrap();
     assert!(
         matches!(call(store, c, ChatRequest::Keys { tags: vec![B] }).await.unwrap(), ChatResponse::Keys { keys } if keys.len() == 1)
     );
