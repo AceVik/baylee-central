@@ -11,7 +11,6 @@ use super::{
 };
 use central_api::{
     gateway::{GatewayActivity, GatewayMetadata, GatewayState, validate_origin},
-    is_official_origin,
     owner::{
         GatewayScopes, MAX_TOKEN_DAYS, MyGateway, PageSessionInfo, SessionInfo, SessionKind,
         TOKENS_PER_GATEWAY, TokenInfo, token_name,
@@ -358,7 +357,8 @@ impl AccountStore {
     /// Register a gateway at `origin` named `name` for the account behind
     /// `browser`, awaiting an administrator's approval for the directory. It has
     /// no credential pair: it authenticates by tokens alone, approved or not.
-    /// The official gateway's origins are the bridge's ([`is_official_origin`]),
+    /// The official gateway's origins are the bridge's, in either deployment
+    /// (`central_api::is_reserved_origin`), and the other deployment's names nobody's,
     /// so each is a `Conflict`, as is an origin registered already;
     /// `development` allows loopback http origins.
     ///
@@ -373,7 +373,7 @@ impl AccountStore {
         name: &str,
         development: bool,
     ) -> Result<[u8; 16], Error> {
-        if is_official_origin(origin) {
+        if self.is_taken(origin) {
             return Err(Error::Conflict);
         }
         validate_origin(origin, development)?;

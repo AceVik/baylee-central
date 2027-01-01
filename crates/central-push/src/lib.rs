@@ -4,7 +4,7 @@
 #![forbid(unsafe_code)]
 use base64ct::{Base64UrlUnpadded, Encoding as _};
 use central_api::{
-    Error,
+    Deployment, Error,
     notifications::{Category, Subscription, endpoint},
 };
 use jsonwebtoken::{Algorithm, EncodingKey, Header};
@@ -52,18 +52,12 @@ fn rejected(_: impl Sized) -> Error {
     Error::Rejected
 }
 impl Sender {
-    /// Restore a persistent P-256 PKCS#8 key from private stdin configuration.
+    /// Restore a persistent P-256 PKCS#8 key from private stdin configuration. Who a
+    /// push service is told to write to is the contact page of `deployment`'s site.
     /// # Errors
-    /// Rejects another curve, invalid key, contact or conflicting crypto provider.
-    pub fn new(der: &[u8], contact: String) -> Result<Self, Error> {
-        if der.len() > 1024
-            || contact.len() > 200
-            || !contact.starts_with("https://")
-            || contact.chars().any(char::is_control)
-        {
-            return Err(Error::Rejected);
-        }
-        if contact != "https://baylee.app/contact" {
+    /// Rejects another curve, invalid key or conflicting crypto provider.
+    pub fn new(der: &[u8], deployment: Deployment) -> Result<Self, Error> {
+        if der.len() > 1024 {
             return Err(Error::Rejected);
         }
         if let Err(provider) = jsonwebtoken_openssl::install_default()
@@ -87,7 +81,7 @@ impl Sender {
         Ok(Self {
             key: EncodingKey::from_ec_der(der),
             public: Base64UrlUnpadded::encode_string(&public),
-            contact,
+            contact: format!("{}/contact", deployment.site()),
             http: central_outbound::agent(central_outbound::Limits {
                 port: Some(443),
                 total: Duration::from_secs(10),

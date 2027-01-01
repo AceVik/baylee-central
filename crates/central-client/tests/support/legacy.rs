@@ -270,7 +270,8 @@ pub(crate) fn run(
         )
         .unwrap()
         .with_terms(Some(terms::central_document()))
-        .with_legacy(legacy.clone()),
+        .with_legacy(legacy.clone())
+        .unwrap(),
     );
     let (stop, stopped) = oneshot::channel();
     let serving = endpoint.clone();

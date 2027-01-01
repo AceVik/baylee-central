@@ -512,3 +512,34 @@ DROP TABLE central_identity.deck_covers, central_identity.deck_cover_lists;
 DELETE FROM public.seaql_migrations WHERE version='m20261230_000089_deck_covers';
 COMMIT;
 ```
+
+## Whose a database is (migration 000090)
+
+One table with one row, `central_identity.deployment`: `live` or `staging`
+([running staging](../operations.md#running-staging)). The runner writes the
+row in the transaction that creates the table. A database with no migration yet
+takes what the migration document says; one that has any is live's, since there
+was no other before. The same transaction compares first: a document of the
+other deployment changes nothing and fails.
+
+Every login that reaches the schema may ask with
+`central_identity.which_deployment()` (`EXECUTE` to `PUBLIC`), because the
+service and each narrow importer compare before they begin. It is a function
+because an importer refuses a login that may read any table besides its own, and
+those of earlier releases would refuse this one. Only the owner reads and writes
+the table. Nothing in `ops/` changes and no grant has to be applied again. The legacy login does not reach the schema and
+compares nothing; the service opens the accounts of the same database first. A
+missing table is live's, as the state before this migration. An answer that
+cannot be had, or a table without its row, stops the program.
+
+An older binary runs over the new schema and does not look at the table. To remove
+it, run as migrator in one transaction. Only live can do without it: a staging
+database without the table counts as live's.
+
+```sql
+BEGIN;
+DROP FUNCTION central_identity.which_deployment();
+DROP TABLE central_identity.deployment;
+DELETE FROM public.seaql_migrations WHERE version='m20270101_000090_deployment';
+COMMIT;
+```

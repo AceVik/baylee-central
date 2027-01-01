@@ -229,19 +229,19 @@ fn exact(bytes: &[u8]) -> Result<[u8; 32], Error> {
 }
 
 impl IdentityService {
-    /// Let Baylee's own page at `origin` sign in. Off without one. A live
-    /// service takes only the compiled [`central_api::PLAY_ORIGIN`], so no
-    /// configuration can hand a master key to another site; development takes a
-    /// numeric-loopback origin.
+    /// Let Baylee's own page at `origin` sign in. Off without one. A deployed
+    /// service takes only its deployment's compiled page
+    /// (`central_api::Deployment::play`), so no configuration can hand a master
+    /// key to another site; development takes a numeric-loopback origin.
     ///
     /// # Errors
     /// `Rejected` for any other origin.
     pub fn with_page(mut self, origin: Option<&str>) -> Result<Self, Error> {
         if let Some(origin) = origin {
-            let known = if self.development {
-                Endpoint::development(origin)?.origin() == origin && origin != self.origin
+            let known = if let Some(deployment) = self.endpoint.deployment() {
+                origin == deployment.play()
             } else {
-                origin == central_api::PLAY_ORIGIN
+                Endpoint::development(origin)?.origin() == origin && origin != self.origin
             };
             if !known {
                 return Err(Error::Rejected);

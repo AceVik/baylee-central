@@ -3,7 +3,7 @@
 #![forbid(unsafe_code)]
 
 use central_api::{
-    Endpoint, Error, Token,
+    Deployment, Endpoint, Error, Token,
     wire::{Discovery, Identity, Request, Response},
 };
 use central_crypto::{
@@ -490,6 +490,8 @@ pub struct IdentityService {
     store: AccountStore,
     /// Operator-configured separate Tower service; absent means no Tower credentials.
     tower_origin: Option<String>,
+    /// Which deployment this is, or development: what the compiled names are.
+    endpoint: Endpoint,
     issuer: [u8; 32],
     /// Central's own origin: every signed token's `iss`, and a Central token's `aud`.
     origin: String,
@@ -503,7 +505,7 @@ pub struct IdentityService {
     /// the live service, and wherever a legacy store is configured.
     legacy_discovery: bool,
     /// Whether gateway origins may be numeric-loopback development origins:
-    /// everywhere but the live service. Its own flag, not the inverse of
+    /// in no deployment. Its own flag, not the inverse of
     /// [`Self::legacy_discovery`], which a development legacy store turns on.
     development: bool,
     pending: Mutex<BTreeMap<[u8; 32], Pending>>,
@@ -560,10 +562,10 @@ impl IdentityService {
     /// Development deliberately does not advertise the live migration fallback.
     ///
     /// # Errors
-    /// Rejects an invalid development gateway or live gateway other than the official bridge,
-    /// and compiled-in terms of use that do not parse (`docs/accounts/terms.md`). A live
-    /// service's official gateway is [`central_api::OFFICIAL_ORIGIN`] with its
-    /// compiled aliases.
+    /// Rejects an invalid development gateway, a deployment's gateway other than its official
+    /// one, a store that is another deployment's than `endpoint`, and compiled-in terms of use
+    /// that do not parse (`docs/accounts/terms.md`). A deployment's official gateway is
+    /// [`Endpoint::official_origin`] with its compiled aliases.
     pub fn new(
         store: AccountStore,
         endpoint: &Endpoint,
@@ -572,8 +574,13 @@ impl IdentityService {
         gateway: &str,
         tokens: TokenKeys,
     ) -> Result<Self, Error> {
-        let official = if endpoint.legacy_origin().is_some() {
-            if gateway != central_api::OFFICIAL_ORIGIN {
+        // A fixture's database counts as live's, which is what it is migrated as.
+        let owner = endpoint.deployment().unwrap_or(Deployment::unsaid());
+        if store.deployment() != owner {
+            return Err(Error::Rejected);
+        }
+        let official = if let Some(own) = endpoint.official_origin() {
+            if gateway != own {
                 return Err(Error::Rejected);
             }
             endpoint.official_origins()
@@ -584,14 +591,15 @@ impl IdentityService {
         Ok(Self {
             store,
             tower_origin: None,
+            endpoint: endpoint.clone(),
             issuer: endpoint.issuer(),
             origin: endpoint.origin().to_owned(),
             tokens,
             keys: Arc::new(keys),
             bridge_digest: bridge.digest(),
             official,
-            legacy_discovery: endpoint.legacy_origin().is_some(),
-            development: endpoint.legacy_origin().is_none(),
+            legacy_discovery: endpoint.legacy_move_origin().is_some(),
+            development: !endpoint.is_deployed(),
             pending: Mutex::default(),
             resets: Mutex::default(),
             challenges: Mutex::default(),
@@ -680,18 +688,24 @@ impl IdentityService {
     /// §"Legacy login"): discovery answers `Legacy` for every name it does
     /// not find enrolled, in development too, and the bridge's own legacy
     /// operations are refused, since Central is the source now.
-    #[must_use]
-    pub fn with_legacy(mut self, store: LegacyStore) -> Self {
+    ///
+    /// # Errors
+    /// Rejects a deployment that has no legacy move
+    /// ([`Endpoint::has_legacy_move`]): staging asks nobody for an old password.
+    pub fn with_legacy(mut self, store: LegacyStore) -> Result<Self, Error> {
+        if !self.endpoint.has_legacy_move() {
+            return Err(Error::Rejected);
+        }
         self.legacy = Some(store);
         self.legacy_discovery = true;
-        self
+        Ok(self)
     }
 
     /// Further numeric-loopback origins of the official gateway in development,
     /// as a live service has [`central_api::OFFICIAL_ALIASES`].
     ///
     /// # Errors
-    /// Rejects any alias on a live service, whose aliases are compiled, and one
+    /// Rejects any alias on a deployed service, whose aliases are compiled, and one
     /// that is not a numeric-loopback development origin.
     pub fn with_aliases(mut self, aliases: Vec<String>) -> Result<Self, Error> {
         if !self.development {

@@ -56,11 +56,11 @@ fn yes() -> bool {
 pub struct Invalid(pub &'static str);
 
 impl Config {
-    /// Use the managed site's existing state directory, unless the operator
+    /// Use a deployment's managed state directory, unless the operator
     /// supplied a count file in the configuration.
     pub fn use_service_views(&mut self, state: Option<&std::ffi::OsStr>) {
         if self.views.is_none()
-            && self.origin == "https://baylee.app"
+            && central_api::Deployment::of_site(&self.origin).is_some()
             && let Some(directory) = state.map(Path::new)
             && directory.is_absolute()
         {
@@ -263,6 +263,13 @@ mod tests {
             live.views,
             Some(PathBuf::from("/var/lib/baylee-app/views.json"))
         );
+
+        let mut staging = Config {
+            origin: "https://staging.home.baylee.app".into(),
+            ..config()
+        };
+        staging.use_service_views(Some(directory));
+        assert_eq!(staging.views, live.views);
 
         live.views = Some(PathBuf::from("/var/lib/baylee-app/other.json"));
         live.use_service_views(Some(directory));

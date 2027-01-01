@@ -116,6 +116,7 @@ fn real_native_login_restore_migration_and_adversarial_paths() {
         support::donations::run(&http, &browser, &runtime);
         support::strangers::run(&service, &store, &keys, &bridge, &http, &browser, &runtime);
         support::mcp::check(&http);
+        support::deployments::run(&store, &keys, &bridge, &runtime, &operator);
     }));
     // Cleanup runs even if an assertion panics; listeners and pools belong to this fixture only.
     let _ = stop.send(());
@@ -133,9 +134,7 @@ fn real_native_login_restore_migration_and_adversarial_paths() {
     });
     assert!(TcpStream::connect_timeout(&address, Duration::from_millis(200)).is_err());
     assert!(TcpStream::connect_timeout(&browser_address, Duration::from_millis(200)).is_err());
-    if let Err(panic) = tested {
-        std::panic::resume_unwind(panic);
-    }
+    tested.unwrap_or_else(|panic| std::panic::resume_unwind(panic));
 }
 
 /// Signing in from Baylee's own page over the three listeners

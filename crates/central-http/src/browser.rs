@@ -16,7 +16,7 @@ use axum::{
     routing::{get, post, put},
 };
 use central_api::{
-    Error, Token,
+    Deployment, Error, Token,
     reports::{Part, RecordOrigin},
     wire::{Request, Response as Answer},
 };
@@ -43,13 +43,21 @@ pub struct BrowserOrigin {
 }
 
 impl BrowserOrigin {
-    /// `https://baylee.app`, the deployed service's only site.
+    /// A deployment's website, the deployed service's only site:
+    /// `https://baylee.app` live.
+    #[must_use]
+    pub fn of(deployment: Deployment) -> Self {
+        let origin = deployment.site();
+        Self {
+            host: origin.trim_start_matches("https://").into(),
+            origin: origin.into(),
+        }
+    }
+
+    /// `https://baylee.app`, the live service's only site.
     #[must_use]
     pub fn live() -> Self {
-        Self {
-            host: "baylee.app".into(),
-            origin: "https://baylee.app".into(),
-        }
+        Self::of(Deployment::Live)
     }
 
     /// A page served from an explicit numeric loopback `http` origin with a
@@ -2954,6 +2962,27 @@ mod tests {
         assert_eq!(sent.status, StatusCode::FORBIDDEN);
         assert_eq!(calls(&live_mock), 0);
         assert_eq!(BrowserOrigin::live().origin(), "https://baylee.app");
+    }
+
+    /// Each deployment's website is served under its own name alone.
+    #[tokio::test]
+    async fn no_deployment_s_listener_serves_the_other_s_page() {
+        let live = ("baylee.app", "https://baylee.app");
+        let staging = ("staging.home.baylee.app", "https://staging.home.baylee.app");
+        for (deployment, own, other) in [
+            (Deployment::Live, live, staging),
+            (Deployment::Staging, staging, live),
+        ] {
+            let mock = Arc::new(Mock::default());
+            let app = router(mock.clone(), BrowserOrigin::of(deployment));
+            let sent = send(&app, &site(own.0, own.1), discover()).await;
+            assert_eq!(sent.status, StatusCode::OK);
+            for (host, origin) in [other, (own.0, other.1), (other.0, own.1)] {
+                let sent = send(&app, &site(host, origin), discover()).await;
+                assert_eq!(sent.status, StatusCode::FORBIDDEN, "{host} {origin}");
+            }
+            assert_eq!(calls(&mock), 1);
+        }
     }
 
     #[test]

@@ -6,6 +6,7 @@
 //! `AUTO_UPDATE=off` that was passed over would leave the updates on.
 
 use crate::fail::{During as _, Fail, Result};
+use central_api::Deployment;
 use std::collections::BTreeMap;
 use std::net::SocketAddr;
 use std::os::unix::fs::MetadataExt as _;
@@ -26,6 +27,12 @@ pub enum Auto {
 /// Where everything is and what it is called.
 #[derive(Clone, Debug)]
 pub struct Settings {
+    /// Which deployment this machine has: the names its programs answer to, and
+    /// what the rehearsal's documents say. Central's own document says it too;
+    /// this program never reads that one, for it holds secrets. Where the two
+    /// disagree Central refuses the name it is asked by and the installation
+    /// goes back.
+    pub deployment: Deployment,
     pub auto: Auto,
     /// GitHub's list of the releases.
     pub releases: String,
@@ -137,6 +144,7 @@ impl Settings {
     /// When a line is not understood.
     pub fn parse(text: &str) -> Result<Self> {
         let mut said = lines(text)?;
+        let deployment = deployment(said.remove("DEPLOYMENT").as_deref())?;
         let mut take = |key: &str, default: &str| said.remove(key).unwrap_or(default.to_owned());
         let auto = match take("AUTO_UPDATE", "on").as_str() {
             "on" => Auto::On,
@@ -198,6 +206,7 @@ impl Settings {
             }
         };
         let settings = Self {
+            deployment,
             auto,
             unit: name("UNIT", "baylee-central")?,
             web_unit: name("WEB_UNIT", "baylee-app-web")?,
@@ -298,6 +307,15 @@ impl Settings {
     }
 }
 
+/// What `DEPLOYMENT` says: nothing is live, and staging has the one word.
+fn deployment(said: Option<&str>) -> Result<Deployment> {
+    match said {
+        None => Ok(Deployment::unsaid()),
+        Some("staging") => Ok(Deployment::Staging),
+        Some(_) => Err(Fail::new("DEPLOYMENT is staging or is left out")),
+    }
+}
+
 /// `KEY=VALUE` lines: comments and blank lines skipped, a value plain or in one
 /// pair of quotes. What a shell would read as anything but itself is refused.
 fn lines(text: &str) -> Result<BTreeMap<String, String>> {
@@ -388,6 +406,13 @@ mod tests {
         assert_eq!(settings.listen.port(), 28790);
         assert_eq!(settings.browser_listen.port(), 28791);
         assert!(settings.mail.is_none());
+        assert_eq!(settings.deployment, Deployment::Live);
+    }
+
+    #[test]
+    fn staging_says_so_in_its_one_word() {
+        let settings = Settings::parse("DEPLOYMENT=staging\n").unwrap();
+        assert_eq!(settings.deployment, Deployment::Staging);
     }
 
     #[test]
@@ -430,6 +455,10 @@ mod tests {
             "MAIL_TO=a@example.invalid\nMAILER=192.0.2.1:80",
             "LISTEN=localhost:1",
             "DB_NAME=a;b",
+            "DEPLOYMENT=live",
+            "DEPLOYMENT=Staging",
+            "DEPLOYMENT=",
+            "DEPLOYMENT=staging\nDEPLOYMENT=staging",
         ] {
             assert!(Settings::parse(text).is_err(), "{text}");
         }

@@ -19,10 +19,12 @@ session. The response contains a PostgreSQL-generated UUIDv7, a redemption
 `credential`, and a separate `heartbeat` token. Store both tokens privately.
 Registration reserves the origin but does **not** authorize SSO or publish the
 gateway. Each owner can reserve at most eight origins. The official gateway's
-origins (the bridge's: `OFFICIAL_ORIGIN` and its aliases in a live service,
-`central_api::is_official_origin`) are never registered: `RegisterGateway` for
-one answers `Conflict`, since a registered credential for that audience could
-read the official gateway's revocations. Before the first approval,
+origins (the bridge's: `OFFICIAL_ORIGIN` and its aliases on live, and
+[staging](../operations.md#running-staging)'s, `central_api::is_reserved_origin`)
+are never registered, in either deployment: `RegisterGateway` for one answers
+`Conflict`, since a registered credential for that audience could read the
+official gateway's revocations. So does every other name of the deployment that
+this Central is not. Before the first approval,
 the same authenticated owner may repeat registration to recover a lost response;
 this rotates both pending credentials. An approved or disabled origin cannot be
 rotated this way, nor can another account claim an existing origin.
@@ -180,8 +182,8 @@ insert such a row but, as for every gateway, not approve it.
 `GatewayHeartbeat { metadata }` with the bridge credential updates that row and
 no other, under the same five-second limit, after `metadata.validate` against
 one of the bridge's origins. The row is the official gateway only while its
-origin is one of the bridge's: `OFFICIAL_ORIGIN` or an alias in a live service
-(the store refuses any other there), the configured development gateway and its
+origin is one of the bridge's: `OFFICIAL_ORIGIN` or an alias on live, staging's
+compiled one there (the store refuses any other, the other deployment's too), the configured development gateway and its
 `gateway_aliases` in a development one. Without a listed, approved and enabled
 row the bridge's heartbeat is `Rejected`; a disabled row is hidden like any
 other.

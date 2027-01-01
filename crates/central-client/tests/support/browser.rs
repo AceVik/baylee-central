@@ -101,8 +101,9 @@ impl Browser {
         stream
             .set_read_timeout(Some(Duration::from_secs(10)))
             .unwrap();
+        let mut request = Vec::new(); // sent in one piece, see `Http::raw_at`
         write!(
-            stream,
+            request,
             "POST /api/v1 HTTP/1.1\r\nHost: baylee.app\r\nOrigin: {origin}\r\nSec-Fetch-Site: same-origin\r\n\
              Content-Type: application/json\r\nX-Baylee-Central: 1\r\nX-Forwarded-For: {}\r\nContent-Length: {}\r\n{extra}",
             self.client,
@@ -111,14 +112,15 @@ impl Browser {
         .unwrap();
         if let Some(token) = cookie {
             write!(
-                stream,
+                request,
                 "Cookie: theme=dark; __Host-central={}\r\n",
                 token.hex().as_str()
             )
             .unwrap();
         }
-        stream.write_all(b"\r\n").unwrap();
-        stream.write_all(body).unwrap();
+        request.extend_from_slice(b"\r\n");
+        request.extend_from_slice(body);
+        stream.write_all(&request).unwrap();
         let mut response = Vec::new();
         stream.take(1 << 20).read_to_end(&mut response).unwrap();
         let split = response.windows(4).position(|w| w == b"\r\n\r\n").unwrap();

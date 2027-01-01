@@ -43,8 +43,8 @@ pub mod tower_access;
 pub mod tower_awards;
 pub mod wire;
 pub use endpoint::{
-    Endpoint, LEGACY_ORIGIN, LIVE_ORIGIN, OFFICIAL_ALIASES, OFFICIAL_ORIGIN, PLAY_ORIGIN,
-    SITE_ORIGIN, is_official_origin,
+    Deployment, Endpoint, LEGACY_ORIGIN, LIVE_ORIGIN, OFFICIAL_ALIASES, OFFICIAL_ORIGIN,
+    PLAY_ORIGIN, SITE_ORIGIN, is_reserved_origin,
 };
 pub use token::{Bearer, SignedToken, Token};
 

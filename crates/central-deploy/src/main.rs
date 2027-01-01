@@ -68,12 +68,21 @@ fn main() -> ExitCode {
             "Baylee mailer failed",
             "Check journalctl -u baylee-mailer.service on the server.",
         ),
-        ["try-copy", package, bin, grants, network, roles] => rehearsal::worker(
+        [
+            "try-copy",
+            package,
+            bin,
+            grants,
+            network,
+            roles,
+            ref more @ ..,
+        ] => rehearsal::worker(
             Path::new(package),
             Path::new(bin),
             Path::new(grants),
             network,
             roles,
+            more,
         )
         .map(|()| ExitCode::SUCCESS)
         .inspect_err(|why| println!("central-deploy: rehearsal failed: {why}")),

@@ -9,7 +9,9 @@
 //! A row is deleted, never marked: when its move closes, or by the sweep once
 //! the deadline has passed. After the deadline no row is handed out, swept or
 //! not.
-use crate::{DevConfig, ServerConfig, StoreError, accounts::username, connect_dev, connect_server};
+use crate::{
+    DevConfig, ServerConfig, StoreError, accounts::username, connect_dev, connection::open_server,
+};
 use central_api::{
     Error,
     legacy::{LegacyAccount, LegacyProgress, LegacySnapshot},
@@ -77,12 +79,15 @@ impl LegacyStore {
     }
 
     /// Open a pool to a deployed server over verified TLS, with the same
-    /// role contract as [`Self::connect_dev`].
+    /// role contract as [`Self::connect_dev`]. That contract keeps this login
+    /// out of the schema that says whose the database is, so it does not
+    /// compare: whoever opens this store opens the accounts of the same
+    /// database first, which does.
     ///
     /// # Errors
     /// As [`Self::connect_dev`], and an unverified session.
     pub async fn connect(config: ServerConfig) -> Result<Self, StoreError> {
-        Self::checked(connect_server(config).await?).await
+        Self::checked(open_server(config).await?).await
     }
 
     async fn checked(db: DatabaseConnection) -> Result<Self, StoreError> {

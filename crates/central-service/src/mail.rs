@@ -30,6 +30,11 @@ pub(super) struct Mail {
 }
 
 impl Mail {
+    /// The site's origin as the document names it.
+    pub(super) fn site(&self) -> &str {
+        &self.site
+    }
+
     /// The mailer's client; nothing is sent to make it. The token is moved
     /// out, not copied. `development` takes a numeric loopback HTTP origin
     /// as the site instead of a canonical HTTPS one.

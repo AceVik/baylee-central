@@ -14,6 +14,7 @@
 //! ```
 #![forbid(unsafe_code)]
 
+use central_api::Deployment;
 use sea_orm::{
     ConnectionTrait, DatabaseConnection, DatabaseTransaction, DbBackend, DbErr, Statement,
     TransactionTrait,
@@ -35,7 +36,7 @@ macro_rules! migrations {
 
 /// Every migration, in the order they are applied. Append only: a database records
 /// the names it ran, and one it ran is never run again or removed.
-const MIGRATIONS: [Migration; 86] = migrations![
+const MIGRATIONS: [Migration; 87] = migrations![
     "m20261019_000001_pending_accounts",
     "m20261019_000002_native_accounts",
     "m20261019_000003_ticket_purpose",
@@ -122,7 +123,12 @@ const MIGRATIONS: [Migration; 86] = migrations![
     "m20261230_000087_device_sign_in",
     "m20261230_000088_telegram",
     "m20261230_000089_deck_covers",
+    "m20270101_000090_deployment",
 ];
+
+/// The migration that makes the table of the deployment's one row, which the
+/// runner then fills.
+const DEPLOYMENT: &str = "m20270101_000090_deployment";
 
 /// The migrations after which the release before cannot run any more, whatever
 /// is given back to it: one that drops or rewrites what it still reads. The
@@ -202,9 +208,36 @@ fn statement(sql: &str, values: Vec<sea_orm::Value>) -> Statement {
     Statement::from_sql_and_values(DbBackend::Postgres, sql, values)
 }
 
+/// Whose a database is, as it stands before anything is applied: a new one (no
+/// migration recorded) becomes `wanted`'s, one from before the record is live's,
+/// and every later one says so itself.
+async fn belongs_to(
+    transaction: &DatabaseTransaction,
+    recorded: &[String],
+    wanted: Deployment,
+) -> Result<Deployment, DbErr> {
+    if recorded.is_empty() {
+        return Ok(wanted);
+    }
+    if !recorded.iter().any(|name| name == DEPLOYMENT) {
+        return Ok(Deployment::Live);
+    }
+    transaction
+        .query_one_raw(statement(
+            "SELECT name FROM central_identity.deployment",
+            vec![],
+        ))
+        .await?
+        .map(|row| row.try_get::<String>("", "name"))
+        .transpose()?
+        .and_then(|name| Deployment::named(&name))
+        .ok_or_else(|| DbErr::Custom("no deployment recorded".into()))
+}
+
 /// Inside the outer transaction, after the gate: the history installed if it is
-/// not there yet, read, checked, and every pending migration run and recorded.
-async fn run(transaction: &DatabaseTransaction) -> Result<(), DbErr> {
+/// not there yet, read, checked, the deployment compared, and every pending
+/// migration run and recorded.
+async fn run(transaction: &DatabaseTransaction, wanted: Deployment) -> Result<(), DbErr> {
     transaction.execute_unprepared(HISTORY).await?;
     let recorded: Vec<String> = transaction
         .query_all_raw(statement(
@@ -217,8 +250,19 @@ async fn run(transaction: &DatabaseTransaction) -> Result<(), DbErr> {
         .collect::<Result<_, _>>()?;
     let pending = pending(&recorded, &MIGRATIONS)
         .ok_or_else(|| DbErr::Custom("unknown migration history".into()))?;
+    if belongs_to(transaction, &recorded, wanted).await? != wanted {
+        return Err(DbErr::Custom("another deployment's database".into()));
+    }
     for migration in pending {
         transaction.execute_unprepared(migration.sql).await?;
+        if migration.name == DEPLOYMENT {
+            transaction
+                .execute_raw(statement(
+                    "INSERT INTO central_identity.deployment (name) VALUES ($1)",
+                    vec![wanted.name().into()],
+                ))
+                .await?;
+        }
         transaction
             .execute_raw(statement(
                 "INSERT INTO public.\"seaql_migrations\" (\"version\", \"applied_at\")
@@ -239,8 +283,21 @@ async fn run(transaction: &DatabaseTransaction) -> Result<(), DbErr> {
 /// # Errors
 ///
 /// Rejects unsupported backends/versions, concurrent migration, an unknown history,
-/// failed DDL or commit.
+/// failed DDL or commit, and staging's database.
 pub async fn apply(db: &DatabaseConnection) -> Result<(), MigrationError> {
+    apply_for(db, Deployment::unsaid()).await
+}
+
+/// [`apply`] for the deployment the operator's document names. A new database
+/// records it once; any other is compared first, and one that is the other
+/// deployment's is left as it is.
+///
+/// # Errors
+/// As [`apply`], and a database of the other deployment.
+pub async fn apply_for(
+    db: &DatabaseConnection,
+    deployment: Deployment,
+) -> Result<(), MigrationError> {
     if db.get_database_backend() != DbBackend::Postgres {
         return Err(MigrationError);
     }
@@ -268,7 +325,7 @@ pub async fn apply(db: &DatabaseConnection) -> Result<(), MigrationError> {
         if !row.try_get::<bool>("", "allowed")? {
             return Err(DbErr::Custom("gate".into()));
         }
-        run(&transaction).await
+        run(&transaction, deployment).await
     }
     .await;
     if result.is_err() {
@@ -288,7 +345,7 @@ mod tests {
 
     #[test]
     fn the_list_is_ordered_unique_and_shaped() {
-        assert_eq!(MIGRATIONS.len(), 86);
+        assert_eq!(MIGRATIONS.len(), 87);
         for pair in MIGRATIONS.windows(2) {
             // the history is read in this order, so the list must be in it too
             assert!(pair[0].name < pair[1].name, "{}", pair[1].name);
@@ -307,6 +364,25 @@ mod tests {
             );
             assert!(!migration.sql.trim().is_empty(), "{}", migration.name);
         }
+    }
+
+    /// The runner fills the table of exactly this migration, and the table takes
+    /// every deployment's name and no other.
+    #[test]
+    fn the_deployment_s_table_takes_every_deployment_s_name() {
+        let migration = MIGRATIONS
+            .iter()
+            .find(|migration| migration.name == DEPLOYMENT)
+            .expect("the migration is in the list");
+        let names = Deployment::ALL.map(|deployment| format!("'{}'", deployment.name()));
+        let check = format!("CHECK (name IN ({}))", names.join(", "));
+        assert!(migration.sql.contains(&check), "{check}");
+        // Every login that reaches the schema compares, each with rights of its own.
+        assert!(
+            migration
+                .sql
+                .contains("EXECUTE ON FUNCTION central_identity.which_deployment() TO PUBLIC;")
+        );
     }
 
     #[test]

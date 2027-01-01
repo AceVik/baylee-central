@@ -50,6 +50,16 @@ fn download_page(lang: Lang, downloads: Option<Downloads>) -> String {
 }
 
 fn page(page: Page, lang: Lang, downloads: Option<Downloads>) -> String {
+    page_at("https://baylee.app", page, lang, downloads, false)
+}
+
+fn page_at(
+    origin: &str,
+    page: Page,
+    lang: Lang,
+    downloads: Option<Downloads>,
+    browser: bool,
+) -> String {
     let data = Snapshot {
         downloads,
         ..Snapshot::default()
@@ -58,14 +68,36 @@ fn page(page: Page, lang: Lang, downloads: Option<Downloads>) -> String {
         page,
         &Context {
             lang,
-            origin: "https://baylee.app",
+            origin,
             assets: &Assets::default(),
             data: &data,
             machine: machine("", None, None, None),
             verification: None,
-            browser: false,
+            browser,
         },
     )
+}
+
+/// Baylee in the browser is on the official gateway of the site's own deployment: the
+/// button, the address beside it and the answer in the FAQ, in every language.
+#[test]
+fn a_site_sends_to_its_own_deployment_s_play_page() {
+    const LIVE: &str = "gateway.baylee.app";
+    const STAGING: &str = "gateway-staging.home.baylee.app";
+    for (site, own, other) in [
+        ("https://baylee.app", LIVE, STAGING),
+        ("https://staging.home.baylee.app", STAGING, LIVE),
+        ("http://127.0.0.1:5173", LIVE, STAGING),
+    ] {
+        for lang in Lang::ALL {
+            for page in [Page::Download, Page::Faq] {
+                let html = page_at(site, page, lang, None, true);
+                assert!(html.contains(&format!("https://{own}/play/")), "{site}");
+                assert!(html.contains(&format!(">{own}<")), "{site}");
+                assert!(!html.contains(other), "{site}");
+            }
+        }
+    }
 }
 
 /// The part of `html` from `from` to the next `until`.

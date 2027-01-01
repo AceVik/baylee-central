@@ -142,10 +142,12 @@ this build knows as one JSON line, `{"modes": ["--dev", …]}`, reads nothing
 and connects to nothing, so that a tool can ask before it relies on one; a
 build older than it ends `--modes` with its usage and status 1.
 
-- `--accounts-stdin` serves the live native account protocol. The endpoint is
-  always `https://central.baylee.app`, and the official gateway is the compiled
+- `--accounts-stdin` serves the native account protocol. The endpoint is
+  `https://central.baylee.app`, and the official gateway is the compiled
   `OFFICIAL_ORIGIN` with its compiled aliases (`central_api::OFFICIAL_ALIASES`,
-  its old address, which is also the legacy migration's); none is configurable.
+  its old address, which is also the legacy migration's); no address is
+  configurable. Only `"deployment": "staging"` takes staging's compiled names for
+  all of them ([running staging](#running-staging)).
   Input:
   `listen`, `database`, `opaque_setup`, `bridge`, `token_keys`
   ([below](#rotating-the-signing-key)), and optionally `browser: {"listen": …}` for the
@@ -164,12 +166,13 @@ build older than it ends `--modes` with its usage and status 1.
   picture socket the service would refuse is refused here too. The installer asks it before
   it stops anything.
 - `--check-database` takes just `database` and `legacy`, each a database login
-  in the same form as `database` below. It opens the pending, account and legacy
+  in the same form as `database` below, and `deployment`. It opens the pending, account and legacy
   stores, checks their privileges, reads registration and checks a legacy lookup.
   It starts no listeners or jobs and emits no rows. The HTTP liveness route has
   no database query.
 - `--migrate-stdin` applies pending migrations once under the migration login
-  and exits. Input: `database` only. The service never migrates by itself.
+  and exits. Input: `database`, and on [staging](#running-staging) `deployment`. The
+  service never migrates by itself.
 - `--migrations` prints the migrations this build knows, and those without a way back, as one
   JSON line, `{"migrations": […], "one_way": […], "row_changes": {…}}`. It reads nothing and connects to nothing; the
   package's manifest is made from it.
@@ -591,6 +594,76 @@ donation figures 60 a minute together, Ko-fi's webhook 30 a minute) and
 `central-http/src/browser.rs` (the browser listener's). Lower numbers slow guessing and make it cheaper to
 keep someone out; higher ones the reverse. Changing one needs a build and a
 deploy; none is in `central.json`.
+
+## Running staging
+
+*Added 01.01.2027.* Central has two deployments, live and staging
+(`central_api::Deployment`). Staging is a second installation for trying a
+release before players get it. It runs the same signed packages: what was tried
+there is then installed on live unchanged, so no build and no feature differs
+between the two, and a document on the host says which one it is. Each has
+compiled names and there is no setting for any other:
+
+| | live | staging |
+| --- | --- | --- |
+| Central | `central.baylee.app` | `central-staging.home.baylee.app` |
+| official gateway | `gateway.baylee.app` and its compiled aliases | `gateway-staging.home.baylee.app`, no alias |
+| Baylee's own page | `play.baylee.app` | `play-staging.home.baylee.app` |
+| website | `baylee.app` | `staging.home.baylee.app` |
+| Tower | `tower.baylee.app` | `tower-staging.home.baylee.app` |
+
+The word is `"deployment": "staging"` in a document and `DEPLOYMENT=staging` in
+the installer's settings. Without it everything is live, as before. Any other
+value, `live` and `null` included, is refused, so a typing mistake stops a
+program and never turns staging into live. Staging has an issuer of its own, so
+no password record, token or encrypted document of one deployment opens at the
+other.
+
+**What to put where**, beside what every installation needs:
+
+| File | On staging |
+| --- | --- |
+| `central.json` | `"deployment": "staging"`. `page.origin` is `https://play-staging.home.baylee.app`, `mail.site` `https://staging.home.baylee.app`, `tower_origin` `https://tower-staging.home.baylee.app`, each only if that part runs. No `legacy` |
+| `migrate.json` | `"deployment": "staging"` beside `database` |
+| `deploy-hook.env` | `DEPLOYMENT=staging` |
+| the website's `web.json` | `"origin": "https://staging.home.baylee.app"`; it has no key of its own |
+| the [official gateway](#the-official-gateway)'s row | its statement with `https://gateway-staging.home.baylee.app` as origin and website |
+| the proxy | the names of the table, each to the same listener as on live, with the `Host` unchanged |
+| secrets | its own, from `--generate-secrets`: OPAQUE setup, bridge, signing key and push key. Never a copy of live's |
+
+Every document an operator gives a mode together with a `database` takes the
+same key: the appointment, AI players, the sweeps and the counts, the rerank, the
+deck lift, the page's gateways, the two steps after a restore, the cosmetics
+imports and the card ingest. `--legacy-import-stdin`,
+`--legacy-deadline-stdin` and `--import-reports-stdin` do not: what they bring is
+live's alone.
+
+**What stops a wrong combination:**
+
+- The database knows whose it is
+  ([migration 000090](operations/migrations.md#whose-a-database-is-migration-000090)).
+  The migration writes it once, and refuses a database of the other deployment
+  without a change. The service and every mode compare before they read or write
+  anything, and say `the database belongs to another deployment than the document
+  says`.
+- A staging document with a `legacy` block does not start. Staging has no old
+  accounts: discovery never names an old sign-in, every request of the move is
+  refused, and a client bound to staging refuses to send an old password at all.
+- A page, a Tower or a mail site of the other deployment does not start.
+  `--check-accounts-stdin` finds all of these without connecting to anything.
+- Where `central.json` and `deploy-hook.env` disagree, Central answers
+  `/health/live` under its own name only, so the installer's check after the start
+  fails and the installation goes back.
+- No gateway can be registered at a name of the other deployment, nor at the
+  official one of either.
+- The website's browser code is one file for both. The page's own address
+  decides which Central it is bound to: exactly staging's site is staging, any
+  other is live.
+
+Do not restore a dump of one deployment into the other. It carries the record of
+whose it is and is refused there. There is no command that changes the record.
+Begin staging with an empty database, accounts made there and the
+[provisioning](#provisioning-once-as-a-database-superuser) of any other host.
 
 ## The browser listener
 
@@ -2910,6 +2983,7 @@ by others). A line that is not understood stops the updates.
 | Setting | Default |
 | --- | --- |
 | `AUTO_UPDATE` | `on` |
+| `DEPLOYMENT` | absent, which is live; `staging` is the only word ([running staging](#running-staging)) |
 | `MAIL_TO`, `MAILER`, `MAILER_TOKEN` | set `MAIL_TO` for automatic updates. The local mailer defaults to `127.0.0.1:28795` and reads its token from `/etc/baylee-central/deploy-mailer.token` |
 | `RELEASE_KEYS` | `/etc/baylee-central/release-keys` |
 | `CENTRAL_ROOT`, `UNIT`, `LISTEN`, `BROWSER_LISTEN` | `/opt/baylee-central`, `baylee-central`, `127.0.0.1:28790`, `127.0.0.1:28791` |

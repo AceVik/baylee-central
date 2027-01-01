@@ -342,9 +342,9 @@ async fn serve() -> Result<(), ()> {
         settings.token_keys.keys()?,
     )
     .and_then(|identity| settings.identity_destinations(identity))
-    .map(|identity| match &legacy {
+    .and_then(|identity| match &legacy {
         Some(legacy) => identity.with_legacy(legacy.clone()),
-        None => identity,
+        None => Ok(identity),
     })
     .map(|identity| match mailer {
         Some(mailer) => identity.with_mailer(mailer),

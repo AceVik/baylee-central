@@ -8,9 +8,12 @@
 //! every remaining password hash, travels through a pipe and never through a
 //! file. Nothing is printed but counts, a digest and refusals naming legacy
 //! ids.
-use super::production::Database;
-use central_api::legacy::valid_import_snapshot;
-use central_postgres::{LegacyRow, MAX_LEGACY_ROWS, connect_server, import_legacy};
+//!
+//! Only live has old accounts, so neither document has a `deployment`: both
+//! modes open live's database and no other.
+use super::{opening::open, production::Database};
+use central_api::{Deployment, legacy::valid_import_snapshot};
+use central_postgres::{LegacyRow, MAX_LEGACY_ROWS, import_legacy};
 use serde::Deserialize;
 use std::{io::Read, process::ExitCode};
 use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
@@ -25,13 +28,13 @@ const MAX_IMPORT: usize = 32 * 1024 * 1024;
 
 #[derive(Deserialize, Zeroize, ZeroizeOnDrop)]
 #[serde(deny_unknown_fields)]
-struct Operator {
+pub(super) struct Operator {
     database: Database,
 }
 
 #[derive(Deserialize, Zeroize, ZeroizeOnDrop)]
 #[serde(deny_unknown_fields)]
-struct Deadline {
+pub(super) struct Deadline {
     database: Database,
     /// `YYYY-MM-DD`, the start of that day in UTC; `null` clears it.
     deadline: Option<String>,
@@ -153,7 +156,7 @@ async fn import() -> Result<(u64, String), String> {
         .server()
         .map_err(|()| "the database settings are invalid".to_owned())?;
     drop(operator);
-    let db = connect_server(database)
+    let db = open(database, Deployment::Live)
         .await
         .map_err(|_| "the database is unavailable".to_owned())?;
     let imported = import_legacy(&db, rows, export.count, export.digest).await;
@@ -188,7 +191,7 @@ async fn deadline() -> Result<Option<i64>, ()> {
     let mut settings: Deadline = serde_json::from_slice(&bytes).map_err(|_| ())?;
     drop(bytes);
     let database = settings.database.server()?;
-    let db = connect_server(database).await.map_err(|_| ())?;
+    let db = open(database, Deployment::Live).await.map_err(|_| ())?;
     let set = central_postgres::set_legacy_deadline(&db, settings.deadline.as_deref()).await;
     let closed = db.close().await;
     let set = set.map_err(|_| ())?;

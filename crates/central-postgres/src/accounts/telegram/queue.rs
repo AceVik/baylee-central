@@ -60,7 +60,10 @@ impl AccountStore {
         let mut lines = Vec::new();
         let mut taken = Vec::new();
         for item in &items {
-            if fold(&mut lines, Line::read(item, german)?) {
+            if fold(
+                &mut lines,
+                Line::read(item, german, self.deployment.site())?,
+            ) {
                 taken.push(item.try_get::<Uuid>("", "id").map_err(unavailable)?);
             }
         }
@@ -210,10 +213,10 @@ impl std::fmt::Display for Line {
 }
 
 impl Line {
-    fn read(row: &QueryResult, german: bool) -> Result<Self, Error> {
+    fn read(row: &QueryResult, german: bool, site: &str) -> Result<Self, Error> {
         Ok(Self {
             said: Said {
-                text: words(row, german)?,
+                text: words(row, german, site)?,
                 peer: row.try_get("", "peer").map_err(unavailable)?,
                 signature: row.try_get("", "signature").map_err(unavailable)?,
             },
@@ -222,7 +225,8 @@ impl Line {
     }
 }
 
-fn words(row: &QueryResult, de: bool) -> Result<String, Error> {
+/// One event in words; `site` is the website the deployment links to.
+fn words(row: &QueryResult, de: bool, site: &str) -> Result<String, Error> {
     let event: i32 = row.try_get("", "event").map_err(unavailable)?;
     let value = |key: &str| row.try_get::<Option<String>>("", key).map_err(unavailable);
     let version = release(value("version")?.as_deref());
@@ -244,7 +248,7 @@ fn words(row: &QueryResult, de: bool) -> Result<String, Error> {
                 _ => "Feedback",
             };
             format!(
-                "{kind} · {version} https://baylee.app/{}/account/admin/feedback",
+                "{kind} · {version} {site}/{}/account/admin/feedback",
                 word("de", "en")
             )
         }

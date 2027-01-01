@@ -299,7 +299,8 @@ export class Work {
 }
 
 /**
- * The origin of the Central this module is bound to: the live one.
+ * The origin of the Central this module is bound to: the live one, unless the page
+ * is staging's ([`from_page`]).
  */
 export function central_origin(): string;
 
@@ -338,6 +339,13 @@ export function enrollment_finish(state: Enrollment, response: Uint8Array | numb
  * `UUIDv7` or epoch zero.
  */
 export function enrollment_start(password: string, account: Uint8Array | number[], epoch: bigint): Enrollment;
+
+/**
+ * Bind the module to the deployment whose website is at `origin`, the page's own
+ * (`self.location.origin`): staging's for exactly staging's, live's for any other.
+ * The worker calls it once before its first step; a second call changes nothing.
+ */
+export function from_page(origin: string): void;
 
 /**
  * Check that `BrowserSession`'s `wrapped_master` opens, and keep nothing.
@@ -506,6 +514,7 @@ export interface InitOutput {
     readonly enrollment_finish: (a: number, b: number, c: number) => [number, number, number];
     readonly enrollment_message: (a: number) => [number, number];
     readonly enrollment_start: (a: number, b: number, c: number, d: number, e: bigint) => [number, number, number];
+    readonly from_page: (a: number, b: number) => void;
     readonly login_confirm: (a: number, b: number, c: number) => [number, number];
     readonly login_finish: (a: number, b: number, c: number) => [number, number, number];
     readonly login_message: (a: number) => [number, number];

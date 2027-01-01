@@ -16,6 +16,7 @@ import init, {
   chat_unlock,
   enrollment_finish,
   enrollment_start,
+  from_page,
   login_confirm,
   login_finish,
   login_start,
@@ -64,7 +65,11 @@ interface DeliveryMessage {
 type CryptoRequest = Record<string, unknown>;
 
 const workerSelf = self as unknown as DedicatedWorkerGlobalScope;
-const ready = init({ module_or_path: "./central_web_crypto_bg.wasm" });
+// One module for both deployments: the page's own address says which Central it is
+// bound to (docs/operations.md §"Running staging"), before the first request.
+const ready = init({ module_or_path: "./central_web_crypto_bg.wasm" }).then(() => {
+  from_page(workerSelf.location.origin);
+});
 
 let enrollment: Enrollment | null = null;
 let login: Login | null = null;

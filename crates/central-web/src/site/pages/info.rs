@@ -282,7 +282,10 @@ fn questions(cx: &Context<'_>) -> Vec<(&'static str, Vec<Piece>)> {
             .map_or(all.len(), |at| at + 1);
         all.insert(
             after,
-            (words::faq_browser_q(lang), words::faq_browser_a(lang)),
+            (
+                words::faq_browser_q(lang),
+                words::faq_browser_a(lang, cx.play_name()),
+            ),
         );
     }
     all
@@ -293,13 +296,14 @@ pub fn faq(cx: &Context<'_>) -> Built {
     let mut meta = Meta::new(words::title_faq(lang), words::desc_faq(lang), "img/og.jpg");
     meta.trail
         .push((words::faq_title(lang).to_owned(), Page::Faq));
-    let link = move |tag: &str| match tag {
+    let play = cx.play();
+    let link = |tag: &str| match tag {
         "privacy" => Some(Page::Privacy.path(lang)),
         "security" => Some(Page::Security.path(lang)),
         "gateways" => Some(Page::Gateways.path(lang)),
         "contact" => Some(Page::Contact.path(lang)),
         "reset" => Some(Page::Reset.path(lang)),
-        _ => reach_link(lang, tag),
+        _ => reach_link(lang, &play, tag),
     };
     let all = questions(cx);
     let entities: Vec<serde_json::Value> = all

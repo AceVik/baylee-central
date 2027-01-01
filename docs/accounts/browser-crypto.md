@@ -53,7 +53,13 @@ call is the page's.
   proof, record, wrapped_master }`: KE3 for the current password (a wrong
   one fails here) and the same master key under the new one, as
   `Session::change_password` makes them
-- `central_origin()`, the Central the module is bound to (the live one)
+- `from_page(origin)` binds the module to the deployment whose website is at
+  `origin`; the Worker calls it once, with its own `self.location.origin`, before
+  the first step. Exactly staging's site is staging, any other address is live,
+  and a second call changes nothing (01.01.2027,
+  [running staging](../operations.md#running-staging))
+- `central_origin()`, the Central the module is bound to (live's, or staging's
+  on staging's page)
 - `work_start(nonce, memory, passes, parts, difficulty)` → a `Work` state,
   and `Work.search(part, from, tries)` → the first of `tries` counters
   from `from` that solves the part, or nothing: registration's proof of

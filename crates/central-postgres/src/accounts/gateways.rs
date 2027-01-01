@@ -4,11 +4,12 @@ use super::{
     statement, uuid,
 };
 use central_api::{
+    Endpoint,
     gateway::{
         GatewayActivity, GatewayFigures, GatewayListing, GatewayMetadata, PublicPopulation,
         validate_origin,
     },
-    is_official_origin,
+    is_reserved_origin,
 };
 use sea_orm::{ConnectionTrait, DatabaseTransaction, TransactionTrait, Value, prelude::Uuid};
 
@@ -70,6 +71,12 @@ async fn lock_owner(tx: &DatabaseTransaction, session: &Token) -> Result<Uuid, E
 }
 
 impl AccountStore {
+    /// Whether `origin` is no address a registered gateway may have: the official
+    /// gateway's in either deployment, or any name of the deployment this is not.
+    pub(super) fn is_taken(&self, origin: &str) -> bool {
+        is_reserved_origin(origin) || Endpoint::from(self.deployment).is_foreign(origin)
+    }
+
     /// Reserve a gateway for the authenticated account; separate operator approval is mandatory.
     ///
     /// # Errors
@@ -77,9 +84,9 @@ impl AccountStore {
     ///
     /// Rejects invalid metadata/session, foreign or approved origins and the owner quota.
     /// The official gateway's origins are the bridge's alone
-    /// ([`is_official_origin`]): a registered credential for one would redeem
+    /// ([`is_reserved_origin`]): a registered credential for one would redeem
     /// that audience's tickets a second time, so it is a conflict before
-    /// anything else is looked at.
+    /// anything else is looked at. So is every name of the other deployment.
     pub async fn register_gateway(
         &self,
         session: &Token,
@@ -89,7 +96,7 @@ impl AccountStore {
         heartbeat: &Token,
         development: bool,
     ) -> Result<[u8; 16], Error> {
-        if is_official_origin(origin) {
+        if self.is_taken(origin) {
             return Err(Error::Conflict);
         }
         validate_origin(origin, development)?;
@@ -438,8 +445,9 @@ impl AccountStore {
     /// bridge credential: the public metadata and liveness of the official row
     /// and of no other, at most once per five seconds. The row is the official
     /// gateway while its origin is one of the bridge's `origins` (canonical
-    /// first), which a live service (`development` false) holds to the
-    /// compiled ones ([`is_official_origin`]); the website may be on any of
+    /// first), which a deployed service (`development` false) holds to its
+    /// deployment's compiled ones ([`Endpoint::is_official`]), never to the other
+    /// deployment's; the website may be on any of
     /// them, so a gateway that still names its old address keeps its entry.
     /// A plain heartbeat reports no activity and clears what a pulse stored.
     ///
@@ -482,7 +490,8 @@ impl AccountStore {
         activity: Option<GatewayActivity>,
     ) -> Result<(), Error> {
         let [players, playing, tables, games] = counts(activity)?;
-        if set.is_empty() || (!development && !set.iter().all(|o| is_official_origin(o.as_ref()))) {
+        let own = Endpoint::from(self.deployment);
+        if set.is_empty() || (!development && !set.iter().all(|o| own.is_official(o.as_ref()))) {
             return Err(Error::Rejected);
         }
         for origin in set {

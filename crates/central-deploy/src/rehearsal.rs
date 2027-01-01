@@ -7,6 +7,7 @@ use crate::database::{Database, plain_sql};
 use crate::fail::{During as _, Fail, Result};
 use crate::server::Server;
 use crate::settings::Settings;
+use central_api::Deployment;
 use central_package::manifest::{GRANTS, NO_RIGHTS, SERVICE};
 use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet};
@@ -84,11 +85,14 @@ pub fn run(server: &Server<'_>, back: bool) -> Result<()> {
     let executable = std::env::current_exe().during("the installer")?;
     let bin = settings.bin();
     let grants = settings.grants();
-    let args = [
+    let (unit, network) = (format!("--unit={UNIT}"), network()?);
+    let input = format!("StandardInput=file:{}", dump.display());
+    let paths = format!("BindPaths={}:{WORK}", folder.display());
+    let mut args = vec![
         "--quiet",
         "--collect",
         "--wait",
-        &format!("--unit={UNIT}"),
+        &unit,
         "-p",
         "User=central-rehearsal",
         "-p",
@@ -120,9 +124,9 @@ pub fn run(server: &Server<'_>, back: bool) -> Result<()> {
         "-p",
         "StandardOutput=journal",
         "-p",
-        &format!("StandardInput=file:{}", dump.display()),
+        &input,
         "-p",
-        &format!("BindPaths={}:{WORK}", folder.display()),
+        &paths,
         executable.to_str().during("the installer's path")?,
         "try-copy",
         server.package.to_str().during("the package's path")?,
@@ -132,9 +136,10 @@ pub fn run(server: &Server<'_>, back: bool) -> Result<()> {
             "-"
         },
         grants.to_str().during("the grants' path")?,
-        &network()?,
+        &network,
         &roles,
     ];
+    args.extend(saying(settings.deployment));
     command::run(
         "systemd-run",
         &args,
@@ -149,14 +154,48 @@ fn tool(program: &str, args: &[&str]) -> Result<()> {
     command::run(program, args, Input::Nothing, MINUTE).map(|_| ())
 }
 
+/// What the worker is told of the deployment, after everything else: nothing live,
+/// so that its command is the one it has always been.
+fn saying(deployment: Deployment) -> Option<&'static str> {
+    (deployment != Deployment::Live).then(|| deployment.name())
+}
+
+/// What the worker was told ([`saying`]).
+fn said(more: &[&str]) -> Result<Deployment> {
+    match more {
+        [] => Ok(Deployment::Live),
+        ["staging"] => Ok(Deployment::Staging),
+        _ => Err(Fail::new(
+            "the rehearsal was told of no deployment there is",
+        )),
+    }
+}
+
+/// What a mode of the service reads, with the one word a staging database needs
+/// beside it ([`saying`]).
+fn document(mut input: serde_json::Value, deployment: Deployment) -> serde_json::Value {
+    if let (Some(name), Some(fields)) = (saying(deployment), input.as_object_mut()) {
+        fields.insert("deployment".into(), name.into());
+    }
+    input
+}
+
 /// The archive is the worker's stdin. The unit kills the entire control group
 /// on exit, even if PostgreSQL cannot shut down normally.
-pub fn worker(package: &Path, bin: &Path, grants: &Path, outside: &str, roles: &str) -> Result<()> {
+pub fn worker(
+    package: &Path,
+    bin: &Path,
+    grants: &Path,
+    outside: &str,
+    roles: &str,
+    more: &[&str],
+) -> Result<()> {
+    let deployment = said(more)?;
     if network()? == outside {
         return Err(Fail::new("systemd did not isolate the rehearsal network"));
     }
     println!("central-deploy: starting the private database");
-    let trial = Trial::start(roles)?;
+    let trial = Trial::start(roles, deployment)?;
     let result = trial.check(package, bin, grants);
     let stopped = tool(
         &format!("{PG}/pg_ctl"),
@@ -166,6 +205,7 @@ pub fn worker(package: &Path, bin: &Path, grants: &Path, outside: &str, roles: &
 }
 
 struct Trial {
+    deployment: Deployment,
     name: String,
     password: String,
     certificate: String,
@@ -188,7 +228,7 @@ fn random() -> Result<String> {
 }
 
 impl Trial {
-    fn start(roles: &str) -> Result<Self> {
+    fn start(roles: &str, deployment: Deployment) -> Result<Self> {
         let data = format!("{WORK}/data");
         tool(
             &format!("{PG}/initdb"),
@@ -218,6 +258,7 @@ impl Trial {
             &["-D", &data, "-l", "/dev/null", "-w", "start"],
         )?;
         let trial = Self {
+            deployment,
             name: format!("trial_{}", random()?),
             password: random()?,
             certificate: fs::read_to_string(ca).during("the private certificate")?,
@@ -349,6 +390,7 @@ impl Trial {
             }
             _ => serde_json::Value::Null,
         };
+        let input = document(input, self.deployment);
         println!("central-deploy: rehearsal {mode}");
         let program = folder.join(SERVICE);
         command::run(
@@ -494,6 +536,28 @@ impl Changes {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The service of a release from before there were two deployments refuses a
+    /// key it does not know, and live's rehearsal may run one (`back`).
+    #[test]
+    fn live_s_rehearsal_says_what_it_always_has_and_staging_s_one_word_more() {
+        let input = serde_json::json!({"database": {"user": "central_migrator"}});
+        assert_eq!(document(input.clone(), Deployment::Live), input);
+        assert_eq!(
+            document(input, Deployment::Staging),
+            serde_json::json!({
+                "database": {"user": "central_migrator"}, "deployment": "staging"
+            })
+        );
+        let none = serde_json::Value::Null;
+        assert_eq!(document(none.clone(), Deployment::Staging), none);
+        for deployment in Deployment::ALL {
+            let told: Vec<&str> = saying(deployment).into_iter().collect();
+            assert_eq!(said(&told).unwrap(), deployment);
+        }
+        assert!(saying(Deployment::Live).is_none());
+        assert!(said(&["live"]).is_err() && said(&["staging", "staging"]).is_err());
+    }
 
     #[test]
     fn the_copy_has_the_live_roles_and_no_other_word_gets_into_its_sql() {

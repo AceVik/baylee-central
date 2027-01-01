@@ -22,18 +22,23 @@ pub struct LegacyEnrollment {
 
 /// The gateway a move names: the official gateway's compiled origin from
 /// before it moved with the live endpoint, an explicit loopback one in
-/// development.
+/// development. A deployment without the move names none.
 fn official(endpoint: &Endpoint, gateway: &str) -> Result<(), Error> {
-    match endpoint.legacy_origin() {
-        Some(official) if official == gateway => Ok(()),
-        Some(_) => Err(Error::Rejected),
-        None => Endpoint::development(gateway).map(|_| ()),
+    if !endpoint.is_deployed() {
+        return Endpoint::development(gateway).map(|_| ());
+    }
+    if endpoint.legacy_move_origin() == Some(gateway) {
+        Ok(())
+    } else {
+        Err(Error::Rejected)
     }
 }
 
 /// Sign in a legacy account at this Central with its old password, after
 /// [`crate::discover`] answered `Legacy`. The password reaches the
-/// transport's endpoint alone.
+/// transport's endpoint alone, and leaves this program only where there is
+/// such a move ([`Endpoint::has_legacy_move`]): on staging nothing is sent,
+/// whatever its Central answered before.
 ///
 /// # Errors
 /// `Rejected` for every refusal before the proof and for a forced change or a
@@ -45,6 +50,9 @@ pub fn legacy_login(
     username: String,
     password: &str,
 ) -> Result<LegacyEnrollment, Error> {
+    if !transport.endpoint().has_legacy_move() {
+        return Err(Error::Rejected);
+    }
     let request = Request::LegacyLogin {
         username,
         password: LegacyPassword::new(password.to_owned()),

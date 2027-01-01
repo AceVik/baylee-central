@@ -4,8 +4,9 @@
 
 use crate::fail::{Fail, Result};
 use crate::http::{Web, loopback};
-use crate::server::WEB_HOST;
+use crate::server::bare;
 use crate::settings::Settings;
+use central_api::Deployment;
 use std::net::SocketAddr;
 
 /// `front`: asks the website over its public address, as a browser does.
@@ -13,7 +14,8 @@ use std::net::SocketAddr;
 /// # Errors
 /// When it does not answer, or a word is not passed on.
 pub fn ask() -> Result<()> {
-    asked(&public())
+    let deployment = Settings::load()?.deployment;
+    asked(deployment.site(), deployment)
 }
 
 /// The same as a part of `check`, where it counts: once Central here lets people
@@ -24,27 +26,33 @@ pub fn ask() -> Result<()> {
 /// When a word is not passed on.
 pub fn check(settings: &Settings) -> Result<Option<String>> {
     let here = format!("http://{}", settings.web_listen);
-    look(settings.browser_listen, &here, &public())
+    look(
+        settings.browser_listen,
+        &here,
+        settings.deployment.site(),
+        settings.deployment,
+    )
 }
 
-fn public() -> String {
-    format!("https://{WEB_HOST}")
+fn asked(site: &str, deployment: Deployment) -> Result<()> {
+    Web::new(site).hands_on(site, bare(deployment.site()))
 }
 
-fn asked(site: &str) -> Result<()> {
-    Web::new(site).hands_on(site, WEB_HOST)
-}
-
-fn look(central: SocketAddr, here: &str, site: &str) -> Result<Option<String>> {
-    if let Err(why) = served(central) {
+fn look(
+    central: SocketAddr,
+    here: &str,
+    site: &str,
+    deployment: Deployment,
+) -> Result<Option<String>> {
+    if let Err(why) = served(central, deployment) {
         return Ok(Some(format!("the front is not asked: {why}")));
     }
     // The website that runs may be older than this word: the release that brings
     // it has to get in.
-    if let Err(why) = asked(here) {
+    if let Err(why) = asked(here, deployment) {
         return Ok(Some(format!("the front is not asked: {why}")));
     }
-    match asked(site) {
+    match asked(site, deployment) {
         Ok(()) => Ok(None),
         Err(why) if why.passing => Ok(Some(format!("the front was not reached: {why}"))),
         Err(why) => Err(why),
@@ -58,9 +66,10 @@ fn look(central: SocketAddr, here: &str, site: &str) -> Result<Option<String>> {
 ///
 /// # Errors
 /// When they do not, or Central does not say.
-fn served(central: SocketAddr) -> Result<()> {
+fn served(central: SocketAddr, deployment: Deployment) -> Result<()> {
+    let (origin, host) = (deployment.site(), bare(deployment.site()));
     let head = format!(
-        "POST /api/v1 HTTP/1.1\r\nHost: {WEB_HOST}\r\nOrigin: https://{WEB_HOST}\r\n\
+        "POST /api/v1 HTTP/1.1\r\nHost: {host}\r\nOrigin: {origin}\r\n\
          X-Baylee-Central: 1\r\nX-Forwarded-For: 127.0.0.1\r\n\
          Content-Type: application/json\r\nContent-Length: {}\r\n",
         SERVED.len()
@@ -84,6 +93,8 @@ mod tests {
     use std::net::TcpListener;
     use std::sync::Arc;
     use std::sync::atomic::{AtomicUsize, Ordering};
+
+    const LIVE: Deployment = Deployment::Live;
 
     /// A server of this test's own: what it answers to a request's head, and how
     /// often it was asked.
@@ -159,11 +170,11 @@ mod tests {
     fn the_front_is_asked_where_browsers_sign_in_at_gateways() {
         let (central, here) = (Here::central(200), Here::website(200, true));
         let front = Here::website(200, true);
-        assert_eq!(look(central.0, &here.site(), &front.site()), Ok(None));
+        assert_eq!(look(central.0, &here.site(), &front.site(), LIVE), Ok(None));
         assert_eq!((here.times(), front.times()), (2, 2));
 
         let front = Here::website(200, false);
-        let why = look(central.0, &here.site(), &front.site()).unwrap_err();
+        let why = look(central.0, &here.site(), &front.site(), LIVE).unwrap_err();
         assert!(why.to_string().contains("must pass both on"), "{why}");
     }
 
@@ -178,14 +189,16 @@ mod tests {
             (Here::central(503).0, "Central answers 503"),
             (still, "connecting"),
         ] {
-            let told = look(central, &here.site(), &front.site()).unwrap().unwrap();
+            let told = look(central, &here.site(), &front.site(), LIVE)
+                .unwrap()
+                .unwrap();
             let wanted = format!("the front is not asked: {why}");
             assert!(told.starts_with(&wanted), "{told}");
         }
         assert_eq!(here.times(), 0);
         // the website here is older than the word
         let older = Here::website(200, false);
-        let told = look(Here::central(200).0, &older.site(), &front.site()).unwrap();
+        let told = look(Here::central(200).0, &older.site(), &front.site(), LIVE).unwrap();
         assert!(told.unwrap().starts_with("the front is not asked: "));
         assert_eq!(front.times(), 0);
     }
@@ -194,9 +207,39 @@ mod tests {
     fn a_front_that_does_not_answer_holds_nothing_up() {
         let (central, here) = (Here::central(200), Here::website(200, true));
         let front = Here::website(502, true);
-        let told = look(central.0, &here.site(), &front.site()).unwrap();
+        let told = look(central.0, &here.site(), &front.site(), LIVE).unwrap();
         assert!(told.unwrap().starts_with("the front was not reached: "));
         // by hand it is a failure all the same
-        assert!(asked(&front.site()).is_err());
+        assert!(asked(&front.site(), LIVE).is_err());
+    }
+
+    /// Staging's Central and website are asked by staging's names, which are the only
+    /// ones they answer to.
+    #[test]
+    fn staging_s_front_is_asked_by_staging_s_names() {
+        let answer = |asked: &str| {
+            assert!(
+                asked.contains("\r\nhost: staging.home.baylee.app\r\n"),
+                "{asked}"
+            );
+            let word = asked
+                .lines()
+                .find_map(|line| line.strip_prefix("sec-fetch-site: "));
+            let word = word.map_or_else(String::new, |word| {
+                format!("Server-Timing: came;desc=\"{word}\"\r\n")
+            });
+            format!("HTTP/1.1 200 X\r\nContent-Length: 0\r\nConnection: close\r\n{word}\r\n")
+        };
+        let central = Here::says(move |asked| {
+            assert!(asked.contains("\r\norigin: https://staging.home.baylee.app\r\n"));
+            answer(asked)
+        });
+        let (here, front) = (Here::says(answer), Here::says(answer));
+        let staging = Deployment::Staging;
+        assert_eq!(
+            look(central.0, &here.site(), &front.site(), staging),
+            Ok(None)
+        );
+        assert_eq!((here.times(), front.times()), (2, 2));
     }
 }

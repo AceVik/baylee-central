@@ -84,6 +84,11 @@ pub(crate) async fn run(operator: &DatabaseConnection) {
         .execute_unprepared(include_str!("../../../../ops/advent-importer-grants.sql"))
         .await
         .unwrap();
+    super::deployment::importer(
+        "central_advent_importer",
+        "CENTRAL_TEST_ADVENT_IMPORT_PASSWORD",
+    )
+    .await;
     let db = connect_dev(super::config(
         "central_advent_importer",
         "CENTRAL_TEST_ADVENT_IMPORT_PASSWORD",

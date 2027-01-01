@@ -694,7 +694,7 @@ pub struct Gateway {
     pub website: String,
     /// A heartbeat arrived within the last 90 seconds.
     pub online: bool,
-    /// The origin Central's API calls official (`is_official_origin`):
+    /// The origin Central's API calls official (`Endpoint::is_official`):
     /// the server lists it first, and the pages do not mark it (owner,
     /// 12.11.2026: there are no official gateways).
     pub official: bool,

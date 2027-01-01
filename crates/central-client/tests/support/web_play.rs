@@ -509,8 +509,9 @@ fn an_outsider_learns_nothing(fixture: &Fixture<'_>, cookie: &Token) {
 /// The gateway learns whether the sign-in is served by ending a session nobody has: that
 /// answers, and only reads, the credential's check included. A transaction that writes or
 /// locks a row takes the next transaction number, and none is taken. (The database's own
-/// upkeep may take one meanwhile, so one quiet round of a few proves it; a probe that
-/// wrote would take one in each.)
+/// upkeep and the suite that runs beside this one on the same server may take one
+/// meanwhile, so one quiet round of many proves it; a probe that wrote would take one
+/// in each.)
 fn a_gateway_may_ask_what_is_served(fixture: &Fixture<'_>, other: &Token, pending: &Token) {
     let Fixture {
         http,
@@ -532,7 +533,7 @@ fn a_gateway_may_ask_what_is_served(fixture: &Fixture<'_>, other: &Token, pendin
             .unwrap()
     };
     let mut quiet = false;
-    for _ in 0..5 {
+    for _ in 0..40 {
         let before = next();
         let nobody = hex(Token::generate().unwrap().digest()[..16]
             .try_into()
@@ -547,7 +548,11 @@ fn a_gateway_may_ask_what_is_served(fixture: &Fixture<'_>, other: &Token, pendin
             http.exchange(&end(&nobody), Some(pending.into())).err(),
             Some(Error::Rejected)
         );
-        quiet |= next() == before;
+        quiet = next() == before;
+        if quiet {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
     }
     assert!(quiet, "the question leaves no trace");
     for malformed in ["", "ab", &"AB".repeat(16)] {

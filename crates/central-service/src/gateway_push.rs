@@ -2,7 +2,7 @@
 //!
 //! Live only: the delivery below reaches public HTTPS addresses, and the official gateway's
 //! one compiled host at the address the operator set. A development service runs no sender.
-use central_api::{OFFICIAL_ORIGIN, SignedToken};
+use central_api::{Deployment, SignedToken};
 use central_crypto::jwt::{PublicKey, SigningKey};
 use central_identity::{GatewayDelivery, GatewayOutcome, IdentityService, TokenKeys};
 use central_outbound::{Agent, Limits, Pin, agent};
@@ -50,15 +50,18 @@ impl TokenKeyConfig {
     }
 }
 
-/// Where the official gateway is reached when it runs beside this service: its own compiled
-/// host, at the address the operator set. The call stays verified HTTPS to that name. Nothing
+/// Where the official gateway is reached when it runs beside this service: its deployment's
+/// compiled host, at the address the operator set. The call stays verified HTTPS to that name. Nothing
 /// else reaches a private address, and a value that cannot be read stops the service rather
 /// than silently leaving the official gateway to catch-up.
-pub(super) fn official_pin(address: Option<&str>) -> Result<Option<Pin>, ()> {
+pub(super) fn official_pin(
+    address: Option<&str>,
+    deployment: Deployment,
+) -> Result<Option<Pin>, ()> {
     let Some(address) = address else {
         return Ok(None);
     };
-    let host = OFFICIAL_ORIGIN.strip_prefix("https://").ok_or(())?;
+    let host = deployment.gateway().strip_prefix("https://").ok_or(())?;
     let address: SocketAddr = address.parse().map_err(|_| ())?;
     Pin::new(host, address).map(Some).map_err(|_| ())
 }
@@ -162,8 +165,12 @@ mod tests {
 
     #[test]
     fn the_official_address_is_optional_numeric_and_local() {
-        assert!(official_pin(None).unwrap().is_none());
-        assert!(official_pin(Some("127.0.0.1:443")).unwrap().is_some());
+        assert!(official_pin(None, Deployment::Live).unwrap().is_none());
+        assert!(
+            official_pin(Some("127.0.0.1:443"), Deployment::Live)
+                .unwrap()
+                .is_some()
+        );
         for refused in [
             "gateway.baylee.app:443",
             "localhost:443",
@@ -172,7 +179,10 @@ mod tests {
             "169.254.169.254:80",
             "",
         ] {
-            assert!(official_pin(Some(refused)).is_err(), "{refused}");
+            assert!(
+                official_pin(Some(refused), Deployment::Live).is_err(),
+                "{refused}"
+            );
         }
     }
 

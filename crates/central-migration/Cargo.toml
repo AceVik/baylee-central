@@ -11,5 +11,6 @@ description = "Explicit versioned PostgreSQL migrations for Baylee Central"
 workspace = true
 
 [dependencies]
+central-api = { path = "../central-api", version = "=0.1.0" }
 # The runner is first-party (src/lib.rs); SeaORM only connects and executes.
 sea-orm = { version = "=2.0.4", default-features = false, features = ["sqlx-postgres", "runtime-tokio-rustls"] }

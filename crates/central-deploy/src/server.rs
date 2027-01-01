@@ -36,9 +36,6 @@ const STEP: &str = "baylee-central-step.service";
 const LOCK: Duration = Duration::from_mins(1);
 /// The user the service, its check and its migration run as.
 const USER: &str = "central";
-/// The names the listeners answer to.
-const HOST: &str = "central.baylee.app";
-pub const WEB_HOST: &str = "baylee.app";
 /// How long a dump is kept.
 const DUMPS: Duration = Duration::from_hours(7 * 24);
 /// A dump's SQL while it is put back.
@@ -222,10 +219,17 @@ impl Server<'_> {
         }
     }
 
+    /// The name the service answers to. One that runs as the other deployment
+    /// refuses it, so it is never healthy here.
+    fn host(&self) -> &'static str {
+        bare(self.settings.deployment.central())
+    }
+
     /// What the service says it is: a release from before `/health/release`
     /// says nothing.
     fn commit(&self) -> String {
-        let said = http::get(self.settings.listen, HOST, "/health/release").unwrap_or_default();
+        let said =
+            http::get(self.settings.listen, self.host(), "/health/release").unwrap_or_default();
         said.trim().chars().take(60).collect()
     }
 
@@ -284,7 +288,7 @@ impl Machine for Server<'_> {
                 return Ok(None);
             }
             // Between two starts, or slow to answer: that is no "stands still".
-            if http::get(self.settings.listen, HOST, "/health/live").is_ok() {
+            if http::get(self.settings.listen, self.host(), "/health/live").is_ok() {
                 return Ok(Some(self.commit()));
             }
             if began.elapsed() > SILENT {
@@ -417,7 +421,7 @@ impl Machine for Server<'_> {
 
     fn healthy(&mut self, commit: Option<&str>) -> Result<()> {
         Self::until(&self.settings.unit, || {
-            http::get(self.settings.listen, HOST, "/health/live")?;
+            http::get(self.settings.listen, self.host(), "/health/live")?;
             let runs = self.commit();
             Ok(match commit {
                 Some(commit) if runs != commit => {
@@ -458,6 +462,7 @@ impl Machine for Server<'_> {
     fn website(&mut self, which: Which) -> Result<()> {
         let from = self.from(which);
         let Settings {
+            deployment,
             site,
             web_bin,
             web_unit,
@@ -487,7 +492,7 @@ impl Machine for Server<'_> {
         // Its robots.txt, which it writes itself: that needs neither Central
         // nor GitHub.
         Self::until(web_unit, || {
-            http::get(*web_listen, WEB_HOST, "/robots.txt").map(|_| Answer::Right)
+            http::get(*web_listen, bare(deployment.site()), "/robots.txt").map(|_| Answer::Right)
         })
     }
 
@@ -592,6 +597,11 @@ impl Unit {
                 .unwrap_or_default(),
         })
     }
+}
+
+/// A compiled origin as the name a listener answers to.
+pub fn bare(origin: &'static str) -> &'static str {
+    origin.trim_start_matches("https://")
 }
 
 /// The dumps, the newest first.

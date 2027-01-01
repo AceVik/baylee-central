@@ -1,4 +1,7 @@
-use crate::{DevConfig, ServerConfig, StoreError, connect_dev, connect_server};
+use crate::{
+    DevConfig, ServerConfig, StoreError, belongs_to, connect_dev, connection::open_server,
+};
+use central_api::Deployment;
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, EntityTrait, Statement};
 
 mod entity {
@@ -54,22 +57,35 @@ impl PendingAccountStore {
     ///
     /// Rejects excessive privileges, missing schema, unsupported version or failed I/O.
     pub async fn connect_dev(config: DevConfig) -> Result<Self, StoreError> {
-        Self::checked(connect_dev(config).await?).await
+        Self::connect_dev_for(config, Deployment::unsaid()).await
     }
 
-    /// Connect to a deployed server over verified TLS, with the same runtime-role
-    /// contract as [`Self::connect_dev`].
+    /// [`Self::connect_dev`] to a fixture that was migrated for `deployment`.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::connect_dev`], and a database of the other deployment.
+    pub async fn connect_dev_for(
+        config: DevConfig,
+        deployment: Deployment,
+    ) -> Result<Self, StoreError> {
+        Self::checked(connect_dev(config).await?, deployment).await
+    }
+
+    /// Connect to `deployment`'s server over verified TLS, with the same
+    /// runtime-role contract as [`Self::connect_dev`].
     ///
     /// # Errors
     ///
     /// Rejects excessive privileges, missing schema, unsupported version, an
-    /// unverified session or failed I/O.
-    pub async fn connect(config: ServerConfig) -> Result<Self, StoreError> {
-        Self::checked(connect_server(config).await?).await
+    /// unverified session, a database of the other deployment or failed I/O.
+    pub async fn connect(config: ServerConfig, deployment: Deployment) -> Result<Self, StoreError> {
+        Self::checked(open_server(config).await?, deployment).await
     }
 
-    /// The role contract runs on every connection path before any use.
-    async fn checked(db: DatabaseConnection) -> Result<Self, StoreError> {
+    /// The role contract and then whose the database is, on every connection path
+    /// before any use.
+    async fn checked(db: DatabaseConnection, deployment: Deployment) -> Result<Self, StoreError> {
         let allowed = db
             .query_one_raw(Statement::from_string(
                 DbBackend::Postgres,
@@ -85,7 +101,7 @@ impl PendingAccountStore {
             let _ = db.close().await;
             return Err(StoreError::UnsafeRole);
         }
-        Ok(Self(db))
+        belongs_to(db, deployment).await.map(Self)
     }
 
     /// Allocate a pending identifier with INSERT DEFAULT VALUES RETURNING.
