@@ -1,3 +1,5 @@
+mod progress;
+pub(crate) use progress::Progress;
 use std::{
     future::Future,
     io,
@@ -186,6 +188,7 @@ impl DevelopmentServer {
         );
         // The push sockets (`ws.rs`), and the periodic check of their sessions.
         let sockets = Sockets::new();
+        sockets.sweep(Arc::clone(&identity));
         sockets.check(identity);
         // A report part may take its upload's time. On the heap: with the
         // sockets' set the serving future is large, and its callers' futures
@@ -374,7 +377,11 @@ impl DevelopmentServer {
                     let upgrades = upgrades.clone();
                     let limit = connection;
                     connections.spawn(async move {
-                        let _ = tokio::time::timeout(limit, connect(stream, peer, app, upgrades)).await;
+                        let progress = Progress::new();
+                        tokio::select! {
+                            () = progress.expired(limit) => {},
+                            () = connect(stream, peer, app, upgrades,progress.clone()) => {},
+                        }
                     });
                 }
             }
@@ -431,6 +438,7 @@ async fn connect(
     peer: SocketAddr,
     app: axum::Router,
     upgrades: Option<Upgrades>,
+    progress: Progress,
 ) {
     let peeked = std::time::Instant::now();
     let asked = match &upgrades {
@@ -455,9 +463,13 @@ async fn connect(
     // both listeners' places. The push socket's request learns what lets it
     // upgrade, and only on a connection that asked for it.
     let upgrades = upgrades.filter(|_| asked);
+    let monitor = progress.clone();
     let app = app.map_request(
         move |mut request: axum::http::Request<hyper::body::Incoming>| {
             request.extensions_mut().insert(super::browser::Peer(peer));
+            if request.uri().path() == central_api::chat_media::DOWNLOAD {
+                request.extensions_mut().insert(monitor.clone());
+            }
             if let Some(upgrades) = &upgrades {
                 request.extensions_mut().insert(upgrades.clone());
             }
@@ -472,6 +484,7 @@ async fn connect(
             .await;
     } else {
         builder.keep_alive(false);
+        let stream = progress::Observed(stream, progress);
         let _ = builder
             .serve_connection(TokioIo::new(stream), TowerToHyperService::new(app))
             .await;

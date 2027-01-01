@@ -258,8 +258,8 @@ pub(crate) struct Sockets {
 
 impl Sockets {
     pub(crate) fn new() -> Self {
-        // One more than the sockets: the periodic check of their sessions.
-        let (jobs, receiver) = mpsc::channel(SOCKETS + 1);
+        // The socket session check and the optional chat file sweep.
+        let (jobs, receiver) = mpsc::channel(SOCKETS + 2);
         let (stop, stopped) = watch::channel(false);
         Self {
             upgrades: Upgrades(Arc::new(Shared {
@@ -278,9 +278,31 @@ impl Sockets {
     /// which runs until the sockets are stopped.
     pub(crate) fn check(&self, identity: Arc<IdentityService>) {
         let stop = self.upgrades.0.stop.clone();
-        // The channel is empty yet, so this always fits.
         let job = check(identity, CHECK_EVERY, CHECK_TIME, stop);
         let _ = self.upgrades.0.jobs.try_send(Box::pin(job));
+    }
+
+    /// Only the native listener schedules file maintenance.
+    pub(crate) fn sweep(&self, service: Arc<IdentityService>) {
+        if let Some(worker) = service.media_worker() {
+            let mut end = self.upgrades.0.stop.clone();
+            let sweep = async move {
+                let _worker = worker;
+                let mut ticks = tokio::time::interval(Duration::from_secs(30));
+                ticks.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+                loop {
+                    tokio::select! {
+                        _ = end.changed() => break,
+                        _ = ticks.tick() => {
+                            if service.sweep_media().await.is_err() {
+                                eprintln!("central: chat file sweep incomplete");
+                            }
+                        }
+                    }
+                }
+            };
+            let _ = self.upgrades.0.jobs.try_send(Box::pin(sweep));
+        }
     }
 }
 

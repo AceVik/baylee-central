@@ -312,7 +312,7 @@ impl IdentityService {
         })
     }
 
-    async fn convert_admitted(
+    pub(super) async fn convert_admitted(
         &self,
         account: [u8; 16],
         format: Format,

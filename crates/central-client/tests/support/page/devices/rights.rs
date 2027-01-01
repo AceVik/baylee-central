@@ -60,6 +60,7 @@ fn website(account: [u8; 16]) -> impl Iterator<Item = (&'static str, AdminReques
     let report = account;
     let gateway = account;
     cases!(AdminRequest;
+        ChatMedia {}, MediaReport {report}, WithdrawMedia {report},
         About {account}, People {filter: Box::default()}, Registrations {days:30},
         Accounts {query: None, before: None}, Account {account},
         SetAdmin {account, admin: true}, ResetLogin {account},
@@ -105,6 +106,7 @@ fn client(account: [u8; 16], gateway: [u8; 16]) -> Vec<(&'static str, Ask)> {
     };
     let permit = || Token::generate().unwrap();
     let mut asks = cases!(Ask;
+        ChatMedia {},
         About{account},People{filter:Box::default()},Registrations{days:30},Gateway{gateway},
         Registration{},AiRunnerTokens{},ReportTokens{},AssistantSettings{},Telegram{},
         Ai{request:Box::new(ai::AiAdmin::Setups)},AiDrafts{request:ai::draft::Request::Offer},
@@ -282,6 +284,13 @@ fn check_requests(f: &Fixture<'_>, device: &Device, gateway: [u8; 16]) -> Vec<&'
     let mut missing = Vec::new();
     for (name, request) in client(account, gateway) {
         assert!(request.valid(), "{name}");
+        if matches!(request, Ask::ChatMedia {}) {
+            assert_eq!(
+                ask(Request::AdminClient { request }).err(),
+                Some(Error::Rejected)
+            );
+            continue;
+        }
         if !matches!(ask(Request::AdminClient {request}), Ok(Response::AdminClient {answer}) if prove_again(&answer))
         {
             missing.push(name);

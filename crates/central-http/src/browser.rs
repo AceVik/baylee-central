@@ -139,6 +139,14 @@ pub(crate) trait Accounts: super::ws::PushPeer + Send + Sync + 'static {
         place: Place,
     ) -> impl Future<Output = Result<BrowserReply, Error>> + Send;
 
+    fn report_evidence(
+        &self,
+        _cookie: Option<&Token>,
+        _report: [u8; 16],
+    ) -> impl Future<Output = Result<(central_api::chat_media::Kind, Vec<u8>), Error>> + Send {
+        std::future::ready(Err(Error::Rejected))
+    }
+
     /// A report's part as stored, for an administrator's session (`docs/operations/reports.md`).
     fn report_part(
         &self,
@@ -226,6 +234,14 @@ impl Accounts for IdentityService {
         part: Part,
     ) -> impl Future<Output = Result<(Vec<u8>, Option<RecordOrigin>), Error>> + Send {
         IdentityService::report_part(self, cookie, report, part)
+    }
+
+    fn report_evidence(
+        &self,
+        cookie: Option<&Token>,
+        report: [u8; 16],
+    ) -> impl Future<Output = Result<(central_api::chat_media::Kind, Vec<u8>), Error>> + Send {
+        IdentityService::report_evidence(self, cookie, report)
     }
 
     type Admitted = central_identity::Admitted;
@@ -580,7 +596,7 @@ async fn report_part<A: Accounts>(
     if let Err(refusal) = read_body(&parts, body).await {
         return refusal.into_response();
     }
-    let (Some(report), Ok(part)) = (hex_id(&report), Part::from_stored(&part)) else {
+    let Some(report) = hex_id(&report) else {
         return failure(Error::Rejected);
     };
     let charged = match state.budgets.lock() {
@@ -593,6 +609,17 @@ async fn report_part<A: Accounts>(
         return failure(Error::Busy);
     }
     let cookie = cookie(&parts.headers);
+    if part == "evidence" {
+        let answer = state.accounts.report_evidence(cookie.as_ref(), report);
+        return match tokio::time::timeout(ANSWER_TIME, answer).await {
+            Ok(Ok((what, data))) => evidence_response(what, data),
+            Ok(Err(err)) => failure(err),
+            Err(_) => timed_out(),
+        };
+    }
+    let Ok(part) = Part::from_stored(&part) else {
+        return failure(Error::Rejected);
+    };
     let answer = state.accounts.report_part(cookie.as_ref(), report, part);
     match tokio::time::timeout(ANSWER_TIME, answer).await {
         Ok(Ok((gzip, origin))) => {
@@ -608,6 +635,25 @@ async fn report_part<A: Accounts>(
         Ok(Err(error)) => failure(error),
         Err(_) => timed_out(),
     }
+}
+
+pub(super) fn evidence_response(kind: central_api::chat_media::Kind, data: Vec<u8>) -> Response {
+    use central_api::chat_media::Kind;
+    let (mime, disposition) = match kind {
+        Kind::Picture => ("image/png", "inline"),
+        Kind::Voice => ("application/octet-stream", "attachment; filename=voice.bin"),
+        Kind::Video => ("application/octet-stream", "attachment; filename=video.bin"),
+    };
+    (
+        [
+            (header::CONTENT_TYPE, mime),
+            (header::CONTENT_DISPOSITION, disposition),
+            (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
+            (header::CACHE_CONTROL, "no-store"),
+        ],
+        data,
+    )
+        .into_response()
 }
 
 /// An id as a path segment: 32 lowercase hex digits.

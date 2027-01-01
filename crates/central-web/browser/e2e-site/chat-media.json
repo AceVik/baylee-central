@@ -1,0 +1,17 @@
+[
+  {
+    "answer": "chat_media",
+    "totals": {
+      "files": 7, "bytes": 7340032, "room": 21467496448,
+      "days": [
+        {"day": "2027-01-01", "kind": "picture", "uploads": 4, "refusals": 0},
+        {"day": "2027-01-01", "kind": "voice", "uploads": 2, "refusals": 1},
+        {"day": "2027-01-01", "kind": "video", "uploads": 1, "refusals": 0}
+      ]
+    }
+  },
+  {"answer": "media_report", "evidence": "picture", "live": true},
+  {"answer": "media_report", "evidence": "voice", "live": false},
+  {"answer": "media_report", "evidence": "video", "live": true},
+  {"answer": "media_report", "evidence": null, "live": true}
+]

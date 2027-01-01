@@ -1069,6 +1069,11 @@ pub enum Request {
     DownloadAbout {},
     /// Active service announcements.
     Announcements {},
+    /// Private chat files.
+    ChatMedia {
+        /// One native request.
+        request: crate::chat_media::Request,
+    },
 }
 
 /// What a reset does with the account's encrypted data.
@@ -1888,6 +1893,11 @@ pub enum Response {
         /// Account supplement.
         details: Box<crate::about::Details>,
     },
+    /// Private chat files.
+    ChatMedia {
+        /// One native answer.
+        answer: crate::chat_media::Answer,
+    },
 }
 
 impl Response {
@@ -1912,6 +1922,7 @@ impl Response {
             | Self::Challenges { .. }
             | Self::ChallengeHost { .. }
             | Self::Notifications { .. }
+            | Self::ChatMedia { .. }
             | Self::Social { .. }
             | Self::Email { .. }
             | Self::SessionStatus { .. }

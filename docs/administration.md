@@ -175,6 +175,15 @@ a code exists, not the code and not who made it
   newest first, 50 a page, of one account or all, with the accounts (id,
   display name, tag) and gateways (id, name, origin) its events name that
   still exist, each once, read in the same statement.
+- With [private chat files](operations.md#private-chat-files) enabled, the
+  service overview and the native `AdminClient` read `ChatMedia {}` give
+  live file and byte counts, room in bytes and 30 UTC days of uploads
+  and refusals by kind. The native read uses
+  `{"operation":"admin_client","request":{"ask":"chat_media"}}`.
+  Only the service document sets the limits.
+  The website's [report desk](operations/reports.md#private-chat-reports)
+  can open an offered copy on request and withdraw a reported file
+  after a recent administrator sign-in. Neither view names the owner.
 - `Overview` → `Overview { overview }` (31.10.2026): counts for the
   administration's first view, in one statement: enrolled accounts, those
   created in the last seven days, those moved from the official gateway,
@@ -394,7 +403,7 @@ An unknown question or a missing role returns `Rejected`. Keep the session.
 | [About you](accounts/about-you.md) | `about`, `people`, `registrations` | Individual details, filtered accounts and grouped figures when enabled. Only the individual view has the birth date and own words |
 | Service | `registration`, `announcements`, `service` | Registration switch, announcement schedule, version, uptime, database and table sizes, pool, push connections, sweep, known backup time, service settings, mail and assistant counts and recent events |
 | Play | `games`, `seated`, `seasons` | Results, [seats](#who-sits-in-a-ranked-game) and [calendar](#the-seasons-and-the-tasks) |
-| Totals | `statistics`, `countries`, `ladder`, `ai_results`, `challenges`, `chat_health` | [Statistics](#statistics-18-december-2026), [countries](#countries-18-december-2026), ratings, participation, queues, results and chat counts |
+| Totals | `statistics`, `countries`, `ladder`, `ai_results`, `challenges`, `chat_health`, `chat_media` | [Statistics](#statistics-18-december-2026), [countries](#countries-18-december-2026), ratings, participation, queues, results and chat counts |
 | Gateways | `gateways`, `gateway`, `heartbeats` | Approval, verification, live load, token metadata and the last 24 hours of samples with versions. Page backwards by microsecond |
 | AI | `ai_players`, `ai_settings`, `ai`, `ai_drafts`, `ai_runner_tokens` | Players, runner state, setup, drafts, token names, scope and times |
 | Assistant and Telegram | `assistant_settings`, `telegram` | Assistant configuration, whether a key is set, usage and the administrator’s own Telegram settings |

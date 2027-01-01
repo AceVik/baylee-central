@@ -158,7 +158,7 @@ impl World {
         // The service's own unit is the server's, not this repository's.
         write(
             "/etc/systemd/system/baylee-central.service",
-            "[Service]\nUser=central\nStandardInput=file:/etc/baylee-central/central.json\n\
+            "[Service]\nUser=central\nReadWritePaths=/opt/baylee-central/state/chat-media\nStandardInput=file:/etc/baylee-central/central.json\n\
              ExecStart=/opt/baylee-central/bin/central-service --accounts-stdin\n\
              Restart=on-failure\nRestartSec=1s\n",
             0o644,
@@ -205,6 +205,19 @@ impl World {
         for folder in ["/opt/baylee-central/bin", "/opt/baylee-app/bin", SITE] {
             fs::create_dir_all(folder).unwrap();
         }
+        must(
+            "install",
+            &[
+                "-d",
+                "-m",
+                "0700",
+                "-o",
+                "central",
+                "-g",
+                "central",
+                "/opt/baylee-central/state/chat-media",
+            ],
+        );
         // As the runbook puts it there: root's, and nobody else may write it.
         let installer = "/opt/baylee-central/bin/central-deploy";
         fs::copy(&self.installer, installer).unwrap();

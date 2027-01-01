@@ -15,7 +15,7 @@ use super::super::central::{Failure, call};
 use super::query::Asked;
 
 /// Sends one administrator's request; `Ok(None)` is Central's `Done`.
-async fn ask(request: AdminRequest) -> Result<Option<AdminAnswer>, Failure> {
+pub(super) async fn ask(request: AdminRequest) -> Result<Option<AdminAnswer>, Failure> {
     match call(&Request::Admin { request }).await? {
         Response::Admin { answer } => Ok(Some(answer)),
         Response::Done => Ok(None),
@@ -183,8 +183,8 @@ pub async fn standing() -> Standing {
 
 /// A part's bytes as Central keeps them.
 pub struct PartBytes {
-    /// The gzip.
-    pub gzip: Vec<u8>,
+    /// The requested part in its declared format.
+    pub bytes: Vec<u8>,
 }
 
 /// Why a part could not be read.
@@ -207,6 +207,11 @@ pub async fn part(report: [u8; 16], part: &str, max: usize) -> Result<PartBytes,
     use web_sys::{ReferrerPolicy, RequestCache, RequestCredentials, RequestInit, RequestRedirect};
 
     let lost = PartFailure::Central(Failure::Network);
+    let (part, mime) = match part {
+        "picture" => ("evidence", "image/png"),
+        "file" => ("evidence", "application/octet-stream"),
+        other => (other, "application/gzip"),
+    };
     let url = format!("/api/v1/reports/{}/{part}", super::text::hex(&report));
     let init = RequestInit::new();
     init.set_method("POST");
@@ -238,12 +243,12 @@ pub async fn part(report: [u8; 16], part: &str, max: usize) -> Result<PartBytes,
         }));
     }
     let headers = response.headers();
-    if headers.get("content-type").ok().flatten().as_deref() != Some("application/gzip") {
+    if headers.get("content-type").ok().flatten().as_deref() != Some(mime) {
         return Err(PartFailure::Shape);
     }
     let origin = headers.get("x-record-origin").ok().flatten();
     let fits = match part {
-        "client" => origin.is_none(),
+        "client" | "evidence" => origin.is_none(),
         _ => matches!(origin.as_deref(), Some("gateway" | "client")),
     };
     if !fits {
@@ -262,10 +267,18 @@ pub async fn part(report: [u8; 16], part: &str, max: usize) -> Result<PartBytes,
         .await
         .map_err(|too| if too { PartFailure::Shape } else { lost })?;
     // gzip's magic, which Central checked at intake
-    if gzip.len() < 18 || gzip[0] != 0x1f || gzip[1] != 0x8b {
+    if part == "evidence" {
+        if gzip.is_empty()
+            || (mime == "image/png"
+                && (gzip.get(..8) != Some(b"\x89PNG\r\n\x1a\n")
+                    || gzip.get(16..24) != Some(&[0, 0, 1, 0, 0, 0, 1, 0])))
+        {
+            return Err(PartFailure::Shape);
+        }
+    } else if gzip.len() < 18 || gzip[0] != 0x1f || gzip[1] != 0x8b {
         return Err(PartFailure::Shape);
     }
-    Ok(PartBytes { gzip })
+    Ok(PartBytes { bytes: gzip })
 }
 
 /// On the server nothing is read: the client part is not sent, and a

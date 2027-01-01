@@ -12,6 +12,7 @@ mod browser;
 mod countries;
 mod in_flight;
 mod mcp;
+mod media;
 mod native;
 mod page;
 mod pictures;

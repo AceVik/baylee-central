@@ -91,6 +91,7 @@ fn settle<T: Send + Sync + 'static>(fact: RwSignal<Fact<T>>, found: Option<T>) {
 /// What the figures read apart from the counts.
 #[derive(Clone, Copy)]
 struct Reads {
+    media: RwSignal<Option<central_api::chat_media::Totals>>,
     /// The open reports and the new crashes.
     reports: RwSignal<Fact<(u64, u64)>>,
     ai: RwSignal<Fact<Ai>>,
@@ -102,6 +103,7 @@ struct Reads {
 impl Reads {
     fn new() -> Self {
         Self {
+            media: RwSignal::new(None),
             reports: RwSignal::new(Fact::Wait),
             ai: RwSignal::new(Fact::Wait),
             assistant: RwSignal::new(Fact::Wait),
@@ -142,6 +144,17 @@ impl Reads {
         };
         settle(self.legacy, legacy);
         settle(self.assistant, assistant::glance(lang).await);
+        let media = match call(&Request::Admin {
+            request: AdminRequest::ChatMedia {},
+        })
+        .await
+        {
+            Ok(Response::Admin {
+                answer: AdminAnswer::ChatMedia { totals },
+            }) => Some(totals),
+            _ => None,
+        };
+        let _ = self.media.try_set(media);
     }
 }
 
@@ -200,6 +213,45 @@ fn unread(
         ("…", Tone::Wait, words::account_loading(lang))
     };
     toned(mark, label, value.to_owned(), tone, sub.to_owned(), go)
+}
+
+fn media_view(lang: Lang, totals: central_api::chat_media::Totals) -> impl IntoView + use<> {
+    use central_api::chat_media::Kind;
+    let rows = totals
+        .days
+        .into_iter()
+        .map(|day| {
+            let kind = match day.kind {
+                Kind::Picture => words::media_picture(lang),
+                Kind::Voice => words::media_voice(lang),
+                Kind::Video => words::media_video(lang),
+            };
+            view! {
+                <tr>
+                    <th scope="row">{day.day}</th><td>{kind}</td>
+                    <td>{day.uploads}</td><td>{day.refusals}</td>
+                </tr>
+            }
+        })
+        .collect_view();
+    view! {
+        <section class="card">
+            <h2 id="admin-media">{words::media_title(lang)}</h2>
+            <dl class="facts">
+                <dt>{words::media_files(lang)}</dt><dd>{totals.files}</dd>
+                <dt>{words::media_bytes(lang)}</dt><dd>{totals.bytes}</dd>
+                <dt>{words::media_room(lang)}</dt><dd>{totals.room}</dd>
+            </dl>
+            <div class="admin-table" role="region" aria-labelledby="admin-media" tabindex="0">
+                <table>
+                    <thead><tr><th>{words::fb_chart_day_head(lang)}" (UTC)"</th><th>{words::media_kind(lang)}</th>
+                        <th>{words::media_uploads(lang)}</th><th>{words::media_refusals(lang)}</th>
+                    </tr></thead>
+                    <tbody>{rows}</tbody>
+                </table>
+            </div>
+        </section>
+    }
 }
 
 /// The page: the figures, and registration's switch.
@@ -271,6 +323,7 @@ pub fn page(cx: Cx) -> impl IntoView {
                 .into_any(),
                 Counts::Ready(overview) => tiles(lang, Some(&overview), reads),
             }}
+            {move || reads.media.get().map(|totals|media_view(lang,totals))}
             {registration_switch(lang, worker, again)}
             {super::telegram::panel(cx)}
         </div>
@@ -595,6 +648,27 @@ fn legacy_tile(lang: Lang, legacy: RwSignal<Fact<(usize, Option<i64>)>>) -> impl
 mod tests {
     use super::*;
     use central_api::reports::Count;
+
+    #[test]
+    fn chat_media_overview_seed() {
+        let replies: Vec<AdminAnswer> =
+            central_api::decode(include_bytes!("../../../browser/e2e-site/chat-media.json"))
+                .unwrap();
+        let Some(AdminAnswer::ChatMedia { totals }) = replies.into_iter().next() else {
+            panic!()
+        };
+        let shown = Owner::new().with(|| media_view(Lang::En, totals).to_html());
+        for text in [
+            "7340032",
+            "21467496448",
+            "Picture",
+            "Voice",
+            "Video",
+            "Refusals",
+        ] {
+            assert!(shown.contains(text));
+        }
+    }
 
     /// A read's answer takes the figure's place; a read that gives nothing
     /// leaves what stood, and says so only where nothing stood.

@@ -728,3 +728,77 @@ personal image. Runtime and campaign roles cannot assign a gift. A composite
 foreign key binds a personal equipment right to the image and its owner.
 An opponent may see the equipped art within the usual live table scope.
 Knowing its digest or a prior table ID conveys no inventory access.
+
+## Private chat files
+
+The [file contract](../accounts/chat-media.md) separates retrieval from
+message delivery. The sender's device seals each file with a new key and
+puts that key and an independent 32-byte capability inside the encrypted
+message. Central sees the owner, declared kind, padded size, digests,
+upload and expiry times and each request as it happens. Timing can
+suggest which transfer accompanies a message. The store has no message,
+conversation, recipient or group field and keeps no reader history.
+
+**Who can fetch a file.** The installed client's signed session, terms,
+human account and suspension checks apply. Upload needs an accepted
+contact or accepted personal group membership. Delivery retains its own
+contact, group and block checks. Download needs the capability and
+either ownership or a current friendship or common accepted group with
+the owner. A block in either direction excludes that pair. An invitation
+alone gives nothing. Checking membership in the specific conversation
+would require recording or asking which conversation carried the file.
+Consequently a recipient can pass the secret to another eligible reader.
+Decryption still requires the separate key. Losing the last shared
+relationship can prevent a later download even though the encrypted
+message is still in the inbox.
+
+**Lookup and withdrawal.** A valid request always asks for the same
+fixed-width result and compares one SHA-256 digest in constant time,
+using a dummy digest for a missing row. File refusals have one 404 body.
+Database and filesystem latency can vary. A withdrawal stops new reads
+at commit. It cannot recall an already opened stream or a saved copy.
+
+**Resource and interruption checks.** Count outstanding reservations
+together with published bytes under a transaction lock. Sample disk
+space outside transactions and subtract later publications and outstanding
+reservations. Release database connections before streaming. Bound download
+starts and bytes by account across addresses. Hold the transfer slot through
+the last socket write and require progress. Charge starts even on failure.
+Require the declared length and digest, bounded body time, a private directory and
+server-chosen names. A file lock and reservation protect a writer through
+rename and publication. Recheck the session and relationship at commit.
+A definite refusal removes the renamed file. An uncertain commit or
+restored database can leave one side missing.
+The [bounded sweep](../operations.md#private-chat-files) reconciles both.
+
+**Reports.** A recipient may disclose a delivery cursor and capability
+when reporting. Check that the file's owner sent a message to this
+recipient. Do not retain the cursor. This cannot prove that the sealed
+message named that file or that the offered copy matches the original.
+Treat the note and copy as the reporter's claims. An administrator with
+recent proof can withdraw only an original linked to a report. A
+withdrawal and each opening of evidence are recorded in report history.
+Keep filing limits separate from the report. An account can file once
+per original. Its reserved byte budget is one eighth of the shared source
+limit. The [filing counters](../operations/reports.md#private-chat-reports)
+can still reveal timing. Render a worker-produced PNG
+only after a click. Serve other bytes as attachments with no sniffing.
+Do not pass copies to report tokens or notification services.
+
+*Check.* Race two accounts for the last space, interrupt a writer during
+a sweep, remove a file before reconciliation, lose the session, present
+a different secret, withdraw as another account, and purge a report.
+
+### Review evidence for private chat files
+
+| Rule | Implementation check | Reproduction with synthetic data |
+| --- | --- | --- |
+| The capability stays in the body and old operations keep their shape. | Inspect both binary frames, the new operation and redacted token type. | `cargo test -p central-api chat_media` checks the prefix, kind, secret and earlier reader. |
+| A partial file cannot become readable. | Follow acquisition, counting, digest, sync, rename and publication. Check that the database sees the reservation or the published row. | `cargo test -p central-http media::tests` checks short, long and changed bodies and response headers. `cargo xtask postgres` interrupts a real upload during reconciliation. |
+| Publication cannot spend another writer's room. | Check the admission lock, disk sample, later publication count and ownership check at publication. | `cargo test -p central-postgres accounts::media` checks the limits. The database fixture races two accounts for one reservation and checks the disk floor. |
+| Capability and relationship are separate checks. | Inspect the materialized authorization checks and fixed-size digest comparison, including the missing-row case. | The database fixture tries an invitation, a common group, a block, suspension, a different session and withdrawal. The HTTP fixture compares refusal status and body. |
+| Download limits apply to an account across addresses. | Inspect the lookup reservation, stream slot and write deadline. | The HTTP fixture uses two IPv6 prefixes, cancels both transfers and retrieves the same file. `cargo test -p central-http server::progress` checks waiting and active writers. |
+| A copy requires a separate choice. | Check the delivered message, the consented declaration, one-use upload, website role and report cascade. | The HTTP fixture checks absent consent, wrong session, bad digest and repeat submission. `cargo test -p central-web --features admin chat_media` renders the overview and report controls without opening evidence. |
+
+The tests exercise the authorization decisions and wire responses. They
+do not establish equal network timing or the authenticity of a report.

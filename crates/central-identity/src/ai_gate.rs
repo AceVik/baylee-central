@@ -74,6 +74,7 @@ impl ForAi {
             | Request::TowerAwardExport { .. }
             | Request::Challenges { .. }
             | Request::Notifications { .. }
+            | Request::ChatMedia { .. }
             | Request::Social { .. }
             | Request::RegisterGateway { .. }
             | Request::SetGatewayAdmins { .. }

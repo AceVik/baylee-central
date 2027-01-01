@@ -151,6 +151,9 @@ struct Service {
     admin_ranked_players: bool,
     #[serde(default)]
     about_you: bool,
+    #[serde(default)]
+    #[zeroize(skip)]
+    chat_media: Option<super::ChatMedia>,
     /// The browser's sign-in at a gateway (`docs/operations.md` §"The
     /// browser's sign-in at a gateway"); absent or false means off, and
     /// Central then refuses its requests as one that does not know them.
@@ -512,6 +515,7 @@ fn scoped(
         .with_table_decks(on)
         .with_ranked_players_shown(settings.admin_ranked_players)
         .with_about_you(settings.about_you)
+        .with_chat_media(settings.chat_media.as_ref().map(super::ChatMedia::setting))?
         .with_web_play(settings.web_play)
         .with_web_play_referrer(settings.web_play_referrer)
         .with_page(settings.page.as_ref().map(|page| page.origin.as_str()))?
@@ -761,6 +765,12 @@ async fn serve() -> Result<(), ()> {
 /// service from starting stops this.
 fn configured(bytes: &[u8]) -> Result<(), ()> {
     let mut settings: Service = parse(bytes)?;
+    if let Some(media) = &settings.chat_media {
+        let (root, limits) = media.setting();
+        if !root.is_absolute() || !limits.valid() {
+            return Err(());
+        }
+    }
     settings.mcp.validate().map_err(|_| ())?;
     placed(&settings)?;
     push_sender(&settings)?;
@@ -1209,6 +1219,30 @@ mod tests {
         // The secrets are moved out, not copied, into the connector.
         assert_eq!(settings.database.password, "");
         assert_eq!(settings.database.ca_certificate, "");
+    }
+
+    #[test]
+    fn chat_files_need_an_explicit_setting_with_valid_limits() {
+        let off: Service = parse(service("").as_bytes()).unwrap();
+        assert!(off.chat_media.is_none());
+        let on: Service = parse(service(r#","chat_media":{}"#).as_bytes()).unwrap();
+        let (root, limits) = on.chat_media.as_ref().unwrap().setting();
+        assert_eq!(
+            root,
+            std::path::Path::new("/opt/baylee-central/state/chat-media")
+        );
+        assert_eq!(limits.floor_bytes, 1 << 30);
+        assert!(
+            configured(service(r#","chat_media":{"limits":{"seconds":60}}"#).as_bytes()).is_ok()
+        );
+        for extra in [
+            r#","chat_media":true"#,
+            r#","chat_media":{"directory":"relative"}"#,
+            r#","chat_media":{"limits":{"seconds":61}}"#,
+            r#","chat_media":{"limits":{"unknown":1}}"#,
+        ] {
+            assert!(configured(service(extra).as_bytes()).is_err());
+        }
     }
 
     /// The browser's sign-in at a gateway is off until the operator says so.

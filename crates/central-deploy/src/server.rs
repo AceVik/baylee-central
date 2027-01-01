@@ -34,6 +34,33 @@ const SILENT: Duration = Duration::from_mins(1);
 const STEP: &str = "baylee-central-step.service";
 /// How long a lock somebody else has is asked for.
 const LOCK: Duration = Duration::from_mins(1);
+/// Only the service writes below this directory. The installer never descends into it.
+fn media_directory(settings: &Settings) -> Result<()> {
+    let parent = settings.central.join("state");
+    crate::settings::roots_alone(&parent)?;
+    let path = parent.join("chat-media");
+    let name = path.to_str().during("the chat file directory")?;
+    if let Err(error) = fs::symlink_metadata(&path) {
+        if error.kind() != std::io::ErrorKind::NotFound {
+            return Err(error).during("the chat file directory");
+        }
+        run(
+            "install",
+            &["-d", "-m", "0700", "-o", USER, "-g", USER, "--", name],
+            Input::Nothing,
+            SOON,
+        )?;
+    }
+    let data = fs::symlink_metadata(&path).during("the chat file directory")?;
+    let owner = run("id", &["-u", USER], Input::Nothing, SOON)?;
+    if !data.is_dir() || data.mode() & 0o7777 != 0o700 || data.uid().to_string() != owner.trim() {
+        return Err(Fail::new(
+            "chat file directory requires service ownership and mode 0700",
+        ));
+    }
+    Ok(())
+}
+
 /// The user the service, its check and its migration run as.
 const USER: &str = "central";
 /// How long a dump is kept.
@@ -76,8 +103,8 @@ impl Server<'_> {
         }
     }
 
-    /// Asks everything that can be asked while Central still runs, so that a
-    /// refusal changes nothing: whether the new installer gets as far here as a
+    /// Prepares the private state directory and checks the package while
+    /// Central still runs. Checks whether the new installer gets as far here as a
     /// run of it has to (the next one is its), with `github` as far as the list of
     /// releases; whether the service takes its configuration, whether the rights
     /// are plain SQL, their login works, and a dump has room.
@@ -93,6 +120,7 @@ impl Server<'_> {
             &["check"]
         };
         run(installer, ask, Input::Nothing, SOON).during("the new installer")?;
+        media_directory(self.settings)?;
         plain_sql(&self.package.join(GRANTS))?;
         plain_sql(&self.package.join(NO_RIGHTS))?;
         Self::once(
@@ -107,6 +135,24 @@ impl Server<'_> {
     }
 
     fn room(&self) -> Result<()> {
+        let path = self.settings.central.join("state/chat-media");
+        let available = run(
+            "df",
+            &[
+                "--output=avail",
+                "-B1",
+                "--",
+                path.to_str().during("the chat file directory")?,
+            ],
+            Input::Nothing,
+            SOON,
+        )?;
+        let bytes: u64 = available
+            .lines()
+            .last()
+            .and_then(|line| line.trim().parse().ok())
+            .during("chat file disk space")?;
+        eprintln!("central-deploy: chat file disk has {bytes} bytes available");
         // One archive and a private cluster including indexes, WAL and rewrite space.
         let needs = self
             .database()

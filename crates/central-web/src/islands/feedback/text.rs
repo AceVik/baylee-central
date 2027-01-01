@@ -265,6 +265,8 @@ pub fn detail_text(
 #[must_use]
 pub fn action_text(lang: Lang, action: &str) -> Option<&'static str> {
     Some(match action {
+        "report.media_opened" => words::media_opened(lang),
+        "report.media_withdrawn" => words::media_removed(lang),
         "report.filed" => words::fb_h_filed(lang),
         "report.status" => words::fb_h_status(lang),
         "report.issue" => words::fb_h_issue(lang),
@@ -490,5 +492,9 @@ mod tests {
         );
         assert_eq!(action_text(lang, "report.unknown"), None);
         assert!(action_text(lang, "report.purged").is_some());
+        assert_eq!(
+            action_text(lang, "report.media_opened"),
+            Some(words::media_opened(lang))
+        );
     }
 }

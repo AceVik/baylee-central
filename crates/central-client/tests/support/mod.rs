@@ -33,6 +33,7 @@ pub(super) mod guessing;
 pub(super) mod legacy;
 pub(super) mod mcp;
 pub(super) mod mcp_account;
+pub(super) mod media;
 pub(super) mod notifications;
 pub(super) mod page;
 pub(super) mod pairing;

@@ -25,6 +25,25 @@ mod reports_import;
 mod restore;
 mod telegram;
 
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ChatMedia {
+    directory: Option<std::path::PathBuf>,
+    #[serde(default)]
+    limits: central_api::chat_media::Limits,
+}
+
+impl ChatMedia {
+    fn setting(&self) -> (std::path::PathBuf, central_api::chat_media::Limits) {
+        (
+            self.directory
+                .clone()
+                .unwrap_or_else(|| "/opt/baylee-central/state/chat-media".into()),
+            self.limits,
+        )
+    }
+}
+
 /// Every mode, in the order the usage names them; `--modes` prints them.
 const MODES: [&str; 27] = [
     "--dev",
