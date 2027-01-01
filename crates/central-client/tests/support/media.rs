@@ -4,7 +4,7 @@ use super::{
     password::{self, OLD},
 };
 use central_api::{
-    PROTOCOL_HEADER, PROTOCOL_VERSION, SignedToken, Token,
+    Error, PROTOCOL_HEADER, PROTOCOL_VERSION, SignedToken, Token,
     chat_media::{self as api, Answer, Download, Kind, Stored, Upload},
     wire::{Request, Response},
 };
@@ -111,6 +111,17 @@ fn held(http: &Http, token: &SignedToken, ty: &str, prefix: &[u8], length: usize
     socket
 }
 
+/// Waits until the folder holds `files`.
+fn settled(folder: &Folder, files: usize) {
+    for _ in 0..500 {
+        if folder.files().len() == files {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert_eq!(folder.files().len(), files);
+}
+
 fn interrupted(
     http: &Http,
     token: &SignedToken,
@@ -121,14 +132,8 @@ fn interrupted(
     let size = api::PREFIX + usize::try_from(header.bytes).unwrap();
     let mut socket = held(http, token, api::BINARY, &header.prefix(), size);
     let mut prefix = held(http, token, api::BINARY, &header.prefix()[..3], size);
-    for _ in 0..100 {
-        if !folder.files().is_empty() {
-            break;
-        }
-        std::thread::sleep(Duration::from_millis(10));
-    }
+    settled(folder, 1);
     let pending = folder.files();
-    assert_eq!(pending.len(), 1);
     assert!(http.identity.media_worker().is_none());
     runtime.block_on(async {
         let (one, two) = tokio::join!(http.identity.sweep_media(), http.identity.sweep_media());
@@ -142,14 +147,11 @@ fn interrupted(
     response.clear();
     prefix.read_to_string(&mut response).unwrap();
     assert!(response.starts_with("HTTP/1.1 408"));
-    drop(held(http, token, api::BINARY, &header.prefix(), size));
-    for _ in 0..100 {
-        std::thread::sleep(Duration::from_millis(10));
-        if folder.files().is_empty() {
-            break;
-        }
-    }
-    assert_eq!(folder.files().len(), 0);
+    // Hung up only once its file stands: before that there is nothing to see go.
+    let socket = held(http, token, api::BINARY, &header.prefix(), size);
+    settled(folder, 1);
+    drop(socket);
+    settled(folder, 0);
 }
 
 fn publication(
@@ -163,11 +165,19 @@ fn publication(
     let owner = http.identity.present(a.bearer().as_str(), None).unwrap();
     let other = http.identity.present(b.bearer().as_str(), None).unwrap();
     runtime.block_on(async {
-        let (writing, mut writer) = http
-            .identity
-            .start_media(&owner, file, api::PREFIX + 1024)
-            .await
-            .unwrap();
+        // The upload that was hung up gives its place back after its file.
+        let mut started = Err(Error::Busy);
+        for _ in 0..500 {
+            started = http
+                .identity
+                .start_media(&owner, file, api::PREFIX + 1024)
+                .await;
+            if !matches!(started, Err(Error::Busy)) {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        let (writing, mut writer) = started.unwrap();
         writer.write_all(&[0; 1024]).unwrap();
         drop(writer);
         assert!(writing.publish(&other).await.is_err());
