@@ -119,9 +119,26 @@ impl Rep {
         }
     }
 
+    /// What was handed over with the report. Nothing done on this page changes
+    /// it, so it is read once, beside the report itself.
+    fn read_media(self) {
+        leptos::task::spawn_local(async move {
+            let status = match api::ask(AdminRequest::MediaReport { report: self.id }).await {
+                Ok(Some(central_api::admin::AdminAnswer::MediaReport { evidence, live })) => {
+                    Some((evidence, live))
+                }
+                _ => None,
+            };
+            let _ = self.media.try_set(status);
+        });
+    }
+
     /// Reads the report; the first read marks it opened.
     fn read(self, first: bool) {
         let lang = self.c.lang;
+        if first {
+            self.read_media();
+        }
         leptos::task::spawn_local(async move {
             match api::report(self.id).await {
                 Ok(mut detail) => {
@@ -137,15 +154,6 @@ impl Rep {
                         });
                     }
                     self.show(detail);
-                    let status = match api::ask(AdminRequest::MediaReport { report: self.id }).await
-                    {
-                        Ok(Some(central_api::admin::AdminAnswer::MediaReport {
-                            evidence,
-                            live,
-                        })) => Some((evidence, live)),
-                        _ => None,
-                    };
-                    let _ = self.media.try_set(status);
                 }
                 Err(Failure::Rejected) => {
                     if let Some(why) = self.c.explain().await {
