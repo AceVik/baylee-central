@@ -173,10 +173,7 @@ fn answers_to_its_own_name(
     assert_eq!(status(there.host()), "400");
     let _ = stop.send(());
     runtime
-        .block_on(tokio::time::timeout(
-            std::time::Duration::from_secs(5),
-            serving,
-        ))
+        .block_on(async { tokio::time::timeout(std::time::Duration::from_secs(5), serving).await })
         .unwrap()
         .unwrap()
         .unwrap();
