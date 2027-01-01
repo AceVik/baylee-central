@@ -11,12 +11,10 @@ description = "Installs Central on its server from the signed package of a relea
 workspace = true
 
 [dependencies]
+central-api = { path = "../central-api", version = "=0.1.0" }
 central-telegram = { path = "../central-telegram", version = "=0.1.0" }
 zeroize = { version = "=1.9.2", features = ["alloc"] }
 central-package = { path = "../central-package", version = "=0.1.0" }
 serde = { version = "=1.0.230", features = ["derive"] }
 serde_json = "=1.0.157"
 ureq = { version = "=3.5.2", default-features = false, features = ["rustls"] }
-
-[dev-dependencies]
-central-api = { path = "../central-api", version = "=0.1.0" }
