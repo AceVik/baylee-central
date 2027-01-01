@@ -5,8 +5,8 @@
 //! a signed-in account that proves its current one
 //! (`docs/accounts/native-login.md` §"Password change"), and registration's
 //! memory-hard proof of work. OPAQUE, the master key, its two wrappers and the
-//! initial account document come from `central-crypto`, the live issuer from
-//! `central-api`'s `Endpoint`. It makes no network call; the page carries every
+//! initial account document come from `central-crypto`, the issuer from
+//! `central-api`'s `Endpoint`: live's, or staging's on staging's own page. It makes no network call; the page carries every
 //! message. Built with `wasm-bindgen`, whose glue is committed under
 //! `crates/central-web/crypto/` (`crates/central-web/crypto/README.md`).
 #![forbid(unsafe_code)]
@@ -19,7 +19,8 @@ mod password_exports;
 
 pub use exports::{
     Enrolled, Enrollment, Login, LoginKey, Recovered, Work, central_origin, enrollment_finish,
-    enrollment_start, login_confirm, login_finish, login_start, recovery_create, work_start,
+    enrollment_start, from_page, login_confirm, login_finish, login_start, recovery_create,
+    work_start,
 };
 pub use pairing_exports::{PairApproval, Pairing, pair_approve, pair_unlock};
 pub use password_exports::{

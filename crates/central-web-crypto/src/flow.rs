@@ -4,7 +4,7 @@
 //! drive against `central-crypto`'s server side. Every network call is the
 //! page's.
 
-use central_api::{Endpoint, register};
+use central_api::{Deployment, Endpoint, register};
 use central_client::MIN_PASSWORD_CHARS;
 use central_crypto::{
     Context, CryptoError,
@@ -14,6 +14,7 @@ use central_crypto::{
     proof::{self, Proof, Work},
     vault::{KeyCheck, MasterKey, ObjectContext, RecoveryCode, WrappedMasterKey, WrappingKey},
 };
+use std::{borrow::Cow, sync::OnceLock};
 use zeroize::Zeroizing;
 
 // The page reads a challenge's ceilings from `central-api`, this module
@@ -31,12 +32,31 @@ const _: () = assert!(
 
 /// The plaintext sealed as a new account's document (object 1), byte for
 /// byte as `docs/accounts/web-accounts.md` gives it: Baylee's `AccountData::read`
-/// accepts it, so the account lists the official gateway.
+/// accepts it, so the account lists the official gateway. Live's; what staging's
+/// accounts begin with is [`document_of`]'s.
 pub const DOCUMENT: &[u8] = br#"{"version":1,"gateways":["https://baylee.acevik.de"],"preferences":{},"legacy":null,"chat":{"devices":[],"installations":[]}}"#;
 
-/// The Central every step is bound to: the live one in production, or the
-/// validated numeric-loopback development endpoint when built with
-/// `dev-endpoint`.
+/// Whose page loaded this module, said once ([`from_page`]).
+static PAGE: OnceLock<Deployment> = OnceLock::new();
+
+/// Which deployment's website the page at `origin` is. One module is built for
+/// both, and the page's own address decides, for that is the one the browser checked
+/// the certificate of and the only one the page may send to. Whatever is not
+/// exactly staging's site is live's.
+#[must_use]
+pub fn deployment_of(origin: &str) -> Deployment {
+    Deployment::of_site(origin).unwrap_or(Deployment::Live)
+}
+
+/// Bind this module to the deployment of the page at `origin`, before its first step.
+/// The first word stands: nothing a page receives later binds it to another Central.
+pub fn from_page(origin: &str) {
+    let _ = PAGE.set(deployment_of(origin));
+}
+
+/// The Central every step is bound to: the one of the page's deployment
+/// ([`from_page`]), live's until the page has said, or the validated
+/// numeric-loopback development endpoint when built with `dev-endpoint`.
 /// # Panics
 /// An invalid compile-time development origin is a broken build configuration.
 /// The site builder validates it before compiling the development artifact.
@@ -53,21 +73,40 @@ pub fn endpoint() -> Endpoint {
     }
     #[cfg(not(feature = "dev-endpoint"))]
     {
-        Endpoint::live()
+        Endpoint::from(deployment())
     }
 }
 
-fn initial_document() -> std::borrow::Cow<'static, [u8]> {
+fn deployment() -> Deployment {
+    PAGE.get().copied().unwrap_or(Deployment::Live)
+}
+
+/// The document a new account of `deployment` begins with: [`DOCUMENT`] to the byte on
+/// live, and on staging the same with staging's gateway in its place.
+#[must_use]
+pub fn document_of(deployment: Deployment) -> Cow<'static, [u8]> {
+    match deployment {
+        Deployment::Live => Cow::Borrowed(DOCUMENT),
+        Deployment::Staging => listing(deployment.gateway()),
+    }
+}
+
+/// [`DOCUMENT`] with `gateway` as the one it lists.
+fn listing(gateway: &str) -> Cow<'static, [u8]> {
+    format!(
+        r#"{{"version":1,"gateways":["{gateway}"],"preferences":{{}},"legacy":null,"chat":{{"devices":[],"installations":[]}}}}"#
+    )
+    .into_bytes()
+    .into()
+}
+
+fn initial_document() -> Cow<'static, [u8]> {
     #[cfg(feature = "dev-endpoint")]
     if let Some(gateway) = option_env!("BAYLEE_CENTRAL_DEV_GATEWAY") {
         let ep = Endpoint::development(gateway).expect("valid loopback development gateway origin");
-        return format!(
-            r#"{{"version":1,"gateways":["{}"],"preferences":{{}},"legacy":null,"chat":{{"devices":[],"installations":[]}}}}"#,
-            ep.origin()
-        )
-        .into_bytes().into();
+        return listing(ep.origin());
     }
-    std::borrow::Cow::Borrowed(DOCUMENT)
+    document_of(deployment())
 }
 
 fn context(account: &[u8], epoch: u64) -> Result<([u8; 16], Context), CryptoError> {

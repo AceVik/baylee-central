@@ -12,9 +12,13 @@
 //
 // `cargo xtask site` writes the hashed addresses of the glue and the module
 // over "./central_web_crypto.js" and "./central_web_crypto_bg.wasm".
-import init, { chat_resume, chat_unlock, enrollment_finish, enrollment_start, login_confirm, login_finish, login_start, pair_approve, pair_unlock, password_finish, password_start, recovery_create, reset_keep, reset_new, reset_start, work_start, } from "./central_web_crypto.js";
+import init, { chat_resume, chat_unlock, enrollment_finish, enrollment_start, from_page, login_confirm, login_finish, login_start, pair_approve, pair_unlock, password_finish, password_start, recovery_create, reset_keep, reset_new, reset_start, work_start, } from "./central_web_crypto.js";
 const workerSelf = self;
-const ready = init({ module_or_path: "./central_web_crypto_bg.wasm" });
+// One module for both deployments: the page's own address says which Central it is
+// bound to (docs/operations.md §"Running staging"), before the first request.
+const ready = init({ module_or_path: "./central_web_crypto_bg.wasm" }).then(() => {
+    from_page(workerSelf.location.origin);
+});
 let enrollment = null;
 let login = null;
 let key = null;

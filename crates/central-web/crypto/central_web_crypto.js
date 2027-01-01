@@ -763,7 +763,8 @@ export class Work {
 if (Symbol.dispose) Work.prototype[Symbol.dispose] = Work.prototype.free;
 
 /**
- * The origin of the Central this module is bound to: the live one.
+ * The origin of the Central this module is bound to: the live one, unless the page
+ * is staging's ([`from_page`]).
  * @returns {string}
  */
 export function central_origin() {
@@ -889,6 +890,18 @@ export function enrollment_start(password, account, epoch) {
         throw takeFromExternrefTable0(ret[1]);
     }
     return Enrollment.__wrap(ret[0]);
+}
+
+/**
+ * Bind the module to the deployment whose website is at `origin`, the page's own
+ * (`self.location.origin`): staging's for exactly staging's, live's for any other.
+ * The worker calls it once before its first step; a second call changes nothing.
+ * @param {string} origin
+ */
+export function from_page(origin) {
+    const ptr0 = passStringToWasm0(origin, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    wasm.from_page(ptr0, len0);
 }
 
 /**

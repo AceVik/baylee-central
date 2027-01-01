@@ -34,6 +34,7 @@ export const enrolled_wrapped_master: (a: number) => [number, number];
 export const enrollment_finish: (a: number, b: number, c: number) => [number, number, number];
 export const enrollment_message: (a: number) => [number, number];
 export const enrollment_start: (a: number, b: number, c: number, d: number, e: bigint) => [number, number, number];
+export const from_page: (a: number, b: number) => void;
 export const login_confirm: (a: number, b: number, c: number) => [number, number];
 export const login_finish: (a: number, b: number, c: number) => [number, number, number];
 export const login_message: (a: number) => [number, number];
