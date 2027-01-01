@@ -10,15 +10,15 @@ push, CI run or measured profile.
 
 Use Baylee's `~/.config/baylee/staging.toml`, outside the checkout.
 Both destinations must work over your own ssh without a password. The
-staging machine runs the installer as root. The machines need no access
-to each other.
+staging machine runs the installer as root: log in as root or as a user
+whose `sudo` asks nothing. The machines need no access to each other.
 
 ```toml
 builder = "user@host"
-machine = "root@host"
-# The defaults
+machine = "user@host"
+# The defaults: Central's folder is `central` in Baylee's
 # build_dir = "/var/lib/baylee-staging/build"
-# central_build_dir = "/var/lib/baylee-staging-build/central"
+# central_build_dir = "/var/lib/baylee-staging/build/central"
 ```
 
 The **builder** needs a separate writable folder for Central, Linux x86-64,

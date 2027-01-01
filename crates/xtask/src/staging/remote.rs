@@ -9,6 +9,8 @@ use crate::fail::{Fail, OrFail, Result};
 pub(super) struct Host {
     role: &'static str,
     address: String,
+    /// What puts every command under root on a machine whose login is not.
+    sudo: bool,
 }
 
 impl Host {
@@ -29,7 +31,24 @@ impl Host {
         Ok(Self {
             role,
             address: address.into(),
+            sudo: false,
         })
+    }
+
+    /// The same machine with every command run as root: by `sudo` without a
+    /// question when the login is another user's.
+    pub fn rooted(self) -> Self {
+        let sudo = !self.address.starts_with("root@");
+        Self { sudo, ..self }
+    }
+
+    fn words<'a>(&self, words: &[&'a str]) -> Vec<&'a str> {
+        let before: &[&str] = if self.sudo {
+            &["sudo", "-n", "--"]
+        } else {
+            &[]
+        };
+        before.iter().chain(words).copied().collect()
     }
 
     #[cfg(all(test, unix))]
@@ -37,6 +56,7 @@ impl Host {
         Self {
             role: "fixture",
             address: String::new(),
+            sudo: false,
         }
     }
 
@@ -60,7 +80,7 @@ impl Host {
             "ForwardAgent=no",
         ])
         .arg(&self.address)
-        .arg(quoted(words));
+        .arg(quoted(&self.words(words)));
         ssh
     }
 
@@ -147,6 +167,14 @@ mod tests {
         for bad in ["-oX@host", "host", "a@-o", "a@b c", "a@b;c", "a@b@c"] {
             assert!(Host::new("machine", bad).is_err());
         }
+    }
+
+    #[test]
+    fn only_another_users_login_needs_sudo() {
+        let root = Host::new("machine", "root@host").unwrap().rooted();
+        assert_eq!(root.words(&["id", "-u"]), ["id", "-u"]);
+        let other = Host::new("machine", "user@host").unwrap().rooted();
+        assert_eq!(other.words(&["id"]), ["sudo", "-n", "--", "id"]);
     }
 
     #[test]

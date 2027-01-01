@@ -2,7 +2,8 @@
 use super::remote::Host;
 use crate::fail::{Fail, OrFail, Result};
 
-const CENTRAL: &str = "/var/lib/baylee-staging-build/central";
+/// Central's folder in Baylee's, which puts nothing of its own under this name.
+const CENTRAL: &str = "central";
 const BAYLEE: &str = "/var/lib/baylee-staging/build";
 
 #[derive(Debug)]
@@ -59,19 +60,25 @@ impl Hosts {
                 return Err(Fail::new(format!("{} is named twice", key.trim())));
             }
         }
-        let (dir, other) = (central.unwrap_or(CENTRAL), baylee.unwrap_or(BAYLEE));
+        let other = baylee.unwrap_or(BAYLEE);
+        let within = format!("{other}/{CENTRAL}");
+        let dir = central.unwrap_or(&within);
         let folder = |s: &str| {
             s.strip_prefix('/')
                 .is_some_and(|s| s.contains('/') && central_package::manifest::plain_path(s))
         };
-        if !folder(dir) || !folder(other) || nested(dir, other) || nested(other, dir) {
+        if !folder(dir)
+            || !folder(other)
+            || nested(other, dir)
+            || (nested(dir, other) && dir != within)
+        {
             return Err(Fail::new(
                 "central_build_dir and build_dir must be separate absolute folders",
             ));
         }
         Ok(Self {
             builder: Host::new("builder", builder.or_fail("builder is missing")?)?,
-            machine: Host::new("machine", machine.or_fail("machine is missing")?)?,
+            machine: Host::new("machine", machine.or_fail("machine is missing")?)?.rooted(),
             dir: dir.into(),
             key: format!("{other}/keys/staging.key"),
         })
@@ -90,8 +97,10 @@ mod tests {
     #[test]
     fn one_key_and_separate_folders() {
         let hosts = Hosts::parse(BOTH).unwrap();
-        assert_eq!(hosts.dir, CENTRAL);
+        assert_eq!(hosts.dir, format!("{BAYLEE}/central"));
         assert_eq!(hosts.key, format!("{BAYLEE}/keys/staging.key"));
+        let hosts = Hosts::parse(&format!("{BOTH}build_dir=\"/srv/baylee\"")).unwrap();
+        assert_eq!(hosts.dir, "/srv/baylee/central");
         let custom = format!("{BOTH}build_dir=\"/srv/baylee\"\ncentral_build_dir=\"/srv/central\"");
         let hosts = Hosts::parse(&custom).unwrap();
         assert_eq!(hosts.dir, "/srv/central");
