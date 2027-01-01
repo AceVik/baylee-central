@@ -303,6 +303,12 @@ Central's one password path, until the store's deadline ([native login](../accou
 
 *Check.* Wrong password, budget, lockout, replayed ticket, closed move, Central-only name and bridge-refusal tests over real HTTP; role-privilege tests both ways; the gateway's own hash reproduced
 
+**Live and staging mixed up by configuration**
+
+The [deployment](../operations.md#running-staging) is one word in the operator's document, never built in and never read from a server, a link or a page's content; every name follows from it and no other is configurable. Each deployment has its own issuer, so no password record, token or ciphertext of one opens at the other. The database records whose it is and every login compares before it reads; staging has no legacy move on the server or in a client, and a client refuses a gateway or Tower of the other deployment before it asks for a credential. The website's module takes the deployment from the page's own origin by exact match, once. The operator keeps the two sets of secrets apart; nothing can tell a copied one.
+
+*Check.* The live issuer and names pinned as literals; no name in both tables; every document with the key, its absence and each other value; a recorded transport that no old password and no token request crosses; real PostgreSQL with each login against the other deployment's database, a missing row and a missing right; the account listener's `Host`
+
 **Registration abuse and name probing**
 
 Central issues a memory-bound [registration challenge](../accounts/registration-abuse.md).
