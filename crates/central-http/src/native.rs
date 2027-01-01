@@ -34,6 +34,7 @@ pub(crate) struct Native {
     pub(crate) client: Asks,
     relay: crate::relay::Relay,
     pub(crate) identity: Arc<IdentityService>,
+    pub(crate) transfers: Arc<super::media::Transfers>,
     /// What each client address may ask in its window (`addresses.rs`).
     budgets: Arc<Mutex<Budgets>>,
     /// On the deployed listener, the requests that came without the
@@ -103,6 +104,7 @@ pub(crate) fn router(
             client: Asks::Installed,
             relay: crate::relay::Relay::new(!deployed, stats, Asks::Installed),
             identity,
+            transfers: Arc::default(),
             budgets,
             unplaced,
             countries,
@@ -134,6 +136,7 @@ impl Native {
                 Asks::Page,
             ),
             identity,
+            transfers: Arc::default(),
             budgets: Arc::default(),
             unplaced: deployed.then(Arc::default),
             // No password sign-in and no registration is counted here.

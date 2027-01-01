@@ -31,7 +31,7 @@ the ciphertext, including any nonce and authentication overhead.
 | Offset | Bytes | Value |
 | --- | ---: | --- |
 | 0 | 1 | Picture 1, voice 2 or video 3 |
-| 1 | 4 | Exact ciphertext length, positive |
+| 1 | 4 | Exact ciphertext length, at least 1,024 |
 | 5 | 32 | SHA-256 of ciphertext |
 | 37 | 32 | SHA-256 of access secret |
 | 69 | declared length | Ciphertext |
@@ -44,11 +44,21 @@ Unix time in seconds. Publish the message only after this response.
 If the response is lost, check the owner's list for abandoned uploads.
 The service does not deduplicate files.
 
-For a framing example only, take the three test bytes `61 62 63` as
-ciphertext and the 32 successive bytes 00 through 1f as the secret. Never
-use these values as keys or secrets. Send the following 72 bytes, shown
-in hex with line breaks for reading. The HTTP header placeholders below
-stand for the normal native session and host.
+Pad to at least 1 KiB of sealed bytes. The account can hold up to 4,096
+live files and pending uploads together. The defaults allow 60 starts
+per rolling hour, two concurrent uploads per account and 16 in total.
+Valid starts count even when capacity is unavailable or a transfer
+stops early. Default storage is 200 MiB per account and 20 GiB in all.
+The default lifetime is 30 days.
+
+For both kinds of PUT, send the complete prefix within five seconds.
+Then send at least 16 KiB per five seconds until the body is complete.
+The overall deadline defaults to 60 seconds.
+
+For a framing example, use 1,024 zero bytes as synthetic ciphertext
+and the 32 successive bytes 00 through 1f as a test secret. The prefix
+below is in hex with line breaks for reading. Append exactly 1,024 zero
+bytes after it. Use fresh secrets and real sealed bytes for a delivery.
 
 ```http
 PUT /v1/chat-media/upload HTTP/1.1
@@ -56,12 +66,11 @@ Host: <Central>
 Baylee-Central-Protocol: 3
 Authorization: Bearer <native session>
 Content-Type: application/octet-stream
-Content-Length: 72
+Content-Length: 1093
 
-03 00000003
-ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad
+03 00000400
+5f70bf18a086007016e948b04aed3b82103a36bea41755b6cddfaf10ace3c6ef
 630dcd2966c4336691125448bbb25b4ff412a49c732db2c8abc1b8581bd710dd
-616263
 ```
 
 One possible answer is
@@ -87,12 +96,22 @@ Content-Length: 48
 000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f
 ```
 
-HTTP 200 streams `application/octet-stream`, Content-Length 3 here, bytes
-`61 62 63`. The client must authenticate every segment, the final marker,
+HTTP 200 streams `application/octet-stream`, here the 1,024 zero bytes with
+Content-Length 1024. Authenticate every segment, the final marker,
 length and plaintext digest before decoding or displaying anything.
 An unknown, expired, withdrawn, missing or inaccessible file and a wrong
 secret give the same HTTP 404. Treat that as unavailable. Never put the
 file ID or secret in a URL, header, diagnostic or log.
+
+Whatever the file, the listener answers 403 for a refused request or
+session, 429 when busy and 503 for temporary service failure.
+For 429 or 503, wait before retrying. Each account can have two downloads
+in progress, and the native listener allows 24 in all. A one-hour window
+starts at the first lookup. It allows 2,048 starts and 2 GiB per account.
+Each lookup reserves 64 MiB until the length is known. A failed lookup
+costs a start only. Once the stream starts, its full size counts even
+if the reader disconnects. The connection closes after 45 seconds
+without a successful write or ten minutes of streaming.
 
 A signed-in owner also needs the secret. Other readers must be accepted
 contacts of the owner or share an accepted group membership with the
@@ -129,21 +148,28 @@ For the example above, a first page could look like this.
       {
         "stored": {"id": [1,162,206,139,212,0,112,0,128,0,0,0,0,0,0,1], "expires": 1801353600},
         "kind": "video",
-        "bytes": 3
+        "bytes": 1024
       }
     ],
     "more": false,
-    "room": 209715197
+    "room": 209714176
   }
 }
 ```
 
 A sender can still manage files after leaving a group or losing a
 contact. Room accounts for pending uploads, the store and the disk floor.
-It is a snapshot. A full store or exhausted budget returns `Busy` (429).
+It is a snapshot. Reclaimed space may take a second to appear.
+A full store or exhausted budget returns `Busy` (429).
 A body deadline returns 408. Restart a failed upload from the beginning.
 
 ## Reporting a delivery
+
+An account may report each file once, up to five filings in a rolling
+hour and 20 in 24 hours. An account can spend up to 256 MiB in
+[report charges](../operations/reports.md#private-chat-reports) over
+the maximum retention period. Only one evidence upload per account
+and four in all can be in progress at once.
 
 Use the inbox delivery's `seq`, the file ID and the 32 secret bytes in
 the request body, plus a nonblank note of up to 4,000 characters.

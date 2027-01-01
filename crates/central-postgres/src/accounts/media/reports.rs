@@ -11,7 +11,73 @@ use central_api::{
     picture::valid_note,
     reports::MAX_CLIENT_RECORD_GZIP,
 };
+use sha2::{Digest, Sha256};
 use subtle::ConstantTimeEq;
+
+const ACCOUNT_BYTES: u64 = GATEWAY_STORED / 8;
+/// An account's sum says how much room it took, not which copies.
+const STEP: u64 = 1024 * 1024;
+
+// The account lock covers both rolling counts and the daily byte totals.
+// Neither has a report or file ID. A separate fingerprint is unique to
+// this account and file and goes away with the original.
+async fn charge(
+    tx: &impl ConnectionTrait,
+    me: Uuid,
+    id: [u8; 16],
+    secret: &Token,
+    bytes: u64,
+) -> Result<(), Error> {
+    let row = tx
+        .query_one_raw(statement(
+            "SELECT count(*) FILTER(WHERE started>statement_timestamp()-interval '1 hour') < 5
+           AND count(*) < 20 AS allowed,
+           (SELECT coalesce(sum(bytes),0)::bigint FROM central_identity.media_report_days
+             WHERE account=$1) AS spent
+         FROM central_identity.media_report_starts
+         WHERE account=$1 AND started>statement_timestamp()-interval '24 hours'",
+            vec![me.into()],
+        ))
+        .await
+        .map_err(unavailable)?
+        .ok_or(Error::Unavailable)?;
+    if !get::<bool>(&row, "allowed")?
+        || super::count(&row, "spent")?.saturating_add(bytes) > ACCOUNT_BYTES
+    {
+        return Err(Error::Busy);
+    }
+    let fingerprint = Sha256::new()
+        .chain_update(me.as_bytes())
+        .chain_update(id)
+        .chain_update(secret.to_secret_bytes().as_slice())
+        .finalize();
+    let inserted = tx
+        .execute_raw(statement(
+            "INSERT INTO central_identity.media_reported(original,fingerprint) VALUES($1,$2)
+         ON CONFLICT DO NOTHING",
+            vec![uuid(id).into(), fingerprint.to_vec().into()],
+        ))
+        .await
+        .map_err(unavailable)?;
+    if inserted.rows_affected() != 1 {
+        return Err(Error::Rejected);
+    }
+    tx.execute_raw(statement(
+        "INSERT INTO central_identity.media_report_starts(account) VALUES($1)",
+        vec![me.into()],
+    ))
+    .await
+    .map_err(unavailable)?;
+    tx.execute_raw(statement(
+        "INSERT INTO central_identity.media_report_days(account,day,bytes)
+         VALUES($1,(statement_timestamp() AT TIME ZONE 'UTC')::date,$2)
+         ON CONFLICT(account,day) DO UPDATE SET bytes=media_report_days.bytes+excluded.bytes",
+        vec![me.into(), i64::try_from(bytes).map_err(unavailable)?.into()],
+    ))
+    .await
+    .map_err(unavailable)?;
+    Ok(())
+}
 
 impl AccountStore {
     /// File under the usual report budget. Check delivery and capability without
@@ -68,6 +134,8 @@ impl AccountStore {
         let reserved = evidence
             .as_ref()
             .map_or(0, |e| u64::from(e.bytes.max(327_680)));
+        let room = (REPORT_BYTES + reserved).next_multiple_of(STEP);
+        charge(&tx, me, id, &secret, room).await?;
         level::reserve(
             &tx,
             *source.as_bytes(),
@@ -213,15 +281,23 @@ impl AccountStore {
         report: [u8; 16],
     ) -> Result<(Kind, Vec<u8>), Error> {
         let tx = self.db.begin().await.map_err(unavailable)?;
-        Self::administrator(&tx, cookie).await?;
+        let (admin, _) = Self::administrator(&tx, cookie).await?;
         let sql = "SELECT kind,evidence FROM central_identity.media_reports WHERE report_id=$1 AND evidence IS NOT NULL";
         let row = tx
             .query_one_raw(statement(sql, vec![uuid(report).into()]))
             .await
             .map_err(unavailable)?
             .ok_or(Error::Rejected)?;
+        let copy = (kind(&row)?, get(&row, "evidence")?);
+        tx.execute_raw(statement(
+            "INSERT INTO central_identity.report_audit(report_id,actor,action,detail)
+             VALUES($1,$2,'report.media_opened','')",
+            vec![uuid(report).into(), admin.into()],
+        ))
+        .await
+        .map_err(unavailable)?;
         tx.commit().await.map_err(unavailable)?;
-        Ok((kind(&row)?, get(&row, "evidence")?))
+        Ok(copy)
     }
 
     /// A recent administrator sign-in may withdraw only the reported original.

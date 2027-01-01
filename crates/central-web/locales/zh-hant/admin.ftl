@@ -584,4 +584,5 @@ media-save-video = 儲存影片
 media-remove = 刪除原檔
 media-confirm = 為所有人刪除
 media-source = 副本由檢舉人提供。請核實後再處理。
+media-opened = 已開啟檢舉附件
 media-removed = 原檔已刪除

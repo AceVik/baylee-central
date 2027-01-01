@@ -1,6 +1,8 @@
 //! Private chat files. A start holds bytes and a slot, never a connection.
 use super::{AccountStore, AdminSession, Error, Session, Token, social, statement, uuid};
-use central_api::chat_media::{Answer, Day, File, Kind, Limits, PAGE, Stored, Totals, Upload};
+use central_api::chat_media::{
+    ACCOUNT_FILES, Answer, Day, File, Kind, Limits, PAGE, Stored, Totals, Upload,
+};
 use sea_orm::{ConnectionTrait, DatabaseTransaction, QueryResult, TransactionTrait, prelude::Uuid};
 use subtle::ConstantTimeEq;
 
@@ -24,34 +26,103 @@ fn kind(row: &QueryResult) -> Result<Kind, Error> {
 async fn actor(tx: &DatabaseTransaction, token: &Token, sending: bool) -> Result<Uuid, Error> {
     let session = Session::Native(token);
     let me = social::caller(tx, session, false).await?;
-    social::lock_accounts(tx, vec![me]).await?;
+    if sending {
+        // Finish a reserved upload even when an inventory read is in progress.
+        social::lock_accounts(tx, vec![me]).await?;
+    } else {
+        tx.query_one_raw(statement(
+            "SELECT id FROM central_identity.accounts WHERE id=$1 FOR UPDATE SKIP LOCKED",
+            vec![me.into()],
+        ))
+        .await
+        .map_err(unavailable)?
+        .ok_or(Error::Busy)?;
+    }
     if social::caller(tx, session, true).await? != me {
         return Err(Error::Rejected);
     }
-    let sql = "SELECT 1 WHERE NOT EXISTS (SELECT FROM central_identity.ai_players WHERE account_id=$1)
+    let sql =
+        "SELECT 1 WHERE NOT EXISTS (SELECT FROM central_identity.ai_players WHERE account_id=$1)
            AND NOT EXISTS (SELECT FROM central_identity.suspensions WHERE account_id=$1
-             AND (until_day IS NULL OR until_day > (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::date))
-           AND (NOT $2 OR EXISTS (SELECT FROM central_identity.social_contacts
-                WHERE accepted AND (low=$1 OR high=$1))
-             OR EXISTS (SELECT FROM central_identity.chat_members WHERE accepted AND account_id=$1))";
-    tx.query_one_raw(statement(sql, vec![me.into(), sending.into()]))
+             AND (until_day IS NULL OR until_day > (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::date))";
+    tx.query_one_raw(statement(sql, vec![me.into()]))
         .await
         .map_err(unavailable)?
         .ok_or(Error::Rejected)?;
+    if sending && !may_send(tx, me).await? {
+        return Err(Error::Rejected);
+    }
     Ok(me)
 }
 
+async fn may_send(tx: &DatabaseTransaction, me: Uuid) -> Result<bool, Error> {
+    let row = tx.query_one_raw(statement(
+        "SELECT EXISTS (SELECT FROM central_identity.social_contacts WHERE accepted AND (low=$1 OR high=$1))
+         OR EXISTS (SELECT FROM central_identity.chat_members WHERE accepted AND account_id=$1) AS eligible",
+        vec![me.into()],
+    )).await.map_err(unavailable)?.ok_or(Error::Unavailable)?;
+    get(&row, "eligible")
+}
+
+/// Whether a renamed file can be removed after a publication error.
+#[derive(Debug, PartialEq, Eq)]
+pub enum PublishError {
+    /// Publication ended before commit.
+    Refused(Error),
+    /// The commit outcome must be reconciled with the database.
+    Unknown,
+}
+
+impl From<Error> for PublishError {
+    fn from(error: Error) -> Self {
+        Self::Refused(error)
+    }
+}
+
+/// Disk space with the cumulative published total read just before sampling.
+#[derive(Clone, Copy)]
+pub struct Space {
+    /// Free bytes on the file system.
+    pub free: u64,
+    /// Stored and queued bytes at the start of the sample.
+    pub stored: u64,
+    /// Published bytes at the start of the sample.
+    pub published: u64,
+}
+
+impl Space {
+    // Lists and administrator totals may show reclaimed space one sample
+    // later. Admission always checks the current transactional total.
+    fn snapshot_room(self, limits: Limits, published: u64, pending: u64) -> u64 {
+        self.free
+            .saturating_sub(limits.floor_bytes)
+            .min(limits.store_bytes.saturating_sub(self.stored))
+            .saturating_sub(published.saturating_sub(self.published))
+            .saturating_sub(pending)
+    }
+
+    fn remaining(self, published: u64) -> u64 {
+        self.free
+            .saturating_sub(published.saturating_sub(self.published))
+    }
+}
+
 struct Usage {
+    files: u64,
+    published: u64,
     total: u64,
     own: u64,
     pending: u64,
     slots: u64,
     mine: u64,
-    starts: u64,
 }
 
 impl Usage {
-    fn room(&self, limits: Limits, free: u64) -> u64 {
+    fn room(&self, limits: Limits, sample: Space) -> u64 {
+        if self.files >= ACCOUNT_FILES {
+            return 0;
+        }
+        let free = sample.remaining(self.published);
         limits
             .store_bytes
             .saturating_sub(self.total)
@@ -62,25 +133,24 @@ impl Usage {
             )
     }
 
-    fn fits(&self, limits: Limits, free: u64, file: &Upload) -> bool {
-        (1..=limits.maximum(file.kind)).contains(&file.bytes)
+    fn fits(&self, limits: Limits, free: Space, file: &Upload) -> bool {
+        limits.allows(file)
             && u64::from(file.bytes) <= self.room(limits, free)
             && self.slots < u64::from(limits.uploads)
             && self.mine < u64::from(limits.account_uploads)
-            && self.starts < u64::from(limits.hourly)
     }
 }
 
 async fn usage(tx: &DatabaseTransaction, me: Uuid) -> Result<Usage, Error> {
-    let sql = "WITH held AS (SELECT owner,bytes FROM central_identity.media_starts WHERE active),
-          files AS (SELECT owner,bytes,expires>statement_timestamp() AS live FROM central_identity.chat_media
-              UNION ALL SELECT owner,bytes,true FROM held)
-         SELECT coalesce(sum(bytes),0) + (SELECT coalesce(sum(bytes),0) FROM central_identity.media_unlink) AS total,
-           coalesce(sum(bytes) FILTER(WHERE owner=$1 AND live),0) AS own,
-           (SELECT coalesce(sum(bytes),0) FROM held) AS pending,
-           (SELECT count(*) FROM held) AS slots, (SELECT count(*) FROM held WHERE owner=$1) AS mine,
-           (SELECT count(*) FROM central_identity.media_starts WHERE owner=$1
-             AND started > statement_timestamp()-interval '1 hour') AS starts FROM files";
+    let sql = "WITH held AS MATERIALIZED (SELECT owner,bytes FROM central_identity.media_starts WHERE active),
+          mine AS (SELECT bytes FROM central_identity.chat_media
+                     WHERE owner=$1 AND expires>statement_timestamp()
+                   UNION ALL SELECT bytes FROM held WHERE owner=$1),
+          pending AS (SELECT coalesce(sum(bytes),0) AS bytes, count(*) AS slots,
+                      count(*) FILTER(WHERE owner=$1) AS mine FROM held)
+         SELECT stored+p.bytes AS total, published, p.bytes AS pending, p.slots, p.mine,
+           (SELECT count(*) FROM mine) AS files, (SELECT coalesce(sum(bytes),0) FROM mine) AS own
+         FROM central_identity.media_space CROSS JOIN pending p";
     let row = tx
         .query_one_raw(statement(sql, vec![me.into()]))
         .await
@@ -92,7 +162,8 @@ async fn usage(tx: &DatabaseTransaction, me: Uuid) -> Result<Usage, Error> {
         pending: count(&row, "pending")?,
         slots: count(&row, "slots")?,
         mine: count(&row, "mine")?,
-        starts: count(&row, "starts")?,
+        files: count(&row, "files")?,
+        published: count(&row, "published")?,
     })
 }
 
@@ -122,6 +193,23 @@ impl AccountStore {
         record(&self.db, what, false).await
     }
 
+    /// Stored and cumulative published bytes before sampling free space.
+    ///
+    /// # Errors
+    /// Missing counter or storage failure.
+    pub async fn media_space(&self) -> Result<(u64, u64), Error> {
+        let row = self
+            .db
+            .query_one_raw(statement(
+                "SELECT stored,published FROM central_identity.media_space",
+                vec![],
+            ))
+            .await
+            .map_err(unavailable)?
+            .ok_or(Error::Unavailable)?;
+        Ok((count(&row, "stored")?, count(&row, "published")?))
+    }
+
     /// Take a slot and reserve the whole length, including for competing processes.
     ///
     /// # Errors
@@ -131,36 +219,52 @@ impl AccountStore {
         token: &Token,
         file: &Upload,
         limits: Limits,
-        free: impl Future<Output = Result<u64, Error>>,
+        free: Space,
     ) -> Result<[u8; 16], Error> {
-        let tx = self.db.begin().await.map_err(unavailable)?;
-        let me = actor(&tx, token, true).await?;
-        // A fresh statement after the lock sees every earlier admission. Publication
-        // moves the same bytes from one side of the UNION to the other atomically.
-        let sql = "SELECT pg_advisory_xact_lock(1862384219,93)";
-        tx.query_one_raw(statement(sql, vec![]))
-            .await
-            .map_err(unavailable)?;
-        // Measure after the snapshot. An earlier writer is either already
-        // reflected in free space or still charged as a pending start.
-        let used = usage(&tx, me).await?;
-        if !used.fits(limits, free.await?, file) {
-            return Err(Error::Busy);
+        if !limits.allows(file) {
+            return Err(Error::Rejected);
         }
+        let tx = self.db.begin().await.map_err(unavailable)?;
+        let me = actor(&tx, token, false).await?;
+        // The account row serializes charging. Only successful reservations
+        // hold bytes. A refusal still spends one of this hour's starts.
         let row = tx
             .query_one_raw(statement(
-                "INSERT INTO central_identity.media_starts(owner,bytes) VALUES($1,$2) RETURNING id",
-                vec![
-                    me.into(),
-                    i32::try_from(file.bytes).map_err(unavailable)?.into(),
-                ],
+                "SELECT count(*) < $2 AS allowed FROM central_identity.media_starts
+             WHERE owner=$1 AND started>statement_timestamp()-interval '1 hour'",
+                vec![me.into(), i64::from(limits.hourly).into()],
             ))
             .await
             .map_err(unavailable)?
             .ok_or(Error::Unavailable)?;
+        if !get::<bool>(&row, "allowed")? {
+            return Err(Error::Busy);
+        }
+        let eligible = may_send(&tx, me).await?;
+        let alone = eligible
+            && get::<bool>(
+                &tx.query_one_raw(statement(
+                    "SELECT pg_catalog.pg_try_advisory_xact_lock(1862384219,93) AS alone",
+                    vec![],
+                ))
+                .await
+                .map_err(unavailable)?
+                .ok_or(Error::Unavailable)?,
+                "alone",
+            )?;
+        // This fresh snapshot sees all previous admissions. Publication moves
+        // the same bytes from pending to stored in one transaction.
+        let active = alone && usage(&tx, me).await?.fits(limits, free, file);
+        let row = tx.query_one_raw(statement(
+            "INSERT INTO central_identity.media_starts(owner,bytes,active) VALUES($1,$2,$3) RETURNING id",
+            vec![me.into(),i32::try_from(file.bytes).map_err(unavailable)?.into(),active.into()],
+        )).await.map_err(unavailable)?.ok_or(Error::Unavailable)?;
         let id = get::<Uuid>(&row, "id")?;
         tx.commit().await.map_err(unavailable)?;
-        Ok(*id.as_bytes())
+        if !eligible {
+            return Err(Error::Rejected);
+        }
+        active.then_some(*id.as_bytes()).ok_or(Error::Busy)
     }
 
     /// Release a failed start. Its hourly charge remains.
@@ -188,7 +292,7 @@ impl AccountStore {
         id: [u8; 16],
         file: &Upload,
         days: u32,
-    ) -> Result<Stored, Error> {
+    ) -> Result<Stored, PublishError> {
         let tx = self.db.begin().await.map_err(unavailable)?;
         let me = actor(&tx, token, true).await?;
         let sql = "WITH taken AS (UPDATE central_identity.media_starts SET active=false
@@ -215,7 +319,7 @@ impl AccountStore {
             .ok_or(Error::Rejected)?;
         let expires = get(&row, "expires")?;
         record(&tx, file.kind, true).await?;
-        tx.commit().await.map_err(unavailable)?;
+        tx.commit().await.map_err(|_| PublishError::Unknown)?;
         Ok(Stored { id, expires })
     }
 
@@ -228,7 +332,7 @@ impl AccountStore {
         token: &Token,
         after: Option<[u8; 16]>,
         limits: Limits,
-        free: u64,
+        free: Space,
     ) -> Result<Answer, Error> {
         let tx = self.db.begin().await.map_err(unavailable)?;
         let me = actor(&tx, token, false).await?;
@@ -256,7 +360,10 @@ impl AccountStore {
                 kind: kind(row)?,
             });
         }
-        let room = usage(&tx, me).await?.room(limits, free);
+        let used = usage(&tx, me).await?;
+        let room =
+            used.room(limits, free)
+                .min(free.snapshot_room(limits, used.published, used.pending));
         tx.commit().await.map_err(unavailable)?;
         Ok(Answer::List {
             files,
@@ -340,13 +447,13 @@ impl AccountStore {
         &self,
         session: AdminSession<'_>,
         limits: Limits,
-        free: u64,
+        free: Space,
     ) -> Result<Totals, Error> {
         let tx = self.db.begin().await.map_err(unavailable)?;
         Self::administrator(&tx, session).await?;
         let sql = "SELECT count(*) FILTER(WHERE expires>statement_timestamp()) AS files,
               coalesce(sum(bytes) FILTER(WHERE expires>statement_timestamp()),0) AS bytes,
-              coalesce(sum(bytes),0) + (SELECT coalesce(sum(bytes),0) FROM central_identity.media_unlink) AS total,
+              (SELECT published FROM central_identity.media_space) AS published,
               (SELECT coalesce(sum(bytes),0) FROM central_identity.media_starts WHERE active) AS pending
              FROM central_identity.chat_media";
         let row = tx
@@ -355,11 +462,7 @@ impl AccountStore {
             .map_err(unavailable)?
             .ok_or(Error::Unavailable)?;
         let pending = count(&row, "pending")?;
-        let room = limits
-            .store_bytes
-            .saturating_sub(count(&row, "total")?)
-            .min(free.saturating_sub(limits.floor_bytes))
-            .saturating_sub(pending);
+        let room = free.snapshot_room(limits, count(&row, "published")?, pending);
         let mut days = Vec::new();
         let sql = "SELECT to_char(day,'YYYY-MM-DD') AS day,kind,uploads,refusals
             FROM central_identity.media_days WHERE day >= (statement_timestamp() AT TIME ZONE 'UTC')::date-29
@@ -410,20 +513,48 @@ mod tests {
                 pending: 42,
                 slots: u64::from(limits.uploads) - 1,
                 mine: u64::from(limits.account_uploads) - 1,
-                starts: u64::from(limits.hourly) - 1,
+                files: ACCOUNT_FILES - 1,
+                published: 10,
             };
-            let free = limits.floor_bytes + edge.pending + size;
+            let free = Space {
+                free: limits.floor_bytes + edge.pending + size,
+                stored: edge.total,
+                published: 10,
+            };
             assert!(edge.fits(limits, free, &file));
-            assert!(!edge.fits(limits, free - 1, &file));
-            assert!(!edge.fits(limits, limits.floor_bytes - 1, &file));
-            for bytes in [0, file.bytes + 1] {
+            assert_eq!(free.snapshot_room(limits, edge.published, 0), size);
+            assert_eq!(free.snapshot_room(limits, edge.published + 1, 0), size - 1);
+            assert!(!edge.fits(
+                limits,
+                Space {
+                    free: free.free - 1,
+                    ..free
+                },
+                &file
+            ));
+            assert!(!edge.fits(
+                limits,
+                Space {
+                    free: limits.floor_bytes - 1,
+                    ..free
+                },
+                &file
+            ));
+            for bytes in [0, central_api::chat_media::MIN_FILE - 1, file.bytes + 1] {
                 assert!(
                     !Usage {
                         total: 0,
                         own: 0,
                         ..edge
                     }
-                    .fits(limits, u64::MAX, &Upload { bytes, ..file })
+                    .fits(
+                        limits,
+                        Space {
+                            free: u64::MAX,
+                            ..free
+                        },
+                        &Upload { bytes, ..file }
+                    )
                 );
             }
             for over in [
@@ -448,7 +579,11 @@ mod tests {
                     ..edge
                 },
                 Usage {
-                    starts: edge.starts + 1,
+                    files: ACCOUNT_FILES,
+                    ..edge
+                },
+                Usage {
+                    published: edge.published + 1,
                     ..edge
                 },
             ] {

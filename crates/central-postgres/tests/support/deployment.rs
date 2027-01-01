@@ -175,9 +175,12 @@ pub(crate) async fn from_before(operator: &DatabaseConnection) {
         .execute_unprepared(
             "DROP FUNCTION central_identity.which_deployment();
              DROP TABLE central_identity.deployment;
-             DROP TABLE central_identity.media_desk, central_identity.media_reports, central_identity.media_days,
+             DROP TABLE central_identity.media_reported, central_identity.media_report_days,
+                 central_identity.media_report_starts, central_identity.media_space,
+                 central_identity.media_desk, central_identity.media_reports, central_identity.media_days,
                  central_identity.media_starts, central_identity.chat_media, central_identity.media_unlink;
              DROP FUNCTION central_identity.queue_media_unlink();
+             DROP FUNCTION central_identity.count_media();
              DROP TRIGGER gateway_history ON central_identity.gateways;
              DROP FUNCTION central_identity.remember_beat();
              DROP FUNCTION central_identity.change_season(uuid,uuid,text);
@@ -203,7 +206,7 @@ pub(crate) async fn from_before(operator: &DatabaseConnection) {
     );
     assert_eq!(applied(operator).await, before);
     central_migration::apply(operator).await.unwrap();
-    assert_eq!(applied(operator).await, before + 4);
+    assert_eq!(applied(operator).await, before + 5);
     recorded(operator, "live").await;
     central_migration::apply_for(operator, Live).await.unwrap();
     assert!(

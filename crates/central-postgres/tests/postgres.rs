@@ -274,7 +274,7 @@ async fn verify_migrations(operator: &sea_orm::DatabaseConnection) {
             "SELECT count(*)::bigint AS value FROM seaql_migrations"
         )
         .await,
-        90
+        91
     );
 
     history_as_sea_orm_left_it(operator).await;
@@ -404,12 +404,15 @@ async fn undo_runner_tokens(operator: &sea_orm::DatabaseConnection) {
         .unwrap();
 }
 
-/// The history as sea-orm-migration 2.0.4 left it, and a database four migrations
+/// The history as sea-orm-migration 2.0.4 left it, and a database six migrations
 /// behind: the runner reads the one and finishes the other.
 async fn history_as_sea_orm_left_it(operator: &sea_orm::DatabaseConnection) {
-    const DOWN: &str = "DROP TABLE central_identity.media_desk, central_identity.media_reports, central_identity.media_days,
+    const DOWN: &str = "DROP TABLE central_identity.media_reported, central_identity.media_report_days,
+                 central_identity.media_report_starts, central_identity.media_space,
+                 central_identity.media_desk, central_identity.media_reports, central_identity.media_days,
                  central_identity.media_starts, central_identity.chat_media, central_identity.media_unlink;
              DROP FUNCTION central_identity.queue_media_unlink();
+             DROP FUNCTION central_identity.count_media();
              DROP TRIGGER gateway_history ON central_identity.gateways;
              DROP FUNCTION central_identity.remember_beat();
              DROP FUNCTION central_identity.change_season(uuid,uuid,text);
@@ -423,7 +426,7 @@ async fn history_as_sea_orm_left_it(operator: &sea_orm::DatabaseConnection) {
          DROP TABLE central_identity.deck_covers, central_identity.deck_cover_lists,
             central_identity.deployment;
          DELETE FROM public.seaql_migrations
-            WHERE version IN ('m20261230_000089_deck_covers', 'm20270101_000090_deployment', 'm20270101_000091_about_you','m20270101_000092_client_administration','m20270101_000093_chat_media');";
+            WHERE version IN ('m20261230_000089_deck_covers', 'm20270101_000090_deployment', 'm20270101_000091_about_you','m20270101_000092_client_administration','m20270101_000093_chat_media','m20270101_000094_media_limits');";
     // The history has the shape sea-orm-migration 2.0.4 gave it, so a database
     // that crate migrated is read by this runner as it was written.
     assert_seaql_table_shape(operator).await;
@@ -620,7 +623,7 @@ async fn assert_reapplied_suffix(operator: &sea_orm::DatabaseConnection) {
             "SELECT count(*)::bigint AS value FROM public.seaql_migrations"
         )
         .await,
-        90
+        91
     );
     assert_eq!(
         scalar(

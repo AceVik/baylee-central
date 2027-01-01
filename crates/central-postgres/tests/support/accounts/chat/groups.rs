@@ -234,7 +234,10 @@ pub(super) async fn run(store: &AccountStore, tokens: [&Token; 3], keys: [&Devic
         Err(Error::Rejected)
     );
     change(store, c, &id, Change::Join).await.unwrap();
-    assert_eq!(store.media_download(c, file, &secret).await, Ok(1));
+    assert_eq!(
+        store.media_download(c, file, &secret).await,
+        Ok(central_api::chat_media::MIN_FILE)
+    );
     contact(store, c, A, ContactAction::Block).await;
     assert_eq!(
         store.media_download(c, file, &secret).await,

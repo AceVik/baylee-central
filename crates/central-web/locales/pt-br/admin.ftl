@@ -584,4 +584,5 @@ media-save-video = Salvar vídeo
 media-remove = Excluir original
 media-confirm = Excluir para todos
 media-source = A cópia foi fornecida pela pessoa que fez a denúncia. Confira antes de agir.
+media-opened = Anexo da denúncia aberto
 media-removed = Original excluído

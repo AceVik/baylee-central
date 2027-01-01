@@ -584,4 +584,5 @@ media-save-video = Video speichern
 media-remove = Original löschen
 media-confirm = Für alle löschen
 media-source = Die meldende Person hat die Kopie selbst beigefügt. Prüfe sie, bevor du handelst.
+media-opened = Anhang der Meldung geöffnet
 media-removed = Original gelöscht

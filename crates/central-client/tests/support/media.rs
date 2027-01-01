@@ -100,13 +100,13 @@ pub(super) fn disabled(http: &Http) {
     }
 }
 
-fn held(http: &Http, token: &SignedToken, prefix: &[u8]) -> TcpStream {
+fn held(http: &Http, token: &SignedToken, ty: &str, prefix: &[u8], length: usize) -> TcpStream {
     let mut socket = TcpStream::connect_timeout(&http.address, Duration::from_secs(3)).unwrap();
     socket
         .set_read_timeout(Some(Duration::from_secs(8)))
         .unwrap();
     write!(socket,"PUT {} HTTP/1.1\r\nHost: {}\r\n{PROTOCOL_HEADER}: {PROTOCOL_VERSION}\r\nAuthorization: {}\r\nContent-Type: {}\r\nContent-Length: {}\r\n\r\n",
-        api::UPLOAD,http.address,token.bearer().as_str(),api::BINARY,prefix.len()+3).unwrap();
+        api::UPLOAD,http.address,token.bearer().as_str(),ty,length).unwrap();
     socket.write_all(prefix).unwrap();
     socket
 }
@@ -118,7 +118,9 @@ fn interrupted(
     runtime: &Runtime,
     header: &Upload,
 ) {
-    let mut socket = held(http, token, &header.prefix());
+    let size = api::PREFIX + usize::try_from(header.bytes).unwrap();
+    let mut socket = held(http, token, api::BINARY, &header.prefix(), size);
+    let mut prefix = held(http, token, api::BINARY, &header.prefix()[..3], size);
     for _ in 0..100 {
         if !folder.files().is_empty() {
             break;
@@ -127,12 +129,20 @@ fn interrupted(
     }
     let pending = folder.files();
     assert_eq!(pending.len(), 1);
-    runtime.block_on(http.identity.sweep_media()).unwrap();
+    assert!(http.identity.media_worker().is_none());
+    runtime.block_on(async {
+        let (one, two) = tokio::join!(http.identity.sweep_media(), http.identity.sweep_media());
+        one.unwrap();
+        two.unwrap();
+    });
     assert_eq!(folder.files(), pending);
     let mut response = String::new();
     socket.read_to_string(&mut response).unwrap();
     assert!(response.starts_with("HTTP/1.1 408"));
-    drop(held(http, token, &header.prefix()));
+    response.clear();
+    prefix.read_to_string(&mut response).unwrap();
+    assert!(response.starts_with("HTTP/1.1 408"));
+    drop(held(http, token, api::BINARY, &header.prefix(), size));
     for _ in 0..100 {
         std::thread::sleep(Duration::from_millis(10));
         if folder.files().is_empty() {
@@ -140,6 +150,122 @@ fn interrupted(
         }
     }
     assert_eq!(folder.files().len(), 0);
+}
+
+fn publication(
+    http: &Http,
+    runtime: &Runtime,
+    folder: &Folder,
+    a: &SignedToken,
+    b: &SignedToken,
+    file: Upload,
+) {
+    let owner = http.identity.present(a.bearer().as_str(), None).unwrap();
+    let other = http.identity.present(b.bearer().as_str(), None).unwrap();
+    runtime.block_on(async {
+        let (writing, mut writer) = http
+            .identity
+            .start_media(&owner, file, api::PREFIX + 1024)
+            .await
+            .unwrap();
+        writer.write_all(&[0; 1024]).unwrap();
+        drop(writer);
+        assert!(writing.publish(&other).await.is_err());
+    });
+    assert_eq!(folder.files().len(), 0);
+}
+
+fn reading(
+    http: &Http,
+    token: &SignedToken,
+    id: [u8; 16],
+    key: &Token,
+    address: &str,
+) -> TcpStream {
+    let mut socket = TcpStream::connect_timeout(&http.address, Duration::from_secs(3)).unwrap();
+    socket
+        .set_read_timeout(Some(Duration::from_secs(5)))
+        .unwrap();
+    let body = Download {
+        id,
+        secret: Token::from_secret_bytes(key.to_secret_bytes()),
+    }
+    .body();
+    write!(socket,"POST {} HTTP/1.1\r\nHost: {}\r\n{PROTOCOL_HEADER}: {PROTOCOL_VERSION}\r\nAuthorization: {}\r\nContent-Type: {}\r\nX-Forwarded-For: {address}\r\nContent-Length: 48\r\n\r\n",
+        api::DOWNLOAD,http.address,token.bearer().as_str(),api::BINARY).unwrap();
+    socket.write_all(body.as_slice()).unwrap();
+    let mut head = [0; 12];
+    socket.read_exact(&mut head).unwrap();
+    assert_eq!(&head, b"HTTP/1.1 200");
+    socket
+}
+
+fn downloads(http: &Http, reader: &SignedToken, id: [u8; 16], secret: &Token, bytes: &[u8]) {
+    let get = |id, key: &Token| {
+        raw(
+            http,
+            reader,
+            "POST /v1/chat-media/download",
+            Download {
+                id,
+                secret: Token::from_secret_bytes(key.to_secret_bytes()),
+            }
+            .body()
+            .as_slice(),
+        )
+    };
+    assert_eq!(
+        raw(http, reader, "POST /v1/chat-media/download", &[0; 47]).0,
+        403
+    );
+    let refused = get([0; 16], secret);
+    assert_eq!(refused.0, 404);
+    assert_eq!(get(id, &Token::generate().unwrap()), refused);
+    let first = reading(http, reader, id, secret, "2001:db8:1::1");
+    let second = reading(http, reader, id, secret, "2001:db8:2::1");
+    assert_eq!(get([0; 16], secret).0, 429);
+    drop((first, second));
+    for _ in 0..50 {
+        if get([0; 16], secret) == refused {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let (status, answer) = get(id, secret);
+    assert_eq!(status, 200);
+    assert!(answer == bytes);
+}
+
+/// A lookup that could not be made says nothing about the file, and a file
+/// that is gone is like every other one.
+fn lookups(
+    http: &Http,
+    reader: &SignedToken,
+    (runtime, operator): (&Runtime, &DatabaseConnection),
+    (id, secret): ([u8; 16], &Token),
+) {
+    let get = || {
+        raw(
+            http,
+            reader,
+            "POST /v1/chat-media/download",
+            Download {
+                id,
+                secret: Token::from_secret_bytes(secret.to_secret_bytes()),
+            }
+            .body()
+            .as_slice(),
+        )
+        .0
+    };
+    let rename = |from: &str, to: &str| {
+        let sql = format!("ALTER TABLE central_identity.{from} RENAME TO {to}");
+        runtime.block_on(operator.execute_unprepared(&sql)).unwrap();
+    };
+    rename("chat_media", "chat_media_away");
+    let away = get();
+    rename("chat_media_away", "chat_media");
+    assert_eq!(away, 503);
 }
 
 pub(crate) fn run(
@@ -154,8 +280,8 @@ pub(crate) fn run(
     let secret = Token::generate().unwrap();
     let mut head = Upload {
         kind: Kind::Video,
-        bytes: 3,
-        sha256: central_api::legacy::source_digest(b"abc"),
+        bytes: 1024,
+        sha256: central_api::legacy::source_digest(&[0; 1024]),
         access: secret.digest(),
     };
     let put = |file: &Upload, body: &[u8]| {
@@ -166,7 +292,7 @@ pub(crate) fn run(
             &[file.prefix().as_slice(), body].concat(),
         )
     };
-    assert_eq!(put(&head, b"abc").0, 401);
+    assert_eq!(put(&head, &[0; 1024]).0, 401);
     runtime
         .block_on(operator.execute_unprepared(
             "INSERT INTO central_identity.social_contacts(low,high,requested_by,accepted)
@@ -175,32 +301,21 @@ pub(crate) fn run(
         ))
         .unwrap();
     interrupted(http, &a, folder, runtime, &head);
-    for bad in [b"ab".as_slice(), b"abcd", b"abd"] {
+    publication(http, runtime, folder, &a, &b, head);
+    for bad in [&[0; 1023][..], &[0; 1025], &[1; 1024]] {
         assert_ne!(put(&head, bad).0, 200);
     }
-    let bytes = vec![37; 200_000];
-    head.bytes = 200_000;
+    let short = Upload {
+        kind: Kind::Voice,
+        ..head
+    };
+    let bytes = vec![37; 16 << 20];
+    head.bytes = 16 << 20;
     head.sha256 = central_api::legacy::source_digest(&bytes);
     let (status, body) = put(&head, &bytes);
     assert_eq!(status, 200);
     let Stored { id, .. } = central_api::decode(&body).unwrap();
-    let get = |id, key: &Token| {
-        raw(
-            http,
-            &b,
-            "POST /v1/chat-media/download",
-            Download {
-                id,
-                secret: Token::from_secret_bytes(key.to_secret_bytes()),
-            }
-            .body()
-            .as_slice(),
-        )
-    };
-    let refused = get([0; 16], &secret);
-    assert_eq!(refused.0, 404);
-    assert_eq!(get(id, &Token::generate().unwrap()), refused);
-    assert_eq!(get(id, &secret), (200, bytes));
+    downloads(http, &b, id, &secret, &bytes);
     let seq = runtime.block_on(delivery(operator));
     evidence(http, [&a, &b], seq, id, &secret);
     let list = || {
@@ -218,16 +333,27 @@ pub(crate) fn run(
     };
     assert!(http.exchange(&delete, Some((&b).into())).is_err());
     http.exchange(&delete, Some((&a).into())).unwrap();
-    assert_eq!(get(id, &secret), refused);
+    let request = Download {
+        id,
+        secret: Token::from_secret_bytes(secret.to_secret_bytes()),
+    };
+    assert_eq!(
+        raw(
+            http,
+            &b,
+            "POST /v1/chat-media/download",
+            request.body().as_slice()
+        )
+        .0,
+        404
+    );
     assert_eq!(folder.files().len(), 0);
     orphans(http, folder, runtime, id);
-    let short = Upload {
-        kind: Kind::Voice,
-        bytes: 3,
-        sha256: central_api::legacy::source_digest(b"abc"),
-        access: secret.digest(),
-    };
-    assert_eq!(put(&short, b"abc").0, 200);
+    let (status, body) = put(&short, &[0; 1024]);
+    assert_eq!(status, 200);
+    let Stored { id, .. } = central_api::decode(&body).unwrap();
+    without_copy(http, &b, seq, id, &secret);
+    lookups(http, &b, (runtime, operator), (id, &secret));
     fs::remove_file(&folder.files()[0]).unwrap();
     for _ in 0..2 {
         runtime.block_on(http.identity.sweep_media()).unwrap();
@@ -235,7 +361,7 @@ pub(crate) fn run(
     assert!(
         matches!(list(),Response::ChatMedia{answer:Answer::List{files,..}} if files.is_empty())
     );
-    assert_eq!(put(&short, b"abc").0, 200);
+    assert_eq!(put(&short, &[0; 1024]).0, 200);
     runtime
         .block_on(
             operator.execute_unprepared(
@@ -282,6 +408,38 @@ async fn delivery(operator: &DatabaseConnection) -> u64 {
     u64::try_from(row.try_get::<i64>("", "seq").unwrap()).unwrap()
 }
 
+fn without_copy(http: &Http, reader: &SignedToken, seq: u64, id: [u8; 16], secret: &Token) {
+    let request = Request::ChatMedia {
+        request: api::Request::Report {
+            seq,
+            id,
+            secret: Token::from_secret_bytes(secret.to_secret_bytes()),
+            note: "Please review".into(),
+            evidence: None,
+        },
+    };
+    let Response::ChatMedia {
+        answer: Answer::Reported { report },
+    } = http.exchange(&request, Some(reader.into())).unwrap()
+    else {
+        panic!()
+    };
+    assert_eq!(send(http, reader, report, b"abc"), 401);
+}
+
+fn send(http: &Http, token: &SignedToken, report: [u8; 16], bytes: &[u8]) -> u16 {
+    http.raw(
+        "PUT /v1/chat-media/upload",
+        &[
+            (PROTOCOL_HEADER, PROTOCOL_VERSION),
+            ("Authorization", token.bearer().as_str()),
+            ("Content-Type", api::EVIDENCE),
+        ],
+        &[report.as_slice(), bytes].concat(),
+    )
+    .0
+}
+
 fn evidence(
     http: &Http,
     [sender, reader]: [&SignedToken; 2],
@@ -307,19 +465,7 @@ fn evidence(
         };
         report
     };
-    let send = |token: &SignedToken, report: [u8; 16], bytes: &[u8]| {
-        http.raw(
-            "PUT /v1/chat-media/upload",
-            &[
-                (PROTOCOL_HEADER, PROTOCOL_VERSION),
-                ("Authorization", token.bearer().as_str()),
-                ("Content-Type", api::EVIDENCE),
-            ],
-            &[report.as_slice(), bytes].concat(),
-        )
-        .0
-    };
-    assert_eq!(send(reader, file(None), b"abc"), 401);
+    let send = |token, report, bytes: &[u8]| send(http, token, report, bytes);
     let report = file(Some(api::Evidence {
         bytes: 3,
         sha256: central_api::legacy::source_digest(b"abc"),
@@ -327,6 +473,12 @@ fn evidence(
     assert_eq!(send(sender, report, b"abc"), 401);
     assert_eq!(send(reader, report, b"ab"), 401);
     assert_eq!(send(reader, report, b"abd"), 401);
+    let mut pending = held(http, reader, api::EVIDENCE, &report, 19);
+    std::thread::sleep(Duration::from_millis(100));
+    assert_eq!(send(reader, report, b"abc"), 429);
+    let mut answer = String::new();
+    pending.read_to_string(&mut answer).unwrap();
+    assert!(answer.starts_with("HTTP/1.1 408"));
     assert_eq!(send(reader, report, b"abc"), 204);
     assert_eq!(send(reader, report, b"abc"), 401);
 }

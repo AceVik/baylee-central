@@ -17,6 +17,13 @@ impl AccountStore {
              (SELECT id FROM central_identity.media_starts WHERE active AND started<=statement_timestamp()-interval '2 minutes' LIMIT 256)",
             "DELETE FROM central_identity.media_starts WHERE id IN (SELECT id FROM central_identity.media_starts
              WHERE started<=statement_timestamp()-interval '1 hour' ORDER BY started LIMIT 256)",
+            "DELETE FROM central_identity.media_report_starts WHERE (account,started) IN
+             (SELECT account,started FROM central_identity.media_report_starts
+              WHERE started<=statement_timestamp()-interval '24 hours' ORDER BY started LIMIT 256)",
+            &format!("DELETE FROM central_identity.media_report_days WHERE (account,day) IN
+             (SELECT account,day FROM central_identity.media_report_days
+              WHERE day < (statement_timestamp() AT TIME ZONE 'UTC')::date-{} ORDER BY day LIMIT 256)",
+              central_api::reports::KEEP_DAYS),
             "DELETE FROM central_identity.media_days WHERE day < (statement_timestamp() AT TIME ZONE 'UTC')::date-29",
             "UPDATE central_identity.media_reports SET submitter=NULL,bytes=NULL,sha256=NULL
              WHERE report_id IN (SELECT m.report_id FROM central_identity.media_reports m

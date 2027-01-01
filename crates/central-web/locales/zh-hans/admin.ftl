@@ -584,4 +584,5 @@ media-save-video = 保存视频
 media-remove = 删除原件
 media-confirm = 为所有人删除
 media-source = 副本由举报人提供。请核实后再处理。
+media-opened = 已打开举报附件
 media-removed = 原件已删除

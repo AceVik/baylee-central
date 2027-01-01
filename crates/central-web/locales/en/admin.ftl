@@ -584,4 +584,5 @@ media-save-video = Save video
 media-remove = Remove original
 media-confirm = Remove for everyone
 media-source = Any copy here comes from the person who filed the report. Check it before acting.
+media-opened = Report attachment opened
 media-removed = Original removed

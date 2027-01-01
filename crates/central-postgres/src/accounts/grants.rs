@@ -79,6 +79,10 @@ const REQUIRED_GRANTS: &str = "WITH required(name, privileges, updatable) AS (VA
              ('bughunter_available', ARRAY['SELECT'], NULL),
              ('media_starts', ARRAY['SELECT','INSERT','DELETE'], ARRAY['active']),
              ('chat_media', ARRAY['SELECT','INSERT','DELETE'], NULL),
+             ('media_space', ARRAY['SELECT'], NULL),
+             ('media_report_starts', ARRAY['SELECT','INSERT','DELETE'], NULL),
+             ('media_report_days', ARRAY['SELECT','INSERT','DELETE'], ARRAY['bytes']),
+             ('media_reported', ARRAY['INSERT'], NULL),
              ('media_desk', ARRAY['SELECT'], NULL),
              ('media_unlink', ARRAY['SELECT','DELETE'], NULL),
              ('media_days', ARRAY['SELECT','INSERT','DELETE'], ARRAY['uploads','refusals']),
@@ -230,6 +234,7 @@ const REQUIRED_GRANTS: &str = "WITH required(name, privileges, updatable) AS (VA
              SELECT pg_catalog.has_function_privilege('central_identity.record_bughunter(uuid,bytea,bytea)', 'EXECUTE')
                AND pg_catalog.has_function_privilege('central_identity.change_season(uuid,uuid,text)', 'EXECUTE')
                AND NOT pg_catalog.has_function_privilege('central_identity.change_season(uuid,uuid,text)', 'EXECUTE WITH GRANT OPTION')
+               AND NOT pg_catalog.has_function_privilege('central_identity.count_media()', 'EXECUTE')
                AND NOT pg_catalog.has_function_privilege('central_identity.queue_media_unlink()', 'EXECUTE')
                AND NOT pg_catalog.has_function_privilege('central_identity.remember_beat()', 'EXECUTE')
                AND NOT pg_catalog.has_function_privilege('central_identity.erase_enrolled_legacy()', 'EXECUTE')

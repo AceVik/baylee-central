@@ -584,4 +584,5 @@ media-save-video = Enregistrer la vidéo
 media-remove = Supprimer l’original
 media-confirm = Supprimer pour tout le monde
 media-source = La copie vient de la personne qui a fait le signalement. Vérifiez-la avant d’agir.
+media-opened = Pièce jointe du signalement ouverte
 media-removed = Original supprimé

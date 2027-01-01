@@ -12,6 +12,10 @@ pub const BINARY: &str = "application/octet-stream";
 pub const EVIDENCE: &str = "application/vnd.baylee.report-evidence";
 /// Largest owner page.
 pub const PAGE: usize = 100;
+/// Smallest sealed file, including padding.
+pub const MIN_FILE: u32 = 1024;
+/// Live files and outstanding uploads per owner.
+pub const ACCOUNT_FILES: u64 = 4096;
 /// Hard bound for the binary reader.
 pub const MAX_FILE: u32 = 64 * 1024 * 1024;
 /// Bytes before the ciphertext.
@@ -111,12 +115,18 @@ impl Limits {
         }
     }
 
+    /// Check the sealed length before asking the store for a reservation.
+    #[must_use]
+    pub fn allows(self, file: &Upload) -> bool {
+        (MIN_FILE..=self.maximum(file.kind)).contains(&file.bytes)
+    }
+
     /// Reject ambiguous zero limits and values outside the service's bounds.
     #[must_use]
     pub fn valid(self) -> bool {
         [self.picture_bytes, self.voice_bytes, self.video_bytes]
             .into_iter()
-            .all(|n| (1..=MAX_FILE).contains(&n))
+            .all(|n| (MIN_FILE..=MAX_FILE).contains(&n))
             && (1..=3600).contains(&self.hourly)
             && (1..=365).contains(&self.days)
             && (1..=60).contains(&self.seconds)
@@ -124,7 +134,7 @@ impl Limits {
             && (1..=128).contains(&self.account_uploads)
             && [self.account_bytes, self.store_bytes]
                 .into_iter()
-                .all(|n| (1..=1 << 50).contains(&n))
+                .all(|n| (u64::from(MIN_FILE)..=1 << 50).contains(&n))
     }
 }
 
@@ -343,9 +353,14 @@ mod tests {
             ("account_bytes", 1 << 50),
             ("store_bytes", 1 << 50),
         ] {
-            for n in [0, 1, maximum, maximum + 1] {
+            let minimum = if field.ends_with("_bytes") {
+                u64::from(MIN_FILE)
+            } else {
+                1
+            };
+            for n in [0, minimum - 1, minimum, maximum, maximum + 1] {
                 let limits: Limits = decode(format!(r#"{{"{field}":{n}}}"#).as_bytes()).unwrap();
-                assert_eq!(limits.valid(), n == 1 || n == maximum);
+                assert_eq!(limits.valid(), n == minimum || n == maximum);
             }
         }
         assert!(decode::<Limits>(br#"{"day":1}"#).is_err());

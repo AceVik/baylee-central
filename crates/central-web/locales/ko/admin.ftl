@@ -584,4 +584,5 @@ media-save-video = 동영상 저장
 media-remove = 원본 삭제
 media-confirm = 모두에게서 삭제
 media-source = 신고자가 제공한 사본입니다. 조치 전에 확인하세요.
+media-opened = 신고 첨부 파일 열람
 media-removed = 원본 삭제됨

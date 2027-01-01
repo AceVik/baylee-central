@@ -584,4 +584,5 @@ media-save-video = Guardar vídeo
 media-remove = Eliminar original
 media-confirm = Eliminar para todos
 media-source = La copia procede de quien hizo la denuncia. Revísala antes de actuar.
+media-opened = Se abrió el archivo adjunto del informe
 media-removed = Original eliminado

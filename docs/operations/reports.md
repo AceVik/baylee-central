@@ -380,9 +380,18 @@ combined 16 GiB. Reserve the declared copy size or the maximum 320 KiB
 PNG size, whichever is greater, until the part arrives or the hour ends.
 The report alone costs 64 KiB. Count the stored copy at its actual size.
 
+The account has a separate limit of five filings per rolling hour and
+20 per rolling day. A filing charges the report and the reserved copy,
+rounded up to whole MiB, against 256 MiB per account. Daily UTC sums cover today and the previous
+1,095 days. They age out independently of review, early purge or whether
+an announced copy arrived. No report reference is kept in these counts.
+A fingerprint per original prevents a repeat filing by the same account
+and goes away with the original.
+
 On the website, open the report and choose to show the picture or save
 the recording or video. Only the website administrator's session can
-read the copy. The binary POST uses the same checks as other report parts
+read the copy. Each successful read records `report.media_opened` with the
+administrator in the same transaction. The binary POST uses the same checks as other report parts
 with the part name `evidence`. Pictures pass through the profile picture
 worker and count towards its conversion budget. Its centred 256-pixel
 square can leave out the edges. Voice and

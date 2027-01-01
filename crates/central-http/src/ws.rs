@@ -278,11 +278,16 @@ impl Sockets {
     /// which runs until the sockets are stopped.
     pub(crate) fn check(&self, identity: Arc<IdentityService>) {
         let stop = self.upgrades.0.stop.clone();
-        // The channel is empty yet, so this always fits.
-        if identity.media_enabled() {
-            let service = identity.clone();
-            let mut end = stop.clone();
+        let job = check(identity, CHECK_EVERY, CHECK_TIME, stop);
+        let _ = self.upgrades.0.jobs.try_send(Box::pin(job));
+    }
+
+    /// Only the native listener schedules file maintenance.
+    pub(crate) fn sweep(&self, service: Arc<IdentityService>) {
+        if let Some(worker) = service.media_worker() {
+            let mut end = self.upgrades.0.stop.clone();
             let sweep = async move {
+                let _worker = worker;
                 let mut ticks = tokio::time::interval(Duration::from_secs(30));
                 ticks.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
                 loop {
@@ -298,8 +303,6 @@ impl Sockets {
             };
             let _ = self.upgrades.0.jobs.try_send(Box::pin(sweep));
         }
-        let job = check(identity, CHECK_EVERY, CHECK_TIME, stop);
-        let _ = self.upgrades.0.jobs.try_send(Box::pin(job));
     }
 }
 

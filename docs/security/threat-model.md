@@ -759,12 +759,16 @@ Database and filesystem latency can vary. A withdrawal stops new reads
 at commit. It cannot recall an already opened stream or a saved copy.
 
 **Resource and interruption checks.** Count outstanding reservations
-together with published bytes under a transaction lock. Release database
-connections before streaming. Charge starts even on failure. Require the
-declared length and digest, bounded body time, a private directory and
+together with published bytes under a transaction lock. Sample disk
+space outside transactions and subtract later publications and outstanding
+reservations. Release database connections before streaming. Bound download
+starts and bytes by account across addresses. Hold the transfer slot through
+the last socket write and require progress. Charge starts even on failure.
+Require the declared length and digest, bounded body time, a private directory and
 server-chosen names. A file lock and reservation protect a writer through
 rename and publication. Recheck the session and relationship at commit.
-An interrupted rename or restored database can leave one side missing.
+A definite refusal removes the renamed file. An uncertain commit or
+restored database can leave one side missing.
 The [bounded sweep](../operations.md#private-chat-files) reconciles both.
 
 **Reports.** A recipient may disclose a delivery cursor and capability
@@ -773,7 +777,11 @@ recipient. Do not retain the cursor. This cannot prove that the sealed
 message named that file or that the offered copy matches the original.
 Treat the note and copy as the reporter's claims. An administrator with
 recent proof can withdraw only an original linked to a report. A
-withdrawal is recorded in report history. Render a worker-produced PNG
+withdrawal and each opening of evidence are recorded in report history.
+Keep filing limits separate from the report. An account can file once
+per original. Its reserved byte budget is one eighth of the shared source
+limit. The [filing counters](../operations/reports.md#private-chat-reports)
+can still reveal timing. Render a worker-produced PNG
 only after a click. Serve other bytes as attachments with no sniffing.
 Do not pass copies to report tokens or notification services.
 
@@ -787,8 +795,9 @@ a different secret, withdraw as another account, and purge a report.
 | --- | --- | --- |
 | The capability stays in the body and old operations keep their shape. | Inspect both binary frames, the new operation and redacted token type. | `cargo test -p central-api chat_media` checks the prefix, kind, secret and earlier reader. |
 | A partial file cannot become readable. | Follow acquisition, counting, digest, sync, rename and publication. Check that the database sees the reservation or the published row. | `cargo test -p central-http media::tests` checks short, long and changed bodies and response headers. `cargo xtask postgres` interrupts a real upload during reconciliation. |
-| Publication cannot spend another writer's room. | Check the admission lock, the free-space reading inside it and the ownership check at publication. | `cargo test -p central-postgres accounts::media` checks the limits. The database fixture races two accounts for one reservation and checks the disk floor. |
+| Publication cannot spend another writer's room. | Check the admission lock, disk sample, later publication count and ownership check at publication. | `cargo test -p central-postgres accounts::media` checks the limits. The database fixture races two accounts for one reservation and checks the disk floor. |
 | Capability and relationship are separate checks. | Inspect the materialized authorization checks and fixed-size digest comparison, including the missing-row case. | The database fixture tries an invitation, a common group, a block, suspension, a different session and withdrawal. The HTTP fixture compares refusal status and body. |
+| Download limits apply to an account across addresses. | Inspect the lookup reservation, stream slot and write deadline. | The HTTP fixture uses two IPv6 prefixes, cancels both transfers and retrieves the same file. `cargo test -p central-http server::progress` checks waiting and active writers. |
 | A copy requires a separate choice. | Check the delivered message, the consented declaration, one-use upload, website role and report cascade. | The HTTP fixture checks absent consent, wrong session, bad digest and repeat submission. `cargo test -p central-web --features admin chat_media` renders the overview and report controls without opening evidence. |
 
 The tests exercise the authorization decisions and wire responses. They

@@ -1,6 +1,8 @@
 //! Only server-generated names below a private directory. No recursive deletion.
 use super::{Error, IdentityService, Media, unavailable};
 use central_api::picture::hex;
+use central_postgres::{AccountStore, media::Space};
+use std::time::{Duration, Instant};
 use std::{
     fs::{self, File, ReadDir},
     io,
@@ -25,29 +27,57 @@ pub(super) fn private(path: &Path) -> bool {
     true
 }
 
+#[derive(Default)]
+pub(super) struct Samples(Option<(Instant, Result<Space, Error>)>);
+
+impl Samples {
+    fn recent(&self, now: Instant) -> Option<Result<Space, Error>> {
+        self.0
+            .filter(|(at, _)| now.duration_since(*at) < Duration::from_secs(1))
+            .map(|(_, sample)| sample)
+    }
+}
+
 impl Media {
-    pub(super) async fn available(&self) -> Result<u64, Error> {
+    pub(super) async fn available(&self, store: &AccountStore) -> Result<Space, Error> {
+        let mut samples = self.samples.clone().lock_owned().await;
+        if let Some(sample) = samples.recent(Instant::now()) {
+            return sample;
+        }
+        // Release the query's connection before starting the disk check.
+        let (stored, published) = store.media_space().await?;
         let root = self.root.clone();
         tokio::task::spawn_blocking(move || {
-            // PLATFORM(Linux): same byte count as the deployment check.
-            let output = Command::new("/usr/bin/df")
-                .env_clear()
-                .args(["--output=avail", "-B1", "--"])
-                .arg(root)
-                .output()
-                .map_err(unavailable)?;
-            if !output.status.success() {
-                return Err(Error::Unavailable);
-            }
-            std::str::from_utf8(&output.stdout)
-                .ok()
-                .and_then(|s| s.lines().last())
-                .and_then(|s| s.trim().parse().ok())
-                .ok_or(Error::Unavailable)
+            let at = Instant::now();
+            let result = available(&root).map(|free| Space {
+                free,
+                stored,
+                published,
+            });
+            samples.0 = Some((at, result));
+            result
         })
         .await
         .map_err(unavailable)?
     }
+}
+
+fn available(root: &Path) -> Result<u64, Error> {
+    // PLATFORM(Linux): same byte count as the deployment check.
+    let output = Command::new("/usr/bin/df")
+        .env_clear()
+        .args(["--output=avail", "-B1", "--"])
+        .arg(root)
+        .output()
+        .map_err(unavailable)?;
+    if !output.status.success() {
+        return Err(Error::Unavailable);
+    }
+    std::str::from_utf8(&output.stdout)
+        .ok()
+        .and_then(|s| s.lines().last())
+        .and_then(|s| s.trim().parse().ok())
+        .ok_or(Error::Unavailable)
 }
 
 pub(super) fn path(root: &Path, id: [u8; 16]) -> PathBuf {
@@ -185,7 +215,8 @@ impl IdentityService {
     /// A failed read leaves the other side alone.
     pub async fn sweep_media(&self) -> Result<(), Error> {
         let media = self.media()?;
-        let after = media.scan.lock().map_err(unavailable)?.after;
+        let mut cursor = media.scan.lock().await;
+        let after = cursor.after;
         let ids = self.store.media_sweep(after).await?;
         let root = media.root.clone();
         let (after, missing) = tokio::task::spawn_blocking(move || {
@@ -203,7 +234,7 @@ impl IdentityService {
         .map_err(unavailable)??;
         self.unlink(self.store.media_missing(missing).await?)
             .await?;
-        let mut scan = std::mem::take(&mut *media.scan.lock().map_err(unavailable)?);
+        let mut scan = std::mem::take(&mut *cursor);
         scan.after = after;
         let root = media.root.clone();
         let (scan, entries) = tokio::task::spawn_blocking(move || {
@@ -212,7 +243,7 @@ impl IdentityService {
         })
         .await
         .map_err(unavailable)?;
-        *media.scan.lock().map_err(unavailable)? = scan;
+        *cursor = scan;
         let entries = entries.map_err(unavailable)?;
         if !entries.is_empty() {
             let kept = self
@@ -233,5 +264,33 @@ impl IdentityService {
             .map_err(unavailable)?;
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn one_disk_sample_covers_the_second_including_a_failed_read() {
+        let at = Instant::now();
+        for sample in [
+            Ok(Space {
+                free: 4096,
+                stored: 12,
+                published: 12,
+            }),
+            Err(Error::Unavailable),
+        ] {
+            let cache = Samples(Some((at, sample)));
+            assert_eq!(
+                cache
+                    .recent(at + Duration::from_millis(999))
+                    .unwrap()
+                    .map(|s| s.free),
+                sample.map(|s| s.free)
+            );
+            assert!(cache.recent(at + Duration::from_secs(1)).is_none());
+        }
     }
 }

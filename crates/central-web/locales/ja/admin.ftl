@@ -584,4 +584,5 @@ media-save-video = 動画を保存
 media-remove = 元のファイルを削除
 media-confirm = 全員から削除
 media-source = コピーは通報者が提供したものです。対応する前に確認してください。
+media-opened = 報告の添付ファイルを開きました
 media-removed = 元のファイルを削除しました

@@ -13,6 +13,8 @@
 | Client-only secrets | Password, master key, recovery code | Never sent to central; documented legacy migration exception for password |
 | [Private chat files](../accounts/chat-media.md) | Sealed bytes, owner, kind, length, two digests, creation and expiry | Native session, relationship and secret. Default 30 days or earlier withdrawal or account deletion. No training. |
 | File admission and counts | Owner, time, length and reservation ID. Daily uploads and refusals by kind | One rolling hour for starts. Thirty UTC days for aggregate counts without account or file IDs. |
+| Download limits | Account, window start, count and bytes in memory | One-hour windows, no file IDs. |
+| Chat report limits | Account filing times and daily byte sums, separate from the report | Filing times for 24 hours. Sums for today and 1,095 prior UTC days. Both end with account deletion. A duplicate check with the original lasts until its removal. |
 | [Chat report](../operations/reports.md#private-chat-reports) | Note, link to original until withdrawal, optional opened copy | Session digest for a pending part for up to one hour. Administrator review. Copy purged with report. No training. |
 | Private ciphertext | Decks, replays, settings, history | Account/device authorization, retention and deletion |
 | Personal metadata | Account, contact edges, devices, IP/security logs | Purpose and legal basis, restricted access and bounded retention |

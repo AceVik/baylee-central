@@ -195,7 +195,7 @@ fn serving(
         .with_chat_media(Some((
             folder.0.clone(),
             central_api::chat_media::Limits {
-                seconds: 2,
+                seconds: 15,
                 floor_bytes: 0,
                 ..Default::default()
             },

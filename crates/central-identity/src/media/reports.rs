@@ -3,15 +3,13 @@ use super::{Error, IdentityService, Presented, Token};
 use central_api::chat_media::Kind;
 use central_picture::Format;
 use sha2::{Digest, Sha256};
-use tokio::sync::OwnedSemaphorePermit;
 
-/// One announced, session-bound part and its memory slot.
+/// One announced, session-bound part. The listener holds the upload slot.
 pub struct Evidence {
     report: [u8; 16],
     kind: Kind,
     digest: [u8; 32],
     account: [u8; 16],
-    _slot: OwnedSemaphorePermit,
 }
 
 impl IdentityService {
@@ -25,12 +23,7 @@ impl IdentityService {
         report: [u8; 16],
         bytes: u32,
     ) -> Result<Evidence, Error> {
-        let slot = self
-            .media()?
-            .evidence
-            .clone()
-            .try_acquire_owned()
-            .map_err(|_| Error::Busy)?;
+        self.media()?;
         let (kind, digest, account) = self
             .store
             .media_expected(presented.token(), report, bytes)
@@ -40,7 +33,6 @@ impl IdentityService {
             kind,
             digest,
             account,
-            _slot: slot,
         })
     }
 

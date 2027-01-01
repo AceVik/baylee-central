@@ -333,4 +333,7 @@ GRANT SELECT, INSERT, DELETE ON central_identity.chat_media TO central_runtime;
 GRANT SELECT, DELETE ON central_identity.media_unlink TO central_runtime;
 GRANT SELECT, INSERT, DELETE, UPDATE (uploads, refusals) ON central_identity.media_days TO central_runtime;
 GRANT SELECT, INSERT, UPDATE (submitter, evidence, bytes, sha256) ON central_identity.media_reports TO central_runtime;
-GRANT SELECT ON central_identity.media_desk TO central_runtime;
+GRANT SELECT ON central_identity.media_desk, central_identity.media_space TO central_runtime;
+GRANT SELECT, INSERT, DELETE ON central_identity.media_report_starts TO central_runtime;
+GRANT SELECT, INSERT, DELETE, UPDATE (bytes) ON central_identity.media_report_days TO central_runtime;
+GRANT INSERT ON central_identity.media_reported TO central_runtime;

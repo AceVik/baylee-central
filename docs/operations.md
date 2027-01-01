@@ -1570,12 +1570,15 @@ out all settings, in bytes, counts, seconds and days.
 ```
 
 Set the three file limits for sealed bytes including overhead. Each is
-positive and at most 64 MiB. The rolling hour counts starts, including
+between 1 KiB and 64 MiB. The rolling hour counts starts, including
 failed transfers, up to 3,600 per account. Both concurrency limits are
-1–128. Account and store limits are 1 byte to 1 PiB. Central reserves
-the declared bytes before streaming. It checks free space on the file
-system with `df -B1` and leaves the floor plus outstanding reservations
-free. Allow headroom for directories, allocation units and other writers.
+1–128. Account and store limits are 1 KiB to 1 PiB. Each account can hold
+4,096 files including pending uploads. Central reserves the declared
+bytes before streaming. It checks free space with `df -B1` outside
+database transactions and caches disk and store totals for one second.
+Admission checks the current store total and subtracts new publications
+and pending reservations from the sampled disk space above the floor.
+Allow headroom for directories, allocation units and other writers.
 The deadline is 1–60 seconds. Lifetime is 1–365 periods of 24 hours.
 A change applies to new files. Review the notice before changing it.
 
@@ -1594,6 +1597,10 @@ Pass PUT `/v1/chat-media/upload` and POST `/v1/chat-media/download` to the
 account listener. Preserve Content-Length. Allow the largest configured
 file plus 69 bytes, and up to 4 MiB plus 16 bytes for a report part.
 Disable body logging, caching and request buffering for both routes.
+Disable response buffering on downloads and pass through the
+[transfer deadlines and limits](accounts/chat-media.md#post-v1chat-mediadownload).
+The native listener counts download starts and bytes in memory across
+addresses and sessions. Restarting it clears these counts.
 The website's administrator read uses the browser listener. Configure
 the profile picture worker for picture evidence. A failed conversion
 leaves the note available for review.
