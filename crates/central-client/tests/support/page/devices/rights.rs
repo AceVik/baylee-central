@@ -60,6 +60,7 @@ fn website(account: [u8; 16]) -> impl Iterator<Item = (&'static str, AdminReques
     let report = account;
     let gateway = account;
     cases!(AdminRequest;
+        About {account}, People {filter: Box::default()}, Registrations {days:30},
         Accounts {query: None, before: None}, Account {account},
         SetAdmin {account, admin: true}, ResetLogin {account},
         Audit {account: None, before: None}, Gateways {state: None, before: None},
@@ -94,8 +95,26 @@ fn website(account: [u8; 16]) -> impl Iterator<Item = (&'static str, AdminReques
 
 fn client(account: [u8; 16], gateway: [u8; 16]) -> Vec<(&'static str, Ask)> {
     let report = account;
+    let player = || AiPlayerSettings {
+        kind: AiKind::House,
+        profile: "house:expert".into(),
+        label: "Expert".into(),
+        max_games: 1,
+        daily_games: None,
+        display_name: "KI-Test".into(),
+    };
     let permit = || Token::generate().unwrap();
     let mut asks = cases!(Ask;
+        About{account},People{filter:Box::default()},Registrations{days:30},Gateway{gateway},
+        Registration{},AiRunnerTokens{},ReportTokens{},AssistantSettings{},Telegram{},
+        Ai{request:Box::new(ai::AiAdmin::Setups)},AiDrafts{request:ai::draft::Request::Offer},
+        Picture{request:PictureAdmin::Case{account}},
+        ReportList{filter:Box::default(),sort:ReportSort::Received,descending:true,offset:0,limit:10},
+        ReportDetails{report},ReportFacets{filter:Box::default()},
+        ReportNeighbours{report,filter:Box::default(),sort:ReportSort::Received,descending:true},
+        CrashGroups{filter:Box::default()},ReportStats{},ReportAdmins{},ReportViews{},
+        AccountAccess{account},Heartbeats{gateway,before:None},Attachment{report,part:central_api::reports::Part::Client,offset:0},
+        Announcements{},Service{},LegacyAccounts{},
         Overview {}, Statistics {days: 7}, Countries {}, Ladder {days: 7},
         AiResults {days: 7}, Challenges {days: 7}, ChatHealth {days: 7}, Seasons {},
         Games {filter: every_game(), before: None}, Seated {games: vec![account]},
@@ -106,6 +125,23 @@ fn client(account: [u8; 16], gateway: [u8; 16]) -> Vec<(&'static str, Ask)> {
         Permit {change: Change::StopAllAi {}}, Carry {permit: permit(), change: Change::StopAllAi {}},
     ).collect::<Vec<_>>();
     for (name, change) in cases!(Change;
+        SetAdmin{account,admin:true},ResetLogin{account},SetTag{account,tag:1234},
+        SetRankedVerification{gateway,verified:true},RevokeGatewayToken{token:account},SetRegistration{open:false},
+        CreateAiPlayer{settings:player(),tag:None},SetAiPlayer{account,settings:player()},RemoveAiPlayer{account},
+        Ai{request:Box::new(ai::AiAdmin::AskNames{account})},
+        CreateAiRunnerToken{name:"test".into(),accounts:vec![account],days:1},RevokeAiRunnerToken{token:account},
+        SetAssistantSettings{settings:Box::default(),key:KeyChange::Keep},
+        Telegram{settings:telegram::Settings::Issue{channel:false,german:false}},
+        Picture{request:PictureAdmin::LiftBlock{account}},
+        SetReport{report,patch:Box::new(ReportChange{status:Some(ReportStatus::Triaged),..ReportChange::default()}),expected_revision:None},
+        ReportsBulk{reports:vec![report],bulk:Box::new(BulkAction::Purge)},
+        TrashReport{report},RestoreReport{report},PurgeReport{report},RemoveReportNote{report,note:account},
+        SaveReportView{name:"view".into(),query:String::new()},DeleteReportView{view:account},SetReportsSeen{reports:vec![report],seen:true},
+        CreateReportToken{name:"test".into(),scopes:ReportScopes::ONLY_READ,days:1},RevokeReportToken{token:account},
+        Rename{account,name:"Other_Player".into()},Suspend{account,reason:"Test notice".into(),until:None},
+        Reinstate{account},Erase{account,confirmation:"test".into()},
+        Announce{begins_at:1,ends_at:2_000_000_000,languages:vec!["de".into()],important:false,text:"Test".into()},
+        Recall{announcement:account},BeginSeason{name:"Example".into()},EndSeason{season:account},WithdrawTask{task:account},
         SetAiEnabled {account, enabled: false}, SetAiSettings {settings: settings()}, StopAllAi {},
         SetReportStatus {report, status: ReportStatus::Triaged, expected_revision: None},
         AddReportNote {report, text: "note".into()}, SetGatewayApproval {gateway, enabled: true},
@@ -264,10 +300,54 @@ fn check_requests(f: &Fixture<'_>, device: &Device, gateway: [u8; 16]) -> Vec<&'
     missing
 }
 
+fn refused(f: &Fixture<'_>, session: &central_client::Session) {
+    let id = session.identity().account;
+    for (name, request) in client(id, id) {
+        assert!(request.valid(), "{name}");
+        let bytes = central_api::encode(&request).unwrap();
+        let other: Ask = central_api::decode(&bytes).unwrap();
+        assert_eq!(
+            f.http
+                .exchange(&Request::AdminClient { request: other }, None)
+                .err(),
+            Some(Error::Rejected),
+            "{name}"
+        );
+        assert_eq!(
+            session.administration(f.http, request).err(),
+            Some(Error::Rejected),
+            "{name}"
+        );
+    }
+}
+
+fn stale(f: &Fixture<'_>, session: &central_client::Session) {
+    use sea_orm::ConnectionTrait;
+    let id = session.identity().account;
+    let set = |value: &str| {
+        f.runtime.block_on(f.operator.execute_unprepared(&format!(
+        "UPDATE central_identity.sessions SET proven_at={value} WHERE account_id='{}' AND kind='native'",sea_orm::prelude::Uuid::from_bytes(id)))).unwrap()
+    };
+    set("clock_timestamp()-interval '31 minutes'");
+    for (name, ask) in client(id, id) {
+        if let Ask::Permit { change } = &ask
+            && change.sign_in() == central_api::admin::client::SignIn::Young
+        {
+            assert!(
+                prove_again(&session.administration(f.http, ask).unwrap()),
+                "{name}"
+            );
+        }
+    }
+    set("NULL");
+}
+
 pub(super) fn run(f: &Fixture<'_>) {
     let name = "device-rights";
     let person = f.person(name, "198.51.100.134");
+    refused(f, &person.native);
     f.runtime.block_on(appoint_admin(f.operator, name)).unwrap();
+    stale(f, &person.native);
     let gateway = person
         .native
         .register_gateway(f.http, ORIGIN.into(), metadata())
@@ -396,4 +476,63 @@ fn prove(f: &Fixture<'_>, device: &Device, gateway: [u8; 16]) {
         Err(Error::Rejected)
     );
     newer.check_active(http).unwrap();
+}
+
+/// COMPAT(0.6.0): the native reader recognizes the envelope and looks up only
+/// fields it knows. An added question cannot add a field to an old request.
+#[test]
+fn previous_client_and_proof_requirements() {
+    use central_api::admin::client::{Answer, SignIn};
+    #[derive(serde::Deserialize)]
+    #[serde(tag = "result", rename_all = "snake_case", deny_unknown_fields)]
+    enum Previous {
+        AdminClient { answer: serde_json::Value },
+    }
+    for (name, request) in client([7; 16], [8; 16]) {
+        let mut encoded = serde_json::to_value(&request).unwrap();
+        encoded["unexpected"] = true.into();
+        assert!(serde_json::from_value::<Ask>(encoded).is_err(), "{name}");
+        let Ask::Permit { change } = request else {
+            continue;
+        };
+        if matches!(
+            name,
+            "ResetLogin"
+                | "SetAdmin"
+                | "Erase"
+                | "Suspend"
+                | "Reinstate"
+                | "CreateReportToken"
+                | "CreateAiRunnerToken"
+                | "SetAssistantSettings"
+                | "BeginSeason"
+                | "EndSeason"
+                | "WithdrawTask"
+                | "PurgeReport"
+                | "ReportsBulk"
+                | "Telegram"
+        ) {
+            assert_eq!(change.sign_in(), SignIn::Young, "{name}");
+        }
+        let answer = Answer::ProveAgain {}.response().unwrap();
+        let Previous::AdminClient { answer } =
+            central_api::decode(&central_api::encode(&answer).unwrap()).unwrap();
+        assert!(prove_again(&answer), "{name}");
+    }
+    let answers = [
+        Answer::Service {
+            status: Box::default(),
+        },
+        Answer::Announcements { items: Vec::new() },
+        Answer::ReportTokens { tokens: Vec::new() },
+        Answer::Created { id: [7; 16] },
+        Answer::Changed { changed: 1 },
+    ];
+    for reply in answers {
+        let bytes = central_api::encode(&reply.response().unwrap()).unwrap();
+        let Previous::AdminClient { answer } = central_api::decode(&bytes).unwrap();
+        assert!(answer["answer"].is_string());
+        assert!(!prove_again(&answer));
+        assert!(central_api::admin::client::permit(&answer).is_none());
+    }
 }

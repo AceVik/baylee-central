@@ -10,6 +10,7 @@
 //! only its pages load. No other island reaches into it, so the public
 //! module carries none of it.
 
+mod about;
 mod account;
 #[cfg(any(not(target_arch = "wasm32"), feature = "admin"))]
 mod admin;

@@ -77,7 +77,7 @@ counts the uses of `fresh`. Renewal never supplies proof.
 | Operation and source | Required password proof |
 | --- | --- |
 | Enroll a device (`devices.rs`) | Within 10 minutes, otherwise `ProveAgain` |
-| Export account metadata (`export.rs`) | Within 30 minutes, otherwise `401` |
+| Export account metadata and the About you supplement (`export.rs`) | Within 30 minutes, otherwise `401` |
 | Set a missing key check (`pairing.rs`) | Within 2 minutes, otherwise `401` |
 | Set an email address (`email.rs`) | Within 5 minutes, otherwise `401` |
 | Resend, confirm, withdraw or remove an address (`email.rs`) | In this session, any age. A device can read the address but gets `401` for changes. |

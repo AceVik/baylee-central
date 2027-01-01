@@ -149,6 +149,8 @@ struct Service {
     /// until the privacy notice names this.
     #[serde(default)]
     admin_ranked_players: bool,
+    #[serde(default)]
+    about_you: bool,
     /// The browser's sign-in at a gateway (`docs/operations.md` §"The
     /// browser's sign-in at a gateway"); absent or false means off, and
     /// Central then refuses its requests as one that does not know them.
@@ -477,8 +479,39 @@ fn scoped(
         ranked_players_announced(settings.admin_ranked_players)
     );
     identity
+        .with_service_info(
+            env!("CARGO_PKG_VERSION"),
+            Some(settings.deployment),
+            &[
+                ("about_you", settings.about_you),
+                ("admin_ranked_players", settings.admin_ranked_players),
+                ("ranked_table_decks", on),
+                ("web_play", settings.web_play),
+                ("web_play_referrer", settings.web_play_referrer),
+            ],
+            &[
+                ("database", true),
+                ("listen", true),
+                ("bridge", true),
+                ("opaque_setup", true),
+                ("token_keys", true),
+                ("mcp", true),
+                ("browser", settings.browser.is_some()),
+                ("page", settings.page.is_some()),
+                ("countries", settings.countries.is_some()),
+                ("telegram", settings.telegram.is_some()),
+                ("pictures", settings.pictures.is_some()),
+                ("mail", settings.mail.is_some()),
+                ("push", settings.push.is_some()),
+                ("funding", settings.funding.is_some()),
+                ("legacy", settings.legacy.is_some()),
+                ("tower_origin", settings.tower_origin.is_some()),
+                ("official_address", settings.official_address.is_some()),
+            ],
+        )
         .with_table_decks(on)
         .with_ranked_players_shown(settings.admin_ranked_players)
+        .with_about_you(settings.about_you)
         .with_web_play(settings.web_play)
         .with_web_play_referrer(settings.web_play_referrer)
         .with_page(settings.page.as_ref().map(|page| page.origin.as_str()))?
@@ -657,7 +690,7 @@ async fn serve() -> Result<(), ()> {
     // Bind before connecting: a taken port fails fast without touching the database.
     let listeners = with_countries(
         bound(configs, settings.deployment).await?,
-        settings.countries.take(),
+        settings.countries.clone(),
     )
     .await;
     let store = open_accounts(database, settings.deployment).await?;
@@ -701,13 +734,13 @@ async fn serve() -> Result<(), ()> {
             Box::pin(listeners::accounts(
                 listeners,
                 mcp,
-                identity,
+                identity.clone(),
                 &endpoint,
                 &stop,
                 shutdown()
             )),
-            super::push::run(store.clone(), push, stop.subscribe()),
-            super::telegram::run(store.clone(), telegram, stop.subscribe()),
+            super::push::run(store.clone(), push, stop.subscribe(), &identity),
+            super::telegram::run(store.clone(), telegram, stop.subscribe(), &identity),
             revocations,
             mail,
             funding,

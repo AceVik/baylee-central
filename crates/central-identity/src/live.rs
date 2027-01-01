@@ -970,6 +970,14 @@ impl Live {
         state.raise_followers(account, news::SOCIAL | news::PRESENCE);
     }
 
+    /// An administrator gave `account` another name: its own sockets and its
+    /// friends' read it again.
+    pub(super) fn renamed(&self, account: &[u8; 16]) {
+        let mut state = self.state();
+        state.raise(account, news::SOCIAL);
+        state.raise_followers(account, news::SOCIAL | news::PRESENCE);
+    }
+
     /// How much news that a session may have ended there has been: a dial
     /// whose count changed between its status and its registration asks the
     /// store again, since that news found no socket of it to tell.
@@ -1088,6 +1096,10 @@ impl Live {
             state.accounts.remove(&account);
         }
         state.shown_changed(&account, before.as_ref());
+    }
+
+    pub(super) fn connections(&self) -> usize {
+        self.state().sockets.len()
     }
 
     #[cfg(test)]

@@ -119,6 +119,15 @@ pub async fn sign_in_with(
     username: &str,
     password: String,
 ) -> Result<SignedIn, Problem> {
+    sign_in_notice(crypto, username, password, &mut None).await
+}
+
+async fn sign_in_notice(
+    crypto: &Crypto,
+    username: &str,
+    password: String,
+    notice: &mut Option<central_api::admin::client::Suspension>,
+) -> Result<SignedIn, Problem> {
     let username = username.trim().to_ascii_lowercase();
     if !valid_username(&username) {
         return Err(Problem::WrongLogin);
@@ -155,18 +164,23 @@ pub async fn sign_in_with(
         .ask("login_finish", json!({ "response": challenge }))
         .await?;
     let proof = field_bytes(&finish, "message", Some(64))?;
-    let Response::BrowserSession {
-        identity: signed,
-        username: canonical,
-        wrapped_master,
-        expires_at,
-    } = call(&Request::LoginFinish {
+    let (signed, canonical, wrapped_master, expires_at) = match call(&Request::LoginFinish {
         attempt,
         message: proof,
     })
     .await?
-    else {
-        return Err(Problem::Failed);
+    {
+        Response::BrowserSession {
+            identity,
+            username,
+            wrapped_master,
+            expires_at,
+        } => (identity, username, wrapped_master, expires_at),
+        Response::Suspended { suspension } => {
+            *notice = Some(suspension);
+            return Err(Problem::Failed);
+        }
+        _ => return Err(Problem::Failed),
     };
     if signed.account != identity.account || signed.epoch != identity.epoch {
         let _ = call(&Request::Logout).await;
@@ -317,12 +331,13 @@ impl Who {
 }
 
 /// Where a step leads after the sign-in.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 enum Step {
     Form,
     Working,
     Code(NewCode, Who),
     Terms(TermsDocument, Option<NewCode>, Who),
+    Suspended(String, Option<String>),
     Failed(Problem),
 }
 
@@ -802,6 +817,14 @@ fn steps_view(
             Step::Terms(document, code, who) => {
                 terms_view(lang, step, &document, code, who, next_dest).into_any()
             }
+            Step::Suspended(reason,until)=>view!{
+                <section class="card step auth-failed">
+                    <h2 tabindex="-1" data-step-focus>{words::signin_suspended(lang)}</h2>
+                    <p role="alert" dir="auto">{reason}</p>
+                    {until.map(|day|view!{<p>{words::signin_resume(lang)}" "{day}</p>})}
+                    <button class="button" type="button" on:click=move |_|step.set(Step::Form)>{words::error_again(lang)}</button>
+                </section>
+            }.into_any(),
             Step::Failed(problem) => view! {
                 <section class="card step auth-failed" aria-labelledby="auth-failed-title">
                     <div class="step-head">
@@ -850,9 +873,17 @@ pub fn SignIn(lang: Lang, worker: String) -> impl IntoView {
         leptos::task::spawn_local(async move {
             // another account's notifications never reach this one
             let _ = super::push::disable().await;
-            let next = match sign_in(&worker, &username, secret).await {
+            let mut notice = None;
+            let result = if let Some(crypto) = Crypto::start(&worker) {
+                sign_in_notice(&crypto, &username, secret, &mut notice).await
+            } else {
+                Err(Problem::Failed)
+            };
+            let next = match result {
                 Ok(done) => after_sign_in(lang, done, next_dest.get_value().as_deref()).await,
-                Err(problem) => Step::Failed(problem),
+                Err(problem) => notice.map_or(Step::Failed(problem), |s| {
+                    Step::Suspended(s.reason, s.until)
+                }),
             };
             step.set(next);
         });
@@ -886,7 +917,7 @@ pub fn SignIn(lang: Lang, worker: String) -> impl IntoView {
                 <button type="submit" class="button primary">{words::signin_submit(lang)}</button>
                 <div class="hints">
                     <p class="hint">{rich(words::signin_forgot(lang), move |tag| (tag == "reset").then(|| reset.clone()))}</p>
-                    <p class="hint">{move || rich(words::signin_no_account(lang), |tag| (tag == "register").then(|| register_link(lang, next.get().as_deref())))}</p>
+                    <p class="hint">{move || rich(words::signin_no_account(lang), |tag| (tag == "register").then(|| super::about::registration_link(register_link(lang, next.get().as_deref()))))}</p>
                 </div>
             </form>
         }
@@ -1258,6 +1289,7 @@ async fn register(
     pow: &str,
     lang: Lang,
     f: RegisterFields,
+    visit: Option<central_api::about::Visit>,
     solving: RwSignal<Solving>,
 ) -> Result<(NewCode, SignedIn, bool), (Problem, Option<&'static str>)> {
     let username = f.username.trim().to_ascii_lowercase();
@@ -1266,12 +1298,23 @@ async fn register(
         proof(&proving, pow, f.invite_code.as_deref(), solving).await?
     };
     let crypto = Crypto::start(worker).ok_or((Problem::Failed, None))?;
-    let request = Request::Register {
-        username: username.clone(),
-        display_name: Some(f.display.clone()),
-        nonce,
-        counters,
-        invite_code: f.invite_code.clone(),
+    let request = if let Some(visit) = visit {
+        Request::RegisterAbout {
+            username: username.clone(),
+            display_name: Some(f.display.clone()),
+            nonce,
+            counters,
+            invite_code: f.invite_code.clone(),
+            visit: Box::new(visit),
+        }
+    } else {
+        Request::Register {
+            username: username.clone(),
+            display_name: Some(f.display.clone()),
+            nonce,
+            counters,
+            invite_code: f.invite_code.clone(),
+        }
     };
     let answer = match call(&request).await {
         Err(Failure::Busy) => {
@@ -1281,6 +1324,7 @@ async fn register(
         answer => answer,
     };
     let (identity, ticket): (Identity, [u8; 32]) = match answer {
+        Ok(Response::TooYoung {}) => return Err((Problem::Failed, Some("too_young"))),
         Ok(Response::Enrollment { identity, ticket }) if uuid_v7(&identity.account) => {
             (identity, token_bytes(&ticket))
         }
@@ -1547,6 +1591,8 @@ struct RegisterState {
     shown: StoredValue<u64>,
     solving: RwSignal<Solving>,
     honey: RwSignal<String>,
+    about: super::about::Fields,
+    enabled: RwSignal<bool>,
 }
 
 fn submit_registration(state: RegisterState, worker: &str, pow: &str) {
@@ -1591,7 +1637,15 @@ fn submit_registration(state: RegisterState, worker: &str, pow: &str) {
     let (worker, pow) = (worker.to_owned(), pow.to_owned());
     leptos::task::spawn_local(async move {
         let _ = super::push::disable().await;
-        match register(&worker, &pow, lang, f, state.solving).await {
+        let visit = state
+            .enabled
+            .get_untracked()
+            .then(|| state.about.visit(lang));
+        match register(&worker, &pow, lang, f, visit, state.solving).await {
+            Err((_, Some("too_young"))) => {
+                state.error.set(Some(words::register_error_age(lang)));
+                state.step.set(Step::Form);
+            }
             Ok((code, signed, email_linked)) => {
                 let mut who = Who::of(signed);
                 who.email_linked = email_linked;
@@ -1634,6 +1688,8 @@ pub fn Register(lang: Lang, worker: String, pow: String) -> impl IntoView {
         shown: StoredValue::new(0u64),
         solving: RwSignal::new(Solving::Idle),
         honey: RwSignal::new(super::early::typed("register-website")),
+        about: super::about::Fields::new(),
+        enabled: RwSignal::new(false),
     };
     let next_dest = StoredValue::new(None::<String>);
     bind_invite_preview(
@@ -1644,7 +1700,12 @@ pub fn Register(lang: Lang, worker: String, pow: String) -> impl IntoView {
         state.registration_closed,
         next_dest,
     );
-    Effect::new(move |_| state.shown.set_value(super::pow::now_ms()));
+    Effect::new(move |_| {
+        state.shown.set_value(super::pow::now_ms());
+        leptos::task::spawn_local(async move {
+            let _ = state.enabled.try_set(super::about::offered().await);
+        });
+    });
 
     let next = carried_on();
     let terms = format!("/{}/terms", lang.code());
@@ -1683,6 +1744,12 @@ pub fn Register(lang: Lang, worker: String, pow: String) -> impl IntoView {
                 {register_checks(lang, state.fields, state.honey, terms, privacy)}
                 {auth_alert(state.error)}
                 <button type="submit" class="button primary">{words::register_submit(lang)}</button>
+                {move || state.enabled.get().then(||view!{
+                    <details class="about-optional">
+                        <summary>{words::about_intro(lang)}</summary>
+                        {state.about.draw(lang,"register-birth")}
+                    </details>
+                })}
                 <p class="hint">{move || rich(words::register_have_account(lang), |tag| (tag == "signin").then(signin))}</p>
             </form>
         }

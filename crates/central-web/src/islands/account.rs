@@ -411,6 +411,7 @@ fn display_name_chooser(
 
 #[derive(Clone, Copy)]
 struct ProfileDetailsState {
+    about: RwSignal<bool>,
     details: RwSignal<Option<ProfileDetails>>,
     first_name: RwSignal<String>,
     last_name: RwSignal<String>,
@@ -688,13 +689,13 @@ fn profile_personal_card(
             <form class="form profile-personal-form" method="post" novalidate=true on:submit=save_personal>
                 {person_name_field("profile-first-name", words::profile_first_name(lang), "given-name", state.first_name, personal_saved)}
                 {person_name_field("profile-last-name", words::profile_last_name(lang), "family-name", state.last_name, personal_saved)}
-                {super::ui::datepicker::date_picker(
+                {move || (!state.about.get() || state.birth_date.get().is_some()).then(||super::ui::datepicker::date_picker(
                     lang,
                     "profile-birth-date",
                     words::profile_birth_date(lang),
                     state.birth_date,
                     age_error,
-                )}
+                ))}
                 <p class="error" role="alert">{move || personal_error.get()}</p>
                 <p class="meta" role="status">{move || personal_saved.get().then(|| words::profile_personal_saved(lang))}</p>
                 <p class="actions">
@@ -721,6 +722,7 @@ fn profile(
         first_name: RwSignal::new(String::new()),
         last_name: RwSignal::new(String::new()),
         birth_date: RwSignal::new(None),
+        about: RwSignal::new(false),
         public_profile: RwSignal::new(false),
         rank: RwSignal::new(remembered_rank()),
     };
@@ -750,6 +752,7 @@ fn profile(
     view! {
         {profile_identity_card(lang, worker, summary, reload, focus_next, state)}
         {profile_personal_card(lang, worker, &summary.username, noop, reload, handed, state)}
+        {super::about::section(lang,state.about)}
         {super::password::section(lang, worker.to_owned(), summary.username.clone(), noop, reload)}
     }
     .into_any()

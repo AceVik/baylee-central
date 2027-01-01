@@ -110,6 +110,10 @@ pub(crate) trait Accounts: super::ws::PushPeer + Send + Sync + 'static {
     /// Whether the service knows `request` at all; what its operator has not
     /// turned on is refused as an operation the listener cannot read, before
     /// any budget.
+    fn about_enabled(&self) -> bool {
+        false
+    }
+
     fn serves(&self, _request: &Request) -> bool {
         true
     }
@@ -189,6 +193,9 @@ pub(crate) trait Accounts: super::ws::PushPeer + Send + Sync + 'static {
 }
 
 impl Accounts for IdentityService {
+    fn about_enabled(&self) -> bool {
+        self.offers_about()
+    }
     fn serves(&self, request: &Request) -> bool {
         IdentityService::serves(self, request)
     }
@@ -430,6 +437,22 @@ async fn read_body(parts: &Parts, body: Body) -> Result<Bytes, Refusal> {
     .map_err(Refusal::Body)
 }
 
+fn registration_language(request: &Request, seen: &mut Seen, headers: &HeaderMap, enabled: bool) {
+    if matches!(
+        request,
+        Request::RegisterAbout { .. } | Request::Register { .. }
+    ) && enabled
+        && let Some(language) = headers
+            .get(header::ACCEPT_LANGUAGE)
+            .and_then(|h| h.to_str().ok())
+            .and_then(|s| s.split([',', ';']).next())
+            .map(str::trim)
+            .filter(|s| central_api::about::language(s))
+    {
+        seen.language[..language.len()].copy_from_slice(language.as_bytes());
+    }
+}
+
 async fn call<A: Accounts>(State(state): State<Arc<Browser<A>>>, request: HttpRequest) -> Response {
     let (parts, body) = request.into_parts();
     let permit = match admit(&state, &parts) {
@@ -467,11 +490,12 @@ async fn call<A: Accounts>(State(state): State<Arc<Browser<A>>>, request: HttpRe
     if let Some(table) = &state.countries
         && matches!(
             request,
-            Request::Register { .. } | Request::LoginFinish { .. }
+            Request::Register { .. } | Request::RegisterAbout { .. } | Request::LoginFinish { .. }
         )
     {
         seen.country = Some(table.of_client(permit.client));
     }
+    registration_language(&request, &mut seen, headers, state.accounts.about_enabled());
     let logout = matches!(request, Request::Logout);
     let deletion = matches!(request, Request::DeleteAccountFinish { .. });
     let is_refresh = matches!(request, Request::RefreshSession);
@@ -780,7 +804,7 @@ impl Budgets {
         match request {
             // Open registration (`docs/accounts/registration-abuse.md`): five an hour
             // and ten a day; a refused one spends no daily unit.
-            Request::Register { .. } => {
+            Request::Register { .. } | Request::RegisterAbout { .. } => {
                 self.register.charge(client, now, 5, HOUR)
                     && self.register_day.charge(client, now, 10, DAY)
             }
@@ -810,6 +834,8 @@ impl Budgets {
             | Request::PublicPopulation {}
             | Request::PublicFunding {}
             | Request::WebPlayServed {}
+            | Request::AboutOffered {}
+            | Request::Announcements {}
             | Request::Challenges {
                 request:
                     central_api::challenges::Request::Catalogue { .. }
@@ -2162,6 +2188,9 @@ mod tests {
             client,
             now + Duration::from_secs(59)
         ));
+        for also in [Request::AboutOffered {}, Request::Announcements {}] {
+            assert!(!budgets.charge(&also, client, now + Duration::from_secs(59)));
+        }
         assert!(budgets.charge(&read, client, now + MINUTE));
     }
 

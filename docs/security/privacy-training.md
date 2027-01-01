@@ -13,6 +13,7 @@
 | Client-only secrets | Password, master key, recovery code | Never sent to central; documented legacy migration exception for password |
 | Private ciphertext | Decks, replays, settings, history | Account/device authorization, retention and deletion |
 | Personal metadata | Account, contact edges, devices, IP/security logs | Purpose and legal basis, restricted access and bounded retention |
+| [About you](../accounts/about-you.md) | Voluntary answers, registration and sign-in context, client report, UTC days | Account holder and administrators only. No training. Restrict birth date to individual views and words to those views and the owner's download. Keep days for 400 days at most and remove all rows with the account. |
 | Deck cover metadata | Name, format, colours, printing IDs, last played day, board identifier | Public only with the profile. Removed on withdrawal, making the profile private or deleting the account |
 | Private cover keys | Local UUID, ranked version and revision | Owner read and export. The revision alone survives withdrawal until account deletion |
 | Season records | Format and deck standings, peak badges | Public profile subject to its switch. Ranked boards have separate rules |

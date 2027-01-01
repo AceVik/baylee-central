@@ -305,7 +305,7 @@ room, so a crowd of addresses cannot lock new ones out.
 | `RegisterChallenge` and `RegisterChallengeFor` | 20 an hour, together |
 | `Discover` | 30 a minute |
 | `LoginStart` | 30 a minute, apart from `Discover` |
-| `GatewayDirectory`, `PublicFigures` and `PublicFunding` | 60 a minute for the three together, apart from the others |
+| `GatewayDirectory`, `PublicFigures`, `PublicFunding`, `AboutOffered` and `Announcements` | 60 a minute for them together, apart from the others |
 | `ResetStart` | 10 an hour |
 | Every request that needs no session | 600 a minute, of the 32 a second all clients share; when those are spent, an address that was served fewer than 30 in its minute draws on 8 a second kept beside them (12.11.2026, [native login](sign-in-limits.md#guessing-a-password-online)) |
 

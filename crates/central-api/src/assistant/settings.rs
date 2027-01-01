@@ -456,7 +456,7 @@ pub fn model_shape(model: &str) -> bool {
 
 /// A provider's API key: [`MIN_KEY_CHARS`] to [`MAX_KEY_CHARS`] visible
 /// ASCII characters. Not clonable, zeroed when dropped, redacted in `Debug`.
-#[derive(Zeroize, ZeroizeOnDrop, PartialEq, Eq)]
+#[derive(Clone, Zeroize, ZeroizeOnDrop, PartialEq, Eq)]
 pub struct ProviderKey(String);
 
 impl fmt::Debug for ProviderKey {
@@ -501,7 +501,7 @@ impl<'de> Deserialize<'de> for ProviderKey {
 }
 
 /// What a save does with the key.
-#[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "key", rename_all = "snake_case", deny_unknown_fields)]
 pub enum KeyChange {
     /// Keep the key; refused when the base URL's host changes.

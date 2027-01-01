@@ -356,3 +356,13 @@ that review. A separate computation reproduced both parent fingerprints
 and gives the all-file guard in `crypto_scope/sources.rs` this SHA-256 digest:
 
 `d176013300d42300391b0a0cafbfe41a44810f71224ef587a9afcc5ad1d2006b`.
+
+## Gateway order claims
+
+The additions in `jwt/order.rs` are tagged data, a closed sign-in mode,
+bounds on times and plain text, and the game binding for a stop order.
+`jwt.rs` re-exports the mode. They use the existing claim serialization
+and signing path. The changes introduce no dependency, feature, arithmetic
+provider or call into the affected implementation. The source review
+covers this delta and the graph check still applies. The all-file digest is
+`be0f6333e628c4b5d558eccdb974da91507d38ec9d5a828bf3c21a87f95ac8dd`.

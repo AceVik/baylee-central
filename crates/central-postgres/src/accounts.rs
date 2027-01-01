@@ -16,6 +16,7 @@ pub(crate) mod ai;
 mod ai_runner;
 mod assistant;
 mod bars;
+mod management;
 pub mod mcp_oauth;
 pub use ai_runner::RunnerSession;
 pub use assistant::{KeyWrite, SealedKey, StoredAssistant};
@@ -42,6 +43,7 @@ mod notifications;
 mod objects;
 mod overview;
 pub use notifications::{PushJob, PushResult};
+mod about;
 mod book;
 mod page;
 mod pairing;
@@ -135,6 +137,7 @@ pub struct AccountStore {
     tags: profiles::Tags,
     /// [`Self::with_ranked_players_shown`].
     ranked_players_shown: bool,
+    about_you: bool,
 }
 
 fn statement(sql: &str, values: Vec<Value>) -> Statement {
@@ -257,6 +260,7 @@ impl AccountStore {
             deployment,
             tags: profiles::Tags::default(),
             ranked_players_shown: false,
+            about_you: false,
         };
         if !store.valid_grants().await || !store.legacy_store_closed().await {
             let _ = store.db.close().await;

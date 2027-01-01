@@ -402,8 +402,9 @@ lives as a token for one act, from the same `admin` `sid`. The claims are `purpo
 `admin_order` and `order` (`{ "order": …, … }`), each only with the other and never beside
 `act`. The ids are the gateway's own and Central knows none of them but a game's: an order
 about a game is refused to a player of that ranked match, and names the match, as an act does;
-an order about anything else names none. What an order says besides, a reason or a text, is
-between the client and the gateway and in no token. A gateway that takes orders does all four
+an order about anything else names none. The text in `tell_player` and `plan_maintenance` is part of the signed
+order. Compare it exactly and display it as plain text. Central leaves text
+and account identifiers out of the audit detail. A gateway that takes orders does all four
 of the above, comparing `order` whole; one from before them refuses the purpose. The two are
 apart so that a gateway that takes acts reads every token as it did.
 
@@ -460,6 +461,13 @@ A closed list (`central_api::gateway_order`), each word with everything it is ab
 | `install_update`, `agree_to_update`, `hold_update`, `go_back` | `version` | yes |
 | `restart_part` | `part` | yes |
 | `start_backup` | nothing | yes |
+| `sign_out_player` | `account` | |
+| `tell_player` | `account`, `text` | |
+| `plan_maintenance` | `begins_at`, `minutes`, `ends_games`, `text` | where it ends games |
+| `drop_plan` | `plan` | |
+| `set_sign_in` | `mode` of `guests`, `central` or `mixed` | yes |
+| `delete_player` | `account` | yes |
+| `stop_game` | `game` | yes |
 
 **A name** (a limit, a switch and its state, a threshold, a part, a task, a host, a profile, a
 version) is 1 to 64 of `A-Z a-z 0-9 . - _` and begins with a letter or a digit

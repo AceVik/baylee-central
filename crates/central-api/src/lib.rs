@@ -3,6 +3,7 @@
 //! store's sign-in, which ends with the store's deadline.
 #![forbid(unsafe_code)]
 
+pub mod about;
 pub mod admin;
 pub mod advent;
 pub mod ai_runner;

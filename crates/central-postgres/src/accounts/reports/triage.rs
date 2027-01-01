@@ -4,7 +4,7 @@
 //! the done statuses, notes removed by their author only, the trash, and a
 //! history line for every change, never the report's words.
 use super::super::admin::limit;
-use super::super::{AccountStore, Error, Token, statement, uuid};
+use super::super::{AccountStore, Error, statement, uuid};
 use super::list::{SUMMARY_COLUMNS, split, summary};
 use super::{Actor, ReportCaller, history, release, sweep};
 use central_api::report_tokens::ReportScope;
@@ -361,7 +361,10 @@ async fn sightings(tx: &DatabaseTransaction, report: Uuid) -> Result<Vec<ReportS
 
 impl AccountStore {
     /// The administrator behind `browser` in `tx`.
-    async fn triager(tx: &DatabaseTransaction, browser: &Token) -> Result<Uuid, Error> {
+    async fn triager(
+        tx: &DatabaseTransaction,
+        browser: impl Into<crate::accounts::AdminSession<'_>> + Copy,
+    ) -> Result<Uuid, Error> {
         Ok(Self::administrator(tx, browser).await?.0)
     }
 
@@ -662,7 +665,10 @@ impl AccountStore {
     ///
     /// # Errors
     /// `Rejected` without an administrator; storage failure.
-    pub async fn report_views(&self, browser: &Token) -> Result<Vec<SavedView>, Error> {
+    pub async fn report_views(
+        &self,
+        browser: impl Into<crate::accounts::AdminSession<'_>> + Copy,
+    ) -> Result<Vec<SavedView>, Error> {
         let tx = self.db.begin().await.map_err(|_| Error::Unavailable)?;
         let admin = Self::triager(&tx, browser).await?;
         let views = Self::views(&tx, admin).await?;
@@ -676,7 +682,7 @@ impl AccountStore {
     /// `Rejected` for a name or query out of bounds; `Busy` past the most; storage failure.
     pub async fn save_report_view(
         &self,
-        browser: &Token,
+        browser: impl Into<crate::accounts::AdminSession<'_>> + Copy,
         name: &str,
         query: &str,
     ) -> Result<Vec<SavedView>, Error> {
@@ -704,6 +710,13 @@ impl AccountStore {
             .map_err(|_| Error::Unavailable)?;
         }
         let views = Self::views(&tx, admin).await?;
+        super::super::admin::audit(
+            &tx,
+            Some(admin),
+            super::super::Action::ReportViewChanged,
+            admin,
+        )
+        .await?;
         tx.commit().await.map_err(|_| Error::Unavailable)?;
         Ok(views)
     }
@@ -714,7 +727,7 @@ impl AccountStore {
     /// `Rejected` without an administrator; storage failure.
     pub async fn delete_report_view(
         &self,
-        browser: &Token,
+        browser: impl Into<crate::accounts::AdminSession<'_>> + Copy,
         view: [u8; 16],
     ) -> Result<Vec<SavedView>, Error> {
         let tx = self.db.begin().await.map_err(|_| Error::Unavailable)?;
@@ -726,6 +739,13 @@ impl AccountStore {
         .await
         .map_err(|_| Error::Unavailable)?;
         let views = Self::views(&tx, admin).await?;
+        super::super::admin::audit(
+            &tx,
+            Some(admin),
+            super::super::Action::ReportViewChanged,
+            admin,
+        )
+        .await?;
         tx.commit().await.map_err(|_| Error::Unavailable)?;
         Ok(views)
     }
@@ -736,7 +756,7 @@ impl AccountStore {
     /// `Rejected` for an empty or oversized selection or no administrator; storage failure.
     pub async fn set_reports_seen(
         &self,
-        browser: &Token,
+        browser: impl Into<crate::accounts::AdminSession<'_>> + Copy,
         reports: &[[u8; 16]],
         seen: bool,
     ) -> Result<(), Error> {
@@ -762,6 +782,13 @@ impl AccountStore {
         tx.execute_raw(statement(sql, vec![admin.into(), ids.into()]))
             .await
             .map_err(|_| Error::Unavailable)?;
+        super::super::admin::audit(
+            &tx,
+            Some(admin),
+            super::super::Action::ReportViewChanged,
+            admin,
+        )
+        .await?;
         tx.commit().await.map_err(|_| Error::Unavailable)?;
         Ok(())
     }

@@ -124,6 +124,7 @@ pub(crate) fn run(
     switches(&desk);
     permits(&desk);
     loses_the_right(&desk);
+    extended(&desk, bridge, registered);
 }
 
 fn questions(identity: Identity) -> Vec<Ask> {
@@ -178,7 +179,7 @@ fn reports(filter: ReportFilter) -> Ask {
     }
 }
 
-/// No answer has a place for a sign-in name, a right, a token or who sent a report.
+/// The original summaries still omit private fields. Detailed reads use separate requests.
 fn tells_no_secret(answer: &Json) {
     fn walk(value: &Json, at: &str) {
         match value {
@@ -577,6 +578,164 @@ fn loses_the_right(desk: &Desk<'_>) {
     }
     // The session is a player's as before.
     desk.session.check_active(desk.http).unwrap();
+}
+
+fn extended(desk: &Desk<'_>, bridge: &Token, gateway: [u8; 16]) {
+    let http = desk.http;
+    let (target, _) = moved(http, bridge, "desk-target");
+    close(http, bridge, "desk-target", target);
+    let account = target.account;
+    desk.runtime
+        .block_on(appoint_admin(desk.operator, USERNAME))
+        .unwrap();
+    let mut admin = central_client::login(http, desk.identity, OLD.into()).unwrap();
+    admin.confirm_restored(http).unwrap();
+    let ask = |request| admin.administration(http, request).unwrap();
+    let carry = |change| admin.administer_with_reply(http, change).unwrap().unwrap();
+    assert_eq!(
+        ask(Ask::AccountAccess { account })["access"]["username"],
+        "desk-target"
+    );
+    for (index, request) in [
+        Ask::Service {},
+        Ask::ReportTokens {},
+        Ask::AiRunnerTokens {},
+        Ask::Registration {},
+        Ask::Heartbeats {
+            gateway,
+            before: None,
+        },
+        Ask::Gateway { gateway },
+        Ask::Announcements {},
+        Ask::ReportFacets {
+            filter: Box::default(),
+        },
+        Ask::ReportStats {},
+        Ask::ReportAdmins {},
+        Ask::ReportViews {},
+        Ask::CrashGroups {
+            filter: Box::default(),
+        },
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let answer = admin
+            .administration(http, request)
+            .unwrap_or_else(|e| panic!("read {index} failed {e:?}"));
+        assert!(answer["answer"].is_string());
+    }
+    secret_once(http, &admin);
+    notices(http, &admin);
+    carry(Change::Rename {
+        account,
+        name: "Other_Player".into(),
+    });
+    let suspend = Change::Suspend {
+        account,
+        reason: "Test notice".into(),
+        until: None,
+    };
+    carry(suspend);
+    let mut received = None;
+    assert!(
+        central_client::login_with_notice(http, target, OLD.into(), |notice| received =
+            Some(notice.reason))
+        .is_err()
+    );
+    assert_eq!(received.as_deref(), Some("Test notice"));
+    carry(Change::Reinstate { account });
+    assert!(central_client::login(http, target, OLD.into()).is_ok());
+    let code = carry(Change::ResetLogin { account });
+    assert!(code.get("code").is_some());
+    let access = ask(Ask::AccountAccess { account });
+    assert!(access["access"]["reset_until"].is_number());
+    assert!(access["access"].get("code").is_none());
+    carry(Change::Erase {
+        account,
+        confirmation: "desk-target".into(),
+    });
+    assert!(
+        admin
+            .administration(http, Ask::AccountAccess { account })
+            .is_err()
+    );
+    desk.runtime
+        .block_on(desk.operator.execute_unprepared(&format!(
+            "DELETE FROM central_identity.account_roles WHERE account_id = '{}'",
+            Uuid::from_bytes(desk.identity.account)
+        )))
+        .unwrap();
+}
+
+fn notices(http: &Http, admin: &Session) {
+    let carry = |change| admin.administer_with_reply(http, change).unwrap().unwrap();
+    let posted = carry(Change::Announce {
+        begins_at: 1,
+        ends_at: 2_000_000_000,
+        languages: vec!["de".into()],
+        important: true,
+        text: "A notice".into(),
+    });
+    let announcement = serde_json::from_value(posted["id"].clone()).unwrap();
+    let published = || {
+        central_client::announcements(http)
+            .unwrap()
+            .iter()
+            .any(|item| item.id == announcement)
+    };
+    assert!(published());
+    carry(Change::Recall { announcement });
+    assert!(!published());
+}
+
+fn secret_once(http: &Http, admin: &Session) {
+    let ask = |request| admin.administration(http, request).unwrap();
+    let carry = |change| admin.administer_with_reply(http, change).unwrap().unwrap();
+    let create = Change::CreateReportToken {
+        name: "Reader".into(),
+        scopes: central_api::report_tokens::ReportScopes::ONLY_READ,
+        days: 1,
+    };
+    assert_eq!(admin.administer(http, create.clone()), Err(Error::Rejected));
+    let grant = ask(Ask::Permit {
+        change: create.clone(),
+    });
+    let issued = ask(Ask::Carry {
+        permit: permit(&grant).unwrap(),
+        change: create.clone(),
+    });
+    assert!(issued.get("token").is_some());
+    assert_eq!(
+        admin
+            .administration(
+                http,
+                Ask::Carry {
+                    permit: permit(&grant).unwrap(),
+                    change: create
+                }
+            )
+            .err(),
+        Some(Error::Rejected)
+    );
+    let token = serde_json::from_value(issued["id"].clone()).unwrap();
+    assert!(
+        ask(Ask::ReportTokens {})["tokens"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|row| row.get("token").is_none())
+    );
+    carry(Change::RevokeReportToken { token });
+    assert!(
+        ask(Ask::ReportTokens {})["tokens"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|row| row["id"] == issued["id"]
+                && row["revoked_at"].is_number()
+                && row.get("token").is_none())
+    );
 }
 
 pub(super) fn every_game() -> GameFilter {

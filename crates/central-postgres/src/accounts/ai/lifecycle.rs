@@ -309,7 +309,7 @@ impl AccountStore {
     /// when no tag is left to draw; storage failure.
     pub async fn create_ai_player(
         &self,
-        browser: &Token,
+        browser: impl Into<crate::accounts::AdminSession<'_>> + Copy,
         settings: &AiPlayerSettings,
         tag: Option<u32>,
     ) -> Result<([u8; 16], u32), Error> {
@@ -330,7 +330,7 @@ impl AccountStore {
     /// or profile; storage failure.
     pub async fn set_ai_player(
         &self,
-        browser: &Token,
+        browser: impl Into<crate::accounts::AdminSession<'_>> + Copy,
         account: [u8; 16],
         settings: &AiPlayerSettings,
     ) -> Result<(), Error> {
@@ -383,7 +383,7 @@ impl AccountStore {
     /// no AI player; `Conflict` once it has played; storage failure.
     pub async fn remove_ai_player(
         &self,
-        browser: &Token,
+        browser: impl Into<crate::accounts::AdminSession<'_>> + Copy,
         account: [u8; 16],
     ) -> Result<Vec<[u8; 32]>, Error> {
         let (tx, actor) = self.acting_administrator(browser).await?;

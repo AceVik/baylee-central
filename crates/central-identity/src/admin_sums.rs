@@ -75,6 +75,11 @@ fn which(ask: &Ask) -> Option<Which> {
 }
 
 impl IdentityService {
+    pub(super) async fn sum_turn(&self) -> Result<tokio::sync::MutexGuard<'_, ()>, Error> {
+        tokio::time::timeout(TURN, self.sums.counting.lock())
+            .await
+            .map_err(|_| Error::Busy)
+    }
     /// The sum `ask` is about; none when it is about no sum.
     pub(super) async fn client_sum(
         &self,

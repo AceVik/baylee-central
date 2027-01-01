@@ -185,7 +185,7 @@ impl AccountStore {
         credential: &Credential,
         session: impl Into<Session<'a>>,
     ) -> Result<Issued, Error> {
-        self.issue_session_inner(credential, session.into(), None, None)
+        self.issue_session_inner(credential, session.into(), None, None, None)
             .await
     }
 
@@ -200,7 +200,7 @@ impl AccountStore {
         token: &Token,
         previous: Option<&Token>,
     ) -> Result<Issued, Error> {
-        self.issue_session_inner(credential, Session::Native(token), previous, None)
+        self.issue_session_inner(credential, Session::Native(token), previous, None, None)
             .await
     }
 
@@ -217,7 +217,7 @@ impl AccountStore {
         token: &Token,
         previous: Option<&Token>,
     ) -> Result<Issued, Error> {
-        self.issue_session_inner(credential, Session::Browser(token), previous, None)
+        self.issue_session_inner(credential, Session::Browser(token), previous, None, None)
             .await
     }
 
@@ -233,8 +233,53 @@ impl AccountStore {
         refresh: &Token,
         previous: Option<&Token>,
     ) -> Result<Issued, Error> {
-        self.issue_session_inner(credential, Session::Browser(token), previous, Some(refresh))
+        self.issue_session_inner(
+            credential,
+            Session::Browser(token),
+            previous,
+            Some(refresh),
+            None,
+        )
+        .await
+    }
+
+    /// Password sign-in on either listener, with the observed country if known.
+    /// # Errors
+    /// As for session issue. Browser sessions require a refresh token.
+    pub async fn password_session(
+        &self,
+        credential: &Credential,
+        session: Session<'_>,
+        previous: Option<&Token>,
+        refresh: Option<&Token>,
+        country: Option<central_api::admin::countries::Country>,
+    ) -> Result<Issued, Error> {
+        if (session.of() == Kind::Browser) != refresh.is_some() {
+            return Err(Error::Rejected);
+        }
+        self.issue_session_inner(credential, session, previous, refresh, country)
             .await
+    }
+
+    async fn password_seen(
+        &self,
+        transaction: &sea_orm::DatabaseTransaction,
+        account: sea_orm::prelude::Uuid,
+        kind: Kind,
+        country: Option<central_api::admin::countries::Country>,
+    ) -> Result<(), Error> {
+        self.signed_in(
+            transaction,
+            account,
+            kind,
+            Some(country.unwrap_or_default()),
+        )
+        .await?;
+        transaction.execute_raw(statement(
+            "UPDATE central_identity.accounts SET last_sign_in_at=pg_catalog.clock_timestamp() WHERE id=$1",
+            vec![account.into()],
+        )).await.map_err(|_|Error::Unavailable)?;
+        Ok(())
     }
 
     async fn issue_session_inner(
@@ -243,6 +288,7 @@ impl AccountStore {
         session: Session<'_>,
         previous: Option<&Token>,
         refresh: Option<&Token>,
+        country: Option<central_api::admin::countries::Country>,
     ) -> Result<Issued, Error> {
         if session.of() == Kind::Page {
             return Err(Error::Rejected);
@@ -256,6 +302,7 @@ impl AccountStore {
              AND {} FOR UPDATE", super::ai::NO_AI),
             vec![uuid(credential.identity.account).into(), number(credential.identity.epoch)?.into(), credential.revision.into()],
         )).await.map_err(|_| Error::Unavailable)?.ok_or(Error::Rejected)?;
+        Self::admits(&transaction, uuid(credential.identity.account)).await?;
         let previous_browser =
             previous_browser(&transaction, credential, session, previous).await?;
         if row
@@ -280,15 +327,13 @@ impl AccountStore {
                 )
                 .await;
         }
-        // The password sign-in's time, for administering accounts; renewal never moves it.
-        transaction
-            .execute_raw(statement(
-                "UPDATE central_identity.accounts SET last_sign_in_at = pg_catalog.clock_timestamp()
-                 WHERE id = $1",
-                vec![uuid(credential.identity.account).into()],
-            ))
-            .await
-            .map_err(|_| Error::Unavailable)?;
+        self.password_seen(
+            &transaction,
+            uuid(credential.identity.account),
+            session.of(),
+            country,
+        )
+        .await?;
         // A browser that signs in again goes on with the play sessions it started
         // (`web_play.rs`): its next sign-out still ends them.
         let play = match previous_browser {

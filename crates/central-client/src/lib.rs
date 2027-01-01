@@ -12,6 +12,7 @@ use central_crypto::{
 };
 use zeroize::Zeroizing;
 
+mod about;
 mod account;
 pub mod advent;
 pub mod ai_runner;
@@ -144,7 +145,20 @@ pub fn login(
     identity: Identity,
     password: String,
 ) -> Result<Session, Error> {
-    let mut session = password_session(transport, identity, password, None)?;
+    login_with_notice(transport, identity, password, |_| {})
+}
+
+/// Sign in and pass a suspension notice only after a correct password.
+/// Treat the reason as plain text and never log it.
+/// # Errors
+/// As [`login`]. A suspension returns `Rejected` after the callback.
+pub fn login_with_notice(
+    transport: &impl Transport,
+    identity: Identity,
+    password: String,
+    notice: impl FnOnce(central_api::admin::client::Suspension),
+) -> Result<Session, Error> {
+    let mut session = password_session(transport, identity, password, None, notice)?;
     if let Err(error) = session.refresh(transport) {
         let _ = session.logout(transport);
         return Err(error);
@@ -158,6 +172,7 @@ fn password_session(
     identity: Identity,
     password: String,
     previous: Option<&Session>,
+    notice: impl FnOnce(central_api::admin::client::Suspension),
 ) -> Result<Session, Error> {
     let context = context(transport.endpoint(), identity)?;
     let (login, message) = Login::start(password, context).map_err(|_| Error::Rejected)?;
@@ -167,17 +182,22 @@ fn password_session(
         return Err(Error::Rejected);
     };
     let result = login.finish(&message).map_err(|_| Error::Rejected)?;
-    let Response::Session {
-        token,
-        identity: answered,
-        wrapped_master,
-    } = transport.exchange(
+    let answer = transport.exchange(
         &Request::LoginFinish {
             attempt,
             message: result.finalization,
         },
         previous.map(|session| (&session.token).into()),
-    )?
+    )?;
+    if let Response::Suspended { suspension } = answer {
+        notice(suspension);
+        return Err(Error::Rejected);
+    }
+    let Response::Session {
+        token,
+        identity: answered,
+        wrapped_master,
+    } = answer
     else {
         return Err(Error::Rejected);
     };
@@ -260,3 +280,20 @@ pub fn enroll(
 
 /// Zeroizing plaintext account document returned only after authentication/decryption.
 pub type Document = Zeroizing<Vec<u8>>;
+
+/// Active announcements in order of importance. Display matching languages as plain
+/// text. A service without this request has no announcements to show.
+/// # Errors
+/// Invalid response or transport failure.
+pub fn announcements(
+    transport: &impl Transport,
+) -> Result<Vec<central_api::admin::client::Notice>, Error> {
+    Ok(book::known(
+        transport.exchange(&Request::Announcements {}, None),
+        |r| match r {
+            Response::Announcements { items } => Some(items),
+            _ => None,
+        },
+    )?
+    .unwrap_or_default())
+}

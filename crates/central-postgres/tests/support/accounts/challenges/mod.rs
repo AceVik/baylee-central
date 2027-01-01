@@ -91,6 +91,12 @@ async fn publish(store: &AccountStore, value: Publication) -> Challenge {
     challenge
 }
 
+pub(super) async fn for_withdrawal(store: &AccountStore, now: i64) -> [u8; 16] {
+    publish(store, publication(Kind::Daily, now + 29 * 86_400))
+        .await
+        .id
+}
+
 async fn begin(store: &AccountStore, token: &Token, task: &Challenge) -> Attempt {
     let Response::Attempt { attempt } = public(
         store,

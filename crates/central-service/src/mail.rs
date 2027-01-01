@@ -53,6 +53,7 @@ impl Mail {
 /// What the worker asks of the identity service; a test puts a queue of
 /// its own in its place.
 trait Queue {
+    fn warning(&self, _event: central_identity::ServiceEvent) {}
     /// One piece of the work that waits, to its end; `None` when none waits.
     fn deliver(&self) -> impl Future<Output = Option<Delivery>>;
     /// Resolves once work was queued.
@@ -60,6 +61,9 @@ trait Queue {
 }
 
 impl Queue for IdentityService {
+    fn warning(&self, event: central_identity::ServiceEvent) {
+        IdentityService::warning(self, event);
+    }
     fn deliver(&self) -> impl Future<Output = Option<Delivery>> {
         self.deliver_mail()
     }
@@ -88,12 +92,14 @@ async fn work(queue: &impl Queue, mut stop: watch::Receiver<bool>) {
     while !*stop.borrow() {
         match queue.deliver().await {
             Some(Delivery::Failed) => {
+                queue.warning(central_identity::ServiceEvent::MailFailed);
                 eprintln!("central: a mail was not handed to the mailer");
             }
             Some(Delivery::Held) => {
                 if held_said.is_none_or(|at| at.elapsed() >= std::time::Duration::from_secs(3_600))
                 {
                     held_said = Some(std::time::Instant::now());
+                    queue.warning(central_identity::ServiceEvent::MailHeld);
                     eprintln!("central: the hour's reset mails are spent; requests are dropped");
                 }
             }

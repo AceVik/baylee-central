@@ -4,6 +4,18 @@
 use super::claims::uuid_v7;
 use serde::{Deserialize, Serialize};
 
+/// Which players the gateway accepts.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SignInMode {
+    /// Local guests.
+    Guests,
+    /// Central accounts.
+    Central,
+    /// Both.
+    Mixed,
+}
+
 /// The longest [`OrderName`].
 pub const MAX_ORDER_NAME: usize = 64;
 /// The longest maintenance an order may begin, in minutes.
@@ -180,6 +192,57 @@ pub enum OrderClaim {
     },
     /// Make a backup now.
     StartBackup {},
+    /// Close one player's sessions at the gateway.
+    SignOutPlayer {
+        /// Gateway account id.
+        account: [u8; 16],
+    },
+    /// Deliver one private line.
+    TellPlayer {
+        /// Gateway account id.
+        account: [u8; 16],
+        /// Plain text, up to 240 bytes.
+        text: String,
+    },
+    /// Schedule maintenance.
+    PlanMaintenance {
+        /// Start in Unix seconds.
+        begins_at: i64,
+        /// Duration in minutes.
+        minutes: u16,
+        /// End games still running at the start.
+        ends_games: bool,
+        /// One line for players.
+        text: String,
+    },
+    /// Cancel a scheduled maintenance.
+    DropPlan {
+        /// Gateway plan id.
+        plan: [u8; 16],
+    },
+    /// Change which players can sign in.
+    SetSignIn {
+        /// Permitted sign-in methods.
+        mode: SignInMode,
+    },
+    /// Erase a gateway account.
+    DeletePlayer {
+        /// Gateway account id.
+        account: [u8; 16],
+    },
+    /// Stop one game.
+    StopGame {
+        /// Game id.
+        game: [u8; 16],
+    },
+}
+
+fn line(text: &str) -> bool {
+    !text.trim().is_empty()
+        && text.len() <= 240
+        && !text
+            .chars()
+            .any(|c| c.is_control() || matches!(c, '\u{2028}' | '\u{2029}'))
 }
 
 impl OrderClaim {
@@ -188,7 +251,7 @@ impl OrderClaim {
     #[must_use]
     pub const fn game(&self) -> Option<[u8; 16]> {
         match self {
-            Self::Say { game } | Self::Remove { game, .. } => Some(*game),
+            Self::Say { game } | Self::StopGame { game } | Self::Remove { game, .. } => Some(*game),
             _ => None,
         }
     }
@@ -199,10 +262,27 @@ impl OrderClaim {
     pub fn well_formed(&self) -> bool {
         let named = |id: &[u8; 16]| id.iter().any(|byte| *byte != 0);
         match self {
-            Self::Ban { account } | Self::LiftBan { account } => named(account),
+            Self::Ban { account }
+            | Self::LiftBan { account }
+            | Self::SignOutPlayer { account }
+            | Self::DeletePlayer { account } => named(account),
+            Self::TellPlayer { account, text } => named(account) && line(text),
+            Self::PlanMaintenance {
+                begins_at,
+                minutes,
+                text,
+                ..
+            } => {
+                *begins_at > 0
+                    && *begins_at <= 253_402_300_799
+                    && (1..=MAX_MAINTENANCE_MINUTES).contains(minutes)
+                    && line(text)
+            }
+            Self::DropPlan { plan } => named(plan),
+
             Self::LiftBlock { block } => named(block),
             Self::EndAnnouncement { announcement } => named(announcement),
-            Self::Say { game } => uuid_v7(*game),
+            Self::StopGame { game } | Self::Say { game } => uuid_v7(*game),
             Self::Remove { game, account } => uuid_v7(*game) && named(account),
             Self::BeginMaintenance {
                 starts_in, minutes, ..
@@ -212,7 +292,8 @@ impl OrderClaim {
             }
             Self::RaiseLog { minutes, .. } => (1..=MAX_LOG_MINUTES).contains(minutes),
             // A name is one by its type, and what a number may be is the gateway's to say.
-            Self::BlockCard { .. }
+            Self::SetSignIn { .. }
+            | Self::BlockCard { .. }
             | Self::Announce {}
             | Self::EndMaintenance {}
             | Self::SetLimit { .. }

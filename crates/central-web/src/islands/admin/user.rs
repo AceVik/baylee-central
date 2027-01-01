@@ -437,6 +437,7 @@ pub fn page(cx: Cx, id: [u8; 16]) -> impl IntoView {
             .into_any(),
             Load::Ready(detail) => detail_view(&a, &detail),
         }}
+        {move || ready.get().then(||super::people::panel(lang,id))}
         {games}
     }
 }

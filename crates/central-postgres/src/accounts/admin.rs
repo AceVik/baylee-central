@@ -114,6 +114,24 @@ pub enum Action {
     /// The assistant's settings changed; the detail holds the numbers, the
     /// switches, the kind, the host and what became of the key, never the key.
     AssistantSettingsChanged,
+    /// Saved search or personal report mark.
+    ReportViewChanged,
+    /// An administrator changed a display name.
+    Renamed,
+    /// Access suspended.
+    Suspended,
+    /// Access restored.
+    Reinstated,
+    /// New service notice.
+    Announced,
+    /// Service notice withdrawn.
+    Recalled,
+    /// Ranked play opened.
+    SeasonStarted,
+    /// Ranked play closed.
+    SeasonEnded,
+    /// A published task withdrawn.
+    TaskWithdrawn,
 }
 
 impl Action {
@@ -121,6 +139,15 @@ impl Action {
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
+            Self::Renamed => "account.renamed",
+            Self::Suspended => "account.suspended",
+            Self::Reinstated => "account.reinstated",
+            Self::Announced => "service.announced",
+            Self::Recalled => "service.recalled",
+            Self::SeasonStarted => "ranked.season_started",
+            Self::SeasonEnded => "ranked.season_ended",
+            Self::TaskWithdrawn => "challenge.withdrawn",
+            Self::ReportViewChanged => "report.view_changed",
             Self::TelegramChanged => "telegram.changed",
             Self::TelegramLinked => "telegram.linked",
             Self::TelegramRemoved => "telegram.removed",
@@ -180,7 +207,7 @@ pub enum Appointed {
 }
 
 /// The columns of an [`AdminAccount`], from `accounts a`.
-const ACCOUNT_COLUMNS: &str = "a.id, a.username_key, a.display_name, a.tag, a.source,
+pub(super) const ACCOUNT_COLUMNS: &str = "a.id, a.username_key, a.display_name, a.tag, a.source,
     a.credential IS NOT NULL AS enrolled, a.restored,
     floor(extract(epoch FROM a.created_at))::bigint AS created_at,
     floor(extract(epoch FROM a.last_sign_in_at))::bigint AS last_sign_in_at,
@@ -245,7 +272,7 @@ pub(super) fn optional_id(row: &QueryResult, column: &str) -> Result<Option<[u8;
     Ok(id.map(|id| *id.as_bytes()))
 }
 
-fn account(row: &QueryResult) -> Result<AdminAccount, Error> {
+pub(super) fn account(row: &QueryResult) -> Result<AdminAccount, Error> {
     let (display_name, tag) = super::profiles::columns(row)?;
     let get = |column| {
         row.try_get::<bool>("", column)
@@ -748,7 +775,7 @@ impl AccountStore {
     /// for a connection from here to its end.
     pub(super) async fn acting_administrator(
         &self,
-        browser: &Token,
+        browser: impl Into<crate::accounts::AdminSession<'_>> + Copy,
     ) -> Result<(sea_orm::DatabaseTransaction, Uuid), Error> {
         self.acting_administrator_fresh(browser, true).await
     }
@@ -857,7 +884,7 @@ impl AccountStore {
     /// unknown gateway; storage failure.
     pub async fn admin_gateway(
         &self,
-        browser: &Token,
+        browser: impl Into<crate::accounts::AdminSession<'_>> + Copy,
         gateway: [u8; 16],
     ) -> Result<(AdminGateway, Vec<TokenInfo>), Error> {
         let tx = self.db.begin().await.map_err(|_| Error::Unavailable)?;
@@ -1103,7 +1130,7 @@ impl AccountStore {
     /// unknown token; storage failure.
     pub async fn admin_revoke_gateway_token(
         &self,
-        browser: &Token,
+        browser: impl Into<crate::accounts::AdminSession<'_>> + Copy,
         token: [u8; 16],
     ) -> Result<(), Error> {
         let (tx, actor) = self.acting_administrator(browser).await?;
@@ -1142,10 +1169,13 @@ impl AccountStore {
     /// # Errors
     /// `Rejected` without an administrator's live browser session; storage
     /// failure.
-    pub async fn admin_registration(&self, browser: &Token) -> Result<(bool, Option<i64>), Error> {
-        Self::administrator(&self.db, browser).await?;
-        let row = self
-            .db
+    pub async fn admin_registration(
+        &self,
+        browser: impl Into<crate::accounts::AdminSession<'_>> + Copy,
+    ) -> Result<(bool, Option<i64>), Error> {
+        let tx = self.db.begin().await.map_err(|_| Error::Unavailable)?;
+        Self::administrator(&tx, browser).await?;
+        let row = tx
             .query_one_raw(statement(
                 "SELECT open, floor(extract(epoch FROM changed_at))::bigint AS changed_at
                  FROM central_identity.registration",
@@ -1154,6 +1184,7 @@ impl AccountStore {
             .await
             .map_err(|_| Error::Unavailable)?
             .ok_or(Error::Unavailable)?;
+        tx.commit().await.map_err(|_| Error::Unavailable)?;
         Ok((
             row.try_get("", "open").map_err(|_| Error::Unavailable)?,
             row.try_get("", "changed_at")
@@ -1170,7 +1201,11 @@ impl AccountStore {
     /// # Errors
     /// `Rejected` without a fresh administrator's browser session; storage
     /// failure.
-    pub async fn set_registration(&self, browser: &Token, open: bool) -> Result<(), Error> {
+    pub async fn set_registration(
+        &self,
+        browser: impl Into<crate::accounts::AdminSession<'_>> + Copy,
+        open: bool,
+    ) -> Result<(), Error> {
         let (tx, actor) = self.acting_administrator(browser).await?;
         let before: bool = tx
             .query_one_raw(statement(
@@ -1231,7 +1266,7 @@ impl AccountStore {
     /// As [`Self::set_tag`]. No notification precedes the commit.
     pub async fn set_tag_concerning(
         &self,
-        browser: &Token,
+        browser: impl Into<crate::accounts::AdminSession<'_>> + Copy,
         target: [u8; 16],
         tag: u32,
     ) -> Result<Concerns, Error> {
@@ -1346,7 +1381,7 @@ impl AccountStore {
     /// unknown or unenrolled account to appoint; storage failure.
     pub async fn set_admin(
         &self,
-        browser: &Token,
+        browser: impl Into<crate::accounts::AdminSession<'_>> + Copy,
         target: [u8; 16],
         admin: bool,
     ) -> Result<(), Error> {
@@ -1578,11 +1613,34 @@ pub async fn sweep_with(db: &DatabaseConnection, counting: Counting) -> Result<S
     let tickets = super::ranked::sweep_tickets(&tx).await?;
     super::bars::sweep(&tx).await?;
     let activity = super::stats::sweep(&tx, counting.activity).await?;
+    tx.execute_raw(statement(
+        "DELETE FROM central_identity.account_days
+         WHERE day < (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::date - 399",
+        vec![],
+    ))
+    .await
+    .map_err(|_| Error::Unavailable)?;
+    for sql in [
+        "DELETE FROM central_identity.heartbeat_history WHERE seen_at < CURRENT_TIMESTAMP - interval '24 hours'",
+        "DELETE FROM central_identity.suspensions WHERE until_day <= (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::date",
+        "DELETE FROM central_identity.announcements WHERE ends_at <= CURRENT_TIMESTAMP",
+    ] {
+        tx.execute_raw(statement(sql, vec![]))
+            .await
+            .map_err(|_| Error::Unavailable)?;
+    }
     let countries = super::countries::sweep(&tx).await?;
     // These three last: they hold the gateways' revocation streams until the commit.
     let pages = super::page::sweep(&tx).await?;
     let plays = super::web_play::sweep(&tx).await?;
     let devices = super::devices::sweep(&tx).await?;
+    tx.execute_raw(statement(
+        "INSERT INTO central_identity.sweep_status(completed_at) VALUES(clock_timestamp())
+          ON CONFLICT(singleton) DO UPDATE SET completed_at=EXCLUDED.completed_at",
+        vec![],
+    ))
+    .await
+    .map_err(|_| Error::Unavailable)?;
     tx.commit().await.map_err(|_| Error::Unavailable)?;
     Ok(Swept {
         events,

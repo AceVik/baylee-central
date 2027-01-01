@@ -13,6 +13,21 @@ mod echoes;
 mod ranked;
 mod tower;
 
+async fn about(file: &mut serde_json::Value) -> Result<(), Failure> {
+    if super::about::offered().await {
+        let wire::Response::DownloadAbout { details } =
+            call(&wire::Request::DownloadAbout {}).await?
+        else {
+            return Err(Failure::Malformed);
+        };
+        file.as_object_mut().ok_or(Failure::Malformed)?.insert(
+            "about_you".into(),
+            serde_json::to_value(details).map_err(|_| Failure::Malformed)?,
+        );
+    }
+    Ok(())
+}
+
 async fn request(request: api::Request) -> Result<api::Response, Failure> {
     match call(&wire::Request::Challenges { request }).await? {
         wire::Response::Challenges { response } => Ok(response),
@@ -91,6 +106,7 @@ pub(crate) async fn merged(file: &str) -> Result<String, Failure> {
     file.as_object_mut()
         .ok_or(Failure::Malformed)?
         .insert("presence".into(), choice.name().into());
+    about(&mut file).await?;
     match call(&wire::Request::OwnDeckCovers {}).await {
         Ok(wire::Response::OwnDeckCovers { decks }) if decks.valid() => {
             file.as_object_mut().ok_or(Failure::Malformed)?.insert(

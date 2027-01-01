@@ -795,13 +795,13 @@ impl AccountStore {
     /// failure.
     pub async fn admin_picture_reports(
         &self,
-        browser: &Token,
+        browser: impl Into<crate::accounts::AdminSession<'_>> + Copy,
         state: Option<PictureReportState>,
         before: Option<[u8; 16]>,
     ) -> Result<(Vec<AdminPictureReport>, bool), Error> {
-        Self::administrator(&self.db, browser).await?;
-        let rows = self
-            .db
+        let tx = self.db.begin().await.map_err(unavailable)?;
+        Self::administrator(&tx, browser).await?;
+        let rows = tx
             .query_all_raw(statement(
                 &format!(
                     "SELECT {REPORT_COLUMNS} FROM {REPORT_FROM}
@@ -821,6 +821,7 @@ impl AccountStore {
             .take(REPORT_PAGE)
             .map(admin_report)
             .collect::<Result<Vec<_>, _>>()?;
+        tx.commit().await.map_err(unavailable)?;
         Ok((reports, rows.len() > REPORT_PAGE))
     }
 
@@ -831,13 +832,13 @@ impl AccountStore {
     /// unknown account; storage failure.
     pub async fn admin_picture_case(
         &self,
-        browser: &Token,
+        browser: impl Into<crate::accounts::AdminSession<'_>> + Copy,
         account: [u8; 16],
     ) -> Result<PictureCase, Error> {
-        Self::administrator(&self.db, browser).await?;
+        let tx = self.db.begin().await.map_err(unavailable)?;
+        Self::administrator(&tx, browser).await?;
         let account = Uuid::from_bytes(account);
-        let row = self
-            .db
+        let row = tx
             .query_one_raw(statement(
                 "SELECT id, display_name, tag FROM central_identity.accounts WHERE id = $1",
                 vec![account.into()],
@@ -850,8 +851,7 @@ impl AccountStore {
             display_name: row.try_get("", "display_name").map_err(unavailable)?,
             tag: tag(&row, "tag")?,
         };
-        let reports = self
-            .db
+        let reports = tx
             .query_all_raw(statement(
                 &format!(
                     "SELECT {REPORT_COLUMNS} FROM {REPORT_FROM} WHERE r.account_id = $1
@@ -867,9 +867,11 @@ impl AccountStore {
             .iter()
             .map(admin_report)
             .collect::<Result<Vec<_>, _>>()?;
+        let own = own(&tx, account).await?;
+        tx.commit().await.map_err(unavailable)?;
         Ok(PictureCase {
             account: named,
-            own: own(&self.db, account).await?,
+            own,
             reports,
         })
     }
@@ -886,7 +888,7 @@ impl AccountStore {
     /// on, or there is nothing open to keep; storage failure.
     pub async fn decide_picture(
         &self,
-        browser: &Token,
+        browser: impl Into<crate::accounts::AdminSession<'_>> + Copy,
         account: [u8; 16],
         sha256: PictureDigest,
         decision: &PictureDecision,
@@ -969,7 +971,7 @@ impl AccountStore {
     /// `Rejected` without a fresh administrator's session; storage failure.
     pub async fn lift_picture_block(
         &self,
-        browser: &Token,
+        browser: impl Into<crate::accounts::AdminSession<'_>> + Copy,
         account: [u8; 16],
     ) -> Result<(), Error> {
         let (tx, actor) = self.acting_administrator(browser).await?;

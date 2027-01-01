@@ -385,6 +385,13 @@ impl AccountStore {
                 let issue = tx.begin().await.map_err(unavailable)?;
                 match page_session(&issue, &spent, sealed, page, half).await {
                     Ok(redeemed) => {
+                        self.signed_in(
+                            &issue,
+                            get(&spent, "account_id")?,
+                            super::SessionOf::Page,
+                            None,
+                        )
+                        .await?;
                         issue.commit().await.map_err(unavailable)?;
                         Ok(redeemed)
                     }

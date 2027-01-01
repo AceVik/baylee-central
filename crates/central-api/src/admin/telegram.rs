@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 pub const EVENTS: [i32; 9] = [1, 2, 4, 8, 16, 32, 64, 128, 256];
 
 /// Reads are separate from writes so a download never issues a code.
-#[derive(Clone, Copy, Serialize, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "operation", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Settings {
     /// Read the two links.

@@ -463,6 +463,8 @@ impl Assets {
 /// The public data the server read, each part absent until read once.
 #[derive(Clone, Debug, Default)]
 pub struct Snapshot {
+    /// Publication switch, read with the public figures. Never supplied by a fallback file.
+    pub about_you: bool,
     /// What the donation platforms say of the monthly goal.
     pub funding: Option<crate::data::Funding>,
     /// The newest release.

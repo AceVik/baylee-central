@@ -121,7 +121,7 @@ impl ForAi {
             | Request::ExportProfileDetails
             | Request::OwnBadges
             | Request::OwnAwards {}
-            | Request::OwnGames { .. }
+            | Request::OwnGames { .. } | Request::AboutYou {} | Request::DownloadAbout {} | Request::SaveAbout { .. } | Request::ClientInfo { .. }
             | Request::SendRecoveryBackupMail { .. } => Self::Refused,
             Request::CreateObject
             | Request::ReadObject { .. }
@@ -165,7 +165,7 @@ impl ForAi {
             | Request::RegisterChallenge
             | Request::RegisterChallengeFor { .. }
             | Request::RegisterInviteChallenge { .. }
-            | Request::Register { .. }
+            | Request::Register { .. } | Request::RegisterAbout { .. } | Request::AboutOffered {} | Request::Announcements {}
             | Request::EnrollmentStart { .. }
             | Request::EnrollmentFinish { .. }
             | Request::ResetStart { .. }

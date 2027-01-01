@@ -22,6 +22,19 @@ use tokio::sync::Semaphore;
 /// The private MCP authorization service's bounded PostgreSQL operations.
 pub use central_postgres::mcp_oauth;
 impl IdentityService {
+    /// Enable only after publishing the corresponding privacy notice.
+    #[must_use]
+    pub fn with_about_you(mut self, enabled: bool) -> Self {
+        self.store = self.store.with_about_you(enabled);
+        self
+    }
+
+    /// The listener needs a language tag only with this switch.
+    #[must_use]
+    pub fn offers_about(&self) -> bool {
+        self.store.offers_about()
+    }
+
     /// Authority restricted to browser-approved private account MCP grants.
     #[must_use]
     pub const fn mcp_grants(&self) -> mcp_oauth::Grants<'_> {
@@ -41,9 +54,11 @@ mod advent;
 mod ai_gate;
 mod ai_runner;
 mod assistant;
+mod diagnostics;
 pub use assistant::{
     Absent as NoAssistant, Configuration as AssistantConfiguration, Desk as AssistantDesk,
 };
+pub use diagnostics::ServiceEvent;
 mod challenge;
 mod challenges;
 mod chat_counts;
@@ -219,7 +234,7 @@ pub fn browser_operation(request: &Request) -> bool {
         | Request::RegisterChallenge
         | Request::RegisterChallengeFor { .. }
         | Request::RegisterInviteChallenge { .. }
-        | Request::Register { .. }
+        | Request::Register { .. } | Request::RegisterAbout { .. } | Request::AboutOffered {} | Request::Announcements {}
         | Request::EnrollmentStart { .. }
         | Request::EnrollmentFinish { .. }
         | Request::SessionStatus
@@ -240,7 +255,7 @@ pub fn browser_operation(request: &Request) -> bool {
         | Request::ExportProfileDetails
         | Request::OwnBadges
         | Request::OwnAwards {}
-        | Request::OwnGames { .. }
+        | Request::OwnGames { .. } | Request::AboutYou {} | Request::DownloadAbout {} | Request::SaveAbout { .. }
         | Request::OwnDeckCovers {}
         | Request::PutDeckCovers { .. }
         | Request::PublicProfile { .. }
@@ -309,7 +324,7 @@ pub fn browser_operation(request: &Request) -> bool {
         | Request::LegacyStatus { .. }
         | Request::GatewayToken { .. }
         // an administrator's questions from the game client: the website has its own
-        | Request::AdminClient { .. }
+        | Request::AdminClient { .. } | Request::ClientInfo { .. }
         // an administrator's act at a gateway is the game client's alone
         | Request::GatewayActToken { .. }
         | Request::GatewayOrderToken { .. }
@@ -364,7 +379,7 @@ fn browser_only(request: &Request) -> bool {
             | Request::RegisterChallenge
             | Request::RegisterChallengeFor { .. }
             | Request::RegisterInviteChallenge { .. }
-            | Request::Register { .. }
+            | Request::Register { .. } | Request::RegisterAbout { .. }
             | Request::RefreshSession
             | Request::SetRecovery { .. }
             | Request::ProfileDetails
@@ -418,6 +433,9 @@ fn uses_session(request: &Request) -> bool {
             | Request::OwnBadges
             | Request::OwnAwards {}
             | Request::OwnGames { .. }
+            | Request::AboutYou {}
+            | Request::DownloadAbout {}
+            | Request::SaveAbout { .. }
             | Request::OwnDeckCovers {}
             | Request::PutDeckCovers { .. }
             | Request::SendRecoveryBackupMail { .. }
@@ -517,6 +535,8 @@ pub struct IdentityService {
     limits: Mutex<limits::Limits>,
     permits: Mutex<admin_client::Permits>,
     sums: admin_sums::Sums,
+    diagnostics: diagnostics::Diagnostics,
+    active: Mutex<(u64, std::collections::BTreeSet<[u8; 32]>)>,
     chat_counts: Mutex<chat_counts::ChatCounts>,
     /// The public figures' number of accounts and when it was counted
     /// ([`gateways::FIGURES_SECONDS`]); one value, whoever asks.
@@ -607,6 +627,8 @@ impl IdentityService {
             limits: Mutex::new(limits::Limits::keeping(bridge.digest())),
             permits: Mutex::default(),
             sums: admin_sums::Sums::default(),
+            diagnostics: diagnostics::Diagnostics::new(),
+            active: Mutex::default(),
             chat_counts: Mutex::default(),
             accounts: Mutex::default(),
             workers: Arc::new(Semaphore::new(4)),
@@ -651,7 +673,7 @@ impl IdentityService {
     /// Whoever calls this also drives [`Self::deliver_mail`].
     #[must_use]
     pub fn with_mailer(mut self, mailer: Arc<dyn mail::Mailer>) -> Self {
-        self.mails.mailer = Some(mailer);
+        self.mails.mailer = Some(self.diagnostics.mailer(mailer));
         self
     }
 
@@ -843,6 +865,7 @@ impl IdentityService {
         message: Vec<u8>,
         surface: Surface,
         previous: Option<&Token>,
+        country: Option<central_api::admin::countries::Country>,
     ) -> Result<BrowserReply, Error> {
         // The worker first: without one the attempt stays and the answer is
         // `Busy`, which a client asks again. Taken after the attempt, a
@@ -879,19 +902,39 @@ impl IdentityService {
         // The password is proven: the start was no guess, whatever the
         // store says to the session.
         self.proved(&guess)?;
+        if let Some(suspension) = self.store.suspension(&credential).await? {
+            return Ok(BrowserReply {
+                response: Response::Suspended { suspension },
+                session: None,
+                refresh: None,
+                clear_cookies: false,
+            });
+        }
         let token = Token::generate()?;
         let (issued, refresh) = match surface {
             Surface::Browser => {
                 let refresh = Token::generate()?;
                 let issued = self
                     .store
-                    .issue_browser_session_with_refresh(&credential, &token, &refresh, previous)
+                    .password_session(
+                        &credential,
+                        Session::Browser(&token),
+                        previous,
+                        Some(&refresh),
+                        country,
+                    )
                     .await?;
                 (issued, Some(refresh))
             }
             Surface::Native => (
                 self.store
-                    .issue_native_session(&credential, &token, previous)
+                    .password_session(
+                        &credential,
+                        Session::Native(&token),
+                        previous,
+                        None,
+                        country,
+                    )
                     .await?,
                 None,
             ),
@@ -1007,6 +1050,7 @@ impl IdentityService {
             .map_err(|_| Error::Unavailable)?
             .request(&request, bearer, place, Instant::now())?;
         let reply = self.dispatch(request, bearer, surface, seen, place).await;
+        self.diagnostics.record(&reply);
         self.answered(told.as_ref(), bearer, &reply).await;
         Ok(reply?.response)
     }
@@ -1148,6 +1192,7 @@ impl IdentityService {
         let reply = self
             .dispatch(request, context, Surface::Browser, seen, place)
             .await;
+        self.diagnostics.record(&reply);
         self.answered(told.as_ref(), session, &reply).await;
         reply
     }

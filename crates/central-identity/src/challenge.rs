@@ -139,6 +139,8 @@ pub struct Seen {
     /// none for every other request, and for every request while the
     /// operator has named no table: then nothing is counted at all.
     pub country: Option<central_api::admin::countries::Country>,
+    /// First language tag at registration, padded with zeroes.
+    pub language: [u8; 16],
 }
 
 /// The bits a request's look adds, [`SUSPICION`] at most, counted as the

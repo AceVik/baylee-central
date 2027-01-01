@@ -175,7 +175,14 @@ pub(crate) async fn from_before(operator: &DatabaseConnection) {
         .execute_unprepared(
             "DROP FUNCTION central_identity.which_deployment();
              DROP TABLE central_identity.deployment;
-             DELETE FROM public.seaql_migrations WHERE version='m20270101_000090_deployment'",
+             DROP TRIGGER gateway_history ON central_identity.gateways;
+             DROP FUNCTION central_identity.remember_beat();
+             DROP FUNCTION central_identity.change_season(uuid,uuid,text);
+             DROP TRIGGER erase_enrolled_legacy ON central_identity.accounts;
+             DROP FUNCTION central_identity.erase_enrolled_legacy();
+             DROP TABLE central_identity.suspensions, central_identity.announcements, central_identity.heartbeat_history, central_identity.sweep_status;
+             DROP TABLE central_identity.account_about, central_identity.account_days;
+             DELETE FROM public.seaql_migrations WHERE version >= 'm20270101_000090_deployment'",
         )
         .await
         .unwrap();
@@ -193,7 +200,7 @@ pub(crate) async fn from_before(operator: &DatabaseConnection) {
     );
     assert_eq!(applied(operator).await, before);
     central_migration::apply(operator).await.unwrap();
-    assert_eq!(applied(operator).await, before + 1);
+    assert_eq!(applied(operator).await, before + 3);
     recorded(operator, "live").await;
     central_migration::apply_for(operator, Live).await.unwrap();
     assert!(

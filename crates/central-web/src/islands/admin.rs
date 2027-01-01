@@ -39,6 +39,7 @@ mod gateways;
 mod legacy;
 mod overview;
 pub(super) mod parts;
+mod people;
 mod stats;
 mod telegram;
 mod tokens;

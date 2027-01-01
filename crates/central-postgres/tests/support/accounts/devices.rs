@@ -624,6 +624,15 @@ async fn it_never_counts_as_a_password_just_proven(devices: &Devices<'_>) {
         Some(Error::Rejected)
     );
     assert_eq!(
+        store
+            .clone()
+            .with_about_you(true)
+            .download_about(Session::Native(&token))
+            .await
+            .err(),
+        Some(Error::Rejected)
+    );
+    assert_eq!(
         store.account_export(Session::Native(&token)).await.err(),
         Some(Error::Rejected)
     );

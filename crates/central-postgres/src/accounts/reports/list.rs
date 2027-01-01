@@ -1,7 +1,7 @@
 //! What an administrator lists: pages, counts per dimension, crash groups,
 //! the month's numbers and a report's neighbours. A filter becomes fixed SQL
 //! with numbered values (`Where`); no text of a filter is ever SQL.
-use super::super::{AccountStore, Error, Token, statement};
+use super::super::{AccountStore, Error, statement};
 use super::{Actor, ReportCaller, sweep};
 use central_api::report_tokens::ReportScope;
 use central_api::reports::{
@@ -604,7 +604,7 @@ impl AccountStore {
     /// As [`Self::reports`].
     pub async fn report_neighbours(
         &self,
-        browser: &Token,
+        browser: impl Into<crate::accounts::AdminSession<'_>> + Copy,
         report: [u8; 16],
         filter: &ReportFilter,
         sort: ReportSort,
@@ -612,7 +612,8 @@ impl AccountStore {
     ) -> Result<Neighbours, Error> {
         filter.validate()?;
         let tx = self.db.begin().await.map_err(|_| Error::Unavailable)?;
-        let admin = reader(&tx, ReportCaller::Admin(browser)).await?;
+        let admin = Self::administrator(&tx, browser).await?.0;
+        sweep(&tx).await?;
         let mut at = Where::new(admin).filter(filter, None);
         let wanted = at.value(Uuid::from_bytes(report));
         let order = order(sort, descending);

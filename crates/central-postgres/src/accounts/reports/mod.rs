@@ -489,6 +489,30 @@ impl AccountStore {
         }
         tx.commit().await.map_err(|_| Error::Unavailable)
     }
+    /// Read up to 128 KiB without inflating the report. Each page rechecks the role.
+    /// # Errors
+    /// Invalid offset, missing right or part, or database failure.
+    pub async fn report_chunk(
+        &self,
+        caller: ReportCaller<'_>,
+        report: [u8; 16],
+        part: Part,
+        offset: u32,
+    ) -> Result<(Vec<u8>, u32), Error> {
+        let start = i32::try_from(offset)
+            .ok()
+            .and_then(|n| n.checked_add(1))
+            .ok_or(Error::Rejected)?;
+        let tx = self.db.begin().await.map_err(|_| Error::Unavailable)?;
+        Actor::check(&tx, caller, ReportScope::Read).await?;
+        let row=tx.query_one_raw(statement(
+            "SELECT substring(gzip FROM $3 FOR 131072) AS bytes,octet_length(gzip) AS total FROM central_identity.report_parts
+             WHERE report_id=$1 AND part=$2 AND $3<=octet_length(gzip)",vec![uuid(report).into(),part.as_str().into(),start.into()])).await.map_err(|_|Error::Unavailable)?.ok_or(Error::Rejected)?;
+        let bytes = row.try_get("", "bytes").map_err(|_| Error::Unavailable)?;
+        let total: i32 = row.try_get("", "total").map_err(|_| Error::Unavailable)?;
+        tx.commit().await.map_err(|_| Error::Unavailable)?;
+        Ok((bytes, u32::try_from(total).map_err(|_| Error::Unavailable)?))
+    }
 
     /// One part of a report as stored, for `caller`: the gzip and, for a
     /// record, who wrote it.

@@ -15,16 +15,16 @@
 //! asks for the password where Central wants a fresh sign-in, and is sent
 //! once. An answer that did not arrive is never a refusal.
 
-mod api;
+pub(super) mod api;
 mod chart;
 mod client;
-mod csv;
+pub(super) mod csv;
 mod github;
 mod list;
 mod query;
 mod report;
 mod shared;
-mod text;
+pub(super) mod text;
 mod tree;
 
 use leptos::prelude::*;

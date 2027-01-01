@@ -279,7 +279,12 @@ fn listed(desk: &Desk<'_>, scripts: &[&Script<'_>]) {
         panic!("the tokens");
     };
     assert_eq!(
-        tokens.iter().rev().map(|t| t.scopes).collect::<Vec<_>>(),
+        tokens
+            .iter()
+            .rev()
+            .filter(|t| t.revoked_at.is_none())
+            .map(|t| t.scopes)
+            .collect::<Vec<_>>(),
         ReportScopes::PRESETS
     );
     let text = String::from_utf8(central_api::encode(&answer).unwrap()).unwrap();

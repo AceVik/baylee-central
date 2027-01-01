@@ -3,7 +3,7 @@
 //! Central holds of the AI players, and closed drafts come back. Nothing
 //! here changes anything; a draft's change is the administrator's own later
 //! request, with its own checks.
-use super::{Error, IdentityService, Response, Token};
+use super::{Error, IdentityService, Response};
 use central_api::admin::AdminAiPlayer;
 use central_api::admin::AdminAnswer;
 use central_api::admin::ai::draft::{Reply, Request};
@@ -39,8 +39,19 @@ impl IdentityService {
     pub(super) async fn ai_drafts(
         &self,
         request: Request,
-        cookie: &Token,
+        cookie: impl Into<central_postgres::AdminSession<'_>> + Copy,
     ) -> Result<Response, Error> {
+        let reply = self.drafts_for(request, cookie).await?;
+        Ok(Response::Admin {
+            answer: AdminAnswer::AiDrafts { reply },
+        })
+    }
+
+    pub(super) async fn drafts_for(
+        &self,
+        request: Request,
+        cookie: impl Into<central_postgres::AdminSession<'_>> + Copy,
+    ) -> Result<Reply, Error> {
         if !request.valid() {
             return Err(Error::Rejected);
         }
@@ -56,7 +67,9 @@ impl IdentityService {
             }
             Request::Ask { about, words } => {
                 let ask = self.draft_ask(cookie, about, words).await?;
-                desk.draft(account, ask)
+                let reply = desk.draft(account, ask);
+                self.diagnostics.assistant(desk.usage());
+                reply
             }
             Request::Poll { job } => desk.poll_drafts(account, job),
             Request::Cancel { job } => match desk.cancel(account, job) {
@@ -64,16 +77,14 @@ impl IdentityService {
                 _ => Reply::Gone,
             },
         };
-        Ok(Response::Admin {
-            answer: AdminAnswer::AiDrafts { reply },
-        })
+        Ok(reply)
     }
 
     /// What Central holds of the AI players, read as the administrator's
     /// pages read it.
     async fn draft_ask(
         &self,
-        cookie: &Token,
+        cookie: impl Into<central_postgres::AdminSession<'_>> + Copy,
         about: Option<[u8; 16]>,
         words: String,
     ) -> Result<DraftAsk, Error> {

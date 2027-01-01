@@ -140,7 +140,7 @@ pub const fn credential_operation(request: &Request) -> bool {
         | Request::RegisterChallenge
         | Request::RegisterChallengeFor { .. }
         | Request::RegisterInviteChallenge { .. }
-        | Request::Register { .. }
+        | Request::Register { .. } | Request::RegisterAbout { .. } | Request::AboutOffered {} | Request::Announcements {}
         | Request::EnrollmentStart { .. }
         | Request::EnrollmentFinish { .. }
         | Request::ReadDocument
@@ -174,7 +174,7 @@ pub const fn credential_operation(request: &Request) -> bool {
         | Request::ExportProfileDetails
         | Request::OwnBadges
         | Request::OwnAwards {}
-        | Request::OwnGames { .. }
+        | Request::OwnGames { .. } | Request::AboutYou {} | Request::DownloadAbout {} | Request::SaveAbout { .. } | Request::ClientInfo { .. }
         | Request::OwnDeckCovers {}
         | Request::PutDeckCovers { .. }
         | Request::PublicProfile { .. }
@@ -539,7 +539,7 @@ impl IdentityService {
         let session = bearer.ok_or(Error::Rejected)?;
         // Before the grant, whose audit line says that it was signed.
         let claim = order_claim(order.clone())
-            .filter(OrderClaim::well_formed)
+            .filter(|claim| claim.well_formed() && order.readable())
             .ok_or(Error::Rejected)?;
         let official = self.is_official(gateway);
         let own = [gateway.to_owned()];
@@ -669,6 +669,29 @@ fn order_claim(order: GatewayOrder) -> Option<OrderClaim> {
         },
         GatewayOrder::RestartPart { part } => OrderClaim::RestartPart { part: name(part)? },
         GatewayOrder::StartBackup {} => OrderClaim::StartBackup {},
+        GatewayOrder::SignOutPlayer { account } => OrderClaim::SignOutPlayer { account },
+        GatewayOrder::TellPlayer { account, text } => OrderClaim::TellPlayer { account, text },
+        GatewayOrder::PlanMaintenance {
+            begins_at,
+            minutes,
+            ends_games,
+            text,
+        } => OrderClaim::PlanMaintenance {
+            begins_at,
+            minutes,
+            ends_games,
+            text,
+        },
+        GatewayOrder::DropPlan { plan } => OrderClaim::DropPlan { plan },
+        GatewayOrder::SetSignIn { mode } => OrderClaim::SetSignIn {
+            mode: match mode {
+                central_api::wire::SignInMode::Guests => central_crypto::jwt::SignInMode::Guests,
+                central_api::wire::SignInMode::Central => central_crypto::jwt::SignInMode::Central,
+                central_api::wire::SignInMode::Mixed => central_crypto::jwt::SignInMode::Mixed,
+            },
+        },
+        GatewayOrder::DeletePlayer { account } => OrderClaim::DeletePlayer { account },
+        GatewayOrder::StopGame { game } => OrderClaim::StopGame { game },
     })
 }
 
@@ -742,6 +765,23 @@ mod tests {
                 part: name("agent"),
             },
             GatewayOrder::StartBackup {},
+            GatewayOrder::SignOutPlayer { account: id },
+            GatewayOrder::TellPlayer {
+                account: id,
+                text: "hello".into(),
+            },
+            GatewayOrder::PlanMaintenance {
+                begins_at: 1_900_000_000,
+                minutes: 20,
+                ends_games: true,
+                text: "update".into(),
+            },
+            GatewayOrder::DropPlan { plan: id },
+            GatewayOrder::SetSignIn {
+                mode: central_api::wire::SignInMode::Mixed,
+            },
+            GatewayOrder::DeletePlayer { account: id },
+            GatewayOrder::StopGame { game: id },
         ] {
             let claim = order_claim(order.clone()).unwrap();
             assert_eq!(

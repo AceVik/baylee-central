@@ -527,6 +527,80 @@ async fn lines(operator: &DatabaseConnection) -> Vec<(Uuid, Option<Uuid>, bool, 
         .collect()
 }
 
+async fn player_orders(store: &AccountStore, operator: &DatabaseConnection, cast: &Cast) -> usize {
+    let account = cast.guest_id;
+    let orders = [
+        GatewayOrder::SignOutPlayer { account },
+        GatewayOrder::TellPlayer {
+            account,
+            text: "example message".into(),
+        },
+        GatewayOrder::PlanMaintenance {
+            begins_at: 1_900_000_000,
+            minutes: 20,
+            ends_games: false,
+            text: "example message".into(),
+        },
+        GatewayOrder::PlanMaintenance {
+            begins_at: 1_900_000_000,
+            minutes: 20,
+            ends_games: true,
+            text: "example message".into(),
+        },
+        GatewayOrder::DropPlan { plan: account },
+        GatewayOrder::SetSignIn {
+            mode: central_api::wire::SignInMode::Central,
+        },
+        GatewayOrder::DeletePlayer { account },
+        GatewayOrder::StopGame { game: CASUAL },
+    ];
+    let stranger = Token::generate().unwrap();
+    let before = lines(operator).await.len();
+    for order in &orders {
+        for caller in [&cast.guest, &stranger] {
+            assert!(matches!(
+                store.gateway_order_grant(caller, &SET, false, order).await,
+                Err(Error::Rejected)
+            ));
+        }
+        if order.fresh() {
+            assert!(
+                store
+                    .gateway_order_grant(&cast.judge, &SET, false, order)
+                    .await
+                    .unwrap()
+                    .is_none()
+            );
+        }
+    }
+    assert_eq!(lines(operator).await.len(), before);
+    operated(
+        operator,
+        "UPDATE central_identity.sessions SET proven_at=NULL WHERE account_id=$1",
+        vec![Uuid::from_bytes(cast.judge_id).into()],
+    )
+    .await;
+    for order in &orders {
+        assert!(
+            store
+                .gateway_order_grant(&cast.judge, &SET, false, order)
+                .await
+                .unwrap()
+                .is_some()
+        );
+        let events = lines(operator).await;
+        let detail = &events.last().unwrap().3;
+        assert!(
+            !detail.contains("example message")
+                && !detail.contains("account")
+                && !detail.contains("text")
+        );
+        assert!(detail.contains("order"));
+    }
+    assert_eq!(lines(operator).await.len(), before + orders.len());
+    orders.len()
+}
+
 /// An order for the official gateway is signed with its line in the audit, or not at all.
 /// Nothing that changes nothing has one, nor an act on a game, nor an order for a
 /// registered gateway.
@@ -590,10 +664,11 @@ async fn orders_leave_a_line(
     );
     assert_eq!(lines(operator).await, expected, "none of these");
 
+    let more = player_orders(store, operator, cast).await;
     // Past the bound nothing is signed, and nothing more is written.
     let announce = GatewayOrder::Announce {};
     let most = usize::try_from(ORDERS_A_MINUTE).unwrap();
-    for _ in expected.len()..most {
+    for _ in expected.len() + more..most {
         assert_eq!(
             signed(&cast.judge, &SET[..], false, &announce).await,
             Ok(true)

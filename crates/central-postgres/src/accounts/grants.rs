@@ -128,6 +128,8 @@ const REQUIRED_GRANTS: &str = "WITH required(name, privileges, updatable) AS (VA
              ('ranked_bars', ARRAY['SELECT','INSERT','DELETE'], ARRAY['set_at','until','reason']),
              ('ranked_alone', ARRAY['SELECT'], ARRAY['until_position']),
              ('ranked_stops', ARRAY['SELECT'], NULL),
+             ('account_days', ARRAY['SELECT','INSERT'], NULL),
+             ('account_about', ARRAY['SELECT','INSERT'], ARRAY['last_country','source','words','birth','signed_in_by','first_sign_in','client_language','system','machine','version']),
              ('country_counts', ARRAY['SELECT'], ARRAY['count']),
              ('legacy_deck_transfers', ARRAY['SELECT','DELETE'], ARRAY['next_page']),
              ('ranked_host_aliases', ARRAY['SELECT'], NULL),
@@ -148,6 +150,10 @@ const REQUIRED_GRANTS: &str = "WITH required(name, privileges, updatable) AS (VA
              ('advent_ranked_looks',ARRAY['SELECT','INSERT','DELETE'],NULL),
              ('advent_table_looks',ARRAY['SELECT','DELETE'],ARRAY['confirmed','expires_at']),
              ('advent_table_outfits',ARRAY['SELECT','DELETE'],NULL),
+             ('suspensions', ARRAY['SELECT','INSERT','DELETE'], NULL),
+             ('announcements', ARRAY['SELECT','INSERT','DELETE'], NULL),
+             ('heartbeat_history', ARRAY['SELECT'], NULL),
+             ('sweep_status', ARRAY['SELECT'], NULL),
              ('ranked_seasons', ARRAY['SELECT'], NULL),
              ('ranked_clocks', ARRAY['SELECT','INSERT','DELETE'], ARRAY['checkpoint']),
              ('ranked_hosts', ARRAY['SELECT'], ARRAY['ranked_epoch','capacity','seen_at','continuity_since','compatibility']),
@@ -216,6 +222,10 @@ const REQUIRED_GRANTS: &str = "WITH required(name, privileges, updatable) AS (VA
                ('ranked_tickets', ARRAY['account_id','request_id','season_id','format','commitment','queue_elo','replicable']),
                ('country_counts', ARRAY['month','country','event','count']))
              SELECT pg_catalog.has_function_privilege('central_identity.record_bughunter(uuid,bytea,bytea)', 'EXECUTE')
+               AND pg_catalog.has_function_privilege('central_identity.change_season(uuid,uuid,text)', 'EXECUTE')
+               AND NOT pg_catalog.has_function_privilege('central_identity.change_season(uuid,uuid,text)', 'EXECUTE WITH GRANT OPTION')
+               AND NOT pg_catalog.has_function_privilege('central_identity.remember_beat()', 'EXECUTE')
+               AND NOT pg_catalog.has_function_privilege('central_identity.erase_enrolled_legacy()', 'EXECUTE')
                AND NOT pg_catalog.has_function_privilege('central_identity.withdraw_deck_covers()', 'EXECUTE')
                AND NOT pg_catalog.has_function_privilege('central_identity.stage_bughunter_legacy(uuid,bigint)', 'EXECUTE')
                AND NOT pg_catalog.has_function_privilege('central_identity.record_bughunter(uuid,bytea,bytea)', 'EXECUTE WITH GRANT OPTION')

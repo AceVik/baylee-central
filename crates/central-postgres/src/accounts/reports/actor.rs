@@ -13,7 +13,7 @@ use sea_orm::{DatabaseTransaction, prelude::Uuid};
 pub enum ReportCaller<'a> {
     /// An administrator, by the browser session's cookie.
     Admin(&'a Token),
-    /// An administrator, by the game client's session. It never purges.
+    /// An administrator, by the game client's session.
     Client(&'a Token),
     /// A report token.
     Token(&'a Token),
@@ -61,12 +61,13 @@ impl Actor {
                 })
             }
             ReportCaller::Client(token) => {
-                if right == ReportScope::Purge {
+                let (id, recent) =
+                    AccountStore::administrator(tx, AdminSession::Client(token)).await?;
+                if right == ReportScope::Purge && !recent {
                     return Err(Error::Rejected);
                 }
-                let session = AdminSession::Client(token);
                 Ok(Self {
-                    id: AccountStore::administrator(tx, session).await?.0,
+                    id,
                     token_name: None,
                 })
             }

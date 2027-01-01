@@ -360,7 +360,7 @@ pub fn document(page: Page, cx: &Context<'_>, meta: &Meta, body: AnyView) -> imp
     let strip = (!matches!(page, Page::NotFound | Page::Gone | Page::Offline))
         .then(|| super::strip::strip(cx));
     view! {
-        <html lang=lang.tag() dir="ltr" data-auth=page.form()>
+        <html lang=lang.tag() dir="ltr" data-auth=page.form() data-about=cx.data.about_you.then_some("yes")>
             {head(page, cx, meta)}
             <body>
                 <a class="skip" href="#main">{words::skip(lang)}</a>

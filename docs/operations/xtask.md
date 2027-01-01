@@ -417,6 +417,15 @@ HTTP client: the smoke test speaks HTTP over a socket, and the download runs
 
 ## Baylee's own page in the local run
 
+For the optional registration section use
+`CENTRAL_DEV_ABOUT_YOU=1 cargo xtask dev-site` with an isolated development
+database. Start at `/de/?from=winter`, follow the registration link and
+open the section on a small screen. The answers are editable under
+`/de/account/profile`. Use a separate development administrator for
+`/de/account/admin/users`, the individual account and the statistics page.
+Five synthetic registrations with the same campaign show its count.
+Leaving the variable unset preserves the default form.
+
 `cargo xtask dev-site` leaves the page’s sign-in off. With the
 page's origin named it is on:
 

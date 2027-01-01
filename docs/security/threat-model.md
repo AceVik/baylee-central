@@ -125,7 +125,32 @@ for 30 seconds. A gateway order also needs a signed token naming the
 order and its object. `Admin` belongs to the website and `AdminClient` to
 the native interface.
 
-*Check.* Unit: every website-only word unknown to the request, permits against another change, another session, a second use and time, bounds. Over the real listeners: a person refused every question, the website's cookie refused here, no forbidden field and no sign-in name in any answer, a stale password, a permit from before the role was taken; the order token's claims, malformed ones in both directions, and offered as a session
+A permit cannot authorize a different change, another session or a second
+attempt. Carry spends it even on refusal. The store locks administrator
+accounts, checks the role and proof again and records the change in the
+same transaction. A display name, message, attachment or reason is
+untrusted input. Render text literally. Limit attachment reads to chunks.
+The role, suspension, erasure, seasons, assistant key and issuance of
+credentials need a recent password. Return new secrets only from carry.
+Keep their contents and the typed erasure confirmation out of logs,
+errors and audit detail.
+
+Suspension revokes sessions and sign-in devices. The password path only
+discloses a suspension after proof and checks it again under lock.
+A suspended administrator's report tokens rest until the suspension ends.
+Administrators cannot suspend or erase themselves. Account access answers
+contain sign-in names and times but no session secrets or device keys.
+Report references stay separate from account ids. Daily mail counts
+contain no addresses. Status reports allowlisted switches and section
+presence. Diagnostics retain fixed event categories, never error strings.
+Order signatures bind message text, targets and times. Central signs no text
+with control, direction or invisible characters. The audit omits
+message text and target accounts.
+
+*Check.* Exercise the closed request lists as a stranger, a player and
+with an old proof. Swap and replay permits, revoke the role between steps,
+try erasure with the wrong name and check the audit. Verify that a rollback
+can read the grants and that the sweep removes expired rows.
 
 ## Ranked matches and public statistics
 
@@ -181,6 +206,32 @@ Off until the operator switches it on; off, the request is refused like an unkno
 The listener looks up a registration's and a password sign-in's address in DB-IP's table and passes two letters alone; nothing stores or logs the address for it; counts by month, country and event only, no account, a count below five never answered as its number; the runtime can add and raise counts and nothing else; months before the last 25 swept. Off by default: without the operator's table setting nothing is looked up or counted; a table that cannot be read leaves every address `ZZ` and stops nothing. A country total below five is shown as `< 5`.
 
 *Check.* Unit tests of the table (families, gaps, order, refusals by line); on PostgreSQL the runtime's forbidden writes, the grant check, concurrent counts, the "< 5" answer, the 25 months and the sweep; over the real listeners the native and browser sign-ins and a registration counted by country, a wrong password counting nothing, the read refused natively and to a person
+
+## Registration and optional answers
+
+A referral can contain credentials, searches or codes. Keep only a validated
+DNS host and a bounded campaign word from the first page. Carry them through
+same-site links without browser storage. Never share decorated cache entries.
+Treat both values and the reported platform as unverified. They confer no
+authority. The listener passes a country code and first language tag alone.
+
+An answer can contain markup, links or spreadsheet formulas. Display words
+as text and exclude them from list and CSV types. Only the owner and an
+administrator reading one account receive a date. It is in the owner's own
+download and in no list, CSV, statistic or log.
+An invalid or underage answer must leave no partial update. Check it before
+reservation and after spending the proof. A page session cannot change answers.
+
+Small groups and repeated activity can identify individuals. Require the role
+in the reading transaction, limit expensive reads, withhold counts below five
+before encoding and restrict activity to 400 UTC days. These limits do not
+make overlapping counts anonymous. Cascade both tables on account deletion.
+Do not infer missing data from older profile answers.
+
+*Check.* Exercise the [request boundaries](../accounts/about-you.md#requests)
+with the feature off, a plain account, a page session, a repeated proof,
+age cutoffs, hostile text and a small cohort. Compare the individual view,
+list, download and statistics after answer removal.
 
 ## Keys, recovery and account data
 

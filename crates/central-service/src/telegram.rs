@@ -62,11 +62,16 @@ async fn wait(stop: &mut Stop, seconds: u64) {
     }
 }
 
-pub(super) async fn run(store: AccountStore, bot: Option<Bot>, stop: Stop) {
+pub(super) async fn run(
+    store: AccountStore,
+    bot: Option<Bot>,
+    stop: Stop,
+    identity: &central_identity::IdentityService,
+) {
     let Some(bot) = bot else { return };
     tokio::join!(
-        poll(&store, &bot, stop.clone()),
-        send(&store, &bot, stop.clone()),
+        poll(&store, &bot, stop.clone(), identity),
+        send(&store, &bot, stop.clone(), identity),
         maintenance(&store, bot.website, stop)
     );
 }
@@ -142,7 +147,12 @@ async fn next(store: &AccountStore, bot: &Bot, offset: i64, stop: &mut Stop) -> 
     Ok(update.next)
 }
 
-async fn poll(store: &AccountStore, bot: &Bot, mut stop: Stop) {
+async fn poll(
+    store: &AccountStore,
+    bot: &Bot,
+    mut stop: Stop,
+    identity: &central_identity::IdentityService,
+) {
     // Telegram confirms through offset-1. Replaying a post after a restart
     // cannot reuse a consumed code.
     let mut offset = 0;
@@ -163,6 +173,7 @@ async fn poll(store: &AccountStore, bot: &Bot, mut stop: Stop) {
                 }
                 _ => {
                     if answered {
+                        identity.warning(central_identity::ServiceEvent::TelegramUnavailable);
                         eprintln!("central: the Telegram bot does not answer; trying on");
                     }
                     answered = false;
@@ -212,7 +223,12 @@ async fn deliver(
         .map_err(|_| Error::Unavailable)?
 }
 
-async fn send(store: &AccountStore, bot: &Bot, mut stop: Stop) {
+async fn send(
+    store: &AccountStore,
+    bot: &Bot,
+    mut stop: Stop,
+    identity: &central_identity::IdentityService,
+) {
     while !*stop.borrow() {
         if let Ok(Some(batch)) = store.claim_telegram().await {
             let result = match deliver(store, bot, &batch).await {
@@ -222,6 +238,7 @@ async fn send(store: &AccountStore, bot: &Bot, mut stop: Stop) {
                 Err(_) => Outcome::Retry(None),
             };
             if store.finish_telegram(&batch, result).await.is_err() {
+                identity.warning(central_identity::ServiceEvent::TelegramReceipt);
                 eprintln!("central: notification acknowledgement unavailable");
             }
         }

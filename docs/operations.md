@@ -927,6 +927,45 @@ none).
 It also deletes the country counts of months before the last 25 ([countries](#countries))
 and prints how many.
 
+## About you
+
+Leave `about_you` absent or false until the owner has published a notice
+covering the [account details](accounts/about-you.md), their purposes,
+access, retention and how to withdraw answers. The separate monthly
+[country counts](#countries) do not grant permission to enable this feature.
+
+Apply migrations 000091 and 000092 and the runtime grants before starting the service.
+Configure the country lookup below for country codes. Without a match
+the listener supplies no location beyond the unknown code. Set
+`"about_you": true` in the service document and restart Central. Check
+`AboutOffered` and let the web snapshot refresh before checking the form.
+Use a synthetic registration on an isolated instance to verify the fields,
+withdrawal, download and [administrator views](administration.md#account-details).
+There is no backfill. The daily sweep removes activity before the current
+UTC day minus 399 even when collection stops.
+
+Disabling the setting stops new collection and access. It does not erase
+existing answers. To retire the feature, stop collection first and have the
+database owner remove the rows from `central_identity.account_days` and
+`central_identity.account_about` under the account deletion policy.
+
+### Native administration and daily cleanup
+
+Apply [migration 000092](operations/migrations.md#native-administration-migration-000092)
+and the runtime grants. Check the [administration](administration.md#from-the-game-client-25-december-2026)
+with two separate test accounts in development. Confirm the role, prove a
+fresh password and verify the corresponding audit entry. Never copy a
+carry reply into a log or a ticket. A lost credential reply requires
+revocation or replacement.
+
+The sweep removes expired suspensions and announcements, heartbeat samples
+older than a day and activity days outside the 400-day window. It records
+completion in `central_identity.sweep_status`. Compare that time to the
+scheduler. A blank backup time means Central has no completion record.
+Check the backup job independently. Process counters and recent service
+events start over after a restart.
+Keep request bodies, referrers and query strings out of proxy logs.
+
 ## Countries
 
 The administration's country counts ([administration](administration.md#countries-18-december-2026))
