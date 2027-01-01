@@ -114,6 +114,19 @@ impl Database<'_> {
         }
     }
 
+    /// A push can cross branches, but never undo or exchange a migration.
+    pub fn compatible(&self, migrations: &[String]) -> Result<()> {
+        if self.count("SHOW server_version_num")? < 180_000 {
+            return Err(Fail::new("staging needs PostgreSQL 18 or newer"));
+        }
+        if self.has("public.seaql_migrations")? {
+            let history =
+                self.ask("SELECT version FROM public.seaql_migrations ORDER BY version")?;
+            compatible(&history, migrations)?;
+        }
+        Ok(())
+    }
+
     /// How many ranked matches are being played or about to be.
     ///
     /// # Errors
@@ -253,4 +266,32 @@ pub fn plain_sql(path: &Path) -> Result<Vec<u8>> {
         return Err(Fail::new(format!("{name} is empty or holds a backslash")));
     }
     Ok(sql)
+}
+
+fn compatible(history: &str, migrations: &[String]) -> Result<()> {
+    for (index, applied) in history.lines().enumerate() {
+        if migrations.get(index).map(String::as_str) != Some(applied) {
+            return Err(Fail::new(format!(
+                "cannot push this commit: migration {} already applied is missing or different; staging never rolls migrations back",
+                index + 1
+            )));
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn only_the_exact_history_can_be_continued() {
+    let candidate = ["m1".into(), "m2".into()];
+    for history in ["", "m1", "m1\nm2"] {
+        compatible(history, &candidate).unwrap();
+    }
+    for history in ["m2", "m1\nm3", "m1\nm2\nm3"] {
+        assert!(
+            compatible(history, &candidate)
+                .unwrap_err()
+                .to_string()
+                .contains("migration")
+        );
+    }
 }

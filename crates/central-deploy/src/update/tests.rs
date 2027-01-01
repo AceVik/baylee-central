@@ -26,6 +26,7 @@ struct Fake {
     /// Whether a match is played, as on every Central a reboot brings up again:
     /// stopping it would cut that match off.
     playing: bool,
+    deployment: central_api::Deployment,
     busy: Option<&'static str>,
     paused: u64,
     kept: bool,
@@ -56,6 +57,7 @@ impl Fake {
             restart_during_trial: None,
             matches: vec![],
             playing: false,
+            deployment: central_api::Deployment::Live,
             busy: None,
             paused: 0,
             kept: false,
@@ -91,6 +93,10 @@ impl Fake {
 
 impl Machine for Fake {
     type Held = ();
+
+    fn staging(&self) -> bool {
+        self.deployment == central_api::Deployment::Staging
+    }
 
     fn say(&mut self, _: &str) {}
 
@@ -167,7 +173,10 @@ impl Machine for Fake {
 
     fn stop(&mut self) -> Result<()> {
         self.step("stop")?;
-        assert!(!self.playing || self.running.is_none(), "cut a match off");
+        assert!(
+            self.staging() || !self.playing || self.running.is_none(),
+            "cut a match off"
+        );
         self.running = None;
         Ok(())
     }
@@ -200,7 +209,7 @@ impl Machine for Fake {
 
     fn migrate(&mut self) -> Result<()> {
         assert_eq!(self.running, None, "migrated a database in use");
-        assert!(self.dumps > 0, "migrated without a dump");
+        assert!(self.staging() || self.dumps > 0, "migrated without a dump");
         self.step("migrate")?;
         self.history = 79 + self.brings;
         self.step("migrated")
@@ -662,4 +671,28 @@ fn a_day_without_a_gap_pauses_the_pairing_once_and_tells_a_person_once() {
         Ok(Ended::Installed)
     );
     assert_eq!(m.saved.waiting, None);
+}
+
+#[test]
+fn staging_keeps_locks_migrations_and_both_health_checks() {
+    let mut m = Fake::new();
+    m.deployment = central_api::Deployment::Staging;
+    m.playing = true;
+    m.busy = Some("a backup");
+    let next = next(None);
+    assert!(matches!(
+        install(&mut m, &mut State::default(), &next),
+        Ok(Ended::Waits(_))
+    ));
+    assert!(!m.kept);
+    m.busy = None;
+    assert_eq!(
+        install(&mut m, &mut State::default(), &next).unwrap(),
+        Ended::Installed
+    );
+    assert_eq!(m.dumps, 0);
+    assert!(!m.log.iter().any(|s| s == "rehearse"));
+    for step in ["migrate", "healthy new", "website new", "tidy"] {
+        assert!(m.log.iter().any(|s| s == step), "{step} {:?}", m.log);
+    }
 }

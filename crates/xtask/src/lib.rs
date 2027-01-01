@@ -33,6 +33,7 @@ mod security_audio;
 mod site;
 mod smoke;
 mod socket;
+mod staging;
 mod wasm;
 mod workspace;
 

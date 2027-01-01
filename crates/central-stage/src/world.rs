@@ -231,7 +231,7 @@ impl World {
     }
 
     /// The configurations the real service takes, with secrets it makes itself.
-    pub fn configure() {
+    pub fn configure(staging: bool) {
         let login = |user: &str| {
             serde_json::json!({
                 "host": "127.0.0.1",
@@ -256,7 +256,11 @@ impl World {
         for key in ["opaque_setup", "bridge", "token_keys", "push"] {
             config[key] = secrets[key].clone();
         }
-        let migrate = serde_json::json!({ "database": login("central_migrator") });
+        let mut migrate = serde_json::json!({ "database": login("central_migrator") });
+        if staging {
+            config["deployment"] = "staging".into();
+            migrate["deployment"] = "staging".into();
+        }
         write(
             "/etc/baylee-central/central.json",
             &config.to_string(),
@@ -331,9 +335,15 @@ impl World {
             run: "a play".into(),
             rustc: "a play".into(),
             glibc: "2.31".into(),
-            migrations: (1..=release.migrations)
-                .map(|at| format!("m{at:06}"))
-                .collect(),
+            migrations: if release.real && release.fault == Fault::None {
+                let mut info: serde_json::Value =
+                    serde_json::from_str(&must(REAL, &["--migrations"])).unwrap();
+                serde_json::from_value(info["migrations"].take()).unwrap()
+            } else {
+                (1..=release.migrations)
+                    .map(|at| format!("m{at:06}"))
+                    .collect()
+            },
             back_to: back_to.map(|release| release.commit.clone()),
             pictures: None,
             contains: std::iter::once(release)
@@ -468,7 +478,14 @@ pub fn unheard(more: &str) {
 /// Signs the manifest in `folder`, whatever it says by now.
 pub fn sign(folder: &Path, names: &Names, secret: &str) {
     let manifest = fs::read(folder.join(&names.manifest)).unwrap();
-    let signature = keys::sign(&keys::signing_key(secret).unwrap(), &manifest);
+    let signature = keys::sign_fixture(
+        match secret {
+            TRUSTED => 1,
+            STRANGER => 2,
+            _ => panic!("unknown test key"),
+        },
+        &manifest,
+    );
     fs::write(folder.join(&names.signature), signature).unwrap();
 }
 

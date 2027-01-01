@@ -27,6 +27,7 @@ the gate starts never replace the running executable, which Windows refuses.
 | `cargo xtask site` | the server-rendered site's assets into `target/site/` ([below](#the-sites-assets-site)) | (new, 2026-11-10) |
 | `cargo xtask pgo [--compare] [--profile-only \| --profile-use <file>]` | the website, the picture worker and `central-service` trained, built from their profile and checked that it took; `--compare` measures them against a plain release build ([below](release.md#profile-guided-builds-pgo)); needs Docker and OpenSSL for the service's database | (new, 2026-11-25; rebuilt 2026-11-28; `central-service` 2026-12-04) |
 | `cargo xtask package --tag <tag> --programs <dir> --site <dir> --out <new dir> [--before <dir>]` | the package a server installs a release from, tried and unsigned ([below](release.md#the-package-package)); needs Docker and OpenSSL | (new, 2026-12-28) |
+| `cargo xtask staging push`, `status`, `key` | [push committed HEAD, see what runs or print the staging public key](staging.md) | (new, 2027-01-01) |
 | `cargo xtask deploy-test` | the installer of releases on a throwaway server ([below](release.md#the-installer-on-a-throwaway-server-deploy-test)); needs Docker on Linux x86-64 | (new, 2026-12-28) |
 
 `cargo xtask` is an alias (`.cargo/config.toml`) for

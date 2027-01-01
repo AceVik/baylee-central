@@ -160,7 +160,12 @@ fn nothing_new(usual: &Refusals, refused: &Refusals) -> Result<()> {
 
 /// Starts `binary`, asks which commit it is where one is named, lets the
 /// players play and stops it; what they were refused.
-fn evening(driver: &Path, rig: &Rig, binary: &Path, commit: Option<&str>) -> Result<Refusals> {
+pub(super) fn evening(
+    driver: &Path,
+    rig: &Rig,
+    binary: &Path,
+    commit: Option<&str>,
+) -> Result<Refusals> {
     let service = rig.start(binary, None)?;
     let played = commit
         .map_or(Ok(()), |commit| answers_as(service.native(), commit))

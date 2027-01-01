@@ -20,6 +20,13 @@ pedantic = { level = "deny", priority = -1 }
 overflow-checks = true
 strip = "debuginfo"
 
+# The staging builder keeps one warm target directory between pushes.
+[profile.quick]
+inherits = "release"
+lto = "off"
+codegen-units = 64
+incremental = true
+
 # What `cargo xtask pgo` ships (docs/operations/release.md §"Profile-guided builds
 # (pgo)"): fat link-time optimisation and one codegen unit, for the website and the
 # picture worker and central-service, all three built from a profile.

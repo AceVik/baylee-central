@@ -92,7 +92,7 @@ fn sign(folder: &Path, tag: &str, commit: &str) -> Result<String, Refused> {
     let key = keys::signing_key(&secret)
         .ok_or_else(|| Refused::Io("standard input holds no signing key".into()))?;
     let (bytes, names) = manifest(folder)?;
-    let signature = keys::sign(&key, &bytes).into_bytes();
+    let signature = keys::sign_release(&key, &bytes, tag, commit)?.into_bytes();
     // As the server will see it, before anything is written: also that this
     // secret is the one whose public half the repository records.
     let whole = Signed::open(bytes, signature, &Keys::parse(keys::RECORDED)?)?;

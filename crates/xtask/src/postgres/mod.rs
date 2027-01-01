@@ -11,6 +11,7 @@
 
 mod cleanup;
 mod container;
+mod local;
 mod roles;
 mod suite;
 mod tls;
@@ -102,6 +103,7 @@ fn exercise(
 /// PGO training of `central-service` (`pgo/service.rs`). [`Database::clean`]
 /// removes it and proves each removal.
 pub(crate) struct Database {
+    local: Option<local::Cluster>,
     fixture: Fixture,
     secrets: roles::Secrets,
     port: u16,
@@ -130,6 +132,7 @@ impl Database {
         })();
         match started {
             Ok((secrets, port)) => Ok(Self {
+                local: None,
                 fixture,
                 secrets,
                 port,
@@ -176,6 +179,9 @@ impl Database {
     /// the container, as the installer applies the grants; what `psql`
     /// says is withheld.
     pub(crate) fn apply_as_migrator(&self, sql: &[u8], failure: &str) -> Result<()> {
+        if let Some(cluster) = &self.local {
+            return cluster.apply("central_migrator", Self::NAME, sql, failure);
+        }
         let id = self
             .fixture
             .container
@@ -243,6 +249,11 @@ impl Database {
 
     /// Removes the container, its port and the TLS material, and proves it.
     pub(crate) fn clean(mut self) -> Result<()> {
+        if let Some(mut cluster) = self.local.take() {
+            let stopped = cluster.stop();
+            let removed = self.fixture.tls.take().map_or(Ok(()), OwnedDir::remove);
+            return after_cleanup(stopped, removed);
+        }
         self.fixture.clean()
     }
 }

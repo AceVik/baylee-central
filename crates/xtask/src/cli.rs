@@ -81,6 +81,8 @@ pub enum Task {
     Pgo(pgo::Options),
     /// The package a server installs a release from, tried and unsigned.
     Package(package::Options),
+    /// The staging builder and machine.
+    Staging(String),
     /// The installer of releases on a throwaway server with systemd: every
     /// scene, or those whose name holds this.
     DeployTest(String),
@@ -120,6 +122,7 @@ tasks:
                                 the package a server installs a release from, unsigned: tried on a
                                 throwaway PostgreSQL (needs Docker and OpenSSL), and back on the
                                 release before
+  staging push|status|key      deploy committed HEAD, show what runs or print the staging public key
   deploy-test [--prebuilt | part of a name]  the installer of releases (central-deploy) through updates, refusals and
                                 accidents, on a throwaway server with systemd (needs Docker)";
 
@@ -326,6 +329,7 @@ pub fn parse(args: &[String]) -> Result<Task> {
         ("gate", None) => Ok(Task::Gate { client: false }),
         ("gate", Some("--client")) => Ok(Task::Gate { client: true }),
         ("crypto-scope", None) => Ok(Task::CryptoScope),
+        ("staging", Some(which @ ("push" | "status" | "key"))) => Ok(Task::Staging(which.into())),
         ("deploy-test", Some("--prebuilt")) => Ok(Task::DeployPrebuilt),
         ("deploy-test", part) if !part.is_some_and(|part| part.starts_with('-')) => {
             Ok(Task::DeployTest(part.unwrap_or_default().to_owned()))
@@ -365,8 +369,20 @@ pub fn parse(args: &[String]) -> Result<Task> {
 /// # Errors
 /// The first step that fails, as a fixed sentence.
 pub fn run(args: &[String]) -> Result<()> {
-    let task = parse(args)?;
     let root = workspace::root()?;
+    // Private commands of the builder's copy, with no machine selection.
+    match args
+        .iter()
+        .map(String::as_str)
+        .collect::<Vec<_>>()
+        .as_slice()
+    {
+        ["staging-public", path] => return package::quick::public(path),
+        ["staging-pack", head, path] => return package::quick::build(&root, head, path),
+        ["staging-trial", head] => return package::quick::try_build(&root, head),
+        _ => {}
+    }
+    let task = parse(args)?;
     match task {
         Task::Gate { client } => gate::run(&root, client),
         Task::CryptoScope => crypto_scope::check(&root),
@@ -392,6 +408,7 @@ pub fn run(args: &[String]) -> Result<()> {
         Task::SecurityAudio(options) => security_audio::run(&root, &options),
         Task::Pgo(options) => pgo::run(&root, &options),
         Task::Package(options) => package::run(&root, &options),
+        Task::Staging(which) => crate::staging::run(&root, &which),
         Task::DeployTest(part) => deploy_test::run(&root, Some(&part)),
         Task::DeployPrebuilt => deploy_test::run(&root, None),
     }

@@ -21,7 +21,7 @@ fn one(question: &str) -> String {
 }
 
 pub fn real(world: &World) {
-    World::configure();
+    World::configure(false);
     let first = service('1', Fault::None);
     let folder = world.publish(&first, &[], None, TRUSTED);
     let folder = folder.display().to_string();

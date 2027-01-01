@@ -202,6 +202,9 @@ they would not match.
 
 ## The package (`package`)
 
+[Staging](staging.md) uses the same package layout. Its quick builds have
+their own version suffix and signing key. The release signer refuses both.
+
 Packs programs that are built already, `ops/grants.sql`, `ops/no-rights.sql` and
 the site's files into one payload and writes the manifest beside it
 (`crates/central-package`). What a server does with it is in
@@ -251,6 +254,10 @@ refusal must give a reason. Use `cargo xtask deploy-test restored` to run
 only scenarios with `restored` in the name. CI runs `deploy-test --prebuilt`
 with the three programs from its x86-64-v3 release build. Four independent
 containers split the scenes by measured duration. All four must pass.
+
+Use `cargo xtask deploy-test staging` for the first installation, pushing
+over an older installation, going back until a migration prevents it and a
+live installation refusing a quick build signed by a trusted key.
 
 The rehearsal scenes interrupt the private cluster, deny disk space,
 fail a migration and silently delete a row. They check the original

@@ -40,35 +40,7 @@ impl Fixture {
             .container
             .as_deref()
             .or_fail("Fixture role bootstrap failed (diagnostics withheld)")?;
-        let sql = format!(
-            "CREATE ROLE central_migrator LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE
-  NOREPLICATION NOBYPASSRLS PASSWORD '{migrator}';
-CREATE ROLE central_runtime LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE
-  NOREPLICATION NOBYPASSRLS PASSWORD '{runtime}';
-CREATE ROLE central_inherited LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE
-  NOREPLICATION NOBYPASSRLS PASSWORD '{runtime}';
-GRANT central_migrator TO central_inherited;
-CREATE ROLE central_legacy LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE
-  NOREPLICATION NOBYPASSRLS PASSWORD '{legacy}';
-CREATE ROLE central_advent_importer LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE
-  NOREPLICATION NOBYPASSRLS PASSWORD '{advent_importer}';
-CREATE ROLE central_bughunter_importer LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE
-  NOREPLICATION NOBYPASSRLS PASSWORD '{bughunter_importer}';
-CREATE DATABASE central_test OWNER central_migrator;
-CREATE DATABASE central_native_test OWNER central_migrator;
-\\connect central_native_test
-REVOKE CREATE, TEMP ON DATABASE central_native_test FROM PUBLIC;
-REVOKE CREATE ON SCHEMA public FROM PUBLIC;
-\\connect central_test
-REVOKE CREATE, TEMP ON DATABASE central_test FROM PUBLIC;
-REVOKE CREATE ON SCHEMA public FROM PUBLIC;
-",
-            migrator = secrets.migrator,
-            runtime = secrets.runtime,
-            legacy = secrets.legacy,
-            advent_importer = secrets.advent_importer,
-            bughunter_importer = secrets.bughunter_importer,
-        );
+        let sql = bootstrap_sql(secrets);
         let failure = "Fixture role bootstrap failed (diagnostics withheld)";
         let output = process::feed(
             docker().args([
@@ -110,4 +82,36 @@ REVOKE CREATE ON SCHEMA public FROM PUBLIC;
         );
         Ok(())
     }
+}
+
+pub(super) fn bootstrap_sql(secrets: &Secrets) -> String {
+    format!(
+        "CREATE ROLE central_migrator LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE
+  NOREPLICATION NOBYPASSRLS PASSWORD '{migrator}';
+CREATE ROLE central_runtime LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE
+  NOREPLICATION NOBYPASSRLS PASSWORD '{runtime}';
+CREATE ROLE central_inherited LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE
+  NOREPLICATION NOBYPASSRLS PASSWORD '{runtime}';
+GRANT central_migrator TO central_inherited;
+CREATE ROLE central_legacy LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE
+  NOREPLICATION NOBYPASSRLS PASSWORD '{legacy}';
+CREATE ROLE central_advent_importer LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE
+  NOREPLICATION NOBYPASSRLS PASSWORD '{advent_importer}';
+CREATE ROLE central_bughunter_importer LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE
+  NOREPLICATION NOBYPASSRLS PASSWORD '{bughunter_importer}';
+CREATE DATABASE central_test OWNER central_migrator;
+CREATE DATABASE central_native_test OWNER central_migrator;
+\\connect central_native_test
+REVOKE CREATE, TEMP ON DATABASE central_native_test FROM PUBLIC;
+REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+\\connect central_test
+REVOKE CREATE, TEMP ON DATABASE central_test FROM PUBLIC;
+REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+",
+        migrator = secrets.migrator,
+        runtime = secrets.runtime,
+        legacy = secrets.legacy,
+        advent_importer = secrets.advent_importer,
+        bughunter_importer = secrets.bughunter_importer,
+    )
 }
