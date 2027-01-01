@@ -627,6 +627,7 @@ other.
 | `migrate.json` | `"deployment": "staging"` beside `database` |
 | `deploy-hook.env` | `DEPLOYMENT=staging` |
 | the website's `web.json` | `"origin": "https://staging.home.baylee.app"`; it has no key of its own |
+| the [official gateway](#the-official-gateway)'s row | its statement with `https://gateway-staging.home.baylee.app` as origin and website |
 | the proxy | the names of the table, each to the same listener as on live, with the `Host` unchanged |
 | secrets | its own, from `--generate-secrets`: OPAQUE setup, bridge, signing key and push key. Never a copy of live's |
 
@@ -641,9 +642,10 @@ live's alone.
 
 - The database knows whose it is
   ([migration 000090](operations/migrations.md#whose-a-database-is-migration-000090)).
-  The migration writes it once. The service and every mode compare before they
-  read or write anything, and say `the database belongs to another deployment
-  than the document says`.
+  The migration writes it once, and refuses a database of the other deployment
+  without a change. The service and every mode compare before they read or write
+  anything, and say `the database belongs to another deployment than the document
+  says`.
 - A staging document with a `legacy` block does not start. Staging has no old
   accounts: discovery never names an old sign-in, every request of the move is
   refused, and a client bound to staging refuses to send an old password at all.
