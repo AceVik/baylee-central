@@ -1660,7 +1660,7 @@ async fn the_privacy_notice_has_a_part_for_the_e_mail_address() {
     let (_, _, english) = get(&app, "/en/privacy", &[]).await;
     assert!(english.contains("An e-mail address is optional. An account needs none."));
     assert!(english.contains("you need no e-mail address"));
-    assert!(english.contains("As of 31 December 2026"));
+    assert!(english.contains("As of 1 January 2027"));
     // The minimum age (owner, 25.11.2026), and a consent under 16 (Art. 8).
     assert!(english.contains("You may create an account from the age of 13."));
     assert!(english.contains("If you are under 16, a consent counts only with"));
@@ -1698,6 +1698,8 @@ async fn the_privacy_notice_covers_sign_in_and_recipients_in_every_language() {
         for paragraph in [
             words::privacy_page(lang),
             words::privacy_device_sign_in(lang),
+            words::privacy_about(lang),
+            words::privacy_about_answers(lang),
         ] {
             assert!(
                 ["GDPR", "DSGVO", "RGPD"]
@@ -1800,7 +1802,7 @@ async fn the_privacy_notice_says_who_sees_an_account_online() {
             "Deine Wahl (online, abwesend, offline) speichert Central mit deinem Account"
         )
     );
-    assert!(german.contains("Stand: 31. Dezember 2026"));
+    assert!(german.contains("Stand: 1. Januar 2027"));
 }
 
 #[tokio::test]
@@ -1978,6 +1980,49 @@ async fn the_privacy_notice_says_what_a_public_profile_shows() {
     assert!(!html.contains("Replays und Partien an privaten Tischen zeigt es nie"));
 }
 
+#[tokio::test]
+async fn the_privacy_notice_distinguishes_account_details_from_counts() {
+    let app = app(true);
+    for lang in Lang::ALL {
+        let (_, _, html) = get(&app, &format!("/{}/privacy", lang.code()), &[]).await;
+        let date = match lang {
+            Lang::De => "Stand: 1. Januar 2027",
+            Lang::En => "As of 1 January 2027",
+            Lang::Es => "A fecha de 1 de enero de 2027",
+            Lang::Fr => "En date du 1er janvier 2027",
+            Lang::It => "Aggiornata al 1º gennaio 2027",
+            Lang::PtBr => "Em 1º de janeiro de 2027",
+            Lang::Ru => "По состоянию на 1 января 2027 года",
+            Lang::Ja => "2027年1月1日現在",
+            Lang::Ko => "2027년 1월 1일 기준",
+            Lang::ZhHans | Lang::ZhHant => "截至 2027 年 1 月 1 日",
+        };
+        assert_eq!(words::privacy_updated(lang), date, "{lang:?}");
+        assert!(html.contains(date), "{lang:?}");
+        let title = words::privacy_about_title(lang);
+        assert_eq!(count(&html, &format!("href=\"#about\">{title}</a>")), 1);
+        let (before, rest) = html
+            .split_once(&format!("<h2 id=\"about\">{title}</h2>"))
+            .expect("account details");
+        assert!(before.contains("<h2 id=\"account\">"), "{lang:?}");
+        let (body, after) = rest.split_once("</section>").expect("end of section");
+        assert!(after.contains("<h2 id=\"challenges\">"), "{lang:?}");
+        let answers = words::privacy_about_answers(lang);
+        let access = words::privacy_about_access(lang);
+        let details = words::privacy_about(lang);
+        assert_eq!(
+            body,
+            format!("<p>{details}</p><p>{answers}</p><p>{access}</p>"),
+            "{lang:?}"
+        );
+        assert!(answers.contains("13") && access.contains("400"), "{lang:?}");
+        assert!(answers.contains(words::about_you_title(lang)), "{lang:?}");
+        assert!(access.contains(words::about_you_title(lang)), "{lang:?}");
+        assert!(words::privacy_recipients(lang).contains(title), "{lang:?}");
+        assert!(words::privacy_counts(lang).contains("25"), "{lang:?}");
+    }
+}
+
 #[test]
 fn both_full_notices_fit_and_agree_with_the_website() {
     for (lang, record) in [
@@ -1985,7 +2030,15 @@ fn both_full_notices_fit_and_agree_with_the_website() {
         (Lang::En, include_str!("../../../legal/privacy.en.md")),
     ] {
         assert!(record.len() <= central_api::terms::MAX_TEXT_BYTES);
-        assert!(record.starts_with("<!-- version: 2026-12-31 -->\n<!-- updated: 2026-12-31 -->\n"));
+        assert!(record.starts_with("<!-- version: 2027-01-01 -->\n<!-- updated: 2027-01-01 -->\n"));
+        let about = format!(
+            "- **{}**\n  {}\n\n  {}\n\n  {}\n",
+            words::privacy_about_title(lang),
+            words::privacy_about(lang),
+            words::privacy_about_answers(lang),
+            words::privacy_about_access(lang),
+        );
+        assert_eq!(count(record, &about), 1, "{lang:?}");
         let mail = match lang {
             Lang::De => "schickt Central eine E-Mail an deine bestätigte Adresse.",
             _ => "Central sends an e-mail to your confirmed address.",

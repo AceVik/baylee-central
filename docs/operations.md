@@ -929,9 +929,10 @@ and prints how many.
 
 ## About you
 
-Leave `about_you` absent or false until the owner has published a notice
-covering the [account details](accounts/about-you.md), their purposes,
-access, retention and how to withdraw answers. The separate monthly
+Leave `about_you` absent or false until the owner has published the
+[privacy notice of 2027-01-01](../legal/README.md). It covers the
+[account details](accounts/about-you.md), their purposes, access,
+retention and how to withdraw answers. The separate monthly
 [country counts](#countries) do not grant permission to enable this feature.
 
 Apply migrations 000091 and 000092 and the runtime grants before starting the service.
@@ -1099,7 +1100,7 @@ that sends it. Administrators see sleeves and playmats when following a live gam
 ([administration](administration.md#who-sits-in-a-ranked-game)).
 
 **Off by default.** The website must serve the
-[privacy notice of 2026-12-31](../legal/README.md) before you switch this on.
+[privacy notice of 2027-01-01](../legal/README.md) before you switch this on.
 
 **The setting.** In the service document (`central.json`), a boolean:
 
