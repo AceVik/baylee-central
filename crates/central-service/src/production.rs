@@ -17,8 +17,8 @@ use central_http::{BROWSER_REQUEST_BYTES, BrowserOrigin, DevelopmentServer};
 use central_identity::IdentityService;
 use central_policy::config::Config;
 use central_postgres::{
-    Appointed, LegacyStore, ServerConfig, appoint_admin, connect_to_migrate, sweep_legacy,
-    sweep_with,
+    AccountStore, Appointed, LegacyStore, ServerConfig, appoint_admin, connect_to_migrate,
+    sweep_legacy, sweep_with,
 };
 use serde::Deserialize;
 use std::{
@@ -612,6 +612,22 @@ fn official_pin(settings: &Service) -> Result<Option<central_outbound::Pin>, ()>
     super::gateway_push::official_pin(settings.official_address.as_deref(), settings.deployment)
 }
 
+/// The legacy store, where the document has one. `store` is closed if it does
+/// not open.
+async fn old_accounts(
+    config: Option<ServerConfig>,
+    store: &AccountStore,
+) -> Result<Option<LegacyStore>, ()> {
+    let Some(config) = config else {
+        return Ok(None);
+    };
+    if let Ok(legacy) = LegacyStore::connect(config).await {
+        return Ok(Some(legacy));
+    }
+    let _ = store.clone().close().await;
+    Err(())
+}
+
 async fn serve() -> Result<(), ()> {
     let bytes = read_settings()?;
     let mut settings: Service = parse(&bytes)?;
@@ -645,17 +661,7 @@ async fn serve() -> Result<(), ()> {
     )
     .await;
     let store = open_accounts(database, settings.deployment).await?;
-    let legacy = match legacy {
-        Some(config) => {
-            if let Ok(legacy) = LegacyStore::connect(config).await {
-                Some(legacy)
-            } else {
-                let _ = store.close().await;
-                return Err(());
-            }
-        }
-        None => None,
-    };
+    let legacy = old_accounts(legacy, &store).await?;
     let mailing = outside.mailer.is_some();
     let identity = IdentityService::new(
         store.clone(),

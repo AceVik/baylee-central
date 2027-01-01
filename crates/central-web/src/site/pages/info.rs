@@ -325,7 +325,7 @@ pub fn faq(cx: &Context<'_>) -> Built {
             view! {
                 <section class="qa glass reveal" aria-labelledby=label>
                     <h2 id=id>{question}</h2>
-                    <p>{rich(answer, &link)}</p>
+                    <p>{rich(answer, link)}</p>
                 </section>
             }
         })

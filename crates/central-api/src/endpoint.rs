@@ -661,10 +661,13 @@ mod tests {
         assert_eq!(Deployment::Live.play(), "https://play.baylee.app");
         assert_eq!(Deployment::Live.tower(), "https://tower.baylee.app");
         assert_eq!(Deployment::Live.tower_worker(), None);
-        let issuer: String = live.issuer().iter().map(|b| format!("{b:02x}")).collect();
         assert_eq!(
-            issuer,
-            "04f2cff83011533f0a5fdea045398d66f3933a3ca42063c2ad242893d7384b3b"
+            live.issuer(),
+            [
+                0x04, 0xf2, 0xcf, 0xf8, 0x30, 0x11, 0x53, 0x3f, 0x0a, 0x5f, 0xde, 0xa0, 0x45, 0x39,
+                0x8d, 0x66, 0xf3, 0x93, 0x3a, 0x3c, 0xa4, 0x20, 0x63, 0xc2, 0xad, 0x24, 0x28, 0x93,
+                0xd7, 0x38, 0x4b, 0x3b,
+            ]
         );
     }
 

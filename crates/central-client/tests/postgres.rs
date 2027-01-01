@@ -134,9 +134,7 @@ fn real_native_login_restore_migration_and_adversarial_paths() {
     });
     assert!(TcpStream::connect_timeout(&address, Duration::from_millis(200)).is_err());
     assert!(TcpStream::connect_timeout(&browser_address, Duration::from_millis(200)).is_err());
-    if let Err(panic) = tested {
-        std::panic::resume_unwind(panic);
-    }
+    tested.unwrap_or_else(|panic| std::panic::resume_unwind(panic));
 }
 
 /// Signing in from Baylee's own page over the three listeners

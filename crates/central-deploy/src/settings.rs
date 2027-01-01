@@ -144,11 +144,7 @@ impl Settings {
     /// When a line is not understood.
     pub fn parse(text: &str) -> Result<Self> {
         let mut said = lines(text)?;
-        let deployment = match said.remove("DEPLOYMENT").as_deref() {
-            None => Deployment::unsaid(),
-            Some("staging") => Deployment::Staging,
-            Some(_) => return Err(Fail::new("DEPLOYMENT is staging or is left out")),
-        };
+        let deployment = deployment(said.remove("DEPLOYMENT").as_deref())?;
         let mut take = |key: &str, default: &str| said.remove(key).unwrap_or(default.to_owned());
         let auto = match take("AUTO_UPDATE", "on").as_str() {
             "on" => Auto::On,
@@ -308,6 +304,15 @@ impl Settings {
     #[must_use]
     pub fn dumps(&self) -> PathBuf {
         self.own.join("dumps")
+    }
+}
+
+/// What `DEPLOYMENT` says: nothing is live, and staging has the one word.
+fn deployment(said: Option<&str>) -> Result<Deployment> {
+    match said {
+        None => Ok(Deployment::unsaid()),
+        Some("staging") => Ok(Deployment::Staging),
+        Some(_) => Err(Fail::new("DEPLOYMENT is staging or is left out")),
     }
 }
 
